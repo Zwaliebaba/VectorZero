@@ -442,23 +442,23 @@ Both periods are starting values.
 
 ## 9. Risks and the first playable
 
-**Decided (D29). Three playables, in this order: paper, then text first, then map first.** The map is built only after the text prototype has shown that the loop is fun. Each is described below. The paper playtest is prepared in [PaperPlaytest.md](PaperPlaytest.md): a scenario, a first catalogue of five situations with three responses each, and the rules for running it.
+**Decided (D30). The first playable is an MVP; the paper playtest and the text-only prototype are skipped.** This replaces D29. The MVP is the smallest build of the real game, drawn and playable by touch, that one person can play for two weeks in real time. Five choices for it were decided by the owner (D31): the game starts in month 3 with the empire built; the seat can move but cannot be lost; text is drawn from a DirectWrite atlas; the owner is the only player; and touch is tested on a Snapdragon X-class tablet.
 
-Risks, the most dangerous first, each with the cheapest test that would retire it. The list is the design partner's; the owner accepted the plan built on it:
+**Decided (D32). The MVP is built to [MvpPlan.md](MvpPlan.md)**, an implementation plan in seven stages. It carries over the scenario and the first catalogue of five situations, which were written for the paper playtest. It also fills one gap in 5.1 with a default the playtest is to confirm: when a situation comes to the player and when the local commander applies doctrine (the "act-by" rule, MvpPlan 2.10).
 
-1. **Commanding by report and doctrine may not be fun.** The whole game is the loop "read a report, decide or set a standing answer, wait, read the outcome". If that feels helpless or dull, nothing else matters. Test: play the loop by hand on paper, then in a text-only prototype.
-2. **The pace may not hold a player.** Nobody knows yet whether a player returns three times a day for weeks. Test: play the text prototype in real time for two weeks, with a speed-up switch that exists for testing only.
-3. **The catalogue of situations and responses may be shallow.** Test: write five situations with three responses each and play them through the timelines in this document.
-4. **Old and uncertain information may be unreadable on a touch screen.** Test: a mockup of a far-frontier situation (4.2).
-5. **A simple AI ruler may not be a believable neighbour.** Test: scripted raiders and one trader in the prototype, before any full AI empire.
+**Set aside (D30): paper, then text first, then map first** (D29). The owner chose to go straight to the MVP.
+
+**Risk noted in review.** The question of whether the loop is fun (risk 1) is now answered only after an engine draws a map, text and panels, not after a few hours on paper. If the answer is no, more has been built by then. The MVP's build order puts the playable loop ahead of a polished map to shorten that wait.
+
+Risks, the most dangerous first, each with the cheapest test that would retire it. The list is the design partner's:
+
+1. **Commanding by report and doctrine may not be fun.** The whole game is the loop "read a report, decide or set a standing answer, wait, read the outcome". If that feels helpless or dull, nothing else matters. Test: play the loop in the MVP.
+2. **The pace may not hold a player.** Nobody knows yet whether a player returns three times a day for weeks. Test: play the MVP in real time for two weeks, with a speed-up switch that exists for testing only, and a log of every visit.
+3. **The catalogue of situations and responses may be shallow.** Test: five situations with three responses each in the MVP, with a log of which responses are chosen and which never are.
+4. **Old and uncertain information may be unreadable on a touch screen.** Test: the MVP's map of beliefs, played on an ARM64 tablet; the far region of its scenario is the far-frontier case of 4.2.
+5. **A simple AI ruler may not be a believable neighbour.** Test: scripted raiders and one trader in the MVP, before any full AI empire.
 6. **Working out what every seat knows may be too slow on the server.** Test: a simulation with many ships and many seats, measured.
 7. **The whole may be too much for one developer.** Answer: build in stages, each one playable.
-
-The three playables:
-
-- **Paper.** The timelines played by hand, with one person as the universe and one as the ruler. It costs hours and tests risks 1 and 3; it cannot test the real-time pace.
-- **Text first.** One human, one process, no graphics and no network: the simulation, a digest and orders as text, scripted raiders and a trader, and a scenario that starts with a far region already built, so that the delay is felt on the first day. It tests risks 1, 2, 3 and 5, and the simulation it needs is the core the finished game runs on.
-- **Map first.** A rough version of the mockup. It also tests risk 4, but a custom engine has to draw a map, text and panels before the first question about fun can be answered.
 
 ## 10. Consequences for the code
 
@@ -523,7 +523,10 @@ In the order the decisions depend on each other.
 | D26 | 2026-12-03 | Inactivity: dormant after 4 weeks, an AI empire after 6 months. |
 | D27 | 2026-12-03 | Detection by brightness: hard burn seen from far, low burn from a middle distance, coasting only up close. |
 | D28 | 2026-12-03 | Physics left out: gravity on ships, the third dimension, relativity, bodies blocking signals, lost messages. |
-| D29 | 2026-12-03 | Three playables in order: paper, text first, map first. |
+| D29 | 2026-12-03 | Three playables in order: paper, text first, map first. Replaced by D30. |
+| D30 | 2026-12-03 | Skip the paper playtest and the text-only prototype; the first playable is an MVP. |
+| D31 | 2026-12-03 | MVP choices: start in month 3, a seat that moves but cannot be lost, DirectWrite atlas text, the owner as the only player, touch tested on a Snapdragon X tablet. |
+| D32 | 2026-12-03 | The MVP is built to the implementation plan in `MvpPlan.md`. |
 
 ## 13. Glossary
 
