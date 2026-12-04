@@ -2,7 +2,7 @@
 
 Review of 4 December 2026. Eighteen decisions that need the owner, in the order in which postponing them starts to cost something.
 
-**Outcome, 4 December 2026.** After reading this backlog the owner decided every recommendation the review had made outright, and left open the questions it had said to settle by test. The decisions are recorded in `GameDesign.md` as D33 to D53, and `MvpPlan.md` was revised to match. The text below is kept as it was written, before those decisions.
+**Outcome, 4 December 2026.** After reading this backlog the owner decided every recommendation the review had made outright, and left open the questions it had said to settle by test. The decisions are recorded in `GameDesign.md` as D33 to D56, and `MvpPlan.md` was revised to match. The text below is kept as it was written, before those decisions.
 
 | Backlog entry | Outcome | Recorded as |
 |---|---|---|
@@ -11,16 +11,16 @@ Review of 4 December 2026. Eighteen decisions that need the owner, in the order 
 | OD-04 | Decided as recommended | D33 |
 | OD-17 | Decided as recommended | D49 |
 | OD-05 | Decided as recommended (rigid groups for the first playable; launch windows stay open) | D37 |
-| OD-06 | The method is decided; layout or thrust stays open | D38; open question 18 |
+| OD-06 | The method is decided; layout or thrust stays open until the comparison has been run, which the owner confirmed when asked again | D38; open question 18 |
 | OD-11 | Decided as recommended | D39 |
 | OD-07 | Decided as recommended, provisional until the paper sitting | D40 |
-| OD-08 | **Open.** Both candidates are built as a tuning value and settled by test | `GameDesign.md` 7.2; open question 21 |
-| OD-09 | The principle, standing relief and lapsing orders are decided; the form of a conditional answer and when relief leaves stay **open** | D41; open questions 19 and 20 |
+| OD-08 | First left open; then decided when asked again: the guard inside the walls, provisional until the scripted night has been run under both rules | D54 |
+| OD-09 | The principle, standing relief and lapsing orders were decided first; the form (a condition inside the response and one number per region) and relief as two answers were decided when asked again | D41, D55, D56 |
 | OD-10 | Decided as recommended | D42, D43, D52 |
 | OD-16 | Decided as recommended | D44 |
 | OD-12 | Decided as recommended | D36 |
 | OD-13 | Decided as recommended; the rates stay open | D45 |
-| OD-14 | Decided as recommended; the treaty record stays a proposal, because one objection to it was never answered | D46 |
+| OD-14 | Decided as recommended; the treaty record stays a proposal, because one objection to it was never answered, which the owner confirmed when asked again | D46 |
 | OD-15 | Decided as recommended | D47 |
 | OD-18 | Decided as recommended | D48 |
 
