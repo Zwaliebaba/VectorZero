@@ -225,7 +225,7 @@ This is a design default made to unblock the build, and it is marked for the own
 
 ### 3.12 Where values live
 
-All playtest values are kept in `Simulation/Tuning.h` as `inline constexpr` constants with their units in their names (R3, R6): sensor reach, act-by margins, siege clocks, costs, build times, the delay scale, and the two rules still open in `GameDesign.md` (the guard at night, section 15; the form of a conditional answer). Changing a value is a one-line PR that names the finding behind it.
+All playtest values are kept in `Simulation/Tuning.h` as `inline constexpr` constants with their units in their names (R3, R6): sensor reach, act-by margins, siege clocks, costs, build times, the delay scale, and the guard rule (section 13), which is decided (D54) and kept as a value so that its alternative can be tested. Changing a value is a one-line PR that names the finding behind it.
 
 ---
 
@@ -349,7 +349,7 @@ The catalogue lands two situations at a time, "convoy threatened" and "settlemen
 | **S7.1** | Two runs of seven days in real time, on two of the plans, on the desktop and on the tablet, with no developer controls. The owner visits when he wants to. At least one other person plays a run on their own machine. After the second run, five days away and a return. One arm of three real days at a delay scale of 500. | `Visits.csv` and the other logs for each run and each player. |
 | **S7.2** | Three people who did not build it read the build for ten minutes each on the tablet: the desk, the Farpoint example and the map. | Their answers to the three questions of G2 are in the playtest log. |
 | **S7.3** | The debrief. Open the raid plans and read `Events.log` beside `Beliefs.log`. Answer the questions of section 15, using the logs as the evidence. | `Design/Playtests/Playtest1-Log.md` is written. |
-| **S7.4** | The findings go into `GameDesign.md`: section 9 for the risks, the open questions for what changes, and the tuning table for any value that has earned a place. The act-by rule (3.11) is confirmed or replaced; the guard at night and the form of a conditional answer are put to the owner with what the tests and the play showed. | `GameDesign.md` is updated, and this plan is closed. |
+| **S7.4** | The findings go into `GameDesign.md`: section 9 for the risks, the open questions for what changes, and the tuning table for any value that has earned a place. The act-by rule (3.11) is confirmed or replaced; D54, D55 and D56, which are provisional, are confirmed or reopened on what the tests and the play showed. | `GameDesign.md` is updated, and this plan is closed. |
 
 **Gate G2** is in section 15.
 
@@ -487,7 +487,7 @@ Written to the findings of the review of 4 December 2026, and not yet played by 
 - If one side has at least double the other's strength, it wins and loses half the loser's strength, rounded down. The other side is destroyed.
 - Otherwise each side loses half the other's strength, rounded down and at least 1. The side with more left holds the field, and the other falls back. A tie goes to the side that was there first. One die adds luck: on a 1 the stronger side loses one more point, and on a 6 the weaker side does.
 
-**The guard at night.** Open in `GameDesign.md` 7.2, and a tuning value here (`GUARD_RULE`) so that both candidates can be played. Under *inside the walls*, a guard that refuses battle at its own settlement is taken inside: it does not stand in the way, it is lost with the settlement or when a home is plundered, and before that it may sally without its dug-in point or leave. Under *withdraw*, it leaves whole for the region's nearest other settlement, and is taken inside only where there is none. S4.11 runs the same scripted night under both, and the playtest is played under the one that does better.
+**The guard at night.** Decided as *inside the walls* (D54), and kept as a tuning value (`GUARD_RULE`) so that S4.11 can run the same scripted night under the alternative. Under *inside the walls*, a guard that refuses battle at its own settlement is taken inside: it does not stand in the way, it is lost with the settlement or when a home is plundered, and before that it may sally without its dug-in point or leave. Under *withdraw*, it leaves whole for the region's nearest other settlement, and is taken inside only where there is none. The playtest is played inside the walls unless S4.11 gives a reason not to.
 
 **A siege** runs while an attacker is at a settlement and no guard stands in the way. Its clock restarts if relief drives the attacker off or the attacker leaves.
 
@@ -577,14 +577,14 @@ The numbers are given in the order the tasks are expected to land. If they land 
 - **The sensing cost** rests on an estimate. It is measured in S3.8, early, with the remedy named.
 - **Touch on the tablet** is tested from stage 0 onward, not at the end.
 - **The act-by rule** is a design default made to unblock the build (3.11). If the playtest shows it is wrong, it changes the feel of doctrine more than any other single value.
-- **Two rules are open** and built both ways: the guard at night, and the form of a conditional answer. Each is a tuning value until S4.11 and the playtest have settled it.
+- **Three rules are decided and unplayed** (D54, D55, D56). The guard rule is kept as a tuning value so that S4.11 can test its alternative; the other two are what the adversarial raid plan is written to probe.
 
-## 18. Points to raise against `AGENTS.md`
+## 18. Points raised against `AGENTS.md`
 
-Neither point is a deviation yet. Both need the owner's word before S0.2.
+Both were raised on 3 December and neither is open now.
 
-1. **R7 and headers with no primary type.** `WindowsHeaders.h` owns a family of macros, and `Tuning.h` holds constants. Neither has a type to be named after. The proposal is to name such a header for what it holds and to add the rule to R7, rather than inventing a type to satisfy it.
-2. **`HeaderFilterRegex` matches only `*Tests` folders today.** Every new project folder has to be added to it, as the pull-request template already asks, or that project's headers go unchecked. S0.2 adds `Engine`; S0.5 adds `Simulation` and `VectorZero`.
+1. **R7 and headers with no primary type.** Settled on 4 December: R7 now says that such a header is named for what it holds, which covers `WindowsHeaders.h` and `Tuning.h`.
+2. **`HeaderFilterRegex` matches only `*Tests` folders today.** Not a deviation, and a thing to remember: every new project folder has to be added to it, as the pull-request template already asks, or that project's headers go unchecked. S0.2 adds `Engine`; S0.5 adds `Simulation` and `VectorZero`.
 
 ## 19. Where the old task numbers went
 

@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 from the owner's answer to it. Three questions it could not settle by argument are left open, each with the test that settles it: how the delay is brought forward (3.2), how a guard is protected at night (7.2), and the form of a conditional standing answer (5.1).
+**Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
 ## 1. The game in a paragraph
 
@@ -149,7 +149,7 @@ Travel time is `2 × √(distance ÷ acceleration)`, so it grows with the square
 - **Layout.** A first owned asset three or more light-hours out by weeks three to five, launched in the first session. It keeps 1 g and keeps the next moon 1.3 seconds away. A round trip of six to ten hours still fits inside every siege clock, so it changes what happens to forces and convoys and not to settlements, and it gives a newcomer a three-week supply line.
 - **Thrust and spacing.** For example, ten times the distances with drives of 10 g: the same flight times and ten times the delays. It is the only candidate that changes decisions in the first month. It costs "1 g" as a figure anyone can feel, makes a home order take most of a minute to confirm, and needs a ceiling on speed (3.4).
 
-**Known risk, partly answered.** A moon hop of 3.5 hours fits inside a night's sleep. Slow sieges (7.2) are the answer for settlements: a fleet can arrive overnight, but no settlement can fall in less than 24 hours. Forces are not yet covered; that is open in 7.2.
+**Known risk, answered.** A moon hop of 3.5 hours fits inside a night's sleep. Slow sieges (7.2) are the answer for settlements: a fleet can arrive overnight, but no settlement can fall in less than 24 hours. The guard inside the walls (D54, 7.2) is the answer for forces.
 
 **Set aside: today's rocketry.** Coasting transfers between planets take months (about eight to Mars), which is too slow even for a slow game. Coasting may return as a deliberate slow mode; see 4.1.
 
@@ -338,13 +338,24 @@ Decided with D7 (5.1): the responses offered in the decision panel and the stand
 
 **What it costs.** The more doctrine can do, the less an attentive player does by hand near home. That is acceptable only together with D40: the player's skill moves into the plan.
 
-**Open: the form of a conditional answer.** Every form needs a commander that can count (D52, D39). The candidates, to be probed in the playtest by a raid plan written to break them:
+**Decided (D55). The condition is inside the response, and each region carries one number.**
 
-- *The condition inside the response, and one number per region.* The condition is written into each response, and the governor's default is the best reply: hold unless doubled, go out only at an advantage, scuttle only in a clock's last hours. Each region carries one number, the odds its forces will accept (evens, one and a half to one, two to one, or any odds); a force on an operation may carry its own. This is what the first catalogue is written to.
-- *A cell that splits.* Any answer may be split once along the one thing its situation turns on: the odds for an assault, the stretch of the route for a convoy.
-- *Postures.* One stance fills a whole row, and single answers may be overridden. It is the least for a newcomer to set, and one probe then reads the whole row.
+- The condition is written into each response, and the governor's default is the best reply: hold unless doubled, go out only at an advantage, scuttle only in a clock's last hours.
+- Each region carries one number: the odds its forces will accept (evens, one and a half to one, two to one, or any odds). A force on an operation may carry its own.
+- "Outnumbered" is therefore not a situation in the catalogue. It is the number.
+- Answers that keep the guard in look alike from outside.
 
-**Open: when relief leaves.** *At once*, on the sighting: it arrives first and fights dug in, and a feint can draw it off. *When the clock starts*: it cannot be baited, and it fights without the advantage of being dug in. The first catalogue offers both as two answers, which may be the right end state: each has a named price.
+**Why.** It adds nothing to the doctrine screen, and it replaces a threshold nobody had set: the first catalogue fired at "half again", so a fleet facing 1.43 to 1 stood and was mauled. A probing ship now reads one sample of the policy and not the policy. And a default that is the best reply is what lets a governor, an absent player's empire and a settler run by the game share one autopilot (D47): it is safe by being right, not by being secret.
+
+**What it costs.** A ratio needs a size to compare, so this rests on D52 and D39: a commander counts a burning contact within a band and a dark one not at all. And a force ratio says something only for the answers that end in a fight; a convoy's answer turns on where it is along its route, and supply has no opponent.
+
+**Provisional** until the playtest's adversarial raid plan has probed it (MvpPlan section 14).
+
+**Later, not decided: a cell that splits, and postures.** Any answer could be split once along the one thing its situation turns on; or one stance could fill a whole row, with single answers overridden. Both are answers to scope when regions multiply. Postures have a known price: one probe then reads the whole row.
+
+**Decided (D56). Relief is offered as two answers.** *Relieve at once* leaves on the sighting: it arrives first and fights dug in, and a feint can draw it off. *Relieve when the clock starts* cannot be baited, and it fights without the advantage of being dug in. The governor's default is the second.
+
+**Why.** Each has a named price, and which is right depends on whether the ruler fears a feint or a close fight more. That is a choice of doctrine, which is what the catalogue is for (D7).
 
 **Set aside: free scripting.** Letting players write their own if-then rules is the most expressive option, but it turns the game into programming, is awkward on touch and hard to debug, and ends with players copying the best script from a forum.
 
@@ -469,7 +480,7 @@ Where forces can meet is decided in 3.2 (D37); what a siege's clock is, in 7.2 (
 
 **What it costs.** Any prize large enough to draw an attacker is a loss to the defender, and the yardstick of 7.1 has to hold against it.
 
-**Open.** What happens during a siege and what each side can do; how a guard is protected at night (7.2); and whether any attack still pays once every protection and both drains are in. The test is one page: the attacker's bill and prize for every target in the first scenario. If no target pays, a protection comes out.
+**Open.** What happens during a siege and what each side can do; and whether any attack still pays once every protection and both drains are in. The test is one page: the attacker's bill and prize for every target in the first scenario. If no target pays, a protection comes out.
 
 ## 7. The MMO
 
@@ -499,7 +510,7 @@ Two rules, decided with D11, make a loss the player did not see feel fair:
 
 **What it costs.** Nearly every holding far from help will read "cannot be relieved". That is honest, and it is a reason to give extending a reward (6), not to hide the figure.
 
-**Not yet covered: forces.** A squadron lost in one night is worth more than a week of its region's output. How a guard is protected at night is open (7.2), and until it is settled the restated yardstick holds for settlements and stores only.
+**Forces.** A squadron lost in one night is worth more than a week of its region's output. The guard inside the walls (D54, 7.2) is what brings forces under the yardstick: a guard that would lose is not destroyed in the night, and its owner decides its fate in the morning.
 
 **Decided (D12), as first worded on 3 December: one bad night costs at most about a week of progress.** Restated above by D42.
 
@@ -517,16 +528,23 @@ The goal is that a player never has to act urgently at night (1). Far from the s
 
 **Why.** Every assault lasts a full day, so it always includes the defender's waking hours, whatever their time zone. It is an invented rule that is easy to believe, because a dug-in settlement is hard to take. And a siege that lasts pulls allies and relief fleets into the fight.
 
-**What it costs.** There are no lightning strikes on settlements, and an attacker has to hold position for a day or more, exposed to relief forces. Relief at 1 g covers 0.12 AU inside a 24-hour clock and 1.1 AU inside 72 hours, so an outpost can be relieved only from its own neighbourhood; that keeps power local, and it means that for most of the map the waking hours hold no way to save a settlement. And the clock protects walls, not forces: a fleet at double strength arriving in the night destroys a standing guard and starts every clock in the region (open, below).
+**What it costs.** There are no lightning strikes on settlements, and an attacker has to hold position for a day or more, exposed to relief forces. Relief at 1 g covers 0.12 AU inside a 24-hour clock and 1.1 AU inside 72 hours, so an outpost can be relieved only from its own neighbourhood; that keeps power local, and it means that for most of the map the waking hours hold no way to save a settlement. And the clock protects walls, not forces: a fleet at double strength arriving in the night would destroy a standing guard and start every clock in the region; D54, below, answers that.
 
 **How it plays.** The player goes to sleep at 23:00. At 02:00 a neighbour lights their drives, and the player's sensors see it at once. At 05:30 the fleet arrives; doctrine holds the guard and docks the freighters, and the siege clock starts. At 07:00 the player wakes to "Outpost under assault since 05:30. It cannot fall before 05:30 tomorrow." The home squadron is 3.5 hours away, so relief can arrive before noon. For the outpost, the night cost nothing that being awake would have prevented.
 
 **Decided (D14). Starting values.** 24 hours for the smallest outpost; several days for a developed settlement. Both are provisional until a prototype has tested them.
 
-**Open: the guard at night.** Awake at the moment the neighbour's drives light, a player could move a guard out of the way for almost nothing; asleep, a guard that stands against double its strength is gone by morning, and it is worth more than the week of D12. Two candidates, to be chosen by a test and not by argument: the same scripted night played for a ruler who visits four times a day, one who checks every half hour and one who never leaves, under each rule, comparing what was lost for good.
+**Decided (D54). The guard inside the walls.** A guard that would hold the field still prevents the siege. A guard that would not is taken inside instead of being destroyed. It is lost with the settlement or, at a home, when the home is plundered. Before that it may sally, without the advantage of being dug in, or leave.
 
-- **The guard inside the walls.** A guard that would hold the field still prevents the siege. A guard that would not is taken inside instead of being destroyed. It is lost with the settlement or, at a home, when the home is plundered. Before that it may sally, without the advantage of being dug in, or leave. The night cannot cost a fleet, the morning holds a choice, and the garrison is part of the attacker's prize.
-- **Withdraw.** A guard that would not hold the field leaves for the region's nearest other settlement, whole, and is taken inside only where there is none. It needs no new rule; every clock starts unopposed.
+**Why.** Awake at the moment a neighbour's drives light, a player could move a guard out of the way for almost nothing; asleep, a guard that stood against double its strength was gone by morning, and it is worth more than the week of D12. This is D13's own argument taken one step further: it does not make the guard safe, it moves the guard's fate into the defender's waking hours. And of the two candidates it is the kinder to the attacker: a guard that withdraws escapes whole, while a guard inside is part of the prize unless its owner acts.
+
+**What it costs.** One more rule on the defender's side, in a design where the rules already favour the defender, and defenders may sit in port. Hence the limits of 6.2: one lever on a siege's length, and no further protection outside the home.
+
+**How it plays.** The player goes to sleep at 23:00. At 23:10 a neighbour lights the drives of a fleet twice the size of the home squadron. At 02:40 it arrives; the squadron is taken inside, and the siege clock starts. At 07:00 the player reads: "Home squadron inside the walls since 02:40. Outpost cannot fall before 02:40 tomorrow." The morning holds three choices: sally and fight without the walls, slip the squadron away to fight another day, or wait for an ally. Nothing was lost in the night; what is lost by tomorrow is the player's doing.
+
+**Provisional** until the scripted night of MvpPlan S4.11 has been run under this rule and under the alternative; the plan keeps both behind one tuning value. If what is lost for good still differs by more than a tenth of a week's output between a ruler who visits four times a day and one who never leaves, the decision is reopened.
+
+**Set aside: withdraw.** A guard that would not hold the field leaves whole for the region's nearest other settlement. It needs no new rule, but every clock then starts unopposed, the fleet is never at stake, and a lone settlement's guard has nowhere to go.
 
 Held in reserve: slow battles, in which every engagement lasts half a day or a day. It is one rule for forces everywhere, and it adds clocks to watch.
 
@@ -536,7 +554,7 @@ Held in reserve: slow battles, in which every engagement lasts half a day or a d
 
 **Set aside: no extra rule.** Doctrine and bounded loss alone would leave the night raid as the best raid, and players would set alarms.
 
-**Open.** The guard at night (above); what happens during a siege and what each side can do; how its length grows with the size of the settlement; after how long a home is plundered; and quiet hours. A siege clock restarts when the besieger leaves or is driven off (D41).
+**Open.** What happens during a siege and what each side can do; how its length grows with the size of the settlement; after how long a home is plundered; and quiet hours. A siege clock restarts when the besieger leaves or is driven off (D41).
 
 ### 7.3 Talk outside the game, and second accounts
 
@@ -679,7 +697,7 @@ A persistent universe (D17) in which home endures (D11) has no classic 4X ending
 
 **Decided (D26).** An empire whose owner is away passes through three stages:
 
-- **A short absence.** The empire runs on its doctrine and its governors: the autopilot of 5.3, standing relief (D41), a guard that cannot simply be destroyed in the night (open, 7.2), and a reserve that cannot be plundered (D42).
+- **A short absence.** The empire runs on its doctrine and its governors: the autopilot of 5.3, standing relief (D41), a guard that cannot simply be destroyed in the night (D54), and a reserve that cannot be plundered (D42).
 - **After 4 weeks away** it is marked dormant, to its owner only (D48). It keeps running, and its home stays protected.
 - **After 6 months away** it becomes an AI empire (7.5). It loses the protection of its home and can be conquered, which frees the place. A returning player starts again in a fresh place and keeps their chronicle and their doctrine.
 
@@ -698,13 +716,13 @@ Both periods are starting values. An account that never reached a milestone laps
 | Greatest warship thrust | 1 g (9.81 m/s²) | Decided (D2, D22); not yet tested in a prototype, and compared against other settings before the layout is fixed (D38) |
 | Delay scale (light-time per unit of distance, against the real value) | 1 | Decided (D38) as a named tuning value; the first playable is also played at other settings and with the delay off |
 | Length of a normal visit | 5–10 minutes, a few times a day | Decided (D10) as a design target |
-| The most one unanswerable attack may cost | about a week of the struck region's output, forces included | Decided (D12, restated by D42) as a yardstick; forces not yet covered (7.2) |
+| The most one unanswerable attack may cost | about a week of the struck region's output, forces included | Decided (D12, restated by D42) as a yardstick; forces come under it through D54 |
 | The most two weeks away may cost | to be set | Open (D42) |
 | A store's limit and its reserve | about two weeks and one week of the region's output | Decided (D45) as starting values |
 | Plunder at the end of a siege | half of what lies above the reserve | Decided (D42) as a starting value |
 | What a captured settlement keeps | its site and about half of what was built | Decided (D43) as a starting value |
 | Upkeep per point of strength per day | to come out of a model | Open (D45) |
-| The odds a force will accept | evens, 1.5 to 1, 2 to 1 or any odds, per region | Used in the first catalogue; the form is open (5.1) |
+| The odds a force will accept | evens, 1.5 to 1, 2 to 1 or any odds, per region | Decided (D55) as starting values |
 | Shortest siege, smallest outpost | 24 hours | Decided (D14) as a starting value |
 | Siege of a developed settlement | several days | Decided (D14) as a starting value |
 | Smallest population the game must work with | one human, with AI empires | Decided (D18) |
@@ -771,10 +789,10 @@ In the order the decisions depend on each other.
 
 1. **The system's layout.** What the invented system looks like, built from neighbourhoods that are bound groups (D17, D37), with thin ice at every home (D45). It waits on question 18. (3.3)
 2. **The seat: details.** The case of no named successor, capture, and the exposure of a travelling seat. The length of the gap is settled (D44). (4.3)
-3. **Doctrine: details.** The catalogue beyond the first, how a standing answer is scoped beyond a region and an operation, and the default when no doctrine applies. See also questions 19 and 20. (5.1)
+3. **Doctrine: details.** The catalogue beyond the first, how a standing answer is scoped beyond a region and an operation, and the default when no doctrine applies. The form of a conditional answer and when relief leaves are settled, provisionally (D55, D56). (5.1)
 4. **Regions: details.** Whether a region may span more than one bound group, development policies, where summaries begin, and what a governor may ask. (5.3)
 5. **Loss: details.** What "home" is and whether it can move, whether a repeated plunder needs a longer clock, the yardstick for absence, and how far an attacker can stay unidentified. What plunder and capture take is settled (D42, D43). (7.1)
-6. **Sieges: details.** What happens during a siege, how its length grows with size, plunder of a home, and quiet hours. See also question 21. (7.2)
+6. **Sieges: details.** What happens during a siege, how its length grows with size, plunder of a home, and quiet hours. The guard at night is settled, provisionally (D54). (7.2)
 7. **Alliances and talk: details.** What the game offers allies, the form of in-game chat, how treaties and trades travel, and how far a home sees. Where a newcomer starts is settled (D46). (7.3)
 8. **The map of beliefs.** How the map, when it comes, draws the four states of a track (D49), near home and on the far frontier. (4.2)
 9. **Detection: details.** The distance for each level of brightness, identification, the visibility of settlements, and sensors as things a player builds. (4.1)
@@ -787,11 +805,9 @@ In the order the decisions depend on each other.
 16. **Launch windows.** Whether the changing distance between moons returns as a decision. (3.4)
 17. **AI empires: details.** Temperaments, how an AI ruler plans at the third stage, and what a settler offers. (7.5)
 18. **Layout or thrust.** How the delay is brought forward, chosen on the comparison of D38. (3.2)
-19. **The form of a conditional answer.** One number per region, a cell that splits, or postures. (5.1)
-20. **When relief leaves.** At once, or when the clock starts. (5.1)
-21. **The guard at night.** Taken inside the walls, or withdrawn. (7.2)
-22. **Whether any attack still pays** once every protection and both drains are in. (6.2)
-23. **Who hosts the universe, and for how many.** (7.4)
+19. **Whether any attack still pays** once every protection and both drains are in. (6.2)
+20. **Who hosts the universe, and for how many.** (7.4)
+21. **Treaties.** Whether a treaty is one shared record between two empires of one neighbourhood. Proposed and not decided. (7.3)
 
 ## 12. Decision log
 
@@ -850,6 +866,9 @@ In the order the decisions depend on each other.
 | D51 | 2026-12-04 | A rule of scale; anything with a clock is reported at once; a governor's request arrives as a drafted operation; one autopilot. |
 | D52 | 2026-12-04 | A burning force shows its size within a band; the price of surprise is shown to both sides. |
 | D53 | 2026-12-04 | The first playable is built directly as the MVP application: no paper stage and no console stage. Lists before the map, gates with criteria and rules held by tests stand from D35. |
+| D54 | 2026-12-04 | The guard inside the walls: a guard that would lose is taken inside, not destroyed, and is lost only with its settlement. Provisional until the scripted night has been run. |
+| D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. |
+| D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
 
 ## 13. Glossary
 
