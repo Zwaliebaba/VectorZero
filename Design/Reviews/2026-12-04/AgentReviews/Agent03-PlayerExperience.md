@@ -20,10 +20,10 @@ Vector:Zero has the rarest thing a slow game can have: an honest reason for bein
 
 ## 3. Significant weaknesses
 
-**PX-1 — The first ten minutes are an open question, and the one worked answer is thin.** GameDesign 2.2 (D23), open question 13, D31. *Confirmed gap; that it loses players is a hypothesis.*
+**PX-1 — The first ten minutes are an open question, and the one worked answer is thin.** GameDesign 2.2 (D23), open question 13, D31. *Confirmed problem (a gap in the design); that it loses players is a hypothesis.*
 D23's "how it plays" gives four actions in twenty minutes: found, build a mine, launch a survey ship, accept an offer. D16 removes the choice of site, and movement between moons costs no propellant (MvpPlan 9), so thrust is not a choice either. The map is "live" and looks frozen: at a view two million km wide on 2,000 pixels, a moon at 1–10 km/s moves one pixel every 2–17 minutes, and a ship at 1 g has travelled 1,766 km, under two pixels, ten minutes after launch. The digest, the first tab (4.2), opens empty. D23 set aside "slow from the first minute" because "a newcomer taps twice, waits and does not return"; the chosen design taps four times. The session that decides whether there is a second one is the least designed part of the game, and D31 means the MVP will not exercise it.
 
-**PX-2 — The supply of news does not support "a few times a day" until month 3, and the documents hold two different month 3s.** D10, D23, D24, D9, MvpPlan 9. *Confirmed from the documents' own counts; estimates marked.*
+**PX-2 — The supply of news does not support "a few times a day" until month 3, and the documents hold two different month 3s.** D10, D23, D24, D9, MvpPlan 9. *Confirmed problem, from the documents' own counts; my estimates are marked.*
 
 | Stage | Visit-worthy events the documents name | Derived from MvpPlan tuning (my estimate) | Against 3–4 visits a day |
 |---|---|---|---|
@@ -34,7 +34,7 @@ D23's "how it plays" gives four actions in twenty minutes: found, build a mine, 
 
 D9's month 3 has 30 settlements; MvpPlan's has 7. That is one new settlement every 2.6 days against one every 12.5. The design does not yet know its own growth rate, and all pacing follows from it. For ten weeks a player keeping D10's cadence opens the game two times in three to find nothing new, so D24's opportunities must carry about 15 of the first 21 visits, and what counts as an opportunity is open.
 
-**PX-3 — The defining mechanic changes no decision before week 6.** D1–D3, D7, D11, D23. *Confirmed.*
+**PX-3 — The defining mechanic changes no decision before week 6.** D1–D3, D7, D11, D23. *Confirmed problem.*
 
 | Distance | Light | Ship at 1 g | Light as a share of the flight |
 |---|---|---|---|
@@ -45,28 +45,28 @@ D9's month 3 has 30 settlements; MvpPlan's has 7. That is one new settlement eve
 
 D23 dates "the first taste of the delay" to week 2: a 40-minute-old report about a ship that flew for six days. The first event in which the delay decides who acts is D7's raid in week 6 or D11's outpost in week 8. D3's claim that at 1,000 AU "the news is no longer far ahead of the fleet" does not survive the table: light is still fifteen times faster. What the player feels as "the delay" is three things: time stamps, doctrine acting in their place in the last hours of an approach, and the earliest-confirmation figure. For planning, the picture of a region five light-hours away is current; travel time is what makes it remote. A newcomer who came for light-speed command plays a build-timer game for six weeks.
 
-**PX-4 — The first teaching situation is missed by most players.** D23 ("day 3 … two hours out"), MvpPlan 2.10. *Confirmed by arithmetic.*
+**PX-4 — The first teaching situation is missed by most players.** D23 ("day 3 … two hours out"), MvpPlan 2.10. *Confirmed problem (arithmetic).*
 Under 2.10 a contact first sighted two hours out has its act-by at once: no order can arrive before it, so the governor's default fires and the digest reports it. On the most generous reading, with the whole two hours to respond, a visit falls inside the window 33% of the time at four visits a day and 25% at three. "The first situation and the first standing answer" reaches a minority; the rest read about a default they never chose. (The documents also place a newcomer's first raid on day 1 in D7, on day 3 in D23 and in week 2 in 7.5.)
 
-**PX-5 — The loop is reactive by construction.** D7, 4.2, MvpPlan 2.9 and 10. *Confirmed for the MVP; the effect on feel is a hypothesis.*
+**PX-5 — The loop is reactive by construction.** D7, 4.2, MvpPlan 2.9 and 10. *Confirmed problem for the MVP; its effect on feel is a hypothesis.*
 Five of five situations are threats. The digest is ordered situations, reports, opportunities. The mockup has no place where the player's own intent is shown. Section 5.2 (direct orders) is one word, "Open", and section 6 has "exploring, expanding and fighting" still to cover. In the MVP the only external events that are not threats or possible threats are the trader's calls. A screen that mostly brings threats is opened with dread, not curiosity.
 
 **PX-6 — The trough between the two regimes.** D3, D17, D21. *Hypothesis.*
 From about week 2 to week 6 an empire is one or two neighbourhoods: everything is 40 light-minutes and six days apart. Information is nearly fresh and hands are six days slow, which is neither hands-on nor the age of sail. D21 makes hauling inside a region automatic, which is right for month 3 and removes the only recurring short-cycle activity a one-region player would have. D3 describes the two ends; the player lives in the middle for a month.
 
-**PX-7 — Waiting has a clock but no content.** D2, D22, 4.2. *Partly confirmed.*
+**PX-7 — Waiting has a clock but no content.** D2, D22, 4.2. *Hypothesis; the figures are confirmed.*
 Between "order sent" and "outcome read" nothing changes the odds or asks for a decision. The mockup's own timeline shows four beats in sixteen days for the Kestrel operation: one per twelve visits. A 0.1 g convoy to the Pale takes 54 days, so a mis-tap costs two months.
 
-**PX-8 — D12 is contradicted by D11's own example, and the day after a loss is undesigned.** 7.1. *Confirmed.*
+**PX-8 — D12 is contradicted by D11's own example, and the day after a loss is undesigned.** 7.1. *Confirmed problem.*
 D11's example loses "three weeks of building" in one night; D12 caps a bad night at about a week. Re-reaching a site 36 AU out takes 17 days at 1 g and 31 at freighter thrust; beyond 6.0 AU the flight alone exceeds seven days. On MvpPlan's tuning the Home Squadron is 120 materials, twelve days of Home's income. And "how progress is measured" is open (question 5), so today the yardstick can be neither met nor missed. After the last transmission the player is offered a doctrine edit for a place that no longer exists, no name for the attacker, and a rebuild that starts with a 17-day flight. The MVP leaves founding out, so its playtest will observe loss with no recovery.
 
-**PX-9 — The night is protected; a day off is not.** D13, D14, D10. *Confirmed by arithmetic for settlements; a hypothesis for fleets.*
+**PX-9 — The night is protected; a day off is not.** D13, D14, D10. *Confirmed problem for settlements (arithmetic); a hypothesis for fleets.*
 A player with one visit a day sees 15–23% of outpost sieges too late for relief 3.5–5.5 hours away to arrive. After one skipped day (a 32.5-hour gap), any outpost attacked in the first 12–14 hours of the gap falls. No catalogue response sends relief from elsewhere in the region. For fleets, MvpPlan 10 destroys a force met by double its strength and does not say whether "outnumbered: withdraw" saves a guard already at its settlement. If it does not, the siege clock protects walls and not ships, and OGame's bedtime ritual of sending the fleet away returns; it would be free here, since moves between Oro's moons cost no propellant.
 
-**PX-10 — Presence still pays near the seat.** MvpPlan 2.10, D23, D5. *Partly confirmed.*
-Act-by windows at Home are one to two hours. Four visits a day catch 17–33% of them; an hourly checker catches 71–75%. D23 says work at the outpost "takes minutes", and no document mentions a build queue: if idle minutes are lost production, the best first week is played every ten minutes. And urgency travels with the seat (D5): the region the ruler moves to stops being night-safe.
+**PX-10 — Presence still pays near the seat.** MvpPlan 2.10, D23, D5. *Hypothesis; the window arithmetic is confirmed.*
+For anything first seen close in, act-by windows at Home are one to two hours. Four visits a day catch 17–33% of them; an hourly checker catches 71–75%. D23 says work at the outpost "takes minutes", and no document mentions a build queue: if idle minutes are lost production, the best first week is played every ten minutes. And urgency travels with the seat (D5): the region the ruler moves to stops being night-safe.
 
-**PX-11 — D10's budget is about four real decisions, and two cases exceed it.** D10, D9, 4.2, MvpPlan S5.3. *Estimate; a hypothesis until measured.*
+**PX-11 — D10's budget is about four real decisions, and two cases exceed it.** D10, D9, 4.2, MvpPlan S5.3. *Hypothesis, resting on my estimates.*
 One situation in the mockup is about 140 words (entry 30, three responses 75, draft order 35), a third of them figures to compare. At 150–200 words a minute plus a look at the map and 30–60 seconds of weighing, that is about 1.5–2 minutes.
 
 | Visit | News items | Decisions | Reading | Minutes |
@@ -77,12 +77,12 @@ One situation in the mockup is about 140 words (entry 30, three responses 75, dr
 | Month 3, D9's morning | 6 | 4 and a request | about 650 words | 7–11 |
 | Return after 14 days | 35–55 | few still live | 1,050–1,650 words | 5–11 before the first decision |
 
-The mockup carries about 300 words on one desk-sized screen, and the handheld sequence is one sentence in MvpPlan 2.9. The current mockup already answers points 2, 3 and 5 of section 4.2, which still describes the deleted first image; it adds a "Contingency" tab that no document explains, and it still shows the easy case, a 19-minute delay against a threat 14 days away.
+The mockup carries about 300 words on one desk-sized screen, and the handheld sequence is one sentence in MvpPlan 2.9. The current mockup already answers points 2 and 3 and most of point 5 of section 4.2, which still describes the deleted first image; it adds a "Contingency" tab that no document explains, and it still shows the easy case, a 19-minute delay against a threat 14 days away.
 
 **PX-12 — Progress is rewarded with slower feedback and no new verbs.** D22, D23, D25. *Hypothesis.*
 Feedback goes from 3.5 hours to 6 days to 17 days to 3 months. Thrust is capped at 1 g, research appears nowhere in the design, and the last new verb on the design's own timelines arrives in month 2 or 3 (first conquest, governors). After that there are honours, whose details are open. The design must show that the ruler's seat is the better seat, or players will learn that the fun is at home and stay small.
 
-**PX-13 — The MVP tests month 3, on its author, paced by a human hand.** D30–D32; MvpPlan 1, 11, 12. *Confirmed.* See H7.
+**PX-13 — The MVP tests month 3, on its author, paced by a human hand.** D30–D32; MvpPlan 1, 11, 12. *Confirmed problem.* See H7.
 
 ## 4. Unvalidated assumptions
 
@@ -97,10 +97,9 @@ Feedback goes from 3.5 hours to 6 days to 17 days to 3 months. Thrust is capped 
 ## 5. Unintended consequences
 
 - **Appointment play.** A timeline exact to the minute invites players to be present for arrivals. The attacker chooses the minute, so presence near the target is the attacker's by default.
-- **The bedtime fleet-save** (PX-9), if doctrine cannot save ships.
 - **Voluntary alarms.** If night alerts can be switched on, some players will, and the night goal is kept by the rules and broken by the settings.
 - **The protection racket.** For an exposed far outpost, "buy them off" (20 materials) dominates losing the settlement, so the best frontier doctrine against raiders is to pay.
-- **Digest dread** (PX-5), **staying small** (PX-12) and **camping the first days** (PX-10).
+- Already described: **the bedtime fleet-save** (PX-9), **digest dread** (PX-5), **staying small** (PX-12) and **camping the first days** (PX-10).
 - **Nobody builds exposed.** The label teaches players to avoid it, so the signature moment happens only to those who did not read it.
 - **Fear of the slow option.** After one wasted 54-day order, players stop using low thrust, and D22's central trade loses a branch.
 
@@ -212,7 +211,7 @@ The Pale, 5 light-hours out; raiders (6) arrive coasting.
 8. **Old news is coarse news.** Summarise by age as D9 summarises by distance, and hold every visit to a budget of about four decisions and 400 words. *Benefit:* the returning player reads a page and not a backlog. *Cost:* S–M, reusing S4.8. *Depends on:* D9's summaries. *Validate:* E6. *Confidence:* high.
 9. **A home build queue from minute one, and honest short windows.** A window shorter than a normal waking gap is shown as doctrine's from the start, with a "keep or change" review afterwards and not a missed decision. *Benefit:* removes two rewards for constant checking, and makes the first session about planning. *Cost:* S. *Depends on:* question 13 and MvpPlan 2.10. *Validate:* E1, E2. *Confidence:* medium.
 10. **Resolve sieges in watches.** A siege advances in 8-hour steps; each side commits its stance for the next watch before it begins; doctrine fills in for an absent side. *Benefit:* three decisions a siege-day that fit three visits, with nothing gained by checking in between. *Cost:* M. *Depends on:* question 6. *Validate:* one hour on paper. *Confidence:* medium; this is the proposal I most want attacked.
-11. **Change what the MVP can prove, not its size.** (a) Play a first week on paper before stage 4. (b) The owner visits when he wants to, and the thresholds for risk 2 are written down before day 1. (c) Week 2's raids come from a seeded rule, not from a hand. (d) Script one early loss and allow one re-founding. (e) Three outsiders play ten minutes of the stage-4 build. *Benefit:* the fortnight answers for a player and not only for its author. *Cost:* S each, M for (d). *Depends on:* the owner's agreement to amend D31. *Validate:* E1–E7 are these tests. *Confidence:* high.
+11. **Change what the MVP can prove, not its size.** (a) Play a first week on paper before stage 4. (b) The owner visits when he wants to, and the thresholds for risk 2 are written down before day 1. (c) Week 2's raids come from a seeded rule, not from a hand. (d) Script one early loss and allow one re-founding. (e) Three outsiders play ten minutes of the stage-4 build. *Benefit:* the fortnight answers for a player and not only for its author. *Cost:* S each, M for (d). *Depends on:* the owner's agreement to amend D30 and D31. *Validate:* E1–E7 are these tests. *Confidence:* high.
 
 ## 9. Alternative solutions
 
@@ -268,6 +267,6 @@ I would choose C1, with C3's definition of the unit, and keep C2 for the day emp
 - **"The report loop is the game; prove it before layering plans on top."** The strongest form: one developer cannot afford a second loop until the first is shown to be fun. I agree on order; recommendation 4 is a reordering and a few situations, not a second loop.
 - **"Starting in month 3 is right, because the far frontier is the riskiest part."** True for the order of risk. My claim is narrower: no player ever reaches month 3 except through week 1, and week 1 can be tested for an afternoon's work.
 - **"A far trader and a probe on day 1 are contrivances; D23's purity is the identity."** Both use only decided rules. D23 forbids speeding the game up, and it does not forbid a newcomer hearing from far away.
-- **"Standing relief and sieges in watches flatten skill."** The strongest form: a present, attentive player ought to beat an absent one, and watches are the artificial rule D13 refused. That is a fair hit on watches. My answer is that the 24-hour minimum is already a rule of this kind, and that skill should live in the plan.
-- **"Survivors and fast re-founding cheapen loss."** The stakes are the point of D11. I am arguing for a next step, not a refund; the weeks and the stores still go.
+- **"Standing relief and sieges in watches flatten skill."** A present, attentive player ought to beat an absent one, and watches are the artificial rule D13 refused. That is a fair hit on watches. My answer is that the 24-hour minimum is already such a rule, and that skill should live in the plan.
+- **"Survivors and fast re-founding cheapen loss."** I am arguing for a next step, not a refund; the weeks and the stores still go.
 - **"Without daily hooks, retention will be poor."** This may be right, and nothing in the documents can refute it. I would rather the game learn that honestly from a visit log than avoid learning it by adding a streak.
