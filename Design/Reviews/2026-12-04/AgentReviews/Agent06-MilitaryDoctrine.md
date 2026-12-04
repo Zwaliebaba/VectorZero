@@ -2,11 +2,11 @@
 
 Reviewer: Agent 06 — Military Strategy and Doctrine Designer. Reviewed commit abe29a5 (main). Phase 1 independent review, written without sight of any other specialist's findings.
 
-Every figure below was computed with scratch Python kept outside the repository, from the formulas and tables in `GameDesign.md` and `MvpPlan.md`. The formula is given with each result so that it can be checked by hand. Where a rule had to be interpreted, the reading is stated.
+Figures were computed with scratch Python kept outside the repository, from the formulas and tables in `GameDesign.md` and `MvpPlan.md`; each is given with its formula so that it can be checked by hand. Where a rule had to be interpreted, the reading is stated.
 
 ## 1. Verdict in brief
 
-War in Vector:Zero has the right skeleton and almost no muscle yet. The skeleton is worth protecting: a 24-hour floor under every settlement, stealth priced in time by physics, a fleet that withdraws by default when its owner is asleep, and a relief radius that falls out of `g` and the siege clock with no invented rule. But the design describes only the defender, and it computes the defender's safety against an attacker who behaves irrationally: the best dark approach gives 0.6 to 1.8 hours of warning, not days, at a clock time the attacker chooses, and the "exposed" mark (MvpPlan S4.3) overstates the warning by about a hundred times. Under the playtest rules a siege is decided before it starts, the fight rules have a dominant policy, and at least three of the fifteen responses are never correct. A player who visits four times a day decides in person 19–36% of fast situations near home and none that an attacker has timed, while the acts that change outcomes (relief, concentration, re-tasking) are plain orders that doctrine cannot give, so being online still pays. There is no offence at all: no target intelligence, no mission orders, no stated payoff. Military play today offers safety without attention, and a little depth with it; it does not yet offer depth without attention. The repair is mostly subtraction and re-pointing: tell the truth about warning, let standing orders do everything a present player could do, and move the player's own decisions out of the reaction window and into the plan.
+War in Vector:Zero has the right skeleton and almost no muscle yet. The skeleton is worth protecting: a 24-hour floor under every settlement, stealth priced in time by physics, a fleet that withdraws by default when its owner is asleep, and a relief radius that falls out of `g` and the siege clock with no invented rule. But the design describes only the defender, and it computes the defender's safety against an attacker who behaves irrationally: the best dark approach gives 0.6 to 1.8 hours of warning, not days, at a clock time the attacker chooses, and the "exposed" mark (MvpPlan S4.3) overstates the warning by about a hundred times. Under the playtest rules a siege is decided before it starts, the fight rules have a dominant policy, and at least three of the fifteen responses are almost never correct. A player who visits four times a day decides in person 19–36% of fast situations near home and none that an attacker has timed, while the acts that change outcomes (relief, concentration, re-tasking) are plain orders that doctrine cannot give, so being online still pays. There is no offence at all: no target intelligence, no mission orders, no stated payoff. Military play today offers safety without attention, and a little depth with it; it does not yet offer depth without attention. The repair is mostly subtraction and re-pointing: tell the truth about warning, let standing orders do everything a present player could do, and move the player's own decisions out of the reaction window and into the plan.
 
 ## 2. Strongest aspects
 
@@ -15,11 +15,11 @@ War in Vector:Zero has the right skeleton and almost no muscle yet. The skeleton
 3. **Withdraw as the default (MvpPlan 10).** OGame's lesson is that when ships die fast and bases do not, players invent a bedtime ritual to hide the fleet. Here the default standing answer *is* that ritual, with no ritual. Protect it.
 4. **The relief radius is geometry, not a rule.** A force at 1 g covers `g·T²/4` inside a clock of length `T`: 0.12 AU in 24 hours, 1.1 AU in 72 hours. That gives three kinds of holding without a line of special-casing: home (never lost), the neighbourhood (relievable), the frontier (garrison only).
 5. **D11's two fairness rules.** "Every loss was a shown risk" and "every loss tells its story" are the right contract for a game of unseen losses. The implementation of the first is wrong (MS-2); the principle is not.
-6. **Doctrine as the player's own answer (D7), and earliest confirmation (MvpPlan S3.3).** Ownership of the outcome, and a number that makes stale command a planning quantity.
+6. **Doctrine as the player's own answer (D7), and earliest confirmation (MvpPlan S3.3).** The first gives ownership of the outcome; the second turns stale command into a number to plan with.
 
 ## 3. Significant weaknesses
 
-### MS-1. The real warning is one to two hours, at an hour the attacker picks (D27, MvpPlan 9 sensor table, S3.1) — confirmed problem (arithmetic)
+### MS-1. The real warning is about an hour, at an hour the attacker picks (D27, MvpPlan 9 sensor table, S3.1) — confirmed problem (arithmetic)
 
 **Model.** The attacker hides wherever the sensor table allows: any thrust beyond hard-burn reach, low burn (taken as 0.1 g) between hard-burn and low-burn reach, coasting inside low-burn reach, and a 1 g burn only to brake. With coasting speed `v`, braking takes `v/g` and is seen at once; a coaster is also seen inside the coasting reach `R_c`. So the warning is `v/g` when `v ≥ √(2·g·R_c)` and `R_c/v + v/2g` below that, with a minimum of **`W_min = √(2·R_c/g)`**. The dark coast over distance `R_d` takes `T = R_d/v`, so **`W × T = R_d / g`**.
 
@@ -30,7 +30,7 @@ War in Vector:Zero has the right skeleton and almost no muscle yet. The skeleton
 | Pale Harbor, and every sensor a player builds | 53 min | 31 km/s | 5.5 days | 1.3 days | 0.4 days | 2.9 days |
 | Farpoint (no burn detection) | 34 min | none needed | 0: burn at 1 g all the way | — | — | 48 min |
 
-Whole approaches from rest, against an open 1 g flight:
+The last column is S4.3's model: a 1 g flight from rest at the edge of hard-burn reach (of coasting reach for Farpoint), `2·√(R/g)`. Whole approaches from rest, against an open 1 g flight:
 
 | From | Open, watched | Shortest warning | 3.5 h warning | 8.5 h warning |
 |---|---|---|---|---|
@@ -42,8 +42,8 @@ What follows:
 
 - D27's example (0.5 AU, three weeks, "about an hour out") is right for the one point it picks: 0.5 AU in 21 days is 41 km/s, which brakes in 70 minutes. But surprise does not cost three weeks. It costs a point on a curve, and a warning as long as a night's sleep costs under three extra days against everything except a Home array.
 - **The attacker chooses the clock time.** Flight is deterministic (MvpPlan 2.3). Leaving an hour later lights the brake an hour later. The warning will begin just after the defender's last evening visit.
-- **No tuning of the table makes the night safe through warning.** `W_min` depends only on the coasting reach. A guaranteed 8.5-hour warning needs `R_c = g·W²/2` = 4.6 million km: 23 times the Home array's, and five times the distance between Oro's moons, at which point "coasting is seen only up close" is false and D27's choice has gone. A picket ring does not close the gap either: a ring at 0.1 AU needs about 940 sensors of Pale Harbor's class.
-- Hard-burn and low-burn reach do not buy the defender warning. They buy the *attacker's time cost*. That is a real and good trade, but it is the reverse of what the sensor table suggests to a player.
+- **No tuning of the table makes the night safe through warning.** `W_min` depends only on the coasting reach. A guaranteed 8.5-hour warning needs `R_c = g·W²/2` = 4.6 million km: 23 times the Home array's, and five times the widest gap between Oro's moons, at which point "coasting is seen only up close" is false and D27's choice has gone. A picket ring does not close the gap either: a ring at 0.1 AU needs about 940 sensors of Pale Harbor's class.
+- Hard-burn and low-burn reach do not buy the defender warning; they raise the *attacker's time cost*. That is a good trade, but it is not what the sensor table suggests to a player.
 
 **Consequence for the player.** Near home the true warning is shorter than the 3.5–5.5-hour moon hop, so the guard fights alone and every such contact goes to doctrine ("at once", MvpPlan 2.10). Only the siege clock protects the night; warning does not.
 
@@ -52,7 +52,7 @@ What follows:
 - S4.3 assumes "a 1 g attacker from the edge of sensor reach". Against the best approach that overstates warning by 122× (Home), 95× (Vesper Works) and 77× (Pale Harbor).
 - It counts one message leg. Relief by order needs the report inbound, the player's absence, the order outbound and the flight.
 - It compares help with *warning*. What decides whether a settlement falls is help against *warning plus siege clock*, and whether the help is strong enough.
-- At the scenario's start S4.3 flags one settlement of eight (Farpoint). On "can help arrive before the clock ends", Vesper Works and Pale Harbor cannot be relieved from outside their region at all (106 hours and 412 hours of flight against 72), and Vesper Cut and Farpoint depend on a local guard that no standing answer sends (MS-4).
+- At the scenario's start S4.3, as I read it, flags one settlement of seven (Farpoint). On "can help arrive before the clock ends", Vesper Works and Pale Harbor cannot be relieved from outside their region at all (106 hours and 412 hours of flight against 72), and Vesper Cut and Farpoint depend on a local guard that no standing answer sends (MS-4).
 - Building a 30-material sensor at Farpoint clears the flag on S4.3's arithmetic (2.9 days of "warning"), and changes nothing: the real warning is 53 minutes and help is still 17 days or a 2-point guard.
 
 D11's first rule is the promise that makes an unseen loss fair. The display that carries it would be wrong on the first day of the playtest.
@@ -63,17 +63,17 @@ A situation comes to the player only if a visit falls inside the window `L = lea
 
 | Window `L` | 3 visits a day | 4 visits a day | Hourly, 07:00–23:00 |
 |---|---|---|---|
-| 20 min | 6% | 8% | 34% |
+| 20 min | 6% | 8% | 33% |
 | 1 h | 14% | 19% | 71% |
-| 1.5 h | 21% | 28% | 74% |
+| 1.5 h | 20% | 27% | 73% |
 | 2 h | 27% | 36% | 76% |
-| 3.5 h | 46% | 60% | 82% |
+| 3.5 h | 45% | 60% | 82% |
 | 8.5 h | 92% | 100% | 100% |
 
 | Situation | Home (2 s) | Vesper (20 min) | The Pale (5 h) |
 |---|---|---|---|
 | Under assault (1 h after the clock starts) | 19% | 8% | 0 |
-| Contact on a 3.5-hour moon hop (act-by 2 h out) | 28% | 16% | 0 |
+| Contact on a 3.5-hour moon hop (act-by 2 h out) | 27% | 16% | 0 |
 | Dark approach, warning under 2 h ("at once") | 0 | 0 | 0 |
 | Anything begun at 22:40 with a window under 8.3 h | 0 | 0 | 0 |
 
@@ -81,8 +81,8 @@ So near home a four-visit player decides a fifth to a third of fast situations a
 
 The design's answer is that this should not matter, because doctrine applies the player's own answer. It matters to the extent that presence can do what doctrine cannot: fit the response to the particulars, and give plain orders. A worked case with the scenario's forces: an attacker of 9 leaves a moon 650,000 km from Brask (4.5 hours); the Home Squadron and escort (8) are 3.5 hours away at Halla.
 
-- **Player present.** The squadron reaches Brask first and is its guard, dug in: 9 against 8+1. Each side loses 4, the tie goes to the defender, and no siege starts.
-- **Player absent.** Brask is besieged at 03:16. The squadron arrives as relief with no bonus: 8 against 9, each loses 4, the besieger holds. Brask falls and the squadron is halved.
+- **Player present.** The squadron reaches Brask first and, on the reading that a force at its own settlement is that settlement's guard, fights dug in: 9 against 8+1. Each side loses 4, the tie goes to the defender, and no siege starts.
+- **Player absent.** Brask is besieged when the attacker lands. The squadron arrives as relief with no bonus: 8 against 9, each loses 4, and the besieger holds on five rolls in six. Brask falls and the squadron is halved.
 
 Same forces, opposite results, decided by whether the player looked during one hour. Far away the windows are all zero and presence is worth nothing, as the design intends, with one exception (MS-4).
 
@@ -126,7 +126,7 @@ At the Pale, whether Farpoint is relieved by the Pale Guard depends on whether a
 | Wed 12:30 to Fri 22:30 | Eleven visits on station, at no risk and no cost | Eleven visits with the same line |
 | Sat 00:05 | Plunders | Loses 43% of the empire's propellant output |
 
-There are three cases. Unrelievable: decided at arrival by guard against attacker. Overmatched besieger: it withdraws whole and nothing happens. Strengths within a factor of two and hidden: one fight in the first hours. In none of them does anything happen in the remaining hours of the clock. D13's price on the attacker ("exposed to relief") is zero wherever no relief is in range, which is everywhere outside a home neighbourhood.
+There are three cases. Unrelievable: decided at arrival by guard against attacker. Overmatched besieger: it withdraws whole and nothing happens. Strengths within a factor of two and hidden: one fight in the first hours. In none of them does anything happen in the remaining hours of the clock. D13's price on the attacker ("exposed to relief") is zero wherever no relief is in range, which in the MVP scenario is every settlement outside the Home region.
 
 **The exception.** If the besieger's strength is hidden until shadowed, the slow clock gives the defender a real sequence over three visits: scout, read, commit. That is worth keeping, and it needs a rule on what a besieged settlement reports.
 
@@ -137,10 +137,10 @@ There are three cases. Unrelievable: decided at arrival by guard against attacke
 Reading: the +1 raises the guard's strength for the comparison and for the attacker's losses; losses come off real points.
 
 - **The stronger side masses to twice the guard plus one.** Then every guarded settlement costs exactly 1 point, whatever its guard: 8 against a guard of 3 loses 1; 7 loses 2.2 on average.
-- **Garrison points after the first are nearly worthless.** A 1-point guard costs any attacker of 2 or more exactly 1 point. A guard of 2 costs 1.0–1.2; a guard of 3 costs 1.0 against 8 or more. The best disposition is a one-point tripwire everywhere and the rest in one stack. The scenario's guards of 2 and 3 are the worst sizes available.
+- **Garrison points after the first are nearly worthless.** A 1-point guard costs any attacker of 2 or more 1.0–1.2 points. A guard of 2 costs the same; a guard of 3 costs 1.0 against 8 or more. The best disposition is a one-point tripwire everywhere and the rest in one stack. The scenario's guards of 2 and 3 are the worst sizes available.
 - **The weaker side should split into singletons.** "At least 1" and "the winner loses 1" make every meeting cost a point. Ten against five concentrated: loses 1. Ten against five singletons met in turn: loses 5. Ten singletons destroy a fleet of ten.
-- **Delay does not scale.** One point buys 12 hours against a fleet of any size; two singletons buy a whole outpost clock for 40 materials.
-- **Dug in is worth at most one attacker point**, and only for odd guards. It is a thin expression of "a dug-in settlement is hard to take" (D13).
+- **Delay does not scale.** One point buys 12 hours against a fleet of any size; two singletons hold any fleet off for 24 hours for 40 materials.
+- **Dug in is worth at most one attacker point** (for odd guards of 3 or more) and two points on the doubling threshold. It is a thin expression of "a dug-in settlement is hard to take" (D13).
 - **Luck is ±1 on one roll in three, only inside the factor-of-two band.** Outcomes are computable. That is defensible (Neptune's Pride, as I recall it, resolves combat deterministically with a defender's bonus, and its depth is in timing and diplomacy), but it moves all the depth into intelligence, and intelligence is the thinnest part of this design (MS-11).
 
 Three ambiguities to settle before S4.2: *Delay* costs "1 point" in the catalogue and "half" in the fight rule; "a tie goes to the defender" does not say who defends when relief attacks a besieger; and the siege "runs while no guard stands in the way" while *Hold* says the guard "is lost if the settlement falls".
@@ -159,7 +159,7 @@ Situation 2 reduces to a lookup: relief possible, *Hold*; raiders, pay; otherwis
 
 Step by step, an attacker must: (1) find a target and learn its guard and its relief: there is no scouting order, and settlement visibility and identification are open (4.1); (2) size the force: computable (MS-6); (3) choose the approach: the trade of MS-1, which no screen shows; (4) choose the arrival hour: free; (5) instruct the fleet: only the five defensive situations exist, with no "on arrival", no abort criterion, no threshold; (6) hold for 24–72 hours: empty; (7) collect: what plunder and capture take is open (7.1). Steps 1, 5 and 7 do not exist. D19 says AI empires use the same catalogue, so they cannot attack either; the MVP covers this with a hand-written raid plan.
 
-In the MVP the player is a pure defender. The one far expedition the scenario suggests is unaffordable: the Home Squadron to the Pale at 1 g needs 6 × 16 = 96 propellant against a pool of 60, and 17 days against a 14-day playtest.
+In the MVP the player is a pure defender. A far expedition is not even affordable: the Home Squadron to the Pale at 1 g needs 6 × 16 = 96 propellant against a pool of 60, and 17 days against a 14-day playtest.
 
 ### MS-9. Stale orders execute blindly (MvpPlan 2.10) — confirmed by reading the rule
 
@@ -167,10 +167,10 @@ In the MVP the player is a pure defender. The one far expedition the scenario su
 
 ### MS-10. The seat is a rare decision and, at present, a weightless one (D5, D6, D31, MvpPlan S3.7) — arithmetic confirmed; the judgement is a hypothesis
 
-- The shortest move between regions (4.4 days) is longer than every military clock (72 hours). **A seat move can never be a reaction, only an anticipation.**
-- What it buys under the act-by rule is small: for fast situations the share decided in person in the new theatre rises from 0–16% to 19–28%, and falls by as much at home. The solid gain is the loop on plain orders: 10 hours saved per order and confirmation at the Pale.
+- The shortest move between regions (4.4 days) is longer than every siege clock the seat could travel to (72 hours at most). **A seat move can never be a reaction, only an anticipation.**
+- What it buys under the act-by rule is small: for fast situations the share decided in person in the new theatre rises from 0–16% to 19–27%, and falls by as much at home. The solid gain is the loop on plain orders: 10 hours saved per order and confirmation at the Pale.
 - In the MVP the court ship costs 4 propellant to Vesper and cannot be lost. A move to the Pale (17 days) cannot finish inside the playtest. The playtest can say nothing about "where should the ruler be?".
-- **D6 as written is a faster-than-light jump.** If command passes at once, the ruler's point of view moves five light-hours in an instant, carrying what the player saw. D5 set exactly that aside "for good". If instead the gap is long, losing the seat is a lock-out, the least respectful penalty a few-visits-a-day game has.
+- **D6 as written is a faster-than-light jump.** If command passes at once, the ruler's point of view moves five light-hours in an instant, carrying what the player saw. D5 set exactly that aside "for good", and a ruler who wants to be home need only scuttle the court ship. If instead the gap is long, losing the seat is a lock-out, the least respectful penalty a few-visits-a-day game has.
 
 It becomes a live decision only when there are operations to accompany (MS-8). "Does the ruler go with the fleet?" is a fine question. Today there is no fleet to go with.
 
@@ -182,25 +182,21 @@ A sighting gives presence and thrust level, not size or owner. One point burning
 
 1. That an attacker burns at 1 g from the edge of sensor reach (S4.3).
 2. That being awake during a siege means being able to do something about it.
-3. That the player's visits fall inside one- and two-hour windows.
-4. That one unconditional answer per situation per region produces outcomes the player feels they wrote.
-5. That forces stay whole. The rules reward dividing them (MS-6).
-6. That attacking pays. The payoff is undefined, so either nobody attacks or veterans farm.
-7. That raiders and AI empires can attack with a defensive catalogue (D19).
-8. That a region's guard can reach its outpost in time. The plan gives no distances inside Vesper or the Pale.
-9. That a strike on the ruler is "a real strategy" (D6) before anyone has said what it gains.
-10. That the first two weeks of a real game resemble the month-3 scenario the MVP tests.
+3. That one unconditional answer per situation per region produces outcomes the player feels they wrote.
+4. That forces stay whole. The rules reward dividing them (MS-6).
+5. That attacking pays. The payoff is undefined, so either nobody attacks or veterans farm.
+6. That raiders and AI empires can attack with a defensive catalogue (D19).
+7. That a region's guard can reach its outpost in time. The plan gives no distances inside Vesper or the Pale.
+8. That a strike on the ruler is "a real strategy" (D6) before anyone has said what it gains.
 
 ## 5. Unintended consequences
 
+Already described above: tripwire garrisons and singleton fleets (MS-6), protection money (MS-7), a sensor that clears the warning flag without changing the risk (MS-2), and scuttling the court ship as a way to travel (MS-10). Beyond those:
+
 - **The night attack survives.** It moves from "take the outpost" to "kill the guard and start the clock while the owner sleeps".
-- **Tripwires and doom stacks.** One point everywhere, everything else in one pile; the weaker side in singletons.
-- **A harassment loop with no cost.** Moon hops are free (0.17 propellant rounds to 0), *Withdraw* escapes whole, the clock resets. Besiege, withdraw when relief comes, return when it leaves. Nobody loses anything; the side with more visits holds the initiative.
-- **Protection money.** Raiders at twice the guard plus one are paid 20 materials every time.
+- **A harassment loop with no cost.** Moon hops are free (0.17 propellant rounds to 0), *Withdraw* escapes whole, and the clock resets. Besiege, withdraw when relief comes, return when it leaves. Nobody loses anything, and the side with more visits holds the initiative.
 - **Free feints.** One ship burning at a settlement puts a region on *Stand to*.
-- **Sensors that clear a warning flag without changing the risk** (MS-2).
-- **Lurkers.** A dark fleet parked just outside coasting reach is unseen indefinitely and 1.3 to 2.6 hours from the target, at any hour it likes.
-- **Suicide as travel.** Scuttling the court ship brings the ruler home at once (MS-10).
+- **Lurkers.** A dark fleet parked just outside coasting reach shows only the brief burn that stopped it. After that it is unseen for as long as it likes, 1.3 to 2.6 hours from its target, and no situation in the catalogue covers "contact lost nearby".
 - **Alliances recruit by time zone**, because allied relief needs someone awake (EVE's lesson), while D16 prevents friends from starting inside each other's 0.12 AU relief radius.
 - **Launch windows.** Oro's moons range from 400,000 to 900,000 km apart, so a neighbour's hop varies from 3.5 to 5.3 hours with the orbits. This one is a gift: danger that can be drawn on the timeline in advance.
 
@@ -270,17 +266,17 @@ Six points coast in on Pale Harbor: 53 minutes of warning for 5.5 days of coasti
 | Seat time | Event |
 |---|---|
 | Tue 01:07 | Brake lit. *Stand to* at once |
-| Tue 02:00 | Guard of 2 destroyed for 1 point. Clock to Fri 02:00. A detachment starts Farpoint's 24 hours |
+| Tue 02:00 | Guard of 2 destroyed for 1 point. Clock to Fri 02:00. A detachment leaves for Farpoint, which has no guard |
 | Tue 07:00 | The player reads it. Relief is 17 days away |
-| Wed 02:00 | Farpoint falls |
-| Tue 12:30 to Thu 22:30 | Eleven visits of countdown |
-| Fri 02:00 | Pale Harbor falls: 57% of propellant output, the guard, and months of building |
+| Wed, early | Farpoint falls |
+| Until Thu 22:30 | Eleven visits of countdown in all |
+| Fri 02:00 | Pale Harbor falls: 57% of propellant output, the guard, and weeks of building |
 
 - **Knows:** all of it within five hours.
 - **Can decide:** scuttle, pay if they are raiders, or hold for nothing; and how to live without the Pale.
 - **Risks:** it was all risked the day the region was founded with a guard of 2.
 - **Enjoyable:** the last transmission; the re-planning of an empire that is suddenly short of propellant is real strategy.
-- **Frustrating:** the screen never marked Pale Harbor exposed; three days of watching; a loss of five to ten times D12's yardstick.
+- **Frustrating:** the screen never marked Pale Harbor exposed; three days of watching; a loss several times D12's yardstick.
 - **Supported?** The story of the loss, yes. A truthful warning beforehand, no.
 - **Change:** R1, R5.
 
@@ -308,29 +304,31 @@ The Vesper Works timeline of MS-5, read at Wed 07:00.
 - **Enjoyable:** the post-mortem, if it teaches something.
 - **Frustrating:** it teaches nothing. The loss was a force ratio; none of the three answers would have saved the guard; the lesson "be twice as strong everywhere" is not a doctrine choice.
 - **Supported?** The report format (observed, received, source) is right and planned.
-- **Change:** have the report state what each other answer would have produced. With near-deterministic fights the server can compute it for almost nothing, and it turns "the game did this to me" into "I chose this". Add R1 and R2.
+- **Change:** R11, with R1 and R2.
 
 ## 8. Recommendations
 
-**R1. Replace "exposed" with a response budget.** Show three figures for each settlement: shortest possible warning (dark approach), siege clock, and help time including the report leg. Reduce them to one line: "holds without you", "needs you within 11 h", or "cannot be relieved (help 17 days)". *Benefit:* D11's promise becomes true, and each holding shows its cost in the player's own attention. *Cost:* S; arithmetic the simulation already has. *Depends on:* S4.3. *Validate:* compute both definitions for the eight settlements. *Confidence:* high.
+**R1. Replace "exposed" with a response budget.** Show three figures for each settlement: shortest possible warning (dark approach), siege clock, and help time including the report leg. Reduce them to one line: "holds without you", "needs you within 11 h", or "cannot be relieved (help 17 days)". *Benefit:* D11's promise becomes true, and each holding shows its cost in the player's own attention. *Cost:* S; arithmetic the simulation already has. *Depends on:* S4.3. *Validate:* compute both definitions for the seven settlements. *Confidence:* high.
 
 **R2. Let standing orders do what a present player can.** Add a regional behaviour, "the reserve goes to the threatened settlement", allow an order to carry waypoints, and make an order lapse and say so when the situation it answered is over. *Benefit:* removes most of the reward for hovering (MS-3, MS-4), the re-tasking appointment and blind stale orders. *Cost:* S–M. *Depends on:* S4.4, S4.6. *Validate:* replay the Brask case present and absent; the results should match. *Confidence:* high.
 
-**R3. One condition per standing answer, and no more.** A force-ratio step (stand up to 1.5 or 2 to 1, or never) and "only if relief can arrive inside the clock". This is not scripting: one stepper per cell. *Benefit:* the outcome is authored. *Cost:* M; it widens the doctrine screen. *Validate:* `Choices.csv`, share of applied answers the owner would have changed. *Confidence:* medium.
+**R3. One condition per standing answer, and no more.** A force-ratio step (stand up to 1.5 or 2 to 1, or never) and "only if relief can arrive inside the clock". This is not scripting: one stepper per cell. *Benefit:* the outcome is authored, and scenario 4's fleet has a lever. *Cost:* M; it widens the doctrine screen. *Depends on:* S4.4, and R7 for a size to compare. *Validate:* `Choices.csv`, share of applied answers the owner would have changed. *Confidence:* medium.
 
-**R4. Repair the fight rule before S4.2.** See section 9. *Benefit:* removes the singleton and tripwire exploits and the free delay. *Cost:* S. *Confidence:* high that it needs repair; medium on which repair.
+**R4. Repair the fight rule before S4.2.** See section 9. *Benefit:* concentration and garrison size become real choices; the singleton, tripwire and free-delay exploits go. *Cost:* S. *Depends on:* nothing. *Validate:* experiment 1. *Confidence:* high that it needs repair; medium on which repair.
 
-**R5. Sack, do not raze; and collapse a hopeless siege.** Raiders empty the stores and stop output for about a week; only an empire captures, and what is captured can be retaken. When nothing can arrive inside the clock, show one digest item with the three choices, not twelve countdowns. *Benefit:* D12 holds by construction; three days of watching become one decision. *Cost:* S. *Confidence:* medium-high.
+**R5. Sack, do not raze; and collapse a hopeless siege.** Raiders empty the stores and stop output for about a week; only an empire captures, and what is captured can be retaken. When nothing can arrive inside the clock, show one digest item with the three choices, not twelve countdowns. *Benefit:* D12 holds by construction; three days of watching become one decision. *Cost:* S. *Depends on:* S4.3. *Validate:* replay scenario 10 against D12. *Confidence:* medium-high.
 
 **R6. Give war a plan: mission orders.** One object: objective, force, approach (showing the warning it will give), arrival time, and two or three contingencies drawn from the existing catalogue (abort if the guard exceeds N; if outnumbered, withdraw; afterwards, hold or return). For the MVP, give the raiders one base near Vesper that the player can find and attack. *Benefit:* the proactive loop of H1; depth that needs no presence; a reason for the seat to move; and the script an AI ruler needs (D19). *Cost:* M, the largest item here. *Depends on:* R3. *Validate:* does the owner plan the strike across several visits, and is the wait anticipation? *Confidence:* medium.
 
-**R7. Size is visible when burning; identity is not.** Brightness is strength × thrust, and a track gives the thrust, so a burning force shows its size within a band while a coasting one shows nothing. *Benefit:* feints cost something, thresholds have an input, and stealth hides size as well as approach. *Cost:* S–M. *Validate:* the mockup's "3–5 contacts" becomes a number a rule produces. *Confidence:* medium.
+**R7. Size is visible when burning; identity is not.** Brightness is strength × thrust, and a track gives the thrust, so a burning force shows its size within a band while a coasting one shows nothing. *Benefit:* feints cost something, thresholds have an input, and stealth hides size as well as approach. *Cost:* S–M. *Depends on:* S3.1. *Validate:* the mockup's "3–5 contacts" becomes a number a rule produces. *Confidence:* medium.
 
-**R8. Succession takes at least the light-time to the successor.** Scuttling the court ship is abdication under the same rule. Decide it now, because S3.7 builds the moving seat. *Cost:* S. *Confidence:* high.
+**R8. Succession takes at least the light-time to the successor.** Scuttling the court ship is abdication under the same rule. Decide it now, because S3.7 builds the moving seat. *Benefit:* no jump faster than light, and no lock-out longer than the physics demands. *Cost:* S. *Depends on:* S3.7. *Validate:* check on paper that no order can leave the new seat before light from the old one arrives. *Confidence:* high.
 
-**R9. Write the raid plan (S6.1) around the worst cases.** A dark approach timed for 22:40, a feint, an overmatched siege of Vesper Works, and a fight within a factor of two near home. Log each situation's window and whether it was decided in person. *Cost:* S. *Confidence:* high.
+**R9. Write the raid plan (S6.1) around the worst cases.** A dark approach timed for 22:40, a feint, an overmatched siege of Vesper Works, and a fight within a factor of two near home; which of them, where and when stays the design partner's secret. Log each situation's window and whether it was decided in person. *Benefit:* the playtest measures the real worst cases, not the kind ones. *Cost:* S. *Depends on:* S5.4, S6.1. *Validate:* experiment 4. *Confidence:* high.
 
-**R10. Give the besieger a cost.** Do not round a moon hop to zero propellant, and charge a force on station per day. *Benefit:* ends the free harassment loop and prepares the logistics siege of section 9. *Cost:* S. *Confidence:* medium.
+**R10. Give the besieger a cost.** Do not round a moon hop to zero propellant, and charge a force on station per day. *Benefit:* ends the free harassment loop and prepares the logistics siege of section 9. *Cost:* S. *Depends on:* the propellant rounding in MvpPlan 2.3. *Validate:* replay scenario 5. *Confidence:* medium.
+
+**R11. Put the road not taken in the report.** When doctrine has applied, state what each other answer would have produced. *Benefit:* a loss read hours late becomes a lesson, and "the game did this to me" becomes "I chose this". *Cost:* S; fights are close to deterministic, so the server can compute it. *Depends on:* S4.2, S4.4. *Validate:* debrief question 2. *Confidence:* medium-high.
 
 ## 9. Alternative solutions
 
@@ -367,9 +365,9 @@ I would choose option 1 for the MVP and option 2 if the playtest shows the step.
 
 1. **Enumerate before building (an hour).** Run the fight and siege rules over all strengths from 1 to 12 with a best-response search. I have done the fights; the dominant policy is in MS-6. If the repaired rule still has one, change it again before S4.2. *Would change my mind:* no policy that wins from every disposition.
 2. **The attacker's desk (one evening, on paper).** One person plays only the attacker against the Ruler's Desk scenario with the public rules. Can the outcome of every strike be written down before launch? *Would change my mind:* two or more cases in which the attacker is truly unsure.
-3. **Two doctrine bots, headless (a day, after S4.2).** Attacker policies against defender dispositions, a few thousand runs. This is also the seed of the AI ruler.
+3. **Two doctrine bots, headless (a day, after S4.2).** Attacker policies against defender dispositions; also the seed of the AI ruler.
 4. **Presence audit in the MVP (free with R9).** For every doctrine-applied event: the window, and "would you have chosen or ordered differently?". *Would change my mind:* under 10% yes, in which case the act-by rule is good enough as it stands.
-5. **Both exposure definitions for the eight settlements (minutes).** Done here: one flagged against four that cannot be relieved from outside.
+5. **Both exposure definitions for the seven settlements (minutes).** Done here: one flagged, against four that cannot be relieved from outside their region.
 6. **A seat worth moving.** A planned operation at Vesper lasting six days or more (R6), with a count of decisions that existed only because the seat was there. *Would change my mind:* the owner never wants to go.
 
 ## 11. Scorecard
@@ -387,8 +385,7 @@ I would choose option 1 for the MVP and option 2 if the playtest shows the step.
 ## 12. Disagreements I expect
 
 - **"The stealth result is only tuning; raise the coasting reach."** The strongest form: every sensor figure is a playtest value. My answer is the law itself: a sleep-length warning needs a coasting reach of 4.6 million km, which abolishes hiding inside a neighbourhood. The number can move; the trade cannot be tuned away.
-- **"Thresholds and mission orders are scope and interface the project cannot afford."** The strongest form: three buttons are what a tablet shows well, each stepper is a balance surface, and every added system delays the answer to risk 1. This is a fair objection. My answer is that R1, R2, R4, R5, R8 and R9 are small, and that without R6 the MVP tests only half of command.
+- **"Thresholds and mission orders are scope and interface the project cannot afford."** The strongest form: three buttons are what a tablet shows well, each stepper is a balance surface, and every added system delays the answer to risk 1. It is a fair objection. My answer is that R1, R2, R4, R5, R8, R9 and R11 are small, and that without R6 the MVP tests only half of command.
 - **"Foregone sieges are fine; allies are the answer."** The strongest form: D15 makes the local ally the cure by design. That fails at D18's floor of one human, and inside the 0.12 AU radius D16 will not let friends share.
 - **"Deterministic combat is correct for a game of reports."** I largely agree. My objection is to the two exploits and to the missing intelligence that deterministic combat depends on, not to the absence of dice.
 - **"Presence should pay a little; a game that plays the same whether or not you look is not a game."** The strongest form of H3. I agree that the player must matter. I want that to be through the plan written on a visit, not through the minute at which the visit happens.
-- **"Sack, do not raze" removes the fourth X.** The strongest form: D11 set "nothing permanent" aside. Capture by empires stays permanent under R5; only raiders stop destroying.
