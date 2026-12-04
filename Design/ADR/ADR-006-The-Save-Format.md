@@ -38,6 +38,7 @@ The MVP plan (3.7) asks for a versioned binary save that holds the whole state, 
 - another magic number or version;
 - any byte left over;
 - an event kind this build does not know, or a sequence number not yet given out;
+- an event that does not fire strictly after the one before it, which also refuses the same event twice;
 - an event before the clock, or for a pool that does not exist;
 - a predicted event that is not in the queue with its kind and pool;
 - a negative delay scale.

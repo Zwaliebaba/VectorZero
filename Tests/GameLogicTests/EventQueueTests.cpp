@@ -4,9 +4,11 @@
 #include "SaveArchive.h"
 #include "SimTime.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -146,6 +148,45 @@ public:
     GameLogic::EventQueue restored;
     restored.Serialize(reader);
     Assert::IsFalse(reader.IsGood());
+  }
+
+  // ADR-006: the events are saved in firing order, so a save that has them in any other order,
+  // or has one twice, did not come from this code.
+  TEST_METHOD(EventsOutOfFiringOrderAreRefusedOnLoad)
+  {
+    GameLogic::EventQueue queue;
+    static_cast<void>(queue.Schedule(SimTime::Start(), SimTime::Start() + SimDuration::Hours(1), EventKind::PoolDelivery, 0, 5));
+    static_cast<void>(queue.Schedule(SimTime::Start(), SimTime::Start() + SimDuration::Hours(2), EventKind::PoolDelivery, 0, 7));
+    auto writer = NeuronCore::SaveArchive::ForWriting();
+    queue.Serialize(writer);
+
+    // next sequence (8), count (8), then two events of 29 bytes each.
+    constexpr std::ptrdiff_t FIRST = 16;
+    constexpr std::ptrdiff_t SECOND = FIRST + 29;
+    const std::vector<std::byte> written = writer.Bytes();
+    Assert::AreEqual(std::size_t{SECOND + 29}, written.size());
+
+    const auto header = written.begin();
+    const auto first = written.begin() + FIRST;
+    const auto second = written.begin() + SECOND;
+
+    std::vector<std::byte> swapped(header, first);
+    swapped.insert(swapped.end(), second, written.end());
+    swapped.insert(swapped.end(), first, second);
+
+    std::vector<std::byte> twice(header, second);
+    twice.insert(twice.end(), first, second);
+
+    const auto loads = [](std::vector<std::byte> _bytes)
+    {
+      auto reader = NeuronCore::SaveArchive::ForReading(std::move(_bytes));
+      GameLogic::EventQueue restored;
+      restored.Serialize(reader);
+      return reader.IsGood() && restored.Size() == 2;
+    };
+    Assert::IsTrue(loads(written));
+    Assert::IsFalse(loads(swapped));
+    Assert::IsFalse(loads(twice));
   }
 };
 

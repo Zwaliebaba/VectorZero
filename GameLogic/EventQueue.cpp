@@ -4,6 +4,8 @@
 
 #include "SaveArchive.h"
 
+#include <algorithm>
+
 namespace GameLogic
 {
 
@@ -14,6 +16,18 @@ namespace
 constexpr std::size_t EVENT_BYTES = 8 + 8 + 1 + 4 + 8;
 
 } // namespace
+
+std::vector<Event>::iterator EventQueue::PlaceOf(Key _key) noexcept
+{
+  return std::lower_bound(m_events.begin(), m_events.end(), _key,
+                          [](const Event& _event, Key _wanted) { return KeyOf(_event.Handle()) > _wanted; });
+}
+
+std::vector<Event>::const_iterator EventQueue::PlaceOf(Key _key) const noexcept
+{
+  return std::lower_bound(m_events.begin(), m_events.end(), _key,
+                          [](const Event& _event, Key _wanted) { return KeyOf(_event.Handle()) > _wanted; });
+}
 
 void EventHandle::Serialize(NeuronCore::SaveArchive& _archive)
 {
@@ -30,18 +44,24 @@ std::optional<EventHandle> EventQueue::Schedule(CommonLogic::SimTime _now, Commo
   }
 
   const Event event{_time, m_nextSequence++, _kind, _subject, _value};
-  m_events.emplace(KeyOf(event.Handle()), event);
+  m_events.insert(PlaceOf(KeyOf(event.Handle())), event);
   return event.Handle();
 }
 
 bool EventQueue::Cancel(EventHandle _handle)
 {
-  return m_events.erase(KeyOf(_handle)) != 0;
+  const auto place = PlaceOf(KeyOf(_handle));
+  if (place == m_events.end() || place->Handle() != _handle)
+  {
+    return false;
+  }
+  m_events.erase(place);
+  return true;
 }
 
 bool EventQueue::Contains(EventHandle _handle) const
 {
-  return m_events.contains(KeyOf(_handle));
+  return Find(_handle).has_value();
 }
 
 std::optional<Event> EventQueue::PopThrough(CommonLogic::SimTime _limit)
@@ -51,25 +71,24 @@ std::optional<Event> EventQueue::PopThrough(CommonLogic::SimTime _limit)
     return std::nullopt;
   }
 
-  const auto next = m_events.begin();
-  if (next->second.time > _limit)
+  const Event event = m_events.back();
+  if (event.time > _limit)
   {
     return std::nullopt;
   }
 
-  const Event event = next->second;
-  m_events.erase(next);
+  m_events.pop_back();
   return event;
 }
 
 std::optional<Event> EventQueue::Find(EventHandle _handle) const
 {
-  const auto found = m_events.find(KeyOf(_handle));
-  if (found == m_events.end())
+  const auto place = PlaceOf(KeyOf(_handle));
+  if (place == m_events.end() || place->Handle() != _handle)
   {
     return std::nullopt;
   }
-  return found->second;
+  return *place;
 }
 
 void EventQueue::Serialize(NeuronCore::SaveArchive& _archive)
@@ -81,9 +100,10 @@ void EventQueue::Serialize(NeuronCore::SaveArchive& _archive)
 
   if (!_archive.IsReading())
   {
-    for (auto& entry : m_events)
+    // In firing order (ADR-006), which is the vector back to front.
+    for (auto entry = m_events.rbegin(); entry != m_events.rend(); ++entry)
     {
-      Event& event = entry.second;
+      Event& event = *entry;
       event.time.Serialize(_archive);
       _archive.Value(event.sequence);
       _archive.Value(event.kind);
@@ -94,6 +114,7 @@ void EventQueue::Serialize(NeuronCore::SaveArchive& _archive)
   }
 
   m_events.clear();
+  m_events.reserve(static_cast<std::size_t>(count));
   for (std::uint64_t index = 0; index < count && _archive.IsGood(); ++index)
   {
     Event event;
@@ -103,14 +124,24 @@ void EventQueue::Serialize(NeuronCore::SaveArchive& _archive)
     _archive.Value(event.subject);
     _archive.Value(event.value);
 
-    // A kind this build does not know, a sequence number not yet handed out, or two events under
-    // one key: none of them can come from a queue this code saved.
+    // A kind this build does not know, a sequence number not yet handed out, or an event that does
+    // not fire after the one before it: none of them can come from a queue this code saved.
     const bool known = static_cast<std::uint8_t>(event.kind) < EVENT_KIND_COUNT;
-    if (!known || event.sequence >= m_nextSequence || !m_events.emplace(KeyOf(event.Handle()), event).second)
+    const bool inOrder = m_events.empty() || KeyOf(m_events.back().Handle()) < KeyOf(event.Handle());
+    if (!known || event.sequence >= m_nextSequence || !inOrder)
     {
       _archive.Fail();
+      continue;
     }
+    m_events.push_back(event);
   }
+
+  if (!_archive.IsGood())
+  {
+    m_events.clear();
+    return;
+  }
+  std::reverse(m_events.begin(), m_events.end());
 }
 
 } // namespace GameLogic

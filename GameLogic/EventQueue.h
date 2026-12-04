@@ -5,8 +5,8 @@
 #include <compare>
 #include <cstddef>
 #include <cstdint>
-#include <map>
 #include <optional>
+#include <vector>
 
 namespace NeuronCore
 {
@@ -56,6 +56,11 @@ struct Event
 
 /// The simulation's events in the order they fire: by time, and among events at the same
 /// millisecond, by the order they were scheduled in (MvpPlan 3.6, ADR-005).
+///
+/// The events are a vector sorted with the next to fire at the back, not a std::map: popping is
+/// O(1), scheduling and canceling are a binary search and a shift of what lies after, and moving a
+/// queue cannot throw. Under MSVC's debug library moving a std::map allocates, so a Universe that
+/// held one would have a move constructor that may throw.
 class EventQueue
 {
 public:
@@ -82,9 +87,9 @@ public:
   /// Whether _predicate holds for every pending event, visited in firing order.
   template <typename Predicate> [[nodiscard]] bool AllOf(const Predicate& _predicate) const
   {
-    for (const auto& entry : m_events)
+    for (auto event = m_events.rbegin(); event != m_events.rend(); ++event)
     {
-      if (!_predicate(entry.second))
+      if (!_predicate(*event))
       {
         return false;
       }
@@ -108,7 +113,11 @@ private:
     return {_handle.time.InMilliseconds(), _handle.sequence};
   }
 
-  std::map<Key, Event> m_events;
+  /// Where an event with _key is, or would go: the first event that fires no later than it.
+  [[nodiscard]] std::vector<Event>::iterator PlaceOf(Key _key) noexcept;
+  [[nodiscard]] std::vector<Event>::const_iterator PlaceOf(Key _key) const noexcept;
+
+  std::vector<Event> m_events; // the latest first, the next to fire last
   std::uint64_t m_nextSequence = 0;
 };
 
