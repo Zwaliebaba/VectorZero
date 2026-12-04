@@ -77,12 +77,12 @@ Consequence: debrief question 4 ("did the Pale feel different from Vesper, and V
 - Risk 2 asks whether a player returns three times a day. S6.2 instructs "a few visits a day", so `Visits.csv` records compliance. Only debrief question 7 measures desire, self-reported by someone with several hundred hours invested.
 - Risk 4 asks whether old information is readable on a touch screen. The reader drew every mark and knows what each means.
 - Risk 5 asks whether a simple AI ruler is a believable neighbour. The MVP has no AI ruler: raiders follow a file, the Compact "never attacks", the trader is a counter, and the judge wrote and tested "each raider behaviour" (S5.2). MvpPlan 1 claims risks 1 to 5; this build cannot test risk 5.
-- By S6 the owner has played the loop many times: S5.5 is done when "a full raid" has been "played at ×3600 in a few minutes". The fortnight is not a first contact.
+- By S6 the owner has played the loop many times: S5.5 is done at "a full raid played at ×3600 in a few minutes". The fortnight is not a first contact.
 - The evidence is small. If the sealed plan holds six raids of two decisions each, that is a dozen decisions across some 56 visits, 0.2 a visit — the same dozen loops the paper sitting offered (PaperPlaytest, history, section 1).
 
 The run has one real strength: it is a valid **stop** test. If its own author does not want the next visit, the loop is in trouble. It is not a valid **go** test.
 
-**PR-4 — The scenario has nothing to want.** MvpPlan 1 ("Out"), 9, 10; D11, D31. *Confirmed from the text; the effect on play is a hypothesis.* Founding and research are out, and there is no target to attack, no milestone and no end condition. Each of the five situations is something done to the player. This is the inbox of H1 in its purest form, built on purpose: if the run is dull, it cannot say whether the loop is dull or the ruler was given no aim. It also blunts the signature moment. D11's fairness rule rests on the player having "accepted" an exposed outpost, and here the scenario's author exposed Farpoint. A loss the player neither risked nor built measures neither the drama nor the annoyance.
+**PR-4 — The scenario has nothing to want.** MvpPlan 1 ("Out"), 9, 10; D11, D31. *Confirmed from the text; the effect on play is a hypothesis.* Founding and research are out, and there is no target to attack, no milestone and no end condition. Each of the five situations is something done to the player. This is the inbox of H1 in its purest form, built on purpose: if the run is dull, it cannot say whether the loop is dull or the ruler was given no aim. It also blunts the signature moment. D11's fairness rule rests on the player having taken the risk ("and the player accepts that"), and here the scenario's author exposed Farpoint. A loss the player neither risked nor built measures neither the drama nor the annoyance.
 
 **PR-5 — Presentation is half the build, and its acceptance tests exceed what the game needs.** MvpPlan 2.8, 2.9, S2, S4.7, 14; the current mockup. *The mismatches are confirmed from the text; the hours are estimates.*
 
@@ -99,7 +99,7 @@ The run has one real strength: it is a valid **stop** test. If its own author do
 2. The dug-in point is counted in a fight; whether it counts towards "the side with more left" is not said.
 3. "Withdraw" sends a force "to the nearest settlement"; whether "outnumbered" applies to a guard already at its settlement is not said.
 
-On paper each is a ruling and a finding ("the universe notes it as a finding and rules on the spot"). In S4.4 each is decided alone and frozen into a test.
+On paper each is a ruling and a finding: "The universe notes it as a finding and rules on the spot" (PaperPlaytest, history, section 5). In S4.4 each is decided alone and frozen into a test.
 
 **PR-8 — The simulation is single-seat by construction.** MvpPlan 2.1, 2.5, 11; GameDesign 10 (D5, D19), risk 6. *Confirmed from the text.* `Universe::View()` returns one `SeatView`, and raiders take their targets from the plan, outside the knowledge model. The claim that `Simulation` "can move to a server unchanged" is not earned, and neither a second human nor an AI ruler bound by D19 can be put to this code. Indexing views by seat at S3.4 is small now and large later.
 
@@ -107,7 +107,7 @@ On paper each is a ruling and a finding ("the universe notes it as a finding and
 
 **PR-10 — The process tax is real and front-loaded.** `AGENTS.md` 3, 6, 7; MvpPlan S0. *A cost, not a defect.* Five of S0's six tasks retire nothing. After them every pull request edits `.vcxproj` and `.filters`, passes three checkers and builds on two platforms; ten tasks end in a hands-on run and seven need the tablet in hand. I allow one to two hours a task for this, inside the totals above. The rigour is how the owner likes to work and is not the problem. The order is.
 
-**PR-11 — The MMO half is unscoped.** D16, D17, D25, D26; `AGENTS.md` ("nothing about the server has been decided"). *Hypothesis.* A universe that never resets needs a migration for every save-format change after it opens (2.7 has none), a host for years, and players. The client runs on Windows only, with an AVX2 floor on x64 and an ARMv8.7 floor on ARM64. A realistic population is the owner and friends; second accounts, neighbourhoods of twenty, ages and inactivity are designed for a crowd that may not come.
+**PR-11 — The MMO half is unscoped.** D16, D17, D25, D26; `DesignPartnerPrompt.md` ("Nothing about the server has been decided"). *Hypothesis.* A universe that never resets needs a migration for every save-format change after it opens (2.7 has none), a host for years, and players. The client runs on Windows only, with an AVX2 floor on x64 and an ARMv8.7 floor on ARM64 (`AGENTS.md` R16). A realistic population is the owner and friends; second accounts, neighbourhoods of twenty, ages and inactivity are designed for a crowd that may not come.
 
 ## 4. Unvalidated assumptions
 
@@ -121,7 +121,7 @@ On paper each is a ruling and a finding ("the universe notes it as a finding and
 
 ## 5. Unintended consequences
 
-- **The raid plan becomes a demo reel.** Its author knows five situations must show in fourteen days. The fiction says raiders hit shipping "twice this month"; a plan with six raids tests a universe several times busier than the game describes.
+- **The raid plan becomes a demo reel.** Its author knows five situations must show in fourteen days. The scenario as the paper playtest told it had raiders hit shipping near Vesper "twice this month"; a plan with six raids in a fortnight tests a universe several times busier.
 - **Farpoint is Chekhov's outpost.** The owner coded the exposure rule, the coasting raider and the last transmission, and knows which settlement is "rich, and exposed".
 - **The catalogue hardens before it is tested.** A test for each of fifteen responses makes the first catalogue the expensive one to change, the opposite of what risk 3 needs.
 - **Absence is mistaken for light.** Doctrine will fire at Home and Vesper because the player was away (PR-2), and the debrief may credit the delay.
@@ -138,11 +138,11 @@ On paper each is a ruling and a finding ("the universe notes it as a finding and
 
 - D17 opens a second neighbourhood when the first is full. With one human and four AI empires it never fills, so D18's lone player has no stated way to reach the far game.
 - D20 lets AI homes fall for good, which "clears places as humans arrive". For a lone player none arrive, and the first conquest is in month 2: the neighbours run out.
-- With one human nothing is being synchronised, yet D1's clock still applies, and the lone player is denied the switch the developer gives himself in S5.5.
+- With one human nothing is being synchronised, yet D1's clock still applies, and the lone player is denied the switch the developer keeps for testing (S5.5).
 
 **Further inconsistencies.** MvpPlan 1 claims risk 5 while its "Out" list removes every AI ruler (PR-3). D31 keeps a seat that moves, and the window cannot show it (PR-2).
 
-**H1 and H2, in passing.** The MVP as scoped is the inbox by construction (PR-4), so it cannot refute H1. In the MVP the player's own absence outweighs the light delay everywhere except the Pale (PR-2), which supports H2 for anything nearer than about an hour of light.
+**H1 and H2, in passing.** The MVP as scoped is the inbox by construction (PR-4), so it cannot refute H1. In the MVP the player's own absence outweighs the light delay everywhere except the Pale (PR-2), which supports H2 for anything nearer than an hour or two of light.
 
 ## 7. Scenario stress tests
 
@@ -179,14 +179,14 @@ D23's first twenty minutes hold four decisions by its own telling (found, build 
 | # | Change | Player benefit | Cost | Depends on | Validated by | Confidence |
 |---|---|---|---|---|---|---|
 | 1 | Run the paper sitting now. The file is in history and takes one evening. Put a second person in the ruler's chair if at all possible, and watch. | A catalogue changed while change is free. | S | Nothing | G0 | High |
-| 2 | Put every `Simulation` task ahead of every `Engine` task on the critical path, and add a console driver that prints the digest from `SeatView` and reads a number. It is C++23 with no dependency, conforms to `AGENTS.md`, and stays on as a test harness. Rendering (S0.5, S2) becomes the owner's parallel track. | The first played loop at about a quarter of the effort instead of four fifths. | S: 15–30 hours new, nothing thrown away | S0.2 | G1 | High |
+| 2 | Put every `Simulation` task ahead of every `Engine` task on the critical path, and add a console driver that prints the digest from `SeatView` and reads a number. It is C++23 with no dependency, fits `AGENTS.md` as one more project in ADR-001, and stays on as a test harness. Rendering (S0.5, S2) becomes the owner's parallel track. | The first played loop at about a quarter of the effort instead of four fifths. | S: 15–30 hours new, nothing thrown away | S0.2 | G1 | High |
 | 3 | Land the catalogue two situations at a time, starting with "unknown contact" and "settlement under assault", and let the bodies stand still in the first slice, as the paper playtest did. | Rules corrected before fifteen response tests exist. | Saves M | 1 | G1 | Medium |
 | 4 | Move the logs and the speed switch (S5.4, S5.5) to the console stage, and add a seeded raid generator beside the authored plan. | Dominated responses found over many runs, not one. | S | 2 | G1 | High |
 | 5 | Give the scenario something to want and something far away to act on: one fortnight objective, one founding, a reinforcement already in flight to the Pale that can be redirected, and a ruler who starts aboard the court ship a day out from Vesper. | Tests the proactive half of H1, and D5. | S–M | 3 | G2 | Medium |
 | 6 | Write the pass and pivot criteria into the plan before each gate is played. | A test that is able to say no. | S | Nothing | Section 10 | High |
 | 7 | Bring in other players early: a friend at G0, two or three by chat at G2, three readers at G3. The owner plays alone only for the shakedown. | Answers from people who did not build it. | S, and minutes a day as postman | 1, 2 | G0–G3 | High |
 | 8 | Index `SeatView` by seat from S3.4 and give raiders a view. | The smallest multiplayer test becomes a scenario file, and D19 holds from the first opponent. | S now | S3.4 | G4 | High |
-| 9 | Cut S2 to what six digest items need: a paged list, tap and pan only, three fixed map scales, the timeline as a sorted list. Postpone S3.7 unless change 5 makes the move visible. | Nothing is lost for risks 1–5. | Saves M | Nothing | G3 | Medium |
+| 9 | Cut S2 to what six digest items need: a paged list, tap and pan only, three fixed map scales, the timeline as a sorted list. Postpone S3.7 unless change 5 makes the move visible. If D31's atlas is open to review, whole laid-out strings cached as textures would be cheaper than a glyph atlas behind a custom text renderer (a preference; the atlas is the owner's choice). | Nothing is lost for risks 1–5. | Saves M | Nothing | G3 | Medium |
 | 10 | Say in MvpPlan that the mockup is not the acceptance target, and restate section 1's claim as risks 1, 3 and 4 in part. | Expectations that match the build. | S | Nothing | — | High |
 | 11 | One autopilot, three uses; postpone AI rulers (scenario 8). Read D18 as "the universe runs with one human", and set the floor for fun at a small group. | Neighbours that grow and defend, far sooner. | Saves L | The owner reopening part of D18–D19 | G4, then a solo month | Medium |
 | 12 | Before any counted fortnight: a run folder that both devices reach, a three-day real-time shakedown, and three sealed plans. | A run that survives its first bug. | S | S5 | The shakedown | High |
@@ -236,7 +236,7 @@ I would choose the third.
 
 | Option | For | Against |
 |---|---|---|
-| Full AI empires, as decided | "Nobody to fear, negotiate with or conquer" is answered | 260–570 hours and a tax on every mechanic; D7's objection |
+| Full AI empires, as decided | Answers "nobody to fear, negotiate with or conquer" | 260–570 hours and a tax on every mechanic; D7's objection |
 | One autopilot for governor, absentee and AI settler, with raiders and traders as environment | One system, three uses; D9 needs it anyway | AI neighbours do not wage planned war |
 | Raise the floor to a small group; environment only | Cheapest | The owner cannot play alone |
 

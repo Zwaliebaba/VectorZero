@@ -42,7 +42,7 @@ These survive attack and should be protected.
 ### 3.2 The findings
 
 **AD-1 — The 24 hours protect walls, not fleets (GameDesign 7.2, D13; MvpPlan 10). Confirmed problem.**
-Steps: (1) learn the guard's strength; (2) bring double the guard plus its dug-in point: 18 against Halla's squadron and escort, 8 against Vesper, 6 against the Pale; (3) arrive after the victim's last visit; (4) the fight resolves on arrival, the guard is destroyed and the attacker loses one point; (5) with no guard in the way, every settlement of the region starts its clock. At Home that is 8 points in one night: 160 materials, 16 days of Home's output and 24 yard-days, against a yardstick of one week (D12). Relief has to start close:
+Steps: (1) learn the guard's strength; (2) bring double the guard plus its dug-in point: 18 against Halla's squadron and escort, 8 against Vesper, 6 against the Pale; (3) arrive after the victim's last visit; (4) the fight resolves on arrival: a guard that stands is destroyed and the attacker loses one point, and a guard that withdraws (the governor's default) leaves the door open; (5) either way no guard is in the way, and every settlement of the region starts its clock. A guard therefore fights only an attacker who miscounted. For a ruler who trusted nine dug-in points at Home, that is 8 points in one night: 160 materials, 16 days of Home's output and 24 yard-days, against a yardstick of one week (D12). Relief has to start close:
 
 | Clock | A 1 g relief force must start within |
 |---|---|
@@ -64,6 +64,7 @@ Steps: (1) fly one point at a settlement, which inside a neighbourhood costs no 
 | Hold | Bring double |
 | Evacuate and scuttle | Show one point at each outpost; the region destroys itself |
 | Go dark | A coasting convoy flies a straight line (D28), so its position is exactly `p + v·age`; "found only by bad luck" is false for anyone who saw the drive go out |
+| Buy them off | Pays raiders only, today. If it ever paid a player, 20 materials a visit at no propellant would be an income; it must never pay a human |
 
 D7 leaves scope and thresholds open. *Mitigation:* recommendation 3. *Disadvantages:* fifteen cells become forty-five on a touch screen, the complexity D7 wanted to avoid.
 
@@ -83,7 +84,7 @@ Both legs of D16 fail.
 2. *Re-rolling by exhaustion.* D18's example, D20 and D26 all refill freed places. To sit beside a rival, conquer an AI home on the next moon, then register until an account lands there; every miss fills a wrong place for six months and so improves the next try.
 3. *"A home sees only its near surroundings."* MvpPlan 9 gives the Home array 10 AU for a hard burn, twice the gap between neighbourhoods, and D27 says larger sensors see farther. The alt pays for its own sensors.
 
-The account then serves as a sensor post that cannot be removed, a feeder (by trade, or by letting the main account capture its outposts and plunder its home), a harasser with nothing to lose, or a squatter: twenty abandoned accounts fill an opening neighbourhood for six months. The mirror case is absent from the document: several people on one account across time zones, which Travian formalises as sitters (as I recall), and which defeats the night protection for whoever does it. *Mitigation:* recommendations 6, 7 and 9. *Disadvantages:* old neighbourhoods thin out; a fast lapse punishes the person who tried once and returned a month later.
+The account then serves as a sensor post that cannot be removed, a feeder (by trade, or by letting the main account capture its outposts), a harasser with nothing to lose, or a squatter: twenty abandoned accounts fill an opening neighbourhood for six months. The mirror case is absent from the document: several people on one account across time zones (Travian's sitters, as I recall), which defeats the night protection for whoever does it. *Mitigation:* recommendations 6, 7 and 9. *Disadvantages:* old neighbourhoods thin out; a fast lapse punishes the person who tried once and returned a month later.
 
 **AD-7 — The near-home game is real time, and presence wins it (GameDesign 2.2, D10, D23; MvpPlan 2.10). Confirmed in mechanism.**
 Inside a neighbourhood delays are seconds, hops take 3.5 hours and cost nothing, and act-by windows are one to two hours. The chance that a visit falls inside a decision window:
@@ -94,13 +95,13 @@ Inside a neighbourhood delays are seconds, hops take 3.5 hours and cost nothing,
 | 2 hours, random time | 34% | 75% | 100% |
 | attacker picks the hour | 0% | 0% at night | 100% |
 
-The four visits are those of the removed paper playtest (07:00, 12:30, 19:00, 22:30). Presence buys a live answer nobody has probed, a fleet moved out of the way for nothing, reach in a relief (starting 8 hours late leaves 44% of the radius), doctrine re-tuned after every probe and, for an attacker, live command from the flagship against a defender on doctrine. D23's builds "in minutes", with no queue mentioned, make the first week a checking race for the best bodies. A bot is the scripting D7 set aside, kept for those who cheat. Presence buys nothing in a region hours away; that part of the promise holds. *Mitigation:* recommendations 1, 3 and 12. *Disadvantage:* the more doctrine does, the less an honest player does near home (H3).
+The four visits are those of the removed paper playtest (07:00, 12:30, 19:00, 22:30). Presence buys a live answer nobody has probed, a fleet moved out of the way for nothing, reach in a relief (starting 8 hours late leaves 44% of the radius) and, for an attacker, live command from the flagship against a defender on doctrine. D23's builds "in minutes", with no queue mentioned, make the first week a checking race for the best bodies. A bot is the scripting D7 set aside, kept for those who cheat. Presence buys nothing in a region hours away; that part of the promise holds. *Mitigation:* recommendations 1, 3 and 12. *Disadvantage:* the more doctrine does, the less an honest player does near home (H3).
 
 **AD-8 — A propellant monopoly seals itself (GameDesign 6.1, D22). Hypothesis; scenario 9.**
 A rationed force "may only burn low", and at 0.1 g the 24-hour relief radius falls from 0.12 AU to 0.012 AU: the resource needed to break the monopoly is the one monopolised. The only price ceiling is the AI trader's 3 for 1, and D20 lets a cartel conquer an AI home for good. *Mitigation:* a home trickle (recommendation 5), a cost curve that makes low burn nearly free, and traders that belong to the environment and cannot be conquered. *Disadvantages:* a floor weakens D22's reason to expand outward, and such a trader partly reopens "environment only" (7.5).
 
 **AD-9 — The delay binds only the friendless (GameDesign 7.3, D15). Confirmed in mechanism; whether it is a problem is a judgement.**
-One member per neighbourhood, each array seeing hard burns at 10 AU, pasted into a chat channel in seconds, is a live picture of every fast fleet in the system. Track continuity identifies owners (a contact that left moon X is X's), which defeats "not whose it is" (D27) and the unidentified attacker (open, 7.1). At the Pale our local member watches the victim's region live while its owner sees it five hours late, and the alliance's shared map out-performs the map of beliefs, the piece the design calls its face. For organised players the delay is on command, not on knowledge; GameDesign 1 holds in full only for the unallied and for a lone human among AI empires (D18). *Mitigation:* none is proportionate. Build no fairness mechanism on the age of information, and make the cohort a ready-made alliance. *Disadvantage:* it concedes a narrower concept than the first design goal states.
+One member per neighbourhood, each array seeing hard burns at 10 AU, pasted into a chat channel in seconds, is a live picture of every fast fleet in the system. Track continuity identifies owners (a contact that left moon X is X's), which defeats "not whose it is" (D27) and the unidentified attacker (open, 7.1). At the Pale our local member watches the victim's region live while its owner sees it five hours late, and the alliance's shared map out-performs the map of beliefs. For organised players the delay is on command, not on knowledge; GameDesign 1 holds in full only for the unallied and for a lone human among AI empires (D18). *Mitigation:* none is proportionate. Build no fairness mechanism on the age of information (stale prices as a trading game fall to the same chat channel), and make the cohort a ready-made alliance. *Disadvantage:* a narrower concept than the first design goal states.
 
 **AD-10 — AI and dormant empires are loot (GameDesign 7.5, 7.7, D19, D20, D26). Hypothesis.**
 An AI ruler is a preset temperament choosing from the public catalogue: probed once, solved for good. Each guarded AI settlement costs one point and 24 to 72 hours. If capture keeps what was built (open, 7.5), the first human in a cohort to build a stack takes a settlement a day and is the local hegemon within weeks; "fastest rise" goes to the fastest farmer. D26 serves a developed dormant empire to its strongest neighbour, and marks it from week 4; OGame's inactive marker made farming the inactive routine, as I recall. *Mitigation:* lossy capture (recommendation 6), no public dormant mark (7). *Disadvantage:* the "first conquest" milestone pays less.
@@ -109,21 +110,19 @@ An AI ruler is a preset temperament choosing from the public catalogue: probed o
 At double strength the winner loses one point whatever the loser's size. So the stronger side never fights below double: a stack of 14 clears Home's squadron (7 with its bonus), Vesper (4) and the Pale (3), eleven points for three. And the weaker side never fights as one body: seven single points take seven off that stack, where one force of seven takes one. Stand against Withdraw is then a sum, so MVP question 1 ("which decisions were obvious?") will report on the rule, not on doctrine. Neptune's Pride teaches the lesson: public, deterministic combat is arithmetic done beforehand. *Mitigation:* recommendation 10. *Disadvantage:* a proportional rule is harder to read at a glance.
 
 **AD-12 — Honours will be gamed (GameDesign 7.6, D25). Hypothesis; D25 flags it.**
-*Farthest reach:* one point on a low burn outward for the whole age. *Richest trade:* two accounts pass one cargo back and forth. *Greatest explorer:* allies stand aside by agreement. *Fastest rise:* a fresh account fed by its alliance wins every age, so the honour meant for newcomers is the easiest for veterans to take. The damage is small while honours grant nothing. *Mitigation:* recommendation 9.
+*Farthest reach:* one point on a low burn outward for the whole age. *Richest trade:* two accounts pass one cargo back and forth. *Greatest explorer:* allies stand aside by agreement. *Fastest rise:* a fresh account fed by its alliance wins every age, so the honour meant for newcomers is the easiest for veterans to take. The damage is small while honours grant nothing. *Mitigation:* recommendation 9. *Disadvantage:* an honour that grants nothing motivates less.
 
 ### 3.3 Mitigations that would cost more than the exploit
 
 - **Policing second accounts** by address, device or identity: impossible for one developer, and beaten by a phone hotspot.
 - **Limits on repeated attacks enforced by people**, as OGame's bashing and pushing rules are (as I recall). There is nobody to enforce them.
-- **Detecting wash trades** to protect an honour. Make honours not worth cheating for.
-- **A cleverer AI ruler** that resists farming (D18 warns where that leads), and **hardening the client against bots**: the server-side boundary is the real defence.
+- **Detecting wash trades**, **a cleverer AI ruler** that resists farming (D18 warns where that leads), and **hardening the client against bots**. Make honours not worth cheating for, capture lossy, and rely on the server-side boundary.
 
 ### 3.4 "Exploits" the design should embrace
 
 - **Friends registering together.** D17 wants neighbours who talk.
 - **Probing a doctrine.** It is reconnaissance, the game's best verb, once the defender's answer is a function and not a constant.
-- **Feints and decoys**, provided a feint costs its author something.
-- **The ruler on the flagship**, provided a travelling seat is truly at risk (open, 4.3).
+- **Feints and decoys**, provided a feint costs its author something, and **the ruler on the flagship**, provided a travelling seat is truly at risk (open, 4.3).
 - **Dark, coasting stockpiles and fleets sent away for the night:** cheap, slow and discoverable, a fair trade.
 - **Convoy raiding.** One convoy is about a week of one plant, which is D12's own yardstick.
 - **A propellant cartel that sells**, and **a coalition ganging up on a hegemon**.
@@ -143,6 +142,7 @@ At double strength the winner loses one point whatever the loser's size. So the 
 - **The best aggressor is a nomad.** Home cannot fall, so the ruler rides the flagship, the Home pool is kept empty and wealth is held as fleet strength, which plunder cannot touch.
 - **The siege guarantee can be waived by the defender's own doctrine.** In D11's example the outpost is gone at 02:00, the minute unknown ships are seen; D13's 24 hours never ran.
 - **Every clock in D14 is a whole number of days,** so a siege that opens at 02:40 also ends at 02:40: the attacker picks the hour of the fall as well as of the arrival. A clock of 36 or 60 hours puts one of the two in the defender's day.
+- **If a home may move (open, 7.1), it is a forward base nobody can take.** A veteran relocates beside a young neighbourhood and stages from it for ever; EVE's unconquerable stations kept whole regions contested in this way, as I recall. An ally's home does the same job honestly. Home should stay where it was founded.
 - **A dormant mark is a target mark,** and an abandoned trial account squats a place for six months.
 - **The cheapest lasting pressure is presence, not attack:** one ship that never fights (AD-3).
 
@@ -179,7 +179,7 @@ The yardstick can be kept only by structure (recommendations 1, 2 and 5) and a d
 
 ### 7.1 Scenario 5 — asleep during a coordinated attack (I play the attackers)
 
-The victim is the Ruler's Desk empire of MvpPlan 9. We are allies in voice chat. A lives on another moon of Oro, 400,000 km from Halla. B left a staging point 0.5 AU from Vesper three weeks ago and has coasted since (D27's example). The week before, A flew single points at Brask at different hours, read "Stand to" off the docking freighters, and learned from the live answers when the victim is at the screen.
+The victim is the Ruler's Desk empire of MvpPlan 9. We are allies in voice chat. A lives on another moon of Oro, 400,000 km from Halla. B left a staging point 0.5 AU from Vesper three weeks ago and has coasted since (D27's example). The week before, A flew single points at Brask at different hours, read "Stand to" off the docking freighters, and learned from the live answers when the victim is at the screen. The victim has set the guards to hold and stand, trusting the dug-in point; under the governor's default they would withdraw, which saves the ships and nothing else.
 
 | Time (victim's clock) | What happens |
 |---|---|
@@ -197,7 +197,7 @@ The victim is the Ruler's Desk empire of MvpPlan 9. We are allies in voice chat.
 - **Can decide:** from 07:00, to scuttle and deny us plunder, and to call friends. "Buy them off" does not work on an empire. Nothing else changes an outcome.
 - **Risks:** two of three regions and all eleven points near home, from one night.
 - **Enjoyable:** for us, a month of planning that pays off to the minute. For the victim, last transmissions that tell an honest story.
-- **Frustrating:** awake at 23:10 the victim could have moved the squadron away for nothing and saved 8 points. Asleep with "Withdraw" standing, the night costs no ships, and then the day changes nothing either: the promise is kept by making the defender's presence irrelevant rather than unnecessary.
+- **Frustrating:** awake at 23:10 the victim could have moved the squadron away for nothing and saved 8 points. With "Withdraw" standing the night costs no ships, and then the day changes nothing either: the promise is kept by making the defender's presence irrelevant, not unnecessary.
 - **Supported?** Decided: the clocks. Open: what a siege does, relief, plunder (7.2). Missing: protection for a docked force, and any limit on parallel sieges.
 - **Change:** recommendations 1, 2, 3 and 10.
 
@@ -319,5 +319,5 @@ I would choose B with A. D stays set aside.
 - **"The alliance net is the game's social heart."** I agree and propose no restriction. The disagreement is whether the document may keep calling knowledge old for players for whom it is not.
 - **"Lossy conquest and a cost for distance punish success."** Strongest form: the fourth X needs a prize, and the brief warns against a brake that makes growing pointless. The cost must be gentle, and E5 should set it.
 - **"Distant new neighbourhoods isolate newcomers."** True. I rate two quiet months above being farmed in two weeks.
-- **"The garrison rule is artificial in a game built on physics."** A dug-in force that takes a day to reduce is no more artificial than a dug-in settlement that does (D13).
+- **"The garrison rule is artificial."** A dug-in force that takes a day to reduce is no more artificial than a dug-in settlement that does (D13).
 - **"None of this matters until the loop is fun."** Correct on the order of work. But recommendations 1, 3, 4, 10 and 11 cost days and land in code the MVP writes anyway, and D11, D16 and D17 are recorded as decided on claims that do not survive a hostile reading.
