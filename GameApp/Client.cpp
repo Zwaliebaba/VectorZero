@@ -23,7 +23,8 @@ constexpr int EXIT_DEVICE_LOST = 2;
 
 int Client::Run(HINSTANCE _instance, int _showCommand) noexcept
 {
-  const NeuronClient::Window::Desc windowDesc = {WINDOW_TITLE, INITIAL_WIDTH_DIPS, INITIAL_HEIGHT_DIPS};
+  // The game opens borderless full screen (ADR-002); F11 and Alt+Enter give a window of this size.
+  const NeuronClient::Window::Desc windowDesc = {WINDOW_TITLE, INITIAL_WIDTH_DIPS, INITIAL_HEIGHT_DIPS, true};
   if (!m_window.Create(_instance, windowDesc, _showCommand))
   {
     MessageBoxW(nullptr, L"The window could not be created.", WINDOW_TITLE, MB_OK | MB_ICONERROR);

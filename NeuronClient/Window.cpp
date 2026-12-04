@@ -72,6 +72,13 @@ bool Window::Create(HINSTANCE _instance, const Desc& _desc, int _showCommand) no
   AdjustWindowRectExForDpi(&frame, WINDOWED_STYLE, FALSE, 0, dpi);
   SetWindowPos(m_handle, nullptr, 0, 0, frame.right - frame.left, frame.bottom - frame.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
 
+  // Full screen before the window is first shown, so that it never flashes up windowed. The
+  // windowed placement just set is the one F11 returns to.
+  if (_desc.fullScreen)
+  {
+    ToggleFullScreen();
+  }
+
   ShowWindow(m_handle, _showCommand);
   OnClientResized();
   m_redrawRequested = true;
@@ -129,6 +136,11 @@ void Window::ToggleFullScreen() noexcept
   {
     m_placementBeforeFullScreen.length = sizeof(m_placementBeforeFullScreen);
     GetWindowPlacement(m_handle, &m_placementBeforeFullScreen);
+    if (m_placementBeforeFullScreen.showCmd == SW_HIDE)
+    {
+      // Entered before the window was first shown: coming back must show it, not hide it.
+      m_placementBeforeFullScreen.showCmd = SW_SHOWNORMAL;
+    }
 
     MONITORINFO monitor = {};
     monitor.cbSize = sizeof(monitor);

@@ -7,8 +7,8 @@
 namespace NeuronClient
 {
 
-/// The one top-level window, resizable and per-monitor DPI aware (version 2), with a borderless
-/// full-screen toggle on F11 and Alt+Enter. It does not draw: it pumps messages and reports what
+/// The one top-level window, per-monitor DPI aware (version 2). It can open borderless full screen
+/// or as a resizable window, and F11 and Alt+Enter switch between the two. It does not draw: it pumps messages and reports what
 /// the owner has to do next — redraw, resize, or quit. It never asks to redraw on its own, so a
 /// window whose contents have not changed costs the GPU nothing (MvpPlan 3.9).
 class Window
@@ -17,8 +17,9 @@ public:
   struct Desc
   {
     const wchar_t* title;
-    std::uint32_t widthDips; // client area, in device-independent pixels
+    std::uint32_t widthDips; // client area when windowed, in device-independent pixels
     std::uint32_t heightDips;
+    bool fullScreen; // open borderless full screen on the monitor the window opens on
   };
 
   Window() noexcept = default;
