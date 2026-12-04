@@ -2,11 +2,11 @@
 
 Review of 4 December 2026. Eighteen decisions that need the owner, in the order in which postponing them starts to cost something.
 
-**Outcome, 4 December 2026.** After reading this backlog the owner decided every recommendation the review had made outright, and left open the questions it had said to settle by test. The decisions are recorded in `GameDesign.md` as D33 to D52, and `MvpPlan.md` was revised to match. The text below is kept as it was written, before those decisions.
+**Outcome, 4 December 2026.** After reading this backlog the owner decided every recommendation the review had made outright, and left open the questions it had said to settle by test. The decisions are recorded in `GameDesign.md` as D33 to D53, and `MvpPlan.md` was revised to match. The text below is kept as it was written, before those decisions.
 
 | Backlog entry | Outcome | Recorded as |
 |---|---|---|
-| OD-01, OD-02 | Decided as recommended | D35 |
+| OD-01, OD-02 | Decided as recommended (D35), then changed the same day: the owner chose to build the MVP application directly, with no paper stage and no console stage, so that its look and feel is part of the first test. Lists before the map, gates with criteria and rules held by tests were kept | D53 |
 | OD-03 | Decided as recommended | D34 |
 | OD-04 | Decided as recommended | D33 |
 | OD-17 | Decided as recommended | D49 |
