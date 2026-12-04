@@ -185,8 +185,10 @@
     <ClInclude Include="LightDelay.h" />
     <ClInclude Include="Message.h" />
     <ClInclude Include="Orbit.h" />
+    <ClInclude Include="Order.h" />
     <ClInclude Include="PlaceView.h" />
     <ClInclude Include="Pool.h" />
+    <ClInclude Include="Report.h" />
     <ClInclude Include="Sensing.h" />
     <ClInclude Include="SimTime.h" />
     <ClInclude Include="StarSystem.h" />
@@ -201,8 +203,10 @@
     <ClCompile Include="Flight.cpp" />
     <ClCompile Include="Message.cpp" />
     <ClCompile Include="Orbit.cpp" />
+    <ClCompile Include="Order.cpp" />
     <ClCompile Include="PlaceView.cpp" />
     <ClCompile Include="Pool.cpp" />
+    <ClCompile Include="Report.cpp" />
     <ClCompile Include="SimTime.cpp" />
     <ClCompile Include="StarSystem.cpp" />
     <ClCompile Include="Track.cpp" />

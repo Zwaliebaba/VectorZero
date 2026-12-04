@@ -85,6 +85,11 @@ struct Flight
 /// Where the force is at _timeSeconds: at its start before it leaves, at its end once it arrives.
 [[nodiscard]] Vec2 FlightPositionAt(const StarSystem& _system, const Flight& _flight, double _timeSeconds);
 
+/// Where a force is at _timeSeconds that is docked at _docked, or that flies _flight when it has one:
+/// at the body it leaves until it leaves, at the body it reaches once it arrives, and on its line
+/// between. The truth and every belief about a force place it by this one rule.
+[[nodiscard]] Vec2 ForcePositionAt(const StarSystem& _system, BodyId _docked, const std::optional<Flight>& _flight, double _timeSeconds);
+
 /// The propellant the flight costs a force of _strengthPoints, in tenths of a unit, charged on the
 /// whole force (MvpPlan 3.3). Between groups it is strength times delta-v over
 /// PROPELLANT_UNIT_DELTA_V_METERS_PER_SECOND, rounded to a tenth and never under

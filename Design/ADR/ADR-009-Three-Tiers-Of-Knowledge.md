@@ -1,6 +1,6 @@
 # ADR-009 — Three tiers of knowledge, their check, and the cost of sensing
 
-Status: accepted, 4 December 2026. Written with stage 3 of the MVP plan (S3.1 to S3.4). S3.8 adds the measured cost of sensing to this record.
+Status: accepted, 4 December 2026. Written with stage 3 of the MVP plan (S3.1 to S3.4); orders (S3.5) and the moving seat (S3.7) added with the second slice. S3.8 adds the measured cost of sensing to this record.
 
 ## Context
 
@@ -37,7 +37,7 @@ There is one exception, which is this stage's shortcut. A place learns the cover
   - Where the band sits round the truth is drawn once per force, from the run's generator, the first time any sensor sees it burn. It is the same at every sighting after.
   - The lower end is never below 1.
   - A coasting contact shows no strength.
-- **What a sensor tracks.** A sensor does not track its own empire's forces. Those report themselves, which comes with orders (S3.5).
+- **What a sensor tracks.** A sensor does not track its own empire's forces. Those are known by their own reports (see orders, below).
 - **Contact identity.** A contact goes by its force's id. In the MVP a contact seen again after it was lost is known to be the same one. Correlation, and being fooled by it, is out of scope.
 
 **The track rule (MvpPlan 3.5, D49).** One pure function, `AssessTrack`, gives a track's state at any moment from its current reading and the empire's sensor cover. The current reading is, of the sensors that still see the contact, the one whose light left last. If none still sees it, the current reading is whichever sensor saw it last.
@@ -53,6 +53,27 @@ There is one exception, which is this stage's shortcut. A place learns the cover
   - A contact of unknown speed takes √(2d/g): the least time over every speed it could have. It is a lower bound for any contact.
   - A contact seen at rest relative to the settlement takes 2·√(d/g).
   - For a dark contact first seen at 20,000 km, √(2d/g) is 33.7 minutes. That is the figure of the plan's Farpoint example.
+
+**Orders (MvpPlan S3.5).** An order is a message like any other. It goes from a seat to a place of the seat's own empire, and its answers come back the same way.
+
+- **Who takes orders.** A region's governor, at the region's body, and a force's commander, aboard the force. Each force of the MVP has a commander, added with `AddCommand`. A seat takes no orders, and nothing takes an order from another empire's seat.
+- **One kind, for now.** Stage 3 has one order, `AskForDetail`, which is carried out the moment it lands (`CarryOutDuration` is 0). Stage 4 adds the plain orders and the time each takes; the four moments below do not change shape when it does.
+- **What happens to it.** When an order lands, its place acknowledges it at once, and an `OrderDone` event is scheduled for when it has been carried out. When that fires, the place sends its answer:
+  - a governor reports every force of its empire docked in, or arrived at, its bound group, and the stores assigned to its region (`AssignPool`), as they are at that moment;
+  - a commander reports its own force.
+- **The four moments.** `Draft` gives, before anything is sent:
+  - **lands**, when the order reaches the recipient, from the seat's position now;
+  - **acknowledged**, when the acknowledgement, sent from where the recipient is when the order lands, reaches the seat;
+  - **done**, landing plus the time to carry it out;
+  - **result known**, when the answer, sent from where the recipient is when it is done, reaches the seat.
+
+  Each leg is `ArrivalAtReceiver`, the rule that delivers the message, so a drafted moment and a delivery agree to the millisecond.
+- **Estimates.** The seat knows where it is itself, and where every body is. It knows where a force is only from the last report of it that it has heard: its body, or its flight plan. The moments for a commander are worked from that plan, and are marked `estimated`. They come true if the force keeps to its plan, which in stage 3 it always does. The tests check that they do.
+- **`Draft` is pure; `Submit` sends.** `Submit` drafts, records the order and its drafted moments in the seat's view, and sends it. The view keeps, for each order, the moments drafted and the moments heard: acknowledged and result known, each set when the message lands.
+- **A seat's own forces.** A view keeps one reading per own force, a `ForceReport` and the moment it describes. A newer description replaces an older one, whatever order they arrive in. Stores are kept the same way.
+- **The briefing.** When a seat is added, it is given a report of every force of its empire as it is at that moment, not by a message. This is the second of stage 3's shortcuts, beside the sensor cover: without it a seat could not draft an order to a commander until it had asked a governor where that commander is. In the MVP every seat exists before the run begins.
+
+**The moving seat (MvpPlan S3.7).** A seat aboard a force is where that force truly is: it knows its own course. Every delay from it is measured from there, both ways. A message to it is delivered by `ArrivalAtReceiver` to where it will be, so a message in flight towards a seat that is moving lands at the moment the moving seat meets it, as the drafted moments said.
 
 **The check.** The boundary is held two ways.
 
@@ -86,11 +107,18 @@ These were run and passed: the CommonLogic and GameLogic suites, built with GCC 
   - the world of section 12;
   - the light check above;
   - a world saved with messages in flight and loaded, catching up to the same state.
+- `OrderTests`:
+  - an order to the Pale whose result is known 10 hours after it is sent, plus the time to carry it out; whose acknowledgement and result land exactly when drafted; and whose answer gives the Pale Guard at strength 2, as of the moment it was done, and the Pale's two stores;
+  - an order to R-1 in flight whose moments are estimates, and come true;
+  - no order to a seat, to another empire's place, or to a place that does not exist;
+  - the court ship's last day: hour by hour, the delay to Vesper falls from 2 minutes to under a second and the delay to Home rises from 18 minutes to 20; orders sent at its start and its end are acknowledged and answered at the drafted moments;
+  - an order and its answer on their way, saved and loaded, landing as they would have.
 
 ## What it costs
 
 - **Sweeps cost time whether anything changes or not.** Every sensor works out the retarded position of every foreign force every 10 seconds. The plan names the risk (MvpPlan 17, risk 6), and S3.8 measures it. If fourteen days of the MVP scenario take 2 seconds or more to catch up on x64 in Release, sweeps move to computed times of entry and exit before stage 4.
 - **The relay doubles the messages for each seat.** Each track change crosses to the region and then on to each seat. With one seat that is twice the sensor's changes.
+- **An answer is as large as what it reports.** A governor's detail lists every force in its group. In the MVP that is a handful; it has no cap.
 - **A view's reading per sensor grows with the sensors that have seen a contact.** In the MVP that is at most four.
 
 ## What it forecloses
@@ -98,3 +126,5 @@ These were run and passed: the CommonLogic and GameLogic suites, built with GCC 
 - A client that reads `World`, or a view other than its seat's.
 - A track that changes between messages: a view is extrapolated when it is read, never stepped.
 - Sensors that see their own side, and contacts that can be confused with one another, until a later decision adds them.
+- An order to another empire, or relayed through a third place. An order goes straight from the seat to its recipient.
+- A force that knows something its commander has not reported: the seat's picture of its own side is only what has reached it.

@@ -251,7 +251,7 @@ public:
     const GameLogic::World& world = desk.universe.Truth();
     Assert::AreEqual(std::size_t{6}, world.ForceCount());
     Assert::AreEqual(std::size_t{4}, world.SensorCount());
-    Assert::AreEqual(std::size_t{4}, world.PlaceCount());
+    Assert::AreEqual(std::size_t{10}, world.PlaceCount()); // three regions, six commanders and the seat
     Assert::AreEqual(std::size_t{6}, desk.universe.PoolCount());
 
     const SimTime tuesday = SimTime::Start() + SimDuration::Days(1);

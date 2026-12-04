@@ -1,12 +1,15 @@
 #pragma once
 
 #include "Ids.h"
+#include "Order.h"
+#include "Report.h"
 #include "Sensing.h"
 #include "SimTime.h"
 #include "Vec2.h"
 
 #include <cstdint>
 #include <optional>
+#include <variant>
 
 namespace NeuronCore
 {
@@ -41,20 +44,25 @@ struct TrackReport
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
-/// What a message carries. The values are saved, so they are never renumbered.
+/// What a message carries, in the order of MessagePayload's alternatives. The values are saved, so
+/// they are never renumbered: a new kind is appended to both.
 enum class MessageKind : std::uint8_t
 {
   TrackChange = 0,
+  Order = 1,
+  Acknowledgement = 2,
+  DetailReport = 3,
 };
 
-inline constexpr std::uint8_t MESSAGE_KIND_COUNT = 1;
+using MessagePayload = std::variant<TrackReport, Order, Acknowledgement, DetailReport>;
+
+inline constexpr std::uint8_t MESSAGE_KIND_COUNT = static_cast<std::uint8_t>(std::variant_size_v<MessagePayload>);
 
 /// Every deed is a message (D15): it leaves a place at a time, crosses the light delay, and lands
 /// where it is going as an event (MvpPlan 3.4).
 struct Message
 {
   std::uint64_t id = 0;
-  MessageKind kind = MessageKind::TrackChange;
 
   /// The place that sent it. Empty for a report a sensor sent to its own region; the report names
   /// the sensor.
@@ -65,7 +73,12 @@ struct Message
   Vec2 emittedMeters;
   SimTime arrival;
 
-  TrackReport track;
+  MessagePayload payload;
+
+  [[nodiscard]] MessageKind Kind() const noexcept
+  {
+    return static_cast<MessageKind>(payload.index());
+  }
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

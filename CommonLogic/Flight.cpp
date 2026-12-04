@@ -215,6 +215,25 @@ Vec2 FlightPositionAt(const StarSystem& _system, const Flight& _flight, double _
   return _system.GroupCenterAt(_system.BodyAt(_flight.from).group, _timeSeconds) + along;
 }
 
+Vec2 ForcePositionAt(const StarSystem& _system, BodyId _docked, const std::optional<Flight>& _flight, double _timeSeconds)
+{
+  if (!_flight.has_value())
+  {
+    return _system.BodyPositionAt(_docked, _timeSeconds);
+  }
+  const Flight& flight = *_flight;
+  const DrivePhase phase = flight.PhaseAt(_timeSeconds);
+  if (phase == DrivePhase::Docked)
+  {
+    return _system.BodyPositionAt(flight.from, _timeSeconds);
+  }
+  if (phase == DrivePhase::Arrived || _timeSeconds >= flight.arrival.InSeconds())
+  {
+    return _system.BodyPositionAt(flight.to, _timeSeconds);
+  }
+  return FlightPositionAt(_system, flight, _timeSeconds);
+}
+
 std::int64_t PropellantChargeTenths(const Flight& _flight, std::int64_t _strengthPoints) noexcept
 {
   if (_strengthPoints <= 0)

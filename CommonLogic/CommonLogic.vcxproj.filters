@@ -45,11 +45,17 @@
     <ClInclude Include="Orbit.h">
       <Filter>Space</Filter>
     </ClInclude>
+    <ClInclude Include="Order.h">
+      <Filter>Knowledge</Filter>
+    </ClInclude>
     <ClInclude Include="PlaceView.h">
       <Filter>Knowledge</Filter>
     </ClInclude>
     <ClInclude Include="Pool.h">
       <Filter>Supply</Filter>
+    </ClInclude>
+    <ClInclude Include="Report.h">
+      <Filter>Knowledge</Filter>
     </ClInclude>
     <ClInclude Include="Sensing.h">
       <Filter>Knowledge</Filter>
@@ -89,11 +95,17 @@
     <ClCompile Include="Orbit.cpp">
       <Filter>Space</Filter>
     </ClCompile>
+    <ClCompile Include="Order.cpp">
+      <Filter>Knowledge</Filter>
+    </ClCompile>
     <ClCompile Include="PlaceView.cpp">
       <Filter>Knowledge</Filter>
     </ClCompile>
     <ClCompile Include="Pool.cpp">
       <Filter>Supply</Filter>
+    </ClCompile>
+    <ClCompile Include="Report.cpp">
+      <Filter>Knowledge</Filter>
     </ClCompile>
     <ClCompile Include="SimTime.cpp">
       <Filter>Time</Filter>

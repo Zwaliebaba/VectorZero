@@ -4,6 +4,7 @@
 #include "Flight.h"
 #include "Ids.h"
 #include "Message.h"
+#include "Order.h"
 #include "PlaceView.h"
 #include "Random.h"
 #include "Sensing.h"
@@ -14,6 +15,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace NeuronCore
@@ -70,7 +72,8 @@ struct Sensor
 enum class PlaceKind : std::uint8_t
 {
   Region = 0, // a region's governor: the view its local commanders read
-  Seat = 1    // where a ruler is: the view the player reads
+  Seat = 1,   // where a ruler is: the view the player reads
+  Command = 2 // a force's commander, aboard it: it can be sent orders
 };
 
 /// A place that keeps a view (MvpPlan 3.5): at a body, or aboard a force.
@@ -80,6 +83,7 @@ struct Place
   CommonLogic::EmpireId empire;
   CommonLogic::BodyId body; // where it is, unless it is aboard a force
   std::optional<CommonLogic::ForceId> aboard;
+  std::vector<std::uint32_t> pools; // a region's stores, which its governor reports on
   CommonLogic::PlaceView view;
 };
 
@@ -111,8 +115,18 @@ public:
   CommonLogic::PlaceId AddRegion(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body);
 
   /// A seat at _body, or aboard _aboard when it is given. Nothing for a force that does not exist.
+  /// The seat starts knowing its empire's forces as they are at _now: in the MVP it is set up before
+  /// the run begins.
   std::optional<CommonLogic::SeatId> AddSeat(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body,
-                                             std::optional<CommonLogic::ForceId> _aboard);
+                                             std::optional<CommonLogic::ForceId> _aboard, CommonLogic::SimTime _now);
+
+  /// The commander of _force, a place that can be sent orders. Nothing for a force that does not
+  /// exist.
+  std::optional<CommonLogic::PlaceId> AddCommand(CommonLogic::ForceId _force);
+
+  /// Puts _pool in the keeping of _region, whose governor reports on it. False for a place that is
+  /// not a region.
+  bool AssignPool(CommonLogic::PlaceId _region, std::uint32_t _pool);
 
   /// A sensor at _body that reports to _region, with its first sweep at _now. Every place of its
   /// empire learns its cover at once: in the MVP the sensors are built before the run begins.
@@ -165,6 +179,13 @@ public:
   {
     return m_seats.at(_seat.index);
   }
+  [[nodiscard]] std::span<const std::uint32_t> PoolsOf(CommonLogic::PlaceId _place) const
+  {
+    return m_places.at(_place.index).pools;
+  }
+
+  /// _force as a report from its own side gives it.
+  [[nodiscard]] CommonLogic::ForceReport ForceReportOf(CommonLogic::ForceId _force) const;
 
   [[nodiscard]] ForceState ForceStateAt(CommonLogic::ForceId _force, double _timeSeconds) const;
 
@@ -194,6 +215,32 @@ public:
   /// Whether _messageId is on its way to _place.
   [[nodiscard]] bool IsOnItsWay(CommonLogic::PlaceId _place, std::uint64_t _messageId) const noexcept;
 
+  // ── Orders (MvpPlan 3.5) ────────────────────────────────────────────────────────────────────────
+
+  /// The four moments of _request if _seat sent it at _now, worked out from what the seat knows:
+  /// where it is itself, where a body must be, and where a force is on the plan the seat last heard
+  /// of. Nothing for a recipient that is not a governor or a commander of the seat's empire, or a
+  /// force the seat has heard nothing of.
+  [[nodiscard]] std::optional<CommonLogic::OrderMoments> Draft(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request,
+                                                               CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths) const;
+
+  /// Sends _request from _seat at _now, and records it in the seat's view with its drafted moments.
+  /// Its id, or nothing when Draft would give nothing.
+  std::optional<std::uint64_t> Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request, CommonLogic::SimTime _now,
+                                      std::int32_t _delayScaleHundredths, EventQueue& _queue);
+
+  /// _place carries out _orderId at _now, and reports to the seat that sent it, with _pools as its
+  /// stores stand.
+  void CarryOut(CommonLogic::PlaceId _place, std::uint64_t _orderId, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths,
+                EventQueue& _queue, std::span<const CommonLogic::PoolReport> _pools);
+
+  /// Whether _place is carrying out _orderId.
+  [[nodiscard]] bool IsCarryingOut(CommonLogic::PlaceId _place, std::uint64_t _orderId) const noexcept;
+  [[nodiscard]] std::size_t OrdersBeingCarriedOut() const noexcept
+  {
+    return m_carrying.size();
+  }
+
   // ── Saving (ADR-006) ────────────────────────────────────────────────────────────────────────────
 
   void Serialize(NeuronCore::SaveArchive& _archive);
@@ -203,7 +250,7 @@ public:
   [[nodiscard]] bool IsConsistent(CommonLogic::SimTime _now) const;
 
 private:
-  void Send(const CommonLogic::TrackReport& _report, CommonLogic::Vec2 _fromMeters, std::optional<CommonLogic::PlaceId> _sender,
+  void Send(const CommonLogic::MessagePayload& _payload, CommonLogic::Vec2 _fromMeters, std::optional<CommonLogic::PlaceId> _sender,
             CommonLogic::PlaceId _recipient, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
 
   /// The report of _force as _sensor sees it in the light that left it at _lightLeft. The first time
@@ -221,6 +268,8 @@ private:
   std::vector<CommonLogic::PlaceId> m_seats;
   std::vector<CommonLogic::Message> m_messages; // on their way, in the order of their ids
   std::uint64_t m_nextMessageId = 0;
+  std::vector<CommonLogic::Order> m_carrying; // landed and not yet done, in the order of their ids
+  std::uint64_t m_nextOrderId = 0;
 };
 
 } // namespace GameLogic

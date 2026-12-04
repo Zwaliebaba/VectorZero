@@ -23,6 +23,9 @@
     <ClCompile Include="EventQueueTests.cpp">
       <Filter>Events</Filter>
     </ClCompile>
+    <ClCompile Include="OrderTests.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
     <ClCompile Include="UniverseTests.cpp">
       <Filter>Universe</Filter>
     </ClCompile>

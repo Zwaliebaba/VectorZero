@@ -40,11 +40,6 @@ void TrackReport::Serialize(NeuronCore::SaveArchive& _archive)
 void Message::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(id);
-  _archive.Value(kind);
-  if (static_cast<std::uint8_t>(kind) >= MESSAGE_KIND_COUNT)
-  {
-    _archive.Fail();
-  }
 
   bool hasSender = sender.has_value();
   _archive.Value(hasSender);
@@ -65,7 +60,31 @@ void Message::Serialize(NeuronCore::SaveArchive& _archive)
   emitted.Serialize(_archive);
   SerializeVec2(_archive, emittedMeters);
   arrival.Serialize(_archive);
-  track.Serialize(_archive);
+
+  auto kind = static_cast<std::uint8_t>(payload.index());
+  _archive.Value(kind);
+  if (_archive.IsReading())
+  {
+    switch (static_cast<MessageKind>(kind))
+    {
+    case MessageKind::TrackChange:
+      payload.emplace<TrackReport>();
+      break;
+    case MessageKind::Order:
+      payload.emplace<Order>();
+      break;
+    case MessageKind::Acknowledgement:
+      payload.emplace<Acknowledgement>();
+      break;
+    case MessageKind::DetailReport:
+      payload.emplace<DetailReport>();
+      break;
+    default:
+      _archive.Fail();
+      return;
+    }
+  }
+  std::visit([&_archive](auto& _payload) { _payload.Serialize(_archive); }, payload);
 }
 
 } // namespace CommonLogic

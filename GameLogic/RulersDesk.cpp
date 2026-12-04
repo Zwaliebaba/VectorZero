@@ -155,6 +155,29 @@ RulersDesk MakeRulersDesk(std::uint64_t _seed, std::uint64_t _stream, std::int32
   desk.home = universe.AddRegion(PLAYER_EMPIRE, halla);
   desk.vesper = universe.AddRegion(PLAYER_EMPIRE, vesperWorks);
   desk.pale = universe.AddRegion(PLAYER_EMPIRE, paleHarbor);
+  const bool assigned = universe.AssignPool(desk.home, desk.homeMaterials) && universe.AssignPool(desk.home, desk.homePropellant) &&
+                        universe.AssignPool(desk.vesper, desk.vesperMaterials) && universe.AssignPool(desk.vesper, desk.vesperPropellant) &&
+                        universe.AssignPool(desk.pale, desk.paleMaterials) && universe.AssignPool(desk.pale, desk.palePropellant);
+  if (!assigned)
+  {
+    throw std::logic_error("a pool of section 12 has no region");
+  }
+
+  const auto command = [&](CommonLogic::ForceId _force)
+  {
+    const std::optional<CommonLogic::PlaceId> added = universe.AddCommand(_force);
+    if (!added.has_value())
+    {
+      throw std::logic_error("a force of section 12 is missing");
+    }
+    return *added;
+  };
+  desk.homeSquadronCommand = command(desk.homeSquadron);
+  desk.escortCommand = command(desk.escort);
+  desk.courtShipCommand = command(desk.courtShip);
+  desk.vesperGuardCommand = command(desk.vesperGuard);
+  desk.paleGuardCommand = command(desk.paleGuard);
+  desk.reliefCommand = command(desk.relief);
 
   const auto sensor = [&](BodyId _body, CommonLogic::PlaceId _region, const CommonLogic::SensorReach& _reach)
   {

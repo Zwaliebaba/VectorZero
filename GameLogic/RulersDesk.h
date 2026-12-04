@@ -42,6 +42,14 @@ struct RulersDesk
   CommonLogic::ForceId vesperGuard{};
   CommonLogic::ForceId paleGuard{};
   CommonLogic::ForceId relief{}; // R-1, from Vesper Works to Pale Harbor, due Thursday 07:00
+
+  // The commander of each force, who can be sent orders.
+  CommonLogic::PlaceId homeSquadronCommand{};
+  CommonLogic::PlaceId escortCommand{};
+  CommonLogic::PlaceId courtShipCommand{};
+  CommonLogic::PlaceId vesperGuardCommand{};
+  CommonLogic::PlaceId paleGuardCommand{};
+  CommonLogic::PlaceId reliefCommand{};
 };
 
 /// Builds the world of section 12. The raiders and their plans (section 14) are not in it yet;

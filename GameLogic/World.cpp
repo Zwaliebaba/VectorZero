@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <cmath>
 #include <utility>
+#include <variant>
 
 namespace GameLogic
 {
@@ -35,9 +36,10 @@ constexpr double VELOCITY_INTERVAL_SECONDS = 1.0;
 constexpr std::size_t FORCE_BYTES = 1 + 4 + 2 + 1 + 1;
 constexpr std::size_t SENSOR_BYTES = 1 + 2 + 2 + 3 * 8 + 8;
 constexpr std::size_t SIGHTING_BYTES = 2 + 1 + 1;
-constexpr std::size_t PLACE_BYTES = 1 + 1 + 2 + 1;
+constexpr std::size_t PLACE_BYTES = 1 + 1 + 2 + 1 + 8;
 constexpr std::size_t SEAT_BYTES = 2;
-constexpr std::size_t MESSAGE_BYTES = 8 + 1 + 1 + 2 + 8 + 16 + 8;
+constexpr std::size_t MESSAGE_BYTES = 8 + 1 + 2 + 8 + 16 + 8 + 1;
+constexpr std::size_t ORDER_BYTES = 8 + 1 + 2 + 2 + 8;
 
 [[nodiscard]] Vec2 BodyVelocityAt(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body, double _timeSeconds)
 {
@@ -132,7 +134,8 @@ PlaceId World::AddRegion(CommonLogic::EmpireId _empire, CommonLogic::BodyId _bod
   return place;
 }
 
-std::optional<CommonLogic::SeatId> World::AddSeat(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, std::optional<ForceId> _aboard)
+std::optional<CommonLogic::SeatId> World::AddSeat(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, std::optional<ForceId> _aboard,
+                                                  SimTime _now)
 {
   if (_aboard.has_value() && _aboard->index >= m_forces.size())
   {
@@ -145,6 +148,13 @@ std::optional<CommonLogic::SeatId> World::AddSeat(CommonLogic::EmpireId _empire,
   seat.body = _body;
   seat.aboard = _aboard;
   seat.view.SetCover(CoverOf(_empire)); // a seat knows its empire's sensors, as every region does
+  for (std::size_t index = 0; index < m_forces.size(); ++index)
+  {
+    if (m_forces[index].empire == _empire)
+    {
+      seat.view.Receive(ForceReportOf(ForceId{static_cast<std::uint16_t>(index)}), _now, _now);
+    }
+  }
   m_places.push_back(std::move(seat));
 
   const CommonLogic::SeatId id{static_cast<std::uint16_t>(m_seats.size())};
@@ -176,6 +186,52 @@ std::optional<CommonLogic::SensorId> World::AddSensor(CommonLogic::EmpireId _emp
     }
   }
   return sensor;
+}
+
+std::optional<PlaceId> World::AddCommand(ForceId _force)
+{
+  if (_force.index >= m_forces.size())
+  {
+    return std::nullopt;
+  }
+  const PlaceId place{static_cast<std::uint16_t>(m_places.size())};
+  Place command;
+  command.kind = PlaceKind::Command;
+  command.empire = m_forces[_force.index].empire;
+  command.body = m_forces[_force.index].body;
+  command.aboard = _force;
+  command.view.SetCover(CoverOf(command.empire));
+  m_places.push_back(std::move(command));
+  return place;
+}
+
+bool World::AssignPool(PlaceId _region, std::uint32_t _pool)
+{
+  if (_region.index >= m_places.size() || m_places[_region.index].kind != PlaceKind::Region)
+  {
+    return false;
+  }
+  std::vector<std::uint32_t>& pools = m_places[_region.index].pools;
+  const auto place = std::ranges::lower_bound(pools, _pool);
+  if (place == pools.end() || *place != _pool)
+  {
+    pools.insert(place, _pool);
+  }
+  return true;
+}
+
+CommonLogic::ForceReport World::ForceReportOf(ForceId _force) const
+{
+  const Force& force = m_forces.at(_force.index);
+  CommonLogic::ForceReport report;
+  report.force = _force;
+  report.strengthPoints = force.strengthPoints;
+  report.body = force.body;
+  if (force.flight.has_value())
+  {
+    report.flight = CommonLogic::FlightPlan{force.flight->to, force.flight->departure, force.flight->profile};
+  }
+  return report;
 }
 
 std::vector<CommonLogic::SensorCover> World::CoverOf(CommonLogic::EmpireId _empire) const
@@ -245,22 +301,7 @@ ForceState World::ForceStateAt(ForceId _force, double _timeSeconds) const
 Vec2 World::ForcePositionAt(ForceId _force, double _timeSeconds) const
 {
   const Force& force = m_forces.at(_force.index);
-  if (!force.flight.has_value())
-  {
-    return m_system.BodyPositionAt(force.body, _timeSeconds);
-  }
-  // The same cases as ForceStateAt, in the same order, so that the two never disagree.
-  const CommonLogic::Flight& flight = *force.flight;
-  const DrivePhase phase = flight.PhaseAt(_timeSeconds);
-  if (phase == DrivePhase::Docked)
-  {
-    return m_system.BodyPositionAt(flight.from, _timeSeconds);
-  }
-  if (phase == DrivePhase::Arrived || _timeSeconds >= flight.arrival.InSeconds())
-  {
-    return m_system.BodyPositionAt(flight.to, _timeSeconds);
-  }
-  return CommonLogic::FlightPositionAt(m_system, flight, _timeSeconds);
+  return CommonLogic::ForcePositionAt(m_system, force.body, force.flight, _timeSeconds);
 }
 
 Vec2 World::PlacePositionAt(PlaceId _place, double _timeSeconds) const
@@ -366,12 +407,11 @@ void World::Sweep(CommonLogic::SensorId _sensor, SimTime _now, std::int32_t _del
     _queue.Schedule(_now, _now + SimDuration::Seconds(CommonLogic::SENSOR_SWEEP_SECONDS), EventKind::SensorSweep, _sensor.index, 0));
 }
 
-void World::Send(const CommonLogic::TrackReport& _report, Vec2 _fromMeters, std::optional<PlaceId> _sender, PlaceId _recipient,
+void World::Send(const CommonLogic::MessagePayload& _payload, Vec2 _fromMeters, std::optional<PlaceId> _sender, PlaceId _recipient,
                  SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue)
 {
   CommonLogic::Message message;
   message.id = m_nextMessageId++;
-  message.kind = CommonLogic::MessageKind::TrackChange;
   message.sender = _sender;
   message.recipient = _recipient;
   message.emitted = _now;
@@ -380,7 +420,7 @@ void World::Send(const CommonLogic::TrackReport& _report, Vec2 _fromMeters, std:
                       _fromMeters, _now, [this, _recipient](double _timeSeconds) { return PlacePositionAt(_recipient, _timeSeconds); },
                       _delayScaleHundredths)
                       .arrival;
-  message.track = _report;
+  message.payload = _payload;
 
   if (_queue.Schedule(_now, message.arrival, EventKind::MessageDelivery, _recipient.index, static_cast<std::int64_t>(message.id))
         .has_value())
@@ -396,25 +436,171 @@ void World::Deliver(PlaceId _place, std::uint64_t _messageId, SimTime _now, std:
   {
     return;
   }
-  const CommonLogic::Message message = *found;
+  // Moved out, because erasing it would leave a reference dangling.
+  CommonLogic::Message message = std::move(*found);
   m_messages.erase(found);
 
+  const Vec2 here = PlacePositionAt(_place, _now.InSeconds());
   Place& place = m_places[_place.index];
-  place.view.Receive(message.track, _now);
-  if (place.kind != PlaceKind::Region)
+
+  if (const auto* order = std::get_if<CommonLogic::Order>(&message.payload))
+  {
+    // An order lands: it is acknowledged at once, and done when it has been carried out.
+    if (order->seat.index >= m_seats.size())
+    {
+      return;
+    }
+    const auto carried = std::ranges::lower_bound(m_carrying, order->id, {}, &CommonLogic::Order::id);
+    m_carrying.insert(carried, *order);
+    Send(CommonLogic::Acknowledgement{order->id}, here, _place, m_seats[order->seat.index], _now, _delayScaleHundredths, _queue);
+    static_cast<void>(_queue.Schedule(_now, _now + CommonLogic::CarryOutDuration(order->kind), EventKind::OrderDone, _place.index,
+                                      static_cast<std::int64_t>(order->id)));
+    return;
+  }
+
+  place.view.Receive(message, _now);
+  const auto* track = std::get_if<CommonLogic::TrackReport>(&message.payload);
+  if (track == nullptr || place.kind != PlaceKind::Region)
   {
     return;
   }
 
+  // A region passes each track change on to every seat of its empire.
   const CommonLogic::EmpireId empire = place.empire;
-  const Vec2 here = PlacePositionAt(_place, _now.InSeconds());
   for (const PlaceId seat : m_seats)
   {
     if (m_places[seat.index].empire == empire)
     {
-      Send(message.track, here, _place, seat, _now, _delayScaleHundredths, _queue);
+      Send(*track, here, _place, seat, _now, _delayScaleHundredths, _queue);
     }
   }
+}
+
+std::optional<CommonLogic::OrderMoments> World::Draft(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request, SimTime _now,
+                                                      std::int32_t _delayScaleHundredths) const
+{
+  if (_seat.index >= m_seats.size() || _request.recipient.index >= m_places.size())
+  {
+    return std::nullopt;
+  }
+  const PlaceId seatPlace = m_seats[_seat.index];
+  const Place& seat = m_places[seatPlace.index];
+  const Place& recipient = m_places[_request.recipient.index];
+  if (recipient.kind == PlaceKind::Seat || recipient.empire != seat.empire)
+  {
+    return std::nullopt;
+  }
+
+  // The seat knows where it is itself, and where a body must be. A force it knows only from the last
+  // report it heard, so the moments for one are estimates.
+  CommonLogic::BodyId docked = recipient.body;
+  std::optional<CommonLogic::Flight> believed;
+  if (recipient.aboard.has_value())
+  {
+    const CommonLogic::ForceReading* reading = seat.view.FindForce(*recipient.aboard);
+    if (reading == nullptr)
+    {
+      return std::nullopt;
+    }
+    docked = reading->report.body;
+    if (const std::optional<CommonLogic::FlightPlan>& plan = reading->report.flight; plan.has_value())
+    {
+      believed = CommonLogic::PlanFlight(m_system, docked, plan->to, plan->departure, plan->profile);
+      if (!believed.has_value())
+      {
+        return std::nullopt;
+      }
+    }
+  }
+
+  const auto seatAt = [this, seatPlace](double _timeSeconds) { return PlacePositionAt(seatPlace, _timeSeconds); };
+  const auto recipientAt = [this, docked, &believed](double _timeSeconds)
+  { return CommonLogic::ForcePositionAt(m_system, docked, believed, _timeSeconds); };
+
+  CommonLogic::OrderMoments moments;
+  moments.estimated = recipient.aboard.has_value();
+  moments.lands = CommonLogic::ArrivalAtReceiver(seatAt(_now.InSeconds()), _now, recipientAt, _delayScaleHundredths).arrival;
+  moments.acknowledged =
+    CommonLogic::ArrivalAtReceiver(recipientAt(moments.lands.InSeconds()), moments.lands, seatAt, _delayScaleHundredths).arrival;
+  moments.done = moments.lands + CommonLogic::CarryOutDuration(_request.kind);
+  moments.resultKnown =
+    CommonLogic::ArrivalAtReceiver(recipientAt(moments.done.InSeconds()), moments.done, seatAt, _delayScaleHundredths).arrival;
+  return moments;
+}
+
+std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request, SimTime _now,
+                                           std::int32_t _delayScaleHundredths, EventQueue& _queue)
+{
+  const std::optional<CommonLogic::OrderMoments> moments = Draft(_seat, _request, _now, _delayScaleHundredths);
+  if (!moments.has_value())
+  {
+    return std::nullopt;
+  }
+
+  const CommonLogic::Order order{m_nextOrderId++, _request.kind, _seat, _request.recipient, _now};
+  const PlaceId seatPlace = m_seats[_seat.index];
+  m_places[seatPlace.index].view.Record(order, *moments);
+  Send(order, PlacePositionAt(seatPlace, _now.InSeconds()), seatPlace, _request.recipient, _now, _delayScaleHundredths, _queue);
+  return order.id;
+}
+
+void World::CarryOut(PlaceId _place, std::uint64_t _orderId, SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue,
+                     std::span<const CommonLogic::PoolReport> _pools)
+{
+  const auto carried = std::ranges::lower_bound(m_carrying, _orderId, {}, &CommonLogic::Order::id);
+  if (carried == m_carrying.end() || carried->id != _orderId || carried->recipient != _place)
+  {
+    return;
+  }
+  const CommonLogic::Order order = *carried;
+  m_carrying.erase(carried);
+
+  // A governor reports the forces of its empire docked in its group, and its stores; a commander
+  // reports its own force.
+  const Place& place = m_places[_place.index];
+  CommonLogic::DetailReport report;
+  report.order = order.id;
+  report.asOf = _now;
+  report.pools.assign(_pools.begin(), _pools.end());
+  if (place.aboard.has_value())
+  {
+    report.forces.push_back(ForceReportOf(*place.aboard));
+  }
+  else
+  {
+    const CommonLogic::GroupId group = m_system.BodyAt(place.body).group;
+    for (std::size_t index = 0; index < m_forces.size(); ++index)
+    {
+      const ForceId force{static_cast<std::uint16_t>(index)};
+      const Force& truth = m_forces[index];
+      if (truth.empire != place.empire)
+      {
+        continue;
+      }
+      CommonLogic::BodyId at = truth.body;
+      if (truth.flight.has_value())
+      {
+        const DrivePhase phase = ForceStateAt(force, _now.InSeconds()).phase;
+        if (phase != DrivePhase::Docked && phase != DrivePhase::Arrived)
+        {
+          continue;
+        }
+        at = phase == DrivePhase::Docked ? truth.flight->from : truth.flight->to;
+      }
+      if (m_system.BodyAt(at).group == group)
+      {
+        report.forces.push_back(ForceReportOf(force));
+      }
+    }
+  }
+
+  Send(report, PlacePositionAt(_place, _now.InSeconds()), _place, m_seats.at(order.seat.index), _now, _delayScaleHundredths, _queue);
+}
+
+bool World::IsCarryingOut(PlaceId _place, std::uint64_t _orderId) const noexcept
+{
+  const auto carried = std::ranges::lower_bound(m_carrying, _orderId, {}, &CommonLogic::Order::id);
+  return carried != m_carrying.end() && carried->id == _orderId && carried->recipient == _place;
 }
 
 bool World::IsOnItsWay(PlaceId _place, std::uint64_t _messageId) const noexcept
@@ -502,6 +688,14 @@ void World::Serialize(NeuronCore::SaveArchive& _archive)
     _archive.Value(place.empire.index);
     _archive.Value(place.body.index);
     SerializeOptional(_archive, place.aboard, [&](ForceId& _force) { _archive.Value(_force.index); });
+    if (!SerializeCount(_archive, place.pools, 4))
+    {
+      return;
+    }
+    for (std::uint32_t& pool : place.pools)
+    {
+      _archive.Value(pool);
+    }
     place.view.Serialize(_archive);
   }
 
@@ -523,6 +717,16 @@ void World::Serialize(NeuronCore::SaveArchive& _archive)
     message.Serialize(_archive);
   }
   _archive.Value(m_nextMessageId);
+
+  if (!SerializeCount(_archive, m_carrying, ORDER_BYTES))
+  {
+    return;
+  }
+  for (CommonLogic::Order& order : m_carrying)
+  {
+    order.Serialize(_archive);
+  }
+  _archive.Value(m_nextOrderId);
 }
 
 bool World::IsConsistent(SimTime _now) const
@@ -568,7 +772,7 @@ bool World::IsConsistent(SimTime _now) const
 
   for (const Place& place : m_places)
   {
-    if (place.kind > PlaceKind::Seat || place.body.index >= bodies || (place.aboard.has_value() && !forceExists(*place.aboard)))
+    if (place.kind > PlaceKind::Command || place.body.index >= bodies || (place.aboard.has_value() && !forceExists(*place.aboard)))
     {
       return false;
     }
@@ -594,7 +798,20 @@ bool World::IsConsistent(SimTime _now) const
     }
     previousId = message.id;
   }
-  return true;
+
+  // An order on its way or being carried out was sent by a seat that exists, to a place that
+  // exists, and has an id already given out; those being carried out are in the order of their ids.
+  const auto orderValid = [&](const CommonLogic::Order& _order)
+  { return _order.seat.index < m_seats.size() && placeExists(_order.recipient) && _order.id < m_nextOrderId && _order.sent <= _now; };
+  for (const CommonLogic::Message& message : m_messages)
+  {
+    if (const auto* order = std::get_if<CommonLogic::Order>(&message.payload); order != nullptr && !orderValid(*order))
+    {
+      return false;
+    }
+  }
+  const auto outOfOrder = [](const CommonLogic::Order& _a, const CommonLogic::Order& _b) { return _a.id >= _b.id; };
+  return std::ranges::all_of(m_carrying, orderValid) && std::ranges::adjacent_find(m_carrying, outOfOrder) == m_carrying.end();
 }
 
 } // namespace GameLogic

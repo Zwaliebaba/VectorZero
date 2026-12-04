@@ -17,7 +17,7 @@ constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 
 // The save format's version (ADR-006). A loader refuses any other; there is no migration in the
 // MVP, and a new version starts a new run.
-constexpr std::uint32_t SAVE_VERSION = 2;
+constexpr std::uint32_t SAVE_VERSION = 3;
 
 // The smallest a pool can be on disk: amount, rate, since, the two flags and the two presence
 // bytes of its predicted events.
@@ -194,12 +194,23 @@ bool Universe::IsConsistent() const
     return false;
   }
 
-  // Every event is for something that exists; every sensor has its one next sweep, and every
-  // message on its way its one delivery.
+  // A governor reports on stores that exist.
   const std::size_t poolCount = m_pools.size();
+  for (std::size_t place = 0; place < m_world.PlaceCount(); ++place)
+  {
+    if (std::ranges::any_of(m_world.PoolsOf(CommonLogic::PlaceId{static_cast<std::uint16_t>(place)}),
+                            [poolCount](std::uint32_t _pool) { return _pool >= poolCount; }))
+    {
+      return false;
+    }
+  }
+
+  // Every event is for something that exists; every sensor has its one next sweep, every message on
+  // its way its one delivery, and every order being carried out its one moment of being done.
   const CommonLogic::SimTime now = m_now;
   std::vector<std::uint32_t> sweeps(m_world.SensorCount(), 0);
   std::size_t deliveries = 0;
+  std::size_t ordersDone = 0;
   const bool eventsValid = m_queue.AllOf(
     [&](const Event& _event)
     {
@@ -221,11 +232,16 @@ bool Universe::IsConsistent() const
         return _event.subject <= UINT16_MAX && _event.value >= 0 &&
                m_world.IsOnItsWay(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)},
                                   static_cast<std::uint64_t>(_event.value));
+      case EventKind::OrderDone:
+        ++ordersDone;
+        return _event.subject <= UINT16_MAX && _event.value >= 0 &&
+               m_world.IsCarryingOut(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)},
+                                     static_cast<std::uint64_t>(_event.value));
       }
       return false;
     });
   const bool everySensorSweeps = std::ranges::all_of(sweeps, [](std::uint32_t _count) { return _count == 1; });
-  if (!eventsValid || !everySensorSweeps || deliveries != m_world.MessagesInFlight())
+  if (!eventsValid || !everySensorSweeps || deliveries != m_world.MessagesInFlight() || ordersDone != m_world.OrdersBeingCarriedOut())
   {
     return false;
   }
@@ -265,6 +281,24 @@ void Universe::Fire(const Event& _event)
     m_world.Deliver(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)}, static_cast<std::uint64_t>(_event.value), m_now,
                     m_delayScaleHundredths, m_queue);
     return;
+  case EventKind::OrderDone:
+  {
+    const CommonLogic::PlaceId place{static_cast<std::uint16_t>(_event.subject)};
+    if (place.index >= m_world.PlaceCount())
+    {
+      return;
+    }
+    std::vector<CommonLogic::PoolReport> pools;
+    for (const std::uint32_t pool : m_world.PoolsOf(place))
+    {
+      if (pool < m_pools.size())
+      {
+        pools.push_back({pool, PoolAmountTenths(pool), PoolRatePerDayTenths(pool)});
+      }
+    }
+    m_world.CarryOut(place, static_cast<std::uint64_t>(_event.value), m_now, m_delayScaleHundredths, m_queue, pools);
+    return;
+  }
   case EventKind::PoolDelivery:
   case EventKind::PoolRate:
   case EventKind::PoolLow:
@@ -302,6 +336,7 @@ void Universe::FirePool(const Event& _event)
     break;
   case EventKind::SensorSweep:
   case EventKind::MessageDelivery:
+  case EventKind::OrderDone:
     break;
   }
 }

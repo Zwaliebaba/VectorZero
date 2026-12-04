@@ -94,7 +94,15 @@ public:
   std::optional<CommonLogic::SeatId> AddSeat(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body,
                                              std::optional<CommonLogic::ForceId> _aboard = std::nullopt)
   {
-    return m_world.AddSeat(_empire, _body, _aboard);
+    return m_world.AddSeat(_empire, _body, _aboard, m_now);
+  }
+  std::optional<CommonLogic::PlaceId> AddCommand(CommonLogic::ForceId _force)
+  {
+    return m_world.AddCommand(_force);
+  }
+  bool AssignPool(CommonLogic::PlaceId _region, std::uint32_t _pool)
+  {
+    return _pool < m_pools.size() && m_world.AssignPool(_region, _pool);
   }
 
   /// A sensor that sweeps from now on, every SENSOR_SWEEP_SECONDS.
@@ -108,6 +116,20 @@ public:
   [[nodiscard]] const CommonLogic::PlaceView& View(CommonLogic::SeatId _seat) const
   {
     return m_world.PlaceAt(m_world.SeatPlace(_seat)).view;
+  }
+
+  // ── Orders (MvpPlan 3.5) ────────────────────────────────────────────────────────────────────────
+
+  /// The four moments _request would have if _seat sent it now, from what the seat knows.
+  [[nodiscard]] std::optional<CommonLogic::OrderMoments> Draft(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request) const
+  {
+    return m_world.Draft(_seat, _request, m_now, m_delayScaleHundredths);
+  }
+
+  /// Sends _request from _seat now. Its id, or nothing when it cannot be drafted.
+  std::optional<std::uint64_t> Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request)
+  {
+    return m_world.Submit(_seat, _request, m_now, m_delayScaleHundredths, m_queue);
   }
 
   /// The truth, for GameLogic and its tests: the regions' commanders read their own views from it.

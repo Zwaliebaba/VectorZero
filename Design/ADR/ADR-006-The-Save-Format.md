@@ -88,11 +88,33 @@ The loader refuses, beyond version 1's list:
 - a view whose tracks or readings are out of order;
 - a message from the future.
 
+## Version 3
+
+Written with stage 3's orders (S3.5; ADR-009). Version 2's layout changes in three places:
+
+| Where | What is added |
+|---|---|
+| Each place, after its aboard and before its view | u64 count of the region's stores, then a u32 pool each |
+| Each view, after its tracks | u64 count of orders, then per order: the order, its drafted moments, then its acknowledgement and its result as heard, each as u8 present and, if present, i64; then u64 count of own forces, each a force report, an i64 as of and an i64 time received; then u64 count of stores, each a store report, an i64 as of and an i64 time received |
+| After the next message id | u64 count of orders being carried out, then the order each; then the next order id as u64 |
+
+An order is u64 id, u8 kind, u16 seat, u16 recipient and i64 sent. Its moments are four i64 (lands, acknowledged, done, result known) and u8 estimated. A force report is u16 force, i32 strength, u16 body, and its flight plan as u8 present and, if present, u16 destination, i64 departure, i32 thrust in milli-g, and its burn at each end as u8 present and, if present, i64 milliseconds. A store report is u32 pool, i64 amount in tenths and i64 rate per day in tenths.
+
+A message's u8 kind now chooses its payload: 0, a track change (version 2's report); 1, an order; 2, an acknowledgement, a u64 order id; 3, an answer, a u64 order id, i64 as of, then u64 count of force reports and u64 count of store reports, each followed by its items. One event kind is new: 6, an order done.
+
+The loader refuses, beyond version 2's list:
+
+- an order or a message of a kind it does not know;
+- an order on its way or being carried out that names a seat or a place that does not exist, has an id not yet given out, or was sent in the future;
+- an order being carried out without exactly its one moment of being done, and orders being carried out out of order;
+- a place that names a store that does not exist;
+- a view whose orders, own forces or stores are out of order.
+
 ## What comes next
 
 Later stages add to the end of this layout and bump the version each time they land:
 
-- the rest of the world as it truly is (settlements, sieges), and orders;
+- the rest of the world as it truly is (settlements, sieges), and the orders of stage 4;
 - the clock anchor of the client's wall-clock seam;
 - the run's marks (not counting, comparison arm).
 
