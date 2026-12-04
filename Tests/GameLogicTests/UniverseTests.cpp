@@ -238,9 +238,9 @@ public:
     magic[0] = std::byte{'X'};
     Assert::IsFalse(LoadBytes(magic).has_value());
 
-    // The version follows the four bytes of the magic number.
+    // The version follows the four bytes of the magic number: here, the one before this build's.
     std::vector<std::byte> version = good;
-    version[4] = std::byte{2};
+    version[4] = std::byte{1};
     Assert::IsFalse(LoadBytes(version).has_value());
 
     std::vector<std::byte> truncated = good;

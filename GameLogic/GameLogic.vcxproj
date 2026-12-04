@@ -180,12 +180,16 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="EventQueue.h" />
+    <ClInclude Include="RulersDesk.h" />
     <ClInclude Include="Universe.h" />
+    <ClInclude Include="World.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="EventQueue.cpp" />
+    <ClCompile Include="RulersDesk.cpp" />
     <ClCompile Include="Universe.cpp" />
+    <ClCompile Include="World.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>

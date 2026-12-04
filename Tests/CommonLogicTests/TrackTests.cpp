@@ -1,0 +1,205 @@
+#include "pch.h"
+
+#include "Arden.h"
+#include "Message.h"
+#include "Sensing.h"
+#include "SimTime.h"
+#include "Track.h"
+#include "Tuning.h"
+#include "Units.h"
+
+#include <array>
+#include <cmath>
+#include <optional>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+using CommonLogic::Brightness;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+using CommonLogic::TrackState;
+using CommonLogic::Vec2;
+
+namespace CommonLogicTests
+{
+
+namespace
+{
+
+constexpr double AU = CommonLogic::METERS_PER_AU;
+constexpr double KM = CommonLogic::METERS_PER_KILOMETER;
+constexpr double G = CommonLogic::ACCELERATION_PER_G_METERS_PER_SECOND_SQUARED;
+
+constexpr CommonLogic::BodyId HALLA{0};
+constexpr CommonLogic::BodyId FARPOINT{7};
+
+/// The Home array of section 12, at Halla, and nothing else.
+[[nodiscard]] std::array<CommonLogic::SensorCover, 1> HomeArray()
+{
+  return {{{HALLA,
+            {CommonLogic::HOME_ARRAY_HARD_BURN_REACH_AU * AU, CommonLogic::HOME_ARRAY_LOW_BURN_REACH_AU * AU,
+             CommonLogic::HOME_ARRAY_COASTING_REACH_KILOMETERS * KM}}}};
+}
+
+[[nodiscard]] Vec2 BodyVelocityAt(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body, double _timeSeconds)
+{
+  return _system.BodyPositionAt(_body, _timeSeconds + 0.5) - _system.BodyPositionAt(_body, _timeSeconds - 0.5);
+}
+
+/// A report from the Home array of a contact seen at _offsetMeters from Halla at _seen.
+[[nodiscard]] CommonLogic::TrackReport ReportFromHalla(const CommonLogic::StarSystem& _arden, SimTime _seen, Vec2 _offsetMeters)
+{
+  CommonLogic::TrackReport report;
+  report.inView = true;
+  report.lightLeft = _seen;
+  report.positionMeters = _arden.BodyPositionAt(HALLA, _seen.InSeconds()) + _offsetMeters;
+  return report;
+}
+
+void AreClose(Vec2 _expected, Vec2 _actual, double _toleranceMeters)
+{
+  Assert::AreEqual(_expected.x, _actual.x, _toleranceMeters);
+  Assert::AreEqual(_expected.y, _actual.y, _toleranceMeters);
+}
+
+} // namespace
+
+// MvpPlan 3.4: three levels of brightness, and how far each is seen.
+TEST_CLASS(SensingTests)
+{
+public:
+  TEST_METHOD(BrightnessFollowsTheThrust)
+  {
+    Assert::IsTrue(CommonLogic::BrightnessOf(0) == Brightness::Coasting);
+    Assert::IsTrue(CommonLogic::BrightnessOf(CommonLogic::LOW_BURN_CEILING_MILLI_G) == Brightness::LowBurn);
+    Assert::IsTrue(CommonLogic::BrightnessOf(CommonLogic::LOW_BURN_CEILING_MILLI_G + 1) == Brightness::HardBurn);
+  }
+
+  // Farpoint lists no reach for a burn: a burning contact is still seen as far as a dark one.
+  TEST_METHOD(ABrighterContactIsSeenAtLeastAsFar)
+  {
+    const CommonLogic::SensorReach farpoint = {0.0, 0.0, CommonLogic::FARPOINT_COASTING_REACH_KILOMETERS * KM};
+    Assert::AreEqual(20'000.0 * KM, CommonLogic::ReachMeters(farpoint, Brightness::HardBurn));
+    Assert::AreEqual(20'000.0 * KM, CommonLogic::ReachMeters(farpoint, Brightness::LowBurn));
+
+    const CommonLogic::SensorReach home = HomeArray()[0].reach;
+    Assert::AreEqual(10.0 * AU, CommonLogic::ReachMeters(home, Brightness::HardBurn));
+    Assert::AreEqual(1.0 * AU, CommonLogic::ReachMeters(home, Brightness::LowBurn));
+    Assert::AreEqual(200'000.0 * KM, CommonLogic::ReachMeters(home, Brightness::Coasting));
+  }
+};
+
+// MvpPlan S3.4: the four states, the corridor, the bound and the earliest arrival, by one rule.
+TEST_CLASS(TrackTests)
+{
+public:
+  TEST_METHOD(ABurningContactInViewIsHeldOnItsCourse)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    CommonLogic::TrackReport report = ReportFromHalla(arden, seen, {0.5 * AU, 0.0});
+    report.velocityMetersPerSecond = {100'000.0, 0.0};
+    report.accelerationMetersPerSecondSquared = {G, 0.0};
+    report.brightness = Brightness::HardBurn;
+
+    const CommonLogic::TrackAssessment held = CommonLogic::AssessTrack(report, seen + SimDuration::Seconds(100), arden, HomeArray());
+    Assert::IsTrue(held.state == TrackState::Held);
+    AreClose(report.positionMeters + Vec2{100'000.0 * 100.0 + 0.5 * G * 100.0 * 100.0, 0.0}, held.positionMeters, 1e-3);
+    Assert::IsFalse(held.stopTime.has_value());
+  }
+
+  // Once it has turned round, its braking says where and when it comes to rest.
+  TEST_METHOD(AContactThatHasTurnedRoundShowsWhereItStops)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    CommonLogic::TrackReport report = ReportFromHalla(arden, seen, {0.5 * AU, 0.0});
+    report.velocityMetersPerSecond = {-200'000.0, 0.0};
+    report.accelerationMetersPerSecondSquared = {G, 0.0};
+    report.brightness = Brightness::HardBurn;
+    report.braking = true;
+
+    const double toRest = 200'000.0 / G;
+    const CommonLogic::TrackAssessment held = CommonLogic::AssessTrack(report, seen, arden, HomeArray());
+    Assert::IsTrue(held.stopTime.has_value() && held.stopMeters.has_value());
+    const SimTime stopTime = held.stopTime.value_or(SimTime{});
+    const Vec2 stopMeters = held.stopMeters.value_or(Vec2{});
+    Assert::IsTrue(stopTime == seen + SimDuration::SecondsRoundedUp(toRest));
+    AreClose(report.positionMeters - Vec2{200'000.0 * toRest * 0.5, 0.0}, stopMeters, 1e-3);
+
+    const CommonLogic::TrackAssessment later = CommonLogic::AssessTrack(report, seen + SimDuration::Days(1), arden, HomeArray());
+    AreClose(stopMeters, later.positionMeters, 1e-3);
+  }
+
+  // Seen burning 0.5 AU out, then dark: on rails while its line is inside the low-burn reach of
+  // 1 AU, bounded while it is inside only the hard-burn reach of 10 AU, and lost beyond that.
+  TEST_METHOD(ADarkContactIsOnRailsThenBoundedThenLost)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    CommonLogic::TrackReport report = ReportFromHalla(arden, seen, {0.5 * AU, 0.0});
+    report.velocityMetersPerSecond = {1'000'000.0, 0.0};
+    report.accelerationMetersPerSecondSquared = {G, 0.0};
+    report.brightness = Brightness::HardBurn;
+    report.inView = false;
+
+    const SimDuration tenHours = SimDuration::Hours(10);
+    const CommonLogic::TrackAssessment onRails = CommonLogic::AssessTrack(report, seen + tenHours, arden, HomeArray());
+    Assert::IsTrue(onRails.state == TrackState::OnRails);
+    AreClose(report.positionMeters + Vec2{1'000'000.0 * tenHours.InSeconds(), 0.0}, onRails.positionMeters, 1e-3);
+    // The drive may have burned for up to one sweep more than was seen.
+    Assert::AreEqual(G * CommonLogic::SENSOR_SWEEP_SECONDS * tenHours.InSeconds(), onRails.uncertaintyMeters, 1e-6);
+
+    const SimDuration twoDays = SimDuration::Days(2);
+    const CommonLogic::TrackAssessment bounded = CommonLogic::AssessTrack(report, seen + twoDays, arden, HomeArray());
+    Assert::IsTrue(bounded.state == TrackState::Bounded);
+    const double lowBurnCeiling = CommonLogic::AccelerationMetersPerSecondSquared(CommonLogic::LOW_BURN_CEILING_MILLI_G);
+    Assert::AreEqual(0.5 * lowBurnCeiling * twoDays.InSeconds() * twoDays.InSeconds(), bounded.uncertaintyMeters, 1.0);
+
+    const CommonLogic::TrackAssessment lost = CommonLogic::AssessTrack(report, seen + SimDuration::Days(20), arden, HomeArray());
+    Assert::IsTrue(lost.state == TrackState::Lost);
+    Assert::IsTrue(lost.lastSeen == seen);
+    AreClose(report.positionMeters, lost.positionMeters, 0.0);
+  }
+
+  // A dark contact that leaves the reach at which it is seen dark, but stays inside the low-burn
+  // reach, would be seen if it burned: it is on rails, with no corridor, for it was not burning.
+  TEST_METHOD(ACoastingContactThatSlipsOutOfViewIsOnAnExactLine)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start();
+    CommonLogic::TrackReport report = ReportFromHalla(arden, seen, {190'000.0 * KM, 0.0});
+    report.velocityMetersPerSecond = {5'000.0, 0.0};
+    report.inView = false;
+
+    const CommonLogic::TrackAssessment onRails = CommonLogic::AssessTrack(report, seen + SimDuration::Hours(1), arden, HomeArray());
+    Assert::IsTrue(onRails.state == TrackState::OnRails);
+    Assert::AreEqual(0.0, onRails.uncertaintyMeters);
+  }
+
+  // MvpPlan S3.4 and the Farpoint example of 3.5: contacts first seen dark at 20,000 km can have
+  // arrived 33.7 minutes after the light left them.
+  TEST_METHOD(TheEarliestArrivalOfADarkContactAtTwentyThousandKilometers)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(19);
+    const double at = seen.InSeconds();
+
+    CommonLogic::TrackReport moving;
+    moving.inView = true;
+    moving.lightLeft = seen;
+    moving.positionMeters = arden.BodyPositionAt(FARPOINT, at) + Vec2{20'000.0 * KM, 0.0};
+    moving.velocityMetersPerSecond = BodyVelocityAt(arden, FARPOINT, at) + Vec2{-500.0, 0.0};
+
+    const SimDuration unknownSpeed = CommonLogic::EarliestArrival(moving, arden, FARPOINT) - seen;
+    Assert::AreEqual(33.7, unknownSpeed.InSeconds() / 60.0, 0.05);
+    Assert::IsTrue(unknownSpeed == SimDuration::SecondsRoundedUp(std::sqrt(2.0 * 20'000.0 * KM / G)));
+
+    // Seen at rest there, it must accelerate and brake: twice the square root of d over g.
+    CommonLogic::TrackReport atRest = moving;
+    atRest.velocityMetersPerSecond = BodyVelocityAt(arden, FARPOINT, at);
+    const SimDuration fromRest = CommonLogic::EarliestArrival(atRest, arden, FARPOINT) - seen;
+    Assert::IsTrue(fromRest == SimDuration::SecondsRoundedUp(2.0 * std::sqrt(20'000.0 * KM / G)));
+  }
+};
+
+} // namespace CommonLogicTests

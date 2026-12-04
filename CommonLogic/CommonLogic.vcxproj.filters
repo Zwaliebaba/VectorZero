@@ -7,6 +7,9 @@
     <Filter Include="Flight">
       <UniqueIdentifier>{98FC6825-9CEB-55C3-8611-BD059EE9E49B}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Knowledge">
+      <UniqueIdentifier>{7CC8A569-ACE7-50DC-A150-E6A48C8AF71C}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Light">
       <UniqueIdentifier>{F91EBF65-B38A-53CE-893D-A13EBAAC1F6D}</UniqueIdentifier>
     </Filter>
@@ -30,20 +33,35 @@
     <ClInclude Include="Flight.h">
       <Filter>Flight</Filter>
     </ClInclude>
+    <ClInclude Include="Ids.h">
+      <Filter>Knowledge</Filter>
+    </ClInclude>
     <ClInclude Include="LightDelay.h">
       <Filter>Light</Filter>
+    </ClInclude>
+    <ClInclude Include="Message.h">
+      <Filter>Knowledge</Filter>
     </ClInclude>
     <ClInclude Include="Orbit.h">
       <Filter>Space</Filter>
     </ClInclude>
+    <ClInclude Include="PlaceView.h">
+      <Filter>Knowledge</Filter>
+    </ClInclude>
     <ClInclude Include="Pool.h">
       <Filter>Supply</Filter>
+    </ClInclude>
+    <ClInclude Include="Sensing.h">
+      <Filter>Knowledge</Filter>
     </ClInclude>
     <ClInclude Include="SimTime.h">
       <Filter>Time</Filter>
     </ClInclude>
     <ClInclude Include="StarSystem.h">
       <Filter>Space</Filter>
+    </ClInclude>
+    <ClInclude Include="Track.h">
+      <Filter>Knowledge</Filter>
     </ClInclude>
     <ClInclude Include="Tuning.h">
       <Filter>Tuning</Filter>
@@ -65,8 +83,14 @@
     <ClCompile Include="Flight.cpp">
       <Filter>Flight</Filter>
     </ClCompile>
+    <ClCompile Include="Message.cpp">
+      <Filter>Knowledge</Filter>
+    </ClCompile>
     <ClCompile Include="Orbit.cpp">
       <Filter>Space</Filter>
+    </ClCompile>
+    <ClCompile Include="PlaceView.cpp">
+      <Filter>Knowledge</Filter>
     </ClCompile>
     <ClCompile Include="Pool.cpp">
       <Filter>Supply</Filter>
@@ -76,6 +100,9 @@
     </ClCompile>
     <ClCompile Include="StarSystem.cpp">
       <Filter>Space</Filter>
+    </ClCompile>
+    <ClCompile Include="Track.cpp">
+      <Filter>Knowledge</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>

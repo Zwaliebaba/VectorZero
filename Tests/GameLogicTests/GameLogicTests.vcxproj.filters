@@ -10,6 +10,9 @@
     <Filter Include="Universe">
       <UniqueIdentifier>{875389A5-0B3A-52C1-806C-09BAB77AE6AB}</UniqueIdentifier>
     </Filter>
+    <Filter Include="World">
+      <UniqueIdentifier>{1AFB7CE6-D71D-5749-9666-2A5C7CBEB803}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -22,6 +25,9 @@
     </ClCompile>
     <ClCompile Include="UniverseTests.cpp">
       <Filter>Universe</Filter>
+    </ClCompile>
+    <ClCompile Include="WorldTests.cpp">
+      <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>

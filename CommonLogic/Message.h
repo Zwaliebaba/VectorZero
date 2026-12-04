@@ -1,0 +1,73 @@
+#pragma once
+
+#include "Ids.h"
+#include "Sensing.h"
+#include "SimTime.h"
+#include "Vec2.h"
+
+#include <cstdint>
+#include <optional>
+
+namespace NeuronCore
+{
+class SaveArchive;
+}
+
+namespace CommonLogic
+{
+
+/// What one sensor saw of one contact, in the light that left it at lightLeft (MvpPlan 3.4). A
+/// sensor sends one when a contact comes into its view, changes its burn, or leaves its view.
+struct TrackReport
+{
+  ForceId contact;
+  SensorId sensor;
+
+  /// False when the contact has gone from the sensor's view. The rest is then how it was last seen.
+  bool inView = false;
+
+  SimTime lightLeft;   // when the light the sensor saw left the contact: a track's age runs from it
+  Vec2 positionMeters; // the retarded position: where the contact was then
+  Vec2 velocityMetersPerSecond;
+  Vec2 accelerationMetersPerSecondSquared; // zero while it coasts
+  Brightness brightness = Brightness::Coasting;
+  bool braking = false; // burning against its course: it has turned round, and is coming to rest
+
+  /// What is seen of a burning contact is its strength times its thrust, so its strength is known
+  /// within a point either way (D52). Both are zero for a coasting contact, which shows neither.
+  std::int32_t strengthLowPoints = 0;
+  std::int32_t strengthHighPoints = 0;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// What a message carries. The values are saved, so they are never renumbered.
+enum class MessageKind : std::uint8_t
+{
+  TrackChange = 0,
+};
+
+inline constexpr std::uint8_t MESSAGE_KIND_COUNT = 1;
+
+/// Every deed is a message (D15): it leaves a place at a time, crosses the light delay, and lands
+/// where it is going as an event (MvpPlan 3.4).
+struct Message
+{
+  std::uint64_t id = 0;
+  MessageKind kind = MessageKind::TrackChange;
+
+  /// The place that sent it. Empty for a report a sensor sent to its own region; the report names
+  /// the sensor.
+  std::optional<PlaceId> sender;
+  PlaceId recipient;
+
+  SimTime emitted;
+  Vec2 emittedMeters;
+  SimTime arrival;
+
+  TrackReport track;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+} // namespace CommonLogic

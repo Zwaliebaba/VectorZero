@@ -181,11 +181,16 @@
   <ItemGroup>
     <ClInclude Include="Arden.h" />
     <ClInclude Include="Flight.h" />
+    <ClInclude Include="Ids.h" />
     <ClInclude Include="LightDelay.h" />
+    <ClInclude Include="Message.h" />
     <ClInclude Include="Orbit.h" />
+    <ClInclude Include="PlaceView.h" />
     <ClInclude Include="Pool.h" />
+    <ClInclude Include="Sensing.h" />
     <ClInclude Include="SimTime.h" />
     <ClInclude Include="StarSystem.h" />
+    <ClInclude Include="Track.h" />
     <ClInclude Include="Tuning.h" />
     <ClInclude Include="Units.h" />
     <ClInclude Include="Vec2.h" />
@@ -194,10 +199,13 @@
   <ItemGroup>
     <ClCompile Include="Arden.cpp" />
     <ClCompile Include="Flight.cpp" />
+    <ClCompile Include="Message.cpp" />
     <ClCompile Include="Orbit.cpp" />
+    <ClCompile Include="PlaceView.cpp" />
     <ClCompile Include="Pool.cpp" />
     <ClCompile Include="SimTime.cpp" />
     <ClCompile Include="StarSystem.cpp" />
+    <ClCompile Include="Track.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>

@@ -2,6 +2,10 @@
 
 #include "Universe.h"
 
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+
 namespace GameLogic
 {
 
@@ -13,7 +17,7 @@ constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 
 // The save format's version (ADR-006). A loader refuses any other; there is no migration in the
 // MVP, and a new version starts a new run.
-constexpr std::uint32_t SAVE_VERSION = 1;
+constexpr std::uint32_t SAVE_VERSION = 2;
 
 // The smallest a pool can be on disk: amount, rate, since, the two flags and the two presence
 // bytes of its predicted events.
@@ -174,6 +178,8 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   {
     state.Serialize(_archive);
   }
+
+  m_world.Serialize(_archive);
 }
 
 bool Universe::IsConsistent() const
@@ -183,11 +189,43 @@ bool Universe::IsConsistent() const
     return false;
   }
 
+  if (!m_world.IsConsistent(m_now))
+  {
+    return false;
+  }
+
+  // Every event is for something that exists; every sensor has its one next sweep, and every
+  // message on its way its one delivery.
   const std::size_t poolCount = m_pools.size();
   const CommonLogic::SimTime now = m_now;
-  const bool eventsValid =
-    m_queue.AllOf([poolCount, now](const Event& _event) { return _event.time >= now && _event.subject < poolCount; });
-  if (!eventsValid)
+  std::vector<std::uint32_t> sweeps(m_world.SensorCount(), 0);
+  std::size_t deliveries = 0;
+  const bool eventsValid = m_queue.AllOf(
+    [&](const Event& _event)
+    {
+      if (_event.time < now)
+      {
+        return false;
+      }
+      switch (_event.kind)
+      {
+      case EventKind::PoolDelivery:
+      case EventKind::PoolRate:
+      case EventKind::PoolLow:
+      case EventKind::PoolEmpty:
+        return _event.subject < poolCount;
+      case EventKind::SensorSweep:
+        return _event.subject < sweeps.size() && ++sweeps[_event.subject] == 1;
+      case EventKind::MessageDelivery:
+        ++deliveries;
+        return _event.subject <= UINT16_MAX && _event.value >= 0 &&
+               m_world.IsOnItsWay(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)},
+                                  static_cast<std::uint64_t>(_event.value));
+      }
+      return false;
+    });
+  const bool everySensorSweeps = std::ranges::all_of(sweeps, [](std::uint32_t _count) { return _count == 1; });
+  if (!eventsValid || !everySensorSweeps || deliveries != m_world.MessagesInFlight())
   {
     return false;
   }
@@ -218,6 +256,26 @@ bool Universe::IsConsistent() const
 
 void Universe::Fire(const Event& _event)
 {
+  switch (_event.kind)
+  {
+  case EventKind::SensorSweep:
+    m_world.Sweep(CommonLogic::SensorId{static_cast<std::uint16_t>(_event.subject)}, m_now, m_delayScaleHundredths, m_queue, m_random);
+    return;
+  case EventKind::MessageDelivery:
+    m_world.Deliver(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)}, static_cast<std::uint64_t>(_event.value), m_now,
+                    m_delayScaleHundredths, m_queue);
+    return;
+  case EventKind::PoolDelivery:
+  case EventKind::PoolRate:
+  case EventKind::PoolLow:
+  case EventKind::PoolEmpty:
+    FirePool(_event);
+    return;
+  }
+}
+
+void Universe::FirePool(const Event& _event)
+{
   if (_event.subject >= m_pools.size())
   {
     return;
@@ -241,6 +299,9 @@ void Universe::Fire(const Event& _event)
   case EventKind::PoolEmpty:
     state.emptyEvent.reset();
     state.empty = true;
+    break;
+  case EventKind::SensorSweep:
+  case EventKind::MessageDelivery:
     break;
   }
 }

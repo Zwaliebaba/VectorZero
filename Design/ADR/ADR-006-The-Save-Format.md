@@ -62,12 +62,37 @@ These were run and passed:
 - **The rename is not a flush.** The write reaches the operating system, not necessarily the disk. A power cut just after a save can lose it, though not the one before it.
 - **A field added to any saved type** changes the format and bumps the version, even when the new field has an obvious default.
 
+## Version 2
+
+Written with stage 3 (S3.1 to S3.4; ADR-009). The world joins the end of version 1's layout:
+
+| Field | Encoding |
+|---|---|
+| Forces | u64 count, then per force: u8 empire, i32 strength, u16 body, then its flight as u8 present and, if present, u16 destination, i64 departure, i32 thrust in milli-g, and its burn at each end as u8 present and, if present, i64 milliseconds; then its strength offset as u8 present and, if present, i32 points |
+| Sensors | u64 count, then per sensor: u8 empire, u16 body, u16 region, three f64 reaches in metres (hard burn, low burn, coasting), then u64 count of contacts in view, each a u16 force, its last report, u8 brightness and u8 braking as last reported |
+| Places | u64 count, then per place: u8 kind, u8 empire, u16 body, u8 aboard and, if set, u16 force, then its view: u64 count of sensor covers (u16 body and three f64 reaches each), u64 count of tracks, each a u16 contact and u64 count of readings, each a report and an i64 time received |
+| Seats | u64 count, then a u16 place each |
+| Messages on their way | u64 count, then per message: u64 id, u8 kind, u8 sender present and, if present, u16 place, u16 recipient, i64 emitted, two f64 of where, i64 arrival, and its report |
+| The next message id | u64 |
+
+A report is u16 contact, u16 sensor, u8 in view, i64 light left, six f64 (position, velocity and acceleration), u8 brightness, u8 braking, and two i32 strengths.
+
+The star system is not saved: it is the build's, and there is one. A flight is saved as what planned it, and is planned again on loading. Two new event kinds are known: 4, a sensor's sweep; 5, a message's delivery.
+
+The loader refuses, beyond version 1's list:
+
+- a force, sensor, place, seat or message that names something that does not exist;
+- a flight that cannot be planned;
+- a sensor without exactly one sweep pending;
+- a message on its way without exactly its one delivery;
+- a view whose tracks or readings are out of order;
+- a message from the future.
+
 ## What comes next
 
 Later stages add to the end of this layout and bump the version each time they land:
 
-- the world as it truly is (forces, settlements, sieges);
-- each place's view;
+- the rest of the world as it truly is (settlements, sieges), and orders;
 - the clock anchor of the client's wall-clock seam;
 - the run's marks (not counting, comparison arm).
 

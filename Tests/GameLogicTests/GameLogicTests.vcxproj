@@ -207,6 +207,7 @@
   <ItemGroup>
     <ClCompile Include="EventQueueTests.cpp" />
     <ClCompile Include="UniverseTests.cpp" />
+    <ClCompile Include="WorldTests.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
