@@ -79,6 +79,9 @@ void Message::Serialize(NeuronCore::SaveArchive& _archive)
     case MessageKind::DetailReport:
       payload.emplace<DetailReport>();
       break;
+    case MessageKind::LastTransmission:
+      payload.emplace<LastTransmission>();
+      break;
     default:
       _archive.Fail();
       return;

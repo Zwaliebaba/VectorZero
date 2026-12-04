@@ -510,6 +510,15 @@ When the clock runs out:
 
 A settlement that is captured or scuttled always sends its last transmission: what it saw, which answer applied, and what was saved. A siege that nothing can reach in time is one entry on the desk, not a countdown repeated at every visit.
 
+**Where the rules are silent**, the engine reads them as follows (S4.2, S4.3; ADR-010) until the owner says otherwise:
+- Forces with different accepted odds at one place fight by the most cautious of them.
+- A side's losses fall on its forces in the order they were raised.
+- Two sides that came at the same moment count the settlement's own as there first, and otherwise the lower-numbered empire.
+- A force that withdraws, falls back or goes home flies at 1 g. With nowhere to go, it is taken inside if it is at its own settlement, and otherwise stays where it is without fighting.
+- Raiders who plunder a home stay, and its clock restarts.
+- A sack sends a last transmission, as a fall does.
+- What a sack takes rides on the first of the raiders.
+
 **The response budget.** Every settlement shows the shortest warning a dark approach could give (the table of section 12), its clock, and how long help needs, counting the report's flight to the seat and the order's flight back. The desk and the regions screen reduce them to one line.
 
 ---
@@ -572,6 +581,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-007 | Text through DirectWrite and a glyph atlas | S2.2 |
 | ADR-008 | Physical millimetres, from the display's EDID | S2.4 |
 | ADR-009 | The three tiers of knowledge and their check; the measured cost of sensing | S3.3, S3.8 |
+| ADR-010 | The conflict engine: settlements, arrivals, fights, sieges and the response budget | S4.1 to S4.3 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

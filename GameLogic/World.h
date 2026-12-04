@@ -1,13 +1,16 @@
 #pragma once
 
 #include "EventQueue.h"
+#include "Fight.h"
 #include "Flight.h"
 #include "Ids.h"
 #include "Message.h"
 #include "Order.h"
 #include "PlaceView.h"
 #include "Random.h"
+#include "ResponseBudget.h"
 #include "Sensing.h"
+#include "Settlement.h"
 #include "SimTime.h"
 #include "StarSystem.h"
 #include "Vec2.h"
@@ -16,6 +19,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace NeuronCore
@@ -26,7 +30,8 @@ class SaveArchive;
 namespace GameLogic
 {
 
-/// A force as it truly is: whose it is, how strong, and where it is or is going.
+/// A force as it truly is: whose it is, how strong, where it is or is going, and what it carries.
+/// One whose strength has fallen to zero has been destroyed, and takes no further part.
 struct Force
 {
   CommonLogic::EmpireId empire;
@@ -37,6 +42,25 @@ struct Force
   /// Where the band of strength another empire sees sits round the truth, in points: drawn from the
   /// run's generator the first time it is seen burning, and the same at every sighting after (D52).
   std::optional<std::int32_t> strengthOffsetPoints;
+
+  /// The leg it flew before its flight, which ended at body: a sensor far enough away still sees it
+  /// on that leg while the light is on the way. One leg is kept; ADR-010 says why one is enough.
+  std::optional<CommonLogic::Flight> previousLeg;
+
+  /// Where it goes when it withdraws or has sacked: a raider's base. A force without one falls back
+  /// to the nearest settlement of its empire.
+  std::optional<CommonLogic::BodyId> home;
+
+  /// Its own accepted odds, on an operation; without, its region's (section 13).
+  std::optional<CommonLogic::AcceptedOdds> odds;
+
+  /// A guard taken inside the walls (section 13): it does not stand in the way of a siege, and it is
+  /// lost with the settlement or when a home is plundered.
+  bool inside = false;
+
+  /// What it carries away from a sack, in tenths.
+  std::int64_t cargoMaterialsTenths = 0;
+  std::int64_t cargoPropellantTenths = 0;
 };
 
 /// Where a force is, how it moves, and how bright it is, at one moment.
@@ -83,8 +107,16 @@ struct Place
   CommonLogic::EmpireId empire;
   CommonLogic::BodyId body; // where it is, unless it is aboard a force
   std::optional<CommonLogic::ForceId> aboard;
-  std::vector<std::uint32_t> pools; // a region's stores, which its governor reports on
+  std::vector<std::uint32_t> pools;                                    // a region's stores, which its governor reports on
+  CommonLogic::AcceptedOdds odds = CommonLogic::DEFAULT_ACCEPTED_ODDS; // a region's, for its forces
   CommonLogic::PlaceView view;
+};
+
+/// What a sack took from a region's stores, in tenths, as the Universe that holds them worked it out.
+struct Plunder
+{
+  std::int64_t materialsTenths = 0;
+  std::int64_t propellantTenths = 0;
 };
 
 /// The truth of the world: its forces, its sensors, its places and the messages between them
@@ -107,10 +139,12 @@ public:
 
   CommonLogic::ForceId AddForce(CommonLogic::EmpireId _empire, std::int32_t _strengthPoints, CommonLogic::BodyId _body);
 
-  /// A force already in flight. Nothing, and no force, when the flight cannot be planned.
+  /// A force already in flight. Nothing, and no force, when the flight cannot be planned. Its
+  /// arrival is scheduled if it is still to come at _now.
   std::optional<CommonLogic::ForceId> AddForceInFlight(CommonLogic::EmpireId _empire, std::int32_t _strengthPoints,
                                                        CommonLogic::BodyId _from, CommonLogic::BodyId _to, CommonLogic::SimTime _departure,
-                                                       const CommonLogic::FlightProfile& _profile);
+                                                       const CommonLogic::FlightProfile& _profile, CommonLogic::SimTime _now,
+                                                       EventQueue& _queue);
 
   CommonLogic::PlaceId AddRegion(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body);
 
@@ -134,6 +168,33 @@ public:
   std::optional<CommonLogic::SensorId> AddSensor(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, CommonLogic::PlaceId _region,
                                                  const CommonLogic::SensorReach& _reach, CommonLogic::SimTime _now, EventQueue& _queue);
 
+  /// A settlement of _empire at _body in _region. Nothing for a body that already has one, or a
+  /// place that is not a region of the same empire. The pools of its shares are the Universe's to
+  /// check.
+  std::optional<SettlementId> AddSettlement(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, CommonLogic::PlaceId _region,
+                                            CommonLogic::SettlementKind _kind, std::vector<Share> _shares);
+
+  /// _a and _b fight wherever they meet, both ways. An empire is never hostile to itself.
+  void SetHostile(CommonLogic::EmpireId _a, CommonLogic::EmpireId _b);
+
+  /// Where _force goes when it withdraws or has sacked. False for a force or a body that does not
+  /// exist.
+  bool SetHome(CommonLogic::ForceId _force, CommonLogic::BodyId _home);
+
+  /// The accepted odds of a region, which its forces fight by. False for a place that is not a region.
+  bool SetAcceptedOdds(CommonLogic::PlaceId _region, CommonLogic::AcceptedOdds _odds);
+
+  /// What a guard that refuses battle at its own settlement does (section 13). The game is played
+  /// under GUARD_RULE; S4.11 runs the same night under the other.
+  void SetGuardRule(CommonLogic::GuardRule _rule) noexcept
+  {
+    m_guardRule = _rule;
+  }
+  [[nodiscard]] CommonLogic::GuardRule GuardRuleInForce() const noexcept
+  {
+    return m_guardRule;
+  }
+
   // ── Reading the truth ───────────────────────────────────────────────────────────────────────────
 
   [[nodiscard]] std::size_t ForceCount() const noexcept
@@ -156,6 +217,24 @@ public:
   {
     return m_messages.size();
   }
+  [[nodiscard]] std::size_t SettlementCount() const noexcept
+  {
+    return m_settlements.size();
+  }
+  [[nodiscard]] const Settlement& SettlementAt(SettlementId _settlement) const
+  {
+    return m_settlements.at(_settlement.index);
+  }
+  [[nodiscard]] std::span<const Settlement> Settlements() const noexcept
+  {
+    return m_settlements;
+  }
+  [[nodiscard]] std::optional<SettlementId> SettlementAtBody(CommonLogic::BodyId _body) const noexcept;
+  [[nodiscard]] bool AreHostile(CommonLogic::EmpireId _a, CommonLogic::EmpireId _b) const noexcept;
+
+  /// The body _force is docked at at _time: where it was before it left, or where it arrived, and
+  /// nothing while it is in flight or after it has been destroyed.
+  [[nodiscard]] std::optional<CommonLogic::BodyId> DockedAt(CommonLogic::ForceId _force, CommonLogic::SimTime _time) const;
 
   /// Every message sent since the run began, delivered or not.
   [[nodiscard]] std::uint64_t MessagesSent() const noexcept
@@ -241,6 +320,42 @@ public:
     return m_carrying.size();
   }
 
+  // ── Conflict (MvpPlan section 13, S4.2, S4.3) ─────────────────────────────────────────────────
+
+  /// Sends _force, docked, from where it is to _to at _now on _profile, and schedules its arrival. A
+  /// siege it leaves is updated at once. False, and nothing changed, for a force that is not docked
+  /// or has been destroyed, or a flight that cannot be planned.
+  bool Dispatch(CommonLogic::ForceId _force, CommonLogic::BodyId _to, const CommonLogic::FlightProfile& _profile, CommonLogic::SimTime _now,
+                EventQueue& _queue);
+
+  /// _force arrives at the end of the flight that arrives at _arrival: it meets what is there.
+  /// Nothing happens for a flight that has since been replaced, or a force that has been destroyed.
+  void Arrive(CommonLogic::ForceId _force, CommonLogic::SimTime _arrival, CommonLogic::SimTime _now, EventQueue& _queue,
+              NeuronCore::Random& _random);
+
+  /// Whether the siege of _settlement whose clock started at _since is still running.
+  [[nodiscard]] bool IsSiegeRunning(SettlementId _settlement, CommonLogic::SimTime _since) const noexcept;
+
+  /// The attackers of _settlement who take a sack, in the order of their ids.
+  [[nodiscard]] std::vector<CommonLogic::ForceId> AttackersOf(SettlementId _settlement, CommonLogic::SimTime _now) const;
+
+  /// The siege of _settlement runs out at _now and the raiders sack it (section 13), with _plunder
+  /// already taken from its region's stores: they load it, the garrison inside is lost, the
+  /// settlement's output stops for SACK_OUTPUT_STOP_DAYS and it sends its last transmission. A home
+  /// is plundered, and its clock restarts; anywhere else the raiders go home. When output resumes is
+  /// returned, for the Universe to schedule.
+  CommonLogic::SimTime Sack(SettlementId _settlement, const Plunder& _plunder, CommonLogic::SimTime _now,
+                            std::int32_t _delayScaleHundredths, EventQueue& _queue);
+
+  /// Output resumes at _settlement if it was stopped until _until. False when it was not, because a
+  /// later sack moved it.
+  bool ResumeOutput(SettlementId _settlement, CommonLogic::SimTime _until);
+
+  /// The response budget of _settlement as its own empire works it out at _now, for _seat (S4.3).
+  /// From the truth: the desk works the same function from the seat's view (S4.7).
+  [[nodiscard]] CommonLogic::ResponseBudget ResponseBudgetOf(SettlementId _settlement, CommonLogic::SeatId _seat, CommonLogic::SimTime _now,
+                                                             std::int32_t _delayScaleHundredths) const;
+
   // ── Saving (ADR-006) ────────────────────────────────────────────────────────────────────────────
 
   void Serialize(NeuronCore::SaveArchive& _archive);
@@ -261,6 +376,34 @@ private:
   /// The cover of every sensor of _empire.
   [[nodiscard]] std::vector<CommonLogic::SensorCover> CoverOf(CommonLogic::EmpireId _empire) const;
 
+  /// Where a force is and how it moves on one leg: docked at _docked until _leg leaves, if it has one.
+  [[nodiscard]] ForceState LegStateAt(CommonLogic::BodyId _docked, const std::optional<CommonLogic::Flight>& _leg,
+                                      double _timeSeconds) const;
+
+  /// Since when _force has been docked at _time: from the start of the run, for one that has never
+  /// flown, and otherwise when its last leg arrived.
+  [[nodiscard]] CommonLogic::SimTime DockedSince(CommonLogic::ForceId _force, CommonLogic::SimTime _time) const;
+
+  /// Everything that meets at _body when _newcomer has arrived at _now: each pair of hostile sides
+  /// refuses or fights, by the rules of section 13, and then the siege there is updated.
+  void Engage(CommonLogic::BodyId _body, CommonLogic::ForceId _newcomer, CommonLogic::SimTime _now, EventQueue& _queue,
+              NeuronCore::Random& _random);
+
+  /// The accepted odds a side of _forces fights by at _body: the most cautious of its forces' own,
+  /// for those on an operation, and of its region's for the rest.
+  [[nodiscard]] CommonLogic::AcceptedOdds OddsOf(std::span<const CommonLogic::ForceId> _forces, CommonLogic::BodyId _body) const;
+
+  /// The strength _forces show another empire at a fight: each burning band's middle, never under one.
+  [[nodiscard]] std::int32_t CountedPoints(std::span<const CommonLogic::ForceId> _forces) const;
+
+  /// _force leaves _body whole: for its home if it has one, or else for the nearest other settlement
+  /// of its empire (of its region alone, when _sameRegion). With nowhere to go, a force at a
+  /// settlement of its own is taken inside the walls, and any other stays.
+  void Withdraw(CommonLogic::ForceId _force, CommonLogic::BodyId _body, bool _sameRegion, CommonLogic::SimTime _now, EventQueue& _queue);
+
+  /// Starts, keeps or ends the siege of the settlement at _body, if there is one.
+  void UpdateSiege(CommonLogic::BodyId _body, CommonLogic::SimTime _now, EventQueue& _queue);
+
   CommonLogic::StarSystem m_system;
   std::vector<Force> m_forces;
   std::vector<Sensor> m_sensors;
@@ -270,6 +413,9 @@ private:
   std::uint64_t m_nextMessageId = 0;
   std::vector<CommonLogic::Order> m_carrying; // landed and not yet done, in the order of their ids
   std::uint64_t m_nextOrderId = 0;
+  std::vector<Settlement> m_settlements;
+  std::vector<std::pair<CommonLogic::EmpireId, CommonLogic::EmpireId>> m_hostile; // the lower first, sorted
+  CommonLogic::GuardRule m_guardRule = CommonLogic::GUARD_RULE;
 };
 
 } // namespace GameLogic

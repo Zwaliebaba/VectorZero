@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <span>
 #include <vector>
 
 namespace GameLogic
@@ -17,11 +18,11 @@ constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 
 // The save format's version (ADR-006). A loader refuses any other; there is no migration in the
 // MVP, and a new version starts a new run.
-constexpr std::uint32_t SAVE_VERSION = 3;
+constexpr std::uint32_t SAVE_VERSION = 4;
 
-// The smallest a pool can be on disk: amount, rate, since, the two flags and the two presence
-// bytes of its predicted events.
-constexpr std::size_t POOL_BYTES = 8 + 8 + 8 + 1 + 1 + 1 + 1;
+// The smallest a pool can be on disk: amount, rate, since, resource, reserve, base rate, the two
+// flags and the two presence bytes of its predicted events.
+constexpr std::size_t POOL_BYTES = 8 + 8 + 8 + 1 + 8 + 8 + 1 + 1 + 1 + 1;
 
 void SerializeOptionalHandle(NeuronCore::SaveArchive& _archive, std::optional<EventHandle>& _handle)
 {
@@ -66,11 +67,15 @@ bool Universe::AdvanceTo(CommonLogic::SimTime _target)
   return true;
 }
 
-std::uint32_t Universe::AddPool(std::int64_t _amountTenths, std::int64_t _ratePerDayTenths)
+std::uint32_t Universe::AddPool(std::int64_t _amountTenths, std::int64_t _ratePerDayTenths, CommonLogic::Resource _resource,
+                                std::int64_t _reserveTenths)
 {
   const auto pool = static_cast<std::uint32_t>(m_pools.size());
   PoolState state;
   state.pool = CommonLogic::Pool(_amountTenths, _ratePerDayTenths, m_now);
+  state.resource = _resource;
+  state.reserveTenths = _reserveTenths;
+  state.baseRatePerDayTenths = _ratePerDayTenths;
   m_pools.push_back(state);
   Predict(pool);
   return pool;
@@ -84,6 +89,36 @@ std::int64_t Universe::PoolAmountTenths(std::uint32_t _pool) const
 std::int64_t Universe::PoolRatePerDayTenths(std::uint32_t _pool) const
 {
   return m_pools.at(_pool).pool.RatePerDayTenths();
+}
+
+CommonLogic::Resource Universe::PoolResource(std::uint32_t _pool) const
+{
+  return m_pools.at(_pool).resource;
+}
+
+std::int64_t Universe::PoolReserveTenths(std::uint32_t _pool) const
+{
+  return m_pools.at(_pool).reserveTenths;
+}
+
+std::optional<SettlementId> Universe::AddSettlement(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, CommonLogic::PlaceId _region,
+                                                    CommonLogic::SettlementKind _kind, std::vector<Share> _shares)
+{
+  if (_region.index >= m_world.PlaceCount())
+  {
+    return std::nullopt;
+  }
+  const std::span<const std::uint32_t> kept = m_world.PoolsOf(_region);
+  if (!std::ranges::all_of(_shares, [&](const Share& _share) { return std::ranges::binary_search(kept, _share.pool); }))
+  {
+    return std::nullopt;
+  }
+  const std::optional<SettlementId> settlement = m_world.AddSettlement(_empire, _body, _region, _kind, std::move(_shares));
+  if (settlement.has_value())
+  {
+    UpdateRates(*settlement);
+  }
+  return settlement;
 }
 
 bool Universe::IsPoolLow(std::uint32_t _pool) const
@@ -140,6 +175,9 @@ std::uint64_t Universe::StateHash() const
 void Universe::PoolState::Serialize(NeuronCore::SaveArchive& _archive)
 {
   pool.Serialize(_archive);
+  _archive.Value(resource);
+  _archive.Value(reserveTenths);
+  _archive.Value(baseRatePerDayTenths);
   _archive.Value(low);
   _archive.Value(empty);
   SerializeOptionalHandle(_archive, lowEvent);
@@ -195,12 +233,20 @@ bool Universe::IsConsistent() const
     return false;
   }
 
-  // A governor reports on stores that exist.
+  // A governor reports on stores that exist, and a settlement's shares are of its region's stores.
   const std::size_t poolCount = m_pools.size();
   for (std::size_t place = 0; place < m_world.PlaceCount(); ++place)
   {
     if (std::ranges::any_of(m_world.PoolsOf(CommonLogic::PlaceId{static_cast<std::uint16_t>(place)}),
                             [poolCount](std::uint32_t _pool) { return _pool >= poolCount; }))
+    {
+      return false;
+    }
+  }
+  for (const Settlement& settlement : m_world.Settlements())
+  {
+    const std::span<const std::uint32_t> kept = m_world.PoolsOf(settlement.region);
+    if (!std::ranges::all_of(settlement.shares, [&](const Share& _share) { return std::ranges::binary_search(kept, _share.pool); }))
     {
       return false;
     }
@@ -212,6 +258,12 @@ bool Universe::IsConsistent() const
   std::vector<std::uint32_t> sweeps(m_world.SensorCount(), 0);
   std::size_t deliveries = 0;
   std::size_t ordersDone = 0;
+  const std::size_t forceCount = m_world.ForceCount();
+  const std::size_t settlementCount = m_world.SettlementCount();
+  std::vector<std::uint8_t> arrivals(forceCount, 0); // a pending arrival for the force's own flight
+  std::vector<std::uint8_t> clocks(settlementCount, 0);
+  std::vector<std::uint8_t> resumes(settlementCount, 0);
+  const auto at = [](std::int64_t _milliseconds) { return CommonLogic::SimTime::Milliseconds(_milliseconds); };
   const bool eventsValid = m_queue.AllOf(
     [&](const Event& _event)
     {
@@ -238,6 +290,32 @@ bool Universe::IsConsistent() const
         return _event.subject <= UINT16_MAX && _event.value >= 0 &&
                m_world.IsCarryingOut(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)},
                                      static_cast<std::uint64_t>(_event.value));
+      // These may be stale, for a flight replaced or a clock restarted; they are checked as they fire.
+      case EventKind::ForceArrives:
+        if (_event.subject < forceCount)
+        {
+          const std::optional<CommonLogic::Flight>& flight =
+            m_world.ForceAt(CommonLogic::ForceId{static_cast<std::uint16_t>(_event.subject)}).flight;
+          arrivals[_event.subject] |= static_cast<std::uint8_t>(flight.has_value() && flight->arrival == at(_event.value));
+          return true;
+        }
+        return false;
+      case EventKind::SiegeFalls:
+        if (_event.subject < settlementCount)
+        {
+          clocks[_event.subject] |= static_cast<std::uint8_t>(
+            m_world.SettlementAt(SettlementId{static_cast<std::uint16_t>(_event.subject)}).siegeSince == at(_event.value));
+          return true;
+        }
+        return false;
+      case EventKind::OutputResumes:
+        if (_event.subject < settlementCount)
+        {
+          resumes[_event.subject] |= static_cast<std::uint8_t>(
+            m_world.SettlementAt(SettlementId{static_cast<std::uint16_t>(_event.subject)}).outputStoppedUntil == at(_event.value));
+          return true;
+        }
+        return false;
       }
       return false;
     });
@@ -247,10 +325,29 @@ bool Universe::IsConsistent() const
     return false;
   }
 
+  // A living force on its way arrives, a running siege runs out and stopped output resumes.
+  for (std::size_t index = 0; index < forceCount; ++index)
+  {
+    const Force& force = m_world.ForceAt(CommonLogic::ForceId{static_cast<std::uint16_t>(index)});
+    if (force.strengthPoints > 0 && force.flight.has_value() && force.flight->arrival > m_now && arrivals[index] == 0)
+    {
+      return false;
+    }
+  }
+  for (std::size_t index = 0; index < settlementCount; ++index)
+  {
+    const Settlement& settlement = m_world.SettlementAt(SettlementId{static_cast<std::uint16_t>(index)});
+    if ((settlement.siegeSince.has_value() && clocks[index] == 0) ||
+        (settlement.outputStoppedUntil.has_value() && *settlement.outputStoppedUntil > m_now && resumes[index] == 0))
+    {
+      return false;
+    }
+  }
+
   for (std::size_t index = 0; index < poolCount; ++index)
   {
     const PoolState& state = m_pools[index];
-    if (state.pool.Since() > m_now)
+    if (state.pool.Since() > m_now || state.resource > CommonLogic::Resource::Propellant || state.reserveTenths < 0)
     {
       return false;
     }
@@ -306,6 +403,81 @@ void Universe::Fire(const Event& _event)
   case EventKind::PoolEmpty:
     FirePool(_event);
     return;
+  case EventKind::ForceArrives:
+    if (_event.subject <= UINT16_MAX)
+    {
+      m_world.Arrive(CommonLogic::ForceId{static_cast<std::uint16_t>(_event.subject)}, CommonLogic::SimTime::Milliseconds(_event.value),
+                     m_now, m_queue, m_random);
+    }
+    return;
+  case EventKind::SiegeFalls:
+    if (_event.subject <= UINT16_MAX)
+    {
+      FireSiegeFalls(SettlementId{static_cast<std::uint16_t>(_event.subject)}, CommonLogic::SimTime::Milliseconds(_event.value));
+    }
+    return;
+  case EventKind::OutputResumes:
+    if (const SettlementId settlement{static_cast<std::uint16_t>(_event.subject)};
+        _event.subject <= UINT16_MAX && m_world.ResumeOutput(settlement, CommonLogic::SimTime::Milliseconds(_event.value)))
+    {
+      UpdateRates(settlement);
+    }
+    return;
+  }
+}
+
+void Universe::FireSiegeFalls(SettlementId _settlement, CommonLogic::SimTime _since)
+{
+  if (!m_world.IsSiegeRunning(_settlement, _since))
+  {
+    return;
+  }
+
+  // Half of what each store holds above its reserve, rounded down to the tenth.
+  Plunder plunder;
+  for (const std::uint32_t pool : m_world.PoolsOf(m_world.SettlementAt(_settlement).region))
+  {
+    PoolState& state = m_pools[pool];
+    const std::int64_t taken = std::max<std::int64_t>(0, state.pool.AmountTenthsAt(m_now) - state.reserveTenths) / 2;
+    if (taken == 0)
+    {
+      continue;
+    }
+    state.pool.Add(m_now, -taken);
+    Predict(pool);
+    (state.resource == CommonLogic::Resource::Materials ? plunder.materialsTenths : plunder.propellantTenths) += taken;
+  }
+  static_cast<void>(m_world.Sack(_settlement, plunder, m_now, m_delayScaleHundredths, m_queue));
+  UpdateRates(_settlement);
+}
+
+void Universe::UpdateRates(SettlementId _settlement)
+{
+  for (const Share& share : m_world.SettlementAt(_settlement).shares)
+  {
+    UpdateRate(share.pool);
+  }
+}
+
+void Universe::UpdateRate(std::uint32_t _pool)
+{
+  PoolState& state = m_pools.at(_pool);
+  std::int64_t rate = state.baseRatePerDayTenths;
+  for (const Settlement& settlement : m_world.Settlements())
+  {
+    const bool stopped = settlement.OutputStoppedAt(m_now);
+    for (const Share& share : settlement.shares)
+    {
+      if (share.pool == _pool && (share.ratePerDayTenths < 0 || !stopped))
+      {
+        rate += share.ratePerDayTenths;
+      }
+    }
+  }
+  if (rate != state.pool.RatePerDayTenths())
+  {
+    state.pool.SetRate(m_now, rate);
+    Predict(_pool);
   }
 }
 
@@ -324,8 +496,8 @@ void Universe::FirePool(const Event& _event)
     Predict(_event.subject);
     break;
   case EventKind::PoolRate:
-    state.pool.SetRate(m_now, _event.value);
-    Predict(_event.subject);
+    state.baseRatePerDayTenths = _event.value;
+    UpdateRate(_event.subject);
     break;
   case EventKind::PoolLow:
     state.lowEvent.reset();
@@ -338,6 +510,9 @@ void Universe::FirePool(const Event& _event)
   case EventKind::SensorSweep:
   case EventKind::MessageDelivery:
   case EventKind::OrderDone:
+  case EventKind::ForceArrives:
+  case EventKind::SiegeFalls:
+  case EventKind::OutputResumes:
     break;
   }
 }

@@ -65,4 +65,31 @@ inline constexpr std::int32_t WARSHIP_THRUST_CEILING_MILLI_G = 1'000;
 /// this at the current rate.
 inline constexpr std::int64_t SUPPLY_ALARM_DAYS = 10;
 
+/// A sacked settlement makes nothing for this long; what it uses goes on (section 13).
+inline constexpr std::int64_t SACK_OUTPUT_STOP_DAYS = 7;
+
+// ── Fighting (section 13) ───────────────────────────────────────────────────────────────────────
+
+/// A guard at its own settlement counts this much more in every comparison of a fight, and in
+/// none of the losses it deals.
+inline constexpr std::int32_t DUG_IN_POINTS = 1;
+
+/// What becomes of a guard that refuses battle at its own settlement (D54). The values are saved.
+enum class GuardRule : std::uint8_t
+{
+  InsideTheWalls = 0, // taken inside: lost with the settlement, or when a home is plundered
+  Withdraw = 1        // leaves whole for the region's nearest other settlement
+};
+
+/// Decided as inside the walls (D54), and kept as a value so that S4.11 can run the alternative.
+inline constexpr GuardRule GUARD_RULE = GuardRule::InsideTheWalls;
+
+// ── Sieges (section 13) ─────────────────────────────────────────────────────────────────────────
+
+inline constexpr std::int64_t OUTPOST_SIEGE_CLOCK_HOURS = 24;
+inline constexpr std::int64_t DEVELOPED_SIEGE_CLOCK_HOURS = 72;
+
+/// A home cannot fall: after this long under siege it is plundered, and the clock restarts.
+inline constexpr std::int64_t HOME_PLUNDER_CLOCK_DAYS = 7;
+
 } // namespace CommonLogic

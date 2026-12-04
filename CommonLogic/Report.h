@@ -69,4 +69,19 @@ struct DetailReport
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// What a settlement sends as it falls (section 13): what it saw, and what was lost. Sent from
+/// the settlement to its region's governor, who passes it on to every seat of the empire.
+struct LastTransmission
+{
+  BodyId settlement;
+  SimTime fell;
+  std::int32_t attackerPoints = 0; // as the settlement counted them
+  std::int64_t materialsTakenTenths = 0;
+  std::int64_t propellantTakenTenths = 0;
+  std::int32_t garrisonLostPoints = 0; // a guard taken inside the walls, lost with them
+  bool plundered = false;              // a home: it did not fall, and its clock restarts
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 } // namespace CommonLogic

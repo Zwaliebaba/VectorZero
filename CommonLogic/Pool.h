@@ -13,6 +13,13 @@ class SaveArchive;
 namespace CommonLogic
 {
 
+/// What a store holds. The values are saved.
+enum class Resource : std::uint8_t
+{
+  Materials = 0,
+  Propellant = 1
+};
+
 /// A region's store of one resource, in tenths of a unit: an amount, a rate per day, and the time
 /// of the last event that changed either (MvpPlan 3.6). Between events the amount is a formula of
 /// time; it is only ever rebased inside an event, so a run that is saved and reloaded computes the

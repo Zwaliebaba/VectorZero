@@ -25,6 +25,15 @@ struct RulersDesk
   std::uint32_t paleMaterials = 0;
   std::uint32_t palePropellant = 0;
 
+  // The settlements of section 12, whose shares make up the pools' rates.
+  SettlementId halla{};
+  SettlementId brask{};
+  SettlementId tuve{};
+  SettlementId vesperWorks{};
+  SettlementId vesperCut{};
+  SettlementId paleHarbor{};
+  SettlementId farpoint{};
+
   // The three regions, each at its governor's settlement, and the seat aboard the court ship.
   CommonLogic::PlaceId home{};
   CommonLogic::PlaceId vesper{};
@@ -52,8 +61,8 @@ struct RulersDesk
   CommonLogic::PlaceId reliefCommand{};
 };
 
-/// Builds the world of section 12. The raiders and their plans (section 14) are not in it yet;
-/// they join it in stage 4.
+/// Builds the world of section 12, with the raiders hostile to the player. The raiders' base and
+/// their plans (section 14) are not in it yet; they join it in S4.9.
 [[nodiscard]] RulersDesk MakeRulersDesk(std::uint64_t _seed, std::uint64_t _stream,
                                         std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
 

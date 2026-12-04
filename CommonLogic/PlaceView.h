@@ -43,6 +43,14 @@ struct ForceReading
 };
 
 /// The last report heard on one of the player's pools.
+struct LastTransmissionReading
+{
+  LastTransmission transmission;
+  SimTime received;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 struct PoolReading
 {
   PoolReport report;
@@ -109,6 +117,13 @@ public:
     return m_pools;
   }
 
+  /// The last transmissions of the empire's settlements that have reached this place, in the order
+  /// they arrived.
+  [[nodiscard]] std::span<const LastTransmissionReading> LastTransmissions() const noexcept
+  {
+    return m_lastTransmissions;
+  }
+
   /// Where _track puts its contact at _at, by the one rule, against the place's cover.
   [[nodiscard]] TrackAssessment Assess(const Track& _track, SimTime _at, const StarSystem& _system) const;
 
@@ -117,12 +132,14 @@ public:
 private:
   void Receive(const Acknowledgement& _acknowledgement, SimTime _received);
   void Receive(const DetailReport& _report, SimTime _received);
+  void Receive(const LastTransmission& _transmission, SimTime _received);
 
   std::vector<Track> m_tracks;
   std::vector<SensorCover> m_cover;
   std::vector<OrderRecord> m_orders;  // in the order of their ids
   std::vector<ForceReading> m_forces; // in the order of their forces
   std::vector<PoolReading> m_pools;   // in the order of their pools
+  std::vector<LastTransmissionReading> m_lastTransmissions;
 };
 
 } // namespace CommonLogic
