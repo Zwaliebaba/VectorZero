@@ -81,7 +81,7 @@ The modifications, in full in [MvpValidationPlan.md](MvpValidationPlan.md):
 
 ## 7. Recommended next steps
 
-1. Take the four decisions marked "now" in [OwnerDecisionBacklog.md](OwnerDecisionBacklog.md): the design centre, the route, the identity statement, and whether to run the paper sittings.
+1. Take the five decisions marked "now" in [OwnerDecisionBacklog.md](OwnerDecisionBacklog.md): whether to run the paper sittings, the route, the design centre, the identity statement, and the mockup's status.
 2. Run them.
 3. Correct the figures listed in ConsolidatedReview F-13, give the mockup a status and bring GameDesign 4.2 up to date.
 4. Before stage 1: rigid groups, the encounter rule, propellant charged in tenths, the delay scale as a constant.
