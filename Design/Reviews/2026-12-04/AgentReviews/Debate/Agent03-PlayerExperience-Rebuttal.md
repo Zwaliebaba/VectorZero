@@ -2,7 +2,7 @@
 
 Agent 03. Written after reading the other specialists' Phase 1 reviews.
 
-New figures here were computed in a scratch script outside the repository, from the documents' formulas.
+New figures were computed outside the repository, from the documents' formulas.
 
 ## 1. Positions on the motions
 
@@ -10,7 +10,7 @@ New figures here were computed in a scratch script outside the repository, from 
 
 *Amended:* "D1 and D2 stand for the first playable. The delay is brought forward by layout and presentation: old light on screen in session one, and a first owned asset two or more light-hours out by week three, launched in session one. The game describes itself by what is true on day one. PH's scaled delay is tested with a tuning constant, and D2 is reopened only on that result."
 
-**M2 — FOR, in a smaller first version.** This reverses my Phase 1 choice (answer 3.6). My reason is not GD-1's overfull inbox (challenge 2.1) but the empty one: PX-2 counts about one news item a day in the first month, and PX-7 found nothing between "sent" and "outcome". The operation's computed report-due marks answer both better than anything I proposed: a quiet visit has a forecast to check, and an overdue mark turns silence into information (GD R1). The operation also gives the first week a form (GD scenario 2). Two conditions from my seat. Composing one must fit a D10 visit: every field a pick from a short list, with opportunities and governors' requests arriving as operations already filled in (GD R1). And the first version should carry the aim, the force and thrust, one end condition and the report marks, but not its own row of conduct. Until the catalogue is repaired (GD-3, MS-7), a row for each force is fifteen more solved cells; the force can take its region's answers, or one posture.
+**M2 — FOR, in a smaller first version.** This reverses my Phase 1 choice (answer 3.6). My reason is not GD-1's overfull inbox (challenge 2.1) but the empty one: PX-2 counts about one news item a day in the first month, and PX-7 found nothing between "sent" and "outcome". The operation's computed report-due marks answer both better than anything I proposed: a quiet visit has a forecast to check, and an overdue mark turns silence into information (GD R1). Two conditions from my seat. Composing one must fit a D10 visit: every field a pick from a short list, with opportunities and governors' requests arriving as operations already filled in. And the first version should carry the aim, the force and thrust, one end condition and the report marks, but not its own row of conduct: until the catalogue is repaired (GD-3, MS-7) that row is fifteen more solved cells. The force takes its region's answers, or one posture.
 
 **M4 — AMEND.** I am against the motion as worded, on two confirmed grounds. A force-ratio band fits three situations of five: "convoy threatened" turns on where the convoy is along its route (GD-3), and "supply running low" has no opposing force at all. And the band needs a number the commander does not have, because a sighting shows presence and burn, not size (D27, MS-11); the motion depends on MS R7 or on PH-8's third tier of knowledge and names neither. The larger cost is the newcomer's. UX-12 finds the fifteen-cell grid already at its limit on a narrow screen, and AD-2 counts forty-five cells for three bands. A first-week player with one region should make one choice. So: postures as the layer everyone uses (GD option B2), set on day one as the "night order"; cells visible beneath and open to override; and a condition offered only in rows where MS R11's "road not taken" report shows a constant answer went wrong.
 
@@ -20,11 +20,11 @@ New figures here were computed in a scratch script outside the repository, from 
 
 ## 2. Challenges
 
-**2.1 — GD-1's "about 1,500 inbox items by month 3" is five to eight times too high, and the error points the wrong way.** It applies D9's six items a visit from day one. On the documents' own events (about one a day through month 1, PX-2) and MvpPlan's month-3 rates, the count by day 84 is about 190 to 280. The danger in the first two months is an empty desk. The remedy is the same object, but its job is to supply beats, so it should be judged by beats landing per visit (UX's measure under H6) and not by items cleared.
+**2.1 — GD-1's "about 1,500 inbox items by month 3" is five to eight times too high, and the error points the wrong way.** It applies D9's six items a visit from day one. On the documents' own events (about one a day through month 1, PX-2) and MvpPlan's month-3 rates, the count by day 84 is about 190 to 280. The danger in the first two months is an empty desk. The remedy is the same object, but it should be judged by beats landing per visit (UX's measure under H6), not by items cleared.
 
 **2.2 — PH's alternative (c) has a cost at home that its table omits.** Ten times the distances puts Oro's moons 13 to 30 seconds apart one way, so a home order takes 27 to 60 seconds to confirm; ten orders, each waited for, take 4.4 to 10 minutes, the whole of a D10 visit. Whether that reads as physics or as a slow program (UX-13 raises the doubt at 1 to 3 seconds) is what the test should record. I support the test, with tap-to-confirmation time on home orders logged, and not judged by the owner alone.
 
-**2.3 — AD recommendation 8 (new neighbourhoods 20 to 30 AU out) buys fairness with emptiness.** A newcomer's nearest neighbours move from 6.3 days and 5.7 propellant a point to 12.8–15.7 days and 11.5–14.1. D23's week-2 expedition arrives in week 3 or 4, at a price a newcomer's pool may not afford, and the trough of PX-6 doubles. AD concedes the isolation; I rate it worse, because those are already the thinnest weeks. Keep a near tier and add the far one, as CD recommendation 5 has it: "beside … and not in place of".
+**2.3 — AD recommendation 8 (new neighbourhoods 20 to 30 AU out) buys fairness with emptiness.** A newcomer's nearest neighbours move from 6.3 days and 5.7 propellant a point to 12.8–15.7 days and 11.5–14.1. D23's week-2 expedition arrives in week 3 or 4, at a price a newcomer's pool may not afford, and the trough of PX-6 doubles. AD concedes the isolation; I rate it worse, because those are already the thinnest weeks. Keep a near tier and add the far one (CD recommendation 5: "beside … and not in place of").
 
 ## 3. Answers to challenges
 
@@ -34,7 +34,7 @@ New figures here were computed in a scratch script outside the repository, from 
 
 **3.3 Watches — withdrawn.** MS-5 persuaded me: a siege is empty because it has no variables, not because it has no schedule, and watches would add three deadlines a day for stances that change nothing. I now prefer, in order: AD recommendation 1 (S; the night cannot cost a fleet, and the morning holds a real choice); MS R5's collapse of a hopeless siege into one item, which removes the sixteen countdown visits of my scenario 10; and MS Problem B option 2 as the direction, because the defender's agency moves into what was stocked beforehand and a ruler with nothing in range gains a supply line to raid. Not slow battles: more clocks, and an appointment at each expiry.
 
-**3.4 Recommendation 2 — theatre at the distance I chose; modified.** I wrote in PX-3 that a 40-minute report changes nothing and then recommended a trader at that distance. PH-1 and UX-9 are right. The correspondent moves to three light-hours or more, where the reply is not there at the next visit, and the probe becomes a ship that arrives and is the first far holding (M1). I keep the presentation, because a newcomer has to recognise a stamp before planning with one. UX's 1.3-second pulse I would drop.
+**3.4 Recommendation 2 — theatre at the distance I chose; modified.** I wrote in PX-3 that a 40-minute report changes nothing and then recommended a trader at that distance. PH-1 and UX-9 are right. The correspondent moves to three light-hours or more, where the reply is not there at the next visit, and the probe becomes a ship that arrives and is the first far holding (M1). I keep the presentation: a newcomer has to recognise a stamp before planning with one. UX's 1.3-second pulse I would drop.
 
 **3.5 The order — two instruments, no conflict.** PR is right that the built MVP starts in month 3 and that a built first hour (G5) comes last; I asked for neither to move. My paper first week is PR's own "storyboard with a stopwatch": one evening, after G0. It must come before S1.2 fixes Arden's layout, not "before stage 4" as I wrote, because M1's far asset and the growth rate (30 settlements or 7 by month 3) are layout and tuning figures.
 
@@ -52,7 +52,7 @@ New figures here were computed in a scratch script outside the repository, from 
 
 ## 5. Still unresolved
 
-1. **Does old light with nothing at stake teach, or decorate?** PH and I differ only in degree. Three strangers, ten minutes on paper screens, with and without the far correspondent; afterwards ask each to explain "earliest confirmation".
+1. **Does old light with nothing at stake teach, or decorate?** Three strangers, ten minutes on paper screens, with and without the far correspondent; afterwards each explains "earliest confirmation".
 2. **Is scaled delay worth its cost at home?** PH's constant for three days, with home confirmation times logged and one player who is not the owner.
-3. **Postures or bands?** Play the G0 paper sitting twice, once each way. Count the doctrine-applied outcomes the ruler would have changed, and the minutes spent setting doctrine.
+3. **Postures or bands?** Play the G0 paper sitting once each way. Count the doctrine-applied outcomes the ruler would have changed, and the minutes spent setting doctrine.
 4. **Empty desk or full desk** (GD-1 against PX-2)? Log beats per visit in the paper first week.
