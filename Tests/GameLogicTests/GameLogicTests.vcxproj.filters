@@ -7,8 +7,14 @@
     <Filter Include="Events">
       <UniqueIdentifier>{BF2B7655-36EE-5E0A-A1D0-CF8E9F9538DB}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scenario">
+      <UniqueIdentifier>{667C4EA7-2301-5473-96E0-37D631633494}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Universe">
       <UniqueIdentifier>{875389A5-0B3A-52C1-806C-09BAB77AE6AB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World">
+      <UniqueIdentifier>{1AFB7CE6-D71D-5749-9666-2A5C7CBEB803}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -20,8 +26,17 @@
     <ClCompile Include="EventQueueTests.cpp">
       <Filter>Events</Filter>
     </ClCompile>
+    <ClCompile Include="OrderTests.cpp">
+      <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="ScaleTests.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="UniverseTests.cpp">
       <Filter>Universe</Filter>
+    </ClCompile>
+    <ClCompile Include="WorldTests.cpp">
+      <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>

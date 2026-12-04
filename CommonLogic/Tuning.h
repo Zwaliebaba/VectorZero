@@ -36,6 +36,29 @@ inline constexpr std::int64_t MINIMUM_PROPELLANT_CHARGE_TENTHS = 1;
 inline constexpr std::int64_t IN_GROUP_HARD_BURN_PROPELLANT_TENTHS_PER_POINT = 2;
 inline constexpr std::int64_t IN_GROUP_LOW_BURN_PROPELLANT_TENTHS_PER_POINT = 1;
 
+// ── Sensors (MvpPlan 3.4, section 12) ─────────────────────────────────────────────────────────
+
+/// Every sensor sweeps this often, and reports only what has changed since its last sweep.
+inline constexpr std::int32_t SENSOR_SWEEP_SECONDS = 10;
+
+/// The farthest each sensor of section 12 sees a contact at each level of brightness. Zero is
+/// "none": such a sensor still sees a burning contact as far as it sees a dark one.
+inline constexpr double HOME_ARRAY_HARD_BURN_REACH_AU = 10.0;
+inline constexpr double HOME_ARRAY_LOW_BURN_REACH_AU = 1.0;
+inline constexpr double HOME_ARRAY_COASTING_REACH_KILOMETERS = 200'000.0;
+inline constexpr double VESPER_WORKS_HARD_BURN_REACH_AU = 3.0;
+inline constexpr double VESPER_WORKS_LOW_BURN_REACH_AU = 0.3;
+inline constexpr double VESPER_WORKS_COASTING_REACH_KILOMETERS = 100'000.0;
+inline constexpr double PALE_HARBOR_HARD_BURN_REACH_AU = 1.0;
+inline constexpr double PALE_HARBOR_LOW_BURN_REACH_AU = 0.1;
+inline constexpr double PALE_HARBOR_COASTING_REACH_KILOMETERS = 50'000.0;
+inline constexpr double FARPOINT_HARD_BURN_REACH_AU = 0.0;
+inline constexpr double FARPOINT_LOW_BURN_REACH_AU = 0.0;
+inline constexpr double FARPOINT_COASTING_REACH_KILOMETERS = 20'000.0;
+
+/// The most a warship burns. The earliest a contact can arrive is worked out at this thrust.
+inline constexpr std::int32_t WARSHIP_THRUST_CEILING_MILLI_G = 1'000;
+
 // ── Supply (MvpPlan 3.6, section 12) ────────────────────────────────────────────────────────────
 
 /// A pool that is falling raises the supply alarm when what is left would last fewer days than

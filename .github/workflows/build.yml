@@ -166,6 +166,13 @@ jobs:
         shell: pwsh
         run: python Build\CheckProjectFiles.py
 
+      # The checker's own test, for the one hard boundary (MvpPlan S3.6): it plants each way the
+      # client half could reach GameLogic in a copy of the tree, and fails unless every one is refused.
+      - name: Test the boundary check
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: python Build\TestCheckProjectFiles.py
+
       # Microsoft's NuGet packages (AGENTS.md R14; ADR-003), from each project's packages.config into
       # packages\ at the root. Its own step, and not /restore on the build, so that NuGet's notices
       # about projects with nothing to restore are not turned into errors by the build's /warnaserror.

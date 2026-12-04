@@ -7,6 +7,9 @@
     <Filter Include="Flight">
       <UniqueIdentifier>{98FC6825-9CEB-55C3-8611-BD059EE9E49B}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Knowledge">
+      <UniqueIdentifier>{22181FFF-EAE2-5EDA-9DF2-F8E5F9A769D8}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Light">
       <UniqueIdentifier>{F91EBF65-B38A-53CE-893D-A13EBAAC1F6D}</UniqueIdentifier>
     </Filter>
@@ -35,11 +38,17 @@
     <ClCompile Include="LightDelayTests.cpp">
       <Filter>Light</Filter>
     </ClCompile>
+    <ClCompile Include="PlaceViewTests.cpp">
+      <Filter>Knowledge</Filter>
+    </ClCompile>
     <ClCompile Include="PoolTests.cpp">
       <Filter>Supply</Filter>
     </ClCompile>
     <ClCompile Include="SimTimeTests.cpp">
       <Filter>Time</Filter>
+    </ClCompile>
+    <ClCompile Include="TrackTests.cpp">
+      <Filter>Knowledge</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>

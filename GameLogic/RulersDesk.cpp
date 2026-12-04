@@ -1,0 +1,205 @@
+#include "pch.h"
+
+#include "RulersDesk.h"
+
+#include "Arden.h"
+#include "Units.h"
+
+#include <cstdlib>
+#include <stdexcept>
+#include <string_view>
+
+namespace GameLogic
+{
+
+using CommonLogic::BodyId;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+
+namespace
+{
+
+// Section 12's pools: what each holds at the start, and its net rate, in tenths of a unit.
+struct PoolStart
+{
+  std::int64_t amountTenths;
+  std::int64_t ratePerDayTenths;
+};
+
+constexpr PoolStart HOME_MATERIALS = {1'200, 100};
+constexpr PoolStart HOME_PROPELLANT = {500, -40};
+constexpr PoolStart VESPER_MATERIALS = {400, 0};
+constexpr PoolStart VESPER_PROPELLANT = {900, 60};
+constexpr PoolStart PALE_MATERIALS = {300, 0};
+constexpr PoolStart PALE_PROPELLANT = {800, 80};
+
+// Section 12's forces, by strength.
+constexpr std::int32_t HOME_SQUADRON_POINTS = 6;
+constexpr std::int32_t ESCORT_POINTS = 2;
+constexpr std::int32_t COURT_SHIP_POINTS = 1;
+constexpr std::int32_t VESPER_GUARD_POINTS = 3;
+constexpr std::int32_t PALE_GUARD_POINTS = 2;
+constexpr std::int32_t RELIEF_POINTS = 2;
+
+// When the two forces already in flight arrive: the court ship on Tuesday at 07:00, R-1 on
+// Thursday. Section 12 gives R-1 a day and no hour; 07:00 is this setup's choice.
+constexpr std::int64_t COURT_SHIP_ARRIVAL_HOURS = 24;
+constexpr std::int64_t RELIEF_ARRIVAL_HOURS = 72;
+
+// A departure is found by moving it by however far the arrival misses; the flight time changes
+// slowly with the date, so a few steps settle it to the millisecond.
+constexpr int DEPARTURE_ITERATIONS = 16;
+
+[[nodiscard]] BodyId Body(const CommonLogic::StarSystem& _system, std::string_view _name)
+{
+  const std::optional<BodyId> body = _system.FindBody(_name);
+  if (!body.has_value())
+  {
+    throw std::logic_error("Arden has no such body");
+  }
+  return *body;
+}
+
+/// The departure from _from at which a flight on _profile arrives at _to at _arrival, to the
+/// millisecond or as near as rounding the arrival up allows.
+[[nodiscard]] SimTime DepartureFor(const CommonLogic::StarSystem& _system, BodyId _from, BodyId _to, SimTime _arrival,
+                                   const CommonLogic::FlightProfile& _profile)
+{
+  SimTime departure = _arrival;
+  for (int step = 0; step < DEPARTURE_ITERATIONS; ++step)
+  {
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(_system, _from, _to, departure, _profile);
+    if (!flight.has_value())
+    {
+      throw std::logic_error("section 12 names a flight that cannot be flown");
+    }
+    const SimDuration miss = _arrival - flight->arrival;
+    if (std::llabs(miss.InMilliseconds()) <= 1)
+    {
+      break;
+    }
+    departure = departure + miss;
+  }
+  return departure;
+}
+
+[[nodiscard]] CommonLogic::SensorReach Reach(double _hardBurnAu, double _lowBurnAu, double _coastingKilometers) noexcept
+{
+  return {_hardBurnAu * CommonLogic::METERS_PER_AU, _lowBurnAu * CommonLogic::METERS_PER_AU,
+          _coastingKilometers * CommonLogic::METERS_PER_KILOMETER};
+}
+
+} // namespace
+
+CommonLogic::SensorReach HomeArrayReach() noexcept
+{
+  return Reach(CommonLogic::HOME_ARRAY_HARD_BURN_REACH_AU, CommonLogic::HOME_ARRAY_LOW_BURN_REACH_AU,
+               CommonLogic::HOME_ARRAY_COASTING_REACH_KILOMETERS);
+}
+
+CommonLogic::SensorReach VesperWorksReach() noexcept
+{
+  return Reach(CommonLogic::VESPER_WORKS_HARD_BURN_REACH_AU, CommonLogic::VESPER_WORKS_LOW_BURN_REACH_AU,
+               CommonLogic::VESPER_WORKS_COASTING_REACH_KILOMETERS);
+}
+
+CommonLogic::SensorReach PaleHarborReach() noexcept
+{
+  return Reach(CommonLogic::PALE_HARBOR_HARD_BURN_REACH_AU, CommonLogic::PALE_HARBOR_LOW_BURN_REACH_AU,
+               CommonLogic::PALE_HARBOR_COASTING_REACH_KILOMETERS);
+}
+
+CommonLogic::SensorReach FarpointReach() noexcept
+{
+  return Reach(CommonLogic::FARPOINT_HARD_BURN_REACH_AU, CommonLogic::FARPOINT_LOW_BURN_REACH_AU,
+               CommonLogic::FARPOINT_COASTING_REACH_KILOMETERS);
+}
+
+RulersDesk MakeRulersDesk(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths)
+{
+  RulersDesk desk{Universe(_seed, _stream, _delayScaleHundredths)};
+  Universe& universe = desk.universe;
+  const CommonLogic::StarSystem& arden = universe.System();
+
+  desk.homeMaterials = universe.AddPool(HOME_MATERIALS.amountTenths, HOME_MATERIALS.ratePerDayTenths);
+  desk.homePropellant = universe.AddPool(HOME_PROPELLANT.amountTenths, HOME_PROPELLANT.ratePerDayTenths);
+  desk.vesperMaterials = universe.AddPool(VESPER_MATERIALS.amountTenths, VESPER_MATERIALS.ratePerDayTenths);
+  desk.vesperPropellant = universe.AddPool(VESPER_PROPELLANT.amountTenths, VESPER_PROPELLANT.ratePerDayTenths);
+  desk.paleMaterials = universe.AddPool(PALE_MATERIALS.amountTenths, PALE_MATERIALS.ratePerDayTenths);
+  desk.palePropellant = universe.AddPool(PALE_PROPELLANT.amountTenths, PALE_PROPELLANT.ratePerDayTenths);
+
+  const BodyId halla = Body(arden, "Halla");
+  const BodyId vesperWorks = Body(arden, "Vesper Works");
+  const BodyId paleHarbor = Body(arden, "Pale Harbor");
+  const BodyId farpoint = Body(arden, "Farpoint");
+
+  const CommonLogic::FlightProfile warship{CommonLogic::MILLI_G_PER_G, std::nullopt};
+  const auto inFlight = [&](std::int32_t _points, BodyId _from, BodyId _to, std::int64_t _arrivalHours)
+  {
+    const SimTime arrival = SimTime::Start() + SimDuration::Hours(_arrivalHours);
+    const std::optional<CommonLogic::ForceId> force =
+      universe.AddForceInFlight(PLAYER_EMPIRE, _points, _from, _to, DepartureFor(arden, _from, _to, arrival, warship), warship);
+    if (!force.has_value())
+    {
+      throw std::logic_error("section 12 names a flight that cannot be flown");
+    }
+    return *force;
+  };
+  desk.homeSquadron = universe.AddForce(PLAYER_EMPIRE, HOME_SQUADRON_POINTS, halla);
+  desk.escort = universe.AddForce(PLAYER_EMPIRE, ESCORT_POINTS, halla);
+  desk.courtShip = inFlight(COURT_SHIP_POINTS, halla, vesperWorks, COURT_SHIP_ARRIVAL_HOURS);
+  desk.vesperGuard = universe.AddForce(PLAYER_EMPIRE, VESPER_GUARD_POINTS, vesperWorks);
+  desk.paleGuard = universe.AddForce(PLAYER_EMPIRE, PALE_GUARD_POINTS, paleHarbor);
+  desk.relief = inFlight(RELIEF_POINTS, vesperWorks, paleHarbor, RELIEF_ARRIVAL_HOURS);
+
+  desk.home = universe.AddRegion(PLAYER_EMPIRE, halla);
+  desk.vesper = universe.AddRegion(PLAYER_EMPIRE, vesperWorks);
+  desk.pale = universe.AddRegion(PLAYER_EMPIRE, paleHarbor);
+  const bool assigned = universe.AssignPool(desk.home, desk.homeMaterials) && universe.AssignPool(desk.home, desk.homePropellant) &&
+                        universe.AssignPool(desk.vesper, desk.vesperMaterials) && universe.AssignPool(desk.vesper, desk.vesperPropellant) &&
+                        universe.AssignPool(desk.pale, desk.paleMaterials) && universe.AssignPool(desk.pale, desk.palePropellant);
+  if (!assigned)
+  {
+    throw std::logic_error("a pool of section 12 has no region");
+  }
+
+  const auto command = [&](CommonLogic::ForceId _force)
+  {
+    const std::optional<CommonLogic::PlaceId> added = universe.AddCommand(_force);
+    if (!added.has_value())
+    {
+      throw std::logic_error("a force of section 12 is missing");
+    }
+    return *added;
+  };
+  desk.homeSquadronCommand = command(desk.homeSquadron);
+  desk.escortCommand = command(desk.escort);
+  desk.courtShipCommand = command(desk.courtShip);
+  desk.vesperGuardCommand = command(desk.vesperGuard);
+  desk.paleGuardCommand = command(desk.paleGuard);
+  desk.reliefCommand = command(desk.relief);
+
+  const auto sensor = [&](BodyId _body, CommonLogic::PlaceId _region, const CommonLogic::SensorReach& _reach)
+  {
+    const std::optional<CommonLogic::SensorId> added = universe.AddSensor(PLAYER_EMPIRE, _body, _region, _reach);
+    if (!added.has_value())
+    {
+      throw std::logic_error("a sensor of section 12 has no region");
+    }
+    return *added;
+  };
+  desk.homeArray = sensor(halla, desk.home, HomeArrayReach());
+  desk.vesperWorksSensor = sensor(vesperWorks, desk.vesper, VesperWorksReach());
+  desk.paleHarborSensor = sensor(paleHarbor, desk.pale, PaleHarborReach());
+  desk.farpointSensor = sensor(farpoint, desk.pale, FarpointReach());
+
+  const std::optional<CommonLogic::SeatId> seat = universe.AddSeat(PLAYER_EMPIRE, vesperWorks, desk.courtShip);
+  if (!seat.has_value())
+  {
+    throw std::logic_error("the court ship is missing");
+  }
+  desk.seat = *seat;
+  return desk;
+}
+
+} // namespace GameLogic

@@ -21,13 +21,16 @@ namespace GameLogic
 /// renumbered: a new kind takes the next number, and a kind that goes is not reused.
 enum class EventKind : std::uint8_t
 {
-  PoolDelivery = 0, // subject: the pool; value: tenths added, or taken if negative
-  PoolRate = 1,     // subject: the pool; value: the new rate, in tenths a day
-  PoolLow = 2,      // subject: the pool; the supply alarm, scheduled at its predicted time
-  PoolEmpty = 3,    // subject: the pool; scheduled at its predicted time
+  PoolDelivery = 0,    // subject: the pool; value: tenths added, or taken if negative
+  PoolRate = 1,        // subject: the pool; value: the new rate, in tenths a day
+  PoolLow = 2,         // subject: the pool; the supply alarm, scheduled at its predicted time
+  PoolEmpty = 3,       // subject: the pool; scheduled at its predicted time
+  SensorSweep = 4,     // subject: the sensor
+  MessageDelivery = 5, // subject: the place it reaches; value: the message's id
+  OrderDone = 6,       // subject: the place carrying it out; value: the order's id
 };
 
-inline constexpr std::uint8_t EVENT_KIND_COUNT = 4;
+inline constexpr std::uint8_t EVENT_KIND_COUNT = 7;
 
 /// Names a scheduled event so that whoever predicted it can cancel it.
 struct EventHandle

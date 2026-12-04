@@ -7,16 +7,31 @@
     <Filter Include="Events">
       <UniqueIdentifier>{BF2B7655-36EE-5E0A-A1D0-CF8E9F9538DB}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Scenario">
+      <UniqueIdentifier>{84E458D5-FA67-524D-8DE9-D43AC42409B1}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Universe">
       <UniqueIdentifier>{875389A5-0B3A-52C1-806C-09BAB77AE6AB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="World">
+      <UniqueIdentifier>{E8184020-1DE7-50FD-9C4F-1167875037EE}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="EventQueue.h">
       <Filter>Events</Filter>
     </ClInclude>
+    <ClInclude Include="RulersDesk.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
+    <ClInclude Include="ScaleLoads.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
     <ClInclude Include="Universe.h">
       <Filter>Universe</Filter>
+    </ClInclude>
+    <ClInclude Include="World.h">
+      <Filter>World</Filter>
     </ClInclude>
     <ClInclude Include="pch.h">
       <Filter>Build</Filter>
@@ -26,8 +41,17 @@
     <ClCompile Include="EventQueue.cpp">
       <Filter>Events</Filter>
     </ClCompile>
+    <ClCompile Include="RulersDesk.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
+    <ClCompile Include="ScaleLoads.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="Universe.cpp">
       <Filter>Universe</Filter>
+    </ClCompile>
+    <ClCompile Include="World.cpp">
+      <Filter>World</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>

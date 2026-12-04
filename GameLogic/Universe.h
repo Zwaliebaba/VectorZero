@@ -6,6 +6,7 @@
 #include "SaveArchive.h"
 #include "SimTime.h"
 #include "Tuning.h"
+#include "World.h"
 
 #include <cstdint>
 #include <optional>
@@ -14,9 +15,9 @@
 namespace GameLogic
 {
 
-/// The simulation, run by events (MvpPlan 3.5, 3.6). This is the stage 1 skeleton: the clock, the
-/// event queue, the generator and the pools. The truth of the world, the views of each place and
-/// the orders of the seat join it in the stages that need them.
+/// The simulation, run by events (MvpPlan 3.5, 3.6): the clock, the event queue, the generator,
+/// the pools, and the world with the views of its places. The orders of the seat join it in the
+/// stage that needs them.
 ///
 /// State is held in integers and changes only inside events (ADR-005). Running straight to a time,
 /// and saving, loading and catching up to the same time, give the same state, bit for bit, within
@@ -38,6 +39,12 @@ public:
   [[nodiscard]] std::size_t PendingEventCount() const noexcept
   {
     return m_queue.Size();
+  }
+  /// How many events have fired since this universe was built or loaded. A measure (S3.8), not
+  /// state: it is not saved, and a loaded universe starts it again at zero.
+  [[nodiscard]] std::uint64_t EventsFired() const noexcept
+  {
+    return m_eventsFired;
   }
 
   /// Fires every event due at or before _target, in order, each at its own time, then sets the
@@ -68,6 +75,74 @@ public:
 
   /// A change of the pool's rate at _time, on the same terms.
   bool ScheduleRateChange(std::uint32_t _pool, CommonLogic::SimTime _time, std::int64_t _ratePerDayTenths);
+
+  // ── The world and what each place knows (MvpPlan 3.4, 3.5) ─────────────────────────────────────
+
+  [[nodiscard]] const CommonLogic::StarSystem& System() const noexcept
+  {
+    return m_world.System();
+  }
+
+  CommonLogic::ForceId AddForce(CommonLogic::EmpireId _empire, std::int32_t _strengthPoints, CommonLogic::BodyId _body)
+  {
+    return m_world.AddForce(_empire, _strengthPoints, _body);
+  }
+  std::optional<CommonLogic::ForceId> AddForceInFlight(CommonLogic::EmpireId _empire, std::int32_t _strengthPoints,
+                                                       CommonLogic::BodyId _from, CommonLogic::BodyId _to, CommonLogic::SimTime _departure,
+                                                       const CommonLogic::FlightProfile& _profile)
+  {
+    return m_world.AddForceInFlight(_empire, _strengthPoints, _from, _to, _departure, _profile);
+  }
+  CommonLogic::PlaceId AddRegion(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body)
+  {
+    return m_world.AddRegion(_empire, _body);
+  }
+  std::optional<CommonLogic::SeatId> AddSeat(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body,
+                                             std::optional<CommonLogic::ForceId> _aboard = std::nullopt)
+  {
+    return m_world.AddSeat(_empire, _body, _aboard, m_now);
+  }
+  std::optional<CommonLogic::PlaceId> AddCommand(CommonLogic::ForceId _force)
+  {
+    return m_world.AddCommand(_force);
+  }
+  bool AssignPool(CommonLogic::PlaceId _region, std::uint32_t _pool)
+  {
+    return _pool < m_pools.size() && m_world.AssignPool(_region, _pool);
+  }
+
+  /// A sensor that sweeps from now on, every SENSOR_SWEEP_SECONDS.
+  std::optional<CommonLogic::SensorId> AddSensor(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, CommonLogic::PlaceId _region,
+                                                 const CommonLogic::SensorReach& _reach)
+  {
+    return m_world.AddSensor(_empire, _body, _region, _reach, m_now, m_queue);
+  }
+
+  /// What the seat knows. This, and nothing else of the universe, is what the client half reads.
+  [[nodiscard]] const CommonLogic::PlaceView& View(CommonLogic::SeatId _seat) const
+  {
+    return m_world.PlaceAt(m_world.SeatPlace(_seat)).view;
+  }
+
+  // ── Orders (MvpPlan 3.5) ────────────────────────────────────────────────────────────────────────
+
+  /// The four moments _request would have if _seat sent it now, from what the seat knows.
+  [[nodiscard]] std::optional<CommonLogic::OrderMoments> Draft(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request) const
+  {
+    return m_world.Draft(_seat, _request, m_now, m_delayScaleHundredths);
+  }
+
+  /// Sends _request from _seat now. Its id, or nothing when it cannot be drafted.
+  std::optional<std::uint64_t> Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request)
+  {
+    return m_world.Submit(_seat, _request, m_now, m_delayScaleHundredths, m_queue);
+  }
+
+  /// The truth, for GameLogic and its tests: the regions' commanders read their own views from it.
+  [[nodiscard]] const World& Truth() const noexcept
+  {
+    return m_world;
+  }
 
   // ── Saving (ADR-006) ────────────────────────────────────────────────────────────────────────────
 
@@ -101,6 +176,7 @@ private:
   [[nodiscard]] bool IsConsistent() const;
 
   void Fire(const Event& _event);
+  void FirePool(const Event& _event);
 
   /// Recomputes the pool's alarm and reschedules its threshold events, cancelling those it had.
   /// Called inside an event, and when the pool is added; never between events.
@@ -111,6 +187,8 @@ private:
   NeuronCore::Random m_random;
   EventQueue m_queue;
   std::vector<PoolState> m_pools;
+  World m_world;
+  std::uint64_t m_eventsFired = 0;
 };
 
 } // namespace GameLogic
