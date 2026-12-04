@@ -176,11 +176,15 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="QuicApi.h" />
+    <ClInclude Include="Random.h" />
+    <ClInclude Include="SaveArchive.h" />
     <ClInclude Include="WindowsHeaders.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="QuicApi.cpp" />
+    <ClCompile Include="Random.cpp" />
+    <ClCompile Include="SaveArchive.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
