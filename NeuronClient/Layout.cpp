@@ -6,18 +6,13 @@
 
 namespace NeuronClient
 {
-
 SizeClass SizeClassFor(float _widthPixels, const ScreenMetrics& _metrics) noexcept
 {
   const double widthMillimeters = _metrics.Millimeters(_widthPixels);
   if (widthMillimeters < ONE_COLUMN_BELOW_MILLIMETERS)
-  {
     return SizeClass::OneColumn;
-  }
   if (widthMillimeters <= TWO_PANES_UP_TO_MILLIMETERS)
-  {
     return SizeClass::TwoPanes;
-  }
   return SizeClass::ThreePanes;
 }
 
@@ -39,6 +34,7 @@ Rect TargetFor(const Rect& _visual, float _minimumPixels) noexcept
 {
   const float growX = std::max(0.0f, (_minimumPixels - _visual.Width()) * 0.5f);
   const float growY = std::max(0.0f, (_minimumPixels - _visual.Height()) * 0.5f);
+
   return {_visual.left - growX, _visual.top - growY, _visual.right + growX, _visual.bottom + growY};
 }
 
@@ -46,12 +42,11 @@ std::optional<std::uint64_t> HitTest(std::span<const HitTarget> _targets, Point 
 {
   std::optional<std::uint64_t> best;
   float bestDistance = 0.0f;
+
   for (const HitTarget& target : _targets)
   {
     if (!target.target.Contains(_point))
-    {
       continue;
-    }
     const float distance = DistanceTo(target.visual, _point);
     if (!best.has_value() || distance <= bestDistance)
     {
@@ -90,9 +85,7 @@ std::vector<Rect> GridCells(const Rect& _area, std::size_t _columns, std::size_t
 {
   std::vector<Rect> cells;
   if (_columns == 0 || _rows == 0)
-  {
     return cells;
-  }
   const auto columns = static_cast<float>(_columns);
   const auto rows = static_cast<float>(_rows);
   const float width = (_area.Width() - _gapPixels * (columns - 1.0f)) / columns;
@@ -109,5 +102,4 @@ std::vector<Rect> GridCells(const Rect& _area, std::size_t _columns, std::size_t
   }
   return cells;
 }
-
 } // namespace NeuronClient
