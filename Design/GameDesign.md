@@ -8,26 +8,45 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 - **Open** — not decided yet. A proposal that is waiting for an answer is open.
 - **Set aside** — considered and not chosen, with the reason, so that it is not argued again without new evidence.
 
-Most sections are still empty. An empty section is an open question, not an oversight.
+Several sections are still thin. A thin section is an open question, not an oversight.
+
+**Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
 ## 1. The game in a paragraph
 
-Vector:Zero is a 4X space MMO: a strategy game in which many players share one universe and each grows an empire from a single settlement (see the glossary for both terms).
+Vector:Zero is a 4X strategy game set in one persistent universe: a game of ruling at a distance (see the glossary for 4X).
 
-The player rules a space empire that begins as one small outpost. The universe obeys real physics, so nothing travels faster than light, and that includes news and orders: a message to a distant station takes as long as light takes to get there, and the answer takes as long to come back. The further an empire spreads, the older its ruler's knowledge of it becomes. A distant outpost can be lost before its owner hears of it, and a fleet can arrive where its target used to be. The game is slow by design, and nothing in it should require a player to act in the middle of the night.
+The player rules a space empire that begins as one small outpost. Everything in it takes real time to cross real distance: ships take hours or weeks, and news and orders take as long as light does. So the ruler acts ahead of events, through plans and standing orders, and reads afterwards what the empire did in their name. Every report has an age. The further the empire spreads, the older the ruler's knowledge of it becomes, and beyond a certain distance an order cannot arrive in time at all.
 
-This is the concept as the owner stated it on 3 December 2026.
+The universe is shared and never reset, and it is built to be worth playing alone: one human among empires run by the game is the ordinary case, and neighbours make it better. The game is slow by design, and nothing in it should require a player to act in the middle of the night.
+
+The concept is the owner's, stated on 3 December 2026: a universe that obeys real physics, in which nothing travels faster than light, news and orders included. The description above was restated on 4 December (D33) to say what the player does with it.
 
 ### Pillars
 
 **Decided (D8). Nothing is fixed.** The owner holds no statement in the concept as untouchable: every starting point may be traded away if the result is a better game.
 
-**Open — working practice: two design goals in place of pillars.** Two statements have guided the decisions so far, and they stay in use as the tests a proposal is held against. They are goals, not laws: a proposal may trade against one, and when it does it says so and says what the trade buys.
+**Decided (D33). The game is described by what the player does, and five statements are the tests a proposal is held against.** They are tests, not laws (D8): a proposal may trade against one, and when it does it says so and says what the trade buys.
 
-1. Nothing in the world travels faster than light: orders, reports, doctrine changes, treaties and trades. What players say to each other is free (D15).
-2. A player never has to act urgently at night.
+1. **Distance is time.** Every ship, report and order takes real time to cross real distance. Nothing in the world travels faster than light: orders, reports, doctrine changes, treaties and trades. Light is the fastest thing on the map, not the only thing.
+2. **Intent before events.** The ruler acts through aims, plans and standing orders made in advance. Every outcome traces to a choice the player made or a risk they were shown.
+3. **Every fact carries its age and its source.** The screen never claims the present.
+4. **The game waits for you.** A player never has to act urgently at night, and being at the screen at the right hour buys nothing a standing order could not have bought. A few short visits a day is the best way to play, not the least one can get away with.
+5. **Few rules, each doing several jobs.** A rule stays only if it can be explained in a sentence, creates a decision for the player, and is cheap for the server to work out for everyone.
 
-**Risk noted in review.** With nothing fixed, successive decisions can pull the game in different directions. D1, D3 and D5 already lean on the first goal, so trading it away later would reopen them.
+What players say to each other is free (D15), so among allies the third statement is a promise about the screen and not about what a player can learn.
+
+**What the game is not.** Not a tactics game: no battle is steered. Not a simulator: physics is kept where it makes a decision. Not a contest of attendance. Not a game of elimination. Not a programming game. And not, today, a massively multiplayer game (D34).
+
+**On invented rules.** "It is an artificial rule" is not by itself a reason to set an alternative aside. The home that endures (D11), the 24-hour floor (D13) and the assigned start (D16) are invented rules, and they stay. The test is the fifth statement.
+
+**Why.** For a player's first six to eight weeks the speed of light is the smallest of three delays: a ship's flight and the player's own absence between visits are both larger (3.2). What is true from the first session is that distance is time, that the empire acts on the ruler's standing word, and that everything read has an age. The two goals that guided the first decisions said what cannot happen; neither said what the player does, and a dull game satisfies both.
+
+**What it trades away.** A description that leads with the physics is the more striking one. The physics is unchanged; it is no longer the headline.
+
+**Set aside: describing the game as the light-delay game.** A newcomer would be promised a mechanic they do not meet for six weeks.
+
+**Risk noted in review.** With nothing fixed, successive decisions can pull the game in different directions. D1, D3 and D5 lean on the first statement, so trading it away later would reopen them.
 
 ## 2. The player's experience
 
@@ -45,7 +64,18 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 
 **What it costs.** There has to be enough to do at the outpost itself, and the first building times have to be tuned short.
 
-**How it plays.** At 19:00 the player founds an outpost; the sensors show the neighbourhood live, with every delay under three seconds. By 19:10 the first mine is working and a survey ship leaves for the next moon, to arrive at 22:45. At 19:20 an AI trader's offer arrives and is accepted, and the player closes the game after 20 minutes with two things in flight. At 22:50 the survey reports ice, and the player orders a settlement ship that is ready by morning. On day 3 a raider scout is sighted two hours out: the first situation and the first standing answer. In week 2 the first expedition reaches another neighbourhood, and its report arrives 40 minutes old: the first taste of the delay.
+**How it plays.** At 19:00 the player founds an outpost; the sensors show the neighbourhood live, with every delay under three seconds. By 19:10 the first mine is working and a survey ship leaves for the next moon, to arrive at 22:45. At 19:15 the array shows a drive plume far out, stamped "observed 14:15, received 19:15": the first old light. At 19:20 a trader's offer arrives and is accepted. Before closing, the player queues a second build for tomorrow, sends a ship towards the next neighbourhood, due next week, and sets a night order for the outpost. The game says "next news 22:45". At 22:50 the survey reports ice, and the player orders a settlement ship that is ready by morning. On day 3 a raider scout is sighted burning in, two days out: the first situation, with time to answer it in person. In week 2 the expedition reaches the other neighbourhood, and its report arrives 40 minutes old. That delay changes no decision yet; the delay first decides something when what the player owns is hours away by light (3.2).
+
+**Decided (D50). The first session leaves three things in flight and one standing answer.**
+
+- By the end of the first session the player has something due within hours, something due tomorrow and something due next week; has set one standing answer as a night order; and has seen light that is hours old.
+- The outpost has a build queue, so that idle minutes are never lost production.
+- The first threat a newcomer meets gives at least a day of warning, so that every player decides it in person.
+- At the end of every visit the game states the earliest time at which anything the player set in motion can report: "next news".
+
+**Why.** The first session decides whether there is a second. Without a queue the best first week is played every ten minutes. And a game that says when it does not need the player is keeping the promise of its fourth test.
+
+**Provisional** until a first session has been built and played by someone who has not read this document. The first playable starts in month 3 (D31) and does not test it.
 
 **Set aside: slow from the first minute.** With buildings that take hours and a first ship that takes days, a newcomer taps twice, waits and does not return.
 
@@ -53,7 +83,7 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 
 ### 2.3 The empty visit
 
-**Decided (D24). The digest carries opportunities beside situations.** A situation needs a decision. An opportunity is optional and worth doing: a body to survey, a trade on offer, a distant region to point a telescope at. A visit with no news then takes a minute and still offers something. "All quiet" is allowed to be a good answer in a slow game.
+**Decided (D24). The digest carries opportunities beside situations.** A situation needs a decision. An opportunity is optional and worth doing: a body to survey, a trade on offer, a distant region to point a telescope at. A visit with no news then takes a minute and still offers something. "All quiet" is allowed to be a good answer in a slow game. An opportunity arrives as an operation already filled in (5.2), which the player may send, alter or ignore.
 
 ## 3. The universe
 
@@ -74,7 +104,7 @@ What that means for the delay on a message, one way. The figures are those of ou
 | 1,000 AU | the most distant known minor planets | 5.8 days |
 | 2,000 AU and up | the inner edge of the Oort cloud | 12 days and up |
 
-**Why.** "Almost real time" is literally true and needs no invented rule. The delay grows by itself as an empire spreads outward: seconds around the first outpost, hours among the outer planets, days beyond them. And everything in a star system orbits, so targets really do move.
+**Why.** "Almost real time" is literally true and needs no invented rule. The delay grows by itself as an empire spreads outward: seconds around the first outpost, hours among the outer planets, days beyond them. And everything in a star system orbits, so targets really do move. (Inside a neighbourhood that motion is drawn and not planned round: D37, 3.4.)
 
 **What it costs.** The universe is one sun's realm, not a galaxy. And at these distances ships are far slower than light; what that does to the game is worked out under ship movement (3.2).
 
@@ -100,7 +130,26 @@ Travel time is `2 × √(distance ÷ acceleration)`, so it grows with the square
 
 **Open: ship classes.** Proposed and not yet decided: classes spread around the standard, with freighters slower (around 0.1–0.3 g, so that trade routes take a week or more and matter) and couriers and drones faster.
 
-**Known risk, answered.** A moon hop of 3.5 hours fits inside a night's sleep. Slow sieges (7.2) are the answer: a fleet can arrive overnight, but no settlement can fall in less than 24 hours.
+**Decided (D37). Forces fight only where they are slow.** A ship under continuous thrust is slow only near where it starts and where it stops. Forces meet at bodies and in the approaches to them, where the approaches are the first and last hours of a flight. A convoy is raided in its approaches. There is no interception in mid-flight and no attack without braking: a ship that does not brake passes through and may look, and it cannot fight.
+
+**Why.** One sentence says where an escort or a picket belongs. The flight model can then stay a single formula, because no force has to match the velocity of another in mid-flight. And the 24-hour floor of 7.2 assumes an attacker that stops; this says so.
+
+**What it costs.** Nothing can be caught in deep space, so defending a convoy means defending the two ends of its route.
+
+**Decided (D38). How much delay a day of flight buys is a tuning value, and it is measured before the system is laid out.** Flight time and light time are tied: `T² = 4 × L × c ÷ a`, where `L` is the one-way delay. At 1 g a place one light-hour away is 7.7 days' flight, two light-hours is 10.9 days and five is 17 days. So the first delay a player can feel is weeks from home: for a player's first six to eight weeks, a ship's flight and the player's own absence between visits are both larger than any light delay in their world.
+
+- The delay scale is a named tuning value. The first playable is played at more than one setting, and with the delay switched off, and the decisions that differ are counted.
+- Old light is on screen in the first session whatever the outcome (D50).
+- The layout of the system (3.3) is not fixed until that comparison has been read.
+
+**Why.** The comparison costs a constant and some hours of play; choosing a layout without it would be a guess about the one thing this game is built on. A compressed clock is not among the candidates: it would shrink the delays by the same factor as the flights (3.1).
+
+**Open: layout or thrust.** Two ways to bring the delay forward, to be chosen on the comparison:
+
+- **Layout.** A first owned asset three or more light-hours out by weeks three to five, launched in the first session. It keeps 1 g and keeps the next moon 1.3 seconds away. A round trip of six to ten hours still fits inside every siege clock, so it changes what happens to forces and convoys and not to settlements, and it gives a newcomer a three-week supply line.
+- **Thrust and spacing.** For example, ten times the distances with drives of 10 g: the same flight times and ten times the delays. It is the only candidate that changes decisions in the first month. It costs "1 g" as a figure anyone can feel, makes a home order take most of a minute to confirm, and needs a ceiling on speed (3.4).
+
+**Known risk, answered.** A moon hop of 3.5 hours fits inside a night's sleep. Slow sieges (7.2) are the answer for settlements: a fleet can arrive overnight, but no settlement can fall in less than 24 hours. The guard inside the walls (D54, 7.2) is the answer for forces.
 
 **Set aside: today's rocketry.** Coasting transfers between planets take months (about eight to Mars), which is too slow even for a slow game. Coasting may return as a deliberate slow mode; see 4.1.
 
@@ -114,7 +163,7 @@ Travel time is `2 × √(distance ÷ acceleration)`, so it grows with the square
 
 The Solar System figures in this document remain as a yardstick only, and the Solar System setting of the mockup (4.2) is an illustration.
 
-**Open: what the system looks like.** How many suns, how many bodies and of what kinds, how the regions are spaced, whether it is designed by hand or generated, and whether every universe shares one layout. D17 now sets one requirement: the system is made of neighbourhoods, clusters of bodies light-seconds apart that lie light-minutes and days of flight from each other, and more of them open as the population grows. Proposed and not decided: a multiple-star system whose first sun is the starting region and whose other suns, light-hours to light-days away, are the later growth.
+**Open: what the system looks like.** How many suns, how many bodies and of what kinds, how the regions are spaced, whether it is designed by hand or generated, and whether every universe shares one layout. Four requirements are set. The system is made of neighbourhoods, clusters of bodies light-seconds apart that lie light-minutes and days of flight from each other, and more of them open as the population grows and as the ages pass (D17, D46). A neighbourhood is one gravitationally bound group, and inside it a journey takes a listed time (D37). Every home has thin ice, and what makes one home richer than another lies inside the home settlement (D45). And the spacing of the tiers is set only after the comparison of D38. Proposed and not decided: a multiple-star system whose first sun is the starting region and whose other suns, light-hours to light-days away, are the later growth.
 
 ### 3.4 Which physics is kept and which is cut
 
@@ -123,7 +172,7 @@ The Solar System figures in this document remain as a yardstick only, and the So
 Kept:
 
 - Signals at the speed of light (D1).
-- Bodies that orbit as real bodies do (D1, D4).
+- Bodies that orbit as real bodies do (D1, D4). Between neighbourhoods their drift is part of play; inside one it is drawn and not planned round (D37).
 - Flight under continuous thrust, and its cost in propellant (D2, D22).
 - Brightness: what a ship burns is what others see (D27).
 
@@ -134,19 +183,29 @@ Left out:
 - **Relativity.** The speeds reached are too low for it to matter.
 - **Bodies blocking signals.**
 - **Lost, jammed or intercepted messages.** A message that is sent always arrives. This may return later as a feature.
+- **Motion inside a bound group as something the player plans round** (D37).
+- **Combat at speed** (D37, 3.2).
 
-**Proposed, not decided: a test for adding physics later.** A physical rule is added only if it can be explained to a player in a sentence, creates a decision for the player, and is cheap for the server to work out for everyone.
+**Decided (D37). Bound groups are rigid.** A neighbourhood's bodies still move on the screen. A journey inside one takes a listed time and costs a listed amount, whatever the date. Between groups, bodies drift apart and together over months and years; journeys there are worked out for the day, and the screen says which way the figure is moving.
+
+**Why.** Motion inside a neighbourhood bought a hop time that varied by a factor of two over two days and that nobody chose. It also made every quoted figure true for about a day, would have let a settlement's warning flicker with the moons, and needed a solver that the square-root law of 3.2 otherwise makes unnecessary. The drift between neighbourhoods is slow, costs nothing, and gives a universe that is never reset a history.
+
+**What it costs.** "Targets really do move" is now true between neighbourhoods and a picture inside one.
+
+**Open: launch windows.** Whether the changing distance between two moons should return as a decision the player takes, with the window drawn on the timeline in advance. Rigid groups are the rule for the first playable.
+
+**Decided (D33). The test for a physical rule.** A physical rule is in the game only if it can be explained to a player in a sentence, creates a decision for the player, and is cheap for the server to work out for everyone. The test is applied to what is already in as well as to what might be added. A faster class of ship (3.2) needs a ceiling on speed for the same reason relativity was left out.
 
 ## 4. Information
 
-Mostly open. Still to cover: where the player observes from, what can be observed, how messages travel, and how the screen shows knowledge of different ages.
+What can be observed, and from how far, is still thin (4.1). Where the player observes from, who knows what, and how the screen shows knowledge of different ages are in 4.2 to 4.5.
 
 ### 4.1 Two kinds of fog
 
 **Decided (D3).** D1 and D2 together make ships far slower than light near the sun and less so far from it, and the owner accepts what follows: the game has two regimes, with no special rule separating them.
 
 - **Near home, the fog comes from detection.** News crosses the inner system in minutes and a fleet needs days, so an attack that is detected is seen long before it arrives. What a player does not know is what they failed to spot. It is a naval war with radio.
-- **Far out, the fog comes from the delay itself.** At 1,000 AU light needs about 6 days and a 1 g ship about 3 months; the news is no longer far ahead of the fleet, and a ruler's picture of the frontier is days old. It is the age of sail. "An outpost destroyed without its owner knowing" is most true here.
+- **Far out, the delay is long against the clocks that matter.** News always outruns a fleet: at 1,000 AU light needs about 6 days and a 1 g ship about 3 months. What changes with distance is what an order can still reach. Anything that resolves in less than the round trip (a fight, a raid on a convoy, the first hour of an assault) is answered by doctrine. A siege, which by D13 lasts a day or more, is still the ruler's to answer until the round trip itself exceeds the clock, at about twelve light-hours for an outpost. Beyond that it is the age of sail, and "an outpost destroyed without its owner knowing" is most true there.
 
 **Decided (D27). Brightness: what a ship burns is what others see.**
 
@@ -160,51 +219,95 @@ Mostly open. Still to cover: where the player observes from, what can be observe
 
 **What it costs.** Three levels of visibility and the reach of sensors have to be tuned.
 
-**How it plays.** A raider is 0.5 AU from a player's mine. Burning at 1 g, the raider arrives in 2 days and is watched the whole way. Burning low far off and then coasting, the raider needs 3 weeks, and the player sees nothing until the raider's drives light to brake, about an hour out. Surprise costs the attacker three weeks. And if the target was a convoy that changed course in the meantime, the coasting raider arrives at empty space.
+**How it plays.** A raider is 0.5 AU from a player's mine. Burning at 1 g, the raider arrives in 2 days and is watched the whole way. Burning low far off and then coasting, the raider needs 3 weeks, and the player sees nothing until the raider's drives light to brake, about an hour out. Surprise that complete costs the attacker three weeks; a night's warning costs far less (D52). And if the target was a convoy that left port in the meantime, the coasting raider arrives at an empty approach.
 
 **Set aside: a fixed radius**, inside which everything is seen. It is the simplest to build, but hiding stops being a choice and the link between speed, propellant and stealth is lost.
 
 **Set aside: everything visible**, on the strict view that there is no stealth in space. It would remove the near-home fog of D3 and put every ship in the universe on every map.
 
-**Open.** The distances for each level; how a sighting becomes an identification; how visible a settlement is; and sensors as things a player builds and places.
+**Decided (D52). A burning force shows its size, and the price of surprise is shown to both sides.**
+
+- What a sensor sees of a burning force is its strength multiplied by its thrust, and the track gives the thrust. So a burning force shows how large it is, within a band; a coasting force shows nothing. A decoy costs its author real strength.
+- A ship that coasts in dark must light its drive to stop, and the braking burn is seen. The faster it coasts, the longer it brakes: *warning × dark approach time = distance ÷ thrust*. Against a sensor that sees a coasting ship at distance R the warning cannot be shorter than `√(2R ÷ g)`, which is half an hour to two hours for the sensors of the first playable, and the attacker chooses the hour at which it begins. A warning as long as a night's sleep costs an attacker a few extra days, not weeks.
+- Larger sensors do not lengthen the shortest warning. They lengthen the time an attacker must spend to earn it.
+- The screen shows this trade to both sides: to the attacker composing an approach, and to the defender as the first figure of a settlement's response budget (7.1).
+
+**Why.** A standing answer that depends on odds needs a number to compare (5.1), and a feint has to cost something or every contact gets the same answer. And the warning a settlement can count on has to be the one a patient attacker gives, because that is the attacker who comes.
+
+**What it costs.** Inside sensor cover a force is no longer anonymous in practice: where a track began says whose it is, its brightness says how large, and its turn at the midpoint says where it is going and when. Anonymity is one more thing that only a dark approach buys.
+
+**Open.** The distances for each level; how a sighting becomes an identification; how visible a settlement is; sensors as things a player builds and places; and how far the largest sensor sees against the distance between neighbourhoods (7.3).
 
 ### 4.2 The screen
 
-**Open.** The owner supplied a mockup of the main screen on 3 December 2026 as the intended direction: [Mockups/MainScreenMockup.png](Mockups/MainScreenMockup.png). It carries a different working title and is set in our Solar System; neither is part of the design. It is not decided in detail. What it shows:
+**Decided (D49). The mockup is direction for the look; the screen is built from lists and two clocks.** The owner supplied a mockup of the main screen as visual direction: [Mockups/VECTOR_ZERO Command Console.webp](Mockups/VECTOR_ZERO%20Command%20Console.webp). It replaced an earlier image. It is direction for the look, not a specification, and not the acceptance target of any build. Where it differs from this document or from `MvpPlan.md`, they are right. Known differences: it shows one resource bar with no region and no age (against D21); it names a contact "hostile" (against D27); it shows probabilities, a confidence range and a risk percentage that no rule computes; it shows a tab for contingencies that nothing here defines; and its figures for an order's execution and earliest confirmation do not follow from its own inputs.
 
-- A **digest of reports** is the first tab, ahead of the map, sorted by priority.
-- Each report states **when the event was observed, when the report was received, and its source**.
-- **Uncertainty is shown as such**: a range of contacts ("3–5"), a probability on the identification, "target unconfirmed", and on the map an observed contact, a separate predicted position and a cone of uncertainty.
-- A **decision panel** offers a few responses, each with its cost, its duration and its trade-off, beside tabs for a draft order and for standing orders.
-- A **draft order states its communication delay** before it is sent.
-- A **timeline** along the bottom shows arrivals, completions, predicted encounters and pending orders over the coming weeks.
+What the screen has to do, in this order:
 
-The mockup's figures fit D1 and D2: a 19-minute delay is an inner-system distance, and a 7-day convoy from the Moon to Vesta fits a freighter at about 0.3 g.
+1. Say what the player has set in motion, and when its next word is due.
+2. Say what still needs a decision, and by when the order must leave.
+3. Say what doctrine has already handled.
+4. For anything far away, state both clocks: when it happened there, and when it was read here.
 
-Points raised in review, all open:
+How it does it:
 
-1. **It shows the easy case.** A 19-minute delay against a threat 14 days away does not matter. The same layout has to work when the report is days old and an order would arrive after the event. A second mockup of a far-frontier situation is the test.
-2. **No time controls.** The mockup's "Normal Time" suggests pausing or speeding up, which a shared real-time universe cannot have (D1). How the clock is shown (real time, fictional calendar, or both) is open.
-3. **Earliest confirmation is missing.** An order needs the delay to arrive, time to be carried out, and the delay again before the player knows it worked. That last figure is the one unique to this game.
-4. **The resource bar implies one stockpile, known instantly.** Answered by D21 (6.1): there is one pool per region, and the bar shows the pool of the region in view. How it shows the age of a far region's figures is still open.
-5. **The player's own position is not on the map.** Delays are measured from the seat of command (4.3). Proposed: mark it, and scale the map in light-time as well as in AU.
-6. **Density.** The layout is desk-sized. On a handheld it has to collapse into a sequence: report, map, decision.
+- **Lists before the map.** The first drawn build is four screens of lists: a desk, which is the digest of D24 grouped as above, the order composer, a ladder of regions by light-time with their doctrine, and a list of what is expected and when. At a framing that shows a far region the home neighbourhood is a twentieth of a millimetre wide, and what a ruler needs from a strategic view is the delay and the flight time to each region. The map of beliefs follows once the loop has been played.
+- **Two clocks.** Every report from a distance is read as a ledger of "there" and "here": when a thing happened where it happened, and when word of it arrived or is due. An order's path has four named moments: it *lands*, it is *acknowledged*, it is *done*, and its *result is known*. The last is the earliest confirmation, the one figure unique to this game.
+- **Four states of a track.** *Held*: burning in view; once it turns round at the midpoint, its destination and hour of arrival are fixed. *On rails*: gone dark inside sensor cover that would have seen it burn; it is on its line, within a narrow corridor. *Bounded*: dark where only a hard burn would have been seen. *Lost*: outside cover; the screen says "lost since" and draws nothing. In every state the first thing shown is a time: the earliest it can arrive at one of the player's own places.
+- **No number the rules do not compute.** A percentage on screen is read as real odds. Every bound shown is worked out by one stated rule, and what the seat has not heard is marked as not heard.
+- **Narrow first.** A desk layout does not collapse into a sequence; the narrow layout is a different design and is drawn first. There are three size classes, a smallest text size beside the smallest touch target, and no text entry anywhere.
+- **The game's own reports are never folded away.** A report of applied doctrine and a last transmission open in full.
+
+**Why.** The first question on opening the game is "what needs me, and by when?", and a list answers it at a glance on a handheld. A circle of everywhere a ship could be is exact and says nothing after a day; inside sensor cover it is also wrong in kind, because a ship that had burned would have been seen. And the two clocks are the delay made visible, which no picture of the map is.
+
+**What it costs.** The map, which looks like a strategy game, comes later, and the owner may find a far region hard to follow without it; the first drawn build tests exactly that.
+
+**Set aside: a cone of probability and a confidence figure**, as the mockup draws them. Nothing in the rules models an opponent's intent, so the numbers would be invented.
+
+Points raised in the first review, and where they stand:
+
+1. **It shows the easy case.** Still open as a picture: a report that is hours old, an answer already given by doctrine and news still in flight are the game's own situation, and no picture of it exists. The first drawn build draws it, as "too late" and "still in reach".
+2. **No time controls.** Answered: the clock is shown as real local time, because the game runs at 1 : 1 (D1).
+3. **Earliest confirmation is missing.** Answered by the four named moments above.
+4. **The resource bar implies one stockpile, known instantly.** Answered by D21: a pool belongs to a region and is shown on that region's row, with its age.
+5. **The player's own position is not on the map.** Answered: the seat is marked, and the ladder of regions is scaled in light-time.
+6. **Density.** Answered by "narrow first".
 
 ### 4.3 The seat of command
 
 **Decided (D5).** The player is in exactly one place at a time: the **seat of command**, which is either a settlement or a ship. Every report travels to the seat and every order leaves from it, and every delay is measured from where the seat is at that moment. The seat can move, and moving takes real travel time (3.2). A ruler aboard a ship commands from the ship.
 
-**Why.** "Where should the ruler be?" becomes a decision only this game can offer. A ruler whose war is 5 light-hours from home waits 10 hours for every order and its answer. After 16 days of travel the frontier answers in seconds, and the news from home is 5 hours old. It costs little over a fixed capital, because the delays change all the time anyway as everything orbits.
+**Why.** "Where should the ruler be?" becomes a decision only this game can offer. A ruler whose war is 5 light-hours from home waits 10 hours for every order and its answer. After 17 days of travel the frontier answers in seconds, and the news from home is 5 hours old. It costs little over a fixed capital, because the delays between regions drift anyway as everything orbits.
+
+**What it costs.** The shortest move between regions is longer than any siege clock, so moving the seat is never a reaction, only an anticipation. A seat at home cannot be lost, and a seat aboard a ship can. The decision is a live one when there is an operation for the ruler to accompany (5.2).
 
 **Set aside, for good: several seats to switch between.** A player who looks through the eyes of a far outpost and then gives orders from home has carried the news faster than light in their own head. One player has one point of view.
 
 **Decided (D6). Losing the seat does not eliminate the player.** Command passes to a successor seat the player named in advance. During the gap the empire runs on its standing orders. The player then resumes with only what the successor seat knew. A strike on the ruler is a real strategy, and it does not end months of play.
 
-**Open.** How long the gap lasts, what happens when no successor was named, whether a seat can be captured as well as destroyed, and how exposed a travelling seat is.
+**Decided (D44). Succession takes the time light takes.** When the seat is lost, command resumes at the named successor after the time light needs to travel from the place of loss to the successor. Until then the empire runs on its standing orders. The successor then holds everything that had reached it, including what the lost seat had reported home. Giving up the seat deliberately follows the same rule.
+
+**Why.** If command passed at once, the player's point of view would jump to the successor faster than light, carrying what the player had just seen: the thing set aside above for good. And a ruler who wanted to be home would only have to scuttle the ship. No figure is invented: the gap is whatever the distance makes it.
+
+**Open.** What happens when no successor was named, whether a seat can be captured as well as destroyed, and how exposed a travelling seat is.
 
 ### 4.4 The decision panel and doctrine
 
 Decided with D7 (5.1): the responses offered in the decision panel and the standing orders of the mockup are one system. Near the seat the player picks a response; far away the local commander applies the response the player made standing.
+
+### 4.5 Who knows what
+
+**Decided (D39). There are three tiers of knowledge.** The truth, which only the world holds. What a place knows: a settlement, a region, a force. And what the seat knows, which is what has reached it from those places.
+
+- A local commander applying doctrine judges by what its own place knows. It does not read the truth, which would let it react to ships nobody has detected, and it knows more than the seat, which hears from it late.
+- A force in flight knows what its own sensors and its region have told it.
+- A moment such as "doctrine will apply at 07:42" is the commander's own estimate, carried to the seat by a message, never the world's knowledge.
+- An opponent run by the game, from the first scripted raider onward, reads the view of its own place by the same path (D19).
+- Succession (D44) hands the ruler the view of the place where command resumes.
+
+**Why.** With two tiers, a commander had to read either the truth or the seat's stale picture, and both are wrong. The second tier is also what makes a second seat, a successor and a fair opponent matters of data.
+
+**What it costs.** More views to keep. It is far cheaper to build in than to add.
 
 ## 5. Command
 
@@ -212,26 +315,82 @@ Decided with D7 (5.1): the responses offered in the decision panel and the stand
 
 **Decided (D7).** Forces that an order cannot reach in time act on **doctrine: the player's own answers, made standing.**
 
-- The game recognises a fixed catalogue of situations (for example: raiders sighted, supply running low, outnumbered) and offers a few responses to each, every response with its cost and its trade-off.
+- The game recognises a fixed catalogue of situations (for example: raiders sighted, supply running low, a settlement under assault) and offers a few responses to each, every response with its cost and its trade-off.
 - Near the seat, where an order can arrive in time, the situation comes to the player and the player chooses.
 - The player can make a choice the standing answer for a region.
 - Where an order cannot arrive in time, the local commander applies the standing answer, and the report says which answer was applied.
 
 **Why.** It works on a touch screen, the hands-on early game teaches the options, and every outcome traces back to a choice the player made, so a loss is the player's and not the game's.
 
-**What it costs.** A player can only do what the catalogue contains. The catalogue is where the depth has to come from, and designing it well is the work.
+**What it costs.** A player can only do what the catalogue contains. The catalogue is where the depth of a reply has to come from, and designing it well is the work. The first catalogue was checked against its own fight rules, and about six of its fifteen responses were live choices; the catalogue in `MvpPlan.md` is rewritten to that finding, and a test holds each response to being the best answer in a state the designer can name.
 
-**How it plays.** On day 1, raiders approach the first mine, close to the seat. The player chooses "pull the freighters out, hold with the guard" and makes it standing. In week 6 a mine 5 light-hours away sights raiders at 02:00. An order could not arrive before 12:00, so the commander applies the doctrine on the spot. At 07:00 the player reads: "Raiders sighted 02:00. Your doctrine applied. Guard lost, freighters safe." The player then decides whether the doctrine was right and changes it for next time.
+**How it plays.** In the first session the player sets a night order for the first mine: "pull the freighters in, hold with the guard". On day 3 a raider scout comes in burning, two days out, and the player answers it in person and keeps that answer standing. In week 6 a mine 5 light-hours away sights raiders at 02:00. An order could not arrive before 12:00, so the commander applies the doctrine on the spot. At 07:00 the player reads: "Raiders sighted 02:00. Your doctrine applied." The outcome is still in flight. From 07:34 it arrives: "Guard lost, freighters safe." The player then decides whether the doctrine was right and changes it for next time.
+
+**Decided (D41). A standing answer may be a function, relief is a standing answer, and an order carries its premise.**
+
+- **A function, not a constant.** A single fixed answer per region is read by one probing ship, and the delay tells the prober how long that answer cannot change. So a standing answer may depend on what the local commander itself observes, and only on that.
+- **Relief is a standing answer.** A region's reserve goes to a settlement of its own region that is threatened, without an order from the seat.
+- **A window too short to be met is doctrine's from the start.** A situation whose window is shorter than the gap between a player's visits is shown as answered by doctrine, with "keep or change" afterwards, and not as a decision that was missed.
+- **An order carries its premise.** An order that arrives after the situation it answered is over lapses, and reports that it did. A siege clock restarts when the besieger leaves, so that stepping away cannot cancel orders in flight.
+- **A report of applied doctrine says what the other answers would have done,** using only what that report itself observed.
+
+**Why.** Being at the screen at the right hour must buy nothing a standing order could not have bought (section 1). Near home, where delays are seconds, a player who happened to be present could send relief, fit the answer to the odds and correct an order; an absent player could do none of the three, and D9's own requirement, a governor as effective as managing by hand, failed for war.
+
+**What it costs.** The more doctrine can do, the less an attentive player does by hand near home. That is acceptable only together with D40: the player's skill moves into the plan.
+
+**Decided (D55). The condition is inside the response, and each region carries one number.**
+
+- The condition is written into each response, and the governor's default is the best reply: hold unless doubled, go out only at an advantage, scuttle only in a clock's last hours.
+- Each region carries one number: the odds its forces will accept (evens, one and a half to one, two to one, or any odds). A force on an operation may carry its own.
+- "Outnumbered" is therefore not a situation in the catalogue. It is the number.
+- Answers that keep the guard in look alike from outside.
+
+**Why.** It adds nothing to the doctrine screen, and it replaces a threshold nobody had set: the first catalogue fired at "half again", so a fleet facing 1.43 to 1 stood and was mauled. A probing ship now reads one sample of the policy and not the policy. And a default that is the best reply is what lets a governor, an absent player's empire and a settler run by the game share one autopilot (D47): it is safe by being right, not by being secret.
+
+**What it costs.** A ratio needs a size to compare, so this rests on D52 and D39: a commander counts a burning contact within a band and a dark one not at all. And a force ratio says something only for the answers that end in a fight; a convoy's answer turns on where it is along its route, and supply has no opponent.
+
+**Provisional** until the playtest's adversarial raid plan has probed it (MvpPlan section 14).
+
+**Later, not decided: a cell that splits, and postures.** Any answer could be split once along the one thing its situation turns on; or one stance could fill a whole row, with single answers overridden. Both are answers to scope when regions multiply. Postures have a known price: one probe then reads the whole row.
+
+**Decided (D56). Relief is offered as two answers.** *Relieve at once* leaves on the sighting: it arrives first and fights dug in, and a feint can draw it off. *Relieve when the clock starts* cannot be baited, and it fights without the advantage of being dug in. The governor's default is the second.
+
+**Why.** Each has a named price, and which is right depends on whether the ruler fears a feint or a close fight more. That is a choice of doctrine, which is what the catalogue is for (D7).
 
 **Set aside: free scripting.** Letting players write their own if-then rules is the most expressive option, but it turns the game into programming, is awkward on touch and hard to debug, and ends with players copying the best script from a forum.
 
 **Later, not decided: commanders with character.** Admirals and governors with temperaments of their own could be layered on top of doctrine as flavour. As the base they were not chosen: when a commander's own judgement fails, it feels like the game's fault, and a believable commander is the hardest thing in this design for one developer to build.
 
-**Open.** The catalogue of situations and responses; how a standing answer is scoped (a region, a commander, the whole empire); thresholds inside an answer ("withdraw when outnumbered two to one"); what happens when no doctrine covers a situation; and missions a force carries out on its own initiative, such as patrol, escort or raid.
+**Open.** The catalogue of situations and responses beyond the first; how a standing answer is scoped beyond a region and an operation; and what happens when no doctrine covers a situation. Missions a force carries out on its own initiative are operations (5.2).
 
-### 5.2 Direct orders
+### 5.2 Operations
 
-Open.
+**Decided (D40). Whatever the ruler sets in motion is an operation.** An operation is one order, sent once, that the commander can carry through without hearing from the seat again. It has:
+
+- **an aim**, from a short fixed list: reinforce, strike, scout, found, escort, move the seat;
+- **a force and a thrust**, which together set when it arrives, what it burns and from how far it is seen (D22, D27);
+- **one end condition**: stay; return by a date; return after its first engagement. An end condition answers to engagements, never to sightings, so that a single picket cannot turn an expedition round;
+- **dated expectations**, worked out by the game and not written by the player: when it leaves, turns round, arrives and acts, and when word of each is due at the seat.
+
+The screen marks each expected report and fills the mark when the report arrives. A mark that passes its time unfilled raises "overdue: no word since Tuesday 14:00". Silence is information.
+
+Before it is sent, an operation shows what it costs: the propellant, and what the force's absence leaves without relief until it returns.
+
+Every field is a choice from a list. There is one end condition and no branching; this is not the free scripting set aside under D7.
+
+**Why.** Without it the game speaks first and the player only replies: every situation in the catalogue is something done to the player, and the larger the empire, the more of the play is answering. With it the player speaks first, waiting is a forecast under test, and a quiet visit has something to check. It is also the vocabulary an opponent run by the game needs in order to start anything (7.5), and the far ruler's main verb: inside about ten light-hours a siege is still decided by an order from the seat or by nothing (4.1), and an order whose loop is hours long has to carry its own end.
+
+**What it costs.** More fields on the order composer, and a composer that must still fit a visit of 5–10 minutes. Opportunities (2.3) and governors' requests (5.3) therefore arrive as operations already filled in.
+
+**How it plays.** On Sunday evening the player sends the Home Squadron to strike a raider base near the far cluster: 1 g, return after its first engagement. The composer says: arrives Friday morning; about 25 propellant, half of what home holds; two outposts without relief until it returns. The list of what is expected gains four marks: under way, turned round on Wednesday, arrived, engaged. On Wednesday the second mark fills. On Saturday morning the fourth is still empty: "overdue: no word of the engagement since Friday noon". The news, when it comes, is that the base had moved.
+
+**Provisional** until the playtest. If players start fewer than one action in five themselves, or cannot say at the end of a week what they were trying to achieve, this decision is reopened.
+
+**Set aside: aims by region**, in which the ruler names a purpose for each region and governors generate the actions. It asks least of the player, and it has the game plan for them.
+
+**Set aside: a reordered digest alone**, with what is "in motion" listed first. It is the display half of this decision; without an order that carries an aim, the list has nothing in it but convoys.
+
+**Open.** The list of aims; whether a force on an operation carries its own standing answers, which waits on what a force can know (D39); and campaigns, which are operations that share a budget.
 
 ### 5.3 Regions and governors
 
@@ -241,19 +400,28 @@ What the player hears depends on distance. A near region reports every event. A 
 
 **Why.** The player rules a handful of regions, not dozens of settlements, and the summaries keep the reading short however large the empire grows.
 
-**What it costs.** It is another layer to design. And it sets a requirement: a governor has to be at least as effective as managing by hand, or players will manage by hand anyway.
+**What it costs.** It is another layer to design. And it sets a requirement: a governor has to be at least as effective as managing by hand, or players will manage by hand anyway. For war that means relief has to be a standing answer (D41).
 
-**How it plays.** A morning in month 3, with 30 settlements in 3 regions. The home region shows three live situations the player decides. A region 20 light-minutes away shows one situation an order can still reach, offered with responses; doctrine handled the rest. A region 5 light-hours away sends one summary ("yesterday: two raids handled, one mine lost, output 92%") and one request from its governor for reinforcements. That is about six items, the same as in week 2 with five settlements.
+**How it plays.** A morning in month 3, with an empire of three regions. The desk opens on two operations in motion and when their next word is due. The home region shows three live situations the player decides. A region 20 light-minutes away shows one situation an order can still reach, offered with responses; doctrine handled the rest. A region 5 light-hours away sends one summary ("yesterday: two raids handled, one mine sacked, output 92%") and one request from its governor for reinforcements, which arrives as an operation already drafted. That is about six items, the same as in week 2.
+
+**Decided (D51). Growth changes what the ruler decides, not how much.**
+
+- **A rule of scale.** A step of growth that automates a decision adds one at the next scale up. One outpost: orders. A region: doctrine and operations. Several regions: where the propellant sits, where the seat is, and campaigns. Allies: joint operations.
+- **Anything with a clock is reported at once,** whatever the distance: an assault, a supply reserve crossing its threshold, the loss of a force. A summary never delays it.
+- **A governor's request arrives as a drafted operation,** to send, alter or refuse.
+- **One autopilot.** The governor's development policy, the empire of an absent player (7.7) and a settler empire run by the game (7.5) are one piece of machinery.
+
+**Why.** Without the rule of scale an empire six times the size is the same handful of decisions about a smaller share of it, and the ruler's part only shrinks. Without the second point a 24-hour outpost in a region that reports once a day can fall before the first word arrives.
 
 **Set aside: a hard cap on attention**, such as a fixed number of orders a day. It is an artificial rule in a game built on physics, and players resent being told they may not act.
 
 **Set aside: no structure**, leaving the delay alone to discourage distant management. The best way to play would become queueing dozens of delayed orders a day, and when the tedious way is the best way, players do it and hate it.
 
-**Open.** How regions are formed and changed, given that bodies orbit and drift apart; what a development policy contains; at what distance reports turn into summaries and what a summary holds; what a governor may ask of the player; and whether a governor's settlement serves as the successor seat (4.3).
+**Open.** How regions are formed and changed (a region is one bound group, D37; whether it may span more is open); what a development policy contains (proposed and not decided: one dial, grow, arm or ship, and one supply rule, "keep so many days and send the rest to region X"); at what distance reports turn into summaries and what a summary holds; what a governor may ask of the player; and whether a governor's settlement serves as the successor seat (4.3).
 
 ## 6. The four Xs under delay
 
-Mostly open. Still to cover: exploring, expanding and fighting.
+Exploring and expanding are still to cover, and with them the reason to extend at all: what an empire gains from what it risks (7.1). Fighting has its first decisions in 6.2.
 
 ### 6.1 Resources
 
@@ -273,13 +441,50 @@ Mostly open. Still to cover: exploring, expanding and fighting.
 
 **The physics behind it.** A ship that accelerates to the midpoint and brakes changes its speed by `2 × √(distance × acceleration)` in total. At a tenth of the thrust the journey takes about three times as long and needs about a third of that change in speed, and the propellant a rocket needs falls faster still. How steep the cost curve is in the game is a tuning matter.
 
-**Proposed with D22, not separately decided.** Propellant comes from the icy outer bodies, which gives a real reason to expand outward into the delay. A ship that burns briefly and then coasts would be the cheapest and the darkest way to travel (4.1).
+**Decided (D45). Two goods, one trophy cargo, no money, and two drains.**
 
-**Open.** Which goods exist besides materials and propellant; where each comes from; what a hostile fleet does to a region's flow; how convoys are set up without becoming a chore; and the propellant cost curve.
+- **Materials** come from rock and are spent on settlements, strength and sensors. **Propellant** comes from ice and is spent on industry, on the upkeep of forces and on flight. A third thing, found only far out, is not a stock: it is a named consignment that, delivered by a real convoy, counts towards honours (7.6).
+- **Every point of strength burns propellant every day,** at one rate, in dock or under way, drawn from the pool of the region it is in. A force away from its own pools lives on what it carried or is sent.
+- **A store has a limit and a reserve.** A settlement's store holds at most about two weeks of what its region makes. About one week of it is a reserve that cannot be plundered (7.1). A region spends or ships what lies above its limit by standing policy, so that a full store never needs the owner's hand.
+- **Nothing changes hands except by convoy,** a trader's goods included, and a convoy pays for its flight. Captured cargo is kept.
+- **No journey is free.** Propellant is charged on the whole force, and a journey inside a neighbourhood has a listed cost.
+- **Every home can always run.** Every home has thin ice: enough for the home and a small guard at low burn. What makes one home richer than another lies inside the home settlement, which cannot be taken (D11). A far region feeds the forces stationed there and sends home what earns honours; a home never depends on it.
+
+**Why.** Nothing in the first rules recurred or grew with size: left alone for a fortnight, the first scenario gained three quarters again in materials and half again in propellant, and holding anything cost nothing. In a universe that is never reset (D17) that makes never fighting the best policy, and a newcomer's neighbours richer for ever. Upkeep is the one brake that binds every point of strength whoever owns it, so neither an alliance nor a second account steps round it. A flat rate keeps the choice of D22 intact: fast still costs about three times what slow does.
+
+**What it costs.** A number that falls while the player sleeps. And the drains bound age and not size: a larger empire's stores are larger. What bounds size is that a thin holding stays cheap to take, so no protection is added outside the home beyond those of 7.1 and 7.2.
+
+**Not in the first playable.** A fortnight cannot show a drain. The first playable carries only "no journey is free" and the reserve.
+
+**Set aside: a cost on distance from the seat.** Output that falls with a region's delay to the seat taxes expansion before expansion has a reward, turns the seat into an accounting variable, and falls on the lone ruler while a federation, or a second account with a local seat, escapes it.
+
+**Set aside: rich ice on bodies that can be captured beside a new neighbourhood.** It draws established empires to exactly where newcomers start.
+
+**Proposed with D22, not separately decided.** A ship that burns briefly and then coasts would be the cheapest and the darkest way to travel (4.1).
+
+**Open.** The rate of upkeep and the limits, which are to come out of a model and not out of a head; what a hostile fleet does to a region's flow; how convoys are set up without becoming a chore; the propellant cost curve; and what draws an empire outward.
+
+### 6.2 Fighting
+
+Where forces can meet is decided in 3.2 (D37); what a siege's clock is, in 7.2 (D13).
+
+**Decided (D43). What a siege takes.**
+
+- **Raiders sack; empires capture.** Raiders empty what lies above the reserve (6.1), stop the settlement's output for about a week, and leave. Only an empire captures. A captured settlement keeps its site and about half of what was built.
+- **A completed siege has a stated prize:** the site, the half, and any garrison that did not get away. Sites differ in worth, so a bare site is still worth taking.
+- **Plunder is cargo.** What is taken has to be carried home, and can be raided on the way.
+- **One lever on a siege's length.** The clock of D14 is the only one; no second rule lengthens it.
+- **A siege that nothing can reach is one decision,** not a countdown read at every visit.
+
+**Why.** Every rule so far protected a defender, and none said what an attacker gains. Without a prize the safe strategy is never to extend and never to attack, and nothing then happens to anybody. Capture has to keep about half or conquest never repays its propellant; it must not keep everything, or the estates of those who stop playing pass whole to the neighbours who stayed.
+
+**What it costs.** Any prize large enough to draw an attacker is a loss to the defender, and the yardstick of 7.1 has to hold against it.
+
+**Open.** What happens during a siege and what each side can do; and whether any attack still pays once every protection and both drains are in. The test is one page: the attacker's bill and prize for every target in the first scenario. If no target pays, a protection comes out.
 
 ## 7. The MMO
 
-Mostly open. Still to cover: persistence, other players, newcomers and absence.
+What is decided about loss, the night, other players, persistence, opponents run by the game, winning and absence. The details of play between humans are mostly open. The section keeps its name; the game is designed for one to fifty humans (D34).
 
 ### 7.1 What a player can lose
 
@@ -289,32 +494,59 @@ Mostly open. Still to cover: persistence, other players, newcomers and absence.
 
 Two rules, decided with D11, make a loss the player did not see feel fair:
 
-- **Every loss was a risk the player was shown.** Each settlement displays its warning time and how long help needs to arrive. When help is slower than the warning, the settlement is marked **exposed** before anything happens.
+- **Every loss was a risk the player was shown.** Each settlement displays its response budget (D42) before anything happens: whether it holds without the player, needs the player within so many hours, or cannot be relieved.
 - **Every loss tells its story.** The last transmission always reaches the player: what was seen, which doctrine was applied, and what it saved.
 
-**How it plays.** In week 8 the player founds an outpost 5 light-hours out. The screen marks it "exposed: no sensor cover, help 12 days away", and the player accepts that. On a Tuesday at 02:00 raiders arrive with their drives off. At 07:00 the player reads the last transmission: "Unknown ships at 40,000 km, no drive signature. Doctrine applied. Crew away in the tender. Transmission ends." Three weeks of building are lost. The crew is saved, home is untouched, and the player does not know who did it.
+**How it plays.** In week 8 the player founds an outpost 5 light-hours out. The screen says "cannot be relieved: help 17 days away", and the player accepts that. On a Tuesday at 02:00 ships arrive with their drives off, and the siege clock starts. At 07:00 the player reads: "Unknown ships at 40,000 km, no drive signature. Doctrine applied: holding." An order can still reach the outpost with fourteen hours of its clock left; nothing the player owns can reach it in seventeen days. If they are raiders, the next report is the sack: the stores above the reserve are gone and the outpost is dark for a week. If they are an empire's, the player chooses how it ends, and on Wednesday reads the last transmission: "Stores destroyed. Crew away in the tender. Transmission ends." The crew is saved, home is untouched, and the player may never learn who did it.
 
-**Decided (D12). Yardstick: one bad night costs at most about a week of progress.** This is a tuning target, not a rule of the game: the numbers behind raids, sieges and plunder are set so that it holds.
+**Decided (D42). The response budget; D12 with a unit; and what plunder takes.**
+
+- **The response budget.** Each settlement displays three figures: the shortest warning a dark approach could give (D52), its siege clock (D14), and how long help needs to arrive, counting the time for the report to reach the seat and the order to return. They are reduced to one line: "holds without you", "needs you within 11 hours", or "cannot be relieved: help 17 days". The line is shown for an attacker who is seen coming and for one who is not.
+- **D12, restated.** One attack that could not be answered costs at most about a week of the output of the region it struck, forces included. It is still a tuning target and not a rule of the game, and it is held by structure where it can be.
+- **Plunder.** A completed siege takes half of what the store holds above its reserve (6.1), as cargo (6.2).
+- **A second yardstick, for absence,** whose figure is to be set: two weeks away costs at most about so many weeks.
+
+**Why.** The first measure compared help with the warning that an attacker burning in at 1 g would give. A patient attacker gives about an hour, not days (D52), and a settlement is saved or lost by help against the warning *and* the clock. The display that carries the first fairness rule would have been wrong on the first day. And "a week of progress" had no unit, so the yardstick could be neither met nor missed; with a store that is capped and a reserve that cannot be taken, a completed siege cannot take more than about half a week of a region's output from its stores.
+
+**What it costs.** Nearly every holding far from help will read "cannot be relieved". That is honest, and it is a reason to give extending a reward (6), not to hide the figure.
+
+**Forces.** A squadron lost in one night is worth more than a week of its region's output. The guard inside the walls (D54, 7.2) is what brings forces under the yardstick: a guard that would lose is not destroyed in the night, and its owner decides its fate in the morning.
+
+**Decided (D12), as first worded on 3 December: one bad night costs at most about a week of progress.** Restated above by D42.
 
 **Set aside: everything can be lost.** It gives the highest stakes, but the strong eat the weak and casual players leave after their first bad night.
 
 **Set aside: nothing permanent.** Nobody would quit over a loss, but "outposts can be destroyed" would leave the concept and the fourth X with it.
 
-**Open.** What "home" is exactly and whether it can move, and how it relates to the seat of command (4.3), which travels; what plunder and capture take; how progress is measured against the one-week yardstick; and whether an attacker can stay unidentified, as in the example.
+**Open.** What "home" is exactly and whether it can move, and how it relates to the seat of command (4.3), which travels; whether a repeated plunder of the same settlement needs a longer clock; the figure of the yardstick for absence; and how far an attacker can stay unidentified (inside sensor cover, hardly: D52).
 
 ### 7.2 The night
 
-The goal is that a player never has to act urgently at night (1). Far from the seat the delay achieves it unaided: when the news is five hours old and an order needs five more, being awake changes nothing. Near home it does not, because a neighbour 400,000 km away arrives in 3.5 hours (3.2).
+The goal is that a player never has to act urgently at night (1). Far from the seat the delay achieves part of it unaided: when the news is five hours old and an order needs five more, being awake changes nothing for a fight or a convoy. A siege is still the player's to answer there, because by D13 it outlasts the round trip. Near home the delay achieves nothing, because a neighbour 400,000 km away arrives in 3.5 hours (3.2).
 
 **Decided (D13). Slow sieges.** No settlement can fall in less than 24 hours of assault, and larger ones take days. Ships and convoys can still be lost quickly, and doctrine decides their fate.
 
-**Why.** Every assault lasts a full day, so it always includes the defender's waking hours, whatever their time zone. It needs no artificial rule, because a dug-in settlement is hard to take. And a siege that lasts pulls allies and relief fleets into the fight.
+**Why.** Every assault lasts a full day, so it always includes the defender's waking hours, whatever their time zone. It is an invented rule that is easy to believe, because a dug-in settlement is hard to take. And a siege that lasts pulls allies and relief fleets into the fight.
 
-**What it costs.** There are no lightning strikes on settlements, and an attacker has to hold position for a day or more, exposed to relief forces.
+**What it costs.** There are no lightning strikes on settlements, and an attacker has to hold position for a day or more, exposed to relief forces. Relief at 1 g covers 0.12 AU inside a 24-hour clock and 1.1 AU inside 72 hours, so an outpost can be relieved only from its own neighbourhood; that keeps power local, and it means that for most of the map the waking hours hold no way to save a settlement. And the clock protects walls, not forces: a fleet at double strength arriving in the night would destroy a standing guard and start every clock in the region; D54, below, answers that.
 
-**How it plays.** The player goes to sleep at 23:00. At 02:00 a neighbour lights their drives, and the player's sensors see it at once. At 05:30 the fleet arrives; doctrine holds the guard and docks the freighters, and the siege clock starts. At 07:00 the player wakes to "Outpost under assault since 05:30. It cannot fall before 05:30 tomorrow." The home squadron is 3.5 hours away, so relief can arrive before noon. The night cost nothing that being awake would have prevented.
+**How it plays.** The player goes to sleep at 23:00. At 02:00 a neighbour lights their drives, and the player's sensors see it at once. At 05:30 the fleet arrives; doctrine holds the guard and docks the freighters, and the siege clock starts. At 07:00 the player wakes to "Outpost under assault since 05:30. It cannot fall before 05:30 tomorrow." The home squadron is 3.5 hours away, so relief can arrive before noon. For the outpost, the night cost nothing that being awake would have prevented.
 
 **Decided (D14). Starting values.** 24 hours for the smallest outpost; several days for a developed settlement. Both are provisional until a prototype has tested them.
+
+**Decided (D54). The guard inside the walls.** A guard that would hold the field still prevents the siege. A guard that would not is taken inside instead of being destroyed. It is lost with the settlement or, at a home, when the home is plundered. Before that it may sally, without the advantage of being dug in, or leave.
+
+**Why.** Awake at the moment a neighbour's drives light, a player could move a guard out of the way for almost nothing; asleep, a guard that stood against double its strength was gone by morning, and it is worth more than the week of D12. This is D13's own argument taken one step further: it does not make the guard safe, it moves the guard's fate into the defender's waking hours. And of the two candidates it is the kinder to the attacker: a guard that withdraws escapes whole, while a guard inside is part of the prize unless its owner acts.
+
+**What it costs.** One more rule on the defender's side, in a design where the rules already favour the defender, and defenders may sit in port. Hence the limits of 6.2: one lever on a siege's length, and no further protection outside the home.
+
+**How it plays.** The player goes to sleep at 23:00. At 23:10 a neighbour lights the drives of a fleet twice the size of the home squadron. At 02:40 it arrives; the squadron is taken inside, and the siege clock starts. At 07:00 the player reads: "Home squadron inside the walls since 02:40. Outpost cannot fall before 02:40 tomorrow." The morning holds three choices: sally and fight without the walls, slip the squadron away to fight another day, or wait for an ally. Nothing was lost in the night; what is lost by tomorrow is the player's doing.
+
+**Provisional** until the scripted night of MvpPlan S4.11 has been run under this rule and under the alternative; the plan keeps both behind one tuning value. If what is lost for good still differs by more than a tenth of a week's output between a ruler who visits four times a day and one who never leaves, the decision is reopened.
+
+**Set aside: withdraw.** A guard that would not hold the field leaves whole for the region's nearest other settlement. It needs no new rule, but every clock then starts unopposed, the fleet is never at stake, and a lone settlement's guard has nowhere to go.
+
+Held in reserve: slow battles, in which every engagement lasts half a day or a day. It is one rule for forces everywhere, and it adds clocks to watch.
 
 **Proposed, not decided: quiet hours.** The game holds its alerts until the player's morning.
 
@@ -322,7 +554,7 @@ The goal is that a player never has to act urgently at night (1). Far from the s
 
 **Set aside: no extra rule.** Doctrine and bounded loss alone would leave the night raid as the best raid, and players would set alarms.
 
-**Open.** What happens during a siege and what each side can do; how its length grows with the size of the settlement; after how long a home is plundered; what relief does to the siege clock; and quiet hours.
+**Open.** What happens during a siege and what each side can do; how its length grows with the size of the settlement; after how long a home is plundered; and quiet hours. A siege clock restarts when the besieger leaves or is driven off (D41).
 
 ### 7.3 Talk outside the game, and second accounts
 
@@ -332,7 +564,7 @@ Two allies in a voice chat are a faster-than-light radio, and a second account p
 
 **Why.** It is an honest rule that can actually be enforced. And it makes a local ally the natural cure for lag, which gives the MMO its social heart: a large empire needs friends who live where it cannot reach in time.
 
-**What it trades away.** This trades against the first design goal as it was first written: between humans, news is instant. Only forces stay bound, and the goal is restated to say so (1).
+**What it trades away.** This trades against the first test of section 1 as it was first written: between humans, news is instant. Only forces stay bound, and the test is worded to say so (1). For allied players the delay therefore binds command and not knowledge: a group that shares a channel sees a live picture where a lone ruler sees an old one, and an alliance of compact empires never needs a governor. That is accepted, and nothing that is meant to be fair is built on the age of information.
 
 **How it plays.** An ally lives near the player's far region, 5 light-hours from the player's seat. At 02:00 the ally sees raiders heading for the player's mine and sends a message at once. Even if the player is awake, an order sent at 02:05 arrives at 07:05; the raiders arrive at 02:30, and doctrine has already acted. The early news bought nothing. What changes the outcome is the ally sending their own squadron at 02:05, which arrives at 05:35.
 
@@ -342,22 +574,28 @@ Two allies in a voice chat are a faster-than-light radio, and a second account p
 
 **Decided (D16). Second accounts are forbidden by rule and made weak by design.** The rule is one account per person per universe. A hobby project cannot police that, so the design carries the weight:
 
-- A newcomer does not choose where they start, so nobody can place an account beside a rival.
-- A home sees only its near surroundings.
+- A newcomer does not choose where they start (D46). People who register together start together, and that is welcome.
+- Nothing changes hands except by convoy (D45), so feeding one account from another is slow, visible and open to raiding.
+- A captured settlement keeps about half of what was built (D43), so losing one's outposts to a friend on purpose is a poor trade.
+- Every point of strength pays its upkeep whoever owns it (D45), and honours grant nothing (D48).
 
-This matters because "home endures" (D11) would otherwise turn a second account into a spy post that can never be removed.
+This matters because "home endures" (D11) would otherwise turn a second account into a post that can never be removed. It is still a sensor post: how far a home sees is open.
 
-**Open.** What the game offers allies, such as shared sensor pictures, and at what speed; the form of in-game chat; how treaties and trades travel; how far a home sees; how start locations are assigned; and transfers of goods between accounts (with resources, open question 11).
+**Proposed, not decided: a treaty is one shared record** between two empires of one neighbourhood, by which each side's reserve may relieve the other's settlements there (D41). An attack in sight overrides it. It gives an honest player what a second account would. It is not decided because one objection from the review stands unanswered: any promise that distant forces go on honouring until the news reaches them is a window for a betrayal timed to the minute.
+
+**Open.** What else the game offers allies, and at what speed; the form of in-game chat; how treaties and trades travel; and how far a home sees: either the largest sensor's reach is held under the distance between neighbourhoods, or an established empire watches a new neighbourhood, forty minutes late.
 
 ### 7.4 Persistence and population
 
 **Decided (D17). One persistent universe that grows.** The universe never resets. Newcomers arrive in groups in a fresh **neighbourhood**: a cluster of bodies light-seconds apart, such as the moons of a giant planet. Neighbourhoods lie light-minutes apart and days of flight from each other.
 
-**Why.** Distance protects newcomers with no walls and no special rule, and everyone in a group starts level, with neighbours to talk to. The slow far-frontier game, which takes months to reach, can actually happen. Only this game can do it, because here distance really isolates.
+**Why.** Distance gives a new neighbourhood days of warning and makes it dear to hold from afar, and newcomers start among neighbours to talk to. The slow far-frontier game, which takes months to reach, can actually happen. Only this game can do it, because here distance is real.
+
+**What distance does not do.** It is a warning and not a wall: flight time grows with the square root of distance, so a neighbourhood four times as far is only twice as long a flight, and the newest of hundreds would still be under three weeks from the oldest. What protects a newcomer is what can be taken from them (7.1), not where they are.
 
 **What it costs.** There is no clean ending, so winning needs another meaning (open question 12). Balance mistakes stay in the world. Inactive empires need a rule.
 
-**How it plays.** In month 0 the universe opens with one neighbourhood. In month 2 it is full, and a second opens 40 light-minutes away, about 6 days by ship. A newcomer there in month 3 has neighbours who all started within weeks. The veterans can raid after a week's flight, but they cannot remove the newcomer (D11), cannot take anything in under 24 hours (D13), and would rule from 40 minutes away.
+**How it plays.** In month 0 the universe opens with one neighbourhood: the first human, and four to six empires run by the game. While it is the open neighbourhood, every newcomer starts there. At the end of the first age a second opens 40 light-minutes away, about 6 days by ship, whether or not anyone has arrived, and becomes the open one. An established empire can reach it after a week's flight. It cannot remove a newcomer (D11), cannot take anything in under 24 hours (D13), cannot plunder a store's reserve (D42), and pays more propellant for the crossing than a young home's store returns.
 
 **Absence.** An empire whose owner is away runs on its doctrine and its governors (5.1, 5.3). The details are open.
 
@@ -369,9 +607,31 @@ This matters because "home endures" (D11) would otherwise turn a second account 
 
 **Decided (D18). The universe works with a single human player and scales up from there.** The floor first proposed was 20 players; the owner set it lower, because at the beginning there may be one. **AI-run empires fill the places that humans do not.**
 
-**What follows.** The game has to be fun for one human among AI empires. That is also good news for building it: the first playable needs no other humans. The cost is that the AI ruler becomes real work and carries the early experience. D7 set aside commanders who act on their own judgement as the hardest thing here to build, and AI empires must not bring that back through another door.
+**What follows.** The game has to be fun for one human among AI empires. That is also good news for building it: the first playable needs no other humans. The cost is that the AI ruler becomes real work and carries the early experience. D7 set aside commanders who act on their own judgement as the hardest thing here to build, and AI empires must not bring that back through another door; D47 (7.5) stages them accordingly.
 
-**Open.** How many places a neighbourhood has (20 is the figure used so far, not decided), and what happens to an empire whose owner never returns.
+**Decided (D34). The game is designed for one to fifty humans, alone first.** One to three neighbourhoods; five hundred humans is a stretch and five thousand is out of scope. The fewest the game must be fun for is one. One human among empires run by the game is the ordinary state of every neighbourhood, not only the first: the people who start together do not all stay, so D18 is not the way into D17 but what D17 becomes.
+
+**Why.** There is one developer, no server is decided, and the first decisions about other players (D15, D16, D17, D25) were tuned to hundreds of rulers and about ten arrivals a month, while D18 and the first playable are tuned to one. Nothing was designed for two to fifty, where the game will be for a long time. Every rule about other players is now judged at the population the game will have.
+
+**What it costs.** A smaller promise than "MMO". The word stays in the glossary and leaves the first line.
+
+**Decided (D46). Where a newcomer starts, how the world grows, and what the first universe is.**
+
+- **One neighbourhood is open at a time, and it takes every newcomer.** Company comes before a level start: at a few arrivals a month a neighbourhood kept for those who arrive together would hold one person.
+- **An account that reaches no milestone lapses after two weeks away,** and its place is freed.
+- **A neighbourhood holds four to six empires run by the game,** not one for every empty place; the rest is room to expand.
+- **The world grows on the clock as well as the count.** Each age (7.6) opens the next neighbourhood whether or not humans arrived, so a lone ruler always has a farther frontier.
+- **The first public universe is a test universe.** It says so, states the least time it will run, and carries its chronicle forward. "During development" below already allows it; nothing about D17 is reopened.
+
+**Why.** The first examples disagreed about where a newcomer starts: in a fresh neighbourhood (D17), beside a four-month veteran (7.5), or in a place freed by conquest (7.7). With one human, a rule that opens neighbourhoods by population opens none. And nobody can tune a world that is never wiped without having run one to its end.
+
+**What it costs.** The level start, at low population. And a universe that players know will end may hold them less.
+
+**Set aside: only the newest neighbourhood, never refilled.** It gives a level start at scale and an empty one at the rate people will actually arrive.
+
+**Set aside: new neighbourhoods far out,** at 20 to 30 AU, to shelter newcomers. Four to six times the distance buys only two to two-and-a-half times the flight, and it doubles a newcomer's thinnest weeks.
+
+**Open.** How many places a neighbourhood has (20 is the figure used so far, not decided); who hosts the universe, and for how many; and what happens to an empire whose owner never returns.
 
 ### 7.5 AI empires
 
@@ -381,26 +641,38 @@ This matters because "home endures" (D11) would otherwise turn a second account 
 
 **What it costs.** The AI ruler still has to plan expansion and war, which is real work.
 
-**Built in stages.** Raiders and traders come first, because they are all the first playable needs. Full AI empires come after.
+**Built in stages (D47).** See below.
 
 **Decided (D20). Two rules for AI empires.**
 
 - **Always labelled.** An AI empire is never passed off as a human.
-- **AI homes can fall.** Unlike a human home (D11), an AI home can be conquered for good. That gives players real victories, and it clears places as humans arrive.
+- **AI homes can fall.** Unlike a human home (D11), an AI home can be conquered for good. That gives players real victories, and it clears places as humans arrive. A trader is not an empire and has no home to conquer (D47).
 
-**How it plays, for a lone player.** On day 1 the neighbourhood holds the player's outpost and four labelled AI empires: a trader, two settlers and a raider. In week 2 the trader offers metals, and the raider probes the player's exposed mine, where doctrine answers. In month 2 the player besieges the raider's home; after three days it falls, the first conquest. In month 4 a second human joins and takes a free place in the neighbourhood.
+**Decided (D47). Opponents run by the game are built in three stages, on one autopilot.**
+
+1. **Raiders with bases, and traders.** A raider base can be found and struck, and another is seeded farther out when it falls. Raiders enter through the sensor model from outside cover, and launch operations (5.2) by a seeded rule, one at a time, from what their own base can see. Traders belong to the world and cannot be conquered: they are the supplier of last resort, and the ceiling on any price.
+2. **Settlers.** They run on the autopilot of 5.3, the same machinery as a governor and an absent player's empire. They grow, defend, and offer fixed services.
+3. **Rulers that plan war.** Not before the first two have been played alone for a month.
+
+"Same rules, always labelled, never cheats" (D19, D20) stand at every stage: a raider reads the view of its own base and never the truth (D39).
+
+**Why.** A temperament that picks from a catalogue of reactions can only react, so it has nothing to start; and one probing ship reads it for good. A ruler that plans war under fog is the commander with judgement that D7 set aside, at the scale of an empire. One autopilot used three ways is built once and tested once, and D9 needs it in any case.
+
+**What it costs.** For now the game-run neighbours do not wage planned war. And one autopilot is one policy to learn: it has to be safe by being right, not by being secret, which is why its defaults are the best replies (5.1).
+
+**How it plays, for a lone player.** On day 1 the neighbourhood holds the player's outpost and labelled neighbours: a trader, settler empires, and raiders whose base is somewhere out of sight. In week 2 the trader offers metals, and raiders probe a mine that cannot be relieved, where doctrine answers. In month 2 the player finds the raiders' base and sends an operation against it; after three days of siege it falls, the first conquest, and a new base is seeded farther out. At the end of the age a second neighbourhood opens, held by settlers. In month 4 a second human joins the open neighbourhood.
 
 **Set aside: environment only**, with raiders and traders spawned by the game and no rival empires. It is cheap, but it gives a lone player nobody to fear, negotiate with or conquer.
 
 **Set aside, for good: an AI that cheats** by seeing everything and acting instantly. An opponent that the delay does not bind breaks the one rule the game is built on.
 
-**Open.** The temperaments and how many AI empires share a neighbourhood; how an AI ruler plans expansion and war; what treaties and trades an AI offers; and what becomes of a conquered AI empire's settlements.
+**Open.** The temperaments; how an AI ruler plans expansion and war, at the third stage; and what fixed services a settler offers. A conquered AI empire's settlements are captured like any other (D43).
 
 ### 7.6 Winning
 
 A persistent universe (D17) in which home endures (D11) has no classic 4X ending. Something has to stand in its place, or a player asks "what am I doing here?" after a few weeks, and a lone player among AI empires asks it sooner.
 
-**Decided (D25). Ages and honours, and a ladder of personal milestones.** The universe is never wiped, but time is divided into **ages**. At the end of each age, honours are awarded in several different categories, such as farthest reach, richest trade, greatest explorer and fastest rise, and they are entered in a permanent **chronicle**. For the first weeks a ladder of personal milestones (first region, first expedition, first conquest) carries a player until there are rivals to compete with.
+**Decided (D25). Ages and honours, and a ladder of personal milestones.** The universe is never wiped, but time is divided into **ages**. At the end of each age, honours are awarded in several different categories, such as richest trade, greatest explorer and fastest rise, and they are entered in a permanent **chronicle**. For the first weeks a ladder of personal milestones (first region, first expedition, first conquest) carries a player until there are rivals to compete with.
 
 **Why.** It gives a regular finish line with no reset, and several ways to win, so a newcomer or a trader can take an honour.
 
@@ -410,19 +682,30 @@ A persistent universe (D17) in which home endures (D11) has no classic 4X ending
 
 **Set aside: a standing ranking** by size, wealth or power. It rewards exactly the sprawl the delay is meant to punish, and a newcomer can never reach the top.
 
+**Decided (D48). Honours measure what was done, and grant nothing.**
+
+- An honour counts what was done within the age, never what is held. "Farthest reach", one of the first examples, rewarded exactly the sprawl a standing ranking was set aside for, and could be won by one ship on a low burn outward for the whole age.
+- Honours are awarded in each neighbourhood as well as across the universe, so that there is a finish line at any population. For a lone ruler the chronicle's past ages are the rival.
+- An honour grants nothing. It is then not worth feeding a second account to win.
+- The chronicle records named operations (5.2) with their dates, and every last transmission.
+
 **Later, not decided: great works.** For example, the first alliance to launch a colony ship to a second sun opens that sun for everyone, so that winning grows the universe (3.1).
 
-**Open.** How long an age lasts; the honour categories; the milestones; and what the chronicle records.
+**Open.** How long an age lasts (longer than the longest operation); the honour categories; the milestones; and whether a ruler declares ambitions at the start of an age.
 
 ### 7.7 Inactivity
 
 **Decided (D26).** An empire whose owner is away passes through three stages:
 
-- **A short absence.** The empire runs on its doctrine and its governors.
-- **After 4 weeks away** it is marked dormant. It keeps running, and its home stays protected.
+- **A short absence.** The empire runs on its doctrine and its governors: the autopilot of 5.3, standing relief (D41), a guard that cannot simply be destroyed in the night (D54), and a reserve that cannot be plundered (D42).
+- **After 4 weeks away** it is marked dormant, to its owner only (D48). It keeps running, and its home stays protected.
 - **After 6 months away** it becomes an AI empire (7.5). It loses the protection of its home and can be conquered, which frees the place. A returning player starts again in a fresh place and keeps their chronicle and their doctrine.
 
-Both periods are starting values.
+Both periods are starting values. An account that never reached a milestone lapses much sooner (D46).
+
+**Decided (D48). Dormancy is never shown to others, and news coarsens with age.** A mark that others can see is a target mark. And a player back from a fortnight reads a page and not a backlog: old news is summarised by age as D9 summarises it by distance.
+
+**Set aside: an absence stance that a player enters by not visiting,** in which output stops and stores go to a vault. A ruler who saw a fleet two days out would simply stay away.
 
 ## 8. Tuning values
 
@@ -430,13 +713,23 @@ Both periods are starting values.
 |---|---|---|
 | Game time against real time | 1 : 1 | Decided (D1) |
 | Speed of light | the real one, 299,792 km/s | Decided (D1) |
-| Greatest warship thrust | 1 g (9.81 m/s²) | Decided (D2, D22); not yet tested in a prototype |
+| Greatest warship thrust | 1 g (9.81 m/s²) | Decided (D2, D22); not yet tested in a prototype, and compared against other settings before the layout is fixed (D38) |
+| Delay scale (light-time per unit of distance, against the real value) | 1 | Decided (D38) as a named tuning value; the first playable is also played at other settings and with the delay off |
 | Length of a normal visit | 5–10 minutes, a few times a day | Decided (D10) as a design target |
-| The most one bad night may cost | about a week of progress | Decided (D12) as a yardstick |
+| The most one unanswerable attack may cost | about a week of the struck region's output, forces included | Decided (D12, restated by D42) as a yardstick; forces come under it through D54 |
+| The most two weeks away may cost | to be set | Open (D42) |
+| A store's limit and its reserve | about two weeks and one week of the region's output | Decided (D45) as starting values |
+| Plunder at the end of a siege | half of what lies above the reserve | Decided (D42) as a starting value |
+| What a captured settlement keeps | its site and about half of what was built | Decided (D43) as a starting value |
+| Upkeep per point of strength per day | to come out of a model | Open (D45) |
+| The odds a force will accept | evens, 1.5 to 1, 2 to 1 or any odds, per region | Decided (D55) as starting values |
 | Shortest siege, smallest outpost | 24 hours | Decided (D14) as a starting value |
 | Siege of a developed settlement | several days | Decided (D14) as a starting value |
 | Smallest population the game must work with | one human, with AI empires | Decided (D18) |
+| Population the game is designed for | 1 to 50 humans | Decided (D34) |
 | Places in a neighbourhood | about 20 | Used in examples; not decided |
+| Empires run by the game in a neighbourhood | 4 to 6 | Decided (D46) as a starting value |
+| Absence before an account with no milestone lapses | 2 weeks | Decided (D46) as a starting value |
 | Absence before an empire is dormant | 4 weeks | Decided (D26) as a starting value |
 | Absence before an empire becomes an AI empire | 6 months | Decided (D26) as a starting value |
 
@@ -444,21 +737,38 @@ Both periods are starting values.
 
 **Decided (D30). The first playable is an MVP; the paper playtest and the text-only prototype are skipped.** This replaces D29. The MVP is the smallest build of the real game, drawn and playable by touch, that one person can play for two weeks in real time. Five choices for it were decided by the owner (D31): the game starts in month 3 with the empire built; the seat can move but cannot be lost; text is drawn from a DirectWrite atlas; the owner is the only player; and touch is tested on a Snapdragon X-class tablet.
 
-**Decided (D32). The MVP is built to [MvpPlan.md](MvpPlan.md)**, an implementation plan in seven stages. It carries over the scenario and the first catalogue of five situations, which were written for the paper playtest. It also fills one gap in 5.1 with a default the playtest is to confirm: when a situation comes to the player and when the local commander applies doctrine (the "act-by" rule, MvpPlan 2.10).
+**Decided (D32). The MVP is built to [MvpPlan.md](MvpPlan.md)**, an implementation plan in stages, revised on 4 December 2026 under D36 and D53. It carries over the scenario and the first catalogue of five situations, which were written for the paper playtest. It also fills one gap in 5.1 with a default the playtest is to confirm: when a situation comes to the player and when the local commander applies doctrine (the "act-by" rule, MvpPlan 3.11).
 
-**Set aside (D30): paper, then text first, then map first** (D29). The owner chose to go straight to the MVP.
+**Decided (D53). The first playable is built directly as the MVP application; there is no paper stage and no console stage.** This replaces the first two steps of D35, which had put a paper sitting and a console version of the loop ahead of anything drawn. The owner wants the first thing played to be the game itself, drawn and under the finger, because how it looks and feels is part of what is being tested.
 
-**Risk noted in review.** The question of whether the loop is fun (risk 1) is now answered only after an engine draws a map, text and panels, not after a few hours on paper. If the answer is no, more has been built by then. The MVP's build order puts the playable loop ahead of a polished map to shorten that wait.
+What stands from D35:
+
+- **Lists before the map, inside the MVP** (D49). The loop is first played on four screens of lists; the map of beliefs and the timeline are built next, and before the playtest, so that the playtest judges the whole look.
+- **Every stage that ends in play has its question and its criteria written beforehand:** what counts as a pass, and what as a reason to change course.
+- **The rules are held by tests before they are played.** Every response has to be the best answer somewhere; the same generated fortnights are run at several delay scales and the decisions that differ are counted (D38); the same night is run for rulers who visit rarely, often and always, under each candidate rule for the guard (7.2).
+
+**Why.** A report that reads well as text on a console says little about whether it reads well on a tablet, and the look of the thing is a reason to build it at all.
+
+**Risk noted in review.** The question of whether the loop is fun (risk 1) is again answered only after an engine draws text and lists, as under D30. The review had recommended an evening on paper first, because it costs nothing and finds the rules that conflict while they are cheap to change; the catalogue now goes into code unplayed, written to the review's arithmetic and not to anyone's experience of it. Two things that depended on the console go with it: players who take part by chat without installing anything, and a week with two seats played by file. And the first session (D50) cannot be tested by a build that starts in month 3.
+
+**Decided (D36). The playtest's choices, amended.** D31 stands except in two things. The owner is not the only player: at least one other person plays the build, and people who did not build it read its screens; a build's author is a fair test of when to stop and not of whether to go on. And the scenario gains something to want and something far away to act on: an aim (a raider base to find and strike), one founding, a reinforcement already in flight to the far region, a ruler who starts aboard the court ship, and raid plans of which at least one is written to break the rules. The owner visits when he wants to, not to a schedule.
+
+**Set aside (D30, and again by D53): paper, then text first, then map first** (D29). The owner chose to go straight to the MVP. D35 reinstated a paper sitting and a text-first stage for a day; D53 set them aside again.
 
 Risks, the most dangerous first, each with the cheapest test that would retire it. The list is the design partner's:
 
-1. **Commanding by report and doctrine may not be fun.** The whole game is the loop "read a report, decide or set a standing answer, wait, read the outcome". If that feels helpless or dull, nothing else matters. Test: play the loop in the MVP.
-2. **The pace may not hold a player.** Nobody knows yet whether a player returns three times a day for weeks. Test: play the MVP in real time for two weeks, with a speed-up switch that exists for testing only, and a log of every visit.
-3. **The catalogue of situations and responses may be shallow.** Test: five situations with three responses each in the MVP, with a log of which responses are chosen and which never are.
-4. **Old and uncertain information may be unreadable on a touch screen.** Test: the MVP's map of beliefs, played on an ARM64 tablet; the far region of its scenario is the far-frontier case of 4.2.
-5. **A simple AI ruler may not be a believable neighbour.** Test: scripted raiders and one trader in the MVP, before any full AI empire.
-6. **Working out what every seat knows may be too slow on the server.** Test: a simulation with many ships and many seats, measured.
-7. **The whole may be too much for one developer.** Answer: build in stages, each one playable.
+1. **Commanding by report and doctrine may not be fun.** The game's reply half is the loop "read a report, decide or set a standing answer, wait, read the outcome". If that feels helpless or dull, nothing else matters. Test: the loop on the MVP's list screens, first with time sped up and then in real time.
+2. **The pace may not hold a player.** Nobody knows yet whether a player returns a few times a day for weeks. Test: a week in real time, twice, on the MVP, by the owner and at least one person who did not build it, with a log of every visit and no instruction about how often to come.
+3. **The catalogue of situations and responses may be shallow.** Test: every response worked through against the fight rules by a test; a thousand generated fortnights, logging which responses are best and which never are; then the playtest's own log of what was chosen.
+4. **Old and uncertain information may be unreadable on a touch screen.** Test: three people who did not build it read the far-frontier screen and the map of beliefs on an ARM64 tablet.
+5. **Opponents run by the game may not be believable neighbours.** Test: a month alone among seeded raiders and autopilot settlers. The first playable cannot test this; it has scripted raiders only.
+6. **Working out what every place knows may be too slow.** Test: a headless neighbourhood of twenty empires, measured, as soon as sensors exist.
+7. **The whole may be too much for one developer.** Answer: build in stages, each one ending on a question about play.
+8. **The game may be an inbox.** Test: the share of actions a player starts unprompted. Under one in five, it is.
+9. **The delay may decide nothing where players are.** Test: the same play with the delay switched off, and at a larger scale; count the decisions that differ (D38).
+10. **Presence may still pay.** Test: the same night for a ruler who visits four times a day, one who checks every half hour and one who never leaves; compare what was lost for good.
+11. **A universe that is never wiped may not be tunable.** Test: a headless run of two years, a veteran against a newcomer, with and without the drains of D45.
+12. **One human among empires run by the game may run out of world.** Test: the month alone of risk 5.
 
 ## 10. Consequences for the code
 
@@ -468,28 +778,36 @@ Candidates only, for the owner to act on. Nothing here is a rule until it is wri
 - **From D5:** a player has exactly one point of observation. Everything a client is sent has to be worked out on the server from what could have reached that point by that time; the client is never sent the true state of anything else, because a client that holds the truth can be made to show it.
 - **From D15:** every deed (an order, a report, a doctrine change, a treaty, a trade) is delivered by the server at light speed. Chat between players is the one channel that is not.
 - **From D19:** an AI ruler is given exactly the knowledge a client at its seat would be given, by the same path. It has no access to the true state.
+- **From D39:** there are three tiers of knowledge, not two: the truth; what a place knows (a settlement, a region, a force); and what the seat knows. A commander, a doctrine rule, a raider and an AI read the view of their own place and never the truth. Views are indexed by seat, so that a second seat is a matter of data.
+- **From D27 and D49:** a track is a record that changes when a contact appears, disappears or changes its burn, not a stream of sightings; and every bound a screen shows is worked out by one stated rule on the simulation's side of the boundary.
+- **From D37:** flight inside a bound group is worked out in that group's frame.
+- **From D38:** the delay scale is one named value that every delay passes through.
 
 ## 11. Open questions
 
 In the order the decisions depend on each other.
 
-1. **The system's layout.** What the invented system looks like, built from neighbourhoods (D17). (3.3)
-2. **The seat: details.** The length of the succession gap, the case of no named successor, capture, and the exposure of a travelling seat. (4.3)
-3. **Doctrine: details.** The catalogue of situations and responses, how a standing answer is scoped, thresholds, the default when no doctrine applies, and missions a force carries out on its own. (5.1)
-4. **Regions: details.** How regions form and change, development policies, where summaries begin, and what a governor may ask. (5.3)
-5. **Loss: details.** What "home" is and whether it can move, what plunder and capture take, how progress is measured against the one-week yardstick, and whether an attacker can stay unidentified. (7.1)
-6. **Sieges: details.** What happens during a siege, how its length grows with size, plunder of a home, relief, and quiet hours. (7.2)
-7. **Alliances and talk: details.** What the game offers allies, the form of in-game chat, how treaties and trades travel, how far a home sees, and how start locations are assigned. (7.3)
-8. **The map of beliefs.** How the screen shows what is known, how old it is and how uncertain, near home and on the far frontier. (4.2)
+1. **The system's layout.** What the invented system looks like, built from neighbourhoods that are bound groups (D17, D37), with thin ice at every home (D45). It waits on question 18. (3.3)
+2. **The seat: details.** The case of no named successor, capture, and the exposure of a travelling seat. The length of the gap is settled (D44). (4.3)
+3. **Doctrine: details.** The catalogue beyond the first, how a standing answer is scoped beyond a region and an operation, and the default when no doctrine applies. The form of a conditional answer and when relief leaves are settled, provisionally (D55, D56). (5.1)
+4. **Regions: details.** Whether a region may span more than one bound group, development policies, where summaries begin, and what a governor may ask. (5.3)
+5. **Loss: details.** What "home" is and whether it can move, whether a repeated plunder needs a longer clock, the yardstick for absence, and how far an attacker can stay unidentified. What plunder and capture take is settled (D42, D43). (7.1)
+6. **Sieges: details.** What happens during a siege, how its length grows with size, plunder of a home, and quiet hours. The guard at night is settled, provisionally (D54). (7.2)
+7. **Alliances and talk: details.** What the game offers allies, the form of in-game chat, how treaties and trades travel, and how far a home sees. Where a newcomer starts is settled (D46). (7.3)
+8. **The map of beliefs.** How the map, when it comes, draws the four states of a track (D49), near home and on the far frontier. (4.2)
 9. **Detection: details.** The distance for each level of brightness, identification, the visibility of settlements, and sensors as things a player builds. (4.1)
-10. **Ship classes.** How thrust varies around the 1 g standard. (3.2)
-11. **Economy: details.** Which goods exist and where each comes from, what a hostile fleet does to a region's flow, how convoys are set up, and the propellant cost curve. (6.1)
-12. **Ages and honours: details.** The length of an age, the honour categories, the milestones, and what the chronicle records. (7.6)
-13. **First day: details.** What there is to do at the outpost itself, the first building times, and what counts as an opportunity. (2.2, 2.3)
-14. **A test for adding physics later.** Proposed and not decided. (3.4)
+10. **Ship classes.** How thrust varies around the 1 g standard; a faster class needs a ceiling on speed. (3.2)
+11. **Economy: details.** The rate of upkeep and the limits, what a hostile fleet does to a region's flow, how convoys are set up, and the propellant cost curve. The goods and the drains are settled (D45). (6.1)
+12. **Ages and honours: details.** The length of an age, the honour categories, the milestones, and declared ambitions. (7.6)
+13. **First day: details.** What there is to do at the outpost itself, the first building times, and what counts as an opportunity. The first session's contract is settled, provisionally (D50). (2.2, 2.3)
+14. **Exploring and expanding.** What an empire gains from extending itself, and so what draws it outward. (6)
 15. **Beyond one system.** Whether and how the universe grows later. (3.1)
-16. **Design goals.** Whether the two goals stay the tests for later decisions, now that nothing is fixed. (1)
-17. **AI empires: details.** Temperaments, numbers, how an AI ruler plans, what it offers, and what becomes of a conquered one. (7.5)
+16. **Launch windows.** Whether the changing distance between moons returns as a decision. (3.4)
+17. **AI empires: details.** Temperaments, how an AI ruler plans at the third stage, and what a settler offers. (7.5)
+18. **Layout or thrust.** How the delay is brought forward, chosen on the comparison of D38. (3.2)
+19. **Whether any attack still pays** once every protection and both drains are in. (6.2)
+20. **Who hosts the universe, and for how many.** (7.4)
+21. **Treaties.** Whether a treaty is one shared record between two empires of one neighbourhood. Proposed and not decided. (7.3)
 
 ## 12. Decision log
 
@@ -506,14 +824,14 @@ In the order the decisions depend on each other.
 | D9 | 2026-12-03 | A large empire is ruled through regions with governors; far regions report in summaries. |
 | D10 | 2026-12-03 | A normal visit takes 5–10 minutes, a few times a day, at any empire size. |
 | D11 | 2026-12-03 | The frontier is at risk and home endures; every loss was a shown risk and tells its story. |
-| D12 | 2026-12-03 | Yardstick: one bad night costs at most about a week of progress. |
+| D12 | 2026-12-03 | Yardstick: one bad night costs at most about a week of progress. Restated by D42. |
 | D13 | 2026-12-03 | Slow sieges: no settlement falls in less than 24 hours of assault. |
 | D14 | 2026-12-03 | Siege starting values: 24 hours for the smallest outpost, several days for a developed settlement. |
 | D15 | 2026-12-03 | Words are instant; deeds obey light. Players talk freely; everything in the world travels at light speed. |
-| D16 | 2026-12-03 | Second accounts are forbidden by rule and made weak by design. |
+| D16 | 2026-12-03 | Second accounts are forbidden by rule and made weak by design. The design defences are restated with D46. |
 | D17 | 2026-12-03 | One persistent universe that grows; newcomers arrive in groups in fresh neighbourhoods. |
 | D18 | 2026-12-03 | The universe works with a single human player; AI-run empires fill the remaining places. |
-| D19 | 2026-12-03 | AI empires play by the same rules as players, built in stages: raiders and traders first. |
+| D19 | 2026-12-03 | AI empires play by the same rules as players, built in stages: raiders and traders first. The stages are set by D47. |
 | D20 | 2026-12-03 | AI empires are always labelled, and an AI home can be conquered for good. |
 | D21 | 2026-12-03 | One resource pool per region; real convoys between regions. |
 | D22 | 2026-12-03 | Speed costs propellant; 1 g is the most a warship can do. |
@@ -524,22 +842,54 @@ In the order the decisions depend on each other.
 | D27 | 2026-12-03 | Detection by brightness: hard burn seen from far, low burn from a middle distance, coasting only up close. |
 | D28 | 2026-12-03 | Physics left out: gravity on ships, the third dimension, relativity, bodies blocking signals, lost messages. |
 | D29 | 2026-12-03 | Three playables in order: paper, text first, map first. Replaced by D30. |
-| D30 | 2026-12-03 | Skip the paper playtest and the text-only prototype; the first playable is an MVP. |
-| D31 | 2026-12-03 | MVP choices: start in month 3, a seat that moves but cannot be lost, DirectWrite atlas text, the owner as the only player, touch tested on a Snapdragon X tablet. |
-| D32 | 2026-12-03 | The MVP is built to the implementation plan in `MvpPlan.md`. |
+| D30 | 2026-12-03 | Skip the paper playtest and the text-only prototype; the first playable is an MVP. Amended by D35, and confirmed by D53. |
+| D31 | 2026-12-03 | MVP choices: start in month 3, a seat that moves but cannot be lost, DirectWrite atlas text, the owner as the only player, touch tested on a Snapdragon X tablet. Amended by D36. |
+| D32 | 2026-12-03 | The MVP is built to the implementation plan in `MvpPlan.md`. The plan was revised on 2026-12-04 under D36 and D53. |
+| D33 | 2026-12-04 | The game is described by what the player does (ruling at a distance); five statements are the tests a proposal is held against; "artificial" is not by itself a reason to set a rule aside. |
+| D34 | 2026-12-04 | The game is designed for one to fifty humans, alone first; the fewest it must be fun for is one. |
+| D35 | 2026-12-04 | The route to the first playable: paper, then the simulation played from a console, then four list screens, then the map; every stage ends on a question about play with its criteria written beforehand. The paper and console steps are replaced by D53; the rest stands. |
+| D36 | 2026-12-04 | Playtest choices amended: others play the build besides the owner; the scenario has an aim, a founding and a far frontier that can be acted on; at least one raid plan is adversarial. |
+| D37 | 2026-12-04 | Bound groups are rigid (listed journey times inside a neighbourhood, drift between them), and forces fight only where they are slow. |
+| D38 | 2026-12-04 | The delay scale is a tuning value, measured before the system is laid out; old light is on screen in the first session. |
+| D39 | 2026-12-04 | Three tiers of knowledge: the truth, what a place knows, and what the seat knows. |
+| D40 | 2026-12-04 | Whatever the ruler sets in motion is an operation: an aim, a force and thrust, one end condition, and dated expectations. Provisional until the playtest. |
+| D41 | 2026-12-04 | A standing answer may be a function, not a constant; relief is a standing answer; an order carries its premise and lapses. |
+| D42 | 2026-12-04 | A response budget replaces "exposed"; D12 restated with a unit; a completed siege takes half of what a store holds above its reserve. |
+| D43 | 2026-12-04 | Raiders sack and empires capture; a completed siege has a stated prize; one lever on a siege's length; a siege nothing can reach is one decision. |
+| D44 | 2026-12-04 | Succession takes the time light needs from the place of loss to the successor. |
+| D45 | 2026-12-04 | Two goods, one trophy cargo, no money; flat upkeep on strength and capped stores with a reserve; nothing changes hands except by convoy; no journey is free; every home can always run. No cost on distance from the seat. |
+| D46 | 2026-12-04 | One open neighbourhood takes every newcomer; the world grows on the clock as well as the count; the first public universe is a test universe. |
+| D47 | 2026-12-04 | Opponents run by the game are built in three stages on one autopilot: raiders with bases and traders; settlers; rulers that plan. |
+| D48 | 2026-12-04 | Honours measure what was done within the age and grant nothing; dormancy is never shown to others, and news coarsens with age. |
+| D49 | 2026-12-04 | The mockup is direction for the look only; the screen is built from lists and two clocks, with four states of a track and no number the rules do not compute. |
+| D50 | 2026-12-04 | The first session leaves three things in flight and one standing answer; a build queue; a slow first situation; "next news". Provisional until a first session is built and played. |
+| D51 | 2026-12-04 | A rule of scale; anything with a clock is reported at once; a governor's request arrives as a drafted operation; one autopilot. |
+| D52 | 2026-12-04 | A burning force shows its size within a band; the price of surprise is shown to both sides. |
+| D53 | 2026-12-04 | The first playable is built directly as the MVP application: no paper stage and no console stage. Lists before the map, gates with criteria and rules held by tests stand from D35. |
+| D54 | 2026-12-04 | The guard inside the walls: a guard that would lose is taken inside, not destroyed, and is lost only with its settlement. Provisional until the scripted night has been run. |
+| D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. |
+| D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
 
 ## 13. Glossary
 
 - **4X** — a strategy genre named for its four activities: explore, expand, exploit, exterminate. The player grows an empire from a single settlement.
-- **MMO** — massively multiplayer online game: many players share one persistent universe.
+- **MMO** — massively multiplayer online game: many players share one persistent universe. Vector:Zero has the persistent universe and is designed for one to fifty humans in it (D34).
 - **Age** — a fixed stretch of time in the persistent universe. At its end honours are awarded and entered in the chronicle; nothing is wiped.
 - **AI empire** — an empire run by the game, not by a person. It is always labelled, obeys the same rules as a player, and can be conquered for good.
 - **AU** — astronomical unit, the distance from the Sun to the Earth, about 150 million km.
 - **g** — the acceleration of gravity at the Earth's surface, 9.81 m/s². A ship thrusting at 1 g gains about 35 km/h of speed every second.
 - **Light-minute, light-hour, light-day** — the distance light travels in that time. A station four light-hours away hears a message four hours after it was sent.
-- **Doctrine** — the player's standing answers to the situations the game recognises. A commander too far away to be given an order in time applies them.
+- **Doctrine** — the player's standing answers to the situations the game recognises. A commander too far away to be given an order in time applies them, and so does every commander while the player is away.
 - **Home** — the player's home settlement, which can be besieged and plundered but never taken from them.
-- **Exposed** — said of a settlement whose help would arrive later than its warning. The screen marks it before anything happens.
+- **Response budget** — what the screen shows for every settlement before anything happens: the shortest warning a dark approach could give, the siege clock, and how long help needs. It is reduced to one line: "holds without you", "needs you within so many hours" or "cannot be relieved". It replaces the earlier mark "exposed".
+- **Operation** — one order that a commander can carry through without hearing from the seat again: an aim, a force and a thrust, one end condition, and dated expectations.
+- **Accepted odds** — the worst ratio of strength at which a region's forces, or a force on an operation, will fight.
+- **The approaches** — the first and last hours of a flight, where a ship is slow and can be fought.
+- **Reserve** — the part of a settlement's store that cannot be plundered.
+- **Sack** — what raiders do when a siege clock runs out: empty the store above its reserve, stop output for about a week, and leave. An empire captures instead.
+- **Autopilot** — the one piece of machinery that runs a governor's development policy, an absent player's empire and a settler empire run by the game.
+- **Track** — what the seat knows of a contact. It is held, on rails, bounded or lost.
+- **Desk** — the seat's first page: the digest, grouped as what the player set in motion, what still needs a decision, what doctrine handled, and what is optional.
 - **Neighbourhood** — a cluster of bodies light-seconds apart, such as the moons of a giant planet, in which a group of players starts. Neighbourhoods lie light-minutes apart.
 - **Region** — a group of settlements and forces under one governor.
 - **Governor** — the local commander of a region, seated at one of its settlements. Applies the player's doctrine and development policy, and reports to the seat of command.

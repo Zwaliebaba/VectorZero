@@ -1,0 +1,55 @@
+# Phase 3 rebuttal — Senior 4X Game Designer
+
+Agent 02. Written after reading the other specialists' Phase 1 reviews.
+
+## 1. Positions on the motions
+
+**M2 — AMEND; for in substance.** MS R6 and CD recommendation 3 describe the same object as my R1. PR-1 and UX-12 dispute its price, and they are right about the version I wrote: six aims, a timeline row, governor drafts and the AI's use of it are a direction, not a first build. The first version is a move order that knows three more things: what to do on arrival (stay, besiege, come home), one engage ratio for the way (M4), and when to end. On UX's four list screens that is three rows on the minimal composer of UX 8.2, an "in motion" group at the head of the desk, and rows in the "Expected" list with an overdue state. PX's B1 is the display half of this, not a rival to it. On PR's route it costs less still: on paper and in a console an operation is one more line.
+
+Amended: *"The operation becomes the central unit of play. Its first version, a move order carrying an on-arrival action, one engage ratio and one end condition, with computed report-due marks, belongs in the first playable from the paper sitting onward. In the engine build it is paid for by deferring the free-zoom map, the graphical timeline and S4.8."*
+
+**M3 — AMEND.** For the drains. EC-1's ledger settles it (365 points of strength after two idle years), and upkeep is the first rule that gives an attacker something to aim at, because strength that eats every day has a supply line. For capture that loses what was built (AD-10). For a finite first universe, which costs a sentence. For a protected home reserve: raiding a home was never the fourth X; the frontier is. Against output that falls with delay to the seat (2.1). On the question put: upkeep, the reserve, an undying docked garrison and slow sieges together do kill the fourth X, unless three things are stated. A garrison that outlives the clock is lost with it unless it breaks out (2.4). A completed siege has a named prize. And sites differ in worth, so that a bare site is still worth taking.
+
+Amended: *"D17 can stand only if the rules gain a continuous drain (upkeep on strength, a storage limit on pools) and capture keeps the site and loses what was built. No rule taxes output by distance. A completed siege has a stated prize, which includes the garrison. The first public universe is announced as finite."*
+
+**M4 — AMEND; I move from my Phase 1 position.** AD-2 persuades me. I judged the catalogue against a script, and against an opponent who probes, a constant is a tell that the delay holds still for ten hours. My own GD-3 had already found one cell whose right answer was a function (where the convoy is on its route). The principle is conceded; the size is not. A force ratio means something in the answers that end in a fight and nothing for supply, and three bands in every cell make 45 cells where UX-12 shows 15 already failing at 120 mm. Put the condition on the row. Each region, and each force on an operation, carries one engage ratio ("accept battle up to N to 1"), and Hold, Stand, Withdraw and Relieve read it. "Outnumbered" then stops being a column (my R2), so the screen gains one stepper per row and loses a column. It needs MS R7, size visible when burning, or the number has no input.
+
+Amended: *"A standing answer must be a function, not a constant: every doctrine row, a region's or an operation's, carries exactly one condition, an engage ratio that its fighting answers read. The grid gains one stepper per row and loses the 'outnumbered' column."* Postures remain my fallback.
+
+**M7 — FOR, with a rider.** PR-9's price for AI that plans war, 260–570 hours, is more than a 4X seat can ask of this project, and the new route gives every gate a gameplay answer. The rider is from my seat: a 4X needs something to strike. "Raiders as environment" must mean raiders with bases inside reach, launching the same operation object by a seeded rule (PR recommendation 4's generator). Launching operations by rule is cheap. Weighing them under fog is the expensive part, and that part can wait. Without the rider the solo game is PR-4 for good (2.3). Two things should not wait. D19's rule that an opponent reads only its own view should bind the seeded raiders from the start (PR recommendation 8). And the paper sitting should include an operation, since there it costs a line of text and tests initiative before any screen exists.
+
+## 2. Challenges
+
+**2.1 AD recommendation 6, second clause: "a region's output falls gently with its delay to the seat".** This would do harm. It taxes the Expand X before that X has a reward (GD-2; PX-12: players "learn that the fun is at home and stay small"). It turns D5 from a judgement into finding the centroid. Physics already charges for distance, in the open: EC's rule of thumb (propellant per point = 7.37 × AU ÷ days) and upkeep on every far garrison. A percentage silently taken off output reads as a fine for growing; as I recall, Civilization III's corruption by distance from the capital was disliked for that reason and later gave way to a visible maintenance cost. Keep the lossy capture and drop the decay.
+
+**2.2 EC R1's under-way surcharge flattens D22.** With 0.2 docked and 0.3 under way, the extra 0.1 a day makes Home to Vesper cost 4.44, 3.00 and 2.66 a point at 1 g, 0.3 g and 0.1 g, against 3.99, 2.19 and 1.26 now. The ratio of fast to slow falls from 3.2 to 1.7, at every distance. A player who counts the whole 0.3 sees 1 g and 0.1 g cost the same (5.32 and 5.46). That works against EC-2's own complaint. Charge one rate, docked or under way, or scale it with thrust.
+
+**2.3 PR recommendation 11: raiders "arriving from outside the neighbourhood".** With AI war postponed, raiders are the only enemy. If they come from nowhere, there is nothing to find or strike, which is PR-4. PR recommendation 5, CD recommendation 3 and MS R6 all need a base in reach.
+
+**2.4 AD recommendation 1: a docked force "may leave at any time".** As worded, docked strength cannot be destroyed and withdrawn strength escapes whole, so nothing dies except by its owner's choice. Under PH recommendation 3 a departing force is slow, so leaving is a breakout fought in the approaches without the dug-in point. The rule should say so.
+
+## 3. Answers to challenges
+
+1. **Modify.** The smallest R1 is the one in M2, with a raider base and the log column of my R8. It keeps what H1 needs: an aim with something to win, execution without the seat, dated beats and an overdue state. It drops found, escort and reconnoitre as aims, governor drafts and the AI's use. To pay for it: S2.5's free zoom and S3.6 go behind S4.7 (UX recommendation 7); `TimelineStrip` gives way to the list (UX 9, C3); S4.8 waits; "outnumbered", Sortie and Buy leave the catalogue, four response tests fewer net of Relieve. PX's turnover I adopt as a computed beat. It is not an abort point, because braking from the midpoint ends at the destination. It is where a force flying below its greatest thrust chooses to brake now, or to coast and brake late: D27's choice, in mid-flight.
+2. **Concede the principle, hold on the size** (M4).
+3. **Concede.** "Acceptable for an MVP" was wrong. I wrote that every fight costs the winner at least a point and missed what follows: ten singletons met in turn destroy a fleet of ten. Distance prices a great fleet's time; it does not stop the rule rewarding one stack and tripwires. Repair it before S4.2. MS's integer patch removes the singleton (10 against 1 loses nothing) and softens the step (10 against 5 loses 2; against 6, 3). I hold only that outcomes should stay computable.
+4. **Modify.** Aims take places, not tracks. Strike means a settlement or its approaches. Escort means leaving with the convoy on its profile; joining in flight is out. Reconnoitre is a visit, or a fly-by that looks and does not fight, which PH's rule should allow. The recall arithmetic of GD-8 holds as kinematics (four days out, stopped 7.8 AU away on day 8, home on day 16), but MvpPlan 2.3 has no flight from a moving start. A recall is therefore "stop, then fly home", two legs of the existing solver, and past the midpoint it is "arrive, then return".
+5. **Yes.** D7 and D9 are right for what resolves inside the round trip: fights, convoy contacts, the first hour. They are wrong for everything a clock stretches. Out to 8–12 light-hours for an outpost and 32–36 for a developed settlement, which is the whole MVP and far beyond it, a siege is decided by an order or by nothing. So 5.2 is the far ruler's main verb, and because its loop is ten hours it must carry its own conduct and end, which is an operation. Standing relief (MS R2, PH recommendation 11) should cover the obvious case.
+6. **Upkeep does not; the decay would; the whole stack does only if the three additions of M3 are left out.** Upkeep is no attacker's tax. Eight points besieging Vesper Works from Home pay 64 propellant in Δv and 9.5 in surcharge over 11.9 days, while a defender with four garrisons of three pays 876 a year in dock to that stack's 584. It supplies what GD-9 lacked: exhaustion that can be inflicted. I keep GD-2: the turtle is cured by a pull outward, not by a tax.
+
+## 4. Concessions and corrections
+
+- **GD-3.** I judged against a script. Stand to is not near-dominant against a neighbour who keeps one ship inbound (AD-3, EC-8). "Go dark" is not live: a coasting convoy is exactly on its line for anyone who saw the drive go out (AD-2, PH-5), and "doubles the remaining time" contradicts the flight model (PH 3.1, row 31). No situation has three live answers.
+- **GD-4, and my rejection of B3:** conceded above.
+- **R1.** The MVP version and its cost (S on paper and console, S to S–M on list screens) replace "M".
+- **R4.** "Propellant in the middle, a rare good far" would build EC-9's dependency and AD-8's monopoly. I adopt EC R8 and MM recommendation 9: thin near, rich far, and a far cargo that buys standing.
+- **Section 5, item 5.** I repeated D27's "three weeks". MS-1's curve is the right statement: a warning as long as a night costs under three extra days against most sensors.
+- **Scorecard.** Player agency moves from 3 to 2 (MS-3, MS-4, AD-2).
+
+## 5. Still unresolved
+
+1. **One number per row, or bands per cell?** AD's E6, with a second human told to be unpleasant, played both ways; count the strikes that follow a probe and succeed.
+2. **Does authoring an operation fit a D10 visit?** A stopwatch on UX's wireframe composer with three added rows, ordering the strike on the raider base. Over two minutes, and UX-12 wins.
+3. **Do the drains leave attack worth it?** One page: the attacker's bill and prize for every target in the Ruler's Desk under the amended M3. If no target pays, a protection must go.
+4. **Can a convoy be raided at all if forces fight only where they are slow?** PH's experiment 5, or an hour on paper at the two ends of the Vesper run against the standing guards.
+5. **Does solo hold a 4X player past the first conquest?** CD's scenario 8 on paper to month 6, with autopilot settlers and seeded raiders.
