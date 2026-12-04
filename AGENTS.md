@@ -6,14 +6,14 @@ This repository is **Vector:Zero**, a mobile 4X strategy game set in one persist
 
 **The name.** *Vector:Zero* is how the game is written in prose and on screen. A colon is legal in neither a C++ identifier nor a Windows file name, so wherever code, a file, a project or the solution needs the game's name, it is **`VectorZero`** — one PascalCase word (R2, R4), and one spelling of it (R11).
 
-**There is no code yet.** This repository holds this file, the root configuration files, `.gitignore`, `.github/` and the design under `Design/` — no solution, no projects, no source. Nothing below is a target to migrate towards; it describes the code as it must be written from the first line. There is no legacy here and nothing is grandfathered, so a whole-tree run of any checker comes back clean — trivially today, and by conformance from then on.
+**The tree is young.** It holds this file, the root configuration files, the design under `Design/`, the checkers under `Build/`, and the solution `VectorZero.slnx` with its projects as ADR-001 lays them out. Nothing below is a target to migrate towards; it describes the code as it must be written from the first line. There is no legacy here and nothing is grandfathered, so a whole-tree run of any checker comes back clean, by conformance.
 
 **Where these rules come from.** They are carried over from two sibling repositories: `Outpost.Warzone`, where the formatter and linter settings were measured against roughly 223,000 lines, and `Nomad-Commander`. That lineage is why `.clang-format` and `.clang-tidy` are what they are, and it is why code can move between the trees without a rename or a reflow pass. **What did not come across is the other trees' design, their decisions or their plan.** A decision taken there binds nothing here.
 
 **What is authoritative, in order:**
 
 1. **This file** — conformance: naming, style, build settings, and how to work here.
-2. **`Design/ADR/`** — engineering decisions taken while building, one file per decision (§6). **There are none yet**; numbering starts at `ADR-001` in this repository and does not continue another's.
+2. **`Design/ADR/`** — engineering decisions taken while building, one file per decision (§6). Numbering started at `ADR-001` in this repository and does not continue another's.
 3. **The surrounding code** — for anything neither of the above covers, match the file you are editing.
 
 The design sits alongside rather than above: [`Design/GameDesign.md`](Design/GameDesign.md) says what is built, [`Design/MvpPlan.md`](Design/MvpPlan.md) says in what order, and this file says how. The design document is the design authority, and it keeps what is decided apart from what is still open. A task that needs a design answer the document does not give, or marks as open, asks the owner and gets the answer written into it before the code is.
@@ -133,13 +133,26 @@ private:
 | R2 affixes, R7 file names and project registration, R11 spellings, §2 flat directories, shader names and functional filters | `Build/CheckProjectFiles.py`, gated in CI |
 | R4, R6, R9, R10 | Review. Check your own diff against the table before handing it back. |
 
-**Neither checker exists yet** (§6). `.clang-tidy` is configured and gates the moment there is a translation unit to run it over; `Build/CheckProjectFiles.py` has to be written, and until it is, the four rules in its row are review's problem and nothing else. A rule nobody can run is a rule that rots, so writing that checker is early work rather than housekeeping.
+Both gate in CI, and both run in seconds on any machine (§3). A rule nobody can run is a rule that rots: when a rule here changes, the checker that carries it changes in the same commit.
 
 ---
 
 ## 2. Repository shape
 
-The concrete layout — the solution, the projects and the edges between them — is settled when the first project is created, and recorded here and in an ADR at that point. `Design/MvpPlan.md` (section 3.1) holds the layout that is planned. Until the first project exists, these are the standing constraints any layout has to satisfy.
+The layout — the solution, the projects and the edges between them — is ADR-001's. One solution, `VectorZero.slnx`, at the root; one folder per project, named for it; every project in the solution.
+
+| Project | Kind | May reference |
+|---|---|---|
+| `NeuronCore` | engine, shared by client and server | nothing |
+| `NeuronClient` | engine, client only | `NeuronCore` |
+| `NeuronServer` | engine, server only | `NeuronCore` |
+| `CommonLogic` | game logic, shared | `NeuronCore` |
+| `GameLogic` | game logic, server only | `CommonLogic`, `NeuronServer`, `NeuronCore` |
+| `GameApp` | game, client only | `CommonLogic`, `NeuronClient`, `NeuronCore` |
+| `VectorZero` | the executable: client and server in one process, for the MVP | all six |
+| `<Library>Tests` | one test DLL per library | its library and what that library may reference |
+
+The client half never references the server half: nothing `GameApp` or `NeuronClient` is built from can read the truth of the world. `Build/CheckProjectFiles.py` holds this table and fails any edge or include directory outside it. A new project is a change to ADR-001, to that table and to `.clang-tidy`'s `HeaderFilterRegex`, in one commit. Beyond the table, these are the standing constraints every project satisfies.
 
 **Project directories are flat, with exactly two sanctioned subdirectories.** C++ source — headers and `.cpp` alike — lives directly in its project's folder. **There is no `src/`, no `include/`**, and no other split of a project by file kind. This is not taste: `.clang-tidy`'s `HeaderFilterRegex` matches headers exactly one level in, so **a header in a subdirectory is silently unchecked** — no findings, no warning, and nobody notices for months. The two exceptions are the shader pipeline:
 
@@ -154,7 +167,7 @@ The concrete layout — the solution, the projects and the edges between them �
 
 **Filters are functional.** A `.filters` file groups a project by what the code *does* — `Rendering`, `Audio`, `Input`, `Shader` — never by what kind of file it is. The Visual Studio defaults `Source Files`, `Header Files` and `Resource Files` are deleted when a project is created and never come back, and a `.h` sits in the same filter as its `.cpp`.
 
-**There are no vendored SDKs and no package manager.** The build depends on the Windows SDK and the MSVC standard library, and on nothing else. See R14.
+**There are no vendored SDKs, and NuGet is the one package manager.** The build depends on the Windows SDK, the MSVC standard library and the Microsoft packages R14 allows, and on nothing else. A package is pinned in its project's `packages.config` and restored into `packages/` at the root, which is never committed.
 
 **Build and IDE output is never committed** — `x64/`, `ARM64/`, `.vs/`, `*.user`, and anything a build step generates.
 
@@ -229,11 +242,13 @@ python Build\RunClangTidy.py          # needs a Developer PowerShell (INCLUDE mu
 
 **There is no R13.** The numbering runs from R12 to R14, and no rule is missing.
 
-**R14 — No third-party dependencies and no package manager.** The Windows SDK and the MSVC standard library, and nothing else. If you believe something is unavoidable, propose it in your report with what it buys and what it costs — do not add it. This is a closed list, not a high bar.
+**R14 — No third-party dependencies; Microsoft's own packages are allowed.** The executable is built from the Windows SDK, the MSVC standard library, and packages that Microsoft publishes on NuGet — and from nothing else. A package is Microsoft's when its owner on nuget.org is Microsoft. Anything else that you believe is unavoidable, propose it in your report with what it buys and what it costs — do not add it. This is a closed list, not a high bar.
+
+**Allowed is not added.** A Microsoft package goes in only with an ADR that says what it buys and what it costs, at an exact version in the `packages.config` of each project that compiles or links against it, restored by MSBuild through the solution (`/t:Restore /p:RestorePackagesConfig=true`, as CI does) and never committed. Today there is one: MsQuic, `Microsoft.Native.Quic.MsQuic.Schannel` (ADR-003).
 
 **It binds what the executable is built from, not what a development tool needs.** Scripts under `Build/` and `Tools/` never ship and never link, so a baker that needs Pillow does not reopen this rule. **Third-party *content* is a different question and it is the owner's**: art, fonts and sound are allowed, and anything under a licence needs the owner's approval before it lands, with the licence text travelling with the bytes.
 
-For Direct3D that list means what the Windows SDK installs: `d3d12.h`, `dxgi1_6.h`, `DirectXMath.h`, `wrl/client.h` (`Microsoft::WRL::ComPtr` is the COM smart pointer R12 asks for) and the `fxc`/`dxc` compilers that `FXCompile` drives. It excludes what a D3D12 sample reaches for by reflex, because each is NuGet or GitHub content and not SDK content: the DirectX Agility SDK and its `d3dx12.h`, DirectX-Headers, DirectXTK12, DirectXTex, and the DirectX Shader Compiler as a redistributable. Resource barriers and heap descriptions are written by hand.
+For Direct3D the base is what the Windows SDK installs: `d3d12.h`, `dxgi1_6.h`, `DirectXMath.h`, `wrl/client.h` (`Microsoft::WRL::ComPtr` is the COM smart pointer R12 asks for) and the `fxc`/`dxc` compilers that `FXCompile` drives. What a D3D12 sample reaches for by reflex — the DirectX Agility SDK and its `d3dx12.h`, DirectX-Headers, DirectXTK12, DirectXTex, the DirectX Shader Compiler as a redistributable, C++/WinRT (`Microsoft.Windows.CppWinRT`) — is Microsoft's and allowed, and comes in only by an ADR like any other package. Until one of them is added, resource barriers and heap descriptions are written by hand.
 
 **R15 — Memory is plain C++.** `new`/`delete` where it must be, RAII everywhere, standard containers by default. No pool, slab or free-list allocator without a decision recorded in `Design/ADR/`.
 
@@ -259,9 +274,9 @@ For Direct3D that list means what the Windows SDK installs: `d3d12.h`, `dxgi1_6.
 
 **Record decisions as ADRs.** An engineering decision — a file format, a wire protocol, a subsystem's shape, an exception to a rule here — goes in `Design/ADR/` as one file per decision, numbered in order from `ADR-001-<slug>.md`, stating the context, the decision and what it forecloses, in the same commit as the change that implements it. Figures in an ADR are measured, not estimated — if you quote one, say how you measured it. A decision nobody wrote down gets re-litigated every few months by whoever forgot it. A decision about what the game *is* is not an ADR: it is the owner's, and it goes in the decision log of `Design/GameDesign.md`.
 
-**Write the checkers early.** `Build/CheckFormat.py`, `Build/CheckProjectFiles.py` and `Build/RunClangTidy.py` are what §1, §2 and §3 lean on, and **none of them exists yet.** Until each one lands, the rules it would enforce are review's problem — which is exactly why they are early work rather than housekeeping.
+**Keep the checkers honest.** `Build/CheckFormat.py`, `Build/CheckProjectFiles.py` and `Build/RunClangTidy.py` are what §1, §2 and §3 lean on. A rule that changes here changes its checker in the same commit, and a project that is added is added to `CheckProjectFiles.py`'s edge table (ADR-001) and to `.clang-tidy`'s `HeaderFilterRegex`.
 
-**What CI runs.** [`.github/workflows/build.yml`](.github/workflows/build.yml) has two jobs: a Windows job, run once per platform, that checks the build shape and builds **Debug|x64** and **Debug|ARM64**, then runs the test suites and clang-tidy on the x64 leg; and a Linux job that checks formatting on a pinned clang-format. **Every step that has something to run blocks; a step whose input does not exist yet is skipped, not faked.** Each gate is guarded on the file it needs — the checker script, the solution, the built test DLLs — so the workflow is honest about a tree with no code in it yet and starts gating the moment that file lands. The guards are the only concession: nothing is `continue-on-error`, and a script that exists and fails still fails the build. Remove a guard once its input is permanently there, not before, and never add one to get past a red build.
+**What CI runs.** [`.github/workflows/build.yml`](.github/workflows/build.yml) has two jobs: a Windows job, run once per platform, that checks the build shape and builds **Debug|x64** and **Debug|ARM64**, then runs the test suites and clang-tidy on the x64 leg; and a Linux job that checks formatting on a pinned clang-format. **Every step blocks.** The steps were once guarded on the file each needs — the checker script, the solution, the built test DLLs — and since stage 0 of the MVP every input is permanently there, so no step is guarded any more. Nothing is `continue-on-error`, a script that fails fails the build, and a guard is never added to get past a red build.
 
 **The ARM64 leg proves it builds, not that it runs.** It is cross-compiled on an x64 runner, which cannot execute what it produced, so the tests and clang-tidy run on x64 only. Running on the mobile target is §3's device run, and it is a person's job, not CI's.
 
@@ -278,7 +293,7 @@ For Direct3D that list means what the Windows SDK installs: `d3d12.h`, `dxgi1_6.
 - [ ] New, removed or moved files are in the `.vcxproj` **and** the `.filters` of every project involved.
 - [ ] No project's `ConformanceMode`, `LanguageStandard`, `WarningLevel` or `TreatWarningAsError` was changed, and no warning was silenced with a pragma.
 - [ ] Debug and Release, and x64 and ARM64, still agree on everything §3 says they must.
-- [ ] No new third-party dependency (R14).
+- [ ] No dependency outside R14's list, and a new Microsoft package has its ADR and its `packages.config` entry.
 - [ ] The checkers pass — or, for one not yet written, the report says which and why.
 - [ ] It builds Debug|x64 and Debug|ARM64, and every test suite runs and passes.
 - [ ] If it touches rendering, input, audio or presentation: it was **run**, not just built — and on an ARM64 device if it could behave differently there.

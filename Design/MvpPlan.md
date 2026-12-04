@@ -62,21 +62,26 @@ The loop is on screen at the end of stage 4, before the map exists, so that the 
 
 ### 3.1 Solution and projects
 
-| Project | Kind | Namespace | Depends on | Holds |
+The projects are the owner's (4 December 2026) and are recorded in [ADR-001](ADR/ADR-001-Projects-Edges-And-Namespaces.md): three engine libraries and three game-logic libraries, each split into shared, client-only and server-only, and one executable.
+
+| Project | Kind | Namespace | May reference | Holds |
 |---|---|---|---|---|
-| `Engine` | static library | `Engine` | Windows SDK | The window, the D3D12 device and frame, 2D shapes, text, pointer input and the interface kit. It knows nothing of the game (R9). |
-| `Simulation` | static library | `Simulation` | standard library only | The universe, its rules, the three tiers of knowledge, the desk and ledger models, the scenario and saving. It includes no Windows header, so it can move to a server unchanged. |
-| `VectorZero` | Windows executable | `Client` | `Engine`, `Simulation` | The entry point, the wall-clock seam, the screens, the logs and the developer controls. |
-| `EngineTests` | native unit-test DLL | `EngineTests` | `Engine` | Tests that need no GPU: geometry, gestures, the interface layout. |
-| `SimulationTests` | native unit-test DLL | `SimulationTests` | `Simulation` | The bulk of the testing, including the generated fortnights of S4.11. |
+| `NeuronCore` | static library | `NeuronCore` | — | Engine code both halves use: `WindowsHeaders.h`, the QUIC transport ([ADR-003](ADR/ADR-003-Microsoft-Packages-And-MsQuic.md)). |
+| `NeuronClient` | static library | `NeuronClient` | `NeuronCore` | The window, the D3D12 device and frame, 2D shapes, text, pointer input and the interface kit. It knows nothing of the game (R9). |
+| `NeuronServer` | static library | `NeuronServer` | `NeuronCore` | Engine code only a server uses. Empty in stage 0. |
+| `CommonLogic` | static library | `CommonLogic` | `NeuronCore` | The rules both halves need: time, positions, flight, light delay, the catalogue, what a place knows (`PlaceView`), the desk and ledger models, and the messages between the halves. |
+| `GameLogic` | static library | `GameLogic` | `CommonLogic`, `NeuronServer`, `NeuronCore` | The world as it truly is (`World`), the event queue, sensors, fights and sieges, the scenario, the raid plans and saving. |
+| `GameApp` | static library | `GameApp` | `CommonLogic`, `NeuronClient`, `NeuronCore` | The client: the loop, the wall-clock seam, the screens, the logs and the developer controls. |
+| `VectorZero` | Windows executable | — | all six | `wWinMain`, which runs the client and the server in one process. |
+| `<Library>Tests` | native unit-test DLL, one per library | `<Library>Tests` | its library and what that library may reference | The tests of that library. `CommonLogicTests` and `GameLogicTests` hold the bulk, including the generated fortnights of S4.11. |
 
-The solution is `VectorZero.slnx` at the repository root. The edges run one way: `VectorZero` reaches both libraries, the two libraries never reach each other, and the tests reach only their own library.
+The solution is `VectorZero.slnx` at the repository root, built with Visual Studio's MSBuild. The edges run one way, and the client half (`NeuronClient`, `GameApp`) never references the server half (`NeuronServer`, `GameLogic`): only the executable joins them. `Build/CheckProjectFiles.py` fails any other edge.
 
-The executable's namespace is `Client` because that is the role its code plays: when a server arrives, `Simulation` moves behind it and the screens stay where they are. The executable owns the `Simulation::Universe`, the class that runs the simulation, in-process, and talks to it only through the public interface in 3.5.
+**Where the rest of this plan says** `Engine`, read `NeuronClient`; `Simulation`, read `CommonLogic` for what the client also needs and `GameLogic` for what reads the truth; `Client`, read `GameApp`. A type that reads `World` belongs in `GameLogic`; everything else the client must see belongs in `CommonLogic`.
 
-The desk and the ledger (3.5) are models in `Simulation`, not code in a screen, so that every figure a screen shows is worked out in one place and can be tested without a window.
+`GameApp` owns the client half and `GameLogic` owns the `Universe`, the class that runs the simulation; in the MVP both run in `VectorZero.exe`, and the client talks to the server only through message types in `CommonLogic`. The desk and the ledger (3.5) are models in `CommonLogic`, not code in a screen, so that every figure a screen shows is worked out in one place and can be tested without a window.
 
-**The Windows header.** `Engine/WindowsHeaders.h` is the one header that defines `NOMINMAX`, `WIN32_LEAN_AND_MEAN`, `NOMCX`, `NOSERVICE` and `NOHELP` and includes `<windows.h>` (`AGENTS.md` section 4). `Engine` and `VectorZero` include it, and `Simulation` never does.
+**The Windows header.** `NeuronCore/WindowsHeaders.h` is the one header that defines `NOMINMAX`, `WIN32_LEAN_AND_MEAN`, `NOMCX`, `NOSERVICE` and `NOHELP` and includes `<windows.h>` (`AGENTS.md` section 4). Any library may include it (ADR-001); none includes `<windows.h>` directly.
 
 ### 3.2 Time
 
@@ -114,7 +119,7 @@ The client never sees the true state (D5, D39; `GameDesign.md` 4.5 and 10).
   - for the seat: the desk and the ledger.
 - A local commander, a doctrine trigger, an act-by moment and a raider read the view of their own region, never `World` and never the seat's view. "Doctrine will apply at 07:42" reaches the seat as the commander's own estimate, in a message.
 - `Simulation::Universe` is the facade: `AdvanceTo(SimTime)`, `View(SeatId)`, which returns `const PlaceView&`, `Draft(SeatId, order)` and `Submit(SeatId, order)`. Views are indexed by seat from the start, so a second seat is data when its day comes.
-- **Enforced, not trusted.** `VectorZero` may include only the public headers of `Simulation`: `Universe.h`, `PlaceView.h`, `Desk.h`, `Ledger.h`, `Order.h`, `Operation.h`, `Catalogue.h`, `SimTime.h` and `Vec2.h`. `Build/CheckProjectFiles.py` fails any other include across that edge.
+- **Enforced, not trusted.** `World` lives in `GameLogic`, which `GameApp` and `NeuronClient` may neither reference nor include from (ADR-001). `Build/CheckProjectFiles.py` fails any such edge or include directory, from stage 0 on.
 
 **A track has one of four states (D49),** and the state is worked out in `Simulation` by one rule:
 
@@ -236,10 +241,10 @@ All playtest values are kept in `Simulation/Tuning.h` as `inline constexpr` cons
 | Task | Work | Done when |
 |---|---|---|
 | **S0.1** | `Build/CheckFormat.py`: runs clang-format over every hand-written `.h` and `.cpp`, skipping `CompiledShader/`. Takes `--fix` and `--clang-format <exe>`, as the CI step already passes. | It passes on the tree and fails on a file deliberately misformatted. |
-| **S0.2** | `VectorZero.slnx` with `Engine` and `EngineTests` (with `SuiteSmoke`); every setting in `AGENTS.md` section 3 for Debug and Release, on x64 and ARM64; `pch.h`, `WindowsHeaders.h`, and functional filters. Add the project folders to `HeaderFilterRegex` in `.clang-tidy`. **ADR-001:** projects, edges and namespaces (3.1). | Both platforms build through the solution, and `SuiteSmoke` runs. |
-| **S0.3** | `Build/CheckProjectFiles.py`. It checks R2 affixes, R7 file names and registration in both `.vcxproj` and `.filters`, R11 spellings, flat directories and the two shader folders, shader names, functional filters, and that Debug and Release, and x64 and ARM64, agree except where `AGENTS.md` section 3 allows. It also checks the include rule of 3.5, which goes live in S3.6. | It passes on the tree, and fails on a planted fault of each kind. |
+| **S0.2** | `VectorZero.slnx` with the six libraries of 3.1 and their six test DLLs (each with `SuiteSmoke`); every setting in `AGENTS.md` section 3 for Debug and Release, on x64 and ARM64; `pch.h`, `WindowsHeaders.h`, and functional filters. Add the project folders to `HeaderFilterRegex` in `.clang-tidy`. **ADR-001:** projects, edges and namespaces (3.1). **ADR-003:** Microsoft's NuGet packages, and MsQuic in `NeuronCore`, proved by a test that opens and closes the MsQuic table. | Both platforms build through the solution, and every suite runs. |
+| **S0.3** | `Build/CheckProjectFiles.py`. It checks R2 affixes, R7 file names and registration in both `.vcxproj` and `.filters`, R11 spellings, flat directories and the two shader folders, shader names, functional filters, and that Debug and Release, and x64 and ARM64, agree except where `AGENTS.md` section 3 allows. It also checks the edges of ADR-001, which keep the client half from reaching `GameLogic` from the start. | It passes on the tree, and fails on a planted fault of each kind. |
 | **S0.4** | `Build/RunClangTidy.py`. It builds each command line from the project's settings, runs with `--driver-mode=cl` and the pinned version, and fails on any finding. | It passes on the tree, and fails on a planted naming fault. |
-| **S0.5** | `Simulation` and `SimulationTests` (with `SuiteSmoke`), and the `VectorZero` executable: the window, the D3D12 device, the swap chain, clearing to a colour, resizing, DPI, F11, and the device-lost path. **ADR-002:** window and presentation (3.9). | **Run** on x64 and on the tablet: the window opens, resizes, goes full screen and closes cleanly. |
+| **S0.5** | In `NeuronClient`: the window, the D3D12 device and the swap chain. In `GameApp`: the loop that clears the window to a colour, redrawn only when asked. The `VectorZero` executable: resizing, DPI, F11 and Alt+Enter, and the device-lost path. **ADR-002:** window and presentation (3.9). | **Run** on x64 and on the tablet: the window opens, resizes, goes full screen and closes cleanly. |
 | **S0.6** | Remove from `.github/workflows/build.yml` the guards whose inputs are now there for good: the checker scripts and the solution (`AGENTS.md` section 6). | CI is green on both legs with every step running; none is skipped. |
 
 ---
@@ -251,12 +256,12 @@ All playtest values are kept in `Simulation/Tuning.h` as `inline constexpr` cons
 | Task | Work | Done when |
 |---|---|---|
 | **S1.1** | `SimTime`, `SimDuration` and the formatting of clock time. `Tuning.h` started. | Tests on arithmetic and formatting. |
-| **S1.2** | `Vec2`, `Orbit`, `BoundGroup`, `StarSystem`: the Arden layout of section 12, with the listed separations inside each group. **ADR-003:** units, time, the flat world, rigid groups and their frames (3.2, 3.3). | A test derives every delay and every journey time in section 12 from the layout, at the start of the run and on day 14. Inside a group the two days give the same figures. |
+| **S1.2** | `Vec2`, `Orbit`, `BoundGroup`, `StarSystem`: the Arden layout of section 12, with the listed separations inside each group. **ADR-004:** units, time, the flat world, rigid groups and their frames (3.2, 3.3). | A test derives every delay and every journey time in section 12 from the layout, at the start of the run and on day 14. Inside a group the two days give the same figures. |
 | **S1.3** | `Flight`: journeys inside a group and between groups, the burn–coast–brake profile, the approaches, and propellant (3.3). | Tests reproduce both tables of section 12 to a tenth of a unit and a tenth of a day; the solver converges for every pair of groups at 1 g, 0.3 g and 0.1 g at a hundred departure times; a journey's time inside a group does not depend on the date. |
-| **S1.4** | `EventQueue` and the `Universe` skeleton with `AdvanceTo`. **ADR-004:** reproducibility within one build; integer state (3.6). | Tests: order of events, ties broken by sequence, an event scheduled in the past is rejected, a cancelled event does not fire. |
+| **S1.4** | `EventQueue` and the `Universe` skeleton with `AdvanceTo`. **ADR-005:** reproducibility within one build; integer state (3.6). | Tests: order of events, ties broken by sequence, an event scheduled in the past is rejected, a cancelled event does not fire. |
 | **S1.5** | `LightDelay`: arrival at a moving receiver, the retarded position, and the delay scale. | Tests: the Earth–Moon distance gives 1.28 s; a receiver moving at 1 g converges within 5 iterations; the retarded position is right for a ship in flight; at scale 0 every delay is zero and at 500 every delay is five times as long. |
 | **S1.6** | `Random`: PCG32 with its seed. | A test against the published reference sequence. |
-| **S1.7** | `SaveArchive`: write and read, with version checks. **ADR-005:** the save format (3.7). | Tests: a round trip leaves the state unchanged. **The catch-up test:** a run straight to day 14, against a run saved and reloaded at day 3 and day 9, gives the same state hash. |
+| **S1.7** | `SaveArchive`: write and read, with version checks. **ADR-006:** the save format (3.7). | Tests: a round trip leaves the state unchanged. **The catch-up test:** a run straight to day 14, against a run saved and reloaded at day 3 and day 9, gives the same state hash. |
 
 ---
 
@@ -267,7 +272,7 @@ All playtest values are kept in `Simulation/Tuning.h` as `inline constexpr` cons
 | Task | Work | Done when |
 |---|---|---|
 | **S2.1** | The frame, the upload ring and the shapes pipeline, with shaders compiled into the executable through `FXCompile` (3.9). Redraw on input and events. | **Run:** a test card of every shape at 100%, 150% and 200% scaling, with smooth edges on both platforms; the GPU idles while nothing changes. |
-| **S2.2** | Text: the DirectWrite format and layout, the glyph-run collector, the atlas through Direct2D on WIC, and the text pipeline. **ADR-006:** text rendering. | **Run:** paragraphs wrap, glyphs are crisp at every scaling, and the frame time is recorded with 2,000 glyphs on screen. |
+| **S2.2** | Text: the DirectWrite format and layout, the glyph-run collector, the atlas through Direct2D on WIC, and the text pipeline. **ADR-007:** text rendering. | **Run:** paragraphs wrap, glyphs are crisp at every scaling, and the frame time is recorded with 2,000 glyphs on screen. |
 | **S2.3** | `GestureRecognizer` and `WM_POINTER` handling: tap, pan, long-press; keys. | Tests turn recorded pointer sequences into gestures. **Run:** pan on the tablet, drag and wheel on the desktop. |
 | **S2.4** | The interface kit (3.10), with the three size classes and the two minimum sizes. | Tests on layout and hit testing, including a 3 mm mark with a 9 mm target. **Run:** a paged list of thirty wrapped entries under the finger at one column and at two panes. |
 | **S2.5** | Precision and framings: a camera that holds its position in `double`, and three fixed framings (a neighbourhood, two regions, the whole system) with orbits, bodies and labels. | A test: at 36 AU with a view 100 km wide, two points 1 m apart are drawn apart. **Run:** each framing shows Arden's bodies moving in real time with nothing jittering. |
@@ -282,12 +287,12 @@ All playtest values are kept in `Simulation/Tuning.h` as `inline constexpr` cons
 |---|---|---|
 | **S3.1** | `Sensor` and brightness: reach for each level, sweeps that emit only changes, retarded positions, the strength band of a burning contact (3.4). | Tests: a hard burn is seen at 10 AU by the Home array; a coasting ship is unseen at 300,000 km and seen at 150,000 km; a contact that burns steadily for a day produces one message, not thousands. |
 | **S3.2** | `Message` and its delivery to a moving place; track changes relayed from sensor to region to seat. | A test: a raider sighted by Vesper Works reaches Vesper's view at once and the view of a seat at Halla 20 ± 2 min later. |
-| **S3.3** | `PlaceView`, keyed by place and indexed by seat: one for each region, one for the seat. **ADR-007:** the three tiers and their check (3.5). | Tests: Vesper's view holds a contact the seat's view does not yet hold; a second seat added as data has its own view. |
+| **S3.3** | `PlaceView`, keyed by place and indexed by seat: one for each region, one for the seat. **ADR-008:** the three tiers and their check (3.5). | Tests: Vesper's view holds a contact the seat's view does not yet hold; a second seat added as data has its own view. |
 | **S3.4** | `Track`: the four states, the corridor, the bound, and the earliest arrival at each settlement, by one rule (3.5). | Tests: the state of a contact that burns, turns round, goes dark inside cover, and leaves cover; the earliest arrival for a dark contact first seen at 20,000 km is 33.7 minutes. |
 | **S3.5** | `Order`: draft and submit; the order travels, is carried out on arrival and acknowledged; `Draft` works from believed positions and returns the four moments. | A test: an order to the Pale gives "result known" 10 hours after sending, plus the time to carry it out; an order to a force in flight gives its moments as estimates. |
-| **S3.6** | The boundary goes live: `World` becomes private to `Simulation`, and `CheckProjectFiles.py` enforces the include rule. | The checker fails a planted `#include "World.h"` in `VectorZero`. |
+| **S3.6** | The boundary, tested: `World` is in `GameLogic`, and the client half reaches it only through message types in `CommonLogic`. | The checker fails a planted reference from `GameApp` to `GameLogic`, as it has since S0.3. |
 | **S3.7** | Moving the seat aboard the court ship: delays measured from the ship, and messages delivered to it in flight. | A test: during the last day of the flight to Vesper the delay to Vesper falls from 2 minutes to seconds and the delay to Home rises from 18 minutes to 20, with messages arriving at the right moments. |
-| **S3.8** | Scale, measured: a headless neighbourhood of twenty empires, each with ten sensors and thirty ships, run for fourteen days. | Events, messages and bytes per simulated day are recorded in ADR-007. Catching up fourteen days of the MVP scenario takes under 2 s on x64 in Release. If it does not, sweeps move to computed entry and exit times before stage 4. |
+| **S3.8** | Scale, measured: a headless neighbourhood of twenty empires, each with ten sensors and thirty ships, run for fourteen days. | Events, messages and bytes per simulated day are recorded in ADR-008. Catching up fourteen days of the MVP scenario takes under 2 s on x64 in Release. If it does not, sweeps move to computed entry and exit times before stage 4. |
 
 ---
 
@@ -560,11 +565,12 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 |---|---|---|
 | ADR-001 | Projects, edges and namespaces | S0.2 |
 | ADR-002 | Window and presentation | S0.5 |
-| ADR-003 | Units, time, the flat world, rigid groups and their frames | S1.2 |
-| ADR-004 | Reproducibility within one build; integer state; no cross-platform determinism | S1.4 |
-| ADR-005 | The save format | S1.7 |
-| ADR-006 | Text through DirectWrite and a glyph atlas | S2.2 |
-| ADR-007 | The three tiers of knowledge and their check; the measured cost of sensing | S3.3, S3.8 |
+| ADR-003 | Microsoft's NuGet packages, and MsQuic for UDP traffic | S0.2 |
+| ADR-004 | Units, time, the flat world, rigid groups and their frames | S1.2 |
+| ADR-005 | Reproducibility within one build; integer state; no cross-platform determinism | S1.4 |
+| ADR-006 | The save format | S1.7 |
+| ADR-007 | Text through DirectWrite and a glyph atlas | S2.2 |
+| ADR-008 | The three tiers of knowledge and their check; the measured cost of sensing | S3.3, S3.8 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 
@@ -584,7 +590,7 @@ The numbers are given in the order the tasks are expected to land. If they land 
 Both were raised on 3 December and neither is open now.
 
 1. **R7 and headers with no primary type.** Settled on 4 December: R7 now says that such a header is named for what it holds, which covers `WindowsHeaders.h` and `Tuning.h`.
-2. **`HeaderFilterRegex` matches only `*Tests` folders today.** Not a deviation, and a thing to remember: every new project folder has to be added to it, as the pull-request template already asks, or that project's headers go unchecked. S0.2 adds `Engine`; S0.5 adds `Simulation` and `VectorZero`.
+2. **`HeaderFilterRegex` matches only `*Tests` folders today.** Settled in S0.2: it lists every project of ADR-001, and `CheckProjectFiles.py` fails when a project is missing from it.
 
 ## 19. Where the old task numbers went
 
