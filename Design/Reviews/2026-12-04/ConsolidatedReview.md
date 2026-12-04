@@ -831,7 +831,7 @@ Three specialists ran this against the same Ruler's Desk forces and got three di
 | Enjoyable | Waking to a problem with a day to solve it. When it works, this is the night promise delivered and the design at its best. |
 | Frustrates | D13 says "the night cost nothing that being awake would have prevented". That is true of walls and false of forces: awake at 23:10 the victim could have moved the squadron away for no propellant and saved eight points (sixteen days of Home's output, against D12's one week). When overmatched, the clock only postpones the loss and fills nineteen hours with a countdown. When evenly matched, the result is a draw that can be replayed nightly. |
 | Supported? | The floor under settlements: yes. Forces: no. Missing: any protection for a docked force, standing relief, a cost for the besieger, and any limit on parallel sieges. Whether "withdraw" saves a guard already at its own settlement is undefined (Agent 10, PR-7), and that one sentence decides which of the three mornings the player gets. |
-| Change | F-05 and F-06. The debate (section 6, motion M5) settled the form. |
+| Change | F-05 and F-06. The debate split on the form (section 6.6, motion M5), and the split is to be settled by a scripted test, not by argument. |
 
 ### 5.6 A player returning after two weeks of absence
 
