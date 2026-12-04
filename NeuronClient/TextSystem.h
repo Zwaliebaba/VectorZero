@@ -140,7 +140,6 @@ private:
   AtlasPacker m_packer;
   std::vector<GlyphUpload> m_uploads;
   std::vector<std::uint8_t> m_pendingPixels;
-  std::vector<std::uint8_t> m_scratch;
 
   // The run being collected.
   std::vector<GlyphInstance>* m_collecting = nullptr;

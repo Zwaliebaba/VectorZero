@@ -26,7 +26,8 @@ The interface is mostly text: the desk, the ledgers, the reports and the labels 
   - grayscale antialiasing;
   - an origin at one of four quarter-pixel offsets.
 - A glyph is keyed by its font face, glyph index, size in 1/64 pixel, quarter-pixel step and sideways flag. Its quad goes on the whole pixel below its pen.
-- The coverage is read as a `DWRITE_TEXTURE_CLEARTYPE_3x1` texture, which DirectWrite defines as three bytes a texel. The three are averaged to one byte. In grayscale the documentation does not say that the three bytes are equal. Averaging gives the coverage if they are equal, and a fair grayscale if they are ClearType's three subpixels. Seeing the text crisp at every scaling (S2.2's run) is what confirms the reading.
+- The coverage is read as a `DWRITE_TEXTURE_ALIASED_1x1` texture: one byte a texel, copied into the atlas as it is. Despite its name, this is the texture a grayscale analysis gives its antialiased coverage through, and Skia's DirectWrite scaler reads it the same way ("DWRITE_TEXTURE_ALIASED_1x1 is now misnamed, it must also be used with grayscale", `SkScalerContext_win_dw.cpp`).
+- A grayscale analysis has no `DWRITE_TEXTURE_CLEARTYPE_3x1` texture. The first version of this ADR read that one, three bytes a texel averaged to one, and the first run on x64 drew no text at all: every glyph came back with nothing to draw, so the shapes appeared and every label was missing.
 
 **The atlas.**
 
