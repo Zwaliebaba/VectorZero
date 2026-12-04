@@ -483,16 +483,23 @@ Each of the three is compared against its alternatives in section 7.
 - *Player benefit.* One interface, not two; no invented odds to be blamed on the game when a "98%" fails.
 - *Disadvantages.* None.
 - *Complexity.* Paper.
+- *Dependencies.* None.
 - *Validation.* S4.7 can be built from one page.
 
 #### F-13 — Figures to correct
 
-**Class:** Defect · **Priority:** P1 (trivial) · **Concerns:** GD 3.2, 4.1, 4.3, 5.1, 7.1, 7.2; MP 2.3, S1.2, S1.3, S2.5, 9, 10 · **Sources:** PH 3.1, EC-4; lead's independent check · **Confidence:** high
+**Class:** Defect · **Priority:** P1 (trivial) · **Concerns:** GD 3.2, 4.1 (D3), 4.3 (D5), 5.1 (D7), 7.1 (D11), 7.2; MP 2.3, S1.2, S1.3, S2.5, 9, 10 · **Sources:** PH 3.1, EC-4; lead's independent check · **Confidence:** high
 
-- *Current design and evidence.* Of 36 numerical claims checked, 24 are correct, 2 are correct with a caveat, 9 are inconsistent and 1 is wrong. The full table is in Agent 08's review, section 3.1; the lead's own script, written before that review was read, agrees on every figure it shares with it.
-- *Problem.* The design's credibility rests on its arithmetic, and tests are about to be written against these numbers.
-- *Proposed improvement.* Correct: D5's "16 days" (17.2); D3's reason for the far regime; D11's "help 12 days away" for an outpost five light-hours out (17.2 days from home); D7's outcome line at 07:00 (a fight follows a sighting by at least 34 minutes, so "guard lost" cannot arrive with it); GD 7.2's "being awake changes nothing"; the propellant divisor (any value from 882 to 937 reproduces all nine cells; 910 holds across the whole ±15-minute band; 940 does not); the upper ends of the moon-hop ranges; "go dark doubles the time"; the S2.5 zoom range. Derive MP 9's tables from the layout in a test, and choose one wording for S1.3 ("within one unit" or "within rounding").
+- *Current design.* The documents carry about three dozen worked figures and tables, and stage 1's tests (S1.2, S1.3, S1.5) are written against them.
+- *Problem.* The design's credibility rests on its arithmetic, and tests are about to be written against numbers that do not all agree with each other.
+- *Evidence.* Of 36 numerical claims checked, 24 are correct, 2 are correct with a caveat, 9 are inconsistent and 1 is wrong. The full table is in Agent 08's review, section 3.1. The lead's own script, written before that review was read, agrees on every figure the two share.
+- *Proposed improvement.* Correct: D5's "16 days" (17.2); D3's reason for the far regime; D11's "help 12 days away" for an outpost five light-hours out (17.2 days from home); D7's outcome line at 07:00 (a fight follows a sighting by at least 34 minutes, so "guard lost" cannot arrive with it); GD 7.2's "being awake changes nothing"; the propellant divisor (any value from 882 to 937 reproduces all nine cells; 910 holds across the whole ±15-minute band; 940 does not); the upper ends of the moon-hop ranges; "go dark doubles the time"; the S2.5 zoom range. Choose one wording for S1.3 ("within one unit" or "within rounding").
+- *Alternatives.* None: these are corrections. The only choice is where a figure and a table disagree, which of the two moves.
+- *Player benefit.* Figures a player can plan with, and tests that pass for the right reason.
+- *Disadvantages.* None.
 - *Complexity.* Paper, an hour.
+- *Dependencies.* F-09, since rigid groups change which hop figures exist at all.
+- *Validation.* Derive MP 9's tables from the layout in a stage-1 test, on day 0 and on day 14.
 
 #### F-14 — The design centre is undeclared: one human, twenty, or five thousand
 
@@ -506,6 +513,7 @@ Each of the three is compared against its alternatives in section 7.
 - *Player benefit.* The experience people will actually have is the one that gets designed.
 - *Disadvantages.* A smaller promise.
 - *Complexity.* A sentence.
+- *Dependencies.* None; F-15, F-16 and F-23 depend on it.
 - *Validation.* A cohort model, one day of Python: active humans per neighbourhood by month under candidate arrival and retention rates.
 
 ### P2 — resolve before anyone but the owner plays
@@ -537,6 +545,7 @@ Each of the three is compared against its alternatives in section 7.
 - *Player benefit.* Neighbours exist; the lone ruler always has a farther frontier.
 - *Disadvantages.* Gives up the level start at low population.
 - *Complexity.* S for the rule; M for a world that grows on the clock.
+- *Dependencies.* F-14 (the design centre), F-15 (drains before rich ice is promised to newcomers), F-23 (the autopilot).
 - *Validation.* The cohort model of F-14, extended to count the tries needed to land beside a chosen rival under each rule.
 
 #### F-17 — The first session and the first week are undesigned and untested
@@ -557,10 +566,14 @@ Each of the three is compared against its alternatives in section 7.
 **Class:** Defect · **Priority:** P2 · **Concerns:** GD 7.1 (D12), 7.2 (D13), 7.4, 7.7 (D26) · **Sources:** MM-6, PX-9, AD-5, AD-10 · **Confidence:** high
 
 - *Current design.* An absent empire "runs on its doctrine and its governors. The details are open." Dormant at four weeks, "it keeps running, and its home stays protected". An AI empire at six months.
-- *Problem and evidence.* Scenario 5.6. One skipped day loses any outpost attacked in the first half of the gap. Dormancy changes nothing and, if shown, marks a target. After six months the home that "endures" is deleted.
-- *Proposed improvement.* The four rules both specialists signed in the debate: standing relief within a region; the docked garrison (F-05); the plunder rule (F-05); news that coarsens with age, as D9 coarsens it with distance. A yardstick beside D12: "two weeks away costs at most about N weeks". The absent empire runs on the same autopilot as a governor (F-23).
-- *Player benefit.* A holiday is survivable.
+- *Problem.* The 24-hour clock assumes a visit inside 24 hours, and D12 bounds one night. Nothing bounds a weekend, a holiday or a month.
+- *Evidence.* Scenario 5.6. One skipped day loses any outpost attacked in the first half of the gap. No standing answer relieves another settlement. Dormancy changes nothing and, if shown to others, marks a target. After six months the home that "endures" is deleted.
+- *Proposed improvement.* The four rules that the two specialists who disagreed on scenario 5.6 both signed in the debate: standing relief within a region; the guard inside the walls (F-05); the plunder rule (F-05); and news that coarsens with age, as D9 coarsens it with distance. A yardstick beside D12, its figure to be set: "two weeks away costs at most about N weeks". The absent empire runs on the same autopilot as a governor (F-23). Dormancy is never shown.
+- *Alternatives.* An absence stance the player sets, or that applies itself after some days: output stops and stores go to a vault. The adversarial reviewer showed that a vault entered by not visiting is a shield on demand, since a ruler who sees a fleet two days out simply stays away; it would have to be barred while a contact is tracked inbound.
+- *Player benefit.* A holiday is survivable, and the return is a page to read, not a backlog.
+- *Disadvantages.* Whatever protects an absent owner also lowers an attacker's reward, in a design that already favours the defender.
 - *Complexity.* S, reusing S4.8's summaries.
+- *Dependencies.* F-05, F-06, F-23.
 - *Validation.* After day 14 of the playtest the owner stays away five days, then records what was lost, whether it felt fair and how long the catch-up took.
 
 #### F-19 — Offence has no model, no motive and no price; a siege is a countdown
@@ -575,6 +588,7 @@ Each of the three is compared against its alternatives in section 7.
 - *Player benefit.* The fourth X exists, with a reason to extend to weigh against D11's risk.
 - *Disadvantages.* Any prize large enough to motivate an attacker is a loss large enough to break D12 for the defender. This is the tension the owner must set.
 - *Complexity.* Paper, then S to M.
+- *Dependencies.* F-01 (an attack is an operation), F-05, F-15; open questions 5 and 6.
 - *Validation.* The attacker's ledger for every target in the scenario under the full stack of protections; then two doctrine bots, headless, counting settlements that change hands per simulated month. Zero means a rule comes out.
 
 #### F-20 — A standing answer is a constant that one free probe reads
@@ -589,6 +603,7 @@ Each of the three is compared against its alternatives in section 7.
 - *Player benefit.* A probe reveals a sample and not the policy; scenario 5.4's fleet has a lever.
 - *Disadvantages.* A ratio needs a size to compare, so this depends on F-08's "size is visible when burning" and on F-10.
 - *Complexity.* S for one value per row; the screen gets smaller.
+- *Dependencies.* F-08 (size visible when burning), F-10 (a view for the commander), F-04.
 - *Validation.* A second human, told to be unpleasant, probes a paper doctrine each way; count the strikes that follow a probe and succeed.
 
 #### F-21 — The interface is desk-sized, fails its own touch rule and has no far-frontier state
@@ -596,23 +611,30 @@ Each of the three is compared against its alternatives in section 7.
 **Class:** Risk · **Priority:** P2 (the size classes are P1: S if decided before S2.4, L after) · **Concerns:** GD 4.2; MP 2.5, 2.8, 2.9, S2, S4.7 · **Sources:** UX-5 to UX-14, PH-6, PR-5, PX-11 · **Confidence:** high on the arithmetic; medium on priority
 
 - *Current design.* Seven screens on a hand-built immediate-mode kit; a free-zoom map over eight decades; a kinematic circle of possibility; one breakpoint at 120 mm.
-- *Problem.* Nothing drawn or specified shows the game's signature moment: a report hours old, an answer already given by doctrine, news still in flight. The circle is exact and useless (63,600 km at one hour, 1.6 million km at five, 0.25 AU at a day, 48 AU at fourteen days) and wrong in kind inside sensor cover, where a ship that burned would have been seen. At a framing that shows the Pale's orbit, the whole home neighbourhood is 0.05 mm wide.
+- *Problem.* Nothing drawn or specified shows the game's signature moment: a report hours old, an answer already given by doctrine, news still in flight.
+- *Evidence.* Ten of twelve kinds of control in the mockup are under the plan's own 9 mm on a 13-inch tablet. The one breakpoint at 120 mm classes a 7-inch handheld in landscape as wide. The circle is exact and useless (63,600 km at one hour, 1.6 million km at five, 0.25 AU at a day, 48 AU at fourteen days) and wrong in kind inside sensor cover, where a ship that burned would have been seen. At a framing that shows the Pale's orbit, the whole home neighbourhood is 0.05 mm wide.
 - *Proposed improvement.* Build in this order: the console prints the desk and ledger as text; then four list screens (a desk grouped by what can still be decided, opening on the player's own operations; the composer; a ladder of regions by light-time with doctrine; an "expected" list); then the map. A two-clock "there / here" ledger, with four words for the order chain. Four states of a track in place of the circle: *held* (burning in view; after the turnaround its target and hour are fixed), *on rails* (dark inside low-burn cover: a line with a corridor), *bounded* (dark inside hard-burn cover only), *lost* (outside cover: "lost since", no geometry); each read first as a time at one of the player's own places. Three size classes and a minimum text size. Redraw on input and events, not every frame. No text entry anywhere. The game's own reports (applied doctrine, the last transmission) are never folded to one line.
 - *Alternatives.* Map first (looks like a strategy game; empty at true scale and the costliest screen). Two linear timeline strips once the loop has earned them.
 - *Player benefit.* "What needs me, and by when?" answered at a glance, and the player told when not to look.
 - *Disadvantages.* Deferring the map defers the test of risk 4, and the owner may not be able to follow the Pale without it.
 - *Complexity.* Deferring the map, the strip and pinch takes an estimated 60–120 hours off the path to the first loop on the engine.
+- *Dependencies.* F-02 (the console comes first), F-10 (every bound shown is computed by one stated rule in the simulation), F-12.
 - *Validation.* Three readers who have not seen the design, shown the far-frontier wireframe: can you still do anything for Farpoint, by when, and when will you know?
 
 #### F-22 — Growth removes decisions and adds none
 
 **Class:** Unvalidated hypothesis · **Priority:** P2 · **Concerns:** GD 2.1 (D10), 5.1 (D7), 5.3 (D9) · **Sources:** GD-7, CD-5, PX-12, MS H3, EC H3 · **Confidence:** medium
 
-- *Current design.* D10 holds a visit at 5–10 minutes at any size; D9 holds it at about six items.
-- *Problem.* Thirty settlements for five is six times the empire on the same number of decisions of the same kind. Feedback slows from 3.5 hours to 6 days to 17 days to 3 months, and the last new verb on the design's own timelines arrives in month 2 or 3. Players may learn that the fun is at home and stay small.
+- *Current design.* D10 holds a visit at 5–10 minutes at any size; D9 holds it at about six items and requires a governor "at least as effective as managing by hand".
+- *Problem.* Thirty settlements for five is six times the empire on the same number of decisions of the same kind. Players may learn that the fun is at home and stay small.
+- *Evidence.* Feedback slows from 3.5 hours to 6 days to 17 days to 3 months. The last new verb on the design's own timelines arrives in month 2 or 3. Thirty settlements are still three pools, so growth adds no economic decision. With one best answer in most doctrine cells, the table is filled once.
 - *Proposed improvement.* A rule of scale, stated in GD 5.3: *a step of growth that automates a decision adds one at the next scale up.* Outpost: orders. Region: doctrine and operations. Several regions: where the propellant sits, where the seat is, and campaigns. Alliance: joint operations.
+- *Alternatives.* Weaker governors, so that managing by hand pays (rejected by the design itself: "when the tedious way is the best way, players do it and hate it"). A hard cap on attention (set aside in GD 5.3).
+- *Player benefit.* A large empire feels different to run, not longer or emptier.
+- *Disadvantages.* Each rung is new design, and a rung that is never built leaves the rule as a promise.
 - *Complexity.* Paper now; each rung is M later.
-- *Validation.* Twelve accelerated weeks on the console, counting doctrine changes and self-started operations per week.
+- *Dependencies.* F-01.
+- *Validation.* Twelve accelerated weeks on the console, counting doctrine changes and self-started operations per week. Doctrine changes falling to zero after week one with nothing rising in their place confirms the hypothesis.
 
 #### F-23 — AI empires as decided cannot take the initiative and cost more than the MVP's whole simulation
 
@@ -625,50 +647,101 @@ Each of the three is compared against its alternatives in section 7.
 - *Alternatives.* Full AI empires as decided. Environment only with a floor at a small group.
 - *Player benefit.* Neighbours that grow, defend and can be struck, far sooner.
 - *Disadvantages.* AI neighbours do not wage planned war. Whether a labelled machine is worth outwitting is risk 5, untested.
+- *Complexity.* M for the autopilot, which D9 needs in any case; S to M for seeded raiders with bases; L, postponed, for rulers that plan.
 - *Dependencies.* F-01 (the operation is the AI's vocabulary), F-10.
 - *Validation.* A solo month on the console after the first coded loop. The environment must be able to produce the signature moment, a dark approach on an exposed outpost, from a seeded rule and not from a hand.
 
 #### F-24 — The seat is a rare decision, and succession as written moves the player faster than light
 
-**Class:** Open design decision · **Priority:** P2 (the succession rule is S and should be decided before S3.7) · **Concerns:** GD 4.3 (D5, D6), open question 2; D31 · **Sources:** MS-10, PH-8, PH unintended consequence 4, PR-2 · **Confidence:** high on the contradiction
+**Class:** Open design decision · **Priority:** P2 (the succession rule is S and should be decided before S3.7) · **Concerns:** GD 4.3 (D5, D6), open question 2; D31 · **Sources:** MS-10, PH-8, PH unintended consequence 4, PR-2 · **Confidence:** high on the contradiction; medium on how live the decision can be made
 
-- *Problem and evidence.* Scenario 5.11. The shortest move between regions (4.4 days) is longer than every siege clock the seat could travel to, so a seat move can never be a reaction, only an anticipation. In the MVP it cannot be felt at all.
-- *Proposed improvement.* Succession takes the light-time from the place of loss to the successor; scuttling the court ship is abdication under the same rule. The seat becomes a live decision when there are operations to accompany.
-- *Complexity.* S, given F-10.
+- *Current design.* The seat can move, at real travel time. If it is lost, "command passes to a successor seat the player named in advance", and the player "resumes with only what the successor seat knew". How long the gap lasts is open.
+- *Problem.* If command passes at once, the player's point of view jumps to the successor faster than light, carrying what the player saw. D5 set exactly that aside "for good". Separately, the decision D5 is proud of ("where should the ruler be?") is rarely worth taking.
+- *Evidence.* Scenario 5.11. The shortest move between regions (4.4 days) is longer than every siege clock the seat could travel to, so a seat move can never be a reaction, only an anticipation. A seat at home cannot be lost; a seat aboard a strength-1 ship can. In the MVP the move to the Pale cannot finish inside the test.
+- *Proposed improvement.* Succession takes the light-time from the place of loss to the successor; giving up the seat deliberately follows the same rule. The seat becomes a live decision when there are operations for a ruler to accompany (F-01).
+- *Alternatives.* A fixed gap of a day or so: simple and arbitrary, and any gap long enough to matter to an attacker is a ban on playing.
+- *Player benefit.* No lock-out longer than the physics demands, and no faster-than-light jump to exploit.
+- *Disadvantages.* A five-hour gap is invisible at a few visits a day, so a strike on the ruler costs its victim a vantage and a ship and little else. That may be right.
+- *Complexity.* S.
+- *Dependencies.* F-10 (a view for a place that is not the seat).
+- *Validation.* On paper: check that no order can leave the new seat before light from the old one arrives. In play: one planned operation of six days or more near Vesper, counting the decisions that existed only because the seat was there.
 
 #### F-25 — Waiting has an end and no middle
 
-**Class:** Unvalidated hypothesis · **Priority:** P2 · **Concerns:** GD 3.2, 4.2; MP 2.9 · **Sources:** PX-7, GD-8, CD H6, UX H6, EC H6 · **Confidence:** medium
+**Class:** Unvalidated hypothesis · **Priority:** P2 · **Concerns:** GD 3.2 (D2), 4.2, 6.1 (D22); MP 2.9 · **Sources:** PX-7, GD-8, CD H6, UX H6, EC H6 · **Confidence:** medium
 
-- *Problem and evidence.* Section 3, H6.
-- *Proposed improvement.* Report-due marks with an overdue state (F-01). The turnover as a computed beat for a force flying below its greatest thrust: brake now, or coast and brake late. "Next news" at the end of every visit. A supply reserve tuned so that one lost convoy matters.
-- *Validation.* Log expected beats landing per visit. Under one per visit the wait is empty and no timeline fixes it.
+- *Current design.* An order states its earliest confirmation; a timeline shows arrivals and completions over the coming weeks.
+- *Problem.* Between "sent" and "outcome read" nothing changes the odds or asks for a decision, and often nothing the player chose is at stake.
+- *Evidence.* Section 3, H6. Journeys last 4.4 to 54 days with no event between departure and arrival. The mockup's own timeline shows four beats in sixteen days, one per twelve visits. In the scenario no single lost convoy forces a decision.
+- *Proposed improvement.* Report-due marks with an overdue state (F-01). The flip at the midpoint as a computed beat: commit, or coast on as a fly-by that looks and does not fight. "Next news" at the end of every visit. A supply reserve tuned so that one lost convoy matters.
+- *Alternatives.* A scrubbing timeline that projects positions forward (withdrawn by its proposer: a linear fortnight is 0.8 mm an hour on the tablet). Filling waits with opportunities (D24), which risks a to-do list.
+- *Player benefit.* A quiet visit has a forecast to check, and the game says when not to come back.
+- *Disadvantages.* A report due at a stated time is an appointment; the marks must be read as "not before", not "be here at".
+- *Complexity.* S on the "expected" list.
+- *Dependencies.* F-01; due times come from believed positions, so "overdue" needs a stated tolerance (F-10).
+- *Validation.* Log expected beats landing per visit, and whether the "expected" list is opened on a visit with nothing to decide. Under one beat per visit the wait is empty and no timeline fixes it.
 
 #### F-26 — Alliances and second accounts step round the delay; D16's protections do not hold
 
-**Class:** Risk · **Priority:** P2 · **Concerns:** GD 4.3 (D5), 7.3 (D15, D16) · **Sources:** MM-4, AD-6, AD-9, MM-7 · **Confidence:** high in logic
+**Class:** Risk · **Priority:** P2 · **Concerns:** GD 1, 4.3 (D5), 7.3 (D15, D16) · **Sources:** MM-4, MM-7, AD-6, AD-9 · **Confidence:** high in logic; the size depends on population
 
-- *Problem.* An alliance in a voice chat is the "several seats" D5 set aside for good. For organised players the delay is on command and not on knowledge; the first design goal holds in full only for the unallied. The dominant strategy is to stay small, federate and never need a governor. Several people on one account defeat the night protection for whoever does it.
-- *Proposed improvement.* Accept it, as D15 does, and say so in the design goals. Build no fairness mechanism on the age of information. Rely on drains that bind every point of strength whoever owns it. Offer the honest player what a second account would give: standing relief by agreement for an ally's settlements in the same neighbourhood, as one shared record. Test it early with two seats and a shared folder.
+- *Current design.* Words are instant and deeds obey light (D15). Second accounts are forbidden by rule and "made weak by design": a newcomer does not choose where they start, and a home sees only its near surroundings (D16).
+- *Problem.* An alliance in a voice chat is the "several seats" D5 set aside for good. For organised players the delay is on command and not on knowledge. The dominant strategy is to stay small, federate and never need a governor.
+- *Evidence.* Registering together is choosing the same neighbourhood. The Home array of MP 9 sees a hard burn at 10 AU, twice the distance to the next neighbourhood. Three accounts cost 15–30 minutes a visit under D10. A home that cannot be taken makes a second account a sensor post and a farm that cannot be removed. Several people on one account defeat the night protection for whoever does it. Allied relief can only arrive inside one neighbourhood (0.12 AU in 24 hours).
+- *Proposed improvement.* Accept it, as D15 does, and say so in the design goals. Build no fairness mechanism on the age of information. Rest D16 on what holds at this population: transfers by convoy only, lossy capture, upkeep that binds every point of strength whoever owns it, honours that grant nothing. Offer the honest player what a second account would give: standing relief by agreement for an ally's settlements in the same neighbourhood, as one shared record that an attack in sight overrides.
+- *Alternatives.* Fighting it by delaying messages or policing accounts (set aside in D15; impossible for one developer). Treaties as two independent standing answers honoured by far forces until news arrives (shown in the debate to be a sneak attack with a computed window, and withdrawn).
+- *Player benefit.* A lone player is not structurally behind a group that shares a chat channel.
 - *Disadvantages.* A narrower concept than the first design goal states.
+- *Complexity.* S for the restatement; S for treaty relief on top of regional relief.
+- *Dependencies.* F-06, F-10, F-15.
 - *Validation.* A two-seat week by file: does each player act on something only the other told them, and does a player with an ally stop founding far regions?
 
 ### P3 — later
 
 #### F-27 — Honours can be gamed and are scoped to the universe
 
-**Class:** Improvement opportunity · **Priority:** P3 · **Concerns:** GD 7.6 (D25) · **Sources:** AD-12, MM-9, GD-10, CD rec 4.
-"Farthest reach" rewards the sprawl for which D25 itself rejects a ranking; "fastest rise" goes to an account fed by its alliance; with one human there is no rival and with 5,000 a handful of honours pass over 99% of players. *Proposal:* honours measure what was done within the age, are awarded per neighbourhood cohort as well as per universe, grant nothing, and record named operations; optionally the ruler declares up to three ambitions at the start of an age. *Complexity:* S, later.
+**Class:** Improvement opportunity · **Priority:** P3 · **Concerns:** GD 7.6 (D25), open question 12 · **Sources:** AD-12, MM-9, GD-10, CD rec 4 · **Confidence:** medium; partly preference
+
+- *Current design.* At the end of each age honours are awarded in categories "such as farthest reach, richest trade, greatest explorer and fastest rise" and entered in a chronicle.
+- *Problem.* The categories reward what the design says it does not want, and are awarded at a scale where they motivate nobody.
+- *Evidence.* "Farthest reach" rewards the sprawl for which D25 itself rejects a ranking, and is won by one ship on a low burn outward for the whole age. "Fastest rise" goes to a fresh account fed by its alliance. With one human there is no rival; with 5,000, a handful of honours pass over 99% of players.
+- *Proposed improvement.* Honours measure what was done within the age, are awarded per neighbourhood cohort as well as per universe, grant nothing, and record named operations with their dates.
+- *Alternatives.* Declared ambitions: at the start of an age the ruler names up to three aims and the chronicle records what came of them (works for one player; one more thing to author). Great works as a shared, unbounded sink (D25, "later").
+- *Player benefit.* A finish line at every population, and a reason to carry a plan through.
+- *Disadvantages.* An honour that grants nothing motivates less.
+- *Complexity.* S, later.
+- *Dependencies.* F-01 (operations are what the chronicle records).
+- *Validation.* Test each category on paper against the turtle and the sprawler; neither should win it by default.
 
 #### F-28 — Topology, server and persistence at scale are unscoped
 
-**Class:** Risk · **Priority:** P3, except one sentence · **Concerns:** GD 3.3, 7.4 (D17); MP 2.7 · **Sources:** MM 3.1, PR-11, PH analysis F.
-A universe that never resets needs a migration for every save-format change after it opens (MP 2.7 has none), a host for years, and 250 neighbourhoods for 5,000 humans. *Proposal:* decide who hosts, and for how many, before more design goes into D16, D17, D25 and D26. Use the clause D17 already contains: the first public universe is a test universe, says so, and states its minimum life, with the chronicle carried forward. That reopens nothing.
+**Class:** Risk · **Priority:** P3, except one sentence · **Concerns:** GD 3.3 (D4), 7.4 (D17); MP 2.7 · **Sources:** MM 3.1, PR-11, PH analysis F and rebuttal · **Confidence:** medium
+
+- *Current design.* One persistent universe that grows by neighbourhoods; nothing about a server is decided; the save format has no migration.
+- *Problem.* D17 is the least reversible decision in the document and the last one anything planned can test.
+- *Evidence.* 5,000 humans need 250 neighbourhoods; one sun plausibly holds 100–280 places in bound groups, so the rest are unbound clusters that drift. A universe that never resets needs a migration for every save-format change after it opens, and a host for years. The client runs on Windows only.
+- *Proposed improvement.* Decide who hosts, and for how many, before more design goes into D16, D17, D25 and D26. Use the clause D17 already contains: the first public universe is a test universe, says so, and states its minimum life, with the chronicle carried forward.
+- *Alternatives.* Finite universes of about a year as the permanent model (reopens "seasons", which D17 set aside for a reason no reviewer disputed). A cap of about 25 neighbourhoods per universe, with a second universe beyond that.
+- *Player benefit.* Mistakes in the first universe's tuning are not permanent.
+- *Disadvantages.* Players may invest less in a world they know will end.
+- *Complexity.* A sentence now; L when a server is built.
+- *Dependencies.* F-14.
+- *Validation.* None is possible before there are players; that is the reason for the sentence.
 
 #### F-29 — Voice, symbols and colour
 
-**Class:** Improvement opportunity · **Priority:** P3 · **Sources:** CD-8, CD rec 9, UX-15.
-The screen speaks as an operations console; the fantasy is a sovereign reading dispatches. *Proposal:* a first-person voice for the three reports that are this game's own (the last transmission, applied doctrine, a governor's request), which also solves F-10's leak: "I make it here Wednesday 22:00, and I stand to at 20:00 unless I hear from you" is the commander's own estimate. A symbol for *unknown*. Never colour alone. *Complexity:* S.
+**Class:** Improvement opportunity · **Priority:** P3 · **Concerns:** GD 4.2 · **Sources:** CD-8, CD rec 9, UX-15 · **Confidence:** low-medium; partly preference
+
+- *Current design.* The mockup speaks as an operations console: "Operations Digest", "Decision Planning", "+18% interdiction risk".
+- *Problem.* The player reads figures like a manager when the fantasy is a sovereign reading dispatches from people. Colour and symbol each carry several meanings.
+- *Evidence.* Amber means warning, trade-off, unread and "now"; teal means own forces, selection, the primary action and confirmation; the bracket glyph marks both the seat and a threatened outpost. There is no symbol for *unknown*, though by D27 every track starts unknown.
+- *Proposed improvement.* A first-person voice for the three reports that are this game's own (the last transmission, applied doctrine, a governor's request). It also closes a leak (F-10): "I make it here Wednesday 22:00, and I stand to at 20:00 unless I hear from you" is the commander's own estimate, carried by a message. A symbol for unknown; never colour alone.
+- *Alternatives.* Keep the console voice everywhere (cheapest; consistent with a desktop audience that likes a command console).
+- *Player benefit.* A ruler among people; reports worth reading.
+- *Disadvantages.* Templated prose may not survive its tenth reading.
+- *Complexity.* S.
+- *Dependencies.* None.
+- *Validation.* Write thirty reports from templates and read them at one sitting; show one digest in both voices side by side.
 
 ## 5. Scenario stress tests
 
