@@ -3,6 +3,7 @@
 #include "FramingScreen.h"
 
 #include "Arden.h"
+#include "MapLabels.h"
 #include "Units.h"
 
 #include <algorithm>
@@ -10,8 +11,10 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace GameApp
 {
@@ -79,7 +82,7 @@ double FramingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _are
     return NeuronClient::Point{point.x + map.left, point.y + map.top};
   };
 
-  // Orbits, then Arden, then the bodies and their names above them.
+  // Orbits, then Arden, then the bodies, then their names above everything.
   for (std::size_t index = 0; index < m_system.GroupCount(); ++index)
   {
     const CommonLogic::BoundGroup& group = m_system.GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)});
@@ -88,6 +91,7 @@ double FramingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _are
   draw.FillCircle(toScreen({}), _ui.Pixels(STAR_RADIUS_MILLIMETERS), NeuronClient::Color{1.0f, 0.85f, 0.45f, 1.0f});
 
   const float bodyRadius = _ui.Pixels(BODY_RADIUS_MILLIMETERS);
+  std::vector<std::optional<NeuronClient::Point>> points(m_system.BodyCount());
   for (std::size_t index = 0; index < m_system.BodyCount(); ++index)
   {
     const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
@@ -96,14 +100,36 @@ double FramingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _are
     {
       continue;
     }
+    points[index] = point;
     const bool selected = m_selectedBody == index;
     if (_ui.Mark(NeuronClient::MakeId("body", index), point, bodyRadius, selected ? theme.focus : theme.accent))
     {
       m_selectedBody = index;
     }
-    const NeuronClient::Rect label = {point.x + bodyRadius * 2.0f, point.y - _ui.Body().emPixels, point.x + _ui.Pixels(50.0),
-                                      point.y + _ui.Body().emPixels};
-    draw.Text(Widen(m_system.BodyAt(body).name), _ui.Body(), label, selected ? theme.text : theme.mutedText);
+  }
+
+  // Marks closer than a touch target share a name, since a finger cannot tell them apart either:
+  // at the whole system's scale, a bound group is one name.
+  const std::vector<MapLabel> labels = LabelBodies(m_system, points, bodyRadius, _ui.TargetPixels());
+  std::vector<std::wstring> texts;
+  std::vector<NeuronClient::Size> sizes;
+  for (const MapLabel& label : labels)
+  {
+    texts.push_back(Widen(label.text));
+    const NeuronClient::Size measured = _ui.Measure(texts.back(), _ui.Body(), map.Width());
+    // A pixel to spare, so that the layout does not wrap a line measured to fit exactly.
+    sizes.push_back({std::ceil(measured.width) + 1.0f, measured.height});
+  }
+  const std::vector<std::optional<NeuronClient::Rect>> placed = PlaceLabels(labels, sizes, bodyRadius);
+  for (std::size_t index = 0; index < labels.size(); ++index)
+  {
+    if (!placed[index].has_value())
+    {
+      continue;
+    }
+    const bool selected =
+      m_selectedBody.has_value() && std::ranges::find(labels[index].bodies, *m_selectedBody) != labels[index].bodies.end();
+    draw.Text(texts[index], _ui.Body(), *placed[index], selected ? theme.text : theme.mutedText);
   }
 
   // A scale bar a quarter of the map wide, and the time.
