@@ -1,25 +1,26 @@
 # Vector:Zero — MVP Implementation Plan
 
-How the first playable build of Vector:Zero is built, in stages and in tasks the size of a pull request. It turns the MVP proposal into work: `GameDesign.md` section 9 has the decisions behind it (D30 to D32, D35, D36), and `AGENTS.md` governs how every line of it is written.
+How the first playable build of Vector:Zero is built, in stages and in tasks the size of a pull request. It turns the MVP proposal into work: `GameDesign.md` section 9 has the decisions behind it (D30 to D32, D36, D53), and `AGENTS.md` governs how every line of it is written.
 
-**Status.** Accepted by the owner on 3 December 2026 (D32) and revised on 4 December 2026 after the design review (D35, D36; the review's record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md)). The destination is unchanged: an engine-drawn build of the real game. The route is different: paper, then the simulation played from a console, then four list screens, then the map. Every number in this file is a playtest value. Nothing here belongs in the tuning table of `GameDesign.md` until a playtest has earned it a place there.
+**Status.** Accepted by the owner on 3 December 2026 (D32) and revised on 4 December 2026 after the design review (D36, D53; the review's record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md)). The MVP is built directly as the application it will be, drawn and under the finger: there is no paper stage and no console version (D53), because how the game looks and feels is part of what is being tested. Inside it the loop is played on list screens first; the map of beliefs is built next, and before the playtest. Every number in this file is a playtest value. Nothing here belongs in the tuning table of `GameDesign.md` until the playtest has earned it a place there.
 
-**How to use it.** Work through the stages in order; the drawing track (section 10) runs beside them at the owner's pace and nothing in stages 1 to 5 waits for it. Each stage ends at a gate: a question about play, with what counts as a pass and what as a reason to change course written down before it is played (section 17). Each task has an identifier such as `S2.3`, which is used in the branch name and the PR title. A task is done when its "done when" line is true and the checklist in `AGENTS.md` section 7 is ticked. Where a task makes an engineering decision, it writes the ADR named beside it in the same commit. When the build teaches something that contradicts this plan, change the plan in the same PR: the plan has to describe the work as it actually is.
+**How to use it.** Work through the stages in order. Each task has an identifier such as `S1.3`, which is used in the branch name and the PR title. A task is done when its "done when" line is true and the checklist in `AGENTS.md` section 7 is ticked. Where a task makes an engineering decision, it writes the ADR named beside it in the same commit. Two stages end at a gate: a question about play, with what counts as a pass and what as a reason to change course written down before it is played (section 15). When the build teaches something that contradicts this plan, change the plan in the same PR: the plan has to describe the work as it actually is.
 
-Task numbers changed with the revision. Section 21 says where each old task went.
+Some task numbers differ from the plan of 3 December. Section 19 says where each old task went.
 
 ---
 
 ## 1. What is being built
 
-The MVP is the smallest build of the real game that someone can play in real time and come back from with answers. It tests risks 1 to 4 and 8 to 10 in `GameDesign.md` section 9: whether commanding by report and doctrine is fun, whether the pace holds, whether the catalogue is deep enough, whether old information is readable on a touch screen, whether the game is an inbox, whether the delay decides anything, and whether presence still pays. It does not test risk 5: it contains scripted raiders and no ruler run by the game.
+The MVP is the smallest build of the real game that someone can play for a week in real time and come back from with answers. It tests risks 1 to 4 and 8 to 10 in `GameDesign.md` section 9: whether commanding by report and doctrine is fun, whether the pace holds, whether the catalogue is deep enough, whether old information is readable on a touch screen, whether the game is an inbox, whether the delay decides anything, and whether presence still pays. It does not test risk 5: it contains scripted raiders and no ruler run by the game. Nor does it test the first session (D50): it starts in month 3.
 
-**Decided for it (D31, as amended by D36).**
+**Decided for it (D31, as amended by D36 and D53).**
 
-- It starts in month 3 with the empire already built: the Ruler's Desk scenario (section 14).
+- It is the application itself, drawn by the engine and played by touch and by mouse. Nothing is played on paper or from a console first.
+- It starts in month 3 with the empire already built: the Ruler's Desk scenario (section 12).
 - The seat of command can move aboard the court ship, and it cannot be lost. The run starts with the ruler aboard it.
 - Text is laid out by DirectWrite and drawn by D3D12 from a glyph atlas.
-- The owner is not the only player. Someone else plays from the paper sitting onward, and at least once someone plays to break it. The design partner writes the raid plans, and no player opens them.
+- The owner is not the only player. At least one other person plays the build, and people who did not build it read its screens. The design partner writes the raid plans, and no player opens them.
 - Touch is tested on a Snapdragon X-class tablet or 2-in-1.
 - The scenario has something to want: an aim, one founding, and a far frontier that can be acted on inside the run.
 
@@ -32,12 +33,11 @@ The MVP is the smallest build of the real game that someone can play in real tim
 - **Operations.** An aim, a force and thrust, one end condition, and dated expectations (D40).
 - **Regions and logistics.** Three regions, each with one pool and a reserve. Convoys between them, fights, slow sieges, sack and the last transmission. A response budget for every settlement (D42).
 - **Knowledge.** Three tiers: the truth, what each region knows, what the seat knows (D39).
-- **The console.** The whole loop played as text: the desk, the ledger, the composer, the list of what is expected, the regions with their doctrine.
-- **The first drawn build.** The same four as list screens on the engine, by touch and by mouse.
+- **The screen.** A desk, an order composer, the regions with their doctrine, and a list of what is expected; then a map of beliefs and a timeline (D49).
 - **Opponents.** Scripted raiders with a base that can be found and struck, one trader and one passive AI empire.
 - **Running between visits.** The game saves itself and catches up after being closed. It writes a visit log, an event log, a belief log and a choice log, and has developer controls for testing only.
 
-**Out.** Network, server, chat, research, full AI empires, the autopilot and governors' development policy, losing the seat, upkeep and store limits (a fortnight cannot show a drain), ages and honours, inactivity, notifications and audio. The free-zoom map of beliefs and the graphical timeline are in the plan and after the gates (stage 8). A second human is in, by file, at stage 7.
+**Out.** A paper stage and a console version (D53). Network, server, a second human, chat, research, full AI empires, the autopilot and governors' development policy, losing the seat, upkeep and store limits (a week cannot show a drain), ages and honours, inactivity, notifications and audio. A built first hour (founding from nothing, a build queue, surveys). Each one is a later stage. Views are indexed by seat from the start (3.5), so that a second seat is data when its day comes.
 
 ---
 
@@ -45,18 +45,16 @@ The MVP is the smallest build of the real game that someone can play in real tim
 
 | Stage | What exists at its end | Gate | The question it answers |
 |---|---|---|---|
-| 0. Paper | The catalogue and the rules of section 15, played and repaired; a first week played | G0 | Are the responses real choices? Does a standing answer's outcome feel mine? Do operations make the ruler speak first? |
-| 1. Foundations | The solution, the checkers, CI | — | — |
-| 2. The simulation core | The universe runs, headless and under test | — | — |
+| 0. Foundations | An empty window on both platforms, with every CI gate live | — | — |
+| 1. The simulation core | The universe runs, headless and under test | — | — |
+| 2. Drawing | Shapes, text and a list under the finger | — | — |
 | 3. Knowledge | Each place knows only what has reached it | — | Can the knowledge model keep pace? (risk 6) |
-| 4. Command | The loop, played from the console, compressed | G1 | Does the loop hold on real rules? Is any response dominated? Does the delay decide anything? Does presence still pay? |
-| 5. The scenario and the run | Seven days in real time from text, twice | G2 | Does anyone return unprompted? |
-| R. Drawing (parallel) | A window, shapes, text, a list under the finger | — | — |
-| 6. The first drawn build | Four list screens on the tablet | G3 | Can someone who did not build it read old, uncertain information on a handheld? |
-| 7. Two seats | Two players by file, seven days | G4 | Do a human neighbour, a 24-hour siege and free talk produce play? |
-| 8. The map and the timeline | The map of beliefs | — | — |
+| 4. Command | The loop, played by touch on four list screens | G1 | Does the loop hold on real rules? Is any response dominated? Does the delay decide anything? Does presence still pay? |
+| 5. The map and the timeline | The map of beliefs | — | — |
+| 6. The scenario and the run | A build ready for a week of play | — | — |
+| 7. The playtest | Two weeks of play by more than one person | G2 | Does anyone return unprompted? Is it readable, and does it look and feel like the game? |
 
-A built first hour (founding, a build queue, surveys) is beyond this plan; its paper version is in stage 0.
+The loop is on screen at the end of stage 4, before the map exists, so that the first played loop comes as early as an engine-drawn build allows. The map follows at once and is in the playtest.
 
 ---
 
@@ -66,25 +64,24 @@ A built first hour (founding, a build queue, surveys) is beyond this plan; its p
 
 | Project | Kind | Namespace | Depends on | Holds |
 |---|---|---|---|---|
-| `Simulation` | static library | `Simulation` | standard library only | The universe, its rules, the three tiers of knowledge, the desk and ledger models, the scenario and saving. It includes no Windows header, so it can move to a server unchanged. |
-| `Session` | static library | `Session` | `Simulation`, standard library | What a run is: the wall-clock seam, the run folder, the logs, the exchange of digests and orders by file, and the developer controls. Both executables use it. |
-| `VectorZeroConsole` | Windows console executable | `Console` | `Simulation`, `Session` | The text driver: prints the desk and the ledger, reads a choice. It stays on as a test harness. |
 | `Engine` | static library | `Engine` | Windows SDK | The window, the D3D12 device and frame, 2D shapes, text, pointer input and the interface kit. It knows nothing of the game (R9). |
-| `VectorZero` | Windows executable | `Client` | `Engine`, `Simulation`, `Session` | The entry point and the screens. |
-| `SimulationTests` | native unit-test DLL | `SimulationTests` | `Simulation` | The bulk of the testing. |
-| `SessionTests` | native unit-test DLL | `SessionTests` | `Session` | The logs, the clock seam, the file exchange. |
+| `Simulation` | static library | `Simulation` | standard library only | The universe, its rules, the three tiers of knowledge, the desk and ledger models, the scenario and saving. It includes no Windows header, so it can move to a server unchanged. |
+| `VectorZero` | Windows executable | `Client` | `Engine`, `Simulation` | The entry point, the wall-clock seam, the screens, the logs and the developer controls. |
 | `EngineTests` | native unit-test DLL | `EngineTests` | `Engine` | Tests that need no GPU: geometry, gestures, the interface layout. |
+| `SimulationTests` | native unit-test DLL | `SimulationTests` | `Simulation` | The bulk of the testing, including the generated fortnights of S4.11. |
 
-The solution is `VectorZero.slnx` at the repository root. The edges run one way: the executables reach the libraries, `Session` reaches `Simulation`, `Engine` reaches neither of the other two and they do not reach it, and the tests reach only their own library. `Simulation`, `Session`, `VectorZeroConsole` and their tests are created in stage 1; `Engine`, `EngineTests` and `VectorZero` in the drawing track.
+The solution is `VectorZero.slnx` at the repository root. The edges run one way: `VectorZero` reaches both libraries, the two libraries never reach each other, and the tests reach only their own library.
 
-The desk and the ledger (3.5) are models in `Simulation`, not code in a screen, so that the console and the client print and draw the same thing and every figure either shows is worked out in one place.
+The executable's namespace is `Client` because that is the role its code plays: when a server arrives, `Simulation` moves behind it and the screens stay where they are. The executable owns the `Simulation::Universe`, the class that runs the simulation, in-process, and talks to it only through the public interface in 3.5.
 
-**The Windows header.** `Engine/WindowsHeaders.h` is the one header that defines `NOMINMAX`, `WIN32_LEAN_AND_MEAN`, `NOMCX`, `NOSERVICE` and `NOHELP` and includes `<windows.h>` (`AGENTS.md` section 4). `Engine` and `VectorZero` include it. `Simulation`, `Session` and `VectorZeroConsole` never do; the console uses the standard library's streams.
+The desk and the ledger (3.5) are models in `Simulation`, not code in a screen, so that every figure a screen shows is worked out in one place and can be tested without a window.
+
+**The Windows header.** `Engine/WindowsHeaders.h` is the one header that defines `NOMINMAX`, `WIN32_LEAN_AND_MEAN`, `NOMCX`, `NOSERVICE` and `NOHELP` and includes `<windows.h>` (`AGENTS.md` section 4). `Engine` and `VectorZero` include it, and `Simulation` never does.
 
 ### 3.2 Time
 
 - **Sim time** is a `std::int64_t` count of milliseconds since the run began, wrapped in a strong type `SimTime`, with a `SimDuration` beside it. It never holds wall time.
-- **The wall-clock seam.** `Session::WallClock` is the only code that reads the system clock. It maps wall time to sim time through an anchor stored in the save: the run's start, in wall time and as a sim time. At 1 : 1 that is plain subtraction. The speed switch moves the anchor and marks the run as not counting.
+- **The wall-clock seam.** `Client::WallClock` is the only code that reads the system clock. It maps wall time to sim time through an anchor stored in the save: the run's start, in wall time and as a sim time. At 1 : 1 that is plain subtraction. The speed switch moves the anchor and marks the run as not counting.
 - **Display.** Sim time is shown as local clock time and weekday, because the game runs at 1 : 1. The scenario starts on "Monday 07:00", which is the next local Monday 07:00 after the run is created.
 - **The delay scale.** Every light delay passes through one function and one value, `LIGHT_DELAY_SCALE_HUNDREDTHS` (100 is the real speed of light; 0 switches the delay off; 500 is five times the delay). A run records its scale in every log. A run at any scale but 100 is a comparison arm and is marked as one (D38).
 
@@ -95,7 +92,7 @@ The desk and the ledger (3.5) are models in `Simulation`, not code in a screen, 
 - **A journey inside a group** takes `2·√(d / a)` for the pair's listed separation `d`, whatever the date.
 - **A journey between groups** is a straight line in Arden's frame, from the centre of the group it leaves to where the centre of the destination group will be on arrival: accelerate to the midpoint, turn and brake. The arrival time is found by bisection on `T = t0 + 2·√(|P(T) − start| / a)`, which is monotonic for every thrust in the game. The profile also allows burn, coast, brake, which raiders use to arrive dark.
 - **The approaches.** A force in flight between groups is in the approaches for the first and last `APPROACH_DURATION_HOURS` (24) of its flight. A journey inside a group is in the approaches throughout. Forces meet only at bodies and in the approaches (D37). A force on a scouting operation does not brake: it passes through, looks, and can neither fight nor be fought.
-- **Propellant** is charged on the whole force: strength × `Δv / 910 km/s`, where `Δv = 2·√(d·a)`, rounded to a tenth of a unit and never less than a tenth. A journey inside a group has a listed cost per point: 0.2 at more than 0.3 g, 0.1 at 0.3 g or less. Section 14 has the tables. Linear in `Δv` is a playtest choice; D22 allows a steeper curve.
+- **Propellant** is charged on the whole force: strength × `Δv / 910 km/s`, where `Δv = 2·√(d·a)`, rounded to a tenth of a unit and never less than a tenth. A journey inside a group has a listed cost per point: 0.2 at more than 0.3 g, 0.1 at 0.3 g or less. Section 12 has the tables. Linear in `Δv` is a playtest choice; D22 allows a steeper curve.
 - **Who pays.** A move is paid from the pool of the region the force leaves. An operation that returns is charged for both legs when it leaves. With an empty pool a region's industry stops and its forces do not move.
 
 ### 3.4 Light, sensors and messages
@@ -108,7 +105,7 @@ The desk and the ledger (3.5) are models in `Simulation`, not code in a screen, 
 
 ### 3.5 Truth, place and seat: the one hard boundary
 
-No executable ever sees the true state (D5, D39; `GameDesign.md` 4.5 and 10).
+The client never sees the true state (D5, D39; `GameDesign.md` 4.5 and 10).
 
 - `Simulation::World` holds the truth. It is internal to `Simulation` and its tests.
 - `Simulation::PlaceView` holds what a place knows. There is one for each region and one for the seat, each an observer whose position is a function of time. A view holds:
@@ -116,8 +113,8 @@ No executable ever sees the true state (D5, D39; `GameDesign.md` 4.5 and 10).
   - the last report on each of the player's own forces, convoys, settlements and pools, with its age;
   - for the seat: the desk and the ledger.
 - A local commander, a doctrine trigger, an act-by moment and a raider read the view of their own region, never `World` and never the seat's view. "Doctrine will apply at 07:42" reaches the seat as the commander's own estimate, in a message.
-- `Simulation::Universe` is the facade: `AdvanceTo(SimTime)`, `View(SeatId)`, which returns `const PlaceView&`, `Draft(SeatId, order)` and `Submit(SeatId, order)`. Views are indexed by seat from the start, so the second seat of stage 7 is data.
-- **Enforced, not trusted.** `Session`, `VectorZeroConsole` and `VectorZero` may include only the public headers of `Simulation`: `Universe.h`, `PlaceView.h`, `Desk.h`, `Ledger.h`, `Order.h`, `Operation.h`, `Catalogue.h`, `SimTime.h` and `Vec2.h`. `Build/CheckProjectFiles.py` fails any other include across that edge.
+- `Simulation::Universe` is the facade: `AdvanceTo(SimTime)`, `View(SeatId)`, which returns `const PlaceView&`, `Draft(SeatId, order)` and `Submit(SeatId, order)`. Views are indexed by seat from the start, so a second seat is data when its day comes.
+- **Enforced, not trusted.** `VectorZero` may include only the public headers of `Simulation`: `Universe.h`, `PlaceView.h`, `Desk.h`, `Ledger.h`, `Order.h`, `Operation.h`, `Catalogue.h`, `SimTime.h` and `Vec2.h`. `Build/CheckProjectFiles.py` fails any other include across that edge.
 
 **A track has one of four states (D49),** and the state is worked out in `Simulation` by one rule:
 
@@ -143,7 +140,7 @@ The desk ends with one line: "nothing known needs you before 19:40", the earlies
 
 **The ledger** is how a distant report is read: rows of "there" and "here", each marked *known* or *not yet heard*, then what an order sent now would still reach ("still in reach: lands 12:05, 14 h 29 min before it can fall") and what it would not ("too late"). An order's path has four named moments: *lands*, *acknowledged*, *done*, *result known*.
 
-The Farpoint example, used in the tests and at gate G3. The seat is at Halla, five light-hours from the Pale, and it is Tuesday 07:02.
+The Farpoint example, used in the tests and at both gates. The seat is at Halla, five light-hours from the Pale, and it is Tuesday 07:02.
 
 | There | Here | | |
 |---|---|---|---|
@@ -162,21 +159,18 @@ For the first answers an order would have had to leave Halla on Monday at 21:00,
 - The simulation is a queue of events ordered by `(time, sequence number)`. `AdvanceTo` pops events until the next one is later than the target time. Thresholds, such as a reserve falling under 10 days, are scheduled as events at the predicted time, and an order that replaces a plan cancels the events that plan had predicted.
 - **State is held in integers** and changes only inside events: strength in whole points, pools and propellant in tenths of a unit, time in milliseconds. A pool is a value, a rate and the time of its last event; it is never rebased between events, so a run saved and reloaded cannot drift from one that was not.
 - **Randomness** comes from one in-house PCG32 generator, seeded per run and saved with the state. It is the published algorithm, not a dependency. Nothing reads `std::random_device`, addresses or the wall clock.
-- **The guarantee for the MVP.** Within one build on one machine, running continuously to time `T`, and saving, closing, loading and catching up to `T`, give the same state, bit for bit. A test holds that true from stage 2. The same results across x64 and ARM64 are **not** promised, and nor is a fully deterministic core (R16). A run may move between the desktop and the tablet through its save: the state travels, never a replay.
+- **The guarantee for the MVP.** Within one build on one machine, running continuously to time `T`, and saving, closing, loading and catching up to `T`, give the same state, bit for bit. A test holds that true from stage 1. The same results across x64 and ARM64 are **not** promised, and nor is a fully deterministic core (R16). A run may move between the desktop and the tablet through its save: the state travels, never a replay.
 
 ### 3.7 Saving
 
 A versioned binary format: a magic number, a version, the whole `World`, every `PlaceView`, the state of the random generator, the clock anchor and the delay scale. It is written to the run folder as `Run.sav` through a temporary file and a rename, at the end of every visit, every 10 minutes while the game is open, and on exit. The run folder is `%LOCALAPPDATA%\VectorZero\Run` unless `--run <folder>` names another, so that one run can live in a folder both devices reach. A loader refuses a version it does not know. There is no migration in the MVP: a new version starts a new run.
 
-### 3.8 The console
+### 3.8 The run: logs and developer controls
 
-`VectorZeroConsole` plays the whole loop as text, 80 columns wide and readable at 40.
+Both live in `Client`.
 
-- It prints the desk. A number opens an entry: the report, its ledger, and the responses, each with its cost and its trade-off. A number chooses one; a second key makes it standing for the region.
-- `o` composes an operation in five prompts: aim, force, thrust (each thrust shown with its arrival time first, then its propellant and from how far it is seen), end condition, and a confirmation that shows the expected reports and what the force's absence leaves without relief.
-- `e` lists what is expected and when. `r` lists the regions by light-time from the seat, each with its pool, the age of its figures, its response budgets and its doctrine. `d` opens doctrine for a region.
-- **Play by file.** With `--digest-out <file>` and `--orders-in <file>` the console writes one seat's desk as a text file and reads that seat's choices from another. That is how someone who has not installed anything plays by chat, with the owner as postman, and how two seats play in stage 7.
-- It never prints anything a screen will not be able to show, and nothing from `World`.
+- **The logs** are written to the run folder (3.7): `Visits.csv`, `Choices.csv`, `Events.log` and `Beliefs.log`. Section 15 lists what each holds. A visit begins when the window gains focus after 5 minutes away, and ends when it loses focus, is minimised or has been idle for 5 minutes. At the end of a visit the build asks two things, one tap each: "did you want this visit?" and "do you want the next one?".
+- **Developer controls** sit behind `--dev`: speed ×1, ×60 and ×3600; jump ahead; a new run; the delay scale; a generated raid plan from a seed; and a reveal of the truth. Any use marks the run as not counting, in `Visits.csv`. A run at a delay scale other than 100 is a comparison arm and is marked as one.
 
 ### 3.9 Drawing
 
@@ -195,9 +189,9 @@ A versioned binary format: a magic number, a version, the whole `World`, every `
 
 ### 3.10 Input and interface
 
-- **Pointer input.** `EnableMouseInPointer(TRUE)` routes the mouse through `WM_POINTER`, so touch and mouse share one path. `Engine::GestureRecognizer` turns pointers into tap and pan; long-press exists and is never the only way to reach anything; pinch arrives with the map (stage 8). On the desktop the arrow keys, 1 to 3, Enter and Esc work everything. There is no text entry anywhere.
+- **Pointer input.** `EnableMouseInPointer(TRUE)` routes the mouse through `WM_POINTER`, so touch and mouse share one path. `Engine::GestureRecognizer` turns pointers into tap and pan; long-press exists and is never the only way to reach anything; pinch arrives with the map (stage 5). On the desktop the arrow keys, 1 to 3, Enter and Esc work everything. There is no text entry anywhere.
 - **The interface kit** lives in `Engine` and is immediate-mode: panel, label, button, toggle, a single-choice group, a paged list whose rows wrap, tabs and a grid. Nothing in it knows the game. Colour never carries a meaning alone.
-- **Screens** live in `Client`, one class per screen, each with its own file. The first drawn build has four, and each draws a model the console already prints:
+- **Screens** live in `Client`, one class per screen, each with its own file. The loop is first played on four screens of lists (stage 4), each drawing a model that `Simulation` works out; the map and the timeline follow (stage 5):
 
 | Screen | Content |
 |---|---|
@@ -205,8 +199,10 @@ A versioned binary format: a magic number, a version, the whole `World`, every `
 | `OrderComposer` | An operation: aim, force, three thrust buttons (each with its arrival time, its propellant and from how far it is seen), the end condition, the expected reports, and what its absence leaves without relief. |
 | `RegionsScreen` | The regions on a ladder of light-time from the seat. Each row: the pool with the age of its figures, the settlements with their response budgets, the forces, and the region's doctrine with its accepted odds. A doctrine change in flight shows "in force there" and "confirmed here". |
 | `ExpectedScreen` | What is expected and when, grouped as today, tomorrow, this week and later. |
+| `MapScreen` | Orbits and bodies, the seat, own ships along their plans, and tracks in their four states. Three fixed framings, then free zoom. A scale bar in AU and in light-time. |
+| `TimelineStrip` | Two linear strips, the next 24 hours and the next 14 days: arrivals, completions, act-by moments, orders in flight and reports due. |
 
-Stage 8 adds `MapScreen` and `TimelineStrip`.
+On a screen narrower than about 180 mm the screens stack as a sequence (desk, then entry, then map) instead of standing side by side.
 
 ### 3.11 When doctrine applies
 
@@ -233,49 +229,48 @@ All playtest values are kept in `Simulation/Tuning.h` as `inline constexpr` cons
 
 ---
 
-## 4. Stage 0: Paper
+## 4. Stage 0: Foundations
 
-**Goal.** The rules of section 15 played by people before any of them is code. No task here touches the solution; none delays stage 1.
-
-| Task | Work | Done when |
-|---|---|---|
-| **P0.1** | Restore `Design/PaperPlaytest.md` from commit `cb7bf77` and bring it up to sections 14 to 16 of this plan. | The file is in the tree and every figure in it agrees with this plan. |
-| **P0.2** | Desk checks, as scripts under `Tools/` or as one page each: every response worked through over strengths 1 to 12 under section 15; the attacker's bill and prize for every target in the scenario; each pool day by day with no, one and two convoys lost; for each response, the cheapest action that triggers it and what it costs each side. | The four results are in `Design/Playtests/Paper0-DeskChecks.md`. A response that is never best, or always best, has been changed in section 15. |
-| **P0.3** | The Ruler's Desk on paper, three sittings on sealed plans: as section 15 without operations; the same plan with operations; and one in which a player takes only the attacker's part and is told to be unpleasant. Someone other than the owner is the ruler in at least one. | `Design/Playtests/Paper1-Log.md` is written. Every ruling the universe had to make on the spot is listed as a finding. |
-| **P0.4** | A first week on paper, from `GameDesign.md` 2.2 (D50), played by someone who has not read the design. | `Design/Playtests/Paper2-FirstWeek.md` records the items, decisions and minutes of every visit. |
-| **P0.5** | The findings go into section 15 of this plan and into `GameDesign.md`. The two open rules get their paper answer: the guard at night, and the form of a conditional answer. | Both documents are updated; gate G0 is recorded as passed, or the catalogue has been reworked and P0.3 repeated. |
-
-**Gate G0** is in section 17.
-
----
-
-## 5. Stage 1: Foundations
-
-**Goal.** A solution that builds on both platforms, with every CI gate live.
+**Goal.** An empty window on both platforms, with every CI gate live.
 
 | Task | Work | Done when |
 |---|---|---|
-| **S1.1** | `Build/CheckFormat.py`: runs clang-format over every hand-written `.h` and `.cpp`, skipping `CompiledShader/`. Takes `--fix` and `--clang-format <exe>`, as the CI step already passes. | It passes on the tree and fails on a file deliberately misformatted. |
-| **S1.2** | `VectorZero.slnx` with `Simulation`, `Session`, `VectorZeroConsole`, `SimulationTests` and `SessionTests` (each test project with `SuiteSmoke`); every setting in `AGENTS.md` section 3 for Debug and Release, on x64 and ARM64; functional filters. Add the project folders to `HeaderFilterRegex` in `.clang-tidy`. **ADR-001:** projects, edges and namespaces (3.1), including the three projects the drawing track adds later. | Both platforms build through the solution, `SuiteSmoke` runs, and the console prints one line and exits. |
-| **S1.3** | `Build/CheckProjectFiles.py`. It checks R2 affixes, R7 file names and registration in both `.vcxproj` and `.filters`, R11 spellings, flat directories and the two shader folders, shader names, functional filters, and that Debug and Release, and x64 and ARM64, agree except where `AGENTS.md` section 3 allows. It also checks the include rule of 3.5, which goes live in S3.6. | It passes on the tree, and fails on a planted fault of each kind. |
-| **S1.4** | `Build/RunClangTidy.py`. It builds each command line from the project's settings, runs with `--driver-mode=cl` and the pinned version, and fails on any finding. | It passes on the tree, and fails on a planted naming fault. |
-| **S1.5** | Remove from `.github/workflows/build.yml` the guards whose inputs are now there for good: the checker scripts and the solution (`AGENTS.md` section 6). | CI is green on both legs with every step running; none is skipped. |
+| **S0.1** | `Build/CheckFormat.py`: runs clang-format over every hand-written `.h` and `.cpp`, skipping `CompiledShader/`. Takes `--fix` and `--clang-format <exe>`, as the CI step already passes. | It passes on the tree and fails on a file deliberately misformatted. |
+| **S0.2** | `VectorZero.slnx` with `Engine` and `EngineTests` (with `SuiteSmoke`); every setting in `AGENTS.md` section 3 for Debug and Release, on x64 and ARM64; `pch.h`, `WindowsHeaders.h`, and functional filters. Add the project folders to `HeaderFilterRegex` in `.clang-tidy`. **ADR-001:** projects, edges and namespaces (3.1). | Both platforms build through the solution, and `SuiteSmoke` runs. |
+| **S0.3** | `Build/CheckProjectFiles.py`. It checks R2 affixes, R7 file names and registration in both `.vcxproj` and `.filters`, R11 spellings, flat directories and the two shader folders, shader names, functional filters, and that Debug and Release, and x64 and ARM64, agree except where `AGENTS.md` section 3 allows. It also checks the include rule of 3.5, which goes live in S3.6. | It passes on the tree, and fails on a planted fault of each kind. |
+| **S0.4** | `Build/RunClangTidy.py`. It builds each command line from the project's settings, runs with `--driver-mode=cl` and the pinned version, and fails on any finding. | It passes on the tree, and fails on a planted naming fault. |
+| **S0.5** | `Simulation` and `SimulationTests` (with `SuiteSmoke`), and the `VectorZero` executable: the window, the D3D12 device, the swap chain, clearing to a colour, resizing, DPI, F11, and the device-lost path. **ADR-002:** window and presentation (3.9). | **Run** on x64 and on the tablet: the window opens, resizes, goes full screen and closes cleanly. |
+| **S0.6** | Remove from `.github/workflows/build.yml` the guards whose inputs are now there for good: the checker scripts and the solution (`AGENTS.md` section 6). | CI is green on both legs with every step running; none is skipped. |
 
 ---
 
-## 6. Stage 2: The simulation core, headless
+## 5. Stage 1: The simulation core, headless
 
 **Goal.** The universe runs, under test, with no graphics.
 
 | Task | Work | Done when |
 |---|---|---|
-| **S2.1** | `SimTime`, `SimDuration` and the formatting of clock time. `Tuning.h` started. | Tests on arithmetic and formatting. |
-| **S2.2** | `Vec2`, `Orbit`, `BoundGroup`, `StarSystem`: the Arden layout of section 14, with the listed separations inside each group. **ADR-002:** units, time, the flat world, rigid groups and their frames (3.2, 3.3). | A test derives every delay and every journey time in section 14 from the layout, at the start of the run and on day 14. Inside a group the two days give the same figures. |
-| **S2.3** | `Flight`: journeys inside a group and between groups, the burn–coast–brake profile, the approaches, and propellant (3.3). | Tests reproduce both tables of section 14 to a tenth of a unit and a tenth of a day; the solver converges for every pair of groups at 1 g, 0.3 g and 0.1 g at a hundred departure times; a journey's time inside a group does not depend on the date. |
-| **S2.4** | `EventQueue` and the `Universe` skeleton with `AdvanceTo`. **ADR-003:** reproducibility within one build; integer state (3.6). | Tests: order of events, ties broken by sequence, an event scheduled in the past is rejected, a cancelled event does not fire. |
-| **S2.5** | `LightDelay`: arrival at a moving receiver, the retarded position, and the delay scale. | Tests: the Earth–Moon distance gives 1.28 s; a receiver moving at 1 g converges within 5 iterations; the retarded position is right for a ship in flight; at scale 0 every delay is zero and at 500 every delay is five times as long. |
-| **S2.6** | `Random`: PCG32 with its seed. | A test against the published reference sequence. |
-| **S2.7** | `SaveArchive`: write and read, with version checks. **ADR-004:** the save format (3.7). | Tests: a round trip leaves the state unchanged. **The catch-up test:** a run straight to day 14, against a run saved and reloaded at day 3 and day 9, gives the same state hash. |
+| **S1.1** | `SimTime`, `SimDuration` and the formatting of clock time. `Tuning.h` started. | Tests on arithmetic and formatting. |
+| **S1.2** | `Vec2`, `Orbit`, `BoundGroup`, `StarSystem`: the Arden layout of section 12, with the listed separations inside each group. **ADR-003:** units, time, the flat world, rigid groups and their frames (3.2, 3.3). | A test derives every delay and every journey time in section 12 from the layout, at the start of the run and on day 14. Inside a group the two days give the same figures. |
+| **S1.3** | `Flight`: journeys inside a group and between groups, the burn–coast–brake profile, the approaches, and propellant (3.3). | Tests reproduce both tables of section 12 to a tenth of a unit and a tenth of a day; the solver converges for every pair of groups at 1 g, 0.3 g and 0.1 g at a hundred departure times; a journey's time inside a group does not depend on the date. |
+| **S1.4** | `EventQueue` and the `Universe` skeleton with `AdvanceTo`. **ADR-004:** reproducibility within one build; integer state (3.6). | Tests: order of events, ties broken by sequence, an event scheduled in the past is rejected, a cancelled event does not fire. |
+| **S1.5** | `LightDelay`: arrival at a moving receiver, the retarded position, and the delay scale. | Tests: the Earth–Moon distance gives 1.28 s; a receiver moving at 1 g converges within 5 iterations; the retarded position is right for a ship in flight; at scale 0 every delay is zero and at 500 every delay is five times as long. |
+| **S1.6** | `Random`: PCG32 with its seed. | A test against the published reference sequence. |
+| **S1.7** | `SaveArchive`: write and read, with version checks. **ADR-005:** the save format (3.7). | Tests: a round trip leaves the state unchanged. **The catch-up test:** a run straight to day 14, against a run saved and reloaded at day 3 and day 9, gives the same state hash. |
+
+---
+
+## 6. Stage 2: Drawing
+
+**Goal.** Text and a list under the finger, on both platforms.
+
+| Task | Work | Done when |
+|---|---|---|
+| **S2.1** | The frame, the upload ring and the shapes pipeline, with shaders compiled into the executable through `FXCompile` (3.9). Redraw on input and events. | **Run:** a test card of every shape at 100%, 150% and 200% scaling, with smooth edges on both platforms; the GPU idles while nothing changes. |
+| **S2.2** | Text: the DirectWrite format and layout, the glyph-run collector, the atlas through Direct2D on WIC, and the text pipeline. **ADR-006:** text rendering. | **Run:** paragraphs wrap, glyphs are crisp at every scaling, and the frame time is recorded with 2,000 glyphs on screen. |
+| **S2.3** | `GestureRecognizer` and `WM_POINTER` handling: tap, pan, long-press; keys. | Tests turn recorded pointer sequences into gestures. **Run:** pan on the tablet, drag and wheel on the desktop. |
+| **S2.4** | The interface kit (3.10), with the three size classes and the two minimum sizes. | Tests on layout and hit testing, including a 3 mm mark with a 9 mm target. **Run:** a paged list of thirty wrapped entries under the finger at one column and at two panes. |
+| **S2.5** | Precision and framings: a camera that holds its position in `double`, and three fixed framings (a neighbourhood, two regions, the whole system) with orbits, bodies and labels. | A test: at 36 AU with a view 100 km wide, two points 1 m apart are drawn apart. **Run:** each framing shows Arden's bodies moving in real time with nothing jittering. |
 
 ---
 
@@ -287,120 +282,86 @@ All playtest values are kept in `Simulation/Tuning.h` as `inline constexpr` cons
 |---|---|---|
 | **S3.1** | `Sensor` and brightness: reach for each level, sweeps that emit only changes, retarded positions, the strength band of a burning contact (3.4). | Tests: a hard burn is seen at 10 AU by the Home array; a coasting ship is unseen at 300,000 km and seen at 150,000 km; a contact that burns steadily for a day produces one message, not thousands. |
 | **S3.2** | `Message` and its delivery to a moving place; track changes relayed from sensor to region to seat. | A test: a raider sighted by Vesper Works reaches Vesper's view at once and the view of a seat at Halla 20 ± 2 min later. |
-| **S3.3** | `PlaceView`, keyed by place and indexed by seat: one for each region, one for the seat. **ADR-005:** the three tiers and their check (3.5). | Tests: Vesper's view holds a contact the seat's view does not yet hold; a second seat added as data has its own view. |
+| **S3.3** | `PlaceView`, keyed by place and indexed by seat: one for each region, one for the seat. **ADR-007:** the three tiers and their check (3.5). | Tests: Vesper's view holds a contact the seat's view does not yet hold; a second seat added as data has its own view. |
 | **S3.4** | `Track`: the four states, the corridor, the bound, and the earliest arrival at each settlement, by one rule (3.5). | Tests: the state of a contact that burns, turns round, goes dark inside cover, and leaves cover; the earliest arrival for a dark contact first seen at 20,000 km is 33.7 minutes. |
 | **S3.5** | `Order`: draft and submit; the order travels, is carried out on arrival and acknowledged; `Draft` works from believed positions and returns the four moments. | A test: an order to the Pale gives "result known" 10 hours after sending, plus the time to carry it out; an order to a force in flight gives its moments as estimates. |
-| **S3.6** | The boundary goes live: `World` becomes private to `Simulation`, and `CheckProjectFiles.py` enforces the include rule. | The checker fails a planted `#include "World.h"` in `Session` and in `VectorZeroConsole`. |
+| **S3.6** | The boundary goes live: `World` becomes private to `Simulation`, and `CheckProjectFiles.py` enforces the include rule. | The checker fails a planted `#include "World.h"` in `VectorZero`. |
 | **S3.7** | Moving the seat aboard the court ship: delays measured from the ship, and messages delivered to it in flight. | A test: during the last day of the flight to Vesper the delay to Vesper falls from 2 minutes to seconds and the delay to Home rises from 18 minutes to 20, with messages arriving at the right moments. |
-| **S3.8** | Scale, measured: a headless neighbourhood of twenty empires, each with ten sensors and thirty ships, run for fourteen days. | Events, messages and bytes per simulated day are recorded in ADR-005. Catching up fourteen days of the MVP scenario takes under 2 s on x64 in Release. If it does not, sweeps move to computed entry and exit times before stage 4. |
+| **S3.8** | Scale, measured: a headless neighbourhood of twenty empires, each with ten sensors and thirty ships, run for fourteen days. | Events, messages and bytes per simulated day are recorded in ADR-007. Catching up fourteen days of the MVP scenario takes under 2 s on x64 in Release. If it does not, sweeps move to computed entry and exit times before stage 4. |
 
 ---
 
 ## 8. Stage 4: Command — the loop becomes playable
 
-**Goal.** Set something in motion; read, decide or set doctrine; wait; read the outcome. From the console.
+**Goal.** Set something in motion; read, decide or set doctrine; wait; read the outcome. By touch, on four screens of lists. The screens may still be plain.
 
-The catalogue lands two situations at a time, the two chosen at P0.5, so that the first played loop comes before all fifteen responses have tests.
+The catalogue lands two situations at a time, "convoy threatened" and "settlement under assault" first, so that the first played loop comes before all fifteen responses have tests.
 
 | Task | Work | Done when |
 |---|---|---|
 | **S4.1** | `Region` and its pool: lazy rates, the reserve, each settlement's share of the rate, the low-supply event, and cargo arriving. | Tests: Home's propellant lasts 12.5 days without convoys; the low-supply situation fires under 10 days; a sacked settlement's share stops for 7 days. |
-| **S4.2** | `Force` and `Fight` by the rules in section 15, with dice from `Random`, and the guard rule as a tuning value. | Tests for each case: double strength, even strength, the dug-in point, forces in one place fighting as one, refusing battle at worse than the accepted odds under each guard rule, and a die of 1 and of 6. |
+| **S4.2** | `Force` and `Fight` by the rules in section 13, with dice from `Random`, and the guard rule as a tuning value. | Tests for each case: double strength, even strength, the dug-in point, forces in one place fighting as one, refusing battle at worse than the accepted odds under each guard rule, and a die of 1 and of 6. |
 | **S4.3** | `Siege`, sack, the last transmission, and the response budget: the shortest warning a dark approach could give, the clock, and the time help needs including both message legs (D42). | Tests: the clocks of 24 h, 72 h and Halla's 7 days; the clock restarts on relief and when the besieger leaves; at the start Pale Harbor reads "cannot be relieved: help 17 days" and Farpoint and Brask read "holds without you"; with the Pale Guard sent away Farpoint reads "cannot be relieved"; a sensor built at Farpoint changes its shortest warning from 34 to 53 minutes and not its line. |
-| **S4.4** | `Catalogue`, `Situation` and `Doctrine`: triggers read from the region's view, the responses with their conditions, standing answers per region, accepted odds, the governor's defaults, act-by (3.11), lapsing orders, and doctrine changes as orders. | Tests for each response. **The timeline tests:** the raid of D7 (5 light-hours, 02:00, the report at 07:00 and the outcome after it), the siege of D13 and the coasting raider of D27 each play out as `GameDesign.md` tells them. |
+| **S4.4** | `Catalogue`, `Situation` and `Doctrine`: triggers read from the region's view, the responses with their conditions, standing answers per region, accepted odds, the governor's defaults, act-by (3.11), lapsing orders, and doctrine changes as orders. | Tests for each response, and one that works every response through strengths 1 to 12 and fails if a response is never the best answer or always is. **The timeline tests:** the raid of D7 (5 light-hours, 02:00, the report at 07:00 and the outcome after it), the siege of D13 and the coasting raider of D27 each play out as `GameDesign.md` tells them. |
 | **S4.5** | `Convoy`: routes, the weekly Vesper convoy, P-2, the convoy-threatened situation, and raiding in the approaches. | Tests: a convoy cannot be met in mid-flight; standing off adds a day; turning back is offered only before the midpoint. |
-| **S4.6** | `Operation` and the plain orders of section 14: aim, force and thrust, one end condition that answers to engagements, and the expected reports with an overdue state. | A test for each aim and each end condition; a sighting does not end an operation; a report past its time is overdue. |
+| **S4.6** | `Operation` and the plain orders of section 12: aim, force and thrust, one end condition that answers to engagements, and the expected reports with an overdue state. | A test for each aim and each end condition; a sighting does not end an operation; a report past its time is overdue. |
 | **S4.7** | `Desk` and `Ledger` (3.5). | Tests: the four groups and their order; a short window is doctrine's; "nothing known needs you before" is the earliest deadline; the ledger of the Farpoint example (3.5) is reproduced row for row. |
-| **S4.8** | The console plays the loop (3.8). | **Run:** on a test scenario of one raid, the whole loop is played from the console, an operation included. |
-| **S4.9** | In `Session`: the four logs with the columns of section 17, the speed switch, the delay scale, a reveal of the truth for the developer, and a seeded raid generator beside the authored plans. Any developer control marks the run as not counting. | A test run produces all four files and they agree with one another. **Run:** a generated fortnight played at ×3600 in a few minutes. |
+| **S4.8** | `DeskScreen`, `OrderComposer`, `RegionsScreen` and `ExpectedScreen` (3.10). | **Run:** on a test scenario of one raid, the whole loop is played by touch and by mouse, an operation included. The Farpoint example reads on the tablet as the test says it should. A doctrine change for the Pale shows "in force there 12:05, confirmed here 17:05". |
+| **S4.9** | The logs and the developer controls (3.8), and a seeded raid generator in `Simulation`. | A test run produces all four files, and they agree with one another. **Run:** a generated fortnight played at ×3600 in a few minutes. |
 | **S4.10** | Summaries: the Pale reports once a day; anything with a clock breaks through at once (D51); asking a governor for detail costs a round trip. | Tests: a question sent to the Pale is answered 10 hours later; an assault at the Pale is reported at once. |
+| **S4.11** | The rules held by tests, headless, under fixed policies in `SimulationTests`: a thousand generated fortnights, counting how often each response is the best answer; the same fortnights at delay scales 100, 500 and 0, counting the decisions that differ; one scripted night for a ruler who visits four times a day, one who checks every half hour and one who never leaves, under each guard rule; and the attacker's bill and prize for every target in the scenario. | The four results are written to `Design/Playtests/Rules1-Checks.md`, with how each was measured. |
 
-**Gate G1** is in section 17.
+**Gate G1** is in section 15.
 
 ---
 
-## 9. Stage 5: The scenario and the run
+## 9. Stage 5: The map of beliefs and the timeline
 
-**Goal.** Seven days in real time from text, twice, with people who did not build it.
+**Goal.** The game looks like itself: what is known, how old it is and how uncertain, drawn.
 
 | Task | Work | Done when |
 |---|---|---|
-| **S5.1** | `RulersDesk`: the scenario of section 14 as starting data. The ledger test that sets Home's propellant. | A test reproduces every figure in section 14 at the start of the run. With every convoy on time no supply alarm fires; with V-7 lost, act-by is reached inside the seven days. |
-| **S5.2** | `RaidPlan`, `Raider`, the raiders' base, the trader and the Compact (section 16). Founding an outpost. | Tests: the parser accepts the format and rejects errors with a line number; each raider behaviour plays out; a raider reads only its base's view; the base can be found by each of its three means and falls to a siege; a founded outpost joins its region's pool. |
-| **S5.3** | Catching up on launch, autosave, the run folder, and "while you were away" as desk entries that coarsen with age. | Measured, Release build, x64 and tablet: catching up 14 days takes under 2 s. A run saved on one device opens on the other. |
-| **S5.4** | Play by file: a seat's desk written as text, its choices read back (3.8). | **Run:** a second person plays a day by chat without installing anything. |
-| **S5.5** | The design partner writes three raid plans for seven days each: two ordinary, and one written to break the rules (section 16). | The files exist outside the repository, and their hashes are noted in the playtest log. |
-| **S5.6** | A three-day shakedown in real time, with a plan that does not count. | No crash; the logs agree; the save survives sleep, resume and a change of device. |
-| **S5.7** | Two runs of seven days in real time, on two of the plans. The owner visits when he wants to. Two or three other people play by chat. After the second run, five days away and a return. One arm of three real days at a delay scale of 500. | `Design/Playtests/Playtest1-Log.md` is written, with the logs as its evidence. |
-
-**Gate G2** is in section 17.
+| **S5.1** | `MapScreen` on the three fixed framings: bodies, the seat, own ships along their plans, and tracks drawn in their four states (3.5). Map marks have a 9 mm target and a chooser where two overlap. | **Run:** a test raider appears late, in proportion to its distance from the seat; it goes from held to on rails to lost, and reads so. |
+| **S5.2** | Free zoom, with pinch and the wheel, from 10⁵ m to 10¹³ m across the screen; a scale bar in AU and in light-time. | **Run:** zooming in from the Pale to Halla is smooth with nothing jittering. |
+| **S5.3** | `TimelineStrip`: two linear strips, the next 24 hours and the next 14 days, showing arrivals, completions, act-by moments, orders in flight and reports due. | **Run:** a 5-hour delay is seen as a length on the first strip; an overdue report is marked. |
 
 ---
 
-## 10. Track R: Drawing
+## 10. Stage 6: The scenario and the run
 
-**Goal.** A list under the finger on both platforms. It runs beside stages 1 to 5 and nothing there waits for it.
+**Goal.** A build ready for a week of play.
 
 | Task | Work | Done when |
 |---|---|---|
-| **R.1** | `Engine`, `EngineTests` (with `SuiteSmoke`) and the `VectorZero` executable; `pch.h`, `WindowsHeaders.h`; the window, the D3D12 device, the swap chain, clearing to a colour, resizing, DPI, F11, and the device-lost path. Add the project folders to `HeaderFilterRegex`. **ADR-006:** window and presentation (3.9). | **Run** on x64 and on the tablet: the window opens, resizes, goes full screen and closes cleanly. |
-| **R.2** | The frame, the upload ring and the shapes pipeline, with shaders compiled into the executable through `FXCompile`. Redraw on input and events. | **Run:** a test card of every shape at 100%, 150% and 200% scaling, with smooth edges on both platforms; the GPU idles while nothing changes. |
-| **R.3** | Text: the DirectWrite format and layout, the glyph-run collector, the atlas through Direct2D on WIC, and the text pipeline. **ADR-007:** text rendering. | **Run:** paragraphs wrap, glyphs are crisp at every scaling, and the frame time is recorded with 2,000 glyphs on screen. |
-| **R.4** | `GestureRecognizer` and `WM_POINTER` handling: tap, pan, long-press; keys. | Tests turn recorded pointer sequences into gestures. **Run:** pan on the tablet, drag and wheel on the desktop. |
-| **R.5** | The interface kit (3.10), with the three size classes and the two minimum sizes. | Tests on layout and hit testing, including a 3 mm mark with a 9 mm target. **Run:** a paged list of thirty wrapped entries under the finger at one column and at two panes. |
-| **R.6** | Precision and framings: a camera that holds its position in `double`, and three fixed framings (a neighbourhood, two regions, the whole system). | A test: at 36 AU with a view 100 km wide, two points 1 m apart are drawn apart. **Run:** each framing shows Arden's bodies moving with nothing jittering. |
+| **S6.1** | `RulersDesk`: the scenario of section 12 as starting data. The ledger test that sets Home's propellant. | A test reproduces every figure in section 12 at the start of the run. With every convoy on time no supply alarm fires; with V-7 lost, act-by is reached inside the seven days. |
+| **S6.2** | `RaidPlan`, `Raider`, the raiders' base, the trader and the Compact (section 14). Founding an outpost. | Tests: the parser accepts the format and rejects errors with a line number; each raider behaviour plays out; a raider reads only its base's view; the base can be found by each of its three means and falls to a siege; a founded outpost joins its region's pool. |
+| **S6.3** | Catching up on launch, autosave, the run folder, and "while you were away" as desk entries that coarsen with age. | Measured, Release build, x64 and tablet: catching up 14 days takes under 2 s. A run saved on one device opens on the other. |
+| **S6.4** | Release builds on x64 and ARM64, deployed to the tablet and to another player's machine by copying the output folder. | **Run** in Release on both: a dry run of two days at ×60 with a test raid plan, with no crash and logs that agree. |
+| **S6.5** | The design partner writes three raid plans for seven days each: two ordinary, and one written to break the rules (section 14). | The files exist outside the repository, and their hashes are noted in the playtest log. |
+| **S6.6** | A three-day shakedown in real time, with a plan that does not count. | No crash; the logs agree; the save survives sleep, resume and a change of device. |
 
 ---
 
-## 11. Stage 6: The first drawn build
-
-**Goal.** The loop on the tablet, as four screens of lists.
+## 11. Stage 7: The playtest
 
 | Task | Work | Done when |
 |---|---|---|
-| **S6.1** | `DeskScreen`, with the opened entry and its ledger. | **Run:** the Farpoint example (3.5) reads on the tablet as it does in the console. |
-| **S6.2** | `OrderComposer`. | **Run:** an operation is sent by touch in under two minutes. |
-| **S6.3** | `RegionsScreen`: the ladder, the response budgets and doctrine. | **Run:** a doctrine change for the Pale shows "in force there 12:05, confirmed here 17:05". |
-| **S6.4** | `ExpectedScreen`. | **Run:** an overdue report is marked. |
-| **S6.5** | Release builds on x64 and ARM64, deployed to the tablet by copying the output folder. | **Run** in Release on both: a dry run of two days at ×60, with no crash and logs that agree. |
-| **S6.6** | Three people who did not build it read the build for ten minutes each on the tablet. | Their answers to the three questions of G3 are in `Design/Playtests/Playtest2-Readers.md`. |
+| **S7.1** | Two runs of seven days in real time, on two of the plans, on the desktop and on the tablet, with no developer controls. The owner visits when he wants to. At least one other person plays a run on their own machine. After the second run, five days away and a return. One arm of three real days at a delay scale of 500. | `Visits.csv` and the other logs for each run and each player. |
+| **S7.2** | Three people who did not build it read the build for ten minutes each on the tablet: the desk, the Farpoint example and the map. | Their answers to the three questions of G2 are in the playtest log. |
+| **S7.3** | The debrief. Open the raid plans and read `Events.log` beside `Beliefs.log`. Answer the questions of section 15, using the logs as the evidence. | `Design/Playtests/Playtest1-Log.md` is written. |
+| **S7.4** | The findings go into `GameDesign.md`: section 9 for the risks, the open questions for what changes, and the tuning table for any value that has earned a place. The act-by rule (3.11) is confirmed or replaced; the guard at night and the form of a conditional answer are put to the owner with what the tests and the play showed. | `GameDesign.md` is updated, and this plan is closed. |
 
-**Gate G3** is in section 17.
+**Gate G2** is in section 15.
 
 ---
 
-## 12. Stage 7: Two seats
-
-**Goal.** A human neighbour, with no network code, no accounts and no server.
-
-| Task | Work | Done when |
-|---|---|---|
-| **S7.1** | A two-seat scenario: two homes and one outpost each on Oro's moons. The console as referee: it reads each seat's choices from a shared folder and writes each seat's desk. | A test: neither seat's file ever holds what only the other could know. |
-| **S7.2** | Seven days in real time, two people, talking on whatever chat they already use (D15). | `Design/Playtests/Playtest3-TwoSeats.md` is written. |
-
-**Gate G4** is in section 17.
-
----
-
-## 13. Stage 8: The map of beliefs and the timeline
-
-Built once the loop has been played on lists, and sooner if G3 shows that lists do not carry the far region.
-
-| Task | Work | Done when |
-|---|---|---|
-| **S8.1** | `MapScreen` on the three fixed framings: bodies, the seat, own ships along their plans, and tracks drawn in their four states. Map marks have a 9 mm target and a chooser where two overlap. | **Run:** a test raider goes from held to on rails to lost, and reads so. |
-| **S8.2** | Free zoom, with pinch and the wheel, from 10⁵ m to 10¹³ m across the screen; a scale bar in AU and in light-time. | **Run:** zooming in from the Pale to Halla is smooth with nothing jittering. |
-| **S8.3** | `TimelineStrip`: two linear strips, the next 24 hours and the next 14 days. | **Run:** a 5-hour delay is seen as a length on the first strip. |
-
----
-
-## 14. The scenario: the Ruler's Desk
+## 12. The scenario: the Ruler's Desk
 
 It is month 3. The empire has three regions around the star Arden. The clock starts on Monday at 07:00, and a run lasts seven days.
 
 **What the ruler wants.** Two aims, stated on the desk from the first visit:
 
-1. **Find and strike the raiders' base.** Raiders have hit shipping near Vesper twice this month. They have a base within 1 AU of Vesper Works (section 16).
+1. **Find and strike the raiders' base.** Raiders have hit shipping near Vesper twice this month. They have a base within 1 AU of Vesper Works (section 14).
 2. **Bring the Farpoint consignment home.** Convoy P-2 carries it.
 
 And one thing the ruler may found: an outpost at Ashfall, a surveyed rock in the Vesper cluster.
@@ -461,7 +422,7 @@ R-1 left before the run began. It can be given an operation for when it arrives,
 | Vesper | 40 (20) | 90 (42) | Vesper Works +4 propellant, Vesper Cut +2 propellant |
 | The Pale | 30 (15) | 80 (56) | Pale Harbor +3 propellant, Farpoint +5 propellant |
 
-Home makes no propellant. At 4 a day its store lasts 12.5 days, and the supply alarm fires under 10 days. The figure of 50 is set by the ledger test of S5.1: with every convoy on time no alarm fires in the seven days, and with V-7 lost the alarm fires on Wednesday evening and act-by is reached on Saturday.
+Home makes no propellant. At 4 a day its store lasts 12.5 days, and the supply alarm fires under 10 days. The figure of 50 is set by the ledger test of S6.1: with every convoy on time no alarm fires in the seven days, and with V-7 lost the alarm fires on Wednesday evening and act-by is reached on Saturday.
 
 **Convoys.**
 
@@ -502,9 +463,9 @@ And these plain orders:
 
 ---
 
-## 15. The catalogue and the rules
+## 13. The catalogue and the rules
 
-Written to the review of 4 December 2026 and to be confirmed or changed at gate G0. These rules are public; the ruler may plan with them.
+Written to the findings of the review of 4 December 2026, and not yet played by anyone. S4.4 and S4.11 hold these rules by test, and the playtest confirms or changes them. They are public; the ruler may plan with them.
 
 **Accepted odds.** Each region carries one number: the most by which an enemy may outnumber its forces and still be fought. It is evens, one and a half to one, two to one, or any odds, and it starts at one and a half to one. A force on an operation may carry its own. A commander counts the enemy as its own region's view shows it: a burning contact within a point either way; a dark one not at all, until it brakes.
 
@@ -526,7 +487,7 @@ Written to the review of 4 December 2026 and to be confirmed or changed at gate 
 - If one side has at least double the other's strength, it wins and loses half the loser's strength, rounded down. The other side is destroyed.
 - Otherwise each side loses half the other's strength, rounded down and at least 1. The side with more left holds the field, and the other falls back. A tie goes to the side that was there first. One die adds luck: on a 1 the stronger side loses one more point, and on a 6 the weaker side does.
 
-**The guard at night.** Open in `GameDesign.md` 7.2, and a tuning value here (`GUARD_RULE`) so that both candidates can be played. Under *inside the walls*, a guard that refuses battle at its own settlement is taken inside: it does not stand in the way, it is lost with the settlement or when a home is plundered, and before that it may sally without its dug-in point or leave. Under *withdraw*, it leaves whole for the region's nearest other settlement, and is taken inside only where there is none. The paper sitting plays both; G1 scripts the same night under both.
+**The guard at night.** Open in `GameDesign.md` 7.2, and a tuning value here (`GUARD_RULE`) so that both candidates can be played. Under *inside the walls*, a guard that refuses battle at its own settlement is taken inside: it does not stand in the way, it is lost with the settlement or when a home is plundered, and before that it may sally without its dug-in point or leave. Under *withdraw*, it leaves whole for the region's nearest other settlement, and is taken inside only where there is none. S4.11 runs the same scripted night under both, and the playtest is played under the one that does better.
 
 **A siege** runs while an attacker is at a settlement and no guard stands in the way. Its clock restarts if relief drives the attacker off or the attacker leaves.
 
@@ -544,11 +505,11 @@ When the clock runs out:
 
 A settlement that is captured or scuttled always sends its last transmission: what it saw, which answer applied, and what was saved. A siege that nothing can reach in time is one entry on the desk, not a countdown repeated at every visit.
 
-**The response budget.** Every settlement shows the shortest warning a dark approach could give (the table of section 14), its clock, and how long help needs, counting the report's flight to the seat and the order's flight back. The desk and the regions screen reduce them to one line.
+**The response budget.** Every settlement shows the shortest warning a dark approach could give (the table of section 12), its clock, and how long help needs, counting the report's flight to the seat and the order's flight back. The desk and the regions screen reduce them to one line.
 
 ---
 
-## 16. Opponents and the raid plans
+## 14. Opponents and the raid plans
 
 - **Raiders** have a base. It lies within 1 AU of Vesper Works and outside its low-burn reach, at a place the raid plan fixes; it has a guard of 2 to 4 and an outpost's clock. Raids leave from it. A raider reads the view of its base and nothing else: it has a sensor of Pale Harbor's class, and it sees what that sees, as old as the light. When outnumbered beyond its accepted odds it refuses battle, by the same rule as anyone (D19, D39).
 - **Finding the base.** Three ways: a Shadow report on a raider that was seen leaving it, because where a track began says whose it is; the Home array pointed at Vesper for a day; or a tip from the trader. Once found it is a target for a strike. When it falls, raids stop for the rest of the run, and the first aim is met.
@@ -557,30 +518,27 @@ A settlement that is captured or scuttled always sends its last transmission: wh
 
 **The raid-plan file** is plain text, one line per raid, kept outside the repository and passed with `--raid-plan <path>`. It starts with a seed line and a line that places the base. Each raid line gives the start time, the strength, the target, a behaviour (`burn`, `low`, `coast` or `convoy`), the thrust and the accepted odds.
 
-**Three plans, and a generator.** The design partner writes three plans before stage 5 and no player opens one until its debrief. Two are ordinary. The third is written to break the rules, and contains at least: a probe that reads a standing answer followed by a strike inside the delay; a contact held near a settlement for three days without arriving; an arrival at double strength timed for just after the ruler's last evening visit; and a feint at one settlement with the real force at another. A seeded generator in `Session` produces further fortnights from the same vocabulary, for G1's thousand runs and so that no single author's sense of drama sets the pace.
+**Three plans, and a generator.** The design partner writes three plans before stage 7 and no player opens one until its debrief. Two are ordinary. The third is written to break the rules, and contains at least: a probe that reads a standing answer followed by a strike inside the delay; a contact held near a settlement for three days without arriving; an arrival at double strength timed for just after the ruler's last evening visit; and a feint at one settlement with the real force at another. A seeded generator in `Simulation` produces further fortnights from the same vocabulary, for the thousand runs of S4.11 and so that no single author's sense of drama sets the pace.
 
 ---
 
-## 17. The gates
+## 15. The gates
 
-The reasoning behind each gate is in [Reviews/2026-12-04/MvpValidationPlan.md](Reviews/2026-12-04/MvpValidationPlan.md). The thresholds are judgement, not measurement; the owner changes any he disagrees with before the gate is played and not after.
+The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.md](Reviews/2026-12-04/MvpValidationPlan.md), which was written for a route with a paper and a console stage; what survives of it is here. The thresholds are judgement, not measurement; the owner changes any he disagrees with before the gate is played and not after.
 
 **What is logged**, from S4.9 onward, in the run folder:
 
-- `Visits.csv`: start, end, length, entries shown, actions taken; expected reports that landed since the last visit; whether the expected list was opened with nothing to decide; "did you want this visit?" and "do you want the next one?", asked at every visit. A visit begins when the window gains focus, or a file of choices arrives, after 5 minutes away.
+- `Visits.csv`: start, end, length, entries shown, actions taken; expected reports that landed since the last visit; whether the expected list or the timeline was opened with nothing to decide; and the two questions asked at the end of every visit.
 - `Choices.csv`: every response, chosen or applied; whether it began from a report or from the player; whether it was decided in person or by doctrine; the window from sighting to act-by; whether an order could have arrived in time, and whether it could have with the delay off; the thrust chosen and the alternatives; whether the standing answer was the governor's default.
 - `Events.log`: the true course of events. `Beliefs.log`: what the seat believed when each event was received.
 - Per pool, per day: the lowest reserve reached. Per day: doctrine changes and operations started. For any run at a delay scale other than 100: the time from each order at home to its confirmation.
 
 | Gate | Pass | Change course |
 |---|---|---|
-| **G0** Paper | Of about twelve decisions at least four felt like real choices; every situation had two responses seriously weighed; the ruler asks for another sitting. The sitting with operations earns a clearer "yes" to wanting the next visit than the one without. The attacker is unsure of the outcome of at least two strikes before launching them. In the first week, six visits in ten hold a decision the player cared about, and after ten minutes the player can say what they are waiting for and when they will know. On the attacker's bill and prize (P0.2), at least one target repays its capture inside about six weeks, and raiding stores at range does not pay. | Fewer than three real choices: rework the catalogue and repeat for an evening; after three flat rounds the catalogue model itself is reopened. Operations make no difference: they come out of the first playable (D40). Every strike can be written down in advance: repair section 15 again before S4.2. No target pays the attacker: a protection comes out. |
-| **G1** Console, compressed | Across a thousand generated fortnights no response is best in under 10% or over 70% of its situation's occurrences. The owner and two others each play a compressed fortnight in under an hour, can say why each outcome happened, and two ask for another. The same fortnights at delay scales 100, 500 and 0, under one fixed policy: the decisions that differ are counted. One scripted night for a ruler who visits four times a day, one who checks every half hour and one who never leaves, under each guard rule: what was lost for good differs by under a tenth of a week's output. | A dominated response: change the catalogue before more tests are written. Players cannot say why: fix the report before any screen. At the Pale, fewer than one decision in five differs between scale 100 and 0: the delay is decoration there, and "layout or thrust" (`GameDesign.md` 3.2) is decided on the scale-500 run. Presence still pays under both guard rules: try slow battles on paper. |
-| **G2** Text, real time | Two of three outside players visit twice a day on five days of seven without being asked. Each can retell one outcome they put down to their own standing answer. At least one action in five is started by the player. At least one expected report lands per visit, on average. No single thrust is used in more than four moves of five. After the five days away, what was lost feels earned and the catch-up is read in under ten minutes. | By day 4, under one visit a day and "nothing to do": screen work stops until the loop has something to want. Fewer than one action in five self-started: it is an inbox. Under one expected report per visit: tune the supply of events, not the interface. The scale-500 arm is preferred and home confirmation times are tolerable to someone who is not the owner: thrust and spacing are reopened. |
-| **G3** Engine, tablet | All three readers can say how old a report is, where the contact could be now, and when they would know an order worked. Of the Farpoint example (3.5), two of three answer "can you still do anything, by when, and when will you know?". The owner follows the Pale for three days on lists alone. | The two clocks are misread: one "you hear at" clock. The Pale cannot be followed: stage 8 moves forward. |
-| **G4** Two seats | Each player acts on something only the other told them, and neither sets an alarm. | The more active player simply wins: what a siege allows is reworked before any server. |
+| **G1** The loop on list screens, with time sped up | From S4.11: across a thousand generated fortnights no response is best in under 10% or over 70% of its situation's occurrences; the decisions that differ between delay scales 100, 500 and 0 have been counted; on the scripted night, what was lost for good differs between the three rulers by under a tenth of a week's output under at least one guard rule; at least one target repays its capture inside about six weeks, and raiding stores at range does not pay. From play: the owner and one other person each play a generated fortnight on the build in under an hour, and can say why each outcome happened. | A dominated response: change the catalogue before the map is built. Players cannot say why an outcome happened: fix the report before anything else is drawn. At the Pale, fewer than one decision in five differs between scale 100 and 0: the delay is decoration there, and "layout or thrust" (`GameDesign.md` 3.2) is decided on the scale-500 run. Presence still pays under both guard rules: slow battles are considered. No target pays the attacker: a protection comes out. |
+| **G2** The playtest | The owner's visits a day in the last three days of a run are at least 70% of the first three, unprompted, and the other player returns on five days of seven without being asked. Each can retell one outcome they put down to their own standing answer. At least one action in five is started by the player. At least one expected report lands per visit, on average. No single thrust is used in more than four moves of five. After the five days away, what was lost feels earned and the catch-up is read in under ten minutes. All three readers can say how old a report is, where a contact could be now, and when they would know an order worked; of the Farpoint example (3.5), two of three answer "can you still do anything, by when, and when will you know?". | By day 4, under one visit a day and "nothing to do": the loop needs something to want before anything else is built. Fewer than one action in five self-started: it is an inbox, and operations (D40) are reopened. Under one expected report per visit: tune the supply of events, not the interface. The scale-500 arm is preferred, and home confirmation times are tolerable to someone who is not the owner: thrust and spacing are reopened. The two clocks are misread: one "you hear at" clock. |
 
-**The debrief** after G2 opens the raid plans, reads `Events.log` beside `Beliefs.log`, and answers, with the logs as the evidence:
+**The debrief** opens the raid plans, reads `Events.log` beside `Beliefs.log`, and answers, with the logs as the evidence:
 
 1. Which decisions felt like real choices, and which were obvious?
 2. When a standing answer fired, did the outcome feel like yours? For each one: would you have chosen or ordered differently in person?
@@ -591,72 +549,61 @@ The reasoning behind each gate is in [Reviews/2026-12-04/MvpValidationPlan.md](R
 7. What were you trying to achieve this week?
 8. Which losses would being awake have prevented?
 9. After the first loss: what was the first thing you tried to do?
-
-The findings go into `GameDesign.md`: section 9 for the risks, the open questions for what changes, and the tuning table for any value that has earned a place. The act-by rule (3.11) is confirmed or replaced.
+10. Did it look and feel like the game you meant? What on the screen got in the way?
+11. At the end of each visit, did you want the next one?
 
 ---
 
-## 18. ADRs this plan writes
+## 16. ADRs this plan writes
 
 | ADR | Decision | Task |
 |---|---|---|
-| ADR-001 | Projects, edges and namespaces | S1.2 |
-| ADR-002 | Units, time, the flat world, rigid groups and their frames | S2.2 |
-| ADR-003 | Reproducibility within one build; integer state; no cross-platform determinism | S2.4 |
-| ADR-004 | The save format | S2.7 |
-| ADR-005 | The three tiers of knowledge and their check; the measured cost of sensing | S3.3, S3.8 |
-| ADR-006 | Window and presentation | R.1 |
-| ADR-007 | Text through DirectWrite and a glyph atlas | R.3 |
+| ADR-001 | Projects, edges and namespaces | S0.2 |
+| ADR-002 | Window and presentation | S0.5 |
+| ADR-003 | Units, time, the flat world, rigid groups and their frames | S1.2 |
+| ADR-004 | Reproducibility within one build; integer state; no cross-platform determinism | S1.4 |
+| ADR-005 | The save format | S1.7 |
+| ADR-006 | Text through DirectWrite and a glyph atlas | S2.2 |
+| ADR-007 | The three tiers of knowledge and their check; the measured cost of sensing | S3.3, S3.8 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 
-## 19. Risks to the plan
+## 17. Risks to the plan
 
-- **The console may not hold the owner.** A text prompt is less of a reward than a window. The drawing track exists for that reason, and nothing drawn is stopped on text evidence alone.
-- **The additions outweigh the cuts.** The review's estimate, one reviewer's and not a measurement, is that this plan is somewhat larger than the one it replaces. What it buys is where the first answer falls: the loop is played on paper at once, and from code at the end of stage 4, before any screen exists.
-- **The paper sitting can be flat for reasons the code would not share,** and the reverse. Its job is to find rules that conflict and responses nobody would choose, which it does cheaply.
+- **The first answer comes late.** Whether the loop is fun is first learnt at the end of stage 4, after the engine, the text and the interface kit exist (D53). Three things shorten the wait: the loop is played on lists before the map is built; the catalogue lands two situations at a time; and S4.11 finds a dominated response by test, before a person has to.
+- **The catalogue goes into code unplayed.** Section 13 was written to arithmetic, not to anyone's experience of it. Changing a response after stage 4 means changing its tests, so G1 is where the catalogue is expected to change.
+- **The interface is the largest piece.** The text, the interface kit, four list screens, the map and the timeline are likely to cost more than the simulation. The order of work is the mitigation: stage 4 accepts plain screens, and the map follows the first played loop.
+- **Few people can play it.** A player needs a Windows machine with AVX2 or a Snapdragon X-class device (`AGENTS.md` R16), and nothing can be played by chat. One other player and three readers are what G2 asks for; more is better.
 - **The sensing cost** rests on an estimate. It is measured in S3.8, early, with the remedy named.
-- **The interface is still the largest piece of the drawn build.** Four list screens on a kit with a wrapping list are less than seven screens and a free-zoom map, and still more than the simulation.
-- **Touch on the tablet** is tested from R.1 onward, not at the end.
+- **Touch on the tablet** is tested from stage 0 onward, not at the end.
 - **The act-by rule** is a design default made to unblock the build (3.11). If the playtest shows it is wrong, it changes the feel of doctrine more than any other single value.
-- **Two rules are open** and built both ways: the guard at night, and the form of a conditional answer. Each is a tuning value until its gate has settled it.
+- **Two rules are open** and built both ways: the guard at night, and the form of a conditional answer. Each is a tuning value until S4.11 and the playtest have settled it.
 
-## 20. Points to raise against `AGENTS.md`
+## 18. Points to raise against `AGENTS.md`
 
-None is a deviation yet. The first two need the owner's word before S1.2.
+Neither point is a deviation yet. Both need the owner's word before S0.2.
 
 1. **R7 and headers with no primary type.** `WindowsHeaders.h` owns a family of macros, and `Tuning.h` holds constants. Neither has a type to be named after. The proposal is to name such a header for what it holds and to add the rule to R7, rather than inventing a type to satisfy it.
-2. **`HeaderFilterRegex` matches only `*Tests` folders today.** Every new project folder has to be added to it, as the pull-request template already asks, or that project's headers go unchecked. S1.2 adds `Simulation`, `Session` and `VectorZeroConsole`; R.1 adds `Engine` and `VectorZero`.
-3. **`AGENTS.md` still says that no design document exists and that the tree is empty.** `Design/GameDesign.md` is the design authority it says is missing.
-4. **A console executable is not "a Direct3D 12 game".** It is a development and test tool that happens to be built by the solution; it links nothing but the standard library and ships to nobody. If the owner would rather it lived under `Tools/`, S1.2 is where to say so.
+2. **`HeaderFilterRegex` matches only `*Tests` folders today.** Every new project folder has to be added to it, as the pull-request template already asks, or that project's headers go unchecked. S0.2 adds `Engine`; S0.5 adds `Simulation` and `VectorZero`.
 
-## 21. Where the old task numbers went
+## 19. Where the old task numbers went
 
-| Old task (plan of 3 December) | Now |
+Against the plan of 3 December. Tasks not listed kept their number.
+
+| Old task | Now |
 |---|---|
-| S0.1 | S1.1 |
-| S0.2 | S1.2 (`Simulation`, `Session`, the console) and R.1 (`Engine`, `VectorZero`) |
-| S0.3, S0.4 | S1.3, S1.4 |
-| S0.5 | S1.2 (`Simulation` projects) and R.1 (the window) |
-| S0.6 | S1.5 |
-| S1.1 to S1.7 | S2.1 to S2.7 |
-| S2.1, S2.2 | R.2, R.3 |
-| S2.3, S2.4 | R.4, R.5, without pinch and with a paged list |
-| S2.5 | R.6 (precision and three framings) and S8.2 (free zoom) |
-| S3.1, S3.2 | S3.1, S3.2 |
-| S3.3 | S3.5 |
-| S3.4 | S3.3 (views by place) and S3.4 (tracks) |
-| S3.5 | S3.6 |
-| S3.6 | S8.1 |
-| S3.7 | S3.7 |
-| S4.1 to S4.5 | S4.1 to S4.5 |
-| S4.6 | S4.6, as operations |
-| S4.7 | S4.7 (models), S4.8 (console), S6.1 to S6.4 (screens), S8.3 (timeline) |
-| S4.8 | S4.10 |
-| S5.1, S5.2, S5.3 | S5.1, S5.2, S5.3 |
-| S5.4, S5.5 | S4.9 |
-| S5.6 | S6.5 |
-| S6.1 | S5.5 |
-| S6.2 | S5.6, S5.7 |
-| S6.3, S6.4 | The debrief of section 17, and P0.5 for the paper findings |
-| New | P0.1 to P0.5; S3.8; S5.4; S6.6; S7.1, S7.2 |
+| S2.5 (the map, first pass) | S2.5 (precision and three framings) and S5.2 (free zoom) |
+| S3.3 (`Order`) | S3.5 |
+| S3.4 (`SeatView`) | S3.3 (views by place) and S3.4 (tracks) |
+| S3.5 (the boundary) | S3.6 |
+| S3.6 (the map draws beliefs) | S5.1 |
+| S4.6 (the plain orders) | S4.6, as operations |
+| S4.7 (six screens) | S4.7 (the desk and ledger models), S4.8 (four list screens), S5.1 and S5.3 (the map and the timeline) |
+| S4.8 (summaries) | S4.10 |
+| S5.1, S5.2, S5.3 | S6.1, S6.2, S6.3 |
+| S5.4, S5.5 (logs, developer controls) | S4.9 |
+| S5.6 (Release builds) | S6.4 |
+| S6.1 (the raid plan) | S6.5 |
+| S6.2 (the playtest) | S7.1 |
+| S6.3, S6.4 (debrief, findings) | S7.3, S7.4 |
+| New | S3.8 (scale, measured), S4.11 (the rules held by tests), S6.6 (shakedown), S7.2 (readers) |
