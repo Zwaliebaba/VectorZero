@@ -205,7 +205,8 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="SuiteSmoke.cpp" />
+    <ClCompile Include="EventQueueTests.cpp" />
+    <ClCompile Include="UniverseTests.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>

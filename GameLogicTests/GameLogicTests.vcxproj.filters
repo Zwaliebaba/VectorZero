@@ -4,8 +4,11 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Smoke">
-      <UniqueIdentifier>{E996E432-15B8-5CB4-9EC3-1455234A51FD}</UniqueIdentifier>
+    <Filter Include="Events">
+      <UniqueIdentifier>{BF2B7655-36EE-5E0A-A1D0-CF8E9F9538DB}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Universe">
+      <UniqueIdentifier>{875389A5-0B3A-52C1-806C-09BAB77AE6AB}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -14,8 +17,11 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="SuiteSmoke.cpp">
-      <Filter>Smoke</Filter>
+    <ClCompile Include="EventQueueTests.cpp">
+      <Filter>Events</Filter>
+    </ClCompile>
+    <ClCompile Include="UniverseTests.cpp">
+      <Filter>Universe</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>
