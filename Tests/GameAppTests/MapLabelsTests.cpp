@@ -5,6 +5,7 @@
 #include "Framing.h"
 #include "MapLabels.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -50,6 +51,7 @@ constexpr float MERGE_PIXELS = 50.0f;
 [[nodiscard]] std::vector<std::string> Texts(const std::vector<MapLabel>& _labels)
 {
   std::vector<std::string> texts;
+  texts.reserve(_labels.size());
   for (const MapLabel& label : _labels)
   {
     texts.push_back(label.text);
@@ -165,6 +167,7 @@ public:
     }
     const std::vector<MapLabel> labels = GameApp::LabelBodies(arden, points, MARK_RADIUS_PIXELS, MERGE_PIXELS);
     std::vector<NeuronClient::Size> sizes;
+    sizes.reserve(labels.size());
     for (const MapLabel& label : labels)
     {
       sizes.push_back(Measure(label.text));
@@ -172,12 +175,14 @@ public:
     const std::vector<std::optional<Rect>> placed = GameApp::PlaceLabels(labels, sizes, MARK_RADIUS_PIXELS);
 
     Assert::IsTrue(Texts(labels) == std::vector<std::string>{"Home, Vesper", "The Pale"});
+    Assert::IsTrue(std::ranges::all_of(placed, [](const std::optional<Rect>& _rect) { return _rect.has_value(); }));
     for (std::size_t a = 0; a < placed.size(); ++a)
     {
-      Assert::IsTrue(placed[a].has_value());
       for (std::size_t b = a + 1; b < placed.size(); ++b)
       {
-        Assert::IsFalse(Overlap(*placed[a], *placed[b]));
+        const std::optional<Rect>& first = placed[a];
+        const std::optional<Rect>& second = placed[b];
+        Assert::IsFalse(first.has_value() && second.has_value() && Overlap(*first, *second));
       }
     }
   }

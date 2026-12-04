@@ -78,9 +78,15 @@ std::vector<MapLabel> LabelBodies(const CommonLogic::StarSystem& _system, std::s
   };
   for (std::size_t a = 0; a < count; ++a)
   {
-    for (std::size_t b = a + 1; b < count && _points[a].has_value(); ++b)
+    const std::optional<NeuronClient::Point>& pointA = _points[a];
+    if (!pointA.has_value())
     {
-      if (_points[b].has_value() && NeuronClient::Distance(*_points[a], *_points[b]) < _mergePixels)
+      continue;
+    }
+    for (std::size_t b = a + 1; b < count; ++b)
+    {
+      const std::optional<NeuronClient::Point>& pointB = _points[b];
+      if (pointB.has_value() && NeuronClient::Distance(*pointA, *pointB) < _mergePixels)
       {
         const std::size_t rootA = root(a);
         const std::size_t rootB = root(b);
@@ -99,11 +105,12 @@ std::vector<MapLabel> LabelBodies(const CommonLogic::StarSystem& _system, std::s
   std::vector<std::size_t> labelOf(count, NO_LABEL);
   for (std::size_t body = 0; body < count; ++body)
   {
-    if (!_points[body].has_value())
+    const std::optional<NeuronClient::Point>& drawn = _points[body];
+    if (!drawn.has_value())
     {
       continue;
     }
-    const NeuronClient::Point point = *_points[body];
+    const NeuronClient::Point point = *drawn;
     std::size_t& index = labelOf[root(body)];
     if (index == NO_LABEL)
     {

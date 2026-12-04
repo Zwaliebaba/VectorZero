@@ -96,6 +96,8 @@ double FramingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _are
   const std::vector<MapLabel> labels = LabelBodies(m_system, points, bodyRadius, _ui.TargetPixels());
   std::vector<std::wstring> texts;
   std::vector<NeuronClient::Size> sizes;
+  texts.reserve(labels.size());
+  sizes.reserve(labels.size());
   for (const MapLabel& label : labels)
   {
     texts.push_back(Widen(label.text));
@@ -106,13 +108,14 @@ double FramingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _are
   const std::vector<std::optional<NeuronClient::Rect>> placed = PlaceLabels(labels, sizes, bodyRadius);
   for (std::size_t index = 0; index < labels.size(); ++index)
   {
-    if (!placed[index].has_value())
+    const std::optional<NeuronClient::Rect>& rect = placed[index];
+    if (!rect.has_value())
     {
       continue;
     }
     const bool selected =
       m_selectedBody.has_value() && std::ranges::find(labels[index].bodies, *m_selectedBody) != labels[index].bodies.end();
-    draw.Text(texts[index], _ui.Body(), *placed[index], selected ? theme.text : theme.mutedText);
+    draw.Text(texts[index], _ui.Body(), *rect, selected ? theme.text : theme.mutedText);
   }
 
   // A scale bar of at most a quarter of the map, and the time.

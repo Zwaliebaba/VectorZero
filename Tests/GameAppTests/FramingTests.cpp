@@ -5,6 +5,7 @@
 #include "Framing.h"
 #include "Units.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -133,8 +134,10 @@ public:
 
   TEST_METHOD(AScaleBarIsNeverMoreThanAQuarterOfTheView)
   {
-    for (double width = 1'000.0; width < 1.0e14; width *= 1.37)
+    // Widths from a kilometre to about 10^14 m, each 1.37 times the last.
+    for (int step = 0; step < 80; ++step)
     {
+      const double width = 1'000.0 * std::pow(1.37, step);
       const double meters = GameApp::ScaleBarFor(width).meters;
       Assert::IsTrue(meters <= width * 0.25 * (1.0 + 1e-12));
       Assert::IsTrue(meters > width * 0.25 / 2.5 * (1.0 - 1e-12));
