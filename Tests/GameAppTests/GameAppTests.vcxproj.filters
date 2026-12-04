@@ -20,6 +20,9 @@
     <ClCompile Include="FramingTests.cpp">
       <Filter>Map</Filter>
     </ClCompile>
+    <ClCompile Include="MapLabelsTests.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
     <ClCompile Include="WorkbenchTests.cpp">
       <Filter>Workbench</Filter>
     </ClCompile>

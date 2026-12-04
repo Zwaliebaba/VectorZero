@@ -33,6 +33,9 @@
     <ClInclude Include="ListScreen.h">
       <Filter>Workbench</Filter>
     </ClInclude>
+    <ClInclude Include="MapLabels.h">
+      <Filter>Map</Filter>
+    </ClInclude>
     <ClInclude Include="TestCardScreen.h">
       <Filter>Workbench</Filter>
     </ClInclude>
@@ -64,6 +67,9 @@
     </ClCompile>
     <ClCompile Include="ListScreen.cpp">
       <Filter>Workbench</Filter>
+    </ClCompile>
+    <ClCompile Include="MapLabels.cpp">
+      <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="TestCardScreen.cpp">
       <Filter>Workbench</Filter>

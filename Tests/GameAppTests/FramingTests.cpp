@@ -5,6 +5,7 @@
 #include "Framing.h"
 #include "Units.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -112,6 +113,35 @@ public:
     Assert::AreEqual(GameApp::LONGEST_REDRAW_SECONDS,
                      GameApp::RedrawIntervalSeconds(arden, static_cast<double>(VIEWPORT.width) / whole.widthMeters), 1e-12);
     Assert::AreEqual(GameApp::SHORTEST_REDRAW_SECONDS, GameApp::RedrawIntervalSeconds(arden, 1.0), 1e-12);
+  }
+
+  // The bar is rounded in the unit it is labelled in; it once said "33.4229 AU".
+  TEST_METHOD(AScaleBarIsARoundNumberInItsOwnUnit)
+  {
+    const GameApp::ScaleBar system = GameApp::ScaleBarFor(133.69 * CommonLogic::METERS_PER_AU);
+    Assert::AreEqual(20.0 * CommonLogic::METERS_PER_AU, system.meters, 1.0);
+    Assert::IsTrue(system.label == L"20 AU \u00B7 2.77 light-hours");
+
+    const GameApp::ScaleBar regions = GameApp::ScaleBarFor(3.0 * CommonLogic::METERS_PER_AU);
+    Assert::IsTrue(regions.label == L"0.5 AU \u00B7 4.16 light-minutes");
+
+    const GameApp::ScaleBar neighborhood = GameApp::ScaleBarFor(1.5e9);
+    Assert::AreEqual(2.0e8, neighborhood.meters, 1e-3);
+    Assert::IsTrue(neighborhood.label == L"200\u202F000 km \u00B7 0.667 light-seconds");
+
+    Assert::AreEqual(200.0, GameApp::ScaleBarFor(1'000.0).meters, 1e-9);
+  }
+
+  TEST_METHOD(AScaleBarIsNeverMoreThanAQuarterOfTheView)
+  {
+    // Widths from a kilometre to about 10^14 m, each 1.37 times the last.
+    for (int step = 0; step < 80; ++step)
+    {
+      const double width = 1'000.0 * std::pow(1.37, step);
+      const double meters = GameApp::ScaleBarFor(width).meters;
+      Assert::IsTrue(meters <= width * 0.25 * (1.0 + 1e-12));
+      Assert::IsTrue(meters > width * 0.25 / 2.5 * (1.0 - 1e-12));
+    }
   }
 };
 

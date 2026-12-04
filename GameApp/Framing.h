@@ -4,6 +4,7 @@
 #include "StarSystem.h"
 
 #include <cstdint>
+#include <string>
 
 namespace GameApp
 {
@@ -35,6 +36,19 @@ inline constexpr double FRAMING_MARGIN = 1.25;
 inline constexpr double REDRAW_STEP_PIXELS = 0.5;
 inline constexpr double SHORTEST_REDRAW_SECONDS = 0.05;
 inline constexpr double LONGEST_REDRAW_SECONDS = 60.0;
+
+/// A scale bar: a round length in the unit it is shown in, and what it says.
+struct ScaleBar
+{
+  double meters = 0.0;
+  std::wstring label; // the length, then the time light takes to cross it: "20 AU · 2.77 light-hours"
+};
+
+/// The scale bar for a view _widthMeters wide: at most a quarter of it, rounded down to 1, 2 or 5
+/// times a power of ten of the unit it is labelled in. That unit is the AU from half an AU up and
+/// the kilometre below; the light-time is in seconds, minutes or hours, whichever is the largest
+/// that is at least one.
+[[nodiscard]] ScaleBar ScaleBarFor(double _widthMeters);
 
 /// How long until the fastest body has moved REDRAW_STEP_PIXELS at _pixelsPerMeter, within the
 /// bounds above: a map nobody touches is drawn only as often as something on it visibly moves.
