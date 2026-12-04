@@ -20,7 +20,6 @@ namespace
 constexpr const wchar_t* FONT_FAMILY = L"Segoe UI";
 constexpr const wchar_t* LOCALE = L"en-us";
 constexpr float UNBOUNDED_HEIGHT_PIXELS = 1.0e6f;
-constexpr std::size_t CLEARTYPE_BYTES_PER_TEXEL = 3;
 
 [[nodiscard]] std::size_t Mix(std::size_t _seed, std::size_t _value) noexcept
 {
@@ -287,7 +286,7 @@ const TextSystem::AtlasGlyph& TextSystem::Rasterize(const GlyphKey& _key, const 
   if (FAILED(m_factory->CreateGlyphRunAnalysis(&single, nullptr, DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC, DWRITE_MEASURING_MODE_NATURAL,
                                                DWRITE_GRID_FIT_MODE_DEFAULT, DWRITE_TEXT_ANTIALIAS_MODE_GRAYSCALE, _subpixelOffset, 0.0f,
                                                &analysis)) ||
-      FAILED(analysis->GetAlphaTextureBounds(DWRITE_TEXTURE_CLEARTYPE_3x1, &bounds)) || bounds.right <= bounds.left ||
+      FAILED(analysis->GetAlphaTextureBounds(DWRITE_TEXTURE_ALIASED_1x1, &bounds)) || bounds.right <= bounds.left ||
       bounds.bottom <= bounds.top)
   {
     // A space, or a glyph DirectWrite could not rasterise: remembered as nothing to draw.
@@ -298,11 +297,15 @@ const TextSystem::AtlasGlyph& TextSystem::Rasterize(const GlyphKey& _key, const 
   const auto height = static_cast<std::uint32_t>(bounds.bottom - bounds.top);
   const std::size_t texels = static_cast<std::size_t>(width) * height;
 
-  // The 3×1 texture is three bytes a texel (DWRITE_TEXTURE_CLEARTYPE_3x1). Rasterised in grayscale
-  // the three are equal; their mean is the coverage either way (ADR-007).
-  m_scratch.resize(texels * CLEARTYPE_BYTES_PER_TEXEL);
-  if (FAILED(analysis->CreateAlphaTexture(DWRITE_TEXTURE_CLEARTYPE_3x1, &bounds, m_scratch.data(), static_cast<UINT32>(m_scratch.size()))))
+  // A grayscale analysis gives its coverage only through the texture named for aliased text:
+  // DWRITE_TEXTURE_ALIASED_1x1, one byte a texel, which here holds antialiased coverage (ADR-007).
+  // It has no CLEARTYPE_3x1 texture; asked for one, it has nothing to draw.
+  const std::size_t pendingBytes = m_pendingPixels.size();
+  m_pendingPixels.resize(pendingBytes + texels);
+  if (FAILED(analysis->CreateAlphaTexture(DWRITE_TEXTURE_ALIASED_1x1, &bounds, m_pendingPixels.data() + pendingBytes,
+                                          static_cast<UINT32>(texels))))
   {
+    m_pendingPixels.resize(pendingBytes);
     return m_glyphs.emplace(_key, NOT_PLACED).first->second;
   }
 
@@ -310,6 +313,7 @@ const TextSystem::AtlasGlyph& TextSystem::Rasterize(const GlyphKey& _key, const 
   if (!slot.has_value())
   {
     // Not remembered: once the atlas has been cleared, this glyph is tried again.
+    m_pendingPixels.resize(pendingBytes);
     m_atlasFull = true;
     return NOT_PLACED;
   }
@@ -318,14 +322,7 @@ const TextSystem::AtlasGlyph& TextSystem::Rasterize(const GlyphKey& _key, const 
   upload.slot = *slot;
   upload.width = width;
   upload.height = height;
-  upload.firstByte = m_pendingPixels.size();
-  m_pendingPixels.reserve(m_pendingPixels.size() + texels);
-  for (std::size_t texel = 0; texel < texels; ++texel)
-  {
-    const std::size_t first = texel * CLEARTYPE_BYTES_PER_TEXEL;
-    const unsigned sum = static_cast<unsigned>(m_scratch[first]) + m_scratch[first + 1] + m_scratch[first + 2];
-    m_pendingPixels.push_back(static_cast<std::uint8_t>((sum + 1) / 3));
-  }
+  upload.firstByte = pendingBytes;
   m_uploads.push_back(upload);
 
   AtlasGlyph glyph;
