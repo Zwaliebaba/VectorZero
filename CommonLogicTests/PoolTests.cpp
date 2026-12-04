@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using CommonLogic::SimDuration;
@@ -49,8 +50,7 @@ public:
     const std::optional<SimTime> empty = home.FirstTimeBelow(1);
     if (!alarm.has_value() || !empty.has_value())
     {
-      Assert::Fail(L"A falling pool crosses every level above zero.");
-      return;
+      throw std::logic_error("A falling pool crosses every level above zero.");
     }
     Assert::IsTrue(*alarm == SimTime::Start() + SimDuration::Hours(60) + SimDuration::Milliseconds(1));
     Assert::IsTrue(home.AmountTenthsAt(*alarm) < 400);

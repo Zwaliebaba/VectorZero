@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -180,8 +181,7 @@ public:
     std::optional<NeuronCore::SaveArchive> read = NeuronCore::SaveArchive::ReadFromFile(path);
     if (!read.has_value())
     {
-      Assert::Fail(L"The save that was just written could not be read.");
-      return;
+      throw std::logic_error("The save that was just written could not be read.");
     }
     Assert::IsTrue(read->Bytes() == second.Bytes());
 

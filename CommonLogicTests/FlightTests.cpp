@@ -8,6 +8,7 @@
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <string_view>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -27,8 +28,7 @@ constexpr std::array<std::int32_t, 3> THRUSTS_MILLI_G = {1'000, 300, 100};
   const std::optional<CommonLogic::BodyId> body = _system.FindBody(_name);
   if (!body.has_value())
   {
-    Assert::Fail(L"No body of that name in Arden.");
-    return {};
+    throw std::logic_error("No body of that name in Arden.");
   }
   return *body;
 }
@@ -40,8 +40,7 @@ constexpr std::array<std::int32_t, 3> THRUSTS_MILLI_G = {1'000, 300, 100};
     CommonLogic::PlanFlight(_system, Find(_system, _from), Find(_system, _to), _departure, {_thrustMilliG, std::nullopt});
   if (!flight.has_value())
   {
-    Assert::Fail(L"The flight was refused.");
-    return {};
+    throw std::logic_error("The flight was refused.");
   }
   return *flight;
 }
@@ -205,8 +204,7 @@ public:
     const std::optional<CommonLogic::Flight> planned = CommonLogic::PlanFlight(arden, halla, brask, SimTime::Start(), coasting);
     if (!planned.has_value())
     {
-      Assert::Fail(L"The burn-coast-brake flight was refused.");
-      return;
+      throw std::logic_error("The burn-coast-brake flight was refused.");
     }
     const CommonLogic::Flight& flight = *planned;
 
@@ -234,8 +232,7 @@ public:
       CommonLogic::PlanFlight(arden, Find(arden, "Vesper Works"), halla, SimTime::Start(), {1'000, SimDuration::Days(1)});
     if (!dark.has_value())
     {
-      Assert::Fail(L"The dark flight was refused.");
-      return;
+      throw std::logic_error("The dark flight was refused.");
     }
     Assert::IsTrue(dark->coastSeconds > 0.0);
     Assert::IsTrue(dark->arrival > Plan(arden, "Vesper Works", "Halla", SimTime::Start(), 1'000).arrival);

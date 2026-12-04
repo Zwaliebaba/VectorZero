@@ -7,6 +7,7 @@
 #include "Units.h"
 
 #include <cmath>
+#include <stdexcept>
 #include <string_view>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -26,8 +27,7 @@ constexpr double KILOMETER = CommonLogic::METERS_PER_KILOMETER;
   const std::optional<CommonLogic::BodyId> body = _system.FindBody(_name);
   if (!body.has_value())
   {
-    Assert::Fail(L"No body of that name in Arden.");
-    return {};
+    throw std::logic_error("No body of that name in Arden.");
   }
   return *body;
 }

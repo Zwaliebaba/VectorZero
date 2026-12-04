@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -90,8 +91,7 @@ public:
 
     if (!doomed.has_value())
     {
-      Assert::Fail(L"An event in the future was refused.");
-      return;
+      throw std::logic_error("An event in the future was refused.");
     }
     Assert::IsTrue(queue.Contains(*doomed));
     Assert::IsTrue(queue.Cancel(*doomed));

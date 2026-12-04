@@ -8,6 +8,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -83,8 +84,7 @@ void ScheduleFortnight(GameLogic::Universe& _universe)
   std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
   if (!loaded.has_value())
   {
-    Assert::Fail(L"A save this build wrote was refused.");
-    return _universe;
+    throw std::logic_error("A save this build wrote was refused.");
   }
   return *loaded;
 }

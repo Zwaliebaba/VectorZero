@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <optional>
+#include <stdexcept>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using CommonLogic::SimDuration;
@@ -93,15 +94,13 @@ public:
     const std::optional<CommonLogic::BodyId> to = arden.FindBody("Vesper Works");
     if (!from.has_value() || !to.has_value())
     {
-      Assert::Fail(L"Halla and Vesper Works are in Arden.");
-      return;
+      throw std::logic_error("Halla and Vesper Works are in Arden.");
     }
     const CommonLogic::BodyId halla = *from;
     const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(arden, halla, *to, SimTime::Start(), {1'000, std::nullopt});
     if (!flight.has_value())
     {
-      Assert::Fail(L"The flight was refused.");
-      return;
+      throw std::logic_error("The flight was refused.");
     }
 
     const SimTime looked = SimTime::Start() + SimDuration::Days(2);
