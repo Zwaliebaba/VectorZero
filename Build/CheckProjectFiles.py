@@ -8,7 +8,8 @@ It reads the solution and the project files, never the build, so it runs in seco
   - a project that is not in the solution, or a solution entry with no project behind it;
   - a configuration other than Debug and Release on x64 and ARM64, a required setting that is missing, or a setting
     that differs between Debug and Release, or between x64 and ARM64, where AGENTS.md section 3 does not allow it;
-  - a project edge, or an include directory, that ADR-001 does not allow;
+  - a project edge, or an include directory, that ADR-001 does not allow, or an #include that reaches another project
+    by a path rather than through the include directories ADR-001 allows;
   - a source file missing from its .vcxproj or .filters, a registered file that does not exist, a default
     Visual Studio filter, or a header and its .cpp in different filters;
   - a project folder anywhere but its place: a test project in Tests/, every other project at the root (section 2);
@@ -274,6 +275,9 @@ def CheckEdges(project, root, settings):
   for configuration in CONFIGURATIONS:
     directories = settings[configuration].get('ClCompile/AdditionalIncludeDirectories', '')
     for directory in filter(None, directories.split(';')):
+      if re.fullmatch(r'\$\(SolutionDir\)[/\\]?', directory):
+        Problem(where, 'puts the whole solution on the include path, from which any project can be reached by a path')
+        continue
       match = re.fullmatch(r'\$\(SolutionDir\)([A-Za-z0-9]+)[/\\]?', directory)
       if match is None:
         continue
@@ -399,9 +403,26 @@ def CheckSource(path):
       Problem(f'{where}:{line_number}', f'defines {define.group(1)}; only {WINDOWS_HEADER} may (AGENTS.md section 4)')
 
   for line_number, line in enumerate(text.splitlines(), start=1):
-    include = re.match(r'\s*#\s*include\s*[<"]([^>"]+)[>"]', line)
-    if include and include.group(1).lower() == 'windows.h' and path.name != WINDOWS_HEADER:
+    include = re.match(r'\s*#\s*include\s*([<"])([^>"]+)[>"]', line)
+    if include is None:
+      continue
+    delimiter, target = include.group(1), include.group(2)
+    if target.lower() == 'windows.h' and path.name != WINDOWS_HEADER:
       Problem(f'{where}:{line_number}', f'includes <windows.h>; include "{WINDOWS_HEADER}" instead (AGENTS.md section 4)')
+    CheckIncludePath(f'{where}:{line_number}', delimiter, target)
+
+
+def CheckIncludePath(where, delimiter, target):
+  """A header of another project is reached through the include directories ADR-001 allows, never by a path: a path
+  would reach a project the includer may not reference, and no edge or include directory would show it. A quoted
+  include names a directory only for the generated shader headers (AGENTS.md section 2)."""
+  parts = re.split(r'[/\\]', target)
+  if len(parts) == 1:
+    return
+  if delimiter == '"' and not (len(parts) == 2 and parts[0] == 'CompiledShader'):
+    Problem(where, f'includes "{target}" by a path; include the header by its name alone (ADR-001)')
+  elif delimiter == '<' and (parts[0] == '..' or parts[0] in ALLOWED_REFERENCES):
+    Problem(where, f'includes <{target}>, a project\'s header by a path; include it by its name alone (ADR-001)')
 
 
 def CheckTypeName(where, line_number, name):
