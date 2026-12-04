@@ -486,11 +486,11 @@ Written to the findings of the review of 4 December 2026, and not yet played by 
 
 "Outnumbered" is no longer a situation; it is the accepted odds. Sortie and Delay are gone: nothing is fought in mid-flight (D37).
 
-**A fight.** Everything one side has at a place fights as one force. A guard at its own settlement counts one point more, because it is dug in, and that point counts in every comparison below.
+**A fight.** Everything one side has at a place fights as one force. A guard at its own settlement counts one point more, because it is dug in, and that point counts in every comparison below. It counts only in comparisons: the losses each side deals are halves of its real strength (the owner's answer of 4 December 2026).
 
 - A force that would fight at worse than its accepted odds refuses battle. In an approach it withdraws whole to its nearest settlement. At its own settlement, see "the guard at night" below.
 - If one side has at least double the other's strength, it wins and loses half the loser's strength, rounded down. The other side is destroyed.
-- Otherwise each side loses half the other's strength, rounded down and at least 1. The side with more left holds the field, and the other falls back. A tie goes to the side that was there first. One die adds luck: on a 1 the stronger side loses one more point, and on a 6 the weaker side does.
+- Otherwise each side loses half the other's strength, rounded down and at least 1. The side with more left holds the field, and the other falls back. A tie goes to the side that was there first. One die adds luck: on a 1 the stronger side loses one more point, and on a 6 the weaker side does. When neither side is stronger, the die changes nothing.
 
 **The guard at night.** Decided as *inside the walls* (D54), and kept as a tuning value (`GUARD_RULE`) so that S4.11 can run the same scripted night under the alternative. Under *inside the walls*, a guard that refuses battle at its own settlement is taken inside: it does not stand in the way, it is lost with the settlement or when a home is plundered, and before that it may sally without its dug-in point or leave. Under *withdraw*, it leaves whole for the region's nearest other settlement, and is taken inside only where there is none. The playtest is played inside the walls unless S4.11 gives a reason not to.
 
@@ -504,7 +504,7 @@ Written to the findings of the review of 4 December 2026, and not yet played by 
 
 When the clock runs out:
 
-- **Raiders sack.** They load half of what the region's store holds above its reserve, as cargo that has to be carried away and can be raided in the approach as they leave. The settlement's share of the region's output stops for 7 days. Then they go.
+- **Raiders sack.** They load half of what the region's store holds above its reserve, as cargo that has to be carried away and can be raided in the approach as they leave. The settlement's share of the region's output stops for 7 days: what it makes stops, and what it uses goes on (the owner's answer of 4 December 2026). Then they go.
 - **An empire captures.** The settlement keeps its site and half of what was built. No empire attacks in the MVP.
 - A garrison inside is lost with the settlement.
 
