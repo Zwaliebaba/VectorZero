@@ -389,7 +389,7 @@ And one thing the ruler may found: an outpost at Ashfall, a surveyed rock in the
 | Vesper Works–Vesper Cut, and Vesper Works–Ashfall | 300,000 km | 3.1 h | 5.6 h | 9.7 h |
 | Pale Harbor–Farpoint | 300,000 km | 3.1 h | 5.6 h | 9.7 h |
 
-**Between the groups**, at the start of the run. These drift with the orbits; over seven days the drift is under a tenth of a day.
+**Between the groups**, at the start of the run. These drift with the orbits; over seven days the drift is under a tenth of a day. The layout that gives these figures, with the Pale trailing Home and Vesper in their orbits, is in [ADR-004](ADR/ADR-004-Units-Time-And-The-Flat-World.md).
 
 | Journey | 1 g | 0.3 g | 0.1 g |
 |---|---|---|---|

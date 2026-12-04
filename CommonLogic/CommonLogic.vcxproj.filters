@@ -4,13 +4,79 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Flight">
+      <UniqueIdentifier>{98FC6825-9CEB-55C3-8611-BD059EE9E49B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Light">
+      <UniqueIdentifier>{F91EBF65-B38A-53CE-893D-A13EBAAC1F6D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Space">
+      <UniqueIdentifier>{D8A8C77C-2664-55E3-90AC-71C3B8F60271}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Supply">
+      <UniqueIdentifier>{DCCF2E4A-465C-553F-B777-551695FBEE5C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Time">
+      <UniqueIdentifier>{CCF59CD3-7A29-5C85-9660-F6F4BC78330C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Tuning">
+      <UniqueIdentifier>{D63C4846-7FB7-5BFF-A852-0E31024F79B0}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Arden.h">
+      <Filter>Space</Filter>
+    </ClInclude>
+    <ClInclude Include="Flight.h">
+      <Filter>Flight</Filter>
+    </ClInclude>
+    <ClInclude Include="LightDelay.h">
+      <Filter>Light</Filter>
+    </ClInclude>
+    <ClInclude Include="Orbit.h">
+      <Filter>Space</Filter>
+    </ClInclude>
+    <ClInclude Include="Pool.h">
+      <Filter>Supply</Filter>
+    </ClInclude>
+    <ClInclude Include="SimTime.h">
+      <Filter>Time</Filter>
+    </ClInclude>
+    <ClInclude Include="StarSystem.h">
+      <Filter>Space</Filter>
+    </ClInclude>
+    <ClInclude Include="Tuning.h">
+      <Filter>Tuning</Filter>
+    </ClInclude>
+    <ClInclude Include="Units.h">
+      <Filter>Space</Filter>
+    </ClInclude>
+    <ClInclude Include="Vec2.h">
+      <Filter>Space</Filter>
+    </ClInclude>
     <ClInclude Include="pch.h">
       <Filter>Build</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Arden.cpp">
+      <Filter>Space</Filter>
+    </ClCompile>
+    <ClCompile Include="Flight.cpp">
+      <Filter>Flight</Filter>
+    </ClCompile>
+    <ClCompile Include="Orbit.cpp">
+      <Filter>Space</Filter>
+    </ClCompile>
+    <ClCompile Include="Pool.cpp">
+      <Filter>Supply</Filter>
+    </ClCompile>
+    <ClCompile Include="SimTime.cpp">
+      <Filter>Time</Filter>
+    </ClCompile>
+    <ClCompile Include="StarSystem.cpp">
+      <Filter>Space</Filter>
+    </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>
     </ClCompile>

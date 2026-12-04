@@ -4,8 +4,20 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Smoke">
-      <UniqueIdentifier>{E996E432-15B8-5CB4-9EC3-1455234A51FD}</UniqueIdentifier>
+    <Filter Include="Flight">
+      <UniqueIdentifier>{98FC6825-9CEB-55C3-8611-BD059EE9E49B}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Light">
+      <UniqueIdentifier>{F91EBF65-B38A-53CE-893D-A13EBAAC1F6D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Space">
+      <UniqueIdentifier>{D8A8C77C-2664-55E3-90AC-71C3B8F60271}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Supply">
+      <UniqueIdentifier>{DCCF2E4A-465C-553F-B777-551695FBEE5C}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Time">
+      <UniqueIdentifier>{CCF59CD3-7A29-5C85-9660-F6F4BC78330C}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -14,8 +26,20 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="SuiteSmoke.cpp">
-      <Filter>Smoke</Filter>
+    <ClCompile Include="ArdenTests.cpp">
+      <Filter>Space</Filter>
+    </ClCompile>
+    <ClCompile Include="FlightTests.cpp">
+      <Filter>Flight</Filter>
+    </ClCompile>
+    <ClCompile Include="LightDelayTests.cpp">
+      <Filter>Light</Filter>
+    </ClCompile>
+    <ClCompile Include="PoolTests.cpp">
+      <Filter>Supply</Filter>
+    </ClCompile>
+    <ClCompile Include="SimTimeTests.cpp">
+      <Filter>Time</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>
