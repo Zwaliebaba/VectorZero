@@ -1,0 +1,51 @@
+#pragma once
+
+#include "Geometry.h"
+
+#include <cstdint>
+
+namespace NeuronClient
+{
+
+/// The keys the game answers to. On the desktop they work everything (MvpPlan 3.10); there is no
+/// text entry, so nothing else is passed on.
+enum class Key : std::uint8_t
+{
+  Up,
+  Down,
+  Left,
+  Right,
+  Enter,
+  Escape,
+  PageUp,
+  PageDown,
+  Tab,
+  Number // a digit 1 to 9; the digit is in InputEvent::number
+};
+
+enum class InputKind : std::uint8_t
+{
+  Press,     // a pointer went down; it may yet become a tap, a long-press or a pan
+  Tap,       // released where it went down, before the long-press time
+  LongPress, // held still for the long-press time; never the only way to reach anything
+  PanStart,  // moved further than the slop from where it went down
+  Pan,       // moved again while panning
+  PanEnd,    // released after panning
+  Cancel,    // the pointer was taken away, by the system or another window; whatever it began ends
+  Wheel,     // the mouse wheel turned
+  KeyDown
+};
+
+/// One thing the player did, in client-area pixels. Touch and the mouse produce the same events.
+struct InputEvent
+{
+  InputKind kind = InputKind::Tap;
+  Point position;            // Press, Tap, LongPress, PanStart: where the pointer went down. Pan, PanEnd, Wheel: where it is.
+  Point delta;               // Pan: the movement since the last pan event
+  Point total;               // Pan, PanEnd: the movement since the pointer went down
+  float wheelNotches = 0.0f; // Wheel: positive when turned away from the player
+  Key key = Key::Enter;      // KeyDown
+  std::uint8_t number = 0;   // KeyDown of Key::Number: the digit
+};
+
+} // namespace NeuronClient

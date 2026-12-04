@@ -4,8 +4,11 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Smoke">
-      <UniqueIdentifier>{E996E432-15B8-5CB4-9EC3-1455234A51FD}</UniqueIdentifier>
+    <Filter Include="Map">
+      <UniqueIdentifier>{F2602947-3DBA-586F-A80D-8C8CAC06198D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Workbench">
+      <UniqueIdentifier>{4899181A-1FA1-5E73-90FD-D73A0A2ED8C8}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -14,8 +17,11 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="SuiteSmoke.cpp">
-      <Filter>Smoke</Filter>
+    <ClCompile Include="FramingTests.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="WorkbenchTests.cpp">
+      <Filter>Workbench</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>

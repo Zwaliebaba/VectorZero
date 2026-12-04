@@ -1,0 +1,106 @@
+#include "pch.h"
+
+#include "AtlasPacker.h"
+#include "DrawList.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+using NeuronClient::BatchKind;
+using NeuronClient::Color;
+
+namespace NeuronClientTests
+{
+
+// MvpPlan S2.1 and S2.2: what the pipelines are given.
+TEST_CLASS(DrawListTests)
+{
+public:
+  TEST_METHOD(ShapesAndTextKeepTheirOrderInBatches)
+  {
+    NeuronClient::DrawList draw;
+    const Color white = {1, 1, 1, 1};
+    draw.FillRect({0, 0, 10, 10}, white);
+    draw.FillCircle({5, 5}, 3, white);
+    draw.Text(L"one", {}, {0, 0, 100, 20}, white);
+    draw.Text(L"two", {}, {0, 20, 100, 40}, white);
+    draw.Line({0, 0}, {10, 10}, 1, white);
+
+    const std::vector<NeuronClient::Batch>& batches = draw.Batches();
+    Assert::AreEqual(std::size_t{3}, batches.size());
+    Assert::IsTrue(batches[0].kind == BatchKind::Shapes && batches[0].first == 0 && batches[0].count == 2);
+    Assert::IsTrue(batches[1].kind == BatchKind::Text && batches[1].first == 0 && batches[1].count == 2);
+    Assert::IsTrue(batches[2].kind == BatchKind::Shapes && batches[2].first == 2 && batches[2].count == 1);
+  }
+
+  TEST_METHOD(ColorsArePremultipliedAndInvisibleThingsAreDropped)
+  {
+    NeuronClient::DrawList draw;
+    draw.FillRect({0, 0, 10, 10}, {1.0f, 0.5f, 0.0f, 0.5f});
+    draw.FillRect({0, 0, 10, 10}, {1.0f, 1.0f, 1.0f, 0.0f});
+    draw.Text(L"", {}, {0, 0, 10, 10}, {1, 1, 1, 1});
+    Assert::AreEqual(std::size_t{1}, draw.Shapes().size());
+    Assert::AreEqual(std::size_t{0}, draw.Texts().size());
+    Assert::AreEqual(0.5, static_cast<double>(draw.Shapes()[0].color[0]), 1e-6);
+    Assert::AreEqual(0.25, static_cast<double>(draw.Shapes()[0].color[1]), 1e-6);
+    Assert::AreEqual(0.5, static_cast<double>(draw.Shapes()[0].color[3]), 1e-6);
+  }
+
+  TEST_METHOD(ACircleIsABoxRoundedByItsRadius)
+  {
+    NeuronClient::DrawList draw;
+    draw.StrokeCircle({50, 60}, 20, 2, {1, 1, 1, 1});
+    const NeuronClient::ShapeInstance& circle = draw.Shapes()[0];
+    Assert::IsTrue(circle.kind == NeuronClient::ShapeKind::Box);
+    Assert::AreEqual(30.0, static_cast<double>(circle.x0), 1e-6);
+    Assert::AreEqual(80.0, static_cast<double>(circle.y1), 1e-6);
+    Assert::AreEqual(20.0, static_cast<double>(circle.radius), 1e-6);
+    Assert::AreEqual(2.0, static_cast<double>(circle.thickness), 1e-6);
+  }
+
+  TEST_METHOD(TheAtlasPacksWithoutOverlapAndSaysWhenFull)
+  {
+    NeuronClient::AtlasPacker packer(64, 32, 1);
+    std::vector<std::pair<NeuronClient::AtlasSlot, std::uint32_t>> placed;
+    for (std::uint32_t index = 0; index < 100; ++index)
+    {
+      const std::uint32_t height = 6 + index % 3;
+      const std::optional<NeuronClient::AtlasSlot> slot = packer.Place(9, height);
+      if (!slot.has_value())
+      {
+        break;
+      }
+      placed.emplace_back(*slot, height);
+    }
+    Assert::IsTrue(placed.size() > 4);
+    Assert::IsTrue(placed.size() < 100);
+    for (std::size_t a = 0; a < placed.size(); ++a)
+    {
+      const auto& [slotA, heightA] = placed[a];
+      Assert::IsTrue(slotA.x + 9 <= 64 && slotA.y + heightA <= 32);
+      for (std::size_t b = a + 1; b < placed.size(); ++b)
+      {
+        const auto& [slotB, heightB] = placed[b];
+        const bool apart =
+          slotA.x + 9 < slotB.x + 1 || slotB.x + 9 < slotA.x + 1 || slotA.y + heightA < slotB.y + 1 || slotB.y + heightB < slotA.y + 1;
+        Assert::IsTrue(apart);
+      }
+    }
+
+    Assert::IsFalse(packer.Place(80, 4).has_value());
+    packer.Clear();
+    const std::optional<NeuronClient::AtlasSlot> first = packer.Place(9, 6);
+    if (!first.has_value())
+    {
+      throw std::logic_error("A cleared atlas refused a glyph.");
+    }
+    Assert::AreEqual(std::uint32_t{0}, first->x);
+    Assert::AreEqual(std::uint32_t{0}, first->y);
+  }
+};
+
+} // namespace NeuronClientTests

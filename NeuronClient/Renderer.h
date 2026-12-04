@@ -1,0 +1,68 @@
+#pragma once
+
+#include "WindowsHeaders.h"
+
+#include <d3d12.h>
+#include <wrl/client.h>
+
+#include "DrawList.h"
+#include "SwapChain.h"
+#include "UploadRing.h"
+
+#include <cstddef>
+#include <vector>
+
+namespace NeuronClient
+{
+
+class GraphicsDevice;
+class TextSystem;
+
+/// Draws a DrawList into a frame with the two pipelines of MvpPlan 3.9: instanced quads for shapes,
+/// smoothed by signed distances, and glyph quads from an R8 atlas. Both share one root signature —
+/// four root constants (the viewport), a root shader-resource view for the instances, and a table
+/// with the atlas — and premultiplied-alpha blending. Batches are drawn in the order of the list.
+class Renderer
+{
+public:
+  Renderer() noexcept = default;
+  ~Renderer() noexcept = default;
+
+  Renderer(const Renderer&) = delete;
+  Renderer& operator=(const Renderer&) = delete;
+  Renderer(Renderer&&) = delete;
+  Renderer& operator=(Renderer&&) = delete;
+
+  [[nodiscard]] bool Create(GraphicsDevice& _device) noexcept;
+
+  /// Records _draw into the open frame. False when the frame's upload memory could not be had, in
+  /// which case nothing was recorded.
+  [[nodiscard]] bool Record(const FrameTarget& _frame, const DrawList& _draw, TextSystem& _text);
+
+  /// How many glyph quads the last frame drew.
+  [[nodiscard]] std::size_t LastGlyphCount() const noexcept
+  {
+    return m_glyphs.size();
+  }
+
+private:
+  [[nodiscard]] bool CreateRootSignature() noexcept;
+  [[nodiscard]] bool CreatePipeline(const void* _vertexShader, std::size_t _vertexBytes, const void* _pixelShader, std::size_t _pixelBytes,
+                                    Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline) noexcept;
+  [[nodiscard]] bool CreateAtlas() noexcept;
+  void TransitionAtlas(ID3D12GraphicsCommandList* _commandList, D3D12_RESOURCE_STATES _state) noexcept;
+  [[nodiscard]] bool UploadGlyphs(ID3D12GraphicsCommandList* _commandList, const TextSystem& _text) noexcept;
+
+  ID3D12Device* m_device = nullptr;
+  Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_shapePipeline;
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_textPipeline;
+  Microsoft::WRL::ComPtr<ID3D12Resource> m_atlas;
+  Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_atlasHeap;
+  D3D12_RESOURCE_STATES m_atlasState = D3D12_RESOURCE_STATE_COPY_DEST;
+  UploadRing m_ring;
+  std::vector<GlyphInstance> m_glyphs;
+  std::vector<std::size_t> m_firstGlyph;
+};
+
+} // namespace NeuronClient

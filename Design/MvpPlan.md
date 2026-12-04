@@ -184,13 +184,13 @@ Both live in `Client`.
 - **Text pipeline** (`Engine/Shader/TextVS.hlsl`, `TextPS.hlsl`): quads sampled from an R8 glyph atlas.
   - DirectWrite lays the text out and wraps it, through `IDWriteTextLayout`.
   - A custom `IDWriteTextRenderer` collects the glyph runs.
-  - Missing glyphs are rasterised with Direct2D onto a WIC bitmap and copied into the atlas.
+  - Missing glyphs are rasterised to grayscale coverage by DirectWrite's glyph-run analysis (`IDWriteGlyphRunAnalysis`) and copied into the atlas.
   - The font is Segoe UI, which is a system font and so ships nothing.
 
   This is the D31 choice.
-- **Libraries linked:** `d3d12`, `dxgi`, `dxguid`, `dwrite`, `d2d1` and `windowscodecs`, all from the Windows SDK (R14).
+- **Libraries linked:** `d3d12`, `dxgi`, `dwrite` and `setupapi`, all from the Windows SDK (R14).
 - **Window.** Opens borderless full screen; F11, Alt+Enter and (from the interface kit) a button for touch switch to a resizable window and back. It is per-monitor DPI aware, version 2, set in code and not through a manifest. When the device is lost, the game saves, says so in a message box, and exits; recovering the device is not in the MVP.
-- **Sizes.** The interface scales with the DPI. A touch target is never smaller than 9 mm, whatever the size of what is drawn on it, and body text is never smaller than a 3.5 mm em. There are three size classes: one column under about 180 mm of width, two panes up to about 290 mm, three above. The one-column layout is designed first.
+- **Sizes.** The interface scales with the DPI. A touch target is never smaller than 9 mm, whatever the size of what is drawn on it, and body text is never smaller than a 3.5 mm em. A millimetre is a physical one where the display reports its size, and never smaller than Windows' scale makes it (ADR-008). There are three size classes: one column under about 180 mm of width, two panes up to about 290 mm, three above. The one-column layout is designed first.
 
 ### 3.10 Input and interface
 
@@ -272,7 +272,7 @@ All playtest values are kept in `Simulation/Tuning.h` as `inline constexpr` cons
 | Task | Work | Done when |
 |---|---|---|
 | **S2.1** | The frame, the upload ring and the shapes pipeline, with shaders compiled into the executable through `FXCompile` (3.9). Redraw on input and events. | **Run:** a test card of every shape at 100%, 150% and 200% scaling, with smooth edges on both platforms; the GPU idles while nothing changes. |
-| **S2.2** | Text: the DirectWrite format and layout, the glyph-run collector, the atlas through Direct2D on WIC, and the text pipeline. **ADR-007:** text rendering. | **Run:** paragraphs wrap, glyphs are crisp at every scaling, and the frame time is recorded with 2,000 glyphs on screen. |
+| **S2.2** | Text: the DirectWrite format and layout, the glyph-run collector, the atlas rasterised by DirectWrite's glyph-run analysis, and the text pipeline. **ADR-007:** text rendering. | **Run:** paragraphs wrap, glyphs are crisp at every scaling, and the frame time is recorded with 2,000 glyphs on screen. |
 | **S2.3** | `GestureRecognizer` and `WM_POINTER` handling: tap, pan, long-press; keys. | Tests turn recorded pointer sequences into gestures. **Run:** pan on the tablet, drag and wheel on the desktop. |
 | **S2.4** | The interface kit (3.10), with the three size classes and the two minimum sizes. | Tests on layout and hit testing, including a 3 mm mark with a 9 mm target. **Run:** a paged list of thirty wrapped entries under the finger at one column and at two panes. |
 | **S2.5** | Precision and framings: a camera that holds its position in `double`, and three fixed framings (a neighbourhood, two regions, the whole system) with orbits, bodies and labels. | A test: at 36 AU with a view 100 km wide, two points 1 m apart are drawn apart. **Run:** each framing shows Arden's bodies moving in real time with nothing jittering. |
@@ -287,12 +287,12 @@ All playtest values are kept in `Simulation/Tuning.h` as `inline constexpr` cons
 |---|---|---|
 | **S3.1** | `Sensor` and brightness: reach for each level, sweeps that emit only changes, retarded positions, the strength band of a burning contact (3.4). | Tests: a hard burn is seen at 10 AU by the Home array; a coasting ship is unseen at 300,000 km and seen at 150,000 km; a contact that burns steadily for a day produces one message, not thousands. |
 | **S3.2** | `Message` and its delivery to a moving place; track changes relayed from sensor to region to seat. | A test: a raider sighted by Vesper Works reaches Vesper's view at once and the view of a seat at Halla 20 ± 2 min later. |
-| **S3.3** | `PlaceView`, keyed by place and indexed by seat: one for each region, one for the seat. **ADR-008:** the three tiers and their check (3.5). | Tests: Vesper's view holds a contact the seat's view does not yet hold; a second seat added as data has its own view. |
+| **S3.3** | `PlaceView`, keyed by place and indexed by seat: one for each region, one for the seat. **ADR-009:** the three tiers and their check (3.5). | Tests: Vesper's view holds a contact the seat's view does not yet hold; a second seat added as data has its own view. |
 | **S3.4** | `Track`: the four states, the corridor, the bound, and the earliest arrival at each settlement, by one rule (3.5). | Tests: the state of a contact that burns, turns round, goes dark inside cover, and leaves cover; the earliest arrival for a dark contact first seen at 20,000 km is 33.7 minutes. |
 | **S3.5** | `Order`: draft and submit; the order travels, is carried out on arrival and acknowledged; `Draft` works from believed positions and returns the four moments. | A test: an order to the Pale gives "result known" 10 hours after sending, plus the time to carry it out; an order to a force in flight gives its moments as estimates. |
 | **S3.6** | The boundary, tested: `World` is in `GameLogic`, and the client half reaches it only through message types in `CommonLogic`. | The checker fails a planted reference from `GameApp` to `GameLogic`, as it has since S0.3. |
 | **S3.7** | Moving the seat aboard the court ship: delays measured from the ship, and messages delivered to it in flight. | A test: during the last day of the flight to Vesper the delay to Vesper falls from 2 minutes to seconds and the delay to Home rises from 18 minutes to 20, with messages arriving at the right moments. |
-| **S3.8** | Scale, measured: a headless neighbourhood of twenty empires, each with ten sensors and thirty ships, run for fourteen days. | Events, messages and bytes per simulated day are recorded in ADR-008. Catching up fourteen days of the MVP scenario takes under 2 s on x64 in Release. If it does not, sweeps move to computed entry and exit times before stage 4. |
+| **S3.8** | Scale, measured: a headless neighbourhood of twenty empires, each with ten sensors and thirty ships, run for fourteen days. | Events, messages and bytes per simulated day are recorded in ADR-009. Catching up fourteen days of the MVP scenario takes under 2 s on x64 in Release. If it does not, sweeps move to computed entry and exit times before stage 4. |
 
 ---
 
@@ -570,7 +570,8 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-005 | Reproducibility within one build; integer state; no cross-platform determinism | S1.4 |
 | ADR-006 | The save format | S1.7 |
 | ADR-007 | Text through DirectWrite and a glyph atlas | S2.2 |
-| ADR-008 | The three tiers of knowledge and their check; the measured cost of sensing | S3.3, S3.8 |
+| ADR-008 | Physical millimetres, from the display's EDID | S2.4 |
+| ADR-009 | The three tiers of knowledge and their check; the measured cost of sensing | S3.3, S3.8 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

@@ -2,15 +2,23 @@
 
 #include "WindowsHeaders.h"
 
+#include "GestureRecognizer.h"
+#include "Input.h"
+
 #include <cstdint>
+#include <vector>
 
 namespace NeuronClient
 {
 
 /// The one top-level window, per-monitor DPI aware (version 2). It can open borderless full screen
-/// or as a resizable window, and F11 and Alt+Enter switch between the two. It does not draw: it pumps messages and reports what
-/// the owner has to do next — redraw, resize, or quit. It never asks to redraw on its own, so a
+/// or as a resizable window, and F11 and Alt+Enter switch between the two. It does not draw: it
+/// pumps messages and reports what the owner has to do next — redraw, resize, read input, or quit.
+/// It asks to redraw only on input, on a change of size, or when the owner asked for it, so a
 /// window whose contents have not changed costs the GPU nothing (MvpPlan 3.9).
+///
+/// Touch, pen and mouse all arrive as WM_POINTER messages (EnableMouseInPointer) and go through one
+/// GestureRecognizer; the keys the interface uses arrive as KeyDown events (MvpPlan 3.10).
 class Window
 {
 public:
@@ -22,7 +30,7 @@ public:
     bool fullScreen; // open borderless full screen on the monitor the window opens on
   };
 
-  Window() noexcept = default;
+  Window() noexcept;
   ~Window() noexcept;
 
   Window(const Window&) = delete;
@@ -44,11 +52,31 @@ public:
   /// True, once, after the client area changed size; the new size is in pixels.
   [[nodiscard]] bool TakeResize(std::uint32_t& _widthPixels, std::uint32_t& _heightPixels) noexcept;
 
+  /// True, once, after the window moved to another monitor, or the monitors were rearranged.
+  [[nodiscard]] bool TakeMonitorChange() noexcept;
+
+  /// The input since the last call, oldest first.
+  [[nodiscard]] std::vector<InputEvent> TakeInput();
+
+  /// Asks for a redraw as soon as the message loop next runs.
+  void RequestRedraw() noexcept;
+
+  /// Asks for a redraw after _milliseconds, unless one is asked for sooner. A later call replaces an
+  /// earlier one.
+  void RequestRedrawAfter(std::uint32_t _milliseconds) noexcept;
+
+  /// The slop and long-press time of the gestures, in this monitor's pixels.
+  void SetGestureDesc(const GestureRecognizer::Desc& _desc) noexcept;
+
   void ToggleFullScreen() noexcept;
 
   [[nodiscard]] HWND Handle() const noexcept
   {
     return m_handle;
+  }
+  [[nodiscard]] HMONITOR Monitor() const noexcept
+  {
+    return m_monitor;
   }
   [[nodiscard]] bool IsMinimized() const noexcept
   {
@@ -72,10 +100,17 @@ public:
 
 private:
   static LRESULT CALLBACK WindowProc(HWND _handle, UINT _message, WPARAM _wParam, LPARAM _lParam) noexcept;
-  LRESULT HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam) noexcept;
+  [[nodiscard]] LRESULT HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam);
+  [[nodiscard]] bool HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam);
+  [[nodiscard]] bool HandleKey(WPARAM _key);
+  void ArmLongPress() noexcept;
   void OnClientResized() noexcept;
+  void CheckMonitor() noexcept;
 
   HWND m_handle = nullptr;
+  HMONITOR m_monitor = nullptr;
+  GestureRecognizer m_gestures;
+  std::vector<InputEvent> m_input;
   WINDOWPLACEMENT m_placementBeforeFullScreen = {};
   std::uint32_t m_clientWidthPixels = 0;
   std::uint32_t m_clientHeightPixels = 0;
@@ -83,6 +118,8 @@ private:
   bool m_minimized = false;
   bool m_redrawRequested = false;
   bool m_resized = false;
+  bool m_monitorChanged = false;
+  bool m_mouseCaptured = false;
   bool m_closed = false;
 };
 

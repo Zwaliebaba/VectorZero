@@ -4,6 +4,9 @@
 
 #include "GraphicsDevice.h"
 
+#include <cstddef>
+#include <cstring>
+
 namespace NeuronClient
 {
 
@@ -93,7 +96,9 @@ bool SwapChain::Create(GraphicsDevice& _device, HWND _window, std::uint32_t _wid
   }
   m_commandList->Close();
 
-  return CreateTargets();
+  m_widthPixels = _widthPixels;
+  m_heightPixels = _heightPixels;
+  return CreateTimestamps() && CreateTargets();
 }
 
 bool SwapChain::Resize(std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept
@@ -111,15 +116,18 @@ bool SwapChain::Resize(std::uint32_t _widthPixels, std::uint32_t _heightPixels) 
   {
     return false;
   }
+  m_widthPixels = _widthPixels;
+  m_heightPixels = _heightPixels;
   return CreateTargets();
 }
 
-FrameResult SwapChain::ClearAndPresent(const Color& _color) noexcept
+FrameResult SwapChain::BeginFrame(const Color& _clearColor, FrameTarget& _outTarget) noexcept
 {
   const UINT frameIndex = m_swapChain->GetCurrentBackBufferIndex();
 
   // Do not reuse this frame's allocator until the GPU is done with what was last recorded into it.
   m_device->WaitForValue(m_frameFenceValues[frameIndex]);
+  ReadTimestamps(frameIndex);
 
   ID3D12CommandAllocator* allocator = m_allocators[frameIndex].Get();
   ID3D12Resource* backBuffer = m_backBuffers[frameIndex].Get();
@@ -128,16 +136,50 @@ FrameResult SwapChain::ClearAndPresent(const Color& _color) noexcept
     return m_device->IsLost() ? FrameResult::DeviceLost : FrameResult::Skipped;
   }
 
+  if (m_timestampHeap != nullptr)
+  {
+    m_commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, frameIndex * 2);
+  }
+
   const D3D12_RESOURCE_BARRIER toTarget = TransitionBarrier(backBuffer, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
   m_commandList->ResourceBarrier(1, &toTarget);
 
   D3D12_CPU_DESCRIPTOR_HANDLE target = m_targetHeap->GetCPUDescriptorHandleForHeapStart();
   target.ptr += static_cast<SIZE_T>(frameIndex) * m_targetDescriptorSize;
-  const std::array<float, 4> clearColor = {_color.red, _color.green, _color.blue, _color.alpha};
+  const std::array<float, 4> clearColor = {_clearColor.red, _clearColor.green, _clearColor.blue, _clearColor.alpha};
   m_commandList->ClearRenderTargetView(target, clearColor.data(), 0, nullptr);
+  m_commandList->OMSetRenderTargets(1, &target, FALSE, nullptr);
+
+  _outTarget.commandList = m_commandList.Get();
+  _outTarget.renderTarget = target;
+  _outTarget.frameIndex = frameIndex;
+  _outTarget.widthPixels = m_widthPixels;
+  _outTarget.heightPixels = m_heightPixels;
+  m_openFrame = frameIndex;
+  m_frameOpen = true;
+  return FrameResult::Presented;
+}
+
+FrameResult SwapChain::EndFrame() noexcept
+{
+  if (!m_frameOpen)
+  {
+    return FrameResult::Skipped;
+  }
+  m_frameOpen = false;
+  const std::uint32_t frameIndex = m_openFrame;
+  ID3D12Resource* backBuffer = m_backBuffers[frameIndex].Get();
 
   const D3D12_RESOURCE_BARRIER toPresent = TransitionBarrier(backBuffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
   m_commandList->ResourceBarrier(1, &toPresent);
+
+  if (m_timestampHeap != nullptr)
+  {
+    const UINT first = frameIndex * 2;
+    m_commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, first + 1);
+    m_commandList->ResolveQueryData(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, first, 2, m_timestampReadback.Get(),
+                                    static_cast<UINT64>(first) * sizeof(std::uint64_t));
+  }
 
   if (FAILED(m_commandList->Close()))
   {
@@ -149,12 +191,75 @@ FrameResult SwapChain::ClearAndPresent(const Color& _color) noexcept
 
   const HRESULT presentResult = m_swapChain->Present(1, 0);
   m_frameFenceValues[frameIndex] = m_device->Signal();
+  m_timestampsWritten[frameIndex] = m_timestampHeap != nullptr;
 
   if (IsDeviceLostResult(presentResult) || m_device->IsLost())
   {
     return FrameResult::DeviceLost;
   }
   return FrameResult::Presented;
+}
+
+bool SwapChain::CreateTimestamps() noexcept
+{
+  ID3D12Device* device = m_device->Device();
+  if (FAILED(m_device->Queue()->GetTimestampFrequency(&m_timestampFrequency)) || m_timestampFrequency == 0)
+  {
+    // Not every queue can time itself. The frame still draws; it is only not measured.
+    return true;
+  }
+
+  D3D12_QUERY_HEAP_DESC heapDesc = {};
+  heapDesc.Type = D3D12_QUERY_HEAP_TYPE_TIMESTAMP;
+  heapDesc.Count = FRAME_COUNT * 2;
+  if (FAILED(device->CreateQueryHeap(&heapDesc, IID_PPV_ARGS(&m_timestampHeap))))
+  {
+    m_timestampHeap.Reset();
+    return true;
+  }
+
+  const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_READBACK};
+  D3D12_RESOURCE_DESC buffer = {};
+  buffer.Dimension = D3D12_RESOURCE_DIMENSION_BUFFER;
+  buffer.Width = sizeof(std::uint64_t) * FRAME_COUNT * 2;
+  buffer.Height = 1;
+  buffer.DepthOrArraySize = 1;
+  buffer.MipLevels = 1;
+  buffer.SampleDesc.Count = 1;
+  buffer.Layout = D3D12_TEXTURE_LAYOUT_ROW_MAJOR;
+  if (FAILED(device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &buffer, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                             IID_PPV_ARGS(&m_timestampReadback))))
+  {
+    m_timestampHeap.Reset();
+  }
+  return true;
+}
+
+void SwapChain::ReadTimestamps(std::uint32_t _frameIndex) noexcept
+{
+  // Called once the fence says the GPU is done with this frame, so its two timestamps are resolved.
+  if (!m_timestampsWritten[_frameIndex] || m_timestampReadback == nullptr)
+  {
+    return;
+  }
+  m_timestampsWritten[_frameIndex] = false;
+
+  const SIZE_T first = static_cast<SIZE_T>(_frameIndex) * 2 * sizeof(std::uint64_t);
+  const D3D12_RANGE readRange = {first, first + 2 * sizeof(std::uint64_t)};
+  void* mapped = nullptr;
+  if (FAILED(m_timestampReadback->Map(0, &readRange, &mapped)))
+  {
+    return;
+  }
+  std::array<std::uint64_t, 2> ticks = {};
+  std::memcpy(ticks.data(), static_cast<const std::byte*>(mapped) + first, sizeof(ticks));
+  const D3D12_RANGE nothingWritten = {0, 0};
+  m_timestampReadback->Unmap(0, &nothingWritten);
+
+  if (ticks[1] >= ticks[0])
+  {
+    m_lastGpuMilliseconds = static_cast<double>(ticks[1] - ticks[0]) * 1000.0 / static_cast<double>(m_timestampFrequency);
+  }
 }
 
 bool SwapChain::CreateTargets() noexcept
@@ -171,6 +276,7 @@ bool SwapChain::CreateTargets() noexcept
     device->CreateRenderTargetView(m_backBuffers[index].Get(), nullptr, target);
     target.ptr += m_targetDescriptorSize;
     m_frameFenceValues[index] = 0;
+    m_timestampsWritten[index] = false;
   }
   return true;
 }

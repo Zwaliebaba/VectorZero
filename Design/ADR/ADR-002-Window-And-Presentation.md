@@ -21,7 +21,10 @@ MvpPlan 3.9 settles most of the shape: one resizable window, per-monitor DPI awa
 - Exclusive full-screen mode and its display-mode changes.
 - Continuous rendering. Anything animated (a moving map, a pulse) has to ask for its frames, which the map in stage 5 will.
 
+## Done since
+
+- **A touch button for full screen** (stage 2). MvpPlan 3.9 asks for one beside F11. It is the "Full screen" / "Window" button on the stage 2 workbench, next to the metrics readout, and it calls the same `ToggleFullScreen` that F11 and Alt+Enter do.
+
 ## Not yet done
 
-- **A touch button for full screen.** MvpPlan 3.9 asks for one beside F11. Drawing a button needs the shapes pipeline of S2.1, so the button arrives with the interface kit; until then full screen is F11 and Alt+Enter only.
 - **The run on the tablet.** S0.5 is done when the game opens full screen, switches to a window and back, resizes, and closes cleanly on x64 and on the tablet. That needs a person at both machines.

@@ -4,8 +4,17 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Smoke">
-      <UniqueIdentifier>{E996E432-15B8-5CB4-9EC3-1455234A51FD}</UniqueIdentifier>
+    <Filter Include="Input">
+      <UniqueIdentifier>{0E68EA01-53C4-5DB8-B564-AACEDBB90572}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Interface">
+      <UniqueIdentifier>{CF1BF984-4795-55FB-A661-D09B33129777}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Rendering">
+      <UniqueIdentifier>{47C51A47-B9F8-5F6E-9A36-F2EDD3924F32}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Window">
+      <UniqueIdentifier>{DABD2C2A-21D9-5F88-8C1B-69189205649E}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
@@ -14,8 +23,23 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="SuiteSmoke.cpp">
-      <Filter>Smoke</Filter>
+    <ClCompile Include="CameraTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="DrawListTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="GestureRecognizerTests.cpp">
+      <Filter>Input</Filter>
+    </ClCompile>
+    <ClCompile Include="LayoutTests.cpp">
+      <Filter>Interface</Filter>
+    </ClCompile>
+    <ClCompile Include="ScreenMetricsTests.cpp">
+      <Filter>Window</Filter>
+    </ClCompile>
+    <ClCompile Include="UiTests.cpp">
+      <Filter>Interface</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>

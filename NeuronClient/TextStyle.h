@@ -1,0 +1,31 @@
+#pragma once
+
+#include <cstdint>
+
+namespace NeuronClient
+{
+
+enum class FontWeight : std::uint8_t
+{
+  Regular,
+  Bold
+};
+
+enum class TextAlign : std::uint8_t
+{
+  Leading,
+  Center,
+  Trailing
+};
+
+/// How a piece of text is set. The face is always Segoe UI (MvpPlan 3.9), which ships with Windows.
+struct TextStyle
+{
+  float emPixels = 16.0f;
+  FontWeight weight = FontWeight::Regular;
+  TextAlign align = TextAlign::Leading;
+
+  [[nodiscard]] friend constexpr bool operator==(const TextStyle&, const TextStyle&) noexcept = default;
+};
+
+} // namespace NeuronClient

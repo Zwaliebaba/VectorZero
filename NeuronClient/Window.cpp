@@ -2,6 +2,11 @@
 
 #include "Window.h"
 
+#include "ScreenMetrics.h"
+
+#include <algorithm>
+#include <utility>
+
 namespace NeuronClient
 {
 
@@ -15,6 +20,17 @@ constexpr const wchar_t* OWNER_PROPERTY = L"NeuronClient.Window";
 constexpr UINT DEFAULT_DPI = USER_DEFAULT_SCREEN_DPI;
 constexpr DWORD WINDOWED_STYLE = WS_OVERLAPPEDWINDOW;
 constexpr DWORD FULL_SCREEN_STYLE = WS_POPUP;
+constexpr UINT_PTR LONG_PRESS_TIMER = 1;
+constexpr UINT_PTR REDRAW_TIMER = 2;
+constexpr std::uint64_t LONGEST_TIMER_MILLISECONDS = 60'000;
+
+/// A WM_POINTER or wheel message carries its point in screen coordinates.
+[[nodiscard]] Point ClientPoint(HWND _handle, LPARAM _lParam) noexcept
+{
+  POINT point = {static_cast<short>(LOWORD(_lParam)), static_cast<short>(HIWORD(_lParam))};
+  ScreenToClient(_handle, &point);
+  return {static_cast<float>(point.x), static_cast<float>(point.y)};
+}
 
 bool RegisterWindowClass(HINSTANCE _instance) noexcept
 {
@@ -35,6 +51,11 @@ bool RegisterWindowClass(HINSTANCE _instance) noexcept
 
 } // namespace
 
+Window::Window() noexcept
+  : m_gestures({static_cast<float>(PAN_SLOP_MILLIMETERS * NominalPixelsPerMillimeter(1.0f)), LONG_PRESS_MILLISECONDS})
+{
+}
+
 Window::~Window() noexcept
 {
   if (m_handle != nullptr)
@@ -49,6 +70,9 @@ bool Window::Create(HINSTANCE _instance, const Desc& _desc, int _showCommand) no
 {
   // Fails harmlessly when the awareness was already set for this process.
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+  // The mouse comes through WM_POINTER as touch and pen do, so that all three share one path.
+  EnableMouseInPointer(TRUE);
 
   if (!RegisterWindowClass(_instance))
   {
@@ -80,6 +104,7 @@ bool Window::Create(HINSTANCE _instance, const Desc& _desc, int _showCommand) no
   }
 
   ShowWindow(m_handle, _showCommand);
+  m_monitor = MonitorFromWindow(m_handle, MONITOR_DEFAULTTONEAREST);
   OnClientResized();
   m_redrawRequested = true;
   return true;
@@ -123,6 +148,38 @@ bool Window::TakeResize(std::uint32_t& _widthPixels, std::uint32_t& _heightPixel
   _widthPixels = m_clientWidthPixels;
   _heightPixels = m_clientHeightPixels;
   return true;
+}
+
+bool Window::TakeMonitorChange() noexcept
+{
+  return std::exchange(m_monitorChanged, false);
+}
+
+std::vector<InputEvent> Window::TakeInput()
+{
+  return std::exchange(m_input, {});
+}
+
+void Window::RequestRedraw() noexcept
+{
+  // Through WM_PAINT, so that a loop waiting for a message wakes up for it.
+  if (m_handle != nullptr)
+  {
+    InvalidateRect(m_handle, nullptr, FALSE);
+  }
+}
+
+void Window::RequestRedrawAfter(std::uint32_t _milliseconds) noexcept
+{
+  if (m_handle != nullptr)
+  {
+    SetTimer(m_handle, REDRAW_TIMER, std::max<UINT>(USER_TIMER_MINIMUM, _milliseconds), nullptr);
+  }
+}
+
+void Window::SetGestureDesc(const GestureRecognizer::Desc& _desc) noexcept
+{
+  m_gestures.SetDesc(_desc);
 }
 
 void Window::ToggleFullScreen() noexcept
@@ -178,13 +235,74 @@ LRESULT CALLBACK Window::WindowProc(HWND _handle, UINT _message, WPARAM _wParam,
   {
     return DefWindowProcW(_handle, _message, _wParam, _lParam);
   }
-  return window->HandleMessage(_message, _wParam, _lParam);
+  // Nothing may be thrown back into Windows. Input is the only thing here that allocates; if that
+  // fails, the message is handled as Windows would have handled it.
+  try
+  {
+    return window->HandleMessage(_message, _wParam, _lParam);
+  }
+  catch (...)
+  {
+    return DefWindowProcW(_handle, _message, _wParam, _lParam);
+  }
 }
 
-LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam) noexcept
+LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
 {
   switch (_message)
   {
+  case WM_POINTERDOWN:
+  case WM_POINTERUPDATE:
+  case WM_POINTERUP:
+  case WM_POINTERCAPTURECHANGED:
+    if (HandlePointer(_message, _wParam, _lParam))
+    {
+      return 0;
+    }
+    break;
+
+  case WM_POINTERWHEEL:
+  case WM_MOUSEWHEEL:
+  {
+    InputEvent wheel;
+    wheel.kind = InputKind::Wheel;
+    wheel.position = ClientPoint(m_handle, _lParam);
+    wheel.wheelNotches = static_cast<float>(GET_WHEEL_DELTA_WPARAM(_wParam)) / static_cast<float>(WHEEL_DELTA);
+    m_input.push_back(wheel);
+    m_redrawRequested = true;
+    return 0;
+  }
+
+  case WM_TIMER:
+    if (_wParam == LONG_PRESS_TIMER)
+    {
+      KillTimer(m_handle, LONG_PRESS_TIMER);
+      const std::size_t before = m_input.size();
+      m_gestures.Tick(GetTickCount64(), m_input);
+      m_redrawRequested = m_redrawRequested || m_input.size() != before;
+      ArmLongPress();
+      return 0;
+    }
+    if (_wParam == REDRAW_TIMER)
+    {
+      KillTimer(m_handle, REDRAW_TIMER);
+      m_redrawRequested = true;
+      return 0;
+    }
+    break;
+
+  case WM_MOVE:
+    CheckMonitor();
+    break;
+
+  case WM_DISPLAYCHANGE:
+    // A resolution or an arrangement changed: the metrics are worked out again even if the window
+    // is still on the same monitor.
+    m_monitorChanged = true;
+    CheckMonitor();
+    m_redrawRequested = true;
+    break;
+
   case WM_PAINT:
     ValidateRect(m_handle, nullptr);
     m_redrawRequested = true;
@@ -205,6 +323,8 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam) noe
     const auto* suggested = reinterpret_cast<const RECT*>(_lParam); // NOLINT(performance-no-int-to-ptr)
     SetWindowPos(m_handle, nullptr, suggested->left, suggested->top, suggested->right - suggested->left, suggested->bottom - suggested->top,
                  SWP_NOZORDER | SWP_NOACTIVATE);
+    m_monitorChanged = true;
+    CheckMonitor();
     return 0;
   }
 
@@ -212,6 +332,10 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam) noe
     if (_wParam == VK_F11)
     {
       ToggleFullScreen();
+      return 0;
+    }
+    if (HandleKey(_wParam))
+    {
       return 0;
     }
     break;
@@ -242,6 +366,149 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam) noe
   }
 
   return DefWindowProcW(m_handle, _message, _wParam, _lParam);
+}
+
+bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
+{
+  const UINT32 pointerId = GET_POINTERID_WPARAM(_wParam);
+  POINTER_INPUT_TYPE type = PT_POINTER;
+  GetPointerType(pointerId, &type);
+  const bool mouse = type == PT_MOUSE;
+  const PointerSample sample = {pointerId, ClientPoint(m_handle, _lParam), GetTickCount64()};
+  const std::size_t before = m_input.size();
+
+  switch (_message)
+  {
+  case WM_POINTERDOWN:
+    // The mouse's other buttons do nothing yet.
+    if (mouse && !IS_POINTER_FIRSTBUTTON_WPARAM(_wParam))
+    {
+      return false;
+    }
+    if (mouse)
+    {
+      // Captured, so that a drag that leaves the window still ends in it.
+      SetCapture(m_handle);
+      m_mouseCaptured = true;
+    }
+    m_gestures.Down(sample, m_input);
+    ArmLongPress();
+    break;
+
+  case WM_POINTERUPDATE:
+    if (!m_gestures.IsTracking())
+    {
+      return false; // the mouse moving with no button down
+    }
+    m_gestures.Move(sample, m_input);
+    break;
+
+  case WM_POINTERUP:
+    m_gestures.Up(sample, m_input);
+    KillTimer(m_handle, LONG_PRESS_TIMER);
+    if (m_mouseCaptured)
+    {
+      m_mouseCaptured = false;
+      ReleaseCapture();
+    }
+    break;
+
+  case WM_POINTERCAPTURECHANGED:
+    m_gestures.Cancel(pointerId, m_input);
+    KillTimer(m_handle, LONG_PRESS_TIMER);
+    m_mouseCaptured = false;
+    break;
+
+  default:
+    return false;
+  }
+
+  m_redrawRequested = m_redrawRequested || m_input.size() != before;
+  return true;
+}
+
+bool Window::HandleKey(WPARAM _key)
+{
+  InputEvent event;
+  event.kind = InputKind::KeyDown;
+  switch (_key)
+  {
+  case VK_UP:
+    event.key = Key::Up;
+    break;
+  case VK_DOWN:
+    event.key = Key::Down;
+    break;
+  case VK_LEFT:
+    event.key = Key::Left;
+    break;
+  case VK_RIGHT:
+    event.key = Key::Right;
+    break;
+  case VK_RETURN:
+    event.key = Key::Enter;
+    break;
+  case VK_ESCAPE:
+    event.key = Key::Escape;
+    break;
+  case VK_PRIOR:
+    event.key = Key::PageUp;
+    break;
+  case VK_NEXT:
+    event.key = Key::PageDown;
+    break;
+  case VK_TAB:
+    event.key = Key::Tab;
+    break;
+  default:
+    if (_key >= '1' && _key <= '9')
+    {
+      event.key = Key::Number;
+      event.number = static_cast<std::uint8_t>(_key - '0');
+    }
+    else if (_key >= VK_NUMPAD1 && _key <= VK_NUMPAD9)
+    {
+      event.key = Key::Number;
+      event.number = static_cast<std::uint8_t>(_key - VK_NUMPAD0);
+    }
+    else
+    {
+      return false;
+    }
+    break;
+  }
+  m_input.push_back(event);
+  m_redrawRequested = true;
+  return true;
+}
+
+void Window::ArmLongPress() noexcept
+{
+  const std::optional<std::uint64_t> deadline = m_gestures.Deadline();
+  if (!deadline.has_value())
+  {
+    KillTimer(m_handle, LONG_PRESS_TIMER);
+    return;
+  }
+  const std::uint64_t now = GetTickCount64();
+  const std::uint64_t wait = *deadline > now ? std::min(*deadline - now, LONGEST_TIMER_MILLISECONDS) : 0;
+  // A millisecond late rather than early: a timer that fires before the deadline does nothing.
+  SetTimer(m_handle, LONG_PRESS_TIMER, static_cast<UINT>(wait) + 1, nullptr);
+}
+
+void Window::CheckMonitor() noexcept
+{
+  if (m_handle == nullptr)
+  {
+    return;
+  }
+  const HMONITOR monitor = MonitorFromWindow(m_handle, MONITOR_DEFAULTTONEAREST);
+  if (monitor != m_monitor)
+  {
+    m_monitor = monitor;
+    m_monitorChanged = true;
+    m_redrawRequested = true;
+  }
 }
 
 void Window::OnClientResized() noexcept

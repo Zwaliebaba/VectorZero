@@ -4,18 +4,78 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Input">
+      <UniqueIdentifier>{0E68EA01-53C4-5DB8-B564-AACEDBB90572}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Interface">
+      <UniqueIdentifier>{CF1BF984-4795-55FB-A661-D09B33129777}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Rendering">
       <UniqueIdentifier>{47C51A47-B9F8-5F6E-9A36-F2EDD3924F32}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shader">
+      <UniqueIdentifier>{B96D8B3F-3D0A-553F-8306-2BF90FF3C76A}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Text">
+      <UniqueIdentifier>{68859CB8-9664-5A78-9CDB-BAFFD2AC18C8}</UniqueIdentifier>
     </Filter>
     <Filter Include="Window">
       <UniqueIdentifier>{DABD2C2A-21D9-5F88-8C1B-69189205649E}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="AtlasPacker.h">
+      <Filter>Text</Filter>
+    </ClInclude>
+    <ClInclude Include="Camera.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="Color.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="DrawList.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="Edid.h">
+      <Filter>Window</Filter>
+    </ClInclude>
+    <ClInclude Include="Geometry.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="GestureRecognizer.h">
+      <Filter>Input</Filter>
+    </ClInclude>
     <ClInclude Include="GraphicsDevice.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="Input.h">
+      <Filter>Input</Filter>
+    </ClInclude>
+    <ClInclude Include="Layout.h">
+      <Filter>Interface</Filter>
+    </ClInclude>
+    <ClInclude Include="Monitor.h">
+      <Filter>Window</Filter>
+    </ClInclude>
+    <ClInclude Include="Renderer.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="ScreenMetrics.h">
+      <Filter>Window</Filter>
+    </ClInclude>
     <ClInclude Include="SwapChain.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
+    <ClInclude Include="TextStyle.h">
+      <Filter>Text</Filter>
+    </ClInclude>
+    <ClInclude Include="TextSystem.h">
+      <Filter>Text</Filter>
+    </ClInclude>
+    <ClInclude Include="Ui.h">
+      <Filter>Interface</Filter>
+    </ClInclude>
+    <ClInclude Include="UploadRing.h">
       <Filter>Rendering</Filter>
     </ClInclude>
     <ClInclude Include="Window.h">
@@ -26,10 +86,46 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AtlasPacker.cpp">
+      <Filter>Text</Filter>
+    </ClCompile>
+    <ClCompile Include="Camera.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="DrawList.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="Edid.cpp">
+      <Filter>Window</Filter>
+    </ClCompile>
+    <ClCompile Include="GestureRecognizer.cpp">
+      <Filter>Input</Filter>
+    </ClCompile>
     <ClCompile Include="GraphicsDevice.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
+    <ClCompile Include="Layout.cpp">
+      <Filter>Interface</Filter>
+    </ClCompile>
+    <ClCompile Include="Monitor.cpp">
+      <Filter>Window</Filter>
+    </ClCompile>
+    <ClCompile Include="Renderer.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="ScreenMetrics.cpp">
+      <Filter>Window</Filter>
+    </ClCompile>
     <ClCompile Include="SwapChain.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="TextSystem.cpp">
+      <Filter>Text</Filter>
+    </ClCompile>
+    <ClCompile Include="Ui.cpp">
+      <Filter>Interface</Filter>
+    </ClCompile>
+    <ClCompile Include="UploadRing.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="Window.cpp">
@@ -38,5 +134,19 @@
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="Shader\ShapePS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\ShapeVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\TextPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\TextVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
   </ItemGroup>
 </Project>
