@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review. Three questions it could not settle by argument are left open, each with the test that settles it: how the delay is brought forward (3.2), how a guard is protected at night (7.2), and the form of a conditional standing answer (5.1).
+**Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 from the owner's answer to it. Three questions it could not settle by argument are left open, each with the test that settles it: how the delay is brought forward (3.2), how a guard is protected at night (7.2), and the form of a conditional standing answer (5.1).
 
 ## 1. The game in a paragraph
 
@@ -75,7 +75,7 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 
 **Why.** The first session decides whether there is a second. Without a queue the best first week is played every ten minutes. And a game that says when it does not need the player is keeping the promise of its fourth test.
 
-**Provisional** until a first week has been played on paper by someone who has not read this document (MvpPlan stage 0).
+**Provisional** until a first session has been built and played by someone who has not read this document. The first playable starts in month 3 (D31) and does not test it.
 
 **Set aside: slow from the first minute.** With buildings that take hours and a first ship that takes days, a newcomer taps twice, waits and does not return.
 
@@ -322,7 +322,7 @@ Decided with D7 (5.1): the responses offered in the decision panel and the stand
 
 **Why.** It works on a touch screen, the hands-on early game teaches the options, and every outcome traces back to a choice the player made, so a loss is the player's and not the game's.
 
-**What it costs.** A player can only do what the catalogue contains. The catalogue is where the depth of a reply has to come from, and designing it well is the work. The first catalogue was checked against its own fight rules, and about six of its fifteen responses were live choices; it is repaired on paper before it is coded (MvpPlan stage 0), and each response has to be the best answer in a state the designer can name.
+**What it costs.** A player can only do what the catalogue contains. The catalogue is where the depth of a reply has to come from, and designing it well is the work. The first catalogue was checked against its own fight rules, and about six of its fifteen responses were live choices; the catalogue in `MvpPlan.md` is rewritten to that finding, and a test holds each response to being the best answer in a state the designer can name.
 
 **How it plays.** In the first session the player sets a night order for the first mine: "pull the freighters in, hold with the guard". On day 3 a raider scout comes in burning, two days out, and the player answers it in person and keeps that answer standing. In week 6 a mine 5 light-hours away sights raiders at 02:00. An order could not arrive before 12:00, so the commander applies the doctrine on the spot. At 07:00 the player reads: "Raiders sighted 02:00. Your doctrine applied." The outcome is still in flight. From 07:34 it arrives: "Guard lost, freighters safe." The player then decides whether the doctrine was right and changes it for next time.
 
@@ -338,7 +338,7 @@ Decided with D7 (5.1): the responses offered in the decision panel and the stand
 
 **What it costs.** The more doctrine can do, the less an attentive player does by hand near home. That is acceptable only together with D40: the player's skill moves into the plan.
 
-**Open: the form of a conditional answer.** Every form needs a commander that can count (D52, D39). The candidates, to be probed on paper by a second player told to be unpleasant:
+**Open: the form of a conditional answer.** Every form needs a commander that can count (D52, D39). The candidates, to be probed in the playtest by a raid plan written to break them:
 
 - *The condition inside the response, and one number per region.* The condition is written into each response, and the governor's default is the best reply: hold unless doubled, go out only at an advantage, scuttle only in a clock's last hours. Each region carries one number, the odds its forces will accept (evens, one and a half to one, two to one, or any odds); a force on an operation may carry its own. This is what the first catalogue is written to.
 - *A cell that splits.* Any answer may be split once along the one thing its situation turns on: the odds for an assault, the stretch of the route for a convoy.
@@ -373,7 +373,7 @@ Every field is a choice from a list. There is one end condition and no branching
 
 **How it plays.** On Sunday evening the player sends the Home Squadron to strike a raider base near the far cluster: 1 g, return after its first engagement. The composer says: arrives Friday morning; about 25 propellant, half of what home holds; two outposts without relief until it returns. The list of what is expected gains four marks: under way, turned round on Wednesday, arrived, engaged. On Wednesday the second mark fills. On Saturday morning the fourth is still empty: "overdue: no word of the engagement since Friday noon". The news, when it comes, is that the base had moved.
 
-**Provisional** until the paper sitting (MvpPlan stage 0) has been played with operations and without. If the sitting with operations is no more engaging, they are withdrawn from the first playable and this decision is reopened.
+**Provisional** until the playtest. If players start fewer than one action in five themselves, or cannot say at the end of a week what they were trying to achieve, this decision is reopened.
 
 **Set aside: aims by region**, in which the ruler names a purpose for each region and governors generate the actions. It asks least of the player, and it has the game plan for them.
 
@@ -719,29 +719,30 @@ Both periods are starting values. An account that never reached a milestone laps
 
 **Decided (D30). The first playable is an MVP; the paper playtest and the text-only prototype are skipped.** This replaces D29. The MVP is the smallest build of the real game, drawn and playable by touch, that one person can play for two weeks in real time. Five choices for it were decided by the owner (D31): the game starts in month 3 with the empire built; the seat can move but cannot be lost; text is drawn from a DirectWrite atlas; the owner is the only player; and touch is tested on a Snapdragon X-class tablet.
 
-**Decided (D32). The MVP is built to [MvpPlan.md](MvpPlan.md)**, an implementation plan in stages, revised on 4 December 2026 under D35 and D36. It carries over the scenario and the first catalogue of five situations, which were written for the paper playtest. It also fills one gap in 5.1 with a default the playtest is to confirm: when a situation comes to the player and when the local commander applies doctrine (the "act-by" rule, MvpPlan 3.11).
+**Decided (D32). The MVP is built to [MvpPlan.md](MvpPlan.md)**, an implementation plan in stages, revised on 4 December 2026 under D36 and D53. It carries over the scenario and the first catalogue of five situations, which were written for the paper playtest. It also fills one gap in 5.1 with a default the playtest is to confirm: when a situation comes to the player and when the local commander applies doctrine (the "act-by" rule, MvpPlan 3.11).
 
-**Decided (D35). The route to the first playable is paper, then the simulation played from a console, then four list screens, then the map.** The destination of D30 is unchanged: an engine-drawn build of the real game. What changes is the order.
+**Decided (D53). The first playable is built directly as the MVP application; there is no paper stage and no console stage.** This replaces the first two steps of D35, which had put a paper sitting and a console version of the loop ahead of anything drawn. The owner wants the first thing played to be the game itself, drawn and under the finger, because how it looks and feels is part of what is being tested.
 
-- **Paper first.** The sitting written for D29 is played before the catalogue is coded: once as written, once with operations (D40), and once by someone playing only the attacker and told to be unpleasant. A first week is played on paper by someone who has not read this document.
-- **The simulation before the screens.** The simulation is built first and played from a console that prints the desk and the ledger of 4.2 as text. Drawing is a parallel track at the owner's pace.
-- **Lists before the map** (D49).
-- **Every stage ends on a question about play,** and what counts as a pass and what as a reason to change course is written down before it is played.
+What stands from D35:
 
-**Why.** Risk 1 below is the one beside which nothing else matters, and under D30 alone its test came after about four fifths of the work, on the person who wrote the rules. Nothing in the simulation depends on anything drawn, so the order costs nothing to change, and the paper sitting already existed.
+- **Lists before the map, inside the MVP** (D49). The loop is first played on four screens of lists; the map of beliefs and the timeline are built next, and before the playtest, so that the playtest judges the whole look.
+- **Every stage that ends in play has its question and its criteria written beforehand:** what counts as a pass, and what as a reason to change course.
+- **The rules are held by tests before they are played.** Every response has to be the best answer somewhere; the same generated fortnights are run at several delay scales and the decisions that differ are counted (D38); the same night is run for rulers who visit rarely, often and always, under each candidate rule for the guard (7.2).
 
-**What it costs.** A console is less of a reward to build towards than a window, and a console's "no" on pace or feel is weak evidence; nothing drawn is stopped on text evidence alone.
+**Why.** A report that reads well as text on a console says little about whether it reads well on a tablet, and the look of the thing is a reason to build it at all.
 
-**Decided (D36). The playtest's choices, amended.** D31 stands except in two things. The owner is not the only player: someone else plays from the paper sitting onward, and a build's author is a fair test of when to stop and not of whether to go on. And the scenario gains something to want and something far away to act on: an aim (a raider base to find and strike), one founding, a reinforcement already in flight to the far region, a ruler who starts aboard the court ship, and raid plans of which at least one is written to break the rules. The owner visits when he wants to, not to a schedule.
+**Risk noted in review.** The question of whether the loop is fun (risk 1) is again answered only after an engine draws text and lists, as under D30. The review had recommended an evening on paper first, because it costs nothing and finds the rules that conflict while they are cheap to change; the catalogue now goes into code unplayed, written to the review's arithmetic and not to anyone's experience of it. Two things that depended on the console go with it: players who take part by chat without installing anything, and a week with two seats played by file. And the first session (D50) cannot be tested by a build that starts in month 3.
 
-**Set aside (D30), and reinstated in part (D35): paper, then text first, then map first** (D29). The owner first chose to go straight to the MVP; the paper sitting and a text-first stage are now the first two steps of the route to it.
+**Decided (D36). The playtest's choices, amended.** D31 stands except in two things. The owner is not the only player: at least one other person plays the build, and people who did not build it read its screens; a build's author is a fair test of when to stop and not of whether to go on. And the scenario gains something to want and something far away to act on: an aim (a raider base to find and strike), one founding, a reinforcement already in flight to the far region, a ruler who starts aboard the court ship, and raid plans of which at least one is written to break the rules. The owner visits when he wants to, not to a schedule.
+
+**Set aside (D30, and again by D53): paper, then text first, then map first** (D29). The owner chose to go straight to the MVP. D35 reinstated a paper sitting and a text-first stage for a day; D53 set them aside again.
 
 Risks, the most dangerous first, each with the cheapest test that would retire it. The list is the design partner's:
 
-1. **Commanding by report and doctrine may not be fun.** The game's reply half is the loop "read a report, decide or set a standing answer, wait, read the outcome". If that feels helpless or dull, nothing else matters. Test: the paper sitting, then the same loop on the real rules from a console.
-2. **The pace may not hold a player.** Nobody knows yet whether a player returns a few times a day for weeks. Test: a week in real time, twice, played from text by people who did not build it, with a log of every visit and no instruction about how often to come.
-3. **The catalogue of situations and responses may be shallow.** Test: every response worked through against the fight rules by script; then the paper sitting; then a thousand generated fortnights, logging which responses are chosen and which never are.
-4. **Old and uncertain information may be unreadable on a touch screen.** Test: three people who did not build it read the far-frontier screen of the first drawn build on an ARM64 tablet.
+1. **Commanding by report and doctrine may not be fun.** The game's reply half is the loop "read a report, decide or set a standing answer, wait, read the outcome". If that feels helpless or dull, nothing else matters. Test: the loop on the MVP's list screens, first with time sped up and then in real time.
+2. **The pace may not hold a player.** Nobody knows yet whether a player returns a few times a day for weeks. Test: a week in real time, twice, on the MVP, by the owner and at least one person who did not build it, with a log of every visit and no instruction about how often to come.
+3. **The catalogue of situations and responses may be shallow.** Test: every response worked through against the fight rules by a test; a thousand generated fortnights, logging which responses are best and which never are; then the playtest's own log of what was chosen.
+4. **Old and uncertain information may be unreadable on a touch screen.** Test: three people who did not build it read the far-frontier screen and the map of beliefs on an ARM64 tablet.
 5. **Opponents run by the game may not be believable neighbours.** Test: a month alone among seeded raiders and autopilot settlers. The first playable cannot test this; it has scripted raiders only.
 6. **Working out what every place knows may be too slow.** Test: a headless neighbourhood of twenty empires, measured, as soon as sensors exist.
 7. **The whole may be too much for one developer.** Answer: build in stages, each one ending on a question about play.
@@ -825,17 +826,17 @@ In the order the decisions depend on each other.
 | D27 | 2026-12-03 | Detection by brightness: hard burn seen from far, low burn from a middle distance, coasting only up close. |
 | D28 | 2026-12-03 | Physics left out: gravity on ships, the third dimension, relativity, bodies blocking signals, lost messages. |
 | D29 | 2026-12-03 | Three playables in order: paper, text first, map first. Replaced by D30. |
-| D30 | 2026-12-03 | Skip the paper playtest and the text-only prototype; the first playable is an MVP. The destination stands; the route is amended by D35. |
+| D30 | 2026-12-03 | Skip the paper playtest and the text-only prototype; the first playable is an MVP. Amended by D35, and confirmed by D53. |
 | D31 | 2026-12-03 | MVP choices: start in month 3, a seat that moves but cannot be lost, DirectWrite atlas text, the owner as the only player, touch tested on a Snapdragon X tablet. Amended by D36. |
-| D32 | 2026-12-03 | The MVP is built to the implementation plan in `MvpPlan.md`. The plan was revised on 2026-12-04 under D35 and D36. |
+| D32 | 2026-12-03 | The MVP is built to the implementation plan in `MvpPlan.md`. The plan was revised on 2026-12-04 under D36 and D53. |
 | D33 | 2026-12-04 | The game is described by what the player does (ruling at a distance); five statements are the tests a proposal is held against; "artificial" is not by itself a reason to set a rule aside. |
 | D34 | 2026-12-04 | The game is designed for one to fifty humans, alone first; the fewest it must be fun for is one. |
-| D35 | 2026-12-04 | The route to the first playable: paper, then the simulation played from a console, then four list screens, then the map; every stage ends on a question about play with its criteria written beforehand. |
-| D36 | 2026-12-04 | Playtest choices amended: others play besides the owner; the scenario has an aim, a founding and a far frontier that can be acted on; at least one raid plan is adversarial. |
+| D35 | 2026-12-04 | The route to the first playable: paper, then the simulation played from a console, then four list screens, then the map; every stage ends on a question about play with its criteria written beforehand. The paper and console steps are replaced by D53; the rest stands. |
+| D36 | 2026-12-04 | Playtest choices amended: others play the build besides the owner; the scenario has an aim, a founding and a far frontier that can be acted on; at least one raid plan is adversarial. |
 | D37 | 2026-12-04 | Bound groups are rigid (listed journey times inside a neighbourhood, drift between them), and forces fight only where they are slow. |
 | D38 | 2026-12-04 | The delay scale is a tuning value, measured before the system is laid out; old light is on screen in the first session. |
 | D39 | 2026-12-04 | Three tiers of knowledge: the truth, what a place knows, and what the seat knows. |
-| D40 | 2026-12-04 | Whatever the ruler sets in motion is an operation: an aim, a force and thrust, one end condition, and dated expectations. Provisional until the paper sitting. |
+| D40 | 2026-12-04 | Whatever the ruler sets in motion is an operation: an aim, a force and thrust, one end condition, and dated expectations. Provisional until the playtest. |
 | D41 | 2026-12-04 | A standing answer may be a function, not a constant; relief is a standing answer; an order carries its premise and lapses. |
 | D42 | 2026-12-04 | A response budget replaces "exposed"; D12 restated with a unit; a completed siege takes half of what a store holds above its reserve. |
 | D43 | 2026-12-04 | Raiders sack and empires capture; a completed siege has a stated prize; one lever on a siege's length; a siege nothing can reach is one decision. |
@@ -845,9 +846,10 @@ In the order the decisions depend on each other.
 | D47 | 2026-12-04 | Opponents run by the game are built in three stages on one autopilot: raiders with bases and traders; settlers; rulers that plan. |
 | D48 | 2026-12-04 | Honours measure what was done within the age and grant nothing; dormancy is never shown to others, and news coarsens with age. |
 | D49 | 2026-12-04 | The mockup is direction for the look only; the screen is built from lists and two clocks, with four states of a track and no number the rules do not compute. |
-| D50 | 2026-12-04 | The first session leaves three things in flight and one standing answer; a build queue; a slow first situation; "next news". Provisional until the paper first week. |
+| D50 | 2026-12-04 | The first session leaves three things in flight and one standing answer; a build queue; a slow first situation; "next news". Provisional until a first session is built and played. |
 | D51 | 2026-12-04 | A rule of scale; anything with a clock is reported at once; a governor's request arrives as a drafted operation; one autopilot. |
 | D52 | 2026-12-04 | A burning force shows its size within a band; the price of surprise is shown to both sides. |
+| D53 | 2026-12-04 | The first playable is built directly as the MVP application: no paper stage and no console stage. Lists before the map, gates with criteria and rules held by tests stand from D35. |
 
 ## 13. Glossary
 
