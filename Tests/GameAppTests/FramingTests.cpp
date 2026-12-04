@@ -95,8 +95,8 @@ public:
   TEST_METHOD(AMapIsRedrawnAsOftenAsSomethingVisiblyMoves)
   {
     const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
-    const Framing near = GameApp::FrameFor(FramingKind::Neighborhood, arden, 0.0, ASPECT);
-    const double pixelsPerMeter = static_cast<double>(VIEWPORT.width) / near.widthMeters;
+    const Framing neighborhood = GameApp::FrameFor(FramingKind::Neighborhood, arden, 0.0, ASPECT);
+    const double pixelsPerMeter = static_cast<double>(VIEWPORT.width) / neighborhood.widthMeters;
     const double interval = GameApp::RedrawIntervalSeconds(arden, pixelsPerMeter);
 
     // Vesper is the fastest group; in that time it moves half a pixel.

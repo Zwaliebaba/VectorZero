@@ -23,16 +23,16 @@ public:
   TEST_METHOD(AMetreIsResolvedAtThirtySixAu)
   {
     NeuronClient::Camera camera;
-    const WorldPoint far = {36.0 * METERS_PER_AU, 0.0};
-    camera.Frame(far, 100'000.0, {1'000.0f, 800.0f});
+    const WorldPoint distant = {36.0 * METERS_PER_AU, 0.0};
+    camera.Frame(distant, 100'000.0, {1'000.0f, 800.0f});
 
-    const NeuronClient::Point here = camera.ToScreen(far);
-    const NeuronClient::Point metreAway = camera.ToScreen({far.x + 1.0, far.y});
-    Assert::IsTrue(metreAway.x > here.x);
-    Assert::AreEqual(0.01, static_cast<double>(metreAway.x - here.x), 1e-4);
+    const NeuronClient::Point here = camera.ToScreen(distant);
+    const NeuronClient::Point meterAway = camera.ToScreen({distant.x + 1.0, distant.y});
+    Assert::IsTrue(meterAway.x > here.x);
+    Assert::AreEqual(0.01, static_cast<double>(meterAway.x - here.x), 1e-4);
 
     // Narrowed to float before the subtraction, the same two points would be one.
-    Assert::IsTrue(static_cast<float>(far.x) == static_cast<float>(far.x + 1.0));
+    Assert::IsTrue(static_cast<float>(distant.x) == static_cast<float>(distant.x + 1.0));
   }
 
   TEST_METHOD(TheCenterIsTheMiddleOfTheViewAndYPointsUp)
