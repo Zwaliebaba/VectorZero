@@ -14,12 +14,12 @@
     <Project Path="GameApp/GameApp.vcxproj" />
   </Folder>
   <Folder Name="/Tests/">
-    <Project Path="NeuronCoreTests/NeuronCoreTests.vcxproj" />
-    <Project Path="NeuronClientTests/NeuronClientTests.vcxproj" />
-    <Project Path="NeuronServerTests/NeuronServerTests.vcxproj" />
-    <Project Path="CommonLogicTests/CommonLogicTests.vcxproj" />
-    <Project Path="GameLogicTests/GameLogicTests.vcxproj" />
-    <Project Path="GameAppTests/GameAppTests.vcxproj" />
+    <Project Path="Tests/NeuronCoreTests/NeuronCoreTests.vcxproj" />
+    <Project Path="Tests/NeuronClientTests/NeuronClientTests.vcxproj" />
+    <Project Path="Tests/NeuronServerTests/NeuronServerTests.vcxproj" />
+    <Project Path="Tests/CommonLogicTests/CommonLogicTests.vcxproj" />
+    <Project Path="Tests/GameLogicTests/GameLogicTests.vcxproj" />
+    <Project Path="Tests/GameAppTests/GameAppTests.vcxproj" />
   </Folder>
   <Project Path="VectorZero/VectorZero.vcxproj" />
 </Solution>

@@ -11,6 +11,8 @@ It reads the solution and the project files, never the build, so it runs in seco
   - a project edge, or an include directory, that ADR-001 does not allow;
   - a source file missing from its .vcxproj or .filters, a registered file that does not exist, a default
     Visual Studio filter, or a header and its .cpp in different filters;
+  - a project folder anywhere but its place: a test project in Tests/, every other project at the root (section 2);
+  - a project reference, or a package import, whose path does not lead to the file it names;
   - a source file in a subdirectory of a project, other than the two shader folders (section 2);
   - a file name that breaks R7, a type name that breaks R2, an identifier that breaks R11, a shader name that breaks
     section 2;
@@ -88,6 +90,7 @@ IDENTIFIER = re.compile(r'[A-Za-z_][A-Za-z0-9_]*')
 SHADER_NAME = re.compile(r'^[A-Z][A-Za-z0-9]*(VS|PS)\.hlsl$')
 DEFAULT_FILTERS = {'Source Files', 'Header Files', 'Resource Files'}
 SANCTIONED_SUBDIRECTORIES = {'Shader', 'CompiledShader'}
+TESTS_DIRECTORY = 'Tests'  # every <Library>Tests project lives in Tests/<Library>Tests/; everything else at the root
 NOT_PROJECTS = {'.git', '.github', '.vs', 'Build', 'Tools', 'Design', 'packages', 'x64', 'ARM64', 'TestResults'}
 
 problems = []
@@ -256,8 +259,11 @@ def CheckEdges(project, root, settings):
 
   references = set()
   for element in root.iter(f'{MSBUILD}ProjectReference'):
-    target = pathlib.PureWindowsPath(element.get('Include')).stem
+    include = pathlib.PureWindowsPath(element.get('Include'))
+    target = include.stem
     references.add(target)
+    if not (project.parent / include.as_posix()).is_file():
+      Problem(where, f'references {include}, which does not lead to a project from {project.parent.name}/')
     if target not in allowed:
       Problem(where, f'references {target}; ADR-001 allows only {sorted(allowed) or "nothing"}')
 
@@ -295,6 +301,16 @@ def CheckFiles(project, root):
   directory = project.parent
   if directory.name != project.stem:
     Problem(where, f'lives in {directory.name}/; a project lives in a folder of its own name')
+  if TestedLibrary(project.stem) is not None:
+    if directory.parent != ROOT / TESTS_DIRECTORY:
+      Problem(where, f'is a test project, and a test project lives in {TESTS_DIRECTORY}/{project.stem}/')
+  elif directory.parent != ROOT:
+    Problem(where, f'is not a test project, and lives in {project.stem}/ at the root')
+
+  for element in root.iter(f'{MSBUILD}Import'):
+    imported = pathlib.PureWindowsPath(element.get('Project', ''))
+    if 'packages' in imported.parts and not (directory / imported.as_posix()).resolve().is_relative_to(ROOT / 'packages'):
+      Problem(where, f'imports {imported}, which is not under the packages/ folder at the root')
 
   registered = RegisteredFiles(root, ('ClInclude', 'ClCompile', 'FxCompile', 'None'))
   sources = {name for name in registered if pathlib.PurePosixPath(name).suffix in ('.h', '.cpp', '.hlsl')}
@@ -398,13 +414,14 @@ def CheckTypeName(where, line_number, name):
 
 
 def CheckLooseSources(project_directories):
+  """project_directories are the folders of the projects, relative to the root."""
   for path in ROOT.rglob('*'):
     relative = path.relative_to(ROOT)
     if any(part in NOT_PROJECTS for part in relative.parts) or not path.is_file():
       continue
     if path.suffix in FORBIDDEN_SUFFIXES:
       Problem(relative.as_posix(), 'uses a forbidden extension; only .h and .cpp (R7)')
-    if path.suffix in ('.h', '.cpp', '.hlsl') and (len(relative.parts) < 2 or relative.parts[0] not in project_directories):
+    if path.suffix in ('.h', '.cpp', '.hlsl') and not any(directory in relative.parents for directory in project_directories):
       Problem(relative.as_posix(), 'is a source file outside every project folder')
 
 
@@ -439,7 +456,7 @@ def Main():
       if path.is_file() and 'CompiledShader' not in path.relative_to(project.parent).parts:
         CheckSource(path)
 
-  CheckLooseSources({project.parent.name for project in projects})
+  CheckLooseSources({project.parent.relative_to(ROOT) for project in projects})
   CheckHeaderFilter(names)
 
   if problems:
