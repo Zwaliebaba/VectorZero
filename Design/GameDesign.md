@@ -515,7 +515,7 @@ The goal is that a player never has to act urgently at night (1). Far from the s
 
 **Decided (D13). Slow sieges.** No settlement can fall in less than 24 hours of assault, and larger ones take days. Ships and convoys can still be lost quickly, and doctrine decides their fate.
 
-**Why.** Every assault lasts a full day, so it always includes the defender's waking hours, whatever their time zone. It needs no artificial rule, because a dug-in settlement is hard to take. And a siege that lasts pulls allies and relief fleets into the fight.
+**Why.** Every assault lasts a full day, so it always includes the defender's waking hours, whatever their time zone. It is an invented rule that is easy to believe, because a dug-in settlement is hard to take. And a siege that lasts pulls allies and relief fleets into the fight.
 
 **What it costs.** There are no lightning strikes on settlements, and an attacker has to hold position for a day or more, exposed to relief forces. Relief at 1 g covers 0.12 AU inside a 24-hour clock and 1.1 AU inside 72 hours, so an outpost can be relieved only from its own neighbourhood; that keeps power local, and it means that for most of the map the waking hours hold no way to save a settlement. And the clock protects walls, not forces: a fleet at double strength arriving in the night destroys a standing guard and starts every clock in the region (open, below).
 
