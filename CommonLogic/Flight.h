@@ -1,0 +1,94 @@
+#pragma once
+
+#include "SimTime.h"
+#include "StarSystem.h"
+#include "Units.h"
+#include "Vec2.h"
+
+#include <cstdint>
+#include <optional>
+
+namespace CommonLogic
+{
+
+/// How a force flies: its thrust, and whether it burns all the way or coasts in the middle.
+struct FlightProfile
+{
+  std::int32_t thrustMilliG = MILLI_G_PER_G;
+
+  /// How long the drive burns at each end. Empty, the force burns to the midpoint, turns and
+  /// brakes. Set, and shorter than that, it burns, coasts dark, and brakes for the same time at the
+  /// other end: the profile raiders use to arrive unseen (MvpPlan 3.3).
+  std::optional<SimDuration> burnEachEnd;
+};
+
+enum class DrivePhase : std::uint8_t
+{
+  Docked,
+  Accelerating,
+  Coasting,
+  Braking,
+  Arrived
+};
+
+/// One journey from body to body, planned at departure (MvpPlan 3.3, ADR-004).
+///
+/// Inside a group it covers the listed separation, and its geometry is in the group's frame, so
+/// it takes the same time on any date. Between groups it is a straight line in Arden's frame, from
+/// the centre of the group it leaves to where the centre of the destination will be on arrival.
+struct Flight
+{
+  BodyId from;
+  BodyId to;
+  FlightProfile profile;
+  bool insideGroup = false;
+
+  SimTime departure;
+  SimTime arrival; // the departure plus the flight, rounded up to the millisecond
+
+  Vec2 startMeters; // inside a group, offsets from its centre; between groups, positions round Arden
+  Vec2 endMeters;
+  double distanceMeters = 0.0;
+  double accelerationMetersPerSecondSquared = 0.0;
+  double burnSeconds = 0.0;  // at each end
+  double coastSeconds = 0.0; // zero for a burn to the midpoint
+
+  [[nodiscard]] double FlightSeconds() const noexcept
+  {
+    return 2.0 * burnSeconds + coastSeconds;
+  }
+  [[nodiscard]] double DeltaVMetersPerSecond() const noexcept
+  {
+    return 2.0 * accelerationMetersPerSecondSquared * burnSeconds;
+  }
+  [[nodiscard]] double PeakSpeedMetersPerSecond() const noexcept
+  {
+    return accelerationMetersPerSecondSquared * burnSeconds;
+  }
+
+  [[nodiscard]] DrivePhase PhaseAt(double _timeSeconds) const noexcept;
+  [[nodiscard]] double DistanceCoveredMetersAt(double _timeSeconds) const noexcept;
+  [[nodiscard]] double SpeedMetersPerSecondAt(double _timeSeconds) const noexcept;
+
+  /// Whether the force is in the approaches: inside a group, for the whole flight; between groups,
+  /// for the first and the last APPROACH_DURATION_HOURS of it. Forces meet only at bodies and in
+  /// the approaches (D37).
+  [[nodiscard]] bool InApproachesAt(SimTime _time) const noexcept;
+};
+
+/// Plans a flight that leaves _from at _departure. Empty when there is no such flight: the same
+/// body at both ends, a thrust or a burn that is not positive, or, between groups, a peak speed no
+/// faster than the destination moves round Arden, for which the arrival time is not unique.
+[[nodiscard]] std::optional<Flight> PlanFlight(const StarSystem& _system, BodyId _from, BodyId _to, SimTime _departure,
+                                               const FlightProfile& _profile);
+
+/// Where the force is at _timeSeconds: at its start before it leaves, at its end once it arrives.
+[[nodiscard]] Vec2 FlightPositionAt(const StarSystem& _system, const Flight& _flight, double _timeSeconds);
+
+/// The propellant the flight costs a force of _strengthPoints, in tenths of a unit, charged on the
+/// whole force (MvpPlan 3.3). Between groups it is strength times delta-v over
+/// PROPELLANT_UNIT_DELTA_V_METERS_PER_SECOND, rounded to a tenth and never under
+/// MINIMUM_PROPELLANT_CHARGE_TENTHS; inside a group it is the listed cost per point.
+[[nodiscard]] std::int64_t PropellantChargeTenths(const Flight& _flight, std::int64_t _strengthPoints) noexcept;
+
+} // namespace CommonLogic

@@ -4,8 +4,14 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Math">
+      <UniqueIdentifier>{6519D80D-3BC0-512D-B11D-363898639682}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Network">
       <UniqueIdentifier>{DA0CD831-C87B-5416-AA03-23AFA27FE52F}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Persistence">
+      <UniqueIdentifier>{2A14CC5F-176F-53E6-9FAD-B26B1DA314C0}</UniqueIdentifier>
     </Filter>
     <Filter Include="Platform">
       <UniqueIdentifier>{2DCE50EC-B989-5EED-AD5C-F05D77971BFF}</UniqueIdentifier>
@@ -14,6 +20,12 @@
   <ItemGroup>
     <ClInclude Include="QuicApi.h">
       <Filter>Network</Filter>
+    </ClInclude>
+    <ClInclude Include="Random.h">
+      <Filter>Math</Filter>
+    </ClInclude>
+    <ClInclude Include="SaveArchive.h">
+      <Filter>Persistence</Filter>
     </ClInclude>
     <ClInclude Include="WindowsHeaders.h">
       <Filter>Platform</Filter>
@@ -25,6 +37,12 @@
   <ItemGroup>
     <ClCompile Include="QuicApi.cpp">
       <Filter>Network</Filter>
+    </ClCompile>
+    <ClCompile Include="Random.cpp">
+      <Filter>Math</Filter>
+    </ClCompile>
+    <ClCompile Include="SaveArchive.cpp">
+      <Filter>Persistence</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>

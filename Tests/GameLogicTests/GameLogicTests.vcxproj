@@ -205,22 +205,23 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="SuiteSmoke.cpp" />
+    <ClCompile Include="EventQueueTests.cpp" />
+    <ClCompile Include="UniverseTests.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\GameLogic\GameLogic.vcxproj">
+    <ProjectReference Include="..\..\GameLogic\GameLogic.vcxproj">
       <Project>{07F32003-045E-513F-A0BF-9EB2B70E1908}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\CommonLogic\CommonLogic.vcxproj">
+    <ProjectReference Include="..\..\CommonLogic\CommonLogic.vcxproj">
       <Project>{7D1C7A2E-C563-5B07-893D-85954C8D7DE9}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\NeuronServer\NeuronServer.vcxproj">
+    <ProjectReference Include="..\..\NeuronServer\NeuronServer.vcxproj">
       <Project>{C2A798E2-3F96-5826-A357-FA741DA9B00D}</Project>
     </ProjectReference>
-    <ProjectReference Include="..\NeuronCore\NeuronCore.vcxproj">
+    <ProjectReference Include="..\..\NeuronCore\NeuronCore.vcxproj">
       <Project>{9C6DAE26-A54C-5FAC-AD28-6F5A60377BF0}</Project>
     </ProjectReference>
   </ItemGroup>

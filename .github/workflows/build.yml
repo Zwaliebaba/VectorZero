@@ -26,6 +26,11 @@ name: Build
 # directory or sit on an older language standard. Before a release, somebody builds Release for
 # real -- see AGENTS.md §3.
 #
+# RELEASE ON REQUEST. A manual run (workflow_dispatch) can choose Release. Pushes and pull requests
+# always build Debug, so the option costs the pipeline nothing. It is how a change that could
+# break only under optimisation is built before anyone claims it does not, from a machine that is
+# not a Windows desktop.
+#
 # X64 AND ARM64, and nothing else. ARM64 is the mobile target (Windows on ARM) and x64 is where the
 # game is developed, so a red leg on either is a red build. The ARM64 leg is CROSS-COMPILED on an
 # x64 runner that cannot execute what it built: it proves the code compiles and links for the
@@ -45,6 +50,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      configuration:
+        description: Configuration to build and test
+        type: choice
+        options: [Debug, Release]
+        default: Debug
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -55,7 +66,7 @@ permissions:
 
 jobs:
   windows:
-    name: Debug|${{ matrix.platform }}
+    name: ${{ inputs.configuration || 'Debug' }}|${{ matrix.platform }}
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -66,7 +77,7 @@ jobs:
         platform: [x64, ARM64]
 
     env:
-      CONFIGURATION: Debug
+      CONFIGURATION: ${{ inputs.configuration || 'Debug' }}
       PLATFORM: ${{ matrix.platform }}
 
       # ── Why clang-tidy is pinned and the rest of the toolchain is not ──────────────────────

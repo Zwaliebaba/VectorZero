@@ -130,7 +130,7 @@ private:
 | Rule | Enforced by |
 |---|---|
 | The naming table, R1, R3, R5, R8 | [`.clang-tidy`](.clang-tidy), gated in CI over the whole tree |
-| R2 affixes, R7 file names and project registration, R11 spellings, §2 flat directories, shader names and functional filters | `Build/CheckProjectFiles.py`, gated in CI |
+| R2 affixes, R7 file names and project registration, R11 spellings, §2 project placement, flat directories, shader names and functional filters | `Build/CheckProjectFiles.py`, gated in CI |
 | R4, R6, R9, R10 | Review. Check your own diff against the table before handing it back. |
 
 Both gate in CI, and both run in seconds on any machine (§3). A rule nobody can run is a rule that rots: when a rule here changes, the checker that carries it changes in the same commit.
@@ -139,7 +139,7 @@ Both gate in CI, and both run in seconds on any machine (§3). A rule nobody can
 
 ## 2. Repository shape
 
-The layout — the solution, the projects and the edges between them — is ADR-001's. One solution, `VectorZero.slnx`, at the root; one folder per project, named for it; every project in the solution.
+The layout — the solution, the projects and the edges between them — is ADR-001's. One solution, `VectorZero.slnx`, at the root; one folder per project, named for it; every project in the solution. The libraries and the executable sit at the root, and the test projects under `Tests/`, as `Tests/<Library>Tests/`.
 
 | Project | Kind | May reference |
 |---|---|---|
@@ -280,7 +280,7 @@ For Direct3D the base is what the Windows SDK installs: `d3d12.h`, `dxgi1_6.h`, 
 
 **The ARM64 leg proves it builds, not that it runs.** It is cross-compiled on an x64 runner, which cannot execute what it produced, so the tests and clang-tidy run on x64 only. Running on the mobile target is §3's device run, and it is a person's job, not CI's.
 
-**CI does not build Release.** The Windows build is the slow half of the pipeline and a second configuration roughly doubles it for a tree where the two differ only in optimisation. What stands in for it is the static alignment check on the two configurations (§3) — and, before a release, an actual `Configuration=Release` build by whoever is shipping. If you change something that could plausibly break only under optimisation, build Release yourself and say so.
+**CI does not build Release.** The Windows build is the slow half of the pipeline and a second configuration roughly doubles it for a tree where the two differ only in optimisation. What stands in for it is the static alignment check on the two configurations (§3) — and, before a release, an actual `Configuration=Release` build by whoever is shipping. If you change something that could plausibly break only under optimisation, build Release yourself and say so. A manual run of the workflow can choose Release for both platforms, which is how to build it without a Windows machine; pushes and pull requests never do.
 
 **Commits and PRs.** Branch off `main`; small, focused commits with an imperative subject describing the change, not the process. One change per PR. CI must be green. Never commit build output, `.vs/` or `.user` files.
 

@@ -1,0 +1,91 @@
+#pragma once
+
+#include "Orbit.h"
+#include "Vec2.h"
+
+#include <compare>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace CommonLogic
+{
+
+struct GroupId
+{
+  std::uint16_t index = 0;
+
+  [[nodiscard]] friend constexpr auto operator<=>(const GroupId&, const GroupId&) noexcept = default;
+};
+
+struct BodyId
+{
+  std::uint16_t index = 0;
+
+  [[nodiscard]] friend constexpr auto operator<=>(const BodyId&, const BodyId&) noexcept = default;
+};
+
+/// A parent and what is bound to it, moving as one: Oro and its moons, the Vesper cluster, the
+/// Pale (D37). Its centre moves round Arden on its orbit; what is bound to it keeps a fixed offset
+/// from that centre, so the separation of any two of its bodies never changes.
+struct BoundGroup
+{
+  std::string name;
+  Orbit orbit;
+};
+
+/// A place a force can be at, and the only kind of place forces meet apart from the approaches
+/// (D37): a settlement, or a rock that could hold one.
+struct Body
+{
+  std::string name;
+  GroupId group;
+  Vec2 offsetMeters; // from the group's centre, in Arden's frame; it never changes
+};
+
+/// The geography of a system: its bound groups and their bodies. It holds where things are and
+/// nothing about who holds them, so both halves of the game may read it.
+class StarSystem
+{
+public:
+  GroupId AddGroup(std::string _name, Orbit _orbit);
+  BodyId AddBody(std::string _name, GroupId _group, Vec2 _offsetMeters);
+
+  [[nodiscard]] std::size_t GroupCount() const noexcept
+  {
+    return m_groups.size();
+  }
+  [[nodiscard]] std::size_t BodyCount() const noexcept
+  {
+    return m_bodies.size();
+  }
+
+  [[nodiscard]] const BoundGroup& GroupAt(GroupId _group) const
+  {
+    return m_groups.at(_group.index);
+  }
+  [[nodiscard]] const Body& BodyAt(BodyId _body) const
+  {
+    return m_bodies.at(_body.index);
+  }
+
+  [[nodiscard]] std::optional<GroupId> FindGroup(std::string_view _name) const noexcept;
+  [[nodiscard]] std::optional<BodyId> FindBody(std::string_view _name) const noexcept;
+
+  [[nodiscard]] Vec2 GroupCenterAt(GroupId _group, double _timeSeconds) const;
+  [[nodiscard]] Vec2 BodyPositionAt(BodyId _body, double _timeSeconds) const;
+
+  [[nodiscard]] bool SameGroup(BodyId _a, BodyId _b) const;
+
+  /// The listed separation of two bodies of one group: the same at every moment, because the group
+  /// is rigid. Empty for bodies of different groups, whose distance is a function of time.
+  [[nodiscard]] std::optional<double> SeparationMeters(BodyId _a, BodyId _b) const;
+
+private:
+  std::vector<BoundGroup> m_groups;
+  std::vector<Body> m_bodies;
+};
+
+} // namespace CommonLogic
