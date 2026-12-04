@@ -136,19 +136,22 @@ Neither shortcut changes a bit of the result:
   That is 26 foreign forces for the whole fortnight, each one seen by the player's four sensors, and 5 sensors in all. Section 14 is likely to have fewer forces at any time, because one ship flies many legs; this stand-in gives each leg its own ship.
 - **The neighbourhood.** Twenty empires on Arden's eight bodies, each with a region and a seat, ten sensors (one of the Home array's class, nine of Pale Harbor's) and thirty ships. Two ships in three fly between random bodies, with departures spread over the fortnight before and after the start. That is 200 sensors and 600 forces.
 
-**The figures.** These were measured on this repository's cloud container: GCC 13 at `-O2`, one thread of an Intel Xeon at 2.30 GHz. They are not x64 Release under MSVC, which is the target's own measure; see below.
+**The figures.** The x64 Release row is the target's own measure: MSVC, on CI's x64 Windows runner. The other rows were measured on this repository's cloud container: GCC 13 at `-O2`, one thread of an Intel Xeon at 2.30 GHz.
 
 | Load | Simulated | Time | Events | Messages | Save at the end |
 |---|---|---|---|---|---|
 | MVP stand-in, without the shortcuts | 14 days | 4.5 s | 605,015 | 208 | 10,272 bytes |
 | MVP stand-in, with them | 14 days | 1.45 to 1.68 s over five runs | 605,015 | 208 | 10,272 bytes |
+| MVP stand-in, with them, **x64 Release (MSVC)** | 14 days | **1.071 s** | 605,015 | 208 | 10,272 bytes |
 | Neighbourhood, with them | **1 day** | 69.2 s | 1,761,682 | 33,625 | 3,735,244 bytes |
 
 - **Per day, the MVP stand-in** is 43,215 events, of which 43,200 are sweeps, and 15 messages.
 - **The neighbourhood was run for one simulated day, not fourteen.** At about 2.9 s a simulated hour, a fortnight would take some 16 minutes. In its first hour it sends 24,718 messages, as every contact is seen for the first time and each sighting is relayed to the seats. In the fifth and sixth hours it sends about 5,000 more, as those sightings reach regions five light-hours away and are relayed on. After that it sends about 160 an hour. Its events are almost all sweeps: 200 sensors make 1,728,000 a day.
-- **How each figure was measured.** The MVP rows are `ScaleTests`' `AFortnightOfTheMvpScenarioIsCaughtUp`, which logs its time, events, messages and save size. The neighbourhood row is a harness outside the repository that calls `MakeNeighborhood` and advances it an hour at a time. `ScaleTests` also runs the neighbourhood for one simulated minute, to keep it built and running in CI.
+- **How each figure was measured.** The MVP rows are `ScaleTests`' `AFortnightOfTheMvpScenarioIsCaughtUp`, which logs its time, events, messages and save size; the Release row is that line from CI. The neighbourhood row is a harness outside the repository that calls `MakeNeighborhood` and advances it an hour at a time. `ScaleTests` also runs the neighbourhood for one simulated minute, to keep it built and running in CI.
 
-**The target is not settled yet.** It is under 2 s on x64 Release. The figure that settles it comes from a Release run of this test on CI's x64 runner, read from its test results. If that run takes 2 s or more, sweeps move to computed entry and exit times before stage 4. When stage 4's raid generator lands, the fortnight is rebuilt from it and measured again.
+**The target is met: sweeps stay.** The target is under 2 s on x64 Release; the fortnight takes 1.071 s. That was measured by a Release run of the workflow on this test's commit, with the time read from the test's line in the x64 job's log; it is one run, on a shared runner. MSVC's build counts the same events, messages and save bytes as GCC's. Sweeps therefore stay periodic, and computed times of entry and exit are not built.
+
+The margin is about half, on a load that is a guess at section 14. When stage 4's raid generator lands, the fortnight is rebuilt from it and measured again, and the same rule applies: 2 s or more, and sweeps move to computed entry and exit times.
 
 ## What it costs
 
