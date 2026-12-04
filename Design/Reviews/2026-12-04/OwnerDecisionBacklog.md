@@ -2,7 +2,31 @@
 
 Review of 4 December 2026. Eighteen decisions that need the owner, in the order in which postponing them starts to cost something.
 
-**Nothing here is decided.** Each entry gives the problem, two or three options that the review considers viable, their trade-offs, the review's recommendation, and what happens if the decision waits. "Recommended" is the lead reviewer's view after the debate; where the board was split, the entry says so. Findings (F-nn) are in [ConsolidatedReview.md](ConsolidatedReview.md), section 4; proposed text (PC-nn) is in [ProposedDesignChanges.md](ProposedDesignChanges.md); gates (G0–G5) are in [MvpValidationPlan.md](MvpValidationPlan.md).
+**Outcome, 4 December 2026.** After reading this backlog the owner decided every recommendation the review had made outright, and left open the questions it had said to settle by test. The decisions are recorded in `GameDesign.md` as D33 to D52, and `MvpPlan.md` was revised to match. The text below is kept as it was written, before those decisions.
+
+| Backlog entry | Outcome | Recorded as |
+|---|---|---|
+| OD-01, OD-02 | Decided as recommended | D35 |
+| OD-03 | Decided as recommended | D34 |
+| OD-04 | Decided as recommended | D33 |
+| OD-17 | Decided as recommended | D49 |
+| OD-05 | Decided as recommended (rigid groups for the first playable; launch windows stay open) | D37 |
+| OD-06 | The method is decided; layout or thrust stays open | D38; open question 18 |
+| OD-11 | Decided as recommended | D39 |
+| OD-07 | Decided as recommended, provisional until the paper sitting | D40 |
+| OD-08 | **Open.** Both candidates are built as a tuning value and settled by test | `GameDesign.md` 7.2; open question 21 |
+| OD-09 | The principle, standing relief and lapsing orders are decided; the form of a conditional answer and when relief leaves stay **open** | D41; open questions 19 and 20 |
+| OD-10 | Decided as recommended | D42, D43, D52 |
+| OD-16 | Decided as recommended | D44 |
+| OD-12 | Decided as recommended | D36 |
+| OD-13 | Decided as recommended; the rates stay open | D45 |
+| OD-14 | Decided as recommended; the treaty record stays a proposal, because one objection to it was never answered | D46 |
+| OD-15 | Decided as recommended | D47 |
+| OD-18 | Decided as recommended | D48 |
+
+Two further decisions come from proposals that had no backlog entry: the first session's contract (D50, provisional) and the rule of scale (D51).
+
+**Nothing below was decided when it was written.** Each entry gives the problem, two or three options that the review considers viable, their trade-offs, the review's recommendation, and what happens if the decision waits. "Recommended" is the lead reviewer's view after the debate; where the board was split, the entry says so. Findings (F-nn) are in [ConsolidatedReview.md](ConsolidatedReview.md), section 4; proposed text (PC-nn) is in [ProposedDesignChanges.md](ProposedDesignChanges.md); gates (G0–G5) are in [MvpValidationPlan.md](MvpValidationPlan.md).
 
 | When | ID | Decision | Would amend |
 |---|---|---|---|

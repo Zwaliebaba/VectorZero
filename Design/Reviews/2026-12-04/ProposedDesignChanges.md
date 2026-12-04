@@ -2,7 +2,9 @@
 
 Review of 4 December 2026, against `GameDesign.md` at commit `abe29a5`.
 
-**Everything in this file is a proposal. None of it is decided, and `GameDesign.md` has not been edited.** The design document keeps three states apart (decided, open, set aside) and says that "a proposal that is waiting for an answer is open". Every block of proposed text below is therefore written in the *open* state, so that it can be pasted in as it stands without claiming a decision the owner has not taken. Where a proposal would amend a decided item, the line "Would amend" names the decision; that decision stays in force until the owner changes it.
+**Outcome, 4 December 2026.** The owner has since decided most of what is proposed here; `GameDesign.md` now carries it as D33 to D52, in its own words, and [OwnerDecisionBacklog.md](OwnerDecisionBacklog.md) lists which proposals were decided and which stay open. This file is kept as it was written.
+
+**Everything in this file was a proposal when it was written. None of it was decided, and `GameDesign.md` had not been edited.** The design document keeps three states apart (decided, open, set aside) and says that "a proposal that is waiting for an answer is open". Every block of proposed text below is therefore written in the *open* state, so that it can be pasted in as it stands without claiming a decision the owner has not taken. Where a proposal would amend a decided item, the line "Would amend" names the decision; that decision stays in force until the owner changes it.
 
 **How to read an entry.**
 
