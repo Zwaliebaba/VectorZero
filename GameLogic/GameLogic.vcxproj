@@ -181,6 +181,7 @@
   <ItemGroup>
     <ClInclude Include="EventQueue.h" />
     <ClInclude Include="RulersDesk.h" />
+    <ClInclude Include="ScaleLoads.h" />
     <ClInclude Include="Universe.h" />
     <ClInclude Include="World.h" />
     <ClInclude Include="pch.h" />
@@ -188,6 +189,7 @@
   <ItemGroup>
     <ClCompile Include="EventQueue.cpp" />
     <ClCompile Include="RulersDesk.cpp" />
+    <ClCompile Include="ScaleLoads.cpp" />
     <ClCompile Include="Universe.cpp" />
     <ClCompile Include="World.cpp" />
     <ClCompile Include="pch.cpp">

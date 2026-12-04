@@ -356,6 +356,68 @@ void World::Sweep(CommonLogic::SensorId _sensor, SimTime _now, std::int32_t _del
   const CommonLogic::SensorReach reach = m_sensors[_sensor.index].reach;
   const Vec2 sensorMeters = m_system.BodyPositionAt(body, _now.InSeconds());
 
+  // A force docked at a body for as long as its light is on the way is where the body is, so the
+  // light reaching the sensor now left every such force at one moment and place. One solve per body
+  // per sweep serves them all, and gives the same bits as a solve for each, because it evaluates
+  // the same positions at the same times. It notes the earliest time it evaluated, so that a force
+  // that arrived while its light was on the way is still solved on its own. A docked force is also
+  // dark, and where its body was when the light left, which is all it takes to pass over one that is
+  // out of reach.
+  struct BodySolve
+  {
+    CommonLogic::LightDeparture departure;
+    double earliestSeconds = 0.0;
+    Vec2 emittedMeters; // where the body was at the departure's moment, as rounded
+  };
+  struct ForceDeparture
+  {
+    CommonLogic::LightDeparture departure;
+    const BodySolve* dockedAt = nullptr; // set when the force was docked there all the while
+  };
+  const double nowSeconds = _now.InSeconds();
+  std::vector<std::optional<BodySolve>> byBody(m_system.BodyCount());
+  const auto solveFor = [&](CommonLogic::BodyId _body) -> const BodySolve&
+  {
+    std::optional<BodySolve>& solve = byBody.at(_body.index);
+    if (!solve.has_value())
+    {
+      double earliestSeconds = nowSeconds;
+      const auto bodyAt = [this, _body, &earliestSeconds](double _timeSeconds)
+      {
+        earliestSeconds = std::min(earliestSeconds, _timeSeconds);
+        return m_system.BodyPositionAt(_body, _timeSeconds);
+      };
+      const CommonLogic::LightDeparture departure = CommonLogic::RetardedPosition(sensorMeters, _now, bodyAt, _delayScaleHundredths);
+      solve.emplace(BodySolve{departure, earliestSeconds, m_system.BodyPositionAt(_body, departure.emitted.InSeconds())});
+    }
+    return *solve;
+  };
+  const auto departureFrom = [&](ForceId _force)
+  {
+    const auto docked = [](const BodySolve& _solve) { return ForceDeparture{_solve.departure, &_solve}; };
+    const Force& subject = m_forces[_force.index];
+    if (!subject.flight.has_value())
+    {
+      return docked(solveFor(subject.body));
+    }
+    const CommonLogic::Flight& flight = *subject.flight;
+    if (nowSeconds < flight.departure.InSeconds())
+    {
+      return docked(solveFor(flight.from));
+    }
+    if (nowSeconds >= flight.arrival.InSeconds())
+    {
+      const BodySolve& solve = solveFor(flight.to);
+      if (solve.earliestSeconds >= flight.arrival.InSeconds())
+      {
+        return docked(solve);
+      }
+    }
+    return ForceDeparture{CommonLogic::RetardedPosition(
+      sensorMeters, _now, [this, _force](double _timeSeconds) { return ForcePositionAt(_force, _timeSeconds); }, _delayScaleHundredths)};
+  };
+  const double coastingReachMeters = CommonLogic::ReachMeters(reach, CommonLogic::Brightness::Coasting);
+
   std::vector<Sighting> previous = std::move(m_sensors[_sensor.index].inView);
   std::vector<Sighting> inView;
   inView.reserve(previous.size());
@@ -375,11 +437,15 @@ void World::Sweep(CommonLogic::SensorId _sensor, SimTime _now, std::int32_t _del
     const Sighting* seenBefore = before != previous.end() && before->force == force ? &*before : nullptr;
 
     // Where the light that reaches the sensor now left the force, and how the force was then.
-    const CommonLogic::LightDeparture departure = CommonLogic::RetardedPosition(
-      sensorMeters, _now, [this, force](double _timeSeconds) { return ForcePositionAt(force, _timeSeconds); }, _delayScaleHundredths);
-    const ForceState state = ForceStateAt(force, departure.emitted.InSeconds());
-    const double reachMeters = CommonLogic::ReachMeters(reach, state.brightness);
-    const bool visible = reachMeters > 0.0 && Distance(sensorMeters, state.positionMeters) <= reachMeters;
+    const auto [departure, dockedAt] = departureFrom(force);
+    ForceState state;
+    bool visible = false;
+    if (dockedAt == nullptr || (coastingReachMeters > 0.0 && Distance(sensorMeters, dockedAt->emittedMeters) <= coastingReachMeters))
+    {
+      state = ForceStateAt(force, departure.emitted.InSeconds());
+      const double reachMeters = CommonLogic::ReachMeters(reach, state.brightness);
+      visible = reachMeters > 0.0 && Distance(sensorMeters, state.positionMeters) <= reachMeters;
+    }
 
     if (!visible)
     {

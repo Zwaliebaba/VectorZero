@@ -114,9 +114,46 @@ These were run and passed: the CommonLogic and GameLogic suites, built with GCC 
   - the court ship's last day: hour by hour, the delay to Vesper falls from 2 minutes to under a second and the delay to Home rises from 18 minutes to 20; orders sent at its start and its end are acknowledged and answered at the drafted moments;
   - an order and its answer on their way, saved and loaded, landing as they would have.
 
+## The cost of sensing, measured (S3.8)
+
+**Two shortcuts in the sweep, both exact.** A force docked at a body for as long as its light is on the way is where the body is. So a sweep solves the light delay once per body and gives that answer to every force docked there. A docked force is also dark, so one out of coasting reach is passed over without working out how it moves.
+
+A force that arrived while its light was on the way is still solved on its own: the solve for a body notes the earliest moment it looked at, and is used only if the force had arrived by then.
+
+Neither shortcut changes a bit of the result:
+- the state hash after fourteen days of the MVP load, and after a minute of the neighbourhood, is the same with and without them;
+- `TheSweepsShortcutsChangeNothingItSees` recomputes every sensor's view at six moments of the fortnight, solving each force on its own, and compares the two exactly;
+- `AShipJustArrivedIsSeenAsItWasWhileItsLightIsOnTheWay` covers the one case that comparison is unlikely to reach. It fails if the earliest-moment check is removed, and the comparison fails if docked forces are always passed over. Both mutations were tried.
+
+**The loads.** Both are stand-ins, in `GameLogic/ScaleLoads`, built for measuring and not for play.
+
+- **The MVP scenario.** Section 14's raids, base, Compact and Lantern Line need stage 4's raid plans and orders. In their place, a seeded fortnight of foreign traffic is added to the Ruler's desk:
+  - a raider base at Ashfall with a guard of 3 and a sensor of Pale Harbor's class (section 14 puts the base off every body Arden has yet);
+  - seven raids, one every two days, from 100 to 1000 milli-g, half of them coasting dark;
+  - fourteen Compact shuttles between Brask and Tuve at low burn;
+  - five Lantern Line freighters.
+
+  That is 26 foreign forces for the whole fortnight, each one seen by the player's four sensors, and 5 sensors in all. Section 14 is likely to have fewer forces at any time, because one ship flies many legs; this stand-in gives each leg its own ship.
+- **The neighbourhood.** Twenty empires on Arden's eight bodies, each with a region and a seat, ten sensors (one of the Home array's class, nine of Pale Harbor's) and thirty ships. Two ships in three fly between random bodies, with departures spread over the fortnight before and after the start. That is 200 sensors and 600 forces.
+
+**The figures.** These were measured on this repository's cloud container: GCC 13 at `-O2`, one thread of an Intel Xeon at 2.30 GHz. They are not x64 Release under MSVC, which is the target's own measure; see below.
+
+| Load | Simulated | Time | Events | Messages | Save at the end |
+|---|---|---|---|---|---|
+| MVP stand-in, without the shortcuts | 14 days | 4.5 s | 605,015 | 208 | 10,272 bytes |
+| MVP stand-in, with them | 14 days | 1.45 to 1.68 s over five runs | 605,015 | 208 | 10,272 bytes |
+| Neighbourhood, with them | **1 day** | 69.2 s | 1,761,682 | 33,625 | 3,735,244 bytes |
+
+- **Per day, the MVP stand-in** is 43,215 events, of which 43,200 are sweeps, and 15 messages.
+- **The neighbourhood was run for one simulated day, not fourteen.** At about 2.9 s a simulated hour, a fortnight would take some 16 minutes. In its first hour it sends 24,718 messages, as every contact is seen for the first time and each sighting is relayed to the seats. In the fifth and sixth hours it sends about 5,000 more, as those sightings reach regions five light-hours away and are relayed on. After that it sends about 160 an hour. Its events are almost all sweeps: 200 sensors make 1,728,000 a day.
+- **How each figure was measured.** The MVP rows are `ScaleTests`' `AFortnightOfTheMvpScenarioIsCaughtUp`, which logs its time, events, messages and save size. The neighbourhood row is a harness outside the repository that calls `MakeNeighborhood` and advances it an hour at a time. `ScaleTests` also runs the neighbourhood for one simulated minute, to keep it built and running in CI.
+
+**The target is not settled yet.** It is under 2 s on x64 Release. The figure that settles it comes from a Release run of this test on CI's x64 runner, read from its test results. If that run takes 2 s or more, sweeps move to computed entry and exit times before stage 4. When stage 4's raid generator lands, the fortnight is rebuilt from it and measured again.
+
 ## What it costs
 
-- **Sweeps cost time whether anything changes or not.** Every sensor works out the retarded position of every foreign force every 10 seconds. The plan names the risk (MvpPlan 17, risk 6), and S3.8 measures it. If fourteen days of the MVP scenario take 2 seconds or more to catch up on x64 in Release, sweeps move to computed times of entry and exit before stage 4.
+- **Sweeps cost time whether anything changes or not.** Every 10 seconds, every sensor works out where every foreign force was when its light left. The plan names the risk (MvpPlan 17, risk 6), and S3.8 measures it (above). The shortcuts make a docked force cheap. A force in flight still costs a full solve on every sweep, for every sensor of every other empire.
+- **The neighbourhood is a server's load, not a phone's.** A day of it costs about 70 seconds of one core. Most of that is sweeps. Most of its messages are the same sighting reported by several sensors, each report relayed on. Merging the reports of an empire's sensors before they are relayed would cut both; nothing in the MVP needs it.
 - **The relay doubles the messages for each seat.** Each track change crosses to the region and then on to each seat. With one seat that is twice the sensor's changes.
 - **An answer is as large as what it reports.** A governor's detail lists every force in its group. In the MVP that is a handful; it has no cap.
 - **A view's reading per sensor grows with the sensors that have seen a contact.** In the MVP that is at most four.

@@ -24,6 +24,9 @@
     <ClInclude Include="RulersDesk.h">
       <Filter>Scenario</Filter>
     </ClInclude>
+    <ClInclude Include="ScaleLoads.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
     <ClInclude Include="Universe.h">
       <Filter>Universe</Filter>
     </ClInclude>
@@ -39,6 +42,9 @@
       <Filter>Events</Filter>
     </ClCompile>
     <ClCompile Include="RulersDesk.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
+    <ClCompile Include="ScaleLoads.cpp">
       <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="Universe.cpp">

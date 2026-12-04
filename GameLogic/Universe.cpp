@@ -60,6 +60,7 @@ bool Universe::AdvanceTo(CommonLogic::SimTime _target)
   {
     m_now = event->time;
     Fire(*event);
+    ++m_eventsFired;
   }
   m_now = _target;
   return true;

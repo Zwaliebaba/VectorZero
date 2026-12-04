@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using CommonLogic::BodyId;
@@ -179,6 +180,31 @@ public:
     Assert::IsTrue(seen.inView);
     Assert::IsTrue(seen.brightness == CommonLogic::Brightness::Coasting);
     Assert::AreEqual(0, seen.strengthLowPoints); // a dark contact shows no strength
+  }
+
+  // Half a second after a raider docks at Farpoint, the light reaching Pale Harbor, a light-second
+  // away, left it still braking: it is seen burning, not passed over as docked (ADR-009).
+  TEST_METHOD(AShipJustArrivedIsSeenAsItWasWhileItsLightIsOnTheWay)
+  {
+    GameLogic::Universe universe(SEED, STREAM);
+    const ForceId raider = Raider(universe, PALE_HARBOR, FARPOINT, SimTime::Start(), ONE_G);
+    const SimTime arrival = FlightOf(universe.Truth(), raider).arrival;
+
+    // A sensor sweeps every ten seconds from when it is added: so one sweep falls half a second
+    // after the arrival.
+    const SimTime sweep = arrival + SimDuration::Milliseconds(500);
+    Assert::IsTrue(universe.AdvanceTo(sweep - SimDuration::Seconds(10)));
+    const PlaceId pale = universe.AddRegion(PLAYER_EMPIRE, PALE_HARBOR);
+    const std::optional<CommonLogic::SensorId> sensor = universe.AddSensor(PLAYER_EMPIRE, PALE_HARBOR, pale, GameLogic::PaleHarborReach());
+    Assert::IsTrue(sensor.has_value());
+    Assert::IsTrue(universe.AdvanceTo(sweep));
+
+    const std::vector<GameLogic::Sighting>& inView = universe.Truth().SensorAt(sensor.value_or(CommonLogic::SensorId{})).inView;
+    Assert::AreEqual(std::size_t{1}, inView.size());
+    const CommonLogic::TrackReport& seen = inView.front().lastSeen;
+    Assert::IsTrue(seen.lightLeft < arrival);
+    Assert::IsTrue(seen.brightness == CommonLogic::Brightness::HardBurn);
+    Assert::IsTrue(seen.braking);
   }
 
   // A sweep reports only what changes: a day of steady burn is one message, not 8,640.

@@ -40,6 +40,12 @@ public:
   {
     return m_queue.Size();
   }
+  /// How many events have fired since this universe was built or loaded. A measure (S3.8), not
+  /// state: it is not saved, and a loaded universe starts it again at zero.
+  [[nodiscard]] std::uint64_t EventsFired() const noexcept
+  {
+    return m_eventsFired;
+  }
 
   /// Fires every event due at or before _target, in order, each at its own time, then sets the
   /// clock to _target. A target in the past changes nothing and returns false.
@@ -182,6 +188,7 @@ private:
   EventQueue m_queue;
   std::vector<PoolState> m_pools;
   World m_world;
+  std::uint64_t m_eventsFired = 0;
 };
 
 } // namespace GameLogic
