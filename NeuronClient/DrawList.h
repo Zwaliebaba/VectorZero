@@ -1,0 +1,115 @@
+#pragma once
+
+#include "Color.h"
+#include "Geometry.h"
+#include "TextStyle.h"
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace NeuronClient
+{
+
+/// What the shapes pixel shader measures its signed distance to.
+enum class ShapeKind : std::uint32_t
+{
+  Box = 0,     // a rectangle with rounded corners; a circle is a box whose corner radius is half its size
+  Segment = 1, // a line between two points with round ends
+};
+
+/// One shape as the shapes pipeline reads it (Shader/ShapeVS.hlsl). Its layout is the shader's.
+struct ShapeInstance
+{
+  float x0 = 0.0f; // Box: the top left corner. Segment: one end.
+  float y0 = 0.0f;
+  float x1 = 0.0f; // Box: the bottom right corner. Segment: the other end.
+  float y1 = 0.0f;
+  float radius = 0.0f;    // Box: the corner radius. Segment: half the line's width.
+  float thickness = 0.0f; // zero for a filled shape; otherwise the width of its outline, drawn inside the edge
+  ShapeKind kind = ShapeKind::Box;
+  float padding = 0.0f;
+  std::array<float, 4> color = {}; // premultiplied
+};
+static_assert(sizeof(ShapeInstance) == 48, "ShapeInstance is read by ShapeVS.hlsl as a 48-byte record");
+
+/// One glyph as the text pipeline reads it (Shader/TextVS.hlsl): a rectangle of the screen, on
+/// whole pixels, filled from a rectangle of the same size in the glyph atlas.
+struct GlyphInstance
+{
+  float x = 0.0f;
+  float y = 0.0f;
+  float width = 0.0f;
+  float height = 0.0f;
+  float atlasX = 0.0f;
+  float atlasY = 0.0f;
+  float padding0 = 0.0f;
+  float padding1 = 0.0f;
+  std::array<float, 4> color = {}; // premultiplied
+};
+static_assert(sizeof(GlyphInstance) == 48, "GlyphInstance is read by TextVS.hlsl as a 48-byte record");
+
+/// A piece of text to lay out: its top left is the top left of _bounds, and it wraps at the width of
+/// _bounds.
+struct TextItem
+{
+  std::wstring text;
+  TextStyle style;
+  Rect bounds;
+  Color color;
+};
+
+enum class BatchKind : std::uint8_t
+{
+  Shapes,
+  Text
+};
+
+/// A run of consecutive shapes, or of consecutive text items, drawn with one pipeline.
+struct Batch
+{
+  BatchKind kind = BatchKind::Shapes;
+  std::size_t first = 0;
+  std::size_t count = 0;
+};
+
+/// What a frame draws, in the order it is drawn: later things cover earlier ones. Shapes and text
+/// interleave freely; consecutive things of one kind share a batch. All sizes are in pixels.
+class DrawList
+{
+public:
+  void Clear() noexcept;
+
+  void FillRect(const Rect& _rect, Color _color, float _cornerRadiusPixels = 0.0f);
+  void StrokeRect(const Rect& _rect, Color _color, float _thicknessPixels, float _cornerRadiusPixels = 0.0f);
+  void FillCircle(Point _center, float _radiusPixels, Color _color);
+  void StrokeCircle(Point _center, float _radiusPixels, float _thicknessPixels, Color _color);
+  void Line(Point _from, Point _to, float _widthPixels, Color _color);
+  void Text(std::wstring_view _text, const TextStyle& _style, const Rect& _bounds, Color _color);
+
+  [[nodiscard]] const std::vector<ShapeInstance>& Shapes() const noexcept
+  {
+    return m_shapes;
+  }
+  [[nodiscard]] const std::vector<TextItem>& Texts() const noexcept
+  {
+    return m_texts;
+  }
+  [[nodiscard]] const std::vector<Batch>& Batches() const noexcept
+  {
+    return m_batches;
+  }
+
+private:
+  void AddShape(const ShapeInstance& _shape, Color _color);
+  void Extend(BatchKind _kind, std::size_t _index);
+
+  std::vector<ShapeInstance> m_shapes;
+  std::vector<TextItem> m_texts;
+  std::vector<Batch> m_batches;
+};
+
+} // namespace NeuronClient

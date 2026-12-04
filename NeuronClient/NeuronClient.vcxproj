@@ -179,18 +179,84 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="AtlasPacker.h" />
+    <ClInclude Include="Camera.h" />
+    <ClInclude Include="Color.h" />
+    <ClInclude Include="DrawList.h" />
+    <ClInclude Include="Edid.h" />
+    <ClInclude Include="Geometry.h" />
+    <ClInclude Include="GestureRecognizer.h" />
     <ClInclude Include="GraphicsDevice.h" />
+    <ClInclude Include="Input.h" />
+    <ClInclude Include="Layout.h" />
+    <ClInclude Include="Monitor.h" />
+    <ClInclude Include="Renderer.h" />
+    <ClInclude Include="ScreenMetrics.h" />
     <ClInclude Include="SwapChain.h" />
+    <ClInclude Include="TextStyle.h" />
+    <ClInclude Include="TextSystem.h" />
+    <ClInclude Include="Ui.h" />
+    <ClInclude Include="UploadRing.h" />
     <ClInclude Include="Window.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AtlasPacker.cpp" />
+    <ClCompile Include="Camera.cpp" />
+    <ClCompile Include="DrawList.cpp" />
+    <ClCompile Include="Edid.cpp" />
+    <ClCompile Include="GestureRecognizer.cpp" />
     <ClCompile Include="GraphicsDevice.cpp" />
+    <ClCompile Include="Layout.cpp" />
+    <ClCompile Include="Monitor.cpp" />
+    <ClCompile Include="Renderer.cpp" />
+    <ClCompile Include="ScreenMetrics.cpp" />
     <ClCompile Include="SwapChain.cpp" />
+    <ClCompile Include="TextSystem.cpp" />
+    <ClCompile Include="Ui.cpp" />
+    <ClCompile Include="UploadRing.cpp" />
     <ClCompile Include="Window.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="Shader\ShapePS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Shader\ShapeVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Shader\TextPS.hlsl">
+      <ShaderType>Pixel</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
+    <FxCompile Include="Shader\TextVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <VariableName>g_%(Filename)</VariableName>
+      <HeaderFileOutput>$(ProjectDir)CompiledShader\%(Filename).h</HeaderFileOutput>
+      <ObjectFileOutput></ObjectFileOutput>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\NeuronCore\NeuronCore.vcxproj">

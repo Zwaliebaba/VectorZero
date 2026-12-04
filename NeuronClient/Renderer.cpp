@@ -1,0 +1,344 @@
+#include "pch.h"
+
+#include "Renderer.h"
+
+#include "CompiledShader/ShapePS.h"
+#include "CompiledShader/ShapeVS.h"
+#include "CompiledShader/TextPS.h"
+#include "CompiledShader/TextVS.h"
+#include "GraphicsDevice.h"
+#include "TextSystem.h"
+
+#include <array>
+#include <climits>
+#include <cstdint>
+#include <cstring>
+#include <optional>
+
+namespace NeuronClient
+{
+
+namespace
+{
+
+constexpr UINT ROOT_CONSTANTS = 0;
+constexpr UINT ROOT_INSTANCES = 1;
+constexpr UINT ROOT_ATLAS = 2;
+constexpr UINT ROOT_CONSTANT_COUNT = 4;
+constexpr UINT QUAD_VERTICES = 4;
+constexpr std::uint64_t INSTANCE_ALIGNMENT = 256;
+
+[[nodiscard]] constexpr std::uint64_t AlignUp(std::uint64_t _value, std::uint64_t _alignment) noexcept
+{
+  return (_value + _alignment - 1) & ~(_alignment - 1);
+}
+
+[[nodiscard]] D3D12_RESOURCE_BARRIER Transition(ID3D12Resource* _resource, D3D12_RESOURCE_STATES _before,
+                                                D3D12_RESOURCE_STATES _after) noexcept
+{
+  D3D12_RESOURCE_BARRIER barrier = {};
+  barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  barrier.Transition.pResource = _resource;
+  barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  barrier.Transition.StateBefore = _before;
+  barrier.Transition.StateAfter = _after;
+  return barrier;
+}
+
+/// Copies _count instances into the frame's upload memory; nothing when there are none.
+template <typename T>
+[[nodiscard]] std::optional<D3D12_GPU_VIRTUAL_ADDRESS> Upload(UploadRing& _ring, const T* _instances, std::size_t _count) noexcept
+{
+  if (_count == 0)
+  {
+    return D3D12_GPU_VIRTUAL_ADDRESS{0};
+  }
+  const std::optional<UploadAllocation> allocation = _ring.Allocate(sizeof(T) * _count, INSTANCE_ALIGNMENT);
+  if (!allocation.has_value())
+  {
+    return std::nullopt;
+  }
+  std::memcpy(allocation->cpu, _instances, sizeof(T) * _count);
+  return allocation->gpu;
+}
+
+} // namespace
+
+bool Renderer::Create(GraphicsDevice& _device) noexcept
+{
+  m_device = _device.Device();
+  return m_ring.Create(m_device) && CreateRootSignature() &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_ShapePS, sizeof(g_ShapePS), m_shapePipeline) &&
+         CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas();
+}
+
+bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSystem& _text)
+{
+  _text.Build(_draw.Texts(), m_glyphs, m_firstGlyph);
+
+  // Everything the frame will upload, said before anything is: the one moment the ring may grow.
+  std::uint64_t bytes = UploadRing::Reserve(sizeof(ShapeInstance) * _draw.Shapes().size(), INSTANCE_ALIGNMENT) +
+                        UploadRing::Reserve(sizeof(GlyphInstance) * m_glyphs.size(), INSTANCE_ALIGNMENT);
+  for (const GlyphUpload& upload : _text.Uploads())
+  {
+    const std::uint64_t pitch = AlignUp(upload.width, D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
+    bytes += UploadRing::Reserve(pitch * upload.height, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+  }
+  if (!m_ring.BeginFrame(_frame.frameIndex, bytes))
+  {
+    return false;
+  }
+
+  ID3D12GraphicsCommandList* commandList = _frame.commandList;
+  if (!UploadGlyphs(commandList, _text))
+  {
+    return false;
+  }
+  const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> shapes = Upload(m_ring, _draw.Shapes().data(), _draw.Shapes().size());
+  const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> glyphs = Upload(m_ring, m_glyphs.data(), m_glyphs.size());
+  if (!shapes.has_value() || !glyphs.has_value())
+  {
+    return false;
+  }
+  TransitionAtlas(commandList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+
+  const D3D12_VIEWPORT viewport = {0.0f, 0.0f, static_cast<float>(_frame.widthPixels), static_cast<float>(_frame.heightPixels), 0.0f, 1.0f};
+  const D3D12_RECT scissor = {0, 0, static_cast<LONG>(_frame.widthPixels), static_cast<LONG>(_frame.heightPixels)};
+  const std::array<float, ROOT_CONSTANT_COUNT> constants = {viewport.Width, viewport.Height, 0.0f, 0.0f};
+  ID3D12DescriptorHeap* const heaps[] = {m_atlasHeap.Get()};
+
+  commandList->SetGraphicsRootSignature(m_rootSignature.Get());
+  commandList->SetDescriptorHeaps(1, heaps);
+  commandList->SetGraphicsRootDescriptorTable(ROOT_ATLAS, m_atlasHeap->GetGPUDescriptorHandleForHeapStart());
+  commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, ROOT_CONSTANT_COUNT, constants.data(), 0);
+  commandList->RSSetViewports(1, &viewport);
+  commandList->RSSetScissorRects(1, &scissor);
+  commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
+
+  ID3D12PipelineState* bound = nullptr;
+  for (const Batch& batch : _draw.Batches())
+  {
+    ID3D12PipelineState* pipeline = nullptr;
+    D3D12_GPU_VIRTUAL_ADDRESS address = 0;
+    std::size_t count = 0;
+    if (batch.kind == BatchKind::Shapes)
+    {
+      pipeline = m_shapePipeline.Get();
+      address = *shapes + sizeof(ShapeInstance) * batch.first;
+      count = batch.count;
+    }
+    else
+    {
+      const std::size_t first = m_firstGlyph[batch.first];
+      pipeline = m_textPipeline.Get();
+      address = *glyphs + sizeof(GlyphInstance) * first;
+      count = m_firstGlyph[batch.first + batch.count] - first;
+    }
+    if (count == 0)
+    {
+      continue;
+    }
+    if (pipeline != bound)
+    {
+      commandList->SetPipelineState(pipeline);
+      bound = pipeline;
+    }
+    commandList->SetGraphicsRootShaderResourceView(ROOT_INSTANCES, address);
+    commandList->DrawInstanced(QUAD_VERTICES, static_cast<UINT>(count), 0, 0);
+  }
+  return true;
+}
+
+bool Renderer::UploadGlyphs(ID3D12GraphicsCommandList* _commandList, const TextSystem& _text) noexcept
+{
+  if (_text.Uploads().empty())
+  {
+    return true;
+  }
+  TransitionAtlas(_commandList, D3D12_RESOURCE_STATE_COPY_DEST);
+
+  D3D12_TEXTURE_COPY_LOCATION destination = {};
+  destination.pResource = m_atlas.Get();
+  destination.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+  destination.SubresourceIndex = 0;
+
+  for (const GlyphUpload& upload : _text.Uploads())
+  {
+    const std::uint64_t pitch = AlignUp(upload.width, D3D12_TEXTURE_DATA_PITCH_ALIGNMENT);
+    const std::optional<UploadAllocation> allocation = m_ring.Allocate(pitch * upload.height, D3D12_TEXTURE_DATA_PLACEMENT_ALIGNMENT);
+    if (!allocation.has_value())
+    {
+      return false;
+    }
+    const std::uint8_t* source = _text.PendingPixels().data() + upload.firstByte;
+    for (std::uint32_t row = 0; row < upload.height; ++row)
+    {
+      std::memcpy(allocation->cpu + pitch * row, source + static_cast<std::size_t>(upload.width) * row, upload.width);
+    }
+
+    D3D12_TEXTURE_COPY_LOCATION from = {};
+    from.pResource = allocation->resource;
+    from.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+    from.PlacedFootprint.Offset = allocation->offset;
+    from.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R8_UNORM;
+    from.PlacedFootprint.Footprint.Width = upload.width;
+    from.PlacedFootprint.Footprint.Height = upload.height;
+    from.PlacedFootprint.Footprint.Depth = 1;
+    from.PlacedFootprint.Footprint.RowPitch = static_cast<UINT>(pitch);
+    _commandList->CopyTextureRegion(&destination, upload.slot.x, upload.slot.y, 0, &from, nullptr);
+  }
+  return true;
+}
+
+void Renderer::TransitionAtlas(ID3D12GraphicsCommandList* _commandList, D3D12_RESOURCE_STATES _state) noexcept
+{
+  if (m_atlasState == _state)
+  {
+    return;
+  }
+  const D3D12_RESOURCE_BARRIER barrier = Transition(m_atlas.Get(), m_atlasState, _state);
+  _commandList->ResourceBarrier(1, &barrier);
+  m_atlasState = _state;
+}
+
+bool Renderer::CreateRootSignature() noexcept
+{
+  D3D12_DESCRIPTOR_RANGE atlasRange = {};
+  atlasRange.RangeType = D3D12_DESCRIPTOR_RANGE_TYPE_SRV;
+  atlasRange.NumDescriptors = 1;
+  atlasRange.BaseShaderRegister = 1; // t1
+  atlasRange.OffsetInDescriptorsFromTableStart = D3D12_DESCRIPTOR_RANGE_OFFSET_APPEND;
+
+  std::array<D3D12_ROOT_PARAMETER, 3> parameters = {};
+  parameters[ROOT_CONSTANTS].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
+  parameters[ROOT_CONSTANTS].Constants.ShaderRegister = 0; // b0
+  parameters[ROOT_CONSTANTS].Constants.Num32BitValues = ROOT_CONSTANT_COUNT;
+  parameters[ROOT_CONSTANTS].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  parameters[ROOT_INSTANCES].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
+  parameters[ROOT_INSTANCES].Descriptor.ShaderRegister = 0; // t0
+  parameters[ROOT_INSTANCES].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  parameters[ROOT_ATLAS].ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+  parameters[ROOT_ATLAS].DescriptorTable.NumDescriptorRanges = 1;
+  parameters[ROOT_ATLAS].DescriptorTable.pDescriptorRanges = &atlasRange;
+  parameters[ROOT_ATLAS].ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+
+  D3D12_ROOT_SIGNATURE_DESC desc = {};
+  desc.NumParameters = static_cast<UINT>(parameters.size());
+  desc.pParameters = parameters.data();
+  desc.Flags = D3D12_ROOT_SIGNATURE_FLAG_DENY_HULL_SHADER_ROOT_ACCESS | D3D12_ROOT_SIGNATURE_FLAG_DENY_DOMAIN_SHADER_ROOT_ACCESS |
+               D3D12_ROOT_SIGNATURE_FLAG_DENY_GEOMETRY_SHADER_ROOT_ACCESS;
+
+  Microsoft::WRL::ComPtr<ID3DBlob> serialized;
+  Microsoft::WRL::ComPtr<ID3DBlob> errors;
+  if (FAILED(D3D12SerializeRootSignature(&desc, D3D_ROOT_SIGNATURE_VERSION_1, &serialized, &errors)))
+  {
+    return false;
+  }
+  return SUCCEEDED(
+    m_device->CreateRootSignature(0, serialized->GetBufferPointer(), serialized->GetBufferSize(), IID_PPV_ARGS(&m_rootSignature)));
+}
+
+bool Renderer::CreatePipeline(const void* _vertexShader, std::size_t _vertexBytes, const void* _pixelShader, std::size_t _pixelBytes,
+                              Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline) noexcept
+{
+  // Every state is spelled out: several of D3D12's enums have no zero value, so a zeroed
+  // description is not a default but an invalid one.
+
+  // Premultiplied alpha: what is drawn covers what is behind it by its own alpha.
+  const D3D12_RENDER_TARGET_BLEND_DESC blend = {
+    .BlendEnable = TRUE,
+    .LogicOpEnable = FALSE,
+    .SrcBlend = D3D12_BLEND_ONE,
+    .DestBlend = D3D12_BLEND_INV_SRC_ALPHA,
+    .BlendOp = D3D12_BLEND_OP_ADD,
+    .SrcBlendAlpha = D3D12_BLEND_ONE,
+    .DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA,
+    .BlendOpAlpha = D3D12_BLEND_OP_ADD,
+    .LogicOp = D3D12_LOGIC_OP_NOOP,
+    .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL,
+  };
+  const D3D12_RASTERIZER_DESC rasterizer = {
+    .FillMode = D3D12_FILL_MODE_SOLID,
+    .CullMode = D3D12_CULL_MODE_NONE,
+    .FrontCounterClockwise = FALSE,
+    .DepthBias = D3D12_DEFAULT_DEPTH_BIAS,
+    .DepthBiasClamp = D3D12_DEFAULT_DEPTH_BIAS_CLAMP,
+    .SlopeScaledDepthBias = D3D12_DEFAULT_SLOPE_SCALED_DEPTH_BIAS,
+    .DepthClipEnable = TRUE,
+    .MultisampleEnable = FALSE,
+    .AntialiasedLineEnable = FALSE,
+    .ForcedSampleCount = 0,
+    .ConservativeRaster = D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF,
+  };
+  const D3D12_DEPTH_STENCILOP_DESC keep = {
+    .StencilFailOp = D3D12_STENCIL_OP_KEEP,
+    .StencilDepthFailOp = D3D12_STENCIL_OP_KEEP,
+    .StencilPassOp = D3D12_STENCIL_OP_KEEP,
+    .StencilFunc = D3D12_COMPARISON_FUNC_ALWAYS,
+  };
+  const D3D12_DEPTH_STENCIL_DESC depthStencil = {
+    .DepthEnable = FALSE,
+    .DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ZERO,
+    .DepthFunc = D3D12_COMPARISON_FUNC_ALWAYS,
+    .StencilEnable = FALSE,
+    .StencilReadMask = D3D12_DEFAULT_STENCIL_READ_MASK,
+    .StencilWriteMask = D3D12_DEFAULT_STENCIL_WRITE_MASK,
+    .FrontFace = keep,
+    .BackFace = keep,
+  };
+
+  const D3D12_GRAPHICS_PIPELINE_STATE_DESC desc = {
+    .pRootSignature = m_rootSignature.Get(),
+    .VS = {_vertexShader, _vertexBytes},
+    .PS = {_pixelShader, _pixelBytes},
+    .BlendState = {.AlphaToCoverageEnable = FALSE,
+                   .IndependentBlendEnable = FALSE,
+                   .RenderTarget = {blend, blend, blend, blend, blend, blend, blend, blend}},
+    .SampleMask = UINT_MAX,
+    .RasterizerState = rasterizer,
+    .DepthStencilState = depthStencil,
+    .PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE,
+    .NumRenderTargets = 1,
+    .RTVFormats = {SwapChain::BACK_BUFFER_FORMAT},
+    .SampleDesc = {1, 0},
+  };
+  return SUCCEEDED(m_device->CreateGraphicsPipelineState(&desc, IID_PPV_ARGS(&_outPipeline)));
+}
+
+bool Renderer::CreateAtlas() noexcept
+{
+  const D3D12_HEAP_PROPERTIES heap = {.Type = D3D12_HEAP_TYPE_DEFAULT};
+  D3D12_RESOURCE_DESC desc = {};
+  desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
+  desc.Width = TextSystem::ATLAS_TEXELS;
+  desc.Height = TextSystem::ATLAS_TEXELS;
+  desc.DepthOrArraySize = 1;
+  desc.MipLevels = 1;
+  desc.Format = DXGI_FORMAT_R8_UNORM;
+  desc.SampleDesc.Count = 1;
+  desc.Layout = D3D12_TEXTURE_LAYOUT_UNKNOWN;
+  m_atlasState = D3D12_RESOURCE_STATE_COPY_DEST;
+  if (FAILED(m_device->CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, m_atlasState, nullptr, IID_PPV_ARGS(&m_atlas))))
+  {
+    return false;
+  }
+
+  D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
+  heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV;
+  heapDesc.NumDescriptors = 1;
+  heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE;
+  if (FAILED(m_device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_atlasHeap))))
+  {
+    return false;
+  }
+
+  D3D12_SHADER_RESOURCE_VIEW_DESC view = {};
+  view.Format = DXGI_FORMAT_R8_UNORM;
+  view.ViewDimension = D3D12_SRV_DIMENSION_TEXTURE2D;
+  view.Shader4ComponentMapping = D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING;
+  view.Texture2D.MipLevels = 1;
+  m_device->CreateShaderResourceView(m_atlas.Get(), &view, m_atlasHeap->GetCPUDescriptorHandleForHeapStart());
+  return true;
+}
+
+} // namespace NeuronClient

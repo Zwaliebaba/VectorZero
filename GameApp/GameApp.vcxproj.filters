@@ -7,10 +7,43 @@
     <Filter Include="Client">
       <UniqueIdentifier>{8B990587-9553-597F-ACB4-5ECB640F7C58}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Map">
+      <UniqueIdentifier>{F2602947-3DBA-586F-A80D-8C8CAC06198D}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Workbench">
+      <UniqueIdentifier>{4899181A-1FA1-5E73-90FD-D73A0A2ED8C8}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Client.h">
       <Filter>Client</Filter>
+    </ClInclude>
+    <ClInclude Include="FrameStats.h">
+      <Filter>Client</Filter>
+    </ClInclude>
+    <ClInclude Include="Framing.h">
+      <Filter>Map</Filter>
+    </ClInclude>
+    <ClInclude Include="FramingScreen.h">
+      <Filter>Map</Filter>
+    </ClInclude>
+    <ClInclude Include="InputScreen.h">
+      <Filter>Workbench</Filter>
+    </ClInclude>
+    <ClInclude Include="ListScreen.h">
+      <Filter>Workbench</Filter>
+    </ClInclude>
+    <ClInclude Include="TestCardScreen.h">
+      <Filter>Workbench</Filter>
+    </ClInclude>
+    <ClInclude Include="TextScreen.h">
+      <Filter>Workbench</Filter>
+    </ClInclude>
+    <ClInclude Include="WallClock.h">
+      <Filter>Client</Filter>
+    </ClInclude>
+    <ClInclude Include="Workbench.h">
+      <Filter>Workbench</Filter>
     </ClInclude>
     <ClInclude Include="pch.h">
       <Filter>Build</Filter>
@@ -19,6 +52,27 @@
   <ItemGroup>
     <ClCompile Include="Client.cpp">
       <Filter>Client</Filter>
+    </ClCompile>
+    <ClCompile Include="Framing.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="FramingScreen.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="InputScreen.cpp">
+      <Filter>Workbench</Filter>
+    </ClCompile>
+    <ClCompile Include="ListScreen.cpp">
+      <Filter>Workbench</Filter>
+    </ClCompile>
+    <ClCompile Include="TestCardScreen.cpp">
+      <Filter>Workbench</Filter>
+    </ClCompile>
+    <ClCompile Include="TextScreen.cpp">
+      <Filter>Workbench</Filter>
+    </ClCompile>
+    <ClCompile Include="Workbench.cpp">
+      <Filter>Workbench</Filter>
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>

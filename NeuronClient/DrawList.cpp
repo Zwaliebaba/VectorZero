@@ -1,0 +1,90 @@
+#include "pch.h"
+
+#include "DrawList.h"
+
+#include <algorithm>
+
+namespace NeuronClient
+{
+
+void DrawList::Clear() noexcept
+{
+  m_shapes.clear();
+  m_texts.clear();
+  m_batches.clear();
+}
+
+void DrawList::FillRect(const Rect& _rect, Color _color, float _cornerRadiusPixels)
+{
+  StrokeRect(_rect, _color, 0.0f, _cornerRadiusPixels);
+}
+
+void DrawList::StrokeRect(const Rect& _rect, Color _color, float _thicknessPixels, float _cornerRadiusPixels)
+{
+  ShapeInstance shape;
+  shape.x0 = _rect.left;
+  shape.y0 = _rect.top;
+  shape.x1 = _rect.right;
+  shape.y1 = _rect.bottom;
+  shape.radius = std::clamp(_cornerRadiusPixels, 0.0f, std::min(_rect.Width(), _rect.Height()) * 0.5f);
+  shape.thickness = std::max(0.0f, _thicknessPixels);
+  shape.kind = ShapeKind::Box;
+  AddShape(shape, _color);
+}
+
+void DrawList::FillCircle(Point _center, float _radiusPixels, Color _color)
+{
+  StrokeCircle(_center, _radiusPixels, 0.0f, _color);
+}
+
+void DrawList::StrokeCircle(Point _center, float _radiusPixels, float _thicknessPixels, Color _color)
+{
+  const Rect box = {_center.x - _radiusPixels, _center.y - _radiusPixels, _center.x + _radiusPixels, _center.y + _radiusPixels};
+  StrokeRect(box, _color, _thicknessPixels, _radiusPixels);
+}
+
+void DrawList::Line(Point _from, Point _to, float _widthPixels, Color _color)
+{
+  ShapeInstance shape;
+  shape.x0 = _from.x;
+  shape.y0 = _from.y;
+  shape.x1 = _to.x;
+  shape.y1 = _to.y;
+  shape.radius = std::max(0.0f, _widthPixels) * 0.5f;
+  shape.kind = ShapeKind::Segment;
+  AddShape(shape, _color);
+}
+
+void DrawList::Text(std::wstring_view _text, const TextStyle& _style, const Rect& _bounds, Color _color)
+{
+  if (_text.empty() || _color.alpha <= 0.0f)
+  {
+    return;
+  }
+  m_texts.push_back({std::wstring(_text), _style, _bounds, _color});
+  Extend(BatchKind::Text, m_texts.size() - 1);
+}
+
+void DrawList::AddShape(const ShapeInstance& _shape, Color _color)
+{
+  if (_color.alpha <= 0.0f)
+  {
+    return;
+  }
+  ShapeInstance shape = _shape;
+  shape.color = {_color.red * _color.alpha, _color.green * _color.alpha, _color.blue * _color.alpha, _color.alpha};
+  m_shapes.push_back(shape);
+  Extend(BatchKind::Shapes, m_shapes.size() - 1);
+}
+
+void DrawList::Extend(BatchKind _kind, std::size_t _index)
+{
+  if (!m_batches.empty() && m_batches.back().kind == _kind)
+  {
+    ++m_batches.back().count;
+    return;
+  }
+  m_batches.push_back({_kind, _index, 1});
+}
+
+} // namespace NeuronClient
