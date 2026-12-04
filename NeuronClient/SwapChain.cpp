@@ -1,0 +1,186 @@
+#include "pch.h"
+
+#include "SwapChain.h"
+
+#include "GraphicsDevice.h"
+
+namespace NeuronClient
+{
+
+namespace
+{
+
+D3D12_RESOURCE_BARRIER TransitionBarrier(ID3D12Resource* _resource, D3D12_RESOURCE_STATES _before, D3D12_RESOURCE_STATES _after) noexcept
+{
+  // Written by hand: d3dx12.h comes in a package nobody has added (AGENTS.md R14).
+  D3D12_RESOURCE_BARRIER barrier = {};
+  barrier.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+  barrier.Flags = D3D12_RESOURCE_BARRIER_FLAG_NONE;
+  barrier.Transition.pResource = _resource;
+  barrier.Transition.Subresource = D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES;
+  barrier.Transition.StateBefore = _before;
+  barrier.Transition.StateAfter = _after;
+  return barrier;
+}
+
+bool IsDeviceLostResult(HRESULT _result) noexcept
+{
+  return _result == DXGI_ERROR_DEVICE_REMOVED || _result == DXGI_ERROR_DEVICE_RESET;
+}
+
+} // namespace
+
+SwapChain::~SwapChain() noexcept
+{
+  // The back buffers may still be in use by the last frame; release them only once it is done.
+  if (m_device != nullptr && m_swapChain != nullptr && !m_device->IsLost())
+  {
+    m_device->WaitForIdle();
+  }
+}
+
+bool SwapChain::Create(GraphicsDevice& _device, HWND _window, std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept
+{
+  m_device = &_device;
+  ID3D12Device* device = _device.Device();
+
+  DXGI_SWAP_CHAIN_DESC1 desc = {};
+  desc.Width = _widthPixels;
+  desc.Height = _heightPixels;
+  desc.Format = BACK_BUFFER_FORMAT;
+  desc.SampleDesc.Count = 1;
+  desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+  desc.BufferCount = FRAME_COUNT;
+  desc.Scaling = DXGI_SCALING_STRETCH;
+  desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+  desc.AlphaMode = DXGI_ALPHA_MODE_IGNORE;
+
+  Microsoft::WRL::ComPtr<IDXGISwapChain1> swapChain;
+  if (FAILED(_device.Factory()->CreateSwapChainForHwnd(_device.Queue(), _window, &desc, nullptr, nullptr, &swapChain)))
+  {
+    return false;
+  }
+
+  // Full screen is a borderless window toggled by the window itself, never DXGI's exclusive mode.
+  _device.Factory()->MakeWindowAssociation(_window, DXGI_MWA_NO_ALT_ENTER);
+
+  if (FAILED(swapChain.As(&m_swapChain)))
+  {
+    return false;
+  }
+
+  D3D12_DESCRIPTOR_HEAP_DESC heapDesc = {};
+  heapDesc.Type = D3D12_DESCRIPTOR_HEAP_TYPE_RTV;
+  heapDesc.NumDescriptors = FRAME_COUNT;
+  heapDesc.Flags = D3D12_DESCRIPTOR_HEAP_FLAG_NONE;
+  if (FAILED(device->CreateDescriptorHeap(&heapDesc, IID_PPV_ARGS(&m_targetHeap))))
+  {
+    return false;
+  }
+  m_targetDescriptorSize = device->GetDescriptorHandleIncrementSize(D3D12_DESCRIPTOR_HEAP_TYPE_RTV);
+
+  for (auto& allocator : m_allocators)
+  {
+    if (FAILED(device->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&allocator))))
+    {
+      return false;
+    }
+  }
+
+  if (FAILED(device->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, m_allocators[0].Get(), nullptr, IID_PPV_ARGS(&m_commandList))))
+  {
+    return false;
+  }
+  m_commandList->Close();
+
+  return CreateTargets();
+}
+
+bool SwapChain::Resize(std::uint32_t _widthPixels, std::uint32_t _heightPixels) noexcept
+{
+  if (m_swapChain == nullptr || _widthPixels == 0 || _heightPixels == 0)
+  {
+    return true;
+  }
+
+  m_device->WaitForIdle();
+  ReleaseTargets();
+
+  const HRESULT result = m_swapChain->ResizeBuffers(FRAME_COUNT, _widthPixels, _heightPixels, BACK_BUFFER_FORMAT, 0);
+  if (FAILED(result))
+  {
+    return false;
+  }
+  return CreateTargets();
+}
+
+FrameResult SwapChain::ClearAndPresent(const Color& _color) noexcept
+{
+  const UINT frameIndex = m_swapChain->GetCurrentBackBufferIndex();
+
+  // Do not reuse this frame's allocator until the GPU is done with what was last recorded into it.
+  m_device->WaitForValue(m_frameFenceValues[frameIndex]);
+
+  ID3D12CommandAllocator* allocator = m_allocators[frameIndex].Get();
+  ID3D12Resource* backBuffer = m_backBuffers[frameIndex].Get();
+  if (FAILED(allocator->Reset()) || FAILED(m_commandList->Reset(allocator, nullptr)))
+  {
+    return m_device->IsLost() ? FrameResult::DeviceLost : FrameResult::Skipped;
+  }
+
+  const D3D12_RESOURCE_BARRIER toTarget = TransitionBarrier(backBuffer, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+  m_commandList->ResourceBarrier(1, &toTarget);
+
+  D3D12_CPU_DESCRIPTOR_HANDLE target = m_targetHeap->GetCPUDescriptorHandleForHeapStart();
+  target.ptr += static_cast<SIZE_T>(frameIndex) * m_targetDescriptorSize;
+  const std::array<float, 4> clearColor = {_color.red, _color.green, _color.blue, _color.alpha};
+  m_commandList->ClearRenderTargetView(target, clearColor.data(), 0, nullptr);
+
+  const D3D12_RESOURCE_BARRIER toPresent = TransitionBarrier(backBuffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+  m_commandList->ResourceBarrier(1, &toPresent);
+
+  if (FAILED(m_commandList->Close()))
+  {
+    return m_device->IsLost() ? FrameResult::DeviceLost : FrameResult::Skipped;
+  }
+
+  ID3D12CommandList* const lists[] = {m_commandList.Get()};
+  m_device->Queue()->ExecuteCommandLists(1, lists);
+
+  const HRESULT presentResult = m_swapChain->Present(1, 0);
+  m_frameFenceValues[frameIndex] = m_device->Signal();
+
+  if (IsDeviceLostResult(presentResult) || m_device->IsLost())
+  {
+    return FrameResult::DeviceLost;
+  }
+  return FrameResult::Presented;
+}
+
+bool SwapChain::CreateTargets() noexcept
+{
+  ID3D12Device* device = m_device->Device();
+  D3D12_CPU_DESCRIPTOR_HANDLE target = m_targetHeap->GetCPUDescriptorHandleForHeapStart();
+
+  for (UINT index = 0; index < FRAME_COUNT; ++index)
+  {
+    if (FAILED(m_swapChain->GetBuffer(index, IID_PPV_ARGS(&m_backBuffers[index]))))
+    {
+      return false;
+    }
+    device->CreateRenderTargetView(m_backBuffers[index].Get(), nullptr, target);
+    target.ptr += m_targetDescriptorSize;
+    m_frameFenceValues[index] = 0;
+  }
+  return true;
+}
+
+void SwapChain::ReleaseTargets() noexcept
+{
+  for (auto& backBuffer : m_backBuffers)
+  {
+    backBuffer.Reset();
+  }
+}
+
+} // namespace NeuronClient

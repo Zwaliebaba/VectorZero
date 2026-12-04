@@ -1,0 +1,25 @@
+<Solution>
+  <Configurations>
+    <Platform Name="ARM64" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/Engine/">
+    <Project Path="NeuronCore/NeuronCore.vcxproj" />
+    <Project Path="NeuronClient/NeuronClient.vcxproj" />
+    <Project Path="NeuronServer/NeuronServer.vcxproj" />
+  </Folder>
+  <Folder Name="/Logic/">
+    <Project Path="CommonLogic/CommonLogic.vcxproj" />
+    <Project Path="GameLogic/GameLogic.vcxproj" />
+    <Project Path="GameApp/GameApp.vcxproj" />
+  </Folder>
+  <Folder Name="/Tests/">
+    <Project Path="NeuronCoreTests/NeuronCoreTests.vcxproj" />
+    <Project Path="NeuronClientTests/NeuronClientTests.vcxproj" />
+    <Project Path="NeuronServerTests/NeuronServerTests.vcxproj" />
+    <Project Path="CommonLogicTests/CommonLogicTests.vcxproj" />
+    <Project Path="GameLogicTests/GameLogicTests.vcxproj" />
+    <Project Path="GameAppTests/GameAppTests.vcxproj" />
+  </Folder>
+  <Project Path="VectorZero/VectorZero.vcxproj" />
+</Solution>
