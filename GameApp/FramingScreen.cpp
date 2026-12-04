@@ -33,23 +33,6 @@ constexpr double STAR_RADIUS_MILLIMETERS = 2.5;
   return {_text.begin(), _text.end()};
 }
 
-/// A round length near _meters: 1, 2 or 5 times a power of ten.
-[[nodiscard]] double RoundLength(double _meters) noexcept
-{
-  const double power = std::pow(10.0, std::floor(std::log10(_meters)));
-  const double leading = _meters / power;
-  return power * (leading >= 5.0 ? 5.0 : (leading >= 2.0 ? 2.0 : 1.0));
-}
-
-[[nodiscard]] std::wstring LengthLabel(double _meters)
-{
-  if (_meters >= CommonLogic::METERS_PER_AU * 0.5)
-  {
-    return std::format(L"{:g} AU", _meters / CommonLogic::METERS_PER_AU);
-  }
-  return std::format(L"{} km", static_cast<std::int64_t>(_meters / CommonLogic::METERS_PER_KILOMETER));
-}
-
 } // namespace
 
 FramingScreen::FramingScreen()
@@ -132,17 +115,15 @@ double FramingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _are
     draw.Text(texts[index], _ui.Body(), *placed[index], selected ? theme.text : theme.mutedText);
   }
 
-  // A scale bar a quarter of the map wide, and the time.
-  const double barMeters = RoundLength(m_framing.widthMeters / 4.0);
-  const float barPixels = m_camera.ToPixels(barMeters);
+  // A scale bar of at most a quarter of the map, and the time.
+  const ScaleBar bar = ScaleBarFor(m_framing.widthMeters);
+  const float barPixels = m_camera.ToPixels(bar.meters);
   const float barY = map.bottom - spacing * 2.0f;
   draw.Line({map.left + spacing, barY}, {map.left + spacing + barPixels, barY}, 2.0f, theme.text);
   draw.Line({map.left + spacing, barY - spacing}, {map.left + spacing, barY}, 2.0f, theme.text);
   draw.Line({map.left + spacing + barPixels, barY - spacing}, {map.left + spacing + barPixels, barY}, 2.0f, theme.text);
-  const double lightSeconds = barMeters / CommonLogic::SPEED_OF_LIGHT_METERS_PER_SECOND;
-  const std::wstring scale = std::format(L"{} · {:.3g} light-seconds", LengthLabel(barMeters), lightSeconds);
-  const float textHeight = _ui.Measure(scale, _ui.Body(), map.Width()).height;
-  draw.Text(scale, _ui.Body(), {map.left + spacing, barY - spacing - textHeight, map.right, barY - spacing}, theme.text);
+  const float textHeight = _ui.Measure(bar.label, _ui.Body(), map.Width()).height;
+  draw.Text(bar.label, _ui.Body(), {map.left + spacing, barY - spacing - textHeight, map.right, barY - spacing}, theme.text);
 
   std::wstring status = std::format(L"Since launch: {}", Widen(CommonLogic::FormatDuration(_now - CommonLogic::SimTime::Start())));
   if (m_selectedBody.has_value())
