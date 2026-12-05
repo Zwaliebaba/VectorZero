@@ -202,6 +202,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="FortnightCheck.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
@@ -214,6 +215,7 @@
     <ClCompile Include="DrillTests.cpp" />
     <ClCompile Include="EventQueueTests.cpp" />
     <ClCompile Include="FarpointTests.cpp" />
+    <ClCompile Include="FortnightCheckTests.cpp" />
     <ClCompile Include="HostedRunTests.cpp" />
     <ClCompile Include="OperationTests.cpp" />
     <ClCompile Include="NightTests.cpp" />
