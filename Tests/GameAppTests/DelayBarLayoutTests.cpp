@@ -153,7 +153,7 @@ void AssertLaidOut(const GameApp::DelayBarLayout& _layout, const std::wstring& _
   {
     for (const GameApp::DelayBarLabel& label : _layout.labels)
     {
-      Assert::IsFalse(tick.rect.has_value() && Overlap(label.rect, tick.rect->Inflated(GAP_PIXELS * 0.99f)),
+      Assert::IsFalse(tick.rect.has_value() && Overlap(label.rect, tick.rect.value_or(Rect{}).Inflated(GAP_PIXELS * 0.99f)),
                       (_what + L": a tick time touches " + label.text).c_str());
     }
   }

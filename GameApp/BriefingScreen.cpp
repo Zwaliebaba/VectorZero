@@ -1170,8 +1170,9 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
   m_cardHeight = ShowBlocks(_ui, NeuronClient::MakeId("briefing-card-page"), inside, blocks, m_cardFirst);
 
   // 9. The primary button, which says what it will send.
-  const Rect primary = {footer->footer.left, footer->footer.top, footer->footer.right, footer->footer.top + target};
-  const Rect note = {footer->footer.left, primary.bottom + spacing * 0.5f, footer->footer.right, footer->footer.bottom};
+  const Rect foot = footer.value_or(NeuronClient::FooterLayout{}).footer;
+  const Rect primary = {foot.left, foot.top, foot.right, foot.top + target};
+  const Rect note = {foot.left, primary.bottom + spacing * 0.5f, foot.right, foot.bottom};
   const std::optional<CommonLogic::Response> chosen =
     m_chosen.has_value() && *m_chosen < responses.size() ? std::optional(responses[*m_chosen]) : std::nullopt;
   CommonLogic::OrderRequest request;
