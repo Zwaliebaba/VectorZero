@@ -155,6 +155,7 @@ std::vector<TimelineItem> Arrivals(const PlaceView& _view, const StarSystem& _sy
     item.contact = true;
     item.subject = situation.contact->index;
     item.place = settlement;
+    item.region = reading.report.region;
     items.push_back(item);
   }
   return items;
@@ -238,6 +239,26 @@ std::vector<TimelineItem> ActBys(const Briefing& _briefing, const PlaceView& _vi
     }
   }
   return items;
+}
+
+void HearHere(std::span<TimelineItem> _items, const StarSystem& _system, const DeskInputs& _inputs)
+{
+  for (TimelineItem& item : _items)
+  {
+    const bool there = item.kind == TimelineKind::ActBy || (item.kind == TimelineKind::Arrival && item.contact);
+    if (!there || !item.region.has_value())
+    {
+      continue;
+    }
+    const auto region = std::ranges::find(_inputs.regions, *item.region, &DeskRegion::region);
+    if (region == _inputs.regions.end())
+    {
+      continue;
+    }
+    // Standing orders that act on no settlement act at the governor.
+    const SeatLink link{_inputs.seat, region->governor, _inputs.delayScaleHundredths};
+    item.heardHere = link.Heard(_system, item.place.value_or(region->governor), item.at);
+  }
 }
 
 std::vector<TimelineItem> ReadTimeline(const PlaceView& _view, const StarSystem& _system, const Briefing& _briefing, SimTime _now)

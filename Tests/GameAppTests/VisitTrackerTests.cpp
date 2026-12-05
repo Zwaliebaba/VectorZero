@@ -155,6 +155,24 @@ public:
     AssertAt(At(60), Held(visits.Asking()).start);
   }
 
+  // "Since {last visit}" is the start of the last visit to end (Interface.md 5.2): during the
+  // second visit, the first's start; after it, the second's; none in a new run.
+  TEST_METHOD(TheLastVisitsStartIsKeptUntilANewRun)
+  {
+    VisitTracker visits;
+    Assert::IsFalse(visits.LastStart().has_value());
+    visits.Attend(At(0));
+    Assert::IsFalse(visits.LastStart().has_value(), L"the visit in progress is not the last");
+    visits.Leave(At(4));
+    visits.Attend(At(60));
+    AssertAt(At(0), Held(visits.LastStart()));
+    visits.Leave(At(70));
+    visits.Tick(At(70 + AWAY_MINUTES));
+    AssertAt(At(60), Held(visits.LastStart()));
+    visits.ForgetLast();
+    Assert::IsFalse(visits.LastStart().has_value());
+  }
+
   TEST_METHOD(IdleEndsTheVisitAtItsLastInput)
   {
     VisitTracker visits;

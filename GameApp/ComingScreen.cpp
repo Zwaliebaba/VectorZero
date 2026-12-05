@@ -256,7 +256,7 @@ std::optional<CommonLogic::TimelineItem> ComingScreen::Show(NeuronClient::Ui& _u
     return std::nullopt;
   }
 
-  const std::vector<TimelineItem> timeline = CommonLogic::ReadTimeline(*_feed.view, *_feed.system, ReadSeatBriefing(_feed), _feed.now);
+  const std::vector<TimelineItem> timeline = ReadSeatTimeline(_feed);
   const std::vector<ComingRow> rows = ComingRows(_feed, timeline);
   const CommonLogic::SimDuration startSinceMonday = SimDuration::Hours(RUN_START_HOUR);
   float top = _area.top;

@@ -295,6 +295,26 @@ std::optional<std::size_t> TimelineStrip::Show(NeuronClient::Ui& _ui, const Neur
   const float laneY = strip.top + target * 0.5f;
   const float radius = target * MARK_RADIUS_TARGETS;
   const std::vector<StripCluster> clusters = ClusterMoments(placed, _items, width, target);
+
+  // A moment "there" has a tail down to its "heard here" tick on the axis (Interface.md 7), drawn
+  // first so that the marks cover it. Past the strip's end it runs to the edge, with no tick.
+  for (const StripCluster& cluster : clusters)
+  {
+    const TimelineItem& item = _items[placed[cluster.placements.front()].item];
+    if (cluster.placements.size() != 1 || !item.heardHere.has_value() || *item.heardHere < item.at)
+    {
+      continue;
+    }
+    const double heard = CommonLogic::FractionOnStrip(*item.heardHere, _now, _length);
+    const float from = strip.left + std::clamp(cluster.xPixels, radius, width - radius);
+    const float to = xOf(std::min(heard, 1.0));
+    draw.Line({from, laneY}, {to, strip.bottom}, OUTLINE_PIXELS * 0.5f, theme.mutedText);
+    if (heard <= 1.0)
+    {
+      draw.Line({to, strip.bottom}, {to, strip.bottom - spacing}, OUTLINE_PIXELS, KindColor(theme, item));
+    }
+  }
+
   for (std::size_t index = 0; index < clusters.size(); ++index)
   {
     const StripCluster& cluster = clusters[index];

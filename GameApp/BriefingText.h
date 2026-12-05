@@ -71,7 +71,13 @@ struct CardText
 /// The light from the seat to _region's governor, as a duration: "2 min", "4 h 59 min".
 [[nodiscard]] std::wstring LightTo(const SeatFeed& _feed, const CommonLogic::BriefRegion& _region);
 
-/// Where the seat is, in the top bar's words: "at Halla", "on the way to Vesper Works".
+/// Where the seat is, in the delay bar's words: "at Halla", "on the way to Vesper Works".
 [[nodiscard]] std::wstring WhereText(const SeatFeed& _feed);
+/// Where the seat is, in the top bar's words (5.1): "aboard the court ship" when the seat rides
+/// with a force, and WhereText otherwise.
+[[nodiscard]] std::wstring AboardText(const SeatFeed& _feed);
+/// Where the seat is, in the top bar popover's words (5.1): "aboard the court ship, bound for
+/// Vesper Works, arriving Tue 07:00", "aboard the court ship at Halla", or WhereText.
+[[nodiscard]] std::wstring SeatPlaceText(const SeatFeed& _feed);
 
 } // namespace GameApp

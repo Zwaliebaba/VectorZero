@@ -229,6 +229,39 @@ std::wstring WhereText(const SeatFeed& _feed)
   return std::format(L"at {}", BodyName(*_feed.system, at));
 }
 
+namespace
+{
+
+/// The force the seat rides with, if the brief names one.
+[[nodiscard]] const CommonLogic::BriefForce* SeatForce(const SeatFeed& _feed) noexcept
+{
+  const std::optional<CommonLogic::ForceId> aboard = _feed.brief->aboard;
+  return aboard.has_value() ? FindForce(*_feed.brief, *aboard) : nullptr;
+}
+
+} // namespace
+
+std::wstring AboardText(const SeatFeed& _feed)
+{
+  const CommonLogic::BriefForce* force = SeatForce(_feed);
+  return force != nullptr ? std::format(L"aboard {}", Widen(force->name)) : WhereText(_feed);
+}
+
+std::wstring SeatPlaceText(const SeatFeed& _feed)
+{
+  const CommonLogic::BriefForce* force = SeatForce(_feed);
+  if (force == nullptr)
+  {
+    return WhereText(_feed);
+  }
+  if (_feed.location.flight.has_value() && _feed.now < _feed.location.flight->arrival)
+  {
+    return std::format(L"aboard {}, bound for {}, arriving {}", Widen(force->name), BodyName(*_feed.system, _feed.location.flight->to),
+                       ClockText(_feed.location.flight->arrival, _feed.now));
+  }
+  return std::format(L"aboard {} {}", Widen(force->name), WhereText(_feed));
+}
+
 CardText CardTextOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed)
 {
   CardText text;
@@ -482,7 +515,8 @@ Headline HeadlineOf(const CommonLogic::Briefing& _briefing, const SeatFeed& _fee
     headline.line = L"Nothing needs you.";
     if (const CommonLogic::BriefingCard* handled = first(CommonLogic::BriefingGroup::HandledForYou); handled != nullptr)
     {
-      headline.line += std::format(L" Lately: {}.", CardTextOf(*handled, _feed).title);
+      const std::wstring since = _feed.lastVisit.has_value() ? L"Since " + ClockText(*_feed.lastVisit, _feed.now) : L"Lately";
+      headline.line += std::format(L" {}: {}.", since, CardTextOf(*handled, _feed).title);
     }
     return headline;
   }

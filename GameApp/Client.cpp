@@ -325,6 +325,7 @@ void Client::ShowDeveloperControls()
     {
       m_devStatus = L"A new run began.";
       m_lastVisitEnd.reset();
+      m_visits.ForgetLast();
     }
     else
     {
@@ -362,6 +363,10 @@ std::optional<double> Client::ShowSeat()
   SeatFeed feed = m_runHost.seat();
   feed.system = &m_arden;
   feed.now = m_clock.Now();
+  if (const std::optional<Moment>& last = m_visits.LastStart(); last.has_value() && last->sim <= feed.now)
+  {
+    feed.lastVisit = last->sim;
+  }
   const SeatScreensResult result = m_seat.Show(m_ui, feed, m_runHost.orders, m_dev.Enabled(), m_window.IsFullScreen());
   m_counts.entriesShown += result.entriesShown;
   m_counts.actionsTaken += result.actionsTaken;

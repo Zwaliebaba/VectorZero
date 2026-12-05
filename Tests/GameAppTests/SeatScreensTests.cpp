@@ -9,6 +9,7 @@
 #include "DevControls.h"
 #include "DevScreen.h"
 #include "DrawList.h"
+#include "Flight.h"
 #include "Glossary.h"
 #include "Hints.h"
 #include "Ids.h"
@@ -48,7 +49,9 @@
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <memory>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -347,6 +350,22 @@ public:
     return TapWhere([_text](const std::wstring& _drawn) { return _drawn == _text; });
   }
 
+  /// A tap on the last thing drawn with exactly _text in the last frame.
+  [[nodiscard]] InputEvent TapLast(std::wstring_view _text) const
+  {
+    for (const NeuronClient::TextItem& item : std::views::reverse(m_draw.Texts()))
+    {
+      if (item.text == _text)
+      {
+        InputEvent event;
+        event.kind = NeuronClient::InputKind::Tap;
+        event.position = {(item.bounds.left + item.bounds.right) * 0.5f, (item.bounds.top + item.bounds.bottom) * 0.5f};
+        return event;
+      }
+    }
+    throw std::logic_error("Nothing with that text was drawn.");
+  }
+
   /// A tap on what was drawn starting with _text: a line of a list.
   [[nodiscard]] InputEvent TapLine(std::wstring_view _text) const
   {
@@ -453,10 +472,13 @@ constexpr CommonLogic::ForceId VESPER_GUARD{2};
 /// Works. GameAppTests cannot run the fortnight itself, which is the server's (ADR-001); the seat
 /// here is docked at Vesper Cut, seconds from Vesper's governor, where the owner's was aboard the
 /// court ship two minutes away, so its change-by is the model's for this seat and not 09:48.
+///
+/// With a _later, both act-bys are that much later: with twelve hours, the raid gave more than six
+/// hours' warning and needs the player, and its two orders are sent and kept.
 class MomentBench
 {
 public:
-  MomentBench()
+  explicit MomentBench(SimDuration _later = SimDuration::Milliseconds(0))
     : m_arden(CommonLogic::MakeArden()),
       m_halla(Body(m_arden, "Halla")),
       m_works(Body(m_arden, "Vesper Works")),
@@ -494,8 +516,8 @@ public:
       raised.payload = Cl::SituationReport{VESPER, inbound};
       m_view.Receive(raised, Monday(7, 1));
     };
-    raise(m_works, Monday(9, 50));
-    raise(m_cut, Monday(10, 17));
+    raise(m_works, Monday(9, 50) + _later);
+    raise(m_cut, Monday(10, 17) + _later);
 
     Cl::ForceReport guard;
     guard.force = VESPER_GUARD;
@@ -542,7 +564,25 @@ public:
       return CommonLogic::SeatLink{{m_cut, std::nullopt}, region->governor, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS}.Answer(m_arden,
                                                                                                                               m_now);
     };
+    orders.submit = [sent = m_sent](const CommonLogic::OrderRequest& _request) -> std::optional<std::uint64_t>
+    {
+      sent->push_back(_request);
+      return sent->size();
+    };
     return orders;
+  }
+
+  [[nodiscard]] std::span<const CommonLogic::OrderRequest> Sent() const noexcept
+  {
+    return *m_sent;
+  }
+  [[nodiscard]] BodyId Works() const noexcept
+  {
+    return m_works;
+  }
+  [[nodiscard]] BodyId Cut() const noexcept
+  {
+    return m_cut;
   }
 
 private:
@@ -553,7 +593,37 @@ private:
   SimTime m_now;
   CommonLogic::PlaceView m_view;
   CommonLogic::SeatBrief m_brief;
+  std::shared_ptr<std::vector<CommonLogic::OrderRequest>> m_sent = std::make_shared<std::vector<CommonLogic::OrderRequest>>();
 };
+
+constexpr CommonLogic::ForceId WATCHED{5};
+
+/// Adds to _bench's view a threat to Brask whose contact could have arrived and whose siege nobody
+/// has heard begin (the owner's decision of 5 December 2026): contact 5 seen at Brask, coasting, at
+/// Tuesday 05:05, and Home's report that Brask is threatened by it, with no act-by. Word of a siege
+/// begun at 05:05 would have reached Halla long before 07:05, so the threat is watched.
+void HearAWatchedThreat(SeatBench& _bench, const CommonLogic::StarSystem& _system)
+{
+  namespace Cl = CommonLogic;
+  const BodyId brask = Body(_system, "Brask");
+  const SimTime seen = _bench.Now() - SimDuration::Hours(2);
+  Cl::TrackReport track;
+  track.contact = WATCHED;
+  track.sensor = Cl::SensorId{2};
+  track.inView = true;
+  track.lightLeft = seen;
+  track.positionMeters = _system.BodyPositionAt(brask, seen.InSeconds());
+  _bench.View().Receive(track, seen + SimDuration::Minutes(1));
+
+  Cl::Situation threatened;
+  threatened.id = 7;
+  threatened.about = {Cl::SituationKind::SettlementThreatened, brask.index};
+  threatened.contact = WATCHED;
+  threatened.opened = seen;
+  Cl::Message raised;
+  raised.payload = Cl::SituationReport{HOME, threatened};
+  _bench.View().Receive(raised, seen + SimDuration::Minutes(1));
+}
 
 [[nodiscard]] bool Overlap(const NeuronClient::Rect& _a, const NeuronClient::Rect& _b)
 {
@@ -720,6 +790,86 @@ public:
     // It is in motion now, with its moments.
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"Ration sent to Home");
+  }
+
+  // A threat whose siege nobody has heard begin is a card of Handled for you that says it is
+  // watched (the owner's decision of 5 December 2026), opened from the Briefing like any other.
+  TEST_METHOD(AThreatWithNoSiegeHeardIsAWatchedCardOnTheBriefing)
+  {
+    SeatBench bench;
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    HearAWatchedThreat(bench, arden);
+    const GameApp::SeatFeed feed = bench.Feed();
+    const CommonLogic::Briefing briefing = GameApp::ReadSeatBriefing(feed);
+    const auto watched = std::ranges::find(briefing.cards, CommonLogic::RegionReportKind::NoSiegeHeard, &CommonLogic::BriefingCard::report);
+    Assert::IsTrue(watched != briefing.cards.end() && watched->group == CommonLogic::BriefingGroup::HandledForYou);
+    const GameApp::CardText text = GameApp::CardTextOf(*watched, feed);
+    Assert::AreEqual(L"Watch: no siege heard. Standing orders hold until one is.", text.body.c_str());
+
+    for (const NeuronClient::Size viewport : {PHONE, TABLET, DESKTOP})
+    {
+      Harness harness(viewport);
+      static_cast<void>(harness.Frame(feed, bench.Orders()));
+      harness.PageUntil(feed, bench.Orders(), [&harness, &text] { return harness.Shows(text.title); });
+      AssertShows(harness, text.title);
+      static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.TapLine(text.title)}));
+      static_cast<void>(harness.Frame(feed, bench.Orders()));
+      Assert::IsTrue(harness.Screens().Briefing().CardOpen());
+      AssertShows(harness, L"Watch: no siege heard. Standing orders hold until one is.");
+    }
+  }
+
+  // A raid that needs you sends one order per place, and says so (Interface.md 5.4, the owner's
+  // decision of 5 December 2026): "Sends 2 orders, one each for Vesper Works and Vesper Cut. All
+  // arrive at Vesper at …". "Different answer for one place…" gives one place its own answer, and
+  // that place's order carries it.
+  TEST_METHOD(ARaidSendsOneOrderPerPlaceAndOnePlaceCanDiffer)
+  {
+    const MomentBench bench(SimDuration::Hours(12));
+    const GameApp::SeatFeed feed = bench.Feed();
+    const CommonLogic::Briefing briefing = GameApp::ReadSeatBriefing(feed);
+    const auto raid = std::ranges::find(briefing.cards, CommonLogic::CardKind::Raid, &CommonLogic::BriefingCard::kind);
+    Assert::IsTrue(raid != briefing.cards.end() && raid->group == CommonLogic::BriefingGroup::NeedsYou && raid->situations.size() == 2);
+    CommonLogic::OrderRequest draft;
+    draft.recipient = VESPER;
+    const std::optional<CommonLogic::OrderMoments> moments = bench.Orders().Draft(draft);
+    Assert::IsTrue(moments.has_value());
+    const SimTime lands = moments.has_value() ? moments->lands : SimTime{};
+
+    Harness harness(TABLET);
+    static_cast<void>(harness.Frame(feed, bench.Orders()));
+    static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.TapLine(L"Unknown ships heading for Vesper")}));
+    static_cast<void>(harness.Frame(feed, bench.Orders()));
+    AssertShows(harness, L"Choose an answer");
+    static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.Tap(L"Raise the alert")}));
+    static_cast<void>(harness.Frame(feed, bench.Orders()));
+    AssertShows(harness, L"Sends 2 orders, one each for Vesper Works and Vesper Cut. All arrive at Vesper at " +
+                           GameApp::ClockText(lands, feed.now) + L".");
+
+    harness.PageUntil(feed, bench.Orders(), [&harness] { return harness.Shows(L"Different answer for one place…"); });
+    static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.Tap(L"Different answer for one place…")}));
+    static_cast<void>(harness.Frame(feed, bench.Orders()));
+    harness.PageUntil(feed, bench.Orders(), [&harness] { return harness.Shows(L"Vesper Cut (as above)"); });
+    AssertShows(harness, L"Vesper Cut (as above)");
+    static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.TapLast(L"Scout them")}));
+    static_cast<void>(harness.Frame(feed, bench.Orders()));
+    Assert::IsFalse(harness.Shows(L"Vesper Cut (as above)"));
+    AssertShows(harness, L"Vesper Works (as above)");
+
+    static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.Tap(L"Send: Raise the alert")}));
+    Assert::AreEqual(std::size_t{2}, bench.Sent().size());
+    const auto sentFor = [&bench](BodyId _place)
+    {
+      return std::ranges::find_if(bench.Sent(),
+                                  [_place](const CommonLogic::OrderRequest& _order) { return _order.premise.subject == _place.index; });
+    };
+    const auto works = sentFor(bench.Works());
+    const auto cut = sentFor(bench.Cut());
+    Assert::IsTrue(works != bench.Sent().end() && cut != bench.Sent().end());
+    Assert::IsTrue(works->kind == CommonLogic::OrderKind::Answer && works->recipient == VESPER &&
+                   works->response == CommonLogic::Response::StandTo);
+    Assert::IsTrue(cut->kind == CommonLogic::OrderKind::Answer && cut->recipient == VESPER &&
+                   cut->response == CommonLogic::Response::Shadow);
   }
 
   // "A doctrine change for the Pale shows 'in force there 12:05, confirmed here 17:05'" (S4.8).
@@ -1165,6 +1315,57 @@ public:
 
     ledger.rows[0].mark = CommonLogic::LedgerMark::NotYetHeard;
     Assert::AreEqual(L"too late", GameApp::LedgerText(ledger, now, L"Brask")[1].mark.c_str());
+  }
+
+  // The top bar names the ship the seat rides with (Interface.md 5.1): "aboard the court ship", and
+  // in its popover where the ship is bound and when it arrives, or where it is docked. A seat that
+  // rides with no force is where it is, as the delay bar says it.
+  TEST_METHOD(TheTopBarSaysWhichShipTheSeatRides)
+  {
+    const SeatBench bench;
+    GameApp::SeatFeed feed = bench.Feed();
+    Assert::AreEqual(L"at Halla", GameApp::AboardText(feed).c_str());
+    Assert::AreEqual(L"at Halla", GameApp::SeatPlaceText(feed).c_str());
+
+    CommonLogic::SeatBrief brief = bench.Brief();
+    constexpr CommonLogic::ForceId COURT_SHIP{4};
+    brief.forces.push_back({COURT_SHIP, PlaceId{9}, "the court ship"});
+    brief.aboard = COURT_SHIP;
+    feed.brief = &brief;
+    Assert::AreEqual(L"aboard the court ship", GameApp::AboardText(feed).c_str());
+    Assert::AreEqual(L"aboard the court ship at Halla", GameApp::SeatPlaceText(feed).c_str());
+
+    CommonLogic::Flight flight;
+    flight.from = feed.location.body;
+    flight.to = Body(*feed.system, "Vesper Works");
+    flight.departure = Tuesday(7, 0);
+    flight.arrival = Tuesday(31, 0);
+    feed.location.flight = flight;
+    Assert::AreEqual(L"aboard the court ship", GameApp::AboardText(feed).c_str());
+    Assert::AreEqual(L"aboard the court ship, bound for Vesper Works, arriving Wed 07:00", GameApp::SeatPlaceText(feed).c_str());
+    Assert::AreEqual(L"on the way to Vesper Works, arriving Wed 07:00", GameApp::WhereText(feed).c_str());
+  }
+
+  // All quiet with something due, and something handled (Interface.md 5.2, rule 6): "Since {last
+  // visit}: …", the start of the last visit from VisitTracker; before any visit has ended, "Lately".
+  TEST_METHOD(AllQuietSaysWhatWasHandledSinceTheLastVisit)
+  {
+    const SeatBench bench;
+    GameApp::SeatFeed feed = bench.Feed();
+    CommonLogic::Briefing briefing = GameApp::ReadSeatBriefing(feed);
+    std::erase_if(briefing.cards, [](const CommonLogic::BriefingCard& _card)
+                  { return _card.group != CommonLogic::BriefingGroup::HandledForYou || _card.overdue; });
+    Assert::IsFalse(briefing.cards.empty(), L"the Farpoint example has something handled for you");
+    briefing.nextNews = Tuesday(12, 5);
+    const std::wstring handled = GameApp::CardTextOf(briefing.cards.front(), feed).title;
+
+    GameApp::Headline headline = GameApp::HeadlineOf(briefing, feed, 0);
+    Assert::AreEqual(L"All quiet. Next news at 12:05.", headline.title.c_str());
+    Assert::AreEqual((L"Nothing needs you. Lately: " + handled + L".").c_str(), headline.line.c_str());
+
+    feed.lastVisit = Tuesday(-2, 40);
+    headline = GameApp::HeadlineOf(briefing, feed, 0);
+    Assert::AreEqual((L"Nothing needs you. Since Mon 22:40: " + handled + L".").c_str(), headline.line.c_str());
   }
 
   TEST_METHOD(TimesLeaveOutTheDayOnlyOnTheSameDay)
