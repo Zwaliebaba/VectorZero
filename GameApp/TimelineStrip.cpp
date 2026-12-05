@@ -48,10 +48,35 @@ using CommonLogic::TimelineKind;
   return _item.estimated ? L" (estimated)" : L"";
 }
 
+/// The colour of a kind's mark (Interface.md 7): amber for what asks for the player and for a
+/// contact, the accent for an arrival of the player's own, teal for standing orders, violet for an
+/// order under way, and the text colour for a report or a completion.
+[[nodiscard]] NeuronClient::Color KindColor(const NeuronClient::Theme& _theme, const TimelineItem& _item) noexcept
+{
+  switch (_item.kind)
+  {
+  case TimelineKind::Arrival:
+    return _item.contact ? _theme.needs : _theme.accent;
+  case TimelineKind::ActBy:
+    return _theme.standing;
+  case TimelineKind::OrderInFlight:
+    return _theme.motion;
+  case TimelineKind::DecideBy:
+  case TimelineKind::ChangeBy:
+    return _theme.needs;
+  case TimelineKind::ReportDue:
+    return _item.overdue ? _theme.warning : _theme.text;
+  case TimelineKind::Completion:
+    break;
+  }
+  return _theme.text;
+}
+
 // Sizes, as fractions of a touch target.
 constexpr float MARK_RADIUS_TARGETS = 0.2f;
 constexpr float BAR_MARK_RADIUS_TARGETS = 0.12f;
 constexpr float OUTLINE_PIXELS = 2.0f;
+constexpr float GLYPH_RADII = 1.2f; // the shape inside a mark, as a width in the mark's radii
 
 // The widget ids of a strip: its chooser, then its marks and its bars, each by its index.
 constexpr std::uint64_t CHOOSER_ID = 1;
@@ -133,6 +158,39 @@ std::vector<StripCluster> ClusterMoments(std::span<const StripPlacement> _placed
   return clusters;
 }
 
+NeuronClient::Glyph KindGlyph(const TimelineItem& _item) noexcept
+{
+  switch (_item.kind)
+  {
+  case TimelineKind::Arrival:
+    return NeuronClient::Glyph::Arrow;
+  case TimelineKind::Completion:
+    return NeuronClient::Glyph::Square;
+  case TimelineKind::ActBy:
+    return NeuronClient::Glyph::Shield;
+  case TimelineKind::OrderInFlight:
+    return NeuronClient::Glyph::Arrow;
+  case TimelineKind::ReportDue:
+    return _item.overdue ? NeuronClient::Glyph::Triangle : NeuronClient::Glyph::Disc;
+  case TimelineKind::DecideBy:
+  case TimelineKind::ChangeBy:
+    return NeuronClient::Glyph::Diamond;
+  }
+  return NeuronClient::Glyph::Disc;
+}
+
+float TimelineStrip::HeightFor(const NeuronClient::Ui& _ui, std::span<const TimelineItem> _items, SimTime _now, SimDuration _length)
+{
+  const float spacing = _ui.SpacingPixels();
+  const float target = _ui.TargetPixels();
+  const std::vector<StripPlacement> placed = CommonLogic::PlaceOnStrip(_items, _now, _length);
+  const auto bars = std::ranges::count_if(placed, [&](const StripPlacement& _placement)
+                                          { return !_placement.pinned && _items[_placement.item].from.has_value(); });
+  const float axisHeight = _ui.Measure(L"00:00", _ui.Body(), target * 4.0f).height + spacing;
+  // The lane of moments, then each bar's row, as Show lays them out, with a pixel to spare.
+  return target + spacing * 0.5f + static_cast<float>(bars) * (target + spacing * 0.5f) + axisHeight + 1.0f;
+}
+
 std::wstring NoWordSinceText(SimTime _noWordSince, SimDuration _startSinceMonday)
 {
   return L"no word since " + HoursAndMinutes(_noWordSince, _startSinceMonday);
@@ -170,6 +228,10 @@ std::wstring ItemText(const TimelineItem& _item, SimDuration _startSinceMonday)
                          NoWordSinceText(_item.noWordSince.value_or(_item.at), _startSinceMonday));
     }
     return std::format(L"Report of order {} due {}", _item.subject, at);
+  case TimelineKind::DecideBy:
+    return std::format(L"Decide by {}{}", at, Estimated(_item));
+  case TimelineKind::ChangeBy:
+    return std::format(L"Change by {}{}", at, Estimated(_item));
   }
   return at;
 }
@@ -240,8 +302,9 @@ std::optional<std::size_t> TimelineStrip::Show(NeuronClient::Ui& _ui, const Neur
     const TimelineItem& item = _items[placement.item];
     const bool single = cluster.placements.size() == 1;
     const bool hollow = single && item.estimated;
+    const NeuronClient::Color color = single ? KindColor(theme, item) : theme.accent;
     const NeuronClient::Point center = {strip.left + std::clamp(cluster.xPixels, radius, width - radius), laneY};
-    if (_ui.Mark(NeuronClient::MakeId(_name, MARK_IDS + index), center, radius, hollow ? theme.background : theme.accent))
+    if (_ui.Mark(NeuronClient::MakeId(_name, MARK_IDS + index), center, radius, hollow ? theme.background : color))
     {
       if (single)
       {
@@ -258,7 +321,14 @@ std::optional<std::size_t> TimelineStrip::Show(NeuronClient::Ui& _ui, const Neur
     }
     if (hollow)
     {
-      draw.StrokeCircle(center, radius, OUTLINE_PIXELS, theme.accent);
+      draw.StrokeCircle(center, radius, OUTLINE_PIXELS, color);
+    }
+    if (single)
+    {
+      // The kind's shape inside the mark, so that colour is never alone (D49).
+      const float glyph = radius * GLYPH_RADII;
+      _ui.DrawGlyph(KindGlyph(item), {center.x - glyph * 0.5f, center.y - glyph * 0.5f, center.x + glyph * 0.5f, center.y + glyph * 0.5f},
+                    hollow ? color : theme.background);
     }
     NeuronClient::TextStyle label = _ui.Body();
     const NeuronClient::Rect beside = {center.x + radius + spacing * 0.5f, strip.top, strip.right, strip.top + target};
@@ -299,7 +369,7 @@ std::optional<std::size_t> TimelineStrip::Show(NeuronClient::Ui& _ui, const Neur
     if (!item.marks.empty() && item.marks.front().at > _now)
     {
       const float lands = xOf(std::min(1.0, CommonLogic::FractionOnStrip(item.marks.front().at, _now, _length)));
-      draw.Line({left, barY}, {lands, barY}, target * 0.25f, theme.accent);
+      draw.Line({left, barY}, {lands, barY}, target * 0.25f, theme.motion);
     }
     const float markRadius = target * BAR_MARK_RADIUS_TARGETS;
     for (const CommonLogic::TimelineMark& mark : item.marks)

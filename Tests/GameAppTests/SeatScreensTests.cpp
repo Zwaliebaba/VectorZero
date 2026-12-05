@@ -2,10 +2,10 @@
 
 #include "Arden.h"
 #include "Catalogue.h"
+#include "ComingScreen.h"
 #include "DevControls.h"
 #include "DevScreen.h"
 #include "DrawList.h"
-#include "ExpectedScreen.h"
 #include "Ids.h"
 #include "Message.h"
 #include "OperationPlan.h"
@@ -25,6 +25,7 @@
 #include "SimTime.h"
 #include "Situation.h"
 #include "StarSystem.h"
+#include "Timeline.h"
 #include "Tuning.h"
 #include "Ui.h"
 #include "Units.h"
@@ -511,9 +512,17 @@ public:
     // It is in motion on the desk, and expected.
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"In motion · The Home Squadron: Strike");
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Expected")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"What's coming")}));
     Assert::AreEqual(std::size_t{2}, harness.Screens().Tab());
-    AssertShows(harness, L"Today · 16:05 · Word that the Home Squadron arrives");
+    // What's coming lists it under today, at its time; past the first page, "Later" turns to it.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    if (!harness.Shows(L"Word that the Home Squadron arrives"))
+    {
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Later")}));
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    }
+    AssertShows(harness, L"Word that the Home Squadron arrives");
+    AssertShows(harness, L"16:05");
 
     // Later, its report is overdue.
     bench.SetNow(Tuesday(18, 0));
@@ -625,8 +634,9 @@ public:
     Assert::IsTrue(developer.Frame(bench.Feed(), bench.Orders(), {developer.Tap(L"Developer")}).openDeveloper);
   }
 
-  // The expected screen groups what is due by day: today, tomorrow, this week and later.
-  TEST_METHOD(WhatIsExpectedIsGroupedByDay)
+  // What's coming (Interface.md 7) lists what is expected under day headings: today, tomorrow, a
+  // weekday this week, and a weekday next week.
+  TEST_METHOD(WhatsComingIsGroupedByDay)
   {
     SeatBench bench;
     CommonLogic::Order order;
@@ -641,12 +651,78 @@ public:
       order, {bench.Now(), bench.Now(), bench.Now(), bench.Now(), false},
       {mark(CommonLogic::OperationMoment::Leaves, SimDuration::Hours(1)), mark(CommonLogic::OperationMoment::Arrives, SimDuration::Days(1)),
        mark(CommonLogic::OperationMoment::Acts, SimDuration::Days(3)), mark(CommonLogic::OperationMoment::Returns, SimDuration::Days(9))});
-    const std::vector<std::wstring> rows = GameApp::ExpectedScreen::Rows(bench.Feed());
-    Assert::AreEqual(std::size_t{4}, rows.size());
-    Assert::IsTrue(rows[0].starts_with(L"Today · 08:05 · Word that the Home Squadron leaves"));
-    Assert::IsTrue(rows[1].starts_with(L"Tomorrow · Wed 07:05 · "));
-    Assert::IsTrue(rows[2].starts_with(L"This week · Fri 07:05 · "));
-    Assert::IsTrue(rows[3].starts_with(L"Later · "));
+    const GameApp::SeatFeed feed = bench.Feed();
+    const std::vector<CommonLogic::TimelineItem> timeline =
+      CommonLogic::ReadTimeline(*feed.view, *feed.system, GameApp::ReadSeatBriefing(feed), feed.now);
+    std::vector<GameApp::ComingRow> words;
+    for (const GameApp::ComingRow& row : GameApp::ComingRows(feed, timeline))
+    {
+      if (row.text.starts_with(L"Word that"))
+      {
+        words.push_back(row);
+      }
+    }
+    Assert::AreEqual(std::size_t{4}, words.size());
+    Assert::IsTrue(words[0].text.starts_with(L"Word that the Home Squadron leaves"));
+    Assert::AreEqual(std::wstring(L"Today"), GameApp::DayHeading(words[0], feed.now));
+    Assert::AreEqual(std::wstring(L"Tomorrow"), GameApp::DayHeading(words[1], feed.now));
+    Assert::AreEqual(std::wstring(L"Friday"), GameApp::DayHeading(words[2], feed.now));
+    Assert::AreEqual(std::wstring(L"Thursday next week"), GameApp::DayHeading(words[3], feed.now));
+    Assert::IsTrue(std::ranges::is_sorted(words, {}, &GameApp::ComingRow::at));
+
+    // The operation's end is due to happen, and is listed too, with the shape of a completion.
+    const std::vector<GameApp::ComingRow> rows = GameApp::ComingRows(feed, timeline);
+    Assert::IsTrue(std::ranges::any_of(
+      rows, [](const GameApp::ComingRow& _row)
+      { return _row.shape == NeuronClient::Glyph::Square && _row.text.find(L"operation ends") != std::wstring::npos; }));
+  }
+
+  // An overdue report stays at the top, with when it was due and the last word of its order.
+  TEST_METHOD(AnOverdueReportStaysAtTheTopOfWhatsComing)
+  {
+    SeatBench bench;
+    CommonLogic::Order order;
+    order.id = 1;
+    order.kind = CommonLogic::OrderKind::Operation;
+    order.recipient = HOME_SQUADRON_COMMAND;
+    order.sent = bench.Now() - SimDuration::Hours(10);
+    order.operation.target = BodyId{0};
+    bench.View().Record(order, {order.sent, order.sent, order.sent, order.sent, false},
+                        {CommonLogic::Expectation{CommonLogic::OperationMoment::Leaves, bench.Now() - SimDuration::Hours(3),
+                                                  bench.Now() - SimDuration::Hours(2), std::nullopt, false},
+                         CommonLogic::Expectation{CommonLogic::OperationMoment::Arrives, bench.Now() + SimDuration::Hours(1),
+                                                  bench.Now() + SimDuration::Hours(1), std::nullopt, false}});
+    const GameApp::SeatFeed feed = bench.Feed();
+    const std::vector<GameApp::ComingRow> rows = GameApp::ComingRows(feed, {});
+    Assert::AreEqual(std::size_t{2}, rows.size());
+    Assert::IsTrue(rows[0].overdue && rows[0].shape == NeuronClient::Glyph::Triangle);
+    Assert::AreEqual(std::wstring(L"Overdue"), GameApp::DayHeading(rows[0], feed.now));
+    Assert::IsTrue(rows[0].text.find(L"It was due") != std::wstring::npos && rows[0].text.find(L"last word") != std::wstring::npos);
+    Assert::IsFalse(rows[1].overdue);
+  }
+
+  // The strips of S5.3 stand on What's coming, both from two panes up, one at a time on a phone; and
+  // on no other screen.
+  TEST_METHOD(TheStripsStandOnWhatsComingOnly)
+  {
+    SeatBench bench;
+    for (const NeuronClient::Size viewport : {TABLET, DESKTOP})
+    {
+      Harness harness(viewport);
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+      Assert::IsFalse(harness.Shows(L"Next 24 hours"), L"not on the desk");
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 3)}));
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+      AssertShows(harness, L"Next 24 hours");
+      AssertShows(harness, L"Next 14 days");
+    }
+
+    Harness phone(PHONE);
+    static_cast<void>(phone.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 3)}));
+    static_cast<void>(phone.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(phone, L"24 h");
+    AssertShows(phone, L"14 days");
+    Assert::IsFalse(phone.Shows(L"Next 24 hours"));
   }
 };
 
@@ -779,7 +855,8 @@ public:
     Assert::AreEqual(std::uint32_t{3}, record.entriesShown);
     Assert::AreEqual(std::uint32_t{2}, record.actionsTaken);
     Assert::AreEqual(std::uint32_t{1}, record.expectedReportsLanded);
-    Assert::IsTrue(record.expectedOpenedWithNothingToDecide && !record.timelineOpenedWithNothingToDecide);
+    // What's coming holds both the expected list and the timeline (S4.16).
+    Assert::IsTrue(record.expectedOpenedWithNothingToDecide && record.timelineOpenedWithNothingToDecide);
     Assert::IsTrue(record.wantedThisVisit == std::optional<bool>{true} && !record.wantsNextVisit.has_value());
     Assert::IsFalse(record.counts);
     Assert::AreEqual(500, record.delayScaleHundredths);

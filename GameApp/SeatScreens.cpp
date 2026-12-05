@@ -23,7 +23,7 @@ namespace GameApp
 namespace
 {
 
-constexpr std::array<std::wstring_view, 3> TAB_NAMES = {L"Desk", L"Regions", L"Expected"};
+constexpr std::array<std::wstring_view, 3> TAB_NAMES = {L"Desk", L"Regions", L"What's coming"};
 constexpr std::size_t EXPECTED_TAB = 2;
 /// The key that goes to the map and back, after the tabs' 1 to 3.
 constexpr std::uint8_t MAP_KEY_DIGIT = 4;
@@ -195,7 +195,7 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
     break;
   }
   default:
-    m_expected.Show(_ui, _content, _feed);
+    m_coming.Show(_ui, _content, _feed);
     break;
   }
 }

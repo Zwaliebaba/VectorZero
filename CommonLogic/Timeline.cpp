@@ -2,10 +2,12 @@
 
 #include "Timeline.h"
 
+#include "Briefing.h"
 #include "Desk.h"
 #include "Flight.h"
 #include "Ledger.h"
 #include "Order.h"
+#include "Situation.h"
 #include "Track.h"
 
 #include <algorithm>
@@ -13,7 +15,6 @@
 #include <cstdint>
 #include <optional>
 #include <span>
-#include <variant>
 #include <vector>
 
 namespace CommonLogic
@@ -130,6 +131,7 @@ std::vector<TimelineItem> Arrivals(const PlaceView& _view, const StarSystem& _sy
     item.at = flight->arrival;
     item.estimated = true;
     item.subject = report.force.index;
+    item.place = report.flight->to;
     items.push_back(item);
   }
 
@@ -152,6 +154,7 @@ std::vector<TimelineItem> Arrivals(const PlaceView& _view, const StarSystem& _sy
     item.estimated = true;
     item.contact = true;
     item.subject = situation.contact->index;
+    item.place = settlement;
     items.push_back(item);
   }
   return items;
@@ -172,6 +175,7 @@ std::vector<TimelineItem> Completions(const PlaceView& _view)
     item.at = record.drafted.done;
     item.estimated = record.drafted.estimated;
     item.subject = record.order.id;
+    item.place = record.order.site;
     items.push_back(item);
   }
 
@@ -187,37 +191,61 @@ std::vector<TimelineItem> Completions(const PlaceView& _view)
     item.at = record->expected.back().at;
     item.estimated = true;
     item.subject = motion.operation;
+    item.place = record->order.operation.target;
     items.push_back(item);
   }
   return items;
 }
 
-std::vector<TimelineItem> ActBys(const Desk& _desk)
+std::vector<TimelineItem> ActBys(const Briefing& _briefing, const PlaceView& _view, const StarSystem& _system)
 {
   std::vector<TimelineItem> items;
-  for (const DeskEntry& entry : _desk.entries)
+  for (const BriefingCard& card : _briefing.cards)
   {
-    const DecisionLine* line = std::get_if<DecisionLine>(&entry);
-    if (line == nullptr || !line->actBy.has_value())
+    if ((card.group != BriefingGroup::NeedsYou && card.group != BriefingGroup::YoursToChange) || card.situations.empty())
     {
       continue;
     }
-    TimelineItem item;
-    item.kind = TimelineKind::ActBy;
-    item.at = *line->actBy;
-    item.estimated = line->actByEstimated;
-    item.subject = line->situation;
-    items.push_back(item);
+    for (const std::size_t reading : card.situations)
+    {
+      const Situation& situation = _view.Situations()[reading].report.situation;
+      const std::optional<ActBy> actBy = ActByOf(_view, situation, _system);
+      if (!actBy.has_value())
+      {
+        continue;
+      }
+      TimelineItem item;
+      item.kind = TimelineKind::ActBy;
+      item.at = actBy->at;
+      item.estimated = actBy->estimated;
+      item.subject = situation.id;
+      item.region = card.region;
+      if (IsAboutSettlement(situation.about.kind))
+      {
+        item.place = BodyId{static_cast<std::uint16_t>(situation.about.subject)};
+      }
+      items.push_back(item);
+    }
+    if (const std::optional<SimTime> decideBy = card.decideBy; decideBy.has_value())
+    {
+      TimelineItem item;
+      item.kind = card.group == BriefingGroup::NeedsYou ? TimelineKind::DecideBy : TimelineKind::ChangeBy;
+      item.at = *decideBy;
+      item.estimated = card.actByEstimated;
+      item.subject = _view.Situations()[card.situations.front()].report.situation.id;
+      item.region = card.region;
+      items.push_back(item);
+    }
   }
   return items;
 }
 
-std::vector<TimelineItem> ReadTimeline(const PlaceView& _view, const StarSystem& _system, const Desk& _desk, SimTime _now)
+std::vector<TimelineItem> ReadTimeline(const PlaceView& _view, const StarSystem& _system, const Briefing& _briefing, SimTime _now)
 {
   std::vector<TimelineItem> items = Arrivals(_view, _system);
   const auto append = [&items](std::vector<TimelineItem> _more) { items.insert(items.end(), _more.begin(), _more.end()); };
   append(Completions(_view));
-  append(ActBys(_desk));
+  append(ActBys(_briefing, _view, _system));
   append(OrdersInFlight(_view));
   append(ReportsDue(_view, _now));
   return items;
