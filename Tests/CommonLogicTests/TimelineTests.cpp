@@ -338,6 +338,46 @@ public:
     Assert::AreEqual(std::size_t{1}, CountOf(all, TimelineKind::ChangeBy));
   }
 
+  // Interface.md 7: a moment "there" is heard here as the ledger hears it, from the place across its
+  // region's governor to the seat (D51); what is the seat's own, or the decide by, is not.
+  TEST_METHOD(AMomentThereIsHeardHereAsTheLedgerHearsIt)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const BodyId halla = Body(arden, "Halla");
+    const BodyId brask = Body(arden, "Brask");
+    const BodyId works = Body(arden, "Vesper Works");
+    const PlaceId home{0};
+    const SimTime actBy = NOW + SimDuration::Hours(9);
+    TimelineItem standing = Moment(SimDuration::Hours(9));
+    standing.kind = TimelineKind::ActBy;
+    standing.region = home;
+    standing.place = brask;
+    TimelineItem supply = standing;
+    supply.place.reset(); // a store running low: standing orders act at the governor
+    TimelineItem decide = standing;
+    decide.kind = TimelineKind::DecideBy;
+    TimelineItem own = standing;
+    own.kind = TimelineKind::Arrival;
+    TimelineItem raiders = own;
+    raiders.contact = true;
+    std::vector<TimelineItem> items = {standing, supply, decide, own, raiders};
+
+    const std::array<CommonLogic::DeskRegion, 1> regions = {CommonLogic::DeskRegion{home, halla}};
+    CommonLogic::DeskInputs inputs;
+    inputs.now = NOW;
+    inputs.seat = {works, std::nullopt};
+    inputs.regions = regions;
+    CommonLogic::HearHere(items, arden, inputs);
+
+    const CommonLogic::SeatLink link{inputs.seat, halla, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS};
+    Assert::IsTrue(items[0].heardHere == link.Heard(arden, brask, actBy));
+    Assert::IsTrue(items[1].heardHere == link.Heard(arden, halla, actBy));
+    Assert::IsTrue(items[0].heardHere.value_or(actBy) > actBy, L"Vesper is light-minutes from Home");
+    Assert::IsFalse(items[2].heardHere.has_value());
+    Assert::IsFalse(items[3].heardHere.has_value());
+    Assert::IsTrue(items[4].heardHere == items[0].heardHere);
+  }
+
   TEST_METHOD(BuildsAndOperationsCompleteAndOwnForcesArriveAsEstimated)
   {
     const CommonLogic::StarSystem arden = CommonLogic::MakeArden();

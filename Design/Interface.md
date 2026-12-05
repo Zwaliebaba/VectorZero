@@ -137,7 +137,7 @@ The owner decided on 5 December 2026: on the phone the map is a tab of the botto
 One line, the same on every tab:
 
 - **Left: where and when.** "Mon 07:03 · aboard the court ship" in the body size, the time in bold. Tapping it opens a popover: "You are aboard the court ship, bound for Vesper Works, arriving Tue 07:00. News from Vesper takes 2 min to reach you, from Home 17 min, from the Pale 4 h 59 min." The figures are the light from the seat to each governor (`SeatLink`), as the Regions tab shows them.
-  *As built (S4.14, ADR-024):* the seat's brief does not yet say which force it rides with, so the line reads "Mon 07:03 · on the way to Vesper Works, arriving Tue 07:00", or "at Halla" when docked, and the popover "You are on the way to …". Naming the court ship is a follow-up.
+  *As built (ADR-024):* docked, the popover reads "You are aboard the court ship at Halla." A seat that rides with no force reads "at Halla", or "on the way to …".
 - **Right: "Done for now".** A secondary button (12.1), never the primary. Under it, or beside it from two panes up, the next news (5.8): "Next news 17:00".
 - **Right: "⋯".** A quiet button that opens a menu: *Full screen* / *Window* (ADR-002's toggle, moved here), *Glossary*, *Run the drill again*, *Show hints again*, *Developer* (under `--dev` only), *About this build*.
 
@@ -211,7 +211,7 @@ One sentence, 2.0 em, bold, at the top of the Briefing, under the top bar. Below
 
 `{N other things}` counts the cards of groups 4 and 5 that the player has not opened, and the clause is left out at zero. `{last visit}` is the start of the last visit, from `VisitTracker`. `{change-by}` and `{decide-by}` are the latest an order can leave the seat and arrive before standing orders act (13.2).
 
-*As built (S4.14, ADR-024):* rule 6's second sentence reads "Lately: {the first Handled for you card's title}." in place of "Since {last visit}: …", until `VisitTracker` gives the seat screens the last visit's start. That is a follow-up.
+*As built (ADR-024):* `{last visit}` is a time as the Briefing writes one ("Since 07:00", "Since Mon 22:40"). Before any visit of the run has ended there is no last visit, and the sentence reads "Lately: {the first Handled for you card's title}."
 
 Examples, from the engine (section 15):
 
@@ -257,6 +257,8 @@ After sending, the card collapses to a line in "In motion": "{Answer} sent to {r
 **Why "Yours to change" sends a standing-order change and not a one-off answer.** D41 makes a window too short to be met doctrine's from the start, with "keep or change" afterwards, and the engine's buttons on such a report send a standing-order change today (ADR-016, answer 7). A change that lands before standing orders act does decide this raid, because standing orders are read at the moment they act (MvpPlan 13, "Orders"). The card says so in words instead of contradicting itself. **The owner decided on 5 December 2026 that it sends a standing-order change only**, with no one-off answer: D41 holds.
 
 **The raid card.** One raid raises several situations: the fortnight's contact 8 raised three at Vesper, and the one-raid scenario's contact 7 raised five at Home, plus two for convoys. Today each is its own line. The Briefing shows **one card per raid**: the open "unknown ships" situations of one region raised by one contact, with the "help for {place}" situations raised at the same moment for the same places (13.1). Its sentence names each place and when it could be reached; its answers are the answers to "unknown ships"; choosing one sends one order per threatened place, each with its own premise, so that each still lapses on its own (D41), and the card says how many and when each arrives (the owner's decision of 5 December 2026). "Different answer for one place…" is a quiet link under the answers that opens the per-place list. The "help" situations show as one line under "What you have there": "Help: standing orders send the {reserve} once a siege starts. Change…".
+
+*As built (ADR-024):* "Different answer for one place…" is on a raid card that needs you, with two places or more. A raid that is yours to change changes the region's standing order, which has no per-place form, so its card has no link. The list is one row per place: its name, and its answers side by side. A place follows the answer chosen above, and says "(as above)", until it is given one of its own. The send note lists a time per place where the times differ: "They arrive at Tuve at 07:37 and Brask at 07:38."
 
 **Worked example: the owner's moment.** The generated fortnight of `HOSTED_RUN_SEED`, Mon 07:03, the seat aboard the court ship 2 min from Vesper (section 15). As drawn on the phone in [briefing-decision-phone.png](Mockups/Redesign/briefing-decision-phone.png):
 
@@ -456,6 +458,7 @@ The owner's decision of 5 December 2026: the Expected screen and the two timelin
 **The page,** top to bottom:
 
 1. **The two strips** of S5.3, the next 24 hours and the next 14 days, each one lane wide with "now" at the left, carrying the five kinds of `TimelineKind` as marks with their shapes: ▸ arrival (amber for a contact, blue for your own), ⛨ standing orders act, ➤ order in flight as a bar from sent to result, ● report due, ✓ completion. A "there" moment carries a short tail to its "heard here" tick, as on the delay bar. Each mark is a 9 mm target; a tap scrolls the list below to it and selects it.
+   *As built (ADR-024):* the tails are on standing orders acting and on a contact's arrival, the two moments the timeline knows a region for; each runs from its mark to a tick on the axis at when the ledger would hear it. A tail whose tick is past the strip's end runs to the edge with no tick. A completion, the seat's own arrivals, reports due and orders in flight have none.
 2. **The list,** in time order, under day headings "Today", "Tomorrow", "Wednesday 10 December", each row: a time ("11:50" in bold, "there" or "here" after it where it is a far place's clock), its shape, and one sentence. Examples from the owner's moment, Mon 07:03:
    - **09:48** ◆ Last moment to change Vesper's standing orders for this raid.
    - **09:50** there ⛨ Standing orders act at Vesper Works: raise the alert.
@@ -565,6 +568,8 @@ The texts are those of 2.1, word for word. The glossary of `GameDesign.md` is th
 ### 10.2 First-encounter hints
 
 A hint is a small card with a pointer, anchored to what it explains, with "Got it" (quiet). Each is shown once per player, remembered in the run folder beside the run's logs and not in `Run.sav` (the owner's decision of 5 December 2026), and at most one is on screen at a time; a hint never covers a primary button. "⋯ › Show hints again" resets them.
+
+*As built (ADR-024):* a hint takes the first side of its anchor that is clear of the Primary buttons drawn in its frame. Where no side is clear, it moves up or down the screen to the nearest clear place, and may then cover its anchor.
 
 | Hint | When it first shows | Text |
 |---|---|---|

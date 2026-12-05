@@ -48,6 +48,9 @@
     <ClInclude Include="RulersDesk.h">
       <Filter>Scenario</Filter>
     </ClInclude>
+    <ClInclude Include="RunRecorder.h">
+      <Filter>Events</Filter>
+    </ClInclude>
     <ClInclude Include="ScaleLoads.h">
       <Filter>Scenario</Filter>
     </ClInclude>
@@ -85,6 +88,9 @@
     </ClCompile>
     <ClCompile Include="RulersDesk.cpp">
       <Filter>Scenario</Filter>
+    </ClCompile>
+    <ClCompile Include="RunRecorder.cpp">
+      <Filter>Events</Filter>
     </ClCompile>
     <ClCompile Include="ScaleLoads.cpp">
       <Filter>Scenario</Filter>

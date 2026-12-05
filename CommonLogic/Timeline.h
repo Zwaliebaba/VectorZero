@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Briefing.h"
+#include "Desk.h"
 #include "Ids.h"
 #include "PlaceView.h"
 #include "SimTime.h"
@@ -49,11 +50,12 @@ struct TimelineItem
   bool overdue = false;               // a report past its time and not heard
   std::optional<SimTime> noWordSince; // an overdue report: the last word of its order
   bool contact = false;               // an arrival: of a contact, not of an own force
-  std::optional<PlaceId> region;      // act-by, decide by and change by: the region of the situation
+  std::optional<PlaceId> region;      // act-by, decide by, change by and a contact's arrival: the region of the situation
   std::optional<BodyId>
     place; // where it happens: an arrival's destination, a build's site or an operation's target, a situation's settlement
   std::uint64_t subject = 0;
-  std::vector<TimelineMark> marks; // an order in flight: lands, acknowledged, done
+  std::vector<TimelineMark> marks;  // an order in flight: lands, acknowledged, done
+  std::optional<SimTime> heardHere; // a moment "there": when word of it can reach the seat (HearHere)
 };
 
 /// Where _time falls on a strip from _now for _length: 0 at now, 1 at the end.
@@ -100,6 +102,12 @@ struct StripPlacement
 /// the act-by of every situation it stands for, by ActByOf, then its decide by or its change by.
 /// What is handled for the player has none.
 [[nodiscard]] std::vector<TimelineItem> ActBys(const Briefing& _briefing, const PlaceView& _view, const StarSystem& _system);
+
+/// When each moment "there" among _items is heard here (Interface.md 7: its tail to its "heard here"
+/// tick): standing orders acting, and a contact arriving, in a region of _inputs, from the place it
+/// happens across the region's governor to the seat (D51), as the ledger hears it. Every other item
+/// is the seat's own, or is heard as it happens, and has none.
+void HearHere(std::span<TimelineItem> _items, const StarSystem& _system, const DeskInputs& _inputs);
 
 /// Everything the timeline shows, from the seat's view and its Briefing, in the order of
 /// TimelineKind but for decide by and change by, which follow the act-by they belong to.
