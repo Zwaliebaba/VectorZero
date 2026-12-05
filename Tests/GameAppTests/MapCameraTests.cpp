@@ -8,6 +8,8 @@
 #include "Units.h"
 
 #include <cmath>
+#include <initializer_list>
+#include <numbers>
 #include <optional>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -43,6 +45,57 @@ constexpr double ONE_DAY_SECONDS = 86'400.0;
   MapCamera camera;
   camera.Frame({{at.x, at.y}, _widthMeters}, _system, _timeSeconds);
   return camera;
+}
+
+/// MvpPlan S5.2's run, at one camera setting: see ZoomingFromThePaleToHallaIsSmooth.
+void ZoomFromThePaleToHalla(bool _flat)
+{
+  const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+  const CommonLogic::BodyId pale = Body(arden, "Pale Harbor");
+  const CommonLogic::BodyId halla = Body(arden, "Halla");
+  double time = 2.0 * ONE_DAY_SECONDS;
+  constexpr double FRAME_SECONDS = 0.016;
+  constexpr float NOTCHES_PER_FRAME = 0.05f;
+  constexpr float MOST_PIXELS = 0.05f;
+
+  MapCamera camera = On(arden, pale, CommonLogic::MAP_NARROWEST_VIEW_METERS, time);
+  camera.SetFlat(_flat);
+  while (camera.WidthMeters() < CommonLogic::MAP_WIDEST_VIEW_METERS)
+  {
+    time += FRAME_SECONDS;
+    camera.Wheel(-NOTCHES_PER_FRAME, MIDDLE, VIEWPORT, arden, time);
+    camera.Settle(arden, time);
+  }
+  const NeuronClient::Point seen = Drawn(camera, arden, arden.BodyPositionAt(halla, time), time);
+  camera.Pan({MIDDLE.x - seen.x, MIDDLE.y - seen.y}, VIEWPORT, arden, time);
+
+  std::optional<NeuronClient::Point> last;
+  int frames = 0;
+  while (camera.WidthMeters() > CommonLogic::MAP_NARROWEST_VIEW_METERS)
+  {
+    time += FRAME_SECONDS;
+    camera.Settle(arden, time);
+    const NeuronClient::Point pointer = Drawn(camera, arden, arden.BodyPositionAt(halla, time), time);
+    if (last.has_value())
+    {
+      Assert::AreEqual(last->x, pointer.x, MOST_PIXELS);
+      Assert::AreEqual(last->y, pointer.y, MOST_PIXELS);
+    }
+    camera.Wheel(NOTCHES_PER_FRAME, pointer, VIEWPORT, arden, time);
+    camera.Settle(arden, time);
+    const NeuronClient::Point after = Drawn(camera, arden, arden.BodyPositionAt(halla, time), time);
+    Assert::AreEqual(pointer.x, after.x, MOST_PIXELS);
+    Assert::AreEqual(pointer.y, after.y, MOST_PIXELS);
+    last = after;
+    ++frames;
+  }
+  // Eight decades of width at a twentieth of a notch of 1.5 a frame: about 900 frames.
+  Assert::IsTrue(frames > 800);
+  Assert::IsTrue(last.has_value());
+  const NeuronClient::Point final = last.value_or(NeuronClient::Point{});
+  Assert::AreEqual(MIDDLE.x, final.x, 1.0f);
+  Assert::AreEqual(MIDDLE.y, final.y, 1.0f);
+  Assert::IsTrue(camera.Followed() == arden.FindGroup("Home"));
 }
 
 } // namespace
@@ -157,57 +210,64 @@ public:
     Assert::AreEqual(pivot.y, back.y, 0.01f);
   }
 
-  // MvpPlan S5.2's run, as a test: out from Pale Harbor to the widest view, a drag that brings
+  // MvpPlan S5.2's run, as a test, tilted and flat (S5.4): out from Pale Harbor to the widest view, a drag that brings
   // Halla to the middle, and in again on Halla, a twentieth of a notch every 16 ms as a precise
   // touchpad sends it, with the pointer kept on Halla. At every frame Halla stays under the pointer
   // through the zoom, and between frames it moves by no more than a twentieth of a pixel.
   TEST_METHOD(ZoomingFromThePaleToHallaIsSmooth)
   {
+    ZoomFromThePaleToHalla(false);
+    ZoomFromThePaleToHalla(true);
+  }
+
+  // MvpPlan S5.4: the map opens tilted, and Flat looks straight down at the same middle and width.
+  TEST_METHOD(TheViewOpensTiltedAndFlatKeepsItsMiddle)
+  {
     const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
-    const CommonLogic::BodyId pale = Body(arden, "Pale Harbor");
-    const CommonLogic::BodyId halla = Body(arden, "Halla");
-    double time = 2.0 * ONE_DAY_SECONDS;
-    constexpr double FRAME_SECONDS = 0.016;
-    constexpr float NOTCHES_PER_FRAME = 0.05f;
-    constexpr float MOST_PIXELS = 0.05f;
+    const CommonLogic::BodyId vesper = Body(arden, "Vesper Works");
+    MapCamera camera = On(arden, vesper, 1.0e8, 0.0);
+    Assert::IsFalse(camera.Flat());
+    Assert::AreEqual(CommonLogic::MAP_TILT_ELEVATION_DEGREES * std::numbers::pi / 180.0, camera.ElevationRadians(), 1e-12);
+    Assert::IsFalse(camera.CameraAt(arden, 0.0, VIEWPORT).LooksStraightDown());
+    const NeuronClient::Point tilted = Drawn(camera, arden, arden.BodyPositionAt(vesper, 0.0), 0.0);
 
-    MapCamera camera = On(arden, pale, CommonLogic::MAP_NARROWEST_VIEW_METERS, time);
-    while (camera.WidthMeters() < CommonLogic::MAP_WIDEST_VIEW_METERS)
-    {
-      time += FRAME_SECONDS;
-      camera.Wheel(-NOTCHES_PER_FRAME, MIDDLE, VIEWPORT, arden, time);
-      camera.Settle(arden, time);
-    }
-    const NeuronClient::Point seen = Drawn(camera, arden, arden.BodyPositionAt(halla, time), time);
-    camera.Pan({MIDDLE.x - seen.x, MIDDLE.y - seen.y}, VIEWPORT, arden, time);
+    camera.SetFlat(true);
+    Assert::IsTrue(camera.CameraAt(arden, 0.0, VIEWPORT).LooksStraightDown());
+    const NeuronClient::Point flat = Drawn(camera, arden, arden.BodyPositionAt(vesper, 0.0), 0.0);
+    Assert::AreEqual(MIDDLE.x, tilted.x, 0.01f);
+    Assert::AreEqual(MIDDLE.y, tilted.y, 0.01f);
+    Assert::AreEqual(MIDDLE.x, flat.x, 0.01f);
+    Assert::AreEqual(MIDDLE.y, flat.y, 0.01f);
+    Assert::AreEqual(1.0e8, camera.WidthMeters());
+  }
 
-    std::optional<NeuronClient::Point> last;
-    int frames = 0;
-    while (camera.WidthMeters() > CommonLogic::MAP_NARROWEST_VIEW_METERS)
+  // At both settings a drag moves the point of the plane under the finger with it, and a zoom keeps
+  // the point under the pivot there: taps and gestures work on projected positions (ADR-021).
+  TEST_METHOD(PanAndZoomFollowTheFingerAtBothSettings)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const CommonLogic::BodyId brask = Body(arden, "Brask");
+    for (const bool flat : {false, true})
     {
-      time += FRAME_SECONDS;
-      camera.Settle(arden, time);
-      const NeuronClient::Point pointer = Drawn(camera, arden, arden.BodyPositionAt(halla, time), time);
-      if (last.has_value())
-      {
-        Assert::AreEqual(last->x, pointer.x, MOST_PIXELS);
-        Assert::AreEqual(last->y, pointer.y, MOST_PIXELS);
-      }
-      camera.Wheel(NOTCHES_PER_FRAME, pointer, VIEWPORT, arden, time);
-      camera.Settle(arden, time);
-      const NeuronClient::Point after = Drawn(camera, arden, arden.BodyPositionAt(halla, time), time);
-      Assert::AreEqual(pointer.x, after.x, MOST_PIXELS);
-      Assert::AreEqual(pointer.y, after.y, MOST_PIXELS);
-      last = after;
-      ++frames;
+      MapCamera camera = On(arden, brask, 2.0e9, 0.0);
+      camera.SetFlat(flat);
+      const NeuronClient::Point finger = {1'000.0f, 300.0f};
+      const NeuronClient::WorldPoint under = camera.CameraAt(arden, 0.0, VIEWPORT).ToPlane(finger);
+      camera.Pan({-150.0f, 220.0f}, VIEWPORT, arden, 0.0);
+      const NeuronClient::Point moved = Drawn(camera, arden, {under.x, under.y}, 0.0);
+      Assert::AreEqual(850.0f, moved.x, 0.01f);
+      Assert::AreEqual(520.0f, moved.y, 0.01f);
+
+      camera.Zoom(7.0, moved, VIEWPORT, arden, 0.0);
+      const NeuronClient::Point held = Drawn(camera, arden, {under.x, under.y}, 0.0);
+      Assert::AreEqual(850.0f, held.x, 0.01f);
+      Assert::AreEqual(520.0f, held.y, 0.01f);
+
+      camera.CenterOn(arden.BodyPositionAt(brask, 0.0), arden, 0.0);
+      const NeuronClient::Point centered = Drawn(camera, arden, arden.BodyPositionAt(brask, 0.0), 0.0);
+      Assert::AreEqual(MIDDLE.x, centered.x, 0.01f);
+      Assert::AreEqual(MIDDLE.y, centered.y, 0.01f);
     }
-    // Eight decades of width at a twentieth of a notch of 1.5 a frame: about 900 frames.
-    Assert::IsTrue(frames > 800);
-    Assert::IsTrue(last.has_value());
-    const NeuronClient::Point final = last.value_or(NeuronClient::Point{});
-    Assert::AreEqual(MIDDLE.x, final.x, 1.0f);
-    Assert::AreEqual(MIDDLE.y, final.y, 1.0f);
-    Assert::IsTrue(camera.Followed() == arden.FindGroup("Home"));
   }
 };
 

@@ -3,6 +3,7 @@
 #include "DrawList.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace NeuronClient
 {
@@ -35,6 +36,30 @@ void DrawList::StrokeRect(const Rect& _rect, Color _color, float _thicknessPixel
 void DrawList::FillCircle(Point _center, float _radiusPixels, Color _color)
 {
   StrokeCircle(_center, _radiusPixels, 0.0f, _color);
+}
+
+void DrawList::FillSphere(Point _center, float _radiusPixels, Color _color, float _lightRight, float _lightUp, float _lightToward)
+{
+  // The shader rebuilds the light's part towards the viewer from the other two, so they are sent
+  // as a unit vector; a light of no length is taken as straight at the viewer.
+  float length = std::sqrt(_lightRight * _lightRight + _lightUp * _lightUp + _lightToward * _lightToward);
+  if (!(length > 0.0f))
+  {
+    _lightRight = 0.0f;
+    _lightUp = 0.0f;
+    _lightToward = 1.0f;
+    length = 1.0f;
+  }
+  ShapeInstance shape;
+  shape.x0 = _center.x - _radiusPixels;
+  shape.y0 = _center.y - _radiusPixels;
+  shape.x1 = _center.x + _radiusPixels;
+  shape.y1 = _center.y + _radiusPixels;
+  shape.radius = _radiusPixels;
+  shape.thickness = _lightRight / length;
+  shape.padding = _lightUp / length;
+  shape.kind = _lightToward >= 0.0f ? ShapeKind::SphereFront : ShapeKind::SphereBehind;
+  AddShape(shape, _color);
 }
 
 void DrawList::StrokeCircle(Point _center, float _radiusPixels, float _thicknessPixels, Color _color)

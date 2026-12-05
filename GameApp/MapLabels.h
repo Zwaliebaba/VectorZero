@@ -36,4 +36,13 @@ struct MapLabel
 [[nodiscard]] std::vector<std::optional<NeuronClient::Rect>> PlaceLabels(std::span<const MapLabel> _labels,
                                                                          std::span<const NeuronClient::Size> _sizes, float _gapPixels);
 
+/// PlaceLabels, with two more reasons to refuse a side: a label must lie wholly inside _bounds, and
+/// must not cover any of _marks, the drawn rectangles of every mark on the map, the sun's among
+/// them. A label refused on both sides is not drawn, and its marks keep their targets (ADR-021).
+/// PlaceLabels is this with no bounds and no marks.
+[[nodiscard]] std::vector<std::optional<NeuronClient::Rect>> PlaceLabelsClear(std::span<const MapLabel> _labels,
+                                                                              std::span<const NeuronClient::Size> _sizes, float _gapPixels,
+                                                                              const NeuronClient::Rect& _bounds,
+                                                                              std::span<const NeuronClient::Rect> _marks);
+
 } // namespace GameApp

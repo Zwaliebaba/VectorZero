@@ -267,4 +267,12 @@ inline constexpr std::int64_t MAP_WHEEL_NOTCH_ZOOM_PERCENT = 150;
 /// body zoomed in on stays where it was put instead of crossing the screen at its orbital speed;
 /// a wider view holds still in Arden's frame (ADR-017). About a tenth of an AU.
 inline constexpr double MAP_FOLLOW_GROUP_BELOW_VIEW_METERS = 1.5e10;
+
+/// The map opens tilted, looking at the plane of the system from this far above it, and a Flat
+/// toggle looks straight down (D59, ADR-021).
+inline constexpr double MAP_TILT_ELEVATION_DEGREES = 35.0;
+
+/// Tilted, what lies beyond the middle of the view is drawn dimmer with its depth, down to this
+/// share of a hundred less at the far edge of the view (D59).
+inline constexpr std::int64_t MAP_FAR_SIDE_DIM_PERCENT = 30;
 } // namespace CommonLogic

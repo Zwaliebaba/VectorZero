@@ -9,6 +9,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <numbers>
 #include <optional>
 
 namespace GameApp
@@ -25,14 +26,22 @@ constexpr double PERCENT = 100.0;
   return _widthMeters / std::max(1.0, static_cast<double>(_viewport.width));
 }
 
-/// The offset of _pixel from the middle of _viewport in metres, with y pointing up as the world's does.
-[[nodiscard]] CommonLogic::Vec2 FromMiddle(NeuronClient::Point _pixel, NeuronClient::Size _viewport, double _metersPerPixel) noexcept
+/// The offset in the plane, in metres, of the point drawn at _pixel from the point drawn at the middle
+/// of _viewport, looking from _sinElevation: a pixel up the screen is further across the plane the
+/// lower the view.
+[[nodiscard]] CommonLogic::Vec2 FromMiddle(NeuronClient::Point _pixel, NeuronClient::Size _viewport, double _metersPerPixel,
+                                           double _sinElevation) noexcept
 {
   return {(static_cast<double>(_pixel.x) - static_cast<double>(_viewport.width) * 0.5) * _metersPerPixel,
-          (static_cast<double>(_viewport.height) * 0.5 - static_cast<double>(_pixel.y)) * _metersPerPixel};
+          (static_cast<double>(_viewport.height) * 0.5 - static_cast<double>(_pixel.y)) * _metersPerPixel / _sinElevation};
 }
 
 } // namespace
+
+double MapCamera::ElevationRadians() const noexcept
+{
+  return m_flat ? std::numbers::pi / 2.0 : CommonLogic::MAP_TILT_ELEVATION_DEGREES * std::numbers::pi / 180.0;
+}
 
 double ClampViewWidth(double _widthMeters) noexcept
 {
@@ -101,9 +110,10 @@ void MapCamera::Zoom(double _factor, NeuronClient::Point _pivot, NeuronClient::S
   const double after = ClampViewWidth(before / _factor);
   // The pivot's world position, then the centre the same share of the new width from it.
   const CommonLogic::Vec2 center = CenterAt(_system, _timeSeconds);
-  const CommonLogic::Vec2 pivot = center + FromMiddle(_pivot, _viewport, MetersPerPixel(before, _viewport));
+  const double sinElevation = std::sin(ElevationRadians());
+  const CommonLogic::Vec2 pivot = center + FromMiddle(_pivot, _viewport, MetersPerPixel(before, _viewport), sinElevation);
   m_widthMeters = after;
-  MoveCenter(pivot - FromMiddle(_pivot, _viewport, MetersPerPixel(after, _viewport)), _system, _timeSeconds);
+  MoveCenter(pivot - FromMiddle(_pivot, _viewport, MetersPerPixel(after, _viewport), sinElevation), _system, _timeSeconds);
 }
 
 void MapCamera::Wheel(float _notches, NeuronClient::Point _pivot, NeuronClient::Size _viewport, const CommonLogic::StarSystem& _system,
@@ -118,8 +128,9 @@ void MapCamera::Pan(NeuronClient::Point _deltaPixels, NeuronClient::Size _viewpo
 {
   const double metersPerPixel = MetersPerPixel(m_widthMeters, _viewport);
   // The map follows the finger, so the view moves the other way; screen y points down.
+  const double sinElevation = std::sin(ElevationRadians());
   const CommonLogic::Vec2 move = {-static_cast<double>(_deltaPixels.x) * metersPerPixel,
-                                  static_cast<double>(_deltaPixels.y) * metersPerPixel};
+                                  static_cast<double>(_deltaPixels.y) * metersPerPixel / sinElevation};
   MoveCenter(CenterAt(_system, _timeSeconds) + move, _system, _timeSeconds);
 }
 
@@ -128,6 +139,7 @@ NeuronClient::Camera MapCamera::CameraAt(const CommonLogic::StarSystem& _system,
   const CommonLogic::Vec2 center = CenterAt(_system, _timeSeconds);
   NeuronClient::Camera camera;
   camera.Frame({center.x, center.y}, m_widthMeters, _viewport);
+  camera.SetElevation(ElevationRadians());
   return camera;
 }
 

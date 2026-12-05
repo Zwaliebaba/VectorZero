@@ -3,8 +3,13 @@
 #include "MapLabels.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <numeric>
+#include <optional>
+#include <span>
+#include <vector>
 
 namespace GameApp
 {
@@ -136,6 +141,15 @@ std::vector<MapLabel> LabelBodies(const CommonLogic::StarSystem& _system, std::s
 std::vector<std::optional<NeuronClient::Rect>> PlaceLabels(std::span<const MapLabel> _labels, std::span<const NeuronClient::Size> _sizes,
                                                            float _gapPixels)
 {
+  constexpr float EVERYWHERE = std::numeric_limits<float>::max();
+  return PlaceLabelsClear(_labels, _sizes, _gapPixels, {-EVERYWHERE, -EVERYWHERE, EVERYWHERE, EVERYWHERE}, {});
+}
+
+std::vector<std::optional<NeuronClient::Rect>> PlaceLabelsClear(std::span<const MapLabel> _labels,
+                                                                std::span<const NeuronClient::Size> _sizes, float _gapPixels,
+                                                                const NeuronClient::Rect& _bounds,
+                                                                std::span<const NeuronClient::Rect> _marks)
+{
   std::vector<std::optional<NeuronClient::Rect>> placed;
   placed.reserve(_labels.size());
   for (std::size_t index = 0; index < _labels.size() && index < _sizes.size(); ++index)
@@ -146,8 +160,12 @@ std::vector<std::optional<NeuronClient::Rect>> PlaceLabels(std::span<const MapLa
     const NeuronClient::Rect right = {label.rightPixels + _gapPixels, top, label.rightPixels + _gapPixels + size.width, top + size.height};
     const NeuronClient::Rect left = {label.leftPixels - _gapPixels - size.width, top, label.leftPixels - _gapPixels, top + size.height};
 
-    const auto free = [&placed](const NeuronClient::Rect& _candidate) {
-      return std::ranges::none_of(placed, [&_candidate](const auto& _other) { return _other.has_value() && Overlap(*_other, _candidate); });
+    const auto free = [&](const NeuronClient::Rect& _candidate)
+    {
+      const bool inside = _candidate.left >= _bounds.left && _candidate.right <= _bounds.right && _candidate.top >= _bounds.top &&
+                          _candidate.bottom <= _bounds.bottom;
+      return inside && std::ranges::none_of(_marks, [&](const NeuronClient::Rect& _mark) { return Overlap(_mark, _candidate); }) &&
+             std::ranges::none_of(placed, [&](const auto& _other) { return _other.has_value() && Overlap(*_other, _candidate); });
     };
     if (free(right))
     {
