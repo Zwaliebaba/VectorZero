@@ -173,6 +173,104 @@ void FoldRaids(const PlaceView& _view, std::vector<BriefingCard>& _cards, std::v
   _cards.insert(_cards.end(), std::make_move_iterator(raids.begin()), std::make_move_iterator(raids.end()));
 }
 
+/// Folds the "Handled for you" cards of each raid that is over into one card (Interface.md 5.7).
+void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _handled)
+{
+  const std::span<const SituationReading> readings = _view.Situations();
+  const auto situationOf = [&](const BriefingCard& _card) -> const SituationReading*
+  { return _card.kind == CardKind::Situation && _card.situations.size() == 1 ? &readings[_card.situations.front()] : nullptr; };
+
+  // The raids among the cards: each region and contact of an inbound situation, once.
+  std::vector<std::pair<PlaceId, ForceId>> raids;
+  for (const BriefingCard& card : _handled)
+  {
+    const SituationReading* reading = situationOf(card);
+    if (reading == nullptr || reading->report.situation.about.kind != SituationKind::UnknownContactInbound)
+    {
+      continue;
+    }
+    const std::optional<ForceId>& contact = reading->report.situation.contact;
+    if (contact.has_value() && std::ranges::find(raids, std::make_pair(reading->report.region, *contact)) == raids.end())
+    {
+      raids.emplace_back(reading->report.region, *contact);
+    }
+  }
+
+  for (const auto& [region, contact] : raids)
+  {
+    // Over when every inbound situation the contact raised in the region has ended, wherever it is.
+    std::vector<std::uint32_t> places;
+    std::optional<SimTime> first;
+    std::optional<SimTime> last;
+    bool over = true;
+    for (const SituationReading& reading : readings)
+    {
+      const Situation& situation = reading.report.situation;
+      if (reading.report.region != region || situation.about.kind != SituationKind::UnknownContactInbound || situation.contact != contact)
+      {
+        continue;
+      }
+      if (!situation.ended.has_value())
+      {
+        over = false;
+        break;
+      }
+      places.push_back(situation.about.subject);
+      first = first.has_value() ? std::min(*first, situation.opened) : situation.opened;
+      last = last.has_value() ? std::max(*last, *situation.ended) : *situation.ended;
+    }
+    if (!over || !first.has_value() || !last.has_value())
+    {
+      continue;
+    }
+
+    const auto member = [&](const BriefingCard& _card)
+    {
+      const SituationReading* reading = situationOf(_card);
+      if (reading == nullptr || reading->report.region != region)
+      {
+        return false;
+      }
+      const Situation& situation = reading->report.situation;
+      switch (situation.about.kind)
+      {
+      case SituationKind::UnknownContactInbound:
+        return situation.contact == contact;
+      case SituationKind::SettlementThreatened:
+      case SituationKind::SettlementUnderAssault:
+        return std::ranges::find(places, situation.about.subject) != places.end() && situation.opened >= *first &&
+               situation.opened <= *last;
+      case SituationKind::ConvoyThreatened:
+      case SituationKind::SupplyLow:
+        break;
+      }
+      return false;
+    };
+    const auto firstMember = std::ranges::find_if(_handled, member);
+    if (firstMember == _handled.end())
+    {
+      continue;
+    }
+    BriefingCard folded;
+    folded.group = BriefingGroup::HandledForYou;
+    folded.kind = CardKind::RaidOver;
+    folded.region = region;
+    folded.contact = contact;
+    folded.ended = last;
+    for (const BriefingCard& card : _handled)
+    {
+      if (member(card))
+      {
+        folded.situations.push_back(card.situations.front());
+      }
+    }
+    std::ranges::sort(folded.situations);
+    const auto at = static_cast<std::ptrdiff_t>(firstMember - _handled.begin());
+    std::erase_if(_handled, member);
+    _handled.insert(_handled.begin() + std::min(at, static_cast<std::ptrdiff_t>(_handled.size())), std::move(folded));
+  }
+}
+
 } // namespace
 
 std::optional<ActBy> ActByOf(const PlaceView& _view, const Situation& _situation, const StarSystem& _system)
@@ -285,6 +383,7 @@ Briefing ReadBriefing(const PlaceView& _view, const StarSystem& _system, const D
   }
 
   FoldRaids(_view, decisions, handled);
+  FoldRaidsOver(_view, handled);
 
   std::vector<BriefingCard> needsYou;
   std::vector<BriefingCard> yoursToChange;

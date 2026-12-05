@@ -33,6 +33,7 @@ enum class BriefingGroup : std::uint8_t
 enum class CardKind : std::uint8_t
 {
   Raid,             // one region's open "unknown contact inbound" situations raised by one contact, with their help
+  RaidOver,         // a raid whose every situation has ended, folded into one card of what standing orders did
   Situation,        // one situation
   Operation,        // an operation in motion
   Order,            // an order in flight that is not an operation
@@ -61,16 +62,20 @@ struct BriefingCard
   CardKind kind = CardKind::Situation;
   PlaceId region;
 
-  /// Raid and Situation: the situations it stands for, as indices into the view's Situations(). A
-  /// raid card lists its "unknown contact inbound" situations, one per threatened place, by act-by.
+  /// Raid, RaidOver and Situation: the situations it stands for, as indices into the view's
+  /// Situations(). A raid card lists its "unknown contact inbound" situations, one per threatened
+  /// place, by act-by; a raid that is over lists every situation of the raid, in the order heard.
   std::vector<std::size_t> situations;
 
   /// Raid: the "settlement threatened" situations of the same region about the same places, raised
   /// at the same moment: the help standing orders would send (Interface.md 5.4).
   std::vector<std::size_t> help;
 
-  /// Raid: the contact.
+  /// Raid and RaidOver: the contact.
   std::optional<ForceId> contact;
+
+  /// RaidOver: when its last situation ended, there.
+  std::optional<SimTime> ended;
 
   /// Needs you and Yours to change: the earliest act-by of what it stands for.
   std::optional<SimTime> actBy;
@@ -119,6 +124,11 @@ struct Briefing
 ///   with what has none last; "In motion" lists the operations as the desk does, then every other
 ///   order not yet heard to be done, by id; "Handled for you" is the desk's region lines, region by
 ///   region; "Worth a look" is the opportunities.
+/// - A raid that is over is one "Handled for you" card (Interface.md 5.7): once every "unknown
+///   contact inbound" situation one contact raised in a region has ended, those situations, and the
+///   region's "settlement threatened" and "settlement under assault" situations about the same
+///   places opened from the raid's first sighting to its end, fold into one card where the first of
+///   them stood.
 [[nodiscard]] Briefing ReadBriefing(const PlaceView& _view, const StarSystem& _system, const DeskInputs& _inputs);
 
 /// The next news (Interface.md 13.3): the earliest moment after _now among every report due of an

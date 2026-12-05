@@ -15,6 +15,7 @@
 #include "SeatBrief.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "Timeline.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -236,6 +237,98 @@ public:
     Assert::AreEqual(std::size_t{1}, briefing.CountOf(BriefingGroup::InMotion));
     const auto inMotion = std::ranges::find(briefing.cards, BriefingGroup::InMotion, &BriefingCard::group);
     Assert::IsTrue(inMotion->kind == CardKind::Order && inMotion->order == Held(sent));
+  }
+
+  // Interface.md 5.7: a raid that is over is one "Handled for you" card, with its assault and its help.
+  TEST_METHOD(ARaidThatIsOverIsOneCard)
+  {
+    HostedRun run = OneRaidRun();
+    run.CatchUp(THURSDAY_0700);
+    BriefingBench bench(run);
+    const CommonLogic::Briefing briefing = bench.Read();
+    Assert::IsTrue(GroupsInOrder(briefing));
+
+    const CommonLogic::PlaceId home = bench.Region("Home").region;
+    const BriefingCard* over = nullptr;
+    for (const BriefingCard& card : briefing.cards)
+    {
+      Assert::IsFalse(card.kind == CardKind::Raid, L"nothing of the raid is open");
+      if (card.kind == CardKind::RaidOver)
+      {
+        Assert::IsTrue(over == nullptr, L"one card for the one raid");
+        over = &card;
+      }
+    }
+    Assert::IsTrue(over != nullptr && over->group == BriefingGroup::HandledForYou && over->region == home);
+    Assert::IsTrue(over->contact.has_value() && Held(over->contact).index == 7);
+    Assert::IsTrue(bench.PlacesOf(over->situations) == std::set<std::string>{"Halla", "Brask", "Tuve"});
+
+    // It holds the siege of Tuve and the help sent for it, and ends when its last situation did.
+    bool assault = false;
+    SimTime last;
+    for (const std::size_t reading : over->situations)
+    {
+      const CommonLogic::Situation& situation = run.View().Situations()[reading].report.situation;
+      assault = assault || situation.about.kind == CommonLogic::SituationKind::SettlementUnderAssault;
+      Assert::IsTrue(situation.ended.has_value() && situation.about.kind != CommonLogic::SituationKind::ConvoyThreatened);
+      last = std::max(last, Held(situation.ended));
+    }
+    Assert::IsTrue(assault);
+    Assert::IsTrue(over->ended == last);
+
+    // No situation of the raid is left over as a card of its own.
+    for (const BriefingCard& card : briefing.cards)
+    {
+      if (card.kind != CardKind::Situation)
+      {
+        continue;
+      }
+      const CommonLogic::Situation& situation = run.View().Situations()[card.situations.front()].report.situation;
+      Assert::IsTrue(situation.about.kind == CommonLogic::SituationKind::ConvoyThreatened);
+    }
+  }
+
+  // While its places are still threatened, a raid is not over.
+  TEST_METHOD(ARaidThatIsUnderWayIsNotFolded)
+  {
+    HostedRun run;
+    run.CatchUp(MONDAY_0703);
+    BriefingBench bench(run);
+    const CommonLogic::Briefing briefing = bench.Read();
+    Assert::IsFalse(std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::RaidOver; }));
+  }
+
+  // Interface.md 7: at the owner's moment the timeline carries when standing orders act at each of
+  // Vesper's places, and the last moment to change them.
+  TEST_METHOD(AtTheOwnersMomentTheTimelineHasVespersActByAndChangeBy)
+  {
+    HostedRun run;
+    run.CatchUp(MONDAY_0703);
+    BriefingBench bench(run);
+    const CommonLogic::Briefing briefing = bench.Read();
+    const CommonLogic::BriefRegion& vesper = bench.Region("Vesper");
+    const BriefingCard& raid = BriefingBench::OnlyRaidOf(briefing, vesper.region);
+
+    const std::vector<CommonLogic::TimelineItem> moments = CommonLogic::ActBys(briefing, run.View(), bench.Arden());
+    std::size_t actBys = 0;
+    std::size_t changeBys = 0;
+    for (const CommonLogic::TimelineItem& moment : moments)
+    {
+      Assert::IsTrue(moment.region == vesper.region);
+      if (moment.kind == CommonLogic::TimelineKind::ActBy)
+      {
+        ++actBys;
+        Assert::IsTrue(moment.at >= Held(raid.actBy));
+      }
+      else if (moment.kind == CommonLogic::TimelineKind::ChangeBy)
+      {
+        ++changeBys;
+        Assert::IsTrue(moment.at == Held(raid.decideBy));
+      }
+    }
+    Assert::AreEqual(std::size_t{2}, actBys); // Vesper Works and Vesper Cut
+    Assert::AreEqual(std::size_t{1}, changeBys);
+    Assert::AreEqual(std::size_t{3}, moments.size());
   }
 
   // Interface.md 5.4's "Now it would stay in": a guard of 3 against 8 to 10 refuses at up to 3 to 2 against.
