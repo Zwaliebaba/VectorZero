@@ -72,7 +72,7 @@ A situation about a settlement that has no act-by is bounded by the soonest its 
 - for what an order changes (an answer, the assault's answer, a fall), `leaveBy`.
 
 The events are, in order:
-1. **The situation opened.** For an inbound contact, the range and drive state come from the seat's reading of it, when the seat holds the reading the governor had.
+1. **The situation opened.** For an inbound contact, the range and drive state come from the observation the situation carries: the reading the governor raised it from.
 2. **It was answered or it ended.** Not yet heard, doctrine answers it at act-by.
 3. **For a situation about a settlement:**
    - the contact arrives: the siege's start when heard; else the earliest arrival from the seat's track; else the sighting plus the settlement's shortest warning of a dark approach;
@@ -134,9 +134,9 @@ The other figures behind the example:
 - **A desk computed in `GameLogic`.** Anything the desk shows has to be in the seat's view, or follow from the system and where the seat is.
 - **Storing the desk's or the ledger's state.** They hold none, so marking a report read, or "keep or change" answered, needs a decision of its own.
 
-## Where the engine differs from the plan
+## Where the engine differed from the plan
 
-These are not settled here. They are listed for the owner:
-- **Halla never hears what the Pale saw at the moment of a sighting.** A far region passes on its tracks in its daily summary (S4.10), so the seat at Halla has no track of the raiders at 07:05. The Pale's summary of 07:00 brings one at about 12:00, and by then the reading it brings is a later one. Row 1's time is right, from the situation's opening, but "at 20,000 km, drives off" cannot be read at 07:00. The same gap keeps a report of applied doctrine from saying "what the other answers would have done, from what that report itself observed" (3.5, D41): the situation report carries no observation. Closing it needs the situation report to carry the reading it was raised from, which is a change to the save.
-- **The plan's minutes are rounded to the nearest; the game's clock rounds down.** `FormatClock` and `FormatDuration` would draw the same ledger as "from 02:33" and "14 h 28 min". The tests compare to the nearest minute.
-- **The example's order is sent at 07:05.** The plan says it is 07:02 and the order row says "sent 07:05". The tests read the ledger at 07:05.
+Three differences were put to the owner and answered on 5 December 2026:
+- **The far seat now reads what the governor saw.** A far region passes on its tracks only in its daily summary (S4.10), so Halla had no track of the raiders at 07:05 and could not read "at 20,000 km, drives off" until about 12:00. A situation now carries the observation it was raised from, the reading of its contact the governor held as it opened, and every report of the situation carries it (save version 6). Row 1 reads it, so the example reads as written: the engine's first sighting is at 19,942 km, which the plan rounds. It also lets a report of applied doctrine say what the other answers would have done from what it observed (3.5, D41), which the screens of S4.8 can now draw. It costs bytes: on `ScaleTests` under GCC 13 at -O1 in this container, the stage 3 fortnight's save grows from 21,051 to 25,447 bytes with the same 607,164 events, because each situation, in its governor and in every report of it in flight or held, carries 27 bytes more.
+- **The plan's minutes are the game's.** MvpPlan 3.5 rounded to the nearest minute where `FormatClock` and `FormatDuration` round down. The plan now reads as the game draws: "from 02:33", "14 h 28 min", and an order that would have had to leave on Monday at 20:59. The tests compare with the game's own formatting, exactly.
+- **The example is read at 07:05**, as its order row always said; the prose said 07:02.

@@ -40,27 +40,6 @@ namespace
   return _situation.actBy.value_or(_situation.opened);
 }
 
-/// The reading of _situation's contact the governor raised it from: of the seat's readings of it, the
-/// one whose light left last, no later than the situation opened.
-[[nodiscard]] const TrackReading* ObservationOf(const PlaceView& _view, const Situation& _situation)
-{
-  const Track* track = _situation.contact.has_value() ? _view.Find(*_situation.contact) : nullptr;
-  if (track == nullptr)
-  {
-    return nullptr;
-  }
-  const TrackReading* observation = nullptr;
-  for (const TrackReading& reading : track->readings)
-  {
-    if (reading.report.lightLeft <= _situation.opened &&
-        (observation == nullptr || observation->report.lightLeft < reading.report.lightLeft))
-    {
-      observation = &reading;
-    }
-  }
-  return observation;
-}
-
 /// The last situation of _kind about _settlement that _region reported, opened no earlier than
 /// _since.
 [[nodiscard]] const Situation* LatestAbout(const PlaceView& _view, PlaceId _region, SituationKind _kind, BodyId _settlement, SimTime _since)
@@ -187,12 +166,11 @@ Ledger ReadLedger(const PlaceView& _view, const SituationReading& _reading, cons
     return ledger.rows.back();
   };
 
-  // What the report says: it opened, and it was answered or ended; or doctrine answers it at act-by.
-  const TrackReading* observation =
-    situation.about.kind == SituationKind::UnknownContactInbound ? ObservationOf(_view, situation) : nullptr;
-  if (observation != nullptr)
+  // What the report says: it opened, from the reading the governor raised it from, and it was
+  // answered or ended; or doctrine answers it at act-by.
+  if (situation.about.kind == SituationKind::UnknownContactInbound && situation.observation.has_value())
   {
-    const TrackReport& seen = observation->report;
+    const Observation& seen = *situation.observation;
     LedgerRow& opened = add(LedgerEvent::Opened, seen.lightLeft, settlement, true, false);
     opened.rangeMeters = Distance(seen.positionMeters, _system.BodyPositionAt(settlement, seen.lightLeft.InSeconds()));
     opened.brightness = seen.brightness;

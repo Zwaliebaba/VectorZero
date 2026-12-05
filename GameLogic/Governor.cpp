@@ -248,6 +248,12 @@ void Governor::Open(Universe& _universe, const SituationSubject& _about, std::op
   situation.about = _about;
   situation.contact = _contact;
   situation.opened = _universe.m_now;
+  const CommonLogic::Track* track = _contact.has_value() ? _universe.m_world.PlaceAt(m_region).view.Find(*_contact) : nullptr;
+  if (track != nullptr)
+  {
+    const CommonLogic::TrackReport& seen = track->Current().report;
+    situation.observation = CommonLogic::Observation{seen.lightLeft, seen.positionMeters, seen.brightness, seen.braking};
+  }
   m_situations.push_back(situation);
   Report(_universe, m_situations.back());
 }

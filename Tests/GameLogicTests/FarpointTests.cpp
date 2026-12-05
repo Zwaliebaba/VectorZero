@@ -54,15 +54,13 @@ constexpr BodyId FARPOINT{7};
   return SimTime::Start() + SimDuration::Hours(_hours + 17) + SimDuration::Minutes(_minutes) + SimDuration::Seconds(_seconds);
 }
 
-/// A moment as MvpPlan 3.5 writes it: to the nearest minute.
+/// A moment as MvpPlan 3.5 writes it, and as the game draws it: to the minute, rounded down.
 [[nodiscard]] std::string Clock(SimTime _time)
 {
-  const std::int64_t minutes =
-    CommonLogic::FloorDivide(_time.InMilliseconds() + CommonLogic::MILLISECONDS_PER_MINUTE / 2, CommonLogic::MILLISECONDS_PER_MINUTE);
-  return CommonLogic::FormatClock(SimTime::Milliseconds(minutes * CommonLogic::MILLISECONDS_PER_MINUTE), SimDuration::Hours(7));
+  return CommonLogic::FormatClock(_time, SimDuration::Hours(7));
 }
 
-/// The row's event, both clocks to the nearest minute, and its mark, as one line to compare.
+/// The row's event, both clocks to the minute, and its mark, as one line to compare.
 [[nodiscard]] std::string Row(const LedgerRow& _row)
 {
   static constexpr std::array<const char*, 8> EVENTS = {"Opened",  "Answered", "Ended",       "Arrived",
@@ -142,11 +140,11 @@ public:
     const std::vector<std::string> expected = {
       "Opened | Tue 02:00 | Tue 07:00 | known",
       "Answered | Tue 02:00 | Tue 07:00 | known",
-      "Arrived | from Tue 02:34 | from Tue 07:34 | not yet heard",
-      "Assault | from Tue 03:34 | from Tue 08:34 | not yet heard",
+      "Arrived | from Tue 02:33 | from Tue 07:33 | not yet heard",
+      "Assault | from Tue 03:33 | from Tue 08:33 | not yet heard",
       "Lands | Tue 12:05 | Tue 07:05 | ahead",
       "ResultKnown | - | Tue 17:05 | ahead",
-      "Falls | from Wed 02:34 | from Wed 07:34 | ahead",
+      "Falls | from Wed 02:33 | from Wed 07:33 | ahead",
     };
     Assert::AreEqual(expected.size(), ledger.rows.size());
     for (std::size_t index = 0; index < expected.size(); ++index)
@@ -155,7 +153,7 @@ public:
     }
     Assert::IsTrue(ledger.rows[1].response == CommonLogic::Response::StandTo && !ledger.rows[1].byOrder);
     Assert::IsTrue(ledger.reaches == std::optional<std::size_t>{6});
-    Assert::AreEqual(14.0 + 29.0 / 60.0, ledger.Margin().value_or(SimDuration{}).InHours(), 1.0 / 60.0);
+    Assert::AreEqual("14 h 28 min", CommonLogic::FormatDuration(ledger.Margin().value_or(SimDuration{})).c_str());
 
     // The rows the seat has heard are where the engine put them: the report reached Halla then.
     Assert::AreEqual(0.0, (ledger.rows[1].here - reading->received).InSeconds(), 0.001);
@@ -169,11 +167,13 @@ public:
     Assert::IsTrue(ledger.order.lands == moments.lands && ledger.order.acknowledged == moments.acknowledged &&
                    ledger.order.done == moments.done && ledger.order.resultKnown == moments.resultKnown);
 
-    // Where the engine differs from 3.5: the seat has not heard the track the governor raised the
-    // situation from. A far region sends tracks in its daily summary (S4.10), so "at 20,000 km, drives
-    // off" reaches Halla only with the Pale's summary of 07:00, at about 12:00.
+    // The seat has no track of the raiders yet: a far region sends tracks in its daily summary
+    // (S4.10), and the Pale's of 07:00 reaches Halla at about 12:00. The situation's report carries
+    // the reading the governor raised it from, so "at 20,000 km, drives off" is read at 07:05. The
+    // engine's first sighting falls inside the reach, at 19,942 km, which the plan rounds.
     Assert::IsTrue(view.Find(raiders) == nullptr);
-    Assert::IsFalse(ledger.rows[0].rangeMeters.has_value());
+    Assert::AreEqual(20'000.0, ledger.rows[0].rangeMeters.value_or(0.0) / CommonLogic::METERS_PER_KILOMETER, 100.0);
+    Assert::IsTrue(ledger.rows[0].brightness == CommonLogic::Brightness::Coasting);
 
     // On the desk the sighting is doctrine's, handled, and the threat it raised waits on a clock that
     // could start 34 minutes after the sighting: doctrine's from the start. Nothing needs the seat.

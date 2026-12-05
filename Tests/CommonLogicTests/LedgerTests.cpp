@@ -57,19 +57,15 @@ constexpr CommonLogic::ForceId RAIDERS{9};
   return *body;
 }
 
-/// A moment as MvpPlan 3.5 writes it: to the nearest minute.
+/// A moment as MvpPlan 3.5 writes it, and as the game draws it: to the minute, rounded down.
 [[nodiscard]] std::string Clock(SimTime _time)
 {
-  const std::int64_t minutes =
-    CommonLogic::FloorDivide(_time.InMilliseconds() + CommonLogic::MILLISECONDS_PER_MINUTE / 2, CommonLogic::MILLISECONDS_PER_MINUTE);
-  return CommonLogic::FormatClock(SimTime::Milliseconds(minutes * CommonLogic::MILLISECONDS_PER_MINUTE), SimDuration::Hours(7));
+  return CommonLogic::FormatClock(_time, SimDuration::Hours(7));
 }
 
 [[nodiscard]] std::string Span(SimDuration _duration)
 {
-  const std::int64_t minutes =
-    CommonLogic::FloorDivide(_duration.InMilliseconds() + CommonLogic::MILLISECONDS_PER_MINUTE / 2, CommonLogic::MILLISECONDS_PER_MINUTE);
-  return CommonLogic::FormatDuration(SimDuration::Minutes(minutes));
+  return CommonLogic::FormatDuration(_duration);
 }
 
 /// The seat's view at Halla on the morning of the Farpoint example (MvpPlan 3.5): at 02:00 Farpoint
@@ -112,6 +108,13 @@ public:
     Cl::Situation inbound;
     inbound.about = {Cl::SituationKind::UnknownContactInbound, m_farpoint.index};
     inbound.contact = RAIDERS;
+    if (_withTrack)
+    {
+      const Cl::Vec2 farpoint = m_arden.BodyPositionAt(m_farpoint, seen.InSeconds());
+      const Cl::Vec2 line = farpoint - m_arden.BodyPositionAt(m_paleHarbor, seen.InSeconds());
+      inbound.observation = Cl::Observation{seen, farpoint - line * (Cl::FARPOINT_COASTING_REACH_KILOMETERS * KILOMETER / line.Length()),
+                                            Cl::Brightness::Coasting, false};
+    }
     inbound.opened = seen + SimDuration::Seconds(1);
     inbound.actBy = inbound.opened; // closer than two hours: at once (3.11)
     inbound.applied = Cl::Response::StandTo;
@@ -143,7 +146,7 @@ private:
   CommonLogic::PlaceView m_view;
 };
 
-/// The row's event, both clocks to the nearest minute, and its mark, as one line to compare.
+/// The row's event, both clocks to the minute, and its mark, as one line to compare.
 [[nodiscard]] std::string Row(const LedgerRow& _row)
 {
   static constexpr std::array<const char*, 8> EVENTS = {"Opened",  "Answered", "Ended",       "Arrived",
@@ -162,11 +165,11 @@ void AssertTheFarpointLedger(const CommonLogic::Ledger& _ledger)
   const std::vector<std::string> expected = {
     "Opened | Tue 02:00 | Tue 07:00 | known",
     "Answered | Tue 02:00 | Tue 07:00 | known",
-    "Arrived | from Tue 02:34 | from Tue 07:34 | not yet heard",
-    "Assault | from Tue 03:34 | from Tue 08:34 | not yet heard",
+    "Arrived | from Tue 02:33 | from Tue 07:33 | not yet heard",
+    "Assault | from Tue 03:33 | from Tue 08:33 | not yet heard",
     "Lands | Tue 12:05 | Tue 07:05 | ahead",
     "ResultKnown | - | Tue 17:05 | ahead",
-    "Falls | from Wed 02:34 | from Wed 07:34 | ahead",
+    "Falls | from Wed 02:33 | from Wed 07:33 | ahead",
   };
   Assert::AreEqual(expected.size(), _ledger.rows.size());
   for (std::size_t index = 0; index < expected.size(); ++index)
@@ -175,15 +178,15 @@ void AssertTheFarpointLedger(const CommonLogic::Ledger& _ledger)
   }
   Assert::IsTrue(_ledger.rows[1].response == CommonLogic::Response::StandTo && !_ledger.rows[1].byOrder);
 
-  // "Still in reach: 14 h 29 min before Farpoint can fall."
+  // "Still in reach: 14 h 28 min before Farpoint can fall."
   Assert::IsTrue(_ledger.reaches == std::optional<std::size_t>{6});
-  Assert::AreEqual("14 h 29 min", Span(_ledger.Margin().value_or(SimDuration{})).c_str());
+  Assert::AreEqual("14 h 28 min", Span(_ledger.Margin().value_or(SimDuration{})).c_str());
   Assert::AreEqual("Tue 17:05", Clock(_ledger.order.resultKnown).c_str());
 
-  // "For the first answers an order would have had to leave Halla on Monday at 21:00": too late.
-  Assert::AreEqual("Mon 21:00", Clock(_ledger.rows[1].leaveBy.value_or(SimTime{})).c_str());
-  Assert::AreEqual("Mon 22:34", Clock(_ledger.rows[3].leaveBy.value_or(SimTime{})).c_str());
-  Assert::AreEqual("Tue 21:34", Clock(_ledger.rows[6].leaveBy.value_or(SimTime{})).c_str());
+  // "For the first answers an order would have had to leave Halla on Monday at 20:59": too late.
+  Assert::AreEqual("Mon 20:59", Clock(_ledger.rows[1].leaveBy.value_or(SimTime{})).c_str());
+  Assert::AreEqual("Mon 22:33", Clock(_ledger.rows[3].leaveBy.value_or(SimTime{})).c_str());
+  Assert::AreEqual("Tue 21:33", Clock(_ledger.rows[6].leaveBy.value_or(SimTime{})).c_str());
 }
 
 } // namespace
@@ -202,7 +205,7 @@ public:
     Assert::IsTrue(ledger.rows[0].brightness == CommonLogic::Brightness::Coasting);
   }
 
-  // Without the reading behind the report, the sighting and Farpoint's shortest warning of a dark
+  // Without the reading behind the report or a track, the sighting and Farpoint's shortest warning of a dark
   // approach bound the arrival, and every row reads the same but for the range.
   TEST_METHOD(WithoutTheTrackTheShortestWarningBoundsTheArrival)
   {

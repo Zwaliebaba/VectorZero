@@ -2,7 +2,9 @@
 
 #include "Catalogue.h"
 #include "Ids.h"
+#include "Sensing.h"
 #include "SimTime.h"
+#include "Vec2.h"
 
 #include <cstdint>
 #include <optional>
@@ -27,6 +29,19 @@ struct SituationSubject
   [[nodiscard]] friend constexpr bool operator==(const SituationSubject&, const SituationSubject&) noexcept = default;
 };
 
+/// The reading an inbound contact's situation was raised from, as the governor held it: when its
+/// light left the contact, where the contact was then, and how it burned. It travels with every
+/// report of the situation, so a seat far from the region reads what the governor saw, and a report
+/// of applied doctrine can say what the other answers would have done from it (D41; the owner's
+/// answer of 5 December 2026).
+struct Observation
+{
+  SimTime lightLeft;
+  Vec2 positionMeters;
+  Brightness brightness = Brightness::Coasting;
+  bool braking = false;
+};
+
 /// One situation a region's governor has raised (MvpPlan 3.11): when, by when it must be answered,
 /// and what was done. Reported to the seat whenever any of that changes.
 struct Situation
@@ -36,6 +51,7 @@ struct Situation
 
   /// For unknown contact inbound, the contact: one situation for each contact and settlement.
   std::optional<ForceId> contact;
+  std::optional<Observation> observation; // for unknown contact inbound, the reading it was raised from
 
   SimTime opened;
 

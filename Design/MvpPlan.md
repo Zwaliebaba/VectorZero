@@ -143,21 +143,21 @@ The player's own ships are beliefs too. Each is shown at its last reported posit
 
 The desk ends with one line: "nothing known needs you before 19:40", the earliest moment of the first two groups.
 
-**The ledger** is how a distant report is read: rows of "there" and "here", each marked *known* or *not yet heard*, then what an order sent now would still reach ("still in reach: lands 12:05, 14 h 29 min before it can fall") and what it would not ("too late"). An order's path has four named moments: *lands*, *acknowledged*, *done*, *result known*.
+**The ledger** is how a distant report is read: rows of "there" and "here", each marked *known* or *not yet heard*, then what an order sent now would still reach ("still in reach: lands 12:05, 14 h 28 min before it can fall") and what it would not ("too late"). An order's path has four named moments: *lands*, *acknowledged*, *done*, *result known*.
 
-The Farpoint example, used in the tests and at both gates. The seat is at Halla, five light-hours from the Pale, and it is Tuesday 07:02.
+The Farpoint example, used in the tests and at both gates. The seat is at Halla, five light-hours from the Pale, and it is Tuesday 07:05. Times are to the minute and rounded down, as the game draws them.
 
 | There | Here | | |
 |---|---|---|---|
 | Tue 02:00 | 07:00 | Contacts at 20,000 km, drives off | known |
 | Tue 02:00 | 07:00 | Doctrine answered: stand to | known |
-| from 02:34 | from 07:34 | They can have arrived | not yet heard |
-| from 03:34 | from 08:34 | Doctrine answers the assault | not yet heard |
-| Tue 12:05 | sent 07:05 | An order sent now lands | still in reach: 14 h 29 min before Farpoint can fall |
+| from 02:33 | from 07:33 | They can have arrived | not yet heard |
+| from 03:33 | from 08:33 | Doctrine answers the assault | not yet heard |
+| Tue 12:05 | sent 07:05 | An order sent now lands | still in reach: 14 h 28 min before Farpoint can fall |
 | | 17:05 | Earliest its result can be known | |
-| Wed 02:34 | Wed 07:34 | Earliest Farpoint can fall, and be heard to have fallen | |
+| Wed 02:33 | Wed 07:33 | Earliest Farpoint can fall, and be heard to have fallen | |
 
-For the first answers an order would have had to leave Halla on Monday at 21:00, five hours before anything was seen: too late. The order that matters is still in reach: the Pale Guard, 3.1 hours from Farpoint.
+For the first answers an order would have had to leave Halla on Monday at 20:59, five hours before anything was seen: too late. The order that matters is still in reach: the Pale Guard, 3.1 hours from Farpoint.
 
 ### 3.6 Events and reproducibility
 

@@ -123,7 +123,7 @@ struct Ledger
   /// The first row an answer sent now still lands before: "still in reach". None: too late.
   std::optional<std::size_t> reaches;
 
-  /// How long before the row it reaches the answer lands: "14 h 29 min before it can fall".
+  /// How long before the row it reaches the answer lands: "14 h 28 min before it can fall".
   [[nodiscard]] std::optional<SimDuration> Margin() const;
 };
 
