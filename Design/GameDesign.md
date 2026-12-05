@@ -363,6 +363,11 @@ A guard taken inside the walls costs nothing until it is lost. Time spent and pr
 
 **Provisional** until the playtest's adversarial raid plan has probed it (MvpPlan section 14).
 
+**Amended (2026-12-05).** The first scripted nights (MvpPlan S4.11) found presence paying both ways: a guard whose ruler was asleep stood to and was destroyed where a waking ruler's shadow would have made it refuse, and a waking ruler's cover took a guard out of works it would have held. The owner decided three things about the first situation of the catalogue, "unknown contact inbound":
+- **The default shadows, as a ruler at the desk would.** Where a region has no standing answer to an unknown contact, or its answer's condition does not hold, the governor shadows the contact where the guard, counted without its dug-in point, would refuse it at the region's accepted odds, and stands to otherwise. A standing answer of Shadow still shadows whatever the odds.
+- **A cover never trades a holding position for a losing field.** The guard goes out to cover the approach only where, without its dug-in point, it outnumbers the contact as its commander counts it. It then holds the field even against the point more that the band allows, a tie going to it as the side there first. Otherwise the default applies. This is "go out only at an advantage", read exactly; the engine's reading of it awaits the owner's confirmation (MvpPlan section 13).
+- **A lost track is not inbound.** A contact outside all cover no longer counts as coming, however close its last report put it.
+
 **Later, not decided: a cell that splits, and postures.** Any answer could be split once along the one thing its situation turns on; or one stance could fill a whole row, with single answers overridden. Both are answers to scope when regions multiply. Postures have a known price: one probe then reads the whole row.
 
 **Decided (D56). Relief is offered as two answers.** *Relieve at once* leaves on the sighting: it arrives first and fights dug in, and a feint can draw it off. *Relieve when the clock starts* cannot be baited, and it fights without the advantage of being dug in. The governor's default is the second.
@@ -555,7 +560,7 @@ The goal is that a player never has to act urgently at night (1). Far from the s
 
 **How it plays.** The player goes to sleep at 23:00. At 23:10 a neighbour lights the drives of a fleet twice the size of the home squadron. At 02:40 it arrives; the squadron is taken inside, and the siege clock starts. At 07:00 the player reads: "Home squadron inside the walls since 02:40. Outpost cannot fall before 02:40 tomorrow." The morning holds three choices: sally and fight without the walls, slip the squadron away to fight another day, or wait for an ally. Nothing was lost in the night; what is lost by tomorrow is the player's doing.
 
-**Provisional** until the scripted night of MvpPlan S4.11 has been run under this rule and under the alternative; the plan keeps both behind one tuning value. If what is lost for good still differs by more than a tenth of a week's output between a ruler who visits four times a day and one who never leaves, the decision is reopened.
+**Provisional** until the scripted nights of MvpPlan S4.11 have been run under this rule and under the alternative; the plan keeps both behind one tuning value. If, on any night of the set, what is lost for good over the day after the raider arrives still differs by more than a tenth of a week's output between a ruler who visits four times a day and one who never leaves, the decision is reopened (amended 2026-12-05: every night of a set, each measured over one day after arrival).
 
 **Set aside: withdraw.** A guard that would not hold the field leaves whole for the region's nearest other settlement. It needs no new rule, but every clock then starts unopposed, the fleet is never at stake, and a lone settlement's guard has nowhere to go.
 
@@ -733,7 +738,7 @@ Both periods are starting values. An account that never reached a milestone laps
 | The most two weeks away may cost | to be set | Open (D42) |
 | A store's limit and its reserve | about two weeks and one week of the region's output | Decided (D45) as starting values |
 | Plunder at the end of a siege | half of what lies above the reserve | Decided (D42) as a starting value |
-| What a captured settlement keeps | its site and about half of what was built | Decided (D43) as a starting value |
+| What a captured settlement keeps | half of the settlement's own output for good, and any garrison taken inside the walls at 20 a point; no stores | Decided (D43, amended 2026-12-05) as a starting value |
 | Upkeep per point of strength per day | to come out of a model | Open (D45) |
 | The odds a force will accept | evens, 1.5 to 1, 2 to 1 or any odds, per region | Decided (D55) as starting values |
 | Shortest siege, smallest outpost | 24 hours | Decided (D14) as a starting value |
@@ -879,8 +884,8 @@ In the order the decisions depend on each other.
 | D51 | 2026-12-04 | A rule of scale; anything with a clock is reported at once; a governor's request arrives as a drafted operation; one autopilot. |
 | D52 | 2026-12-04 | A burning force shows its size within a band; the price of surprise is shown to both sides. |
 | D53 | 2026-12-04 | The first playable is built directly as the MVP application: no paper stage and no console stage. Lists before the map, gates with criteria and rules held by tests stand from D35. |
-| D54 | 2026-12-04 | The guard inside the walls: a guard that would lose is taken inside, not destroyed, and is lost only with its settlement. Provisional until the scripted night has been run. |
-| D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. |
+| D54 | 2026-12-04 | The guard inside the walls: a guard that would lose is taken inside, not destroyed, and is lost only with its settlement. Provisional until the scripted night has been run. Amended 2026-12-05: the test is every night of a set, each measured over one day after the raider arrives. |
+| D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. Amended 2026-12-05: the default to an unknown contact shadows where the guard, without its dug-in point, would refuse it; a cover goes out only where the guard, without its dug-in point, outnumbers the contact as counted; a lost track is not inbound. |
 | D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
 | D57 | 2026-12-04 | The best answer is the one that loses least for good, counted in materials: a point of strength 20, a unit of propellant 3. Amended 2026-12-05: the trader sells propellant at 4. |
 
