@@ -1,18 +1,26 @@
 #include "pch.h"
 
 #include "Arden.h"
+#include "Camera.h"
 #include "Flight.h"
 #include "Framing.h"
+#include "MapLabels.h"
 #include "MapMarks.h"
 #include "Order.h"
 #include "PlaceView.h"
 #include "Report.h"
 #include "SimTime.h"
 #include "Track.h"
+#include "Tuning.h"
+#include "Units.h"
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <vector>
@@ -217,6 +225,142 @@ public:
     // 10 km/s at a pixel to 10,000 km: half a pixel takes 500 s, more than the longest wait.
     Assert::AreEqual(GameApp::LONGEST_REDRAW_SECONDS, GameApp::MapRedrawSeconds(1.0e4, 1.0e-7));
     Assert::AreEqual(5.0, GameApp::MapRedrawSeconds(1.0e4, 1.0e-5), 1e-9);
+  }
+
+  // MvpPlan S5.4 (D59): tilted, what lies beyond the middle of the view keeps less of its colour, to
+  // MAP_FAR_SIDE_DIM_PERCENT less at the far edge; the near side and a flat view keep all of it.
+  TEST_METHOD(TheFarSideIsDimmer)
+  {
+    const double dim = static_cast<double>(CommonLogic::MAP_FAR_SIDE_DIM_PERCENT) / 100.0;
+    Assert::AreEqual(1.0f, GameApp::FarSideShare(-5.0, 10.0));
+    Assert::AreEqual(1.0f, GameApp::FarSideShare(0.0, 10.0));
+    Assert::AreEqual(static_cast<float>(1.0 - dim * 0.5), GameApp::FarSideShare(5.0, 10.0), 1e-6f);
+    Assert::AreEqual(static_cast<float>(1.0 - dim), GameApp::FarSideShare(10.0, 10.0), 1e-6f);
+    Assert::AreEqual(static_cast<float>(1.0 - dim), GameApp::FarSideShare(80.0, 10.0), 1e-6f);
+    Assert::AreEqual(1.0f, GameApp::FarSideShare(5.0, 0.0), L"looking straight down there is no far side");
+
+    NeuronClient::Camera camera;
+    camera.Frame({0.0, 0.0}, 1.0e9, {1'600.0f, 1'000.0f});
+    Assert::AreEqual(0.0, GameApp::FarEdgeDepth(camera));
+    camera.SetElevation(CommonLogic::MAP_TILT_ELEVATION_DEGREES * std::numbers::pi / 180.0);
+    // The top edge of a 1,000-pixel map 10^9 m wide lies 3.125 × 10^8 m up the screen, which the
+    // tilt spreads across the plane and then carries away from the viewer.
+    const double elevation = CommonLogic::MAP_TILT_ELEVATION_DEGREES * std::numbers::pi / 180.0;
+    Assert::AreEqual(3.125e8 / std::tan(elevation), GameApp::FarEdgeDepth(camera), 1.0);
+  }
+
+  // MvpPlan S5.4 (D59): the ecliptic grid lies on the plane, at whole multiples of a round length so
+  // that it holds still, fades from the near edge of the view to the far, and is not drawn flat.
+  TEST_METHOD(TheGridLiesOnThePlaneAndFades)
+  {
+    NeuronClient::Camera camera;
+    camera.Frame({3.0e11, -2.0e11}, 1.0e12, {1'600.0f, 1'000.0f});
+    Assert::IsTrue(GameApp::GridFor(camera).strokes.empty(), L"flat is today's map");
+
+    camera.SetElevation(CommonLogic::MAP_TILT_ELEVATION_DEGREES * std::numbers::pi / 180.0);
+    const GameApp::EclipticGrid grid = GameApp::GridFor(camera);
+    Assert::IsFalse(grid.strokes.empty());
+    // The plane in view is 10^12 m wide and about 1.09 × 10^12 m deep: squares of 0.5 AU.
+    Assert::AreEqual(0.5 * CommonLogic::METERS_PER_AU, grid.spacingMeters, 1.0);
+    Assert::IsTrue(grid.label == L"0.5 AU \u00B7 4.16 light-minutes");
+
+    float nearest = 0.0f;
+    float farthest = 1.0f;
+    for (const GameApp::GridStroke& stroke : grid.strokes)
+    {
+      // Every stroke is a piece of a line of the plane at a whole multiple of the spacing.
+      const NeuronClient::WorldPoint from = camera.ToPlane(stroke.from);
+      const NeuronClient::WorldPoint to = camera.ToPlane(stroke.to);
+      const bool alongX = std::abs(from.x - to.x) < std::abs(from.y - to.y);
+      const double fixed = alongX ? from.x : from.y;
+      const double multiple = fixed / grid.spacingMeters;
+      // To a thousandth of a square: a pixel's float rounding, carried back onto the plane.
+      Assert::AreEqual(std::round(multiple), multiple, 1e-3);
+      Assert::IsTrue(stroke.share > 0.0f && stroke.share <= 1.0f);
+      nearest = std::max(nearest, stroke.share);
+      farthest = std::min(farthest, stroke.share);
+    }
+    Assert::IsTrue(nearest > 0.9f && farthest < 0.3f, L"the grid fades with distance");
+
+    // A tall map, as a phone held upright gives, still has a grid of a bounded number of lines.
+    camera.Frame({0.0, 0.0}, 1.0e12, {700.0f, 1'500.0f});
+    const GameApp::EclipticGrid tall = GameApp::GridFor(camera);
+    Assert::IsFalse(tall.strokes.empty());
+    Assert::IsTrue(tall.strokes.size() <=
+                   std::size_t{2} * static_cast<std::size_t>(GameApp::MOST_GRID_LINES) * static_cast<std::size_t>(GameApp::GRID_PIECES));
+  }
+
+  // MvpPlan S5.4: labels are placed from the projected marks, clear of the marks they name and of
+  // one another, tilted as they are flat.
+  TEST_METHOD(LabelsAreClearAtBothCameraSettings)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    constexpr float MARK_RADIUS_PIXELS = 12.0f;
+    constexpr float MERGE_PIXELS = 90.0f;
+    constexpr NeuronClient::Size VIEWPORT = {1'600.0f, 1'000.0f};
+    for (const GameApp::FramingKind kind : {GameApp::FramingKind::Neighborhood, GameApp::FramingKind::TwoRegions})
+    {
+      for (const bool flat : {true, false})
+      {
+        const double elevation = flat ? std::numbers::pi / 2.0 : CommonLogic::MAP_TILT_ELEVATION_DEGREES * std::numbers::pi / 180.0;
+        const GameApp::Framing framing = GameApp::FrameFor(kind, arden, 0.0, 1.6 * std::sin(elevation));
+        NeuronClient::Camera camera;
+        camera.Frame(framing.center, framing.widthMeters, VIEWPORT);
+        camera.SetElevation(elevation);
+
+        std::vector<std::optional<NeuronClient::Point>> points(arden.BodyCount());
+        for (std::size_t index = 0; index < arden.BodyCount(); ++index)
+        {
+          const CommonLogic::Vec2 position = arden.BodyPositionAt(CommonLogic::BodyId{static_cast<std::uint16_t>(index)}, 0.0);
+          const NeuronClient::Point point = camera.ToScreen({position.x, position.y});
+          if (point.x >= 0.0f && point.y >= 0.0f && point.x < VIEWPORT.width && point.y < VIEWPORT.height)
+          {
+            points[index] = point;
+          }
+        }
+        const std::vector<GameApp::MapLabel> labels = GameApp::LabelBodies(arden, points, MARK_RADIUS_PIXELS, MERGE_PIXELS);
+        std::vector<NeuronClient::Size> sizes;
+        sizes.reserve(labels.size());
+        for (const GameApp::MapLabel& label : labels)
+        {
+          sizes.push_back({static_cast<float>(label.text.size()) * 9.0f, 18.0f});
+        }
+        std::vector<NeuronClient::Rect> marks;
+        for (const std::optional<NeuronClient::Point>& point : points)
+        {
+          if (point.has_value())
+          {
+            marks.push_back(NeuronClient::Rect{point->x, point->y, point->x, point->y}.Inflated(MARK_RADIUS_PIXELS));
+          }
+        }
+        const std::vector<std::optional<NeuronClient::Rect>> placed =
+          NeuronClient::PlaceLabels(marks, labels, sizes, MARK_RADIUS_PIXELS,
+                                    NeuronClient::Rect{0.0f, 0.0f, VIEWPORT.width, VIEWPORT.height})
+            .rects;
+        Assert::IsTrue(std::ranges::any_of(placed, [](const auto& _rect) { return _rect.has_value(); }));
+        for (std::size_t index = 0; index < placed.size(); ++index)
+        {
+          if (!placed[index].has_value())
+          {
+            continue;
+          }
+          const NeuronClient::Rect& rect = *placed[index];
+          // Clear of every mark, its own among them.
+          for (const NeuronClient::Rect& mark : marks)
+          {
+            Assert::IsFalse(rect.left < mark.right && mark.left < rect.right && rect.top < mark.bottom && mark.top < rect.bottom);
+          }
+          for (std::size_t other = index + 1; other < placed.size(); ++other)
+          {
+            if (placed[other].has_value())
+            {
+              const NeuronClient::Rect& next = *placed[other];
+              Assert::IsFalse(rect.left < next.right && next.left < rect.right && rect.top < next.bottom && next.top < rect.bottom);
+            }
+          }
+        }
+      }
+    }
   }
 };
 

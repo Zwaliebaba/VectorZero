@@ -58,7 +58,8 @@ using WidgetId = std::uint64_t;
 }
 
 /// The kit's colours. Colour never carries a meaning alone (MvpPlan 3.10): a selected tab is also
-/// bold and underlined, a pressed button also moves its outline.
+/// bold and underlined, a pressed button also moves its outline, and each of the last four goes with
+/// a shape and a word wherever it is used (Interface.md 4).
 struct Theme
 {
   Color background;
@@ -70,6 +71,10 @@ struct Theme
   Color accent;
   Color accentText;
   Color focus;
+  Color needs;    // amber: what asks for the player
+  Color standing; // teal: what is done in advance
+  Color motion;   // violet: what is under way
+  Color warning;  // red: what is overdue or lost, and what destroys
 };
 
 inline constexpr Theme DEFAULT_THEME = {
@@ -82,7 +87,71 @@ inline constexpr Theme DEFAULT_THEME = {
   {0.300f, 0.620f, 0.950f, 1.0f}, // accent
   {0.020f, 0.040f, 0.080f, 1.0f}, // text on the accent
   {1.000f, 0.780f, 0.250f, 1.0f}, // the keyboard focus ring
+  {0.949f, 0.706f, 0.255f, 1.0f}, // needs: #F2B441
+  {0.373f, 0.780f, 0.722f, 1.0f}, // standing: #5FC7B8
+  {0.663f, 0.545f, 0.941f, 1.0f}, // motion: #A98BF0
+  {0.949f, 0.443f, 0.420f, 1.0f}, // warning: #F2716B
 };
+
+/// How much a button asks to be pressed (Interface.md 3.3). At most one Primary is on screen.
+enum class Emphasis : std::uint8_t
+{
+  Primary,   // filled with the accent: the one thing the screen is for
+  Secondary, // outlined in the accent: a real action that is not the point
+  Quiet,     // neither filled nor outlined until pressed: navigation and small tools
+  Danger     // outlined in the warning colour, with a triangle before the label
+};
+
+/// The small shapes the kit draws before a word, so that a colour is never alone.
+enum class Glyph : std::uint8_t
+{
+  None,
+  Diamond,  // ◆
+  Shield,   // ⛨
+  Arrow,    // ▶
+  Triangle, // ▲
+  Clock,    // 🕑
+  Square,   // ■
+  Disc,     // ●
+  Ring,     // ○
+  Lines     // ☰
+};
+
+/// One row of an option group: a bold label, up to three lines of detail, and an optional badge.
+struct OptionDesc
+{
+  std::wstring_view label;
+  std::wstring_view detail;
+  std::wstring_view badge;
+  Glyph badgeGlyph = Glyph::None;
+  bool badgeInStanding = false; // the badge in the standing colour, else muted
+};
+
+/// One tab of the bottom bar: a shape above a word.
+struct TabDesc
+{
+  std::wstring_view label;
+  Glyph icon = Glyph::None;
+};
+
+/// A screen's area split for a pinned footer: the page above, the footer below it.
+struct FooterLayout
+{
+  Rect page;
+  Rect footer;
+};
+
+/// How a toggle looks: a box with a tick, or a switch that slides.
+enum class ToggleLook : std::uint8_t
+{
+  Box,
+  Switch
+};
+
+class Ui;
+
+/// What a popover draws inside the area it is given.
+using PopoverContent = std::function<void(Ui&, const Rect&)>;
 
 /// The interface kit (MvpPlan 3.10): immediate mode, so a screen states every frame what it shows
 /// and learns from the return values what was touched. It knows nothing of the game.
@@ -92,6 +161,9 @@ inline constexpr Theme DEFAULT_THEME = {
 /// the finger, however small what is drawn on it, and where targets overlap the touch goes to the
 /// nearest thing drawn (Layout.h). On the desktop the arrow keys and Tab move a focus through the
 /// targets, Enter activates it, and Page Up and Page Down turn the page of a list.
+///
+/// A popover or a coach mark is drawn on a second layer, after everything else in the frame, and
+/// what it covers takes no touch (ADR-022).
 class Ui
 {
 public:
@@ -112,6 +184,13 @@ public:
 
   void Begin(const FrameDesc& _frame, DrawList& _draw);
   void End();
+
+  /// How many Primary buttons the last frame drew. More than one is a defect of the screen, and a
+  /// debug build says so in the debugger's output.
+  [[nodiscard]] std::size_t PrimaryCount() const noexcept
+  {
+    return m_previousPrimaries;
+  }
 
   /// True when this frame changed something a widget shows (a button was activated, a page turned),
   /// so the frame just drawn may already be out of date and another should follow.
@@ -158,10 +237,27 @@ public:
   float Label(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color);
 
   /// True in the frame it is activated.
-  bool Button(WidgetId _id, const Rect& _visual, std::wstring_view _label);
+  bool Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emphasis _emphasis = Emphasis::Secondary);
 
   /// Flips _on when activated, and returns true then.
-  bool Toggle(WidgetId _id, const Rect& _visual, std::wstring_view _label, bool& _on);
+  bool Toggle(WidgetId _id, const Rect& _visual, std::wstring_view _label, bool& _on, ToggleLook _look = ToggleLook::Box);
+
+  /// One option of a group (Interface.md 12.2): a radio ring, the bold label with its badge, and the
+  /// wrapped detail. Selected, the ring is filled, a 1 mm bar marks the leading edge and the fill is
+  /// lighter. True in the frame it is activated.
+  bool Option(WidgetId _id, const Rect& _visual, const OptionDesc& _option, bool _selected);
+
+  /// The height an option takes at a width. The detail is written to three lines at most (Interface.md
+  /// 12.2); the row grows to hold whatever it is given rather than cut it.
+  [[nodiscard]] float OptionHeight(const OptionDesc& _option, float _widthPixels) const;
+
+  /// The options one under another from the top of _area. Returns the one activated in this frame,
+  /// which also becomes _selected; exactly one is drawn selected when _selected has a value.
+  std::optional<std::size_t> OptionGroup(WidgetId _id, const Rect& _area, std::span<const OptionDesc> _options,
+                                         std::optional<std::size_t>& _selected);
+
+  /// The height OptionGroup takes for _options at a width.
+  [[nodiscard]] float OptionGroupHeight(std::span<const OptionDesc> _options, float _widthPixels) const;
 
   /// One of several options side by side; sets _selected and returns true when another is chosen.
   bool Choice(WidgetId _id, const Rect& _area, std::span<const std::wstring_view> _options, std::size_t& _selected);
@@ -169,8 +265,58 @@ public:
   /// Tabs across the top of a page; like Choice, drawn as tabs.
   bool Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view> _labels, std::size_t& _selected);
 
+  /// The bottom tab bar of a phone (Interface.md 3.1): each tab a shape above its word. The chosen
+  /// tab's word is bold and a bar runs along its top.
+  bool BottomTabs(WidgetId _id, const Rect& _area, std::span<const TabDesc> _tabs, std::size_t& _selected);
+
+  /// The height of the bottom tab bar.
+  [[nodiscard]] float BottomTabsHeight() const noexcept;
+
   /// A small round mark with a full-size target, as the map will draw a ship.
   bool Mark(WidgetId _id, Point _center, float _radiusPixels, Color _color);
+
+  /// A tag: a shape and a bold word in one colour, from the left of _visual, centred on its height.
+  void Tag(const Rect& _visual, Glyph _glyph, std::wstring_view _word, Color _color);
+  [[nodiscard]] Size TagSize(std::wstring_view _word) const;
+
+  /// A time chip: a rounded label led by a clock, which can be tapped. True in the frame it is.
+  bool TimeChip(WidgetId _id, const Rect& _visual, std::wstring_view _text);
+  [[nodiscard]] Size TimeChipSize(std::wstring_view _text) const;
+
+  /// One of the kit's shapes, filling _box.
+  void DrawGlyph(Glyph _glyph, const Rect& _box, Color _color);
+
+  /// Splits _area for a footer pinned to its bottom, tall enough for _rows buttons, and draws the
+  /// footer's ground. What scrolls or pages is laid out in the page above it, never behind it.
+  FooterLayout PinnedFooter(const Rect& _area, std::size_t _rows = 1);
+
+  // ── The overlay layer (ADR-022) ──────────────────────────────────────────────────────────────
+  /// Opens popover _id, closing any other: one is open at a time.
+  void OpenPopover(WidgetId _id) noexcept;
+  void ClosePopover() noexcept;
+  [[nodiscard]] bool PopoverOpen(WidgetId _id) const noexcept
+  {
+    return m_popover == _id;
+  }
+
+  /// While popover _id is open, draws it beside _anchor on the side with room, with a pointer at
+  /// the anchor, and _content inside an area of _contentSize. A tap outside it or Escape closes it;
+  /// so does a frame in which it is not drawn. Returns whether it is open.
+  bool Popover(WidgetId _id, const Rect& _anchor, Size _contentSize, const PopoverContent& _content);
+
+  /// The padding round a popover's content, for sizing it.
+  [[nodiscard]] float PopoverPaddingPixels() const noexcept;
+
+  /// Dims the screen at 70% except a hole round _target, and puts a card beside the hole with
+  /// _title in bold, _text, _step in muted text and a Primary button labelled _primary, which is
+  /// left out when empty. Only the hole and the card take touches. True when the button is activated.
+  bool CoachMark(WidgetId _id, const Rect& _target, std::wstring_view _title, std::wstring_view _text, std::wstring_view _step,
+                 std::wstring_view _primary);
+
+  /// Notes where something was drawn this frame, for whoever must point at it the next (a coach
+  /// mark drawn before the thing it explains).
+  void Remember(WidgetId _id, const Rect& _rect);
+  [[nodiscard]] std::optional<Rect> Remembered(WidgetId _id) const noexcept;
 
   /// Rows of wrapped text, a page at a time, whole rows only, with Previous and Next beneath. The
   /// page turns on a swipe, the wheel, Page Up and Page Down, or the buttons. Returns the row
@@ -203,6 +349,32 @@ private:
   };
 
   void Resolve(const InputEvent& _event);
+  [[nodiscard]] std::optional<WidgetId> TargetAt(Point _point) const noexcept;
+  [[nodiscard]] bool Covered(Point _point) const noexcept;
+  [[nodiscard]] bool Focusable(const HitTarget& _target) const noexcept;
+  [[nodiscard]] Rect PlaceBeside(const Rect& _anchor, Size _size) const noexcept;
+  [[nodiscard]] float GlyphPixels() const noexcept;
+  [[nodiscard]] float MeasureWidth() const noexcept;
+
+  struct OptionMetrics
+  {
+    float ringPixels = 0.0f;
+    float textLeftOffset = 0.0f; // from the row's left edge
+    float textWidth = 0.0f;
+    float labelWidth = 0.0f;
+    float labelHeight = 0.0f;
+    float badgeWidth = 0.0f;
+    bool badgeBeside = true; // on the label's line, else on a line of its own under it
+    float headHeight = 0.0f; // the label and its badge
+    float detailHeight = 0.0f;
+    float height = 0.0f;
+  };
+  [[nodiscard]] OptionMetrics MeasureOption(const OptionDesc& _option, float _widthPixels) const;
+  void FillPolygon(std::span<const Point> _points, Color _color);
+  void DrawPointer(const Rect& _panel, const Rect& _anchor, Color _color);
+  void AddCover(WidgetId _id, const Rect& _area);
+  void BeginOverlay() noexcept;
+  void EndOverlay() noexcept;
   void MoveFocus(int _step);
   void TurnPage(std::optional<WidgetId> _list, int _pages);
   [[nodiscard]] std::optional<WidgetId> ListAt(Point _point) const noexcept;
@@ -225,6 +397,17 @@ private:
   Theme m_theme;
   FrameDesc m_frame;
   DrawList* m_draw = nullptr;
+  DrawList* m_pageDraw = nullptr;
+  DrawList m_overlayDraw;
+  HitLayer m_layer = HitLayer::Page;
+
+  std::optional<WidgetId> m_popover; // the one popover open
+  bool m_popoverDrawn = false;
+  bool m_popoverFresh = false; // opened in this frame, perhaps after the call that draws it
+  std::vector<std::pair<WidgetId, Rect>> m_remembered;
+  std::vector<std::pair<WidgetId, Rect>> m_previousRemembered;
+  std::size_t m_primaries = 0;
+  std::size_t m_previousPrimaries = 0;
 
   std::vector<HitTarget> m_targets;
   std::vector<HitTarget> m_previousTargets;

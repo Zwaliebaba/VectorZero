@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Camera.h"
 #include "Flight.h"
 #include "Geometry.h"
 #include "Ids.h"
@@ -119,5 +120,44 @@ struct FlightEnds
 /// How fast the track's contact is believed to move, or its circle or corridor to grow, at _now.
 [[nodiscard]] double TrackSpeedMetersPerSecond(const CommonLogic::TrackReport& _report, const CommonLogic::TrackAssessment& _assessment,
                                                CommonLogic::SimTime _now) noexcept;
+
+/// How much of its colour something at _depthMeters beyond the middle of the view keeps, tilted:
+/// all of it on the near side, and less with depth, down to MAP_FAR_SIDE_DIM_PERCENT less at
+/// _farEdgeDepthMeters and beyond (D59). With no far edge, as when the view looks straight down, all
+/// of it.
+[[nodiscard]] float FarSideShare(double _depthMeters, double _farEdgeDepthMeters) noexcept;
+
+/// How far beyond the middle of the view the far edge of _camera's view of the plane lies.
+[[nodiscard]] double FarEdgeDepth(const NeuronClient::Camera& _camera) noexcept;
+
+/// One stroke of the ecliptic grid: a piece of a grid line, in pixels, and how much of the grid's
+/// colour it is drawn with.
+struct GridStroke
+{
+  NeuronClient::Point from;
+  NeuronClient::Point to;
+  float share = 1.0f;
+};
+
+/// The grid on the plane of the system that the tilted map draws (D59): lines a round distance
+/// apart, at whole multiples of it so that they hold still as the view moves, across the part of
+/// the plane in view, each cut into pieces that fade from the near edge of the view to the far.
+struct EclipticGrid
+{
+  double spacingMeters = 0.0;
+  std::wstring label; // what one square is: "1 AU · 8.32 light-minutes"
+  std::vector<GridStroke> strokes;
+};
+
+/// A grid line is cut into this many pieces, each of one share, for its fade.
+inline constexpr int GRID_PIECES = 12;
+/// No grid has more lines than this in either direction.
+inline constexpr int MOST_GRID_LINES = 48;
+
+/// The grid for _camera: squares of the scale bar's round length for a view half as wide as the
+/// part of the plane in view is long, its width or its depth, whichever is longer: an eighth of it
+/// or a little less. Empty when the camera looks straight down: Flat is today's map, with its scale
+/// bar.
+[[nodiscard]] EclipticGrid GridFor(const NeuronClient::Camera& _camera);
 
 } // namespace GameApp

@@ -207,6 +207,7 @@
   <ItemGroup>
     <ClCompile Include="ActByTests.cpp" />
     <ClCompile Include="AttackerBillTests.cpp" />
+    <ClCompile Include="BriefingTests.cpp" />
     <ClCompile Include="ConflictTests.cpp" />
     <ClCompile Include="ConvoyTests.cpp" />
     <ClCompile Include="DoctrineTests.cpp" />

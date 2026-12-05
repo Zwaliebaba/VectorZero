@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "Arden.h"
+#include "Briefing.h"
 #include "Catalogue.h"
 #include "Desk.h"
 #include "Ledger.h"
@@ -393,6 +394,10 @@ public:
       }
     }
     Assert::IsTrue(answered);
+
+    // And the Briefing reads it as the desk does.
+    const std::optional<CommonLogic::ActBy> briefed = CommonLogic::ActByOf(bench.View(), reading.report.situation, bench.System());
+    Assert::IsTrue(briefed.has_value() && briefed->estimated && briefed->at == soonerArrives - margin);
   }
 
   // A threat to a settlement names no contact. Without a siege it is bounded by the contacts inbound

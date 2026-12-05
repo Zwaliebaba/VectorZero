@@ -170,6 +170,10 @@ std::wstring ItemText(const TimelineItem& _item, SimDuration _startSinceMonday)
                          NoWordSinceText(_item.noWordSince.value_or(_item.at), _startSinceMonday));
     }
     return std::format(L"Report of order {} due {}", _item.subject, at);
+  case TimelineKind::DecideBy:
+    return std::format(L"Decide by {}{}", at, Estimated(_item));
+  case TimelineKind::ChangeBy:
+    return std::format(L"Change by {}{}", at, Estimated(_item));
   }
   return at;
 }

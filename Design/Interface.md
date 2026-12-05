@@ -513,6 +513,16 @@ One line above the map names the chosen thing in words, and "Details" opens the 
 
 The six large buttons become a small cluster at the map's right edge, each at the 9 mm target with a 6 mm visual: **+**, **−**, and a framing button that cycles Home · Home and Vesper · Whole system, with its current name in the caption line. "Centre on it" becomes a ⌖ beside the caption, shown only while something is chosen. The keys stay (ADR-017): + and − zoom, F cycles the framings. They remain because a mouse with no wheel and the keyboard must reach every width (ADR-017).
 
+### 8.7 The tilted view and Flat
+
+The map opens tilted (D59, ADR-021): the system seen from above and to one side, tilted back about 35° with north up and away, every mark the same size near or far. The compact cluster of 8.5 gains one button that names what it does: **Flat** looks straight down, and the map is then the plan of S5.1 exactly, scale bar included; **Tilt** goes back. There is no free tilt and no rotation; pinch, the wheel, a drag and + and − work the same in both.
+
+- **What tilting adds.** The sun and the bodies are lit spheres, lit from the sun. A faint grid lies on the plane of the system, fading towards the far edge. Each force and each contact stands over a small shadow on the plane. What lies beyond the middle of the view is drawn a little dimmer. Labels are never dimmed.
+- **The scale.** Tilted, a bar would be true in one direction only, so there is none: the caption line's foot says what one grid square is, "Grid squares: 1 AU · 8.32 light-minutes", and the orbits carry the rest. Every distance and delay in a label, the caption and Details is unchanged.
+- **The legend** (8.2) gains three rows, shown only while the map is tilted: "● lit grey sphere: a body", "▬ dark shadow under a mark: where it is on the plane", and "grid: one square is the length shown". The scale bar's row is shown only in Flat.
+- **A group has no mark of its own.** Its bodies are drawn, and never its centre, at either setting (the owner's answer of 5 December 2026).
+- **Touch and labels** work on where the marks are drawn, in both settings: a tap goes to the mark drawn under it, and labels are placed clear of the drawn marks (8.3).
+
 ### 8.6 Per size class
 
 Phone and tablet: the Map tab, full screen under the top bar, the caption as a sheet at the bottom. Desktop: the third pane, caption on top. [map-phone.png](Mockups/Redesign/map-phone.png), [map-desktop.png](Mockups/Redesign/map-desktop.png).
@@ -771,6 +781,6 @@ The owner decided on 5 December 2026:
 
 Still open:
 
-- ~~**The convoy situations in "decide" with no decide-by** (15, finding 2)~~. **Closed:** an engine bug, fixed in 5b0ca45. The governor's act-by now reaches the seat, the convoys carry a decide-by (Tue 09:40, Fri 15:40 in the one-raid run) and belong on the Briefing as ordinary Needs you cards; the raid card groups them as any other threatened place.
+- ~~**The convoy situations in "decide" with no decide-by** (15, finding 2)~~. **Closed:** an engine bug, fixed in 5b0ca45. The governor's act-by now reaches the seat, the convoys carry a decide-by (Tue 09:40, Fri 15:40 in the one-raid run) and are on the Briefing as Needs you cards of their own, sorted by decide-by: at Mon 07:20 convoy 0's card comes before the raid card, whose decide-by is Wed 02:38, and convoy 1's after it (`BriefingTests`). The raid card does not fold them in: it holds the "unknown ships" situations of one contact and their help, and a convoy in danger is neither.
 
 Nothing else is open.

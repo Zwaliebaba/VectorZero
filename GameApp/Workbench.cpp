@@ -16,7 +16,7 @@ namespace GameApp
 namespace
 {
 
-constexpr std::array<std::wstring_view, 5> TAB_NAMES = {L"Shapes", L"Text", L"Input", L"List", L"Map"};
+constexpr std::array<std::wstring_view, 6> TAB_NAMES = {L"Shapes", L"Text", L"Input", L"List", L"Map", L"Kit"};
 constexpr double FULL_SCREEN_BUTTON_MILLIMETERS = 32.0;
 
 [[nodiscard]] std::wstring_view ClassName(NeuronClient::SizeClass _class) noexcept
@@ -88,8 +88,11 @@ WorkbenchResult Workbench::Show(NeuronClient::Ui& _ui, const FrameStats& _stats,
   case 3:
     m_list.Show(_ui, content);
     break;
-  default:
+  case 4:
     result.redrawAfterSeconds = m_framing.Show(_ui, content, _now);
+    break;
+  default:
+    m_kit.Show(_ui, content);
     break;
   }
   return result;

@@ -44,7 +44,7 @@ What they read beyond the view is what the seat may know without a message:
 
 They are sorted by when that order must leave, then by region and id. The order is not the order of `actBy`: an act-by at the Pale twelve hours away comes before one at Home ten hours away.
 
-**Where the seat holds no act-by, the desk works one out** with `EstimatedActBy`, and marks it as its own. Every report carries the governor's act-by from the moment the situation opens, and again whenever it moves (ADR-011), so this is left to a situation about a settlement whose governor has none yet. That is a threatened settlement answered "relieve when the clock starts", whose act-by waits on a siege that has not begun, or one answered "relieve at once" that would not fall first. The estimate is worked out from the arrival (see the ledger below). For an unknown contact inbound it is two hours before the arrival (3.11), never before the situation opened. For the others it is the arrival itself, which starts the clock they wait on.
+**Where the seat holds no act-by, the desk works one out** with `EstimatedActBy`, and marks it as its own. Every report carries the governor's act-by from the moment the situation opens, and again whenever it moves (ADR-011), so this is left to a situation about a settlement whose governor has none yet. That is a threatened settlement answered "relieve when the clock starts", whose act-by waits on a siege that has not begun, or one answered "relieve at once" that would not fall first. The estimate is worked out from the arrival (see the ledger below). For an unknown contact inbound it is two hours before the arrival (3.11), never before the situation opened. For the others it is the arrival itself, which starts the clock they wait on. The Briefing's `ActByOf` (S4.13) reads the same estimate, as its comment says it must; it was written against the arrival before this amendment and was brought into line when the two met.
 
 The first version of this ADR assumed that only the threat waiting on the clock lacked an act-by. In fact every situation reached the seat without one until doctrine applied, because the opening report went before act-by was worked out and a move was not reported. The desk then read an inbound contact's window to its arrival rather than to its act-by, two hours too long, so a window doctrine would answer could be offered as a decision, and the ledger had doctrine answer two hours late: in the owner's case, a raider whose governor would answer at 09:50 read as answered from 11:50. A convoy threatened, which is not about a settlement, was offered as a decision with no act-by and no leave-by while its ledger said that nothing could be reached. The owner's decision of 5 December 2026 that governors report act-by closes both.
 
@@ -150,7 +150,10 @@ With the decision on a threat with no siege heard, `DeskTests`' `AThreatWhoseArr
 - the desk not placing the state: `AThreatWhoseArrivalHasPassedUnheardIsWatched`, `AThreatThatWaitsForTheClockIsBoundedByTheArrival` and `FarpointTests`;
 - the ledger not marking its row: `AThreatWhoseArrivalHasPassedUnheardIsWatched`;
 - the state taken before the bound has passed: `AThreatWhoseArrivalHasPassedUnheardIsWatched`, `AThreatThatWaitsForTheClockIsBoundedByTheArrival` and `AThreatIsBoundedByTheContactsInboundToIt`;
-- the verdict on an order sent now left at "too late": `SeatScreensTests`' `AThreatWithNoSiegeHeardReadsAsWatched`.
+- the verdict on an order sent now left at "too late": `SeatScreensTests`' `AThreatWithNoSiegeHeardReadsAsWatched`;
+- the Briefing's `ActByOf` bounding at the arrival rather than by the estimate: `AnInboundActByIsEstimatedTwoHoursBeforeTheArrival`.
+
+The desk not placing the state also fails `BriefingTests`' `AThreatWithNoSiegeHeardIsHandledForYou`, which reads the one-raid run at Wed 06:00: the help for Brask and for Tuve is handled for you, watched with no siege heard.
 
 ## What it costs
 

@@ -1,6 +1,7 @@
 #pragma once
 
-#include "Desk.h"
+#include "Briefing.h"
+#include "Ids.h"
 #include "PlaceView.h"
 #include "SimTime.h"
 #include "StarSystem.h"
@@ -25,7 +26,9 @@ enum class TimelineKind : std::uint8_t
   Completion,    // subject: the order, a build's or an operation's
   ActBy,         // subject: the situation, in its region's count
   OrderInFlight, // subject: the order
-  ReportDue      // subject: the operation's order
+  ReportDue,     // subject: the operation's order
+  DecideBy,      // a "Needs you" card's decide by; subject: its first situation, in its region's count
+  ChangeBy       // a "Yours to change" card's change by; subject: its first situation, in its region's count
 };
 
 /// A moment inside an order's bar: where it lands, is acknowledged and is done (the owner's answer 3).
@@ -46,6 +49,7 @@ struct TimelineItem
   bool overdue = false;               // a report past its time and not heard
   std::optional<SimTime> noWordSince; // an overdue report: the last word of its order
   bool contact = false;               // an arrival: of a contact, not of an own force
+  std::optional<PlaceId> region;      // act-by, decide by and change by: the region of the situation
   std::uint64_t subject = 0;
   std::vector<TimelineMark> marks; // an order in flight: lands, acknowledged, done
 };
@@ -89,11 +93,15 @@ struct StripPlacement
 /// a founding is the outpost built, estimated.
 [[nodiscard]] std::vector<TimelineItem> Completions(const PlaceView& _view);
 
-/// The act-by of each situation in the desk's "decide" group, and of no other.
-[[nodiscard]] std::vector<TimelineItem> ActBys(const Desk& _desk);
+/// The moments of the Briefing's cards that an order still reaches (Interface.md 7, which widens the
+/// owner's answer 4 of S5.3 to "Yours to change"): for each "Needs you" and "Yours to change" card,
+/// the act-by of every situation it stands for, by ActByOf, then its decide by or its change by.
+/// What is handled for the player has none.
+[[nodiscard]] std::vector<TimelineItem> ActBys(const Briefing& _briefing, const PlaceView& _view, const StarSystem& _system);
 
-/// Everything the timeline shows, from the seat's view and its desk: the five kinds in the order
-/// of TimelineKind.
-[[nodiscard]] std::vector<TimelineItem> ReadTimeline(const PlaceView& _view, const StarSystem& _system, const Desk& _desk, SimTime _now);
+/// Everything the timeline shows, from the seat's view and its Briefing, in the order of
+/// TimelineKind but for decide by and change by, which follow the act-by they belong to.
+[[nodiscard]] std::vector<TimelineItem> ReadTimeline(const PlaceView& _view, const StarSystem& _system, const Briefing& _briefing,
+                                                     SimTime _now);
 
 } // namespace CommonLogic

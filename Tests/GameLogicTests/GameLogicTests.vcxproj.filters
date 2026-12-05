@@ -47,6 +47,9 @@
     <ClCompile Include="AttackerBillTests.cpp">
       <Filter>Checks</Filter>
     </ClCompile>
+    <ClCompile Include="BriefingTests.cpp">
+      <Filter>Desk</Filter>
+    </ClCompile>
     <ClCompile Include="ConflictTests.cpp">
       <Filter>Conflict</Filter>
     </ClCompile>
