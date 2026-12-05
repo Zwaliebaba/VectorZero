@@ -49,7 +49,7 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   host.orders.draft = [&run](const CommonLogic::OrderRequest& _request) { return run.Draft(_request); };
   host.orders.preview = [&run](const CommonLogic::OrderRequest& _request) { return run.Preview(_request); };
   host.orders.submit = [&run](const CommonLogic::OrderRequest& _request) { return run.Submit(_request); };
-  // Run.sav (MvpPlan 3.7, ADR-006 version 7): the universe's save, carried with the client's anchor
+  // Run.sav (MvpPlan 3.7, ADR-006 run-file frame 1): the universe's save, carried with the client's anchor
   // and marks. A file whose two delay scales differ is refused, and the run the server began with
   // goes on.
   host.load = [&run](const std::filesystem::path& _runFolder) -> std::optional<GameApp::RunResume>

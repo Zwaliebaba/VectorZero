@@ -19,6 +19,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -130,7 +131,7 @@ public:
   }
 
   // Run.sav holds the delay scale twice, in the universe and in the client's marks: a file where
-  // the two differ is refused (ADR-006 version 7).
+  // the two differ is refused (ADR-006, run-file frame 1).
   TEST_METHOD(AUniverseWhoseScaleDiffersFromTheMarksIsRefused)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, 500);
@@ -149,14 +150,27 @@ public:
     Assert::AreEqual(std::size_t{3}, run.Brief().regions.size());
   }
 
-  // A hosted run has a raiders' base, which the save does not hold yet (ADR-014): its own save is
-  // refused, and the run in play goes on.
-  TEST_METHOD(AHostedRunWithABaseCannotYetBeRestored)
+  // A hosted run has a raiders' base, a group of its own that the save now carries (ADR-006, universe
+  // format 7): saved, restored and caught up, it is the same state as a run that never stopped.
+  TEST_METHOD(AHostedRunWithABaseIsRestoredToTheSameState)
   {
-    HostedRun run;
-    run.CatchUp(SimTime::Start() + SimDuration::Hours(1));
-    Assert::IsFalse(run.Restore(run.SaveBytes(), run.DelayScaleHundredths()));
-    Assert::AreEqual(SimDuration::Hours(1).InMilliseconds(), run.Now().InMilliseconds());
+    HostedRun stopped;
+    stopped.CatchUp(SimTime::Start() + SimDuration::Hours(30));
+    HostedRun restored;
+    Assert::IsTrue(restored.Restore(stopped.SaveBytes(), stopped.DelayScaleHundredths()));
+    Assert::AreEqual(SimDuration::Hours(30).InMilliseconds(), restored.Now().InMilliseconds());
+    Assert::AreEqual(std::size_t{3}, restored.Brief().regions.size());
+
+    HostedRun straight;
+    straight.CatchUp(SimTime::Start() + SimDuration::Days(3));
+    restored.CatchUp(SimTime::Start() + SimDuration::Days(3));
+    Assert::IsTrue(straight.SaveBytes() == restored.SaveBytes());
+
+    // A save cut short is refused, and the run in play goes on.
+    std::vector<std::byte> cut = stopped.SaveBytes();
+    cut.resize(cut.size() / 2);
+    Assert::IsFalse(restored.Restore(std::move(cut), stopped.DelayScaleHundredths()));
+    Assert::AreEqual(SimDuration::Days(3).InMilliseconds(), restored.Now().InMilliseconds());
   }
 
   // The reveal of the truth (ADR-015): appended to Truth.log in the run folder, a block a reveal.

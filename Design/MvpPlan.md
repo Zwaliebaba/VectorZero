@@ -155,7 +155,7 @@ The Farpoint example, used in the tests and at both gates. The seat is at Halla,
 | from 03:33 | from 08:33 | Doctrine answers the assault | not yet heard |
 | 12:05 | sent 07:05 | An order sent now lands | still in reach: 14 h 28 min before Farpoint can fall |
 | | 17:05 | Earliest its result can be known | |
-| Wed 02:33 | Wed 07:33 | Earliest Farpoint can fall, and be heard to have fallen | |
+| from Wed 02:33 | from Wed 07:33 | Earliest Farpoint can fall, and be heard to have fallen | |
 
 For the first answers an order would have had to leave Halla on Monday at 20:59, five hours before anything was seen: too late. The order that matters is still in reach: the Pale Guard, 3.1 hours from Farpoint.
 
@@ -207,7 +207,7 @@ Both live in `Client`.
 | `MapScreen` | Orbits and bodies, the seat, own ships along their plans, and tracks in their four states. Three fixed framings, then free zoom. A scale bar in AU and in light-time. |
 | `TimelineStrip` | Two linear strips, the next 24 hours and the next 14 days: arrivals, completions, act-by moments, orders in flight and reports due. |
 
-On a screen narrower than about 180 mm the screens stack as a sequence (desk, then entry, then map) instead of standing side by side.
+On a screen narrower than about 180 mm the screens stack as a sequence (desk, then entry, then map) instead of standing side by side. With three panes the map is the third, beside the desk and its entry. With two, the desk and its entry stay side by side and the map follows them in sequence, reached by a Map button or the 4 key and left by Back (the owner's answer of 5 December 2026, ADR-017).
 
 ### 3.11 When doctrine applies
 
@@ -632,6 +632,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-015 | The run folder, visits and the developer controls | S4.9 |
 | ADR-016 | The seat screens and the one-process run host | S4.8, S4.9 |
 | ADR-017 | The map's view: precision, free zoom, following a group, and the chooser | S5.1, S5.2 |
+| ADR-019 | Restoring a run with a base, and filling the run's logs | S4.9b |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

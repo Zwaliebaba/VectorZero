@@ -48,11 +48,11 @@ A client without a host shows stage 2's workbench, as before. A client with a ho
 
 **The first run.** The executable starts with a fortnight generated from `HOSTED_RUN_SEED` (20261205), at the playtest's delay scale. **A developer's new run** with a seed is a fortnight drawn from that seed. Without a seed, it is S4.8's "test scenario of one raid": the same desk, with only the first raid of the fortnight drawn from `HOSTED_RUN_SEED`.
 
-**`Run.sav`** (ADR-006 version 7, `GameApp::RunFile` and `SavePolicy`) is wired through the host:
+**`Run.sav`** (ADR-006 run-file frame 1, `GameApp::RunFile` and `SavePolicy`) is wired through the host:
 - `RunHost::save` writes the universe's bytes (`HostedRun::SaveBytes`) with the client's anchor and marks. The client saves whenever `SavePolicy::Due` says so: when a visit's questions open, every `SAVE_INTERVAL_MINUTES`, and on exit. A visit that ended by focus loss is saved as it ends, not when its questions are answered on return.
 - `RunHost::load` reads the file once the run folder is known, hands the universe's bytes to `HostedRun::Restore`, and gives the anchor and marks back to the client.
 - **The delay scale is stored twice**, in the universe and in the marks. `GameLogic::LoadUniverse` refuses a file where they differ, and the run the server began with goes on.
-- **No hosted run can be restored yet.** Every hosted run has a raiders' base, which the save does not hold (ADR-014), so `Universe::Load` refuses it. The file is written, and each start is still a new run, until the save carries the base.
+- **Restoring a hosted run.** Every hosted run has a raiders' base. Until universe format 7 (S4.9b, ADR-019) the save did not hold it and every restore was refused; now it does, and a run is restored.
 - `Restore` names the loaded universe with a freshly built desk's ids, which section 12 gives out in the same order every time.
 
 ### The reveal of the truth

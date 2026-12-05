@@ -16,19 +16,21 @@ namespace GameApp
 namespace
 {
 
-// "VZSV", as the universe's own save begins (ADR-006).
-constexpr std::uint32_t RUN_FILE_MAGIC = 0x56535A56;
+// "VZRF" in the first four bytes: a run file, never to be taken for the universe's own save, which
+// begins "VZSV" (ADR-006).
+constexpr std::uint32_t RUN_FILE_MAGIC = 0x46525A56;
 
-// The version of the file around the universe's save. A loader refuses any other.
-constexpr std::uint32_t RUN_FILE_VERSION = 7;
+// The run-file frame's own counter, apart from the universe format inside it (ADR-006). A loader
+// refuses any other.
+constexpr std::uint32_t RUN_FILE_FRAME = 1;
 
 /// One function for both directions, as every saved type has (ADR-006).
 void Serialize(NeuronCore::SaveArchive& _archive, RunFile& _file)
 {
   _archive.Expect(RUN_FILE_MAGIC);
-  std::uint32_t version = RUN_FILE_VERSION;
-  _archive.Value(version);
-  if (version != RUN_FILE_VERSION)
+  std::uint32_t frame = RUN_FILE_FRAME;
+  _archive.Value(frame);
+  if (frame != RUN_FILE_FRAME)
   {
     _archive.Fail();
   }

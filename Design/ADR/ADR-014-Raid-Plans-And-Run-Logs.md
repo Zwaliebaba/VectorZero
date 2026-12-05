@@ -158,6 +158,8 @@ It also holds the one text each is written as, `FormatRunLogs`, which gives the 
 
 ## The save does not hold the base
 
+**Superseded by universe format 7 (ADR-006, ADR-019, 5 December 2026):** the save now carries the lone groups, and a run with a base saves and loads. What follows is the state this ADR was written in.
+
 The save holds no star system: Arden is the build's (ADR-006, version 2). A world with a base added by `AddLoneBody` saves its forces at a body the loader does not know, so `Universe::Load` refuses that save. Nothing is lost silently, but a run with a raid plan cannot yet be saved and loaded.
 
 Neither the save format nor its version is changed here, because another stream of stage 4 owns them. The fix is one field in the next version. It could be:
