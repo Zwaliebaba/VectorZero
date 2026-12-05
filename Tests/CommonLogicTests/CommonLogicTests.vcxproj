@@ -215,6 +215,7 @@
     <ClCompile Include="PoolTests.cpp" />
     <ClCompile Include="ResponseBudgetTests.cpp" />
     <ClCompile Include="SimTimeTests.cpp" />
+    <ClCompile Include="TimelineTests.cpp" />
     <ClCompile Include="TrackTests.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>

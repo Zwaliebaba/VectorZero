@@ -34,6 +34,9 @@
     <Filter Include="Time">
       <UniqueIdentifier>{CCF59CD3-7A29-5C85-9660-F6F4BC78330C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Timeline">
+      <UniqueIdentifier>{14E307D8-A9B9-5497-B72F-51E8F6B04B17}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Tuning">
       <UniqueIdentifier>{D63C4846-7FB7-5BFF-A852-0E31024F79B0}</UniqueIdentifier>
     </Filter>
@@ -102,6 +105,9 @@
     <ClInclude Include="StarSystem.h">
       <Filter>Space</Filter>
     </ClInclude>
+    <ClInclude Include="Timeline.h">
+      <Filter>Timeline</Filter>
+    </ClInclude>
     <ClInclude Include="Track.h">
       <Filter>Knowledge</Filter>
     </ClInclude>
@@ -169,6 +175,9 @@
     </ClCompile>
     <ClCompile Include="StarSystem.cpp">
       <Filter>Space</Filter>
+    </ClCompile>
+    <ClCompile Include="Timeline.cpp">
+      <Filter>Timeline</Filter>
     </ClCompile>
     <ClCompile Include="Track.cpp">
       <Filter>Knowledge</Filter>

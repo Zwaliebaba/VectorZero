@@ -28,6 +28,9 @@
     <Filter Include="Time">
       <UniqueIdentifier>{CCF59CD3-7A29-5C85-9660-F6F4BC78330C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Timeline">
+      <UniqueIdentifier>{14E307D8-A9B9-5497-B72F-51E8F6B04B17}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -64,6 +67,9 @@
     </ClCompile>
     <ClCompile Include="SimTimeTests.cpp">
       <Filter>Time</Filter>
+    </ClCompile>
+    <ClCompile Include="TimelineTests.cpp">
+      <Filter>Timeline</Filter>
     </ClCompile>
     <ClCompile Include="TrackTests.cpp">
       <Filter>Knowledge</Filter>
