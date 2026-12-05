@@ -46,8 +46,9 @@ struct ScaleBar
 
 /// The scale bar for a view _widthMeters wide: at most a quarter of it, rounded down to 1, 2 or 5
 /// times a power of ten of the unit it is labelled in. That unit is the AU from half an AU up and
-/// the kilometre below; the light-time is in seconds, minutes or hours, whichever is the largest
-/// that is at least one.
+/// the kilometre below; the light-time is in microseconds, milliseconds, seconds, minutes or hours,
+/// whichever is the largest that is at least one. Free zoom's narrowest view, 10^5 m, has a bar of
+/// "20 km · 66.7 light-microseconds"; its widest, 10^13 m, one of "10 AU · 1.39 light-hours".
 [[nodiscard]] ScaleBar ScaleBarFor(double _widthMeters);
 
 /// How long until the fastest body has moved REDRAW_STEP_PIXELS at _pixelsPerMeter, within the
