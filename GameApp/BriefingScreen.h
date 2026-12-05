@@ -24,8 +24,9 @@ struct BriefingResult
 {
   bool cardOpened = false;
   std::uint32_t ordersSent = 0;
-  bool compose = false;     // "Plan an operation"
-  bool openRegions = false; // "Look at your regions", "Change standing orders"
+  bool compose = false;                                 // "Plan an operation"
+  bool openRegions = false;                             // "Look at your regions", "Change standing orders"
+  std::optional<CommonLogic::PlaceId> standingOrdersOf; // "Change standing orders": the card's region, whose page opens
   bool openGlossary = false;
   bool showOnMap = false;
   std::optional<CommonLogic::BriefingCard> chosen; // the card opened in this frame
@@ -40,6 +41,15 @@ struct BriefingResult
   std::optional<NeuronClient::Rect> standingShown; // a "Yours to change" or "Handled for you" card was drawn
   std::optional<NeuronClient::Rect> quietShown;    // the Briefing is quiet
   std::optional<NeuronClient::Rect> wouldNotFight; // a "Now:" line says an answer would not fight
+
+  // What the drill's coach marks point at (Interface.md 11.2), where this frame drew it.
+  std::optional<NeuronClient::Rect> headlineShown;
+  std::optional<NeuronClient::Rect> raidRow;             // the first raid card of the list
+  std::optional<NeuronClient::Rect> inMotionRow;         // the first "In motion" card of the list
+  std::optional<NeuronClient::Rect> siegeRow;            // the first card of the list that stands for a siege
+  std::optional<NeuronClient::Rect> answersShown;        // the opened card's answers
+  std::optional<NeuronClient::Rect> cardShown;           // the opened card, its footer included
+  std::optional<NeuronClient::Rect> changeStandingShown; // the opened card's "Change standing orders"
 };
 
 /// The seat's first page (Interface.md 5), in place of the desk: the headline, then the cards in

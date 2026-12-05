@@ -40,6 +40,9 @@ class RegionsScreen
 public:
   RegionsResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed, const SeatOrders& _orders);
 
+  /// Opens _region's Standing orders page: a decision card's "Change standing orders" (Interface.md 6).
+  void OpenStandingOrders(CommonLogic::PlaceId _region) noexcept;
+
   /// The brief's regions, nearest the seat in light first.
   [[nodiscard]] static std::vector<const CommonLogic::BriefRegion*> Ladder(const SeatFeed& _feed);
 

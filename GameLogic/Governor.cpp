@@ -2,6 +2,8 @@
 
 #include "Governor.h"
 
+#include "RunRecorder.h"
+
 #include "LightDelay.h"
 #include "RulersDesk.h"
 #include "SaveArchive.h"
@@ -525,7 +527,15 @@ void Governor::Decide(Universe& _universe, Situation& _situation, Response _resp
   }
   _situation.applied = response;
   _situation.byOrder = _byOrder;
+  const std::uint64_t firstMessage = _universe.m_world.MessagesSent();
   Report(_universe, _situation);
+  if (RunRecorder* recorder = _universe.m_world.Recorder(); recorder != nullptr && !_byOrder)
+  {
+    const bool standingWasDefault =
+      !_universe.m_world.PlaceAt(m_region).doctrine.standing[static_cast<std::uint8_t>(_situation.about.kind)].has_value();
+    recorder->DoctrineDecided(m_region, _situation, response, standingWasDefault, _universe.m_now, firstMessage,
+                              _universe.m_world.MessagesSent());
+  }
 
   // The word travels from the governor to where it acts.
   const SimTime now = _universe.m_now;
