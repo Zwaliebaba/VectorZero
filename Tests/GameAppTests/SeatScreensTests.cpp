@@ -323,19 +323,6 @@ public:
     return TapWhere([_text](const std::wstring& _drawn) { return _drawn.starts_with(_text); });
   }
 
-  /// The top of what was drawn starting with _text in the last frame.
-  [[nodiscard]] float TopOf(std::wstring_view _text) const
-  {
-    for (const NeuronClient::TextItem& item : m_draw.Texts())
-    {
-      if (item.text.starts_with(_text))
-      {
-        return item.bounds.top;
-      }
-    }
-    throw std::logic_error("Nothing with that text was drawn.");
-  }
-
   /// Whether some text drawn in the last frame holds _text.
   [[nodiscard]] bool Shows(std::wstring_view _text) const
   {
@@ -526,12 +513,6 @@ public:
     AssertShows(harness, L"In motion · The Home Squadron: Strike");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Expected")}));
     Assert::AreEqual(std::size_t{2}, harness.Screens().Tab());
-    // Under the timeline's strips the list may run onto a second page.
-    if (!harness.Shows(L"Today · 16:05 · Word that the Home Squadron arrives"))
-    {
-      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Next")}));
-      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    }
     AssertShows(harness, L"Today · 16:05 · Word that the Home Squadron arrives");
 
     // Later, its report is overdue.
@@ -610,8 +591,7 @@ public:
     Harness harness(TABLET);
     GameApp::SeatScreensResult result = harness.Frame(bench.Feed(), bench.Orders());
     Assert::IsFalse(harness.Shows(L"Zoom in"));
-    // Without the map, what still moves with time is the timeline (S5.3).
-    Assert::IsTrue(result.redrawAfterSimSeconds.has_value());
+    Assert::IsFalse(result.redrawAfterSimSeconds.has_value());
 
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Map")}));
     result = harness.Frame(bench.Feed(), bench.Orders());
@@ -630,39 +610,6 @@ public:
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
     Assert::IsFalse(harness.Screens().MapShown());
     Assert::AreEqual(std::size_t{1}, harness.Screens().Tab());
-  }
-
-  // S5.3 and the owner's decision of 5 December 2026: the two strips run along the bottom of every
-  // seat screen and of the map; on a phone they sit at the top of what is expected, and nowhere else.
-  TEST_METHOD(TheTimelineRunsAlongTheBottomAndOnAPhoneAtTheTopOfExpected)
-  {
-    SeatBench bench;
-    for (const NeuronClient::Size viewport : {TABLET, DESKTOP})
-    {
-      Harness harness(viewport);
-      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-      AssertShows(harness, L"Next 24 hours");
-      AssertShows(harness, L"Next 14 days");
-      Assert::IsTrue(harness.TopOf(L"Decide · Home") < harness.TopOf(L"Next 24 hours"), L"the strips are under the desk");
-      Assert::IsTrue(harness.TopOf(L"Next 24 hours") < harness.TopOf(L"Next 14 days"));
-      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 3)}));
-      AssertShows(harness, L"Next 24 hours");
-    }
-
-    Harness tablet(TABLET);
-    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 4)}));
-    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsTrue(tablet.Screens().MapShown());
-    AssertShows(tablet, L"Zoom in");
-    AssertShows(tablet, L"Next 24 hours");
-
-    Harness phone(PHONE);
-    static_cast<void>(phone.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsFalse(phone.Shows(L"Next 24 hours"), L"on a phone the desk keeps its height");
-    static_cast<void>(phone.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 3)}));
-    static_cast<void>(phone.Frame(bench.Feed(), bench.Orders()));
-    AssertShows(phone, L"Next 24 hours");
-    Assert::IsTrue(phone.TopOf(L"Next 24 hours") < phone.TopOf(L"Next 14 days"));
   }
 
   // The desk has a place for the developer page and for ending a visit, both by touch.

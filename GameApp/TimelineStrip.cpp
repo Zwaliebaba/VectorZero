@@ -174,18 +174,6 @@ std::wstring ItemText(const TimelineItem& _item, SimDuration _startSinceMonday)
   return at;
 }
 
-float TimelineStrip::HeightFor(const NeuronClient::Ui& _ui, std::span<const TimelineItem> _items, SimTime _now, SimDuration _length)
-{
-  const float spacing = _ui.SpacingPixels();
-  const float target = _ui.TargetPixels();
-  const std::vector<StripPlacement> placed = CommonLogic::PlaceOnStrip(_items, _now, _length);
-  const auto bars = std::ranges::count_if(placed, [&](const StripPlacement& _placement)
-                                          { return !_placement.pinned && _items[_placement.item].from.has_value(); });
-  const float axisHeight = _ui.Measure(L"00:00", _ui.Body(), target * 4.0f).height + spacing;
-  // The lane of moments, then each bar's row, as Show lays them out, with a pixel to spare.
-  return target + spacing * 0.5f + static_cast<float>(bars) * (target + spacing * 0.5f) + axisHeight + 1.0f;
-}
-
 std::optional<std::size_t> TimelineStrip::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, std::string_view _name,
                                                std::span<const TimelineItem> _items, SimTime _now, SimDuration _length,
                                                SimDuration _startSinceMonday)
