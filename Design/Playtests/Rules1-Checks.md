@@ -342,6 +342,43 @@ The default is in italics. In the best and best-alone columns, a share outside 1
   - Emergency run is under 10%.
 - **Ties counting for none:** only Shadow, Turn back, Ration and Buy are inside the band, before and after. Buy them off is over 70%; every other response is under 10%.
 
+
+**G1's counting rule, as the owner decided it on 5 December 2026.** The band of 10% to 70% is read over **decisive** occurrences only, those where some response on offer loses more than a material more than another. A tie within a material still counts as best for each response in it. Where nothing an answer does changes the outcome, the choice is not a choice, and a response that ties there is neither dominated nor dominating. The table is the two runs above, recomputed from their saved rows; nothing was run again.
+
+| Situation | Decisive, before | after | Response | Best, before | after | G1, after |
+|---|---|---|---|---|---|---|
+| 1. Inbound | 5,299 | 5,379 | *Stand to* | 22.4% | 25.3% | in |
+| | | | Shadow | **71.9%** | **72.2%** | **over** |
+| | | | Cover the approach | 25.2% | 12.2% | in |
+| 2. Assault | 4,852 | 4,885 | *Hold* | 11.8% | 11.7% | in |
+| | | | Evacuate and scuttle | 19.7% | 19.7% | in |
+| | | | Buy them off | **79.7%** | **79.8%** | **over** |
+| 3. Threatened | 2,514 | 2,551 | *Relieve when the clock starts* | 53.3% | 53.7% | in |
+| | | | Relieve at once | 39.3% | 38.5% | in |
+| | | | Stay | 50.8% | 51.7% | in |
+| 4. Convoy | 801 | 814 | *Press on* | 45.4% | 45.2% | in |
+| | | | Stand off | 27.2% | 27.0% | in |
+| | | | Turn back | 45.3% | 46.3% | in |
+| 5. Supply | 549 | 549 | *Ration* | 47.4% | 47.0% | in |
+| | | | Emergency run | **0.5%** | **0.7%** | **under** |
+| | | | Buy | 52.8% | 53.2% | in |
+
+**Under that rule G1 still fails, on three responses, before and after:**
+- **Buy them off** is best in 79.8% of decisive assaults.
+- **Shadow** is best in 72.2% of decisive inbound contacts, 2.2 points over.
+- **Emergency run** is best in 0.7% of supply alarms.
+
+The ties that put five defaults over 70% are gone: where a default ties, nothing was decided. Hold, at 11.7%, is inside the band.
+
+**The owner's decisions on what this run left open**, 5 December 2026, and what comes of each:
+- **Buy them off's price rises with each payment to the same raider base**, and every buy-off is charged, a second to the same raider included (`GameDesign.md` D61). The rise is a named tuning value; the value used is to be confirmed by the owner.
+- **The generator makes some fortnights with no convoy due**, a named share, so that the emergency run meets the state the sweep found it best in. It is measured again before anything about the response itself is judged.
+- **Cargo aboard a convoy still to arrive is held**, not lost, at the ten-day read (ADR-011). That removes the second of the two causes of Hold's large wins traced below.
+- **A second raid inside the siege clock joins the running siege**, as it does under Hold: intended, and kept (D62).
+- **Layout or thrust is decided after the catalogue's rerun**, on its delay comparison, not on the figures here (`GameDesign.md` open item 18).
+
+The thousand fortnights and the delay scales are run again once the first three are in.
+
 **What changed, and why.**
 - **Cover the approach is on offer half as often where it matters.** It is on offer in 10.9% of answered inbound contacts after, against 16.4% before. It is best in 12.2% of decisive ones, against 25.2%.
   - A cover is now made only where the guard without its dug-in point strictly outnumbers the contact as counted. Elsewhere it gives way to the default and is not on offer.
@@ -400,9 +437,9 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 - Supply, all at Home: Ration 255, Buy 287, Emergency run 2.
 
 **What it does not measure.**
-- **Each occurrence alone.** A response is tried once, and later situations are answered by the policy. A region that buys raiders off twice pays 20 and then 40, but in a branch the policy never buys again, so the doubling is never charged. Buy them off's share is the share of a first payment.
+- **Each occurrence alone.** A response is tried once, and later situations are answered by the policy. A region that buys raiders off twice pays 20 and then 40, but in a branch the policy never buys again, so the doubling is never charged. Buy them off's share is the share of a first payment. D61 closes this on the rerun.
 - **Standing answers, not orders.** A response stands from the ledger step before the situation opened, as the sweep stands it, so its act-by is the one doctrine would give it.
-- **Cargo aboard a convoy.** Propellant in flight at the horizon is counted as lost (above).
+- **Cargo aboard a convoy.** Propellant in flight at the horizon is counted as lost (above). The owner decided it is to be held (ADR-011); the rerun counts it.
 - **Ten days.** What a loss does later, beyond ten days, is not counted (D57's own limit).
 
 **How it was run.**
@@ -499,6 +536,8 @@ Of the decisions that differ, those raised in one arm only, for the desk's ruler
 - **For a ruler who answers whatever an order can reach, the delay was decoration before (17.5%) and is not after (21.2%).** But it crosses the line only on the assaults the desk never offers. Without them, 60 of 3,380 decisions differ (1.8%).
 
 So the verdict turns on whether the ruler can answer an assault in its hour. The desk says not: it offers no window under six hours.
+
+**Layout or thrust is not decided on these figures.** The owner deferred it to the delay comparison run after the catalogue changes above, which reports the Pale for 100 and 0, 100 and 500, and 500 and 0, for both rulers, with assaults and without (`GameDesign.md` open item 18).
 
 **What it does not measure.**
 - **A ruler's answers change nothing downstream.** They are read off each arm's policy run, not sent. A decision's consequences do not change the later occurrences, so the counts are of first-order differences.

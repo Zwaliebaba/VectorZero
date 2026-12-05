@@ -891,7 +891,7 @@ In the order the decisions depend on each other.
 15. **Beyond one system.** Whether and how the universe grows later. (3.1)
 16. **Launch windows.** Whether the changing distance between moons returns as a decision. (3.4)
 17. **AI empires: details.** Temperaments, how an AI ruler plans at the third stage, and what a settler offers. (7.5)
-18. **Layout or thrust.** How the delay is brought forward, chosen on the comparison of D38. (3.2)
+18. **Layout or thrust.** How the delay is brought forward, chosen on the comparison of D38. Deferred to the delay comparison rerun after G1's catalogue changes (D61, and the generator's fortnights with no convoy due), which gives the Pale's figures for both rulers, with assaults and without. (3.2)
 19. **Whether any attack still pays** once every protection and both drains are in. (6.2)
 20. **Who hosts the universe, and for how many.** (7.4)
 21. **Treaties.** Whether a treaty is one shared record between two empires of one neighbourhood. Proposed and not decided. (7.3)
@@ -960,6 +960,8 @@ In the order the decisions depend on each other.
 | D58 | 2026-12-05 | The seat screens are redesigned to `Interface.md`: approved by the owner: one sentence first, plain names for the design's terms (aliases in the glossary), answers that say what they do and risk with the figures under "Compare outcomes", the two clocks drawn, and a guided drill on the one-raid scenario. Amends D49 and D23. Provisional until the first-time test. |
 | D59 | 2026-12-05 | The map is drawn tilted about 35° (orthographic, about the screen's horizontal, no rotation), with lit spheres, a fading grid, shadows and far-side dimming; Flat is today's map with its scale bar. After G1, bodies orbit on planes inclined 0–7° and ships fly in three dimensions, which changes distance, travel time and light delay, and nothing else. Amends D28 after G1. |
 | D60 | 2026-12-05 | Every region's daily summary of its stores goes to every seat, near or far (a near seat gets the stores only, having heard the tracks at once). A threat whose contact could have arrived, whose news could have reached the seat, and whose siege nobody has heard begin reads "Watch: no siege heard" among what standing orders handle, not "too late". |
+| D61 | 2026-12-05 | The price of buying raiders off rises with each buy-off paid to the same raider base, whichever region pays, and every buy-off is charged, a second one to the same raider included. The rise is a named tuning value, proposed as doubling for each earlier payment to that base; its value is to be confirmed by the owner. |
+| D62 | 2026-12-05 | A second raid that reaches a settlement inside the 72-hour siege clock of a raid it holds against joins the running siege, and one sack serves both. Confirmed as intended (G1's thousand fortnights, `Playtests/Rules1-Checks.md`). |
 
 ## 13. Glossary
 
