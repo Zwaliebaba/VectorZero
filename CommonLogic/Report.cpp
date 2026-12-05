@@ -88,6 +88,17 @@ void Acknowledgement::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(order);
 }
 
+void LastTransmission::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(settlement.index);
+  fell.Serialize(_archive);
+  _archive.Value(attackerPoints);
+  _archive.Value(materialsTakenTenths);
+  _archive.Value(propellantTakenTenths);
+  _archive.Value(garrisonLostPoints);
+  _archive.Value(plundered);
+}
+
 void DetailReport::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(order);

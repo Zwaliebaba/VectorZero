@@ -486,11 +486,11 @@ Written to the findings of the review of 4 December 2026, and not yet played by 
 
 "Outnumbered" is no longer a situation; it is the accepted odds. Sortie and Delay are gone: nothing is fought in mid-flight (D37).
 
-**A fight.** Everything one side has at a place fights as one force. A guard at its own settlement counts one point more, because it is dug in, and that point counts in every comparison below.
+**A fight.** Everything one side has at a place fights as one force. A guard at its own settlement counts one point more, because it is dug in, and that point counts in every comparison below. It counts only in comparisons: the losses each side deals are halves of its real strength (the owner's answer of 4 December 2026).
 
 - A force that would fight at worse than its accepted odds refuses battle. In an approach it withdraws whole to its nearest settlement. At its own settlement, see "the guard at night" below.
 - If one side has at least double the other's strength, it wins and loses half the loser's strength, rounded down. The other side is destroyed.
-- Otherwise each side loses half the other's strength, rounded down and at least 1. The side with more left holds the field, and the other falls back. A tie goes to the side that was there first. One die adds luck: on a 1 the stronger side loses one more point, and on a 6 the weaker side does.
+- Otherwise each side loses half the other's strength, rounded down and at least 1. The side with more left holds the field, and the other falls back. A tie goes to the side that was there first. One die adds luck: on a 1 the stronger side loses one more point, and on a 6 the weaker side does. When neither side is stronger, the die changes nothing.
 
 **The guard at night.** Decided as *inside the walls* (D54), and kept as a tuning value (`GUARD_RULE`) so that S4.11 can run the same scripted night under the alternative. Under *inside the walls*, a guard that refuses battle at its own settlement is taken inside: it does not stand in the way, it is lost with the settlement or when a home is plundered, and before that it may sally without its dug-in point or leave. Under *withdraw*, it leaves whole for the region's nearest other settlement, and is taken inside only where there is none. The playtest is played inside the walls unless S4.11 gives a reason not to.
 
@@ -504,11 +504,19 @@ Written to the findings of the review of 4 December 2026, and not yet played by 
 
 When the clock runs out:
 
-- **Raiders sack.** They load half of what the region's store holds above its reserve, as cargo that has to be carried away and can be raided in the approach as they leave. The settlement's share of the region's output stops for 7 days. Then they go.
+- **Raiders sack.** They load half of what the region's store holds above its reserve, as cargo that has to be carried away and can be raided in the approach as they leave. The settlement's share of the region's output stops for 7 days: what it makes stops, and what it uses goes on (the owner's answer of 4 December 2026). Then they go.
 - **An empire captures.** The settlement keeps its site and half of what was built. No empire attacks in the MVP.
 - A garrison inside is lost with the settlement.
 
-A settlement that is captured or scuttled always sends its last transmission: what it saw, which answer applied, and what was saved. A siege that nothing can reach in time is one entry on the desk, not a countdown repeated at every visit.
+A settlement that is captured, scuttled or sacked, or a home that is plundered, always sends its last transmission: what it saw, which answer applied, and what was saved or taken (the owner's answer of 5 December 2026). A siege that nothing can reach in time is one entry on the desk, not a countdown repeated at every visit.
+
+**Where the rules were silent**, the engine read them as follows (S4.2, S4.3; ADR-010), and the owner confirmed each on 5 December 2026:
+- Forces with different accepted odds at one place fight by the most cautious of them.
+- A side's losses fall on its forces in the order they were raised.
+- Two sides that came at the same moment count the settlement's own as there first, and otherwise the lower-numbered empire.
+- A force that withdraws, falls back or goes home flies at 1 g. With nowhere to go, it is taken inside if it is at its own settlement, and otherwise stays where it is without fighting.
+- Raiders who plunder a home stay, and its clock restarts.
+- What a sack takes rides on the first of the raiders.
 
 **The response budget.** Every settlement shows the shortest warning a dark approach could give (the table of section 12), its clock, and how long help needs, counting the report's flight to the seat and the order's flight back. The desk and the regions screen reduce them to one line.
 
@@ -516,7 +524,7 @@ A settlement that is captured or scuttled always sends its last transmission: wh
 
 ## 14. Opponents and the raid plans
 
-- **Raiders** have a base. It lies within 1 AU of Vesper Works and outside its low-burn reach, at a place the raid plan fixes; it has a guard of 2 to 4 and an outpost's clock. Raids leave from it. A raider reads the view of its base and nothing else: it has a sensor of Pale Harbor's class, and it sees what that sees, as old as the light. When outnumbered beyond its accepted odds it refuses battle, by the same rule as anyone (D19, D39).
+- **Raiders** have a base. It lies within 1 AU of Vesper Works and outside its low-burn reach, at a place the raid plan fixes; it has a guard of 2 to 4 and an outpost's clock. Arden has no body there, so the base is a body of its own: a group of one body, on its own orbit, which the raid plan sets between 0.3 and 1 AU from Vesper Works (the owner's answer of 4 December 2026). A raid from it is a journey between groups. It is not drawn, and is not named to the player, until it has been found. Raids leave from it. A raider reads the view of its base and nothing else: it has a sensor of Pale Harbor's class, and it sees what that sees, as old as the light. When outnumbered beyond its accepted odds it refuses battle, by the same rule as anyone (D19, D39).
 - **Finding the base.** Three ways: a Shadow report on a raider that was seen leaving it, because where a track began says whose it is; the Home array pointed at Vesper for a day; or a tip from the trader. Once found it is a target for a strike. When it falls, raids stop for the rest of the run, and the first aim is met.
 - **The Lantern Line** calls at Vesper Works and at Halla every few days. It sells propellant for materials (response 5, "buy"), by its own freighter, and from time to time offers an opportunity: a tip about a contact, or about the base. Offers travel at light speed, like any other deed. It cannot be attacked.
 - **The Meridian Compact** holds two of Oro's moons. Its ships move between them at low burn and are seen by the Home array. It never attacks in the MVP. Its strength is reported as 4 to 6.
@@ -572,6 +580,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-007 | Text through DirectWrite and a glyph atlas | S2.2 |
 | ADR-008 | Physical millimetres, from the display's EDID | S2.4 |
 | ADR-009 | The three tiers of knowledge and their check; the measured cost of sensing | S3.3, S3.8 |
+| ADR-010 | The conflict engine: settlements, arrivals, fights, sieges and the response budget | S4.1 to S4.3 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

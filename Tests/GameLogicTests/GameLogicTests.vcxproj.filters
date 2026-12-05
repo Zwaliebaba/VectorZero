@@ -4,6 +4,9 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Conflict">
+      <UniqueIdentifier>{2A9850E9-AC30-5BE3-B81F-A29698DD3FD8}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Events">
       <UniqueIdentifier>{BF2B7655-36EE-5E0A-A1D0-CF8E9F9538DB}</UniqueIdentifier>
     </Filter>
@@ -23,6 +26,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="ConflictTests.cpp">
+      <Filter>Conflict</Filter>
+    </ClCompile>
     <ClCompile Include="EventQueueTests.cpp">
       <Filter>Events</Filter>
     </ClCompile>

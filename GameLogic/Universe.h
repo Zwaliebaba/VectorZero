@@ -53,8 +53,11 @@ public:
 
   // ── Pools (MvpPlan 3.6) ─────────────────────────────────────────────────────────────────────────
 
-  /// A new pool, as of now. Its threshold events are scheduled at once.
-  std::uint32_t AddPool(std::int64_t _amountTenths, std::int64_t _ratePerDayTenths);
+  /// A new pool of _resource, as of now, with _reserveTenths of it that cannot be plundered. Its
+  /// rate is _ratePerDayTenths, its base, plus the shares of the settlements that feed it (S4.1).
+  /// Its threshold events are scheduled at once.
+  std::uint32_t AddPool(std::int64_t _amountTenths, std::int64_t _ratePerDayTenths,
+                        CommonLogic::Resource _resource = CommonLogic::Resource::Propellant, std::int64_t _reserveTenths = 0);
 
   [[nodiscard]] std::size_t PoolCount() const noexcept
   {
@@ -62,6 +65,8 @@ public:
   }
   [[nodiscard]] std::int64_t PoolAmountTenths(std::uint32_t _pool) const;
   [[nodiscard]] std::int64_t PoolRatePerDayTenths(std::uint32_t _pool) const;
+  [[nodiscard]] CommonLogic::Resource PoolResource(std::uint32_t _pool) const;
+  [[nodiscard]] std::int64_t PoolReserveTenths(std::uint32_t _pool) const;
 
   /// The supply alarm: the pool is falling and would last fewer than SUPPLY_ALARM_DAYS.
   [[nodiscard]] bool IsPoolLow(std::uint32_t _pool) const;
@@ -73,7 +78,7 @@ public:
   /// scheduled, for a time in the past or a pool that does not exist.
   bool ScheduleDelivery(std::uint32_t _pool, CommonLogic::SimTime _time, std::int64_t _amountTenths);
 
-  /// A change of the pool's rate at _time, on the same terms.
+  /// A change of the pool's base rate at _time, on the same terms: what its settlements add stays.
   bool ScheduleRateChange(std::uint32_t _pool, CommonLogic::SimTime _time, std::int64_t _ratePerDayTenths);
 
   // ── The world and what each place knows (MvpPlan 3.4, 3.5) ─────────────────────────────────────
@@ -91,7 +96,7 @@ public:
                                                        CommonLogic::BodyId _from, CommonLogic::BodyId _to, CommonLogic::SimTime _departure,
                                                        const CommonLogic::FlightProfile& _profile)
   {
-    return m_world.AddForceInFlight(_empire, _strengthPoints, _from, _to, _departure, _profile);
+    return m_world.AddForceInFlight(_empire, _strengthPoints, _from, _to, _departure, _profile, m_now, m_queue);
   }
   CommonLogic::PlaceId AddRegion(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body)
   {
@@ -109,6 +114,40 @@ public:
   bool AssignPool(CommonLogic::PlaceId _region, std::uint32_t _pool)
   {
     return _pool < m_pools.size() && m_world.AssignPool(_region, _pool);
+  }
+
+  /// A settlement whose shares feed pools that exist and are in its region's keeping; its pools'
+  /// rates change at once. Nothing when they are not, or when the world refuses it.
+  std::optional<SettlementId> AddSettlement(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, CommonLogic::PlaceId _region,
+                                            CommonLogic::SettlementKind _kind, std::vector<Share> _shares);
+
+  void SetHostile(CommonLogic::EmpireId _a, CommonLogic::EmpireId _b)
+  {
+    m_world.SetHostile(_a, _b);
+  }
+  bool SetHome(CommonLogic::ForceId _force, CommonLogic::BodyId _home)
+  {
+    return m_world.SetHome(_force, _home);
+  }
+  bool SetAcceptedOdds(CommonLogic::PlaceId _region, CommonLogic::AcceptedOdds _odds)
+  {
+    return m_world.SetAcceptedOdds(_region, _odds);
+  }
+  void SetGuardRule(CommonLogic::GuardRule _rule) noexcept
+  {
+    m_world.SetGuardRule(_rule);
+  }
+
+  /// Sends a docked force to _to now. The primitive the operations of S4.6 are built on.
+  bool Dispatch(CommonLogic::ForceId _force, CommonLogic::BodyId _to, const CommonLogic::FlightProfile& _profile)
+  {
+    return m_world.Dispatch(_force, _to, _profile, m_now, m_queue);
+  }
+
+  /// _settlement's response budget now, for _seat (S4.3).
+  [[nodiscard]] CommonLogic::ResponseBudget ResponseBudgetOf(SettlementId _settlement, CommonLogic::SeatId _seat) const
+  {
+    return m_world.ResponseBudgetOf(_settlement, _seat, m_now, m_delayScaleHundredths);
   }
 
   /// A sensor that sweeps from now on, every SENSOR_SWEEP_SECONDS.
@@ -158,7 +197,10 @@ public:
 private:
   struct PoolState
   {
-    CommonLogic::Pool pool;
+    CommonLogic::Pool pool; // at its rate: the base and its settlements' shares
+    CommonLogic::Resource resource = CommonLogic::Resource::Propellant;
+    std::int64_t reserveTenths = 0;
+    std::int64_t baseRatePerDayTenths = 0;
     bool low = false;
     bool empty = false;
     std::optional<EventHandle> lowEvent;
@@ -177,6 +219,16 @@ private:
 
   void Fire(const Event& _event);
   void FirePool(const Event& _event);
+
+  /// The siege of the settlement runs out: half of what each store of its region holds above its
+  /// reserve is taken, and the world does the rest (section 13).
+  void FireSiegeFalls(SettlementId _settlement, CommonLogic::SimTime _since);
+
+  /// Sets the rate of each pool _settlement has a share of to its base and every settlement's share
+  /// that is flowing now: a share that makes nothing while output is stopped, and one that uses
+  /// always. Rebases and predicts each pool whose rate changes.
+  void UpdateRates(SettlementId _settlement);
+  void UpdateRate(std::uint32_t _pool);
 
   /// Recomputes the pool's alarm and reschedules its threshold events, cancelling those it had.
   /// Called inside an event, and when the pool is added; never between events.

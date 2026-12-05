@@ -23,6 +23,7 @@ constexpr std::size_t COVER_BYTES = 2 + 3 * 8;
 constexpr std::size_t ORDER_RECORD_BYTES = (8 + 1 + 2 + 2 + 8) + (4 * 8 + 1) + 2;
 constexpr std::size_t FORCE_READING_BYTES = (2 + 4 + 2 + 1) + 8 + 8;
 constexpr std::size_t POOL_READING_BYTES = (4 + 8 + 8) + 8 + 8;
+constexpr std::size_t LAST_TRANSMISSION_READING_BYTES = (2 + 8 + 4 + 8 + 8 + 4 + 1) + 8;
 
 template <typename T>
 [[nodiscard]] bool SerializeItems(NeuronCore::SaveArchive& _archive, std::vector<T>& _items, std::size_t _minimumBytesEach)
@@ -85,6 +86,12 @@ void ForceReading::Serialize(NeuronCore::SaveArchive& _archive)
   received.Serialize(_archive);
 }
 
+void LastTransmissionReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  transmission.Serialize(_archive);
+  received.Serialize(_archive);
+}
+
 void PoolReading::Serialize(NeuronCore::SaveArchive& _archive)
 {
   report.Serialize(_archive);
@@ -104,6 +111,11 @@ void PlaceView::Receive(const Message& _message, SimTime _received)
       }
     },
     _message.payload);
+}
+
+void PlaceView::Receive(const LastTransmission& _transmission, SimTime _received)
+{
+  m_lastTransmissions.push_back(LastTransmissionReading{_transmission, _received});
 }
 
 void PlaceView::Receive(const ForceReport& _report, SimTime _asOf, SimTime _received)
@@ -265,7 +277,8 @@ void PlaceView::Serialize(NeuronCore::SaveArchive& _archive)
   }
 
   if (!SerializeItems(_archive, m_orders, ORDER_RECORD_BYTES) || !SerializeItems(_archive, m_forces, FORCE_READING_BYTES) ||
-      !SerializeItems(_archive, m_pools, POOL_READING_BYTES))
+      !SerializeItems(_archive, m_pools, POOL_READING_BYTES) ||
+      !SerializeItems(_archive, m_lastTransmissions, LAST_TRANSMISSION_READING_BYTES))
   {
     return;
   }

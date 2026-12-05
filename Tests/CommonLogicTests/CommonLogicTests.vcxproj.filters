@@ -4,6 +4,9 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Conflict">
+      <UniqueIdentifier>{716289BE-B754-5056-B638-82373B71D5FE}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Flight">
       <UniqueIdentifier>{98FC6825-9CEB-55C3-8611-BD059EE9E49B}</UniqueIdentifier>
     </Filter>
@@ -32,6 +35,9 @@
     <ClCompile Include="ArdenTests.cpp">
       <Filter>Space</Filter>
     </ClCompile>
+    <ClCompile Include="FightTests.cpp">
+      <Filter>Conflict</Filter>
+    </ClCompile>
     <ClCompile Include="FlightTests.cpp">
       <Filter>Flight</Filter>
     </ClCompile>
@@ -43,6 +49,9 @@
     </ClCompile>
     <ClCompile Include="PoolTests.cpp">
       <Filter>Supply</Filter>
+    </ClCompile>
+    <ClCompile Include="ResponseBudgetTests.cpp">
+      <Filter>Conflict</Filter>
     </ClCompile>
     <ClCompile Include="SimTimeTests.cpp">
       <Filter>Time</Filter>

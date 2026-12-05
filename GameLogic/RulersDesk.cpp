@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
+#include <vector>
 
 namespace GameLogic
 {
@@ -19,19 +21,29 @@ using CommonLogic::SimTime;
 namespace
 {
 
-// Section 12's pools: what each holds at the start, and its net rate, in tenths of a unit.
+// Section 12's pools: what each holds at the start and the part of it that cannot be plundered,
+// in tenths of a unit. Each pool's rate is its settlements' shares, below.
 struct PoolStart
 {
   std::int64_t amountTenths;
-  std::int64_t ratePerDayTenths;
+  std::int64_t reserveTenths;
 };
 
-constexpr PoolStart HOME_MATERIALS = {1'200, 100};
-constexpr PoolStart HOME_PROPELLANT = {500, -40};
-constexpr PoolStart VESPER_MATERIALS = {400, 0};
-constexpr PoolStart VESPER_PROPELLANT = {900, 60};
-constexpr PoolStart PALE_MATERIALS = {300, 0};
-constexpr PoolStart PALE_PROPELLANT = {800, 80};
+constexpr PoolStart HOME_MATERIALS = {1'200, 700};
+constexpr PoolStart HOME_PROPELLANT = {500, 280};
+constexpr PoolStart VESPER_MATERIALS = {400, 200};
+constexpr PoolStart VESPER_PROPELLANT = {900, 420};
+constexpr PoolStart PALE_MATERIALS = {300, 150};
+constexpr PoolStart PALE_PROPELLANT = {800, 560};
+
+// Section 12's shares, in tenths a day: what each settlement makes, or uses if negative.
+constexpr std::int64_t BRASK_MATERIALS_PER_DAY_TENTHS = 100;
+constexpr std::int64_t HALLA_PROPELLANT_PER_DAY_TENTHS = -30;
+constexpr std::int64_t TUVE_PROPELLANT_PER_DAY_TENTHS = -10;
+constexpr std::int64_t VESPER_WORKS_PROPELLANT_PER_DAY_TENTHS = 40;
+constexpr std::int64_t VESPER_CUT_PROPELLANT_PER_DAY_TENTHS = 20;
+constexpr std::int64_t PALE_HARBOR_PROPELLANT_PER_DAY_TENTHS = 30;
+constexpr std::int64_t FARPOINT_PROPELLANT_PER_DAY_TENTHS = 50;
 
 // Section 12's forces, by strength.
 constexpr std::int32_t HOME_SQUADRON_POINTS = 6;
@@ -121,15 +133,20 @@ RulersDesk MakeRulersDesk(std::uint64_t _seed, std::uint64_t _stream, std::int32
   Universe& universe = desk.universe;
   const CommonLogic::StarSystem& arden = universe.System();
 
-  desk.homeMaterials = universe.AddPool(HOME_MATERIALS.amountTenths, HOME_MATERIALS.ratePerDayTenths);
-  desk.homePropellant = universe.AddPool(HOME_PROPELLANT.amountTenths, HOME_PROPELLANT.ratePerDayTenths);
-  desk.vesperMaterials = universe.AddPool(VESPER_MATERIALS.amountTenths, VESPER_MATERIALS.ratePerDayTenths);
-  desk.vesperPropellant = universe.AddPool(VESPER_PROPELLANT.amountTenths, VESPER_PROPELLANT.ratePerDayTenths);
-  desk.paleMaterials = universe.AddPool(PALE_MATERIALS.amountTenths, PALE_MATERIALS.ratePerDayTenths);
-  desk.palePropellant = universe.AddPool(PALE_PROPELLANT.amountTenths, PALE_PROPELLANT.ratePerDayTenths);
+  const auto pool = [&](const PoolStart& _start, CommonLogic::Resource _resource)
+  { return universe.AddPool(_start.amountTenths, 0, _resource, _start.reserveTenths); };
+  desk.homeMaterials = pool(HOME_MATERIALS, CommonLogic::Resource::Materials);
+  desk.homePropellant = pool(HOME_PROPELLANT, CommonLogic::Resource::Propellant);
+  desk.vesperMaterials = pool(VESPER_MATERIALS, CommonLogic::Resource::Materials);
+  desk.vesperPropellant = pool(VESPER_PROPELLANT, CommonLogic::Resource::Propellant);
+  desk.paleMaterials = pool(PALE_MATERIALS, CommonLogic::Resource::Materials);
+  desk.palePropellant = pool(PALE_PROPELLANT, CommonLogic::Resource::Propellant);
 
   const BodyId halla = Body(arden, "Halla");
+  const BodyId brask = Body(arden, "Brask");
+  const BodyId tuve = Body(arden, "Tuve");
   const BodyId vesperWorks = Body(arden, "Vesper Works");
+  const BodyId vesperCut = Body(arden, "Vesper Cut");
   const BodyId paleHarbor = Body(arden, "Pale Harbor");
   const BodyId farpoint = Body(arden, "Farpoint");
 
@@ -162,6 +179,28 @@ RulersDesk MakeRulersDesk(std::uint64_t _seed, std::uint64_t _stream, std::int32
   {
     throw std::logic_error("a pool of section 12 has no region");
   }
+
+  using CommonLogic::SettlementKind;
+  const auto settlement = [&](BodyId _body, CommonLogic::PlaceId _region, SettlementKind _kind, std::vector<Share> _shares)
+  {
+    const std::optional<SettlementId> added = universe.AddSettlement(PLAYER_EMPIRE, _body, _region, _kind, std::move(_shares));
+    if (!added.has_value())
+    {
+      throw std::logic_error("a settlement of section 12 cannot be placed");
+    }
+    return *added;
+  };
+  desk.halla = settlement(halla, desk.home, SettlementKind::Home, {{desk.homePropellant, HALLA_PROPELLANT_PER_DAY_TENTHS}});
+  desk.brask = settlement(brask, desk.home, SettlementKind::Outpost, {{desk.homeMaterials, BRASK_MATERIALS_PER_DAY_TENTHS}});
+  desk.tuve = settlement(tuve, desk.home, SettlementKind::Developed, {{desk.homePropellant, TUVE_PROPELLANT_PER_DAY_TENTHS}});
+  desk.vesperWorks =
+    settlement(vesperWorks, desk.vesper, SettlementKind::Developed, {{desk.vesperPropellant, VESPER_WORKS_PROPELLANT_PER_DAY_TENTHS}});
+  desk.vesperCut =
+    settlement(vesperCut, desk.vesper, SettlementKind::Outpost, {{desk.vesperPropellant, VESPER_CUT_PROPELLANT_PER_DAY_TENTHS}});
+  desk.paleHarbor =
+    settlement(paleHarbor, desk.pale, SettlementKind::Developed, {{desk.palePropellant, PALE_HARBOR_PROPELLANT_PER_DAY_TENTHS}});
+  desk.farpoint = settlement(farpoint, desk.pale, SettlementKind::Outpost, {{desk.palePropellant, FARPOINT_PROPELLANT_PER_DAY_TENTHS}});
+  universe.SetHostile(PLAYER_EMPIRE, RAIDER_EMPIRE);
 
   const auto command = [&](CommonLogic::ForceId _force)
   {

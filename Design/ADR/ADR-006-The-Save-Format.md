@@ -110,11 +110,35 @@ The loader refuses, beyond version 2's list:
 - a place that names a store that does not exist;
 - a view whose orders, own forces or stores are out of order.
 
+## Version 4
+
+Written with stage 4's conflict engine (S4.1 to S4.3; ADR-010). Version 3's layout changes in six places:
+
+| Where | What is added |
+|---|---|
+| Each pool, after its time of last event | u8 resource (0 materials, 1 propellant), i64 reserve in tenths, i64 base rate in tenths a day; the rate saved before it is now the rate in force, base and shares together |
+| Each force, after its strength offset | its leg before as u8 present and, if present, u16 start, i64 departure, i32 thrust in milli-g and its burn at each end as u8 present and, if present, i64 milliseconds; its home as u8 present and, if present, u16 body; its own accepted odds as u8 present and, if present, u8; u8 inside; i64 materials and i64 propellant carried, in tenths |
+| Each place, after its stores | u8 accepted odds |
+| Each view, after its stores | u64 count of last transmissions, each a last transmission and an i64 time received |
+| After the next order id | u64 count of settlements, then per settlement: u16 body, u8 empire, u16 region, u8 kind, u64 count of shares (u32 pool and i64 rate in tenths a day each), its output stopped until as u8 present and, if present, i64, and its siege clock's start as u8 present and, if present, i64 |
+| At the end | u64 count of hostile pairs, then u8 and u8 each, the lower first; then u8 guard rule |
+
+A last transmission is u16 settlement, i64 when it fell, i32 attacker strength as counted, i64 materials and i64 propellant taken in tenths, i32 garrison lost, and u8 plundered. It is message kind 4. The leg before ends where the force's flight leaves from, so its end is not saved; like a flight, it is planned again on loading. Three event kinds are new: 7, a force arrives (its value the arrival, so that a flight replaced is not arrived); 8, a siege runs out (its value the start of the clock it belongs to); 9, output resumes (its value the time it was stopped until).
+
+The loader refuses, beyond version 3's list:
+
+- a store of a resource it does not know, or with a negative reserve;
+- a force with a home that does not exist, odds it does not know, negative cargo, or a leg before that is not followed by a flight leaving after it ended;
+- a settlement at a body another holds, in a place that is not a region of its own empire, of a kind it does not know, or with a clock started in the future;
+- a share of a store its region does not keep;
+- hostile pairs out of order or of one empire, and a guard rule it does not know;
+- a living force on its way without its arrival pending, a running siege without its end pending, and stopped output without its resumption pending. An arrival, an end or a resumption that no longer matches what it was scheduled for is allowed: it changes nothing when it fires.
+
 ## What comes next
 
 Later stages add to the end of this layout and bump the version each time they land:
 
-- the rest of the world as it truly is (settlements, sieges), and the orders of stage 4;
+- the orders of stage 4;
 - the clock anchor of the client's wall-clock seam;
 - the run's marks (not counting, comparison arm).
 

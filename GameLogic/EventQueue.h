@@ -28,9 +28,12 @@ enum class EventKind : std::uint8_t
   SensorSweep = 4,     // subject: the sensor
   MessageDelivery = 5, // subject: the place it reaches; value: the message's id
   OrderDone = 6,       // subject: the place carrying it out; value: the order's id
+  ForceArrives = 7,    // subject: the force; value: its flight's arrival, in ms, so that a flight replaced is not arrived
+  SiegeFalls = 8,      // subject: the settlement; value: when its clock started, in ms, so that a clock restarted is not run out
+  OutputResumes = 9,   // subject: the settlement; value: when its output was stopped until, in ms
 };
 
-inline constexpr std::uint8_t EVENT_KIND_COUNT = 7;
+inline constexpr std::uint8_t EVENT_KIND_COUNT = 10;
 
 /// Names a scheduled event so that whoever predicted it can cancel it.
 struct EventHandle

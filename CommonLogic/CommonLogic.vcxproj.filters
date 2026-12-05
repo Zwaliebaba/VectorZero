@@ -4,6 +4,9 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Conflict">
+      <UniqueIdentifier>{AAD6BDA0-7023-5484-9890-44B1BC377782}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Flight">
       <UniqueIdentifier>{98FC6825-9CEB-55C3-8611-BD059EE9E49B}</UniqueIdentifier>
     </Filter>
@@ -29,6 +32,9 @@
   <ItemGroup>
     <ClInclude Include="Arden.h">
       <Filter>Space</Filter>
+    </ClInclude>
+    <ClInclude Include="Fight.h">
+      <Filter>Conflict</Filter>
     </ClInclude>
     <ClInclude Include="Flight.h">
       <Filter>Flight</Filter>
@@ -56,6 +62,9 @@
     </ClInclude>
     <ClInclude Include="Report.h">
       <Filter>Knowledge</Filter>
+    </ClInclude>
+    <ClInclude Include="ResponseBudget.h">
+      <Filter>Conflict</Filter>
     </ClInclude>
     <ClInclude Include="Sensing.h">
       <Filter>Knowledge</Filter>
@@ -86,6 +95,9 @@
     <ClCompile Include="Arden.cpp">
       <Filter>Space</Filter>
     </ClCompile>
+    <ClCompile Include="Fight.cpp">
+      <Filter>Conflict</Filter>
+    </ClCompile>
     <ClCompile Include="Flight.cpp">
       <Filter>Flight</Filter>
     </ClCompile>
@@ -106,6 +118,9 @@
     </ClCompile>
     <ClCompile Include="Report.cpp">
       <Filter>Knowledge</Filter>
+    </ClCompile>
+    <ClCompile Include="ResponseBudget.cpp">
+      <Filter>Conflict</Filter>
     </ClCompile>
     <ClCompile Include="SimTime.cpp">
       <Filter>Time</Filter>

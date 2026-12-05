@@ -324,6 +324,18 @@ Decided with D7 (5.1): the responses offered in the decision panel and the stand
 
 **What it costs.** A player can only do what the catalogue contains. The catalogue is where the depth of a reply has to come from, and designing it well is the work. The first catalogue was checked against its own fight rules, and about six of its fifteen responses were live choices; the catalogue in `MvpPlan.md` is rewritten to that finding, and a test holds each response to being the best answer in a state the designer can name.
 
+**Decided (D57). The best answer is the one that loses least for good, counted in materials.** Responses are compared by what is lost for good, priced in materials:
+- a point of strength is 20, its price at a yard;
+- a unit of propellant is 3, the trader's price;
+- stores plundered, scuttled or burned on the way count at those prices;
+- so does output a settlement does not make, while it stands to, rations or has been sacked.
+
+A guard taken inside the walls costs nothing until it is lost. Time spent and propellant that comes back do not count.
+
+**Why.** S4.4 and S4.11 have to say whether a response is ever the best answer, and G1 measures presence as "a tenth of a week's output": both need one scale. Materials is the scale the scenario already prices in: a point at a yard, and propellant at the trader.
+
+**What it costs.** A loss at the Pale and one at Home weigh the same, though the Pale makes less. And what a loss does later, such as a region left without a guard, is not counted beyond the strength itself.
+
 **How it plays.** In the first session the player sets a night order for the first mine: "pull the freighters in, hold with the guard". On day 3 a raider scout comes in burning, two days out, and the player answers it in person and keeps that answer standing. In week 6 a mine 5 light-hours away sights raiders at 02:00. An order could not arrive before 12:00, so the commander applies the doctrine on the spot. At 07:00 the player reads: "Raiders sighted 02:00. Your doctrine applied." The outcome is still in flight. From 07:34 it arrives: "Guard lost, freighters safe." The player then decides whether the doctrine was right and changes it for next time.
 
 **Decided (D41). A standing answer may be a function, relief is a standing answer, and an order carries its premise.**
@@ -869,6 +881,7 @@ In the order the decisions depend on each other.
 | D54 | 2026-12-04 | The guard inside the walls: a guard that would lose is taken inside, not destroyed, and is lost only with its settlement. Provisional until the scripted night has been run. |
 | D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. |
 | D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
+| D57 | 2026-12-04 | The best answer is the one that loses least for good, counted in materials: a point of strength 20, a unit of propellant 3. |
 
 ## 13. Glossary
 

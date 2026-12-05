@@ -27,6 +27,9 @@
     <ClInclude Include="ScaleLoads.h">
       <Filter>Scenario</Filter>
     </ClInclude>
+    <ClInclude Include="Settlement.h">
+      <Filter>World</Filter>
+    </ClInclude>
     <ClInclude Include="Universe.h">
       <Filter>Universe</Filter>
     </ClInclude>
