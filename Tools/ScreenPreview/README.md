@@ -1,0 +1,89 @@
+# Screen previews on Linux
+
+Pictures of the real seat screens, made without a GPU or Windows. The driver runs `GameApp::SeatScreens` over a real `GameLogic::HostedRun` at a chosen moment and size class. It replays taps and keys, and writes the frame's draw list as JSON. `Render.py` draws that list as a PNG.
+
+The layout, the words and the hit-testing are the game's own. The text is not: the driver measures and the renderer draws in Inter, where the game uses Segoe UI through DirectWrite.
+
+**These are not GPU captures, and they never stand in for the device run (AGENTS.md §3).** Every picture says so in a strip at its foot.
+
+This is a development tool under `Tools/`. It never ships and never links into the game, so Pillow, fontTools and the Inter font are allowed here (AGENTS.md R14).
+
+## What it needs
+
+- Linux with g++ 13 or later (C++23).
+- Python 3.10 or later, with Pillow and fontTools: `pip install pillow fonttools`.
+- The Inter and DejaVu fonts: `apt install fonts-inter fonts-dejavu-core`. DejaVu supplies the few glyphs Inter lacks, such as ⛨ and ⌖.
+
+## Running it
+
+```sh
+python3 Tools/ScreenPreview/Shoot.py                  # build, then render every standard shot
+python3 Tools/ScreenPreview/Shoot.py --only p-card d-drill
+```
+
+Pictures land in `~/.cache/VectorZero/ScreenPreview/shots/`, or under `$SCREEN_PREVIEW_OUT` if it is set, as `<name>.png` beside `<name>.json` (the draw list) and `<name>.json.txt` (every text drawn, one per line, which is handy for `grep`).
+
+The output stays outside the repository on purpose. `Build/CheckFormat.py` walks the whole tree, and it would otherwise find the generated header.
+
+`Shoot.py` exits non-zero when a tap found no text to tap. The picture still shows where that shot stopped.
+
+The shots are listed in `SHOTS` in `Shoot.py`:
+
+- Each name is prefixed with its size class: `p-` phone, `t-` tablet, `d-` desktop.
+- Each entry lists a scenario and the actions that reach the screen.
+
+Add one there when a fix needs a picture that can be taken again.
+
+### Building alone, and the driver by hand
+
+```sh
+python3 Tools/ScreenPreview/Build.py [--clean]
+~/.cache/VectorZero/ScreenPreview/Driver <scenario> <size> [action ...]
+python3 Tools/ScreenPreview/Render.py in.json out.png
+```
+
+`Build.py` does four things:
+
+1. It compiles every `.cpp` of NeuronCore, CommonLogic, GameLogic, NeuronClient and GameApp, except the Windows, Direct3D and MsQuic side listed in `WINDOWS_ONLY` and the precompiled headers.
+2. It supplies empty stand-ins for `windows.h`, `d3d12.h`, `dxgi1_6.h` and `wrl/client.h`.
+3. It writes Inter's advance widths to `FontWidths.h`.
+4. It links the result with `Driver.cpp`.
+
+An object is rebuilt when its source, or any header it includes, is newer. A source that does not compile is reported and left out. If the driver then fails to link, the source that needs a stand-in is named in the error.
+
+**Scenarios:**
+
+| Scenario | What it is |
+|---|---|
+| `moment` | The generated fortnight of `HOSTED_RUN_SEED` at Mon 07:03: the raid on Vesper, with you aboard the court ship (Interface.md 15) |
+| `quiet` | The one-raid run at Thu 07:00, with a standing-order change sent to the Pale, a minute later: nothing needs you |
+| `drill` | The one-raid run at Mon 07:20: two convoys and Home need you |
+
+**Sizes:**
+
+| Size | Pixels | Density |
+|---|---|---|
+| `phone` | 780 × 1688 | 70 mm wide |
+| `tablet` | 2560 × 1706 | 274 mm wide |
+| `desktop` | 3200 × 2000 | 192 dpi, 200% scale |
+
+**Actions** run in order, after three settling frames:
+
+| Action | What it does |
+|---|---|
+| `tap:Text` | Taps the first drawn text that is exactly `Text` |
+| `line:Prefix` | Taps the first drawn text that starts with `Prefix` |
+| `at:X,Y` | Taps a point, in pixels |
+| `key:N` | Presses number key N; 1 to 4 are the tabs and the map |
+| `hint` | Closes any first-encounter hints showing, by their "Got it" |
+| `frame` | Draws one more frame |
+| `dump:path.json` | Writes the current frame |
+
+A first-encounter hint takes the next tap anywhere on the screen, as it does in the game. So put `hint` before a tap that must land.
+
+## What it does not show
+
+- **The font.** Text is wrapped greedily at spaces, in Inter, with a line height of 1.33 em. Segoe UI is slightly narrower, so a line that only just wraps here may not on the device.
+- **Shading.** Spheres are drawn as flat discs, and the map's grid fade and shadows are approximations.
+- **Rendering detail.** There is no DirectWrite layout, no glyph atlas and no multisampling.
+- **Time.** It shows one moment. Nothing animates, and the run does not advance while the driver taps.

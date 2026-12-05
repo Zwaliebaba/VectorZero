@@ -3,6 +3,7 @@
 #include "TimelineStrip.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -278,11 +279,27 @@ std::optional<std::size_t> TimelineStrip::Show(NeuronClient::Ui& _ui, const Neur
   // The divisions along the bottom.
   draw.Line({strip.left, strip.bottom}, {strip.right, strip.bottom}, 1.0f, theme.mutedText);
   small.align = NeuronClient::TextAlign::Center;
-  for (const StripTick& tick : StripTicks(_now, _length, _startSinceMonday))
+  // Labels that would touch are thinned to every second, third… one, evenly, as the delay bar drops
+  // a tick time with no room (Interface.md 5.5, 12.6): on a phone, every other day of the fortnight.
+  const std::vector<StripTick> ticks = StripTicks(_now, _length, _startSinceMonday);
+  float widest = 0.0f;
+  std::vector<float> labelled;
+  for (const StripTick& tick : ticks)
+  {
+    if (!tick.label.empty())
+    {
+      widest = std::max(widest, std::min(_ui.Measure(tick.label, small, 2.0f * target).width, 2.0f * target));
+      labelled.push_back(xOf(tick.fraction));
+    }
+  }
+  const float pitch = labelled.size() > 1 ? labelled[1] - labelled[0] : width;
+  const auto stride = static_cast<std::size_t>(std::max(1.0f, std::ceil((widest + spacing) / std::max(pitch, 1.0f))));
+  std::size_t labelIndex = 0;
+  for (const StripTick& tick : ticks)
   {
     const float x = xOf(tick.fraction);
     draw.Line({x, strip.bottom}, {x, strip.bottom - (tick.major ? spacing : spacing * 0.5f)}, 1.0f, theme.mutedText);
-    if (!tick.label.empty())
+    if (!tick.label.empty() && labelIndex++ % stride == 0)
     {
       draw.Text(tick.label, small, {x - target, strip.bottom + spacing * 0.5f, x + target, _area.bottom}, theme.mutedText);
     }
