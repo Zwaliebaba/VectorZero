@@ -100,6 +100,11 @@ void FoldRaids(const PlaceView& _view, std::vector<BriefingCard>& _cards, std::v
       continue;
     }
     const Situation& situation = readings[card.situations.front()].report.situation;
+    if (!situation.contact.has_value())
+    {
+      rest.push_back(std::move(card)); // inbound() has already said it has one
+      continue;
+    }
     actByOf[card.situations.front()] = card.actBy;
     const auto key = std::make_pair(card.region.index, situation.contact->index);
     const auto found = raidOf.find(key);
