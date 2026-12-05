@@ -21,14 +21,35 @@ class SaveArchive;
 namespace CommonLogic
 {
 
-/// An order the seat sent: the moments it was drafted with, and those it has heard so far.
+/// A mark of an operation that has passed its time unfilled: "overdue: no word since Tuesday
+/// 14:00" (D40).
+struct Overdue
+{
+  OperationMoment moment = OperationMoment::Leaves;
+  SimTime due;
+  SimTime noWordSince; // the last time anything of the order reached the seat, or when it was sent
+};
+
+/// An order the seat sent: the moments it was drafted with, and those it has heard so far. An
+/// operation also carries the marks the seat expects, each filled when its word arrives.
 struct OrderRecord
 {
   Order order;
   OrderMoments drafted;
   std::optional<SimTime> acknowledged; // when the acknowledgement reached the seat
   std::optional<SimTime> resultKnown;  // when the report that it was done reached the seat
-  bool lapsed = false;                 // it reached its governor after its premise had gone (D41)
+  bool lapsed = false;                 // it reached its recipient after its premise had gone, or could not be done (D41)
+  std::vector<Expectation> expected;   // an operation's marks, in the order of their moments
+
+  /// The first mark not yet filled, or nothing when every one has been: the desk's "next report due".
+  [[nodiscard]] const Expectation* NextExpected() const noexcept;
+
+  /// The first mark whose word is due before _now and has not come, or nothing. A mark is overdue
+  /// once its time has passed, not at it.
+  [[nodiscard]] std::optional<Overdue> OverdueAt(SimTime _now) const noexcept;
+
+  /// The last time anything of this order reached the seat, or when it was sent.
+  [[nodiscard]] SimTime LastWord() const noexcept;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
@@ -117,8 +138,9 @@ public:
   /// dropped.
   void Receive(const ForceReport& _report, SimTime _asOf, SimTime _received);
 
-  /// An order the seat has just sent, with the moments it was drafted with.
-  void Record(const Order& _order, const OrderMoments& _drafted);
+  /// An order the seat has just sent, with the moments it was drafted with and, for an operation,
+  /// the marks it expects.
+  void Record(const Order& _order, const OrderMoments& _drafted, std::vector<Expectation> _expected = {});
 
   [[nodiscard]] std::span<const Track> Tracks() const noexcept
   {
@@ -186,6 +208,7 @@ private:
   void Receive(const Identification& _identification, SimTime _received);
   void Receive(const SituationReport& _report, SimTime _received);
   void Receive(const Summary& _summary, SimTime _received);
+  void Receive(const OperationReport& _report, SimTime _received);
   void Receive(const PoolReport& _report, SimTime _asOf, SimTime _received);
 
   std::vector<Track> m_tracks;

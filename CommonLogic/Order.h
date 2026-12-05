@@ -3,8 +3,10 @@
 #include "Catalogue.h"
 #include "Fight.h"
 #include "Ids.h"
+#include "OperationPlan.h"
 #include "Situation.h"
 #include "SimTime.h"
+#include "Tuning.h"
 
 #include <cstdint>
 
@@ -16,29 +18,45 @@ class SaveArchive;
 namespace CommonLogic
 {
 
-/// What an order asks. The values are saved, so they are never renumbered. Stage 4 adds the
-/// operations and the plain orders of section 12 after these.
+/// What an order asks: the answers of section 13, an operation, and the plain orders of section 12.
+/// The values are saved, so they are never renumbered.
 enum class OrderKind : std::uint8_t
 {
   AskForDetail = 0,      // a governor, or a force's commander, reports its forces and its stores
   SetStandingAnswer = 1, // a governor: the response becomes the region's standing answer to its situation
   SetAcceptedOdds = 2,   // a governor: the odds become the region's
-  Answer = 3             // a governor: the response answers the situation of the premise, if it still stands
+  Answer = 3,            // a governor: the response answers the situation of the premise, if it still stands
+  Operation = 4,         // a force's commander, or for a founding a governor: the operation (D40)
+  HoldConvoy = 5,        // a governor: hold a convoy that leaves from the region in port, or let it go
+  SendFreighter = 6,     // a governor: the region's spare freighter carries a load to a settlement
+  BuildStrength = 7,     // a governor: a yard of the region builds a point of strength
+  BuildSensor = 8,       // a governor: a sensor is built at a settlement of the region
+  PointArray = 9         // a governor: the region's array is pointed at a region for a day
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 4;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 10;
 
-/// Whether only a region's governor can be sent an order of _kind.
+/// Whether only a region's governor can be sent an order of _kind. An operation goes to the
+/// commander of its force, and a founding to a governor; the draft checks which.
 [[nodiscard]] constexpr bool IsForGovernors(OrderKind _kind) noexcept
 {
-  return _kind != OrderKind::AskForDetail;
+  return _kind != OrderKind::AskForDetail && _kind != OrderKind::Operation;
 }
 
-/// How long an order takes to carry out once it has landed. A governor answers a request for
-/// detail, and takes a change of doctrine or an answer, at once.
-[[nodiscard]] constexpr SimDuration CarryOutDuration(OrderKind /*_kind*/) noexcept
+/// How long after an order lands it is done. Every order is taken in hand as it lands; a yard and a
+/// sensor take their building time to finish. An operation is done when it is taken in hand: its
+/// own moments are its expectations.
+[[nodiscard]] constexpr SimDuration CarryOutDuration(OrderKind _kind) noexcept
 {
-  return SimDuration::Milliseconds(0);
+  switch (_kind)
+  {
+  case OrderKind::BuildStrength:
+    return SimDuration::Days(BUILD_STRENGTH_DAYS);
+  case OrderKind::BuildSensor:
+    return SimDuration::Days(BUILD_SENSOR_DAYS);
+  default:
+    return SimDuration::Milliseconds(0);
+  }
 }
 
 /// What the seat wants done, and by whom: a region's governor or a force's commander. The fields
@@ -50,6 +68,12 @@ struct OrderRequest
   Response response = Response::StandTo;     // SetStandingAnswer, Answer
   AcceptedOdds odds = DEFAULT_ACCEPTED_ODDS; // SetAcceptedOdds
   SituationSubject premise{};                // Answer: what it answers; it lapses without it (D41)
+  OperationPlan operation{};                 // Operation
+  BodyId site{};                             // BuildStrength, BuildSensor: where; SendFreighter: where it goes
+  std::uint32_t convoy = 0;                  // HoldConvoy
+  bool hold = true;                          // HoldConvoy: hold it, or let it go
+  std::uint32_t pool = 0;                    // SendFreighter: the store it loads from
+  PlaceId toward{};                          // PointArray: the region it is pointed at
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -64,6 +88,12 @@ struct Order
   Response response = Response::StandTo;
   AcceptedOdds odds = DEFAULT_ACCEPTED_ODDS;
   SituationSubject premise{};
+  OperationPlan operation{};
+  BodyId site{};
+  std::uint32_t convoy = 0;
+  bool hold = true;
+  std::uint32_t pool = 0;
+  PlaceId toward{};
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

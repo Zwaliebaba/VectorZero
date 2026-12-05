@@ -19,6 +19,9 @@
     <Filter Include="Light">
       <UniqueIdentifier>{F91EBF65-B38A-53CE-893D-A13EBAAC1F6D}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Operations">
+      <UniqueIdentifier>{9D57F6EF-07CA-54B4-8478-6F50DF33FC58}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Space">
       <UniqueIdentifier>{D8A8C77C-2664-55E3-90AC-71C3B8F60271}</UniqueIdentifier>
     </Filter>
@@ -56,6 +59,9 @@
     </ClInclude>
     <ClInclude Include="Message.h">
       <Filter>Knowledge</Filter>
+    </ClInclude>
+    <ClInclude Include="OperationPlan.h">
+      <Filter>Operations</Filter>
     </ClInclude>
     <ClInclude Include="Orbit.h">
       <Filter>Space</Filter>
@@ -118,6 +124,9 @@
     </ClCompile>
     <ClCompile Include="Message.cpp">
       <Filter>Knowledge</Filter>
+    </ClCompile>
+    <ClCompile Include="OperationPlan.cpp">
+      <Filter>Operations</Filter>
     </ClCompile>
     <ClCompile Include="Orbit.cpp">
       <Filter>Space</Filter>

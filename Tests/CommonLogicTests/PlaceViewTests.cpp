@@ -5,6 +5,7 @@
 #include "Doctrine.h"
 #include "Fight.h"
 #include "Message.h"
+#include "OperationPlan.h"
 #include "Order.h"
 #include "PlaceView.h"
 #include "SaveArchive.h"
@@ -12,7 +13,9 @@
 #include "Situation.h"
 
 #include <cstdint>
+#include <optional>
 #include <utility>
+#include <variant>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -214,6 +217,68 @@ public:
     Assert::AreEqual(std::size_t{2}, view.Pools().size());
     Assert::AreEqual(std::size_t{1}, view.Situations().size());
     Assert::IsTrue(view.Find(ForceId{4}) != nullptr && view.FindIdentification(ForceId{4}) != nullptr);
+    Assert::IsTrue(SurvivesASave(view));
+  }
+
+  // D40: each word of an operation fills its mark as it arrives, and a mark whose word has not come
+  // by its time is overdue, with the last word heard of the order.
+  TEST_METHOD(AnOperationsMarkPastItsTimeIsOverdue)
+  {
+    using CommonLogic::OperationMoment;
+    const SimTime sent = SimTime::Start() + SimDuration::Hours(1);
+    const auto at = [&](std::int64_t _minutes) { return sent + SimDuration::Minutes(_minutes); };
+    CommonLogic::Order order;
+    order.id = 3;
+    order.kind = CommonLogic::OrderKind::Operation;
+    order.sent = sent;
+    order.operation.aim = CommonLogic::Aim::Strike;
+    order.operation.target = CommonLogic::BodyId{5};
+    order.operation.odds = CommonLogic::AcceptedOdds::Any;
+
+    CommonLogic::PlaceView view;
+    view.Record(order, CommonLogic::OrderMoments{at(10), at(20), at(10), at(20), false},
+                {{OperationMoment::Leaves, at(10), at(20), std::nullopt, false},
+                 {OperationMoment::TurnsRound, at(70), at(80), std::nullopt, false},
+                 {OperationMoment::Arrives, at(130), at(140), std::nullopt, false},
+                 {OperationMoment::Acts, at(130), at(140), std::nullopt, false}});
+    const auto record = [&] { return *view.FindOrder(3); };
+    Assert::IsTrue(record().NextExpected()->moment == OperationMoment::Leaves);
+
+    const auto report = [&](OperationMoment _moment, std::int64_t _atMinutes, bool _failed)
+    {
+      CommonLogic::OperationReport word;
+      word.order = 3;
+      word.moment = _moment;
+      word.at = at(_atMinutes);
+      word.body = CommonLogic::BodyId{5};
+      word.failed = _failed;
+      return MessageOf(word);
+    };
+    view.Receive(report(OperationMoment::Leaves, 10, false), at(20));
+    view.Receive(report(OperationMoment::TurnsRound, 70, false), at(80));
+    Assert::IsTrue(record().expected[1].heard == at(80));
+    Assert::IsTrue(record().NextExpected()->moment == OperationMoment::Arrives);
+
+    // Not at its time, but just after it, and nothing heard since the turn.
+    Assert::IsFalse(record().OverdueAt(at(140)).has_value());
+    const std::optional<CommonLogic::Overdue> overdue = record().OverdueAt(at(140) + SimDuration::Milliseconds(1));
+    Assert::IsTrue(overdue.has_value() && overdue->moment == OperationMoment::Arrives && overdue->due == at(140));
+    Assert::IsTrue(overdue.has_value() && overdue->noWordSince == at(80));
+
+    // A late word fills it; word that the act failed leaves nothing open and nothing overdue; and an
+    // unexpected return is added in its place.
+    view.Receive(report(OperationMoment::Arrives, 150, false), at(160));
+    Assert::IsTrue(record().OverdueAt(at(200)).value_or(CommonLogic::Overdue{}).moment == OperationMoment::Acts);
+    view.Receive(report(OperationMoment::Acts, 150, true), at(160));
+    view.Receive(report(OperationMoment::Returns, 300, false), at(310));
+    Assert::AreEqual(std::size_t{5}, record().expected.size());
+    Assert::IsTrue(record().expected[3].failed && record().expected[4].moment == OperationMoment::Returns);
+    Assert::IsTrue(record().NextExpected() == nullptr && !record().OverdueAt(at(1'000)).has_value());
+    Assert::IsTrue(record().LastWord() == at(310));
+
+    CommonLogic::Message reported = report(OperationMoment::Acts, 150, true);
+    std::get<CommonLogic::OperationReport>(reported.payload).seen = {{ForceId{12}, CommonLogic::EmpireId{1}, 4, at(150)}};
+    Assert::IsTrue(SurvivesASave(reported));
     Assert::IsTrue(SurvivesASave(view));
   }
 };

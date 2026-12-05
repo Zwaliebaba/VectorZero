@@ -187,6 +187,7 @@
     <ClInclude Include="Ids.h" />
     <ClInclude Include="LightDelay.h" />
     <ClInclude Include="Message.h" />
+    <ClInclude Include="OperationPlan.h" />
     <ClInclude Include="Orbit.h" />
     <ClInclude Include="Order.h" />
     <ClInclude Include="PlaceView.h" />
@@ -209,6 +210,7 @@
     <ClCompile Include="Fight.cpp" />
     <ClCompile Include="Flight.cpp" />
     <ClCompile Include="Message.cpp" />
+    <ClCompile Include="OperationPlan.cpp" />
     <ClCompile Include="Orbit.cpp" />
     <ClCompile Include="Order.cpp" />
     <ClCompile Include="PlaceView.cpp" />

@@ -3,6 +3,7 @@
 #include "Governor.h"
 
 #include "LightDelay.h"
+#include "RulersDesk.h"
 #include "SaveArchive.h"
 #include "Track.h"
 #include "Tuning.h"
@@ -10,6 +11,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 #include <tuple>
 #include <vector>
 
@@ -30,6 +32,7 @@ namespace
 // The least a situation and a purchase take on disk.
 constexpr std::size_t SITUATION_BYTES = 4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1;
 constexpr std::size_t PURCHASE_BYTES = 4 + 8;
+constexpr std::size_t BUILD_BYTES = 8 + 2 + 1 + 2 + 1;
 
 constexpr std::int64_t TENTHS = 10;
 
@@ -745,11 +748,186 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     lapsed = !answered;
     break;
   }
+  case CommonLogic::OrderKind::HoldConvoy:
+    lapsed = !HoldConvoy(_universe, _order);
+    break;
+  case CommonLogic::OrderKind::SendFreighter:
+    lapsed = !SendFreighter(_universe, _order);
+    break;
+  case CommonLogic::OrderKind::PointArray:
+    lapsed = !PointArray(_universe, _order);
+    break;
+  case CommonLogic::OrderKind::BuildStrength:
+  case CommonLogic::OrderKind::BuildSensor:
+    // A build that starts is answered when it is finished.
+    if (StartBuild(_universe, _order))
+    {
+      Assess(_universe);
+      return;
+    }
+    lapsed = true;
+    break;
   case CommonLogic::OrderKind::AskForDetail:
+  case CommonLogic::OrderKind::Operation:
     return;
   }
   world.ReportResult(m_region, _order, lapsed, _universe.m_now, _universe.m_delayScaleHundredths, _universe.m_queue);
   Assess(_universe);
+}
+
+bool Governor::HoldConvoy(Universe& _universe, const CommonLogic::Order& _order)
+{
+  // A convoy that leaves from one of the region's settlements and is still in port.
+  const World& world = _universe.m_world;
+  if (_order.convoy >= _universe.m_convoys.size())
+  {
+    return false;
+  }
+  Convoy& convoy = _universe.m_convoys[_order.convoy];
+  const std::optional<SettlementId> from = world.SettlementAtBody(convoy.from);
+  if (convoy.state != ConvoyState::Waiting || !from.has_value() || world.SettlementAt(*from).region != m_region)
+  {
+    return false;
+  }
+  convoy.held = _order.hold;
+  const SimTime now = _universe.m_now;
+  if (!convoy.held && convoy.departure <= now)
+  {
+    // Let go after its time: it leaves now, unless its settlement still stands to.
+    convoy.departure = now;
+    static_cast<void>(_universe.m_queue.Schedule(now, now, EventKind::ConvoyDeparts, _order.convoy, now.InMilliseconds()));
+  }
+  return true;
+}
+
+bool Governor::SpareAway(const Universe& _universe) const
+{
+  return std::ranges::any_of(
+    _universe.m_convoys, [&](const Convoy& _convoy)
+    { return _convoy.spareOf == m_region && (_convoy.state == ConvoyState::Waiting || _convoy.state == ConvoyState::InFlight); });
+}
+
+bool Governor::SendFreighter(Universe& _universe, const CommonLogic::Order& _order)
+{
+  // The spare freighter, at home, carries a convoy load from one of the region's stores to another
+  // settlement of the empire, into its region's store of the same resource.
+  const World& world = _universe.m_world;
+  const Place& place = world.PlaceAt(m_region);
+  const std::optional<SettlementId> to = world.SettlementAtBody(_order.site);
+  if (SpareAway(_universe) || !std::ranges::binary_search(place.pools, _order.pool) || !to.has_value() || _order.site == place.body ||
+      world.SettlementAt(*to).empire != place.empire)
+  {
+    return false;
+  }
+  const CommonLogic::Resource resource = _universe.PoolResource(_order.pool);
+  std::optional<std::uint32_t> toPool;
+  for (const std::uint32_t pool : world.PoolsOf(world.SettlementAt(*to).region))
+  {
+    if (!toPool.has_value() && _universe.PoolResource(pool) == resource)
+    {
+      toPool = pool;
+    }
+  }
+  if (!toPool.has_value() || *toPool == _order.pool)
+  {
+    return false;
+  }
+  Convoy run;
+  run.empire = place.empire;
+  run.from = place.body;
+  run.to = _order.site;
+  run.fromPool = _order.pool;
+  run.toPool = *toPool;
+  run.loadedTenths = CommonLogic::CONVOY_LOAD_UNITS * TENTHS;
+  run.cargoTenths = run.loadedTenths;
+  run.thrustMilliG = CommonLogic::FREIGHTER_THRUST_MILLI_G;
+  run.departure = _universe.m_now;
+  run.spareOf = m_region;
+  return _universe.AddConvoy(run).has_value();
+}
+
+bool Governor::StartBuild(Universe& _universe, const CommonLogic::Order& _order)
+{
+  // At a settlement of the region, paid from its materials as the order lands: a point at a yard,
+  // one at a time, or a sensor where the region has none.
+  const World& world = _universe.m_world;
+  const std::optional<SettlementId> site = world.SettlementAtBody(_order.site);
+  if (!site.has_value() || world.SettlementAt(*site).region != m_region)
+  {
+    return false;
+  }
+  const bool strength = _order.kind == CommonLogic::OrderKind::BuildStrength;
+  const bool building = std::ranges::any_of(m_builds, [&](const Build& _build)
+                                            { return !_build.finished && _build.kind == _order.kind && _build.site == _order.site; });
+  if (building || (strength && !world.SettlementAt(*site).yard) || (!strength && world.SensorAt(_order.site, m_region).has_value()))
+  {
+    return false;
+  }
+  const std::int64_t price = (strength ? CommonLogic::BUILD_STRENGTH_COST_MATERIALS : CommonLogic::BUILD_SENSOR_COST_MATERIALS) * TENTHS;
+  const std::optional<std::uint32_t> pool = MaterialsPool(_universe);
+  if (!pool.has_value() || _universe.PoolAmountTenths(*pool) < price)
+  {
+    return false;
+  }
+  _universe.Deliver(*pool, -price);
+  const auto index = static_cast<std::int64_t>(m_builds.size());
+  m_builds.push_back({_order.id, _order.seat, _order.kind, _order.site, false});
+  const SimTime now = _universe.m_now;
+  static_cast<void>(
+    _universe.m_queue.Schedule(now, now + CommonLogic::CarryOutDuration(_order.kind), EventKind::BuildDone, m_region.index, index));
+  return true;
+}
+
+void Governor::BuildDone(Universe& _universe, std::uint32_t _build)
+{
+  if (_build >= m_builds.size() || m_builds[_build].finished)
+  {
+    return;
+  }
+  Build& build = m_builds[_build];
+  build.finished = true;
+  World& world = _universe.m_world;
+  const Place& place = world.PlaceAt(m_region);
+  const CommonLogic::EmpireId empire = place.empire;
+  const SimTime now = _universe.m_now;
+
+  CommonLogic::DetailReport report;
+  report.order = build.order;
+  report.asOf = now;
+  if (build.kind == CommonLogic::OrderKind::BuildStrength)
+  {
+    static_cast<void>(world.BuildStrength(build.site, empire, now));
+  }
+  else
+  {
+    static_cast<void>(world.AddSensor(empire, build.site, m_region, PaleHarborReach(), now, _universe.m_queue));
+  }
+  for (const ForceId force : world.ForcesAt(build.site, empire, now))
+  {
+    report.forces.push_back(world.ForceReportOf(force));
+  }
+  for (const std::uint32_t pool : world.PoolsOf(m_region))
+  {
+    report.pools.push_back({pool, _universe.PoolAmountTenths(pool), _universe.PoolRatePerDayTenths(pool)});
+  }
+  world.Tell(m_region, world.PlacePositionAt(m_region, now.InSeconds()), build.seat, report, now, _universe.m_delayScaleHundredths,
+             _universe.m_queue);
+  Assess(_universe);
+}
+
+bool Governor::PointArray(Universe& _universe, const CommonLogic::Order& _order)
+{
+  // The region's array is the sensor at its governor's settlement, pointed at another region's group.
+  World& world = _universe.m_world;
+  const std::optional<CommonLogic::SensorId> array = world.SensorAt(world.PlaceAt(m_region).body, m_region);
+  if (!array.has_value() || _order.toward.index >= world.PlaceCount() || world.PlaceAt(_order.toward).kind != PlaceKind::Region ||
+      _order.toward == m_region)
+  {
+    return false;
+  }
+  const CommonLogic::GroupId group = world.System().BodyAt(world.PlaceAt(_order.toward).body).group;
+  world.Point(*array, group, _universe.m_now + SimDuration::Hours(CommonLogic::POINTED_ARRAY_HOURS));
+  return true;
 }
 
 void Governor::Delivered(Universe& _universe, std::uint32_t _pool)
@@ -823,10 +1001,7 @@ std::optional<Governor::Source> Governor::SourceFor(const Universe& _universe, s
     {
       continue;
     }
-    const bool spareAway = std::ranges::any_of(
-      _universe.m_convoys, [&](const Convoy& _convoy)
-      { return _convoy.spareOf == other.m_region && (_convoy.state == ConvoyState::Waiting || _convoy.state == ConvoyState::InFlight); });
-    if (spareAway)
+    if (other.SpareAway(_universe))
     {
       continue;
     }
@@ -918,6 +1093,28 @@ void Governor::Serialize(NeuronCore::SaveArchive& _archive)
   {
     _archive.Value(purchase.pool);
     _archive.Value(purchase.amountTenths);
+  }
+  count = m_builds.size();
+  _archive.Count(count, BUILD_BYTES);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood())
+    {
+      return;
+    }
+    m_builds.assign(static_cast<std::size_t>(count), Build{});
+  }
+  for (Build& build : m_builds)
+  {
+    _archive.Value(build.order);
+    _archive.Value(build.seat.index);
+    _archive.Value(build.kind);
+    _archive.Value(build.site.index);
+    _archive.Value(build.finished);
+    if (build.kind != CommonLogic::OrderKind::BuildStrength && build.kind != CommonLogic::OrderKind::BuildSensor)
+    {
+      _archive.Fail();
+    }
   }
 }
 

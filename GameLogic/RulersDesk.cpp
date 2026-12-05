@@ -209,6 +209,8 @@ RulersDesk MakeRulersDesk(std::uint64_t _seed, std::uint64_t _stream, std::int32
   desk.paleHarbor =
     settlement(paleHarbor, desk.pale, SettlementKind::Developed, {{desk.palePropellant, PALE_HARBOR_PROPELLANT_PER_DAY_TENTHS}});
   desk.farpoint = settlement(farpoint, desk.pale, SettlementKind::Outpost, {{desk.palePropellant, FARPOINT_PROPELLANT_PER_DAY_TENTHS}});
+  universe.SetYard(desk.tuve, true);
+  universe.SetYard(desk.vesperWorks, true);
   universe.SetHostile(PLAYER_EMPIRE, RAIDER_EMPIRE);
 
   const auto command = [&](CommonLogic::ForceId _force)

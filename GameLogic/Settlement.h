@@ -46,6 +46,9 @@ struct Settlement
   /// It stands to (section 13): what it makes falls to STAND_TO_OUTPUT_PERCENT.
   bool standingTo = false;
 
+  /// A yard builds a point of strength at a time (section 12).
+  bool yard = false;
+
   [[nodiscard]] bool OutputStoppedAt(CommonLogic::SimTime _time) const noexcept
   {
     return outputStoppedUntil.has_value() && _time < *outputStoppedUntil;

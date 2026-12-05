@@ -163,11 +163,37 @@ The loader refuses, beyond version 4's list:
 
 An act-by, a response, a reassessment, a meeting or a call that no longer matches what it was scheduled for is allowed, as in version 4: it changes nothing when it fires.
 
+## Version 6
+
+Written with stage 4's operations and plain orders (S4.6; ADR-012). Version 5's layout changes in eight places:
+
+| Where | What is added |
+|---|---|
+| Each force, after its shadow trip | its scout's return as u8 present and, if present, i64 when it is back |
+| Each sensor, after its sightings | where it is pointed as u8 present and, if present, u16 group and i64 until |
+| Each settlement, after standing to | u8 yard |
+| An order, after its premise | its operation plan; u16 site, u32 convoy, u8 hold, u32 pool and u16 the region it points toward |
+| Each order record in a view, after lapsed | u64 count of expectations, each u8 moment, i64 when it should happen, i64 when its word is due, when it was heard as u8 present and i64, and u8 failed |
+| Each governor, after its purchases | u64 count of builds, each u64 order, u16 seat, u8 order kind, u16 site and u8 finished |
+| Each convoy, and each route's pattern, at its end | u8 held |
+| After the trader ports | u64 count of operations, each u64 order, u32 its index, u16 seat, u16 commander, its plan, its force as u8 present and u16, u16 origin, u8 phase, i64 its leg's departure, i64 its leg's arrival, u8 engaged, and its pending step as u8 present and an event handle |
+
+An operation plan is u8 aim, u16 target, i32 thrust in milli-g, u8 end condition, i64 return by, its own accepted odds as u8 present and u8, and u32 convoy. Message kind 10 is new: an operation report, u64 order, u8 moment, i64 at, u16 body, its force as u8 present and a force report, u8 fought, u8 failed, and u64 count of identifications and each. Order kinds 4 to 9 are new: an operation, hold a convoy, send the spare freighter, build strength, build a sensor and point the array. Two event kinds are new: 21, an operation's step (its subject the operation's index, its value the step as `Operation.h` numbers them); and 22, a build finished (its subject the region, its value the build's index among its governor's builds).
+
+The loader refuses, beyond version 5's list:
+
+- an order of a kind it does not know, a plan whose aim, end condition or odds it does not know, an expectation or an operation report of a moment it does not know, and a build of anything but strength or a sensor;
+- a sensor pointed at a group that does not exist;
+- an operation that is not at its own index, whose seat, commander, origin, target, force or escorted convoy does not exist, that has no force and is not a founding, whose leg left in the future, of a phase it does not know, or whose pending step is not an event of kind 21 for it with a step it knows;
+- a scout away whose force is not away or whose step is not pending, and a force away scouting with no operation away on it;
+- an operation step for an operation that does not exist or with a step it does not know; a build's completion for a governor that does not exist, for a build that does not exist or is finished, or twice for one build; and a build not finished without its completion pending.
+
+An operation step that no longer matches the operation's pending handle is allowed: it changes nothing when it fires.
+
 ## What comes next
 
 Later stages add to the end of this layout and bump the version each time they land:
 
-- the operations of stage 4 (S4.6);
 - the clock anchor of the client's wall-clock seam;
 - the run's marks (not counting, comparison arm).
 

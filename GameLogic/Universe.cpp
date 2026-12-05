@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <optional>
 #include <span>
+#include <utility>
 #include <vector>
 
 namespace GameLogic
@@ -19,20 +21,26 @@ constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 
 // The save format's version (ADR-006). A loader refuses any other; there is no migration in the
 // MVP, and a new version starts a new run.
-constexpr std::uint32_t SAVE_VERSION = 5;
+constexpr std::uint32_t SAVE_VERSION = 6;
 
 // The smallest a pool can be on disk: amount, rate, since, resource, reserve, base rate, the two
 // flags and the two presence bytes of its predicted events.
 constexpr std::size_t POOL_BYTES = 8 + 8 + 8 + 1 + 8 + 8 + 1 + 1 + 1 + 1;
 
 // A governor: its region, the count of its situations, its buy-offs, rationing, its last summary,
-// the presence of its next reassessment and the count of its purchases. A convoy: two bodies and an
-// empire, two pools, its loads, its thrust, three times, its state, three flags and a presence
-// byte. A route: a convoy, its next time and its interval. A trader's port: its body.
-constexpr std::size_t GOVERNOR_BYTES = 2 + 8 + 4 + 1 + 8 + 1 + 8;
-constexpr std::size_t CONVOY_BYTES = 1 + 2 + 2 + 4 + 4 + 8 + 8 + 4 + 3 * 8 + 1 + 3 + 1;
+// the presence of its next reassessment, and the counts of its purchases and its builds. A convoy:
+// two bodies and an empire, two pools, its loads, its thrust, three times, its state, three flags, a
+// presence byte and its hold. A route: a convoy, its next time and its interval. A trader's port: its
+// body.
+constexpr std::size_t GOVERNOR_BYTES = 2 + 8 + 4 + 1 + 8 + 1 + 8 + 8;
+constexpr std::size_t CONVOY_BYTES = 1 + 2 + 2 + 4 + 4 + 8 + 8 + 4 + 3 * 8 + 1 + 3 + 1 + 1;
 constexpr std::size_t ROUTE_BYTES = CONVOY_BYTES + 8 + 8;
 constexpr std::size_t PORT_BYTES = 2;
+
+// An operation: its order, its index, its seat and commander, its plan (aim, target, thrust, end,
+// date, the presence of its odds, convoy), the presence of its force, its origin, its phase, the two
+// times of its leg, its engagement and the presence of its pending step.
+constexpr std::size_t OPERATION_BYTES = 8 + 4 + 2 + 2 + (1 + 2 + 4 + 1 + 8 + 1 + 4) + 1 + 2 + 1 + 2 * 8 + 1 + 1;
 
 constexpr std::int64_t PERCENT = 100;
 
@@ -101,10 +109,88 @@ bool Universe::AdvanceTo(CommonLogic::SimTime _target)
   {
     m_now = event->time;
     Fire(*event);
+    // An operation's end condition answers to the engagements of the event that made them.
+    if (const std::vector<CommonLogic::ForceId> engaged = m_world.TakeEngaged(); !engaged.empty())
+    {
+      Engagements(engaged);
+    }
     ++m_eventsFired;
   }
   m_now = _target;
   return true;
+}
+
+std::optional<CommonLogic::OrderMoments> Universe::Draft(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request) const
+{
+  if (_request.kind == CommonLogic::OrderKind::Operation && !PreviewOperation(_seat, _request).has_value())
+  {
+    return std::nullopt;
+  }
+  return m_world.Draft(_seat, _request, m_now, m_delayScaleHundredths);
+}
+
+std::optional<std::uint64_t> Universe::Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request)
+{
+  if (_request.kind != CommonLogic::OrderKind::Operation)
+  {
+    return m_world.Submit(_seat, _request, m_now, m_delayScaleHundredths, m_queue);
+  }
+  std::optional<CommonLogic::OperationPreview> preview = PreviewOperation(_seat, _request);
+  if (!preview.has_value())
+  {
+    return std::nullopt;
+  }
+  return m_world.Submit(_seat, _request, m_now, m_delayScaleHundredths, m_queue, std::move(preview->expected));
+}
+
+std::optional<std::uint32_t> Universe::StoreNear(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body,
+                                                 CommonLogic::Resource _resource) const
+{
+  const CommonLogic::GroupId group = m_world.System().BodyAt(_body).group;
+  std::optional<std::uint32_t> nearest;
+  for (const Governor& governor : m_governors)
+  {
+    const Place& place = m_world.PlaceAt(governor.Region());
+    if (place.empire != _empire || m_world.System().BodyAt(place.body).group != group)
+    {
+      continue;
+    }
+    for (const std::uint32_t pool : place.pools)
+    {
+      if (PoolResource(pool) != _resource)
+      {
+        continue;
+      }
+      if (place.body == _body)
+      {
+        return pool;
+      }
+      if (!nearest.has_value())
+      {
+        nearest = pool;
+      }
+    }
+  }
+  return nearest;
+}
+
+void Universe::Engagements(std::span<const CommonLogic::ForceId> _engaged)
+{
+  for (std::size_t index = 0; index < m_operations.size(); ++index)
+  {
+    m_operations[index].Engagements(*this, _engaged);
+  }
+}
+
+void Universe::ConvoyLeaves(std::uint32_t _convoy, bool _left)
+{
+  for (std::size_t index = 0; index < m_operations.size(); ++index)
+  {
+    if (m_operations[index].Plan().aim == CommonLogic::Aim::Escort && m_operations[index].Plan().convoy == _convoy)
+    {
+      m_operations[index].ConvoyLeaves(*this, _left);
+    }
+  }
 }
 
 std::uint32_t Universe::AddPool(std::int64_t _amountTenths, std::int64_t _ratePerDayTenths, CommonLogic::Resource _resource,
@@ -420,6 +506,7 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   {
     _archive.Value(port.index);
   }
+  static_cast<void>(SerializeItems(_archive, m_operations, OPERATION_BYTES));
 }
 
 bool Universe::IsConsistent() const
@@ -468,6 +555,11 @@ bool Universe::IsConsistent() const
   std::vector<std::uint8_t> convoyArrivals(m_convoys.size(), 0);
   std::vector<std::uint32_t> routesDue(m_routes.size(), 0);
   std::vector<std::uint32_t> summaries(m_governors.size(), 0);
+  std::vector<std::vector<std::uint8_t>> buildsDone(m_governors.size());
+  for (std::size_t index = 0; index < m_governors.size(); ++index)
+  {
+    buildsDone[index].assign(m_governors[index].Builds().size(), 0);
+  }
   std::size_t traderCalls = 0;
   const auto governorIndex = [this](std::uint32_t _subject) -> std::optional<std::size_t>
   {
@@ -579,6 +671,20 @@ bool Universe::IsConsistent() const
         return _event.subject < m_routes.size() && m_routes[_event.subject].next == at(_event.value) && ++routesDue[_event.subject] == 1;
       case EventKind::TraderCalls:
         return ++traderCalls == 1;
+      // An operation's step is checked against the operation, which holds its handle; a build's
+      // completion is of a build not yet finished, once.
+      case EventKind::OperationStep:
+        return _event.subject < m_operations.size() && _event.value >= 0 && _event.value < OPERATION_STEP_COUNT;
+      case EventKind::BuildDone:
+      {
+        const std::optional<std::size_t> governor = governorIndex(_event.subject);
+        if (!governor.has_value() || _event.value < 0 || static_cast<std::uint64_t>(_event.value) >= buildsDone[*governor].size())
+        {
+          return false;
+        }
+        const auto build = static_cast<std::size_t>(_event.value);
+        return !m_governors[*governor].Builds()[build].finished && ++buildsDone[*governor][build] == 1;
+      }
       }
       return false;
     });
@@ -621,6 +727,29 @@ bool Universe::IsConsistent() const
     const Governor& governor = m_governors[index];
     if (governor.Region().index >= m_world.PlaceCount() || m_world.PlaceAt(governor.Region()).kind != PlaceKind::Region ||
         governorIndex(governor.Region().index) != index || !governor.IsConsistent(m_now))
+    {
+      return false;
+    }
+    for (std::size_t build = 0; build < governor.Builds().size(); ++build)
+    {
+      if (!governor.Builds()[build].finished && buildsDone[index][build] == 0)
+      {
+        return false;
+      }
+    }
+  }
+
+  // Every operation holds itself together, and a force away scouting is away on one.
+  if (!std::ranges::all_of(m_operations, [&](const Operation& _operation) { return _operation.IsConsistent(*this); }))
+  {
+    return false;
+  }
+  for (std::size_t index = 0; index < forceCount; ++index)
+  {
+    const CommonLogic::ForceId force{static_cast<std::uint16_t>(index)};
+    if (m_world.ForceAt(force).scoutingUntil.has_value() &&
+        std::ranges::none_of(m_operations, [&](const Operation& _operation)
+                             { return _operation.Force() == force && _operation.Phase() == OperationPhase::Away; }))
     {
       return false;
     }
@@ -698,7 +827,20 @@ void Universe::Fire(const Event& _event)
     }
     const std::optional<CommonLogic::Order> order =
       m_world.CarryOut(place, static_cast<std::uint64_t>(_event.value), m_now, m_delayScaleHundredths, m_queue, pools);
-    if (Governor* governor = GovernorFor(place); order.has_value() && governor != nullptr)
+    if (!order.has_value())
+    {
+      return;
+    }
+    if (order->kind == CommonLogic::OrderKind::Operation)
+    {
+      const auto index = static_cast<std::uint32_t>(m_operations.size());
+      if (std::optional<Operation> operation = Operation::Begin(*this, *order, index); operation.has_value())
+      {
+        m_operations.push_back(*operation);
+      }
+      return;
+    }
+    if (Governor* governor = GovernorFor(place); governor != nullptr)
     {
       governor->Carry(*this, *order);
     }
@@ -717,8 +859,19 @@ void Universe::Fire(const Event& _event)
   case EventKind::ForceArrives:
     if (_event.subject <= UINT16_MAX)
     {
-      m_world.Arrive(CommonLogic::ForceId{static_cast<std::uint16_t>(_event.subject)}, CommonLogic::SimTime::Milliseconds(_event.value),
-                     m_now, m_delayScaleHundredths, m_queue, m_random);
+      // The operation that flew the force hears first that it arrived, and what it met there.
+      const CommonLogic::ForceId force{static_cast<std::uint16_t>(_event.subject)};
+      const CommonLogic::SimTime arrival = CommonLogic::SimTime::Milliseconds(_event.value);
+      m_world.Arrive(force, arrival, m_now, m_delayScaleHundredths, m_queue, m_random);
+      const std::vector<CommonLogic::ForceId> engaged = m_world.TakeEngaged();
+      for (std::size_t index = 0; index < m_operations.size(); ++index)
+      {
+        if (m_operations[index].Force() == force)
+        {
+          m_operations[index].Arrived(*this, arrival, engaged);
+        }
+      }
+      Engagements(engaged);
     }
     return;
   case EventKind::SiegeFalls:
@@ -792,6 +945,19 @@ void Universe::Fire(const Event& _event)
     static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Days(CommonLogic::TRADER_CALL_INTERVAL_DAYS),
                                        EventKind::TraderCalls, 0, 0));
     return;
+  case EventKind::OperationStep:
+    if (_event.subject < m_operations.size() && _event.value >= 0 && _event.value < OPERATION_STEP_COUNT)
+    {
+      m_operations[_event.subject].Step(*this, static_cast<OperationStep>(_event.value), _event.Handle());
+    }
+    return;
+  case EventKind::BuildDone:
+    if (Governor* governor = GovernorFor(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)});
+        governor != nullptr && _event.value >= 0 && _event.value <= UINT32_MAX)
+    {
+      governor->BuildDone(*this, static_cast<std::uint32_t>(_event.value));
+    }
+    return;
   }
 }
 
@@ -850,6 +1016,12 @@ void Universe::FireConvoyDeparts(std::uint32_t _convoy, CommonLogic::SimTime _de
     return;
   }
 
+  // So does an order, until another lets it go (section 12).
+  if (convoy.held)
+  {
+    return;
+  }
+
   // It loads what there is, up to its load, and flies from now.
   const std::int64_t loaded = std::min(convoy.loadedTenths, PoolAmountTenths(convoy.fromPool));
   convoy.cargoTenths = convoy.loadedTenths > 0 ? convoy.cargoTenths * loaded / convoy.loadedTenths : 0;
@@ -861,6 +1033,7 @@ void Universe::FireConvoyDeparts(std::uint32_t _convoy, CommonLogic::SimTime _de
   {
     convoy.state = ConvoyState::Delivered;
     Deliver(convoy.fromPool, loaded);
+    ConvoyLeaves(_convoy, false);
     return;
   }
   convoy.departure = m_now;
@@ -873,9 +1046,13 @@ void Universe::FireConvoyDeparts(std::uint32_t _convoy, CommonLogic::SimTime _de
   {
     convoy.state = ConvoyState::Raided;
     m_world.LoadCargo(raiders.front(), m_pools[convoy.fromPool].resource, loaded);
+    ConvoyLeaves(_convoy, false);
     return;
   }
   convoy.state = ConvoyState::InFlight;
+
+  // Its escorts leave with it, and so arrive just before it does.
+  ConvoyLeaves(_convoy, true);
   static_cast<void>(m_queue.Schedule(m_now, convoy.arrival, EventKind::ConvoyArrives, _convoy, convoy.arrival.InMilliseconds()));
   if (const std::optional<SettlementId> to = m_world.SettlementAtBody(convoy.to); to.has_value())
   {
@@ -931,7 +1108,7 @@ void Universe::ReleaseHeld(CommonLogic::BodyId _body)
   for (std::size_t index = 0; index < m_convoys.size(); ++index)
   {
     Convoy& convoy = m_convoys[index];
-    if (convoy.state == ConvoyState::Waiting && convoy.from == _body && convoy.departure <= m_now)
+    if (convoy.state == ConvoyState::Waiting && !convoy.held && convoy.from == _body && convoy.departure <= m_now)
     {
       convoy.departure = m_now;
       static_cast<void>(
@@ -1057,6 +1234,8 @@ void Universe::FirePool(const Event& _event)
   case EventKind::RouteDue:
   case EventKind::Summary:
   case EventKind::TraderCalls:
+  case EventKind::OperationStep:
+  case EventKind::BuildDone:
     break;
   }
 }

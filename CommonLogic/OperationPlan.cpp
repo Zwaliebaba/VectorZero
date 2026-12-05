@@ -1,0 +1,184 @@
+#include "pch.h"
+
+#include "OperationPlan.h"
+
+#include "SaveArchive.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+
+namespace CommonLogic
+{
+
+namespace
+{
+
+// An identification takes a contact, an empire, a strength and a time.
+constexpr std::size_t IDENTIFICATION_BYTES = 2 + 1 + 4 + 8;
+
+// A departure is moved by however far the arrival misses; inside a group the flight takes the same
+// time on every date and one step settles it, and between groups a few do.
+constexpr int RETURN_ITERATIONS = 16;
+
+// A scout's pass is found by doubling a bound until it holds, then halving to the millisecond.
+constexpr int PASS_DOUBLINGS = 40;
+
+template <typename T> void SerializeOptional(NeuronCore::SaveArchive& _archive, std::optional<T>& _value, auto&& _serializeValue)
+{
+  bool present = _value.has_value();
+  _archive.Value(present);
+  if (_archive.IsReading())
+  {
+    _value.reset();
+    if (present && _archive.IsGood())
+    {
+      _value.emplace();
+    }
+  }
+  if (_value.has_value())
+  {
+    _serializeValue(*_value);
+  }
+}
+
+} // namespace
+
+void OperationPlan::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(aim);
+  _archive.Value(target.index);
+  _archive.Value(thrustMilliG);
+  _archive.Value(end);
+  returnBy.Serialize(_archive);
+  SerializeOptional(_archive, odds, [&](AcceptedOdds& _odds) { _archive.Value(_odds); });
+  _archive.Value(convoy);
+  if (static_cast<std::uint8_t>(aim) >= AIM_COUNT || static_cast<std::uint8_t>(end) >= END_CONDITION_COUNT ||
+      (odds.has_value() && *odds > AcceptedOdds::Any))
+  {
+    _archive.Fail();
+  }
+}
+
+void Expectation::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(moment);
+  at.Serialize(_archive);
+  due.Serialize(_archive);
+  SerializeOptional(_archive, heard, [&](SimTime& _time) { _time.Serialize(_archive); });
+  _archive.Value(failed);
+  if (static_cast<std::uint8_t>(moment) >= OPERATION_MOMENT_COUNT)
+  {
+    _archive.Fail();
+  }
+}
+
+void OperationReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(order);
+  _archive.Value(moment);
+  at.Serialize(_archive);
+  _archive.Value(body.index);
+  SerializeOptional(_archive, force, [&](ForceReport& _force) { _force.Serialize(_archive); });
+  _archive.Value(fought);
+  _archive.Value(failed);
+  std::uint64_t count = seen.size();
+  _archive.Count(count, IDENTIFICATION_BYTES);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood())
+    {
+      return;
+    }
+    seen.assign(static_cast<std::size_t>(count), Identification{});
+  }
+  for (Identification& identification : seen)
+  {
+    identification.Serialize(_archive);
+  }
+  if (static_cast<std::uint8_t>(moment) >= OPERATION_MOMENT_COUNT)
+  {
+    _archive.Fail();
+  }
+}
+
+SimTime TurnsRoundAt(const Flight& _flight) noexcept
+{
+  return _flight.departure + SimDuration::SecondsRoundedUp(_flight.burnSeconds);
+}
+
+std::optional<SimTime> ScoutPassesAt(const StarSystem& _system, BodyId _from, BodyId _target, SimTime _departure,
+                                     std::int32_t _thrustMilliG)
+{
+  if (_from == _target || _thrustMilliG <= 0)
+  {
+    return std::nullopt;
+  }
+  const double acceleration = AccelerationMetersPerSecondSquared(_thrustMilliG);
+  const auto passed = [&](std::int64_t _flownMilliseconds)
+  {
+    const SimTime at = _departure + SimDuration::Milliseconds(_flownMilliseconds);
+    const double flown = SimDuration::Milliseconds(_flownMilliseconds).InSeconds();
+    const double gap = Distance(_system.BodyPositionAt(_target, at.InSeconds()), _system.BodyPositionAt(_from, at.InSeconds()));
+    return 0.5 * acceleration * flown * flown >= gap;
+  };
+
+  // The first millisecond it has passed: a bound that holds, then halves of the gap to it.
+  std::int64_t before = 0;
+  std::int64_t after = 1'000;
+  int doublings = 0;
+  while (!passed(after))
+  {
+    if (++doublings > PASS_DOUBLINGS)
+    {
+      return std::nullopt;
+    }
+    before = after;
+    after *= 2;
+  }
+  while (after - before > 1)
+  {
+    const std::int64_t middle = before + (after - before) / 2;
+    (passed(middle) ? after : before) = middle;
+  }
+  return _departure + SimDuration::Milliseconds(after);
+}
+
+std::optional<Flight> PlanReturn(const StarSystem& _system, BodyId _from, BodyId _to, SimTime _earliest, SimTime _returnBy,
+                                 const FlightProfile& _profile)
+{
+  // The latest departure tried that is home in time; a miss late is moved a millisecond further.
+  SimTime departure = _returnBy;
+  std::optional<Flight> best;
+  for (int step = 0; step < RETURN_ITERATIONS; ++step)
+  {
+    const std::optional<Flight> flight = PlanFlight(_system, _from, _to, departure, _profile);
+    if (!flight.has_value())
+    {
+      return std::nullopt;
+    }
+    const SimDuration miss = flight->arrival - _returnBy;
+    if (miss <= SimDuration::Milliseconds(0) && (!best.has_value() || flight->departure > best->departure))
+    {
+      best = flight;
+    }
+    if (miss <= SimDuration::Milliseconds(0) && miss > SimDuration::Milliseconds(-2))
+    {
+      break;
+    }
+    departure = departure - miss - (miss > SimDuration::Milliseconds(0) ? SimDuration::Milliseconds(1) : SimDuration::Milliseconds(0));
+  }
+  if (best.has_value() && best->departure >= _earliest)
+  {
+    return best;
+  }
+  return PlanFlight(_system, _from, _to, _earliest, _profile);
+}
+
+std::int64_t OperationChargeTenths(const Flight& _outbound, std::int32_t _strengthPoints, bool _returns) noexcept
+{
+  const std::int64_t leg = PropellantChargeTenths(_outbound, _strengthPoints);
+  return _returns ? 2 * leg : leg;
+}
+
+} // namespace CommonLogic

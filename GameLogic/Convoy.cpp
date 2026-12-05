@@ -42,6 +42,7 @@ void Convoy::Serialize(NeuronCore::SaveArchive& _archive)
   {
     _archive.Value(spareOf->index);
   }
+  _archive.Value(held);
 }
 
 void ConvoyRoute::Serialize(NeuronCore::SaveArchive& _archive)

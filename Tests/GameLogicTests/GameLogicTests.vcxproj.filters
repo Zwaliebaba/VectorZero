@@ -13,6 +13,9 @@
     <Filter Include="Events">
       <UniqueIdentifier>{BF2B7655-36EE-5E0A-A1D0-CF8E9F9538DB}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Operations">
+      <UniqueIdentifier>{9D57F6EF-07CA-54B4-8478-6F50DF33FC58}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scenario">
       <UniqueIdentifier>{667C4EA7-2301-5473-96E0-37D631633494}</UniqueIdentifier>
     </Filter>
@@ -44,8 +47,14 @@
     <ClCompile Include="EventQueueTests.cpp">
       <Filter>Events</Filter>
     </ClCompile>
+    <ClCompile Include="OperationTests.cpp">
+      <Filter>Operations</Filter>
+    </ClCompile>
     <ClCompile Include="OrderTests.cpp">
       <Filter>World</Filter>
+    </ClCompile>
+    <ClCompile Include="PlainOrderTests.cpp">
+      <Filter>Operations</Filter>
     </ClCompile>
     <ClCompile Include="ScaleTests.cpp">
       <Filter>Scenario</Filter>

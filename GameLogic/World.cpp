@@ -11,8 +11,12 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <numbers>
+#include <optional>
+#include <span>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace GameLogic
 {
@@ -34,17 +38,17 @@ namespace
 constexpr double VELOCITY_INTERVAL_SECONDS = 1.0;
 
 // The least each saved item takes on disk, so that a damaged count is refused before it allocates.
-constexpr std::size_t FORCE_BYTES = 1 + 4 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 8 + 8 + 1 + 1;
-constexpr std::size_t SENSOR_BYTES = 1 + 2 + 2 + 3 * 8 + 8;
+constexpr std::size_t FORCE_BYTES = 1 + 4 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 8 + 8 + 1 + 1 + 1;
+constexpr std::size_t SENSOR_BYTES = 1 + 2 + 2 + 3 * 8 + 8 + 1;
 constexpr std::size_t SIGHTING_BYTES = 2 + 1 + 1;
 constexpr std::size_t PLACE_BYTES = 1 + 1 + 2 + 1 + 8 + 1 + CommonLogic::SITUATION_KIND_COUNT;
-constexpr std::size_t SETTLEMENT_BYTES = 2 + 1 + 2 + 1 + 8 + 1 + 1 + 1;
+constexpr std::size_t SETTLEMENT_BYTES = 2 + 1 + 2 + 1 + 8 + 1 + 1 + 1 + 1;
 constexpr std::size_t RAIDER_BYTES = 1;
 constexpr std::size_t SHARE_BYTES = 4 + 8;
 constexpr std::size_t HOSTILE_BYTES = 1 + 1;
 constexpr std::size_t SEAT_BYTES = 2;
 constexpr std::size_t MESSAGE_BYTES = 8 + 1 + 2 + 8 + 16 + 8 + 1;
-constexpr std::size_t ORDER_BYTES = 8 + 1 + 2 + 2 + 8;
+constexpr std::size_t ORDER_BYTES = 8 + 1 + 2 + 2 + 8 + (1 + 2 + 4 + 1 + 8 + 1 + 4) + 2 + 4 + 1 + 4 + 2;
 
 [[nodiscard]] Vec2 BodyVelocityAt(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body, double _timeSeconds)
 {
@@ -195,7 +199,7 @@ std::optional<CommonLogic::SensorId> World::AddSensor(CommonLogic::EmpireId _emp
   {
     return std::nullopt;
   }
-  m_sensors.push_back(Sensor{_empire, _body, _region, _reach, {}});
+  m_sensors.push_back(Sensor{_empire, _body, _region, _reach, {}, std::nullopt});
 
   const std::vector<CommonLogic::SensorCover> cover = CoverOf(_empire);
   for (Place& place : m_places)
@@ -454,7 +458,31 @@ void World::Sweep(CommonLogic::SensorId _sensor, SimTime _now, std::int32_t _del
     return ForceDeparture{CommonLogic::RetardedPosition(
       sensorMeters, _now, [this, _force](double _timeSeconds) { return ForcePositionAt(_force, _timeSeconds); }, _delayScaleHundredths)};
   };
-  const double coastingReachMeters = CommonLogic::ReachMeters(reach, CommonLogic::Brightness::Coasting);
+  // A pointed array sees farther along one line (section 12): within the cone it is pointed in.
+  std::optional<Vec2> pointedAlong;
+  if (const std::optional<Pointing>& pointing = m_sensors[_sensor.index].pointing; pointing.has_value() && _now < pointing->until)
+  {
+    const Vec2 line = m_system.GroupCenterAt(pointing->toward, nowSeconds) - sensorMeters;
+    if (line.Length() > 0.0)
+    {
+      pointedAlong = line * (1.0 / line.Length());
+    }
+  }
+  const double cosineOfCone = std::cos(CommonLogic::POINTED_ARRAY_HALF_ANGLE_DEGREES * std::numbers::pi / 180.0);
+  const auto reachTowards = [&](CommonLogic::Brightness _brightness, Vec2 _at)
+  {
+    const double base = CommonLogic::ReachMeters(reach, _brightness);
+    if (!pointedAlong.has_value())
+    {
+      return base;
+    }
+    const Vec2 offset = _at - sensorMeters;
+    const double length = offset.Length();
+    const bool within = length > 0.0 && (offset.x * pointedAlong->x + offset.y * pointedAlong->y) >= cosineOfCone * length;
+    return within ? base * static_cast<double>(CommonLogic::POINTED_ARRAY_REACH_FACTOR) : base;
+  };
+  const double coastingReachMeters = CommonLogic::ReachMeters(reach, CommonLogic::Brightness::Coasting) *
+                                     (pointedAlong.has_value() ? static_cast<double>(CommonLogic::POINTED_ARRAY_REACH_FACTOR) : 1.0);
 
   std::vector<Sighting> previous = std::move(m_sensors[_sensor.index].inView);
   std::vector<Sighting> inView;
@@ -481,7 +509,7 @@ void World::Sweep(CommonLogic::SensorId _sensor, SimTime _now, std::int32_t _del
     if (dockedAt == nullptr || (coastingReachMeters > 0.0 && Distance(sensorMeters, dockedAt->emittedMeters) <= coastingReachMeters))
     {
       state = ForceStateAt(force, departure.emitted.InSeconds());
-      const double reachMeters = CommonLogic::ReachMeters(reach, state.brightness);
+      const double reachMeters = reachTowards(state.brightness, state.positionMeters);
       visible = reachMeters > 0.0 && Distance(sensorMeters, state.positionMeters) <= reachMeters;
     }
 
@@ -557,8 +585,7 @@ void World::Deliver(PlaceId _place, std::uint64_t _messageId, SimTime _now, std:
     const auto carried = std::ranges::lower_bound(m_carrying, order->id, {}, &CommonLogic::Order::id);
     m_carrying.insert(carried, *order);
     Send(CommonLogic::Acknowledgement{order->id}, here, _place, m_seats[order->seat.index], _now, _delayScaleHundredths, _queue);
-    static_cast<void>(_queue.Schedule(_now, _now + CommonLogic::CarryOutDuration(order->kind), EventKind::OrderDone, _place.index,
-                                      static_cast<std::int64_t>(order->id)));
+    static_cast<void>(_queue.Schedule(_now, _now, EventKind::OrderDone, _place.index, static_cast<std::int64_t>(order->id)));
     return;
   }
 
@@ -652,6 +679,12 @@ std::optional<CommonLogic::OrderMoments> World::Draft(CommonLogic::SeatId _seat,
   {
     return std::nullopt;
   }
+  // An operation goes to the commander of its force; a founding, to the governor who pays for it.
+  if (_request.kind == CommonLogic::OrderKind::Operation &&
+      recipient.kind != (_request.operation.aim == CommonLogic::Aim::Found ? PlaceKind::Region : PlaceKind::Command))
+  {
+    return std::nullopt;
+  }
 
   // The seat knows where it is itself, and where a body must be. A force it knows only from the last
   // report it heard, so the moments for one are estimates.
@@ -691,7 +724,8 @@ std::optional<CommonLogic::OrderMoments> World::Draft(CommonLogic::SeatId _seat,
 }
 
 std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request, SimTime _now,
-                                           std::int32_t _delayScaleHundredths, EventQueue& _queue)
+                                           std::int32_t _delayScaleHundredths, EventQueue& _queue,
+                                           std::vector<CommonLogic::Expectation> _expected)
 {
   const std::optional<CommonLogic::OrderMoments> moments = Draft(_seat, _request, _now, _delayScaleHundredths);
   if (!moments.has_value())
@@ -699,10 +733,23 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
     return std::nullopt;
   }
 
-  const CommonLogic::Order order{m_nextOrderId++,   _request.kind, _seat,           _request.recipient, _now,
-                                 _request.response, _request.odds, _request.premise};
+  CommonLogic::Order order;
+  order.id = m_nextOrderId++;
+  order.kind = _request.kind;
+  order.seat = _seat;
+  order.recipient = _request.recipient;
+  order.sent = _now;
+  order.response = _request.response;
+  order.odds = _request.odds;
+  order.premise = _request.premise;
+  order.operation = _request.operation;
+  order.site = _request.site;
+  order.convoy = _request.convoy;
+  order.hold = _request.hold;
+  order.pool = _request.pool;
+  order.toward = _request.toward;
   const PlaceId seatPlace = m_seats[_seat.index];
-  m_places[seatPlace.index].view.Record(order, *moments);
+  m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));
   Send(order, PlacePositionAt(seatPlace, _now.InSeconds()), seatPlace, _request.recipient, _now, _delayScaleHundredths, _queue);
   return order.id;
 }
@@ -921,7 +968,8 @@ std::optional<SettlementId> World::SettlementAtBody(CommonLogic::BodyId _body) c
 std::optional<CommonLogic::BodyId> World::DockedAt(ForceId _force, SimTime _time) const
 {
   const Force& force = m_forces.at(_force.index);
-  if (force.strengthPoints <= 0 || (force.shadowing.has_value() && _time < force.shadowing->back))
+  if (force.strengthPoints <= 0 || (force.shadowing.has_value() && _time < force.shadowing->back) ||
+      (force.scoutingUntil.has_value() && _time < *force.scoutingUntil))
   {
     return std::nullopt;
   }
@@ -1237,6 +1285,7 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
     withdrawAll(result.firstHolds ? second : first, false);
   }
 
+  m_engaged.insert(m_engaged.end(), involved.begin(), involved.end());
   const bool changed = UpdateSiege(_body, _now, _queue);
   const std::optional<SettlementId> here = SettlementAtBody(_body);
   if (here.has_value() && (changed || !involved.empty() || AreHostile(arriving, m_settlements[here->index].empire)))
@@ -1420,6 +1469,113 @@ void World::SetCovering(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire
   {
     m_forces[force.index].covering = _covering;
   }
+}
+
+std::optional<CommonLogic::SensorId> World::SensorAt(CommonLogic::BodyId _body, PlaceId _region) const noexcept
+{
+  for (std::size_t index = 0; index < m_sensors.size(); ++index)
+  {
+    if (m_sensors[index].body == _body && m_sensors[index].region == _region)
+    {
+      return CommonLogic::SensorId{static_cast<std::uint16_t>(index)};
+    }
+  }
+  return std::nullopt;
+}
+
+void World::Tell(std::optional<PlaceId> _sender, Vec2 _fromMeters, CommonLogic::SeatId _seat, const CommonLogic::MessagePayload& _payload,
+                 SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue)
+{
+  if (_seat.index < m_seats.size())
+  {
+    Send(_payload, _fromMeters, _sender, m_seats[_seat.index], _now, _delayScaleHundredths, _queue);
+  }
+}
+
+void World::SetOperationOdds(ForceId _force, std::optional<CommonLogic::AcceptedOdds> _odds)
+{
+  m_forces.at(_force.index).odds = _odds;
+}
+
+bool World::SendScout(ForceId _force, SimTime _back, SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue)
+{
+  if (_force.index >= m_forces.size())
+  {
+    return false;
+  }
+  const std::optional<CommonLogic::BodyId> at = DockedAt(_force, _now);
+  if (!at.has_value())
+  {
+    return false;
+  }
+
+  // It leaves from where it is docked, which is where it comes back to; the flight it arrived on,
+  // if any, stays as it was, so that it is docked there again once it is back.
+  Force& force = m_forces[_force.index];
+  force.scoutingUntil = _back;
+  force.inside = false;
+  force.covering = false;
+
+  // A settlement tells its region when an enemy leaves it, as for any departure.
+  const bool changed = UpdateSiege(*at, _now, _queue);
+  const std::optional<SettlementId> settlement = SettlementAtBody(*at);
+  if (settlement.has_value() && (changed || AreHostile(force.empire, m_settlements[settlement->index].empire)))
+  {
+    ReportFromSettlement(*at, false, {}, _now, _delayScaleHundredths, _queue);
+  }
+  return true;
+}
+
+void World::ScoutReturns(ForceId _force, SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue, NeuronCore::Random& _random)
+{
+  if (_force.index >= m_forces.size() || !m_forces[_force.index].scoutingUntil.has_value())
+  {
+    return;
+  }
+  Force& force = m_forces[_force.index];
+  force.scoutingUntil.reset();
+  const std::optional<CommonLogic::BodyId> at = DockedAt(_force, _now);
+  if (at.has_value() && !HostilesAt(*at, force.empire, _now).empty())
+  {
+    Engage(*at, _force, _now, _delayScaleHundredths, _queue, _random);
+  }
+}
+
+std::vector<CommonLogic::Identification> World::LookAt(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, SimTime _now) const
+{
+  std::vector<CommonLogic::Identification> seen;
+  for (std::size_t index = 0; index < m_forces.size(); ++index)
+  {
+    const ForceId force{static_cast<std::uint16_t>(index)};
+    if (m_forces[index].empire != _empire && DockedAt(force, _now) == _body)
+    {
+      seen.push_back({force, m_forces[index].empire, m_forces[index].strengthPoints, _now});
+    }
+  }
+  return seen;
+}
+
+void World::SetYard(SettlementId _settlement, bool _yard)
+{
+  m_settlements.at(_settlement.index).yard = _yard;
+}
+
+ForceId World::BuildStrength(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, SimTime _now)
+{
+  const std::vector<ForceId> there = ForcesAt(_body, _empire, _now);
+  if (!there.empty())
+  {
+    m_forces[there.front().index].strengthPoints += CommonLogic::BUILD_STRENGTH_POINTS;
+    return there.front();
+  }
+  const ForceId built = AddForce(_empire, CommonLogic::BUILD_STRENGTH_POINTS, _body);
+  static_cast<void>(AddCommand(built));
+  return built;
+}
+
+void World::Point(CommonLogic::SensorId _sensor, CommonLogic::GroupId _group, SimTime _until)
+{
+  m_sensors.at(_sensor.index).pointing = Pointing{_group, _until};
 }
 
 std::optional<ForceId> World::SendShadow(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, ForceId _contact, PlaceId _region,
@@ -1705,6 +1861,7 @@ void World::Serialize(NeuronCore::SaveArchive& _archive)
                         _archive.Value(_shadowing.region.index);
                         _shadowing.back.Serialize(_archive);
                       });
+    SerializeOptional(_archive, force.scoutingUntil, [&](SimTime& _time) { _time.Serialize(_archive); });
   }
 
   if (!SerializeCount(_archive, m_sensors, SENSOR_BYTES))
@@ -1730,6 +1887,12 @@ void World::Serialize(NeuronCore::SaveArchive& _archive)
       _archive.Value(sighting.reportedBrightness);
       _archive.Value(sighting.reportedBraking);
     }
+    SerializeOptional(_archive, sensor.pointing,
+                      [&](Pointing& _pointing)
+                      {
+                        _archive.Value(_pointing.toward.index);
+                        _pointing.until.Serialize(_archive);
+                      });
   }
 
   if (!SerializeCount(_archive, m_places, PLACE_BYTES))
@@ -1806,6 +1969,7 @@ void World::Serialize(NeuronCore::SaveArchive& _archive)
     SerializeOptional(_archive, settlement.outputStoppedUntil, [&](SimTime& _time) { _time.Serialize(_archive); });
     SerializeOptional(_archive, settlement.siegeSince, [&](SimTime& _time) { _time.Serialize(_archive); });
     _archive.Value(settlement.standingTo);
+    _archive.Value(settlement.yard);
   }
 
   if (!SerializeCount(_archive, m_hostile, HOSTILE_BYTES))
@@ -1866,7 +2030,8 @@ bool World::IsConsistent(SimTime _now) const
       return false;
     }
     const auto outOfOrder = [](const Sighting& _a, const Sighting& _b) { return _a.force >= _b.force; };
-    if (std::ranges::adjacent_find(sensor.inView, outOfOrder) != sensor.inView.end())
+    if (std::ranges::adjacent_find(sensor.inView, outOfOrder) != sensor.inView.end() ||
+        (sensor.pointing.has_value() && sensor.pointing->toward.index >= m_system.GroupCount()))
     {
       return false;
     }

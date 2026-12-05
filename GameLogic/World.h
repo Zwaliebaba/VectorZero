@@ -77,6 +77,10 @@ struct Force
     CommonLogic::SimTime back;
   };
   std::optional<Shadowing> shadowing;
+
+  /// A scout on its operation (S4.6) is away until then: it passes its target without braking, and
+  /// can neither fight nor be fought until it is back where it left.
+  std::optional<CommonLogic::SimTime> scoutingUntil;
 };
 
 /// Where a force is, how it moves, and how bright it is, at one moment.
@@ -99,6 +103,15 @@ struct Sighting
   bool reportedBraking = false;
 };
 
+/// A sensor pointed at a group (section 12's plain order for the Home array): it sees
+/// POINTED_ARRAY_REACH_FACTOR times as far within POINTED_ARRAY_HALF_ANGLE_DEGREES of the line to
+/// the group's centre, until the time given.
+struct Pointing
+{
+  CommonLogic::GroupId toward;
+  CommonLogic::SimTime until;
+};
+
 struct Sensor
 {
   CommonLogic::EmpireId empire;
@@ -106,6 +119,7 @@ struct Sensor
   CommonLogic::PlaceId region; // the region whose view its reports go to
   CommonLogic::SensorReach reach;
   std::vector<Sighting> inView; // in the order of their forces
+  std::optional<Pointing> pointing;
 };
 
 /// The values are saved, so they are never renumbered.
@@ -262,6 +276,9 @@ public:
   [[nodiscard]] std::vector<CommonLogic::ForceId> ForcesAt(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire,
                                                            CommonLogic::SimTime _time) const;
 
+  /// The sensor of _region at _body, the first if there are several: a region's array.
+  [[nodiscard]] std::optional<CommonLogic::SensorId> SensorAt(CommonLogic::BodyId _body, CommonLogic::PlaceId _region) const noexcept;
+
   /// The living forces hostile to _empire docked at _body at _time and not inside the walls.
   [[nodiscard]] std::vector<CommonLogic::ForceId> HostilesAt(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire,
                                                              CommonLogic::SimTime _time) const;
@@ -341,7 +358,8 @@ public:
   /// Sends _request from _seat at _now, and records it in the seat's view with its drafted moments.
   /// Its id, or nothing when Draft would give nothing.
   std::optional<std::uint64_t> Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request, CommonLogic::SimTime _now,
-                                      std::int32_t _delayScaleHundredths, EventQueue& _queue);
+                                      std::int32_t _delayScaleHundredths, EventQueue& _queue,
+                                      std::vector<CommonLogic::Expectation> _expected = {});
 
   /// _place carries out _orderId at _now. A request for detail it answers itself, with _pools as its
   /// stores stand. Any other order is returned, for its governor to carry out and answer with
@@ -369,6 +387,11 @@ public:
   void SendSummary(CommonLogic::PlaceId _region, CommonLogic::SimTime _since, std::vector<CommonLogic::PoolReport> _pools,
                    CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
 
+  /// Sends _payload from _sender, from _fromMeters, to _seat: what a commander reports of its
+  /// operation, and what a governor reports of a plain order.
+  void Tell(std::optional<CommonLogic::PlaceId> _sender, CommonLogic::Vec2 _fromMeters, CommonLogic::SeatId _seat,
+            const CommonLogic::MessagePayload& _payload, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
+
   /// Sets the standing answers of a region. False for a place that is not a region.
   bool SetDoctrine(CommonLogic::PlaceId _region, const CommonLogic::Doctrine& _doctrine);
 
@@ -391,6 +414,43 @@ public:
   /// Nothing happens for a flight that has since been replaced, or a force that has been destroyed.
   void Arrive(CommonLogic::ForceId _force, CommonLogic::SimTime _arrival, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths,
               EventQueue& _queue, NeuronCore::Random& _random);
+
+  /// The forces that met an enemy at a place since this was last called: both sides of every
+  /// engagement, as Engage found them, in the order they met. An operation's end condition answers
+  /// to these, never to a sighting (D40). The Universe takes them inside the event that made them,
+  /// so they are never saved.
+  [[nodiscard]] std::vector<CommonLogic::ForceId> TakeEngaged() noexcept
+  {
+    return std::exchange(m_engaged, {});
+  }
+
+  // ── Operations and plain orders (section 12, S4.6) ────────────────────────────────────────────
+
+  /// _force's own accepted odds while it is on an operation; nothing gives it back its region's.
+  void SetOperationOdds(CommonLogic::ForceId _force, std::optional<CommonLogic::AcceptedOdds> _odds);
+
+  /// A scout leaves where it is docked and is away until _back. False for a force that is not docked.
+  bool SendScout(CommonLogic::ForceId _force, CommonLogic::SimTime _back, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths,
+                 EventQueue& _queue);
+
+  /// A scout is back where it left, and meets what is there.
+  void ScoutReturns(CommonLogic::ForceId _force, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue,
+                    NeuronCore::Random& _random);
+
+  /// The forces of empires other than _empire docked at _body at _now, inside the walls or not: what
+  /// a scout passing the body sees, as identifications.
+  [[nodiscard]] std::vector<CommonLogic::Identification> LookAt(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire,
+                                                                CommonLogic::SimTime _now) const;
+
+  /// A yard: it can build a point of strength (section 12).
+  void SetYard(SettlementId _settlement, bool _yard);
+
+  /// One point of strength built at _body: it joins the first force of _empire docked there, or is
+  /// a force of its own with a commander. The force it is in.
+  CommonLogic::ForceId BuildStrength(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, CommonLogic::SimTime _now);
+
+  /// Points _sensor at _group until _until.
+  void Point(CommonLogic::SensorId _sensor, CommonLogic::GroupId _group, CommonLogic::SimTime _until);
 
   // ── Responses (section 13, S4.4) ─────────────────────────────────────────────────────────────
 
@@ -515,6 +575,7 @@ private:
   std::vector<std::pair<CommonLogic::EmpireId, CommonLogic::EmpireId>> m_hostile; // the lower first, sorted
   std::vector<CommonLogic::EmpireId> m_raiders;                                   // sorted
   CommonLogic::GuardRule m_guardRule = CommonLogic::GUARD_RULE;
+  std::vector<CommonLogic::ForceId> m_engaged; // taken within the event that made them; never saved
 };
 
 } // namespace GameLogic
