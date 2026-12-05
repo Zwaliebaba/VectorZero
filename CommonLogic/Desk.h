@@ -155,4 +155,12 @@ struct DeskInputs
 /// - Group 4 lists the opportunities in the order given.
 [[nodiscard]] Desk ReadDesk(const PlaceView& _view, const StarSystem& _system, const DeskInputs& _inputs);
 
+/// The desk's first group as the seat's _view holds it: one line for each operation it sent that is
+/// still in motion, in the order of their ids. An operation is in motion while a mark of it is
+/// unfilled, it has not lapsed, and the seat has not heard that a later operation to the same
+/// commander has landed, which supersedes it (ADR-012). Word that it could not be done fills its
+/// marks, so a failed operation is not in motion; one that is never heard from again stays, and
+/// goes overdue.
+[[nodiscard]] std::vector<InMotion> OperationsInMotion(const PlaceView& _view);
+
 } // namespace CommonLogic

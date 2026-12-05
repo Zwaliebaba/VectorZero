@@ -4,7 +4,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <span>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -186,6 +188,32 @@ Desk ReadDesk(const PlaceView& _view, const StarSystem& _system, const DeskInput
     desk.entries.emplace_back(OpportunityLine{opportunity});
   }
   return desk;
+}
+
+std::vector<InMotion> OperationsInMotion(const PlaceView& _view)
+{
+  const std::span<const OrderRecord> orders = _view.Orders();
+  const auto superseded = [&](const OrderRecord& _record)
+  {
+    return std::ranges::any_of(orders,
+                               [&](const OrderRecord& _later)
+                               {
+                                 return _later.order.kind == OrderKind::Operation && _later.order.id > _record.order.id &&
+                                        _later.order.recipient == _record.order.recipient && _later.acknowledged.has_value();
+                               });
+  };
+  std::vector<InMotion> inMotion;
+  for (const OrderRecord& record : orders)
+  {
+    const Expectation* next = record.NextExpected();
+    if (record.order.kind != OrderKind::Operation || record.lapsed || next == nullptr || superseded(record))
+    {
+      continue;
+    }
+    const auto report = static_cast<std::uint32_t>(next - record.expected.data());
+    inMotion.push_back({record.order.id, report, next->due});
+  }
+  return inMotion;
 }
 
 } // namespace CommonLogic

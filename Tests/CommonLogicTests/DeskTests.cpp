@@ -5,6 +5,7 @@
 #include "Desk.h"
 #include "Ledger.h"
 #include "Message.h"
+#include "OperationPlan.h"
 #include "Order.h"
 #include "PlaceView.h"
 #include "Report.h"
@@ -21,6 +22,7 @@
 #include <span>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -325,6 +327,76 @@ public:
     Assert::IsTrue(brask.region == HOME && brask.actByEstimated);
     Assert::AreEqual(11.5, (brask.actBy.value_or(SimTime{}) - DeskBench::Now()).InHours(), 0.1);
     Assert::IsTrue(RegionOf(desk, PALE).reports[0].kind == RegionReportKind::ShortWindow);
+  }
+
+  TEST_METHOD(TheOperationsInMotionAreReadFromTheSeatsView)
+  {
+    const SimTime now = DeskBench::Now();
+    const PlaceId wing{20};
+    const PlaceId patrol{21};
+    const auto mark = [&](CommonLogic::OperationMoment _moment, std::int64_t _dueHours)
+    {
+      CommonLogic::Expectation expectation;
+      expectation.moment = _moment;
+      expectation.at = now + SimDuration::Hours(_dueHours - 1);
+      expectation.due = now + SimDuration::Hours(_dueHours);
+      return expectation;
+    };
+    CommonLogic::PlaceView view;
+    const auto send = [&](std::uint64_t _id, PlaceId _recipient, std::vector<CommonLogic::Expectation> _marks)
+    {
+      CommonLogic::Order order;
+      order.id = _id;
+      order.kind = CommonLogic::OrderKind::Operation;
+      order.recipient = _recipient;
+      order.sent = now;
+      view.Record(order, {}, std::move(_marks));
+    };
+    const auto receive = [&](CommonLogic::MessagePayload _payload)
+    {
+      CommonLogic::Message message;
+      message.payload = std::move(_payload);
+      view.Receive(message, now);
+    };
+    const auto report = [&](std::uint64_t _order, CommonLogic::OperationMoment _moment, bool _failed)
+    {
+      CommonLogic::OperationReport operationReport;
+      operationReport.order = _order;
+      operationReport.moment = _moment;
+      operationReport.at = now;
+      operationReport.failed = _failed;
+      receive(operationReport);
+    };
+    using CommonLogic::OperationMoment;
+
+    send(1, wing, {mark(OperationMoment::Leaves, 1), mark(OperationMoment::Arrives, 9)}); // its first mark heard: in motion
+    report(1, OperationMoment::Leaves, false);
+    send(2, patrol, {mark(OperationMoment::Leaves, 2)}); // every mark heard: done
+    report(2, OperationMoment::Leaves, false);
+    send(3, patrol, {mark(OperationMoment::Leaves, 3), mark(OperationMoment::Arrives, 4)}); // could not leave
+    report(3, OperationMoment::Leaves, true);
+    send(4, patrol, {mark(OperationMoment::Leaves, -1)}); // never heard from: in motion, and overdue
+    send(5, wing, {mark(OperationMoment::Leaves, 6)});    // sent to the wing, not yet landed: 1 is not superseded
+    CommonLogic::Order chat;
+    chat.id = 6;
+    chat.recipient = patrol;
+    view.Record(chat, {});
+
+    std::vector<CommonLogic::InMotion> inMotion = CommonLogic::OperationsInMotion(view);
+    Assert::AreEqual(std::size_t{3}, inMotion.size());
+    Assert::IsTrue(inMotion[0].operation == 1 && inMotion[0].report == 1 && inMotion[0].due == now + SimDuration::Hours(9));
+    Assert::IsTrue(inMotion[1].operation == 4 && inMotion[1].report == 0 && inMotion[1].due == now + SimDuration::Hours(-1));
+    Assert::IsTrue(inMotion[2].operation == 5);
+
+    receive(CommonLogic::Acknowledgement{5});
+    inMotion = CommonLogic::OperationsInMotion(view);
+    Assert::AreEqual(std::size_t{2}, inMotion.size());
+    Assert::IsTrue(inMotion[0].operation == 4 && inMotion[1].operation == 5);
+
+    DeskBench bench;
+    const CommonLogic::Desk desk = bench.Read(inMotion);
+    Assert::AreEqual(std::size_t{2}, CountOf(desk, DeskGroup::InMotion));
+    Assert::IsTrue(std::get<CommonLogic::MotionLine>(desk.entries[0]).overdue);
   }
 };
 
