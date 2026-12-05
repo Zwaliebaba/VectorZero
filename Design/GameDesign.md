@@ -326,13 +326,13 @@ Decided with D7 (5.1): the responses offered in the decision panel and the stand
 
 **Decided (D57). The best answer is the one that loses least for good, counted in materials.** Responses are compared by what is lost for good, priced in materials:
 - a point of strength is 20, its price at a yard;
-- a unit of propellant is 3, the trader's price;
+- a unit of propellant is 3. The trader sells it at 4, and the premium of 1 is lost for good by buying;
 - stores plundered, scuttled or burned on the way count at those prices;
 - so does output a settlement does not make, while it stands to, rations or has been sacked.
 
 A guard taken inside the walls costs nothing until it is lost. Time spent and propellant that comes back do not count.
 
-**Why.** S4.4 and S4.11 have to say whether a response is ever the best answer, and G1 measures presence as "a tenth of a week's output": both need one scale. Materials is the scale the scenario already prices in: a point at a yard, and propellant at the trader.
+**Why.** S4.4 and S4.11 have to say whether a response is ever the best answer, and G1 measures presence as "a tenth of a week's output": both need one scale. Materials is the scale the scenario already prices in: a point at a yard, and propellant at what the trader charges, less its premium.
 
 **What it costs.** A loss at the Pale and one at Home weigh the same, though the Pale makes less. And what a loss does later, such as a region left without a guard, is not counted beyond the strength itself.
 
@@ -881,7 +881,7 @@ In the order the decisions depend on each other.
 | D54 | 2026-12-04 | The guard inside the walls: a guard that would lose is taken inside, not destroyed, and is lost only with its settlement. Provisional until the scripted night has been run. |
 | D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. |
 | D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
-| D57 | 2026-12-04 | The best answer is the one that loses least for good, counted in materials: a point of strength 20, a unit of propellant 3. |
+| D57 | 2026-12-04 | The best answer is the one that loses least for good, counted in materials: a point of strength 20, a unit of propellant 3. Amended 2026-12-05: the trader sells propellant at 4. |
 
 ## 13. Glossary
 
