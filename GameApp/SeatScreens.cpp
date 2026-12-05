@@ -239,7 +239,9 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
   {
     _ui.OpenPopover(MENU_POPOVER);
   }
-  const float doneWidth = std::min(_ui.Pixels(DONE_MILLIMETERS), _bar.Width() * 0.4f);
+  // As wide as its words need, so that the line beside it keeps the rest of the bar.
+  const float doneWords = _ui.Measure(L"Done for now", _ui.Body(), _bar.Width()).width + spacing * 2.0f;
+  const float doneWidth = std::min({_ui.Pixels(DONE_MILLIMETERS), _bar.Width() * 0.4f, std::max(target, doneWords)});
   const NeuronClient::Rect done = {menu.left - spacing - doneWidth, _bar.top, menu.left - spacing, _bar.bottom};
   m_doneButton = done;
   _result.drillTargets[static_cast<std::size_t>(CommonLogic::DrillStep::RaidOver)] = done; // the drill's last step: "Done for now"

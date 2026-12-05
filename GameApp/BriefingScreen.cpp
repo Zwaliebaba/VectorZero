@@ -575,17 +575,24 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
     }
   }
 
-  // The aims, said once: folded to a line, opening to the whole.
+  // The aims, said once: folded to one line, cut with "…" where it is narrow, opening to the whole.
   const std::wstring aims(m_aimsOpen ? AIMS_TEXT : AIMS_LINE);
-  const float aimsHeight = HeightOf(_ui, aims, _ui.Body(), inner) + padding * 2.0f;
-  blocks.push_back({aimsHeight, [this, &_ui, aims = aims, padding, theme](const Rect& _rect)
+  const float aimsHeight = (m_aimsOpen ? HeightOf(_ui, aims, _ui.Body(), inner) : HeightOf(_ui, L"Ag", _ui.Body(), inner)) + padding * 2.0f;
+  blocks.push_back({aimsHeight, [this, &_ui, aims = aims, padding, theme, open = m_aimsOpen](const Rect& _rect)
                     {
                       _ui.Panel(_rect);
                       if (_ui.Button(NeuronClient::MakeId("briefing-aims"), _rect, L"", Emphasis::Quiet))
                       {
                         m_aimsOpen = !m_aimsOpen;
                       }
-                      _ui.Label(_rect.Inflated(-padding), aims, _ui.Body(), theme.text);
+                      if (open)
+                      {
+                        _ui.Label(_rect.Inflated(-padding), aims, _ui.Body(), theme.text);
+                      }
+                      else
+                      {
+                        static_cast<void>(_ui.LabelLine(_rect.Inflated(-padding), aims, _ui.Body(), theme.text));
+                      }
                     }});
 
   // When the Briefing is quiet: two suggestions, offered and not pressed (5.7).
@@ -1078,6 +1085,20 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
          _result.answersShown = Rect{std::min(shown.left, _rect.left), std::min(shown.top, _rect.top), std::max(shown.right, _rect.right),
                                      std::max(shown.bottom, _rect.bottom)};
        }});
+    if (index == 0)
+    {
+      // The question and its first answer are one block, so that a page never ends on the question.
+      Block answer = std::move(blocks.back());
+      blocks.pop_back();
+      Block question = std::move(blocks.back());
+      const float below = question.height + spacing * 0.5f;
+      const float joined = below + answer.height;
+      blocks.back() = {joined, [below, asked = std::move(question), first = std::move(answer)](const Rect& _rect)
+                       {
+                         asked.draw({_rect.left, _rect.top, _rect.right, _rect.top + asked.height});
+                         first.draw({_rect.left, _rect.top + below, _rect.right, _rect.bottom});
+                       }};
+    }
   }
 
   // 5a. A raid that needs you: a different answer for one place (Interface.md 5.4). Each place

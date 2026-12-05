@@ -434,7 +434,7 @@ std::wstring Ui::LabelLine(const Rect& _area, std::wstring_view _text, const Tex
       }
     }
     std::wstring_view kept = _text.substr(0, low);
-    while (!kept.empty() && kept.back() == L' ')
+    while (!kept.empty() && (kept.back() == L' ' || kept.back() == L'·'))
     {
       kept.remove_suffix(1);
     }
