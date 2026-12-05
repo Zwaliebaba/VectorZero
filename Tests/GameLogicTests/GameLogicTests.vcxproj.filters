@@ -4,6 +4,9 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Checks">
+      <UniqueIdentifier>{9ABFC06F-D124-5D9D-A028-0E5B6F396D12}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Conflict">
       <UniqueIdentifier>{2A9850E9-AC30-5BE3-B81F-A29698DD3FD8}</UniqueIdentifier>
     </Filter>
@@ -32,6 +35,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AttackerBillTests.cpp">
+      <Filter>Checks</Filter>
+    </ClCompile>
     <ClCompile Include="ConflictTests.cpp">
       <Filter>Conflict</Filter>
     </ClCompile>
