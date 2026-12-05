@@ -6,7 +6,7 @@
 The client half (NeuronClient, GameApp) never reaches the server half (NeuronServer, GameLogic), where the truth of
 the world lives. This copies the tree, plants each way the client half could reach GameLogic, one at a time, and runs
 the checker on each copy. It fails unless the untouched copy is clean and every planted copy is refused, for the
-reason planted.
+reason planted. It also plants merge conflict markers in the plan, which the checker must refuse anywhere in the tree.
 """
 
 import pathlib
@@ -51,6 +51,12 @@ def PlantAngleInclude(tree):
   Edit(tree / 'NeuronClient' / 'Camera.cpp', '#include "pch.h"\r\n', '#include "pch.h"\r\n\r\n#include <GameLogic/Universe.h>\r\n')
 
 
+def PlantConflictMarkers(tree):
+  # Built from parts, so that this file holds no marker of its own at the start of a line.
+  ours, middle, theirs = '<' * 7, '=' * 7, '>' * 7
+  Edit(tree / 'Design' / 'MvpPlan.md', '## 16. ', f'{ours} HEAD\nours\n{middle}\ntheirs\n{theirs} origin/main\n\n## 16. ')
+
+
 # Each plant, and what the checker must say about it.
 CASES = [
   ('a project reference from GameApp to GameLogic', PlantProjectReference, 'references GameLogic'),
@@ -58,6 +64,7 @@ CASES = [
   ('the whole solution on NeuronClient\'s include path', PlantSolutionDirectory, 'puts the whole solution on the include path'),
   ('a GameApp source including a GameLogic header by a relative path', PlantRelativeInclude, '"../GameLogic/World.h" by a path'),
   ('a NeuronClient source including <GameLogic/Universe.h>', PlantAngleInclude, '<GameLogic/Universe.h>, a project\'s header by a path'),
+  ('merge conflict markers left in the plan', PlantConflictMarkers, 'holds a merge conflict marker'),
 ]
 
 
