@@ -86,6 +86,27 @@ public:
     Assert::IsTrue(placement.unplaced == std::vector<std::size_t>{1});
   }
 
+  // A mark at the right edge of the map: the label that would run past the edge goes to its left,
+  // and does not block a neighbour there. In a corner with its left taken too, it is reported.
+  TEST_METHOD(ALabelStaysInsideTheMap)
+  {
+    const Rect map = {0.0f, 0.0f, 200.0f, 100.0f};
+    const std::vector<Rect> marks = {MarkAt(190, 50), MarkAt(190, 94), MarkAt(160, 94)};
+    const std::vector<MapLabel> labels = {LabelFor(190, 50), LabelFor(190, 94)};
+    const std::vector<NeuronClient::Size> sizes(labels.size(), NeuronClient::Size{20.0f, 10.0f});
+    const NeuronClient::LabelPlacement placement = NeuronClient::PlaceLabels(marks, labels, sizes, 4.0f, map);
+
+    Assert::IsTrue(placement.rects[0] == Rect{160.0f, 45.0f, 180.0f, 55.0f});
+    // Right is off the map, left is the mark at 160, below is off the map: above.
+    Assert::IsTrue(placement.rects[1] == Rect{180.0f, 74.0f, 200.0f, 84.0f});
+
+    const std::vector<Rect> crowded = {MarkAt(190, 94), MarkAt(160, 94), MarkAt(190, 70)};
+    const NeuronClient::LabelPlacement corner =
+      NeuronClient::PlaceLabels(crowded, std::span(labels).subspan(1), std::span(sizes).subspan(1), 4.0f, map);
+    Assert::IsFalse(corner.rects[0].has_value());
+    Assert::IsTrue(corner.unplaced == std::vector<std::size_t>{0});
+  }
+
   // A crowd of marks with long names: whatever is placed overlaps no other label and no mark, and
   // every label not placed is reported.
   TEST_METHOD(NoPlacedLabelOverlapsALabelOrAMark)
