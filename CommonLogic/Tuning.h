@@ -212,4 +212,10 @@ inline constexpr std::int64_t VISIT_AWAY_MINUTES = 5;
 /// A visit ends when the window has had no input for this long.
 inline constexpr std::int64_t VISIT_IDLE_MINUTES = 5;
 
+// ── Saving (MvpPlan 3.7) ────────────────────────────────────────────────────────────────────────
+
+/// While the game is open, the run is saved at least this often, beside the end of every visit and
+/// on exit.
+inline constexpr std::int64_t SAVE_INTERVAL_MINUTES = 10;
+
 } // namespace CommonLogic

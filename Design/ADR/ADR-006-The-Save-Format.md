@@ -192,12 +192,47 @@ The loader refuses, beyond version 5's list:
 
 An operation step that no longer matches the operation's pending handle is allowed: it changes nothing when it fires.
 
+## Version 7: the run file
+
+Written with the client's half of S4.9 (ADR-015). Versions 1 to 6 describe the universe's save: `GameLogic::Universe::Save` writes them, and `Universe::Load` refuses any byte left over. The client's clock anchor and the run's marks are not the universe's. They live in `GameApp`, which may not reach `GameLogic` (ADR-001). So `Run.sav` becomes a frame around the universe's save, written and read by `GameApp::RunFile`. The client carries the universe's bytes without reading them.
+
+| Field | Encoding |
+|---|---|
+| Magic number | the four bytes `VZSV` |
+| Version | u32, 7 |
+| The universe | u64 count, then that many bytes: the universe's own save, beginning with its own `VZSV` and its own version, 6 today |
+| The clock anchor | i64 wall time in milliseconds since the Unix epoch, i64 the sim time it stands for, i64 the speed in sim milliseconds per wall millisecond |
+| The run's marks | u8 counting, i32 delay scale in hundredths |
+
+**Two versions.** The frame's version, 7, covers the frame and the client's fields. The universe's header inside it keeps its own number, which counts on from 6 when the universe's layout changes. A change to either bumps only its own number. A bare universe's save, as written before this version, starts with version 6 where the frame's version stands, and is refused as an unknown version. The delay scale is saved twice: once in the universe, which uses it, and once in the marks, which say what the run is for the logs. The joining code keeps them the same.
+
+The frame's loader refuses, before the universe's loader sees anything:
+
+- another magic number or version;
+- a universe count that the bytes left cannot hold;
+- a speed below 1, or a negative delay scale in the marks;
+- any byte left over.
+
+Then the universe's bytes go to `Universe::Load`, which refuses them as it always has.
+
+**When it is written** is `GameApp::SavePolicy`'s (MvpPlan 3.7):
+
+- at the end of every visit;
+- every `SAVE_INTERVAL_MINUTES` (10) since the last save, while the game is open;
+- on exit.
+
+A save that fails stays due and is tried again. Writing uses `SaveArchive::WriteToFile`, through `Run.sav.tmp` and a rename.
+
+`GameAppTests` holds it:
+
+- a run file round-trips, and is written again as the same bytes;
+- the layout is the one above;
+- a wrong magic number, version 6, a missing byte, an extra byte, an impossible count, a speed of 0 and a negative scale are each refused;
+- a file is written over an earlier one and read back, and a missing file reads as no run.
+
 ## What comes next
 
-Later stages add to the end of this layout and bump the version each time they land:
-
-- the clock anchor of the client's wall-clock seam;
-- the run's marks (not counting, comparison arm).
+Later stages add to the end of the universe's layout, or to the frame, and bump the version of whichever they change.
 
 The anchor is the client's and lives in `GameApp`, so in the one-process MVP it is saved beside the universe, in the same file.
 
