@@ -20,6 +20,13 @@ namespace GameApp
 /// An answer's one line (Interface.md 5.9): "Ships stay in port; the guard stays home."
 [[nodiscard]] std::wstring_view AnswerLine(CommonLogic::Response _response) noexcept;
 
+/// What a chosen answer does, and what it risks, with _place and _region filled in (Interface.md 5.9).
+[[nodiscard]] std::wstring AnswerDoes(CommonLogic::Response _response, std::wstring_view _place, std::wstring_view _region);
+[[nodiscard]] std::wstring AnswerRisk(CommonLogic::Response _response, std::wstring_view _place, std::wstring_view _region);
+
+/// The answer as standing orders do it, a verb phrase (Interface.md 5.10): "raise the alert".
+[[nodiscard]] std::wstring_view AnswerVerb(CommonLogic::Response _response) noexcept;
+
 /// A kind of situation as a standing order's heading: "Unknown ships heading for a place".
 [[nodiscard]] std::wstring_view SituationHeading(CommonLogic::SituationKind _kind) noexcept;
 
@@ -31,6 +38,9 @@ namespace GameApp
 
 /// A fight limit as a choice reads: "Up to 3 to 2 against".
 [[nodiscard]] std::wstring_view FightLimitName(CommonLogic::AcceptedOdds _odds) noexcept;
+
+/// A fight limit inside a sentence: "up to 3 to 2 against".
+[[nodiscard]] std::wstring FightLimitPhrase(CommonLogic::AcceptedOdds _odds);
 
 /// A fight limit's one line: "Fight when outnumbered by up to half again."
 [[nodiscard]] std::wstring_view FightLimitLine(CommonLogic::AcceptedOdds _odds) noexcept;

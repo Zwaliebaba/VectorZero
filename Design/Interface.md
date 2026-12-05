@@ -137,6 +137,7 @@ The owner decided on 5 December 2026: on the phone the map is a tab of the botto
 One line, the same on every tab:
 
 - **Left: where and when.** "Mon 07:03 · aboard the court ship" in the body size, the time in bold. Tapping it opens a popover: "You are aboard the court ship, bound for Vesper Works, arriving Tue 07:00. News from Vesper takes 2 min to reach you, from Home 17 min, from the Pale 4 h 59 min." The figures are the light from the seat to each governor (`SeatLink`), as the Regions tab shows them.
+  *As built (S4.14, ADR-024):* the seat's brief does not yet say which force it rides with, so the line reads "Mon 07:03 · on the way to Vesper Works, arriving Tue 07:00", or "at Halla" when docked, and the popover "You are on the way to …". Naming the court ship is a follow-up.
 - **Right: "Done for now".** A secondary button (12.1), never the primary. Under it, or beside it from two panes up, the next news (5.8): "Next news 17:00".
 - **Right: "⋯".** A quiet button that opens a menu: *Full screen* / *Window* (ADR-002's toggle, moved here), *Glossary*, *Run the drill again*, *Show hints again*, *Developer* (under `--dev` only), *About this build*.
 
@@ -209,6 +210,8 @@ One sentence, 2.0 em, bold, at the top of the Briefing, under the top bar. Below
 | 8 | Nothing has reached you yet | "**No news yet.**" | "Reports take time to reach you: {region} {light}, …" |
 
 `{N other things}` counts the cards of groups 4 and 5 that the player has not opened, and the clause is left out at zero. `{last visit}` is the start of the last visit, from `VisitTracker`. `{change-by}` and `{decide-by}` are the latest an order can leave the seat and arrive before standing orders act (13.2).
+
+*As built (S4.14, ADR-024):* rule 6's second sentence reads "Lately: {the first Handled for you card's title}." in place of "Since {last visit}: …", until `VisitTracker` gives the seat screens the last visit's start. That is a follow-up.
 
 Examples, from the engine (section 15):
 
@@ -294,6 +297,8 @@ The two clocks of D49, drawn. It is a small space-time diagram: two lanes, one f
 
 On the phone the bar is the full card width and about 26 mm tall, and carries its marks and a few tick times only: every label moves into a key of one line per mark directly under the bar, led by the mark's shape ("⛨ standing orders 09:50", "▲ could arrive from 11:50", "▬ change by 09:48", "◆ arrives 07:05 · ● result 07:07", "▶ falls Thu 11:50", "◆ your order arrives 07:05 there · ● result 07:07 here"). From two panes up it is about 30 mm tall and the labels sit beside their marks, placed by the rule of 12.6.
 
+*As built (S4.14, ADR-024):* a full bar too narrow for every label beside its mark takes the phone's keyed form, so no label is ever dropped; on the two runs the tests lay out, labels fit beside their marks from about 122 mm of bar.
+
 Worked example, the Vesper Works row of the owner's moment: now 07:03; order arrives there 07:05; result heard here 07:07; standing orders act there at 09:50, heard 09:51; could arrive from 11:50; change by 09:48; can fall from Thu 11:50, off scale. At 2 min of light the legs are close to vertical, which is the point: Vesper is near, and the bar shows it.
 
 ### 5.6 Light-age chips, and the card for things in motion
@@ -313,12 +318,15 @@ One card per raid or situation, closed to a title and a sentence of outcome; nev
 | AnswerSent | ➤ moves to In motion |
 | ShortWindow, still in reach | ◆ moves to Yours to change (5.4) |
 | ShortWindow or TooLate, out of reach | ⛨ "**{Situation title}: standing orders have it**" / "No order from you could arrive before {act-by there}." |
+| NoSiegeHeard | ⛨ "**{Situation title}: watch — no siege heard**" / "The raiders could have arrived from {arrival there}. No siege has been heard; standing orders hold." |
 | EndedUnanswered | ⛨ "**{Situation title}: over**" / "It ended at {time there} before anything was needed." |
 | LastTransmission | ▲ "**{Place}: last transmission**" / "{Place} {fell / was plundered / was scuttled} at {time there}." Opens in full. |
 
 Opened, a report shows: the sentence; "**Why:** your standing order '{answer}' for {situation} in {region}" (G1 asks players to say why each outcome happened: the card says it); what the other answers would have done, when the model computes it (D41; not built, ADR-016); the delay bar, read-only; "Change standing orders" (secondary), which opens the Standing orders page at that situation.
 
 A raid that is over folds into one card: "**Raid on Home: over**" / "Raiders reached Tuve at Wed 10:46 there. Standing orders held Tuve and sent help. The raiders left at 15:18, strength now 1 to 3. The Home Squadron is down to 3 from 6." Every figure is a report the seat holds (section 15).
+
+**"Watch: no siege heard"** (D60) is its own state, not "too late". It is a threat whose contact could have arrived by now, with no siege heard and no act-by reported: the contact may be there, nothing says it is, and standing orders hold. It goes by when news could arrive here: the card takes this state only once the arrival plus the light from the region to the seat has passed (the owner's decision of 5 December 2026). Before that it is filed by its window, and its ledger row reads "not yet heard": it could already have arrived, and the news is on its way. At Farpoint the raiders could arrive from 02:33 there; a siege begun then could not be heard at Halla before 07:33, so the threat is watched from then and not at 07:05. The desk files it under Handled for you (`RegionReportKind::NoSiegeHeard`), and its ledger row and the verdict on an order sent now read the same words (`LedgerMark::NoSiegeHeard`). When a siege is heard, the situation it opens takes the card's place.
 
 **When the Briefing is quiet,** under the headline and before "Handled for you", two quiet suggestions in place of an empty page: "Plan an operation" (secondary, opens the composer) and "Look at your regions" (quiet). D24's "all quiet is allowed to be a good answer" stands; the suggestions are offered, not pressed.
 
@@ -384,6 +392,7 @@ No row estimates who would win a fight or what would be lost: the rules decide a
 ### 5.12 Briefing, per size class
 
 - **Phone.** One column: top bar, headline, then the cards. A decision card opened fills the screen under "‹ Briefing"; the primary button is pinned to the bottom above the tab bar, so it is always under the thumb. [briefing-decision-phone.png](Mockups/Redesign/briefing-decision-phone.png), [briefing-quiet-phone.png](Mockups/Redesign/briefing-quiet-phone.png).
+- *As built (S4.14, ADR-024), every size class:* the list, an opened card and "Compare outcomes" turn a whole block at a time (a sentence, the answers, the bar), by a swipe, the wheel, or "More ▾" and "▴ Back up", because the kit cannot clip a block cut by the edge. There is no smooth scrolling.
 - **Tablet.** The headline spans both panes. Left pane: the card list. Right pane: the opened card, with the primary button at its foot. With nothing opened, the right pane shows the first card of the highest group opened. [briefing-decision-tablet.png](Mockups/Redesign/briefing-decision-tablet.png), [briefing-quiet-tablet.png](Mockups/Redesign/briefing-quiet-tablet.png).
 - **Desktop.** Headline over the first two panes. Left: the list. Middle: the opened card. Right: the map, showing the opened card's contact and places (8.1). [briefing-decision-desktop.png](Mockups/Redesign/briefing-decision-desktop.png), [briefing-quiet-desktop.png](Mockups/Redesign/briefing-quiet-desktop.png).
 
@@ -408,7 +417,7 @@ A region card, closed:
 - **The light badge** is a pill with the delay, "2 min", "17 min", "4 h 59 min", drawn longer for a longer delay (its width grows with the logarithm of the delay, from 1 s to 1 day), so the ladder reads as a ladder.
 - **Each settlement** on its own line with its response line (D42), led by a shape: ● holds without you, ◐ help can reach it, ○ on its own.
 - **Forces** in one line, each "name strength", "not yet confirmed" where presumed.
-- **Stores**: "Materials 120 · propellant 50 · as of Tue 07:00" with the light-age chip, or "no report yet".
+- **Stores**: "Materials 120 · propellant 50 · as of Tue 07:00" with the light-age chip, or "no report yet". Every region, near or far, sends its stores in its daily summary at 07:00 (D60), so "no report yet" shows only before the first one is heard: at the owner's moment, Mon 07:03, for all three.
 
 Opened, the region shows each of those with room, and three actions: "**Standing orders**" (secondary), "New operation for {force}" on each force (secondary), and "Show on map" (quiet).
 
@@ -544,6 +553,8 @@ Kept as S4.6 and ADR-016 built it, restyled to the kit additions; its content is
 
 Every term in the table of 2.1 that appears on screen is drawn with a dotted underline and a small "?" after it the first three times in a visit, and with the dotted underline only after that. A tap on the term opens a popover (12.3) with:
 
+*As built (S4.14, ADR-024):* the kit draws a run of text in one style, so the explainer is a quiet "?" beside a term where it stands as a heading (the Briefing's groups), not a dotted underline inside a sentence.
+
 - the in-game name in bold;
 - the one-line explainer of 2.1;
 - one line, in muted text: "In the design: {design term}";
@@ -658,7 +669,7 @@ Each against the immediate-mode kit of `NeuronClient::Ui` (MvpPlan 3.10, S2.4), 
 
 ### 12.5 The delay bar
 
-Not a kit widget: it draws game concepts. `GameApp::DelayBar` draws it from a small model (13.5) with the kit's primitives: two lanes, slanted lines, shapes and text, and a target on each mark that opens a popover.
+Not a kit widget: it draws game concepts. `GameApp::DelayBarView` draws it (built as `DelayBarLayout` and `DelayBarView`, since `CommonLogic` already has a `DelayBar.h`; ADR-024) from a small model (13.5) with the kit's primitives: two lanes, slanted lines, shapes and text, and a target on each mark that opens a popover.
 **Cost:** moderate. The layout of labels on a 60 mm phone bar needs the collision rule of 12.6 in one dimension. It is a pure function from the model and a width to marks and label rectangles, so it is tested without a window, as `MapLabels` is.
 
 ### 12.6 Label collision avoidance
@@ -715,11 +726,11 @@ Every figure in this document and in the mockups was read from the engine on ori
 
 **The drill: the one-raid run of `HOSTED_RUN_SEED`.** Mon 07:20: contact 7, strength 5 to 7, seen 06:52 there and heard 07:10, 135,244,084 km from Halla; standing orders act at Wed 02:58 (Tuve), 03:00 (Halla), 03:04 (Brask), so decide by Wed 02:38, 02:41 and 02:44; could arrive at Tuve from Wed 04:57, Halla from 04:59, Brask from 05:04; an order sent at 07:20 arrives 07:37, result known from 07:56. Wed 12:06: Tuve under siege since 10:46 there (heard 11:06); standing orders held it (applied 11:46, heard 12:06) and sent help when the siege began (10:46); it can fall from Sat 10:46. Wed 15:38: the raiders seen leaving at 15:18, strength 1 to 3; the Home Squadron reported at 3. Thu 07:00, after a standing-order change to the Pale sent at 07:00: it arrives at the Pale at 12:00 and is confirmed here at 17:00.
 
-**What the figures showed that the redesign does not fix.** Taking these figures turned up three things the screens drew faithfully and that look wrong in the model. The first is now confirmed and being fixed; the other two are noted for whoever owns the model, and are not changed by this document:
+**What the figures showed that the redesign does not fix.** Taking these figures turned up three things the screens drew faithfully and that looked wrong in the model. All three are now settled in the engine (commit 5b0ca45 and D60); this document's figures are unchanged by them:
 
-1. **The desk's act-by was two hours late; the act-by times here are the corrected ones.** For an inbound contact, MvpPlan 3.11's act-by is when the contact is predicted to be 2 hours from the settlement. The desk bounded a situation without an act-by by the contact's earliest arrival (ADR-013), with no two hours taken off: on main of 5 December the ledger says standing orders act at Vesper Works "from 11:50", margin 4 h 44 min, while the governor acted at 09:50. The investigation of the owner's screenshot confirmed this as an engine bug, and a fix is in progress. The figures in this document and the mockups are the corrected ones: the act-by the governor actually applied (Vesper Works 09:50, Vesper Cut 10:17; Tuve Wed 02:58, Halla 03:00, Brask 03:04), with no "from", the margin 2 h 45 min, and change-by and decide-by worked out from them with the same light delays the desk uses (2 min to Vesper; 19 to 20 min to Home). They are to be checked against the fixed engine when it lands; a minute's difference from the governor's 30-minute re-assessment is possible.
-2. **Two convoy situations sit in "decide" with no decide-by, and their ledgers say "too late".** In the one-raid run at Mon 07:20, "convoy threatened" for convoys 0 and 1 are in the desk's second group with no leave-by, while their ledger rows read "An order sent now lands — too late". The raid card of 13.1 does not group them, and the Briefing would show them as two "Needs you" cards that cannot be answered in time.
-3. **No near region reports its stores.** Over the whole one-raid week the seat hears the Pale's stores in its daily summary and nothing of Home's or Vesper's, so the Regions tab says "no report yet" for both all week.
+1. **The desk's act-by was two hours late; the act-by times here are the corrected ones.** For an inbound contact, MvpPlan 3.11's act-by is when the contact is predicted to be 2 hours from the settlement. The desk bounded a situation without an act-by by the contact's earliest arrival (ADR-013), with no two hours taken off: on main of 5 December the ledger says standing orders act at Vesper Works "from 11:50", margin 4 h 44 min, while the governor acted at 09:50. The investigation of the owner's screenshot confirmed this as an engine bug, and a fix is in progress. The figures in this document and the mockups are the corrected ones: the act-by the governor actually applied (Vesper Works 09:50, Vesper Cut 10:17; Tuve Wed 02:58, Halla 03:00, Brask 03:04), with no "from", the margin 2 h 45 min, and change-by and decide-by worked out from them with the same light delays the desk uses (2 min to Vesper; 19 to 20 min to Home). Checked against the fixed engine (5b0ca45): at Mon 07:02 the ledger reads "Mon 09:50" there and "Mon 09:51" here with a margin of 2 h 45 min (pinned by `ActByTests`' `TheOwnersMomentReadsTheGovernorsActBy`), and the drill's act-bys are Tuve Wed 02:58, Halla 03:00, Brask 03:04, as here.
+2. **Two convoy situations sit in "decide" with no decide-by, and their ledgers say "too late".** In the one-raid run at Mon 07:20, "convoy threatened" for convoys 0 and 1 are in the desk's second group with no leave-by, while their ledger rows read "An order sent now lands — too late". The raid card of 13.1 does not group them, and the Briefing would show them as two "Needs you" cards that cannot be answered in time. **Fixed in 5b0ca45:** the governor's act-by was never reported to the seat, so the desk had no decide-by to file them by. Governors now report the act-by when a situation opens and on each move; in the one-raid run convoy 0's act-by is Tue 10:00 (decide by 09:40) and convoy 1's Fri 16:00 (decide by 15:40), and both sit in Needs you with a decide-by they can be answered by.
+3. **No near region reports its stores.** Over the whole one-raid week the seat hears the Pale's stores in its daily summary and nothing of Home's or Vesper's, so the Regions tab says "no report yet" for both all week. **Decided (D60):** every region's daily summary goes to every seat of its empire, near or far, so Home's and Vesper's stores now report daily.
 
 ---
 
@@ -778,4 +789,6 @@ The owner decided on 5 December 2026:
 
 Still open:
 
-- **The convoy situations in "decide" with no decide-by** (15, finding 2): whether they belong on the Briefing at all. It is being investigated as an engine bug, and the raid card does not group them until it is settled.
+- ~~**The convoy situations in "decide" with no decide-by** (15, finding 2)~~. **Closed:** an engine bug, fixed in 5b0ca45. The governor's act-by now reaches the seat, the convoys carry a decide-by (Tue 09:40, Fri 15:40 in the one-raid run) and are on the Briefing as Needs you cards of their own, sorted by decide-by: at Mon 07:20 convoy 0's card comes before the raid card, whose decide-by is Wed 02:38, and convoy 1's after it (`BriefingTests`). The raid card does not fold them in: it holds the "unknown ships" situations of one contact and their help, and a convoy in danger is neither.
+
+Nothing else is open.

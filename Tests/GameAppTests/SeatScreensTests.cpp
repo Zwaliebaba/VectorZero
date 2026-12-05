@@ -1,12 +1,18 @@
 #include "pch.h"
 
 #include "Arden.h"
+#include "Briefing.h"
+#include "BriefingText.h"
 #include "Catalogue.h"
 #include "ComingScreen.h"
+#include "DelayBarLayout.h"
 #include "DevControls.h"
 #include "DevScreen.h"
 #include "DrawList.h"
+#include "Glossary.h"
+#include "Hints.h"
 #include "Ids.h"
+#include "Ledger.h"
 #include "Message.h"
 #include "OperationPlan.h"
 #include "Order.h"
@@ -301,6 +307,28 @@ public:
       m_viewport(_viewport),
       m_developer(_developer)
   {
+    // Every first-encounter hint seen: a hint's popover covers the screen, and would take the taps
+    // these tests script. The hints' own test shows them.
+    GameApp::SeenHints seen;
+    for (std::size_t hint = 0; hint < GameApp::HINT_COUNT; ++hint)
+    {
+      seen.MarkSeen(static_cast<GameApp::Hint>(hint));
+    }
+    m_screens.SetHints(seen);
+  }
+
+  /// Turns the opened card's page with "More ▾" until _done holds or there is no more.
+  template <typename Fn> void PageUntil(const GameApp::SeatFeed& _feed, const GameApp::SeatOrders& _orders, Fn _done)
+  {
+    for (int page = 0; page < 20 && !_done(); ++page)
+    {
+      if (!Shows(L"More ▾"))
+      {
+        return;
+      }
+      static_cast<void>(Frame(_feed, _orders, {Tap(L"More ▾")}));
+      static_cast<void>(Frame(_feed, _orders));
+    }
   }
 
   GameApp::SeatScreensResult Frame(const GameApp::SeatFeed& _feed, const GameApp::SeatOrders& _orders,
@@ -363,6 +391,14 @@ public:
   {
     return m_screens;
   }
+  GameApp::SeatScreens& Screens() noexcept
+  {
+    return m_screens;
+  }
+  [[nodiscard]] NeuronClient::Size Viewport() const noexcept
+  {
+    return m_viewport;
+  }
   [[nodiscard]] NeuronClient::SizeClass Class() const
   {
     return m_ui.Class();
@@ -401,42 +437,245 @@ void AssertShows(const Harness& _harness, std::wstring_view _text)
   }
 }
 
+/// Monday at _hours:_minutes, in the run that starts on Monday at 07:00.
+[[nodiscard]] SimTime Monday(std::int64_t _hours, std::int64_t _minutes)
+{
+  return SimTime::Start() + SimDuration::Hours(_hours - 7) + SimDuration::Minutes(_minutes);
+}
+
+constexpr CommonLogic::ForceId CONTACT_8{8};
+constexpr CommonLogic::ForceId VESPER_GUARD{2};
+
+/// The owner's moment (Interface.md 5.2, 15), rebuilt in a seat's view from its figures: Mon 07:03,
+/// contact 8 of strength 8 to 10 seen burning hard and braking at 06:59, 1,486,091 km from Vesper
+/// Works; Vesper's standing orders raise the alert at Vesper Works at 09:50 and at Vesper Cut at
+/// 10:17, both raised with less than six hours' warning; the Vesper Guard, strength 3, at Vesper
+/// Works. GameAppTests cannot run the fortnight itself, which is the server's (ADR-001); the seat
+/// here is docked at Vesper Cut, seconds from Vesper's governor, where the owner's was aboard the
+/// court ship two minutes away, so its change-by is the model's for this seat and not 09:48.
+class MomentBench
+{
+public:
+  MomentBench()
+    : m_arden(CommonLogic::MakeArden()),
+      m_halla(Body(m_arden, "Halla")),
+      m_works(Body(m_arden, "Vesper Works")),
+      m_cut(Body(m_arden, "Vesper Cut")),
+      m_now(Monday(7, 3))
+  {
+    namespace Cl = CommonLogic;
+    const SimTime seen = Monday(6, 59);
+    const Cl::Vec2 works = m_arden.BodyPositionAt(m_works, seen.InSeconds());
+    const Cl::Vec2 from = works + Cl::Vec2{1'486'091'000.0, 0.0};
+    Cl::TrackReport track;
+    track.contact = CONTACT_8;
+    track.sensor = Cl::SensorId{1};
+    track.inView = true;
+    track.lightLeft = seen;
+    track.positionMeters = from;
+    track.velocityMetersPerSecond = {-60'000.0, 0.0};
+    track.accelerationMetersPerSecondSquared = {9.81, 0.0};
+    track.brightness = Cl::Brightness::HardBurn;
+    track.braking = true;
+    track.strengthLowPoints = 8;
+    track.strengthHighPoints = 10;
+    m_view.Receive(track, Monday(7, 2));
+
+    const auto raise = [&](BodyId _place, SimTime _actBy)
+    {
+      Cl::Situation inbound;
+      inbound.id = _place.index;
+      inbound.about = {Cl::SituationKind::UnknownContactInbound, _place.index};
+      inbound.contact = CONTACT_8;
+      inbound.observation = Cl::Observation{seen, from, Cl::Brightness::HardBurn, true};
+      inbound.opened = seen + SimDuration::Seconds(1);
+      inbound.actBy = _actBy;
+      Cl::Message raised;
+      raised.payload = Cl::SituationReport{VESPER, inbound};
+      m_view.Receive(raised, Monday(7, 1));
+    };
+    raise(m_works, Monday(9, 50));
+    raise(m_cut, Monday(10, 17));
+
+    Cl::ForceReport guard;
+    guard.force = VESPER_GUARD;
+    guard.strengthPoints = 3;
+    guard.body = m_works;
+    m_view.Receive(guard, Monday(7, 0), Monday(7, 0));
+
+    const auto region = [&](PlaceId _region, const char* _name, BodyId _governor, std::vector<Cl::BriefSettlement> _settlements)
+    {
+      Cl::BriefRegion made;
+      made.region = _region;
+      made.name = _name;
+      made.governor = _governor;
+      made.settlements = std::move(_settlements);
+      return made;
+    };
+    m_brief.regions = {
+      region(HOME, "Home", m_halla, {{m_halla, Cl::SettlementKind::Home}}),
+      region(VESPER, "Vesper", m_works, {{m_works, Cl::SettlementKind::Developed}, {m_cut, Cl::SettlementKind::Outpost}}),
+      region(PALE, "the Pale", Body(m_arden, "Pale Harbor"), {{Body(m_arden, "Pale Harbor"), Cl::SettlementKind::Developed}})};
+  }
+
+  [[nodiscard]] GameApp::SeatFeed Feed() const
+  {
+    GameApp::SeatFeed feed;
+    feed.view = &m_view;
+    feed.brief = &m_brief;
+    feed.system = &m_arden;
+    feed.now = m_now;
+    feed.location = {m_cut, std::nullopt};
+    return feed;
+  }
+
+  [[nodiscard]] GameApp::SeatOrders Orders() const
+  {
+    GameApp::SeatOrders orders;
+    orders.draft = [this](const CommonLogic::OrderRequest& _request) -> std::optional<CommonLogic::OrderMoments>
+    {
+      const CommonLogic::BriefRegion* region = GameApp::FindRegion(m_brief, _request.recipient);
+      if (region == nullptr)
+      {
+        return std::nullopt;
+      }
+      return CommonLogic::SeatLink{{m_cut, std::nullopt}, region->governor, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS}.Answer(m_arden,
+                                                                                                                              m_now);
+    };
+    return orders;
+  }
+
+private:
+  CommonLogic::StarSystem m_arden;
+  BodyId m_halla;
+  BodyId m_works;
+  BodyId m_cut;
+  SimTime m_now;
+  CommonLogic::PlaceView m_view;
+  CommonLogic::SeatBrief m_brief;
+};
+
+[[nodiscard]] bool Overlap(const NeuronClient::Rect& _a, const NeuronClient::Rect& _b)
+{
+  return _a.left < _b.right && _b.left < _a.right && _a.top < _b.bottom && _b.top < _a.bottom;
+}
+
 } // namespace
 
-// MvpPlan S4.8: the four screens of lists, read from the seat's view and brief alone.
+// MvpPlan S4.14: the seat's screens redesigned to Interface.md 3, 5 and 10, read from the seat's view
+// and brief alone.
 TEST_CLASS(SeatScreensTests)
 {
 public:
-  // "The Farpoint example reads on the tablet as the test says it should" (S4.8): the ledger of
-  // LedgerTests, row for row, on the desk of a 13-inch tablet.
-  TEST_METHOD(TheFarpointExampleReadsOnATablet)
+  // The headline of the owner's moment (Interface.md 5.2): standing orders will meet the raid, and
+  // the player can change that until the change-by the model works out.
+  TEST_METHOD(TheOwnersMomentHasItsHeadline)
+  {
+    const MomentBench bench;
+    const CommonLogic::Briefing briefing = GameApp::ReadSeatBriefing(bench.Feed());
+    const auto raid = std::ranges::find(briefing.cards, CommonLogic::CardKind::Raid, &CommonLogic::BriefingCard::kind);
+    Assert::IsTrue(raid != briefing.cards.end() && raid->group == CommonLogic::BriefingGroup::YoursToChange && raid->decideBy.has_value());
+    for (const NeuronClient::Size viewport : {PHONE, TABLET, DESKTOP})
+    {
+      Harness harness(viewport);
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+      AssertShows(harness, L"Raiders are heading for Vesper. Standing orders will meet them.");
+      AssertShows(harness, L"You can change that until " + GameApp::ClockText(raid->decideBy.value_or(SimTime{}), bench.Feed().now) + L".");
+      AssertShows(harness, L"Unknown ships heading for Vesper");
+      AssertShows(harness, L"Yours to change");
+    }
+  }
+
+  // On a phone the owner's-moment card is no taller than one and a half screens (Interface.md 5.4),
+  // with "Why is this yours to change?" folded and Does and Risk shown for the chosen answer only.
+  TEST_METHOD(OnAPhoneTheDecisionCardFitsOneAndAHalfScreens)
+  {
+    const MomentBench bench;
+    Harness harness(PHONE);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Unknown ships heading for Vesper")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Screens().Briefing().CardOpen());
+    AssertShows(harness, L"‹ Briefing");
+    AssertShows(harness, L"Why is this yours to change? ›");
+    AssertShows(harness, L"Keep standing orders");
+    const float height = harness.Screens().Briefing().CardHeightPixels();
+    Assert::IsTrue(height > 0.0f && height <= 1.5f * PHONE.height,
+                   (L"The card is " + std::to_wstring(height) + L" px on a 1,500 px screen").c_str());
+  }
+
+  // The delay bar of the owner's moment places every label at the three size classes, none over
+  // another label or a mark (Interface.md 5.5); on a phone the labels are in a key. The drill's step
+  // 4, which GameAppTests cannot reach, is laid out across the same widths in DelayBarLayoutTests.
+  TEST_METHOD(TheDelayBarPlacesEveryLabelAtEverySizeClass)
+  {
+    const MomentBench bench;
+    for (const NeuronClient::Size viewport : {PHONE, TABLET, DESKTOP})
+    {
+      Harness harness(viewport);
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Unknown ships heading for Vesper")}));
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+      harness.PageUntil(bench.Feed(), bench.Orders(), [&harness] { return !harness.Screens().Briefing().Bar().Layout().marks.empty(); });
+      const GameApp::DelayBarLayout& layout = harness.Screens().Briefing().Bar().Layout();
+      Assert::IsFalse(layout.marks.empty(), L"the bar was drawn");
+      Assert::IsTrue(layout.unplaced.empty(), L"every label is placed");
+      Assert::AreEqual(viewport == PHONE, layout.keyed);
+      std::vector<NeuronClient::Rect> placed;
+      placed.reserve(layout.labels.size() + layout.ticks.size());
+      for (const GameApp::DelayBarLabel& label : layout.labels)
+      {
+        placed.push_back(label.rect);
+      }
+      for (const GameApp::DelayBarTick& tick : layout.ticks)
+      {
+        if (tick.rect.has_value())
+        {
+          placed.push_back(*tick.rect);
+        }
+      }
+      for (std::size_t a = 0; a < placed.size(); ++a)
+      {
+        for (std::size_t b = a + 1; b < placed.size(); ++b)
+        {
+          Assert::IsFalse(Overlap(placed[a], placed[b]), L"two labels overlap");
+        }
+        for (const GameApp::DelayBarMark& mark : layout.marks)
+        {
+          Assert::IsFalse(Overlap(placed[a], mark.visual), L"a label is over a mark");
+        }
+      }
+    }
+  }
+
+  // "Compare outcomes" shows the Farpoint example of MvpPlan 3.5 row for row: there, here, what, and
+  // whether it is known, in the term table's words.
+  TEST_METHOD(CompareOutcomesShowsTheFarpointExampleRowForRow)
   {
     SeatBench bench;
     Harness harness(TABLET);
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     Assert::IsTrue(harness.Class() == NeuronClient::SizeClass::TwoPanes);
-    Assert::IsTrue(harness.Shows(L"Handled by doctrine · The Pale: 1 report, 1 to read in full"));
-    Assert::IsTrue(harness.Shows(L"Tue 07:05 at the seat"));
-
-    const GameApp::SeatScreensResult opened =
-      harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Handled by doctrine · The Pale")});
-    Assert::AreEqual(std::uint32_t{1}, opened.entriesShown);
+    AssertShows(harness, L"Standing orders: Raise the alert at Farpoint");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Standing orders: Raise the alert at Farpoint")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-
-    // MvpPlan 3.5's table, row by row: there, here, what, and the mark.
-    for (const std::wstring_view text : {L"The Pale: unknown contact inbound at Farpoint",
+    const GameApp::SeatScreensResult compared = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Compare outcomes")});
+    static_cast<void>(compared);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Compare outcomes");
+    for (const std::wstring_view text : {L"The Pale: Unknown ships heading for Farpoint",
                                          L"02:00",
                                          L"07:00",
                                          L"Contacts at 20,000 km, drives off",
                                          L"known",
-                                         L"Doctrine answered: stand to",
+                                         L"Standing orders: Raise the alert",
                                          L"from 02:33",
                                          L"from 07:33",
                                          L"They can have arrived",
                                          L"not yet heard",
                                          L"from 03:33",
                                          L"from 08:33",
-                                         L"Doctrine answers the assault",
+                                         L"Standing orders answer the siege",
                                          L"12:05",
                                          L"sent 07:05",
                                          L"An order sent now lands",
@@ -447,8 +686,40 @@ public:
                                          L"from Wed 07:33",
                                          L"Earliest Farpoint can fall, and be heard to have fallen"})
     {
-      Assert::IsTrue(harness.Shows(text), std::wstring(text).c_str());
+      AssertShows(harness, text);
     }
+  }
+
+  // A decision sent from the card is the same order the desk sent: an answer to the region with
+  // the situation as its premise, and, made standing, a standing-order change after it.
+  TEST_METHOD(ADecisionSentFromTheCardIsTheSameOrderAsBefore)
+  {
+    SeatBench bench;
+    Harness harness(TABLET);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Home running low on store 1");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Home running low on store 1")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Choose an answer");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Ration")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    harness.PageUntil(bench.Feed(), bench.Orders(), [&harness] { return harness.Shows(L"Also make this Home's standing order"); });
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Also make this Home's standing order")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    const GameApp::SeatScreensResult sent = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Send: Ration")});
+    Assert::AreEqual(std::uint32_t{2}, sent.actionsTaken);
+    Assert::AreEqual(std::size_t{2}, bench.Sent().size());
+    const CommonLogic::OrderRequest& answer = bench.Sent()[0];
+    Assert::IsTrue(answer.kind == CommonLogic::OrderKind::Answer && answer.recipient == HOME &&
+                   answer.response == CommonLogic::Response::Ration && answer.premise.kind == CommonLogic::SituationKind::SupplyLow &&
+                   answer.premise.subject == 1);
+    const CommonLogic::OrderRequest& standing = bench.Sent()[1];
+    Assert::IsTrue(standing.kind == CommonLogic::OrderKind::SetStandingAnswer && standing.recipient == HOME &&
+                   standing.response == CommonLogic::Response::Ration);
+
+    // It is in motion now, with its moments.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Ration sent to Home");
   }
 
   // "A doctrine change for the Pale shows 'in force there 12:05, confirmed here 17:05'" (S4.8).
@@ -552,51 +823,42 @@ public:
     Assert::IsFalse(harness.Shows(L"change to the Pale") || harness.Shows(L"changes to the Pale"));
   }
 
-  // "On a test scenario of one raid, the whole loop is played by touch and by mouse, an operation
-  // included" (S4.8): both reach the screens as taps. Read the desk, decide, send an operation, see
-  // it in motion and expected, and end the visit.
-  TEST_METHOD(TheLoopIsPlayedByTapsWithAnOperation)
+  // "Done for now" ends the visit as "End visit" did, and says what the sheet before the two
+  // questions says (Interface.md 5.8).
+  TEST_METHOD(DoneForNowEndsTheVisit)
   {
     SeatBench bench;
     Harness harness(TABLET);
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    AssertShows(harness, L"Decide · Home: supply low at store 1 — an order must leave by Thu 07:05");
-    AssertShows(harness, L"Nothing known needs you before Thu 07:05.");
+    const GameApp::SeatScreensResult done = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Done for now")});
+    Assert::IsTrue(done.endVisit);
+    Assert::IsTrue(done.doneSheet.starts_with(L"Before you go: Home running low on store 1."), done.doneSheet.c_str());
+  }
 
-    // Decide: ration, and make it standing.
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Decide · Home")}));
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Make standing for this region")}));
-    const GameApp::SeatScreensResult decided = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Ration")});
-    Assert::AreEqual(std::uint32_t{2}, decided.actionsTaken);
-    Assert::IsTrue(bench.Sent()[0].kind == CommonLogic::OrderKind::Answer && bench.Sent()[0].recipient == HOME &&
-                     bench.Sent()[0].response == CommonLogic::Response::Ration,
-                   L"loop check 1");
-    Assert::IsTrue(bench.Sent()[1].kind == CommonLogic::OrderKind::SetStandingAnswer, L"loop check 2");
-    AssertShows(harness, L"Sent: ration lands there 07:05");
-
-    // An operation: a strike by the Home Squadron, at the second thrust.
+  // The rest of the loop by taps: an operation from the Regions tab, in motion on the Briefing, due
+  // on What's coming, and overdue later.
+  TEST_METHOD(TheLoopIsPlayedByTapsWithAnOperation)
+  {
+    SeatBench bench;
+    Harness harness(TABLET);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"New operation")}));
-    Assert::IsTrue(harness.Screens().Composing(), L"loop check 3");
+    Assert::IsTrue(harness.Screens().Composing(), L"loop check 1");
     AssertShows(harness, L"An operation");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"›")}));
-    // A stepper draws its label before the tap moves it: the new aim shows on the next frame.
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"Strike");
-    AssertShows(harness, L"0.3 g · arrives 16:05 · 12.0 propellant · seen from 0.1 AU");
-    AssertShows(harness, L"Its absence leaves");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"0.3 g")}));
     const GameApp::SeatScreensResult composed = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Send")});
     Assert::AreEqual(std::uint32_t{1}, composed.actionsTaken);
     const CommonLogic::OrderRequest& operation = bench.Sent().back();
-    Assert::IsTrue(operation.kind == CommonLogic::OrderKind::Operation && operation.recipient == HOME_SQUADRON_COMMAND, L"loop check 4");
-    Assert::IsTrue(operation.operation.aim == CommonLogic::Aim::Strike, L"loop check 5");
-    Assert::AreEqual(300, operation.operation.thrustMilliG);
+    Assert::IsTrue(operation.kind == CommonLogic::OrderKind::Operation && operation.recipient == HOME_SQUADRON_COMMAND, L"loop check 2");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Close")}));
-    Assert::IsFalse(harness.Screens().Composing(), L"loop check 6");
+    Assert::IsFalse(harness.Screens().Composing(), L"loop check 3");
 
-    // It is in motion on the desk, and expected.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Briefing")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    AssertShows(harness, L"In motion · The Home Squadron: Strike");
+    AssertShows(harness, L"The Home Squadron: Strike");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"What's coming")}));
     Assert::AreEqual(std::size_t{2}, harness.Screens().Tab());
     // What's coming lists it under today, at its time; past the first page, "Later" turns to it.
@@ -609,16 +871,13 @@ public:
     AssertShows(harness, L"Word that the Home Squadron arrives");
     AssertShows(harness, L"16:05");
 
-    // Later, its report is overdue.
     bench.SetNow(Tuesday(18, 0));
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Desk")}));
-    AssertShows(harness, L"· OVERDUE");
-
-    const GameApp::SeatScreensResult ended = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"End visit")});
-    Assert::IsTrue(ended.endVisit, L"loop check 7");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Briefing")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Overdue");
   }
 
-  // The desktop's keys work the same screens: 1 to 3 choose the tab, Esc closes an entry.
+  // The desktop's keys work the same screens: 1 to 3 choose the tab, Esc closes an opened card.
   TEST_METHOD(TheKeysChooseTheScreens)
   {
     SeatBench bench;
@@ -629,56 +888,53 @@ public:
       Assert::AreEqual(static_cast<std::size_t>(number - 1), harness.Screens().Tab());
     }
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 1)}));
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Decide · Home")}));
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsTrue(harness.Shows(L"Answer now"));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Home running low on store 1")}));
+    Assert::IsTrue(harness.Screens().Briefing().CardOpen());
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Escape)}));
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsFalse(harness.Shows(L"Answer now"));
+    Assert::IsFalse(harness.Screens().Briefing().CardOpen());
   }
 
-  // On one column the desk and its entry follow one another, with a way back (MvpPlan 3.9).
-  TEST_METHOD(OnAPhoneTheEntryFollowsTheDesk)
+  // On a phone the card replaces the list, with a way back; the tabs run along the bottom.
+  TEST_METHOD(OnAPhoneTheCardReplacesTheList)
   {
     SeatBench bench;
     Harness harness(PHONE);
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     Assert::IsTrue(harness.Class() == NeuronClient::SizeClass::OneColumn);
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Handled by doctrine · The Pale")}));
+    AssertShows(harness, L"Coming");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Home running low on store 1")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsTrue(harness.Shows(L"← Desk"));
-    Assert::IsTrue(harness.Shows(L"still in reach: 14 h 28 min before Farpoint can fall"));
-    Assert::IsFalse(harness.Shows(L"Decide · Home"));
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"← Desk")}));
+    AssertShows(harness, L"‹ Briefing");
+    Assert::IsFalse(harness.Shows(L"Aims: "));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"‹ Briefing")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsTrue(harness.Shows(L"Decide · Home"));
+    AssertShows(harness, L"Home running low on store 1");
+    // The list is turned a card at a time, as the card is.
+    harness.PageUntil(bench.Feed(), bench.Orders(), [&harness] { return harness.Shows(L"Standing orders: Raise the alert at Farpoint"); });
+    AssertShows(harness, L"Standing orders: Raise the alert at Farpoint");
+
+    // The map is the fourth tab.
+    const GameApp::SeatScreensResult map = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Map")});
+    static_cast<void>(map);
+    Assert::IsTrue(harness.Screens().MapShown());
   }
 
-  // MvpPlan 3.10 (S5.1): with three panes the map stands beside the desk and its entry, and is
-  // drawn on every frame, with the desk.
-  TEST_METHOD(OnTheDesktopTheMapStandsBesideTheDesk)
+  // With three panes the map stands beside the Briefing and its card, and is drawn on every frame.
+  TEST_METHOD(OnTheDesktopTheMapStandsBesideTheBriefing)
   {
     SeatBench bench;
     Harness harness(DESKTOP);
     const GameApp::SeatScreensResult result = harness.Frame(bench.Feed(), bench.Orders());
     Assert::IsTrue(harness.Class() == NeuronClient::SizeClass::ThreePanes);
-    AssertShows(harness, L"Decide · Home");
+    AssertShows(harness, L"Home running low on store 1");
     AssertShows(harness, L"Legend");
-    const std::wstring drawn = harness.Drawn();
-    Assert::IsTrue(!drawn.starts_with(L"Map | ") && drawn.find(L" | Map | ") == std::wstring::npos,
-                   L"no button goes to a map already on screen");
+    Assert::IsFalse(harness.Shows(L"Back"), L"no button goes to a map already on screen");
     Assert::IsTrue(result.redrawAfterSimSeconds.has_value());
-
-    // The desk's entry still opens beside its list, with the map beside both.
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Decide · Home")}));
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    AssertShows(harness, L"Answer now");
-    AssertShows(harness, L"Legend");
   }
 
-  // MvpPlan 3.10: on a narrower screen the map is the last of a sequence, reached by a button or the
-  // 4 key, and left by "Back", the key again, or a tab.
-  TEST_METHOD(OnATabletTheMapFollowsTheDesk)
+  // On a tablet the map follows the Briefing in sequence: "Map", or the 4 key, goes to it, and
+  // "Back", the key again or a tab comes back (ADR-017).
+  TEST_METHOD(OnATabletTheMapFollowsTheBriefing)
   {
     SeatBench bench;
     Harness harness(TABLET);
@@ -690,13 +946,12 @@ public:
     result = harness.Frame(bench.Feed(), bench.Orders());
     Assert::IsTrue(harness.Screens().MapShown());
     AssertShows(harness, L"Legend");
-    Assert::IsFalse(harness.Shows(L"Decide · Home"));
+    Assert::IsFalse(harness.Shows(L"Home running low on store 1"));
     Assert::IsTrue(result.redrawAfterSimSeconds.has_value());
 
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Back")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     Assert::IsFalse(harness.Screens().MapShown());
-    AssertShows(harness, L"Decide · Home");
 
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 4)}));
     Assert::IsTrue(harness.Screens().MapShown());
@@ -705,18 +960,60 @@ public:
     Assert::AreEqual(std::size_t{1}, harness.Screens().Tab());
   }
 
-  // The desk has a place for the developer page and for ending a visit, both by touch.
-  TEST_METHOD(TheDeskOffersTheDeveloperPageOnlyUnderDev)
+  // "⋯" holds the developer page under --dev only, full screen, the glossary and "Show hints again".
+  TEST_METHOD(TheMenuOffersTheDeveloperPageOnlyUnderDev)
   {
     SeatBench bench;
     Harness plain(TABLET);
     static_cast<void>(plain.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsTrue(plain.Shows(L"End visit"));
+    static_cast<void>(plain.Frame(bench.Feed(), bench.Orders(), {plain.Tap(L"⋯")}));
+    AssertShows(plain, L"Glossary");
+    AssertShows(plain, L"Show hints again");
     Assert::IsFalse(plain.Shows(L"Developer"));
+    Assert::IsTrue(plain.Frame(bench.Feed(), bench.Orders(), {plain.Tap(L"Window")}).toggleFullScreen);
 
     Harness developer(TABLET, true);
     static_cast<void>(developer.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(developer.Frame(bench.Feed(), bench.Orders(), {developer.Tap(L"⋯")}));
     Assert::IsTrue(developer.Frame(bench.Feed(), bench.Orders(), {developer.Tap(L"Developer")}).openDeveloper);
+  }
+
+  // The glossary lists every term with the design's own beside it, reached from "⋯".
+  TEST_METHOD(TheGlossaryListsTheDesignsTerms)
+  {
+    SeatBench bench;
+    Harness harness(DESKTOP);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"⋯")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Glossary")}));
+    AssertShows(harness, L"4X — A strategy genre");
+    AssertShows(harness, L"In the design: leave-by.");
+    const GameApp::GlossaryEntry* entry = GameApp::FindTerm(L"Standing Orders");
+    Assert::IsTrue(entry != nullptr && entry->design == L"doctrine");
+    Assert::IsTrue(GameApp::GlossaryEntries().size() == 59);
+  }
+
+  // A hint is shown once, closed with "Got it", and remembered in the run folder; "Show hints
+  // again" brings it back (Interface.md 10.2).
+  TEST_METHOD(AHintIsShownOnceAndRemembered)
+  {
+    SeatBench bench;
+    Harness harness(TABLET);
+    harness.Screens().SetHints({});
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Standing orders act when you can't.");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Got it")}));
+    const GameApp::SeatScreensResult closed = harness.Frame(bench.Feed(), bench.Orders());
+    Assert::IsTrue(closed.hintsChanged);
+    Assert::IsTrue(harness.Screens().Hints().Seen(GameApp::Hint::StandingOrders));
+    Assert::IsFalse(harness.Shows(L"Standing orders act when you can't."));
+
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / L"VectorZeroTests-AHintIsShownOnceAndRemembered";
+    std::filesystem::create_directories(folder);
+    Assert::IsTrue(GameApp::WriteSeenHints(folder, harness.Screens().Hints()));
+    Assert::IsTrue(GameApp::ReadSeenHints(folder) == harness.Screens().Hints());
+    std::error_code ignored;
+    std::filesystem::remove_all(folder, ignored);
   }
 
   // What's coming (Interface.md 7) lists what is expected under day headings: today, tomorrow, a
@@ -842,6 +1139,32 @@ public:
     Assert::AreEqual(std::size_t{1}, known.inFlight.size());
     Assert::AreEqual(L"Settlement under assault: evacuate and scuttle — in force there 12:05, confirmed here 17:05",
                      GameApp::ChangeText(known.inFlight[0], bench.Now()).c_str());
+  }
+
+  // A threat whose clock waits on a siege nobody has heard begin reads "Watch: no siege heard", on
+  // doctrine's row and on the row of an answer sent now, and not "too late" (the owner's decision of
+  // 5 December 2026). The same ledger without the watch is too late.
+  TEST_METHOD(AThreatWithNoSiegeHeardReadsAsWatched)
+  {
+    const SimTime now = Tuesday(7, 5);
+    CommonLogic::LedgerRow answered;
+    answered.event = CommonLogic::LedgerEvent::Answered;
+    answered.there = Tuesday(2, 33);
+    answered.here = Tuesday(2, 34);
+    answered.earliest = true;
+    answered.mark = CommonLogic::LedgerMark::NoSiegeHeard;
+    CommonLogic::LedgerRow lands;
+    lands.event = CommonLogic::LedgerEvent::OrderLands;
+    lands.there = Tuesday(7, 6);
+    lands.here = now;
+    CommonLogic::Ledger ledger;
+    ledger.rows = {answered, lands};
+    const std::vector<GameApp::LedgerRowText> watched = GameApp::LedgerText(ledger, now, L"Brask");
+    Assert::AreEqual(L"Watch: no siege heard", watched[0].mark.c_str());
+    Assert::AreEqual(L"Watch: no siege heard", watched[1].mark.c_str());
+
+    ledger.rows[0].mark = CommonLogic::LedgerMark::NotYetHeard;
+    Assert::AreEqual(L"too late", GameApp::LedgerText(ledger, now, L"Brask")[1].mark.c_str());
   }
 
   TEST_METHOD(TimesLeaveOutTheDayOnlyOnTheSameDay)

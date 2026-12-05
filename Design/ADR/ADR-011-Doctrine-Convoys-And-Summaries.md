@@ -1,6 +1,6 @@
 # ADR-011 — Doctrine: situations, responses, act-by, convoys and summaries
 
-Status: accepted, 5 December 2026. Written with stage 4 of the MVP plan (S4.4, S4.5 and S4.10).
+Status: accepted, 5 December 2026. Written with stage 4 of the MVP plan (S4.4, S4.5 and S4.10). Amended the same day for the owner's decisions on the scripted nights (S4.11; `GameDesign.md` D55, amended): the default to an unknown contact, and when a cover goes out. Amended again the same day for the owner's decision that a situation's act-by is reported when it opens and whenever it moves (MvpPlan section 13), and for the decision that a region's daily summary goes to every seat of its empire, near or far (`GameDesign.md` D60).
 
 ## Context
 
@@ -22,11 +22,17 @@ The catalogue leaves much unsaid. The owner's answers of 5 December 2026, and th
 
 **`Assess`** works out the situations that stand, ends the ones that no longer do, opens the new ones, and keeps each act-by up to date. It runs when a message lands in the region's view, when one of its stores changes, when a convoy bound for it leaves or lands, and on its own reassessment.
 
-**A situation** (`CommonLogic::Situation`) is a record with an id given out in order by its region, what it is about, its contact for situation 1, when it opened, its act-by, the response applied and whether by order, and when it ended. It is never removed. It is reported to every seat at once when it opens, when it is answered and when it ends (D51).
+**A situation** (`CommonLogic::Situation`) is a record with an id given out in order by its region, what it is about, its contact for situation 1, when it opened, its act-by, the response applied and whether by order, and when it ended. It is never removed. It is reported to every seat at once when it opens, with its act-by; whenever its act-by moves before it is answered; when it is answered; and when it ends (D51).
 
 ### Act-by, and the governor's word
 
 **Act-by** is worked out by 3.11's table, and by the readings and answers of section 13 where the table is silent. Each change of act-by schedules event kind 10 carrying the situation. One that fires for a situation already answered, ended, or whose act-by has since moved changes nothing. That is cheaper than finding and cancelling the old one, and it is what ADR-006 already allows.
+
+**Each move of act-by is reported** (the owner's decision of 5 December 2026). `Governor::UpdateActBy` works act-by out again and schedules it. `Open` calls it before the opening report goes, so the situation is never reported once without its act-by and again with it at the same moment. `Assess` calls it for every open, unanswered situation and sends the situation again when it moved. The seat therefore holds the governor's own estimate, as MvpPlan 3.5 says it should. Before this, the opening report carried no act-by and a move was not reported, so the seat usually first heard an act-by in the report that doctrine had applied, and until then the desk and the ledger stood the arrival in for it (ADR-013).
+
+It costs messages, not bytes. The stage 3 fortnight of `ScaleTests` sends 634 messages where it sent 491, and fires 607,319 events where it fired 607,176: one delivery for each message more. Its save stays at 25,637 bytes. Without the act-by in the opening report it would send 717. Those are `ScaleTests`' log line under GCC 13 at -O1 in this container, before and after the change and with the opening report's act-by taken out.
+
+**Re-measured** after main's generated raid plan (ADR-014) was merged in, the same way: main at 968fe3a sends 595 messages, fires 607,863 events and saves 29,742 bytes; with act-by reported it sends 789, fires 608,053 and saves 29,432. Why the save is 310 bytes smaller was not traced.
 
 **The governor's word travels.** What doctrine or an order decides is scheduled as event kind 11, at the light delay from the governor's body to where the response acts: a settlement's body, or a convoy's position in flight. A standing Turn back is the one case where that delay shapes act-by itself. Act-by there is set so that the word lands one second before the convoy's midpoint, worked out from where the convoy will be when the word is given; the delay is computed twice to converge.
 
@@ -48,6 +54,21 @@ Section 13's readings and the owner's answers settle what each does. The ones th
 - **Rationing ends at the next delivery** into the rationed store, through `Governor::Delivered`, which the Universe calls on every positive delivery and convoy arrival.
 - **The trader sells at 4 materials a propellant**, one above D57's value of 3.
 
+### The default to an unknown contact, and the cover
+
+The first scripted nights (`Design/Playtests/Rules1-Checks.md`) found that a ruler's presence decided what a raid cost, both ways, and the owner decided that the default should shadow as a waking ruler would and that a cover should never trade works it would hold for a field it would lose. The engine reads both as follows, and the owner confirmed both readings the same day (MvpPlan section 13):
+- **`Governor::DefaultFor`** is the default wherever doctrine has nothing to apply: no standing answer, or one whose condition does not hold. For "unknown contact inbound" it is Shadow where a shadow can go and the guard at the settlement, counted without its dug-in point, would refuse the contact as the region's view counts it at the region's accepted odds; otherwise Stand to. For every other situation it is the catalogue's default. `CommonLogic::DefaultResponse` stays Stand to: it is the catalogue's word, and the governor's reading of the odds is not the catalogue's to make.
+- **Cover the approach** is allowed only where the guard, without its dug-in point, outnumbers the contact as counted, the middle of its band. The band is a point either way (D52), so a guard that goes out then holds the field against the most the contact can be, by a tie at worst, which goes to it as the side there first. Every accepted odds allows such a fight, so the region's odds are not read.
+- **A standing Shadow is unconditional**, as before: a ruler who wants every contact looked at keeps that answer.
+
+Two readings of the cover were run over the set of nights on streams 100 to 107. A guard that at least equals the contact as counted failed G1 on stream 101, where a raider of 5 is counted 4: a waking ruler covered, lost the field the guard holds dug in, and paid 20 to buy the raider off. A guard that outnumbers it holds G1 on all 144 night-rules of the eight streams. The owner decided on the second and rejected the first on that measurement.
+
+The owner also accepted what the default costs a defender: a guard it shadows refuses at home as well, so Pale Harbor falls to a raider of 3 and a capture of Vesper Works keeps its guard (`Design/Playtests/Rules1-Checks.md`, *The attacker's bill*).
+
+A lost track was already not inbound (`IsInbound` returns false for `TrackState::Lost`); `TrackTests` now holds that.
+
+The amendment moves the stage 3 fortnight of `ScaleTests` a little, because the default now shadows some of its contacts: 607,176 events against 607,164, 491 messages against 482, and a save of 25,637 bytes against 25,447. Those are `ScaleTests`' log line under GCC 13 at -O1 in this container, before and after.
+
 ### Convoys
 
 **`GameLogic::Convoy`** is freighters carrying one cargo between two settlements: its two stores, what it loaded and what it delivers, its thrust, its departure, its flight's arrival and its arrival, and its state. **`ConvoyRoute`** is a convoy pattern that sails again every so many days. Event kinds 16 to 18 are a departure, an arrival and a route's next sailing.
@@ -58,7 +79,11 @@ Section 13's readings and the owner's answers settle what each does. The ones th
 
 ### Summaries
 
-**A region whose news takes longer than an hour to reach a seat** sends that seat one summary a day, at the hour the run started, by event kind 19. Whether a seat is far is worked out when the region sends, so it changes as the seat moves. Anything with a clock breaks through at once (D51): situations, fights, sieges, last transmissions, a shadow's sighting, and answers to orders. A summary carries the tracks changed since the last one and the region's stores.
+**Every region sends each seat of its empire one summary a day,** at the hour the run started, by event kind 19. Anything with a clock breaks through at once (D51): situations, fights, sieges, last transmissions, a shadow's sighting, and answers to orders. A summary carries the region's stores, and to a seat whose news from the region takes longer than an hour, the tracks changed since the last one as well. Whether a seat is far is worked out when the region sends, so it changes as the seat moves.
+
+The first version sent summaries to far seats only, so a seat never heard the stores of a region near it: over the one-raid week the Regions tab said "no report yet" for Home and Vesper (Interface.md, section 15). The owner decided on 5 December 2026 that the near seats get the same summary (D60). A near seat is sent the stores and not the tracks, because a near region relays each change of a track at once; sent again, a reading the seat already holds would be heard a second time, later, and `PlaceView` would take the later hearing as the reading's. That the near seat gets the stores only was first read from the engine; the owner confirmed it the same day (D60).
+
+It costs a message a day for each near seat and region. The stage 3 fortnight of `ScaleTests` sends 817 messages where it sent 789, fires 608,080 events where it fired 608,053, and saves 29,715 bytes where it saved 29,432. Those are `ScaleTests`' log line under GCC 13 at -O1 in this container, before and after the change.
 
 ### The save
 
@@ -74,17 +99,17 @@ It counts what is lost for good, in materials, against that baseline. That is 20
 
 **The baseline is common.** An earlier harness measured each response against a baseline that ran with the same doctrine. When the threat opened nothing, the response still acted in the baseline and cancelled itself out. A second bug was found and fixed: a run that advanced inside its own setup, to time a raider's stay, dropped the saving that rationing made meanwhile, so every response's loss fell by 6 materials a day of stay.
 
-**Measured**, with the harness outside the repository, GCC 13 at -O2, seed 20261205 and stream 100, the stream the test uses. The full sweep of 906 runs takes 74 seconds. Each row gives, for a value of the swept variable, the responses within a material of the least:
+**Measured**, with the harness outside the repository, GCC 13 at -O2, seed 20261205 and stream 100, the stream the test uses. The full sweep of 906 runs takes 81 seconds. Each row gives, for a value of the swept variable, the responses within a material of the least:
 
 | Situation and state | Swept | What is best |
 |---|---|---|
-| 1. Inbound, Vesper Works | strength 1–12 | 1: all; 2: Stand to; 3: all; 4: Stand to and Cover; 5–12: Shadow |
-| 1. Inbound, Farpoint | strength 1–12 | 1: all; 2: Stand to and Cover; 3: Cover; 4–12: Shadow |
+| 1. Inbound, Vesper Works | strength 1–12 | 1: all; 2: Stand to and Cover; 3: all; 4: Stand to; 5–12: Shadow and Cover |
+| 1. Inbound, Farpoint | strength 1–12 | 1: all; 2: Stand to and Cover; 3: Cover; 4–5: Shadow; 6–12: Shadow and Cover |
 | 2. Assault, Tuve | strength 1–12 | 1–5: Hold and Scuttle; 6–12: Buy them off |
 | 2. Assault, Vesper Works with 10 materials | strength 1–12 | 1–3: all; 4–12: Scuttle |
 | 2. Assault, Vesper Works | strength 1–12 | 1–3: all; 4–12: Buy them off |
 | 2. Assault, Pale Harbor | strength 1–12 | 1–5: all; 6–12: Buy them off |
-| 3. Threatened, Brask | strength 1–12 | 1–7: both reliefs; 8–9: Relieve at once; 10–11: Stay; 12: all |
+| 3. Threatened, Brask | strength 1–12 | 1–7: both reliefs; 8–9: Relieve at once and Stay; 10–11: Stay; 12: all |
 | 3. Threatened, Tuve | strength 1–12 | 1–5: Relieve when the clock starts; 6–11: Relieve at once and Stay; 12: all |
 | 3. Threatened, Vesper Cut | strength 1–12 | 1: both reliefs; 2–3: Relieve at once; 4–12: all |
 | 4. Convoy to Halla, raider of 12 | stay 0–48 h | 0: Press on; 4–24: Stand off; 28–48: Turn back |
@@ -92,12 +117,15 @@ It counts what is lost for good, in materials, against that baseline. That is 20
 | 5. Home low, convoys due | days left 1–10 | Ration at every level |
 | 5. Home low, Vesper at its reserve | days left 1–10 | 1: Ration and the run; 2–5: Buy; 6: Ration and Buy; 7–10: Ration |
 
+Before the amendment of 5 December the two rows of situation 1 read: at Vesper Works 1: all; 2: Stand to; 3: all; 4: Stand to and Cover; 5–12: Shadow; at Farpoint 1: all; 2: Stand to and Cover; 3: Cover; 4–12: Shadow; and Brask's 8–9 was Relieve at once alone. No other row's verdict moved. Its figures did, wherever a guard now shadows and refuses a raider it used to stand to and fight: against the raider of 12 at Halla, Press on now loses 2.7 where it lost 149.6, because the Home Squadron no longer fights it and loses 7 points; at Vesper Works and Pale Harbor under assault, Buy them off loses 20.3 and 20.9 where it lost 21.2 to 81.2 and 21.8 to 101.8.
+
 What the sweep found, beyond the table:
+- **A cover the guard may not make is the default.** Where Cover's condition fails, the governor applies the default, so Cover ties for best wherever the default is best and is best alone only where the guard outnumbers the contact.
 - **Hold is never the only best answer.** At Tuve against 1 to 5, Hold and Evacuate and scuttle lose exactly the same, and both lose less than Buy them off. No state was found where Hold beats both, so the test holds it to a tie for best.
-- **Situation 4 needs a raider that can stay.** At Brask a raider of 2 is chased off by Home's reserve about six and a half hours after it docks, and a raider strong enough to stay sacks Brask a day after it docks and goes home. Either way it is gone before a convoy standing off arrives, and Turn back is never best. At Halla a raider of 12 beats the Home Squadron and holds the port, and the stay decides.
+- **Situation 4 needs a raider that can stay.** At Brask a raider of 2 is chased off by Home's reserve about six and a half hours after it docks, and a raider strong enough to stay sacks Brask a day after it docks and goes home. Either way it is gone before a convoy standing off arrives, and Turn back is never best. At Halla a raider of 12 holds the port, and the stay decides. Before the amendment of 5 December it beat the Home Squadron there; now the default shadows it, and the Home Squadron refuses it.
 - **Situation 5 at the old price.** With the trader selling at 3, Buy was the best answer in all three states. At 5 it was best in none. The owner set the price at 4.
 
-**`SweepTests`** in `GameLogicTests` holds, for each situation, three named states from this table. Each response must be best in its own state and must not be best in the next. It passes at streams 100 to 107. Averaged over streams 100 to 103, the sweep keeps the table's shape: situations 4 and 5 are unchanged, and some boundaries of situations 1 and 3 move by a strength. It costs 60 desk runs. That is about 6 seconds under GCC at -O1 and 36 seconds at -O0 in this container. On the fortnight, CI's Debug build ran about 13 times slower than GCC at -O1 here: 15.9 s against 1.24 s. So the test will add roughly a minute and a half to CI, and its own time is to be read from CI's log. The full sweep stays outside CI for that reason.
+**`SweepTests`** in `GameLogicTests` holds, for each situation, three named states from this table. Each response must be best in its own state and must not be best in the next. Stand to's state is a raider of 4 at Vesper Works; it was 2 before the amendment, where Cover now ties with it. Situations 2 to 5 pass at streams 100 to 107. Situation 1 passes at streams 100, 102, 104 and 105, and fails at 101, 103, 106 and 107: at 101 the sensors count the raider of 4 low enough for the guard to accept it, so the default is Stand to, a cover the guard may not make falls back to it, and Cover ties with Stand to; at 103, 106 and 107 Shadow is best against it. Stand to is best alone where the default shadows and the guard dug in would still have won, and the band moves that strength from stream to stream: 4 at streams 100, 102, 104 and 105, 2 at 101, and 5 at 103, 106 and 107. No one strength holds it on all eight. Averaged over streams 100 to 103 before the amendment, the sweep kept the table's shape: situations 4 and 5 unchanged, and some boundaries of situations 1 and 3 moved by a strength; that average has not been run again. It costs 60 desk runs. That is about 6.3 seconds under GCC at -O1 and 36 seconds at -O0 in this container. On the fortnight, CI's Debug build ran about 13 times slower than GCC at -O1 here: 15.9 s against 1.24 s. So the test will add roughly a minute and a half to CI, and its own time is to be read from CI's log. The full sweep stays outside CI for that reason.
 
 ## How it is held
 
@@ -106,11 +134,12 @@ These were run and passed under GCC 13 in this repository's cloud container, and
 **`CommonLogicTests`:**
 - `InboundTests`: a held burn carried on to now; a braking contact at rest where it stopped; a contact within a kilometre is at the settlement; the 24-hour reach at 0.8 and 1.25 of its distance, at the settlement, moving away and closing.
 - `PlaceViewTests`: stage 4's records, and a view holding situations and stores, survive a save.
+- `TrackTests`: `ALostContactIsNotInbound`, a dark contact outside all cover whose last report put it inbound, against a held one and a bounded one.
 
 **`GameLogicTests`:**
-- `DoctrineTests`: each response does what section 13 and its readings say; act-by for each situation; orders that land, lapse and change doctrine; relief at once drawn to the settlement that falls first; an empty store stopping its region; rationing ending at the next delivery.
+- `DoctrineTests`: each response does what section 13 and its readings say; act-by for each situation; orders that land, lapse and change doctrine; relief at once drawn to the settlement that falls first; an empty store stopping its region; rationing ending at the next delivery; a cover that would not hold the field staying in its works (`ACoverThatWouldNotHoldTheFieldStaysInItsWorks`, a raider counted at the guard's own strength); and the default shadowing a contact the guard would refuse outside its works and standing to against one it would accept (`TheDefaultShadowsAContactTheGuardWouldRefuseOutsideItsWorks`).
 - `ConvoyTests`: section 12's convoys arrive on their times; a convoy is met only at its ends; stand off and turn back; a standing turn back given in time to land before the midpoint; convoys survive a save.
-- `SummaryTests`: an assault at the Pale reaches the seat at once; a far region's daily summary carries its stores, and a near region sends none.
+- `SummaryTests`: an assault at the Pale reaches the seat at once; a far region's daily summary carries its stores; a near region's carries its stores and not its tracks, which keep the moment they were first heard (`ANearRegionsSummaryCarriesItsStoresAndNotItsTracks`).
 - `SweepTests`: the sweep's named states, above.
 
 **Mutations.** Each of these was tried alone, and each failed at least one test:
@@ -119,8 +148,12 @@ These were run and passed under GCC 13 in this repository's cloud container, and
 - relief at once sent to any threatened settlement, which `RelieveAtOnceGoesFirstWhereThereIsNoGuard` was written to catch, since the first test of it passed with the mutation;
 - a standing Turn back given at the ordinary act-by;
 - the governor's word landing at once, which the Turn back test catches only since it was tightened to two seconds before the midpoint;
-- the trader selling at 3.
-
+- the trader selling at 3;
+- the default to an unknown contact left at Stand to;
+- a cover allowed at the region's accepted odds, the reading before the amendment;
+- a cover allowed where the guard equals the contact as counted, which only `ACoverThatWouldNotHoldTheFieldStaysInItsWorks` catches;
+- a lost track counted as inbound, which only `ALostContactIsNotInbound` catches;
+- a near region's summary not sent at all, as before D60, and a near seat sent the tracks with the stores: each fails `ANearRegionsSummaryCarriesItsStoresAndNotItsTracks`.
 Three survive, and are left so:
 - **An inbound act-by allowed to move later**, and **a superseded reassessment left pending**, change how many events fire and not what happens in any test's scenario. The counts above are what hold them; no test does.
 - **Cover never spent at the meeting.** After a fight one side always leaves: a raider that falls back ends the situation and its undo clears the cover, and a guard that withdraws clears its own. The clear inside the engagement matters only when a second hostile side meets the guard in the same arrival, and the MVP has one raider empire.

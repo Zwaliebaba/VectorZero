@@ -4,12 +4,102 @@
 
 #include "SeatText.h"
 
+#include <cstddef>
+#include <cwctype>
 #include <format>
+#include <iterator>
 #include <string>
 #include <string_view>
 
 namespace GameApp
 {
+
+namespace
+{
+
+/// What a chosen answer does and risks, and the answer as standing orders do it (Interface.md 5.9,
+/// 5.10). {0} is the place, {1} the region.
+struct AnswerDeeds
+{
+  std::wstring_view does;
+  std::wstring_view risk;
+  std::wstring_view verb;
+};
+
+[[nodiscard]] const AnswerDeeds& DeedsOf(CommonLogic::Response _response) noexcept
+{
+  // Raise the alert takes the words of 5.4's worked example, the owner's phone fix, where 5.9's
+  // table is longer.
+  static constexpr AnswerDeeds DEEDS[] = {
+    {L"Ships stay in port and the guard stays home; {0} makes a quarter less until it is over.", L"You learn nothing more about them.",
+     L"raise the alert"}, // StandTo
+    {L"One ship of the guard flies past them without stopping and reports who they are and how strong.",
+     L"That ship is away for the round trip, and the guard is one smaller meanwhile.", L"send a ship to scout them"}, // Shadow
+    {L"The guard goes out and fights them on their way in, if the odds are within your limit. Ships coming in behind it are protected.",
+     L"The guard fights without its walls.", L"send the guard out to meet them"}, // CoverTheApproach
+    {L"{0} keeps its people and stores and waits for help.",
+     L"If no help comes before the siege can end, raiders take half the store above the reserve, and {0} makes nothing for a week.",
+     L"hold out"}, // Hold
+    {L"In the siege's last six hours, the crew and any garrison leave and the stores are destroyed. The raiders get the bare site.",
+     L"You lose the stores yourself, and {0} makes nothing for a week.", L"evacuate and burn the stores"}, // EvacuateAndScuttle
+    {L"Raiders only. {1} pays 20 materials the first time in a region, and double each time after, and they leave at once. The siege ends.",
+     L"The price doubles every time in this region, and it can come out of the reserve.", L"pay them to leave"}, // BuyThemOff
+    {L"The reserve leaves when a siege begins, if the odds on arrival are within your limit.",
+     L"A feint cannot draw it away, but it arrives after the raiders and fights without being dug in.",
+     L"send help once the siege starts"}, // RelieveWhenTheClockStarts
+    {L"The reserve leaves as soon as the ships are seen, for whichever place would fall first.",
+     L"If it gets there first it fights dug in, but a feint at one place can draw it away from the real target.",
+     L"send help at once"}, // RelieveAtOnce
+    {L"The reserve stays where it is unless you order it out.", L"{0} gets no help unless you send it yourself.",
+     L"keep help at home"}, // Stay
+    {L"The convoy arrives as planned.", L"If raiders are waiting where it is going, they meet it there.",
+     L"keep the convoy going"}, // PressOn
+    {L"The convoy holds its braking burn and arrives up to a day late, once the approach is clear.",
+     L"Its cargo is late; if the raiders stay longer than a day, it still meets them.", L"hold the convoy outside for a day"}, // StandOff
+    {L"Only before the halfway point. The convoy flies home and its cargo goes back into store.", L"Nothing is delivered.",
+     L"turn the convoy back"}, // TurnBack
+    {L"Use and output in {1} are halved, and its forces fly only at low thrust, until the next delivery lands.",
+     L"Half of {1}'s output is lost for as long as it lasts.", L"ration"}, // Ration
+    {L"The nearest region with stock sends its spare freighter fast. 20 of its 30 arrive; the rest burns on the way.",
+     L"That region's spare freighter is away for the trip.", L"rush a delivery"}, // EmergencyRun
+    {L"Only where the trader calls. 30 propellant for 120 materials, paid now, delivered at the trader's next call.",
+     L"It is dear: a quarter of what you pay is lost for good.", L"buy from the trader"}, // Buy
+  };
+  const auto index = static_cast<std::size_t>(_response);
+  return DEEDS[index < std::size(DEEDS) ? index : 0];
+}
+
+[[nodiscard]] std::wstring Fill(std::wstring_view _pattern, std::wstring_view _place, std::wstring_view _region)
+{
+  return std::vformat(_pattern, std::make_wformat_args(_place, _region));
+}
+
+} // namespace
+
+std::wstring AnswerDoes(CommonLogic::Response _response, std::wstring_view _place, std::wstring_view _region)
+{
+  return Fill(DeedsOf(_response).does, _place, _region);
+}
+
+std::wstring AnswerRisk(CommonLogic::Response _response, std::wstring_view _place, std::wstring_view _region)
+{
+  return Fill(DeedsOf(_response).risk, _place, _region);
+}
+
+std::wstring_view AnswerVerb(CommonLogic::Response _response) noexcept
+{
+  return DeedsOf(_response).verb;
+}
+
+std::wstring FightLimitPhrase(CommonLogic::AcceptedOdds _odds)
+{
+  std::wstring phrase(FightLimitName(_odds));
+  if (!phrase.empty())
+  {
+    phrase[0] = static_cast<wchar_t>(std::towlower(static_cast<wint_t>(phrase[0])));
+  }
+  return phrase;
+}
 
 std::wstring_view AnswerName(CommonLogic::Response _response) noexcept
 {

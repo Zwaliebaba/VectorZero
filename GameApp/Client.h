@@ -127,6 +127,7 @@ private:
   SeatScreens m_seat;
   std::optional<SeatScreens> m_drillSeat; // the drill's screens: their tabs and drafts are not the real run's
   DrillFlow m_drill;
+  std::wstring m_doneSheet; // what "Done for now" said, shown above the visit's two questions
   bool m_toggleFullScreen = false;
   std::optional<SavePolicy> m_savePolicy; // from the moment the run folder is known
   bool m_askingSeen = false;              // the questions now open were seen opening

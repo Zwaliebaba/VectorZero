@@ -179,9 +179,12 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="BriefingScreen.h" />
+    <ClInclude Include="BriefingText.h" />
     <ClInclude Include="Client.h" />
     <ClInclude Include="ComingScreen.h" />
-    <ClInclude Include="DeskScreen.h" />
+    <ClInclude Include="DelayBarLayout.h" />
+    <ClInclude Include="DelayBarView.h" />
     <ClInclude Include="DevControls.h" />
     <ClInclude Include="DevScreen.h" />
     <ClInclude Include="DrillFlow.h" />
@@ -189,6 +192,8 @@
     <ClInclude Include="FrameStats.h" />
     <ClInclude Include="Framing.h" />
     <ClInclude Include="FramingScreen.h" />
+    <ClInclude Include="Glossary.h" />
+    <ClInclude Include="Hints.h" />
     <ClInclude Include="InputScreen.h" />
     <ClInclude Include="KitCardScreen.h" />
     <ClInclude Include="LaunchOptions.h" />
@@ -221,15 +226,20 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="BriefingScreen.cpp" />
+    <ClCompile Include="BriefingText.cpp" />
     <ClCompile Include="Client.cpp" />
     <ClCompile Include="ComingScreen.cpp" />
-    <ClCompile Include="DeskScreen.cpp" />
+    <ClCompile Include="DelayBarLayout.cpp" />
+    <ClCompile Include="DelayBarView.cpp" />
     <ClCompile Include="DevControls.cpp" />
     <ClCompile Include="DevScreen.cpp" />
     <ClCompile Include="DrillFlow.cpp" />
     <ClCompile Include="DrillSession.cpp" />
     <ClCompile Include="Framing.cpp" />
     <ClCompile Include="FramingScreen.cpp" />
+    <ClCompile Include="Glossary.cpp" />
+    <ClCompile Include="Hints.cpp" />
     <ClCompile Include="InputScreen.cpp" />
     <ClCompile Include="KitCardScreen.cpp" />
     <ClCompile Include="LaunchOptions.cpp" />
