@@ -33,6 +33,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace GameApp
 {
@@ -84,7 +85,7 @@ private:
   /// time may pass before the map must be drawn again, when it is on screen.
   [[nodiscard]] std::optional<double> ShowSeat();
   /// The drill's screens, while one is offered, running or at its last card (Interface.md 11).
-  void ShowDrill();
+  void ShowDrill(const std::vector<NeuronClient::InputEvent>& _input);
   /// Pauses the real run and begins a drill; ends the drill and resumes the real run (ADR-023).
   void BeginDrill();
   void LeaveDrill();

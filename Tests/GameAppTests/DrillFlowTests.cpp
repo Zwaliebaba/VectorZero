@@ -202,6 +202,35 @@ public:
     Assert::AreEqual(TEN_MINUTES_MILLISECONDS, SimMilliseconds(anchor, WALL_MILLISECONDS + TEN_MINUTES_MILLISECONDS));
   }
 
+  // Interface.md 11.1: on a step the player acts on, a touch inside its target means they have
+  // begun; the coach mark goes until the next step, so that its card covers nothing they need.
+  TEST_METHOD(ATouchInsideAnActionStepsTargetPutsItsCoachAway)
+  {
+    FakeDrillRun run;
+    const RunHost real = run.RealHost();
+    ClockAnchor anchor(WALL_MILLISECONDS, SimTime::Start(), 1);
+    DrillFlow flow;
+    flow.Start(false, std::filesystem::path());
+    Assert::IsTrue(flow.Begin(real, anchor, WALL_MILLISECONDS));
+    const NeuronClient::Rect target = {100.0f, 100.0f, 300.0f, 200.0f};
+    flow.Aim(target);
+    flow.Touched({50.0f, 50.0f});
+    Assert::IsFalse(flow.Acting(), L"a touch outside the target");
+    flow.Touched({200.0f, 150.0f});
+    Assert::IsTrue(flow.Acting());
+
+    NeuronClient::Ui ui(FakeMeasure);
+    NeuronClient::DrawList draw;
+    CommonLogic::DrillEvents next;
+    next.next = true;
+    Assert::IsTrue(flow.Update(next));
+    Assert::IsFalse(flow.Acting(), L"the next step starts with its coach mark");
+    ui.Begin({{2'750.0f, 1'830.0f}, {10.0, true}, {}}, draw);
+    static_cast<void>(GameApp::ShowDrillCoach(ui, flow, run.Arden(), std::nullopt, target));
+    ui.End();
+    Assert::IsTrue(Drew(draw, L"Step 2 of 9"), L"a step moved on by Next points at the band when it has no target");
+  }
+
   TEST_METHOD(TheCardsTheCoachAndTheBandAreDrawn)
   {
     FakeDrillRun run;
@@ -221,13 +250,13 @@ public:
     draw.Clear();
     ui.Begin({{2'750.0f, 1'830.0f}, {10.0, true}, {}}, draw);
     const NeuronClient::Rect band = {0.0f, 0.0f, 2'750.0f, GameApp::DrillBandHeight(ui)};
-    const CommonLogic::DrillEvents events = GameApp::ShowDrillCoach(ui, flow, run.Arden(), band);
+    const CommonLogic::DrillEvents events = GameApp::ShowDrillCoach(ui, flow, run.Arden(), std::nullopt, band);
     Assert::IsFalse(GameApp::ShowDrillBandWithLeave(ui, band));
     ui.End();
     Assert::IsFalse(events.next, L"nothing was tapped");
     Assert::IsTrue(Drew(draw, L"This is your Briefing.") && Drew(draw, L"Step 1 of 9") && Drew(draw, L"Leave the drill"));
     Assert::IsTrue(Drew(draw, GameApp::DrillBandText(false)));
-    Assert::IsTrue(GameApp::DrillTargetId(CommonLogic::DrillStep::RaidCard) != GameApp::DrillTargetId(CommonLogic::DrillStep::Siege));
+    Assert::IsTrue(flow.Step() == CommonLogic::DrillStep::Briefing);
   }
 };
 

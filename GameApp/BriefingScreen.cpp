@@ -421,6 +421,7 @@ BriefingResult BriefingScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   const Rect headlineArea = {_area.left, top, _area.right, _area.bottom};
   top += _ui.Label(headlineArea, headline.title, big, theme.text);
   top += _ui.Label({_area.left, top, _area.right, _area.bottom}, headline.line, _ui.Body(), theme.mutedText) + spacing;
+  result.headlineShown = Rect{_area.left, _area.top, _area.right, top};
   if (headline.quiet)
   {
     result.quietShown = Rect{_area.left, _area.top, _area.right, top};
@@ -474,7 +475,13 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
   {
     NeuronClient::TextStyle big = _ui.Heading();
     big.emPixels = _ui.Body().emPixels * HEADLINE_EMS;
-    blocks.push_back(TextBlock(_ui, headline.title, big, theme.text, width));
+    Block title = TextBlock(_ui, headline.title, big, theme.text, width);
+    title.draw = [&_result, draw = std::move(title.draw)](const Rect& _rect)
+    {
+      _result.headlineShown = _rect;
+      draw(_rect);
+    };
+    blocks.push_back(std::move(title));
     if (!headline.line.empty())
     {
       blocks.push_back(TextBlock(_ui, headline.line, _ui.Body(), theme.mutedText, width));
@@ -559,38 +566,57 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
     const float height = padding * 2.0f + line + spacing * 0.25f + HeightOf(_ui, text.title, _ui.Heading(), inner) +
                          (text.body.empty() ? 0.0f : spacing * 0.25f + HeightOf(_ui, text.body, _ui.Body(), inner));
     const bool selected = m_open == key;
-    blocks.push_back(
-      {height,
-       [this, &_ui, &_result, &card, text = text, key, index, padding, chipWidth, line, selected, kept, spacing, theme](const Rect& _rect)
-       {
-         _ui.Draw().FillRect(_rect, selected ? theme.raised : theme.panel, _ui.Pixels(1.2));
-         if (selected)
-         {
-           _ui.Draw().StrokeRect(_rect, theme.accent, 1.5f, _ui.Pixels(1.2));
-         }
-         if (_ui.Button(NeuronClient::MakeId("briefing-card", index), _rect, L"", Emphasis::Quiet))
-         {
-           m_open = key;
-           m_opened.insert(key);
-           _result.cardOpened = true;
-           _result.chosen = card;
-         }
-         const Rect inside = _rect.Inflated(-padding);
-         const Color color = kept ? theme.standing : TagColor(card, text, theme);
-         _ui.Tag({inside.left, inside.top, inside.right - chipWidth, inside.top + line}, kept ? Glyph::Shield : TagGlyph(card, text),
-                 text.tag, color);
-         if (chipWidth > 0.0f)
-         {
-           DrawChip(_ui, {inside.right - chipWidth, inside.top, inside.right, inside.top + line}, text.chip, color);
-         }
-         float top = inside.top + line + spacing * 0.25f;
-         top += _ui.Label({inside.left, top, inside.right, inside.bottom}, text.title, _ui.Heading(), theme.text) + spacing * 0.25f;
-         _ui.Label({inside.left, top, inside.right, inside.bottom}, text.body, _ui.Body(), theme.text);
-         if (card.group == BriefingGroup::YoursToChange || card.group == BriefingGroup::HandledForYou)
-         {
-           _result.standingShown = _rect;
-         }
-       }});
+    const std::span<const CommonLogic::SituationReading> readings = _feed.view->Situations();
+    const bool siege = std::ranges::any_of(card.situations,
+                                           [&](std::size_t _situation)
+                                           {
+                                             return _situation < readings.size() && readings[_situation].report.situation.about.kind ==
+                                                                                      CommonLogic::SituationKind::SettlementUnderAssault;
+                                           });
+    blocks.push_back({height, [this, &_ui, &_result, &card, text = text, key, index, padding, chipWidth, line, selected, kept, siege,
+                               spacing, theme](const Rect& _rect)
+                      {
+                        _ui.Draw().FillRect(_rect, selected ? theme.raised : theme.panel, _ui.Pixels(1.2));
+                        if (selected)
+                        {
+                          _ui.Draw().StrokeRect(_rect, theme.accent, 1.5f, _ui.Pixels(1.2));
+                        }
+                        if (_ui.Button(NeuronClient::MakeId("briefing-card", index), _rect, L"", Emphasis::Quiet))
+                        {
+                          m_open = key;
+                          m_opened.insert(key);
+                          _result.cardOpened = true;
+                          _result.chosen = card;
+                        }
+                        const Rect inside = _rect.Inflated(-padding);
+                        const Color color = kept ? theme.standing : TagColor(card, text, theme);
+                        _ui.Tag({inside.left, inside.top, inside.right - chipWidth, inside.top + line},
+                                kept ? Glyph::Shield : TagGlyph(card, text), text.tag, color);
+                        if (chipWidth > 0.0f)
+                        {
+                          DrawChip(_ui, {inside.right - chipWidth, inside.top, inside.right, inside.top + line}, text.chip, color);
+                        }
+                        float top = inside.top + line + spacing * 0.25f;
+                        top += _ui.Label({inside.left, top, inside.right, inside.bottom}, text.title, _ui.Heading(), theme.text) +
+                               spacing * 0.25f;
+                        _ui.Label({inside.left, top, inside.right, inside.bottom}, text.body, _ui.Body(), theme.text);
+                        if (card.group == BriefingGroup::YoursToChange || card.group == BriefingGroup::HandledForYou)
+                        {
+                          _result.standingShown = _rect;
+                        }
+                        if (card.kind == CardKind::Raid && !_result.raidRow.has_value())
+                        {
+                          _result.raidRow = _rect;
+                        }
+                        if (card.group == BriefingGroup::InMotion && !_result.inMotionRow.has_value())
+                        {
+                          _result.inMotionRow = _rect;
+                        }
+                        if (siege && !_result.siegeRow.has_value())
+                        {
+                          _result.siegeRow = _rect;
+                        }
+                      }});
   }
   if (_briefing.cards.empty())
   {
@@ -607,6 +633,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
   const float target = _ui.TargetPixels();
   const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS);
   Rect area = _area;
+  _result.cardShown = _area;
 
   // The answer chosen, the fold and the page are the card's: another card starts afresh.
   if (m_shown != KeyOf(_card))
@@ -752,13 +779,15 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
                           [this, &_ui, bar = bar, there = there, here = here, keyed](const Rect& _rect)
                           { static_cast<void>(m_bar.Show(_ui, NeuronClient::MakeId("briefing-bar"), _rect, bar, {there, here}, keyed)); }});
       }
-      blocks.push_back({target, [this, &_ui, &_result](const Rect& _rect)
+      blocks.push_back({target, [this, &_ui, &_result, region = _card.region](const Rect& _rect)
                         {
                           const float buttonWidth = std::min(_ui.Pixels(BUTTON_MILLIMETERS), (_rect.Width() - _ui.SpacingPixels()) * 0.5f);
-                          if (_ui.Button(NeuronClient::MakeId("briefing-change"),
-                                         {_rect.left, _rect.top, _rect.left + buttonWidth, _rect.bottom}, L"Change standing orders"))
+                          const Rect change = {_rect.left, _rect.top, _rect.left + buttonWidth, _rect.bottom};
+                          _result.changeStandingShown = change;
+                          if (_ui.Button(NeuronClient::MakeId("briefing-change"), change, L"Change standing orders"))
                           {
                             _result.openRegions = true;
+                            _result.standingOrdersOf = region;
                           }
                           const float left = _rect.left + buttonWidth + _ui.SpacingPixels();
                           if (_ui.Button(NeuronClient::MakeId("briefing-compare"), {left, _rect.top, left + buttonWidth, _rect.bottom},
@@ -932,6 +961,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
   const float groupHeight = _ui.OptionGroupHeight(options, width);
   blocks.push_back({groupHeight, [this, &_ui, &_result, options, wouldNotFight](const Rect& _rect)
                     {
+                      _result.answersShown = _rect;
                       if (_ui.OptionGroup(NeuronClient::MakeId("briefing-answers"), _rect, options, m_chosen).has_value())
                       {
                         m_makeStanding = m_makeStanding && m_chosen.has_value();

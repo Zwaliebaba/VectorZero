@@ -107,6 +107,8 @@ bool DrillFlow::Begin(const RunHost& _real, ClockAnchor& _anchor, std::int64_t _
   }
   m_pause.Begin(_anchor, _wallMilliseconds);
   m_finished = false;
+  m_acting = false;
+  m_aim.reset();
   if (m_offer.has_value())
   {
     m_offer->Take();
@@ -136,6 +138,8 @@ bool DrillFlow::Update(const CommonLogic::DrillEvents& _events)
   {
     return false;
   }
+  m_acting = false;
+  m_aim.reset();
   if (const std::optional<CommonLogic::Drill>& drill = m_session.Model(); drill.has_value() && drill->Ended())
   {
     m_finished = true;
@@ -146,6 +150,14 @@ bool DrillFlow::Update(const CommonLogic::DrillEvents& _events)
     Write();
   }
   return true;
+}
+
+void DrillFlow::Touched(NeuronClient::Point _point) noexcept
+{
+  if (const std::optional<NeuronClient::Rect> aim = m_aim; aim.has_value() && aim->Contains(_point))
+  {
+    m_acting = true;
+  }
 }
 
 void DrillFlow::Write()
@@ -161,11 +173,6 @@ void DrillFlow::Write()
   }
 }
 
-NeuronClient::WidgetId DrillTargetId(CommonLogic::DrillStep _step) noexcept
-{
-  return NeuronClient::MakeId("DrillTarget", static_cast<std::uint64_t>(_step));
-}
-
 DrillChoice ShowDrillOffer(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area)
 {
   return ShowCard(_ui, _area, DRILL_TITLE, DRILL_INVITATION, DRILL_BEGIN, DRILL_SKIP, NeuronClient::MakeId("DrillOffer"));
@@ -177,7 +184,7 @@ DrillChoice ShowDrillEnd(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area)
 }
 
 CommonLogic::DrillEvents ShowDrillCoach(NeuronClient::Ui& _ui, const DrillFlow& _flow, const CommonLogic::StarSystem& _system,
-                                        const NeuronClient::Rect& _fallback)
+                                        const std::optional<NeuronClient::Rect>& _target, const NeuronClient::Rect& _band)
 {
   CommonLogic::DrillEvents events;
   const std::optional<DrillCoach> coach = _flow.Session().Coach(_system);
@@ -187,13 +194,12 @@ CommonLogic::DrillEvents ShowDrillCoach(NeuronClient::Ui& _ui, const DrillFlow& 
     return events;
   }
   const std::optional<DrillStep> step = drill->Step();
-  if (!step.has_value())
+  if (!step.has_value() || (!coach->next && (!_target.has_value() || _flow.Acting())))
   {
     return events;
   }
-  const NeuronClient::Rect target = _ui.Remembered(DrillTargetId(*step)).value_or(_fallback);
-  events.next = _ui.CoachMark(NeuronClient::MakeId("DrillCoach", static_cast<std::uint64_t>(*step)), target, coach->title, coach->text,
-                              coach->stepOf, coach->next ? std::wstring_view(L"Next") : std::wstring_view()) &&
+  events.next = _ui.CoachMark(NeuronClient::MakeId("DrillCoach", static_cast<std::uint64_t>(*step)), _target.value_or(_band), coach->title,
+                              coach->text, coach->stepOf, coach->next ? std::wstring_view(L"Next") : std::wstring_view()) &&
                 coach->next;
   return events;
 }

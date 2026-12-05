@@ -978,6 +978,39 @@ public:
     Assert::IsTrue(developer.Frame(bench.Feed(), bench.Orders(), {developer.Tap(L"Developer")}).openDeveloper);
   }
 
+  // What the drill reads of the seat screens (Interface.md 11, ADR-023): where its coach marks point,
+  // a raid card opened, "Change standing orders" opening the region's page, and "⋯ › Run the drill again".
+  TEST_METHOD(TheScreensTellTheDrillWhatTheyDrewAndWhatWasDone)
+  {
+    const auto target = [](const GameApp::SeatScreensResult& _result, CommonLogic::DrillStep _step)
+    { return _result.drillTargets[static_cast<std::size_t>(_step)].has_value(); };
+    const MomentBench moment;
+    Harness raid(TABLET);
+    const GameApp::SeatScreensResult first = raid.Frame(moment.Feed(), moment.Orders());
+    Assert::IsTrue(target(first, CommonLogic::DrillStep::Briefing) && target(first, CommonLogic::DrillStep::AboardTheCourtShip));
+    Assert::IsTrue(target(first, CommonLogic::DrillStep::RaidCard) && target(first, CommonLogic::DrillStep::RaidOver));
+    const GameApp::SeatScreensResult opened =
+      raid.Frame(moment.Feed(), moment.Orders(), {raid.TapLine(L"Unknown ships heading for Vesper")});
+    Assert::IsTrue(opened.raidCardOpened && !opened.siegeReportOpened);
+    Assert::IsTrue(target(raid.Frame(moment.Feed(), moment.Orders()), CommonLogic::DrillStep::Answers));
+
+    // A report's "Change standing orders" opens the Standing orders page of its region (Interface.md 6).
+    SeatBench bench;
+    Harness harness(TABLET);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Standing orders: Raise the alert at Farpoint")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    harness.Seek(bench.Feed(), bench.Orders(), L"Change standing orders");
+    Assert::IsTrue(target(harness.Frame(bench.Feed(), bench.Orders()), CommonLogic::DrillStep::StandingOrders));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Change standing orders")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::AreEqual(std::size_t{1}, harness.Screens().Tab());
+    AssertShows(harness, L"The Pale's standing orders");
+
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"⋯")}));
+    Assert::IsTrue(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Run the drill again")}).runDrill);
+  }
+
   // The glossary lists every term with the design's own beside it, reached from "⋯".
   TEST_METHOD(TheGlossaryListsTheDesignsTerms)
   {

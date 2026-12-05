@@ -77,9 +77,29 @@ public:
   /// the state is Done. True when it moved on.
   bool Update(const CommonLogic::DrillEvents& _events);
 
+  /// Where the coach mark pointed this frame, and a touch at _point on the next: on a step the player
+  /// acts on, a touch inside its target means they have begun, and the step's coach mark goes, so
+  /// that its card covers nothing they need (Interface.md 11.1). It comes back with the next step.
+  void Aim(const std::optional<NeuronClient::Rect>& _target) noexcept
+  {
+    m_aim = _target;
+  }
+  void Touched(NeuronClient::Point _point) noexcept;
+  [[nodiscard]] bool Acting() const noexcept
+  {
+    return m_acting;
+  }
+
   [[nodiscard]] const DrillSession& Session() const noexcept
   {
     return m_session;
+  }
+
+  /// The step the running drill is on; none when no drill runs or it has ended.
+  [[nodiscard]] std::optional<CommonLogic::DrillStep> Step() const noexcept
+  {
+    const std::optional<CommonLogic::Drill>& drill = m_session.Model();
+    return drill.has_value() ? drill->Step() : std::nullopt;
   }
 
   [[nodiscard]] DrillState State() const noexcept
@@ -96,11 +116,9 @@ private:
   DrillSession m_session;
   DrillPause m_pause;
   bool m_finished = false;
+  std::optional<NeuronClient::Rect> m_aim;
+  bool m_acting = false;
 };
-
-/// The id under which a screen notes, with `Ui::Remember`, the rectangle a step's coach mark points
-/// at (Interface.md 11.2, 12.4). The seat screens note them; the drill reads them the next frame.
-[[nodiscard]] NeuronClient::WidgetId DrillTargetId(CommonLogic::DrillStep _step) noexcept;
 
 /// What the player chose on a drill card.
 enum class DrillChoice : std::uint8_t
@@ -116,10 +134,14 @@ DrillChoice ShowDrillOffer(NeuronClient::Ui& _ui, const NeuronClient::Rect& _are
 /// The drill's last card, as the first.
 DrillChoice ShowDrillEnd(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
 
-/// The coach mark of the step _flow's drill is on, pointing at what the seat screens noted for it
-/// under DrillTargetId, or at _fallback when they noted nothing. What the player did on it.
+/// The coach mark of the step _flow's drill is on, pointing at _target: what the seat screens drew
+/// for that step in this frame (SeatScreensResult::drillTargets). A step moved on by "Next" points
+/// at _band when there is no target. A step the player acts on has no coach mark while its target is
+/// not on screen, or once they have begun to act (DrillFlow::Acting): they are acting on the real
+/// screen, and a veil or a card would take the touches it needs.
+/// What the player did on it.
 CommonLogic::DrillEvents ShowDrillCoach(NeuronClient::Ui& _ui, const DrillFlow& _flow, const CommonLogic::StarSystem& _system,
-                                        const NeuronClient::Rect& _fallback);
+                                        const std::optional<NeuronClient::Rect>& _target, const NeuronClient::Rect& _band);
 
 /// The band, with a quiet "Leave the drill" at its right end. True when that was activated.
 bool ShowDrillBandWithLeave(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);

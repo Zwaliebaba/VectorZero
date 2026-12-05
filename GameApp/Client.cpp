@@ -3,6 +3,7 @@
 #include "Client.h"
 
 #include "Arden.h"
+#include "Hints.h"
 #include "Monitor.h"
 #include "SeatReading.h"
 #include "SeatText.h"
@@ -13,6 +14,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <format>
@@ -209,7 +211,7 @@ bool Client::Redraw()
   if (m_runHost.seat && m_drill.RealRunPaused())
   {
     // A drill under way comes first: the questions of the real visit it interrupted wait for it.
-    ShowDrill();
+    ShowDrill(input);
     result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
   }
   else if (m_visits.Asking().has_value())
@@ -231,7 +233,7 @@ bool Client::Redraw()
     }
     if (m_runHost.seat && m_drill.Shown() != DrillShown::None)
     {
-      ShowDrill();
+      ShowDrill(input);
       result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
     }
     else if (m_runHost.seat)
@@ -406,10 +408,14 @@ std::optional<double> Client::ShowSeat()
   {
     m_window.RequestRedraw();
   }
+  if (result.runDrill)
+  {
+    BeginDrill();
+  }
   return result.redrawAfterSimSeconds;
 }
 
-void Client::ShowDrill()
+void Client::ShowDrill(const std::vector<NeuronClient::InputEvent>& _input)
 {
   const NeuronClient::Rect bounds = m_ui.Bounds();
   switch (m_drill.Shown())
@@ -441,15 +447,28 @@ void Client::ShowDrill()
   }
 
   SeatScreens& drillSeat = m_drillSeat.has_value() ? *m_drillSeat : m_drillSeat.emplace();
+  for (const NeuronClient::InputEvent& event : _input)
+  {
+    if (event.kind == NeuronClient::InputKind::Press || event.kind == NeuronClient::InputKind::Tap)
+    {
+      m_drill.Touched(event.position);
+    }
+  }
+  const NeuronClient::Rect band = {bounds.left, bounds.top, bounds.right, bounds.top + DrillBandHeight(m_ui)};
+  drillSeat.ReserveTop(band.Height());
   // The drill's run on the real screens, through the drill's own host: nothing of it reaches the
-  // real run, its visit counts or its developer page.
+  // real run, its visit counts, its hints or its developer page.
   const SeatScreensResult seen =
     drillSeat.Show(m_ui, m_drill.Session().Feed(m_arden), m_drill.Session().Host().orders, false, m_window.IsFullScreen());
   m_toggleFullScreen = seen.toggleFullScreen;
-  const NeuronClient::Rect band = {bounds.left, bounds.top, bounds.right, bounds.top + DrillBandHeight(m_ui)};
-  // S4.14's seam: the Briefing notes each step's target under DrillTargetId, and reports the cards
-  // the drill waits for in SeatScreensResult; until it does, the coach mark points at the band.
-  CommonLogic::DrillEvents events = ShowDrillCoach(m_ui, m_drill, m_arden, band);
+  // The coach mark points at what the screens drew for its step in this frame, or at the band.
+  std::optional<NeuronClient::Rect> target;
+  if (const std::optional<CommonLogic::DrillStep> step = m_drill.Step(); step.has_value())
+  {
+    target = seen.drillTargets[static_cast<std::size_t>(*step)];
+  }
+  m_drill.Aim(target);
+  CommonLogic::DrillEvents events = ShowDrillCoach(m_ui, m_drill, m_arden, target, band);
   events.raidCardOpened = seen.raidCardOpened;
   events.siegeReportOpened = seen.siegeReportOpened;
   events.visitEnded = seen.endVisit;
@@ -457,6 +476,10 @@ void Client::ShowDrill()
   if (leave)
   {
     LeaveDrill();
+  }
+  else if (seen.runDrill)
+  {
+    BeginDrill();
   }
   else if (m_drill.Update(events))
   {
@@ -474,7 +497,13 @@ void Client::BeginDrill()
   }
   if (m_drill.Begin(m_runHost, m_clock.Anchor(), WallClock::WallNow()))
   {
-    m_drillSeat.emplace();
+    // The drill's hints are its coach marks: the first-encounter hints stay the real run's.
+    SeenHints allSeen;
+    for (std::size_t index = 0; index < HINT_COUNT; ++index)
+    {
+      allSeen.MarkSeen(static_cast<Hint>(index));
+    }
+    m_drillSeat.emplace().SetHints(allSeen);
   }
   else if (!wasPaused && m_attending)
   {
