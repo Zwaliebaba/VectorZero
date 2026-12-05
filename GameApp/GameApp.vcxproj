@@ -191,10 +191,12 @@
     <ClInclude Include="KitCardScreen.h" />
     <ClInclude Include="LaunchOptions.h" />
     <ClInclude Include="ListScreen.h" />
+    <ClInclude Include="MapCaption.h" />
     <ClInclude Include="MapCamera.h" />
     <ClInclude Include="MapLabels.h" />
     <ClInclude Include="MapMarks.h" />
     <ClInclude Include="MapScreen.h" />
+    <ClInclude Include="MapSubject.h" />
     <ClInclude Include="OrderComposer.h" />
     <ClInclude Include="PlainWords.h" />
     <ClInclude Include="RegionsScreen.h" />
@@ -228,10 +230,12 @@
     <ClCompile Include="KitCardScreen.cpp" />
     <ClCompile Include="LaunchOptions.cpp" />
     <ClCompile Include="ListScreen.cpp" />
+    <ClCompile Include="MapCaption.cpp" />
     <ClCompile Include="MapCamera.cpp" />
     <ClCompile Include="MapLabels.cpp" />
     <ClCompile Include="MapMarks.cpp" />
     <ClCompile Include="MapScreen.cpp" />
+    <ClCompile Include="MapSubject.cpp" />
     <ClCompile Include="OrderComposer.cpp" />
     <ClCompile Include="PlainWords.cpp" />
     <ClCompile Include="RegionsScreen.cpp" />

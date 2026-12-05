@@ -38,6 +38,12 @@ constexpr double MARK_SPACING_MILLIMETERS = 5.0;
     return L"Page Down";
   case NeuronClient::Key::Tab:
     return L"Tab";
+  case NeuronClient::Key::Plus:
+    return L"+";
+  case NeuronClient::Key::Minus:
+    return L"-";
+  case NeuronClient::Key::F:
+    return L"F";
   case NeuronClient::Key::Number:
     return L"a digit";
   }

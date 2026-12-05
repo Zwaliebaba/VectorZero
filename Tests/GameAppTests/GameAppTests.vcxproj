@@ -212,6 +212,7 @@
     <ClCompile Include="MapCameraTests.cpp" />
     <ClCompile Include="MapLabelsTests.cpp" />
     <ClCompile Include="MapMarksTests.cpp" />
+    <ClCompile Include="MapScreenTests.cpp" />
     <ClCompile Include="RunFileTests.cpp" />
     <ClCompile Include="SavePolicyTests.cpp" />
     <ClCompile Include="SeatScreensTests.cpp" />

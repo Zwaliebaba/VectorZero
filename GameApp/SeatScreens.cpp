@@ -137,7 +137,7 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   NeuronClient::Rect content = {bounds.left, top, bounds.right, bounds.bottom};
   if (m_mapShown)
   {
-    result.redrawAfterSimSeconds = m_map.Show(_ui, content, _feed);
+    result.redrawAfterSimSeconds = m_map.Show(_ui, content, _feed).redrawAfterSimSeconds;
     return result;
   }
   std::optional<NeuronClient::Rect> mapArea;
@@ -151,7 +151,7 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   // The map is drawn after the screens beside it, so that a list's text is found before a map label.
   if (mapArea.has_value())
   {
-    result.redrawAfterSimSeconds = m_map.Show(_ui, *mapArea, _feed);
+    result.redrawAfterSimSeconds = m_map.Show(_ui, *mapArea, _feed).redrawAfterSimSeconds;
   }
   return result;
 }
