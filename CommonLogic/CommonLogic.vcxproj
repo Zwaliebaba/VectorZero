@@ -179,8 +179,11 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="AnswerComparison.h" />
     <ClInclude Include="Arden.h" />
+    <ClInclude Include="Briefing.h" />
     <ClInclude Include="Catalogue.h" />
+    <ClInclude Include="DelayBar.h" />
     <ClInclude Include="Desk.h" />
     <ClInclude Include="Doctrine.h" />
     <ClInclude Include="Fight.h" />
@@ -210,7 +213,10 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AnswerComparison.cpp" />
     <ClCompile Include="Arden.cpp" />
+    <ClCompile Include="Briefing.cpp" />
+    <ClCompile Include="DelayBar.cpp" />
     <ClCompile Include="Desk.cpp" />
     <ClCompile Include="Doctrine.cpp" />
     <ClCompile Include="Fight.cpp" />
