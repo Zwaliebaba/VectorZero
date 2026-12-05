@@ -53,7 +53,8 @@ constexpr std::array<GlossaryEntry, 58> ENTRIES = {{
   {L"Help for …", L"Whether the region's reserve goes to a threatened place, and when.", L"settlement threatened"},
   {L"… in danger", L"Something is waiting in the approach your convoy is about to enter.", L"convoy threatened"},
   {L"the … – … convoy",
-   L"A convoy is named by its route, from where it loaded to where it is bound; where two share a route, by when it left as well.",
+   L"A convoy is named by its route, from where it loaded to where it is bound; where two share a route, by when it left as well. Its "
+   L"two ends are the bodies it loads at and is bound for, not their regions.",
    L"convoy"},
   {L"… running low on …", L"A store will run dry within 10 days.", L"supply low"},
   {L"raise the alert", L"Freighters stay in port and the guard stays home; the place makes a quarter less until it is over.", L"stand to"},

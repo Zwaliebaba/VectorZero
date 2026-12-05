@@ -16,7 +16,7 @@ import Render  # noqa: E402
 # name: (scenario, size, actions before the dump)
 SHOTS = {
   'p-brief': ('moment', 'phone', []),
-  'p-card': ('moment', 'phone', ['hint', 'line:Raiders are heading for Vesper', 'hint']),
+  'p-card': ('moment', 'phone', ['hint', 'line:Unknown ships', 'hint']),
   'p-regions': ('moment', 'phone', ['hint', 'tap:Regions', 'hint']),
   'p-region': ('moment', 'phone', ['hint', 'tap:Regions', 'hint', 'tap:Vesper', 'hint']),
   'p-standing': ('moment', 'phone',
