@@ -167,12 +167,14 @@ std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& 
 void HostedRun::Attach()
 {
   std::vector<std::pair<CommonLogic::PlaceId, std::string>> names;
+  names.reserve(m_brief.regions.size());
   for (const CommonLogic::BriefRegion& region : m_brief.regions)
   {
     names.emplace_back(region.region, region.name);
   }
   // The desk is on the heap and outlives the recorder, which it holds; the run itself may move.
   std::vector<std::pair<CommonLogic::PlaceId, CommonLogic::BodyId>> governors;
+  governors.reserve(m_brief.regions.size());
   for (const CommonLogic::BriefRegion& region : m_brief.regions)
   {
     governors.emplace_back(region.region, region.governor);
