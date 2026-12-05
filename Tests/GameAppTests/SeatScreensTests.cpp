@@ -657,26 +657,31 @@ public:
     }
   }
 
-  // Interface.md 8.1, RedesignReview1 item 7: the map follows the card shown. At the owner's moment the
-  // Vesper raid card is shown beside the list on the desktop with nothing tapped, and the map beside
-  // it chooses contact 8 and frames it; on a tablet the card is tapped open, and the map, when it is
-  // shown, has done the same.
+  // The map follows the Briefing (Interface.md 8.1, RedesignReview1 item 7). On a desktop the Vesper raid
+  // card is shown beside the list with nothing tapped; on a tablet it is tapped open. Either way the map
+  // chooses contact 8 and frames it: your region, Home and Vesper, already holds it, so it keeps that
+  // width and brings the contact to the middle.
   TEST_METHOD(TheMapFollowsTheVesperRaidCard)
   {
     const MomentBench bench;
-    const auto choseContact8 = [](const Harness& _harness)
+    const GameApp::SeatFeed feed = bench.Feed();
+    const CommonLogic::Track* track = feed.view->Find(CONTACT_8);
+    Assert::IsTrue(track != nullptr);
+    const CommonLogic::Vec2 contact = feed.view->Assess(*track, feed.now, *feed.system).positionMeters;
+    const auto framesContact8 = [&](const Harness& _harness)
     {
-      const std::optional<GameApp::MapMark> chosen = _harness.Screens().Map().Selected();
-      return chosen.has_value() && chosen->kind == GameApp::MapMarkKind::Track && chosen->index == CONTACT_8.index;
+      const GameApp::MapScreen& map = _harness.Screens().Map();
+      const std::optional<GameApp::MapMark> chosen = map.Selected();
+      const bool isContact8 = chosen.has_value() && chosen->kind == GameApp::MapMarkKind::Track && chosen->index == CONTACT_8.index;
+      const double offMeters = CommonLogic::Distance(map.View().CenterAt(*feed.system, feed.now.InSeconds()), contact);
+      return isContact8 && offMeters < map.View().WidthMeters() * 1e-6;
     };
 
     Harness desktop(DESKTOP);
     static_cast<void>(desktop.Frame(bench.Feed(), bench.Orders()));
     static_cast<void>(desktop.Frame(bench.Feed(), bench.Orders()));
     AssertShows(desktop, L"Unknown ships heading for Vesper");
-    Assert::IsTrue(choseContact8(desktop), L"the desktop's map did not choose contact 8");
-    // Framed: Home and Vesper, the narrowest framing that holds it, and not Home's.
-    Assert::IsTrue(desktop.Screens().Map().Framed() == GameApp::FramingKind::TwoRegions);
+    Assert::IsTrue(framesContact8(desktop), L"the desktop's map did not choose and frame contact 8");
     AssertShows(desktop, L"Contact 8");
 
     Harness tablet(TABLET);
@@ -685,8 +690,7 @@ public:
     static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders(), {tablet.Tap(L"Map")}));
     static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders()));
     Assert::IsTrue(tablet.Screens().MapShown());
-    Assert::IsTrue(choseContact8(tablet), L"the tablet's map did not choose contact 8");
-    Assert::IsTrue(tablet.Screens().Map().Framed() == GameApp::FramingKind::TwoRegions);
+    Assert::IsTrue(framesContact8(tablet), L"the tablet's map did not choose and frame contact 8");
   }
 
   // With nothing chosen, the map opens on your own region: at Vesper Cut, Home and Vesper, not Home.

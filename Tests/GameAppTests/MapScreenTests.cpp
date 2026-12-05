@@ -247,9 +247,10 @@ public:
   {
     const OwnersMoment moment;
     MapHarness harness(DESKTOP_PANE);
+    // Home asked for before the first frame is shown rather than your region, Vesper.
+    harness.Map().Frame(GameApp::FramingKind::Neighborhood);
     static_cast<void>(harness.Frame(moment.Feed()));
-    // With nothing chosen it shows your region: you are arriving at Vesper Works, so Home and Vesper.
-    Assert::IsTrue(harness.Map().Framed() == GameApp::FramingKind::TwoRegions);
+    Assert::IsTrue(harness.Map().Framed() == GameApp::FramingKind::Neighborhood);
 
     harness.Map().Choose(MapSubject::OfContact(ForceId{CONTACT_8}));
     static_cast<void>(harness.Frame(moment.Feed()));

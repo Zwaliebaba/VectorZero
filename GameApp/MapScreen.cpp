@@ -528,19 +528,13 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     return static_cast<double>(viewport.width) / std::max(1.0, static_cast<double>(viewport.height)) *
            std::sin(m_camera.ElevationRadians());
   };
-  if (m_pendingFraming.has_value())
-  {
-    m_camera.Frame(FrameFor(*m_pendingFraming, system, seconds, aspect()), system, seconds);
-    m_framing = m_pendingFraming;
-    m_pendingFraming.reset();
-  }
-
-  // The first frame with nothing chosen shows your own region, the group nearest where you are: the
-  // narrowest of the three framings that holds its bodies, as a choice of it would (Interface.md 8.1).
+  // The first frame shows your own region, the group nearest where you are: the narrowest of the three
+  // framings that holds its bodies, as a choice of it would (Interface.md 8.1). A framing asked for before
+  // then is shown instead, and a subject asked for is chosen over it below.
   if (!m_placed)
   {
     m_placed = true;
-    if (!m_pendingChoice.has_value())
+    if (!m_pendingFraming.has_value())
     {
       const CommonLogic::Vec2 you = _feed.location.PositionAt(system, seconds);
       std::optional<CommonLogic::GroupId> nearest;
@@ -564,13 +558,15 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
           bodies.push_back(system.BodyPositionAt(body, seconds));
         }
       }
-      if (!bodies.empty())
-      {
-        const FramingKind kind = NarrowestFramingHolding(bodies, system, seconds, aspect());
-        m_camera.Frame(FrameFor(kind, system, seconds, aspect()), system, seconds);
-        m_framing = kind;
-      }
+      m_pendingFraming = bodies.empty() ? FramingKind::Neighborhood : NarrowestFramingHolding(bodies, system, seconds, aspect());
     }
+  }
+
+  if (m_pendingFraming.has_value())
+  {
+    m_camera.Frame(FrameFor(*m_pendingFraming, system, seconds, aspect()), system, seconds);
+    m_framing = m_pendingFraming;
+    m_pendingFraming.reset();
   }
 
   // ── Another screen's choice (Interface.md 8.1) ─────────────────────────────────────────────────

@@ -96,7 +96,7 @@ public:
 
 private:
   MapCamera m_camera;
-  std::optional<FramingKind> m_pendingFraming = FramingKind::Neighborhood;
+  std::optional<FramingKind> m_pendingFraming;
   std::optional<FramingKind> m_framing;
   std::vector<MapMark> m_marks;   // as drawn on the last frame, which is what a touch is matched against
   std::vector<MapMark> m_choices; // the chooser is open while this holds anything
