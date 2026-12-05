@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Briefing.h"
 #include "Desk.h"
 #include "Doctrine.h"
 #include "Fight.h"
@@ -77,11 +78,15 @@ struct ExpectedItem
   CommonLogic::SimTime due;
   std::wstring text;
   bool overdue = false;
+  CommonLogic::SimTime lastWord; // the last time anything of its order reached the seat, or when it was sent
 };
 
 /// Everything the seat expects to hear of its orders and operations and has not yet heard, by when
 /// it is due, the earliest first (MvpPlan 3.10).
 [[nodiscard]] std::vector<ExpectedItem> ExpectedItems(const SeatFeed& _feed);
+
+/// The Briefing as the seat has it now (Interface.md 5, 13), read as the desk is.
+[[nodiscard]] CommonLogic::Briefing ReadSeatBriefing(const SeatFeed& _feed);
 
 /// The day a moment falls on, counted from the run's first Monday: 0 for Monday, 1 for Tuesday.
 [[nodiscard]] std::int64_t DayOf(CommonLogic::SimTime _time) noexcept;

@@ -41,6 +41,12 @@ struct StripCluster
                                                        std::span<const CommonLogic::TimelineItem> _items, float _widthPixels,
                                                        float _targetPixels);
 
+/// The shape a kind of item is drawn with on the strips and in What's coming's list (Interface.md 7):
+/// an arrow for an arrival or an order under way, a square for a completion, a shield where standing
+/// orders act, a disc for a report due, a triangle for an overdue one, and a diamond for the last
+/// moment to decide or to change.
+[[nodiscard]] NeuronClient::Glyph KindGlyph(const CommonLogic::TimelineItem& _item) noexcept;
+
 /// "no word since 14:00" (the owner's answer 6).
 [[nodiscard]] std::wstring NoWordSinceText(CommonLogic::SimTime _noWordSince, CommonLogic::SimDuration _startSinceMonday);
 
@@ -54,6 +60,11 @@ struct StripCluster
 class TimelineStrip
 {
 public:
+  /// The height a strip of _items from _now for _length needs, so that every order in flight has its
+  /// bar (ADR-018).
+  [[nodiscard]] static float HeightFor(const NeuronClient::Ui& _ui, std::span<const CommonLogic::TimelineItem> _items,
+                                       CommonLogic::SimTime _now, CommonLogic::SimDuration _length);
+
   /// Draws the strip of _items from _now for _length in _area. Returns the item the player chose,
   /// by its index in _items: a tap on a single mark or a bar, or a row of the chooser.
   [[nodiscard]] std::optional<std::size_t> Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, std::string_view _name,
