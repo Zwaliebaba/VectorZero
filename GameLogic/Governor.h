@@ -23,6 +23,11 @@ namespace GameLogic
 
 class Universe;
 
+/// The price of buying off raiders whose base has already been paid _paid times, by any region, in
+/// tenths of a material: the first price, raised by BUY_OFF_PRICE_RISE_PERCENT for each payment
+/// before it (D61).
+[[nodiscard]] std::int64_t BuyOffPriceTenths(std::int32_t _paid) noexcept;
+
 /// A region's governor and its local commanders (MvpPlan 3.11, section 13, S4.4). It raises the
 /// situations its own region's view shows, and nothing the view does not: a contact as its sensors
 /// last reported it, a settlement as the settlement last reported, a convoy bound for it, a store it

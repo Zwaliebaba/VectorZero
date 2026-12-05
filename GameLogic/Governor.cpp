@@ -73,9 +73,9 @@ constexpr std::int64_t BUY_OFF_PRICE_CEILING_TENTHS = std::int64_t{1} << 50;
   return Universe::BuyOffPayee{raider.empire, raider.home};
 }
 
-/// The price of a buy-off to a payee already paid _paid times, wherever paid: the first price,
-/// raised by BUY_OFF_PRICE_RISE_PERCENT for each payment before it (D61).
-[[nodiscard]] std::int64_t BuyOffPriceTenths(std::int32_t _paid) noexcept
+} // namespace
+
+std::int64_t BuyOffPriceTenths(std::int32_t _paid) noexcept
 {
   std::int64_t price = CommonLogic::BUY_OFF_FIRST_PRICE_MATERIALS * TENTHS;
   for (std::int32_t payment = 0; payment < _paid && price < BUY_OFF_PRICE_CEILING_TENTHS; ++payment)
@@ -84,8 +84,6 @@ constexpr std::int64_t BUY_OFF_PRICE_CEILING_TENTHS = std::int64_t{1} << 50;
   }
   return price;
 }
-
-} // namespace
 
 const Situation* Governor::FindOpen(const SituationSubject& _about) const noexcept
 {

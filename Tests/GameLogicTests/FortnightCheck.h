@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <utility>
 #include <variant>
@@ -41,6 +42,13 @@
 // the region's standing answer to the situation becomes the response tried, and goes back to what it
 // was once the situation has been answered. The run then goes on to the horizon under the policy.
 // The response the policy applied needs no branch: its counterfactual is the policy's run.
+//
+// **Buy them off is a habit.** It alone is measured as a standing habit: once it has answered the
+// occurrence it stays the region's standing answer to an assault until the horizon, and so answers
+// the region's later assaults by raiders from the same base, at the price that base has risen to
+// by then. Every other response goes back to the standing answer once it has answered. The cost the
+// owner wants Buy them off to carry, a price that rises with each payment to the same base (D61),
+// exists only when it is paid again, so measured once it would never be seen (ADR-011).
 
 namespace GameLogicTests
 {
@@ -115,6 +123,12 @@ struct Occurrence
   /// does, can differ from the standing answer for another contact in the region.
   std::optional<std::int64_t> appliedBranchHeldTenths;
   std::uint32_t appliedBranchSpills = 0;
+
+  /// In the Buy them off branch, the habit: each buy-off the region paid from the branch's start to
+  /// the horizon, the first included, at its price in tenths, in the order paid. A price is -1 where
+  /// a step's payments were not all to the fortnight's raider base, which the habit is not meant to
+  /// pay; a generated fortnight has one base, so none is expected.
+  std::vector<std::int64_t> habitPricesTenths;
 };
 
 // D57: a point of strength is 20 materials, a unit of propellant 3 (ADR-011).
@@ -337,9 +351,42 @@ inline void TryResponse(const GameLogic::RulersDesk& _start, const CheckLedger& 
   const GameLogic::Governor* governor = desk.universe.GovernorOf(_occurrence.region);
   const GameLogic::Governor* policyGovernor = _policy.GovernorOf(_occurrence.region);
   std::optional<Trial> trial;
+
+  // The habit's payee: the fortnight's raider base, the home of every raider the plan sends. An
+  // assault names no contact, so the base is read from the raiders.
+  const bool habit = _response == CommonLogic::Response::BuyThemOff;
+  std::optional<GameLogic::Universe::BuyOffPayee> payee;
+  const GameLogic::World& world = desk.universe.Truth();
+  for (std::size_t index = 0; habit && !payee.has_value() && index < world.ForceCount(); ++index)
+  {
+    const GameLogic::Force& force = world.ForceAt(CommonLogic::ForceId{static_cast<std::uint16_t>(index)});
+    if (force.empire == GameLogic::RAIDER_EMPIRE && force.home.has_value())
+    {
+      payee = GameLogic::Universe::BuyOffPayee{force.empire, force.home};
+    }
+  }
+  std::int32_t regionPaid = governor->BuyOffs();
+  std::int32_t payeePaid = payee.has_value() ? desk.universe.BuyOffsPaidTo(*payee) : 0;
+  const auto countPayments = [&]
+  {
+    const std::int32_t nowRegion = governor->BuyOffs();
+    const std::int32_t nowPayee = payee.has_value() ? desk.universe.BuyOffsPaidTo(*payee) : 0;
+    for (std::int32_t payment = 0; payment < nowRegion - regionPaid; ++payment)
+    {
+      _occurrence.habitPricesTenths.push_back(
+        nowPayee - payeePaid == nowRegion - regionPaid ? GameLogic::BuyOffPriceTenths(payeePaid + payment) : -1);
+    }
+    regionPaid = nowRegion;
+    payeePaid = nowPayee;
+  };
+
   while (desk.universe.Now() < end)
   {
     StepLedger(desk, end, ledger);
+    if (habit)
+    {
+      countPayments();
+    }
     if (trial.has_value() || desk.universe.Now() < _occurrence.opened)
     {
       continue;
@@ -381,7 +428,8 @@ inline void TryResponse(const GameLogic::RulersDesk& _start, const CheckLedger& 
       }
       trial = Trial::Unanswered;
     }
-    if (trial.has_value() && !desk.universe.SetDoctrine(_occurrence.region, policy))
+    // Buy them off, once it has answered, stays as the habit; anything else goes back.
+    if (trial.has_value() && !(habit && trial == Trial::Measured) && !desk.universe.SetDoctrine(_occurrence.region, policy))
     {
       throw std::logic_error("The doctrine could not be restored.");
     }
