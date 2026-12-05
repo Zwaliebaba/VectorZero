@@ -24,9 +24,10 @@ struct PointerSample
   std::uint64_t timeMilliseconds = 0;
 };
 
-/// Turns pointer readings into tap, long-press and pan (MvpPlan 3.10). It follows one pointer at a
-/// time: a second finger that lands while the first is down is ignored until pinch arrives with the
-/// map (stage 5). It reads no clock of its own: time comes in with the samples and with Tick, so a
+/// Turns pointer readings into tap, long-press, pan and pinch (MvpPlan 3.10). It follows one
+/// pointer, and a second that lands while the first is down: the two make a pinch, which cancels
+/// whatever the first had begun. A third is ignored, and so is a finger left down after a pinch,
+/// until it lifts. It reads no clock of its own: time comes in with the samples and with Tick, so a
 /// recorded sequence gives the same gestures every time it is played back.
 class GestureRecognizer
 {
@@ -73,20 +74,30 @@ private:
     Idle,
     Pressed,
     Panning,
-    LongPressed
+    LongPressed,
+    Pinching,
+    Lingering // one finger of a pinch is still down; it does nothing until it lifts
   };
 
   [[nodiscard]] bool Follows(std::uint32_t _pointerId) const noexcept
   {
     return m_state != State::Idle && _pointerId == m_pointerId;
   }
+  [[nodiscard]] bool FollowsSecond(std::uint32_t _pointerId) const noexcept
+  {
+    return m_state == State::Pinching && _pointerId == m_secondId;
+  }
+  void PinchTo(Point _first, Point _second, std::vector<InputEvent>& _out);
 
   Desc m_desc;
   State m_state = State::Idle;
   std::uint32_t m_pointerId = 0;
   Point m_start;
-  Point m_last;
+  Point m_last;    // Panning: where the last pan event left the pointer
+  Point m_current; // where the first pointer was last seen
   std::uint64_t m_downMilliseconds = 0;
+  std::uint32_t m_secondId = 0;
+  Point m_second; // Pinching: where the second finger is
 };
 
 } // namespace NeuronClient
