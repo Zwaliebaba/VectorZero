@@ -63,6 +63,8 @@ MvpPlan 3.7 and 3.8 give the client four things to do: find the run folder, tell
 - **The reveal of the truth.** Under `--dev`, the client asks the server, through the run host, to write the true state at that moment into the run folder beside `Events.log`. The client draws nothing, and the run no longer counts. The writer is server code, in `GameLogic` or `NeuronServer`, never in `GameApp`.
 - **The developer page on the desk.** The page gets a place on the desk, so that it can be opened by touch as well as with the 9 key.
 
+- **The readings above, as a set.** They are confirmed and decided: the first visit begins on the first focus; losing focus ends a visit only after `VISIT_AWAY_MINUTES` away; an idle visit ends at its last input; closing the client ends the visit; questions superseded by a later visit are recorded unanswered; "Not now" keeps whatever was answered; the delay scale is fixed when the run starts; a run started from the developer controls never counts; jump ahead is 1 hour or 1 day.
+
 ADR-016 records how the screens and the one-process server carry these out.
 
 ## What it forecloses
