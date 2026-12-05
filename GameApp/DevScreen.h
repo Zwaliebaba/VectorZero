@@ -19,11 +19,13 @@ struct DevAction
   std::optional<std::int64_t> speedFactor;
   std::optional<CommonLogic::SimDuration> jump;
   std::optional<NewRunRequest> newRun;
+  bool revealTruth = false; // ask the server to write the truth to the run folder
   bool close = false;
 };
 
-/// The page of developer controls, behind --dev (MvpPlan 3.8): the speed, jump ahead, and a new
-/// run at a chosen delay scale, with or without a raid plan generated from a seed. The seed is
+/// The page of developer controls, behind --dev (MvpPlan 3.8): the speed, jump ahead, a new run at
+/// a chosen delay scale, with a fortnight of raids generated from a seed or the one raid of S4.8's
+/// test scenario, and the reveal of the truth, which the server writes to the run folder. The seed is
 /// stepped with buttons, because there is no text entry anywhere (MvpPlan 3.10).
 class DevScreen
 {

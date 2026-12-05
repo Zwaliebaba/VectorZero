@@ -1,0 +1,37 @@
+#pragma once
+
+#include "PlaceView.h"
+#include "RunLog.h"
+#include "RunMarks.h"
+#include "SimTime.h"
+#include "VisitTracker.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <string_view>
+
+namespace GameApp
+{
+
+/// The file in the run folder each visit's row is added to (MvpPlan 3.8, section 15).
+inline constexpr std::wstring_view VISITS_FILE_NAME = L"Visits.csv";
+
+/// What the client counted during a visit, for its row (section 15).
+struct VisitCounts
+{
+  std::uint32_t entriesShown = 0;
+  std::uint32_t actionsTaken = 0;
+  std::uint32_t reportsLanded = 0; // expected reports that landed since the last visit
+  bool expectedOpenedWithNothingToDecide = false;
+};
+
+/// The row of Visits.csv for _visit: its sim times, what was counted, its two answers, and whether
+/// the run counted and at what delay scale, by _marks as they were when it ended. The visit's
+/// number is left for AppendVisit to give.
+[[nodiscard]] CommonLogic::VisitRecord MakeVisitRecord(const Visit& _visit, const RunMarks& _marks, const VisitCounts& _counts);
+
+/// Adds _record to Visits.csv in _runFolder as the next visit, after the rows already there, and
+/// starts the file with its header when there is none. False when the file cannot be written.
+bool AppendVisit(const std::filesystem::path& _runFolder, CommonLogic::VisitRecord _record);
+
+} // namespace GameApp

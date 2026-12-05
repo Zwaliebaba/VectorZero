@@ -9,13 +9,19 @@
 #include "GraphicsDevice.h"
 #include "LaunchOptions.h"
 #include "Renderer.h"
+#include "RunHost.h"
+#include "RunLog.h"
 #include "RunMarks.h"
 #include "ScreenMetrics.h"
+#include "SeatScreens.h"
+#include "SimTime.h"
+#include "StarSystem.h"
 #include "SwapChain.h"
 #include "TextSystem.h"
 #include "Ui.h"
 #include "VisitQuestionsScreen.h"
 #include "VisitTracker.h"
+#include "VisitsFile.h"
 #include "WallClock.h"
 #include "Window.h"
 #include "Workbench.h"
@@ -32,16 +38,13 @@ namespace GameApp
 /// The client half of VectorZero.exe: the window, the device and the loop that ties them together.
 /// It draws a frame when there is input, when the window changed, or when something on screen moves
 /// on its own, and at no other time (MvpPlan 3.9). It never reaches into GameLogic (ADR-001): what
-/// it learns of the world will come to it as messages.
+/// it learns of the world comes to it through the run host, as the seat's view.
 class Client
 {
 public:
-  /// Starts the new run a developer asked for, in the server. True when it did. Until one is set,
-  /// the developer controls cannot start a run.
-  using RunHost = std::function<bool(const NewRunRequest&)>;
-  /// Receives each visit once its record is complete, with the run's marks as they are then. The
-  /// log that writes Visits.csv is behind it.
-  using VisitLog = std::function<void(const Visit&, const RunMarks&)>;
+  /// Receives each visit's row of Visits.csv once its record is complete. The log that writes the
+  /// file is behind it.
+  using VisitLog = std::function<void(const CommonLogic::VisitRecord&)>;
 
   Client();
 
@@ -75,6 +78,8 @@ private:
   /// Tells the visit tracker when the window gains or loses the player's attention.
   void ObserveAttention();
   void ShowDeveloperControls();
+  /// The seat screens, read from the run host's seat at the client's clock.
+  void ShowSeat();
   /// Hands each visit whose record is complete to the visit log.
   void PassOnVisits();
   /// Wakes the loop in time for the next frame something on screen asked for, or the next moment
@@ -106,6 +111,11 @@ private:
   RunMarks m_marks;
   VisitTracker m_visits;
   VisitQuestionsScreen m_questions;
+  VisitCounts m_counts; // since the last visit was passed on
+  std::optional<CommonLogic::SimTime> m_lastVisitEnd;
+  CommonLogic::StarSystem m_arden; // the client's own map: never the world's (ADR-014)
+  SeatScreens m_seat;
+  bool m_toggleFullScreen = false;
   bool m_attending = false;
   std::optional<std::int64_t> m_frameDueWallMilliseconds;
   RunHost m_runHost;
