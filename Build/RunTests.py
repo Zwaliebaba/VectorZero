@@ -109,19 +109,41 @@ def ShortName(fullyQualifiedName):
   return fullyQualifiedName.replace('::', '.').rsplit('.', 1)[-1]
 
 
+def ShardCommand(vstest, platform, index, batch, tests, folder):
+  dlls = list(dict.fromkeys(dll for dll, _ in tests))
+  testFilter = '|'.join(f'FullyQualifiedName={Escape(name)}' for _, name in tests)
+  return [vstest, *map(str, dlls), f'/Platform:{platform}', f'/Logger:trx;LogFileName=Shard{index}-{batch}.trx',
+          f'/ResultsDirectory:{folder}', f'/TestCaseFilter:{testFilter}']
+
+
+def Batches(vstest, platform, index, tests, folder):
+  """A shard's tests in as few consecutive vstest runs as keep each command line under the limit."""
+  batches = []
+  def Fits(batch, batchTests):
+    return len(subprocess.list2cmdline(ShardCommand(vstest, platform, index, batch, batchTests, folder))) <= COMMAND_LINE_LIMIT
+
+  for test in tests:
+    if batches and Fits(len(batches), batches[-1] + [test]):
+      batches[-1].append(test)
+      continue
+    if not Fits(len(batches) + 1, [test]):
+      raise RuntimeError(f'{test[1]} alone needs a command line longer than {COMMAND_LINE_LIMIT} characters.')
+    batches.append([test])
+  return batches
+
+
 def RunShard(vstest, platform, index, tests):
   folder = RESULTS / f'Shard{index}'
   shutil.rmtree(folder, ignore_errors=True)  # a stale .trx from an earlier run would count as a result of this one
-  dlls = list(dict.fromkeys(dll for dll, _ in tests))
-  testFilter = '|'.join(f'FullyQualifiedName={Escape(name)}' for _, name in tests)
-  command = [vstest, *map(str, dlls), f'/Platform:{platform}', f'/Logger:trx;LogFileName=Shard{index}.trx', f'/ResultsDirectory:{folder}',
-             f'/TestCaseFilter:{testFilter}']
-  length = len(subprocess.list2cmdline(command))
-  if length > COMMAND_LINE_LIMIT:
-    raise RuntimeError(f'Shard {index} needs a {length}-character command line. Raise --jobs or change how RunTests.py shards.')
   started = time.monotonic()
-  run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-  return index, run.returncode, (run.stdout + run.stderr).rstrip(), time.monotonic() - started
+  code = 0
+  outputs = []
+  # A shard whose filter would not fit one command line runs as consecutive batches; Results reads every .trx in its folder.
+  for batch, tests in enumerate(Batches(vstest, platform, index, tests, folder), start=1):
+    run = subprocess.run(ShardCommand(vstest, platform, index, batch, tests, folder), cwd=ROOT, capture_output=True, text=True)
+    code = code or run.returncode
+    outputs.append((run.stdout + run.stderr).rstrip())
+  return index, code, '\n'.join(outputs), time.monotonic() - started
 
 
 def Results(folder):
