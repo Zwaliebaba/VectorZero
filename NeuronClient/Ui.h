@@ -235,6 +235,10 @@ public:
     return *m_draw;
   }
   [[nodiscard]] Size Measure(std::wstring_view _text, const TextStyle& _style, float _maxWidthPixels) const;
+  /// _text on one line no wider than _widthPixels: whole if it fits, otherwise cut at a character and
+  /// ended with "…", and empty if not even "…" fits. What it returns is never wrapped when drawn in a
+  /// rectangle _widthPixels wide.
+  [[nodiscard]] std::wstring FitLine(std::wstring_view _text, const TextStyle& _style, float _widthPixels) const;
 
   // ── Widgets ──────────────────────────────────────────────────────────────────────────────────
   void Panel(const Rect& _area);

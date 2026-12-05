@@ -18,6 +18,7 @@ constexpr double CORNER_MILLIMETERS = 1.2;
 constexpr double ROW_PADDING_MILLIMETERS = 2.0;
 constexpr double PAGE_SWIPE_MILLIMETERS = 8.0; // a pan shorter than this on a list does not turn the page
 constexpr float HEADING_SCALE = 1.35f;
+constexpr float UNWRAPPED_WIDTH_PIXELS = 1.0e7f; // wider than any line, so that a measure does not wrap
 constexpr float FOCUS_RING_PIXELS = 2.0f;
 constexpr float TAB_UNDERLINE_PIXELS = 3.0f;
 constexpr float MARK_PRESSED_RING_PIXELS = 2.0f;
@@ -396,6 +397,45 @@ Size Ui::Measure(std::wstring_view _text, const TextStyle& _style, float _maxWid
     return {0.0f, 0.0f};
   }
   return m_measure(_text, _style, _maxWidthPixels);
+}
+
+std::wstring Ui::FitLine(std::wstring_view _text, const TextStyle& _style, float _widthPixels) const
+{
+  const auto lineWidth = [&](std::wstring_view _line) { return Measure(_line, _style, UNWRAPPED_WIDTH_PIXELS).width; };
+  if (lineWidth(_text) <= _widthPixels)
+  {
+    return std::wstring(_text);
+  }
+  // The longest start of it that fits with "…" after it, found by halving: a longer start is never narrower.
+  const auto shortened = [&](std::size_t _length)
+  {
+    std::wstring_view kept = _text.substr(0, _length);
+    if (!kept.empty() && kept.back() >= 0xD800 && kept.back() <= 0xDBFF) // never half of a surrogate pair
+    {
+      kept.remove_suffix(1);
+    }
+    while (!kept.empty() && (kept.back() == L' ' || kept.back() == L'\u00B7')) // nor a dangling " ·"
+    {
+      kept.remove_suffix(1);
+    }
+    return std::wstring(kept) + L"\u2026";
+  };
+  std::size_t fits = 0;
+  std::size_t tooLong = _text.size();
+  while (tooLong - fits > 1)
+  {
+    const std::size_t middle = fits + (tooLong - fits) / 2;
+    if (lineWidth(shortened(middle)) <= _widthPixels)
+    {
+      fits = middle;
+    }
+    else
+    {
+      tooLong = middle;
+    }
+  }
+  std::wstring line = shortened(fits);
+  return lineWidth(line) <= _widthPixels ? line : std::wstring();
 }
 
 void Ui::Panel(const Rect& _area)

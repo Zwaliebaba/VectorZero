@@ -401,9 +401,12 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   MapResult result;
 
   // The caption line: above the map on the desktop, a sheet at its foot on a tablet or a phone
-  // (Interface.md 8.6).
+  // (Interface.md 8.6). A phone is too narrow for the line, its age chip and two buttons of 9 mm
+  // side by side, so its sheet has two rows: the line, and beneath it the chip and the buttons. It
+  // has both whether or not anything is chosen, so that choosing does not move the map.
   const bool captionOnTop = _ui.Class() == NeuronClient::SizeClass::ThreePanes;
-  const float captionHeight = target + spacing;
+  const bool captionTwoRows = _ui.Class() == NeuronClient::SizeClass::OneColumn;
+  const float captionHeight = (captionTwoRows ? target * 2.0f : target) + spacing;
   const Rect captionRow = captionOnTop ? Rect{_area.left, _area.top, _area.right, _area.top + captionHeight}
                                        : Rect{_area.left, std::max(_area.top, _area.bottom - captionHeight), _area.right, _area.bottom};
   const Rect map = captionOnTop ? Rect{_area.left, captionRow.bottom, _area.right, std::max(captionRow.bottom + 1.0f, _area.bottom)}
@@ -1030,33 +1033,43 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   strong.weight = NeuronClient::FontWeight::Bold;
   // "Details" and "Legend" are quiet buttons at the line's right end.
   const float buttonWidth = std::max(target * 2.0f, _ui.Measure(L"Details", body, captionRow.Width()).width + spacing * 2.0f);
-  const Rect legendButton = {captionRow.right - buttonWidth, captionRow.top + spacing * 0.5f, captionRow.right,
-                             captionRow.top + spacing * 0.5f + target};
+  const float lineTop = captionRow.top + spacing * 0.5f;
+  const float buttonTop = captionTwoRows ? lineTop + target : lineTop;
+  const Rect legendButton = {captionRow.right - buttonWidth, buttonTop, captionRow.right, buttonTop + target};
   const Rect detailsButton = {legendButton.left - spacing - buttonWidth, legendButton.top, legendButton.left - spacing,
                               legendButton.bottom};
   const Item* selected = m_selected.has_value() ? find(*m_selected) : nullptr;
-  float textLeft = captionRow.left + spacing;
-  const float textRight = (selected != nullptr ? detailsButton.left : legendButton.left) - spacing;
-  const float textTop = legendButton.top + (target - _ui.Measure(L"Ag", body, captionRow.Width()).height) * 0.5f;
+  const float textLeft = captionRow.left + spacing;
+  const float textRight =
+    captionTwoRows ? captionRow.right - spacing : (selected != nullptr ? detailsButton.left : legendButton.left) - spacing;
+  const float textTop = lineTop + (target - _ui.Measure(L"Ag", body, captionRow.Width()).height) * 0.5f;
+  const float textBottom = lineTop + target;
   if (selected != nullptr)
   {
     const MapCaption& caption = selected->caption;
-    const NeuronClient::Size nameSize = _ui.Measure(caption.name, strong, textRight - textLeft);
-    draw.Text(caption.name, strong, {textLeft, textTop, textRight, legendButton.bottom}, theme.text);
-    textLeft += std::ceil(nameSize.width) + 1.0f;
-    std::wstring summary = L" · " + caption.summary;
-    float chipWidth = 0.0f;
-    if (!caption.age.empty())
+    // One line, never wrapped (Interface.md 8.4): the name first, then the age chip, then as much
+    // of the summary as fits between them, cut with "…"; Details holds the whole of it. Each piece is
+    // laid out at the width it measures, fitted two pixels short for the rounding, so the chip follows
+    // what is drawn and nothing reaches the buttons. On a phone the chip is on the row beneath.
+    const auto widthOf = [&](const std::wstring& _text, const NeuronClient::TextStyle& _style)
+    { return _text.empty() ? 0.0f : std::ceil(_ui.Measure(_text, _style, textRight - textLeft).width) + 1.0f; };
+    const NeuronClient::Size chip = caption.age.empty() ? NeuronClient::Size{} : _ui.TimeChipSize(caption.age);
+    const bool chipFits = !caption.age.empty() && (captionTwoRows ? chip.width <= detailsButton.left - spacing - textLeft
+                                                                  : chip.width + spacing <= textRight - textLeft);
+    const float chipRight = chipFits && !captionTwoRows ? textRight - chip.width - spacing : textRight;
+    const std::wstring name = _ui.FitLine(caption.name, strong, std::max(0.0f, chipRight - textLeft - 2.0f));
+    float x = textLeft + widthOf(name, strong);
+    draw.Text(name, strong, {textLeft, textTop, x, textBottom}, theme.text);
+    const std::wstring summary = _ui.FitLine(L" · " + caption.summary, body, std::max(0.0f, chipRight - x - 2.0f));
+    if (!summary.empty())
     {
-      chipWidth = _ui.TimeChipSize(caption.age).width + spacing;
+      const float summaryLeft = x;
+      x += widthOf(summary, body);
+      draw.Text(summary, body, {summaryLeft, textTop, x, textBottom}, theme.text);
     }
-    const float summaryRight = std::max(textLeft, textRight - chipWidth);
-    const NeuronClient::Size summarySize = _ui.Measure(summary, body, summaryRight - textLeft);
-    draw.Text(summary, body, {textLeft, textTop, summaryRight, legendButton.bottom}, theme.text);
-    if (!caption.age.empty())
+    if (chipFits)
     {
-      const NeuronClient::Size chip = _ui.TimeChipSize(caption.age);
-      const float chipLeft = std::min(textLeft + std::ceil(summarySize.width) + spacing, textRight - chip.width);
+      const float chipLeft = captionTwoRows ? textLeft : x + spacing;
       const Rect chipRect = {chipLeft, legendButton.top + (target - chip.height) * 0.5f, chipLeft + chip.width,
                              legendButton.top + (target + chip.height) * 0.5f};
       if (_ui.TimeChip(NeuronClient::MakeId("map-age"), chipRect, caption.age))
@@ -1103,7 +1116,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     {
       line += L" · moving with " + Widen(system.GroupAt(*m_camera.Followed()).name);
     }
-    draw.Text(line, body, {textLeft, textTop, textRight, legendButton.bottom}, theme.mutedText);
+    draw.Text(_ui.FitLine(line, body, std::max(0.0f, textRight - textLeft - 2.0f)), body, {textLeft, textTop, textRight, textBottom},
+              theme.mutedText);
   }
   if (_ui.Button(NeuronClient::MakeId("map-legend-button"), legendButton, L"Legend", NeuronClient::Emphasis::Quiet))
   {
