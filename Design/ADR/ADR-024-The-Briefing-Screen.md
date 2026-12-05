@@ -1,4 +1,4 @@
-# ADR-023 — The Briefing screen, the delay bar's layout and the hints file
+# ADR-024 — The Briefing screen, the delay bar's layout and the hints file
 
 Status: accepted, 5 December 2026. Task: MvpPlan S4.14. Design: `Interface.md` 3, 5 and 10, D58.
 

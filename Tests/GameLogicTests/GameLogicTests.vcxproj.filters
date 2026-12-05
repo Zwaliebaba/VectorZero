@@ -50,6 +50,9 @@
     <ClCompile Include="DoctrineTests.cpp">
       <Filter>Doctrine</Filter>
     </ClCompile>
+    <ClCompile Include="DrillTests.cpp">
+      <Filter>Desk</Filter>
+    </ClCompile>
     <ClCompile Include="EventQueueTests.cpp">
       <Filter>Events</Filter>
     </ClCompile>

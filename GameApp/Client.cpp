@@ -373,7 +373,7 @@ std::optional<double> Client::ShowSeat()
   }
   if (result.hintsChanged)
   {
-    // Remembered per player in the run folder, not in Run.sav (Interface.md 10.2, ADR-023).
+    // Remembered per player in the run folder, not in Run.sav (Interface.md 10.2, ADR-024).
     static_cast<void>(WriteSeenHints(m_options.runFolder, m_seat.Hints()));
   }
   if (result.openDeveloper && m_dev.Enabled())

@@ -11,7 +11,7 @@ namespace GameApp
 
 // The first-encounter hints of Interface.md 10.2: each is shown once per player, remembered in the
 // run folder beside the run's logs and not in Run.sav (the owner's decision of 5 December 2026),
-// and "⋯ › Show hints again" resets them. The file is ADR-023's.
+// and "⋯ › Show hints again" resets them. The file is ADR-024's.
 
 enum class Hint : std::uint8_t
 {
