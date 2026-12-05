@@ -2,6 +2,8 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6" and "Universe format 7" below. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+
 ## Context
 
 The MVP plan (3.7) asks for a versioned binary save that holds the whole state, written through a temporary file and a rename, with a loader that refuses a version it does not know and no migration. Stage 1 has a skeleton `Universe`, so this ADR fixes the mechanism and the format of what exists now, and says how what comes later joins it.
@@ -192,23 +194,23 @@ The loader refuses, beyond version 5's list:
 
 An operation step that no longer matches the operation's pending handle is allowed: it changes nothing when it fires.
 
-## Version 7: the run file
+## Run-file frame 1
 
-Written with the client's half of S4.9 (ADR-015). Versions 1 to 6 describe the universe's save: `GameLogic::Universe::Save` writes them, and `Universe::Load` refuses any byte left over. The client's clock anchor and the run's marks are not the universe's. They live in `GameApp`, which may not reach `GameLogic` (ADR-001). So `Run.sav` becomes a frame around the universe's save, written and read by `GameApp::RunFile`. The client carries the universe's bytes without reading them.
+Written with the client's half of S4.9 (ADR-015). It was first numbered "version 7", after the universe's, and began `VZSV` as the universe's save does; it was renumbered and given its own magic number on 5 December 2026, when the universe format moved to 7 too, so that neither can be read as the other. Universe formats 1 to 6 describe the universe's save: `GameLogic::Universe::Save` writes them, and `Universe::Load` refuses any byte left over. The client's clock anchor and the run's marks are not the universe's. They live in `GameApp`, which may not reach `GameLogic` (ADR-001). So `Run.sav` becomes a frame around the universe's save, written and read by `GameApp::RunFile`. The client carries the universe's bytes without reading them.
 
 | Field | Encoding |
 |---|---|
-| Magic number | the four bytes `VZSV` |
-| Version | u32, 7 |
-| The universe | u64 count, then that many bytes: the universe's own save, beginning with its own `VZSV` and its own version, 6 today |
+| Magic number | the four bytes `VZRF` |
+| Run-file frame | u32, 1 |
+| The universe | u64 count, then that many bytes: the universe's own save, beginning with its own `VZSV` and its universe format, 7 today |
 | The clock anchor | i64 wall time in milliseconds since the Unix epoch, i64 the sim time it stands for, i64 the speed in sim milliseconds per wall millisecond |
 | The run's marks | u8 counting, i32 delay scale in hundredths |
 
-**Two versions.** The frame's version, 7, covers the frame and the client's fields. The universe's header inside it keeps its own number, which counts on from 6 when the universe's layout changes. A change to either bumps only its own number. A bare universe's save, as written before this version, starts with version 6 where the frame's version stands, and is refused as an unknown version. The delay scale is saved twice: once in the universe, which uses it, and once in the marks, which say what the run is for the logs. The joining code keeps them the same.
+**Two counters.** The run-file frame, 1, covers the frame and the client's fields. The universe format inside it keeps its own number. A change to either bumps only its own counter. A bare universe's save begins `VZSV` where a run file begins `VZRF`, so each is refused by the other's loader at its first four bytes. The delay scale is saved twice: once in the universe, which uses it, and once in the marks, which say what the run is for the logs. The joining code keeps them the same.
 
 The frame's loader refuses, before the universe's loader sees anything:
 
-- another magic number or version;
+- another magic number or run-file frame;
 - a universe count that the bytes left cannot hold;
 - a speed below 1, or a negative delay scale in the marks;
 - any byte left over.
@@ -227,12 +229,24 @@ A save that fails stays due and is tried again. Writing uses `SaveArchive::Write
 
 - a run file round-trips, and is written again as the same bytes;
 - the layout is the one above;
-- a wrong magic number, version 6, a missing byte, an extra byte, an impossible count, a speed of 0 and a negative scale are each refused;
+- a wrong magic number, another frame, a bare universe's save, a missing byte, an extra byte, an impossible count, a speed of 0 and a negative scale are each refused;
 - a file is written over an earlier one and read back, and a missing file reads as no run.
+
+## Universe format 7: the lone groups
+
+Written with S4.9b (ADR-019). A run with a raiders' base has a group that Arden does not: the base, a group of one body at its centre, on its own orbit (section 14, ADR-014). Universe format 6 saved forces at that body, and the loader, whose system is the build's Arden, refused them. Format 7 opens the world's section with the groups added to Arden:
+
+| Field | Encoding |
+|---|---|
+| Lone groups | u64 count, then each: its name as a string (its body has the same name), f64 orbit radius in metres, f64 period in seconds, f64 phase at the start in radians |
+
+They are written before anything that names a body. A loader adds each, with its body at its centre, to the build's Arden in order, so bodies and groups keep the indices they had in the run that saved them. The loader refuses, beyond format 6's list, a radius or period that is not finite and positive, and a phase that is not finite.
+
+`GameLogicTests` holds it: a hosted run with a base, saved at 30 hours, restored and caught up to three days, saves the same bytes as one that ran straight to three days; and a save cut in half is refused, leaving the run in play as it was.
 
 ## What comes next
 
-Later stages add to the end of the universe's layout, or to the frame, and bump the version of whichever they change.
+Later stages add to the end of the universe's layout, or to the frame, and bump the counter of whichever they change.
 
 The anchor is the client's and lives in `GameApp`, so in the one-process MVP it is saved beside the universe, in the same file.
 

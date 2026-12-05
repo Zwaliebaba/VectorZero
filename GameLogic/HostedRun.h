@@ -84,14 +84,13 @@ public:
   [[nodiscard]] std::optional<CommonLogic::OperationPreview> Preview(const CommonLogic::OrderRequest& _request) const;
   std::optional<std::uint64_t> Submit(const CommonLogic::OrderRequest& _request);
 
-  // ── Saving (MvpPlan 3.7, ADR-006 version 7) ─────────────────────────────────────────────────────
+  // ── Saving (MvpPlan 3.7, ADR-006 run-file frame 1) ─────────────────────────────────────────────────
 
   /// The universe's own save, which Run.sav carries.
   [[nodiscard]] std::vector<std::byte> SaveBytes() const;
 
   /// Replaces the run with the universe _bytes hold, as LoadUniverse reads them. False, and the run
-  /// unchanged, when they are refused. A run with a raiders' base is refused until the save holds
-  /// the base (ADR-014), so today every hosted run is refused and starts again.
+  /// unchanged, when they are refused. The save carries the raiders' base (ADR-006, universe format 7).
   bool Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleHundredths);
 
   // ── The developer's reveal (MvpPlan 3.8, ADR-015) ──────────────────────────────────────────────

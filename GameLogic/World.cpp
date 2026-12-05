@@ -10,10 +10,13 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <numbers>
 #include <optional>
 #include <span>
+#include <string>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -109,6 +112,9 @@ template <typename T>
   }
   return true;
 }
+
+/// A lone group's least size in a save: an empty name's 32-bit length, and its orbit's three doubles.
+constexpr std::size_t LONE_GROUP_BYTES = 4 + 3 * 8;
 
 } // namespace
 
@@ -1794,6 +1800,43 @@ CommonLogic::ResponseBudget World::ResponseBudgetOf(SettlementId _settlement, Co
 
 void World::Serialize(NeuronCore::SaveArchive& _archive)
 {
+  // The groups added to the build's Arden, each a lone body at its centre: the raiders' base
+  // (section 14, AddLoneBody). They are saved before anything that names a body (ADR-006, universe format 7).
+  const std::size_t ardenGroups = CommonLogic::MakeArden().GroupCount();
+  std::uint64_t lone = m_system.GroupCount() - ardenGroups;
+  _archive.Count(lone, LONE_GROUP_BYTES);
+  if (!_archive.IsGood() || (_archive.IsReading() && m_system.GroupCount() != ardenGroups))
+  {
+    _archive.Fail();
+    return;
+  }
+  for (std::uint64_t index = 0; index < lone; ++index)
+  {
+    if (_archive.IsReading())
+    {
+      std::string name;
+      CommonLogic::Orbit orbit;
+      _archive.Value(name);
+      _archive.Value(orbit.radiusMeters);
+      _archive.Value(orbit.periodSeconds);
+      _archive.Value(orbit.phaseAtStartRadians);
+      if (!_archive.IsGood() || !std::isfinite(orbit.radiusMeters) || !std::isfinite(orbit.periodSeconds) ||
+          !std::isfinite(orbit.phaseAtStartRadians) || orbit.radiusMeters <= 0.0 || orbit.periodSeconds <= 0.0)
+      {
+        _archive.Fail();
+        return;
+      }
+      static_cast<void>(AddLoneBody(std::move(name), orbit));
+      continue;
+    }
+    const CommonLogic::GroupId group{static_cast<std::uint16_t>(ardenGroups + index)};
+    CommonLogic::BoundGroup saved = m_system.GroupAt(group);
+    _archive.Value(saved.name);
+    _archive.Value(saved.orbit.radiusMeters);
+    _archive.Value(saved.orbit.periodSeconds);
+    _archive.Value(saved.orbit.phaseAtStartRadians);
+  }
+
   if (!SerializeCount(_archive, m_forces, FORCE_BYTES))
   {
     return;

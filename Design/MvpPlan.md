@@ -629,6 +629,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-014 | Raid plans, the raid generator and the records of the run logs | S4.9 |
 | ADR-015 | The run folder, visits and the developer controls | S4.9 |
 | ADR-016 | The seat screens and the one-process run host | S4.8, S4.9 |
+| ADR-019 | Restoring a run with a base, and filling the run's logs | S4.9b |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 
