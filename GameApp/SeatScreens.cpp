@@ -2,7 +2,8 @@
 
 #include "SeatScreens.h"
 
-#include "Desk.h"
+#include "Briefing.h"
+#include "BriefingText.h"
 #include "SeatReading.h"
 #include "SeatText.h"
 #include "Tuning.h"
@@ -23,16 +24,56 @@ namespace GameApp
 namespace
 {
 
-constexpr std::array<std::wstring_view, 3> TAB_NAMES = {L"Desk", L"Regions", L"Expected"};
-constexpr std::size_t EXPECTED_TAB = 2;
-/// The key that goes to the map and back, after the tabs' 1 to 3.
+constexpr std::size_t BRIEFING_TAB = 0;
+constexpr std::size_t REGIONS_TAB = 1;
+constexpr std::size_t COMING_TAB = 2;
+constexpr std::size_t MAP_TAB = 3; // on a phone only: elsewhere the map is a pane, or follows in sequence
+
+/// The key that goes to the map and back on a tablet, after the tabs' 1 to 3.
 constexpr std::uint8_t MAP_KEY_DIGIT = 4;
 
-[[nodiscard]] bool NothingToDecide(const SeatFeed& _feed)
+constexpr std::array<std::wstring_view, 3> TAB_NAMES = {L"Briefing", L"Regions", L"What's coming"};
+constexpr std::array<NeuronClient::TabDesc, 4> PHONE_TABS = {{{L"Briefing", NeuronClient::Glyph::Lines},
+                                                              {L"Regions", NeuronClient::Glyph::Square},
+                                                              {L"Coming", NeuronClient::Glyph::Clock},
+                                                              {L"Map", NeuronClient::Glyph::Ring}}};
+
+constexpr double DONE_MILLIMETERS = 32.0;
+constexpr double MENU_MILLIMETERS = 60.0;
+constexpr double MAP_BUTTON_MILLIMETERS = 20.0;
+constexpr double NEW_OPERATION_MILLIMETERS = 45.0;
+constexpr double HINT_MILLIMETERS = 70.0;
+
+const NeuronClient::WidgetId MENU_POPOVER = NeuronClient::MakeId("seat-menu-popover");
+const NeuronClient::WidgetId WHERE_POPOVER = NeuronClient::MakeId("seat-where-popover");
+const NeuronClient::WidgetId ABOUT_POPOVER = NeuronClient::MakeId("seat-about-popover");
+const NeuronClient::WidgetId HINT_POPOVER = NeuronClient::MakeId("seat-hint-popover");
+
+/// The sheet "Done for now" shows before the visit's two questions (Interface.md 5.8).
+[[nodiscard]] std::wstring DoneSheet(const CommonLogic::Briefing& _briefing, const SeatFeed& _feed)
 {
-  const CommonLogic::Desk desk = ReadSeatDesk(_feed);
-  return std::ranges::none_of(desk.entries, [](const CommonLogic::DeskEntry& _entry)
-                              { return CommonLogic::GroupOf(_entry) == CommonLogic::DeskGroup::Decide; });
+  if (_briefing.CountOf(CommonLogic::BriefingGroup::NeedsYou) > 0)
+  {
+    return std::format(L"Before you go: {} If you don't, standing orders act.", HeadlineOf(_briefing, _feed, 0).title);
+  }
+  if (_briefing.nextNews.has_value())
+  {
+    return std::format(L"Done for now.\nNext news: {}.\nNothing needs you before then. Standing orders have the rest.",
+                       ClockText(*_briefing.nextNews, _feed.now));
+  }
+  return L"Done for now.\nNothing you set in motion is due to report. Standing orders have the rest.";
+}
+
+/// The light from the seat to each region: "News from Vesper takes 2 min to reach you, from Home 17 min".
+[[nodiscard]] std::wstring LightLine(const SeatFeed& _feed)
+{
+  std::wstring line;
+  for (const CommonLogic::BriefRegion& region : _feed.brief->regions)
+  {
+    line += line.empty() ? std::format(L"News from {} takes {} to reach you", Widen(region.name), LightTo(_feed, region))
+                         : std::format(L", from {} {}", Widen(region.name), LightTo(_feed, region));
+  }
+  return line.empty() ? line : line + L".";
 }
 
 } // namespace
@@ -41,109 +82,125 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
                                     bool _fullScreen)
 {
   SeatScreensResult result;
-  const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   const NeuronClient::Rect bounds = _ui.Bounds().Inflated(-spacing);
-
-  // With three panes the map stands beside the desk and its entry; with fewer it is the last of a
-  // sequence (MvpPlan 3.10).
-  const bool mapBeside = _ui.Class() == NeuronClient::SizeClass::ThreePanes;
+  const NeuronClient::SizeClass sizeClass = _ui.Class();
+  const bool phone = sizeClass == NeuronClient::SizeClass::OneColumn;
+  const bool mapBeside = sizeClass == NeuronClient::SizeClass::ThreePanes;
+  m_hintAnchors = {};
   if (mapBeside)
   {
     m_mapShown = false;
   }
+  if (!phone && m_tab == MAP_TAB)
+  {
+    m_tab = BRIEFING_TAB;
+  }
 
+  // The keys: 1 to 3 choose the tabs, and 4 the map, as a tab on a phone or in sequence on a tablet.
   const std::size_t previousTab = m_tab;
   const std::optional<std::uint8_t> number = _ui.NumberPressed();
   if (!m_composing && number.has_value() && *number >= 1 && static_cast<std::size_t>(*number) <= TAB_NAMES.size())
   {
     m_tab = static_cast<std::size_t>(*number - 1);
     m_mapShown = false;
+    m_glossary = false;
   }
   else if (!m_composing && !mapBeside && number == MAP_KEY_DIGIT)
   {
-    m_mapShown = !m_mapShown;
+    if (phone)
+    {
+      m_tab = m_tab == MAP_TAB ? BRIEFING_TAB : MAP_TAB;
+    }
+    else
+    {
+      m_mapShown = !m_mapShown;
+    }
   }
-  float top = bounds.top;
-  if (_ui.Tabs(NeuronClient::MakeId("seat-tabs"), {bounds.left, top, bounds.right, top + target}, TAB_NAMES, m_tab))
+
+  // The top bar, the same on every tab.
+  const NeuronClient::Rect bar = {bounds.left, bounds.top, bounds.right, bounds.top + target};
+  ShowTopBar(_ui, bar, _feed, _developer, _fullScreen, result);
+  float top = bar.bottom + spacing;
+  if (phone && _feed.Ready())
   {
-    m_mapShown = false;
+    // On a phone the next news goes under the bar, there being no room beside "Done for now".
+    const CommonLogic::Briefing briefing = ReadSeatBriefing(_feed);
+    if (briefing.nextNews.has_value())
+    {
+      top += _ui.Label({bounds.left, top, bounds.right, bounds.bottom},
+                       std::format(L"Next news {}", ClockText(*briefing.nextNews, _feed.now)), _ui.Body(), _ui.Colors().mutedText) +
+             spacing * 0.5f;
+    }
   }
-  top += target + spacing;
+
+  NeuronClient::Rect content = {bounds.left, top, bounds.right, bounds.bottom};
+  if (phone)
+  {
+    // The tabs along the bottom, under the thumb.
+    const float height = _ui.BottomTabsHeight();
+    const NeuronClient::Rect tabs = {_ui.Bounds().left, _ui.Bounds().bottom - height, _ui.Bounds().right, _ui.Bounds().bottom};
+    if (_ui.BottomTabs(NeuronClient::MakeId("seat-tabs"), tabs, PHONE_TABS, m_tab))
+    {
+      m_glossary = false;
+    }
+    content.bottom = tabs.top - spacing;
+    m_mapShown = m_tab == MAP_TAB;
+  }
+  else
+  {
+    // The tabs along the top; on a tablet, the map at their right.
+    const NeuronClient::Rect row = {bounds.left, top, bounds.right, top + target};
+    NeuronClient::Rect tabs = row;
+    if (!mapBeside)
+    {
+      const float width = _ui.Pixels(MAP_BUTTON_MILLIMETERS);
+      tabs.right -= width + spacing;
+      if (_ui.Button(NeuronClient::MakeId("seat-map"), {row.right - width, row.top, row.right, row.bottom}, m_mapShown ? L"Back" : L"Map",
+                     NeuronClient::Emphasis::Quiet))
+      {
+        m_mapShown = !m_mapShown;
+      }
+    }
+    std::size_t tab = std::min(m_tab, TAB_NAMES.size() - 1);
+    if (_ui.Tabs(NeuronClient::MakeId("seat-tabs"), tabs, TAB_NAMES, tab))
+    {
+      m_tab = tab;
+      m_mapShown = false;
+      m_glossary = false;
+    }
+    content.top = row.bottom + spacing;
+  }
+
   if (m_tab != previousTab)
   {
-    m_mapShown = false;
     m_composing = false;
-    if (m_tab == EXPECTED_TAB && _feed.Ready() && NothingToDecide(_feed))
+    if (m_tab == COMING_TAB && _feed.Ready() && ReadSeatBriefing(_feed).CountOf(CommonLogic::BriefingGroup::NeedsYou) == 0)
     {
       result.expectedOpenedWithNothingToDecide = true;
     }
   }
 
-  // The buttons a finger needs, side by side across the page.
-  std::vector<std::wstring_view> buttons = {L"New operation", L"End visit"};
-  if (!mapBeside)
+  if (m_glossary)
   {
-    buttons.push_back(m_mapShown ? L"Back" : L"Map");
+    if (m_glossaryPage.Show(_ui, content))
+    {
+      m_glossary = false;
+    }
+    return result;
   }
-  if (_developer)
-  {
-    buttons.push_back(L"Developer");
-  }
-  buttons.push_back(_fullScreen ? L"Window" : L"Full screen");
-  const float width = (bounds.Width() - spacing * static_cast<float>(buttons.size() - 1)) / static_cast<float>(buttons.size());
-  for (std::size_t index = 0; index < buttons.size(); ++index)
-  {
-    const float left = bounds.left + static_cast<float>(index) * (width + spacing);
-    if (!_ui.Button(NeuronClient::MakeId("seat-bar", index), {left, top, left + width, top + target}, buttons[index]))
-    {
-      continue;
-    }
-    const std::wstring_view pressed = buttons[index];
-    if (pressed == L"New operation" && _feed.brief != nullptr)
-    {
-      m_composer.Open(std::nullopt, std::nullopt, *_feed.brief);
-      m_composing = true;
-      m_mapShown = false;
-    }
-    else if (pressed == L"Map" || pressed == L"Back")
-    {
-      m_mapShown = !m_mapShown;
-    }
-    else if (pressed == L"End visit")
-    {
-      result.endVisit = true;
-    }
-    else if (pressed == L"Developer")
-    {
-      result.openDeveloper = true;
-    }
-    else
-    {
-      result.toggleFullScreen = true;
-    }
-  }
-  top += target + spacing;
-
-  // The seat's clock.
-  const std::wstring clock =
-    std::format(L"{} at the seat{}", DayClockText(_feed.now),
-                _feed.delayScaleHundredths == CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS
-                  ? std::wstring()
-                  : std::format(L" · delay scale {:.2f}", static_cast<double>(_feed.delayScaleHundredths) / 100.0));
-  top += _ui.Label({bounds.left, top, bounds.right, bounds.bottom}, clock, _ui.Body(), theme.mutedText) + spacing;
-
-  NeuronClient::Rect content = {bounds.left, top, bounds.right, bounds.bottom};
   if (m_mapShown)
   {
     result.redrawAfterSimSeconds = m_map.Show(_ui, content, _feed);
+    m_hintAnchors[static_cast<std::size_t>(Hint::MapLegend)] = content;
+    ShowHint(_ui, result);
     return result;
   }
   std::optional<NeuronClient::Rect> mapArea;
   if (mapBeside)
   {
-    const std::vector<NeuronClient::Rect> panes = NeuronClient::Columns(content, NeuronClient::PaneCount(_ui.Class()), spacing * 2.0f);
+    const std::vector<NeuronClient::Rect> panes = NeuronClient::Columns(content, NeuronClient::PaneCount(sizeClass), spacing * 2.0f);
     mapArea = panes.back();
     content.right = panes[panes.size() - 2].right;
   }
@@ -152,8 +209,128 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   if (mapArea.has_value())
   {
     result.redrawAfterSimSeconds = m_map.Show(_ui, *mapArea, _feed);
+    m_hintAnchors[static_cast<std::size_t>(Hint::MapLegend)] = *mapArea;
   }
+  ShowHint(_ui, result);
   return result;
+}
+
+void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const SeatFeed& _feed, bool _developer,
+                             bool _fullScreen, SeatScreensResult& _result)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float spacing = _ui.SpacingPixels();
+  const float target = _ui.TargetPixels();
+  const bool phone = _ui.Class() == NeuronClient::SizeClass::OneColumn;
+  const std::optional<CommonLogic::Briefing> briefing = _feed.Ready() ? std::optional(ReadSeatBriefing(_feed)) : std::nullopt;
+
+  // Right: "⋯", then "Done for now" with the next news beside it from two panes up.
+  const NeuronClient::Rect menu = {_bar.right - target, _bar.top, _bar.right, _bar.bottom};
+  if (_ui.Button(NeuronClient::MakeId("seat-menu"), menu, L"⋯", NeuronClient::Emphasis::Quiet))
+  {
+    _ui.OpenPopover(MENU_POPOVER);
+  }
+  const float doneWidth = std::min(_ui.Pixels(DONE_MILLIMETERS), _bar.Width() * 0.4f);
+  const NeuronClient::Rect done = {menu.left - spacing - doneWidth, _bar.top, menu.left - spacing, _bar.bottom};
+  m_doneButton = done;
+  if (_ui.Button(NeuronClient::MakeId("seat-done"), done, L"Done for now"))
+  {
+    _result.endVisit = true;
+    _result.doneSheet = briefing.has_value() ? DoneSheet(*briefing, _feed) : std::wstring(L"Done for now.");
+  }
+  float right = done.left - spacing;
+  if (!phone && briefing.has_value() && briefing->nextNews.has_value())
+  {
+    const std::wstring next = std::format(L"Next news {}", ClockText(*briefing->nextNews, _feed.now));
+    const NeuronClient::Size size = _ui.Measure(next, _ui.Body(), _bar.Width());
+    right -= size.width;
+    _ui.Label({right, _bar.Center().y - size.height * 0.5f, right + size.width + 1.0f, _bar.bottom}, next, _ui.Body(), theme.mutedText);
+    right -= spacing;
+  }
+  if (_feed.delayScaleHundredths != CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS)
+  {
+    // A comparison arm is marked (MvpPlan 3.2, Interface.md 14).
+    const std::wstring delay = std::format(L"Delay ×{:g}", static_cast<double>(_feed.delayScaleHundredths) / 100.0);
+    const NeuronClient::Size size = _ui.TagSize(delay);
+    right -= size.width;
+    _ui.Tag({right, _bar.top, right + size.width, _bar.bottom}, NeuronClient::Glyph::Clock, delay, theme.needs);
+    right -= spacing;
+  }
+
+  // Left: where and when, which opens the light to each region.
+  if (_feed.Ready())
+  {
+    const std::wstring where = std::format(L"{} · {}", DayClockText(_feed.now), WhereText(_feed));
+    const NeuronClient::Rect whereRect = {_bar.left, _bar.top, std::max(_bar.left + target, right), _bar.bottom};
+    if (_ui.Button(NeuronClient::MakeId("seat-where"), whereRect, L"", NeuronClient::Emphasis::Quiet))
+    {
+      _ui.OpenPopover(WHERE_POPOVER);
+    }
+    NeuronClient::TextStyle bold = _ui.Body();
+    bold.weight = NeuronClient::FontWeight::Bold;
+    const float height = _ui.Measure(where, bold, whereRect.Width()).height;
+    _ui.Label({whereRect.left, whereRect.Center().y - std::min(height, whereRect.Height()) * 0.5f, whereRect.right, whereRect.bottom},
+              where, bold, theme.text);
+    const std::wstring said = std::format(L"You are {}. {}", WhereText(_feed), LightLine(_feed));
+    const float width = std::min(_ui.Pixels(HINT_MILLIMETERS), _ui.Bounds().Width() * 0.8f);
+    _ui.Popover(WHERE_POPOVER, whereRect, {width, _ui.Measure(said, _ui.Body(), width).height},
+                [said](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
+                { _inner.Label(_area, said, _inner.Body(), _inner.Colors().text); });
+  }
+
+  // The menu: what used to stand on the screen as buttons, and what has no other place.
+  std::vector<std::wstring_view> items = {_fullScreen ? L"Window" : L"Full screen", L"Glossary", L"Run the drill again",
+                                          L"Show hints again"};
+  if (_developer)
+  {
+    items.push_back(L"Developer");
+  }
+  items.push_back(L"About this build");
+  const float width = std::min(_ui.Pixels(MENU_MILLIMETERS), _ui.Bounds().Width() * 0.8f);
+  const float height = static_cast<float>(items.size()) * target + static_cast<float>(items.size() - 1) * spacing * 0.25f;
+  _ui.Popover(MENU_POPOVER, menu, {width, height},
+              [&](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
+              {
+                float top = _area.top;
+                for (std::size_t index = 0; index < items.size(); ++index)
+                {
+                  const std::wstring_view item = items[index];
+                  if (_inner.Button(NeuronClient::MakeId("seat-menu-item", index), {_area.left, top, _area.right, top + target}, item,
+                                    NeuronClient::Emphasis::Quiet))
+                  {
+                    _inner.ClosePopover();
+                    if (item == L"Full screen" || item == L"Window")
+                    {
+                      _result.toggleFullScreen = true;
+                    }
+                    else if (item == L"Glossary")
+                    {
+                      m_glossary = true;
+                    }
+                    else if (item == L"Show hints again")
+                    {
+                      m_hints.Reset();
+                      _result.hintsChanged = true;
+                    }
+                    else if (item == L"Developer")
+                    {
+                      _result.openDeveloper = true;
+                    }
+                    else
+                    {
+                      // "Run the drill again" is S4.18's; until then it says so, as "About this build" says what this is.
+                      m_aboutOpen = item == L"About this build";
+                      _inner.OpenPopover(ABOUT_POPOVER);
+                    }
+                  }
+                  top += target + spacing * 0.25f;
+                }
+              });
+  const std::wstring about = m_aboutOpen ? L"Vector:Zero, the MVP's stage 4 build: the seat screens of Interface.md."
+                                         : L"The drill comes in a later build of the MVP (S4.18).";
+  _ui.Popover(ABOUT_POPOVER, menu, {width, _ui.Measure(about, _ui.Body(), width).height},
+              [about](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
+              { _inner.Label(_area, about, _inner.Body(), _inner.Colors().text); });
 }
 
 void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _content, const SeatFeed& _feed, const SeatOrders& _orders,
@@ -175,16 +352,58 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
 
   switch (m_tab)
   {
-  case 0:
+  case BRIEFING_TAB:
   {
-    const DeskResult desk = m_desk.Show(_ui, _content, _feed, _orders);
-    _result.entriesShown += desk.entryOpened ? 1u : 0u;
-    _result.actionsTaken += desk.ordersSent;
+    const BriefingResult briefing = m_briefing.Show(_ui, _content, _feed, _orders);
+    _result.entriesShown += briefing.cardOpened ? 1u : 0u;
+    _result.actionsTaken += briefing.ordersSent;
+    if (briefing.compose && _feed.brief != nullptr)
+    {
+      m_composer.Open(std::nullopt, std::nullopt, *_feed.brief);
+      m_composing = true;
+    }
+    if (briefing.openRegions)
+    {
+      m_tab = REGIONS_TAB;
+    }
+    if (briefing.openGlossary)
+    {
+      m_glossary = true;
+    }
+    if (briefing.showOnMap)
+    {
+      // The map follows the card: a tab on a phone, in sequence on a tablet, beside on the desktop.
+      if (_ui.Class() == NeuronClient::SizeClass::OneColumn)
+      {
+        m_tab = MAP_TAB;
+      }
+      else if (_ui.Class() == NeuronClient::SizeClass::TwoPanes)
+      {
+        m_mapShown = true;
+      }
+    }
+    m_hintAnchors[static_cast<std::size_t>(Hint::OldNews)] = briefing.chipShown;
+    m_hintAnchors[static_cast<std::size_t>(Hint::DelayBar)] = briefing.barShown;
+    m_hintAnchors[static_cast<std::size_t>(Hint::StandingOrders)] = briefing.standingShown;
+    m_hintAnchors[static_cast<std::size_t>(Hint::DoneForNow)] = briefing.quietShown.has_value() ? m_doneButton : std::nullopt;
+    m_hintAnchors[static_cast<std::size_t>(Hint::WhenToFight)] = briefing.wouldNotFight;
     break;
   }
-  case 1:
+  case REGIONS_TAB:
   {
-    const RegionsResult regions = m_regions.Show(_ui, _content, _feed, _orders);
+    // "New operation" is the Regions tab's until its own redesign (Interface.md 6, S4.15) places it.
+    const NeuronClient::Rect button = {_content.left, _content.top,
+                                       std::min(_content.right, _content.left + _ui.Pixels(NEW_OPERATION_MILLIMETERS)),
+                                       _content.top + _ui.TargetPixels()};
+    if (_ui.Button(NeuronClient::MakeId("seat-new-operation"), button, L"New operation") && _feed.brief != nullptr)
+    {
+      m_composer.Open(std::nullopt, std::nullopt, *_feed.brief);
+      m_composing = true;
+      ShowContent(_ui, _content, _feed, _orders, _result);
+      return;
+    }
+    const NeuronClient::Rect below = {_content.left, button.bottom + _ui.SpacingPixels(), _content.right, _content.bottom};
+    const RegionsResult regions = m_regions.Show(_ui, below, _feed, _orders);
     _result.entriesShown += regions.entryOpened ? 1u : 0u;
     _result.actionsTaken += regions.ordersSent;
     if (regions.compose.has_value() && _feed.brief != nullptr)
@@ -198,6 +417,57 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
     m_expected.Show(_ui, _content, _feed);
     break;
   }
+}
+
+void SeatScreens::ShowHint(NeuronClient::Ui& _ui, SeatScreensResult& _result)
+{
+  // The hint on screen goes once it is closed, by "Got it" or a tap elsewhere: seen, it is not shown again.
+  if (m_hintShown.has_value() && !_ui.PopoverOpen(HINT_POPOVER))
+  {
+    m_hints.MarkSeen(*m_hintShown);
+    m_hintShown.reset();
+    _result.hintsChanged = true;
+  }
+  if (!m_hintShown.has_value())
+  {
+    for (std::size_t index = 0; index < HINT_COUNT; ++index)
+    {
+      const Hint hint = static_cast<Hint>(index);
+      if (m_hintAnchors[index].has_value() && !m_hints.Seen(hint) && !_ui.AnyPopoverOpen())
+      {
+        m_hintShown = hint;
+        _ui.OpenPopover(HINT_POPOVER);
+        break;
+      }
+    }
+  }
+  if (!m_hintShown.has_value())
+  {
+    return;
+  }
+  const std::size_t index = static_cast<std::size_t>(*m_hintShown);
+  const NeuronClient::Rect anchor = m_hintAnchors[index].value_or(NeuronClient::Rect{});
+  const float width = std::min(_ui.Pixels(HINT_MILLIMETERS), _ui.Bounds().Width() * 0.8f);
+  NeuronClient::TextStyle bold = _ui.Body();
+  bold.weight = NeuronClient::FontWeight::Bold;
+  const std::wstring title(HintTitle(*m_hintShown));
+  const std::wstring text(HintText(*m_hintShown));
+  const float height =
+    _ui.Measure(title, bold, width).height + _ui.Measure(text, _ui.Body(), width).height + _ui.TargetPixels() + _ui.SpacingPixels();
+  _ui.Popover(HINT_POPOVER, anchor, {width, height},
+              [&](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
+              {
+                float top = _area.top + _inner.Label(_area, title, bold, _inner.Colors().text);
+                top += _inner.Label({_area.left, top, _area.right, _area.bottom}, text, _inner.Body(), _inner.Colors().text) +
+                       _inner.SpacingPixels();
+                if (_inner.Button(NeuronClient::MakeId("seat-hint-done"),
+                                  {_area.left, top, std::min(_area.right, _area.left + _inner.Pixels(MAP_BUTTON_MILLIMETERS)),
+                                   top + _inner.TargetPixels()},
+                                  L"Got it", NeuronClient::Emphasis::Quiet))
+                {
+                  _inner.ClosePopover();
+                }
+              });
 }
 
 } // namespace GameApp

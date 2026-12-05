@@ -61,7 +61,7 @@ constexpr double ROW_WIDTH_MILLIMETERS = 120.0;
 
 } // namespace
 
-void VisitQuestionsScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, VisitTracker& _visits)
+void VisitQuestionsScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, VisitTracker& _visits, std::wstring_view _sheet)
 {
   const std::optional<Visit>& asking = _visits.Asking();
   if (!asking.has_value())
@@ -78,6 +78,10 @@ void VisitQuestionsScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect&
   const float right = std::min(inside.right, inside.left + _ui.Pixels(ROW_WIDTH_MILLIMETERS));
   float top = inside.top;
 
+  if (!_sheet.empty())
+  {
+    top += _ui.Label({left, top, inside.right, inside.bottom}, _sheet, _ui.Body(), theme.text) + spacing * 2.0f;
+  }
   top += _ui.Label({left, top, inside.right, inside.bottom}, L"Your visit has ended", _ui.Heading(), theme.text) + spacing;
   const CommonLogic::SimDuration length = CommonLogic::SimDuration::Milliseconds(visit.end.wallMilliseconds - visit.start.wallMilliseconds);
   top += _ui.Label({left, top, inside.right, inside.bottom}, std::format(L"It lasted {}.", Widen(CommonLogic::FormatDuration(length))),

@@ -119,6 +119,7 @@ private:
   std::optional<CommonLogic::SimTime> m_lastVisitEnd;
   CommonLogic::StarSystem m_arden; // the client's own map: never the world's (ADR-014)
   SeatScreens m_seat;
+  std::wstring m_doneSheet; // what "Done for now" said, shown above the visit's two questions
   bool m_toggleFullScreen = false;
   std::optional<SavePolicy> m_savePolicy; // from the moment the run folder is known
   bool m_askingSeen = false;              // the questions now open were seen opening

@@ -1,16 +1,20 @@
 #pragma once
 
-#include "DeskScreen.h"
+#include "BriefingScreen.h"
 #include "ExpectedScreen.h"
+#include "Glossary.h"
+#include "Hints.h"
 #include "MapScreen.h"
 #include "OrderComposer.h"
 #include "RegionsScreen.h"
 #include "SeatFeed.h"
 #include "Ui.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 
 namespace GameApp
 {
@@ -18,23 +22,21 @@ namespace GameApp
 /// What the seat screens ask of the client after a frame, and what the visit's record counts.
 struct SeatScreensResult
 {
-  bool endVisit = false;      // the desk's "End visit" (the owner's answer of 5 December 2026)
-  bool openDeveloper = false; // the desk's place for the developer page, behind --dev
+  bool endVisit = false;      // "Done for now" (Interface.md 5.8), which ends the visit as "End visit" did
+  std::wstring doneSheet;     // the sheet shown before the visit's two questions
+  bool openDeveloper = false; // "⋯ › Developer", behind --dev
   bool toggleFullScreen = false;
+  bool hintsChanged = false; // a hint was seen, or "Show hints again" was chosen: the run folder's record is due
   std::uint32_t entriesShown = 0;
   std::uint32_t actionsTaken = 0;
   bool expectedOpenedWithNothingToDecide = false;
   std::optional<double> redrawAfterSimSeconds; // the map's: how much sim time may pass before it must be drawn again
 };
 
-/// The four screens of stage 4 (MvpPlan 3.10, S4.8) behind tabs, keys 1 to 3: the desk, the
-/// regions and what is expected, with the order composer in front of them while an operation is
-/// being drafted. Above them, the seat's clock and the buttons a finger needs: a new operation,
-/// "End visit", the developer page under --dev, and full screen (ADR-002).
-///
-/// The map (S5.1) stands where MvpPlan 3.10 puts it. With three panes it is the third, beside the
-/// desk and its entry. With fewer, the screens are a sequence, desk, then entry, then map: "Map"
-/// in the row of buttons, or the 4 key, goes to it, and "Back", the key again or a tab comes back.
+/// The seat's screens (Interface.md 3): the top bar, the tabs and what they open. On a phone the
+/// tabs run along the bottom, Briefing, Regions, Coming and Map; on a tablet three run along the
+/// top and the map follows in sequence; on the desktop the map is the third pane. Over them, the
+/// "⋯" menu, the glossary, the explainers and the first-encounter hints.
 class SeatScreens
 {
 public:
@@ -48,25 +50,49 @@ public:
   {
     return m_composing;
   }
-  /// Whether the map is the screen shown, in the sequence of a narrower screen.
+  /// Whether the map is the screen shown: the Map tab on a phone, or the map in sequence on a tablet.
   [[nodiscard]] bool MapShown() const noexcept
   {
     return m_mapShown;
   }
+  [[nodiscard]] const BriefingScreen& Briefing() const noexcept
+  {
+    return m_briefing;
+  }
+
+  /// The hints the player has seen, as the run folder keeps them (Interface.md 10.2).
+  [[nodiscard]] const SeenHints& Hints() const noexcept
+  {
+    return m_hints;
+  }
+  void SetHints(const SeenHints& _hints) noexcept
+  {
+    m_hints = _hints;
+  }
 
 private:
-  /// The tab's screen, or the composer in front of it, in _content.
+  void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const SeatFeed& _feed, bool _developer, bool _fullScreen,
+                  SeatScreensResult& _result);
   void ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _content, const SeatFeed& _feed, const SeatOrders& _orders,
                    SeatScreensResult& _result);
+  /// The first hint not yet seen whose moment has come, pointed at what it explains.
+  void ShowHint(NeuronClient::Ui& _ui, SeatScreensResult& _result);
 
   std::size_t m_tab = 0;
   bool m_composing = false;
   bool m_mapShown = false;
-  DeskScreen m_desk;
+  bool m_glossary = false;
+  bool m_aboutOpen = false;
+  BriefingScreen m_briefing;
   RegionsScreen m_regions;
   ExpectedScreen m_expected;
   OrderComposer m_composer;
   MapScreen m_map;
+  GlossaryPage m_glossaryPage;
+  SeenHints m_hints;
+  std::optional<Hint> m_hintShown;                                         // the hint on screen, one at a time
+  std::array<std::optional<NeuronClient::Rect>, HINT_COUNT> m_hintAnchors; // where each hint's moment was seen this frame
+  std::optional<NeuronClient::Rect> m_doneButton;
 };
 
 } // namespace GameApp

@@ -112,6 +112,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     }
   }
   m_savePolicy.emplace(WallClock::WallNow());
+  m_seat.SetHints(ReadSeenHints(m_options.runFolder));
 
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
   // give a window of this size.
@@ -203,7 +204,7 @@ bool Client::Redraw()
   if (m_visits.Asking().has_value())
   {
     // The end of a visit asks its two questions before anything else is shown (MvpPlan 3.8).
-    m_questions.Show(m_ui, m_ui.Bounds(), m_visits);
+    m_questions.Show(m_ui, m_ui.Bounds(), m_visits, m_doneSheet);
     PassOnVisits();
   }
   else if (m_dev.Enabled() && m_devOpen)
@@ -368,6 +369,12 @@ std::optional<double> Client::ShowSeat()
   if (result.endVisit)
   {
     m_visits.EndNow(MomentNow());
+    m_doneSheet = result.doneSheet;
+  }
+  if (result.hintsChanged)
+  {
+    // Remembered per player in the run folder, not in Run.sav (Interface.md 10.2, ADR-023).
+    static_cast<void>(WriteSeenHints(m_options.runFolder, m_seat.Hints()));
   }
   if (result.openDeveloper && m_dev.Enabled())
   {
