@@ -12,7 +12,11 @@ The readings below were confirmed by the owner on 5 December 2026: they are deci
 7. contacts named by their id, and a body's light-time from the seat;
 8. the redraw interval.
 
-Where the map stands is MvpPlan 3.10's: beside the desk and the entry, and on a screen narrower than about 180 mm, after them in sequence. It has no tab of its own. The timeline strips of S5.3 run along the bottom of every seat screen and beside the map; the map leaves room for them and does not draw them.
+Where the map stands is MvpPlan 3.10's: beside the desk and the entry, and on a screen narrower than about 180 mm, after them in sequence. It has no tab of its own. As built:
+- With three panes, the map is the third pane, beside the desk and its entry.
+- With two panes, the desk and its entry already fill both, so the map follows them in sequence, as it does on one column.
+- In sequence, "Map" in the row of buttons, or the 4 key, goes to it. "Back", the key again, or a tab comes back.
+- The client wakes for the map when something on it would move half a pixel, divided by the speed factor, and never sooner than the seat screens' floor of 0.1 s. The timeline strips of S5.3 run along the bottom of every seat screen and beside the map; the map leaves room for them and does not draw them.
 
 ## Context
 
