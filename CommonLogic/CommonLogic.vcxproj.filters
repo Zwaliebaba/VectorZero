@@ -66,6 +66,9 @@
     <ClInclude Include="Doctrine.h">
       <Filter>Doctrine</Filter>
     </ClInclude>
+    <ClInclude Include="Drill.h">
+      <Filter>Desk</Filter>
+    </ClInclude>
     <ClInclude Include="Fight.h">
       <Filter>Conflict</Filter>
     </ClInclude>
@@ -160,6 +163,9 @@
     </ClCompile>
     <ClCompile Include="Doctrine.cpp">
       <Filter>Doctrine</Filter>
+    </ClCompile>
+    <ClCompile Include="Drill.cpp">
+      <Filter>Desk</Filter>
     </ClCompile>
     <ClCompile Include="Fight.cpp">
       <Filter>Conflict</Filter>

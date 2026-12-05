@@ -10,10 +10,12 @@
 #include "RunLog.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
+#include "Tuning.h"
 #include "VisitsFile.h"
 #include "WallClock.h"
 
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <utility>
 
@@ -68,6 +70,35 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   };
   host.save = [&run](const std::filesystem::path& _runFolder, const GameApp::ClockAnchor& _anchor, const GameApp::RunMarks& _marks)
   { return GameApp::RunFile{run.SaveBytes(), _anchor, _marks}.WriteTo(GameApp::RunFile::PathIn(_runFolder)); };
+  // The drill (Interface.md 11, ADR-023): a run of its own, the one-raid run, held in memory beside
+  // the real run and never saved, loaded, revealed or logged. The real run is not touched.
+  auto drillRun = std::make_shared<std::unique_ptr<GameLogic::HostedRun>>();
+  host.beginDrill = [drillRun](GameApp::RunHost& _drill)
+  {
+    auto fresh = std::make_unique<GameLogic::HostedRun>();
+    if (!fresh->Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, GameLogic::HostedRun::Raids::OneRaid))
+    {
+      return false;
+    }
+    *drillRun = std::move(fresh);
+    GameLogic::HostedRun& drill = **drillRun;
+    _drill = {};
+    _drill.catchUp = [&drill](CommonLogic::SimTime _now) { drill.CatchUp(_now); };
+    _drill.seat = [&drill]()
+    {
+      GameApp::SeatFeed feed;
+      feed.view = &drill.View();
+      feed.brief = &drill.Brief();
+      feed.location = drill.SeatNow();
+      feed.now = drill.Now();
+      feed.delayScaleHundredths = drill.DelayScaleHundredths();
+      return feed;
+    };
+    _drill.orders.draft = [&drill](const CommonLogic::OrderRequest& _request) { return drill.Draft(_request); };
+    _drill.orders.preview = [&drill](const CommonLogic::OrderRequest& _request) { return drill.Preview(_request); };
+    _drill.orders.submit = [&drill](const CommonLogic::OrderRequest& _request) { return drill.Submit(_request); };
+    return true;
+  };
   client.SetRunHost(std::move(host));
 
   // Visits.csv, in the run folder the client read from its command line (MvpPlan 3.8).

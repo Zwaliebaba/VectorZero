@@ -186,6 +186,7 @@
     <ClInclude Include="DelayBar.h" />
     <ClInclude Include="Desk.h" />
     <ClInclude Include="Doctrine.h" />
+    <ClInclude Include="Drill.h" />
     <ClInclude Include="Fight.h" />
     <ClInclude Include="Flight.h" />
     <ClInclude Include="Ids.h" />
@@ -219,6 +220,7 @@
     <ClCompile Include="DelayBar.cpp" />
     <ClCompile Include="Desk.cpp" />
     <ClCompile Include="Doctrine.cpp" />
+    <ClCompile Include="Drill.cpp" />
     <ClCompile Include="Fight.cpp" />
     <ClCompile Include="Flight.cpp" />
     <ClCompile Include="Ledger.cpp" />

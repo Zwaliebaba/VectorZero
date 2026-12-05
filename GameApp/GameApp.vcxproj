@@ -184,6 +184,7 @@
     <ClInclude Include="DeskScreen.h" />
     <ClInclude Include="DevControls.h" />
     <ClInclude Include="DevScreen.h" />
+    <ClInclude Include="DrillSession.h" />
     <ClInclude Include="FrameStats.h" />
     <ClInclude Include="Framing.h" />
     <ClInclude Include="FramingScreen.h" />
@@ -221,6 +222,7 @@
     <ClCompile Include="DeskScreen.cpp" />
     <ClCompile Include="DevControls.cpp" />
     <ClCompile Include="DevScreen.cpp" />
+    <ClCompile Include="DrillSession.cpp" />
     <ClCompile Include="Framing.cpp" />
     <ClCompile Include="FramingScreen.cpp" />
     <ClCompile Include="InputScreen.cpp" />

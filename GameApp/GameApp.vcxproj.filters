@@ -45,6 +45,9 @@
     <ClInclude Include="DevScreen.h">
       <Filter>Developer</Filter>
     </ClInclude>
+    <ClInclude Include="DrillSession.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
     <ClInclude Include="FrameStats.h">
       <Filter>Client</Filter>
     </ClInclude>
@@ -151,6 +154,9 @@
     </ClCompile>
     <ClCompile Include="DevScreen.cpp">
       <Filter>Developer</Filter>
+    </ClCompile>
+    <ClCompile Include="DrillSession.cpp">
+      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="Framing.cpp">
       <Filter>Map</Filter>
