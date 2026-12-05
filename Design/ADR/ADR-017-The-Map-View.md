@@ -2,6 +2,18 @@
 
 Status: accepted, 5 December 2026. Tasks: MvpPlan S5.1 and S5.2.
 
+The readings below were confirmed by the owner on 5 December 2026: they are decided, not open. They are:
+1. a view narrower than about a tenth of an AU follows the nearest bound group, so the neighbourhood framing now moves with Home;
+2. the zoom: a wheel notch of ×1.5, buttons of ×2, a drag that pans, and a pinch that pans and zooms;
+3. the scale bar's units, down to light-microseconds;
+4. the chooser;
+5. the four looks of a track;
+6. own ships placed along their reported plans, and "presumed";
+7. contacts named by their id, and a body's light-time from the seat;
+8. the redraw interval.
+
+Where the map stands is MvpPlan 3.10's: beside the desk and the entry, and on a screen narrower than about 180 mm, after them in sequence. It has no tab of its own. The timeline strips of S5.3 run along the bottom of every seat screen and beside the map; the map leaves room for them and does not draw them.
+
 ## Context
 
 S5.1 asks for `MapScreen` on the three fixed framings of S2.5: the bodies, the seat, the player's own ships along their plans, and tracks in their four states (MvpPlan 3.5). Its marks have a 9 mm target and a chooser where two overlap. S5.2 asks for free zoom, with pinch and the wheel, from 10⁵ m to 10¹³ m across the screen, and a scale bar in AU and in light-time. Its run is "zooming in from the Pale to Halla is smooth with nothing jittering".
