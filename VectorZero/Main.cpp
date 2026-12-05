@@ -69,7 +69,11 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
     return resumed;
   };
   host.save = [&run](const std::filesystem::path& _runFolder, const GameApp::ClockAnchor& _anchor, const GameApp::RunMarks& _marks)
-  { return GameApp::RunFile{run.SaveBytes(), _anchor, _marks}.WriteTo(GameApp::RunFile::PathIn(_runFolder)); };
+  {
+    // Choices.csv, Events.log and Beliefs.log are brought up to date with every save (ADR-019).
+    const bool logs = run.WriteLogs(_runFolder);
+    return GameApp::RunFile{run.SaveBytes(), _anchor, _marks}.WriteTo(GameApp::RunFile::PathIn(_runFolder)) && logs;
+  };
   // The drill (Interface.md 11, ADR-023): a run of its own, the one-raid run, held in memory beside
   // the real run and never saved, loaded, revealed or logged. The real run is not touched.
   auto drillRun = std::make_shared<std::unique_ptr<GameLogic::HostedRun>>();

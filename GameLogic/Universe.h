@@ -166,6 +166,13 @@ public:
     m_world.SetGuardRule(_rule);
   }
 
+  /// What records the run's logs from inside its events (ADR-019). Not owned and not saved: a
+  /// loaded universe has none until it is given one.
+  void SetRecorder(RunRecorder* _recorder) noexcept
+  {
+    m_world.SetRecorder(_recorder);
+  }
+
   /// Sends a docked force to _to now. The primitive the operations of S4.6 are built on.
   bool Dispatch(CommonLogic::ForceId _force, CommonLogic::BodyId _to, const CommonLogic::FlightProfile& _profile)
   {

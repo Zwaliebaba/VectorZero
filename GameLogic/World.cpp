@@ -2,6 +2,8 @@
 
 #include "World.h"
 
+#include "RunRecorder.h"
+
 #include "Arden.h"
 #include "LightDelay.h"
 #include "SaveArchive.h"
@@ -563,6 +565,10 @@ void World::Send(const CommonLogic::MessagePayload& _payload, Vec2 _fromMeters, 
   if (_queue.Schedule(_now, message.arrival, EventKind::MessageDelivery, _recipient.index, static_cast<std::int64_t>(message.id))
         .has_value())
   {
+    if (m_recorder != nullptr)
+    {
+      m_recorder->MessageSent(message, m_system);
+    }
     m_messages.push_back(message);
   }
 }
@@ -596,6 +602,10 @@ void World::Deliver(PlaceId _place, std::uint64_t _messageId, SimTime _now, std:
   }
 
   place.view.Receive(message, _now);
+  if (place.kind == PlaceKind::Seat && m_recorder != nullptr)
+  {
+    m_recorder->Believed(message, _now, m_system);
+  }
   if (place.kind != PlaceKind::Region)
   {
     return;

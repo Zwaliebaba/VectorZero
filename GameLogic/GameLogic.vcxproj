@@ -186,6 +186,7 @@
     <ClInclude Include="Operation.h" />
     <ClInclude Include="RaidPlan.h" />
     <ClInclude Include="RulersDesk.h" />
+    <ClInclude Include="RunRecorder.h" />
     <ClInclude Include="ScaleLoads.h" />
     <ClInclude Include="Settlement.h" />
     <ClInclude Include="Universe.h" />
@@ -200,6 +201,7 @@
     <ClCompile Include="Operation.cpp" />
     <ClCompile Include="RaidPlan.cpp" />
     <ClCompile Include="RulersDesk.cpp" />
+    <ClCompile Include="RunRecorder.cpp" />
     <ClCompile Include="ScaleLoads.cpp" />
     <ClCompile Include="Universe.cpp" />
     <ClCompile Include="World.cpp" />
