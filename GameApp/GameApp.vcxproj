@@ -196,6 +196,7 @@
     <ClInclude Include="MapMarks.h" />
     <ClInclude Include="MapScreen.h" />
     <ClInclude Include="OrderComposer.h" />
+    <ClInclude Include="PlainWords.h" />
     <ClInclude Include="RegionsScreen.h" />
     <ClInclude Include="RunFile.h" />
     <ClInclude Include="RunHost.h" />
@@ -232,6 +233,7 @@
     <ClCompile Include="MapMarks.cpp" />
     <ClCompile Include="MapScreen.cpp" />
     <ClCompile Include="OrderComposer.cpp" />
+    <ClCompile Include="PlainWords.cpp" />
     <ClCompile Include="RegionsScreen.cpp" />
     <ClCompile Include="RunFile.cpp" />
     <ClCompile Include="RunMarks.cpp" />
