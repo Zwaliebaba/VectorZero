@@ -4,6 +4,7 @@
 #include "Convoy.h"
 #include "Doctrine.h"
 #include "Flight.h"
+#include "FortnightCheck.h"
 #include "Governor.h"
 #include "RulersDesk.h"
 #include "Settlement.h"
@@ -106,7 +107,7 @@ void RunTo(RulersDesk& _desk, SimTime _end, Ledger& _ledger)
   }
 }
 
-/// Reads the stores and the strength at the end of a run into _ledger.
+/// Reads the stores, the cargo still to arrive and the strength at the end of a run into _ledger.
 void Tally(const RulersDesk& _desk, Ledger& _ledger)
 {
   const GameLogic::World& world = _desk.universe.Truth();
@@ -126,6 +127,9 @@ void Tally(const RulersDesk& _desk, Ledger& _ledger)
   {
     _ledger.propellantTenths += _desk.universe.PoolAmountTenths(pool);
   }
+  const CargoAboard aboard = CargoAboardOf(_desk);
+  _ledger.materialsTenths += aboard.materialsTenths;
+  _ledger.propellantTenths += aboard.propellantTenths;
 }
 
 /// What a run lost for good against _base, in tenths of a material (D57).
@@ -287,8 +291,8 @@ void AssertEachIsBestSomewhereAndNoneAlways(const std::array<Response, CommonLog
 }
 
 /// Home's propellant, drawn down at the start to _days of use; with _convoysDue, the convoys of
-/// section 12 sail; with _noRunPossible, Vesper's propellant is at its reserve, so no region can
-/// spare an emergency run. The run without the threat keeps its stock.
+/// section 12 sail; with _noRunPossible, Vesper's and the Pale's propellant are at their reserves,
+/// so no region can spare an emergency run. The run without the threat keeps its stock.
 [[nodiscard]] Setup HomeRunningLow(std::int64_t _days, bool _convoysDue, bool _noRunPossible)
 {
   return [=](RulersDesk& _desk, bool _threat, Ledger&)
@@ -299,11 +303,15 @@ void AssertEachIsBestSomewhereAndNoneAlways(const std::array<Response, CommonLog
     }
     if (_noRunPossible)
     {
-      constexpr std::int64_t VESPER_PROPELLANT_RESERVE_TENTHS = 420;
-      if (!_desk.universe.ScheduleDelivery(_desk.vesperPropellant, SimTime::Start(),
-                                           VESPER_PROPELLANT_RESERVE_TENTHS - _desk.universe.PoolAmountTenths(_desk.vesperPropellant)))
+      // Since cargo in flight is held at the read (ADR-011), a run from the Pale, still on its way,
+      // is no longer a loss, so the Pale is drawn down as well as Vesper.
+      for (const std::uint32_t pool : {_desk.vesperPropellant, _desk.palePropellant})
       {
-        throw std::logic_error("Vesper's propellant could not be drawn down.");
+        if (!_desk.universe.ScheduleDelivery(pool, SimTime::Start(),
+                                             _desk.universe.PoolReserveTenths(pool) - _desk.universe.PoolAmountTenths(pool)))
+        {
+          throw std::logic_error("A region's propellant could not be drawn down.");
+        }
       }
     }
     if (_threat)

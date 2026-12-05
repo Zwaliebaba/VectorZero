@@ -261,7 +261,7 @@ Its table's force for Pale Harbor is 3 since 5 December. It makes 19 runs and ta
 
 **The question.** G1: across a thousand generated fortnights, no response is the best answer in under 10% or over 70% of its situation's occurrences. A response best less often is dominated; one best more often makes the choice a formality.
 
-**Two runs.** Each table gives two figures:
+**Three runs.** The first two are below. The third, the rerun on the owner's decisions of 5 December, is in its own section after them (*The rerun*), and it is the current figure. Each table below gives two figures:
 - **Before** is the run on the rules as they stood before the owner's decisions of 5 December. The tree was stage 4 with the raid generator merged in, at the default to an unknown contact of stand to and a cover the guard could make with its dug-in point.
 - **After** is the run on main at 937b418: the conditional default (shadow if a shadow can go and the guard, counted without its dug-in point, would refuse the contact at the accepted odds; otherwise stand to), a cover only where the guard without its dug-in point strictly outnumbers the contact as counted, a lost track no longer inbound, the governor's act-by reported to the seat (5b0ca45), and D60's near summaries.
 
@@ -377,7 +377,7 @@ The ties that put five defaults over 70% are gone: where a default ties, nothing
 - **A second raid inside the siege clock joins the running siege**, as it does under Hold: intended, and kept (D62).
 - **Layout or thrust is decided after the catalogue's rerun**, on its delay comparison, not on the figures here (`GameDesign.md` open item 18).
 
-The thousand fortnights and the delay scales are run again once the first three are in.
+The thousand fortnights and the delay scales are run again once the first three are in. They were, the same day (*The rerun*, below).
 
 **What changed, and why.**
 - **Cover the approach is on offer half as often where it matters.** It is on offer in 10.9% of answered inbound contacts after, against 16.4% before. It is best in 12.2% of decisive ones, against 25.2%.
@@ -437,7 +437,7 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 - Supply, all at Home: Ration 255, Buy 287, Emergency run 2.
 
 **What it does not measure.**
-- **Each occurrence alone.** A response is tried once, and later situations are answered by the policy. A region that buys raiders off twice pays 20 and then 40, but in a branch the policy never buys again, so the doubling is never charged. Buy them off's share is the share of a first payment. D61 closes this on the rerun.
+- **Each occurrence alone.** A response is tried once, and later situations are answered by the policy. A region that buys raiders off twice pays 20 and then 40, but in a branch the policy never buys again, so the doubling is never charged. Buy them off's share is the share of a first payment. The rerun measures Buy them off as a habit instead (*The rerun*, below).
 - **Standing answers, not orders.** A response stands from the ledger step before the situation opened, as the sweep stands it, so its act-by is the one doctrine would give it.
 - **Cargo aboard a convoy.** Propellant in flight at the horizon is counted as lost (above). The owner decided it is to be held (ADR-011); the rerun counts it.
 - **Ten days.** What a loss does later, beyond ten days, is not counted (D57's own limit).
@@ -447,6 +447,83 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 - It was built with GCC 13 at -O2 in this repository's cloud container and run as four processes on four cores shared with other work. The counterfactual arm took 8,363 s before and 11,476 s after, about 33 to 46 s a fortnight a process: roughly 8 to 13 CPU-hours.
 - **It is not run in CI**, and is not to be: at the factor of about 13 that ADR-011 measured between this build and CI's MSVC Debug, it would take days. It is rerun by hand when doctrine, a value in `Tuning.h`, section 12 or the raid generator changes (ADR-011).
 - **`FortnightCheckTests`** holds its shape in CI instead, on the first eight hours of the fortnight of seed 20261205, each occurrence read twelve hours on. `EachResponseIsTriedFromWhereItsSituationOpened` takes about 0.5 s under GCC at -O1 here, and `TheSameFortnightRaisesTheSameSituationsAtEveryDelayScale` 0.11 s: about 8 s together in CI's Debug build at that factor.
+
+### The rerun, after the owner's decisions
+
+**What changed.** The owner's decisions of 5 December 2026 (above, and ADR-011), all implemented, on the same thousand seeds:
+- **Cargo in flight is held.** At the read, a convoy still to arrive counts its cargo for the store it will land in.
+- **Buy them off's price rises with each payment to the same raider base**, whichever region pays (D61). The rise used is `BUY_OFF_PRICE_RISE_PERCENT` = 100: each payment doubles the price, so 20, 40 and 80 materials. The owner confirmed that value after the rerun.
+- **Buy them off is measured as a habit.** In its branch, once it has answered, it stays the region's standing answer to an assault until the read, and pays each later assault by raiders of the same base at the base's risen price. Every other response is still measured once and goes back to the standing answer. The asymmetry has a reason: the cost the owner wants the response to carry exists only when it is repeated (ADR-011).
+- **A quarter of the fortnights have no convoy due** (`NO_CONVOY_FORTNIGHT_PERCENT` = 25, confirmed by the owner after the rerun). Of the thousand seeds, 254 sail none of section 12's convoys, and the other 746 draw the same plans they drew before.
+- **G1 counts over decisive occurrences**, with ties within a material counting as best for each response in them.
+
+**The occurrences.** 47,521, against 48,393 in the run before. Convoys are threatened less often (3,017 against 4,089), since a quarter of the fortnights have none. Supply alarms rise from 590 to 695, and assaults from 4,948 to 5,113. Four branches did not raise their situation again.
+
+**Check 1 under G1's rule**, best of decisive occurrences, the run before against the rerun:
+
+| Situation | Decisive, before | rerun | Response | Best, before | rerun | G1, rerun | Best alone, rerun |
+|---|---|---|---|---|---|---|---|
+| 1. Inbound | 5,379 | 5,392 | *Stand to* | 25.3% | 25.8% | in | 19.5% |
+| | | | Shadow | **72.2%** | **71.8%** | **over** | 67.9% |
+| | | | Cover the approach | 12.2% | 12.4% | in | 2.6% |
+| 2. Assault | 4,885 | 5,057 | *Hold* | 11.7% | 10.5% | in | 0.7% |
+| | | | Evacuate and scuttle | 19.7% | 17.0% | in | 7.1% |
+| | | | Buy them off | **79.8%** | **82.5%** | **over** | 82.2% |
+| 3. Threatened | 2,551 | 2,677 | *Relieve when the clock starts* | 53.7% | 51.6% | in | 13.6% |
+| | | | Relieve at once | 38.5% | 38.7% | in | 22.5% |
+| | | | Stay | 51.7% | 51.8% | in | 21.9% |
+| 4. Convoy | 814 | 622 | *Press on* | 45.2% | 47.3% | in | 28.0% |
+| | | | Stand off | 27.0% | 30.1% | in | 11.7% |
+| | | | Turn back | 46.3% | 43.1% | in | 39.9% |
+| 5. Supply | 549 | 660 | *Ration* | 47.0% | 28.9% | in | 28.2% |
+| | | | Emergency run | **0.7%** | 30.6% | in | 28.8% |
+| | | | Buy | 53.2% | 42.7% | in | 40.8% |
+
+**G1 still fails, on two responses:**
+- **Buy them off** is best in 82.5% of decisive assaults as a habit. Measured once, as before, it was 79.8%. That figure needs no rerun, because a first payment's price did not change.
+- **Shadow** is best in 71.8% of decisive inbound contacts, 1.8 points over. None of the decisions was about it, and it moved by 0.4 points. The owner accepted it on 5 December 2026 as a known edge, to be revisited after G1's play half (MvpPlan section 15).
+
+**Emergency run is inside the band.** It is best in 30.6% of decisive supply alarms, against 0.7%.
+
+**Buy them off as a habit.** Of 5,046 assaults whose Buy them off branch was measured:
+- 4,095 paid once, 582 paid twice and 369 paid three times. So **951 branches, 18.8%, paid a second time or more**, and 369 a third time. No branch paid a fourth time, and none paid a base other than the fortnight's.
+- Every first payment was 20 materials. Over all 6,366 payments, the median price paid was **20** and the 90th percentile **40**. Over the 1,320 second and third payments, the median was **40** and the 90th percentile **80**.
+- **The rising price does not move check 1.** Of decisive assaults, Buy them off is best in 81.7% of those whose branch paid again (775 of 949) and in 84.0% of those that paid once (3,396 of 4,045). Where it is best alone, Buy them off leads the next best by a median of 97 materials (17 at the 10th percentile, 227 at the 90th), which a second payment of 40 or a third of 80 rarely closes. A habit meets a second raid from the base inside ten days in about one assault in five, so even a much steeper rise would reach only that fifth.
+
+**Supply alarms, by whether convoys were due:**
+
+| Convoys | Fortnights | Alarms | Decisive | Ration best | Emergency run best | Buy best |
+|---|---|---|---|---|---|---|
+| Due | 746 | 441 | 407 | 156 (38.3%) | 81 (19.9%) | 172 (42.3%) |
+| None due | 254 | 254 | 253 | 35 (13.8%) | 121 (47.8%) | 110 (43.5%) |
+
+- **Every fortnight without convoys raised exactly one supply alarm**: Home's propellant, with nothing coming. The emergency run is the best answer to about half of them, as the sweep found it best where no convoy is due.
+- **With convoys due, it is best in a fifth**, where it was best in 4 of 549 before. That follows from the cargo held: a run still in flight at the read no longer reads as its cargo lost. This was not traced alarm by alarm.
+
+**Hold**, of 5,113 answered assaults: best with ties within a material 587 (11.5%); with exact ties 471 (9.2%); ahead of every other response by any amount 74 (1.4%); by more than a material 35 (0.7%).
+- **The cargo cause is gone.** At Tuve on 20261547 and 20261343, and in Vesper Works' second assault on 20262144, Buy them off is now best. Those were three of the six wins traced above, and Vesper Works' convoy to Halla, in flight at the read, was most of Hold's margin.
+- **The siege cause stays, as decided (D62).** Farpoint on 20261997 still goes to Hold, by 22.4 materials. At Tuve on 20262154, Hold ties with the scuttle in the second assault and leads Buy them off by 19.5. Pale Harbor's fortnight, 20261679, now has no convoy due, and its raids are drawn again.
+- **Hold's largest wins now are larger, and were not traced.** They are at Farpoint on 20261921, its second assault (96.7 materials over the next best); at Vesper Works on 20261353 and 20261850, both second assaults (62.1 and 61.4); and at Vesper Works on 20261355 (46.8). Hold wins by more than a material in 35 assaults, against 43 before: fewer wins, some by more.
+
+**What comes next, as the owner decided on 5 December 2026:**
+- **The next catalogue change is D63: the buy-off price follows the loot.** The first price becomes a share of what the raider could sack at that target, so buying off pays part to save the rest, and D61's doubling for each earlier payment to the same base applies on top. The share is set on a rerun of these thousand fortnights. The rising price alone could not do it: a habit meets a second raid from its base in only a fifth of assaults.
+- **The Briefing's comparison must show the price as it is at that moment.** `CommonLogic/AnswerComparison.cpp` shows the catalogue's first price, 20, even where the base has been paid before and the next payment costs 40. That is fixed with D63's implementation.
+- **Hold's largest wins are traced in the same round:** Farpoint on 20261921, and Vesper Works on 20261353 and 20261850.
+
+**Where each response is best alone**, in the rerun, by settlement, or by region for situations 4 and 5:
+- Stand to: Vesper Works 413, Halla 291, Pale Harbor 154, Vesper Cut 87, Brask 74, Tuve 27, Farpoint 8.
+- Shadow: Vesper Works 1,180, Halla 955, Pale Harbor 750, Vesper Cut 419, Farpoint 159, Brask 135, Tuve 63.
+- Cover the approach: Vesper Works 49, Pale Harbor 44, Halla 17, Brask 13, Vesper Cut 11, Farpoint 3, Tuve 1.
+- Hold: Vesper Works 10, Vesper Cut 9, Brask 8, Pale Harbor 4, Farpoint 3, Tuve 1.
+- Evacuate and scuttle: Vesper Works 167, Pale Harbor 66, Vesper Cut 47, Halla 36, Farpoint 31, Brask 9, Tuve 4.
+- Buy them off: Vesper Works 967, Vesper Cut 949, Brask 520, Farpoint 471, Halla 458, Tuve 428, Pale Harbor 362.
+- Relieve when the clock starts: Tuve 256, Brask 81, Vesper Cut 27.
+- Relieve at once: Brask 248, Vesper Cut 214, Farpoint 121, Tuve 19.
+- Stay: Tuve 253, Brask 152, Vesper Cut 96, Farpoint 85.
+- Convoys, all at Home: Press on 174, Stand off 73, Turn back 248.
+- Supply, all at Home: Ration 186, Emergency run 190, Buy 269.
+
+**How it was run.** The same driver and script, on a1e4b8c, with GCC 13 at -O2 on four processes: 631 s for the two policy arms and 6,540 s for the counterfactual arm, about 26 s a fortnight a process. The rerun's summary, and its comparison with the run before, are kept beside this file in `Rules1-Checks/`; the rows are not.
 
 ## Delay scales
 
@@ -538,6 +615,25 @@ Of the decisions that differ, those raised in one arm only, for the desk's ruler
 So the verdict turns on whether the ruler can answer an assault in its hour. The desk says not: it offers no window under six hours.
 
 **Layout or thrust is not decided on these figures.** The owner deferred it to the delay comparison run after the catalogue changes above, which reports the Pale for 100 and 0, 100 and 500, and 500 and 0, for both rulers, with assaults and without (`GameDesign.md` open item 18).
+
+### The rerun at the Pale
+
+The same three arms, on the rerun's fortnights, with the answer book taken from its counterfactuals. Decisions at the Pale that differ, for both rulers, with assaults and without:
+
+| Ruler | Arms | Decisions | Differ | **Share** | Without assaults: decisions | differ | **share** | Before: share | without assaults |
+|---|---|---|---|---|---|---|---|---|---|
+| The desk's | 100 and 0 | 4,667 | 93 | **2.0%** | 3,651 | 93 | **2.5%** | 1.9% | 2.4% |
+| | 100 and 500 | 4,687 | 586 | **12.5%** | 3,671 | 585 | **15.9%** | 12.8% | 16.4% |
+| | 500 and 0 | 4,724 | 612 | **13.0%** | 3,708 | 611 | **16.5%** | 13.3% | 16.9% |
+| Reach | 100 and 0 | 4,670 | 1,002 | **21.5%** | 3,654 | 70 | **1.9%** | 21.2% | 1.8% |
+| | 100 and 500 | 4,740 | 519 | **10.9%** | 3,724 | 518 | **13.9%** | 11.1% | 14.1% |
+| | 500 and 0 | 4,727 | 1,452 | **30.7%** | 3,711 | 520 | **14.0%** | 30.8% | 14.3% |
+
+- **Nothing the owner decided moved the Pale.** Every share is within half a point of the run before.
+- **By situation, between scale 100 and 0:** for the desk's ruler, 9 of 2,975 inbound contacts, none of 1,016 assaults and 84 of 676 threats differ. For the reach ruler, 41 inbound contacts, 932 of 1,016 assaults and 29 threats differ.
+- **The reading is unchanged.** For the desk's ruler the delay is decoration at the Pale between 100 and 0, with assaults or without, and 12.5% to 16.5% of decisions differ against scale 500. For the reach ruler it is not decoration between 100 and 0 (21.5%) only because of the assaults, which an order from Vesper meets inside their hour only with the delay off. Without them, 1.9% differ.
+
+**Layout or thrust stays open** (`GameDesign.md` open item 18, the owner's decision of 5 December 2026). These figures show that neither makes the delay decisive at the desk. The desk's six-hour floor hides the one situation where the delay decides, an assault, so the floor is a candidate alongside layout and thrust. The three are weighed after G1's play half.
 
 **What it does not measure.**
 - **A ruler's answers change nothing downstream.** They are read off each arm's policy run, not sent. A decision's consequences do not change the later occurrences, so the counts are of first-order differences.

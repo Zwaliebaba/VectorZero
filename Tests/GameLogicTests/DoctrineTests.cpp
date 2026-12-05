@@ -7,6 +7,7 @@
 #include "Governor.h"
 #include "Message.h"
 #include "RulersDesk.h"
+#include "SaveArchive.h"
 #include "SimTime.h"
 #include "Situation.h"
 #include "Track.h"
@@ -15,6 +16,7 @@
 #include "Universe.h"
 #include "World.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cmath>
 #include <cstdlib>
@@ -50,6 +52,12 @@ constexpr BodyId HALLA{0};
 constexpr BodyId BRASK{1};
 constexpr BodyId TUVE{2};
 constexpr BodyId VESPER_WORKS{3};
+constexpr BodyId VESPER_CUT{4};
+
+// Where a universe's save keeps its format, and the size of its buy-off tallies (ADR-006).
+constexpr std::size_t FORMAT_OFFSET = 4;
+constexpr std::size_t TALLY_COUNT_BYTES = 8;
+constexpr std::size_t TALLY_BYTES = 1 + 1 + 2 + 4;
 constexpr BodyId ASHFALL{5};
 constexpr BodyId PALE_HARBOR{6};
 constexpr BodyId FARPOINT{7};
@@ -155,6 +163,25 @@ const CommonLogic::FlightProfile ONE_G = {CommonLogic::MILLI_G_PER_G, std::nullo
     }
   }
   throw std::logic_error("No response was applied in time.");
+}
+
+/// What _pool pays for a buy-off to _payee, stepping a second at a time until the payment is
+/// counted, by _limit: the store's drop across that second, which is too short for the works to add
+/// anything.
+[[nodiscard]] std::int64_t PaidFor(GameLogic::Universe& _universe, std::uint32_t _pool, const GameLogic::Universe::BuyOffPayee& _payee,
+                                   SimTime _limit)
+{
+  const std::int32_t paid = _universe.BuyOffsPaidTo(_payee);
+  for (SimTime at = _universe.Now(); at <= _limit; at = at + SimDuration::Seconds(1))
+  {
+    const std::int64_t before = _universe.PoolAmountTenths(_pool);
+    static_cast<void>(_universe.AdvanceTo(at));
+    if (_universe.BuyOffsPaidTo(_payee) != paid)
+    {
+      return before - _universe.PoolAmountTenths(_pool);
+    }
+  }
+  throw std::logic_error("No buy-off was paid in time.");
 }
 
 [[nodiscard]] CommonLogic::Doctrine Standing(Response _response)
@@ -462,6 +489,58 @@ public:
     static_cast<void>(universe.AdvanceTo(ArrivalOf(universe, second) + SimDuration::Hours(2)));
     Assert::AreEqual(materials - 600, universe.PoolAmountTenths(desk.paleMaterials));
     Assert::AreEqual(2, GovernorOf(universe, desk.pale).BuyOffs());
+  }
+
+  // A buy-off's price rises with what the raider base has been paid, by any region (D61): the Pale
+  // pays Ashfall's raiders 20 at Farpoint, so Home pays them 40 at Brask, and pays raiders from Vesper
+  // Cut, a base not yet paid, 20. Each region still counts its own buy-offs, and a save keeps what
+  // each base was paid.
+  TEST_METHOD(BuyOffPriceRisesWithTheBaseWhereverPaid)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    CommonLogic::Doctrine doctrine = Standing(Response::BuyThemOff);
+    doctrine.Stand(Response::Stay);
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, doctrine));
+    Assert::IsTrue(universe.SetDoctrine(desk.home, doctrine));
+    const GameLogic::Universe::BuyOffPayee ashfall{RAIDER_EMPIRE, ASHFALL};
+    const GameLogic::Universe::BuyOffPayee vesperCut{RAIDER_EMPIRE, VESPER_CUT};
+
+    const ForceId first = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
+    Assert::AreEqual(std::int64_t{200}, PaidFor(universe, desk.paleMaterials, ashfall, ArrivalOf(universe, first) + SimDuration::Hours(2)));
+    const ForceId second = RaiderArriving(universe, 3, ASHFALL, BRASK, SimTime::Start() + SimDuration::Days(3));
+    Assert::AreEqual(std::int64_t{400},
+                     PaidFor(universe, desk.homeMaterials, ashfall, ArrivalOf(universe, second) + SimDuration::Hours(2)));
+    const ForceId third = RaiderArriving(universe, 3, VESPER_CUT, BRASK, SimTime::Start() + SimDuration::Days(6));
+    Assert::AreEqual(std::int64_t{200},
+                     PaidFor(universe, desk.homeMaterials, vesperCut, ArrivalOf(universe, third) + SimDuration::Hours(2)));
+    Assert::AreEqual(2, universe.BuyOffsPaidTo(ashfall));
+    Assert::AreEqual(1, universe.BuyOffsPaidTo(vesperCut));
+    Assert::AreEqual(1, GovernorOf(universe, desk.pale).BuyOffs());
+    Assert::AreEqual(2, GovernorOf(universe, desk.home).BuyOffs());
+
+    const NeuronCore::SaveArchive written = universe.Save();
+    auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
+    const std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
+    Assert::IsTrue(loaded.has_value());
+    if (loaded.has_value())
+    {
+      Assert::AreEqual(2, loaded->BuyOffsPaidTo(ashfall));
+      Assert::AreEqual(1, loaded->BuyOffsPaidTo(vesperCut));
+      Assert::AreEqual(universe.StateHash(), loaded->StateHash());
+    }
+
+    // A loader reads its own format only (ADR-006): the same save, cut back to format 8's layout by
+    // taking off the count of two tallies and the tallies, and with the format, the four bytes after
+    // the magic number, set to 8 or to 7, is refused.
+    std::vector<std::byte> bytes = written.Bytes();
+    bytes.resize(bytes.size() - TALLY_COUNT_BYTES - 2 * TALLY_BYTES);
+    for (const std::uint8_t format : {std::uint8_t{8}, std::uint8_t{7}})
+    {
+      bytes[FORMAT_OFFSET] = std::byte{format};
+      auto earlier = NeuronCore::SaveArchive::ForReading(bytes);
+      Assert::IsFalse(GameLogic::Universe::Load(earlier).has_value());
+    }
   }
 
   // A buy-off is an emergency payment, which is what a reserve is for, and may spend it (the owner's

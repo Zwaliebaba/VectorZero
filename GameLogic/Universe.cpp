@@ -24,7 +24,7 @@ constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 // The universe format (ADR-006): the version of the universe's own save, counted apart from the
 // run-file frame around it. A loader refuses any other; there is no migration in the MVP, and a
 // new format starts a new run.
-constexpr std::uint32_t UNIVERSE_FORMAT = 8;
+constexpr std::uint32_t UNIVERSE_FORMAT = 9;
 
 // The smallest a pool can be on disk: amount, rate, since, resource, reserve, base rate, the two
 // flags and the two presence bytes of its predicted events.
@@ -39,6 +39,7 @@ constexpr std::size_t GOVERNOR_BYTES = 2 + 8 + 4 + 1 + 8 + 1 + 8 + 8;
 constexpr std::size_t CONVOY_BYTES = 1 + 2 + 2 + 4 + 4 + 8 + 8 + 4 + 3 * 8 + 1 + 3 + 1 + 1;
 constexpr std::size_t ROUTE_BYTES = CONVOY_BYTES + 8 + 8;
 constexpr std::size_t PORT_BYTES = 2;
+constexpr std::size_t BUY_OFF_TALLY_BYTES = 1 + 1 + 2 + 4;
 
 // An operation: its order, its index, its seat and commander, its plan (aim, target, thrust, end,
 // date, the presence of its odds, convoy), the presence of its force, its origin, its phase, the two
@@ -390,6 +391,23 @@ bool Universe::IsTraderPort(CommonLogic::BodyId _body) const noexcept
   return std::ranges::binary_search(m_traderPorts, _body);
 }
 
+std::int32_t Universe::BuyOffsPaidTo(const BuyOffPayee& _payee) const noexcept
+{
+  const auto tally = std::ranges::find(m_buyOffTallies, _payee, &BuyOffTally::payee);
+  return tally == m_buyOffTallies.end() ? 0 : tally->payments;
+}
+
+void Universe::CountBuyOff(const BuyOffPayee& _payee)
+{
+  const auto tally = std::ranges::find(m_buyOffTallies, _payee, &BuyOffTally::payee);
+  if (tally == m_buyOffTallies.end())
+  {
+    m_buyOffTallies.push_back(BuyOffTally{_payee, 1});
+    return;
+  }
+  ++tally->payments;
+}
+
 void Universe::Deliver(std::uint32_t _pool, std::int64_t _amountTenths)
 {
   m_pools.at(_pool).pool.Add(m_now, _amountTenths);
@@ -523,7 +541,40 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   {
     _archive.Value(port.index);
   }
-  static_cast<void>(SerializeItems(_archive, m_operations, OPERATION_BYTES));
+  if (!SerializeItems(_archive, m_operations, OPERATION_BYTES))
+  {
+    return;
+  }
+
+  // Universe format 9: the buy-offs paid to each payee (D61, ADR-006).
+  std::uint64_t tallies = m_buyOffTallies.size();
+  _archive.Count(tallies, BUY_OFF_TALLY_BYTES);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood())
+    {
+      return;
+    }
+    m_buyOffTallies.assign(static_cast<std::size_t>(tallies), BuyOffTally{});
+  }
+  for (BuyOffTally& tally : m_buyOffTallies)
+  {
+    _archive.Value(tally.payee.empire.index);
+    bool hasBase = tally.payee.base.has_value();
+    _archive.Value(hasBase);
+    std::uint16_t base = tally.payee.base.value_or(CommonLogic::BodyId{}).index;
+    _archive.Value(base);
+    _archive.Value(tally.payments);
+    if (_archive.IsReading())
+    {
+      tally.payee.base = hasBase ? std::optional<CommonLogic::BodyId>{CommonLogic::BodyId{base}} : std::nullopt;
+      if (tally.payments < 1)
+      {
+        _archive.Fail();
+        return;
+      }
+    }
+  }
 }
 
 bool Universe::IsConsistent() const

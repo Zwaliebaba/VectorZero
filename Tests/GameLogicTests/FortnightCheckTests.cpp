@@ -88,11 +88,13 @@ public:
     Assert::AreEqual(std::size_t{2}, reproduced);
 
     // Raiders besiege Vesper Works six hours in. Holding and scuttling lose the same before the clock
-    // runs out; buying them off pays 20 materials and loses more than a material over both.
+    // runs out; buying them off pays 20 materials, the first price to the raiders' base, and loses
+    // more than a material over both. Its habit meets no second raid before the horizon.
     const Occurrence& assault = Find(occurrences, SituationKind::SettlementUnderAssault, VESPER_WORKS);
     Assert::IsTrue(assault.applied == Response::Hold);
     Assert::IsTrue(std::ranges::all_of(assault.trials, [](Trial _trial) { return _trial == Trial::Measured; }));
     Assert::IsTrue(BestAnswers(assault) == std::array<bool, 3>{true, true, false});
+    Assert::IsTrue(assault.habitPricesTenths == std::vector<std::int64_t>{200});
 
     // The contact inbound to Vesper Works outnumbers its guard, which doctrine therefore sends out to
     // shadow it and not to cover the approach. Shadowing holds more than a material over standing to,

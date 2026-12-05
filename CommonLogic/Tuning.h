@@ -135,8 +135,12 @@ inline constexpr std::int64_t SHADOW_AWAY_FACTOR = 4;
 /// Evacuate and scuttle is carried out this long before the clock runs out.
 inline constexpr std::int64_t SCUTTLE_WINDOW_HOURS = 6;
 
-/// Buy them off: the first price in a region, in materials; each price after is double the last.
+/// Buy them off: the first price paid to a raider base, in materials, whichever region pays (D61).
 inline constexpr std::int64_t BUY_OFF_FIRST_PRICE_MATERIALS = 20;
+
+/// How much each earlier payment to the same raider base raises the price, in percent of the price
+/// before it: 100 doubles it, so 20, 40, 80. Confirmed by the owner, 5 December 2026 (D61).
+inline constexpr std::int64_t BUY_OFF_PRICE_RISE_PERCENT = 100;
 
 /// Ration: every share of the region, made or used, in percent.
 inline constexpr std::int64_t RATION_PERCENT = 50;
@@ -226,6 +230,11 @@ inline constexpr std::int32_t RAIDER_BASE_GUARD_MOST_POINTS = 4;
 /// slot of this many days, at a moment drawn evenly through it.
 inline constexpr std::int64_t RAID_PLAN_DAYS = 14;
 inline constexpr std::int64_t RAID_SLOT_DAYS = 2;
+
+/// The share of generated fortnights, in percent, in which none of section 12's convoys is due, so
+/// that a supply alarm can meet a region with no delivery coming (the owner's decision of 5 December
+/// 2026, ADR-011).
+inline constexpr std::int64_t NO_CONVOY_FORTNIGHT_PERCENT = 25;
 
 /// A generated raid's strength is drawn evenly from these: the strengths section 13's sweep runs.
 inline constexpr std::int32_t RAID_FEWEST_POINTS = 1;

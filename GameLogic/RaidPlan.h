@@ -65,6 +65,15 @@ struct RaiderForces
 /// The generator's own stream of the run's seed, apart from the stream the run's dice use.
 inline constexpr std::uint64_t RAID_PLAN_STREAM = 14;
 
+/// The stream of the run's seed that says whether its convoys are due, apart from the plan's own,
+/// so that a fortnight with its convoys draws the plan it drew before the draw existed.
+inline constexpr std::uint64_t CONVOY_DRAW_STREAM = 15;
+
+/// Whether section 12's convoys are due in the fortnight generated from _seed: false in
+/// NO_CONVOY_FORTNIGHT_PERCENT of seeds (the owner's decision of 5 December 2026, ADR-011). It is
+/// drawn before the plan, which reads the convoys already sailed.
+[[nodiscard]] bool ConvoysDue(std::uint64_t _seed);
+
 /// A plan of RAID_PLAN_DAYS for the Ruler's Desk, drawn from _seed alone by the run's PCG32
 /// (section 14, S4.9). One raid arrives in each slot of RAID_SLOT_DAYS. It reads _desk for its
 /// geography, the player's settlements, which are the targets, and the convoys and routes already
