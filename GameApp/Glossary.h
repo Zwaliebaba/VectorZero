@@ -19,10 +19,10 @@ struct GlossaryEntry
 };
 
 /// Every entry, alphabetical by the in-game name (10.3).
-[[nodiscard]] std::span<const GlossaryEntry> GlossaryEntries() noexcept;
+[[nodiscard]] std::span<const GlossaryEntry> GlossaryEntries();
 
 /// The entry for _name, matched without regard to case; nothing when there is none.
-[[nodiscard]] const GlossaryEntry* FindTerm(std::wstring_view _name) noexcept;
+[[nodiscard]] const GlossaryEntry* FindTerm(std::wstring_view _name);
 
 /// A quiet "?" at _visual that opens the explainer of _term in a popover (10.1): the name in bold,
 /// its explainer, "In the design: …" in muted text, and "Glossary ›". True in the frame "Glossary ›"

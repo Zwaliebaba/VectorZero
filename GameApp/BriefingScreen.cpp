@@ -184,7 +184,7 @@ struct LightAge
       height += HeightOf(_ui, line, body, _width) + spacing * 0.5f;
       lines.push_back(std::move(line));
     }
-    return {height, [&_ui, lines, spacing, body, theme](const Rect& _rect)
+    return {height, [&_ui, lines = lines, spacing, body, theme](const Rect& _rect)
             {
               float top = _rect.top;
               for (const std::wstring& line : lines)
@@ -204,7 +204,7 @@ struct LightAge
     }
     height += rowHeight + spacing * 0.5f;
   }
-  return {height, [&_ui, _rows, spacing, body, theme](const Rect& _rect)
+  return {height, [&_ui, rows = _rows, spacing, body, theme](const Rect& _rect)
           {
             std::array<float, LEDGER_COLUMN_SHARES.size() + 1> edges{};
             edges[0] = _rect.left;
@@ -223,7 +223,7 @@ struct LightAge
                                                               headers[column], heading, theme.mutedText));
             }
             top += headerHeight + spacing * 0.5f;
-            for (const LedgerRowText& row : _rows)
+            for (const LedgerRowText& row : rows)
             {
               float rowHeight = 0.0f;
               const std::array<const std::wstring*, 4> cells = {&row.there, &row.here, &row.what, &row.mark};
@@ -470,7 +470,7 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
   // The aims, said once: folded to a line, opening to the whole.
   const std::wstring aims(m_aimsOpen ? AIMS_TEXT : AIMS_LINE);
   const float aimsHeight = HeightOf(_ui, aims, _ui.Body(), inner) + padding * 2.0f;
-  blocks.push_back({aimsHeight, [this, &_ui, aims, padding, theme](const Rect& _rect)
+  blocks.push_back({aimsHeight, [this, &_ui, aims = aims, padding, theme](const Rect& _rect)
                     {
                       _ui.Panel(_rect);
                       if (_ui.Button(NeuronClient::MakeId("briefing-aims"), _rect, L"", Emphasis::Quiet))
@@ -546,7 +546,8 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
                          (text.body.empty() ? 0.0f : spacing * 0.25f + HeightOf(_ui, text.body, _ui.Body(), inner));
     const bool selected = m_open == key;
     blocks.push_back(
-      {height, [this, &_ui, &_result, &card, text, key, index, padding, chipWidth, line, selected, kept, spacing, theme](const Rect& _rect)
+      {height,
+       [this, &_ui, &_result, &card, text = text, key, index, padding, chipWidth, line, selected, kept, spacing, theme](const Rect& _rect)
        {
          _ui.Draw().FillRect(_rect, selected ? theme.raised : theme.panel, _ui.Pixels(1.2));
          if (selected)
@@ -654,7 +655,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
   const Glyph tagGlyph = TagGlyph(_card, text);
   const float chipWidth = text.chip.empty() ? 0.0f : _ui.Measure(text.chip, Bold(_ui), width).width + _ui.Body().emPixels;
   blocks.push_back({line + spacing * 0.25f + HeightOf(_ui, text.title, _ui.Heading(), width),
-                    [&_ui, text, tagColor, tagGlyph, chipWidth, line, spacing, theme](const Rect& _rect)
+                    [&_ui, text = text, tagColor, tagGlyph, chipWidth, line, spacing, theme](const Rect& _rect)
                     {
                       _ui.Tag({_rect.left, _rect.top, _rect.right - chipWidth, _rect.top + line}, tagGlyph, text.tag, tagColor);
                       if (chipWidth > 0.0f)
@@ -733,7 +734,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
         const std::wstring here = WhereText(_feed);
         const bool keyed = _ui.Class() == NeuronClient::SizeClass::OneColumn;
         blocks.push_back({DelayBarView::Height(_ui, width, bar, {there, here}, keyed),
-                          [this, &_ui, bar, there, here, keyed](const Rect& _rect)
+                          [this, &_ui, bar = bar, there = there, here = here, keyed](const Rect& _rect)
                           { static_cast<void>(m_bar.Show(_ui, NeuronClient::MakeId("briefing-bar"), _rect, bar, {there, here}, keyed)); }});
       }
       blocks.push_back({target, [this, &_ui, &_result](const Rect& _rect)
@@ -821,7 +822,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
     const std::wstring said =
       std::format(L"Seen there at {}. Heard here at {}. News from {} takes {} to reach you.", ClockText(age->seen, _feed.now),
                   ClockText(age->heard, _feed.now), regionName, DurationText(age->light));
-    blocks.push_back({size.height, [&_ui, &_result, chip, said, size](const Rect& _rect)
+    blocks.push_back({size.height, [&_ui, &_result, chip = chip, said = said, size](const Rect& _rect)
                       {
                         const Rect visual = {_rect.left, _rect.top, _rect.left + size.width, _rect.bottom};
                         const NeuronClient::WidgetId popover = NeuronClient::MakeId("briefing-age-popover");
@@ -831,7 +832,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
                         }
                         const float popoverWidth = std::min(_ui.Pixels(LINK_MILLIMETERS), _ui.Bounds().Width() * 0.8f);
                         _ui.Popover(popover, visual, {popoverWidth, _ui.Measure(said, _ui.Body(), popoverWidth).height},
-                                    [said](NeuronClient::Ui& _inner, const Rect& _inside)
+                                    [said = said](NeuronClient::Ui& _inner, const Rect& _inside)
                                     { _inner.Label(_inside, said, _inner.Body(), _inner.Colors().text); });
                         _result.chipShown = visual;
                       }});
@@ -863,7 +864,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
   {
     const std::wstring link = needs ? L"What you have there ›" : L"Why is this yours to change? ›";
     blocks.push_back(
-      {target, [this, &_ui, link](const Rect& _rect)
+      {target, [this, &_ui, link = link](const Rect& _rect)
        {
          if (_ui.Button(NeuronClient::MakeId("briefing-why"),
                         {_rect.left, _rect.top, std::min(_rect.right, _rect.left + _ui.Pixels(LINK_MILLIMETERS)), _rect.bottom}, link,
@@ -952,7 +953,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
   {
     const float bar = _ui.Pixels(1.0);
     const float textHeight = HeightOf(_ui, nothing, _ui.Body(), width - bar * 3.0f);
-    blocks.push_back({textHeight, [&_ui, nothing, bar, theme](const Rect& _rect)
+    blocks.push_back({textHeight, [&_ui, nothing = nothing, bar = bar, theme](const Rect& _rect)
                       {
                         _ui.Draw().FillRect({_rect.left, _rect.top, _rect.left + bar, _rect.bottom}, theme.standing);
                         _ui.Label({_rect.left + bar * 3.0f, _rect.top, _rect.right, _rect.bottom}, nothing, _ui.Body(), theme.text);
@@ -965,7 +966,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
     const CommonLogic::DelayBar bar = CommonLogic::DelayBarModel(*ledger, _feed.now, _card.decideBy, !needs);
     const std::wstring here = WhereText(_feed);
     blocks.push_back({DelayBarView::Height(_ui, width, bar, {place, here}, phone),
-                      [this, &_ui, &_result, bar, place, here, phone](const Rect& _rect)
+                      [this, &_ui, &_result, bar = bar, place = place, here = here, phone](const Rect& _rect)
                       {
                         static_cast<void>(m_bar.Show(_ui, NeuronClient::MakeId("briefing-bar"), _rect, bar, {place, here}, phone));
                         _result.barShown = _rect;
@@ -976,7 +977,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
   if (needs)
   {
     const std::wstring label = std::format(L"Also make this {}'s standing order", regionName);
-    blocks.push_back({target, [this, &_ui, label](const Rect& _rect)
+    blocks.push_back({target, [this, &_ui, label = label](const Rect& _rect)
                       {
                         static_cast<void>(_ui.Toggle(NeuronClient::MakeId("briefing-make-standing"), _rect, label, m_makeStanding,
                                                      NeuronClient::ToggleLook::Switch));
@@ -1167,7 +1168,7 @@ void BriefingScreen::ShowComparison(NeuronClient::Ui& _ui, const Rect& _area, co
                             inputs.enemyLowPoints.has_value() && inputs.enemyHighPoints.has_value()
                               ? std::format(L"{} to {}", *inputs.enemyLowPoints, *inputs.enemyHighPoints)
                               : std::wstring(L"a strength not seen"));
-        rows += std::format(L", your limit {}", LimitName(inputs.limit));
+        rows += std::format(L", your limit {}", FightLimitPhrase(inputs.limit));
         if (answer.wouldFight.has_value())
         {
           rows += *answer.wouldFight ? L": would fight" : L": would refuse";

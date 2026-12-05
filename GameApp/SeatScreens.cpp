@@ -274,7 +274,7 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
     const std::wstring said = std::format(L"You are {}. {}", WhereText(_feed), LightLine(_feed));
     const float width = std::min(_ui.Pixels(HINT_MILLIMETERS), _ui.Bounds().Width() * 0.8f);
     _ui.Popover(WHERE_POPOVER, whereRect, {width, _ui.Measure(said, _ui.Body(), width).height},
-                [said](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
+                [said = said](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
                 { _inner.Label(_area, said, _inner.Body(), _inner.Colors().text); });
   }
 
@@ -329,7 +329,7 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
   const std::wstring about = m_aboutOpen ? L"Vector:Zero, the MVP's stage 4 build: the seat screens of Interface.md."
                                          : L"The drill comes in a later build of the MVP (S4.18).";
   _ui.Popover(ABOUT_POPOVER, menu, {width, _ui.Measure(about, _ui.Body(), width).height},
-              [about](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
+              [about = about](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
               { _inner.Label(_area, about, _inner.Body(), _inner.Colors().text); });
 }
 
@@ -406,7 +406,7 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
     const RegionsResult regions = m_regions.Show(_ui, below, _feed, _orders);
     _result.entriesShown += regions.entryOpened ? 1u : 0u;
     _result.actionsTaken += regions.ordersSent;
-    if (regions.compose.has_value() && _feed.brief != nullptr)
+    if ((regions.compose.has_value() || regions.newOperation) && _feed.brief != nullptr)
     {
       m_composer.Open(regions.compose, std::nullopt, *_feed.brief);
       m_composing = true;

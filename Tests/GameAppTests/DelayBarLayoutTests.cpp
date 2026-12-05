@@ -121,6 +121,7 @@ void AssertLaidOut(const GameApp::DelayBarLayout& _layout, const std::wstring& _
 {
   Assert::IsTrue(_layout.unplaced.empty(), (_what + L": a label had no room").c_str());
   std::vector<Rect> placed;
+  placed.reserve(_layout.labels.size() + _layout.ticks.size());
   for (const GameApp::DelayBarLabel& label : _layout.labels)
   {
     placed.push_back(label.rect);
@@ -163,14 +164,16 @@ public:
                                                                               {L"drill step 4", DrillStepFour()}};
     for (const auto& [name, bar] : bars)
     {
-      for (float width = 50.0f; width < 90.0f; width += 2.5f)
+      for (int step = 0; step < 16; ++step)
       {
+        const float width = 50.0f + 2.5f * static_cast<float>(step); // 50 mm to 87.5 mm
         const GameApp::DelayBarLayout layout = LayOut(bar, width, true);
         AssertLaidOut(layout, name + L", keyed at " + std::to_wstring(width) + L" mm");
         Assert::AreEqual(std::size_t{5}, layout.key.size());
       }
-      for (float width = 80.0f; width <= 220.0f; width += 2.5f)
+      for (int step = 0; step <= 56; ++step)
       {
+        const float width = 80.0f + 2.5f * static_cast<float>(step); // 80 mm to 220 mm
         const GameApp::DelayBarLayout layout = LayOut(bar, width, false);
         AssertLaidOut(layout, name + L" at " + std::to_wstring(width) + L" mm");
         // From the widths two panes and three give a card, the labels sit beside their marks.
@@ -184,6 +187,7 @@ public:
   {
     const GameApp::DelayBarLayout layout = LayOut(OwnersMoment(), 130.0f, false);
     std::vector<std::wstring> texts;
+    texts.reserve(layout.labels.size());
     for (const GameApp::DelayBarLabel& label : layout.labels)
     {
       texts.push_back(label.text);
@@ -203,6 +207,7 @@ public:
   {
     const GameApp::DelayBarLayout layout = LayOut(OwnersMoment(), 65.0f, true);
     std::vector<std::wstring> key;
+    key.reserve(layout.key.size());
     for (const GameApp::DelayBarKeyLine& line : layout.key)
     {
       key.push_back(line.text);

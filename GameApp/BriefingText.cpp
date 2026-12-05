@@ -22,73 +22,6 @@ namespace
 
 using CommonLogic::Response;
 
-/// The words of an answer (Interface.md 5.9 and 5.10).
-struct AnswerWords
-{
-  std::wstring_view name;
-  std::wstring_view line;
-  std::wstring_view does; // {0} the place, {1} the region
-  std::wstring_view risk;
-  std::wstring_view verb;
-};
-
-[[nodiscard]] const AnswerWords& WordsOf(Response _response) noexcept
-{
-  static const AnswerWords WORDS[] = {
-    // The words of 5.4's worked example, the owner's phone fix, where 5.9's table is longer.
-    {L"Raise the alert", L"Ships stay in port; the guard stays home.",
-     L"Ships stay in port and the guard stays home; {0} makes a quarter less until it is over.", L"You learn nothing more about them.",
-     L"raise the alert"},
-    {L"Scout them", L"One ship flies past and reports back.",
-     L"One ship of the guard flies past them without stopping and reports who they are and how strong.",
-     L"That ship is away for the round trip, and the guard is one smaller meanwhile.", L"send a ship to scout them"},
-    {L"Meet them outside", L"The guard goes out to fight on the way in.",
-     L"The guard goes out and fights them on their way in, if the odds are within your limit. Ships coming in behind it are protected.",
-     L"The guard fights without its walls.", L"send the guard out to meet them"},
-    {L"Hold out", L"Keep everyone in and wait for help.", L"{0} keeps its people and stores and waits for help.",
-     L"If no help comes before the siege can end, raiders take half the store above the reserve, and {0} makes nothing for a week.",
-     L"hold out"},
-    {L"Evacuate and burn the stores", L"Leave in the last six hours; burn the stores.",
-     L"In the siege's last six hours, the crew and any garrison leave and the stores are destroyed. The raiders get the bare site.",
-     L"You lose the stores yourself, and {0} makes nothing for a week.", L"evacuate and burn the stores"},
-    {L"Pay them to leave", L"Raiders take a payment and go.",
-     L"Raiders only. {1} pays 20 materials the first time in a region, and double each time after, and they leave at once. The siege "
-     L"ends.",
-     L"The price doubles every time in this region, and it can come out of the reserve.", L"pay them to leave"},
-    {L"Send help once the siege starts", L"The reserve leaves when a siege begins.",
-     L"The reserve leaves when a siege begins, if the odds on arrival are within your limit.",
-     L"A feint cannot draw it away, but it arrives after the raiders and fights without being dug in.", L"send help once the siege starts"},
-    {L"Send help at once", L"The reserve leaves as soon as they are seen.",
-     L"The reserve leaves as soon as the ships are seen, for whichever place would fall first.",
-     L"If it gets there first it fights dug in, but a feint at one place can draw it away from the real target.", L"send help at once"},
-    {L"Keep help at home", L"The reserve moves only on your order.", L"The reserve stays where it is unless you order it out.",
-     L"{0} gets no help unless you send it yourself.", L"keep help at home"},
-    {L"Keep going", L"The convoy arrives as planned.", L"The convoy arrives as planned.",
-     L"If raiders are waiting where it is going, they meet it there.", L"keep the convoy going"},
-    {L"Wait outside a day", L"Arrive up to a day late, once it is clear.",
-     L"The convoy holds its braking burn and arrives up to a day late, once the approach is clear.",
-     L"Its cargo is late; if the raiders stay longer than a day, it still meets them.", L"hold the convoy outside for a day"},
-    {L"Turn back", L"Fly home with the cargo.", L"Only before the halfway point. The convoy flies home and its cargo goes back into store.",
-     L"Nothing is delivered.", L"turn the convoy back"},
-    {L"Ration", L"Halve use and output until the next delivery.",
-     L"Use and output in {1} are halved, and its forces fly only at low thrust, until the next delivery lands.",
-     L"Half of {1}'s output is lost for as long as it lasts.", L"ration"},
-    {L"Rush a delivery", L"Another region sends its spare freighter fast.",
-     L"The nearest region with stock sends its spare freighter fast. 20 of its 30 arrive; the rest burns on the way.",
-     L"That region's spare freighter is away for the trip.", L"rush a delivery"},
-    {L"Buy from the trader", L"30 propellant for 120 materials.",
-     L"Only where the trader calls. 30 propellant for 120 materials, paid now, delivered at the trader's next call.",
-     L"It is dear: a quarter of what you pay is lost for good.", L"buy from the trader"},
-  };
-  const auto index = static_cast<std::size_t>(_response);
-  return WORDS[index < std::size(WORDS) ? index : 0];
-}
-
-[[nodiscard]] std::wstring Fill(std::wstring_view _pattern, std::wstring_view _place, std::wstring_view _region)
-{
-  return std::vformat(_pattern, std::make_wformat_args(_place, _region));
-}
-
 [[nodiscard]] const CommonLogic::SituationReading* ReadingAt(const SeatFeed& _feed, std::size_t _index) noexcept
 {
   const std::span<const CommonLogic::SituationReading> readings = _feed.view->Situations();
@@ -162,7 +95,7 @@ struct AnswerWords
   {
     return L"A report";
   }
-  const std::wstring title = SituationTitle(situation->about.kind, SubjectText(*_feed.system, situation->about), region);
+  std::wstring title = SituationTitle(situation->about.kind, SubjectText(*_feed.system, situation->about), region);
   if (_card.group == CommonLogic::BriefingGroup::HandledForYou && _card.report.has_value())
   {
     const std::wstring place = SubjectText(*_feed.system, situation->about);
@@ -185,47 +118,6 @@ struct AnswerWords
 }
 
 } // namespace
-
-std::wstring_view AnswerName(Response _response) noexcept
-{
-  return WordsOf(_response).name;
-}
-
-std::wstring_view AnswerLine(Response _response) noexcept
-{
-  return WordsOf(_response).line;
-}
-
-std::wstring AnswerDoes(Response _response, std::wstring_view _place, std::wstring_view _region)
-{
-  return Fill(WordsOf(_response).does, _place, _region);
-}
-
-std::wstring AnswerRisk(Response _response, std::wstring_view _place, std::wstring_view _region)
-{
-  return Fill(WordsOf(_response).risk, _place, _region);
-}
-
-std::wstring_view AnswerVerb(Response _response) noexcept
-{
-  return WordsOf(_response).verb;
-}
-
-std::wstring_view LimitName(CommonLogic::AcceptedOdds _odds) noexcept
-{
-  switch (_odds)
-  {
-  case CommonLogic::AcceptedOdds::Evens:
-    return L"even odds or better";
-  case CommonLogic::AcceptedOdds::ThreeToTwo:
-    return L"up to 3 to 2 against";
-  case CommonLogic::AcceptedOdds::TwoToOne:
-    return L"up to 2 to 1 against";
-  case CommonLogic::AcceptedOdds::Any:
-    return L"at any odds";
-  }
-  return {};
-}
 
 std::wstring SituationTitle(CommonLogic::SituationKind _kind, std::wstring_view _subject, std::wstring_view _region)
 {
@@ -279,7 +171,7 @@ std::optional<std::wstring> NowLine(const CommonLogic::AnswerComparison& _answer
       return std::wstring(L"Now it would stay in: odds over your limit.");
     }
     return std::format(L"Now: {} against {} to {} is worse than your limit of {}, so the guard would stay in and raise the alert.",
-                       *_answer.ownPoints, *_inputs.enemyLowPoints, *_inputs.enemyHighPoints, LimitName(_inputs.limit));
+                       *_answer.ownPoints, *_inputs.enemyLowPoints, *_inputs.enemyHighPoints, FightLimitPhrase(_inputs.limit));
   }
   return std::nullopt;
 }

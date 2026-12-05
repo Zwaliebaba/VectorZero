@@ -179,8 +179,10 @@ float DelayBarView::Show(NeuronClient::Ui& _ui, NeuronClient::WidgetId _id, cons
   {
     const float hatch = _ui.Pixels(HATCH_MILLIMETERS);
     const float half = desc.markPixels * 0.3f;
-    for (float x = *layout.standingFromX; x + hatch <= layout.plotRight; x += hatch)
+    const int strokes = static_cast<int>((layout.plotRight - *layout.standingFromX) / std::max(hatch, 1.0f));
+    for (int stroke = 0; stroke < strokes; ++stroke)
     {
+      const float x = *layout.standingFromX + hatch * static_cast<float>(stroke);
       draw.Line({x, layout.thereY + half}, {x + hatch * 0.7f, layout.thereY - half}, LANE_PIXELS, theme.standing);
     }
   }

@@ -5,6 +5,7 @@
 #include "Catalogue.h"
 #include "Fight.h"
 #include "Ledger.h"
+#include "PlainWords.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
 #include "Situation.h"
@@ -20,22 +21,6 @@ namespace GameApp
 // The words of the Briefing (Interface.md 2.1, 5): the plain in-game names of the design's terms,
 // the sentences of the headline, the cards, the answers and "if you do nothing". The code keeps the
 // design's names (Response::StandTo); only the words drawn change.
-
-/// An answer as the player reads it: "Raise the alert".
-[[nodiscard]] std::wstring_view AnswerName(CommonLogic::Response _response) noexcept;
-
-/// The one line every answer shows (Interface.md 5.9): "Ships stay in port; the guard stays home."
-[[nodiscard]] std::wstring_view AnswerLine(CommonLogic::Response _response) noexcept;
-
-/// What a chosen answer does, and what it risks, with _place and _region filled in.
-[[nodiscard]] std::wstring AnswerDoes(CommonLogic::Response _response, std::wstring_view _place, std::wstring_view _region);
-[[nodiscard]] std::wstring AnswerRisk(CommonLogic::Response _response, std::wstring_view _place, std::wstring_view _region);
-
-/// The answer as standing orders do it, a verb phrase (Interface.md 5.10): "raise the alert".
-[[nodiscard]] std::wstring_view AnswerVerb(CommonLogic::Response _response) noexcept;
-
-/// A fight limit as the player reads it: "up to 3 to 2 against".
-[[nodiscard]] std::wstring_view LimitName(CommonLogic::AcceptedOdds _odds) noexcept;
 
 /// What a situation is called on a card (Interface.md 2.1): "Unknown ships heading for Vesper
 /// Works", "Tuve under siege", "Help for Tuve", "Convoy 1 in danger", "Home running low on

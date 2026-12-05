@@ -118,7 +118,7 @@ constexpr double BACK_MILLIMETERS = 30.0;
 
 } // namespace
 
-std::span<const GlossaryEntry> GlossaryEntries() noexcept
+std::span<const GlossaryEntry> GlossaryEntries()
 {
   static const std::vector<GlossaryEntry> SORTED = []
   {
@@ -130,7 +130,7 @@ std::span<const GlossaryEntry> GlossaryEntries() noexcept
   return SORTED;
 }
 
-const GlossaryEntry* FindTerm(std::wstring_view _name) noexcept
+const GlossaryEntry* FindTerm(std::wstring_view _name)
 {
   const std::wstring wanted = Folded(_name);
   for (const GlossaryEntry& entry : GlossaryEntries())

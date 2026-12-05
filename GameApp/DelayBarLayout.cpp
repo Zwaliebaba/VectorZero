@@ -337,8 +337,10 @@ DelayBarLayout LayOutDelayBar(const CommonLogic::DelayBar& _bar, const DelayBarD
           continue;
         }
         const Rect& band = rows[static_cast<std::size_t>(rowName)];
-        for (float slide = pass == 0 ? 0.0f : gap; slide <= (pass == 0 ? 0.0f : reach) && !placed; slide += gap)
+        const int steps = pass == 0 ? 1 : static_cast<int>(reach / std::max(gap, 1.0f));
+        for (int step = 0; step < steps && !placed; ++step)
         {
+          const float slide = pass == 0 ? 0.0f : gap * static_cast<float>(step + 1);
           const std::array<float, 2> lefts = {x + gap + slide, x - gap - width - slide};
           for (const float left : lefts)
           {
@@ -377,7 +379,8 @@ DelayBarLayout LayOutDelayBar(const CommonLogic::DelayBar& _bar, const DelayBarD
   std::int64_t step = TICK_STEP_MINUTES.back();
   for (const std::int64_t candidate : TICK_STEP_MINUTES)
   {
-    if (static_cast<float>(spanMinutes / candidate) * tickWidth <= plotWidth)
+    const std::int64_t ticks = spanMinutes / candidate; // whole ticks only
+    if (static_cast<float>(ticks) * tickWidth <= plotWidth)
     {
       step = candidate;
       break;
