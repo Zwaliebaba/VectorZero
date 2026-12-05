@@ -50,12 +50,14 @@ Section 13's readings and the owner's answers settle what each does. The ones th
 
 ### The default to an unknown contact, and the cover
 
-The first scripted nights (`Design/Playtests/Rules1-Checks.md`) found that a ruler's presence decided what a raid cost, both ways, and the owner decided that the default should shadow as a waking ruler would and that a cover should never trade works it would hold for a field it would lose. The engine reads both as follows, until the owner confirms the readings (MvpPlan section 13):
+The first scripted nights (`Design/Playtests/Rules1-Checks.md`) found that a ruler's presence decided what a raid cost, both ways, and the owner decided that the default should shadow as a waking ruler would and that a cover should never trade works it would hold for a field it would lose. The engine reads both as follows, and the owner confirmed both readings the same day (MvpPlan section 13):
 - **`Governor::DefaultFor`** is the default wherever doctrine has nothing to apply: no standing answer, or one whose condition does not hold. For "unknown contact inbound" it is Shadow where a shadow can go and the guard at the settlement, counted without its dug-in point, would refuse the contact as the region's view counts it at the region's accepted odds; otherwise Stand to. For every other situation it is the catalogue's default. `CommonLogic::DefaultResponse` stays Stand to: it is the catalogue's word, and the governor's reading of the odds is not the catalogue's to make.
 - **Cover the approach** is allowed only where the guard, without its dug-in point, outnumbers the contact as counted, the middle of its band. The band is a point either way (D52), so a guard that goes out then holds the field against the most the contact can be, by a tie at worst, which goes to it as the side there first. Every accepted odds allows such a fight, so the region's odds are not read.
 - **A standing Shadow is unconditional**, as before: a ruler who wants every contact looked at keeps that answer.
 
-Two readings of the cover were run over the set of nights on streams 100 to 107. A guard that at least equals the contact as counted failed G1 on stream 101, where a raider of 5 is counted 4: a waking ruler covered, lost the field the guard holds dug in, and paid 20 to buy the raider off. A guard that outnumbers it holds G1 on all 144 night-rules of the eight streams.
+Two readings of the cover were run over the set of nights on streams 100 to 107. A guard that at least equals the contact as counted failed G1 on stream 101, where a raider of 5 is counted 4: a waking ruler covered, lost the field the guard holds dug in, and paid 20 to buy the raider off. A guard that outnumbers it holds G1 on all 144 night-rules of the eight streams. The owner decided on the second and rejected the first on that measurement.
+
+The owner also accepted what the default costs a defender: a guard it shadows refuses at home as well, so Pale Harbor falls to a raider of 3 and a capture of Vesper Works keeps its guard (`Design/Playtests/Rules1-Checks.md`, *The attacker's bill*).
 
 A lost track was already not inbound (`IsInbound` returns false for `TrackState::Lost`); `TrackTests` now holds that.
 
