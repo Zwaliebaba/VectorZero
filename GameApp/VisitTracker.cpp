@@ -172,6 +172,7 @@ void VisitTracker::End(const Moment& _end, VisitEnd _how)
   visit.end = _end;
   visit.endedBy = _how;
   m_asking = visit;
+  m_lastStart = m_start;
   m_presence = Presence::Away;
 }
 

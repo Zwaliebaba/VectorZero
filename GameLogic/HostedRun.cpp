@@ -254,6 +254,7 @@ CommonLogic::SeatBrief BriefOf(const RulersDesk& _desk)
     {_desk.courtShip, _desk.courtShipCommand, "the court ship"},          {_desk.vesperGuard, _desk.vesperGuardCommand, "the Vesper Guard"},
     {_desk.paleGuard, _desk.paleGuardCommand, "the Pale Guard"},          {_desk.relief, _desk.reliefCommand, "R-1"},
   };
+  brief.aboard = world.PlaceAt(world.SeatPlace(_desk.seat)).aboard;
   return brief;
 }
 

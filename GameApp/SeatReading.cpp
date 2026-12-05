@@ -95,6 +95,29 @@ CommonLogic::Briefing ReadSeatBriefing(const SeatFeed& _feed)
   return CommonLogic::ReadBriefing(*_feed.view, *_feed.system, inputs);
 }
 
+std::vector<CommonLogic::TimelineItem> ReadSeatTimeline(const SeatFeed& _feed)
+{
+  if (!_feed.Ready())
+  {
+    return {};
+  }
+  std::vector<CommonLogic::TimelineItem> timeline =
+    CommonLogic::ReadTimeline(*_feed.view, *_feed.system, ReadSeatBriefing(_feed), _feed.now);
+  std::vector<CommonLogic::DeskRegion> regions;
+  regions.reserve(_feed.brief->regions.size());
+  for (const CommonLogic::BriefRegion& region : _feed.brief->regions)
+  {
+    regions.push_back({region.region, region.governor});
+  }
+  CommonLogic::DeskInputs inputs;
+  inputs.now = _feed.now;
+  inputs.seat = _feed.location;
+  inputs.delayScaleHundredths = _feed.delayScaleHundredths;
+  inputs.regions = regions;
+  CommonLogic::HearHere(timeline, *_feed.system, inputs);
+  return timeline;
+}
+
 KnownDoctrine KnownDoctrineOf(const CommonLogic::BriefRegion& _region, const CommonLogic::PlaceView& _view)
 {
   KnownDoctrine known;

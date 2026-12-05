@@ -23,3 +23,13 @@ S4.14 replaces `DeskScreen` with the Briefing of `Interface.md` 5, on the model 
 - **No smooth scrolling.** A block larger than the visible area is drawn from its top and runs past the bottom of its area. Every block the Briefing makes is a sentence, a list of three answers or the bar, each smaller than a phone's card area at the 9 mm targets and 3.5 mm em of ADR-008.
 - **The delay bar's form depends on width, not only on the size class.** A bar is keyed on a phone and also wherever it is too narrow for its labels beside their marks, so a narrow two-pane card shows the phone's key.
 - **Hints are per run folder.** Two runs in two folders keep their hints apart; a player who starts a new run sees the hints again.
+
+## Amendment, 5 December 2026: the S4.14 follow-ups
+
+The six follow-ups S4.14 left in `Interface.md` (5.1, 5.2, 5.4, 7, 10.2) are built. Five engineering choices came with them:
+
+- **The seat's ship is in its brief.** `SeatBrief::aboard` names the force the seat rides with, from the seat's place at the start of the run (`Place::aboard`), as the rest of the brief is. A run in which the seat changes ships would need the brief to change, and nothing in the MVP does that.
+- **"Since {last visit}" is the start of the last visit to end**, as `VisitTracker::LastStart` keeps it; the client passes it in `SeatFeed::lastVisit` and forgets it when a new run begins. Before any visit has ended, the sentence keeps S4.14's "Lately:".
+- **A raid's answer for one place is on a decision only.** "Different answer for one place…" is on a raid card that needs you. A raid that is yours to change is answered by a standing-order change, which is the region's, and has no per-place form. A place given its own answer keeps it while the card is open, whatever is chosen above.
+- **A popover can be told what not to cover.** `Ui::Popover` takes the rectangles to keep clear of, and `Ui::PrimaryRects` gives the Primary buttons drawn so far in the frame. The seat screens pass them for a hint, which is drawn last. Other popovers (the glossary, the delay bar's marks, the time chip) pass nothing and are placed as before: they are opened by a tap, where a hint opens by itself.
+- **"Heard here" is worked out in CommonLogic and asked for by the client.** `TimelineItem::heardHere` is set by `CommonLogic::HearHere` from the desk's inputs, for standing orders acting and a contact's arrival, by `SeatLink::Heard` as the ledger uses it. `ReadTimeline` does not set it, so its callers that have no seat are unchanged; `GameApp::ReadSeatTimeline` reads the timeline and hears it.
