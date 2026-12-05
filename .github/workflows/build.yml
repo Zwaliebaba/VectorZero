@@ -34,7 +34,8 @@ name: Build
 # X64 AND ARM64, and nothing else. ARM64 is the mobile target (Windows on ARM) and x64 is where the
 # game is developed, so a red leg on either is a red build. The ARM64 leg is CROSS-COMPILED on an
 # x64 runner that cannot execute what it built: it proves the code compiles and links for the
-# device, and that is all. The tests and clang-tidy run on the x64 leg only -- see AGENTS.md §6.
+# device, and that is all. The tests run on the x64 leg only, and clang-tidy runs once, in a job of
+# its own beside the build -- see AGENTS.md §6.
 #
 # ── Why the toolchain is not pinned to an image ────────────────────────────────────────────
 #
@@ -80,29 +81,6 @@ jobs:
       CONFIGURATION: ${{ inputs.configuration || 'Debug' }}
       PLATFORM: ${{ matrix.platform }}
 
-      # ── Why clang-tidy is pinned and the rest of the toolchain is not ──────────────────────
-      #
-      # The clang-format job below pins clang-format 18 and says why: 18 and 22 break a long
-      # argument list in different places, so a floating version would flap. clang-tidy floated in
-      # the sibling tree and did exactly that -- the runner image moved to LLVM 20.1.8 and the
-      # build went red on code that had not changed, with two findings that were correct code:
-      #
-      #   clang-analyzer-optin.core.EnumCastOutOfRange on a BIT-FLAG enum, where an OR-ed pair of
-      #   enumerators names no enumerator of its own. Deliberate, and not reported by 22.
-      #
-      #   clang-analyzer-cplusplus.NewDeleteLeaks on a std::unique_ptr inside an aggregate
-      #   returned by value. Correct C++, and not reported by 22 either.
-      #
-      # A third finding from the same run was REAL -- an enum with no zero enumerator that the
-      # decoder cast one into -- and it was fixed in the code rather than pinned away. That is the
-      # distinction this pin is drawn on: a version change must not be able to turn main red on
-      # its own, and the way to bump it is to change the number here, run it, and fix what it says.
-      #
-      # From pip rather than from the image, because that is the only way a developer can run the
-      # same binary the gate runs. `python -m pip install clang-tidy==<this>` gets it on any
-      # machine; the runner's bundled LLVM cannot be asked for by version at all.
-      CLANG_TIDY_VERSION: 22.1.8
-
     steps:
       - uses: actions/checkout@v4
 
@@ -113,37 +91,13 @@ jobs:
       - name: Add MSBuild to PATH
         uses: microsoft/setup-msbuild@v2
 
-      # INCLUDE and LIB are what make the CRT and the Windows SDK visible to clang-tidy, which
-      # runs through clang's MSVC driver rather than being told about the SDK by hand. MSBuild
-      # does not need them -- it resolves the toolset itself -- so this exists for the linter.
-      - name: Import the MSVC environment
-        shell: pwsh
-        run: |
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $install = & $vswhere -latest -products * -property installationPath
-          if (-not $install) { throw "vswhere found no Visual Studio installation." }
-          $devcmd = Join-Path $install 'Common7\Tools\VsDevCmd.bat'
-          cmd /c "`"$devcmd`" -arch=amd64 -host_arch=amd64 -no_logo && set" | ForEach-Object {
-            if ($_ -match '^(INCLUDE|LIB|LIBPATH|VCINSTALLDIR|VCToolsInstallDir|VSINSTALLDIR)=(.*)$') {
-              "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-            }
-          }
-          "VSWHERE_INSTALL=$install" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
-
-      # PINNED, and not taken from the runner image. CLANG_TIDY_VERSION at the top of this job
-      # carries the version and the reason.
-      - name: Install the pinned clang-tidy
-        shell: pwsh
-        run: python -m pip install --disable-pip-version-check "clang-tidy==$env:CLANG_TIDY_VERSION"
-
       - name: Record the toolchain
         shell: pwsh
         run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           Write-Output "runner image : $env:ImageOS / $env:ImageVersion"
-          Write-Output "visual studio: $env:VSWHERE_INSTALL"
+          Write-Output "visual studio: $(& $vswhere -latest -products * -property installationPath)"
           msbuild -version -nologo
-          Write-Output "--- clang-tidy (pinned to $env:CLANG_TIDY_VERSION) ---"
-          clang-tidy --version
           Write-Output "--- python ---"
           python --version
 
@@ -252,14 +206,6 @@ jobs:
           $rows | Group-Object Suite | ForEach-Object { [pscustomobject] @{ Suite = $_.Name; Tests = $_.Count; Seconds = ($_.Group | Measure-Object Seconds -Sum).Sum } } |
             Sort-Object Seconds -Descending | ForEach-Object { '{0,8:N2} s  {1,-18} {2} tests' -f $_.Seconds, $_.Suite, $_.Tests }
 
-      # After the build, so that a compile error is reported as a compile error rather than as
-      # forty linter findings about a file that does not parse. x64 only: naming and the checks
-      # enabled in .clang-tidy do not depend on the target, and one pass is the gate.
-      - name: Run clang-tidy
-        if: matrix.platform == 'x64'
-        shell: pwsh
-        run: python Build\RunClangTidy.py
-
       - name: Upload the build log
         if: always()
         uses: actions/upload-artifact@v4
@@ -275,6 +221,120 @@ jobs:
           name: test-results-${{ matrix.platform }}
           path: TestResults
           if-no-files-found: ignore
+
+  # ── clang-tidy, on its own runner ──────────────────────────────────────────────────────────
+  #
+  # Its own job, and not a step after the tests on the x64 leg, so that the two longest things in
+  # the pipeline run side by side on separate machines instead of one after the other on the same
+  # four cores. It needs from the build only what the build generates: the shader headers under
+  # NeuronClient\CompiledShader, which Renderer.cpp includes. So it builds NeuronClient (and what
+  # NeuronClient references), not the solution, and lints the whole tree.
+  #
+  # The build comes first for the reason it always did: a compile error in NeuronCore or
+  # NeuronClient is reported as a compile error rather than as linter findings about a file that
+  # does not parse. A compile error anywhere else is reported as one by the Windows job beside it.
+  #
+  # Debug|x64 whatever the run builds: RunClangTidy.py reads each project's Debug|x64 settings, and
+  # naming and the checks enabled in .clang-tidy do not depend on the target. One pass is the gate.
+  clang-tidy:
+    name: clang-tidy
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    env:
+      # ── Why clang-tidy is pinned and the rest of the toolchain is not ──────────────────────
+      #
+      # The clang-format job below pins clang-format 18 and says why: 18 and 22 break a long
+      # argument list in different places, so a floating version would flap. clang-tidy floated in
+      # the sibling tree and did exactly that -- the runner image moved to LLVM 20.1.8 and the
+      # build went red on code that had not changed, with two findings that were correct code:
+      #
+      #   clang-analyzer-optin.core.EnumCastOutOfRange on a BIT-FLAG enum, where an OR-ed pair of
+      #   enumerators names no enumerator of its own. Deliberate, and not reported by 22.
+      #
+      #   clang-analyzer-cplusplus.NewDeleteLeaks on a std::unique_ptr inside an aggregate
+      #   returned by value. Correct C++, and not reported by 22 either.
+      #
+      # A third finding from the same run was REAL -- an enum with no zero enumerator that the
+      # decoder cast one into -- and it was fixed in the code rather than pinned away. That is the
+      # distinction this pin is drawn on: a version change must not be able to turn main red on
+      # its own, and the way to bump it is to change the number here, run it, and fix what it says.
+      #
+      # From pip rather than from the image, because that is the only way a developer can run the
+      # same binary the gate runs. `python -m pip install clang-tidy==<this>` gets it on any
+      # machine; the runner's bundled LLVM cannot be asked for by version at all.
+      CLANG_TIDY_VERSION: 22.1.8
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      # INCLUDE and LIB are what make the CRT and the Windows SDK visible to clang-tidy, which
+      # runs through clang's MSVC driver rather than being told about the SDK by hand. MSBuild
+      # does not need them -- it resolves the toolset itself -- so this exists for the linter.
+      - name: Import the MSVC environment
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $install = & $vswhere -latest -products * -property installationPath
+          if (-not $install) { throw "vswhere found no Visual Studio installation." }
+          $devcmd = Join-Path $install 'Common7\Tools\VsDevCmd.bat'
+          cmd /c "`"$devcmd`" -arch=amd64 -host_arch=amd64 -no_logo && set" | ForEach-Object {
+            if ($_ -match '^(INCLUDE|LIB|LIBPATH|VCINSTALLDIR|VCToolsInstallDir|VSINSTALLDIR)=(.*)$') {
+              "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
+          "VSWHERE_INSTALL=$install" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # PINNED, and not taken from the runner image. CLANG_TIDY_VERSION at the top of this job
+      # carries the version and the reason.
+      - name: Install the pinned clang-tidy
+        shell: pwsh
+        run: python -m pip install --disable-pip-version-check "clang-tidy==$env:CLANG_TIDY_VERSION"
+
+      - name: Record the toolchain
+        shell: pwsh
+        run: |
+          Write-Output "runner image : $env:ImageOS / $env:ImageVersion"
+          Write-Output "visual studio: $env:VSWHERE_INSTALL"
+          Write-Output "--- clang-tidy (pinned to $env:CLANG_TIDY_VERSION) ---"
+          clang-tidy --version
+          Write-Output "--- python ---"
+          python --version
+
+      # The same lookup as the Windows job: exactly one solution at the root.
+      - name: Locate the solution
+        id: solution
+        shell: pwsh
+        run: |
+          $found = @(Get-ChildItem -Path . -File | Where-Object { $_.Extension -in '.slnx', '.sln' })
+          if ($found.Count -ne 1) { throw "Expected exactly one solution at the repository root, found $($found.Count)." }
+          "path=$($found[0].Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      # The packages' include directories are on clang-tidy's command lines (RunClangTidy.py).
+      - name: Restore the NuGet packages
+        shell: pwsh
+        run: |
+          msbuild "${{ steps.solution.outputs.path }}" /t:Restore /p:RestorePackagesConfig=true `
+            /p:Configuration=Debug /p:Platform=x64 /nologo /v:minimal
+
+      # Through the solution (AGENTS.md §3), one project: it compiles the shaders into the headers
+      # Renderer.cpp includes.
+      - name: Build NeuronClient for its shader headers
+        shell: pwsh
+        run: |
+          msbuild "${{ steps.solution.outputs.path }}" /t:NeuronClient `
+            /p:Configuration=Debug /p:Platform=x64 /m /nologo /v:minimal /warnaserror
+
+      - name: Run clang-tidy
+        shell: pwsh
+        run: python Build\RunClangTidy.py
 
   format:
     name: clang-format

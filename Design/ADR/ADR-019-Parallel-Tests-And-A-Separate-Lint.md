@@ -1,0 +1,39 @@
+# ADR-019 — Tests in parallel shards, and clang-tidy in a job of its own
+
+Status: proposed, 5 December 2026. Task: make the Windows CI job finish sooner without weakening anything it checks.
+
+## Context
+
+The x64 leg of `.github/workflows/build.yml` was the critical path of every run. On run 47501250743, the baseline taken on this branch before any change, it took 458 s: build 64 s, tests 260 s and clang-tidy 91 s, one after the other.
+
+The tests were one `vstest.console.exe` over every suite, so they ran one at a time. Nearly all of that time is one suite, and most of the suite is one class. The `.trx` of run 47501906949 gives GameLogicTests 256 s of the 256.2 s total, and the other five suites under 0.1 s together. The five `SweepTests` scenarios take 172 s, and the longest single test, `UnknownContactInbound`, takes 55 s. vstest's `/Parallel` runs whole DLLs side by side, so it cannot split GameLogicTests and would have bought nothing. Class-level splitting cannot get under 172 s either.
+
+clang-tidy ran after the tests on the same four cores. It needs from the build only the shader headers under `NeuronClient\CompiledShader`, which `Renderer.cpp` includes.
+
+## Decision
+
+**Tests run in shards of tests, not suites** (`Build/RunTests.py`).
+
+- Every `*Tests.vcxproj` in the tree must have produced its DLL, as before. Each suite's tests are listed with `/ListFullyQualifiedTests`, and a suite that lists none is a failure.
+- The listed tests are packed into one shard per logical processor. Each shard runs in its own vstest process with a `/TestCaseFilter` that names its tests exactly. It writes its `.trx` under `TestResults/Shard<n>`.
+- Afterwards the results are checked against the list. Every listed test must have exactly one result, and every result must be a pass. A filter that matched nothing, or a shard that dropped a test, fails the step. That check is what keeps sharding from becoming filtering.
+- The tests are packed longest first onto the lightest shard. The durations come from `TestResults/Durations.json`, which the last run wrote and the Actions cache keeps. A pull request reads main's. A test the file does not know counts as the median. With no file, the tests are dealt round-robin. The file decides only where a test runs, never whether it runs.
+
+**clang-tidy runs in its own job** beside the Windows build. It restores the packages, builds NeuronClient through the solution for its shader headers, and runs `Build/RunClangTidy.py`, which already ran one clang-tidy per processor. The MSVC environment import and the pinned clang-tidy install move with it, because the build legs used them for nothing else.
+
+**Measured.** These are wall-clock step times from `gh api .../actions/runs/<id>/jobs`, on GitHub's `windows-latest` four-vCPU runners. Runner speed varied by about 1.5× between runs on the same commit.
+
+| | baseline (47501250743) | sharded, packed (47505141886) |
+|---|---|---|
+| Run the tests | 260 s | 104 s |
+| of which listing and setup | under 5 s | 4 s |
+| slowest shard | — | 99 s, against 95–98 s for the others |
+
+Four concurrent shards do not get four times the throughput. Summed over the shards, GameLogicTests took 308 s, 380 s, 408 s and 702 s on four sharded runs (47504666234, 47505141886, 47503962529, 47502938466), against 256 s serial. Those runs also differed in runner speed, so the two effects cannot be separated, but the floor is clearly the longest test under contention, not the total divided by four. Run 47502938466 dealt the tests round-robin with no durations, and the slowest shard took 234 s against about 150 s for the others. That is why the shards are packed by duration.
+
+## What this forecloses
+
+- **Tests run concurrently, in separate processes.** A test that touches the file system uses a folder named for that test, under the temp directory, and no other test uses that folder. On every branch open when this was written, all four tests that write files already do: `VectorZeroSaveArchiveTests`, `VectorZeroRunFileTests`, `VectorZeroVisitsTest` and `VectorZeroTruthTest`. No checker enforces this, so it is a review rule. The same goes for anything else process-wide and outside the process, such as a named mutex, a registry key or a fixed port.
+- **No test may depend on another test having run first**, in the same suite or not. vstest never promised an order, and a shard now holds an arbitrary subset.
+- **A compile error outside NeuronCore and NeuronClient** shows up in the clang-tidy job as findings about a file that does not parse. The Windows job beside it reports the same error as a compile error. Before, clang-tidy ran only after the whole build had succeeded.
+- **A shard's command line is bounded.** `RunTests.py` refuses a filter longer than 30,000 characters rather than letting `CreateProcess` truncate it. At about 75 characters a test and four shards, that is roughly 1,500 tests. Past that, the shard filter needs another shape, such as a filter by class for the classes with no long tests.
