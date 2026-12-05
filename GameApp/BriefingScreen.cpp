@@ -1155,7 +1155,11 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
 
   m_cardHeight = ShowBlocks(_ui, NeuronClient::MakeId("briefing-card-page"), inside, blocks, m_cardFirst);
 
-  // 9. The primary button, which says what it will send.
+  // 9. The primary button, which says what it will send. A decision card has its footer pinned above.
+  if (!footer.has_value())
+  {
+    return;
+  }
   const Rect primary = {footer->footer.left, footer->footer.top, footer->footer.right, footer->footer.top + target};
   const Rect note = {footer->footer.left, primary.bottom + spacing * 0.5f, footer->footer.right, footer->footer.bottom};
   const std::optional<CommonLogic::Response> chosen =

@@ -9,6 +9,7 @@
 #include "DevControls.h"
 #include "DevScreen.h"
 #include "DrawList.h"
+#include "DrillSession.h"
 #include "Flight.h"
 #include "Glossary.h"
 #include "Hints.h"
@@ -1159,6 +1160,28 @@ public:
 
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"⋯")}));
     Assert::IsTrue(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Run the drill again")}).runDrill);
+  }
+
+  // The owner's decision of 5 December 2026: the drill's step 7 says that the headline leads with
+  // what needs the player first, and names it from the model; the siege is handled below.
+  TEST_METHOD(TheDrillsSiegeStepNamesWhatTheHeadlineLeadsWith)
+  {
+    const MomentBench bench(SimDuration::Hours(12));
+    const GameApp::SeatFeed feed = bench.Feed();
+    const CommonLogic::Briefing briefing = GameApp::ReadSeatBriefing(feed);
+    Assert::IsTrue(!briefing.cards.empty() && briefing.cards.front().group == CommonLogic::BriefingGroup::NeedsYou);
+    const std::wstring headline = GameApp::HeadlineOf(briefing, feed, 0).title;
+    const std::wstring text = GameApp::DrillSiegeText(feed, L"Tuve", std::nullopt, SimDuration::Hours(52));
+    Assert::IsTrue(text.find(L"The headline leads with what needs you first: “" + headline + L"”") != std::wstring::npos, text.c_str());
+    Assert::IsTrue(text.find(L"The siege at Tuve is handled for you below.") != std::wstring::npos, text.c_str());
+
+    // With nothing that needs the player, the text is the siege's alone.
+    const MomentBench quiet;
+    if (GameApp::ReadSeatBriefing(quiet.Feed()).CountOf(CommonLogic::BriefingGroup::NeedsYou) == 0)
+    {
+      Assert::IsTrue(
+        GameApp::DrillSiegeText(quiet.Feed(), L"Tuve", std::nullopt, SimDuration::Hours(52)).starts_with(L"The raiders arrived"));
+    }
   }
 
   // The glossary lists every term with the design's own beside it, reached from "⋯".
