@@ -330,6 +330,18 @@ public:
                                [_text](const NeuronClient::TextItem& _item) { return _item.text.find(_text) != std::wstring::npos; });
   }
 
+  /// Everything drawn in the last frame, for a failing assertion to show.
+  [[nodiscard]] std::wstring Drawn() const
+  {
+    std::wstring drawn;
+    for (const NeuronClient::TextItem& item : m_draw.Texts())
+    {
+      drawn += item.text;
+      drawn += L" | ";
+    }
+    return drawn;
+  }
+
   [[nodiscard]] const GameApp::SeatScreens& Screens() const noexcept
   {
     return m_screens;
@@ -361,6 +373,16 @@ private:
   NeuronClient::Size m_viewport;
   bool m_developer = false;
 };
+
+/// That _text was drawn in _harness's last frame; if not, the failure says what was.
+void AssertShows(const Harness& _harness, std::wstring_view _text)
+{
+  if (!_harness.Shows(_text))
+  {
+    const std::wstring message = std::wstring(L"Not drawn: ") + std::wstring(_text) + L" — drawn: " + _harness.Drawn();
+    Assert::Fail(message.c_str());
+  }
+}
 
 } // namespace
 
@@ -452,8 +474,8 @@ public:
     SeatBench bench;
     Harness harness(TABLET);
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsTrue(harness.Shows(L"Decide · Home: supply low at store 1 — an order must leave by Thu 07:05"));
-    Assert::IsTrue(harness.Shows(L"Nothing known needs you before Thu 07:05."));
+    AssertShows(harness, L"Decide · Home: supply low at store 1 — an order must leave by Thu 07:05");
+    AssertShows(harness, L"Nothing known needs you before Thu 07:05.");
 
     // Decide: ration, and make it standing.
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Decide · Home")}));
@@ -461,42 +483,43 @@ public:
     const GameApp::SeatScreensResult decided = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Ration")});
     Assert::AreEqual(std::uint32_t{2}, decided.actionsTaken);
     Assert::IsTrue(bench.Sent()[0].kind == CommonLogic::OrderKind::Answer && bench.Sent()[0].recipient == HOME &&
-                   bench.Sent()[0].response == CommonLogic::Response::Ration);
-    Assert::IsTrue(bench.Sent()[1].kind == CommonLogic::OrderKind::SetStandingAnswer);
-    Assert::IsTrue(harness.Shows(L"Sent: ration lands there 07:05"));
+                     bench.Sent()[0].response == CommonLogic::Response::Ration,
+                   L"loop check 1");
+    Assert::IsTrue(bench.Sent()[1].kind == CommonLogic::OrderKind::SetStandingAnswer, L"loop check 2");
+    AssertShows(harness, L"Sent: ration lands there 07:05");
 
     // An operation: a strike by the Home Squadron, at the second thrust.
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"New operation")}));
-    Assert::IsTrue(harness.Screens().Composing());
-    Assert::IsTrue(harness.Shows(L"An operation"));
+    Assert::IsTrue(harness.Screens().Composing(), L"loop check 3");
+    AssertShows(harness, L"An operation");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"›")}));
-    Assert::IsTrue(harness.Shows(L"Strike"));
-    Assert::IsTrue(harness.Shows(L"0.3 g · arrives 16:05 · 12.0 propellant · seen from 0.1 AU"));
-    Assert::IsTrue(harness.Shows(L"Its absence leaves"));
+    AssertShows(harness, L"Strike");
+    AssertShows(harness, L"0.3 g · arrives 16:05 · 12.0 propellant · seen from 0.1 AU");
+    AssertShows(harness, L"Its absence leaves");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"0.3 g")}));
     const GameApp::SeatScreensResult composed = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Send")});
     Assert::AreEqual(std::uint32_t{1}, composed.actionsTaken);
     const CommonLogic::OrderRequest& operation = bench.Sent().back();
-    Assert::IsTrue(operation.kind == CommonLogic::OrderKind::Operation && operation.recipient == HOME_SQUADRON_COMMAND);
-    Assert::IsTrue(operation.operation.aim == CommonLogic::Aim::Strike);
+    Assert::IsTrue(operation.kind == CommonLogic::OrderKind::Operation && operation.recipient == HOME_SQUADRON_COMMAND, L"loop check 4");
+    Assert::IsTrue(operation.operation.aim == CommonLogic::Aim::Strike, L"loop check 5");
     Assert::AreEqual(300, operation.operation.thrustMilliG);
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Close")}));
-    Assert::IsFalse(harness.Screens().Composing());
+    Assert::IsFalse(harness.Screens().Composing(), L"loop check 6");
 
     // It is in motion on the desk, and expected.
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsTrue(harness.Shows(L"In motion · The Home Squadron: Strike"));
+    AssertShows(harness, L"In motion · The Home Squadron: Strike");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Expected")}));
     Assert::AreEqual(std::size_t{2}, harness.Screens().Tab());
-    Assert::IsTrue(harness.Shows(L"Today · 16:05 · Word that the Home Squadron arrives"));
+    AssertShows(harness, L"Today · 16:05 · Word that the Home Squadron arrives");
 
     // Later, its report is overdue.
     bench.SetNow(Tuesday(18, 0));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Desk")}));
-    Assert::IsTrue(harness.Shows(L"· OVERDUE"));
+    AssertShows(harness, L"· OVERDUE");
 
     const GameApp::SeatScreensResult ended = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"End visit")});
-    Assert::IsTrue(ended.endVisit);
+    Assert::IsTrue(ended.endVisit, L"loop check 7");
   }
 
   // The desktop's keys work the same screens: 1 to 3 choose the tab, Esc closes an entry.
