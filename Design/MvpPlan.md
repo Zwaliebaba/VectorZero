@@ -655,6 +655,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-017 | The map's view: precision, free zoom, following a group, and the chooser | S5.1, S5.2 |
 | ADR-018 | The timeline strip | S5.3 |
 | ADR-019 | Restoring a run with a base, and filling the run's logs | S4.9b |
+| ADR-020 | Tests in parallel shards, and clang-tidy in a job of its own | none: CI, outside the plan |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

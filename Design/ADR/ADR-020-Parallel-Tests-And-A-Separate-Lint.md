@@ -1,4 +1,4 @@
-# ADR-019 — Tests in parallel shards, and clang-tidy in a job of its own
+# ADR-020 — Tests in parallel shards, and clang-tidy in a job of its own
 
 Status: proposed, 5 December 2026. Task: make the Windows CI job finish sooner without weakening anything it checks.
 
