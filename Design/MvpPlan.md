@@ -508,15 +508,14 @@ When the clock runs out:
 - **An empire captures.** The settlement keeps its site and half of what was built. No empire attacks in the MVP.
 - A garrison inside is lost with the settlement.
 
-A settlement that is captured or scuttled always sends its last transmission: what it saw, which answer applied, and what was saved. A siege that nothing can reach in time is one entry on the desk, not a countdown repeated at every visit.
+A settlement that is captured, scuttled or sacked, or a home that is plundered, always sends its last transmission: what it saw, which answer applied, and what was saved or taken (the owner's answer of 5 December 2026). A siege that nothing can reach in time is one entry on the desk, not a countdown repeated at every visit.
 
-**Where the rules are silent**, the engine reads them as follows (S4.2, S4.3; ADR-010) until the owner says otherwise:
+**Where the rules were silent**, the engine read them as follows (S4.2, S4.3; ADR-010), and the owner confirmed each on 5 December 2026:
 - Forces with different accepted odds at one place fight by the most cautious of them.
 - A side's losses fall on its forces in the order they were raised.
 - Two sides that came at the same moment count the settlement's own as there first, and otherwise the lower-numbered empire.
 - A force that withdraws, falls back or goes home flies at 1 g. With nowhere to go, it is taken inside if it is at its own settlement, and otherwise stays where it is without fighting.
 - Raiders who plunder a home stay, and its clock restarts.
-- A sack sends a last transmission, as a fall does.
 - What a sack takes rides on the first of the raiders.
 
 **The response budget.** Every settlement shows the shortest warning a dark approach could give (the table of section 12), its clock, and how long help needs, counting the report's flight to the seat and the order's flight back. The desk and the regions screen reduce them to one line.

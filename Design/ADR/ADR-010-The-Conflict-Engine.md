@@ -69,13 +69,13 @@ The event's value is the arrival time. A flight replaced before it began does no
 - At a home the raiders stay and the clock restarts. Anywhere else they go home.
 - No empire attacks in the MVP, so capture is not built.
 
-### Where the rules are silent
+### Where the rules were silent
 
-These readings are in MvpPlan section 13, under "Where the rules are silent", flagged for the owner to confirm:
+These readings are in MvpPlan section 13, under "Where the rules were silent", and the owner confirmed each on 5 December 2026:
 - a side fights by the most cautious accepted odds among its forces;
 - a side's losses fall in id order;
 - a tie in arrival time goes first to the settlement's own side, then to the lower-numbered empire;
-- a plunder at a home sends a last transmission;
+- a sack, and a plunder at a home, send a last transmission, as section 13 now says;
 - the cargo rides on one raider.
 
 ### The leg before
