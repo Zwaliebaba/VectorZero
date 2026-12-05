@@ -194,23 +194,17 @@ jobs:
       # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
       # vstest reports "no tests found" as a pass, so a suite that did not build is not a suite
       # that passed. No suites at all is a failure too.
+      #
+      # IN PARALLEL, BY TEST. Nearly all the time is a few long scenario tests in one class of one
+      # suite, so running whole DLLs side by side (/Parallel) would buy nothing. RunTests.py lists
+      # every suite's tests, deals them round-robin into one vstest process per logical processor,
+      # and then checks the results against the list: every listed test ran exactly once and passed.
+      # Nothing is filtered out -- the shards partition the list, and a gap fails the step.
       # x64 only: the runner cannot execute the ARM64 binaries the other leg cross-compiled.
       - name: Run the tests
         if: matrix.platform == 'x64'
         shell: pwsh
-        run: |
-          $projects = @(Get-ChildItem -Path . -Recurse -Filter '*Tests.vcxproj' -File | Where-Object { $_.FullName -notmatch '\\packages\\' })
-          if ($projects.Count -eq 0) { throw "No *Tests.vcxproj in the tree." }
-          $suites = foreach ($project in $projects) {
-            $dll = "$env:PLATFORM\$env:CONFIGURATION\$($project.BaseName).dll"
-            if (-not (Test-Path $dll)) { throw "$dll was not built. A suite that does not exist is not a suite that passed." }
-            $dll
-          }
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vstest = & $vswhere -latest -products * -find '**\vstest.console.exe' | Select-Object -First 1
-          if (-not $vstest) { throw "vstest.console.exe not found." }
-          & $vstest $suites /Platform:x64 /Logger:trx /ResultsDirectory:TestResults
-          if ($LASTEXITCODE -ne 0) { throw "vstest reported failures." }
+        run: python Build\RunTests.py --configuration $env:CONFIGURATION --platform $env:PLATFORM
 
       # Where the test time goes, in the log rather than only in the uploaded .trx: the slowest
       # twenty tests, then each suite's total. Reads every .trx under TestResults; finding none, or
