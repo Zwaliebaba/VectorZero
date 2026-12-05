@@ -350,7 +350,7 @@ The owner chose to start this stage before gate G1 (5 December 2026): the map dr
 - Bars that do not fit in the area given are not drawn. The screen that places the strip gives it the height it needs.
 - A contact is shown against a settlement only for a situation that names both: an unknown contact inbound.
 - An own force's arrival, a contact's earliest arrival and an operation's expected end are estimated. A build's completion and an order's marks are estimated when the order's moments are.
-- **Placement.** Both strips run along the bottom of every seat screen (the desk, the regions and the expected list) and beside the map. On a phone, in one column under about 180 mm, they sit at the top of the expected list.
+- **Placement: withdrawn on 5 December 2026.** The owner first placed both strips along the bottom of every seat screen and beside the map, and at the top of the expected list on a phone. That was withdrawn the same day, when the redesign of the seat screens began. The strips move into a merged "What's coming" screen, the expected list with the two strips. Their place comes from the redesign (`Design/Interface.md`, to be written).
 
 **Open under S5.3: convoy arrivals.** They come as a follow-up, once the seat's view hears convoy reports. Until then the strip does not show them.
 

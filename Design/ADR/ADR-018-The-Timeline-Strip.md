@@ -44,10 +44,10 @@ MvpPlan 3.10 asks for two linear strips, the next 24 hours and the next 14 days,
    - an order's moments, and a build's completion, when the order's moments are marked estimated (ADR-009).
 
    An acknowledgement that has been heard is a known mark at when it was heard.
-6. **The chooser is the strip's own.** It is a paged list of the merged items. No shared chooser existed when this was built, and S5.1's map chooser should take its place when it lands.
+6. **The chooser is the strip's own.** It is a paged list of the merged items. The map's chooser, which landed with S5.1, is written inside `MapScreen::Show`; `MarksUnder` only finds the marks under a touch. Sharing one chooser panel means moving the map's panel into a widget both call. That is left as a follow-up.
 7. **Convoys.** The seat's view holds nothing about convoys, so a convoy's arrival cannot be shown yet. It is an open item under S5.3, to follow once the seat's view hears convoy reports.
 
-**Placement** (the owner's decision of 5 December 2026). Both strips run along the bottom of every seat screen (the desk, the regions and the expected list) and beside the map. On a phone, in one column under about 180 mm, they sit at the top of the expected list.
+**Placement: withdrawn on 5 December 2026.** The owner first placed both strips along the bottom of every seat screen and beside the map, with a phone showing them at the top of the expected list. That placement was built and then withdrawn the same day, when the owner judged the seat screens too complex and started a redesign. In the redesign the strips move into a merged "What's coming" screen, the expected list with the two strips. Where they go and how large they are come from the redesign (`Design/Interface.md`, to be written), not from this ADR. `TimelineStrip` draws inside the rectangle it is given and knows nothing of the screen around it.
 
 ## What it forecloses
 
