@@ -95,10 +95,10 @@ using CommonLogic::Response;
   {
     return L"A report";
   }
-  std::wstring title = SituationTitle(situation->about.kind, SubjectText(*_feed.system, situation->about), region);
+  std::wstring title = SituationTitle(situation->about.kind, SubjectText(*_feed.system, situation->about, _feed.view), region);
   if (_card.group == CommonLogic::BriefingGroup::HandledForYou && _card.report.has_value())
   {
-    const std::wstring place = SubjectText(*_feed.system, situation->about);
+    const std::wstring place = SubjectText(*_feed.system, situation->about, _feed.view);
     switch (*_card.report)
     {
     case CommonLogic::RegionReportKind::DoctrineApplied:
@@ -163,8 +163,10 @@ std::optional<std::wstring> NowLine(const CommonLogic::AnswerComparison& _answer
     return _short ? std::wstring(L"Now it would raise the alert: no guard there.")
                   : std::format(L"Now: {} has no guard, so this would act as Raise the alert.", _place);
   }
-  if (_answer.wouldFight == false && _answer.ownPoints.has_value() && _inputs.enemyLowPoints.has_value() &&
-      _inputs.enemyHighPoints.has_value())
+  // Only "Meet them outside" goes out to fight, so only it can turn into staying in (5.9); the
+  // guard it counts is not dug in.
+  if (_answer.response == Response::CoverTheApproach && _answer.wouldFight == false && _answer.ownPoints.has_value() &&
+      _inputs.enemyLowPoints.has_value() && _inputs.enemyHighPoints.has_value())
   {
     if (_short)
     {
@@ -210,12 +212,49 @@ std::wstring RegionName(const SeatFeed& _feed, CommonLogic::PlaceId _region)
 std::wstring PlaceOf(const SeatFeed& _feed, std::size_t _situation)
 {
   const CommonLogic::SituationReading* reading = ReadingAt(_feed, _situation);
-  return reading != nullptr ? SubjectText(*_feed.system, reading->report.situation.about) : std::wstring();
+  return reading != nullptr ? SubjectText(*_feed.system, reading->report.situation.about, _feed.view) : std::wstring();
 }
 
 std::wstring LightTo(const SeatFeed& _feed, const CommonLogic::BriefRegion& _region)
 {
   return DurationText(_feed.LinkTo(_region).Lands(*_feed.system, _feed.now) - _feed.now);
+}
+
+std::wstring HaveThereText(const SeatFeed& _feed, const CommonLogic::Situation& _situation, CommonLogic::BodyId _governor)
+{
+  // "the Vesper Guard, strength 3, at Vesper Works (as of 07:00)", for each force docked at _body.
+  const auto docked = [&_feed](CommonLogic::BodyId _body)
+  {
+    std::wstring said;
+    for (const CommonLogic::ForceReading& reading : _feed.view->OwnForces())
+    {
+      if (reading.report.body != _body || reading.report.flight.has_value())
+      {
+        continue;
+      }
+      const CommonLogic::BriefForce* force = FindForce(*_feed.brief, reading.report.force);
+      const std::wstring name = force != nullptr ? Widen(force->name) : std::format(L"force {}", reading.report.force.index);
+      said += std::format(L"{}{}, strength {}, at {} (as of {})", said.empty() ? L"" : L" and ", name, reading.report.strengthPoints,
+                          BodyName(*_feed.system, _body), ClockText(reading.asOf, _feed.now));
+    }
+    return said;
+  };
+
+  std::wstring have = L"What you have there: ";
+  std::optional<CommonLogic::BodyId> place;
+  if (CommonLogic::IsAboutSettlement(_situation.about.kind))
+  {
+    place = CommonLogic::BodyId{static_cast<std::uint16_t>(_situation.about.subject)};
+    const std::wstring guard = docked(*place);
+    have += guard.empty() ? std::format(L"no force reported at {}", BodyName(*_feed.system, *place)) : guard;
+  }
+  if (place != _governor)
+  {
+    const std::wstring reserve = docked(_governor);
+    const std::wstring said = reserve.empty() ? std::format(L"no force reported at {}", BodyName(*_feed.system, _governor)) : reserve;
+    have += place.has_value() ? L"; the reserve: " + said : said;
+  }
+  return have + L".";
 }
 
 std::wstring WhereText(const SeatFeed& _feed)
@@ -241,10 +280,17 @@ namespace
 
 } // namespace
 
-std::wstring AboardText(const SeatFeed& _feed)
+std::wstring AboardText(const SeatFeed& _feed, bool _arrival)
 {
-  const CommonLogic::BriefForce* force = SeatForce(_feed);
-  return force != nullptr ? std::format(L"aboard {}", Widen(force->name)) : WhereText(_feed);
+  if (const CommonLogic::BriefForce* force = SeatForce(_feed); force != nullptr)
+  {
+    return std::format(L"aboard {}", Widen(force->name));
+  }
+  if (!_arrival && _feed.location.flight.has_value() && _feed.now < _feed.location.flight->arrival)
+  {
+    return std::format(L"on the way to {}", BodyName(*_feed.system, _feed.location.flight->to));
+  }
+  return WhereText(_feed);
 }
 
 std::wstring SeatPlaceText(const SeatFeed& _feed)
@@ -327,7 +373,8 @@ CardText CardTextOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _fee
                               ClockText(*_card.actBy, _feed.now));
     }
     const CommonLogic::ArrivalBound arrival = CommonLogic::ArrivalBoundOf(*_feed.view, *situation, *_feed.system);
-    sentence += std::format(L"Could reach {} from {}.", SubjectText(*_feed.system, situation->about), ClockText(arrival.at, _feed.now));
+    sentence +=
+      std::format(L"Could reach {} from {}.", SubjectText(*_feed.system, situation->about, _feed.view), ClockText(arrival.at, _feed.now));
     text.body = sentence;
   }
   else if (_card.kind == CommonLogic::CardKind::Operation)
@@ -370,7 +417,7 @@ CardText CardTextOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _fee
   else if (situation != nullptr && brief != nullptr)
   {
     const KnownDoctrine known = KnownDoctrineOf(*brief, *_feed.view);
-    const std::wstring place = SubjectText(*_feed.system, situation->about);
+    const std::wstring place = SubjectText(*_feed.system, situation->about, _feed.view);
     if (_card.group == CommonLogic::BriefingGroup::HandledForYou && _card.report == CommonLogic::RegionReportKind::NoSiegeHeard)
     {
       // Its contact could have arrived and no siege has been heard: standing orders hold, and the seat watches.
@@ -446,7 +493,7 @@ Headline HeadlineOf(const CommonLogic::Briefing& _briefing, const SeatFeed& _fee
         situation->about.kind == CommonLogic::SituationKind::SettlementUnderAssault && !situation->ended.has_value() &&
         (card.report == CommonLogic::RegionReportKind::ShortWindow || card.report == CommonLogic::RegionReportKind::TooLate))
     {
-      const std::wstring place = SubjectText(*_feed.system, situation->about);
+      const std::wstring place = SubjectText(*_feed.system, situation->about, _feed.view);
       headline.title = std::format(L"{} is under siege, and nothing can reach it in time.", place);
       if (const std::optional<CommonLogic::Ledger> ledger = LedgerOf(_feed, card.situations.front()); ledger.has_value())
       {

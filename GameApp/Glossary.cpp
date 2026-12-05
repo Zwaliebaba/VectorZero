@@ -16,7 +16,7 @@ namespace
 {
 
 /// Interface.md 2.1, word for word, with the five terms 10.3 adds from GameDesign.md's glossary.
-constexpr std::array<GlossaryEntry, 57> ENTRIES = {{
+constexpr std::array<GlossaryEntry, 58> ENTRIES = {{
   {L"standing orders",
    L"What your commanders do when no order from you can reach them in time. You set them in advance, one per kind of situation, for each "
    L"region.",
@@ -51,7 +51,10 @@ constexpr std::array<GlossaryEntry, 57> ENTRIES = {{
   {L"Unknown ships heading for …", L"Ships nobody has identified could reach one of your places within a day.", L"unknown contact inbound"},
   {L"… under siege", L"Raiders are at the place and its clock is running.", L"settlement under assault"},
   {L"Help for …", L"Whether the region's reserve goes to a threatened place, and when.", L"settlement threatened"},
-  {L"Convoy … in danger", L"Something is waiting in the approach your convoy is about to enter.", L"convoy threatened"},
+  {L"… in danger", L"Something is waiting in the approach your convoy is about to enter.", L"convoy threatened"},
+  {L"the … – … convoy",
+   L"A convoy is named by its route, from where it loaded to where it is bound; where two share a route, by when it left as well.",
+   L"convoy"},
   {L"… running low on …", L"A store will run dry within 10 days.", L"supply low"},
   {L"raise the alert", L"Freighters stay in port and the guard stays home; the place makes a quarter less until it is over.", L"stand to"},
   {L"scout them", L"One ship flies past them without stopping and reports who they are and how strong.", L"shadow"},

@@ -345,7 +345,46 @@ std::wstring BodyName(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   return Widen(_system.BodyAt(_body).name);
 }
 
-std::wstring SubjectText(const CommonLogic::StarSystem& _system, const CommonLogic::SituationSubject& _subject)
+std::wstring ConvoyName(const CommonLogic::PlaceView& _view, const CommonLogic::StarSystem& _system, std::uint32_t _convoy)
+{
+  // Every convoy the view knows a passage of, by its index: the last report of each.
+  std::vector<std::pair<std::uint32_t, CommonLogic::ConvoyPassage>> known;
+  for (const CommonLogic::SituationReading& reading : _view.Situations())
+  {
+    const CommonLogic::Situation& situation = reading.report.situation;
+    if (situation.about.kind != CommonLogic::SituationKind::ConvoyThreatened || !situation.convoy.has_value())
+    {
+      continue;
+    }
+    const auto same = std::ranges::find(known, situation.about.subject, &std::pair<std::uint32_t, CommonLogic::ConvoyPassage>::first);
+    if (same != known.end())
+    {
+      same->second = *situation.convoy;
+    }
+    else
+    {
+      known.emplace_back(situation.about.subject, *situation.convoy);
+    }
+  }
+  const auto mine = std::ranges::find(known, _convoy, &std::pair<std::uint32_t, CommonLogic::ConvoyPassage>::first);
+  if (mine == known.end())
+  {
+    return std::format(L"convoy {}", _convoy);
+  }
+  const CommonLogic::ConvoyPassage& passage = mine->second;
+  std::wstring name = std::format(L"the {}–{} convoy", BodyName(_system, passage.from), BodyName(_system, passage.to));
+  const bool shared =
+    std::ranges::any_of(known, [&](const std::pair<std::uint32_t, CommonLogic::ConvoyPassage>& _other)
+                        { return _other.first != _convoy && _other.second.from == passage.from && _other.second.to == passage.to; });
+  if (shared)
+  {
+    name += L" of " + DayClockText(passage.departure);
+  }
+  return name;
+}
+
+std::wstring SubjectText(const CommonLogic::StarSystem& _system, const CommonLogic::SituationSubject& _subject,
+                         const CommonLogic::PlaceView* _view)
 {
   if (CommonLogic::IsAboutSettlement(_subject.kind))
   {
@@ -353,7 +392,7 @@ std::wstring SubjectText(const CommonLogic::StarSystem& _system, const CommonLog
   }
   if (_subject.kind == CommonLogic::SituationKind::ConvoyThreatened)
   {
-    return std::format(L"convoy {}", _subject.subject);
+    return _view != nullptr ? ConvoyName(*_view, _system, _subject.subject) : std::format(L"convoy {}", _subject.subject);
   }
   return std::format(L"store {}", _subject.subject);
 }

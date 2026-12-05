@@ -70,6 +70,7 @@ template <typename T> [[nodiscard]] bool SurvivesASave(T& _value)
   situation.applied = CommonLogic::Response::CoverTheApproach;
   situation.byOrder = true;
   situation.ended = SimTime::Start() + SimDuration::Hours(9);
+  situation.convoy = CommonLogic::ConvoyPassage{CommonLogic::BodyId{4}, CommonLogic::BodyId{1}, SimTime::Start() + SimDuration::Hours(1)};
   return situation;
 }
 

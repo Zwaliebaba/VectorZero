@@ -201,7 +201,7 @@ ComposerResult OrderComposer::Show(NeuronClient::Ui& _ui, const NeuronClient::Re
   if (static_cast<CommonLogic::Aim>(m_aim) == CommonLogic::Aim::Escort)
   {
     std::size_t convoy = m_convoy;
-    static_cast<void>(Stepper(_ui, "compose-convoy", row(), std::format(L"With convoy {}", m_convoy), convoy, CONVOYS_MOST));
+    static_cast<void>(Stepper(_ui, "compose-convoy", row(), L"With " + ConvoyName(*_feed.view, system, m_convoy), convoy, CONVOYS_MOST));
     m_convoy = static_cast<std::uint32_t>(convoy);
     top += target + spacing * 0.5f;
   }
