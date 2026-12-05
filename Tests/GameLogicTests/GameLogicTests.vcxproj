@@ -209,6 +209,7 @@
     <ClCompile Include="ConvoyTests.cpp" />
     <ClCompile Include="DoctrineTests.cpp" />
     <ClCompile Include="EventQueueTests.cpp" />
+    <ClCompile Include="FarpointTests.cpp" />
     <ClCompile Include="OperationTests.cpp" />
     <ClCompile Include="OrderTests.cpp" />
     <ClCompile Include="PlainOrderTests.cpp" />

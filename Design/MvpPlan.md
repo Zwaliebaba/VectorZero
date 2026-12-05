@@ -615,6 +615,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-010 | The conflict engine: settlements, arrivals, fights, sieges and the response budget | S4.1 to S4.3 |
 | ADR-011 | Doctrine: situations, responses, act-by, convoys and summaries | S4.4, S4.5, S4.10 |
 | ADR-012 | Operations and the plain orders of section 12 | S4.6 |
+| ADR-013 | The desk and the ledger, from the seat's view | S4.7 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

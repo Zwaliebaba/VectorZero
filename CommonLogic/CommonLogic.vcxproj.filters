@@ -7,6 +7,9 @@
     <Filter Include="Conflict">
       <UniqueIdentifier>{AAD6BDA0-7023-5484-9890-44B1BC377782}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Desk">
+      <UniqueIdentifier>{C9319821-4995-558B-A764-D1DBE08BB23A}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Doctrine">
       <UniqueIdentifier>{C3B17916-BC8E-55A3-86E5-F885394EA5E4}</UniqueIdentifier>
     </Filter>
@@ -42,6 +45,9 @@
     <ClInclude Include="Catalogue.h">
       <Filter>Doctrine</Filter>
     </ClInclude>
+    <ClInclude Include="Desk.h">
+      <Filter>Desk</Filter>
+    </ClInclude>
     <ClInclude Include="Doctrine.h">
       <Filter>Doctrine</Filter>
     </ClInclude>
@@ -53,6 +59,9 @@
     </ClInclude>
     <ClInclude Include="Ids.h">
       <Filter>Knowledge</Filter>
+    </ClInclude>
+    <ClInclude Include="Ledger.h">
+      <Filter>Desk</Filter>
     </ClInclude>
     <ClInclude Include="LightDelay.h">
       <Filter>Light</Filter>
@@ -113,6 +122,9 @@
     <ClCompile Include="Arden.cpp">
       <Filter>Space</Filter>
     </ClCompile>
+    <ClCompile Include="Desk.cpp">
+      <Filter>Desk</Filter>
+    </ClCompile>
     <ClCompile Include="Doctrine.cpp">
       <Filter>Doctrine</Filter>
     </ClCompile>
@@ -121,6 +133,9 @@
     </ClCompile>
     <ClCompile Include="Flight.cpp">
       <Filter>Flight</Filter>
+    </ClCompile>
+    <ClCompile Include="Ledger.cpp">
+      <Filter>Desk</Filter>
     </ClCompile>
     <ClCompile Include="Message.cpp">
       <Filter>Knowledge</Filter>

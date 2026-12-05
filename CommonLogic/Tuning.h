@@ -157,6 +157,12 @@ inline constexpr std::int64_t STAND_OFF_DAYS = 1;
 inline constexpr std::int64_t TRADER_CALL_INTERVAL_DAYS = 3;
 inline constexpr std::int64_t TRADER_MATERIALS_PER_PROPELLANT = 4;
 
+// ── The desk (MvpPlan 3.5, 3.11) ────────────────────────────────────────────────────────────────
+
+/// A waking gap: a situation whose window, from when it opened to its act-by, is shorter than this
+/// is doctrine's from the start, and the desk does not offer it as a decision (D41).
+inline constexpr std::int64_t SHORT_WINDOW_HOURS = 6;
+
 // ── Summaries (S4.10) ───────────────────────────────────────────────────────────────────────────
 
 /// A region whose news takes longer than this to reach a seat sends that seat a summary once a

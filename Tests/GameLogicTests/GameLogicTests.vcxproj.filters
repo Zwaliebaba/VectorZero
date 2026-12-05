@@ -7,6 +7,9 @@
     <Filter Include="Conflict">
       <UniqueIdentifier>{2A9850E9-AC30-5BE3-B81F-A29698DD3FD8}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Desk">
+      <UniqueIdentifier>{B14FE08B-0F1E-5A9B-AC2C-0A8ACE66EBE8}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Doctrine">
       <UniqueIdentifier>{A8A25CF1-3099-56B3-8AF6-029CF8E0D68C}</UniqueIdentifier>
     </Filter>
@@ -46,6 +49,9 @@
     </ClCompile>
     <ClCompile Include="EventQueueTests.cpp">
       <Filter>Events</Filter>
+    </ClCompile>
+    <ClCompile Include="FarpointTests.cpp">
+      <Filter>Desk</Filter>
     </ClCompile>
     <ClCompile Include="OperationTests.cpp">
       <Filter>Operations</Filter>

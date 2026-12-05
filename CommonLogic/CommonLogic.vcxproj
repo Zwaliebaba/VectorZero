@@ -181,10 +181,12 @@
   <ItemGroup>
     <ClInclude Include="Arden.h" />
     <ClInclude Include="Catalogue.h" />
+    <ClInclude Include="Desk.h" />
     <ClInclude Include="Doctrine.h" />
     <ClInclude Include="Fight.h" />
     <ClInclude Include="Flight.h" />
     <ClInclude Include="Ids.h" />
+    <ClInclude Include="Ledger.h" />
     <ClInclude Include="LightDelay.h" />
     <ClInclude Include="Message.h" />
     <ClInclude Include="OperationPlan.h" />
@@ -206,9 +208,11 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Arden.cpp" />
+    <ClCompile Include="Desk.cpp" />
     <ClCompile Include="Doctrine.cpp" />
     <ClCompile Include="Fight.cpp" />
     <ClCompile Include="Flight.cpp" />
+    <ClCompile Include="Ledger.cpp" />
     <ClCompile Include="Message.cpp" />
     <ClCompile Include="OperationPlan.cpp" />
     <ClCompile Include="Orbit.cpp" />
