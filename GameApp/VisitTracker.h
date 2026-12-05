@@ -97,6 +97,18 @@ public:
   /// once.
   [[nodiscard]] std::vector<Visit> TakeFinished();
 
+  /// When the last visit to end began: "Since {last visit}" (Interface.md 5.2). None before any
+  /// visit has ended, or since ForgetLast.
+  [[nodiscard]] const std::optional<Moment>& LastStart() const noexcept
+  {
+    return m_lastStart;
+  }
+  /// A new run began: the visits before it are not this run's.
+  void ForgetLast() noexcept
+  {
+    m_lastStart.reset();
+  }
+
 private:
   enum class Presence : std::uint8_t
   {
@@ -116,6 +128,7 @@ private:
   Moment m_lastActivity;
   Moment m_leftAt;
   std::optional<Visit> m_asking;
+  std::optional<Moment> m_lastStart;
   std::vector<Visit> m_finished;
 };
 

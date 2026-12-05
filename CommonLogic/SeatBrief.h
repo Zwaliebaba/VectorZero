@@ -8,6 +8,7 @@
 #include "StarSystem.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,7 @@ struct SeatBrief
   EmpireId empire;
   std::vector<BriefRegion> regions; // in the order the desk lists them
   std::vector<BriefForce> forces;
+  std::optional<ForceId> aboard; // the force the seat rides with, if it rides with one: the court ship
 };
 
 } // namespace CommonLogic

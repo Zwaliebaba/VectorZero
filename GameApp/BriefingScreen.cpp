@@ -237,6 +237,61 @@ struct LightAge
           }};
 }
 
+/// "a", "a and b", "a, b and c".
+[[nodiscard]] std::wstring Listed(std::span<const std::wstring> _items)
+{
+  std::wstring listed;
+  for (std::size_t index = 0; index < _items.size(); ++index)
+  {
+    listed += std::format(L"{}{}", index == 0 ? L"" : (index + 1 == _items.size() ? L" and " : L", "), _items[index]);
+  }
+  return listed;
+}
+
+/// A raid card's send note (Interface.md 5.4, the owner's decision of 5 December 2026): how many
+/// orders, one each for which places, and when they arrive; a time per place only where they differ.
+[[nodiscard]] std::wstring SendNote(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed, const SeatOrders& _orders,
+                                    const CommonLogic::OrderRequest& _request, std::wstring_view _region)
+{
+  const std::span<const CommonLogic::SituationReading> readings = _feed.view->Situations();
+  std::vector<std::wstring> places;
+  std::vector<std::pair<std::wstring, CommonLogic::SimTime>> lands;
+  places.reserve(_card.situations.size());
+  lands.reserve(_card.situations.size());
+  for (const std::size_t index : _card.situations)
+  {
+    if (index >= readings.size())
+    {
+      continue;
+    }
+    places.push_back(SubjectText(*_feed.system, readings[index].report.situation.about));
+    CommonLogic::OrderRequest each = _request;
+    each.premise = readings[index].report.situation.about;
+    if (const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(each); moments.has_value())
+    {
+      lands.emplace_back(places.back(), moments->lands);
+    }
+  }
+  std::wstring note = std::format(L"Sends {} orders, one each for {}.", places.size(), Listed(places));
+  if (lands.empty())
+  {
+    return note;
+  }
+  const bool together = std::ranges::all_of(lands, [&lands](const std::pair<std::wstring, CommonLogic::SimTime>& _each)
+                                            { return _each.second == lands.front().second; });
+  if (together)
+  {
+    return note + std::format(L" All arrive at {} at {}.", _region, ClockText(lands.front().second, _feed.now));
+  }
+  std::vector<std::wstring> each;
+  each.reserve(lands.size());
+  for (const auto& [place, at] : lands)
+  {
+    each.push_back(std::format(L"{} at {}", place, ClockText(at, _feed.now)));
+  }
+  return note + std::format(L" They arrive at {}.", Listed(each));
+}
+
 } // namespace
 
 BriefingScreen::CardKey BriefingScreen::KeyOf(const BriefingCard& _card) noexcept
@@ -617,6 +672,8 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
     m_chosen.reset();
     m_whyOpen = false;
     m_makeStanding = false;
+    m_perPlaceOpen = false;
+    m_perPlace.clear();
     m_comparing = false;
     m_cardFirst = 0;
   }
@@ -944,6 +1001,56 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
                       }
                     }});
 
+  // 5a. A raid that needs you: a different answer for one place (Interface.md 5.4). Each place
+  // follows the answer chosen above until one of its own is chosen.
+  const bool perPlace = needs && _card.kind == CardKind::Raid && _card.situations.size() > 1;
+  if (perPlace && !m_perPlaceOpen)
+  {
+    blocks.push_back(
+      {target, [this, &_ui](const Rect& _rect)
+       {
+         if (_ui.Button(NeuronClient::MakeId("briefing-per-place"),
+                        {_rect.left, _rect.top, std::min(_rect.right, _rect.left + _ui.Pixels(LINK_MILLIMETERS)), _rect.bottom},
+                        L"Different answer for one place…", Emphasis::Quiet))
+         {
+           m_perPlaceOpen = true;
+         }
+       }});
+  }
+  else if (perPlace)
+  {
+    std::vector<std::wstring_view> names;
+    names.reserve(responses.size());
+    for (const CommonLogic::Response response : responses)
+    {
+      names.push_back(AnswerName(response));
+    }
+    for (std::size_t slot = 0; slot < _card.situations.size(); ++slot)
+    {
+      const std::size_t index = _card.situations[slot];
+      if (index >= readings.size())
+      {
+        continue;
+      }
+      const std::wstring name = SubjectText(*_feed.system, readings[index].report.situation.about);
+      const auto own = m_perPlace.find(index);
+      const std::wstring said = own != m_perPlace.end() || !m_chosen.has_value() ? name : std::format(L"{} (as above)", name);
+      // The place's name and its answers are one block, so that a page never parts them.
+      const float named = HeightOf(_ui, said, _ui.Body(), width);
+      blocks.push_back({named + target, [this, &_ui, names = names, said = said, named, index, slot, theme](const Rect& _rect)
+                        {
+                          _ui.Label(_rect, said, _ui.Body(), theme.mutedText);
+                          const auto found = m_perPlace.find(index);
+                          std::size_t selected = found != m_perPlace.end() ? found->second : m_chosen.value_or(names.size());
+                          if (_ui.Choice(NeuronClient::ChildId(NeuronClient::MakeId("briefing-place-answer"), slot),
+                                         {_rect.left, _rect.top + named, _rect.right, _rect.bottom}, names, selected))
+                          {
+                            m_perPlace[index] = selected;
+                          }
+                        }});
+    }
+  }
+
   // 6. If you do nothing.
   std::wstring nothing;
   if (needs)
@@ -1041,12 +1148,14 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
       label = std::format(L"Send: {}", AnswerName(*chosen));
       request.kind = CommonLogic::OrderKind::Answer;
       request.response = *chosen;
-      if (const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(request); moments.has_value())
+      if (_card.situations.size() > 1)
       {
-        below = _card.situations.size() > 1 ? std::format(L"Sends {} orders, one for each place. All arrive at {} at {}.",
-                                                          _card.situations.size(), regionName, ClockText(moments->lands, _feed.now))
-                                            : std::format(L"Arrives there {}. You hear the result from {}.",
-                                                          ClockText(moments->lands, _feed.now), ClockText(moments->resultKnown, _feed.now));
+        below = SendNote(_card, _feed, _orders, request, regionName);
+      }
+      else if (const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(request); moments.has_value())
+      {
+        below = std::format(L"Arrives there {}. You hear the result from {}.", ClockText(moments->lands, _feed.now),
+                            ClockText(moments->resultKnown, _feed.now));
       }
     }
   }
@@ -1091,8 +1200,13 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
       {
         if (index < readings.size())
         {
-          request.premise = readings[index].report.situation.about;
-          if (_orders.Submit(request).has_value())
+          CommonLogic::OrderRequest each = request;
+          each.premise = readings[index].report.situation.about;
+          if (const auto own = m_perPlace.find(index); own != m_perPlace.end() && own->second < responses.size())
+          {
+            each.response = responses[own->second];
+          }
+          if (_orders.Submit(each).has_value())
           {
             ++_result.ordersSent;
           }
