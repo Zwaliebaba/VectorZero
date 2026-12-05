@@ -168,14 +168,14 @@ For the first answers an order would have had to leave Halla on Monday at 20:59,
 
 ### 3.7 Saving
 
-A versioned binary format: a magic number, a version, the whole `World`, every `PlaceView`, the state of the random generator, the clock anchor and the delay scale. It is written to the run folder as `Run.sav` through a temporary file and a rename, at the end of every visit, every 10 minutes while the game is open, and on exit. The run folder is `%LOCALAPPDATA%\VectorZero\Run` unless `--run <folder>` names another, so that one run can live in a folder both devices reach. A loader refuses a version it does not know. There is no migration in the MVP: a new version starts a new run.
+A versioned binary format: a magic number, a version, the whole `World`, every `PlaceView`, the state of the random generator, the clock anchor and the delay scale. It is written to the run folder as `Run.sav` through a temporary file and a rename, at the end of every visit, every 10 minutes while the game is open, and on exit. The run folder is `%LOCALAPPDATA%\VectorZero\Run` unless `--run <folder>` names another, so that one run can live in a folder both devices reach. A loader refuses a version it does not know. There is no migration in the MVP: a new version starts a new run. Beside `Run.sav` and the logs of 3.8, a developer's reveal of the truth writes `Truth.log` there (3.8).
 
 ### 3.8 The run: logs and developer controls
 
 Both live in `Client`.
 
-- **The logs** are written to the run folder (3.7): `Visits.csv`, `Choices.csv`, `Events.log` and `Beliefs.log`. Section 15 lists what each holds. A visit begins when the window gains focus after 5 minutes away, and ends when it loses focus, is minimised or has been idle for 5 minutes. At the end of a visit the build asks two things, one tap each: "did you want this visit?" and "do you want the next one?".
-- **Developer controls** sit behind `--dev`: speed ×1, ×60 and ×3600; jump ahead; a new run; the delay scale; a generated raid plan from a seed; and a reveal of the truth. Any use marks the run as not counting, in `Visits.csv`. A run at a delay scale other than 100 is a comparison arm and is marked as one.
+- **The logs** are written to the run folder (3.7): `Visits.csv`, `Choices.csv`, `Events.log` and `Beliefs.log`. Section 15 lists what each holds. A visit begins when the window gains focus after 5 minutes away, and ends when it loses focus, is minimised or has been idle for 5 minutes. At the end of a visit the build asks two things, one tap each: "did you want this visit?" and "do you want the next one?". A visit that ended while the window was not in front asks when the player next looks; the desk also has an "End visit" button, which ends the visit there and then and asks at once (the owner's answers of 5 December 2026). A visit counts as idle after 5 minutes without input.
+- **Developer controls** sit behind `--dev`: speed ×1, ×60 and ×3600; jump ahead; a new run; the delay scale; a generated raid plan from a seed; and a reveal of the truth. Any use marks the run as not counting, in `Visits.csv`. The reveal draws nothing: the client asks the server, through the run host, to write the true state at that moment into `Truth.log` in the run folder, beside `Events.log`, and the client never reads it (3.5). The writer is server code. The developer page is opened with the 9 key, and by a button on the desk for touch (the owner's answers of 5 December 2026). A run at a delay scale other than 100 is a comparison arm and is marked as one.
 
 ### 3.9 Drawing
 
@@ -617,6 +617,8 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-012 | Operations and the plain orders of section 12 | S4.6 |
 | ADR-013 | The desk and the ledger, from the seat's view | S4.7 |
 | ADR-014 | Raid plans, the raid generator and the records of the run logs | S4.9 |
+| ADR-015 | The run folder, visits and the developer controls | S4.9 |
+| ADR-016 | The seat screens and the one-process run host | S4.8, S4.9 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

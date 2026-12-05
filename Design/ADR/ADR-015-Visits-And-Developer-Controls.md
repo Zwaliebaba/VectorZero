@@ -1,6 +1,6 @@
 # ADR-015 — The run folder, visits and the developer controls
 
-Status: proposed, 5 December 2026. Task: MvpPlan S4.9, the client's half.
+Status: accepted, 5 December 2026, with the owner's answers of that day (below). Task: MvpPlan S4.9, the client's half.
 
 ## Context
 
@@ -54,11 +54,20 @@ MvpPlan 3.7 and 3.8 give the client four things to do: find the run folder, tell
 - **Starting a run.** `Client::SetRunHost` takes the function that starts a run in the server from a `NewRunRequest`, which carries a delay scale and an optional raid seed. The client resets its own anchor and marks only if the server reports that it started the run. `NewRunRequest::raidSeed` is what the seeded raid generator receives. In this build `VectorZero.exe` runs no server, so no host is set, and the page says so.
 - **The visit log.** `Client::SetVisitLog` takes the function that receives each completed `Visit` with the run's `RunMarks` at that moment. The log that writes `Visits.csv` sits behind it. This half writes no file format.
 
-**No reveal of the truth.** MvpPlan 3.8 lists one, but the client half cannot see the truth. That is the plan's own rule (3.5), and `Build/CheckProjectFiles.py` enforces it. The reading proposed here is a server-side tool: a `--dev` build asks the server, through the same host, to write the truth at the current moment into the run folder, beside `Events.log`. It does not show the truth on screen. Using it marks the run as not counting. The owner decides; it is not built.
+**The reveal of the truth is the server's.** MvpPlan 3.8 lists one, but the client half cannot see the truth. That is the plan's own rule (3.5), and `Build/CheckProjectFiles.py` enforces it. So a `--dev` build asks the server, through the run host, to write the truth at the current moment into the run folder, beside `Events.log`. The client draws none of it. Using it marks the run as not counting. The owner chose this reading (below); ADR-016 builds it.
+
+## The owner's answers of 5 December 2026
+
+- **Visit questions.** They keep being asked on return, as built: a visit that ended while the window was not in front asks when the player next looks. The desk also gets an **"End visit"** button, which ends the visit at once and asks its two questions at once.
+- **Idle.** No input for `VISIT_IDLE_MINUTES` (5) counts as idle, as built.
+- **The reveal of the truth.** Under `--dev`, the client asks the server, through the run host, to write the true state at that moment into the run folder beside `Events.log`. The client draws nothing, and the run no longer counts. The writer is server code, in `GameLogic` or `NeuronServer`, never in `GameApp`.
+- **The developer page on the desk.** The page gets a place on the desk, so that it can be opened by touch as well as with the 9 key.
+
+ADR-016 records how the screens and the one-process server carry these out.
 
 ## What it forecloses
 
 - A visit started by input alone while the window never lost focus, except after an idle end.
-- Asking the two questions before the window loses focus, which would need a deliberate "end visit" action that the plan does not have.
+- Asking the two questions before the window loses focus, except by the desk's "End visit" button (the owner's answer above).
 - A delay scale changed during a run.
-- A reveal of the truth drawn by the client.
+- A reveal of the truth drawn by the client, or written by client code.
