@@ -1,10 +1,12 @@
 #include "pch.h"
 
+#include "Arden.h"
 #include "Catalogue.h"
 #include "Convoy.h"
 #include "Desk.h"
 #include "Flight.h"
 #include "Governor.h"
+#include "HostedRun.h"
 #include "Ledger.h"
 #include "Message.h"
 #include "Order.h"
@@ -12,8 +14,10 @@
 #include "Report.h"
 #include "ResponseBudget.h"
 #include "RulersDesk.h"
+#include "SeatBrief.h"
 #include "SimTime.h"
 #include "Situation.h"
+#include "StarSystem.h"
 #include "Tuning.h"
 #include "Units.h"
 #include "Universe.h"
@@ -24,7 +28,9 @@
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <variant>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using CommonLogic::BodyId;
@@ -280,6 +286,56 @@ public:
     const CommonLogic::SeatLink link{SeatNow(desk), VESPER_WORKS, universe.DelayScaleHundredths()};
     Assert::IsTrue(line.leaveBy == link.LeaveBy(universe.System(), actBy.value_or(SimTime{})));
     Assert::IsTrue(read.nothingNeedsYouBefore.has_value() && *read.nothingNeedsYouBefore <= line.leaveBy);
+  }
+
+  // The owner's case: the hosted fortnight at Mon 07:02:30, the seat aboard the court ship two
+  // light-minutes from Vesper Works. Raiders seen there at 06:59 can arrive from 11:50, and Vesper's
+  // governor acts at 09:50. The seat holds that act-by, so the ledger has doctrine answer at 09:50
+  // there and 09:51 here, a moment and not a "from", and an order sent now lands 2 h 45 min before
+  // it. A window of under three hours is still doctrine's, and the desk files it so.
+  TEST_METHOD(TheOwnersMomentReadsTheGovernorsActBy)
+  {
+    GameLogic::HostedRun run;
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden(); // the client's Arden (ADR-014)
+    const SimTime now = SimTime::Start() + SimDuration::Seconds(150);
+    run.CatchUp(now);
+    const CommonLogic::PlaceView& view = run.View();
+    const CommonLogic::BriefRegion& vesper = run.Brief().regions[1];
+    const CommonLogic::SituationReading* reading = nullptr;
+    for (const CommonLogic::SituationReading& held : view.Situations())
+    {
+      if (reading == nullptr && held.report.region == vesper.region &&
+          held.report.situation.about == SituationSubject{SituationKind::UnknownContactInbound, VESPER_WORKS.index})
+      {
+        reading = &held;
+      }
+    }
+    Assert::IsTrue(reading != nullptr && reading->report.situation.actBy.has_value());
+    const auto clock = [](SimTime _time) { return CommonLogic::FormatClock(_time, SimDuration::Hours(7)); };
+    Assert::AreEqual(std::string("Mon 09:50"), clock(reading->report.situation.actBy.value_or(SimTime{})));
+
+    const CommonLogic::SeatLink link{run.SeatNow(), vesper.governor, run.DelayScaleHundredths()};
+    const CommonLogic::LedgerInputs inputs{now, link, CommonLogic::SettlementKind::Developed};
+    const CommonLogic::Ledger ledger = CommonLogic::ReadLedger(view, *reading, arden, inputs);
+    Assert::IsTrue(ledger.reaches.has_value());
+    const CommonLogic::LedgerRow& answered = ledger.rows[ledger.reaches.value_or(0)];
+    Assert::IsTrue(answered.event == CommonLogic::LedgerEvent::Answered && !answered.earliest);
+    Assert::AreEqual(std::string("Mon 09:50"), clock(answered.there.value_or(SimTime{})));
+    Assert::AreEqual(std::string("Mon 09:51"), clock(answered.here));
+    Assert::AreEqual(std::string("2 h 45 min"), CommonLogic::FormatDuration(ledger.Margin().value_or(SimDuration{})));
+
+    std::vector<CommonLogic::DeskRegion> regions;
+    for (const CommonLogic::BriefRegion& region : run.Brief().regions)
+    {
+      regions.push_back({region.region, region.governor});
+    }
+    CommonLogic::DeskInputs deskInputs;
+    deskInputs.now = now;
+    deskInputs.seat = run.SeatNow();
+    deskInputs.delayScaleHundredths = run.DelayScaleHundredths();
+    deskInputs.regions = regions;
+    const CommonLogic::Desk desk = CommonLogic::ReadDesk(view, arden, deskInputs);
+    Assert::IsTrue(FiledAs(desk, view, vesper.region, reading->report.situation) == CommonLogic::RegionReportKind::ShortWindow);
   }
 
   // A raider bound for Halla threatens Vesper's Tuesday convoy, and act-by is two hours before the

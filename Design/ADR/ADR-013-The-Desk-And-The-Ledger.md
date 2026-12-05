@@ -1,6 +1,6 @@
 # ADR-013 — The desk and the ledger
 
-Status: accepted, 5 December 2026. Written with stage 4 of the MVP plan (S4.7). Amended the same day for the owner's decisions that governors report act-by when a situation opens and whenever it moves, and that a siege is a contact's arrival only if the contact is the besieger (MvpPlan section 13).
+Status: accepted, 5 December 2026. Written with stage 4 of the MVP plan (S4.7). Amended the same day for the owner's decisions that governors report act-by when a situation opens and whenever it moves, and that a siege is a contact's arrival only if the contact is the besieger (MvpPlan section 13); and again for the owner's decision that a threat whose bound has passed with no siege heard reads as its own state, "Watch: no siege heard" (D60).
 
 ## Context
 
@@ -57,7 +57,10 @@ The arrival had a fault of its own. A siege was read as the arrival of any conta
 - short window;
 - too late;
 - ended unanswered;
-- last transmission.
+- last transmission;
+- no siege heard.
+
+**No siege heard** (`NoSiegeHeard`, the owner's decision of 5 December 2026, D60) is a situation about a settlement, other than an unknown contact inbound, with no act-by, nothing applied, not ended, and whose arrival bound is an estimate that has passed: the contact could have arrived, no siege has been heard, and standing orders hold. Before the decision such a situation was filed by its window, which had closed, as a short window or too late, as though something had been missed. It is placed before the window is read, so it is never a decision. The bound is compared with now as a moment there, as act-by is: news of a siege that began at the bound reaches the seat a light delay later, so near a far region the state shows before a siege could have been heard. That is read from the decision's words, "the contact could have arrived", and is the owner's to confirm. The ledger reads it the same way: its answered row carries `LedgerMark::NoSiegeHeard`, and the screens print "Watch: no siege heard" for the report, the row and the verdict on an order sent now. When a siege is heard the arrival is known, the governor reports an act-by, and the situation leaves the state.
 
 `OpensInFull()` is true for applied doctrine and a last transmission (3.5).
 
@@ -94,14 +97,15 @@ An answer sent now is placed where it lands, with its result right after it. `re
 These were run and passed under GCC 13 in this repository's cloud container, and under AddressSanitizer and UndefinedBehaviorSanitizer.
 
 **`CommonLogicTests`:**
-- **`DeskTests`, ten tests.** The tenth reads the operations in motion from the seat's view: heard in part, done, failed, silent and superseded.
+- **`DeskTests`, eleven tests.** The eleventh reads the operations in motion from the seat's view: heard in part, done, failed, silent and superseded.
 - **The first seven.** The four groups in their order whatever order the inputs come in, and the operations by due time. A report past its time is overdue and one due now is not. A window of 5 h 59 min is doctrine's and one of 6 h is offered. An act-by at the Pale that an order misses by a minute is doctrine's, and one it makes by a minute is offered. Decisions are sorted by when their order must leave, and "nothing known needs you before" follows the earliest of both groups. Answered, ended and fallen reports sit under their region. A threat waiting on the clock is bounded by the arrival.
 - **The two added with the owner's decisions on act-by.** An inbound act-by the seat has not heard is estimated two hours before the arrival: a contact seven hours out is doctrine's, one nine hours out is offered, and the ledger reads the same estimate as a "from". A threat that names no contact is bounded by the contacts inbound to its settlement, not by a shortest warning of nothing.
+- **The one added with the owner's decision on a threat with no siege heard,** `AThreatWhoseArrivalHasPassedUnheardIsWatched`, below.
 - **`LedgerTests`, five tests.** The Farpoint example row for row, with the seat holding the sighting and without it. Rows moving from *not yet heard* to *known* as the siege, the assault's answer and the last transmission arrive. An answer landing after the fall reaches nothing. A siege by another force leaves the raiders' arrival where their track puts it; a siege by the raiders is their arrival.
 
 **`GameLogicTests`:**
-- **`FarpointTests`.** The engine plays the example: raiders coast past Farpoint's 20,000 km at Tuesday 02:00:05 with their drives off, and a seat at Halla reads the Pale's report at 07:05. The ledger reproduces the plan's seven rows to the minute. Its known rows' "here" is the moment the report reached the seat, to the millisecond. Its order has the moments `Universe::Draft` gives. The desk shows the sighting as handled by doctrine and the threat it raised as doctrine's from the start.
-- **`ActByTests`, three tests,** on section 12's world. A raider three hours out at 1 g: the report that opens its situation carries the governor's act-by, one report and not two; the desk files it as doctrine's for its short window; and the ledger's answer is that act-by as a moment, not a "from", with an order sent now reaching it by the margin it gives. A second raider bound for Vesper Works while a first besieges it: its window is the governor's act-by, days long, and the desk offers it with the leave-by that act-by gives. A convoy threatened whose act-by moves when Turn back becomes the standing answer: the move reaches the seat before anything has been applied.
+- **`FarpointTests`.** The engine plays the example: raiders coast past Farpoint's 20,000 km at Tuesday 02:00:05 with their drives off, and a seat at Halla reads the Pale's report at 07:05. The ledger reproduces the plan's seven rows to the minute. Its known rows' "here" is the moment the report reached the seat, to the millisecond. Its order has the moments `Universe::Draft` gives. The desk shows the sighting as handled by doctrine, and the threat it raised as watched with no siege heard, since the raiders could have arrived at 02:33 there and nothing has been heard of a siege.
+- **`ActByTests`, four tests,** on section 12's world. A raider three hours out at 1 g: the report that opens its situation carries the governor's act-by, one report and not two; the desk files it as doctrine's for its short window; and the ledger's answer is that act-by as a moment, not a "from", with an order sent now reaching it by the margin it gives. A second raider bound for Vesper Works while a first besieges it: its window is the governor's act-by, days long, and the desk offers it with the leave-by that act-by gives. A convoy threatened whose act-by moves when Turn back becomes the standing answer: the move reaches the seat before anything has been applied. The fourth, on the hosted run, is below.
 
 **Measured** with GCC 13 at -O1, by timing a binary of only the named tests three times in this container: `FarpointTests` runs in 24 to 36 ms, and the eleven desk and ledger tests together in 8 to 20 ms. At the factor of 13 that ADR-011 measured for CI's Debug build, they add well under a second to CI. Measured the same way after the owner's decisions on act-by, `ActByTests` runs in 22 to 47 ms, and the fifteen desk and ledger tests together in 5 to 11 ms.
 
@@ -141,6 +145,12 @@ With the owner's decisions on act-by, each of these was tried alone against both
 - a threat without a contact bounded by the shortest warning alone: `AThreatIsBoundedByTheContactsInboundToIt`.
 
 The governor as it was before the decision, opening reports without act-by and moves unreported, fails all three `ActByTests`.
+
+With the decision on a threat with no siege heard, `DeskTests`' `AThreatWhoseArrivalHasPassedUnheardIsWatched` reads a threat whose contact could have arrived two hours ago, and one that could arrive in a minute: the first is watched on the desk and in the ledger, the second is not. `ActByTests`' `TheOwnersMomentReadsTheGovernorsActBy` pins the owner's moment of the hosted run, Mon 07:02: Vesper Works' act-by Mon 09:50, heard 09:51, a margin of 2 h 45 min, filed as a short window. Each of these was tried alone against every suite, and each failed the tests named:
+- the desk not placing the state: `AThreatWhoseArrivalHasPassedUnheardIsWatched`, `AThreatThatWaitsForTheClockIsBoundedByTheArrival` and `FarpointTests`;
+- the ledger not marking its row: `AThreatWhoseArrivalHasPassedUnheardIsWatched`;
+- the state taken before the bound has passed: `AThreatWhoseArrivalHasPassedUnheardIsWatched`, `AThreatThatWaitsForTheClockIsBoundedByTheArrival` and `AThreatIsBoundedByTheContactsInboundToIt`;
+- the verdict on an order sent now left at "too late": `SeatScreensTests`' `AThreatWithNoSiegeHeardReadsAsWatched`.
 
 ## What it costs
 

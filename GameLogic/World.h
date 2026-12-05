@@ -391,8 +391,8 @@ public:
   [[nodiscard]] bool IsFar(CommonLogic::PlaceId _region, CommonLogic::PlaceId _seatPlace, CommonLogic::SimTime _now,
                            std::int32_t _delayScaleHundredths) const;
 
-  /// Sends each seat of its empire that _region is far from its summary: the readings of the tracks
-  /// it heard after _since, and _pools.
+  /// Sends each seat of its empire _region's summary: _pools, and to a seat it is far from, the
+  /// readings of the tracks it heard after _since as well.
   void SendSummary(CommonLogic::PlaceId _region, CommonLogic::SimTime _since, std::vector<CommonLogic::PoolReport> _pools,
                    CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
 

@@ -67,7 +67,12 @@ struct Placement
   line.actBy = situation.actBy;
   if (!line.actBy.has_value() && IsAboutSettlement(situation.about.kind))
   {
-    line.actBy = EstimatedActBy(situation, ArrivalBoundOf(_view, situation, _system).at);
+    const ArrivalBound arrival = ArrivalBoundOf(_view, situation, _system);
+    if (NoSiegeHeard(situation, arrival, _inputs.now))
+    {
+      return {std::nullopt, RegionReportKind::NoSiegeHeard};
+    }
+    line.actBy = EstimatedActBy(situation, arrival.at);
     line.actByEstimated = true;
   }
   if (line.actBy.has_value())

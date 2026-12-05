@@ -4,13 +4,16 @@
 #include "PlaceView.h"
 #include "RulersDesk.h"
 #include "SimTime.h"
+#include "Track.h"
 #include "Units.h"
 #include "Universe.h"
 #include "World.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using CommonLogic::BodyId;
@@ -29,6 +32,7 @@ constexpr std::uint64_t SEED = 20261205;
 constexpr std::uint64_t STREAM = 14;
 
 // Arden's bodies, in the order MakeArden adds them.
+constexpr BodyId HALLA{0};
 constexpr BodyId ASHFALL{5};
 constexpr BodyId PALE_HARBOR{6};
 
@@ -50,7 +54,8 @@ const CommonLogic::FlightProfile ONE_G = {CommonLogic::MILLI_G_PER_G, std::nullo
 } // namespace
 
 // MvpPlan S4.10: a region more than one light-hour from the seat reports once a day, at 07:00, and
-// anything with a clock breaks through at once (D51).
+// anything with a clock breaks through at once (D51). Every region sends its stores in that summary
+// (D60).
 TEST_CLASS(SummaryTests)
 {
 public:
@@ -77,7 +82,6 @@ public:
   }
 
   // The Pale's stores reach the seat in the Pale's summary, sent at 07:00 and heard five hours on.
-  // Home, a few light-minutes from the seat, sends none.
   TEST_METHOD(AFarRegionsSummaryCarriesItsStores)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
@@ -95,11 +99,47 @@ public:
       Assert::IsTrue(heard != nullptr && heard->asOf == summary);
       Assert::AreEqual(5.0, (heard->received - summary).InHours(), 0.5);
     }
-    for (const std::uint32_t pool : {desk.homeMaterials, desk.homePropellant})
+  }
+
+  // Home and Vesper, minutes from the seat, send their stores in the same summary at 07:00, heard
+  // minutes on (the owner's decision of 5 December 2026, D60). A near region has passed its tracks
+  // on at once, so its summary does not send the seat them again: the seat's readings of a raider
+  // Home has seen are still the ones it heard before the summary, heard when they were.
+  TEST_METHOD(ANearRegionsSummaryCarriesItsStoresAndNotItsTracks)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const std::optional<ForceId> raider = universe.AddForceInFlight(RAIDER_EMPIRE, 3, ASHFALL, HALLA, SimTime::Start(), ONE_G);
+    Assert::IsTrue(raider.has_value() && universe.SetHome(*raider, ASHFALL));
+    const SimTime summary = SimTime::Start() + SimDuration::Days(1);
+
+    static_cast<void>(universe.AdvanceTo(summary - SimDuration::Milliseconds(1)));
+    const CommonLogic::Track* before = universe.View(desk.seat).Find(raider.value_or(ForceId{}));
+    Assert::IsTrue(before != nullptr && !before->readings.empty());
+    const std::vector<CommonLogic::TrackReading> heard = before->readings;
+
+    static_cast<void>(universe.AdvanceTo(summary + SimDuration::Hours(1)));
+    for (const std::uint32_t pool : {desk.homeMaterials, desk.homePropellant, desk.vesperMaterials, desk.vesperPropellant})
     {
-      const CommonLogic::PoolReading* heard = PoolHeard(desk, pool);
-      Assert::IsTrue(heard == nullptr || heard->asOf != summary);
+      const CommonLogic::PoolReading* stores = PoolHeard(desk, pool);
+      Assert::IsTrue(stores != nullptr && stores->asOf == summary);
+      Assert::IsTrue(stores->received - summary < SimDuration::Minutes(30));
     }
+    const CommonLogic::Track* after = universe.View(desk.seat).Find(raider.value_or(ForceId{}));
+    Assert::IsTrue(after != nullptr);
+    std::size_t unchanged = 0;
+    for (const CommonLogic::TrackReading& reading : after->readings)
+    {
+      for (const CommonLogic::TrackReading& earlier : heard)
+      {
+        if (earlier.report.sensor == reading.report.sensor && earlier.report.lightLeft == reading.report.lightLeft)
+        {
+          Assert::IsTrue(reading.received == earlier.received);
+          ++unchanged;
+        }
+      }
+    }
+    Assert::IsTrue(unchanged > 0);
   }
 };
 

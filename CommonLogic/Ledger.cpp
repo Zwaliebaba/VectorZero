@@ -173,6 +173,13 @@ SimTime EstimatedActBy(const Situation& _situation, SimTime _arrival) noexcept
   return _arrival;
 }
 
+bool NoSiegeHeard(const Situation& _situation, const ArrivalBound& _arrival, SimTime _now) noexcept
+{
+  return !_situation.actBy.has_value() && !_situation.applied.has_value() && !_situation.ended.has_value() &&
+         IsAboutSettlement(_situation.about.kind) && _situation.about.kind != SituationKind::UnknownContactInbound && !_arrival.known &&
+         _arrival.at <= _now;
+}
+
 Ledger ReadLedger(const PlaceView& _view, const SituationReading& _reading, const StarSystem& _system, const LedgerInputs& _inputs)
 {
   const PlaceId region = _reading.report.region;
@@ -232,7 +239,11 @@ Ledger ReadLedger(const PlaceView& _view, const SituationReading& _reading, cons
   else if (aboutSettlement)
   {
     // The governor has given no act-by yet: the soonest the arrival allows.
-    static_cast<void>(add(LedgerEvent::Answered, EstimatedActBy(situation, arrival.at), governor, false, true));
+    LedgerRow& answered = add(LedgerEvent::Answered, EstimatedActBy(situation, arrival.at), governor, false, true);
+    if (NoSiegeHeard(situation, arrival, _inputs.now))
+    {
+      answered.mark = LedgerMark::NoSiegeHeard;
+    }
   }
 
   // What follows at the settlement: the contact arrives, doctrine answers the assault, and the

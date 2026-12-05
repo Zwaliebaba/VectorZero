@@ -176,7 +176,9 @@ public:
     Assert::IsTrue(ledger.rows[0].brightness == CommonLogic::Brightness::Coasting);
 
     // On the desk the sighting is doctrine's, handled, and the threat it raised waits on a clock that
-    // could start 34 minutes after the sighting: doctrine's from the start. Nothing needs the seat.
+    // could have started 34 minutes after the sighting and has not been heard to: it is watched,
+    // "no siege heard", and standing orders hold (the owner's decision of 5 December 2026). Nothing
+    // needs the seat.
     const std::array<CommonLogic::DeskRegion, 3> regions = {CommonLogic::DeskRegion{desk.home, HALLA},
                                                             CommonLogic::DeskRegion{desk.vesper, VESPER_WORKS},
                                                             CommonLogic::DeskRegion{desk.pale, PALE_HARBOR}};
@@ -197,7 +199,7 @@ public:
       else
       {
         Assert::IsTrue(situation.about.kind == SituationKind::SettlementThreatened);
-        Assert::IsTrue(report.kind == CommonLogic::RegionReportKind::ShortWindow);
+        Assert::IsTrue(report.kind == CommonLogic::RegionReportKind::NoSiegeHeard);
       }
       kinds.push_back(report.kind);
     }

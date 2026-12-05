@@ -1,6 +1,6 @@
 # ADR-011 — Doctrine: situations, responses, act-by, convoys and summaries
 
-Status: accepted, 5 December 2026. Written with stage 4 of the MVP plan (S4.4, S4.5 and S4.10). Amended the same day for the owner's decisions on the scripted nights (S4.11; `GameDesign.md` D55, amended): the default to an unknown contact, and when a cover goes out. Amended again the same day for the owner's decision that a situation's act-by is reported when it opens and whenever it moves (MvpPlan section 13).
+Status: accepted, 5 December 2026. Written with stage 4 of the MVP plan (S4.4, S4.5 and S4.10). Amended the same day for the owner's decisions on the scripted nights (S4.11; `GameDesign.md` D55, amended): the default to an unknown contact, and when a cover goes out. Amended again the same day for the owner's decision that a situation's act-by is reported when it opens and whenever it moves (MvpPlan section 13), and for the decision that a region's daily summary goes to every seat of its empire, near or far (`GameDesign.md` D60).
 
 ## Context
 
@@ -31,6 +31,8 @@ The catalogue leaves much unsaid. The owner's answers of 5 December 2026, and th
 **Each move of act-by is reported** (the owner's decision of 5 December 2026). `Governor::UpdateActBy` works act-by out again and schedules it. `Open` calls it before the opening report goes, so the situation is never reported once without its act-by and again with it at the same moment. `Assess` calls it for every open, unanswered situation and sends the situation again when it moved. The seat therefore holds the governor's own estimate, as MvpPlan 3.5 says it should. Before this, the opening report carried no act-by and a move was not reported, so the seat usually first heard an act-by in the report that doctrine had applied, and until then the desk and the ledger stood the arrival in for it (ADR-013).
 
 It costs messages, not bytes. The stage 3 fortnight of `ScaleTests` sends 634 messages where it sent 491, and fires 607,319 events where it fired 607,176: one delivery for each message more. Its save stays at 25,637 bytes. Without the act-by in the opening report it would send 717. Those are `ScaleTests`' log line under GCC 13 at -O1 in this container, before and after the change and with the opening report's act-by taken out.
+
+**Re-measured** after main's generated raid plan (ADR-014) was merged in, the same way: main at 968fe3a sends 595 messages, fires 607,863 events and saves 29,742 bytes; with act-by reported it sends 789, fires 608,053 and saves 29,432. Why the save is 310 bytes smaller was not traced.
 
 **The governor's word travels.** What doctrine or an order decides is scheduled as event kind 11, at the light delay from the governor's body to where the response acts: a settlement's body, or a convoy's position in flight. A standing Turn back is the one case where that delay shapes act-by itself. Act-by there is set so that the word lands one second before the convoy's midpoint, worked out from where the convoy will be when the word is given; the delay is computed twice to converge.
 
@@ -77,7 +79,11 @@ The amendment moves the stage 3 fortnight of `ScaleTests` a little, because the 
 
 ### Summaries
 
-**A region whose news takes longer than an hour to reach a seat** sends that seat one summary a day, at the hour the run started, by event kind 19. Whether a seat is far is worked out when the region sends, so it changes as the seat moves. Anything with a clock breaks through at once (D51): situations, fights, sieges, last transmissions, a shadow's sighting, and answers to orders. A summary carries the tracks changed since the last one and the region's stores.
+**Every region sends each seat of its empire one summary a day,** at the hour the run started, by event kind 19. Anything with a clock breaks through at once (D51): situations, fights, sieges, last transmissions, a shadow's sighting, and answers to orders. A summary carries the region's stores, and to a seat whose news from the region takes longer than an hour, the tracks changed since the last one as well. Whether a seat is far is worked out when the region sends, so it changes as the seat moves.
+
+The first version sent summaries to far seats only, so a seat never heard the stores of a region near it: over the one-raid week the Regions tab said "no report yet" for Home and Vesper (Interface.md, section 15). The owner decided on 5 December 2026 that the near seats get the same summary (D60). A near seat is sent the stores and not the tracks, because a near region relays each change of a track at once; sent again, a reading the seat already holds would be heard a second time, later, and `PlaceView` would take the later hearing as the reading's. Whether a near seat's summary should carry the tracks is read from the engine, not from the design, and is the owner's to confirm.
+
+It costs a message a day for each near seat and region. The stage 3 fortnight of `ScaleTests` sends 817 messages where it sent 789, fires 608,080 events where it fired 608,053, and saves 29,715 bytes where it saved 29,432. Those are `ScaleTests`' log line under GCC 13 at -O1 in this container, before and after the change.
 
 ### The save
 
@@ -133,7 +139,7 @@ These were run and passed under GCC 13 in this repository's cloud container, and
 **`GameLogicTests`:**
 - `DoctrineTests`: each response does what section 13 and its readings say; act-by for each situation; orders that land, lapse and change doctrine; relief at once drawn to the settlement that falls first; an empty store stopping its region; rationing ending at the next delivery; a cover that would not hold the field staying in its works (`ACoverThatWouldNotHoldTheFieldStaysInItsWorks`, a raider counted at the guard's own strength); and the default shadowing a contact the guard would refuse outside its works and standing to against one it would accept (`TheDefaultShadowsAContactTheGuardWouldRefuseOutsideItsWorks`).
 - `ConvoyTests`: section 12's convoys arrive on their times; a convoy is met only at its ends; stand off and turn back; a standing turn back given in time to land before the midpoint; convoys survive a save.
-- `SummaryTests`: an assault at the Pale reaches the seat at once; a far region's daily summary carries its stores, and a near region sends none.
+- `SummaryTests`: an assault at the Pale reaches the seat at once; a far region's daily summary carries its stores; a near region's carries its stores and not its tracks, which keep the moment they were first heard (`ANearRegionsSummaryCarriesItsStoresAndNotItsTracks`).
 - `SweepTests`: the sweep's named states, above.
 
 **Mutations.** Each of these was tried alone, and each failed at least one test:
@@ -146,8 +152,8 @@ These were run and passed under GCC 13 in this repository's cloud container, and
 - the default to an unknown contact left at Stand to;
 - a cover allowed at the region's accepted odds, the reading before the amendment;
 - a cover allowed where the guard equals the contact as counted, which only `ACoverThatWouldNotHoldTheFieldStaysInItsWorks` catches;
-- a lost track counted as inbound, which only `ALostContactIsNotInbound` catches.
-
+- a lost track counted as inbound, which only `ALostContactIsNotInbound` catches;
+- a near region's summary not sent at all, as before D60, and a near seat sent the tracks with the stores: each fails `ANearRegionsSummaryCarriesItsStoresAndNotItsTracks`.
 Three survive, and are left so:
 - **An inbound act-by allowed to move later**, and **a superseded reassessment left pending**, change how many events fire and not what happens in any test's scenario. The counts above are what hold them; no test does.
 - **Cover never spent at the meeting.** After a fight one side always leaves: a raider that falls back ends the situation and its undo clears the cover, and a guard that withdraws clears its own. The clear inside the engagement matters only when a second hostile side meets the guard in the same arrival, and the MVP has one raider empire.

@@ -455,7 +455,15 @@ Every field is a choice from a list. There is one end condition and no branching
 
 **Decided (D9).** A large empire is ruled through **regions**. A region is a group of settlements and forces under a **governor**, who sits at one of those settlements. The governor applies the player's doctrine (5.1) and a development policy the player sets for the region.
 
-What the player hears depends on distance. A near region reports every event. A far region sends a summary, and detail costs a round trip. Distant knowledge is therefore not only older but coarser.
+What the player hears depends on distance. A near region reports every event. A far region sends a summary, and detail costs a round trip. Distant knowledge is therefore not only older but coarser. Every region, near or far, also sends its stores once a day in that summary (D60), so a near region's stores are never unknown for want of an event.
+
+**Decided (D60). Every region reports its stores daily, and a threat nobody has heard arrive is watched.** The owner decided two things on 5 December 2026, on what the stage 4 build showed:
+- **The daily summary goes to every seat.** A near region sends the same summary a far one does, at the same hour, so its stores reach the seat once a day with their age. *Reading, until the owner confirms it:* a near region has already passed its tracks on as they changed, so the summary it sends a near seat carries the stores alone. Sending the tracks again would mark them heard at the summary's arrival rather than when they were.
+- **"Watch: no siege heard."** A threat whose clock waits on a siege, whose contact could have arrived by now, and whose siege nobody has heard begin is not "too late": nothing is known to have begun, and standing orders hold. It is shown in its own state, "Watch: no siege heard", among what standing orders handle, and its ledger reads the same.
+
+**Why.** Before the first, the regions within a light-hour of the seat, which are the home and the regions around it, never reported their stores at all: the seat read "no figures yet" for both all week while the far region's were a day old. Before the second, a threat whose earliest arrival had passed unheard read as a lost chance, when the only thing known is that nothing has been heard.
+
+**What it costs.** One message a day from each near region to each seat. A near store between summaries is up to a day old, as a far one is; a supply reserve crossing its threshold still breaks through at once (D51).
 
 **Why.** The player rules a handful of regions, not dozens of settlements, and the summaries keep the reading short however large the empire grows.
 
@@ -476,7 +484,7 @@ What the player hears depends on distance. A near region reports every event. A 
 
 **Set aside: no structure**, leaving the delay alone to discourage distant management. The best way to play would become queueing dozens of delayed orders a day, and when the tedious way is the best way, players do it and hate it.
 
-**Open.** How regions are formed and changed (a region is one bound group, D37; whether it may span more is open); what a development policy contains (proposed and not decided: one dial, grow, arm or ship, and one supply rule, "keep so many days and send the rest to region X"); at what distance reports turn into summaries and what a summary holds; what a governor may ask of the player; and whether a governor's settlement serves as the successor seat (4.3).
+**Open.** How regions are formed and changed (a region is one bound group, D37; whether it may span more is open); what a development policy contains (proposed and not decided: one dial, grow, arm or ship, and one supply rule, "keep so many days and send the rest to region X"); at what distance reports turn into summaries, and what a summary holds beyond the stores, which every region sends daily (D60); what a governor may ask of the player; and whether a governor's settlement serves as the successor seat (4.3).
 
 ## 6. The four Xs under delay
 
@@ -932,6 +940,7 @@ In the order the decisions depend on each other.
 | D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
 | D57 | 2026-12-04 | The best answer is the one that loses least for good, counted in materials: a point of strength 20, a unit of propellant 3. Amended 2026-12-05: the trader sells propellant at 4. |
 | D58 | 2026-12-05 | The seat screens are redesigned to `Interface.md`: approved by the owner: one sentence first, plain names for the design's terms (aliases in the glossary), answers that say what they do and risk with the figures under "Compare outcomes", the two clocks drawn, and a guided drill on the one-raid scenario. Amends D49 and D23. Provisional until the first-time test. |
+| D60 | 2026-12-05 | Every region's daily summary of its stores goes to every seat, near or far (read, until confirmed, as the stores alone for a near seat, which has heard the tracks at once). A threat whose contact could have arrived and whose siege nobody has heard begin reads "Watch: no siege heard" among what standing orders handle, not "too late". |
 
 ## 13. Glossary
 

@@ -77,13 +77,14 @@ struct DecisionLine
 /// What became of a region's report, which says how the desk shows it.
 enum class RegionReportKind : std::uint8_t
 {
-  DoctrineApplied, // doctrine answered it there; it opens in full
-  AnsweredByOrder, // the seat's order answered it
-  AnswerSent,      // the seat has sent an answer, which has not been heard to be done
-  ShortWindow,     // unanswered, with a window shorter than SHORT_WINDOW_HOURS: doctrine's from the start
-  TooLate,         // unanswered, and an order sent now would land after act-by: doctrine's
-  EndedUnanswered, // it ended before anything was applied
-  LastTransmission // a settlement of the region fell, and said so; it opens in full
+  DoctrineApplied,  // doctrine answered it there; it opens in full
+  AnsweredByOrder,  // the seat's order answered it
+  AnswerSent,       // the seat has sent an answer, which has not been heard to be done
+  ShortWindow,      // unanswered, with a window shorter than SHORT_WINDOW_HOURS: doctrine's from the start
+  TooLate,          // unanswered, and an order sent now would land after act-by: doctrine's
+  EndedUnanswered,  // it ended before anything was applied
+  LastTransmission, // a settlement of the region fell, and said so; it opens in full
+  NoSiegeHeard      // "Watch: no siege heard": its contact could have arrived, no siege has been heard, standing orders hold
 };
 
 struct RegionReport
