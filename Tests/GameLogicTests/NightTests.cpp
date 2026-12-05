@@ -73,11 +73,12 @@ constexpr std::array<Arrival, 3> ARRIVALS = {{
   {SimDuration::Hours(47) + SimDuration::Minutes(45), "Wednesday 06:45"}, // just before the morning visit
 }};
 
-// The guard and the court ship count 5 dug in, and accept a contact counted at up to 7. On this
-// stream the sensors count every raider of the set a point high: 6, 7 and 9.
+// The guard and the court ship count 4, and 5 dug in. Without the dug-in point they accept a contact
+// counted at up to 6, and dug in up to 7. On this stream the sensors count every raider of the set a
+// point high: 6, 7 and 9.
 constexpr std::array<std::int32_t, 3> RAIDER_POINTS = {
-  5, // below the guard's acceptance
-  6, // at it
+  5, // at the guard's acceptance without its dug-in point: doctrine stands to, and the guard fights
+  6, // above it: doctrine shadows, and the guard left behind refuses
   8  // above it, at double the guard's strength: the scripted night of section 14
 };
 
@@ -132,9 +133,9 @@ struct Shape
 };
 
 constexpr std::array<std::array<Shape, RAIDER_POINTS.size()>, ARRIVALS.size()> SHAPES = {{
-  {{{{3, 3, 3}, true}, {{0, 0, 0}, true}, {{0, 0, 0}, true}}},   // Tuesday 22:15
-  {{{{2, 3, 3}, false}, {{4, 0, 0}, false}, {{0, 0, 0}, true}}}, // Wednesday 01:20
-  {{{{2, 2, 3}, false}, {{4, 4, 0}, false}, {{0, 0, 0}, true}}}, // Wednesday 06:45
+  {{{{2, 2, 2}, true}, {{0, 0, 0}, true}, {{0, 0, 0}, true}}}, // Tuesday 22:15
+  {{{{2, 2, 2}, true}, {{0, 0, 0}, true}, {{0, 0, 0}, true}}}, // Wednesday 01:20
+  {{{{2, 2, 2}, true}, {{0, 0, 0}, true}, {{0, 0, 0}, true}}}, // Wednesday 06:45
 }};
 
 /// Whether _ruler looks at the desk at _now.
@@ -405,8 +406,8 @@ struct Outcome
 
 // S4.11 and G1: every night of the set, for a ruler who visits four times a day, one who checks
 // every half hour and one who never leaves, under each guard rule (D54). What each loses for good is
-// written to Design/Playtests/Rules1-Checks.md with how it was measured, and why the nights that fail
-// G1 fail; a failure is a finding for the owner, and is held as measured.
+// written to Design/Playtests/Rules1-Checks.md with how it was measured, and why any night that fails
+// G1 fails; a failure is a finding for the owner, and is held as measured.
 TEST_CLASS(NightTests)
 {
 public:

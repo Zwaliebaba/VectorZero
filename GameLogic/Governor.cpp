@@ -47,6 +47,13 @@ constexpr std::int64_t TENTHS = 10;
   return std::max(1, (_report.strengthLowPoints + _report.strengthHighPoints) / 2);
 }
 
+/// The contact of _situation as _view counts it: its band, or nothing where it is not tracked.
+[[nodiscard]] std::int32_t ContactPoints(const CommonLogic::PlaceView& _view, const Situation& _situation)
+{
+  const CommonLogic::Track* track = _situation.contact.has_value() ? _view.Find(*_situation.contact) : nullptr;
+  return track != nullptr ? BandPoints(track->Current().report) : 0;
+}
+
 [[nodiscard]] bool IsSettlementSituation(SituationKind _kind) noexcept
 {
   return _kind == SituationKind::UnknownContactInbound || _kind == SituationKind::SettlementUnderAssault ||
@@ -404,7 +411,21 @@ void Governor::ActBy(Universe& _universe, std::uint32_t _situation)
     return;
   }
   const Place& place = _universe.m_world.PlaceAt(m_region);
-  Decide(_universe, situation, place.doctrine.AnswerTo(situation.about.kind), false);
+  const std::optional<Response> standing = place.doctrine.standing[static_cast<std::uint8_t>(situation.about.kind)];
+  Decide(_universe, situation, standing.value_or(DefaultFor(_universe, situation)), false);
+}
+
+Response Governor::DefaultFor(const Universe& _universe, const Situation& _situation) const
+{
+  if (_situation.about.kind != SituationKind::UnknownContactInbound || !Allows(_universe, _situation, Response::Shadow))
+  {
+    return CommonLogic::DefaultResponse(_situation.about.kind);
+  }
+  const World& world = _universe.m_world;
+  const Place& place = world.PlaceAt(m_region);
+  const CommonLogic::BodyId body{static_cast<std::uint16_t>(_situation.about.subject)};
+  const std::int32_t own = world.StrengthOf(world.ForcesAt(body, place.empire, _universe.m_now));
+  return CommonLogic::Accepts(place.odds, own, ContactPoints(place.view, _situation)) ? Response::StandTo : Response::Shadow;
 }
 
 bool Governor::Allows(const Universe& _universe, const Situation& _situation, Response _response) const
@@ -434,10 +455,13 @@ bool Governor::Allows(const Universe& _universe, const Situation& _situation, Re
     return _situation.contact.has_value() && !guard().empty();
   case Response::CoverTheApproach:
   {
+    // A cover never trades the works for a losing field (the owner's decision of 5 December 2026).
+    // It is judged without the dug-in point, which a cover gives up, against the contact as counted:
+    // the guard goes out only where it outnumbers the contact, and so holds the field even against
+    // the point more that the band allows, a tie going to it as the side there first. Every
+    // accepted odds accept that.
     const std::vector<ForceId> forces = guard();
-    const CommonLogic::Track* track = _situation.contact.has_value() ? place.view.Find(*_situation.contact) : nullptr;
-    const std::int32_t enemy = track != nullptr ? BandPoints(track->Current().report) : 0;
-    return !forces.empty() && CommonLogic::Accepts(place.odds, world.StrengthOf(forces), enemy);
+    return !forces.empty() && world.StrengthOf(forces) > ContactPoints(place.view, _situation);
   }
   case Response::BuyThemOff:
   {
@@ -479,7 +503,7 @@ void Governor::Decide(Universe& _universe, Situation& _situation, Response _resp
   Response response = _response;
   if (!Allows(_universe, _situation, response))
   {
-    response = CommonLogic::DefaultResponse(_situation.about.kind);
+    response = DefaultFor(_universe, _situation);
     if (!Allows(_universe, _situation, response))
     {
       response = Response::Stay;

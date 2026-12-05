@@ -291,7 +291,7 @@ const Row TABLE[] = {
   {TUVE, 8, false, false},         // a yard makes nothing
   {VESPER_WORKS, 4, true, true},   // Ashfall's own group
   {VESPER_CUT, 3, true, true},     // Ashfall's own group
-  {PALE_HARBOR, 4, false, false},  // 36 AU from Ashfall
+  {PALE_HARBOR, 3, false, false},  // 36 AU from Ashfall
   {FARPOINT, 2, false, true},      // 36 AU from Ashfall, and the richest site
 };
 
