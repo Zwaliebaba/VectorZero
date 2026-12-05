@@ -1180,10 +1180,10 @@ bool Ui::CoachMark(WidgetId _id, const Rect& _target, std::wstring_view _title, 
   const float titleHeight = Measure(_title, bold, inner).height;
   const float textHeight = Measure(_text, Body(), inner).height;
   const float stepHeight = Measure(_step, Body(), inner).height;
-  const float small = spacing * 0.5f;
+  const float shortGap = spacing * 0.5f;
   float height = 2.0f * padding + titleHeight;
-  height += textHeight > 0.0f ? small + textHeight : 0.0f;
-  height += stepHeight > 0.0f ? small + stepHeight : 0.0f;
+  height += textHeight > 0.0f ? shortGap + textHeight : 0.0f;
+  height += stepHeight > 0.0f ? shortGap + stepHeight : 0.0f;
   height += _primary.empty() ? 0.0f : spacing + TargetPixels();
   const Rect card = PlaceBeside(hole, {width, height});
   AddCover(ChildId(_id, CARD_PART), card);
@@ -1198,12 +1198,12 @@ bool Ui::CoachMark(WidgetId _id, const Rect& _target, std::wstring_view _title, 
   top += Label({left, top, left + inner, card.bottom}, _title, bold, m_theme.text);
   if (textHeight > 0.0f)
   {
-    top += small;
+    top += shortGap;
     top += Label({left, top, left + inner, card.bottom}, _text, Body(), m_theme.text);
   }
   if (stepHeight > 0.0f)
   {
-    top += small;
+    top += shortGap;
     top += Label({left, top, left + inner, card.bottom}, _step, Body(), m_theme.mutedText);
   }
   bool activated = false;

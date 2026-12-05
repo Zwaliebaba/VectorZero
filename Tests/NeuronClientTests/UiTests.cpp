@@ -281,7 +281,7 @@ public:
     const NeuronClient::WidgetId popover = NeuronClient::MakeId("popover");
     const Rect anchor = {100, 40, 200, 90};
     bool under = false;
-    bool far = false;
+    bool outside = false;
     bool inside = false;
     bool isOpen = false;
     const auto build = [&](NeuronClient::Ui& _ui)
@@ -292,7 +292,7 @@ public:
         _ui.OpenPopover(popover);
       }
       under = _ui.Button(NeuronClient::MakeId("under"), {100, 200, 300, 260}, L"Under");
-      far = _ui.Button(NeuronClient::MakeId("far"), {900, 700, 1'100, 900}, L"Far");
+      outside = _ui.Button(NeuronClient::MakeId("far"), {900, 700, 1'100, 900}, L"Far");
       // Content of 600 × 300 with 2.4 mm of padding, below the anchor: the panel spans 20 to 668
       // across and 107 to 455 down, over the button "Under".
       isOpen = _ui.Popover(popover, anchor, {600, 300},
@@ -316,7 +316,7 @@ public:
     Assert::IsTrue(isOpen);
 
     harness.Frame({Event(InputKind::Tap, {1'000, 800})}, build);
-    Assert::IsFalse(far);
+    Assert::IsFalse(outside);
     Assert::IsFalse(isOpen);
 
     harness.Frame({Event(InputKind::Tap, {200, 230})}, build);
