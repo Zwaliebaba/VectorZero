@@ -43,7 +43,8 @@ public:
   enum class Raids : std::uint8_t
   {
     Fortnight, // a fortnight drawn by the raid generator (section 14)
-    OneRaid    // the first raid of that fortnight alone: the test scenario of S4.8
+    OneRaid,   // the first raid of that fortnight alone: the test scenario of S4.8
+    Drill      // that raid alone and no convoys: the drill's run (ADR-023), so the raid leads its Briefing
   };
 
   /// The first run: a generated fortnight from HOSTED_RUN_SEED, at the playtest's delay scale.

@@ -35,9 +35,15 @@ namespace
   auto desk = std::make_unique<RulersDesk>(MakeRulersDesk(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
   AddConvoys(*desk);
   RaidPlan plan = GenerateRaidPlan(*desk, _raidSeed);
-  if (_raids == HostedRun::Raids::OneRaid && plan.raids.size() > 1)
+  if (_raids != HostedRun::Raids::Fortnight && plan.raids.size() > 1)
   {
     plan.raids.resize(1);
+  }
+  if (_raids == HostedRun::Raids::Drill)
+  {
+    // The raid is drawn against the convoys, as the one-raid run's is, so it is the same raid; the
+    // drill's run is then built without them (ADR-023).
+    desk = std::make_unique<RulersDesk>(MakeRulersDesk(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
   }
   static_cast<void>(ApplyRaidPlan(*desk, plan));
   return desk;
