@@ -11,6 +11,7 @@
 #include <initializer_list>
 #include <optional>
 #include <stdexcept>
+#include <string>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using GameApp::Framing;
@@ -127,7 +128,7 @@ public:
 
     const GameApp::ScaleBar neighborhood = GameApp::ScaleBarFor(1.5e9);
     Assert::AreEqual(2.0e8, neighborhood.meters, 1e-3);
-    Assert::IsTrue(neighborhood.label == L"200\u202F000 km \u00B7 0.667 light-seconds");
+    Assert::IsTrue(neighborhood.label == L"200\u202F000 km \u00B7 667 light-milliseconds");
 
     Assert::AreEqual(200.0, GameApp::ScaleBarFor(1'000.0).meters, 1e-9);
   }
@@ -141,6 +142,30 @@ public:
       const double meters = GameApp::ScaleBarFor(width).meters;
       Assert::IsTrue(meters <= width * 0.25 * (1.0 + 1e-12));
       Assert::IsTrue(meters > width * 0.25 / 2.5 * (1.0 - 1e-12));
+    }
+  }
+
+  // MvpPlan S5.2: the scale bar at both ends of free zoom, in its own unit and in light-time.
+  TEST_METHOD(TheScaleBarReadsAtBothEndsOfFreeZoom)
+  {
+    const GameApp::ScaleBar narrowest = GameApp::ScaleBarFor(1.0e5);
+    Assert::AreEqual(20'000.0, narrowest.meters, 1e-6);
+    Assert::IsTrue(narrowest.label == L"20 km \u00B7 66.7 light-microseconds");
+
+    const GameApp::ScaleBar widest = GameApp::ScaleBarFor(1.0e13);
+    Assert::AreEqual(10.0 * CommonLogic::METERS_PER_AU, widest.meters, 1.0);
+    Assert::IsTrue(widest.label == L"10 AU \u00B7 1.39 light-hours");
+
+    // A second of light is the largest unit that gives at least one.
+    Assert::IsTrue(GameApp::ScaleBarFor(4.0e9).label == L"1\u202F000\u202F000 km \u00B7 3.34 light-seconds");
+  }
+
+  TEST_METHOD(AScaleBarNeverWritesAnExponent)
+  {
+    for (int step = 0; step < 80; ++step)
+    {
+      const std::wstring label = GameApp::ScaleBarFor(1'000.0 * std::pow(1.37, step)).label;
+      Assert::IsTrue(label.find(L"e+") == std::wstring::npos && label.find(L"e-") == std::wstring::npos);
     }
   }
 };

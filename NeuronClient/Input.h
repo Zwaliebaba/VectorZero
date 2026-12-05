@@ -33,6 +33,7 @@ enum class InputKind : std::uint8_t
   PanEnd,    // released after panning
   Cancel,    // the pointer was taken away, by the system or another window; whatever it began ends
   Wheel,     // the mouse wheel turned
+  Pinch,     // two fingers moved apart or together, or moved together; whatever one finger began was cancelled
   KeyDown
 };
 
@@ -41,9 +42,11 @@ struct InputEvent
 {
   InputKind kind = InputKind::Tap;
   Point position;            // Press, Tap, LongPress, PanStart: where the pointer went down. Pan, PanEnd, Wheel: where it is.
-  Point delta;               // Pan: the movement since the last pan event
+                             // Pinch: the point midway between the two fingers.
+  Point delta;               // Pan, Pinch: the movement since the last event of the gesture
   Point total;               // Pan, PanEnd: the movement since the pointer went down
   float wheelNotches = 0.0f; // Wheel: positive when turned away from the player
+  float pinchScale = 1.0f;   // Pinch: the fingers' distance apart now over their distance at the last pinch event
   Key key = Key::Enter;      // KeyDown
   std::uint8_t number = 0;   // KeyDown of Key::Number: the digit
 };

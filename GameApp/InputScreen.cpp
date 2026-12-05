@@ -70,6 +70,9 @@ void InputScreen::Record(const NeuronClient::InputEvent& _event)
   case InputKind::Pan:
     m_trail.push_back(_event.position);
     return; // too many to log; the trail shows them
+  case InputKind::Pinch:
+    m_pinchScale *= _event.pinchScale;
+    return; // too many to log; the running scale shows them
   case InputKind::PanEnd:
     line = std::format(L"Pan ends, {:.0f}, {:.0f} in all", _event.total.x, _event.total.y);
     break;
@@ -108,11 +111,11 @@ void InputScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area)
 
   // The log, newest first.
   float top = logPane.top;
-  top +=
-    _ui.Label({logPane.left, top, logPane.right, logPane.bottom},
-              std::format(L"Wheel total {:+.2f} notches · the marks below: left {}, right {}", m_wheelNotches, m_leftTaps, m_rightTaps),
-              _ui.Body(), theme.accent) +
-    spacing;
+  top += _ui.Label({logPane.left, top, logPane.right, logPane.bottom},
+                   std::format(L"Wheel total {:+.2f} notches · pinch ×{:.2f} · the marks below: left {}, right {}", m_wheelNotches,
+                               m_pinchScale, m_leftTaps, m_rightTaps),
+                   _ui.Body(), theme.accent) +
+         spacing;
   for (const std::wstring& line : m_log)
   {
     if (top >= logPane.bottom)

@@ -208,7 +208,13 @@
     <ClCompile Include="DevControlsTests.cpp" />
     <ClCompile Include="FramingTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />
+    <ClCompile Include="MapCameraTests.cpp" />
     <ClCompile Include="MapLabelsTests.cpp" />
+    <ClCompile Include="MapMarksTests.cpp" />
+    <ClCompile Include="RunFileTests.cpp" />
+    <ClCompile Include="SavePolicyTests.cpp" />
+    <ClCompile Include="SeatScreensTests.cpp" />
+    <ClCompile Include="TimelineStripTests.cpp" />
     <ClCompile Include="VisitTrackerTests.cpp" />
     <ClCompile Include="WorkbenchTests.cpp" />
     <ClCompile Include="pch.cpp">

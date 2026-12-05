@@ -3,6 +3,7 @@
 #include "ScaleLoads.h"
 
 #include "Flight.h"
+#include "RaidPlan.h"
 #include "Random.h"
 #include "SimTime.h"
 #include "Tuning.h"
@@ -23,8 +24,6 @@ using CommonLogic::SimDuration;
 using CommonLogic::SimTime;
 
 constexpr int FORTNIGHT_DAYS = 14;
-constexpr int RAIDS = 7;
-constexpr int RAIDER_GUARD_POINTS = 3;
 constexpr int COMPACT_SHUTTLES = 14;
 constexpr int LANTERN_CALLS = 5;
 constexpr std::int32_t COMPACT_THRUST_MILLI_G = 100;
@@ -64,25 +63,8 @@ void AddFortnightOfTraffic(RulersDesk& _desk, std::uint64_t _seed, std::uint64_t
   const CommonLogic::StarSystem& arden = universe.System();
   NeuronCore::Random random(_seed, _stream);
 
-  const BodyId base = Body(arden, "Ashfall");
-  const CommonLogic::PlaceId raiders = universe.AddRegion(RAIDER_EMPIRE, base);
-  if (!universe.AddSensor(RAIDER_EMPIRE, base, raiders, PaleHarborReach()).has_value())
-  {
-    throw std::logic_error("the raider base has no sensor");
-  }
-  static_cast<void>(universe.AddForce(RAIDER_EMPIRE, RAIDER_GUARD_POINTS, base));
-
-  // A raid every two days, at a random hour of its two days, on one of the player's settlements.
-  const BodyId targets[] = {Body(arden, "Halla"), Body(arden, "Vesper Works"), Body(arden, "Pale Harbor")};
-  for (std::uint32_t raid = 0; raid < RAIDS; ++raid)
-  {
-    const std::int32_t points = 2 + static_cast<std::int32_t>(random.Below(3));
-    const BodyId target = targets[random.Below(3)];
-    const auto thrust = static_cast<std::int32_t>(100 + random.Below(RAID_THRUST_STEPS_MILLI_G));
-    const bool dark = random.Below(2) == 0;
-    const FlightProfile profile{thrust, dark ? std::optional<SimDuration>(SimDuration::Minutes(20)) : std::nullopt};
-    Fly(universe, RAIDER_EMPIRE, points, base, target, AtHour(raid * 48 + random.Below(48)), profile);
-  }
+  // The raiders: their base and a generated plan of raids (section 14, S4.9).
+  static_cast<void>(ApplyRaidPlan(_desk, GenerateRaidPlan(_desk, _seed)));
 
   // The Compact between Brask and Tuve, a shuttle a day, at low burn.
   const BodyId moons[] = {Body(arden, "Brask"), Body(arden, "Tuve")};

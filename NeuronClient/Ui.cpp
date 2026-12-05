@@ -87,6 +87,7 @@ void Ui::Resolve(const InputEvent& _event)
     m_panList = ListAt(_event.position);
     break;
   case InputKind::Pan:
+  case InputKind::Pinch:
     break;
   case InputKind::PanEnd:
   {

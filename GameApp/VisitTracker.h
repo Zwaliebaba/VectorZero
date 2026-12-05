@@ -21,7 +21,8 @@ enum class VisitEnd : std::uint8_t
 {
   LostFocus, // the window lost focus or was minimised, and did not come back within the away time
   Idle,      // the window had no input for the idle time
-  Closed     // the client closed during the visit
+  Closed,    // the client closed during the visit
+  Chosen     // the player chose "End visit" on the desk (the owner's answer of 5 December 2026)
 };
 
 /// One tap of the two questions asked at the end of a visit (MvpPlan 3.8).
@@ -67,6 +68,9 @@ public:
   void Tick(const Moment& _now);
   /// The client is closing. A visit in progress ends now, and its questions go unanswered.
   void Close(const Moment& _now);
+  /// The player chose "End visit": a visit in progress ends now, and its two questions are asked at
+  /// once. The next input after them begins a new visit, as after an idle end.
+  void EndNow(const Moment& _now);
 
   /// True from the moment a visit begins until it ends, including the away time in which a visit
   /// that lost focus can still come back.
