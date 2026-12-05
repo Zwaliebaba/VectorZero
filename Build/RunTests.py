@@ -10,9 +10,13 @@ suite that passed.
 
 Why shards of tests rather than suites. Nearly all of the test time is a handful of long scenario tests inside one
 suite and one class, so vstest's /Parallel -- which runs whole DLLs side by side -- would leave one process doing
-almost everything. Instead every suite's tests are listed, dealt round-robin into one shard per processor, and each
-shard runs in its own vstest process with a filter naming its tests exactly. Dealing round-robin spreads tests that
-sit next to each other, which is where the long ones are.
+almost everything. Instead every suite's tests are listed, packed into one shard per processor, and each shard runs in
+its own vstest process with a filter naming its tests exactly.
+
+How they are packed. With --durations naming a file from an earlier run, longest first onto the least-loaded shard;
+a test the file does not know counts as the median of those it does. Without one, round-robin, which at least spreads
+tests that sit next to each other, which is where the long ones are. After the run the file is rewritten with what
+this run measured. The file only decides which shard a test lands in -- it never decides whether a test runs.
 
 Nothing is filtered out. The shards partition the listed tests, and after they run the results are checked against
 the list: every listed test must have exactly one result, every result must be a pass, and a suite that lists no tests
@@ -25,12 +29,15 @@ processes share a path.
 import argparse
 import collections
 import concurrent.futures
+import json
 import os
+import statistics
 import pathlib
 import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import xml.etree.ElementTree as ElementTree
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -96,19 +103,42 @@ def RunShard(vstest, platform, index, tests):
   length = len(subprocess.list2cmdline(command))
   if length > COMMAND_LINE_LIMIT:
     raise RuntimeError(f'Shard {index} needs a {length}-character command line. Raise --jobs or change how RunTests.py shards.')
+  started = time.monotonic()
   run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-  return index, run.returncode, (run.stdout + run.stderr).rstrip()
+  return index, run.returncode, (run.stdout + run.stderr).rstrip(), time.monotonic() - started
 
 
 def Results(folder):
-  """(suite, test name, outcome) for every result in every .trx under one shard's folder."""
+  """(suite, test name, outcome, seconds) for every result in every .trx under one shard's folder."""
   results = []
   for trx in folder.rglob('*.trx'):
     root = ElementTree.parse(trx).getroot()
     storage = {test.get('id'): pathlib.PureWindowsPath(test.get('storage') or '').stem.lower() for test in root.iter(f'{TRX}UnitTest')}
     for result in root.iter(f'{TRX}UnitTestResult'):
-      results.append((storage.get(result.get('testId'), '?'), result.get('testName'), result.get('outcome')))
+      hours, minutes, seconds = (result.get('duration') or '0:0:0').split(':')
+      results.append((storage.get(result.get('testId'), '?'), result.get('testName'), result.get('outcome'),
+                      int(hours) * 3600 + int(minutes) * 60 + float(seconds)))
   return results
+
+
+def Key(dll, name):
+  return f'{dll.stem.lower()}|{ShortName(name)}'
+
+
+def Plan(tests, shardCount, durations):
+  """Splits the tests into shards: longest first onto the lightest shard when durations are known, else round-robin."""
+  if not durations:
+    return [tests[index::shardCount] for index in range(shardCount)], 'round-robin (no durations)'
+  known = [durations[Key(dll, name)] for dll, name in tests if Key(dll, name) in durations]
+  fallback = statistics.median(known) if known else 1.0
+  expected = {test: durations.get(Key(*test), fallback) for test in tests}
+  shards = [[] for _ in range(shardCount)]
+  loads = [0.0] * shardCount
+  for test in sorted(tests, key=lambda test: -expected[test]):
+    lightest = loads.index(min(loads))
+    shards[lightest].append(test)
+    loads[lightest] += expected[test]
+  return shards, f'longest first from durations, {len(known)} of {len(tests)} known, expected ' + ', '.join(f'{load:.0f}s' for load in loads)
 
 
 def Main():
@@ -117,8 +147,14 @@ def Main():
   parser.add_argument('--platform', default='x64')
   parser.add_argument('--jobs', type=int, default=os.cpu_count() or 4, help='vstest processes to run at once')
   parser.add_argument('--vstest', help='the vstest.console.exe to run; found with vswhere when not given')
+  parser.add_argument('--durations', type=pathlib.Path, help='JSON of earlier test durations, used to pack the shards and rewritten after the run')
   arguments = parser.parse_args()
+  started = time.monotonic()
 
+  def Say(text):
+    print(f'[{time.monotonic() - started:6.1f}s] {text}', flush=True)
+
+  Say('RunTests: listing the tests')
   try:
     suites = Suites(arguments.platform, arguments.configuration)
     vstest = arguments.vstest or FindVsTest()
@@ -129,9 +165,15 @@ def Main():
     return 1
 
   tests = [(dll, name) for dll, names in listed for name in names]
+  durations = {}
+  if arguments.durations and arguments.durations.is_file():
+    try:
+      durations = {key: float(value) for key, value in json.loads(arguments.durations.read_text(encoding='utf-8')).items()}
+    except (ValueError, AttributeError):
+      durations = {}  # a hint that does not parse is no hint; it never decides what runs
   shardCount = max(1, min(arguments.jobs, len(tests)))
-  shards = [tests[index::shardCount] for index in range(shardCount)]
-  print(f'RunTests: {len(tests)} test(s) in {len(suites)} suite(s), {shardCount} shard(s)')
+  shards, how = Plan(tests, shardCount, durations)
+  Say(f'RunTests: {len(tests)} test(s) in {len(suites)} suite(s), listed; {shardCount} shard(s), {how}')
   for dll, names in listed:
     print(f'  {len(names):5} {dll.name}')
 
@@ -142,8 +184,9 @@ def Main():
   except RuntimeError as error:
     print(f'RunTests: {error}', file=sys.stderr)
     return 1
-  for index, code, output in outcomes:
-    print(f'::group::Shard {index} ({len(shards[index - 1])} tests, exit code {code})')
+  Say('RunTests: every shard has finished')
+  for index, code, output, seconds in outcomes:
+    print(f'::group::Shard {index} ({len(shards[index - 1])} tests, {seconds:.0f}s, exit code {code})')
     print(output)
     print('::endgroup::')
     if code != 0:
@@ -152,21 +195,27 @@ def Main():
   # Every listed test has exactly one result, and every result is a pass.
   expected = collections.Counter((dll.stem.lower(), ShortName(name)) for dll, name in tests)
   actual = collections.Counter()
+  measured = {}
   for index in range(1, shardCount + 1):
-    for suite, name, outcome in Results(RESULTS / f'Shard{index}'):
+    for suite, name, outcome, seconds in Results(RESULTS / f'Shard{index}'):
       actual[(suite, name)] += 1
+      measured[f'{suite}|{name}'] = round(seconds, 3)
       if outcome != 'Passed':
         failures.append(f'{suite} {name}: {outcome}')
   for key in sorted(set(expected) | set(actual)):
     if expected[key] != actual[key]:
       failures.append(f'{key[0]} {key[1]}: listed {expected[key]} time(s), ran {actual[key]} time(s)')
 
+  if arguments.durations and measured:
+    arguments.durations.parent.mkdir(parents=True, exist_ok=True)
+    arguments.durations.write_text(json.dumps(measured, indent=0, sort_keys=True), encoding='utf-8')
+
   if failures:
     print('RunTests: FAILED', file=sys.stderr)
     for failure in failures:
       print(f'  {failure}', file=sys.stderr)
     return 1
-  print(f'RunTests: {sum(actual.values())} of {len(tests)} test(s) ran and passed.')
+  Say(f'RunTests: {sum(actual.values())} of {len(tests)} test(s) ran and passed.')
   return 0
 
 

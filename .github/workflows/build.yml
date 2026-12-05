@@ -200,11 +200,33 @@ jobs:
       # every suite's tests, deals them round-robin into one vstest process per logical processor,
       # and then checks the results against the list: every listed test ran exactly once and passed.
       # Nothing is filtered out -- the shards partition the list, and a gap fails the step.
+      #
+      # PACKED BY LAST RUN'S DURATIONS. The shards are only as fast as the slowest, so the tests are
+      # packed longest-first from the durations an earlier run measured, kept in the Actions cache
+      # (a pull request reads main's). The file only decides which shard a test lands in, never
+      # whether it runs; with no cache the script deals round-robin and the run is merely slower.
       # x64 only: the runner cannot execute the ARM64 binaries the other leg cross-compiled.
+      - name: Restore the test durations
+        if: matrix.platform == 'x64'
+        uses: actions/cache/restore@v4
+        with:
+          path: TestResults/Durations.json
+          key: test-durations-${{ env.CONFIGURATION }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: test-durations-${{ env.CONFIGURATION }}-
+
       - name: Run the tests
         if: matrix.platform == 'x64'
         shell: pwsh
-        run: python Build\RunTests.py --configuration $env:CONFIGURATION --platform $env:PLATFORM
+        run: |
+          python Build\RunTests.py --configuration $env:CONFIGURATION --platform $env:PLATFORM `
+            --durations TestResults\Durations.json
+
+      - name: Save the test durations
+        if: matrix.platform == 'x64'
+        uses: actions/cache/save@v4
+        with:
+          path: TestResults/Durations.json
+          key: test-durations-${{ env.CONFIGURATION }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # Where the test time goes, in the log rather than only in the uploaded .trx: the slowest
       # twenty tests, then each suite's total. Reads every .trx under TestResults; finding none, or
