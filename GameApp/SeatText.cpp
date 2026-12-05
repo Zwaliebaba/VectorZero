@@ -5,6 +5,7 @@
 #include "Sensing.h"
 #include "Units.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -380,6 +381,9 @@ std::vector<LedgerRowText> LedgerText(const CommonLogic::Ledger& _ledger, Common
       break;
     case CommonLogic::LedgerMark::Ahead:
       break;
+    case CommonLogic::LedgerMark::NoSiegeHeard:
+      text.mark = L"Watch: no siege heard";
+      break;
     }
     if (row.event == CommonLogic::LedgerEvent::OrderLands)
     {
@@ -388,6 +392,13 @@ std::vector<LedgerRowText> LedgerText(const CommonLogic::Ledger& _ledger, Common
       {
         text.mark =
           std::format(L"still in reach: {} before {}", DurationText(*margin), BeforeText(_ledger.rows[*_ledger.reaches].event, _subject));
+      }
+      else if (std::ranges::any_of(_ledger.rows,
+                                   [](const CommonLogic::LedgerRow& _row) { return _row.mark == CommonLogic::LedgerMark::NoSiegeHeard; }))
+      {
+        // Nothing is known to have begun for an order to reach: it is not too late, and standing
+        // orders hold (the owner's decision of 5 December 2026).
+        text.mark = L"Watch: no siege heard";
       }
       else
       {

@@ -44,6 +44,7 @@ namespace
 // The runs of Interface.md 15. The run starts on Monday 07:00 (MvpPlan 3.2).
 constexpr SimTime MONDAY_0703 = SimTime::Milliseconds(3 * CommonLogic::MILLISECONDS_PER_MINUTE);
 constexpr SimTime MONDAY_0720 = SimTime::Milliseconds(20 * CommonLogic::MILLISECONDS_PER_MINUTE);
+constexpr SimTime WEDNESDAY_0600 = SimTime::Milliseconds(2 * CommonLogic::MILLISECONDS_PER_DAY - CommonLogic::MILLISECONDS_PER_HOUR);
 constexpr SimTime THURSDAY_0700 = SimTime::Milliseconds(3 * CommonLogic::MILLISECONDS_PER_DAY);
 
 /// The Briefing of _run's seat at its own time, read as the client reads the desk.
@@ -186,6 +187,11 @@ public:
     // A change still lands in time: change by is after now and before standing orders act.
     Assert::IsTrue(raid.actBy.has_value() && raid.decideBy.has_value());
     Assert::IsTrue(run.Now() < Held(raid.decideBy) && Held(raid.decideBy) < Held(raid.actBy));
+    // As the mockup draws it: standing orders act at 09:50, the governor's own act-by (ADR-011), so a
+    // change must leave by 09:48.
+    Assert::AreEqual(std::string("Mon 09:50"), CommonLogic::FormatClock(Held(raid.actBy), SimDuration::Hours(7)));
+    Assert::IsFalse(raid.actByEstimated);
+    Assert::AreEqual(std::string("Mon 09:48"), CommonLogic::FormatClock(Held(raid.decideBy), SimDuration::Hours(7)));
 
     // Nothing else of Vesper is left over as a card of its own to decide.
     for (const BriefingCard& card : briefing.cards)
@@ -211,9 +217,21 @@ public:
     Assert::IsTrue(bench.PlacesOf(raid.help) == std::set<std::string>{"Brask", "Tuve"});
     Assert::IsTrue(raid.decideBy.has_value() && Held(raid.decideBy) > run.Now() && Held(raid.decideBy) < Held(raid.actBy));
 
-    // Needs you is led by the raid, the earliest decide by first; the news it brings is its decide by.
-    Assert::IsTrue(&briefing.cards.front() == &raid);
-    Assert::IsTrue(briefing.nextNews == raid.decideBy);
+    // Needs you is sorted by decide by, and the next news is the earliest. The governors report act-by
+    // from the start (ADR-011), so the convoys the raid threatens are decisions with decide bys of
+    // their own: convoy 0's, Tue 09:40, comes before the raid's, and convoy 1's, Fri 15:40, after it.
+    Assert::AreEqual(std::size_t{3}, briefing.CountOf(BriefingGroup::NeedsYou));
+    Assert::IsTrue(&briefing.cards[1] == &raid);
+    for (const std::size_t convoy : {std::size_t{0}, std::size_t{2}})
+    {
+      const BriefingCard& card = briefing.cards[convoy];
+      Assert::IsTrue(card.kind == CardKind::Situation && card.situations.size() == 1);
+      Assert::IsTrue(run.View().Situations()[card.situations.front()].report.situation.about.kind ==
+                     CommonLogic::SituationKind::ConvoyThreatened);
+    }
+    Assert::AreEqual(std::string("Tue 09:40"), CommonLogic::FormatClock(Held(briefing.cards[0].decideBy), SimDuration::Hours(7)));
+    Assert::AreEqual(std::string("Fri 15:40"), CommonLogic::FormatClock(Held(briefing.cards[2].decideBy), SimDuration::Hours(7)));
+    Assert::IsTrue(briefing.nextNews == briefing.cards[0].decideBy);
   }
 
   // After a standing-order change to the Pale at Thu 07:00, the next news is its confirmation at 17:00.
@@ -286,6 +304,32 @@ public:
       const CommonLogic::Situation& situation = run.View().Situations()[card.situations.front()].report.situation;
       Assert::IsTrue(situation.about.kind == CommonLogic::SituationKind::ConvoyThreatened);
     }
+  }
+
+  // D60: at Wed 06:00 of the one-raid run the raiders could have reached Tuve from 04:57 there, and no
+  // siege has been heard. The help for Brask and for Tuve, which waits on a siege, is watched with no
+  // siege heard: handled for you, not a decision and not "too late".
+  TEST_METHOD(AThreatWithNoSiegeHeardIsHandledForYou)
+  {
+    HostedRun run = OneRaidRun();
+    run.CatchUp(WEDNESDAY_0600);
+    BriefingBench bench(run);
+    const CommonLogic::Briefing briefing = bench.Read();
+    Assert::IsTrue(GroupsInOrder(briefing));
+
+    std::vector<std::size_t> watched;
+    for (const BriefingCard& card : briefing.cards)
+    {
+      if (card.report == CommonLogic::RegionReportKind::NoSiegeHeard)
+      {
+        Assert::IsTrue(card.group == BriefingGroup::HandledForYou && card.kind == CardKind::Situation);
+        Assert::IsFalse(card.decideBy.has_value());
+        Assert::IsTrue(run.View().Situations()[card.situations.front()].report.situation.about.kind ==
+                       CommonLogic::SituationKind::SettlementThreatened);
+        watched.push_back(card.situations.front());
+      }
+    }
+    Assert::IsTrue(bench.PlacesOf(watched) == std::set<std::string>{"Brask", "Tuve"});
   }
 
   // While its places are still threatened, a raid is not over.

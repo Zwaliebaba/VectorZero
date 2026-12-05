@@ -72,7 +72,8 @@ enum class LedgerMark : std::uint8_t
 {
   Known,       // the seat has heard it
   NotYetHeard, // it can have happened there, and word of it is not here yet
-  Ahead        // it cannot have happened yet, even there
+  Ahead,       // it cannot have happened yet, even there
+  NoSiegeHeard // doctrine's answer waits on a siege that could have begun, and none has been heard: watch
 };
 
 /// One row of "there" and "here".
@@ -151,12 +152,33 @@ struct ArrivalBound
   bool known = false; // the seat has heard the settlement's siege clock start
 };
 
-/// The arrival the seat can work out for _situation, a situation about a settlement: the start of
-/// its siege, when it has heard of one; otherwise the earliest the contact can arrive from its
-/// track, when the seat holds one; otherwise the moment the situation opened plus the settlement's
-/// shortest warning of a dark approach against the view's cover, which is the soonest any contact
-/// first seen then can arrive.
+/// The arrival the seat can work out for _situation, a situation about a settlement:
+/// - the start of its siege, when it has heard of one and the situation names no contact or names
+///   the besieger: a siege counts as a contact's arrival only if the contact is among the forces
+///   the settlement last reported there (the owner's decision of 5 December 2026);
+/// - otherwise, for a situation that names its contact, the earliest that contact can arrive from
+///   its track, when the seat holds one;
+/// - otherwise, for one that names none, the earliest arrival of the open "unknown contact inbound"
+///   situations about the same settlement, which are the threat it stands for;
+/// - otherwise the moment the situation opened plus the settlement's shortest warning of a dark
+///   approach against the view's cover, which is the soonest any contact first seen then can arrive.
 [[nodiscard]] ArrivalBound ArrivalBoundOf(const PlaceView& _view, const Situation& _situation, const StarSystem& _system);
+
+/// When doctrine can first answer _situation, a situation about a settlement whose governor has not
+/// yet given it an act-by, if its contact can first arrive at _arrival: for an unknown contact
+/// inbound, INBOUND_ACT_BY_HOURS before that, or when it opened if that is later (MvpPlan 3.11);
+/// for the others, the arrival itself, which starts the clock they wait on.
+[[nodiscard]] SimTime EstimatedActBy(const Situation& _situation, SimTime _arrival) noexcept;
+
+/// Whether _situation, open, unanswered and about a settlement, waits on a siege clock that its
+/// contact could have started, as _arrival bounds it, and that the seat has not heard start though
+/// word of it could have reached the seat over _link by _now: the governor has given it no act-by,
+/// and it is not an unknown contact inbound, whose act-by comes before the arrival. Standing orders
+/// hold; the desk files it "Watch: no siege heard", and the ledger's row for doctrine's answer
+/// reads the same (the owner's decisions of 5 December 2026). Before word could have come, the row
+/// is not yet heard, as any other bound in the past.
+[[nodiscard]] bool NoSiegeHeard(const Situation& _situation, const ArrivalBound& _arrival, const SeatLink& _link, const StarSystem& _system,
+                                SimTime _now);
 
 /// The ledger of the situation _reading reports, from the seat's _view and nothing else.
 [[nodiscard]] Ledger ReadLedger(const PlaceView& _view, const SituationReading& _reading, const StarSystem& _system,

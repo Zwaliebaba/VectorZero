@@ -142,7 +142,17 @@ private:
   /// Whether _response's own condition holds for _situation now (section 13).
   [[nodiscard]] bool Allows(const Universe& _universe, const CommonLogic::Situation& _situation, CommonLogic::Response _response) const;
 
+  /// The governor's default for _situation now, where its region has no standing answer or an
+  /// answer's condition does not hold: the catalogue's, except that an unknown contact the guard
+  /// would refuse without its dug-in point is shadowed, as a ruler at the desk would (the owner's
+  /// decision of 5 December 2026).
+  [[nodiscard]] CommonLogic::Response DefaultFor(const Universe& _universe, const CommonLogic::Situation& _situation) const;
+
   [[nodiscard]] std::optional<CommonLogic::SimTime> ActByOf(const Universe& _universe, const CommonLogic::Situation& _situation) const;
+
+  /// Works _situation's act-by out again and schedules it where it moved. True when it moved, and
+  /// the seat is then to be told (the owner's decision of 5 December 2026).
+  [[nodiscard]] bool UpdateActBy(Universe& _universe, CommonLogic::Situation& _situation);
 
   /// How long the governor's word, given at _at, takes to reach where _situation is answered.
   [[nodiscard]] CommonLogic::SimDuration WordDelay(const Universe& _universe, const CommonLogic::Situation& _situation,

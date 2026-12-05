@@ -224,6 +224,7 @@ public:
     siege.settlement = example.FarpointBody();
     siege.at = Tuesday(2, 40);
     siege.siegeSince = siege.at;
+    siege.contacts = {RAIDERS}; // the besieger is the contact, so the siege is its arrival
     CommonLogic::Message arrived;
     arrived.payload = siege;
     example.View().Receive(arrived, Tuesday(7, 40));
@@ -252,6 +253,30 @@ public:
     const CommonLogic::Ledger after = example.Read(Tuesday(32, 0));
     Assert::AreEqual("Falls | Wed 02:40 | Wed 07:40 | known", Row(after.rows[4]).c_str());
     Assert::IsFalse(after.reaches.has_value()); // too late for everything
+  }
+
+  // A siege is a contact's arrival only if the contact is the besieger (the owner's decision of
+  // 5 December 2026). Farpoint besieged by another force leaves the raiders' arrival where their
+  // track puts it, not yet heard; besieged by the raiders, it is known.
+  TEST_METHOD(ASiegeIsTheArrivalOnlyOfItsBesieger)
+  {
+    Farpoint example(true);
+    const auto besiege = [&](CommonLogic::ForceId _by, SimTime _at)
+    {
+      CommonLogic::SettlementReport siege;
+      siege.settlement = example.FarpointBody();
+      siege.at = _at;
+      siege.siegeSince = Tuesday(2, 10);
+      siege.contacts = {_by};
+      CommonLogic::Message message;
+      message.payload = siege;
+      example.View().Receive(message, _at + SimDuration::Hours(5));
+    };
+    besiege(CommonLogic::ForceId{4}, Tuesday(2, 10));
+    Assert::AreEqual("Arrived | from Tue 02:33 | from Tue 07:33 | not yet heard", Row(example.Read(Tuesday(7, 30)).rows[2]).c_str());
+
+    besiege(RAIDERS, Tuesday(2, 20));
+    Assert::AreEqual("Arrived | Tue 02:10 | Tue 07:10 | known", Row(example.Read(Tuesday(7, 30)).rows[2]).c_str());
   }
 
   // An answer sent now that lands after the fall reaches nothing.

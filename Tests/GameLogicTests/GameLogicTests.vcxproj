@@ -205,6 +205,8 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="ActByTests.cpp" />
+    <ClCompile Include="AttackerBillTests.cpp" />
     <ClCompile Include="BriefingTests.cpp" />
     <ClCompile Include="ConflictTests.cpp" />
     <ClCompile Include="ConvoyTests.cpp" />
@@ -214,6 +216,7 @@
     <ClCompile Include="FarpointTests.cpp" />
     <ClCompile Include="HostedRunTests.cpp" />
     <ClCompile Include="OperationTests.cpp" />
+    <ClCompile Include="NightTests.cpp" />
     <ClCompile Include="OrderTests.cpp" />
     <ClCompile Include="PlainOrderTests.cpp" />
     <ClCompile Include="RaidPlanTests.cpp" />

@@ -4,6 +4,9 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Checks">
+      <UniqueIdentifier>{28B7C135-CB6F-53B3-85B8-9013AEA682E7}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Conflict">
       <UniqueIdentifier>{2A9850E9-AC30-5BE3-B81F-A29698DD3FD8}</UniqueIdentifier>
     </Filter>
@@ -38,6 +41,12 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="ActByTests.cpp">
+      <Filter>Desk</Filter>
+    </ClCompile>
+    <ClCompile Include="AttackerBillTests.cpp">
+      <Filter>Checks</Filter>
+    </ClCompile>
     <ClCompile Include="BriefingTests.cpp">
       <Filter>Desk</Filter>
     </ClCompile>
@@ -64,6 +73,9 @@
     </ClCompile>
     <ClCompile Include="OperationTests.cpp">
       <Filter>Operations</Filter>
+    </ClCompile>
+    <ClCompile Include="NightTests.cpp">
+      <Filter>Checks</Filter>
     </ClCompile>
     <ClCompile Include="OrderTests.cpp">
       <Filter>World</Filter>

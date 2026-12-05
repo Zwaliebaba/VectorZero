@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "Arden.h"
+#include "Briefing.h"
 #include "Catalogue.h"
 #include "Desk.h"
 #include "Ledger.h"
@@ -12,8 +13,12 @@
 #include "SimTime.h"
 #include "Situation.h"
 #include "StarSystem.h"
+#include "Track.h"
 #include "Tuning.h"
+#include "Units.h"
+#include "Vec2.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -108,6 +113,28 @@ public:
   CommonLogic::PlaceView& View() noexcept
   {
     return m_view;
+  }
+  [[nodiscard]] const CommonLogic::StarSystem& System() const noexcept
+  {
+    return m_arden;
+  }
+
+  /// A report of _contact, seen at _seen (now unless given), coasting, as far from _settlement as a
+  /// warship from rest at the thrust ceiling flies in _flight: the soonest it can arrive is _flight
+  /// after it was seen. Returns that soonest arrival as the seat works it out.
+  SimTime Sight(CommonLogic::ForceId _contact, std::string_view _settlement, SimDuration _flight, SimTime _seen = Now())
+  {
+    const BodyId settlement = Body(_settlement);
+    const double seconds = _flight.InSeconds();
+    const double meters =
+      0.5 * CommonLogic::AccelerationMetersPerSecondSquared(CommonLogic::WARSHIP_THRUST_CEILING_MILLI_G) * seconds * seconds;
+    CommonLogic::TrackReport report;
+    report.contact = _contact;
+    report.inView = true;
+    report.lightLeft = _seen;
+    report.positionMeters = m_arden.BodyPositionAt(settlement, _seen.InSeconds()) + CommonLogic::Vec2{meters, 0.0};
+    m_view.Receive(report, Now());
+    return CommonLogic::EarliestArrival(report, m_arden, settlement);
   }
 
 private:
@@ -311,8 +338,10 @@ public:
   }
 
   // A threat answered when the clock starts has no act-by of its own; the desk bounds it by the
-  // soonest the contact can arrive. At Farpoint that is the sighting and 34 minutes: doctrine's. A
-  // sensor at Brask that saw a dark contact twelve and a half hours out leaves time to decide.
+  // soonest the contact can arrive. At Farpoint that is the sighting and 34 minutes, past, but word
+  // of a siege begun then would take five hours to reach Halla: not yet watched, and too short a
+  // window to wait for the seat. A sensor at Brask that saw a dark contact twelve and a half hours
+  // out leaves time to decide.
   TEST_METHOD(AThreatThatWaitsForTheClockIsBoundedByTheArrival)
   {
     DeskBench bench;
@@ -327,6 +356,109 @@ public:
     Assert::IsTrue(brask.region == HOME && brask.actByEstimated);
     Assert::AreEqual(11.5, (brask.actBy.value_or(SimTime{}) - DeskBench::Now()).InHours(), 0.1);
     Assert::IsTrue(RegionOf(desk, PALE).reports[0].kind == RegionReportKind::ShortWindow);
+  }
+
+  // An unknown contact inbound whose act-by the seat has not heard is estimated as doctrine would
+  // set it, two hours before the soonest the contact can arrive (MvpPlan 3.11), and not at the
+  // arrival: one that can arrive seven hours after it opened has a window of five, which is
+  // doctrine's, and one that can arrive in nine is offered, by the estimate.
+  TEST_METHOD(AnInboundActByIsEstimatedTwoHoursBeforeTheArrival)
+  {
+    DeskBench bench;
+    const SimTime opened = DeskBench::Now();
+    CommonLogic::Situation& sooner = bench.Raise(HOME, SituationKind::UnknownContactInbound, "Brask", opened, std::nullopt);
+    sooner.contact = CommonLogic::ForceId{5};
+    CommonLogic::Situation& later = bench.Raise(HOME, SituationKind::UnknownContactInbound, "Tuve", opened, std::nullopt);
+    later.contact = CommonLogic::ForceId{6};
+    const SimTime soonerArrives = bench.Sight(CommonLogic::ForceId{5}, "Brask", SimDuration::Hours(7));
+    const SimTime laterArrives = bench.Sight(CommonLogic::ForceId{6}, "Tuve", SimDuration::Hours(9));
+    const SimDuration margin = SimDuration::Hours(CommonLogic::INBOUND_ACT_BY_HOURS);
+
+    const CommonLogic::Desk desk = bench.Read();
+    Assert::AreEqual(std::size_t{1}, CountOf(desk, DeskGroup::Decide));
+    const CommonLogic::DecisionLine& decision = std::get<CommonLogic::DecisionLine>(desk.entries[0]);
+    Assert::IsTrue(decision.situation == 1 && decision.actByEstimated && decision.actBy == laterArrives - margin);
+    Assert::IsTrue(RegionOf(desk, HOME).reports[0].kind == RegionReportKind::ShortWindow);
+
+    // The ledger reads the same estimate, as the soonest doctrine can answer.
+    const CommonLogic::SituationReading& reading = bench.View().Situations()[0];
+    const CommonLogic::LedgerInputs inputs{
+      DeskBench::Now(), {{bench.Body("Halla"), std::nullopt}, bench.Body("Halla")}, CommonLogic::SettlementKind::Outpost};
+    const CommonLogic::Ledger ledger = CommonLogic::ReadLedger(bench.View(), reading, bench.System(), inputs);
+    bool answered = false;
+    for (const CommonLogic::LedgerRow& row : ledger.rows)
+    {
+      if (row.event == CommonLogic::LedgerEvent::Answered)
+      {
+        answered = true;
+        Assert::IsTrue(row.there == soonerArrives - margin && row.earliest);
+      }
+    }
+    Assert::IsTrue(answered);
+
+    // And the Briefing reads it as the desk does.
+    const std::optional<CommonLogic::ActBy> briefed = CommonLogic::ActByOf(bench.View(), reading.report.situation, bench.System());
+    Assert::IsTrue(briefed.has_value() && briefed->estimated && briefed->at == soonerArrives - margin);
+  }
+
+  // A threat to a settlement names no contact. Without a siege it is bounded by the contacts inbound
+  // to the settlement that the seat holds, and not by the settlement's shortest warning, which with
+  // no sensor near is nothing at all: a contact twelve hours out leaves time to decide.
+  TEST_METHOD(AThreatIsBoundedByTheContactsInboundToIt)
+  {
+    DeskBench bench;
+    const SimTime opened = DeskBench::Now();
+    CommonLogic::Situation& inbound =
+      bench.Raise(HOME, SituationKind::UnknownContactInbound, "Brask", opened, opened + SimDuration::Hours(10));
+    inbound.contact = CommonLogic::ForceId{5};
+    static_cast<void>(bench.Raise(HOME, SituationKind::SettlementThreatened, "Brask", opened, std::nullopt));
+    const SimTime arrives = bench.Sight(CommonLogic::ForceId{5}, "Brask", SimDuration::Hours(12));
+
+    const CommonLogic::Desk desk = bench.Read();
+    Assert::AreEqual(std::size_t{2}, CountOf(desk, DeskGroup::Decide));
+    for (std::size_t index = 0; index < 2; ++index)
+    {
+      const CommonLogic::DecisionLine& decision = std::get<CommonLogic::DecisionLine>(desk.entries[index]);
+      if (decision.situation == 1)
+      {
+        Assert::IsTrue(decision.actByEstimated && decision.actBy == arrives);
+      }
+    }
+  }
+
+  // A threat whose bound has passed with no siege heard is watched: its contact could have arrived,
+  // no siege has been heard, and standing orders hold, so it is neither a decision nor too late (the
+  // owner's decision of 5 December 2026). The ledger's row for doctrine's answer reads the same. A
+  // minute before its bound passes, the same threat is still a decision.
+  TEST_METHOD(AThreatWhoseArrivalHasPassedUnheardIsWatched)
+  {
+    for (const SimDuration flight : {SimDuration::Hours(12), SimDuration::Hours(14) + SimDuration::Minutes(1)})
+    {
+      DeskBench bench;
+      const SimTime opened = DeskBench::Now() - SimDuration::Hours(14);
+      CommonLogic::Situation& inbound =
+        bench.Raise(HOME, SituationKind::UnknownContactInbound, "Brask", opened, opened + SimDuration::Hours(10));
+      inbound.contact = CommonLogic::ForceId{5};
+      static_cast<void>(bench.Raise(HOME, SituationKind::SettlementThreatened, "Brask", opened, std::nullopt));
+      const SimTime arrives = bench.Sight(CommonLogic::ForceId{5}, "Brask", flight, opened);
+      const bool passed = arrives <= DeskBench::Now();
+
+      const CommonLogic::Desk desk = bench.Read();
+      const CommonLogic::RegionLine& home = RegionOf(desk, HOME);
+      const auto watched = std::ranges::find_if(home.reports, [&](const CommonLogic::RegionReport& _report)
+                                                { return bench.View().Situations()[_report.reading].report.situation.id == 1; });
+      Assert::AreEqual(passed, watched != home.reports.end() && watched->kind == RegionReportKind::NoSiegeHeard);
+      Assert::AreEqual(passed ? std::size_t{0} : std::size_t{1}, CountOf(desk, DeskGroup::Decide));
+
+      const CommonLogic::SituationReading& threat = bench.View().Situations()[1];
+      const BodyId halla = bench.Body("Halla");
+      const CommonLogic::LedgerInputs inputs{DeskBench::Now(), {{halla, std::nullopt}, halla}, CommonLogic::SettlementKind::Outpost};
+      const CommonLogic::Ledger ledger = CommonLogic::ReadLedger(bench.View(), threat, bench.System(), inputs);
+      const auto answered = std::ranges::find_if(ledger.rows, [](const CommonLogic::LedgerRow& _row)
+                                                 { return _row.event == CommonLogic::LedgerEvent::Answered; });
+      Assert::IsTrue(answered != ledger.rows.end() && answered->there == arrives && answered->earliest);
+      Assert::AreEqual(passed, answered->mark == CommonLogic::LedgerMark::NoSiegeHeard);
+    }
   }
 
   TEST_METHOD(TheOperationsInMotionAreReadFromTheSeatsView)

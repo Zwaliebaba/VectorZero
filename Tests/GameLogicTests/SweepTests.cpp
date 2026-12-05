@@ -329,10 +329,10 @@ TEST_CLASS(SweepTests)
 public:
   TEST_METHOD(UnknownContactInbound)
   {
-    // Stand to against a raider of 2 at Vesper Works; shadow against 4 at Farpoint; cover the
+    // Stand to against a raider of 4 at Vesper Works; shadow against 4 at Farpoint; cover the
     // approach against 3 at Farpoint.
     AssertEachIsBestSomewhereAndNoneAlways({Response::StandTo, Response::Shadow, Response::CoverTheApproach},
-                                           {State{&RulersDesk::vesper, RaidOn(VESPER_WORKS, 2)},
+                                           {State{&RulersDesk::vesper, RaidOn(VESPER_WORKS, 4)},
                                             State{&RulersDesk::pale, RaidOn(FARPOINT, 4)}, State{&RulersDesk::pale, RaidOn(FARPOINT, 3)}});
   }
 

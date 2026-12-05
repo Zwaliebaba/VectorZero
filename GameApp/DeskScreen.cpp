@@ -83,6 +83,8 @@ constexpr std::array<float, 4> LEDGER_COLUMN_SHARES = {0.16f, 0.16f, 0.38f, 0.30
     return L"ended unanswered";
   case CommonLogic::RegionReportKind::LastTransmission:
     return L"last transmission";
+  case CommonLogic::RegionReportKind::NoSiegeHeard:
+    return L"Watch: no siege heard";
   }
   return {};
 }

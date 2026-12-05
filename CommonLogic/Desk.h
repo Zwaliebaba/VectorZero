@@ -65,8 +65,8 @@ struct DecisionLine
   std::size_t reading = 0; // its index in the seat's view's Situations()
 
   /// When doctrine applies there unless an order has landed, and whether the desk worked it out
-  /// itself: a settlement's clock cannot start before the contact can arrive. None when nothing
-  /// bounds it.
+  /// itself, from the arrival, where the governor has given none yet (EstimatedActBy): a
+  /// settlement's clock cannot start before the contact can arrive. None when nothing bounds it.
   std::optional<SimTime> actBy;
   bool actByEstimated = false;
 
@@ -77,13 +77,14 @@ struct DecisionLine
 /// What became of a region's report, which says how the desk shows it.
 enum class RegionReportKind : std::uint8_t
 {
-  DoctrineApplied, // doctrine answered it there; it opens in full
-  AnsweredByOrder, // the seat's order answered it
-  AnswerSent,      // the seat has sent an answer, which has not been heard to be done
-  ShortWindow,     // unanswered, with a window shorter than SHORT_WINDOW_HOURS: doctrine's from the start
-  TooLate,         // unanswered, and an order sent now would land after act-by: doctrine's
-  EndedUnanswered, // it ended before anything was applied
-  LastTransmission // a settlement of the region fell, and said so; it opens in full
+  DoctrineApplied,  // doctrine answered it there; it opens in full
+  AnsweredByOrder,  // the seat's order answered it
+  AnswerSent,       // the seat has sent an answer, which has not been heard to be done
+  ShortWindow,      // unanswered, with a window shorter than SHORT_WINDOW_HOURS: doctrine's from the start
+  TooLate,          // unanswered, and an order sent now would land after act-by: doctrine's
+  EndedUnanswered,  // it ended before anything was applied
+  LastTransmission, // a settlement of the region fell, and said so; it opens in full
+  NoSiegeHeard      // "Watch: no siege heard": its contact could have arrived, no siege has been heard, standing orders hold
 };
 
 struct RegionReport

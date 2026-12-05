@@ -5,9 +5,11 @@
 #include "Fight.h"
 #include "Flight.h"
 #include "Governor.h"
+#include "Message.h"
 #include "RulersDesk.h"
 #include "SimTime.h"
 #include "Situation.h"
+#include "Track.h"
 #include "Tuning.h"
 #include "Units.h"
 #include "Universe.h"
@@ -326,7 +328,8 @@ public:
   }
 
   // Cover the approach applies only at odds the region accepts: the Pale guard of 2 does not cover
-  // against a raider of 5, and the default applies.
+  // against a raider of 5, and the default applies. The guard would refuse it, so the default is a
+  // shadow.
   TEST_METHOD(CoverTheApproachAtWorseOddsGivesWayToTheDefault)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
@@ -335,7 +338,53 @@ public:
     const ForceId raider = RaiderArriving(universe, 5, ASHFALL, PALE_HARBOR, SimTime::Start() + SimDuration::Hours(30));
     const Situation inbound = AppliedBy(universe, desk.pale, About(SituationKind::UnknownContactInbound, PALE_HARBOR),
                                         ArrivalOf(universe, raider) - SimDuration::Minutes(1));
+    Assert::IsTrue(inbound.applied == Response::Shadow);
+  }
+
+  // A cover never trades the works for a losing field (the owner's decision of 5 December 2026). On
+  // this stream the Pale counts a raider of 3 a point low, at 2. Without its dug-in point the Pale
+  // guard of 2 is level with that, which it accepts, but it does not outnumber it, and the band
+  // allows the 3 that would beat it in the approach: it stays in its works, and the default,
+  // standing to, applies.
+  TEST_METHOD(ACoverThatWouldNotHoldTheFieldStaysInItsWorks)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, Standing(Response::CoverTheApproach)));
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, PALE_HARBOR, SimTime::Start() + SimDuration::Hours(30));
+    const Situation inbound = AppliedBy(universe, desk.pale, About(SituationKind::UnknownContactInbound, PALE_HARBOR),
+                                        ArrivalOf(universe, raider) - SimDuration::Minutes(1));
+
+    const CommonLogic::Track* track = universe.Truth().PlaceAt(desk.pale).view.Find(raider);
+    Assert::IsTrue(track != nullptr);
+    const CommonLogic::TrackReport& seen = track->Current().report;
+    Assert::AreEqual(2, (seen.strengthLowPoints + seen.strengthHighPoints) / 2);
+    Assert::AreEqual(3, seen.strengthHighPoints);
+    Assert::IsTrue(CommonLogic::Accepts(CommonLogic::DEFAULT_ACCEPTED_ODDS, 2, 2));
+
     Assert::IsTrue(inbound.applied == Response::StandTo);
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Seconds(10)));
+    Assert::IsFalse(universe.Truth().ForceAt(desk.paleGuard).covering);
+  }
+
+  // With no standing answer the governor does what a ruler at the desk would (the owner's decision
+  // of 5 December 2026). Without its dug-in point the Pale guard of 2 would refuse a raider of 5,
+  // counted at 4 to 6, so the governor shadows it; it would accept a raider of 2, counted at 1 to 3,
+  // and the governor stands to.
+  TEST_METHOD(TheDefaultShadowsAContactTheGuardWouldRefuseOutsideItsWorks)
+  {
+    const auto answer = [](std::int32_t _points)
+    {
+      GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+      GameLogic::Universe& universe = desk.universe;
+      const ForceId raider = RaiderArriving(universe, _points, ASHFALL, PALE_HARBOR, SimTime::Start() + SimDuration::Hours(30));
+      const Situation inbound = AppliedBy(universe, desk.pale, About(SituationKind::UnknownContactInbound, PALE_HARBOR),
+                                          ArrivalOf(universe, raider) - SimDuration::Minutes(1));
+      Assert::IsFalse(inbound.byOrder);
+      return inbound.applied;
+    };
+    Assert::IsTrue(answer(5) == Response::Shadow);
+    Assert::IsTrue(answer(2) == Response::StandTo);
   }
 
   // Holding, Farpoint waits for relief that does not come, and falls when its clock runs out.
@@ -757,11 +806,14 @@ TEST_CLASS(TimelineTests)
 public:
   // D7 (GameDesign.md 4): a mine five light-hours from the seat sights raiders at 02:00, 34 minutes
   // out, and doctrine applies on the spot. At 07:00 the seat reads that the raiders were sighted
-  // and the doctrine applied; the outcome is still in flight, and arrives from 07:34.
+  // and the doctrine applied; the outcome is still in flight, and arrives from 07:34. The doctrine
+  // is the night order of that story (GameDesign.md 5.1), "pull the freighters in, hold with the
+  // guard": a standing Stand to.
   TEST_METHOD(TheRaidOfD7)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
     GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, Standing(Response::StandTo)));
     const ForceId guard = universe.AddForce(PLAYER_EMPIRE, 1, FARPOINT);
     const SimTime twoAm = SimTime::Start() + SimDuration::Hours(19); // Tuesday 02:00
     const SimTime arrival = twoAm + SimDuration::Minutes(34);
