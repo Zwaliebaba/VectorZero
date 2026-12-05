@@ -78,8 +78,9 @@ public:
           ui.End();
           Assert::IsFalse(result.toggleFullScreen);
           Assert::AreEqual(tab == 5, result.redrawAfterSeconds.has_value());
-          // The chrome alone is four shapes and eight texts: six tabs, the readout and the button.
-          Assert::IsTrue(draw.Shapes().size() >= 4);
+          // The chrome alone is three shapes (the tab strip, the chosen tab's underline and the
+          // outline of the Secondary button) and eight texts: six tabs, the readout and the button.
+          Assert::IsTrue(draw.Shapes().size() >= 3);
           Assert::IsTrue(draw.Texts().size() > 7);
         }
       }
