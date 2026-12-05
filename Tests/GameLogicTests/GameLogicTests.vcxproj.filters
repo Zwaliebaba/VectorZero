@@ -36,6 +36,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="FortnightCheck.h">
+      <Filter>Doctrine</Filter>
+    </ClInclude>
     <ClInclude Include="pch.h">
       <Filter>Build</Filter>
     </ClInclude>
@@ -67,6 +70,9 @@
     </ClCompile>
     <ClCompile Include="FarpointTests.cpp">
       <Filter>Desk</Filter>
+    </ClCompile>
+    <ClCompile Include="FortnightCheckTests.cpp">
+      <Filter>Doctrine</Filter>
     </ClCompile>
     <ClCompile Include="HostedRunTests.cpp">
       <Filter>Scenario</Filter>
