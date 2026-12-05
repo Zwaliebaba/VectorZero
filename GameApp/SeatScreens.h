@@ -2,6 +2,7 @@
 
 #include "BriefingScreen.h"
 #include "ComingScreen.h"
+#include "Drill.h"
 #include "Glossary.h"
 #include "Hints.h"
 #include "MapScreen.h"
@@ -32,6 +33,11 @@ struct SeatScreensResult
   std::uint32_t actionsTaken = 0;
   bool expectedOpenedWithNothingToDecide = false;
   std::optional<double> redrawAfterSimSeconds; // the map's: how much sim time may pass before it must be drawn again
+  bool runDrill = false;                       // "⋯ › Run the drill again" (Interface.md 11.1)
+  bool raidCardOpened = false;                 // for the drill (Interface.md 11.2, step 3): a raid card was opened
+  bool siegeReportOpened = false;              // for the drill (step 7): the card of a siege was opened
+  // Where this frame drew what each of the drill's steps points at, by CommonLogic::DrillStep.
+  std::array<std::optional<NeuronClient::Rect>, CommonLogic::DRILL_STEP_COUNT> drillTargets;
 };
 
 /// The seat's screens (Interface.md 3): the top bar, the tabs and what they open. On a phone the
@@ -71,6 +77,12 @@ public:
     m_hints = _hints;
   }
 
+  /// Leaves _pixels free at the top of the screen, for the drill's band (Interface.md 11.1).
+  void ReserveTop(float _pixels) noexcept
+  {
+    m_reservedTop = _pixels;
+  }
+
 private:
   void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const SeatFeed& _feed, bool _developer, bool _fullScreen,
                   SeatScreensResult& _result);
@@ -85,7 +97,6 @@ private:
   bool m_composing = false;
   bool m_mapShown = false;
   bool m_glossary = false;
-  bool m_aboutOpen = false;
   bool m_mapBeside = false; // three panes: the map stands beside the Briefing
   BriefingScreen m_briefing;
   RegionsScreen m_regions;
@@ -97,6 +108,7 @@ private:
   std::optional<Hint> m_hintShown;                                         // the hint on screen, one at a time
   std::array<std::optional<NeuronClient::Rect>, HINT_COUNT> m_hintAnchors; // where each hint's moment was seen this frame
   std::optional<NeuronClient::Rect> m_doneButton;
+  float m_reservedTop = 0.0f;
 };
 
 } // namespace GameApp

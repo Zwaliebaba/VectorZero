@@ -156,6 +156,12 @@ private:
   std::optional<CommonLogic::Drill> m_drill;
 };
 
+/// Step 7's coach text (Interface.md 11.2): the siege at _place, which the raiders reached at _arrived
+/// there and standing orders held, _skipped after the last step. When something needs the player
+/// first, the headline leads with it, and the text says so and names it, read from _feed's Briefing.
+[[nodiscard]] std::wstring DrillSiegeText(const SeatFeed& _feed, std::wstring_view _place, std::optional<CommonLogic::SimTime> _arrived,
+                                          CommonLogic::SimDuration _skipped);
+
 /// The band across the top of every drill screen (Interface.md 11.1): "DRILL · nothing here is
 /// real · clock paused", in the motion violet, with a striped edge.
 void ShowDrillBand(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _clockRunning);

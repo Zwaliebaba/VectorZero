@@ -4,8 +4,11 @@
 
 #include "Briefing.h"
 #include "BriefingText.h"
+#include "Catalogue.h"
+#include "PlaceView.h"
 #include "SeatReading.h"
 #include "SeatText.h"
+#include "Situation.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -14,6 +17,7 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -84,7 +88,8 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   SeatScreensResult result;
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
-  const NeuronClient::Rect bounds = _ui.Bounds().Inflated(-spacing);
+  NeuronClient::Rect bounds = _ui.Bounds().Inflated(-spacing);
+  bounds.top += m_reservedTop;
   const NeuronClient::SizeClass sizeClass = _ui.Class();
   const bool phone = sizeClass == NeuronClient::SizeClass::OneColumn;
   const bool mapBeside = sizeClass == NeuronClient::SizeClass::ThreePanes;
@@ -238,6 +243,7 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
   const float doneWidth = std::min(_ui.Pixels(DONE_MILLIMETERS), _bar.Width() * 0.4f);
   const NeuronClient::Rect done = {menu.left - spacing - doneWidth, _bar.top, menu.left - spacing, _bar.bottom};
   m_doneButton = done;
+  _result.drillTargets[static_cast<std::size_t>(CommonLogic::DrillStep::RaidOver)] = done; // the drill's last step: "Done for now"
   if (_ui.Button(NeuronClient::MakeId("seat-done"), done, L"Done for now"))
   {
     _result.endVisit = true;
@@ -267,6 +273,7 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
   {
     const std::wstring where = std::format(L"{} · {}", DayClockText(_feed.now), AboardText(_feed));
     const NeuronClient::Rect whereRect = {_bar.left, _bar.top, std::max(_bar.left + target, right), _bar.bottom};
+    _result.drillTargets[static_cast<std::size_t>(CommonLogic::DrillStep::AboardTheCourtShip)] = whereRect;
     if (_ui.Button(NeuronClient::MakeId("seat-where"), whereRect, L"", NeuronClient::Emphasis::Quiet))
     {
       _ui.OpenPopover(WHERE_POPOVER);
@@ -321,18 +328,19 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
                     {
                       _result.openDeveloper = true;
                     }
+                    else if (item == L"Run the drill again")
+                    {
+                      _result.runDrill = true;
+                    }
                     else
                     {
-                      // "Run the drill again" is S4.18's; until then it says so, as "About this build" says what this is.
-                      m_aboutOpen = item == L"About this build";
                       _inner.OpenPopover(ABOUT_POPOVER);
                     }
                   }
                   top += target + spacing * 0.25f;
                 }
               });
-  const std::wstring about = m_aboutOpen ? L"Vector:Zero, the MVP's stage 4 build: the seat screens of Interface.md."
-                                         : L"The drill comes in a later build of the MVP (S4.18).";
+  const std::wstring about = L"Vector:Zero, the MVP's stage 4 build: the seat screens of Interface.md.";
   _ui.Popover(ABOUT_POPOVER, menu, {width, _ui.Measure(about, _ui.Body(), width).height},
               [about = about](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
               { _inner.Label(_area, about, _inner.Body(), _inner.Colors().text); });
@@ -379,6 +387,10 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
     if (briefing.openRegions)
     {
       m_tab = REGIONS_TAB;
+      if (briefing.standingOrdersOf.has_value())
+      {
+        m_regions.OpenStandingOrders(*briefing.standingOrdersOf);
+      }
     }
     if (briefing.openGlossary)
     {
@@ -401,6 +413,28 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
     m_hintAnchors[static_cast<std::size_t>(Hint::StandingOrders)] = briefing.standingShown;
     m_hintAnchors[static_cast<std::size_t>(Hint::DoneForNow)] = briefing.quietShown.has_value() ? m_doneButton : std::nullopt;
     m_hintAnchors[static_cast<std::size_t>(Hint::WhenToFight)] = briefing.wouldNotFight;
+
+    // What the drill waits for, and where its coach marks point (Interface.md 11.2).
+    if (const std::optional<CommonLogic::BriefingCard>& chosen = briefing.chosen; briefing.cardOpened && chosen.has_value())
+    {
+      const std::span<const CommonLogic::SituationReading> readings = _feed.view->Situations();
+      _result.raidCardOpened = chosen->kind == CommonLogic::CardKind::Raid;
+      _result.siegeReportOpened =
+        std::ranges::any_of(chosen->situations,
+                            [&](std::size_t _index) {
+                              return _index < readings.size() &&
+                                     readings[_index].report.situation.about.kind == CommonLogic::SituationKind::SettlementUnderAssault;
+                            });
+    }
+    const auto at = [&_result](CommonLogic::DrillStep _step) -> std::optional<NeuronClient::Rect>&
+    { return _result.drillTargets[static_cast<std::size_t>(_step)]; };
+    at(CommonLogic::DrillStep::Briefing) = briefing.headlineShown;
+    at(CommonLogic::DrillStep::RaidCard) = briefing.raidRow;
+    at(CommonLogic::DrillStep::DelayBar) = briefing.barShown;
+    at(CommonLogic::DrillStep::Answers) = briefing.cardShown; // the answers and the "Send" beneath them
+    at(CommonLogic::DrillStep::OrderOnItsWay) = briefing.inMotionRow;
+    at(CommonLogic::DrillStep::Siege) = briefing.siegeRow;
+    at(CommonLogic::DrillStep::StandingOrders) = briefing.changeStandingShown;
     break;
   }
   case REGIONS_TAB:
