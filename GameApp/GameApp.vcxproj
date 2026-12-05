@@ -206,6 +206,7 @@
     <ClInclude Include="SeatText.h" />
     <ClInclude Include="TestCardScreen.h" />
     <ClInclude Include="TextScreen.h" />
+    <ClInclude Include="TimelineStrip.h" />
     <ClInclude Include="VisitQuestionsScreen.h" />
     <ClInclude Include="VisitsFile.h" />
     <ClInclude Include="VisitTracker.h" />
@@ -238,6 +239,7 @@
     <ClCompile Include="SeatText.cpp" />
     <ClCompile Include="TestCardScreen.cpp" />
     <ClCompile Include="TextScreen.cpp" />
+    <ClCompile Include="TimelineStrip.cpp" />
     <ClCompile Include="VisitQuestionsScreen.cpp" />
     <ClCompile Include="VisitsFile.cpp" />
     <ClCompile Include="VisitTracker.cpp" />

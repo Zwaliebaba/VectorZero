@@ -333,6 +333,27 @@ The owner chose to start this stage before gate G1 (5 December 2026): the map dr
 | **S5.2** | Free zoom, with pinch and the wheel, from 10⁵ m to 10¹³ m across the screen; a scale bar in AU and in light-time. | **Run:** zooming in from the Pale to Halla is smooth with nothing jittering. |
 | **S5.3** | `TimelineStrip`: two linear strips, the next 24 hours and the next 14 days, showing arrivals, completions, act-by moments, orders in flight and reports due. | **Run:** a 5-hour delay is seen as a length on the first strip; an overdue report is marked. |
 
+**S5.3: the owner's answers of 5 December 2026.**
+
+1. **Arrivals** are of two kinds. Own forces arrive by the flight plans the seat last heard of. Contacts are shown only against the settlements an open situation names, at the earliest each can arrive there by the track's rule. A contact is not shown against every settlement.
+2. **Completions** are builds and foundings finishing, and an operation's expected end. A convoy arriving is an arrival. An order's "done" belongs to that order's bar.
+3. **An order in flight** is one bar, from when it was sent to when its result is known, with marks where it lands, is acknowledged and is done. The stretch from sent to lands is the delay, seen as a length. The order leaves the strip once its result is known.
+4. **Act-by moments** are those of the desk's "decide" group only. A situation that is doctrine's is not on the strip.
+5. **The 14-day strip** shows the same five kinds. It is divided into days with 6-hour ticks. Items within a 9 mm target of each other merge into a count, and a tap on the count opens a chooser. This is the same rule as for overlapping map marks (S5.1).
+6. **An overdue report** is pinned at the left edge, which is now, with an overdue mark. It reads "no word since HH:MM", from `OrderRecord::OverdueAt`.
+7. **A known moment** is a filled mark, and **an estimated one** a hollow outline. The shape carries the difference, never colour alone (D49).
+
+**S5.3: decided by the owner on 5 December 2026,** confirming the readings of [ADR-018](ADR/ADR-018-The-Timeline-Strip.md):
+
+- The day strip is divided into hours, with every sixth labelled.
+- Moments merge on both strips. An order's bar is never merged, and each bar is a full-height target.
+- Bars that do not fit in the area given are not drawn. The screen that places the strip gives it the height it needs.
+- A contact is shown against a settlement only for a situation that names both: an unknown contact inbound.
+- An own force's arrival, a contact's earliest arrival and an operation's expected end are estimated. A build's completion and an order's marks are estimated when the order's moments are.
+- **Placement: withdrawn on 5 December 2026.** The owner first placed both strips along the bottom of every seat screen and beside the map, and at the top of the expected list on a phone. That was withdrawn the same day, when the redesign of the seat screens began. The strips move into a merged "What's coming" screen, the expected list with the two strips. Their place comes from the redesign (`Design/Interface.md`, to be written).
+
+**Open under S5.3: convoy arrivals.** They come as a follow-up, once the seat's view hears convoy reports. Until then the strip does not show them.
+
 ---
 
 ## 10. Stage 6: The scenario and the run
@@ -628,11 +649,15 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-011 | Doctrine: situations, responses, act-by, convoys and summaries | S4.4, S4.5, S4.10 |
 | ADR-012 | Operations and the plain orders of section 12 | S4.6 |
 | ADR-013 | The desk and the ledger, from the seat's view | S4.7 |
+<<<<<<< HEAD
+| ADR-018 | The timeline strip | S5.3 |
+=======
 | ADR-014 | Raid plans, the raid generator and the records of the run logs | S4.9 |
 | ADR-015 | The run folder, visits and the developer controls | S4.9 |
 | ADR-016 | The seat screens and the one-process run host | S4.8, S4.9 |
 | ADR-017 | The map's view: precision, free zoom, following a group, and the chooser | S5.1, S5.2 |
 | ADR-019 | Restoring a run with a base, and filling the run's logs | S4.9b |
+>>>>>>> origin/main
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 
