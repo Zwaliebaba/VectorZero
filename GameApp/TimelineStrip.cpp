@@ -294,12 +294,12 @@ std::optional<std::size_t> TimelineStrip::Show(NeuronClient::Ui& _ui, const Neur
   }
   const float pitch = labelled.size() > 1 ? labelled[1] - labelled[0] : width;
   const auto stride = static_cast<std::size_t>(std::max(1.0f, std::ceil((widest + spacing) / std::max(pitch, 1.0f))));
-  std::size_t label = 0;
+  std::size_t labelIndex = 0;
   for (const StripTick& tick : ticks)
   {
     const float x = xOf(tick.fraction);
     draw.Line({x, strip.bottom}, {x, strip.bottom - (tick.major ? spacing : spacing * 0.5f)}, 1.0f, theme.mutedText);
-    if (!tick.label.empty() && label++ % stride == 0)
+    if (!tick.label.empty() && labelIndex++ % stride == 0)
     {
       draw.Text(tick.label, small, {x - target, strip.bottom + spacing * 0.5f, x + target, _area.bottom}, theme.mutedText);
     }
