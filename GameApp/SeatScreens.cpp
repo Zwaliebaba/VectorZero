@@ -5,6 +5,8 @@
 #include "Desk.h"
 #include "SeatReading.h"
 #include "SeatText.h"
+#include "Timeline.h"
+#include "TimelineStrip.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -13,6 +15,7 @@
 #include <cstdint>
 #include <format>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -135,9 +138,45 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   top += _ui.Label({bounds.left, top, bounds.right, bounds.bottom}, clock, _ui.Body(), theme.mutedText) + spacing;
 
   NeuronClient::Rect content = {bounds.left, top, bounds.right, bounds.bottom};
+
+  // The timeline's band, taken from the screens' bounds before anything else is laid out: along
+  // the bottom, under the screens and the map, or on a phone at the top of what is expected.
+  std::vector<CommonLogic::TimelineItem> timeline;
+  std::optional<NeuronClient::Rect> band;
+  if (_feed.Ready())
+  {
+    timeline = CommonLogic::ReadTimeline(*_feed.view, *_feed.system, ReadSeatDesk(_feed), _feed.now);
+    // The strips take what they need, but never more than half of the screen below its clock: past
+    // that, the orders that do not fit lose their bars (ADR-018).
+    const float height = std::min(TimelineHeight(_ui, timeline, _feed.now), content.Height() * 0.5f);
+    if (_ui.Class() != NeuronClient::SizeClass::OneColumn)
+    {
+      band = NeuronClient::Rect{content.left, std::max(content.top, content.bottom - height), content.right, content.bottom};
+      content.bottom = std::max(content.top, band->top - spacing);
+    }
+    else if (m_tab == EXPECTED_TAB && !m_composing && !m_mapShown)
+    {
+      band = NeuronClient::Rect{content.left, content.top, content.right, std::min(content.bottom, content.top + height)};
+      content.top = std::min(content.bottom, band->bottom + spacing);
+    }
+  }
+  const auto showBand = [&]
+  {
+    if (!band.has_value())
+    {
+      return;
+    }
+    // Drawn last, so that a list's text and a map label are found before a strip's.
+    ShowTimeline(_ui, *band, timeline, _feed.now);
+    // A pixel of the day's strip is this much sim time; it is drawn again once that has passed.
+    const double stripSeconds = CommonLogic::NEXT_DAY_STRIP.InSeconds() / static_cast<double>(std::max(1.0f, band->Width()));
+    result.redrawAfterSimSeconds = std::min(result.redrawAfterSimSeconds.value_or(stripSeconds), stripSeconds);
+  };
+
   if (m_mapShown)
   {
     result.redrawAfterSimSeconds = m_map.Show(_ui, content, _feed);
+    showBand();
     return result;
   }
   std::optional<NeuronClient::Rect> mapArea;
@@ -153,7 +192,36 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   {
     result.redrawAfterSimSeconds = m_map.Show(_ui, *mapArea, _feed);
   }
+  showBand();
   return result;
+}
+
+float SeatScreens::TimelineHeight(const NeuronClient::Ui& _ui, std::span<const CommonLogic::TimelineItem> _items, CommonLogic::SimTime _now)
+{
+  const float caption = _ui.Measure(L"Next 24 hours", _ui.Body(), _ui.TargetPixels() * 10.0f).height;
+  return 2.0f * caption + TimelineStrip::HeightFor(_ui, _items, _now, CommonLogic::NEXT_DAY_STRIP) +
+         TimelineStrip::HeightFor(_ui, _items, _now, CommonLogic::NEXT_FORTNIGHT_STRIP) + _ui.SpacingPixels();
+}
+
+void SeatScreens::ShowTimeline(NeuronClient::Ui& _ui, const NeuronClient::Rect& _band, std::span<const CommonLogic::TimelineItem> _items,
+                               CommonLogic::SimTime _now)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const CommonLogic::SimDuration startSinceMonday = CommonLogic::SimDuration::Hours(RUN_START_HOUR);
+  float top = _band.top;
+  const auto strip = [&](TimelineStrip& _strip, std::string_view _name, std::wstring_view _caption, CommonLogic::SimDuration _length)
+  {
+    top += _ui.Label({_band.left, top, _band.right, _band.bottom}, _caption, _ui.Body(), theme.mutedText);
+    const float height = TimelineStrip::HeightFor(_ui, _items, _now, _length);
+    // What the player picks on a strip is not yet opened anywhere: the screens that would open an
+    // order or a situation from it are a later change.
+    static_cast<void>(_strip.Show(_ui, {_band.left, top, _band.right, std::min(_band.bottom, top + height)}, _name, _items, _now, _length,
+                                  startSinceMonday));
+    top += height;
+  };
+  strip(m_dayStrip, "timeline-day", L"Next 24 hours", CommonLogic::NEXT_DAY_STRIP);
+  top += _ui.SpacingPixels();
+  strip(m_fortnightStrip, "timeline-fortnight", L"Next 14 days", CommonLogic::NEXT_FORTNIGHT_STRIP);
 }
 
 void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _content, const SeatFeed& _feed, const SeatOrders& _orders,

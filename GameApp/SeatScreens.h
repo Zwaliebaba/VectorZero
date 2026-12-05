@@ -6,11 +6,14 @@
 #include "OrderComposer.h"
 #include "RegionsScreen.h"
 #include "SeatFeed.h"
+#include "Timeline.h"
+#include "TimelineStrip.h"
 #include "Ui.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 
 namespace GameApp
 {
@@ -35,6 +38,10 @@ struct SeatScreensResult
 /// The map (S5.1) stands where MvpPlan 3.10 puts it. With three panes it is the third, beside the
 /// desk and its entry. With fewer, the screens are a sequence, desk, then entry, then map: "Map"
 /// in the row of buttons, or the 4 key, goes to it, and "Back", the key again or a tab comes back.
+///
+/// The timeline's two strips (S5.3) run along the bottom of every seat screen and of the map; on a
+/// phone, in one column, they sit at the top of what is expected instead (the owner's decision of
+/// 5 December 2026).
 class SeatScreens
 {
 public:
@@ -59,6 +66,13 @@ private:
   void ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _content, const SeatFeed& _feed, const SeatOrders& _orders,
                    SeatScreensResult& _result);
 
+  /// The height the two strips of _items need, captions included.
+  [[nodiscard]] static float TimelineHeight(const NeuronClient::Ui& _ui, std::span<const CommonLogic::TimelineItem> _items,
+                                            CommonLogic::SimTime _now);
+  /// The two strips, the next 24 hours above the next 14 days, in _band.
+  void ShowTimeline(NeuronClient::Ui& _ui, const NeuronClient::Rect& _band, std::span<const CommonLogic::TimelineItem> _items,
+                    CommonLogic::SimTime _now);
+
   std::size_t m_tab = 0;
   bool m_composing = false;
   bool m_mapShown = false;
@@ -67,6 +81,8 @@ private:
   ExpectedScreen m_expected;
   OrderComposer m_composer;
   MapScreen m_map;
+  TimelineStrip m_dayStrip;
+  TimelineStrip m_fortnightStrip;
 };
 
 } // namespace GameApp
