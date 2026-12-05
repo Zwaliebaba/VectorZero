@@ -9,6 +9,8 @@ These five pictures are **software previews of the map's draw list, not GPU capt
 | `map-regions-tilted.png` | Home and Vesper | tilted 35° |
 | `map-regions-flat.png` | Home and Vesper | Flat |
 | `map-system-tilted.png` | Whole system | tilted 35° |
+| `map-s417-desktop-legend.png` | S4.17: the owner's moment, contact 8 chosen and zoomed in, the legend open; the third pane of a desktop | tilted 35° |
+| `map-s417-phone-details.png` | S4.17: the same on a phone, its Details open, the caption in a sheet at the foot | tilted 35° |
 
 ## How they were made
 
@@ -29,5 +31,7 @@ The geometry and the placement of labels are the game's own. Not shown faithfull
 - the font;
 - text alignment: button labels are drawn from the left;
 - DirectWrite's text layout and the glyph atlas.
+
+The two S4.17 pictures were made the same way, from a hand-built owner's moment (Interface.md 15) like the one `MapScreenTests` uses: Mon 07:03, you aboard the court ship on your way to Vesper Works, contact 8 burning hard and braking 1.5 million km from Vesper, contact 7 in sight further out, the Vesper Guard at Vesper Works and the Home Squadron at Halla. Contact 8 was chosen as a card would choose it, zoomed in five times with "+", and then "Legend" or "Details" was tapped.
 
 The strip under each picture says that it is a preview.
