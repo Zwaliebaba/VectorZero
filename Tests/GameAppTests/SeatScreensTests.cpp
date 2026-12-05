@@ -11,6 +11,7 @@
 #include "OperationPlan.h"
 #include "Order.h"
 #include "PlaceView.h"
+#include "RegionsScreen.h"
 #include "Pool.h"
 #include "Report.h"
 #include "ResponseBudget.h"
@@ -324,6 +325,21 @@ public:
     return TapWhere([_text](const std::wstring& _drawn) { return _drawn.starts_with(_text); });
   }
 
+  /// Turns the pages of a paged screen until _text is drawn: back to the first page, then on.
+  void Seek(const GameApp::SeatFeed& _feed, const GameApp::SeatOrders& _orders, std::wstring_view _text)
+  {
+    for (int turn = 0; turn < 10 && Shows(L"‹ Previous") && !Shows(_text); ++turn)
+    {
+      static_cast<void>(Frame(_feed, _orders, {Tap(L"‹ Previous")}));
+      static_cast<void>(Frame(_feed, _orders));
+    }
+    for (int turn = 0; turn < 10 && !Shows(_text) && Shows(L"More ›"); ++turn)
+    {
+      static_cast<void>(Frame(_feed, _orders, {Tap(L"More ›")}));
+      static_cast<void>(Frame(_feed, _orders));
+    }
+  }
+
   /// Whether some text drawn in the last frame holds _text.
   [[nodiscard]] bool Shows(std::wstring_view _text) const
   {
@@ -436,35 +452,104 @@ public:
   }
 
   // "A doctrine change for the Pale shows 'in force there 12:05, confirmed here 17:05'" (S4.8).
-  TEST_METHOD(ADoctrineChangeForThePaleShowsWhenItIsInForceAndConfirmed)
+  // MvpPlan S4.15: the regions stand on a ladder of light from the seat, nearest first.
+  TEST_METHOD(TheLadderIsOrderedByLight)
+  {
+    SeatBench bench;
+    const std::vector<const CommonLogic::BriefRegion*> ladder = GameApp::RegionsScreen::Ladder(bench.Feed());
+    Assert::AreEqual(std::size_t{3}, ladder.size());
+    Assert::AreEqual("Home", ladder[0]->name.c_str());
+    Assert::AreEqual("Vesper", ladder[1]->name.c_str());
+    Assert::AreEqual("the Pale", ladder[2]->name.c_str());
+
+    // Drawn in that order, each with its light.
+    Harness harness(TABLET);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
+    Assert::AreEqual(std::size_t{1}, harness.Screens().Tab());
+    const std::wstring drawn = harness.Drawn();
+    const std::size_t home = drawn.find(L" | Home | ");
+    const std::size_t vesper = drawn.find(L" | Vesper | ");
+    const std::size_t pale = drawn.find(L" | The Pale | ");
+    Assert::IsTrue(home != std::wstring::npos && vesper != std::wstring::npos && pale != std::wstring::npos, drawn.c_str());
+    Assert::IsTrue(home < vesper && vesper < pale, drawn.c_str());
+    AssertShows(harness, L"5 h");
+  }
+
+  // MvpPlan S4.15: a change for the Pale shows in its own section when it is in force there and when
+  // it is confirmed here, and is the Pale's once it has been confirmed.
+  TEST_METHOD(AChangeForThePaleShowsInItsSectionWhenInForceAndConfirmed)
   {
     SeatBench bench;
     Harness harness(TABLET);
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
-    Assert::AreEqual(std::size_t{1}, harness.Screens().Tab());
-    // The ladder of light: Home and Vesper are nearer than the Pale's five hours.
-    Assert::IsTrue(harness.Shows(L"The Pale · 5 h"));
-    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"The Pale · ")}));
-    Assert::IsTrue(harness.Shows(L"Unknown contact inbound: stand to"));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"The Pale")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Standing orders: all the defaults · fight limit: up to 3 to 2 against");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Standing orders")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"The Pale's standing orders");
 
-    const GameApp::SeatScreensResult sent = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Shadow")});
+    harness.Seek(bench.Feed(), bench.Orders(), L"Scout them");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Scout them")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Changing to Scout them · not sent yet");
+    AssertShows(harness, L"Arrives there 12:05 · confirmed here 17:05.");
+    const GameApp::SeatScreensResult sent = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Send 1 change to the Pale")});
     Assert::AreEqual(std::uint32_t{1}, sent.actionsTaken);
     Assert::AreEqual(std::size_t{1}, bench.Sent().size());
     Assert::IsTrue(bench.Sent()[0].kind == CommonLogic::OrderKind::SetStandingAnswer && bench.Sent()[0].recipient == PALE &&
                    bench.Sent()[0].response == CommonLogic::Response::Shadow);
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsTrue(harness.Shows(L"Unknown contact inbound: shadow — in force there 12:05, confirmed here 17:05"));
-    // Until it is confirmed, the doctrine the seat knows is the one it had.
-    Assert::IsTrue(harness.Shows(L"Unknown contact inbound: stand to"));
+    harness.Seek(bench.Feed(), bench.Orders(), L"Changing to Scout them · in force there");
+    AssertShows(harness, L"Changing to Scout them · in force there 12:05, confirmed here 17:05");
+    // Until it is confirmed, the standing order the seat knows is the one it had.
+    Assert::IsTrue(GameApp::KnownDoctrineOf(bench.Brief().regions[2], bench.View())
+                     .doctrine.AnswerTo(CommonLogic::SituationKind::UnknownContactInbound) == CommonLogic::Response::StandTo);
 
-    // Confirmed: the change is the region's doctrine, and nothing is in flight.
+    // Confirmed: the change is the Pale's, and nothing is in flight.
     CommonLogic::Message acknowledged;
     acknowledged.payload = CommonLogic::Acknowledgement{1};
     bench.View().Receive(acknowledged, Tuesday(17, 5));
     bench.SetNow(Tuesday(17, 6));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    Assert::IsTrue(harness.Shows(L"Unknown contact inbound: shadow"));
-    Assert::IsFalse(harness.Shows(L"— in force there"));
+    Assert::IsTrue(GameApp::KnownDoctrineOf(bench.Brief().regions[2], bench.View())
+                     .doctrine.AnswerTo(CommonLogic::SituationKind::UnknownContactInbound) == CommonLogic::Response::Shadow);
+    Assert::IsFalse(harness.Shows(L"· in force there"));
+  }
+
+  // MvpPlan S4.15: several changes are collected and sent from one button, one order each.
+  TEST_METHOD(SeveralChangesAreSentAsOneOrderEachFromOneButton)
+  {
+    SeatBench bench;
+    Harness harness(TABLET);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"The Pale")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Standing orders")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    for (const std::wstring_view option : {L"Up to 2 to 1 against", L"Scout them", L"Evacuate and burn the stores"})
+    {
+      harness.Seek(bench.Feed(), bench.Orders(), option);
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(option)}));
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    }
+    Assert::IsTrue(bench.Sent().empty());
+    const GameApp::SeatScreensResult sent = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Send 3 changes to the Pale")});
+    Assert::AreEqual(std::uint32_t{3}, sent.actionsTaken);
+    Assert::AreEqual(std::size_t{3}, bench.Sent().size());
+    Assert::IsTrue(bench.Sent()[0].kind == CommonLogic::OrderKind::SetAcceptedOdds &&
+                   bench.Sent()[0].odds == CommonLogic::AcceptedOdds::TwoToOne);
+    Assert::IsTrue(bench.Sent()[1].kind == CommonLogic::OrderKind::SetStandingAnswer &&
+                   bench.Sent()[1].response == CommonLogic::Response::Shadow);
+    Assert::IsTrue(bench.Sent()[2].kind == CommonLogic::OrderKind::SetStandingAnswer &&
+                   bench.Sent()[2].response == CommonLogic::Response::EvacuateAndScuttle);
+    for (const CommonLogic::OrderRequest& request : bench.Sent())
+    {
+      Assert::IsTrue(request.recipient == PALE);
+    }
+    // Nothing is left to send, and choosing the standing order again is no change.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsFalse(harness.Shows(L"change to the Pale") || harness.Shows(L"changes to the Pale"));
   }
 
   // "On a test scenario of one raid, the whole loop is played by touch and by mouse, an operation

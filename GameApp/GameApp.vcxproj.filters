@@ -81,6 +81,9 @@
     <ClInclude Include="OrderComposer.h">
       <Filter>Seat</Filter>
     </ClInclude>
+    <ClInclude Include="PlainWords.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
     <ClInclude Include="RegionsScreen.h">
       <Filter>Seat</Filter>
     </ClInclude>
@@ -183,6 +186,9 @@
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="OrderComposer.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
+    <ClCompile Include="PlainWords.cpp">
       <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="RegionsScreen.cpp">

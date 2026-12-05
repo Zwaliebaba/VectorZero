@@ -187,7 +187,7 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
     const RegionsResult regions = m_regions.Show(_ui, _content, _feed, _orders);
     _result.entriesShown += regions.entryOpened ? 1u : 0u;
     _result.actionsTaken += regions.ordersSent;
-    if (regions.compose.has_value() && _feed.brief != nullptr)
+    if ((regions.compose.has_value() || regions.newOperation) && _feed.brief != nullptr)
     {
       m_composer.Open(regions.compose, std::nullopt, *_feed.brief);
       m_composing = true;
