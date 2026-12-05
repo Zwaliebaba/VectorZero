@@ -363,8 +363,11 @@ std::vector<LedgerRowText> LedgerText(const CommonLogic::Ledger& _ledger, Common
     const CommonLogic::LedgerRow& row = _ledger.rows[index];
     const std::wstring from = row.earliest ? L"from " : L"";
     LedgerRowText text;
-    text.there = row.there.has_value() ? from + ClockText(*row.there, _now) : std::wstring();
-    text.here = row.event == CommonLogic::LedgerEvent::OrderLands ? L"sent " + ClockText(row.here, _now) : from + ClockText(row.here, _now);
+    if (row.there.has_value())
+    {
+      text.there = std::format(L"{}{}", from, ClockText(*row.there, _now));
+    }
+    text.here = std::format(L"{}{}", row.event == CommonLogic::LedgerEvent::OrderLands ? L"sent " : from, ClockText(row.here, _now));
     text.what = WhatText(row, _subject);
     switch (row.mark)
     {

@@ -118,16 +118,19 @@ std::wstring RegionsScreen::RowText(const SeatFeed& _feed, const CommonLogic::Br
   std::wstring text = std::format(L"{} · {} of light", Capitalized(Widen(_region.name)), DurationText(LightFrom(_feed, _region)));
   for (const CommonLogic::BriefPool& pool : _region.pools)
   {
-    text += L" · " + PoolText(_feed, pool);
+    text += L" · ";
+    text += PoolText(_feed, pool);
   }
   const std::vector<CommonLogic::BodyId> helpers = DockedHelpers(*_feed.view);
   for (const CommonLogic::BriefSettlement& settlement : _region.settlements)
   {
-    text += L" · " + SettlementText(_feed, _region, settlement, helpers);
+    text += L" · ";
+    text += SettlementText(_feed, _region, settlement, helpers);
   }
   for (const CommonLogic::ForceReading* reading : ForcesIn(_feed, _region))
   {
-    text += L" · " + ForceText(_feed, *reading);
+    text += L" · ";
+    text += ForceText(_feed, *reading);
   }
   const KnownDoctrine known = KnownDoctrineOf(_region, *_feed.view);
   text += std::format(L" · accepted odds {}", OddsName(known.odds));
@@ -138,7 +141,8 @@ std::wstring RegionsScreen::RowText(const SeatFeed& _feed, const CommonLogic::Br
   }
   for (const DoctrineChange& change : known.inFlight)
   {
-    text += L" · " + ChangeText(change, _feed.now);
+    text += L" · ";
+    text += ChangeText(change, _feed.now);
   }
   return text;
 }
@@ -282,8 +286,9 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
     for (std::size_t index = 0; index < responses.size(); ++index)
     {
       const float left = inside.left + static_cast<float>(index) * (third + spacing);
-      const std::wstring text = (responses[index] == standing ? L"▸ " : L"") + Capitalized(std::wstring(ResponseName(responses[index])));
-      if (_ui.Button(NeuronClient::MakeId("regions-standing", kind * CommonLogic::RESPONSES_PER_SITUATION + index),
+      const std::wstring text =
+        std::format(L"{}{}", responses[index] == standing ? L"▸ " : L"", Capitalized(std::wstring(ResponseName(responses[index]))));
+      if (_ui.Button(NeuronClient::MakeId("regions-standing", std::size_t{kind} * CommonLogic::RESPONSES_PER_SITUATION + index),
                      {left, top, left + third, top + target}, text) &&
           responses[index] != standing)
       {
@@ -301,7 +306,7 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
   for (std::size_t index = 0; index < ODDS.size(); ++index)
   {
     const float left = inside.left + static_cast<float>(index) * (quarter + spacing);
-    const std::wstring text = (ODDS[index] == known.odds ? L"▸ " : L"") + std::wstring(OddsName(ODDS[index]));
+    const std::wstring text = std::format(L"{}{}", ODDS[index] == known.odds ? L"▸ " : L"", OddsName(ODDS[index]));
     if (_ui.Button(NeuronClient::MakeId("regions-odds", index), {left, top, left + quarter, top + target}, text) &&
         ODDS[index] != known.odds)
     {

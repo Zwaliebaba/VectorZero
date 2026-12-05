@@ -212,13 +212,14 @@ ComposerResult OrderComposer::Show(NeuronClient::Ui& _ui, const NeuronClient::Re
   {
     const std::int32_t thrust = CommonLogic::OPERATION_THRUSTS_MILLI_G[index];
     const std::optional<CommonLogic::OperationPreview> preview = _orders.Preview(Request(_feed, index));
-    std::wstring text = (index == m_thrust ? L"▸ " : L"") + ThrustText(thrust);
+    std::wstring text = std::format(L"{}{}", index == m_thrust ? L"▸ " : L"", ThrustText(thrust));
     if (preview.has_value())
     {
       const std::optional<CommonLogic::SimTime> arrives = ArrivalOf(*preview);
-      text += std::format(L" · {} · {} propellant · seen from {:g} AU",
-                          arrives.has_value() ? L"arrives " + ClockText(*arrives, _feed.now) : std::wstring(L"passes and returns"),
-                          TenthsText(preview->propellantTenths), SeenFromAu(thrust));
+      text +=
+        std::format(L" · {} · {} propellant · seen from {:g} AU",
+                    arrives.has_value() ? std::format(L"arrives {}", ClockText(*arrives, _feed.now)) : std::wstring(L"passes and returns"),
+                    TenthsText(preview->propellantTenths), SeenFromAu(thrust));
     }
     else
     {
@@ -271,7 +272,11 @@ ComposerResult OrderComposer::Show(NeuronClient::Ui& _ui, const NeuronClient::Re
     absence = L"Its absence leaves without relief: ";
     for (std::size_t index = 0; index < left.size(); ++index)
     {
-      absence += (index > 0 ? L", " : L"") + left[index];
+      if (index > 0)
+      {
+        absence += L", ";
+      }
+      absence += left[index];
     }
     absence += L".";
   }

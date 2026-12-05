@@ -132,11 +132,13 @@ float DrawLedger(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, float _
   {
     for (const LedgerRowText& row : _rows)
     {
-      std::wstring line = row.there.empty() ? row.here : row.there + L" there · " + row.here + L" here";
-      line += L" — " + row.what;
+      std::wstring line = row.there.empty() ? row.here : std::format(L"{} there · {} here", row.there, row.here);
+      line += L" — ";
+      line += row.what;
       if (!row.mark.empty())
       {
-        line += L" — " + row.mark;
+        line += L" — ";
+        line += row.mark;
       }
       _top += _ui.Label({_area.left, _top, _area.right, _area.bottom}, line, body, theme.text) + spacing * 0.5f;
     }
@@ -413,7 +415,7 @@ void DeskScreen::ShowEntry(NeuronClient::Ui& _ui, const NeuronClient::Rect& _are
     m_report = std::min(m_report, region->reports.size() - 1);
     for (std::size_t index = 0; index < region->reports.size(); ++index)
     {
-      const std::wstring title = (index == m_report ? L"▸ " : L"") + ReportTitle(region->reports[index], _feed);
+      const std::wstring title = std::format(L"{}{}", index == m_report ? L"▸ " : L"", ReportTitle(region->reports[index], _feed));
       if (_ui.Button(NeuronClient::MakeId("desk-report", index), {inside.left, top, inside.right, top + target}, title))
       {
         m_report = index;

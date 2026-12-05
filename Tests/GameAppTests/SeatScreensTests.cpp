@@ -236,7 +236,7 @@ private:
     {
       return std::nullopt;
     }
-    const SimDuration flight = SimDuration::Hours(CommonLogic::MILLI_G_PER_G / _request.operation.thrustMilliG * 3);
+    const SimDuration flight = SimDuration::Hours(std::int64_t{CommonLogic::MILLI_G_PER_G / _request.operation.thrustMilliG} * 3);
     CommonLogic::OperationPreview preview;
     preview.expected = {{CommonLogic::OperationMoment::Leaves, m_now, m_now, std::nullopt, false},
                         {CommonLogic::OperationMoment::Arrives, m_now + flight, m_now + flight, std::nullopt, false},
@@ -301,7 +301,8 @@ public:
   {
   }
 
-  GameApp::SeatScreensResult Frame(const GameApp::SeatFeed& _feed, const GameApp::SeatOrders& _orders, std::vector<InputEvent> _input = {})
+  GameApp::SeatScreensResult Frame(const GameApp::SeatFeed& _feed, const GameApp::SeatOrders& _orders,
+                                   const std::vector<InputEvent>& _input = {})
   {
     m_draw.Clear();
     m_ui.Begin({m_viewport, {10.0, true}, _input}, m_draw);
