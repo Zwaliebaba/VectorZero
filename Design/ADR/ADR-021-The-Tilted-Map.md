@@ -55,7 +55,8 @@ The pixel is `(W/2 + right·k, H/2 − up·k)`, for `k` pixels to the metre. The
   - Each line is cut into twelve pieces, and each piece fades from full strength at the near edge of the view to a sixth of it at the far edge.
   - No direction has more than 48 lines.
 - **Shadows.** Each ship, contact and the seat is drawn over a shadow on the plane.
-  - The shadow is a disc 1.5 times the mark's width, seen at the tilt, drawn as a capsule as thick as the disc is seen deep.
+  - The shadow is a disc twice the mark's width, seen at the tilt, drawn as a capsule as thick as the disc is seen deep.
+  - It is drawn in the mark's own colour at three tenths of its strength. Space is drawn nearly black, and a dark shadow on it could not be seen; the first software preview showed exactly that.
   - Today every z is zero, so the shadow lies under the mark and shows round its edge.
   - Flat draws none.
 - **The far side dimmer.** Tilted, anything beyond the middle of the view keeps less of its colour with its depth: down to `MAP_FAR_SIDE_DIM_PERCENT` (30) less at the far edge of the view, and no less beyond it.

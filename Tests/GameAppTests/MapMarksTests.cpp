@@ -286,7 +286,8 @@ public:
     camera.Frame({0.0, 0.0}, 1.0e12, {700.0f, 1'500.0f});
     const GameApp::EclipticGrid tall = GameApp::GridFor(camera);
     Assert::IsFalse(tall.strokes.empty());
-    Assert::IsTrue(tall.strokes.size() <= static_cast<std::size_t>(2 * GameApp::MOST_GRID_LINES * GameApp::GRID_PIECES));
+    Assert::IsTrue(tall.strokes.size() <=
+                   std::size_t{2} * static_cast<std::size_t>(GameApp::MOST_GRID_LINES) * static_cast<std::size_t>(GameApp::GRID_PIECES));
   }
 
   // MvpPlan S5.4: labels are placed from the projected marks, clear of the marks they name and of
@@ -319,6 +320,7 @@ public:
         }
         const std::vector<GameApp::MapLabel> labels = GameApp::LabelBodies(arden, points, MARK_RADIUS_PIXELS, MERGE_PIXELS);
         std::vector<NeuronClient::Size> sizes;
+        sizes.reserve(labels.size());
         for (const GameApp::MapLabel& label : labels)
         {
           sizes.push_back({static_cast<float>(label.text.size()) * 9.0f, 18.0f});

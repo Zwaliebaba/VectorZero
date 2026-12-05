@@ -53,10 +53,11 @@ constexpr float LARGEST_WHOLE_CIRCLE_PIXELS = 4'096.0f;
 constexpr double CHOOSER_WIDTH_MILLIMETERS = 80.0;
 
 constexpr Color CONTACT_COLOR = {0.95f, 0.45f, 0.35f, 1.0f};
-constexpr Color SHADOW_COLOR = {0.0f, 0.0f, 0.0f, 0.55f};
 constexpr Color GRID_COLOR = {0.45f, 0.55f, 0.75f, 0.35f};
-/// A mark's shadow is this many times as wide as the mark.
-constexpr float SHADOW_WIDTH_SHARE = 1.5f;
+/// A mark's shadow is this many times as wide as the mark, and drawn in its colour at this strength:
+/// on the dark of space a shadow has to be lighter than what it falls on to be seen at all.
+constexpr float SHADOW_WIDTH_SHARE = 2.0f;
+constexpr float SHADOW_STRENGTH = 0.3f;
 constexpr Color STAR_COLOR = {1.0f, 0.85f, 0.45f, 1.0f};
 constexpr Color BODY_COLOR = {0.70f, 0.75f, 0.82f, 1.0f};
 
@@ -151,9 +152,9 @@ public:
   }
 
   /// The shadow on the plane of a mark of _radius drawn over (x, y) at a height z: a disc on the
-  /// plane, seen at the tilt, a little wider than the mark. Today every z is zero, so it lies under
-  /// the mark and shows round its edge (ADR-021). Looking straight down there is none.
-  void Shadow(CommonLogic::Vec2 _world, float _radius) const
+  /// plane, seen at the tilt, wider than the mark, in its _color and faint. Today every z is zero, so
+  /// it lies under the mark and shows round its edge (ADR-021). Looking straight down there is none.
+  void Shadow(CommonLogic::Vec2 _world, float _radius, Color _color) const
   {
     if (m_camera.LooksStraightDown())
     {
@@ -163,7 +164,8 @@ public:
     const float halfWidth = _radius * SHADOW_WIDTH_SHARE;
     const float halfHeight = halfWidth * static_cast<float>(std::sin(m_camera.ElevationRadians()));
     // A capsule as long as the disc is wide and as thick as it is seen deep: an ellipse, near enough.
-    m_draw.Line({at.x - (halfWidth - halfHeight), at.y}, {at.x + (halfWidth - halfHeight), at.y}, halfHeight * 2.0f, SHADOW_COLOR);
+    m_draw.Line({at.x - (halfWidth - halfHeight), at.y}, {at.x + (halfWidth - halfHeight), at.y}, halfHeight * 2.0f,
+                _color.WithAlpha(_color.alpha * SHADOW_STRENGTH));
   }
 
 private:
@@ -626,7 +628,7 @@ double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, c
     }
     else
     {
-      paint.Shadow(item.worldMeters, item.radiusPixels);
+      paint.Shadow(item.worldMeters, item.radiusPixels, color);
       DrawShape(draw, item.shape, at, item.radiusPixels, color);
     }
     if (m_selected.has_value() && SameThing(*m_selected, item.mark))
