@@ -704,7 +704,22 @@ double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, c
       // A pixel to spare, so that the layout does not wrap a line measured to fit exactly.
       sizes.push_back({std::ceil(measured.width) + 1.0f, measured.height});
     }
-    const std::vector<std::optional<Rect>> placed = PlaceLabels(labels, sizes, markRadius);
+    // Every drawn mark, and Arden, is something a label must not cover (ADR-021).
+    std::vector<Rect> markRects;
+    markRects.reserve(items.size() + 1);
+    for (const Item& item : items)
+    {
+      if (paint.Shows(item.mark.center))
+      {
+        markRects.push_back(
+          Rect{item.mark.center.x, item.mark.center.y, item.mark.center.x, item.mark.center.y}.Inflated(item.radiusPixels));
+      }
+    }
+    if (const Point star = paint.ToScreen({}); paint.Shows(star))
+    {
+      markRects.push_back(Rect{star.x, star.y, star.x, star.y}.Inflated(_ui.Pixels(STAR_RADIUS_MILLIMETERS)));
+    }
+    const std::vector<std::optional<Rect>> placed = PlaceLabelsClear(labels, sizes, markRadius, map, markRects);
     for (std::size_t index = 0; index < labels.size(); ++index)
     {
       const std::optional<Rect>& rect = placed[index];

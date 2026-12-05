@@ -67,7 +67,9 @@ The pixel is `(W/2 + right·k, H/2 − up·k)`, for `k` pixels to the metre. The
 ### The scale and the labels
 
 - **The bar is Flat only.** Flat draws ADR-017's bar, "1 AU · 8.32 light-minutes". Tilted, the bar's place says what one grid square is: "Grid squares: 1 AU · 8.32 light-minutes". Every distance and delay written elsewhere is unchanged.
-- **Labels** are placed from the projected marks by the same `LabelBodies` and `PlaceLabels`, at both settings. They are untouched here, so that S4.12 can move `PlaceLabels` into `NeuronClient` with its signature intact.
+- **Labels** are placed from the projected marks, at both settings, by `PlaceLabelsClear`, beside `PlaceLabels` in `MapLabels`. It refuses a side that would cover any drawn mark, Arden's sphere among them, or that would run past the edge of the map. A label with no clear side is not drawn, and its mark keeps its target, so a tap still names it (Interface.md 8.3).
+  - The first previews showed why. "Contact 11 · Held" was drawn across Arden at the whole system. At Home, the same label and "Home Guard · presumed" were placed past the right edge and dropped there, while a clear left side went unused.
+  - `PlaceLabels` keeps its signature and is now `PlaceLabelsClear` with no edge and no marks, so S4.12 can move both into `NeuronClient` as one family.
 - **Marks are drawn far side first,** so that a nearer one is drawn over a farther one.
 
 ### The controls
