@@ -2,6 +2,8 @@
 
 #include "Universe.h"
 
+#include "RunRecorder.h"
+
 #include <algorithm>
 #include <cstdint>
 #include <functional>
@@ -109,11 +111,20 @@ bool Universe::AdvanceTo(CommonLogic::SimTime _target)
   while (const std::optional<Event> event = m_queue.PopThrough(_target))
   {
     m_now = event->time;
+    RunRecorder* const recorder = m_world.Recorder();
+    if (recorder != nullptr)
+    {
+      recorder->EventBegins();
+    }
     Fire(*event);
     // An operation's end condition answers to the engagements of the event that made them.
     if (const std::vector<CommonLogic::ForceId> engaged = m_world.TakeEngaged(); !engaged.empty())
     {
       Engagements(engaged);
+    }
+    if (recorder != nullptr)
+    {
+      recorder->EventEnds(*this, *event);
     }
     ++m_eventsFired;
   }
