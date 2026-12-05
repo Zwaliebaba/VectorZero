@@ -30,13 +30,22 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="BriefingScreen.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
+    <ClInclude Include="BriefingText.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
     <ClInclude Include="Client.h">
       <Filter>Client</Filter>
     </ClInclude>
     <ClInclude Include="ComingScreen.h">
       <Filter>Seat</Filter>
     </ClInclude>
-    <ClInclude Include="DeskScreen.h">
+    <ClInclude Include="DelayBarLayout.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
+    <ClInclude Include="DelayBarView.h">
       <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="DevControls.h">
@@ -44,6 +53,9 @@
     </ClInclude>
     <ClInclude Include="DevScreen.h">
       <Filter>Developer</Filter>
+    </ClInclude>
+    <ClInclude Include="DrillFlow.h">
+      <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="DrillSession.h">
       <Filter>Seat</Filter>
@@ -56,6 +68,12 @@
     </ClInclude>
     <ClInclude Include="FramingScreen.h">
       <Filter>Map</Filter>
+    </ClInclude>
+    <ClInclude Include="Glossary.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
+    <ClInclude Include="Hints.h">
+      <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="InputScreen.h">
       <Filter>Workbench</Filter>
@@ -149,13 +167,22 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="BriefingScreen.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
+    <ClCompile Include="BriefingText.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
     <ClCompile Include="Client.cpp">
       <Filter>Client</Filter>
     </ClCompile>
     <ClCompile Include="ComingScreen.cpp">
       <Filter>Seat</Filter>
     </ClCompile>
-    <ClCompile Include="DeskScreen.cpp">
+    <ClCompile Include="DelayBarLayout.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
+    <ClCompile Include="DelayBarView.cpp">
       <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="DevControls.cpp">
@@ -163,6 +190,9 @@
     </ClCompile>
     <ClCompile Include="DevScreen.cpp">
       <Filter>Developer</Filter>
+    </ClCompile>
+    <ClCompile Include="DrillFlow.cpp">
+      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="DrillSession.cpp">
       <Filter>Seat</Filter>
@@ -172,6 +202,12 @@
     </ClCompile>
     <ClCompile Include="FramingScreen.cpp">
       <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="Glossary.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
+    <ClCompile Include="Hints.cpp">
+      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="InputScreen.cpp">
       <Filter>Workbench</Filter>

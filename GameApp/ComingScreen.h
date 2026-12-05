@@ -56,7 +56,8 @@ struct ComingRow
 class ComingScreen
 {
 public:
-  void Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed);
+  /// Returns the timeline item of a row tapped in this frame, whose card the Briefing opens.
+  std::optional<CommonLogic::TimelineItem> Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed);
 
   /// The row a mark on a strip selected, if any.
   [[nodiscard]] std::optional<std::size_t> Selected() const noexcept

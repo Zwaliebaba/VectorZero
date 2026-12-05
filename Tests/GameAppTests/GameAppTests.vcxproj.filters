@@ -35,8 +35,14 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="DelayBarLayoutTests.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
     <ClCompile Include="DevControlsTests.cpp">
       <Filter>Developer</Filter>
+    </ClCompile>
+    <ClCompile Include="DrillFlowTests.cpp">
+      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="DrillSessionTests.cpp">
       <Filter>Seat</Filter>

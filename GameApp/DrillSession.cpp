@@ -3,6 +3,7 @@
 #include "DrillSession.h"
 
 #include "Briefing.h"
+#include "BriefingText.h"
 #include "Ledger.h"
 #include "SeatReading.h"
 #include "SeatText.h"
@@ -277,10 +278,7 @@ std::optional<DrillCoach> DrillSession::Coach(const CommonLogic::StarSystem& _sy
     const CommonLogic::Situation* siege = SiegeOf(feed, region->region);
     const std::wstring place = siege != nullptr ? SettlementName(feed, *siege) : name;
     coach.title = std::format(L"{} later: {} is under siege.", Capitalized(DurationText(drill.Skipped())), place);
-    coach.text =
-      std::format(L"The raiders arrived at {} there. You weren't asked: standing orders held {}. In the game this was {} of "
-                  L"waiting. Open it to see why.",
-                  siege != nullptr ? ClockText(siege->opened, feed.now) : std::wstring(L"some time"), place, DurationText(drill.Skipped()));
+    coach.text = DrillSiegeText(feed, place, siege != nullptr ? std::optional(siege->opened) : std::nullopt, drill.Skipped());
     break;
   }
   case DrillStep::StandingOrders:
@@ -302,6 +300,27 @@ std::optional<DrillCoach> DrillSession::Coach(const CommonLogic::StarSystem& _sy
     coach.text = L"This time the raiders turned away, so there is no siege to read. " + coach.text;
   }
   return coach;
+}
+
+std::wstring DrillSiegeText(const SeatFeed& _feed, std::wstring_view _place, std::optional<CommonLogic::SimTime> _arrived,
+                            CommonLogic::SimDuration _skipped)
+{
+  std::wstring text;
+  if (_feed.Ready())
+  {
+    // The headline leads with the first card that needs the player, not with the siege (the owner's
+    // decision of 5 December 2026).
+    const CommonLogic::Briefing briefing = ReadSeatBriefing(_feed);
+    if (briefing.CountOf(CommonLogic::BriefingGroup::NeedsYou) > 0)
+    {
+      text = std::format(L"The headline leads with what needs you first: “{}” The siege at {} is handled for you below. ",
+                         HeadlineOf(briefing, _feed, 0).title, _place);
+    }
+  }
+  text += std::format(L"The raiders arrived at {} there. You weren't asked: standing orders held {}. In the game this was {} of waiting. "
+                      L"Open it to see why.",
+                      _arrived.has_value() ? ClockText(*_arrived, _feed.now) : std::wstring(L"some time"), _place, DurationText(_skipped));
+  return text;
 }
 
 std::wstring DrillBandText(bool _clockRunning)

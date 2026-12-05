@@ -12,6 +12,7 @@
 #include "SeatFeed.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "Timeline.h"
 
 #include <cstdint>
 #include <optional>
@@ -87,6 +88,9 @@ struct ExpectedItem
 
 /// The Briefing as the seat has it now (Interface.md 5, 13), read as the desk is.
 [[nodiscard]] CommonLogic::Briefing ReadSeatBriefing(const SeatFeed& _feed);
+
+/// The timeline as the seat has it now (Interface.md 7), each moment "there" with when it is heard here.
+[[nodiscard]] std::vector<CommonLogic::TimelineItem> ReadSeatTimeline(const SeatFeed& _feed);
 
 /// The day a moment falls on, counted from the run's first Monday: 0 for Monday, 1 for Tuesday.
 [[nodiscard]] std::int64_t DayOf(CommonLogic::SimTime _time) noexcept;

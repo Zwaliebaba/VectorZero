@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <iterator>
 #include <optional>
 #include <span>
 #include <string>
@@ -137,6 +138,33 @@ public:
     NeuronClient::DrawList draw;
     static_cast<void>(StripFrame(ui, draw, strip, items, CommonLogic::NEXT_DAY_STRIP, {}));
     Assert::IsTrue(Drew(draw, L"Overdue: no word since 02:00"));
+  }
+
+  // A moment "there" carries a tail to its "heard here" tick (Interface.md 7): a slanted line from
+  // its mark down to the axis where word of it arrives. A moment with no heard-here has none.
+  TEST_METHOD(AMomentThereHasATailToItsHeardHereTick)
+  {
+    const auto slanted = [](const NeuronClient::DrawList& _draw)
+    {
+      std::vector<NeuronClient::ShapeInstance> lines;
+      std::ranges::copy_if(_draw.Shapes(), std::back_inserter(lines), [](const NeuronClient::ShapeInstance& _shape)
+                           { return _shape.kind == NeuronClient::ShapeKind::Segment && _shape.x0 != _shape.x1 && _shape.y0 != _shape.y1; });
+      return lines;
+    };
+    std::vector<TimelineItem> items = {Moment(SimDuration::Hours(6))};
+    GameApp::TimelineStrip strip;
+    NeuronClient::Ui ui(FakeMeasure);
+    NeuronClient::DrawList draw;
+    static_cast<void>(StripFrame(ui, draw, strip, items, CommonLogic::NEXT_DAY_STRIP, {}));
+    Assert::IsTrue(slanted(draw).empty());
+
+    items[0].heardHere = items[0].at + SimDuration::Hours(3);
+    static_cast<void>(StripFrame(ui, draw, strip, items, CommonLogic::NEXT_DAY_STRIP, {}));
+    const std::vector<NeuronClient::ShapeInstance> tails = slanted(draw);
+    Assert::AreEqual(std::size_t{1}, tails.size());
+    // From the mark at 6 h to the axis at 9 h, on a strip of 24 h across the view's 2,750 px.
+    Assert::AreEqual(2'750.0f * 9.0f / 24.0f, tails[0].x1, 1.0f);
+    Assert::IsTrue(tails[0].x1 > tails[0].x0 && tails[0].y1 > tails[0].y0);
   }
 
   TEST_METHOD(AnEstimatedMomentSaysSo)

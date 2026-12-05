@@ -92,6 +92,9 @@
     <ClCompile Include="RaidPlanTests.cpp">
       <Filter>Scenario</Filter>
     </ClCompile>
+    <ClCompile Include="RunRecorderTests.cpp">
+      <Filter>Events</Filter>
+    </ClCompile>
     <ClCompile Include="ScaleTests.cpp">
       <Filter>Scenario</Filter>
     </ClCompile>

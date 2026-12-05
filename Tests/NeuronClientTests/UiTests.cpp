@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstddef>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -321,6 +322,34 @@ public:
 
     harness.Frame({Event(InputKind::Tap, {200, 230})}, build);
     Assert::IsTrue(under);
+  }
+
+  // A popover told to keep clear of the frame's Primary buttons takes another side (Interface.md
+  // 10.2: a hint never covers a primary button); told nothing, it goes below, over the button.
+  TEST_METHOD(APopoverCanKeepClearOfThePrimaryButtons)
+  {
+    const NeuronClient::WidgetId popover = NeuronClient::MakeId("popover");
+    const Rect anchor = {100, 40, 200, 90};
+    const Rect send = {100, 200, 300, 260};
+    const auto overlaps = [](const Rect& _a, const Rect& _b)
+    { return _a.left < _b.right && _b.left < _a.right && _a.top < _b.bottom && _b.top < _a.bottom; };
+    for (const bool avoid : {false, true})
+    {
+      Harness harness;
+      Rect area{};
+      const auto build = [&](NeuronClient::Ui& _ui)
+      {
+        _ui.OpenPopover(popover);
+        static_cast<void>(_ui.Button(NeuronClient::MakeId("send"), send, L"Send", NeuronClient::Emphasis::Primary));
+        Assert::AreEqual(std::size_t{1}, _ui.PrimaryRects().size());
+        static_cast<void>(_ui.Popover(
+          popover, anchor, {600, 300}, [&area](NeuronClient::Ui&, const Rect& _area) { area = _area; },
+          avoid ? _ui.PrimaryRects() : std::span<const Rect>{}));
+      };
+      harness.Frame({}, build);
+      Assert::AreEqual(!avoid, overlaps(area, send));
+      Assert::IsTrue(area.Width() > 0.0f);
+    }
   }
 
   TEST_METHOD(EscapeClosesThePopoverAndGoesNoFurther)

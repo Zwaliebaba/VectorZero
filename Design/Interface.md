@@ -137,6 +137,7 @@ The owner decided on 5 December 2026: on the phone the map is a tab of the botto
 One line, the same on every tab:
 
 - **Left: where and when.** "Mon 07:03 · aboard the court ship" in the body size, the time in bold. Tapping it opens a popover: "You are aboard the court ship, bound for Vesper Works, arriving Tue 07:00. News from Vesper takes 2 min to reach you, from Home 17 min, from the Pale 4 h 59 min." The figures are the light from the seat to each governor (`SeatLink`), as the Regions tab shows them.
+  *As built (ADR-024):* docked, the popover reads "You are aboard the court ship at Halla." A seat that rides with no force reads "at Halla", or "on the way to …".
 - **Right: "Done for now".** A secondary button (12.1), never the primary. Under it, or beside it from two panes up, the next news (5.8): "Next news 17:00".
 - **Right: "⋯".** A quiet button that opens a menu: *Full screen* / *Window* (ADR-002's toggle, moved here), *Glossary*, *Run the drill again*, *Show hints again*, *Developer* (under `--dev` only), *About this build*.
 
@@ -210,6 +211,8 @@ One sentence, 2.0 em, bold, at the top of the Briefing, under the top bar. Below
 
 `{N other things}` counts the cards of groups 4 and 5 that the player has not opened, and the clause is left out at zero. `{last visit}` is the start of the last visit, from `VisitTracker`. `{change-by}` and `{decide-by}` are the latest an order can leave the seat and arrive before standing orders act (13.2).
 
+*As built (ADR-024):* `{last visit}` is a time as the Briefing writes one ("Since 07:00", "Since Mon 22:40"). Before any visit of the run has ended there is no last visit, and the sentence reads "Lately: {the first Handled for you card's title}."
+
 Examples, from the engine (section 15):
 
 - The owner's moment, the fortnight at Mon 07:03: "**Raiders are heading for Vesper. Standing orders will meet them.**" / "You can change that until 09:48."
@@ -255,6 +258,8 @@ After sending, the card collapses to a line in "In motion": "{Answer} sent to {r
 
 **The raid card.** One raid raises several situations: the fortnight's contact 8 raised three at Vesper, and the one-raid scenario's contact 7 raised five at Home, plus two for convoys. Today each is its own line. The Briefing shows **one card per raid**: the open "unknown ships" situations of one region raised by one contact, with the "help for {place}" situations raised at the same moment for the same places (13.1). Its sentence names each place and when it could be reached; its answers are the answers to "unknown ships"; choosing one sends one order per threatened place, each with its own premise, so that each still lapses on its own (D41), and the card says how many and when each arrives (the owner's decision of 5 December 2026). "Different answer for one place…" is a quiet link under the answers that opens the per-place list. The "help" situations show as one line under "What you have there": "Help: standing orders send the {reserve} once a siege starts. Change…".
 
+*As built (ADR-024):* "Different answer for one place…" is on a raid card that needs you, with two places or more. A raid that is yours to change changes the region's standing order, which has no per-place form, so its card has no link. The list is one row per place: its name, and its answers side by side. A place follows the answer chosen above, and says "(as above)", until it is given one of its own. The send note lists a time per place where the times differ: "They arrive at Tuve at 07:37 and Brask at 07:38."
+
 **Worked example: the owner's moment.** The generated fortnight of `HOSTED_RUN_SEED`, Mon 07:03, the seat aboard the court ship 2 min from Vesper (section 15). As drawn on the phone in [briefing-decision-phone.png](Mockups/Redesign/briefing-decision-phone.png):
 
 > ◇ Yours to change · Change by 09:48
@@ -293,6 +298,8 @@ The two clocks of D49, drawn. It is a small space-time diagram: two lanes, one f
 **No label collides** (the owner's decision of 5 December 2026), with another label, a mark or a line of light. Labels are placed by the rule of 12.6, in this order: "Now"; the order's two labels; standing orders act; could arrive; change-by or decide-by; the off-scale arrow's label; the tick times last. Each takes the first free place among a few named rows (above the there-lane, below it, the caption row, above the here-lane, and the tick row), on either side of its mark. Every mark, and the slanted line from standing orders acting there to their being heard here, is placed first as an obstacle. A tick time with no room is dropped; any other label with no room is a defect of the layout, and the bar's test fails on it (12.5). The owner found "could arrive from 11:50" running into "falls Thu 11:50", and "Now 07:03" over the 09:00 tick; under this rule the first goes to another row and the tick is dropped.
 
 On the phone the bar is the full card width and about 26 mm tall, and carries its marks and a few tick times only: every label moves into a key of one line per mark directly under the bar, led by the mark's shape ("⛨ standing orders 09:50", "▲ could arrive from 11:50", "▬ change by 09:48", "◆ arrives 07:05 · ● result 07:07", "▶ falls Thu 11:50", "◆ your order arrives 07:05 there · ● result 07:07 here"). From two panes up it is about 30 mm tall and the labels sit beside their marks, placed by the rule of 12.6.
+
+*As built (S4.14, ADR-024):* a full bar too narrow for every label beside its mark takes the phone's keyed form, so no label is ever dropped; on the two runs the tests lay out, labels fit beside their marks from about 122 mm of bar.
 
 Worked example, the Vesper Works row of the owner's moment: now 07:03; order arrives there 07:05; result heard here 07:07; standing orders act there at 09:50, heard 09:51; could arrive from 11:50; change by 09:48; can fall from Thu 11:50, off scale. At 2 min of light the legs are close to vertical, which is the point: Vesper is near, and the bar shows it.
 
@@ -387,6 +394,7 @@ No row estimates who would win a fight or what would be lost: the rules decide a
 ### 5.12 Briefing, per size class
 
 - **Phone.** One column: top bar, headline, then the cards. A decision card opened fills the screen under "‹ Briefing"; the primary button is pinned to the bottom above the tab bar, so it is always under the thumb. [briefing-decision-phone.png](Mockups/Redesign/briefing-decision-phone.png), [briefing-quiet-phone.png](Mockups/Redesign/briefing-quiet-phone.png).
+- *As built (S4.14, ADR-024), every size class:* the list, an opened card and "Compare outcomes" turn a whole block at a time (a sentence, the answers, the bar), by a swipe, the wheel, or "More ▾" and "▴ Back up", because the kit cannot clip a block cut by the edge. There is no smooth scrolling.
 - **Tablet.** The headline spans both panes. Left pane: the card list. Right pane: the opened card, with the primary button at its foot. With nothing opened, the right pane shows the first card of the highest group opened. [briefing-decision-tablet.png](Mockups/Redesign/briefing-decision-tablet.png), [briefing-quiet-tablet.png](Mockups/Redesign/briefing-quiet-tablet.png).
 - **Desktop.** Headline over the first two panes. Left: the list. Middle: the opened card. Right: the map, showing the opened card's contact and places (8.1). [briefing-decision-desktop.png](Mockups/Redesign/briefing-decision-desktop.png), [briefing-quiet-desktop.png](Mockups/Redesign/briefing-quiet-desktop.png).
 
@@ -450,6 +458,7 @@ The owner's decision of 5 December 2026: the Expected screen and the two timelin
 **The page,** top to bottom:
 
 1. **The two strips** of S5.3, the next 24 hours and the next 14 days, each one lane wide with "now" at the left, carrying the five kinds of `TimelineKind` as marks with their shapes: ▸ arrival (amber for a contact, blue for your own), ⛨ standing orders act, ➤ order in flight as a bar from sent to result, ● report due, ✓ completion. A "there" moment carries a short tail to its "heard here" tick, as on the delay bar. Each mark is a 9 mm target; a tap scrolls the list below to it and selects it.
+   *As built (ADR-024):* the tails are on standing orders acting and on a contact's arrival, the two moments the timeline knows a region for; each runs from its mark to a tick on the axis at when the ledger would hear it. A tail whose tick is past the strip's end runs to the edge with no tick. A completion, the seat's own arrivals, reports due and orders in flight have none.
 2. **The list,** in time order, under day headings "Today", "Tomorrow", "Wednesday 10 December", each row: a time ("11:50" in bold, "there" or "here" after it where it is a far place's clock), its shape, and one sentence. Examples from the owner's moment, Mon 07:03:
    - **09:48** ◆ Last moment to change Vesper's standing orders for this raid.
    - **09:50** there ⛨ Standing orders act at Vesper Works: raise the alert.
@@ -547,6 +556,8 @@ Kept as S4.6 and ADR-016 built it, restyled to the kit additions; its content is
 
 Every term in the table of 2.1 that appears on screen is drawn with a dotted underline and a small "?" after it the first three times in a visit, and with the dotted underline only after that. A tap on the term opens a popover (12.3) with:
 
+*As built (S4.14, ADR-024):* the kit draws a run of text in one style, so the explainer is a quiet "?" beside a term where it stands as a heading (the Briefing's groups), not a dotted underline inside a sentence.
+
 - the in-game name in bold;
 - the one-line explainer of 2.1;
 - one line, in muted text: "In the design: {design term}";
@@ -557,6 +568,8 @@ The texts are those of 2.1, word for word. The glossary of `GameDesign.md` is th
 ### 10.2 First-encounter hints
 
 A hint is a small card with a pointer, anchored to what it explains, with "Got it" (quiet). Each is shown once per player, remembered in the run folder beside the run's logs and not in `Run.sav` (the owner's decision of 5 December 2026), and at most one is on screen at a time; a hint never covers a primary button. "⋯ › Show hints again" resets them.
+
+*As built (ADR-024):* a hint takes the first side of its anchor that is clear of the Primary buttons drawn in its frame. Where no side is clear, it moves up or down the screen to the nearest clear place, and may then cover its anchor.
 
 | Hint | When it first shows | Text |
 |---|---|---|
@@ -611,7 +624,7 @@ Figures in the texts are filled from the model when the step is shown; those quo
 | 4 | paused | The delay bar. "**Two clocks.** Top: what happens at Home. Bottom: when you hear of it. Your order would arrive 07:35 and you would hear the result from 07:54. Standing orders act if you don't decide." | Taps Next. | — |
 | 5 | paused | The answers. "**Choose how Home meets them.** Each answer says what it does and what it risks. The ⛨ one is Home's standing order: what happens if you do nothing." | Chooses an answer and taps "Send". | An `Answer` order to Home has been submitted, with a premise. |
 | 6 | runs to Mon 07:55 | The In motion card. "**Your order is on its way.** It arrives at Home at 07:35; word that it did reaches you at 07:54. The drill skips ahead 37 min." | Taps Next when the confirmation is heard. | The order's acknowledgement is heard. |
-| 7 | runs to Wed 12:07 | The Handled for you card of Tuve. "**Two days later: Tuve is under siege.** The raiders arrived at 10:46 there. You weren't asked: standing orders held Tuve and sent help when the siege started. In the game this was 2 days 4 h of waiting. Open it to see why." | Opens the card and reads "Why". | The card is opened. |
+| 7 | runs to Wed 12:07 | The Handled for you card of Tuve, below the headline. "**2 days 4 h later: Tuve is under siege.** The headline leads with what needs you first: “Help for Brask. Decide by 12:59.” The siege at Tuve is handled for you below. The raiders arrived at 10:46 there. You weren't asked: standing orders held Tuve and sent help when the siege started. In the game this was 2 days 4 h of waiting. Open it to see why." | Opens the card and reads "Why". | The card is opened. The headline's sentence is the Briefing's own, read when the step is shown, and is left out when nothing needs the player (the owner's decision of 5 December 2026). |
 | 8 | paused | The "Change standing orders" button, then the Standing orders page of Home. "**Standing orders are yours.** Here is what Home does when you can't reach it in time. Change one, and send it." | Changes any option and taps "Send changes". | A `SetStandingAnswer` or `SetAcceptedOdds` order to Home has been submitted. |
 | 9 | runs to Wed 15:39 | The headline. "**The raid is over.** The raiders left Tuve at 15:18 there; you heard at 15:39. That is a visit: read, decide what needs you, set what you can, and go. When you tap Done for now, the game tells you when the next news is due." | Taps "Done for now". | The visit's end sheet is shown. Then the drill's last card. |
 
@@ -661,7 +674,7 @@ Each against the immediate-mode kit of `NeuronClient::Ui` (MvpPlan 3.10, S2.4), 
 
 ### 12.5 The delay bar
 
-Not a kit widget: it draws game concepts. `GameApp::DelayBar` draws it from a small model (13.5) with the kit's primitives: two lanes, slanted lines, shapes and text, and a target on each mark that opens a popover.
+Not a kit widget: it draws game concepts. `GameApp::DelayBarView` draws it (built as `DelayBarLayout` and `DelayBarView`, since `CommonLogic` already has a `DelayBar.h`; ADR-024) from a small model (13.5) with the kit's primitives: two lanes, slanted lines, shapes and text, and a target on each mark that opens a popover.
 **Cost:** moderate. The layout of labels on a 60 mm phone bar needs the collision rule of 12.6 in one dimension. It is a pure function from the model and a width to marks and label rectangles, so it is tested without a window, as `MapLabels` is.
 
 ### 12.6 Label collision avoidance

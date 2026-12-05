@@ -10,6 +10,7 @@
 #include "SimTime.h"
 #include "Tuning.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -69,6 +70,12 @@ public:
     // The seat is aboard the court ship, a day short of Vesper Works (section 12).
     const CommonLogic::SeatLocation seat = run.SeatNow();
     Assert::IsTrue(seat.flight.has_value());
+    const std::optional<CommonLogic::ForceId> aboard = brief.aboard;
+    Assert::IsTrue(aboard.has_value());
+    const auto court = std::ranges::find_if(brief.forces, [&](const CommonLogic::BriefForce& _force)
+                                            { return aboard.has_value() && _force.force == *aboard; });
+    Assert::IsTrue(court != brief.forces.end());
+    Assert::AreEqual(std::string("the court ship"), court->name);
   }
 
   // HostedRun::Restore names a loaded universe with a freshly built desk's ids (ADR-016, reading 10):

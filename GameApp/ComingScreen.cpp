@@ -2,6 +2,7 @@
 
 #include "ComingScreen.h"
 
+#include "BriefingText.h"
 #include "Order.h"
 #include "OperationPlan.h"
 #include "SeatReading.h"
@@ -49,6 +50,25 @@ constexpr float STRIP_SHARE = 0.3f;
 {
   const CommonLogic::BriefRegion* region = _region.has_value() ? FindRegion(*_feed.brief, *_region) : nullptr;
   return region != nullptr ? Widen(region->name) : std::wstring(L"the region");
+}
+
+/// What standing orders will do, as a verb phrase (Interface.md 5.10), for the situation an act-by
+/// item stands for: the answer its region's standing orders give, as the seat knows them.
+[[nodiscard]] std::wstring StandingVerb(const SeatFeed& _feed, const TimelineItem& _item)
+{
+  const CommonLogic::BriefRegion* region = _item.region.has_value() ? FindRegion(*_feed.brief, *_item.region) : nullptr;
+  if (region == nullptr)
+  {
+    return L"act";
+  }
+  for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
+  {
+    if (reading.report.region == region->region && reading.report.situation.id == _item.subject)
+    {
+      return std::wstring(AnswerVerb(KnownDoctrineOf(*region, *_feed.view).doctrine.AnswerTo(reading.report.situation.about.kind)));
+    }
+  }
+  return L"act";
 }
 
 [[nodiscard]] std::wstring PlaceName(const SeatFeed& _feed, std::optional<CommonLogic::BodyId> _place)
@@ -114,8 +134,9 @@ constexpr float STRIP_SHARE = 0.3f;
   case TimelineKind::ActBy:
     row.there = true;
     row.role = ComingRole::Standing;
-    row.text = _item.place.has_value() ? std::format(L"Standing orders act at {}.", PlaceName(_feed, _item.place))
-                                       : std::format(L"Standing orders act in {}.", RegionName(_feed, _item.region));
+    row.text = _item.place.has_value()
+                 ? std::format(L"Standing orders {} at {}.", StandingVerb(_feed, _item), PlaceName(_feed, _item.place))
+                 : std::format(L"Standing orders {} in {}.", StandingVerb(_feed, _item), RegionName(_feed, _item.region));
     return row;
   case TimelineKind::DecideBy:
     row.role = ComingRole::Needs;
@@ -224,7 +245,7 @@ std::wstring DayHeading(const ComingRow& _row, SimTime _now)
   return std::format(L"In {} days", ahead);
 }
 
-void ComingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed)
+std::optional<CommonLogic::TimelineItem> ComingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
@@ -232,10 +253,10 @@ void ComingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, 
   if (!_feed.Ready())
   {
     _ui.Label(_area, L"Nothing has reached you yet.", _ui.Body(), theme.mutedText);
-    return;
+    return std::nullopt;
   }
 
-  const std::vector<TimelineItem> timeline = CommonLogic::ReadTimeline(*_feed.view, *_feed.system, ReadSeatBriefing(_feed), _feed.now);
+  const std::vector<TimelineItem> timeline = ReadSeatTimeline(_feed);
   const std::vector<ComingRow> rows = ComingRows(_feed, timeline);
   const CommonLogic::SimDuration startSinceMonday = SimDuration::Hours(RUN_START_HOUR);
   float top = _area.top;
@@ -287,7 +308,7 @@ void ComingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, 
   {
     _ui.Label({_area.left, top, _area.right, _area.bottom},
               L"Nothing is expected, and nothing is due: no order of yours is waiting for word.", _ui.Body(), theme.mutedText);
-    return;
+    return std::nullopt;
   }
 
   // The list, under day headings, from the first row on screen; "Earlier" and "Later" turn it.
@@ -301,6 +322,7 @@ void ComingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, 
   const float glyph = _ui.Body().emPixels;
   std::wstring lastHeading;
   std::size_t shown = 0;
+  std::optional<TimelineItem> tapped;
   for (std::size_t index = m_first; index < rows.size(); ++index)
   {
     const ComingRow& row = rows[index];
@@ -321,6 +343,14 @@ void ComingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, 
     if (m_selected == index)
     {
       _ui.Draw().FillRect({_area.left, top, _area.right, top + textHeight}, theme.raised, spacing * 0.5f);
+    }
+    // A row is a target: tapped, it opens the card it stands for on the Briefing.
+    if (_ui.Button(NeuronClient::MakeId("coming-row", index), {_area.left, top, _area.right, top + textHeight}, L"",
+                   NeuronClient::Emphasis::Quiet) &&
+        row.item.has_value() && *row.item < timeline.size())
+    {
+      m_selected = index;
+      tapped = timeline[*row.item];
     }
     if (!row.overdue)
     {
@@ -351,6 +381,7 @@ void ComingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, 
   {
     m_first += std::max<std::size_t>(shown, 1);
   }
+  return tapped;
 }
 
 } // namespace GameApp
