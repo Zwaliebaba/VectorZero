@@ -45,11 +45,20 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="AnswerComparison.h">
+      <Filter>Desk</Filter>
+    </ClInclude>
     <ClInclude Include="Arden.h">
       <Filter>Space</Filter>
     </ClInclude>
+    <ClInclude Include="Briefing.h">
+      <Filter>Desk</Filter>
+    </ClInclude>
     <ClInclude Include="Catalogue.h">
       <Filter>Doctrine</Filter>
+    </ClInclude>
+    <ClInclude Include="DelayBar.h">
+      <Filter>Desk</Filter>
     </ClInclude>
     <ClInclude Include="Desk.h">
       <Filter>Desk</Filter>
@@ -134,8 +143,17 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AnswerComparison.cpp">
+      <Filter>Desk</Filter>
+    </ClCompile>
     <ClCompile Include="Arden.cpp">
       <Filter>Space</Filter>
+    </ClCompile>
+    <ClCompile Include="Briefing.cpp">
+      <Filter>Desk</Filter>
+    </ClCompile>
+    <ClCompile Include="DelayBar.cpp">
+      <Filter>Desk</Filter>
     </ClCompile>
     <ClCompile Include="Desk.cpp">
       <Filter>Desk</Filter>
