@@ -1,0 +1,435 @@
+#include "pch.h"
+
+#include "RunRecorder.h"
+
+#include "Convoy.h"
+#include "Report.h"
+#include "Sensing.h"
+#include "Settlement.h"
+#include "Track.h"
+#include "Universe.h"
+#include "World.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace GameLogic
+{
+
+namespace
+{
+
+[[nodiscard]] std::string BodyName(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body)
+{
+  return _body.index < _system.BodyCount() ? _system.BodyAt(_body).name : std::format("body {}", _body.index);
+}
+
+[[nodiscard]] std::string_view BrightnessWord(CommonLogic::Brightness _brightness) noexcept
+{
+  switch (_brightness)
+  {
+  case CommonLogic::Brightness::Coasting:
+    return "coasting";
+  case CommonLogic::Brightness::LowBurn:
+    return "burning low";
+  case CommonLogic::Brightness::HardBurn:
+    return "burning hard";
+  }
+  return "?";
+}
+
+[[nodiscard]] std::string_view MomentWord(CommonLogic::OperationMoment _moment) noexcept
+{
+  switch (_moment)
+  {
+  case CommonLogic::OperationMoment::Leaves:
+    return "leaves";
+  case CommonLogic::OperationMoment::TurnsRound:
+    return "turns round";
+  case CommonLogic::OperationMoment::Arrives:
+    return "arrives";
+  case CommonLogic::OperationMoment::Acts:
+    return "acts";
+  case CommonLogic::OperationMoment::Returns:
+    return "is back";
+  }
+  return "?";
+}
+
+/// Kinds of event that are part of the true course of events whether they sent a message or not.
+[[nodiscard]] bool AlwaysRecorded(EventKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case EventKind::ForceArrives:
+  case EventKind::SiegeFalls:
+  case EventKind::Scuttle:
+  case EventKind::ConvoyDeparts:
+  case EventKind::ConvoyArrives:
+  case EventKind::OperationStep:
+  case EventKind::BuildDone:
+  case EventKind::PoolEmpty:
+    return true;
+  default:
+    return false;
+  }
+}
+
+/// Where an event happened, and what it was, from the universe as it is just after it fired.
+[[nodiscard]] std::pair<std::string, std::string> Describe(const Universe& _universe, const Event& _event)
+{
+  const World& world = _universe.Truth();
+  const CommonLogic::StarSystem& system = world.System();
+  switch (_event.kind)
+  {
+  case EventKind::ForceArrives:
+    if (_event.subject < world.ForceCount())
+    {
+      const Force& force = world.ForceAt(CommonLogic::ForceId{static_cast<std::uint16_t>(_event.subject)});
+      return {BodyName(system, force.body), std::format("force {} of {}, {} points", _event.subject,
+                                                        world.IsRaider(force.empire) ? "the raiders" : "the empire", force.strengthPoints)};
+    }
+    break;
+  case EventKind::SiegeFalls:
+  case EventKind::Scuttle:
+  case EventKind::OutputResumes:
+    if (_event.subject < world.Settlements().size())
+    {
+      const Settlement& settlement = world.Settlements()[_event.subject];
+      return {BodyName(system, settlement.body), std::format("settlement {}", _event.subject)};
+    }
+    break;
+  case EventKind::ConvoyDeparts:
+  case EventKind::ConvoyArrives:
+    if (_event.subject < _universe.Convoys().size())
+    {
+      const Convoy& convoy = _universe.Convoys()[_event.subject];
+      return {BodyName(system, _event.kind == EventKind::ConvoyDeparts ? convoy.from : convoy.to),
+              std::format("convoy {}, {} to {}, cargo {} tenths", _event.subject, BodyName(system, convoy.from),
+                          BodyName(system, convoy.to), convoy.cargoTenths)};
+    }
+    break;
+  case EventKind::MessageDelivery:
+    if (_event.subject < world.PlaceCount())
+    {
+      return {BodyName(system, world.PlaceAt(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)}).body),
+              std::format("message {} reached place {}", _event.value, _event.subject)};
+    }
+    break;
+  default:
+    break;
+  }
+  return {std::string(), std::format("subject {}, value {}", _event.subject, _event.value)};
+}
+
+} // namespace
+
+RunRecorder::RunRecorder(std::int32_t _delayScaleHundredths, std::uint64_t _firstMessage, LandsAt _landsAt,
+                         std::vector<std::pair<CommonLogic::PlaceId, std::string>> _regionNames)
+  : m_delayScaleHundredths(_delayScaleHundredths),
+    m_firstMessage(_firstMessage),
+    m_landsAt(std::move(_landsAt)),
+    m_regionNames(std::move(_regionNames))
+{
+  m_released.delayScaleHundredths = _delayScaleHundredths;
+  m_unwritten.delayScaleHundredths = _delayScaleHundredths;
+}
+
+void RunRecorder::EventBegins() noexcept
+{
+  m_inEvent = true;
+  m_told.clear();
+}
+
+void RunRecorder::EventEnds(const Universe& _universe, const Event& _event)
+{
+  m_inEvent = false;
+  if (m_told.empty() && !AlwaysRecorded(_event.kind))
+  {
+    return;
+  }
+  auto [where, detail] = Describe(_universe, _event);
+  CommonLogic::TrueEventRecord record;
+  record.at = _event.time;
+  record.kind = EventWord(_event.kind);
+  record.where = std::move(where);
+  record.detail = std::move(detail);
+  record.told = std::exchange(m_told, {});
+  Emit(std::move(record));
+}
+
+void RunRecorder::MessageSent(const CommonLogic::Message& _message, const CommonLogic::StarSystem& _system)
+{
+  if (m_inEvent)
+  {
+    m_told.push_back(_message.id);
+    return;
+  }
+  // Sent outside any event: an order the seat sends, which is its own line.
+  CommonLogic::TrueEventRecord record;
+  record.at = _message.emitted;
+  record.kind = std::holds_alternative<CommonLogic::Order>(_message.payload) ? "order-sent" : "sent";
+  record.detail = DescribeMessage(_message.payload, _system);
+  record.told = {_message.id};
+  Emit(std::move(record));
+}
+
+void RunRecorder::Believed(const CommonLogic::Message& _message, CommonLogic::SimTime _received, const CommonLogic::StarSystem& _system)
+{
+  if (_message.id < m_firstMessage)
+  {
+    return; // sent before the recorder began, so no event of Events.log sent it
+  }
+  CommonLogic::BeliefRecord belief{_received, _message.id, DescribeMessage(_message.payload, _system)};
+  m_released.beliefs.push_back(belief);
+  m_unwritten.beliefs.push_back(std::move(belief));
+
+  for (HeldChoice& held : m_held)
+  {
+    if (!held.waitingForBelief || _message.id < held.firstMessage || _message.id >= held.endMessage)
+    {
+      continue;
+    }
+    held.waitingForBelief = false;
+    held.record.message = _message.id;
+    if (held.actBy.has_value() && m_landsAt)
+    {
+      held.record.orderInTime = m_landsAt(held.region, _received) <= *held.actBy;
+    }
+  }
+  Release();
+}
+
+void RunRecorder::DoctrineDecided(CommonLogic::PlaceId _region, const CommonLogic::Situation& _situation, CommonLogic::Response _response,
+                                  bool _standingWasDefault, CommonLogic::SimTime _now, std::uint64_t _firstMessage,
+                                  std::uint64_t _endMessage)
+{
+  if (_endMessage <= _firstMessage)
+  {
+    return; // no seat was told, so no seat can believe it
+  }
+  HeldChoice held;
+  held.record.at = _now;
+  held.record.region = RegionName(_region);
+  held.record.situation = _situation.about.kind;
+  held.record.situationId = _situation.id;
+  held.record.choice = CommonLogic::ResponseWord(_response);
+  held.record.origin = CommonLogic::ChoiceOrigin::Report;
+  held.record.maker = CommonLogic::ChoiceMaker::Doctrine;
+  if (_situation.actBy.has_value())
+  {
+    held.record.window = *_situation.actBy - _situation.opened;
+    // With no delay the report is here as the situation opens, and an order lands at once.
+    held.record.orderInTimeWithoutDelay = _situation.opened <= *_situation.actBy;
+  }
+  held.record.standingWasDefault = _standingWasDefault;
+  held.record.delayScaleHundredths = m_delayScaleHundredths;
+  held.waitingForBelief = true;
+  held.firstMessage = _firstMessage;
+  held.endMessage = _endMessage;
+  held.region = _region;
+  held.actBy = _situation.actBy;
+  m_held.push_back(std::move(held));
+}
+
+void RunRecorder::ChosenInPerson(CommonLogic::ChoiceRecord _choice)
+{
+  _choice.maker = CommonLogic::ChoiceMaker::InPerson;
+  _choice.delayScaleHundredths = m_delayScaleHundredths;
+  HeldChoice held;
+  held.record = std::move(_choice);
+  m_held.push_back(std::move(held));
+  Release();
+}
+
+std::string RunRecorder::RegionName(CommonLogic::PlaceId _region) const
+{
+  const auto found = std::ranges::find(m_regionNames, _region, &std::pair<CommonLogic::PlaceId, std::string>::first);
+  return found != m_regionNames.end() ? found->second : std::format("region {}", _region.index);
+}
+
+void RunRecorder::ContinueAfter(std::uint64_t _lastId)
+{
+  if (m_taken)
+  {
+    return;
+  }
+  for (CommonLogic::TrueEventRecord& event : m_unwritten.events)
+  {
+    event.id += _lastId;
+  }
+  for (CommonLogic::TrueEventRecord& event : m_released.events)
+  {
+    event.id += _lastId;
+  }
+  m_nextEventId += _lastId;
+}
+
+CommonLogic::RunLogs RunRecorder::TakeUnwritten()
+{
+  m_taken = true;
+  CommonLogic::RunLogs fresh;
+  fresh.delayScaleHundredths = m_delayScaleHundredths;
+  return std::exchange(m_unwritten, std::move(fresh));
+}
+
+void RunRecorder::Release()
+{
+  // In order of time; a choice waiting for its report holds back every choice after it.
+  std::ranges::stable_sort(m_held, {}, [](const HeldChoice& _held) { return _held.record.at; });
+  std::size_t released = 0;
+  while (released < m_held.size() && !m_held[released].waitingForBelief)
+  {
+    m_released.choices.push_back(m_held[released].record);
+    m_unwritten.choices.push_back(m_held[released].record);
+    ++released;
+  }
+  m_held.erase(m_held.begin(), m_held.begin() + static_cast<std::ptrdiff_t>(released));
+}
+
+void RunRecorder::Emit(CommonLogic::TrueEventRecord _event)
+{
+  _event.id = m_nextEventId++;
+  m_released.events.push_back(_event);
+  m_unwritten.events.push_back(std::move(_event));
+}
+
+std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const CommonLogic::StarSystem& _system)
+{
+  using CommonLogic::FormatRunTime;
+  if (const auto* track = std::get_if<CommonLogic::TrackReport>(&_payload); track != nullptr)
+  {
+    return track->inView ? std::format("contact {} seen, {}, its light left {}", track->contact.index, BrightnessWord(track->brightness),
+                                       FormatRunTime(track->lightLeft))
+                         : std::format("contact {} lost to view, its light left {}", track->contact.index, FormatRunTime(track->lightLeft));
+  }
+  if (const auto* order = std::get_if<CommonLogic::Order>(&_payload); order != nullptr)
+  {
+    return std::format("order {} sent to place {}", order->id, order->recipient.index);
+  }
+  if (const auto* acknowledged = std::get_if<CommonLogic::Acknowledgement>(&_payload); acknowledged != nullptr)
+  {
+    return std::format("order {} has landed", acknowledged->order);
+  }
+  if (const auto* detail = std::get_if<CommonLogic::DetailReport>(&_payload); detail != nullptr)
+  {
+    return std::format("detail for order {} as of {}: {} forces, {} stores", detail->order, FormatRunTime(detail->asOf),
+                       detail->forces.size(), detail->pools.size());
+  }
+  if (const auto* last = std::get_if<CommonLogic::LastTransmission>(&_payload); last != nullptr)
+  {
+    return std::format("{} {} at {}: {} points came, {} materials and {} propellant tenths taken", BodyName(_system, last->settlement),
+                       last->plundered ? "was plundered" : (last->scuttled ? "was scuttled" : "fell"), FormatRunTime(last->fell),
+                       last->attackerPoints, last->materialsTakenTenths, last->propellantTakenTenths);
+  }
+  if (const auto* result = std::get_if<CommonLogic::OrderResult>(&_payload); result != nullptr)
+  {
+    return std::format("order {} {}", result->order, result->lapsed ? "lapsed" : "is done");
+  }
+  if (const auto* settlement = std::get_if<CommonLogic::SettlementReport>(&_payload); settlement != nullptr)
+  {
+    return std::format(
+      "{} as of {}: {}, {} contacts counted at {} points{}", BodyName(_system, settlement->settlement), FormatRunTime(settlement->at),
+      settlement->siegeSince.has_value() ? "besieged since " + FormatRunTime(*settlement->siegeSince) : std::string("not besieged"),
+      settlement->contacts.size(), settlement->contactPoints, settlement->fought ? ", fought" : "");
+  }
+  if (const auto* identification = std::get_if<CommonLogic::Identification>(&_payload); identification != nullptr)
+  {
+    return std::format("contact {} is of empire {}, {} points", identification->contact.index, identification->empire.index,
+                       identification->strengthPoints);
+  }
+  if (const auto* report = std::get_if<CommonLogic::SituationReport>(&_payload); report != nullptr)
+  {
+    const CommonLogic::Situation& situation = report->situation;
+    std::string text = std::format("region {} situation {}: {} about {}", report->region.index, situation.id,
+                                   CommonLogic::SituationWord(situation.about.kind), situation.about.subject);
+    if (situation.applied.has_value())
+    {
+      text += std::format(", {} {}", situation.byOrder ? "ordered" : "doctrine applied", CommonLogic::ResponseWord(*situation.applied));
+    }
+    if (situation.actBy.has_value())
+    {
+      text += ", act by " + FormatRunTime(*situation.actBy);
+    }
+    if (situation.ended.has_value())
+    {
+      text += ", ended " + FormatRunTime(*situation.ended);
+    }
+    return text;
+  }
+  if (const auto* summary = std::get_if<CommonLogic::Summary>(&_payload); summary != nullptr)
+  {
+    return std::format("summary as of {}: {} tracks, {} stores", FormatRunTime(summary->asOf), summary->tracks.size(),
+                       summary->pools.size());
+  }
+  if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
+  {
+    return std::format("operation {} {} at {}{}{}", operation->order, MomentWord(operation->moment), BodyName(_system, operation->body),
+                       operation->fought ? ", fought" : "", operation->failed ? ", could not" : "");
+  }
+  return "a message";
+}
+
+std::string_view EventWord(EventKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case EventKind::PoolDelivery:
+    return "store-delivery";
+  case EventKind::PoolRate:
+    return "store-rate";
+  case EventKind::PoolLow:
+    return "store-low";
+  case EventKind::PoolEmpty:
+    return "store-empty";
+  case EventKind::SensorSweep:
+    return "sweep";
+  case EventKind::MessageDelivery:
+    return "delivery";
+  case EventKind::OrderDone:
+    return "order-done";
+  case EventKind::ForceArrives:
+    return "arrives";
+  case EventKind::SiegeFalls:
+    return "siege-falls";
+  case EventKind::OutputResumes:
+    return "output-resumes";
+  case EventKind::ActBy:
+    return "act-by";
+  case EventKind::ResponseApplies:
+    return "response-applies";
+  case EventKind::Reassess:
+    return "reassess";
+  case EventKind::ShadowMeets:
+    return "shadow-meets";
+  case EventKind::ShadowReturns:
+    return "shadow-returns";
+  case EventKind::Scuttle:
+    return "scuttle";
+  case EventKind::ConvoyDeparts:
+    return "convoy-departs";
+  case EventKind::ConvoyArrives:
+    return "convoy-arrives";
+  case EventKind::RouteDue:
+    return "route-due";
+  case EventKind::Summary:
+    return "summary";
+  case EventKind::TraderCalls:
+    return "trader-calls";
+  case EventKind::OperationStep:
+    return "operation-step";
+  case EventKind::BuildDone:
+    return "build-done";
+  }
+  return "?";
+}
+
+} // namespace GameLogic

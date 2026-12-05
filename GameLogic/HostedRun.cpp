@@ -2,6 +2,7 @@
 
 #include "HostedRun.h"
 
+#include "Catalogue.h"
 #include "Flight.h"
 #include "Pool.h"
 #include "RaidPlan.h"
@@ -10,6 +11,7 @@
 #include "Settlement.h"
 #include "World.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <exception>
@@ -17,9 +19,12 @@
 #include <format>
 #include <fstream>
 #include <ios>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -49,6 +54,26 @@ namespace
   return desk;
 }
 
+[[nodiscard]] std::string_view AimWord(CommonLogic::Aim _aim) noexcept
+{
+  switch (_aim)
+  {
+  case CommonLogic::Aim::Reinforce:
+    return "reinforce";
+  case CommonLogic::Aim::Strike:
+    return "strike";
+  case CommonLogic::Aim::Scout:
+    return "scout";
+  case CommonLogic::Aim::Found:
+    return "found";
+  case CommonLogic::Aim::Escort:
+    return "escort";
+  case CommonLogic::Aim::MoveTheSeat:
+    return "move-the-seat";
+  }
+  return "?";
+}
+
 [[nodiscard]] std::string_view ResourceName(CommonLogic::Resource _resource) noexcept
 {
   return _resource == CommonLogic::Resource::Materials ? "materials" : "propellant";
@@ -67,6 +92,7 @@ HostedRun::HostedRun()
   : m_desk(BuildDesk(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, HOSTED_RUN_SEED, Raids::Fortnight)),
     m_brief(BriefOf(*m_desk))
 {
+  Attach();
 }
 
 bool HostedRun::Begin(std::int32_t _delayScaleHundredths, std::uint64_t _raidSeed, Raids _raids)
@@ -87,6 +113,7 @@ bool HostedRun::Begin(std::int32_t _delayScaleHundredths, std::uint64_t _raidSee
   }
   m_brief = BriefOf(*desk);
   m_desk = std::move(desk);
+  Attach();
   return true;
 }
 
@@ -100,8 +127,13 @@ void HostedRun::CatchUp(CommonLogic::SimTime _now)
 
 CommonLogic::SeatLocation HostedRun::SeatNow() const
 {
-  const World& world = m_desk->universe.Truth();
-  const Place& seat = world.PlaceAt(world.SeatPlace(m_desk->seat));
+  return SeatLocationOf(*m_desk);
+}
+
+CommonLogic::SeatLocation SeatLocationOf(const RulersDesk& _desk)
+{
+  const World& world = _desk.universe.Truth();
+  const Place& seat = world.PlaceAt(world.SeatPlace(_desk.seat));
   if (!seat.aboard.has_value())
   {
     return {seat.body, std::nullopt};
@@ -122,7 +154,188 @@ std::optional<CommonLogic::OperationPreview> HostedRun::Preview(const CommonLogi
 
 std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& _request)
 {
-  return m_desk->universe.Submit(m_desk->seat, _request);
+  const std::optional<CommonLogic::OrderMoments> drafted = Draft(_request);
+  const std::optional<CommonLogic::ChoiceRecord> choice = InPersonChoice(_request, drafted);
+  const std::optional<std::uint64_t> sent = m_desk->universe.Submit(m_desk->seat, _request);
+  if (sent.has_value() && choice.has_value())
+  {
+    m_recorder->ChosenInPerson(*choice);
+  }
+  return sent;
+}
+
+void HostedRun::Attach()
+{
+  std::vector<std::pair<CommonLogic::PlaceId, std::string>> names;
+  for (const CommonLogic::BriefRegion& region : m_brief.regions)
+  {
+    names.emplace_back(region.region, region.name);
+  }
+  // The desk is on the heap and outlives the recorder, which it holds; the run itself may move.
+  std::vector<std::pair<CommonLogic::PlaceId, CommonLogic::BodyId>> governors;
+  for (const CommonLogic::BriefRegion& region : m_brief.regions)
+  {
+    governors.emplace_back(region.region, region.governor);
+  }
+  const RulersDesk* const desk = m_desk.get();
+  RunRecorder::LandsAt lands = [desk, governors](CommonLogic::PlaceId _region, CommonLogic::SimTime _sent)
+  {
+    const auto governor = std::ranges::find(governors, _region, &std::pair<CommonLogic::PlaceId, CommonLogic::BodyId>::first);
+    if (governor == governors.end())
+    {
+      return _sent;
+    }
+    const CommonLogic::SeatLink link{SeatLocationOf(*desk), governor->second, desk->universe.DelayScaleHundredths()};
+    return link.Lands(desk->universe.System(), _sent);
+  };
+  m_recorder =
+    std::make_unique<RunRecorder>(DelayScaleHundredths(), m_desk->universe.Truth().MessagesSent(), std::move(lands), std::move(names));
+  m_desk->universe.SetRecorder(m_recorder.get());
+  m_logsContinued = false;
+}
+
+std::optional<CommonLogic::ChoiceRecord> HostedRun::InPersonChoice(const CommonLogic::OrderRequest& _request,
+                                                                   const std::optional<CommonLogic::OrderMoments>& _drafted) const
+{
+  CommonLogic::ChoiceRecord choice;
+  choice.at = Now();
+  choice.region = m_recorder->RegionName(_request.recipient);
+  const World& world = m_desk->universe.Truth();
+  switch (_request.kind)
+  {
+  case CommonLogic::OrderKind::Answer:
+  {
+    choice.origin = CommonLogic::ChoiceOrigin::Report;
+    choice.situation = _request.premise.kind;
+    choice.choice = CommonLogic::ResponseWord(_request.response);
+    for (const CommonLogic::SituationReading& reading : View().Situations())
+    {
+      const CommonLogic::Situation& situation = reading.report.situation;
+      if (reading.report.region != _request.recipient || !(situation.about == _request.premise))
+      {
+        continue;
+      }
+      choice.situationId = situation.id;
+      if (situation.actBy.has_value())
+      {
+        choice.window = *situation.actBy - situation.opened;
+        choice.orderInTimeWithoutDelay = Now() <= *situation.actBy;
+        if (_drafted.has_value())
+        {
+          choice.orderInTime = _drafted->lands <= *situation.actBy;
+        }
+      }
+    }
+    break;
+  }
+  case CommonLogic::OrderKind::SetStandingAnswer:
+    choice.origin = CommonLogic::ChoiceOrigin::Player;
+    choice.situation = CommonLogic::SituationOf(_request.response);
+    choice.choice = CommonLogic::ResponseWord(_request.response);
+    break;
+  case CommonLogic::OrderKind::Operation:
+  {
+    choice.origin = CommonLogic::ChoiceOrigin::Player;
+    choice.choice = std::format("operation-{}", AimWord(_request.operation.aim));
+    // An operation goes to a force's commander: the row names the force.
+    if (const auto found = std::ranges::find(m_brief.forces, _request.recipient, &CommonLogic::BriefForce::command);
+        found != m_brief.forces.end())
+    {
+      choice.region = found->name;
+    }
+    choice.thrustMilliG = _request.operation.thrustMilliG;
+    for (const std::int32_t thrust : CommonLogic::OPERATION_THRUSTS_MILLI_G)
+    {
+      if (thrust != _request.operation.thrustMilliG)
+      {
+        choice.alternativeThrustsMilliG.push_back(thrust);
+      }
+    }
+    break;
+  }
+  default:
+    return std::nullopt;
+  }
+  if (choice.situation.has_value() && _request.recipient.index < world.PlaceCount())
+  {
+    choice.standingWasDefault =
+      !world.PlaceAt(_request.recipient).doctrine.standing[static_cast<std::uint8_t>(*choice.situation)].has_value();
+  }
+  return choice;
+}
+
+namespace
+{
+
+/// The id of the last event in an Events.log, or 0 when there is none: the second field of its
+/// last line, "#123".
+[[nodiscard]] std::uint64_t LastEventId(const std::filesystem::path& _path)
+{
+  std::ifstream file(_path, std::ios::binary);
+  if (!file)
+  {
+    return 0;
+  }
+  const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  const std::size_t at = text.rfind("\t#");
+  if (at == std::string::npos)
+  {
+    return 0;
+  }
+  std::uint64_t id = 0;
+  for (std::size_t index = at + 2; index < text.size() && text[index] >= '0' && text[index] <= '9'; ++index)
+  {
+    id = id * 10 + static_cast<std::uint64_t>(text[index] - '0');
+  }
+  return id;
+}
+
+/// Appends _records to _path, one line each by _format, after _header when the file is new.
+template <typename Records, typename Format>
+[[nodiscard]] bool AppendLog(const std::filesystem::path& _path, std::string_view _header, const Records& _records, Format _format)
+{
+  std::error_code error;
+  const bool exists = std::filesystem::exists(_path, error);
+  if (exists && _records.empty())
+  {
+    return true;
+  }
+  std::string text;
+  if (!exists)
+  {
+    text += _header;
+    text += "\r\n";
+  }
+  for (const auto& record : _records)
+  {
+    text += _format(record);
+    text += "\r\n";
+  }
+  std::ofstream file(_path, std::ios::binary | std::ios::app);
+  if (!file)
+  {
+    return false;
+  }
+  file.write(text.data(), static_cast<std::streamsize>(text.size()));
+  return static_cast<bool>(file);
+}
+
+} // namespace
+
+bool HostedRun::WriteLogs(const std::filesystem::path& _runFolder)
+{
+  if (!m_logsContinued)
+  {
+    m_recorder->ContinueAfter(LastEventId(_runFolder / EVENTS_FILE_NAME));
+    m_logsContinued = true;
+  }
+  const CommonLogic::RunLogs logs = m_recorder->TakeUnwritten();
+  const std::int32_t scale = DelayScaleHundredths();
+  const bool choices = AppendLog(_runFolder / CHOICES_FILE_NAME, CommonLogic::ChoicesHeader(), logs.choices, CommonLogic::FormatChoice);
+  const bool events = AppendLog(_runFolder / EVENTS_FILE_NAME, CommonLogic::EventsHeader(scale), logs.events, CommonLogic::FormatTrueEvent);
+  const bool beliefs =
+    AppendLog(_runFolder / BELIEFS_FILE_NAME, CommonLogic::BeliefsHeader(scale), logs.beliefs, CommonLogic::FormatBelief);
+  return choices && events && beliefs;
 }
 
 std::vector<std::byte> HostedRun::SaveBytes() const
@@ -143,6 +356,7 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
   desk->universe = std::move(*universe);
   m_brief = BriefOf(*desk);
   m_desk = std::move(desk);
+  Attach();
   return true;
 }
 

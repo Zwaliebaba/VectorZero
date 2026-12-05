@@ -33,6 +33,8 @@ class SaveArchive;
 namespace GameLogic
 {
 
+class RunRecorder;
+
 /// A force as it truly is: whose it is, how strong, where it is or is going, and what it carries.
 /// One whose strength has fallen to zero has been destroyed, and takes no further part.
 struct Force
@@ -233,6 +235,17 @@ public:
   void SetGuardRule(CommonLogic::GuardRule _rule) noexcept
   {
     m_guardRule = _rule;
+  }
+
+  /// What records the run's logs, told of every message sent and every one that reaches a seat
+  /// (ADR-019). It is not part of the world's state, and is not saved; none, by default.
+  void SetRecorder(RunRecorder* _recorder) noexcept
+  {
+    m_recorder = _recorder;
+  }
+  [[nodiscard]] RunRecorder* Recorder() const noexcept
+  {
+    return m_recorder;
   }
   [[nodiscard]] CommonLogic::GuardRule GuardRuleInForce() const noexcept
   {
@@ -578,6 +591,7 @@ private:
   std::vector<CommonLogic::PlaceId> m_seats;
   std::vector<CommonLogic::Message> m_messages; // on their way, in the order of their ids
   std::uint64_t m_nextMessageId = 0;
+  RunRecorder* m_recorder = nullptr;          // not owned, not saved
   std::vector<CommonLogic::Order> m_carrying; // landed and not yet done, in the order of their ids
   std::uint64_t m_nextOrderId = 0;
   std::vector<Settlement> m_settlements;
