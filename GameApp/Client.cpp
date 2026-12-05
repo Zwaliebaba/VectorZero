@@ -219,15 +219,17 @@ bool Client::Redraw()
     }
     if (m_runHost.seat)
     {
-      ShowSeat();
+      const std::optional<double> mapSimSeconds = ShowSeat();
       result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
-      // The seat's clock reads to the minute: the next frame is due when it turns over.
+      // The seat's clock reads to the minute: the next frame is due when it turns over, or sooner
+      // when something on the map moves half a pixel first.
       const std::int64_t simMilliseconds = m_clock.Now().InMilliseconds();
       const std::int64_t toNextMinute = CommonLogic::MILLISECONDS_PER_MINUTE -
                                         ((simMilliseconds % CommonLogic::MILLISECONDS_PER_MINUTE) + CommonLogic::MILLISECONDS_PER_MINUTE) %
                                           CommonLogic::MILLISECONDS_PER_MINUTE;
-      result.redrawAfterSeconds = std::max(SEAT_FRAME_FLOOR_SECONDS, static_cast<double>(toNextMinute) / 1000.0 /
-                                                                       static_cast<double>(m_clock.Anchor().SpeedFactor()));
+      const double simSeconds =
+        std::min(static_cast<double>(toNextMinute) / 1000.0, mapSimSeconds.value_or(std::numeric_limits<double>::max()));
+      result.redrawAfterSeconds = std::max(SEAT_FRAME_FLOOR_SECONDS, simSeconds / static_cast<double>(m_clock.Anchor().SpeedFactor()));
     }
     else
     {
@@ -354,7 +356,7 @@ void Client::ShowDeveloperControls()
   }
 }
 
-void Client::ShowSeat()
+std::optional<double> Client::ShowSeat()
 {
   SeatFeed feed = m_runHost.seat();
   feed.system = &m_arden;
@@ -376,6 +378,7 @@ void Client::ShowSeat()
   {
     m_window.RequestRedraw();
   }
+  return result.redrawAfterSimSeconds;
 }
 
 void Client::PassOnVisits()

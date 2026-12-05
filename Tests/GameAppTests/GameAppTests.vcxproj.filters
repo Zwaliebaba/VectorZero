@@ -41,7 +41,13 @@
     <ClCompile Include="LaunchOptionsTests.cpp">
       <Filter>Client</Filter>
     </ClCompile>
+    <ClCompile Include="MapCameraTests.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
     <ClCompile Include="MapLabelsTests.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="MapMarksTests.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="RunFileTests.cpp">

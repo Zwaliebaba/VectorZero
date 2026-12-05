@@ -60,7 +60,16 @@
     <ClInclude Include="ListScreen.h">
       <Filter>Workbench</Filter>
     </ClInclude>
+    <ClInclude Include="MapCamera.h">
+      <Filter>Map</Filter>
+    </ClInclude>
     <ClInclude Include="MapLabels.h">
+      <Filter>Map</Filter>
+    </ClInclude>
+    <ClInclude Include="MapMarks.h">
+      <Filter>Map</Filter>
+    </ClInclude>
+    <ClInclude Include="MapScreen.h">
       <Filter>Map</Filter>
     </ClInclude>
     <ClInclude Include="OrderComposer.h">
@@ -149,7 +158,16 @@
     <ClCompile Include="ListScreen.cpp">
       <Filter>Workbench</Filter>
     </ClCompile>
+    <ClCompile Include="MapCamera.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
     <ClCompile Include="MapLabels.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="MapMarks.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="MapScreen.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="OrderComposer.cpp">
