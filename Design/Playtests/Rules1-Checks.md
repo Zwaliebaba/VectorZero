@@ -164,7 +164,7 @@ G1 asks that "at least one target repays its capture inside about six weeks, and
 - **The force** is the smallest that takes the target, found by running every force from one point up and taking the first whose target's clock runs out. It has to beat, or be refused by, the guard it finds and the relief the region's doctrine sends.
 - **The bill** is the propellant of every leg the attacker flies, charged by MvpPlan 3.3's rule (`PropellantChargeTenths`) at its strength when it sets out on that leg, and the points it loses in the fight and the siege. Nothing is paid: the default doctrine never buys an attacker off. The engine works out a flight's propellant but does not yet charge a force without a region, so the harness adds up the legs itself.
 - **What a sack carries off** is what the target's last transmission says was taken: half of what each store of its region held above its reserve.
-- **A capture** is not built: no empire attacks in the MVP (ADR-010). Its bill is read from the same run, because the fight and the siege are the same whoever attacks; the plunder the engine takes at the end is not counted for a capture. What it keeps is read from D43, and the readings are listed below: the garrison taken inside the walls, at 20 a point, and half of what the settlement itself makes, for good, from then on.
+- **A capture** is not built: no empire attacks in the MVP (ADR-010). Its bill is read from the same run, because the fight and the siege are the same whoever attacks; the plunder the engine takes at the end is not counted for a capture. What it keeps is D43's prize, as the owner confirmed it on 5 December 2026 (see the readings below): half of what the settlement itself makes, for good, from then on, and the garrison taken inside the walls, at 20 a point. It takes no stores.
 - **One currency.** D57: a point is 20 materials, a unit of propellant 3, a material 1. A capture's payback is its bill, less what it keeps at once, over what it makes a week. A sack is one payment: it pays, or it does not.
 - **Range.** Vesper Works and Vesper Cut share Ashfall's group, 300,000 km away. Home's settlements are 2.4 AU away and the Pale's 36 AU.
 
@@ -202,11 +202,13 @@ How each target falls to its force:
 
 ### Readings
 
-Where the rules were silent, the measurement reads them as follows. Each is the engine's until the owner confirms or changes it.
-- **An empire captures by the same fight and siege as a raider sacks**, because section 13 gives both one clock and one fight.
+The owner confirmed three readings of D43's prize as decided on 5 December 2026, and `GameDesign.md` records them with D43:
 - **"Half of what was built" is half of what the settlement makes**, for good, from its capture. No other worth of a site is given, so the site is worth what it makes.
-- **A capture takes none of the region's stores.** D43 names the site, the half and the garrison, and a store belongs to the region, not to the settlement.
 - **The garrison that did not get away** is a guard taken inside the walls, counted at 20 a point as a prize to the captor.
+- **A capture takes none of the region's stores.** D43 names the site, the half and the garrison, and a store belongs to the region, not to the settlement.
+
+Where the rules were silent otherwise, the measurement reads them as follows. Each is the engine's until the owner confirms or changes it.
+- **An empire captures by the same fight and siege as a raider sacks**, because section 13 gives both one clock and one fight.
 - **A capturing force goes home after the capture**, as the engine sends raiders home after a sack, and is charged both legs.
 - **What a settlement uses is not part of its prize or its bill.** Tuve and Halla make nothing, so capturing them never repays.
 - **"At range"** is any target outside the raiders' own group.

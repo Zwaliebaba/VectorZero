@@ -484,6 +484,7 @@ Where forces can meet is decided in 3.2 (D37); what a siege's clock is, in 7.2 (
 
 - **Raiders sack; empires capture.** Raiders empty what lies above the reserve (6.1), stop the settlement's output for about a week, and leave. Only an empire captures. A captured settlement keeps its site and about half of what was built.
 - **A completed siege has a stated prize:** the site, the half, and any garrison that did not get away. Sites differ in worth, so a bare site is still worth taking.
+- **The prize, as read and confirmed (2026-12-05).** The half is half of what the settlement itself makes, kept for good from the capture. The garrison that did not get away is a guard taken inside the walls, worth 20 materials a point (D57). A capture takes none of the region's stores: a store belongs to the region, not to the settlement. The attacker's bill for every target of the first scenario is measured on these readings in `Playtests/Rules1-Checks.md`.
 - **Plunder is cargo.** What is taken has to be carried home, and can be raided on the way.
 - **One lever on a siege's length.** The clock of D14 is the only one; no second rule lengthens it.
 - **A siege that nothing can reach is one decision,** not a countdown read at every visit.
@@ -867,7 +868,7 @@ In the order the decisions depend on each other.
 | D40 | 2026-12-04 | Whatever the ruler sets in motion is an operation: an aim, a force and thrust, one end condition, and dated expectations. Provisional until the playtest. |
 | D41 | 2026-12-04 | A standing answer may be a function, not a constant; relief is a standing answer; an order carries its premise and lapses. |
 | D42 | 2026-12-04 | A response budget replaces "exposed"; D12 restated with a unit; a completed siege takes half of what a store holds above its reserve. |
-| D43 | 2026-12-04 | Raiders sack and empires capture; a completed siege has a stated prize; one lever on a siege's length; a siege nothing can reach is one decision. |
+| D43 | 2026-12-04 | Raiders sack and empires capture; a completed siege has a stated prize; one lever on a siege's length; a siege nothing can reach is one decision. Amended 2026-12-05: a capture keeps half of the settlement's own output for good, plus any garrison taken inside the walls at 20 a point, and takes no stores. |
 | D44 | 2026-12-04 | Succession takes the time light needs from the place of loss to the successor. |
 | D45 | 2026-12-04 | Two goods, one trophy cargo, no money; flat upkeep on strength and capped stores with a reserve; nothing changes hands except by convoy; no journey is free; every home can always run. No cost on distance from the seat. |
 | D46 | 2026-12-04 | One open neighbourhood takes every newcomer; the world grows on the clock as well as the count; the first public universe is a test universe. |
