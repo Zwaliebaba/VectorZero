@@ -214,6 +214,7 @@
     <ClCompile Include="PlaceViewTests.cpp" />
     <ClCompile Include="PoolTests.cpp" />
     <ClCompile Include="ResponseBudgetTests.cpp" />
+    <ClCompile Include="RunLogTests.cpp" />
     <ClCompile Include="SimTimeTests.cpp" />
     <ClCompile Include="TrackTests.cpp" />
     <ClCompile Include="pch.cpp">

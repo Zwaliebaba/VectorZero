@@ -955,6 +955,22 @@ bool World::SetAcceptedOdds(PlaceId _region, CommonLogic::AcceptedOdds _odds)
   return true;
 }
 
+bool World::SetAcceptedOdds(ForceId _force, CommonLogic::AcceptedOdds _odds)
+{
+  if (_force.index >= m_forces.size())
+  {
+    return false;
+  }
+  m_forces[_force.index].odds = _odds;
+  return true;
+}
+
+CommonLogic::BodyId World::AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit)
+{
+  const CommonLogic::GroupId group = m_system.AddGroup(_name, _orbit);
+  return m_system.AddBody(std::move(_name), group, {});
+}
+
 std::optional<SettlementId> World::SettlementAtBody(CommonLogic::BodyId _body) const noexcept
 {
   const auto found = std::ranges::find(m_settlements, _body, &Settlement::body);

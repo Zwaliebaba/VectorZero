@@ -210,9 +210,11 @@
     <ClCompile Include="DoctrineTests.cpp" />
     <ClCompile Include="EventQueueTests.cpp" />
     <ClCompile Include="FarpointTests.cpp" />
+    <ClCompile Include="HostedRunTests.cpp" />
     <ClCompile Include="OperationTests.cpp" />
     <ClCompile Include="OrderTests.cpp" />
     <ClCompile Include="PlainOrderTests.cpp" />
+    <ClCompile Include="RaidPlanTests.cpp" />
     <ClCompile Include="ScaleTests.cpp" />
     <ClCompile Include="SummaryTests.cpp" />
     <ClCompile Include="SweepTests.cpp" />

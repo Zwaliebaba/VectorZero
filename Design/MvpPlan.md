@@ -145,15 +145,15 @@ The desk ends with one line: "nothing known needs you before 19:40", the earlies
 
 **The ledger** is how a distant report is read: rows of "there" and "here", each marked *known* or *not yet heard*, then what an order sent now would still reach ("still in reach: lands 12:05, 14 h 28 min before it can fall") and what it would not ("too late"). An order's path has four named moments: *lands*, *acknowledged*, *done*, *result known*.
 
-The Farpoint example, used in the tests and at both gates. The seat is at Halla, five light-hours from the Pale, and it is Tuesday 07:05. Times are to the minute and rounded down, as the game draws them.
+The Farpoint example, used in the tests and at both gates. The seat is at Halla, five light-hours from the Pale, and it is Tuesday 07:05. Times are to the minute and rounded down, as the game draws them, and leave out the day when the moment falls today (the owner's answer of 5 December 2026).
 
 | There | Here | | |
 |---|---|---|---|
-| Tue 02:00 | 07:00 | Contacts at 20,000 km, drives off | known |
-| Tue 02:00 | 07:00 | Doctrine answered: stand to | known |
+| 02:00 | 07:00 | Contacts at 20,000 km, drives off | known |
+| 02:00 | 07:00 | Doctrine answered: stand to | known |
 | from 02:33 | from 07:33 | They can have arrived | not yet heard |
 | from 03:33 | from 08:33 | Doctrine answers the assault | not yet heard |
-| Tue 12:05 | sent 07:05 | An order sent now lands | still in reach: 14 h 28 min before Farpoint can fall |
+| 12:05 | sent 07:05 | An order sent now lands | still in reach: 14 h 28 min before Farpoint can fall |
 | | 17:05 | Earliest its result can be known | |
 | Wed 02:33 | Wed 07:33 | Earliest Farpoint can fall, and be heard to have fallen | |
 
@@ -168,14 +168,14 @@ For the first answers an order would have had to leave Halla on Monday at 20:59,
 
 ### 3.7 Saving
 
-A versioned binary format: a magic number, a version, the whole `World`, every `PlaceView`, the state of the random generator, the clock anchor and the delay scale. It is written to the run folder as `Run.sav` through a temporary file and a rename, at the end of every visit, every 10 minutes while the game is open, and on exit. The run folder is `%LOCALAPPDATA%\VectorZero\Run` unless `--run <folder>` names another, so that one run can live in a folder both devices reach. A loader refuses a version it does not know. There is no migration in the MVP: a new version starts a new run.
+A versioned binary format: a magic number, a version, the whole `World`, every `PlaceView`, the state of the random generator, the clock anchor and the delay scale. It is written to the run folder as `Run.sav` through a temporary file and a rename, at the end of every visit, every 10 minutes while the game is open, and on exit. The run folder is `%LOCALAPPDATA%\VectorZero\Run` unless `--run <folder>` names another, so that one run can live in a folder both devices reach. A loader refuses a version it does not know. There is no migration in the MVP: a new version starts a new run. Beside `Run.sav` and the logs of 3.8, a developer's reveal of the truth writes `Truth.log` there (3.8).
 
 ### 3.8 The run: logs and developer controls
 
 Both live in `Client`.
 
-- **The logs** are written to the run folder (3.7): `Visits.csv`, `Choices.csv`, `Events.log` and `Beliefs.log`. Section 15 lists what each holds. A visit begins when the window gains focus after 5 minutes away, and ends when it loses focus, is minimised or has been idle for 5 minutes. At the end of a visit the build asks two things, one tap each: "did you want this visit?" and "do you want the next one?".
-- **Developer controls** sit behind `--dev`: speed ×1, ×60 and ×3600; jump ahead; a new run; the delay scale; a generated raid plan from a seed; and a reveal of the truth. Any use marks the run as not counting, in `Visits.csv`. A run at a delay scale other than 100 is a comparison arm and is marked as one.
+- **The logs** are written to the run folder (3.7): `Visits.csv`, `Choices.csv`, `Events.log` and `Beliefs.log`. Section 15 lists what each holds. A visit begins when the window gains focus after 5 minutes away, and ends when it loses focus, is minimised or has been idle for 5 minutes. At the end of a visit the build asks two things, one tap each: "did you want this visit?" and "do you want the next one?". A visit that ended while the window was not in front asks when the player next looks; the desk also has an "End visit" button, which ends the visit there and then and asks at once (the owner's answers of 5 December 2026). A visit counts as idle after 5 minutes without input. Decided with ADR-015 (the owner's answers of 5 December 2026): the first visit begins on the first focus; losing focus ends a visit only after 5 minutes away, and the visit then ends when focus was lost; an idle visit ends at its last input; closing the client ends the visit; questions superseded by a later visit are recorded unanswered; "Not now" keeps whatever was answered.
+- **Developer controls** sit behind `--dev`: speed ×1, ×60 and ×3600; jump ahead; a new run; the delay scale; a generated raid plan from a seed; and a reveal of the truth. Any use marks the run as not counting, in `Visits.csv`. The reveal draws nothing: the client asks the server, through the run host, to write the true state at that moment into `Truth.log` in the run folder, beside `Events.log`, and the client never reads it (3.5). The writer is server code. The developer page is opened with the 9 key, and by a button on the desk for touch (the owner's answers of 5 December 2026). A run at a delay scale other than 100 is a comparison arm and is marked as one. Decided with ADR-015: the delay scale is fixed when the run starts; a run started from the developer controls never counts; jump ahead is 1 hour or 1 day.
 
 ### 3.9 Drawing
 
@@ -312,7 +312,8 @@ The catalogue lands two situations at a time, "convoy threatened" and "settlemen
 | **S4.6** | `Operation` and the plain orders of section 12: aim, force and thrust, one end condition that answers to engagements, and the expected reports with an overdue state. | A test for each aim and each end condition; a sighting does not end an operation; a report past its time is overdue. |
 | **S4.7** | `Desk` and `Ledger` (3.5). | Tests: the four groups and their order; a short window is doctrine's; "nothing known needs you before" is the earliest deadline; the ledger of the Farpoint example (3.5) is reproduced row for row. |
 | **S4.8** | `DeskScreen`, `OrderComposer`, `RegionsScreen` and `ExpectedScreen` (3.10). | **Run:** on a test scenario of one raid, the whole loop is played by touch and by mouse, an operation included. The Farpoint example reads on the tablet as the test says it should. A doctrine change for the Pale shows "in force there 12:05, confirmed here 17:05". |
-| **S4.9** | The logs and the developer controls (3.8), and a seeded raid generator in `Simulation`. | A test run produces all four files, and they agree with one another. **Run:** a generated fortnight played at ×3600 in a few minutes. |
+| **S4.9** | The logs and the developer controls (3.8), and a seeded raid generator in `Simulation`. | A test run produces all four files, and they agree with one another. **Run:** a generated fortnight played at ×3600 in a few minutes. **Not done until S4.9b lands** (the owner's answer of 5 December 2026): the generator, `Visits.csv`, the developer controls, the reveal and `Run.sav` are built (ADR-014, ADR-015, ADR-016); the two gaps below are not. |
+| **S4.9b** | The two gaps S4.9 left. (1) Restoring a hosted run that has a raiders' base, through the save-version fix ADR-014 proposes. (2) Filling `Choices.csv`, `Events.log` and `Beliefs.log` from a real run, with message ids, so that the four files can be checked against one another on a generated run. | Tests: a hosted run with a base is saved, restored and caught up to the same state as one that was not; a generated run produces all four files, and `Disagreements` finds none. Then S4.9's **Run** above. |
 | **S4.10** | Summaries: a region more than one light-hour from the seat reports once a day, at 07:00; anything with a clock breaks through at once (D51); asking a governor for detail costs a round trip. | Tests: a question sent to the Pale is answered 10 hours later; an assault at the Pale is reported at once. |
 | **S4.11** | The rules held by tests, headless, under fixed policies in `SimulationTests`: a thousand generated fortnights, counting how often each response is the best answer; the same fortnights at delay scales 100, 500 and 0, counting the decisions that differ; one scripted night for a ruler who visits four times a day, one who checks every half hour and one who never leaves, under each guard rule; and the attacker's bill and prize for every target in the scenario. | The four results are written to `Design/Playtests/Rules1-Checks.md`, with how each was measured. |
 
@@ -341,7 +342,7 @@ The owner chose to start this stage before gate G1 (5 December 2026): the map dr
 | Task | Work | Done when |
 |---|---|---|
 | **S6.1** | `RulersDesk`: the scenario of section 12 as starting data. The ledger test that sets Home's propellant. | A test reproduces every figure in section 12 at the start of the run. With every convoy on time no supply alarm fires; with V-7 lost, act-by is reached inside the seven days. |
-| **S6.2** | `RaidPlan`, `Raider`, the raiders' base, the trader and the Compact (section 14). Founding an outpost. | Tests: the parser accepts the format and rejects errors with a line number; each raider behaviour plays out; a raider reads only its base's view; the base can be found by each of its three means and falls to a siege; a founded outpost joins its region's pool. |
+| **S6.2** | `RaidPlan`, `Raider`, the raiders' base, the trader and the Compact (section 14). Founding an outpost was built and tested in S4.6 (the owner's answer of 5 December 2026). | Tests: the parser accepts the format and rejects errors with a line number; each raider behaviour plays out; a raider reads only its base's view; the base can be found by each of its three means and falls to a siege. |
 | **S6.3** | Catching up on launch, autosave, the run folder, and "while you were away" as desk entries that coarsen with age. | Measured, Release build, x64 and tablet: catching up 14 days takes under 2 s. A run saved on one device opens on the other. |
 | **S6.4** | Release builds on x64 and ARM64, deployed to the tablet and to another player's machine by copying the output folder. | **Run** in Release on both: a dry run of two days at ×60 with a test raid plan, with no crash and logs that agree. |
 | **S6.5** | The design partner writes three raid plans for seven days each: two ordinary, and one written to break the rules (section 14). | The files exist outside the repository, and their hashes are noted in the playtest log. |
@@ -627,6 +628,9 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-011 | Doctrine: situations, responses, act-by, convoys and summaries | S4.4, S4.5, S4.10 |
 | ADR-012 | Operations and the plain orders of section 12 | S4.6 |
 | ADR-013 | The desk and the ledger, from the seat's view | S4.7 |
+| ADR-014 | Raid plans, the raid generator and the records of the run logs | S4.9 |
+| ADR-015 | The run folder, visits and the developer controls | S4.9 |
+| ADR-016 | The seat screens and the one-process run host | S4.8, S4.9 |
 | ADR-017 | The map's view: precision, free zoom, following a group, and the chooser | S5.1, S5.2 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.

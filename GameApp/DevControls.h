@@ -33,8 +33,8 @@ struct NewRunRequest
 /// clock anchor and on the run's marks, and any use marks the run as not counting. A call on
 /// controls that are not enabled changes nothing and returns false.
 ///
-/// There is deliberately no reveal of the truth: the client half cannot read it (MvpPlan 3.5,
-/// ADR-001), so a reveal has to be the server's (ADR-015).
+/// The reveal of the truth is the server's: the client half cannot read it (MvpPlan 3.5, ADR-001),
+/// so it only asks the server to write it to the run folder, and marks the run (ADR-015).
 class DevControls
 {
 public:
@@ -59,6 +59,10 @@ public:
   /// _wallMilliseconds, at one second a second, and the marks are the new run's. A run begun from
   /// the developer controls never counts. False, and nothing changed, for a negative scale.
   bool BeginRun(const NewRunRequest& _request, std::int64_t _wallMilliseconds, ClockAnchor& _anchor, RunMarks& _marks) const noexcept;
+
+  /// The client's half of a reveal of the truth, once the server has written it: the run no
+  /// longer counts.
+  bool RevealTruth(RunMarks& _marks) const noexcept;
 
 private:
   bool m_enabled = false;
