@@ -212,8 +212,8 @@ One sentence, 2.0 em, bold, at the top of the Briefing, under the top bar. Below
 
 Examples, from the engine (section 15):
 
-- The owner's moment, the fortnight at Mon 07:03: "**Raiders are heading for Vesper. Standing orders will meet them.**" / "You can change that until 11:47."
-- The one-raid drill at Mon 07:20: "**Raiders are heading for Home. Decide by Wed 04:37.**" / "Standing orders act if you don't."
+- The owner's moment, the fortnight at Mon 07:03: "**Raiders are heading for Vesper. Standing orders will meet them.**" / "You can change that until 09:48."
+- The one-raid drill at Mon 07:20: "**Raiders are heading for Home. Decide by Wed 02:38.**" / "Standing orders act if you don't."
 - The one-raid run at Thu 07:01, after a standing-order change to the Pale: "**All quiet. Next news at 17:00.**" / "Nothing needs you. Since Wed 07:00: the raid on Home is over."
 
 ### 5.3 Card anatomy
@@ -221,7 +221,7 @@ Examples, from the engine (section 15):
 Every card on the Briefing has the same frame, so a reader learns it once:
 
 - **A tag** at the top left: shape, word and colour. ◆ *Needs you* (amber); ◆ *Yours to change* (amber, outlined diamond); ➤ *In motion* (violet); ⛨ *Handled for you* (teal); ▲ *Overdue* (warning); ▲ *Last transmission* (warning).
-- **A time chip** at the top right: the one time that matters for the card, with "there" or "here" when it is a far place's clock. "Decide by Wed 04:37", "Change by 11:47", "Due 17:00", "Heard Wed 15:38".
+- **A time chip** at the top right: the one time that matters for the card, with "there" or "here" when it is a far place's clock. "Decide by Wed 02:38", "Change by 09:48", "Due 17:00", "Heard Wed 15:38".
 - **A title** in the heading style: one plain sentence or name. "Unknown ships heading for Vesper".
 - **One or two lines of body**: what happened, in a sentence.
 - Closed, that is all. Opened (a tap anywhere on the card), the card grows the parts of its kind below.
@@ -255,20 +255,20 @@ After sending, the card collapses to a line in "In motion": "{Answer} sent to {r
 
 **Worked example: the owner's moment.** The generated fortnight of `HOSTED_RUN_SEED`, Mon 07:03, the seat aboard the court ship 2 min from Vesper (section 15). Exactly as drawn in [briefing-decision-phone.png](Mockups/Redesign/briefing-decision-phone.png):
 
-> ◆ Yours to change · Change by 11:47
+> ◆ Yours to change · Change by 09:48
 > **Unknown ships heading for Vesper**
 > Ships of strength 8 to 10 were seen burning hard toward Vesper at 06:59 there, 1.5 million km out. They could reach Vesper Works from 11:50 and Vesper Cut from 12:17.
-> This came up less than 6 hours before standing orders must act, which is shorter than the time between visits, so standing orders have it. A change you send now still arrives in time.
+> This came up with less than 6 hours' warning, which is shorter than the time between visits, so Vesper's standing order handles it. You can still change that order until 09:48.
 > What you have there: the Vesper Guard, strength 3, at Vesper Works (as of 07:00). Help: standing orders send it once a siege starts.
 > **How should Vesper meet them?**
 > ◉ **Raise the alert** ⛨ Standing order — Does: freighters stay in port and the guard stays home; Vesper Works and Vesper Cut make a quarter less until it is over. Risk: you learn nothing more about them.
 > ○ **Scout them** — Does: one ship of the Vesper Guard flies past them without stopping and reports who they are and how strong. Risk: that ship is away for the round trip, and the guard is one smaller meanwhile.
 > ○ **Meet them outside** — Does: the guard goes out and fights them on their way in, if the odds are within your limit. Risk: it fights without its walls. Now: 3 against 8 to 10 is worse than your limit of up to 3 to 2 against, so the guard would stay in and raise the alert.
-> If you do nothing: standing orders raise the alert at Vesper Works from 11:50 and at Vesper Cut from 12:17.
+> If you do nothing: standing orders raise the alert at Vesper Works at 09:50 and at Vesper Cut at 10:17.
 > [delay bar]
 > **[ Keep standing orders ]**   [ Compare outcomes ]   Show on map
 
-The contradiction of finding 2 is gone: the card says once, in words, that standing orders have it and why, and that a change still arrives in time; "4 h 44 min" moves to the delay bar and "Compare outcomes".
+The contradiction of finding 2 is gone: the card says once, in words, that standing orders have it and why, and that a change still arrives in time; "2 h 45 min" moves to the delay bar and "Compare outcomes".
 
 ### 5.5 The delay bar
 
@@ -281,14 +281,14 @@ The two clocks of D49, drawn. It is a small space-time diagram: two lanes, one f
   - *Your order* — a violet line from now on the here-lane up to a ◆ on the there-lane at **arrives there** (`lands`), and back down to a ● on the here-lane at **you hear the result** (`resultKnown`). The slant of each leg is the light delay: near vertical for Vesper's 2 min, five hours wide for the Pale.
   - *Standing orders act* — a teal ⛨ on the there-lane at act-by, with a dashed slant down to its "heard here" tick. From it, the there-lane is hatched teal to the right: after this, it is standing orders' doing.
   - *They could arrive* — an amber ▸ on the there-lane at the earliest arrival, labelled "could arrive from 11:50".
-  - *Decide by* — on a "Needs you" card, an amber bracket on the here-lane from now to decide-by, labelled "decide by Wed 04:37"; on a "Yours to change" card, "change by 11:47".
+  - *Decide by* — on a "Needs you" card, an amber bracket on the here-lane from now to decide-by, labelled "decide by Wed 02:38"; on a "Yours to change" card, "change by 09:48".
   - *Earliest it can fall* — the earliest fall, usually off scale: "can fall from Thu 11:50 ›".
-- **Each mark is a target** (9 mm): tapping it opens a popover with the moment in both clocks, "There 11:50 · heard here from 11:51", and its explainer (10.1).
+- **Each mark is a target** (9 mm): tapping it opens a popover with the moment in both clocks, "There 09:50 · heard here 09:51", and its explainer (10.1).
 - **No mark is drawn that the ledger does not compute.** The bar is the ledger of MvpPlan 3.5 drawn; "Compare outcomes" keeps its rows as text.
 
-On the phone the bar is the full card width and about 26 mm tall, and carries its marks and a few tick times only: every label moves into a key of one line per mark directly under the bar, led by the mark's shape ("⛨ standing orders act · could arrive from 11:50", "▬ change by 11:47", "◆ your order arrives 07:05 there · ● result 07:07 here"). From two panes up it is about 30 mm tall and the labels sit beside their marks, placed by the rule of 12.6.
+On the phone the bar is the full card width and about 26 mm tall, and carries its marks and a few tick times only: every label moves into a key of one line per mark directly under the bar, led by the mark's shape ("⛨ standing orders act at 09:50", "▸ could arrive from 11:50", "▬ change by 09:48", "◆ your order arrives 07:05 there · ● result 07:07 here"). From two panes up it is about 30 mm tall and the labels sit beside their marks, placed by the rule of 12.6.
 
-Worked example, the Vesper Works row of the owner's moment: now 07:03; order arrives there 07:05; result heard here 07:07; standing orders act there from 11:50, heard 11:51; could arrive from 11:50; change by 11:47; can fall from Thu 11:50, off scale. At 2 min of light the legs are close to vertical, which is the point: Vesper is near, and the bar shows it.
+Worked example, the Vesper Works row of the owner's moment: now 07:03; order arrives there 07:05; result heard here 07:07; standing orders act there at 09:50, heard 09:51; could arrive from 11:50; change by 09:48; can fall from Thu 11:50, off scale. At 2 min of light the legs are close to vertical, which is the point: Vesper is near, and the bar shows it.
 
 ### 5.6 Light-age chips, and the card for things in motion
 
@@ -324,7 +324,7 @@ A raid that is over folds into one card: "**Raid on Home: over**" / "Raiders rea
 > Next news: **17:00**, when the Pale confirms your standing-order change.
 > Nothing needs you before then. Standing orders have the rest.
 
-When something needs the player: "Before you go: **Raiders are heading for Home. Decide by Wed 04:37.** If you don't, standing orders act." When nothing is due: "Nothing you set in motion is due to report. Standing orders have the rest." The two questions of MvpPlan 3.8 follow on the same sheet.
+When something needs the player: "Before you go: **Raiders are heading for Home. Decide by Wed 02:38.** If you don't, standing orders act." When nothing is due: "Nothing you set in motion is due to report. Standing orders have the rest." The two questions of MvpPlan 3.8 follow on the same sheet.
 
 **The next news** is a new model figure (13.3): the earliest moment at which anything the player set in motion is due to report (D50), or a decision falls due. Today's "Nothing known needs you before 19:40" is folded into it and leaves the screen.
 
@@ -356,8 +356,8 @@ The figures in this table are the catalogue's own (MvpPlan 13): a quarter, six h
 
 | Card | Sentence |
 |---|---|
-| Needs you | "If you don't decide by {decide-by}, standing orders will {standing answer, as a verb phrase} at {place} from {act-by there}." |
-| Yours to change | "If you do nothing: standing orders {standing answer} at {place} from {act-by there}." For a raid card, one clause per place. |
+| Needs you | "If you don't decide by {decide-by}, standing orders will {standing answer, as a verb phrase} at {place} at {act-by there}." |
+| Yours to change | "If you do nothing: standing orders {standing answer} at {place} at {act-by there}." For a raid card, one clause per place. |
 | A siege nothing can reach | "If nothing changes: {place} can fall from {time there}. Its last transmission will reach you." |
 
 The verb phrases: "raise the alert", "send a ship to scout them", "send the guard out to meet them", "hold out", "evacuate and burn the stores", "pay them to leave", "send help once the siege starts", "send help at once", "keep help at home", "keep the convoy going", "hold the convoy outside for a day", "turn the convoy back", "ration", "rush a delivery", "buy from the trader".
@@ -442,8 +442,10 @@ The owner's decision of 5 December 2026: the Expected screen and the two timelin
 
 1. **The two strips** of S5.3, the next 24 hours and the next 14 days, each one lane wide with "now" at the left, carrying the five kinds of `TimelineKind` as marks with their shapes: ▸ arrival (amber for a contact, blue for your own), ⛨ standing orders act, ➤ order in flight as a bar from sent to result, ● report due, ✓ completion. A "there" moment carries a short tail to its "heard here" tick, as on the delay bar. Each mark is a 9 mm target; a tap scrolls the list below to it and selects it.
 2. **The list,** in time order, under day headings "Today", "Tomorrow", "Wednesday 10 December", each row: a time ("11:50" in bold, "there" or "here" after it where it is a far place's clock), its shape, and one sentence. Examples from the owner's moment, Mon 07:03:
-   - **11:47** ◆ Last moment to change Vesper's standing orders for this raid.
-   - **11:50** there ▸ Raiders could reach Vesper Works, at the earliest. Standing orders act.
+   - **09:48** ◆ Last moment to change Vesper's standing orders for this raid.
+   - **09:50** there ⛨ Standing orders act at Vesper Works: raise the alert.
+   - **10:17** there ⛨ Standing orders act at Vesper Cut.
+   - **11:50** there ▸ Raiders could reach Vesper Works, at the earliest.
    - **12:17** there ▸ Raiders could reach Vesper Cut, at the earliest.
    - Tomorrow **07:00** ▸ You arrive at Vesper Works aboard the court ship.
    - Thursday **07:00** ▸ R-1 arrives at Pale Harbor.
@@ -586,7 +588,7 @@ Figures in the texts are filled from the model when the step is shown; those quo
 |---|---|---|---|---|
 | 1 | Mon 07:00, paused | The headline. "**This is your Briefing.** It opens on one sentence: what is happening and what you should do. Right now: nothing has reached you yet." | Taps Next. | — |
 | 2 | Mon 07:00, paused | The top bar's "aboard the court ship". "**You are aboard the court ship.** Every report reaches you at the speed of light. From Home that takes 17 min, from Vesper 2 min, from the Pale 4 h 59 min. Everything you see is old news." | Taps Next. Then the drill runs the clock until the first report of Home is heard: "The drill skips ahead 20 min to 07:20. In the game, you would have waited." | The view holds an open "unknown ships" situation of Home. |
-| 3 | Mon 07:20, paused | The raid card. "**Raiders are heading for Home.** Ships of strength 5 to 7 were seen burning hard 135 million km out. They could reach Tuve from Wed 04:57 there. Because they are far, you have time: decide by Wed 04:37." | Opens the card. | The card is opened. |
+| 3 | Mon 07:20, paused | The raid card. "**Raiders are heading for Home.** Ships of strength 5 to 7 were seen burning hard 135 million km out. They could reach Tuve from Wed 04:57 there. Because they are far, you have time: decide by Wed 02:38." | Opens the card. | The card is opened. |
 | 4 | paused | The delay bar. "**Two clocks.** Top: what happens at Home. Bottom: when you hear of it. Your order would arrive 07:37 and you would hear the result from 07:56. Standing orders act if you don't decide." | Taps Next. | — |
 | 5 | paused | The answers. "**Choose how Home meets them.** Each answer says what it does and what it risks. The ⛨ one is Home's standing order: what happens if you do nothing." | Chooses an answer and taps "Send". | An `Answer` order to Home has been submitted, with a premise. |
 | 6 | runs to Mon 07:56 | The In motion card. "**Your order is on its way.** It arrives at Home at 07:37; word that it did reaches you at 07:56. The drill skips ahead 36 min." | Taps Next when the confirmation is heard. | The order's acknowledgement is heard. |
@@ -693,13 +695,13 @@ Nothing is removed from what the screens can do. Every order the stage 4 screens
 
 Every figure in this document and in the mockups was read from the engine on origin/main of 5 December 2026, built headless on Linux from `CommonLogic`, `GameLogic` and `GameApp`'s `SeatText` and `SeatReading`, and printed with the functions the screens call (`ReadSeatDesk`, `ReadLedger`, `LedgerText`, `BudgetOf`, `KnownDoctrineOf`, `ExpectedItems`, `PlaceView::Assess`). The delay scale is 100 throughout.
 
-**The owner's moment: the fortnight of `HOSTED_RUN_SEED` (20261205), Mon 07:03.** The seat aboard the court ship, Halla to Vesper Works, arriving Tue 07:00; light to Vesper 2 min, to Home 17 min, to the Pale 4 h 59 min. Contact 8: strength 8 to 10, burning hard and braking; seen 06:59 there, heard 07:01 (the ledger) and 07:02 (the track); 1,486,091 km from Vesper Works; coming to a stop at 13:21. Vesper Works: could arrive from 11:50 (heard from 11:51), standing orders act from 11:50, an order sent at 07:03 arrives 07:05 and its result is known from 07:07, 4 h 44 min before standing orders act; earliest fall Thu 11:50. Vesper Cut: from 12:17 (heard 12:19), 5 h 12 min in reach, earliest fall Tue 12:17. All three of Vesper's reports are short-window. Response lines: Vesper Works on its own, help 4 days 10 h; Vesper Cut holds without you; Halla help 4 days 10 h; Brask and Tuve hold without you; Pale Harbor on its own, help 17 days 9 h; Farpoint holds without you. Forces as of 07:00: the Home Squadron 6 and the escort 2 at Halla; the court ship 1; the Vesper Guard 3 at Vesper Works; the Pale Guard 2 at Pale Harbor; R-1 2 bound for Pale Harbor, arriving Thu 07:00. Every region's standing orders are the defaults, with "up to 3 to 2 against". No store has reported. Contact 7 is also held: strength 5 to 7, its light left at 06:47, heard 07:02, stopping Wed 10:46.
+**The owner's moment: the fortnight of `HOSTED_RUN_SEED` (20261205), Mon 07:03.** The seat aboard the court ship, Halla to Vesper Works, arriving Tue 07:00; light to Vesper 2 min, to Home 17 min, to the Pale 4 h 59 min. Contact 8: strength 8 to 10, burning hard and braking; seen 06:59 there, heard 07:01 (the ledger) and 07:02 (the track); 1,486,091 km from Vesper Works; coming to a stop at 13:21. Vesper Works: could arrive from 11:50 (heard from 11:51); standing orders act at 09:50 (heard 09:51); an order sent at 07:03 arrives 07:05 and its result is known from 07:07, 2 h 45 min before standing orders act, so the change-by is 09:48; earliest fall Thu 11:50. Vesper Cut: could arrive from 12:17 (heard 12:19); standing orders act at 10:17 (heard 10:19); earliest fall Tue 12:17. All three of Vesper's reports are short-window. Response lines: Vesper Works on its own, help 4 days 10 h; Vesper Cut holds without you; Halla help 4 days 10 h; Brask and Tuve hold without you; Pale Harbor on its own, help 17 days 9 h; Farpoint holds without you. Forces as of 07:00: the Home Squadron 6 and the escort 2 at Halla; the court ship 1; the Vesper Guard 3 at Vesper Works; the Pale Guard 2 at Pale Harbor; R-1 2 bound for Pale Harbor, arriving Thu 07:00. Every region's standing orders are the defaults, with "up to 3 to 2 against". No store has reported. Contact 7 is also held: strength 5 to 7, its light left at 06:47, heard 07:02, stopping Wed 10:46.
 
-**The drill: the one-raid run of `HOSTED_RUN_SEED`.** Mon 07:20: contact 7, strength 5 to 7, seen 06:52 there and heard 07:10, 135,244,084 km from Halla; decide by Wed 04:37 (Tuve), 04:40 (Halla), 04:44 (Brask); could arrive at Tuve from Wed 04:57, Halla from 04:59, Brask from 05:04; an order sent at 07:20 arrives 07:37, result known from 07:56. Wed 12:06: Tuve under siege since 10:46 there (heard 11:06); standing orders held it (applied 11:46, heard 12:06) and sent help when the siege began (10:46); it can fall from Sat 10:46. Wed 15:38: the raiders seen leaving at 15:18, strength 1 to 3; the Home Squadron reported at 3. Thu 07:00, after a standing-order change to the Pale sent at 07:00: it arrives at the Pale at 12:00 and is confirmed here at 17:00.
+**The drill: the one-raid run of `HOSTED_RUN_SEED`.** Mon 07:20: contact 7, strength 5 to 7, seen 06:52 there and heard 07:10, 135,244,084 km from Halla; standing orders act at Wed 02:58 (Tuve), 03:00 (Halla), 03:04 (Brask), so decide by Wed 02:38, 02:41 and 02:44; could arrive at Tuve from Wed 04:57, Halla from 04:59, Brask from 05:04; an order sent at 07:20 arrives 07:37, result known from 07:56. Wed 12:06: Tuve under siege since 10:46 there (heard 11:06); standing orders held it (applied 11:46, heard 12:06) and sent help when the siege began (10:46); it can fall from Sat 10:46. Wed 15:38: the raiders seen leaving at 15:18, strength 1 to 3; the Home Squadron reported at 3. Thu 07:00, after a standing-order change to the Pale sent at 07:00: it arrives at the Pale at 12:00 and is confirmed here at 17:00.
 
-**What the figures showed that the redesign does not fix.** Taking these figures turned up three things the screens drew faithfully and that look wrong in the model. They are noted here for the worker checking finding 2, and are not changed by this document:
+**What the figures showed that the redesign does not fix.** Taking these figures turned up three things the screens drew faithfully and that look wrong in the model. The first is now confirmed and being fixed; the other two are noted for whoever owns the model, and are not changed by this document:
 
-1. **The desk's act-by is two hours late.** For an inbound contact, MvpPlan 3.11's act-by is when the contact is predicted to be 2 hours from the settlement. The desk bounds a situation without an act-by by the contact's earliest arrival (ADR-013), with no two hours taken off. In the one-raid run the desk says decide by Wed 04:37 at Tuve with act-by Wed 04:57, and the governor applied its standing order at Wed 02:58; in the fortnight the ledger says standing orders act at Vesper Works from 11:50, and they acted at 09:50. Every "decide by" and "change by" drawn from today's model is about two hours too late, and the mockups carry those figures because they are what the engine computes.
+1. **The desk's act-by was two hours late; the act-by times here are the corrected ones.** For an inbound contact, MvpPlan 3.11's act-by is when the contact is predicted to be 2 hours from the settlement. The desk bounded a situation without an act-by by the contact's earliest arrival (ADR-013), with no two hours taken off: on main of 5 December the ledger says standing orders act at Vesper Works "from 11:50", margin 4 h 44 min, while the governor acted at 09:50. The investigation of the owner's screenshot confirmed this as an engine bug, and a fix is in progress. The figures in this document and the mockups are the corrected ones: the act-by the governor actually applied (Vesper Works 09:50, Vesper Cut 10:17; Tuve Wed 02:58, Halla 03:00, Brask 03:04), with no "from", the margin 2 h 45 min, and change-by and decide-by worked out from them with the same light delays the desk uses (2 min to Vesper; 19 to 20 min to Home). They are to be checked against the fixed engine when it lands; a minute's difference from the governor's 30-minute re-assessment is possible.
 2. **Two convoy situations sit in "decide" with no decide-by, and their ledgers say "too late".** In the one-raid run at Mon 07:20, "convoy threatened" for convoys 0 and 1 are in the desk's second group with no leave-by, while their ledger rows read "An order sent now lands — too late". The raid card of 13.1 does not group them, and the Briefing would show them as two "Needs you" cards that cannot be answered in time.
 3. **No near region reports its stores.** Over the whole one-raid week the seat hears the Pale's stores in its daily summary and nothing of Home's or Vesper's, so the Regions tab says "no report yet" for both all week.
 
@@ -754,5 +756,5 @@ A test of the redesign by people who have never seen the game, run before G1's p
 6. **The aims card** (10.4): the wording of the two aims and of "a visit is a few minutes".
 7. **The drill's framing** (11.1): "a war game at the Admiralty". The fiction has no Admiralty yet; the owner names it, or it is "the drill" alone.
 8. **The drill's place in the first launch:** offered with "Skip for now", or required before the first visit of the first run.
-9. **The two-hour act-by finding** (15): whether the desk should use the governor's act-by rule. Every "decide by" and "change by" on the redesigned screens depends on the answer.
+9. **The convoy situations in "decide" with no decide-by** (15, finding 2): whether they belong on the Briefing at all, before the raid card is built.
 10. **Hints stored per player in the run folder** (10.2): a run folder shared between devices then shares which hints were seen. Acceptable for the MVP?

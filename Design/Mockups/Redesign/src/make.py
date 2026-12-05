@@ -273,10 +273,10 @@ WED = 2 * 1440
 def VesperBar(widthPx, mm):
   return DelayBar(widthPx, mm, NOW_VESPER, 13 * 60, [8 * 60, 9 * 60, 10 * 60, 11 * 60, 12 * 60, 13 * 60],
                   'Vesper Works', 'aboard the court ship',
-                  [{'kind': 'act', 'there': 11 * 60 + 50, 'here': 11 * 60 + 51, 'label': 'standing orders act · could arrive from 11:50',
+                  [{'kind': 'act', 'there': 9 * 60 + 50, 'here': 9 * 60 + 51, 'label': 'standing orders act at 09:50',
                     'anchor': 'end', 'dx': 1.5},
-                   {'kind': 'arrive', 'there': 11 * 60 + 50, 'label': '', 'anchor': 'end', 'dx': 1.5},
-                   {'kind': 'decide', 'at': 11 * 60 + 47, 'label': 'change by 11:47'},
+                   {'kind': 'arrive', 'there': 11 * 60 + 50, 'label': 'could arrive from 11:50', 'anchor': 'middle', 'dx': 0},
+                   {'kind': 'decide', 'at': 9 * 60 + 48, 'label': 'change by 09:48'},
                    {'kind': 'order', 'sent': NOW_VESPER, 'lands': 7 * 60 + 5, 'result': 7 * 60 + 7,
                     'landsLabel': 'arrives 07:05', 'resultLabel': 'result 07:07', 'resultBelow': False}],
                   offscale='falls Thu 11:50 ›')
@@ -285,10 +285,10 @@ def VesperBar(widthPx, mm):
 def DrillBar(widthPx, mm):
   return DelayBar(widthPx, mm, NOW_DRILL, WED + 6 * 60, [MON + 12 * 60, 1440, 1440 + 12 * 60, WED],
                   'Tuve', 'aboard the court ship',
-                  [{'kind': 'act', 'there': WED + 4 * 60 + 57, 'here': WED + 5 * 60 + 17, 'label': 'standing orders act · could arrive from Wed 04:57',
+                  [{'kind': 'act', 'there': WED + 2 * 60 + 58, 'here': WED + 3 * 60 + 18, 'label': 'standing orders act at Wed 02:58',
                     'anchor': 'end', 'dx': 1.5},
-                   {'kind': 'arrive', 'there': WED + 4 * 60 + 57, 'label': '', 'anchor': 'end', 'dx': 1.5},
-                   {'kind': 'decide', 'at': WED + 4 * 60 + 37, 'label': 'decide by Wed 04:37'},
+                   {'kind': 'arrive', 'there': WED + 4 * 60 + 57, 'label': 'could arrive from Wed 04:57', 'anchor': 'end', 'dx': 1.5},
+                   {'kind': 'decide', 'at': WED + 2 * 60 + 38, 'label': 'decide by Wed 02:38'},
                    {'kind': 'order', 'sent': NOW_DRILL, 'lands': 7 * 60 + 37, 'result': 7 * 60 + 56,
                     'landsLabel': 'arrives 07:37', 'resultLabel': 'result 07:56', 'resultBelow': False}],
                   offscale='falls Sat ›', tickDay=True)
@@ -296,8 +296,8 @@ def DrillBar(widthPx, mm):
 
 VESPER_SITUATION = ('Ships of strength 8 to 10 were seen burning hard toward Vesper at 06:59 there '
                     f'{Age("2 min old")}, 1.5 million km out. They could reach Vesper Works from 11:50 and Vesper Cut from 12:17.')
-VESPER_WHY = ('This came up less than 6 hours before ' + Term('standing orders') + ' must act, which is shorter than the time '
-              'between visits, so standing orders have it. A change you send now still arrives in time.')
+VESPER_WHY = ("This came up with less than 6 hours' warning, which is shorter than the time between visits, so Vesper's "
+              + Term('standing order') + ' handles it. You can still change that order until 09:48.')
 VESPER_HAVE = ('<b>What you have there:</b> the Vesper Guard, strength 3, at Vesper Works (as of 07:00). '
                '<b>Help:</b> standing orders send it once a siege starts. <span class="link">Change…</span>')
 
@@ -319,14 +319,14 @@ def VesperCard(device, barWidth, pinned=False):
   button = ('<div class="row" style="flex-wrap:wrap"><span class="btn primary">Keep standing orders</span>'
             '<span class="btn">Compare outcomes</span><span class="btn quiet">Show on map</span></div>')
   return f'''<div class="card open">
-  <div class="top"><span class="tag needs">{Icon("yours")}Yours to change</span><span class="chip needs">Change by 11:47</span></div>
+  <div class="top"><span class="tag needs">{Icon("yours")}Yours to change</span><span class="chip needs">Change by 09:48</span></div>
   <h2>Unknown ships heading for Vesper</h2>
   <p>{VESPER_SITUATION}</p>
   <p class="muted">{VESPER_WHY}</p>
   <p>{VESPER_HAVE}</p>
   <div class="question">How should Vesper meet them?</div>
   {VesperOptions()}
-  <p class="ifnothing"><b>If you do nothing:</b> standing orders raise the alert at Vesper Works from 11:50 and at Vesper Cut from 12:17.</p>
+  <p class="ifnothing"><b>If you do nothing:</b> standing orders raise the alert at Vesper Works at 09:50 and at Vesper Cut at 10:17.</p>
   {VesperBar(barWidth, mm)}
   {"" if pinned else button}
 </div>'''
@@ -336,14 +336,14 @@ def VesperCard(device, barWidth, pinned=False):
 
 def VesperHeadline():
   return ('<div class="headline"><h1>Raiders are heading for Vesper. Standing orders will meet them.</h1>'
-          '<p><span class="accentline">You can change that until <b>11:47</b>.</span> Nothing else needs you.</p></div>')
+          '<p><span class="accentline">You can change that until <b>09:48</b>.</span> Nothing else needs you.</p></div>')
 
 
 def VesperListCards(chosen=True):
   return ''.join([
     Group('YOURS TO CHANGE'),
-    Card('yours', 'Yours to change', 'Change by 11:47', 'Unknown ships heading for Vesper',
-         ['Strength 8 to 10, burning hard. Could reach Vesper Works from 11:50. Standing orders: raise the alert.'],
+    Card('yours', 'Yours to change', 'Change by 09:48', 'Unknown ships heading for Vesper',
+         ['Strength 8 to 10, burning hard. Standing orders raise the alert at 09:50. Could reach Vesper Works from 11:50.'],
          chosen=chosen, chipNeeds=True).replace('tag yours', 'tag needs'),
     Group('IN MOTION'),
     Card('motion', 'In motion', 'Arrives Thu 07:00', 'R-1 bound for Pale Harbor',
@@ -486,7 +486,7 @@ def RegionCard(name, light, lightWidth, status, places, forces, stores, chosen=F
 
 def RegionCards(chosen=True):
   return ''.join([
-    RegionCard('Vesper', '2 min', 3.2, f'<span class="tag needs">{Icon("yours")}Raiders heading for it</span> · change by 11:47',
+    RegionCard('Vesper', '2 min', 3.2, f'<span class="tag needs">{Icon("yours")}Raiders heading for it</span> · change by 09:48',
                [Place('alone', 'Vesper Works', 'on its own: help 4 days 10 h away'), Place('holds', 'Vesper Cut', 'holds without you')],
                'the Vesper Guard 3 · the court ship 1, arriving Tue 07:00', 'no report yet', chosen),
     RegionCard('Home', '17 min', 5.0, f'<span class="tag standing">{Icon("standing")}Quiet</span>',
@@ -664,8 +664,10 @@ def ComingItems():
             f'<span>{text}</span></div>')
   return ''.join([
     '<div class="dayhead">TODAY</div>',
-    Item('11:47', 'here', 'needs', '<b>Last moment to change Vesper\'s standing orders</b> for this raid. <span class="link">Open the card ›</span>'),
-    Item('11:50', 'there', 'standing', 'Raiders could reach <b>Vesper Works</b>, at the earliest. Standing orders act: raise the alert.'),
+    Item('09:48', 'here', 'needs', '<b>Last moment to change Vesper\'s standing orders</b> for this raid. <span class="link">Open the card ›</span>'),
+    Item('09:50', 'there', 'standing', 'Standing orders act at <b>Vesper Works</b>: raise the alert.'),
+    Item('10:17', 'there', 'standing', 'Standing orders act at <b>Vesper Cut</b>: raise the alert.'),
+    Item('11:50', 'there', 'warning', 'Raiders could reach <b>Vesper Works</b>, at the earliest.', COLORS['needs']),
     Item('12:17', 'there', 'warning', 'Raiders could reach <b>Vesper Cut</b>, at the earliest.', COLORS['needs']),
     '<div class="dayhead">TOMORROW</div>',
     Item('07:00', 'here', 'motion', 'You arrive at <b>Vesper Works</b> aboard the court ship. Vesper is then seconds away, Home 20 min.',
@@ -677,8 +679,9 @@ def ComingItems():
 
 def ComingStrips(widthPx, mm, both=True):
   day = Strip(widthPx, mm, NOW_VESPER, 1440,
-              [(11 * 60 + 47, 'decide', 0), (11 * 60 + 50, 'act', 1), (12 * 60 + 17, 'arrive', 2), (1440 + 7 * 60, 'own', 0)],
-              [(11 * 60 + 40, 'Vesper 11:47–12:17', 0), (1440 + 4 * 60, 'you arrive', 0)], 'NEXT 24 HOURS')
+              [(9 * 60 + 48, 'decide', 0), (9 * 60 + 50, 'act', 1), (10 * 60 + 17, 'act', 2), (11 * 60 + 50, 'arrive', 1),
+               (12 * 60 + 17, 'arrive', 2), (1440 + 7 * 60, 'own', 0)],
+              [(10 * 60 + 50, 'Vesper 09:48–12:17', 0), (1440 + 4 * 60, 'you arrive', 0)], 'NEXT 24 HOURS')
   if not both:
     return day
   fortnight = Strip(widthPx, mm, NOW_VESPER, 14 * 1440,
@@ -872,7 +875,7 @@ def MapDesktop():
 
 def DrillCard(device, barWidth):
   return f'''<div class="card open" id="drillcard">
-  <div class="top"><span class="tag needs">{Icon("needs")}Needs you</span><span class="chip needs">Decide by Wed 04:37</span></div>
+  <div class="top"><span class="tag needs">{Icon("needs")}Needs you</span><span class="chip needs">Decide by Wed 02:38</span></div>
   <h2>Unknown ships heading for Home</h2>
   <p>Ships of strength 5 to 7 were seen burning hard toward Home at 06:52 there {Age("18 min old")}, 135 million km out.
      They could reach Tuve from Wed 04:57, Halla from Wed 04:59 and Brask from Wed 05:04.</p>
@@ -881,7 +884,7 @@ def DrillCard(device, barWidth):
   {Option('Raise the alert', 'freighters stay in port and the guards stay home. Halla, Brask and Tuve make a quarter less until it is over.', 'you learn nothing more about them.', badge=True)}
   {Option('Scout them', 'one ship of the Home Squadron flies past them without stopping and reports who they are and how strong.', 'that ship is away for the round trip.')}
   {Option('Meet them outside', 'the guard goes out and fights them on their way in, if the odds are within your limit.', 'it fights without its walls.')}
-  <p class="ifnothing"><b>If you don't decide by Wed 04:37,</b> standing orders raise the alert at Tuve from Wed 04:57, at Halla from 04:59 and at Brask from 05:04.</p>
+  <p class="ifnothing"><b>If you don't decide by Wed 02:38,</b> standing orders raise the alert at Tuve at Wed 02:58, at Halla at 03:00 and at Brask at 03:04.</p>
   <div id="drillbar">{DrillBar(barWidth, device["mm"])}</div>
   <div class="toggle"><span class="switch"></span>Also make this Home's standing order</div>
   <span class="btn primary disabled" style="align-self:flex-start">Choose an answer</span>
@@ -894,7 +897,7 @@ def DrillCoach(text, step, style):
 
 
 DRILL4_TEXT = ('<h2>Two clocks.</h2><p>Top: what happens at Tuve. Bottom: when you hear of it. Your order would arrive at 07:37, '
-               'and you would hear the result from 07:56. If you don\'t decide by Wed 04:37, standing orders act.</p>')
+               'and you would hear the result from 07:56. If you don\'t decide by Wed 02:38, standing orders act at 02:58.</p>')
 
 
 def DrillStep4Phone():
@@ -911,10 +914,10 @@ def DrillStep4Phone():
 def DrillStep4Desktop():
   mm = DESKTOP['mm']
   mid = DESKTOP['width'] * 0.36 - 34
-  headline = ('<div class="headline"><h1>Raiders are heading for Home. Decide by Wed 04:37.</h1>'
+  headline = ('<div class="headline"><h1>Raiders are heading for Home. Decide by Wed 02:38.</h1>'
               '<p>Standing orders act if you don\'t.</p></div>')
-  cards = (Group('NEEDS YOU') + Card('needs', 'Needs you', 'Decide by Wed 04:37', 'Unknown ships heading for Home',
-                                     ['Strength 5 to 7, burning hard. Could reach Tuve from Wed 04:57.'], chosen=True, chipNeeds=True))
+  cards = (Group('NEEDS YOU') + Card('needs', 'Needs you', 'Decide by Wed 02:38', 'Unknown ships heading for Home',
+                                     ['Strength 5 to 7, burning hard. Standing orders act at Wed 02:58 unless you decide.'], chosen=True, chipNeeds=True))
   body = (DrillBand() + TopBar(DESKTOP, 'Mon 07:20', 'aboard the court ship, bound for Vesper Works', drill=True) +
           '<div class="body"><div class="stack" style="flex:0.64;min-width:0">' + TopTabs('brief', False) + headline +
           f'<div class="body" style="padding:0"><div class="pane stack" style="flex:0.44">{cards}</div>'

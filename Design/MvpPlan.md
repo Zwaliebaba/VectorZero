@@ -329,7 +329,7 @@ The owner played the S4.8 screens on 5 December 2026 and judged them too complex
 | **S4.13** | The model of `Interface.md` 13 in `CommonLogic`: the Briefing's five groups and the raid card; decide-by and change-by for every card an order still reaches; the next news; `CompareAnswers`; the delay bar's model. | Tests, on the runs `Interface.md` 15 names: at Mon 07:03 of the fortnight of `HOSTED_RUN_SEED`, one raid card for Vesper, "yours to change", with Vesper Works and Vesper Cut in it; at Mon 07:20 of the one-raid run, one raid card for Home with Halla, Brask and Tuve; at Thu 07:00 of the one-raid run, after a standing-order change to the Pale, the next news is 17:00; `CompareAnswers` says a guard of 3 against 8 to 10 refuses at up to 3 to 2 against. The Farpoint ledger of 3.5 is still reproduced row for row. |
 | **S4.14** | The Briefing, the top bar with "Done for now" and the next news, the "⋯" menu, the tabs, the explainers, the first-encounter hints and the glossary page (`Interface.md` 3, 5, 10). `DeskScreen` is replaced. | `SeatScreensTests` rewritten to the new words: the headline of the owner's moment; a decision sent from the card is the same order as before; "Compare outcomes" shows the Farpoint example row for row; "Done for now" ends the visit as "End visit" did. |
 | **S4.15** | The Regions tab and the Standing orders page (`Interface.md` 6). | Tests: the ladder is by light; a change for the Pale shows "in force there 12:05, confirmed here 17:05" in its section; several changes are sent as one order each, from one button. |
-| **S4.16** | What's coming (`Interface.md` 7), which takes in S5.3: `CommonLogic::Timeline` and `GameApp::TimelineStrip` from branch `claude/stage5-timeline`, drawn on this screen only, with the change-by and decide-by moments added. `ExpectedScreen` is replaced. `Visits.csv`'s timeline column records whether What's coming was opened. | S5.3's own tests and run: a 5-hour delay is seen as a length on the first strip; an overdue report is marked. |
+| **S4.16** | What's coming (`Interface.md` 7), which takes in S5.3: `CommonLogic::Timeline` and `GameApp::TimelineStrip`, on main since S5.3 (ADR-018), placed on this screen only, with the change-by and decide-by moments added. `ExpectedScreen` is replaced. `Visits.csv`'s timeline column records whether What's coming was opened. | S5.3's own tests and run: a 5-hour delay is seen as a length on the first strip; an overdue report is marked. |
 | **S4.17** | The map follows the selection, has a legend, places labels clear of marks, has a short caption with details on tap, and compact controls (`Interface.md` 8). Amends S5.1 and S5.2, which stand. | Tests: choosing a card chooses its contact; at the owner's framing no label overlaps a mark. **Run:** S5.1's and S5.2's runs again. |
 | **S4.18** | The drill (`Interface.md` 11): a run of its own in the client, the nine steps, the coach marks, the drill band, and its entry at the first launch and in "⋯". **ADR** (next number): the drill's run, and why it never touches the real run. | A test plays the nine steps headless with scripted taps and passes every check; the real run's `Run.sav` and logs are byte for byte the same before and after. **Run:** the drill by touch on the tablet. |
 | **S4.19** | S4.8's device run, moved, on the redesigned screens; then the first-time test of `Interface.md` 17. | **Run:** on the one-raid scenario, the whole loop is played by touch and by mouse, an operation included; the Farpoint example reads under "Compare outcomes" as the test says it should; a change for the Pale shows "in force there 12:05, confirmed here 17:05". The first-time test's answers are in `Design/Playtests/FirstTime1-Log.md`. |
@@ -348,7 +348,28 @@ The owner chose to start this stage before gate G1 (5 December 2026): the map dr
 |---|---|---|
 | **S5.1** | `MapScreen` on the three fixed framings: bodies, the seat, own ships along their plans, and tracks drawn in their four states (3.5). Map marks have a 9 mm target and a chooser where two overlap. | **Run:** a test raider appears late, in proportion to its distance from the seat; it goes from held to on rails to lost, and reads so. |
 | **S5.2** | Free zoom, with pinch and the wheel, from 10⁵ m to 10¹³ m across the screen; a scale bar in AU and in light-time. | **Run:** zooming in from the Pale to Halla is smooth with nothing jittering. |
-| **S5.3** | **Moved into S4.16 (D58):** the strips become part of one "What's coming" screen and leave the foot of the other screens. As first written: `TimelineStrip`: two linear strips, the next 24 hours and the next 14 days, showing arrivals, completions, act-by moments, orders in flight and reports due. | **Run:** a 5-hour delay is seen as a length on the first strip; an overdue report is marked. |
+| **S5.3** | Model and strip built (ADR-018). **Their placement, and the run below, moved into S4.16 (D58):** the strips are drawn on one "What's coming" screen only. As first written: `TimelineStrip`: two linear strips, the next 24 hours and the next 14 days, showing arrivals, completions, act-by moments, orders in flight and reports due. | **Run:** a 5-hour delay is seen as a length on the first strip; an overdue report is marked. |
+
+**S5.3: the owner's answers of 5 December 2026.**
+
+1. **Arrivals** are of two kinds. Own forces arrive by the flight plans the seat last heard of. Contacts are shown only against the settlements an open situation names, at the earliest each can arrive there by the track's rule. A contact is not shown against every settlement.
+2. **Completions** are builds and foundings finishing, and an operation's expected end. A convoy arriving is an arrival. An order's "done" belongs to that order's bar.
+3. **An order in flight** is one bar, from when it was sent to when its result is known, with marks where it lands, is acknowledged and is done. The stretch from sent to lands is the delay, seen as a length. The order leaves the strip once its result is known.
+4. **Act-by moments** are those of the desk's "decide" group only. A situation that is doctrine's is not on the strip.
+5. **The 14-day strip** shows the same five kinds. It is divided into days with 6-hour ticks. Items within a 9 mm target of each other merge into a count, and a tap on the count opens a chooser. This is the same rule as for overlapping map marks (S5.1).
+6. **An overdue report** is pinned at the left edge, which is now, with an overdue mark. It reads "no word since HH:MM", from `OrderRecord::OverdueAt`.
+7. **A known moment** is a filled mark, and **an estimated one** a hollow outline. The shape carries the difference, never colour alone (D49).
+
+**S5.3: decided by the owner on 5 December 2026,** confirming the readings of [ADR-018](ADR/ADR-018-The-Timeline-Strip.md):
+
+- The day strip is divided into hours, with every sixth labelled.
+- Moments merge on both strips. An order's bar is never merged, and each bar is a full-height target.
+- Bars that do not fit in the area given are not drawn. The screen that places the strip gives it the height it needs.
+- A contact is shown against a settlement only for a situation that names both: an unknown contact inbound.
+- An own force's arrival, a contact's earliest arrival and an operation's expected end are estimated. A build's completion and an order's marks are estimated when the order's moments are.
+- **Placement: withdrawn on 5 December 2026.** The owner first placed both strips along the bottom of every seat screen and beside the map, and at the top of the expected list on a phone. That was withdrawn the same day, when the redesign of the seat screens began. The strips move into a merged "What's coming" screen, the expected list with the two strips. Their place comes from the redesign (`Design/Interface.md`, to be written).
+
+**Open under S5.3: convoy arrivals.** They come as a follow-up, once the seat's view hears convoy reports. Until then the strip does not show them.
 
 ---
 
@@ -649,6 +670,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-015 | The run folder, visits and the developer controls | S4.9 |
 | ADR-016 | The seat screens and the one-process run host | S4.8, S4.9 |
 | ADR-017 | The map's view: precision, free zoom, following a group, and the chooser | S5.1, S5.2 |
+| ADR-018 | The timeline strip | S5.3 |
 | ADR-019 | Restoring a run with a base, and filling the run's logs | S4.9b |
 | next | The interface kit's overlay layer: popovers and coach marks (D58) | S4.12 |
 | next | The drill's run, kept apart from the real run (D58) | S4.18 |
