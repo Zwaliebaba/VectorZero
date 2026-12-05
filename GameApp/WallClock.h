@@ -2,30 +2,82 @@
 
 #include "SimTime.h"
 
-#include <chrono>
+#include <cstdint>
+
+namespace NeuronCore
+{
+class SaveArchive;
+}
 
 namespace GameApp
 {
 
+/// How wall time becomes sim time (MvpPlan 3.2): an anchor, which is a wall time and the sim time
+/// it stands for, and a speed in sim milliseconds per wall millisecond. At 1 : 1 the mapping is
+/// plain subtraction. The developer controls move the anchor to change the speed or to jump ahead;
+/// nothing else does. Wall time is milliseconds since the Unix epoch, as the system clock gives it.
+class ClockAnchor
+{
+public:
+  constexpr ClockAnchor() noexcept = default;
+  ClockAnchor(std::int64_t _wallMilliseconds, CommonLogic::SimTime _sim, std::int64_t _speedFactor) noexcept;
+
+  /// The sim time at _wallMilliseconds. A wall time before the anchor, which a system clock set
+  /// back can give, reads as the anchor's own sim time: sim time never runs backwards past it.
+  [[nodiscard]] CommonLogic::SimTime SimAt(std::int64_t _wallMilliseconds) const noexcept;
+
+  /// From _wallMilliseconds on, sim time runs _speedFactor times as fast as wall time. The sim
+  /// time at that moment is unchanged. A factor below 1 is taken as 1.
+  void SetSpeed(std::int64_t _wallMilliseconds, std::int64_t _speedFactor) noexcept;
+
+  /// Moves sim time forward by _duration at _wallMilliseconds, at the same speed.
+  void JumpAhead(std::int64_t _wallMilliseconds, CommonLogic::SimDuration _duration) noexcept;
+
+  [[nodiscard]] std::int64_t SpeedFactor() const noexcept
+  {
+    return m_speedFactor;
+  }
+
+  /// The anchor is saved with the run (ADR-006). A reader fails on a speed below 1.
+  void Serialize(NeuronCore::SaveArchive& _archive);
+
+private:
+  std::int64_t m_wallMilliseconds = 0;
+  CommonLogic::SimTime m_sim;
+  std::int64_t m_speedFactor = 1;
+};
+
 /// The one place the client reads the clock (AGENTS.md R16: wall time maps to sim time at one
-/// seam). Until the server sends the client its time, sim time on the client is the time since the
-/// client started, at one second a second.
+/// seam). A new clock anchors the start of the run at the moment it is made, at one second a
+/// second, until a saved anchor replaces it.
 class WallClock
 {
 public:
-  WallClock() noexcept
-    : m_start(std::chrono::steady_clock::now())
-  {
-  }
+  WallClock() noexcept;
+
+  /// Milliseconds since the Unix epoch, from the system clock. This is the only read of it.
+  [[nodiscard]] static std::int64_t WallNow() noexcept;
 
   [[nodiscard]] CommonLogic::SimTime Now() const noexcept
   {
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - m_start);
-    return CommonLogic::SimTime::Milliseconds(elapsed.count());
+    return m_anchor.SimAt(WallNow());
+  }
+  [[nodiscard]] CommonLogic::SimTime SimAt(std::int64_t _wallMilliseconds) const noexcept
+  {
+    return m_anchor.SimAt(_wallMilliseconds);
+  }
+
+  [[nodiscard]] ClockAnchor& Anchor() noexcept
+  {
+    return m_anchor;
+  }
+  [[nodiscard]] const ClockAnchor& Anchor() const noexcept
+  {
+    return m_anchor;
   }
 
 private:
-  std::chrono::steady_clock::time_point m_start;
+  ClockAnchor m_anchor;
 };
 
 } // namespace GameApp

@@ -1,0 +1,80 @@
+#include "pch.h"
+
+#include "LaunchOptions.h"
+
+#include <cstddef>
+#include <filesystem>
+#include <format>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+
+namespace GameApp
+{
+
+namespace
+{
+
+constexpr std::wstring_view RUN_ARGUMENT = L"--run";
+constexpr std::wstring_view DEV_ARGUMENT = L"--dev";
+
+[[nodiscard]] LaunchParse Failure(std::wstring _error)
+{
+  LaunchParse parse;
+  parse.error = std::move(_error);
+  return parse;
+}
+
+} // namespace
+
+std::filesystem::path DefaultRunFolder(const std::filesystem::path& _localAppData)
+{
+  return _localAppData / L"VectorZero" / L"Run";
+}
+
+LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const std::filesystem::path& _localAppData)
+{
+  LaunchOptions options;
+  bool runGiven = false;
+  for (std::size_t index = 0; index < _arguments.size(); ++index)
+  {
+    const std::wstring& argument = _arguments[index];
+    if (argument == RUN_ARGUMENT)
+    {
+      if (runGiven)
+      {
+        return Failure(L"--run is given more than once.");
+      }
+      if (index + 1 == _arguments.size() || _arguments[index + 1].empty())
+      {
+        return Failure(L"--run needs the folder of the run after it.");
+      }
+      options.runFolder = _arguments[++index];
+      runGiven = true;
+    }
+    else if (argument == DEV_ARGUMENT)
+    {
+      options.dev = true;
+    }
+    else
+    {
+      return Failure(std::format(L"\"{}\" is not an option. The options are --run <folder> and --dev.", argument));
+    }
+  }
+
+  if (!runGiven)
+  {
+    if (_localAppData.empty())
+    {
+      return Failure(L"LOCALAPPDATA is not set, so there is no run folder. Name one with --run <folder>.");
+    }
+    options.runFolder = DefaultRunFolder(_localAppData);
+  }
+
+  LaunchParse parse;
+  parse.options = std::move(options);
+  return parse;
+}
+
+} // namespace GameApp

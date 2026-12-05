@@ -180,27 +180,40 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Client.h" />
+    <ClInclude Include="DevControls.h" />
+    <ClInclude Include="DevScreen.h" />
     <ClInclude Include="FrameStats.h" />
     <ClInclude Include="Framing.h" />
     <ClInclude Include="FramingScreen.h" />
     <ClInclude Include="InputScreen.h" />
+    <ClInclude Include="LaunchOptions.h" />
     <ClInclude Include="ListScreen.h" />
     <ClInclude Include="MapLabels.h" />
+    <ClInclude Include="RunMarks.h" />
     <ClInclude Include="TestCardScreen.h" />
     <ClInclude Include="TextScreen.h" />
+    <ClInclude Include="VisitQuestionsScreen.h" />
+    <ClInclude Include="VisitTracker.h" />
     <ClInclude Include="WallClock.h" />
     <ClInclude Include="Workbench.h" />
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Client.cpp" />
+    <ClCompile Include="DevControls.cpp" />
+    <ClCompile Include="DevScreen.cpp" />
     <ClCompile Include="Framing.cpp" />
     <ClCompile Include="FramingScreen.cpp" />
     <ClCompile Include="InputScreen.cpp" />
+    <ClCompile Include="LaunchOptions.cpp" />
     <ClCompile Include="ListScreen.cpp" />
     <ClCompile Include="MapLabels.cpp" />
+    <ClCompile Include="RunMarks.cpp" />
     <ClCompile Include="TestCardScreen.cpp" />
     <ClCompile Include="TextScreen.cpp" />
+    <ClCompile Include="VisitQuestionsScreen.cpp" />
+    <ClCompile Include="VisitTracker.cpp" />
+    <ClCompile Include="WallClock.cpp" />
     <ClCompile Include="Workbench.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>

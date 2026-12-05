@@ -312,6 +312,13 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
     // The swap chain covers the whole client area; erasing it first would only flicker.
     return 1;
 
+  case WM_SETFOCUS:
+  case WM_KILLFOCUS:
+    // The owner reads the change on its next pass through the loop; a redraw makes sure there is one.
+    m_focused = (_message == WM_SETFOCUS);
+    m_redrawRequested = true;
+    break;
+
   case WM_SIZE:
     m_minimized = (_wParam == SIZE_MINIMIZED);
     OnClientResized();

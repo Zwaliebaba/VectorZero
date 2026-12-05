@@ -163,4 +163,13 @@ inline constexpr std::int64_t TRADER_MATERIALS_PER_PROPELLANT = 4;
 inline constexpr std::int64_t SUMMARY_DELAY_SECONDS = 3'600;
 inline constexpr std::int64_t SUMMARY_INTERVAL_HOURS = 24;
 
+// ── Visits (MvpPlan 3.8, section 15) ──────────────────────────────────────────────────────────
+
+/// A visit begins when the window gains focus after at least this long away, and one that loses
+/// focus comes back as the same visit if it gains it again sooner.
+inline constexpr std::int64_t VISIT_AWAY_MINUTES = 5;
+
+/// A visit ends when the window has had no input for this long.
+inline constexpr std::int64_t VISIT_IDLE_MINUTES = 5;
+
 } // namespace CommonLogic
