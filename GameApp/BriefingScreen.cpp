@@ -390,6 +390,7 @@ BriefingResult BriefingScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   {
     if (m_cardShown && open != nullptr)
     {
+      result.shown = *open;
       ShowCard(_ui, _area, *open, _feed, _orders, true, result);
       if (_ui.EscapePressed())
       {
@@ -434,6 +435,7 @@ BriefingResult BriefingScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   }
   if (open != nullptr)
   {
+    result.shown = *open;
     ShowCard(_ui, panes[1], *open, _feed, _orders, false, result);
     if (_ui.EscapePressed())
     {

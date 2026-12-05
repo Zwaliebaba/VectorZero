@@ -360,14 +360,17 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
   case BRIEFING_TAB:
   {
     const BriefingResult briefing = m_briefing.Show(_ui, _content, _feed, _orders);
-    // The map follows the card chosen (Interface.md 8.1).
-    if (briefing.chosen.has_value() && _feed.Ready())
+    // The map follows the card shown (Interface.md 8.1): when it changes, however it came to be shown,
+    // and when it is tapped again. The first card, shown beside the list with nothing tapped, counts.
+    const std::optional<CommonLogic::BriefingCard> followed = briefing.chosen.has_value() ? briefing.chosen : briefing.shown;
+    if (followed.has_value() && _feed.Ready())
     {
-      if (const std::optional<MapSubject> subject = SubjectOfCard(*briefing.chosen, *_feed.view, *_feed.brief, *_feed.system);
-          subject.has_value())
+      const std::optional<MapSubject> subject = SubjectOfCard(*followed, *_feed.view, *_feed.brief, *_feed.system);
+      if (subject.has_value() && (briefing.chosen.has_value() || subject != m_mapFollows))
       {
         m_map.Choose(*subject);
       }
+      m_mapFollows = subject;
     }
     _result.entriesShown += briefing.cardOpened ? 1u : 0u;
     _result.actionsTaken += briefing.ordersSent;

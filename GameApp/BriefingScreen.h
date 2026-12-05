@@ -27,7 +27,11 @@ struct BriefingResult
   bool openRegions = false; // "Look at your regions", "Change standing orders"
   bool openGlossary = false;
   bool showOnMap = false;
-  std::optional<CommonLogic::BriefingCard> chosen; // the card opened in this frame, which the map follows
+  std::optional<CommonLogic::BriefingCard> chosen; // the card opened in this frame
+  /// The card shown open in this frame, however it came to be: tapped, asked for by another screen,
+  /// or the first card, shown beside the list when nothing is opened (Interface.md 5.12). The map
+  /// follows it (8.1).
+  std::optional<CommonLogic::BriefingCard> shown;
 
   // What the first-encounter hints of Interface.md 10.2 wait for, and where to point.
   std::optional<NeuronClient::Rect> chipShown;     // a light-age chip was drawn

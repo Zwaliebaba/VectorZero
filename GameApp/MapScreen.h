@@ -102,6 +102,7 @@ private:
   std::vector<MapMark> m_choices; // the chooser is open while this holds anything
   std::optional<MapMark> m_selected;
   std::optional<MapSubject> m_pendingChoice;
+  bool m_placed = false; // the first frame, which frames your own region, has been drawn
   std::vector<NeuronClient::Rect> m_placedLabels;
   std::vector<NeuronClient::Rect> m_markVisuals;
   NeuronClient::Point m_chooserAnchor; // where the touch that opened the chooser was

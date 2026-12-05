@@ -9,6 +9,7 @@
 #include "DevControls.h"
 #include "DevScreen.h"
 #include "DrawList.h"
+#include "MapScreen.h"
 #include "Glossary.h"
 #include "Hints.h"
 #include "Ids.h"
@@ -584,6 +585,52 @@ public:
       AssertShows(harness, L"Unknown ships heading for Vesper");
       AssertShows(harness, L"Yours to change");
     }
+  }
+
+  // Interface.md 8.1, RedesignReview1 item 7: the map follows the card shown. At the owner's moment the
+  // Vesper raid card is shown beside the list on the desktop with nothing tapped, and the map beside
+  // it chooses contact 8 and frames it; on a tablet the card is tapped open, and the map, when it is
+  // shown, has done the same.
+  TEST_METHOD(TheMapFollowsTheVesperRaidCard)
+  {
+    const MomentBench bench;
+    const auto choseContact8 = [](const Harness& _harness)
+    {
+      const std::optional<GameApp::MapMark> chosen = _harness.Screens().Map().Selected();
+      return chosen.has_value() && chosen->kind == GameApp::MapMarkKind::Track && chosen->index == CONTACT_8.index;
+    };
+
+    Harness desktop(DESKTOP);
+    static_cast<void>(desktop.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(desktop.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(desktop, L"Unknown ships heading for Vesper");
+    Assert::IsTrue(choseContact8(desktop), L"the desktop's map did not choose contact 8");
+    // Framed: Home and Vesper, the narrowest framing that holds it, and not Home's.
+    Assert::IsTrue(desktop.Screens().Map().Framed() == GameApp::FramingKind::TwoRegions);
+    AssertShows(desktop, L"Contact 8");
+
+    Harness tablet(TABLET);
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders(), {tablet.TapLine(L"Unknown ships heading for Vesper")}));
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders(), {tablet.Tap(L"Map")}));
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(tablet.Screens().MapShown());
+    Assert::IsTrue(choseContact8(tablet), L"the tablet's map did not choose contact 8");
+    Assert::IsTrue(tablet.Screens().Map().Framed() == GameApp::FramingKind::TwoRegions);
+  }
+
+  // With nothing chosen, the map opens on your own region: at Vesper Cut, Home and Vesper, not Home.
+  TEST_METHOD(WithNothingChosenTheMapShowsYourRegion)
+  {
+    const MomentBench bench;
+    GameApp::MapScreen map;
+    NeuronClient::Ui ui(FakeMeasure);
+    NeuronClient::DrawList draw;
+    ui.Begin({DESKTOP, {10.0, true}, {}}, draw);
+    static_cast<void>(map.Show(ui, ui.Bounds(), bench.Feed()));
+    ui.End();
+    Assert::IsFalse(map.Selected().has_value());
+    Assert::IsTrue(map.Framed() == GameApp::FramingKind::TwoRegions);
   }
 
   // On a phone the owner's-moment card is no taller than one and a half screens (Interface.md 5.4),
