@@ -261,151 +261,248 @@ Its table's force for Pale Harbor is 3 since 5 December. It makes 19 runs and ta
 
 **The question.** G1: across a thousand generated fortnights, no response is the best answer in under 10% or over 70% of its situation's occurrences. A response best less often is dominated; one best more often makes the choice a formality.
 
+**Two runs.** Each table gives two figures:
+- **Before** is the run on the rules as they stood before the owner's decisions of 5 December. The tree was stage 4 with the raid generator merged in, at the default to an unknown contact of stand to and a cover the guard could make with its dug-in point.
+- **After** is the run on main at 937b418: the conditional default (shadow if a shadow can go and the guard, counted without its dug-in point, would refuse the contact at the accepted odds; otherwise stand to), a cover only where the guard without its dug-in point strictly outnumbers the contact as counted, a lost track no longer inbound, the governor's act-by reported to the seat (5b0ca45), and D60's near summaries.
+
+The after run's counterfactuals were run on stage 4's checks at 9258dc0 merged with main. The later changes were checked to change no figure the counterfactuals read:
+- every occurrence's act-by, applied answer, end and policy figure is the same row for row in all thousand fortnights at every scale, on 9258dc0, on 5b0ca45 and on b03a38b;
+- every counterfactual of the first 20 fortnights, 939 occurrences, is the same on 5b0ca45 and b03a38b;
+- the policy of the first 8 fortnights is the same at 937b418.
+
+Only what the desk offers moved, and that reads only in the second check.
+
 **The fortnights.** Section 12's desk, with its convoys sailing (`AddConvoys`), and the raid plan `GenerateRaidPlan` draws from the seed (ADR-014): seeds 20261205 to 20262204, the run's dice on stream 100, the delay at scale 100. An occurrence is a situation that one of the player's three governors raises in the first 14 days.
 
 **The policy.** No order is sent, and every region keeps the doctrine and accepted odds the desk starts with: the governor's defaults and one and a half to one. That run is the one the occurrences are read from.
 
-**What is counted.** What is lost for good, by D57, exactly as `SweepTests` and ADR-011 count it: 20 materials a point of strength, 3 a unit of propellant, materials at face value, less the use that rationing saved. It is read ten days after the occurrence opened, as the sweep reads a raid ten days after it arrives, so that a sack, a clock of up to 72 hours and 7 days without output, is counted in full.
+**What is counted.** What is lost for good, by D57, exactly as `SweepTests` and ADR-011 count it:
+- 20 materials a point of strength;
+- 3 materials a unit of propellant;
+- materials at face value;
+- less the use that rationing saved.
+
+It is read ten days after the occurrence opened, as the sweep reads a raid ten days after it arrives. That way a sack is counted in full: a siege clock of up to 72 hours, then 7 days without output.
 
 **The counterfactual.** Each response is tried from where its situation opened, the way the sweep tries it: as the region's standing answer.
-- The state is taken at the last step of the ledger before the situation opened; the ledger is read every 10 minutes, on one grid from the start, in every run and branch.
-- The region's standing answer to the situation becomes the response tried. Once the situation has been answered, or has ended, it goes back to what it was, and the run goes on under the policy to the horizon.
-- The response the policy applied is not branched: its branch is the policy's run. That was checked by branching it anyway on two fortnights: all 72 branches gave the policy's figure to the tenth, and `FortnightCheckTests` holds it.
+- The state is taken at the last step of the ledger before the situation opened. The ledger is read every 10 minutes, on one grid from the start, in every run and branch.
+- The region's standing answer to the situation becomes the response tried. Once the situation has been answered, or has ended, the standing answer goes back to what it was, and the run goes on under the policy to the horizon.
+- The response the policy applied is not branched: its branch is the policy's run. Before, branching it anyway on two fortnights gave the policy's figure in all 72 branches.
+  - After, the inbound default depends on the contact, so standing the applied answer for the region can answer another contact differently from the default. `FortnightCheckTests` holds that the branch is the policy's run wherever it spills onto nothing, and that it does spill in the case it pins: standing Vesper Cut's stand-to also stands to at Vesper Works, which doctrine would have shadowed.
 - A response whose own condition did not hold when the governor applied it gives way to the default (section 13). It was **not on offer**, and is no candidate.
-- A response that was standing when the situation ended, or reached the horizon unanswered, did nothing to it; its figure is that branch's, and it stays a candidate.
+- A response that was standing when the situation ended, or reached the horizon unanswered, did nothing to it. Its figure is that branch's, and it stays a candidate.
 - An occurrence is **answered** when some response was applied to it. The shares below are of answered occurrences: in the others nothing was done, and every response ties.
 
-**Best.** ADR-011's rule: on offer, and holding no more than a material less than the response that held most. The owner asked for Hold to be counted two more ways, so every response is:
-- **best**, ties within a material counting for each;
-- **best, exact ties**, a tie counting only when the figures are equal;
-- **best alone**, more than a material ahead of every other response on offer.
+**Best.** ADR-011's rule: on offer, and holding no more than a material less than the response that held most. G1 is read two ways, ties counting both ways:
+- **best**, ties within a material counting for each response in the tie;
+- **best alone**, more than a material ahead of every other response on offer, so that a tie counts for none.
 
-An occurrence is **decisive** when the responses on offer are more than a material apart.
+The tables also give **best, exact ties**, where a tie counts only when the figures are equal. An occurrence is **decisive** when the responses on offer are more than a material apart.
 
-**The occurrences.** 54,735 in the thousand fortnights. Five branches did not raise their situation again, and those responses are left out of their occurrences. In 6,326 occurrences (11.6%) a response, while it stood, also answered another situation of the same kind in the region that the policy answered otherwise: nearly always the same contact threatening two settlements of one group. There the branch measures the standing answer, not that occurrence alone.
+**The occurrences.** Before, 54,735; after, 48,393. Five branches in each run did not raise their situation again, and those responses are left out of their occurrences.
 
-| Situation | Occurrences | Answered | Two or more on offer | Decisive |
+In 6,326 occurrences before (11.6%) and 5,772 after (11.9%), a response tried did more than its own occurrence: while it stood, it also answered another situation of the same kind in the region that the policy answered otherwise. Nearly always that is the same contact threatening two settlements of one group. There the branch measures the standing answer, not that occurrence alone.
+
+| Situation | Occurrences, before | after | Answered, before | after | Two or more on offer, before | after | Decisive, before | after |
+|---|---|---|---|---|---|---|---|---|
+| 1. Unknown contact inbound | 35,724 | 29,842 | 28,932 | 24,123 | 8,686 | 8,400 | 5,299 | 5,379 |
+| 2. Settlement under assault | 4,914 | 4,948 | 4,914 | 4,948 | 4,914 | 4,948 | 4,852 | 4,885 |
+| 3. A settlement is threatened | 9,414 | 8,924 | 9,414 | 8,924 | 8,862 | 8,412 | 2,514 | 2,551 |
+| 4. Convoy threatened | 4,091 | 4,089 | 2,446 | 2,460 | 2,446 | 2,460 | 801 | 814 |
+| 5. Supply running low | 592 | 590 | 549 | 549 | 549 | 549 | 549 | 549 |
+
+A lost track is no longer inbound, so 5,882 fewer contacts are raised inbound, and there are 490 fewer threats to a settlement, which a contact raises.
+
+**Results.** Shares of answered occurrences, except the last two pairs of columns, which are of decisive ones.
+
+| Situation | Response | On offer, before | after | **Best**, before | after | Exact ties, before | after | **Best alone**, before | after | Best of decisive, before | after | Alone of decisive, before | after |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1. Inbound | *Stand to* | 100.0% | 100.0% | **85.8%** | **83.3%** | 80.1% | 78.1% | **1.9%** | **4.3%** | 22.4% | 25.3% | 10.3% | 19.1% |
+| | Shadow | 29.8% | 34.7% | 24.8% | 28.5% | 24.6% | 28.3% | 11.8% | 15.3% | 71.9% | 72.2% | 64.2% | 68.6% |
+| | Cover the approach | 16.4% | 10.9% | 10.7% | **6.9%** | 8.4% | 5.4% | **1.1%** | **0.6%** | 25.2% | 12.2% | 6.0% | 2.6% |
+| 2. Assault | *Hold* | 100.0% | 100.0% | 12.9% | 12.8% | 11.0% | 10.8% | **0.8%** | **0.9%** | 11.8% | 11.7% | 0.8% | 0.9% |
+| | Evacuate and scuttle | 100.0% | 100.0% | 20.7% | 20.7% | 18.9% | 19.1% | **8.4%** | **8.6%** | 19.7% | 19.7% | 8.5% | 8.7% |
+| | Buy them off | 98.9% | 98.9% | **79.9%** | **80.0%** | 79.4% | 79.4% | **78.4%** | **78.3%** | 79.7% | 79.8% | 79.4% | 79.3% |
+| 3. Threatened | *Relieve when the clock starts* | 91.5% | 90.8% | **79.7%** | **78.4%** | 78.7% | 77.0% | **3.6%** | **3.8%** | 53.3% | 53.7% | 13.5% | 13.4% |
+| | Relieve at once | 61.5% | 62.6% | 48.8% | 48.7% | 48.4% | 48.1% | **6.2%** | **6.4%** | 39.3% | 38.5% | 23.2% | 22.5% |
+| | Stay | 100.0% | 100.0% | **86.9%** | **86.2%** | 86.2% | 85.3% | **5.3%** | **5.7%** | 50.8% | 51.7% | 19.8% | 20.1% |
+| 4. Convoy | *Press on* | 100.0% | 100.0% | **82.1%** | **81.9%** | 80.3% | 79.9% | **9.3%** | **9.1%** | 45.4% | 45.2% | 28.5% | 27.6% |
+| | Stand off | 100.0% | 100.0% | **76.2%** | **75.9%** | 72.0% | 71.7% | **3.6%** | **3.5%** | 27.2% | 27.0% | 11.0% | 10.4% |
+| | Turn back | 29.3% | 29.7% | 22.6% | 23.1% | 21.3% | 21.8% | 13.9% | 14.3% | 45.3% | 46.3% | 42.6% | 43.4% |
+| 5. Supply | *Ration* | 100.0% | 100.0% | 47.4% | 47.0% | 47.2% | 46.8% | 46.6% | 46.4% | 47.4% | 47.0% | 46.6% | 46.4% |
+| | Emergency run | 100.0% | 100.0% | **0.5%** | **0.7%** | 0.5% | 0.5% | **0.5%** | **0.4%** | 0.5% | 0.7% | 0.5% | 0.4% |
+| | Buy | 70.7% | 70.3% | 52.8% | 53.2% | 52.3% | 52.6% | 52.1% | 52.3% | 52.8% | 53.2% | 52.1% | 52.3% |
+
+The default is in italics. In the best and best-alone columns, a share outside 10% to 70% is in bold. After the change, the default to an unknown contact is stand to or shadow, by the contact.
+
+**G1's criterion fails, before and after, read either way.**
+- **Ties counting for each:** seven responses are outside the band before, and eight after. Cover the approach falls from 10.7% to 6.9%. The others are unchanged within two and a half points:
+  - Stand to, Relieve when the clock starts, Stay, Press on and Stand off are over 70%;
+  - Buy them off is over 70%;
+  - Emergency run is under 10%.
+- **Ties counting for none:** only Shadow, Turn back, Ration and Buy are inside the band, before and after. Buy them off is over 70%; every other response is under 10%.
+
+**What changed, and why.**
+- **Cover the approach is on offer half as often where it matters.** It is on offer in 10.9% of answered inbound contacts after, against 16.4% before. It is best in 12.2% of decisive ones, against 25.2%.
+  - A cover is now made only where the guard without its dug-in point strictly outnumbers the contact as counted. Elsewhere it gives way to the default and is not on offer.
+  - Where it is still made, it is best alone in 0.6% of answered contacts, so the rule that keeps a cover from trading the works for a losing field leaves it almost nowhere to win.
+- **Stand to and Shadow are told apart.** Stand to is best alone in 4.3% after, against 1.9%, and in 19.1% of decisive contacts, against 10.3%. Shadow is best alone in 15.3%, against 11.8%.
+  - Before, standing to was the default, so its branch and the policy were the same run wherever the contact was refused.
+  - Now the default shadows where the guard would refuse, so a stand-to is measured against a shadow, and is best alone where the guard dug in would still have won, as ADR-011's sweep found.
+- **Fewer contacts.** 5,882 fewer contacts are inbound because a lost track no longer is. The shares hardly move, so the contacts dropped were ones where every response tied.
+- **Situations 2 to 5 do not move.** Their shares change by under one and a half points.
+
+**Buy them off dominates assaults, before and after.**
+- It is best in 80.0% and best alone in 78.3%.
+- Against Hold it held a median of 68 materials more, and more than a material more in 4,012 of 4,895 assaults where both were measured.
+
+**Emergency run is dominated, before and after.** It is best in 0.7% of supply alarms after, 4 of 549.
+- Every generated fortnight sails section 12's convoys, and every alarm was Home's, a store with a convoy due, which is where the sweep found Ration best.
+- The state where the sweep found the run best, no convoy due, is not one the generator makes.
+
+**Hold.** Counted the ways the owner asked, of answered assaults:
+
+| Hold | Before, of 4,914 | Share | After, of 4,948 | Share |
 |---|---|---|---|---|
-| 1. Unknown contact inbound | 35,724 | 28,932 | 8,686 | 5,299 |
-| 2. Settlement under assault | 4,914 | 4,914 | 4,914 | 4,852 |
-| 3. A settlement is threatened | 9,414 | 9,414 | 8,862 | 2,514 |
-| 4. Convoy threatened | 4,091 | 2,446 | 2,446 | 801 |
-| 5. Supply running low | 592 | 549 | 549 | 549 |
+| Best, ties within a material counting for each | 636 | 12.9% | 634 | 12.8% |
+| Best, exact ties counting for each | 539 | 11.0% | 535 | 10.8% |
+| Ahead of every other response on offer, by any amount | 92 | 1.9% | 84 | 1.7% |
+| Ahead of every other response on offer, by more than a material | 39 | 0.8% | 43 | 0.9% |
 
-**Results.** Shares of answered occurrences, except the last two columns, which are of decisive ones.
+Hold clears the 10% floor only by counting ties: as a strict best answer it is all but dominated.
 
-| Situation | Response | On offer | Best | Best, exact ties | Best alone | Best, of decisive | Alone, of decisive |
-|---|---|---|---|---|---|---|---|
-| 1. Unknown contact inbound | *Stand to* | 100.0% | **85.8%** | 80.1% | 1.9% | 22.4% | 10.3% |
-| | Shadow | 29.8% | 24.8% | 24.6% | 11.8% | **71.9%** | 64.2% |
-| | Cover the approach | 16.4% | 10.7% | 8.4% | 1.1% | 25.2% | 6.0% |
-| 2. Settlement under assault | *Hold* | 100.0% | 12.9% | 11.0% | 0.8% | 11.8% | 0.8% |
-| | Evacuate and scuttle | 100.0% | 20.7% | 18.9% | 8.4% | 19.7% | 8.5% |
-| | Buy them off | 98.9% | **79.9%** | 79.4% | 78.4% | **79.7%** | 79.4% |
-| 3. A settlement is threatened | *Relieve when the clock starts* | 91.5% | **79.7%** | 78.7% | 3.6% | 53.3% | 13.5% |
-| | Relieve at once | 61.5% | 48.8% | 48.4% | 6.2% | 39.3% | 23.2% |
-| | Stay | 100.0% | **86.9%** | 86.2% | 5.3% | 50.8% | 19.8% |
-| 4. Convoy threatened | *Press on* | 100.0% | **82.1%** | 80.3% | 9.3% | 45.4% | 28.5% |
-| | Stand off | 100.0% | **76.2%** | 72.0% | 3.6% | 27.2% | 11.0% |
-| | Turn back | 29.3% | 22.6% | 21.3% | 13.9% | 45.3% | 42.6% |
-| 5. Supply running low | *Ration* | 100.0% | 47.4% | 47.2% | 46.6% | 47.4% | 46.6% |
-| | Emergency run | 100.0% | **0.5%** | 0.5% | 0.5% | 0.5% | 0.5% |
-| | Buy | 70.7% | 52.8% | 52.3% | 52.1% | 52.8% | 52.1% |
+The 43 assaults after where it wins by more than a material are at Vesper Works 12, Vesper Cut 10, Tuve 6, Brask 5, Pale Harbor 5, Halla 3 and Farpoint 2. The largest margins, in materials over the next best, are:
+- Tuve on seed 20262154 (162);
+- Tuve on 20261547 (73);
+- Tuve on 20261343 (67);
+- Vesper Works on 20262144 (47);
+- Pale Harbor on 20261679, its second assault (36).
 
-The default is in italics; a share outside 10% to 70% is in bold.
+**Why Hold wins big where it does.** Six of the largest were traced, branch by branch, with the empire's strength, stores, the settlement's siege and its convoys read every few hours. Two causes account for all six.
+- **A second raid inside the siege clock.**
+  - At Tuve on 20262154, a raider of 9 arrives 71 hours into the 72-hour siege of a raider of 12.
+  - Under Hold it joins the siege, and the one sack serves both. Tuve's guard of 6 is not fought, and holds off a third raider of 4 later.
+  - After a buy-off or a scuttle the first siege is over, so the raider of 9 starts its own. It fights the guard, takes 4 of its 6 points, and sacks Tuve. The third raider then finishes the guard.
+  - The same happens at Pale Harbor on 20261679 (a raider of 8 arriving as the siege of a raider of 12 ends) and at Farpoint on 20261997.
+  - The generator does place a second raid on a settlement within 72 hours of the first, and Hold is then the answer that absorbs it. That is the rules working, not the measurement.
+- **Cargo in flight at the horizon.** D57's ledger counts what the stores hold, not what a convoy carries. A convoy that sails before the horizon has 30 units of propellant aboard and reads as 90 materials lost, though it will deliver them. At Tuve on 20261547 and 20261343, and at Vesper Works on 20262144, Vesper Works' convoy to Halla is in flight at the horizon in the scuttle and buy-off branches. In Hold's branch it has not sailed, or was raided in port, and its cargo is still in the store. Hold's margin there, 47 to 73 materials, is mostly that convoy. This is an artifact of the measurement, and it can fall on any response. How often it decides a best answer is not counted here.
 
-**G1's criterion fails.** On ADR-011's rule over answered occurrences, seven responses are outside the band:
-- **Emergency run is dominated:** best in 0.5% of supply alarms, 3 of 549. Every generated fortnight sails section 12's convoys, and every alarm was Home's, a store with a convoy due, which is where the sweep found Ration best. The state where the sweep found the run best, no convoy due, is not one the generator makes.
-- **Buy them off dominates assaults:** best in 79.9%, and best alone in 78.4%. Against Hold it held a median of 69 materials more, and more than a material more in 3,977 of 4,861 assaults where both were measured.
-- **Five defaults are best in over 70%** (Stand to, Relieve when the clock starts, Stay, Press on, Stand off), and in every case it is ties: where the responses come out the same, all are best. Over decisive occurrences none of them is over 70%, and Stand off falls to 27.2%.
-- **Shadow** is the one other response over 70%, and only over decisive occurrences: it is best in 71.9% of the inbound contacts where the answer matters.
-
-**Hold.** Counted the three ways the owner asked:
-
-| Hold, of 4,914 answered assaults | Count | Share |
-|---|---|---|
-| Best, ties within a material counting for each | 636 | 12.9% |
-| Best, exact ties counting for each | 539 | 11.0% |
-| Ahead of every other response on offer, by any amount | 92 | 1.9% |
-| Ahead of every other response on offer, by more than a material | 39 | 0.8% |
-
-Hold clears the 10% floor only by counting ties: as a strict best answer it is all but dominated. The 39 assaults where it wins by more than a material are at Vesper Cut 9, Vesper Works 9, Tuve 6, Pale Harbor 6, Halla 4, Brask 3 and Farpoint 2. In all but Halla's four, the siege in the policy's run ran its full clock, 24 or 72 hours, so Hold won where the sack it allowed cost less than either a scuttle or a buy-off. The largest margins, in materials over the next best, are at Tuve on seed 20262154 (161), Tuve on 20261547 (73), Farpoint on 20261997 (64), Tuve on 20261343 (51) and Pale Harbor on 20261679 (39), and five of the next ten are at Pale Harbor. Why buying them off lost so much more than its price there is not traced here.
-
-**Where each response is best alone**, by settlement, or by region for situations 4 and 5:
-- Stand to: Halla 175, Vesper Works 166, Brask 84, Pale Harbor 70, Vesper Cut 37, Tuve 8, Farpoint 6.
-- Shadow: Vesper Works 1,002, Halla 902, Pale Harbor 675, Vesper Cut 511, Farpoint 167, Brask 80, Tuve 66.
-- Cover the approach: Vesper Works 124, Pale Harbor 84, Brask 42, Halla 41, Vesper Cut 14, Farpoint 11, Tuve 1.
-- Evacuate and scuttle: Vesper Works 173, Halla 108, Vesper Cut 53, Pale Harbor 53, Farpoint 22, Tuve 2, Brask 1.
-- Buy them off: Vesper Works 975, Vesper Cut 841, Brask 461, Farpoint 443, Halla 435, Tuve 367, Pale Harbor 331.
-- Relieve when the clock starts: Tuve 229, Brask 87, Vesper Cut 24. Relieve at once: Brask 246, Vesper Cut 205, Farpoint 111, Tuve 22. Stay: Tuve 211, Brask 130, Farpoint 85, Vesper Cut 72.
-- Convoys, all at Home: Press on 228, Stand off 88, Turn back 341. Supply, all at Home: Ration 256, Buy 286, Emergency run 3.
+**Where each response is best alone**, after, by settlement, or by region for situations 4 and 5:
+- Stand to: Vesper Works 356, Halla 340, Pale Harbor 138, Brask 80, Vesper Cut 74, Tuve 31, Farpoint 9.
+- Shadow: Vesper Works 1,179, Halla 970, Pale Harbor 691, Vesper Cut 484, Farpoint 156, Brask 142, Tuve 67.
+- Cover the approach: Vesper Works 49, Pale Harbor 42, Halla 21, Brask 16, Vesper Cut 10, Farpoint 3, Tuve 1.
+- Evacuate and scuttle: Vesper Works 177, Halla 112, Pale Harbor 57, Vesper Cut 52, Farpoint 22, Tuve 2, Brask 2.
+- Buy them off: Vesper Works 994, Vesper Cut 840, Brask 461, Farpoint 443, Halla 441, Tuve 362, Pale Harbor 335.
+- Relieve when the clock starts: Tuve 230, Brask 87, Vesper Cut 26.
+- Relieve at once: Brask 236, Vesper Cut 208, Farpoint 113, Tuve 18.
+- Stay: Tuve 221, Brask 134, Farpoint 80, Vesper Cut 77.
+- Convoys, all at Home: Press on 225, Stand off 85, Turn back 353.
+- Supply, all at Home: Ration 255, Buy 287, Emergency run 2.
 
 **What it does not measure.**
 - **Each occurrence alone.** A response is tried once, and later situations are answered by the policy. A region that buys raiders off twice pays 20 and then 40, but in a branch the policy never buys again, so the doubling is never charged. Buy them off's share is the share of a first payment.
 - **Standing answers, not orders.** A response stands from the ledger step before the situation opened, as the sweep stands it, so its act-by is the one doctrine would give it.
+- **Cargo aboard a convoy.** Propellant in flight at the horizon is counted as lost (above).
 - **Ten days.** What a loss does later, beyond ten days, is not counted (D57's own limit).
 
-**How it was run.** A driver outside the repository runs `RunFortnightCheck` (`Tests/GameLogicTests/FortnightCheck.h`) over the seeds and writes one row per occurrence; a script makes the tables. GCC 13 at -O2 in this repository's cloud container, four processes on four cores shared with other work: the counterfactual arm took 8,363 s, about 33 s a fortnight a process. It is not run in CI.
+**How it was run.**
+- A driver outside the repository runs `RunFortnightCheck` (`Tests/GameLogicTests/FortnightCheck.h`) over the seeds and writes one row per occurrence, and a script makes the tables.
+- It was built with GCC 13 at -O2 in this repository's cloud container and run as four processes on four cores shared with other work. The counterfactual arm took 8,363 s before and 11,476 s after, about 33 to 46 s a fortnight a process: roughly 8 to 13 CPU-hours.
+- **It is not run in CI**, and is not to be: at the factor of about 13 that ADR-011 measured between this build and CI's MSVC Debug, it would take days. It is rerun by hand when doctrine, a value in `Tuning.h`, section 12 or the raid generator changes (ADR-011).
+- **`FortnightCheckTests`** holds its shape in CI instead, on the first eight hours of the fortnight of seed 20261205, each occurrence read twelve hours on. `EachResponseIsTriedFromWhereItsSituationOpened` takes about 0.5 s under GCC at -O1 here, and `TheSameFortnightRaisesTheSameSituationsAtEveryDelayScale` 0.11 s: about 8 s together in CI's Debug build at that factor.
 
 ## Delay scales
 
-**The question.** G1: the decisions that differ between delay scales 100, 500 and 0 are counted; at the Pale, if fewer than one in five differs between 100 and 0, the delay is decoration there, and "layout or thrust" (`GameDesign.md` 3.2) is decided on the scale-500 run.
+**The question.** G1: the decisions that differ between delay scales 100, 500 and 0 are counted. At the Pale, if fewer than one in five differs between 100 and 0, the delay is decoration there, and "layout or thrust" (`GameDesign.md` 3.2) is decided on the scale-500 run.
 
-**The arms.** The same thousand fortnights, run under the same policy at scales 0 and 500. An occurrence is matched across arms by its region, its kind, its subject, its contact, and how many earlier situations of the region had the same subject and contact. The delay moves when a contact is seen, so a few occurrences are raised in one arm only; each counts as a decision that differs.
+**The arms.** The same thousand fortnights, run under the same policy at scales 0 and 500. An occurrence is matched across arms by:
+- its region, its kind, its subject and its contact;
+- how many earlier situations of the region had the same subject and contact.
+
+The delay moves when a contact is seen, so a few occurrences are raised in one arm only; each counts as a decision that differs. Before and after are the runs of the first check. After, the desk is read on b03a38b, with the governor's act-by reported to the seat and D60's near summaries. The policy there is the same as at 9258dc0, row for row; only what the desk offers moved.
 
 **The ruler.** Under doctrine alone the delay changes almost nothing: a governor applies the same default at any scale. What it changes is whether the seat can answer in time. So the fixed policy has a ruler who never leaves the desk, and a fixed book of answers:
-- for each occurrence, the book holds the answer the first check found best at scale 100: the policy's own answer while that is among the best, and otherwise the response that held most;
-- where the ruler can answer, and the book differs from what doctrine does, the decision is the book's; otherwise it is doctrine's, or nothing if the situation ended unanswered;
-- the book is the same in every arm, so a decision differs only because the delay changed who could answer, or what was raised.
+- For each occurrence, the book holds the answer the first check found best at scale 100: the policy's own answer while that is among the best, and otherwise the response that held most.
+- Where the ruler can answer, and the book differs from what doctrine does, the decision is the book's. Otherwise it is doctrine's, or nothing if the situation ended unanswered.
+- The book is the same in every arm, so a decision differs only because the delay changed who could answer, or what was raised.
 
 Two readings of "can answer" are counted:
-- **The desk's:** the seat's desk offered it as a decision at some 10-minute step: an order sent then lands before act-by, and the window is at least `SHORT_WINDOW_HOURS` (MvpPlan 3.11).
+- **The desk's:** the seat's desk offered it as a decision at some 10-minute step. An order sent then lands before act-by, and the window is at least `SHORT_WINDOW_HOURS` (MvpPlan 3.11).
 - **Reach:** at some step the seat had heard of it, unanswered, and an order sent then would land before the governor's own act-by, however short the window.
 
 The ruler's answers are not fed back into the run: each arm is the policy's run, and the decisions are read off it. A decision's consequences therefore do not change the later occurrences.
 
 **Who could answer.** Occurrences in each arm, and how many the ruler could answer:
 
-| Region | Scale | Occurrences | Answered by doctrine | On the desk | Reachable by an order |
-|---|---|---|---|---|---|
-| Home | 100 | 27,762 | 17,645 | 13,298 | 24,327 |
-| | 500 | 27,780 | 17,554 | 12,362 | 18,856 |
-| | 0 | 27,553 | 17,703 | 13,125 | 25,133 |
-| Vesper | 100 | 20,287 | 15,937 | 5,468 | 14,197 |
-| | 500 | 20,494 | 16,197 | 5,650 | 14,332 |
-| | 0 | 20,213 | 15,848 | 5,393 | 14,154 |
-| The Pale | 100 | 6,686 | 5,380 | 1,195 | 3,483 |
-| | 500 | 6,671 | 5,365 | 0 | 1,276 |
-| | 0 | 6,691 | 5,385 | 2,166 | 4,986 |
+| Region | Scale | Occurrences, before | after | Answered by doctrine, before | after | On the desk, before | after | Reachable by an order, before | after |
+|---|---|---|---|---|---|---|---|---|---|
+| Home | 100 | 27,762 | 26,807 | 17,645 | 17,121 | 13,298 | 18,284 | 24,327 | 23,899 |
+| | 500 | 27,780 | 26,793 | 17,554 | 17,012 | 12,362 | 17,998 | 18,856 | 18,841 |
+| | 0 | 27,553 | 26,596 | 17,703 | 17,187 | 13,125 | 18,065 | 25,133 | 24,543 |
+| Vesper | 100 | 20,287 | 16,300 | 15,937 | 12,850 | 5,468 | 8,457 | 14,197 | 12,799 |
+| | 500 | 20,494 | 16,497 | 16,197 | 13,093 | 5,650 | 8,694 | 14,332 | 12,913 |
+| | 0 | 20,213 | 16,221 | 15,848 | 12,705 | 5,393 | 8,376 | 14,154 | 12,757 |
+| The Pale | 100 | 6,686 | 5,286 | 5,380 | 4,204 | 1,195 | 2,698 | 3,483 | 3,490 |
+| | 500 | 6,671 | 5,318 | 5,365 | 4,188 | 0 | 0 | 1,276 | 1,285 |
+| | 0 | 6,691 | 5,276 | 5,385 | 4,206 | 2,166 | 3,164 | 4,986 | 4,683 |
 
-The seat spends the fortnight at Vesper Works, a light-second from Vesper and 20 minutes from Home: there the delay is small at any scale, and the desk's six-hour floor decides more than the light does. Every assault has an hour before doctrine applies, so the desk never offers one, at any scale, though an order could reach most of them. At the Pale, five light-hours away, the desk offers 1,195 occurrences at scale 100, 2,166 with the delay off, and none at 500.
+- **The seat's position.** The seat spends the fortnight at Vesper Works, a light-second from Vesper and 20 minutes from Home. There the delay is small at any scale, and the desk's six-hour floor decides more than the light does.
+- **Assaults.** Every assault has an hour before doctrine applies, so the desk never offers one, at any scale, though an order could reach most of them.
+- **What the act-by fix changed.** It is what moves the desk column after:
+  - With the governor's own act-by reported, a settlement's threat is no longer bounded by the contact's arrival alone, and convoys reach the desk.
+  - The desk offers 9,736 more occurrences at scale 100 and 228 fewer, out of 48,393. The figures at 0 and 500 move by about as much.
+  - At the Pale it offers 2,698 at scale 100 after, against 1,195 before, and still none at 500.
+  - Reach reads the governor's own act-by, which did not move, so the reach columns change only with the occurrences.
 
-**Decisions that differ.** A decision is counted when one arm or the other applied a response; it differs when the two applied different ones, or when only one arm raised it.
+**Decisions that differ.** A decision is counted when one arm or the other applied a response. It differs when the two applied different ones, or when only one arm raised it.
 
-| Region | Arms | Desk: decisions | Desk: differ | Share | Reach: decisions | Reach: differ | Share |
-|---|---|---|---|---|---|---|---|
-| Home | 100 and 0 | 18,117 | 613 | 3.4% | 18,469 | 608 | 3.3% |
-| | 100 and 500 | 18,103 | 877 | 4.8% | 18,456 | 2,116 | 11.5% |
-| | 500 and 0 | 18,271 | 1,158 | 6.3% | 18,626 | 2,396 | 12.9% |
-| Vesper | 100 and 0 | 16,158 | 517 | 3.2% | 16,324 | 510 | 3.1% |
-| | 100 and 500 | 16,486 | 832 | 5.0% | 16,651 | 798 | 4.8% |
-| | 500 and 0 | 16,518 | 971 | 5.9% | 16,686 | 936 | 5.6% |
-| **The Pale** | **100 and 0** | 5,385 | **423** | **7.9%** | 5,489 | **960** | **17.5%** |
-| | 100 and 500 | 5,388 | 489 | 9.1% | 5,491 | 885 | 16.1% |
-| | 500 and 0 | 5,388 | 902 | 16.7% | 5,491 | 1,835 | 33.4% |
-| All | 100 and 0 | 39,660 | 1,553 | 3.9% | 40,282 | 2,078 | 5.2% |
-| | 100 and 500 | 39,977 | 2,198 | 5.5% | 40,598 | 3,799 | 9.4% |
-| | 500 and 0 | 40,177 | 3,031 | 7.5% | 40,803 | 5,167 | 12.7% |
+| Region | Arms | Desk: decisions, before | after | Desk: differ, before | after | **Share, before** | **after** | Reach: decisions, before | after | Reach: differ, before | after | **Share, before** | **after** |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Home | 100 and 0 | 18,117 | 17,939 | 613 | 615 | 3.4% | 3.4% | 18,469 | 17,958 | 608 | 626 | 3.3% | 3.5% |
+| | 100 and 500 | 18,103 | 17,913 | 877 | 817 | 4.8% | 4.6% | 18,456 | 17,932 | 2,116 | 2,122 | 11.5% | 11.8% |
+| | 500 and 0 | 18,271 | 18,101 | 1,158 | 1,114 | 6.3% | 6.2% | 18,626 | 18,122 | 2,396 | 2,425 | 12.9% | 13.4% |
+| Vesper | 100 and 0 | 16,158 | 13,107 | 517 | 422 | 3.2% | 3.2% | 16,324 | 13,163 | 510 | 412 | 3.1% | 3.1% |
+| | 100 and 500 | 16,486 | 13,449 | 832 | 744 | 5.0% | 5.5% | 16,651 | 13,501 | 798 | 715 | 4.8% | 5.3% |
+| | 500 and 0 | 16,518 | 13,493 | 971 | 950 | 5.9% | 7.0% | 16,686 | 13,548 | 936 | 913 | 5.6% | 6.7% |
+| **The Pale** | **100 and 0** | 5,385 | 4,324 | 423 | 80 | **7.9%** | **1.9%** | 5,489 | 4,325 | 960 | 919 | **17.5%** | **21.2%** |
+| | 100 and 500 | 5,388 | 4,350 | 489 | 558 | 9.1% | 12.8% | 5,491 | 4,396 | 885 | 489 | 16.1% | 11.1% |
+| | 500 and 0 | 5,388 | 4,382 | 902 | 581 | 16.7% | 13.3% | 5,491 | 4,383 | 1,835 | 1,349 | 33.4% | 30.8% |
+| All | 100 and 0 | 39,660 | 35,370 | 1,553 | 1,117 | 3.9% | 3.2% | 40,282 | 35,446 | 2,078 | 1,957 | 5.2% | 5.5% |
+| | 100 and 500 | 39,977 | 35,712 | 2,198 | 2,119 | 5.5% | 5.9% | 40,598 | 35,829 | 3,799 | 3,326 | 9.4% | 9.3% |
+| | 500 and 0 | 40,177 | 35,976 | 3,031 | 2,645 | 7.5% | 7.4% | 40,803 | 36,053 | 5,167 | 4,687 | 12.7% | 13.0% |
 
-Of the decisions that differ, those raised in one arm only are, for the desk's ruler: Home 144, 177 and 296; Vesper 106, 360 and 410; the Pale 5, 29 and 24, in the table's order. At the Pale nearly every difference is the ruler's answer against doctrine's.
+Of the decisions that differ, those raised in one arm only, for the desk's ruler after: Home 155, 207 and 329; Vesper 145, 418 and 499; the Pale 15, 100 and 85, in the table's order. At the Pale nearly every difference is the ruler's answer against doctrine's.
 
-**Who decides differs more often than what is decided.** At the Pale, between 100 and 0, the desk's ruler could answer 971 occurrences in one arm and not the other, 18% of its decisions, and the reach ruler 1,481, 27%; but in most of them the book's answer is what doctrine did anyway.
+**What the Pale's differences are.** By situation, after, between scale 100 and 0:
+- **For the desk's ruler, 80 differ:**
+  - 5 of 2,739 inbound contacts;
+  - 75 of 640 threats to a settlement;
+  - none of 945 assaults.
+- **For the reach ruler, 919 differ:**
+  - 34 inbound contacts;
+  - 859 of 945 assaults;
+  - 26 threats.
 
-**G1's reading at the Pale.** Fewer than one decision in five differs between scale 100 and 0: 7.9% for a ruler who answers what the desk offers, 17.5% for one who answers whatever an order can reach. **By G1's rule the delay is decoration at the Pale, and "layout or thrust" is decided on the scale-500 run.** Between 500 and 0 the Pale's decisions differ in 16.7% and 33.4%: at five times the delay, one in three of the decisions a ruler could take with the delay off are taken from it, for a ruler not held to the desk's six-hour floor.
+**Why the desk's figure fell, and what the act-by fix moved.**
+- **Before, almost every difference at the Pale was an inbound contact:** 423 of 3,916, where the desk offered the contact with the delay off and not at scale 100, and the book's shadow overruled doctrine's stand-to.
+- **After, doctrine shadows such a contact itself.** The book and doctrine agree, so the ruler has nothing to change whether or not the desk offers it: 5 of 2,739 differ.
+- **Before the act-by fix,** on the same policy, the desk's ruler differed in 3.6% at the Pale between 100 and 0, in 8.8% between 100 and 500 and in 10.9% between 500 and 0.
+- **With the fix,** threats to a settlement reach the desk at scale 100 that were short windows before. That takes 100 and 0 to 1.9%, and raises 100 and 500 to 12.8% and 500 and 0 to 13.3%.
+- Elsewhere the fix moves no region's share by more than half a point.
+
+**Why the reach ruler's figure rose.** It reads the same as before for all but the assaults.
+- An assault at the Pale has an hour before doctrine holds. An order from Vesper Works, five light-hours away, can meet that hour only with the delay off, and the book buys the raiders off where doctrine holds.
+- 850 of the 934 assaults at the Pale therefore differ between 100 and 0 before, and 859 of 945 after. With fewer inbound contacts after, they are a larger share of fewer decisions.
+
+**G1's reading at the Pale.**
+- **For a ruler who answers what the desk offers, the delay is decoration at the Pale, before and after.** Fewer than one decision in five differs between scale 100 and 0: 7.9% before, 1.9% after. By G1's rule, "layout or thrust" is decided on the scale-500 run. There 12.8% differ between 100 and 500, and 13.3% between 500 and 0.
+- **For a ruler who answers whatever an order can reach, the delay was decoration before (17.5%) and is not after (21.2%).** But it crosses the line only on the assaults the desk never offers. Without them, 60 of 3,380 decisions differ (1.8%).
+
+So the verdict turns on whether the ruler can answer an assault in its hour. The desk says not: it offers no window under six hours.
 
 **What it does not measure.**
-- **A ruler's answers change nothing downstream.** They are read off each arm's policy run, not sent; a decision's consequences do not change the later occurrences, so the counts are of first-order differences.
+- **A ruler's answers change nothing downstream.** They are read off each arm's policy run, not sent. A decision's consequences do not change the later occurrences, so the counts are of first-order differences.
 - **The book is scale 100's.** At scale 0 or 500 the best answer to an occurrence could itself differ; the ruler is fixed so that only the delay varies.
 - **One seat, at Vesper.** The court ship docks at Vesper Works on the first Tuesday and stays. A seat at Halla would see Vesper as Home is seen here.
 
-**How it was run.** The same driver, without counterfactuals: 748 s for both arms, four processes.
+**How it was run.** The same driver, without counterfactuals. Before: 748 s for both arms on four processes. After: 975 s for the arms at 9258dc0, and 1,982 s for all three arms at b03a38b, run alongside the counterfactual arm.
