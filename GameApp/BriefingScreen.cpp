@@ -347,10 +347,24 @@ BriefingResult BriefingScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, co
         m_opened.insert(KeyOf(card));
         m_cardShown = true;
         result.cardOpened = true;
+        result.chosen = card;
         break;
       }
     }
     m_pendingOpen.reset();
+  }
+  if (m_pendingContact.has_value())
+  {
+    const auto card = std::ranges::find_if(briefing.cards, [this](const BriefingCard& _card) { return _card.contact == m_pendingContact; });
+    if (card != briefing.cards.end())
+    {
+      m_open = KeyOf(*card);
+      m_opened.insert(KeyOf(*card));
+      m_cardShown = true;
+      result.cardOpened = true;
+      result.chosen = *card;
+    }
+    m_pendingContact.reset();
   }
 
   // The opened card, wherever it stands now; a card that has gone closes.
@@ -559,6 +573,7 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
            m_open = key;
            m_opened.insert(key);
            _result.cardOpened = true;
+           _result.chosen = card;
          }
          const Rect inside = _rect.Inflated(-padding);
          const Color color = kept ? theme.standing : TagColor(card, text, theme);
@@ -1164,10 +1179,12 @@ void BriefingScreen::ShowComparison(NeuronClient::Ui& _ui, const Rect& _area, co
                                              : std::wstring(L"nothing"));
       if (answer.ownPoints.has_value())
       {
-        rows += std::format(L"\nThe odds now: {}{} against {}", *answer.ownPoints, answer.dugIn ? L" (dug in)" : L"",
-                            inputs.enemyLowPoints.has_value() && inputs.enemyHighPoints.has_value()
-                              ? std::format(L"{} to {}", *inputs.enemyLowPoints, *inputs.enemyHighPoints)
-                              : std::wstring(L"a strength not seen"));
+        std::wstring band = L"a strength not seen";
+        if (inputs.enemyLowPoints.has_value() && inputs.enemyHighPoints.has_value())
+        {
+          band = std::format(L"{} to {}", *inputs.enemyLowPoints, *inputs.enemyHighPoints);
+        }
+        rows += std::format(L"\nThe odds now: {}{} against {}", *answer.ownPoints, answer.dugIn ? L" (dug in)" : L"", band);
         rows += std::format(L", your limit {}", FightLimitPhrase(inputs.limit));
         if (answer.wouldFight.has_value())
         {

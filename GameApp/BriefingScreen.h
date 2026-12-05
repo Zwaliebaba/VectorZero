@@ -27,6 +27,7 @@ struct BriefingResult
   bool openRegions = false; // "Look at your regions", "Change standing orders"
   bool openGlossary = false;
   bool showOnMap = false;
+  std::optional<CommonLogic::BriefingCard> chosen; // the card opened in this frame, which the map follows
 
   // What the first-encounter hints of Interface.md 10.2 wait for, and where to point.
   std::optional<NeuronClient::Rect> chipShown;     // a light-age chip was drawn
@@ -49,6 +50,12 @@ public:
   void OpenSituation(CommonLogic::PlaceId _region, std::uint32_t _situation) noexcept
   {
     m_pendingOpen = std::pair(_region, _situation);
+  }
+
+  /// Opens, on the next frame, the raid card of _contact: "Open its card" on the map.
+  void OpenContact(CommonLogic::ForceId _contact) noexcept
+  {
+    m_pendingContact = _contact;
   }
 
   [[nodiscard]] bool CardOpen() const noexcept
@@ -96,6 +103,7 @@ private:
 
   std::optional<CardKey> m_open;
   std::optional<std::pair<CommonLogic::PlaceId, std::uint32_t>> m_pendingOpen;
+  std::optional<CommonLogic::ForceId> m_pendingContact;
   std::optional<CardKey> m_shown; // the card drawn last, whose answer and folds the state below holds
   bool m_cardShown = false;       // on a phone: the card is shown in place of the list
   bool m_comparing = false;

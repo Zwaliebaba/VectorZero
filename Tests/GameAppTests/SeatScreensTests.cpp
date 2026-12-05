@@ -926,7 +926,7 @@ public:
     const GameApp::SeatScreensResult result = harness.Frame(bench.Feed(), bench.Orders());
     Assert::IsTrue(harness.Class() == NeuronClient::SizeClass::ThreePanes);
     AssertShows(harness, L"Home running low on store 1");
-    AssertShows(harness, L"Zoom in");
+    AssertShows(harness, L"Legend");
     Assert::IsFalse(harness.Shows(L"Back"), L"no button goes to a map already on screen");
     Assert::IsTrue(result.redrawAfterSimSeconds.has_value());
   }
@@ -938,13 +938,14 @@ public:
     SeatBench bench;
     Harness harness(TABLET);
     GameApp::SeatScreensResult result = harness.Frame(bench.Feed(), bench.Orders());
-    Assert::IsFalse(harness.Shows(L"Zoom in"));
+    Assert::IsFalse(harness.Shows(L"Legend"));
     Assert::IsFalse(result.redrawAfterSimSeconds.has_value());
 
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Map")}));
     result = harness.Frame(bench.Feed(), bench.Orders());
     Assert::IsTrue(harness.Screens().MapShown());
-    AssertShows(harness, L"Zoom in");
+    AssertShows(harness, L"Legend");
+    Assert::IsFalse(harness.Shows(L"Home running low on store 1"));
     Assert::IsTrue(result.redrawAfterSimSeconds.has_value());
 
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Back")}));

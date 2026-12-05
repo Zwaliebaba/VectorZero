@@ -5,6 +5,7 @@
 #include "Glossary.h"
 #include "Hints.h"
 #include "MapScreen.h"
+#include "MapSubject.h"
 #include "OrderComposer.h"
 #include "RegionsScreen.h"
 #include "SeatFeed.h"
@@ -75,6 +76,8 @@ private:
                   SeatScreensResult& _result);
   void ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _content, const SeatFeed& _feed, const SeatOrders& _orders,
                    SeatScreensResult& _result);
+  /// What the map's player chose: a contact's card opens on the Briefing (Interface.md 8.1).
+  void FollowMap(const MapResult& _map);
   /// The first hint not yet seen whose moment has come, pointed at what it explains.
   void ShowHint(NeuronClient::Ui& _ui, SeatScreensResult& _result);
 
@@ -83,6 +86,7 @@ private:
   bool m_mapShown = false;
   bool m_glossary = false;
   bool m_aboutOpen = false;
+  bool m_mapBeside = false; // three panes: the map stands beside the Briefing
   BriefingScreen m_briefing;
   RegionsScreen m_regions;
   ComingScreen m_coming;

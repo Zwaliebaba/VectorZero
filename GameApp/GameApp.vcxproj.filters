@@ -81,6 +81,9 @@
     <ClInclude Include="ListScreen.h">
       <Filter>Workbench</Filter>
     </ClInclude>
+    <ClInclude Include="MapCaption.h">
+      <Filter>Map</Filter>
+    </ClInclude>
     <ClInclude Include="MapCamera.h">
       <Filter>Map</Filter>
     </ClInclude>
@@ -91,6 +94,9 @@
       <Filter>Map</Filter>
     </ClInclude>
     <ClInclude Include="MapScreen.h">
+      <Filter>Map</Filter>
+    </ClInclude>
+    <ClInclude Include="MapSubject.h">
       <Filter>Map</Filter>
     </ClInclude>
     <ClInclude Include="OrderComposer.h">
@@ -203,6 +209,9 @@
     <ClCompile Include="ListScreen.cpp">
       <Filter>Workbench</Filter>
     </ClCompile>
+    <ClCompile Include="MapCaption.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
     <ClCompile Include="MapCamera.cpp">
       <Filter>Map</Filter>
     </ClCompile>
@@ -213,6 +222,9 @@
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="MapScreen.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="MapSubject.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="OrderComposer.cpp">

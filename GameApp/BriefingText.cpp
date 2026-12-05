@@ -442,8 +442,12 @@ Headline HeadlineOf(const CommonLogic::Briefing& _briefing, const SeatFeed& _fee
     {
       const CommonLogic::OrderRecord* record = _feed.view->FindOrder(card.order);
       const std::optional<CommonLogic::Overdue> overdue = record != nullptr ? record->OverdueAt(_feed.now) : std::nullopt;
-      headline.title = std::format(L"No word from {} since {}.", CardTextOf(card, _feed).title,
-                                   overdue.has_value() ? ClockText(overdue->noWordSince, _feed.now) : std::wstring(L"it left"));
+      std::wstring since = L"it left";
+      if (overdue.has_value())
+      {
+        since = ClockText(overdue->noWordSince, _feed.now);
+      }
+      headline.title = std::format(L"No word from {} since {}.", CardTextOf(card, _feed).title, since);
       if (card.due.has_value())
       {
         headline.line = std::format(L"It was due {}. Silence can be news.", ClockText(*card.due, _feed.now));

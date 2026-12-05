@@ -88,6 +88,7 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   const NeuronClient::SizeClass sizeClass = _ui.Class();
   const bool phone = sizeClass == NeuronClient::SizeClass::OneColumn;
   const bool mapBeside = sizeClass == NeuronClient::SizeClass::ThreePanes;
+  m_mapBeside = mapBeside;
   m_hintAnchors = {};
   if (mapBeside)
   {
@@ -192,7 +193,9 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   }
   if (m_mapShown)
   {
-    result.redrawAfterSimSeconds = m_map.Show(_ui, content, _feed);
+    const MapResult map = m_map.Show(_ui, content, _feed);
+    result.redrawAfterSimSeconds = map.redrawAfterSimSeconds;
+    FollowMap(map);
     m_hintAnchors[static_cast<std::size_t>(Hint::MapLegend)] = content;
     ShowHint(_ui, result);
     return result;
@@ -208,7 +211,9 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   // The map is drawn after the screens beside it, so that a list's text is found before a map label.
   if (mapArea.has_value())
   {
-    result.redrawAfterSimSeconds = m_map.Show(_ui, *mapArea, _feed);
+    const MapResult map = m_map.Show(_ui, *mapArea, _feed);
+    result.redrawAfterSimSeconds = map.redrawAfterSimSeconds;
+    FollowMap(map);
     m_hintAnchors[static_cast<std::size_t>(Hint::MapLegend)] = *mapArea;
   }
   ShowHint(_ui, result);
@@ -355,6 +360,15 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
   case BRIEFING_TAB:
   {
     const BriefingResult briefing = m_briefing.Show(_ui, _content, _feed, _orders);
+    // The map follows the card chosen (Interface.md 8.1).
+    if (briefing.chosen.has_value() && _feed.Ready())
+    {
+      if (const std::optional<MapSubject> subject = SubjectOfCard(*briefing.chosen, *_feed.view, *_feed.brief, *_feed.system);
+          subject.has_value())
+      {
+        m_map.Choose(*subject);
+      }
+    }
     _result.entriesShown += briefing.cardOpened ? 1u : 0u;
     _result.actionsTaken += briefing.ordersSent;
     if (briefing.compose && _feed.brief != nullptr)
@@ -424,6 +438,23 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
       m_tab = BRIEFING_TAB;
     }
     break;
+  }
+}
+
+void SeatScreens::FollowMap(const MapResult& _map)
+{
+  // "Open its card" opens the contact's card; on the desktop, where the Briefing stands beside the
+  // map, choosing the contact is enough (Interface.md 8.1).
+  std::optional<CommonLogic::ForceId> contact = _map.openCard;
+  if (!contact.has_value() && m_mapBeside && _map.chosen.has_value() && _map.chosen->kind == MapSubject::Kind::Contact)
+  {
+    contact = CommonLogic::ForceId{static_cast<std::uint16_t>(_map.chosen->index)};
+  }
+  if (contact.has_value())
+  {
+    m_briefing.OpenContact(*contact);
+    m_tab = BRIEFING_TAB;
+    m_mapShown = false;
   }
 }
 

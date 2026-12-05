@@ -59,6 +59,9 @@
     <ClCompile Include="MapMarksTests.cpp">
       <Filter>Map</Filter>
     </ClCompile>
+    <ClCompile Include="MapScreenTests.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
     <ClCompile Include="RunFileTests.cpp">
       <Filter>Saving</Filter>
     </ClCompile>
