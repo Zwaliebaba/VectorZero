@@ -15,6 +15,7 @@
 #include "Hints.h"
 #include "Ids.h"
 #include "Ledger.h"
+#include "MapScreen.h"
 #include "Message.h"
 #include "OperationPlan.h"
 #include "Order.h"
@@ -657,6 +658,56 @@ public:
     }
   }
 
+  // The map follows the Briefing (Interface.md 8.1, RedesignReview1 item 7). On a desktop the Vesper raid
+  // card is shown beside the list with nothing tapped; on a tablet it is tapped open. Either way the map
+  // chooses contact 8 and frames it: your region, Home and Vesper, already holds it, so it keeps that
+  // width and brings the contact to the middle.
+  TEST_METHOD(TheMapFollowsTheVesperRaidCard)
+  {
+    const MomentBench bench;
+    const GameApp::SeatFeed feed = bench.Feed();
+    const CommonLogic::Track* track = feed.view->Find(CONTACT_8);
+    Assert::IsTrue(track != nullptr);
+    const CommonLogic::Vec2 contact = feed.view->Assess(*track, feed.now, *feed.system).positionMeters;
+    const auto framesContact8 = [&](const Harness& _harness)
+    {
+      const GameApp::MapScreen& map = _harness.Screens().Map();
+      const std::optional<GameApp::MapMark> chosen = map.Selected();
+      const bool isContact8 = chosen.has_value() && chosen->kind == GameApp::MapMarkKind::Track && chosen->index == CONTACT_8.index;
+      const double offMeters = CommonLogic::Distance(map.View().CenterAt(*feed.system, feed.now.InSeconds()), contact);
+      return isContact8 && offMeters < map.View().WidthMeters() * 1e-6;
+    };
+
+    Harness desktop(DESKTOP);
+    static_cast<void>(desktop.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(desktop.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(desktop, L"Unknown ships heading for Vesper");
+    Assert::IsTrue(framesContact8(desktop), L"the desktop's map did not choose and frame contact 8");
+    AssertShows(desktop, L"Contact 8");
+
+    Harness tablet(TABLET);
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders(), {tablet.TapLine(L"Unknown ships heading for Vesper")}));
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders(), {tablet.Tap(L"Map")}));
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(tablet.Screens().MapShown());
+    Assert::IsTrue(framesContact8(tablet), L"the tablet's map did not choose and frame contact 8");
+  }
+
+  // With nothing chosen, the map opens on your own region: at Vesper Cut, Home and Vesper, not Home.
+  TEST_METHOD(WithNothingChosenTheMapShowsYourRegion)
+  {
+    const MomentBench bench;
+    GameApp::MapScreen map;
+    NeuronClient::Ui ui(FakeMeasure);
+    NeuronClient::DrawList draw;
+    ui.Begin({DESKTOP, {10.0, true}, {}}, draw);
+    static_cast<void>(map.Show(ui, ui.Bounds(), bench.Feed()));
+    ui.End();
+    Assert::IsFalse(map.Selected().has_value());
+    Assert::IsTrue(map.Framed() == GameApp::FramingKind::TwoRegions);
+  }
+
   // On a phone the owner's-moment card is no taller than one and a half screens (Interface.md 5.4),
   // with "Why is this yours to change?" folded and Does and Risk shown for the chosen answer only.
   TEST_METHOD(OnAPhoneTheDecisionCardFitsOneAndAHalfScreens)
@@ -995,6 +1046,8 @@ public:
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"New operation")}));
     Assert::IsTrue(harness.Screens().Composing(), L"loop check 1");
+    // The tab's own button opens the composer for the next frame, as a force's button does.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"An operation");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"›")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));

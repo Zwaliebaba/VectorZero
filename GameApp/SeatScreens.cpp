@@ -45,7 +45,6 @@ constexpr std::array<NeuronClient::TabDesc, 4> PHONE_TABS = {{{L"Briefing", Neur
 constexpr double DONE_MILLIMETERS = 32.0;
 constexpr double MENU_MILLIMETERS = 60.0;
 constexpr double MAP_BUTTON_MILLIMETERS = 20.0;
-constexpr double NEW_OPERATION_MILLIMETERS = 45.0;
 constexpr double HINT_MILLIMETERS = 70.0;
 
 const NeuronClient::WidgetId MENU_POPOVER = NeuronClient::MakeId("seat-menu-popover");
@@ -368,14 +367,17 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
   case BRIEFING_TAB:
   {
     const BriefingResult briefing = m_briefing.Show(_ui, _content, _feed, _orders);
-    // The map follows the card chosen (Interface.md 8.1).
-    if (briefing.chosen.has_value() && _feed.Ready())
+    // The map follows the card shown (Interface.md 8.1): when it changes, however it came to be shown,
+    // and when it is tapped again. The first card, shown beside the list with nothing tapped, counts.
+    const std::optional<CommonLogic::BriefingCard> followed = briefing.chosen.has_value() ? briefing.chosen : briefing.shown;
+    if (followed.has_value() && _feed.Ready())
     {
-      if (const std::optional<MapSubject> subject = SubjectOfCard(*briefing.chosen, *_feed.view, *_feed.brief, *_feed.system);
-          subject.has_value())
+      const std::optional<MapSubject> subject = SubjectOfCard(*followed, *_feed.view, *_feed.brief, *_feed.system);
+      if (subject.has_value() && (briefing.chosen.has_value() || subject != m_mapFollows))
       {
         m_map.Choose(*subject);
       }
+      m_mapFollows = subject;
     }
     _result.entriesShown += briefing.cardOpened ? 1u : 0u;
     _result.actionsTaken += briefing.ordersSent;
@@ -439,19 +441,8 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
   }
   case REGIONS_TAB:
   {
-    // "New operation" is the Regions tab's until its own redesign (Interface.md 6, S4.15) places it.
-    const NeuronClient::Rect button = {_content.left, _content.top,
-                                       std::min(_content.right, _content.left + _ui.Pixels(NEW_OPERATION_MILLIMETERS)),
-                                       _content.top + _ui.TargetPixels()};
-    if (_ui.Button(NeuronClient::MakeId("seat-new-operation"), button, L"New operation") && _feed.brief != nullptr)
-    {
-      m_composer.Open(std::nullopt, std::nullopt, *_feed.brief);
-      m_composing = true;
-      ShowContent(_ui, _content, _feed, _orders, _result);
-      return;
-    }
-    const NeuronClient::Rect below = {_content.left, button.bottom + _ui.SpacingPixels(), _content.right, _content.bottom};
-    const RegionsResult regions = m_regions.Show(_ui, below, _feed, _orders);
+    // "New operation" is the tab's own, in its pinned footer (Interface.md 6.1).
+    const RegionsResult regions = m_regions.Show(_ui, _content, _feed, _orders);
     _result.entriesShown += regions.entryOpened ? 1u : 0u;
     _result.actionsTaken += regions.ordersSent;
     if ((regions.compose.has_value() || regions.newOperation) && _feed.brief != nullptr)

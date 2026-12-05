@@ -528,6 +528,40 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     return static_cast<double>(viewport.width) / std::max(1.0, static_cast<double>(viewport.height)) *
            std::sin(m_camera.ElevationRadians());
   };
+  // The first frame shows your own region, the group nearest where you are: the narrowest of the three
+  // framings that holds its bodies, as a choice of it would (Interface.md 8.1). A framing asked for before
+  // then is shown instead, and a subject asked for is chosen over it below.
+  if (!m_placed)
+  {
+    m_placed = true;
+    if (!m_pendingFraming.has_value())
+    {
+      const CommonLogic::Vec2 you = _feed.location.PositionAt(system, seconds);
+      std::optional<CommonLogic::GroupId> nearest;
+      double nearestMeters = 0.0;
+      for (std::size_t index = 0; index < system.GroupCount(); ++index)
+      {
+        const CommonLogic::GroupId group{static_cast<std::uint16_t>(index)};
+        const double meters = CommonLogic::Distance(you, system.GroupCenterAt(group, seconds));
+        if (!nearest.has_value() || meters < nearestMeters)
+        {
+          nearest = group;
+          nearestMeters = meters;
+        }
+      }
+      std::vector<CommonLogic::Vec2> bodies;
+      for (std::size_t index = 0; index < system.BodyCount() && nearest.has_value(); ++index)
+      {
+        const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
+        if (system.BodyAt(body).group == *nearest)
+        {
+          bodies.push_back(system.BodyPositionAt(body, seconds));
+        }
+      }
+      m_pendingFraming = bodies.empty() ? FramingKind::Neighborhood : NarrowestFramingHolding(bodies, system, seconds, aspect());
+    }
+  }
+
   if (m_pendingFraming.has_value())
   {
     m_camera.Frame(FrameFor(*m_pendingFraming, system, seconds, aspect()), system, seconds);

@@ -247,6 +247,8 @@ public:
   {
     const OwnersMoment moment;
     MapHarness harness(DESKTOP_PANE);
+    // Home asked for before the first frame is shown rather than your region, Vesper.
+    harness.Map().Frame(GameApp::FramingKind::Neighborhood);
     static_cast<void>(harness.Frame(moment.Feed()));
     Assert::IsTrue(harness.Map().Framed() == GameApp::FramingKind::Neighborhood);
 
