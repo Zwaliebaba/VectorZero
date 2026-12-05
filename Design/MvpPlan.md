@@ -672,7 +672,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-017 | The map's view: precision, free zoom, following a group, and the chooser | S5.1, S5.2 |
 | ADR-018 | The timeline strip | S5.3 |
 | ADR-019 | Restoring a run with a base, and filling the run's logs | S4.9b |
-| next | The interface kit's overlay layer: popovers and coach marks (D58) | S4.12 |
+| ADR-022 | The interface kit's overlay layer: popovers and coach marks (D58) | S4.12 |
 | next | The drill's run, kept apart from the real run (D58) | S4.18 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.

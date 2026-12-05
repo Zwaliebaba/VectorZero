@@ -66,7 +66,7 @@ public:
       GameApp::Workbench workbench;
       NeuronClient::Ui ui(FakeMeasure);
       NeuronClient::DrawList draw;
-      for (std::uint8_t tab = 1; tab <= 5; ++tab)
+      for (std::uint8_t tab = 1; tab <= 6; ++tab)
       {
         const std::vector<InputEvent> input = {Digit(tab)};
         for (int frame = 0; frame < 2; ++frame)
@@ -78,7 +78,7 @@ public:
           ui.End();
           Assert::IsFalse(result.toggleFullScreen);
           Assert::AreEqual(tab == 5, result.redrawAfterSeconds.has_value());
-          // The chrome alone is four shapes and seven texts: five tabs, the readout and the button.
+          // The chrome alone is four shapes and eight texts: six tabs, the readout and the button.
           Assert::IsTrue(draw.Shapes().size() >= 4);
           Assert::IsTrue(draw.Texts().size() > 7);
         }

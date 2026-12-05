@@ -65,6 +65,26 @@ void DrawList::Text(std::wstring_view _text, const TextStyle& _style, const Rect
   Extend(BatchKind::Text, m_texts.size() - 1);
 }
 
+void DrawList::Append(const DrawList& _other)
+{
+  for (const Batch& batch : _other.m_batches)
+  {
+    for (std::size_t index = batch.first; index < batch.first + batch.count; ++index)
+    {
+      if (batch.kind == BatchKind::Shapes)
+      {
+        m_shapes.push_back(_other.m_shapes[index]);
+        Extend(BatchKind::Shapes, m_shapes.size() - 1);
+      }
+      else
+      {
+        m_texts.push_back(_other.m_texts[index]);
+        Extend(BatchKind::Text, m_texts.size() - 1);
+      }
+    }
+  }
+}
+
 void DrawList::AddShape(const ShapeInstance& _shape, Color _color)
 {
   if (_color.alpha <= 0.0f)

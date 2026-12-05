@@ -207,6 +207,7 @@
   <ItemGroup>
     <ClCompile Include="DevControlsTests.cpp" />
     <ClCompile Include="FramingTests.cpp" />
+    <ClCompile Include="KitCardScreenTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />
     <ClCompile Include="MapCameraTests.cpp" />
     <ClCompile Include="MapLabelsTests.cpp" />

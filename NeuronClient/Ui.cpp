@@ -3,6 +3,7 @@
 #include "Ui.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdlib>
 
@@ -21,6 +22,39 @@ constexpr float FOCUS_RING_PIXELS = 2.0f;
 constexpr float TAB_UNDERLINE_PIXELS = 3.0f;
 constexpr float MARK_PRESSED_RING_PIXELS = 2.0f;
 
+constexpr double OPTION_BAR_MILLIMETERS = 1.0; // the leading bar of a selected option
+constexpr double OPTION_RING_MILLIMETERS = 4.5;
+constexpr double POINTER_MILLIMETERS = 1.5; // how far a popover's pointer reaches towards its anchor
+constexpr double POPOVER_PADDING_MILLIMETERS = 2.4;
+constexpr double COACH_CARD_MILLIMETERS = 80.0;
+constexpr double BOTTOM_TAB_MILLIMETERS = 14.0;
+constexpr double SWITCH_WIDTH_MILLIMETERS = 9.0;
+constexpr double SWITCH_HEIGHT_MILLIMETERS = 5.0;
+constexpr float GLYPH_EMS = 0.85f;
+constexpr float VEIL_ALPHA = 0.7f;
+constexpr float SHADOW_ALPHA = 0.45f;
+constexpr float OUTLINE_PIXELS = 1.5f;
+constexpr float PRESSED_OUTLINE_PIXELS = 2.5f;
+
+// The parts of an overlay that only cover: they take the touches under them and do nothing else.
+constexpr std::uint64_t DISMISS_PART = 0xFFFF'FFFF'0000'0010ULL;
+constexpr std::uint64_t PANEL_PART = 0xFFFF'FFFF'0000'0011ULL;
+constexpr std::uint64_t CARD_PART = 0xFFFF'FFFF'0000'0012ULL;
+constexpr std::uint64_t PRIMARY_PART = 0xFFFF'FFFF'0000'0013ULL;
+constexpr std::uint64_t VEIL_PART = 0xFFFF'FFFF'0000'0020ULL; // and the three after it
+
+/// Where a run of _size starts so that it lies within [_low, _high] if it can, as near _start as it
+/// can; against _low when it is longer than the room.
+[[nodiscard]] float ClampStart(float _start, float _size, float _low, float _high) noexcept
+{
+  return std::max(_low, std::min(_start, _high - _size));
+}
+
+[[nodiscard]] bool Inside(const Rect& _inner, const Rect& _outer) noexcept
+{
+  return _inner.left >= _outer.left && _inner.top >= _outer.top && _inner.right <= _outer.right && _inner.bottom <= _outer.bottom;
+}
+
 } // namespace
 
 Ui::Ui(TextMeasure _measure, Theme _theme)
@@ -33,6 +67,12 @@ void Ui::Begin(const FrameDesc& _frame, DrawList& _draw)
 {
   m_frame = _frame;
   m_draw = &_draw;
+  m_pageDraw = &_draw;
+  m_overlayDraw.Clear();
+  m_layer = HitLayer::Page;
+  m_popoverDrawn = false;
+  m_remembered.clear();
+  m_primaries = 0;
   m_targets.clear();
   m_lists.clear();
   m_pageTurns.clear();
@@ -54,9 +94,57 @@ void Ui::Begin(const FrameDesc& _frame, DrawList& _draw)
 
 void Ui::End()
 {
+  // A popover the screen stopped drawing is closed, unless it was opened after its drawing call.
+  if (m_popover.has_value() && !m_popoverDrawn && !m_popoverFresh)
+  {
+    m_popover.reset();
+  }
+  m_popoverFresh = false;
+  m_pageDraw->Append(m_overlayDraw);
+#if defined(_DEBUG)
+  if (m_primaries > 1)
+  {
+    OutputDebugStringW(L"Ui: more than one Primary button on the page in one frame (Interface.md 3.3).\n");
+  }
+#endif
+  m_previousPrimaries = m_primaries;
   m_previousTargets.swap(m_targets);
   m_previousLists.swap(m_lists);
+  m_previousRemembered.swap(m_remembered);
   m_draw = nullptr;
+  m_pageDraw = nullptr;
+}
+
+std::optional<WidgetId> Ui::TargetAt(Point _point) const noexcept
+{
+  const std::optional<WidgetId> hit = HitTest(m_previousTargets, _point);
+  if (!hit.has_value())
+  {
+    return std::nullopt;
+  }
+  const auto found = std::ranges::find_if(m_previousTargets, [&hit](const HitTarget& _target) { return _target.id == *hit; });
+  if (found != m_previousTargets.end() && found->layer == HitLayer::OverlayCover)
+  {
+    return std::nullopt; // what an overlay covers takes the touch and does nothing with it
+  }
+  return hit;
+}
+
+bool Ui::Covered(Point _point) const noexcept
+{
+  return std::ranges::any_of(m_previousTargets, [_point](const HitTarget& _target)
+                             { return _target.layer != HitLayer::Page && _target.target.Contains(_point); });
+}
+
+bool Ui::Focusable(const HitTarget& _target) const noexcept
+{
+  if (_target.layer == HitLayer::OverlayCover)
+  {
+    return false;
+  }
+  const bool overlay = std::ranges::any_of(m_previousTargets, [](const HitTarget& _other) { return _other.layer != HitLayer::Page; });
+  // Under an overlay, the keys reach what a finger could: what a tap on its middle would reach.
+  return !overlay || HitTest(m_previousTargets, _target.visual.Center()) == _target.id;
 }
 
 void Ui::Resolve(const InputEvent& _event)
@@ -64,12 +152,19 @@ void Ui::Resolve(const InputEvent& _event)
   switch (_event.kind)
   {
   case InputKind::Press:
-    m_pressed = HitTest(m_previousTargets, _event.position);
+    m_pressed = TargetAt(_event.position);
     break;
   case InputKind::Tap:
   {
     m_pressed.reset();
-    const std::optional<WidgetId> tapped = HitTest(m_previousTargets, _event.position);
+    if (m_popover.has_value() && HitTest(m_previousTargets, _event.position) == ChildId(*m_popover, DISMISS_PART))
+    {
+      // A tap outside an open popover closes it, and does nothing else.
+      m_popover.reset();
+      m_anotherFrame = true;
+      break;
+    }
+    const std::optional<WidgetId> tapped = TargetAt(_event.position);
     if (tapped.has_value())
     {
       m_activated.push_back(*tapped);
@@ -80,7 +175,7 @@ void Ui::Resolve(const InputEvent& _event)
   }
   case InputKind::LongPress:
     m_pressed.reset();
-    m_longPressed = HitTest(m_previousTargets, _event.position);
+    m_longPressed = TargetAt(_event.position);
     break;
   case InputKind::PanStart:
     m_pressed.reset();
@@ -140,8 +235,8 @@ void Ui::Resolve(const InputEvent& _event)
       MoveFocus(-1);
       break;
     case Key::Enter:
-      if (m_focused.has_value() &&
-          std::ranges::any_of(m_previousTargets, [this](const HitTarget& _target) { return _target.id == *m_focused; }))
+      if (m_focused.has_value() && std::ranges::any_of(m_previousTargets, [this](const HitTarget& _target)
+                                                       { return _target.id == *m_focused && Focusable(_target); }))
       {
         m_activated.push_back(*m_focused);
       }
@@ -153,7 +248,15 @@ void Ui::Resolve(const InputEvent& _event)
       TurnPage(ListWithFocus(), -1);
       break;
     case Key::Escape:
-      m_escape = true;
+      if (m_popover.has_value())
+      {
+        m_popover.reset(); // Escape closes the popover, and goes no further back
+        m_anotherFrame = true;
+      }
+      else
+      {
+        m_escape = true;
+      }
       break;
     case Key::Number:
       m_number = _event.number;
@@ -165,22 +268,31 @@ void Ui::Resolve(const InputEvent& _event)
 
 void Ui::MoveFocus(int _step)
 {
-  if (m_previousTargets.empty())
+  std::vector<WidgetId> reachable;
+  reachable.reserve(m_previousTargets.size());
+  for (const HitTarget& target : m_previousTargets)
+  {
+    if (Focusable(target))
+    {
+      reachable.push_back(target.id);
+    }
+  }
+  if (reachable.empty())
   {
     return;
   }
-  const auto count = static_cast<std::ptrdiff_t>(m_previousTargets.size());
+  const auto count = static_cast<std::ptrdiff_t>(reachable.size());
   std::ptrdiff_t index = _step > 0 ? -1 : 0;
   if (m_focused.has_value())
   {
-    const auto found = std::ranges::find_if(m_previousTargets, [this](const HitTarget& _target) { return _target.id == *m_focused; });
-    if (found != m_previousTargets.end())
+    const auto found = std::ranges::find(reachable, *m_focused);
+    if (found != reachable.end())
     {
-      index = found - m_previousTargets.begin();
+      index = found - reachable.begin();
     }
   }
   index = ((index + _step) % count + count) % count;
-  m_focused = m_previousTargets[static_cast<std::size_t>(index)].id;
+  m_focused = reachable[static_cast<std::size_t>(index)];
   m_keyboardFocus = true;
   m_anotherFrame = true;
 }
@@ -204,6 +316,10 @@ void Ui::TurnPage(std::optional<WidgetId> _list, int _pages)
 
 std::optional<WidgetId> Ui::ListAt(Point _point) const noexcept
 {
+  if (Covered(_point))
+  {
+    return std::nullopt;
+  }
   for (const ListArea& list : m_previousLists)
   {
     if (list.area.Contains(_point))
@@ -289,27 +405,95 @@ float Ui::Label(const Rect& _area, std::wstring_view _text, const TextStyle& _st
   return size.height;
 }
 
-bool Ui::Button(WidgetId _id, const Rect& _visual, std::wstring_view _label)
+bool Ui::Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emphasis _emphasis)
 {
   AddTarget(_id, _visual);
   const bool pressed = IsPressed(_id);
-  m_draw->FillRect(_visual, pressed ? m_theme.pressed : m_theme.raised, Pixels(CORNER_MILLIMETERS));
-  // Pressed is also a heavier outline, not only a lighter fill.
-  m_draw->StrokeRect(_visual, m_theme.mutedText, pressed ? 2.0f : 1.0f, Pixels(CORNER_MILLIMETERS));
+  const float corner = Pixels(CORNER_MILLIMETERS);
+  if (_emphasis == Emphasis::Primary && m_draw == m_pageDraw)
+  {
+    ++m_primaries;
+  }
+
+  // Pressed is always a heavier outline, never only a change of fill.
   TextStyle style = Body();
   style.align = TextAlign::Center;
-  DrawCentered(_visual, _label, style, m_theme.text);
+  Color textColor = m_theme.text;
+  switch (_emphasis)
+  {
+  case Emphasis::Primary:
+    m_draw->FillRect(_visual, m_theme.accent, corner);
+    m_draw->StrokeRect(_visual, pressed ? m_theme.text : m_theme.accent, pressed ? PRESSED_OUTLINE_PIXELS : 1.0f, corner);
+    style.weight = FontWeight::Bold;
+    textColor = m_theme.accentText;
+    break;
+  case Emphasis::Secondary:
+    if (pressed)
+    {
+      m_draw->FillRect(_visual, m_theme.pressed, corner);
+    }
+    m_draw->StrokeRect(_visual, m_theme.accent, pressed ? PRESSED_OUTLINE_PIXELS : OUTLINE_PIXELS, corner);
+    break;
+  case Emphasis::Quiet:
+    if (pressed)
+    {
+      m_draw->FillRect(_visual, m_theme.pressed, corner);
+      m_draw->StrokeRect(_visual, m_theme.mutedText, PRESSED_OUTLINE_PIXELS, corner);
+    }
+    textColor = m_theme.accent;
+    break;
+  case Emphasis::Danger:
+  {
+    if (pressed)
+    {
+      m_draw->FillRect(_visual, m_theme.pressed, corner);
+    }
+    m_draw->StrokeRect(_visual, m_theme.warning, pressed ? PRESSED_OUTLINE_PIXELS : OUTLINE_PIXELS, corner);
+    // The warning shape before the label: the colour is not alone.
+    const float glyph = GlyphPixels();
+    const float gap = SpacingPixels() * 0.5f;
+    const Size text = Measure(_label, style, std::max(1.0f, _visual.Width() - glyph - gap));
+    const float left = _visual.Center().x - (glyph + gap + text.width) * 0.5f;
+    const float middle = _visual.Center().y;
+    DrawGlyph(Glyph::Triangle, {left, middle - glyph * 0.5f, left + glyph, middle + glyph * 0.5f}, m_theme.warning);
+    TextStyle leading = style;
+    leading.align = TextAlign::Leading;
+    DrawCentered({left + glyph + gap, _visual.top, left + glyph + gap + text.width + 1.0f, _visual.bottom}, _label, leading, textColor);
+    DrawFocus(_id, _visual);
+    return IsActivated(_id);
+  }
+  }
+  DrawCentered(_visual, _label, style, textColor);
   DrawFocus(_id, _visual);
   return IsActivated(_id);
 }
 
-bool Ui::Toggle(WidgetId _id, const Rect& _visual, std::wstring_view _label, bool& _on)
+bool Ui::Toggle(WidgetId _id, const Rect& _visual, std::wstring_view _label, bool& _on, ToggleLook _look)
 {
   AddTarget(_id, _visual);
   const bool activated = IsActivated(_id);
   if (activated)
   {
     _on = !_on;
+  }
+
+  if (_look == ToggleLook::Switch)
+  {
+    // On and off differ in where the knob is, not only in the colour of the track.
+    const float height = std::min(_visual.Height(), Pixels(SWITCH_HEIGHT_MILLIMETERS));
+    const float width = Pixels(SWITCH_WIDTH_MILLIMETERS);
+    const float top = _visual.Center().y - height * 0.5f;
+    const Rect track = {_visual.left, top, _visual.left + width, top + height};
+    m_draw->FillRect(track, _on ? m_theme.accent : (IsPressed(_id) ? m_theme.pressed : m_theme.raised), height * 0.5f);
+    m_draw->StrokeRect(track, _on ? m_theme.accent : m_theme.mutedText, IsPressed(_id) ? PRESSED_OUTLINE_PIXELS : OUTLINE_PIXELS,
+                       height * 0.5f);
+    const float knob = height * 0.5f - 3.0f;
+    const Point knobCenter = {_on ? track.right - height * 0.5f : track.left + height * 0.5f, track.Center().y};
+    m_draw->FillCircle(knobCenter, std::max(1.0f, knob), _on ? m_theme.accentText : m_theme.mutedText);
+    const Rect text = {track.right + SpacingPixels(), _visual.top, _visual.right, _visual.bottom};
+    DrawCentered(text, _label, Body(), m_theme.text);
+    DrawFocus(_id, _visual);
+    return activated;
   }
 
   const float box = std::min(_visual.Height(), Body().emPixels * 1.2f);
@@ -491,9 +675,579 @@ std::optional<std::size_t> Ui::PagedList(WidgetId _id, const Rect& _area, std::s
   return activatedRow;
 }
 
+// ── Options (Interface.md 12.2) ──────────────────────────────────────────────────────────────────
+
+Ui::OptionMetrics Ui::MeasureOption(const OptionDesc& _option, float _widthPixels) const
+{
+  OptionMetrics metrics;
+  const float padding = SpacingPixels();
+  TextStyle bold = Body();
+  bold.weight = FontWeight::Bold;
+  metrics.ringPixels = Pixels(OPTION_RING_MILLIMETERS);
+  metrics.textLeftOffset = Pixels(OPTION_BAR_MILLIMETERS) + padding + metrics.ringPixels + padding;
+  metrics.textWidth = std::max(1.0f, _widthPixels - metrics.textLeftOffset - padding);
+
+  const Size label = Measure(_option.label, bold, metrics.textWidth);
+  metrics.labelWidth = label.width;
+  metrics.labelHeight = label.height;
+  metrics.headHeight = label.height;
+  if (!_option.badge.empty())
+  {
+    const Size badge = Measure(_option.badge, bold, metrics.textWidth);
+    metrics.badgeWidth = (_option.badgeGlyph == Glyph::None ? 0.0f : GlyphPixels() + padding * 0.4f) + badge.width;
+    metrics.badgeBeside = label.width + padding + metrics.badgeWidth <= metrics.textWidth;
+    if (!metrics.badgeBeside)
+    {
+      metrics.headHeight += badge.height;
+    }
+  }
+  metrics.detailHeight = Measure(_option.detail, Body(), metrics.textWidth).height;
+  const float content = metrics.headHeight + (metrics.detailHeight > 0.0f ? padding * 0.25f + metrics.detailHeight : 0.0f);
+  metrics.height = std::max(TargetPixels(), content + 2.0f * padding);
+  return metrics;
+}
+
+float Ui::OptionHeight(const OptionDesc& _option, float _widthPixels) const
+{
+  return MeasureOption(_option, _widthPixels).height;
+}
+
+bool Ui::Option(WidgetId _id, const Rect& _visual, const OptionDesc& _option, bool _selected)
+{
+  AddTarget(_id, _visual);
+  const OptionMetrics metrics = MeasureOption(_option, _visual.Width());
+  const float padding = SpacingPixels();
+  const float corner = Pixels(CORNER_MILLIMETERS);
+
+  const Color fill = _selected ? m_theme.raised : (IsPressed(_id) ? m_theme.pressed : m_theme.panel);
+  m_draw->FillRect(_visual, fill, corner);
+  m_draw->StrokeRect(_visual, _selected ? m_theme.accent : m_theme.mutedText.WithAlpha(0.35f),
+                     IsPressed(_id) ? PRESSED_OUTLINE_PIXELS : 1.0f, corner);
+  if (_selected)
+  {
+    // Chosen is a bar at the leading edge and a filled ring, as well as a lighter fill.
+    const float bar = Pixels(OPTION_BAR_MILLIMETERS);
+    m_draw->FillRect({_visual.left, _visual.top, _visual.left + bar, _visual.bottom}, m_theme.accent, bar * 0.5f);
+  }
+
+  const float firstLine = Measure(L"Ag", Body(), metrics.textWidth).height;
+  const Point ring = {_visual.left + Pixels(OPTION_BAR_MILLIMETERS) + padding + metrics.ringPixels * 0.5f,
+                      _visual.top + padding + firstLine * 0.5f};
+  m_draw->StrokeCircle(ring, metrics.ringPixels * 0.5f, 2.0f, _selected ? m_theme.accent : m_theme.mutedText);
+  if (_selected)
+  {
+    m_draw->FillCircle(ring, metrics.ringPixels * 0.25f, m_theme.accent);
+  }
+
+  TextStyle bold = Body();
+  bold.weight = FontWeight::Bold;
+  const float left = _visual.left + metrics.textLeftOffset;
+  float top = _visual.top + padding;
+  m_draw->Text(_option.label, bold, {left, top, left + metrics.textWidth, top + metrics.labelHeight}, m_theme.text);
+  if (!_option.badge.empty())
+  {
+    const Color badgeColor = _option.badgeInStanding ? m_theme.standing : m_theme.mutedText;
+    const float badgeLeft = metrics.badgeBeside ? left + metrics.labelWidth + padding : left;
+    const float badgeTop = metrics.badgeBeside ? top : top + metrics.labelHeight;
+    Tag({badgeLeft, badgeTop, left + metrics.textWidth, badgeTop + firstLine}, _option.badgeGlyph, _option.badge, badgeColor);
+  }
+  top += metrics.headHeight + padding * 0.25f;
+  if (!_option.detail.empty())
+  {
+    m_draw->Text(_option.detail, Body(), {left, top, left + metrics.textWidth, top + metrics.detailHeight}, m_theme.text);
+  }
+  DrawFocus(_id, _visual);
+  return IsActivated(_id);
+}
+
+std::optional<std::size_t> Ui::OptionGroup(WidgetId _id, const Rect& _area, std::span<const OptionDesc> _options,
+                                           std::optional<std::size_t>& _selected)
+{
+  // The choice of this frame is settled before any row is drawn, so only one is drawn selected.
+  std::optional<std::size_t> chosen;
+  for (std::size_t index = 0; index < _options.size(); ++index)
+  {
+    if (IsActivated(ChildId(_id, index)))
+    {
+      chosen = index;
+    }
+  }
+  if (chosen.has_value())
+  {
+    _selected = chosen;
+  }
+
+  const float gap = SpacingPixels() * 0.5f;
+  float top = _area.top;
+  for (std::size_t index = 0; index < _options.size(); ++index)
+  {
+    const float height = OptionHeight(_options[index], _area.Width());
+    Option(ChildId(_id, index), {_area.left, top, _area.right, top + height}, _options[index], _selected == index);
+    top += height + gap;
+  }
+  return chosen;
+}
+
+float Ui::OptionGroupHeight(std::span<const OptionDesc> _options, float _widthPixels) const
+{
+  const float gap = SpacingPixels() * 0.5f;
+  float height = 0.0f;
+  for (std::size_t index = 0; index < _options.size(); ++index)
+  {
+    height += OptionHeight(_options[index], _widthPixels) + (index > 0 ? gap : 0.0f);
+  }
+  return height;
+}
+
+// ── The bottom tab bar, tags, chips and the footer (Interface.md 12.7) ───────────────────────────
+
+float Ui::BottomTabsHeight() const noexcept
+{
+  return std::max(TargetPixels(), Pixels(BOTTOM_TAB_MILLIMETERS));
+}
+
+bool Ui::BottomTabs(WidgetId _id, const Rect& _area, std::span<const TabDesc> _tabs, std::size_t& _selected)
+{
+  const std::vector<Rect> cells = Columns(_area, _tabs.size(), 0.0f);
+  bool changed = false;
+  for (std::size_t index = 0; index < _tabs.size(); ++index)
+  {
+    const WidgetId tab = ChildId(_id, index);
+    AddTarget(tab, cells[index]);
+    if (IsActivated(tab) && _selected != index)
+    {
+      _selected = index;
+      changed = true;
+    }
+  }
+  m_draw->FillRect(_area, m_theme.panel);
+  m_draw->FillRect({_area.left, _area.top, _area.right, _area.top + 1.0f}, m_theme.mutedText.WithAlpha(0.35f));
+  const float glyph = Body().emPixels * 1.2f;
+  for (std::size_t index = 0; index < _tabs.size(); ++index)
+  {
+    const WidgetId tab = ChildId(_id, index);
+    const Rect& cell = cells[index];
+    const bool chosen = index == _selected;
+    if (IsPressed(tab))
+    {
+      m_draw->FillRect(cell, m_theme.pressed);
+    }
+    TextStyle style = Body();
+    style.align = TextAlign::Center;
+    style.weight = chosen ? FontWeight::Bold : FontWeight::Regular;
+    const float wordHeight = Measure(_tabs[index].label, style, cell.Width()).height;
+    const float gap = SpacingPixels() * 0.4f;
+    const float top = cell.Center().y - (glyph + gap + wordHeight) * 0.5f;
+    const Color color = chosen ? m_theme.text : m_theme.mutedText;
+    const float middle = cell.Center().x;
+    DrawGlyph(_tabs[index].icon, {middle - glyph * 0.5f, top, middle + glyph * 0.5f, top + glyph}, chosen ? m_theme.accent : color);
+    m_draw->Text(_tabs[index].label, style, {cell.left, top + glyph + gap, cell.right, top + glyph + gap + wordHeight}, color);
+    if (chosen)
+    {
+      // Along the top, the edge the bar meets the page at; with the bold word, not the colour alone.
+      m_draw->FillRect({cell.left, cell.top, cell.right, cell.top + TAB_UNDERLINE_PIXELS}, m_theme.accent);
+    }
+    DrawFocus(tab, cell);
+  }
+  return changed;
+}
+
+Size Ui::TagSize(std::wstring_view _word) const
+{
+  TextStyle bold = Body();
+  bold.weight = FontWeight::Bold;
+  const Size word = Measure(_word, bold, MeasureWidth());
+  const float glyph = GlyphPixels();
+  return {glyph + SpacingPixels() * 0.4f + word.width, std::max(glyph, word.height)};
+}
+
+void Ui::Tag(const Rect& _visual, Glyph _glyph, std::wstring_view _word, Color _color)
+{
+  TextStyle bold = Body();
+  bold.weight = FontWeight::Bold;
+  const float glyph = _glyph == Glyph::None ? 0.0f : GlyphPixels();
+  const float middle = _visual.Center().y;
+  DrawGlyph(_glyph, {_visual.left, middle - glyph * 0.5f, _visual.left + glyph, middle + glyph * 0.5f}, _color);
+  const float left = _visual.left + (glyph > 0.0f ? glyph + SpacingPixels() * 0.4f : 0.0f);
+  DrawCentered({left, _visual.top, std::max(left + 1.0f, _visual.right), _visual.bottom}, _word, bold, _color);
+}
+
+Size Ui::TimeChipSize(std::wstring_view _text) const
+{
+  const float em = Body().emPixels;
+  const Size text = Measure(_text, Body(), MeasureWidth());
+  return {em + GlyphPixels() + SpacingPixels() * 0.4f + text.width, text.height + em * 0.3f};
+}
+
+bool Ui::TimeChip(WidgetId _id, const Rect& _visual, std::wstring_view _text)
+{
+  AddTarget(_id, _visual);
+  const bool pressed = IsPressed(_id);
+  const float radius = _visual.Height() * 0.5f;
+  if (pressed)
+  {
+    m_draw->FillRect(_visual, m_theme.pressed, radius);
+  }
+  m_draw->StrokeRect(_visual, m_theme.mutedText.WithAlpha(pressed ? 1.0f : 0.6f), pressed ? 2.0f : 1.0f, radius);
+  const float glyph = GlyphPixels();
+  const float left = _visual.left + Body().emPixels * 0.5f;
+  const float middle = _visual.Center().y;
+  DrawGlyph(Glyph::Clock, {left, middle - glyph * 0.5f, left + glyph, middle + glyph * 0.5f}, m_theme.mutedText);
+  const float textLeft = left + glyph + SpacingPixels() * 0.4f;
+  DrawCentered({textLeft, _visual.top, std::max(textLeft + 1.0f, _visual.right), _visual.bottom}, _text, Body(), m_theme.mutedText);
+  DrawFocus(_id, _visual);
+  return IsActivated(_id);
+}
+
+FooterLayout Ui::PinnedFooter(const Rect& _area, std::size_t _rows)
+{
+  const float spacing = SpacingPixels();
+  const auto rows = static_cast<float>(std::max<std::size_t>(1, _rows));
+  const float height = rows * TargetPixels() + (rows - 1.0f) * spacing * 0.5f + 2.0f * spacing;
+  const float top = std::max(_area.top, _area.bottom - height);
+  const Rect footer = {_area.left, top, _area.right, _area.bottom};
+  m_draw->FillRect(footer, m_theme.panel);
+  m_draw->FillRect({footer.left, footer.top, footer.right, footer.top + 1.0f}, m_theme.mutedText.WithAlpha(0.35f));
+  return {{_area.left, _area.top, _area.right, top}, footer.Inflated(-spacing)};
+}
+
+void Ui::DrawGlyph(Glyph _glyph, const Rect& _box, Color _color)
+{
+  const float size = std::min(_box.Width(), _box.Height());
+  if (size <= 0.0f)
+  {
+    return;
+  }
+  const Point center = _box.Center();
+  const float half = size * 0.5f;
+  const float left = center.x - half;
+  const float top = center.y - half;
+  const float right = center.x + half;
+  const float bottom = center.y + half;
+  const float stroke = std::max(1.5f, size * 0.12f);
+  switch (_glyph)
+  {
+  case Glyph::None:
+    break;
+  case Glyph::Diamond:
+  {
+    const std::array<Point, 4> points = {Point{center.x, top}, Point{right, center.y}, Point{center.x, bottom}, Point{left, center.y}};
+    FillPolygon(points, _color);
+    break;
+  }
+  case Glyph::Shield:
+  {
+    const float shoulder = top + size * 0.55f;
+    const std::array<Point, 5> points = {Point{left + size * 0.08f, top}, Point{right - size * 0.08f, top},
+                                         Point{right - size * 0.08f, shoulder}, Point{center.x, bottom},
+                                         Point{left + size * 0.08f, shoulder}};
+    FillPolygon(points, _color);
+    break;
+  }
+  case Glyph::Arrow:
+  {
+    const std::array<Point, 3> points = {Point{left + size * 0.12f, top}, Point{right, center.y}, Point{left + size * 0.12f, bottom}};
+    FillPolygon(points, _color);
+    break;
+  }
+  case Glyph::Triangle:
+  {
+    const std::array<Point, 3> points = {Point{center.x, top}, Point{right, bottom}, Point{left, bottom}};
+    FillPolygon(points, _color);
+    break;
+  }
+  case Glyph::Clock:
+    m_draw->StrokeCircle(center, half, stroke, _color);
+    m_draw->Line(center, {center.x, top + size * 0.25f}, stroke, _color);
+    m_draw->Line(center, {center.x + size * 0.22f, center.y}, stroke, _color);
+    break;
+  case Glyph::Square:
+    m_draw->FillRect({left + size * 0.1f, top + size * 0.1f, right - size * 0.1f, bottom - size * 0.1f}, _color);
+    break;
+  case Glyph::Disc:
+    m_draw->FillCircle(center, half * 0.8f, _color);
+    break;
+  case Glyph::Ring:
+    m_draw->StrokeCircle(center, half * 0.8f, stroke, _color);
+    break;
+  case Glyph::Lines:
+    for (const float y : {top + size * 0.2f, center.y, bottom - size * 0.2f})
+    {
+      m_draw->Line({left + size * 0.1f, y}, {right - size * 0.1f, y}, stroke, _color);
+    }
+    break;
+  }
+}
+
+void Ui::FillPolygon(std::span<const Point> _points, Color _color)
+{
+  // A convex polygon as rows of one-pixel lines: the draw list has boxes and segments only, and a
+  // shape a few millimetres tall is a few dozen of them.
+  if (_points.size() < 3)
+  {
+    return;
+  }
+  float minY = _points[0].y;
+  float maxY = _points[0].y;
+  for (const Point& point : _points)
+  {
+    minY = std::min(minY, point.y);
+    maxY = std::max(maxY, point.y);
+  }
+  for (float y = std::floor(minY) + 0.5f; y < maxY; y += 1.0f)
+  {
+    float minX = 0.0f;
+    float maxX = 0.0f;
+    bool found = false;
+    for (std::size_t index = 0; index < _points.size(); ++index)
+    {
+      const Point& a = _points[index];
+      const Point& b = _points[(index + 1) % _points.size()];
+      if ((a.y <= y && y < b.y) || (b.y <= y && y < a.y))
+      {
+        const float x = a.x + (y - a.y) * (b.x - a.x) / (b.y - a.y);
+        minX = found ? std::min(minX, x) : x;
+        maxX = found ? std::max(maxX, x) : x;
+        found = true;
+      }
+    }
+    if (found)
+    {
+      const float middle = (minX + maxX) * 0.5f;
+      const float halfRun = std::max(0.0f, (maxX - minX) * 0.5f - 0.5f);
+      m_draw->Line({middle - halfRun, y}, {middle + halfRun, y}, 1.0f, _color);
+    }
+  }
+}
+
+// ── The overlay layer (ADR-022) ──────────────────────────────────────────────────────────────────
+
+void Ui::OpenPopover(WidgetId _id) noexcept
+{
+  m_popover = _id;
+  m_popoverFresh = true;
+  m_anotherFrame = true;
+}
+
+void Ui::ClosePopover() noexcept
+{
+  m_popover.reset();
+  m_anotherFrame = true;
+}
+
+float Ui::PopoverPaddingPixels() const noexcept
+{
+  return Pixels(POPOVER_PADDING_MILLIMETERS);
+}
+
+void Ui::BeginOverlay() noexcept
+{
+  m_draw = &m_overlayDraw;
+  m_layer = HitLayer::OverlayContent;
+}
+
+void Ui::EndOverlay() noexcept
+{
+  m_draw = m_pageDraw;
+  m_layer = HitLayer::Page;
+}
+
+void Ui::AddCover(WidgetId _id, const Rect& _area)
+{
+  // A cover takes exactly the touches on it: it is not grown to a target's size.
+  m_targets.push_back({_id, _area, _area, HitLayer::OverlayCover});
+}
+
+Rect Ui::PlaceBeside(const Rect& _anchor, Size _size) const noexcept
+{
+  const Rect room = Bounds().Inflated(-SpacingPixels());
+  const float reach = Pixels(POINTER_MILLIMETERS) + 2.0f;
+  const Point middle = _anchor.Center();
+  const float across = ClampStart(middle.x - _size.width * 0.5f, _size.width, room.left, room.right);
+  const float down = ClampStart(middle.y - _size.height * 0.5f, _size.height, room.top, room.bottom);
+
+  const std::array<Rect, 4> sides = {
+    Rect::At({across, _anchor.bottom + reach}, _size),             // below
+    Rect::At({across, _anchor.top - reach - _size.height}, _size), // above
+    Rect::At({_anchor.right + reach, down}, _size),                // right
+    Rect::At({_anchor.left - reach - _size.width, down}, _size),   // left
+  };
+  for (const Rect& side : sides)
+  {
+    if (Inside(side, room))
+    {
+      return side;
+    }
+  }
+  // No side has room: over the anchor, kept on the screen.
+  return Rect::At({across, ClampStart(_anchor.bottom + reach, _size.height, room.top, room.bottom)}, _size);
+}
+
+void Ui::DrawPointer(const Rect& _panel, const Rect& _anchor, Color _color)
+{
+  const float reach = Pixels(POINTER_MILLIMETERS);
+  const float corner = Pixels(CORNER_MILLIMETERS) + reach;
+  const Point middle = _anchor.Center();
+  const float x = std::clamp(middle.x, _panel.left + corner, std::max(_panel.left + corner, _panel.right - corner));
+  const float y = std::clamp(middle.y, _panel.top + corner, std::max(_panel.top + corner, _panel.bottom - corner));
+  if (_panel.top >= _anchor.bottom)
+  {
+    const std::array<Point, 3> points = {Point{x - reach, _panel.top + 1.0f}, Point{x, _panel.top - reach},
+                                         Point{x + reach, _panel.top + 1.0f}};
+    FillPolygon(points, _color);
+  }
+  else if (_panel.bottom <= _anchor.top)
+  {
+    const std::array<Point, 3> points = {Point{x - reach, _panel.bottom - 1.0f}, Point{x + reach, _panel.bottom - 1.0f},
+                                         Point{x, _panel.bottom + reach}};
+    FillPolygon(points, _color);
+  }
+  else if (_panel.left >= _anchor.right)
+  {
+    const std::array<Point, 3> points = {Point{_panel.left + 1.0f, y - reach}, Point{_panel.left + 1.0f, y + reach},
+                                         Point{_panel.left - reach, y}};
+    FillPolygon(points, _color);
+  }
+  else if (_panel.right <= _anchor.left)
+  {
+    const std::array<Point, 3> points = {Point{_panel.right - 1.0f, y - reach}, Point{_panel.right + reach, y},
+                                         Point{_panel.right - 1.0f, y + reach}};
+    FillPolygon(points, _color);
+  }
+}
+
+bool Ui::Popover(WidgetId _id, const Rect& _anchor, Size _contentSize, const PopoverContent& _content)
+{
+  if (m_popover != _id)
+  {
+    return false;
+  }
+  m_popoverDrawn = true;
+  const float padding = PopoverPaddingPixels();
+  const Rect panel = PlaceBeside(_anchor, {_contentSize.width + 2.0f * padding, _contentSize.height + 2.0f * padding});
+  const float corner = Pixels(CORNER_MILLIMETERS);
+
+  BeginOverlay();
+  // Everything outside the panel closes it; the panel itself only covers what is under it.
+  AddCover(ChildId(_id, DISMISS_PART), Bounds());
+  AddCover(ChildId(_id, PANEL_PART), panel);
+  m_draw->FillRect({panel.left + 2.0f, panel.top + 4.0f, panel.right + 2.0f, panel.bottom + 6.0f},
+                   m_theme.background.WithAlpha(SHADOW_ALPHA), corner);
+  m_draw->FillRect(panel, m_theme.raised, corner);
+  m_draw->StrokeRect(panel, m_theme.mutedText.WithAlpha(0.6f), 1.0f, corner);
+  DrawPointer(panel, _anchor, m_theme.raised);
+  if (_content)
+  {
+    _content(*this, panel.Inflated(-padding));
+  }
+  EndOverlay();
+  return true;
+}
+
+bool Ui::CoachMark(WidgetId _id, const Rect& _target, std::wstring_view _title, std::wstring_view _text, std::wstring_view _step,
+                   std::wstring_view _primary)
+{
+  const float spacing = SpacingPixels();
+  const float corner = Pixels(CORNER_MILLIMETERS);
+  const Rect screen = Bounds();
+  const Rect hole = _target.Inflated(spacing * 0.5f);
+
+  BeginOverlay();
+  const Color veil = m_theme.background.WithAlpha(VEIL_ALPHA);
+  const std::array<Rect, 4> veils = {
+    Rect{screen.left, screen.top, screen.right, hole.top},
+    Rect{screen.left, hole.bottom, screen.right, screen.bottom},
+    Rect{screen.left, hole.top, hole.left, hole.bottom},
+    Rect{hole.right, hole.top, screen.right, hole.bottom},
+  };
+  for (std::size_t index = 0; index < veils.size(); ++index)
+  {
+    const Rect& part = veils[index];
+    if (part.Width() > 0.0f && part.Height() > 0.0f)
+    {
+      m_draw->FillRect(part, veil);
+      AddCover(ChildId(_id, VEIL_PART + index), part);
+    }
+  }
+  m_draw->StrokeRect(hole, m_theme.motion, 2.0f, corner);
+
+  // The card: the title, the text, the step, and the button, one under another.
+  const float padding = PopoverPaddingPixels();
+  const float width = std::min(Pixels(COACH_CARD_MILLIMETERS), screen.Width() - 2.0f * spacing);
+  const float inner = std::max(1.0f, width - 2.0f * padding);
+  TextStyle bold = Body();
+  bold.weight = FontWeight::Bold;
+  const float titleHeight = Measure(_title, bold, inner).height;
+  const float textHeight = Measure(_text, Body(), inner).height;
+  const float stepHeight = Measure(_step, Body(), inner).height;
+  const float small = spacing * 0.5f;
+  float height = 2.0f * padding + titleHeight;
+  height += textHeight > 0.0f ? small + textHeight : 0.0f;
+  height += stepHeight > 0.0f ? small + stepHeight : 0.0f;
+  height += _primary.empty() ? 0.0f : spacing + TargetPixels();
+  const Rect card = PlaceBeside(hole, {width, height});
+  AddCover(ChildId(_id, CARD_PART), card);
+  m_draw->FillRect({card.left + 2.0f, card.top + 4.0f, card.right + 2.0f, card.bottom + 6.0f}, m_theme.background.WithAlpha(SHADOW_ALPHA),
+                   corner);
+  m_draw->FillRect(card, m_theme.raised, corner);
+  m_draw->StrokeRect(card, m_theme.motion, OUTLINE_PIXELS, corner);
+  DrawPointer(card, hole, m_theme.raised);
+
+  const float left = card.left + padding;
+  float top = card.top + padding;
+  top += Label({left, top, left + inner, card.bottom}, _title, bold, m_theme.text);
+  if (textHeight > 0.0f)
+  {
+    top += small;
+    top += Label({left, top, left + inner, card.bottom}, _text, Body(), m_theme.text);
+  }
+  if (stepHeight > 0.0f)
+  {
+    top += small;
+    top += Label({left, top, left + inner, card.bottom}, _step, Body(), m_theme.mutedText);
+  }
+  bool activated = false;
+  if (!_primary.empty())
+  {
+    top += spacing;
+    const float buttonWidth = std::min(inner, Measure(_primary, bold, inner).width + 2.0f * Body().emPixels);
+    activated = Button(ChildId(_id, PRIMARY_PART), {card.right - padding - buttonWidth, top, card.right - padding, top + TargetPixels()},
+                       _primary, Emphasis::Primary);
+  }
+  EndOverlay();
+  return activated;
+}
+
+void Ui::Remember(WidgetId _id, const Rect& _rect)
+{
+  m_remembered.emplace_back(_id, _rect);
+}
+
+std::optional<Rect> Ui::Remembered(WidgetId _id) const noexcept
+{
+  for (const auto& [id, rect] : m_previousRemembered)
+  {
+    if (id == _id)
+    {
+      return rect;
+    }
+  }
+  return std::nullopt;
+}
+
+float Ui::GlyphPixels() const noexcept
+{
+  return Body().emPixels * GLYPH_EMS;
+}
+
+float Ui::MeasureWidth() const noexcept
+{
+  return std::max(1.0f, m_frame.viewport.width);
+}
+
 void Ui::AddTarget(WidgetId _id, const Rect& _visual)
 {
-  m_targets.push_back({_id, _visual, TargetFor(_visual, TargetPixels())});
+  m_targets.push_back({_id, _visual, TargetFor(_visual, TargetPixels()), m_layer});
 }
 
 void Ui::DrawFocus(WidgetId _id, const Rect& _visual)

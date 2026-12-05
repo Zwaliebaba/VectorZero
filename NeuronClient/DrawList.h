@@ -90,6 +90,9 @@ public:
   void Line(Point _from, Point _to, float _widthPixels, Color _color);
   void Text(std::wstring_view _text, const TextStyle& _style, const Rect& _bounds, Color _color);
 
+  /// Adds everything _other draws after what this list draws, in its order (ADR-022).
+  void Append(const DrawList& _other);
+
   [[nodiscard]] const std::vector<ShapeInstance>& Shapes() const noexcept
   {
     return m_shapes;
