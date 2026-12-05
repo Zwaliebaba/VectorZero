@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Geometry.h"
+#include "MapLabel.h"
 #include "StarSystem.h"
 
 #include <cstddef>
@@ -12,15 +13,9 @@
 namespace GameApp
 {
 
-/// One name on the map: for one mark, or for several drawn too close together to be told apart.
-struct MapLabel
-{
-  std::string text;
-  float leftPixels = 0.0f;         // the left edge of the leftmost mark it names
-  float rightPixels = 0.0f;        // the right edge of the rightmost
-  float centerYPixels = 0.0f;      // the mean height of its marks
-  std::vector<std::size_t> bodies; // the bodies it names, by index, in order
-};
+// The label and its placement are the kit's (NeuronClient/MapLabel.h); the bodies it names are the game's.
+using NeuronClient::MapLabel;
+using NeuronClient::PlaceLabels;
 
 /// The labels for the bodies of _system drawn at _points, where an empty point is a body not drawn.
 /// Marks less than _mergePixels apart share one label, and so does a chain of them. A label for
@@ -29,11 +24,5 @@ struct MapLabel
 [[nodiscard]] std::vector<MapLabel> LabelBodies(const CommonLogic::StarSystem& _system,
                                                 std::span<const std::optional<NeuronClient::Point>> _points, float _markRadiusPixels,
                                                 float _mergePixels);
-
-/// Where each of _labels goes, in order, given its measured _sizes: to the right of its marks, or
-/// else to the left, _gapPixels clear of them. A label that would overlap one already placed on
-/// both sides is not drawn.
-[[nodiscard]] std::vector<std::optional<NeuronClient::Rect>> PlaceLabels(std::span<const MapLabel> _labels,
-                                                                         std::span<const NeuronClient::Size> _sizes, float _gapPixels);
 
 } // namespace GameApp
