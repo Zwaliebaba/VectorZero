@@ -324,7 +324,7 @@ jobs:
 
       # Through the solution (AGENTS.md §3), and only the FxCompile target: it compiles the shaders
       # into the headers Renderer.cpp includes, and is a no-op in every project with no shader.
-      # Not /t:NeuronClient -- with a .slnx, MSBuild hands that name to every project as a target.
+      # Not /t:Engine\NeuronClient, which would compile NeuronCore and NeuronClient as well.
       - name: Compile the shader headers
         shell: pwsh
         run: |
