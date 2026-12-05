@@ -207,6 +207,7 @@
   <ItemGroup>
     <ClCompile Include="DelayBarLayoutTests.cpp" />
     <ClCompile Include="DevControlsTests.cpp" />
+    <ClCompile Include="DrillFlowTests.cpp" />
     <ClCompile Include="DrillSessionTests.cpp" />
     <ClCompile Include="FramingTests.cpp" />
     <ClCompile Include="KitCardScreenTests.cpp" />
