@@ -96,12 +96,13 @@ public:
 
 private:
   MapCamera m_camera;
-  std::optional<FramingKind> m_pendingFraming = FramingKind::Neighborhood;
+  std::optional<FramingKind> m_pendingFraming;
   std::optional<FramingKind> m_framing;
   std::vector<MapMark> m_marks;   // as drawn on the last frame, which is what a touch is matched against
   std::vector<MapMark> m_choices; // the chooser is open while this holds anything
   std::optional<MapMark> m_selected;
   std::optional<MapSubject> m_pendingChoice;
+  bool m_placed = false; // the first frame, which frames your own region, has been drawn
   std::vector<NeuronClient::Rect> m_placedLabels;
   std::vector<NeuronClient::Rect> m_markVisuals;
   NeuronClient::Point m_chooserAnchor; // where the touch that opened the chooser was
