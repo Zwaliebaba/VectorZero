@@ -452,9 +452,9 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 
 **What changed.** The owner's decisions of 5 December 2026 (above, and ADR-011), all implemented, on the same thousand seeds:
 - **Cargo in flight is held.** At the read, a convoy still to arrive counts its cargo for the store it will land in.
-- **Buy them off's price rises with each payment to the same raider base**, whichever region pays (D61). The rise used is `BUY_OFF_PRICE_RISE_PERCENT` = 100: each payment doubles the price, so 20, 40 and 80 materials. That value is proposed and is the owner's to confirm.
+- **Buy them off's price rises with each payment to the same raider base**, whichever region pays (D61). The rise used is `BUY_OFF_PRICE_RISE_PERCENT` = 100: each payment doubles the price, so 20, 40 and 80 materials. The owner confirmed that value after the rerun.
 - **Buy them off is measured as a habit.** In its branch, once it has answered, it stays the region's standing answer to an assault until the read, and pays each later assault by raiders of the same base at the base's risen price. Every other response is still measured once and goes back to the standing answer. The asymmetry has a reason: the cost the owner wants the response to carry exists only when it is repeated (ADR-011).
-- **A quarter of the fortnights have no convoy due** (`NO_CONVOY_FORTNIGHT_PERCENT` = 25). Of the thousand seeds, 254 sail none of section 12's convoys, and the other 746 draw the same plans they drew before.
+- **A quarter of the fortnights have no convoy due** (`NO_CONVOY_FORTNIGHT_PERCENT` = 25, confirmed by the owner after the rerun). Of the thousand seeds, 254 sail none of section 12's convoys, and the other 746 draw the same plans they drew before.
 - **G1 counts over decisive occurrences**, with ties within a material counting as best for each response in them.
 
 **The occurrences.** 47,521, against 48,393 in the run before. Convoys are threatened less often (3,017 against 4,089), since a quarter of the fortnights have none. Supply alarms rise from 590 to 695, and assaults from 4,948 to 5,113. Four branches did not raise their situation again.
@@ -481,7 +481,7 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 
 **G1 still fails, on two responses:**
 - **Buy them off** is best in 82.5% of decisive assaults as a habit. Measured once, as before, it was 79.8%. That figure needs no rerun, because a first payment's price did not change.
-- **Shadow** is best in 71.8% of decisive inbound contacts, 1.8 points over. None of the decisions was about it, and it moved by 0.4 points.
+- **Shadow** is best in 71.8% of decisive inbound contacts, 1.8 points over. None of the decisions was about it, and it moved by 0.4 points. The owner accepted it on 5 December 2026 as a known edge, to be revisited after G1's play half (MvpPlan section 15).
 
 **Emergency run is inside the band.** It is best in 30.6% of decisive supply alarms, against 0.7%.
 
@@ -504,6 +504,11 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 - **The cargo cause is gone.** At Tuve on 20261547 and 20261343, and in Vesper Works' second assault on 20262144, Buy them off is now best. Those were three of the six wins traced above, and Vesper Works' convoy to Halla, in flight at the read, was most of Hold's margin.
 - **The siege cause stays, as decided (D62).** Farpoint on 20261997 still goes to Hold, by 22.4 materials. At Tuve on 20262154, Hold ties with the scuttle in the second assault and leads Buy them off by 19.5. Pale Harbor's fortnight, 20261679, now has no convoy due, and its raids are drawn again.
 - **Hold's largest wins now are larger, and were not traced.** They are at Farpoint on 20261921, its second assault (96.7 materials over the next best); at Vesper Works on 20261353 and 20261850, both second assaults (62.1 and 61.4); and at Vesper Works on 20261355 (46.8). Hold wins by more than a material in 35 assaults, against 43 before: fewer wins, some by more.
+
+**What comes next, as the owner decided on 5 December 2026:**
+- **The next catalogue change is D63: the buy-off price follows the loot.** The first price becomes a share of what the raider could sack at that target, so buying off pays part to save the rest, and D61's doubling for each earlier payment to the same base applies on top. The share is set on a rerun of these thousand fortnights. The rising price alone could not do it: a habit meets a second raid from its base in only a fifth of assaults.
+- **The Briefing's comparison must show the price as it is at that moment.** `CommonLogic/AnswerComparison.cpp` shows the catalogue's first price, 20, even where the base has been paid before and the next payment costs 40. That is fixed with D63's implementation.
+- **Hold's largest wins are traced in the same round:** Farpoint on 20261921, and Vesper Works on 20261353 and 20261850.
 
 **Where each response is best alone**, in the rerun, by settlement, or by region for situations 4 and 5:
 - Stand to: Vesper Works 413, Halla 291, Pale Harbor 154, Vesper Cut 87, Brask 74, Tuve 27, Farpoint 8.
@@ -628,7 +633,7 @@ The same three arms, on the rerun's fortnights, with the answer book taken from 
 - **By situation, between scale 100 and 0:** for the desk's ruler, 9 of 2,975 inbound contacts, none of 1,016 assaults and 84 of 676 threats differ. For the reach ruler, 41 inbound contacts, 932 of 1,016 assaults and 29 threats differ.
 - **The reading is unchanged.** For the desk's ruler the delay is decoration at the Pale between 100 and 0, with assaults or without, and 12.5% to 16.5% of decisions differ against scale 500. For the reach ruler it is not decoration between 100 and 0 (21.5%) only because of the assaults, which an order from Vesper meets inside their hour only with the delay off. Without them, 1.9% differ.
 
-Layout or thrust is the owner's to decide on these figures (`GameDesign.md` open item 18).
+**Layout or thrust stays open** (`GameDesign.md` open item 18, the owner's decision of 5 December 2026). These figures show that neither makes the delay decisive at the desk. The desk's six-hour floor hides the one situation where the delay decides, an assault, so the floor is a candidate alongside layout and thrust. The three are weighed after G1's play half.
 
 **What it does not measure.**
 - **A ruler's answers change nothing downstream.** They are read off each arm's policy run, not sent. A decision's consequences do not change the later occurrences, so the counts are of first-order differences.
