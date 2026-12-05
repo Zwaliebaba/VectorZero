@@ -1157,6 +1157,8 @@ public:
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"New operation")}));
     Assert::IsTrue(harness.Screens().Composing(), L"loop check 1");
+    // The tab's own button opens the composer for the next frame, as a force's button does.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"An operation");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"›")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
