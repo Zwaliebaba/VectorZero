@@ -23,11 +23,17 @@ clang-tidy ran after the tests on the same four cores. It needs from the build o
 
 **Measured.** These are wall-clock step times from `gh api .../actions/runs/<id>/jobs`, on GitHub's `windows-latest` four-vCPU runners. Runner speed varied by about 1.5× between runs on the same commit.
 
-| | baseline (47501250743) | sharded, packed (47505141886) |
-|---|---|---|
-| Run the tests | 260 s | 104 s |
-| of which listing and setup | under 5 s | 4 s |
-| slowest shard | — | 99 s, against 95–98 s for the others |
+| | baseline 47501250743 | final 47506631671 | final 47507059314 |
+|---|---|---|---|
+| Build (x64), for runner speed | 64 s | 99 s | 93 s |
+| Run the tests | 260 s | 181 s | 155 s |
+| of which listing and setup | under 5 s | 4 s | 5 s |
+| shards, slowest and fastest | — | 176 s and 174 s | 148 s and 147 s |
+| Run clang-tidy, now in its own job | 91 s on the x64 leg | 107 s | 128 s |
+| x64 leg | 458 s | 308 s | 281 s |
+| whole run, wall clock | 462 s | 313 s | 288 s |
+
+Both final runs landed on runners about 1.5× slower than the baseline's, going by the build. On the fastest runner seen, run 47505141886, the test step took 104 s.
 
 Four concurrent shards do not get four times the throughput. Summed over the shards, GameLogicTests took 308 s, 380 s, 408 s and 702 s on four sharded runs (47504666234, 47505141886, 47503962529, 47502938466), against 256 s serial. Those runs also differed in runner speed, so the two effects cannot be separated, but the floor is clearly the longest test under contention, not the total divided by four. Run 47502938466 dealt the tests round-robin with no durations, and the slowest shard took 234 s against about 150 s for the others. That is why the shards are packed by duration.
 
