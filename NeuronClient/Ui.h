@@ -191,6 +191,12 @@ public:
   {
     return m_previousPrimaries;
   }
+  /// Where the Primary buttons drawn on the page so far in this frame are, for a popover to keep
+  /// clear of (Interface.md 10.2: a hint never covers a primary button).
+  [[nodiscard]] std::span<const Rect> PrimaryRects() const noexcept
+  {
+    return m_primaryRects;
+  }
 
   /// True when this frame changed something a widget shows (a button was activated, a page turned),
   /// so the frame just drawn may already be out of date and another should follow.
@@ -305,8 +311,9 @@ public:
 
   /// While popover _id is open, draws it beside _anchor on the side with room, with a pointer at
   /// the anchor, and _content inside an area of _contentSize. A tap outside it or Escape closes it;
-  /// so does a frame in which it is not drawn. Returns whether it is open.
-  bool Popover(WidgetId _id, const Rect& _anchor, Size _contentSize, const PopoverContent& _content);
+  /// so does a frame in which it is not drawn. Returns whether it is open. A side that would cover
+  /// one of _avoid is passed over while another has room.
+  bool Popover(WidgetId _id, const Rect& _anchor, Size _contentSize, const PopoverContent& _content, std::span<const Rect> _avoid = {});
 
   /// The padding round a popover's content, for sizing it.
   [[nodiscard]] float PopoverPaddingPixels() const noexcept;
@@ -356,7 +363,7 @@ private:
   [[nodiscard]] std::optional<WidgetId> TargetAt(Point _point) const noexcept;
   [[nodiscard]] bool Covered(Point _point) const noexcept;
   [[nodiscard]] bool Focusable(const HitTarget& _target) const noexcept;
-  [[nodiscard]] Rect PlaceBeside(const Rect& _anchor, Size _size) const noexcept;
+  [[nodiscard]] Rect PlaceBeside(const Rect& _anchor, Size _size, std::span<const Rect> _avoid = {}) const noexcept;
   [[nodiscard]] float GlyphPixels() const noexcept;
   [[nodiscard]] float MeasureWidth() const noexcept;
 
@@ -412,6 +419,7 @@ private:
   std::vector<std::pair<WidgetId, Rect>> m_previousRemembered;
   std::size_t m_primaries = 0;
   std::size_t m_previousPrimaries = 0;
+  std::vector<Rect> m_primaryRects; // this frame's, on the page
 
   std::vector<HitTarget> m_targets;
   std::vector<HitTarget> m_previousTargets;

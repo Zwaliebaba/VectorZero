@@ -73,6 +73,7 @@ void Ui::Begin(const FrameDesc& _frame, DrawList& _draw)
   m_popoverDrawn = false;
   m_remembered.clear();
   m_primaries = 0;
+  m_primaryRects.clear();
   m_targets.clear();
   m_lists.clear();
   m_pageTurns.clear();
@@ -417,6 +418,7 @@ bool Ui::Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emp
   if (_emphasis == Emphasis::Primary && m_draw == m_pageDraw)
   {
     ++m_primaries;
+    m_primaryRects.push_back(_visual);
   }
 
   // Pressed is always a heavier outline, never only a change of fill.
@@ -1065,13 +1067,19 @@ void Ui::AddCover(WidgetId _id, const Rect& _area)
   m_targets.push_back({_id, _area, _area, HitLayer::OverlayCover});
 }
 
-Rect Ui::PlaceBeside(const Rect& _anchor, Size _size) const noexcept
+Rect Ui::PlaceBeside(const Rect& _anchor, Size _size, std::span<const Rect> _avoid) const noexcept
 {
   const Rect room = Bounds().Inflated(-SpacingPixels());
   const float reach = Pixels(POINTER_MILLIMETERS) + 2.0f;
   const Point middle = _anchor.Center();
   const float across = ClampStart(middle.x - _size.width * 0.5f, _size.width, room.left, room.right);
   const float down = ClampStart(middle.y - _size.height * 0.5f, _size.height, room.top, room.bottom);
+  const auto clear = [_avoid](const Rect& _place)
+  {
+    return std::ranges::none_of(
+      _avoid, [&_place](const Rect& _other)
+      { return _place.left < _other.right && _other.left < _place.right && _place.top < _other.bottom && _other.top < _place.bottom; });
+  };
 
   const std::array<Rect, 4> sides = {
     Rect::At({across, _anchor.bottom + reach}, _size),             // below
@@ -1081,9 +1089,28 @@ Rect Ui::PlaceBeside(const Rect& _anchor, Size _size) const noexcept
   };
   for (const Rect& side : sides)
   {
-    if (Inside(side, room))
+    if (Inside(side, room) && clear(side))
     {
       return side;
+    }
+  }
+  if (!_avoid.empty())
+  {
+    // No side is clear of what it must not cover: the nearest place on the screen, above or below
+    // the anchor's middle, that is clear, though it may cover the anchor itself.
+    const float spacing = std::max(1.0f, SpacingPixels());
+    const int steps = static_cast<int>(room.Height() / spacing);
+    for (int step = 0; step <= steps; ++step)
+    {
+      const float offset = static_cast<float>(step) * spacing;
+      for (const float top : {down - offset, down + offset})
+      {
+        const Rect place = Rect::At({across, top}, _size);
+        if (Inside(place, room) && clear(place))
+        {
+          return place;
+        }
+      }
     }
   }
   // No side has room: over the anchor, kept on the screen.
@@ -1123,7 +1150,7 @@ void Ui::DrawPointer(const Rect& _panel, const Rect& _anchor, Color _color)
   }
 }
 
-bool Ui::Popover(WidgetId _id, const Rect& _anchor, Size _contentSize, const PopoverContent& _content)
+bool Ui::Popover(WidgetId _id, const Rect& _anchor, Size _contentSize, const PopoverContent& _content, std::span<const Rect> _avoid)
 {
   if (m_popover != _id)
   {
@@ -1131,7 +1158,7 @@ bool Ui::Popover(WidgetId _id, const Rect& _anchor, Size _contentSize, const Pop
   }
   m_popoverDrawn = true;
   const float padding = PopoverPaddingPixels();
-  const Rect panel = PlaceBeside(_anchor, {_contentSize.width + 2.0f * padding, _contentSize.height + 2.0f * padding});
+  const Rect panel = PlaceBeside(_anchor, {_contentSize.width + 2.0f * padding, _contentSize.height + 2.0f * padding}, _avoid);
   const float corner = Pixels(CORNER_MILLIMETERS);
 
   BeginOverlay();

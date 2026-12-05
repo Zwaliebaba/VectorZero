@@ -27,6 +27,7 @@ struct SeatFeed
   CommonLogic::SimTime now;
   CommonLogic::SeatLocation location;
   std::int32_t delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS;
+  std::optional<CommonLogic::SimTime> lastVisit; // when the last visit to end began, from VisitTracker
 
   [[nodiscard]] bool Ready() const noexcept
   {

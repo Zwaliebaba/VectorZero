@@ -264,7 +264,7 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
   // Left: where and when, which opens the light to each region.
   if (_feed.Ready())
   {
-    const std::wstring where = std::format(L"{} · {}", DayClockText(_feed.now), WhereText(_feed));
+    const std::wstring where = std::format(L"{} · {}", DayClockText(_feed.now), AboardText(_feed));
     const NeuronClient::Rect whereRect = {_bar.left, _bar.top, std::max(_bar.left + target, right), _bar.bottom};
     if (_ui.Button(NeuronClient::MakeId("seat-where"), whereRect, L"", NeuronClient::Emphasis::Quiet))
     {
@@ -275,7 +275,7 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
     const float height = _ui.Measure(where, bold, whereRect.Width()).height;
     _ui.Label({whereRect.left, whereRect.Center().y - std::min(height, whereRect.Height()) * 0.5f, whereRect.right, whereRect.bottom},
               where, bold, theme.text);
-    const std::wstring said = std::format(L"You are {}. {}", WhereText(_feed), LightLine(_feed));
+    const std::wstring said = std::format(L"You are {}. {}", SeatPlaceText(_feed), LightLine(_feed));
     const float width = std::min(_ui.Pixels(HINT_MILLIMETERS), _ui.Bounds().Width() * 0.8f);
     _ui.Popover(WHERE_POPOVER, whereRect, {width, _ui.Measure(said, _ui.Body(), width).height},
                 [said = said](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
@@ -481,20 +481,21 @@ void SeatScreens::ShowHint(NeuronClient::Ui& _ui, SeatScreensResult& _result)
   const std::wstring text(HintText(*m_hintShown));
   const float height =
     _ui.Measure(title, bold, width).height + _ui.Measure(text, _ui.Body(), width).height + _ui.TargetPixels() + _ui.SpacingPixels();
-  _ui.Popover(HINT_POPOVER, anchor, {width, height},
-              [&](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
-              {
-                float top = _area.top + _inner.Label(_area, title, bold, _inner.Colors().text);
-                top += _inner.Label({_area.left, top, _area.right, _area.bottom}, text, _inner.Body(), _inner.Colors().text) +
-                       _inner.SpacingPixels();
-                if (_inner.Button(NeuronClient::MakeId("seat-hint-done"),
-                                  {_area.left, top, std::min(_area.right, _area.left + _inner.Pixels(MAP_BUTTON_MILLIMETERS)),
-                                   top + _inner.TargetPixels()},
-                                  L"Got it", NeuronClient::Emphasis::Quiet))
-                {
-                  _inner.ClosePopover();
-                }
-              });
+  _ui.Popover(
+    HINT_POPOVER, anchor, {width, height},
+    [&](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
+    {
+      float top = _area.top + _inner.Label(_area, title, bold, _inner.Colors().text);
+      top += _inner.Label({_area.left, top, _area.right, _area.bottom}, text, _inner.Body(), _inner.Colors().text) + _inner.SpacingPixels();
+      if (_inner.Button(
+            NeuronClient::MakeId("seat-hint-done"),
+            {_area.left, top, std::min(_area.right, _area.left + _inner.Pixels(MAP_BUTTON_MILLIMETERS)), top + _inner.TargetPixels()},
+            L"Got it", NeuronClient::Emphasis::Quiet))
+      {
+        _inner.ClosePopover();
+      }
+    },
+    _ui.PrimaryRects());
 }
 
 } // namespace GameApp

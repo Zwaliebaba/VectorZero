@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -111,8 +112,10 @@ private:
   bool m_aimsOpen = false;
   bool m_makeStanding = false;
   std::optional<std::size_t> m_chosen;
-  std::set<CardKey> m_kept;   // "Yours to change" cards whose standing orders the player kept
-  std::set<CardKey> m_opened; // cards the player has opened, for the headline's count
+  bool m_perPlaceOpen = false;                   // a raid card's "Different answer for one place…"
+  std::map<std::size_t, std::size_t> m_perPlace; // a raid card's situation, by index, to the answer chosen for it alone
+  std::set<CardKey> m_kept;                      // "Yours to change" cards whose standing orders the player kept
+  std::set<CardKey> m_opened;                    // cards the player has opened, for the headline's count
   std::size_t m_listFirst = 0;
   std::size_t m_cardFirst = 0;
   float m_cardHeight = 0.0f;
