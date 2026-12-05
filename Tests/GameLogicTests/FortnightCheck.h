@@ -109,8 +109,11 @@ struct Occurrence
   std::uint32_t spills = 0;
 
   /// With FortnightCheck::branchApplied: the figure of a branch that stands the response the policy
-  /// applied, which should be the policy's own.
+  /// applied, which is the policy's own unless that branch spilled. Standing the answer the governor
+  /// gives by default changes nothing, but a default that depends on the contact, as the inbound one
+  /// does, can differ from the standing answer for another contact in the region.
   std::optional<std::int64_t> appliedBranchHeldTenths;
+  std::uint32_t appliedBranchSpills = 0;
 };
 
 // D57: a point of strength is 20 materials, a unit of propellant 3 (ADR-011).
@@ -485,6 +488,7 @@ inline void TryResponse(const GameLogic::RulersDesk& _start, const CheckLedger& 
       again.heldTenths[slot].reset();
       TryResponse(start.desk, start.ledger, desk.universe, _check, again, *occurrence.applied, policyHeld);
       occurrence.appliedBranchHeldTenths = again.heldTenths[slot];
+      occurrence.appliedBranchSpills = again.spills - occurrence.spills;
     }
   }
   return occurrences;

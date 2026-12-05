@@ -27,6 +27,7 @@ namespace
 
 constexpr std::uint64_t SEED = 20261205;
 constexpr std::uint32_t VESPER_WORKS = 3;
+constexpr std::uint32_t VESPER_CUT = 4;
 
 /// The first eight hours of the generated fortnight of SEED, each occurrence read twelve hours after
 /// it opened: the full check, cut to what CI can afford (Design/Playtests/Rules1-Checks.md).
@@ -63,6 +64,7 @@ public:
     Assert::AreEqual(std::size_t{11}, occurrences.size());
 
     std::size_t applied = 0;
+    std::size_t reproduced = 0;
     for (const Occurrence& occurrence : occurrences)
     {
       Assert::IsFalse(std::ranges::contains(occurrence.trials, Trial::Diverged), L"A branch did not raise its situation again.");
@@ -70,13 +72,20 @@ public:
       {
         continue;
       }
-      // Standing the answer the policy applied gives the policy's run, so that response needs no branch.
+      // Standing the answer the policy applied gives the policy's run unless it spills onto another
+      // situation, so that response needs no branch.
       ++applied;
       const std::size_t slot = SlotOf(*occurrence.applied);
       Assert::IsTrue(occurrence.trials[slot] == Trial::Measured);
-      Assert::IsTrue(occurrence.appliedBranchHeldTenths.has_value() && occurrence.appliedBranchHeldTenths == occurrence.heldTenths[slot]);
+      Assert::IsTrue(occurrence.appliedBranchHeldTenths.has_value());
+      if (occurrence.appliedBranchSpills == 0)
+      {
+        Assert::IsTrue(occurrence.appliedBranchHeldTenths == occurrence.heldTenths[slot]);
+        ++reproduced;
+      }
     }
     Assert::AreEqual(std::size_t{3}, applied);
+    Assert::AreEqual(std::size_t{2}, reproduced);
 
     // Raiders besiege Vesper Works six hours in. Holding and scuttling lose the same before the clock
     // runs out; buying them off pays 20 materials and loses more than a material over both.
@@ -85,12 +94,20 @@ public:
     Assert::IsTrue(std::ranges::all_of(assault.trials, [](Trial _trial) { return _trial == Trial::Measured; }));
     Assert::IsTrue(BestAnswers(assault) == std::array<bool, 3>{true, true, false});
 
-    // The contact inbound to Vesper Works: shadowing it holds more than a material over standing to,
+    // The contact inbound to Vesper Works outnumbers its guard, which doctrine therefore sends out to
+    // shadow it and not to cover the approach. Shadowing holds more than a material over standing to,
     // which docks the freighters and costs a quarter of the Works' output.
     const Occurrence& inbound = Find(occurrences, SituationKind::UnknownContactInbound, VESPER_WORKS);
-    Assert::IsTrue(inbound.applied == Response::StandTo);
+    Assert::IsTrue(inbound.applied == Response::Shadow);
     Assert::IsTrue(inbound.trials[SlotOf(Response::CoverTheApproach)] == Trial::NotOnOffer);
     Assert::IsTrue(BestAnswers(inbound) == std::array<bool, 3>{false, true, false});
+
+    // Vesper Cut's guard cannot shadow, so doctrine stands to there. Standing that answer for the
+    // region stands to at Vesper Works as well: the branch spills, and is not the policy's run.
+    const Occurrence& cut = Find(occurrences, SituationKind::UnknownContactInbound, VESPER_CUT);
+    Assert::IsTrue(cut.applied == Response::StandTo);
+    Assert::AreEqual(std::uint32_t{1}, cut.appliedBranchSpills);
+    Assert::IsTrue(cut.appliedBranchHeldTenths == inbound.heldTenths[SlotOf(Response::StandTo)]);
   }
 
   TEST_METHOD(TheSameFortnightRaisesTheSameSituationsAtEveryDelayScale)
@@ -107,7 +124,8 @@ public:
         Assert::IsTrue(real[index].region == other[index].region && real[index].about == other[index].about &&
                        real[index].contact == other[index].contact && real[index].ordinal == other[index].ordinal);
         Assert::IsTrue(real[index].applied == other[index].applied);
-        Assert::IsFalse(other[index].heldTenths[1].has_value() || other[index].heldTenths[2].has_value());
+        Assert::IsTrue(
+          std::ranges::count_if(other[index].heldTenths, [](const std::optional<std::int64_t>& _held) { return _held.has_value(); }) <= 1);
       }
       // The siege at Vesper Works has an hour before doctrine applies: an order from the seat, a light-
       // minute away, could land in time at any scale, but the desk never offers so short a window.
