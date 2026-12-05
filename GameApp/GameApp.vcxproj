@@ -192,6 +192,7 @@
     <ClInclude Include="RunMarks.h" />
     <ClInclude Include="TestCardScreen.h" />
     <ClInclude Include="TextScreen.h" />
+    <ClInclude Include="TimelineStrip.h" />
     <ClInclude Include="VisitQuestionsScreen.h" />
     <ClInclude Include="VisitTracker.h" />
     <ClInclude Include="WallClock.h" />
@@ -211,6 +212,7 @@
     <ClCompile Include="RunMarks.cpp" />
     <ClCompile Include="TestCardScreen.cpp" />
     <ClCompile Include="TextScreen.cpp" />
+    <ClCompile Include="TimelineStrip.cpp" />
     <ClCompile Include="VisitQuestionsScreen.cpp" />
     <ClCompile Include="VisitTracker.cpp" />
     <ClCompile Include="WallClock.cpp" />

@@ -13,6 +13,9 @@
     <Filter Include="Map">
       <UniqueIdentifier>{F2602947-3DBA-586F-A80D-8C8CAC06198D}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Timeline">
+      <UniqueIdentifier>{14E307D8-A9B9-5497-B72F-51E8F6B04B17}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Visits">
       <UniqueIdentifier>{5438D0AC-CB69-5A5D-B55D-1A61D623E3D2}</UniqueIdentifier>
     </Filter>
@@ -37,6 +40,9 @@
     </ClCompile>
     <ClCompile Include="MapLabelsTests.cpp">
       <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="TimelineStripTests.cpp">
+      <Filter>Timeline</Filter>
     </ClCompile>
     <ClCompile Include="VisitTrackerTests.cpp">
       <Filter>Visits</Filter>

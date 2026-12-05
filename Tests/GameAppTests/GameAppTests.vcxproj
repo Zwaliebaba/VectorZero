@@ -209,6 +209,7 @@
     <ClCompile Include="FramingTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />
     <ClCompile Include="MapLabelsTests.cpp" />
+    <ClCompile Include="TimelineStripTests.cpp" />
     <ClCompile Include="VisitTrackerTests.cpp" />
     <ClCompile Include="WorkbenchTests.cpp" />
     <ClCompile Include="pch.cpp">
