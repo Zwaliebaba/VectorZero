@@ -1,0 +1,123 @@
+#pragma once
+
+#include "Flight.h"
+#include "Geometry.h"
+#include "Ids.h"
+#include "PlaceView.h"
+#include "SimTime.h"
+#include "StarSystem.h"
+#include "Track.h"
+#include "Vec2.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace GameApp
+{
+
+// What the map draws and how a finger picks it (MvpPlan 3.5, S5.1), worked out without a window so
+// that tests can hold it: where the seat's own ships are believed to be, how each of the four
+// states of a track looks, and which marks a touch could mean.
+
+/// What a mark on the map stands for.
+enum class MapMarkKind : std::uint8_t
+{
+  Seat,
+  Body,
+  OwnForce,
+  Track
+};
+
+/// One mark: what it stands for, which one of those it is (a body's index, a force's or a contact's
+/// id), and where it is drawn.
+struct MapMark
+{
+  MapMarkKind kind = MapMarkKind::Body;
+  std::uint32_t index = 0;
+  NeuronClient::Point center;
+
+  [[nodiscard]] friend constexpr bool operator==(const MapMark&, const MapMark&) noexcept = default;
+};
+
+/// The marks a touch at _point could mean: those whose target, a square _targetPixels on a side
+/// about the mark, holds the point (MvpPlan 3.9's 9 mm). They are given as indexes into _marks,
+/// nearest first, and of two at the same distance the one drawn later, which is on top. One is
+/// that mark; two or more open the chooser.
+[[nodiscard]] std::vector<std::size_t> MarksUnder(std::span<const MapMark> _marks, NeuronClient::Point _point, float _targetPixels);
+
+/// The shape a mark is drawn in. Each state of a track has its own shape and its own word, so that
+/// colour never carries the state alone (MvpPlan 3.10).
+enum class MarkShape : std::uint8_t
+{
+  Disc,   // a body; a held track
+  Ring,   // a track on rails, at the head of its corridor
+  Dotted, // a bounded track: a ring with a dot, at the centre of its circle
+  Cross,  // a lost track, where it was last seen
+  Square, // one of the player's own forces
+  Hollow, // one of the player's own forces, presumed: an order should have landed and is unheard of
+  Seat    // the seat: a square with a dot
+};
+
+/// How a track in one of its four states is drawn (MvpPlan 3.5's table).
+struct TrackLook
+{
+  MarkShape shape = MarkShape::Disc;
+  bool course = false;   // held: its course, and once it has turned round, its way to where it stops
+  bool corridor = false; // on rails: its line, inside the corridor its age has widened
+  bool bound = false;    // bounded: the circle it may be anywhere in
+  std::wstring_view word;
+};
+
+[[nodiscard]] TrackLook LookOf(CommonLogic::TrackState _state) noexcept;
+
+/// What is written beside a track's mark: its state's word and how old it is. "Held · seen 4 min
+/// ago", "Held · stops Tue 14:05", "On rails · dark 3 h 12 min", "Bounded · dark 5 h 0 min",
+/// "Lost since Tue 02:00".
+[[nodiscard]] std::wstring TrackCaption(const CommonLogic::TrackAssessment& _assessment, CommonLogic::SimTime _now,
+                                        CommonLogic::SimDuration _startSinceMonday);
+
+/// Whether the seat must presume where a force commanded from _command is: an order to it should
+/// have landed by _now, and the seat has heard neither its acknowledgement nor its result (MvpPlan
+/// 3.5). An order that lapsed has been heard of.
+[[nodiscard]] bool IsPresumed(CommonLogic::PlaceId _command, std::span<const CommonLogic::OrderRecord> _orders, CommonLogic::SimTime _now);
+
+/// Where the seat believes one of its own forces is.
+struct OwnForcePlace
+{
+  CommonLogic::Vec2 positionMeters;
+  std::optional<CommonLogic::Flight> flight; // the plan it was last heard to fly, until it arrives
+  CommonLogic::BodyId dockedAt;              // without a flight: where it is; with one, where it left from
+  bool presumed = false;
+};
+
+/// One of the seat's own forces at _now: at its last reported place, carried along the plan the
+/// seat last heard of (MvpPlan 3.5). With a _command, it is presumed while an order to that command
+/// is unheard of. A flight that is over is not carried: the force is at its end.
+[[nodiscard]] OwnForcePlace PlaceOwnForce(const CommonLogic::ForceReading& _reading, std::optional<CommonLogic::PlaceId> _command,
+                                          std::span<const CommonLogic::OrderRecord> _orders, const CommonLogic::StarSystem& _system,
+                                          CommonLogic::SimTime _now);
+
+/// The two ends of _flight in Arden's frame at _timeSeconds: as planned between groups, and inside a
+/// group about where the group is then, since its geometry moves with the group.
+struct FlightEnds
+{
+  CommonLogic::Vec2 fromMeters;
+  CommonLogic::Vec2 toMeters;
+};
+[[nodiscard]] FlightEnds EndsOf(const CommonLogic::Flight& _flight, const CommonLogic::StarSystem& _system, double _timeSeconds);
+
+/// How long a map whose fastest mark moves at _fastestMetersPerSecond may wait before it is drawn
+/// again at _pixelsPerMeter: until that mark has moved REDRAW_STEP_PIXELS, within the bounds of
+/// Framing.h.
+[[nodiscard]] double MapRedrawSeconds(double _fastestMetersPerSecond, double _pixelsPerMeter) noexcept;
+
+/// How fast the track's contact is believed to move, or its circle or corridor to grow, at _now.
+[[nodiscard]] double TrackSpeedMetersPerSecond(const CommonLogic::TrackReport& _report, const CommonLogic::TrackAssessment& _assessment,
+                                               CommonLogic::SimTime _now) noexcept;
+
+} // namespace GameApp

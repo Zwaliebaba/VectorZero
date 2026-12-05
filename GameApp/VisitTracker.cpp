@@ -85,6 +85,15 @@ void VisitTracker::Close(const Moment& _now)
   FinishAsking();
 }
 
+void VisitTracker::EndNow(const Moment& _now)
+{
+  Settle(_now);
+  if (m_presence == Presence::Present)
+  {
+    End(_now, VisitEnd::Chosen);
+  }
+}
+
 std::optional<std::int64_t> VisitTracker::NextCheckWallMilliseconds() const noexcept
 {
   switch (m_presence)

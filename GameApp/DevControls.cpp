@@ -43,4 +43,14 @@ bool DevControls::BeginRun(const NewRunRequest& _request, std::int64_t _wallMill
   return true;
 }
 
+bool DevControls::RevealTruth(RunMarks& _marks) const noexcept
+{
+  if (!m_enabled)
+  {
+    return false;
+  }
+  _marks.counting = false;
+  return true;
+}
+
 } // namespace GameApp

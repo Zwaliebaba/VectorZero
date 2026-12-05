@@ -2,7 +2,11 @@
 
 #include "Client.h"
 
+#include "Arden.h"
 #include "Monitor.h"
+#include "SeatReading.h"
+#include "SeatText.h"
+#include "Tuning.h"
 
 #include <shellapi.h>
 
@@ -16,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -34,6 +39,9 @@ constexpr int EXIT_DEVICE_LOST = 2;
 
 /// The key that opens the developer controls, behind --dev.
 constexpr std::uint8_t DEVELOPER_KEY_DIGIT = 9;
+
+/// However fast sim time runs, the seat screens are drawn no more often than this.
+constexpr double SEAT_FRAME_FLOOR_SECONDS = 0.1;
 
 /// The command line and %LOCALAPPDATA%, read through Windows and handed to ParseLaunchOptions.
 [[nodiscard]] LaunchParse ReadLaunchOptions()
@@ -69,7 +77,8 @@ constexpr std::uint8_t DEVELOPER_KEY_DIGIT = 9;
 
 Client::Client()
   : m_ui([this](std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidthPixels)
-         { return m_text.Measure(_text, _style, _maxWidthPixels); })
+         { return m_text.Measure(_text, _style, _maxWidthPixels); }),
+    m_arden(CommonLogic::MakeArden())
 {
 }
 
@@ -91,6 +100,18 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     MessageBoxW(nullptr, message.c_str(), WINDOW_TITLE, MB_OK | MB_ICONERROR);
     return EXIT_STARTUP_FAILED;
   }
+
+  // The run saved in the folder, if the server accepts it; otherwise the run the server began with
+  // goes on, from the clock this client started.
+  if (m_runHost.load)
+  {
+    if (const std::optional<RunResume> resumed = m_runHost.load(m_options.runFolder); resumed.has_value())
+    {
+      m_clock.Anchor() = resumed->anchor;
+      m_marks = resumed->marks;
+    }
+  }
+  m_savePolicy.emplace(WallClock::WallNow());
 
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
   // give a window of this size.
@@ -117,6 +138,10 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
   while (m_window.WaitAndDispatch())
   {
+    if (m_runHost.catchUp)
+    {
+      m_runHost.catchUp(m_clock.Now());
+    }
     ObserveAttention();
     if (m_window.TakeMonitorChange())
     {
@@ -139,6 +164,14 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
 
     m_visits.Tick(MomentNow());
     PassOnVisits();
+    // A visit has ended when its questions open, not when they are answered (MvpPlan 3.7).
+    const bool asking = m_visits.Asking().has_value();
+    if (asking && !m_askingSeen && m_savePolicy.has_value())
+    {
+      m_savePolicy->VisitEnded();
+    }
+    m_askingSeen = asking;
+    SaveIfDue();
     ScheduleWake();
   }
 
@@ -149,7 +182,8 @@ bool Client::Redraw()
 {
   const std::vector<NeuronClient::InputEvent> input = m_window.TakeInput();
   m_frameDueWallMilliseconds.reset();
-  if (!input.empty())
+  // A tap that answers the questions of a visit that has ended begins no new visit.
+  if (!input.empty() && !m_visits.Asking().has_value())
   {
     m_visits.Activity(MomentNow());
   }
@@ -183,7 +217,24 @@ bool Client::Redraw()
       m_devOpen = true;
       m_window.RequestRedraw();
     }
-    result = m_workbench.Show(m_ui, m_stats, m_clock.Now(), m_window.IsFullScreen());
+    if (m_runHost.seat)
+    {
+      const std::optional<double> mapSimSeconds = ShowSeat();
+      result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
+      // The seat's clock reads to the minute: the next frame is due when it turns over, or sooner
+      // when something on the map moves half a pixel first.
+      const std::int64_t simMilliseconds = m_clock.Now().InMilliseconds();
+      const std::int64_t toNextMinute = CommonLogic::MILLISECONDS_PER_MINUTE -
+                                        ((simMilliseconds % CommonLogic::MILLISECONDS_PER_MINUTE) + CommonLogic::MILLISECONDS_PER_MINUTE) %
+                                          CommonLogic::MILLISECONDS_PER_MINUTE;
+      const double simSeconds =
+        std::min(static_cast<double>(toNextMinute) / 1000.0, mapSimSeconds.value_or(std::numeric_limits<double>::max()));
+      result.redrawAfterSeconds = std::max(SEAT_FRAME_FLOOR_SECONDS, simSeconds / static_cast<double>(m_clock.Anchor().SpeedFactor()));
+    }
+    else
+    {
+      result = m_workbench.Show(m_ui, m_stats, m_clock.Now(), m_window.IsFullScreen());
+    }
   }
   m_ui.End();
 
@@ -265,36 +316,89 @@ void Client::ShowDeveloperControls()
   }
   if (action.newRun.has_value())
   {
-    if (!m_runHost)
+    if (!m_runHost.newRun)
     {
       m_devStatus = L"This build has no server to start a run in.";
     }
-    else if (m_runHost(*action.newRun) && m_dev.BeginRun(*action.newRun, wall, m_clock.Anchor(), m_marks))
+    else if (m_runHost.newRun(*action.newRun) && m_dev.BeginRun(*action.newRun, wall, m_clock.Anchor(), m_marks))
     {
       m_devStatus = L"A new run began.";
+      m_lastVisitEnd.reset();
     }
     else
     {
       m_devStatus = L"The server did not start the run.";
     }
   }
+  if (action.revealTruth)
+  {
+    // The server writes the truth beside Events.log; the client reads none of it (ADR-015).
+    if (!m_runHost.revealTruth)
+    {
+      m_devStatus = L"This build has no server to ask for the truth.";
+    }
+    else if (m_runHost.revealTruth(m_options.runFolder) && m_dev.RevealTruth(m_marks))
+    {
+      m_devStatus = std::format(L"The truth at {} was written to the run folder. This run no longer counts.", DayClockText(m_clock.Now()));
+    }
+    else
+    {
+      m_devStatus = L"The truth could not be written to the run folder.";
+    }
+  }
   if (action.close)
   {
     m_devOpen = false;
   }
-  if (action.speedFactor.has_value() || action.jump.has_value() || action.newRun.has_value() || action.close)
+  if (action.speedFactor.has_value() || action.jump.has_value() || action.newRun.has_value() || action.revealTruth || action.close)
   {
     m_window.RequestRedraw();
   }
+}
+
+std::optional<double> Client::ShowSeat()
+{
+  SeatFeed feed = m_runHost.seat();
+  feed.system = &m_arden;
+  feed.now = m_clock.Now();
+  const SeatScreensResult result = m_seat.Show(m_ui, feed, m_runHost.orders, m_dev.Enabled(), m_window.IsFullScreen());
+  m_counts.entriesShown += result.entriesShown;
+  m_counts.actionsTaken += result.actionsTaken;
+  m_counts.expectedOpenedWithNothingToDecide = m_counts.expectedOpenedWithNothingToDecide || result.expectedOpenedWithNothingToDecide;
+  if (result.endVisit)
+  {
+    m_visits.EndNow(MomentNow());
+  }
+  if (result.openDeveloper && m_dev.Enabled())
+  {
+    m_devOpen = true;
+  }
+  m_toggleFullScreen = result.toggleFullScreen;
+  if (result.endVisit || result.openDeveloper)
+  {
+    m_window.RequestRedraw();
+  }
+  return result.redrawAfterSimSeconds;
 }
 
 void Client::PassOnVisits()
 {
   for (const Visit& visit : m_visits.TakeFinished())
   {
+    VisitCounts counts = std::exchange(m_counts, VisitCounts{});
+    if (m_runHost.seat)
+    {
+      const SeatFeed feed = m_runHost.seat();
+      if (feed.view != nullptr)
+      {
+        counts.reportsLanded = ReportsLanded(
+          *feed.view, m_lastVisitEnd.value_or(CommonLogic::SimTime::Start() - CommonLogic::SimDuration::Milliseconds(1)), visit.start.sim);
+      }
+    }
+    m_lastVisitEnd = visit.end.sim;
     if (m_visitLog)
     {
-      m_visitLog(visit, m_marks);
+      m_visitLog(MakeVisitRecord(visit, m_marks, counts));
     }
   }
 }
@@ -305,6 +409,11 @@ void Client::ScheduleWake()
   if (const std::optional<std::int64_t> check = m_visits.NextCheckWallMilliseconds(); check.has_value())
   {
     due = due.has_value() ? std::min(*due, *check) : *check;
+  }
+  if (m_savePolicy.has_value() && m_runHost.save)
+  {
+    const std::int64_t save = m_savePolicy->NextIntervalWallMilliseconds();
+    due = due.has_value() ? std::min(*due, save) : save;
   }
   if (!due.has_value())
   {
@@ -319,7 +428,25 @@ int Client::Finish(int _exitCode)
 {
   m_visits.Close(MomentNow());
   PassOnVisits();
+  if (m_savePolicy.has_value())
+  {
+    m_savePolicy->Exiting();
+  }
+  SaveIfDue();
   return _exitCode;
+}
+
+void Client::SaveIfDue()
+{
+  if (!m_savePolicy.has_value() || !m_runHost.save)
+  {
+    return;
+  }
+  const std::int64_t wall = WallClock::WallNow();
+  if (m_savePolicy->Due(wall).has_value() && m_runHost.save(m_options.runFolder, m_clock.Anchor(), m_marks))
+  {
+    m_savePolicy->Saved(wall);
+  }
 }
 
 void Client::RefreshMetrics()

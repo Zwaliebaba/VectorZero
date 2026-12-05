@@ -25,6 +25,9 @@
     <Filter Include="Operations">
       <UniqueIdentifier>{9D57F6EF-07CA-54B4-8478-6F50DF33FC58}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Run">
+      <UniqueIdentifier>{1F213589-9C97-5F63-969E-55A2340C0311}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Space">
       <UniqueIdentifier>{D8A8C77C-2664-55E3-90AC-71C3B8F60271}</UniqueIdentifier>
     </Filter>
@@ -92,6 +95,12 @@
     </ClInclude>
     <ClInclude Include="ResponseBudget.h">
       <Filter>Conflict</Filter>
+    </ClInclude>
+    <ClInclude Include="RunLog.h">
+      <Filter>Run</Filter>
+    </ClInclude>
+    <ClInclude Include="SeatBrief.h">
+      <Filter>Knowledge</Filter>
     </ClInclude>
     <ClInclude Include="Sensing.h">
       <Filter>Knowledge</Filter>
@@ -166,6 +175,9 @@
     </ClCompile>
     <ClCompile Include="ResponseBudget.cpp">
       <Filter>Conflict</Filter>
+    </ClCompile>
+    <ClCompile Include="RunLog.cpp">
+      <Filter>Run</Filter>
     </ClCompile>
     <ClCompile Include="SimTime.cpp">
       <Filter>Time</Filter>
