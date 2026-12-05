@@ -47,8 +47,16 @@ FILTER_SPECIALS = set('()&|=!~\\')
 COMMAND_LINE_LIMIT = 30000  # CreateProcess takes 32767 characters; leave room for the rest of the line.
 
 
+# Never walked when looking for test projects: tooling, packages and build output hold thousands of files and no project.
+NOT_SOURCE = {'.git', '.github', '.vs', 'packages', 'x64', 'ARM64', 'TestResults'}
+
+
 def Suites(platform, configuration):
-  projects = sorted(path for path in ROOT.rglob('*Tests.vcxproj') if 'packages' not in path.relative_to(ROOT).parts)
+  projects = []
+  for folder, subfolders, files in os.walk(ROOT):
+    subfolders[:] = [name for name in subfolders if name not in NOT_SOURCE]
+    projects.extend(pathlib.Path(folder) / name for name in files if name.endswith('Tests.vcxproj'))
+  projects.sort()
   if not projects:
     raise RuntimeError('No *Tests.vcxproj in the tree.')
   suites = []
@@ -64,6 +72,12 @@ def FindVsTest():
   vswhere = pathlib.Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')) / 'Microsoft Visual Studio' / 'Installer' / 'vswhere.exe'
   if not vswhere.is_file():
     raise RuntimeError('vswhere.exe not found; pass --vstest.')
+  # Where Visual Studio installs it, asked first: vswhere's -find walks the whole installation, which takes half a minute.
+  install = subprocess.run([str(vswhere), '-latest', '-products', '*', '-property', 'installationPath'], capture_output=True, text=True).stdout.strip()
+  for relative in (r'Common7\IDE\Extensions\TestPlatform\vstest.console.exe', r'Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe'):
+    candidate = pathlib.Path(install) / pathlib.PureWindowsPath(relative)
+    if install and candidate.is_file():
+      return str(candidate)
   found = subprocess.run([str(vswhere), '-latest', '-products', '*', '-find', r'**\vstest.console.exe'], capture_output=True, text=True)
   lines = [line for line in found.stdout.splitlines() if line.strip()]
   if not lines:
@@ -156,10 +170,11 @@ def Main():
   def Say(text):
     print(f'[{time.monotonic() - started:6.1f}s] {text}', flush=True)
 
-  Say('RunTests: listing the tests')
   try:
     suites = Suites(arguments.platform, arguments.configuration)
+    Say(f'RunTests: found {len(suites)} suite(s)')
     vstest = arguments.vstest or FindVsTest()
+    Say(f'RunTests: {vstest}')
     with concurrent.futures.ThreadPoolExecutor(max_workers=len(suites)) as pool:
       listed = list(pool.map(lambda dll: (dll, ListTests(vstest, arguments.platform, dll)), suites))
   except RuntimeError as error:
