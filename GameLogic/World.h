@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -204,6 +205,14 @@ public:
 
   /// The accepted odds of a region, which its forces fight by. False for a place that is not a region.
   bool SetAcceptedOdds(CommonLogic::PlaceId _region, CommonLogic::AcceptedOdds _odds);
+
+  /// A force's own accepted odds, which it fights by instead of its region's: a raid's, from its
+  /// raid plan (section 14). False for a force that does not exist.
+  bool SetAcceptedOdds(CommonLogic::ForceId _force, CommonLogic::AcceptedOdds _odds);
+
+  /// A body that is a group of its own, on _orbit round Arden: the raiders' base (section 14). The
+  /// save does not hold the star system, so a world with one does not load yet (ADR-014).
+  CommonLogic::BodyId AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit);
 
   /// What a guard that refuses battle at its own settlement does (section 13). The game is played
   /// under GUARD_RULE; S4.11 runs the same night under the other.

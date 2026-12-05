@@ -19,6 +19,9 @@
     <Filter Include="Light">
       <UniqueIdentifier>{F91EBF65-B38A-53CE-893D-A13EBAAC1F6D}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Run">
+      <UniqueIdentifier>{1F213589-9C97-5F63-969E-55A2340C0311}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Space">
       <UniqueIdentifier>{D8A8C77C-2664-55E3-90AC-71C3B8F60271}</UniqueIdentifier>
     </Filter>
@@ -74,6 +77,9 @@
     </ClInclude>
     <ClInclude Include="ResponseBudget.h">
       <Filter>Conflict</Filter>
+    </ClInclude>
+    <ClInclude Include="RunLog.h">
+      <Filter>Run</Filter>
     </ClInclude>
     <ClInclude Include="Sensing.h">
       <Filter>Knowledge</Filter>
@@ -136,6 +142,9 @@
     </ClCompile>
     <ClCompile Include="ResponseBudget.cpp">
       <Filter>Conflict</Filter>
+    </ClCompile>
+    <ClCompile Include="RunLog.cpp">
+      <Filter>Run</Filter>
     </ClCompile>
     <ClCompile Include="SimTime.cpp">
       <Filter>Time</Filter>

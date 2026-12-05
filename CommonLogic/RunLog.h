@@ -1,0 +1,143 @@
+#pragma once
+
+#include "Catalogue.h"
+#include "SimTime.h"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace CommonLogic
+{
+
+// The records of the four logs of a run (MvpPlan 3.8, section 15) and the one text each is
+// written as (ADR-014). Visits.csv, Choices.csv and Beliefs.log are what the seat knew and did,
+// and are filled by the client half; Events.log is the truth, and is filled by the server half.
+// Both halves format through here, so the four files cannot drift apart in their times or words.
+
+/// One visit (3.8): from the window gaining focus after five minutes away to its losing focus,
+/// being minimised or lying idle for five minutes. A row of Visits.csv.
+struct VisitRecord
+{
+  std::uint32_t visit = 0; // counted from 1, in order
+  SimTime start;
+  SimTime end;
+  std::uint32_t entriesShown = 0;
+  std::uint32_t actionsTaken = 0;
+  std::uint32_t expectedReportsLanded = 0; // expected reports that landed since the last visit
+  bool expectedOpenedWithNothingToDecide = false;
+  bool timelineOpenedWithNothingToDecide = false;
+  std::optional<bool> wantedThisVisit; // the two questions at the end of the visit, if answered
+  std::optional<bool> wantsNextVisit;
+  bool counts = true; // no developer control has been used in the run so far
+  std::int32_t delayScaleHundredths = 0;
+};
+
+/// Whether a choice began from a report, or from the player.
+enum class ChoiceOrigin : std::uint8_t
+{
+  Report = 0,
+  Player = 1
+};
+
+/// Whether a choice was made in person, by an order, or by doctrine.
+enum class ChoiceMaker : std::uint8_t
+{
+  InPerson = 0,
+  Doctrine = 1
+};
+
+/// A response chosen or applied, or an operation started (section 15). A row of Choices.csv.
+struct ChoiceRecord
+{
+  SimTime at; // when it was chosen, or applied where it acts
+  std::string region;
+  std::optional<SituationKind> situation; // what it answers; empty for an operation the player began
+  std::uint32_t situationId = 0;          // the region's own count of its situations
+  std::string choice;                     // a response's word (ResponseWord), or an operation's
+  ChoiceOrigin origin = ChoiceOrigin::Report;
+  ChoiceMaker maker = ChoiceMaker::Doctrine;
+  std::optional<SimDuration> window;           // from the sighting to act-by
+  std::optional<bool> orderInTime;             // whether an order could have arrived in time
+  std::optional<bool> orderInTimeWithoutDelay; // and whether it could have with the delay off
+  std::optional<std::int32_t> thrustMilliG;
+  std::vector<std::int32_t> alternativeThrustsMilliG;
+  std::optional<bool> standingWasDefault; // the standing answer was the governor's default
+  std::optional<std::uint64_t> message;   // for one made by doctrine: the message that told the seat
+  std::int32_t delayScaleHundredths = 0;
+};
+
+/// Something that truly happened. A line of Events.log.
+struct TrueEventRecord
+{
+  std::uint64_t id = 0; // given out in order
+  SimTime at;
+  std::string kind;  // one word: "arrives", "fight", "siege-starts" ...
+  std::string where; // a body's name, or empty
+  std::string detail;
+  std::vector<std::uint64_t> told; // the messages that carry news of it, in the order they were sent
+};
+
+/// What the seat believed when a message reached it. A line of Beliefs.log.
+struct BeliefRecord
+{
+  SimTime received;
+  std::uint64_t message = 0;
+  std::string belief;
+};
+
+/// A response's word in the logs: "stand-to", "relieve-at-once" ...
+[[nodiscard]] std::string_view ResponseWord(Response _response) noexcept;
+[[nodiscard]] std::string_view SituationWord(SituationKind _situation) noexcept;
+
+/// A time of the run, exactly and as a clock: "+1d 19:00:00.000 Tue 02:00", for a run that started
+/// on Monday at 07:00. Before the run it reads "-0d 05:00:00.000 Mon 02:00".
+[[nodiscard]] std::string FormatRunTime(SimTime _time);
+
+/// The first line of each file.
+[[nodiscard]] std::string_view VisitsHeader() noexcept;
+[[nodiscard]] std::string_view ChoicesHeader() noexcept;
+[[nodiscard]] std::string EventsHeader(std::int32_t _delayScaleHundredths);
+[[nodiscard]] std::string BeliefsHeader(std::int32_t _delayScaleHundredths);
+
+/// One line of each file, without its line ending.
+[[nodiscard]] std::string FormatVisit(const VisitRecord& _visit);
+[[nodiscard]] std::string FormatChoice(const ChoiceRecord& _choice);
+[[nodiscard]] std::string FormatTrueEvent(const TrueEventRecord& _event);
+[[nodiscard]] std::string FormatBelief(const BeliefRecord& _belief);
+
+/// The four logs of one run, as their records.
+struct RunLogs
+{
+  std::int32_t delayScaleHundredths = 0; // the run's, which every log records
+  std::vector<VisitRecord> visits;
+  std::vector<ChoiceRecord> choices;
+  std::vector<TrueEventRecord> events;
+  std::vector<BeliefRecord> beliefs;
+};
+
+/// One file of the run folder: its name, and its text, a header line and then a line for each
+/// record, each ended by CR LF.
+struct RunLogFile
+{
+  std::string_view name;
+  std::string text;
+};
+
+/// Visits.csv, Choices.csv, Events.log and Beliefs.log, in that order.
+[[nodiscard]] std::array<RunLogFile, 4> FormatRunLogs(const RunLogs& _logs);
+
+/// Where the four logs disagree with one another, one sentence each; empty when they agree.
+/// - Each file is in order of time, and visits are numbered from 1 and do not overlap.
+/// - Every belief came by a message that one true event sent, and was received no earlier than
+///   that event happened.
+/// - Every choice made in person falls inside a visit; every choice made by doctrine was told to the
+///   seat by a message it believed, received no earlier than the choice was applied.
+/// - The visits and the choices carry the run's delay scale, and a run that has stopped counting does not
+///   count again.
+[[nodiscard]] std::vector<std::string> Disagreements(const RunLogs& _logs);
+
+} // namespace CommonLogic

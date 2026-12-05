@@ -16,6 +16,9 @@
     <Filter Include="Light">
       <UniqueIdentifier>{F91EBF65-B38A-53CE-893D-A13EBAAC1F6D}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Run">
+      <UniqueIdentifier>{0D12B83B-67CB-5A24-838D-466283E8B3AC}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Space">
       <UniqueIdentifier>{D8A8C77C-2664-55E3-90AC-71C3B8F60271}</UniqueIdentifier>
     </Filter>
@@ -52,6 +55,9 @@
     </ClCompile>
     <ClCompile Include="ResponseBudgetTests.cpp">
       <Filter>Conflict</Filter>
+    </ClCompile>
+    <ClCompile Include="RunLogTests.cpp">
+      <Filter>Run</Filter>
     </ClCompile>
     <ClCompile Include="SimTimeTests.cpp">
       <Filter>Time</Filter>

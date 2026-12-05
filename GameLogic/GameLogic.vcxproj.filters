@@ -33,6 +33,9 @@
     <ClInclude Include="Governor.h">
       <Filter>Doctrine</Filter>
     </ClInclude>
+    <ClInclude Include="RaidPlan.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
     <ClInclude Include="RulersDesk.h">
       <Filter>Scenario</Filter>
     </ClInclude>
@@ -61,6 +64,9 @@
     </ClCompile>
     <ClCompile Include="Governor.cpp">
       <Filter>Doctrine</Filter>
+    </ClCompile>
+    <ClCompile Include="RaidPlan.cpp">
+      <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="RulersDesk.cpp">
       <Filter>Scenario</Filter>

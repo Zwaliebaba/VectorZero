@@ -47,6 +47,9 @@
     <ClCompile Include="OrderTests.cpp">
       <Filter>World</Filter>
     </ClCompile>
+    <ClCompile Include="RaidPlanTests.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="ScaleTests.cpp">
       <Filter>Scenario</Filter>
     </ClCompile>

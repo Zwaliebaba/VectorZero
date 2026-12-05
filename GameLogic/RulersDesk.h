@@ -67,7 +67,7 @@ struct RulersDesk
 };
 
 /// Builds the world of section 12, with the raiders hostile to the player. The raiders' base and
-/// their plans (section 14) are not in it yet; they join it in S4.9.
+/// their raids (section 14) are a raid plan's, which ApplyRaidPlan puts into it (S4.9).
 [[nodiscard]] RulersDesk MakeRulersDesk(std::uint64_t _seed, std::uint64_t _stream,
                                         std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
 
