@@ -227,12 +227,11 @@ jobs:
   # Its own job, and not a step after the tests on the x64 leg, so that the two longest things in
   # the pipeline run side by side on separate machines instead of one after the other on the same
   # four cores. It needs from the build only what the build generates: the shader headers under
-  # NeuronClient\CompiledShader, which Renderer.cpp includes. So it builds NeuronClient (and what
-  # NeuronClient references), not the solution, and lints the whole tree.
+  # NeuronClient\CompiledShader, which Renderer.cpp includes. So it compiles those, not the
+  # solution, and lints the whole tree.
   #
-  # The build comes first for the reason it always did: a compile error in NeuronCore or
-  # NeuronClient is reported as a compile error rather than as linter findings about a file that
-  # does not parse. A compile error anywhere else is reported as one by the Windows job beside it.
+  # A compile error is still reported as a compile error, by the Windows job beside this one. Here
+  # it would also show as linter findings about a file that does not parse; read the build first.
   #
   # Debug|x64 whatever the run builds: RunClangTidy.py reads each project's Debug|x64 settings, and
   # naming and the checks enabled in .clang-tidy do not depend on the target. One pass is the gate.
@@ -324,13 +323,16 @@ jobs:
           msbuild "${{ steps.solution.outputs.path }}" /t:Restore /p:RestorePackagesConfig=true `
             /p:Configuration=Debug /p:Platform=x64 /nologo /v:minimal
 
-      # Through the solution (AGENTS.md §3), one project: it compiles the shaders into the headers
-      # Renderer.cpp includes.
-      - name: Build NeuronClient for its shader headers
+      # Through the solution (AGENTS.md §3), and only the FxCompile target: it compiles the shaders
+      # into the headers Renderer.cpp includes, and is a no-op in every project with no shader.
+      # Not /t:NeuronClient -- with a .slnx, MSBuild hands that name to every project as a target.
+      - name: Compile the shader headers
         shell: pwsh
         run: |
-          msbuild "${{ steps.solution.outputs.path }}" /t:NeuronClient `
+          msbuild "${{ steps.solution.outputs.path }}" /t:FxCompile `
             /p:Configuration=Debug /p:Platform=x64 /m /nologo /v:minimal /warnaserror
+          $headers = @(Get-ChildItem -Path . -Recurse -Filter '*.h' -File | Where-Object { $_.DirectoryName -match '\\CompiledShader$' })
+          Write-Output "$($headers.Count) shader header(s) compiled"
 
       - name: Run clang-tidy
         shell: pwsh
