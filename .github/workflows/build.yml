@@ -34,7 +34,8 @@ name: Build
 # X64 AND ARM64, and nothing else. ARM64 is the mobile target (Windows on ARM) and x64 is where the
 # game is developed, so a red leg on either is a red build. The ARM64 leg is CROSS-COMPILED on an
 # x64 runner that cannot execute what it built: it proves the code compiles and links for the
-# device, and that is all. The tests and clang-tidy run on the x64 leg only -- see AGENTS.md §6.
+# device, and that is all. The tests run on the x64 leg only, and clang-tidy runs once, in a job of
+# its own beside the build -- see AGENTS.md §6.
 #
 # ── Why the toolchain is not pinned to an image ────────────────────────────────────────────
 #
@@ -80,6 +81,150 @@ jobs:
       CONFIGURATION: ${{ inputs.configuration || 'Debug' }}
       PLATFORM: ${{ matrix.platform }}
 
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Add MSBuild to PATH
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Record the toolchain
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          Write-Output "runner image : $env:ImageOS / $env:ImageVersion"
+          Write-Output "visual studio: $(& $vswhere -latest -products * -property installationPath)"
+          msbuild -version -nologo
+          Write-Output "--- python ---"
+          python --version
+
+      # The solution is found, not named. Exactly one at the root; none, or two, is a failure.
+      - name: Locate the solution
+        id: solution
+        shell: pwsh
+        run: |
+          $found = @(Get-ChildItem -Path . -File | Where-Object { $_.Extension -in '.slnx', '.sln' })
+          if ($found.Count -ne 1) { throw "Expected exactly one solution at the repository root, found $($found.Count)." }
+          Write-Output "Solution: $($found[0].Name)"
+          "path=$($found[0].Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      # Microsoft's NuGet packages (AGENTS.md R14; ADR-003), from each project's packages.config into
+      # packages\ at the root. Its own step, and not /restore on the build, so that NuGet's notices
+      # about projects with nothing to restore are not turned into errors by the build's /warnaserror.
+      - name: Restore the NuGet packages
+        shell: pwsh
+        run: |
+          msbuild "${{ steps.solution.outputs.path }}" /t:Restore /p:RestorePackagesConfig=true `
+            /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM /nologo /v:minimal
+
+      # /warnaserror covers MSBuild's own warnings; /WX for the compiler is set in the projects.
+      - name: Build
+        shell: pwsh
+        run: |
+          msbuild "${{ steps.solution.outputs.path }}" `
+            /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM `
+            /m /nologo /v:minimal /warnaserror `
+            /flp:LogFile=build.log`;Verbosity=normal
+
+      # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
+      # vstest reports "no tests found" as a pass, so a suite that did not build is not a suite
+      # that passed. No suites at all is a failure too.
+      #
+      # IN PARALLEL, BY TEST. Nearly all the time is a few long scenario tests in one class of one
+      # suite, so running whole DLLs side by side (/Parallel) would buy nothing. RunTests.py lists
+      # every suite's tests, deals them round-robin into one vstest process per logical processor,
+      # and then checks the results against the list: every listed test ran exactly once and passed.
+      # Nothing is filtered out -- the shards partition the list, and a gap fails the step.
+      #
+      # PACKED BY LAST RUN'S DURATIONS. The shards are only as fast as the slowest, so the tests are
+      # packed longest-first from the durations an earlier run measured, kept in the Actions cache
+      # (a pull request reads main's). The file only decides which shard a test lands in, never
+      # whether it runs; with no cache the script deals round-robin and the run is merely slower.
+      # x64 only: the runner cannot execute the ARM64 binaries the other leg cross-compiled.
+      - name: Restore the test durations
+        if: matrix.platform == 'x64'
+        uses: actions/cache/restore@v4
+        with:
+          path: TestResults/Durations.json
+          key: test-durations-${{ env.CONFIGURATION }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: test-durations-${{ env.CONFIGURATION }}-
+
+      - name: Run the tests
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          python Build\RunTests.py --configuration $env:CONFIGURATION --platform $env:PLATFORM `
+            --durations TestResults\Durations.json
+
+      - name: Save the test durations
+        if: matrix.platform == 'x64'
+        uses: actions/cache/save@v4
+        with:
+          path: TestResults/Durations.json
+          key: test-durations-${{ env.CONFIGURATION }}-${{ github.run_id }}-${{ github.run_attempt }}
+
+      # Where the test time goes, in the log rather than only in the uploaded .trx: the slowest
+      # twenty tests, then each suite's total. Reads every .trx under TestResults; finding none, or
+      # a .trx with no results in it, is a failure, because it means the step above reported nothing.
+      - name: Report the slowest tests
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -Path TestResults -Recurse -Filter '*.trx' -File)
+          if ($files.Count -eq 0) { throw "No .trx under TestResults." }
+          $rows = foreach ($file in $files) {
+            [xml] $trx = Get-Content -Raw $file.FullName
+            $storage = @{}
+            foreach ($test in $trx.TestRun.TestDefinitions.UnitTest) { $storage[$test.id] = [IO.Path]::GetFileNameWithoutExtension($test.storage) }
+            foreach ($result in $trx.TestRun.Results.UnitTestResult) {
+              [pscustomobject] @{ Seconds = [TimeSpan]::Parse($result.duration).TotalSeconds; Suite = $storage[$result.testId]; Test = $result.testName; Outcome = $result.outcome }
+            }
+          }
+          if (@($rows).Count -eq 0) { throw "The .trx files hold no test results." }
+          Write-Output "--- slowest 20 of $(@($rows).Count) tests ---"
+          $rows | Sort-Object Seconds -Descending | Select-Object -First 20 | ForEach-Object { '{0,8:N2} s  {1,-18} {2} [{3}]' -f $_.Seconds, $_.Suite, $_.Test, $_.Outcome }
+          Write-Output "--- per suite ---"
+          $rows | Group-Object Suite | ForEach-Object { [pscustomobject] @{ Suite = $_.Name; Tests = $_.Count; Seconds = ($_.Group | Measure-Object Seconds -Sum).Sum } } |
+            Sort-Object Seconds -Descending | ForEach-Object { '{0,8:N2} s  {1,-18} {2} tests' -f $_.Seconds, $_.Suite, $_.Tests }
+
+      - name: Upload the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ matrix.platform }}
+          path: build.log
+          if-no-files-found: ignore
+
+      - name: Upload the test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.platform }}
+          path: TestResults
+          if-no-files-found: ignore
+
+  # ── clang-tidy and the build shape, on their own runner ───────────────────────────────────
+  #
+  # Its own job, and not a step after the tests on the x64 leg, so that the two longest things in
+  # the pipeline run side by side on separate machines instead of one after the other on the same
+  # four cores. It needs from the build only what the build generates: the shader headers under
+  # NeuronClient\CompiledShader, which Renderer.cpp includes. So it compiles those, not the
+  # solution, and lints the whole tree.
+  #
+  # A compile error is still reported as a compile error, by the Windows job beside this one. Here
+  # it would also show as linter findings about a file that does not parse; read the build first.
+  #
+  # Debug|x64 whatever the run builds: RunClangTidy.py reads each project's Debug|x64 settings, and
+  # naming and the checks enabled in .clang-tidy do not depend on the target. One pass is the gate.
+  clang-tidy:
+    name: build shape and clang-tidy
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    env:
       # ── Why clang-tidy is pinned and the rest of the toolchain is not ──────────────────────
       #
       # The clang-format job below pins clang-format 18 and says why: 18 and 22 break a long
@@ -141,100 +286,56 @@ jobs:
         run: |
           Write-Output "runner image : $env:ImageOS / $env:ImageVersion"
           Write-Output "visual studio: $env:VSWHERE_INSTALL"
-          msbuild -version -nologo
           Write-Output "--- clang-tidy (pinned to $env:CLANG_TIDY_VERSION) ---"
           clang-tidy --version
           Write-Output "--- python ---"
           python --version
 
-      # The solution is found, not named. Exactly one at the root; none, or two, is a failure.
+      # The same lookup as the Windows job: exactly one solution at the root.
       - name: Locate the solution
         id: solution
         shell: pwsh
         run: |
           $found = @(Get-ChildItem -Path . -File | Where-Object { $_.Extension -in '.slnx', '.sln' })
           if ($found.Count -ne 1) { throw "Expected exactly one solution at the repository root, found $($found.Count)." }
-          Write-Output "Solution: $($found[0].Name)"
           "path=$($found[0].Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      # First, because it is two seconds and it catches the class of mistake that would otherwise
-      # surface as a confusing build failure: a file missing from a project, a header in a
+      # Here rather than on a Windows build leg: it reads the project files, not the build, so it
+      # runs once for both platforms, and here it is off the critical path. It is still seconds,
+      # and still reports long before the build does: a file missing from a project, a header in a
       # subdirectory clang-tidy will never see, or Debug and Release (or x64 and ARM64) drifting
-      # apart. It reads the project files rather than the build, so the x64 leg runs it once for both.
+      # apart. On Windows, as before, because path handling is the operating system's.
       - name: Check the build shape and the project registries
-        if: matrix.platform == 'x64'
         shell: pwsh
         run: python Build\CheckProjectFiles.py
 
       # The checker's own test, for the one hard boundary (MvpPlan S3.6): it plants each way the
       # client half could reach GameLogic in a copy of the tree, and fails unless every one is refused.
       - name: Test the boundary check
-        if: matrix.platform == 'x64'
         shell: pwsh
         run: python Build\TestCheckProjectFiles.py
 
-      # Microsoft's NuGet packages (AGENTS.md R14; ADR-003), from each project's packages.config into
-      # packages\ at the root. Its own step, and not /restore on the build, so that NuGet's notices
-      # about projects with nothing to restore are not turned into errors by the build's /warnaserror.
+      # The packages' include directories are on clang-tidy's command lines (RunClangTidy.py).
       - name: Restore the NuGet packages
         shell: pwsh
         run: |
           msbuild "${{ steps.solution.outputs.path }}" /t:Restore /p:RestorePackagesConfig=true `
-            /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM /nologo /v:minimal
+            /p:Configuration=Debug /p:Platform=x64 /nologo /v:minimal
 
-      # /warnaserror covers MSBuild's own warnings; /WX for the compiler is set in the projects.
-      - name: Build
+      # Through the solution (AGENTS.md §3), and only the FxCompile target: it compiles the shaders
+      # into the headers Renderer.cpp includes, and is a no-op in every project with no shader.
+      # Not /t:Engine\NeuronClient, which would compile NeuronCore and NeuronClient as well.
+      - name: Compile the shader headers
         shell: pwsh
         run: |
-          msbuild "${{ steps.solution.outputs.path }}" `
-            /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM `
-            /m /nologo /v:minimal /warnaserror `
-            /flp:LogFile=build.log`;Verbosity=normal
+          msbuild "${{ steps.solution.outputs.path }}" /t:FxCompile `
+            /p:Configuration=Debug /p:Platform=x64 /m /nologo /v:minimal /warnaserror
+          $headers = @(Get-ChildItem -Path . -Recurse -Filter '*.h' -File | Where-Object { $_.DirectoryName -match '\\CompiledShader$' })
+          Write-Output "$($headers.Count) shader header(s) compiled"
 
-      # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
-      # vstest reports "no tests found" as a pass, so a suite that did not build is not a suite
-      # that passed. No suites at all is a failure too.
-      # x64 only: the runner cannot execute the ARM64 binaries the other leg cross-compiled.
-      - name: Run the tests
-        if: matrix.platform == 'x64'
-        shell: pwsh
-        run: |
-          $projects = @(Get-ChildItem -Path . -Recurse -Filter '*Tests.vcxproj' -File | Where-Object { $_.FullName -notmatch '\\packages\\' })
-          if ($projects.Count -eq 0) { throw "No *Tests.vcxproj in the tree." }
-          $suites = foreach ($project in $projects) {
-            $dll = "$env:PLATFORM\$env:CONFIGURATION\$($project.BaseName).dll"
-            if (-not (Test-Path $dll)) { throw "$dll was not built. A suite that does not exist is not a suite that passed." }
-            $dll
-          }
-          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
-          $vstest = & $vswhere -latest -products * -find '**\vstest.console.exe' | Select-Object -First 1
-          if (-not $vstest) { throw "vstest.console.exe not found." }
-          & $vstest $suites /Platform:x64 /Logger:trx /ResultsDirectory:TestResults
-          if ($LASTEXITCODE -ne 0) { throw "vstest reported failures." }
-
-      # After the build, so that a compile error is reported as a compile error rather than as
-      # forty linter findings about a file that does not parse. x64 only: naming and the checks
-      # enabled in .clang-tidy do not depend on the target, and one pass is the gate.
       - name: Run clang-tidy
-        if: matrix.platform == 'x64'
         shell: pwsh
         run: python Build\RunClangTidy.py
-
-      - name: Upload the build log
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log-${{ matrix.platform }}
-          path: build.log
-          if-no-files-found: ignore
-
-      - name: Upload the test results
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: test-results-${{ matrix.platform }}
-          path: TestResults
-          if-no-files-found: ignore
 
   format:
     name: clang-format

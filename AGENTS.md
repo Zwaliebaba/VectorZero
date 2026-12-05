@@ -185,7 +185,7 @@ The client half never references the server half: nothing `GameApp` or `NeuronCl
 
 That alignment matters more than it looks, because **CI builds Debug only** (§6). Release is compiled by whoever ships, and a Release that quietly lost an include directory or sat on an older language standard would not be discovered until then. A static check of the two configurations is what stands in for the build nobody runs.
 
-**Build through the solution, never a `.vcxproj` directly.** Output paths and cross-project include directories are anchored on `$(SolutionDir)`, and MSBuild defines `SolutionDir` only for a solution build. Building a project file directly resolves every one of those paths against the *project* folder instead of the repository root. **It does not fail — that is the problem.** Output lands in the wrong folder, so the next solution build links against whichever copy is staler, and every cross-project include path becomes a directory that does not exist. The breakage is latent: it bites the first time a file reaches across projects, which may be weeks after someone got into the habit. To build one project, use `/t:<ProjectName>` on the solution.
+**Build through the solution, never a `.vcxproj` directly.** Output paths and cross-project include directories are anchored on `$(SolutionDir)`, and MSBuild defines `SolutionDir` only for a solution build. Building a project file directly resolves every one of those paths against the *project* folder instead of the repository root. **It does not fail — that is the problem.** Output lands in the wrong folder, so the next solution build links against whichever copy is staler, and every cross-project include path becomes a directory that does not exist. The breakage is latent: it bites the first time a file reaches across projects, which may be weeks after someone got into the habit. To build one project, name it on the solution as `/t:<Folder>\<ProjectName>` — `/t:Engine\NeuronClient`, `/t:Tests\GameLogicTests` — with the solution folder `VectorZero.slnx` puts it in; only `VectorZero`, which sits in no folder, is its bare name. A bare name for a project inside a folder, or a forward slash, fails with MSB4057, because MSBuild hands it to every project as a target name.
 
 ```powershell
 # Everything, from the repository root, naming the solution.
@@ -194,8 +194,8 @@ msbuild <Solution>.slnx /p:Configuration=Debug /p:Platform=x64 /m /v:minimal /no
 # The mobile target. Cross-compiles from an x64 machine; running it needs an ARM64 device.
 msbuild <Solution>.slnx /p:Configuration=Debug /p:Platform=ARM64 /m /v:minimal /nologo
 
-# One project, still through the solution.
-msbuild <Solution>.slnx /t:<ProjectName> /p:Configuration=Debug /p:Platform=x64 /m /nologo
+# One project, still through the solution, named with its solution folder.
+msbuild <Solution>.slnx /t:<Folder>\<ProjectName> /p:Configuration=Debug /p:Platform=x64 /m /nologo
 
 # Release, before you claim anything about it.
 msbuild <Solution>.slnx /p:Configuration=Release /p:Platform=x64 /m /v:minimal /nologo
@@ -203,7 +203,7 @@ msbuild <Solution>.slnx /p:Configuration=Release /p:Platform=x64 /m /v:minimal /
 
 **A project does not put its own directory on the include path.** `cl.exe` already searches the directory of the including file first for a quoted include, so `#include "FileSys.h"` from a `.cpp` in the same folder resolves without help. Only the directories of *other* projects are listed, as `$(SolutionDir)<Project>`.
 
-**Run the tests**, through `vstest.console.exe`, over every suite the build produced. CI runs them on x64; an ARM64 suite runs only where there is ARM64 hardware to run it on.
+**Run the tests**, through `vstest.console.exe`, over every suite the build produced — `python Build\RunTests.py` does it as CI does, split across one vstest process per processor and checked against the listed tests (ADR-020). CI runs them on x64; an ARM64 suite runs only where there is ARM64 hardware to run it on. **Tests run concurrently, in separate processes**, so a test that touches the file system uses a folder named for that test, never one another test also uses.
 
 **vstest reports "no tests found" as a pass.** An empty suite is therefore worse than no suite: it is a green check mark over a library nobody exercised. Every test project ships a placeholder `SuiteSmoke` for exactly this reason; delete it when the first real test lands, never before.
 
@@ -276,7 +276,7 @@ For Direct3D the base is what the Windows SDK installs: `d3d12.h`, `dxgi1_6.h`, 
 
 **Keep the checkers honest.** `Build/CheckFormat.py`, `Build/CheckProjectFiles.py` and `Build/RunClangTidy.py` are what §1, §2 and §3 lean on. A rule that changes here changes its checker in the same commit, and a project that is added is added to `CheckProjectFiles.py`'s edge table (ADR-001) and to `.clang-tidy`'s `HeaderFilterRegex`.
 
-**What CI runs.** [`.github/workflows/build.yml`](.github/workflows/build.yml) has two jobs: a Windows job, run once per platform, that checks the build shape and builds **Debug|x64** and **Debug|ARM64**, then runs the test suites and clang-tidy on the x64 leg; and a Linux job that checks formatting on a pinned clang-format. **Every step blocks.** The steps were once guarded on the file each needs — the checker script, the solution, the built test DLLs — and since stage 0 of the MVP every input is permanently there, so no step is guarded any more. Nothing is `continue-on-error`, a script that fails fails the build, and a guard is never added to get past a red build.
+**What CI runs.** [`.github/workflows/build.yml`](.github/workflows/build.yml) has three jobs: a Windows job, run once per platform, that builds **Debug|x64** and **Debug|ARM64**, then runs the test suites on the x64 leg; a Windows job beside it that checks the build shape, compiles the shader headers and runs clang-tidy over the whole tree; and a Linux job that checks formatting on a pinned clang-format. The tests run in parallel shards, packed from the durations the last run measured and checked afterwards against the full list, so a shard that missed a test fails the step (ADR-020). **Every step blocks.** The steps were once guarded on the file each needs — the checker script, the solution, the built test DLLs — and since stage 0 of the MVP every input is permanently there, so no step is guarded any more. Nothing is `continue-on-error`, a script that fails fails the build, and a guard is never added to get past a red build.
 
 **The ARM64 leg proves it builds, not that it runs.** It is cross-compiled on an x64 runner, which cannot execute what it produced, so the tests and clang-tidy run on x64 only. Running on the mobile target is §3's device run, and it is a person's job, not CI's.
 
