@@ -203,8 +203,10 @@ public:
     }
     // Eight decades of width at a twentieth of a notch of 1.5 a frame: about 900 frames.
     Assert::IsTrue(frames > 800);
-    Assert::AreEqual(MIDDLE.x, last->x, 1.0f);
-    Assert::AreEqual(MIDDLE.y, last->y, 1.0f);
+    Assert::IsTrue(last.has_value());
+    const NeuronClient::Point final = last.value_or(NeuronClient::Point{});
+    Assert::AreEqual(MIDDLE.x, final.x, 1.0f);
+    Assert::AreEqual(MIDDLE.y, final.y, 1.0f);
     Assert::IsTrue(camera.Followed() == arden.FindGroup("Home"));
   }
 };

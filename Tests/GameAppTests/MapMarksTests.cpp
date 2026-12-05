@@ -175,18 +175,19 @@ public:
     reading.report.flight = CommonLogic::FlightPlan{vesper, At(2), CommonLogic::FlightProfile{}};
     const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(arden, halla, vesper, At(2), CommonLogic::FlightProfile{});
     Assert::IsTrue(flight.has_value());
-    const SimTime during = At(2) + SimDuration::Milliseconds((flight->arrival - At(2)).InMilliseconds() / 2);
+    const CommonLogic::Flight planned = flight.value_or(CommonLogic::Flight{});
+    const SimTime during = At(2) + SimDuration::Milliseconds((planned.arrival - At(2)).InMilliseconds() / 2);
 
     const GameApp::OwnForcePlace flying = GameApp::PlaceOwnForce(reading, std::nullopt, {}, arden, during);
     Assert::IsTrue(flying.flight.has_value());
     const CommonLogic::Vec2 expected = CommonLogic::ForcePositionAt(arden, halla, flight, during.InSeconds());
     Assert::AreEqual(0.0, CommonLogic::Distance(flying.positionMeters, expected), 1e-3);
     // Between groups, the plan is drawn from where it left to where it arrives, in Arden's frame.
-    const GameApp::FlightEnds ends = GameApp::EndsOf(*flying.flight, arden, during.InSeconds());
-    Assert::IsTrue(ends.fromMeters == flight->startMeters && ends.toMeters == flight->endMeters);
+    const GameApp::FlightEnds ends = GameApp::EndsOf(flying.flight.value_or(CommonLogic::Flight{}), arden, during.InSeconds());
+    Assert::IsTrue(ends.fromMeters == planned.startMeters && ends.toMeters == planned.endMeters);
 
     const GameApp::OwnForcePlace arrived =
-      GameApp::PlaceOwnForce(reading, std::nullopt, {}, arden, flight->arrival + SimDuration::Hours(1));
+      GameApp::PlaceOwnForce(reading, std::nullopt, {}, arden, planned.arrival + SimDuration::Hours(1));
     Assert::IsFalse(arrived.flight.has_value());
     Assert::IsTrue(arrived.dockedAt == vesper);
 
@@ -204,7 +205,7 @@ public:
     const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(arden, halla, brask, At(0), CommonLogic::FlightProfile{});
     Assert::IsTrue(flight.has_value() && flight->insideGroup);
     const double later = At(30).InSeconds();
-    const GameApp::FlightEnds ends = GameApp::EndsOf(*flight, arden, later);
+    const GameApp::FlightEnds ends = GameApp::EndsOf(flight.value_or(CommonLogic::Flight{}), arden, later);
     Assert::AreEqual(0.0, CommonLogic::Distance(ends.fromMeters, arden.BodyPositionAt(halla, later)), 1.0);
     Assert::AreEqual(0.0, CommonLogic::Distance(ends.toMeters, arden.BodyPositionAt(brask, later)), 1.0);
   }

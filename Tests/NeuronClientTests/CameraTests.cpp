@@ -71,10 +71,11 @@ public:
     // From Arden to 72 AU out, along the x axis through the middle of the view, 10 m above it.
     const auto clipped = camera.ClipSegment({0.0, 10.0}, {72.0 * METERS_PER_AU, 10.0}, 2.0f);
     Assert::IsTrue(clipped.has_value());
-    Assert::AreEqual(-2.0f, clipped->first.x, 1e-3f);
-    Assert::AreEqual(1'002.0f, clipped->second.x, 1e-3f);
-    Assert::AreEqual(399.9f, clipped->first.y, 1e-3f);
-    Assert::AreEqual(399.9f, clipped->second.y, 1e-3f);
+    const auto [from, to] = clipped.value_or(std::pair<NeuronClient::Point, NeuronClient::Point>{});
+    Assert::AreEqual(-2.0f, from.x, 1e-3f);
+    Assert::AreEqual(1'002.0f, to.x, 1e-3f);
+    Assert::AreEqual(399.9f, from.y, 1e-3f);
+    Assert::AreEqual(399.9f, to.y, 1e-3f);
 
     // A line that passes above the view is not drawn at all.
     Assert::IsFalse(camera.ClipSegment({0.0, 1.0e6}, {72.0 * METERS_PER_AU, 1.0e6}, 2.0f).has_value());
@@ -86,13 +87,15 @@ public:
     camera.Frame({0.0, 0.0}, 1'000.0, {1'000.0f, 800.0f});
     const auto clipped = camera.ClipSegment({-100.0, 0.0}, {100.0, 50.0}, 0.0f);
     Assert::IsTrue(clipped.has_value());
-    Assert::IsTrue(clipped->first == NeuronClient::Point{400.0f, 400.0f});
-    Assert::IsTrue(clipped->second == NeuronClient::Point{600.0f, 350.0f});
+    const auto [from, to] = clipped.value_or(std::pair<NeuronClient::Point, NeuronClient::Point>{});
+    Assert::IsTrue(from == NeuronClient::Point{400.0f, 400.0f});
+    Assert::IsTrue(to == NeuronClient::Point{600.0f, 350.0f});
 
     const auto inRect = NeuronClient::ClipToRect({-50.0f, 10.0f}, {150.0f, 10.0f}, {0.0f, 0.0f, 100.0f, 100.0f});
     Assert::IsTrue(inRect.has_value());
-    Assert::IsTrue(inRect->first == NeuronClient::Point{0.0f, 10.0f});
-    Assert::IsTrue(inRect->second == NeuronClient::Point{100.0f, 10.0f});
+    const auto [left, right] = inRect.value_or(std::pair<NeuronClient::Point, NeuronClient::Point>{});
+    Assert::IsTrue(left == NeuronClient::Point{0.0f, 10.0f});
+    Assert::IsTrue(right == NeuronClient::Point{100.0f, 10.0f});
   }
 
   // MvpPlan S5.2: the Pale's orbit, 36 AU in radius, seen 100 km wide where it crosses the view: a
