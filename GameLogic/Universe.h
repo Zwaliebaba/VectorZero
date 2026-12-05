@@ -72,6 +72,11 @@ public:
   [[nodiscard]] CommonLogic::Resource PoolResource(std::uint32_t _pool) const;
   [[nodiscard]] std::int64_t PoolReserveTenths(std::uint32_t _pool) const;
 
+  /// Whether _pool holds _priceTenths above its reserve. A founding and a build are paid only from
+  /// that (the owner's answer of 5 December 2026). A buy-off and the trader's price are emergency
+  /// payments, which is what a reserve is for, and may spend it.
+  [[nodiscard]] bool CanPayAboveReserve(std::uint32_t _pool, std::int64_t _priceTenths) const;
+
   /// The supply alarm: the pool is falling and would last fewer than SUPPLY_ALARM_DAYS.
   [[nodiscard]] bool IsPoolLow(std::uint32_t _pool) const;
 

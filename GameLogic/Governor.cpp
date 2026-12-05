@@ -854,8 +854,8 @@ bool Governor::SendFreighter(Universe& _universe, const CommonLogic::Order& _ord
 
 bool Governor::StartBuild(Universe& _universe, const CommonLogic::Order& _order)
 {
-  // At a settlement of the region, paid from its materials as the order lands: a point at a yard,
-  // one at a time, or a sensor where the region has none.
+  // At a settlement of the region, paid from its materials above their reserve as the order lands:
+  // a point at a yard, one at a time, or a sensor where the region has none.
   const World& world = _universe.m_world;
   const std::optional<SettlementId> site = world.SettlementAtBody(_order.site);
   if (!site.has_value() || world.SettlementAt(*site).region != m_region)
@@ -871,7 +871,7 @@ bool Governor::StartBuild(Universe& _universe, const CommonLogic::Order& _order)
   }
   const std::int64_t price = (strength ? CommonLogic::BUILD_STRENGTH_COST_MATERIALS : CommonLogic::BUILD_SENSOR_COST_MATERIALS) * TENTHS;
   const std::optional<std::uint32_t> pool = MaterialsPool(_universe);
-  if (!pool.has_value() || _universe.PoolAmountTenths(*pool) < price)
+  if (!pool.has_value() || !_universe.CanPayAboveReserve(*pool, price))
   {
     return false;
   }

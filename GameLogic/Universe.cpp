@@ -227,6 +227,11 @@ std::int64_t Universe::PoolReserveTenths(std::uint32_t _pool) const
   return m_pools.at(_pool).reserveTenths;
 }
 
+bool Universe::CanPayAboveReserve(std::uint32_t _pool, std::int64_t _priceTenths) const
+{
+  return PoolAmountTenths(_pool) - PoolReserveTenths(_pool) >= _priceTenths;
+}
+
 std::optional<SettlementId> Universe::AddSettlement(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, CommonLogic::PlaceId _region,
                                                     CommonLogic::SettlementKind _kind, std::vector<Share> _shares)
 {

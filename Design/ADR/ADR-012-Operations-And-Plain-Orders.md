@@ -12,7 +12,7 @@ S4.6 builds these on what the engine already keeps:
 - nothing reaches a place sooner than light could carry it, and the seat drafts from its own view (ADR-009);
 - arrivals, fights and sieges are ADR-010's; governors, convoys and the catalogue are ADR-011's.
 
-Section 12 is a list, not a specification. Where it is silent the engine reads it as below, each reading the one closest to the text; they are the engine's until the owner confirms or changes them.
+Section 12 is a list, not a specification. Where it is silent the engine reads it as below, each reading the one closest to the text. The owner confirmed five of them as decided on 5 December 2026, and answered how a founding and a build are paid; both are recorded under "The owner's answers" below and in section 12 of the MVP plan.
 
 ## Decision
 
@@ -27,7 +27,7 @@ Section 12 is a list, not a specification. Where it is silent the engine reads i
 **The aims.**
 - **Reinforce** flies to a settlement of its own empire. **Move the seat** is the same flight, for the force that carries a seat. **Strike** flies to a body that is not its own settlement; it acts as it arrives, and siege and sack are ADR-010's.
 - **Scout** passes its target without braking. It passes when half its acceleration times the square of the time flown reaches the distance between the two bodies, and is back four times that time after it left, as a shadow is (section 13). While it is away it is docked nowhere and met nowhere. As it passes it reports what is docked at the target that is not its own, inside the walls or not, as identifications.
-- **Found** pays 40 materials from the governor's region as it lands, and sends a founding ship from the governor's settlement at the thrust chosen. The ship is not a force: like a convoy it is met only where it arrives. A hostile force docked at the site as it arrives, or as the two days of building end, takes it, and the founding fails. Otherwise the site becomes an outpost of the region, with a share of 2 propellant a day in the region's store.
+- **Found** pays 40 materials from the governor's region as it lands, from what its store holds above its reserve, and sends a founding ship from the governor's settlement at the thrust chosen. The ship is not a force: like a convoy it is met only where it arrives. A hostile force docked at the site as it arrives, or as the two days of building end, takes it, and the founding fails. Otherwise the site becomes an outpost of the region, with a share of 2 propellant a day in the region's store.
 - **Escort** waits at the convoy's port and leaves when the convoy leaves, on the convoy's profile, so it arrives with it. If the convoy is raided as it leaves, or does not leave, the escort reports that it could not.
 
 **The end conditions.** **Stay** keeps the force where it arrived. **Return by a date** leaves the target as late as still has it home by the date; one that cannot be home by then leaves as it arrives. **Return after an engagement** comes home after the first engagement at its target. A scout always comes back and a founding ship never does, so neither reads its end condition.
@@ -51,13 +51,24 @@ Section 12 is a list, not a specification. Where it is silent the engine reads i
 Each goes to a region's governor and is carried out as it lands:
 - **Hold a convoy** in port, or let it go, for a convoy that leaves from one of the region's settlements and has not left. A convoy let go after its time leaves at once, unless its settlement stands to.
 - **Send the spare freighter**, when it is at home: a convoy load from one of the region's stores, at freighter thrust, to another settlement of the empire, into its region's store of the same resource. Nothing is burned on the way; that is an emergency run's.
-- **Build a point of strength** at a yard of the region, Tuve or Vesper Works, for 20 materials paid as it lands, finished three days later; one at a time at each yard. The point joins the first force of the empire docked there, or is a force of its own with a commander. Event kind 22, whose value is the build's index among its governor's builds, finishes it.
-- **Build a sensor** at a settlement of the region that has none, for 30 materials, finished two days later, with Pale Harbor's reach. It is added as any sensor is, so every place of the empire learns its cover at once, not at the speed of light. That is a shortcut the engine already took for the sensors of the start, and it is now taken in play.
+- **Build a point of strength** at a yard of the region, Tuve or Vesper Works, for 20 materials paid as it lands from above the store's reserve, finished three days later; one at a time at each yard. The point joins the first force of the empire docked there, or is a force of its own with a commander. Event kind 22, whose value is the build's index among its governor's builds, finishes it.
+- **Build a sensor** at a settlement of the region that has none, for 30 materials paid in the same way, finished two days later, with Pale Harbor's reach. It is added as any sensor is, so every place of the empire learns its cover at once, not at the speed of light. That is a shortcut the engine already took for the sensors of the start, and it is now taken in play.
 - **Point the array**, the sensor at the governor's settlement, at another region for 24 hours. Within 30 degrees of the line to that region's group it sees twice as far, burning or coasting. The cover the views hold is not changed.
 
 A plain order that cannot be carried out lapses, and the seat hears that as its result. A build is answered when it is finished, with the forces at the site and the region's stores. The others are answered as they land.
 
 **Not built: answering an offer.** No offer exists in the engine yet; the raiders' offers come with their plans (section 14, S4.9).
+
+### The owner's answers of 5 December 2026
+
+**Payments keep the reserve.** A founding and a build, of a point of strength or a sensor, are paid only from what the region's store holds above its reserve: `Universe::CanPayAboveReserve`. One the store cannot pay that way lapses as it lands, and the seat hears that it lapsed, as for any payment that cannot be made. Two payments are exempt and may still spend the reserve: buying raiders off (ADR-011) and the trader's Buy. They are emergency payments, which is what a reserve is for. Vesper makes no materials and holds 40 with a reserve of 20, so a founding at the start lapses; it can be paid once materials are shipped in, for example 30 by Home's spare freighter. The owner chose that.
+
+**Five readings are decided.** The owner confirmed these readings of section 12 as decided:
+- an operation is taken in hand when it lands, and lapses if it cannot be done there;
+- a scout passes without braking, and is back four times the time it took to pass;
+- a founding ship is met only where it arrives, and is taken by a hostile force docked at the site as it arrives or as the building ends;
+- an escort waits at its convoy's port and leaves with it;
+- a returning operation pays both legs at departure, each at the outbound price.
 
 ### Values
 
@@ -80,17 +91,18 @@ These were run and passed under GCC 13 at -O1 in this repository's cloud contain
 - a raider sighted burning out of the place an operation holds, to return after an engagement, does not end it;
 - a force lost as it arrives leaves its arrival overdue, from the millisecond after its due time, with no word since the turn;
 - an operation the store cannot pay for fails at its first mark, and nothing is overdue;
+- a founding at Vesper on the first day lapses and pays nothing, and is paid and built once Home's spare freighter has brought 30 materials;
 - an operation under way survives a save and reaches the same state as a run never saved.
 
 In every test where word comes, each mark is heard at exactly the millisecond the preview gave as due.
 
-**`GameLogicTests`, `PlainOrderTests`** (about 30 ms together): a yard builds one point at a time and Brask is not a yard; a sensor is built at Brask and not where there is one; the Home array pointed at the Pale sees a low-burn raider about 1.5 AU out for a day, and a run that never pointed it does not; a convoy held in port leaves when let go; the spare freighter carries a load and cannot be sent while away.
+**`GameLogicTests`, `PlainOrderTests`** (about 30 ms together): a yard builds one point at a time and Brask is not a yard; a build lapses with one material short of the price above the reserve, and is paid down to the reserve with the price; a sensor is built at Brask and not where there is one; the Home array pointed at the Pale sees a low-burn raider about 1.5 AU out for a day, and a run that never pointed it does not; a convoy held in port leaves when let go; the spare freighter carries a load and cannot be sent while away.
 
 ## What it costs
 
 - **Messages are larger.** An order now carries its plan and the plain orders' terms, and the record of an operation its marks. On `ScaleTests`, run three times each against the commit this work starts from, the stage 3 fortnight takes 1.22 to 1.25 s against 1.21 s, with the same 607,164 events and a save 85 bytes larger (21,051 against 20,966). The one-minute neighborhood, which is almost all messages, takes 0.30 to 0.37 s against 0.25 to 0.27 s. Both under GCC 13 at -O1 in this container.
 - **Every operation hears every engagement.** That is a loop over the operations at each event that made one: a handful in the MVP.
-- **A founding at the start of the run stops Vesper.** Vesper holds 40 materials, the price of an outpost, and an empty store stops what its region makes (ADR-011). The price is paid down to nothing, reserve included, since the reserve is only what cannot be plundered. `AFoundingBuildsAnOutpost` gives Vesper 10 more first for that reason.
+- **A founding cannot be paid at the start of the run.** Vesper holds 40 materials, the price of an outpost, with a reserve of 20, and the price is paid only from above the reserve. Materials have to be shipped in first. `AFoundingBuildsAnOutpost` gives Vesper 20 more first, the least that pays, and `AFoundingAtVesperWaitsForMaterialsFromHome` ships 30 from Home. A founding or a build no longer empties a store, so neither can stop its region (ADR-011).
 - **Operations are never removed.** An ended one stays in the list, as a situation does, so that an event's subject stays its index.
 
 ## What it forecloses
