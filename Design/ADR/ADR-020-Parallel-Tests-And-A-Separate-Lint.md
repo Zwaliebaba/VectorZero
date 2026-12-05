@@ -37,6 +37,23 @@ Both final runs landed on runners about 1.5× slower than the baseline's, going 
 
 Four concurrent shards do not get four times the throughput. Summed over the shards, GameLogicTests took 308 s, 380 s, 408 s and 702 s on four sharded runs (47504666234, 47505141886, 47503962529, 47502938466), against 256 s serial. Those runs also differed in runner speed, so the two effects cannot be separated, but the floor is clearly the longest test under contention, not the total divided by four. Run 47502938466 dealt the tests round-robin with no durations, and the slowest shard took 234 s against about 150 s for the others. That is why the shards are packed by duration.
 
+**The slow tests stay as they are.** On 5 December 2026 the owner decided to leave the slowest Debug tests unchanged: none is shortened, split, moved to Release or to a schedule, and the sharding above is what absorbs them. They were measured serially, one vstest over every suite, from the `.trx` of run 47501906949 on the commit before sharding:
+
+| GameLogicTests test | Class | Debug, serial |
+|---|---|---|
+| `UnknownContactInbound` | `SweepTests` | 55.2 s |
+| `ConvoyThreatened` | `SweepTests` | 32.4 s |
+| `SettlementUnderAssault` | `SweepTests` | 31.2 s |
+| `SettlementThreatened` | `SweepTests` | 31.1 s |
+| `SupplyRunningLow` | `SweepTests` | 22.4 s |
+| `AFortnightOfTheMvpScenarioIsCaughtUp` | `ScaleTests` | 14.0 s |
+| `TheSweepsShortcutsChangeNothingItSees` | `ScaleTests` | 13.8 s |
+| `ARunSavedUnderSiegeCatchesUpToTheSameState` | `SiegeTests` | 5.5 s |
+| `ConvoysSurviveASave` | `ConvoyTests` | 4.3 s |
+| `AnAssaultAtThePaleIsReportedAtOnce` | `SummaryTests` | 4.2 s |
+
+The seven at the top are 199 s of the 256 s the suites took that run. Every other test took under 4 s, and the five suites besides GameLogicTests took under 0.1 s together. The longest test is the floor under the test step: no shard can finish before it does, and under four-way contention it took 62–139 s on the runs measured here.
+
 ## What this forecloses
 
 - **Tests run concurrently, in separate processes.** A test that touches the file system uses a folder named for that test, under the temp directory, and no other test uses that folder. On every branch open when this was written, all four tests that write files already do: `VectorZeroSaveArchiveTests`, `VectorZeroRunFileTests`, `VectorZeroVisitsTest` and `VectorZeroTruthTest`. No checker enforces this, so it is a review rule. The same goes for anything else process-wide and outside the process, such as a named mutex, a registry key or a fixed port.
