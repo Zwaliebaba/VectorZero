@@ -32,7 +32,7 @@ namespace
 {
 
 // The least a situation and a purchase take on disk.
-constexpr std::size_t SITUATION_BYTES = 4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1;
+constexpr std::size_t SITUATION_BYTES = 4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1 + 1;
 constexpr std::size_t PURCHASE_BYTES = 4 + 8;
 constexpr std::size_t BUILD_BYTES = 8 + 2 + 1 + 2 + 1;
 
@@ -240,6 +240,11 @@ void Governor::Open(Universe& _universe, const SituationSubject& _about, std::op
   situation.about = _about;
   situation.contact = _contact;
   situation.opened = _universe.m_now;
+  if (_about.kind == SituationKind::ConvoyThreatened && _about.subject < _universe.m_convoys.size())
+  {
+    const Convoy& convoy = _universe.m_convoys[_about.subject];
+    situation.convoy = CommonLogic::ConvoyPassage{convoy.from, convoy.to, convoy.departure};
+  }
   const CommonLogic::Track* track = _contact.has_value() ? _universe.m_world.PlaceAt(m_region).view.Find(*_contact) : nullptr;
   if (track != nullptr)
   {

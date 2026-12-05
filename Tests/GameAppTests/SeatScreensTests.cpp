@@ -44,6 +44,7 @@
 #include "VisitsFile.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -396,6 +397,13 @@ public:
                                [_text](const NeuronClient::TextItem& _item) { return _item.text.find(_text) != std::wstring::npos; });
   }
 
+  /// Where the first text drawn with exactly _text in the last frame is, if any was.
+  [[nodiscard]] std::optional<NeuronClient::Rect> BoundsOf(std::wstring_view _text) const
+  {
+    const auto found = std::ranges::find_if(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; });
+    return found != m_draw.Texts().end() ? std::optional(found->bounds) : std::nullopt;
+  }
+
   /// Everything drawn in the last frame, for a failing assertion to show.
   [[nodiscard]] std::wstring Drawn() const
   {
@@ -408,8 +416,7 @@ public:
     return drawn;
   }
 
-  /// The text of the last frame, where it was put.
-  [[nodiscard]] std::span<const NeuronClient::TextItem> Texts() const noexcept
+  [[nodiscard]] const std::vector<NeuronClient::TextItem>& Texts() const noexcept
   {
     return m_draw.Texts();
   }
@@ -546,6 +553,7 @@ public:
       region(HOME, "Home", m_halla, {{m_halla, Cl::SettlementKind::Home}}),
       region(VESPER, "Vesper", m_works, {{m_works, Cl::SettlementKind::Developed}, {m_cut, Cl::SettlementKind::Outpost}}),
       region(PALE, "the Pale", Body(m_arden, "Pale Harbor"), {{Body(m_arden, "Pale Harbor"), Cl::SettlementKind::Developed}})};
+    m_brief.forces = {{VESPER_GUARD, PlaceId{9}, "the Vesper Guard"}};
   }
 
   [[nodiscard]] GameApp::SeatFeed Feed() const
@@ -591,6 +599,18 @@ public:
   [[nodiscard]] BodyId Cut() const noexcept
   {
     return m_cut;
+  }
+  /// A feed of the same moment with the seat on its way to _to, arriving _arrival.
+  [[nodiscard]] GameApp::SeatFeed FlyingFeed(BodyId _to, SimTime _arrival) const
+  {
+    GameApp::SeatFeed feed = Feed();
+    CommonLogic::Flight flight;
+    flight.from = m_cut;
+    flight.to = _to;
+    flight.departure = m_now - SimDuration::Hours(1);
+    flight.arrival = _arrival;
+    feed.location.flight = flight;
+    return feed;
   }
 
 private:
@@ -925,6 +945,143 @@ public:
     AssertShows(harness, L"Ration sent to Home");
   }
 
+  // The top bar is one line at every size (Interface.md 3.2, redesign review 1, finding 1): on a
+  // phone the arrival is left to the popover, and what is still too long ends in "…".
+  TEST_METHOD(TheTopBarIsOneLine)
+  {
+    const MomentBench bench;
+    const GameApp::SeatFeed feed = bench.FlyingFeed(Body(*bench.Feed().system, "Pale Harbor"), Monday(31, 0));
+    for (const NeuronClient::Size viewport : {PHONE, TABLET, DESKTOP})
+    {
+      Harness harness(viewport);
+      static_cast<void>(harness.Frame(feed, bench.Orders()));
+      const auto& texts = harness.Texts();
+      const auto bar =
+        std::ranges::find_if(texts, [](const NeuronClient::TextItem& _item) { return _item.text.starts_with(L"Mon 07:03 · "); });
+      Assert::IsTrue(bar != texts.end(), harness.Drawn().c_str());
+      const float line = FakeMeasure(L"Ag", bar->style, 1.0e6f).height;
+      Assert::IsTrue(bar->bounds.Height() <= line + 0.5f, (L"the top bar wraps: " + bar->text).c_str());
+      Assert::IsTrue(FakeMeasure(bar->text, bar->style, 1.0e6f).width <= bar->bounds.Width() + 0.5f, bar->text.c_str());
+      const bool arriving = bar->text.find(L"arriving") != std::wstring::npos;
+      Assert::IsTrue(viewport.width == PHONE.width ? !arriving : arriving || bar->text.ends_with(L"…"), bar->text.c_str());
+    }
+  }
+
+  // On a phone the Briefing's first page shows the first card under its group's heading (redesign
+  // review 1, finding 3): a heading never ends a page.
+  TEST_METHOD(OnAPhoneTheFirstPageShowsTheFirstCard)
+  {
+    for (const SimDuration later : {SimDuration::Milliseconds(0), SimDuration::Hours(12)})
+    {
+      const MomentBench bench(later);
+      Harness harness(PHONE);
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+      AssertShows(harness, L"Unknown ships heading for Vesper");
+    }
+  }
+
+  // Every answer of the decision card is on some page whole, above the pager and the pinned footer,
+  // and a tap on it chooses it (redesign review 1, finding 2). A page turns a page, not a block:
+  // on a phone the answers are a turn or two away, on a tablet one, on a desktop none.
+  TEST_METHOD(EveryAnswerIsReachableAndTappable)
+  {
+    const std::array<std::pair<NeuronClient::Size, int>, 3> classes = {{{PHONE, 2}, {TABLET, 1}, {DESKTOP, 0}}};
+    for (const SimDuration later : {SimDuration::Milliseconds(0), SimDuration::Hours(12)})
+    {
+      for (const auto& [viewport, most] : classes)
+      {
+        for (const std::wstring_view answer : {L"Raise the alert", L"Scout them", L"Meet them outside"})
+        {
+          const MomentBench bench(later);
+          const GameApp::SeatFeed feed = bench.Feed();
+          Harness harness(viewport);
+          static_cast<void>(harness.Frame(feed, bench.Orders()));
+          static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.TapLine(L"Unknown ships heading for Vesper")}));
+          static_cast<void>(harness.Frame(feed, bench.Orders()));
+          int turns = 0;
+          for (; turns < 10 && !harness.Shows(answer) && harness.Shows(L"More ▾"); ++turns)
+          {
+            static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.Tap(L"More ▾")}));
+            static_cast<void>(harness.Frame(feed, bench.Orders()));
+          }
+          const std::wstring what = std::wstring(answer) + L" at " + std::to_wstring(static_cast<int>(viewport.width)) + L" px";
+          Assert::IsTrue(turns <= most, (what + L" takes " + std::to_wstring(turns) + L" turns").c_str());
+          const std::optional<NeuronClient::Rect> option = harness.BoundsOf(answer);
+          Assert::IsTrue(option.has_value(), (what + L" is not drawn").c_str());
+          // Above the pager and the footer: nothing drawn below it on the page covers it.
+          for (const std::wstring_view below : {L"More ▾", L"▴ Back up", L"Keep standing orders", L"Choose an answer"})
+          {
+            const std::optional<NeuronClient::Rect> other = harness.BoundsOf(below);
+            Assert::IsTrue(!other.has_value() || option.value_or(NeuronClient::Rect{}).bottom <= other->top,
+                           (what + L" runs under " + std::wstring(below)).c_str());
+          }
+          static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.Tap(answer)}));
+          static_cast<void>(harness.Frame(feed, bench.Orders()));
+          const bool kept = later == SimDuration::Milliseconds(0) && answer == L"Raise the alert";
+          const std::wstring send = kept                                    ? L"Keep standing orders"
+                                    : later == SimDuration::Milliseconds(0) ? L"Change standing order to: " + std::wstring(answer)
+                                                                            : L"Send: " + std::wstring(answer);
+          AssertShows(harness, send);
+        }
+      }
+    }
+  }
+
+  // The "Now" lines (Interface.md 5.9, redesign review 1, finding 4): only "Meet them outside" goes
+  // out to fight, so only it says it would stay in, with the guard counted as it fights, out of its
+  // walls: 3 against 8 to 10, not the 4 it counts dug in.
+  TEST_METHOD(OnlyMeetThemOutsideSaysItWouldStayIn)
+  {
+    const MomentBench bench;
+    const GameApp::SeatFeed feed = bench.Feed();
+    Harness harness(DESKTOP);
+    static_cast<void>(harness.Frame(feed, bench.Orders()));
+    static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.TapLine(L"Unknown ships heading for Vesper")}));
+    static_cast<void>(harness.Frame(feed, bench.Orders()));
+    // Raise the alert is chosen, as the standing order: its Does and Risk show, and no "Now".
+    AssertShows(harness, L"Does: ");
+    Assert::IsFalse(harness.Shows(L"Now: "), harness.Drawn().c_str());
+    AssertShows(harness, L"Now it would stay in: odds over your limit.");
+    const std::optional<NeuronClient::Rect> stays = harness.BoundsOf(L"Now it would stay in: odds over your limit.");
+    const std::optional<NeuronClient::Rect> meet = harness.BoundsOf(L"Meet them outside");
+    const std::optional<NeuronClient::Rect> scout = harness.BoundsOf(L"Scout them");
+    Assert::IsTrue(stays.has_value() && meet.has_value() && scout.has_value());
+    Assert::IsTrue(stays.value_or(NeuronClient::Rect{}).top >= meet.value_or(NeuronClient::Rect{}).top, L"the line is Meet them outside's");
+    Assert::AreEqual(std::size_t{1}, static_cast<std::size_t>(
+                                       std::ranges::count_if(harness.Texts(), [](const NeuronClient::TextItem& _item)
+                                                             { return _item.text.find(L"Now it would stay in") != std::wstring::npos; })));
+
+    static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.Tap(L"Meet them outside")}));
+    static_cast<void>(harness.Frame(feed, bench.Orders()));
+    AssertShows(harness, L"Now: 3 against 8 to 10 is worse than your limit of ");
+    Assert::IsFalse(harness.Shows(L"Now: 4 against"));
+  }
+
+  // "What you have there" names each force once (Interface.md 5.4, redesign review 1, finding 6):
+  // at Vesper Works the guard is the reserve, so it is said once, by name, with the report's time.
+  TEST_METHOD(WhatYouHaveThereNamesEachForceOnce)
+  {
+    const MomentBench bench;
+    const GameApp::SeatFeed feed = bench.Feed();
+    const auto situation = [&feed](BodyId _place) -> const CommonLogic::Situation&
+    {
+      for (const CommonLogic::SituationReading& reading : feed.view->Situations())
+      {
+        if (reading.report.situation.about.subject == _place.index)
+        {
+          return reading.report.situation;
+        }
+      }
+      throw std::logic_error("No situation about that place.");
+    };
+    Assert::AreEqual(L"What you have there: the Vesper Guard, strength 3, at Vesper Works (as of 07:00).",
+                     GameApp::HaveThereText(feed, situation(bench.Works()), bench.Works()).c_str());
+    Assert::AreEqual(
+      L"What you have there: no force reported at Vesper Cut; the reserve: the Vesper Guard, strength 3, at Vesper Works (as "
+      L"of 07:00).",
+      GameApp::HaveThereText(feed, situation(bench.Cut()), bench.Works()).c_str());
+  }
+
   // A threat whose siege nobody has heard begin is a card of Handled for you that says it is
   // watched (the owner's decision of 5 December 2026), opened from the Briefing like any other.
   TEST_METHOD(AThreatWithNoSiegeHeardIsAWatchedCardOnTheBriefing)
@@ -987,7 +1144,7 @@ public:
     static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.TapLast(L"Scout them")}));
     static_cast<void>(harness.Frame(feed, bench.Orders()));
     Assert::IsFalse(harness.Shows(L"Vesper Cut (as above)"));
-    AssertShows(harness, L"Vesper Works (as above)");
+    AssertShows(harness, L"Vesper Cut");
 
     static_cast<void>(harness.Frame(feed, bench.Orders(), {harness.Tap(L"Send: Raise the alert")}));
     Assert::AreEqual(std::size_t{2}, bench.Sent().size());
@@ -1127,6 +1284,8 @@ public:
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"New operation")}));
     Assert::IsTrue(harness.Screens().Composing(), L"loop check 1");
+    // The tab's own button opens the composer for the next frame, as a force's button does.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"An operation");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"›")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
@@ -1328,7 +1487,7 @@ public:
     AssertShows(harness, L"In the design: leave-by.");
     const GameApp::GlossaryEntry* entry = GameApp::FindTerm(L"Standing Orders");
     Assert::IsTrue(entry != nullptr && entry->design == L"doctrine");
-    Assert::IsTrue(GameApp::GlossaryEntries().size() == 59);
+    Assert::IsTrue(GameApp::GlossaryEntries().size() == 60);
   }
 
   // A hint is shown once, closed with "Got it", and remembered in the run folder; "Show hints
@@ -1554,6 +1713,44 @@ public:
     feed.lastVisit = Tuesday(-2, 40);
     headline = GameApp::HeadlineOf(briefing, feed, 0);
     Assert::AreEqual((L"Nothing needs you. Since Mon 22:40: " + handled + L".").c_str(), headline.line.c_str());
+  }
+
+  // A convoy is named by its route, from where it loaded to where it is bound (the owner's decision
+  // of 5 December 2026): "the Pale Harbor–Halla convoy", and where two share the route, by when it
+  // left as well. One no report has named is still its index, and the card's title reads the name.
+  TEST_METHOD(AConvoyIsNamedByItsRoute)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const BodyId harbor = Body(arden, "Pale Harbor");
+    const BodyId halla = Body(arden, "Halla");
+    const BodyId works = Body(arden, "Vesper Works");
+    CommonLogic::PlaceView view;
+    const auto threaten = [&](std::uint32_t _convoy, BodyId _from, SimTime _departure)
+    {
+      CommonLogic::Situation situation;
+      situation.id = _convoy;
+      situation.about = {CommonLogic::SituationKind::ConvoyThreatened, _convoy};
+      situation.opened = Tuesday(6, 0);
+      situation.actBy = Tuesday(20, 0);
+      situation.convoy = CommonLogic::ConvoyPassage{_from, halla, _departure};
+      CommonLogic::Message raised;
+      raised.payload = CommonLogic::SituationReport{HOME, situation};
+      view.Receive(raised, Tuesday(7, 0));
+    };
+    threaten(0, harbor, Tuesday(-3, 0));
+    Assert::AreEqual(L"the Pale Harbor–Halla convoy", GameApp::ConvoyName(view, arden, 0).c_str());
+    Assert::AreEqual(L"convoy 1", GameApp::ConvoyName(view, arden, 1).c_str());
+    const std::wstring subject = GameApp::SubjectText(arden, {CommonLogic::SituationKind::ConvoyThreatened, 0}, &view);
+    Assert::AreEqual(L"The Pale Harbor–Halla convoy in danger",
+                     GameApp::SituationTitle(CommonLogic::SituationKind::ConvoyThreatened, subject, L"Home").c_str());
+    Assert::AreEqual(L"What should the Pale Harbor–Halla convoy do?",
+                     GameApp::QuestionOf(CommonLogic::SituationKind::ConvoyThreatened, subject, L"Home").c_str());
+
+    threaten(1, works, Tuesday(0, 0));
+    threaten(2, harbor, Tuesday(7, 0));
+    Assert::AreEqual(L"the Vesper Works–Halla convoy", GameApp::ConvoyName(view, arden, 1).c_str());
+    Assert::AreEqual(L"the Pale Harbor–Halla convoy of Mon 21:00", GameApp::ConvoyName(view, arden, 0).c_str());
+    Assert::AreEqual(L"the Pale Harbor–Halla convoy of Tue 07:00", GameApp::ConvoyName(view, arden, 2).c_str());
   }
 
   TEST_METHOD(TimesLeaveOutTheDayOnlyOnTheSameDay)

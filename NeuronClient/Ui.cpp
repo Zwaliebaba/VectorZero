@@ -450,6 +450,42 @@ float Ui::Label(const Rect& _area, std::wstring_view _text, const TextStyle& _st
   return size.height;
 }
 
+std::wstring Ui::LabelLine(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color)
+{
+  // Measured without a wrap, a line is as wide as it is; the longest start of it that fits, with
+  // "…" after it, is drawn when the whole does not.
+  constexpr float UNWRAPPED = 1.0e9f;
+  const float width = _area.Width();
+  std::wstring line(_text);
+  if (Measure(line, _style, UNWRAPPED).width > width)
+  {
+    std::size_t low = 0;
+    std::size_t high = _text.size();
+    while (low < high)
+    {
+      const std::size_t middle = (low + high + 1) / 2;
+      if (Measure(std::wstring(_text.substr(0, middle)) + L"…", _style, UNWRAPPED).width <= width)
+      {
+        low = middle;
+      }
+      else
+      {
+        high = middle - 1;
+      }
+    }
+    std::wstring_view kept = _text.substr(0, low);
+    while (!kept.empty() && (kept.back() == L' ' || kept.back() == L'·'))
+    {
+      kept.remove_suffix(1);
+    }
+    line = std::wstring(kept) + L"…";
+  }
+  const float height = Measure(line, _style, UNWRAPPED).height;
+  const float top = _area.Center().y - height * 0.5f;
+  m_draw->Text(line, _style, {_area.left, top, _area.right, top + height}, _color);
+  return line;
+}
+
 bool Ui::Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emphasis _emphasis)
 {
   AddTarget(_id, _visual);
@@ -1137,7 +1173,7 @@ Rect Ui::PlaceBeside(const Rect& _anchor, Size _size, std::span<const Rect> _avo
   if (!_avoid.empty())
   {
     // No side is clear of what it must not cover: the nearest place on the screen, above or below
-    // the anchor's middle, that is clear, though it may cover the anchor itself.
+    // the anchor's middle, that is clear; failing that, the foot of the screen.
     const float spacing = std::max(1.0f, SpacingPixels());
     const int steps = static_cast<int>(room.Height() / spacing);
     for (int step = 0; step <= steps; ++step)
@@ -1152,6 +1188,7 @@ Rect Ui::PlaceBeside(const Rect& _anchor, Size _size, std::span<const Rect> _avo
         }
       }
     }
+    return Rect::At({across, room.bottom - _size.height}, _size);
   }
   // No side has room: over the anchor, kept on the screen.
   return Rect::At({across, ClampStart(_anchor.bottom + reach, _size.height, room.top, room.bottom)}, _size);

@@ -45,7 +45,6 @@ constexpr std::array<NeuronClient::TabDesc, 4> PHONE_TABS = {{{L"Briefing", Neur
 constexpr double DONE_MILLIMETERS = 32.0;
 constexpr double MENU_MILLIMETERS = 60.0;
 constexpr double MAP_BUTTON_MILLIMETERS = 20.0;
-constexpr double NEW_OPERATION_MILLIMETERS = 45.0;
 constexpr double HINT_MILLIMETERS = 70.0;
 
 const NeuronClient::WidgetId MENU_POPOVER = NeuronClient::MakeId("seat-menu-popover");
@@ -240,7 +239,9 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
   {
     _ui.OpenPopover(MENU_POPOVER);
   }
-  const float doneWidth = std::min(_ui.Pixels(DONE_MILLIMETERS), _bar.Width() * 0.4f);
+  // As wide as its words need, so that the line beside it keeps the rest of the bar.
+  const float doneWords = _ui.Measure(L"Done for now", _ui.Body(), _bar.Width()).width + spacing * 2.0f;
+  const float doneWidth = std::min({_ui.Pixels(DONE_MILLIMETERS), _bar.Width() * 0.4f, std::max(target, doneWords)});
   const NeuronClient::Rect done = {menu.left - spacing - doneWidth, _bar.top, menu.left - spacing, _bar.bottom};
   m_doneButton = done;
   _result.drillTargets[static_cast<std::size_t>(CommonLogic::DrillStep::RaidOver)] = done; // the drill's last step: "Done for now"
@@ -271,7 +272,8 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
   // Left: where and when, which opens the light to each region.
   if (_feed.Ready())
   {
-    const std::wstring where = std::format(L"{} · {}", DayClockText(_feed.now), AboardText(_feed));
+    // One line at every size; a phone leaves the arrival to the popover (3.2).
+    const std::wstring where = std::format(L"{} · {}", DayClockText(_feed.now), AboardText(_feed, !phone));
     const NeuronClient::Rect whereRect = {_bar.left, _bar.top, std::max(_bar.left + target, right), _bar.bottom};
     _result.drillTargets[static_cast<std::size_t>(CommonLogic::DrillStep::AboardTheCourtShip)] = whereRect;
     if (_ui.Button(NeuronClient::MakeId("seat-where"), whereRect, L"", NeuronClient::Emphasis::Quiet))
@@ -280,9 +282,7 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
     }
     NeuronClient::TextStyle bold = _ui.Body();
     bold.weight = NeuronClient::FontWeight::Bold;
-    const float height = _ui.Measure(where, bold, whereRect.Width()).height;
-    _ui.Label({whereRect.left, whereRect.Center().y - std::min(height, whereRect.Height()) * 0.5f, whereRect.right, whereRect.bottom},
-              where, bold, theme.text);
+    static_cast<void>(_ui.LabelLine(whereRect, where, bold, theme.text));
     const std::wstring said = std::format(L"You are {}. {}", SeatPlaceText(_feed), LightLine(_feed));
     const float width = std::min(_ui.Pixels(HINT_MILLIMETERS), _ui.Bounds().Width() * 0.8f);
     _ui.Popover(WHERE_POPOVER, whereRect, {width, _ui.Measure(said, _ui.Body(), width).height},
@@ -442,19 +442,8 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
   }
   case REGIONS_TAB:
   {
-    // "New operation" is the Regions tab's until its own redesign (Interface.md 6, S4.15) places it.
-    const NeuronClient::Rect button = {_content.left, _content.top,
-                                       std::min(_content.right, _content.left + _ui.Pixels(NEW_OPERATION_MILLIMETERS)),
-                                       _content.top + _ui.TargetPixels()};
-    if (_ui.Button(NeuronClient::MakeId("seat-new-operation"), button, L"New operation") && _feed.brief != nullptr)
-    {
-      m_composer.Open(std::nullopt, std::nullopt, *_feed.brief);
-      m_composing = true;
-      ShowContent(_ui, _content, _feed, _orders, _result);
-      return;
-    }
-    const NeuronClient::Rect below = {_content.left, button.bottom + _ui.SpacingPixels(), _content.right, _content.bottom};
-    const RegionsResult regions = m_regions.Show(_ui, below, _feed, _orders);
+    // "New operation" is the tab's own, in its pinned footer (Interface.md 6.1).
+    const RegionsResult regions = m_regions.Show(_ui, _content, _feed, _orders);
     _result.entriesShown += regions.entryOpened ? 1u : 0u;
     _result.actionsTaken += regions.ordersSent;
     if ((regions.compose.has_value() || regions.newOperation) && _feed.brief != nullptr)
@@ -530,6 +519,9 @@ void SeatScreens::ShowHint(NeuronClient::Ui& _ui, SeatScreensResult& _result)
   const std::wstring text(HintText(*m_hintShown));
   const float height =
     _ui.Measure(title, bold, width).height + _ui.Measure(text, _ui.Body(), width).height + _ui.TargetPixels() + _ui.SpacingPixels();
+  // Beside what it explains, never over it, and never over a primary button (10.2, 12.3).
+  std::vector<NeuronClient::Rect> avoid(_ui.PrimaryRects().begin(), _ui.PrimaryRects().end());
+  avoid.push_back(anchor);
   _ui.Popover(
     HINT_POPOVER, anchor, {width, height},
     [&](NeuronClient::Ui& _inner, const NeuronClient::Rect& _area)
@@ -544,7 +536,7 @@ void SeatScreens::ShowHint(NeuronClient::Ui& _ui, SeatScreensResult& _result)
         _inner.ClosePopover();
       }
     },
-    _ui.PrimaryRects());
+    avoid);
 }
 
 } // namespace GameApp
