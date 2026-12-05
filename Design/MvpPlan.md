@@ -340,6 +340,17 @@ The catalogue lands two situations at a time, "convoy threatened" and "settlemen
 6. **An overdue report** is pinned at the left edge, which is now, with an overdue mark. It reads "no word since HH:MM", from `OrderRecord::OverdueAt`.
 7. **A known moment** is a filled mark, and **an estimated one** a hollow outline. The shape carries the difference, never colour alone (D49).
 
+**S5.3: decided by the owner on 5 December 2026,** confirming the readings of [ADR-018](ADR/ADR-018-The-Timeline-Strip.md):
+
+- The day strip is divided into hours, with every sixth labelled.
+- Moments merge on both strips. An order's bar is never merged, and each bar is a full-height target.
+- Bars that do not fit in the area given are not drawn. The screen that places the strip gives it the height it needs.
+- A contact is shown against a settlement only for a situation that names both: an unknown contact inbound.
+- An own force's arrival, a contact's earliest arrival and an operation's expected end are estimated. A build's completion and an order's marks are estimated when the order's moments are.
+- **Placement.** Both strips run along the bottom of every seat screen (the desk, the regions and the expected list) and beside the map. On a phone, in one column under about 180 mm, they sit at the top of the expected list.
+
+**Open under S5.3: convoy arrivals.** They come as a follow-up, once the seat's view hears convoy reports. Until then the strip does not show them.
+
 ---
 
 ## 10. Stage 6: The scenario and the run

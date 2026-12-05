@@ -1,6 +1,6 @@
 # ADR-018 — The timeline strip
 
-Status: proposed, 5 December 2026. Task: MvpPlan S5.3.
+Status: accepted, 5 December 2026. Task: MvpPlan S5.3. The owner confirmed the readings below on 5 December 2026.
 
 ## Context
 
@@ -31,11 +31,11 @@ MvpPlan 3.10 asks for two linear strips, the next 24 hours and the next 14 days,
 - **The orders.** One bar per order in flight, from sent to result known. The stretch from sent to lands is drawn in the accent, so the delay is seen as a length. The order's marks (lands, acknowledged, done) are filled or hollow by the same rule as the moments.
 - **The divisions**, along the bottom, on the run's clock.
 
-**Readings the answers leave to the code:**
+**Readings the answers left to the code, decided by the owner on 5 December 2026:**
 
-1. **The day strip's divisions.** The owner settled the fortnight's: days, with 6-hour ticks. For the day strip I took hours, with every sixth labelled ("12:00"). This is for the owner to confirm.
+1. **The day strip's divisions.** The owner settled the fortnight's: days, with 6-hour ticks. The day strip is divided into hours, with every sixth labelled ("12:00").
 2. **Merging.** Moments are merged on both strips, by the S5.1 rule. Spans are never merged: each order keeps its own bar, and a bar is a full-height target.
-3. **Too many bars.** Bars that do not fit in the area given are not drawn. A strip given more orders than it has room for hides the rest. That is for the screen that places the strip to avoid, and is flagged for the owner.
+3. **Too many bars.** Bars that do not fit in the area given are not drawn. A strip given more orders than it has room for hides the rest. The screen that places the strip gives it the height it needs.
 4. **Which contacts.** A contact is shown against a settlement only for a situation that names both: an unknown contact inbound. An assault or a threat names a settlement but no contact, so it adds no arrival. Its clock is on the ledger.
 5. **What is estimated.** These are hollow:
    - an own force's arrival, because it comes from a plan last heard of;
@@ -45,7 +45,9 @@ MvpPlan 3.10 asks for two linear strips, the next 24 hours and the next 14 days,
 
    An acknowledgement that has been heard is a known mark at when it was heard.
 6. **The chooser is the strip's own.** It is a paged list of the merged items. No shared chooser existed when this was built, and S5.1's map chooser should take its place when it lands.
-7. **Convoys.** The seat's view holds nothing about convoys, so a convoy's arrival cannot be shown yet. It will be once a convoy report reaches the seat.
+7. **Convoys.** The seat's view holds nothing about convoys, so a convoy's arrival cannot be shown yet. It is an open item under S5.3, to follow once the seat's view hears convoy reports.
+
+**Placement** (the owner's decision of 5 December 2026). Both strips run along the bottom of every seat screen (the desk, the regions and the expected list) and beside the map. On a phone, in one column under about 180 mm, they sit at the top of the expected list.
 
 ## What it forecloses
 
