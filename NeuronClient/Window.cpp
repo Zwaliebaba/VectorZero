@@ -467,6 +467,17 @@ bool Window::HandleKey(WPARAM _key)
   case VK_TAB:
     event.key = Key::Tab;
     break;
+  case VK_OEM_PLUS: // the key that carries = and +, unshifted or not
+  case VK_ADD:
+    event.key = Key::Plus;
+    break;
+  case VK_OEM_MINUS:
+  case VK_SUBTRACT:
+    event.key = Key::Minus;
+    break;
+  case 'F':
+    event.key = Key::F;
+    break;
   default:
     if (_key >= '1' && _key <= '9')
     {

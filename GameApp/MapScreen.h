@@ -3,6 +3,7 @@
 #include "Framing.h"
 #include "MapCamera.h"
 #include "MapMarks.h"
+#include "MapSubject.h"
 #include "PlaceView.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
@@ -16,12 +17,26 @@
 namespace GameApp
 {
 
+/// What a frame of the map asks of the screens round it.
+struct MapResult
+{
+  double redrawAfterSimSeconds = LONGEST_REDRAW_SECONDS; // how much sim time may pass before it must be drawn again
+  std::optional<MapSubject> chosen;                      // the player chose this on the map in this frame
+  std::optional<CommonLogic::ForceId> openCard;          // "Open its card" was pressed for this contact
+};
+
 /// The map of beliefs (MvpPlan 3.10, S5.1, S5.2): Arden's orbits and bodies, the seat, the seat's
 /// own forces along the plans it last heard of, and the tracks of its view in their four states.
 /// It opens on one of the three fixed framings of S2.5; the wheel, a pinch and two buttons zoom it
 /// freely from MAP_NARROWEST_VIEW_METERS to MAP_WIDEST_VIEW_METERS across, and a drag pans it.
 /// Every mark has a 9 mm target; a touch that two or more targets hold opens a chooser that names
 /// them, and the one chosen is described above the map.
+///
+/// In the redesign (Interface.md 8, S4.17) it follows the selection: Choose shows what another
+/// screen chose, and the result says what the player chose here. One line names the chosen thing,
+/// with "Details" and "Legend" in popovers; a cluster of small buttons at the map's right edge zooms,
+/// cycles the framings, tilts and centres. On the desktop the line is above the map; on a tablet or a
+/// phone it is a sheet at its foot.
 class MapScreen
 {
 public:
@@ -29,7 +44,26 @@ public:
   /// where the seat is, the client's Arden and clock, and the names of the brief's forces, and
   /// nothing else (MvpPlan 3.5). Returns how many seconds of sim time may pass before it must be
   /// drawn again.
-  [[nodiscard]] double Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed);
+  MapResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed);
+
+  /// The next frame chooses _subject and frames it (Interface.md 8.1): the view keeps its width and
+  /// moves to it when it is in view, and otherwise changes to the narrowest of the three framings
+  /// that holds it. A group has no mark: its bodies are framed and nothing is chosen.
+  void Choose(const MapSubject& _subject) noexcept
+  {
+    m_pendingChoice = _subject;
+  }
+
+  /// Where the labels were drawn on the last frame, for a test that none covers a mark.
+  [[nodiscard]] std::span<const NeuronClient::Rect> PlacedLabels() const noexcept
+  {
+    return m_placedLabels;
+  }
+  /// What the marks drawn on the last frame cover, the sun's included.
+  [[nodiscard]] std::span<const NeuronClient::Rect> MarkVisuals() const noexcept
+  {
+    return m_markVisuals;
+  }
 
   /// The next frame puts the view on _kind.
   void Frame(FramingKind _kind) noexcept
@@ -67,6 +101,10 @@ private:
   std::vector<MapMark> m_marks;   // as drawn on the last frame, which is what a touch is matched against
   std::vector<MapMark> m_choices; // the chooser is open while this holds anything
   std::optional<MapMark> m_selected;
+  std::optional<MapSubject> m_pendingChoice;
+  std::vector<NeuronClient::Rect> m_placedLabels;
+  std::vector<NeuronClient::Rect> m_markVisuals;
+  NeuronClient::Point m_chooserAnchor; // where the touch that opened the chooser was
   bool m_panning = false;
 };
 
