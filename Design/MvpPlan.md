@@ -453,7 +453,7 @@ Vesper sends a convoy of 30 propellant every Tuesday. Each region has one freigh
 - **Reinforce:** move a force to a settlement, to stay or to return.
 - **Strike:** go to a place and besiege it.
 - **Scout:** pass a place without braking and look.
-- **Found:** an outpost at Ashfall. 40 materials from Vesper's pool, a founding ship from Vesper Works, and two days of building after it arrives. It adds 2 propellant a day to Vesper and has an outpost's clock and no guard.
+- **Found:** an outpost at Ashfall. 40 materials from Vesper's pool above its reserve, a founding ship from Vesper Works, and two days of building after it arrives. It adds 2 propellant a day to Vesper and has an outpost's clock and no guard.
 - **Escort:** leave with a convoy, on its profile.
 - **Move the seat** aboard the court ship.
 
@@ -465,6 +465,15 @@ And these plain orders:
 - Point the Home array at one region for a day, which doubles its reach in that direction.
 - Ask a governor for detail.
 - Answer an offer.
+
+**Payments keep the reserve** (the owner's answer of 5 December 2026). A founding and a build, of a point of strength or a sensor, are paid only from what the region's store holds above its reserve. An order the store cannot pay that way lapses, and the region reports that it lapsed, as it does for any payment that cannot be made. Two payments are exempt and may spend the reserve: buying raiders off and buying from the trader. They are emergency payments, which is what a reserve is for. Vesper makes no materials and holds 40 with a reserve of 20, so the founding at Ashfall cannot be paid at the start: it waits until materials are shipped in, for example a load of 30 by Home's spare freighter. The owner chose that.
+
+**How operations are carried out** (ADR-012). The engine read section 12 as follows, and the owner confirmed each reading as decided on 5 December 2026:
+- An operation is taken in hand when it lands, and lapses if it cannot be done there.
+- A scout passes its target without braking, and is back four times the time it took to pass.
+- A founding ship is met only where it arrives: a hostile force docked at the site takes it as it arrives or as the building ends.
+- An escort waits at its convoy's port and leaves with it.
+- A returning operation pays both legs at departure, each at the outbound price.
 
 ---
 
@@ -540,7 +549,7 @@ A settlement that is captured, scuttled or sacked, or a home that is plundered, 
 - **Shadow** comes from the guard of the threatened settlement; with no guard there, the default applies. It meets the contact when a 1 g flight from the settlement first reaches where the contact truly is, and sends what it sees from there at the speed of light. It is away four times its outbound flight: out, braking, and back. With no meeting inside a day it turns back.
 - **Cover the approach** applies only when the guard accepts the odds against the contact as the region's view shows it; otherwise the default applies. A covering guard is not dug in, and one that refuses battle withdraws rather than going inside. The cover is spent at the first meeting: after it, the guard is dug in again.
 - **Evacuate and scuttle** is carried out six hours before the clock runs out, or at once if that has passed. The garrison leaves for the region's nearest other settlement, what a sack would take is destroyed, output stops as after a sack, and the last transmission is sent. The raiders go home with nothing.
-- **Buy them off** is paid from the region's materials and needs them to hold the price.
+- **Buy them off** is paid from the region's materials and needs them to hold the price. It may spend the reserve, as the trader's price may: both are emergency payments, which is what a reserve is for (the owner's answer of 5 December 2026; section 12).
 - **The reserve** is every force of the region docked at its governor's settlement and not inside the walls. Relief sends all of it, and the relieving force stays at the settlement. "If the odds on arrival are accepted" counts the enemy as the region's view shows it, by the rule of accepted odds.
 - **Convoy threatened** is the destination region's situation. It is raised only before the convoy enters the approach, for a track inbound to its destination by situation 1's rule. **Stand off** adds one day to the arrival. **Turn back** flies the convoy home in as long as it has flown, and its cargo goes back into the origin's store.
 - **Ration** halves every share of the region's settlements, what they make and what they use, and the region's own responses fly at low burn.

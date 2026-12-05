@@ -290,14 +290,15 @@ std::optional<Operation> Operation::Begin(Universe& _universe, const CommonLogic
 
   if (plan.aim == Aim::Found)
   {
-    // The governor pays from its region's materials, and the outpost will feed its propellant.
+    // The governor pays from its region's materials above their reserve, and the outpost will feed
+    // its propellant.
     const std::optional<std::uint32_t> materials = _universe.StoreNear(empire, commander.body, CommonLogic::Resource::Materials);
     const std::optional<std::uint32_t> propellant = _universe.StoreNear(empire, commander.body, CommonLogic::Resource::Propellant);
     const std::int64_t price = CommonLogic::FOUND_COST_MATERIALS * TENTHS;
     const std::optional<CommonLogic::Flight> flight =
       CommonLogic::PlanFlight(system, commander.body, plan.target, now, {plan.thrustMilliG, std::nullopt});
     if (commander.kind != PlaceKind::Region || world.SettlementAtBody(plan.target).has_value() || !materials.has_value() ||
-        !propellant.has_value() || _universe.PoolAmountTenths(*materials) < price || !flight.has_value())
+        !propellant.has_value() || !_universe.CanPayAboveReserve(*materials, price) || !flight.has_value())
     {
       return lapse();
     }
