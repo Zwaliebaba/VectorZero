@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6" and "Universe format 7" below. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" and "Universe format 8" below. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -243,6 +243,18 @@ Written with S4.9b (ADR-019). A run with a raiders' base has a group that Arden 
 They are written before anything that names a body. A loader adds each, with its body at its centre, to the build's Arden in order, so bodies and groups keep the indices they had in the run that saved them. The loader refuses, beyond format 6's list, a radius or period that is not finite and positive, and a phase that is not finite.
 
 `GameLogicTests` holds it: a hosted run with a base, saved at 30 hours, restored and caught up to three days, saves the same bytes as one that ran straight to three days; and a save cut in half is refused, leaving the run in play as it was.
+
+## Universe format 8: what each raider base has been paid
+
+Written with D61 (the owner's decision of 5 December 2026, ADR-011). A buy-off's price rises with every buy-off paid to the same raider base, whichever region paid it, so the universe keeps a count for each payee. Format 8 adds it at the end of the universe's layout, after the operations:
+
+| Field | Encoding |
+|---|---|
+| Buy-off tallies | u64 count, then each: u8 the raiders' empire, u8 1 if they have a base and 0 if not, u16 the base's body (0 when there is none), i32 the buy-offs paid to them |
+
+The tallies are kept in the order each payee was first paid. The loader refuses, beyond format 7's list, a tally of fewer than one payment. A region's own count of its buy-offs stays in its governor, as before; it no longer sets the price.
+
+`GameLogicTests` holds it: two regions pay the same base and a third payee is paid once, and the save, loaded, keeps each count and hashes as the universe that wrote it.
 
 ## What comes next
 

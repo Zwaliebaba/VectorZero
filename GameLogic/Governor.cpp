@@ -38,6 +38,9 @@ constexpr std::size_t BUILD_BYTES = 8 + 2 + 1 + 2 + 1;
 
 constexpr std::int64_t TENTHS = 10;
 
+/// Past this a buy-off's price stops rising: no store holds it, so it is never paid.
+constexpr std::int64_t BUY_OFF_PRICE_CEILING_TENTHS = std::int64_t{1} << 50;
+
 /// Where a band of strength puts a burning contact, never under a point; a dark one shows nothing
 /// until it brakes (section 13).
 [[nodiscard]] std::int32_t BandPoints(const CommonLogic::TrackReport& _report) noexcept
@@ -60,6 +63,26 @@ constexpr std::int64_t TENTHS = 10;
 {
   return _kind == SituationKind::UnknownContactInbound || _kind == SituationKind::SettlementUnderAssault ||
          _kind == SituationKind::SettlementThreatened;
+}
+
+/// Who a buy-off pays when _raiders are bought off: the empire and base of the first of them. A
+/// raider with no base is paid as its empire's raiders from nowhere (D61).
+[[nodiscard]] Universe::BuyOffPayee PayeeOf(const World& _world, const std::vector<ForceId>& _raiders)
+{
+  const Force& raider = _world.ForceAt(_raiders.front());
+  return Universe::BuyOffPayee{raider.empire, raider.home};
+}
+
+/// The price of a buy-off to a payee already paid _paid times, wherever paid: the first price,
+/// raised by BUY_OFF_PRICE_RISE_PERCENT for each payment before it (D61).
+[[nodiscard]] std::int64_t BuyOffPriceTenths(std::int32_t _paid) noexcept
+{
+  std::int64_t price = CommonLogic::BUY_OFF_FIRST_PRICE_MATERIALS * TENTHS;
+  for (std::int32_t payment = 0; payment < _paid && price < BUY_OFF_PRICE_CEILING_TENTHS; ++payment)
+  {
+    price = std::min(BUY_OFF_PRICE_CEILING_TENTHS, price * (100 + CommonLogic::BUY_OFF_PRICE_RISE_PERCENT) / 100);
+  }
+  return price;
 }
 
 } // namespace
@@ -484,7 +507,7 @@ bool Governor::Allows(const Universe& _universe, const Situation& _situation, Re
     }
     const bool raiders =
       std::ranges::all_of(reading->report.contacts, [&](ForceId _contact) { return world.IsRaider(world.ForceAt(_contact).empire); });
-    return raiders && materialsAbove(BuyOffPriceTenths());
+    return raiders && materialsAbove(BuyOffPriceTenths(_universe.BuyOffsPaidTo(PayeeOf(world, reading->report.contacts))));
   }
   case Response::RelieveWhenTheClockStarts:
   case Response::RelieveAtOnce:
@@ -595,14 +618,33 @@ void Governor::Apply(Universe& _universe, std::uint32_t _situation, Response _re
     }
     return;
   case Response::BuyThemOff:
-    if (const std::optional<std::uint32_t> pool = MaterialsPool(_universe);
-        settlement.has_value() && pool.has_value() && _universe.PoolAmountTenths(*pool) >= BuyOffPriceTenths())
+  {
+    const std::optional<std::uint32_t> pool = MaterialsPool(_universe);
+    if (!settlement.has_value() || !pool.has_value())
     {
-      _universe.Deliver(*pool, -BuyOffPriceTenths());
+      return;
+    }
+    // The raiders paid are those at the settlement, or, where none is there yet, those reported.
+    std::vector<ForceId> raiders = world.AttackersOf(*settlement, now);
+    if (const CommonLogic::SettlementReading* reading = place.view.FindSettlement(body); raiders.empty() && reading != nullptr)
+    {
+      raiders = reading->report.contacts;
+    }
+    if (raiders.empty())
+    {
+      return;
+    }
+    const Universe::BuyOffPayee payee = PayeeOf(world, raiders);
+    const std::int64_t price = BuyOffPriceTenths(_universe.BuyOffsPaidTo(payee));
+    if (_universe.PoolAmountTenths(*pool) >= price)
+    {
+      _universe.Deliver(*pool, -price);
+      _universe.CountBuyOff(payee);
       ++m_buyOffs;
       world.BuyOff(*settlement, now, delay, queue);
     }
     return;
+  }
   case Response::RelieveWhenTheClockStarts:
   case Response::RelieveAtOnce:
   {
@@ -1088,11 +1130,6 @@ std::optional<std::uint32_t> Governor::MaterialsPool(const Universe& _universe) 
     }
   }
   return std::nullopt;
-}
-
-std::int64_t Governor::BuyOffPriceTenths() const noexcept
-{
-  return (CommonLogic::BUY_OFF_FIRST_PRICE_MATERIALS << std::min(m_buyOffs, 30)) * TENTHS;
 }
 
 void Governor::Serialize(NeuronCore::SaveArchive& _archive)

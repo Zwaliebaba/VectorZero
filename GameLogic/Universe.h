@@ -208,6 +208,18 @@ public:
   void AddTraderPort(CommonLogic::BodyId _body);
   [[nodiscard]] bool IsTraderPort(CommonLogic::BodyId _body) const noexcept;
 
+  /// Who a buy-off is paid to: a raider base, or, for raiders that have none, their empire (D61).
+  struct BuyOffPayee
+  {
+    CommonLogic::EmpireId empire;
+    std::optional<CommonLogic::BodyId> base;
+
+    [[nodiscard]] friend bool operator==(const BuyOffPayee&, const BuyOffPayee&) noexcept = default;
+  };
+
+  /// How many buy-offs have been paid to _payee so far, by whichever region (D61).
+  [[nodiscard]] std::int32_t BuyOffsPaidTo(const BuyOffPayee& _payee) const noexcept;
+
   /// _settlement's response budget now, for _seat (S4.3).
   [[nodiscard]] CommonLogic::ResponseBudget ResponseBudgetOf(SettlementId _settlement, CommonLogic::SeatId _seat) const
   {
@@ -284,6 +296,12 @@ private:
   friend class Governor;
   friend class Operation;
 
+  struct BuyOffTally
+  {
+    BuyOffPayee payee;
+    std::int32_t payments = 0;
+  };
+
   struct PoolState
   {
     CommonLogic::Pool pool; // at its rate: the base and its settlements' shares
@@ -316,6 +334,9 @@ private:
   /// Half of what each store of _region holds above its reserve, rounded down to the tenth, taken
   /// from the stores: what a sack carries off, and what a scuttle destroys.
   [[nodiscard]] Plunder TakeHalfAboveReserve(CommonLogic::PlaceId _region);
+
+  /// Counts a buy-off paid to _payee.
+  void CountBuyOff(const BuyOffPayee& _payee);
 
   void FireScuttle(SettlementId _settlement, CommonLogic::SimTime _since);
   void FireConvoyDeparts(std::uint32_t _convoy, CommonLogic::SimTime _departure);
@@ -372,7 +393,8 @@ private:
   std::vector<Convoy> m_convoys;
   std::vector<ConvoyRoute> m_routes;
   std::vector<CommonLogic::BodyId> m_traderPorts;
-  std::vector<Operation> m_operations; // every one taken in hand; an operation's index is its events' subject
+  std::vector<Operation> m_operations;      // every one taken in hand; an operation's index is its events' subject
+  std::vector<BuyOffTally> m_buyOffTallies; // one for each payee paid, in the order first paid
   std::uint64_t m_eventsFired = 0;
 };
 
