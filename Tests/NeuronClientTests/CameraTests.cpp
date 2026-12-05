@@ -2,6 +2,12 @@
 
 #include "Camera.h"
 
+#include <cmath>
+#include <cstddef>
+#include <optional>
+#include <utility>
+#include <vector>
+
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using NeuronClient::WorldPoint;
 
@@ -43,6 +49,96 @@ public:
     Assert::IsTrue(camera.ToScreen({20.0, 30.0}) == NeuronClient::Point{600.0f, 300.0f});
     Assert::AreEqual(10.0, camera.PixelsPerUnit(), 1e-12);
     Assert::AreEqual(50.0, static_cast<double>(camera.ToPixels(5.0)), 1e-6);
+  }
+
+  TEST_METHOD(ToWorldUndoesToScreen)
+  {
+    NeuronClient::Camera camera;
+    const WorldPoint center = {36.0 * METERS_PER_AU, -12.0 * METERS_PER_AU};
+    camera.Frame(center, 100'000.0, {1'000.0f, 800.0f});
+    const WorldPoint world = camera.ToWorld({250.0f, 600.0f});
+    Assert::AreEqual(center.x - 25'000.0, world.x, 1e-3);
+    Assert::AreEqual(center.y - 20'000.0, world.y, 1e-3);
+  }
+
+  // MvpPlan S5.2: a line whose ends are 10^11 pixels away is clipped in double and still lands on
+  // the right pixels.
+  TEST_METHOD(ALineFarBeyondTheScreenIsClippedInDouble)
+  {
+    NeuronClient::Camera camera;
+    const WorldPoint center = {36.0 * METERS_PER_AU, 0.0};
+    camera.Frame(center, 100'000.0, {1'000.0f, 800.0f});
+    // From Arden to 72 AU out, along the x axis through the middle of the view, 10 m above it.
+    const auto clipped = camera.ClipSegment({0.0, 10.0}, {72.0 * METERS_PER_AU, 10.0}, 2.0f);
+    Assert::IsTrue(clipped.has_value());
+    const auto [from, to] = clipped.value_or(std::pair<NeuronClient::Point, NeuronClient::Point>{});
+    Assert::AreEqual(-2.0f, from.x, 1e-3f);
+    Assert::AreEqual(1'002.0f, to.x, 1e-3f);
+    Assert::AreEqual(399.9f, from.y, 1e-3f);
+    Assert::AreEqual(399.9f, to.y, 1e-3f);
+
+    // A line that passes above the view is not drawn at all.
+    Assert::IsFalse(camera.ClipSegment({0.0, 1.0e6}, {72.0 * METERS_PER_AU, 1.0e6}, 2.0f).has_value());
+  }
+
+  TEST_METHOD(ALineInsideTheViewIsKeptWhole)
+  {
+    NeuronClient::Camera camera;
+    camera.Frame({0.0, 0.0}, 1'000.0, {1'000.0f, 800.0f});
+    const auto clipped = camera.ClipSegment({-100.0, 0.0}, {100.0, 50.0}, 0.0f);
+    Assert::IsTrue(clipped.has_value());
+    const auto [from, to] = clipped.value_or(std::pair<NeuronClient::Point, NeuronClient::Point>{});
+    Assert::IsTrue(from == NeuronClient::Point{400.0f, 400.0f});
+    Assert::IsTrue(to == NeuronClient::Point{600.0f, 350.0f});
+
+    const auto inRect = NeuronClient::ClipToRect({-50.0f, 10.0f}, {150.0f, 10.0f}, {0.0f, 0.0f, 100.0f, 100.0f});
+    Assert::IsTrue(inRect.has_value());
+    const auto [left, right] = inRect.value_or(std::pair<NeuronClient::Point, NeuronClient::Point>{});
+    Assert::IsTrue(left == NeuronClient::Point{0.0f, 10.0f});
+    Assert::IsTrue(right == NeuronClient::Point{100.0f, 10.0f});
+  }
+
+  // MvpPlan S5.2: the Pale's orbit, 36 AU in radius, seen 100 km wide where it crosses the view: a
+  // short run of points on the circle, every one within a quarter of a pixel of it.
+  TEST_METHOD(AHugeCircleIsTheArcInView)
+  {
+    const double radius = 36.0 * METERS_PER_AU;
+    NeuronClient::Camera camera;
+    camera.Frame({radius, 0.0}, 100'000.0, {1'000.0f, 800.0f});
+    const std::vector<NeuronClient::Point> points = camera.CirclePolyline({0.0, 0.0}, radius, 2.0f, 0.25f);
+    Assert::IsTrue(points.size() >= 3);
+    Assert::IsTrue(points.size() <= static_cast<std::size_t>(NeuronClient::Camera::MOST_CIRCLE_POINTS));
+    // The arc is vertical through the middle of the view, and covers it from top to bottom.
+    bool coversTop = false;
+    bool coversBottom = false;
+    for (const NeuronClient::Point& point : points)
+    {
+      Assert::AreEqual(500.0f, point.x, 0.25f);
+      coversTop = coversTop || point.y < 0.0f;
+      coversBottom = coversBottom || point.y > 800.0f;
+    }
+    Assert::IsTrue(coversTop && coversBottom);
+
+    // Seen from inside it, far from its edge, no part of it shows.
+    camera.Frame({radius * 0.5, 0.0}, 100'000.0, {1'000.0f, 800.0f});
+    Assert::IsTrue(camera.CirclePolyline({0.0, 0.0}, radius, 2.0f, 0.25f).empty());
+  }
+
+  TEST_METHOD(ASmallCircleIsDrawnRoundWithinTheTolerance)
+  {
+    NeuronClient::Camera camera;
+    camera.Frame({0.0, 0.0}, 1'000.0, {1'000.0f, 800.0f});
+    const std::vector<NeuronClient::Point> points = camera.CirclePolyline({0.0, 0.0}, 100.0, 0.0f, 0.25f);
+    Assert::IsTrue(points.size() > 8);
+    for (std::size_t index = 1; index < points.size(); ++index)
+    {
+      const NeuronClient::Point& a = points[index - 1];
+      const NeuronClient::Point& b = points[index];
+      Assert::AreEqual(100.0, std::hypot(static_cast<double>(a.x) - 500.0, static_cast<double>(a.y) - 400.0), 1e-3);
+      const double middleX = (static_cast<double>(a.x) + b.x) * 0.5 - 500.0;
+      const double middleY = (static_cast<double>(a.y) + b.y) * 0.5 - 400.0;
+      Assert::IsTrue(100.0 - std::hypot(middleX, middleY) <= 0.25 + 1e-3);
+    }
   }
 };
 

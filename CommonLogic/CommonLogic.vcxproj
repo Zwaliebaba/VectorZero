@@ -196,10 +196,13 @@
     <ClInclude Include="Pool.h" />
     <ClInclude Include="Report.h" />
     <ClInclude Include="ResponseBudget.h" />
+    <ClInclude Include="RunLog.h" />
+    <ClInclude Include="SeatBrief.h" />
     <ClInclude Include="Sensing.h" />
     <ClInclude Include="SimTime.h" />
     <ClInclude Include="Situation.h" />
     <ClInclude Include="StarSystem.h" />
+    <ClInclude Include="Timeline.h" />
     <ClInclude Include="Track.h" />
     <ClInclude Include="Tuning.h" />
     <ClInclude Include="Units.h" />
@@ -221,9 +224,11 @@
     <ClCompile Include="Pool.cpp" />
     <ClCompile Include="Report.cpp" />
     <ClCompile Include="ResponseBudget.cpp" />
+    <ClCompile Include="RunLog.cpp" />
     <ClCompile Include="SimTime.cpp" />
     <ClCompile Include="Situation.cpp" />
     <ClCompile Include="StarSystem.cpp" />
+    <ClCompile Include="Timeline.cpp" />
     <ClCompile Include="Track.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>

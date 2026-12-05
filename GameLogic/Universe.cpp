@@ -19,9 +19,10 @@ namespace
 // "VZSV" in the first four bytes of the file.
 constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 
-// The save format's version (ADR-006). A loader refuses any other; there is no migration in the
-// MVP, and a new version starts a new run.
-constexpr std::uint32_t SAVE_VERSION = 6;
+// The universe format (ADR-006): the version of the universe's own save, counted apart from the
+// run-file frame around it. A loader refuses any other; there is no migration in the MVP, and a
+// new format starts a new run.
+constexpr std::uint32_t UNIVERSE_FORMAT = 7;
 
 // The smallest a pool can be on disk: amount, rate, since, resource, reserve, base rate, the two
 // flags and the two presence bytes of its predicted events.
@@ -460,9 +461,9 @@ void Universe::PoolState::Serialize(NeuronCore::SaveArchive& _archive)
 void Universe::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Expect(SAVE_MAGIC);
-  std::uint32_t version = SAVE_VERSION;
+  std::uint32_t version = UNIVERSE_FORMAT;
   _archive.Value(version);
-  if (version != SAVE_VERSION)
+  if (version != UNIVERSE_FORMAT)
   {
     _archive.Fail();
   }

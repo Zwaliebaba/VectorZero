@@ -10,6 +10,8 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
+**The screens** are specified in [Interface.md](Interface.md) (D58).
+
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
 ## 1. The game in a paragraph
@@ -80,6 +82,8 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 **Set aside: slow from the first minute.** With buildings that take hours and a first ship that takes days, a newcomer taps twice, waits and does not return.
 
 **Set aside: a sped-up tutorial**, with instant builds or free skips. It teaches a pace the game then takes away, and it would be the first artificial rule in a design that has none.
+
+**Amended (D58, 4.2).** A drill is offered beside the game: a war game on a scenario of its own, framed as a drill, that pauses to explain and says how long each wait it skips takes in the real game. It is not the sped-up tutorial set aside here, which would speed up the player's own run; that stays set aside.
 
 ### 2.3 The empty visit
 
@@ -240,6 +244,8 @@ What can be observed, and from how far, is still thin (4.1). Where the player ob
 
 ### 4.2 The screen
 
+How the screens look and read, word for word, and the drill that teaches them, are specified in [Interface.md](Interface.md) (D58, below).
+
 **Decided (D49). The mockup is direction for the look; the screen is built from lists and two clocks.** The owner supplied a mockup of the main screen as visual direction: [Mockups/VECTOR_ZERO Command Console.webp](Mockups/VECTOR_ZERO%20Command%20Console.webp). It replaced an earlier image. It is direction for the look, not a specification, and not the acceptance target of any build. Where it differs from this document or from `MvpPlan.md`, they are right. Known differences: it shows one resource bar with no region and no age (against D21); it names a contact "hostile" (against D27); it shows probabilities, a confidence range and a risk percentage that no rule computes; it shows a tab for contingencies that nothing here defines; and its figures for an order's execution and earliest confirmation do not follow from its own inputs.
 
 What the screen has to do, in this order:
@@ -272,6 +278,40 @@ Points raised in the first review, and where they stand:
 4. **The resource bar implies one stockpile, known instantly.** Answered by D21: a pool belongs to a region and is shown on that region's row, with its age.
 5. **The player's own position is not on the map.** Answered: the seat is marked, and the ladder of regions is scaled in light-time.
 6. **Density.** Answered by "narrow first".
+
+**Decided (D58). The seat screens are redesigned for a reader who has never seen them, and a drill teaches them. The specification is [Interface.md](Interface.md).** The owner played the stage 4 build on 5 December 2026 and judged its screens "way too complex and not understandable": no screen said what was happening or what to do, the report of a short window contradicted itself, the two clocks were written out on every row, every control had the same weight, and the design's own words were on screen unexplained. The owner decided four things that day:
+
+- **Plain names.** The screens use plain in-game names for the design's terms ("standing orders" for doctrine, "raise the alert" for stand to), in one table (Interface.md 2.1). This document and the code's identifiers keep the design's terms; the glossary gains the in-game names as aliases.
+- **Consequences in words.** A decision says in words what each answer does and what it risks. The figures, the ledger's rows among them, are one tap away under "Compare outcomes", and every figure shown is one the rules compute.
+- **A drill, now.** A guided war game, framed in the fiction as a drill and clearly not the real game, played on the real screens on the one-raid scenario, with the clock paused while each step is explained. Later, hints over the real first day at its real pace (D50).
+- **The order of work.** The redesign starts at once, alongside the engine's other work. The device run of S4.8 is made on the redesigned screens, and the timeline strips of S5.3 become part of one "What's coming" screen instead of standing at the foot of every screen.
+
+**The specification was approved by the owner on 5 December 2026,** with these decisions on what it left open (Interface.md 18):
+
+- The term table is approved as proposed, "scout them" and "meet them outside" included.
+- On the phone a decision card is compact: each answer shows its name and one line, Does and Risk open only for the chosen answer, the reason standing orders have it and "what you have there" fold under one link, and the card fits about one and a half screens. No label on the delay bar collides, at any size class.
+- A short window still in reach ("yours to change") sends a standing-order change only, never a one-off answer: D41 holds.
+- Needs you comes first on the Briefing.
+- One tap on a raid card sends one order per threatened place, and the card says how many and when each arrives.
+- The phone has a bottom tab bar with the map as a tab, which amends ADR-017 for one column; the tablet stays as ADR-017 has it.
+- The drill is optional and is called the drill: offered at the first launch with "Skip for now", always available from the menu.
+- First-encounter hints are remembered per player in the run folder, with "Show hints again" in the menu.
+
+**It amends D49** in four things. Each visit opens on one sentence that says what is happening and what, if anything, the player should do. What needs the player is listed before what is in motion: D49's list put what the player set in motion first while its own Why says the first question is "what needs me, and by when?". The two clocks are drawn once per decision, as a bar with a lane for each, and no longer written on every row. And the ledger is one tap away instead of the first thing an entry shows. Lists before the map, four states of a track, narrow first, and no number the rules do not compute all stand.
+
+**It amends D23,** which set aside "a sped-up tutorial". The drill is not that tutorial. D23 refused to speed up a newcomer's own game, with instant builds or free skips, because it teaches a pace the game then takes away and puts an artificial rule inside the game. The drill is not the player's game: it is a scenario of its own that nothing leaves, it says on every screen that it is a drill, it stops the clock only to explain, and each time it jumps ahead it says how long that wait is in the real game. It names the pace instead of hiding it. Inside the player's own run nothing is sped up, and D23 stands for it.
+
+**Why.** G1 asks that players can say why each outcome happened, and the first reader of the build could not say what was happening. The design asks a lot of a reader (old news, two clocks, answers made in advance); the screen has to carry that, and it carried none of it. The MVP starts in month 3, so without a drill nothing teaches the game before its first raid.
+
+**What it costs.** Work before G1 that is not the simulation: three new figures in the model (a card per raid, the time by which a short window can still be changed, and the next news), a second drawing layer in the interface kit for popovers and coach marks, and a drill that runs a second run in the client. The first time a player sees the game, in the drill, it moves faster than it ever will. And the screens G1 is played on are no longer the plain lists of D49.
+
+**Set aside: explanations added to the stage 4 screens.** The owner's first finding is about what the screen puts first, not about words, and a "?" on every term of a screen with no headline leaves it without one.
+
+**Set aside: renaming the design's terms.** This document is read by people who know its terms, and a rename would break every reference to them. The in-game names become aliases instead.
+
+**Set aside: a manual or a help page alone.** It is read before play, if at all, and not in the minute when a raid is on screen.
+
+**Decided; provisional** only until the first-time test of Interface.md section 17 has been run by people who have never seen the game.
 
 ### 4.3 The seat of command
 
@@ -856,7 +896,7 @@ In the order the decisions depend on each other.
 | D20 | 2026-12-03 | AI empires are always labelled, and an AI home can be conquered for good. |
 | D21 | 2026-12-03 | One resource pool per region; real convoys between regions. |
 | D22 | 2026-12-03 | Speed costs propellant; 1 g is the most a warship can do. |
-| D23 | 2026-12-03 | Fast near, slow far: nothing is sped up for newcomers; distance sets the pace. |
+| D23 | 2026-12-03 | Fast near, slow far: nothing is sped up for newcomers; distance sets the pace. Amended by D58: a drill, framed as one, beside the game. |
 | D24 | 2026-12-03 | The digest lists optional opportunities beside the situations that need a decision. |
 | D25 | 2026-12-03 | Winning is ages with honours in several categories, a permanent chronicle, and personal milestones. |
 | D26 | 2026-12-03 | Inactivity: dormant after 4 weeks, an AI empire after 6 months. |
@@ -882,7 +922,7 @@ In the order the decisions depend on each other.
 | D46 | 2026-12-04 | One open neighbourhood takes every newcomer; the world grows on the clock as well as the count; the first public universe is a test universe. |
 | D47 | 2026-12-04 | Opponents run by the game are built in three stages on one autopilot: raiders with bases and traders; settlers; rulers that plan. |
 | D48 | 2026-12-04 | Honours measure what was done within the age and grant nothing; dormancy is never shown to others, and news coarsens with age. |
-| D49 | 2026-12-04 | The mockup is direction for the look only; the screen is built from lists and two clocks, with four states of a track and no number the rules do not compute. |
+| D49 | 2026-12-04 | The mockup is direction for the look only; the screen is built from lists and two clocks, with four states of a track and no number the rules do not compute. Amended by D58. |
 | D50 | 2026-12-04 | The first session leaves three things in flight and one standing answer; a build queue; a slow first situation; "next news". Provisional until a first session is built and played. |
 | D51 | 2026-12-04 | A rule of scale; anything with a clock is reported at once; a governor's request arrives as a drafted operation; one autopilot. |
 | D52 | 2026-12-04 | A burning force shows its size within a band; the price of surprise is shown to both sides. |
@@ -891,6 +931,7 @@ In the order the decisions depend on each other.
 | D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. Amended 2026-12-05: the default to an unknown contact shadows where the guard, without its dug-in point, would refuse it; a cover goes out only where the guard, without its dug-in point, outnumbers the contact as counted; a lost track is not inbound. Both readings confirmed the same day, and the weaker defence they make accepted. |
 | D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
 | D57 | 2026-12-04 | The best answer is the one that loses least for good, counted in materials: a point of strength 20, a unit of propellant 3. Amended 2026-12-05: the trader sells propellant at 4. |
+| D58 | 2026-12-05 | The seat screens are redesigned to `Interface.md`: approved by the owner: one sentence first, plain names for the design's terms (aliases in the glossary), answers that say what they do and risk with the figures under "Compare outcomes", the two clocks drawn, and a guided drill on the one-raid scenario. Amends D49 and D23. Provisional until the first-time test. |
 
 ## 13. Glossary
 

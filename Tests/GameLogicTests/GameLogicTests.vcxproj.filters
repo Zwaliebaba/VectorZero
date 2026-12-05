@@ -62,6 +62,9 @@
     <ClCompile Include="FarpointTests.cpp">
       <Filter>Desk</Filter>
     </ClCompile>
+    <ClCompile Include="HostedRunTests.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="OperationTests.cpp">
       <Filter>Operations</Filter>
     </ClCompile>
@@ -73,6 +76,9 @@
     </ClCompile>
     <ClCompile Include="PlainOrderTests.cpp">
       <Filter>Operations</Filter>
+    </ClCompile>
+    <ClCompile Include="RaidPlanTests.cpp">
+      <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="ScaleTests.cpp">
       <Filter>Scenario</Filter>

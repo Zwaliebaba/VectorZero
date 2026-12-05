@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""Runs every test suite the build produced, split across parallel vstest processes, as CI does (AGENTS.md sections 3 and 6).
+
+  python Build/RunTests.py                      # Debug|x64, one shard per logical processor
+  python Build/RunTests.py --configuration Release --jobs 2
+
+Run it from the repository root after building the solution. A suite is every *Tests.vcxproj in the tree, and each
+one must have produced its DLL: vstest reports "no tests found" as a pass, so a suite that did not build is not a
+suite that passed.
+
+Why shards of tests rather than suites. Nearly all of the test time is a handful of long scenario tests inside one
+suite and one class, so vstest's /Parallel -- which runs whole DLLs side by side -- would leave one process doing
+almost everything. Instead every suite's tests are listed, packed into one shard per processor, and each shard runs in
+its own vstest process with a filter naming its tests exactly.
+
+How they are packed. With --durations naming a file from an earlier run, longest first onto the least-loaded shard;
+a test the file does not know counts as the median of those it does. Without one, round-robin, which at least spreads
+tests that sit next to each other, which is where the long ones are. After the run the file is rewritten with what
+this run measured. The file only decides which shard a test lands in -- it never decides whether a test runs.
+
+Nothing is filtered out. The shards partition the listed tests, and after they run the results are checked against
+the list: every listed test must have exactly one result, every result must be a pass, and a suite that lists no tests
+is a failure. A filter that silently matched nothing would fail that check rather than pass as an empty run.
+
+Each shard writes its .trx and vstest's run folders under its own directory, TestResults/Shard<n>, so no two
+processes share a path.
+"""
+
+import argparse
+import collections
+import concurrent.futures
+import json
+import os
+import statistics
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ElementTree
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+RESULTS = ROOT / 'TestResults'
+TRX = '{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}'
+FILTER_SPECIALS = set('()&|=!~\\')
+COMMAND_LINE_LIMIT = 30000  # CreateProcess takes 32767 characters; leave room for the rest of the line.
+
+
+# Never walked when looking for test projects: tooling, packages and build output hold thousands of files and no project.
+NOT_SOURCE = {'.git', '.github', '.vs', 'packages', 'x64', 'ARM64', 'TestResults'}
+
+
+def Suites(platform, configuration):
+  projects = []
+  for folder, subfolders, files in os.walk(ROOT):
+    subfolders[:] = [name for name in subfolders if name not in NOT_SOURCE]
+    projects.extend(pathlib.Path(folder) / name for name in files if name.endswith('Tests.vcxproj'))
+  projects.sort()
+  if not projects:
+    raise RuntimeError('No *Tests.vcxproj in the tree.')
+  suites = []
+  for project in projects:
+    dll = ROOT / platform / configuration / f'{project.stem}.dll'
+    if not dll.is_file():
+      raise RuntimeError(f'{dll.relative_to(ROOT)} was not built. A suite that does not exist is not a suite that passed.')
+    suites.append(dll)
+  return suites
+
+
+def FindVsTest():
+  vswhere = pathlib.Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)')) / 'Microsoft Visual Studio' / 'Installer' / 'vswhere.exe'
+  if not vswhere.is_file():
+    raise RuntimeError('vswhere.exe not found; pass --vstest.')
+  # Where Visual Studio installs it, asked first: vswhere's -find walks the whole installation, which takes half a minute.
+  install = subprocess.run([str(vswhere), '-latest', '-products', '*', '-property', 'installationPath'], capture_output=True, text=True).stdout.strip()
+  for relative in (r'Common7\IDE\Extensions\TestPlatform\vstest.console.exe', r'Common7\IDE\CommonExtensions\Microsoft\TestWindow\vstest.console.exe'):
+    candidate = pathlib.Path(install) / pathlib.PureWindowsPath(relative)
+    if install and candidate.is_file():
+      return str(candidate)
+  found = subprocess.run([str(vswhere), '-latest', '-products', '*', '-find', r'**\vstest.console.exe'], capture_output=True, text=True)
+  lines = [line for line in found.stdout.splitlines() if line.strip()]
+  if not lines:
+    raise RuntimeError('vstest.console.exe not found.')
+  return lines[0].strip()
+
+
+def ListTests(vstest, platform, dll):
+  """The fully qualified names of the tests in one suite, in the order vstest discovers them."""
+  started = time.monotonic()
+  with tempfile.TemporaryDirectory() as folder:
+    target = pathlib.Path(folder) / 'tests.txt'
+    run = subprocess.run([vstest, str(dll), f'/Platform:{platform}', '/ListFullyQualifiedTests', f'/ListTestsTargetPath:{target}'],
+                         capture_output=True, text=True)
+    if run.returncode != 0 or not target.is_file():
+      raise RuntimeError(f'Listing the tests in {dll.name} failed:\n{run.stdout}{run.stderr}')
+    names = [line.strip() for line in target.read_text(encoding='utf-8-sig').splitlines() if line.strip()]
+  if not names:
+    raise RuntimeError(f'{dll.name} lists no tests. An empty suite is not a suite that passed.')
+  print(f'  listed {len(names):4} in {dll.name} in {time.monotonic() - started:.1f}s', flush=True)
+  return names
+
+
+def Escape(name):
+  return ''.join('\\' + character if character in FILTER_SPECIALS else character for character in name)
+
+
+def ShortName(fullyQualifiedName):
+  return fullyQualifiedName.replace('::', '.').rsplit('.', 1)[-1]
+
+
+def RunShard(vstest, platform, index, tests):
+  folder = RESULTS / f'Shard{index}'
+  shutil.rmtree(folder, ignore_errors=True)  # a stale .trx from an earlier run would count as a result of this one
+  dlls = list(dict.fromkeys(dll for dll, _ in tests))
+  testFilter = '|'.join(f'FullyQualifiedName={Escape(name)}' for _, name in tests)
+  command = [vstest, *map(str, dlls), f'/Platform:{platform}', f'/Logger:trx;LogFileName=Shard{index}.trx', f'/ResultsDirectory:{folder}',
+             f'/TestCaseFilter:{testFilter}']
+  length = len(subprocess.list2cmdline(command))
+  if length > COMMAND_LINE_LIMIT:
+    raise RuntimeError(f'Shard {index} needs a {length}-character command line. Raise --jobs or change how RunTests.py shards.')
+  started = time.monotonic()
+  run = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+  return index, run.returncode, (run.stdout + run.stderr).rstrip(), time.monotonic() - started
+
+
+def Results(folder):
+  """(suite, test name, outcome, seconds) for every result in every .trx under one shard's folder."""
+  results = []
+  for trx in folder.rglob('*.trx'):
+    root = ElementTree.parse(trx).getroot()
+    storage = {test.get('id'): pathlib.PureWindowsPath(test.get('storage') or '').stem.lower() for test in root.iter(f'{TRX}UnitTest')}
+    for result in root.iter(f'{TRX}UnitTestResult'):
+      hours, minutes, seconds = (result.get('duration') or '0:0:0').split(':')
+      results.append((storage.get(result.get('testId'), '?'), result.get('testName'), result.get('outcome'),
+                      int(hours) * 3600 + int(minutes) * 60 + float(seconds)))
+  return results
+
+
+def Key(dll, name):
+  return f'{dll.stem.lower()}|{ShortName(name)}'
+
+
+def Plan(tests, shardCount, durations):
+  """Splits the tests into shards: longest first onto the lightest shard when durations are known, else round-robin."""
+  if not durations:
+    return [tests[index::shardCount] for index in range(shardCount)], 'round-robin (no durations)'
+  known = [durations[Key(dll, name)] for dll, name in tests if Key(dll, name) in durations]
+  fallback = statistics.median(known) if known else 1.0
+  expected = {test: durations.get(Key(*test), fallback) for test in tests}
+  shards = [[] for _ in range(shardCount)]
+  loads = [0.0] * shardCount
+  for test in sorted(tests, key=lambda test: -expected[test]):
+    lightest = loads.index(min(loads))
+    shards[lightest].append(test)
+    loads[lightest] += expected[test]
+  return shards, f'longest first from durations, {len(known)} of {len(tests)} known, expected ' + ', '.join(f'{load:.0f}s' for load in loads)
+
+
+def Main():
+  parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+  parser.add_argument('--configuration', default='Debug')
+  parser.add_argument('--platform', default='x64')
+  parser.add_argument('--jobs', type=int, default=os.cpu_count() or 4, help='vstest processes to run at once')
+  parser.add_argument('--vstest', help='the vstest.console.exe to run; found with vswhere when not given')
+  parser.add_argument('--durations', type=pathlib.Path, help='JSON of earlier test durations, used to pack the shards and rewritten after the run')
+  arguments = parser.parse_args()
+  started = time.monotonic()
+
+  def Say(text):
+    print(f'[{time.monotonic() - started:6.1f}s] {text}', flush=True)
+
+  try:
+    suites = Suites(arguments.platform, arguments.configuration)
+    Say(f'RunTests: found {len(suites)} suite(s)')
+    vstest = arguments.vstest or FindVsTest()
+    Say(f'RunTests: {vstest}')
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(suites)) as pool:
+      listed = list(pool.map(lambda dll: (dll, ListTests(vstest, arguments.platform, dll)), suites))
+  except RuntimeError as error:
+    print(f'RunTests: {error}', file=sys.stderr)
+    return 1
+
+  tests = [(dll, name) for dll, names in listed for name in names]
+  durations = {}
+  if arguments.durations and arguments.durations.is_file():
+    try:
+      durations = {key: float(value) for key, value in json.loads(arguments.durations.read_text(encoding='utf-8')).items()}
+    except (ValueError, AttributeError):
+      durations = {}  # a hint that does not parse is no hint; it never decides what runs
+  shardCount = max(1, min(arguments.jobs, len(tests)))
+  shards, how = Plan(tests, shardCount, durations)
+  Say(f'RunTests: {len(tests)} test(s) in {len(suites)} suite(s), listed; {shardCount} shard(s), {how}')
+  for dll, names in listed:
+    print(f'  {len(names):5} {dll.name}')
+
+  failures = []
+  try:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=shardCount) as pool:
+      outcomes = list(pool.map(lambda pair: RunShard(vstest, arguments.platform, pair[0] + 1, pair[1]), enumerate(shards)))
+  except RuntimeError as error:
+    print(f'RunTests: {error}', file=sys.stderr)
+    return 1
+  Say('RunTests: every shard has finished')
+  for index, code, output, seconds in outcomes:
+    print(f'::group::Shard {index} ({len(shards[index - 1])} tests, {seconds:.0f}s, exit code {code})')
+    print(output)
+    print('::endgroup::')
+    if code != 0:
+      failures.append(f'shard {index}: vstest exited with {code}')
+
+  # Every listed test has exactly one result, and every result is a pass.
+  expected = collections.Counter((dll.stem.lower(), ShortName(name)) for dll, name in tests)
+  actual = collections.Counter()
+  measured = {}
+  for index in range(1, shardCount + 1):
+    for suite, name, outcome, seconds in Results(RESULTS / f'Shard{index}'):
+      actual[(suite, name)] += 1
+      measured[f'{suite}|{name}'] = round(seconds, 3)
+      if outcome != 'Passed':
+        failures.append(f'{suite} {name}: {outcome}')
+  for key in sorted(set(expected) | set(actual)):
+    if expected[key] != actual[key]:
+      failures.append(f'{key[0]} {key[1]}: listed {expected[key]} time(s), ran {actual[key]} time(s)')
+
+  if arguments.durations and measured:
+    arguments.durations.parent.mkdir(parents=True, exist_ok=True)
+    arguments.durations.write_text(json.dumps(measured, indent=0, sort_keys=True), encoding='utf-8')
+
+  if failures:
+    print('RunTests: FAILED', file=sys.stderr)
+    for failure in failures:
+      print(f'  {failure}', file=sys.stderr)
+    return 1
+  Say(f'RunTests: {sum(actual.values())} of {len(tests)} test(s) ran and passed.')
+  return 0
+
+
+if __name__ == '__main__':
+  sys.exit(Main())

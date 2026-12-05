@@ -29,6 +29,7 @@ private:
   std::optional<NeuronClient::Point> m_lastTap;
   std::optional<NeuronClient::Point> m_lastLongPress;
   float m_wheelNotches = 0.0f;
+  float m_pinchScale = 1.0f; // every pinch so far, multiplied together
   std::size_t m_leftTaps = 0;
   std::size_t m_rightTaps = 0;
 };

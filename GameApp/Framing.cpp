@@ -60,6 +60,9 @@ void AddGroupBodies(Box& _box, const CommonLogic::StarSystem& _system, std::stri
 constexpr double SCALE_BAR_SHARE = 0.25;
 constexpr double SECONDS_PER_MINUTE = 60.0;
 constexpr double SECONDS_PER_HOUR = 3'600.0;
+constexpr double MILLISECONDS_PER_SECOND = 1'000.0;
+constexpr double MICROSECONDS_PER_SECOND = 1'000'000.0;
+constexpr double SECONDS_PER_MILLISECOND = 1.0 / MILLISECONDS_PER_SECOND;
 
 /// The largest of 1, 2 or 5 times a power of ten that is no more than _value, which is positive.
 [[nodiscard]] double RoundDown(double _value) noexcept
@@ -80,14 +83,24 @@ constexpr double SECONDS_PER_HOUR = 3'600.0;
   return digits;
 }
 
-/// How long light takes to cross _meters, in the largest of seconds, minutes and hours that gives
-/// at least one, to three figures.
+/// How long light takes to cross _meters, in the largest of microseconds, milliseconds, seconds,
+/// minutes and hours that gives at least one, to three figures.
 [[nodiscard]] std::wstring LightTime(double _meters)
 {
   const double seconds = _meters / CommonLogic::SPEED_OF_LIGHT_METERS_PER_SECOND;
   double value = seconds;
   std::wstring_view unit = L"light-second";
-  if (seconds >= SECONDS_PER_HOUR)
+  if (seconds < SECONDS_PER_MILLISECOND)
+  {
+    value = seconds * MICROSECONDS_PER_SECOND;
+    unit = L"light-microsecond";
+  }
+  else if (seconds < 1.0)
+  {
+    value = seconds * MILLISECONDS_PER_SECOND;
+    unit = L"light-millisecond";
+  }
+  else if (seconds >= SECONDS_PER_HOUR)
   {
     value = seconds / SECONDS_PER_HOUR;
     unit = L"light-hour";

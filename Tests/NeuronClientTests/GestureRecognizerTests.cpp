@@ -108,16 +108,73 @@ public:
     Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::LongPress}));
   }
 
-  TEST_METHOD(ASecondFingerIsIgnored)
+  // MvpPlan S5.2: a second finger makes a pinch, and the press the first began is cancelled.
+  TEST_METHOD(ASecondFingerMakesAPinch)
   {
     NeuronClient::GestureRecognizer gestures(DESC);
     std::vector<InputEvent> events;
-    gestures.Down(At(10, 10, 0), events);
-    gestures.Down(At(200, 200, 10, OTHER_FINGER), events);
-    gestures.Move(At(300, 300, 20, OTHER_FINGER), events);
-    gestures.Up(At(300, 300, 30, OTHER_FINGER), events);
-    gestures.Up(At(10, 10, 40), events);
+    gestures.Down(At(100, 100, 0), events);
+    gestures.Down(At(200, 100, 10, OTHER_FINGER), events);
+    // The second finger moves away: the two are twice as far apart, and their middle moves right.
+    gestures.Move(At(300, 100, 20, OTHER_FINGER), events);
+    // Then the first follows it, and the two are as far apart as before.
+    gestures.Move(At(200, 100, 30), events);
+    gestures.Up(At(300, 100, 40, OTHER_FINGER), events);
+    gestures.Up(At(200, 100, 50), events);
+
+    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Pinch, InputKind::Pinch}));
+    Assert::AreEqual(2.0f, events[2].pinchScale, 1e-6f);
+    Assert::IsTrue(events[2].position == NeuronClient::Point{200, 100});
+    Assert::IsTrue(events[2].delta == NeuronClient::Point{50, 0});
+    Assert::AreEqual(0.5f, events[3].pinchScale, 1e-6f);
+    Assert::IsTrue(events[3].position == NeuronClient::Point{250, 100});
+  }
+
+  // After a pinch, the finger left down neither taps nor pans, and a new touch starts afresh.
+  TEST_METHOD(TheFingerLeftAfterAPinchDoesNothing)
+  {
+    NeuronClient::GestureRecognizer gestures(DESC);
+    std::vector<InputEvent> events;
+    gestures.Down(At(100, 100, 0), events);
+    gestures.Move(At(140, 100, 10), events); // a pan, which the pinch ends
+    gestures.Down(At(300, 100, 20, OTHER_FINGER), events);
+    gestures.Up(At(300, 100, 30, OTHER_FINGER), events);
+    gestures.Move(At(400, 300, 40), events);
+    gestures.Down(At(10, 10, 45, 9), events); // a third finger while one is still down
+    gestures.Up(At(400, 300, 50), events);
+    Assert::IsTrue(gestures.IsTracking() == false);
+    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::PanStart, InputKind::Pan, InputKind::Cancel}));
+
+    events.clear();
+    gestures.Down(At(10, 10, 100), events);
+    gestures.Up(At(10, 10, 120), events);
     Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Tap}));
+  }
+
+  // The first finger may lift first; the second is then the one left down.
+  TEST_METHOD(EitherFingerMayLiftFirst)
+  {
+    NeuronClient::GestureRecognizer gestures(DESC);
+    std::vector<InputEvent> events;
+    gestures.Down(At(100, 100, 0), events);
+    gestures.Down(At(100, 200, 10, OTHER_FINGER), events);
+    gestures.Move(At(100, 300, 20, OTHER_FINGER), events);
+    gestures.Up(At(100, 100, 30), events);
+    gestures.Move(At(100, 400, 40, OTHER_FINGER), events);
+    gestures.Up(At(100, 400, 50, OTHER_FINGER), events);
+    Assert::IsFalse(gestures.IsTracking());
+    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Pinch}));
+  }
+
+  TEST_METHOD(TwoFingersOnOnePointHaveNoScale)
+  {
+    NeuronClient::GestureRecognizer gestures(DESC);
+    std::vector<InputEvent> events;
+    gestures.Down(At(100, 100, 0), events);
+    gestures.Down(At(100, 100, 10, OTHER_FINGER), events);
+    gestures.Move(At(150, 100, 20, OTHER_FINGER), events);
+    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Pinch}));
+    Assert::AreEqual(1.0f, events.back().pinchScale, 1e-6f);
   }
 
   TEST_METHOD(ACanceledPointerEndsWhatItBegan)
