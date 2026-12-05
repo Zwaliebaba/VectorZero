@@ -1,0 +1,104 @@
+#pragma once
+
+#include "Ids.h"
+#include "Ledger.h"
+#include "OperationPlan.h"
+#include "Order.h"
+#include "PlaceView.h"
+#include "RulersDesk.h"
+#include "SeatBrief.h"
+#include "SimTime.h"
+#include "StarSystem.h"
+#include "Tuning.h"
+#include "Universe.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace GameLogic
+{
+
+/// The seed and the stream the first run of VectorZero.exe is built from, and the stream of every
+/// run a developer starts. A raid seed of its own replaces the seed's raids, not the run's dice.
+inline constexpr std::uint64_t HOSTED_RUN_SEED = 20261205;
+inline constexpr std::uint64_t HOSTED_RUN_STREAM = 1;
+
+/// The file the reveal of the truth writes to in the run folder, beside Events.log (MvpPlan 3.8).
+inline constexpr std::string_view TRUTH_FILE_NAME = "Truth.log";
+
+/// The run the one-process server holds for the client (ADR-016): the Ruler's Desk of section 12,
+/// with its convoys and its raids, caught up to the client's clock. What the client may read of it
+/// is the seat's view, the seat's brief and where the seat is; what the client may do is draft and
+/// send orders as the seat, start a new run, and ask for the truth to be written to a file.
+class HostedRun
+{
+public:
+  /// What kind of raids a run has.
+  enum class Raids : std::uint8_t
+  {
+    Fortnight, // a fortnight drawn by the raid generator (section 14)
+    OneRaid    // the first raid of that fortnight alone: the test scenario of S4.8
+  };
+
+  /// The first run: a generated fortnight from HOSTED_RUN_SEED, at the playtest's delay scale.
+  HostedRun();
+
+  /// Replaces the run with a new one at sim time 0: at _delayScaleHundredths, with _raids drawn from
+  /// _raidSeed. False, and the run unchanged, when the run cannot be built.
+  bool Begin(std::int32_t _delayScaleHundredths, std::uint64_t _raidSeed, Raids _raids);
+
+  /// Fires every event due up to _now. A time before the run's own changes nothing.
+  void CatchUp(CommonLogic::SimTime _now);
+
+  [[nodiscard]] CommonLogic::SimTime Now() const noexcept
+  {
+    return m_desk->universe.Now();
+  }
+  [[nodiscard]] std::int32_t DelayScaleHundredths() const noexcept
+  {
+    return m_desk->universe.DelayScaleHundredths();
+  }
+
+  // ── What the seat may read ──────────────────────────────────────────────────────────────────────
+
+  [[nodiscard]] const CommonLogic::PlaceView& View() const
+  {
+    return m_desk->universe.View(m_desk->seat);
+  }
+  [[nodiscard]] const CommonLogic::SeatBrief& Brief() const noexcept
+  {
+    return m_brief;
+  }
+  /// Where the seat is now, as it knows itself (D5): aboard the court ship, docked or on its flight.
+  [[nodiscard]] CommonLogic::SeatLocation SeatNow() const;
+
+  // ── What the seat may do ────────────────────────────────────────────────────────────────────────
+
+  [[nodiscard]] std::optional<CommonLogic::OrderMoments> Draft(const CommonLogic::OrderRequest& _request) const;
+  [[nodiscard]] std::optional<CommonLogic::OperationPreview> Preview(const CommonLogic::OrderRequest& _request) const;
+  std::optional<std::uint64_t> Submit(const CommonLogic::OrderRequest& _request);
+
+  // ── The developer's reveal (MvpPlan 3.8, ADR-015) ──────────────────────────────────────────────
+
+  /// Appends the true state now to Truth.log in _runFolder. False when the file cannot be written.
+  bool RevealTruth(const std::filesystem::path& _runFolder) const;
+
+private:
+  std::unique_ptr<RulersDesk> m_desk;
+  CommonLogic::SeatBrief m_brief;
+};
+
+/// The true state of _universe at its own time, as the lines of one reveal: a header line with the
+/// time and the delay scale, then a line for each force, each settlement and each store, each line
+/// ended by CR LF, and an empty line after them. Bodies are named as the universe's system names
+/// them, the raiders' base included.
+[[nodiscard]] std::string FormatTruth(const Universe& _universe);
+
+/// What the seat of _desk knows of its own empire from the start of the run (ADR-016).
+[[nodiscard]] CommonLogic::SeatBrief BriefOf(const RulersDesk& _desk);
+
+} // namespace GameLogic

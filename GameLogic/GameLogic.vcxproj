@@ -182,6 +182,7 @@
     <ClInclude Include="Convoy.h" />
     <ClInclude Include="EventQueue.h" />
     <ClInclude Include="Governor.h" />
+    <ClInclude Include="HostedRun.h" />
     <ClInclude Include="Operation.h" />
     <ClInclude Include="RaidPlan.h" />
     <ClInclude Include="RulersDesk.h" />
@@ -195,6 +196,7 @@
     <ClCompile Include="Convoy.cpp" />
     <ClCompile Include="EventQueue.cpp" />
     <ClCompile Include="Governor.cpp" />
+    <ClCompile Include="HostedRun.cpp" />
     <ClCompile Include="Operation.cpp" />
     <ClCompile Include="RaidPlan.cpp" />
     <ClCompile Include="RulersDesk.cpp" />

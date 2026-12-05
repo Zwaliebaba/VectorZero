@@ -197,6 +197,7 @@
     <ClInclude Include="Report.h" />
     <ClInclude Include="ResponseBudget.h" />
     <ClInclude Include="RunLog.h" />
+    <ClInclude Include="SeatBrief.h" />
     <ClInclude Include="Sensing.h" />
     <ClInclude Include="SimTime.h" />
     <ClInclude Include="Situation.h" />

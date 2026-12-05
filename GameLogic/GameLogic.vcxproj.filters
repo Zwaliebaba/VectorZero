@@ -36,6 +36,9 @@
     <ClInclude Include="Governor.h">
       <Filter>Doctrine</Filter>
     </ClInclude>
+    <ClInclude Include="HostedRun.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
     <ClInclude Include="Operation.h">
       <Filter>Operations</Filter>
     </ClInclude>
@@ -70,6 +73,9 @@
     </ClCompile>
     <ClCompile Include="Governor.cpp">
       <Filter>Doctrine</Filter>
+    </ClCompile>
+    <ClCompile Include="HostedRun.cpp">
+      <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="Operation.cpp">
       <Filter>Operations</Filter>

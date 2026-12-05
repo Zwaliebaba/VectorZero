@@ -96,6 +96,9 @@
     <ClInclude Include="RunLog.h">
       <Filter>Run</Filter>
     </ClInclude>
+    <ClInclude Include="SeatBrief.h">
+      <Filter>Knowledge</Filter>
+    </ClInclude>
     <ClInclude Include="Sensing.h">
       <Filter>Knowledge</Filter>
     </ClInclude>
