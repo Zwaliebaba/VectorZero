@@ -53,7 +53,7 @@ The owner's decision of 5 December 2026: plain in-game names for the design's te
 | Handled by doctrine | **Handled for you** | What standing orders did, and what you could no longer reach in time. | Briefing |
 | Optional (opportunities) | **Worth a look** | Something you may do, already filled in. | Briefing |
 | Expected, and the timeline | **What's coming** | Everything you expect to hear, and everything due to happen, in time order. | Tab |
-| End visit | **Done for now** | Ends this visit and tells you when the next news is due. | Top bar |
+| End visit | **Done for now** ("Done" on a phone) | Ends this visit and tells you when the next news is due. | Top bar |
 | act-by | **standing orders act** | The moment the commander there stops waiting for you and does what the standing order says. | Delay bar, cards |
 | leave-by | **change by** / **decide by** | The last moment an order can leave you and still arrive before standing orders act. | Cards, headline |
 | lands | **arrives there** | When your order reaches the place it is for. | Delay bar |
@@ -71,7 +71,7 @@ The owner's decision of 5 December 2026: plain in-game names for the design's te
 | settlement under assault | **{Place} under siege** | Raiders are at the place and its clock is running. | Cards |
 | settlement threatened | **Help for {place}** | Whether the region's reserve goes to a threatened place, and when. | Cards, Standing orders page |
 | convoy threatened | **{Convoy} in danger** | Something is waiting in the approach your convoy is about to enter. | Cards |
-| convoy | **the {from}–{to} convoy** | A convoy is named by its route, from where it loaded to where it is bound; where two share a route, by when it left as well: "the Pale Harbor–Halla convoy of Tue 07:00". | Cards, the order composer |
+| convoy | **the {from}–{to} convoy** | A convoy is named by its route, from where it loaded to where it is bound; where two share a route, by when it left as well: "the Pale Harbor–Halla convoy of Tue 07:00". Its two ends are the bodies it loads at and is bound for, not their regions (the owner's decision of 5 December 2026). | Cards, the order composer |
 | supply low | **{Region} running low on {good}** | A store will run dry within 10 days. | Cards |
 | stand to | **raise the alert** | Freighters stay in port and the guard stays home; the place makes a quarter less until it is over. | Answers |
 | shadow | **scout them** | One ship flies past them without stopping and reports who they are and how strong. | Answers |
@@ -139,7 +139,7 @@ One line, the same on every tab:
 
 - **Left: where and when.** "Mon 07:03 · aboard the court ship" in the body size, the time in bold. Tapping it opens a popover: "You are aboard the court ship, bound for Vesper Works, arriving Tue 07:00. News from Vesper takes 2 min to reach you, from Home 17 min, from the Pale 4 h 59 min." The figures are the light from the seat to each governor (`SeatLink`), as the Regions tab shows them.
   *As built (ADR-024):* docked, the popover reads "You are aboard the court ship at Halla." A seat that rides with no force reads "at Halla", or "on the way to …". The line is one line at every size: on a phone it leaves the arrival to the popover, and what still does not fit ends in "…".
-- **Right: "Done for now".** A secondary button (12.1), never the primary. Under it, or beside it from two panes up, the next news (5.8): "Next news 17:00".
+- **Right: "Done for now".** A secondary button (12.1), never the primary. Under it, or beside it from two panes up, the next news (5.8): "Next news 17:00". On a phone it reads **"Done"**, so that where the seat is stays visible beside it (the owner's decision of 5 December 2026); it does the same.
 - **Right: "⋯".** A quiet button that opens a menu: *Full screen* / *Window* (ADR-002's toggle, moved here), *Glossary*, *Run the drill again*, *Show hints again*, *Developer* (under `--dev` only), *About this build*.
 
 "New operation" leaves the top bar. It is the primary action of the Regions tab when nothing else is (6.1), a button on every force (6.2), and an entry on the Briefing when the Briefing is quiet (5.7). The developer page keeps the 9 key (MvpPlan 3.8).

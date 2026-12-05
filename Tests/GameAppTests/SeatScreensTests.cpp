@@ -1275,6 +1275,24 @@ public:
     Assert::IsTrue(done.doneSheet.starts_with(L"Before you go: Home running low on store 1."), done.doneSheet.c_str());
   }
 
+  // On a phone the button reads "Done" and ends the visit the same way, and the top bar keeps
+  // where the seat is beside it (the owner's decision of 5 December 2026).
+  TEST_METHOD(OnAPhoneDoneForNowReadsDone)
+  {
+    SeatBench bench;
+    Harness harness(PHONE);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsFalse(harness.BoundsOf(L"Done for now").has_value());
+    AssertShows(harness, L"Tue 07:05 · at Halla");
+    const GameApp::SeatScreensResult done = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Done")});
+    Assert::IsTrue(done.endVisit);
+    Assert::IsTrue(done.doneSheet.starts_with(L"Before you go: "), done.doneSheet.c_str());
+
+    Harness tablet(TABLET);
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(tablet, L"Done for now");
+  }
+
   // The rest of the loop by taps: an operation from the Regions tab, in motion on the Briefing, due
   // on What's coming, and overdue later.
   TEST_METHOD(TheLoopIsPlayedByTapsWithAnOperation)
