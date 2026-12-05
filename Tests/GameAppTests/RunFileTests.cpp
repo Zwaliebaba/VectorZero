@@ -75,7 +75,7 @@ void AssertSame(const RunFile& _expected, const RunFile& _actual)
 
 } // namespace
 
-// MvpPlan 3.7 and ADR-006 version 7: the run's one file, the universe's save and the client's anchor.
+// MvpPlan 3.7 and ADR-006, run-file frame 1: the run's one file, the universe's save and the client's anchor.
 TEST_CLASS(RunFileTests)
 {
 public:
@@ -95,9 +95,9 @@ public:
     const RunFile original = MakeRunFile();
     const std::vector<std::byte> bytes = original.Encode().Bytes();
     Assert::AreEqual(FRAME_BYTES + original.universe.size(), bytes.size());
-    // "VZSV", then version 7, little-endian.
-    const std::vector<std::byte> head = {std::byte{'V'}, std::byte{'Z'}, std::byte{'S'}, std::byte{'V'},
-                                         std::byte{7},   std::byte{0},   std::byte{0},   std::byte{0}};
+    // "VZRF", then run-file frame 1, little-endian.
+    const std::vector<std::byte> head = {std::byte{'V'}, std::byte{'Z'}, std::byte{'R'}, std::byte{'F'},
+                                         std::byte{1},   std::byte{0},   std::byte{0},   std::byte{0}};
     Assert::IsTrue(std::vector<std::byte>(bytes.begin(), bytes.begin() + 8) == head);
     // The universe's bytes follow its count, unchanged.
     Assert::IsTrue(std::vector<std::byte>(bytes.begin() + 16, bytes.begin() + 16 + 300) == original.universe);
@@ -119,10 +119,14 @@ public:
     wrongMagic[0] = std::byte{'X'};
     Assert::IsFalse(DecodeBytes(wrongMagic).has_value());
 
-    // A bare universe's save, of version 6, is not a run file.
-    std::vector<std::byte> oldVersion = good;
-    oldVersion[4] = std::byte{6};
-    Assert::IsFalse(DecodeBytes(oldVersion).has_value());
+    // Another frame is refused, and so is a bare universe's save, which begins "VZSV".
+    std::vector<std::byte> otherFrame = good;
+    otherFrame[4] = std::byte{2};
+    Assert::IsFalse(DecodeBytes(otherFrame).has_value());
+    std::vector<std::byte> bareUniverse = good;
+    bareUniverse[2] = std::byte{'S'};
+    bareUniverse[3] = std::byte{'V'};
+    Assert::IsFalse(DecodeBytes(bareUniverse).has_value());
 
     std::vector<std::byte> shortByOne = good;
     shortByOne.pop_back();

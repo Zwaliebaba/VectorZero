@@ -15,7 +15,7 @@ namespace GameApp
 /// The file name of a run in its run folder (MvpPlan 3.7).
 inline constexpr const wchar_t* RUN_FILE_NAME = L"Run.sav";
 
-/// Everything a run saves, in one file (ADR-006, version 7): the universe's own save, then the
+/// Everything a run saves, in one file (ADR-006, run-file frame 1): the universe's own save, then the
 /// client's clock anchor and run marks. The client never reads the universe's bytes; it only
 /// carries them. Whoever joins the two halves fills `universe` from the universe's save and, on
 /// loading, hands the bytes back to the universe's loader, which checks them as it always has.

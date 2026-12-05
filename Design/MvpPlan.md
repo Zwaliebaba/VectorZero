@@ -155,7 +155,7 @@ The Farpoint example, used in the tests and at both gates. The seat is at Halla,
 | from 03:33 | from 08:33 | Doctrine answers the assault | not yet heard |
 | 12:05 | sent 07:05 | An order sent now lands | still in reach: 14 h 28 min before Farpoint can fall |
 | | 17:05 | Earliest its result can be known | |
-| Wed 02:33 | Wed 07:33 | Earliest Farpoint can fall, and be heard to have fallen | |
+| from Wed 02:33 | from Wed 07:33 | Earliest Farpoint can fall, and be heard to have fallen | |
 
 For the first answers an order would have had to leave Halla on Monday at 20:59, five hours before anything was seen: too late. The order that matters is still in reach: the Pale Guard, 3.1 hours from Farpoint.
 
@@ -629,6 +629,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-014 | Raid plans, the raid generator and the records of the run logs | S4.9 |
 | ADR-015 | The run folder, visits and the developer controls | S4.9 |
 | ADR-016 | The seat screens and the one-process run host | S4.8, S4.9 |
+| ADR-019 | Restoring a run with a base, and filling the run's logs | S4.9b |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 
