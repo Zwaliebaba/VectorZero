@@ -569,8 +569,7 @@ public:
     const GameApp::SeatScreensResult result = harness.Frame(bench.Feed(), bench.Orders());
     Assert::IsTrue(harness.Class() == NeuronClient::SizeClass::ThreePanes);
     AssertShows(harness, L"Decide · Home");
-    AssertShows(harness, L"Zoom in");
-    AssertShows(harness, L"Whole system");
+    AssertShows(harness, L"Legend");
     const std::wstring drawn = harness.Drawn();
     Assert::IsTrue(!drawn.starts_with(L"Map | ") && drawn.find(L" | Map | ") == std::wstring::npos,
                    L"no button goes to a map already on screen");
@@ -580,7 +579,7 @@ public:
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Decide · Home")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"Answer now");
-    AssertShows(harness, L"Zoom in");
+    AssertShows(harness, L"Legend");
   }
 
   // MvpPlan 3.10: on a narrower screen the map is the last of a sequence, reached by a button or the
@@ -590,13 +589,13 @@ public:
     SeatBench bench;
     Harness harness(TABLET);
     GameApp::SeatScreensResult result = harness.Frame(bench.Feed(), bench.Orders());
-    Assert::IsFalse(harness.Shows(L"Zoom in"));
+    Assert::IsFalse(harness.Shows(L"Legend"));
     Assert::IsFalse(result.redrawAfterSimSeconds.has_value());
 
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Map")}));
     result = harness.Frame(bench.Feed(), bench.Orders());
     Assert::IsTrue(harness.Screens().MapShown());
-    AssertShows(harness, L"Zoom in");
+    AssertShows(harness, L"Legend");
     Assert::IsFalse(harness.Shows(L"Decide · Home"));
     Assert::IsTrue(result.redrawAfterSimSeconds.has_value());
 
