@@ -5,6 +5,8 @@
 #include "SeatFeed.h"
 #include "Ui.h"
 
+#include <cstdint>
+#include <filesystem>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -34,14 +36,35 @@ inline constexpr std::wstring_view DRILL_AGAIN = L"Run the drill again";
 /// new run and drill of its own, whatever it was given.
 [[nodiscard]] RunHost DrillHostOf(RunHost _drill);
 
+/// The file of the drill's own state in the run folder (ADR-023): beside the run's logs, and neither
+/// in Run.sav nor one of the logs.
+inline constexpr const wchar_t* DRILL_FILE_NAME = L"Drill.txt";
+
+/// What became of the drill's offer, kept from one launch to the next.
+enum class DrillState : std::uint8_t
+{
+  Unseen,  // never offered: no file, or one this build cannot read
+  Offered, // offered, and neither begun to its end nor skipped
+  Skipped, // "Skip for now"
+  Done     // played to its last card at least once
+};
+
+/// The drill's state in _runFolder; Unseen when there is no file or it holds no state.
+[[nodiscard]] DrillState ReadDrillState(const std::filesystem::path& _runFolder);
+
+/// Writes _state to the drill's file in _runFolder, and nothing else. True when it did.
+[[nodiscard]] bool WriteDrillState(const std::filesystem::path& _runFolder, DrillState _state);
+
 /// Whether the drill is offered, and what the player chose (Interface.md 11.1). It is offered at the
-/// first launch, which is a launch with no saved run, until the player begins it or skips it; and
-/// it is always there in "⋯".
+/// first launch, which is a launch with no saved run, and at each launch after until the player
+/// skips it or plays it to its end; and it is always there in "⋯". The caller writes State() to
+/// the run folder when it changes.
 class DrillOffer
 {
 public:
-  explicit DrillOffer(bool _firstLaunch) noexcept
-    : m_offered(_firstLaunch)
+  DrillOffer(bool _firstLaunch, DrillState _state) noexcept
+    : m_state(_state == DrillState::Unseen && _firstLaunch ? DrillState::Offered : _state),
+      m_offered(m_state == DrillState::Offered)
   {
   }
 
@@ -51,10 +74,16 @@ public:
     return m_offered;
   }
 
-  /// "Skip for now": the first card goes, and the real run begins.
+  [[nodiscard]] DrillState State() const noexcept
+  {
+    return m_state;
+  }
+
+  /// "Skip for now": the first card goes, and the real run goes on.
   void Skip() noexcept
   {
     m_offered = false;
+    m_state = DrillState::Skipped;
   }
 
   /// "Begin the drill", or "⋯ › Run the drill again".
@@ -63,7 +92,15 @@ public:
     m_offered = false;
   }
 
+  /// The drill's last card was reached.
+  void Finish() noexcept
+  {
+    m_offered = false;
+    m_state = DrillState::Done;
+  }
+
 private:
+  DrillState m_state = DrillState::Unseen;
   bool m_offered = false;
 };
 

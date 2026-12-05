@@ -13,9 +13,13 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <array>
 #include <format>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace GameApp
@@ -78,7 +82,44 @@ constexpr float BAND_HEIGHT_EMS = 1.8f;
   return BodyName(*_feed.system, CommonLogic::BodyId{static_cast<std::uint16_t>(_situation.about.subject)});
 }
 
+/// The words the drill's file holds, by DrillState.
+constexpr std::array<std::string_view, 4> DRILL_STATE_WORDS = {"unseen", "offered", "skipped", "done"};
+
 } // namespace
+
+DrillState ReadDrillState(const std::filesystem::path& _runFolder)
+{
+  std::ifstream file(_runFolder / DRILL_FILE_NAME, std::ios::binary);
+  if (!file)
+  {
+    return DrillState::Unseen;
+  }
+  std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+  if (text.ends_with("\r\n"))
+  {
+    text.resize(text.size() - 2);
+  }
+  for (std::size_t each = 0; each < DRILL_STATE_WORDS.size(); ++each)
+  {
+    if (text == DRILL_STATE_WORDS[each])
+    {
+      return static_cast<DrillState>(each);
+    }
+  }
+  return DrillState::Unseen;
+}
+
+bool WriteDrillState(const std::filesystem::path& _runFolder, DrillState _state)
+{
+  std::ofstream file(_runFolder / DRILL_FILE_NAME, std::ios::binary | std::ios::trunc);
+  if (!file)
+  {
+    return false;
+  }
+  const std::string text = std::string(DRILL_STATE_WORDS[static_cast<std::size_t>(_state)]) + "\r\n";
+  file.write(text.data(), static_cast<std::streamsize>(text.size()));
+  return static_cast<bool>(file);
+}
 
 RunHost DrillHostOf(RunHost _drill)
 {

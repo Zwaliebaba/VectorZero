@@ -16,7 +16,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -161,14 +164,47 @@ public:
     Assert::AreEqual(0, drillRun.Saves());
   }
 
-  TEST_METHOD(TheDrillIsOfferedAtTheFirstLaunchOnly)
+  TEST_METHOD(TheDrillIsOfferedUntilItIsSkippedOrPlayed)
   {
-    GameApp::DrillOffer first(true);
-    Assert::IsTrue(first.Offered());
+    using GameApp::DrillState;
+    GameApp::DrillOffer first(true, DrillState::Unseen);
+    Assert::IsTrue(first.Offered() && first.State() == DrillState::Offered);
     first.Skip();
     Assert::IsFalse(first.Offered());
-    GameApp::DrillOffer later(false);
-    Assert::IsFalse(later.Offered());
+    Assert::IsTrue(first.State() == DrillState::Skipped);
+
+    Assert::IsFalse(GameApp::DrillOffer(false, DrillState::Unseen).Offered(), L"a run from before the drill is not offered it");
+    Assert::IsTrue(GameApp::DrillOffer(false, DrillState::Offered).Offered(), L"offered and left: offered again");
+    Assert::IsFalse(GameApp::DrillOffer(true, DrillState::Skipped).Offered());
+
+    GameApp::DrillOffer played(false, DrillState::Offered);
+    played.Take();
+    Assert::IsTrue(played.State() == DrillState::Offered, L"begun is not yet done");
+    played.Finish();
+    Assert::IsTrue(played.State() == DrillState::Done);
+  }
+
+  // ADR-023: the drill's state is a file of its own; nothing else in the run folder is written.
+  TEST_METHOD(TheDrillsStateIsKeptInItsOwnFile)
+  {
+    using GameApp::DrillState;
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / L"VectorZeroDrillStateTests";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    Assert::IsTrue(GameApp::ReadDrillState(folder) == DrillState::Unseen);
+    for (const DrillState state : {DrillState::Offered, DrillState::Skipped, DrillState::Done})
+    {
+      Assert::IsTrue(GameApp::WriteDrillState(folder, state));
+      Assert::IsTrue(GameApp::ReadDrillState(folder) == state);
+    }
+    Assert::AreEqual(std::size_t{1}, static_cast<std::size_t>(
+                                       std::distance(std::filesystem::directory_iterator(folder), std::filesystem::directory_iterator())));
+    {
+      std::ofstream garbage(folder / GameApp::DRILL_FILE_NAME, std::ios::binary | std::ios::trunc);
+      garbage << "later";
+    }
+    Assert::IsTrue(GameApp::ReadDrillState(folder) == DrillState::Unseen);
+    std::filesystem::remove_all(folder);
   }
 
   TEST_METHOD(EveryDrillScreenCarriesTheBand)

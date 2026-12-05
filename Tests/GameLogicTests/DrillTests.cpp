@@ -208,6 +208,29 @@ public:
     Assert::IsTrue(real.SaveBytes() == before);
   }
 
+  // ADR-023: the two clocks are independent. The drill's jump does not move the real run, and the
+  // real run's catch-up does not move the drill.
+  TEST_METHOD(TheDrillsClockAndTheRealRunsClockAreIndependent)
+  {
+    HostedRun real;
+    const SimTime realStart = SimTime::Start() + SimDuration::Minutes(3);
+    real.CatchUp(realStart);
+
+    HostedRun run = DrillRun();
+    const CommonLogic::PlaceId home = run.Brief().regions.front().region;
+    const CommonLogic::DrillWorld world = WorldOf(run);
+    Drill drill(home, run.Now());
+    Assert::IsTrue(drill.Update(Next(), world));
+    Assert::IsTrue(drill.Update(Next(), world));
+    Assert::IsTrue(drill.Skipped() > SimDuration(), L"the drill's clock jumped");
+    Assert::IsTrue(real.Now() == realStart, L"and the real run's did not");
+
+    const SimTime drillNow = drill.Now();
+    const SimTime drillRunNow = run.Now();
+    real.CatchUp(realStart + SimDuration::Hours(6));
+    Assert::IsTrue(drill.Now() == drillNow && run.Now() == drillRunNow, L"the real run's catch-up does not move the drill");
+  }
+
   // A step whose event does not come in time is passed over, and the drill goes on (Interface.md 11.2).
   TEST_METHOD(AStepWhoseEventDoesNotComeIsPassedOver)
   {
