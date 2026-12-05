@@ -735,7 +735,7 @@ public:
                _text.ends_with(L" old");
       };
       // Only what is in the map's pane: the desktop's Briefing beside it has an age chip of its own.
-      const auto texts = _harness.Texts();
+      const auto& texts = _harness.Texts();
       const auto scale =
         std::ranges::find_if(texts, [](const NeuronClient::TextItem& _item) { return _item.text.starts_with(L"Grid squares"); });
       Assert::IsTrue(scale != texts.end(), _harness.Drawn().c_str());
@@ -789,7 +789,7 @@ public:
     Assert::IsTrue(phone.Screens().MapShown());
     const float captionBottom = assertClear(phone);
     // Above the bottom tabs: the caption line ends before the tabs' labels begin.
-    const auto texts = phone.Texts();
+    const auto& texts = phone.Texts();
     const auto tab = std::ranges::find_if(texts, [](const NeuronClient::TextItem& _item) { return _item.text == L"Coming"; });
     Assert::IsTrue(tab != texts.end());
     Assert::IsTrue(captionBottom <= tab->bounds.top, L"the caption line reaches the bottom tabs");
