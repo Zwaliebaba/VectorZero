@@ -243,8 +243,8 @@ struct SeatReading
       reading.offered.emplace_back(line->region, line->situation);
     }
   }
-  // The seat's reports carry no act-by (it is worked out after a situation opens), so whether an
-  // order would land in time is read against the governor's own, which is the one that decides.
+  // The seat holds the act-by the governor last reported, which light may not yet have brought up to
+  // date, so whether an order would land in time is read against the governor's own, which decides.
   for (const CommonLogic::SituationReading& heard : view.Situations())
   {
     const auto region = std::ranges::find(regions, heard.report.region, &CommonLogic::DeskRegion::region);
