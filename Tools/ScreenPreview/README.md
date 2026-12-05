@@ -49,7 +49,7 @@ python3 Tools/ScreenPreview/Render.py in.json out.png
 3. It writes Inter's advance widths to `FontWidths.h`.
 4. It links the result with `Driver.cpp`.
 
-An object is rebuilt only when its source is newer. A source that does not compile is reported and left out. If the driver then fails to link, the source that needs a stand-in is named in the error.
+An object is rebuilt when its source, or any header it includes, is newer. A source that does not compile is reported and left out. If the driver then fails to link, the source that needs a stand-in is named in the error.
 
 **Scenarios:**
 

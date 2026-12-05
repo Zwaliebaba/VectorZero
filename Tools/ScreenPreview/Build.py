@@ -4,7 +4,8 @@ Compiles every NeuronCore, CommonLogic, GameLogic, NeuronClient and GameApp sour
 Direct3D or Win32, against empty stand-ins for the Windows headers, and links them with Driver.cpp.
 Inter's advance widths are written to FontWidths.h first, so the driver measures text as Render.py
 draws it. Output goes outside the repository, to $SCREEN_PREVIEW_OUT or ~/.cache/VectorZero/ScreenPreview,
-so that the checkers that walk the tree never see it; an object is rebuilt only when its source is newer.
+so that the checkers that walk the tree never see it; an object is rebuilt when its source or a header it
+includes is newer.
 """
 
 import argparse
@@ -52,11 +53,22 @@ def WriteFontWidths(_out: Path) -> None:
     path.write_text(text)
 
 
+def UpToDate(_object: Path, _depends: Path) -> bool:
+  """True when the object is newer than its source and every header it included, as g++ -MMD listed them."""
+  if not _object.exists() or not _depends.exists():
+    return False
+  built = _object.stat().st_mtime
+  text = _depends.read_text().replace('\\\n', ' ')
+  paths = text.split(':', 1)[1].split() if ':' in text else []
+  return all(Path(path).exists() and Path(path).stat().st_mtime <= built for path in paths)
+
+
 def Compile(_source: Path, _object: Path, _includes: list[str]) -> str | None:
-  if _object.exists() and _object.stat().st_mtime > _source.stat().st_mtime:
+  depends = _object.with_suffix('.d')
+  if UpToDate(_object, depends):
     return None
   command = ['g++', '-std=c++23', '-O1', '-w', '-include', 'array', '-include', 'cstdint', *_includes]
-  command += ['-c', str(_source), '-o', str(_object)]
+  command += ['-MMD', '-MF', str(depends), '-c', str(_source), '-o', str(_object)]
   result = subprocess.run(command, capture_output=True, text=True)
   if result.returncode != 0:
     _object.unlink(missing_ok=True)
@@ -75,7 +87,8 @@ def main() -> int:
   for directory in (stubs / 'wrl', objects):
     directory.mkdir(parents=True, exist_ok=True)
   for header in STUB_HEADERS:
-    (stubs / header).touch()
+    if not (stubs / header).exists():  # touched once only, or every object would look stale
+      (stubs / header).touch()
   if args.clean:
     for path in objects.glob('*.o'):
       path.unlink()
