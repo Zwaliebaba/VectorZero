@@ -660,12 +660,19 @@ void World::SendSummary(PlaceId _region, SimTime _since, std::vector<CommonLogic
       }
     }
   }
+  // Every seat of the empire hears the region's stores once a day (the owner's decision of
+  // 5 December 2026, D60). A seat the region is near has heard its tracks at once (D51), so only a
+  // far seat is sent them again.
+  CommonLogic::Summary storesOnly;
+  storesOnly.asOf = summary.asOf;
+  storesOnly.pools = summary.pools;
   const Vec2 here = PlacePositionAt(_region, _now.InSeconds());
   for (const PlaceId seat : m_seats)
   {
-    if (m_places[seat.index].empire == region.empire && IsFar(_region, seat, _now, _delayScaleHundredths))
+    if (m_places[seat.index].empire == region.empire)
     {
-      Send(summary, here, _region, seat, _now, _delayScaleHundredths, _queue);
+      Send(IsFar(_region, seat, _now, _delayScaleHundredths) ? summary : storesOnly, here, _region, seat, _now, _delayScaleHundredths,
+           _queue);
     }
   }
 }

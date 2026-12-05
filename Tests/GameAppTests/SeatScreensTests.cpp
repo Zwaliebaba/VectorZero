@@ -12,6 +12,7 @@
 #include "Glossary.h"
 #include "Hints.h"
 #include "Ids.h"
+#include "Ledger.h"
 #include "Message.h"
 #include "OperationPlan.h"
 #include "Order.h"
@@ -1138,6 +1139,32 @@ public:
     Assert::AreEqual(std::size_t{1}, known.inFlight.size());
     Assert::AreEqual(L"Settlement under assault: evacuate and scuttle — in force there 12:05, confirmed here 17:05",
                      GameApp::ChangeText(known.inFlight[0], bench.Now()).c_str());
+  }
+
+  // A threat whose clock waits on a siege nobody has heard begin reads "Watch: no siege heard", on
+  // doctrine's row and on the row of an answer sent now, and not "too late" (the owner's decision of
+  // 5 December 2026). The same ledger without the watch is too late.
+  TEST_METHOD(AThreatWithNoSiegeHeardReadsAsWatched)
+  {
+    const SimTime now = Tuesday(7, 5);
+    CommonLogic::LedgerRow answered;
+    answered.event = CommonLogic::LedgerEvent::Answered;
+    answered.there = Tuesday(2, 33);
+    answered.here = Tuesday(2, 34);
+    answered.earliest = true;
+    answered.mark = CommonLogic::LedgerMark::NoSiegeHeard;
+    CommonLogic::LedgerRow lands;
+    lands.event = CommonLogic::LedgerEvent::OrderLands;
+    lands.there = Tuesday(7, 6);
+    lands.here = now;
+    CommonLogic::Ledger ledger;
+    ledger.rows = {answered, lands};
+    const std::vector<GameApp::LedgerRowText> watched = GameApp::LedgerText(ledger, now, L"Brask");
+    Assert::AreEqual(L"Watch: no siege heard", watched[0].mark.c_str());
+    Assert::AreEqual(L"Watch: no siege heard", watched[1].mark.c_str());
+
+    ledger.rows[0].mark = CommonLogic::LedgerMark::NotYetHeard;
+    Assert::AreEqual(L"too late", GameApp::LedgerText(ledger, now, L"Brask")[1].mark.c_str());
   }
 
   TEST_METHOD(TimesLeaveOutTheDayOnlyOnTheSameDay)

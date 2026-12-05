@@ -281,7 +281,7 @@ std::optional<ActBy> ActByOf(const PlaceView& _view, const Situation& _situation
   }
   if (IsAboutSettlement(_situation.about.kind))
   {
-    return ActBy{ArrivalBoundOf(_view, _situation, _system).at, true};
+    return ActBy{EstimatedActBy(_situation, ArrivalBoundOf(_view, _situation, _system).at), true};
   }
   return std::nullopt;
 }

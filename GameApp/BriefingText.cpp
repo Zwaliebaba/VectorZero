@@ -338,7 +338,12 @@ CardText CardTextOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _fee
   {
     const KnownDoctrine known = KnownDoctrineOf(*brief, *_feed.view);
     const std::wstring place = SubjectText(*_feed.system, situation->about);
-    if (_card.group == CommonLogic::BriefingGroup::HandledForYou)
+    if (_card.group == CommonLogic::BriefingGroup::HandledForYou && _card.report == CommonLogic::RegionReportKind::NoSiegeHeard)
+    {
+      // Its contact could have arrived and no siege has been heard: standing orders hold, and the seat watches.
+      text.body = L"Watch: no siege heard. Standing orders hold until one is.";
+    }
+    else if (_card.group == CommonLogic::BriefingGroup::HandledForYou)
     {
       if (situation->applied.has_value())
       {

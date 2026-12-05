@@ -421,6 +421,13 @@ A guard taken inside the walls costs nothing until it is lost. Time spent and pr
 
 **Provisional** until the playtest's adversarial raid plan has probed it (MvpPlan section 14).
 
+**Amended (2026-12-05).** The first scripted nights (MvpPlan S4.11) found presence paying both ways: a guard whose ruler was asleep stood to and was destroyed where a waking ruler's shadow would have made it refuse, and a waking ruler's cover took a guard out of works it would have held. The owner decided three things about the first situation of the catalogue, "unknown contact inbound":
+- **The default shadows, as a ruler at the desk would.** Where a region has no standing answer to an unknown contact, or its answer's condition does not hold, the governor shadows the contact where the guard, counted without its dug-in point, would refuse it at the region's accepted odds, and stands to otherwise. A standing answer of Shadow still shadows whatever the odds. The owner confirmed this reading on 5 December 2026.
+- **A cover never trades a holding position for a losing field.** The guard goes out to cover the approach only where, without its dug-in point, it outnumbers the contact as its commander counts it. It then holds the field even against the point more that the band allows, a tie going to it as the side there first. Otherwise the default applies. This is "go out only at an advantage", read exactly, and the owner confirmed it on 5 December 2026. A looser reading, a guard that at least equals the contact as counted, was measured and rejected: it failed G1 on one stream of the set, where a waking ruler covered a raider it equalled, lost the field the guard holds dug in, and paid to buy the raider off (MvpPlan section 13).
+- **A lost track is not inbound.** A contact outside all cover no longer counts as coming, however close its last report put it.
+
+**What it costs, accepted (2026-12-05).** A guard that would refuse a contact outside its works is now shadowed and refuses it at home as well, where before it stood to and fought, so some targets are cheaper to take (D43, 6.2). And a raider that nobody shadowed, because the guard fought it, goes home unidentified, and its track on rails can keep a settlement standing to for days (open question 9).
+
 **Later, not decided: a cell that splits, and postures.** Any answer could be split once along the one thing its situation turns on; or one stance could fill a whole row, with single answers overridden. Both are answers to scope when regions multiply. Postures have a known price: one probe then reads the whole row.
 
 **Decided (D56). Relief is offered as two answers.** *Relieve at once* leaves on the sighting: it arrives first and fights dug in, and a feint can draw it off. *Relieve when the clock starts* cannot be baited, and it fights without the advantage of being dug in. The governor's default is the second.
@@ -466,7 +473,15 @@ Every field is a choice from a list. There is one end condition and no branching
 
 **Decided (D9).** A large empire is ruled through **regions**. A region is a group of settlements and forces under a **governor**, who sits at one of those settlements. The governor applies the player's doctrine (5.1) and a development policy the player sets for the region.
 
-What the player hears depends on distance. A near region reports every event. A far region sends a summary, and detail costs a round trip. Distant knowledge is therefore not only older but coarser.
+What the player hears depends on distance. A near region reports every event. A far region sends a summary, and detail costs a round trip. Distant knowledge is therefore not only older but coarser. Every region, near or far, also sends its stores once a day in that summary (D60), so a near region's stores are never unknown for want of an event.
+
+**Decided (D60). Every region reports its stores daily, and a threat nobody has heard arrive is watched.** The owner decided two things on 5 December 2026, on what the stage 4 build showed, and settled both readings of them the same day:
+- **The daily summary goes to every seat.** A near region sends the same summary a far one does, at the same hour, so its stores reach the seat once a day with their age. The summary a near seat gets carries the stores only, not the tracks: a near region has already passed its tracks on as they changed, and sending them again would mark them heard at the summary's arrival rather than when they were.
+- **"Watch: no siege heard."** A threat whose clock waits on a siege, whose contact could have arrived by now, and whose siege nobody has heard begin is not "too late": nothing is known to have begun, and standing orders hold. It is shown in its own state, "Watch: no siege heard", among what standing orders handle, and its ledger reads the same. It goes by when news could arrive here: the state shows only once the earliest arrival plus the light from the region to the seat has passed, because until then a siege that had begun could not yet have been heard. Before that the threat reads as any other moment past and unheard: it could already have arrived, and the news is on its way ("not yet heard").
+
+**Why.** Before the first, the regions within a light-hour of the seat, which are the home and the regions around it, never reported their stores at all: the seat read "no figures yet" for both all week while the far region's were a day old. Before the second, a threat whose earliest arrival had passed unheard read as a lost chance, when the only thing known is that nothing has been heard.
+
+**What it costs.** One message a day from each near region to each seat. A near store between summaries is up to a day old, as a far one is; a supply reserve crossing its threshold still breaks through at once (D51).
 
 **Why.** The player rules a handful of regions, not dozens of settlements, and the summaries keep the reading short however large the empire grows.
 
@@ -487,7 +502,7 @@ What the player hears depends on distance. A near region reports every event. A 
 
 **Set aside: no structure**, leaving the delay alone to discourage distant management. The best way to play would become queueing dozens of delayed orders a day, and when the tedious way is the best way, players do it and hate it.
 
-**Open.** How regions are formed and changed (a region is one bound group, D37; whether it may span more is open); what a development policy contains (proposed and not decided: one dial, grow, arm or ship, and one supply rule, "keep so many days and send the rest to region X"); at what distance reports turn into summaries and what a summary holds; what a governor may ask of the player; and whether a governor's settlement serves as the successor seat (4.3).
+**Open.** How regions are formed and changed (a region is one bound group, D37; whether it may span more is open); what a development policy contains (proposed and not decided: one dial, grow, arm or ship, and one supply rule, "keep so many days and send the rest to region X"); at what distance reports turn into summaries, and what a summary holds beyond the stores, which every region sends daily (D60); what a governor may ask of the player; and whether a governor's settlement serves as the successor seat (4.3).
 
 ## 6. The four Xs under delay
 
@@ -542,6 +557,8 @@ Where forces can meet is decided in 3.2 (D37); what a siege's clock is, in 7.2 (
 
 - **Raiders sack; empires capture.** Raiders empty what lies above the reserve (6.1), stop the settlement's output for about a week, and leave. Only an empire captures. A captured settlement keeps its site and about half of what was built.
 - **A completed siege has a stated prize:** the site, the half, and any garrison that did not get away. Sites differ in worth, so a bare site is still worth taking.
+- **The prize, as read and confirmed (2026-12-05).** The half is half of what the settlement itself makes, kept for good from the capture. The garrison that did not get away is a guard taken inside the walls, worth 20 materials a point (D57). A capture takes none of the region's stores: a store belongs to the region, not to the settlement. The attacker's bill for every target of the first scenario is measured on these readings in `Playtests/Rules1-Checks.md`.
+- **The trade doctrine makes, accepted (2026-12-05).** Since the default shadows a contact the guard would refuse outside its works (D55, amended), such a guard refuses it at home as well and is taken inside the walls, where before it stood to and fought. Measured on the first scenario, Pale Harbor falls to a raider of 3 where it needed 4, and its capture repays in 4.7 weeks flown in at 0.1 g and 5.8 at 0.3 g, inside six, where it took 6.7 and 8.2; at 1 g it takes 7.9 weeks, where it took 10.9. A capture of Vesper Works keeps its guard of 3 and repays at once. The owner accepted this as the trade doctrine makes for a night that costs the same asleep and awake.
 - **Plunder is cargo.** What is taken has to be carried home, and can be raided on the way.
 - **One lever on a siege's length.** The clock of D14 is the only one; no second rule lengthens it.
 - **A siege that nothing can reach is one decision,** not a countdown read at every visit.
@@ -612,7 +629,7 @@ The goal is that a player never has to act urgently at night (1). Far from the s
 
 **How it plays.** The player goes to sleep at 23:00. At 23:10 a neighbour lights the drives of a fleet twice the size of the home squadron. At 02:40 it arrives; the squadron is taken inside, and the siege clock starts. At 07:00 the player reads: "Home squadron inside the walls since 02:40. Outpost cannot fall before 02:40 tomorrow." The morning holds three choices: sally and fight without the walls, slip the squadron away to fight another day, or wait for an ally. Nothing was lost in the night; what is lost by tomorrow is the player's doing.
 
-**Provisional** until the scripted night of MvpPlan S4.11 has been run under this rule and under the alternative; the plan keeps both behind one tuning value. If what is lost for good still differs by more than a tenth of a week's output between a ruler who visits four times a day and one who never leaves, the decision is reopened.
+**Provisional** until the scripted nights of MvpPlan S4.11 have been run under this rule and under the alternative; the plan keeps both behind one tuning value. If, on any night of the set, what is lost for good over the day after the raider arrives still differs by more than a tenth of a week's output between a ruler who visits four times a day and one who never leaves, the decision is reopened (amended 2026-12-05: every night of a set, each measured over one day after arrival).
 
 **Set aside: withdraw.** A guard that would not hold the field leaves whole for the region's nearest other settlement. It needs no new rule, but every clock then starts unopposed, the fleet is never at stake, and a lone settlement's guard has nowhere to go.
 
@@ -646,7 +663,7 @@ Two allies in a voice chat are a faster-than-light radio, and a second account p
 
 - A newcomer does not choose where they start (D46). People who register together start together, and that is welcome.
 - Nothing changes hands except by convoy (D45), so feeding one account from another is slow, visible and open to raiding.
-- A captured settlement keeps about half of what was built (D43), so losing one's outposts to a friend on purpose is a poor trade.
+- A captor keeps half of what a captured settlement makes, for good, and any garrison taken inside the walls (D43), so losing one's outposts to a friend on purpose is a poor trade.
 - Every point of strength pays its upkeep whoever owns it (D45), and honours grant nothing (D48).
 
 This matters because "home endures" (D11) would otherwise turn a second account into a post that can never be removed. It is still a sensor post: how far a home sees is open.
@@ -790,7 +807,7 @@ Both periods are starting values. An account that never reached a milestone laps
 | The most two weeks away may cost | to be set | Open (D42) |
 | A store's limit and its reserve | about two weeks and one week of the region's output | Decided (D45) as starting values |
 | Plunder at the end of a siege | half of what lies above the reserve | Decided (D42) as a starting value |
-| What a captured settlement keeps | its site and about half of what was built | Decided (D43) as a starting value |
+| What a captured settlement keeps | half of the settlement's own output for good, and any garrison taken inside the walls at 20 a point; no stores | Decided (D43, amended 2026-12-05) as a starting value |
 | Upkeep per point of strength per day | to come out of a model | Open (D45) |
 | The odds a force will accept | evens, 1.5 to 1, 2 to 1 or any odds, per region | Decided (D55) as starting values |
 | Shortest siege, smallest outpost | 24 hours | Decided (D14) as a starting value |
@@ -865,7 +882,7 @@ In the order the decisions depend on each other.
 6. **Sieges: details.** What happens during a siege, how its length grows with size, plunder of a home, and quiet hours. The guard at night is settled, provisionally (D54). (7.2)
 7. **Alliances and talk: details.** What the game offers allies, the form of in-game chat, how treaties and trades travel, and how far a home sees. Where a newcomer starts is settled (D46). (7.3)
 8. **The map of beliefs.** How the map, when it comes, draws the four states of a track (D49), near home and on the far frontier. (4.2)
-9. **Detection: details.** The distance for each level of brightness, identification, the visibility of settlements, and sensors as things a player builds. (4.1)
+9. **Detection: details.** The distance for each level of brightness, identification, the visibility of settlements, and sensors as things a player builds. And how long a track on rails counts as inbound: a raider on rails that goes home unidentified keeps a settlement standing to, about 6 materials over ten days and the same for every ruler. That is known behaviour, recorded in `Playtests/Rules1-Checks.md` and revisited at the playtest. (4.1)
 10. **Ship classes.** How thrust varies around the 1 g standard; a faster class needs a ceiling on speed. (3.2)
 11. **Economy: details.** The rate of upkeep and the limits, what a hostile fleet does to a region's flow, how convoys are set up, and the propellant cost curve. The goods and the drains are settled (D45). (6.1)
 12. **Ages and honours: details.** The length of an age, the honour categories, the milestones, and declared ambitions. (7.6)
@@ -925,7 +942,7 @@ In the order the decisions depend on each other.
 | D40 | 2026-12-04 | Whatever the ruler sets in motion is an operation: an aim, a force and thrust, one end condition, and dated expectations. Provisional until the playtest. |
 | D41 | 2026-12-04 | A standing answer may be a function, not a constant; relief is a standing answer; an order carries its premise and lapses. |
 | D42 | 2026-12-04 | A response budget replaces "exposed"; D12 restated with a unit; a completed siege takes half of what a store holds above its reserve. |
-| D43 | 2026-12-04 | Raiders sack and empires capture; a completed siege has a stated prize; one lever on a siege's length; a siege nothing can reach is one decision. |
+| D43 | 2026-12-04 | Raiders sack and empires capture; a completed siege has a stated prize; one lever on a siege's length; a siege nothing can reach is one decision. Amended 2026-12-05: a capture keeps half of the settlement's own output for good, plus any garrison taken inside the walls at 20 a point, and takes no stores. |
 | D44 | 2026-12-04 | Succession takes the time light needs from the place of loss to the successor. |
 | D45 | 2026-12-04 | Two goods, one trophy cargo, no money; flat upkeep on strength and capped stores with a reserve; nothing changes hands except by convoy; no journey is free; every home can always run. No cost on distance from the seat. |
 | D46 | 2026-12-04 | One open neighbourhood takes every newcomer; the world grows on the clock as well as the count; the first public universe is a test universe. |
@@ -936,12 +953,13 @@ In the order the decisions depend on each other.
 | D51 | 2026-12-04 | A rule of scale; anything with a clock is reported at once; a governor's request arrives as a drafted operation; one autopilot. |
 | D52 | 2026-12-04 | A burning force shows its size within a band; the price of surprise is shown to both sides. |
 | D53 | 2026-12-04 | The first playable is built directly as the MVP application: no paper stage and no console stage. Lists before the map, gates with criteria and rules held by tests stand from D35. |
-| D54 | 2026-12-04 | The guard inside the walls: a guard that would lose is taken inside, not destroyed, and is lost only with its settlement. Provisional until the scripted night has been run. |
-| D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. |
+| D54 | 2026-12-04 | The guard inside the walls: a guard that would lose is taken inside, not destroyed, and is lost only with its settlement. Provisional until the scripted night has been run. Amended 2026-12-05: the test is every night of a set, each measured over one day after the raider arrives. |
+| D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. Amended 2026-12-05: the default to an unknown contact shadows where the guard, without its dug-in point, would refuse it; a cover goes out only where the guard, without its dug-in point, outnumbers the contact as counted; a lost track is not inbound. Both readings confirmed the same day, and the weaker defence they make accepted. |
 | D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
 | D57 | 2026-12-04 | The best answer is the one that loses least for good, counted in materials: a point of strength 20, a unit of propellant 3. Amended 2026-12-05: the trader sells propellant at 4. |
 | D58 | 2026-12-05 | The seat screens are redesigned to `Interface.md`: approved by the owner: one sentence first, plain names for the design's terms (aliases in the glossary), answers that say what they do and risk with the figures under "Compare outcomes", the two clocks drawn, and a guided drill on the one-raid scenario. Amends D49 and D23. Provisional until the first-time test. |
 | D59 | 2026-12-05 | The map is drawn tilted about 35° (orthographic, about the screen's horizontal, no rotation), with lit spheres, a fading grid, shadows and far-side dimming; Flat is today's map with its scale bar. After G1, bodies orbit on planes inclined 0–7° and ships fly in three dimensions, which changes distance, travel time and light delay, and nothing else. Amends D28 after G1. |
+| D60 | 2026-12-05 | Every region's daily summary of its stores goes to every seat, near or far (a near seat gets the stores only, having heard the tracks at once). A threat whose contact could have arrived, whose news could have reached the seat, and whose siege nobody has heard begin reads "Watch: no siege heard" among what standing orders handle, not "too late". |
 
 ## 13. Glossary
 
