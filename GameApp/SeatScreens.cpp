@@ -25,6 +25,8 @@ namespace
 
 constexpr std::array<std::wstring_view, 3> TAB_NAMES = {L"Desk", L"Regions", L"Expected"};
 constexpr std::size_t EXPECTED_TAB = 2;
+/// The key that goes to the map and back, after the tabs' 1 to 3.
+constexpr std::uint8_t MAP_KEY_DIGIT = 4;
 
 [[nodiscard]] bool NothingToDecide(const SeatFeed& _feed)
 {
@@ -44,17 +46,34 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   const float target = _ui.TargetPixels();
   const NeuronClient::Rect bounds = _ui.Bounds().Inflated(-spacing);
 
+  // With three panes the map stands beside the desk and its entry; with fewer it is the last of a
+  // sequence (MvpPlan 3.10).
+  const bool mapBeside = _ui.Class() == NeuronClient::SizeClass::ThreePanes;
+  if (mapBeside)
+  {
+    m_mapShown = false;
+  }
+
   const std::size_t previousTab = m_tab;
-  if (const std::optional<std::uint8_t> number = _ui.NumberPressed();
-      !m_composing && number.has_value() && *number >= 1 && static_cast<std::size_t>(*number) <= TAB_NAMES.size())
+  const std::optional<std::uint8_t> number = _ui.NumberPressed();
+  if (!m_composing && number.has_value() && *number >= 1 && static_cast<std::size_t>(*number) <= TAB_NAMES.size())
   {
     m_tab = static_cast<std::size_t>(*number - 1);
+    m_mapShown = false;
+  }
+  else if (!m_composing && !mapBeside && number == MAP_KEY_DIGIT)
+  {
+    m_mapShown = !m_mapShown;
   }
   float top = bounds.top;
-  static_cast<void>(_ui.Tabs(NeuronClient::MakeId("seat-tabs"), {bounds.left, top, bounds.right, top + target}, TAB_NAMES, m_tab));
+  if (_ui.Tabs(NeuronClient::MakeId("seat-tabs"), {bounds.left, top, bounds.right, top + target}, TAB_NAMES, m_tab))
+  {
+    m_mapShown = false;
+  }
   top += target + spacing;
   if (m_tab != previousTab)
   {
+    m_mapShown = false;
     m_composing = false;
     if (m_tab == EXPECTED_TAB && _feed.Ready() && NothingToDecide(_feed))
     {
@@ -64,6 +83,10 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
 
   // The buttons a finger needs, side by side across the page.
   std::vector<std::wstring_view> buttons = {L"New operation", L"End visit"};
+  if (!mapBeside)
+  {
+    buttons.push_back(m_mapShown ? L"Back" : L"Map");
+  }
   if (_developer)
   {
     buttons.push_back(L"Developer");
@@ -82,6 +105,11 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
     {
       m_composer.Open(std::nullopt, std::nullopt, *_feed.brief);
       m_composing = true;
+      m_mapShown = false;
+    }
+    else if (pressed == L"Map" || pressed == L"Back")
+    {
+      m_mapShown = !m_mapShown;
     }
     else if (pressed == L"End visit")
     {
@@ -106,35 +134,59 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
                   : std::format(L" · delay scale {:.2f}", static_cast<double>(_feed.delayScaleHundredths) / 100.0));
   top += _ui.Label({bounds.left, top, bounds.right, bounds.bottom}, clock, _ui.Body(), theme.mutedText) + spacing;
 
-  const NeuronClient::Rect content = {bounds.left, top, bounds.right, bounds.bottom};
+  NeuronClient::Rect content = {bounds.left, top, bounds.right, bounds.bottom};
+  if (m_mapShown)
+  {
+    result.redrawAfterSimSeconds = m_map.Show(_ui, content, _feed);
+    return result;
+  }
+  std::optional<NeuronClient::Rect> mapArea;
+  if (mapBeside)
+  {
+    const std::vector<NeuronClient::Rect> panes = NeuronClient::Columns(content, NeuronClient::PaneCount(_ui.Class()), spacing * 2.0f);
+    mapArea = panes.back();
+    content.right = panes[panes.size() - 2].right;
+  }
+  ShowContent(_ui, content, _feed, _orders, result);
+  // The map is drawn after the screens beside it, so that a list's text is found before a map label.
+  if (mapArea.has_value())
+  {
+    result.redrawAfterSimSeconds = m_map.Show(_ui, *mapArea, _feed);
+  }
+  return result;
+}
+
+void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _content, const SeatFeed& _feed, const SeatOrders& _orders,
+                              SeatScreensResult& _result)
+{
   if (m_composing)
   {
-    const ComposerResult composed = m_composer.Show(_ui, content, _feed, _orders);
+    const ComposerResult composed = m_composer.Show(_ui, _content, _feed, _orders);
     if (composed.sent)
     {
-      ++result.actionsTaken;
+      ++_result.actionsTaken;
     }
     if (composed.close)
     {
       m_composing = false;
     }
-    return result;
+    return;
   }
 
   switch (m_tab)
   {
   case 0:
   {
-    const DeskResult desk = m_desk.Show(_ui, content, _feed, _orders);
-    result.entriesShown += desk.entryOpened ? 1u : 0u;
-    result.actionsTaken += desk.ordersSent;
+    const DeskResult desk = m_desk.Show(_ui, _content, _feed, _orders);
+    _result.entriesShown += desk.entryOpened ? 1u : 0u;
+    _result.actionsTaken += desk.ordersSent;
     break;
   }
   case 1:
   {
-    const RegionsResult regions = m_regions.Show(_ui, content, _feed, _orders);
-    result.entriesShown += regions.entryOpened ? 1u : 0u;
-    result.actionsTaken += regions.ordersSent;
+    const RegionsResult regions = m_regions.Show(_ui, _content, _feed, _orders);
+    _result.entriesShown += regions.entryOpened ? 1u : 0u;
+    _result.actionsTaken += regions.ordersSent;
     if (regions.compose.has_value() && _feed.brief != nullptr)
     {
       m_composer.Open(regions.compose, std::nullopt, *_feed.brief);
@@ -143,10 +195,9 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
     break;
   }
   default:
-    m_expected.Show(_ui, content, _feed);
+    m_expected.Show(_ui, _content, _feed);
     break;
   }
-  return result;
 }
 
 } // namespace GameApp

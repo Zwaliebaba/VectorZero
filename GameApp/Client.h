@@ -79,8 +79,9 @@ private:
   /// Tells the visit tracker when the window gains or loses the player's attention.
   void ObserveAttention();
   void ShowDeveloperControls();
-  /// The seat screens, read from the run host's seat at the client's clock.
-  void ShowSeat();
+  /// The seat screens, read from the run host's seat at the client's clock. Returns how much sim
+  /// time may pass before the map must be drawn again, when it is on screen.
+  [[nodiscard]] std::optional<double> ShowSeat();
   /// Hands each visit whose record is complete to the visit log.
   void PassOnVisits();
   /// Wakes the loop in time for the next frame something on screen asked for, or the next moment

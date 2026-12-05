@@ -5,6 +5,7 @@
 #include "Camera.h"
 #include "Flight.h"
 #include "MapLabels.h"
+#include "SeatText.h"
 #include "Tuning.h"
 #include "Units.h"
 
@@ -54,12 +55,6 @@ constexpr double CHOOSER_WIDTH_MILLIMETERS = 80.0;
 constexpr Color CONTACT_COLOR = {0.95f, 0.45f, 0.35f, 1.0f};
 constexpr Color STAR_COLOR = {1.0f, 0.85f, 0.45f, 1.0f};
 constexpr Color BODY_COLOR = {0.70f, 0.75f, 0.82f, 1.0f};
-
-/// Names in the system, clocks and spans are plain ASCII.
-[[nodiscard]] std::wstring Widen(std::string_view _text)
-{
-  return {_text.begin(), _text.end()};
-}
 
 [[nodiscard]] bool SameThing(const MapMark& _a, const MapMark& _b) noexcept
 {
@@ -188,33 +183,31 @@ void DrawShape(DrawList& _draw, MarkShape _shape, Point _center, float _radius, 
 }
 
 /// How long light takes from the seat to _where at _now, as a person reads it.
-[[nodiscard]] std::wstring LightFromSeat(const MapFeed& _feed, CommonLogic::Vec2 _where)
+[[nodiscard]] std::wstring LightFromSeat(const SeatFeed& _feed, CommonLogic::Vec2 _where)
 {
-  const CommonLogic::Vec2 seat = _feed.seat.PositionAt(*_feed.system, _feed.now.InSeconds());
+  const CommonLogic::Vec2 seat = _feed.location.PositionAt(*_feed.system, _feed.now.InSeconds());
   const double seconds = CommonLogic::Distance(seat, _where) / CommonLogic::SPEED_OF_LIGHT_METERS_PER_SECOND;
   return Widen(CommonLogic::FormatDuration(CommonLogic::SimDuration::SecondsRoundedUp(seconds)));
 }
 
-[[nodiscard]] std::wstring Clock(const MapFeed& _feed, CommonLogic::SimTime _time)
+/// A moment as the seat screens write one, with its day: "Tue 12:05".
+[[nodiscard]] std::wstring Clock(CommonLogic::SimTime _time)
 {
-  return Widen(CommonLogic::FormatClock(_time, _feed.startSinceMonday));
+  return DayClockText(_time);
 }
 
-/// The name of the body _id, or its number if the system has none such.
-[[nodiscard]] std::wstring BodyName(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _id)
-{
-  return _id.index < _system.BodyCount() ? Widen(_system.BodyAt(_id).name) : std::format(L"body {}", _id.index);
-}
+/// The run starts this long after Monday 00:00 (MvpPlan 3.2).
+constexpr CommonLogic::SimDuration START_SINCE_MONDAY = CommonLogic::SimDuration::Hours(RUN_START_HOUR);
 
 /// What a flight says on the map: "bound for Vesper Works, arrives Tue 14:05".
-[[nodiscard]] std::wstring Bound(const MapFeed& _feed, const CommonLogic::Flight& _flight)
+[[nodiscard]] std::wstring Bound(const SeatFeed& _feed, const CommonLogic::Flight& _flight)
 {
-  return std::format(L"bound for {}, arrives {}", BodyName(*_feed.system, _flight.to), Clock(_feed, _flight.arrival));
+  return std::format(L"bound for {}, arrives {}", BodyName(*_feed.system, _flight.to), Clock(_flight.arrival));
 }
 
 } // namespace
 
-double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const MapFeed& _feed)
+double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   DrawList& draw = _ui.Draw();
@@ -227,7 +220,7 @@ double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, c
   const Rect map = {_area.left, zoomRow.bottom + spacing, _area.right, std::max(zoomRow.bottom + spacing + 1.0f, _area.bottom)};
   const NeuronClient::Size viewport = {map.Width(), map.Height()};
 
-  if (!_feed.Ready())
+  if (_feed.view == nullptr || _feed.system == nullptr)
   {
     _ui.Label(map, L"The map has no view to draw yet.", _ui.Body(), theme.mutedText);
     return LONGEST_REDRAW_SECONDS;
@@ -261,24 +254,31 @@ double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, c
   {
     Item seat;
     seat.mark = {MapMarkKind::Seat, 0, {}};
-    seat.worldMeters = _feed.seat.PositionAt(system, seconds);
+    seat.worldMeters = _feed.location.PositionAt(system, seconds);
     seat.shape = MarkShape::Seat;
     seat.color = theme.text;
     seat.radiusPixels = markRadius;
     seat.name = L"The seat";
     seat.caption = L"";
-    const bool flying = _feed.seat.flight.has_value() && _feed.now < _feed.seat.flight->arrival;
-    seat.detail = flying ? std::format(L"The seat · aboard, {}", Bound(_feed, *_feed.seat.flight))
-                         : std::format(L"The seat · at {}", BodyName(system, _feed.seat.body));
+    const bool flying = _feed.location.flight.has_value() && _feed.now < _feed.location.flight->arrival;
+    seat.detail = flying ? std::format(L"The seat · aboard, {}", Bound(_feed, *_feed.location.flight))
+                         : std::format(L"The seat · at {}", BodyName(system, _feed.location.body));
     items.push_back(std::move(seat));
   }
 
   std::vector<std::optional<CommonLogic::Flight>> plans;
   for (const CommonLogic::ForceReading& reading : view.OwnForces())
   {
-    const auto named = std::ranges::find_if(_feed.forces, [&](const MapForce& _force) { return _force.force == reading.report.force; });
+    // The brief names the force and the command an order to it is sent to (ADR-016).
+    const CommonLogic::BriefForce* named = nullptr;
+    if (_feed.brief != nullptr)
+    {
+      const auto found = std::ranges::find_if(_feed.brief->forces,
+                                              [&](const CommonLogic::BriefForce& _force) { return _force.force == reading.report.force; });
+      named = found != _feed.brief->forces.end() ? &*found : nullptr;
+    }
     const std::optional<CommonLogic::PlaceId> command =
-      named != _feed.forces.end() ? std::optional<CommonLogic::PlaceId>{named->command} : std::nullopt;
+      named != nullptr ? std::optional<CommonLogic::PlaceId>{named->command} : std::nullopt;
     const OwnForcePlace place = PlaceOwnForce(reading, command, view.Orders(), system, _feed.now);
 
     Item item;
@@ -287,9 +287,9 @@ double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, c
     item.shape = place.presumed ? MarkShape::Hollow : MarkShape::Square;
     item.color = theme.accent;
     item.radiusPixels = markRadius;
-    item.name = named != _feed.forces.end() ? named->name : std::format(L"Force {}", reading.report.force.index);
+    item.name = named != nullptr ? Widen(named->name) : std::format(L"Force {}", reading.report.force.index);
     item.caption = place.presumed ? L"presumed" : L"";
-    std::wstring detail = std::format(L"{} · {} points · as of {}", item.name, reading.report.strengthPoints, Clock(_feed, reading.asOf));
+    std::wstring detail = std::format(L"{} · {} points · as of {}", item.name, reading.report.strengthPoints, Clock(reading.asOf));
     if (place.flight.has_value())
     {
       detail += L" · " + Bound(_feed, *place.flight);
@@ -321,9 +321,9 @@ double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, c
     item.color = CONTACT_COLOR;
     item.radiusPixels = markRadius;
     item.name = std::format(L"Contact {}", track.contact.index);
-    item.caption = TrackCaption(assessment, _feed.now, _feed.startSinceMonday);
-    std::wstring detail = std::format(L"{} · {} · its light left it {}, heard {}", item.name, item.caption,
-                                      Clock(_feed, current.report.lightLeft), Clock(_feed, current.received));
+    item.caption = TrackCaption(assessment, _feed.now, START_SINCE_MONDAY);
+    std::wstring detail = std::format(L"{} · {} · its light left it {}, heard {}", item.name, item.caption, Clock(current.report.lightLeft),
+                                      Clock(current.received));
     if (current.report.strengthHighPoints > 0)
     {
       detail += std::format(L" · strength {} to {}", current.report.strengthLowPoints, current.report.strengthHighPoints);
@@ -635,7 +635,7 @@ double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, c
   else
   {
     status =
-      std::format(L"{} · {}", Clock(_feed, _feed.now),
+      std::format(L"{} · {}", Clock(_feed.now),
                   m_framing.has_value() ? std::wstring(FRAMING_NAMES[static_cast<std::size_t>(*m_framing)]) : std::wstring(L"Free zoom"));
     if (m_camera.Followed().has_value())
     {

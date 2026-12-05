@@ -560,6 +560,58 @@ public:
     Assert::IsTrue(harness.Shows(L"Decide · Home"));
   }
 
+  // MvpPlan 3.10 (S5.1): with three panes the map stands beside the desk and its entry, and is
+  // drawn on every frame, with the desk.
+  TEST_METHOD(OnTheDesktopTheMapStandsBesideTheDesk)
+  {
+    SeatBench bench;
+    Harness harness(DESKTOP);
+    const GameApp::SeatScreensResult result = harness.Frame(bench.Feed(), bench.Orders());
+    Assert::IsTrue(harness.Class() == NeuronClient::SizeClass::ThreePanes);
+    AssertShows(harness, L"Decide · Home");
+    AssertShows(harness, L"Zoom in");
+    AssertShows(harness, L"Whole system");
+    const std::wstring drawn = harness.Drawn();
+    Assert::IsTrue(!drawn.starts_with(L"Map | ") && drawn.find(L" | Map | ") == std::wstring::npos,
+                   L"no button goes to a map already on screen");
+    Assert::IsTrue(result.redrawAfterSimSeconds.has_value());
+
+    // The desk's entry still opens beside its list, with the map beside both.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Decide · Home")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Answer now");
+    AssertShows(harness, L"Zoom in");
+  }
+
+  // MvpPlan 3.10: on a narrower screen the map is the last of a sequence, reached by a button or the
+  // 4 key, and left by "Back", the key again, or a tab.
+  TEST_METHOD(OnATabletTheMapFollowsTheDesk)
+  {
+    SeatBench bench;
+    Harness harness(TABLET);
+    GameApp::SeatScreensResult result = harness.Frame(bench.Feed(), bench.Orders());
+    Assert::IsFalse(harness.Shows(L"Zoom in"));
+    Assert::IsFalse(result.redrawAfterSimSeconds.has_value());
+
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Map")}));
+    result = harness.Frame(bench.Feed(), bench.Orders());
+    Assert::IsTrue(harness.Screens().MapShown());
+    AssertShows(harness, L"Zoom in");
+    Assert::IsFalse(harness.Shows(L"Decide · Home"));
+    Assert::IsTrue(result.redrawAfterSimSeconds.has_value());
+
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Back")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsFalse(harness.Screens().MapShown());
+    AssertShows(harness, L"Decide · Home");
+
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 4)}));
+    Assert::IsTrue(harness.Screens().MapShown());
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
+    Assert::IsFalse(harness.Screens().MapShown());
+    Assert::AreEqual(std::size_t{1}, harness.Screens().Tab());
+  }
+
   // The desk has a place for the developer page and for ending a visit, both by touch.
   TEST_METHOD(TheDeskOffersTheDeveloperPageOnlyUnderDev)
   {
