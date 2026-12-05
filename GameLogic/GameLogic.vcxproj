@@ -183,6 +183,7 @@
     <ClInclude Include="EventQueue.h" />
     <ClInclude Include="Governor.h" />
     <ClInclude Include="Operation.h" />
+    <ClInclude Include="RaidPlan.h" />
     <ClInclude Include="RulersDesk.h" />
     <ClInclude Include="ScaleLoads.h" />
     <ClInclude Include="Settlement.h" />
@@ -195,6 +196,7 @@
     <ClCompile Include="EventQueue.cpp" />
     <ClCompile Include="Governor.cpp" />
     <ClCompile Include="Operation.cpp" />
+    <ClCompile Include="RaidPlan.cpp" />
     <ClCompile Include="RulersDesk.cpp" />
     <ClCompile Include="ScaleLoads.cpp" />
     <ClCompile Include="Universe.cpp" />

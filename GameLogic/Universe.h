@@ -14,6 +14,8 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace GameLogic
@@ -145,6 +147,15 @@ public:
   {
     return m_world.SetAcceptedOdds(_region, _odds);
   }
+  bool SetAcceptedOdds(CommonLogic::ForceId _force, CommonLogic::AcceptedOdds _odds)
+  {
+    return m_world.SetAcceptedOdds(_force, _odds);
+  }
+  /// The raiders' base: a group of one body on its own orbit (section 14). Not saved yet (ADR-014).
+  CommonLogic::BodyId AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit)
+  {
+    return m_world.AddLoneBody(std::move(_name), _orbit);
+  }
   void SetGuardRule(CommonLogic::GuardRule _rule) noexcept
   {
     m_world.SetGuardRule(_rule);
@@ -176,6 +187,10 @@ public:
 
   /// A convoy that leaves every _route.intervalDays from _route.next.
   bool AddRoute(ConvoyRoute _route);
+  [[nodiscard]] std::span<const ConvoyRoute> Routes() const noexcept
+  {
+    return m_routes;
+  }
 
   /// The trader calls at _body every TRADER_CALL_INTERVAL_DAYS, counted from the start of the run.
   void AddTraderPort(CommonLogic::BodyId _body);
