@@ -3,6 +3,7 @@
 #include "AtlasPacker.h"
 #include "DrawList.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -100,6 +101,36 @@ public:
     }
     Assert::AreEqual(std::uint32_t{0}, first->x);
     Assert::AreEqual(std::uint32_t{0}, first->y);
+  }
+
+  // MvpPlan S5.4 (ADR-021): a lit sphere is one shape of the shapes pipeline, its light in the
+  // instance's spare fields and the side the light is on in its kind.
+  TEST_METHOD(ASphereCarriesItsLight)
+  {
+    NeuronClient::DrawList draw;
+    draw.FillSphere({50.0f, 60.0f}, 10.0f, {1.0f, 0.5f, 0.25f, 1.0f}, 3.0f, 0.0f, 4.0f);
+    draw.FillSphere({50.0f, 60.0f}, 10.0f, {1.0f, 0.5f, 0.25f, 1.0f}, 0.0f, 1.0f, -1.0f);
+    draw.FillSphere({50.0f, 60.0f}, 10.0f, {1.0f, 0.5f, 0.25f, 1.0f}, 0.0f, 0.0f, 0.0f);
+    Assert::AreEqual(std::size_t{3}, draw.Shapes().size());
+    Assert::AreEqual(std::size_t{1}, draw.Batches().size());
+
+    const NeuronClient::ShapeInstance& front = draw.Shapes()[0];
+    Assert::IsTrue(front.kind == NeuronClient::ShapeKind::SphereFront);
+    Assert::AreEqual(40.0f, front.x0);
+    Assert::AreEqual(70.0f, front.y1);
+    Assert::AreEqual(10.0f, front.radius);
+    Assert::AreEqual(0.6f, front.thickness, 1e-6f);
+    Assert::AreEqual(0.0f, front.padding, 1e-6f);
+
+    const NeuronClient::ShapeInstance& behind = draw.Shapes()[1];
+    Assert::IsTrue(behind.kind == NeuronClient::ShapeKind::SphereBehind);
+    Assert::AreEqual(static_cast<float>(1.0 / std::sqrt(2.0)), behind.padding, 1e-6f);
+
+    // A light of no length is straight at the viewer.
+    const NeuronClient::ShapeInstance& none = draw.Shapes()[2];
+    Assert::IsTrue(none.kind == NeuronClient::ShapeKind::SphereFront);
+    Assert::AreEqual(0.0f, none.thickness);
+    Assert::AreEqual(0.0f, none.padding);
   }
 };
 

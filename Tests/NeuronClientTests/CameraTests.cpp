@@ -2,6 +2,8 @@
 
 #include "Camera.h"
 
+#include <numbers>
+#include <initializer_list>
 #include <cmath>
 #include <cstddef>
 #include <optional>
@@ -139,6 +141,91 @@ public:
       const double middleY = (static_cast<double>(a.y) + b.y) * 0.5 - 400.0;
       Assert::IsTrue(100.0 - std::hypot(middleX, middleY) <= 0.25 + 1e-3);
     }
+  }
+
+  // MvpPlan S5.4 (ADR-021): tilted, a point is drawn by the orthographic projection, and a touch
+  // finds it again, on the plane and above it.
+  TEST_METHOD(ATiltedViewProjectsAndFindsAPointAgain)
+  {
+    NeuronClient::Camera camera;
+    const WorldPoint center = {36.0 * METERS_PER_AU, -12.0 * METERS_PER_AU};
+    camera.Frame(center, 100'000.0, {1'000.0f, 800.0f});
+    const double elevation = 35.0 * std::numbers::pi / 180.0;
+    camera.SetElevation(elevation);
+
+    // 10 km east and 20 km north on the plane: 100 px right, and 20 km × sin 35° up the screen.
+    const NeuronClient::Point drawn = camera.ToScreen({center.x + 10'000.0, center.y + 20'000.0});
+    Assert::AreEqual(600.0f, drawn.x, 1e-3f);
+    Assert::AreEqual(static_cast<float>(400.0 - 200.0 * std::sin(elevation)), drawn.y, 1e-3f);
+
+    for (const double z : {0.0, 3'000.0, -7'500.0})
+    {
+      const WorldPoint point = {center.x - 4'321.0, center.y + 12'345.0, z};
+      const WorldPoint found = camera.ToPlane(camera.ToScreen(point), z);
+      Assert::AreEqual(point.x, found.x, 0.05);
+      Assert::AreEqual(point.y, found.y, 0.05);
+      Assert::AreEqual(z, found.z, 0.0);
+    }
+  }
+
+  // Further north on the plane is further from the viewer; above the plane is nearer. Straight
+  // down, depth is how far below the middle a point is, which is nothing on the plane.
+  TEST_METHOD(DepthRunsAwayFromTheViewer)
+  {
+    NeuronClient::Camera camera;
+    camera.Frame({0.0, 0.0}, 1'000.0, {1'000.0f, 800.0f});
+    Assert::AreEqual(0.0, camera.Depth({0.0, 500.0}), 0.0);
+    Assert::IsTrue(camera.LooksStraightDown());
+
+    camera.SetElevation(35.0 * std::numbers::pi / 180.0);
+    Assert::IsFalse(camera.LooksStraightDown());
+    Assert::IsTrue(camera.Depth({0.0, 500.0}) > 0.0);
+    Assert::IsTrue(camera.Depth({0.0, -500.0}) < 0.0);
+    Assert::IsTrue(camera.Depth({0.0, 0.0, 100.0}) < 0.0);
+    Assert::AreEqual(0.0, camera.Depth({250.0, 0.0}), 1e-12);
+
+    // A light straight overhead is seen coming down and towards the viewer.
+    const NeuronClient::ViewVector overhead = camera.ToView(0.0, 0.0, 1.0);
+    Assert::AreEqual(std::cos(35.0 * std::numbers::pi / 180.0), overhead.up, 1e-12);
+    Assert::AreEqual(std::sin(35.0 * std::numbers::pi / 180.0), overhead.toward, 1e-12);
+
+    camera.SetElevation(-1.0);
+    Assert::IsTrue(camera.ElevationRadians() > 0.0);
+    camera.SetElevation(4.0);
+    Assert::IsTrue(camera.LooksStraightDown());
+  }
+
+  // Tilted, a circle in the plane is drawn as the ellipse it projects to, as wide as the circle and
+  // as tall as the sine of the tilt makes it; and an orbit 36 AU out seen 100 km wide is still a
+  // short run of the right pixels.
+  TEST_METHOD(ATiltedCircleIsItsEllipse)
+  {
+    const double elevation = 35.0 * std::numbers::pi / 180.0;
+    NeuronClient::Camera camera;
+    camera.Frame({0.0, 0.0}, 1'000.0, {1'000.0f, 800.0f});
+    camera.SetElevation(elevation);
+    const std::vector<NeuronClient::Point> points = camera.CirclePolyline({0.0, 0.0}, 200.0, 0.0f, 0.25f);
+    Assert::IsTrue(points.size() > 8);
+    for (const NeuronClient::Point& point : points)
+    {
+      const double across = (static_cast<double>(point.x) - 500.0) / 200.0;
+      const double along = (400.0 - static_cast<double>(point.y)) / (200.0 * std::sin(elevation));
+      Assert::AreEqual(1.0, across * across + along * along, 1e-4);
+    }
+
+    const double radius = 36.0 * METERS_PER_AU;
+    camera.Frame({0.0, radius}, 100'000.0, {1'000.0f, 800.0f});
+    const std::vector<NeuronClient::Point> arc = camera.CirclePolyline({0.0, 0.0}, radius, 2.0f, 0.25f);
+    Assert::IsTrue(arc.size() >= 3);
+    bool coversLeft = false;
+    bool coversRight = false;
+    for (const NeuronClient::Point& point : arc)
+    {
+      Assert::AreEqual(400.0f, point.y, 0.25f);
+      coversLeft = coversLeft || point.x < 0.0f;
+      coversRight = coversRight || point.x > 1'000.0f;
+    }
+    Assert::IsTrue(coversLeft && coversRight);
   }
 };
 

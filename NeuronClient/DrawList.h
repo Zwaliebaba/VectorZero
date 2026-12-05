@@ -17,8 +17,10 @@ namespace NeuronClient
 /// What the shapes pixel shader measures its signed distance to.
 enum class ShapeKind : std::uint32_t
 {
-  Box = 0,     // a rectangle with rounded corners; a circle is a box whose corner radius is half its size
-  Segment = 1, // a line between two points with round ends
+  Box = 0,          // a rectangle with rounded corners; a circle is a box whose corner radius is half its size
+  Segment = 1,      // a line between two points with round ends
+  SphereFront = 2,  // a lit sphere, its light on the viewer's side of it
+  SphereBehind = 3, // a lit sphere, its light beyond it
 };
 
 /// One shape as the shapes pipeline reads it (Shader/ShapeVS.hlsl). Its layout is the shader's.
@@ -28,10 +30,11 @@ struct ShapeInstance
   float y0 = 0.0f;
   float x1 = 0.0f; // Box: the bottom right corner. Segment: the other end.
   float y1 = 0.0f;
-  float radius = 0.0f;    // Box: the corner radius. Segment: half the line's width.
-  float thickness = 0.0f; // zero for a filled shape; otherwise the width of its outline, drawn inside the edge
+  float radius = 0.0f;    // Box: the corner radius. Segment: half the line's width. Sphere: its radius.
+  float thickness = 0.0f; // zero for a filled shape; otherwise the width of its outline. Sphere: the light's rightward part.
   ShapeKind kind = ShapeKind::Box;
-  float padding = 0.0f;
+  float padding = 0.0f; // Sphere: the light's upward part; its part towards the viewer follows, its sign from the kind
+
   std::array<float, 4> color = {}; // premultiplied
 };
 static_assert(sizeof(ShapeInstance) == 48, "ShapeInstance is read by ShapeVS.hlsl as a 48-byte record");
@@ -87,6 +90,10 @@ public:
   void StrokeRect(const Rect& _rect, Color _color, float _thicknessPixels, float _cornerRadiusPixels = 0.0f);
   void FillCircle(Point _center, float _radiusPixels, Color _color);
   void StrokeCircle(Point _center, float _radiusPixels, float _thicknessPixels, Color _color);
+  /// A sphere of _radiusPixels about _center, shaded by a light from the unit direction _light as
+  /// the viewer sees it (right, up, towards the viewer), with a little light everywhere so that its
+  /// dark side still shows. A light straight at the viewer gives a full disc darkening at its rim.
+  void FillSphere(Point _center, float _radiusPixels, Color _color, float _lightRight, float _lightUp, float _lightToward);
   void Line(Point _from, Point _to, float _widthPixels, Color _color);
   void Text(std::wstring_view _text, const TextStyle& _style, const Rect& _bounds, Color _color);
 

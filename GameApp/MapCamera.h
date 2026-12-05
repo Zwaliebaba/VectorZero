@@ -12,7 +12,8 @@ namespace GameApp
 {
 
 /// The view of the map, for free zoom (MvpPlan S5.2): its centre and its width across the map, in
-/// metres, between MAP_NARROWEST_VIEW_METERS and MAP_WIDEST_VIEW_METERS.
+/// metres, between MAP_NARROWEST_VIEW_METERS and MAP_WIDEST_VIEW_METERS, and whether it is tilted
+/// (S5.4). A zoom or a pan works on the point of the plane under the finger, tilted or flat.
 ///
 /// The centre is held in double as an offset from what the view is fixed to, and turned into a
 /// position in Arden's frame only when a frame is drawn, by NeuronClient::Camera, which subtracts
@@ -38,8 +39,15 @@ public:
   void Wheel(float _notches, NeuronClient::Point _pivot, NeuronClient::Size _viewport, const CommonLogic::StarSystem& _system,
              double _timeSeconds);
 
-  /// Moves the view so that the map follows a finger that moved by _deltaPixels.
+  /// Moves the view so that the point of the plane under a finger that moved by _deltaPixels follows
+  /// it.
   void Pan(NeuronClient::Point _deltaPixels, NeuronClient::Size _viewport, const CommonLogic::StarSystem& _system, double _timeSeconds);
+
+  /// Puts the middle of the view on _center, a point of the plane, keeping the width.
+  void CenterOn(CommonLogic::Vec2 _center, const CommonLogic::StarSystem& _system, double _timeSeconds)
+  {
+    MoveCenter(_center, _system, _timeSeconds);
+  }
 
   /// Fixes the view to whatever its width and position call for at _timeSeconds. The screen calls
   /// it once a frame, so that a view that drifts nearer another group starts following that one.
@@ -52,6 +60,20 @@ public:
   {
     return m_widthMeters;
   }
+
+  /// Whether the view looks straight down at the plane (Flat), or at it tilted from
+  /// MAP_TILT_ELEVATION_DEGREES (D59, ADR-021). It opens tilted. Changing it keeps the centre and the
+  /// width, so the point in the middle of the view stays there.
+  void SetFlat(bool _flat) noexcept
+  {
+    m_flat = _flat;
+  }
+  [[nodiscard]] bool Flat() const noexcept
+  {
+    return m_flat;
+  }
+  /// How far above the plane the view looks from: half pi when flat.
+  [[nodiscard]] double ElevationRadians() const noexcept;
 
   /// The group the view moves with, or nothing when it is fixed to Arden.
   [[nodiscard]] std::optional<CommonLogic::GroupId> Followed() const noexcept
@@ -70,6 +92,7 @@ private:
   std::optional<CommonLogic::GroupId> m_followed;
   CommonLogic::Vec2 m_offsetMeters; // the centre, from Arden or from the followed group's centre
   double m_widthMeters = 1.0e12;
+  bool m_flat = false;
 };
 
 /// _widthMeters held to the limits of free zoom.

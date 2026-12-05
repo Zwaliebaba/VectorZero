@@ -21,10 +21,28 @@ void Camera::Frame(WorldPoint _center, double _widthUnits, Size _viewportPixels)
   m_pixelsPerUnit = _widthUnits > 0.0 ? static_cast<double>(_viewportPixels.width) / _widthUnits : 1.0;
 }
 
+void Camera::SetElevation(double _radians) noexcept
+{
+  constexpr double LEAST_RADIANS = std::numbers::pi / 1'800.0;
+  const double radians = std::isfinite(_radians) ? std::clamp(_radians, LEAST_RADIANS, std::numbers::pi / 2.0) : std::numbers::pi / 2.0;
+  m_elevationRadians = radians;
+  if (radians == std::numbers::pi / 2.0)
+  {
+    // Exactly, so that a view straight down is today's map to the last bit.
+    m_sinElevation = 1.0;
+    m_cosElevation = 0.0;
+    return;
+  }
+  m_sinElevation = std::sin(radians);
+  m_cosElevation = std::cos(radians);
+}
+
 Camera::PixelPoint Camera::ToPixelPoint(WorldPoint _world) const noexcept
 {
-  return {(_world.x - m_center.x) * m_pixelsPerUnit + static_cast<double>(m_viewport.width) * 0.5,
-          (m_center.y - _world.y) * m_pixelsPerUnit + static_cast<double>(m_viewport.height) * 0.5};
+  const double right = _world.x - m_center.x;
+  const double up = (_world.y - m_center.y) * m_sinElevation + (_world.z - m_center.z) * m_cosElevation;
+  return {right * m_pixelsPerUnit + static_cast<double>(m_viewport.width) * 0.5,
+          static_cast<double>(m_viewport.height) * 0.5 - up * m_pixelsPerUnit};
 }
 
 Point Camera::ToScreen(WorldPoint _world) const noexcept
@@ -33,10 +51,21 @@ Point Camera::ToScreen(WorldPoint _world) const noexcept
   return {static_cast<float>(pixel.x), static_cast<float>(pixel.y)};
 }
 
-WorldPoint Camera::ToWorld(Point _screen) const noexcept
+WorldPoint Camera::ToPlane(Point _screen, double _z) const noexcept
 {
-  return {m_center.x + (static_cast<double>(_screen.x) - static_cast<double>(m_viewport.width) * 0.5) / m_pixelsPerUnit,
-          m_center.y - (static_cast<double>(_screen.y) - static_cast<double>(m_viewport.height) * 0.5) / m_pixelsPerUnit};
+  const double right = (static_cast<double>(_screen.x) - static_cast<double>(m_viewport.width) * 0.5) / m_pixelsPerUnit;
+  const double up = (static_cast<double>(m_viewport.height) * 0.5 - static_cast<double>(_screen.y)) / m_pixelsPerUnit;
+  return {m_center.x + right, m_center.y + (up - (_z - m_center.z) * m_cosElevation) / m_sinElevation, _z};
+}
+
+double Camera::Depth(WorldPoint _world) const noexcept
+{
+  return (_world.y - m_center.y) * m_cosElevation - (_world.z - m_center.z) * m_sinElevation;
+}
+
+ViewVector Camera::ToView(double _dx, double _dy, double _dz) const noexcept
+{
+  return {_dx, _dy * m_sinElevation + _dz * m_cosElevation, _dz * m_sinElevation - _dy * m_cosElevation};
 }
 
 namespace
@@ -106,13 +135,16 @@ std::vector<Point> Camera::CirclePolyline(WorldPoint _center, double _radiusUnit
   {
     return points;
   }
-  const PixelPoint center = ToPixelPoint(_center);
-  const double middleX = static_cast<double>(m_viewport.width) * 0.5;
-  const double middleY = static_cast<double>(m_viewport.height) * 0.5;
-  const double reach = std::hypot(middleX, middleY) + static_cast<double>(_marginPixels);
-  const double toMiddleX = middleX - center.x;
-  const double toMiddleY = middleY - center.y;
-  const double apart = std::hypot(toMiddleX, toMiddleY);
+  // The work is done in the circle's own plane, in pixels before the tilt, about the point of that
+  // plane drawn at the middle of the view. There the view is a rectangle as wide as the viewport and
+  // taller by the tilt, and the circle is a circle.
+  const double halfWidth = static_cast<double>(m_viewport.width) * 0.5;
+  const double halfHeight = static_cast<double>(m_viewport.height) * 0.5;
+  const double margin = static_cast<double>(_marginPixels);
+  const double reach = std::hypot(halfWidth + margin, (halfHeight + margin) / m_sinElevation);
+  const double centerAcross = (_center.x - m_center.x) * m_pixelsPerUnit;
+  const double centerAlong = ((_center.y - m_center.y) + (_center.z - m_center.z) * m_cosElevation / m_sinElevation) * m_pixelsPerUnit;
+  const double apart = std::hypot(centerAcross, centerAlong);
 
   // Seen only if the circle passes within reach of the middle of the view.
   if (std::abs(apart - radius) > reach)
@@ -122,9 +154,10 @@ std::vector<Point> Camera::CirclePolyline(WorldPoint _center, double _radiusUnit
 
   // Every point that can be seen lies within twice the reach of the point of the circle nearest the
   // middle of the view, and so within this angle of it either way.
-  const double nearest = apart > 0.0 ? std::atan2(toMiddleY, toMiddleX) : 0.0;
+  const double nearest = apart > 0.0 ? std::atan2(-centerAlong, -centerAcross) : 0.0;
   const double halfSpan = reach >= radius ? std::numbers::pi : 2.0 * std::asin(reach / radius);
-  // A chord over this angle strays from the arc by the tolerance at its middle.
+  // A chord over this angle strays from the arc by the tolerance at its middle; the tilt only
+  // shortens what it strays by.
   const double tolerance = std::max(static_cast<double>(_tolerancePixels), 1e-3);
   const double step = tolerance >= radius ? std::numbers::pi / 2.0 : 2.0 * std::acos(1.0 - tolerance / radius);
   const int segments = std::clamp(static_cast<int>(std::ceil(2.0 * halfSpan / step)), 2, MOST_CIRCLE_POINTS - 1);
@@ -133,7 +166,9 @@ std::vector<Point> Camera::CirclePolyline(WorldPoint _center, double _radiusUnit
   for (int index = 0; index <= segments; ++index)
   {
     const double angle = nearest - halfSpan + 2.0 * halfSpan * static_cast<double>(index) / static_cast<double>(segments);
-    points.push_back({static_cast<float>(center.x + radius * std::cos(angle)), static_cast<float>(center.y + radius * std::sin(angle))});
+    const double across = centerAcross + radius * std::cos(angle);
+    const double along = centerAlong + radius * std::sin(angle);
+    points.push_back({static_cast<float>(halfWidth + across), static_cast<float>(halfHeight - along * m_sinElevation)});
   }
   return points;
 }
