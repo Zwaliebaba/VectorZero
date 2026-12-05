@@ -1,6 +1,9 @@
 #include "pch.h"
 
+#include "Arden.h"
+#include "Briefing.h"
 #include "Catalogue.h"
+#include "Desk.h"
 #include "Drill.h"
 #include "HostedRun.h"
 #include "Ids.h"
@@ -36,7 +39,7 @@ namespace
 [[nodiscard]] HostedRun DrillRun()
 {
   HostedRun run;
-  if (!run.Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, HostedRun::Raids::OneRaid))
+  if (!run.Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, HostedRun::Raids::Drill))
   {
     throw std::logic_error("The drill's run could not be built.");
   }
@@ -97,6 +100,24 @@ template <typename T> [[nodiscard]] const T& Held(const std::optional<T>& _value
     throw std::logic_error("Expected a value.");
   }
   return *_value;
+}
+
+/// The Briefing of _run's seat at _run's own time, read as the client reads it.
+[[nodiscard]] CommonLogic::Briefing BriefingOf(const HostedRun& _run, const CommonLogic::StarSystem& _arden)
+{
+  std::vector<CommonLogic::DeskRegion> regions;
+  for (const CommonLogic::BriefRegion& region : _run.Brief().regions)
+  {
+    regions.push_back({region.region, region.governor});
+  }
+  const std::vector<CommonLogic::InMotion> inMotion = CommonLogic::OperationsInMotion(_run.View());
+  CommonLogic::DeskInputs inputs;
+  inputs.now = _run.Now();
+  inputs.seat = _run.SeatNow();
+  inputs.delayScaleHundredths = _run.DelayScaleHundredths();
+  inputs.regions = regions;
+  inputs.inMotion = inMotion;
+  return CommonLogic::ReadBriefing(_run.View(), _arden, inputs);
 }
 
 /// "Mon 07:18", as the drill's clock shows it.
@@ -229,6 +250,26 @@ public:
     const SimTime drillRunNow = run.Now();
     real.CatchUp(realStart + SimDuration::Hours(6));
     Assert::IsTrue(drill.Now() == drillNow && run.Now() == drillRunNow, L"the real run's catch-up does not move the drill");
+  }
+
+  // The owner's decision of 5 December 2026 (ADR-023): the drill's run has no convoys, so when the
+  // drill stops on the raid card, the raid of Home is the first card of the Briefing.
+  TEST_METHOD(TheRaidCardLeadsTheBriefingWhenTheDrillStopsOnIt)
+  {
+    HostedRun run = DrillRun();
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const CommonLogic::PlaceId home = run.Brief().regions.front().region;
+    Assert::IsTrue(BriefingOf(run, arden).cards.empty(), L"at the drill's start, nothing has reached the seat");
+
+    const CommonLogic::DrillWorld world = WorldOf(run);
+    Drill drill(home, run.Now());
+    Assert::IsTrue(drill.Update(Next(), world) && drill.Update(Next(), world));
+    Assert::IsTrue(StepOf(drill) == DrillStep::RaidCard);
+    const CommonLogic::Briefing briefing = BriefingOf(run, arden);
+    Assert::IsFalse(briefing.cards.empty());
+    const CommonLogic::BriefingCard& first = briefing.cards.front();
+    Assert::IsTrue(first.kind == CommonLogic::CardKind::Raid && first.region == home);
+    Assert::IsTrue(first.group == CommonLogic::BriefingGroup::NeedsYou || first.group == CommonLogic::BriefingGroup::YoursToChange);
   }
 
   // A step whose event does not come in time is passed over, and the drill goes on (Interface.md 11.2).

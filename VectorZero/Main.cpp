@@ -76,7 +76,7 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   host.beginDrill = [drillRun](GameApp::RunHost& _drill)
   {
     auto fresh = std::make_unique<GameLogic::HostedRun>();
-    if (!fresh->Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, GameLogic::HostedRun::Raids::OneRaid))
+    if (!fresh->Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, GameLogic::HostedRun::Raids::Drill))
     {
       return false;
     }
