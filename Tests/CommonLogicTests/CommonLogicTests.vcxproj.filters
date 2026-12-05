@@ -7,6 +7,9 @@
     <Filter Include="Conflict">
       <UniqueIdentifier>{716289BE-B754-5056-B638-82373B71D5FE}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Desk">
+      <UniqueIdentifier>{62B4E39E-593D-557B-9E3E-F535C114F3AD}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Flight">
       <UniqueIdentifier>{98FC6825-9CEB-55C3-8611-BD059EE9E49B}</UniqueIdentifier>
     </Filter>
@@ -35,11 +38,17 @@
     <ClCompile Include="ArdenTests.cpp">
       <Filter>Space</Filter>
     </ClCompile>
+    <ClCompile Include="DeskTests.cpp">
+      <Filter>Desk</Filter>
+    </ClCompile>
     <ClCompile Include="FightTests.cpp">
       <Filter>Conflict</Filter>
     </ClCompile>
     <ClCompile Include="FlightTests.cpp">
       <Filter>Flight</Filter>
+    </ClCompile>
+    <ClCompile Include="LedgerTests.cpp">
+      <Filter>Desk</Filter>
     </ClCompile>
     <ClCompile Include="LightDelayTests.cpp">
       <Filter>Light</Filter>

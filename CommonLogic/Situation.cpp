@@ -4,6 +4,9 @@
 
 #include "SaveArchive.h"
 
+#include <cstdint>
+#include <optional>
+
 namespace CommonLogic
 {
 
@@ -40,6 +43,19 @@ void Situation::Serialize(NeuronCore::SaveArchive& _archive)
   }
   _archive.Value(about.subject);
   SerializeOptional(_archive, contact, [&](ForceId& _contact) { _archive.Value(_contact.index); });
+  SerializeOptional(_archive, observation,
+                    [&](Observation& _seen)
+                    {
+                      _seen.lightLeft.Serialize(_archive);
+                      _archive.Value(_seen.positionMeters.x);
+                      _archive.Value(_seen.positionMeters.y);
+                      _archive.Value(_seen.brightness);
+                      if (static_cast<std::uint8_t>(_seen.brightness) > static_cast<std::uint8_t>(Brightness::HardBurn))
+                      {
+                        _archive.Fail();
+                      }
+                      _archive.Value(_seen.braking);
+                    });
   opened.Serialize(_archive);
   SerializeOptional(_archive, actBy, [&](SimTime& _time) { _time.Serialize(_archive); });
   SerializeOptional(_archive, applied,

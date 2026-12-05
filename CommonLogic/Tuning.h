@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 
 namespace CommonLogic
@@ -156,12 +157,51 @@ inline constexpr std::int64_t STAND_OFF_DAYS = 1;
 inline constexpr std::int64_t TRADER_CALL_INTERVAL_DAYS = 3;
 inline constexpr std::int64_t TRADER_MATERIALS_PER_PROPELLANT = 4;
 
+// ── The desk (MvpPlan 3.5, 3.11) ────────────────────────────────────────────────────────────────
+
+/// A waking gap: a situation whose window, from when it opened to its act-by, is shorter than this
+/// is doctrine's from the start, and the desk does not offer it as a decision (D41).
+inline constexpr std::int64_t SHORT_WINDOW_HOURS = 6;
+
 // ── Summaries (S4.10) ───────────────────────────────────────────────────────────────────────────
 
 /// A region whose news takes longer than this to reach a seat sends that seat a summary once a
 /// day, at the hour the run started (07:00), instead of each change as it comes (D51).
 inline constexpr std::int64_t SUMMARY_DELAY_SECONDS = 3'600;
 inline constexpr std::int64_t SUMMARY_INTERVAL_HOURS = 24;
+
+// ── Operations (D40, section 12, S4.6) ──────────────────────────────────────────────────────────
+
+/// The three thrusts an operation may fly at: the columns of section 12's tables, and the three
+/// buttons of the order composer (MvpPlan 3.10).
+inline constexpr std::array<std::int32_t, 3> OPERATION_THRUSTS_MILLI_G = {1'000, 300, 100};
+
+/// A scout passes its target without braking, and is back where it left this many times the time
+/// it took to reach the target: out, braking, and back, as a shadow is (section 13).
+inline constexpr std::int64_t SCOUT_AWAY_FACTOR = 4;
+
+/// Found: what an outpost costs from its region's materials, how long it takes to build once the
+/// founding ship is there, and what it adds to its region's propellant each day (section 12).
+inline constexpr std::int64_t FOUND_COST_MATERIALS = 40;
+inline constexpr std::int64_t FOUND_BUILD_DAYS = 2;
+inline constexpr std::int64_t FOUNDED_OUTPOST_PROPELLANT_PER_DAY = 2;
+
+// ── Plain orders (section 12, S4.6) ─────────────────────────────────────────────────────────────
+
+/// A yard builds one point of strength at a time, at this price and in this time.
+inline constexpr std::int32_t BUILD_STRENGTH_POINTS = 1;
+inline constexpr std::int64_t BUILD_STRENGTH_COST_MATERIALS = 20;
+inline constexpr std::int64_t BUILD_STRENGTH_DAYS = 3;
+
+/// A sensor built at a settlement, at this price and in this time; it has Pale Harbor's reach.
+inline constexpr std::int64_t BUILD_SENSOR_COST_MATERIALS = 30;
+inline constexpr std::int64_t BUILD_SENSOR_DAYS = 2;
+
+/// The Home array pointed at a region sees this many times as far, for contacts within this angle
+/// of the line from the array to the region's group, for this long.
+inline constexpr std::int64_t POINTED_ARRAY_REACH_FACTOR = 2;
+inline constexpr double POINTED_ARRAY_HALF_ANGLE_DEGREES = 30.0;
+inline constexpr std::int64_t POINTED_ARRAY_HOURS = 24;
 
 // ── Visits (MvpPlan 3.8, section 15) ──────────────────────────────────────────────────────────
 

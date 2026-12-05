@@ -3,6 +3,7 @@
 #include "Convoy.h"
 #include "EventQueue.h"
 #include "Governor.h"
+#include "Operation.h"
 #include "Pool.h"
 #include "Random.h"
 #include "SaveArchive.h"
@@ -70,6 +71,11 @@ public:
   [[nodiscard]] std::int64_t PoolRatePerDayTenths(std::uint32_t _pool) const;
   [[nodiscard]] CommonLogic::Resource PoolResource(std::uint32_t _pool) const;
   [[nodiscard]] std::int64_t PoolReserveTenths(std::uint32_t _pool) const;
+
+  /// Whether _pool holds _priceTenths above its reserve. A founding and a build are paid only from
+  /// that (the owner's answer of 5 December 2026). A buy-off and the trader's price are emergency
+  /// payments, which is what a reserve is for, and may spend it.
+  [[nodiscard]] bool CanPayAboveReserve(std::uint32_t _pool, std::int64_t _priceTenths) const;
 
   /// The supply alarm: the pool is falling and would last fewer than SUPPLY_ALARM_DAYS.
   [[nodiscard]] bool IsPoolLow(std::uint32_t _pool) const;
@@ -201,16 +207,38 @@ public:
 
   // ── Orders (MvpPlan 3.5) ────────────────────────────────────────────────────────────────────────
 
-  /// The four moments _request would have if _seat sent it now, from what the seat knows.
-  [[nodiscard]] std::optional<CommonLogic::OrderMoments> Draft(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request) const
+  /// The four moments _request would have if _seat sent it now, from what the seat knows. Nothing
+  /// for an operation that cannot be previewed.
+  [[nodiscard]] std::optional<CommonLogic::OrderMoments> Draft(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request) const;
+
+  /// Sends _request from _seat now. Its id, or nothing when it cannot be drafted. An operation is
+  /// recorded with the marks its preview expects.
+  std::optional<std::uint64_t> Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request);
+
+  // ── Operations and plain orders (D40, section 12, S4.6) ────────────────────────────────────────
+
+  /// What _seat would be shown of _request, an operation, if it sent it now (MvpPlan 3.10).
+  [[nodiscard]] std::optional<CommonLogic::OperationPreview> PreviewOperation(CommonLogic::SeatId _seat,
+                                                                              const CommonLogic::OrderRequest& _request) const
   {
-    return m_world.Draft(_seat, _request, m_now, m_delayScaleHundredths);
+    return Operation::Preview(*this, _seat, _request);
   }
 
-  /// Sends _request from _seat now. Its id, or nothing when it cannot be drafted.
-  std::optional<std::uint64_t> Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request)
+  /// Every operation taken in hand, ended ones included, in the order they were.
+  [[nodiscard]] std::span<const Operation> Operations() const noexcept
   {
-    return m_world.Submit(_seat, _request, m_now, m_delayScaleHundredths, m_queue);
+    return m_operations;
+  }
+
+  /// The store of _resource that _empire keeps nearest _body: its region's at that body, or else
+  /// that of the first of its regions in the same group. What an operation leaving _body pays from.
+  [[nodiscard]] std::optional<std::uint32_t> StoreNear(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body,
+                                                       CommonLogic::Resource _resource) const;
+
+  /// A yard can build a point of strength (section 12).
+  void SetYard(SettlementId _settlement, bool _yard)
+  {
+    m_world.SetYard(_settlement, _yard);
   }
 
   /// The truth, for GameLogic and its tests: the regions' commanders read their own views from it.
@@ -232,6 +260,7 @@ public:
 
 private:
   friend class Governor;
+  friend class Operation;
 
   struct PoolState
   {
@@ -271,8 +300,14 @@ private:
   void FireConvoyArrives(std::uint32_t _convoy, CommonLogic::SimTime _arrival);
   void FireRouteDue(std::uint32_t _route);
 
-  /// Convoys held at _body by its standing to leave now.
+  /// Convoys held at _body by its standing to leave now, unless an order holds them.
   void ReleaseHeld(CommonLogic::BodyId _body);
+
+  /// The escorts waiting for _convoy leave with it, or fail when it did not leave.
+  void ConvoyLeaves(std::uint32_t _convoy, bool _left);
+
+  /// _engaged met an enemy: each operation whose force is among them hears of it.
+  void Engagements(std::span<const CommonLogic::ForceId> _engaged);
 
   /// Adds _amountTenths to _pool now, or takes it when negative, and predicts the pool again.
   void Deliver(std::uint32_t _pool, std::int64_t _amountTenths);
@@ -315,6 +350,7 @@ private:
   std::vector<Convoy> m_convoys;
   std::vector<ConvoyRoute> m_routes;
   std::vector<CommonLogic::BodyId> m_traderPorts;
+  std::vector<Operation> m_operations; // every one taken in hand; an operation's index is its events' subject
   std::uint64_t m_eventsFired = 0;
 };
 

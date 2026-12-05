@@ -415,6 +415,27 @@ public:
     Assert::AreEqual(2, GovernorOf(universe, desk.pale).BuyOffs());
   }
 
+  // A buy-off is an emergency payment, which is what a reserve is for, and may spend it (the owner's
+  // answer of 5 December 2026): the Pale holds 30 materials with a reserve of 15, and pays 20.
+  TEST_METHOD(BuyThemOffMaySpendTheReserve)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    CommonLogic::Doctrine doctrine = Standing(Response::BuyThemOff);
+    doctrine.Stand(Response::Stay);
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, doctrine));
+    Assert::AreEqual(std::int64_t{300}, universe.PoolAmountTenths(desk.paleMaterials));
+    Assert::AreEqual(std::int64_t{150}, universe.PoolReserveTenths(desk.paleMaterials));
+
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
+    const Situation assault = AppliedBy(universe, desk.pale, About(SituationKind::SettlementUnderAssault, FARPOINT),
+                                        ArrivalOf(universe, raider) + SimDuration::Hours(2));
+    Assert::IsTrue(assault.applied == Response::BuyThemOff);
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Seconds(10)));
+    Assert::AreEqual(std::int64_t{100}, universe.PoolAmountTenths(desk.paleMaterials));
+    Assert::IsFalse(universe.Truth().SettlementAt(desk.farpoint).siegeSince.has_value());
+  }
+
   // Buy them off is for raiders, and needs the price in the store: with 20 materials short of it the
   // default applies.
   TEST_METHOD(BuyThemOffWithoutThePriceGivesWayToHold)

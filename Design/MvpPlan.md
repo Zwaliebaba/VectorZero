@@ -143,21 +143,21 @@ The player's own ships are beliefs too. Each is shown at its last reported posit
 
 The desk ends with one line: "nothing known needs you before 19:40", the earliest moment of the first two groups.
 
-**The ledger** is how a distant report is read: rows of "there" and "here", each marked *known* or *not yet heard*, then what an order sent now would still reach ("still in reach: lands 12:05, 14 h 29 min before it can fall") and what it would not ("too late"). An order's path has four named moments: *lands*, *acknowledged*, *done*, *result known*.
+**The ledger** is how a distant report is read: rows of "there" and "here", each marked *known* or *not yet heard*, then what an order sent now would still reach ("still in reach: lands 12:05, 14 h 28 min before it can fall") and what it would not ("too late"). An order's path has four named moments: *lands*, *acknowledged*, *done*, *result known*.
 
-The Farpoint example, used in the tests and at both gates. The seat is at Halla, five light-hours from the Pale, and it is Tuesday 07:02.
+The Farpoint example, used in the tests and at both gates. The seat is at Halla, five light-hours from the Pale, and it is Tuesday 07:05. Times are to the minute and rounded down, as the game draws them.
 
 | There | Here | | |
 |---|---|---|---|
 | Tue 02:00 | 07:00 | Contacts at 20,000 km, drives off | known |
 | Tue 02:00 | 07:00 | Doctrine answered: stand to | known |
-| from 02:34 | from 07:34 | They can have arrived | not yet heard |
-| from 03:34 | from 08:34 | Doctrine answers the assault | not yet heard |
-| Tue 12:05 | sent 07:05 | An order sent now lands | still in reach: 14 h 29 min before Farpoint can fall |
+| from 02:33 | from 07:33 | They can have arrived | not yet heard |
+| from 03:33 | from 08:33 | Doctrine answers the assault | not yet heard |
+| Tue 12:05 | sent 07:05 | An order sent now lands | still in reach: 14 h 28 min before Farpoint can fall |
 | | 17:05 | Earliest its result can be known | |
-| Wed 02:34 | Wed 07:34 | Earliest Farpoint can fall, and be heard to have fallen | |
+| Wed 02:33 | Wed 07:33 | Earliest Farpoint can fall, and be heard to have fallen | |
 
-For the first answers an order would have had to leave Halla on Monday at 21:00, five hours before anything was seen: too late. The order that matters is still in reach: the Pale Guard, 3.1 hours from Farpoint.
+For the first answers an order would have had to leave Halla on Monday at 20:59, five hours before anything was seen: too late. The order that matters is still in reach: the Pale Guard, 3.1 hours from Farpoint.
 
 ### 3.6 Events and reproducibility
 
@@ -453,7 +453,7 @@ Vesper sends a convoy of 30 propellant every Tuesday. Each region has one freigh
 - **Reinforce:** move a force to a settlement, to stay or to return.
 - **Strike:** go to a place and besiege it.
 - **Scout:** pass a place without braking and look.
-- **Found:** an outpost at Ashfall. 40 materials from Vesper's pool, a founding ship from Vesper Works, and two days of building after it arrives. It adds 2 propellant a day to Vesper and has an outpost's clock and no guard.
+- **Found:** an outpost at Ashfall. 40 materials from Vesper's pool above its reserve, a founding ship from Vesper Works, and two days of building after it arrives. It adds 2 propellant a day to Vesper and has an outpost's clock and no guard.
 - **Escort:** leave with a convoy, on its profile.
 - **Move the seat** aboard the court ship.
 
@@ -465,6 +465,15 @@ And these plain orders:
 - Point the Home array at one region for a day, which doubles its reach in that direction.
 - Ask a governor for detail.
 - Answer an offer.
+
+**Payments keep the reserve** (the owner's answer of 5 December 2026). A founding and a build, of a point of strength or a sensor, are paid only from what the region's store holds above its reserve. An order the store cannot pay that way lapses, and the region reports that it lapsed, as it does for any payment that cannot be made. Two payments are exempt and may spend the reserve: buying raiders off and buying from the trader. They are emergency payments, which is what a reserve is for. Vesper makes no materials and holds 40 with a reserve of 20, so the founding at Ashfall cannot be paid at the start: it waits until materials are shipped in, for example a load of 30 by Home's spare freighter. The owner chose that.
+
+**How operations are carried out** (ADR-012). The engine read section 12 as follows, and the owner confirmed each reading as decided on 5 December 2026:
+- An operation is taken in hand when it lands, and lapses if it cannot be done there.
+- A scout passes its target without braking, and is back four times the time it took to pass.
+- A founding ship is met only where it arrives: a hostile force docked at the site takes it as it arrives or as the building ends.
+- An escort waits at its convoy's port and leaves with it.
+- A returning operation pays both legs at departure, each at the outbound price.
 
 ---
 
@@ -540,7 +549,7 @@ A settlement that is captured, scuttled or sacked, or a home that is plundered, 
 - **Shadow** comes from the guard of the threatened settlement; with no guard there, the default applies. It meets the contact when a 1 g flight from the settlement first reaches where the contact truly is, and sends what it sees from there at the speed of light. It is away four times its outbound flight: out, braking, and back. With no meeting inside a day it turns back.
 - **Cover the approach** applies only when the guard accepts the odds against the contact as the region's view shows it; otherwise the default applies. A covering guard is not dug in, and one that refuses battle withdraws rather than going inside. The cover is spent at the first meeting: after it, the guard is dug in again.
 - **Evacuate and scuttle** is carried out six hours before the clock runs out, or at once if that has passed. The garrison leaves for the region's nearest other settlement, what a sack would take is destroyed, output stops as after a sack, and the last transmission is sent. The raiders go home with nothing.
-- **Buy them off** is paid from the region's materials and needs them to hold the price.
+- **Buy them off** is paid from the region's materials and needs them to hold the price. It may spend the reserve, as the trader's price may: both are emergency payments, which is what a reserve is for (the owner's answer of 5 December 2026; section 12).
 - **The reserve** is every force of the region docked at its governor's settlement and not inside the walls. Relief sends all of it, and the relieving force stays at the settlement. "If the odds on arrival are accepted" counts the enemy as the region's view shows it, by the rule of accepted odds.
 - **Convoy threatened** is the destination region's situation. It is raised only before the convoy enters the approach, for a track inbound to its destination by situation 1's rule. **Stand off** adds one day to the arrival. **Turn back** flies the convoy home in as long as it has flown, and its cargo goes back into the origin's store.
 - **Ration** halves every share of the region's settlements, what they make and what they use, and the region's own responses fly at low burn.
@@ -614,6 +623,8 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-009 | The three tiers of knowledge and their check; the measured cost of sensing | S3.3, S3.8 |
 | ADR-010 | The conflict engine: settlements, arrivals, fights, sieges and the response budget | S4.1 to S4.3 |
 | ADR-011 | Doctrine: situations, responses, act-by, convoys and summaries | S4.4, S4.5, S4.10 |
+| ADR-012 | Operations and the plain orders of section 12 | S4.6 |
+| ADR-013 | The desk and the ledger, from the seat's view | S4.7 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

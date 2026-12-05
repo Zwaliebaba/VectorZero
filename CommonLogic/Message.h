@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Ids.h"
+#include "OperationPlan.h"
 #include "Order.h"
 #include "Report.h"
 #include "Sensing.h"
@@ -70,10 +71,11 @@ enum class MessageKind : std::uint8_t
   Identification = 7,
   SituationReport = 8,
   Summary = 9,
+  OperationReport = 10,
 };
 
 using MessagePayload = std::variant<TrackReport, Order, Acknowledgement, DetailReport, LastTransmission, OrderResult, SettlementReport,
-                                    Identification, SituationReport, Summary>;
+                                    Identification, SituationReport, Summary, OperationReport>;
 
 inline constexpr std::uint8_t MESSAGE_KIND_COUNT = static_cast<std::uint8_t>(std::variant_size_v<MessagePayload>);
 

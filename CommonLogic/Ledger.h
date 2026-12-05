@@ -1,0 +1,165 @@
+#pragma once
+
+#include "Catalogue.h"
+#include "Flight.h"
+#include "Ids.h"
+#include "Order.h"
+#include "PlaceView.h"
+#include "ResponseBudget.h"
+#include "Sensing.h"
+#include "SimTime.h"
+#include "Situation.h"
+#include "StarSystem.h"
+#include "Tuning.h"
+#include "Vec2.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace CommonLogic
+{
+
+/// Where the seat is, as it knows itself (D5): docked at a body, or aboard a ship on its flight.
+struct SeatLocation
+{
+  BodyId body; // where it is docked; with a flight, where the flight left from
+  std::optional<Flight> flight;
+
+  [[nodiscard]] Vec2 PositionAt(const StarSystem& _system, double _timeSeconds) const;
+};
+
+/// The light between the seat and a region's governor, which every report from the region and every
+/// order to it crosses. The governor is at a body, so where it is follows from the system alone.
+struct SeatLink
+{
+  SeatLocation seat;
+  BodyId governor;
+  std::int32_t delayScaleHundredths = LIGHT_DELAY_SCALE_HUNDREDTHS;
+
+  /// When an order the seat sends at _sent lands at the governor.
+  [[nodiscard]] SimTime Lands(const StarSystem& _system, SimTime _sent) const;
+
+  /// The latest the seat can send an order that lands at the governor by _landBy.
+  [[nodiscard]] SimTime LeaveBy(const StarSystem& _system, SimTime _landBy) const;
+
+  /// When word of what happened at _where at _at reaches the seat, passed on at once by the
+  /// governor: across its group to the governor, then to the seat (D51).
+  [[nodiscard]] SimTime Heard(const StarSystem& _system, BodyId _where, SimTime _at) const;
+
+  /// The four moments of an answer the seat sends the governor at _sent, worked out as
+  /// Universe::Draft works them out for an order to a region.
+  [[nodiscard]] OrderMoments Answer(const StarSystem& _system, SimTime _sent) const;
+};
+
+/// What a row of the ledger is about (MvpPlan 3.5). The values are in the order a row is placed in
+/// when two fall at the same moment.
+enum class LedgerEvent : std::uint8_t
+{
+  Opened,          // the situation was raised: for an inbound contact, contacts sighted
+  Answered,        // doctrine, or an order, answered it; not yet heard, doctrine answers it at act-by
+  Ended,           // it ended before it was answered
+  Arrived,         // the contact can have arrived at the settlement, or has, and its siege clock starts
+  AssaultAnswered, // doctrine answers the assault, an hour into the siege
+  OrderLands,      // an order sent now lands
+  ResultKnown,     // the earliest its result can be known
+  Falls            // the earliest the settlement can fall, or be plundered, and be heard to; or it did
+};
+
+/// The fourth column of a row: whether the seat has heard it.
+enum class LedgerMark : std::uint8_t
+{
+  Known,       // the seat has heard it
+  NotYetHeard, // it can have happened there, and word of it is not here yet
+  Ahead        // it cannot have happened yet, even there
+};
+
+/// One row of "there" and "here".
+struct LedgerRow
+{
+  LedgerEvent event = LedgerEvent::Opened;
+
+  /// When it happened where it happens, or the soonest it can. None for the result of an order,
+  /// which is known only here.
+  std::optional<SimTime> there;
+
+  /// When word of it reaches the seat, or can first. For an order sent now, when it is sent.
+  SimTime here;
+
+  /// "From": the soonest it can be, not when it was.
+  bool earliest = false;
+
+  LedgerMark mark = LedgerMark::Ahead;
+
+  /// For what an order changes (an answer, the assault's answer, a fall): the latest an order can
+  /// leave the seat and land at the governor by then. Earlier than now, it is too late.
+  std::optional<SimTime> leaveBy;
+
+  /// Answered: what was applied, and whether by the seat's order.
+  std::optional<Response> response;
+  bool byOrder = false;
+
+  /// Opened, for a contact, when the seat holds the reading the governor raised it from: how far
+  /// from the settlement it was seen, and whether its drive was lit.
+  std::optional<double> rangeMeters;
+  std::optional<Brightness> brightness;
+};
+
+/// How one distant report is read (MvpPlan 3.5): its rows of "there" and "here", then what an
+/// answer sent now would still reach and what it would not.
+struct Ledger
+{
+  PlaceId region;
+  std::uint32_t situation = 0;
+
+  /// In the order of their moments there, with an order sent now placed where it lands and its
+  /// result right after it.
+  std::vector<LedgerRow> rows;
+
+  /// The four moments of an answer sent now.
+  OrderMoments order;
+
+  /// The first row an answer sent now still lands before: "still in reach". None: too late.
+  std::optional<std::size_t> reaches;
+
+  /// How long before the row it reaches the answer lands: "14 h 28 min before it can fall".
+  [[nodiscard]] std::optional<SimDuration> Margin() const;
+};
+
+/// What a ledger is read against, besides the seat's view.
+struct LedgerInputs
+{
+  SimTime now;
+  SeatLink link; // to the governor of the report's region
+
+  /// The kind of the settlement a situation of the first three kinds is about, which sets its clock.
+  SettlementKind settlementKind = SettlementKind::Outpost;
+};
+
+/// Whether a situation of _kind is about a settlement, whose body its subject names.
+[[nodiscard]] constexpr bool IsAboutSettlement(SituationKind _kind) noexcept
+{
+  return _kind == SituationKind::UnknownContactInbound || _kind == SituationKind::SettlementUnderAssault ||
+         _kind == SituationKind::SettlementThreatened;
+}
+
+/// When the contact behind a situation about a settlement can first have arrived there, or did.
+struct ArrivalBound
+{
+  SimTime at;
+  bool known = false; // the seat has heard the settlement's siege clock start
+};
+
+/// The arrival the seat can work out for _situation, a situation about a settlement: the start of
+/// its siege, when it has heard of one; otherwise the earliest the contact can arrive from its
+/// track, when the seat holds one; otherwise the moment the situation opened plus the settlement's
+/// shortest warning of a dark approach against the view's cover, which is the soonest any contact
+/// first seen then can arrive.
+[[nodiscard]] ArrivalBound ArrivalBoundOf(const PlaceView& _view, const Situation& _situation, const StarSystem& _system);
+
+/// The ledger of the situation _reading reports, from the seat's _view and nothing else.
+[[nodiscard]] Ledger ReadLedger(const PlaceView& _view, const SituationReading& _reading, const StarSystem& _system,
+                                const LedgerInputs& _inputs);
+
+} // namespace CommonLogic

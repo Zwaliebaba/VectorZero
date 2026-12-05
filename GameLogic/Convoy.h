@@ -19,7 +19,7 @@ namespace GameLogic
 /// Where a convoy is in its life. The values are saved.
 enum class ConvoyState : std::uint8_t
 {
-  Waiting = 0,   // in port: not yet due, or held there by a settlement standing to
+  Waiting = 0,   // in port: not yet due, or held there by a settlement standing to or by an order
   InFlight = 1,  // loaded and on its way
   Delivered = 2, // its cargo is in the store it was bound for, or back in its own
   Raided = 3     // a hostile force at one end of its flight took its cargo
@@ -47,7 +47,8 @@ struct Convoy
   bool stoodOff = false;
   bool turnedBack = false;
   bool consignment = false;                    // P-2 carries the Farpoint consignment
-  std::optional<CommonLogic::PlaceId> spareOf; // the region whose spare freighter flies it: an emergency run
+  std::optional<CommonLogic::PlaceId> spareOf; // the region whose spare freighter flies it: an emergency run, or an order
+  bool held = false;                           // held in port by an order until an order lets it go (section 12)
 
   /// Where it arrives: home, once it has turned back.
   [[nodiscard]] CommonLogic::BodyId Destination() const noexcept

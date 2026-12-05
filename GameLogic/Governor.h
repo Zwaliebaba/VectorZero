@@ -34,6 +34,17 @@ class Universe;
 class Governor
 {
 public:
+  /// What a plain order set building (section 12): a point of strength at a yard, or a sensor. It is
+  /// finished by event kind 22, whose value is its index, and the seat that ordered it is told then.
+  struct Build
+  {
+    std::uint64_t order = 0;
+    CommonLogic::SeatId seat;
+    CommonLogic::OrderKind kind = CommonLogic::OrderKind::BuildStrength;
+    CommonLogic::BodyId site;
+    bool finished = false;
+  };
+
   Governor() = default;
   explicit Governor(CommonLogic::PlaceId _region) noexcept
     : m_region(_region)
@@ -82,6 +93,19 @@ public:
   /// lapses if its premise has gone (D41).
   void Carry(Universe& _universe, const CommonLogic::Order& _order);
 
+  /// A build is finished: the point joins the yard's force, or the sensor sweeps, and the seat that
+  /// ordered it is sent the forces at the site and the region's stores as they are now.
+  void BuildDone(Universe& _universe, std::uint32_t _build);
+
+  /// Every build ordered here, finished or not, in the order they were started.
+  [[nodiscard]] std::span<const Build> Builds() const noexcept
+  {
+    return m_builds;
+  }
+
+  /// Whether the region's spare freighter is away: on an emergency run, or sent by an order.
+  [[nodiscard]] bool SpareAway(const Universe& _universe) const;
+
   /// The trader calls: what was bought here is delivered.
   void TraderCalls(Universe& _universe);
 
@@ -90,7 +114,8 @@ public:
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 
-  /// What a loaded governor must satisfy: its situations are in the order of their ids.
+  /// What a loaded governor must satisfy: its situations are in the order of their ids, and its
+  /// builds are of things that can be built.
   [[nodiscard]] bool IsConsistent(CommonLogic::SimTime _now) const;
 
 private:
@@ -132,6 +157,13 @@ private:
 
   void Report(Universe& _universe, const CommonLogic::Situation& _situation);
 
+  /// The plain orders of section 12. Each returns false when it cannot be carried out, and the
+  /// order then lapses.
+  [[nodiscard]] bool HoldConvoy(Universe& _universe, const CommonLogic::Order& _order);
+  [[nodiscard]] bool SendFreighter(Universe& _universe, const CommonLogic::Order& _order);
+  [[nodiscard]] bool StartBuild(Universe& _universe, const CommonLogic::Order& _order);
+  [[nodiscard]] bool PointArray(Universe& _universe, const CommonLogic::Order& _order);
+
   [[nodiscard]] std::optional<Source> SourceFor(const Universe& _universe, std::uint32_t _pool) const;
   [[nodiscard]] std::optional<std::uint32_t> MaterialsPool(const Universe& _universe) const;
   [[nodiscard]] std::int64_t BuyOffPriceTenths() const noexcept;
@@ -143,6 +175,7 @@ private:
   CommonLogic::SimTime m_lastSummary;
   std::optional<EventHandle> m_reassess; // the next Reassess it scheduled, canceled when another replaces it
   std::vector<Purchase> m_purchases;     // bought, and due at the trader's next call
+  std::vector<Build> m_builds;           // every build ordered here; a build's index is its event's value
 };
 
 } // namespace GameLogic

@@ -5,7 +5,11 @@
 #include "SaveArchive.h"
 
 #include <algorithm>
+#include <initializer_list>
+#include <optional>
+#include <utility>
 #include <variant>
+#include <vector>
 
 namespace CommonLogic
 {
@@ -21,7 +25,8 @@ constexpr std::size_t COVER_BYTES = 2 + 3 * 8;
 
 // An order record: the order with its terms, four moments and a flag, the presence bytes of two
 // times, and whether it lapsed.
-constexpr std::size_t ORDER_RECORD_BYTES = (8 + 1 + 2 + 2 + 8 + 1 + 1 + 1 + 4) + (4 * 8 + 1) + 2 + 1;
+constexpr std::size_t ORDER_RECORD_BYTES = (8 + 1 + 2 + 2 + 8 + 1 + 1 + 1 + 4) + (4 * 8 + 1) + 2 + 1 + 8;
+constexpr std::size_t EXPECTATION_BYTES = 1 + 8 + 8 + 1 + 1;
 constexpr std::size_t FORCE_READING_BYTES = (2 + 4 + 2 + 1) + 8 + 8;
 constexpr std::size_t POOL_READING_BYTES = (4 + 8 + 8) + 8 + 8;
 constexpr std::size_t LAST_TRANSMISSION_READING_BYTES = (2 + 8 + 4 + 8 + 8 + 4 + 1 + 1) + 8;
@@ -82,6 +87,43 @@ template <typename T, typename Key> [[nodiscard]] bool StrictlyRising(const std:
 
 } // namespace
 
+const Expectation* OrderRecord::NextExpected() const noexcept
+{
+  const auto next = std::ranges::find_if(expected, [](const Expectation& _mark) { return !_mark.heard.has_value(); });
+  return next == expected.end() ? nullptr : &*next;
+}
+
+std::optional<Overdue> OrderRecord::OverdueAt(SimTime _now) const noexcept
+{
+  const auto late =
+    std::ranges::find_if(expected, [_now](const Expectation& _mark) { return !_mark.heard.has_value() && _mark.due < _now; });
+  if (late == expected.end())
+  {
+    return std::nullopt;
+  }
+  return Overdue{late->moment, late->due, LastWord()};
+}
+
+SimTime OrderRecord::LastWord() const noexcept
+{
+  SimTime last = order.sent;
+  for (const std::optional<SimTime>& word : {acknowledged, resultKnown})
+  {
+    if (word.has_value())
+    {
+      last = std::max(last, *word);
+    }
+  }
+  for (const Expectation& mark : expected)
+  {
+    if (mark.heard.has_value())
+    {
+      last = std::max(last, *mark.heard);
+    }
+  }
+  return last;
+}
+
 void OrderRecord::Serialize(NeuronCore::SaveArchive& _archive)
 {
   order.Serialize(_archive);
@@ -89,6 +131,7 @@ void OrderRecord::Serialize(NeuronCore::SaveArchive& _archive)
   SerializeOptionalTime(_archive, acknowledged);
   SerializeOptionalTime(_archive, resultKnown);
   _archive.Value(lapsed);
+  static_cast<void>(SerializeItems(_archive, expected, EXPECTATION_BYTES));
 }
 
 void SettlementReading::Serialize(NeuronCore::SaveArchive& _archive)
@@ -162,10 +205,10 @@ void PlaceView::Receive(const ForceReport& _report, SimTime _asOf, SimTime _rece
   }
 }
 
-void PlaceView::Record(const Order& _order, const OrderMoments& _drafted)
+void PlaceView::Record(const Order& _order, const OrderMoments& _drafted, std::vector<Expectation> _expected)
 {
   const auto place = std::ranges::lower_bound(m_orders, _order.id, {}, [](const OrderRecord& _record) { return _record.order.id; });
-  m_orders.insert(place, OrderRecord{_order, _drafted, std::nullopt, std::nullopt});
+  m_orders.insert(place, OrderRecord{_order, _drafted, std::nullopt, std::nullopt, false, std::move(_expected)});
 }
 
 void PlaceView::Receive(const Acknowledgement& _acknowledgement, SimTime _received)
@@ -280,6 +323,47 @@ void PlaceView::Receive(const Summary& _summary, SimTime _received)
   for (const PoolReport& pool : _summary.pools)
   {
     Receive(pool, _summary.asOf, _received);
+  }
+}
+
+void PlaceView::Receive(const OperationReport& _report, SimTime _received)
+{
+  const auto record = std::ranges::lower_bound(m_orders, _report.order, {}, [](const OrderRecord& _held) { return _held.order.id; });
+  if (record != m_orders.end() && record->order.id == _report.order)
+  {
+    // The word fills the first open mark of its moment; a moment that was not expected, such as the
+    // return after an engagement, is added as it is heard. Word that it could not be done fills the
+    // marks after it too: nothing more is coming, and that is not silence.
+    std::vector<Expectation>& marks = record->expected;
+    auto mark =
+      std::ranges::find_if(marks, [&](const Expectation& _mark) { return _mark.moment == _report.moment && !_mark.heard.has_value(); });
+    if (mark == marks.end())
+    {
+      mark = marks.insert(std::ranges::upper_bound(marks, _report.moment, {}, &Expectation::moment),
+                          Expectation{_report.moment, _report.at, _received, std::nullopt, false});
+    }
+    mark->heard = _received;
+    mark->failed = _report.failed;
+    if (_report.failed)
+    {
+      for (auto later = mark + 1; later != marks.end(); ++later)
+      {
+        if (!later->heard.has_value())
+        {
+          later->heard = _received;
+          later->failed = true;
+        }
+      }
+    }
+  }
+
+  if (_report.force.has_value())
+  {
+    Receive(*_report.force, _report.at, _received);
+  }
+  for (const Identification& identification : _report.seen)
+  {
+    Receive(identification, _received);
   }
 }
 

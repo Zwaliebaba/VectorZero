@@ -1,0 +1,803 @@
+#include "pch.h"
+
+#include "Operation.h"
+
+#include "LightDelay.h"
+#include "SaveArchive.h"
+#include "Tuning.h"
+#include "Universe.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <utility>
+#include <vector>
+
+namespace GameLogic
+{
+
+using CommonLogic::Aim;
+using CommonLogic::BodyId;
+using CommonLogic::EndCondition;
+using CommonLogic::ForceId;
+using CommonLogic::OperationMoment;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+using CommonLogic::Vec2;
+
+namespace
+{
+
+constexpr std::int64_t TENTHS = 10;
+
+[[nodiscard]] bool Contains(std::span<const ForceId> _forces, ForceId _force) noexcept
+{
+  return std::ranges::find(_forces, _force) != _forces.end();
+}
+
+void SerializeOptionalHandle(NeuronCore::SaveArchive& _archive, std::optional<EventHandle>& _handle)
+{
+  bool present = _handle.has_value();
+  _archive.Value(present);
+  if (_archive.IsReading())
+  {
+    _handle.reset();
+    if (present && _archive.IsGood())
+    {
+      _handle.emplace();
+    }
+  }
+  if (_handle.has_value())
+  {
+    _handle->Serialize(_archive);
+  }
+}
+
+} // namespace
+
+std::optional<CommonLogic::OperationPreview> Operation::Preview(const Universe& _universe, CommonLogic::SeatId _seat,
+                                                                const CommonLogic::OrderRequest& _request)
+{
+  const World& world = _universe.m_world;
+  const CommonLogic::StarSystem& system = world.System();
+  const CommonLogic::OperationPlan& plan = _request.operation;
+  if (_request.kind != CommonLogic::OrderKind::Operation || !CommonLogic::IsThrustChoice(plan.thrustMilliG) ||
+      plan.target.index >= system.BodyCount())
+  {
+    return std::nullopt;
+  }
+  const std::optional<CommonLogic::OrderMoments> moments = world.Draft(_seat, _request, _universe.m_now, _universe.m_delayScaleHundredths);
+  if (!moments.has_value())
+  {
+    return std::nullopt;
+  }
+  const CommonLogic::PlaceId seatPlace = world.SeatPlace(_seat);
+  const Place& recipient = world.PlaceAt(_request.recipient);
+  const CommonLogic::EmpireId empire = recipient.empire;
+
+  struct Mark
+  {
+    OperationMoment moment;
+    SimTime at;
+    Vec2 fromMeters;
+  };
+  std::vector<Mark> marks;
+  const auto bodyAt = [&](BodyId _body, SimTime _at) { return system.BodyPositionAt(_body, _at.InSeconds()); };
+  const auto ownSettlement = [&](BodyId _body)
+  {
+    const std::optional<SettlementId> settlement = world.SettlementAtBody(_body);
+    return settlement.has_value() && world.SettlementAt(*settlement).empire == empire;
+  };
+  CommonLogic::OperationPreview preview;
+
+  // Where the seat is when each word reaches it: where it knows itself to be, or, aboard the force
+  // the operation flies, on the operation's own plan.
+  std::optional<BodyId> seatOrigin;
+  std::optional<CommonLogic::Flight> seatOutbound;
+  std::optional<CommonLogic::Flight> seatReturn;
+  const auto seatAt = [&](double _timeSeconds)
+  {
+    if (seatReturn.has_value() && _timeSeconds >= seatReturn->departure.InSeconds())
+    {
+      return CommonLogic::ForcePositionAt(system, seatReturn->from, seatReturn, _timeSeconds);
+    }
+    if (seatOutbound.has_value() && seatOrigin.has_value() && _timeSeconds >= seatOutbound->departure.InSeconds())
+    {
+      return CommonLogic::ForcePositionAt(system, *seatOrigin, seatOutbound, _timeSeconds);
+    }
+    return world.PlacePositionAt(seatPlace, _timeSeconds);
+  };
+
+  if (plan.aim == Aim::Found)
+  {
+    // The seat knows its own settlements: a site that holds one cannot be founded.
+    const BodyId origin = recipient.body;
+    const std::optional<CommonLogic::Flight> flight =
+      CommonLogic::PlanFlight(system, origin, plan.target, moments->lands, {plan.thrustMilliG, std::nullopt});
+    if (world.SettlementAtBody(plan.target).has_value() || !flight.has_value())
+    {
+      return std::nullopt;
+    }
+    const SimTime turns = CommonLogic::TurnsRoundAt(*flight);
+    const SimTime founded = flight->arrival + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS);
+    marks = {{OperationMoment::Leaves, moments->lands, bodyAt(origin, moments->lands)},
+             {OperationMoment::TurnsRound, turns, CommonLogic::FlightPositionAt(system, *flight, turns.InSeconds())},
+             {OperationMoment::Arrives, flight->arrival, bodyAt(plan.target, flight->arrival)},
+             {OperationMoment::Acts, founded, bodyAt(plan.target, founded)}};
+    preview.materialsTenths = CommonLogic::FOUND_COST_MATERIALS * TENTHS;
+  }
+  else
+  {
+    // The force is where the seat last heard it was, on the plan it last heard of. One still on its
+    // way leaves once it is there.
+    if (!recipient.aboard.has_value())
+    {
+      return std::nullopt;
+    }
+    const ForceId force = *recipient.aboard;
+    const CommonLogic::ForceReading* reading = world.PlaceAt(seatPlace).view.FindForce(force);
+    if (reading == nullptr || reading->report.strengthPoints <= 0)
+    {
+      return std::nullopt;
+    }
+    BodyId origin = reading->report.body;
+    SimTime departure = moments->lands;
+    if (const std::optional<CommonLogic::FlightPlan>& believed = reading->report.flight; believed.has_value())
+    {
+      const std::optional<CommonLogic::Flight> flight =
+        CommonLogic::PlanFlight(system, origin, believed->to, believed->departure, believed->profile);
+      if (!flight.has_value())
+      {
+        return std::nullopt;
+      }
+      origin = believed->to;
+      departure = std::max(departure, flight->arrival);
+    }
+
+    BodyId target = plan.target;
+    CommonLogic::FlightProfile profile{plan.thrustMilliG, std::nullopt};
+    switch (plan.aim)
+    {
+    case Aim::Escort:
+    {
+      if (plan.convoy >= _universe.m_convoys.size())
+      {
+        return std::nullopt;
+      }
+      const Convoy& convoy = _universe.m_convoys[plan.convoy];
+      if (convoy.empire != empire || convoy.state != ConvoyState::Waiting || convoy.from != origin || convoy.departure < departure)
+      {
+        return std::nullopt;
+      }
+      target = convoy.to;
+      profile.thrustMilliG = convoy.thrustMilliG;
+      departure = convoy.departure;
+      break;
+    }
+    case Aim::Reinforce:
+      if (!ownSettlement(target))
+      {
+        return std::nullopt;
+      }
+      break;
+    case Aim::MoveTheSeat:
+      if (!ownSettlement(target) || world.PlaceAt(seatPlace).aboard != force)
+      {
+        return std::nullopt;
+      }
+      break;
+    case Aim::Strike:
+      if (ownSettlement(target))
+      {
+        return std::nullopt;
+      }
+      break;
+    case Aim::Scout:
+    case Aim::Found:
+      break;
+    }
+    if (origin == target)
+    {
+      return std::nullopt;
+    }
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(system, origin, target, departure, profile);
+    if (!flight.has_value())
+    {
+      return std::nullopt;
+    }
+    preview.propellantTenths = CommonLogic::OperationChargeTenths(*flight, reading->report.strengthPoints, plan.Returns());
+
+    if (plan.aim == Aim::Scout)
+    {
+      const std::optional<SimTime> passes = CommonLogic::ScoutPassesAt(system, origin, target, departure, plan.thrustMilliG);
+      if (!passes.has_value())
+      {
+        return std::nullopt;
+      }
+      const SimTime back = CommonLogic::ScoutBackAt(departure, *passes);
+      marks = {{OperationMoment::Leaves, departure, bodyAt(origin, departure)},
+               {OperationMoment::Acts, *passes, bodyAt(target, *passes)},
+               {OperationMoment::Returns, back, bodyAt(origin, back)}};
+    }
+    else
+    {
+      const SimTime turns = CommonLogic::TurnsRoundAt(*flight);
+      marks = {{OperationMoment::Leaves, departure, bodyAt(origin, departure)},
+               {OperationMoment::TurnsRound, turns, CommonLogic::FlightPositionAt(system, *flight, turns.InSeconds())},
+               {OperationMoment::Arrives, flight->arrival, bodyAt(target, flight->arrival)}};
+      if (plan.aim == Aim::Strike)
+      {
+        marks.push_back({OperationMoment::Acts, flight->arrival, bodyAt(target, flight->arrival)});
+      }
+      if (plan.end == EndCondition::ReturnByDate)
+      {
+        const std::optional<CommonLogic::Flight> home =
+          CommonLogic::PlanReturn(system, target, origin, flight->arrival, plan.returnBy, profile);
+        if (!home.has_value())
+        {
+          return std::nullopt;
+        }
+        marks.push_back({OperationMoment::Returns, home->arrival, bodyAt(origin, home->arrival)});
+        seatReturn = home;
+      }
+      if (world.PlaceAt(seatPlace).aboard == force)
+      {
+        seatOrigin = origin;
+        seatOutbound = flight;
+      }
+      else
+      {
+        seatReturn.reset();
+      }
+    }
+  }
+
+  for (const Mark& mark : marks)
+  {
+    const SimTime due = CommonLogic::ArrivalAtReceiver(mark.fromMeters, mark.at, seatAt, _universe.m_delayScaleHundredths).arrival;
+    preview.expected.push_back({mark.moment, mark.at, due, std::nullopt, false});
+  }
+  return preview;
+}
+
+std::optional<Operation> Operation::Begin(Universe& _universe, const CommonLogic::Order& _order, std::uint32_t _index)
+{
+  World& world = _universe.m_world;
+  const CommonLogic::StarSystem& system = world.System();
+  const SimTime now = _universe.m_now;
+  const std::int32_t delay = _universe.m_delayScaleHundredths;
+
+  Operation operation;
+  operation.m_order = _order.id;
+  operation.m_index = _index;
+  operation.m_seat = _order.seat;
+  operation.m_commander = _order.recipient;
+  operation.m_plan = _order.operation;
+  CommonLogic::OperationPlan& plan = operation.m_plan;
+  const Place& commander = world.PlaceAt(_order.recipient);
+  const CommonLogic::EmpireId empire = commander.empire;
+  const auto lapse = [&]
+  {
+    world.ReportResult(_order.recipient, _order, true, now, delay, _universe.m_queue);
+    return std::nullopt;
+  };
+  if (!CommonLogic::IsThrustChoice(plan.thrustMilliG) || plan.target.index >= system.BodyCount())
+  {
+    return lapse();
+  }
+
+  if (plan.aim == Aim::Found)
+  {
+    // The governor pays from its region's materials above their reserve, and the outpost will feed
+    // its propellant.
+    const std::optional<std::uint32_t> materials = _universe.StoreNear(empire, commander.body, CommonLogic::Resource::Materials);
+    const std::optional<std::uint32_t> propellant = _universe.StoreNear(empire, commander.body, CommonLogic::Resource::Propellant);
+    const std::int64_t price = CommonLogic::FOUND_COST_MATERIALS * TENTHS;
+    const std::optional<CommonLogic::Flight> flight =
+      CommonLogic::PlanFlight(system, commander.body, plan.target, now, {plan.thrustMilliG, std::nullopt});
+    if (commander.kind != PlaceKind::Region || world.SettlementAtBody(plan.target).has_value() || !materials.has_value() ||
+        !propellant.has_value() || !_universe.CanPayAboveReserve(*materials, price) || !flight.has_value())
+    {
+      return lapse();
+    }
+    world.ReportResult(_order.recipient, _order, false, now, delay, _universe.m_queue);
+    _universe.Deliver(*materials, -price);
+    operation.m_origin = commander.body;
+    operation.m_phase = OperationPhase::Outbound;
+    operation.m_legDeparture = now;
+    operation.m_legArrival = flight->arrival;
+    operation.Report(_universe, OperationMoment::Leaves, plan.target, system.BodyPositionAt(commander.body, now.InSeconds()), false, false);
+    operation.Schedule(_universe, CommonLogic::TurnsRoundAt(*flight), OperationStep::TurnsRound);
+    return operation;
+  }
+
+  if (commander.kind != PlaceKind::Command || !commander.aboard.has_value())
+  {
+    return lapse();
+  }
+  const ForceId force = *commander.aboard;
+  operation.m_force = force;
+  const GameLogic::Force& truth = world.ForceAt(force);
+  const auto ownSettlement = [&](BodyId _body)
+  {
+    const std::optional<SettlementId> settlement = world.SettlementAtBody(_body);
+    return settlement.has_value() && world.SettlementAt(*settlement).empire == empire;
+  };
+
+  // Where it leaves from: where it is docked, or where the flight it is on ends.
+  const std::optional<BodyId> docked = world.DockedAt(force, now);
+  const bool onItsWay = !docked.has_value() && truth.flight.has_value() && truth.flight->arrival > now &&
+                        !truth.scoutingUntil.has_value() && !truth.shadowing.has_value();
+  if (truth.strengthPoints <= 0 || (!docked.has_value() && !onItsWay))
+  {
+    return lapse();
+  }
+  operation.m_origin = docked.has_value() ? *docked : truth.flight->to;
+
+  bool valid = true;
+  switch (plan.aim)
+  {
+  case Aim::Escort:
+    if (plan.convoy >= _universe.m_convoys.size())
+    {
+      valid = false;
+      break;
+    }
+    plan.target = _universe.m_convoys[plan.convoy].to;
+    valid = _universe.m_convoys[plan.convoy].empire == empire && _universe.m_convoys[plan.convoy].state == ConvoyState::Waiting &&
+            _universe.m_convoys[plan.convoy].from == operation.m_origin;
+    break;
+  case Aim::Reinforce:
+    valid = ownSettlement(plan.target);
+    break;
+  case Aim::MoveTheSeat:
+    valid = false;
+    for (std::size_t seat = 0; seat < world.SeatCount(); ++seat)
+    {
+      const CommonLogic::PlaceId place = world.SeatPlace(CommonLogic::SeatId{static_cast<std::uint16_t>(seat)});
+      valid = valid || (ownSettlement(plan.target) && world.PlaceAt(place).aboard == force);
+    }
+    break;
+  case Aim::Strike:
+    valid = !ownSettlement(plan.target);
+    break;
+  case Aim::Scout:
+  case Aim::Found:
+    break;
+  }
+  if (!valid || operation.m_origin == plan.target)
+  {
+    return lapse();
+  }
+  world.ReportResult(_order.recipient, _order, false, now, delay, _universe.m_queue);
+
+  // A force carries one operation: a new one replaces the one it had.
+  for (Operation& other : _universe.m_operations)
+  {
+    if (other.m_force == force && other.m_phase != OperationPhase::Ended)
+    {
+      other.Supersede(_universe);
+    }
+  }
+
+  if (plan.aim == Aim::Escort)
+  {
+    operation.m_phase = OperationPhase::Waiting; // it leaves with its convoy
+  }
+  else if (docked.has_value())
+  {
+    operation.Depart(_universe);
+  }
+  else
+  {
+    operation.m_phase = OperationPhase::Waiting;
+    operation.Schedule(_universe, truth.flight->arrival, OperationStep::Leaves);
+  }
+  return operation;
+}
+
+CommonLogic::FlightProfile Operation::Profile(const Universe& _universe) const
+{
+  if (m_plan.aim == Aim::Escort && m_plan.convoy < _universe.m_convoys.size())
+  {
+    return {_universe.m_convoys[m_plan.convoy].thrustMilliG, std::nullopt};
+  }
+  return {m_plan.thrustMilliG, std::nullopt};
+}
+
+std::optional<CommonLogic::Flight> Operation::ShipFlight(const Universe& _universe) const
+{
+  return CommonLogic::PlanFlight(_universe.m_world.System(), m_origin, m_plan.target, m_legDeparture, Profile(_universe));
+}
+
+void Operation::Depart(Universe& _universe)
+{
+  World& world = _universe.m_world;
+  const CommonLogic::StarSystem& system = world.System();
+  const SimTime now = _universe.m_now;
+  const std::optional<BodyId> docked = m_force.has_value() ? world.DockedAt(*m_force, now) : std::nullopt;
+  if (!m_force.has_value() || !docked.has_value())
+  {
+    TakenByTheEngine(_universe, OperationMoment::Leaves); // destroyed, or taken elsewhere on its way
+    return;
+  }
+  const ForceId force = *m_force;
+  m_origin = *docked;
+  const Vec2 here = system.BodyPositionAt(m_origin, now.InSeconds());
+  if (m_plan.aim == Aim::Escort && (m_plan.convoy >= _universe.m_convoys.size() || _universe.m_convoys[m_plan.convoy].from != m_origin))
+  {
+    Fail(_universe, OperationMoment::Leaves, m_plan.target, here);
+    return;
+  }
+
+  // It pays both legs as it leaves, if it is to come back, from the store of the region it leaves.
+  const CommonLogic::FlightProfile profile = Profile(_universe);
+  const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(system, m_origin, m_plan.target, now, profile);
+  const std::optional<SimTime> passes =
+    m_plan.aim == Aim::Scout ? CommonLogic::ScoutPassesAt(system, m_origin, m_plan.target, now, profile.thrustMilliG) : std::nullopt;
+  if (m_origin == m_plan.target || !flight.has_value() || (m_plan.aim == Aim::Scout && !passes.has_value()))
+  {
+    Fail(_universe, OperationMoment::Leaves, m_plan.target, here);
+    return;
+  }
+  const GameLogic::Force& truth = world.ForceAt(force);
+  const std::int64_t charge = CommonLogic::OperationChargeTenths(*flight, truth.strengthPoints, m_plan.Returns());
+  const std::optional<std::uint32_t> store = _universe.StoreNear(truth.empire, m_origin, CommonLogic::Resource::Propellant);
+  if (store.has_value() && _universe.PoolAmountTenths(*store) < charge)
+  {
+    Fail(_universe, OperationMoment::Leaves, m_plan.target, here);
+    return;
+  }
+
+  m_legDeparture = now;
+  if (passes.has_value()) // a scout
+  {
+    const SimTime back = CommonLogic::ScoutBackAt(now, *passes);
+    if (!world.SendScout(force, back, now, _universe.m_delayScaleHundredths, _universe.m_queue))
+    {
+      Fail(_universe, OperationMoment::Leaves, m_plan.target, here);
+      return;
+    }
+    m_legArrival = back;
+    m_phase = OperationPhase::Away;
+    Schedule(_universe, *passes, OperationStep::Passes);
+  }
+  else
+  {
+    if (!world.Dispatch(force, m_plan.target, profile, now, _universe.m_delayScaleHundredths, _universe.m_queue))
+    {
+      Fail(_universe, OperationMoment::Leaves, m_plan.target, here);
+      return;
+    }
+    m_legArrival = flight->arrival;
+    m_phase = OperationPhase::Outbound;
+    Schedule(_universe, CommonLogic::TurnsRoundAt(*flight), OperationStep::TurnsRound);
+  }
+  if (store.has_value())
+  {
+    _universe.Deliver(*store, -charge);
+  }
+  world.SetOperationOdds(force, m_plan.odds);
+  Report(_universe, OperationMoment::Leaves, m_plan.target, here, false, false);
+}
+
+void Operation::Step(Universe& _universe, OperationStep _step, EventHandle _handle)
+{
+  if (m_step != _handle)
+  {
+    return;
+  }
+  m_step.reset();
+
+  World& world = _universe.m_world;
+  const CommonLogic::StarSystem& system = world.System();
+  const SimTime now = _universe.m_now;
+  const auto at = [&](BodyId _body) { return system.BodyPositionAt(_body, now.InSeconds()); };
+  const CommonLogic::EmpireId empire = world.PlaceAt(m_commander).empire;
+
+  switch (_step)
+  {
+  case OperationStep::Leaves:
+    if (m_phase == OperationPhase::Waiting)
+    {
+      Depart(_universe);
+    }
+    return;
+  case OperationStep::TurnsRound:
+    if (!m_force.has_value())
+    {
+      if (const std::optional<CommonLogic::Flight> ship = ShipFlight(_universe); ship.has_value())
+      {
+        Report(_universe, OperationMoment::TurnsRound, m_plan.target, CommonLogic::FlightPositionAt(system, *ship, now.InSeconds()), false,
+               false);
+        Schedule(_universe, ship->arrival, OperationStep::ShipArrives);
+      }
+      return;
+    }
+    if (const std::optional<CommonLogic::Flight>& flight = world.ForceAt(*m_force).flight;
+        m_phase == OperationPhase::Outbound && flight.has_value() && flight->arrival == m_legArrival && flight->to == m_plan.target)
+    {
+      Report(_universe, OperationMoment::TurnsRound, m_plan.target, CommonLogic::FlightPositionAt(system, *flight, now.InSeconds()), false,
+             false);
+    }
+    return;
+  case OperationStep::ShipArrives:
+    // A founding ship is met only where it arrives, as a convoy is.
+    if (!world.HostilesAt(m_plan.target, empire, now).empty())
+    {
+      Fail(_universe, OperationMoment::Arrives, m_plan.target, at(m_plan.target));
+      return;
+    }
+    Report(_universe, OperationMoment::Arrives, m_plan.target, at(m_plan.target), false, false);
+    m_phase = OperationPhase::There;
+    Schedule(_universe, now + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS), OperationStep::Founded);
+    return;
+  case OperationStep::Founded:
+  {
+    const std::optional<std::uint32_t> propellant =
+      _universe.StoreNear(empire, world.PlaceAt(m_commander).body, CommonLogic::Resource::Propellant);
+    std::optional<SettlementId> founded;
+    if (propellant.has_value() && world.HostilesAt(m_plan.target, empire, now).empty())
+    {
+      founded = _universe.AddSettlement(empire, m_plan.target, m_commander, CommonLogic::SettlementKind::Outpost,
+                                        {{*propellant, CommonLogic::FOUNDED_OUTPOST_PROPELLANT_PER_DAY * TENTHS}});
+    }
+    if (!founded.has_value())
+    {
+      Fail(_universe, OperationMoment::Acts, m_plan.target, at(m_plan.target));
+      return;
+    }
+    Report(_universe, OperationMoment::Acts, m_plan.target, at(m_plan.target), false, false);
+    End(_universe);
+    return;
+  }
+  case OperationStep::Passes:
+    Report(_universe, OperationMoment::Acts, m_plan.target, at(m_plan.target), false, false, world.LookAt(m_plan.target, empire, now));
+    Schedule(_universe, m_legArrival, OperationStep::ScoutBack);
+    return;
+  case OperationStep::ScoutBack:
+    if (!m_force.has_value())
+    {
+      End(_universe);
+      return;
+    }
+    world.ScoutReturns(*m_force, now, _universe.m_delayScaleHundredths, _universe.m_queue, _universe.m_random);
+    if (world.ForceAt(*m_force).strengthPoints > 0)
+    {
+      Report(_universe, OperationMoment::Returns, m_origin, at(m_origin), false, false);
+    }
+    End(_universe);
+    return;
+  case OperationStep::ReturnLeaves:
+    GoHome(_universe);
+    return;
+  }
+}
+
+void Operation::Arrived(Universe& _universe, SimTime _arrival, std::span<const ForceId> _engaged)
+{
+  if ((m_phase != OperationPhase::Outbound && m_phase != OperationPhase::Returning) || !m_force.has_value() || _arrival != m_legArrival)
+  {
+    return;
+  }
+  World& world = _universe.m_world;
+  const SimTime now = _universe.m_now;
+  const CommonLogic::StarSystem& system = world.System();
+  const ForceId force = *m_force;
+  if (world.ForceAt(force).strengthPoints <= 0)
+  {
+    End(_universe); // destroyed where it arrived: no word comes, and the seat reads the silence
+    return;
+  }
+  const bool fought = Contains(_engaged, force);
+  if (m_phase == OperationPhase::Returning)
+  {
+    Report(_universe, OperationMoment::Returns, m_origin, system.BodyPositionAt(m_origin, now.InSeconds()), fought, false);
+    End(_universe);
+    return;
+  }
+
+  const Vec2 there = system.BodyPositionAt(m_plan.target, now.InSeconds());
+  Report(_universe, OperationMoment::Arrives, m_plan.target, there, fought, false);
+  if (m_plan.aim == Aim::Strike)
+  {
+    Report(_universe, OperationMoment::Acts, m_plan.target, there, fought, false);
+  }
+  if (world.DockedAt(force, now) != m_plan.target)
+  {
+    // It fell back or withdrew, and is the engine's now: it will not come back as it was sent, or
+    // could not stay.
+    TakenByTheEngine(_universe, m_plan.Returns() ? OperationMoment::Returns : OperationMoment::Acts);
+    return;
+  }
+  m_phase = OperationPhase::There;
+  if (m_plan.end == EndCondition::ReturnByDate)
+  {
+    const std::optional<CommonLogic::Flight> home =
+      CommonLogic::PlanReturn(system, m_plan.target, m_origin, now, m_plan.returnBy, Profile(_universe));
+    if (home.has_value())
+    {
+      Schedule(_universe, home->departure, OperationStep::ReturnLeaves);
+    }
+  }
+}
+
+void Operation::Engagements(Universe& _universe, std::span<const ForceId> _engaged)
+{
+  if (m_phase != OperationPhase::There || !m_force.has_value() || !Contains(_engaged, *m_force))
+  {
+    return;
+  }
+  m_engaged = true;
+  if (m_plan.end == EndCondition::ReturnAfterEngagement)
+  {
+    GoHome(_universe);
+  }
+}
+
+void Operation::ConvoyLeaves(Universe& _universe, bool _convoyLeft)
+{
+  if (m_phase != OperationPhase::Waiting || m_plan.aim != Aim::Escort)
+  {
+    return;
+  }
+  if (!_convoyLeft)
+  {
+    Fail(_universe, OperationMoment::Leaves, m_plan.target,
+         _universe.m_world.System().BodyPositionAt(m_origin, _universe.m_now.InSeconds()));
+    return;
+  }
+  Depart(_universe);
+}
+
+void Operation::GoHome(Universe& _universe)
+{
+  World& world = _universe.m_world;
+  const SimTime now = _universe.m_now;
+  if (m_step.has_value())
+  {
+    static_cast<void>(_universe.m_queue.Cancel(*m_step));
+    m_step.reset();
+  }
+  if (!m_force.has_value() || world.DockedAt(*m_force, now) != m_plan.target ||
+      !world.Dispatch(*m_force, m_origin, Profile(_universe), now, _universe.m_delayScaleHundredths, _universe.m_queue))
+  {
+    TakenByTheEngine(_universe, OperationMoment::Returns); // it is no longer where it was sent: the engine moved it
+    return;
+  }
+  const std::optional<CommonLogic::Flight>& home = world.ForceAt(*m_force).flight;
+  m_legDeparture = now;
+  m_legArrival = home.has_value() ? home->arrival : now;
+  m_phase = OperationPhase::Returning;
+}
+
+void Operation::Supersede(Universe& _universe)
+{
+  End(_universe);
+}
+
+void Operation::Report(Universe& _universe, OperationMoment _moment, BodyId _body, Vec2 _fromMeters, bool _fought, bool _failed,
+                       std::vector<CommonLogic::Identification> _seen)
+{
+  World& world = _universe.m_world;
+  CommonLogic::OperationReport report;
+  report.order = m_order;
+  report.moment = _moment;
+  report.at = _universe.m_now;
+  report.body = _body;
+  if (m_force.has_value())
+  {
+    report.force = world.ForceReportOf(*m_force);
+  }
+  report.fought = _fought;
+  report.failed = _failed;
+  report.seen = std::move(_seen);
+  world.Tell(m_commander, _fromMeters, m_seat, report, _universe.m_now, _universe.m_delayScaleHundredths, _universe.m_queue);
+}
+
+void Operation::Fail(Universe& _universe, OperationMoment _moment, BodyId _body, Vec2 _fromMeters)
+{
+  Report(_universe, _moment, _body, _fromMeters, false, true);
+  End(_universe);
+}
+
+void Operation::TakenByTheEngine(Universe& _universe, OperationMoment _moment)
+{
+  const World& world = _universe.m_world;
+  if (!m_force.has_value() || world.ForceAt(*m_force).strengthPoints <= 0)
+  {
+    End(_universe);
+    return;
+  }
+  const GameLogic::Force& force = world.ForceAt(*m_force);
+  const BodyId bound = force.flight.has_value() ? force.flight->to : force.body;
+  Fail(_universe, _moment, bound, world.ForcePositionAt(*m_force, _universe.m_now.InSeconds()));
+}
+
+void Operation::End(Universe& _universe)
+{
+  if (m_step.has_value())
+  {
+    static_cast<void>(_universe.m_queue.Cancel(*m_step));
+    m_step.reset();
+  }
+  if (m_force.has_value() && m_phase != OperationPhase::Ended)
+  {
+    _universe.m_world.SetOperationOdds(*m_force, std::nullopt);
+  }
+  m_phase = OperationPhase::Ended;
+}
+
+void Operation::Schedule(Universe& _universe, SimTime _time, OperationStep _step)
+{
+  m_step = _universe.m_queue.Schedule(_universe.m_now, std::max(_time, _universe.m_now), EventKind::OperationStep, m_index,
+                                      static_cast<std::int64_t>(_step));
+}
+
+void Operation::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(m_order);
+  _archive.Value(m_index);
+  _archive.Value(m_seat.index);
+  _archive.Value(m_commander.index);
+  m_plan.Serialize(_archive);
+  bool hasForce = m_force.has_value();
+  _archive.Value(hasForce);
+  if (_archive.IsReading())
+  {
+    m_force.reset();
+    if (hasForce && _archive.IsGood())
+    {
+      m_force.emplace();
+    }
+  }
+  if (m_force.has_value())
+  {
+    _archive.Value(m_force->index);
+  }
+  _archive.Value(m_origin.index);
+  _archive.Value(m_phase);
+  m_legDeparture.Serialize(_archive);
+  m_legArrival.Serialize(_archive);
+  _archive.Value(m_engaged);
+  SerializeOptionalHandle(_archive, m_step);
+  if (m_phase > OperationPhase::Ended)
+  {
+    _archive.Fail();
+  }
+}
+
+bool Operation::IsConsistent(const Universe& _universe) const
+{
+  const World& world = _universe.m_world;
+  const std::size_t bodies = world.System().BodyCount();
+  if (m_index >= _universe.m_operations.size() || &_universe.m_operations[m_index] != this || m_seat.index >= world.SeatCount() ||
+      m_commander.index >= world.PlaceCount() || m_origin.index >= bodies || m_plan.target.index >= bodies ||
+      (m_force.has_value() && m_force->index >= world.ForceCount()) || (!m_force.has_value() && m_plan.aim != Aim::Found) ||
+      m_legDeparture > _universe.m_now || (m_plan.aim == Aim::Escort && m_plan.convoy >= _universe.m_convoys.size()))
+  {
+    return false;
+  }
+
+  // Its one pending step is its own; a scout away is away on it, and an operation still under way
+  // has what moves it on next pending.
+  if (m_step.has_value())
+  {
+    const std::optional<Event> event = _universe.m_queue.Find(*m_step);
+    if (!event.has_value() || event->kind != EventKind::OperationStep || event->subject != m_index ||
+        event->value >= OPERATION_STEP_COUNT || event->value < 0)
+    {
+      return false;
+    }
+  }
+  if (m_phase == OperationPhase::Away &&
+      (!m_force.has_value() || !world.ForceAt(*m_force).scoutingUntil.has_value() || !m_step.has_value()))
+  {
+    return false;
+  }
+  return true;
+}
+
+} // namespace GameLogic
