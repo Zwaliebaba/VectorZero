@@ -103,15 +103,19 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
 
   // The run saved in the folder, if the server accepts it; otherwise the run the server began with
   // goes on, from the clock this client started.
+  bool resumedRun = false;
   if (m_runHost.load)
   {
     if (const std::optional<RunResume> resumed = m_runHost.load(m_options.runFolder); resumed.has_value())
     {
       m_clock.Anchor() = resumed->anchor;
       m_marks = resumed->marks;
+      resumedRun = true;
     }
   }
   m_savePolicy.emplace(WallClock::WallNow());
+  // The drill is offered at a launch with no saved run, until it is skipped or played (ADR-023).
+  m_drill.Start(!resumedRun, m_options.runFolder);
 
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
   // give a window of this size.
@@ -138,7 +142,8 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
   while (m_window.WaitAndDispatch())
   {
-    if (m_runHost.catchUp)
+    // While a drill runs, the real run is paused: neither caught up, saved nor visited (ADR-023).
+    if (m_runHost.catchUp && !m_drill.RealRunPaused())
     {
       m_runHost.catchUp(m_clock.Now());
     }
@@ -183,7 +188,7 @@ bool Client::Redraw()
   const std::vector<NeuronClient::InputEvent> input = m_window.TakeInput();
   m_frameDueWallMilliseconds.reset();
   // A tap that answers the questions of a visit that has ended begins no new visit.
-  if (!input.empty() && !m_visits.Asking().has_value())
+  if (!input.empty() && !m_visits.Asking().has_value() && !m_drill.RealRunPaused())
   {
     m_visits.Activity(MomentNow());
   }
@@ -200,7 +205,13 @@ bool Client::Redraw()
   m_draw.Clear();
   m_ui.Begin({viewport, m_metrics, input}, m_draw);
   WorkbenchResult result;
-  if (m_visits.Asking().has_value())
+  if (m_runHost.seat && m_drill.RealRunPaused())
+  {
+    // A drill under way comes first: the questions of the real visit it interrupted wait for it.
+    ShowDrill();
+    result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
+  }
+  else if (m_visits.Asking().has_value())
   {
     // The end of a visit asks its two questions before anything else is shown (MvpPlan 3.8).
     m_questions.Show(m_ui, m_ui.Bounds(), m_visits);
@@ -217,7 +228,12 @@ bool Client::Redraw()
       m_devOpen = true;
       m_window.RequestRedraw();
     }
-    if (m_runHost.seat)
+    if (m_runHost.seat && m_drill.Shown() != DrillShown::None)
+    {
+      ShowDrill();
+      result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
+    }
+    else if (m_runHost.seat)
     {
       const std::optional<double> mapSimSeconds = ShowSeat();
       result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
@@ -291,6 +307,11 @@ void Client::ObserveAttention()
     return;
   }
   m_attending = attending;
+  if (m_drill.RealRunPaused())
+  {
+    // A drill's attention is not a visit of the real run; LeaveDrill takes it up again.
+    return;
+  }
   if (attending)
   {
     m_visits.Attend(MomentNow());
@@ -381,6 +402,91 @@ std::optional<double> Client::ShowSeat()
   return result.redrawAfterSimSeconds;
 }
 
+void Client::ShowDrill()
+{
+  const NeuronClient::Rect bounds = m_ui.Bounds();
+  switch (m_drill.Shown())
+  {
+  case DrillShown::None:
+    return;
+  case DrillShown::Offer:
+    if (const DrillChoice choice = ShowDrillOffer(m_ui, bounds); choice == DrillChoice::Primary)
+    {
+      BeginDrill();
+    }
+    else if (choice == DrillChoice::Secondary)
+    {
+      m_drill.Skip();
+    }
+    return;
+  case DrillShown::Finished:
+    if (const DrillChoice choice = ShowDrillEnd(m_ui, bounds); choice == DrillChoice::Primary)
+    {
+      LeaveDrill();
+    }
+    else if (choice == DrillChoice::Secondary)
+    {
+      BeginDrill();
+    }
+    return;
+  case DrillShown::Running:
+    break;
+  }
+
+  SeatScreens& drillSeat = m_drillSeat.has_value() ? *m_drillSeat : m_drillSeat.emplace();
+  // The drill's run on the real screens, through the drill's own host: nothing of it reaches the
+  // real run, its visit counts or its developer page.
+  const SeatScreensResult seen =
+    drillSeat.Show(m_ui, m_drill.Session().Feed(m_arden), m_drill.Session().Host().orders, false, m_window.IsFullScreen());
+  m_toggleFullScreen = seen.toggleFullScreen;
+  const NeuronClient::Rect band = {bounds.left, bounds.top, bounds.right, bounds.top + DrillBandHeight(m_ui)};
+  // S4.14's seam: the Briefing notes each step's target under DrillTargetId, and reports the cards
+  // the drill waits for in SeatScreensResult; until it does, the coach mark points at the band.
+  CommonLogic::DrillEvents events = ShowDrillCoach(m_ui, m_drill, m_arden, band);
+  events.raidCardOpened = seen.raidCardOpened;
+  events.siegeReportOpened = seen.siegeReportOpened;
+  events.visitEnded = seen.endVisit;
+  const bool leave = ShowDrillBandWithLeave(m_ui, band);
+  if (leave)
+  {
+    LeaveDrill();
+  }
+  else if (m_drill.Update(events))
+  {
+    m_window.RequestRedraw();
+  }
+}
+
+void Client::BeginDrill()
+{
+  const bool wasPaused = m_drill.RealRunPaused();
+  if (!wasPaused)
+  {
+    // The real visit stops here; what the player does in the drill is not part of it.
+    m_visits.Leave(MomentNow());
+  }
+  if (m_drill.Begin(m_runHost, m_clock.Anchor(), WallClock::WallNow()))
+  {
+    m_drillSeat.emplace();
+  }
+  else if (!wasPaused && m_attending)
+  {
+    m_visits.Attend(MomentNow());
+  }
+  m_window.RequestRedraw();
+}
+
+void Client::LeaveDrill()
+{
+  m_drill.Leave(m_clock.Anchor(), WallClock::WallNow());
+  m_drillSeat.reset();
+  if (m_attending)
+  {
+    m_visits.Attend(MomentNow());
+  }
+  m_window.RequestRedraw();
+}
+
 void Client::PassOnVisits()
 {
   for (const Visit& visit : m_visits.TakeFinished())
@@ -410,7 +516,7 @@ void Client::ScheduleWake()
   {
     due = due.has_value() ? std::min(*due, *check) : *check;
   }
-  if (m_savePolicy.has_value() && m_runHost.save)
+  if (m_savePolicy.has_value() && m_runHost.save && !m_drill.RealRunPaused())
   {
     const std::int64_t save = m_savePolicy->NextIntervalWallMilliseconds();
     due = due.has_value() ? std::min(*due, save) : save;
@@ -426,6 +532,11 @@ void Client::ScheduleWake()
 
 int Client::Finish(int _exitCode)
 {
+  // A drill left open is ended, so the real run is saved at the time it was paused at.
+  if (m_drill.RealRunPaused())
+  {
+    m_drill.Leave(m_clock.Anchor(), WallClock::WallNow());
+  }
   m_visits.Close(MomentNow());
   PassOnVisits();
   if (m_savePolicy.has_value())
@@ -438,7 +549,7 @@ int Client::Finish(int _exitCode)
 
 void Client::SaveIfDue()
 {
-  if (!m_savePolicy.has_value() || !m_runHost.save)
+  if (!m_savePolicy.has_value() || !m_runHost.save || m_drill.RealRunPaused())
   {
     return;
   }

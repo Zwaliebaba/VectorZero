@@ -25,6 +25,8 @@ struct SeatScreensResult
   std::uint32_t actionsTaken = 0;
   bool expectedOpenedWithNothingToDecide = false;
   std::optional<double> redrawAfterSimSeconds; // the map's: how much sim time may pass before it must be drawn again
+  bool raidCardOpened = false;                 // for the drill (Interface.md 11.2, step 3): set by the Briefing (S4.14)
+  bool siegeReportOpened = false;              // for the drill (step 7): set by the Briefing (S4.14)
 };
 
 /// The four screens of stage 4 (MvpPlan 3.10, S4.8) behind tabs, keys 1 to 3: the desk, the

@@ -5,6 +5,7 @@
 #include "DevControls.h"
 #include "DevScreen.h"
 #include "DrawList.h"
+#include "DrillFlow.h"
 #include "FrameStats.h"
 #include "GraphicsDevice.h"
 #include "LaunchOptions.h"
@@ -82,6 +83,11 @@ private:
   /// The seat screens, read from the run host's seat at the client's clock. Returns how much sim
   /// time may pass before the map must be drawn again, when it is on screen.
   [[nodiscard]] std::optional<double> ShowSeat();
+  /// The drill's screens, while one is offered, running or at its last card (Interface.md 11).
+  void ShowDrill();
+  /// Pauses the real run and begins a drill; ends the drill and resumes the real run (ADR-023).
+  void BeginDrill();
+  void LeaveDrill();
   /// Hands each visit whose record is complete to the visit log.
   void PassOnVisits();
   /// Wakes the loop in time for the next frame something on screen asked for, or the next moment
@@ -119,6 +125,8 @@ private:
   std::optional<CommonLogic::SimTime> m_lastVisitEnd;
   CommonLogic::StarSystem m_arden; // the client's own map: never the world's (ADR-014)
   SeatScreens m_seat;
+  std::optional<SeatScreens> m_drillSeat; // the drill's screens: their tabs and drafts are not the real run's
+  DrillFlow m_drill;
   bool m_toggleFullScreen = false;
   std::optional<SavePolicy> m_savePolicy; // from the moment the run folder is known
   bool m_askingSeen = false;              // the questions now open were seen opening
