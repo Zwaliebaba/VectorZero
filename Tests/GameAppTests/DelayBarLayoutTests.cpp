@@ -147,6 +147,16 @@ void AssertLaidOut(const GameApp::DelayBarLayout& _layout, const std::wstring& _
       Assert::IsFalse(Overlap(placed[a], mark.visual), (_what + L": a label over a mark").c_str());
     }
   }
+  // A tick time keeps the whole gap from every label: "Now 07:03" touched the 08:00 tick.
+  constexpr float GAP_PIXELS = 1.0f * PIXELS_PER_MILLIMETER;
+  for (const GameApp::DelayBarTick& tick : _layout.ticks)
+  {
+    for (const GameApp::DelayBarLabel& label : _layout.labels)
+    {
+      Assert::IsFalse(tick.rect.has_value() && Overlap(label.rect, tick.rect.value_or(Rect{}).Inflated(GAP_PIXELS * 0.99f)),
+                      (_what + L": a tick time touches " + label.text).c_str());
+    }
+  }
 }
 
 } // namespace
@@ -178,6 +188,37 @@ public:
         AssertLaidOut(layout, name + L" at " + std::to_wstring(width) + L" mm");
         // From the widths two panes and three give a card, the labels sit beside their marks.
         Assert::IsTrue(width < 125.0f || !layout.keyed, (name + L" is keyed at " + std::to_wstring(width) + L" mm").c_str());
+      }
+    }
+  }
+
+  // The drill's step 4 has Now and the order's two marks at its left end, the rest a day and more
+  // away at its right: a label of the far marks is not slid back over the near ones (redesign
+  // review 1, finding 12), at every width that is not keyed.
+  TEST_METHOD(TheDrillsFarLabelsStayClearOfItsLeftEnd)
+  {
+    for (int step = 0; step <= 36; ++step)
+    {
+      const float width = 130.0f + 2.5f * static_cast<float>(step); // 130 mm to 220 mm
+      const GameApp::DelayBarLayout layout = LayOut(DrillStepFour(), width, false);
+      Assert::IsFalse(layout.keyed);
+      float nearRight = layout.area.left;
+      for (const GameApp::DelayBarLabel& label : layout.labels)
+      {
+        if (label.kind == DelayMarkKind::Now || label.kind == DelayMarkKind::OrderArrives || label.kind == DelayMarkKind::ResultHeard)
+        {
+          nearRight = std::max(nearRight, label.rect.right);
+        }
+      }
+      for (const GameApp::DelayBarLabel& label : layout.labels)
+      {
+        const bool byTheOrder =
+          label.kind == DelayMarkKind::Now || label.kind == DelayMarkKind::OrderArrives || label.kind == DelayMarkKind::ResultHeard;
+        // Touching the near labels' extent is allowed; reaching over it by more than the gap is not.
+        Assert::IsTrue(byTheOrder || label.rect.left >= nearRight - 1.0f * PIXELS_PER_MILLIMETER,
+                       (label.text + L" is over the left end at " + std::to_wstring(width) + L" mm: " + std::to_wstring(label.rect.left) +
+                        L" against " + std::to_wstring(nearRight))
+                         .c_str());
       }
     }
   }

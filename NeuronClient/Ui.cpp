@@ -18,6 +18,7 @@ constexpr double CORNER_MILLIMETERS = 1.2;
 constexpr double ROW_PADDING_MILLIMETERS = 2.0;
 constexpr double PAGE_SWIPE_MILLIMETERS = 8.0; // a pan shorter than this on a list does not turn the page
 constexpr float HEADING_SCALE = 1.35f;
+constexpr float UNWRAPPED_WIDTH_PIXELS = 1.0e7f; // wider than any line, so that a measure does not wrap
 constexpr float FOCUS_RING_PIXELS = 2.0f;
 constexpr float TAB_UNDERLINE_PIXELS = 3.0f;
 constexpr float MARK_PRESSED_RING_PIXELS = 2.0f;
@@ -398,6 +399,45 @@ Size Ui::Measure(std::wstring_view _text, const TextStyle& _style, float _maxWid
   return m_measure(_text, _style, _maxWidthPixels);
 }
 
+std::wstring Ui::FitLine(std::wstring_view _text, const TextStyle& _style, float _widthPixels) const
+{
+  const auto lineWidth = [&](std::wstring_view _line) { return Measure(_line, _style, UNWRAPPED_WIDTH_PIXELS).width; };
+  if (lineWidth(_text) <= _widthPixels)
+  {
+    return std::wstring(_text);
+  }
+  // The longest start of it that fits with "…" after it, found by halving: a longer start is never narrower.
+  const auto shortened = [&](std::size_t _length)
+  {
+    std::wstring_view kept = _text.substr(0, _length);
+    if (!kept.empty() && kept.back() >= 0xD800 && kept.back() <= 0xDBFF) // never half of a surrogate pair
+    {
+      kept.remove_suffix(1);
+    }
+    while (!kept.empty() && (kept.back() == L' ' || kept.back() == L'\u00B7')) // nor a dangling " ·"
+    {
+      kept.remove_suffix(1);
+    }
+    return std::wstring(kept) + L"\u2026";
+  };
+  std::size_t fits = 0;
+  std::size_t tooLong = _text.size();
+  while (tooLong - fits > 1)
+  {
+    const std::size_t middle = fits + (tooLong - fits) / 2;
+    if (lineWidth(shortened(middle)) <= _widthPixels)
+    {
+      fits = middle;
+    }
+    else
+    {
+      tooLong = middle;
+    }
+  }
+  std::wstring line = shortened(fits);
+  return lineWidth(line) <= _widthPixels ? line : std::wstring();
+}
+
 void Ui::Panel(const Rect& _area)
 {
   m_draw->FillRect(_area, m_theme.panel, Pixels(CORNER_MILLIMETERS));
@@ -408,6 +448,42 @@ float Ui::Label(const Rect& _area, std::wstring_view _text, const TextStyle& _st
   const Size size = Measure(_text, _style, _area.Width());
   m_draw->Text(_text, _style, {_area.left, _area.top, _area.right, _area.top + size.height}, _color);
   return size.height;
+}
+
+std::wstring Ui::LabelLine(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color)
+{
+  // Measured without a wrap, a line is as wide as it is; the longest start of it that fits, with
+  // "…" after it, is drawn when the whole does not.
+  constexpr float UNWRAPPED = 1.0e9f;
+  const float width = _area.Width();
+  std::wstring line(_text);
+  if (Measure(line, _style, UNWRAPPED).width > width)
+  {
+    std::size_t low = 0;
+    std::size_t high = _text.size();
+    while (low < high)
+    {
+      const std::size_t middle = (low + high + 1) / 2;
+      if (Measure(std::wstring(_text.substr(0, middle)) + L"…", _style, UNWRAPPED).width <= width)
+      {
+        low = middle;
+      }
+      else
+      {
+        high = middle - 1;
+      }
+    }
+    std::wstring_view kept = _text.substr(0, low);
+    while (!kept.empty() && (kept.back() == L' ' || kept.back() == L'·'))
+    {
+      kept.remove_suffix(1);
+    }
+    line = std::wstring(kept) + L"…";
+  }
+  const float height = Measure(line, _style, UNWRAPPED).height;
+  const float top = _area.Center().y - height * 0.5f;
+  m_draw->Text(line, _style, {_area.left, top, _area.right, top + height}, _color);
+  return line;
 }
 
 bool Ui::Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emphasis _emphasis)
@@ -1097,7 +1173,7 @@ Rect Ui::PlaceBeside(const Rect& _anchor, Size _size, std::span<const Rect> _avo
   if (!_avoid.empty())
   {
     // No side is clear of what it must not cover: the nearest place on the screen, above or below
-    // the anchor's middle, that is clear, though it may cover the anchor itself.
+    // the anchor's middle, that is clear; failing that, the foot of the screen.
     const float spacing = std::max(1.0f, SpacingPixels());
     const int steps = static_cast<int>(room.Height() / spacing);
     for (int step = 0; step <= steps; ++step)
@@ -1112,6 +1188,7 @@ Rect Ui::PlaceBeside(const Rect& _anchor, Size _size, std::span<const Rect> _avo
         }
       }
     }
+    return Rect::At({across, room.bottom - _size.height}, _size);
   }
   // No side has room: over the anchor, kept on the screen.
   return Rect::At({across, ClampStart(_anchor.bottom + reach, _size.height, room.top, room.bottom)}, _size);

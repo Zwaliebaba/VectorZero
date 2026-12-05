@@ -53,7 +53,7 @@ The owner's decision of 5 December 2026: plain in-game names for the design's te
 | Handled by doctrine | **Handled for you** | What standing orders did, and what you could no longer reach in time. | Briefing |
 | Optional (opportunities) | **Worth a look** | Something you may do, already filled in. | Briefing |
 | Expected, and the timeline | **What's coming** | Everything you expect to hear, and everything due to happen, in time order. | Tab |
-| End visit | **Done for now** | Ends this visit and tells you when the next news is due. | Top bar |
+| End visit | **Done for now** ("Done" on a phone) | Ends this visit and tells you when the next news is due. | Top bar |
 | act-by | **standing orders act** | The moment the commander there stops waiting for you and does what the standing order says. | Delay bar, cards |
 | leave-by | **change by** / **decide by** | The last moment an order can leave you and still arrive before standing orders act. | Cards, headline |
 | lands | **arrives there** | When your order reaches the place it is for. | Delay bar |
@@ -70,7 +70,8 @@ The owner's decision of 5 December 2026: plain in-game names for the design's te
 | unknown contact inbound | **Unknown ships heading for {place}** | Ships nobody has identified could reach one of your places within a day. | Cards |
 | settlement under assault | **{Place} under siege** | Raiders are at the place and its clock is running. | Cards |
 | settlement threatened | **Help for {place}** | Whether the region's reserve goes to a threatened place, and when. | Cards, Standing orders page |
-| convoy threatened | **Convoy {name} in danger** | Something is waiting in the approach your convoy is about to enter. | Cards |
+| convoy threatened | **{Convoy} in danger** | Something is waiting in the approach your convoy is about to enter. | Cards |
+| convoy | **the {from}–{to} convoy** | A convoy is named by its route, from where it loaded to where it is bound; where two share a route, by when it left as well: "the Pale Harbor–Halla convoy of Tue 07:00". Its two ends are the bodies it loads at and is bound for, not their regions (the owner's decision of 5 December 2026). | Cards, the order composer |
 | supply low | **{Region} running low on {good}** | A store will run dry within 10 days. | Cards |
 | stand to | **raise the alert** | Freighters stay in port and the guard stays home; the place makes a quarter less until it is over. | Answers |
 | shadow | **scout them** | One ship flies past them without stopping and reports who they are and how strong. | Answers |
@@ -137,8 +138,8 @@ The owner decided on 5 December 2026: on the phone the map is a tab of the botto
 One line, the same on every tab:
 
 - **Left: where and when.** "Mon 07:03 · aboard the court ship" in the body size, the time in bold. Tapping it opens a popover: "You are aboard the court ship, bound for Vesper Works, arriving Tue 07:00. News from Vesper takes 2 min to reach you, from Home 17 min, from the Pale 4 h 59 min." The figures are the light from the seat to each governor (`SeatLink`), as the Regions tab shows them.
-  *As built (ADR-024):* docked, the popover reads "You are aboard the court ship at Halla." A seat that rides with no force reads "at Halla", or "on the way to …".
-- **Right: "Done for now".** A secondary button (12.1), never the primary. Under it, or beside it from two panes up, the next news (5.8): "Next news 17:00".
+  *As built (ADR-024):* docked, the popover reads "You are aboard the court ship at Halla." A seat that rides with no force reads "at Halla", or "on the way to …". The line is one line at every size: on a phone it leaves the arrival to the popover, and what still does not fit ends in "…".
+- **Right: "Done for now".** A secondary button (12.1), never the primary. Under it, or beside it from two panes up, the next news (5.8): "Next news 17:00". On a phone it reads **"Done"**, so that where the seat is stays visible beside it (the owner's decision of 5 December 2026); it does the same.
 - **Right: "⋯".** A quiet button that opens a menu: *Full screen* / *Window* (ADR-002's toggle, moved here), *Glossary*, *Run the drill again*, *Show hints again*, *Developer* (under `--dev` only), *About this build*.
 
 "New operation" leaves the top bar. It is the primary action of the Regions tab when nothing else is (6.1), a button on every force (6.2), and an entry on the Briefing when the Briefing is quiet (5.7). The developer page keeps the 9 key (MvpPlan 3.8).
@@ -299,7 +300,7 @@ The two clocks of D49, drawn. It is a small space-time diagram: two lanes, one f
 
 On the phone the bar is the full card width and about 26 mm tall, and carries its marks and a few tick times only: every label moves into a key of one line per mark directly under the bar, led by the mark's shape ("⛨ standing orders 09:50", "▲ could arrive from 11:50", "▬ change by 09:48", "◆ arrives 07:05 · ● result 07:07", "▶ falls Thu 11:50", "◆ your order arrives 07:05 there · ● result 07:07 here"). From two panes up it is about 30 mm tall and the labels sit beside their marks, placed by the rule of 12.6.
 
-*As built (S4.14, ADR-024):* a full bar too narrow for every label beside its mark takes the phone's keyed form, so no label is ever dropped; on the two runs the tests lay out, labels fit beside their marks from about 122 mm of bar.
+*As built (S4.14, ADR-024):* a full bar too narrow for every label beside its mark takes the phone's keyed form, so no label is ever dropped; on the two runs the tests lay out, labels fit beside their marks from 120 mm of bar (the owner's moment) and 87.5 mm (the drill's step 4). A label slides to the nearest free place in any of its rows, so a far mark's label stays near it rather than crowding the marks at "Now"; where that leaves a label with no room, the rows are tried one at a time before the bar is keyed. A tick time keeps a whole gap from every label, "Now" included.
 
 Worked example, the Vesper Works row of the owner's moment: now 07:03; order arrives there 07:05; result heard here 07:07; standing orders act there at 09:50, heard 09:51; could arrive from 11:50; change by 09:48; can fall from Thu 11:50, off scale. At 2 min of light the legs are close to vertical, which is the point: Vesper is near, and the bar shows it.
 
@@ -394,7 +395,7 @@ No row estimates who would win a fight or what would be lost: the rules decide a
 ### 5.12 Briefing, per size class
 
 - **Phone.** One column: top bar, headline, then the cards. A decision card opened fills the screen under "‹ Briefing"; the primary button is pinned to the bottom above the tab bar, so it is always under the thumb. [briefing-decision-phone.png](Mockups/Redesign/briefing-decision-phone.png), [briefing-quiet-phone.png](Mockups/Redesign/briefing-quiet-phone.png).
-- *As built (S4.14, ADR-024), every size class:* the list, an opened card and "Compare outcomes" turn a whole block at a time (a sentence, the answers, the bar), by a swipe, the wheel, or "More ▾" and "▴ Back up", because the kit cannot clip a block cut by the edge. There is no smooth scrolling.
+- *As built (S4.14, ADR-024), every size class:* the list, an opened card and "Compare outcomes" are shown a page at a time, by a swipe, the wheel, or "More ▾" and "▴ Back up", because the kit cannot clip a block cut by the edge. A page is the whole blocks that fit above the pager and the pinned footer (a sentence, one answer, the bar); a turn brings the first block that did not fit to the top. Each answer is a block of its own; a group's heading is one block with its first card, and a card's question one block with its first answer, so a page never ends on a heading or a question. The folded aims are one line, cut with "…" where narrow. There is no smooth scrolling.
 - **Tablet.** The headline spans both panes. Left pane: the card list. Right pane: the opened card, with the primary button at its foot. With nothing opened, the right pane shows the first card of the highest group opened. [briefing-decision-tablet.png](Mockups/Redesign/briefing-decision-tablet.png), [briefing-quiet-tablet.png](Mockups/Redesign/briefing-quiet-tablet.png).
 - **Desktop.** Headline over the first two panes. Left: the list. Middle: the opened card. Right: the map, showing the opened card's contact and places (8.1). [briefing-decision-desktop.png](Mockups/Redesign/briefing-decision-desktop.png), [briefing-quiet-desktop.png](Mockups/Redesign/briefing-quiet-desktop.png).
 
@@ -517,6 +518,8 @@ One line above the map names the chosen thing in words, and "Details" opens the 
 
 - **Short:** "**Contact 8** · in sight · strength 8 to 10 · seen 06:59 there 🕑 2 min old".
 - **Details** (a popover): "Coming to a stop at 13:21 on its present course. It could reach Vesper Works from 11:50 at the earliest. Seen burning hard. Its light left it at 06:59 and reached you at 07:02." and "Open its card" (secondary).
+- **On a phone** the line is too narrow for the age chip and two buttons of 9 mm, so the caption takes two rows: the name and summary on top, and the age chip, "Details" and "Legend" beneath, so that the age of the report stays on screen. It keeps both rows with nothing chosen, so choosing does not move the map (the owner's decision of 5 December 2026).
+- **Never wrapped:** on every screen the line is cut with "…" where it does not fit; Details holds the whole of it.
 
 ### 8.5 Compact controls
 
@@ -569,7 +572,7 @@ The texts are those of 2.1, word for word. The glossary of `GameDesign.md` is th
 
 A hint is a small card with a pointer, anchored to what it explains, with "Got it" (quiet). Each is shown once per player, remembered in the run folder beside the run's logs and not in `Run.sav` (the owner's decision of 5 December 2026), and at most one is on screen at a time; a hint never covers a primary button. "⋯ › Show hints again" resets them.
 
-*As built (ADR-024):* a hint takes the first side of its anchor that is clear of the Primary buttons drawn in its frame. Where no side is clear, it moves up or down the screen to the nearest clear place, and may then cover its anchor.
+*As built (ADR-024):* a hint takes the first side of its anchor (below, above, right, left) that has room and is clear of the Primary buttons drawn in its frame. Where no side is, it moves up or down the screen to the nearest place clear of both its anchor and those buttons, and failing that sits at the foot of the screen. It never covers its anchor.
 
 | Hint | When it first shows | Text |
 |---|---|---|

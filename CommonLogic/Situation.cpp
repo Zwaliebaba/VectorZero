@@ -69,6 +69,13 @@ void Situation::Serialize(NeuronCore::SaveArchive& _archive)
                     });
   _archive.Value(byOrder);
   SerializeOptional(_archive, ended, [&](SimTime& _time) { _time.Serialize(_archive); });
+  SerializeOptional(_archive, convoy,
+                    [&](ConvoyPassage& _passage)
+                    {
+                      _archive.Value(_passage.from.index);
+                      _archive.Value(_passage.to.index);
+                      _passage.departure.Serialize(_archive);
+                    });
 }
 
 } // namespace CommonLogic

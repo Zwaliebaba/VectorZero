@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" and "Universe format 8" below. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9" below. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -202,7 +202,7 @@ Written with the client's half of S4.9 (ADR-015). It was first numbered "version
 |---|---|
 | Magic number | the four bytes `VZRF` |
 | Run-file frame | u32, 1 |
-| The universe | u64 count, then that many bytes: the universe's own save, beginning with its own `VZSV` and its universe format, 7 today |
+| The universe | u64 count, then that many bytes: the universe's own save, beginning with its own `VZSV` and its universe format, 8 today |
 | The clock anchor | i64 wall time in milliseconds since the Unix epoch, i64 the sim time it stands for, i64 the speed in sim milliseconds per wall millisecond |
 | The run's marks | u8 counting, i32 delay scale in hundredths |
 
@@ -244,17 +244,27 @@ They are written before anything that names a body. A loader adds each, with its
 
 `GameLogicTests` holds it: a hosted run with a base, saved at 30 hours, restored and caught up to three days, saves the same bytes as one that ran straight to three days; and a save cut in half is refused, leaving the run in play as it was.
 
-## Universe format 8: what each raider base has been paid
+## Universe format 8: a convoy's passage
 
-Written with D61 (the owner's decision of 5 December 2026, ADR-011). A buy-off's price rises with every buy-off paid to the same raider base, whichever region paid it, so the universe keeps a count for each payee. Format 8 adds it at the end of the universe's layout, after the operations:
+Written with the owner's decision of 5 December 2026 that a convoy is named by its route ("the Pale Harbor–Halla convoy", and "… of Tue 07:00" where two share it). The seat knows a convoy only from the situations raised about it, so a "convoy threatened" situation carries the convoy's passage as its governor knew it when it opened it. A situation, wherever it is saved (a governor's, a seat's reading, a report in flight), ends with:
+
+| Field | Encoding |
+|---|---|
+| Convoy passage | presence byte, then u16 the body it loaded at, u16 the body it is bound for, i64 its departure in sim milliseconds |
+
+A situation's least size on disk grows by the presence byte. `CommonLogicTests` saves a situation with a passage and reads it back to the same bytes.
+
+## Universe format 9: what each raider base has been paid
+
+Written with D61 (the owner's decision of 5 December 2026, ADR-011). A buy-off's price rises with every buy-off paid to the same raider base, whichever region paid it, so the universe keeps a count for each payee. Format 9 adds it at the end of the universe's layout, after the operations:
 
 | Field | Encoding |
 |---|---|
 | Buy-off tallies | u64 count, then each: u8 the raiders' empire, u8 1 if they have a base and 0 if not, u16 the base's body (0 when there is none), i32 the buy-offs paid to them |
 
-The tallies are kept in the order each payee was first paid. The loader refuses, beyond format 7's list, a tally of fewer than one payment. A region's own count of its buy-offs stays in its governor, as before; it no longer sets the price.
+The tallies are kept in the order each payee was first paid. The loader refuses, beyond format 8's list, a tally of fewer than one payment. It also reads a format 8 save, the one exception to loading only the build's own format: format 8 is format 9 without the tallies, so it loads as a universe in which no buy-off has been paid, and is saved again as format 9. Saves of format 8 were written by builds of `main` before D61, and nothing in them is read differently. A region's own count of its buy-offs stays in its governor, as before; it no longer sets the price.
 
-`GameLogicTests` holds it: two regions pay the same base and a third payee is paid once, and the save, loaded, keeps each count and hashes as the universe that wrote it.
+`GameLogicTests` holds it: two regions pay the same base and a third payee is paid once, and the save, loaded, keeps each count and hashes as the universe that wrote it; a save with the tallies cut off and its header set to format 8 loads with none paid, and one of format 7 is refused.
 
 ## What comes next
 
@@ -265,4 +275,4 @@ The anchor is the client's and lives in `GameApp`, so in the one-process MVP it 
 ## What it forecloses
 
 - Text formats and general-purpose serialization libraries (R14).
-- Loading a save from another version, or from a build that does not know one of its event kinds.
+- Loading a save from another version, or from a build that does not know one of its event kinds. The one exception is universe format 8, which format 9 reads with no buy-off paid.

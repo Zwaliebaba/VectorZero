@@ -16,6 +16,7 @@
 #include "Universe.h"
 #include "World.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cmath>
 #include <cstdlib>
@@ -52,6 +53,11 @@ constexpr BodyId BRASK{1};
 constexpr BodyId TUVE{2};
 constexpr BodyId VESPER_WORKS{3};
 constexpr BodyId VESPER_CUT{4};
+
+// Where a universe's save keeps its format, and the size of its buy-off tallies (ADR-006).
+constexpr std::size_t FORMAT_OFFSET = 4;
+constexpr std::size_t TALLY_COUNT_BYTES = 8;
+constexpr std::size_t TALLY_BYTES = 1 + 1 + 2 + 4;
 constexpr BodyId ASHFALL{5};
 constexpr BodyId PALE_HARBOR{6};
 constexpr BodyId FARPOINT{7};
@@ -523,6 +529,25 @@ public:
       Assert::AreEqual(1, loaded->BuyOffsPaidTo(vesperCut));
       Assert::AreEqual(universe.StateHash(), loaded->StateHash());
     }
+
+    // Universe format 8 is format 9 without the tallies, and loads as a universe with none paid: the
+    // count of two tallies and the tallies themselves are cut off, and the format, the four bytes
+    // after the magic number, set back to 8. Format 7 is refused.
+    std::vector<std::byte> bytes = written.Bytes();
+    bytes.resize(bytes.size() - TALLY_COUNT_BYTES - 2 * TALLY_BYTES);
+    bytes[FORMAT_OFFSET] = std::byte{8};
+    auto formatEight = NeuronCore::SaveArchive::ForReading(bytes);
+    const std::optional<GameLogic::Universe> eight = GameLogic::Universe::Load(formatEight);
+    Assert::IsTrue(eight.has_value());
+    if (eight.has_value())
+    {
+      Assert::AreEqual(0, eight->BuyOffsPaidTo(ashfall));
+      Assert::AreEqual(0, eight->BuyOffsPaidTo(vesperCut));
+      Assert::AreEqual(universe.Now().InMilliseconds(), eight->Now().InMilliseconds());
+    }
+    bytes[FORMAT_OFFSET] = std::byte{7};
+    auto formatSeven = NeuronCore::SaveArchive::ForReading(bytes);
+    Assert::IsFalse(GameLogic::Universe::Load(formatSeven).has_value());
   }
 
   // A buy-off is an emergency payment, which is what a reserve is for, and may spend it (the owner's

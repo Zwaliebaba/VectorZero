@@ -273,6 +273,26 @@ public:
 TEST_CLASS(UiKitTests)
 {
 public:
+  // A line fitted to a width: whole where it fits, otherwise cut with "…" and never wider than the
+  // width, without a dangling " ·", and empty where not even "…" fits. Ten pixels a character here.
+  TEST_METHOD(FitLineCutsALineWithAnEllipsis)
+  {
+    const NeuronClient::Ui ui(FakeMeasure);
+    NeuronClient::TextStyle style;
+    style.emPixels = 20.0f;
+    Assert::AreEqual(std::wstring(L"Contact 8"), ui.FitLine(L"Contact 8", style, 90.0f));
+    Assert::AreEqual(std::wstring(L"Contact\u2026"), ui.FitLine(L"Contact 8 \u00B7 in sight", style, 90.0f));
+    Assert::AreEqual(std::wstring(L"Contact 8\u2026"), ui.FitLine(L"Contact 8 \u00B7 in sight", style, 125.0f));
+    Assert::AreEqual(std::wstring(L"\u2026"), ui.FitLine(L"Contact 8", style, 10.0f));
+    Assert::AreEqual(std::wstring(), ui.FitLine(L"Contact 8", style, 5.0f));
+    for (int widthPixels = 0; widthPixels < 220; widthPixels += 7)
+    {
+      const auto width = static_cast<float>(widthPixels);
+      const std::wstring line = ui.FitLine(L"Contact 8 \u00B7 in sight \u00B7 strength 8 to 10", style, width);
+      Assert::IsTrue(FakeMeasure(line, style, 1.0e7f).width <= width);
+    }
+  }
+
   // A popover is drawn on a second layer: what it covers takes no touch, a tap outside closes it and
   // does nothing else, and the buttons inside it work.
   TEST_METHOD(ATargetUnderAnOpenPopoverTakesNoTouch)
@@ -349,6 +369,47 @@ public:
       harness.Frame({}, build);
       Assert::AreEqual(!avoid, overlaps(area, send));
       Assert::IsTrue(area.Width() > 0.0f);
+    }
+  }
+
+  // A popover kept clear of its own anchor, where the anchor leaves no side with room, goes to the
+  // nearest clear place and never over it (Interface.md 12.3, 10.2).
+  TEST_METHOD(APopoverKeptClearOfALargeAnchorIsNotOverIt)
+  {
+    const NeuronClient::WidgetId popover = NeuronClient::MakeId("popover");
+    const Rect anchor = {0, 0, 1'600, 700}; // most of the 1,600 × 1,000 view
+    const std::array<Rect, 1> avoid = {anchor};
+    Harness harness;
+    Rect area{};
+    harness.Frame({},
+                  [&](NeuronClient::Ui& _ui)
+                  {
+                    _ui.OpenPopover(popover);
+                    static_cast<void>(
+                      _ui.Popover(popover, anchor, {600, 200}, [&area](NeuronClient::Ui&, const Rect& _area) { area = _area; }, avoid));
+                  });
+    Assert::IsTrue(area.Width() > 0.0f);
+    Assert::IsTrue(area.top >= anchor.bottom, L"the popover is over its anchor");
+  }
+
+  // One line, cut with "…" where it does not fit, and drawn whole where it does.
+  TEST_METHOD(ALabelLineIsCutWithAnEllipsis)
+  {
+    Harness harness;
+    std::wstring cut;
+    std::wstring whole;
+    harness.Frame({},
+                  [&](NeuronClient::Ui& _ui)
+                  {
+                    cut = _ui.LabelLine({0, 0, 300, 90}, L"Mon 07:03 · on the way to Vesper Works, arriving Tue 07:00", _ui.Body(),
+                                        _ui.Colors().text);
+                    whole = _ui.LabelLine({0, 100, 1'500, 190}, L"Mon 07:03 · at Halla", _ui.Body(), _ui.Colors().text);
+                  });
+    Assert::IsTrue(cut.ends_with(L"…") && cut.starts_with(L"Mon 07:03"), cut.c_str());
+    Assert::AreEqual(L"Mon 07:03 · at Halla", whole.c_str());
+    for (const NeuronClient::TextItem& item : harness.Drawn().Texts())
+    {
+      Assert::IsTrue(FakeMeasure(item.text, item.style, 1.0e6f).width <= item.bounds.Width() + 0.5f, item.text.c_str());
     }
   }
 

@@ -235,12 +235,20 @@ public:
     return *m_draw;
   }
   [[nodiscard]] Size Measure(std::wstring_view _text, const TextStyle& _style, float _maxWidthPixels) const;
+  /// _text on one line no wider than _widthPixels: whole if it fits, otherwise cut at a character and
+  /// ended with "…", and empty if not even "…" fits. What it returns is never wrapped when drawn in a
+  /// rectangle _widthPixels wide.
+  [[nodiscard]] std::wstring FitLine(std::wstring_view _text, const TextStyle& _style, float _widthPixels) const;
 
   // ── Widgets ──────────────────────────────────────────────────────────────────────────────────
   void Panel(const Rect& _area);
 
   /// Text wrapped at the width of _area, from its top left. Returns the height it took.
   float Label(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color);
+
+  /// Text on one line, centred down _area: what does not fit across it is cut and ends in "…".
+  /// Returns the text drawn.
+  std::wstring LabelLine(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color);
 
   /// True in the frame it is activated.
   bool Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emphasis _emphasis = Emphasis::Secondary);

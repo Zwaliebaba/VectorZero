@@ -22,9 +22,11 @@ namespace
 constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 
 // The universe format (ADR-006): the version of the universe's own save, counted apart from the
-// run-file frame around it. A loader refuses any other; there is no migration in the MVP, and a
-// new format starts a new run.
-constexpr std::uint32_t UNIVERSE_FORMAT = 8;
+// run-file frame around it. A loader refuses any other but format 8, which is format 9 without the
+// buy-off tallies; there is no other migration in the MVP, and a new format starts a new run.
+constexpr std::uint32_t UNIVERSE_FORMAT = 9;
+/// The one earlier format a loader still reads: format 9 without the buy-off tallies (ADR-006).
+constexpr std::uint32_t UNIVERSE_FORMAT_WITHOUT_TALLIES = 8;
 
 // The smallest a pool can be on disk: amount, rate, since, resource, reserve, base rate, the two
 // flags and the two presence bytes of its predicted events.
@@ -492,7 +494,7 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Expect(SAVE_MAGIC);
   std::uint32_t version = UNIVERSE_FORMAT;
   _archive.Value(version);
-  if (version != UNIVERSE_FORMAT)
+  if (version != UNIVERSE_FORMAT && !(_archive.IsReading() && version == UNIVERSE_FORMAT_WITHOUT_TALLIES))
   {
     _archive.Fail();
   }
@@ -546,7 +548,12 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     return;
   }
 
-  // Universe format 8: the buy-offs paid to each payee (D61, ADR-006).
+  // Universe format 9: the buy-offs paid to each payee (D61, ADR-006). A format 8 save has none.
+  if (version == UNIVERSE_FORMAT_WITHOUT_TALLIES)
+  {
+    m_buyOffTallies.clear();
+    return;
+  }
   std::uint64_t tallies = m_buyOffTallies.size();
   _archive.Count(tallies, BUY_OFF_TALLY_BYTES);
   if (_archive.IsReading())
