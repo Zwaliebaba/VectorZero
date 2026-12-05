@@ -212,4 +212,45 @@ inline constexpr std::int64_t VISIT_AWAY_MINUTES = 5;
 /// A visit ends when the window has had no input for this long.
 inline constexpr std::int64_t VISIT_IDLE_MINUTES = 5;
 
+// ── Raids (section 14, S4.9) ────────────────────────────────────────────────────────────────────
+
+/// The raiders' base lies this far from Vesper Works, in thousandths of an AU, for the whole of a
+/// generated plan: outside the Works' low-burn reach and within 1 AU (the owner's answer of 4
+/// December 2026). Its guard is drawn from these strengths.
+inline constexpr std::int32_t RAIDER_BASE_NEAREST_MILLI_AU = 300;
+inline constexpr std::int32_t RAIDER_BASE_FARTHEST_MILLI_AU = 1'000;
+inline constexpr std::int32_t RAIDER_BASE_GUARD_FEWEST_POINTS = 2;
+inline constexpr std::int32_t RAIDER_BASE_GUARD_MOST_POINTS = 4;
+
+/// A generated plan covers this many days from the start of the run, and one raid arrives in each
+/// slot of this many days, at a moment drawn evenly through it.
+inline constexpr std::int64_t RAID_PLAN_DAYS = 14;
+inline constexpr std::int64_t RAID_SLOT_DAYS = 2;
+
+/// A generated raid's strength is drawn evenly from these: the strengths section 13's sweep runs.
+inline constexpr std::int32_t RAID_FEWEST_POINTS = 1;
+inline constexpr std::int32_t RAID_MOST_POINTS = 12;
+
+/// The thrust of a raid that burns low is drawn from this floor up to LOW_BURN_CEILING_MILLI_G; a
+/// hard burn, from above the ceiling up to WARSHIP_THRUST_CEILING_MILLI_G.
+inline constexpr std::int32_t RAID_LOW_BURN_FLOOR_MILLI_G = 100;
+
+/// A raid that coasts burns this long at each end: the hour's warning of D27.
+inline constexpr std::int64_t COAST_BURN_EACH_END_MINUTES = 60;
+
+/// A generated raid coasts only to a target it reaches within this long; a longer dark approach
+/// starts so long before the run that a fortnight would not be about it.
+inline constexpr std::int64_t COAST_LONGEST_FLIGHT_DAYS = 42;
+
+/// A raid on a convoy arrives at the end of the convoy's flight this long before the convoy leaves
+/// or arrives there, drawn evenly in whole minutes.
+inline constexpr std::int64_t CONVOY_RAID_LEAD_FEWEST_HOURS = 1;
+inline constexpr std::int64_t CONVOY_RAID_LEAD_MOST_HOURS = 24;
+
+// ── Saving (MvpPlan 3.7) ────────────────────────────────────────────────────────────────────────
+
+/// While the game is open, the run is saved at least this often, beside the end of every visit and
+/// on exit.
+inline constexpr std::int64_t SAVE_INTERVAL_MINUTES = 10;
+
 } // namespace CommonLogic

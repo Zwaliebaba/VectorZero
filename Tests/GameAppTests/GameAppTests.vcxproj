@@ -209,6 +209,9 @@
     <ClCompile Include="FramingTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />
     <ClCompile Include="MapLabelsTests.cpp" />
+    <ClCompile Include="RunFileTests.cpp" />
+    <ClCompile Include="SavePolicyTests.cpp" />
+    <ClCompile Include="SeatScreensTests.cpp" />
     <ClCompile Include="VisitTrackerTests.cpp" />
     <ClCompile Include="WorkbenchTests.cpp" />
     <ClCompile Include="pch.cpp">

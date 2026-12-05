@@ -107,6 +107,12 @@ DevAction DevScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
               theme.text);
     top += target + spacing;
   }
+  else
+  {
+    top += _ui.Label({inside.left, top, right, inside.bottom}, L"Without a seed, the new run has one raid: the test scenario of S4.8.",
+                     _ui.Body(), theme.mutedText) +
+           spacing;
+  }
   if (_ui.Button(NeuronClient::MakeId("dev-new-run"), {inside.left, top, right, top + target}, L"Start a new run"))
   {
     NewRunRequest request;
@@ -116,6 +122,13 @@ DevAction DevScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       request.raidSeed = m_raidSeed;
     }
     action.newRun = request;
+  }
+  top += target + spacing * 3.0f;
+
+  // The reveal: the server writes the truth beside Events.log; nothing of it is drawn (ADR-015).
+  if (_ui.Button(NeuronClient::MakeId("dev-reveal"), {inside.left, top, right, top + target}, L"Write the truth to the run folder"))
+  {
+    action.revealTruth = true;
   }
   top += target + spacing * 3.0f;
 

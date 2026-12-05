@@ -13,6 +13,12 @@
     <Filter Include="Map">
       <UniqueIdentifier>{F2602947-3DBA-586F-A80D-8C8CAC06198D}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Saving">
+      <UniqueIdentifier>{B84467E5-26E8-5044-9217-D2CEB1ACB264}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Seat">
+      <UniqueIdentifier>{58A9BB56-B54B-572A-8AA0-07A1404D0A45}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Visits">
       <UniqueIdentifier>{5438D0AC-CB69-5A5D-B55D-1A61D623E3D2}</UniqueIdentifier>
     </Filter>
@@ -24,11 +30,17 @@
     <ClInclude Include="Client.h">
       <Filter>Client</Filter>
     </ClInclude>
+    <ClInclude Include="DeskScreen.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
     <ClInclude Include="DevControls.h">
       <Filter>Developer</Filter>
     </ClInclude>
     <ClInclude Include="DevScreen.h">
       <Filter>Developer</Filter>
+    </ClInclude>
+    <ClInclude Include="ExpectedScreen.h">
+      <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="FrameStats.h">
       <Filter>Client</Filter>
@@ -51,8 +63,35 @@
     <ClInclude Include="MapLabels.h">
       <Filter>Map</Filter>
     </ClInclude>
+    <ClInclude Include="OrderComposer.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
+    <ClInclude Include="RegionsScreen.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
+    <ClInclude Include="RunFile.h">
+      <Filter>Saving</Filter>
+    </ClInclude>
+    <ClInclude Include="RunHost.h">
+      <Filter>Client</Filter>
+    </ClInclude>
     <ClInclude Include="RunMarks.h">
       <Filter>Client</Filter>
+    </ClInclude>
+    <ClInclude Include="SavePolicy.h">
+      <Filter>Saving</Filter>
+    </ClInclude>
+    <ClInclude Include="SeatFeed.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
+    <ClInclude Include="SeatReading.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
+    <ClInclude Include="SeatScreens.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
+    <ClInclude Include="SeatText.h">
+      <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="TestCardScreen.h">
       <Filter>Workbench</Filter>
@@ -61,6 +100,9 @@
       <Filter>Workbench</Filter>
     </ClInclude>
     <ClInclude Include="VisitQuestionsScreen.h">
+      <Filter>Visits</Filter>
+    </ClInclude>
+    <ClInclude Include="VisitsFile.h">
       <Filter>Visits</Filter>
     </ClInclude>
     <ClInclude Include="VisitTracker.h">
@@ -80,11 +122,17 @@
     <ClCompile Include="Client.cpp">
       <Filter>Client</Filter>
     </ClCompile>
+    <ClCompile Include="DeskScreen.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
     <ClCompile Include="DevControls.cpp">
       <Filter>Developer</Filter>
     </ClCompile>
     <ClCompile Include="DevScreen.cpp">
       <Filter>Developer</Filter>
+    </ClCompile>
+    <ClCompile Include="ExpectedScreen.cpp">
+      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="Framing.cpp">
       <Filter>Map</Filter>
@@ -104,8 +152,29 @@
     <ClCompile Include="MapLabels.cpp">
       <Filter>Map</Filter>
     </ClCompile>
+    <ClCompile Include="OrderComposer.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
+    <ClCompile Include="RegionsScreen.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
+    <ClCompile Include="RunFile.cpp">
+      <Filter>Saving</Filter>
+    </ClCompile>
     <ClCompile Include="RunMarks.cpp">
       <Filter>Client</Filter>
+    </ClCompile>
+    <ClCompile Include="SavePolicy.cpp">
+      <Filter>Saving</Filter>
+    </ClCompile>
+    <ClCompile Include="SeatReading.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
+    <ClCompile Include="SeatScreens.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
+    <ClCompile Include="SeatText.cpp">
+      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="TestCardScreen.cpp">
       <Filter>Workbench</Filter>
@@ -114,6 +183,9 @@
       <Filter>Workbench</Filter>
     </ClCompile>
     <ClCompile Include="VisitQuestionsScreen.cpp">
+      <Filter>Visits</Filter>
+    </ClCompile>
+    <ClCompile Include="VisitsFile.cpp">
       <Filter>Visits</Filter>
     </ClCompile>
     <ClCompile Include="VisitTracker.cpp">
