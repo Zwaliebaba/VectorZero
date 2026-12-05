@@ -281,6 +281,38 @@ public:
     Assert::IsFalse(inbound({0.8 * reachMeters, 0.0}, {10'000.0, 0.0}));
     Assert::IsTrue(inbound({0.8 * reachMeters, 0.0}, {-10'000.0, 0.0}));
   }
+
+  // A contact last seen burning straight for Halla threatens it while it is held, and while dark
+  // inside the hard-burn reach of 10 AU, where it is bounded. Seen dark beyond that reach it is lost,
+  // and a lost contact is inbound to nothing: the line it was last seen on says nothing of where it
+  // is (MvpPlan 3.5).
+  TEST_METHOD(ALostContactIsNotInbound)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    const auto report = [&](double _distanceAu, bool _inView)
+    {
+      CommonLogic::TrackReport burning = ReportFromHalla(arden, seen, {_distanceAu * AU, 0.0});
+      burning.velocityMetersPerSecond = {-1'000'000.0, 0.0};
+      burning.accelerationMetersPerSecondSquared = {-G, 0.0};
+      burning.brightness = Brightness::HardBurn;
+      burning.inView = _inView;
+      return burning;
+    };
+    const auto inbound = [&](const CommonLogic::TrackReport& _report, SimTime _at)
+    {
+      CommonLogic::Track track;
+      track.readings.push_back({_report, seen});
+      return CommonLogic::IsInbound(track, _at, arden, HALLA, HomeArray());
+    };
+    const SimTime anHourOn = seen + SimDuration::Hours(1);
+
+    Assert::IsTrue(inbound(report(12.0, true), anHourOn));
+    Assert::IsTrue(CommonLogic::AssessTrack(report(9.0, false), anHourOn, arden, HomeArray()).state == TrackState::Bounded);
+    Assert::IsTrue(inbound(report(9.0, false), anHourOn));
+    Assert::IsTrue(CommonLogic::AssessTrack(report(12.0, false), anHourOn, arden, HomeArray()).state == TrackState::Lost);
+    Assert::IsFalse(inbound(report(12.0, false), anHourOn));
+  }
 };
 
 } // namespace CommonLogicTests
