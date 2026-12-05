@@ -518,6 +518,8 @@ One line above the map names the chosen thing in words, and "Details" opens the 
 
 - **Short:** "**Contact 8** · in sight · strength 8 to 10 · seen 06:59 there 🕑 2 min old".
 - **Details** (a popover): "Coming to a stop at 13:21 on its present course. It could reach Vesper Works from 11:50 at the earliest. Seen burning hard. Its light left it at 06:59 and reached you at 07:02." and "Open its card" (secondary).
+- **On a phone** the line is too narrow for the age chip and two buttons of 9 mm, so the caption takes two rows: the name and summary on top, and the age chip, "Details" and "Legend" beneath, so that the age of the report stays on screen. It keeps both rows with nothing chosen, so choosing does not move the map (the owner's decision of 5 December 2026).
+- **Never wrapped:** on every screen the line is cut with "…" where it does not fit; Details holds the whole of it.
 
 ### 8.5 Compact controls
 

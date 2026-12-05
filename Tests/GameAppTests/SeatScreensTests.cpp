@@ -420,6 +420,7 @@ public:
   {
     return m_draw.Texts();
   }
+
   [[nodiscard]] const GameApp::SeatScreens& Screens() const noexcept
   {
     return m_screens;
@@ -717,6 +718,81 @@ public:
     static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders()));
     Assert::IsTrue(tablet.Screens().MapShown());
     Assert::IsTrue(framesContact8(tablet), L"the tablet's map did not choose and frame contact 8");
+  }
+
+  // The map's caption line keeps to one line, clear of its age chip and of Details and Legend, at all three
+  // size classes; on a phone it keeps to its sheet, above the bottom tabs (Interface.md 8.4, 8.6).
+  TEST_METHOD(TheMapCaptionKeepsClearOfItsChipAndButtons)
+  {
+    const MomentBench bench;
+    // The caption's pieces: the contact's name, the summary after it, the age chip's words, and the
+    // two buttons. Each is laid out on one line, and no two of them meet. Returns the lowest of them.
+    const auto assertClear = [](const Harness& _harness)
+    {
+      const auto inCaption = [](const std::wstring& _text)
+      {
+        return _text == L"Details" || _text == L"Legend" || _text == L"Contact 8" || _text.starts_with(L" \u00B7 ") ||
+               _text.ends_with(L" old");
+      };
+      // Only what is in the map's pane: the desktop's Briefing beside it has an age chip of its own.
+      const auto& texts = _harness.Texts();
+      const auto scale =
+        std::ranges::find_if(texts, [](const NeuronClient::TextItem& _item) { return _item.text.starts_with(L"Grid squares"); });
+      Assert::IsTrue(scale != texts.end(), _harness.Drawn().c_str());
+      const float mapLeft = scale->bounds.left - 40.0f; // the scale is drawn a spacing in from the map's edge
+      std::vector<std::pair<std::wstring, NeuronClient::Rect>> pieces;
+      for (const NeuronClient::TextItem& item : texts)
+      {
+        if (!inCaption(item.text) || item.bounds.left < mapLeft)
+        {
+          continue;
+        }
+        const NeuronClient::Size size = FakeMeasure(item.text, item.style, item.bounds.Width());
+        Assert::AreEqual(item.style.emPixels * 1.2f, size.height, 1e-3f, (item.text + L" wrapped").c_str());
+        Assert::IsTrue(item.bounds.left + size.width <= _harness.Viewport().width, (item.text + L" runs off the screen").c_str());
+        pieces.emplace_back(
+          item.text, NeuronClient::Rect{item.bounds.left, item.bounds.top, item.bounds.left + size.width, item.bounds.top + size.height});
+      }
+      Assert::AreEqual(std::size_t{5}, pieces.size(), _harness.Drawn().c_str());
+      float bottom = 0.0f;
+      for (std::size_t first = 0; first < pieces.size(); ++first)
+      {
+        const NeuronClient::Rect& a = pieces[first].second;
+        bottom = std::max(bottom, a.bottom);
+        for (std::size_t second = first + 1; second < pieces.size(); ++second)
+        {
+          const NeuronClient::Rect& b = pieces[second].second;
+          const bool meet = a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+          Assert::IsFalse(meet, (pieces[first].first + L" meets " + pieces[second].first).c_str());
+        }
+      }
+      return bottom;
+    };
+
+    Harness desktop(DESKTOP);
+    static_cast<void>(desktop.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(desktop.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(assertClear(desktop));
+
+    Harness tablet(TABLET);
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders(), {tablet.TapLine(L"Unknown ships heading for Vesper")}));
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders(), {tablet.Tap(L"Map")}));
+    static_cast<void>(tablet.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(assertClear(tablet));
+
+    Harness phone(PHONE);
+    static_cast<void>(phone.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(phone.Frame(bench.Feed(), bench.Orders(), {phone.TapLine(L"Unknown ships heading for Vesper")}));
+    static_cast<void>(phone.Frame(bench.Feed(), bench.Orders(), {phone.Tap(L"Map")}));
+    static_cast<void>(phone.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(phone.Screens().MapShown());
+    const float captionBottom = assertClear(phone);
+    // Above the bottom tabs: the caption line ends before the tabs' labels begin.
+    const auto& texts = phone.Texts();
+    const auto tab = std::ranges::find_if(texts, [](const NeuronClient::TextItem& _item) { return _item.text == L"Coming"; });
+    Assert::IsTrue(tab != texts.end());
+    Assert::IsTrue(captionBottom <= tab->bounds.top, L"the caption line reaches the bottom tabs");
   }
 
   // With nothing chosen, the map opens on your own region: at Vesper Cut, Home and Vesper, not Home.
