@@ -145,15 +145,15 @@ The desk ends with one line: "nothing known needs you before 19:40", the earlies
 
 **The ledger** is how a distant report is read: rows of "there" and "here", each marked *known* or *not yet heard*, then what an order sent now would still reach ("still in reach: lands 12:05, 14 h 28 min before it can fall") and what it would not ("too late"). An order's path has four named moments: *lands*, *acknowledged*, *done*, *result known*.
 
-The Farpoint example, used in the tests and at both gates. The seat is at Halla, five light-hours from the Pale, and it is Tuesday 07:05. Times are to the minute and rounded down, as the game draws them.
+The Farpoint example, used in the tests and at both gates. The seat is at Halla, five light-hours from the Pale, and it is Tuesday 07:05. Times are to the minute and rounded down, as the game draws them, and leave out the day when the moment falls today (the owner's answer of 5 December 2026).
 
 | There | Here | | |
 |---|---|---|---|
-| Tue 02:00 | 07:00 | Contacts at 20,000 km, drives off | known |
-| Tue 02:00 | 07:00 | Doctrine answered: stand to | known |
+| 02:00 | 07:00 | Contacts at 20,000 km, drives off | known |
+| 02:00 | 07:00 | Doctrine answered: stand to | known |
 | from 02:33 | from 07:33 | They can have arrived | not yet heard |
 | from 03:33 | from 08:33 | Doctrine answers the assault | not yet heard |
-| Tue 12:05 | sent 07:05 | An order sent now lands | still in reach: 14 h 28 min before Farpoint can fall |
+| 12:05 | sent 07:05 | An order sent now lands | still in reach: 14 h 28 min before Farpoint can fall |
 | | 17:05 | Earliest its result can be known | |
 | Wed 02:33 | Wed 07:33 | Earliest Farpoint can fall, and be heard to have fallen | |
 
@@ -312,7 +312,8 @@ The catalogue lands two situations at a time, "convoy threatened" and "settlemen
 | **S4.6** | `Operation` and the plain orders of section 12: aim, force and thrust, one end condition that answers to engagements, and the expected reports with an overdue state. | A test for each aim and each end condition; a sighting does not end an operation; a report past its time is overdue. |
 | **S4.7** | `Desk` and `Ledger` (3.5). | Tests: the four groups and their order; a short window is doctrine's; "nothing known needs you before" is the earliest deadline; the ledger of the Farpoint example (3.5) is reproduced row for row. |
 | **S4.8** | `DeskScreen`, `OrderComposer`, `RegionsScreen` and `ExpectedScreen` (3.10). | **Run:** on a test scenario of one raid, the whole loop is played by touch and by mouse, an operation included. The Farpoint example reads on the tablet as the test says it should. A doctrine change for the Pale shows "in force there 12:05, confirmed here 17:05". |
-| **S4.9** | The logs and the developer controls (3.8), and a seeded raid generator in `Simulation`. | A test run produces all four files, and they agree with one another. **Run:** a generated fortnight played at ×3600 in a few minutes. |
+| **S4.9** | The logs and the developer controls (3.8), and a seeded raid generator in `Simulation`. | A test run produces all four files, and they agree with one another. **Run:** a generated fortnight played at ×3600 in a few minutes. **Not done until S4.9b lands** (the owner's answer of 5 December 2026): the generator, `Visits.csv`, the developer controls, the reveal and `Run.sav` are built (ADR-014, ADR-015, ADR-016); the two gaps below are not. |
+| **S4.9b** | The two gaps S4.9 left. (1) Restoring a hosted run that has a raiders' base, through the save-version fix ADR-014 proposes. (2) Filling `Choices.csv`, `Events.log` and `Beliefs.log` from a real run, with message ids, so that the four files can be checked against one another on a generated run. | Tests: a hosted run with a base is saved, restored and caught up to the same state as one that was not; a generated run produces all four files, and `Disagreements` finds none. Then S4.9's **Run** above. |
 | **S4.10** | Summaries: a region more than one light-hour from the seat reports once a day, at 07:00; anything with a clock breaks through at once (D51); asking a governor for detail costs a round trip. | Tests: a question sent to the Pale is answered 10 hours later; an assault at the Pale is reported at once. |
 | **S4.11** | The rules held by tests, headless, under fixed policies in `SimulationTests`: a thousand generated fortnights, counting how often each response is the best answer; the same fortnights at delay scales 100, 500 and 0, counting the decisions that differ; one scripted night for a ruler who visits four times a day, one who checks every half hour and one who never leaves, under each guard rule; and the attacker's bill and prize for every target in the scenario. | The four results are written to `Design/Playtests/Rules1-Checks.md`, with how each was measured. |
 

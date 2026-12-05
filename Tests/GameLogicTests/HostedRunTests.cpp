@@ -70,6 +70,28 @@ public:
     Assert::IsTrue(seat.flight.has_value());
   }
 
+  // HostedRun::Restore names a loaded universe with a freshly built desk's ids (ADR-016, reading 10):
+  // section 12's desk hands them out in this order, whatever the seed, stream or delay scale.
+  TEST_METHOD(TheDeskHandsOutItsIdsInAFixedOrder)
+  {
+    for (const std::int32_t scale : {100, 500, 0})
+    {
+      const GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(GameLogic::HOSTED_RUN_SEED + 1, GameLogic::HOSTED_RUN_STREAM + 1, scale);
+      Assert::IsTrue(desk.homeMaterials == 0 && desk.homePropellant == 1 && desk.vesperMaterials == 2 && desk.vesperPropellant == 3 &&
+                     desk.paleMaterials == 4 && desk.palePropellant == 5);
+      Assert::IsTrue(desk.homeSquadron.index == 0 && desk.escort.index == 1 && desk.courtShip.index == 2 && desk.vesperGuard.index == 3 &&
+                     desk.paleGuard.index == 4 && desk.relief.index == 5);
+      Assert::IsTrue(desk.home.index == 0 && desk.vesper.index == 1 && desk.pale.index == 2);
+      Assert::IsTrue(desk.halla.index == 0 && desk.brask.index == 1 && desk.tuve.index == 2 && desk.vesperWorks.index == 3 &&
+                     desk.vesperCut.index == 4 && desk.paleHarbor.index == 5 && desk.farpoint.index == 6);
+      Assert::IsTrue(desk.homeSquadronCommand.index == 3 && desk.escortCommand.index == 4 && desk.courtShipCommand.index == 5 &&
+                     desk.vesperGuardCommand.index == 6 && desk.paleGuardCommand.index == 7 && desk.reliefCommand.index == 8);
+      Assert::IsTrue(desk.homeArray.index == 0 && desk.vesperWorksSensor.index == 1 && desk.paleHarborSensor.index == 2 &&
+                     desk.farpointSensor.index == 3);
+      Assert::IsTrue(desk.seat.index == 0);
+    }
+  }
+
   TEST_METHOD(ItCatchesUpAndNeverGoesBack)
   {
     HostedRun run;

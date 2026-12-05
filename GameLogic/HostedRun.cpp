@@ -132,7 +132,7 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
     return false;
   }
   // The ids of section 12's desk are given out in the same order every time it is built, so a
-  // fresh desk names what the loaded universe holds.
+  // fresh desk names what the loaded universe holds (HostedRunTests::TheDeskHandsOutItsIdsInAFixedOrder).
   auto desk = std::make_unique<RulersDesk>(MakeRulersDesk(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
   desk->universe = std::move(*universe);
   m_brief = BriefOf(*desk);
