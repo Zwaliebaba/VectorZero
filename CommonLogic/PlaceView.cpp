@@ -32,7 +32,7 @@ constexpr std::size_t POOL_READING_BYTES = (4 + 8 + 8) + 8 + 8;
 constexpr std::size_t LAST_TRANSMISSION_READING_BYTES = (2 + 8 + 4 + 8 + 8 + 4 + 1 + 1) + 8;
 constexpr std::size_t SETTLEMENT_READING_BYTES = (2 + 8 + 1 + 8 + 4 + 8 + 1) + 8;
 constexpr std::size_t IDENTIFICATION_READING_BYTES = (2 + 1 + 4 + 8) + 8;
-constexpr std::size_t SITUATION_READING_BYTES = (2 + (4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1)) + 8;
+constexpr std::size_t SITUATION_READING_BYTES = (2 + (4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1 + 1)) + 8;
 
 /// The place in _items, kept in rising order of _key, where an item with _wanted is or would go.
 template <typename T, typename Wanted, typename Key>

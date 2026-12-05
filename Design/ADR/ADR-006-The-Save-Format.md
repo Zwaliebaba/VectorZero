@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6" and "Universe format 7" below. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" and "Universe format 8" below. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -202,7 +202,7 @@ Written with the client's half of S4.9 (ADR-015). It was first numbered "version
 |---|---|
 | Magic number | the four bytes `VZRF` |
 | Run-file frame | u32, 1 |
-| The universe | u64 count, then that many bytes: the universe's own save, beginning with its own `VZSV` and its universe format, 7 today |
+| The universe | u64 count, then that many bytes: the universe's own save, beginning with its own `VZSV` and its universe format, 8 today |
 | The clock anchor | i64 wall time in milliseconds since the Unix epoch, i64 the sim time it stands for, i64 the speed in sim milliseconds per wall millisecond |
 | The run's marks | u8 counting, i32 delay scale in hundredths |
 
@@ -243,6 +243,16 @@ Written with S4.9b (ADR-019). A run with a raiders' base has a group that Arden 
 They are written before anything that names a body. A loader adds each, with its body at its centre, to the build's Arden in order, so bodies and groups keep the indices they had in the run that saved them. The loader refuses, beyond format 6's list, a radius or period that is not finite and positive, and a phase that is not finite.
 
 `GameLogicTests` holds it: a hosted run with a base, saved at 30 hours, restored and caught up to three days, saves the same bytes as one that ran straight to three days; and a save cut in half is refused, leaving the run in play as it was.
+
+## Universe format 8: a convoy's passage
+
+Written with the owner's decision of 5 December 2026 that a convoy is named by its route ("the Pale Harbor–Halla convoy", and "… of Tue 07:00" where two share it). The seat knows a convoy only from the situations raised about it, so a "convoy threatened" situation carries the convoy's passage as its governor knew it when it opened it. A situation, wherever it is saved (a governor's, a seat's reading, a report in flight), ends with:
+
+| Field | Encoding |
+|---|---|
+| Convoy passage | presence byte, then u16 the body it loaded at, u16 the body it is bound for, i64 its departure in sim milliseconds |
+
+A situation's least size on disk grows by the presence byte. `CommonLogicTests` saves a situation with a passage and reads it back to the same bytes.
 
 ## What comes next
 

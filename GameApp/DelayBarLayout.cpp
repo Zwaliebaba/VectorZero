@@ -183,7 +183,12 @@ std::wstring DelayLabelText(const CommonLogic::DelayMark& _mark, CommonLogic::Si
   return _mark.offScale ? text + L" ›" : text;
 }
 
-DelayBarLayout LayOutDelayBar(const CommonLogic::DelayBar& _bar, const DelayBarDesc& _desc, const LineWidth& _width)
+namespace
+{
+
+/// LayOutDelayBar's work. _nearest slides a label to the nearest free place in any of its rows;
+/// without it, to the first row that has one.
+[[nodiscard]] DelayBarLayout LayOut(const CommonLogic::DelayBar& _bar, const DelayBarDesc& _desc, const LineWidth& _width, bool _nearest)
 {
   DelayBarLayout layout;
   const float line = _desc.lineHeightPixels;
@@ -281,7 +286,8 @@ DelayBarLayout LayOutDelayBar(const CommonLogic::DelayBar& _bar, const DelayBarD
     {
       return false;
     }
-    const Rect padded = _candidate.Inflated(gap * 0.25f);
+    // A label keeps a little room from another at its sides; the rows are already a line apart.
+    const Rect padded = {_candidate.left - gap * 0.25f, _candidate.top, _candidate.right + gap * 0.25f, _candidate.bottom};
     return std::ranges::none_of(layout.labels, [&](const DelayBarLabel& _label) { return Overlap(_label.rect, padded); }) &&
            std::ranges::none_of(layout.marks, [&](const DelayBarMark& _mark) { return Overlap(_mark.visual, _candidate); }) &&
            std::ranges::none_of(layout.lines, [&](const DelayBarLine& _line) { return Crosses(_line.from, _line.to, _candidate); });
@@ -328,30 +334,49 @@ DelayBarLayout LayOutDelayBar(const CommonLogic::DelayBar& _bar, const DelayBarD
     // where no row has room there, as near its mark as each row allows, the nearest first.
     bool placed = false;
     const float reach = _desc.area.Width();
-    for (int pass = 0; pass < 2 && !placed; ++pass)
+    const auto tryAt = [&](DelayRow _row, float _slide)
+    {
+      if (placed || (_desc.keyed && _row != DelayRow::Ticks))
+      {
+        return;
+      }
+      const Rect& band = rows[static_cast<std::size_t>(_row)];
+      for (const float left : {x + gap + _slide, x - gap - width - _slide})
+      {
+        const Rect candidate = {left, band.top, left + width, band.bottom};
+        if (free(candidate))
+        {
+          layout.labels.push_back({model->kind, text, candidate, _row});
+          placed = true;
+          return;
+        }
+      }
+    };
+    for (const DelayRow rowName : RowsFor(model->kind))
+    {
+      tryAt(rowName, 0.0f);
+    }
+    // Slid along, nearest first: across all its rows at each distance, so that a label is not slid
+    // far along an early row where a later one has room near its mark; or, failing a whole layout
+    // that way, along each row in turn.
+    const int steps = static_cast<int>(reach / std::max(gap, 1.0f));
+    if (_nearest)
+    {
+      for (int step = 0; step < steps && !placed; ++step)
+      {
+        for (const DelayRow rowName : RowsFor(model->kind))
+        {
+          tryAt(rowName, gap * static_cast<float>(step + 1));
+        }
+      }
+    }
+    else
     {
       for (const DelayRow rowName : RowsFor(model->kind))
       {
-        if (placed || (_desc.keyed && rowName != DelayRow::Ticks))
-        {
-          continue;
-        }
-        const Rect& band = rows[static_cast<std::size_t>(rowName)];
-        const int steps = pass == 0 ? 1 : static_cast<int>(reach / std::max(gap, 1.0f));
         for (int step = 0; step < steps && !placed; ++step)
         {
-          const float slide = pass == 0 ? 0.0f : gap * static_cast<float>(step + 1);
-          const std::array<float, 2> lefts = {x + gap + slide, x - gap - width - slide};
-          for (const float left : lefts)
-          {
-            const Rect candidate = {left, band.top, left + width, band.bottom};
-            if (free(candidate))
-            {
-              layout.labels.push_back({model->kind, text, candidate, rowName});
-              placed = true;
-              break;
-            }
-          }
+          tryAt(rowName, gap * static_cast<float>(step + 1));
         }
       }
     }
@@ -365,9 +390,13 @@ DelayBarLayout LayOutDelayBar(const CommonLogic::DelayBar& _bar, const DelayBarD
   // than drop one (Interface.md 5.5: a label with no room is a defect, never a choice).
   if (!_desc.keyed && !layout.unplaced.empty())
   {
+    if (_nearest)
+    {
+      return LayOut(_bar, _desc, _width, false);
+    }
     DelayBarDesc keyed = _desc;
     keyed.keyed = true;
-    return LayOutDelayBar(_bar, keyed, _width);
+    return LayOut(_bar, keyed, _width, false);
   }
   layout.keyed = _desc.keyed;
 
@@ -398,9 +427,12 @@ DelayBarLayout LayOutDelayBar(const CommonLogic::DelayBar& _bar, const DelayBarD
     tick.text = ClockText(at, _bar.now);
     const float width = _width(tick.text) + 1.0f;
     const Rect candidate = {tick.x - width * 0.5f, tickRow.top, tick.x + width * 0.5f, tickRow.bottom};
+    // A tick time keeps a whole gap from every label, "Now" above all, as from another tick (5.5).
     const bool clear =
-      free(candidate) && std::ranges::none_of(layout.ticks, [&](const DelayBarTick& _other)
-                                              { return _other.rect.has_value() && Overlap(*_other.rect, candidate.Inflated(gap)); });
+      free(candidate) &&
+      std::ranges::none_of(layout.labels, [&](const DelayBarLabel& _label) { return Overlap(_label.rect, candidate.Inflated(gap)); }) &&
+      std::ranges::none_of(layout.ticks, [&](const DelayBarTick& _other)
+                           { return _other.rect.has_value() && Overlap(*_other.rect, candidate.Inflated(gap)); });
     if (clear)
     {
       tick.rect = candidate;
@@ -408,6 +440,13 @@ DelayBarLayout LayOutDelayBar(const CommonLogic::DelayBar& _bar, const DelayBarD
     layout.ticks.push_back(std::move(tick));
   }
   return layout;
+}
+
+} // namespace
+
+DelayBarLayout LayOutDelayBar(const CommonLogic::DelayBar& _bar, const DelayBarDesc& _desc, const LineWidth& _width)
+{
+  return LayOut(_bar, _desc, _width, true);
 }
 
 } // namespace GameApp

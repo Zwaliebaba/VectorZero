@@ -242,6 +242,10 @@ public:
   /// Text wrapped at the width of _area, from its top left. Returns the height it took.
   float Label(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color);
 
+  /// Text on one line, centred down _area: what does not fit across it is cut and ends in "…".
+  /// Returns the text drawn.
+  std::wstring LabelLine(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color);
+
   /// True in the frame it is activated.
   bool Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emphasis _emphasis = Emphasis::Secondary);
 

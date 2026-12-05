@@ -44,6 +44,16 @@ struct Observation
 
 /// One situation a region's governor has raised (MvpPlan 3.11): when, by when it must be answered,
 /// and what was done. Reported to the seat whenever any of that changes.
+/// A convoy's passage as the governor that raised a situation about it knew it: where it loaded,
+/// where it is bound and when it left. It is what names the convoy to the seat, "the Pale
+/// Harbor–Halla convoy" (the owner's decision of 5 December 2026).
+struct ConvoyPassage
+{
+  BodyId from;
+  BodyId to;
+  SimTime departure;
+};
+
 struct Situation
 {
   std::uint32_t id = 0; // the region's own count, given out in order
@@ -62,6 +72,8 @@ struct Situation
   std::optional<Response> applied; // what was done, by doctrine or by order
   bool byOrder = false;
   std::optional<SimTime> ended;
+
+  std::optional<ConvoyPassage> convoy; // convoy threatened: the convoy's passage
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
