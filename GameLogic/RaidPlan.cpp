@@ -243,6 +243,12 @@ CommonLogic::Orbit BaseOrbit(const CommonLogic::StarSystem& _system, const Raide
                                       std::atan2(position.y, position.x));
 }
 
+bool ConvoysDue(std::uint64_t _seed)
+{
+  NeuronCore::Random random(_seed, CONVOY_DRAW_STREAM);
+  return Draw(random, 0, 99) >= CommonLogic::NO_CONVOY_FORTNIGHT_PERCENT;
+}
+
 RaidPlan GenerateRaidPlan(const RulersDesk& _desk, std::uint64_t _seed)
 {
   NeuronCore::Random random(_seed, RAID_PLAN_STREAM);

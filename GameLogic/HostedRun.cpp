@@ -34,11 +34,15 @@ namespace GameLogic
 namespace
 {
 
-/// The run of section 12 with its convoys and the raids _raids asks for, drawn from _raidSeed.
+/// The run of section 12 with the raids _raids asks for, drawn from _raidSeed, and its convoys: a
+/// generated fortnight has them when ConvoysDue says so, and a run of one raid always.
 [[nodiscard]] std::unique_ptr<RulersDesk> BuildDesk(std::int32_t _delayScaleHundredths, std::uint64_t _raidSeed, HostedRun::Raids _raids)
 {
   auto desk = std::make_unique<RulersDesk>(MakeRulersDesk(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
-  AddConvoys(*desk);
+  if (_raids != HostedRun::Raids::Fortnight || ConvoysDue(_raidSeed))
+  {
+    AddConvoys(*desk);
+  }
   RaidPlan plan = GenerateRaidPlan(*desk, _raidSeed);
   if (_raids != HostedRun::Raids::Fortnight && plan.raids.size() > 1)
   {

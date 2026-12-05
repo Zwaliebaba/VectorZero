@@ -99,6 +99,21 @@ public:
     Assert::IsTrue(plan.starts_with("seed 20261205\nbase "));
   }
 
+  // Some generated fortnights have none of section 12's convoys due (the owner's decision of
+  // 5 December 2026, ADR-011): drawn from the seed alone, on a stream of its own, in about
+  // NO_CONVOY_FORTNIGHT_PERCENT of seeds. Of the 2,000 seeds from 20,260,000, 496 have none.
+  TEST_METHOD(SomeFortnightsHaveNoConvoyDue)
+  {
+    std::int32_t none = 0;
+    for (std::uint64_t seed = 20'260'000; seed < 20'262'000; ++seed)
+    {
+      none += GameLogic::ConvoysDue(seed) ? 0 : 1;
+    }
+    Assert::AreEqual(496, none);
+    Assert::IsTrue(GameLogic::ConvoysDue(SEED));
+    Assert::IsFalse(GameLogic::ConvoysDue(7));
+  }
+
   // Section 14: the base is a body of its own, in a group of its own, between 0.3 and 1 AU from
   // Vesper Works for the whole plan, with a guard of 2 to 4 and a sensor of Pale Harbor's class.
   TEST_METHOD(TheBaseIsABodyOfItsOwnNearVesper)

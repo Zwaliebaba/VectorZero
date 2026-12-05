@@ -231,6 +231,11 @@ inline constexpr std::int32_t RAIDER_BASE_GUARD_MOST_POINTS = 4;
 inline constexpr std::int64_t RAID_PLAN_DAYS = 14;
 inline constexpr std::int64_t RAID_SLOT_DAYS = 2;
 
+/// The share of generated fortnights, in percent, in which none of section 12's convoys is due, so
+/// that a supply alarm can meet a region with no delivery coming (the owner's decision of 5 December
+/// 2026, ADR-011).
+inline constexpr std::int64_t NO_CONVOY_FORTNIGHT_PERCENT = 25;
+
 /// A generated raid's strength is drawn evenly from these: the strengths section 13's sweep runs.
 inline constexpr std::int32_t RAID_FEWEST_POINTS = 1;
 inline constexpr std::int32_t RAID_MOST_POINTS = 12;

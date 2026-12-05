@@ -221,11 +221,15 @@ inline void StepLedger(GameLogic::RulersDesk& _desk, CommonLogic::SimTime _end, 
   static_cast<void>(_desk.universe.AdvanceTo(next));
 }
 
-/// The Ruler's Desk with section 12's convoys and the plan generated from _check's seed.
+/// The Ruler's Desk with the plan generated from _check's seed, and section 12's convoys where the
+/// generator has them due.
 [[nodiscard]] inline GameLogic::RulersDesk MakeGeneratedFortnight(const FortnightCheck& _check)
 {
   GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(_check.seed, _check.stream, _check.delayScaleHundredths);
-  GameLogic::AddConvoys(desk);
+  if (GameLogic::ConvoysDue(_check.seed))
+  {
+    GameLogic::AddConvoys(desk);
+  }
   static_cast<void>(GameLogic::ApplyRaidPlan(desk, GameLogic::GenerateRaidPlan(desk, _check.seed)));
   return desk;
 }
