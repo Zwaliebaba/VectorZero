@@ -891,7 +891,7 @@ In the order the decisions depend on each other.
 15. **Beyond one system.** Whether and how the universe grows later. (3.1)
 16. **Launch windows.** Whether the changing distance between moons returns as a decision. (3.4)
 17. **AI empires: details.** Temperaments, how an AI ruler plans at the third stage, and what a settler offers. (7.5)
-18. **Layout or thrust.** How the delay is brought forward, chosen on the comparison of D38. Deferred to the delay comparison rerun after G1's catalogue changes (D61, and the generator's fortnights with no convoy due), which gives the Pale's figures for both rulers, with assaults and without. (3.2)
+18. **Layout or thrust.** How the delay is brought forward, chosen on the comparison of D38. Deferred to the delay comparison rerun after G1's catalogue changes (D61, and the generator's fortnights with no convoy due), which gives the Pale's figures for both rulers, with assaults and without. That rerun was made on 5 December 2026, and its figures are in `Playtests/Rules1-Checks.md` (*The rerun at the Pale*); the choice is open. (3.2)
 19. **Whether any attack still pays** once every protection and both drains are in. (6.2)
 20. **Who hosts the universe, and for how many.** (7.4)
 21. **Treaties.** Whether a treaty is one shared record between two empires of one neighbourhood. Proposed and not decided. (7.3)

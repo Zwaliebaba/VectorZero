@@ -98,6 +98,8 @@ Then a target, an arrival and a thrust are drawn:
 
 **A coasting raid** is kept only if its flight takes at most `COAST_LONGEST_FLIGHT_DAYS` (42). An hour's burn at 1 g gives 35 km/s. That is a dark approach of two weeks or more even to Vesper. Below about 0.5 g an hour's burn cannot outrun Vesper's own motion round Arden, and the flight cannot be planned at all. A target, arrival and thrust are drawn up to 64 times. If none of them can be flown, the raid burns hard instead.
 
+**Some fortnights have no convoy due** (the owner's decision of 5 December 2026, ADR-011). `ConvoysDue` draws from the seed, on `CONVOY_DRAW_STREAM` (15), apart from the plan's own stream, whether section 12's convoys sail: in `NO_CONVOY_FORTNIGHT_PERCENT` (25) of seeds none does. It is drawn before the plan, so a seed whose convoys sail draws the plan it drew before. The hosted fortnight and S4.11's thousand fortnights draw it; a run of one raid and the drill do not. A raid-plan file needs no new line for it: the seed it holds decides it.
+
 **Measured:** 200 seeds, desks with and without section 12's convoys, by a harness outside the repository that calls `GenerateRaidPlan` and `ApplyRaidPlan`; GCC 13 at -O2:
 - **Without convoys**, the 1,400 raids are 661 burn, 445 low and 294 coast. A third of the raids were drawn to coast, about 467, and four in ten of those burn instead.
 - **With convoys**, they are 511 burn, 344 low, 212 coast and 333 convoy.
@@ -179,6 +181,7 @@ These were run and passed under GCC 13 in this repository's cloud container, at 
 - a coasting raid burns for an hour at each end, coasts between, and arrives within 42 days;
 - a raid on a convoy arrives where a convoy leaves or arrives, 59 minutes to a day before it;
 - the text of a raid-plan file, line for line.
+- a quarter of seeds, about, have no convoy due: 496 of the 2,000 from 20,260,000; seed 20261205 has its convoys and seed 7 has none.
 
 **`ScaleTests`** now runs its fortnight, and its check of the sweeps' shortcuts, on a generated plan.
 
