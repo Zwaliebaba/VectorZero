@@ -180,6 +180,8 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Arden.h" />
+    <ClInclude Include="Catalogue.h" />
+    <ClInclude Include="Doctrine.h" />
     <ClInclude Include="Fight.h" />
     <ClInclude Include="Flight.h" />
     <ClInclude Include="Ids.h" />
@@ -193,6 +195,7 @@
     <ClInclude Include="ResponseBudget.h" />
     <ClInclude Include="Sensing.h" />
     <ClInclude Include="SimTime.h" />
+    <ClInclude Include="Situation.h" />
     <ClInclude Include="StarSystem.h" />
     <ClInclude Include="Track.h" />
     <ClInclude Include="Tuning.h" />
@@ -202,6 +205,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Arden.cpp" />
+    <ClCompile Include="Doctrine.cpp" />
     <ClCompile Include="Fight.cpp" />
     <ClCompile Include="Flight.cpp" />
     <ClCompile Include="Message.cpp" />
@@ -212,6 +216,7 @@
     <ClCompile Include="Report.cpp" />
     <ClCompile Include="ResponseBudget.cpp" />
     <ClCompile Include="SimTime.cpp" />
+    <ClCompile Include="Situation.cpp" />
     <ClCompile Include="StarSystem.cpp" />
     <ClCompile Include="Track.cpp" />
     <ClCompile Include="pch.cpp">

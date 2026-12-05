@@ -134,11 +134,40 @@ The loader refuses, beyond version 3's list:
 - hostile pairs out of order or of one empire, and a guard rule it does not know;
 - a living force on its way without its arrival pending, a running siege without its end pending, and stopped output without its resumption pending. An arrival, an end or a resumption that no longer matches what it was scheduled for is allowed: it changes nothing when it fires.
 
+## Version 5
+
+Written with stage 4's doctrine, convoys and summaries (S4.4, S4.5, S4.10; ADR-011). Version 4's layout changes in eight places:
+
+| Where | What is added |
+|---|---|
+| Each force, after its cargo | u8 covering; its shadow trip as u8 present and, if present, u16 the guard it split from, u16 the contact, u16 the region, i64 when it is back |
+| Each place, after its accepted odds | its doctrine: per situation, in catalogue order, u8 present and, if present, u8 the standing response |
+| Each settlement, after its siege clock | u8 standing to |
+| After the hostile pairs, before the guard rule | u64 count of raider empires, then u8 each, in rising order |
+| An order, after when it was sent | u8 response, u8 accepted odds, u8 the premise's situation and u32 its subject |
+| Each order record in a view, at its end | u8 lapsed |
+| Each view, after its last transmissions | u64 count of settlement readings, u64 count of identifications and u64 count of situation readings, each followed by its items, every list in rising order of what it is about |
+| After the world | u64 count of governors, each a region, its situations, u32 buy-offs paid, u8 rationing, i64 its last summary, its next reassessment as u8 present and, if present, an event handle (i64 time and u64 sequence), and its purchases; then u64 count of convoys; then u64 count of routes, each a convoy as its pattern, i64 next and i64 interval in days; then u64 count of trader ports, u16 each |
+
+A situation is u32 id, u8 situation and u32 subject, its contact as u8 present and u16, i64 opened, its act-by as u8 present and i64, the response applied as u8 present and u8, u8 by order, and its end as u8 present and i64. A convoy is u8 empire, u16 from, u16 to, u32 and u32 its two stores, i64 loaded and i64 cargo in tenths, i32 thrust in milli-g, i64 departure, i64 its flight's arrival, i64 its arrival, u8 state, u8 stood off, u8 turned back, u8 consignment, and the region whose spare freighter it is as u8 present and u16. A purchase is u32 pool and i64 tenths.
+
+A last transmission gains u8 scuttled after plundered. Message kinds 5 to 9 are new: an order's result (u64 order and u8 lapsed); a settlement's report (u16 settlement, i64 as of, its siege clock as u8 present and i64, u64 count of contacts and u16 each, i32 contacts counted, u64 count of force reports and each, u8 fought); an identification (u16 contact, u8 empire, i32 strength, i64 seen); a situation report (u16 region and the situation); and a summary (i64 as of, u64 count of track reports and each, u64 count of store reports and each). Eleven event kinds are new, 10 to 20, as `EventQueue.h` lists them: act-by, a response that takes effect, a reassessment, a shadow's meeting and its return, a scuttle, a convoy's departure and arrival, a route's next convoy, a daily summary and the trader's call.
+
+The loader refuses, beyond version 4's list:
+
+- a standing answer that is not one of its own situation's responses, an order whose response, odds or premise it does not know, and a situation whose kind or response it does not know;
+- a governor of a place that is not a region, two governors of one region, and a governor whose situations are not numbered in order, opened or ended in the future, or whose last summary is in the future;
+- a shadow that names a force or a region that does not exist, and a shadow away without its return pending;
+- a convoy whose stores do not exist, with a negative load or cargo, of a state it does not know, sent as the spare freighter of a place that does not exist, or in flight without its arrival pending; a route whose pattern is such a convoy, whose interval is not positive, or without exactly its next convoy pending; and trader ports out of order;
+- a region without exactly one daily summary pending, and a trader's call pending exactly when there are no ports, or missing when there are.
+
+An act-by, a response, a reassessment, a meeting or a call that no longer matches what it was scheduled for is allowed, as in version 4: it changes nothing when it fires.
+
 ## What comes next
 
 Later stages add to the end of this layout and bump the version each time they land:
 
-- the orders of stage 4;
+- the operations of stage 4 (S4.6);
 - the clock anchor of the client's wall-clock seam;
 - the run's marks (not counting, comparison arm).
 

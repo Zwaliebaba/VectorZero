@@ -1,0 +1,856 @@
+#include "pch.h"
+
+#include "Catalogue.h"
+#include "Doctrine.h"
+#include "Fight.h"
+#include "Flight.h"
+#include "Governor.h"
+#include "RulersDesk.h"
+#include "SimTime.h"
+#include "Situation.h"
+#include "Tuning.h"
+#include "Units.h"
+#include "Universe.h"
+#include "World.h"
+
+#include <cstdint>
+#include <cmath>
+#include <cstdlib>
+#include <optional>
+#include <stdexcept>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+using CommonLogic::BodyId;
+using CommonLogic::ForceId;
+using CommonLogic::PlaceId;
+using CommonLogic::Response;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+using CommonLogic::Situation;
+using CommonLogic::SituationKind;
+using CommonLogic::SituationSubject;
+using GameLogic::PLAYER_EMPIRE;
+using GameLogic::RAIDER_EMPIRE;
+using GameLogic::SettlementId;
+
+namespace GameLogicTests
+{
+
+namespace
+{
+
+constexpr std::uint64_t SEED = 20261205;
+constexpr std::uint64_t STREAM = 11;
+
+// Arden's bodies, in the order MakeArden adds them.
+constexpr BodyId HALLA{0};
+constexpr BodyId BRASK{1};
+constexpr BodyId TUVE{2};
+constexpr BodyId VESPER_WORKS{3};
+constexpr BodyId ASHFALL{5};
+constexpr BodyId PALE_HARBOR{6};
+constexpr BodyId FARPOINT{7};
+
+const CommonLogic::FlightProfile ONE_G = {CommonLogic::MILLI_G_PER_G, std::nullopt};
+
+/// A flight's departure moved until it arrives at _arrival, to the millisecond: the orbits drift,
+/// so a long flight is planned from its own date.
+[[nodiscard]] SimTime DepartureFor(const GameLogic::Universe& _universe, BodyId _from, BodyId _to, SimTime _arrival,
+                                   const CommonLogic::FlightProfile& _profile)
+{
+  const auto arrivalFrom = [&](SimTime _departure)
+  {
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(_universe.System(), _from, _to, _departure, _profile);
+    if (!flight.has_value())
+    {
+      throw std::logic_error("The flight cannot be flown.");
+    }
+    return flight->arrival;
+  };
+
+  // A secant search: a flight of years sees its ends move, so the arrival does not follow the
+  // departure one for one.
+  SimTime before = _arrival - (arrivalFrom(_arrival) - _arrival);
+  SimTime after = before + SimDuration::Days(1);
+  double missBefore = (arrivalFrom(before) - _arrival).InSeconds();
+  for (int step = 0; step < 64; ++step)
+  {
+    const double missAfter = (arrivalFrom(after) - _arrival).InSeconds();
+    if (std::abs(missAfter) <= 0.001)
+    {
+      return after;
+    }
+    const double slope = (missAfter - missBefore) / (after - before).InSeconds();
+    if (slope == 0.0)
+    {
+      break;
+    }
+    before = after;
+    missBefore = missAfter;
+    after = after - SimDuration::Milliseconds(static_cast<std::int64_t>(std::llround(missAfter / slope * 1000.0)));
+  }
+  throw std::logic_error("The departure did not settle.");
+}
+
+/// A raider of _points from _from, its home, that arrives at _to at _arrival on _profile.
+[[nodiscard]] ForceId RaiderArriving(GameLogic::Universe& _universe, std::int32_t _points, BodyId _from, BodyId _to, SimTime _arrival,
+                                     const CommonLogic::FlightProfile& _profile = ONE_G)
+{
+  const SimTime departure = DepartureFor(_universe, _from, _to, _arrival, _profile);
+  const std::optional<ForceId> raider = _universe.AddForceInFlight(RAIDER_EMPIRE, _points, _from, _to, departure, _profile);
+  if (!raider.has_value() || !_universe.SetHome(*raider, _from))
+  {
+    throw std::logic_error("A raider could not be placed.");
+  }
+  return *raider;
+}
+
+[[nodiscard]] SimTime ArrivalOf(const GameLogic::Universe& _universe, ForceId _force)
+{
+  const std::optional<CommonLogic::Flight>& flight = _universe.Truth().ForceAt(_force).flight;
+  if (!flight.has_value())
+  {
+    throw std::logic_error("The force is not in flight.");
+  }
+  return flight->arrival;
+}
+
+[[nodiscard]] const GameLogic::Governor& GovernorOf(const GameLogic::Universe& _universe, PlaceId _region)
+{
+  const GameLogic::Governor* governor = _universe.GovernorOf(_region);
+  if (governor == nullptr)
+  {
+    throw std::logic_error("The region has no governor.");
+  }
+  return *governor;
+}
+
+/// The first situation the governor of _region raised about _about, open or not.
+[[nodiscard]] const Situation* Raised(const GameLogic::Universe& _universe, PlaceId _region, const SituationSubject& _about)
+{
+  for (const Situation& situation : GovernorOf(_universe, _region).Situations())
+  {
+    if (situation.about == _about)
+    {
+      return &situation;
+    }
+  }
+  return nullptr;
+}
+
+/// Advances until the governor of _region has applied a response to a situation about _about, and
+/// returns the situation as it stands then.
+[[nodiscard]] Situation AppliedBy(GameLogic::Universe& _universe, PlaceId _region, const SituationSubject& _about, SimTime _limit)
+{
+  for (SimTime at = _universe.Now(); at <= _limit; at = at + SimDuration::Minutes(1))
+  {
+    static_cast<void>(_universe.AdvanceTo(at));
+    const Situation* situation = Raised(_universe, _region, _about);
+    if (situation != nullptr && situation->applied.has_value())
+    {
+      return *situation;
+    }
+  }
+  throw std::logic_error("No response was applied in time.");
+}
+
+[[nodiscard]] CommonLogic::Doctrine Standing(Response _response)
+{
+  CommonLogic::Doctrine doctrine;
+  doctrine.Stand(_response);
+  return doctrine;
+}
+
+[[nodiscard]] SituationSubject About(SituationKind _kind, BodyId _body)
+{
+  return {_kind, _body.index};
+}
+
+[[nodiscard]] double Minutes(SimDuration _duration)
+{
+  return _duration.InSeconds() / 60.0;
+}
+
+} // namespace
+
+// MvpPlan S4.4: the catalogue of section 13 as data.
+TEST_CLASS(CatalogueTests)
+{
+public:
+  TEST_METHOD(EachSituationHasThreeResponsesAndTheFirstIsItsDefault)
+  {
+    std::vector<int> seen(CommonLogic::RESPONSE_COUNT, 0);
+    for (std::uint8_t kind = 0; kind < CommonLogic::SITUATION_KIND_COUNT; ++kind)
+    {
+      const auto situation = static_cast<SituationKind>(kind);
+      for (const Response response : CommonLogic::ResponsesTo(situation))
+      {
+        Assert::IsTrue(CommonLogic::SituationOf(response) == situation);
+        ++seen[static_cast<std::size_t>(response)];
+      }
+      Assert::IsTrue(CommonLogic::DefaultResponse(situation) == CommonLogic::ResponsesTo(situation)[0]);
+    }
+    for (const int count : seen)
+    {
+      Assert::AreEqual(1, count);
+    }
+    Assert::IsTrue(CommonLogic::DefaultResponse(SituationKind::UnknownContactInbound) == Response::StandTo);
+    Assert::IsTrue(CommonLogic::DefaultResponse(SituationKind::SettlementUnderAssault) == Response::Hold);
+    Assert::IsTrue(CommonLogic::DefaultResponse(SituationKind::SettlementThreatened) == Response::RelieveWhenTheClockStarts);
+    Assert::IsTrue(CommonLogic::DefaultResponse(SituationKind::ConvoyThreatened) == Response::PressOn);
+    Assert::IsTrue(CommonLogic::DefaultResponse(SituationKind::SupplyLow) == Response::Ration);
+  }
+
+  TEST_METHOD(ADoctrineAnswersWithItsStandingAnswerOrTheDefault)
+  {
+    CommonLogic::Doctrine doctrine;
+    Assert::IsTrue(doctrine.AnswerTo(SituationKind::SupplyLow) == Response::Ration);
+    doctrine.Stand(Response::Buy);
+    doctrine.Stand(Response::Shadow);
+    Assert::IsTrue(doctrine.AnswerTo(SituationKind::SupplyLow) == Response::Buy);
+    Assert::IsTrue(doctrine.AnswerTo(SituationKind::UnknownContactInbound) == Response::Shadow);
+    Assert::IsTrue(doctrine.AnswerTo(SituationKind::ConvoyThreatened) == Response::PressOn);
+  }
+};
+
+// MvpPlan S4.4: each response of section 13 as the governor carries it out.
+TEST_CLASS(ResponseTests)
+{
+public:
+  // A raider burns for Farpoint, which has no guard: with no standing answer the Pale stands to, and
+  // Farpoint makes a quarter less until the raider arrives.
+  TEST_METHOD(StandToCutsWhatTheSettlementMakesUntilTheContactArrives)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(30));
+    const SimTime arrives = ArrivalOf(universe, raider);
+
+    const Situation inbound =
+      AppliedBy(universe, desk.pale, About(SituationKind::UnknownContactInbound, FARPOINT), arrives - SimDuration::Minutes(1));
+    Assert::IsTrue(inbound.applied == Response::StandTo && !inbound.byOrder);
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Seconds(10)));
+    Assert::IsTrue(universe.Truth().SettlementAt(desk.farpoint).standingTo);
+
+    static_cast<void>(universe.AdvanceTo(arrives + SimDuration::Minutes(1)));
+    Assert::IsFalse(universe.Truth().SettlementAt(desk.farpoint).standingTo);
+    const Situation* ended = Raised(universe, desk.pale, About(SituationKind::UnknownContactInbound, FARPOINT));
+    Assert::IsTrue(ended != nullptr && ended->ended.has_value());
+  }
+
+  // The Pale shadows a raider bound for Pale Harbor: one point of the guard splits off, sees who it
+  // is and how strong, and rejoins the guard when it is back. Once it is identified the contact is
+  // no longer unknown.
+  TEST_METHOD(AShadowSplitsOffLooksAndRejoins)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, Standing(Response::Shadow)));
+    const std::size_t forces = universe.Truth().ForceCount();
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, PALE_HARBOR, SimTime::Start() + SimDuration::Hours(30));
+    const SimTime arrives = ArrivalOf(universe, raider);
+
+    const Situation inbound =
+      AppliedBy(universe, desk.pale, About(SituationKind::UnknownContactInbound, PALE_HARBOR), arrives - SimDuration::Minutes(1));
+    Assert::IsTrue(inbound.applied == Response::Shadow);
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Seconds(10)));
+    Assert::AreEqual(forces + 2, universe.Truth().ForceCount()); // the raider and the shadow
+    const ForceId shadow{static_cast<std::uint16_t>(forces + 1)};
+    const GameLogic::Force& split = universe.Truth().ForceAt(shadow);
+    Assert::AreEqual(CommonLogic::SHADOW_POINTS, split.strengthPoints);
+    Assert::IsTrue(split.shadowing.has_value());
+    Assert::AreEqual(1, universe.Truth().ForceAt(desk.paleGuard).strengthPoints);
+    const SimTime back = split.shadowing.has_value() ? split.shadowing->back : SimTime::Start();
+
+    // What it saw reaches the Pale before the raider does, and ends the situation.
+    static_cast<void>(universe.AdvanceTo(arrives - SimDuration::Minutes(1)));
+    const CommonLogic::IdentificationReading* seen = universe.Truth().PlaceAt(desk.pale).view.FindIdentification(raider);
+    Assert::IsTrue(seen != nullptr);
+    Assert::AreEqual(3, seen != nullptr ? seen->identification.strengthPoints : 0);
+    Assert::IsTrue(seen != nullptr && seen->identification.empire == RAIDER_EMPIRE);
+    const Situation* identified = Raised(universe, desk.pale, About(SituationKind::UnknownContactInbound, PALE_HARBOR));
+    Assert::IsTrue(identified != nullptr && identified->ended.has_value());
+
+    static_cast<void>(universe.AdvanceTo(back + SimDuration::Seconds(1)));
+    Assert::IsFalse(universe.Truth().ForceAt(shadow).shadowing.has_value());
+  }
+
+  // Shadow needs a guard to split from; Farpoint has none, and the default applies.
+  TEST_METHOD(AShadowWithNoGuardGivesWayToTheDefault)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, Standing(Response::Shadow)));
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(30));
+    const Situation inbound = AppliedBy(universe, desk.pale, About(SituationKind::UnknownContactInbound, FARPOINT),
+                                        ArrivalOf(universe, raider) - SimDuration::Minutes(1));
+    Assert::IsTrue(inbound.applied == Response::StandTo);
+  }
+
+  // A raider of 3 comes for Vesper Works, guarded by 3 and the court ship. Covering the approach,
+  // they meet it without the dug-in point; standing to, they are counted with it. Either way the raider fights only
+  // at odds it accepts, counting the guard a point either way as its view shows it, so the cover is
+  // what decides whether it fights at all.
+  TEST_METHOD(CoverTheApproachFightsWithoutTheDugInPoint)
+  {
+    struct Outcome
+    {
+      std::int32_t raiderLeft;
+      std::int32_t guardCounted; // the side at Vesper Works as the raider counts it, without the dug-in point
+    };
+    const auto meet = [](Response _answer)
+    {
+      GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+      GameLogic::Universe& universe = desk.universe;
+      Assert::IsTrue(universe.SetDoctrine(desk.vesper, Standing(_answer)));
+      const ForceId raider = RaiderArriving(universe, 3, ASHFALL, VESPER_WORKS, SimTime::Start() + SimDuration::Hours(30));
+      const SimTime arrives = ArrivalOf(universe, raider);
+      const Situation inbound =
+        AppliedBy(universe, desk.vesper, About(SituationKind::UnknownContactInbound, VESPER_WORKS), arrives - SimDuration::Minutes(1));
+      Assert::IsTrue(inbound.applied == _answer);
+      static_cast<void>(universe.AdvanceTo(arrives - SimDuration::Minutes(1)));
+      Assert::AreEqual(_answer == Response::CoverTheApproach, universe.Truth().ForceAt(desk.vesperGuard).covering);
+      const std::vector<ForceId> side = universe.Truth().ForcesAt(VESPER_WORKS, PLAYER_EMPIRE, universe.Now());
+      const std::int32_t counted = universe.Truth().CountedPoints(side);
+      static_cast<void>(universe.AdvanceTo(arrives));
+      Assert::IsFalse(universe.Truth().ForceAt(desk.vesperGuard).covering); // spent in the meeting
+      return Outcome{universe.Truth().ForceAt(raider).strengthPoints, counted};
+    };
+    const Outcome covered = meet(Response::CoverTheApproach);
+    const Outcome stood = meet(Response::StandTo);
+    Assert::AreEqual(covered.guardCounted, stood.guardCounted);
+    const auto fights = [](std::int32_t _counted) { return CommonLogic::Accepts(CommonLogic::DEFAULT_ACCEPTED_ODDS, 3, _counted); };
+    Assert::AreEqual(fights(covered.guardCounted), covered.raiderLeft < 3);
+    Assert::AreEqual(fights(stood.guardCounted + 1), stood.raiderLeft < 3);
+  }
+
+  // Cover the approach applies only at odds the region accepts: the Pale guard of 2 does not cover
+  // against a raider of 5, and the default applies.
+  TEST_METHOD(CoverTheApproachAtWorseOddsGivesWayToTheDefault)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, Standing(Response::CoverTheApproach)));
+    const ForceId raider = RaiderArriving(universe, 5, ASHFALL, PALE_HARBOR, SimTime::Start() + SimDuration::Hours(30));
+    const Situation inbound = AppliedBy(universe, desk.pale, About(SituationKind::UnknownContactInbound, PALE_HARBOR),
+                                        ArrivalOf(universe, raider) - SimDuration::Minutes(1));
+    Assert::IsTrue(inbound.applied == Response::StandTo);
+  }
+
+  // Holding, Farpoint waits for relief that does not come, and falls when its clock runs out.
+  TEST_METHOD(HoldWaitsAndTheClockRunsOut)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, Standing(Response::Stay)));
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
+    const SimTime arrives = ArrivalOf(universe, raider);
+    const Situation assault =
+      AppliedBy(universe, desk.pale, About(SituationKind::SettlementUnderAssault, FARPOINT), arrives + SimDuration::Hours(2));
+    Assert::IsTrue(assault.applied == Response::Hold);
+    Assert::IsTrue(assault.actBy == arrives + SimDuration::Hours(CommonLogic::ASSAULT_ACT_BY_HOURS));
+
+    const SimTime falls = arrives + SimDuration::Hours(CommonLogic::OUTPOST_SIEGE_CLOCK_HOURS);
+    static_cast<void>(universe.AdvanceTo(falls));
+    Assert::IsTrue(universe.Truth().SettlementAt(desk.farpoint).OutputStoppedAt(falls));
+    Assert::IsTrue(universe.Truth().ForceAt(raider).cargoPropellantTenths > 0);
+  }
+
+  // Scuttled six hours before its clock runs out, Farpoint destroys what a sack would have taken,
+  // stops as if sacked, says so in its last transmission, and the raiders go home with nothing.
+  TEST_METHOD(EvacuateAndScuttleLeavesTheRaidersNothing)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    CommonLogic::Doctrine doctrine = Standing(Response::EvacuateAndScuttle);
+    doctrine.Stand(Response::Stay);
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, doctrine));
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
+    const SimTime arrives = ArrivalOf(universe, raider);
+    const SimTime scuttled = arrives + SimDuration::Hours(CommonLogic::OUTPOST_SIEGE_CLOCK_HOURS - CommonLogic::SCUTTLE_WINDOW_HOURS);
+
+    static_cast<void>(universe.AdvanceTo(scuttled - SimDuration::Milliseconds(1)));
+    const std::int64_t before = universe.PoolAmountTenths(desk.palePropellant);
+    const std::int64_t reserve = universe.PoolReserveTenths(desk.palePropellant);
+    Assert::IsFalse(universe.Truth().SettlementAt(desk.farpoint).outputStoppedUntil.has_value());
+    static_cast<void>(universe.AdvanceTo(scuttled));
+    Assert::IsTrue(universe.Truth().SettlementAt(desk.farpoint).OutputStoppedAt(scuttled));
+    Assert::AreEqual(before - (before - reserve) / 2, universe.PoolAmountTenths(desk.palePropellant));
+    Assert::AreEqual(std::int64_t{0}, universe.Truth().ForceAt(raider).cargoPropellantTenths);
+    Assert::AreEqual(std::int64_t{0}, universe.Truth().ForceAt(raider).cargoMaterialsTenths);
+    Assert::IsFalse(universe.Truth().DockedAt(raider, scuttled).has_value()); // gone home
+
+    static_cast<void>(universe.AdvanceTo(scuttled + SimDuration::Minutes(1)));
+    const auto transmissions = universe.Truth().PlaceAt(desk.pale).view.LastTransmissions();
+    Assert::AreEqual(std::size_t{1}, transmissions.size());
+    Assert::IsTrue(transmissions[0].transmission.scuttled);
+  }
+
+  // Bought off, the raiders leave and the clock stops; the price is 20 materials, then 40.
+  TEST_METHOD(BuyThemOffPaysTwentyThenForty)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    CommonLogic::Doctrine doctrine = Standing(Response::BuyThemOff);
+    doctrine.Stand(Response::Stay);
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, doctrine));
+    Assert::IsTrue(universe.ScheduleDelivery(desk.paleMaterials, SimTime::Start(), 1'000)); // the Pale holds 30, short of 20 and 40
+    static_cast<void>(universe.AdvanceTo(SimTime::Start()));
+    const std::int64_t materials = universe.PoolAmountTenths(desk.paleMaterials);
+
+    const ForceId first = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
+    const SimTime arrives = ArrivalOf(universe, first);
+    const Situation assault =
+      AppliedBy(universe, desk.pale, About(SituationKind::SettlementUnderAssault, FARPOINT), arrives + SimDuration::Hours(2));
+    Assert::IsTrue(assault.applied == Response::BuyThemOff);
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Seconds(10)));
+    Assert::AreEqual(materials - 200, universe.PoolAmountTenths(desk.paleMaterials));
+    Assert::IsFalse(universe.Truth().SettlementAt(desk.farpoint).siegeSince.has_value());
+    Assert::IsFalse(universe.Truth().DockedAt(first, universe.Now()).has_value());
+
+    const ForceId second = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Days(3));
+    static_cast<void>(universe.AdvanceTo(ArrivalOf(universe, second) + SimDuration::Hours(2)));
+    Assert::AreEqual(materials - 600, universe.PoolAmountTenths(desk.paleMaterials));
+    Assert::AreEqual(2, GovernorOf(universe, desk.pale).BuyOffs());
+  }
+
+  // Buy them off is for raiders, and needs the price in the store: with 20 materials short of it the
+  // default applies.
+  TEST_METHOD(BuyThemOffWithoutThePriceGivesWayToHold)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    CommonLogic::Doctrine doctrine = Standing(Response::BuyThemOff);
+    doctrine.Stand(Response::Stay);
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, doctrine));
+    Assert::IsTrue(universe.ScheduleDelivery(desk.paleMaterials, SimTime::Start(), 190 - universe.PoolAmountTenths(desk.paleMaterials)));
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
+    const Situation assault = AppliedBy(universe, desk.pale, About(SituationKind::SettlementUnderAssault, FARPOINT),
+                                        ArrivalOf(universe, raider) + SimDuration::Hours(2));
+    Assert::IsTrue(assault.applied == Response::Hold);
+  }
+
+  // D13's siege at Brask: the Home Squadron and the escort, Home's reserve, leave when the clock
+  // starts and arrive 3.5 hours later.
+  TEST_METHOD(RelieveWhenTheClockStartsLeavesOnTheClock)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, BRASK, SimTime::Start() + SimDuration::Days(5));
+    const SimTime arrives = ArrivalOf(universe, raider);
+    static_cast<void>(universe.AdvanceTo(arrives - SimDuration::Minutes(1)));
+    Assert::IsTrue(universe.Truth().DockedAt(desk.homeSquadron, universe.Now()) == HALLA);
+
+    static_cast<void>(universe.AdvanceTo(arrives + SimDuration::Minutes(1)));
+    const std::optional<CommonLogic::Flight>& relief = universe.Truth().ForceAt(desk.homeSquadron).flight;
+    Assert::IsTrue(relief.has_value() && relief->to == BRASK);
+    Assert::IsTrue(universe.Truth().ForceAt(desk.escort).flight.has_value());
+    Assert::AreEqual(3.5, (relief.has_value() ? relief->arrival - arrives : SimDuration{}).InHours(), 0.1);
+  }
+
+  // Relieve at once: the reserve leaves on the sighting, and is Brask's guard before the raider
+  // arrives.
+  TEST_METHOD(RelieveAtOnceLeavesOnTheSighting)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.home, Standing(Response::RelieveAtOnce)));
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, BRASK, SimTime::Start() + SimDuration::Days(5));
+    const SimTime arrives = ArrivalOf(universe, raider);
+    const Situation threatened =
+      AppliedBy(universe, desk.home, About(SituationKind::SettlementThreatened, BRASK), arrives - SimDuration::Hours(4));
+    Assert::IsTrue(threatened.applied == Response::RelieveAtOnce);
+    static_cast<void>(universe.AdvanceTo(arrives - SimDuration::Minutes(1)));
+    Assert::IsTrue(universe.Truth().DockedAt(desk.homeSquadron, universe.Now()) == BRASK);
+    static_cast<void>(universe.AdvanceTo(arrives));
+    Assert::IsFalse(universe.Truth().SettlementAt(desk.brask).siegeSince.has_value());
+  }
+
+  // While a raid into the Home group threatens Brask and Tuve alike, relieve at once sends the
+  // reserve to the one that would fall first: Brask, an outpost with a 24-hour clock, before Tuve's
+  // 72. A raid on Tuve draws it there, and Tuve is besieged (the owner's answer of 5 December 2026).
+  TEST_METHOD(RelieveAtOnceGoesWhereTheClockIsShortest)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.home, Standing(Response::RelieveAtOnce)));
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, TUVE, SimTime::Start() + SimDuration::Days(5));
+    const SimTime arrives = ArrivalOf(universe, raider);
+    const Situation brask =
+      AppliedBy(universe, desk.home, About(SituationKind::SettlementThreatened, BRASK), arrives - SimDuration::Hours(4));
+    Assert::IsTrue(brask.applied == Response::RelieveAtOnce);
+    static_cast<void>(universe.AdvanceTo(arrives + SimDuration::Hours(1)));
+    Assert::IsTrue(universe.Truth().DockedAt(desk.homeSquadron, universe.Now()) == BRASK);
+    Assert::IsTrue(universe.Truth().SettlementAt(desk.tuve).siegeSince == arrives);
+  }
+
+  // A guard counts before the clock: with a guard at Brask, unguarded Tuve would fall first, and
+  // the reserve goes there, though Brask's clock is the shorter and Brask comes first in Arden.
+  TEST_METHOD(RelieveAtOnceGoesFirstWhereThereIsNoGuard)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    static_cast<void>(universe.AddForce(PLAYER_EMPIRE, 1, BRASK));
+    Assert::IsTrue(universe.SetDoctrine(desk.home, Standing(Response::RelieveAtOnce)));
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, TUVE, SimTime::Start() + SimDuration::Days(5));
+    const SimTime arrives = ArrivalOf(universe, raider);
+    const Situation tuve =
+      AppliedBy(universe, desk.home, About(SituationKind::SettlementThreatened, TUVE), arrives - SimDuration::Hours(4));
+    Assert::IsTrue(tuve.applied == Response::RelieveAtOnce);
+    const Situation* brask = Raised(universe, desk.home, About(SituationKind::SettlementThreatened, BRASK));
+    Assert::IsTrue(brask != nullptr && !brask->applied.has_value());
+    static_cast<void>(universe.AdvanceTo(arrives - SimDuration::Minutes(1)));
+    Assert::IsTrue(universe.Truth().DockedAt(desk.homeSquadron, universe.Now()) == TUVE);
+  }
+
+  // Stay: the reserve moves only on an order, and Brask is besieged.
+  TEST_METHOD(StayKeepsTheReserveHome)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.home, Standing(Response::Stay)));
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, BRASK, SimTime::Start() + SimDuration::Days(5));
+    const SimTime arrives = ArrivalOf(universe, raider);
+    static_cast<void>(universe.AdvanceTo(arrives + SimDuration::Hours(4)));
+    Assert::IsTrue(universe.Truth().DockedAt(desk.homeSquadron, universe.Now()) == HALLA);
+    Assert::IsTrue(universe.Truth().SettlementAt(desk.brask).siegeSince == arrives);
+  }
+
+  // Rationing bridges to the next delivery (the owner's answer of 5 December 2026): Home rations
+  // when its propellant runs low, and stops when 30 land, though the store is still low and the
+  // situation still answered.
+  TEST_METHOD(RationingEndsAtTheNextDelivery)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const std::int64_t keep = 80; // two days of Home's use
+    Assert::IsTrue(universe.ScheduleDelivery(desk.homePropellant, SimTime::Start(), keep - universe.PoolAmountTenths(desk.homePropellant)));
+    const SituationSubject low{SituationKind::SupplyLow, desk.homePropellant};
+    const Situation rationed = AppliedBy(universe, desk.home, low, SimTime::Start() + SimDuration::Days(2));
+    Assert::IsTrue(rationed.applied == Response::Ration);
+    Assert::IsTrue(universe.GovernorOf(desk.home)->IsRationing());
+
+    const SimTime lands = universe.Now() + SimDuration::Hours(1);
+    Assert::IsTrue(universe.ScheduleDelivery(desk.homePropellant, lands, 300));
+    static_cast<void>(universe.AdvanceTo(lands + SimDuration::Minutes(1)));
+    Assert::IsFalse(universe.GovernorOf(desk.home)->IsRationing());
+    const Situation* still = Raised(universe, desk.home, low);
+    Assert::IsTrue(still != nullptr && !still->ended.has_value() && still->applied == Response::Ration);
+  }
+
+  // While a store is empty its whole region makes nothing (the owner's answer of 5 December 2026):
+  // Home's propellant run dry stops Brask's materials, and a delivery starts them again.
+  TEST_METHOD(AnEmptyStoreStopsItsRegion)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.PoolRatePerDayTenths(desk.homeMaterials) > 0);
+    Assert::IsTrue(universe.ScheduleDelivery(desk.homePropellant, SimTime::Start(), -universe.PoolAmountTenths(desk.homePropellant)));
+    static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Minutes(1)));
+    Assert::IsTrue(universe.IsPoolEmpty(desk.homePropellant));
+    Assert::AreEqual(std::int64_t{0}, universe.PoolRatePerDayTenths(desk.homeMaterials));
+    Assert::IsTrue(universe.PoolRatePerDayTenths(desk.vesperPropellant) > 0); // another region makes on
+
+    const SimTime delivered = SimTime::Start() + SimDuration::Days(1);
+    Assert::IsTrue(universe.ScheduleDelivery(desk.homePropellant, delivered, 300));
+    static_cast<void>(universe.AdvanceTo(delivered + SimDuration::Minutes(1)));
+    Assert::IsFalse(universe.IsPoolEmpty(desk.homePropellant));
+    Assert::IsTrue(universe.PoolRatePerDayTenths(desk.homeMaterials) > 0);
+  }
+
+  // Ration halves every share of the region, what is made and what is used.
+  TEST_METHOD(RationHalvesEveryShare)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const Situation low =
+      AppliedBy(universe, desk.home, {SituationKind::SupplyLow, desk.homePropellant}, SimTime::Start() + SimDuration::Days(7));
+    Assert::IsTrue(low.applied == Response::Ration);
+    Assert::AreEqual(std::int64_t{-20}, universe.PoolRatePerDayTenths(desk.homePropellant));
+    Assert::AreEqual(std::int64_t{50}, universe.PoolRatePerDayTenths(desk.homeMaterials)); // Brask makes 5 a day
+  }
+
+  // An emergency run for Home comes from Vesper, the nearest region with a convoy load above its
+  // reserve: 30 leave Vesper's store, and 20 arrive at Halla by a 0.5 g flight.
+  TEST_METHOD(AnEmergencyRunBringsTwentyOfThirty)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.home, Standing(Response::EmergencyRun)));
+    const Situation low =
+      AppliedBy(universe, desk.home, {SituationKind::SupplyLow, desk.homePropellant}, SimTime::Start() + SimDuration::Days(7));
+    Assert::IsTrue(low.applied == Response::EmergencyRun);
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Hours(1)));
+
+    const std::span<const GameLogic::Convoy> convoys = universe.Convoys();
+    Assert::AreEqual(std::size_t{1}, convoys.size());
+    const GameLogic::Convoy& run = convoys[0];
+    Assert::IsTrue(run.spareOf == desk.vesper && run.from == VESPER_WORKS && run.to == HALLA);
+    Assert::AreEqual(std::int64_t{300}, run.loadedTenths);
+    Assert::AreEqual(std::int64_t{200}, run.cargoTenths);
+    Assert::AreEqual(CommonLogic::EMERGENCY_RUN_THRUST_MILLI_G, run.thrustMilliG);
+    Assert::IsTrue(run.state == GameLogic::ConvoyState::InFlight);
+
+    const SimTime lands = run.arrival;
+    static_cast<void>(universe.AdvanceTo(lands - SimDuration::Milliseconds(1)));
+    const std::int64_t before = universe.PoolAmountTenths(desk.homePropellant);
+    static_cast<void>(universe.AdvanceTo(lands));
+    Assert::IsTrue(universe.Convoys()[0].state == GameLogic::ConvoyState::Delivered);
+    Assert::AreEqual(before + 200, universe.PoolAmountTenths(desk.homePropellant));
+  }
+
+  // Buy is open where the trader calls: Halla pays 120 materials at once, 4 a propellant, and 30
+  // propellant come at the trader's next call.
+  TEST_METHOD(BuyPaysTheTradersPriceAndTheTraderDeliversThirty)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const std::int64_t materialsAtStart = universe.PoolAmountTenths(desk.homeMaterials);
+    const std::int64_t materialsPerDay = universe.PoolRatePerDayTenths(desk.homeMaterials);
+    Assert::IsTrue(universe.SetDoctrine(desk.home, Standing(Response::Buy)));
+    const Situation low =
+      AppliedBy(universe, desk.home, {SituationKind::SupplyLow, desk.homePropellant}, SimTime::Start() + SimDuration::Days(7));
+    Assert::IsTrue(low.applied == Response::Buy);
+    const SimTime bought = universe.Now();
+
+    // Halla is the governor's own settlement, so the word lands at once and the price is paid.
+    static_cast<void>(universe.AdvanceTo(bought + SimDuration::Minutes(1)));
+    const std::int64_t made = materialsPerDay * (universe.Now() - SimTime::Start()).InMilliseconds() / CommonLogic::MILLISECONDS_PER_DAY;
+    Assert::IsTrue(std::abs(materialsAtStart + made - 1'200 - universe.PoolAmountTenths(desk.homeMaterials)) <= 1);
+
+    // The trader calls every three days from the start.
+    const std::int64_t calls = (bought - SimTime::Start()).InMilliseconds() / SimDuration::Days(3).InMilliseconds() + 1;
+    const SimTime call = SimTime::Start() + SimDuration::Days(3 * calls);
+    static_cast<void>(universe.AdvanceTo(call - SimDuration::Milliseconds(1)));
+    const std::int64_t before = universe.PoolAmountTenths(desk.homePropellant);
+    static_cast<void>(universe.AdvanceTo(call));
+    Assert::AreEqual(before + 300, universe.PoolAmountTenths(desk.homePropellant));
+  }
+
+  // The Pale is not a trader port: Buy gives way to the default.
+  TEST_METHOD(BuyWhereNoTraderCallsGivesWayToRation)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, Standing(Response::Buy)));
+    Assert::IsTrue(universe.ScheduleRateChange(desk.palePropellant, SimTime::Start(), -180)); // 100 a day, net of its shares
+    const Situation low =
+      AppliedBy(universe, desk.pale, {SituationKind::SupplyLow, desk.palePropellant}, SimTime::Start() + SimDuration::Days(10));
+    Assert::IsTrue(low.applied == Response::Ration);
+  }
+};
+
+// MvpPlan S4.4 and section 13: an answer sent to a region carries its premise, and lapses without
+// it; a change of doctrine is in force when it lands.
+TEST_CLASS(DoctrineOrderTests)
+{
+public:
+  TEST_METHOD(AnAnswerWhosePremiseStandsIsCarriedOutWhenItLands)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, BRASK, SimTime::Start() + SimDuration::Days(5));
+    const SimTime arrives = ArrivalOf(universe, raider);
+
+    // The seat hears of the threat and answers it before act-by: relieve at once.
+    const SituationSubject about = About(SituationKind::SettlementThreatened, BRASK);
+    for (SimTime at = universe.Now(); Raised(universe, desk.home, about) == nullptr; at = at + SimDuration::Minutes(10))
+    {
+      static_cast<void>(universe.AdvanceTo(at));
+    }
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Hours(1)));
+    CommonLogic::OrderRequest answer{CommonLogic::OrderKind::Answer, desk.home};
+    answer.response = Response::RelieveAtOnce;
+    answer.premise = about;
+    const std::optional<std::uint64_t> sent = universe.Submit(desk.seat, answer);
+    Assert::IsTrue(sent.has_value());
+
+    static_cast<void>(universe.AdvanceTo(arrives - SimDuration::Minutes(1)));
+    const Situation* threatened = Raised(universe, desk.home, about);
+    Assert::IsTrue(threatened != nullptr && threatened->applied == Response::RelieveAtOnce && threatened->byOrder);
+    Assert::IsTrue(universe.Truth().DockedAt(desk.homeSquadron, universe.Now()) == BRASK);
+  }
+
+  TEST_METHOD(AnAnswerWhosePremiseHasGoneLapses)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    CommonLogic::OrderRequest answer{CommonLogic::OrderKind::Answer, desk.home};
+    answer.response = Response::RelieveAtOnce;
+    answer.premise = About(SituationKind::SettlementThreatened, BRASK);
+    const std::optional<std::uint64_t> sent = universe.Submit(desk.seat, answer);
+    Assert::IsTrue(sent.has_value());
+
+    static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Hours(2)));
+    const std::span<const CommonLogic::OrderRecord> orders = universe.View(desk.seat).Orders();
+    Assert::AreEqual(std::size_t{1}, orders.size());
+    Assert::IsTrue(orders[0].resultKnown.has_value() && orders[0].lapsed);
+    Assert::IsTrue(universe.Truth().DockedAt(desk.homeSquadron, universe.Now()) == HALLA);
+  }
+
+  // A standing answer sent to the Pale is in force there when it lands, five hours on, and not before.
+  TEST_METHOD(ADoctrineChangeIsInForceWhenItLands)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    CommonLogic::OrderRequest change{CommonLogic::OrderKind::SetStandingAnswer, desk.pale};
+    change.response = Response::Stay;
+    const std::optional<CommonLogic::OrderMoments> moments = universe.Draft(desk.seat, change);
+    Assert::IsTrue(moments.has_value());
+    Assert::IsTrue(universe.Submit(desk.seat, change).has_value());
+    const SimTime lands = moments.has_value() ? moments->lands : SimTime::Start();
+    Assert::AreEqual(5.0, (lands - SimTime::Start()).InHours(), 0.5);
+
+    const auto answer = [&] { return universe.Truth().PlaceAt(desk.pale).doctrine.AnswerTo(SituationKind::SettlementThreatened); };
+    static_cast<void>(universe.AdvanceTo(lands - SimDuration::Seconds(1)));
+    Assert::IsTrue(answer() == Response::RelieveWhenTheClockStarts);
+    static_cast<void>(universe.AdvanceTo(lands + SimDuration::Seconds(1)));
+    Assert::IsTrue(answer() == Response::Stay);
+  }
+
+  TEST_METHOD(AcceptedOddsAreSetByOrder)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    CommonLogic::OrderRequest change{CommonLogic::OrderKind::SetAcceptedOdds, desk.vesper};
+    change.odds = CommonLogic::AcceptedOdds::TwoToOne;
+    Assert::IsTrue(universe.Submit(desk.seat, change).has_value());
+    static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Hours(1)));
+    Assert::IsTrue(universe.Truth().PlaceAt(desk.vesper).odds == CommonLogic::AcceptedOdds::TwoToOne);
+  }
+
+  // An order for a governor goes only to a region.
+  TEST_METHOD(AGovernorsOrderGoesOnlyToARegion)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    CommonLogic::OrderRequest change{CommonLogic::OrderKind::SetStandingAnswer, desk.paleGuardCommand};
+    change.response = Response::Stay;
+    Assert::IsFalse(desk.universe.Draft(desk.seat, change).has_value());
+  }
+};
+
+// MvpPlan S4.4: the timelines of GameDesign.md, played out.
+TEST_CLASS(TimelineTests)
+{
+public:
+  // D7 (GameDesign.md 4): a mine five light-hours from the seat sights raiders at 02:00, 34 minutes
+  // out, and doctrine applies on the spot. At 07:00 the seat reads that the raiders were sighted
+  // and the doctrine applied; the outcome is still in flight, and arrives from 07:34.
+  TEST_METHOD(TheRaidOfD7)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const ForceId guard = universe.AddForce(PLAYER_EMPIRE, 1, FARPOINT);
+    const SimTime twoAm = SimTime::Start() + SimDuration::Hours(19); // Tuesday 02:00
+    const SimTime arrival = twoAm + SimDuration::Minutes(34);
+
+    // A dark approach: 34 minutes of burn at each end, coasting unseen between. Arden has nothing
+    // within a short coast of Farpoint but Pale Harbor, so the raider is placed on that line, in
+    // mid-coast and out of every sensor's reach, once its first burn is long over.
+    const CommonLogic::FlightProfile dark{CommonLogic::MILLI_G_PER_G, SimDuration::Minutes(34)};
+    const SimTime departure = DepartureFor(universe, PALE_HARBOR, FARPOINT, arrival, dark);
+    static_cast<void>(universe.AdvanceTo(departure + SimDuration::Minutes(70)));
+    const std::optional<ForceId> placed = universe.AddForceInFlight(RAIDER_EMPIRE, 3, PALE_HARBOR, FARPOINT, departure, dark);
+    Assert::IsTrue(placed.has_value() && universe.SetHome(placed.value_or(ForceId{}), ASHFALL));
+    const ForceId raider = placed.value_or(ForceId{});
+    Assert::AreEqual(0.0, (ArrivalOf(universe, raider) - arrival).InSeconds(), 0.01);
+    const SituationSubject about = About(SituationKind::UnknownContactInbound, FARPOINT);
+
+    static_cast<void>(universe.AdvanceTo(twoAm - SimDuration::Minutes(1)));
+    Assert::IsTrue(Raised(universe, desk.pale, about) == nullptr);
+    static_cast<void>(universe.AdvanceTo(twoAm + SimDuration::Minutes(1)));
+    const Situation* sighted = Raised(universe, desk.pale, about);
+    Assert::IsTrue(sighted != nullptr && sighted->applied == Response::StandTo && !sighted->byOrder);
+
+    // At the seat, five light-hours away: the sighting and the answer at 07:00, the outcome at 07:34.
+    const auto heard = [&]() -> const CommonLogic::SituationReading*
+    {
+      for (const CommonLogic::SituationReading& reading : universe.View(desk.seat).Situations())
+      {
+        if (reading.report.region == desk.pale && reading.report.situation.about == about)
+        {
+          return &reading;
+        }
+      }
+      return nullptr;
+    };
+    const SimDuration light = SimDuration::Hours(5);
+    static_cast<void>(universe.AdvanceTo(twoAm + light - SimDuration::Minutes(15)));
+    Assert::IsTrue(heard() == nullptr);
+    static_cast<void>(universe.AdvanceTo(twoAm + light + SimDuration::Minutes(15)));
+    Assert::IsTrue(heard() != nullptr && heard()->report.situation.applied == Response::StandTo);
+    Assert::IsTrue(universe.View(desk.seat).FindSettlement(FARPOINT) == nullptr ||
+                   !universe.View(desk.seat).FindSettlement(FARPOINT)->report.siegeSince.has_value());
+
+    static_cast<void>(universe.AdvanceTo(arrival + light + SimDuration::Minutes(15)));
+    const CommonLogic::SettlementReading* outcome = universe.View(desk.seat).FindSettlement(FARPOINT);
+    Assert::IsTrue(outcome != nullptr && outcome->report.fought && outcome->report.siegeSince == arrival);
+    Assert::AreEqual(Minutes(arrival - twoAm), Minutes(outcome != nullptr ? outcome->received - (twoAm + light) : SimDuration{}), 15.0);
+    Assert::AreEqual(0, universe.Truth().ForceAt(guard).strengthPoints); // the guard is lost
+    Assert::IsTrue(universe.Truth().ForceAt(raider).strengthPoints > 0);
+  }
+
+  // D13 (GameDesign.md 7.2): at 02:00 a raider lights its drives 3.5 hours from Brask and is seen at
+  // once. At 05:30 it arrives, and the siege clock starts. At 07:00 the seat reads that Brask has
+  // been under assault since 05:30 and cannot fall before 05:30 tomorrow, and the Home Squadron,
+  // 3.5 hours away, relieves it before noon.
+  TEST_METHOD(TheSiegeOfD13)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const SimTime twoAm = SimTime::Start() + SimDuration::Hours(19);
+    static_cast<void>(universe.AdvanceTo(twoAm));
+
+    // 3.5 hours at 1 g is Halla's distance from Brask; the raider is placed there for its length.
+    const std::optional<ForceId> raider = universe.AddForceInFlight(RAIDER_EMPIRE, 3, HALLA, BRASK, twoAm, ONE_G);
+    Assert::IsTrue(raider.has_value() && universe.SetHome(raider.value_or(ForceId{}), ASHFALL));
+    const SimTime arrives = ArrivalOf(universe, raider.value_or(ForceId{}));
+    Assert::AreEqual(5.5, (arrives - (twoAm - SimDuration::Hours(2))).InHours(), 0.05); // 05:30
+
+    static_cast<void>(universe.AdvanceTo(twoAm + SimDuration::Minutes(1)));
+    Assert::IsTrue(Raised(universe, desk.home, About(SituationKind::UnknownContactInbound, BRASK)) != nullptr);
+
+    const SimTime sevenAm = SimTime::Start() + SimDuration::Days(1);
+    static_cast<void>(universe.AdvanceTo(sevenAm));
+    const CommonLogic::SettlementReading* read = universe.View(desk.seat).FindSettlement(BRASK);
+    Assert::IsTrue(read != nullptr && read->report.siegeSince == arrives);
+    Assert::IsTrue(universe.ResponseBudgetOf(desk.brask, desk.seat).clock == SimDuration::Hours(CommonLogic::OUTPOST_SIEGE_CLOCK_HOURS));
+
+    static_cast<void>(universe.AdvanceTo(sevenAm + SimDuration::Hours(5))); // noon
+    Assert::IsFalse(universe.Truth().SettlementAt(desk.brask).siegeSince.has_value());
+    Assert::IsFalse(universe.Truth().SettlementAt(desk.brask).outputStoppedUntil.has_value());
+    Assert::IsTrue(universe.Truth().DockedAt(desk.homeSquadron, universe.Now()) == BRASK);
+  }
+
+  // D27 (GameDesign.md 3.4): a raider 0.5 AU out burns low far off and then coasts. It needs three
+  // weeks, and nothing is seen of it until its drives light to brake, about an hour out.
+  TEST_METHOD(TheCoastingRaiderOfD27)
+  {
+    GameLogic::Universe universe(SEED, STREAM);
+    const PlaceId home = universe.AddRegion(PLAYER_EMPIRE, HALLA);
+    Assert::IsTrue(universe.AddSettlement(PLAYER_EMPIRE, BRASK, home, CommonLogic::SettlementKind::Outpost, {}).has_value());
+    Assert::IsTrue(universe.AddSensor(PLAYER_EMPIRE, HALLA, home, GameLogic::HomeArrayReach()).has_value());
+    universe.SetHostile(PLAYER_EMPIRE, RAIDER_EMPIRE);
+
+    const SimDuration brake = SimDuration::Minutes(70);
+    const CommonLogic::FlightProfile coasting{CommonLogic::MILLI_G_PER_G, brake};
+    const SimTime arrival = SimTime::Start() + SimDuration::Days(21);
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, BRASK, arrival, coasting);
+    const double startAu =
+      CommonLogic::Distance(universe.Truth().ForcePositionAt(raider, 0.0), universe.System().BodyPositionAt(BRASK, 0.0)) /
+      CommonLogic::METERS_PER_AU;
+    Assert::AreEqual(0.5, startAu, 0.1);
+
+    const SituationSubject about = About(SituationKind::UnknownContactInbound, BRASK);
+    static_cast<void>(universe.AdvanceTo(arrival - brake - SimDuration::Minutes(1)));
+    Assert::IsTrue(Raised(universe, home, about) == nullptr);
+    Assert::IsTrue(universe.Truth().PlaceAt(home).view.Find(raider) == nullptr);
+    static_cast<void>(universe.AdvanceTo(arrival - brake + SimDuration::Minutes(1)));
+    const Situation* seen = Raised(universe, home, about);
+    Assert::IsTrue(seen != nullptr);
+    Assert::AreEqual(70.0, Minutes(arrival - (seen != nullptr ? seen->opened : SimTime::Start())), 2.0);
+  }
+};
+
+} // namespace GameLogicTests

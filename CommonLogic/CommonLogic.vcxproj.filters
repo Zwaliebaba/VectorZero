@@ -7,6 +7,9 @@
     <Filter Include="Conflict">
       <UniqueIdentifier>{AAD6BDA0-7023-5484-9890-44B1BC377782}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Doctrine">
+      <UniqueIdentifier>{C3B17916-BC8E-55A3-86E5-F885394EA5E4}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Flight">
       <UniqueIdentifier>{98FC6825-9CEB-55C3-8611-BD059EE9E49B}</UniqueIdentifier>
     </Filter>
@@ -32,6 +35,12 @@
   <ItemGroup>
     <ClInclude Include="Arden.h">
       <Filter>Space</Filter>
+    </ClInclude>
+    <ClInclude Include="Catalogue.h">
+      <Filter>Doctrine</Filter>
+    </ClInclude>
+    <ClInclude Include="Doctrine.h">
+      <Filter>Doctrine</Filter>
     </ClInclude>
     <ClInclude Include="Fight.h">
       <Filter>Conflict</Filter>
@@ -72,6 +81,9 @@
     <ClInclude Include="SimTime.h">
       <Filter>Time</Filter>
     </ClInclude>
+    <ClInclude Include="Situation.h">
+      <Filter>Doctrine</Filter>
+    </ClInclude>
     <ClInclude Include="StarSystem.h">
       <Filter>Space</Filter>
     </ClInclude>
@@ -94,6 +106,9 @@
   <ItemGroup>
     <ClCompile Include="Arden.cpp">
       <Filter>Space</Filter>
+    </ClCompile>
+    <ClCompile Include="Doctrine.cpp">
+      <Filter>Doctrine</Filter>
     </ClCompile>
     <ClCompile Include="Fight.cpp">
       <Filter>Conflict</Filter>
@@ -124,6 +139,9 @@
     </ClCompile>
     <ClCompile Include="SimTime.cpp">
       <Filter>Time</Filter>
+    </ClCompile>
+    <ClCompile Include="Situation.cpp">
+      <Filter>Doctrine</Filter>
     </ClCompile>
     <ClCompile Include="StarSystem.cpp">
       <Filter>Space</Filter>

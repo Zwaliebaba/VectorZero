@@ -206,9 +206,13 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ConflictTests.cpp" />
+    <ClCompile Include="ConvoyTests.cpp" />
+    <ClCompile Include="DoctrineTests.cpp" />
     <ClCompile Include="EventQueueTests.cpp" />
     <ClCompile Include="OrderTests.cpp" />
     <ClCompile Include="ScaleTests.cpp" />
+    <ClCompile Include="SummaryTests.cpp" />
+    <ClCompile Include="SweepTests.cpp" />
     <ClCompile Include="UniverseTests.cpp" />
     <ClCompile Include="WorldTests.cpp" />
     <ClCompile Include="pch.cpp">

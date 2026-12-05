@@ -202,4 +202,85 @@ public:
   }
 };
 
+// The owner's answer of 5 December 2026 on situation 1, and what the engine measures it from.
+TEST_CLASS(InboundTests)
+{
+public:
+  // A held track is carried on to now: its burn goes on, and the report reads as seen now.
+  TEST_METHOD(AHeldBurnIsCarriedOnToNow)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    CommonLogic::TrackReport report = ReportFromHalla(arden, seen, {0.5 * AU, 0.0});
+    report.velocityMetersPerSecond = {100'000.0, 0.0};
+    report.accelerationMetersPerSecondSquared = {G, 0.0};
+    report.brightness = Brightness::HardBurn;
+
+    const SimTime now = seen + SimDuration::Seconds(100);
+    const CommonLogic::TrackReport projected = CommonLogic::ReportAt(report, now, arden, HALLA, HomeArray());
+    Assert::IsTrue(projected.lightLeft == now);
+    AreClose(CommonLogic::AssessTrack(report, now, arden, HomeArray()).positionMeters, projected.positionMeters, 1e-6);
+    AreClose({100'000.0 + G * 100.0, 0.0}, projected.velocityMetersPerSecond, 1e-6);
+    AreClose({G, 0.0}, projected.accelerationMetersPerSecondSquared, 0.0);
+
+    // Nothing is projected backwards.
+    const CommonLogic::TrackReport same = CommonLogic::ReportAt(report, seen, arden, HALLA, HomeArray());
+    Assert::IsTrue(same.lightLeft == seen);
+    AreClose(report.positionMeters, same.positionMeters, 0.0);
+  }
+
+  // A braking contact, carried past the end of its braking, is at rest where it stopped.
+  TEST_METHOD(ABrakingContactCarriedOnIsAtRestWhereItStopped)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    CommonLogic::TrackReport report = ReportFromHalla(arden, seen, {0.5 * AU, 0.0});
+    report.velocityMetersPerSecond = {-200'000.0, 0.0};
+    report.accelerationMetersPerSecondSquared = {G, 0.0};
+    report.brightness = Brightness::HardBurn;
+    report.braking = true;
+
+    const CommonLogic::TrackAssessment held = CommonLogic::AssessTrack(report, seen, arden, HomeArray());
+    Assert::IsTrue(held.stopMeters.has_value());
+    const CommonLogic::TrackReport projected = CommonLogic::ReportAt(report, seen + SimDuration::Days(1), arden, HALLA, HomeArray());
+    AreClose(held.stopMeters.value_or(Vec2{}), projected.positionMeters, 1e-3);
+    AreClose({}, projected.accelerationMetersPerSecondSquared, 0.0);
+  }
+
+  // At a settlement means within a kilometer of it when the light left.
+  TEST_METHOD(AContactWithinAKilometerIsAtTheSettlement)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    Assert::IsTrue(CommonLogic::IsAt(ReportFromHalla(arden, seen, {0.9 * KM, 0.0}), arden, HALLA));
+    Assert::IsFalse(CommonLogic::IsAt(ReportFromHalla(arden, seen, {1.1 * KM, 0.0}), arden, HALLA));
+  }
+
+  // A contact seen at rest can arrive and stop in 2·√(d/g): inside a day's reach it is inbound, and
+  // a quarter further out it is not. At the settlement, moving away or coasting out of reach, it is
+  // not inbound.
+  TEST_METHOD(AContactIsInboundOnlyWithinADaysReach)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    const double halfDaySeconds = CommonLogic::INBOUND_REACH_HOURS * 3'600.0 / 2.0;
+    const double reachMeters = G * halfDaySeconds * halfDaySeconds;
+    const Vec2 hallaVelocity = BodyVelocityAt(arden, HALLA, seen.InSeconds());
+    const auto inbound = [&](Vec2 _offsetMeters, Vec2 _relativeVelocity)
+    {
+      CommonLogic::Track track;
+      CommonLogic::TrackReport report = ReportFromHalla(arden, seen, _offsetMeters);
+      report.velocityMetersPerSecond = hallaVelocity + _relativeVelocity;
+      track.readings.push_back({report, seen});
+      return CommonLogic::IsInbound(track, seen, arden, HALLA, HomeArray());
+    };
+
+    Assert::IsTrue(inbound({0.8 * reachMeters, 0.0}, {}));
+    Assert::IsFalse(inbound({1.25 * reachMeters, 0.0}, {}));
+    Assert::IsFalse(inbound({}, {}));
+    Assert::IsFalse(inbound({0.8 * reachMeters, 0.0}, {10'000.0, 0.0}));
+    Assert::IsTrue(inbound({0.8 * reachMeters, 0.0}, {-10'000.0, 0.0}));
+  }
+};
+
 } // namespace CommonLogicTests

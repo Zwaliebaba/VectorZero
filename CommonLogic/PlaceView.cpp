@@ -19,11 +19,22 @@ constexpr std::size_t TRACK_BYTES = 2 + 8;
 // A sensor's cover: its body and its three reaches.
 constexpr std::size_t COVER_BYTES = 2 + 3 * 8;
 
-// An order record: the order, four moments and a flag, and the presence bytes of two times.
-constexpr std::size_t ORDER_RECORD_BYTES = (8 + 1 + 2 + 2 + 8) + (4 * 8 + 1) + 2;
+// An order record: the order with its terms, four moments and a flag, the presence bytes of two
+// times, and whether it lapsed.
+constexpr std::size_t ORDER_RECORD_BYTES = (8 + 1 + 2 + 2 + 8 + 1 + 1 + 1 + 4) + (4 * 8 + 1) + 2 + 1;
 constexpr std::size_t FORCE_READING_BYTES = (2 + 4 + 2 + 1) + 8 + 8;
 constexpr std::size_t POOL_READING_BYTES = (4 + 8 + 8) + 8 + 8;
-constexpr std::size_t LAST_TRANSMISSION_READING_BYTES = (2 + 8 + 4 + 8 + 8 + 4 + 1) + 8;
+constexpr std::size_t LAST_TRANSMISSION_READING_BYTES = (2 + 8 + 4 + 8 + 8 + 4 + 1 + 1) + 8;
+constexpr std::size_t SETTLEMENT_READING_BYTES = (2 + 8 + 1 + 8 + 4 + 8 + 1) + 8;
+constexpr std::size_t IDENTIFICATION_READING_BYTES = (2 + 1 + 4 + 8) + 8;
+constexpr std::size_t SITUATION_READING_BYTES = (2 + (4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1)) + 8;
+
+/// The place in _items, kept in rising order of _key, where an item with _wanted is or would go.
+template <typename T, typename Wanted, typename Key>
+[[nodiscard]] auto PlaceFor(std::vector<T>& _items, const Wanted& _wanted, const Key& _key)
+{
+  return std::ranges::lower_bound(_items, _wanted, {}, _key);
+}
 
 template <typename T>
 [[nodiscard]] bool SerializeItems(NeuronCore::SaveArchive& _archive, std::vector<T>& _items, std::size_t _minimumBytesEach)
@@ -77,6 +88,25 @@ void OrderRecord::Serialize(NeuronCore::SaveArchive& _archive)
   drafted.Serialize(_archive);
   SerializeOptionalTime(_archive, acknowledged);
   SerializeOptionalTime(_archive, resultKnown);
+  _archive.Value(lapsed);
+}
+
+void SettlementReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  report.Serialize(_archive);
+  received.Serialize(_archive);
+}
+
+void IdentificationReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  identification.Serialize(_archive);
+  received.Serialize(_archive);
+}
+
+void SituationReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  report.Serialize(_archive);
+  received.Serialize(_archive);
 }
 
 void ForceReading::Serialize(NeuronCore::SaveArchive& _archive)
@@ -162,16 +192,109 @@ void PlaceView::Receive(const DetailReport& _report, SimTime _received)
   }
   for (const PoolReport& pool : _report.pools)
   {
-    auto reading = std::ranges::lower_bound(m_pools, pool.pool, {}, [](const PoolReading& _held) { return _held.report.pool; });
-    if (reading == m_pools.end() || reading->report.pool != pool.pool)
-    {
-      m_pools.insert(reading, PoolReading{pool, _report.asOf, _received});
-    }
-    else if (reading->asOf <= _report.asOf)
-    {
-      *reading = PoolReading{pool, _report.asOf, _received};
-    }
+    Receive(pool, _report.asOf, _received);
   }
+}
+
+void PlaceView::Receive(const PoolReport& _report, SimTime _asOf, SimTime _received)
+{
+  auto reading = std::ranges::lower_bound(m_pools, _report.pool, {}, [](const PoolReading& _held) { return _held.report.pool; });
+  if (reading == m_pools.end() || reading->report.pool != _report.pool)
+  {
+    m_pools.insert(reading, PoolReading{_report, _asOf, _received});
+  }
+  else if (reading->asOf <= _asOf)
+  {
+    *reading = PoolReading{_report, _asOf, _received};
+  }
+}
+
+void PlaceView::Receive(const OrderResult& _result, SimTime _received)
+{
+  const auto record = std::ranges::lower_bound(m_orders, _result.order, {}, [](const OrderRecord& _held) { return _held.order.id; });
+  if (record != m_orders.end() && record->order.id == _result.order && !record->resultKnown.has_value())
+  {
+    record->resultKnown = _received;
+    record->lapsed = _result.lapsed;
+  }
+}
+
+void PlaceView::Receive(const SettlementReport& _report, SimTime _received)
+{
+  const auto reading = PlaceFor(m_settlements, _report.settlement, [](const SettlementReading& _held) { return _held.report.settlement; });
+  if (reading == m_settlements.end() || reading->report.settlement != _report.settlement)
+  {
+    m_settlements.insert(reading, SettlementReading{_report, _received});
+  }
+  else if (reading->report.at <= _report.at)
+  {
+    *reading = SettlementReading{_report, _received};
+  }
+  for (const ForceReport& force : _report.forces)
+  {
+    Receive(force, _report.at, _received);
+  }
+}
+
+void PlaceView::Receive(const Identification& _identification, SimTime _received)
+{
+  const auto reading =
+    PlaceFor(m_identifications, _identification.contact, [](const IdentificationReading& _held) { return _held.identification.contact; });
+  if (reading == m_identifications.end() || reading->identification.contact != _identification.contact)
+  {
+    m_identifications.insert(reading, IdentificationReading{_identification, _received});
+  }
+  else if (reading->identification.seen <= _identification.seen)
+  {
+    *reading = IdentificationReading{_identification, _received};
+  }
+}
+
+void PlaceView::Receive(const SituationReport& _report, SimTime _received)
+{
+  const auto key = [](const SituationReading& _held) { return std::pair{_held.report.region, _held.report.situation.id}; };
+  const std::pair wanted{_report.region, _report.situation.id};
+  const auto reading = PlaceFor(m_situations, wanted, key);
+  if (reading == m_situations.end() || key(*reading) != wanted)
+  {
+    m_situations.insert(reading, SituationReading{_report, _received});
+    return;
+  }
+  // A report says more than the one before it: answered after opened, ended after answered.
+  const Situation& held = reading->report.situation;
+  const Situation& heard = _report.situation;
+  const auto progress = [](const Situation& _situation)
+  { return (_situation.ended.has_value() ? 2 : 0) + (_situation.applied.has_value() ? 1 : 0); };
+  if (progress(held) <= progress(heard))
+  {
+    *reading = SituationReading{_report, _received};
+  }
+}
+
+void PlaceView::Receive(const Summary& _summary, SimTime _received)
+{
+  for (const TrackReport& track : _summary.tracks)
+  {
+    Receive(track, _received);
+  }
+  for (const PoolReport& pool : _summary.pools)
+  {
+    Receive(pool, _summary.asOf, _received);
+  }
+}
+
+const SettlementReading* PlaceView::FindSettlement(BodyId _settlement) const noexcept
+{
+  const auto reading =
+    std::ranges::lower_bound(m_settlements, _settlement, {}, [](const SettlementReading& _held) { return _held.report.settlement; });
+  return reading != m_settlements.end() && reading->report.settlement == _settlement ? &*reading : nullptr;
+}
+
+const IdentificationReading* PlaceView::FindIdentification(ForceId _contact) const noexcept
+{
+  const auto reading = std::ranges::lower_bound(m_identifications, _contact, {},
+                                                [](const IdentificationReading& _held) { return _held.identification.contact; });
+  return reading != m_identifications.end() && reading->identification.contact == _contact ? &*reading : nullptr;
 }
 
 const OrderRecord* PlaceView::FindOrder(std::uint64_t _order) const noexcept
@@ -278,15 +401,23 @@ void PlaceView::Serialize(NeuronCore::SaveArchive& _archive)
 
   if (!SerializeItems(_archive, m_orders, ORDER_RECORD_BYTES) || !SerializeItems(_archive, m_forces, FORCE_READING_BYTES) ||
       !SerializeItems(_archive, m_pools, POOL_READING_BYTES) ||
-      !SerializeItems(_archive, m_lastTransmissions, LAST_TRANSMISSION_READING_BYTES))
+      !SerializeItems(_archive, m_lastTransmissions, LAST_TRANSMISSION_READING_BYTES) ||
+      !SerializeItems(_archive, m_settlements, SETTLEMENT_READING_BYTES) ||
+      !SerializeItems(_archive, m_identifications, IDENTIFICATION_READING_BYTES) ||
+      !SerializeItems(_archive, m_situations, SITUATION_READING_BYTES))
   {
     return;
   }
   if (_archive.IsReading() && _archive.IsGood())
   {
-    const bool ordered = StrictlyRising(m_orders, [](const OrderRecord& _record) { return _record.order.id; }) &&
-                         StrictlyRising(m_forces, [](const ForceReading& _reading) { return _reading.report.force; }) &&
-                         StrictlyRising(m_pools, [](const PoolReading& _reading) { return _reading.report.pool; });
+    const bool ordered =
+      StrictlyRising(m_orders, [](const OrderRecord& _record) { return _record.order.id; }) &&
+      StrictlyRising(m_forces, [](const ForceReading& _reading) { return _reading.report.force; }) &&
+      StrictlyRising(m_pools, [](const PoolReading& _reading) { return _reading.report.pool; }) &&
+      StrictlyRising(m_settlements, [](const SettlementReading& _reading) { return _reading.report.settlement; }) &&
+      StrictlyRising(m_identifications, [](const IdentificationReading& _reading) { return _reading.identification.contact; }) &&
+      StrictlyRising(m_situations,
+                     [](const SituationReading& _reading) { return std::pair{_reading.report.region, _reading.report.situation.id}; });
     if (!ordered)
     {
       _archive.Fail();

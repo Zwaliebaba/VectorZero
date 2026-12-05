@@ -4,11 +4,17 @@
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Doctrine">
+      <UniqueIdentifier>{0C17EA0E-D778-597B-8762-C066907A2CFC}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Events">
       <UniqueIdentifier>{BF2B7655-36EE-5E0A-A1D0-CF8E9F9538DB}</UniqueIdentifier>
     </Filter>
     <Filter Include="Scenario">
       <UniqueIdentifier>{84E458D5-FA67-524D-8DE9-D43AC42409B1}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Supply">
+      <UniqueIdentifier>{29B74983-453C-596E-9DB0-3E7946A5DFE2}</UniqueIdentifier>
     </Filter>
     <Filter Include="Universe">
       <UniqueIdentifier>{875389A5-0B3A-52C1-806C-09BAB77AE6AB}</UniqueIdentifier>
@@ -18,8 +24,14 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Convoy.h">
+      <Filter>Supply</Filter>
+    </ClInclude>
     <ClInclude Include="EventQueue.h">
       <Filter>Events</Filter>
+    </ClInclude>
+    <ClInclude Include="Governor.h">
+      <Filter>Doctrine</Filter>
     </ClInclude>
     <ClInclude Include="RulersDesk.h">
       <Filter>Scenario</Filter>
@@ -41,8 +53,14 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Convoy.cpp">
+      <Filter>Supply</Filter>
+    </ClCompile>
     <ClCompile Include="EventQueue.cpp">
       <Filter>Events</Filter>
+    </ClCompile>
+    <ClCompile Include="Governor.cpp">
+      <Filter>Doctrine</Filter>
     </ClCompile>
     <ClCompile Include="RulersDesk.cpp">
       <Filter>Scenario</Filter>

@@ -58,6 +58,15 @@ constexpr std::int32_t RELIEF_POINTS = 2;
 constexpr std::int64_t COURT_SHIP_ARRIVAL_HOURS = 24;
 constexpr std::int64_t RELIEF_ARRIVAL_HOURS = 72;
 
+// Section 12's convoys: when the two in flight arrive, what they carry, in tenths, and when Vesper's
+// weekly convoy first leaves. Its load is a convoy load.
+constexpr std::int64_t V7_ARRIVAL_HOURS = 53;  // Wednesday 12:00
+constexpr std::int64_t P2_ARRIVAL_HOURS = 131; // Saturday 18:00
+constexpr std::int64_t V7_CARGO_TENTHS = 300;
+constexpr std::int64_t P2_CARGO_TENTHS = 200;
+constexpr std::int64_t VESPER_ROUTE_FIRST_HOURS = 24; // Tuesday 07:00
+constexpr std::int64_t TENTHS = 10;
+
 // A departure is found by moving it by however far the arrival misses; the flight time changes
 // slowly with the date, so a few steps settle it to the millisecond.
 constexpr int DEPARTURE_ITERATIONS = 16;
@@ -238,7 +247,57 @@ RulersDesk MakeRulersDesk(std::uint64_t _seed, std::uint64_t _stream, std::int32
     throw std::logic_error("the court ship is missing");
   }
   desk.seat = *seat;
+
+  universe.SetRaider(RAIDER_EMPIRE);
+  universe.AddTraderPort(halla);
+  universe.AddTraderPort(vesperWorks);
   return desk;
+}
+
+void AddConvoys(RulersDesk& _desk)
+{
+  Universe& universe = _desk.universe;
+  const CommonLogic::StarSystem& arden = universe.System();
+  const BodyId halla = Body(arden, "Halla");
+  const BodyId vesperWorks = Body(arden, "Vesper Works");
+  const BodyId paleHarbor = Body(arden, "Pale Harbor");
+  const CommonLogic::FlightProfile freighter{CommonLogic::FREIGHTER_THRUST_MILLI_G, std::nullopt};
+
+  const auto convoy = [&](BodyId _from, std::uint32_t _fromPool, std::int64_t _cargoTenths)
+  {
+    Convoy made;
+    made.empire = PLAYER_EMPIRE;
+    made.from = _from;
+    made.to = halla;
+    made.fromPool = _fromPool;
+    made.toPool = _desk.homePropellant;
+    made.loadedTenths = _cargoTenths;
+    made.cargoTenths = _cargoTenths;
+    return made;
+  };
+  const auto inFlight = [&](Convoy _convoy, std::int64_t _arrivalHours)
+  {
+    const SimTime arrival = SimTime::Start() + SimDuration::Hours(_arrivalHours);
+    _convoy.departure = DepartureFor(arden, _convoy.from, _convoy.to, arrival, freighter);
+    const std::optional<std::uint32_t> added = universe.AddConvoy(_convoy);
+    if (!added.has_value())
+    {
+      throw std::logic_error("a convoy of section 12 cannot sail");
+    }
+    return *added;
+  };
+  _desk.v7 = inFlight(convoy(vesperWorks, _desk.vesperPropellant, V7_CARGO_TENTHS), V7_ARRIVAL_HOURS);
+  Convoy consignment = convoy(paleHarbor, _desk.palePropellant, P2_CARGO_TENTHS);
+  consignment.consignment = true;
+  _desk.p2 = inFlight(consignment, P2_ARRIVAL_HOURS);
+
+  ConvoyRoute weekly;
+  weekly.pattern = convoy(vesperWorks, _desk.vesperPropellant, CommonLogic::CONVOY_LOAD_UNITS * TENTHS);
+  weekly.next = SimTime::Start() + SimDuration::Hours(VESPER_ROUTE_FIRST_HOURS);
+  if (!universe.AddRoute(weekly))
+  {
+    throw std::logic_error("Vesper's convoy cannot be scheduled");
+  }
 }
 
 } // namespace GameLogic

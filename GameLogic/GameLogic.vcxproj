@@ -179,7 +179,9 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="Convoy.h" />
     <ClInclude Include="EventQueue.h" />
+    <ClInclude Include="Governor.h" />
     <ClInclude Include="RulersDesk.h" />
     <ClInclude Include="ScaleLoads.h" />
     <ClInclude Include="Settlement.h" />
@@ -188,7 +190,9 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="Convoy.cpp" />
     <ClCompile Include="EventQueue.cpp" />
+    <ClCompile Include="Governor.cpp" />
     <ClCompile Include="RulersDesk.cpp" />
     <ClCompile Include="ScaleLoads.cpp" />
     <ClCompile Include="Universe.cpp" />

@@ -28,6 +28,7 @@ struct OrderRecord
   OrderMoments drafted;
   std::optional<SimTime> acknowledged; // when the acknowledgement reached the seat
   std::optional<SimTime> resultKnown;  // when the report that it was done reached the seat
+  bool lapsed = false;                 // it reached its governor after its premise had gone (D41)
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
@@ -42,7 +43,6 @@ struct ForceReading
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
-/// The last report heard on one of the player's pools.
 struct LastTransmissionReading
 {
   LastTransmission transmission;
@@ -51,6 +51,34 @@ struct LastTransmissionReading
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// The last report heard from one of the empire's settlements.
+struct SettlementReading
+{
+  SettlementReport report;
+  SimTime received;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// What a shadow saw of one contact.
+struct IdentificationReading
+{
+  Identification identification;
+  SimTime received;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// The last report heard of one situation of one region.
+struct SituationReading
+{
+  SituationReport report;
+  SimTime received;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// The last report heard on one of the player's pools.
 struct PoolReading
 {
   PoolReport report;
@@ -124,6 +152,26 @@ public:
     return m_lastTransmissions;
   }
 
+  /// The last report of each settlement that has reported, in the order of their bodies.
+  [[nodiscard]] std::span<const SettlementReading> Settlements() const noexcept
+  {
+    return m_settlements;
+  }
+  [[nodiscard]] const SettlementReading* FindSettlement(BodyId _settlement) const noexcept;
+
+  /// What shadows have seen, one for each contact, in the order of the contacts.
+  [[nodiscard]] std::span<const IdentificationReading> Identifications() const noexcept
+  {
+    return m_identifications;
+  }
+  [[nodiscard]] const IdentificationReading* FindIdentification(ForceId _contact) const noexcept;
+
+  /// The last report of every situation heard of, in the order of their regions and their ids.
+  [[nodiscard]] std::span<const SituationReading> Situations() const noexcept
+  {
+    return m_situations;
+  }
+
   /// Where _track puts its contact at _at, by the one rule, against the place's cover.
   [[nodiscard]] TrackAssessment Assess(const Track& _track, SimTime _at, const StarSystem& _system) const;
 
@@ -133,6 +181,12 @@ private:
   void Receive(const Acknowledgement& _acknowledgement, SimTime _received);
   void Receive(const DetailReport& _report, SimTime _received);
   void Receive(const LastTransmission& _transmission, SimTime _received);
+  void Receive(const OrderResult& _result, SimTime _received);
+  void Receive(const SettlementReport& _report, SimTime _received);
+  void Receive(const Identification& _identification, SimTime _received);
+  void Receive(const SituationReport& _report, SimTime _received);
+  void Receive(const Summary& _summary, SimTime _received);
+  void Receive(const PoolReport& _report, SimTime _asOf, SimTime _received);
 
   std::vector<Track> m_tracks;
   std::vector<SensorCover> m_cover;
@@ -140,6 +194,9 @@ private:
   std::vector<ForceReading> m_forces; // in the order of their forces
   std::vector<PoolReading> m_pools;   // in the order of their pools
   std::vector<LastTransmissionReading> m_lastTransmissions;
+  std::vector<SettlementReading> m_settlements;         // in the order of their bodies
+  std::vector<IdentificationReading> m_identifications; // in the order of their contacts
+  std::vector<SituationReading> m_situations;           // in the order of their regions and ids
 };
 
 } // namespace CommonLogic

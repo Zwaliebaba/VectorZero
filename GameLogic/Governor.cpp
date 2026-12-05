@@ -1,0 +1,937 @@
+#include "pch.h"
+
+#include "Governor.h"
+
+#include "LightDelay.h"
+#include "SaveArchive.h"
+#include "Track.h"
+#include "Tuning.h"
+#include "Universe.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <tuple>
+#include <vector>
+
+namespace GameLogic
+{
+
+using CommonLogic::ForceId;
+using CommonLogic::Response;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+using CommonLogic::Situation;
+using CommonLogic::SituationKind;
+using CommonLogic::SituationSubject;
+
+namespace
+{
+
+// The least a situation and a purchase take on disk.
+constexpr std::size_t SITUATION_BYTES = 4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1;
+constexpr std::size_t PURCHASE_BYTES = 4 + 8;
+
+constexpr std::int64_t TENTHS = 10;
+
+/// Where a band of strength puts a burning contact, never under a point; a dark one shows nothing
+/// until it brakes (section 13).
+[[nodiscard]] std::int32_t BandPoints(const CommonLogic::TrackReport& _report) noexcept
+{
+  if (_report.brightness == CommonLogic::Brightness::Coasting)
+  {
+    return 0;
+  }
+  return std::max(1, (_report.strengthLowPoints + _report.strengthHighPoints) / 2);
+}
+
+[[nodiscard]] bool IsSettlementSituation(SituationKind _kind) noexcept
+{
+  return _kind == SituationKind::UnknownContactInbound || _kind == SituationKind::SettlementUnderAssault ||
+         _kind == SituationKind::SettlementThreatened;
+}
+
+} // namespace
+
+const Situation* Governor::FindOpen(const SituationSubject& _about) const noexcept
+{
+  const auto found = std::ranges::find_if(m_situations, [&](const Situation& _situation)
+                                          { return _situation.about == _about && !_situation.ended.has_value(); });
+  return found == m_situations.end() ? nullptr : &*found;
+}
+
+void Governor::Assess(Universe& _universe)
+{
+  const World& world = _universe.m_world;
+  const Place& place = world.PlaceAt(m_region);
+  const CommonLogic::PlaceView& view = place.view;
+  const CommonLogic::StarSystem& system = world.System();
+  const SimTime now = _universe.m_now;
+
+  struct Wanted
+  {
+    SituationSubject about;
+    std::optional<ForceId> contact;
+  };
+  std::vector<Wanted> wanted;
+  std::optional<SimTime> reassess;
+  const auto soonest = [&](SimTime _time)
+  {
+    if (_time > now && (!reassess.has_value() || _time < *reassess))
+    {
+      reassess = _time;
+    }
+  };
+
+  // A contact the governor knows to be no enemy is no threat; one it cannot name may be.
+  const auto threat = [&](const CommonLogic::Track& _track)
+  {
+    const CommonLogic::IdentificationReading* known = view.FindIdentification(_track.contact);
+    return known == nullptr || world.AreHostile(known->identification.empire, place.empire);
+  };
+  const SimDuration reach = SimDuration::Hours(CommonLogic::INBOUND_REACH_HOURS);
+
+  for (const Settlement& settlement : world.Settlements())
+  {
+    if (settlement.region != m_region)
+    {
+      continue;
+    }
+    const CommonLogic::SettlementReading* reading = view.FindSettlement(settlement.body);
+    bool threatened = false;
+    for (const CommonLogic::Track& track : view.Tracks())
+    {
+      if (!threat(track))
+      {
+        continue;
+      }
+      const CommonLogic::TrackReport& report = track.Current().report;
+      const bool arrived =
+        reading != nullptr && reading->report.at >= report.lightLeft && std::ranges::binary_search(reading->report.contacts, track.contact);
+      soonest(
+        CommonLogic::EarliestArrival(CommonLogic::ReportAt(report, now, system, settlement.body, view.Cover()), system, settlement.body) -
+        reach);
+      if (arrived || !CommonLogic::IsInbound(track, now, system, settlement.body, view.Cover()))
+      {
+        continue;
+      }
+      threatened = true;
+      if (view.FindIdentification(track.contact) == nullptr)
+      {
+        wanted.push_back({{SituationKind::UnknownContactInbound, settlement.body.index}, track.contact});
+      }
+    }
+    const bool assault = reading != nullptr && reading->report.siegeSince.has_value();
+    if (assault)
+    {
+      wanted.push_back({{SituationKind::SettlementUnderAssault, settlement.body.index}, std::nullopt});
+    }
+    if ((threatened || assault) && settlement.body != place.body)
+    {
+      wanted.push_back({{SituationKind::SettlementThreatened, settlement.body.index}, std::nullopt});
+    }
+  }
+
+  // A convoy bound here is threatened by a track inbound to where it arrives. It is raised only
+  // before the convoy enters the approach; once raised it stands until the threat goes or it lands.
+  for (std::size_t index = 0; index < _universe.m_convoys.size(); ++index)
+  {
+    const Convoy& convoy = _universe.m_convoys[index];
+    const std::optional<SettlementId> destination = world.SettlementAtBody(convoy.to);
+    if (convoy.state != ConvoyState::InFlight || convoy.turnedBack || !destination.has_value() ||
+        world.SettlementAt(*destination).region != m_region)
+    {
+      continue;
+    }
+    const SituationSubject about{SituationKind::ConvoyThreatened, static_cast<std::uint32_t>(index)};
+    const bool open = FindOpen(about) != nullptr;
+    soonest(convoy.EntersApproach());
+    if (!open && now >= convoy.EntersApproach())
+    {
+      continue;
+    }
+    const auto inbound = [&](const CommonLogic::Track& _track)
+    { return threat(_track) && CommonLogic::IsInbound(_track, now, system, convoy.to, view.Cover()); };
+    if (std::ranges::any_of(view.Tracks(), inbound))
+    {
+      wanted.push_back({about, std::nullopt});
+    }
+  }
+
+  // A store is running low by what it would use without rationing, so that rationing does not end
+  // the situation it answers.
+  for (const std::uint32_t pool : place.pools)
+  {
+    const std::int64_t rate = _universe.RateOf(pool, false);
+    if (rate < 0 && _universe.PoolAmountTenths(pool) < CommonLogic::SUPPLY_ALARM_DAYS * -rate)
+    {
+      wanted.push_back({{SituationKind::SupplyLow, pool}, std::nullopt});
+    }
+  }
+
+  // While a contact threatens, look again: its steady burn will not be reported again.
+  const auto byContact = [](const Wanted& _wanted)
+  { return _wanted.about.kind == SituationKind::UnknownContactInbound || _wanted.about.kind == SituationKind::ConvoyThreatened; };
+  if (std::ranges::any_of(wanted, byContact))
+  {
+    soonest(now + SimDuration::Minutes(CommonLogic::REASSESS_INTERVAL_MINUTES));
+  }
+
+  // End what no longer stands; raise what is new.
+  for (Situation& situation : m_situations)
+  {
+    if (situation.ended.has_value())
+    {
+      continue;
+    }
+    const bool stands = std::ranges::any_of(wanted, [&](const Wanted& _wanted)
+                                            { return _wanted.about == situation.about && _wanted.contact == situation.contact; });
+    if (!stands)
+    {
+      End(_universe, situation);
+    }
+  }
+  for (const Wanted& item : wanted)
+  {
+    const bool open = std::ranges::any_of(
+      m_situations, [&](const Situation& _situation)
+      { return !_situation.ended.has_value() && _situation.about == item.about && _situation.contact == item.contact; });
+    if (!open)
+    {
+      Open(_universe, item.about, item.contact);
+    }
+  }
+
+  // Act-by moves with what the view shows, until doctrine or an order has answered.
+  for (Situation& situation : m_situations)
+  {
+    if (situation.ended.has_value() || situation.applied.has_value())
+    {
+      continue;
+    }
+    std::optional<SimTime> actBy = ActByOf(_universe, situation);
+    // A contact that does not close buys no time: an inbound act-by only ever moves earlier.
+    if (situation.about.kind == SituationKind::UnknownContactInbound && actBy.has_value() && situation.actBy.has_value())
+    {
+      actBy = std::min(*actBy, *situation.actBy);
+    }
+    if (actBy.has_value())
+    {
+      actBy = std::max(now, *actBy);
+    }
+    if (actBy != situation.actBy)
+    {
+      situation.actBy = actBy;
+      if (actBy.has_value())
+      {
+        static_cast<void>(_universe.m_queue.Schedule(now, *actBy, EventKind::ActBy, m_region.index, situation.id));
+      }
+    }
+  }
+
+  if (reassess.has_value() && (!m_reassess.has_value() || m_reassess->time != *reassess))
+  {
+    if (m_reassess.has_value())
+    {
+      static_cast<void>(_universe.m_queue.Cancel(*m_reassess));
+    }
+    m_reassess = _universe.m_queue.Schedule(now, *reassess, EventKind::Reassess, m_region.index, 0);
+  }
+}
+
+void Governor::Open(Universe& _universe, const SituationSubject& _about, std::optional<ForceId> _contact)
+{
+  Situation situation;
+  situation.id = static_cast<std::uint32_t>(m_situations.size());
+  situation.about = _about;
+  situation.contact = _contact;
+  situation.opened = _universe.m_now;
+  m_situations.push_back(situation);
+  Report(_universe, m_situations.back());
+}
+
+void Governor::End(Universe& _universe, Situation& _situation)
+{
+  _situation.ended = _universe.m_now;
+  if (_situation.applied.has_value())
+  {
+    Undo(_universe, _situation, *_situation.applied);
+  }
+  Report(_universe, _situation);
+}
+
+SimDuration Governor::WordDelay(const Universe& _universe, const Situation& _situation, SimTime _at) const
+{
+  const World& world = _universe.m_world;
+  const double at = _at.InSeconds();
+  const CommonLogic::Vec2 governor = world.PlacePositionAt(m_region, at);
+  CommonLogic::Vec2 where = governor;
+  if (IsSettlementSituation(_situation.about.kind))
+  {
+    where = world.System().BodyPositionAt(CommonLogic::BodyId{static_cast<std::uint16_t>(_situation.about.subject)}, at);
+  }
+  else if (_situation.about.kind == SituationKind::ConvoyThreatened)
+  {
+    const Convoy& convoy = _universe.m_convoys.at(_situation.about.subject);
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+      world.System(), convoy.from, convoy.to, convoy.departure, CommonLogic::FlightProfile{convoy.thrustMilliG, std::nullopt});
+    if (flight.has_value())
+    {
+      where = CommonLogic::FlightPositionAt(world.System(), *flight, at);
+    }
+  }
+  return CommonLogic::LightDelay(Distance(governor, where), _universe.m_delayScaleHundredths);
+}
+
+bool Governor::FallsFirst(const Universe& _universe, CommonLogic::BodyId _settlement) const
+{
+  // Unguarded before guarded, then the shortest clock, then Arden's order.
+  const World& world = _universe.m_world;
+  const Place& place = world.PlaceAt(m_region);
+  const SimTime now = _universe.m_now;
+  const auto rank = [&](const Settlement& _threatened)
+  {
+    const bool guarded = !world.ForcesAt(_threatened.body, place.empire, now).empty();
+    return std::tuple{guarded, CommonLogic::SiegeClock(_threatened.kind).InMilliseconds(), _threatened.body.index};
+  };
+  const std::optional<SettlementId> here = world.SettlementAtBody(_settlement);
+  if (!here.has_value())
+  {
+    return false;
+  }
+  const auto mine = rank(world.SettlementAt(*here));
+  return std::ranges::none_of(world.Settlements(),
+                              [&](const Settlement& _other)
+                              {
+                                return _other.region == m_region && _other.body != _settlement &&
+                                       FindOpen({SituationKind::SettlementThreatened, _other.body.index}) != nullptr && rank(_other) < mine;
+                              });
+}
+
+std::optional<SimTime> Governor::ActByOf(const Universe& _universe, const Situation& _situation) const
+{
+  const World& world = _universe.m_world;
+  const Place& place = world.PlaceAt(m_region);
+  const SimTime now = _universe.m_now;
+  const CommonLogic::BodyId body{static_cast<std::uint16_t>(_situation.about.subject)};
+  const auto siegeSince = [&]() -> std::optional<SimTime>
+  {
+    const CommonLogic::SettlementReading* reading = place.view.FindSettlement(body);
+    return reading != nullptr ? reading->report.siegeSince : std::nullopt;
+  };
+
+  switch (_situation.about.kind)
+  {
+  case SituationKind::UnknownContactInbound:
+  {
+    const CommonLogic::Track* track = _situation.contact.has_value() ? place.view.Find(*_situation.contact) : nullptr;
+    if (track == nullptr)
+    {
+      return now;
+    }
+    const SimTime arrives = CommonLogic::EarliestArrival(
+      CommonLogic::ReportAt(track->Current().report, now, world.System(), body, place.view.Cover()), world.System(), body);
+    return std::max(now, arrives - SimDuration::Hours(CommonLogic::INBOUND_ACT_BY_HOURS));
+  }
+  case SituationKind::SettlementUnderAssault:
+  {
+    const std::optional<SimTime> since = siegeSince();
+    return since.has_value() ? *since + SimDuration::Hours(CommonLogic::ASSAULT_ACT_BY_HOURS) : now;
+  }
+  case SituationKind::SettlementThreatened:
+    switch (place.doctrine.AnswerTo(SituationKind::SettlementThreatened))
+    {
+    case Response::RelieveWhenTheClockStarts:
+      return siegeSince();
+    case Response::RelieveAtOnce:
+      // Where several are threatened at once, the reserve goes to the one that would fall first.
+      if (siegeSince().has_value() || FallsFirst(_universe, body))
+      {
+        return _situation.opened;
+      }
+      return std::nullopt;
+    default:
+      return _situation.opened;
+    }
+  case SituationKind::ConvoyThreatened:
+  {
+    const Convoy& convoy = _universe.m_convoys.at(_situation.about.subject);
+    if (place.doctrine.AnswerTo(SituationKind::ConvoyThreatened) == Response::TurnBack)
+    {
+      // Early enough that the word lands before the midpoint: the delay is measured from where the
+      // convoy will be when the word is given, which is worked out twice.
+      const SimTime midpoint = convoy.Midpoint() - SimDuration::Seconds(CommonLogic::TURN_BACK_MARGIN_SECONDS);
+      SimTime given = midpoint - WordDelay(_universe, _situation, midpoint);
+      given = midpoint - WordDelay(_universe, _situation, given);
+      return std::max(now, given);
+    }
+    return std::max(now, convoy.EntersApproach() - SimDuration::Hours(CommonLogic::CONVOY_ACT_BY_HOURS));
+  }
+  case SituationKind::SupplyLow:
+  {
+    // When what is left equals an emergency run's flight and a day more.
+    const Universe::PoolState& state = _universe.m_pools.at(_situation.about.subject);
+    if (!state.emptyEvent.has_value())
+    {
+      return now;
+    }
+    const std::optional<Source> source = SourceFor(_universe, _situation.about.subject);
+    const SimDuration margin =
+      SimDuration::Days(CommonLogic::SUPPLY_ACT_BY_MARGIN_DAYS) + (source.has_value() ? source->flight : SimDuration::Milliseconds(0));
+    return std::max(now, state.emptyEvent->time - margin);
+  }
+  }
+  return now;
+}
+
+void Governor::ActBy(Universe& _universe, std::uint32_t _situation)
+{
+  if (_situation >= m_situations.size())
+  {
+    return;
+  }
+  Situation& situation = m_situations[_situation];
+  if (situation.ended.has_value() || situation.applied.has_value() || situation.actBy != _universe.m_now)
+  {
+    return;
+  }
+  const Place& place = _universe.m_world.PlaceAt(m_region);
+  Decide(_universe, situation, place.doctrine.AnswerTo(situation.about.kind), false);
+}
+
+bool Governor::Allows(const Universe& _universe, const Situation& _situation, Response _response) const
+{
+  const World& world = _universe.m_world;
+  const Place& place = world.PlaceAt(m_region);
+  const SimTime now = _universe.m_now;
+  const CommonLogic::BodyId body{static_cast<std::uint16_t>(_situation.about.subject)};
+  const auto guard = [&] { return world.ForcesAt(body, place.empire, now); };
+  const auto reserve = [&] { return world.ForcesAt(place.body, place.empire, now); };
+  const auto materialsAbove = [&](std::int64_t _tenths)
+  {
+    const std::optional<std::uint32_t> pool = MaterialsPool(_universe);
+    return pool.has_value() && _universe.PoolAmountTenths(*pool) >= _tenths;
+  };
+
+  switch (_response)
+  {
+  case Response::StandTo:
+  case Response::Hold:
+  case Response::EvacuateAndScuttle:
+  case Response::Stay:
+  case Response::PressOn:
+  case Response::Ration:
+    return true;
+  case Response::Shadow:
+    return _situation.contact.has_value() && !guard().empty();
+  case Response::CoverTheApproach:
+  {
+    const std::vector<ForceId> forces = guard();
+    const CommonLogic::Track* track = _situation.contact.has_value() ? place.view.Find(*_situation.contact) : nullptr;
+    const std::int32_t enemy = track != nullptr ? BandPoints(track->Current().report) : 0;
+    return !forces.empty() && CommonLogic::Accepts(place.odds, world.StrengthOf(forces), enemy);
+  }
+  case Response::BuyThemOff:
+  {
+    const CommonLogic::SettlementReading* reading = place.view.FindSettlement(body);
+    if (reading == nullptr || reading->report.contacts.empty())
+    {
+      return false;
+    }
+    const bool raiders =
+      std::ranges::all_of(reading->report.contacts, [&](ForceId _contact) { return world.IsRaider(world.ForceAt(_contact).empire); });
+    return raiders && materialsAbove(BuyOffPriceTenths());
+  }
+  case Response::RelieveWhenTheClockStarts:
+  case Response::RelieveAtOnce:
+    return body != place.body && !reserve().empty();
+  case Response::StandOff:
+  case Response::TurnBack:
+  {
+    const Convoy& convoy = _universe.m_convoys.at(_situation.about.subject);
+    if (convoy.state != ConvoyState::InFlight || convoy.turnedBack)
+    {
+      return false;
+    }
+    return _response == Response::StandOff ? !convoy.stoodOff : now < convoy.Midpoint();
+  }
+  case Response::EmergencyRun:
+    return SourceFor(_universe, _situation.about.subject).has_value();
+  case Response::Buy:
+    return _universe.IsTraderPort(place.body) &&
+           materialsAbove(CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TRADER_MATERIALS_PER_PROPELLANT * TENTHS);
+  }
+  return false;
+}
+
+void Governor::Decide(Universe& _universe, Situation& _situation, Response _response, bool _byOrder)
+{
+  // A response whose condition does not hold gives way to the default, and relief that cannot go
+  // stays.
+  Response response = _response;
+  if (!Allows(_universe, _situation, response))
+  {
+    response = CommonLogic::DefaultResponse(_situation.about.kind);
+    if (!Allows(_universe, _situation, response))
+    {
+      response = Response::Stay;
+    }
+  }
+  if (_situation.applied.has_value() && *_situation.applied != response)
+  {
+    Undo(_universe, _situation, *_situation.applied);
+  }
+  _situation.applied = response;
+  _situation.byOrder = _byOrder;
+  Report(_universe, _situation);
+
+  // The word travels from the governor to where it acts.
+  const SimTime now = _universe.m_now;
+  const SimTime lands = now + WordDelay(_universe, _situation, now);
+  const std::int64_t value = static_cast<std::int64_t>(_situation.id) * RESPONSE_SLOTS + static_cast<std::int64_t>(response);
+  static_cast<void>(_universe.m_queue.Schedule(now, lands, EventKind::ResponseApplies, m_region.index, value));
+}
+
+void Governor::Apply(Universe& _universe, std::uint32_t _situation, Response _response)
+{
+  if (_situation >= m_situations.size())
+  {
+    return;
+  }
+  const Situation& situation = m_situations[_situation];
+  if (situation.ended.has_value() || situation.applied != _response)
+  {
+    return;
+  }
+
+  World& world = _universe.m_world;
+  const Place& place = world.PlaceAt(m_region);
+  const SimTime now = _universe.m_now;
+  const std::int32_t delay = _universe.m_delayScaleHundredths;
+  EventQueue& queue = _universe.m_queue;
+  const CommonLogic::BodyId body{static_cast<std::uint16_t>(situation.about.subject)};
+  const std::optional<SettlementId> settlement =
+    IsSettlementSituation(situation.about.kind) ? world.SettlementAtBody(body) : std::optional<SettlementId>{};
+
+  switch (_response)
+  {
+  case Response::StandTo:
+    if (settlement.has_value())
+    {
+      world.SetStandingTo(*settlement, true);
+      _universe.UpdateRates(*settlement);
+    }
+    return;
+  case Response::Shadow:
+    if (situation.contact.has_value())
+    {
+      static_cast<void>(world.SendShadow(body, place.empire, *situation.contact, m_region, now, queue));
+    }
+    return;
+  case Response::CoverTheApproach:
+    world.SetCovering(body, place.empire, true, now);
+    return;
+  case Response::EvacuateAndScuttle:
+    if (settlement.has_value())
+    {
+      if (const std::optional<SimTime> since = world.SettlementAt(*settlement).siegeSince; since.has_value())
+      {
+        const SimTime clockOut = *since + CommonLogic::SiegeClock(world.SettlementAt(*settlement).kind);
+        const SimTime when = std::max(now, clockOut - SimDuration::Hours(CommonLogic::SCUTTLE_WINDOW_HOURS));
+        static_cast<void>(queue.Schedule(now, when, EventKind::Scuttle, settlement->index, since->InMilliseconds()));
+      }
+    }
+    return;
+  case Response::BuyThemOff:
+    if (const std::optional<std::uint32_t> pool = MaterialsPool(_universe);
+        settlement.has_value() && pool.has_value() && _universe.PoolAmountTenths(*pool) >= BuyOffPriceTenths())
+    {
+      _universe.Deliver(*pool, -BuyOffPriceTenths());
+      ++m_buyOffs;
+      world.BuyOff(*settlement, now, delay, queue);
+    }
+    return;
+  case Response::RelieveWhenTheClockStarts:
+  case Response::RelieveAtOnce:
+  {
+    // The reserve goes if the odds on arrival are accepted, counting the enemy as the view shows it.
+    const std::vector<ForceId> reserve = world.ForcesAt(place.body, place.empire, now);
+    if (reserve.empty() || body == place.body)
+    {
+      return;
+    }
+    std::int32_t enemy = 0;
+    const CommonLogic::SettlementReading* reading = place.view.FindSettlement(body);
+    if (reading != nullptr && reading->report.siegeSince.has_value())
+    {
+      enemy = reading->report.contactPoints;
+    }
+    else
+    {
+      for (const CommonLogic::Track& track : place.view.Tracks())
+      {
+        if (CommonLogic::IsInbound(track, now, world.System(), body, place.view.Cover()))
+        {
+          enemy += BandPoints(track.Current().report);
+        }
+      }
+    }
+    if (!CommonLogic::Accepts(place.odds, world.StrengthOf(reserve), enemy))
+    {
+      return;
+    }
+    const std::int32_t thrust = m_rationing ? CommonLogic::LOW_BURN_CEILING_MILLI_G : CommonLogic::WARSHIP_THRUST_CEILING_MILLI_G;
+    for (const ForceId force : reserve)
+    {
+      static_cast<void>(world.Dispatch(force, body, CommonLogic::FlightProfile{thrust, std::nullopt}, now, delay, queue));
+    }
+    return;
+  }
+  case Response::StandOff:
+  {
+    Convoy& convoy = _universe.m_convoys.at(situation.about.subject);
+    if (convoy.state == ConvoyState::InFlight && !convoy.stoodOff && !convoy.turnedBack)
+    {
+      convoy.stoodOff = true;
+      convoy.arrival = convoy.arrival + SimDuration::Days(CommonLogic::STAND_OFF_DAYS);
+      static_cast<void>(
+        queue.Schedule(now, convoy.arrival, EventKind::ConvoyArrives, situation.about.subject, convoy.arrival.InMilliseconds()));
+    }
+    return;
+  }
+  case Response::TurnBack:
+  {
+    Convoy& convoy = _universe.m_convoys.at(situation.about.subject);
+    if (convoy.state == ConvoyState::InFlight && !convoy.turnedBack && now < convoy.Midpoint())
+    {
+      convoy.turnedBack = true;
+      convoy.arrival = now + (now - convoy.departure);
+      static_cast<void>(
+        queue.Schedule(now, convoy.arrival, EventKind::ConvoyArrives, situation.about.subject, convoy.arrival.InMilliseconds()));
+    }
+    return;
+  }
+  case Response::Ration:
+    if (!m_rationing)
+    {
+      m_rationing = true;
+      for (const std::uint32_t pool : place.pools)
+      {
+        _universe.UpdateRate(pool);
+      }
+    }
+    return;
+  case Response::EmergencyRun:
+    if (const std::optional<Source> source = SourceFor(_universe, situation.about.subject); source.has_value())
+    {
+      const Governor& from = _universe.m_governors[source->governor];
+      Convoy run;
+      run.empire = place.empire;
+      run.from = world.PlaceAt(from.m_region).body;
+      run.to = place.body;
+      run.fromPool = source->pool;
+      run.toPool = situation.about.subject;
+      run.loadedTenths = CommonLogic::CONVOY_LOAD_UNITS * TENTHS;
+      run.cargoTenths = run.loadedTenths * (3 - CommonLogic::EMERGENCY_RUN_BURNED_THIRDS) / 3;
+      run.thrustMilliG = CommonLogic::EMERGENCY_RUN_THRUST_MILLI_G;
+      run.departure = now;
+      run.spareOf = from.m_region;
+      static_cast<void>(_universe.AddConvoy(run));
+    }
+    return;
+  case Response::Buy:
+  {
+    const std::int64_t priceTenths = CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TRADER_MATERIALS_PER_PROPELLANT * TENTHS;
+    if (const std::optional<std::uint32_t> pool = MaterialsPool(_universe);
+        pool.has_value() && _universe.IsTraderPort(place.body) && _universe.PoolAmountTenths(*pool) >= priceTenths)
+    {
+      _universe.Deliver(*pool, -priceTenths);
+      m_purchases.push_back({situation.about.subject, CommonLogic::CONVOY_LOAD_UNITS * TENTHS});
+    }
+    return;
+  }
+  case Response::Hold:
+  case Response::Stay:
+  case Response::PressOn:
+    return;
+  }
+}
+
+void Governor::Undo(Universe& _universe, const Situation& _situation, Response _response)
+{
+  World& world = _universe.m_world;
+  const Place& place = world.PlaceAt(m_region);
+  const CommonLogic::BodyId body{static_cast<std::uint16_t>(_situation.about.subject)};
+  switch (_response)
+  {
+  case Response::StandTo:
+  {
+    // A settlement stands down when no other contact still has it standing to.
+    const bool still = std::ranges::any_of(m_situations,
+                                           [&](const Situation& _other)
+                                           {
+                                             return _other.id != _situation.id && !_other.ended.has_value() &&
+                                                    _other.about == _situation.about && _other.applied == Response::StandTo;
+                                           });
+    const std::optional<SettlementId> settlement = world.SettlementAtBody(body);
+    if (!still && settlement.has_value())
+    {
+      world.SetStandingTo(*settlement, false);
+      _universe.UpdateRates(*settlement);
+      _universe.ReleaseHeld(body);
+    }
+    return;
+  }
+  case Response::CoverTheApproach:
+  {
+    // A contact that has reached the settlement is met by the cover, which the meeting spends; one
+    // that turned away or was identified leaves the guard to dig in again.
+    const CommonLogic::Track* track = _situation.contact.has_value() ? place.view.Find(*_situation.contact) : nullptr;
+    if (track == nullptr || !CommonLogic::IsAt(track->Current().report, world.System(), body))
+    {
+      world.SetCovering(body, place.empire, false, _universe.m_now);
+    }
+    return;
+  }
+  case Response::Ration:
+  {
+    const bool still =
+      std::ranges::any_of(m_situations, [&](const Situation& _other)
+                          { return _other.id != _situation.id && !_other.ended.has_value() && _other.applied == Response::Ration; });
+    if (!still && m_rationing)
+    {
+      m_rationing = false;
+      for (const std::uint32_t pool : place.pools)
+      {
+        _universe.UpdateRate(pool);
+      }
+    }
+    return;
+  }
+  default:
+    // What is already in flight stays in flight, and what was paid stays paid.
+    return;
+  }
+}
+
+void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
+{
+  World& world = _universe.m_world;
+  bool lapsed = false;
+  switch (_order.kind)
+  {
+  case CommonLogic::OrderKind::SetStandingAnswer:
+  {
+    CommonLogic::Doctrine doctrine = world.PlaceAt(m_region).doctrine;
+    doctrine.Stand(_order.response);
+    static_cast<void>(world.SetDoctrine(m_region, doctrine));
+    break;
+  }
+  case CommonLogic::OrderKind::SetAcceptedOdds:
+    static_cast<void>(world.SetAcceptedOdds(m_region, _order.odds));
+    break;
+  case CommonLogic::OrderKind::Answer:
+  {
+    // The answer carries its premise: it is carried out only while that situation stands (D41).
+    lapsed = CommonLogic::SituationOf(_order.response) != _order.premise.kind;
+    bool answered = false;
+    for (Situation& situation : m_situations)
+    {
+      if (!lapsed && !situation.ended.has_value() && situation.about == _order.premise)
+      {
+        Decide(_universe, situation, _order.response, true);
+        answered = true;
+      }
+    }
+    lapsed = !answered;
+    break;
+  }
+  case CommonLogic::OrderKind::AskForDetail:
+    return;
+  }
+  world.ReportResult(m_region, _order, lapsed, _universe.m_now, _universe.m_delayScaleHundredths, _universe.m_queue);
+  Assess(_universe);
+}
+
+void Governor::Delivered(Universe& _universe, std::uint32_t _pool)
+{
+  if (!m_rationing)
+  {
+    return;
+  }
+  const auto rationed = [&](const Situation& _situation)
+  { return !_situation.ended.has_value() && _situation.about.kind == SituationKind::SupplyLow && _situation.applied == Response::Ration; };
+  const bool here = std::ranges::any_of(m_situations, [&](const Situation& _situation)
+                                        { return rationed(_situation) && _situation.about.subject == _pool; });
+  const bool elsewhere = std::ranges::any_of(m_situations, [&](const Situation& _situation)
+                                             { return rationed(_situation) && _situation.about.subject != _pool; });
+  if (!here || elsewhere)
+  {
+    return;
+  }
+  m_rationing = false;
+  for (const std::uint32_t pool : _universe.m_world.PlaceAt(m_region).pools)
+  {
+    _universe.UpdateRate(pool);
+  }
+}
+
+void Governor::TraderCalls(Universe& _universe)
+{
+  if (!_universe.IsTraderPort(_universe.m_world.PlaceAt(m_region).body))
+  {
+    return;
+  }
+  for (const Purchase& purchase : m_purchases)
+  {
+    _universe.Deliver(purchase.pool, purchase.amountTenths);
+  }
+  m_purchases.clear();
+}
+
+void Governor::Summarize(Universe& _universe)
+{
+  std::vector<CommonLogic::PoolReport> pools;
+  for (const std::uint32_t pool : _universe.m_world.PoolsOf(m_region))
+  {
+    pools.push_back({pool, _universe.PoolAmountTenths(pool), _universe.PoolRatePerDayTenths(pool)});
+  }
+  _universe.m_world.SendSummary(m_region, m_lastSummary, std::move(pools), _universe.m_now, _universe.m_delayScaleHundredths,
+                                _universe.m_queue);
+  m_lastSummary = _universe.m_now;
+}
+
+void Governor::Report(Universe& _universe, const Situation& _situation)
+{
+  _universe.m_world.Broadcast(m_region, CommonLogic::SituationReport{m_region, _situation}, _universe.m_now,
+                              _universe.m_delayScaleHundredths, _universe.m_queue);
+}
+
+std::optional<Governor::Source> Governor::SourceFor(const Universe& _universe, std::uint32_t _pool) const
+{
+  // The nearest region, by an emergency run's flight, whose store of the same resource holds a
+  // convoy load above its reserve and whose spare freighter is at home.
+  const World& world = _universe.m_world;
+  const CommonLogic::BodyId here = world.PlaceAt(m_region).body;
+  const CommonLogic::Resource resource = _universe.PoolResource(_pool);
+  const std::int64_t load = CommonLogic::CONVOY_LOAD_UNITS * TENTHS;
+  std::optional<Source> best;
+  for (std::size_t index = 0; index < _universe.m_governors.size(); ++index)
+  {
+    const Governor& other = _universe.m_governors[index];
+    const Place& place = world.PlaceAt(other.m_region);
+    if (other.m_region == m_region || place.empire != world.PlaceAt(m_region).empire)
+    {
+      continue;
+    }
+    const bool spareAway = std::ranges::any_of(
+      _universe.m_convoys, [&](const Convoy& _convoy)
+      { return _convoy.spareOf == other.m_region && (_convoy.state == ConvoyState::Waiting || _convoy.state == ConvoyState::InFlight); });
+    if (spareAway)
+    {
+      continue;
+    }
+    for (const std::uint32_t pool : place.pools)
+    {
+      if (_universe.PoolResource(pool) != resource || _universe.PoolAmountTenths(pool) - _universe.PoolReserveTenths(pool) < load)
+      {
+        continue;
+      }
+      const std::optional<CommonLogic::Flight> flight =
+        CommonLogic::PlanFlight(world.System(), place.body, here, _universe.m_now,
+                                CommonLogic::FlightProfile{CommonLogic::EMERGENCY_RUN_THRUST_MILLI_G, std::nullopt});
+      if (!flight.has_value())
+      {
+        continue;
+      }
+      const SimDuration duration = flight->arrival - flight->departure;
+      if (!best.has_value() || duration < best->flight)
+      {
+        best = Source{index, pool, duration};
+      }
+    }
+  }
+  return best;
+}
+
+std::optional<std::uint32_t> Governor::MaterialsPool(const Universe& _universe) const
+{
+  for (const std::uint32_t pool : _universe.m_world.PoolsOf(m_region))
+  {
+    if (_universe.PoolResource(pool) == CommonLogic::Resource::Materials)
+    {
+      return pool;
+    }
+  }
+  return std::nullopt;
+}
+
+std::int64_t Governor::BuyOffPriceTenths() const noexcept
+{
+  return (CommonLogic::BUY_OFF_FIRST_PRICE_MATERIALS << std::min(m_buyOffs, 30)) * TENTHS;
+}
+
+void Governor::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(m_region.index);
+  std::uint64_t count = m_situations.size();
+  _archive.Count(count, SITUATION_BYTES);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood())
+    {
+      return;
+    }
+    m_situations.assign(static_cast<std::size_t>(count), Situation{});
+  }
+  for (Situation& situation : m_situations)
+  {
+    situation.Serialize(_archive);
+  }
+  _archive.Value(m_buyOffs);
+  _archive.Value(m_rationing);
+  m_lastSummary.Serialize(_archive);
+  bool reassess = m_reassess.has_value();
+  _archive.Value(reassess);
+  if (_archive.IsReading())
+  {
+    m_reassess.reset();
+    if (reassess && _archive.IsGood())
+    {
+      m_reassess.emplace();
+    }
+  }
+  if (m_reassess.has_value())
+  {
+    m_reassess->Serialize(_archive);
+  }
+  count = m_purchases.size();
+  _archive.Count(count, PURCHASE_BYTES);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood())
+    {
+      return;
+    }
+    m_purchases.assign(static_cast<std::size_t>(count), Purchase{});
+  }
+  for (Purchase& purchase : m_purchases)
+  {
+    _archive.Value(purchase.pool);
+    _archive.Value(purchase.amountTenths);
+  }
+}
+
+bool Governor::IsConsistent(SimTime _now) const
+{
+  for (std::size_t index = 0; index < m_situations.size(); ++index)
+  {
+    const Situation& situation = m_situations[index];
+    if (situation.id != index || situation.opened > _now || (situation.ended.has_value() && *situation.ended > _now))
+    {
+      return false;
+    }
+  }
+  return m_buyOffs >= 0 && m_lastSummary <= _now;
+}
+
+} // namespace GameLogic

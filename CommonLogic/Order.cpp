@@ -18,6 +18,15 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(seat.index);
   _archive.Value(recipient.index);
   sent.Serialize(_archive);
+  _archive.Value(response);
+  _archive.Value(odds);
+  _archive.Value(premise.kind);
+  _archive.Value(premise.subject);
+  if (static_cast<std::uint8_t>(response) >= RESPONSE_COUNT || odds > AcceptedOdds::Any ||
+      static_cast<std::uint8_t>(premise.kind) >= SITUATION_KIND_COUNT)
+  {
+    _archive.Fail();
+  }
 }
 
 void OrderMoments::Serialize(NeuronCore::SaveArchive& _archive)

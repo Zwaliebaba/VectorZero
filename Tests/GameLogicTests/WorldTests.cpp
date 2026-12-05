@@ -224,8 +224,8 @@ public:
     Assert::AreEqual(2, report.strengthHighPoints - report.strengthLowPoints);
   }
 
-  // MvpPlan S3.2 and S3.3: a sighting at Vesper Works is in Vesper's view at once, in the view of a
-  // seat at Halla 20 minutes later, and in a second seat's own view when it reaches the Pale.
+  // MvpPlan S3.2, S3.3 and S4.10: a sighting at Vesper Works is in Vesper's view at once, in the view
+  // of a seat at Halla 20 minutes later, and in a far seat's view only by way of the daily summary.
   TEST_METHOD(ARaiderSightedByVesperWorksReachesEachViewInItsTurn)
   {
     GameLogic::Universe universe(SEED, STREAM);
@@ -251,10 +251,15 @@ public:
     Assert::AreEqual(20.0, (atSeat->Current().received - sighted).InSeconds() / 60.0, 2.0);
     Assert::IsTrue(universe.View(paleSeat).Find(raider) == nullptr);
 
+    // The Pale is five light-hours from Vesper, more than one: a track change reaches it only in
+    // Vesper's daily summary, sent at 07:00 on Tuesday (S4.10).
     static_cast<void>(universe.AdvanceTo(sighted + SimDuration::Hours(6)));
+    Assert::IsTrue(universe.View(paleSeat).Find(raider) == nullptr);
+    const SimTime summary = SimTime::Start() + SimDuration::Days(1);
+    static_cast<void>(universe.AdvanceTo(summary + SimDuration::Hours(6)));
     const CommonLogic::Track* atSecondSeat = universe.View(paleSeat).Find(raider);
     Assert::IsTrue(atSecondSeat != nullptr);
-    Assert::AreEqual(5.0, (atSecondSeat->Current().received - sighted).InHours(), 0.5);
+    Assert::AreEqual(5.0, (atSecondSeat->Current().received - summary).InHours(), 0.5);
   }
 
   // A sensor does not track its own empire's forces: they report, and that comes with orders.

@@ -21,19 +21,33 @@ namespace GameLogic
 /// renumbered: a new kind takes the next number, and a kind that goes is not reused.
 enum class EventKind : std::uint8_t
 {
-  PoolDelivery = 0,    // subject: the pool; value: tenths added, or taken if negative
-  PoolRate = 1,        // subject: the pool; value: the new rate, in tenths a day
-  PoolLow = 2,         // subject: the pool; the supply alarm, scheduled at its predicted time
-  PoolEmpty = 3,       // subject: the pool; scheduled at its predicted time
-  SensorSweep = 4,     // subject: the sensor
-  MessageDelivery = 5, // subject: the place it reaches; value: the message's id
-  OrderDone = 6,       // subject: the place carrying it out; value: the order's id
-  ForceArrives = 7,    // subject: the force; value: its flight's arrival, in ms, so that a flight replaced is not arrived
-  SiegeFalls = 8,      // subject: the settlement; value: when its clock started, in ms, so that a clock restarted is not run out
-  OutputResumes = 9,   // subject: the settlement; value: when its output was stopped until, in ms
+  PoolDelivery = 0,     // subject: the pool; value: tenths added, or taken if negative
+  PoolRate = 1,         // subject: the pool; value: the new rate, in tenths a day
+  PoolLow = 2,          // subject: the pool; the supply alarm, scheduled at its predicted time
+  PoolEmpty = 3,        // subject: the pool; scheduled at its predicted time
+  SensorSweep = 4,      // subject: the sensor
+  MessageDelivery = 5,  // subject: the place it reaches; value: the message's id
+  OrderDone = 6,        // subject: the place carrying it out; value: the order's id
+  ForceArrives = 7,     // subject: the force; value: its flight's arrival, in ms, so that a flight replaced is not arrived
+  SiegeFalls = 8,       // subject: the settlement; value: when its clock started, in ms, so that a clock restarted is not run out
+  OutputResumes = 9,    // subject: the settlement; value: when its output was stopped until, in ms
+  ActBy = 10,           // subject: the region; value: the situation, applied by doctrine if no order has been
+  ResponseApplies = 11, // subject: the region; value: the situation times RESPONSE_SLOTS plus the response
+  Reassess = 12,        // subject: the region; when a track's earliest arrival comes within reach
+  ShadowMeets = 13,     // subject: the shadow
+  ShadowReturns = 14,   // subject: the shadow; value: when it is back, in ms
+  Scuttle = 15,         // subject: the settlement; value: when its clock started, in ms
+  ConvoyDeparts = 16,   // subject: the convoy; value: its departure, in ms
+  ConvoyArrives = 17,   // subject: the convoy; value: its arrival, in ms
+  RouteDue = 18,        // subject: the route: its next convoy leaves
+  Summary = 19,         // subject: the region: its daily summary (S4.10)
+  TraderCalls = 20,     // the trader calls at its ports
 };
 
-inline constexpr std::uint8_t EVENT_KIND_COUNT = 10;
+inline constexpr std::uint8_t EVENT_KIND_COUNT = 21;
+
+/// How ResponseApplies packs a situation and a response into one value.
+inline constexpr std::int64_t RESPONSE_SLOTS = 16;
 
 /// Names a scheduled event so that whoever predicted it can cancel it.
 struct EventHandle
