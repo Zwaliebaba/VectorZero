@@ -419,7 +419,7 @@ void Operation::Depart(Universe& _universe)
   const std::optional<BodyId> docked = m_force.has_value() ? world.DockedAt(*m_force, now) : std::nullopt;
   if (!m_force.has_value() || !docked.has_value())
   {
-    End(_universe); // destroyed, or taken elsewhere on its way: it cannot say why
+    TakenByTheEngine(_universe, OperationMoment::Leaves); // destroyed, or taken elsewhere on its way
     return;
   }
   const ForceId force = *m_force;
@@ -606,7 +606,9 @@ void Operation::Arrived(Universe& _universe, SimTime _arrival, std::span<const F
   }
   if (world.DockedAt(force, now) != m_plan.target)
   {
-    End(_universe); // it fell back or withdrew, and is the engine's now
+    // It fell back or withdrew, and is the engine's now: it will not come back as it was sent, or
+    // could not stay.
+    TakenByTheEngine(_universe, m_plan.Returns() ? OperationMoment::Returns : OperationMoment::Acts);
     return;
   }
   m_phase = OperationPhase::There;
@@ -661,7 +663,7 @@ void Operation::GoHome(Universe& _universe)
   if (!m_force.has_value() || world.DockedAt(*m_force, now) != m_plan.target ||
       !world.Dispatch(*m_force, m_origin, Profile(_universe), now, _universe.m_delayScaleHundredths, _universe.m_queue))
   {
-    End(_universe); // it is no longer where it was sent: the engine moved it
+    TakenByTheEngine(_universe, OperationMoment::Returns); // it is no longer where it was sent: the engine moved it
     return;
   }
   const std::optional<CommonLogic::Flight>& home = world.ForceAt(*m_force).flight;
@@ -698,6 +700,19 @@ void Operation::Fail(Universe& _universe, OperationMoment _moment, BodyId _body,
 {
   Report(_universe, _moment, _body, _fromMeters, false, true);
   End(_universe);
+}
+
+void Operation::TakenByTheEngine(Universe& _universe, OperationMoment _moment)
+{
+  const World& world = _universe.m_world;
+  if (!m_force.has_value() || world.ForceAt(*m_force).strengthPoints <= 0)
+  {
+    End(_universe);
+    return;
+  }
+  const GameLogic::Force& force = world.ForceAt(*m_force);
+  const BodyId bound = force.flight.has_value() ? force.flight->to : force.body;
+  Fail(_universe, _moment, bound, world.ForcePositionAt(*m_force, _universe.m_now.InSeconds()));
 }
 
 void Operation::End(Universe& _universe)

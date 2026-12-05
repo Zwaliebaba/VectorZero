@@ -34,7 +34,7 @@ What they read beyond the view is what the seat may know without a message:
 
 `ReadDesk` returns `Desk`: a list of `DeskEntry`, a variant whose alternative is its group, in the order of 3.5, and `nothingNeedsYouBefore`.
 
-**Group 1, in motion,** is fed by the caller, one `InMotion` per operation: `{operation, report, due}`. These are the operation's id as its owner gives it, which of its expected reports is next in the operation's own count, and when that report is due to reach the seat (empty when none is expected). The desk sorts them by `due`, the earliest first, then by operation, and marks one `overdue` when `due < now`. S4.6 fills this span from its operations.
+**Group 1, in motion,** is fed by the caller, one `InMotion` per operation: `{operation, report, due}`. These are the operation's id as its owner gives it, which of its expected reports is next in the operation's own count, and when that report is due to reach the seat (empty when none is expected). The desk sorts them by `due`, the earliest first, then by operation, and marks one `overdue` when `due < now`. `OperationsInMotion` fills it from the seat's view: one line for each operation that has an unfilled mark, has not lapsed, and has not been superseded, which the seat knows once it hears that a later operation to the same commander has landed. Word that an operation could not go on fills its marks, so a failed one leaves the group; one never heard from again stays, and goes overdue.
 
 **Group 2, decide,** lists each situation of the seat's view that meets all of these:
 - it is open and unanswered;
@@ -86,7 +86,8 @@ An answer sent now is placed where it lands, with its result right after it. `re
 These were run and passed under GCC 13 in this repository's cloud container, and under AddressSanitizer and UndefinedBehaviorSanitizer.
 
 **`CommonLogicTests`:**
-- **`DeskTests`, seven tests.** The four groups in their order whatever order the inputs come in, and the operations by due time. A report past its time is overdue and one due now is not. A window of 5 h 59 min is doctrine's and one of 6 h is offered. An act-by at the Pale that an order misses by a minute is doctrine's, and one it makes by a minute is offered. Decisions are sorted by when their order must leave, and "nothing known needs you before" follows the earliest of both groups. Answered, ended and fallen reports sit under their region. A threat waiting on the clock is bounded by the arrival.
+- **`DeskTests`, eight tests.** The eighth reads the operations in motion from the seat's view: heard in part, done, failed, silent and superseded.
+- **The first seven.** The four groups in their order whatever order the inputs come in, and the operations by due time. A report past its time is overdue and one due now is not. A window of 5 h 59 min is doctrine's and one of 6 h is offered. An act-by at the Pale that an order misses by a minute is doctrine's, and one it makes by a minute is offered. Decisions are sorted by when their order must leave, and "nothing known needs you before" follows the earliest of both groups. Answered, ended and fallen reports sit under their region. A threat waiting on the clock is bounded by the arrival.
 - **`LedgerTests`, four tests.** The Farpoint example row for row, with the seat holding the sighting and without it. Rows moving from *not yet heard* to *known* as the siege, the assault's answer and the last transmission arrive. An answer landing after the fall reaches nothing.
 
 **`GameLogicTests`:**

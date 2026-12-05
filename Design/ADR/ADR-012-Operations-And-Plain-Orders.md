@@ -36,7 +36,7 @@ Section 12 is a list, not a specification. Where it is silent the engine reads i
 
 **Propellant is charged as it leaves**, from the store of the region whose group holds the body it leaves: its own region's at that body, or else the first of its empire's regions in that group. One that is to come back pays both legs, each at the outbound leg's price (MvpPlan 3.3). An operation whose store holds less than that does not leave; it reports that, and ends.
 
-**When the engine moves its force, the operation ends.** A force that falls back, withdraws or is sent by its governor is the engine's. A force destroyed sends nothing, and the seat reads the silence as an overdue mark.
+**When the engine moves its force, the operation ends, and its commander says so.** A force that falls back, withdraws or is sent by its governor is the engine's. Its commander, still alive, reports that it could not go on, at light speed from where it is and naming where it is bound, and that word fills the operation's marks. It reports at the moment it could not reach: leaving, if the force was taken before it left; coming back, if it was to come back; and otherwise acting, for one that could not stay (the owner's answer of 5 December 2026). A force destroyed sends nothing, and the seat reads the silence as an overdue mark, so silence means only that it was destroyed or cut off (D40).
 
 ### What the seat expects, and overdue
 

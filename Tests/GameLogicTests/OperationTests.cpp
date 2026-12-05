@@ -317,6 +317,32 @@ public:
     Assert::IsTrue(OperationFor(universe, sent.order).Phase() == OperationPhase::Ended);
   }
 
+  // A force the engine takes says so: the guard, at its region's odds, strikes a raider of three
+  // times its strength, refuses battle as it arrives and falls back. Its commander is alive, so
+  // after the arrival and the engagement the seat hears that it could not stay, from where it is,
+  // and nothing of it is left overdue.
+  TEST_METHOD(AForceTheEngineTakesSaysSo)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const SeatId seat = SeatAt(universe, VESPER_WORKS);
+    static_cast<void>(universe.AddForce(RAIDER_EMPIRE, 10, ASHFALL));
+
+    const Sent sent = Send(universe, seat, OperationTo(desk.vesperGuardCommand, Aim::Strike, ASHFALL));
+    const SimTime arrives = sent.preview.expected[2].due;
+    static_cast<void>(universe.AdvanceTo(arrives + SimDuration::Hours(1)));
+
+    Assert::IsTrue(universe.Truth().ForceAt(desk.vesperGuard).strengthPoints > 0);
+    Assert::IsTrue(universe.Truth().DockedAt(desk.vesperGuard, universe.Now()) != ASHFALL);
+    const OrderRecord& record = RecordOf(universe, seat, sent.order);
+    Assert::IsFalse(record.expected.empty());
+    const CommonLogic::Expectation& last = record.expected.back();
+    Assert::IsTrue(last.moment == OperationMoment::Acts && last.heard.has_value() && last.failed);
+    Assert::IsTrue(record.NextExpected() == nullptr);
+    Assert::IsFalse(record.OverdueAt(universe.Now()).has_value());
+    Assert::IsTrue(OperationFor(universe, sent.order).Phase() == OperationPhase::Ended);
+  }
+
   // Scout: the guard passes Ashfall without braking, sees the raider there, and is back at Vesper
   // Works four times the time it took to pass. It always comes back, so it pays for both legs.
   TEST_METHOD(AScoutPassesItsTargetAndComesBack)

@@ -130,6 +130,11 @@ private:
   /// Reports that it could not go on, and ends.
   void Fail(Universe& _universe, CommonLogic::OperationMoment _moment, CommonLogic::BodyId _body, CommonLogic::Vec2 _fromMeters);
 
+  /// Its force has been taken by the engine: it fell back, withdrew, or its governor sent it. A
+  /// commander still alive says so, as word that it could not go on at _moment, from where it is
+  /// and naming where it is bound; one destroyed says nothing. Then it ends.
+  void TakenByTheEngine(Universe& _universe, CommonLogic::OperationMoment _moment);
+
   void End(Universe& _universe);
   void Schedule(Universe& _universe, CommonLogic::SimTime _time, OperationStep _step);
 
