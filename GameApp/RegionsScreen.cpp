@@ -894,6 +894,17 @@ void RegionsScreen::ShowPaged(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
   }
 }
 
+void RegionsScreen::OpenStandingOrders(CommonLogic::PlaceId _region) noexcept
+{
+  if (m_open != _region)
+  {
+    ForgetChanges();
+  }
+  m_open = _region;
+  m_detail = Detail::StandingOrders;
+  m_detailPage = 0;
+}
+
 void RegionsScreen::ForgetChanges() noexcept
 {
   m_pendingOdds.reset();
