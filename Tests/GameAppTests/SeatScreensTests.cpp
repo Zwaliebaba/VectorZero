@@ -493,6 +493,8 @@ public:
     Assert::IsTrue(harness.Screens().Composing(), L"loop check 3");
     AssertShows(harness, L"An operation");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"›")}));
+    // A stepper draws its label before the tap moves it: the new aim shows on the next frame.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"Strike");
     AssertShows(harness, L"0.3 g · arrives 16:05 · 12.0 propellant · seen from 0.1 AU");
     AssertShows(harness, L"Its absence leaves");
