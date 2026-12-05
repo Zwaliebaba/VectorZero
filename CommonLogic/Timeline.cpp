@@ -131,6 +131,7 @@ std::vector<TimelineItem> Arrivals(const PlaceView& _view, const StarSystem& _sy
     item.at = flight->arrival;
     item.estimated = true;
     item.subject = report.force.index;
+    item.place = report.flight->to;
     items.push_back(item);
   }
 
@@ -153,6 +154,7 @@ std::vector<TimelineItem> Arrivals(const PlaceView& _view, const StarSystem& _sy
     item.estimated = true;
     item.contact = true;
     item.subject = situation.contact->index;
+    item.place = settlement;
     items.push_back(item);
   }
   return items;
@@ -173,6 +175,7 @@ std::vector<TimelineItem> Completions(const PlaceView& _view)
     item.at = record.drafted.done;
     item.estimated = record.drafted.estimated;
     item.subject = record.order.id;
+    item.place = record.order.site;
     items.push_back(item);
   }
 
@@ -188,6 +191,7 @@ std::vector<TimelineItem> Completions(const PlaceView& _view)
     item.at = record->expected.back().at;
     item.estimated = true;
     item.subject = motion.operation;
+    item.place = record->order.operation.target;
     items.push_back(item);
   }
   return items;
@@ -216,6 +220,10 @@ std::vector<TimelineItem> ActBys(const Briefing& _briefing, const PlaceView& _vi
       item.estimated = actBy->estimated;
       item.subject = situation.id;
       item.region = card.region;
+      if (IsAboutSettlement(situation.about.kind))
+      {
+        item.place = BodyId{static_cast<std::uint16_t>(situation.about.subject)};
+      }
       items.push_back(item);
     }
     if (const std::optional<SimTime> decideBy = card.decideBy; decideBy.has_value())

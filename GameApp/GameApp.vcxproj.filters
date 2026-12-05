@@ -33,6 +33,9 @@
     <ClInclude Include="Client.h">
       <Filter>Client</Filter>
     </ClInclude>
+    <ClInclude Include="ComingScreen.h">
+      <Filter>Seat</Filter>
+    </ClInclude>
     <ClInclude Include="DeskScreen.h">
       <Filter>Seat</Filter>
     </ClInclude>
@@ -41,9 +44,6 @@
     </ClInclude>
     <ClInclude Include="DevScreen.h">
       <Filter>Developer</Filter>
-    </ClInclude>
-    <ClInclude Include="ExpectedScreen.h">
-      <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="FrameStats.h">
       <Filter>Client</Filter>
@@ -57,11 +57,11 @@
     <ClInclude Include="InputScreen.h">
       <Filter>Workbench</Filter>
     </ClInclude>
-    <ClInclude Include="LaunchOptions.h">
-      <Filter>Client</Filter>
-    </ClInclude>
     <ClInclude Include="KitCardScreen.h">
       <Filter>Workbench</Filter>
+    </ClInclude>
+    <ClInclude Include="LaunchOptions.h">
+      <Filter>Client</Filter>
     </ClInclude>
     <ClInclude Include="ListScreen.h">
       <Filter>Workbench</Filter>
@@ -140,6 +140,9 @@
     <ClCompile Include="Client.cpp">
       <Filter>Client</Filter>
     </ClCompile>
+    <ClCompile Include="ComingScreen.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
     <ClCompile Include="DeskScreen.cpp">
       <Filter>Seat</Filter>
     </ClCompile>
@@ -148,9 +151,6 @@
     </ClCompile>
     <ClCompile Include="DevScreen.cpp">
       <Filter>Developer</Filter>
-    </ClCompile>
-    <ClCompile Include="ExpectedScreen.cpp">
-      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="Framing.cpp">
       <Filter>Map</Filter>
@@ -161,11 +161,11 @@
     <ClCompile Include="InputScreen.cpp">
       <Filter>Workbench</Filter>
     </ClCompile>
-    <ClCompile Include="LaunchOptions.cpp">
-      <Filter>Client</Filter>
-    </ClCompile>
     <ClCompile Include="KitCardScreen.cpp">
       <Filter>Workbench</Filter>
+    </ClCompile>
+    <ClCompile Include="LaunchOptions.cpp">
+      <Filter>Client</Filter>
     </ClCompile>
     <ClCompile Include="ListScreen.cpp">
       <Filter>Workbench</Filter>

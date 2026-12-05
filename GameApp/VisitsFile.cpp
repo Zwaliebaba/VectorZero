@@ -44,7 +44,8 @@ CommonLogic::VisitRecord MakeVisitRecord(const Visit& _visit, const RunMarks& _m
   record.actionsTaken = _counts.actionsTaken;
   record.expectedReportsLanded = _counts.reportsLanded;
   record.expectedOpenedWithNothingToDecide = _counts.expectedOpenedWithNothingToDecide;
-  record.timelineOpenedWithNothingToDecide = false; // there is no timeline before stage 5
+  // What's coming holds both the expected list and the timeline (Interface.md 7, S4.16).
+  record.timelineOpenedWithNothingToDecide = _counts.expectedOpenedWithNothingToDecide;
   record.wantedThisVisit = AnswerOf(_visit.wantedThis);
   record.wantsNextVisit = AnswerOf(_visit.wantsNext);
   record.counts = _marks.counting;

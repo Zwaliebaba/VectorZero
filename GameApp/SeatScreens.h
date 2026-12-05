@@ -1,7 +1,7 @@
 #pragma once
 
 #include "DeskScreen.h"
-#include "ExpectedScreen.h"
+#include "ComingScreen.h"
 #include "MapScreen.h"
 #include "OrderComposer.h"
 #include "RegionsScreen.h"
@@ -28,7 +28,7 @@ struct SeatScreensResult
 };
 
 /// The four screens of stage 4 (MvpPlan 3.10, S4.8) behind tabs, keys 1 to 3: the desk, the
-/// regions and what is expected, with the order composer in front of them while an operation is
+/// regions and what's coming, with the order composer in front of them while an operation is
 /// being drafted. Above them, the seat's clock and the buttons a finger needs: a new operation,
 /// "End visit", the developer page under --dev, and full screen (ADR-002).
 ///
@@ -64,7 +64,7 @@ private:
   bool m_mapShown = false;
   DeskScreen m_desk;
   RegionsScreen m_regions;
-  ExpectedScreen m_expected;
+  ComingScreen m_coming;
   OrderComposer m_composer;
   MapScreen m_map;
 };

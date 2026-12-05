@@ -73,6 +73,28 @@ CommonLogic::Desk ReadSeatDesk(const SeatFeed& _feed)
   return CommonLogic::ReadDesk(*_feed.view, *_feed.system, inputs);
 }
 
+CommonLogic::Briefing ReadSeatBriefing(const SeatFeed& _feed)
+{
+  if (!_feed.Ready())
+  {
+    return {};
+  }
+  std::vector<CommonLogic::DeskRegion> regions;
+  regions.reserve(_feed.brief->regions.size());
+  for (const CommonLogic::BriefRegion& region : _feed.brief->regions)
+  {
+    regions.push_back({region.region, region.governor});
+  }
+  const std::vector<CommonLogic::InMotion> inMotion = CommonLogic::OperationsInMotion(*_feed.view);
+  CommonLogic::DeskInputs inputs;
+  inputs.now = _feed.now;
+  inputs.seat = _feed.location;
+  inputs.delayScaleHundredths = _feed.delayScaleHundredths;
+  inputs.regions = regions;
+  inputs.inMotion = inMotion;
+  return CommonLogic::ReadBriefing(*_feed.view, *_feed.system, inputs);
+}
+
 KnownDoctrine KnownDoctrineOf(const CommonLogic::BriefRegion& _region, const CommonLogic::PlaceView& _view)
 {
   KnownDoctrine known;
@@ -168,7 +190,7 @@ std::vector<ExpectedItem> ExpectedItems(const SeatFeed& _feed)
         items.push_back({mark.due,
                          std::format(L"Word that {} {} ({} there, {})", recipient, MomentName(mark.moment), ClockText(mark.at, _feed.now),
                                      BodyName(*_feed.system, order.operation.target)),
-                         mark.due < _feed.now});
+                         mark.due < _feed.now, record.LastWord()});
       }
       continue;
     }
@@ -177,12 +199,12 @@ std::vector<ExpectedItem> ExpectedItems(const SeatFeed& _feed)
       items.push_back({record.drafted.acknowledged,
                        std::format(L"{} confirms {} (lands there {})", Capitalized(recipient), OrderKindName(order.kind),
                                    ClockText(record.drafted.lands, _feed.now)),
-                       record.drafted.acknowledged < _feed.now});
+                       record.drafted.acknowledged < _feed.now, record.LastWord()});
     }
     if (!record.resultKnown.has_value() && record.drafted.resultKnown > record.drafted.acknowledged)
     {
       items.push_back({record.drafted.resultKnown, std::format(L"{} reports {} done", Capitalized(recipient), OrderKindName(order.kind)),
-                       record.drafted.resultKnown < _feed.now});
+                       record.drafted.resultKnown < _feed.now, record.LastWord()});
     }
   }
   std::ranges::stable_sort(items, {}, &ExpectedItem::due);

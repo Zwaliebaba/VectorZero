@@ -180,10 +180,10 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Client.h" />
+    <ClInclude Include="ComingScreen.h" />
     <ClInclude Include="DeskScreen.h" />
     <ClInclude Include="DevControls.h" />
     <ClInclude Include="DevScreen.h" />
-    <ClInclude Include="ExpectedScreen.h" />
     <ClInclude Include="FrameStats.h" />
     <ClInclude Include="Framing.h" />
     <ClInclude Include="FramingScreen.h" />
@@ -217,10 +217,10 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Client.cpp" />
+    <ClCompile Include="ComingScreen.cpp" />
     <ClCompile Include="DeskScreen.cpp" />
     <ClCompile Include="DevControls.cpp" />
     <ClCompile Include="DevScreen.cpp" />
-    <ClCompile Include="ExpectedScreen.cpp" />
     <ClCompile Include="Framing.cpp" />
     <ClCompile Include="FramingScreen.cpp" />
     <ClCompile Include="InputScreen.cpp" />
