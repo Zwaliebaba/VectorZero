@@ -266,6 +266,11 @@ public:
     static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Hours(1)));
     const Situation* threatened = Raised(universe, desk.home, about);
     Assert::IsTrue(threatened != nullptr);
+    // It carries V-7's passage, which names the convoy to the seat (the owner's decision of 5
+    // December 2026).
+    const GameLogic::Convoy& v7 = ConvoyOf(universe, desk.v7);
+    const std::optional<CommonLogic::ConvoyPassage> passage = threatened != nullptr ? threatened->convoy : std::nullopt;
+    Assert::IsTrue(passage.has_value() && passage->from == v7.from && passage->to == v7.to && passage->departure == v7.departure);
     const SimTime actBy = threatened != nullptr ? threatened->actBy.value_or(SimTime::Start()) : SimTime::Start();
     Assert::IsTrue(actBy == ConvoyOf(universe, desk.v7).EntersApproach() - SimDuration::Hours(CommonLogic::CONVOY_ACT_BY_HOURS));
 

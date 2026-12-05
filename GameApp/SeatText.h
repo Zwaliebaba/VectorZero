@@ -5,6 +5,7 @@
 #include "Ledger.h"
 #include "OperationPlan.h"
 #include "Order.h"
+#include "PlaceView.h"
 #include "Pool.h"
 #include "ResponseBudget.h"
 #include "SimTime.h"
@@ -63,8 +64,16 @@ inline constexpr std::int64_t RUN_START_HOUR = 7;
 
 [[nodiscard]] std::wstring BodyName(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body);
 
-/// What a situation is about: a settlement's name, a convoy or a store.
-[[nodiscard]] std::wstring SubjectText(const CommonLogic::StarSystem& _system, const CommonLogic::SituationSubject& _subject);
+/// A convoy's name, by its route (the owner's decision of 5 December 2026): "the Pale Harbor–Halla
+/// convoy", from where it loaded to where it is bound, as a report to _view gave its passage. Where
+/// another convoy _view knows of shares the route, its departure follows: "the Pale Harbor–Halla
+/// convoy of Tue 07:00". Before any report has given its passage, "convoy {index}".
+[[nodiscard]] std::wstring ConvoyName(const CommonLogic::PlaceView& _view, const CommonLogic::StarSystem& _system, std::uint32_t _convoy);
+
+/// What a situation is about: a settlement's name, a convoy or a store. A convoy is named by
+/// ConvoyName where _view is given.
+[[nodiscard]] std::wstring SubjectText(const CommonLogic::StarSystem& _system, const CommonLogic::SituationSubject& _subject,
+                                       const CommonLogic::PlaceView* _view = nullptr);
 
 /// One row of a ledger as its four columns (MvpPlan 3.5).
 struct LedgerRowText

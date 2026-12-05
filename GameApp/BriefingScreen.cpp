@@ -264,7 +264,7 @@ struct LightAge
     {
       continue;
     }
-    places.push_back(SubjectText(*_feed.system, readings[index].report.situation.about));
+    places.push_back(SubjectText(*_feed.system, readings[index].report.situation.about, _feed.view));
     CommonLogic::OrderRequest each = _request;
     each.premise = readings[index].report.situation.about;
     if (const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(each); moments.has_value())
@@ -336,23 +336,55 @@ float BriefingScreen::ShowBlocks(NeuronClient::Ui& _ui, NeuronClient::WidgetId _
   const float barHeight = total > _area.Height() ? _ui.TargetPixels() + spacing * 0.5f : 0.0f;
   const NeuronClient::WidgetId up = NeuronClient::ChildId(_id, 1);
   const NeuronClient::WidgetId down = NeuronClient::ChildId(_id, 2);
-  const auto last = static_cast<std::ptrdiff_t>(_blocks.size()) - 1;
-  _first = static_cast<std::size_t>(std::clamp(static_cast<std::ptrdiff_t>(_first) + turn, std::ptrdiff_t{0}, last));
+  const float page = _area.Height() - barHeight;
+  _first = std::min(_first, _blocks.size() - 1);
   if (barHeight == 0.0f)
   {
     _first = 0;
   }
 
+  // The block after the last that fits whole on a page starting at _start: the next page's first.
+  const auto nextPage = [&](std::size_t _start)
+  {
+    float used = 0.0f;
+    std::size_t next = _start;
+    for (; next < _blocks.size(); ++next)
+    {
+      if (next != _start && used + _blocks[next].height > page)
+      {
+        break;
+      }
+      used += _blocks[next].height + spacing;
+    }
+    return next;
+  };
+  // The first block of the page that ends just before _start: as many as fit, back from it.
+  const auto previousPage = [&](std::size_t _start)
+  {
+    float used = 0.0f;
+    std::size_t back = _start;
+    while (back > 0 && (back == _start || used + _blocks[back - 1].height <= page))
+    {
+      used += _blocks[back - 1].height + spacing;
+      --back;
+    }
+    return back;
+  };
+  // A turn is a page: what was below the page comes to its top, or what was above it.
+  for (; turn > 0 && nextPage(_first) < _blocks.size(); --turn)
+  {
+    _first = nextPage(_first);
+  }
+  for (; turn < 0 && _first > 0; ++turn)
+  {
+    _first = previousPage(_first);
+  }
+
   float top = _area.top;
-  const float bottom = _area.bottom - barHeight;
-  std::size_t index = _first;
-  for (; index < _blocks.size(); ++index)
+  const std::size_t end = nextPage(_first);
+  for (std::size_t index = _first; index < end; ++index)
   {
     const Block& block = _blocks[index];
-    if (index != _first && top + block.height > bottom)
-    {
-      break;
-    }
     block.draw({_area.left, top, _area.right, top + block.height});
     top += block.height + spacing;
   }
@@ -364,11 +396,11 @@ float BriefingScreen::ShowBlocks(NeuronClient::Ui& _ui, NeuronClient::WidgetId _
     const Rect downRect = {_area.right - width, _area.bottom - _ui.TargetPixels(), _area.right, _area.bottom};
     if (_first > 0 && _ui.Button(up, upRect, L"▴ Back up", Emphasis::Quiet))
     {
-      _first = _first - 1;
+      _first = previousPage(_first);
     }
-    if (index < _blocks.size() && _ui.Button(down, downRect, L"More ▾", Emphasis::Quiet))
+    if (end < _blocks.size() && _ui.Button(down, downRect, L"More ▾", Emphasis::Quiet))
     {
-      _first = std::min(_first + 1, _blocks.size() - 1);
+      _first = end;
     }
   }
   return total;
@@ -578,6 +610,7 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
   std::ranges::stable_sort(order, {}, [&](std::size_t _index) { return shownGroupOf(_briefing.cards[_index]); });
 
   std::optional<BriefingGroup> group;
+  std::optional<Block> heading; // a group's heading, drawn as one block with its first card so a page never ends on it
   for (const std::size_t index : order)
   {
     const BriefingCard& card = _briefing.cards[index];
@@ -589,20 +622,19 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
       group = shownGroup;
       const std::wstring_view name = GROUP_NAMES[static_cast<std::size_t>(shownGroup)];
       const float explain = _ui.Pixels(EXPLAIN_MILLIMETERS);
-      blocks.push_back({_ui.TargetPixels(), [&_ui, &_result, name, explain, shownGroup, theme](const Rect& _rect)
+      heading = Block{_ui.TargetPixels(), [&_ui, &_result, name, explain, shownGroup, theme](const Rect& _rect)
+                      {
+                        NeuronClient::TextStyle style = Bold(_ui);
+                        const float textWidth = _ui.Measure(name, style, _rect.Width()).width;
+                        const float height = _ui.Measure(name, style, _rect.Width()).height;
+                        _ui.Label({_rect.left, _rect.Center().y - height * 0.5f, _rect.right, _rect.bottom}, name, style, theme.mutedText);
+                        const float left = _rect.left + textWidth + _ui.SpacingPixels() * 0.5f;
+                        if (Explain(_ui, NeuronClient::MakeId("briefing-explain", static_cast<std::uint64_t>(shownGroup)),
+                                    {left, _rect.top, left + explain, _rect.bottom}, name))
                         {
-                          NeuronClient::TextStyle style = Bold(_ui);
-                          const float textWidth = _ui.Measure(name, style, _rect.Width()).width;
-                          const float height = _ui.Measure(name, style, _rect.Width()).height;
-                          _ui.Label({_rect.left, _rect.Center().y - height * 0.5f, _rect.right, _rect.bottom}, name, style,
-                                    theme.mutedText);
-                          const float left = _rect.left + textWidth + _ui.SpacingPixels() * 0.5f;
-                          if (Explain(_ui, NeuronClient::MakeId("briefing-explain", static_cast<std::uint64_t>(shownGroup)),
-                                      {left, _rect.top, left + explain, _rect.bottom}, name))
-                          {
-                            _result.openGlossary = true;
-                          }
-                        }});
+                          _result.openGlossary = true;
+                        }
+                      }};
     }
     CardText text = CardTextOf(card, _feed);
     if (kept)
@@ -646,6 +678,18 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
            _result.standingShown = _rect;
          }
        }});
+    if (heading.has_value())
+    {
+      const float above = heading->height + spacing * 0.5f;
+      Block first = std::move(blocks.back());
+      const float joined = above + first.height;
+      blocks.back() = {joined, [above, title = std::move(*heading), body = std::move(first)](const Rect& _rect)
+                       {
+                         title.draw({_rect.left, _rect.top, _rect.right, _rect.top + title.height});
+                         body.draw({_rect.left, _rect.top + above, _rect.right, _rect.bottom});
+                       }};
+      heading.reset();
+    }
   }
   if (_briefing.cards.empty())
   {
@@ -786,13 +830,14 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
         const CommonLogic::Situation& situation = readings[index].report.situation;
         if (situation.applied.has_value())
         {
-          blocks.push_back(TextBlock(
-            _ui,
-            std::format(L"Why: {} '{}' for {} in {}.", situation.byOrder ? L"your order" : L"your standing order",
-                        AnswerName(*situation.applied),
-                        SituationTitle(situation.about.kind, SubjectText(*_feed.system, situation.about), RegionName(_feed, _card.region)),
-                        RegionName(_feed, _card.region)),
-            _ui.Body(), theme.text, width));
+          blocks.push_back(
+            TextBlock(_ui,
+                      std::format(L"Why: {} '{}' for {} in {}.", situation.byOrder ? L"your order" : L"your standing order",
+                                  AnswerName(*situation.applied),
+                                  SituationTitle(situation.about.kind, SubjectText(*_feed.system, situation.about, _feed.view),
+                                                 RegionName(_feed, _card.region)),
+                                  RegionName(_feed, _card.region)),
+                      _ui.Body(), theme.text, width));
         }
       }
     }
@@ -802,7 +847,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
       if (const std::optional<CommonLogic::Ledger> ledger = LedgerOf(_feed, _card.situations.front()); ledger.has_value())
       {
         const CommonLogic::DelayBar bar = CommonLogic::DelayBarModel(*ledger, _feed.now, std::nullopt, false);
-        const std::wstring there = SubjectText(*_feed.system, reading->report.situation.about);
+        const std::wstring there = SubjectText(*_feed.system, reading->report.situation.about, _feed.view);
         const std::wstring here = WhereText(_feed);
         const bool keyed = _ui.Class() == NeuronClient::SizeClass::OneColumn;
         blocks.push_back({DelayBarView::Height(_ui, width, bar, {there, here}, keyed),
@@ -835,7 +880,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
   const CommonLogic::SituationKind kind = situation.about.kind;
   const CommonLogic::Response standing = known.doctrine.AnswerTo(kind);
   const std::wstring regionName = RegionName(_feed, _card.region);
-  const std::wstring place = SubjectText(*_feed.system, situation.about);
+  const std::wstring place = SubjectText(*_feed.system, situation.about, _feed.view);
   const CommonLogic::CompareInputs inputs = CommonLogic::CompareInputsFor(*_feed.view, situation, region->governor, known.odds);
   const std::array<CommonLogic::AnswerComparison, CommonLogic::RESPONSES_PER_SITUATION> compared = CommonLogic::CompareAnswers(inputs);
   const std::array<CommonLogic::Response, CommonLogic::RESPONSES_PER_SITUATION> responses = CommonLogic::ResponsesTo(kind);
@@ -878,7 +923,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
       const CommonLogic::Situation& each = readings[_card.situations[index]].report.situation;
       const CommonLogic::ArrivalBound arrival = CommonLogic::ArrivalBoundOf(*_feed.view, each, *_feed.system);
       reach += std::format(L"{}{} from {}", reach.empty() ? L"" : (index + 1 == _card.situations.size() ? L" and " : L", "),
-                           SubjectText(*_feed.system, each.about), ClockText(arrival.at, _feed.now));
+                           SubjectText(*_feed.system, each.about, _feed.view), ClockText(arrival.at, _feed.now));
     }
     sentence += std::format(L"Could reach {}.", reach);
   }
@@ -918,14 +963,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
                       L"order handles it. You can still change that order until {}.",
                       CommonLogic::SHORT_WINDOW_HOURS, regionName, ClockText(*_card.decideBy, _feed.now));
   }
-  std::wstring have = L"What you have there: ";
-  have += inputs.guardPoints.has_value() ? std::format(L"a guard of strength {} at {}", *inputs.guardPoints, place)
-                                         : std::format(L"no guard reported at {}", place);
-  if (inputs.reservePoints.has_value())
-  {
-    have += std::format(L"; a reserve of strength {} at {}", *inputs.reservePoints, BodyName(*_feed.system, region->governor));
-  }
-  have += L".";
+  std::wstring have = HaveThereText(_feed, situation, region->governor);
   if (!_card.help.empty() && _card.help.front() < readings.size())
   {
     have += std::format(L" Help: standing orders {}.",
@@ -959,7 +997,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
   blocks.push_back(TextBlock(_ui, QuestionOf(kind, place, regionName), Bold(_ui), theme.text, width));
   std::array<std::wstring, CommonLogic::RESPONSES_PER_SITUATION> details;
   std::array<NeuronClient::OptionDesc, CommonLogic::RESPONSES_PER_SITUATION> options;
-  bool wouldNotFight = false;
+  std::array<bool, CommonLogic::RESPONSES_PER_SITUATION> wouldNotFight{};
   for (std::size_t index = 0; index < responses.size(); ++index)
   {
     const CommonLogic::Response response = responses[index];
@@ -982,22 +1020,28 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
     {
       details[index] = now.value_or(std::wstring(AnswerLine(response)));
     }
-    wouldNotFight = wouldNotFight || now.has_value();
+    wouldNotFight[index] = now.has_value();
     options[index] = {AnswerName(response), details[index], response == standing ? L"Standing order" : L"",
                       response == standing ? Glyph::Shield : Glyph::None, true};
   }
-  const float groupHeight = _ui.OptionGroupHeight(options, width);
-  blocks.push_back({groupHeight, [this, &_ui, &_result, options, wouldNotFight](const Rect& _rect)
-                    {
-                      if (_ui.OptionGroup(NeuronClient::MakeId("briefing-answers"), _rect, options, m_chosen).has_value())
-                      {
-                        m_makeStanding = m_makeStanding && m_chosen.has_value();
-                      }
-                      if (wouldNotFight)
-                      {
-                        _result.wouldNotFight = _rect;
-                      }
-                    }});
+  // One block an answer, so that a page never holds part of the group and every answer is whole
+  // on some page above the pinned footer.
+  for (std::size_t index = 0; index < responses.size(); ++index)
+  {
+    blocks.push_back(
+      {_ui.OptionHeight(options[index], width),
+       [this, &_ui, &_result, option = options[index], index, stays = wouldNotFight[index]](const Rect& _rect)
+       {
+         if (_ui.Option(NeuronClient::ChildId(NeuronClient::MakeId("briefing-answers"), index), _rect, option, m_chosen == index))
+         {
+           m_chosen = index;
+         }
+         if (stays)
+         {
+           _result.wouldNotFight = _rect;
+         }
+       }});
+  }
 
   // 5a. A raid that needs you: a different answer for one place (Interface.md 5.4). Each place
   // follows the answer chosen above until one of its own is chosen.
@@ -1030,7 +1074,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
       {
         continue;
       }
-      const std::wstring name = SubjectText(*_feed.system, readings[index].report.situation.about);
+      const std::wstring name = SubjectText(*_feed.system, readings[index].report.situation.about, _feed.view);
       const auto own = m_perPlace.find(index);
       const std::wstring said = own != m_perPlace.end() || !m_chosen.has_value() ? name : std::format(L"{} (as above)", name);
       // The place's name and its answers are one block, so that a page never parts them.
@@ -1067,7 +1111,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
         continue;
       }
       const CommonLogic::Situation& each = readings[_card.situations[index]].report.situation;
-      clauses += std::format(L"{}at {}{}", clauses.empty() ? L"" : L" and ", SubjectText(*_feed.system, each.about),
+      clauses += std::format(L"{}at {}{}", clauses.empty() ? L"" : L" and ", SubjectText(*_feed.system, each.about, _feed.view),
                              each.actBy.has_value() ? L" at " + ClockText(*each.actBy, _feed.now) : std::wstring());
     }
     nothing = std::format(L"If you do nothing: standing orders {} {}.", AnswerVerb(standing), clauses);
@@ -1254,7 +1298,7 @@ void BriefingScreen::ShowComparison(NeuronClient::Ui& _ui, const Rect& _area, co
       continue;
     }
     const CommonLogic::Situation& situation = readings[index].report.situation;
-    const std::wstring subject = SubjectText(*_feed.system, situation.about);
+    const std::wstring subject = SubjectText(*_feed.system, situation.about, _feed.view);
     blocks.push_back(TextBlock(_ui,
                                std::format(L"{}: {}", RegionName(_feed, _card.region),
                                            SituationTitle(situation.about.kind, subject, RegionName(_feed, _card.region))),
@@ -1271,7 +1315,7 @@ void BriefingScreen::ShowComparison(NeuronClient::Ui& _ui, const Rect& _area, co
     const CommonLogic::Situation& situation = readings[_card.situations.front()].report.situation;
     const KnownDoctrine known = KnownDoctrineOf(*region, *_feed.view);
     const CommonLogic::CompareInputs inputs = CommonLogic::CompareInputsFor(*_feed.view, situation, region->governor, known.odds);
-    const std::wstring place = SubjectText(*_feed.system, situation.about);
+    const std::wstring place = SubjectText(*_feed.system, situation.about, _feed.view);
     std::wstring fixed;
     if (const std::optional<CommonLogic::Ledger> ledger = LedgerOf(_feed, _card.situations.front()); ledger.has_value())
     {
