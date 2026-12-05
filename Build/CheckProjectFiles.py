@@ -19,6 +19,7 @@ It reads the solution and the project files, never the build, so it runs in seco
     section 2;
   - a definition of the Windows macro family outside WindowsHeaders.h, or <windows.h> included anywhere else (section 4);
   - a project folder missing from .clang-tidy's HeaderFilterRegex, whose headers would then be checked by nothing.
+  - a merge conflict's markers left in a text file of the tree: a line that begins with seven '<', '=' or '>'.
 """
 
 import pathlib
@@ -93,6 +94,12 @@ DEFAULT_FILTERS = {'Source Files', 'Header Files', 'Resource Files'}
 SANCTIONED_SUBDIRECTORIES = {'Shader', 'CompiledShader'}
 TESTS_DIRECTORY = 'Tests'  # every <Library>Tests project lives in Tests/<Library>Tests/; everything else at the root
 NOT_PROJECTS = {'.git', '.github', '.vs', 'Build', 'Tools', 'Design', 'packages', 'x64', 'ARM64', 'TestResults'}
+
+# The text files a merge can leave its markers in, and where those files are never looked for.
+CONFLICT_SUFFIXES = {'.md', '.h', '.cpp', '.vcxproj', '.filters', '.py', '.yml'}
+NOT_SOURCE = {'.git', '.vs', 'packages', 'x64', 'ARM64', 'TestResults', 'CompiledShader', '__pycache__'}
+# A marker begins its line: seven of one character, then the end of the line or a space and a label.
+CONFLICT_MARKER = re.compile('^(' + '<' * 7 + '|' + '=' * 7 + '|' + '>' * 7 + ')( |$)')
 
 problems = []
 
@@ -446,6 +453,19 @@ def CheckLooseSources(project_directories):
       Problem(relative.as_posix(), 'is a source file outside every project folder')
 
 
+def CheckConflictMarkers():
+  # A merge whose conflict was committed unresolved: both sides and the markers between them. Nothing else catches it in
+  # a Markdown file or a script, and in a source it fails only as a compile error far from the merge.
+  for path in sorted(ROOT.rglob('*')):
+    relative = path.relative_to(ROOT)
+    if any(part in NOT_SOURCE for part in relative.parts) or not path.is_file() or path.suffix not in CONFLICT_SUFFIXES:
+      continue
+    lines = path.read_bytes().decode('utf-8', errors='replace').splitlines()
+    for line_number, line in enumerate(lines, start=1):
+      if CONFLICT_MARKER.match(line):
+        Problem(f'{relative.as_posix()}:{line_number}', 'holds a merge conflict marker; resolve the conflict')
+
+
 def CheckHeaderFilter(project_names):
   configuration = (ROOT / '.clang-tidy').read_text(encoding='utf-8')
   match = re.search(r"^HeaderFilterRegex:\s*'\(([^)]*)\)", configuration, re.M)
@@ -479,6 +499,7 @@ def Main():
 
   CheckLooseSources({project.parent.relative_to(ROOT) for project in projects})
   CheckHeaderFilter(names)
+  CheckConflictMarkers()
 
   if problems:
     print(f'CheckProjectFiles: {len(problems)} problem(s) in {len(projects)} project(s):', file=sys.stderr)
