@@ -1,6 +1,6 @@
 briefing-phone 390 844 fixed
 briefing-decision-phone 390 844 tall
-briefing-decision-tablet 1280 853 fixed
+briefing-decision-tablet 1280 853 tall
 briefing-decision-desktop 1600 1000 fixed
 briefing-quiet-phone 390 844 fixed
 briefing-quiet-tablet 1280 853 fixed

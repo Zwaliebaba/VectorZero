@@ -71,20 +71,22 @@ def DrillBand(text='clock paused', phone=False):
   if phone:
     return (f'<div class="drillband"><b>DRILL</b><span>not real · <b style="letter-spacing:0">{text}</b></span>'
             '<span class="spacer"></span><span>Leave</span></div>')
-  return (f'<div class="drillband"><b>DRILL</b><span>A war game at the Admiralty · nothing here is real · '
+  return (f'<div class="drillband"><b>DRILL</b><span>Nothing here is real · '
           f'<b style="letter-spacing:0">{text}</b></span><span class="spacer"></span><span>Leave drill</span></div>')
 
 
 TAB_NAMES = [('brief', 'Briefing'), ('regions', 'Regions'), ('coming', "What's coming"), ('map', 'Map')]
 
 
-def TopTabs(active, withMap, badge=None):
+def TopTabs(active, withMap, badge=None, mapButton=False):
   tabs = TAB_NAMES if withMap else TAB_NAMES[:3]
   out = []
   for key, name in tabs:
     extra = f' <span class="badge">{badge}</span>' if badge and key == 'brief' else ''
     out.append(f'<div class="tab{" on" if key == active else ""}">{Icon(key, COLORS["text"] if key == active else COLORS["muted"])}'
                f'{name}{extra}</div>')
+  if mapButton:
+    out.append('<span class="spacer"></span><span class="btn quiet">Map</span>')
   return f'<div class="tabs">{"".join(out)}</div>'
 
 
@@ -109,7 +111,7 @@ def Page(device, title, body, tall=False):
 <style>:root {{ --mm: {device["mm"]:.4f}px; }}</style>
 </head>
 <body>
-<div class="screen{" tall" if tall else ""}">
+<div class="screen{" tall" if tall else ""}{" compact" if device is PHONE else ""}">
 {body}
 </div>
 <script>
@@ -144,9 +146,14 @@ def Group(text):
   return f'<div class="group">{text}</div>'
 
 
-def Option(name, does, risk, on=False, badge=None, default=False, now=None):
+def Option(name, does, risk, on=False, badge=None, default=False, now=None, line=None, compact=False):
+  """An answer. Compact (the phone, Interface.md 5.4): its name and one line, with Does and Risk only when chosen."""
   b = f'<span class="badge">{Icon("standing")}Standing order</span>' if badge else ''
   d = '<span class="default">Default</span>' if default else ''
+  if compact and not on:
+    one = f'<div class="line muted">{line}</div>' if line else ''
+    return (f'<div class="option"><span class="ring"></span><div class="what">'
+            f'<div class="name">{name}{b}{d}</div>{one}</div></div>')
   lines = ''
   if does:
     lines += f'<div class="line"><i>Does:</i> {does}</div>'
@@ -170,95 +177,135 @@ def Clock(minutes, day=False):
 def DelayBar(widthPx, mm, now, horizon, ticks, there, here, events, offscale=None, tickDay=False, decideLabel=None):
   """Two lanes, there above and here below, with light drawn as slanted lines between them.
 
-  events: dicts with kind ('order', 'act', 'arrive', 'decide') and the times they need.
+  events: dicts with kind ('order', 'act', 'arrive', 'decide') and the times they need. Labels are placed by the rule
+  of Interface.md 12.6: each in priority order, at the first candidate position that overlaps no label already placed;
+  a tick label with no room is dropped. On a narrow bar every label but the ticks and "Now" moves to a key below it.
   """
   em = 3.5 * mm
+  font = em * 0.86
   narrow = widthPx < 110 * mm
   legend = []
   pad = 2.0 * mm
   left = pad + 0.5 * mm
-  right = widthPx - pad - (14 * mm if offscale else 2 * mm)
+  right = widthPx - pad - (6 * mm if offscale else 2 * mm)
   laneThere = (8.5 if narrow else 12.5) * mm
-  laneHere = laneThere + 10 * mm
-  height = laneThere + 17.5 * mm
+  laneHere = laneThere + (10 if narrow else 12) * mm
+  height = laneHere + (9 if narrow else 7.5) * mm
+  rows = {'caption': 3.6 * mm, 'aboveThere': laneThere - 2.4 * mm, 'belowThere': laneThere + 4.6 * mm,
+          'aboveHere': laneHere - 2.0 * mm, 'belowHere': laneHere + 4.0 * mm}
 
   def X(t):
     return left + (right - left) * (t - now) / float(horizon - now)
 
+  placed = []  # rectangles (x0, x1, row)
+  texts = []
+
+  def Width(text, size):
+    return len(text) * size * 0.53 + 1.2 * mm
+
+  def Place(text, x, rowNames, anchors, color, bold=False, size=font, optional=False):
+    w = Width(text, size)
+    for row in rowNames:
+      for anchor in anchors:
+        x0 = {'start': x, 'end': x - w, 'middle': x - w / 2}[anchor]
+        x0 = min(max(x0, pad), widthPx - pad - w)
+        if all(row != r or x0 + w <= a or x0 >= b for (a, b, r) in placed):
+          placed.append((x0, x0 + w, row))
+          texts.append(f'<text x="{x0:.1f}" y="{rows[row]:.1f}" fill="{color}" font-size="{size:.1f}" '
+                       f'font-weight="{700 if bold else 400}">{text}</text>')
+          return True
+    if not optional:
+      raise ValueError(f"no room for the label {text!r} at {x:.0f} w={w:.0f} in {rowNames}: {placed}")
+    return False
+
+  def Label(text, keyText, x, rowNames, anchors, color, bold=False):
+    if narrow:
+      if keyText:
+        legend.append(keyText)
+    else:
+      Place(text, x, rowNames, anchors, color, bold)
+
   s = [f'<svg width="{widthPx:.0f}" height="{height:.0f}" viewBox="0 0 {widthPx:.0f} {height:.0f}" '
-       f'style="display:block;font-size:{em * 0.86:.1f}px;font-family:inherit">']
+       f'style="display:block;font-family:inherit">']
   s.append(f'<rect x="0" y="0" width="{widthPx:.0f}" height="{height:.0f}" rx="{1.6 * mm:.1f}" fill="#0a0f1a" stroke="{COLORS["line"]}"/>')
-  for y, label in ((laneThere, there), (laneHere, here)):
+  s.append('<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+           f'<rect width="3" height="6" fill="{COLORS["standing"]}" opacity="0.45"/></pattern></defs>')
+  for y in (laneThere, laneHere):
     s.append(f'<line x1="{left:.1f}" y1="{y:.1f}" x2="{right:.1f}" y2="{y:.1f}" stroke="#3a4560" stroke-width="2"/>')
   if narrow:
-    s.append(f'<text x="{left:.1f}" y="{laneThere - 2.2 * mm:.1f}" fill="{COLORS["muted"]}"><tspan font-weight="700">THERE</tspan> {there}</text>')
-    s.append(f'<text x="{left:.1f}" y="{laneHere + 6.6 * mm:.1f}" fill="{COLORS["muted"]}"><tspan font-weight="700">HERE</tspan> {here}</text>')
-  else:
-    s.append(f'<text x="{left:.1f}" y="{3.6 * mm:.1f}" fill="{COLORS["muted"]}"><tspan font-weight="700">THERE</tspan> {there} · '
+    s.append(f'<text x="{left:.1f}" y="{laneThere - 2.4 * mm:.1f}" fill="{COLORS["muted"]}" font-size="{font:.1f}">'
+             f'<tspan font-weight="700">THERE</tspan> {there}</text>')
+    s.append(f'<text x="{left:.1f}" y="{laneHere + 7.6 * mm:.1f}" fill="{COLORS["muted"]}" font-size="{font:.1f}">'
              f'<tspan font-weight="700">HERE</tspan> {here}</text>')
-  s.append(f'<text x="{widthPx - pad:.1f}" y="{laneThere + 1.2 * mm:.1f}" fill="#6b7891" text-anchor="end" font-size="{em * 0.7:.1f}"></text>')
-  for t in ticks:
-    x = X(t)
-    if x - X(now) < (13 if narrow else 21) * mm:
-      continue
-    if narrow and ticks.index(t) % 2:
-      continue
-    s.append(f'<line x1="{x:.1f}" y1="{laneHere - 1.2 * mm:.1f}" x2="{x:.1f}" y2="{laneHere + 1.2 * mm:.1f}" stroke="#3a4560"/>')
-    s.append(f'<text x="{x:.1f}" y="{laneHere + 3.6 * mm:.1f}" fill="#6b7891" text-anchor="middle" '
-             f'font-size="{em * 0.72:.1f}">{Clock(t, tickDay)}</text>')
-  # Now.
+  else:
+    s.append(f'<text x="{left:.1f}" y="{3.6 * mm:.1f}" fill="{COLORS["muted"]}" font-size="{font:.1f}"><tspan font-weight="700">THERE</tspan> '
+             f'{there} · <tspan font-weight="700">HERE</tspan> {here}</text>')
+    placed.append((0, left + Width(f'THERE {there} · HERE {here}', font), 'caption'))
+
+  # Marks are obstacles too (Interface.md 12.6): a label never runs through a mark or a light line.
+  half = 1.8 * mm
+  for e in events:
+    if e['kind'] == 'act':
+      xt, xh = X(e['there']), X(e['here'])
+      for row in ('belowThere', 'aboveHere'):
+        placed.append((min(xt, xh) - half * 0.6, max(xt, xh) + half * 0.6, row))
+    elif e['kind'] == 'arrive':
+      xa = X(e['there'])
+      placed.append((xa - half, xa + half, 'belowThere'))
+    elif e['kind'] == 'decide':
+      xd = X(e['at'])
+      placed.append((xd - half, xd + half, 'aboveHere'))
+    elif e['kind'] == 'order':
+      for t in (e['sent'], e['lands'], e['result']):
+        placed.append((X(t) - half, X(t) + half * 0.6, 'belowThere'))
+        placed.append((X(t) - half, X(t) + half * 0.6, 'aboveHere'))
   xn = X(now)
   s.append(f'<line x1="{xn:.1f}" y1="{laneThere - 2 * mm:.1f}" x2="{xn:.1f}" y2="{laneHere + 1.5 * mm:.1f}" stroke="{COLORS["text"]}" stroke-width="1.5"/>')
-  T = s.append
-  def Text(svgText, legendText):
-    if narrow:
-      if legendText:
-        legend.append(legendText)
-    else:
-      T(svgText)
+  Place(f'Now {Clock(now)}', xn, ['belowHere'], ['start'], COLORS['text'], bold=True, size=em * 0.72)
+
   for e in events:
     kind = e['kind']
-    if kind == 'decide':
-      x1, x2 = X(now), X(e['at'])
-      y = laneHere + 1.6 * mm
-      s.append(f'<path d="M{x1:.1f} {y:.1f} H{x2:.1f} M{x2:.1f} {y - 1.6 * mm:.1f} V{y + 0.4 * mm:.1f}" stroke="{COLORS["needs"]}" stroke-width="2.4" fill="none"/>')
-      s.append(f'<path d="M{x2:.1f} {laneHere - 1.6 * mm:.1f} l{1.3 * mm:.1f} {1.3 * mm:.1f} l{-1.3 * mm:.1f} {1.3 * mm:.1f} l{-1.3 * mm:.1f} {-1.3 * mm:.1f} Z" fill="{COLORS["needs"]}"/>')
-      Text(f'<text x="{x2 - 2 * mm:.1f}" y="{laneHere - 2.2 * mm:.1f}" fill="{COLORS["needs"]}" text-anchor="end" font-weight="700">{e["label"]}</text>',
-           f'<span style="color:{COLORS["needs"]};font-weight:700">▬ {e["label"]}</span>')
-    elif kind == 'order':
+    if kind == 'order':
       x0, x1, x2 = X(e['sent']), X(e['lands']), X(e['result'])
       s.append(f'<path d="M{x0:.1f} {laneHere:.1f} L{x1:.1f} {laneThere:.1f} L{x2:.1f} {laneHere:.1f}" stroke="{COLORS["motion"]}" stroke-width="2.4" fill="none"/>')
       s.append(f'<path d="M{x1:.1f} {laneThere - 1.4 * mm:.1f} l{1.4 * mm:.1f} {1.4 * mm:.1f} l{-1.4 * mm:.1f} {1.4 * mm:.1f} l{-1.4 * mm:.1f} {-1.4 * mm:.1f} Z" fill="{COLORS["motion"]}"/>')
       s.append(f'<circle cx="{x2:.1f}" cy="{laneHere:.1f}" r="{1.2 * mm:.1f}" fill="{COLORS["motion"]}"/>')
-      Text(f'<text x="{x1 + 2 * mm:.1f}" y="{laneThere + 4.4 * mm:.1f}" fill="{COLORS["motion"]}">{e["landsLabel"]}</text>',
-           f'<span style="color:{COLORS["motion"]}">◆ your order {e["landsLabel"]} there · ● {e["resultLabel"]} here</span>')
-      Text(f'<text x="{x2 + 2 * mm:.1f}" y="{laneHere + 3.6 * mm if e.get("resultBelow") else laneHere - 1.8 * mm:.1f}" fill="{COLORS["motion"]}">{e["resultLabel"]}</text>', None)
+      Label(e['landsLabel'], f'<span style="color:{COLORS["motion"]}">◆ {e["landsLabel"]} · ● {e["resultLabel"]}</span>',
+            max(x1, x2) + 1.8 * mm, ['belowThere', 'aboveThere'], ['start'], COLORS['motion'])
+      Label(e['resultLabel'], None, x2 + 1.8 * mm, ['aboveHere', 'belowThere'], ['start'], COLORS['motion'])
     elif kind == 'act':
       xt, xh = X(e['there']), X(e['here'])
       s.append(f'<rect x="{xt:.1f}" y="{laneThere - 1 * mm:.1f}" width="{right - xt:.1f}" height="{2 * mm:.1f}" fill="url(#hatch)"/>')
       s.append(f'<line x1="{xt:.1f}" y1="{laneThere:.1f}" x2="{xh:.1f}" y2="{laneHere:.1f}" stroke="{COLORS["standing"]}" stroke-width="1.6" stroke-dasharray="4 3"/>')
       s.append(f'<g transform="translate({xt - 1.6 * mm:.1f} {laneThere - 1.8 * mm:.1f}) scale({3.2 * mm / 16:.3f})">'
                f'<path d="M8 1 L14 3.5 V8 C14 11.5 11 14 8 15 C5 14 2 11.5 2 8 V3.5 Z" fill="{COLORS["standing"]}"/></g>')
-      Text(f'<text x="{xt + (e.get("dx", 0)) * mm:.1f}" y="{laneThere - 2.6 * mm:.1f}" fill="{COLORS["standing"]}" '
-           f'text-anchor="{e.get("anchor", "middle")}" font-weight="700">{e["label"]}</text>',
-           f'<span style="color:{COLORS["standing"]};font-weight:700">⛨ ▸ {e["label"]}</span>')
+      Label(e['label'], f'<span style="color:{COLORS["standing"]};font-weight:700">⛨ {e["label"].replace("standing orders act at", "standing orders")}</span>',
+            xt, ['aboveThere', 'belowThere', 'caption'], ['end', 'middle', 'start'], COLORS['standing'], bold=True)
     elif kind == 'arrive':
-      xt = X(e['there'])
-      s.append(f'<path d="M{xt:.1f} {laneThere + 1.4 * mm:.1f} l{1.4 * mm:.1f} {1.4 * mm:.1f} l{-2.8 * mm:.1f} 0 Z" fill="{COLORS["needs"]}"/>')
-      s.append(f'<text x="{xt + (e.get("dx", 0)) * mm:.1f}" y="{laneThere + 5.6 * mm:.1f}" fill="{COLORS["needs"]}" '
-               f'text-anchor="{e.get("anchor", "middle")}">{e["label"]}</text>')
+      xa = X(e['there'])
+      s.append(f'<path d="M{xa:.1f} {laneThere + 1.4 * mm:.1f} l{1.4 * mm:.1f} {1.4 * mm:.1f} l{-2.8 * mm:.1f} 0 Z" fill="{COLORS["needs"]}"/>')
+      Label(e['label'], f'<span style="color:{COLORS["needs"]}">▲ {e["label"]}</span>',
+            xa, ['belowThere', 'aboveThere', 'caption'], ['middle', 'end', 'start'], COLORS['needs'])
+    elif kind == 'decide':
+      x1, x2 = X(now), X(e['at'])
+      y = laneHere + 1.6 * mm
+      s.append(f'<path d="M{x1:.1f} {y:.1f} H{x2:.1f} M{x2:.1f} {y - 1.6 * mm:.1f} V{y + 0.4 * mm:.1f}" stroke="{COLORS["needs"]}" stroke-width="2.4" fill="none"/>')
+      s.append(f'<path d="M{x2:.1f} {laneHere - 1.6 * mm:.1f} l{1.3 * mm:.1f} {1.3 * mm:.1f} l{-1.3 * mm:.1f} {1.3 * mm:.1f} l{-1.3 * mm:.1f} {-1.3 * mm:.1f} Z" fill="{COLORS["needs"]}"/>')
+      Label(e['label'], f'<span style="color:{COLORS["needs"]};font-weight:700">▬ {e["label"]}</span>',
+            x2 - 1.8 * mm, ['aboveHere'], ['end', 'start'], COLORS['needs'], bold=True)
   if offscale:
-    xo = right + 2 * mm
+    xo = right + 1.5 * mm
     s.append(f'<path d="M{xo:.1f} {laneThere - 1.2 * mm:.1f} l{2 * mm:.1f} {1.2 * mm:.1f} l{-2 * mm:.1f} {1.2 * mm:.1f} Z" fill="{COLORS["warning"]}"/>')
-    Text(f'<text x="{widthPx - pad:.1f}" y="{laneThere + 4.6 * mm:.1f}" fill="{COLORS["warning"]}" text-anchor="end">{offscale}</text>',
-         f'<span style="color:{COLORS["warning"]}">▶ {offscale.replace(" ›", "")}, off the bar</span>')
-  s.append(f'<text x="{xn + 0.8 * mm:.1f}" y="{laneHere + 3.6 * mm:.1f}" fill="{COLORS["text"]}" font-weight="700" '
-           f'font-size="{em * 0.72:.1f}">Now {Clock(now)}</text>')
-  s.append('<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
-           f'<rect width="3" height="6" fill="{COLORS["standing"]}" opacity="0.45"/></pattern></defs>')
+    Label(offscale, f'<span style="color:{COLORS["warning"]}">▶ {offscale.replace(" ›", "")}</span>',
+          widthPx - pad, ['belowThere', 'aboveThere', 'caption', 'aboveHere', 'belowHere'], ['end'], COLORS['warning'])
+  for t in ticks:
+    x = X(t)
+    s.append(f'<line x1="{x:.1f}" y1="{laneHere - 1.2 * mm:.1f}" x2="{x:.1f}" y2="{laneHere + 1.2 * mm:.1f}" stroke="#3a4560"/>')
+    Place(Clock(t, tickDay), x, ['belowHere'], ['middle'], '#6b7891', size=em * 0.72, optional=True)
+  s.extend(texts)
   s.append('</svg>')
   if narrow:
-    s.append('<div style="display:flex;flex-direction:column;gap:0.2em;margin-top:0.4em">' + ''.join(legend) + '</div>')
+    s.append('<div style="display:flex;flex-wrap:wrap;column-gap:0.9em;row-gap:0.1em;margin-top:0.4em">' + ''.join(legend) + '</div>')
   return ''.join(s)
 
 
@@ -296,39 +343,51 @@ def DrillBar(widthPx, mm):
 
 VESPER_SITUATION = ('Ships of strength 8 to 10 were seen burning hard toward Vesper at 06:59 there '
                     f'{Age("2 min old")}, 1.5 million km out. They could reach Vesper Works from 11:50 and Vesper Cut from 12:17.')
+VESPER_SITUATION_SHORT = (f'Strength 8 to 10, burning hard, seen 06:59 there {Age("2 min old")}. Could reach Vesper Works '
+                          'from 11:50 and Vesper Cut from 12:17.')
 VESPER_WHY = ("This came up with less than 6 hours' warning, which is shorter than the time between visits, so Vesper's "
               + Term('standing order') + ' handles it. You can still change that order until 09:48.')
 VESPER_HAVE = ('<b>What you have there:</b> the Vesper Guard, strength 3, at Vesper Works (as of 07:00). '
                '<b>Help:</b> standing orders send it once a siege starts. <span class="link">Change…</span>')
 
 
-def VesperOptions():
+def VesperOptions(compact=False):
   return ''.join([
-    Option('Raise the alert', 'freighters stay in port and the guard stays home. Vesper Works and Vesper Cut make a quarter less until it is over.',
-           'you learn nothing more about them.', on=True, badge=True),
+    Option('Raise the alert', ('ships stay in port and the guard stays home; Vesper makes a quarter less until it is over.' if compact else
+                               'freighters stay in port and the guard stays home. Vesper Works and Vesper Cut make a quarter less until it is over.'),
+           'you learn nothing more about them.', on=True, badge=True, compact=compact,
+           line='Ships stay in port; the guard stays home.'),
     Option('Scout them', 'one ship of the Vesper Guard flies past them without stopping and reports who they are and how strong.',
-           'that ship is away for the round trip, and the guard is one smaller meanwhile.'),
+           'that ship is away for the round trip, and the guard is one smaller meanwhile.', compact=compact,
+           line='One ship flies past and reports back.'),
     Option('Meet them outside', 'the guard goes out and fights them on their way in, if the odds are within your limit.',
            'it fights without its walls.',
-           now='3 against 8 to 10 is worse than your limit of up to 3 to 2 against, so the guard would stay in and raise the alert.'),
+           now='3 against 8 to 10 is worse than your limit of up to 3 to 2 against, so the guard would stay in and raise the alert.',
+           compact=compact, line='Now it would stay in: odds over your limit.'),
   ])
+
+
+def WhyFold(text):
+  return f'<p class="link">{text} ›</p>'
 
 
 def VesperCard(device, barWidth, pinned=False):
   mm = device['mm']
   button = ('<div class="row" style="flex-wrap:wrap"><span class="btn primary">Keep standing orders</span>'
             '<span class="btn">Compare outcomes</span><span class="btn quiet">Show on map</span></div>')
+  compact = device is PHONE
+  situation = VESPER_SITUATION_SHORT if compact else VESPER_SITUATION
+  why = WhyFold('Why is this yours to change?') if compact else f'<p class="muted">{VESPER_WHY}</p><p>{VESPER_HAVE}</p>'
   return f'''<div class="card open">
   <div class="top"><span class="tag needs">{Icon("yours")}Yours to change</span><span class="chip needs">Change by 09:48</span></div>
   <h2>Unknown ships heading for Vesper</h2>
-  <p>{VESPER_SITUATION}</p>
-  <p class="muted">{VESPER_WHY}</p>
-  <p>{VESPER_HAVE}</p>
+  <p>{situation}</p>
+  {why}
   <div class="question">How should Vesper meet them?</div>
-  {VesperOptions()}
+  {VesperOptions(True)}
   <p class="ifnothing"><b>If you do nothing:</b> standing orders raise the alert at Vesper Works at 09:50 and at Vesper Cut at 10:17.</p>
   {VesperBar(barWidth, mm)}
-  {"" if pinned else button}
+  {'<div class="row"><span class="btn">Compare outcomes</span><span class="btn quiet">Map</span></div>' if pinned else button}
 </div>'''
 
 
@@ -373,10 +432,9 @@ def BriefingDecisionPhone():
   body = (TopBar(PHONE, 'Mon 07:03', 'aboard the court ship') +
           '<div class="pane stack"><span class="btn quiet" style="align-self:flex-start;padding-left:0">‹ Briefing</span>' +
           VesperCard(PHONE, width, pinned=True) +
-          '<div class="row" style="flex-wrap:wrap"><span class="btn">Compare outcomes</span><span class="btn quiet">Show on map</span></div>'
           '</div>' +
           '<div class="footer"><span class="btn primary wide">Keep standing orders</span>'
-          '<div class="btnnote">Or choose another answer to change Vesper\'s standing order. It would arrive at 07:05.</div></div>' +
+          '<div class="btnnote">Keeping sends nothing.</div></div>' +
           BottomTabs('brief', dot=True))
   return Page(PHONE, 'Briefing with a decision open, phone', body, tall=True)
 
@@ -384,7 +442,7 @@ def BriefingDecisionPhone():
 def BriefingDecisionTablet():
   mm = TABLET['mm']
   right = TABLET['width'] * 0.56 - 2 * 2 * mm - 2 * 2.4 * mm
-  body = (TopBar(TABLET, 'Mon 07:03', 'aboard the court ship, bound for Vesper Works', nextNews=None) + TopTabs('brief', True) +
+  body = (TopBar(TABLET, 'Mon 07:03', 'aboard the court ship, bound for Vesper Works', nextNews=None) + TopTabs('brief', False, mapButton=True) +
           VesperHeadline() +
           f'<div class="body"><div class="pane stack" style="flex:0.44">{AimsLine()}{VesperListCards()}</div>'
           f'<div class="pane stack" style="flex:0.56">{VesperCard(TABLET, right)}</div></div>')
@@ -453,7 +511,7 @@ def QuietOpenReport(device):
 
 
 def QuietTablet():
-  body = (TopBar(TABLET, 'Thu 07:01', 'aboard the court ship', nextNews='17:00') + TopTabs('brief', True) + QuietHeadline() +
+  body = (TopBar(TABLET, 'Thu 07:01', 'aboard the court ship', nextNews='17:00') + TopTabs('brief', False, mapButton=True) + QuietHeadline() +
           f'<div class="body"><div class="pane stack" style="flex:0.48">{QuietCards(TABLET)}</div>'
           f'<div class="pane stack" style="flex:0.52">{QuietOpenReport(TABLET)}</div></div>')
   return Page(TABLET, 'All-quiet Briefing, tablet', body)
@@ -874,20 +932,26 @@ def MapDesktop():
 # ── The drill ───────────────────────────────────────────────────────────────────────────────────
 
 def DrillCard(device, barWidth):
+  compact = True
+  narrow = device is PHONE
+  have = (WhyFold('What you have there') if narrow else
+          '<p><b>What you have there:</b> the Home Squadron 6 and the escort 2, at Halla (as of 07:00). '
+          '<b>Help:</b> standing orders send them once a siege starts.</p>')
   return f'''<div class="card open" id="drillcard">
   <div class="top"><span class="tag needs">{Icon("needs")}Needs you</span><span class="chip needs">Decide by Wed 02:38</span></div>
   <h2>Unknown ships heading for Home</h2>
   <p>Ships of strength 5 to 7 were seen burning hard toward Home at 06:52 there {Age("18 min old")}, 135 million km out.
      They could reach Tuve from Wed 04:57, Halla from Wed 04:59 and Brask from Wed 05:04.</p>
-  <p><b>What you have there:</b> the Home Squadron 6 and the escort 2, at Halla (as of 07:00). <b>Help:</b> standing orders send them once a siege starts.</p>
+  {have}
   <div class="question">How should Home meet them?</div>
-  {Option('Raise the alert', 'freighters stay in port and the guards stay home. Halla, Brask and Tuve make a quarter less until it is over.', 'you learn nothing more about them.', badge=True)}
-  {Option('Scout them', 'one ship of the Home Squadron flies past them without stopping and reports who they are and how strong.', 'that ship is away for the round trip.')}
-  {Option('Meet them outside', 'the guard goes out and fights them on their way in, if the odds are within your limit.', 'it fights without its walls.')}
+  {Option('Raise the alert', 'freighters stay in port and the guards stay home. Halla, Brask and Tuve make a quarter less until it is over.', 'you learn nothing more about them.', badge=True, compact=compact, line='Ships stay in port; the guards stay home.')}
+  {Option('Scout them', 'one ship of the Home Squadron flies past them without stopping and reports who they are and how strong.', 'that ship is away for the round trip.', compact=compact, line='One ship flies past and reports back.')}
+  {Option('Meet them outside', 'the guard goes out and fights them on their way in, if the odds are within your limit.', 'it fights without its walls.', compact=compact, line='The guard goes out to fight on the way in.')}
   <p class="ifnothing"><b>If you don't decide by Wed 02:38,</b> standing orders raise the alert at Tuve at Wed 02:58, at Halla at 03:00 and at Brask at 03:04.</p>
   <div id="drillbar">{DrillBar(barWidth, device["mm"])}</div>
   <div class="toggle"><span class="switch"></span>Also make this Home's standing order</div>
   <span class="btn primary disabled" style="align-self:flex-start">Choose an answer</span>
+  <p class="btnnote">Sends 3 orders, one each for Tuve, Halla and Brask. All arrive at Home at 07:37.</p>
 </div>'''
 
 
@@ -967,7 +1031,7 @@ def DrillStep7Desktop():
 PAGES = {
   'briefing-phone': (BriefingDecisionPhoneList, PHONE, False),
   'briefing-decision-phone': (BriefingDecisionPhone, PHONE, True),
-  'briefing-decision-tablet': (BriefingDecisionTablet, TABLET, False),
+  'briefing-decision-tablet': (BriefingDecisionTablet, TABLET, True),
   'briefing-decision-desktop': (BriefingDecisionDesktop, DESKTOP, False),
   'briefing-quiet-phone': (QuietPhone, PHONE, False),
   'briefing-quiet-tablet': (QuietTablet, TABLET, False),

@@ -182,3 +182,7 @@ b, strong { font-weight: 700; }
 .place .shape { width: 1.1em; flex: none; color: var(--text); }
 
 body:has(.screen.tall) { overflow: visible; }
+/* The phone's compact card (Interface.md 5.4): tighter padding, so a decision fits about one and a half screens. */
+.compact .card { padding: var(--gap); gap: calc(0.45 * var(--gap)); }
+.compact .option { padding: calc(0.6 * var(--gap)) calc(0.8 * var(--gap)); }
+.compact .pane { padding: calc(0.8 * var(--gap)); }

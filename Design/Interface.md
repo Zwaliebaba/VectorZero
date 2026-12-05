@@ -2,7 +2,7 @@
 
 How the seat screens look, read and behave: the Briefing, the regions and their standing orders, what is coming, the map, the explanations and the drill. `GameDesign.md` says what the game is and `MvpPlan.md` the order it is built in; this document says what the player sees and touches, word for word. Every figure it shows is one the rules compute (D49).
 
-**Status.** Proposed on 5 December 2026 under D58, for the owner's approval. Nothing in it is built, and no name in the code or in `GameDesign.md` is changed, until the owner has approved it. The owner's decisions of 5 December 2026 that bind it are recorded in D58; everything else here is a proposal and is marked so where it is not obvious. Mockups of every screen are in [Mockups/Redesign/](Mockups/Redesign/), with their HTML sources.
+**Status.** Approved by the owner on 5 December 2026 (D58), with the phone fixes now written into 5.4 and 5.5; the owner's decisions on the open questions are in section 18. It is built by MvpPlan S4.12 to S4.19. Its first-time test (17) can still change it. Mockups of every screen are in [Mockups/Redesign/](Mockups/Redesign/), with their HTML sources.
 
 **Why it exists.** The owner played the stage 4 build on the desktop, three panes, on the generated fortnight at Monday 07:02, with raiders inbound at Vesper, and judged the screens "way too complex and not understandable". The findings, worst first:
 
@@ -39,7 +39,7 @@ Each is a test a screen is held against, as section 1 of `GameDesign.md` holds t
 
 ### 2.1 The term table
 
-The owner's decision of 5 December 2026: plain in-game names for the design's terms, in one table, for the owner to approve. The glossary of `GameDesign.md` keeps the design's names, and gains the in-game names as aliases once the owner approves. Nothing is renamed in the code or in the design before then. The code's identifiers keep the design's names in any case (`Response::StandTo`); only the strings drawn change.
+The owner's decision of 5 December 2026: plain in-game names for the design's terms, in one table. **The owner approved the table as proposed on 5 December 2026**, "scout them" and "meet them outside" included. The glossary of `GameDesign.md` keeps the design's names and gains the in-game names as aliases. The code's identifiers keep the design's names in any case (`Response::StandTo`); only the strings drawn change.
 
 | Design term | Proposed in-game name | One-line explainer (the "?" text) | Where it appears |
 |---|---|---|---|
@@ -100,7 +100,7 @@ The owner's decision of 5 December 2026: plain in-game names for the design's te
 
 Kept as they are, because they are already plain: operation, region, governor, convoy, raid, siege, guard, reserve, strength, propellant, materials, store, trader.
 
-**Where this departs from the direction.** Two of the conductor's examples are not proposed:
+**Where this departs from the first direction** (approved by the owner). Two of the first examples were not taken:
 
 - *Shadow → "follow it".* The ship does not follow: it flies past without braking, looks, and comes back (MvpPlan 13). "Follow" promises a ship that stays with the contact and keeps reporting, which nothing does. **"Scout them"** says what happens.
 - *Cover the approach → "intercept".* D37 says there is no interception in mid-flight, and a player who reads "intercept" will expect one. The guard fights near its own settlement, in the last hours of the raiders' flight. **"Meet them outside"** says that, and contrasts with the walls the guard leaves behind.
@@ -125,12 +125,12 @@ The three size classes stand as MvpPlan 3.9 has them: one column under about 180
 
 | | Phone (one column) | Tablet (two panes) | Desktop (three panes) |
 |---|---|---|---|
-| Tabs | A bar of four along the **bottom**, under the thumb: Briefing, Regions, Coming, Map. Each tab is an icon shape and a word; "What's coming" is shortened to "Coming" for room. | Four tabs along the top. | Three tabs along the top; the map is always the third pane and has no tab. |
+| Tabs | A bar of four along the **bottom**, under the thumb: Briefing, Regions, Coming, Map. Each tab is an icon shape and a word; "What's coming" is shortened to "Coming" for room. | Three tabs along the top, and a quiet "Map" button at their right. | Three tabs along the top; the map is always the third pane and has no tab. |
 | A card or region, opened | Replaces the list; "‹ Briefing" at the top goes back, as does Esc. | Opens in the right pane beside its list. | Opens in the middle pane; the map follows it in the third. |
-| The map | A tab. Opening a card's "Show on map" goes to it with the thing chosen. | A tab, as on the phone. | Always beside, and follows the selection (8.1). |
-| Keys | 1 to 4 choose the tabs; Esc goes back; Enter on the focus. | As the phone. | 1 to 3 choose the tabs; Esc closes the opened card. |
+| The map | A tab. Opening a card's "Show on map" goes to it with the thing chosen. | As ADR-017 has it: in sequence after the list and its card, reached by "Map" or the 4 key and left by "Back". | Always beside, and follows the selection (8.1). |
+| Keys | 1 to 4 choose the tabs; Esc goes back; Enter on the focus. | 1 to 3 choose the tabs, 4 goes to the map and back. | 1 to 3 choose the tabs; Esc closes the opened card. |
 
-The two-pane map changes: ADR-017 has it "in sequence after the desk and its entry", reached by a Map button. Here it becomes a tab. A tab is the same sequence with a name and a place to find it, and it removes the one button the top bar had only on some screens.
+The owner decided on 5 December 2026: on the phone the map is a tab of the bottom bar, which amends ADR-017's placement for one column (a note in ADR-017 says so); on the tablet it stays as ADR-017 has it.
 
 ### 3.2 The top bar
 
@@ -138,7 +138,7 @@ One line, the same on every tab:
 
 - **Left: where and when.** "Mon 07:03 · aboard the court ship" in the body size, the time in bold. Tapping it opens a popover: "You are aboard the court ship, bound for Vesper Works, arriving Tue 07:00. News from Vesper takes 2 min to reach you, from Home 17 min, from the Pale 4 h 59 min." The figures are the light from the seat to each governor (`SeatLink`), as the Regions tab shows them.
 - **Right: "Done for now".** A secondary button (12.1), never the primary. Under it, or beside it from two panes up, the next news (5.8): "Next news 17:00".
-- **Right: "⋯".** A quiet button that opens a menu: *Full screen* / *Window* (ADR-002's toggle, moved here), *Glossary*, *Run the drill again*, *Developer* (under `--dev` only), *About this build*.
+- **Right: "⋯".** A quiet button that opens a menu: *Full screen* / *Window* (ADR-002's toggle, moved here), *Glossary*, *Run the drill again*, *Show hints again*, *Developer* (under `--dev` only), *About this build*.
 
 "New operation" leaves the top bar. It is the primary action of the Regions tab when nothing else is (6.1), a button on every force (6.2), and an entry on the Briefing when the Briefing is quiet (5.7). The developer page keeps the 9 key (MvpPlan 3.8).
 
@@ -234,39 +234,43 @@ The card of "Needs you" and "Yours to change". Opened, from top to bottom:
 
 1. **Tag, chip and title** (5.3).
 2. **The situation, in a sentence or two.** What was seen, how strong, how far, and where it could arrive. The light-age chip (5.6) sits after the first time.
-3. **What you have there.** One line: the guard of the threatened place and the region's reserve, with their strength as last heard and how old that is.
+3. **What you have there.** One line: the guard of the threatened place and the region's reserve, with their strength as last heard and how old that is. On a "Yours to change" card it follows the sentence that says why standing orders have it.
+
+   **On the phone** both fold under one link, so the card fits about one and a half screens at most: "**Why is this yours to change? ›**" on a "Yours to change" card, "**What you have there ›**" on a "Needs you" card. A tap opens them in place.
 4. **The question,** in bold: "How should {region} meet them?", "What should {place} do?", "What should convoy {name} do?", "What should {region} do about its {good}?".
-5. **The answers,** three options in the selected-option style (12.2). Each shows its name in bold and two lines: **"Does:"** and **"Risk:"**, from 5.9. The current standing order wears a teal ⛨ *Standing order* badge. Where the rules say an answer would turn into another one now ("the odds are worse than your limit, so the guard will not go out"), a third line says so, starting "Now:". Nothing is chosen when the card opens, except on a "Yours to change" card, where the standing order is.
+5. **The answers,** three options in the selected-option style (12.2). Each shows its name in bold and **one line** from 5.9. Only the chosen answer opens to its **"Does:"** and **"Risk:"** lines, at every size class. The current standing order wears a teal ⛨ *Standing order* badge. Where the rules say an answer would turn into another one now, its one line says so ("Now it would stay in: odds over your limit.") and, chosen, a "Now:" line spells it out ("3 against 8 to 10 is worse than your limit of up to 3 to 2 against, so the guard would stay in and raise the alert."). Nothing is chosen when the card opens, except on a "Yours to change" card, where the standing order is.
 6. **"If you do nothing:"** one sentence from 5.10.
 7. **The delay bar** (5.5).
 8. **Make it standing.** A toggle, "Also make this {region}'s standing order", under the answers on a "Needs you" card (today's "Make standing for this region"). A "Yours to change" card has none: what it sends is a standing-order change (below).
 9. **The primary button**, whose label says what will be sent:
    - "Needs you", nothing chosen: disabled, "Choose an answer".
-   - "Needs you", an answer chosen: "**Send: {answer}**", and below it in muted text, "Arrives there {lands}. You hear the result from {result known}."
-   - "Yours to change", the standing order chosen: "**Keep standing orders**". It sends nothing; it marks the card read and moves it to "Handled for you".
+   - "Needs you", an answer chosen: "**Send: {answer}**", and below it in muted text, "Arrives there {lands}. You hear the result from {result known}." On a raid card it says how many orders that is and when each arrives (the owner's decision of 5 December 2026): "Sends 3 orders, one each for Tuve, Halla and Brask. All arrive at Home at 07:37." Orders to one region go to its governor and arrive together; the line lists a time per place only where they differ.
+   - "Yours to change", the standing order chosen: "**Keep standing orders**", with "Keeping sends nothing." under it. It marks the card read and moves it to "Handled for you".
    - "Yours to change", another answer chosen: "**Change standing order to: {answer}**", and below it, "Arrives at {region} {lands}, before standing orders act. It applies to this raid and to every one after it."
 10. **Secondary: "Compare outcomes"** opens the comparison (5.11). **Quiet: "Show on map"** chooses the contact on the map.
 
 After sending, the card collapses to a line in "In motion": "{Answer} sent to {region}. Arrives there {lands}; you hear the result from {result known}." This replaces today's status line under the buttons.
 
-**Why "Yours to change" sends a standing-order change and not a one-off answer.** D41 makes a window too short to be met doctrine's from the start, with "keep or change" afterwards, and the engine's buttons on such a report send a standing-order change today (ADR-016, answer 7). A change that lands before standing orders act does decide this raid, because standing orders are read at the moment they act (MvpPlan 13, "Orders"). The card says so in words instead of contradicting itself. Whether the player may also send a one-off answer here is an open question for the owner (18, question 4).
+**Why "Yours to change" sends a standing-order change and not a one-off answer.** D41 makes a window too short to be met doctrine's from the start, with "keep or change" afterwards, and the engine's buttons on such a report send a standing-order change today (ADR-016, answer 7). A change that lands before standing orders act does decide this raid, because standing orders are read at the moment they act (MvpPlan 13, "Orders"). The card says so in words instead of contradicting itself. **The owner decided on 5 December 2026 that it sends a standing-order change only**, with no one-off answer: D41 holds.
 
-**The raid card.** One raid raises several situations: the fortnight's contact 8 raised three at Vesper, and the one-raid scenario's contact 7 raised five at Home, plus two for convoys. Today each is its own line. The Briefing shows **one card per raid**: the open "unknown ships" situations of one region raised by one contact, with the "help for {place}" situations raised at the same moment for the same places (13.1). Its sentence names each place and when it could be reached; its answers are the answers to "unknown ships"; choosing one sends one order per situation in the card, each with its own premise, so that each still lapses on its own (D41). "Different answer for one place…" is a quiet link under the answers that opens the per-place list. The "help" situations show as one line under "What you have there": "Help: standing orders send the {reserve} once a siege starts. Change…".
+**The raid card.** One raid raises several situations: the fortnight's contact 8 raised three at Vesper, and the one-raid scenario's contact 7 raised five at Home, plus two for convoys. Today each is its own line. The Briefing shows **one card per raid**: the open "unknown ships" situations of one region raised by one contact, with the "help for {place}" situations raised at the same moment for the same places (13.1). Its sentence names each place and when it could be reached; its answers are the answers to "unknown ships"; choosing one sends one order per threatened place, each with its own premise, so that each still lapses on its own (D41), and the card says how many and when each arrives (the owner's decision of 5 December 2026). "Different answer for one place…" is a quiet link under the answers that opens the per-place list. The "help" situations show as one line under "What you have there": "Help: standing orders send the {reserve} once a siege starts. Change…".
 
-**Worked example: the owner's moment.** The generated fortnight of `HOSTED_RUN_SEED`, Mon 07:03, the seat aboard the court ship 2 min from Vesper (section 15). Exactly as drawn in [briefing-decision-phone.png](Mockups/Redesign/briefing-decision-phone.png):
+**Worked example: the owner's moment.** The generated fortnight of `HOSTED_RUN_SEED`, Mon 07:03, the seat aboard the court ship 2 min from Vesper (section 15). As drawn on the phone in [briefing-decision-phone.png](Mockups/Redesign/briefing-decision-phone.png):
 
-> ◆ Yours to change · Change by 09:48
+> ◇ Yours to change · Change by 09:48
 > **Unknown ships heading for Vesper**
-> Ships of strength 8 to 10 were seen burning hard toward Vesper at 06:59 there, 1.5 million km out. They could reach Vesper Works from 11:50 and Vesper Cut from 12:17.
-> This came up with less than 6 hours' warning, which is shorter than the time between visits, so Vesper's standing order handles it. You can still change that order until 09:48.
-> What you have there: the Vesper Guard, strength 3, at Vesper Works (as of 07:00). Help: standing orders send it once a siege starts.
+> Strength 8 to 10, burning hard, seen 06:59 there 🕑 2 min old. Could reach Vesper Works from 11:50 and Vesper Cut from 12:17.
+> Why is this yours to change? ›
 > **How should Vesper meet them?**
-> ◉ **Raise the alert** ⛨ Standing order — Does: freighters stay in port and the guard stays home; Vesper Works and Vesper Cut make a quarter less until it is over. Risk: you learn nothing more about them.
-> ○ **Scout them** — Does: one ship of the Vesper Guard flies past them without stopping and reports who they are and how strong. Risk: that ship is away for the round trip, and the guard is one smaller meanwhile.
-> ○ **Meet them outside** — Does: the guard goes out and fights them on their way in, if the odds are within your limit. Risk: it fights without its walls. Now: 3 against 8 to 10 is worse than your limit of up to 3 to 2 against, so the guard would stay in and raise the alert.
+> ◉ **Raise the alert** ⛨ Standing order — Does: ships stay in port and the guard stays home; Vesper makes a quarter less until it is over. Risk: you learn nothing more about them.
+> ○ **Scout them** — One ship flies past and reports back.
+> ○ **Meet them outside** — Now it would stay in: odds over your limit.
 > If you do nothing: standing orders raise the alert at Vesper Works at 09:50 and at Vesper Cut at 10:17.
-> [delay bar]
-> **[ Keep standing orders ]**   [ Compare outcomes ]   Show on map
+> [delay bar, and its key]
+> [ Compare outcomes ]   Map
+> **[ Keep standing orders ]** — Keeping sends nothing.
+
+"Why is this yours to change?" opens: "This came up with less than 6 hours' warning, which is shorter than the time between visits, so Vesper's standing order handles it. You can still change that order until 09:48." and "What you have there: the Vesper Guard, strength 3, at Vesper Works (as of 07:00). Help: standing orders send it once a siege starts. Change…". From two panes up both are shown open, and the answers are the same: one line each, the chosen one open.
 
 The contradiction of finding 2 is gone: the card says once, in words, that standing orders have it and why, and that a change still arrives in time; "2 h 45 min" moves to the delay bar and "Compare outcomes".
 
@@ -286,7 +290,9 @@ The two clocks of D49, drawn. It is a small space-time diagram: two lanes, one f
 - **Each mark is a target** (9 mm): tapping it opens a popover with the moment in both clocks, "There 09:50 · heard here 09:51", and its explainer (10.1).
 - **No mark is drawn that the ledger does not compute.** The bar is the ledger of MvpPlan 3.5 drawn; "Compare outcomes" keeps its rows as text.
 
-On the phone the bar is the full card width and about 26 mm tall, and carries its marks and a few tick times only: every label moves into a key of one line per mark directly under the bar, led by the mark's shape ("⛨ standing orders act at 09:50", "▸ could arrive from 11:50", "▬ change by 09:48", "◆ your order arrives 07:05 there · ● result 07:07 here"). From two panes up it is about 30 mm tall and the labels sit beside their marks, placed by the rule of 12.6.
+**No label collides** (the owner's decision of 5 December 2026), with another label, a mark or a line of light. Labels are placed by the rule of 12.6, in this order: "Now"; the order's two labels; standing orders act; could arrive; change-by or decide-by; the off-scale arrow's label; the tick times last. Each takes the first free place among a few named rows (above the there-lane, below it, the caption row, above the here-lane, and the tick row), on either side of its mark. Every mark, and the slanted line from standing orders acting there to their being heard here, is placed first as an obstacle. A tick time with no room is dropped; any other label with no room is a defect of the layout, and the bar's test fails on it (12.5). The owner found "could arrive from 11:50" running into "falls Thu 11:50", and "Now 07:03" over the 09:00 tick; under this rule the first goes to another row and the tick is dropped.
+
+On the phone the bar is the full card width and about 26 mm tall, and carries its marks and a few tick times only: every label moves into a key of one line per mark directly under the bar, led by the mark's shape ("⛨ standing orders 09:50", "▲ could arrive from 11:50", "▬ change by 09:48", "◆ arrives 07:05 · ● result 07:07", "▶ falls Thu 11:50", "◆ your order arrives 07:05 there · ● result 07:07 here"). From two panes up it is about 30 mm tall and the labels sit beside their marks, placed by the rule of 12.6.
 
 Worked example, the Vesper Works row of the owner's moment: now 07:03; order arrives there 07:05; result heard here 07:07; standing orders act there at 09:50, heard 09:51; could arrive from 11:50; change by 09:48; can fall from Thu 11:50, off scale. At 2 min of light the legs are close to vertical, which is the point: Vesper is near, and the bar shows it.
 
@@ -330,25 +336,25 @@ When something needs the player: "Before you go: **Raiders are heading for Home.
 
 ### 5.9 What each answer does and risks
 
-The words of each answer, as the card draws them. `{place}` and `{region}` are filled in; a bracket is drawn only when it applies.
+The words of each answer, as the card draws them: the one line always, Does and Risk when the answer is chosen. Where the rules say an answer would now act as another, its one line is replaced by a short "Now" line ("Now it would stay in: odds over your limit."). `{place}` and `{region}` are filled in; a bracket is drawn only when it applies.
 
-| Answer | Does | Risk |
-|---|---|---|
-| Raise the alert | Freighters stay in port and the guard stays home. {Place} makes a quarter less until the ships arrive, turn away or are identified. | You learn nothing more about them, and the output is lost for good. |
-| Scout them | One ship of {guard} flies past them without stopping and reports who they are and how strong. | That ship is away for the round trip, and the guard is one smaller meanwhile. [With no guard at {place}: "Now: {place} has no guard, so this would act as Raise the alert."] |
-| Meet them outside | The guard goes out and fights them on their way in, if the odds are within your limit. Ships coming in behind it are protected. | The guard fights without its walls. [Now: "{own} against {low} to {high} is worse than your limit of {limit}, so the guard would stay in and raise the alert."] |
-| Hold out | {Place} keeps its people and stores and waits for help. | If no help comes before the siege can end, raiders take half the store above the reserve, and {place} makes nothing for a week. |
-| Evacuate and burn the stores | In the siege's last six hours, the crew and any garrison leave and the stores are destroyed. The raiders get the bare site. | You lose the stores yourself, and {place} makes nothing for a week. |
-| Pay them to leave | Raiders only. {Region} pays {price} materials and they leave at once. The siege ends. | The price doubles every time in this region, and it can come out of the reserve. |
-| Send help once the siege starts | The reserve leaves when a siege begins, if the odds on arrival are within your limit. | A feint cannot draw it away, but it arrives after the raiders and fights without being dug in. |
-| Send help at once | The reserve leaves as soon as the ships are seen, for whichever place would fall first. | If it gets there first it fights dug in, but a feint at one place can draw it away from the real target. |
-| Keep help at home | The reserve stays where it is unless you order it out. | {Place} gets no help unless you send it yourself. |
-| Keep going | The convoy arrives as planned. | If raiders are waiting at {destination}, they meet it there. |
-| Wait outside a day | The convoy holds its braking burn and arrives up to a day late, once the approach is clear. | Its cargo is late; if the raiders stay longer than a day, it still meets them. |
-| Turn back | [Only before the halfway point.] The convoy flies home and its cargo goes back into store. | Nothing is delivered. |
-| Ration | Use and output in {region} are halved, and its forces fly only at low thrust, until the next delivery lands. | Half of {region}'s output is lost for as long as it lasts. |
-| Rush a delivery | The nearest region with stock sends its spare freighter fast. 20 of its 30 arrive; the rest burns on the way. | That region's spare freighter is away for the trip. |
-| Buy from the trader | [Only where the trader calls.] 30 propellant for 120 materials, paid now, delivered at the trader's next call. | It is dear: a quarter of what you pay is lost for good. |
+| Answer | One line | Does (chosen) | Risk (chosen) |
+|---|---|---|---|
+| Raise the alert | Ships stay in port; the guard stays home. | Freighters stay in port and the guard stays home. {Place} makes a quarter less until the ships arrive, turn away or are identified. | You learn nothing more about them, and the output is lost for good. |
+| Scout them | One ship flies past and reports back. | One ship of {guard} flies past them without stopping and reports who they are and how strong. | That ship is away for the round trip, and the guard is one smaller meanwhile. [With no guard at {place}: "Now: {place} has no guard, so this would act as Raise the alert."] |
+| Meet them outside | The guard goes out to fight on the way in. | The guard goes out and fights them on their way in, if the odds are within your limit. Ships coming in behind it are protected. | The guard fights without its walls. [Now: "{own} against {low} to {high} is worse than your limit of {limit}, so the guard would stay in and raise the alert."] |
+| Hold out | Keep everyone in and wait for help. | {Place} keeps its people and stores and waits for help. | If no help comes before the siege can end, raiders take half the store above the reserve, and {place} makes nothing for a week. |
+| Evacuate and burn the stores | Leave in the last six hours; burn the stores. | In the siege's last six hours, the crew and any garrison leave and the stores are destroyed. The raiders get the bare site. | You lose the stores yourself, and {place} makes nothing for a week. |
+| Pay them to leave | Raiders take a payment and go. | Raiders only. {Region} pays {price} materials and they leave at once. The siege ends. | The price doubles every time in this region, and it can come out of the reserve. |
+| Send help once the siege starts | The reserve leaves when a siege begins. | The reserve leaves when a siege begins, if the odds on arrival are within your limit. | A feint cannot draw it away, but it arrives after the raiders and fights without being dug in. |
+| Send help at once | The reserve leaves as soon as they are seen. | The reserve leaves as soon as the ships are seen, for whichever place would fall first. | If it gets there first it fights dug in, but a feint at one place can draw it away from the real target. |
+| Keep help at home | The reserve moves only on your order. | The reserve stays where it is unless you order it out. | {Place} gets no help unless you send it yourself. |
+| Keep going | The convoy arrives as planned. | The convoy arrives as planned. | If raiders are waiting at {destination}, they meet it there. |
+| Wait outside a day | Arrive up to a day late, once it is clear. | The convoy holds its braking burn and arrives up to a day late, once the approach is clear. | Its cargo is late; if the raiders stay longer than a day, it still meets them. |
+| Turn back | Fly home with the cargo. | [Only before the halfway point.] The convoy flies home and its cargo goes back into store. | Nothing is delivered. |
+| Ration | Halve use and output until the next delivery. | Use and output in {region} are halved, and its forces fly only at low thrust, until the next delivery lands. | Half of {region}'s output is lost for as long as it lasts. |
+| Rush a delivery | Another region sends its spare freighter fast. | The nearest region with stock sends its spare freighter fast. 20 of its 30 arrive; the rest burns on the way. | That region's spare freighter is away for the trip. |
+| Buy from the trader | 30 propellant for 120 materials. | [Only where the trader calls.] 30 propellant for 120 materials, paid now, delivered at the trader's next call. | It is dear: a quarter of what you pay is lost for good. |
 
 The figures in this table are the catalogue's own (MvpPlan 13): a quarter, six hours, half, a week, 20, 30, 120. `{price}` is drawn only when the model computes it for the region (13.4); until then the line reads "20 materials the first time in a region, and double each time after", which is the rule itself.
 
@@ -537,7 +543,7 @@ The texts are those of 2.1, word for word. The glossary of `GameDesign.md` is th
 
 ### 10.2 First-encounter hints
 
-A hint is a small card with a pointer, anchored to what it explains, with "Got it" (quiet). Each is shown once per player (stored beside the run's logs in the run folder, not in `Run.sav`) and at most one is on screen at a time; a hint never covers a primary button. "⋯ › Show hints again" resets them.
+A hint is a small card with a pointer, anchored to what it explains, with "Got it" (quiet). Each is shown once per player, remembered in the run folder beside the run's logs and not in `Run.sav` (the owner's decision of 5 December 2026), and at most one is on screen at a time; a hint never covers a primary button. "⋯ › Show hints again" resets them.
 
 | Hint | When it first shows | Text |
 |---|---|---|
@@ -568,15 +574,15 @@ The MVP starts in month 3 and states two aims on the desk from the first visit (
 
 ### 11.1 What it is
 
-The owner's decision of 5 December 2026: a guided "war game" drill, now, on the real screens, framed in the fiction as a drill and clearly not the real game. It plays the existing one-raid scenario: a developer's new run without a seed, the first raid of `HOSTED_RUN_SEED`'s fortnight (ADR-016, answer 3), which sends raiders at Home while the ruler is aboard the court ship, 17 min of light away. Time pauses while each step is explained; between steps the drill jumps ahead, and says how long that wait is in the real game. D58 records why this is not the sped-up tutorial D23 set aside.
+The owner's decisions of 5 December 2026: a guided drill, called **the drill**, now, on the real screens, framed in the fiction as a drill and clearly not the real game. It plays the existing one-raid scenario: a developer's new run without a seed, the first raid of `HOSTED_RUN_SEED`'s fortnight (ADR-016, answer 3), which sends raiders at Home while the ruler is aboard the court ship, 17 min of light away. Time pauses while each step is explained; between steps the drill jumps ahead, and says how long that wait is in the real game. D58 records why this is not the sped-up tutorial D23 set aside.
 
-**Framing.** Every drill screen carries a band across the top in the `motion` violet with a striped edge: "**DRILL** · a war game at the Admiralty · nothing here is real · clock paused" (or "clock running" while the player acts). Its first card:
+**Framing.** It is called the drill and nothing else. Every drill screen carries a band across the top in the `motion` violet with a striped edge: "**DRILL** · nothing here is real · clock paused" (or "clock running" while the player acts). Its first card:
 
-> **A war game**
-> Before you take the seat, the Admiralty runs you through a drill: one raid on Home, played on the real screens. The clock stops whenever there is something to explain, and jumps ahead when you would only be waiting. Nothing you do here carries into your run.
+> **The drill**
+> Before you take the seat, try a drill: one raid on Home, played on the real screens. The clock stops whenever there is something to explain, and jumps ahead when you would only be waiting. Nothing you do here carries into your run.
 > **[ Begin the drill ]**   Skip for now
 
-**How it is built** (13.6): the drill is a run of its own, started by the client's run host as a new run with `Raids::OneRaid`, held in memory, never written to `Run.sav` or the logs, and never counted. Its visit is marked in `Visits.csv` as a drill visit and does not count. The real run is paused and untouched while it runs, and resumes when it ends. It is offered at the first launch and from "⋯ › Run the drill again"; it needs no `--dev`.
+**How it is built** (13.6): the drill is a run of its own, started by the client's run host as a new run with `Raids::OneRaid`, held in memory, never written to `Run.sav` or the logs, and never counted. Its visit is marked in `Visits.csv` as a drill visit and does not count. The real run is paused and untouched while it runs, and resumes when it ends. It is optional (the owner's decision of 5 December 2026): offered at the first launch with "Skip for now", and always available from "⋯ › Run the drill again". It needs no `--dev`.
 
 **Coach marks** (12.4) dim the screen except the thing being explained, with a card beside it: the text, "Next" as the primary button, and "Step {n} of 9" in muted text. Where the step asks the player to act, "Next" is replaced by the action itself on the real screen, and the drill moves on when its check passes.
 
@@ -746,15 +752,20 @@ A test of the redesign by people who have never seen the game, run before G1's p
 
 ---
 
-## 18. Open questions for the owner
+## 18. The owner's decisions, and what is still open
 
-1. **The term table** (2.1): approve, change or strike each row. Two rows depart from the conductor's examples ("scout them", "meet them outside").
-2. **"Needs you" before "In motion"** (5.1), against the order of D49's list.
-3. **The raid card** (5.4): one card and one answer for a raid that threatens several places, with "Different answer for one place…" as the exception. It changes what one tap sends: three orders where today it is one.
-4. **"Yours to change"** (5.4): it sends a standing-order change, as the engine does today. Should the player also be able to send a one-off answer to a short-window situation that an order still reaches?
-5. **The phone's bottom tab bar** (3.1), where MvpPlan 3.10 and ADR-017 describe tabs at the top and the map in sequence.
-6. **The aims card** (10.4): the wording of the two aims and of "a visit is a few minutes".
-7. **The drill's framing** (11.1): "a war game at the Admiralty". The fiction has no Admiralty yet; the owner names it, or it is "the drill" alone.
-8. **The drill's place in the first launch:** offered with "Skip for now", or required before the first visit of the first run.
-9. **The convoy situations in "decide" with no decide-by** (15, finding 2): whether they belong on the Briefing at all, before the raid card is built.
-10. **Hints stored per player in the run folder** (10.2): a run folder shared between devices then shares which hints were seen. Acceptable for the MVP?
+The owner decided on 5 December 2026:
+
+1. **The redesign is approved**, with phone fixes: on the phone each answer shows its name and one line, Does and Risk open only for the chosen answer, the paragraph on why standing orders have it and "What you have there" fold under one link, and a decision card fits about one and a half phone screens at most (5.4). No label on the delay bar collides, by the same rule at every size class (5.5).
+2. **The term table is approved as proposed** (2.1), "scout them" and "meet them outside" included.
+3. **"Yours to change" sends a standing-order change only**, as specified; there is no one-off answer (D41 holds).
+4. **The drill is optional and is called "the drill":** offered at the first launch with "Skip for now", always available from "⋯". There is no Admiralty (11.1).
+5. **Needs you comes first** on the Briefing (5.1); D58 amends D49.
+6. **The raid card:** one tap sends one order per threatened place, and the card says how many and when each arrives (5.4).
+7. **The phone has a bottom tab bar, with the map as a tab** (3.1). ADR-017's placement for one column is amended in a note there; the tablet stays as ADR-017 has it.
+8. **Hints** are remembered per player in the run folder, with "Show hints again" in "⋯" (10.2).
+9. **The aims card** stands as written (10.4).
+
+Still open:
+
+- **The convoy situations in "decide" with no decide-by** (15, finding 2): whether they belong on the Briefing at all. It is being investigated as an engine bug, and the raid card does not group them until it is settled.

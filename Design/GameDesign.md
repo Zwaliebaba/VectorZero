@@ -281,10 +281,21 @@ Points raised in the first review, and where they stand:
 
 **Decided (D58). The seat screens are redesigned for a reader who has never seen them, and a drill teaches them. The specification is [Interface.md](Interface.md).** The owner played the stage 4 build on 5 December 2026 and judged its screens "way too complex and not understandable": no screen said what was happening or what to do, the report of a short window contradicted itself, the two clocks were written out on every row, every control had the same weight, and the design's own words were on screen unexplained. The owner decided four things that day:
 
-- **Plain names.** The screens use plain in-game names for the design's terms ("standing orders" for doctrine, "raise the alert" for stand to). The names are proposed in one table (Interface.md 2.1) for the owner to approve, and nothing is renamed in the code or in this document before then. This document keeps its own terms; the glossary gains the in-game names as aliases.
+- **Plain names.** The screens use plain in-game names for the design's terms ("standing orders" for doctrine, "raise the alert" for stand to), in one table (Interface.md 2.1). This document and the code's identifiers keep the design's terms; the glossary gains the in-game names as aliases.
 - **Consequences in words.** A decision says in words what each answer does and what it risks. The figures, the ledger's rows among them, are one tap away under "Compare outcomes", and every figure shown is one the rules compute.
 - **A drill, now.** A guided war game, framed in the fiction as a drill and clearly not the real game, played on the real screens on the one-raid scenario, with the clock paused while each step is explained. Later, hints over the real first day at its real pace (D50).
 - **The order of work.** The redesign starts at once, alongside the engine's other work. The device run of S4.8 is made on the redesigned screens, and the timeline strips of S5.3 become part of one "What's coming" screen instead of standing at the foot of every screen.
+
+**The specification was approved by the owner on 5 December 2026,** with these decisions on what it left open (Interface.md 18):
+
+- The term table is approved as proposed, "scout them" and "meet them outside" included.
+- On the phone a decision card is compact: each answer shows its name and one line, Does and Risk open only for the chosen answer, the reason standing orders have it and "what you have there" fold under one link, and the card fits about one and a half screens. No label on the delay bar collides, at any size class.
+- A short window still in reach ("yours to change") sends a standing-order change only, never a one-off answer: D41 holds.
+- Needs you comes first on the Briefing.
+- One tap on a raid card sends one order per threatened place, and the card says how many and when each arrives.
+- The phone has a bottom tab bar with the map as a tab, which amends ADR-017 for one column; the tablet stays as ADR-017 has it.
+- The drill is optional and is called the drill: offered at the first launch with "Skip for now", always available from the menu.
+- First-encounter hints are remembered per player in the run folder, with "Show hints again" in the menu.
 
 **It amends D49** in four things. Each visit opens on one sentence that says what is happening and what, if anything, the player should do. What needs the player is listed before what is in motion: D49's list put what the player set in motion first while its own Why says the first question is "what needs me, and by when?". The two clocks are drawn once per decision, as a bar with a lane for each, and no longer written on every row. And the ledger is one tap away instead of the first thing an entry shows. Lists before the map, four states of a track, narrow first, and no number the rules do not compute all stand.
 
@@ -300,7 +311,7 @@ Points raised in the first review, and where they stand:
 
 **Set aside: a manual or a help page alone.** It is read before play, if at all, and not in the minute when a raid is on screen.
 
-**Provisional** until the first-time test of Interface.md section 17 has been run by people who have never seen the game.
+**Decided; provisional** only until the first-time test of Interface.md section 17 has been run by people who have never seen the game.
 
 ### 4.3 The seat of command
 
@@ -911,7 +922,7 @@ In the order the decisions depend on each other.
 | D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. |
 | D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
 | D57 | 2026-12-04 | The best answer is the one that loses least for good, counted in materials: a point of strength 20, a unit of propellant 3. Amended 2026-12-05: the trader sells propellant at 4. |
-| D58 | 2026-12-05 | The seat screens are redesigned to `Interface.md`: one sentence first, plain names for the design's terms (aliases, once approved), answers that say what they do and risk with the figures under "Compare outcomes", the two clocks drawn, and a guided drill on the one-raid scenario. Amends D49 and D23. Provisional until the first-time test. |
+| D58 | 2026-12-05 | The seat screens are redesigned to `Interface.md`: approved by the owner: one sentence first, plain names for the design's terms (aliases in the glossary), answers that say what they do and risk with the figures under "Compare outcomes", the two clocks drawn, and a guided drill on the one-raid scenario. Amends D49 and D23. Provisional until the first-time test. |
 
 ## 13. Glossary
 
