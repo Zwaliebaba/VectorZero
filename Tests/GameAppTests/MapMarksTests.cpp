@@ -325,7 +325,18 @@ public:
         {
           sizes.push_back({static_cast<float>(label.text.size()) * 9.0f, 18.0f});
         }
-        const std::vector<std::optional<NeuronClient::Rect>> placed = GameApp::PlaceLabels(labels, sizes, MARK_RADIUS_PIXELS);
+        std::vector<NeuronClient::Rect> marks;
+        for (const std::optional<NeuronClient::Point>& point : points)
+        {
+          if (point.has_value())
+          {
+            marks.push_back(NeuronClient::Rect{point->x, point->y, point->x, point->y}.Inflated(MARK_RADIUS_PIXELS));
+          }
+        }
+        const std::vector<std::optional<NeuronClient::Rect>> placed =
+          NeuronClient::PlaceLabels(marks, labels, sizes, MARK_RADIUS_PIXELS,
+                                    NeuronClient::Rect{0.0f, 0.0f, VIEWPORT.width, VIEWPORT.height})
+            .rects;
         Assert::IsTrue(std::ranges::any_of(placed, [](const auto& _rect) { return _rect.has_value(); }));
         for (std::size_t index = 0; index < placed.size(); ++index)
         {
@@ -334,8 +345,11 @@ public:
             continue;
           }
           const NeuronClient::Rect& rect = *placed[index];
-          // Clear of its own marks: wholly to their right or wholly to their left.
-          Assert::IsTrue(rect.left >= labels[index].rightPixels || rect.right <= labels[index].leftPixels);
+          // Clear of every mark, its own among them.
+          for (const NeuronClient::Rect& mark : marks)
+          {
+            Assert::IsFalse(rect.left < mark.right && mark.left < rect.right && rect.top < mark.bottom && mark.top < rect.bottom);
+          }
           for (std::size_t other = index + 1; other < placed.size(); ++other)
           {
             if (placed[other].has_value())
