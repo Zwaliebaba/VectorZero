@@ -23,13 +23,6 @@ struct MapLabel
   float halfHeightPixels = 0.0f;   // half the height of its marks: a label above or below clears it
 };
 
-/// Where each of _labels goes, in order, given its measured _sizes: to the right of its marks, or
-/// else to the left, _gapPixels clear of them. A label that would overlap one already placed on
-/// both sides is not drawn. Marks are not obstacles here; the overload below is the rule of
-/// Interface.md 12.6, and this one is the map's until the map passes its marks.
-[[nodiscard]] std::vector<std::optional<Rect>> PlaceLabels(std::span<const MapLabel> _labels, std::span<const Size> _sizes,
-                                                           float _gapPixels);
-
 /// Where labels went: a rectangle for each label given, in order, or none for one that had no room;
 /// and, by index in order, the labels that had none.
 struct LabelPlacement

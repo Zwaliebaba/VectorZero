@@ -39,21 +39,43 @@ namespace
 TEST_CLASS(MapLabelTests)
 {
 public:
-  TEST_METHOD(ALabelGoesRightThenLeftThenNowhere)
+  // Moved from GameAppTests with the function (ADR-021, ADR-022): a label takes no side that would
+  // cover a drawn mark, the sun's among them, nor one that would run past the edge of the map.
+  TEST_METHOD(ALabelIsKeptClearOfMarksAndInsideTheMap)
   {
-    const std::vector<MapLabel> labels = {
-      {"first", 90.0f, 110.0f, 100.0f, {0}},
-      {"second", 140.0f, 160.0f, 100.0f, {1}}, // its right is free
-      {"third", 110.0f, 130.0f, 100.0f, {2}},  // its right is taken by the first: left of its marks
-      {"fourth", 120.0f, 140.0f, 105.0f, {3}}, // taken on both sides
-    };
-    const std::vector<NeuronClient::Size> sizes = {{40.0f, 20.0f}, {40.0f, 20.0f}, {10.0f, 20.0f}, {40.0f, 20.0f}};
-    const std::vector<std::optional<Rect>> placed = NeuronClient::PlaceLabels(labels, sizes, 5.0f);
+    std::vector<MapLabel> labels(1);
+    labels[0].leftPixels = 490.0f;
+    labels[0].rightPixels = 510.0f;
+    labels[0].centerYPixels = 300.0f;
+    labels[0].halfHeightPixels = 10.0f;
+    const std::vector<NeuronClient::Size> sizes = {{100.0f, 20.0f}};
+    const Rect bounds = {0.0f, 0.0f, 1'000.0f, 800.0f};
 
-    Assert::IsTrue(placed[0] == Rect{115.0f, 90.0f, 155.0f, 110.0f});
-    Assert::IsTrue(placed[1] == Rect{165.0f, 90.0f, 205.0f, 110.0f});
-    Assert::IsTrue(placed[2] == Rect{95.0f, 90.0f, 105.0f, 110.0f});
-    Assert::IsFalse(placed[3].has_value());
+    // Free all round: to the right.
+    Assert::IsTrue(NeuronClient::PlaceLabels({}, labels, sizes, 5.0f, bounds).rects[0] == Rect{515.0f, 290.0f, 615.0f, 310.0f});
+
+    // A sun to the right: to the left instead.
+    const std::vector<Rect> sun = {{560.0f, 285.0f, 580.0f, 315.0f}};
+    Assert::IsTrue(NeuronClient::PlaceLabels(sun, labels, sizes, 5.0f, bounds).rects[0] == Rect{385.0f, 290.0f, 485.0f, 310.0f});
+
+    // Near the right edge, the right side would run past it: to the left.
+    labels[0].leftPixels = 930.0f;
+    labels[0].rightPixels = 950.0f;
+    Assert::IsTrue(NeuronClient::PlaceLabels({}, labels, sizes, 5.0f, bounds).rects[0] == Rect{825.0f, 290.0f, 925.0f, 310.0f});
+
+    // A mark on the left as well: above.
+    std::vector<Rect> crowded = {{850.0f, 295.0f, 860.0f, 305.0f}};
+    Assert::IsTrue(NeuronClient::PlaceLabels(crowded, labels, sizes, 5.0f, bounds).rects[0] == Rect{890.0f, 265.0f, 990.0f, 285.0f});
+
+    // Marks above and below too: no room, and the label is reported.
+    crowded.push_back({900.0f, 270.0f, 910.0f, 280.0f});
+    crowded.push_back({900.0f, 320.0f, 910.0f, 330.0f});
+    const NeuronClient::LabelPlacement none = NeuronClient::PlaceLabels(crowded, labels, sizes, 5.0f, bounds);
+    Assert::IsFalse(none.rects[0].has_value());
+    Assert::IsTrue(none.unplaced == std::vector<std::size_t>{0});
+
+    // With no edge given, the right side, past the map or not.
+    Assert::IsTrue(NeuronClient::PlaceLabels({}, labels, sizes, 5.0f).rects[0] == Rect{955.0f, 290.0f, 1'055.0f, 310.0f});
   }
 
   // A label is not drawn over a mark: the right of the first is taken by a second mark, so it goes

@@ -155,7 +155,15 @@ public:
     {
       sizes.push_back(Measure(label.text));
     }
-    const std::vector<std::optional<Rect>> placed = NeuronClient::PlaceLabels(labels, sizes, MARK_RADIUS_PIXELS);
+    std::vector<Rect> marks;
+    for (const std::optional<Point>& point : points)
+    {
+      if (point.has_value())
+      {
+        marks.push_back(Rect{point->x, point->y, point->x, point->y}.Inflated(MARK_RADIUS_PIXELS));
+      }
+    }
+    const std::vector<std::optional<Rect>> placed = NeuronClient::PlaceLabels(marks, labels, sizes, MARK_RADIUS_PIXELS).rects;
 
     Assert::IsTrue(Texts(labels) == std::vector<std::string>{"Home, Vesper", "The Pale"});
     Assert::IsTrue(std::ranges::all_of(placed, [](const std::optional<Rect>& _rect) { return _rect.has_value(); }));

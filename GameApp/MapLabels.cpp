@@ -110,7 +110,7 @@ std::vector<MapLabel> LabelBodies(const CommonLogic::StarSystem& _system, std::s
     if (index == NO_LABEL)
     {
       index = labels.size();
-      labels.push_back({{}, point.x - _markRadiusPixels, point.x + _markRadiusPixels, 0.0f, {}});
+      labels.push_back({{}, point.x - _markRadiusPixels, point.x + _markRadiusPixels, 0.0f, {}, _markRadiusPixels});
     }
     MapLabel& label = labels[index];
     label.leftPixels = std::min(label.leftPixels, point.x - _markRadiusPixels);

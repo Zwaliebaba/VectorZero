@@ -7,8 +7,8 @@ struct Shape
   float4 ends;      // Box: top left and bottom right. Segment: the two ends.
   float radius;     // Box: the corner radius. Segment: half the line's width.
   float thickness;  // zero when filled; otherwise the outline's width, inside the edge
-  uint kind;        // 0 Box, 1 Segment
-  float padding;
+  uint kind;        // 0 Box, 1 Segment, 2 a sphere lit from in front, 3 a sphere lit from behind
+  float padding;    // a sphere: the light's upward part
   float4 color;     // premultiplied
 };
 
@@ -24,7 +24,7 @@ struct ShapeVertex
 {
   float4 position : SV_Position;
   nointerpolation float4 ends : ENDS;
-  nointerpolation float4 parameters : PARAMETERS; // radius, thickness, kind
+  nointerpolation float4 parameters : PARAMETERS; // radius, thickness, kind, padding
   nointerpolation float4 color : COLOR;
 };
 
@@ -48,7 +48,7 @@ ShapeVertex main(uint _vertexId : SV_VertexID, uint _instanceId : SV_InstanceID)
   ShapeVertex vertex;
   vertex.position = float4(pixel / g_viewportPixels * float2(2.0, -2.0) + float2(-1.0, 1.0), 0.0, 1.0);
   vertex.ends = shape.ends;
-  vertex.parameters = float4(shape.radius, shape.thickness, (float)shape.kind, 0.0);
+  vertex.parameters = float4(shape.radius, shape.thickness, (float)shape.kind, shape.padding);
   vertex.color = shape.color;
   return vertex;
 }
