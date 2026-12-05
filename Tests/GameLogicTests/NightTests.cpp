@@ -57,17 +57,38 @@ constexpr BodyId ASHFALL{5};
 
 const CommonLogic::FlightProfile ONE_G = {CommonLogic::MILLI_G_PER_G, std::nullopt};
 
-// The night (MvpPlan section 14): an arrival at double strength, timed for just after the last
-// evening visit, against a guarded settlement. On Tuesday night the Vesper Guard of 3 and the court
-// ship of 1, which carries the seat and docked on Tuesday at 07:00, are at Vesper Works; a raider of
-// 8 flies in from Ashfall at 1 g and arrives at 22:15. The run starts on Monday at 07:00.
-constexpr std::int32_t RAIDER_POINTS = 8;
-constexpr SimDuration RAID_ARRIVAL = SimDuration::Hours(39) + SimDuration::Minutes(15);
+// The set of nights (the owner's answer of 5 December 2026). Each is section 14's raid on a guarded
+// settlement: on Tuesday night the Vesper Guard of 3 and the court ship of 1, which carries the seat
+// and docked on Tuesday at 07:00, are at Vesper Works, and a raider flies in from Ashfall at 1 g. The
+// set spans when it arrives and how strong it is. The run starts on Monday at 07:00.
+struct Arrival
+{
+  SimDuration sinceStart;
+  const char* name;
+};
+
+constexpr std::array<Arrival, 3> ARRIVALS = {{
+  {SimDuration::Hours(39) + SimDuration::Minutes(15), "Tuesday 22:15"},   // just after the last evening visit
+  {SimDuration::Hours(42) + SimDuration::Minutes(20), "Wednesday 01:20"}, // deep in the night
+  {SimDuration::Hours(47) + SimDuration::Minutes(45), "Wednesday 06:45"}, // just before the morning visit
+}};
+
+// The guard and the court ship count 5 dug in, and accept a contact counted at up to 7. On this
+// stream the sensors count every raider of the set a point high: 6, 7 and 9.
+constexpr std::array<std::int32_t, 3> RAIDER_POINTS = {
+  5, // below the guard's acceptance
+  6, // at it
+  8  // above it, at double the guard's strength: the scripted night of section 14
+};
+
+constexpr std::array<GuardRule, 2> GUARD_RULES = {GuardRule::InsideTheWalls, GuardRule::Withdraw};
+
 constexpr int DEPARTURE_CORRECTIONS = 4;
 
-// The run goes on until a sack would have been counted in full: a developed settlement's clock of
-// 72 hours, and the 7 days without output after it.
-constexpr SimDuration AFTER_ARRIVAL = SimDuration::Days(10);
+// The run goes on for a day after the raider arrives. On every night of the set the raid is over
+// by then: bought off or beaten, the raider is home, and what is lost no longer moves until the
+// following Tuesday's convoy (Design/Playtests/Rules1-Checks.md).
+constexpr SimDuration AFTER_ARRIVAL = SimDuration::Days(1);
 
 // The local time of day at sim time 0, and the rulers' habits, in minutes of the local day.
 constexpr std::int64_t MINUTES_PER_HOUR = 60;
@@ -100,6 +121,21 @@ enum class Ruler : std::uint8_t
 };
 
 constexpr std::array<Ruler, 3> RULERS = {Ruler::FourVisitsADay, Ruler::EveryHalfHour, Ruler::NeverLeaves};
+
+// The set's measured shape (Design/Playtests/Rules1-Checks.md): for each night, the points of
+// strength each ruler loses, in the order of RULERS and the same under either guard rule, and
+// whether G1's criterion holds under each.
+struct Shape
+{
+  std::array<std::int32_t, RULERS.size()> pointsLost;
+  bool g1Holds;
+};
+
+constexpr std::array<std::array<Shape, RAIDER_POINTS.size()>, ARRIVALS.size()> SHAPES = {{
+  {{{{3, 3, 3}, true}, {{0, 0, 0}, true}, {{0, 0, 0}, true}}},   // Tuesday 22:15
+  {{{{2, 3, 3}, false}, {{4, 0, 0}, false}, {{0, 0, 0}, true}}}, // Wednesday 01:20
+  {{{{2, 2, 3}, false}, {{4, 4, 0}, false}, {{0, 0, 0}, true}}}, // Wednesday 06:45
+}};
 
 /// Whether _ruler looks at the desk at _now.
 [[nodiscard]] bool Looks(Ruler _ruler, SimTime _now) noexcept
@@ -281,52 +317,71 @@ void Tally(const RulersDesk& _desk, Ledger& _ledger)
            (held(_base.propellantTenths, _base.savedPropellant) - held(_run.propellantTenths, _run.savedPropellant));
 }
 
-/// The scenario of section 12, its convoys sailing, under _rule. With _ruler, the raid comes and
-/// _ruler looks at the desk by its habit; without, the same days pass with no raid and nobody looks,
-/// which is what every night is measured against.
-[[nodiscard]] Ledger Night(GuardRule _rule, std::optional<Ruler> _ruler)
+/// What a night ends with: what the empire holds, and whether the raider, if there was one, is home.
+struct Outcome
+{
+  Ledger ledger;
+  bool raiderHome = false;
+};
+
+/// The scenario of section 12, its convoys sailing, under _rule, until a day after _arrival. With
+/// _ruler, a raider of _raiderPoints arrives at Vesper Works at _arrival and _ruler looks at the desk
+/// by its habit; without, the same days pass with no raid and nobody looks, which is what every night
+/// is measured against.
+[[nodiscard]] Outcome Night(GuardRule _rule, SimDuration _arrival, std::optional<Ruler> _ruler, std::int32_t _raiderPoints)
 {
   RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
   desk.universe.SetGuardRule(_rule);
   GameLogic::AddConvoys(desk);
 
-  const SimTime arrival = SimTime::Start() + RAID_ARRIVAL;
-  if (_ruler.has_value())
+  const SimTime arrival = SimTime::Start() + _arrival;
+  SimTime departure = arrival;
+  for (int correction = 0; correction < DEPARTURE_CORRECTIONS; ++correction)
   {
-    SimTime departure = arrival;
-    for (int correction = 0; correction < DEPARTURE_CORRECTIONS; ++correction)
+    const std::optional<CommonLogic::Flight> flight =
+      CommonLogic::PlanFlight(desk.universe.System(), ASHFALL, VESPER_WORKS, departure, ONE_G);
+    if (!flight.has_value())
     {
-      const std::optional<CommonLogic::Flight> flight =
-        CommonLogic::PlanFlight(desk.universe.System(), ASHFALL, VESPER_WORKS, departure, ONE_G);
-      if (!flight.has_value())
-      {
-        throw std::logic_error("The raid cannot be flown.");
-      }
-      departure = departure + (arrival - flight->arrival);
+      throw std::logic_error("The raid cannot be flown.");
     }
-    const std::optional<ForceId> raider =
-      desk.universe.AddForceInFlight(GameLogic::RAIDER_EMPIRE, RAIDER_POINTS, ASHFALL, VESPER_WORKS, departure, ONE_G);
-    if (!raider.has_value() || !desk.universe.SetHome(*raider, ASHFALL))
-    {
-      throw std::logic_error("The raider could not be placed.");
-    }
+    departure = departure + (arrival - flight->arrival);
   }
 
-  Ledger ledger;
+  Outcome outcome;
+  std::optional<ForceId> raider;
   std::vector<std::pair<std::uint16_t, std::uint32_t>> answered;
   const SimTime end = arrival + AFTER_ARRIVAL;
   while (desk.universe.Now() < end)
   {
     const SimTime next = desk.universe.Now() + STEP;
-    CountRationing(desk, next, ledger);
+
+    // The raider is placed in the step in which it lights its drives. Docked at Ashfall and dark
+    // until then, it is seen by no sensor, and placing it at the start gives the same figures over
+    // the set at three times the cost: every sweep of every sensor solves for it.
+    if (_ruler.has_value() && !raider.has_value() && next > departure)
+    {
+      raider = desk.universe.AddForceInFlight(GameLogic::RAIDER_EMPIRE, _raiderPoints, ASHFALL, VESPER_WORKS, departure, ONE_G);
+      if (!raider.has_value() || !desk.universe.SetHome(*raider, ASHFALL))
+      {
+        throw std::logic_error("The raider could not be placed.");
+      }
+    }
+    CountRationing(desk, next, outcome.ledger);
     static_cast<void>(desk.universe.AdvanceTo(next));
     if (_ruler.has_value() && Looks(*_ruler, next))
     {
       Look(desk, answered);
     }
   }
-  Tally(desk, ledger);
-  return ledger;
+  Tally(desk, outcome.ledger);
+
+  if (raider.has_value())
+  {
+    const GameLogic::Force& force = desk.universe.Truth().ForceAt(*raider);
+    outcome.raiderHome =
+      force.flight.has_value() ? force.flight->to == ASHFALL && force.flight->arrival <= desk.universe.Now() : force.body == ASHFALL;
+  }
+  return outcome;
 }
 
 /// A tenth of a week of what the settlements of _region make, priced by D57, in tenths of a material.
@@ -348,41 +403,59 @@ void Tally(const RulersDesk& _desk, Ledger& _ledger)
 
 } // namespace
 
-// S4.11 and G1: the scripted night, for a ruler who visits four times a day, one who checks every
-// half hour and one who never leaves, under each guard rule (D54). What each loses for good is
-// written to Design/Playtests/Rules1-Checks.md with how it was measured.
+// S4.11 and G1: every night of the set, for a ruler who visits four times a day, one who checks
+// every half hour and one who never leaves, under each guard rule (D54). What each loses for good is
+// written to Design/Playtests/Rules1-Checks.md with how it was measured, and why the nights that fail
+// G1 fail; a failure is a finding for the owner, and is held as measured.
 TEST_CLASS(NightTests)
 {
 public:
-  TEST_METHOD(TheThreeRulersLoseAlikeUnderEachGuardRule)
+  TEST_METHOD(EachNightOfTheSetKeepsItsMeasuredShape)
   {
     const RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
     const std::int64_t tenthOfAWeekTenths = TenthOfAWeeksOutputTenths(desk, desk.vesper);
-    const std::int64_t buyOffTenths = CommonLogic::BUY_OFF_FIRST_PRICE_MATERIALS * TENTHS;
 
-    for (const GuardRule rule : {GuardRule::InsideTheWalls, GuardRule::Withdraw})
+    for (std::size_t arrival = 0; arrival < ARRIVALS.size(); ++arrival)
     {
-      const Ledger base = Night(rule, std::nullopt);
-      std::array<std::int64_t, RULERS.size()> losses{};
-      for (std::size_t index = 0; index < RULERS.size(); ++index)
+      // What each ruler loses on each night, under each guard rule.
+      std::array<std::array<std::array<std::int64_t, RULERS.size()>, RAIDER_POINTS.size()>, GUARD_RULES.size()> losses{};
+      for (std::size_t rule = 0; rule < GUARD_RULES.size(); ++rule)
       {
-        const Ledger night = Night(rule, RULERS[index]);
-        losses[index] = LossTenths(base, night);
+        const Ledger base = Night(GUARD_RULES[rule], ARRIVALS[arrival].sinceStart, std::nullopt, 0).ledger;
+        for (std::size_t strength = 0; strength < RAIDER_POINTS.size(); ++strength)
+        {
+          const Shape& shape = SHAPES[arrival][strength];
+          for (std::size_t ruler = 0; ruler < RULERS.size(); ++ruler)
+          {
+            const Outcome night = Night(GUARD_RULES[rule], ARRIVALS[arrival].sinceStart, RULERS[ruler], RAIDER_POINTS[strength]);
+            losses[rule][strength][ruler] = LossTenths(base, night.ledger);
+            Assert::IsTrue(night.raiderHome, L"The raid was not over a day after the raider arrived.");
+            Assert::AreEqual(shape.pointsLost[ruler], static_cast<std::int32_t>(base.strengthPoints - night.ledger.strengthPoints),
+                             L"A ruler lost other than the measured strength.");
+          }
 
-        // Every ruler buys the raiders off before the clock runs out, and no strength is lost.
-        Assert::AreEqual(base.strengthPoints, night.strengthPoints, L"A ruler lost strength on the night.");
-        Assert::IsTrue(losses[index] >= buyOffTenths, L"A ruler did not pay the raiders off.");
+          const std::array<std::int64_t, RULERS.size()>& lost = losses[rule][strength];
+          const auto [least, most] = std::ranges::minmax(lost);
+          const bool holds = most - least < tenthOfAWeekTenths;
+          const std::string line =
+            std::format("Night of {}, a raider of {}, {}: lost for good {:.1f}, {:.1f} and {:.1f} materials; G1 {} (a tenth of a "
+                        "week of Vesper's output is {:.1f})",
+                        ARRIVALS[arrival].name, RAIDER_POINTS[strength],
+                        GUARD_RULES[rule] == GuardRule::InsideTheWalls ? "inside the walls" : "withdraw",
+                        static_cast<double>(lost[0]) / TENTHS, static_cast<double>(lost[1]) / TENTHS, static_cast<double>(lost[2]) / TENTHS,
+                        holds ? "holds" : "fails", static_cast<double>(tenthOfAWeekTenths) / TENTHS);
+          Logger::WriteMessage(line.c_str());
+
+          // G1: the rulers differ by under a tenth of a week's output, or do not, as measured.
+          Assert::AreEqual(shape.g1Holds, holds, L"G1's verdict on a night is not the measured one.");
+        }
       }
-      const std::string line = std::format(
-        "S4.11 night, {}: lost for good {:.1f}, {:.1f} and {:.1f} materials; a tenth of a week of Vesper's output is {:.1f}",
-        rule == GuardRule::InsideTheWalls ? "inside the walls" : "withdraw", static_cast<double>(losses[0]) / TENTHS,
-        static_cast<double>(losses[1]) / TENTHS, static_cast<double>(losses[2]) / TENTHS, static_cast<double>(tenthOfAWeekTenths) / TENTHS);
-      Logger::WriteMessage(line.c_str());
 
-      // G1: the rulers differ by under a tenth of a week's output, and being there costs nothing.
-      const auto [least, most] = std::ranges::minmax(losses);
-      Assert::IsTrue(most - least < tenthOfAWeekTenths, L"Presence pays more than a tenth of a week's output.");
-      Assert::IsTrue(losses[2] <= losses[0], L"The ruler who never leaves lost more than the one who visits.");
+      // D54: on no night of the set does the guard rule change what any ruler loses within the day.
+      for (std::size_t strength = 0; strength < RAIDER_POINTS.size(); ++strength)
+      {
+        Assert::IsTrue(losses[0][strength] == losses[1][strength], L"The guard rule changed what a ruler lost.");
+      }
     }
   }
 };

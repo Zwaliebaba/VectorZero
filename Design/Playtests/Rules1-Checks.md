@@ -4,9 +4,31 @@ The results of MvpPlan S4.11: the rules of section 13 held by tests, headless, u
 
 ## The scripted night
 
-**The question.** Does presence still pay (`GameDesign.md`, risk 10)? D54 keeps a guard that would lose inside the walls, provisionally, until the same night has been run for a ruler who visits four times a day, one who checks every half hour and one who never leaves, under that rule and under the alternative, *withdraw*. G1 asks that what is lost for good differs between the three by under a tenth of a week's output under at least one guard rule.
+**The question.** Does presence still pay (`GameDesign.md`, risk 10)? D54 keeps a guard that would lose inside the walls, provisionally, until the night has been run for a ruler who visits four times a day, one who checks every half hour and one who never leaves, under that rule and under the alternative, *withdraw*. G1 asks that what is lost for good differs between the three by under a tenth of a week's output under at least one guard rule. One scripted night passed that test. A variation of it did not, and the owner's answer of 5 December 2026 is that G1 must hold on every night of a set, not on one night. A night that fails is a finding for the owner and is recorded as failing; nothing here fixes one.
 
-**The night.** Section 12's desk at seed 20261205, stream 100, with its convoys sailing. It is Tuesday: the court ship, which carries the seat, docked at Vesper Works at 07:00, so the Vesper Guard of 3 and the court ship of 1 are there. At 19:11 a raider of 8 lights its drives at Ashfall, 300,000 km away, and arrives at Vesper Works at 1 g at 22:15, just after the last evening visit (section 14's "arrival at double strength timed for just after the ruler's last evening visit"). Eight is double what is docked there. Dug in, the guard counts 5; the sensors count the raider at 9, the middle of its band of 8 to 10; that is worse than one and a half to one, so the guard refuses battle and the guard rule decides what becomes of it. Vesper Works is developed, so its clock is 72 hours. Nothing can relieve it: Vesper's only force is the guard, and Home is 4.4 days away.
+**Verdict: G1 fails on the set.** Its criterion holds on five of the nine nights and fails on four, under both guard rules. Each failure turns on the dug-in point and on whether the ruler was awake between the moment the raider lit its drives and its arrival. On two nights presence pays: a sleeping ruler's guard fights and is destroyed where a waking ruler's shadow would have made it refuse. On the other two, absence pays: a waking ruler's cover takes the guard out of its works, and it loses a fight it would have won dug in. The guard rule changes nothing that is lost on any night of the set within the day each night is counted for. A week later it changes up to 5.7 materials on three nights, through a raider nobody identified, and no verdict.
+
+### The set
+
+**The world.** Section 12's desk at seed 20261205, stream 100, with its convoys sailing. It is Tuesday: the court ship, which carries the seat, docked at Vesper Works at 07:00, so the Vesper Guard of 3 and the court ship of 1 are there. A raider lights its drives at Ashfall, 300,000 km away, and flies to Vesper Works at 1 g, which takes 3 hours 4 minutes. Vesper Works is developed, so its clock is 72 hours. Nothing can relieve it: Vesper's only force is the guard, and Home is 4.4 days away.
+
+**Nine nights**: three arrival times and three strengths, every combination.
+
+| Arrival | Drives lit | Who is awake while it flies |
+|---|---|---|
+| Tuesday 22:15, just after the last evening visit | 19:11 | all three. The four-visit ruler sees it at 22:00. This is section 14's night. |
+| Wednesday 01:20, deep in the night | 22:16 | the half-hour ruler, at 22:30 and 23:00, and the one who never leaves. The four-visit ruler looked last at 22:00. |
+| Wednesday 06:45, just before the morning visit | 03:41 | only the one who never leaves. The other two next look at 07:00, after it has arrived. |
+
+The guard and the court ship count 4, and 5 dug in. At the governor's accepted odds of one and a half to one, a guard that counts 5 fights a contact counted at up to 7, and one that counts 4 fights up to 6. The sensors show a burning force's strength within a point either way (D52), and the governor counts the middle of the band. On stream 100 every raider of the set is seen a point high.
+
+| Raider | Counted | Against the guard's acceptance |
+|---|---|---|
+| 5 | 6 | below it: the guard fights dug in, and fights when it covers |
+| 6 | 7 | at it: the guard fights dug in, and refuses once a shadow has taken a point away |
+| 8 | 9 | above it, at double the guard's strength: the guard refuses. This is section 14's raider. |
+
+### How it was measured
 
 **The rulers.** A ruler is a fixed policy. It looks at the desk only at its own times, and reads its seat's view and nothing else:
 
@@ -23,42 +45,111 @@ At each look it answers, once, every open situation it has not answered yet, by 
 
 Where an answer's own condition does not hold, the governor applies the default, as it does for any order. Between looks, doctrine applies, and every region's doctrine is the governor's defaults.
 
-**What is counted.** What is lost for good, by D57, as `SweepTests` and ADR-011 count it: 20 materials a point of strength, 3 a unit of propellant, materials at face value, less the use that rationing saved. Each night is measured against the same days without the raid, under the same guard rule, with nobody looking. Every run ends ten days after the raider arrives, so that a sack, 72 hours of clock and 7 days without output, would be counted in full. A week's output is the struck region's: Vesper Works makes 4 propellant a day and Vesper Cut 2, which is 42 a week, 126 materials at D57's price; a tenth of it is **12.6 materials**.
+**What is counted.** What is lost for good, by D57, as `SweepTests` and ADR-011 count it: 20 materials a point of strength, 3 a unit of propellant, materials at face value, less the use that rationing saved. Each night is measured against the same days without the raid, under the same guard rule, with nobody looking. A week's output is the struck region's: Vesper Works makes 4 propellant a day and Vesper Cut 2, which is 42 a week, 126 materials at D57's price; a tenth of it is **12.6 materials**.
 
-**Results.** What was lost for good, in materials:
+**How long.** Each run ends a day after the raider arrives. On every night of the set the raid is over by then: the raider has been bought off or beaten, and it is home at Ashfall, which the test checks. From the end of that day to the following Tuesday, nothing that is counted moves on any night. The first scripted night was run for ten days, so that a sack would be counted in full; no ruler here lets a clock run out. Run for ten days, the set gives the same verdicts, and its figures move only through something that happens the following Tuesday (see *The guard rule*).
 
-| Guard rule | Four visits a day | Every half hour | Never leaves | Most less least |
-|---|---|---|---|---|
-| Inside the walls | 21.2 | 20.6 | 20.6 | 0.6 |
-| Withdraw | 21.2 | 20.6 | 20.6 | 0.6 |
+**The raider is placed when it lights its drives.** Until then it is docked at Ashfall and dark, and no sensor sees it. Placing it at the start gives the same figures, over the whole set and at ten days as well, at three times the cost, because every sweep of every sensor solves for it.
 
-**G1's criterion holds under both guard rules:** the three rulers differ by 0.6 materials, against 12.6.
+### The table
 
-**What happened.** Under both rules, the unknown contact inbound opened at 19:11 at Vesper Works and at Vesper Cut, since until it brakes the raider's course is known only as far as the group. Doctrine stood Vesper Works to at 19:21 and Vesper Cut at 19:46.
-- *Never leaves* answered at 19:11 with a shadow from Vesper Works, since the guard of 4 would not accept 9 without its dug-in point; at Vesper Cut, which has no guard, the default applied. The shadow identified the raider at 20:43 and the situations ended. At 22:15 the guard refused battle: inside the walls it was taken inside, and under withdraw it left for Vesper Cut. The assault opened at once, and was answered at once by buying the raiders off for 20 materials. They went home.
-- *Every half hour* did the same at 19:30 and 22:30.
-- *Four visits a day* saw the contact at 22:00, fifteen minutes out, and shadowed it then. The assault opened at 22:15, doctrine held at 23:15, and the raiders were bought off at the 07:00 visit, 63 hours before the clock would have run out. Its extra 0.6 is the output lost by standing to for longer before the shadow identified the raider.
+What was lost for good, in materials, with the points of strength lost where there were any. Every figure is the same under both guard rules.
 
-Every ruler paid the 20 and kept every point of strength. The guard rule changed where the guard spent the night, and nothing that was counted.
+| Arrival | Raider | Four visits a day | Every half hour | Never leaves | Most less least | G1's criterion |
+|---|---|---|---|---|---|---|
+| Tue 22:15 | 5 | 81.8 (3 points) | 80.9 (3 points) | 80.6 (3 points) | 1.2 | holds |
+| Tue 22:15 | 6 | 21.2 | 20.6 | 20.6 | 0.6 | holds |
+| Tue 22:15 | 8 | 21.2 | 20.6 | 20.6 | 0.6 | holds |
+| Wed 01:20 | 5 | 41.2 (2 points) | 80.9 (3 points) | 80.3 (3 points) | **39.7** | **fails** |
+| Wed 01:20 | 6 | 101.8 (4 points) | 20.3 | 20.3 | **81.5** | **fails** |
+| Wed 01:20 | 8 | 21.8 | 20.3 | 20.3 | 1.5 | holds |
+| Wed 06:45 | 5 | 41.2 (2 points) | 41.2 (2 points) | 80.6 (3 points) | **39.4** | **fails** |
+| Wed 06:45 | 6 | 101.2 (4 points) | 101.2 (4 points) | 20.6 | **80.6** | **fails** |
+| Wed 06:45 | 8 | 21.2 | 21.2 | 20.6 | 0.6 | holds |
 
-**With nobody looking.** Doctrine alone, not one of the six, holds Vesper Works and lets the clock run out on Friday at 22:15. Inside the walls that loses **251.4** materials: the sack's plunder, 7 days of Vesper Works' output, and the guard and the court ship, 4 points, lost with the settlement. Under withdraw it loses **171.4**: the guard and the court ship had left whole. So the guard rule matters on this night only to a ruler who does not answer within the 72 hours; each of the three answers within nine.
+A raider of 4 and one of 7 were run outside the set as well. A raider of 4 holds on all three nights, every ruler losing 40.3 to 41.5 with 2 points. A raider of 7 gives the figures of a raider of 8 on every night.
 
-**What moves the result.** The same harness, run outside CI on variations of the night:
+### Why four nights fail
 
-| Variation | Inside the walls | Withdraw |
+**A raider at the guard's acceptance, at 01:20 and at 06:45: presence pays, by 80.6 to 81.5.** This is the failure the owner's variation found, now on two nights.
+- *A ruler awake while it flies* answers the unknown contact by its rule. Without its dug-in point the guard is 4 against 7, worse than one and a half to one, so the ruler shadows. The shadow is the court ship, so the Vesper Guard of 3 is left at Vesper Works and counts 4 dug in. Against 7 it refuses, and the guard rule takes it inside the walls or to Vesper Cut. The raider besieges, and the ruler buys it off for 20 at once, or at 07:00 if it is asleep by then. No strength is lost.
+- *A ruler asleep while it flies* has sent no shadow, and doctrine stands Vesper Works to. The guard and the court ship count 5 dug in and accept 7. The raider's true strength is 6. Each side loses half the other's strength, 3 and 2, and the die, a 6, adds a fourth point to the weaker side. The guard and the court ship are destroyed, the raider of 4 holds the field and besieges, and the ruler buys it off at 07:00. Four points are 80 materials.
+- The guard rule is never read on the sleeping ruler's side, because the guard fights instead of refusing. On the waking side it decides only where the guard spends the night. Without the die's 6 the sleeping ruler loses 3 points, 60 materials, and the night still fails.
+
+**A raider below it, at 01:20 and at 06:45: absence pays, by 39.4 and 39.7.**
+- *A ruler awake while it flies* covers the approach. Without its dug-in point the guard is 4 against 6, which it accepts. A covering guard has come out to meet the enemy and is not dug in (section 13), so it fights 4 against the raider's 5. Each side loses 2, and the die, a 6, costs the guard a third point. The raider of 3 holds the field against 1, the guard falls back to Vesper Cut, and the raider besieges until it is bought off for 20.
+- *A ruler asleep while it flies* has not covered, so the guard and the court ship stay dug in, count 5 against 6, and fight 5 against 5. Each side loses 2, which leaves them level at 3, and the side that was there first holds the field. The raider goes home: 2 points lost, no siege and no payment.
+- The rule the rulers answer by reads the guard without its dug-in point, which is what a cover fights with. Where the guard would have held dug in, a cover throws that point away. Without the die's 6 the covering guard still loses the field, 2 against 3, and the night still fails, by about 20.
+- At 22:15 the four-visit ruler sees the contact at 22:00 and covers as well, so all three lose alike.
+
+**A raider above it holds on every night.** Every guard refuses, every ruler buys the raider off, and no strength is lost. A ruler asleep pays from 07:00 rather than at once, and loses up to 1.5 more in output for the hours between.
+
+### The guard rule (D54)
+
+On no night of the set does the guard rule change what any ruler loses, in strength or in materials, inside the day each night is counted for. The same is true of the nine nights on each of streams 101 to 107. Where the guard refuses, the rule decides where it spends the night and nothing else, as on the first scripted night. Where it fights, the rule is not read.
+
+**Ten days on, it does, through the raider nobody identified.** Run for ten days, the verdicts are the same, and the figures of the six nights after midnight move:
+
+| Arrival | Raider | Inside the walls | Withdraw |
+|---|---|---|---|
+| Wed 01:20 | 5 | 46.9, 81.2, 80.3 | the same |
+| Wed 01:20 | 6 | 107.5, 20.6, 20.6 | the same |
+| Wed 01:20 | 8 | **27.5**, 20.6, 20.6 | **22.7**, 20.6, 20.6 |
+| Wed 06:45 | 5 | 47.2, 47.2, 80.6 | the same |
+| Wed 06:45 | 6 | 107.5, 107.5, 20.6 | the same |
+| Wed 06:45 | 8 | **27.5, 27.5**, 20.6 | **22.4, 21.8**, 20.6 |
+
+The nights at 22:15 move by 0.3 at most.
+- A raider that no ruler shadowed is never identified. It goes home, and its drive cuts at Ashfall, out of every sensor's view. Vesper's track carries it on along its last line, on rails (MvpPlan 3.5), and from Wednesday afternoon that line counts as inbound to Vesper Cut.
+- Nothing makes Vesper's governor look again until the weekly convoy loads at Vesper Works on the next Tuesday at 07:00. The governor then raises unknown contact inbound at Vesper Cut, and doctrine stands it to. Run without the convoys, the situation never opens.
+- When the guard was taken inside the walls, nothing at Vesper Cut can shadow, so Vesper Cut stands to until the run ends: 5.7 to 6.3 materials over nearly four days, and more the longer the run.
+- Under withdraw, the guard that refused on the raider of 8 has been at Vesper Cut since the night. The ruler's shadow is carried out, it identifies the raider within hours, and the stand-to ends. That costs 0.6 to 1.2.
+- On the nights the guard fought, it is either destroyed or still at Vesper Works, under either rule, so the two rules move alike.
+
+So the set has three nights and rulers where the guard rule changes what a ruler who answers loses: the four-visit ruler at 01:20, and the two sleeping rulers at 06:45, against a raider of 8. In each case the difference is 4.8 to 5.7 materials and arises a week later, from where the guard happened to be, not from what became of it on the night. No verdict changes. D54 stays provisional.
+
+**With nobody looking.** On the first scripted night, the raider of 8 at 22:15, doctrine alone holds Vesper Works and lets the clock run out on Friday at 22:15. Inside the walls that loses **251.4** materials over ten days: the sack's plunder, 7 days of Vesper Works' output, and the guard and the court ship, 4 points, lost with the settlement. Under withdraw it loses **171.4**, because the guard and the court ship had left whole. So the guard rule decides much on that night only for a ruler who does not answer within the 72 hours. Every ruler of the set answers within nine.
+
+### How far it holds
+
+Over streams 101 to 107, the same nine nights under both guard rules fail as follows. The stream sets the point the sensors add or take, and the dice.
+
+| Stream | Counted (5, 6, 8) | Nights that fail G1 |
 |---|---|---|
-| As above (the test) | 21.2, 20.6, 20.6 | 21.2, 20.6, 20.6 |
-| Streams 101 to 107 | the same | the same |
-| The rulers only buy off, and leave the inbound contact to doctrine | 27.8, 26.9, 26.9 | 27.8, 26.9, 26.9 |
-| The drives are lit just after 22:00, and the raider arrives at 01:20 | 27.5, 20.6, 20.6 | 22.7, 20.6, 20.6 |
-| A raider of 6, arriving at 22:15 | 21.2, 20.6, 20.6 | 21.2, 20.6, 20.6 |
-| A raider of 6, lit after 22:00, arriving at 01:20 | **107.5**, 20.6, 20.6 | **107.5**, 20.6, 20.6 |
+| 100 | 6, 7, 9 | 01:20 and 06:45 at 5 and at 6 |
+| 101 | 4, 5, 7 | 01:20 and 06:45 at 5 and at 8 |
+| 102 | 6, 7, 9 | 01:20 and 06:45 at 6 |
+| 103 | 5, 6, 8 | none |
+| 104 | 6, 7, 9 | 01:20 and 06:45 at 6 |
+| 105 | 6, 7, 9 | 01:20 and 06:45 at 5 and at 6 |
+| 106 | 5, 6, 8 | 01:20 and 06:45 at 5 |
+| 107 | 5, 6, 8 | none |
 
-The last row is the one where presence pays, by 86.9 materials under both rules. The sensors count a raider of 6 at 7, and the guard and the court ship count 5 dug in: that is within one and a half to one, so they fight, by doctrine, and lose 4 points. The guard did not refuse, so neither guard rule was read. The rulers who were awake had shadowed: with one point away the guard counts 4 against 7 and refuses. The four-visit ruler was asleep, and the fight happened at 01:20. Presence paid here through what a shadow does to the guard's count, which the guard rule does not reach. At 22:15 the four-visit ruler saw the same raider at 22:00 and shadowed in time.
+- Every failure is one of the two mechanisms above, and none falls at 22:15.
+- **A raider counted 7** fails at 01:20 and at 06:45 on every stream where it occurs, a raider of 8 on stream 101 included. Its sleeping rulers lose 3 or 4 points, and its waking rulers none.
+- **A raider the rulers cover against** fails at 01:20 and at 06:45 unless the die favours the covering guard. A covering guard of 4 against a raider of 5 holds the field only on a 1, which costs the raider a third point. Streams 102, 103, 104 and 107 throw the 1, and the cover then loses only the 2 points the dug-in guard loses.
+- A raider of 6 counted 5 or 6 holds: dug in or covering, the guard loses 3 points and the field alike. A raider counted 8 or 9 holds everywhere.
 
-**How it was measured.** `Tests/GameLogicTests/NightTests.cpp`, `TheThreeRulersLoseAlikeUnderEachGuardRule`, runs the night above for the three rulers under each guard rule, with one night without the raid under each rule as the base: eight desk runs of eleven and a half days, stepped a minute at a time. It logs the six numbers, and holds the shape rather than the figures: under each guard rule, every ruler keeps every point of strength and pays at least the 20 of a buy-off, the three differ by under a tenth of a week of Vesper's output, and the ruler who never leaves loses no more than the one who visits four times a day. The guard rule is set through `Universe::SetGuardRule`, which `ConflictTests` already uses; no new seam was needed. The figures were taken in this repository's cloud container with GCC 13 at -O1, where the test takes about 0.7 seconds, and about 16 seconds at -O0 under AddressSanitizer and UndefinedBehaviorSanitizer, which found nothing. CI's Debug build has run the engine about 13 times slower than GCC at -O1 (ADR-011), so the test should cost CI about 9 seconds; its own time is to be read from CI's log. The variations were run with a copy of the harness outside the repository, at -O2. Two mutations were tried, and each failed the test: answers to buy them off never carried out, and a developed settlement's clock cut to 6 hours.
+### What it does not test
 
-**What this does not test.** D54's morning choices, to sally or to leave, are orders S4.6 adds; here a ruler's only words are the catalogue's answers. A ruler who changes doctrine or accepted odds is not modelled, nor any night on which the raider would arrive at a settlement with a 24-hour clock and a guard: in Arden every guarded settlement is developed or a home.
+D54's morning choices, to sally or to leave, are orders S4.6 adds; here a ruler's only words are the catalogue's answers. A ruler who changes doctrine or accepted odds is not modelled, nor any night on which the raider would arrive at a settlement with a 24-hour clock and a guard: in Arden every guarded settlement is developed or a home. Every night of the set falls after the court ship docked at Vesper Works. Before it did, the guard is 3 alone, and each edge of acceptance moves down a point.
+
+### The test
+
+`Tests/GameLogicTests/NightTests.cpp`, `EachNightOfTheSetKeepsItsMeasuredShape`, runs the nine nights for the three rulers under each guard rule, against one night without the raid for each arrival and rule: 60 desk runs, stepped a minute at a time. It logs every figure of the table, and holds the shape rather than the figures:
+- on every night, the raid is over a day after the raider arrives, with the raider home;
+- each ruler loses the points of strength the table gives;
+- G1's criterion holds on the five nights and fails on the four, under each guard rule;
+- under the two guard rules, every ruler loses the same on every night.
+
+The guard rule is set through `Universe::SetGuardRule`; no new seam was needed. The figures were taken in this repository's cloud container with GCC 13. At -O1 the test takes 0.9 seconds, and at -O0 under AddressSanitizer and UndefinedBehaviorSanitizer 31 seconds, with nothing found. CI's Debug build has run the engine about 13 times slower than GCC at -O1 (ADR-011), so the test should cost CI about 12 seconds; its own time is to be read from CI's log.
+
+Three mutations were tried, and each failed the test:
+- a covering guard keeping its dug-in point;
+- a dug-in point worth nothing;
+- answers to buy them off never carried out.
+
+The ten-day figures, the other strengths and the other streams were taken with a copy of the harness outside the repository, at -O2.
 
 ## The attacker's bill
 
