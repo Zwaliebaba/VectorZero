@@ -298,6 +298,10 @@ public:
   {
     return m_popover == _id;
   }
+  [[nodiscard]] bool AnyPopoverOpen() const noexcept
+  {
+    return m_popover.has_value();
+  }
 
   /// While popover _id is open, draws it beside _anchor on the side with room, with a pointer at
   /// the anchor, and _content inside an area of _contentSize. A tap outside it or Escape closes it;

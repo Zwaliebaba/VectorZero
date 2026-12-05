@@ -137,6 +137,7 @@ The owner decided on 5 December 2026: on the phone the map is a tab of the botto
 One line, the same on every tab:
 
 - **Left: where and when.** "Mon 07:03 · aboard the court ship" in the body size, the time in bold. Tapping it opens a popover: "You are aboard the court ship, bound for Vesper Works, arriving Tue 07:00. News from Vesper takes 2 min to reach you, from Home 17 min, from the Pale 4 h 59 min." The figures are the light from the seat to each governor (`SeatLink`), as the Regions tab shows them.
+  *As built (S4.14, ADR-024):* the seat's brief does not yet say which force it rides with, so the line reads "Mon 07:03 · on the way to Vesper Works, arriving Tue 07:00", or "at Halla" when docked, and the popover "You are on the way to …". Naming the court ship is a follow-up.
 - **Right: "Done for now".** A secondary button (12.1), never the primary. Under it, or beside it from two panes up, the next news (5.8): "Next news 17:00".
 - **Right: "⋯".** A quiet button that opens a menu: *Full screen* / *Window* (ADR-002's toggle, moved here), *Glossary*, *Run the drill again*, *Show hints again*, *Developer* (under `--dev` only), *About this build*.
 
@@ -209,6 +210,8 @@ One sentence, 2.0 em, bold, at the top of the Briefing, under the top bar. Below
 | 8 | Nothing has reached you yet | "**No news yet.**" | "Reports take time to reach you: {region} {light}, …" |
 
 `{N other things}` counts the cards of groups 4 and 5 that the player has not opened, and the clause is left out at zero. `{last visit}` is the start of the last visit, from `VisitTracker`. `{change-by}` and `{decide-by}` are the latest an order can leave the seat and arrive before standing orders act (13.2).
+
+*As built (S4.14, ADR-024):* rule 6's second sentence reads "Lately: {the first Handled for you card's title}." in place of "Since {last visit}: …", until `VisitTracker` gives the seat screens the last visit's start. That is a follow-up.
 
 Examples, from the engine (section 15):
 
@@ -293,6 +296,8 @@ The two clocks of D49, drawn. It is a small space-time diagram: two lanes, one f
 **No label collides** (the owner's decision of 5 December 2026), with another label, a mark or a line of light. Labels are placed by the rule of 12.6, in this order: "Now"; the order's two labels; standing orders act; could arrive; change-by or decide-by; the off-scale arrow's label; the tick times last. Each takes the first free place among a few named rows (above the there-lane, below it, the caption row, above the here-lane, and the tick row), on either side of its mark. Every mark, and the slanted line from standing orders acting there to their being heard here, is placed first as an obstacle. A tick time with no room is dropped; any other label with no room is a defect of the layout, and the bar's test fails on it (12.5). The owner found "could arrive from 11:50" running into "falls Thu 11:50", and "Now 07:03" over the 09:00 tick; under this rule the first goes to another row and the tick is dropped.
 
 On the phone the bar is the full card width and about 26 mm tall, and carries its marks and a few tick times only: every label moves into a key of one line per mark directly under the bar, led by the mark's shape ("⛨ standing orders 09:50", "▲ could arrive from 11:50", "▬ change by 09:48", "◆ arrives 07:05 · ● result 07:07", "▶ falls Thu 11:50", "◆ your order arrives 07:05 there · ● result 07:07 here"). From two panes up it is about 30 mm tall and the labels sit beside their marks, placed by the rule of 12.6.
+
+*As built (S4.14, ADR-024):* a full bar too narrow for every label beside its mark takes the phone's keyed form, so no label is ever dropped; on the two runs the tests lay out, labels fit beside their marks from about 122 mm of bar.
 
 Worked example, the Vesper Works row of the owner's moment: now 07:03; order arrives there 07:05; result heard here 07:07; standing orders act there at 09:50, heard 09:51; could arrive from 11:50; change by 09:48; can fall from Thu 11:50, off scale. At 2 min of light the legs are close to vertical, which is the point: Vesper is near, and the bar shows it.
 
@@ -387,6 +392,7 @@ No row estimates who would win a fight or what would be lost: the rules decide a
 ### 5.12 Briefing, per size class
 
 - **Phone.** One column: top bar, headline, then the cards. A decision card opened fills the screen under "‹ Briefing"; the primary button is pinned to the bottom above the tab bar, so it is always under the thumb. [briefing-decision-phone.png](Mockups/Redesign/briefing-decision-phone.png), [briefing-quiet-phone.png](Mockups/Redesign/briefing-quiet-phone.png).
+- *As built (S4.14, ADR-024), every size class:* the list, an opened card and "Compare outcomes" turn a whole block at a time (a sentence, the answers, the bar), by a swipe, the wheel, or "More ▾" and "▴ Back up", because the kit cannot clip a block cut by the edge. There is no smooth scrolling.
 - **Tablet.** The headline spans both panes. Left pane: the card list. Right pane: the opened card, with the primary button at its foot. With nothing opened, the right pane shows the first card of the highest group opened. [briefing-decision-tablet.png](Mockups/Redesign/briefing-decision-tablet.png), [briefing-quiet-tablet.png](Mockups/Redesign/briefing-quiet-tablet.png).
 - **Desktop.** Headline over the first two panes. Left: the list. Middle: the opened card. Right: the map, showing the opened card's contact and places (8.1). [briefing-decision-desktop.png](Mockups/Redesign/briefing-decision-desktop.png), [briefing-quiet-desktop.png](Mockups/Redesign/briefing-quiet-desktop.png).
 
@@ -547,6 +553,8 @@ Kept as S4.6 and ADR-016 built it, restyled to the kit additions; its content is
 
 Every term in the table of 2.1 that appears on screen is drawn with a dotted underline and a small "?" after it the first three times in a visit, and with the dotted underline only after that. A tap on the term opens a popover (12.3) with:
 
+*As built (S4.14, ADR-024):* the kit draws a run of text in one style, so the explainer is a quiet "?" beside a term where it stands as a heading (the Briefing's groups), not a dotted underline inside a sentence.
+
 - the in-game name in bold;
 - the one-line explainer of 2.1;
 - one line, in muted text: "In the design: {design term}";
@@ -661,7 +669,7 @@ Each against the immediate-mode kit of `NeuronClient::Ui` (MvpPlan 3.10, S2.4), 
 
 ### 12.5 The delay bar
 
-Not a kit widget: it draws game concepts. `GameApp::DelayBar` draws it from a small model (13.5) with the kit's primitives: two lanes, slanted lines, shapes and text, and a target on each mark that opens a popover.
+Not a kit widget: it draws game concepts. `GameApp::DelayBarView` draws it (built as `DelayBarLayout` and `DelayBarView`, since `CommonLogic` already has a `DelayBar.h`; ADR-024) from a small model (13.5) with the kit's primitives: two lanes, slanted lines, shapes and text, and a target on each mark that opens a popover.
 **Cost:** moderate. The layout of labels on a 60 mm phone bar needs the collision rule of 12.6 in one dimension. It is a pure function from the model and a width to marks and label rectangles, so it is tested without a window, as `MapLabels` is.
 
 ### 12.6 Label collision avoidance
