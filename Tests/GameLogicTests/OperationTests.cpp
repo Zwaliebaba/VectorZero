@@ -377,8 +377,8 @@ public:
 
   // Found: Vesper's governor pays 40 materials, a founding ship flies from Vesper Works, and two
   // days after it arrives Ashfall is an outpost of Vesper that adds 2 propellant a day. Vesper holds
-  // exactly 40 materials at the start, and an empty store stops what its region makes, so both runs
-  // are given 10 more first.
+  // 40 materials at the start with a reserve of 20, and a founding is paid only from what is above
+  // the reserve, so both runs are given 20 more first: the least that pays.
   TEST_METHOD(AFoundingBuildsAnOutpost)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
@@ -386,7 +386,7 @@ public:
     GameLogic::Universe& universe = desk.universe;
     for (GameLogic::Universe* run : {&universe, &control.universe})
     {
-      Assert::IsTrue(run->ScheduleDelivery(desk.vesperMaterials, run->Now(), 100));
+      Assert::IsTrue(run->ScheduleDelivery(desk.vesperMaterials, run->Now(), 200));
       static_cast<void>(run->AdvanceTo(run->Now()));
     }
     const SeatId seat = SeatAt(universe, VESPER_WORKS);
@@ -415,6 +415,49 @@ public:
     Assert::AreEqual(CommonLogic::FOUNDED_OUTPOST_PROPELLANT_PER_DAY * 10,
                      universe.PoolRatePerDayTenths(desk.vesperPropellant) - rateBefore);
     Assert::AreEqual(sent.preview.materialsTenths, ChargedFrom(universe, control.universe, desk.vesperMaterials));
+  }
+
+  // Payments keep the reserve (the owner's answer of 5 December 2026). On day one Vesper holds 40
+  // materials with a reserve of 20, and makes none, so a founding lapses as it lands and nothing is
+  // paid. Home's spare freighter brings 30 materials to Vesper Works; once they land, the founding is
+  // paid, down to 30, and Ashfall is built.
+  TEST_METHOD(AFoundingAtVesperWaitsForMaterialsFromHome)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const SeatId seat = SeatAt(universe, VESPER_WORKS);
+    const std::int64_t vesper = universe.PoolAmountTenths(desk.vesperMaterials);
+    Assert::AreEqual(std::int64_t{400}, vesper);
+    Assert::AreEqual(std::int64_t{200}, universe.PoolReserveTenths(desk.vesperMaterials));
+
+    OrderRequest request = OperationTo(desk.vesper, Aim::Found, ASHFALL);
+    request.operation.thrustMilliG = 300;
+    const Sent refused = Send(universe, seat, request);
+    static_cast<void>(universe.AdvanceTo(LastDue(refused.preview) + SimDuration::Hours(1)));
+    Assert::IsTrue(RecordOf(universe, seat, refused.order).lapsed);
+    Assert::IsFalse(universe.Truth().SettlementAtBody(ASHFALL).has_value());
+    Assert::AreEqual(vesper, universe.PoolAmountTenths(desk.vesperMaterials));
+
+    OrderRequest freighter{OrderKind::SendFreighter, desk.home};
+    freighter.pool = desk.homeMaterials;
+    freighter.site = VESPER_WORKS;
+    const std::size_t convoys = universe.Convoys().size();
+    Assert::IsTrue(universe.Submit(seat, freighter).has_value());
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Hours(1)));
+    Assert::AreEqual(convoys + 1, universe.Convoys().size());
+    const GameLogic::Convoy load = universe.Convoys().back();
+    Assert::IsTrue(load.toPool == desk.vesperMaterials);
+    Assert::AreEqual(CommonLogic::CONVOY_LOAD_UNITS * 10, load.cargoTenths);
+    static_cast<void>(universe.AdvanceTo(load.arrival));
+    const std::int64_t shippedIn = vesper + CommonLogic::CONVOY_LOAD_UNITS * 10;
+    Assert::AreEqual(shippedIn, universe.PoolAmountTenths(desk.vesperMaterials));
+
+    const Sent paid = Send(universe, seat, request);
+    static_cast<void>(universe.AdvanceTo(LastDue(paid.preview) + SimDuration::Hours(1)));
+    EveryMarkHeardWhenDue(RecordOf(universe, seat, paid.order));
+    Assert::IsFalse(RecordOf(universe, seat, paid.order).lapsed);
+    Assert::IsTrue(universe.Truth().SettlementAtBody(ASHFALL).has_value());
+    Assert::AreEqual(shippedIn - CommonLogic::FOUND_COST_MATERIALS * 10, universe.PoolAmountTenths(desk.vesperMaterials));
   }
 
   // Escort: the escort waits at Halla for a convoy to Tuve, leaves with it on its profile, and

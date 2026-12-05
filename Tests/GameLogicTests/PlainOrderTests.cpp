@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <stdexcept>
 #include <vector>
@@ -136,6 +137,44 @@ public:
     Assert::AreEqual(std::size_t{1}, built.size());
     Assert::AreEqual(CommonLogic::BUILD_STRENGTH_POINTS, universe.Truth().ForceAt(built.front()).strengthPoints);
     Assert::IsTrue(universe.View(seat).FindForce(built.front()) != nullptr);
+    Assert::AreEqual(CommonLogic::BUILD_STRENGTH_COST_MATERIALS * TENTHS,
+                     control.universe.PoolAmountTenths(desk.homeMaterials) - universe.PoolAmountTenths(desk.homeMaterials));
+  }
+
+  // A build is paid only from what the store holds above its reserve (the owner's answer of
+  // 5 December 2026). Home's reserve of materials is 70: at 89 a point of strength lapses and nothing
+  // is paid, and at 90 it is paid down to the reserve and built.
+  TEST_METHOD(ABuildIsNotPaidFromTheReserve)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::RulersDesk control = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    const std::int64_t reserve = universe.PoolReserveTenths(desk.homeMaterials);
+    Assert::AreEqual(std::int64_t{700}, reserve);
+    const std::int64_t oneShort = reserve + CommonLogic::BUILD_STRENGTH_COST_MATERIALS * TENTHS - TENTHS;
+    for (GameLogic::Universe* run : {&universe, &control.universe})
+    {
+      Assert::IsTrue(run->ScheduleDelivery(desk.homeMaterials, run->Now(), oneShort - run->PoolAmountTenths(desk.homeMaterials)));
+      static_cast<void>(run->AdvanceTo(run->Now()));
+    }
+    const SeatId seat = SeatAt(universe, HALLA);
+
+    const Sent refused = Send(universe, seat, Build(OrderKind::BuildStrength, desk.home, TUVE));
+    static_cast<void>(universe.AdvanceTo(refused.drafted.acknowledged));
+    Assert::IsTrue(RecordOf(universe, seat, refused.order).lapsed);
+    static_cast<void>(control.universe.AdvanceTo(universe.Now()));
+    Assert::AreEqual(control.universe.PoolAmountTenths(desk.homeMaterials), universe.PoolAmountTenths(desk.homeMaterials));
+
+    for (GameLogic::Universe* run : {&universe, &control.universe})
+    {
+      Assert::IsTrue(run->ScheduleDelivery(desk.homeMaterials, run->Now(), TENTHS));
+      static_cast<void>(run->AdvanceTo(run->Now()));
+    }
+    const Sent paid = Send(universe, seat, Build(OrderKind::BuildStrength, desk.home, TUVE));
+    static_cast<void>(universe.AdvanceTo(paid.drafted.resultKnown));
+    static_cast<void>(control.universe.AdvanceTo(paid.drafted.resultKnown));
+    Assert::IsFalse(RecordOf(universe, seat, paid.order).lapsed);
+    Assert::AreEqual(std::size_t{1}, universe.Truth().ForcesAt(TUVE, PLAYER_EMPIRE, universe.Now()).size());
     Assert::AreEqual(CommonLogic::BUILD_STRENGTH_COST_MATERIALS * TENTHS,
                      control.universe.PoolAmountTenths(desk.homeMaterials) - universe.PoolAmountTenths(desk.homeMaterials));
   }
