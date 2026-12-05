@@ -12,6 +12,8 @@ The readings below were confirmed by the owner on 5 December 2026: they are deci
 7. contacts named by their id, and a body's light-time from the seat;
 8. the redraw interval.
 
+**Amended on 5 December 2026 (D58, the owner's decision):** on a phone, one column, the map is a tab of the bottom tab bar (Interface.md 3.1), not a screen in sequence reached by a button. With two panes it stays as below; with three it stays the third pane.
+
 Where the map stands is MvpPlan 3.10's: beside the desk and the entry, and on a screen narrower than about 180 mm, after them in sequence. It has no tab of its own. As built:
 - With three panes, the map is the third pane, beside the desk and its entry.
 - With two panes, the desk and its entry stay side by side, and the map follows them in sequence, as it does on one column. The owner confirmed this on 5 December 2026.
