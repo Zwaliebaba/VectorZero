@@ -50,6 +50,8 @@ struct TimelineItem
   std::optional<SimTime> noWordSince; // an overdue report: the last word of its order
   bool contact = false;               // an arrival: of a contact, not of an own force
   std::optional<PlaceId> region;      // act-by, decide by and change by: the region of the situation
+  std::optional<BodyId>
+    place; // where it happens: an arrival's destination, a build's site or an operation's target, a situation's settlement
   std::uint64_t subject = 0;
   std::vector<TimelineMark> marks; // an order in flight: lands, acknowledged, done
 };
