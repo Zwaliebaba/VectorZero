@@ -53,6 +53,9 @@
     <ClCompile Include="FarpointTests.cpp">
       <Filter>Desk</Filter>
     </ClCompile>
+    <ClCompile Include="HostedRunTests.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="OperationTests.cpp">
       <Filter>Operations</Filter>
     </ClCompile>

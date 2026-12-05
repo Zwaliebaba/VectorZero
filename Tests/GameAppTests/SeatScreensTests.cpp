@@ -1,0 +1,743 @@
+#include "pch.h"
+
+#include "Arden.h"
+#include "Catalogue.h"
+#include "DevControls.h"
+#include "DevScreen.h"
+#include "DrawList.h"
+#include "ExpectedScreen.h"
+#include "Ids.h"
+#include "Message.h"
+#include "OperationPlan.h"
+#include "Order.h"
+#include "PlaceView.h"
+#include "Pool.h"
+#include "Report.h"
+#include "ResponseBudget.h"
+#include "RunLog.h"
+#include "RunMarks.h"
+#include "SeatBrief.h"
+#include "SeatFeed.h"
+#include "SeatReading.h"
+#include "SeatScreens.h"
+#include "SeatText.h"
+#include "Sensing.h"
+#include "SimTime.h"
+#include "Situation.h"
+#include "StarSystem.h"
+#include "Tuning.h"
+#include "Ui.h"
+#include "Units.h"
+#include "Vec2.h"
+#include "VisitTracker.h"
+#include "VisitsFile.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <ios>
+#include <iterator>
+#include <optional>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+using CommonLogic::BodyId;
+using CommonLogic::PlaceId;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+using NeuronClient::InputEvent;
+
+namespace GameAppTests
+{
+
+namespace
+{
+
+constexpr PlaceId HOME{0};
+constexpr PlaceId VESPER{1};
+constexpr PlaceId PALE{2};
+constexpr CommonLogic::ForceId RAIDERS{9};
+constexpr CommonLogic::ForceId HOME_SQUADRON{0};
+constexpr PlaceId HOME_SQUADRON_COMMAND{3};
+
+/// Tuesday at _hours:_minutes, in the run that starts on Monday at 07:00.
+[[nodiscard]] SimTime Tuesday(std::int64_t _hours, std::int64_t _minutes)
+{
+  return SimTime::Start() + SimDuration::Hours(_hours + 17) + SimDuration::Minutes(_minutes);
+}
+
+/// Stands in for DirectWrite: every character is half an em wide and a line is 1.2 em tall.
+[[nodiscard]] NeuronClient::Size FakeMeasure(std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidth)
+{
+  const float width = static_cast<float>(_text.size()) * _style.emPixels * 0.5f;
+  const float lines = std::max(1.0f, std::ceil(width / std::max(1.0f, _maxWidth)));
+  return {std::min(width, _maxWidth), lines * _style.emPixels * 1.2f};
+}
+
+[[nodiscard]] BodyId Body(const CommonLogic::StarSystem& _system, std::string_view _name)
+{
+  const std::optional<BodyId> body = _system.FindBody(_name);
+  if (!body.has_value())
+  {
+    throw std::logic_error("Arden has no such body.");
+  }
+  return *body;
+}
+
+[[nodiscard]] InputEvent Key(NeuronClient::Key _key, std::uint8_t _number = 0)
+{
+  InputEvent event;
+  event.kind = NeuronClient::InputKind::KeyDown;
+  event.key = _key;
+  event.number = _number;
+  return event;
+}
+
+/// The seat at Halla on the morning of the Farpoint example (MvpPlan 3.5), Tuesday 07:05. At 02:00
+/// Farpoint saw contacts at 20,000 km with their drives off, and the Pale's governor stood to at
+/// once; both were heard at 07:00. Home's store of propellant is running low, with two days to act.
+/// Orders are drafted and sent as the seat would send them, and recorded in its view.
+class SeatBench
+{
+public:
+  SeatBench()
+    : m_arden(CommonLogic::MakeArden()),
+      m_halla(Body(m_arden, "Halla")),
+      m_paleHarbor(Body(m_arden, "Pale Harbor")),
+      m_farpoint(Body(m_arden, "Farpoint")),
+      m_now(Tuesday(7, 5))
+  {
+    namespace Cl = CommonLogic;
+    constexpr double KILOMETER = Cl::METERS_PER_KILOMETER;
+    m_view.SetCover(
+      {Cl::SensorCover{m_paleHarbor,
+                       {Cl::PALE_HARBOR_HARD_BURN_REACH_AU * Cl::METERS_PER_AU, Cl::PALE_HARBOR_LOW_BURN_REACH_AU * Cl::METERS_PER_AU,
+                        Cl::PALE_HARBOR_COASTING_REACH_KILOMETERS * KILOMETER}},
+       Cl::SensorCover{m_farpoint, {0.0, 0.0, Cl::FARPOINT_COASTING_REACH_KILOMETERS * KILOMETER}}});
+
+    const SimTime seen = Tuesday(2, 0);
+    const Cl::Vec2 farpoint = m_arden.BodyPositionAt(m_farpoint, seen.InSeconds());
+    const Cl::Vec2 line = farpoint - m_arden.BodyPositionAt(m_paleHarbor, seen.InSeconds());
+    const Cl::Vec2 inward = line * (1.0 / line.Length());
+    Cl::TrackReport track;
+    track.contact = RAIDERS;
+    track.sensor = Cl::SensorId{3};
+    track.inView = true;
+    track.lightLeft = seen;
+    track.positionMeters = farpoint - inward * (Cl::FARPOINT_COASTING_REACH_KILOMETERS * KILOMETER);
+    track.velocityMetersPerSecond = inward * 11'800.0;
+    m_view.Receive(track, Tuesday(7, 0));
+
+    Cl::Situation inbound;
+    inbound.about = {Cl::SituationKind::UnknownContactInbound, m_farpoint.index};
+    inbound.contact = RAIDERS;
+    inbound.observation = Cl::Observation{seen, track.positionMeters, Cl::Brightness::Coasting, false};
+    inbound.opened = seen + SimDuration::Seconds(1);
+    inbound.actBy = inbound.opened; // closer than two hours: at once (3.11)
+    inbound.applied = Cl::Response::StandTo;
+    Cl::Message raised;
+    raised.payload = Cl::SituationReport{PALE, inbound};
+    m_view.Receive(raised, Tuesday(7, 0));
+
+    Cl::Situation supply;
+    supply.about = {Cl::SituationKind::SupplyLow, 1};
+    supply.opened = m_now - SimDuration::Hours(1);
+    supply.actBy = m_now + SimDuration::Days(2);
+    Cl::Message low;
+    low.payload = Cl::SituationReport{HOME, supply};
+    m_view.Receive(low, m_now - SimDuration::Hours(1));
+
+    Cl::ForceReport squadron;
+    squadron.force = HOME_SQUADRON;
+    squadron.strengthPoints = 6;
+    squadron.body = m_halla;
+    m_view.Receive(squadron, m_now - SimDuration::Hours(1), m_now - SimDuration::Hours(1));
+
+    const auto region = [&](PlaceId _region, const char* _name, BodyId _governor, std::vector<Cl::BriefSettlement> _settlements)
+    {
+      Cl::BriefRegion made;
+      made.region = _region;
+      made.name = _name;
+      made.governor = _governor;
+      made.settlements = std::move(_settlements);
+      made.pools = {{static_cast<std::uint32_t>(_region.index * 2), Cl::Resource::Materials},
+                    {static_cast<std::uint32_t>(_region.index * 2 + 1), Cl::Resource::Propellant}};
+      return made;
+    };
+    m_brief.regions = {
+      region(HOME, "Home", m_halla, {{m_halla, Cl::SettlementKind::Home}}),
+      region(VESPER, "Vesper", Body(m_arden, "Vesper Works"), {{Body(m_arden, "Vesper Works"), Cl::SettlementKind::Developed}}),
+      region(PALE, "the Pale", m_paleHarbor, {{m_paleHarbor, Cl::SettlementKind::Developed}, {m_farpoint, Cl::SettlementKind::Outpost}})};
+    m_brief.forces = {{HOME_SQUADRON, HOME_SQUADRON_COMMAND, "the Home Squadron"}};
+  }
+
+  [[nodiscard]] GameApp::SeatFeed Feed() const
+  {
+    GameApp::SeatFeed feed;
+    feed.view = &m_view;
+    feed.brief = &m_brief;
+    feed.system = &m_arden;
+    feed.now = m_now;
+    feed.location = {m_halla, std::nullopt};
+    return feed;
+  }
+
+  [[nodiscard]] GameApp::SeatOrders Orders()
+  {
+    GameApp::SeatOrders orders;
+    orders.draft = [this](const CommonLogic::OrderRequest& _request) { return Moments(_request); };
+    orders.preview = [this](const CommonLogic::OrderRequest& _request) { return Preview(_request); };
+    orders.submit = [this](const CommonLogic::OrderRequest& _request) { return Submit(_request); };
+    return orders;
+  }
+
+  [[nodiscard]] std::span<const CommonLogic::OrderRequest> Sent() const noexcept
+  {
+    return m_sent;
+  }
+  CommonLogic::PlaceView& View() noexcept
+  {
+    return m_view;
+  }
+  [[nodiscard]] SimTime Now() const noexcept
+  {
+    return m_now;
+  }
+  void SetNow(SimTime _now) noexcept
+  {
+    m_now = _now;
+  }
+  [[nodiscard]] const CommonLogic::SeatBrief& Brief() const noexcept
+  {
+    return m_brief;
+  }
+
+private:
+  /// For a governor, as the light runs from Halla; for a commander, docked at Halla, at once.
+  [[nodiscard]] std::optional<CommonLogic::OrderMoments> Moments(const CommonLogic::OrderRequest& _request) const
+  {
+    const CommonLogic::BriefRegion* region = GameApp::FindRegion(m_brief, _request.recipient);
+    const BodyId governor = region != nullptr ? region->governor : m_halla;
+    const CommonLogic::SeatLink link{{m_halla, std::nullopt}, governor, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS};
+    return link.Answer(m_arden, m_now);
+  }
+
+  [[nodiscard]] std::optional<CommonLogic::OperationPreview> Preview(const CommonLogic::OrderRequest& _request) const
+  {
+    if (_request.kind != CommonLogic::OrderKind::Operation)
+    {
+      return std::nullopt;
+    }
+    const SimDuration flight = SimDuration::Hours(CommonLogic::MILLI_G_PER_G / _request.operation.thrustMilliG * 3);
+    CommonLogic::OperationPreview preview;
+    preview.expected = {{CommonLogic::OperationMoment::Leaves, m_now, m_now, std::nullopt, false},
+                        {CommonLogic::OperationMoment::Arrives, m_now + flight, m_now + flight, std::nullopt, false},
+                        {CommonLogic::OperationMoment::Acts, m_now + flight, m_now + flight, std::nullopt, false}};
+    preview.propellantTenths = 120;
+    return preview;
+  }
+
+  std::optional<std::uint64_t> Submit(const CommonLogic::OrderRequest& _request)
+  {
+    const std::optional<CommonLogic::OrderMoments> moments = Moments(_request);
+    if (!moments.has_value())
+    {
+      return std::nullopt;
+    }
+    CommonLogic::Order order;
+    order.id = m_sent.size() + 1;
+    order.kind = _request.kind;
+    order.recipient = _request.recipient;
+    order.sent = m_now;
+    order.response = _request.response;
+    order.odds = _request.odds;
+    order.premise = _request.premise;
+    order.operation = _request.operation;
+    std::vector<CommonLogic::Expectation> expected;
+    if (_request.kind == CommonLogic::OrderKind::Operation)
+    {
+      const std::optional<CommonLogic::OperationPreview> preview = Preview(_request);
+      if (preview.has_value())
+      {
+        expected = preview->expected;
+      }
+    }
+    m_view.Record(order, *moments, std::move(expected));
+    m_sent.push_back(_request);
+    return order.id;
+  }
+
+  CommonLogic::StarSystem m_arden;
+  BodyId m_halla;
+  BodyId m_paleHarbor;
+  BodyId m_farpoint;
+  SimTime m_now;
+  CommonLogic::PlaceView m_view;
+  CommonLogic::SeatBrief m_brief;
+  std::vector<CommonLogic::OrderRequest> m_sent;
+};
+
+/// A phone held upright, a 13-inch tablet and a desktop monitor, at ten pixels to the millimetre.
+constexpr NeuronClient::Size PHONE = {700.0f, 1'500.0f};
+constexpr NeuronClient::Size TABLET = {2'750.0f, 1'830.0f};
+constexpr NeuronClient::Size DESKTOP = {5'200.0f, 2'900.0f};
+
+/// Frames of the seat screens, as the client draws them, and what each drew.
+class Harness
+{
+public:
+  explicit Harness(NeuronClient::Size _viewport, bool _developer = false)
+    : m_ui(FakeMeasure),
+      m_viewport(_viewport),
+      m_developer(_developer)
+  {
+  }
+
+  GameApp::SeatScreensResult Frame(const GameApp::SeatFeed& _feed, const GameApp::SeatOrders& _orders, std::vector<InputEvent> _input = {})
+  {
+    m_draw.Clear();
+    m_ui.Begin({m_viewport, {10.0, true}, _input}, m_draw);
+    const GameApp::SeatScreensResult result = m_screens.Show(m_ui, _feed, _orders, m_developer, true);
+    m_ui.End();
+    return result;
+  }
+
+  /// A tap on what was drawn with exactly _text in the last frame, as a finger or a mouse gives one.
+  [[nodiscard]] InputEvent Tap(std::wstring_view _text) const
+  {
+    return TapWhere([_text](const std::wstring& _drawn) { return _drawn == _text; });
+  }
+
+  /// A tap on what was drawn starting with _text: a line of a list.
+  [[nodiscard]] InputEvent TapLine(std::wstring_view _text) const
+  {
+    return TapWhere([_text](const std::wstring& _drawn) { return _drawn.starts_with(_text); });
+  }
+
+  /// Whether some text drawn in the last frame holds _text.
+  [[nodiscard]] bool Shows(std::wstring_view _text) const
+  {
+    return std::ranges::any_of(m_draw.Texts(),
+                               [_text](const NeuronClient::TextItem& _item) { return _item.text.find(_text) != std::wstring::npos; });
+  }
+
+  [[nodiscard]] const GameApp::SeatScreens& Screens() const noexcept
+  {
+    return m_screens;
+  }
+  [[nodiscard]] NeuronClient::SizeClass Class() const
+  {
+    return m_ui.Class();
+  }
+
+private:
+  template <typename Fn> [[nodiscard]] InputEvent TapWhere(Fn _matches) const
+  {
+    for (const NeuronClient::TextItem& item : m_draw.Texts())
+    {
+      if (_matches(item.text))
+      {
+        InputEvent event;
+        event.kind = NeuronClient::InputKind::Tap;
+        event.position = {(item.bounds.left + item.bounds.right) * 0.5f, (item.bounds.top + item.bounds.bottom) * 0.5f};
+        return event;
+      }
+    }
+    throw std::logic_error("Nothing with that text was drawn.");
+  }
+
+  NeuronClient::Ui m_ui;
+  NeuronClient::DrawList m_draw;
+  GameApp::SeatScreens m_screens;
+  NeuronClient::Size m_viewport;
+  bool m_developer = false;
+};
+
+} // namespace
+
+// MvpPlan S4.8: the four screens of lists, read from the seat's view and brief alone.
+TEST_CLASS(SeatScreensTests)
+{
+public:
+  // "The Farpoint example reads on the tablet as the test says it should" (S4.8): the ledger of
+  // LedgerTests, row for row, on the desk of a 13-inch tablet.
+  TEST_METHOD(TheFarpointExampleReadsOnATablet)
+  {
+    SeatBench bench;
+    Harness harness(TABLET);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Class() == NeuronClient::SizeClass::TwoPanes);
+    Assert::IsTrue(harness.Shows(L"Handled by doctrine · The Pale: 1 report, 1 to read in full"));
+    Assert::IsTrue(harness.Shows(L"Tue 07:05 at the seat"));
+
+    const GameApp::SeatScreensResult opened =
+      harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Handled by doctrine · The Pale")});
+    Assert::AreEqual(std::uint32_t{1}, opened.entriesShown);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+
+    // MvpPlan 3.5's table, row by row: there, here, what, and the mark.
+    for (const std::wstring_view text : {L"The Pale: unknown contact inbound at Farpoint",
+                                         L"02:00",
+                                         L"07:00",
+                                         L"Contacts at 20,000 km, drives off",
+                                         L"known",
+                                         L"Doctrine answered: stand to",
+                                         L"from 02:33",
+                                         L"from 07:33",
+                                         L"They can have arrived",
+                                         L"not yet heard",
+                                         L"from 03:33",
+                                         L"from 08:33",
+                                         L"Doctrine answers the assault",
+                                         L"12:05",
+                                         L"sent 07:05",
+                                         L"An order sent now lands",
+                                         L"still in reach: 14 h 28 min before Farpoint can fall",
+                                         L"17:05",
+                                         L"Earliest its result can be known",
+                                         L"from Wed 02:33",
+                                         L"from Wed 07:33",
+                                         L"Earliest Farpoint can fall, and be heard to have fallen"})
+    {
+      Assert::IsTrue(harness.Shows(text), std::wstring(text).c_str());
+    }
+  }
+
+  // "A doctrine change for the Pale shows 'in force there 12:05, confirmed here 17:05'" (S4.8).
+  TEST_METHOD(ADoctrineChangeForThePaleShowsWhenItIsInForceAndConfirmed)
+  {
+    SeatBench bench;
+    Harness harness(TABLET);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
+    Assert::AreEqual(std::size_t{1}, harness.Screens().Tab());
+    // The ladder of light: Home and Vesper are nearer than the Pale's five hours.
+    Assert::IsTrue(harness.Shows(L"The Pale · 5 h"));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"The Pale · ")}));
+    Assert::IsTrue(harness.Shows(L"Unknown contact inbound: stand to"));
+
+    const GameApp::SeatScreensResult sent = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Shadow")});
+    Assert::AreEqual(std::uint32_t{1}, sent.actionsTaken);
+    Assert::AreEqual(std::size_t{1}, bench.Sent().size());
+    Assert::IsTrue(bench.Sent()[0].kind == CommonLogic::OrderKind::SetStandingAnswer && bench.Sent()[0].recipient == PALE &&
+                   bench.Sent()[0].response == CommonLogic::Response::Shadow);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Shows(L"Unknown contact inbound: shadow — in force there 12:05, confirmed here 17:05"));
+    // Until it is confirmed, the doctrine the seat knows is the one it had.
+    Assert::IsTrue(harness.Shows(L"Unknown contact inbound: stand to"));
+
+    // Confirmed: the change is the region's doctrine, and nothing is in flight.
+    CommonLogic::Message acknowledged;
+    acknowledged.payload = CommonLogic::Acknowledgement{1};
+    bench.View().Receive(acknowledged, Tuesday(17, 5));
+    bench.SetNow(Tuesday(17, 6));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Shows(L"Unknown contact inbound: shadow"));
+    Assert::IsFalse(harness.Shows(L"— in force there"));
+  }
+
+  // "On a test scenario of one raid, the whole loop is played by touch and by mouse, an operation
+  // included" (S4.8): both reach the screens as taps. Read the desk, decide, send an operation, see
+  // it in motion and expected, and end the visit.
+  TEST_METHOD(TheLoopIsPlayedByTapsWithAnOperation)
+  {
+    SeatBench bench;
+    Harness harness(TABLET);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Shows(L"Decide · Home: supply low at store 1 — an order must leave by Thu 07:05"));
+    Assert::IsTrue(harness.Shows(L"Nothing known needs you before Thu 07:05."));
+
+    // Decide: ration, and make it standing.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Decide · Home")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Make standing for this region")}));
+    const GameApp::SeatScreensResult decided = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Ration")});
+    Assert::AreEqual(std::uint32_t{2}, decided.actionsTaken);
+    Assert::IsTrue(bench.Sent()[0].kind == CommonLogic::OrderKind::Answer && bench.Sent()[0].recipient == HOME &&
+                   bench.Sent()[0].response == CommonLogic::Response::Ration);
+    Assert::IsTrue(bench.Sent()[1].kind == CommonLogic::OrderKind::SetStandingAnswer);
+    Assert::IsTrue(harness.Shows(L"Sent: ration lands there 07:05"));
+
+    // An operation: a strike by the Home Squadron, at the second thrust.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"New operation")}));
+    Assert::IsTrue(harness.Screens().Composing());
+    Assert::IsTrue(harness.Shows(L"An operation"));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"›")}));
+    Assert::IsTrue(harness.Shows(L"Strike"));
+    Assert::IsTrue(harness.Shows(L"0.3 g · arrives 16:05 · 12.0 propellant · seen from 0.1 AU"));
+    Assert::IsTrue(harness.Shows(L"Its absence leaves"));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"0.3 g")}));
+    const GameApp::SeatScreensResult composed = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Send")});
+    Assert::AreEqual(std::uint32_t{1}, composed.actionsTaken);
+    const CommonLogic::OrderRequest& operation = bench.Sent().back();
+    Assert::IsTrue(operation.kind == CommonLogic::OrderKind::Operation && operation.recipient == HOME_SQUADRON_COMMAND);
+    Assert::IsTrue(operation.operation.aim == CommonLogic::Aim::Strike);
+    Assert::AreEqual(300, operation.operation.thrustMilliG);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Close")}));
+    Assert::IsFalse(harness.Screens().Composing());
+
+    // It is in motion on the desk, and expected.
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Shows(L"In motion · The Home Squadron: Strike"));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Expected")}));
+    Assert::AreEqual(std::size_t{2}, harness.Screens().Tab());
+    Assert::IsTrue(harness.Shows(L"Today · 16:05 · Word that the Home Squadron arrives"));
+
+    // Later, its report is overdue.
+    bench.SetNow(Tuesday(18, 0));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Desk")}));
+    Assert::IsTrue(harness.Shows(L"· OVERDUE"));
+
+    const GameApp::SeatScreensResult ended = harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"End visit")});
+    Assert::IsTrue(ended.endVisit);
+  }
+
+  // The desktop's keys work the same screens: 1 to 3 choose the tab, Esc closes an entry.
+  TEST_METHOD(TheKeysChooseTheScreens)
+  {
+    SeatBench bench;
+    Harness harness(DESKTOP);
+    for (std::uint8_t number = 1; number <= 3; ++number)
+    {
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, number)}));
+      Assert::AreEqual(static_cast<std::size_t>(number - 1), harness.Screens().Tab());
+    }
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 1)}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Decide · Home")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Shows(L"Answer now"));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Escape)}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsFalse(harness.Shows(L"Answer now"));
+  }
+
+  // On one column the desk and its entry follow one another, with a way back (MvpPlan 3.9).
+  TEST_METHOD(OnAPhoneTheEntryFollowsTheDesk)
+  {
+    SeatBench bench;
+    Harness harness(PHONE);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Class() == NeuronClient::SizeClass::OneColumn);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"Handled by doctrine · The Pale")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Shows(L"← Desk"));
+    Assert::IsTrue(harness.Shows(L"still in reach: 14 h 28 min before Farpoint can fall"));
+    Assert::IsFalse(harness.Shows(L"Decide · Home"));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"← Desk")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Shows(L"Decide · Home"));
+  }
+
+  // The desk has a place for the developer page and for ending a visit, both by touch.
+  TEST_METHOD(TheDeskOffersTheDeveloperPageOnlyUnderDev)
+  {
+    SeatBench bench;
+    Harness plain(TABLET);
+    static_cast<void>(plain.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(plain.Shows(L"End visit"));
+    Assert::IsFalse(plain.Shows(L"Developer"));
+
+    Harness developer(TABLET, true);
+    static_cast<void>(developer.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(developer.Frame(bench.Feed(), bench.Orders(), {developer.Tap(L"Developer")}).openDeveloper);
+  }
+
+  // The expected screen groups what is due by day: today, tomorrow, this week and later.
+  TEST_METHOD(WhatIsExpectedIsGroupedByDay)
+  {
+    SeatBench bench;
+    CommonLogic::Order order;
+    order.id = 1;
+    order.kind = CommonLogic::OrderKind::Operation;
+    order.recipient = HOME_SQUADRON_COMMAND;
+    order.sent = bench.Now();
+    order.operation.target = BodyId{0};
+    const auto mark = [&](CommonLogic::OperationMoment _moment, SimDuration _after)
+    { return CommonLogic::Expectation{_moment, bench.Now() + _after, bench.Now() + _after, std::nullopt, false}; };
+    bench.View().Record(
+      order, {bench.Now(), bench.Now(), bench.Now(), bench.Now(), false},
+      {mark(CommonLogic::OperationMoment::Leaves, SimDuration::Hours(1)), mark(CommonLogic::OperationMoment::Arrives, SimDuration::Days(1)),
+       mark(CommonLogic::OperationMoment::Acts, SimDuration::Days(3)), mark(CommonLogic::OperationMoment::Returns, SimDuration::Days(9))});
+    const std::vector<std::wstring> rows = GameApp::ExpectedScreen::Rows(bench.Feed());
+    Assert::AreEqual(std::size_t{4}, rows.size());
+    Assert::IsTrue(rows[0].starts_with(L"Today · 08:05 · Word that the Home Squadron leaves"));
+    Assert::IsTrue(rows[1].starts_with(L"Tomorrow · Wed 07:05 · "));
+    Assert::IsTrue(rows[2].starts_with(L"This week · Fri 07:05 · "));
+    Assert::IsTrue(rows[3].starts_with(L"Later · "));
+  }
+};
+
+// The doctrine the seat knows: the brief's, with the changes its regions have confirmed.
+TEST_CLASS(SeatReadingTests)
+{
+public:
+  TEST_METHOD(AConfirmedChangeIsTheRegionsAndOneInFlightIsNot)
+  {
+    SeatBench bench;
+    const CommonLogic::BriefRegion& pale = bench.Brief().regions[2];
+    CommonLogic::Order odds;
+    odds.id = 1;
+    odds.kind = CommonLogic::OrderKind::SetAcceptedOdds;
+    odds.recipient = PALE;
+    odds.odds = CommonLogic::AcceptedOdds::Any;
+    CommonLogic::Order standing;
+    standing.id = 2;
+    standing.kind = CommonLogic::OrderKind::SetStandingAnswer;
+    standing.recipient = PALE;
+    standing.response = CommonLogic::Response::EvacuateAndScuttle;
+    bench.View().Record(odds, {Tuesday(12, 5), Tuesday(17, 5), Tuesday(12, 5), Tuesday(17, 5), false});
+    bench.View().Record(standing, {Tuesday(12, 5), Tuesday(17, 5), Tuesday(12, 5), Tuesday(17, 5), false});
+    CommonLogic::Message acknowledged;
+    acknowledged.payload = CommonLogic::Acknowledgement{1};
+    bench.View().Receive(acknowledged, Tuesday(17, 5));
+
+    const GameApp::KnownDoctrine known = GameApp::KnownDoctrineOf(pale, bench.View());
+    Assert::IsTrue(known.odds == CommonLogic::AcceptedOdds::Any);
+    // Not yet confirmed: the region holds, as it began.
+    Assert::IsTrue(known.doctrine.AnswerTo(CommonLogic::SituationKind::SettlementUnderAssault) == CommonLogic::Response::Hold);
+    Assert::AreEqual(std::size_t{1}, known.inFlight.size());
+    Assert::AreEqual(L"Settlement under assault: evacuate and scuttle — in force there 12:05, confirmed here 17:05",
+                     GameApp::ChangeText(known.inFlight[0], bench.Now()).c_str());
+  }
+
+  TEST_METHOD(TimesLeaveOutTheDayOnlyOnTheSameDay)
+  {
+    const SimTime now = Tuesday(7, 5);
+    Assert::AreEqual(L"12:05", GameApp::ClockText(Tuesday(12, 5), now).c_str());
+    Assert::AreEqual(L"Wed 02:33", GameApp::ClockText(Tuesday(26, 33), now).c_str());
+    Assert::AreEqual(L"Mon 20:59", GameApp::ClockText(Tuesday(-4, 59), now).c_str());
+    Assert::AreEqual(L"20,000", GameApp::GroupedText(20'000).c_str());
+    Assert::AreEqual(L"0.3 g", GameApp::ThrustText(300).c_str());
+    Assert::AreEqual(L"1 g", GameApp::ThrustText(1'000).c_str());
+  }
+
+  TEST_METHOD(ReportsThatLandedBetweenVisitsAreCounted)
+  {
+    SeatBench bench;
+    CommonLogic::Order order;
+    order.id = 1;
+    order.kind = CommonLogic::OrderKind::Operation;
+    CommonLogic::Expectation early{CommonLogic::OperationMoment::Leaves, Tuesday(8, 0), Tuesday(8, 0), Tuesday(8, 0), false};
+    CommonLogic::Expectation late{CommonLogic::OperationMoment::Arrives, Tuesday(12, 0), Tuesday(12, 0), Tuesday(12, 0), false};
+    CommonLogic::Expectation unheard{CommonLogic::OperationMoment::Acts, Tuesday(13, 0), Tuesday(13, 0), std::nullopt, false};
+    bench.View().Record(order, {}, {early, late, unheard});
+    Assert::AreEqual(std::uint32_t{1}, GameApp::ReportsLanded(bench.View(), Tuesday(9, 0), Tuesday(12, 0)));
+    Assert::AreEqual(std::uint32_t{2}, GameApp::ReportsLanded(bench.View(), Tuesday(7, 0), Tuesday(14, 0)));
+  }
+};
+
+// The owner's answers of 5 December 2026 (ADR-015): End visit, the reveal, and the visit's row.
+TEST_CLASS(VisitEndAndRevealTests)
+{
+public:
+  TEST_METHOD(EndVisitEndsTheVisitAndAsksAtOnce)
+  {
+    constexpr std::int64_t WALL = 1'800'000'000'000;
+    GameApp::VisitTracker visits;
+    visits.Attend({WALL, SimTime::Start()});
+    visits.EndNow({WALL + 60'000, SimTime::Milliseconds(60'000)});
+    Assert::IsTrue(visits.Asking().has_value());
+    Assert::IsTrue(visits.Asking().value_or(GameApp::Visit{}).endedBy == GameApp::VisitEnd::Chosen);
+    Assert::AreEqual(WALL + 60'000, visits.Asking().value_or(GameApp::Visit{}).end.wallMilliseconds);
+    Assert::IsFalse(visits.InVisit());
+    visits.AnswerWantedThis(GameApp::Answer::Yes);
+    visits.AnswerWantsNext(GameApp::Answer::No);
+    Assert::AreEqual(std::size_t{1}, visits.TakeFinished().size());
+    // With no visit in progress there is nothing to end.
+    visits.EndNow({WALL + 120'000, SimTime::Milliseconds(120'000)});
+    Assert::IsFalse(visits.Asking().has_value());
+  }
+
+  TEST_METHOD(TheRevealStopsTheRunCountingOnlyUnderDev)
+  {
+    GameApp::RunMarks marks;
+    Assert::IsFalse(GameApp::DevControls(false).RevealTruth(marks));
+    Assert::IsTrue(marks.counting);
+    Assert::IsTrue(GameApp::DevControls(true).RevealTruth(marks));
+    Assert::IsFalse(marks.counting);
+  }
+
+  TEST_METHOD(TheDeveloperPageAsksForTheReveal)
+  {
+    GameApp::DevScreen screen;
+    NeuronClient::Ui ui(FakeMeasure);
+    NeuronClient::DrawList draw;
+    ui.Begin({TABLET, {10.0, true}, {}}, draw);
+    static_cast<void>(screen.Show(ui, ui.Bounds(), 1, GameApp::RunMarks{}, SimTime::Start(), L""));
+    ui.End();
+    InputEvent tap;
+    tap.kind = NeuronClient::InputKind::Tap;
+    for (const NeuronClient::TextItem& item : draw.Texts())
+    {
+      if (item.text == L"Write the truth to the run folder")
+      {
+        tap.position = {(item.bounds.left + item.bounds.right) * 0.5f, (item.bounds.top + item.bounds.bottom) * 0.5f};
+      }
+    }
+    const std::vector<InputEvent> input = {tap};
+    draw.Clear();
+    ui.Begin({TABLET, {10.0, true}, input}, draw);
+    const GameApp::DevAction action = screen.Show(ui, ui.Bounds(), 1, GameApp::RunMarks{}, SimTime::Start(), L"");
+    ui.End();
+    Assert::IsTrue(action.revealTruth);
+  }
+
+  TEST_METHOD(AVisitsRowCarriesItsCountsAnswersAndMarks)
+  {
+    GameApp::Visit visit;
+    visit.start = {0, Tuesday(7, 0)};
+    visit.end = {0, Tuesday(7, 30)};
+    visit.wantedThis = GameApp::Answer::Yes;
+    GameApp::RunMarks marks;
+    marks.counting = false;
+    marks.delayScaleHundredths = 500;
+    const CommonLogic::VisitRecord record = GameApp::MakeVisitRecord(visit, marks, {3, 2, 1, true});
+    Assert::AreEqual(Tuesday(7, 30).InMilliseconds(), record.end.InMilliseconds());
+    Assert::AreEqual(std::uint32_t{3}, record.entriesShown);
+    Assert::AreEqual(std::uint32_t{2}, record.actionsTaken);
+    Assert::AreEqual(std::uint32_t{1}, record.expectedReportsLanded);
+    Assert::IsTrue(record.expectedOpenedWithNothingToDecide && !record.timelineOpenedWithNothingToDecide);
+    Assert::IsTrue(record.wantedThisVisit == std::optional<bool>{true} && !record.wantsNextVisit.has_value());
+    Assert::IsFalse(record.counts);
+    Assert::AreEqual(500, record.delayScaleHundredths);
+  }
+
+  // Visits.csv starts with its header and numbers each visit after the rows already there.
+  TEST_METHOD(VisitsAreAddedToVisitsCsvInOrder)
+  {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / L"VectorZeroVisitsTest";
+    std::error_code error;
+    std::filesystem::remove_all(folder, error);
+    Assert::IsTrue(std::filesystem::create_directories(folder, error));
+
+    CommonLogic::VisitRecord first;
+    first.start = Tuesday(7, 0);
+    first.end = Tuesday(7, 30);
+    first.delayScaleHundredths = 100;
+    CommonLogic::VisitRecord second = first;
+    second.start = Tuesday(9, 0);
+    second.end = Tuesday(9, 10);
+    Assert::IsTrue(GameApp::AppendVisit(folder, first));
+    Assert::IsTrue(GameApp::AppendVisit(folder, second));
+
+    std::ifstream file(folder / GameApp::VISITS_FILE_NAME, std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    file.close();
+    CommonLogic::VisitRecord numberedFirst = first;
+    numberedFirst.visit = 1;
+    CommonLogic::VisitRecord numberedSecond = second;
+    numberedSecond.visit = 2;
+    const std::string expected = std::string(CommonLogic::VisitsHeader()) + "\r\n" + CommonLogic::FormatVisit(numberedFirst) + "\r\n" +
+                                 CommonLogic::FormatVisit(numberedSecond) + "\r\n";
+    Assert::AreEqual(expected.c_str(), text.c_str());
+    std::filesystem::remove_all(folder, error);
+  }
+};
+
+} // namespace GameAppTests
