@@ -691,7 +691,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-020 | Tests in parallel shards, and clang-tidy in a job of its own | none: CI, outside the plan |
 | ADR-021 | The tilted map: projection, picking and the cues of depth; amends ADR-017 | S5.4, S5.5 |
 | ADR-022 | The interface kit's overlay layer: popovers and coach marks (D58) | S4.12 |
-| next | The drill's run, kept apart from the real run (D58) | S4.18 |
+| ADR-023 | The drill's run, kept apart from the real run (D58) | S4.18 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

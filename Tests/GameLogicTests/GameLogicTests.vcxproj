@@ -211,6 +211,7 @@
     <ClCompile Include="ConflictTests.cpp" />
     <ClCompile Include="ConvoyTests.cpp" />
     <ClCompile Include="DoctrineTests.cpp" />
+    <ClCompile Include="DrillTests.cpp" />
     <ClCompile Include="EventQueueTests.cpp" />
     <ClCompile Include="FarpointTests.cpp" />
     <ClCompile Include="HostedRunTests.cpp" />
