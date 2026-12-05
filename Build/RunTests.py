@@ -73,6 +73,7 @@ def FindVsTest():
 
 def ListTests(vstest, platform, dll):
   """The fully qualified names of the tests in one suite, in the order vstest discovers them."""
+  started = time.monotonic()
   with tempfile.TemporaryDirectory() as folder:
     target = pathlib.Path(folder) / 'tests.txt'
     run = subprocess.run([vstest, str(dll), f'/Platform:{platform}', '/ListFullyQualifiedTests', f'/ListTestsTargetPath:{target}'],
@@ -82,6 +83,7 @@ def ListTests(vstest, platform, dll):
     names = [line.strip() for line in target.read_text(encoding='utf-8-sig').splitlines() if line.strip()]
   if not names:
     raise RuntimeError(f'{dll.name} lists no tests. An empty suite is not a suite that passed.')
+  print(f'  listed {len(names):4} in {dll.name} in {time.monotonic() - started:.1f}s', flush=True)
   return names
 
 
