@@ -41,6 +41,9 @@
     <ClCompile Include="FramingTests.cpp">
       <Filter>Map</Filter>
     </ClCompile>
+    <ClCompile Include="KitCardScreenTests.cpp">
+      <Filter>Workbench</Filter>
+    </ClCompile>
     <ClCompile Include="LaunchOptionsTests.cpp">
       <Filter>Client</Filter>
     </ClCompile>

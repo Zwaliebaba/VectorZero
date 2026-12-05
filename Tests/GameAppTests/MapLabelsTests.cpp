@@ -132,23 +132,6 @@ public:
     Assert::AreEqual(std::size_t{6}, labels.size());
   }
 
-  TEST_METHOD(ALabelGoesRightThenLeftThenNowhere)
-  {
-    const std::vector<MapLabel> labels = {
-      {"first", 90.0f, 110.0f, 100.0f, {0}},
-      {"second", 140.0f, 160.0f, 100.0f, {1}}, // its right is free
-      {"third", 110.0f, 130.0f, 100.0f, {2}},  // its right is taken by the first: left of its marks
-      {"fourth", 120.0f, 140.0f, 105.0f, {3}}, // taken on both sides
-    };
-    const std::vector<NeuronClient::Size> sizes = {{40.0f, 20.0f}, {40.0f, 20.0f}, {10.0f, 20.0f}, {40.0f, 20.0f}};
-    const std::vector<std::optional<Rect>> placed = GameApp::PlaceLabels(labels, sizes, 5.0f);
-
-    Assert::IsTrue(placed[0] == Rect{115.0f, 90.0f, 155.0f, 110.0f});
-    Assert::IsTrue(placed[1] == Rect{165.0f, 90.0f, 205.0f, 110.0f});
-    Assert::IsTrue(placed[2] == Rect{95.0f, 90.0f, 105.0f, 110.0f});
-    Assert::IsFalse(placed[3].has_value());
-  }
-
   // What the workbench draws for the whole system: no name over another, and the Pale named once.
   TEST_METHOD(TheWholeSystemHasNoNameOverAnother)
   {
@@ -172,7 +155,15 @@ public:
     {
       sizes.push_back(Measure(label.text));
     }
-    const std::vector<std::optional<Rect>> placed = GameApp::PlaceLabels(labels, sizes, MARK_RADIUS_PIXELS);
+    std::vector<Rect> marks;
+    for (const std::optional<Point>& point : points)
+    {
+      if (point.has_value())
+      {
+        marks.push_back(Rect{point->x, point->y, point->x, point->y}.Inflated(MARK_RADIUS_PIXELS));
+      }
+    }
+    const std::vector<std::optional<Rect>> placed = NeuronClient::PlaceLabels(marks, labels, sizes, MARK_RADIUS_PIXELS).rects;
 
     Assert::IsTrue(Texts(labels) == std::vector<std::string>{"Home, Vesper", "The Pale"});
     Assert::IsTrue(std::ranges::all_of(placed, [](const std::optional<Rect>& _rect) { return _rect.has_value(); }));
@@ -185,40 +176,6 @@ public:
         Assert::IsFalse(first.has_value() && second.has_value() && Overlap(*first, *second));
       }
     }
-  }
-
-  // MvpPlan S5.4 (ADR-021): a label takes neither a side that would cover a drawn mark, the sun's
-  // among them, nor one that would run past the edge of the map; refused on both, it is not drawn.
-  TEST_METHOD(ALabelIsKeptClearOfMarksAndInsideTheMap)
-  {
-    std::vector<MapLabel> labels(1);
-    labels[0].leftPixels = 490.0f;
-    labels[0].rightPixels = 510.0f;
-    labels[0].centerYPixels = 300.0f;
-    const std::vector<NeuronClient::Size> sizes = {{100.0f, 20.0f}};
-    const Rect bounds = {0.0f, 0.0f, 1'000.0f, 800.0f};
-
-    // Free on both sides: to the right, as PlaceLabels puts it.
-    const auto free = GameApp::PlaceLabelsClear(labels, sizes, 5.0f, bounds, {});
-    Assert::IsTrue(free[0] == Rect{515.0f, 290.0f, 615.0f, 310.0f});
-
-    // A sun to the right: to the left instead.
-    const std::vector<Rect> sun = {{560.0f, 285.0f, 580.0f, 315.0f}};
-    const auto left = GameApp::PlaceLabelsClear(labels, sizes, 5.0f, bounds, sun);
-    Assert::IsTrue(left[0] == Rect{385.0f, 290.0f, 485.0f, 310.0f});
-
-    // Near the right edge, the right side would run past it: to the left.
-    labels[0].leftPixels = 930.0f;
-    labels[0].rightPixels = 950.0f;
-    const auto edge = GameApp::PlaceLabelsClear(labels, sizes, 5.0f, bounds, {});
-    Assert::IsTrue(edge[0] == Rect{825.0f, 290.0f, 925.0f, 310.0f});
-
-    // A mark on the left as well: no room, and the label is not drawn.
-    const std::vector<Rect> crowded = {{850.0f, 295.0f, 860.0f, 305.0f}};
-    Assert::IsFalse(GameApp::PlaceLabelsClear(labels, sizes, 5.0f, bounds, crowded)[0].has_value());
-
-    // PlaceLabels is the same with no edge and no marks: the right side, past the map or not.
-    Assert::IsTrue(GameApp::PlaceLabels(labels, sizes, 5.0f)[0] == Rect{955.0f, 290.0f, 1'055.0f, 310.0f});
   }
 };
 

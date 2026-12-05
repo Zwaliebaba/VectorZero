@@ -3,13 +3,8 @@
 #include "MapLabels.h"
 
 #include <algorithm>
-#include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <numeric>
-#include <optional>
-#include <span>
-#include <vector>
 
 namespace GameApp
 {
@@ -18,11 +13,6 @@ namespace
 {
 
 constexpr std::size_t NO_LABEL = SIZE_MAX;
-
-[[nodiscard]] bool Overlap(const NeuronClient::Rect& _a, const NeuronClient::Rect& _b) noexcept
-{
-  return _a.left < _b.right && _b.left < _a.right && _a.top < _b.bottom && _b.top < _a.bottom;
-}
 
 /// The name a cluster of more than one mark goes by.
 [[nodiscard]] std::string ClusterName(const CommonLogic::StarSystem& _system, const std::vector<std::size_t>& _bodies,
@@ -120,7 +110,7 @@ std::vector<MapLabel> LabelBodies(const CommonLogic::StarSystem& _system, std::s
     if (index == NO_LABEL)
     {
       index = labels.size();
-      labels.push_back({{}, point.x - _markRadiusPixels, point.x + _markRadiusPixels, 0.0f, {}});
+      labels.push_back({{}, point.x - _markRadiusPixels, point.x + _markRadiusPixels, 0.0f, {}, _markRadiusPixels});
     }
     MapLabel& label = labels[index];
     label.leftPixels = std::min(label.leftPixels, point.x - _markRadiusPixels);
@@ -136,51 +126,6 @@ std::vector<MapLabel> LabelBodies(const CommonLogic::StarSystem& _system, std::s
                                           : ClusterName(_system, label.bodies, groupSizes);
   }
   return labels;
-}
-
-std::vector<std::optional<NeuronClient::Rect>> PlaceLabels(std::span<const MapLabel> _labels, std::span<const NeuronClient::Size> _sizes,
-                                                           float _gapPixels)
-{
-  constexpr float EVERYWHERE = std::numeric_limits<float>::max();
-  return PlaceLabelsClear(_labels, _sizes, _gapPixels, {-EVERYWHERE, -EVERYWHERE, EVERYWHERE, EVERYWHERE}, {});
-}
-
-std::vector<std::optional<NeuronClient::Rect>> PlaceLabelsClear(std::span<const MapLabel> _labels,
-                                                                std::span<const NeuronClient::Size> _sizes, float _gapPixels,
-                                                                const NeuronClient::Rect& _bounds,
-                                                                std::span<const NeuronClient::Rect> _marks)
-{
-  std::vector<std::optional<NeuronClient::Rect>> placed;
-  placed.reserve(_labels.size());
-  for (std::size_t index = 0; index < _labels.size() && index < _sizes.size(); ++index)
-  {
-    const MapLabel& label = _labels[index];
-    const NeuronClient::Size size = _sizes[index];
-    const float top = label.centerYPixels - size.height * 0.5f;
-    const NeuronClient::Rect right = {label.rightPixels + _gapPixels, top, label.rightPixels + _gapPixels + size.width, top + size.height};
-    const NeuronClient::Rect left = {label.leftPixels - _gapPixels - size.width, top, label.leftPixels - _gapPixels, top + size.height};
-
-    const auto free = [&](const NeuronClient::Rect& _candidate)
-    {
-      const bool inside = _candidate.left >= _bounds.left && _candidate.right <= _bounds.right && _candidate.top >= _bounds.top &&
-                          _candidate.bottom <= _bounds.bottom;
-      return inside && std::ranges::none_of(_marks, [&](const NeuronClient::Rect& _mark) { return Overlap(_mark, _candidate); }) &&
-             std::ranges::none_of(placed, [&](const auto& _other) { return _other.has_value() && Overlap(*_other, _candidate); });
-    };
-    if (free(right))
-    {
-      placed.emplace_back(right);
-    }
-    else if (free(left))
-    {
-      placed.emplace_back(left);
-    }
-    else
-    {
-      placed.emplace_back(std::nullopt);
-    }
-  }
-  return placed;
 }
 
 } // namespace GameApp

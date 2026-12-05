@@ -60,6 +60,9 @@
     <ClInclude Include="LaunchOptions.h">
       <Filter>Client</Filter>
     </ClInclude>
+    <ClInclude Include="KitCardScreen.h">
+      <Filter>Workbench</Filter>
+    </ClInclude>
     <ClInclude Include="ListScreen.h">
       <Filter>Workbench</Filter>
     </ClInclude>
@@ -160,6 +163,9 @@
     </ClCompile>
     <ClCompile Include="LaunchOptions.cpp">
       <Filter>Client</Filter>
+    </ClCompile>
+    <ClCompile Include="KitCardScreen.cpp">
+      <Filter>Workbench</Filter>
     </ClCompile>
     <ClCompile Include="ListScreen.cpp">
       <Filter>Workbench</Filter>

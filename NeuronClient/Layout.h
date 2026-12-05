@@ -38,17 +38,29 @@ enum class SizeClass : std::uint8_t
 /// about its centre to at least _minimumPixels in each direction.
 [[nodiscard]] Rect TargetFor(const Rect& _visual, float _minimumPixels) noexcept;
 
+/// The drawing layers a target can be on (ADR-022). The overlay is drawn after the page, and its
+/// targets are tested before the page's: what an open popover or a coach mark covers takes no touch.
+enum class HitLayer : std::uint8_t
+{
+  Page,          // everything a screen draws
+  OverlayCover,  // what an overlay covers: a popover's panel, a coach mark's veil, the tap that closes
+  OverlayContent // what is drawn inside an overlay: its buttons and options
+};
+
 /// Something that can be touched: what is drawn, and the larger rectangle that takes the touch.
 struct HitTarget
 {
   std::uint64_t id = 0;
   Rect visual;
   Rect target;
+  HitLayer layer = HitLayer::Page;
 };
 
-/// Which target a touch at _point is for. Of the targets that contain the point, the one whose
-/// visual is nearest to it wins, so two small marks close together each keep the touches nearer to
-/// them; on a tie, the one drawn last, which is on top. Nothing when no target contains the point.
+/// Which target a touch at _point is for. Only the targets of the highest layer that has one
+/// containing the point are considered, so a target under an overlay takes no touch. Of those, the
+/// one whose visual is nearest to the point wins, so two small marks close together each keep the
+/// touches nearer to them; on a tie, the one drawn last, which is on top. Nothing when no target
+/// contains the point.
 [[nodiscard]] std::optional<std::uint64_t> HitTest(std::span<const HitTarget> _targets, Point _point) noexcept;
 
 /// Splits rows of the given heights into pages no taller than _pageHeight, with _gapPixels between

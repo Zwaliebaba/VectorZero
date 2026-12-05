@@ -686,6 +686,7 @@ double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, c
       label.leftPixels = item.mark.center.x - item.radiusPixels;
       label.rightPixels = item.mark.center.x + item.radiusPixels;
       label.centerYPixels = item.mark.center.y;
+      label.halfHeightPixels = item.radiusPixels;
       labels.push_back(std::move(label));
       texts.push_back(item.caption.empty() ? item.name : item.name + L" · " + item.caption);
     }
@@ -719,11 +720,13 @@ double MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, c
     {
       markRects.push_back(Rect{star.x, star.y, star.x, star.y}.Inflated(_ui.Pixels(STAR_RADIUS_MILLIMETERS)));
     }
-    const std::vector<std::optional<Rect>> placed = PlaceLabelsClear(labels, sizes, markRadius, map, markRects);
+    // A label with no room is not drawn, and its mark keeps its target, so a tap still names it
+    // (Interface.md 8.3): on the map that is a choice, not a defect.
+    const NeuronClient::LabelPlacement placed = NeuronClient::PlaceLabels(markRects, labels, sizes, markRadius, map);
     for (std::size_t index = 0; index < labels.size(); ++index)
     {
-      const std::optional<Rect>& rect = placed[index];
-      if (rect.has_value() && rect->left >= map.left && rect->right <= map.right && rect->top >= map.top && rect->bottom <= map.bottom)
+      const std::optional<Rect>& rect = placed.rects[index];
+      if (rect.has_value())
       {
         draw.Text(texts[index], _ui.Body(), *rect, index < markLabels ? theme.text : theme.mutedText);
       }

@@ -189,6 +189,7 @@
     <ClInclude Include="GraphicsDevice.h" />
     <ClInclude Include="Input.h" />
     <ClInclude Include="Layout.h" />
+    <ClInclude Include="MapLabel.h" />
     <ClInclude Include="Monitor.h" />
     <ClInclude Include="Renderer.h" />
     <ClInclude Include="ScreenMetrics.h" />
@@ -208,6 +209,7 @@
     <ClCompile Include="GestureRecognizer.cpp" />
     <ClCompile Include="GraphicsDevice.cpp" />
     <ClCompile Include="Layout.cpp" />
+    <ClCompile Include="MapLabel.cpp" />
     <ClCompile Include="Monitor.cpp" />
     <ClCompile Include="Renderer.cpp" />
     <ClCompile Include="ScreenMetrics.cpp" />
