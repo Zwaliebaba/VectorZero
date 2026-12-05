@@ -41,6 +41,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="ActByTests.cpp">
+      <Filter>Desk</Filter>
+    </ClCompile>
     <ClCompile Include="AttackerBillTests.cpp">
       <Filter>Checks</Filter>
     </ClCompile>

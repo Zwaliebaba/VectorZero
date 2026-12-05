@@ -549,6 +549,10 @@ A settlement that is captured, scuttled or sacked, or a home that is plundered, 
 - **A lost track stops counting as inbound.**
 - **G1 is measured over one day after the raider arrives**, and must hold on every night of the set (section 15).
 
+**The owner's decisions on act-by at the seat, 5 December 2026** (S4.7; ADR-011, ADR-013):
+- **The governor reports act-by when a situation opens, and again whenever it moves.** The report that opens a situation carries the act-by its governor worked out, and each later move before the situation is answered is a new report. The seat therefore holds the commander's own estimate (3.5) for every situation that has one, and the desk and the ledger read it. A threat answered "relieve when the clock starts" has none until its siege begins; for it, and for any report that carries none, the seat works one out from the arrival: two hours before the soonest the contact can arrive for an unknown contact inbound (3.11), and for a threatened settlement, the soonest any contact inbound to it can arrive.
+- **A siege is a contact's arrival only if the contact is the besieger.** The seat reads the start of a settlement's siege as the arrival of a contact only when the settlement reported that contact among the forces there. Otherwise the contact's earliest arrival comes from its own track, so a second raider is not taken to have arrived because the first one has.
+
 **How the engine reads the catalogue** (S4.4, S4.5, S4.10; ADR-011). These are readings where the table is silent. They are the engine's until the owner confirms or changes them:
 - **A known course.** Until a burning contact brakes, its course is known only as far as its group: a contact whose line of thrust leads into the region's group threatens every settlement of the region. Once it brakes, the 24-hour rule names the settlements it can reach.
 - **At the settlement.** A contact within a kilometre of the settlement is there, docked or leaving, and does not threaten it.
@@ -565,7 +569,7 @@ A settlement that is captured, scuttled or sacked, or a home that is plundered, 
 - **Buy** is open only where the trader calls, at Halla and Vesper Works, every 3 days from the start. It buys a convoy load of 30 for 120 materials, paid at once, and delivered at the next call.
 - **Orders.** An answer sent to a region carries its premise: the situation and the settlement, convoy or store it is about. If that situation is open when the answer lands, it is carried out at once and replaces what was done; what is already in flight stays in flight. If not, it lapses, and the region reports that it lapsed. A change of doctrine is in force when it lands. Doctrine is applied at act-by unless an order has been.
 - **The governor's word travels.** What a governor decides takes effect where it acts after the light delay from the governor: seconds inside a group, more for a convoy in flight.
-- **What breaks through at once** (D51): a situation opening, the response applied to it, and its end; the outcome of a fight and the start or end of a siege; a last transmission; what a shadow saw; and every answer to an order. The daily summary carries the tracks that changed since the last one, and the region's stores.
+- **What breaks through at once** (D51): a situation opening, with its act-by, each move of its act-by, the response applied to it, and its end; the outcome of a fight and the start or end of a siege; a last transmission; what a shadow saw; and every answer to an order. The daily summary carries the tracks that changed since the last one, and the region's stores.
 
 **The response budget.** Every settlement shows the shortest warning a dark approach could give (the table of section 12), its clock, and how long help needs, counting the report's flight to the seat and the order's flight back. The desk and the regions screen reduce them to one line.
 

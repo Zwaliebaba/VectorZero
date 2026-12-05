@@ -67,7 +67,7 @@ struct Placement
   line.actBy = situation.actBy;
   if (!line.actBy.has_value() && IsAboutSettlement(situation.about.kind))
   {
-    line.actBy = ArrivalBoundOf(_view, situation, _system).at;
+    line.actBy = EstimatedActBy(situation, ArrivalBoundOf(_view, situation, _system).at);
     line.actByEstimated = true;
   }
   if (line.actBy.has_value())

@@ -1,6 +1,6 @@
 # ADR-011 — Doctrine: situations, responses, act-by, convoys and summaries
 
-Status: accepted, 5 December 2026. Written with stage 4 of the MVP plan (S4.4, S4.5 and S4.10). Amended the same day for the owner's decisions on the scripted nights (S4.11; `GameDesign.md` D55, amended): the default to an unknown contact, and when a cover goes out.
+Status: accepted, 5 December 2026. Written with stage 4 of the MVP plan (S4.4, S4.5 and S4.10). Amended the same day for the owner's decisions on the scripted nights (S4.11; `GameDesign.md` D55, amended): the default to an unknown contact, and when a cover goes out. Amended again the same day for the owner's decision that a situation's act-by is reported when it opens and whenever it moves (MvpPlan section 13).
 
 ## Context
 
@@ -22,11 +22,15 @@ The catalogue leaves much unsaid. The owner's answers of 5 December 2026, and th
 
 **`Assess`** works out the situations that stand, ends the ones that no longer do, opens the new ones, and keeps each act-by up to date. It runs when a message lands in the region's view, when one of its stores changes, when a convoy bound for it leaves or lands, and on its own reassessment.
 
-**A situation** (`CommonLogic::Situation`) is a record with an id given out in order by its region, what it is about, its contact for situation 1, when it opened, its act-by, the response applied and whether by order, and when it ended. It is never removed. It is reported to every seat at once when it opens, when it is answered and when it ends (D51).
+**A situation** (`CommonLogic::Situation`) is a record with an id given out in order by its region, what it is about, its contact for situation 1, when it opened, its act-by, the response applied and whether by order, and when it ended. It is never removed. It is reported to every seat at once when it opens, with its act-by; whenever its act-by moves before it is answered; when it is answered; and when it ends (D51).
 
 ### Act-by, and the governor's word
 
 **Act-by** is worked out by 3.11's table, and by the readings and answers of section 13 where the table is silent. Each change of act-by schedules event kind 10 carrying the situation. One that fires for a situation already answered, ended, or whose act-by has since moved changes nothing. That is cheaper than finding and cancelling the old one, and it is what ADR-006 already allows.
+
+**Each move of act-by is reported** (the owner's decision of 5 December 2026). `Governor::UpdateActBy` works act-by out again and schedules it. `Open` calls it before the opening report goes, so the situation is never reported once without its act-by and again with it at the same moment. `Assess` calls it for every open, unanswered situation and sends the situation again when it moved. The seat therefore holds the governor's own estimate, as MvpPlan 3.5 says it should. Before this, the opening report carried no act-by and a move was not reported, so the seat usually first heard an act-by in the report that doctrine had applied, and until then the desk and the ledger stood the arrival in for it (ADR-013).
+
+It costs messages, not bytes. The stage 3 fortnight of `ScaleTests` sends 634 messages where it sent 491, and fires 607,319 events where it fired 607,176: one delivery for each message more. Its save stays at 25,637 bytes. Without the act-by in the opening report it would send 717. Those are `ScaleTests`' log line under GCC 13 at -O1 in this container, before and after the change and with the opening report's act-by taken out.
 
 **The governor's word travels.** What doctrine or an order decides is scheduled as event kind 11, at the light delay from the governor's body to where the response acts: a settlement's body, or a convoy's position in flight. A standing Turn back is the one case where that delay shapes act-by itself. Act-by there is set so that the word lands one second before the convoy's midpoint, worked out from where the convoy will be when the word is given; the delay is computed twice to converge.
 

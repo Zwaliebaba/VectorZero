@@ -130,13 +130,47 @@ ArrivalBound ArrivalBoundOf(const PlaceView& _view, const Situation& _situation,
   const BodyId settlement{static_cast<std::uint16_t>(_situation.about.subject)};
   if (const SettlementReading* reading = _view.FindSettlement(settlement); reading != nullptr && reading->report.siegeSince.has_value())
   {
-    return {*reading->report.siegeSince, true};
+    const std::vector<ForceId>& there = reading->report.contacts;
+    if (!_situation.contact.has_value() || std::ranges::binary_search(there, *_situation.contact))
+    {
+      return {*reading->report.siegeSince, true};
+    }
   }
-  if (const Track* track = _situation.contact.has_value() ? _view.Find(*_situation.contact) : nullptr; track != nullptr)
+  if (_situation.contact.has_value())
   {
-    return {EarliestArrival(track->Current().report, _system, settlement), false};
+    if (const Track* track = _view.Find(*_situation.contact); track != nullptr)
+    {
+      return {EarliestArrival(track->Current().report, _system, settlement), false};
+    }
+  }
+  else
+  {
+    std::optional<SimTime> soonest;
+    for (const SituationReading& reading : _view.Situations())
+    {
+      const Situation& inbound = reading.report.situation;
+      if (inbound.about == SituationSubject{SituationKind::UnknownContactInbound, _situation.about.subject} &&
+          inbound.contact.has_value() && !inbound.ended.has_value())
+      {
+        const SimTime at = ArrivalBoundOf(_view, inbound, _system).at;
+        soonest = soonest.has_value() ? std::min(*soonest, at) : at;
+      }
+    }
+    if (soonest.has_value())
+    {
+      return {*soonest, false};
+    }
   }
   return {_situation.opened + ShortestWarning(_system, settlement, _view.Cover(), _situation.opened), false};
+}
+
+SimTime EstimatedActBy(const Situation& _situation, SimTime _arrival) noexcept
+{
+  if (_situation.about.kind == SituationKind::UnknownContactInbound)
+  {
+    return std::max(_situation.opened, _arrival - SimDuration::Hours(INBOUND_ACT_BY_HOURS));
+  }
+  return _arrival;
 }
 
 Ledger ReadLedger(const PlaceView& _view, const SituationReading& _reading, const StarSystem& _system, const LedgerInputs& _inputs)
@@ -197,8 +231,8 @@ Ledger ReadLedger(const PlaceView& _view, const SituationReading& _reading, cons
   }
   else if (aboutSettlement)
   {
-    // It waits on the settlement's clock, which cannot start before the contact arrives.
-    static_cast<void>(add(LedgerEvent::Answered, arrival.at, governor, false, true));
+    // The governor has given no act-by yet: the soonest the arrival allows.
+    static_cast<void>(add(LedgerEvent::Answered, EstimatedActBy(situation, arrival.at), governor, false, true));
   }
 
   // What follows at the settlement: the contact arrives, doctrine answers the assault, and the

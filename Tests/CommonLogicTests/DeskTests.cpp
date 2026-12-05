@@ -12,7 +12,10 @@
 #include "SimTime.h"
 #include "Situation.h"
 #include "StarSystem.h"
+#include "Track.h"
 #include "Tuning.h"
+#include "Units.h"
+#include "Vec2.h"
 
 #include <array>
 #include <cstddef>
@@ -108,6 +111,28 @@ public:
   CommonLogic::PlaceView& View() noexcept
   {
     return m_view;
+  }
+  [[nodiscard]] const CommonLogic::StarSystem& System() const noexcept
+  {
+    return m_arden;
+  }
+
+  /// A report of _contact, seen now, coasting, as far from _settlement as a warship from rest at the
+  /// thrust ceiling flies in _flight: the soonest it can arrive is _flight from now. Returns that
+  /// soonest arrival as the seat works it out.
+  SimTime Sight(CommonLogic::ForceId _contact, std::string_view _settlement, SimDuration _flight)
+  {
+    const BodyId settlement = Body(_settlement);
+    const double seconds = _flight.InSeconds();
+    const double meters =
+      0.5 * CommonLogic::AccelerationMetersPerSecondSquared(CommonLogic::WARSHIP_THRUST_CEILING_MILLI_G) * seconds * seconds;
+    CommonLogic::TrackReport report;
+    report.contact = _contact;
+    report.inView = true;
+    report.lightLeft = Now();
+    report.positionMeters = m_arden.BodyPositionAt(settlement, Now().InSeconds()) + CommonLogic::Vec2{meters, 0.0};
+    m_view.Receive(report, Now());
+    return CommonLogic::EarliestArrival(report, m_arden, settlement);
   }
 
 private:
@@ -327,6 +352,70 @@ public:
     Assert::IsTrue(brask.region == HOME && brask.actByEstimated);
     Assert::AreEqual(11.5, (brask.actBy.value_or(SimTime{}) - DeskBench::Now()).InHours(), 0.1);
     Assert::IsTrue(RegionOf(desk, PALE).reports[0].kind == RegionReportKind::ShortWindow);
+  }
+
+  // An unknown contact inbound whose act-by the seat has not heard is estimated as doctrine would
+  // set it, two hours before the soonest the contact can arrive (MvpPlan 3.11), and not at the
+  // arrival: one that can arrive seven hours after it opened has a window of five, which is
+  // doctrine's, and one that can arrive in nine is offered, by the estimate.
+  TEST_METHOD(AnInboundActByIsEstimatedTwoHoursBeforeTheArrival)
+  {
+    DeskBench bench;
+    const SimTime opened = DeskBench::Now();
+    CommonLogic::Situation& sooner = bench.Raise(HOME, SituationKind::UnknownContactInbound, "Brask", opened, std::nullopt);
+    sooner.contact = CommonLogic::ForceId{5};
+    CommonLogic::Situation& later = bench.Raise(HOME, SituationKind::UnknownContactInbound, "Tuve", opened, std::nullopt);
+    later.contact = CommonLogic::ForceId{6};
+    const SimTime soonerArrives = bench.Sight(CommonLogic::ForceId{5}, "Brask", SimDuration::Hours(7));
+    const SimTime laterArrives = bench.Sight(CommonLogic::ForceId{6}, "Tuve", SimDuration::Hours(9));
+    const SimDuration margin = SimDuration::Hours(CommonLogic::INBOUND_ACT_BY_HOURS);
+
+    const CommonLogic::Desk desk = bench.Read();
+    Assert::AreEqual(std::size_t{1}, CountOf(desk, DeskGroup::Decide));
+    const CommonLogic::DecisionLine& decision = std::get<CommonLogic::DecisionLine>(desk.entries[0]);
+    Assert::IsTrue(decision.situation == 1 && decision.actByEstimated && decision.actBy == laterArrives - margin);
+    Assert::IsTrue(RegionOf(desk, HOME).reports[0].kind == RegionReportKind::ShortWindow);
+
+    // The ledger reads the same estimate, as the soonest doctrine can answer.
+    const CommonLogic::SituationReading& reading = bench.View().Situations()[0];
+    const CommonLogic::LedgerInputs inputs{
+      DeskBench::Now(), {{bench.Body("Halla"), std::nullopt}, bench.Body("Halla")}, CommonLogic::SettlementKind::Outpost};
+    const CommonLogic::Ledger ledger = CommonLogic::ReadLedger(bench.View(), reading, bench.System(), inputs);
+    bool answered = false;
+    for (const CommonLogic::LedgerRow& row : ledger.rows)
+    {
+      if (row.event == CommonLogic::LedgerEvent::Answered)
+      {
+        answered = true;
+        Assert::IsTrue(row.there == soonerArrives - margin && row.earliest);
+      }
+    }
+    Assert::IsTrue(answered);
+  }
+
+  // A threat to a settlement names no contact. Without a siege it is bounded by the contacts inbound
+  // to the settlement that the seat holds, and not by the settlement's shortest warning, which with
+  // no sensor near is nothing at all: a contact twelve hours out leaves time to decide.
+  TEST_METHOD(AThreatIsBoundedByTheContactsInboundToIt)
+  {
+    DeskBench bench;
+    const SimTime opened = DeskBench::Now();
+    CommonLogic::Situation& inbound =
+      bench.Raise(HOME, SituationKind::UnknownContactInbound, "Brask", opened, opened + SimDuration::Hours(10));
+    inbound.contact = CommonLogic::ForceId{5};
+    static_cast<void>(bench.Raise(HOME, SituationKind::SettlementThreatened, "Brask", opened, std::nullopt));
+    const SimTime arrives = bench.Sight(CommonLogic::ForceId{5}, "Brask", SimDuration::Hours(12));
+
+    const CommonLogic::Desk desk = bench.Read();
+    Assert::AreEqual(std::size_t{2}, CountOf(desk, DeskGroup::Decide));
+    for (std::size_t index = 0; index < 2; ++index)
+    {
+      const CommonLogic::DecisionLine& decision = std::get<CommonLogic::DecisionLine>(desk.entries[index]);
+      if (decision.situation == 1)
+      {
+        Assert::IsTrue(decision.actByEstimated && decision.actBy == arrives);
+      }
+    }
   }
 
   TEST_METHOD(TheOperationsInMotionAreReadFromTheSeatsView)

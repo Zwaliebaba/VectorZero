@@ -150,6 +150,10 @@ private:
 
   [[nodiscard]] std::optional<CommonLogic::SimTime> ActByOf(const Universe& _universe, const CommonLogic::Situation& _situation) const;
 
+  /// Works _situation's act-by out again and schedules it where it moved. True when it moved, and
+  /// the seat is then to be told (the owner's decision of 5 December 2026).
+  [[nodiscard]] bool UpdateActBy(Universe& _universe, CommonLogic::Situation& _situation);
+
   /// How long the governor's word, given at _at, takes to reach where _situation is answered.
   [[nodiscard]] CommonLogic::SimDuration WordDelay(const Universe& _universe, const CommonLogic::Situation& _situation,
                                                    CommonLogic::SimTime _at) const;

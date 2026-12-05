@@ -65,8 +65,8 @@ struct DecisionLine
   std::size_t reading = 0; // its index in the seat's view's Situations()
 
   /// When doctrine applies there unless an order has landed, and whether the desk worked it out
-  /// itself: a settlement's clock cannot start before the contact can arrive. None when nothing
-  /// bounds it.
+  /// itself, from the arrival, where the governor has given none yet (EstimatedActBy): a
+  /// settlement's clock cannot start before the contact can arrive. None when nothing bounds it.
   std::optional<SimTime> actBy;
   bool actByEstimated = false;
 

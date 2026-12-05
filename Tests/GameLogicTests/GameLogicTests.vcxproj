@@ -205,6 +205,7 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="ActByTests.cpp" />
     <ClCompile Include="AttackerBillTests.cpp" />
     <ClCompile Include="ConflictTests.cpp" />
     <ClCompile Include="ConvoyTests.cpp" />

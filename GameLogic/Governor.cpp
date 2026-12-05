@@ -211,30 +211,13 @@ void Governor::Assess(Universe& _universe)
     }
   }
 
-  // Act-by moves with what the view shows, until doctrine or an order has answered.
+  // Act-by moves with what the view shows, until doctrine or an order has answered, and each move is
+  // reported, so that the seat holds the governor's own estimate (the owner's decision of 5 December 2026).
   for (Situation& situation : m_situations)
   {
-    if (situation.ended.has_value() || situation.applied.has_value())
+    if (!situation.ended.has_value() && !situation.applied.has_value() && UpdateActBy(_universe, situation))
     {
-      continue;
-    }
-    std::optional<SimTime> actBy = ActByOf(_universe, situation);
-    // A contact that does not close buys no time: an inbound act-by only ever moves earlier.
-    if (situation.about.kind == SituationKind::UnknownContactInbound && actBy.has_value() && situation.actBy.has_value())
-    {
-      actBy = std::min(*actBy, *situation.actBy);
-    }
-    if (actBy.has_value())
-    {
-      actBy = std::max(now, *actBy);
-    }
-    if (actBy != situation.actBy)
-    {
-      situation.actBy = actBy;
-      if (actBy.has_value())
-      {
-        static_cast<void>(_universe.m_queue.Schedule(now, *actBy, EventKind::ActBy, m_region.index, situation.id));
-      }
+      Report(_universe, situation);
     }
   }
 
@@ -261,8 +244,35 @@ void Governor::Open(Universe& _universe, const SituationSubject& _about, std::op
     const CommonLogic::TrackReport& seen = track->Current().report;
     situation.observation = CommonLogic::Observation{seen.lightLeft, seen.positionMeters, seen.brightness, seen.braking};
   }
+  // The report that opens it carries its act-by.
+  static_cast<void>(UpdateActBy(_universe, situation));
   m_situations.push_back(situation);
   Report(_universe, m_situations.back());
+}
+
+bool Governor::UpdateActBy(Universe& _universe, Situation& _situation)
+{
+  const SimTime now = _universe.m_now;
+  std::optional<SimTime> actBy = ActByOf(_universe, _situation);
+  // A contact that does not close buys no time: an inbound act-by only ever moves earlier.
+  if (_situation.about.kind == SituationKind::UnknownContactInbound && actBy.has_value() && _situation.actBy.has_value())
+  {
+    actBy = std::min(*actBy, *_situation.actBy);
+  }
+  if (actBy.has_value())
+  {
+    actBy = std::max(now, *actBy);
+  }
+  if (actBy == _situation.actBy)
+  {
+    return false;
+  }
+  _situation.actBy = actBy;
+  if (actBy.has_value())
+  {
+    static_cast<void>(_universe.m_queue.Schedule(now, *actBy, EventKind::ActBy, m_region.index, _situation.id));
+  }
+  return true;
 }
 
 void Governor::End(Universe& _universe, Situation& _situation)
