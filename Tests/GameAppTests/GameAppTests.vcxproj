@@ -208,7 +208,9 @@
     <ClCompile Include="DevControlsTests.cpp" />
     <ClCompile Include="FramingTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />
+    <ClCompile Include="MapCameraTests.cpp" />
     <ClCompile Include="MapLabelsTests.cpp" />
+    <ClCompile Include="MapMarksTests.cpp" />
     <ClCompile Include="VisitTrackerTests.cpp" />
     <ClCompile Include="WorkbenchTests.cpp" />
     <ClCompile Include="pch.cpp">

@@ -212,4 +212,19 @@ inline constexpr std::int64_t VISIT_AWAY_MINUTES = 5;
 /// A visit ends when the window has had no input for this long.
 inline constexpr std::int64_t VISIT_IDLE_MINUTES = 5;
 
+// ── The map (MvpPlan S5.1, S5.2) ───────────────────────────────────────────────────────────────
+
+/// Free zoom runs from a view this narrow to one this wide, measured across the map.
+inline constexpr double MAP_NARROWEST_VIEW_METERS = 1.0e5;
+inline constexpr double MAP_WIDEST_VIEW_METERS = 1.0e13;
+
+/// One notch of the wheel away from the player narrows the view to this share of a hundred, as a
+/// divisor: 150 shows two thirds of the width. A notch towards the player widens it as much.
+inline constexpr std::int64_t MAP_WHEEL_NOTCH_ZOOM_PERCENT = 150;
+
+/// A view narrower than this moves with the bound group whose centre is nearest its own, so that a
+/// body zoomed in on stays where it was put instead of crossing the screen at its orbital speed;
+/// a wider view holds still in Arden's frame (ADR-017). About a tenth of an AU.
+inline constexpr double MAP_FOLLOW_GROUP_BELOW_VIEW_METERS = 1.5e10;
+
 } // namespace CommonLogic

@@ -324,6 +324,8 @@ The catalogue lands two situations at a time, "convoy threatened" and "settlemen
 
 **Goal.** The game looks like itself: what is known, how old it is and how uncertain, drawn.
 
+The owner chose to start this stage before gate G1 (5 December 2026): the map draws beliefs, which G1 cannot change, and nothing of the catalogue or of the wording of the reports, which G1 may change.
+
 | Task | Work | Done when |
 |---|---|---|
 | **S5.1** | `MapScreen` on the three fixed framings: bodies, the seat, own ships along their plans, and tracks drawn in their four states (3.5). Map marks have a 9 mm target and a chooser where two overlap. | **Run:** a test raider appears late, in proportion to its distance from the seat; it goes from held to on rails to lost, and reads so. |
@@ -625,6 +627,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-011 | Doctrine: situations, responses, act-by, convoys and summaries | S4.4, S4.5, S4.10 |
 | ADR-012 | Operations and the plain orders of section 12 | S4.6 |
 | ADR-013 | The desk and the ledger, from the seat's view | S4.7 |
+| ADR-017 | The map's view: precision, free zoom, following a group, and the chooser | S5.1, S5.2 |
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 
