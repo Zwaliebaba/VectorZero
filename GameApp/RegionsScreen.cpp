@@ -212,7 +212,7 @@ struct Status
 float LightBadge(NeuronClient::Ui& _ui, float _right, float _top, CommonLogic::SimDuration _light, bool _draw)
 {
   // Inside a neighbourhood the delay is seconds; at the seat's own place it is none.
-  const std::wstring text = _light < CommonLogic::SimDuration::Seconds(1) ? std::wstring(L"here") : DurationText(_light);
+  std::wstring text = _light < CommonLogic::SimDuration::Seconds(1) ? std::wstring(L"here") : DurationText(_light);
   const NeuronClient::TextStyle body = _ui.Body();
   const NeuronClient::Size size = _ui.Measure(text, body, 1.0e6f);
   const double seconds = std::max(1.0, _light.InSeconds());
@@ -348,16 +348,16 @@ void RegionsScreen::ShowLadder(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
 
   std::vector<Block> blocks;
   blocks.reserve(_ladder.size() + 1);
-  const std::wstring intro = L"Nearest first, by how long news takes to reach you.";
+  std::wstring intro = L"Nearest first, by how long news takes to reach you.";
   blocks.push_back({TextHeight(_ui, intro, body, page.Width()),
                     [&_ui, intro, &theme](const NeuronClient::Rect& _rect) { _ui.Label(_rect, intro, _ui.Body(), theme.mutedText); }});
 
   for (std::size_t index = 0; index < _ladder.size(); ++index)
   {
     const CommonLogic::BriefRegion& region = *_ladder[index];
-    const std::wstring name = Capitalized(Widen(region.name));
+    std::wstring name = Capitalized(Widen(region.name));
     const CommonLogic::SimDuration light = LightFrom(_feed, region);
-    const Status status = StatusOf(_ui, _feed, region);
+    Status status = StatusOf(_ui, _feed, region);
     std::vector<std::pair<NeuronClient::Glyph, std::wstring>> places;
     places.reserve(region.settlements.size());
     for (const CommonLogic::BriefSettlement& settlement : region.settlements)
@@ -370,7 +370,7 @@ void RegionsScreen::ShowLadder(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
       forces += (forces.empty() ? L"" : L" · ") + ForceShort(_feed, *reading);
     }
     forces = L"Forces: " + (forces.empty() ? std::wstring(L"none") : forces);
-    const std::wstring stores = L"Stores: " + StoresText(_feed, region);
+    std::wstring stores = L"Stores: " + StoresText(_feed, region);
 
     const float badge = LightBadge(_ui, 0.0f, 0.0f, light, false);
     const float glyphWidth = body.emPixels * 1.4f;
@@ -452,7 +452,7 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
     area.top += target + spacing;
   }
 
-  const std::wstring name = Capitalized(Widen(_region.name));
+  std::wstring name = Capitalized(Widen(_region.name));
   const CommonLogic::SimDuration light = LightFrom(_feed, _region);
   const float width = area.Width();
   const NeuronClient::TextStyle heading = _ui.Heading();
@@ -460,11 +460,11 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
   std::vector<Block> blocks;
 
   // The region, its light and its status.
-  const std::wstring explain =
+  std::wstring explain =
     light < CommonLogic::SimDuration::Seconds(1)
       ? std::format(L"You are at {}: its news reaches you at once.", Widen(_region.name))
       : std::format(L"News from {} takes {} to reach you, and an order as long to arrive.", Widen(_region.name), DurationText(light));
-  const Status status = StatusOf(_ui, _feed, _region);
+  Status status = StatusOf(_ui, _feed, _region);
   const float badge = LightBadge(_ui, 0.0f, 0.0f, light, false);
   blocks.push_back({TextHeight(_ui, name, heading, width - badge - spacing) + spacing * 0.5f + TextHeight(_ui, explain, body, width) +
                       spacing * 0.5f + _ui.TagSize(status.word).height,
@@ -488,7 +488,7 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
   for (const CommonLogic::BriefSettlement& settlement : _region.settlements)
   {
     const NeuronClient::Glyph glyph = PlaceGlyph(BudgetOf(_feed, _region, settlement, helpers));
-    const std::wstring text = PlaceText(_feed, _region, settlement, helpers);
+    std::wstring text = PlaceText(_feed, _region, settlement, helpers);
     blocks.push_back({TextHeight(_ui, text, body, width - glyphWidth),
                       [&_ui, &theme, glyph, text, glyphWidth](const NeuronClient::Rect& _rect)
                       {
@@ -501,7 +501,7 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
   // Its forces, each with a way to send it on an operation.
   blocks.push_back({TextHeight(_ui, L"Forces", bold, width),
                     [&_ui, &theme](const NeuronClient::Rect& _rect) { _ui.Label(_rect, L"Forces", Bold(_ui), theme.text); }});
-  const std::wstring operation = L"New operation";
+  std::wstring operation = L"New operation";
   const float operationWidth = _ui.Measure(operation, body, width).width + 3.0f * spacing;
   const std::vector<const CommonLogic::ForceReading*> forces = ForcesIn(_feed, _region);
   if (forces.empty())
@@ -511,7 +511,7 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
   }
   for (const CommonLogic::ForceReading* reading : forces)
   {
-    const std::wstring text = ForceLong(_feed, *reading);
+    std::wstring text = ForceLong(_feed, *reading);
     const CommonLogic::ForceId force = reading->report.force;
     blocks.push_back({std::max(target, TextHeight(_ui, text, body, width - operationWidth - spacing)),
                       [&_ui, &theme, &_result, text, force, operation, operationWidth, spacing](const NeuronClient::Rect& _rect)
@@ -527,7 +527,7 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
   }
 
   // Its stores.
-  const std::wstring stores = L"Stores: " + StoresText(_feed, _region);
+  std::wstring stores = L"Stores: " + StoresText(_feed, _region);
   blocks.push_back({TextHeight(_ui, stores, body, width),
                     [&_ui, &theme, stores](const NeuronClient::Rect& _rect) { _ui.Label(_rect, stores, _ui.Body(), theme.text); }});
 
@@ -541,7 +541,7 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
   }
   std::wstring limit(FightLimitName(known.odds));
   limit[0] = static_cast<wchar_t>(std::towlower(static_cast<wint_t>(limit[0])));
-  const std::wstring summary =
+  std::wstring summary =
     std::format(L"{} · fight limit: {}", changed == 0 ? std::wstring(L"all the defaults") : std::format(L"{} changed", changed), limit);
   std::vector<std::wstring> inFlight;
   inFlight.reserve(known.inFlight.size());
@@ -549,7 +549,7 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
   {
     inFlight.push_back(InFlightText(change, _feed.now));
   }
-  const std::wstring button = L"Standing orders";
+  std::wstring button = L"Standing orders";
   const float buttonWidth = _ui.Measure(button, body, width).width + 3.0f * spacing;
   float standingHeight = std::max(target, TextHeight(_ui, summary, body, width - buttonWidth - spacing));
   for (const std::wstring& line : inFlight)
@@ -589,7 +589,7 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
   const float target = _ui.TargetPixels();
   const NeuronClient::TextStyle body = _ui.Body();
   const NeuronClient::TextStyle bold = Bold(_ui);
-  const std::wstring name = Widen(_region.name);
+  std::wstring name = Widen(_region.name);
   NeuronClient::Rect area = _area;
 
   const std::wstring back = std::format(L"‹ {}", Capitalized(name));
@@ -674,7 +674,7 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
   const KnownDoctrine known = KnownDoctrineOf(_region, *_feed.view);
   const float width = layout.page.Width();
   std::vector<Block> blocks;
-  const std::wstring title = std::format(L"{}'s standing orders", Capitalized(name));
+  std::wstring title = std::format(L"{}'s standing orders", Capitalized(name));
   std::wstring explain = std::format(L"What {}'s commanders do when no order from you can arrive in time.", name);
   if (moments.has_value())
   {
