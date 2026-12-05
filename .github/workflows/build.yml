@@ -111,22 +111,6 @@ jobs:
           Write-Output "Solution: $($found[0].Name)"
           "path=$($found[0].Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
 
-      # First, because it is two seconds and it catches the class of mistake that would otherwise
-      # surface as a confusing build failure: a file missing from a project, a header in a
-      # subdirectory clang-tidy will never see, or Debug and Release (or x64 and ARM64) drifting
-      # apart. It reads the project files rather than the build, so the x64 leg runs it once for both.
-      - name: Check the build shape and the project registries
-        if: matrix.platform == 'x64'
-        shell: pwsh
-        run: python Build\CheckProjectFiles.py
-
-      # The checker's own test, for the one hard boundary (MvpPlan S3.6): it plants each way the
-      # client half could reach GameLogic in a copy of the tree, and fails unless every one is refused.
-      - name: Test the boundary check
-        if: matrix.platform == 'x64'
-        shell: pwsh
-        run: python Build\TestCheckProjectFiles.py
-
       # Microsoft's NuGet packages (AGENTS.md R14; ADR-003), from each project's packages.config into
       # packages\ at the root. Its own step, and not /restore on the build, so that NuGet's notices
       # about projects with nothing to restore are not turned into errors by the build's /warnaserror.
@@ -222,7 +206,7 @@ jobs:
           path: TestResults
           if-no-files-found: ignore
 
-  # ── clang-tidy, on its own runner ──────────────────────────────────────────────────────────
+  # ── clang-tidy and the build shape, on their own runner ───────────────────────────────────
   #
   # Its own job, and not a step after the tests on the x64 leg, so that the two longest things in
   # the pipeline run side by side on separate machines instead of one after the other on the same
@@ -236,7 +220,7 @@ jobs:
   # Debug|x64 whatever the run builds: RunClangTidy.py reads each project's Debug|x64 settings, and
   # naming and the checks enabled in .clang-tidy do not depend on the target. One pass is the gate.
   clang-tidy:
-    name: clang-tidy
+    name: build shape and clang-tidy
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -315,6 +299,21 @@ jobs:
           $found = @(Get-ChildItem -Path . -File | Where-Object { $_.Extension -in '.slnx', '.sln' })
           if ($found.Count -ne 1) { throw "Expected exactly one solution at the repository root, found $($found.Count)." }
           "path=$($found[0].Name)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      # Here rather than on a Windows build leg: it reads the project files, not the build, so it
+      # runs once for both platforms, and here it is off the critical path. It is still seconds,
+      # and still reports long before the build does: a file missing from a project, a header in a
+      # subdirectory clang-tidy will never see, or Debug and Release (or x64 and ARM64) drifting
+      # apart. On Windows, as before, because path handling is the operating system's.
+      - name: Check the build shape and the project registries
+        shell: pwsh
+        run: python Build\CheckProjectFiles.py
+
+      # The checker's own test, for the one hard boundary (MvpPlan S3.6): it plants each way the
+      # client half could reach GameLogic in a copy of the tree, and fails unless every one is refused.
+      - name: Test the boundary check
+        shell: pwsh
+        run: python Build\TestCheckProjectFiles.py
 
       # The packages' include directories are on clang-tidy's command lines (RunClangTidy.py).
       - name: Restore the NuGet packages
