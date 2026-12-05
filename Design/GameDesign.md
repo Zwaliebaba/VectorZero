@@ -183,7 +183,7 @@ Kept:
 Left out:
 
 - **Gravity acting on ships.** No slingshots and no orbits for ships; paths are straight.
-- **The third dimension.** The system is flat.
+- **The third dimension.** The system is flat. *To be amended after G1 (D59):* bodies will orbit on planes inclined 0–7°, and ships fly straight lines in three dimensions; height changes distance, and through it travel time and light delay, and nothing else.
 - **Relativity.** The speeds reached are too low for it to matter.
 - **Bodies blocking signals.**
 - **Lost, jammed or intercepted messages.** A message that is sent always arrives. This may return later as a feature.
@@ -312,6 +312,24 @@ Points raised in the first review, and where they stand:
 **Set aside: a manual or a help page alone.** It is read before play, if at all, and not in the minute when a raid is on screen.
 
 **Decided; provisional** only until the first-time test of Interface.md section 17 has been run by people who have never seen the game.
+
+**Decided (D59). The map is drawn tilted, as a system seen from above and to one side; Flat shows it as a plan. After G1 the system gains real height.** The owner judged the map of S5.1 too flat on 5 December 2026: it read as a diagram, not as a place. The owner decided:
+
+- **The view.** An orthographic camera tilted back about 35° from the plane of the system, about the screen's horizontal: north stays up and away, east stays to the right, and nothing turns. A mark is the same size near or far. The map opens tilted. A **Flat** toggle looks straight down, which is the map of S5.1 exactly, for reading a distance. Pinch, the wheel and a drag work in both. There is no free tilt and no rotation.
+- **Four cues of depth,** all of them:
+  - the sun and the bodies drawn as spheres, lit from the sun;
+  - a faint grid on the plane of the system, fading with distance;
+  - each ship and contact drawn as a mark over a small shadow on the plane;
+  - what lies beyond the middle of the view drawn slightly dimmer.
+- **Scale.** Tilted, a scale bar is true in only one direction, so it is shown only in Flat. The grid and the orbits carry the scale when the view is tilted, and the map names a grid square's length and light-time. Every distance and delay written on the screen is unchanged.
+- **Touch and labels.** A tap resolves on the projected positions of the marks, and labels are placed clear of them in both settings, as before.
+- **After G1, not now: real height.** Bodies orbit on planes inclined 0–7°, as the planets do. Ships fly straight lines in three dimensions, so their height follows from where they go. Height changes the distance in three dimensions, and through it travel time and light delay, and nothing else: no tactical use of height, and no effect on sight. The view is built so that height drops in without a redesign: a point is projected from three dimensions, with z = 0 until then; a shadow sits at (x, y, 0) and its mark at (x, y, z).
+
+**Why.** The map has to stay readable for distance and delay, which is why there is no perspective, no free rotation, and a Flat toggle that is today's map. Real height waits for G1 because the G1 figures are being measured on the flat geometry now: the ledger of the Farpoint example, "in force there 12:05", and the reach of relief. Height would move every one of them, and a gate is run on one set of rules.
+
+**What it costs.** A tilted map is harder to read a distance from, which Flat answers. The bar disappears when tilted. The shapes pipeline gains a lit sphere. After G1, every calibrated figure has to be re-read and every table of journeys re-measured (MvpPlan S5.5).
+
+**It amends D28** after G1, for the third dimension, and nothing in D28 before then.
 
 ### 4.3 The seat of command
 
@@ -923,6 +941,7 @@ In the order the decisions depend on each other.
 | D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
 | D57 | 2026-12-04 | The best answer is the one that loses least for good, counted in materials: a point of strength 20, a unit of propellant 3. Amended 2026-12-05: the trader sells propellant at 4. |
 | D58 | 2026-12-05 | The seat screens are redesigned to `Interface.md`: approved by the owner: one sentence first, plain names for the design's terms (aliases in the glossary), answers that say what they do and risk with the figures under "Compare outcomes", the two clocks drawn, and a guided drill on the one-raid scenario. Amends D49 and D23. Provisional until the first-time test. |
+| D59 | 2026-12-05 | The map is drawn tilted about 35° (orthographic, about the screen's horizontal, no rotation), with lit spheres, a fading grid, shadows and far-side dimming; Flat is today's map with its scale bar. After G1, bodies orbit on planes inclined 0–7° and ships fly in three dimensions, which changes distance, travel time and light delay, and nothing else. Amends D28 after G1. |
 
 ## 13. Glossary
 
