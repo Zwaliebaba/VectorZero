@@ -330,6 +330,16 @@ The catalogue lands two situations at a time, "convoy threatened" and "settlemen
 | **S5.2** | Free zoom, with pinch and the wheel, from 10⁵ m to 10¹³ m across the screen; a scale bar in AU and in light-time. | **Run:** zooming in from the Pale to Halla is smooth with nothing jittering. |
 | **S5.3** | `TimelineStrip`: two linear strips, the next 24 hours and the next 14 days, showing arrivals, completions, act-by moments, orders in flight and reports due. | **Run:** a 5-hour delay is seen as a length on the first strip; an overdue report is marked. |
 
+**S5.3: the owner's answers of 5 December 2026.**
+
+1. **Arrivals** are of two kinds. Own forces arrive by the flight plans the seat last heard of. Contacts are shown only against the settlements an open situation names, at the earliest each can arrive there by the track's rule. A contact is not shown against every settlement.
+2. **Completions** are builds and foundings finishing, and an operation's expected end. A convoy arriving is an arrival. An order's "done" belongs to that order's bar.
+3. **An order in flight** is one bar, from when it was sent to when its result is known, with marks where it lands, is acknowledged and is done. The stretch from sent to lands is the delay, seen as a length. The order leaves the strip once its result is known.
+4. **Act-by moments** are those of the desk's "decide" group only. A situation that is doctrine's is not on the strip.
+5. **The 14-day strip** shows the same five kinds. It is divided into days with 6-hour ticks. Items within a 9 mm target of each other merge into a count, and a tap on the count opens a chooser. This is the same rule as for overlapping map marks (S5.1).
+6. **An overdue report** is pinned at the left edge, which is now, with an overdue mark. It reads "no word since HH:MM", from `OrderRecord::OverdueAt`.
+7. **A known moment** is a filled mark, and **an estimated one** a hollow outline. The shape carries the difference, never colour alone (D49).
+
 ---
 
 ## 10. Stage 6: The scenario and the run
