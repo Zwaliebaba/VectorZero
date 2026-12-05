@@ -43,6 +43,9 @@ struct Settlement
   /// When its siege clock started: an attacker is there, and no guard stands in the way.
   std::optional<CommonLogic::SimTime> siegeSince;
 
+  /// It stands to (section 13): what it makes falls to STAND_TO_OUTPUT_PERCENT.
+  bool standingTo = false;
+
   [[nodiscard]] bool OutputStoppedAt(CommonLogic::SimTime _time) const noexcept
   {
     return outputStoppedUntil.has_value() && _time < *outputStoppedUntil;

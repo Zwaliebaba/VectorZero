@@ -1,0 +1,148 @@
+#pragma once
+
+#include "Catalogue.h"
+#include "EventQueue.h"
+#include "Ids.h"
+#include "Order.h"
+#include "SimTime.h"
+#include "Situation.h"
+#include "StarSystem.h"
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <vector>
+
+namespace NeuronCore
+{
+class SaveArchive;
+}
+
+namespace GameLogic
+{
+
+class Universe;
+
+/// A region's governor and its local commanders (MvpPlan 3.11, section 13, S4.4). It raises the
+/// situations its own region's view shows, and nothing the view does not: a contact as its sensors
+/// last reported it, a settlement as the settlement last reported, a convoy bound for it, a store it
+/// keeps. It waits until each situation's act-by for an order, and then applies the region's
+/// standing answer, or its default. What it decides takes effect where it acts after the light
+/// delay from the governor.
+///
+/// It works through the Universe that holds it, inside the Universe's events (ADR-005).
+class Governor
+{
+public:
+  Governor() = default;
+  explicit Governor(CommonLogic::PlaceId _region) noexcept
+    : m_region(_region)
+  {
+  }
+
+  [[nodiscard]] CommonLogic::PlaceId Region() const noexcept
+  {
+    return m_region;
+  }
+
+  /// Every situation it has raised, in the order of their ids, ended ones included.
+  [[nodiscard]] std::span<const CommonLogic::Situation> Situations() const noexcept
+  {
+    return m_situations;
+  }
+
+  /// The open situation about _about, the first if there are several; nothing if there is none.
+  [[nodiscard]] const CommonLogic::Situation* FindOpen(const CommonLogic::SituationSubject& _about) const noexcept;
+
+  [[nodiscard]] bool IsRationing() const noexcept
+  {
+    return m_rationing;
+  }
+
+  /// Something landed in _pool. Rationing bridges to the next delivery (the owner's answer of
+  /// 5 December 2026): one that lands in the store it was answered for ends it, unless another of
+  /// the region's stores is still rationed.
+  void Delivered(Universe& _universe, std::uint32_t _pool);
+  [[nodiscard]] std::int32_t BuyOffs() const noexcept
+  {
+    return m_buyOffs;
+  }
+
+  /// Raises what the view now shows, ends what it no longer does, and keeps act-by up to date.
+  void Assess(Universe& _universe);
+
+  /// Act-by of _situation has come: doctrine applies, unless an order has.
+  void ActBy(Universe& _universe, std::uint32_t _situation);
+
+  /// What was decided for _situation reaches where it acts, and is done, unless it has since been
+  /// replaced or the situation has ended.
+  void Apply(Universe& _universe, std::uint32_t _situation, CommonLogic::Response _response);
+
+  /// An order for the governor has landed: a change of doctrine, or an answer to a situation, which
+  /// lapses if its premise has gone (D41).
+  void Carry(Universe& _universe, const CommonLogic::Order& _order);
+
+  /// The trader calls: what was bought here is delivered.
+  void TraderCalls(Universe& _universe);
+
+  /// The daily summary, to every seat the region is far from (S4.10).
+  void Summarize(Universe& _universe);
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+
+  /// What a loaded governor must satisfy: its situations are in the order of their ids.
+  [[nodiscard]] bool IsConsistent(CommonLogic::SimTime _now) const;
+
+private:
+  struct Purchase
+  {
+    std::uint32_t pool = 0;
+    std::int64_t amountTenths = 0;
+  };
+
+  /// Where an emergency run for _pool would come from, and how long it would fly.
+  struct Source
+  {
+    std::size_t governor = 0;
+    std::uint32_t pool = 0;
+    CommonLogic::SimDuration flight;
+  };
+
+  void Open(Universe& _universe, const CommonLogic::SituationSubject& _about, std::optional<CommonLogic::ForceId> _contact);
+  void End(Universe& _universe, CommonLogic::Situation& _situation);
+
+  /// Applies _response to _situation, or the default where its condition does not hold.
+  void Decide(Universe& _universe, CommonLogic::Situation& _situation, CommonLogic::Response _response, bool _byOrder);
+
+  /// Whether _response's own condition holds for _situation now (section 13).
+  [[nodiscard]] bool Allows(const Universe& _universe, const CommonLogic::Situation& _situation, CommonLogic::Response _response) const;
+
+  [[nodiscard]] std::optional<CommonLogic::SimTime> ActByOf(const Universe& _universe, const CommonLogic::Situation& _situation) const;
+
+  /// How long the governor's word, given at _at, takes to reach where _situation is answered.
+  [[nodiscard]] CommonLogic::SimDuration WordDelay(const Universe& _universe, const CommonLogic::Situation& _situation,
+                                                   CommonLogic::SimTime _at) const;
+
+  /// Whether _settlement is, of the region's settlements now threatened, the one that would fall
+  /// first: the reserve goes there at once (the owner's answer of 5 December 2026).
+  [[nodiscard]] bool FallsFirst(const Universe& _universe, CommonLogic::BodyId _settlement) const;
+
+  /// Takes back what can be taken back of _response: standing to, covering and rationing.
+  void Undo(Universe& _universe, const CommonLogic::Situation& _situation, CommonLogic::Response _response);
+
+  void Report(Universe& _universe, const CommonLogic::Situation& _situation);
+
+  [[nodiscard]] std::optional<Source> SourceFor(const Universe& _universe, std::uint32_t _pool) const;
+  [[nodiscard]] std::optional<std::uint32_t> MaterialsPool(const Universe& _universe) const;
+  [[nodiscard]] std::int64_t BuyOffPriceTenths() const noexcept;
+
+  CommonLogic::PlaceId m_region;
+  std::vector<CommonLogic::Situation> m_situations; // every one raised; a situation's id is its index
+  std::int32_t m_buyOffs = 0;
+  bool m_rationing = false;
+  CommonLogic::SimTime m_lastSummary;
+  std::optional<EventHandle> m_reassess; // the next Reassess it scheduled, canceled when another replaces it
+  std::vector<Purchase> m_purchases;     // bought, and due at the trader's next call
+};
+
+} // namespace GameLogic

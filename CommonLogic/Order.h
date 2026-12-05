@@ -1,6 +1,9 @@
 #pragma once
 
+#include "Catalogue.h"
+#include "Fight.h"
 #include "Ids.h"
+#include "Situation.h"
 #include "SimTime.h"
 
 #include <cstdint>
@@ -13,32 +16,40 @@ class SaveArchive;
 namespace CommonLogic
 {
 
-/// What an order asks. The values are saved, so they are never renumbered. Stage 3 has one plain
-/// order; stage 4 adds the operations and the rest (section 12).
+/// What an order asks. The values are saved, so they are never renumbered. Stage 4 adds the
+/// operations and the plain orders of section 12 after these.
 enum class OrderKind : std::uint8_t
 {
-  AskForDetail = 0, // a governor, or a force's commander, reports its forces and its stores
+  AskForDetail = 0,      // a governor, or a force's commander, reports its forces and its stores
+  SetStandingAnswer = 1, // a governor: the response becomes the region's standing answer to its situation
+  SetAcceptedOdds = 2,   // a governor: the odds become the region's
+  Answer = 3             // a governor: the response answers the situation of the premise, if it still stands
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 1;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 4;
+
+/// Whether only a region's governor can be sent an order of _kind.
+[[nodiscard]] constexpr bool IsForGovernors(OrderKind _kind) noexcept
+{
+  return _kind != OrderKind::AskForDetail;
+}
 
 /// How long an order takes to carry out once it has landed. A governor answers a request for
-/// detail at once.
-[[nodiscard]] constexpr SimDuration CarryOutDuration(OrderKind _kind) noexcept
+/// detail, and takes a change of doctrine or an answer, at once.
+[[nodiscard]] constexpr SimDuration CarryOutDuration(OrderKind /*_kind*/) noexcept
 {
-  switch (_kind)
-  {
-  case OrderKind::AskForDetail:
-    return SimDuration::Milliseconds(0);
-  }
   return SimDuration::Milliseconds(0);
 }
 
-/// What the seat wants done, and by whom: a region's governor or a force's commander.
+/// What the seat wants done, and by whom: a region's governor or a force's commander. The fields
+/// after the recipient are read only by the kinds that need them.
 struct OrderRequest
 {
   OrderKind kind = OrderKind::AskForDetail;
   PlaceId recipient;
+  Response response = Response::StandTo;     // SetStandingAnswer, Answer
+  AcceptedOdds odds = DEFAULT_ACCEPTED_ODDS; // SetAcceptedOdds
+  SituationSubject premise{};                // Answer: what it answers; it lapses without it (D41)
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -50,6 +61,9 @@ struct Order
   SeatId seat;
   PlaceId recipient;
   SimTime sent;
+  Response response = Response::StandTo;
+  AcceptedOdds odds = DEFAULT_ACCEPTED_ODDS;
+  SituationSubject premise{};
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

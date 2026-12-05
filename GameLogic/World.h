@@ -5,8 +5,10 @@
 #include "Flight.h"
 #include "Ids.h"
 #include "Message.h"
+#include "Doctrine.h"
 #include "Order.h"
 #include "PlaceView.h"
+#include "Pool.h"
 #include "Random.h"
 #include "ResponseBudget.h"
 #include "Sensing.h"
@@ -61,6 +63,20 @@ struct Force
   /// What it carries away from a sack, in tenths.
   std::int64_t cargoMaterialsTenths = 0;
   std::int64_t cargoPropellantTenths = 0;
+
+  /// A guard covering its settlement's approach (section 13): it is not dug in, and one that refuses
+  /// battle withdraws rather than going inside the walls.
+  bool covering = false;
+
+  /// A shadow split off a guard (section 13): away, unable to fight or be fought, until back.
+  struct Shadowing
+  {
+    CommonLogic::ForceId of;      // the force it split from, and rejoins
+    CommonLogic::ForceId contact; // what it looks at
+    CommonLogic::PlaceId region;  // whom it tells what it saw
+    CommonLogic::SimTime back;
+  };
+  std::optional<Shadowing> shadowing;
 };
 
 /// Where a force is, how it moves, and how bright it is, at one moment.
@@ -109,6 +125,7 @@ struct Place
   std::optional<CommonLogic::ForceId> aboard;
   std::vector<std::uint32_t> pools;                                    // a region's stores, which its governor reports on
   CommonLogic::AcceptedOdds odds = CommonLogic::DEFAULT_ACCEPTED_ODDS; // a region's, for its forces
+  CommonLogic::Doctrine doctrine;                                      // a region's standing answers
   CommonLogic::PlaceView view;
 };
 
@@ -177,6 +194,10 @@ public:
   /// _a and _b fight wherever they meet, both ways. An empire is never hostile to itself.
   void SetHostile(CommonLogic::EmpireId _a, CommonLogic::EmpireId _b);
 
+  /// _empire is raiders: they sack rather than capture, and can be bought off (section 13).
+  void SetRaider(CommonLogic::EmpireId _empire);
+  [[nodiscard]] bool IsRaider(CommonLogic::EmpireId _empire) const noexcept;
+
   /// Where _force goes when it withdraws or has sacked. False for a force or a body that does not
   /// exist.
   bool SetHome(CommonLogic::ForceId _force, CommonLogic::BodyId _home);
@@ -233,8 +254,22 @@ public:
   [[nodiscard]] bool AreHostile(CommonLogic::EmpireId _a, CommonLogic::EmpireId _b) const noexcept;
 
   /// The body _force is docked at at _time: where it was before it left, or where it arrived, and
-  /// nothing while it is in flight or after it has been destroyed.
+  /// nothing while it is in flight, away shadowing, or after it has been destroyed.
   [[nodiscard]] std::optional<CommonLogic::BodyId> DockedAt(CommonLogic::ForceId _force, CommonLogic::SimTime _time) const;
+
+  /// The living forces of _empire docked at _body at _time and not inside the walls, in the order of
+  /// their ids: a settlement's guard, or a region's reserve.
+  [[nodiscard]] std::vector<CommonLogic::ForceId> ForcesAt(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire,
+                                                           CommonLogic::SimTime _time) const;
+
+  /// The living forces hostile to _empire docked at _body at _time and not inside the walls.
+  [[nodiscard]] std::vector<CommonLogic::ForceId> HostilesAt(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire,
+                                                             CommonLogic::SimTime _time) const;
+
+  /// What _forces add up to as the region's view shows them to another empire: each burning band's
+  /// middle, never under one.
+  [[nodiscard]] std::int32_t CountedPoints(std::span<const CommonLogic::ForceId> _forces) const;
+  [[nodiscard]] std::int32_t StrengthOf(std::span<const CommonLogic::ForceId> _forces) const;
 
   /// Every message sent since the run began, delivered or not.
   [[nodiscard]] std::uint64_t MessagesSent() const noexcept
@@ -308,10 +343,34 @@ public:
   std::optional<std::uint64_t> Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request, CommonLogic::SimTime _now,
                                       std::int32_t _delayScaleHundredths, EventQueue& _queue);
 
-  /// _place carries out _orderId at _now, and reports to the seat that sent it, with _pools as its
-  /// stores stand.
-  void CarryOut(CommonLogic::PlaceId _place, std::uint64_t _orderId, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths,
-                EventQueue& _queue, std::span<const CommonLogic::PoolReport> _pools);
+  /// _place carries out _orderId at _now. A request for detail it answers itself, with _pools as its
+  /// stores stand. Any other order is returned, for its governor to carry out and answer with
+  /// ReportResult.
+  std::optional<CommonLogic::Order> CarryOut(CommonLogic::PlaceId _place, std::uint64_t _orderId, CommonLogic::SimTime _now,
+                                             std::int32_t _delayScaleHundredths, EventQueue& _queue,
+                                             std::span<const CommonLogic::PoolReport> _pools);
+
+  /// Tells the seat that sent _order whether _place carried it out or it lapsed.
+  void ReportResult(CommonLogic::PlaceId _place, const CommonLogic::Order& _order, bool _lapsed, CommonLogic::SimTime _now,
+                    std::int32_t _delayScaleHundredths, EventQueue& _queue);
+
+  // ── What a region tells its seats (D51, S4.10) ─────────────────────────────────────────────────
+
+  /// Sends _payload from _region to every seat of its empire at once: what breaks through.
+  void Broadcast(CommonLogic::PlaceId _region, const CommonLogic::MessagePayload& _payload, CommonLogic::SimTime _now,
+                 std::int32_t _delayScaleHundredths, EventQueue& _queue);
+
+  /// Whether news from _region takes longer than SUMMARY_DELAY_SECONDS to reach _seatPlace at _now.
+  [[nodiscard]] bool IsFar(CommonLogic::PlaceId _region, CommonLogic::PlaceId _seatPlace, CommonLogic::SimTime _now,
+                           std::int32_t _delayScaleHundredths) const;
+
+  /// Sends each seat of its empire that _region is far from its summary: the readings of the tracks
+  /// it heard after _since, and _pools.
+  void SendSummary(CommonLogic::PlaceId _region, CommonLogic::SimTime _since, std::vector<CommonLogic::PoolReport> _pools,
+                   CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
+
+  /// Sets the standing answers of a region. False for a place that is not a region.
+  bool SetDoctrine(CommonLogic::PlaceId _region, const CommonLogic::Doctrine& _doctrine);
 
   /// Whether _place is carrying out _orderId.
   [[nodiscard]] bool IsCarryingOut(CommonLogic::PlaceId _place, std::uint64_t _orderId) const noexcept;
@@ -326,12 +385,43 @@ public:
   /// siege it leaves is updated at once. False, and nothing changed, for a force that is not docked
   /// or has been destroyed, or a flight that cannot be planned.
   bool Dispatch(CommonLogic::ForceId _force, CommonLogic::BodyId _to, const CommonLogic::FlightProfile& _profile, CommonLogic::SimTime _now,
-                EventQueue& _queue);
+                std::int32_t _delayScaleHundredths, EventQueue& _queue);
 
   /// _force arrives at the end of the flight that arrives at _arrival: it meets what is there.
   /// Nothing happens for a flight that has since been replaced, or a force that has been destroyed.
-  void Arrive(CommonLogic::ForceId _force, CommonLogic::SimTime _arrival, CommonLogic::SimTime _now, EventQueue& _queue,
-              NeuronCore::Random& _random);
+  void Arrive(CommonLogic::ForceId _force, CommonLogic::SimTime _arrival, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths,
+              EventQueue& _queue, NeuronCore::Random& _random);
+
+  // ── Responses (section 13, S4.4) ─────────────────────────────────────────────────────────────
+
+  /// Stand to: what _settlement makes falls while it stands to. The Universe sets the rates.
+  void SetStandingTo(SettlementId _settlement, bool _standingTo);
+
+  /// Cover the approach: _empire's forces docked at _body cover it, or stop covering it.
+  void SetCovering(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, bool _covering, CommonLogic::SimTime _now);
+
+  /// Shadow: SHADOW_POINTS split off the first of _empire's forces docked at _body and fly out past
+  /// _contact. It meets the contact when a 1 g flight from the body first reaches where the contact
+  /// truly is, within SHADOW_SEARCH_HOURS, and tells _region what it saw; it is back after
+  /// SHADOW_AWAY_FACTOR times its outbound flight. Nothing when no force is there.
+  std::optional<CommonLogic::ForceId> SendShadow(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, CommonLogic::ForceId _contact,
+                                                 CommonLogic::PlaceId _region, CommonLogic::SimTime _now, EventQueue& _queue);
+  void ShadowMeets(CommonLogic::ForceId _shadow, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
+  void ShadowReturns(CommonLogic::ForceId _shadow, CommonLogic::SimTime _back, CommonLogic::SimTime _now,
+                     std::int32_t _delayScaleHundredths, EventQueue& _queue, NeuronCore::Random& _random);
+
+  /// Buy them off: the raiders besieging _settlement go home, and its clock stops.
+  void BuyOff(SettlementId _settlement, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
+
+  /// Evacuate and scuttle, if the siege whose clock started at _since still runs: the garrison
+  /// leaves, _destroyed has already gone from the region's stores, output stops as after a sack, the
+  /// last transmission is sent, and the raiders go home with nothing. When output resumes, or nothing
+  /// when the siege has ended.
+  std::optional<CommonLogic::SimTime> Scuttle(SettlementId _settlement, CommonLogic::SimTime _since, const Plunder& _destroyed,
+                                              CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
+
+  /// A convoy is raided: the first of _raiders carries off its cargo.
+  void LoadCargo(CommonLogic::ForceId _raider, CommonLogic::Resource _resource, std::int64_t _amountTenths);
 
   /// Whether the siege of _settlement whose clock started at _since is still running.
   [[nodiscard]] bool IsSiegeRunning(SettlementId _settlement, CommonLogic::SimTime _since) const noexcept;
@@ -386,23 +476,31 @@ private:
 
   /// Everything that meets at _body when _newcomer has arrived at _now: each pair of hostile sides
   /// refuses or fights, by the rules of section 13, and then the siege there is updated.
-  void Engage(CommonLogic::BodyId _body, CommonLogic::ForceId _newcomer, CommonLogic::SimTime _now, EventQueue& _queue,
-              NeuronCore::Random& _random);
+  void Engage(CommonLogic::BodyId _body, CommonLogic::ForceId _newcomer, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths,
+              EventQueue& _queue, NeuronCore::Random& _random);
 
   /// The accepted odds a side of _forces fights by at _body: the most cautious of its forces' own,
   /// for those on an operation, and of its region's for the rest.
   [[nodiscard]] CommonLogic::AcceptedOdds OddsOf(std::span<const CommonLogic::ForceId> _forces, CommonLogic::BodyId _body) const;
-
-  /// The strength _forces show another empire at a fight: each burning band's middle, never under one.
-  [[nodiscard]] std::int32_t CountedPoints(std::span<const CommonLogic::ForceId> _forces) const;
 
   /// _force leaves _body whole: for its home if it has one, or else for the nearest other settlement
   /// of its empire (of its region alone, when _sameRegion). With nowhere to go, a force at a
   /// settlement of its own is taken inside the walls, and any other stays.
   void Withdraw(CommonLogic::ForceId _force, CommonLogic::BodyId _body, bool _sameRegion, CommonLogic::SimTime _now, EventQueue& _queue);
 
-  /// Starts, keeps or ends the siege of the settlement at _body, if there is one.
-  void UpdateSiege(CommonLogic::BodyId _body, CommonLogic::SimTime _now, EventQueue& _queue);
+  /// Sends _force, docked, from where it is to _to at _now, and schedules its arrival: Dispatch
+  /// without the siege update and the report, which whoever calls it makes once for everything.
+  bool Launch(CommonLogic::ForceId _force, CommonLogic::BodyId _to, const CommonLogic::FlightProfile& _profile, CommonLogic::SimTime _now,
+              EventQueue& _queue);
+
+  /// Starts, keeps or ends the siege of the settlement at _body, if there is one. Whether its clock
+  /// started or stopped.
+  bool UpdateSiege(CommonLogic::BodyId _body, CommonLogic::SimTime _now, EventQueue& _queue);
+
+  /// The settlement at _body, if there is one, tells its region what is there now: its siege, the
+  /// enemy, and its own forces, with _involved among them whatever became of them (D51).
+  void ReportFromSettlement(CommonLogic::BodyId _body, bool _fought, std::span<const CommonLogic::ForceId> _involved,
+                            CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
 
   CommonLogic::StarSystem m_system;
   std::vector<Force> m_forces;
@@ -415,6 +513,7 @@ private:
   std::uint64_t m_nextOrderId = 0;
   std::vector<Settlement> m_settlements;
   std::vector<std::pair<CommonLogic::EmpireId, CommonLogic::EmpireId>> m_hostile; // the lower first, sorted
+  std::vector<CommonLogic::EmpireId> m_raiders;                                   // sorted
   CommonLogic::GuardRule m_guardRule = CommonLogic::GUARD_RULE;
 };
 

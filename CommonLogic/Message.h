@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <optional>
 #include <variant>
+#include <vector>
 
 namespace NeuronCore
 {
@@ -44,6 +45,17 @@ struct TrackReport
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// A far region's daily summary (S4.10): the last report of each track it heard of since its last
+/// summary, and its stores as they stand.
+struct Summary
+{
+  SimTime asOf;
+  std::vector<TrackReport> tracks; // in the order of their contacts, and of their sensors within one
+  std::vector<PoolReport> pools;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 /// What a message carries, in the order of MessagePayload's alternatives. The values are saved, so
 /// they are never renumbered: a new kind is appended to both.
 enum class MessageKind : std::uint8_t
@@ -53,9 +65,15 @@ enum class MessageKind : std::uint8_t
   Acknowledgement = 2,
   DetailReport = 3,
   LastTransmission = 4,
+  OrderResult = 5,
+  SettlementReport = 6,
+  Identification = 7,
+  SituationReport = 8,
+  Summary = 9,
 };
 
-using MessagePayload = std::variant<TrackReport, Order, Acknowledgement, DetailReport, LastTransmission>;
+using MessagePayload = std::variant<TrackReport, Order, Acknowledgement, DetailReport, LastTransmission, OrderResult, SettlementReport,
+                                    Identification, SituationReport, Summary>;
 
 inline constexpr std::uint8_t MESSAGE_KIND_COUNT = static_cast<std::uint8_t>(std::variant_size_v<MessagePayload>);
 

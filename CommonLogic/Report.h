@@ -3,6 +3,7 @@
 #include "Flight.h"
 #include "Ids.h"
 #include "SimTime.h"
+#include "Situation.h"
 #include "StarSystem.h"
 
 #include <cstdint>
@@ -80,6 +81,53 @@ struct LastTransmission
   std::int64_t propellantTakenTenths = 0;
   std::int32_t garrisonLostPoints = 0; // a guard taken inside the walls, lost with them
   bool plundered = false;              // a home: it did not fall, and its clock restarts
+  bool scuttled = false;               // the garrison left and the stores were destroyed (section 13)
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// The answer to an order a governor takes: carried out, or lapsed because its premise had gone
+/// (D41).
+struct OrderResult
+{
+  std::uint64_t order = 0;
+  bool lapsed = false;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// What a settlement tells its region's governor whenever something happens at it: a fight, the
+/// start or end of its siege, or an enemy arriving or leaving. The governor passes it on to the
+/// seats at once (D51).
+struct SettlementReport
+{
+  BodyId settlement;
+  SimTime at;
+  std::optional<SimTime> siegeSince;
+  std::vector<ForceId> contacts;   // the forces of other empires there, in the order of their ids
+  std::int32_t contactPoints = 0;  // as the settlement counts them
+  std::vector<ForceReport> forces; // its own empire's forces there, or that fought there, as they are after it
+  bool fought = false;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// What a shadow saw of a contact as it passed (section 13): whose it is, and how strong.
+struct Identification
+{
+  ForceId contact;
+  EmpireId empire;
+  std::int32_t strengthPoints = 0;
+  SimTime seen;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// A situation of a region as its governor last reported it: opened, answered or ended.
+struct SituationReport
+{
+  PlaceId region;
+  Situation situation;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

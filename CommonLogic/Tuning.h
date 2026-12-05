@@ -92,4 +92,75 @@ inline constexpr std::int64_t DEVELOPED_SIEGE_CLOCK_HOURS = 72;
 /// A home cannot fall: after this long under siege it is plundered, and the clock restarts.
 inline constexpr std::int64_t HOME_PLUNDER_CLOCK_DAYS = 7;
 
+// ── Situations (MvpPlan 3.11, section 13) ───────────────────────────────────────────────────────
+
+/// Unknown contact inbound: any contact that could arrive within this long (the owner's answer of
+/// 5 December 2026).
+inline constexpr std::int64_t INBOUND_REACH_HOURS = 24;
+
+/// How often a governor looks again while a contact threatens its region. A steady burn is reported
+/// once (S3.2), so nothing else tells it that the contact has come within reach of an act-by or gone
+/// out of reach. It is a tolerance of the engine, not a value a playtest would change.
+inline constexpr std::int64_t REASSESS_INTERVAL_MINUTES = 30;
+
+/// A burning contact's line of flight leads into a group when it passes this close to where the
+/// group will be, at some moment within COURSE_LOOKAHEAD_DAYS, sampled every COURSE_STEP_HOURS.
+/// Between two samples a group moves under 700,000 km.
+inline constexpr double COURSE_TOLERANCE_KILOMETERS = 1'000'000.0;
+inline constexpr std::int64_t COURSE_LOOKAHEAD_DAYS = 60;
+inline constexpr std::int64_t COURSE_STEP_HOURS = 6;
+
+/// The act-by margins of 3.11's table.
+inline constexpr std::int64_t INBOUND_ACT_BY_HOURS = 2;
+inline constexpr std::int64_t ASSAULT_ACT_BY_HOURS = 1;
+inline constexpr std::int64_t CONVOY_ACT_BY_HOURS = 2;
+inline constexpr std::int64_t SUPPLY_ACT_BY_MARGIN_DAYS = 1;
+
+/// A standing Turn back is given so that it lands this long before the convoy's midpoint, where
+/// turning back stops being offered (the owner's answer of 5 December 2026).
+inline constexpr std::int64_t TURN_BACK_MARGIN_SECONDS = 1;
+
+// ── Responses (section 13) ──────────────────────────────────────────────────────────────────────
+
+/// Stand to: what the settlement makes, in percent, until the situation ends.
+inline constexpr std::int64_t STAND_TO_OUTPUT_PERCENT = 75;
+
+/// Shadow: the strength that splits off the guard, how long it looks for the contact before it
+/// turns back, and how many times its outbound flight it is away: out, braking, and back at 1 g.
+inline constexpr std::int32_t SHADOW_POINTS = 1;
+inline constexpr std::int64_t SHADOW_SEARCH_HOURS = 24;
+inline constexpr std::int64_t SHADOW_AWAY_FACTOR = 4;
+
+/// Evacuate and scuttle is carried out this long before the clock runs out.
+inline constexpr std::int64_t SCUTTLE_WINDOW_HOURS = 6;
+
+/// Buy them off: the first price in a region, in materials; each price after is double the last.
+inline constexpr std::int64_t BUY_OFF_FIRST_PRICE_MATERIALS = 20;
+
+/// Ration: every share of the region, made or used, in percent.
+inline constexpr std::int64_t RATION_PERCENT = 50;
+
+/// What a freighter carries, at what thrust a convoy and an emergency run fly, and how much of an
+/// emergency run's cargo is burned on the way, in thirds.
+inline constexpr std::int64_t CONVOY_LOAD_UNITS = 30;
+inline constexpr std::int32_t FREIGHTER_THRUST_MILLI_G = 300;
+inline constexpr std::int32_t EMERGENCY_RUN_THRUST_MILLI_G = 500;
+inline constexpr std::int64_t EMERGENCY_RUN_BURNED_THIRDS = 1;
+
+/// Stand off: how much later a convoy arrives.
+inline constexpr std::int64_t STAND_OFF_DAYS = 1;
+
+/// The trader calls at Halla and Vesper Works this often, from the start of the run, and sells
+/// propellant at this many materials a unit: one above what D57 counts a unit at, so that buying
+/// loses something for good (MvpPlan section 13).
+inline constexpr std::int64_t TRADER_CALL_INTERVAL_DAYS = 3;
+inline constexpr std::int64_t TRADER_MATERIALS_PER_PROPELLANT = 4;
+
+// ── Summaries (S4.10) ───────────────────────────────────────────────────────────────────────────
+
+/// A region whose news takes longer than this to reach a seat sends that seat a summary once a
+/// day, at the hour the run started (07:00), instead of each change as it comes (D51).
+inline constexpr std::int64_t SUMMARY_DELAY_SECONDS = 3'600;
+inline constexpr std::int64_t SUMMARY_INTERVAL_HOURS = 24;
+
 } // namespace CommonLogic

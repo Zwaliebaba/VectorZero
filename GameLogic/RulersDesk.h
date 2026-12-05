@@ -59,12 +59,23 @@ struct RulersDesk
   CommonLogic::PlaceId vesperGuardCommand{};
   CommonLogic::PlaceId paleGuardCommand{};
   CommonLogic::PlaceId reliefCommand{};
+
+  // Section 12's convoys, once AddConvoys has sailed them: V-7 and P-2 in flight, and Vesper's
+  // weekly route.
+  std::uint32_t v7 = 0;
+  std::uint32_t p2 = 0;
 };
 
 /// Builds the world of section 12, with the raiders hostile to the player. The raiders' base and
 /// their plans (section 14) are not in it yet; they join it in S4.9.
 [[nodiscard]] RulersDesk MakeRulersDesk(std::uint64_t _seed, std::uint64_t _stream,
                                         std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+
+/// Sails section 12's convoys in _desk: V-7 from Vesper, due at Halla on Wednesday at 12:00; P-2
+/// from Pale Harbor with the Farpoint consignment, due on Saturday at 18:00; and Vesper's convoy
+/// that leaves every Tuesday at 07:00. MakeRulersDesk leaves them out, so that the figures of S4.1
+/// can be read without them.
+void AddConvoys(RulersDesk& _desk);
 
 /// The sensors of section 12, by the reach Tuning.h gives each.
 [[nodiscard]] CommonLogic::SensorReach HomeArrayReach() noexcept;

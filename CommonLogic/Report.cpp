@@ -13,6 +13,25 @@ namespace
 // The least a force report and a pool report take on disk.
 constexpr std::size_t FORCE_REPORT_BYTES = 2 + 4 + 2 + 1;
 constexpr std::size_t POOL_REPORT_BYTES = 4 + 8 + 8;
+constexpr std::size_t CONTACT_BYTES = 2;
+
+void SerializeOptionalTime(NeuronCore::SaveArchive& _archive, std::optional<SimTime>& _time)
+{
+  bool present = _time.has_value();
+  _archive.Value(present);
+  if (_archive.IsReading())
+  {
+    _time.reset();
+    if (present && _archive.IsGood())
+    {
+      _time.emplace();
+    }
+  }
+  if (_time.has_value())
+  {
+    _time->Serialize(_archive);
+  }
+}
 
 template <typename T> void SerializeItems(NeuronCore::SaveArchive& _archive, std::vector<T>& _items, std::size_t _minimumBytesEach)
 {
@@ -97,6 +116,51 @@ void LastTransmission::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(propellantTakenTenths);
   _archive.Value(garrisonLostPoints);
   _archive.Value(plundered);
+  _archive.Value(scuttled);
+}
+
+void OrderResult::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(order);
+  _archive.Value(lapsed);
+}
+
+void SettlementReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(settlement.index);
+  at.Serialize(_archive);
+  SerializeOptionalTime(_archive, siegeSince);
+  std::uint64_t count = contacts.size();
+  _archive.Count(count, CONTACT_BYTES);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood())
+    {
+      return;
+    }
+    contacts.assign(static_cast<std::size_t>(count), ForceId{});
+  }
+  for (ForceId& contact : contacts)
+  {
+    _archive.Value(contact.index);
+  }
+  _archive.Value(contactPoints);
+  SerializeItems(_archive, forces, FORCE_REPORT_BYTES);
+  _archive.Value(fought);
+}
+
+void Identification::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(contact.index);
+  _archive.Value(empire.index);
+  _archive.Value(strengthPoints);
+  seen.Serialize(_archive);
+}
+
+void SituationReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(region.index);
+  situation.Serialize(_archive);
 }
 
 void DetailReport::Serialize(NeuronCore::SaveArchive& _archive)

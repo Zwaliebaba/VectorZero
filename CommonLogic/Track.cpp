@@ -24,6 +24,10 @@ constexpr double VELOCITY_INTERVAL_SECONDS = 1.0;
 // tolerance for the arithmetic of the velocity above, not a value a playtest would change.
 constexpr double AT_REST_METERS_PER_SECOND = 1.0;
 
+// A contact reported closer than this to a settlement is at it: docked there, arriving, or leaving.
+// The same kind of tolerance as the one above.
+constexpr double AT_BODY_METERS = 1000.0;
+
 [[nodiscard]] double Dot(Vec2 _a, Vec2 _b) noexcept
 {
   return _a.x * _b.x + _a.y * _b.y;
@@ -189,6 +193,99 @@ SimTime EarliestArrival(const TrackReport& _report, const StarSystem& _system, B
   const bool atRest = relative.Length() < AT_REST_METERS_PER_SECOND && _report.accelerationMetersPerSecondSquared.Length() == 0.0;
   const double seconds = atRest ? 2.0 * std::sqrt(distance / thrust) : std::sqrt(2.0 * distance / thrust);
   return _report.lightLeft + SimDuration::SecondsRoundedUp(seconds);
+}
+
+bool MovingAway(const TrackReport& _report, const StarSystem& _system, BodyId _settlement)
+{
+  const double seen = _report.lightLeft.InSeconds();
+  const Vec2 relative = _report.velocityMetersPerSecond - BodyVelocityAt(_system, _settlement, seen);
+  const Vec2 toward = _system.BodyPositionAt(_settlement, seen) - _report.positionMeters;
+  return relative.Length() >= AT_REST_METERS_PER_SECOND && Dot(relative, toward) < 0.0;
+}
+
+bool CourseLeadsInto(const TrackReport& _report, const StarSystem& _system, GroupId _group, SimTime _now)
+{
+  if (_report.brightness == Brightness::Coasting)
+  {
+    return false;
+  }
+  const Vec2 velocity = _report.velocityMetersPerSecond;
+  const Vec2 line = velocity.Length() >= AT_REST_METERS_PER_SECOND ? velocity : _report.accelerationMetersPerSecondSquared;
+  const double length = line.Length();
+  if (length == 0.0)
+  {
+    return false;
+  }
+  const Vec2 direction = line * (1.0 / length);
+  const double toleranceMeters = COURSE_TOLERANCE_KILOMETERS * METERS_PER_KILOMETER;
+  const SimDuration step = SimDuration::Hours(COURSE_STEP_HOURS);
+  const SimTime last = _now + SimDuration::Days(COURSE_LOOKAHEAD_DAYS);
+  for (SimTime at = _now; at <= last; at = at + step)
+  {
+    const Vec2 offset = _system.GroupCenterAt(_group, at.InSeconds()) - _report.positionMeters;
+    const double along = Dot(offset, direction);
+    if (along > 0.0 && (offset - direction * along).Length() <= toleranceMeters)
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool IsAt(const TrackReport& _report, const StarSystem& _system, BodyId _settlement)
+{
+  return Distance(_report.positionMeters, _system.BodyPositionAt(_settlement, _report.lightLeft.InSeconds())) < AT_BODY_METERS;
+}
+
+TrackReport ReportAt(const TrackReport& _report, SimTime _now, const StarSystem& _system, BodyId _settlement,
+                     std::span<const SensorCover> _cover)
+{
+  if (_now <= _report.lightLeft)
+  {
+    return _report;
+  }
+  const TrackAssessment assessment = AssessTrack(_report, _now, _system, _cover);
+  const double age = (_now - _report.lightLeft).InSeconds();
+  TrackReport projected = _report;
+  projected.lightLeft = _now;
+  projected.positionMeters = assessment.positionMeters;
+  if (assessment.state == TrackState::Held)
+  {
+    // Its burn goes on as it was seen, until a braking contact comes to rest.
+    const bool stopped = assessment.stopTime.has_value() && *assessment.stopTime <= _now;
+    projected.velocityMetersPerSecond =
+      stopped ? RestFrameVelocity(_report, _system) : _report.velocityMetersPerSecond + _report.accelerationMetersPerSecondSquared * age;
+    if (stopped)
+    {
+      projected.accelerationMetersPerSecondSquared = Vec2{};
+    }
+    return projected;
+  }
+
+  // Out of view it may be anywhere in its corridor or circle: as near the settlement as that allows.
+  const Vec2 toward = _system.BodyPositionAt(_settlement, _now.InSeconds()) - assessment.positionMeters;
+  const double distance = toward.Length();
+  if (distance > 0.0)
+  {
+    projected.positionMeters = assessment.positionMeters + toward * (std::min(distance, assessment.uncertaintyMeters) / distance);
+  }
+  return projected;
+}
+
+bool IsInbound(const Track& _track, SimTime _now, const StarSystem& _system, BodyId _settlement, std::span<const SensorCover> _cover)
+{
+  const TrackReport& seen = _track.Current().report;
+  if (AssessTrack(seen, _now, _system, _cover).state == TrackState::Lost)
+  {
+    return false;
+  }
+  const TrackReport report = ReportAt(seen, _now, _system, _settlement, _cover);
+  if (IsAt(report, _system, _settlement) || MovingAway(report, _system, _settlement))
+  {
+    return false;
+  }
+  return EarliestArrival(report, _system, _settlement) - _now < SimDuration::Hours(INBOUND_REACH_HOURS) ||
+         CourseLeadsInto(report, _system, _system.BodyAt(_settlement).group, _now);
 }
 
 } // namespace CommonLogic

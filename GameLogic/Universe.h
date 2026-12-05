@@ -1,6 +1,8 @@
 #pragma once
 
+#include "Convoy.h"
 #include "EventQueue.h"
+#include "Governor.h"
 #include "Pool.h"
 #include "Random.h"
 #include "SaveArchive.h"
@@ -10,6 +12,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace GameLogic
@@ -98,10 +101,8 @@ public:
   {
     return m_world.AddForceInFlight(_empire, _strengthPoints, _from, _to, _departure, _profile, m_now, m_queue);
   }
-  CommonLogic::PlaceId AddRegion(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body)
-  {
-    return m_world.AddRegion(_empire, _body);
-  }
+  /// A region and its governor, whose daily summary is scheduled from now (S4.10).
+  CommonLogic::PlaceId AddRegion(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body);
   std::optional<CommonLogic::SeatId> AddSeat(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body,
                                              std::optional<CommonLogic::ForceId> _aboard = std::nullopt)
   {
@@ -125,6 +126,16 @@ public:
   {
     m_world.SetHostile(_a, _b);
   }
+  void SetRaider(CommonLogic::EmpireId _empire)
+  {
+    m_world.SetRaider(_empire);
+  }
+
+  /// A region's standing answers, as the run begins; in play they change by order.
+  bool SetDoctrine(CommonLogic::PlaceId _region, const CommonLogic::Doctrine& _doctrine)
+  {
+    return m_world.SetDoctrine(_region, _doctrine);
+  }
   bool SetHome(CommonLogic::ForceId _force, CommonLogic::BodyId _home)
   {
     return m_world.SetHome(_force, _home);
@@ -141,8 +152,33 @@ public:
   /// Sends a docked force to _to now. The primitive the operations of S4.6 are built on.
   bool Dispatch(CommonLogic::ForceId _force, CommonLogic::BodyId _to, const CommonLogic::FlightProfile& _profile)
   {
-    return m_world.Dispatch(_force, _to, _profile, m_now, m_queue);
+    return m_world.Dispatch(_force, _to, _profile, m_now, m_delayScaleHundredths, m_queue);
   }
+
+  // ── Doctrine, convoys and the trader (S4.4, S4.5) ──────────────────────────────────────────────
+
+  /// The governor of _region, or nothing for a place that is not a region.
+  [[nodiscard]] const Governor* GovernorOf(CommonLogic::PlaceId _region) const noexcept;
+  [[nodiscard]] std::span<const Governor> Governors() const noexcept
+  {
+    return m_governors;
+  }
+
+  /// A convoy between two settlements of one empire, with its stores in their regions' keeping.
+  /// One due to leave is scheduled to; one whose departure has passed is already loaded and on its
+  /// way. Its index, or nothing when it is not such a convoy or its flight cannot be planned.
+  std::optional<std::uint32_t> AddConvoy(Convoy _convoy);
+  [[nodiscard]] std::span<const Convoy> Convoys() const noexcept
+  {
+    return m_convoys;
+  }
+
+  /// A convoy that leaves every _route.intervalDays from _route.next.
+  bool AddRoute(ConvoyRoute _route);
+
+  /// The trader calls at _body every TRADER_CALL_INTERVAL_DAYS, counted from the start of the run.
+  void AddTraderPort(CommonLogic::BodyId _body);
+  [[nodiscard]] bool IsTraderPort(CommonLogic::BodyId _body) const noexcept;
 
   /// _settlement's response budget now, for _seat (S4.3).
   [[nodiscard]] CommonLogic::ResponseBudget ResponseBudgetOf(SettlementId _settlement, CommonLogic::SeatId _seat) const
@@ -195,6 +231,8 @@ public:
   [[nodiscard]] std::uint64_t StateHash() const;
 
 private:
+  friend class Governor;
+
   struct PoolState
   {
     CommonLogic::Pool pool; // at its rate: the base and its settlements' shares
@@ -224,15 +262,48 @@ private:
   /// reserve is taken, and the world does the rest (section 13).
   void FireSiegeFalls(SettlementId _settlement, CommonLogic::SimTime _since);
 
+  /// Half of what each store of _region holds above its reserve, rounded down to the tenth, taken
+  /// from the stores: what a sack carries off, and what a scuttle destroys.
+  [[nodiscard]] Plunder TakeHalfAboveReserve(CommonLogic::PlaceId _region);
+
+  void FireScuttle(SettlementId _settlement, CommonLogic::SimTime _since);
+  void FireConvoyDeparts(std::uint32_t _convoy, CommonLogic::SimTime _departure);
+  void FireConvoyArrives(std::uint32_t _convoy, CommonLogic::SimTime _arrival);
+  void FireRouteDue(std::uint32_t _route);
+
+  /// Convoys held at _body by its standing to leave now.
+  void ReleaseHeld(CommonLogic::BodyId _body);
+
+  /// Adds _amountTenths to _pool now, or takes it when negative, and predicts the pool again.
+  void Deliver(std::uint32_t _pool, std::int64_t _amountTenths);
+
+  /// The governor of _region, and of the region that keeps _pool.
+  [[nodiscard]] Governor* GovernorFor(CommonLogic::PlaceId _region) noexcept;
+  [[nodiscard]] Governor* GovernorOfPool(std::uint32_t _pool) noexcept;
+  void Assess(CommonLogic::PlaceId _region);
+  void AssessAll();
+
   /// Sets the rate of each pool _settlement has a share of to its base and every settlement's share
   /// that is flowing now: a share that makes nothing while output is stopped, and one that uses
   /// always. Rebases and predicts each pool whose rate changes.
   void UpdateRates(SettlementId _settlement);
   void UpdateRate(std::uint32_t _pool);
 
+  /// Works out again the rates of every store of _pool's region: an empty store stops what the
+  /// whole region makes (the owner's answer of 5 December 2026).
+  void UpdateRegionOf(std::uint32_t _pool);
+
+  /// The rate of _pool from its base and its settlements' shares as they flow now: a share that
+  /// makes nothing while output is stopped, a quarter less while its settlement stands to, and every
+  /// share halved in a region that rations, when _rationing.
+  [[nodiscard]] std::int64_t RateOf(std::uint32_t _pool, bool _rationing) const;
+
   /// Recomputes the pool's alarm and reschedules its threshold events, cancelling those it had.
   /// Called inside an event, and when the pool is added; never between events.
   void Predict(std::uint32_t _pool);
+
+  /// Schedules _pool's alarm and its emptying, from _amount and _rate as they stand now.
+  void ScheduleAlarms(std::uint32_t _pool, std::int64_t _amount, std::int64_t _rate);
 
   CommonLogic::SimTime m_now;
   std::int32_t m_delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS;
@@ -240,6 +311,10 @@ private:
   EventQueue m_queue;
   std::vector<PoolState> m_pools;
   World m_world;
+  std::vector<Governor> m_governors; // one for each region, in the order of their places
+  std::vector<Convoy> m_convoys;
+  std::vector<ConvoyRoute> m_routes;
+  std::vector<CommonLogic::BodyId> m_traderPorts;
   std::uint64_t m_eventsFired = 0;
 };
 

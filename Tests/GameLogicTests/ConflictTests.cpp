@@ -2,6 +2,7 @@
 
 #include "Fight.h"
 #include "Flight.h"
+#include "Governor.h"
 #include "Random.h"
 #include "ResponseBudget.h"
 #include "RulersDesk.h"
@@ -120,15 +121,35 @@ TEST_CLASS(RegionTests)
 {
 public:
   // Section 12: Halla uses 3 and Tuve 1 a day, and Home makes none.
-  TEST_METHOD(HomesPropellantLastsTwelveAndAHalfDaysWithoutConvoys)
+  // Home's propellant, 50 at 4 a day, would last twelve and a half days. Running low raises supply
+  // low, and with no standing answer Home rations at act-by (section 13): from then it uses half, and
+  // runs dry when the half rate says, not on day 12.
+  TEST_METHOD(HomesPropellantLastsUntilTheHalfRateRunsItDryOnceHomeRations)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
     GameLogic::Universe& universe = desk.universe;
     Assert::AreEqual(std::int64_t{-40}, universe.PoolRatePerDayTenths(desk.homePropellant));
 
-    static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Days(12) + SimDuration::Hours(11)));
+    static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Days(3)));
+    const GameLogic::Governor* home = universe.GovernorOf(desk.home);
+    Assert::IsTrue(home != nullptr);
+    const CommonLogic::Situation* low = home->FindOpen({CommonLogic::SituationKind::SupplyLow, desk.homePropellant});
+    Assert::IsTrue(low != nullptr && low->actBy.has_value());
+    const SimTime actBy = low->actBy.value_or(SimTime::Start());
+
+    static_cast<void>(universe.AdvanceTo(actBy - SimDuration::Milliseconds(1)));
+    Assert::AreEqual(std::int64_t{-40}, universe.PoolRatePerDayTenths(desk.homePropellant));
+    static_cast<void>(universe.AdvanceTo(actBy));
+    Assert::IsTrue(home->IsRationing());
+    Assert::AreEqual(std::int64_t{-20}, universe.PoolRatePerDayTenths(desk.homePropellant));
+
+    const std::int64_t left = universe.PoolAmountTenths(desk.homePropellant);
+    const SimTime dry = actBy + SimDuration::Milliseconds(left * SimDuration::Days(1).InMilliseconds() / 20);
+    Assert::IsTrue(dry > SimTime::Start() + SimDuration::Days(12) + SimDuration::Hours(12));
+    // Within the 72 minutes a tenth lasts at the half rate, either side.
+    static_cast<void>(universe.AdvanceTo(dry - SimDuration::Hours(2)));
     Assert::IsFalse(universe.IsPoolEmpty(desk.homePropellant));
-    static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Days(12) + SimDuration::Hours(12)));
+    static_cast<void>(universe.AdvanceTo(dry + SimDuration::Hours(2)));
     Assert::IsTrue(universe.IsPoolEmpty(desk.homePropellant));
   }
 
@@ -145,7 +166,8 @@ public:
   }
 
   // Farpoint falls to raiders: its 5 a day stops for 7 days, and the Pale's two stores lose half of
-  // what they hold above the reserve.
+  // what they hold above the reserve. Pale Harbor stands to while the raiders are within a day of it,
+  // so what the sack stops is read as the change it makes.
   TEST_METHOD(ASackedSettlementsShareStopsForSevenDays)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
@@ -155,9 +177,9 @@ public:
     Assert::AreEqual(std::int64_t{80}, universe.PoolRatePerDayTenths(desk.palePropellant));
 
     static_cast<void>(universe.AdvanceTo(falls - SimDuration::Milliseconds(1)));
-    Assert::AreEqual(std::int64_t{80}, universe.PoolRatePerDayTenths(desk.palePropellant));
+    const std::int64_t before = universe.PoolRatePerDayTenths(desk.palePropellant);
     static_cast<void>(universe.AdvanceTo(falls));
-    Assert::AreEqual(std::int64_t{30}, universe.PoolRatePerDayTenths(desk.palePropellant));
+    Assert::AreEqual(before - 50, universe.PoolRatePerDayTenths(desk.palePropellant));
     Assert::IsTrue(universe.Truth().SettlementAt(desk.farpoint).OutputStoppedAt(falls));
 
     const GameLogic::Force& loaded = universe.Truth().ForceAt(raider);
@@ -172,21 +194,27 @@ public:
     Assert::IsFalse(universe.Truth().DockedAt(raider, falls).has_value());
     const SimTime resumes = falls + SimDuration::Days(CommonLogic::SACK_OUTPUT_STOP_DAYS);
     static_cast<void>(universe.AdvanceTo(resumes - SimDuration::Milliseconds(1)));
-    Assert::AreEqual(std::int64_t{30}, universe.PoolRatePerDayTenths(desk.palePropellant));
+    Assert::AreEqual(std::int64_t{30}, universe.PoolRatePerDayTenths(desk.palePropellant)); // the raiders have gone
     static_cast<void>(universe.AdvanceTo(resumes));
     Assert::AreEqual(std::int64_t{80}, universe.PoolRatePerDayTenths(desk.palePropellant));
   }
 
-  // What a sack stops is what the settlement makes; what it uses goes on.
+  // What a sack stops is what the settlement makes; what it uses goes on. Home's reserve stays, so
+  // that Tuve falls.
   TEST_METHOD(ASackedSettlementGoesOnUsingWhatItUses)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
     GameLogic::Universe& universe = desk.universe;
+    CommonLogic::Doctrine stay;
+    stay.Stand(CommonLogic::Response::Stay);
+    Assert::IsTrue(universe.SetDoctrine(desk.home, stay));
     const ForceId raider = RaiderArriving(universe, 3, ASHFALL, BodyId{2}, SimTime::Start() + SimDuration::Days(5));
     const SimTime falls = ArrivalOf(universe, raider) + SimDuration::Hours(CommonLogic::DEVELOPED_SIEGE_CLOCK_HOURS);
+    static_cast<void>(universe.AdvanceTo(falls - SimDuration::Milliseconds(1)));
+    const std::int64_t before = universe.PoolRatePerDayTenths(desk.homePropellant);
     static_cast<void>(universe.AdvanceTo(falls));
     Assert::IsTrue(universe.Truth().SettlementAt(desk.tuve).OutputStoppedAt(falls));
-    Assert::AreEqual(std::int64_t{-40}, universe.PoolRatePerDayTenths(desk.homePropellant));
+    Assert::AreEqual(before, universe.PoolRatePerDayTenths(desk.homePropellant));
   }
 };
 
@@ -378,11 +406,15 @@ public:
   }
 
   // A relief of 4 from Pale Harbor finds a raider of 2 at Farpoint, which refuses and goes: the clock
-  // stops. A second raider later starts it afresh.
+  // stops. A second raider later starts it afresh. The Pale's reserve stays until it is ordered, so
+  // that the relief is the test's.
   TEST_METHOD(TheClockRestartsOnRelief)
   {
     EmptyPale pale;
     GameLogic::Universe& universe = pale.universe;
+    CommonLogic::Doctrine stay;
+    stay.Stand(CommonLogic::Response::Stay);
+    Assert::IsTrue(universe.SetDoctrine(pale.region, stay));
     const ForceId relief = universe.AddForce(PLAYER_EMPIRE, 4, PALE_HARBOR);
     const ForceId raider = RaiderArriving(universe, 2, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
     const SimTime arrives = ArrivalOf(universe, raider);

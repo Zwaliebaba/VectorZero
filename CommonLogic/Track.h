@@ -86,4 +86,30 @@ struct TrackAssessment
 /// least time over every speed it could have, and 2·√(d / g) for one seen at rest (MvpPlan 3.5).
 [[nodiscard]] SimTime EarliestArrival(const TrackReport& _report, const StarSystem& _system, BodyId _settlement);
 
+/// Whether the contact last reported by _report was moving away from _settlement when it was seen.
+[[nodiscard]] bool MovingAway(const TrackReport& _report, const StarSystem& _system, BodyId _settlement);
+
+/// Whether a burning contact's line of flight leads into _group: it passes within
+/// COURSE_TOLERANCE_KILOMETERS of where the group will be at some moment from _now, ahead of the
+/// contact. Until it brakes, a contact's course is known only this far (section 13).
+[[nodiscard]] bool CourseLeadsInto(const TrackReport& _report, const StarSystem& _system, GroupId _group, SimTime _now);
+
+/// Whether the contact last reported by _report was at _settlement when it was seen: docked there,
+/// in the last seconds of its arrival, or in the first of its departure.
+[[nodiscard]] bool IsAt(const TrackReport& _report, const StarSystem& _system, BodyId _settlement);
+
+/// The contact last reported by _report as it would be reported at _now, by what its track allows:
+/// held, its burn carried on, or its rest once its braking ends; out of view, on its line and as
+/// near _settlement as its corridor or circle allows. The reach of situation 1 is measured from
+/// here, so that a steady burn, which is reported once, is not measured from where it began.
+[[nodiscard]] TrackReport ReportAt(const TrackReport& _report, SimTime _now, const StarSystem& _system, BodyId _settlement,
+                                   std::span<const SensorCover> _cover);
+
+/// Whether the contact of _track threatens _settlement at _now, by the rule of situation 1 (the
+/// owner's answer of 5 December 2026): it is not at the settlement already, docked or leaving, it
+/// is not moving away and is not lost, and either it could arrive within INBOUND_REACH_HOURS or it
+/// is burning on a course that leads into the settlement's group.
+[[nodiscard]] bool IsInbound(const Track& _track, SimTime _now, const StarSystem& _system, BodyId _settlement,
+                             std::span<const SensorCover> _cover);
+
 } // namespace CommonLogic

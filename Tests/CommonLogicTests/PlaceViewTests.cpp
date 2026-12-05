@@ -1,12 +1,18 @@
 #include "pch.h"
 
 #include "Arden.h"
+#include "Catalogue.h"
+#include "Doctrine.h"
+#include "Fight.h"
 #include "Message.h"
+#include "Order.h"
 #include "PlaceView.h"
 #include "SaveArchive.h"
 #include "SimTime.h"
+#include "Situation.h"
 
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -30,6 +36,52 @@ namespace
   report.lightLeft = SimTime::Start() + SimDuration::Minutes(_seenMinutes);
   report.positionMeters = {static_cast<double>(_contact) * 1e9, static_cast<double>(_seenMinutes) * 1e6};
   return report;
+}
+
+/// _value written, read back and written again: the same bytes, with nothing left over.
+template <typename T> [[nodiscard]] bool SurvivesASave(T& _value)
+{
+  auto written = NeuronCore::SaveArchive::ForWriting();
+  _value.Serialize(written);
+  auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
+  T loaded{};
+  loaded.Serialize(reader);
+  if (!reader.IsGood() || !reader.AtEnd())
+  {
+    return false;
+  }
+  auto again = NeuronCore::SaveArchive::ForWriting();
+  loaded.Serialize(again);
+  return written.Bytes() == again.Bytes();
+}
+
+/// A situation with every optional part filled in.
+[[nodiscard]] CommonLogic::Situation FullSituation()
+{
+  CommonLogic::Situation situation;
+  situation.id = 7;
+  situation.about = {CommonLogic::SituationKind::UnknownContactInbound, 3};
+  situation.contact = ForceId{12};
+  situation.opened = SimTime::Start() + SimDuration::Hours(2);
+  situation.actBy = SimTime::Start() + SimDuration::Hours(5);
+  situation.applied = CommonLogic::Response::CoverTheApproach;
+  situation.byOrder = true;
+  situation.ended = SimTime::Start() + SimDuration::Hours(9);
+  return situation;
+}
+
+/// A message from region 2 to place 0 carrying _payload.
+[[nodiscard]] CommonLogic::Message MessageOf(CommonLogic::MessagePayload _payload)
+{
+  CommonLogic::Message message;
+  message.id = 41;
+  message.sender = CommonLogic::PlaceId{2};
+  message.recipient = CommonLogic::PlaceId{0};
+  message.emitted = SimTime::Start() + SimDuration::Hours(3);
+  message.emittedMeters = {1e11, -2e10};
+  message.arrival = SimTime::Start() + SimDuration::Hours(8);
+  message.payload = std::move(_payload);
+  return message;
 }
 
 } // namespace
@@ -107,6 +159,62 @@ public:
     Assert::IsTrue(written.Bytes() == again.Bytes());
     Assert::AreEqual(std::size_t{2}, loaded.Cover().size());
     Assert::AreEqual(std::size_t{2}, loaded.Find(ForceId{4})->readings.size());
+  }
+
+  // Stage 4's records, each written, read and written again to the same bytes: a doctrine with a
+  // standing answer, a situation, an order with its premise, and each new message.
+  TEST_METHOD(StageFoursRecordsSurviveASave)
+  {
+    CommonLogic::Doctrine doctrine;
+    doctrine.Stand(CommonLogic::Response::Shadow);
+    doctrine.Stand(CommonLogic::Response::BuyThemOff);
+    Assert::IsTrue(SurvivesASave(doctrine));
+
+    CommonLogic::Situation situation = FullSituation();
+    Assert::IsTrue(SurvivesASave(situation));
+
+    CommonLogic::Order order;
+    order.id = 9;
+    order.kind = CommonLogic::OrderKind::Answer;
+    order.seat = CommonLogic::SeatId{0};
+    order.recipient = CommonLogic::PlaceId{2};
+    order.sent = SimTime::Start() + SimDuration::Hours(1);
+    order.response = CommonLogic::Response::TurnBack;
+    order.odds = CommonLogic::AcceptedOdds::TwoToOne;
+    order.premise = {CommonLogic::SituationKind::ConvoyThreatened, 1};
+    CommonLogic::Message ordered = MessageOf(order);
+    Assert::IsTrue(SurvivesASave(ordered));
+
+    CommonLogic::Message reported = MessageOf(CommonLogic::SituationReport{CommonLogic::PlaceId{2}, FullSituation()});
+    Assert::IsTrue(SurvivesASave(reported));
+
+    CommonLogic::Message identified = MessageOf(CommonLogic::Identification{ForceId{12}, CommonLogic::EmpireId{1}, 4, SimTime::Start()});
+    Assert::IsTrue(SurvivesASave(identified));
+
+    CommonLogic::Summary summary;
+    summary.asOf = SimTime::Start() + SimDuration::Days(1);
+    summary.tracks = {Report(4, 0, true, 10), Report(6, 1, false, 11)};
+    summary.pools = {{4, 300, -60}, {5, 1'000, 20}};
+    CommonLogic::Message summarized = MessageOf(summary);
+    Assert::IsTrue(SurvivesASave(summarized));
+  }
+
+  // A view that has heard a situation, an identification and a summary keeps them through a save.
+  TEST_METHOD(AViewOfSituationsAndStoresSurvivesASave)
+  {
+    CommonLogic::PlaceView view;
+    const SimTime now = SimTime::Start() + SimDuration::Days(1);
+    CommonLogic::Summary summary;
+    summary.asOf = now - SimDuration::Hours(5);
+    summary.tracks = {Report(4, 0, true, 10)};
+    summary.pools = {{4, 300, -60}, {5, 1'000, 20}};
+    view.Receive(MessageOf(summary), now);
+    view.Receive(MessageOf(CommonLogic::SituationReport{CommonLogic::PlaceId{2}, FullSituation()}), now);
+    view.Receive(MessageOf(CommonLogic::Identification{ForceId{4}, CommonLogic::EmpireId{1}, 4, SimTime::Start()}), now);
+    Assert::AreEqual(std::size_t{2}, view.Pools().size());
+    Assert::AreEqual(std::size_t{1}, view.Situations().size());
+    Assert::IsTrue(view.Find(ForceId{4}) != nullptr && view.FindIdentification(ForceId{4}) != nullptr);
+    Assert::IsTrue(SurvivesASave(view));
   }
 };
 
