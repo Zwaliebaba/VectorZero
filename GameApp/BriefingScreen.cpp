@@ -541,7 +541,11 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
                           const float height = _ui.Measure(name, style, _rect.Width()).height;
                           _ui.Label({_rect.left, _rect.Center().y - height * 0.5f, _rect.right, _rect.bottom}, name, style,
                                     theme.mutedText);
-                          const float left = _rect.left + textWidth + _ui.SpacingPixels() * 0.5f;
+                          // The "?" is drawn just after the heading, centered in its target, which may reach back over the
+                          // heading's end: the heading is not a target itself.
+                          const float mark = _ui.Measure(L"?", _ui.Body(), _rect.Width()).width;
+                          const float middle = _rect.left + textWidth + _ui.SpacingPixels() * 0.5f + mark * 0.5f;
+                          const float left = std::max(_rect.left, middle - explain * 0.5f);
                           if (Explain(_ui, NeuronClient::MakeId("briefing-explain", static_cast<std::uint64_t>(shownGroup)),
                                       {left, _rect.top, left + explain, _rect.bottom}, name))
                           {

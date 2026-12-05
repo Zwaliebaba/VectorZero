@@ -306,7 +306,19 @@ RegionsResult RegionsScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rec
     return result;
   }
 
-  // Two panes and up: the ladder, and beside it the region or its standing orders.
+  // Two panes and up: the ladder, and beside it the region or its standing orders. With nothing
+  // chosen, the nearest region stands open, as regions-desktop.png draws it.
+  if (m_detail == Detail::None && !ladder.empty())
+  {
+    if (!m_open.has_value() || *m_open != ladder.front()->region)
+    {
+      ForgetChanges();
+    }
+    open = ladder.front();
+    m_open = open->region;
+    m_detail = Detail::Region;
+    m_detailPage = 0;
+  }
   const float split = _area.left + _area.Width() * LADDER_SHARE;
   ShowLadder(_ui, {_area.left, _area.top, split - spacing, _area.bottom}, _feed, ladder, result);
   const NeuronClient::Rect right = {split + spacing, _area.top, _area.right, _area.bottom};
@@ -454,7 +466,9 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
 
   std::wstring name = Capitalized(Widen(_region.name));
   const CommonLogic::SimDuration light = LightFrom(_feed, _region);
-  const float width = area.Width();
+  // The blocks are measured at the width they are drawn at, inside the panel's margin.
+  const NeuronClient::Rect page = area.Inflated(-spacing);
+  const float width = page.Width();
   const NeuronClient::TextStyle heading = _ui.Heading();
   const NeuronClient::TextStyle bold = Bold(_ui);
   std::vector<Block> blocks;
@@ -578,7 +592,7 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
                     }});
 
   _ui.Panel(area);
-  ShowPaged(_ui, area.Inflated(-spacing), blocks, m_detailPage, NeuronClient::MakeId("regions-region"));
+  ShowPaged(_ui, page, blocks, m_detailPage, NeuronClient::MakeId("regions-region"));
 }
 
 void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const CommonLogic::BriefRegion& _region,
@@ -707,6 +721,41 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
     if (_pending.has_value())
     {
       _changing.push_back(std::format(L"Changing to {} · not sent yet", _labels[*_pending]));
+    }
+    if (!twoColumns)
+    {
+      // On one column a section turns the page an option at a time, so that no block is taller
+      // than the page and the first page is not left with the heading alone. The options keep the
+      // ids OptionGroup would give them.
+      std::wstring headingText(_heading);
+      sections.push_back({TextHeight(_ui, headingText, bold, sectionWidth) + spacing * 0.25f + TextHeight(_ui, _when, body, sectionWidth),
+                          [&_ui, &theme, spacing, headingText, when = std::move(_when)](const NeuronClient::Rect& _rect)
+                          {
+                            const float top = _rect.top + _ui.Label(_rect, headingText, Bold(_ui), theme.text) + spacing * 0.25f;
+                            _ui.Label({_rect.left, top, _rect.right, _rect.bottom}, when, _ui.Body(), theme.mutedText);
+                          }});
+      const std::size_t selected = _pending.value_or(_current);
+      for (std::size_t index = 0; index < _labels.size(); ++index)
+      {
+        sections.push_back({_ui.OptionHeight(measured[index], sectionWidth),
+                            [&_ui, label = _labels[index], line = _lines[index], badge = index == _default, chosen = index == selected,
+                             id = NeuronClient::ChildId(_id, index), index, choose = _choose](const NeuronClient::Rect& _rect)
+                            {
+                              const NeuronClient::OptionDesc option = {label, line, badge ? L"Default" : L"", NeuronClient::Glyph::None,
+                                                                       false};
+                              if (_ui.Option(id, _rect, option, chosen))
+                              {
+                                choose(index);
+                              }
+                            }});
+      }
+      for (std::wstring& line : _changing)
+      {
+        const float lineHeight = TextHeight(_ui, line, body, sectionWidth);
+        sections.push_back({lineHeight, [&_ui, &theme, text = std::move(line)](const NeuronClient::Rect& _rect)
+                            { _ui.Label(_rect, text, _ui.Body(), theme.motion); }});
+      }
+      return;
     }
     float height = TextHeight(_ui, _heading, bold, sectionWidth) + spacing * 0.25f + TextHeight(_ui, _when, body, sectionWidth) +
                    spacing * 0.5f + _ui.OptionGroupHeight(measured, sectionWidth);

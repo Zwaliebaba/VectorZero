@@ -12,12 +12,12 @@ There is no GPU here, so the screens were not seen on a device. They were seen a
 
 The driver measures text with Inter's advance widths, and the pictures draw it in Inter, so the wrapping is close to the real thing but not identical. Segoe UI is slightly narrower than Inter. Line height is approximated at 1.33 em. Spheres and segments are drawn flat. **None of these pictures is a GPU capture**, and every one says so in a strip at its foot. A finding that rests on a few pixels of overlap is marked as such. The findings rest on the code first and the picture second.
 
-The three size classes used the sizes and densities the kit's tests use:
+The three size classes used these sizes and densities (`Tools/ScreenPreview`):
 
 | Class | Pixels | Density |
 |---|---|---|
 | Phone | 780 × 1688 | 70 px/mm |
-| Tablet | 2560 × 1706 | 274 dpi |
+| Tablet | 2560 × 1706 | 274 mm wide, 9.3 px/mm |
 | Desktop | 3200 × 2000 | 192 dpi |
 
 The scenarios used:
@@ -26,7 +26,7 @@ The scenarios used:
 - **quiet**: the one-raid run at Thu 07:00, with a Pale standing-order change in flight. Nothing needs you.
 - **drill**: the one-raid run at Mon 07:20. Three things need you: two convoys and a contact.
 
-The driver and the renderer are scratch tools and are not committed. They can be added under `Tools/` if the owner wants the previews to be repeatable.
+The driver and the renderer are in [`Tools/ScreenPreview/`](../../Tools/ScreenPreview/README.md), and re-run at any commit.
 
 The previews are in [`RedesignReview1/`](RedesignReview1/):
 
@@ -196,8 +196,33 @@ Rank is by how much the difference costs a first-time player on the device run: 
 - **Phone Regions.** Phone Regions shows one card per page, because the ladder pages whole cards and each card is tall. The mockup shows two and a half. This slows a newcomer a little. Shorten the phone card to status, places and forces on one line each.
 - **Desktop Regions.** The desktop Regions pane is empty until a region is chosen, and says only "Choose a region." (`GameApp/RegionsScreen.cpp:324`). Interface.md 6.3 does not say what shows with nothing chosen. Compare `Mockups/Redesign/regions-desktop.png`, and if it shows a region open, open the nearest by default. This does not matter on the drill's path.
 
-## Not checked, or not settled
+## Settled since
 
-- **Tablet map tab.** On the tablet, a tap on "Map" did not bring up the map in the preview. This may be the driver's tap landing on the wrong rectangle. It was not settled, so check it on the device.
-- **Desktop Standing orders.** The desktop Standing orders page was not reached in the preview, because the tap opened no region. The phone's Standing orders page was rendered but not compared line by line with 6.2.
+The two screens the first pass could not reach were taken again with `Tools/ScreenPreview`. Both had failed for the same reason: a first-encounter hint takes the next tap anywhere on the screen, as it does in the game. The first pass's driver tapped through the hint without closing it, so the tap was spent on the hint.
+
+- **Tablet map tab.** "Map" opens the map, with "Back" beside the tabs. The tap gives the same frame as the 4 key, which `SeatScreensTests` also checks. It is not a defect.
+- **Desktop Standing orders.** The page opens from the region beside the ladder, and it matches Interface.md 6.2: the fight limit and the five situations two abreast, the defaults marked, and the footer's "Choose an option to change it."
 - **What the previews cannot show.** Nothing here says how the screens read on the ARM64 device's panel, at its real text rendering, or under touch. Those are the device run's to say.
+
+## Follow-up (5 December 2026)
+
+The conductor split the list:
+
+- Findings 1–4, 6, 8 and 12 went to the Briefing session.
+- Finding 7 went to the map session.
+- Finding 5 went to the Briefing session, with the owner's decision that a convoy is named by its route, for example "the Farpoint–Home convoy", with its departure when two convoys share a route.
+- Findings 9, 10, 11 and 13 were fixed on `claude/stage4-review`, with the tool.
+
+Pictures of the fixes are in [`RedesignReview1/`](RedesignReview1/), named `after-*.png`.
+
+| Finding | Outcome |
+|---|---|
+| 9. Two "New operation" buttons | **Fixed.** The interim button in `SeatScreens` is gone. The Regions tab's own pinned "New operation" opens the composer through `RegionsResult::newOperation`, as it already could. |
+| 10. Status tag over "Places" | **Fixed.** `ShowRegion` measures its blocks at the width they are drawn at (`after-p-region.png`). |
+| 11. What's coming on the phone | **Partly withdrawn, and fixed where real.** The "24 h \| 14 days" toggle sits at the content's top like every other tab's first row. It looked as if it overlapped the top bar only because finding 1's wrapped clock line runs down over it, so it goes with finding 1. The count bubbles did not overlap when taken again. The real defect was the 14-day strip's day names running into one another on the phone ("TuWeThuFri…"). They are now thinned evenly, to every third day on the phone; the desktop keeps all 14 (`after-p-coming14.png`). |
+| 13. Headline subline colour | **Withdrawn.** Interface.md 5.2 asks for the line below the headline to be muted. |
+| 13. Group heading "?" | **Fixed.** The "?" sits just after its heading, and its 9 mm target reaches back over the heading's end. |
+| 13. Map controls | **Withdrawn.** "2D" and "3D" are Interface.md 8.7's words for that button. The framing button's glyph (■) is the kit's, where `map-desktop.png` draws ⤢. That difference is left to the map session, which owns `MapScreen`. |
+| 13. Phone Regions, one card per page | **Not fixed; for the owner.** At 70 mm wide, the second card does not fit whole in what the first leaves of the page, so the ladder pages a card at a time. Fixing finding 1 does not give that room back, because the clock line is drawn over the content rather than pushing it down. The mockup fits two and a half cards because its type is smaller relative to the screen. Smaller type on the phone is a decision for Interface.md 4, not a fix. |
+| 13. Desktop Regions empty | **Fixed.** From two panes up, the nearest region stands open beside the ladder when nothing is chosen, as `regions-desktop.png` draws it (`after-d-regions.png`). |
+| New: phone Standing orders | **Fixed.** Found while settling the desktop page. On the phone, the page read "Page 1 of 7" and its first page held the heading alone, because each section was one block and none fitted under the heading. On one column, a section now turns the page an option at a time, with the ids `OptionGroup` gives them, so each page is filled as far as whole options allow (`after-p-standing.png`). It is still 7 pages on a 70 mm phone: the page is short between the top bar, the pinned footer with its two rows and the page bar. Whether the phone should scroll here rather than page is the same question as ADR-024's for the Briefing. |
