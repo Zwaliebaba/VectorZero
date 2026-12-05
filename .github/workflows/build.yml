@@ -212,6 +212,30 @@ jobs:
           & $vstest $suites /Platform:x64 /Logger:trx /ResultsDirectory:TestResults
           if ($LASTEXITCODE -ne 0) { throw "vstest reported failures." }
 
+      # Where the test time goes, in the log rather than only in the uploaded .trx: the slowest
+      # twenty tests, then each suite's total. Reads every .trx under TestResults; finding none, or
+      # a .trx with no results in it, is a failure, because it means the step above reported nothing.
+      - name: Report the slowest tests
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem -Path TestResults -Recurse -Filter '*.trx' -File)
+          if ($files.Count -eq 0) { throw "No .trx under TestResults." }
+          $rows = foreach ($file in $files) {
+            [xml] $trx = Get-Content -Raw $file.FullName
+            $storage = @{}
+            foreach ($test in $trx.TestRun.TestDefinitions.UnitTest) { $storage[$test.id] = [IO.Path]::GetFileNameWithoutExtension($test.storage) }
+            foreach ($result in $trx.TestRun.Results.UnitTestResult) {
+              [pscustomobject] @{ Seconds = [TimeSpan]::Parse($result.duration).TotalSeconds; Suite = $storage[$result.testId]; Test = $result.testName; Outcome = $result.outcome }
+            }
+          }
+          if (@($rows).Count -eq 0) { throw "The .trx files hold no test results." }
+          Write-Output "--- slowest 20 of $(@($rows).Count) tests ---"
+          $rows | Sort-Object Seconds -Descending | Select-Object -First 20 | ForEach-Object { '{0,8:N2} s  {1,-18} {2} [{3}]' -f $_.Seconds, $_.Suite, $_.Test, $_.Outcome }
+          Write-Output "--- per suite ---"
+          $rows | Group-Object Suite | ForEach-Object { [pscustomobject] @{ Suite = $_.Name; Tests = $_.Count; Seconds = ($_.Group | Measure-Object Seconds -Sum).Sum } } |
+            Sort-Object Seconds -Descending | ForEach-Object { '{0,8:N2} s  {1,-18} {2} tests' -f $_.Seconds, $_.Suite, $_.Tests }
+
       # After the build, so that a compile error is reported as a compile error rather than as
       # forty linter findings about a file that does not parse. x64 only: naming and the checks
       # enabled in .clang-tidy do not depend on the target, and one pass is the gate.
