@@ -171,11 +171,14 @@ struct ArrivalBound
 [[nodiscard]] SimTime EstimatedActBy(const Situation& _situation, SimTime _arrival) noexcept;
 
 /// Whether _situation, open, unanswered and about a settlement, waits on a siege clock that its
-/// contact could have started by _now, as _arrival bounds it, and that the seat has not heard start:
-/// the governor has given it no act-by, and it is not an unknown contact inbound, whose act-by comes
-/// before the arrival. Standing orders hold; the desk files it "Watch: no siege heard", and the
-/// ledger's row for doctrine's answer reads the same (the owner's decision of 5 December 2026).
-[[nodiscard]] bool NoSiegeHeard(const Situation& _situation, const ArrivalBound& _arrival, SimTime _now) noexcept;
+/// contact could have started, as _arrival bounds it, and that the seat has not heard start though
+/// word of it could have reached the seat over _link by _now: the governor has given it no act-by,
+/// and it is not an unknown contact inbound, whose act-by comes before the arrival. Standing orders
+/// hold; the desk files it "Watch: no siege heard", and the ledger's row for doctrine's answer
+/// reads the same (the owner's decisions of 5 December 2026). Before word could have come, the row
+/// is not yet heard, as any other bound in the past.
+[[nodiscard]] bool NoSiegeHeard(const Situation& _situation, const ArrivalBound& _arrival, const SeatLink& _link, const StarSystem& _system,
+                                SimTime _now);
 
 /// The ledger of the situation _reading reports, from the seat's _view and nothing else.
 [[nodiscard]] Ledger ReadLedger(const PlaceView& _view, const SituationReading& _reading, const StarSystem& _system,

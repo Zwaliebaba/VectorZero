@@ -173,11 +173,17 @@ SimTime EstimatedActBy(const Situation& _situation, SimTime _arrival) noexcept
   return _arrival;
 }
 
-bool NoSiegeHeard(const Situation& _situation, const ArrivalBound& _arrival, SimTime _now) noexcept
+bool NoSiegeHeard(const Situation& _situation, const ArrivalBound& _arrival, const SeatLink& _link, const StarSystem& _system, SimTime _now)
 {
-  return !_situation.actBy.has_value() && !_situation.applied.has_value() && !_situation.ended.has_value() &&
-         IsAboutSettlement(_situation.about.kind) && _situation.about.kind != SituationKind::UnknownContactInbound && !_arrival.known &&
-         _arrival.at <= _now;
+  if (_situation.actBy.has_value() || _situation.applied.has_value() || _situation.ended.has_value() ||
+      !IsAboutSettlement(_situation.about.kind) || _situation.about.kind == SituationKind::UnknownContactInbound || _arrival.known ||
+      _arrival.at > _now)
+  {
+    return false;
+  }
+  // A siege that began at the bound is heard here a light delay later; until then no news is no news.
+  const BodyId settlement{static_cast<std::uint16_t>(_situation.about.subject)};
+  return _link.Heard(_system, settlement, _arrival.at) <= _now;
 }
 
 Ledger ReadLedger(const PlaceView& _view, const SituationReading& _reading, const StarSystem& _system, const LedgerInputs& _inputs)
@@ -240,7 +246,7 @@ Ledger ReadLedger(const PlaceView& _view, const SituationReading& _reading, cons
   {
     // The governor has given no act-by yet: the soonest the arrival allows.
     LedgerRow& answered = add(LedgerEvent::Answered, EstimatedActBy(situation, arrival.at), governor, false, true);
-    if (NoSiegeHeard(situation, arrival, _inputs.now))
+    if (NoSiegeHeard(situation, arrival, link, _system, _inputs.now))
     {
       answered.mark = LedgerMark::NoSiegeHeard;
     }

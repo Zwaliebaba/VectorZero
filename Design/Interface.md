@@ -321,7 +321,7 @@ Opened, a report shows: the sentence; "**Why:** your standing order '{answer}' f
 
 A raid that is over folds into one card: "**Raid on Home: over**" / "Raiders reached Tuve at Wed 10:46 there. Standing orders held Tuve and sent help. The raiders left at 15:18, strength now 1 to 3. The Home Squadron is down to 3 from 6." Every figure is a report the seat holds (section 15).
 
-**"Watch: no siege heard"** (D60) is its own state, not "too late". It is a threat whose contact could have arrived by now, with no siege heard and no act-by reported: the contact may be there, nothing says it is, and standing orders hold. The desk files it under Handled for you (`RegionReportKind::NoSiegeHeard`), and its ledger row and the verdict on an order sent now read the same words (`LedgerMark::NoSiegeHeard`). When a siege is heard, the situation it opens takes the card's place.
+**"Watch: no siege heard"** (D60) is its own state, not "too late". It is a threat whose contact could have arrived by now, with no siege heard and no act-by reported: the contact may be there, nothing says it is, and standing orders hold. It goes by when news could arrive here: the card takes this state only once the arrival plus the light from the region to the seat has passed (the owner's decision of 5 December 2026). Before that it is filed by its window, and its ledger row reads "not yet heard": it could already have arrived, and the news is on its way. At Farpoint the raiders could arrive from 02:33 there; a siege begun then could not be heard at Halla before 07:33, so the threat is watched from then and not at 07:05. The desk files it under Handled for you (`RegionReportKind::NoSiegeHeard`), and its ledger row and the verdict on an order sent now read the same words (`LedgerMark::NoSiegeHeard`). When a siege is heard, the situation it opens takes the card's place.
 
 **When the Briefing is quiet,** under the headline and before "Handled for you", two quiet suggestions in place of an empty page: "Plan an operation" (secondary, opens the composer) and "Look at your regions" (quiet). D24's "all quiet is allowed to be a good answer" stands; the suggestions are offered, not pressed.
 
@@ -411,7 +411,7 @@ A region card, closed:
 - **The light badge** is a pill with the delay, "2 min", "17 min", "4 h 59 min", drawn longer for a longer delay (its width grows with the logarithm of the delay, from 1 s to 1 day), so the ladder reads as a ladder.
 - **Each settlement** on its own line with its response line (D42), led by a shape: ● holds without you, ◐ help can reach it, ○ on its own.
 - **Forces** in one line, each "name strength", "not yet confirmed" where presumed.
-- **Stores**: "Materials 120 · propellant 50 · as of Tue 07:00" with the light-age chip, or "no report yet".
+- **Stores**: "Materials 120 · propellant 50 · as of Tue 07:00" with the light-age chip, or "no report yet". Every region, near or far, sends its stores in its daily summary at 07:00 (D60), so "no report yet" shows only before the first one is heard: at the owner's moment, Mon 07:03, for all three.
 
 Opened, the region shows each of those with room, and three actions: "**Standing orders**" (secondary), "New operation for {force}" on each force (secondary), and "Show on map" (quiet).
 

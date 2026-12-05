@@ -68,7 +68,7 @@ struct Placement
   if (!line.actBy.has_value() && IsAboutSettlement(situation.about.kind))
   {
     const ArrivalBound arrival = ArrivalBoundOf(_view, situation, _system);
-    if (NoSiegeHeard(situation, arrival, _inputs.now))
+    if (NoSiegeHeard(situation, arrival, _link, _system, _inputs.now))
     {
       return {std::nullopt, RegionReportKind::NoSiegeHeard};
     }

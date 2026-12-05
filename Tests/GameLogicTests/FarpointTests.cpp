@@ -14,6 +14,7 @@
 #include "Units.h"
 #include "Universe.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -175,35 +176,49 @@ public:
     Assert::AreEqual(20'000.0, ledger.rows[0].rangeMeters.value_or(0.0) / CommonLogic::METERS_PER_KILOMETER, 100.0);
     Assert::IsTrue(ledger.rows[0].brightness == CommonLogic::Brightness::Coasting);
 
-    // On the desk the sighting is doctrine's, handled, and the threat it raised waits on a clock that
-    // could have started 34 minutes after the sighting and has not been heard to: it is watched,
-    // "no siege heard", and standing orders hold (the owner's decision of 5 December 2026). Nothing
-    // needs the seat.
+    // On the desk the sighting is doctrine's, handled, and so is the threat it raised: it waits on a
+    // clock that could have started 34 minutes after the sighting, too short a window to wait for the
+    // seat. Word of a siege begun then could not reach Halla before 07:33, so at 07:05 no news is no
+    // news and the threat is not yet watched (the owner's decision of 5 December 2026). Nothing needs
+    // the seat.
     const std::array<CommonLogic::DeskRegion, 3> regions = {CommonLogic::DeskRegion{desk.home, HALLA},
                                                             CommonLogic::DeskRegion{desk.vesper, VESPER_WORKS},
                                                             CommonLogic::DeskRegion{desk.pale, PALE_HARBOR}};
-    const CommonLogic::DeskInputs deskInputs{universe.Now(), {HALLA, std::nullopt}, universe.DelayScaleHundredths(), regions, {}, {}};
-    const CommonLogic::Desk read = CommonLogic::ReadDesk(view, universe.System(), deskInputs);
-    Assert::AreEqual(std::size_t{1}, read.entries.size());
-    Assert::IsFalse(read.nothingNeedsYouBefore.has_value());
-    const CommonLogic::RegionLine& pale = std::get<CommonLogic::RegionLine>(read.entries[0]);
-    Assert::IsTrue(pale.region == desk.pale);
-    std::vector<CommonLogic::RegionReportKind> kinds;
-    for (const CommonLogic::RegionReport& report : pale.reports)
+    const auto threatOf = [&](CommonLogic::RegionReportKind _expected, CommonLogic::LedgerMark _mark)
     {
-      const CommonLogic::Situation& situation = view.Situations()[report.reading].report.situation;
-      if (situation.about == about)
+      const CommonLogic::DeskInputs deskInputs{universe.Now(), {HALLA, std::nullopt}, universe.DelayScaleHundredths(), regions, {}, {}};
+      const CommonLogic::Desk read = CommonLogic::ReadDesk(view, universe.System(), deskInputs);
+      Assert::AreEqual(std::size_t{1}, read.entries.size());
+      Assert::IsFalse(read.nothingNeedsYouBefore.has_value());
+      const CommonLogic::RegionLine& pale = std::get<CommonLogic::RegionLine>(read.entries[0]);
+      Assert::IsTrue(pale.region == desk.pale);
+      std::size_t threats = 0;
+      for (const CommonLogic::RegionReport& report : pale.reports)
       {
-        Assert::IsTrue(report.kind == CommonLogic::RegionReportKind::DoctrineApplied && report.OpensInFull());
+        const CommonLogic::SituationReading& heard = view.Situations()[report.reading];
+        if (heard.report.situation.about == about)
+        {
+          Assert::IsTrue(report.kind == CommonLogic::RegionReportKind::DoctrineApplied && report.OpensInFull());
+          continue;
+        }
+        Assert::IsTrue(heard.report.situation.about.kind == SituationKind::SettlementThreatened);
+        Assert::IsTrue(report.kind == _expected);
+        ++threats;
+
+        // Its ledger's row for doctrine's answer reads the same.
+        const CommonLogic::LedgerInputs now{universe.Now(), link, CommonLogic::SettlementKind::Outpost};
+        const CommonLogic::Ledger threat = CommonLogic::ReadLedger(view, heard, universe.System(), now);
+        const auto answered = std::ranges::find(threat.rows, CommonLogic::LedgerEvent::Answered, &LedgerRow::event);
+        Assert::IsTrue(answered != threat.rows.end() && answered->mark == _mark);
       }
-      else
-      {
-        Assert::IsTrue(situation.about.kind == SituationKind::SettlementThreatened);
-        Assert::IsTrue(report.kind == CommonLogic::RegionReportKind::NoSiegeHeard);
-      }
-      kinds.push_back(report.kind);
-    }
-    Assert::AreEqual(std::size_t{2}, kinds.size());
+      Assert::AreEqual(std::size_t{1}, threats);
+    };
+    threatOf(CommonLogic::RegionReportKind::ShortWindow, CommonLogic::LedgerMark::NotYetHeard);
+
+    // At 07:34 word of a siege begun at the bound could have come, and none has: watched, "no siege
+    // heard", and standing orders hold.
+    static_cast<void>(universe.AdvanceTo(Tuesday(7, 34)));
+    threatOf(CommonLogic::RegionReportKind::NoSiegeHeard, CommonLogic::LedgerMark::NoSiegeHeard);
   }
 };
 

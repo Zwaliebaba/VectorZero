@@ -338,9 +338,10 @@ public:
   }
 
   // A threat answered when the clock starts has no act-by of its own; the desk bounds it by the
-  // soonest the contact can arrive. At Farpoint that is the sighting and 34 minutes, long past with
-  // no siege heard: watched, and standing orders hold. A sensor at Brask that saw a dark contact
-  // twelve and a half hours out leaves time to decide.
+  // soonest the contact can arrive. At Farpoint that is the sighting and 34 minutes, past, but word
+  // of a siege begun then would take five hours to reach Halla: not yet watched, and too short a
+  // window to wait for the seat. A sensor at Brask that saw a dark contact twelve and a half hours
+  // out leaves time to decide.
   TEST_METHOD(AThreatThatWaitsForTheClockIsBoundedByTheArrival)
   {
     DeskBench bench;
@@ -354,7 +355,7 @@ public:
     const CommonLogic::DecisionLine& brask = std::get<CommonLogic::DecisionLine>(desk.entries[0]);
     Assert::IsTrue(brask.region == HOME && brask.actByEstimated);
     Assert::AreEqual(11.5, (brask.actBy.value_or(SimTime{}) - DeskBench::Now()).InHours(), 0.1);
-    Assert::IsTrue(RegionOf(desk, PALE).reports[0].kind == RegionReportKind::NoSiegeHeard);
+    Assert::IsTrue(RegionOf(desk, PALE).reports[0].kind == RegionReportKind::ShortWindow);
   }
 
   // An unknown contact inbound whose act-by the seat has not heard is estimated as doctrine would
