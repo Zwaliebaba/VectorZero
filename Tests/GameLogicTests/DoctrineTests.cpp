@@ -530,24 +530,17 @@ public:
       Assert::AreEqual(universe.StateHash(), loaded->StateHash());
     }
 
-    // Universe format 8 is format 9 without the tallies, and loads as a universe with none paid: the
-    // count of two tallies and the tallies themselves are cut off, and the format, the four bytes
-    // after the magic number, set back to 8. Format 7 is refused.
+    // A loader reads its own format only (ADR-006): the same save, cut back to format 8's layout by
+    // taking off the count of two tallies and the tallies, and with the format, the four bytes after
+    // the magic number, set to 8 or to 7, is refused.
     std::vector<std::byte> bytes = written.Bytes();
     bytes.resize(bytes.size() - TALLY_COUNT_BYTES - 2 * TALLY_BYTES);
-    bytes[FORMAT_OFFSET] = std::byte{8};
-    auto formatEight = NeuronCore::SaveArchive::ForReading(bytes);
-    const std::optional<GameLogic::Universe> eight = GameLogic::Universe::Load(formatEight);
-    Assert::IsTrue(eight.has_value());
-    if (eight.has_value())
+    for (const std::uint8_t format : {std::uint8_t{8}, std::uint8_t{7}})
     {
-      Assert::AreEqual(0, eight->BuyOffsPaidTo(ashfall));
-      Assert::AreEqual(0, eight->BuyOffsPaidTo(vesperCut));
-      Assert::AreEqual(universe.Now().InMilliseconds(), eight->Now().InMilliseconds());
+      bytes[FORMAT_OFFSET] = std::byte{format};
+      auto earlier = NeuronCore::SaveArchive::ForReading(bytes);
+      Assert::IsFalse(GameLogic::Universe::Load(earlier).has_value());
     }
-    bytes[FORMAT_OFFSET] = std::byte{7};
-    auto formatSeven = NeuronCore::SaveArchive::ForReading(bytes);
-    Assert::IsFalse(GameLogic::Universe::Load(formatSeven).has_value());
   }
 
   // A buy-off is an emergency payment, which is what a reserve is for, and may spend it (the owner's

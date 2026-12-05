@@ -262,9 +262,9 @@ Written with D61 (the owner's decision of 5 December 2026, ADR-011). A buy-off's
 |---|---|
 | Buy-off tallies | u64 count, then each: u8 the raiders' empire, u8 1 if they have a base and 0 if not, u16 the base's body (0 when there is none), i32 the buy-offs paid to them |
 
-The tallies are kept in the order each payee was first paid. The loader refuses, beyond format 8's list, a tally of fewer than one payment. It also reads a format 8 save, the one exception to loading only the build's own format: format 8 is format 9 without the tallies, so it loads as a universe in which no buy-off has been paid, and is saved again as format 9. Saves of format 8 were written by builds of `main` before D61, and nothing in them is read differently. A region's own count of its buy-offs stays in its governor, as before; it no longer sets the price.
+The tallies are kept in the order each payee was first paid. The loader refuses, beyond format 8's list, a tally of fewer than one payment. A region's own count of its buy-offs stays in its governor, as before; it no longer sets the price.
 
-`GameLogicTests` holds it: two regions pay the same base and a third payee is paid once, and the save, loaded, keeps each count and hashes as the universe that wrote it; a save with the tallies cut off and its header set to format 8 loads with none paid, and one of format 7 is refused.
+`GameLogicTests` holds it: two regions pay the same base and a third payee is paid once, and the save, loaded, keeps each count and hashes as the universe that wrote it; the same save cut back to format 8's layout, with its header set to format 8 or to 7, is refused.
 
 ## What comes next
 
@@ -275,4 +275,4 @@ The anchor is the client's and lives in `GameApp`, so in the one-process MVP it 
 ## What it forecloses
 
 - Text formats and general-purpose serialization libraries (R14).
-- Loading a save from another version, or from a build that does not know one of its event kinds. The one exception is universe format 8, which format 9 reads with no buy-off paid.
+- Loading a save from another version, or from a build that does not know one of its event kinds.
