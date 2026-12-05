@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Catalogue.h"
+#include "Convoy.h"
 #include "Desk.h"
 #include "Doctrine.h"
 #include "Governor.h"
@@ -131,7 +132,35 @@ struct CheckLedger
   std::int64_t savedPropellant = 0;
 };
 
-/// _desk as it stands, with _ledger, priced by D57 in tenths of a material.
+/// What the empire's convoys still in flight carry, in tenths, by the kind of store it goes to.
+struct CargoAboard
+{
+  std::int64_t materialsTenths = 0;
+  std::int64_t propellantTenths = 0;
+};
+
+/// The cargo aboard every convoy of the player's that is in flight, and so still to arrive: held,
+/// not lost, at the read (the owner's decision of 5 December 2026, ADR-011). A convoy waiting in
+/// port has loaded nothing yet; one raided or delivered carries nothing. What it carries is what it
+/// will deliver: an emergency run's cargo after the burn, and a convoy that turned back its whole load.
+[[nodiscard]] inline CargoAboard CargoAboardOf(const GameLogic::RulersDesk& _desk)
+{
+  CargoAboard aboard;
+  for (const GameLogic::Convoy& convoy : _desk.universe.Convoys())
+  {
+    if (convoy.empire != GameLogic::PLAYER_EMPIRE || convoy.state != GameLogic::ConvoyState::InFlight)
+    {
+      continue;
+    }
+    const std::uint32_t pool = convoy.turnedBack ? convoy.fromPool : convoy.toPool;
+    const bool materials = pool == _desk.homeMaterials || pool == _desk.vesperMaterials || pool == _desk.paleMaterials;
+    (materials ? aboard.materialsTenths : aboard.propellantTenths) += convoy.turnedBack ? convoy.loadedTenths : convoy.cargoTenths;
+  }
+  return aboard;
+}
+
+/// _desk as it stands, with _ledger, priced by D57 in tenths of a material: the stores, and the
+/// cargo still to arrive.
 [[nodiscard]] inline std::int64_t HeldTenths(const GameLogic::RulersDesk& _desk, const CheckLedger& _ledger)
 {
   const GameLogic::World& world = _desk.universe.Truth();
@@ -154,6 +183,9 @@ struct CheckLedger
   {
     propellantTenths += _desk.universe.PoolAmountTenths(pool);
   }
+  const CargoAboard aboard = CargoAboardOf(_desk);
+  materialsTenths += aboard.materialsTenths;
+  propellantTenths += aboard.propellantTenths;
   constexpr std::int64_t SAVED_DIVISOR = 100 * CommonLogic::MILLISECONDS_PER_DAY;
   return CHECK_MATERIALS_PER_POINT * 10 * strengthPoints + (materialsTenths - _ledger.savedMaterials / SAVED_DIVISOR) +
          CHECK_MATERIALS_PER_PROPELLANT * (propellantTenths - _ledger.savedPropellant / SAVED_DIVISOR);
