@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "Arden.h"
+#include "Briefing.h"
 #include "Desk.h"
 #include "Ledger.h"
 #include "Message.h"
@@ -291,35 +292,50 @@ public:
     Assert::IsTrue(track != nullptr && arrivals[0].at == CommonLogic::EarliestArrival(track->Current().report, arden, farpoint));
   }
 
-  TEST_METHOD(OnlyTheDesksDecisionsHaveAnActByOnTheStrip)
+  // Interface.md 7: the act-by of what an order still reaches, "Needs you" and "Yours to change" both,
+  // each with its decide by or change by; what is handled for the player has none.
+  TEST_METHOD(WhatAnOrderStillReachesHasItsMomentsOnTheStrip)
   {
     const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
     const BodyId halla = Body(arden, "Halla");
     const PlaceId home{0};
     CommonLogic::PlaceView view;
     const SimTime opened = NOW - SimDuration::Minutes(10);
-    // A window shorter than a waking gap is doctrine's; one as long is the seat's to decide.
+    const SimTime shortActBy = opened + SimDuration::Hours(CommonLogic::SHORT_WINDOW_HOURS) - SimDuration::Minutes(1);
+    const SimTime longActBy = opened + SimDuration::Hours(CommonLogic::SHORT_WINDOW_HOURS);
+    // A window shorter than a waking gap is the player's to change while an order still lands in
+    // time; one as long is theirs to decide; one whose act-by has passed is handled for them.
+    Hear(view, home, Raised(0, CommonLogic::SituationKind::SettlementUnderAssault, Body(arden, "Brask"), opened, shortActBy));
+    Hear(view, home, Raised(1, CommonLogic::SituationKind::SettlementThreatened, Body(arden, "Tuve"), opened, longActBy));
     Hear(view, home,
-         Raised(0, CommonLogic::SituationKind::SettlementUnderAssault, Body(arden, "Brask"), opened,
-                opened + SimDuration::Hours(CommonLogic::SHORT_WINDOW_HOURS) - SimDuration::Minutes(1)));
-    Hear(view, home,
-         Raised(1, CommonLogic::SituationKind::SettlementThreatened, Body(arden, "Tuve"), opened,
-                opened + SimDuration::Hours(CommonLogic::SHORT_WINDOW_HOURS)));
+         Raised(2, CommonLogic::SituationKind::SettlementUnderAssault, Body(arden, "Halla"), NOW - SimDuration::Hours(3),
+                NOW - SimDuration::Minutes(1)));
 
     const std::array<CommonLogic::DeskRegion, 1> regions = {CommonLogic::DeskRegion{home, halla}};
     CommonLogic::DeskInputs inputs;
     inputs.now = NOW;
     inputs.seat = {halla, std::nullopt};
     inputs.regions = regions;
-    const CommonLogic::Desk desk = CommonLogic::ReadDesk(view, arden, inputs);
+    const CommonLogic::Briefing briefing = CommonLogic::ReadBriefing(view, arden, inputs);
 
-    const std::vector<TimelineItem> actBys = CommonLogic::ActBys(desk);
-    Assert::AreEqual(std::size_t{1}, actBys.size());
-    Assert::IsTrue(actBys[0].kind == TimelineKind::ActBy && actBys[0].subject == 1);
-    Assert::IsTrue(actBys[0].at == opened + SimDuration::Hours(CommonLogic::SHORT_WINDOW_HOURS));
+    const std::vector<TimelineItem> moments = CommonLogic::ActBys(briefing, view, arden);
+    Assert::AreEqual(std::size_t{4}, moments.size());
+    // "Needs you" comes first in the Briefing, so its moments do too. The seat is at the governor, so
+    // an order lands as it leaves, and decide by is act-by itself.
+    Assert::IsTrue(moments[0].kind == TimelineKind::ActBy && moments[0].subject == 1 && moments[0].at == longActBy);
+    Assert::IsTrue(moments[1].kind == TimelineKind::DecideBy && moments[1].subject == 1 && moments[1].at <= longActBy);
+    Assert::IsTrue(moments[2].kind == TimelineKind::ActBy && moments[2].subject == 0 && moments[2].at == shortActBy);
+    Assert::IsTrue(moments[3].kind == TimelineKind::ChangeBy && moments[3].subject == 0 && moments[3].at <= shortActBy);
+    for (const TimelineItem& moment : moments)
+    {
+      Assert::IsTrue(moment.region == home && moment.subject != 2);
+      Assert::IsTrue(moment.at > NOW, L"what an order still reaches is ahead");
+    }
 
-    const std::vector<TimelineItem> all = CommonLogic::ReadTimeline(view, arden, desk, NOW);
-    Assert::AreEqual(std::size_t{1}, CountOf(all, TimelineKind::ActBy));
+    const std::vector<TimelineItem> all = CommonLogic::ReadTimeline(view, arden, briefing, NOW);
+    Assert::AreEqual(std::size_t{2}, CountOf(all, TimelineKind::ActBy));
+    Assert::AreEqual(std::size_t{1}, CountOf(all, TimelineKind::DecideBy));
+    Assert::AreEqual(std::size_t{1}, CountOf(all, TimelineKind::ChangeBy));
   }
 
   TEST_METHOD(BuildsAndOperationsCompleteAndOwnForcesArriveAsEstimated)
