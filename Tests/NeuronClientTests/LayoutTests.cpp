@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -85,6 +86,19 @@ public:
   {
     const std::array<HitTarget, 2> targets = {MarkAt(1, {500, 500}), MarkAt(2, {500, 500})};
     Assert::IsTrue(NeuronClient::HitTest(targets, {500, 500}) == std::uint64_t{2});
+  }
+
+  // ADR-022: a target on the overlay takes the touch from the page under it, whatever is nearer.
+  TEST_METHOD(TheHighestLayerUnderATouchWins)
+  {
+    HitTarget page = MarkAt(1, {500, 500});
+    HitTarget cover = {2, {0, 0, 1'000, 1'000}, {0, 0, 1'000, 1'000}, NeuronClient::HitLayer::OverlayCover};
+    HitTarget content = MarkAt(3, {700, 700});
+    content.layer = NeuronClient::HitLayer::OverlayContent;
+    const std::array<HitTarget, 3> targets = {content, page, cover};
+    Assert::IsTrue(NeuronClient::HitTest(targets, {500, 500}) == std::uint64_t{2});
+    Assert::IsTrue(NeuronClient::HitTest(targets, {700, 700}) == std::uint64_t{3});
+    Assert::IsTrue(NeuronClient::HitTest(std::span(targets).first(2), {500, 500}) == std::uint64_t{1});
   }
 
   TEST_METHOD(RowsArePagedWhole)

@@ -35,6 +35,9 @@
     <ClCompile Include="LayoutTests.cpp">
       <Filter>Interface</Filter>
     </ClCompile>
+    <ClCompile Include="MapLabelTests.cpp">
+      <Filter>Interface</Filter>
+    </ClCompile>
     <ClCompile Include="ScreenMetricsTests.cpp">
       <Filter>Window</Filter>
     </ClCompile>

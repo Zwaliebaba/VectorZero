@@ -41,16 +41,20 @@ Rect TargetFor(const Rect& _visual, float _minimumPixels) noexcept
 std::optional<std::uint64_t> HitTest(std::span<const HitTarget> _targets, Point _point) noexcept
 {
   std::optional<std::uint64_t> best;
+  HitLayer bestLayer = HitLayer::Page;
   float bestDistance = 0.0f;
 
   for (const HitTarget& target : _targets)
   {
     if (!target.target.Contains(_point))
       continue;
+    if (best.has_value() && target.layer < bestLayer)
+      continue;
     const float distance = DistanceTo(target.visual, _point);
-    if (!best.has_value() || distance <= bestDistance)
+    if (!best.has_value() || target.layer > bestLayer || distance <= bestDistance)
     {
       best = target.id;
+      bestLayer = target.layer;
       bestDistance = distance;
     }
   }

@@ -99,6 +99,22 @@ private:
 const NeuronClient::WidgetId BUTTON = NeuronClient::MakeId("button");
 const NeuronClient::WidgetId LIST = NeuronClient::MakeId("list");
 
+/// The shapes filled in exactly the accent: on an option group, the selected row's bar and the dot
+/// in its ring, and nothing else.
+[[nodiscard]] std::size_t AccentFills(const NeuronClient::DrawList& _draw, const NeuronClient::Theme& _theme)
+{
+  std::size_t count = 0;
+  for (const NeuronClient::ShapeInstance& shape : _draw.Shapes())
+  {
+    const std::array<float, 4> accent = {_theme.accent.red, _theme.accent.green, _theme.accent.blue, 1.0f};
+    if (shape.thickness == 0.0f && shape.color == accent)
+    {
+      ++count;
+    }
+  }
+  return count;
+}
+
 } // namespace
 
 // MvpPlan S2.4: the interface kit's hit testing and its paged list.
@@ -249,6 +265,213 @@ public:
     harness.Frame({Event(InputKind::Tap, {300, 240})}, build);
     Assert::IsTrue(activated == std::size_t{1});
     Assert::IsTrue(state.selected == std::size_t{1});
+  }
+};
+
+// Interface.md 12: the kit's additions of the redesign (MvpPlan S4.12).
+TEST_CLASS(UiKitTests)
+{
+public:
+  // A popover is drawn on a second layer: what it covers takes no touch, a tap outside closes it and
+  // does nothing else, and the buttons inside it work.
+  TEST_METHOD(ATargetUnderAnOpenPopoverTakesNoTouch)
+  {
+    Harness harness;
+    const NeuronClient::WidgetId open = NeuronClient::MakeId("open");
+    const NeuronClient::WidgetId popover = NeuronClient::MakeId("popover");
+    const Rect anchor = {100, 40, 200, 90};
+    bool under = false;
+    bool outside = false;
+    bool inside = false;
+    bool isOpen = false;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      inside = false;
+      if (_ui.Button(open, anchor, L"?", NeuronClient::Emphasis::Quiet))
+      {
+        _ui.OpenPopover(popover);
+      }
+      under = _ui.Button(NeuronClient::MakeId("under"), {100, 200, 300, 260}, L"Under");
+      outside = _ui.Button(NeuronClient::MakeId("far"), {900, 700, 1'100, 900}, L"Far");
+      // Content of 600 × 300 with 2.4 mm of padding, below the anchor: the panel spans 20 to 668
+      // across and 107 to 455 down, over the button "Under".
+      isOpen = _ui.Popover(popover, anchor, {600, 300},
+                           [&](NeuronClient::Ui& _inner, const Rect& _area) {
+                             inside = _inner.Button(NeuronClient::MakeId("inside"),
+                                                    {_area.left, _area.bottom - 90, _area.left + 200, _area.bottom}, L"Inside");
+                           });
+    };
+
+    harness.Frame({}, build);
+    Assert::IsFalse(isOpen);
+    harness.Frame({Event(InputKind::Tap, {150, 65})}, build);
+    Assert::IsTrue(isOpen);
+
+    harness.Frame({Event(InputKind::Press, {200, 230}), Event(InputKind::Tap, {200, 230})}, build);
+    Assert::IsFalse(under);
+    Assert::IsTrue(isOpen);
+
+    harness.Frame({Event(InputKind::Tap, {100, 400})}, build);
+    Assert::IsTrue(inside);
+    Assert::IsTrue(isOpen);
+
+    harness.Frame({Event(InputKind::Tap, {1'000, 800})}, build);
+    Assert::IsFalse(outside);
+    Assert::IsFalse(isOpen);
+
+    harness.Frame({Event(InputKind::Tap, {200, 230})}, build);
+    Assert::IsTrue(under);
+  }
+
+  TEST_METHOD(EscapeClosesThePopoverAndGoesNoFurther)
+  {
+    Harness harness;
+    const NeuronClient::WidgetId popover = NeuronClient::MakeId("popover");
+    bool escape = false;
+    bool isOpen = false;
+    bool first = true;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      if (first)
+      {
+        _ui.OpenPopover(popover);
+        first = false;
+      }
+      escape = _ui.EscapePressed();
+      isOpen = _ui.Popover(popover, {100, 40, 200, 90}, {300, 100}, {});
+    };
+    harness.Frame({}, build);
+    Assert::IsTrue(isOpen);
+    harness.Frame({KeyPress(NeuronClient::Key::Escape)}, build);
+    Assert::IsFalse(isOpen);
+    Assert::IsFalse(escape);
+    harness.Frame({KeyPress(NeuronClient::Key::Escape)}, build);
+    Assert::IsTrue(escape);
+  }
+
+  // Under a coach mark only the hole and the card take touches.
+  TEST_METHOD(ACoachMarkLetsThroughOnlyItsHole)
+  {
+    Harness harness;
+    bool pointed = false;
+    bool elsewhere = false;
+    bool next = false;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      pointed = _ui.Button(NeuronClient::MakeId("pointed"), {100, 100, 300, 190}, L"Pointed at");
+      elsewhere = _ui.Button(NeuronClient::MakeId("elsewhere"), {100, 600, 300, 690}, L"Elsewhere");
+      next = _ui.CoachMark(NeuronClient::MakeId("coach"), {100, 100, 300, 190}, L"This is it.", L"Tap it.", L"Step 1 of 9", L"Next");
+    };
+    harness.Frame({}, build);
+    harness.Frame({Event(InputKind::Tap, {200, 640})}, build);
+    Assert::IsFalse(elsewhere);
+    harness.Frame({Event(InputKind::Tap, {200, 140})}, build);
+    Assert::IsTrue(pointed);
+
+    // The card is below the hole; its button is the last target drawn, and the keys reach it.
+    harness.Frame({KeyPress(NeuronClient::Key::Up), KeyPress(NeuronClient::Key::Enter)}, build);
+    Assert::IsTrue(next);
+  }
+
+  TEST_METHOD(AnOptionGroupReturnsTheRowChosenAndDrawsOneSelected)
+  {
+    Harness harness;
+    const std::array<NeuronClient::OptionDesc, 3> options = {
+      NeuronClient::OptionDesc{L"Hold", L"The garrison stays and fights.", L"Standing order", NeuronClient::Glyph::Shield, true},
+      NeuronClient::OptionDesc{L"Evacuate", L"Everyone leaves on the next ship.", {}, NeuronClient::Glyph::None, false},
+      NeuronClient::OptionDesc{L"Send help", L"The guard goes out.", L"Default", NeuronClient::Glyph::None, false},
+    };
+    std::optional<std::size_t> selected = 0;
+    std::optional<std::size_t> chosen;
+    float firstHeight = 0.0f;
+    float secondHeight = 0.0f;
+    float gap = 0.0f;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      firstHeight = _ui.OptionHeight(options[0], 600.0f);
+      secondHeight = _ui.OptionHeight(options[1], 600.0f);
+      gap = _ui.SpacingPixels() * 0.5f;
+      chosen = _ui.OptionGroup(NeuronClient::MakeId("answers"), {100, 100, 700, 900}, options, selected);
+    };
+    harness.Frame({}, build);
+    Assert::IsFalse(chosen.has_value());
+    Assert::AreEqual(std::size_t{2}, AccentFills(harness.Drawn(), NeuronClient::DEFAULT_THEME));
+
+    harness.Frame({Event(InputKind::Tap, {400, 100.0f + firstHeight + gap + secondHeight * 0.5f})}, build);
+    Assert::IsTrue(chosen == std::size_t{1});
+    Assert::IsTrue(selected == std::size_t{1});
+    // In the frame of the change too, one row is drawn selected, not the old and the new.
+    Assert::AreEqual(std::size_t{2}, AccentFills(harness.Drawn(), NeuronClient::DEFAULT_THEME));
+
+    harness.Frame({}, build);
+    Assert::IsFalse(chosen.has_value());
+    Assert::IsTrue(selected == std::size_t{1});
+
+    selected.reset();
+    harness.Frame({}, build);
+    Assert::AreEqual(std::size_t{0}, AccentFills(harness.Drawn(), NeuronClient::DEFAULT_THEME));
+  }
+
+  TEST_METHOD(ThePrimaryButtonsOfAFrameAreCounted)
+  {
+    Harness harness;
+    harness.Frame({},
+                  [](NeuronClient::Ui& _ui)
+                  {
+                    _ui.Button(NeuronClient::MakeId("send"), {100, 100, 300, 190}, L"Send", NeuronClient::Emphasis::Primary);
+                    _ui.Button(NeuronClient::MakeId("done"), {400, 100, 600, 190}, L"Done for now");
+                  });
+    harness.Frame({}, [](NeuronClient::Ui& _ui) { Assert::AreEqual(std::size_t{1}, _ui.PrimaryCount()); });
+  }
+
+  TEST_METHOD(TheBottomTabsAndATimeChipTakeTaps)
+  {
+    Harness harness;
+    const std::array<NeuronClient::TabDesc, 4> tabs = {
+      NeuronClient::TabDesc{L"Briefing", NeuronClient::Glyph::Lines}, NeuronClient::TabDesc{L"Regions", NeuronClient::Glyph::Square},
+      NeuronClient::TabDesc{L"Coming", NeuronClient::Glyph::Clock}, NeuronClient::TabDesc{L"Map", NeuronClient::Glyph::Ring}};
+    std::size_t tab = 0;
+    bool chip = false;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      _ui.BottomTabs(NeuronClient::MakeId("tabs"), {0, 860, 1'600, 1'000}, tabs, tab);
+      chip = _ui.TimeChip(NeuronClient::MakeId("chip"), {100, 100, 300, 140}, L"2 min old");
+    };
+    harness.Frame({}, build);
+    harness.Frame({Event(InputKind::Tap, {1'000, 930}), Event(InputKind::Tap, {200, 120})}, build);
+    Assert::AreEqual(std::size_t{2}, tab);
+    Assert::IsTrue(chip);
+  }
+
+  TEST_METHOD(APinnedFooterTakesItsHeightFromThePage)
+  {
+    Harness harness;
+    harness.Frame({},
+                  [](NeuronClient::Ui& _ui)
+                  {
+                    const NeuronClient::FooterLayout layout = _ui.PinnedFooter({0, 0, 600, 1'000});
+                    // One 9 mm button with 2 mm round it: 130 px at ten pixels to the millimetre.
+                    Assert::IsTrue(layout.page.bottom == 870.0f);
+                    Assert::IsTrue(layout.footer == Rect{20, 890, 580, 980});
+                  });
+  }
+
+  TEST_METHOD(WhatWasRememberedIsReadTheNextFrame)
+  {
+    Harness harness;
+    const NeuronClient::WidgetId id = NeuronClient::MakeId("headline");
+    std::optional<Rect> read;
+    harness.Frame({},
+                  [&](NeuronClient::Ui& _ui)
+                  {
+                    read = _ui.Remembered(id);
+                    _ui.Remember(id, {1, 2, 3, 4});
+                  });
+    Assert::IsFalse(read.has_value());
+    harness.Frame({}, [&](NeuronClient::Ui& _ui) { read = _ui.Remembered(id); });
+    Assert::IsTrue(read == Rect{1, 2, 3, 4});
+    harness.Frame({}, [&](NeuronClient::Ui& _ui) { read = _ui.Remembered(id); });
+    Assert::IsFalse(read.has_value());
   }
 };
 

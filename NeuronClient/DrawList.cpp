@@ -3,6 +3,7 @@
 #include "DrawList.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace NeuronClient
 {
@@ -37,6 +38,30 @@ void DrawList::FillCircle(Point _center, float _radiusPixels, Color _color)
   StrokeCircle(_center, _radiusPixels, 0.0f, _color);
 }
 
+void DrawList::FillSphere(Point _center, float _radiusPixels, Color _color, float _lightRight, float _lightUp, float _lightToward)
+{
+  // The shader rebuilds the light's part towards the viewer from the other two, so they are sent
+  // as a unit vector; a light of no length is taken as straight at the viewer.
+  float length = std::sqrt(_lightRight * _lightRight + _lightUp * _lightUp + _lightToward * _lightToward);
+  if (!(length > 0.0f))
+  {
+    _lightRight = 0.0f;
+    _lightUp = 0.0f;
+    _lightToward = 1.0f;
+    length = 1.0f;
+  }
+  ShapeInstance shape;
+  shape.x0 = _center.x - _radiusPixels;
+  shape.y0 = _center.y - _radiusPixels;
+  shape.x1 = _center.x + _radiusPixels;
+  shape.y1 = _center.y + _radiusPixels;
+  shape.radius = _radiusPixels;
+  shape.thickness = _lightRight / length;
+  shape.padding = _lightUp / length;
+  shape.kind = _lightToward >= 0.0f ? ShapeKind::SphereFront : ShapeKind::SphereBehind;
+  AddShape(shape, _color);
+}
+
 void DrawList::StrokeCircle(Point _center, float _radiusPixels, float _thicknessPixels, Color _color)
 {
   const Rect box = {_center.x - _radiusPixels, _center.y - _radiusPixels, _center.x + _radiusPixels, _center.y + _radiusPixels};
@@ -63,6 +88,26 @@ void DrawList::Text(std::wstring_view _text, const TextStyle& _style, const Rect
   }
   m_texts.push_back({std::wstring(_text), _style, _bounds, _color});
   Extend(BatchKind::Text, m_texts.size() - 1);
+}
+
+void DrawList::Append(const DrawList& _other)
+{
+  for (const Batch& batch : _other.m_batches)
+  {
+    for (std::size_t index = batch.first; index < batch.first + batch.count; ++index)
+    {
+      if (batch.kind == BatchKind::Shapes)
+      {
+        m_shapes.push_back(_other.m_shapes[index]);
+        Extend(BatchKind::Shapes, m_shapes.size() - 1);
+      }
+      else
+      {
+        m_texts.push_back(_other.m_texts[index]);
+        Extend(BatchKind::Text, m_texts.size() - 1);
+      }
+    }
+  }
 }
 
 void DrawList::AddShape(const ShapeInstance& _shape, Color _color)

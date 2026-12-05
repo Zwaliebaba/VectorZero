@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <format>
 #include <optional>
 #include <span>
@@ -163,6 +164,100 @@ double TrackSpeedMetersPerSecond(const CommonLogic::TrackReport& _report, const 
     break;
   }
   return 0.0;
+}
+
+float FarSideShare(double _depthMeters, double _farEdgeDepthMeters) noexcept
+{
+  if (!(_farEdgeDepthMeters > 0.0) || !(_depthMeters > 0.0))
+  {
+    return 1.0f;
+  }
+  const double dim = static_cast<double>(CommonLogic::MAP_FAR_SIDE_DIM_PERCENT) / 100.0;
+  return static_cast<float>(1.0 - dim * std::min(1.0, _depthMeters / _farEdgeDepthMeters));
+}
+
+double FarEdgeDepth(const NeuronClient::Camera& _camera) noexcept
+{
+  if (_camera.LooksStraightDown())
+  {
+    return 0.0;
+  }
+  const NeuronClient::WorldPoint top = _camera.ToPlane({_camera.Viewport().width * 0.5f, 0.0f});
+  return _camera.Depth(top);
+}
+
+EclipticGrid GridFor(const NeuronClient::Camera& _camera)
+{
+  EclipticGrid grid;
+  if (_camera.LooksStraightDown())
+  {
+    return grid;
+  }
+
+  // The part of the plane in view: the screen's corners carried down onto it. Tilted, it is deeper
+  // than it is wide, and the squares are sized to the longer of the two.
+  const NeuronClient::Size viewport = _camera.Viewport();
+  const NeuronClient::WorldPoint nearLeft = _camera.ToPlane({0.0f, viewport.height});
+  const NeuronClient::WorldPoint farRight = _camera.ToPlane({viewport.width, 0.0f});
+  const ScaleBar square = ScaleBarFor(std::max(farRight.x - nearLeft.x, farRight.y - nearLeft.y) * 0.5);
+  grid.spacingMeters = square.meters;
+  grid.label = square.label;
+  const double spacing = square.meters;
+  if (!(spacing > 0.0))
+  {
+    return grid;
+  }
+  const double nearDepth = _camera.Depth(nearLeft);
+  const double farDepth = _camera.Depth(farRight);
+  const double depthSpan = farDepth - nearDepth;
+
+  // Near the edge of the view a line is as strong as the grid gets; at its far edge, a sixth of that.
+  constexpr double FARTHEST_SHARE = 1.0 / 6.0;
+  const auto share = [&](NeuronClient::WorldPoint _at)
+  {
+    const double along = depthSpan > 0.0 ? std::clamp((_camera.Depth(_at) - nearDepth) / depthSpan, 0.0, 1.0) : 0.0;
+    return static_cast<float>(1.0 - (1.0 - FARTHEST_SHARE) * along);
+  };
+  const auto addLine = [&](NeuronClient::WorldPoint _from, NeuronClient::WorldPoint _to)
+  {
+    for (int piece = 0; piece < GRID_PIECES; ++piece)
+    {
+      const double a = static_cast<double>(piece) / GRID_PIECES;
+      const double b = static_cast<double>(piece + 1) / GRID_PIECES;
+      const NeuronClient::WorldPoint start = {_from.x + (_to.x - _from.x) * a, _from.y + (_to.y - _from.y) * a};
+      const NeuronClient::WorldPoint end = {_from.x + (_to.x - _from.x) * b, _from.y + (_to.y - _from.y) * b};
+      const auto clipped = _camera.ClipSegment(start, end, 0.0f);
+      if (clipped.has_value())
+      {
+        const NeuronClient::WorldPoint middle = {(start.x + end.x) * 0.5, (start.y + end.y) * 0.5};
+        grid.strokes.push_back({clipped->first, clipped->second, share(middle)});
+      }
+    }
+  };
+
+  const double left = nearLeft.x;
+  const double right = farRight.x;
+  const double nearest = nearLeft.y;
+  const double farthest = farRight.y;
+  const auto firstX = static_cast<std::int64_t>(std::ceil(left / spacing));
+  const auto lastX = static_cast<std::int64_t>(std::floor(right / spacing));
+  const auto firstY = static_cast<std::int64_t>(std::ceil(nearest / spacing));
+  const auto lastY = static_cast<std::int64_t>(std::floor(farthest / spacing));
+  if (lastX - firstX >= MOST_GRID_LINES || lastY - firstY >= MOST_GRID_LINES)
+  {
+    return grid;
+  }
+  for (std::int64_t index = firstX; index <= lastX; ++index)
+  {
+    const double x = static_cast<double>(index) * spacing;
+    addLine({x, nearest}, {x, farthest});
+  }
+  for (std::int64_t index = firstY; index <= lastY; ++index)
+  {
+    const double y = static_cast<double>(index) * spacing;
+    addLine({left, y}, {right, y});
+  }
+  return grid;
 }
 
 } // namespace GameApp

@@ -105,10 +105,22 @@ double FramingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _are
     // A pixel to spare, so that the layout does not wrap a line measured to fit exactly.
     sizes.push_back({std::ceil(measured.width) + 1.0f, measured.height});
   }
-  const std::vector<std::optional<NeuronClient::Rect>> placed = PlaceLabels(labels, sizes, bodyRadius);
+  // No name over a mark, Arden's among them, nor past the edge of the map.
+  std::vector<NeuronClient::Rect> marks;
+  marks.reserve(points.size() + 1);
+  for (const std::optional<NeuronClient::Point>& point : points)
+  {
+    if (point.has_value())
+    {
+      marks.push_back(NeuronClient::Rect{point->x, point->y, point->x, point->y}.Inflated(bodyRadius));
+    }
+  }
+  const NeuronClient::Point star = toScreen({});
+  marks.push_back(NeuronClient::Rect{star.x, star.y, star.x, star.y}.Inflated(_ui.Pixels(STAR_RADIUS_MILLIMETERS)));
+  const NeuronClient::LabelPlacement placed = NeuronClient::PlaceLabels(marks, labels, sizes, bodyRadius, map);
   for (std::size_t index = 0; index < labels.size(); ++index)
   {
-    const std::optional<NeuronClient::Rect>& rect = placed[index];
+    const std::optional<NeuronClient::Rect>& rect = placed.rects[index];
     if (!rect.has_value())
     {
       continue;
