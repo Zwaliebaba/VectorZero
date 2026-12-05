@@ -1,14 +1,24 @@
 #pragma once
 
 #include "DevControls.h"
+#include "RunMarks.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
+#include "WallClock.h"
 
 #include <filesystem>
 #include <functional>
+#include <optional>
 
 namespace GameApp
 {
+
+/// The client's half of a run that was saved: its clock anchor and its marks.
+struct RunResume
+{
+  ClockAnchor anchor;
+  RunMarks marks;
+};
 
 /// What the client asks of the server it runs beside (ADR-015, ADR-016). In VectorZero.exe the
 /// server is in the same process, and Main.cpp sets each of these; a client without a host shows
@@ -31,6 +41,14 @@ struct RunHost
 
   /// What the seat may do.
   SeatOrders orders;
+
+  /// Restores the run saved in the run folder, if there is one the server accepts, and hands back
+  /// the client's half of it. Nothing, and the run as it was, otherwise (MvpPlan 3.7).
+  std::function<std::optional<RunResume>(const std::filesystem::path&)> load;
+
+  /// Saves the run, with the client's anchor and marks, to Run.sav in the run folder. True when it
+  /// did.
+  std::function<bool(const std::filesystem::path&, const ClockAnchor&, const RunMarks&)> save;
 };
 
 } // namespace GameApp

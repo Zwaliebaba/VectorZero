@@ -12,12 +12,14 @@
 #include "Tuning.h"
 #include "Universe.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace GameLogic
 {
@@ -82,6 +84,16 @@ public:
   [[nodiscard]] std::optional<CommonLogic::OperationPreview> Preview(const CommonLogic::OrderRequest& _request) const;
   std::optional<std::uint64_t> Submit(const CommonLogic::OrderRequest& _request);
 
+  // ── Saving (MvpPlan 3.7, ADR-006 version 7) ─────────────────────────────────────────────────────
+
+  /// The universe's own save, which Run.sav carries.
+  [[nodiscard]] std::vector<std::byte> SaveBytes() const;
+
+  /// Replaces the run with the universe _bytes hold, as LoadUniverse reads them. False, and the run
+  /// unchanged, when they are refused. A run with a raiders' base is refused until the save holds
+  /// the base (ADR-014), so today every hosted run is refused and starts again.
+  bool Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleHundredths);
+
   // ── The developer's reveal (MvpPlan 3.8, ADR-015) ──────────────────────────────────────────────
 
   /// Appends the true state now to Truth.log in _runFolder. False when the file cannot be written.
@@ -97,6 +109,11 @@ private:
 /// ended by CR LF, and an empty line after them. Bodies are named as the universe's system names
 /// them, the raiders' base included.
 [[nodiscard]] std::string FormatTruth(const Universe& _universe);
+
+/// The universe _bytes hold, as Universe::Load reads them, if its delay scale is
+/// _delayScaleHundredths: Run.sav holds the scale twice, in the universe and in the client's marks,
+/// and a file where the two differ is refused. Nothing when either check fails.
+[[nodiscard]] std::optional<Universe> LoadUniverse(std::vector<std::byte> _bytes, std::int32_t _delayScaleHundredths);
 
 /// What the seat of _desk knows of its own empire from the start of the run (ADR-016).
 [[nodiscard]] CommonLogic::SeatBrief BriefOf(const RulersDesk& _desk);

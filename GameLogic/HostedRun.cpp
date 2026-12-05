@@ -6,6 +6,7 @@
 #include "Pool.h"
 #include "RaidPlan.h"
 #include "RunLog.h"
+#include "SaveArchive.h"
 #include "Settlement.h"
 #include "World.h"
 
@@ -20,6 +21,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace GameLogic
 {
@@ -115,6 +117,38 @@ std::optional<CommonLogic::OperationPreview> HostedRun::Preview(const CommonLogi
 std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& _request)
 {
   return m_desk->universe.Submit(m_desk->seat, _request);
+}
+
+std::vector<std::byte> HostedRun::SaveBytes() const
+{
+  return m_desk->universe.Save().Bytes();
+}
+
+bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleHundredths)
+{
+  std::optional<Universe> universe = LoadUniverse(std::move(_bytes), _delayScaleHundredths);
+  if (!universe.has_value())
+  {
+    return false;
+  }
+  // The ids of section 12's desk are given out in the same order every time it is built, so a
+  // fresh desk names what the loaded universe holds.
+  auto desk = std::make_unique<RulersDesk>(MakeRulersDesk(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
+  desk->universe = std::move(*universe);
+  m_brief = BriefOf(*desk);
+  m_desk = std::move(desk);
+  return true;
+}
+
+std::optional<Universe> LoadUniverse(std::vector<std::byte> _bytes, std::int32_t _delayScaleHundredths)
+{
+  NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForReading(std::move(_bytes));
+  std::optional<Universe> universe = Universe::Load(archive);
+  if (!universe.has_value() || universe->DelayScaleHundredths() != _delayScaleHundredths)
+  {
+    return std::nullopt;
+  }
+  return universe;
 }
 
 bool HostedRun::RevealTruth(const std::filesystem::path& _runFolder) const

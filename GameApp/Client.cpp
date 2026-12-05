@@ -101,6 +101,18 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     return EXIT_STARTUP_FAILED;
   }
 
+  // The run saved in the folder, if the server accepts it; otherwise the run the server began with
+  // goes on, from the clock this client started.
+  if (m_runHost.load)
+  {
+    if (const std::optional<RunResume> resumed = m_runHost.load(m_options.runFolder); resumed.has_value())
+    {
+      m_clock.Anchor() = resumed->anchor;
+      m_marks = resumed->marks;
+    }
+  }
+  m_savePolicy.emplace(WallClock::WallNow());
+
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
   // give a window of this size.
   const NeuronClient::Window::Desc windowDesc = {WINDOW_TITLE, INITIAL_WIDTH_DIPS, INITIAL_HEIGHT_DIPS, true};
@@ -152,6 +164,14 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
 
     m_visits.Tick(MomentNow());
     PassOnVisits();
+    // A visit has ended when its questions open, not when they are answered (MvpPlan 3.7).
+    const bool asking = m_visits.Asking().has_value();
+    if (asking && !m_askingSeen && m_savePolicy.has_value())
+    {
+      m_savePolicy->VisitEnded();
+    }
+    m_askingSeen = asking;
+    SaveIfDue();
     ScheduleWake();
   }
 
@@ -387,6 +407,11 @@ void Client::ScheduleWake()
   {
     due = due.has_value() ? std::min(*due, *check) : *check;
   }
+  if (m_savePolicy.has_value() && m_runHost.save)
+  {
+    const std::int64_t save = m_savePolicy->NextIntervalWallMilliseconds();
+    due = due.has_value() ? std::min(*due, save) : save;
+  }
   if (!due.has_value())
   {
     return;
@@ -400,7 +425,25 @@ int Client::Finish(int _exitCode)
 {
   m_visits.Close(MomentNow());
   PassOnVisits();
+  if (m_savePolicy.has_value())
+  {
+    m_savePolicy->Exiting();
+  }
+  SaveIfDue();
   return _exitCode;
+}
+
+void Client::SaveIfDue()
+{
+  if (!m_savePolicy.has_value() || !m_runHost.save)
+  {
+    return;
+  }
+  const std::int64_t wall = WallClock::WallNow();
+  if (m_savePolicy->Due(wall).has_value() && m_runHost.save(m_options.runFolder, m_clock.Anchor(), m_marks))
+  {
+    m_savePolicy->Saved(wall);
+  }
 }
 
 void Client::RefreshMetrics()

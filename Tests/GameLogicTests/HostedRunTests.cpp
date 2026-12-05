@@ -4,6 +4,7 @@
 #include "HostedRun.h"
 #include "Ids.h"
 #include "Order.h"
+#include "SaveArchive.h"
 #include "RulersDesk.h"
 #include "SeatBrief.h"
 #include "SimTime.h"
@@ -18,6 +19,7 @@
 #include <optional>
 #include <string>
 #include <system_error>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using CommonLogic::SimDuration;
@@ -103,6 +105,36 @@ public:
     Assert::AreEqual(0, run.DelayScaleHundredths());
     Assert::IsFalse(run.Begin(-1, 7, HostedRun::Raids::Fortnight));
     Assert::AreEqual(0, run.DelayScaleHundredths());
+  }
+
+  // Run.sav holds the delay scale twice, in the universe and in the client's marks: a file where
+  // the two differ is refused (ADR-006 version 7).
+  TEST_METHOD(AUniverseWhoseScaleDiffersFromTheMarksIsRefused)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, 500);
+    static_cast<void>(desk.universe.AdvanceTo(SimTime::Start() + SimDuration::Hours(3)));
+    const std::vector<std::byte> bytes = desk.universe.Save().Bytes();
+    Assert::IsFalse(GameLogic::LoadUniverse(bytes, 100).has_value());
+    Assert::IsTrue(GameLogic::LoadUniverse(bytes, 500).has_value());
+
+    // Restored, the run is the saved one, with its brief.
+    HostedRun run;
+    Assert::IsFalse(run.Restore(bytes, 100));
+    Assert::AreEqual(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, run.DelayScaleHundredths());
+    Assert::IsTrue(run.Restore(bytes, 500));
+    Assert::AreEqual(500, run.DelayScaleHundredths());
+    Assert::AreEqual(SimDuration::Hours(3).InMilliseconds(), run.Now().InMilliseconds());
+    Assert::AreEqual(std::size_t{3}, run.Brief().regions.size());
+  }
+
+  // A hosted run has a raiders' base, which the save does not hold yet (ADR-014): its own save is
+  // refused, and the run in play goes on.
+  TEST_METHOD(AHostedRunWithABaseCannotYetBeRestored)
+  {
+    HostedRun run;
+    run.CatchUp(SimTime::Start() + SimDuration::Hours(1));
+    Assert::IsFalse(run.Restore(run.SaveBytes(), run.DelayScaleHundredths()));
+    Assert::AreEqual(SimDuration::Hours(1).InMilliseconds(), run.Now().InMilliseconds());
   }
 
   // The reveal of the truth (ADR-015): appended to Truth.log in the run folder, a block a reveal.

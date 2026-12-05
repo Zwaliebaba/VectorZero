@@ -12,6 +12,7 @@
 #include "RunHost.h"
 #include "RunLog.h"
 #include "RunMarks.h"
+#include "SavePolicy.h"
 #include "ScreenMetrics.h"
 #include "SeatScreens.h"
 #include "SimTime.h"
@@ -85,6 +86,8 @@ private:
   /// Wakes the loop in time for the next frame something on screen asked for, or the next moment
   /// the visit tracker has something to end.
   void ScheduleWake();
+  /// Saves the run if SavePolicy says a save is due (MvpPlan 3.7).
+  void SaveIfDue();
   /// Ends the visit in progress as the client closes. Every return from Run after the window was
   /// made goes through here.
   [[nodiscard]] int Finish(int _exitCode);
@@ -116,6 +119,8 @@ private:
   CommonLogic::StarSystem m_arden; // the client's own map: never the world's (ADR-014)
   SeatScreens m_seat;
   bool m_toggleFullScreen = false;
+  std::optional<SavePolicy> m_savePolicy; // from the moment the run folder is known
+  bool m_askingSeen = false;              // the questions now open were seen opening
   bool m_attending = false;
   std::optional<std::int64_t> m_frameDueWallMilliseconds;
   RunHost m_runHost;
