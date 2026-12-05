@@ -1,0 +1,67 @@
+"""Builds the driver and renders the review's standard set of screens. See README.md.
+
+usage: python3 Shoot.py [--only NAME ...] [--out DIR]
+"""
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import Build  # noqa: E402
+import Render  # noqa: E402
+
+# name: (scenario, size, actions before the dump)
+SHOTS = {
+  'p-brief': ('moment', 'phone', []),
+  'p-card': ('moment', 'phone', ['hint', 'line:Raiders are heading for Vesper', 'hint']),
+  'p-regions': ('moment', 'phone', ['hint', 'tap:Regions', 'hint']),
+  'p-region': ('moment', 'phone', ['hint', 'tap:Regions', 'hint', 'tap:Vesper', 'hint']),
+  'p-standing': ('moment', 'phone',
+                 ['hint', 'tap:Regions', 'hint', 'tap:Vesper', 'hint', 'tap:More ›', 'tap:Standing orders']),
+  'p-coming': ('moment', 'phone', ['hint', 'tap:Coming', 'hint']),
+  'p-coming14': ('moment', 'phone', ['hint', 'tap:Coming', 'hint', 'tap:14 days']),
+  'p-map': ('moment', 'phone', ['hint', 'tap:Map', 'hint']),
+  'p-quiet': ('quiet', 'phone', []),
+  't-brief': ('moment', 'tablet', []),
+  't-map': ('moment', 'tablet', ['hint', 'tap:Map', 'hint']),
+  't-map-key': ('moment', 'tablet', ['hint', 'key:4', 'hint']),
+  't-quiet': ('quiet', 'tablet', []),
+  'd-brief': ('moment', 'desktop', []),
+  'd-regions': ('moment', 'desktop', ['hint', 'tap:Regions', 'hint']),
+  'd-region': ('moment', 'desktop', ['hint', 'tap:Regions', 'hint', 'tap:Vesper', 'hint']),
+  'd-standing': ('moment', 'desktop', ['hint', 'tap:Regions', 'hint', 'tap:Vesper', 'tap:Standing orders']),
+  'd-coming': ('moment', 'desktop', ['hint', "tap:What's coming", 'hint']),
+  'd-quiet': ('quiet', 'desktop', []),
+  'd-drill': ('drill', 'desktop', []),
+}
+
+
+def main() -> int:
+  parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+  parser.add_argument('--only', nargs='*', default=None, help='shot names to render')
+  parser.add_argument('--out', default=str(Build.OUT / 'shots'))
+  args = parser.parse_args()
+
+  if subprocess.run([sys.executable, str(HERE / 'Build.py')]).returncode != 0:
+    return 1
+  out = Path(args.out)
+  out.mkdir(parents=True, exist_ok=True)
+  missing = 0
+  for name, (scenario, size, actions) in SHOTS.items():
+    if args.only and name not in args.only:
+      continue
+    dump = out / f'{name}.json'
+    result = subprocess.run([str(Build.DRIVER), scenario, size, *actions, f'dump:{dump}'])
+    if result.returncode != 0:
+      print(f'{name}: a tap found no text; the picture shows where it stopped', file=sys.stderr)
+      missing += 1
+    Render.Render(dump, out / f'{name}.png')
+    print(out / f'{name}.png')
+  return 0 if missing == 0 else 1
+
+
+if __name__ == '__main__':
+  sys.exit(main())
