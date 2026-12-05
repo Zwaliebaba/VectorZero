@@ -139,7 +139,7 @@ inline constexpr std::int64_t SCUTTLE_WINDOW_HOURS = 6;
 inline constexpr std::int64_t BUY_OFF_FIRST_PRICE_MATERIALS = 20;
 
 /// How much each earlier payment to the same raider base raises the price, in percent of the price
-/// before it: 100 doubles it, so 20, 40, 80. Proposed, and to be confirmed by the owner (D61).
+/// before it: 100 doubles it, so 20, 40, 80. Confirmed by the owner, 5 December 2026 (D61).
 inline constexpr std::int64_t BUY_OFF_PRICE_RISE_PERCENT = 100;
 
 /// Ration: every share of the region, made or used, in percent.
