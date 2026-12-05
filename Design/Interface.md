@@ -517,6 +517,7 @@ The map opens tilted (D59, ADR-021): the system seen from above and to one side,
 - **What tilting adds.** The sun and the bodies are lit spheres, lit from the sun. A faint grid lies on the plane of the system, fading towards the far edge. Each force and each contact stands over a small shadow on the plane. What lies beyond the middle of the view is drawn a little dimmer. Labels are never dimmed.
 - **The scale.** Tilted, a bar would be true in one direction only, so there is none: the caption line's foot says what one grid square is, "Grid squares: 1 AU · 8.32 light-minutes", and the orbits carry the rest. Every distance and delay in a label, the caption and Details is unchanged.
 - **The legend** (8.2) gains three rows, shown only while the map is tilted: "● lit grey sphere: a body", "▬ dark shadow under a mark: where it is on the plane", and "grid: one square is the length shown". The scale bar's row is shown only in Flat.
+- **A group has no mark of its own.** Its bodies are drawn, and never its centre, at either setting (the owner's answer of 5 December 2026).
 - **Touch and labels** work on where the marks are drawn, in both settings: a tap goes to the mark drawn under it, and labels are placed clear of the drawn marks (8.3).
 
 ### 8.6 Per size class

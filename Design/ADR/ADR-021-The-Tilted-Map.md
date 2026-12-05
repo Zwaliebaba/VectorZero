@@ -88,6 +88,7 @@ Every point the map draws already goes through the three-dimensional projection,
 - **(d)** The grid is a 1-2-5 grid with the caption "Grid squares: …", and Flat is exactly today's map.
 - **(e)** A bounded track's circle is an outline only when tilted, because the pipeline has no filled ellipse.
 - **(f)** The pictures of the map with this change are previews rendered from its draw list in software, and are labelled as such.
+- **(g)** A bound group's centre is not marked: the map draws its bodies only, as S2.5 and S5.1 do. The owner answered so on 5 December 2026.
 
 ## How it was checked
 
