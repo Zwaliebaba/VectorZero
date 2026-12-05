@@ -4,10 +4,18 @@
 
 #include "Monitor.h"
 
+#include <shellapi.h>
+
+#include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdint>
+#include <filesystem>
 #include <format>
+#include <limits>
+#include <optional>
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace GameApp
@@ -24,6 +32,39 @@ constexpr int EXIT_OK = 0;
 constexpr int EXIT_STARTUP_FAILED = 1;
 constexpr int EXIT_DEVICE_LOST = 2;
 
+/// The key that opens the developer controls, behind --dev.
+constexpr std::uint8_t DEVELOPER_KEY_DIGIT = 9;
+
+/// The command line and %LOCALAPPDATA%, read through Windows and handed to ParseLaunchOptions.
+[[nodiscard]] LaunchParse ReadLaunchOptions()
+{
+  std::vector<std::wstring> arguments;
+  int count = 0;
+  LPWSTR* const argv = CommandLineToArgvW(GetCommandLineW(), &count);
+  if (argv == nullptr)
+  {
+    LaunchParse failed;
+    failed.error = L"The command line could not be read.";
+    return failed;
+  }
+  // The first is the program's own name.
+  for (int index = 1; index < count; ++index)
+  {
+    arguments.emplace_back(argv[index]);
+  }
+  LocalFree(static_cast<HLOCAL>(argv));
+
+  std::wstring localAppData;
+  const DWORD needed = GetEnvironmentVariableW(L"LOCALAPPDATA", nullptr, 0);
+  if (needed > 1)
+  {
+    localAppData.resize(needed);
+    const DWORD written = GetEnvironmentVariableW(L"LOCALAPPDATA", localAppData.data(), needed);
+    localAppData.resize(written < needed ? written : 0);
+  }
+  return ParseLaunchOptions(arguments, localAppData);
+}
+
 } // namespace
 
 Client::Client()
@@ -34,6 +75,23 @@ Client::Client()
 
 int Client::Run(HINSTANCE _instance, int _showCommand)
 {
+  const LaunchParse launch = ReadLaunchOptions();
+  if (!launch.options.has_value())
+  {
+    MessageBoxW(nullptr, launch.error.c_str(), WINDOW_TITLE, MB_OK | MB_ICONERROR);
+    return EXIT_STARTUP_FAILED;
+  }
+  m_options = *launch.options;
+  m_dev = DevControls(m_options.dev);
+  std::error_code folderError;
+  std::filesystem::create_directories(m_options.runFolder, folderError);
+  if (folderError)
+  {
+    const std::wstring message = std::format(L"The run folder {} could not be made.", m_options.runFolder.wstring());
+    MessageBoxW(nullptr, message.c_str(), WINDOW_TITLE, MB_OK | MB_ICONERROR);
+    return EXIT_STARTUP_FAILED;
+  }
+
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
   // give a window of this size.
   const NeuronClient::Window::Desc windowDesc = {WINDOW_TITLE, INITIAL_WIDTH_DIPS, INITIAL_HEIGHT_DIPS, true};
@@ -47,18 +105,19 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
       !m_renderer.Create(m_device))
   {
     MessageBoxW(m_window.Handle(), L"No Direct3D 12 device could be created on this machine.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
-    return EXIT_STARTUP_FAILED;
+    return Finish(EXIT_STARTUP_FAILED);
   }
   if (!m_text.Create())
   {
     MessageBoxW(m_window.Handle(), L"DirectWrite could not be started.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
-    return EXIT_STARTUP_FAILED;
+    return Finish(EXIT_STARTUP_FAILED);
   }
   RefreshMetrics();
 
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
   while (m_window.WaitAndDispatch())
   {
+    ObserveAttention();
     if (m_window.TakeMonitorChange())
     {
       RefreshMetrics();
@@ -69,22 +128,31 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     if (m_window.TakeResize(widthPixels, heightPixels) && !m_swapChain.Resize(widthPixels, heightPixels) && m_device.IsLost())
     {
       ReportDeviceLost();
-      return EXIT_DEVICE_LOST;
+      return Finish(EXIT_DEVICE_LOST);
     }
 
     if (m_window.TakeRedrawRequest() && !Redraw())
     {
       ReportDeviceLost();
-      return EXIT_DEVICE_LOST;
+      return Finish(EXIT_DEVICE_LOST);
     }
+
+    m_visits.Tick(MomentNow());
+    PassOnVisits();
+    ScheduleWake();
   }
 
-  return EXIT_OK;
+  return Finish(EXIT_OK);
 }
 
 bool Client::Redraw()
 {
   const std::vector<NeuronClient::InputEvent> input = m_window.TakeInput();
+  m_frameDueWallMilliseconds.reset();
+  if (!input.empty())
+  {
+    m_visits.Activity(MomentNow());
+  }
   if (m_window.IsMinimized())
   {
     return true;
@@ -97,7 +165,26 @@ bool Client::Redraw()
   m_text.NextFrame();
   m_draw.Clear();
   m_ui.Begin({viewport, m_metrics, input}, m_draw);
-  const WorkbenchResult result = m_workbench.Show(m_ui, m_stats, m_clock.Now(), m_window.IsFullScreen());
+  WorkbenchResult result;
+  if (m_visits.Asking().has_value())
+  {
+    // The end of a visit asks its two questions before anything else is shown (MvpPlan 3.8).
+    m_questions.Show(m_ui, m_ui.Bounds(), m_visits);
+    PassOnVisits();
+  }
+  else if (m_dev.Enabled() && m_devOpen)
+  {
+    ShowDeveloperControls();
+  }
+  else
+  {
+    if (m_dev.Enabled() && m_ui.NumberPressed() == DEVELOPER_KEY_DIGIT)
+    {
+      m_devOpen = true;
+      m_window.RequestRedraw();
+    }
+    result = m_workbench.Show(m_ui, m_stats, m_clock.Now(), m_window.IsFullScreen());
+  }
   m_ui.End();
 
   NeuronClient::FrameTarget frame;
@@ -134,9 +221,105 @@ bool Client::Redraw()
   }
   else if (result.redrawAfterSeconds.has_value())
   {
-    m_window.RequestRedrawAfter(static_cast<std::uint32_t>(std::lround(*result.redrawAfterSeconds * 1000.0)));
+    m_frameDueWallMilliseconds = WallClock::WallNow() + static_cast<std::int64_t>(std::llround(*result.redrawAfterSeconds * 1000.0));
   }
   return true;
+}
+
+Moment Client::MomentNow() const noexcept
+{
+  const std::int64_t wall = WallClock::WallNow();
+  return {wall, m_clock.SimAt(wall)};
+}
+
+void Client::ObserveAttention()
+{
+  const bool attending = m_window.IsFocused() && !m_window.IsMinimized();
+  if (attending == m_attending)
+  {
+    return;
+  }
+  m_attending = attending;
+  if (attending)
+  {
+    m_visits.Attend(MomentNow());
+  }
+  else
+  {
+    m_visits.Leave(MomentNow());
+  }
+  m_window.RequestRedraw();
+}
+
+void Client::ShowDeveloperControls()
+{
+  const DevAction action = m_devScreen.Show(m_ui, m_ui.Bounds(), m_clock.Anchor().SpeedFactor(), m_marks, m_clock.Now(), m_devStatus);
+  const std::int64_t wall = WallClock::WallNow();
+  if (action.speedFactor.has_value() && m_dev.SetSpeed(*action.speedFactor, wall, m_clock.Anchor(), m_marks))
+  {
+    m_devStatus = std::format(L"Sim time now runs at ×{}.", *action.speedFactor);
+  }
+  if (action.jump.has_value() && m_dev.JumpAhead(*action.jump, wall, m_clock.Anchor(), m_marks))
+  {
+    m_devStatus = L"Sim time jumped ahead.";
+  }
+  if (action.newRun.has_value())
+  {
+    if (!m_runHost)
+    {
+      m_devStatus = L"This build has no server to start a run in.";
+    }
+    else if (m_runHost(*action.newRun) && m_dev.BeginRun(*action.newRun, wall, m_clock.Anchor(), m_marks))
+    {
+      m_devStatus = L"A new run began.";
+    }
+    else
+    {
+      m_devStatus = L"The server did not start the run.";
+    }
+  }
+  if (action.close)
+  {
+    m_devOpen = false;
+  }
+  if (action.speedFactor.has_value() || action.jump.has_value() || action.newRun.has_value() || action.close)
+  {
+    m_window.RequestRedraw();
+  }
+}
+
+void Client::PassOnVisits()
+{
+  for (const Visit& visit : m_visits.TakeFinished())
+  {
+    if (m_visitLog)
+    {
+      m_visitLog(visit, m_marks);
+    }
+  }
+}
+
+void Client::ScheduleWake()
+{
+  std::optional<std::int64_t> due = m_frameDueWallMilliseconds;
+  if (const std::optional<std::int64_t> check = m_visits.NextCheckWallMilliseconds(); check.has_value())
+  {
+    due = due.has_value() ? std::min(*due, *check) : *check;
+  }
+  if (!due.has_value())
+  {
+    return;
+  }
+  const std::int64_t waitMilliseconds =
+    std::clamp<std::int64_t>(*due - WallClock::WallNow(), 0, static_cast<std::int64_t>(std::numeric_limits<std::uint32_t>::max()));
+  m_window.RequestRedrawAfter(static_cast<std::uint32_t>(waitMilliseconds));
+}
+
+int Client::Finish(int _exitCode)
+{
+  m_visits.Close(MomentNow());
+  PassOnVisits();
+  return _exitCode;
 }
 
 void Client::RefreshMetrics()

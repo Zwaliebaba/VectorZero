@@ -2,17 +2,29 @@
 
 #include "WindowsHeaders.h"
 
+#include "DevControls.h"
+#include "DevScreen.h"
 #include "DrawList.h"
 #include "FrameStats.h"
 #include "GraphicsDevice.h"
+#include "LaunchOptions.h"
 #include "Renderer.h"
+#include "RunMarks.h"
 #include "ScreenMetrics.h"
 #include "SwapChain.h"
 #include "TextSystem.h"
 #include "Ui.h"
+#include "VisitQuestionsScreen.h"
+#include "VisitTracker.h"
 #include "WallClock.h"
 #include "Window.h"
 #include "Workbench.h"
+
+#include <cstdint>
+#include <functional>
+#include <optional>
+#include <string>
+#include <utility>
 
 namespace GameApp
 {
@@ -24,10 +36,33 @@ namespace GameApp
 class Client
 {
 public:
+  /// Starts the new run a developer asked for, in the server. True when it did. Until one is set,
+  /// the developer controls cannot start a run.
+  using RunHost = std::function<bool(const NewRunRequest&)>;
+  /// Receives each visit once its record is complete, with the run's marks as they are then. The
+  /// log that writes Visits.csv is behind it.
+  using VisitLog = std::function<void(const Visit&, const RunMarks&)>;
+
   Client();
 
+  void SetRunHost(RunHost _host)
+  {
+    m_runHost = std::move(_host);
+  }
+  void SetVisitLog(VisitLog _log)
+  {
+    m_visitLog = std::move(_log);
+  }
+
   /// Runs until the window is closed or the graphics device is lost. Returns the process exit code.
+  /// It reads the command line first (LaunchOptions) and makes the run folder if there is none.
   [[nodiscard]] int Run(HINSTANCE _instance, int _showCommand);
+
+  /// Where Run.sav and the logs are written; set once Run has read the command line.
+  [[nodiscard]] const LaunchOptions& Options() const noexcept
+  {
+    return m_options;
+  }
 
 private:
   /// Builds the interface from the input since the last frame and draws it. False when the device
@@ -35,6 +70,19 @@ private:
   [[nodiscard]] bool Redraw();
   void RefreshMetrics();
   void ReportDeviceLost() const noexcept;
+
+  [[nodiscard]] Moment MomentNow() const noexcept;
+  /// Tells the visit tracker when the window gains or loses the player's attention.
+  void ObserveAttention();
+  void ShowDeveloperControls();
+  /// Hands each visit whose record is complete to the visit log.
+  void PassOnVisits();
+  /// Wakes the loop in time for the next frame something on screen asked for, or the next moment
+  /// the visit tracker has something to end.
+  void ScheduleWake();
+  /// Ends the visit in progress as the client closes. Every return from Run after the window was
+  /// made goes through here.
+  [[nodiscard]] int Finish(int _exitCode);
 
   // Declared in this order so that they are destroyed in the reverse: the swap chain waits for the
   // GPU to finish before the renderer's resources go, and the device goes last.
@@ -49,6 +97,19 @@ private:
   Workbench m_workbench;
   WallClock m_clock;
   FrameStats m_stats;
+
+  LaunchOptions m_options;
+  DevControls m_dev;
+  DevScreen m_devScreen;
+  bool m_devOpen = false;
+  std::wstring m_devStatus;
+  RunMarks m_marks;
+  VisitTracker m_visits;
+  VisitQuestionsScreen m_questions;
+  bool m_attending = false;
+  std::optional<std::int64_t> m_frameDueWallMilliseconds;
+  RunHost m_runHost;
+  VisitLog m_visitLog;
 };
 
 } // namespace GameApp

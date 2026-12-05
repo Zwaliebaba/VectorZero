@@ -203,4 +203,13 @@ inline constexpr std::int64_t POINTED_ARRAY_REACH_FACTOR = 2;
 inline constexpr double POINTED_ARRAY_HALF_ANGLE_DEGREES = 30.0;
 inline constexpr std::int64_t POINTED_ARRAY_HOURS = 24;
 
+// ── Visits (MvpPlan 3.8, section 15) ──────────────────────────────────────────────────────────
+
+/// A visit begins when the window gains focus after at least this long away, and one that loses
+/// focus comes back as the same visit if it gains it again sooner.
+inline constexpr std::int64_t VISIT_AWAY_MINUTES = 5;
+
+/// A visit ends when the window has had no input for this long.
+inline constexpr std::int64_t VISIT_IDLE_MINUTES = 5;
+
 } // namespace CommonLogic

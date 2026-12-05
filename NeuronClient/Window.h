@@ -82,6 +82,11 @@ public:
   {
     return m_minimized;
   }
+  /// True while the window has the keyboard focus.
+  [[nodiscard]] bool IsFocused() const noexcept
+  {
+    return m_focused;
+  }
   [[nodiscard]] bool IsFullScreen() const noexcept
   {
     return m_fullScreen;
@@ -116,6 +121,7 @@ private:
   std::uint32_t m_clientHeightPixels = 0;
   bool m_fullScreen = false;
   bool m_minimized = false;
+  bool m_focused = false;
   bool m_redrawRequested = false;
   bool m_resized = false;
   bool m_monitorChanged = false;

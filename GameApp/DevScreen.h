@@ -1,0 +1,40 @@
+#pragma once
+
+#include "DevControls.h"
+#include "RunMarks.h"
+#include "SimTime.h"
+#include "Ui.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <string_view>
+
+namespace GameApp
+{
+
+/// What the developer asked for on this frame. The client carries it out through DevControls.
+struct DevAction
+{
+  std::optional<std::int64_t> speedFactor;
+  std::optional<CommonLogic::SimDuration> jump;
+  std::optional<NewRunRequest> newRun;
+  bool close = false;
+};
+
+/// The page of developer controls, behind --dev (MvpPlan 3.8): the speed, jump ahead, and a new
+/// run at a chosen delay scale, with or without a raid plan generated from a seed. The seed is
+/// stepped with buttons, because there is no text entry anywhere (MvpPlan 3.10).
+class DevScreen
+{
+public:
+  [[nodiscard]] DevAction Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, std::int64_t _speedFactor, const RunMarks& _marks,
+                               CommonLogic::SimTime _now, std::wstring_view _status);
+
+private:
+  std::size_t m_scale = 0;
+  bool m_generatedRaids = false;
+  std::uint64_t m_raidSeed = 1;
+};
+
+} // namespace GameApp
