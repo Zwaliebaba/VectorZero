@@ -193,8 +193,10 @@
     <ClInclude Include="MapLabels.h" />
     <ClInclude Include="OrderComposer.h" />
     <ClInclude Include="RegionsScreen.h" />
+    <ClInclude Include="RunFile.h" />
     <ClInclude Include="RunHost.h" />
     <ClInclude Include="RunMarks.h" />
+    <ClInclude Include="SavePolicy.h" />
     <ClInclude Include="SeatFeed.h" />
     <ClInclude Include="SeatReading.h" />
     <ClInclude Include="SeatScreens.h" />
@@ -222,7 +224,9 @@
     <ClCompile Include="MapLabels.cpp" />
     <ClCompile Include="OrderComposer.cpp" />
     <ClCompile Include="RegionsScreen.cpp" />
+    <ClCompile Include="RunFile.cpp" />
     <ClCompile Include="RunMarks.cpp" />
+    <ClCompile Include="SavePolicy.cpp" />
     <ClCompile Include="SeatReading.cpp" />
     <ClCompile Include="SeatScreens.cpp" />
     <ClCompile Include="SeatText.cpp" />

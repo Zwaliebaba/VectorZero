@@ -247,4 +247,10 @@ inline constexpr std::int64_t COAST_LONGEST_FLIGHT_DAYS = 42;
 inline constexpr std::int64_t CONVOY_RAID_LEAD_FEWEST_HOURS = 1;
 inline constexpr std::int64_t CONVOY_RAID_LEAD_MOST_HOURS = 24;
 
+// ── Saving (MvpPlan 3.7) ────────────────────────────────────────────────────────────────────────
+
+/// While the game is open, the run is saved at least this often, beside the end of every visit and
+/// on exit.
+inline constexpr std::int64_t SAVE_INTERVAL_MINUTES = 10;
+
 } // namespace CommonLogic
