@@ -414,7 +414,15 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
     break;
   }
   default:
-    m_expected.Show(_ui, _content, _feed);
+    // A row tapped opens its card on the Briefing: the situation of an act-by, decide-by or change-by.
+    if (const std::optional<CommonLogic::TimelineItem> tapped = m_coming.Show(_ui, _content, _feed);
+        tapped.has_value() && tapped->region.has_value() &&
+        (tapped->kind == CommonLogic::TimelineKind::ActBy || tapped->kind == CommonLogic::TimelineKind::DecideBy ||
+         tapped->kind == CommonLogic::TimelineKind::ChangeBy))
+    {
+      m_briefing.OpenSituation(*tapped->region, static_cast<std::uint32_t>(tapped->subject));
+      m_tab = BRIEFING_TAB;
+    }
     break;
   }
 }

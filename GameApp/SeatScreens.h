@@ -1,7 +1,7 @@
 #pragma once
 
 #include "BriefingScreen.h"
-#include "ExpectedScreen.h"
+#include "ComingScreen.h"
 #include "Glossary.h"
 #include "Hints.h"
 #include "MapScreen.h"
@@ -85,7 +85,7 @@ private:
   bool m_aboutOpen = false;
   BriefingScreen m_briefing;
   RegionsScreen m_regions;
-  ExpectedScreen m_expected;
+  ComingScreen m_coming;
   OrderComposer m_composer;
   MapScreen m_map;
   GlossaryPage m_glossaryPage;

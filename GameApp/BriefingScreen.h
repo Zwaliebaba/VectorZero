@@ -12,6 +12,7 @@
 #include <set>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -42,6 +43,13 @@ class BriefingScreen
 {
 public:
   BriefingResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed, const SeatOrders& _orders);
+
+  /// Opens, on the next frame, the card that stands for the situation _situation of _region (its id
+  /// in the region's count): a row of What's coming tapped.
+  void OpenSituation(CommonLogic::PlaceId _region, std::uint32_t _situation) noexcept
+  {
+    m_pendingOpen = std::pair(_region, _situation);
+  }
 
   [[nodiscard]] bool CardOpen() const noexcept
   {
@@ -87,6 +95,7 @@ private:
                    std::size_t& _first);
 
   std::optional<CardKey> m_open;
+  std::optional<std::pair<CommonLogic::PlaceId, std::uint32_t>> m_pendingOpen;
   std::optional<CardKey> m_shown; // the card drawn last, whose answer and folds the state below holds
   bool m_cardShown = false;       // on a phone: the card is shown in place of the list
   bool m_comparing = false;

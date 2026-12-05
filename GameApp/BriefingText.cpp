@@ -284,28 +284,6 @@ std::optional<std::wstring> NowLine(const CommonLogic::AnswerComparison& _answer
   return std::nullopt;
 }
 
-CommonLogic::Briefing ReadSeatBriefing(const SeatFeed& _feed)
-{
-  if (!_feed.Ready())
-  {
-    return {};
-  }
-  std::vector<CommonLogic::DeskRegion> regions;
-  regions.reserve(_feed.brief->regions.size());
-  for (const CommonLogic::BriefRegion& region : _feed.brief->regions)
-  {
-    regions.push_back({region.region, region.governor});
-  }
-  const std::vector<CommonLogic::InMotion> inMotion = CommonLogic::OperationsInMotion(*_feed.view);
-  CommonLogic::DeskInputs inputs;
-  inputs.now = _feed.now;
-  inputs.seat = _feed.location;
-  inputs.delayScaleHundredths = _feed.delayScaleHundredths;
-  inputs.regions = regions;
-  inputs.inMotion = inMotion;
-  return CommonLogic::ReadBriefing(*_feed.view, *_feed.system, inputs);
-}
-
 std::optional<CommonLogic::Ledger> LedgerOf(const SeatFeed& _feed, std::size_t _situation)
 {
   const CommonLogic::SituationReading* reading = ReadingAt(_feed, _situation);

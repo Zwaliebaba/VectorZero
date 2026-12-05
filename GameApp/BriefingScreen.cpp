@@ -331,6 +331,28 @@ BriefingResult BriefingScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   }
   const CommonLogic::Briefing briefing = ReadSeatBriefing(_feed);
 
+  // A card asked for by a row of What's coming opens, in place of the list on a phone.
+  if (m_pendingOpen.has_value())
+  {
+    const std::span<const CommonLogic::SituationReading> readings = _feed.view->Situations();
+    for (const BriefingCard& card : briefing.cards)
+    {
+      const bool standsFor =
+        card.region == m_pendingOpen->first &&
+        std::ranges::any_of(card.situations, [&](std::size_t _index)
+                            { return _index < readings.size() && readings[_index].report.situation.id == m_pendingOpen->second; });
+      if (standsFor)
+      {
+        m_open = KeyOf(card);
+        m_opened.insert(KeyOf(card));
+        m_cardShown = true;
+        result.cardOpened = true;
+        break;
+      }
+    }
+    m_pendingOpen.reset();
+  }
+
   // The opened card, wherever it stands now; a card that has gone closes.
   const BriefingCard* open = nullptr;
   if (m_open.has_value())

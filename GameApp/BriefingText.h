@@ -62,9 +62,6 @@ struct Headline
 /// you cards the player has not opened.
 [[nodiscard]] Headline HeadlineOf(const CommonLogic::Briefing& _briefing, const SeatFeed& _feed, std::size_t _unopened);
 
-/// The Briefing of the seat of _feed, read as the desk was (ADR-013): from its view and brief alone.
-[[nodiscard]] CommonLogic::Briefing ReadSeatBriefing(const SeatFeed& _feed);
-
 /// The ledger of the _situation-th situation of the seat's view, read now: the rows "Compare
 /// outcomes" shows, and the moments of the delay bar.
 [[nodiscard]] std::optional<CommonLogic::Ledger> LedgerOf(const SeatFeed& _feed, std::size_t _situation);
