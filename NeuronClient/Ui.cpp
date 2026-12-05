@@ -994,8 +994,11 @@ void Ui::FillPolygon(std::span<const Point> _points, Color _color)
     minY = std::min(minY, point.y);
     maxY = std::max(maxY, point.y);
   }
-  for (float y = std::floor(minY) + 0.5f; y < maxY; y += 1.0f)
+  const float firstRow = std::floor(minY) + 0.5f;
+  const auto rows = static_cast<int>(std::ceil(maxY - firstRow));
+  for (int row = 0; row < rows; ++row)
   {
+    const float y = firstRow + static_cast<float>(row);
     float minX = 0.0f;
     float maxX = 0.0f;
     bool found = false;
