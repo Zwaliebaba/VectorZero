@@ -5,6 +5,7 @@
 #include "Sensing.h"
 #include "Units.h"
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cwctype>
@@ -60,7 +61,7 @@ namespace
       const std::wstring drives = _row.brightness == CommonLogic::Brightness::HardBurn
                                     ? L"burning hard"
                                     : (_row.brightness == CommonLogic::Brightness::LowBurn ? L"burning low" : L"drives off");
-      const auto kilometers = static_cast<std::int64_t>(*_row.rangeMeters / CommonLogic::METERS_PER_KILOMETER + 0.5);
+      const auto kilometers = static_cast<std::int64_t>(std::llround(*_row.rangeMeters / CommonLogic::METERS_PER_KILOMETER));
       return std::format(L"Contacts at {} km, {}", GroupedText(kilometers), drives);
     }
     return L"Raised";
