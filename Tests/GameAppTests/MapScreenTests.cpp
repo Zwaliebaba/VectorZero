@@ -1,10 +1,13 @@
 #include "pch.h"
 
 #include "Arden.h"
+#include "Briefing.h"
 #include "DrawList.h"
 #include "Flight.h"
 #include "Framing.h"
+#include "Input.h"
 #include "Ledger.h"
+#include "Order.h"
 #include "MapCaption.h"
 #include "MapScreen.h"
 #include "MapSubject.h"
@@ -358,6 +361,31 @@ public:
       Assert::IsTrue(harness.Shows(row));
     }
   }
+
+  // Interface.md 8.5: + and - zoom and F cycles the framings, as the cluster's buttons do.
+  TEST_METHOD(TheKeysZoomAndCycleTheFramings)
+  {
+    const OwnersMoment moment;
+    MapHarness harness(DESKTOP_PANE);
+    static_cast<void>(harness.Frame(moment.Feed()));
+    const double width = harness.Map().View().WidthMeters();
+    const auto key = [](NeuronClient::Key _key)
+    {
+      InputEvent event;
+      event.kind = NeuronClient::InputKind::KeyDown;
+      event.key = _key;
+      return event;
+    };
+    static_cast<void>(harness.Frame(moment.Feed(), {key(NeuronClient::Key::Plus)}));
+    Assert::AreEqual(width / 2.0, harness.Map().View().WidthMeters(), width * 1e-9);
+    static_cast<void>(harness.Frame(moment.Feed(), {key(NeuronClient::Key::Minus)}));
+    Assert::AreEqual(width, harness.Map().View().WidthMeters(), width * 1e-9);
+    Assert::IsFalse(harness.Map().Framed().has_value(), L"a zoom leaves the framing");
+    static_cast<void>(harness.Frame(moment.Feed(), {key(NeuronClient::Key::F)}));
+    Assert::IsTrue(harness.Map().Framed() == GameApp::FramingKind::Neighborhood);
+    static_cast<void>(harness.Frame(moment.Feed(), {key(NeuronClient::Key::F)}));
+    Assert::IsTrue(harness.Map().Framed() == GameApp::FramingKind::TwoRegions);
+  }
 };
 
 // Interface.md 8.1: the framing a choice changes to.
@@ -380,6 +408,43 @@ public:
     const std::array<Vec2, 1> beyond = {Vec2{500.0 * CommonLogic::METERS_PER_AU, 0.0}};
     Assert::IsTrue(GameApp::NarrowestFramingHolding(beyond, arden, 0.0, 1.6) == GameApp::FramingKind::WholeSystem);
     Assert::IsFalse(GameApp::FramingHolds(GameApp::FrameFor(GameApp::FramingKind::WholeSystem, arden, 0.0, 1.6), beyond, 1.6));
+  }
+
+  // A card of the Briefing names what the map shows: a raid card its contact, an operation the
+  // force it was sent to, a last transmission its settlement, any other card its region's group.
+  TEST_METHOD(ACardNamesWhatTheMapShows)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const BodyId vesper = Body(arden, "Vesper Works");
+    CommonLogic::PlaceView view;
+    CommonLogic::Order order;
+    order.id = 12;
+    order.recipient = CommonLogic::PlaceId{5};
+    view.Record(order, CommonLogic::OrderMoments{});
+    CommonLogic::SeatBrief brief;
+    brief.forces = {{ForceId{3}, CommonLogic::PlaceId{5}, "the Home Squadron"}};
+    CommonLogic::BriefRegion region;
+    region.region = CommonLogic::PlaceId{1};
+    region.governor = vesper;
+    brief.regions.push_back(region);
+
+    CommonLogic::BriefingCard raid;
+    raid.kind = CommonLogic::CardKind::Raid;
+    raid.contact = ForceId{CONTACT_8};
+    Assert::IsTrue(GameApp::SubjectOfCard(raid, view, brief, arden) == MapSubject::OfContact(ForceId{CONTACT_8}));
+
+    CommonLogic::BriefingCard operation;
+    operation.kind = CommonLogic::CardKind::Operation;
+    operation.order = 12;
+    Assert::IsTrue(GameApp::SubjectOfCard(operation, view, brief, arden) == MapSubject::OfForce(ForceId{3}));
+
+    CommonLogic::BriefingCard situation;
+    situation.kind = CommonLogic::CardKind::Situation;
+    situation.region = CommonLogic::PlaceId{1};
+    Assert::IsTrue(GameApp::SubjectOfCard(situation, view, brief, arden) == MapSubject::OfGroup(arden.BodyAt(vesper).group));
+
+    situation.region = CommonLogic::PlaceId{9};
+    Assert::IsFalse(GameApp::SubjectOfCard(situation, view, brief, arden).has_value());
   }
 };
 

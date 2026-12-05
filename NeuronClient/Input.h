@@ -20,6 +20,9 @@ enum class Key : std::uint8_t
   PageUp,
   PageDown,
   Tab,
+  Plus,  // + on the main keys or the keypad: the map zooms in (Interface.md 8.5)
+  Minus, // - on the main keys or the keypad: the map zooms out
+  F,     // the map cycles its framings
   Number // a digit 1 to 9; the digit is in InputEvent::number
 };
 

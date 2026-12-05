@@ -610,6 +610,11 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     return visual;
   };
   const Point middle = {viewport.width * 0.5f, viewport.height * 0.5f};
+  const auto cycleFraming = [&]
+  {
+    const std::size_t next = m_framing.has_value() ? (static_cast<std::size_t>(*m_framing) + 1) % FRAMING_KINDS.size() : 0;
+    m_pendingFraming = FRAMING_KINDS[next];
+  };
   if (_ui.Button(NeuronClient::MakeId("map-zoom-in"), nextControl(), L"+", NeuronClient::Emphasis::Secondary))
   {
     m_camera.Zoom(BUTTON_ZOOM_FACTOR, middle, viewport, system, seconds);
@@ -625,8 +630,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     const Rect visual = nextControl();
     if (_ui.Button(NeuronClient::MakeId("map-framing"), visual, L"", NeuronClient::Emphasis::Secondary))
     {
-      const std::size_t next = m_framing.has_value() ? (static_cast<std::size_t>(*m_framing) + 1) % FRAMING_KINDS.size() : 0;
-      m_pendingFraming = FRAMING_KINDS[next];
+      cycleFraming();
     }
     _ui.DrawGlyph(NeuronClient::Glyph::Square, visual.Inflated(-control * 0.3f), theme.text);
   }
@@ -702,9 +706,21 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         tap = event.position;
       }
       break;
+    case NeuronClient::InputKind::KeyDown:
+      // + and - zoom, and F cycles the framings, as the cluster's buttons do (Interface.md 8.5).
+      if (event.key == NeuronClient::Key::Plus || event.key == NeuronClient::Key::Minus)
+      {
+        m_camera.Zoom(event.key == NeuronClient::Key::Plus ? BUTTON_ZOOM_FACTOR : 1.0 / BUTTON_ZOOM_FACTOR, middle, viewport, system,
+                      seconds);
+        moved = true;
+      }
+      else if (event.key == NeuronClient::Key::F)
+      {
+        cycleFraming();
+      }
+      break;
     case NeuronClient::InputKind::Press:
     case NeuronClient::InputKind::LongPress:
-    case NeuronClient::InputKind::KeyDown:
       break;
     }
   }

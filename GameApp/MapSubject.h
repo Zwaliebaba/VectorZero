@@ -1,7 +1,10 @@
 #pragma once
 
+#include "Briefing.h"
 #include "Framing.h"
 #include "Ids.h"
+#include "PlaceView.h"
+#include "SeatBrief.h"
 #include "StarSystem.h"
 #include "Vec2.h"
 
@@ -66,5 +69,11 @@ inline constexpr std::array<FramingKind, 3> FRAMINGS_NARROWEST_FIRST = {FramingK
 /// or the whole system's when none does (Interface.md 8.1).
 [[nodiscard]] FramingKind NarrowestFramingHolding(std::span<const CommonLogic::Vec2> _points, const CommonLogic::StarSystem& _system,
                                                   double _timeSeconds, double _aspect);
+
+/// What the map shows for a card of the Briefing (Interface.md 8.1): the contact of a raid card;
+/// the force an operation or order was sent to; the settlement a last transmission came from; and
+/// otherwise the region's group. Nothing when the card names none of these.
+[[nodiscard]] std::optional<MapSubject> SubjectOfCard(const CommonLogic::BriefingCard& _card, const CommonLogic::PlaceView& _view,
+                                                      const CommonLogic::SeatBrief& _brief, const CommonLogic::StarSystem& _system);
 
 } // namespace GameApp
