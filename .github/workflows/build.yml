@@ -328,8 +328,18 @@ jobs:
       - name: Compile the shader headers
         shell: pwsh
         run: |
-          msbuild "${{ steps.solution.outputs.path }}" /t:FxCompile `
-            /p:Configuration=Debug /p:Platform=x64 /m /nologo /v:minimal /warnaserror
+          $shaderOutput = & msbuild "${{ steps.solution.outputs.path }}" /t:FxCompile `
+            /p:Configuration=Debug /p:Platform=x64 /m /nologo /v:minimal /warnaserror 2>&1
+          $shaderExitCode = $LASTEXITCODE
+          $shaderOutput | ForEach-Object { Write-Output $_ }
+          if ($shaderExitCode -ne 0) {
+            # Keep compiler diagnostics visible through the Checks API as well as downloaded logs.
+            $shaderOutput | Select-String '(error|warning)\s+[A-Z]+\d+' | ForEach-Object {
+              $line = $_.Line.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error::$line"
+            }
+            exit $shaderExitCode
+          }
           $headers = @(Get-ChildItem -Path . -Recurse -Filter '*.h' -File | Where-Object { $_.DirectoryName -match '\\CompiledShader$' })
           Write-Output "$($headers.Count) shader header(s) compiled"
 
