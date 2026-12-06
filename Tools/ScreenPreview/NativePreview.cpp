@@ -1,7 +1,11 @@
 #include "NativePreview.h"
 
+#include "Ui.h"
+
 #include <wincodec.h>
 
+#include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <string>
 
@@ -17,6 +21,32 @@ void Check(HRESULT _result)
     throw std::runtime_error("Native preview: Windows rendering/capture failed (HRESULT " + std::to_string(_result) + ")");
   }
 }
+
+class MappedReadback
+{
+public:
+  MappedReadback(ID3D12Resource* _resource, std::uint64_t _bytes)
+    : m_resource(_resource)
+  {
+    const D3D12_RANGE read = {0, static_cast<SIZE_T>(_bytes)};
+    Check(m_resource->Map(0, &read, &m_data));
+  }
+  ~MappedReadback() noexcept
+  {
+    const D3D12_RANGE noWrite = {0, 0};
+    m_resource->Unmap(0, &noWrite);
+  }
+  MappedReadback(const MappedReadback&) = delete;
+  MappedReadback& operator=(const MappedReadback&) = delete;
+  BYTE* Data() const noexcept
+  {
+    return static_cast<BYTE*>(m_data);
+  }
+
+private:
+  ID3D12Resource* m_resource;
+  void* m_data = nullptr;
+};
 
 D3D12_RESOURCE_BARRIER Transition(ID3D12Resource* _resource, D3D12_RESOURCE_STATES _before, D3D12_RESOURCE_STATES _after)
 {
@@ -90,7 +120,8 @@ void NativePreview::Capture(const NeuronClient::DrawList& _draw, const std::file
   Check(m_allocator->Reset());
   Check(m_commands->Reset(m_allocator.Get(), nullptr));
   const auto handle = m_rtv->GetCPUDescriptorHandleForHeapStart();
-  const float clear[] = {0.0f, 0.0f, 0.0f, 1.0f};
+  const auto background = NeuronClient::DEFAULT_THEME.background;
+  const float clear[] = {background.red, background.green, background.blue, background.alpha};
   m_commands->OMSetRenderTargets(1, &handle, FALSE, nullptr);
   m_commands->ClearRenderTargetView(handle, clear, 0, nullptr);
   if (!m_renderer.Record({m_commands.Get(), handle, 0, m_width, m_height}, _draw, m_text))
@@ -132,14 +163,40 @@ void NativePreview::Capture(const NeuronClient::DrawList& _draw, const std::file
   Check(frame->SetSize(m_width, m_height));
   WICPixelFormatGUID format = GUID_WICPixelFormat32bppRGBA;
   Check(frame->SetPixelFormat(&format));
-  void* pixels = nullptr;
-  const D3D12_RANGE read = {0, static_cast<SIZE_T>(m_bytes)};
-  Check(m_readback->Map(0, &read, &pixels));
-  const HRESULT written =
-    frame->WritePixels(m_height, m_footprint.Footprint.RowPitch, static_cast<UINT>(m_bytes), static_cast<BYTE*>(pixels));
-  const D3D12_RANGE noWrite = {0, 0};
-  m_readback->Unmap(0, &noWrite);
-  Check(written);
+  const MappedReadback pixels(m_readback.Get(), m_bytes);
+  // SetPixelFormat may substitute BGRA for RGBA. Convert explicitly to the format the encoder
+  // accepted; interpreting the D3D12 RGBA bytes as BGRA silently swaps the entire palette.
+  Microsoft::WRL::ComPtr<IWICBitmap> source;
+  Check(factory->CreateBitmapFromMemory(m_width, m_height, GUID_WICPixelFormat32bppRGBA, m_footprint.Footprint.RowPitch,
+                                        static_cast<UINT>(m_bytes), pixels.Data(), &source));
+  Microsoft::WRL::ComPtr<IWICFormatConverter> converted;
+  Check(factory->CreateFormatConverter(&converted));
+  Check(converted->Initialize(source.Get(), format, WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom));
+  Check(frame->WriteSource(converted.Get(), nullptr));
   Check(frame->Commit());
   Check(encoder->Commit());
+  frame.Reset();
+  encoder.Reset();
+  stream.Reset();
+
+  // Verify the lossless export against the GPU readback, not against a substitute renderer.
+  Microsoft::WRL::ComPtr<IWICBitmapDecoder> decoder;
+  Check(factory->CreateDecoderFromFilename(_path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnLoad, &decoder));
+  Microsoft::WRL::ComPtr<IWICBitmapFrameDecode> decoded;
+  Check(decoder->GetFrame(0, &decoded));
+  Microsoft::WRL::ComPtr<IWICFormatConverter> rgba;
+  Check(factory->CreateFormatConverter(&rgba));
+  Check(rgba->Initialize(decoded.Get(), GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0.0, WICBitmapPaletteTypeCustom));
+  const std::array<std::pair<UINT, UINT>, 3> samples = {{{0, 0}, {m_width / 2, m_height / 2}, {m_width - 1, m_height - 1}}};
+  for (const auto& [x, y] : samples)
+  {
+    const WICRect rectangle = {static_cast<INT>(x), static_cast<INT>(y), 1, 1};
+    std::array<BYTE, 4> pixel = {};
+    Check(rgba->CopyPixels(&rectangle, 4, 4, pixel.data()));
+    const auto offset = static_cast<std::size_t>(y) * m_footprint.Footprint.RowPitch + static_cast<std::size_t>(x) * 4;
+    if (!std::equal(pixel.begin(), pixel.end(), pixels.Data() + offset))
+    {
+      throw std::runtime_error("Native PNG pixels differ from the D3D12 readback");
+    }
+  }
 }

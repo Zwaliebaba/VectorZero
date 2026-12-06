@@ -23,6 +23,7 @@ public:
     for (const auto* label : {L"Vector:Zero", L"Wed 12:07 · Aboard the court ship"})
     {
       const auto bounded = text.Measure(label, style, 1000.0f);
+      text.NextFrame();
       const auto unbounded = text.Measure(label, style, 1.0e9f);
       Assert::IsTrue(unbounded.width > 0.0f && std::isfinite(unbounded.width));
       Assert::AreEqual(bounded.width, unbounded.width, 0.1f);

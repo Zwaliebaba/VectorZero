@@ -96,7 +96,7 @@ Hints stay closed until requested from the game's menu.
 system temporary directory. It uses the game's **D3D12 renderer, embedded shaders and Segoe UI through
 DirectWrite**, on the Windows WARP software adapter. No window or desktop session is required.
 Use `NativeDriver.exe` with the same actions above; `dump:path.json` also writes `path.json.png`.
-The `native` size reproduces the reported 1916 × 1080 desktop at 150% scaling; `desktop`, `tablet` and
+Every PNG is decoded and compared with GPU readback samples to check lossless color export. The `native` size reproduces the reported 1916 × 1080 desktop at 150% scaling; `desktop`, `tablet` and
 `phone` retain the physical dimensions above.
 
 These captures verify the native text and shader pipelines. WARP is neither a performance measurement

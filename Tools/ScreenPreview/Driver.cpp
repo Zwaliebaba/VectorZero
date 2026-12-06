@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <functional>
 #include <exception>
 #include <string>
 #include <string_view>
@@ -169,17 +170,22 @@ class Driver
 {
 public:
   Driver(GameLogic::HostedRun& _run, NeuronClient::Size _viewport, double _pixelsPerMillimeter, CommonLogic::SimTime _now,
-         NeuronClient::TextMeasure _measure)
+         NeuronClient::TextMeasure _measure, std::function<void()> _beginFrame)
     : m_ui(std::move(_measure)),
       m_viewport(_viewport),
       m_pixelsPerMillimeter(_pixelsPerMillimeter),
       m_run(_run),
-      m_now(_now)
+      m_now(_now),
+      m_beginFrame(std::move(_beginFrame))
   {
   }
 
   void Frame(std::vector<NeuronClient::InputEvent> _input = {})
   {
+    if (m_beginFrame)
+    {
+      m_beginFrame();
+    }
     GameApp::SeatOrders orders;
     orders.draft = [this](const auto& _request) { return m_run.Draft(_request); };
     orders.preview = [this](const auto& _request) { return m_run.Preview(_request); };
@@ -305,6 +311,7 @@ private:
   GameLogic::HostedRun& m_run;
   CommonLogic::StarSystem m_system = CommonLogic::MakeArden();
   CommonLogic::SimTime m_now;
+  std::function<void()> m_beginFrame;
 };
 
 CommonLogic::SimTime Minutes(std::int64_t _minutes)
@@ -422,7 +429,11 @@ int Run(int _argc, char** _argv)
 #else
   NeuronClient::TextMeasure measure = Measure;
 #endif
-  Driver driver(run, viewport, pixelsPerMillimeter, now, std::move(measure));
+  std::function<void()> beginFrame;
+#if defined(VECTOR_ZERO_NATIVE_PREVIEW)
+  beginFrame = [&native] { native.NextFrame(); };
+#endif
+  Driver driver(run, viewport, pixelsPerMillimeter, now, std::move(measure), std::move(beginFrame));
   driver.Frame();
   driver.Frame();
   driver.Frame();
