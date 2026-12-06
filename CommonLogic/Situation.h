@@ -75,6 +75,10 @@ struct Situation
 
   std::optional<ConvoyPassage> convoy; // convoy threatened: the convoy's passage
 
+  /// A settlement under assault by raiders: what buying them off costs, in tenths of a material, as
+  /// the governor priced it when it last reported (D63, D75). None for any other situation.
+  std::optional<std::int64_t> buyOffPriceTenths;
+
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 

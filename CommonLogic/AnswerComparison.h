@@ -26,6 +26,7 @@ struct CompareInputs
   std::optional<std::int32_t> reservePoints;  // the forces at the region's governor, as last heard
   std::optional<std::int32_t> enemyLowPoints; // the contact's band; none when it was not seen burning
   std::optional<std::int32_t> enemyHighPoints;
+  std::optional<std::int64_t> buyOffPriceTenths; // what buying the raiders off costs, as the governor last reported it
 };
 
 /// One answer, by the rows the comparison has.
@@ -44,7 +45,9 @@ struct AnswerComparison
   /// when nothing fights, or when the contact's band is not known.
   std::optional<bool> wouldFight;
 
-  std::optional<std::int64_t> priceMaterials; // the catalogue's price: paying raiders off the first time, buying propellant
+  /// What it costs: buying raiders off at the price the governor last reported, in whole materials
+  /// rounded up, and none where it reported none; buying propellant at the trader's price.
+  std::optional<std::int64_t> priceMaterials;
   std::optional<std::int64_t> outputPercent;  // what the place or the region makes while it lasts
   std::optional<std::int64_t> deliveredUnits; // what a delivery brings
 };
@@ -61,7 +64,8 @@ struct AnswerComparison
 
 /// What the seat's _view knows for a comparison of _situation, a situation of _region: the forces
 /// last reported docked at the place it is about and at _governor, the band of its contact when it
-/// was last seen burning, and the region's _limit as the seat knows it.
+/// was last seen burning, the buy-off price the governor reported with it, and the region's _limit
+/// as the seat knows it.
 [[nodiscard]] CompareInputs CompareInputsFor(const PlaceView& _view, const Situation& _situation, BodyId _governor, AcceptedOdds _limit);
 
 } // namespace CommonLogic

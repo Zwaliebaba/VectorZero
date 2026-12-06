@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "AnswerComparison.h"
 #include "Catalogue.h"
 #include "Doctrine.h"
 #include "Fight.h"
@@ -165,20 +166,37 @@ const CommonLogic::FlightProfile ONE_G = {CommonLogic::MILLI_G_PER_G, std::nullo
   throw std::logic_error("No response was applied in time.");
 }
 
-/// What _pool pays for a buy-off to _payee, stepping a second at a time until the payment is
-/// counted, by _limit: the store's drop across that second, which is too short for the works to add
-/// anything.
-[[nodiscard]] std::int64_t PaidFor(GameLogic::Universe& _universe, std::uint32_t _pool, const GameLogic::Universe::BuyOffPayee& _payee,
-                                   SimTime _limit)
+/// A buy-off as a test reads it: what each store paid, what that is worth as the price counts it,
+/// and what a sack of the region would have taken the moment before, valued the same way.
+struct Payment
+{
+  std::int64_t materialsTenths = 0;
+  std::int64_t propellantTenths = 0;
+  std::int64_t paidTenths = 0;
+  std::int64_t lootTenths = 0;
+};
+
+/// What the stores _materials and _propellant of _region pay for a buy-off to _payee, stepping a
+/// second at a time until the payment is counted, by _limit: each store's drop across that second,
+/// which is too short for the works to add anything, and the loot as it stood at the start of it.
+[[nodiscard]] Payment PaidFor(GameLogic::Universe& _universe, PlaceId _region, std::uint32_t _materials, std::uint32_t _propellant,
+                              const GameLogic::Universe::BuyOffPayee& _payee, SimTime _limit)
 {
   const std::int32_t paid = _universe.BuyOffsPaidTo(_payee);
   for (SimTime at = _universe.Now(); at <= _limit; at = at + SimDuration::Seconds(1))
   {
-    const std::int64_t before = _universe.PoolAmountTenths(_pool);
+    const std::int64_t materials = _universe.PoolAmountTenths(_materials);
+    const std::int64_t propellant = _universe.PoolAmountTenths(_propellant);
+    const GameLogic::Plunder loot = _universe.SackLootOf(_region);
     static_cast<void>(_universe.AdvanceTo(at));
     if (_universe.BuyOffsPaidTo(_payee) != paid)
     {
-      return before - _universe.PoolAmountTenths(_pool);
+      Payment payment;
+      payment.materialsTenths = materials - _universe.PoolAmountTenths(_materials);
+      payment.propellantTenths = propellant - _universe.PoolAmountTenths(_propellant);
+      payment.paidTenths = GameLogic::LootValueTenths(payment.materialsTenths, payment.propellantTenths);
+      payment.lootTenths = GameLogic::LootValueTenths(loot.materialsTenths, loot.propellantTenths);
+      return payment;
     }
   }
   throw std::logic_error("No buy-off was paid in time.");
@@ -463,38 +481,107 @@ public:
     Assert::IsTrue(transmissions[0].transmission.scuttled);
   }
 
-  // Bought off, the raiders leave and the clock stops; the price is 20 materials, then 40.
-  TEST_METHOD(BuyThemOffPaysTwentyThenForty)
+  // Bought off, the raiders leave and the clock stops. The Pale holds 330 materials, and the price is
+  // half of what the raiders could sack there, which is more than the least price of 20; the next
+  // raid from the same base asks twice the half of its own moment (D61, D63, D75).
+  TEST_METHOD(BuyThemOffPaysHalfTheLootThenTwiceIt)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
     GameLogic::Universe& universe = desk.universe;
     CommonLogic::Doctrine doctrine = Standing(Response::BuyThemOff);
     doctrine.Stand(Response::Stay);
     Assert::IsTrue(universe.SetDoctrine(desk.pale, doctrine));
-    Assert::IsTrue(universe.ScheduleDelivery(desk.paleMaterials, SimTime::Start(), 1'000)); // the Pale holds 30, short of 20 and 40
-    static_cast<void>(universe.AdvanceTo(SimTime::Start()));
-    const std::int64_t materials = universe.PoolAmountTenths(desk.paleMaterials);
+    Assert::IsTrue(universe.ScheduleDelivery(desk.paleMaterials, SimTime::Start(), 3'000)); // the Pale holds 330
+    const GameLogic::Universe::BuyOffPayee ashfall{RAIDER_EMPIRE, ASHFALL};
 
     const ForceId first = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
-    const SimTime arrives = ArrivalOf(universe, first);
-    const Situation assault =
-      AppliedBy(universe, desk.pale, About(SituationKind::SettlementUnderAssault, FARPOINT), arrives + SimDuration::Hours(2));
-    Assert::IsTrue(assault.applied == Response::BuyThemOff);
+    const Payment once =
+      PaidFor(universe, desk.pale, desk.paleMaterials, desk.palePropellant, ashfall, ArrivalOf(universe, first) + SimDuration::Hours(2));
+    Assert::AreEqual(GameLogic::BuyOffPriceTenths(once.lootTenths, 0), once.paidTenths);
+    Assert::AreEqual(std::int64_t{1'040}, once.paidTenths);
     static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Seconds(10)));
-    Assert::AreEqual(materials - 200, universe.PoolAmountTenths(desk.paleMaterials));
     Assert::IsFalse(universe.Truth().SettlementAt(desk.farpoint).siegeSince.has_value());
     Assert::IsFalse(universe.Truth().DockedAt(first, universe.Now()).has_value());
 
     const ForceId second = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Days(3));
-    static_cast<void>(universe.AdvanceTo(ArrivalOf(universe, second) + SimDuration::Hours(2)));
-    Assert::AreEqual(materials - 600, universe.PoolAmountTenths(desk.paleMaterials));
+    const Payment twice =
+      PaidFor(universe, desk.pale, desk.paleMaterials, desk.palePropellant, ashfall, ArrivalOf(universe, second) + SimDuration::Hours(2));
+    Assert::AreEqual(GameLogic::BuyOffPriceTenths(twice.lootTenths, 1), twice.paidTenths);
+    Assert::AreEqual(2 * GameLogic::BuyOffPriceTenths(twice.lootTenths, 0), twice.paidTenths);
+    Assert::AreEqual(std::int64_t{2'000}, twice.paidTenths);
     Assert::AreEqual(2, GovernorOf(universe, desk.pale).BuyOffs());
+    Assert::AreEqual(once.paidTenths + twice.paidTenths, GovernorOf(universe, desk.pale).BuyOffTenths());
+  }
+
+  // The seat is told the price of the moment with the situation, and its comparison shows that
+  // price, not the least first price: the Pale, holding 330 materials, is quoted 104, and once it
+  // has paid, the next raid from the same base is quoted 200, twice the half of the loot then.
+  TEST_METHOD(TheSeatHearsTheBuyOffPriceOfTheMoment)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    CommonLogic::Doctrine doctrine = Standing(Response::BuyThemOff);
+    doctrine.Stand(Response::Stay);
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, doctrine));
+    Assert::IsTrue(universe.ScheduleDelivery(desk.paleMaterials, SimTime::Start(), 3'000));
+
+    // The price the seat's comparison shows for buying them off, once its view holds the _nth
+    // assault on Farpoint.
+    const auto shown = [&](std::size_t _nth, SimTime _limit) -> std::optional<std::int64_t>
+    {
+      for (SimTime at = universe.Now(); at <= _limit; at = at + SimDuration::Minutes(1))
+      {
+        static_cast<void>(universe.AdvanceTo(at));
+        std::size_t seen = 0;
+        for (const CommonLogic::SituationReading& reading : universe.View(desk.seat).Situations())
+        {
+          const Situation& situation = reading.report.situation;
+          if (reading.report.region != desk.pale || situation.about != About(SituationKind::SettlementUnderAssault, FARPOINT) ||
+              seen++ != _nth)
+          {
+            continue;
+          }
+          const CommonLogic::CompareInputs inputs =
+            CommonLogic::CompareInputsFor(universe.View(desk.seat), situation, PALE_HARBOR, CommonLogic::DEFAULT_ACCEPTED_ODDS);
+          const auto answers = CommonLogic::CompareAnswers(inputs);
+          Assert::IsTrue(answers[2].response == Response::BuyThemOff);
+          Assert::IsTrue(situation.buyOffPriceTenths.has_value());
+          Assert::IsTrue(answers[2].priceMaterials == (situation.buyOffPriceTenths.value_or(0) + 9) / 10);
+          return answers[2].priceMaterials;
+        }
+      }
+      return std::nullopt;
+    };
+
+    const ForceId first = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
+    const std::optional<std::int64_t> before = shown(0, ArrivalOf(universe, first) + SimDuration::Hours(12));
+    Assert::AreEqual(std::int64_t{104}, before.value_or(0));
+    const ForceId second = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Days(3));
+    const std::optional<std::int64_t> after = shown(1, ArrivalOf(universe, second) + SimDuration::Hours(12));
+    Assert::AreEqual(std::int64_t{200}, after.value_or(0));
+  }
+
+  // The price is the larger of the least first price and half the loot, in whole materials, and
+  // doubles with each earlier payment to the same base (D61, D63, D75). Propellant in the loot is
+  // valued at the trader's four materials a unit.
+  TEST_METHOD(TheBuyOffPriceIsHalfTheLootAndNeverUnderTwenty)
+  {
+    Assert::AreEqual(std::int64_t{1'083}, GameLogic::LootValueTenths(575, 127));
+    Assert::AreEqual(std::int64_t{0}, GameLogic::LootValueTenths(-5, 0));
+    Assert::AreEqual(std::int64_t{200}, GameLogic::BuyOffPriceTenths(0, 0));
+    Assert::AreEqual(std::int64_t{200}, GameLogic::BuyOffPriceTenths(419, 0));
+    Assert::AreEqual(std::int64_t{210}, GameLogic::BuyOffPriceTenths(420, 0));
+    Assert::AreEqual(std::int64_t{540}, GameLogic::BuyOffPriceTenths(1'083, 0));
+    Assert::AreEqual(std::int64_t{1'080}, GameLogic::BuyOffPriceTenths(1'083, 1));
+    Assert::AreEqual(std::int64_t{800}, GameLogic::BuyOffPriceTenths(0, 2));
+    Assert::AreEqual(std::int64_t{1} << 50, GameLogic::BuyOffPriceTenths(1'083, 100));
   }
 
   // A buy-off's price rises with what the raider base has been paid, by any region (D61): the Pale
-  // pays Ashfall's raiders 20 at Farpoint, so Home pays them 40 at Brask, and pays raiders from Vesper
-  // Cut, a base not yet paid, 20. Each region still counts its own buy-offs, and a save keeps what
-  // each base was paid.
+  // pays Ashfall's raiders 29 at Farpoint, half its loot, so Home pays them 58 at Brask, twice the
+  // half of its own; and it pays raiders from Vesper Cut, a base not yet paid, 20, the least price,
+  // which is more than half of what is left to sack (D63, D75). Each region still counts its own
+  // buy-offs and what they cost, and a save keeps what each base was paid.
   TEST_METHOD(BuyOffPriceRisesWithTheBaseWhereverPaid)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
@@ -507,17 +594,25 @@ public:
     const GameLogic::Universe::BuyOffPayee vesperCut{RAIDER_EMPIRE, VESPER_CUT};
 
     const ForceId first = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
-    Assert::AreEqual(std::int64_t{200}, PaidFor(universe, desk.paleMaterials, ashfall, ArrivalOf(universe, first) + SimDuration::Hours(2)));
+    const Payment pale =
+      PaidFor(universe, desk.pale, desk.paleMaterials, desk.palePropellant, ashfall, ArrivalOf(universe, first) + SimDuration::Hours(2));
+    Assert::AreEqual(GameLogic::BuyOffPriceTenths(pale.lootTenths, 0), pale.paidTenths);
+    Assert::AreEqual(std::int64_t{290}, pale.paidTenths);
     const ForceId second = RaiderArriving(universe, 3, ASHFALL, BRASK, SimTime::Start() + SimDuration::Days(3));
-    Assert::AreEqual(std::int64_t{400},
-                     PaidFor(universe, desk.homeMaterials, ashfall, ArrivalOf(universe, second) + SimDuration::Hours(2)));
+    const Payment home =
+      PaidFor(universe, desk.home, desk.homeMaterials, desk.homePropellant, ashfall, ArrivalOf(universe, second) + SimDuration::Hours(2));
+    Assert::AreEqual(GameLogic::BuyOffPriceTenths(home.lootTenths, 1), home.paidTenths);
+    Assert::AreEqual(std::int64_t{580}, home.paidTenths);
     const ForceId third = RaiderArriving(universe, 3, VESPER_CUT, BRASK, SimTime::Start() + SimDuration::Days(6));
-    Assert::AreEqual(std::int64_t{200},
-                     PaidFor(universe, desk.homeMaterials, vesperCut, ArrivalOf(universe, third) + SimDuration::Hours(2)));
+    const Payment fresh =
+      PaidFor(universe, desk.home, desk.homeMaterials, desk.homePropellant, vesperCut, ArrivalOf(universe, third) + SimDuration::Hours(2));
+    Assert::AreEqual(GameLogic::BuyOffPriceTenths(fresh.lootTenths, 0), fresh.paidTenths);
+    Assert::AreEqual(std::int64_t{200}, fresh.paidTenths);
     Assert::AreEqual(2, universe.BuyOffsPaidTo(ashfall));
     Assert::AreEqual(1, universe.BuyOffsPaidTo(vesperCut));
     Assert::AreEqual(1, GovernorOf(universe, desk.pale).BuyOffs());
     Assert::AreEqual(2, GovernorOf(universe, desk.home).BuyOffs());
+    Assert::AreEqual(home.paidTenths + fresh.paidTenths, GovernorOf(universe, desk.home).BuyOffTenths());
 
     const NeuronCore::SaveArchive written = universe.Save();
     auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
@@ -527,13 +622,20 @@ public:
     {
       Assert::AreEqual(2, loaded->BuyOffsPaidTo(ashfall));
       Assert::AreEqual(1, loaded->BuyOffsPaidTo(vesperCut));
+      Assert::AreEqual(home.paidTenths + fresh.paidTenths, GovernorOf(*loaded, desk.home).BuyOffTenths());
       Assert::AreEqual(universe.StateHash(), loaded->StateHash());
     }
 
-    // A loader reads its own format only (ADR-006): the same save, cut back to format 8's layout by
-    // taking off the count of two tallies and the tallies, and with the format, the four bytes after
-    // the magic number, set to 8 or to 7, is refused.
+    // A loader reads its own format only (ADR-006): the same save with its format, the four bytes
+    // after the magic number, set to 10 or to 9 is refused; and cut back to format 8's layout, by
+    // taking off the count of two tallies and the tallies, and set to 8 or to 7, it is refused too.
     std::vector<std::byte> bytes = written.Bytes();
+    for (const std::uint8_t format : {std::uint8_t{10}, std::uint8_t{9}})
+    {
+      bytes[FORMAT_OFFSET] = std::byte{format};
+      auto earlier = NeuronCore::SaveArchive::ForReading(bytes);
+      Assert::IsFalse(GameLogic::Universe::Load(earlier).has_value());
+    }
     bytes.resize(bytes.size() - TALLY_COUNT_BYTES - 2 * TALLY_BYTES);
     for (const std::uint8_t format : {std::uint8_t{8}, std::uint8_t{7}})
     {
@@ -543,9 +645,11 @@ public:
     }
   }
 
-  // A buy-off is an emergency payment, which is what a reserve is for, and may spend it (the owner's
-  // answer of 5 December 2026): the Pale holds 30 materials with a reserve of 15, and pays 20.
-  TEST_METHOD(BuyThemOffMaySpendTheReserve)
+  // A buy-off is paid in kind, from what the raiders would have looted (D76): materials first, then
+  // propellant at the trader's four materials a unit, and neither store below its reserve. The Pale
+  // holds 30 materials with a reserve of 15, and pays 29, half of what the raiders could sack: the
+  // 15 materials above its reserve, then 3.5 units of propellant for the 14 left.
+  TEST_METHOD(BuyThemOffPaysInKindAboveTheReserves)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
     GameLogic::Universe& universe = desk.universe;
@@ -556,28 +660,60 @@ public:
     Assert::AreEqual(std::int64_t{150}, universe.PoolReserveTenths(desk.paleMaterials));
 
     const ForceId raider = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
-    const Situation assault = AppliedBy(universe, desk.pale, About(SituationKind::SettlementUnderAssault, FARPOINT),
-                                        ArrivalOf(universe, raider) + SimDuration::Hours(2));
-    Assert::IsTrue(assault.applied == Response::BuyThemOff);
+    const Payment paid =
+      PaidFor(universe, desk.pale, desk.paleMaterials, desk.palePropellant, GameLogic::Universe::BuyOffPayee{RAIDER_EMPIRE, ASHFALL},
+              ArrivalOf(universe, raider) + SimDuration::Hours(2));
+    Assert::AreEqual(std::int64_t{290}, paid.paidTenths);
+    Assert::AreEqual(std::int64_t{150}, paid.materialsTenths);
+    Assert::AreEqual(std::int64_t{35}, paid.propellantTenths);
+    Assert::AreEqual(universe.PoolReserveTenths(desk.paleMaterials), universe.PoolAmountTenths(desk.paleMaterials));
+    Assert::IsTrue(universe.PoolAmountTenths(desk.palePropellant) > universe.PoolReserveTenths(desk.palePropellant));
+    Assert::AreEqual(std::int64_t{290}, GovernorOf(universe, desk.pale).BuyOffTenths());
     static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Seconds(10)));
-    Assert::AreEqual(std::int64_t{100}, universe.PoolAmountTenths(desk.paleMaterials));
     Assert::IsFalse(universe.Truth().SettlementAt(desk.farpoint).siegeSince.has_value());
   }
 
-  // Buy them off is for raiders, and needs the price in the store: with 20 materials short of it the
-  // default applies.
-  TEST_METHOD(BuyThemOffWithoutThePriceGivesWayToHold)
+  // Where the stores hold less above their reserves than the least price, the raiders take all of
+  // it and go (D76): the Pale holds 2 materials above its reserve and no propellant above its own,
+  // and pays the 2.
+  TEST_METHOD(BuyThemOffShortOfTheFloorTakesAllAboveTheReserves)
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
     GameLogic::Universe& universe = desk.universe;
     CommonLogic::Doctrine doctrine = Standing(Response::BuyThemOff);
     doctrine.Stand(Response::Stay);
     Assert::IsTrue(universe.SetDoctrine(desk.pale, doctrine));
-    Assert::IsTrue(universe.ScheduleDelivery(desk.paleMaterials, SimTime::Start(), 190 - universe.PoolAmountTenths(desk.paleMaterials)));
+    Assert::IsTrue(universe.ScheduleDelivery(desk.paleMaterials, SimTime::Start(), 170 - universe.PoolAmountTenths(desk.paleMaterials)));
+    Assert::IsTrue(universe.ScheduleDelivery(desk.palePropellant, SimTime::Start(), -universe.PoolAmountTenths(desk.palePropellant)));
+
+    const ForceId raider = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
+    const Payment paid =
+      PaidFor(universe, desk.pale, desk.paleMaterials, desk.palePropellant, GameLogic::Universe::BuyOffPayee{RAIDER_EMPIRE, ASHFALL},
+              ArrivalOf(universe, raider) + SimDuration::Hours(2));
+    Assert::AreEqual(std::int64_t{20}, paid.paidTenths);
+    Assert::IsTrue(paid.paidTenths < CommonLogic::BUY_OFF_FIRST_PRICE_MATERIALS * 10);
+    Assert::AreEqual(universe.PoolReserveTenths(desk.paleMaterials), universe.PoolAmountTenths(desk.paleMaterials));
+    Assert::IsTrue(universe.PoolAmountTenths(desk.palePropellant) <= universe.PoolReserveTenths(desk.palePropellant));
+    static_cast<void>(universe.AdvanceTo(universe.Now() + SimDuration::Seconds(10)));
+    Assert::IsFalse(universe.Truth().SettlementAt(desk.farpoint).siegeSince.has_value());
+  }
+
+  // Buy them off is for raiders, and needs something to pay them in kind: with both of the Pale's
+  // stores emptied below their reserves, there is nothing to loot, and the default applies.
+  TEST_METHOD(BuyThemOffWithNothingAboveTheReservesGivesWayToHold)
+  {
+    GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+    GameLogic::Universe& universe = desk.universe;
+    CommonLogic::Doctrine doctrine = Standing(Response::BuyThemOff);
+    doctrine.Stand(Response::Stay);
+    Assert::IsTrue(universe.SetDoctrine(desk.pale, doctrine));
+    Assert::IsTrue(universe.ScheduleDelivery(desk.paleMaterials, SimTime::Start(), -universe.PoolAmountTenths(desk.paleMaterials)));
+    Assert::IsTrue(universe.ScheduleDelivery(desk.palePropellant, SimTime::Start(), -universe.PoolAmountTenths(desk.palePropellant)));
     const ForceId raider = RaiderArriving(universe, 3, ASHFALL, FARPOINT, SimTime::Start() + SimDuration::Hours(6));
     const Situation assault = AppliedBy(universe, desk.pale, About(SituationKind::SettlementUnderAssault, FARPOINT),
                                         ArrivalOf(universe, raider) + SimDuration::Hours(2));
     Assert::IsTrue(assault.applied == Response::Hold);
+    Assert::IsFalse(assault.buyOffPriceTenths.has_value());
   }
 
   // D13's siege at Brask: the Home Squadron and the escort, Home's reserve, leave when the clock

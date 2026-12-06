@@ -75,8 +75,9 @@ public:
   [[nodiscard]] std::int64_t PoolReserveTenths(std::uint32_t _pool) const;
 
   /// Whether _pool holds _priceTenths above its reserve. A founding and a build are paid only from
-  /// that (the owner's answer of 5 December 2026). A buy-off and the trader's price are emergency
-  /// payments, which is what a reserve is for, and may spend it.
+  /// that (the owner's answer of 5 December 2026). The trader's price is an emergency payment, which
+  /// is what a reserve is for, and may spend it. A buy-off is paid in kind from what lies above the
+  /// reserves, as a sack would take it (D76).
   [[nodiscard]] bool CanPayAboveReserve(std::uint32_t _pool, std::int64_t _priceTenths) const;
 
   /// The supply alarm: the pool is falling and would last fewer than SUPPLY_ALARM_DAYS.
@@ -220,6 +221,10 @@ public:
   /// How many buy-offs have been paid to _payee so far, by whichever region (D61).
   [[nodiscard]] std::int32_t BuyOffsPaidTo(const BuyOffPayee& _payee) const noexcept;
 
+  /// What a sack in _region would carry off now, in tenths: half of what each of its stores holds
+  /// above its reserve, as a fallen siege takes it. A buy-off is priced from it (D63).
+  [[nodiscard]] Plunder SackLootOf(CommonLogic::PlaceId _region) const;
+
   /// _settlement's response budget now, for _seat (S4.3).
   [[nodiscard]] CommonLogic::ResponseBudget ResponseBudgetOf(SettlementId _settlement, CommonLogic::SeatId _seat) const
   {
@@ -334,6 +339,9 @@ private:
   /// Half of what each store of _region holds above its reserve, rounded down to the tenth, taken
   /// from the stores: what a sack carries off, and what a scuttle destroys.
   [[nodiscard]] Plunder TakeHalfAboveReserve(CommonLogic::PlaceId _region);
+
+  /// What a sack takes of _pool now: half of what it holds above its reserve, rounded down.
+  [[nodiscard]] std::int64_t SackTakesTenths(std::uint32_t _pool) const;
 
   /// Counts a buy-off paid to _payee.
   void CountBuyOff(const BuyOffPayee& _payee);

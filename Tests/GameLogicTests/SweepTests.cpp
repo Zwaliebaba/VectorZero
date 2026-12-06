@@ -208,9 +208,11 @@ void AssertEachIsBestSomewhereAndNoneAlways(const std::array<Response, CommonLog
   }
 }
 
-/// A raider of _points, at home at Ashfall, flown at 1 g from the start of the run to _to. The run
-/// without the threat ends at the same time.
-[[nodiscard]] Setup RaidOn(BodyId _to, std::int32_t _points, std::int64_t _vesperMaterialsTakenTenths = 0)
+/// A raider of _points, at home at Ashfall, flown at 1 g from the start of the run to _to, with
+/// Vesper's stores first drawn down by what is taken. The run without the threat ends at the same
+/// time.
+[[nodiscard]] Setup RaidOn(BodyId _to, std::int32_t _points, std::int64_t _vesperMaterialsTakenTenths = 0,
+                           std::int64_t _vesperPropellantTakenTenths = 0)
 {
   return [=](RulersDesk& _desk, bool _threat, Ledger&)
   {
@@ -218,6 +220,11 @@ void AssertEachIsBestSomewhereAndNoneAlways(const std::array<Response, CommonLog
         !_desk.universe.ScheduleDelivery(_desk.vesperMaterials, SimTime::Start(), -_vesperMaterialsTakenTenths))
     {
       throw std::logic_error("Vesper's materials could not be taken.");
+    }
+    if (_vesperPropellantTakenTenths != 0 &&
+        !_desk.universe.ScheduleDelivery(_desk.vesperPropellant, SimTime::Start(), -_vesperPropellantTakenTenths))
+    {
+      throw std::logic_error("Vesper's propellant could not be taken.");
     }
     const std::optional<CommonLogic::Flight> flight =
       CommonLogic::PlanFlight(_desk.universe.System(), ASHFALL, _to, SimTime::Start(), ONE_G);
@@ -346,11 +353,12 @@ public:
 
   TEST_METHOD(SettlementUnderAssault)
   {
-    // Hold at Tuve against 3, which Home's relief beats; scuttle at Vesper Works against 8 with
-    // only 10 materials, too few to pay; buy them off at Tuve against 8, beyond the relief.
+    // Hold at Tuve against 3, which Home's relief beats; scuttle at Vesper Works against 8 with both
+    // stores under their reserves, 10 materials and 20 propellant, so that there is nothing to pay
+    // the raiders in kind (D76); buy them off at Tuve against 8, beyond the relief.
     AssertEachIsBestSomewhereAndNoneAlways({Response::Hold, Response::EvacuateAndScuttle, Response::BuyThemOff},
                                            {State{&RulersDesk::home, RaidOn(TUVE, 3)},
-                                            State{&RulersDesk::vesper, RaidOn(VESPER_WORKS, 8, 300)},
+                                            State{&RulersDesk::vesper, RaidOn(VESPER_WORKS, 8, 300, 700)},
                                             State{&RulersDesk::home, RaidOn(TUVE, 8)}});
   }
 

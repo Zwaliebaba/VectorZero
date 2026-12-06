@@ -125,9 +125,11 @@ struct Occurrence
   std::uint32_t appliedBranchSpills = 0;
 
   /// In the Buy them off branch, the habit: each buy-off the region paid from the branch's start to
-  /// the horizon, the first included, at its price in tenths, in the order paid. A price is -1 where
-  /// a step's payments were not all to the fortnight's raider base, which the habit is not meant to
-  /// pay; a generated fortnight has one base, so none is expected.
+  /// the horizon, the first included, at its price in tenths, in the order paid: what the region
+  /// spent on it, read across the ledger step it was paid in, and where a step held more than one,
+  /// what they cost each on average. A price is -1 where a step's payments were not all to the
+  /// fortnight's raider base, which the habit is not meant to pay; a generated fortnight has one
+  /// base, so none is expected.
   std::vector<std::int64_t> habitPricesTenths;
 };
 
@@ -366,17 +368,20 @@ inline void TryResponse(const GameLogic::RulersDesk& _start, const CheckLedger& 
     }
   }
   std::int32_t regionPaid = governor->BuyOffs();
+  std::int64_t regionSpentTenths = governor->BuyOffTenths();
   std::int32_t payeePaid = payee.has_value() ? desk.universe.BuyOffsPaidTo(*payee) : 0;
   const auto countPayments = [&]
   {
     const std::int32_t nowRegion = governor->BuyOffs();
     const std::int32_t nowPayee = payee.has_value() ? desk.universe.BuyOffsPaidTo(*payee) : 0;
-    for (std::int32_t payment = 0; payment < nowRegion - regionPaid; ++payment)
+    const std::int32_t payments = nowRegion - regionPaid;
+    const std::int64_t spent = governor->BuyOffTenths() - regionSpentTenths;
+    for (std::int32_t payment = 0; payment < payments; ++payment)
     {
-      _occurrence.habitPricesTenths.push_back(
-        nowPayee - payeePaid == nowRegion - regionPaid ? GameLogic::BuyOffPriceTenths(payeePaid + payment) : -1);
+      _occurrence.habitPricesTenths.push_back(nowPayee - payeePaid == payments ? spent / payments : -1);
     }
     regionPaid = nowRegion;
+    regionSpentTenths = governor->BuyOffTenths();
     payeePaid = nowPayee;
   };
 

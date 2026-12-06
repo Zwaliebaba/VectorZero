@@ -405,8 +405,13 @@ public:
     const auto supply = CommonLogic::CompareAnswers(inputs);
     Assert::IsTrue(supply[0].outputPercent == 50 && supply[1].deliveredUnits == 20);
     Assert::IsTrue(supply[2].deliveredUnits == 30 && supply[2].priceMaterials == 120);
+
+    // Buying raiders off costs the price the governor last reported, in whole materials rounded up,
+    // and nothing is said where it reported none (D63, D75).
     inputs.situation = CommonLogic::SituationKind::SettlementUnderAssault;
-    Assert::IsTrue(CommonLogic::CompareAnswers(inputs)[2].priceMaterials == 20);
+    Assert::IsFalse(CommonLogic::CompareAnswers(inputs)[2].priceMaterials.has_value());
+    inputs.buyOffPriceTenths = 545;
+    Assert::IsTrue(CommonLogic::CompareAnswers(inputs)[2].priceMaterials == 55);
   }
 
   // The same, read from the seat's view at the owner's moment: the Vesper Guard against contact 8.

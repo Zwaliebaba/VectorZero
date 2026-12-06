@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9" below. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9" and "Universe format 11" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -265,6 +265,19 @@ Written with D61 (the owner's decision of 5 December 2026, ADR-011). A buy-off's
 The tallies are kept in the order each payee was first paid. The loader refuses, beyond format 8's list, a tally of fewer than one payment. A region's own count of its buy-offs stays in its governor, as before; it no longer sets the price.
 
 `GameLogicTests` holds it: two regions pay the same base and a third payee is paid once, and the save, loaded, keeps each count and hashes as the universe that wrote it; the same save cut back to format 8's layout, with its header set to format 8 or to 7, is refused.
+
+## Universe format 11: the buy-off price of the moment
+
+Written with D63 and D75 (the owner's decisions of 5 and 6 December 2026, ADR-011). A buy-off's price follows what the raiders could sack, so it changes with the stores, and the seat is told it with each report of an assault. Format 10 is ADR-025's, an order's transmission geometry; format 11 changes two places:
+
+| Field | Encoding |
+|---|---|
+| A situation's buy-off price, after its convoy passage | presence byte, then i64 the price in tenths of a material, refused below 0 |
+| A governor's buy-off spending, after the count of its buy-offs | i64 what they cost, in tenths of a material |
+
+A situation's least size on disk grows by the presence byte, wherever one is written: in a governor's list, in a view's situation readings and in a situation report in flight. A governor's least size grows by 8.
+
+`CommonLogicTests` saves a situation with a price and reads it back to the same bytes, and refuses one with a price under nothing. `GameLogicTests` saves a universe in which two regions have paid raiders, reads back what each region spent, and refuses the same save with its header set to format 10 or 9.
 
 ## What comes next
 
