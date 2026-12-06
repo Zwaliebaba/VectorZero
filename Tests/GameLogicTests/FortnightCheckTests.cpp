@@ -88,14 +88,14 @@ public:
     Assert::AreEqual(std::size_t{2}, reproduced);
 
     // Raiders besiege Vesper Works six hours in. Holding and scuttling lose the same before the clock
-    // runs out. Buying them off is not on offer: its price, half of what they could sack with the
-    // propellant at the trader's price, is more than the region's materials hold (D63, D75), so the
-    // governor holds, and the habit pays nothing.
+    // runs out; buying them off pays 54 materials' worth in kind, half of what they could sack, and
+    // loses more than a material over both. Its habit meets no second raid before the horizon.
     const Occurrence& assault = Find(occurrences, SituationKind::SettlementUnderAssault, VESPER_WORKS);
     Assert::IsTrue(assault.applied == Response::Hold);
-    Assert::IsTrue(assault.trials == std::array<Trial, 3>{Trial::Measured, Trial::Measured, Trial::NotOnOffer});
+    Assert::IsTrue(std::ranges::all_of(assault.trials, [](Trial _trial) { return _trial == Trial::Measured; }));
     Assert::IsTrue(BestAnswers(assault) == std::array<bool, 3>{true, true, false});
-    Assert::IsTrue(assault.habitPricesTenths.empty());
+    Assert::AreEqual(std::size_t{1}, assault.habitPricesTenths.size());
+    Assert::AreEqual(std::int64_t{540}, assault.habitPricesTenths.front());
 
     // The contact inbound to Vesper Works outnumbers its guard, which doctrine therefore sends out to
     // shadow it and not to cover the approach. Shadowing holds more than a material over standing to,

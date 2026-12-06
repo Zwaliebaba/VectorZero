@@ -95,11 +95,62 @@ std::int64_t BuyOffPriceTenths(std::int64_t _lootTenths, std::int32_t _paid) noe
   return price;
 }
 
+std::int64_t Governor::PayableTenths(const Universe& _universe) const
+{
+  std::int64_t materialsTenths = 0;
+  std::int64_t propellantTenths = 0;
+  for (const std::uint32_t pool : _universe.m_world.PoolsOf(m_region))
+  {
+    const std::int64_t above = std::max<std::int64_t>(0, _universe.PoolAmountTenths(pool) - _universe.PoolReserveTenths(pool));
+    (_universe.PoolResource(pool) == CommonLogic::Resource::Materials ? materialsTenths : propellantTenths) += above;
+  }
+  return LootValueTenths(materialsTenths, propellantTenths);
+}
+
+bool Governor::CanBuyOff(const Universe& _universe) const
+{
+  // Where there is loot to take, or the stores above their reserves cover the least price (D76).
+  const Plunder loot = _universe.SackLootOf(m_region);
+  return LootValueTenths(loot.materialsTenths, loot.propellantTenths) > 0 ||
+         PayableTenths(_universe) >= CommonLogic::BUY_OFF_FIRST_PRICE_MATERIALS * TENTHS;
+}
+
 std::int64_t Governor::PriceToBuyOff(const Universe& _universe, const std::vector<ForceId>& _raiders) const
 {
+  // The raiders take no more than lies above the reserves: where that is short of the price, the
+  // floor of D75 or a price doubled by D61, they take all of it (D76).
   const Plunder loot = _universe.SackLootOf(m_region);
-  return BuyOffPriceTenths(LootValueTenths(loot.materialsTenths, loot.propellantTenths),
-                           _universe.BuyOffsPaidTo(PayeeOf(_universe.m_world, _raiders)));
+  const std::int64_t price = BuyOffPriceTenths(LootValueTenths(loot.materialsTenths, loot.propellantTenths),
+                                               _universe.BuyOffsPaidTo(PayeeOf(_universe.m_world, _raiders)));
+  return std::min(price, PayableTenths(_universe));
+}
+
+std::int64_t Governor::PayInKind(Universe& _universe, std::int64_t _priceTenths) const
+{
+  // Materials first, then propellant at the trader's price, rounded up to the tenth of a unit, and
+  // no store below its reserve (D76).
+  std::int64_t owedTenths = _priceTenths;
+  std::int64_t paidTenths = 0;
+  for (const CommonLogic::Resource resource : {CommonLogic::Resource::Materials, CommonLogic::Resource::Propellant})
+  {
+    const std::int64_t rate = resource == CommonLogic::Resource::Materials ? 1 : CommonLogic::TRADER_MATERIALS_PER_PROPELLANT;
+    for (const std::uint32_t pool : _universe.m_world.PoolsOf(m_region))
+    {
+      if (owedTenths <= 0 || _universe.PoolResource(pool) != resource)
+      {
+        continue;
+      }
+      const std::int64_t above = std::max<std::int64_t>(0, _universe.PoolAmountTenths(pool) - _universe.PoolReserveTenths(pool));
+      const std::int64_t taken = std::min(above, (owedTenths + rate - 1) / rate);
+      if (taken > 0)
+      {
+        _universe.Deliver(pool, -taken);
+        owedTenths -= taken * rate;
+        paidTenths += taken * rate;
+      }
+    }
+  }
+  return paidTenths;
 }
 
 std::optional<std::int64_t> Governor::BuyOffQuoteTenths(const Universe& _universe, const Situation& _situation) const
@@ -113,6 +164,10 @@ std::optional<std::int64_t> Governor::BuyOffQuoteTenths(const Universe& _univers
     world.PlaceAt(m_region).view.FindSettlement(CommonLogic::BodyId{static_cast<std::uint16_t>(_situation.about.subject)});
   if (reading == nullptr || reading->report.contacts.empty() ||
       !std::ranges::all_of(reading->report.contacts, [&](ForceId _contact) { return world.IsRaider(world.ForceAt(_contact).empire); }))
+  {
+    return std::nullopt;
+  }
+  if (!CanBuyOff(_universe))
   {
     return std::nullopt;
   }
@@ -537,9 +592,8 @@ bool Governor::Allows(const Universe& _universe, const Situation& _situation, Re
   }
   case Response::BuyThemOff:
   {
-    // Only raiders are bought off, at the price of the moment (D63, D75).
-    const std::optional<std::int64_t> price = BuyOffQuoteTenths(_universe, _situation);
-    return price.has_value() && materialsAbove(*price);
+    // Only raiders are bought off, at the price of the moment, paid in kind (D63, D75, D76).
+    return BuyOffQuoteTenths(_universe, _situation).has_value();
   }
   case Response::RelieveWhenTheClockStarts:
   case Response::RelieveAtOnce:
@@ -651,8 +705,7 @@ void Governor::Apply(Universe& _universe, std::uint32_t _situation, Response _re
     return;
   case Response::BuyThemOff:
   {
-    const std::optional<std::uint32_t> pool = MaterialsPool(_universe);
-    if (!settlement.has_value() || !pool.has_value())
+    if (!settlement.has_value() || !CanBuyOff(_universe))
     {
       return;
     }
@@ -666,15 +719,10 @@ void Governor::Apply(Universe& _universe, std::uint32_t _situation, Response _re
     {
       return;
     }
-    const std::int64_t price = PriceToBuyOff(_universe, raiders);
-    if (_universe.PoolAmountTenths(*pool) >= price)
-    {
-      _universe.Deliver(*pool, -price);
-      _universe.CountBuyOff(PayeeOf(world, raiders));
-      ++m_buyOffs;
-      m_buyOffTenths += price;
-      world.BuyOff(*settlement, now, delay, queue);
-    }
+    m_buyOffTenths += PayInKind(_universe, PriceToBuyOff(_universe, raiders));
+    _universe.CountBuyOff(PayeeOf(world, raiders));
+    ++m_buyOffs;
+    world.BuyOff(*settlement, now, delay, queue);
     return;
   }
   case Response::RelieveWhenTheClockStarts:

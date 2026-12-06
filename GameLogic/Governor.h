@@ -89,14 +89,15 @@ public:
     return m_buyOffs;
   }
 
-  /// What the region has paid raiders in all, in tenths of a material.
+  /// What the region has paid raiders in all, in kind, valued in tenths of a material (D76).
   [[nodiscard]] std::int64_t BuyOffTenths() const noexcept
   {
     return m_buyOffTenths;
   }
 
   /// What buying off the raiders of _situation would cost now: a settlement under assault whose
-  /// contacts, as the view reports them, are all raiders. None for any other.
+  /// contacts, as the view reports them, are all raiders, in a region with something to pay them in
+  /// kind. None for any other.
   [[nodiscard]] std::optional<std::int64_t> BuyOffQuoteTenths(const Universe& _universe, const CommonLogic::Situation& _situation) const;
 
   /// Raises what the view now shows, ends what it no longer does, and keeps act-by up to date.
@@ -188,8 +189,20 @@ private:
   /// Reports _situation to the seats, with the buy-off price of the moment while it is open.
   void Report(Universe& _universe, CommonLogic::Situation& _situation);
 
-  /// The price of buying off _raiders now, from what a sack of the region would take (D63, D75).
+  /// What the region's stores hold above their reserves, valued as LootValueTenths counts loot.
+  [[nodiscard]] std::int64_t PayableTenths(const Universe& _universe) const;
+
+  /// Whether raiders can be bought off here: there is loot to take, or the stores above their
+  /// reserves cover the least price (D76).
+  [[nodiscard]] bool CanBuyOff(const Universe& _universe) const;
+
+  /// The price of buying off _raiders now, from what a sack of the region would take (D63, D75),
+  /// and never more than the stores hold above their reserves (D76).
   [[nodiscard]] std::int64_t PriceToBuyOff(const Universe& _universe, const std::vector<CommonLogic::ForceId>& _raiders) const;
+
+  /// Pays _priceTenths in kind from the region's stores, materials first and then propellant at
+  /// TRADER_MATERIALS_PER_PROPELLANT, none below its reserve, and returns what was paid, valued so.
+  std::int64_t PayInKind(Universe& _universe, std::int64_t _priceTenths) const;
 
   /// The plain orders of section 12. Each returns false when it cannot be carried out, and the
   /// order then lapses.

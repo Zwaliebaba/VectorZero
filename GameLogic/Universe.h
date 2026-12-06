@@ -75,8 +75,9 @@ public:
   [[nodiscard]] std::int64_t PoolReserveTenths(std::uint32_t _pool) const;
 
   /// Whether _pool holds _priceTenths above its reserve. A founding and a build are paid only from
-  /// that (the owner's answer of 5 December 2026). A buy-off and the trader's price are emergency
-  /// payments, which is what a reserve is for, and may spend it.
+  /// that (the owner's answer of 5 December 2026). The trader's price is an emergency payment, which
+  /// is what a reserve is for, and may spend it. A buy-off is paid in kind from what lies above the
+  /// reserves, as a sack would take it (D76).
   [[nodiscard]] bool CanPayAboveReserve(std::uint32_t _pool, std::int64_t _priceTenths) const;
 
   /// The supply alarm: the pool is falling and would last fewer than SUPPLY_ALARM_DAYS.

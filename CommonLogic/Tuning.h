@@ -136,7 +136,8 @@ inline constexpr std::int64_t SHADOW_AWAY_FACTOR = 4;
 inline constexpr std::int64_t SCUTTLE_WINDOW_HOURS = 6;
 
 /// Buy them off: the least first price paid to a raider base, in materials, whichever region pays
-/// (D61, D75).
+/// (D61, D75). It is paid in kind, materials first and then propellant, from what the stores hold
+/// above their reserves, and where they hold less the raiders take all of it (D76).
 inline constexpr std::int64_t BUY_OFF_FIRST_PRICE_MATERIALS = 20;
 
 /// The share of what the raiders could sack that a first buy-off asks, in percent, where that is
