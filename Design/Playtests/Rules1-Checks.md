@@ -506,7 +506,7 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 - **Hold's largest wins now are larger, and were not traced.** They are at Farpoint on 20261921, its second assault (96.7 materials over the next best); at Vesper Works on 20261353 and 20261850, both second assaults (62.1 and 61.4); and at Vesper Works on 20261355 (46.8). Hold wins by more than a material in 35 assaults, against 43 before: fewer wins, some by more.
 
 **What comes next, as the owner decided on 5 December 2026:**
-- **The next catalogue change is D63: the buy-off price follows the loot.** The first price becomes a share of what the raider could sack at that target, so buying off pays part to save the rest, and D61's doubling for each earlier payment to the same base applies on top. The share is set on a rerun of these thousand fortnights. The rising price alone could not do it: a habit meets a second raid from its base in only a fifth of assaults. Implemented on 6 December 2026, with D75 and D76, and rerun in *The rerun with the buy-off paid from the loot*, below.
+- **The next catalogue change is D63: the buy-off price follows the loot.** The first price becomes a share of what the raider could sack at that target, so buying off pays part to save the rest, and D61's doubling for each earlier payment to the same base applies on top. The share is set on a rerun of these thousand fortnights. The rising price alone could not do it: a habit meets a second raid from its base in only a fifth of assaults. Implemented on 6 December 2026, with D75 and D76, and rerun in *The rerun with the buy-off paid from the loot*, below; the share is settled at 50% by D77.
 - **The Briefing's comparison must show the price as it is at that moment.** `CommonLogic/AnswerComparison.cpp` shows the catalogue's first price, 20, even where the base has been paid before and the next payment costs 40. That was fixed with D63's implementation.
 - **Hold's largest wins are traced in the same round:** Farpoint on 20261921, and Vesper Works on 20261353 and 20261850. They are traced below.
 
@@ -528,8 +528,8 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 ### The rerun with the buy-off paid from the loot
 
 **What changed.** The owner's decisions of 5 and 6 December 2026 on Buy them off, implemented on 6 December (`GameDesign.md` D63, D75 and D76; ADR-011), on the same thousand seeds, and nothing else:
-- **The first price is half the loot, and never under 20 materials** (D63, D75). The loot is what a sack of that settlement would take, half of each store above its reserve, with propellant valued at the trader's 4 materials a unit. The share is `BUY_OFF_LOOT_SHARE_PERCENT` = 50, the midpoint of the range, chosen before this rerun and not fitted to it. D61's doubling for each earlier payment to the same base applies on top.
-- **It is paid in kind** (D76). The raiders take the price from the stores they would have looted, materials first and then propellant, and neither below its reserve. Where the stores above their reserves hold less than the price, the least price or a doubled one, they take all of it and go. That is the reading of the floor ADR-011 records, and it is with the owner to confirm.
+- **The first price is half the loot, and never under 20 materials** (D63, D75). The loot is what a sack of that settlement would take, half of each store above its reserve, with propellant valued at the trader's 4 materials a unit. The share is `BUY_OFF_LOOT_SHARE_PERCENT` = 50, the midpoint of the range, chosen before this rerun and not fitted to it, and settled at 50% by the owner after it (D77). D61's doubling for each earlier payment to the same base applies on top.
+- **It is paid in kind** (D76). The raiders take the price from the stores they would have looted, materials first and then propellant, and neither below its reserve. Where the stores above their reserves hold less than the price, the least price or a doubled one, they take all of it and go. That is the reading of the floor ADR-011 records, confirmed by the owner on 6 December 2026 (D77).
 - **It is offered wherever there is loot to take**, or wherever the stores above their reserves cover the least price.
 - **The Briefing's comparison shows the price of the moment**, the one the governor would pay if told to now.
 
@@ -543,7 +543,7 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 | Evacuate and scuttle | 17.0% | **14.0%** | 712 | in | 7.1% | 4.3% |
 | Buy them off | **82.5%** | **85.6%** | 4,345 | **over** | 82.2% | 85.3% |
 
-- **G1 still fails on Buy them off, and by more than before.** It is best in 85.6% of decisive assaults, against 82.5%, and best alone in 85.3%.
+- **G1 still fails on Buy them off, and by more than before.** It is best in 85.6% of decisive assaults, against 82.5%, and best alone in 85.3%. The owner accepted it on 6 December 2026 (D77): buying them off stays the usual right answer to an assault the defence cannot win, the share stays at 50%, and check 1 is recorded as over for Buy them off and accepted, as Shadow's was.
 - **Evacuate and scuttle stays inside the band, but it is the response that paid for the change.** It is best in 14.0% of decisive assaults, 3.0 points fewer than before and 4.0 above G1's floor of 10%, and best alone in 4.3%, against 7.1%.
 - **Hold stays inside the band by six assaults.** It is best in 513 of 5,073; with 507 it would be under 10%. It lost 0.4 points.
 - Shadow is unchanged at 71.8%, over, as the owner accepted on 5 December 2026. No other situation moved.

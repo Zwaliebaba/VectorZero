@@ -144,8 +144,9 @@ inline constexpr std::int64_t BUY_OFF_FIRST_PRICE_MATERIALS = 20;
 /// more than the least price above (D63, D75). The loot is what a sack would take at that moment,
 /// half of each store of the region above its reserve, with propellant valued at
 /// TRADER_MATERIALS_PER_PROPELLANT. Half is the middle of paying part to save the rest: it commits
-/// to neither end, a price near nothing or the whole loot, at which paying saves nothing. Chosen
-/// before the rerun of 6 December 2026, not fitted to it.
+/// to neither end, a price near nothing or the whole loot, at which paying saves nothing.
+/// Chosen before the rerun of 6 December 2026, not fitted to it. Confirmed by the owner,
+/// 6 December 2026 (D77).
 inline constexpr std::int64_t BUY_OFF_LOOT_SHARE_PERCENT = 50;
 
 /// How much each earlier payment to the same raider base raises the price, in percent of the price
