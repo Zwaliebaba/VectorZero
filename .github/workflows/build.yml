@@ -70,6 +70,8 @@ jobs:
     name: ${{ inputs.configuration || 'Debug' }}|${{ matrix.platform }}
     runs-on: windows-latest
     timeout-minutes: 30
+    permissions:
+      contents: write # native capture documentation branch, same-repository PRs only
 
     # Both legs report, so one platform failing does not hide whether the other one did.
     strategy:
@@ -124,10 +126,28 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          msbuild "${{ steps.solution.outputs.path }}" `
+          $buildOutput = & msbuild "${{ steps.solution.outputs.path }}" `
             /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM `
             /m /nologo /v:minimal /warnaserror `
-            /flp:LogFile=build.log`;Verbosity=normal
+            /flp:LogFile=build.log`;Verbosity=normal 2>&1
+          $buildExitCode = $LASTEXITCODE
+          $buildOutput | ForEach-Object { Write-Output $_ }
+          if ($buildExitCode -ne 0) {
+            $buildOutput | Select-String '(error|warning)\s+[A-Z]+\d+|error:' | ForEach-Object {
+              $line = $_.Line.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error::$line"
+            }
+            exit $buildExitCode
+          }
+
+      - name: Upload the Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: VectorZero-${{ env.CONFIGURATION }}-${{ matrix.platform }}
+          path: |
+            ${{ matrix.platform }}/${{ env.CONFIGURATION }}/VectorZero.exe
+            ${{ matrix.platform }}/${{ env.CONFIGURATION }}/msquic.dll
+          if-no-files-found: error
 
       # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
       # vstest reports "no tests found" as a pass, so a suite that did not build is not a suite
@@ -158,6 +178,89 @@ jobs:
         run: |
           python Build\RunTests.py --configuration $env:CONFIGURATION --platform $env:PLATFORM `
             --durations TestResults\Durations.json
+          $testExitCode = $LASTEXITCODE
+          if ($testExitCode -ne 0) {
+            Get-ChildItem TestResults -Recurse -Filter '*.trx' | ForEach-Object {
+              [xml] $trx = Get-Content -Raw $_.FullName
+              $trx.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Failed' } | ForEach-Object {
+                $line = ($_.testName + ': ' + $_.Output.ErrorInfo.Message + ' ' + $_.Output.ErrorInfo.StackTrace).Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+                Write-Output "::error::$line"
+              }
+            }
+            exit $testExitCode
+          }
+
+      - name: Capture the native dashboard
+        if: matrix.platform == 'x64'
+        shell: pwsh
+        run: |
+          $capture = Join-Path $env:RUNNER_TEMP 'native-dashboard'
+          New-Item -ItemType Directory -Force $capture | Out-Null
+          ./Tools/ScreenPreview/BuildNative.ps1 -Configuration $env:CONFIGURATION -Output $capture
+          $driver = Join-Path $capture 'NativeDriver.exe'
+          & $driver moment native 'tap:Regions' 'tap:Vesper' 'tap:Standing orders' "dump:$capture/standing.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Native standing orders capture failed.' }
+          & $driver transit native 'tap:Map' 'tap:Local' "dump:$capture/local.json" 'tap:System' "dump:$capture/system.json" 'tap:Fit activity' "dump:$capture/activity.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Native map capture failed.' }
+          & $driver transit native 'tap:Map' 'tap:Fit activity' 'line:Request detail' "dump:$capture/selected-command.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Native command inspector capture failed.' }
+          & $driver transit native 'tap:Map' 'tap:Fit activity' 'line:the court ship' "dump:$capture/selected-ship.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Native ship inspector capture failed.' }
+          & $driver moment tablet 'tap:Map' "dump:$capture/tablet.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Native tablet capture failed.' }
+          & $driver moment phone 'tap:Map' "dump:$capture/phone.json"
+          if ($LASTEXITCODE -ne 0) { throw 'Native phone capture failed.' }
+          $fixture = Join-Path $capture 'application-run'
+          & $driver transit native "fixture:$fixture"
+          if ($LASTEXITCODE -ne 0) { throw 'Application smoke fixture failed.' }
+          $application = (Resolve-Path "x64/$env:CONFIGURATION/VectorZero.exe").Path
+          & (Join-Path $capture 'ApplicationSmoke.exe') $application $fixture (Join-Path $capture 'application-smoke.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Actual x64 application smoke failed.' }
+          @{ revision = '${{ github.sha }}'; adapter = 'D3D12 WARP'; text = 'Segoe UI / DirectWrite'; configuration = $env:CONFIGURATION } |
+            ConvertTo-Json | Set-Content (Join-Path $capture 'metadata.json')
+
+      - name: Upload native dashboard captures
+        if: matrix.platform == 'x64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-dashboard
+          path: |
+            ${{ runner.temp }}/native-dashboard/*.json
+            ${{ runner.temp }}/native-dashboard/*.png
+            ${{ runner.temp }}/native-dashboard/*.txt
+          if-no-files-found: error
+
+      # Documentation snapshots, separate from the source branch and from compiled build output.
+      # Their revision metadata allows review over ordinary Git even when an artifact CDN is unavailable.
+      - name: Publish native review evidence
+        if: matrix.platform == 'x64' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: pwsh
+        run: |
+          $capture = Join-Path $env:RUNNER_TEMP 'native-dashboard'
+          $branch = 'evidence/dashboard-pr-${{ github.event.number }}'
+          $env:GIT_INDEX_FILE = Join-Path $env:RUNNER_TEMP 'native-evidence.index'
+          try {
+            git read-tree --empty
+            $files = @(Get-ChildItem $capture -File | Where-Object { $_.Name -like '*.png' -or $_.Name -eq 'metadata.json' -or $_.Name -eq 'application-smoke.json' })
+            foreach ($file in $files) {
+              $blob = git hash-object -w $file.FullName
+              git update-index --add --cacheinfo "100644,$blob,$($file.Name)"
+              if ($LASTEXITCODE -ne 0) { throw 'Cannot stage native evidence.' }
+            }
+            $tree = git write-tree
+            $previous = git ls-remote origin "refs/heads/$branch"
+            $parents = @()
+            if ($previous) {
+              git fetch origin $branch
+              if ($LASTEXITCODE -ne 0) { throw 'Cannot read prior native evidence.' }
+              $parents = @('-p', (git rev-parse FETCH_HEAD))
+            }
+            $commit = git -c user.name='VectorZero native rendering' -c user.email='native-rendering@users.noreply.github.com' `
+              commit-tree $tree @parents -m 'Record native dashboard rendering for ${{ github.sha }}'
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot record native evidence.' }
+            git push origin "${commit}:refs/heads/$branch"
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot publish native evidence.' }
+          } finally { Remove-Item Env:GIT_INDEX_FILE }
 
       - name: Save the test durations
         if: matrix.platform == 'x64'

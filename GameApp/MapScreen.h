@@ -89,6 +89,11 @@ public:
     return m_selected;
   }
 
+  [[nodiscard]] std::optional<std::uint64_t> SelectedOrder() const noexcept
+  {
+    return m_selectedOrder;
+  }
+
   /// Whether the chooser is open, and what it offers.
   [[nodiscard]] std::span<const MapMark> Choices() const noexcept
   {
@@ -96,9 +101,23 @@ public:
   }
 
 private:
+  struct RouteTarget
+  {
+    NeuronClient::Point from;
+    NeuronClient::Point to;
+    std::optional<std::uint64_t> order;
+    std::optional<CommonLogic::ForceId> force;
+    std::optional<CommonLogic::ForceId> contact;
+  };
+  std::vector<RouteTarget> m_routeTargets;
+  std::vector<std::uint64_t> m_commandChoices;
+  NeuronClient::Ui::ListState m_commandChoiceList;
   void ShowTransit(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed,
                    std::span<const MapTransmission> _transmissions, std::span<const MapJourney> _journeys);
 
+  std::optional<CommonLogic::GroupId> m_localGroup;
+  bool m_frameLocal = false;
+  bool m_fitActivity = false;
   bool m_showCommands = true;
   bool m_showShips = true;
   bool m_transitOpen = false;

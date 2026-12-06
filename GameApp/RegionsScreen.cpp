@@ -44,7 +44,6 @@ constexpr double BADGE_GROWTH_MILLIMETERS = 12.0;
 constexpr double SECONDS_PER_DAY = 86'400.0;
 
 /// From this width the Standing orders page sets its sections two abreast.
-constexpr double TWO_COLUMNS_MILLIMETERS = 150.0;
 
 [[nodiscard]] CommonLogic::SimDuration LightFrom(const SeatFeed& _feed, const CommonLogic::BriefRegion& _region)
 {
@@ -76,12 +75,6 @@ constexpr double TWO_COLUMNS_MILLIMETERS = 150.0;
 {
   const CommonLogic::BriefForce* force = FindForce(*_feed.brief, _reading.report.force);
   return force != nullptr ? Widen(force->name) : std::format(L"force {}", _reading.report.force.index);
-}
-
-/// "The Vesper Guard 3" on a card.
-[[nodiscard]] std::wstring ForceShort(const SeatFeed& _feed, const CommonLogic::ForceReading& _reading)
-{
-  return std::format(L"{} {}", ForceName(_feed, _reading), _reading.report.strengthPoints);
 }
 
 /// "The Vesper Guard · strength 3 · at Vesper Works · as of 07:00" in a region.
@@ -303,6 +296,10 @@ RegionsResult RegionsScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rec
       ShowStandingOrders(_ui, _area, *open, _feed, _orders, result);
       break;
     }
+    if (open != nullptr)
+    {
+      result.viewedBody = open->governor;
+    }
     return result;
   }
 
@@ -342,6 +339,10 @@ RegionsResult RegionsScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rec
     ShowStandingOrders(_ui, right, *open, _feed, _orders, result);
     break;
   }
+  if (open != nullptr)
+  {
+    result.viewedBody = open->governor;
+  }
   return result;
 }
 
@@ -356,7 +357,6 @@ void RegionsScreen::ShowLadder(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
   const float inner = page.Width() - 2.0f * padding;
   const NeuronClient::TextStyle body = _ui.Body();
   const NeuronClient::TextStyle heading = _ui.Heading();
-  const std::vector<CommonLogic::BodyId> helpers = DockedHelpers(*_feed.view);
 
   std::vector<Block> blocks;
   blocks.reserve(_ladder.size() + 1);
@@ -370,75 +370,77 @@ void RegionsScreen::ShowLadder(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
     std::wstring name = Capitalized(Widen(region.name));
     const CommonLogic::SimDuration light = LightFrom(_feed, region);
     Status status = StatusOf(_ui, _feed, region);
-    std::vector<std::pair<NeuronClient::Glyph, std::wstring>> places;
-    places.reserve(region.settlements.size());
-    for (const CommonLogic::BriefSettlement& settlement : region.settlements)
+    const auto forces = ForcesIn(_feed, region);
+    const std::wstring summary = std::format(L"{} places · {} forces", region.settlements.size(), forces.size());
+    std::optional<CommonLogic::SimTime> oldest;
+    for (const auto& settlement : region.settlements)
     {
-      places.emplace_back(PlaceGlyph(BudgetOf(_feed, region, settlement, helpers)), PlaceText(_feed, region, settlement, helpers));
+      if (const auto* report = _feed.view->FindSettlement(settlement.body); report != nullptr)
+      {
+        oldest = oldest.has_value() ? std::min(*oldest, report->report.at) : report->report.at;
+      }
     }
-    std::wstring forces;
-    for (const CommonLogic::ForceReading* reading : ForcesIn(_feed, region))
+    for (const auto* report : forces)
     {
-      forces += (forces.empty() ? L"" : L" · ") + ForceShort(_feed, *reading);
+      oldest = oldest.has_value() ? std::min(*oldest, report->asOf) : report->asOf;
     }
-    forces = L"Forces: " + (forces.empty() ? std::wstring(L"none") : forces);
-    std::wstring stores = L"Stores: " + StoresText(_feed, region);
-
+    for (const auto& pool : region.pools)
+    {
+      for (const auto& report : _feed.view->Pools())
+      {
+        if (report.report.pool == pool.pool)
+        {
+          oldest = oldest.has_value() ? std::min(*oldest, report.asOf) : report.asOf;
+        }
+      }
+    }
+    const std::wstring age = oldest.has_value() ? std::format(L"Report {} old", DurationText(_feed.now - *oldest)) : L"Awaiting report";
     const float badge = LightBadge(_ui, 0.0f, 0.0f, light, false);
-    const float glyphWidth = body.emPixels * 1.4f;
-    float height = 2.0f * padding + TextHeight(_ui, name, heading, inner - badge - spacing) + spacing * 0.5f;
-    height += _ui.TagSize(status.word).height + spacing * 0.5f;
-    for (const auto& [glyph, text] : places)
-    {
-      height += TextHeight(_ui, text, body, inner - glyphWidth) + spacing * 0.25f;
-    }
-    height += TextHeight(_ui, forces, body, inner) + spacing * 0.25f;
-    height += TextHeight(_ui, stores, body, inner);
+    const float line = _ui.Measure(L"Quiet", body, inner).height;
+    const float height = 2.0f * padding + TextHeight(_ui, name, heading, inner - badge - spacing) + line * 3.0f + spacing * 1.5f;
 
     const bool chosen = m_open.has_value() && *m_open == region.region;
-    blocks.push_back({height, [this, &_ui, &_result, &theme, &region, name, light, status, places, forces, stores, chosen, padding, spacing,
-                               glyphWidth, index](const NeuronClient::Rect& _rect)
-                      {
-                        _ui.Draw().FillRect(_rect, chosen ? theme.raised : theme.panel, padding * 0.6f);
-                        if (chosen)
-                        {
-                          _ui.Draw().FillRect({_rect.left, _rect.top, _rect.left + _ui.Pixels(1.0), _rect.bottom}, theme.accent);
-                        }
-                        // The whole card is the target; what is drawn on it is drawn after.
-                        if (_ui.Button(NeuronClient::MakeId("regions-card", index), _rect, L"", NeuronClient::Emphasis::Quiet))
-                        {
-                          if (!m_open.has_value() || *m_open != region.region)
-                          {
-                            ForgetChanges();
-                          }
-                          m_open = region.region;
-                          m_detail = Detail::Region;
-                          m_detailPage = 0;
-                          _result.entryOpened = true;
-                        }
-                        const float left = _rect.left + padding;
-                        const float right = _rect.right - padding;
-                        float top = _rect.top + padding;
-                        const float badgeWidth = LightBadge(_ui, right, top, light, true);
-                        top += _ui.Label({left, top, right - badgeWidth - spacing, _rect.bottom}, name, _ui.Heading(), theme.text) +
-                               spacing * 0.5f;
-                        const NeuronClient::Size tag = _ui.TagSize(status.word);
-                        _ui.Tag({left, top, left + tag.width, top + tag.height}, status.glyph, status.word, status.color);
-                        top += tag.height + spacing * 0.5f;
-                        for (const auto& [glyph, text] : places)
-                        {
-                          const float line = _ui.Body().emPixels;
-                          _ui.DrawGlyph(glyph, {left, top + line * 0.2f, left + line * 0.8f, top + line}, theme.text);
-                          top += _ui.Label({left + glyphWidth, top, right, _rect.bottom}, text, _ui.Body(), theme.text) + spacing * 0.25f;
-                        }
-                        top += _ui.Label({left, top, right, _rect.bottom}, forces, _ui.Body(), theme.text) + spacing * 0.25f;
-                        _ui.Label({left, top, right, _rect.bottom}, stores, _ui.Body(), theme.mutedText);
-                      }});
+    blocks.push_back(
+      {height, [this, &_ui, &_result, &theme, &region, name, light, status, summary = summary, age = age, chosen, padding, spacing,
+                index](const NeuronClient::Rect& _rect)
+       {
+         _ui.Panel(_rect, chosen);
+         if (chosen)
+         {
+           _ui.Draw().FillRect({_rect.left, _rect.top, _rect.left + _ui.Pixels(1.0), _rect.bottom}, theme.accent);
+         }
+         // The whole card is the target; what is drawn on it is drawn after.
+         if (_ui.Button(NeuronClient::MakeId("regions-card", index), _rect, L"", NeuronClient::Emphasis::Quiet))
+         {
+           if (!m_open.has_value() || *m_open != region.region)
+           {
+             ForgetChanges();
+           }
+           m_open = region.region;
+           m_detail = Detail::Region;
+           m_detailPage = 0;
+           _result.entryOpened = true;
+         }
+         const float left = _rect.left + padding;
+         const float right = _rect.right - padding;
+         float top = _rect.top + padding;
+         const float badgeWidth = LightBadge(_ui, right, top, light, true);
+         top += _ui.Label({left, top, right - badgeWidth - spacing, _rect.bottom}, name, _ui.Heading(), theme.text) + spacing * 0.5f;
+         const float icon = _ui.Body().emPixels;
+         _ui.DrawGlyph(status.glyph, {left, top, left + icon, top + icon}, status.color);
+         _ui.LabelLine({left + icon + spacing * 0.5f, top, right, top + _ui.Measure(L"Quiet", _ui.Body(), right - left).height},
+                       status.word, Bold(_ui), status.color);
+         top += _ui.Measure(L"Quiet", _ui.Body(), right - left).height + spacing * 0.5f;
+         top += _ui.Label({left, top, right, _rect.bottom}, summary, _ui.Body(), theme.text);
+         _ui.LabelLine({left, top, right, top + _ui.Measure(L"Quiet", _ui.Body(), right - left).height}, age, _ui.Body(), theme.mutedText);
+       }});
   }
   ShowPaged(_ui, page, blocks, m_ladderPage, NeuronClient::MakeId("regions-ladder"));
 
   // The tab's one primary action (Interface.md 6.1).
-  if (_ui.Button(NeuronClient::MakeId("regions-new-operation"), layout.footer, L"New operation", NeuronClient::Emphasis::Primary))
+  if (_ui.Button(NeuronClient::MakeId("regions-new-operation"), layout.footer, L"New operation",
+                 m_detail == Detail::StandingOrders && ChangeCount() > 0 ? NeuronClient::Emphasis::Secondary
+                                                                         : NeuronClient::Emphasis::Primary))
   {
     _result.newOperation = true;
   }
@@ -578,6 +580,7 @@ void RegionsScreen::ShowRegion(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
                                      {_rect.right - buttonWidth, _rect.top, _rect.right, _rect.top + _ui.TargetPixels()}, button))
                       {
                         m_detail = Detail::StandingOrders;
+                        m_standingCategory = 0;
                         m_detailPage = 0;
                       }
                       float top =
@@ -623,10 +626,14 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
   const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(probe);
 
   // The footer: send the changes, one order each, from one button (Interface.md 6.2).
-  const NeuronClient::FooterLayout layout = _ui.PinnedFooter(area, 2);
+  const bool narrow = area.Width() < _ui.Pixels(90);
+  const NeuronClient::FooterLayout layout = _ui.PinnedFooter(area, narrow ? 3 : 2);
   const std::size_t count = ChangeCount();
   const std::vector<NeuronClient::Rect> row =
-    NeuronClient::Columns({layout.footer.left, layout.footer.top, layout.footer.right, layout.footer.top + target}, 2, spacing);
+    narrow ? std::vector<NeuronClient::Rect>{{layout.footer.left, layout.footer.top, layout.footer.right, layout.footer.top + target},
+                                             {layout.footer.left, layout.footer.top + target, layout.footer.right,
+                                              layout.footer.top + target * 2}}
+           : NeuronClient::Columns({layout.footer.left, layout.footer.top, layout.footer.right, layout.footer.top + target}, 2, spacing);
   if (count > 0)
   {
     const std::wstring send = std::format(L"Send {} change{} to {}", count, count == 1 ? L"" : L"s", name);
@@ -671,6 +678,10 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
       m_status.clear();
     }
   }
+  if (count == 0)
+  {
+    _ui.LabelLine(row[0], L"No unsent changes", bold, theme.mutedText);
+  }
   std::wstring note = m_status;
   if (count > 0 && moments.has_value())
   {
@@ -679,38 +690,61 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
   }
   else if (note.empty())
   {
-    note = L"Choose an option to change it.";
+    note = moments.has_value() ? std::format(L"A change arrives {} · confirmed {}.", ClockText(moments->lands, _feed.now),
+                                             ClockText(moments->acknowledged, _feed.now))
+                               : L"Choose an option, then send your changes.";
   }
-  _ui.Label({layout.footer.left, layout.footer.top + target + spacing * 0.5f, layout.footer.right, layout.footer.bottom}, note, body,
-            theme.mutedText);
+  _ui.Label({layout.footer.left, layout.footer.top + target * (narrow ? 2 : 1) + spacing * 0.5f, layout.footer.right, layout.footer.bottom},
+            note, body, theme.mutedText);
 
-  // The page: a heading, then the fight limit and one section for each situation.
   const KnownDoctrine known = KnownDoctrineOf(_region, *_feed.view);
-  const float width = layout.page.Width();
-  std::vector<Block> blocks;
-  std::wstring title = std::format(L"{}'s standing orders", Capitalized(name));
-  std::wstring explain = std::format(L"What {}'s commanders do when no order from you can arrive in time.", name);
-  if (moments.has_value())
+  NeuronClient::Rect page = layout.page;
+  page.top += _ui.Label(page, std::format(L"{}'s standing orders", Capitalized(name)), _ui.Heading(), theme.text) + spacing * 0.5f;
+  page.top += _ui.Label(page, L"Draft choices across categories. Only Send issues orders.", body, theme.mutedText) + spacing;
+  constexpr std::array<std::wstring_view, 6> CATEGORIES = {L"Fight limit", L"Contacts", L"Sieges", L"Relief", L"Convoys", L"Supplies"};
+  const std::size_t columns = page.Width() >= _ui.Pixels(60) ? 3 : 2;
+  for (std::size_t first = 0; first < CATEGORIES.size(); first += columns)
   {
-    explain += std::format(L" A change reaches {} in {} and is confirmed here {} after that.", name,
-                           DurationText(moments->lands - _feed.now), DurationText(moments->acknowledged - moments->lands));
+    const auto cells = NeuronClient::Columns({page.left, page.top, page.right, page.top + target}, columns, spacing * 0.5f);
+    for (std::size_t column = 0; column < columns; ++column)
+    {
+      const std::size_t category = first + column;
+      const bool pending = category == 0 ? m_pendingOdds.has_value() : m_pendingAnswers[category - 1].has_value();
+      const bool travelling =
+        std::ranges::any_of(known.inFlight,
+                            [category](const DoctrineChange& _change)
+                            {
+                              return category == 0 ? _change.kind == CommonLogic::OrderKind::SetAcceptedOdds
+                                                   : _change.kind == CommonLogic::OrderKind::SetStandingAnswer &&
+                                                       static_cast<std::size_t>(CommonLogic::SituationOf(_change.response)) + 1 == category;
+                            });
+      if (category == m_standingCategory)
+      {
+        _ui.Panel(cells[column], true);
+      }
+      if (_ui.Button(NeuronClient::MakeId("standing-category", category), cells[column], CATEGORIES[category],
+                     NeuronClient::Emphasis::Quiet))
+      {
+        m_standingCategory = category;
+        m_detailPage = 0;
+      }
+      if (pending || travelling)
+      {
+        const float size = _ui.Pixels(1.8);
+        _ui.DrawGlyph(pending ? NeuronClient::Glyph::Diamond : NeuronClient::Glyph::Clock,
+                      {cells[column].right - size - 2, cells[column].top + 2, cells[column].right - 2, cells[column].top + size + 2},
+                      pending ? theme.needs : theme.motion);
+      }
+    }
+    page.top += target + spacing * 0.5f;
   }
-  blocks.push_back({TextHeight(_ui, title, _ui.Heading(), width) + spacing * 0.5f + TextHeight(_ui, explain, body, width),
-                    [&_ui, &theme, title, explain, spacing](const NeuronClient::Rect& _rect)
-                    {
-                      const float top = _rect.top + _ui.Label(_rect, title, _ui.Heading(), theme.text) + spacing * 0.5f;
-                      _ui.Label({_rect.left, top, _rect.right, _rect.bottom}, explain, _ui.Body(), theme.mutedText);
-                    }});
-
-  // One section: its heading, when it applies, its options and what is changing in it.
-  // Sections stand two abreast where the page is wide enough for both.
-  const bool twoColumns = width >= _ui.Pixels(TWO_COLUMNS_MILLIMETERS);
-  const float sectionWidth = twoColumns ? (width - spacing) * 0.5f : width;
+  page.top += spacing;
+  const float sectionWidth = page.Width();
   std::vector<Block> sections;
   const auto section = [&](std::wstring_view _heading, std::wstring _when, std::vector<std::wstring> _labels,
                            std::vector<std::wstring> _lines, std::size_t _default, std::size_t _current,
                            std::optional<std::size_t> _pending, std::vector<std::wstring> _changing, NeuronClient::WidgetId _id,
-                           std::function<void(std::size_t)> _choose)
+                           const std::function<void(std::size_t)>& _choose)
   {
     std::vector<NeuronClient::OptionDesc> measured;
     measured.reserve(_labels.size());
@@ -722,7 +756,6 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
     {
       _changing.push_back(std::format(L"Changing to {} · not sent yet", _labels[*_pending]));
     }
-    if (!twoColumns)
     {
       // On one column a section turns the page an option at a time, so that no block is taller
       // than the page and the first page is not left with the heading alone. The options keep the
@@ -757,42 +790,10 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
       }
       return;
     }
-    float height = TextHeight(_ui, _heading, bold, sectionWidth) + spacing * 0.25f + TextHeight(_ui, _when, body, sectionWidth) +
-                   spacing * 0.5f + _ui.OptionGroupHeight(measured, sectionWidth);
-    for (const std::wstring& line : _changing)
-    {
-      height += spacing * 0.25f + TextHeight(_ui, line, body, sectionWidth);
-    }
-    sections.push_back(
-      {height, [&_ui, &theme, spacing, heading = std::wstring(_heading), when = std::move(_when), labels = std::move(_labels),
-                lines = std::move(_lines), _default, current = _pending.value_or(_current), changing = std::move(_changing), _id,
-                choose = std::move(_choose)](const NeuronClient::Rect& _rect)
-       {
-         float top = _rect.top + _ui.Label(_rect, heading, Bold(_ui), theme.text) + spacing * 0.25f;
-         top += _ui.Label({_rect.left, top, _rect.right, _rect.bottom}, when, _ui.Body(), theme.mutedText) + spacing * 0.5f;
-         std::vector<NeuronClient::OptionDesc> options;
-         options.reserve(labels.size());
-         for (std::size_t index = 0; index < labels.size(); ++index)
-         {
-           options.push_back({labels[index], lines[index], index == _default ? L"Default" : L"", NeuronClient::Glyph::None, false});
-         }
-         std::optional<std::size_t> selected = current;
-         if (const std::optional<std::size_t> chosen =
-               _ui.OptionGroup(_id, {_rect.left, top, _rect.right, _rect.bottom}, options, selected);
-             chosen.has_value())
-         {
-           choose(*chosen);
-         }
-         top += _ui.OptionGroupHeight(options, _rect.Width());
-         for (const std::wstring& line : changing)
-         {
-           top += spacing * 0.25f;
-           top += _ui.Label({_rect.left, top, _rect.right, _rect.bottom}, line, _ui.Body(), theme.motion);
-         }
-       }});
   };
 
   // When to fight.
+  if (m_standingCategory == 0)
   {
     std::vector<std::wstring> labels;
     std::vector<std::wstring> lines;
@@ -832,6 +833,10 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
   // One section for each situation of the catalogue.
   for (std::uint8_t kind = 0; kind < CommonLogic::SITUATION_KIND_COUNT; ++kind)
   {
+    if (m_standingCategory != static_cast<std::size_t>(kind) + 1)
+    {
+      continue;
+    }
     const auto situation = static_cast<CommonLogic::SituationKind>(kind);
     const std::array<CommonLogic::Response, CommonLogic::RESPONSES_PER_SITUATION> responses = CommonLogic::ResponsesTo(situation);
     const CommonLogic::Response standing = known.doctrine.AnswerTo(situation);
@@ -868,30 +873,7 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
             });
   }
 
-  if (twoColumns)
-  {
-    for (std::size_t index = 0; index < sections.size(); index += 2)
-    {
-      const Block* first = &sections[index];
-      const Block* second = index + 1 < sections.size() ? &sections[index + 1] : nullptr;
-      blocks.push_back({std::max(first->height, second != nullptr ? second->height : 0.0f),
-                        [first, second, spacing](const NeuronClient::Rect& _rect)
-                        {
-                          const float middle = (_rect.left + _rect.right) * 0.5f;
-                          first->draw({_rect.left, _rect.top, middle - spacing * 0.5f, _rect.top + first->height});
-                          if (second != nullptr)
-                          {
-                            second->draw({middle + spacing * 0.5f, _rect.top, _rect.right, _rect.top + second->height});
-                          }
-                        }});
-    }
-  }
-  else
-  {
-    std::ranges::move(sections, std::back_inserter(blocks));
-  }
-  ShowPaged(_ui, {layout.page.left, layout.page.top, layout.page.right, layout.page.bottom - spacing}, blocks, m_detailPage,
-            NeuronClient::MakeId("standing-page"));
+  ShowPaged(_ui, {page.left, page.top, page.right, page.bottom - spacing}, sections, m_detailPage, NeuronClient::MakeId("standing-page"));
 }
 
 void RegionsScreen::ShowPaged(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, std::span<const Block> _blocks, std::size_t& _page,
@@ -951,6 +933,7 @@ void RegionsScreen::OpenStandingOrders(CommonLogic::PlaceId _region) noexcept
   }
   m_open = _region;
   m_detail = Detail::StandingOrders;
+  m_standingCategory = 0;
   m_detailPage = 0;
 }
 

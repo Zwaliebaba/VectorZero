@@ -89,3 +89,25 @@ Hints stay closed until requested from the game's menu.
 - **Shading.** Spheres use the native shader's Lambert lighting and procedural ocean/rock/ice material families. Floating-point details, grid fade and shadows remain software approximations.
 - **Rendering detail.** There is no DirectWrite layout, no glyph atlas and no multisampling.
 - **Time.** Nothing animates between frames. The run advances only when an `advance` action asks it to.
+
+## Native Windows rendering
+
+`./Tools/ScreenPreview/BuildNative.ps1` builds the solution, then a development-only driver in the
+system temporary directory. It uses the game's **D3D12 renderer, embedded shaders and Segoe UI through
+DirectWrite**, on the Windows WARP software adapter. No window or desktop session is required.
+Use `NativeDriver.exe` with the same actions above; `dump:path.json` also writes `path.json.png`.
+Every PNG is decoded and compared with GPU readback samples to check lossless color export. The `native` size reproduces the reported 1916 × 1080 desktop at 150% scaling; `desktop`, `tablet` and
+`phone` retain the physical dimensions above.
+
+These captures verify the native text and shader pipelines. WARP is neither a performance measurement
+nor evidence that a Qualcomm GPU, touch or pen works. Follow `Design/Playtests/CommandDashboard-Finish.md`
+on the ARM64 device for that check. Native preview code never links into the shipped executable.
+
+
+The native CI step also saves an isolated `HostedRun` fixture and launches the **actual x64
+VectorZero.exe**, using the diagnostic `--dev --software` switch. `ApplicationSmoke.exe` observes the
+application's frame messages under the Windows debug API, requires nonzero glyphs and changing screens,
+sends Regions/Coming/Map, zoom and developer-navigation keys to its real HWND, and requires exit 0.
+`application-smoke.json` records that result. Normal launches continue to select a hardware adapter.
+This covers x64 startup, swap-chain presentation, the message loop and keyboard integration; WARP still
+does not substitute for a physical GPU or touch/pen check.

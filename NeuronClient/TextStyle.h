@@ -24,6 +24,7 @@ struct TextStyle
   float emPixels = 16.0f;
   FontWeight weight = FontWeight::Regular;
   TextAlign align = TextAlign::Leading;
+  bool singleLine = false; // controls and tags retain one baseline at their measured width
 
   [[nodiscard]] friend constexpr bool operator==(const TextStyle&, const TextStyle&) noexcept = default;
 };

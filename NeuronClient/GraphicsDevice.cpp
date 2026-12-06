@@ -29,7 +29,7 @@ GraphicsDevice::~GraphicsDevice() noexcept
   }
 }
 
-bool GraphicsDevice::Create() noexcept
+bool GraphicsDevice::Create(bool _software) noexcept
 {
   UINT factoryFlags = 0;
 
@@ -48,8 +48,16 @@ bool GraphicsDevice::Create() noexcept
   }
 
   Microsoft::WRL::ComPtr<IDXGIAdapter1> adapter;
-  for (UINT index = 0;
-       m_factory->EnumAdapterByGpuPreference(index, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE, IID_PPV_ARGS(&adapter)) != DXGI_ERROR_NOT_FOUND;
+  if (_software)
+  {
+    if (FAILED(m_factory->EnumWarpAdapter(IID_PPV_ARGS(&adapter))) ||
+        FAILED(D3D12CreateDevice(adapter.Get(), MINIMUM_FEATURE_LEVEL, IID_PPV_ARGS(&m_device))))
+    {
+      return false;
+    }
+  }
+  for (UINT index = 0; !_software && m_factory->EnumAdapterByGpuPreference(index, DXGI_GPU_PREFERENCE_HIGH_PERFORMANCE,
+                                                                           IID_PPV_ARGS(&adapter)) != DXGI_ERROR_NOT_FOUND;
        ++index)
   {
     DXGI_ADAPTER_DESC1 desc = {};

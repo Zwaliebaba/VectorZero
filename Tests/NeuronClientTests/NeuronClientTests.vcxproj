@@ -211,6 +211,7 @@
     <ClCompile Include="LayoutTests.cpp" />
     <ClCompile Include="MapLabelTests.cpp" />
     <ClCompile Include="ScreenMetricsTests.cpp" />
+    <ClCompile Include="TextSystemTests.cpp" />
     <ClCompile Include="UiTests.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>

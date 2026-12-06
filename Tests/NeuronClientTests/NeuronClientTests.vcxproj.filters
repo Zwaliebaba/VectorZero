@@ -41,6 +41,9 @@
     <ClCompile Include="ScreenMetricsTests.cpp">
       <Filter>Window</Filter>
     </ClCompile>
+    <ClCompile Include="TextSystemTests.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
     <ClCompile Include="UiTests.cpp">
       <Filter>Interface</Filter>
     </ClCompile>

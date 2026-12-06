@@ -686,8 +686,7 @@ public:
 
   // The map follows the Briefing (Interface.md 8.1, RedesignReview1 item 7). On a desktop the Vesper raid
   // card is shown beside the list with nothing tapped; on a tablet it is tapped open. Either way the map
-  // chooses contact 8 and frames it: your region, Home and Vesper, already holds it, so it keeps that
-  // width and brings the contact to the middle.
+  // chooses contact 8 and frames it together with its local planetary context.
   TEST_METHOD(TheMapFollowsTheVesperRaidCard)
   {
     const MomentBench bench;
@@ -699,9 +698,14 @@ public:
     {
       const GameApp::MapScreen& map = _harness.Screens().Map();
       const std::optional<GameApp::MapMark> chosen = map.Selected();
-      const bool isContact8 = chosen.has_value() && chosen->kind == GameApp::MapMarkKind::Track && chosen->index == CONTACT_8.index;
+      if (!chosen.has_value())
+      {
+        return false;
+      }
+      const bool isContact8 = chosen->kind == GameApp::MapMarkKind::Track && chosen->index == CONTACT_8.index;
       const double offMeters = CommonLogic::Distance(map.View().CenterAt(*feed.system, feed.now.InSeconds()), contact);
-      return isContact8 && offMeters < map.View().WidthMeters() * 1e-6;
+      return isContact8 && offMeters < map.View().WidthMeters() && chosen->center.x > 0 && chosen->center.y > 0 &&
+             chosen->center.x < _harness.Viewport().width && chosen->center.y < _harness.Viewport().height;
     };
 
     Harness desktop(DESKTOP);
@@ -739,11 +743,14 @@ public:
       const auto scale =
         std::ranges::find_if(texts, [](const NeuronClient::TextItem& _item) { return _item.text.starts_with(L"Grid squares"); });
       Assert::IsTrue(scale != texts.end(), _harness.Drawn().c_str());
+      const auto legend = std::ranges::find_if(texts, [](const NeuronClient::TextItem& _item) { return _item.text == L"Legend"; });
+      Assert::IsTrue(legend != texts.end());
       const float mapLeft = scale->bounds.left - 40.0f; // the scale is drawn a spacing in from the map's edge
       std::vector<std::pair<std::wstring, NeuronClient::Rect>> pieces;
       for (const NeuronClient::TextItem& item : texts)
       {
-        if (!inCaption(item.text) || item.bounds.left < mapLeft)
+        if (!inCaption(item.text) || item.bounds.left < mapLeft || item.bounds.left > legend->bounds.right ||
+            std::abs(item.bounds.top - legend->bounds.top) > 160.0f)
         {
           continue;
         }
@@ -806,7 +813,8 @@ public:
     static_cast<void>(map.Show(ui, ui.Bounds(), bench.Feed()));
     ui.End();
     Assert::IsFalse(map.Selected().has_value());
-    Assert::IsTrue(map.Framed() == GameApp::FramingKind::TwoRegions);
+    Assert::IsFalse(map.Framed().has_value());
+    Assert::IsTrue(map.View().WidthMeters() < CommonLogic::METERS_PER_AU * 0.01);
   }
 
   // On a phone the owner's-moment card is no taller than one and a half screens (Interface.md 5.4),
@@ -1200,6 +1208,8 @@ public:
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"The Pale's standing orders");
 
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Contacts")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     harness.Seek(bench.Feed(), bench.Orders(), L"Scout them");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Scout them")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
@@ -1238,8 +1248,11 @@ public:
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Standing orders")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    for (const std::wstring_view option : {L"Up to 2 to 1 against", L"Scout them", L"Evacuate and burn the stores"})
+    for (const auto& [category, option] : std::array<std::pair<std::wstring_view, std::wstring_view>, 3>{
+           {{L"Fight limit", L"Up to 2 to 1 against"}, {L"Contacts", L"Scout them"}, {L"Sieges", L"Evacuate and burn the stores"}}})
     {
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(category)}));
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
       harness.Seek(bench.Feed(), bench.Orders(), option);
       static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(option)}));
       static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
@@ -1261,6 +1274,35 @@ public:
     // Nothing is left to send, and choosing the standing order again is no change.
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     Assert::IsFalse(harness.Shows(L"change to the Pale") || harness.Shows(L"changes to the Pale"));
+  }
+
+  TEST_METHOD(StandingOrderCategoriesRetainDraftsAndUndoClearsAllOfThem)
+  {
+    SeatBench bench;
+    Harness harness(TABLET);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 2)}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.TapLine(L"The Pale")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Standing orders")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Up to 2 to 1 against")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Contacts")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    harness.Seek(bench.Feed(), bench.Orders(), L"Scout them");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Scout them")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Send 2 changes to the Pale");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Fight limit")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    AssertShows(harness, L"Send 2 changes to the Pale");
+    Assert::IsTrue(bench.Sent().empty(), L"Switching categories and selecting options must not send orders.");
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Undo changes")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsFalse(harness.Shows(L"Send 2 changes"));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Contacts")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsFalse(harness.Shows(L"not sent yet"));
+    Assert::IsTrue(bench.Sent().empty());
   }
 
   // "Done for now" ends the visit as "End visit" did, and says what the sheet before the two

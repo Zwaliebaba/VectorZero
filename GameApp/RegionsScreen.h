@@ -22,6 +22,7 @@ namespace GameApp
 /// What the regions screen did on one frame.
 struct RegionsResult
 {
+  std::optional<CommonLogic::BodyId> viewedBody;
   bool entryOpened = false;
   std::uint32_t ordersSent = 0;
   std::optional<CommonLogic::ForceId> compose; // the player asked for an operation for this force
@@ -82,6 +83,7 @@ private:
   Detail m_detail = Detail::None;
   std::size_t m_ladderPage = 0;
   std::size_t m_detailPage = 0;
+  std::size_t m_standingCategory = 0;
 
   // The Standing orders page's changes, not yet sent, for the region m_open names.
   std::optional<CommonLogic::AcceptedOdds> m_pendingOdds;

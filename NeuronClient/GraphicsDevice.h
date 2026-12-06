@@ -26,7 +26,8 @@ public:
   GraphicsDevice(GraphicsDevice&&) = delete;
   GraphicsDevice& operator=(GraphicsDevice&&) = delete;
 
-  [[nodiscard]] bool Create() noexcept;
+  /// WARP is opt-in for native rendering checks; the game always selects hardware by default.
+  [[nodiscard]] bool Create(bool _software = false) noexcept;
 
   /// Puts a fence signal at the end of the queue and returns its value.
   [[nodiscard]] std::uint64_t Signal() noexcept;

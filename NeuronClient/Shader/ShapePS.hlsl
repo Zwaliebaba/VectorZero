@@ -61,20 +61,21 @@ float Terrain(float3 _point)
 
 float3 Planet(float3 _normal, float3 _light, float _material)
 {
-  const float height = Terrain(_normal * 3.8 + float3(1.7, 5.2, 8.3));
+  const float height = Terrain(_normal * 2.7 + float3(1.7, 5.2, 8.3));
   const float detail = Noise(_normal * 32.0);
   const float daylight = saturate(dot(_normal, _light));
   float3 surface = float3(0.0, 0.0, 0.0);
   if (_material < 0.5)
   {
-    const float land = smoothstep(0.47, 0.53, height);
+    const float land = smoothstep(0.49, 0.515, height);
     const float highlands = smoothstep(0.55, 0.7, height);
     const float3 ocean = lerp(float3(0.018, 0.10, 0.23), float3(0.04, 0.30, 0.43), smoothstep(0.35, 0.50, height));
     const float3 continent = lerp(float3(0.19, 0.29, 0.17), float3(0.52, 0.46, 0.30), highlands);
-    surface = lerp(ocean, continent, land);
+    surface = lerp(ocean, continent * (0.92 + detail * 0.16), land);
     const float polar = smoothstep(0.76, 0.94, abs(_normal.y) + height * 0.08);
     surface = lerp(surface, float3(0.78, 0.85, 0.87), polar);
-    const float clouds = smoothstep(0.57, 0.73, Terrain(_normal * 7.4 + float3(9.1, 0.4, 3.2)));
+    const float3 wind = _normal + float3(sin(_normal.y * 11.0) * 0.12, 0, cos(_normal.x * 8.0) * 0.07);
+    const float clouds = smoothstep(0.53, 0.69, Terrain(wind * 8.0 + float3(9.1, 0.4, 3.2)));
     surface = lerp(surface, float3(0.89, 0.93, 0.95), clouds * 0.86);
     const float glint = pow(saturate(dot(reflect(-_light, _normal), float3(0, 0, 1))), 28.0);
     surface += (1.0 - land) * (1.0 - clouds) * glint * daylight * 0.26;
@@ -91,11 +92,11 @@ float3 Planet(float3 _normal, float3 _light, float _material)
     surface = lerp(float3(0.24, 0.43, 0.59), float3(0.83, 0.90, 0.93), saturate(height + bands * 0.36));
     surface *= 0.96 + detail * 0.08;
   }
-  const float3 lit = surface * (0.09 + daylight * 0.91);
+  const float3 lit = surface * (0.11 + daylight * 0.99);
   const float rim = pow(1.0 - _normal.z, 3.5) * (0.1 + daylight * 0.9);
   const float3 air = _material < 0.5 ? float3(0.10, 0.34, 0.61) :
                       (_material < 1.5 ? float3(0.29, 0.15, 0.08) : float3(0.15, 0.28, 0.40));
-  return saturate(lit + air * rim * 0.35);
+  return saturate(lit + air * rim * 0.65);
 }
 
 float4 Sphere(ShapeVertex _vertex, float2 _pixel)
@@ -127,6 +128,22 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float2 pixel = _vertex.position.xy;
   const float radius = _vertex.parameters.x;
   const float thickness = _vertex.parameters.y;
+
+  if (_vertex.parameters.z > 10.5)
+  {
+    const float2 center = (_vertex.ends.xy + _vertex.ends.zw) * 0.5;
+    const float2 offset = (pixel - center) / max(radius, 1.0);
+    const float distance = length(offset);
+    if (_vertex.parameters.z < 11.5)
+    {
+      const float glow = pow(saturate(1.0 - distance), 3.0);
+      return _vertex.color * glow;
+    }
+    const float edge = saturate(0.5 - (distance - 1.0) * radius);
+    const float granulation = Noise(float3(offset * 31.0, 7.0)) * 0.12;
+    const float shade = 0.68 + sqrt(saturate(1.0 - distance * distance)) * 0.32 - granulation;
+    return float4(lerp(_vertex.color.rgb, float3(1.0, 0.96, 0.79) * _vertex.color.a, shade), _vertex.color.a) * edge;
+  }
 
   if (_vertex.parameters.z > 1.5 && _vertex.parameters.z < 9.5)
   {

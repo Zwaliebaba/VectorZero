@@ -136,6 +136,7 @@ std::size_t TextSystem::LayoutKeyHash::operator()(const LayoutKey& _key) const n
   std::size_t hash = std::hash<std::wstring>{}(_key.text);
   hash = Mix(hash, std::bit_cast<std::uint32_t>(_key.style.emPixels));
   hash = Mix(hash, static_cast<std::size_t>(_key.style.weight) * 4 + static_cast<std::size_t>(_key.style.align));
+  hash = Mix(hash, _key.style.singleLine ? 1u : 0u);
   return Mix(hash, static_cast<std::size_t>(static_cast<std::uint32_t>(_key.widthQuarterPixels)));
 }
 
@@ -346,8 +347,8 @@ void TextSystem::ClearAtlas()
 IDWriteTextFormat* TextSystem::Format(const TextStyle& _style)
 {
   const auto emSixtyFourths = static_cast<std::uint32_t>(std::lround(std::max(1.0f, _style.emPixels) * 64.0f));
-  const std::uint32_t key =
-    (emSixtyFourths << 4u) | (static_cast<std::uint32_t>(_style.weight) << 2u) | static_cast<std::uint32_t>(_style.align);
+  const std::uint32_t key = (emSixtyFourths << 5u) | (static_cast<std::uint32_t>(_style.weight) << 3u) |
+                            (static_cast<std::uint32_t>(_style.align) << 1u) | (_style.singleLine ? 1u : 0u);
   if (const auto found = m_formats.find(key); found != m_formats.end())
   {
     return found->second.Get();
@@ -372,13 +373,18 @@ IDWriteTextFormat* TextSystem::Format(const TextStyle& _style)
     format->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_TRAILING);
     break;
   }
-  format->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+  format->SetWordWrapping(_style.singleLine ? DWRITE_WORD_WRAPPING_NO_WRAP : DWRITE_WORD_WRAPPING_WRAP);
   return m_formats.emplace(key, std::move(format)).first->second.Get();
 }
 
 IDWriteTextLayout* TextSystem::Layout(std::wstring_view _text, const TextStyle& _style, float _maxWidthPixels)
 {
-  LayoutKey key = {std::wstring(_text), _style, static_cast<std::int32_t>(std::lround(std::max(0.0f, _maxWidthPixels) * 4.0f))};
+  // The kit uses very large widths for unwrapped measurement. Clamp before multiplying and
+  // round up so a measured label never loses its final letter to quarter-pixel quantization.
+  constexpr float MAXIMUM_LAYOUT_WIDTH_PIXELS = 1.0e6f;
+  const float bounded =
+    std::isfinite(_maxWidthPixels) ? std::clamp(_maxWidthPixels, 1.0f, MAXIMUM_LAYOUT_WIDTH_PIXELS) : MAXIMUM_LAYOUT_WIDTH_PIXELS;
+  LayoutKey key = {std::wstring(_text), _style, static_cast<std::int32_t>(std::ceil(bounded * 4.0f))};
   if (const auto found = m_layouts.find(key); found != m_layouts.end())
   {
     return found->second.Get();
