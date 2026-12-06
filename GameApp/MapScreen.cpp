@@ -1189,39 +1189,91 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     const float factor =
       1.0f / std::max({std::abs(dx) / std::max(1.0f, safe.Width() * 0.5f), std::abs(dy) / std::max(1.0f, safe.Height() * 0.5f), 1.0f});
     Point at{center.x + dx * factor, center.y + dy * factor};
-    // Stack labels along the edge rather than drawing several at the same spot.
-    const float width = std::min(_ui.Pixels(42.0), safe.Width());
-    Rect label{std::clamp(at.x - width * 0.5f, safe.left, safe.right - width),
-               std::clamp(at.y - target * 0.5f, safe.top, safe.bottom - target), 0, 0};
-    label.right = label.left + width;
-    label.bottom = label.top + target;
-    for (std::size_t attempt = 0; attempt < edgeLabels.size() + 1; ++attempt)
+    const float width = std::min(_ui.Pixels(42.0), safe.Width() * 0.46f);
+    const float preferredLeft = std::clamp(at.x - width * 0.5f, safe.left, safe.right - width);
+    const float preferredTop = std::clamp(at.y - target * 0.5f, safe.top, safe.bottom - target);
+    Rect label{preferredLeft, preferredTop, preferredLeft + width, preferredTop + target};
+    const auto overlaps = [](const Rect& _a, const Rect& _b)
+    { return _a.left < _b.right && _a.right > _b.left && _a.top < _b.bottom && _a.bottom > _b.top; };
+    const auto blocked = [&](const Rect& _candidate)
     {
-      const bool collision = std::ranges::any_of(
-        edgeLabels, [&](const Rect& _other)
-        { return label.left < _other.right && label.right > _other.left && label.top < _other.bottom && label.bottom > _other.top; });
-      if (!collision)
+      if (overlaps(_candidate, controlColumn))
+      {
+        return true;
+      }
+      if (std::ranges::any_of(edgeLabels, [&](const Rect& _other) { return overlaps(_candidate, _other.Inflated(spacing * 0.25f)); }))
+      {
+        return true;
+      }
+      const Point sun = paint.ToScreen({});
+      if (map.Contains(sun) &&
+          overlaps(_candidate, Rect{sun.x, sun.y, sun.x, sun.y}.Inflated(_ui.Pixels(STAR_RADIUS_MILLIMETERS) + spacing)))
+      {
+        return true;
+      }
+      return std::ranges::any_of(
+        items,
+        [&](const Item& _item)
+        {
+          return _item.mark.kind == MapMarkKind::Body && !_item.clustered && _item.radiusPixels > 0 &&
+                 overlaps(_candidate, Rect{_item.mark.center.x, _item.mark.center.y, _item.mark.center.x, _item.mark.center.y}.Inflated(
+                                        _item.radiusPixels + spacing));
+        });
+    };
+    // Search along the nearest edge first, then the other columns. World symbols and controls
+    // are obstacles too: an indicator must not disappear behind a planet after it was placed.
+    const std::array<float, 3> columns = {preferredLeft, preferredLeft < safe.Center().x ? safe.right - width : safe.left,
+                                          safe.Center().x - width * 0.5f};
+    const auto rows = static_cast<std::size_t>(std::ceil(safe.Height() / target));
+    bool placed = false;
+    for (const float left : columns)
+    {
+      for (std::size_t step = 0; step <= rows * 2; ++step)
+      {
+        const std::size_t rowOffset = (step + 1) / 2;
+        const float delta = static_cast<float>(rowOffset) * (step % 2 == 0 ? 1.0f : -1.0f);
+        const float top = std::clamp(preferredTop + delta * (target + spacing * 0.25f), safe.top, safe.bottom - target);
+        const Rect candidate{left, top, left + width, top + target};
+        if (!blocked(candidate))
+        {
+          label = candidate;
+          placed = true;
+          break;
+        }
+      }
+      if (placed)
       {
         break;
       }
-      label.top = label.bottom + spacing * 0.25f;
-      if (label.top + target > safe.bottom)
-      {
-        label.top = safe.top;
-        label.left = std::max(safe.left, label.left - width - spacing);
-      }
-      label.right = label.left + width;
-      label.bottom = label.top + target;
     }
-    edgeLabels.push_back(label);
-    draw.FillRect(label, theme.background.WithAlpha(0.90f), _ui.Pixels(0.4));
-    const Point arrow{label.left + spacing, label.Center().y};
-    CourseArrow(draw, arrow, {arrow.x + dx, arrow.y + dy}, markRadius * 0.6f, _color);
-    NeuronClient::TextStyle style = _ui.Body();
-    style.singleLine = true;
-    draw.Text(_ui.FitLine(_label, style, label.Width() - spacing * 3.0f), style,
-              {label.left + spacing * 2.0f, label.Center().y - style.emPixels * 0.65f, label.right, label.bottom}, _color);
-    return _ui.Button(_id, label, L"", NeuronClient::Emphasis::Quiet);
+    if (!placed)
+    {
+      // A packed narrow view keeps a pickable bearing; the complete transit registry remains
+      // available. Do not lay unreadable text over worlds merely to fill the edge.
+      label = Rect{at.x, at.y, at.x, at.y}.Inflated(target * 0.5f);
+    }
+    else
+    {
+      edgeLabels.push_back(label);
+    }
+    const bool activated = _ui.Button(_id, label, L"", NeuronClient::Emphasis::Quiet);
+    DrawList& overlayDraw = _ui.Draw();
+    const Point leader{std::clamp(at.x, label.left, label.right), std::clamp(at.y, label.top, label.bottom)};
+    if (std::hypot(leader.x - at.x, leader.y - at.y) > target * 0.5f)
+    {
+      overlayDraw.Line(at, leader, 1.0f, _color.WithAlpha(0.25f));
+    }
+    overlayDraw.FillRect(label, theme.background.WithAlpha(0.94f), _ui.Pixels(0.4));
+    const Point arrow{placed ? label.left + spacing : label.Center().x, label.Center().y};
+    CourseArrow(overlayDraw, arrow, {arrow.x + dx, arrow.y + dy}, markRadius * 0.6f, _color);
+    if (placed)
+    {
+      NeuronClient::TextStyle style = _ui.Body();
+      style.singleLine = true;
+      overlayDraw.Text(_ui.FitLine(_label, style, label.Width() - spacing * 3.0f), style,
+                       {label.left + spacing * 2.0f, label.Center().y - style.emPixels * 0.65f, label.right, label.bottom}, _color);
+    }
+    return activated;
   };
 
   for (const auto& item : items)
@@ -1526,6 +1578,10 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         {
           return false;
         }
+        if (std::ranges::any_of(edgeLabels, [&](const Rect& _label) { return _label.Inflated(target * 0.5f).Contains(_candidate); }))
+        {
+          return false;
+        }
         for (const auto& body : items)
         {
           if (body.mark.kind != MapMarkKind::Body || body.clustered)
@@ -1765,6 +1821,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       }
     }
   }
+
+  m_placedLabels.insert(m_placedLabels.end(), edgeLabels.begin(), edgeLabels.end());
 
   // ── The scale, and the caption line ─────────────────────────────────────────────────────────────
   _ui.Panel(scaleRow);
