@@ -83,7 +83,21 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 
 **Set aside: a sped-up tutorial**, with instant builds or free skips. It teaches a pace the game then takes away, and it would be the first artificial rule in a design that has none.
 
-**Amended (D58, 4.2).** A drill is offered beside the game: a war game on a scenario of its own, framed as a drill, that pauses to explain and says how long each wait it skips takes in the real game. It is not the sped-up tutorial set aside here, which would speed up the player's own run; that stays set aside.
+**Amended (D58, 4.2).** A drill is offered beside the game: a war game on a scenario of its own, framed as a drill, that pauses to explain and says how long each wait it skips takes in the real game. It is not the sped-up tutorial set aside here, which would speed up the player's own run; that stays set aside. Once the tutorial of D66 lands, it replaces the drill.
+
+**Decided (D66). A tutorial replaces the drill.** The owner decided on 5 and 6 December 2026, after playing the drill, that a tutorial teaches the game: one guided path of about 15 minutes, in four or five chapters. Each chapter ends at a point the player can resume from. After the first chapter the player can skip the rest, and any chapter can be replayed.
+
+- **A world of its own.** A small world built for the tutorial, not Arden: one home settlement, one outpost a few light-minutes away, one governor and one raider. It grows a piece at a time, and Arden appears only at the hand-over into the real run.
+- **It opens on the map.** First the scene: the ruler, the court ship, Home, the outpost, and the light between them. Then the Briefing, as the desk where reports about that scene arrive.
+- **What it teaches.** The visit: read, decide what needs you, set what you can, go. Old light and the two clocks: how long an order travels, decide-by and act-by. Beliefs against the truth: tracks, strength as a range, and the age of every fact. Standing orders. And setting something in motion towards an aim: the player sends a scout to find the raider's base and reads what comes back.
+- **One staged failure.** A wrong or late answer costs something small, the adviser (D67) says why, and the player tries again.
+- **The real rules.** The tutorial runs on the game's own rules; only the raider's plan is scripted.
+
+**Why.** The owner played the drill and was still lost, both on what he was looking at and on what he was supposed to do. The drill never touches the aims, and never has the player set anything in motion.
+
+**Status.** The detailed design is in progress, to be written in `Tutorial.md`. Until the tutorial lands, the drill stays as it is (D58, 4.2).
+
+**Decided (D67). The adviser is the ruler's chamberlain, aboard the court ship.** A named aide who shares the ruler's delay, and so never knows more than the ruler does. The chamberlain speaks in the tutorial and stays on as the voice of later hints. The name and the voice come with the tutorial's design.
 
 ### 2.3 The empty visit
 
@@ -283,7 +297,7 @@ Points raised in the first review, and where they stand:
 
 - **Plain names.** The screens use plain in-game names for the design's terms ("standing orders" for doctrine, "raise the alert" for stand to), in one table (Interface.md 2.1). This document and the code's identifiers keep the design's terms; the glossary gains the in-game names as aliases.
 - **Consequences in words.** A decision says in words what each answer does and what it risks. The figures, the ledger's rows among them, are one tap away under "Compare outcomes", and every figure shown is one the rules compute.
-- **A drill, now.** A guided war game, framed in the fiction as a drill and clearly not the real game, played on the real screens on the one-raid scenario, with the clock paused while each step is explained. Later, hints over the real first day at its real pace (D50).
+- **A drill, now.** A guided war game, framed in the fiction as a drill and clearly not the real game, played on the real screens on the one-raid scenario, with the clock paused while each step is explained. Later, hints over the real first day at its real pace (D50). Once the tutorial of D66 (2.2) lands, it replaces the drill.
 - **The order of work.** The redesign starts at once, alongside the engine's other work. The device run of S4.8 is made on the redesigned screens, and the timeline strips of S5.3 become part of one "What's coming" screen instead of standing at the foot of every screen.
 
 **The specification was approved by the owner on 5 December 2026,** with these decisions on what it left open (Interface.md 18):
@@ -842,6 +856,10 @@ What stands from D35:
 
 **Set aside (D30, and again by D53): paper, then text first, then map first** (D29). The owner chose to go straight to the MVP. D35 reinstated a paper sitting and a text-first stage for a day; D53 set them aside again.
 
+**Decided (D68). The tutorial comes before G1's play half.** G1 asks whether new players can say why outcomes happened, and testing that on a start the owner found impenetrable would measure the onboarding, not the game. D63 and its rerun go ahead in parallel.
+
+**What it costs.** G1's play, and with it real height (MvpPlan S5.5) and the choice of layout or thrust (open question 18), move back by one stage of work.
+
 Risks, the most dangerous first, each with the cheapest test that would retire it. The list is the design partner's:
 
 1. **Commanding by report and doctrine may not be fun.** The game's reply half is the loop "read a report, decide or set a standing answer, wait, read the outcome". If that feels helpless or dull, nothing else matters. Test: the loop on the MVP's list screens, first with time sped up and then in real time.
@@ -891,7 +909,7 @@ In the order the decisions depend on each other.
 15. **Beyond one system.** Whether and how the universe grows later. (3.1)
 16. **Launch windows.** Whether the changing distance between moons returns as a decision. (3.4)
 17. **AI empires: details.** Temperaments, how an AI ruler plans at the third stage, and what a settler offers. (7.5)
-18. **Layout or thrust.** How the delay is brought forward, chosen on the comparison of D38. Deferred to the delay comparison rerun after G1's catalogue changes (D61, and the generator's fortnights with no convoy due), which gives the Pale's figures for both rulers, with assaults and without. That rerun was made on 5 December 2026, and its figures are in `Playtests/Rules1-Checks.md` (*The rerun at the Pale*). They show that neither layout nor thrust makes the delay decisive at the desk: the desk's six-hour floor hides the one situation where the delay decides, an assault. So the floor is a candidate alongside layout and thrust, and the choice among the three is made after G1's play half (the owner's decision of 5 December 2026). (3.2)
+18. **Layout or thrust.** How the delay is brought forward, chosen on the comparison of D38. Deferred to the delay comparison rerun after G1's catalogue changes (D61, and the generator's fortnights with no convoy due), which gives the Pale's figures for both rulers, with assaults and without. That rerun was made on 5 December 2026, and its figures are in `Playtests/Rules1-Checks.md` (*The rerun at the Pale*). They show that neither layout nor thrust makes the delay decisive at the desk: the desk's six-hour floor hides the one situation where the delay decides, an assault. So the floor is a candidate alongside layout and thrust, and the choice among the three is made after G1's play half (the owner's decision of 5 December 2026), which now waits on the tutorial (D68). (3.2)
 19. **Whether any attack still pays** once every protection and both drains are in. (6.2)
 20. **Who hosts the universe, and for how many.** (7.4)
 21. **Treaties.** Whether a treaty is one shared record between two empires of one neighbourhood. Proposed and not decided. (7.3)
@@ -957,7 +975,7 @@ In the order the decisions depend on each other.
 | D55 | 2026-12-04 | A conditional standing answer is a condition inside the response plus one accepted-odds value per region. Provisional until the playtest. Amended 2026-12-05: the default to an unknown contact shadows where the guard, without its dug-in point, would refuse it; a cover goes out only where the guard, without its dug-in point, outnumbers the contact as counted; a lost track is not inbound. Both readings confirmed the same day, and the weaker defence they make accepted. |
 | D56 | 2026-12-04 | Relief is offered as two answers: at once, and when the clock starts. |
 | D57 | 2026-12-04 | The best answer is the one that loses least for good, counted in materials: a point of strength 20, a unit of propellant 3. Amended 2026-12-05: the trader sells propellant at 4. |
-| D58 | 2026-12-05 | The seat screens are redesigned to `Interface.md`: approved by the owner: one sentence first, plain names for the design's terms (aliases in the glossary), answers that say what they do and risk with the figures under "Compare outcomes", the two clocks drawn, and a guided drill on the one-raid scenario. Amends D49 and D23. Provisional until the first-time test. |
+| D58 | 2026-12-05 | The seat screens are redesigned to `Interface.md`: approved by the owner: one sentence first, plain names for the design's terms (aliases in the glossary), answers that say what they do and risk with the figures under "Compare outcomes", the two clocks drawn, and a guided drill on the one-raid scenario. Amends D49 and D23. Provisional until the first-time test. Its drill is replaced by D66's tutorial once the tutorial lands. |
 | D59 | 2026-12-05 | The map is drawn tilted about 35° (orthographic, about the screen's horizontal, no rotation), with lit spheres, a fading grid, shadows and far-side dimming; Flat is today's map with its scale bar. After G1, bodies orbit on planes inclined 0–7° and ships fly in three dimensions, which changes distance, travel time and light delay, and nothing else. Amends D28 after G1. |
 | D60 | 2026-12-05 | Every region's daily summary of its stores goes to every seat, near or far (a near seat gets the stores only, having heard the tracks at once). A threat whose contact could have arrived, whose news could have reached the seat, and whose siege nobody has heard begin reads "Watch: no siege heard" among what standing orders handle, not "too late". |
 | D61 | 2026-12-05 | The price of buying raiders off rises with each buy-off paid to the same raider base, whichever region pays, and every buy-off is charged, a second one to the same raider included. The rise is a named tuning value: doubling for each earlier payment to that base, confirmed by the owner on 5 December 2026 after G1's rerun. |
@@ -965,6 +983,9 @@ In the order the decisions depend on each other.
 | D63 | 2026-12-05 | The price of buying raiders off follows the loot: the first price is a share of what the raider could sack at that target, so buying them off is paying part to save the rest. D61's rise for each earlier payment to the same base applies on top. The share is a named tuning value, set on a rerun of G1's thousand fortnights. The Briefing's comparison shows the price as it stands at that moment. Decided after G1's rerun, which found Buy them off best in 82.5% of decisive assaults with the rising price alone; not yet implemented. |
 | D64 | 2026-12-06 | The owner approved the brighter steel-blue military dashboard, spherical ocean/rock/ice planetary art, and default-visible outgoing command signals and moving ships on the map. Messages are faint projected envelopes, ships are stronger physical marks, and estimates never reveal hidden truth. See Interface.md 19 and ADR-025. This is presentation, not a change to distances, light propagation, resources or combat. |
 | D65 | 2026-12-06 | After reviewing the first native implementation, the owner requested completion of all remaining redesign items: readable planets in the main map, local/system framing, tactical route selection and disambiguation, consistent dashboard materials and icons, compact Regions summaries, category-based standing orders, and native visual validation. The fixed tilted camera, truthful coordinates, belief model, physical target sizes and explicit send semantics remain. See Interface.md 20 and ADR-026. |
+| D66 | 2026-12-06 | A tutorial replaces the drill: one guided path of about 15 minutes in four or five chapters, each ending at a resume point, skippable after the first and replayable by chapter. It runs on a small world of its own (one home, one outpost a few light-minutes away, one governor, one raider), not Arden, on the real rules, with only the raider's plan scripted. It opens on the map, then the Briefing; it teaches the visit, old light and the two clocks, beliefs against the truth, standing orders and setting something in motion towards an aim; and it stages one failure. The detailed design is in progress, in `Tutorial.md`; the drill stays as it is until the tutorial lands. |
+| D67 | 2026-12-06 | The adviser is the ruler's chamberlain aboard the court ship: a named aide who shares the ruler's delay and so never knows more than the ruler, and who stays on as the voice of later hints. The name and the voice come with the tutorial's design. |
+| D68 | 2026-12-06 | The tutorial comes before G1's play half, so that G1 measures the game and not the onboarding. D63 and its rerun go ahead in parallel. G1's play, and with it S5.5 and the choice of layout or thrust (open question 18), move back by one stage of work. |
 
 ## 13. Glossary
 
