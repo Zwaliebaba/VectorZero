@@ -331,6 +331,70 @@ public:
     Assert::IsTrue(harness.Shows(L"Signal link detail · Distant command"));
   }
 
+  TEST_METHOD(OverlappingSignalsCanBePickedIndividuallyAndRoutesUseTheSameSelection)
+  {
+    const OwnersMoment moment;
+    auto feed = moment.Feed();
+    feed.location = CommonLogic::SeatLocation{Body(*feed.system, "Vesper Works"), std::nullopt};
+    CommonLogic::PlaceView view = *feed.view;
+    feed.view = &view;
+    const Vec2 works = feed.system->BodyPositionAt(Body(*feed.system, "Vesper Works"), feed.now.InSeconds());
+    for (std::uint64_t id = 11; id <= 12; ++id)
+    {
+      CommonLogic::Order order;
+      order.id = id;
+      order.kind = id == 11 ? CommonLogic::OrderKind::AskForDetail : CommonLogic::OrderKind::SetAcceptedOdds;
+      order.sent = feed.now;
+      CommonLogic::OrderMoments moments;
+      moments.lands = feed.now + SimDuration::Minutes(5);
+      moments.acknowledged = moments.lands + SimDuration::Minutes(5);
+      moments.path = CommonLogic::OrderPath{works + Vec2{-30.0e6, -100.0e6}, works + Vec2{250.0e6, -100.0e6}, works};
+      view.Record(order, moments);
+    }
+    MapHarness harness(DESKTOP);
+    static_cast<void>(harness.Frame(feed));
+    static_cast<void>(harness.Frame(feed));
+    Assert::IsTrue(harness.Shows(L"2 signals"), L"No cluster count");
+    const auto envelope = std::ranges::find_if(
+      harness.Drawn().Shapes(), [](const auto& _shape)
+      { return _shape.kind == NeuronClient::ShapeKind::Box && _shape.thickness > 0 && std::abs(_shape.color[3] - 0.27f) < 1e-4f; });
+    if (envelope == harness.Drawn().Shapes().end())
+    {
+      throw std::logic_error("No signal cluster drawn");
+    }
+    const NeuronClient::Point at{(envelope->x0 + envelope->x1) * 0.5f, (envelope->y0 + envelope->y1) * 0.5f};
+    static_cast<void>(harness.Frame(feed, {MapHarness::TapAt(at)}));
+    static_cast<void>(harness.Frame(feed));
+    Assert::IsTrue(harness.Shows(L"Overlapping signals"), L"No chooser after selecting cluster");
+    static_cast<void>(harness.Frame(feed, {harness.Tap(L"Change fight limit → Vesper")}));
+    static_cast<void>(harness.Frame(feed));
+    Assert::IsTrue(harness.Map().SelectedOrder() == std::uint64_t{12}, L"Signal identity was not selected");
+    Assert::IsTrue(harness.Shows(L"Expected confirmation"), L"No timing in inspector");
+
+    // An isolated route remains directly pickable away from both the glyph and its endpoints.
+    CommonLogic::Message acknowledgement;
+    acknowledgement.payload = CommonLogic::Acknowledgement{11};
+    view.Receive(acknowledgement, feed.now);
+    static_cast<void>(harness.Frame(feed));
+    static_cast<void>(harness.Frame(feed, {harness.Tap(L"Overview")}));
+    static_cast<void>(harness.Frame(feed));
+    const auto route = std::ranges::find_if(harness.Drawn().Shapes(),
+                                            [&](const auto& _shape)
+                                            {
+                                              return _shape.kind == NeuronClient::ShapeKind::Segment &&
+                                                     std::abs(_shape.color[3] - 0.24f) < 1e-4f &&
+                                                     std::abs((_shape.x0 + _shape.x1) * 0.5f - at.x) > 160.0f;
+                                            });
+    if (route == harness.Drawn().Shapes().end())
+    {
+      throw std::logic_error("No pickable signal route drawn");
+    }
+    const NeuronClient::Point along{(route->x0 + route->x1) * 0.5f, (route->y0 + route->y1) * 0.5f};
+    static_cast<void>(harness.Frame(feed, {MapHarness::TapAt(along)}));
+    static_cast<void>(harness.Frame(feed));
+    Assert::IsTrue(harness.Map().SelectedOrder() == std::uint64_t{12});
+  }
+
   // Interface.md 8.1: choosing a card chooses its contact on the map, which frames it.
   TEST_METHOD(ChoosingACardChoosesItsContact)
   {

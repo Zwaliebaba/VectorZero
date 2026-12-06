@@ -401,7 +401,7 @@ void RegionsScreen::ShowLadder(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
 
     const bool chosen = m_open.has_value() && *m_open == region.region;
     blocks.push_back(
-      {height, [this, &_ui, &_result, &theme, &region, name, light, status, summary, age, chosen, padding, spacing,
+      {height, [this, &_ui, &_result, &theme, &region, name, light, status, summary = summary, age = age, chosen, padding, spacing,
                 index](const NeuronClient::Rect& _rect)
        {
          _ui.Panel(_rect, chosen);
@@ -678,6 +678,10 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
       m_status.clear();
     }
   }
+  if (count == 0)
+  {
+    _ui.LabelLine(row[0], L"No unsent changes", bold, theme.mutedText);
+  }
   std::wstring note = m_status;
   if (count > 0 && moments.has_value())
   {
@@ -686,7 +690,9 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
   }
   else if (note.empty())
   {
-    note = L"Choose an option, then send your changes.";
+    note = moments.has_value() ? std::format(L"A change arrives {} · confirmed {}.", ClockText(moments->lands, _feed.now),
+                                             ClockText(moments->acknowledged, _feed.now))
+                               : L"Choose an option, then send your changes.";
   }
   _ui.Label({layout.footer.left, layout.footer.top + target * (narrow ? 2 : 1) + spacing * 0.5f, layout.footer.right, layout.footer.bottom},
             note, body, theme.mutedText);
@@ -696,7 +702,7 @@ void RegionsScreen::ShowStandingOrders(NeuronClient::Ui& _ui, const NeuronClient
   page.top += _ui.Label(page, std::format(L"{}'s standing orders", Capitalized(name)), _ui.Heading(), theme.text) + spacing * 0.5f;
   page.top += _ui.Label(page, L"Draft choices across categories. Only Send issues orders.", body, theme.mutedText) + spacing;
   constexpr std::array<std::wstring_view, 6> CATEGORIES = {L"Fight limit", L"Contacts", L"Sieges", L"Relief", L"Convoys", L"Supplies"};
-  const std::size_t columns = page.Width() >= _ui.Pixels(100) ? 3 : 2;
+  const std::size_t columns = page.Width() >= _ui.Pixels(60) ? 3 : 2;
   for (std::size_t first = 0; first < CATEGORIES.size(); first += columns)
   {
     const auto cells = NeuronClient::Columns({page.left, page.top, page.right, page.top + target}, columns, spacing * 0.5f);

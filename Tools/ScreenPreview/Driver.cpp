@@ -16,6 +16,7 @@
 #endif
 
 #include <algorithm>
+#include <charconv>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -441,7 +442,15 @@ int Run(int _argc, char** _argv)
     {
       float x = 0.0f;
       float y = 0.0f;
-      if (std::sscanf(action.c_str() + 3, "%f,%f", &x, &y) != 2)
+      const char* const end = action.data() + action.size();
+      const auto horizontal = std::from_chars(action.data() + 3, end, x);
+      if (horizontal.ec != std::errc{} || horizontal.ptr == end || *horizontal.ptr != ',')
+      {
+        Usage();
+        return 2;
+      }
+      const auto vertical = std::from_chars(horizontal.ptr + 1, end, y);
+      if (vertical.ec != std::errc{} || vertical.ptr != end)
       {
         Usage();
         return 2;

@@ -1152,11 +1152,15 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       {
         Choose(MapSubject::OfForce(*route->force));
       }
+      else if (route->contact.has_value())
+      {
+        Choose(MapSubject::OfContact(*route->contact));
+      }
     }
   }
   m_routeTargets.clear();
-  const auto routeTarget =
-    [&](CommonLogic::Vec2 _from, CommonLogic::Vec2 _to, std::optional<std::uint64_t> _order, std::optional<CommonLogic::ForceId> _force)
+  const auto routeTarget = [&](CommonLogic::Vec2 _from, CommonLogic::Vec2 _to, std::optional<std::uint64_t> _order,
+                               std::optional<CommonLogic::ForceId> _force, std::optional<CommonLogic::ForceId> _contact = std::nullopt)
   {
     const auto clipped = camera.ClipSegment({_from.x, _from.y}, {_to.x, _to.y}, 0.0f);
     if (clipped.has_value())
@@ -1164,7 +1168,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       m_routeTargets.push_back({{clipped->first.x + map.left, clipped->first.y + map.top},
                                 {clipped->second.x + map.left, clipped->second.y + map.top},
                                 _order,
-                                _force});
+                                _force,
+                                _contact});
     }
   };
   // Endpoints beyond the viewport retain labelled, pickable edge markers. Offsets are presentation
@@ -1269,6 +1274,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
 
   const MapTransmission* selectedTransmission = nullptr;
   DrawList commandGlyphs;
+  std::vector<Rect> signalVisuals;
   struct SignalCluster
   {
     Point at;
@@ -1297,11 +1303,11 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     const Point at = paint.ToScreen(transmission.positionMeters);
     if (map.Inflated(-markRadius).Contains(at))
     {
-      const auto near = std::ranges::find_if(clusters, [&](const SignalCluster& _cluster)
-                                             { return std::hypot(at.x - _cluster.at.x, at.y - _cluster.at.y) < target * 0.7f; });
-      if (near != clusters.end())
+      const auto nearbyCluster = std::ranges::find_if(clusters, [&](const SignalCluster& _cluster)
+                                                      { return std::hypot(at.x - _cluster.at.x, at.y - _cluster.at.y) < target * 0.7f; });
+      if (nearbyCluster != clusters.end())
       {
-        near->values.push_back(&transmission);
+        nearbyCluster->values.push_back(&transmission);
       }
       else
       {
@@ -1325,14 +1331,21 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       const float offset = static_cast<float>(index) * markRadius * 0.45f;
       Envelope(commandGlyphs, {cluster.at.x + offset, cluster.at.y - offset}, markRadius, theme.motion.WithAlpha(chosen ? 0.48f : 0.27f));
     }
+    Rect visual = Rect{cluster.at.x, cluster.at.y, cluster.at.x, cluster.at.y}.Inflated(target * 0.5f);
     if (cluster.values.size() > 1)
     {
       NeuronClient::TextStyle style = _ui.Body();
       style.singleLine = true;
-      commandGlyphs.Text(std::format(L"{} signals", cluster.values.size()), style,
-                         {cluster.at.x + markRadius * 2, cluster.at.y, map.right, cluster.at.y + target}, theme.motion);
+      const std::wstring count = std::format(L"{} signals", cluster.values.size());
+      const auto size = _ui.Measure(count, style, map.Width());
+      const float right = std::min(map.right, cluster.at.x + markRadius * 2 + size.width);
+      const Rect countRect{right - size.width, cluster.at.y, right, cluster.at.y + size.height};
+      commandGlyphs.Text(count, style, countRect, theme.motion);
+      visual = {std::min(visual.left, countRect.left), std::min(visual.top, countRect.top), std::max(visual.right, countRect.right),
+                std::max(visual.bottom, countRect.bottom)};
     }
-    if (_ui.Mark(NeuronClient::MakeId("map-command", cluster.values.front()->order), cluster.at, markRadius, Color{0, 0, 0, 0}))
+    signalVisuals.push_back(visual);
+    if (_ui.Button(NeuronClient::MakeId("map-command", cluster.values.front()->order), visual, L"", NeuronClient::Emphasis::Quiet))
     {
       m_selectedOrder = cluster.values.front()->order;
       m_selected.reset();
@@ -1427,7 +1440,10 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     {
       if (assessment.stopMeters.has_value() && assessment.stopTime.has_value() && *assessment.stopTime > _feed.now)
       {
-        paint.Line(assessment.positionMeters, *assessment.stopMeters, 1.5f, contact(0.8f));
+        const bool selectedCourse = !m_selectedOrder.has_value() && m_selected.has_value() && m_selected->kind == MapMarkKind::Track &&
+                                    m_selected->index == track->contact.index;
+        paint.Line(assessment.positionMeters, *assessment.stopMeters, selectedCourse ? 2.5f : 1.5f, contact(selectedCourse ? 1.0f : 0.65f));
+        routeTarget(assessment.positionMeters, *assessment.stopMeters, std::nullopt, std::nullopt, track->contact);
       }
       else
       {
@@ -1609,7 +1625,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
   }
 
-  draw.Append(commandGlyphs);
+  _ui.Draw().Append(commandGlyphs);
 
   // A touch is matched against the marks of the frame it was made on, as the kit's own targets are.
   std::optional<MapMark> chosenHere;
@@ -1689,6 +1705,13 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       texts.push_back(item->label.empty() ? item->caption.name : item->label);
       bold.push_back(chosen);
     }
+    if (map.Contains(star))
+    {
+      const float radius = _ui.Pixels(STAR_RADIUS_MILLIMETERS);
+      labels.push_back({"", star.x - radius, star.x + radius, star.y, {}, radius});
+      texts.push_back(L"Arden");
+      bold.push_back(false);
+    }
     for (MapLabel& label : LabelBodies(system, bodyPoints, bodyRadius, target))
     {
       texts.push_back(Widen(label.text));
@@ -1709,6 +1732,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
     // The controls are things a label must not cover either.
     std::vector<Rect> obstacles = m_markVisuals;
+    obstacles.insert(obstacles.end(), signalVisuals.begin(), signalVisuals.end());
     obstacles.push_back(controlColumn);
     for (const auto& edge : edgeLabels)
     {
@@ -1974,7 +1998,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       {
         detail += L"\nArrival expected · awaiting confirmation";
       }
-      detail += L"\nConfirmation " + ClockText(order->confirmation, _feed.now);
+      detail += L"\nExpected confirmation " + ClockText(order->confirmation, _feed.now);
       if (order->estimated)
       {
         detail += L"\nRecipient position estimated";

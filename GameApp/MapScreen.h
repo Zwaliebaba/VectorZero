@@ -89,6 +89,11 @@ public:
     return m_selected;
   }
 
+  [[nodiscard]] std::optional<std::uint64_t> SelectedOrder() const noexcept
+  {
+    return m_selectedOrder;
+  }
+
   /// Whether the chooser is open, and what it offers.
   [[nodiscard]] std::span<const MapMark> Choices() const noexcept
   {
@@ -102,6 +107,7 @@ private:
     NeuronClient::Point to;
     std::optional<std::uint64_t> order;
     std::optional<CommonLogic::ForceId> force;
+    std::optional<CommonLogic::ForceId> contact;
   };
   std::vector<RouteTarget> m_routeTargets;
   std::vector<std::uint64_t> m_commandChoices;

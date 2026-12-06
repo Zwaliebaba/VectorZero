@@ -814,7 +814,7 @@ Commands and ships are visible by default. Signals are hollow projected envelope
 
 A desktop gives more width to the decision than to the compact list, with the contextual map beside it. Touch layouts keep their 9 mm targets and 3.5 mm body-text em, two panes where they fit and the dedicated map. Help must not obscure the choices: the first-encounter explanation opens only on request, and the glossary remains reachable. Selection never sends an order. The existing primary labels, fallback wording, light-age information and two-clock semantics remain unchanged.
 
-Map expands the desktop chart as well as the tablet chart; the 4 key toggles it. System frames the entire outer orbit. Linked region views, labeled "Local view · magnified", retain the actual local body arrangement and expose readable planet surfaces at the whole-system scale. Selecting a planet focuses that region. The main chart keeps real coordinates and its scale.
+Map expands the desktop chart as well as the tablet chart; the 4 key toggles it. System frames the entire outer orbit. Section 20 supersedes the earlier magnified region cards: the main scene shows readable local worlds, and collapsed distant regions use world symbols with counts and leaders. Selecting a planet focuses that region. The main chart keeps real coordinates and its scale.
 
 ## 20. Complete the native redesign (6 December 2026, D65)
 

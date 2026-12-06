@@ -212,6 +212,7 @@ public:
   {
     Harness harness;
     std::vector<std::wstring> rows;
+    rows.reserve(30);
     for (std::size_t index = 0; index < 30; ++index)
     {
       rows.push_back(L"Entry " + std::to_wstring(index));

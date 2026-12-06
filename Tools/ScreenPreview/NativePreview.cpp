@@ -3,6 +3,7 @@
 #include <wincodec.h>
 
 #include <stdexcept>
+#include <string>
 
 #pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "ole32.lib")

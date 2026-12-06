@@ -140,6 +140,15 @@ jobs:
             exit $buildExitCode
           }
 
+      - name: Upload the Windows application
+        uses: actions/upload-artifact@v4
+        with:
+          name: VectorZero-${{ env.CONFIGURATION }}-${{ matrix.platform }}
+          path: |
+            ${{ matrix.platform }}/${{ env.CONFIGURATION }}/VectorZero.exe
+            ${{ matrix.platform }}/${{ env.CONFIGURATION }}/msquic.dll
+          if-no-files-found: error
+
       # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
       # vstest reports "no tests found" as a pass, so a suite that did not build is not a suite
       # that passed. No suites at all is a failure too.
@@ -169,6 +178,17 @@ jobs:
         run: |
           python Build\RunTests.py --configuration $env:CONFIGURATION --platform $env:PLATFORM `
             --durations TestResults\Durations.json
+          $testExitCode = $LASTEXITCODE
+          if ($testExitCode -ne 0) {
+            Get-ChildItem TestResults -Recurse -Filter '*.trx' | ForEach-Object {
+              [xml] $trx = Get-Content -Raw $_.FullName
+              $trx.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Failed' } | ForEach-Object {
+                $line = ($_.testName + ': ' + $_.Output.ErrorInfo.Message + ' ' + $_.Output.ErrorInfo.StackTrace).Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+                Write-Output "::error::$line"
+              }
+            }
+            exit $testExitCode
+          }
 
       - name: Capture the native dashboard
         if: matrix.platform == 'x64'
