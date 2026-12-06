@@ -40,8 +40,14 @@ public:
     const auto signals = GameApp::ReadMapTransmissions(restored, {}, CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Minutes(1));
     Assert::AreEqual(std::size_t{1}, signals.size());
     Assert::AreEqual(0.5, signals[0].progress, 1e-9);
-    Assert::IsTrue(signals[0].path->sentFromMeters == CommonLogic::Vec2{10, 20});
-    Assert::IsTrue(signals[0].path->confirmationAtMeters == CommonLogic::Vec2{500, 600});
+    const auto path = signals[0].path;
+    Assert::IsTrue(path.has_value());
+    if (!path.has_value())
+    {
+      throw std::logic_error("The restored signal needs its transmission geometry.");
+    }
+    Assert::IsTrue(path->sentFromMeters == CommonLogic::Vec2{10, 20});
+    Assert::IsTrue(path->confirmationAtMeters == CommonLogic::Vec2{500, 600});
     Assert::IsTrue(signals[0].positionMeters == CommonLogic::Vec2{60, 120});
   }
 

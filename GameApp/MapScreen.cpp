@@ -151,8 +151,11 @@ void BrokenLine(DrawList& _draw, Point _from, Point _to, const Rect& _clip, Colo
     return;
   }
   const float step = std::max(3.0f, _dash);
-  for (float offset = 0.0f; offset < length; offset += step * 1.8f)
+  const float stride = step * 1.8f;
+  const auto dashCount = static_cast<std::size_t>(std::ceil(length / stride));
+  for (std::size_t dash = 0; dash < dashCount; ++dash)
   {
+    const float offset = static_cast<float>(dash) * stride;
     const float end = std::min(length, offset + step);
     _draw.Line({segment->first.x + dx * offset / length, segment->first.y + dy * offset / length},
                {segment->first.x + dx * end / length, segment->first.y + dy * end / length}, 1.2f, _color);

@@ -206,7 +206,13 @@ public:
     const auto arrival = RecordOf(straight, desk.seat, order).drafted.lands;
     Assert::IsTrue(path->landsAtMeters == straight.Truth().PlacePositionAt(desk.pale, arrival.InSeconds()));
     static_cast<void>(straight.AdvanceTo(SimTime::Start() + SimDuration::Hours(6)));
-    Assert::IsTrue(RecordOf(straight, desk.seat, order).drafted.path->sentFromMeters == origin);
+    const auto advanced = RecordOf(straight, desk.seat, order).drafted.path;
+    Assert::IsTrue(advanced.has_value());
+    if (!advanced.has_value())
+    {
+      throw std::logic_error("An in-flight order lost its transmission geometry.");
+    }
+    Assert::IsTrue(advanced->sentFromMeters == origin);
 
     NeuronCore::SaveArchive written = straight.Save();
     auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
@@ -219,6 +225,10 @@ public:
 
     const auto restored = RecordOf(*loaded, desk.seat, order).drafted.path;
     Assert::IsTrue(restored.has_value());
+    if (!restored.has_value())
+    {
+      throw std::logic_error("The restored order needs its transmission geometry.");
+    }
     Assert::IsTrue(restored->sentFromMeters == origin && restored->landsAtMeters == path->landsAtMeters &&
                    restored->confirmationAtMeters == path->confirmationAtMeters);
 
