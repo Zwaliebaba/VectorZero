@@ -1,6 +1,6 @@
 # Vector:Zero — The tutorial
 
-A design for the guided tutorial that replaces the drill of `Interface.md` 11 (`GameDesign.md` D66, D67, D68; MvpPlan S4.20). It is a design only. Nothing here is built. What the owner has decided is marked as decided; everything else waits on the open questions at the end (section 17). Like `Interface.md`, it says what the player sees and touches, word for word; `GameDesign.md` says what the game is, and `MvpPlan.md` the order it is built in.
+A design for the guided tutorial that replaces the drill of `Interface.md` 11 (`GameDesign.md` D66 to D74; MvpPlan S4.20). It is a design only. Nothing here is built. The owner decided its direction (D66 to D68) and then answered all ten of its open questions, each as recommended (D69 to D74, and two engineering calls recorded in MvpPlan S4.20). Section 17 lists them. Like `Interface.md`, it says what the player sees and touches, word for word; `GameDesign.md` says what the game is, and `MvpPlan.md` the order it is built in.
 
 **Where it comes from.** The owner played the drill on 6 December 2026 and was still lost: they did not know **what they were looking at** or **what they were supposed to do**. The owner answered seven questions the same day (the brief), and the conductor added four points to answer (section 3). The owner's answers are taken as fixed here:
 
@@ -42,7 +42,7 @@ D66 adds one rule this design keeps throughout: **the tutorial runs on the game'
 14. How we will know it works
 15. Where it belongs in the plan
 16. The mockups
-17. Open questions for the owner
+17. Decided
 
 ---
 
@@ -61,7 +61,7 @@ They have also done the first step of the run's first aim themselves, in their r
 - The tutorial takes them under 20 minutes.
 - None of them asks for help.
 
-**What it is not.** It is not a manual and it is not a glossary walk. A term is named once, at the moment it first matters. It is not the player's own game sped up: D23 still forbids that, and the tutorial respects it as D58 has the drill respect it (section 4, "The clock", and section 17, question 8). It does not explain screens that explain themselves badly. Where an explanation would have to be long because the screen is unclear, the problem is listed in section 12 instead of being talked round.
+**What it is not.** It is not a manual and it is not a glossary walk. A term is named once, at the moment it first matters. It is not the player's own game sped up: D23 still forbids that, and the tutorial respects it as D58 has the drill respect it (section 4, "The clock", and D74). It does not explain screens that explain themselves badly. Where an explanation would have to be long because the screen is unclear, the problem is listed in section 12 instead of being talked round.
 
 ---
 
@@ -125,7 +125,7 @@ So the hand-over's first step is one of these two:
 - **Recommended, once P-1 is built:** point the Home array at Vesper for a day. It is safe, it is a direct means to the first aim, and it costs nothing a newcomer can misjudge.
 - **Today:** set Vesper's standing order for unknown ships to "Scout them", so that the next raider seen near Vesper is scouted, and its track shows where it came from.
 
-Either way the operation itself is taught in chapter 4. Section 17, question 6 asks the owner to choose.
+Either way the operation itself is taught in chapter 4. **Decided (D72):** the first real step is pointing the Home array at Vesper, so P-1 is in scope for S4.20. Until P-1 lands, it is Vesper's standing order for unknown ships set to "Scout them".
 
 **What would be cut if 15 minutes is too short.** Nothing of point 1. If time is short, cut chapter 3's own standing-order change and keep only its morning report: the player then reads what standing orders did with the default rather than with an order they set. That costs about 50 seconds, and loses the "you set it, they did it" moment, which chapter 5 repeats on the real run.
 
@@ -160,7 +160,7 @@ Every decision is made on the Briefing, as in the game. Chapter 1 ends by teachi
 - the adviser text it would otherwise cost;
 - a proposed fix.
 
-Five of them must be fixed before the tutorial is built, because a chapter depends on them. The tutorial's word budget (40 words a step, section 10) is the test: a step that needs more than 40 words is a screen problem.
+Eight of them are fixed before the tutorial is built (MvpPlan S4.20, step 2), P-2 and P-4 first. The tutorial's word budget (40 words a step, section 10) is the test: a step that needs more than 40 words is a screen problem.
 
 ### Point 4. The drill's failure, diagnosed
 
@@ -176,7 +176,7 @@ Section 2. The design follows from its three findings:
 
 ### The setting
 
-**The exercise.** In the fiction, the tutorial is an exercise that the chamberlain runs with the ruler aboard the court ship, the day before the ruler takes the seat at Arden. It is played on a small holding of its own: a home world, an outpost and a rock, with one raider. The court ship is part of the scene, docked at the home world with the ruler aboard, as D66's scene asks. The holding is not in Arden and nothing in it carries into the run. The fiction leans only on things that already exist: the court ship (the ruler starts the run aboard it, MvpPlan 12) and a member of its household. There is no Admiralty and no new institution (`Interface.md` 18, item 4). Section 17, question 1 asks about the framing.
+**The exercise.** In the fiction, the tutorial is an exercise that the chamberlain runs with the ruler aboard the court ship, the day before the ruler takes the seat at Arden. It is played on a small holding of its own: a home world, an outpost and a rock, with one raider. The court ship is part of the scene, docked at the home world with the ruler aboard, as D66's scene asks. The holding is not in Arden and nothing in it carries into the run. The fiction leans only on things that already exist: the court ship (the ruler starts the run aboard it, MvpPlan 12) and a member of its household. There is no Admiralty and no new institution (`Interface.md` 18, item 4). **Decided (D69).**
 
 The home world is called Larch, not Home. "Home" is the name of a region of Arden, and a player who learned "Home" as the tutorial's world would misread every report from Arden's Home after the hand-over.
 
@@ -418,7 +418,7 @@ Which thrust is chosen changes the jump in 4.7 and the time in 4.6, and nothing 
 
 ### Chapter 5 — Take the seat
 
-On the **real run**, at its start, Mon 07:00. The run is paused as ADR-023 pauses it for the drill: no time passes in it while Calder speaks. The band reads "**YOUR RUN** · clock not started", in the accent colour, with no stripes, because this is real. Section 17, question 8 asks whether pausing the real run before its first visit is a speed-up; this design reads it as not one.
+On the **real run**, at its start, Mon 07:00. The run is paused as ADR-023 pauses it for the drill: no time passes in it while Calder speaks. The band reads "**YOUR RUN** · clock not started", in the accent colour, with no stripes, because this is real. Pausing the real run before its first visit is not a speed-up (D74): nothing in the run moves faster, it only starts later.
 
 | # | On screen | Calder | The player | Moves on when | Otherwise | Clock |
 |---|---|---|---|---|---|---|
@@ -472,7 +472,7 @@ Figures in chapter 5 are the run's, read when shown: the court ship's light to e
 
 The failure was a risk the player was shown (D11). Calder's explanation names those three things and adds no rule.
 
-**Why it may not happen at all.** Most players will choose "Raise the alert", the standing order, or "Scout them". They meet the lesson as the "What if…" card of step 2.8, one tap away. A player who never fails has still been shown, in one card, what not seeing costs. Section 17, question 5 asks the owner whether the failure should be made certain instead, by having Calder steer the player to "Meet them outside" ("Try sending the guard out"). This design recommends against it: a failure the adviser causes is the adviser's fault, not the player's lesson.
+**Why it may not happen at all.** Most players will choose "Raise the alert", the standing order, or "Scout them". They meet the lesson as the "What if…" card of step 2.8, one tap away. A player who never fails has still been shown, in one card, what not seeing costs. **Decided (D71):** the failure is met only by choice, and Calder never steers the player into it. A failure the adviser causes would be the adviser's fault, not the player's lesson.
 
 ---
 
@@ -522,7 +522,7 @@ Nothing is skipped silently.
 
 ## 9. Skip, replay and resume
 
-**First launch.** A launch with no saved run begins chapter 1 at once, with no offer card. The owner asked that skipping start after the first chapter, so chapter 1 cannot be skipped at the first launch. It is three minutes long. "Leave the exercise" is on the band throughout, as the drill's "Leave the drill" was (ADR-023): closing the game always works, and leaving chapter 1 counts as leaving, not as skipping. The next launch begins chapter 1 again.
+**First launch.** A launch with no saved run begins chapter 1 at once, with no offer card. Skipping starts after the first chapter, so chapter 1 cannot be skipped at the first launch (D73). It is three minutes long. "Leave the exercise" is on the band throughout, as the drill's "Leave the drill" was (ADR-023): closing the game always works, and leaving chapter 1 counts as leaving, not as skipping. The next launch begins chapter 1 again.
 
 **Skip.** From the end of chapter 1 on, "Leave the exercise" ends the tutorial. Chapter 5 is offered at once as "Take the seat", a short version without its first step, so that the real run is never started without the scene being set. The tutorial is then marked skipped.
 
@@ -607,7 +607,7 @@ A test holds every step's text, filled from the model, to its budget at all thre
 | **Coach marks** (`Ui::CoachMark`, `Interface.md` 12.4) | **Kept**, with two additions | A speaker line for the adviser's card. The phone's docked sheet placement (section 8). The rule that a card never covers its subject or a primary button becomes the coach mark's, not only the hints'. |
 | **The band** (`ShowDrillBand`, "DRILL · nothing here is real · clock paused") | **Changed** | "EXERCISE · chapter 2 of 5 · clock paused" on the exercise; "YOUR RUN · clock not started" in chapter 5. One line that fits 70 mm (P-12). Still always on screen and never folded away. "Leave the exercise" replaces "Leave the drill". |
 | **`Drill.txt`** | **Retired**, replaced by `TutorialProgress.txt` | See section 9. A `Drill.txt` is read once, to decide whether to offer the tutorial, and is left as it is. |
-| **The wording** | **New**: one text table, `TutorialText.txt` | S4.20 asks for "the wording in a data file". Each step's title and text, with named slots for the model's figures ("{decideBy}", "{points}"), one line a step, in the source tree and compiled into the executable as the shaders are (AGENTS.md section 2), so the words are edited in one place and nothing is read from disk at run time. A test reads the table and checks every slot is one the step fills. Section 17, question 10 asks whether this reading of S4.20 is right. |
+| **The wording** | **New**: one text table, `TutorialText.txt` | S4.20 asks for "the wording in a data file". Each step's title and text, with named slots for the model's figures ("{decideBy}", "{points}"), one line a step, in the source tree and compiled into the executable as the shaders are (AGENTS.md section 2), so the words are edited in one place and nothing is read from disk at run time. A test reads the table and checks every slot is one the step fills. Decided: the compiled `TutorialText` table, recorded in ADR-027 when it is implemented (MvpPlan S4.20). |
 | **"⋯ › Run the drill again"** | **Changed** to "⋯ › Exercise" | Opens the chapter list (section 9). |
 | **The drill's texts** (`DRILL_INVITATION`, `DRILL_END` and the nine coach texts) | **Retired** | Replaced by section 6's texts, in `TutorialText.txt`. |
 | **`SeatScreensResult::drillTargets`** and `Ui::Remember` | **Kept** | Reports where the screens drew each subject, as now. New subjects: the map's marks, a signal's envelope, the aims card, the composer's fields, What's coming's marks. |
@@ -622,10 +622,10 @@ These came up in the drill, in the review of 5 December (`Design/Playtests/Redes
 
 | # | Problem | Where | What it would cost the adviser | Proposed fix | Before |
 |---|---|---|---|---|---|
-| **P-1** | **The plain orders have no screen.** Point the Home array, send the spare freighter, build a point of strength, build a sensor and ask a governor: the engine has all of them (`OrderKind` 5 to 9) and the composer sends only operations. The safe first step towards either aim at Mon 07:00 cannot be taken. | `GameApp/OrderComposer.cpp`; `Interface.md` 9 and 14 ("every order the stage 4 screens can send…") | A detour in chapter 5 through standing orders to stand in for the array, with a sentence on why. | "New order" with a short list: an operation, then the plain orders, each with its line and price, in the selected-option style. | Yes, or chapter 5 uses its fallback |
+| **P-1** | **The plain orders have no screen.** Point the Home array, send the spare freighter, build a point of strength, build a sensor and ask a governor: the engine has all of them (`OrderKind` 5 to 9) and the composer sends only operations. The safe first step towards either aim at Mon 07:00 cannot be taken. | `GameApp/OrderComposer.cpp`; `Interface.md` 9 and 14 ("every order the stage 4 screens can send…") | A detour in chapter 5 through standing orders to stand in for the array, with a sentence on why. | "New order" with a short list: an operation, then the plain orders, each with its line and price, in the selected-option style. | Yes (D72) |
 | **P-2** | **A report says which rule applied, not what happened.** The siege card reads "Standing orders: Hold out at Tuve. Why: your standing order 'Hold out' for Tuve under siege in Home". Who is there, how strong, since when, when it can fall and where help is are all missing. "Help for Tuve: over. It ended at 08:23 there before anything was needed" does not say what ended. | Briefing, Handled for you; `GameApp/BriefingText.cpp` | A paragraph per report. Step 3.6 cannot be written in 40 words. | Every Handled-for-you report opens on one sentence that tells the story, in time order with its clock: "Seen braking 00:51 there. Skerry raised the alert, your standing order. It turned away at 01:44." Then the Why. | Yes |
 | **P-3** | **On the phone, the coach mark's subject is often not on screen.** At drill step 4 the delay bar is on a later page; at step 5 the answers are. The coach explains a picture the player cannot see. | `BriefingScreen.cpp` pager; `DrillFlow` | A sentence asking the player to page down, at every step on a long card. | The tutorial pages the card so that its subject is on screen before the step shows. Better: the phone card puts the question and answers on its first screen (RedesignReview1 finding 2). | Yes |
-| **P-4** | **An answer turns into another without saying so, per place.** "Meet them outside", sent for Home's three places, became "Raise the alert" at Brask and Tuve, which have no guard. The card said nothing, and Handled for you later listed orders the player never chose. | Raid card, the "Now" line; `NowLine` in `BriefingText.cpp` | A sentence on every multi-place answer. | Before Send, the card lists what each place will do: "Halla: meet them outside · Brask, Tuve: raise the alert (no guard)". | For chapter 5 only |
+| **P-4** | **An answer turns into another without saying so, per place.** "Meet them outside", sent for Home's three places, became "Raise the alert" at Brask and Tuve, which have no guard. The card said nothing, and Handled for you later listed orders the player never chose. | Raid card, the "Now" line; `NowLine` in `BriefingText.cpp` | A sentence on every multi-place answer. | Before Send, the card lists what each place will do: "Halla: meet them outside · Brask, Tuve: raise the alert (no guard)". | Yes, first with P-2 |
 | **P-5** | **The relief situations of a raid come back as separate decisions.** At drill step 6, 37 minutes after the raid was answered, "Help for Tuve" and "Help for Brask" lead the headline. `Interface.md` 13.1 folds them into the raid card when they open at the same moment; the drill's opened later. | `CommonLogic::ReadBriefing` grouping | "You can ignore this", which the tutorial must never say. | A help situation for a place under a raid already answered stays under that raid's card, with its own decide-by shown there. | No (the exercise has no region reserve) |
 | **P-6** | **The map's controls speak the code's words.** "Local · System · Fit activity · Transit", "Signals 0", "Ships 2", "Symbols enhanced · leaders show positions", "■" and "2D". | `GameApp/MapScreen.cpp`, D64/D65 | Six names the player does not need, if they were explained. | Plain names ("Here · Whole system · Show all activity · Messages"), the two counts as switches with words ("Show orders in flight", "Show ships"), and the enhancement note in the legend only. | No (the tutorial does not point at them) |
 | **P-7** | **The map does not say what is yours.** Planets are drawn with names and nothing marks a place as the player's. The seat's mark is a small square. In the drill's first frame the map frames Vesper while the drill speaks of Home. | Map | Chapter 1 step 1.1 needs the map to show "You · Larch" and "your outpost" itself. | Own places carry a small own-colour mark and "yours" in their caption. The seat's mark is labelled "You" at every framing. The map frames the selection (RedesignReview1 finding 7). | Yes |
@@ -647,7 +647,7 @@ No code is written by this design. The order of work follows MvpPlan S4.20: (1) 
 
 | # | Work | Lives in | Done when |
 |---|---|---|---|
-| T1 | S4.20 (2). The screen problems marked "Before", capped at what the tutorial needs: P-1, P-2, P-3, P-7, P-8, P-10, P-12. Anything larger waits until after G1 | GameApp, CommonLogic (P-2's sentence is a model text), NeuronClient (P-12) | Each with its own test and a ScreenPreview shot at three size classes |
+| T1 | S4.20 (2). The screen problems marked "Before", capped at what the tutorial needs: P-2 and P-4 first, then P-1, P-3, P-7, P-8, P-10 and P-12. The others wait until after G1 | GameApp, CommonLogic (P-2's sentence is a model text), NeuronClient (P-12) | Each with its own test and a ScreenPreview shot at three size classes |
 | T2 | S4.20 (3). **The exercise world**: bodies, forces, sensors, the governor and the raid script of section 4, as a scenario beside `RulersDesk`, run as a run of its own as the drill's is (held in memory, never saved, never logged), on the real rules; `HostedRun::BeginTutorial(chapter)` builds the canonical state at each resume point. **ADR-027**: the engineering choices | GameLogic | Tests: the light between each pair is as section 4's table; each scripted moment happens at its target time, to the minute; each resume point's state is the same however it is reached |
 | T3 | **The tutorial model**: chapters and steps as data (`CommonLogic::Tutorial`, replacing `CommonLogic::Drill`), each with its subject, its act, its check, its clock mode, its text and the model figures it is filled from, and step 2.8's branch | CommonLogic | Tests: each check against hand-built views; every text within its budget for the longest figure each slot can take |
 | T4 | **Headless play** of every chapter against the real exercise world, every branch of step 2.8 included | GameLogicTests | Tests below |
@@ -735,7 +735,7 @@ The figures of section 4 were computed with the speed of light and the travel-ti
 
 - **P-2 and P-4 come first.** Reports that tell their story, and answers that say what each place will do, also bear on G1's own question, "can say why each outcome happened". A player taught by the tutorial still cannot say why something happened if the report does not tell it.
 - **The rest of the "Before" list follows,** capped, as S4.20 says, at what the tutorial needs.
-- **The others (P-5, P-6, P-9, P-11, P-14) wait** unless they turn out to be small.
+- **The others (P-5, P-6, P-9, P-11, P-14) wait until after G1** (S4.20). P-13, how a jump of the clock is shown, is part of the tutorial itself (D70).
 
 **The first-time test of section 14** runs at the end of S4.20, before G1's play half. G1's "other person" is then someone who has played the tutorial, as a new player would have.
 
@@ -766,22 +766,21 @@ And, in [`Mockups/Tutorial/drill/`](Mockups/Tutorial/drill/), the previews of se
 
 ---
 
-## 17. Open questions for the owner
+## 17. Decided
 
-Each with this design's recommendation. What D66 to D68 decided is not reopened: the aim chapter, opening on the map, the chamberlain, and the tutorial before G1's play half.
+The owner answered all ten of the design's open questions on 6 December 2026, each as this design recommended. The game decisions are in `GameDesign.md`'s decision log as D69 to D74; the two plan and engineering answers are in MvpPlan S4.20.
 
-1. **The framing.** Three options:
-   - an exercise the chamberlain runs with the ruler aboard the court ship, on a small holding of its own, with the court ship docked at its home world;
-   - a memory of the ruler's first command;
-   - a plain "tutorial" with no fiction.
+| # | Question | Decided | Recorded |
+|---|---|---|---|
+| 1 | The framing | An exercise the chamberlain runs with the ruler aboard the court ship, on a holding of its own, with the court ship docked at its home world | D69 |
+| 2 | The names | Ines Calder, your chamberlain; Larch; Skerry; Gall; Governor Ana Sato | D69 |
+| 3 | The distance | Skerry 2.0 light-minutes from Larch | D69 |
+| 4 | Real time | One 20-second stretch at real speed per chapter, then "Skip ahead" | D70 |
+| 5 | The staged failure | Met only by choice; everyone else gets the "What if" card; Calder never steers | D71 |
+| 6 | The real run's first step | Point the Home array at Vesper, with P-1 in scope; until P-1 lands, Vesper's standing order for unknown ships set to "Scout them" | D72 |
+| 7 | Chapter 1 at the first launch | Required, with "Leave the exercise" always on the band | D73 |
+| 8 | Chapter 5 on the real run | Pauses the real run at Mon 07:00; not D23's speed-up, written where D58 amends D23 | D74 |
+| 9 | Screen problems inside S4.20's cap | P-1, P-2, P-3, P-4, P-7, P-8, P-10 and P-12, with P-2 and P-4 first; the others after G1 | MvpPlan S4.20 |
+| 10 | The wording | One `TutorialText` table compiled into the build, with named slots for the model's figures | MvpPlan S4.20; ADR-027 when implemented |
 
-   **Recommended: the exercise.** It keeps D58's rule that the guide is plainly not the game, invents no institution (the Admiralty was declined on 5 December), and leans only on the court ship and its household, which D67 already puts there. A memory would need the holding to have been in Arden, which D66 rules out.
-2. **The chamberlain's name and voice** (D67 leaves both to this design). Ines Calder: brief, dry, second person, never more than you know (section 5). The other names are Larch, Skerry, Gall and Governor Ana Sato. **Recommended:** confirm them, or rename them before any text is written, since they are in every step.
-3. **The distance.** Skerry is 2 light-minutes from Larch, which makes a 4-minute round trip and is Vesper's distance in the run. **Recommended: 2.** Three to five light-minutes makes the real-time stretches too long to show even once.
-4. **Real time.** One 20-second stretch at real speed per chapter, with "Skip ahead". **Recommended: yes.** Without it the delay is only a number, and the owner asked that it be felt.
-5. **The staged failure.** A wrong answer, "Meet them outside" against a ship that runs dark, costing the guard one point (two on a die of 1). Only those who choose it meet it; everyone else gets a "What if" card. The alternative is to have Calder steer the player into it so that everyone meets it. **Recommended: met by choice.** A failure the adviser causes teaches distrust of the adviser.
-6. **The first step at the hand-over.** D66 has the player send a scout towards an aim, and chapter 4 does that on the exercise world. In the real run at Mon 07:00, no operation the screens can send advances either aim safely (section 3). **Recommended:** build P-1 and make the first real step "Point the Home array at Vesper". Until then, the first real step is Vesper's standing order for unknown ships set to "Scout them". Does the owner accept that the real run's first step is not itself an operation?
-7. **Chapter 1 at the first launch.** "Skippable after the first chapter" (D66) reads as chapter 1 being required at the first launch, unlike the drill's "Skip for now". **Recommended:** confirm it, with "Leave the exercise" always on the band so that nobody is trapped.
-8. **Chapter 5 on the real run.** It pauses the real run at Mon 07:00 while Calder speaks, and starts the clock at "Take the seat". **Recommended:** confirm that this is not the sped-up tutorial D23 sets aside, since nothing in the run moves faster; it only starts later. It needs a sentence where D58 amends D23.
-9. **The screen problems inside S4.20's cap.** **Recommended:** P-1, P-2, P-3, P-4, P-7, P-8, P-10 and P-12, with P-2 and P-4 first (section 15). P-5, P-6, P-9, P-11 and P-14 after G1, unless small.
-10. **"The wording in a data file."** S4.20 asks for it "as `Hints.txt` holds the hints", but `Hints.txt` holds which hints were seen, not their words (ADR-024). **Recommended:** a text table, `TutorialText.txt`, in the source tree and compiled into the executable, with named slots for the model's figures (section 11). The alternative, a file read from the run folder at run time, would let the words drift from the build that fills their slots.
+Nothing in this design is open now. The figures of chapters 2 to 4 are targets the scenario is tuned to (section 4), and the step tables are fixed for S4.20's steps (3) and (4).
