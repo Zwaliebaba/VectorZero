@@ -1389,6 +1389,11 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       commandActivated = true;
     }
   }
+  // Reserve every signal's target before placing any count, including later clusters.
+  for (const auto& cluster : clusters)
+  {
+    signalVisuals.push_back(Rect{cluster.at.x, cluster.at.y, cluster.at.x, cluster.at.y}.Inflated(target * 0.5f));
+  }
   for (const auto& cluster : clusters)
   {
     const bool chosen =
@@ -1399,7 +1404,6 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       Envelope(commandGlyphs, {cluster.at.x + offset, cluster.at.y - offset}, markRadius, theme.motion.WithAlpha(chosen ? 0.48f : 0.27f));
     }
     const Rect visual = Rect{cluster.at.x, cluster.at.y, cluster.at.x, cluster.at.y}.Inflated(target * 0.5f);
-    signalVisuals.push_back(visual);
     bool activated =
       _ui.Button(NeuronClient::MakeId("map-command", cluster.values.front()->order), visual, L"", NeuronClient::Emphasis::Quiet);
     if (cluster.values.size() > 1)

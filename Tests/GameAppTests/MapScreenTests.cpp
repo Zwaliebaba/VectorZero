@@ -342,12 +342,17 @@ public:
       }
     }
     Assert::IsTrue(envelopes >= 3, L"Each command needs its faint hollow envelope, including overlapping commands.");
-    for (const std::wstring_view framing : {L"Local", L"System", L"Fit activity"})
+    for (const NeuronClient::Size viewport : {DESKTOP, DESKTOP_PANE, PHONE})
     {
-      static_cast<void>(harness.Frame(feed, {harness.Tap(framing)}));
-      static_cast<void>(harness.Frame(feed));
-      Assert::IsTrue(harness.Shows(L"3 signals"));
-      AssertTextClearsPlanets(harness);
+      MapHarness labelsHarness(viewport);
+      static_cast<void>(labelsHarness.Frame(feed));
+      for (const std::wstring_view framing : {L"Local", L"System", L"Fit activity"})
+      {
+        static_cast<void>(labelsHarness.Frame(feed, {labelsHarness.Tap(framing)}));
+        static_cast<void>(labelsHarness.Frame(feed));
+        Assert::IsTrue(labelsHarness.Shows(L"3 signals"));
+        AssertTextClearsPlanets(labelsHarness);
+      }
     }
     static_cast<void>(harness.Frame(feed, {harness.Tap(L"Signals 3")}));
     static_cast<void>(harness.Frame(feed));
