@@ -135,8 +135,17 @@ inline constexpr std::int64_t SHADOW_AWAY_FACTOR = 4;
 /// Evacuate and scuttle is carried out this long before the clock runs out.
 inline constexpr std::int64_t SCUTTLE_WINDOW_HOURS = 6;
 
-/// Buy them off: the first price paid to a raider base, in materials, whichever region pays (D61).
+/// Buy them off: the least first price paid to a raider base, in materials, whichever region pays
+/// (D61, D75).
 inline constexpr std::int64_t BUY_OFF_FIRST_PRICE_MATERIALS = 20;
+
+/// The share of what the raiders could sack that a first buy-off asks, in percent, where that is
+/// more than the least price above (D63, D75). The loot is what a sack would take at that moment,
+/// half of each store of the region above its reserve, with propellant valued at
+/// TRADER_MATERIALS_PER_PROPELLANT. Half is the middle of paying part to save the rest: it commits
+/// to neither end, a price near nothing or the whole loot, at which paying saves nothing. Chosen
+/// before the rerun of 6 December 2026, not fitted to it.
+inline constexpr std::int64_t BUY_OFF_LOOT_SHARE_PERCENT = 50;
 
 /// How much each earlier payment to the same raider base raises the price, in percent of the price
 /// before it: 100 doubles it, so 20, 40, 80. Confirmed by the owner, 5 December 2026 (D61).

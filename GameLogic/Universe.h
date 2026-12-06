@@ -220,6 +220,10 @@ public:
   /// How many buy-offs have been paid to _payee so far, by whichever region (D61).
   [[nodiscard]] std::int32_t BuyOffsPaidTo(const BuyOffPayee& _payee) const noexcept;
 
+  /// What a sack in _region would carry off now, in tenths: half of what each of its stores holds
+  /// above its reserve, as a fallen siege takes it. A buy-off is priced from it (D63).
+  [[nodiscard]] Plunder SackLootOf(CommonLogic::PlaceId _region) const;
+
   /// _settlement's response budget now, for _seat (S4.3).
   [[nodiscard]] CommonLogic::ResponseBudget ResponseBudgetOf(SettlementId _settlement, CommonLogic::SeatId _seat) const
   {
@@ -334,6 +338,9 @@ private:
   /// Half of what each store of _region holds above its reserve, rounded down to the tenth, taken
   /// from the stores: what a sack carries off, and what a scuttle destroys.
   [[nodiscard]] Plunder TakeHalfAboveReserve(CommonLogic::PlaceId _region);
+
+  /// What a sack takes of _pool now: half of what it holds above its reserve, rounded down.
+  [[nodiscard]] std::int64_t SackTakesTenths(std::uint32_t _pool) const;
 
   /// Counts a buy-off paid to _payee.
   void CountBuyOff(const BuyOffPayee& _payee);
