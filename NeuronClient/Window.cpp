@@ -358,8 +358,10 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
     break;
 
   case WM_CLOSE:
+    // Closing ends the message loop and nothing more. The window is destroyed by ~Window, after its
+    // owner has released the swap chain: a flip-model present still queued for a window destroyed
+    // under it may never complete, and the swap chain's wait for the GPU would then never end.
     m_closed = true;
-    DestroyWindow(m_handle);
     return 0;
 
   case WM_DESTROY:

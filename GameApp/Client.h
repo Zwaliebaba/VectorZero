@@ -101,7 +101,10 @@ private:
   [[nodiscard]] int Finish(int _exitCode);
 
   // Declared in this order so that they are destroyed in the reverse: the swap chain waits for the
-  // GPU to finish before the renderer's resources go, and the device goes last.
+  // GPU to finish before the renderer's resources go, and the device goes last. The window outlives
+  // all of them: closing it only ends the loop, and ~Window destroys it after the swap chain has
+  // drained, because a present queued for a destroyed window may never complete. The Client owns the
+  // window's lifetime; do not move m_window below m_swapChain.
   NeuronClient::Window m_window;
   NeuronClient::GraphicsDevice m_device;
   NeuronClient::Renderer m_renderer;
