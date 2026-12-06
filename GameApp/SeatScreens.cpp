@@ -37,7 +37,9 @@ constexpr std::size_t MAP_TAB = 3; // on a phone only: elsewhere the map is a pa
 constexpr std::uint8_t MAP_KEY_DIGIT = 4;
 
 constexpr std::array<std::wstring_view, 3> TAB_NAMES = {L"Briefing", L"Regions", L"What's coming"};
-constexpr std::array<NeuronClient::TabDesc, 4> PHONE_TABS = {{{L"Briefing", NeuronClient::Glyph::Lines},
+constexpr std::array<NeuronClient::Glyph, 3> TAB_ICONS = {NeuronClient::Glyph::Briefing, NeuronClient::Glyph::Regions,
+                                                          NeuronClient::Glyph::Clock};
+constexpr std::array<NeuronClient::TabDesc, 4> PHONE_TABS = {{{L"Briefing", NeuronClient::Glyph::Briefing},
                                                               {L"Regions", NeuronClient::Glyph::Square},
                                                               {L"Coming", NeuronClient::Glyph::Clock},
                                                               {L"Map", NeuronClient::Glyph::Ring}}};
@@ -164,7 +166,7 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
       }
     }
     std::size_t tab = std::min(m_tab, TAB_NAMES.size() - 1);
-    if (_ui.Tabs(NeuronClient::MakeId("seat-tabs"), tabs, TAB_NAMES, tab))
+    if (_ui.Tabs(NeuronClient::MakeId("seat-tabs"), tabs, TAB_NAMES, tab, TAB_ICONS))
     {
       m_tab = tab;
       m_mapShown = false;
@@ -232,10 +234,14 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
   float statusLeft = _bar.left + spacing;
   if (!phone)
   {
+    const float logo = _ui.Pixels(4.5);
+    const float middle = _bar.Center().y;
+    _ui.DrawGlyph(NeuronClient::Glyph::Vector, {statusLeft, middle - logo * 0.5f, statusLeft + logo, middle + logo * 0.5f}, theme.accent);
+    statusLeft += logo + spacing;
     NeuronClient::TextStyle brand = _ui.Body();
     brand.weight = NeuronClient::FontWeight::Bold;
-    const float width = _ui.Measure(L"VECTOR:ZERO", brand, _bar.Width()).width;
-    _ui.LabelLine({statusLeft, _bar.top, statusLeft + width + 1.0f, _bar.bottom}, L"VECTOR:ZERO", brand, theme.accent);
+    const float width = _ui.Measure(L"Vector:Zero", brand, _bar.Width()).width;
+    _ui.LabelLine({statusLeft, _bar.top, statusLeft + width + 1.0f, _bar.bottom}, L"Vector:Zero", brand, theme.accent);
     statusLeft += width + spacing * 2.0f;
     _ui.Draw().Line({statusLeft - spacing, _bar.top + spacing}, {statusLeft - spacing, _bar.bottom - spacing}, 1.0f,
                     theme.accent.WithAlpha(0.35f));
@@ -455,6 +461,15 @@ void SeatScreens::ShowContent(NeuronClient::Ui& _ui, const NeuronClient::Rect& _
   {
     // "New operation" is the tab's own, in its pinned footer (Interface.md 6.1).
     const RegionsResult regions = m_regions.Show(_ui, _content, _feed, _orders);
+    if (regions.viewedBody.has_value() && _feed.system != nullptr)
+    {
+      const MapSubject subject = MapSubject::OfGroup(_feed.system->BodyAt(*regions.viewedBody).group);
+      if (m_mapFollows != subject)
+      {
+        m_map.Choose(subject);
+        m_mapFollows = subject;
+      }
+    }
     _result.entriesShown += regions.entryOpened ? 1u : 0u;
     _result.actionsTaken += regions.ordersSent;
     if ((regions.compose.has_value() || regions.newOperation) && _feed.brief != nullptr)

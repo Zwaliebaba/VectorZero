@@ -28,6 +28,8 @@ enum class ShapeKind : std::uint32_t
   IceFront = 8,
   IceBehind = 9,
   GradientBox = 10,
+  Glow = 11,
+  Star = 12,
 };
 
 /// Illustrative spherical material; it changes no world geometry or physics.
@@ -106,6 +108,8 @@ public:
   /// One shape: its hue shades vertically from full strength to _bottomShare, with constant alpha.
   void FillGradient(const Rect& _rect, Color _color, float _bottomShare, float _cornerRadiusPixels = 0.0f);
   void FillCircle(Point _center, float _radiusPixels, Color _color);
+  void FillGlow(Point _center, float _radiusPixels, Color _color);
+  void FillStar(Point _center, float _radiusPixels, Color _color);
   void StrokeCircle(Point _center, float _radiusPixels, float _thicknessPixels, Color _color);
   /// A sphere of _radiusPixels about _center, shaded by a light from the unit direction _light as
   /// the viewer sees it (right, up, towards the viewer), with a little light everywhere so that its

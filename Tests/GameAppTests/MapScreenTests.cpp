@@ -59,7 +59,7 @@ constexpr std::uint16_t CONTACT_7 = 7;
 [[nodiscard]] NeuronClient::Size FakeMeasure(std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidth)
 {
   const float width = static_cast<float>(_text.size()) * _style.emPixels * 0.5f;
-  const float lines = std::max(1.0f, std::ceil(width / std::max(1.0f, _maxWidth)));
+  const float lines = _style.singleLine ? 1.0f : std::max(1.0f, std::ceil(width / std::max(1.0f, _maxWidth)));
   return {std::min(width, _maxWidth), lines * _style.emPixels * 1.2f};
 }
 
@@ -247,7 +247,7 @@ private:
 TEST_CLASS(MapScreenTests)
 {
 public:
-  TEST_METHOD(TheSystemShortcutHoldsTheOuterOrbitAndMagnifiesRealPlanets)
+  TEST_METHOD(TheSystemShortcutFitsOrbitsAndLocalReturnsToReadableWorlds)
   {
     const OwnersMoment moment;
     MapHarness harness(DESKTOP);
@@ -255,14 +255,16 @@ public:
     static_cast<void>(harness.Frame(moment.Feed(), {harness.Tap(L"System")}));
     static_cast<void>(harness.Frame(moment.Feed()));
     Assert::IsTrue(harness.Map().Framed() == GameApp::FramingKind::WholeSystem);
-    Assert::IsTrue(harness.Shows(L"Local view · magnified"));
-    Assert::IsTrue(harness.Shows(L"Halla · Brask · Tuve"));
+    Assert::IsFalse(harness.Shows(L"Local view · magnified"));
     double radius = 0.0;
     for (std::size_t index = 0; index < moment.Arden().GroupCount(); ++index)
     {
       radius = std::max(radius, moment.Arden().GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}).orbit.radiusMeters);
     }
     Assert::IsTrue(harness.Map().View().WidthMeters() > radius * 2.0);
+    static_cast<void>(harness.Frame(moment.Feed(), {harness.Tap(L"Local")}));
+    static_cast<void>(harness.Frame(moment.Feed()));
+    Assert::IsTrue(harness.Map().View().WidthMeters() < CommonLogic::METERS_PER_AU * 0.01);
     std::size_t materials = 0;
     for (const auto& shape : harness.Drawn().Shapes())
     {
@@ -272,13 +274,14 @@ public:
         ++materials;
       }
     }
-    Assert::IsTrue(materials >= moment.Arden().BodyCount());
+    Assert::IsTrue(materials >= 3, L"The main local scene must show readable planetary materials.");
   }
 
   TEST_METHOD(SignalsAreFaintByDefaultAndEveryActiveRecordCanBeSelected)
   {
     const OwnersMoment moment;
     auto feed = moment.Feed();
+    feed.location = CommonLogic::SeatLocation{Body(*feed.system, "Vesper Works"), std::nullopt};
     CommonLogic::PlaceView view = *feed.view;
     feed.view = &view;
     CommonLogic::SeatBrief brief = *feed.brief;
@@ -309,7 +312,7 @@ public:
     std::size_t envelopes = 0;
     for (const auto& shape : harness.Drawn().Shapes())
     {
-      if (shape.kind == NeuronClient::ShapeKind::Box && shape.thickness > 0.0f && std::abs(shape.color[3] - 0.30f) < 1e-5f)
+      if (shape.kind == NeuronClient::ShapeKind::Box && shape.thickness > 0.0f && shape.color[3] >= 0.24f && shape.color[3] <= 0.31f)
       {
         ++envelopes;
       }
@@ -342,8 +345,8 @@ public:
     static_cast<void>(harness.Frame(moment.Feed()));
     const std::optional<GameApp::MapMark> chosen = harness.Map().Selected();
     Assert::IsTrue(chosen.has_value() && chosen->kind == GameApp::MapMarkKind::Track && chosen->index == CONTACT_8);
-    // Out of Home's view, so the narrowest framing that holds it: Home and Vesper.
-    Assert::IsTrue(harness.Map().Framed() == GameApp::FramingKind::TwoRegions);
+    // Individual selections retain local zoom and move to the reported contact.
+    Assert::IsFalse(harness.Map().Framed().has_value());
     // Its caption names it, in bold.
     const NeuronClient::TextItem* caption = harness.Text(L"Contact 8");
     Assert::IsTrue(caption != nullptr && caption->style.weight == NeuronClient::FontWeight::Bold);
@@ -373,7 +376,8 @@ public:
     harness.Map().Choose(MapSubject::OfGroup(pale.value_or(CommonLogic::GroupId{})));
     static_cast<void>(harness.Frame(moment.Feed()));
     Assert::IsFalse(harness.Map().Selected().has_value());
-    Assert::IsTrue(harness.Map().Framed() == GameApp::FramingKind::WholeSystem);
+    Assert::IsFalse(harness.Map().Framed().has_value());
+    Assert::IsTrue(harness.Map().View().WidthMeters() < CommonLogic::METERS_PER_AU * 0.01);
   }
 
   // MvpPlan S4.17's test: at the owner's moment, with contact 8 chosen, no label covers a mark, on a

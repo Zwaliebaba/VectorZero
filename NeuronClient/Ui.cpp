@@ -442,6 +442,8 @@ void Ui::Panel(const Rect& _area, bool _selected)
 {
   const float corner = Pixels(CORNER_MILLIMETERS);
   const Color fill = _selected ? m_theme.raised : m_theme.panel;
+  const float shadow = Pixels(0.65);
+  m_draw->FillRect({_area.left, _area.top + shadow, _area.right + shadow, _area.bottom + shadow}, {0, 0, 0, 0.25f}, corner);
   m_draw->FillGradient(_area, fill, 0.63f, corner);
   m_draw->StrokeRect(_area, _selected ? m_theme.accent : m_theme.mutedText.WithAlpha(0.28f), 1.0f, corner);
   const float edge = std::min(Pixels(0.25), _area.Height());
@@ -460,7 +462,7 @@ std::wstring Ui::LabelLine(const Rect& _area, std::wstring_view _text, const Tex
 {
   // Measured without a wrap, a line is as wide as it is; the longest start of it that fits, with
   // "…" after it, is drawn when the whole does not.
-  constexpr float UNWRAPPED = 1.0e9f;
+  constexpr float UNWRAPPED = UNWRAPPED_WIDTH_PIXELS;
   const float width = _area.Width();
   std::wstring line(_text);
   if (Measure(line, _style, UNWRAPPED).width > width)
@@ -486,9 +488,11 @@ std::wstring Ui::LabelLine(const Rect& _area, std::wstring_view _text, const Tex
     }
     line = std::wstring(kept) + L"…";
   }
-  const float height = Measure(line, _style, UNWRAPPED).height;
+  TextStyle single = _style;
+  single.singleLine = true;
+  const float height = Measure(line, single, UNWRAPPED).height;
   const float top = _area.Center().y - height * 0.5f;
-  m_draw->Text(line, _style, {_area.left, top, _area.right, top + height}, _color);
+  m_draw->Text(line, single, {_area.left, top, _area.right, top + height}, _color);
   return line;
 }
 
@@ -635,13 +639,15 @@ bool Ui::Choice(WidgetId _id, const Rect& _area, std::span<const std::wstring_vi
   return changed;
 }
 
-bool Ui::Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view> _labels, std::size_t& _selected)
+bool Ui::Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view> _labels, std::size_t& _selected,
+              std::span<const Glyph> _icons)
 {
   std::vector<Rect> cells;
   float left = _area.left;
   for (const std::wstring_view label : _labels)
   {
-    const float width = std::max(TargetPixels(), Measure(label, Heading(), _area.Width()).width + SpacingPixels() * 3.0f);
+    const float width =
+      std::max(TargetPixels(), Measure(label, Heading(), _area.Width()).width + SpacingPixels() * (_icons.empty() ? 3.0f : 5.0f));
     cells.push_back({left, _area.top, left + width, _area.bottom});
     left += width;
   }
@@ -672,7 +678,18 @@ bool Ui::Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view
     TextStyle style = Body();
     style.align = TextAlign::Center;
     style.weight = chosen ? FontWeight::Bold : FontWeight::Regular;
-    DrawCentered(cells[index], _labels[index], style, chosen ? m_theme.text : m_theme.mutedText);
+    Rect labelArea = cells[index];
+    if (index < _icons.size() && labelArea.Width() > Pixels(26))
+    {
+      const float glyph = Pixels(3.2);
+      const float inset = SpacingPixels();
+      DrawGlyph(
+        _icons[index],
+        {labelArea.left + inset, labelArea.Center().y - glyph * 0.5f, labelArea.left + inset + glyph, labelArea.Center().y + glyph * 0.5f},
+        chosen ? m_theme.accent : m_theme.mutedText);
+      labelArea.left += inset + glyph;
+    }
+    DrawCentered(labelArea, _labels[index], style, chosen ? m_theme.text : m_theme.mutedText);
     if (chosen)
     {
       const Rect& cell = cells[index];
@@ -715,6 +732,12 @@ std::optional<std::size_t> Ui::PagedList(WidgetId _id, const Rect& _area, std::s
   }
   const std::vector<std::size_t> pages = Paginate(heights, rowsArea.Height(), gap);
   const std::size_t pageCount = pages.size();
+  if (_state.revealSelection && _state.selected.has_value() && *_state.selected < _rows.size())
+  {
+    const auto after = std::ranges::upper_bound(pages, *_state.selected);
+    _state.page = static_cast<std::size_t>(after - pages.begin() - 1);
+  }
+  _state.revealSelection = false;
 
   // Turn the page asked for in the input of this frame, before the targets on it are drawn.
   const std::vector<Rect> bar = Columns({_area.left, _area.bottom - barHeight, _area.right, _area.bottom}, 3, gap);
@@ -1069,6 +1092,33 @@ void Ui::DrawGlyph(Glyph _glyph, const Rect& _box, Color _color)
   case Glyph::Ring:
     m_draw->StrokeCircle(center, half * 0.8f, stroke, _color);
     break;
+  case Glyph::Briefing:
+    m_draw->StrokeRect({left + size * 0.12f, top, right - size * 0.12f, bottom}, _color, stroke);
+    for (const float y : {top + size * 0.28f, top + size * 0.5f, top + size * 0.72f})
+    {
+      m_draw->Line({left + size * 0.3f, y}, {right - size * 0.3f, y}, stroke * 0.7f, _color);
+    }
+    break;
+  case Glyph::Regions:
+    m_draw->StrokeCircle(center, half * 0.75f, stroke, _color);
+    m_draw->StrokeRect({left, top, right, bottom}, _color, stroke * 0.65f);
+    break;
+  case Glyph::Envelope:
+    m_draw->StrokeRect({left, top + size * 0.15f, right, bottom - size * 0.15f}, _color, stroke * 0.7f);
+    m_draw->Line({left, top + size * 0.15f}, center, stroke * 0.7f, _color);
+    m_draw->Line(center, {right, top + size * 0.15f}, stroke * 0.7f, _color);
+    break;
+  case Glyph::Ship:
+    m_draw->Line({center.x, top}, {right, bottom}, stroke, _color);
+    m_draw->Line({right, bottom}, {center.x, bottom - size * 0.25f}, stroke, _color);
+    m_draw->Line({center.x, bottom - size * 0.25f}, {left, bottom}, stroke, _color);
+    m_draw->Line({left, bottom}, {center.x, top}, stroke, _color);
+    break;
+  case Glyph::Vector:
+    m_draw->Line({left, top}, {center.x, bottom}, stroke, _color);
+    m_draw->Line({center.x, bottom}, {right, top}, stroke, _color);
+    m_draw->Line({left + size * 0.2f, top}, {center.x, top + size * 0.63f}, stroke * 0.65f, _color.WithAlpha(0.45f));
+    break;
   case Glyph::Lines:
     for (const float y : {top + size * 0.2f, center.y, bottom - size * 0.2f})
     {
@@ -1388,9 +1438,11 @@ void Ui::DrawFocus(WidgetId _id, const Rect& _visual)
 
 void Ui::DrawCentered(const Rect& _visual, std::wstring_view _text, const TextStyle& _style, Color _color)
 {
-  const Size size = Measure(_text, _style, _visual.Width());
+  TextStyle single = _style;
+  single.singleLine = true;
+  const Size size = Measure(_text, single, UNWRAPPED_WIDTH_PIXELS);
   const float top = _visual.Center().y - size.height * 0.5f;
-  m_draw->Text(_text, _style, {_visual.left, top, _visual.right, top + size.height}, _color);
+  m_draw->Text(_text, single, {_visual.left, top, _visual.right, top + size.height}, _color);
 }
 
 } // namespace NeuronClient

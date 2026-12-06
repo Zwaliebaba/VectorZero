@@ -3,6 +3,7 @@
 #include "DrawList.h"
 #include "Ui.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -207,6 +208,28 @@ public:
 
   // Thirty wrapped entries, a page at a time: swipe, wheel, keys and buttons all turn the page, and
   // every entry is drawn whole on exactly one page.
+  TEST_METHOD(ASelectionFromTheMapRevealsItsTransitRowOnce)
+  {
+    Harness harness;
+    std::vector<std::wstring> rows;
+    for (std::size_t index = 0; index < 30; ++index)
+    {
+      rows.push_back(L"Entry " + std::to_wstring(index));
+    }
+    NeuronClient::Ui::ListState state;
+    const auto build = [&](NeuronClient::Ui& _ui) { _ui.PagedList(LIST, {100, 100, 700, 900}, rows, state); };
+    harness.Frame({}, build);
+    state.selected = 24;
+    state.revealSelection = true;
+    harness.Frame({}, build);
+    Assert::IsTrue(state.page > 0);
+    Assert::IsFalse(state.revealSelection);
+    Assert::IsTrue(std::ranges::any_of(harness.Drawn().Texts(), [](const auto& _item) { return _item.text == L"Entry 24"; }));
+    const std::size_t selectedPage = state.page;
+    harness.Frame({KeyPress(NeuronClient::Key::PageUp)}, build);
+    Assert::IsTrue(state.page < selectedPage, L"Manual browsing must still work after revealing the selection.");
+  }
+
   TEST_METHOD(APagedListTurnsAndShowsEveryRowOnce)
   {
     Harness harness;

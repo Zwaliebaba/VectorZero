@@ -89,3 +89,16 @@ Hints stay closed until requested from the game's menu.
 - **Shading.** Spheres use the native shader's Lambert lighting and procedural ocean/rock/ice material families. Floating-point details, grid fade and shadows remain software approximations.
 - **Rendering detail.** There is no DirectWrite layout, no glyph atlas and no multisampling.
 - **Time.** Nothing animates between frames. The run advances only when an `advance` action asks it to.
+
+## Native Windows rendering
+
+`./Tools/ScreenPreview/BuildNative.ps1` builds the solution, then a development-only driver in the
+system temporary directory. It uses the game's **D3D12 renderer, embedded shaders and Segoe UI through
+DirectWrite**, on the Windows WARP software adapter. No window or desktop session is required.
+Use `NativeDriver.exe` with the same actions above; `dump:path.json` also writes `path.json.png`.
+The `native` size reproduces the reported 1916 × 1080 desktop at 150% scaling; `desktop`, `tablet` and
+`phone` retain the physical dimensions above.
+
+These captures verify the native text and shader pipelines. WARP is neither a performance measurement
+nor evidence that a Qualcomm GPU, touch or pen works. Follow `Design/Playtests/CommandDashboard-Finish.md`
+on the ARM64 device for that check. Native preview code never links into the shipped executable.

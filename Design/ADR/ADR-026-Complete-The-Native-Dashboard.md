@@ -1,0 +1,17 @@
+# ADR-026 — Complete the native dashboard
+
+Status: accepted, 6 December 2026. Implements D65 and Interface.md 20 after the native screenshot exposed incomplete visual acceptance.
+
+## Decision
+
+Fix native text measurement at its boundary: clamp and round layout widths safely, and make single-line text an explicit style property shared by measurement and drawing. Add native DirectWrite regression checks for very large widths, exact-width labels and font scaling. A passing layout test with a substitute font is not native rendering evidence.
+
+Retain the existing orthographic camera and simulation. Local framing and visible body footprints make the actual region legible. Improve the existing spherical material pipeline and solar/background layers without a new runtime dependency. Decorative detail has a bounded cost; the user's shader upgrade is preserved. Tactical marker offsets use leaders and never modify model coordinates. A shared selection identity connects routes, markers, offscreen indicators, transit rows and the inspector.
+
+Use the common UI kit for dashboard materials and icons. Compact the Regions ladder while keeping full information in the region detail. Filter the standing-order editor through a category index, retaining its draft collection and explicit send/undo behavior.
+
+Add an opt-in WARP adapter and frame readback for a development-only native preview driver. It runs the real screens, DirectWrite and embedded Direct3D shaders over a real HostedRun. Native captures are labeled with adapter, size, scale and revision; they do not prove ARM GPU performance or physical input. Device acceptance uses the owner's offered ARM64 hardware.
+
+## Consequences
+
+No universe format, physics, sensor visibility, command meaning or physical input minimum changes. No third-party component ships. Rendering, input and DirectWrite changes are checked with native captures and targeted tests as well as the existing CI gates. Native presentation, WARP rendering and physical ARM device results are reported distinctly.

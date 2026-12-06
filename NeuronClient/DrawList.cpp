@@ -92,6 +92,28 @@ void DrawList::FillSphere(Point _center, float _radiusPixels, Color _color, floa
   AddShape(shape, _color);
 }
 
+void DrawList::FillGlow(Point _center, float _radiusPixels, Color _color)
+{
+  ShapeInstance shape;
+  shape.x0 = _center.x - _radiusPixels;
+  shape.y0 = _center.y - _radiusPixels;
+  shape.x1 = _center.x + _radiusPixels;
+  shape.y1 = _center.y + _radiusPixels;
+  shape.radius = _radiusPixels;
+  shape.kind = ShapeKind::Glow;
+  AddShape(shape, _color);
+}
+
+void DrawList::FillStar(Point _center, float _radiusPixels, Color _color)
+{
+  const auto first = m_shapes.size();
+  FillGlow(_center, _radiusPixels, _color);
+  if (m_shapes.size() > first)
+  {
+    m_shapes.back().kind = ShapeKind::Star;
+  }
+}
+
 void DrawList::StrokeCircle(Point _center, float _radiusPixels, float _thicknessPixels, Color _color)
 {
   const Rect box = {_center.x - _radiusPixels, _center.y - _radiusPixels, _center.x + _radiusPixels, _center.y + _radiusPixels};

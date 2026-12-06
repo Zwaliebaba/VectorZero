@@ -103,21 +103,27 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba):
   light = np.array([_right, _up, toward])
   daylight = np.clip(np.sum(normal * light, axis=-1), 0, 1)
   base = np.array(Color(_rgba)[:3]) / 255
-  if _kind < 4:
+  if _kind == 11:
+    rgb = np.broadcast_to(base, (*across.shape, 3))
+  elif _kind == 12:
+    shade = .68 + z * .32 - Noise(np.stack([x * 31, -y * 31, np.full_like(x, 7)], axis=-1)) * .12
+    rgb = base + (np.array([1., .96, .79]) - base) * shade[..., None]
+  elif _kind < 4:
     rgb = base * (0.22 + daylight[..., None] * 0.78)
   else:
-    height = Terrain(normal * 3.8 + [1.7, 5.2, 8.3])
+    height = Terrain(normal * 2.7 + [1.7, 5.2, 8.3])
     detail = Noise(normal * 32)
     family = (_kind - 4) // 2
     mix = lambda _a, _b, _t: np.array(_a) + (np.array(_b) - np.array(_a)) * np.asarray(_t)[..., None]
     if family == 0:
-      land = Smooth(0.47, 0.53, height)
+      land = Smooth(0.49, 0.515, height)
       ocean = mix([.018, .10, .23], [.04, .30, .43], Smooth(.35, .50, height))
       continent = mix([.19, .29, .17], [.52, .46, .30], Smooth(.55, .70, height))
-      surface = mix(ocean, continent, land)
+      surface = mix(ocean, continent * (.92 + detail[..., None] * .16), land)
       polar = Smooth(.76, .94, np.abs(y) + height * .08)
       surface = mix(surface, [.78, .85, .87], polar)
-      clouds = Smooth(.57, .73, Terrain(normal * 7.4 + [9.1, .4, 3.2]))
+      wind = normal + np.stack([np.sin(y * 11) * .12, np.zeros_like(y), np.cos(x * 8) * .07], axis=-1)
+      clouds = Smooth(.53, .69, Terrain(wind * 8 + [9.1, .4, 3.2]))
       surface = mix(surface, [.89, .93, .95], clouds * .86)
       reflected = 2 * np.sum(normal * light, axis=-1)[..., None] * normal - light
       glint = np.clip(reflected[..., 2], 0, 1) ** 28
@@ -133,9 +139,9 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba):
       surface *= .96 + detail[..., None] * .08
       air = [.15, .28, .40]
     rim = (1 - z) ** 3.5 * (.1 + daylight * .9)
-    rgb = np.clip(surface * (.09 + daylight[..., None] * .91) + np.array(air) * rim[..., None] * .35, 0, 1) * base
+    rgb = np.clip(surface * (.11 + daylight[..., None] * .99) + np.array(air) * rim[..., None] * .65, 0, 1) * base
   coverage = np.clip(.5 - (np.sqrt(across) - 1) * radius, 0, 1)
-  alpha = coverage * _rgba[3]
+  alpha = (np.clip(1 - np.sqrt(across), 0, 1) ** 3 if _kind == 11 else coverage) * _rgba[3]
   pixels = np.dstack([np.clip(rgb * 255, 0, 255), alpha * 255]).astype(np.uint8)
   return Image.fromarray(pixels)
 
@@ -179,7 +185,7 @@ def DrawText(_draw, _item):
   em = _item['em']
   font, fallback = Fonts(em, bool(_item['bold']))
   color = Color(_item['c'], False)
-  for index, line in enumerate(Wrap(_item['t'], font, max(1, right - left))):
+  for index, line in enumerate([_item['t']] if _item.get('nowrap') else Wrap(_item['t'], font, max(1, right - left))):
     y = top + index * em * LINE_EMS + em * 0.1
     width = font.getlength(line)
     align = _item['al']

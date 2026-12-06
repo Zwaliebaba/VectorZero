@@ -13,6 +13,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace GameApp
 {
@@ -148,6 +149,35 @@ Framing FrameFor(FramingKind _kind, const CommonLogic::StarSystem& _system, doub
   const double aspect = _aspect > 0.0 ? _aspect : 1.0;
   const double width = std::max({box.right - box.left, (box.top - box.bottom) * aspect, SMALLEST_WIDTH_METERS}) * FRAMING_MARGIN;
   return {{(box.left + box.right) * 0.5, (box.bottom + box.top) * 0.5}, width};
+}
+
+Framing FramePoints(std::span<const CommonLogic::Vec2> _points, double _aspect, double _margin)
+{
+  if (_points.empty())
+  {
+    return {{}, SMALLEST_WIDTH_METERS};
+  }
+  Box box;
+  for (const auto& point : _points)
+  {
+    box.Add(point);
+  }
+  const double width = std::max({box.right - box.left, (box.top - box.bottom) * std::max(_aspect, 0.01), SMALLEST_WIDTH_METERS});
+  return {{(box.left + box.right) * 0.5, (box.bottom + box.top) * 0.5}, width * _margin};
+}
+
+Framing FrameGroupFor(CommonLogic::GroupId _group, const CommonLogic::StarSystem& _system, double _timeSeconds, double _aspect)
+{
+  std::vector<CommonLogic::Vec2> points;
+  for (std::size_t index = 0; index < _system.BodyCount(); ++index)
+  {
+    const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
+    if (_system.BodyAt(body).group == _group)
+    {
+      points.push_back(_system.BodyPositionAt(body, _timeSeconds));
+    }
+  }
+  return FramePoints(points, _aspect, 2.0);
 }
 
 double RedrawIntervalSeconds(const CommonLogic::StarSystem& _system, double _pixelsPerMeter)

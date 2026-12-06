@@ -739,11 +739,14 @@ public:
       const auto scale =
         std::ranges::find_if(texts, [](const NeuronClient::TextItem& _item) { return _item.text.starts_with(L"Grid squares"); });
       Assert::IsTrue(scale != texts.end(), _harness.Drawn().c_str());
+      const auto legend = std::ranges::find_if(texts, [](const NeuronClient::TextItem& _item) { return _item.text == L"Legend"; });
+      Assert::IsTrue(legend != texts.end());
       const float mapLeft = scale->bounds.left - 40.0f; // the scale is drawn a spacing in from the map's edge
       std::vector<std::pair<std::wstring, NeuronClient::Rect>> pieces;
       for (const NeuronClient::TextItem& item : texts)
       {
-        if (!inCaption(item.text) || item.bounds.left < mapLeft)
+        if (!inCaption(item.text) || item.bounds.left < mapLeft || item.bounds.left > legend->bounds.right ||
+            std::abs(item.bounds.top - legend->bounds.top) > 160.0f)
         {
           continue;
         }
@@ -806,7 +809,8 @@ public:
     static_cast<void>(map.Show(ui, ui.Bounds(), bench.Feed()));
     ui.End();
     Assert::IsFalse(map.Selected().has_value());
-    Assert::IsTrue(map.Framed() == GameApp::FramingKind::TwoRegions);
+    Assert::IsFalse(map.Framed().has_value());
+    Assert::IsTrue(map.View().WidthMeters() < CommonLogic::METERS_PER_AU * 0.01);
   }
 
   // On a phone the owner's-moment card is no taller than one and a half screens (Interface.md 5.4),
@@ -1200,6 +1204,8 @@ public:
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"The Pale's standing orders");
 
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Contacts")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     harness.Seek(bench.Feed(), bench.Orders(), L"Scout them");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Scout them")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
@@ -1238,8 +1244,11 @@ public:
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Standing orders")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
-    for (const std::wstring_view option : {L"Up to 2 to 1 against", L"Scout them", L"Evacuate and burn the stores"})
+    for (const auto& [category, option] : std::array<std::pair<std::wstring_view, std::wstring_view>, 3>{
+           {{L"Fight limit", L"Up to 2 to 1 against"}, {L"Contacts", L"Scout them"}, {L"Sieges", L"Evacuate and burn the stores"}}})
     {
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(category)}));
+      static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
       harness.Seek(bench.Feed(), bench.Orders(), option);
       static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(option)}));
       static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));

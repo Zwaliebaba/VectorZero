@@ -5,6 +5,7 @@
 
 #include <cstdint>
 #include <string>
+#include <span>
 
 namespace GameApp
 {
@@ -31,6 +32,11 @@ inline constexpr double FRAMING_MARGIN = 1.25;
 /// height), with FRAMING_MARGIN round them. The whole system is fitted to the largest orbit, about
 /// Arden, rather than to where the bodies are on it.
 [[nodiscard]] Framing FrameFor(FramingKind _kind, const CommonLogic::StarSystem& _system, double _timeSeconds, double _aspect);
+
+/// A generous local view of a group's real body positions, including space for enhanced discs and labels.
+[[nodiscard]] Framing FrameGroupFor(CommonLogic::GroupId _group, const CommonLogic::StarSystem& _system, double _timeSeconds,
+                                    double _aspect);
+[[nodiscard]] Framing FramePoints(std::span<const CommonLogic::Vec2> _points, double _aspect, double _margin = FRAMING_MARGIN);
 
 /// The step, in pixels, a body may move on screen before the map is drawn again.
 inline constexpr double REDRAW_STEP_PIXELS = 0.5;

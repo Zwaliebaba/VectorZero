@@ -114,7 +114,12 @@ enum class Glyph : std::uint8_t
   Square,   // ■
   Disc,     // ●
   Ring,     // ○
-  Lines     // ☰
+  Lines,    // ☰
+  Briefing,
+  Regions,
+  Envelope,
+  Ship,
+  Vector
 };
 
 /// One row of an option group: a bold label, up to three lines of detail, and an optional badge.
@@ -178,6 +183,7 @@ public:
   {
     std::size_t page = 0;
     std::optional<std::size_t> selected;
+    bool revealSelection = false;
   };
 
   explicit Ui(TextMeasure _measure, Theme _theme = DEFAULT_THEME);
@@ -277,7 +283,8 @@ public:
   bool Choice(WidgetId _id, const Rect& _area, std::span<const std::wstring_view> _options, std::size_t& _selected);
 
   /// Tabs across the top of a page; like Choice, drawn as tabs.
-  bool Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view> _labels, std::size_t& _selected);
+  bool Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view> _labels, std::size_t& _selected,
+            std::span<const Glyph> _icons = {});
 
   /// The bottom tab bar of a phone (Interface.md 3.1): each tab a shape above its word. The chosen
   /// tab's word is bold and a bar runs along its top.
