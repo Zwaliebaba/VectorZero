@@ -87,7 +87,7 @@ def TabBar(on):
 def Adviser(left, top, width, title, text, step, nextButton=True, extra='', bottom=None):
   pos = f'left:{left}px;width:{width}px;' + (f'bottom:{bottom}px;' if bottom is not None else f'top:{top}px;')
   foot = f'<div class="foot"><span class="step">{step}</span>{"<span class=\"btn primary\">Next</span>" if nextButton else ""}</div>'
-  return (f'<div class="adviser" style="{pos}"><div class="who"><span class="mono">IC</span><span class="name">Captain Calder</span></div>'
+  return (f'<div class="adviser" style="{pos}"><div class="who"><span class="mono">IC</span><span class="name">Calder, your chamberlain</span></div>'
           f'<div class="text"><b>{title}</b> {text}</div>{extra}{foot}</div>')
 
 
@@ -157,11 +157,13 @@ class Map:
   def Line(self, x1, y1, x2, y2, color='#5f86a8', dash='6 5', width=1.5):
     self.parts.append(f'<line x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" stroke="{color}" stroke-width="{width}" stroke-dasharray="{dash}"/>')
 
-  def Seat(self, x, y, label):
+  def Seat(self, x, y, label, sub=None):
     s = 2.4 * self.mm
     self.parts.append(f'<rect x="{x - s}" y="{y - s}" width="{2 * s}" height="{2 * s}" fill="none" stroke="{C["own"]}" stroke-width="2"/>'
                       f'<rect x="{x - s / 2.5}" y="{y - s / 2.5}" width="{2 * s / 2.5}" height="{2 * s / 2.5}" fill="{C["own"]}"/>')
     self.Text(x + s + 1.2 * self.mm, y + 0.35 * self.em, label, C['own'], bold=True)
+    if sub:
+      self.Text(x - s, y + s + 1.1 * self.em, sub, C['own'])
 
   def Own(self, x, y, label=None):
     s = 1.6 * self.mm
@@ -225,7 +227,10 @@ def ExerciseMap(w, h, mm, scene):
   m.Body(*skerry, 5 * mm, 'rock', 'Skerry', 'left' if narrow else 'right', 'your outpost')
   if scene.get('gall'):
     m.Body(*gall, 3.4 * mm, 'ice', 'Gall', 'left', scene.get('gallSub'))
-  m.Seat(larch[0] - larchR - 5 * mm, larch[1] - larchR - 3 * mm, 'You')
+  if narrow:
+    m.Seat(larch[0] - larchR - 3 * mm, larch[1] - larchR - 7 * mm, 'You', 'the court ship')
+  else:
+    m.Seat(larch[0] - larchR - 5 * mm, larch[1] - larchR - 3 * mm, 'You · the court ship')
   m.Own(skerry[0], skerry[1] + 8 * mm)
   if scene.get('envelope'):
     t = scene['envelope']
@@ -382,27 +387,35 @@ def Chapter1(device):
     w, h = 390, 680
     m, larch, skerry, gall = ExerciseMap(w, h, mm, {'lineLabel': True, 'envelope': 0.35, 'envelopeLabel': 'Skerry\'s report'})
     r0 = 7 * mm if w < 450 else 9 * mm
-    seatX, seatY = larch[0] - r0 - 5 * mm, larch[1] - r0 - 3 * mm
-    hole = Hole(seatX - 4 * mm, seatY - 4 * mm, 16 * mm, 8 * mm)
+    if w < 450:
+      seatX, seatY = larch[0] - r0 - 3 * mm, larch[1] - r0 - 7 * mm
+      hole = Hole(seatX - 4 * mm, seatY - 5.5 * mm, 30 * mm, 12 * mm)
+    else:
+      seatX, seatY = larch[0] - r0 - 5 * mm, larch[1] - r0 - 3 * mm
+      hole = Hole(seatX - 4 * mm, seatY - 4 * mm, 46 * mm, 8 * mm)
     head = '<span><b>Mon 09:01</b> · here</span><span>Legend</span>'
-    body = (Band(device, 1) + TopBar(device, 'Mon 09:01', 'at Larch') +
+    body = (Band(device, 1) + TopBar(device, 'Mon 09:01', 'aboard the court ship · Larch') +
             f'<div class="content" style="padding:0">{MapBox(m, head, "<span>Grid squares: 10 million km · 33 light-s</span>", hole)}</div>' +
-            Adviser(8, 0, 374, 'This is you.', 'You rule from Larch, a small world. Every report you get arrives here, and every order you give leaves from here.',
+            Adviser(8, 0, 374, 'This is you,', 'aboard the court ship, docked at Larch, your home. Every report you get arrives here, and every order you give leaves from here.',
                     '1 of 7', bottom=82) + TabBar('Map'))
   else:
     w, h = 560, 870
     m, larch, skerry, gall = ExerciseMap(w, h, mm, {'lineLabel': True, 'envelope': 0.35, 'envelopeLabel': 'Skerry\'s report'})
     r0 = 7 * mm if w < 450 else 9 * mm
-    seatX, seatY = larch[0] - r0 - 5 * mm, larch[1] - r0 - 3 * mm
-    hole = Hole(seatX - 4 * mm, seatY - 4 * mm, 16 * mm, 8 * mm)
+    if w < 450:
+      seatX, seatY = larch[0] - r0 - 3 * mm, larch[1] - r0 - 7 * mm
+      hole = Hole(seatX - 4 * mm, seatY - 5.5 * mm, 30 * mm, 12 * mm)
+    else:
+      seatX, seatY = larch[0] - r0 - 5 * mm, larch[1] - r0 - 3 * mm
+      hole = Hole(seatX - 4 * mm, seatY - 4 * mm, 46 * mm, 8 * mm)
     head = '<span><b>Mon 09:01</b> · Larch and Skerry</span><span>Legend</span>'
     left = ('<div class="pane" style="width:470px"><div class="headline">All quiet.</div><div class="subline">Next news 09:02, from Skerry.</div>'
             '<div class="group">Nothing needs you.</div></div>')
     middle = '<div class="pane bare" style="width:500px"></div>'
     right = f'<div class="pane bare" style="flex:1;display:flex">{MapBox(m, head, "<span>Grid squares: 10 million km · 33 light-seconds</span>", hole)}</div>'
-    body = (Band(device, 1) + TopBar(device, 'Mon 09:01', 'at Larch', 'Mon 09:02') + Tabs('Briefing') +
+    body = (Band(device, 1) + TopBar(device, 'Mon 09:01', 'aboard the court ship · Larch', 'Mon 09:02') + Tabs('Briefing') +
             f'<div class="panes">{left}{middle}{right}</div>' +
-            Adviser(560, 120 + seatY - 50, 440, 'This is you.', 'You rule from Larch, a small world. Every report you get arrives here, and every order you give leaves from here.',
+            Adviser(560, 120 + seatY - 50, 440, 'This is you,', 'aboard the court ship, docked at Larch, your home. Every report you get arrives here, and every order you give leaves from here.',
                     'Chapter 1 · 1 of 7'))
   return Page(device, 'Chapter 1, step 1.1', body)
 
@@ -411,7 +424,7 @@ def Chapter2(device):
   mm = device['mm']
   if device is PHONE:
     card = DecisionCard(mm, 390 - 2 * 2 * mm - 2 * 2 * mm, opened=True, barSubject=True, compact=True)
-    body = (Band(device, 2) + TopBar(device, 'Mon 12:00', 'at Larch') +
+    body = (Band(device, 2) + TopBar(device, 'Mon 12:00', 'aboard the court ship · Larch') +
             f'<div class="content"><span class="btn quiet" style="align-self:flex-start">‹ Briefing</span>{card}</div>' +
             Adviser(8, 100, 374, 'Two clocks.', 'Top: Skerry\'s clock, where it happens. Bottom: yours, when you hear. Sent now, an order lands at 12:02 and you know the result at 12:04.',
                     '2 of 8') + TabBar('Briefing'))
@@ -423,7 +436,7 @@ def Chapter2(device):
     middle = f'<div class="pane" style="width:560px">{DecisionCard(mm, 520, opened=True, barSubject=True)}<span class="btn primary wide">Send: …</span></div>'
     right = f'<div class="pane bare" style="flex:1;display:flex">{MapBox(m, head, "<span>Grid squares: 10 million km</span>")}</div>'
     head2 = '<div style="padding:0 var(--gap)"><div class="headline">Unknown ships heading for Skerry. Decide by 19:39.</div><div class="subline">Standing orders act if you don\'t.</div></div>'
-    body = (Band(device, 2) + TopBar(device, 'Mon 12:00', 'at Larch', '19:39') + Tabs('Briefing') + head2 +
+    body = (Band(device, 2) + TopBar(device, 'Mon 12:00', 'aboard the court ship · Larch', '19:39') + Tabs('Briefing') + head2 +
             f'<div class="panes">{left}{middle}{right}</div>' +
             Adviser(1030, 190, 420, 'Two clocks.', 'Top: Skerry\'s clock, where it happens. Bottom: yours, when you hear. Sent now, an order lands at 12:02 and you know the result at 12:04.',
                     'Chapter 2 · 4 of 8'))
@@ -443,7 +456,7 @@ def Failure(device):
   mm = device['mm']
   text = ('Three ships came, not two. The third had its drive off, so it showed no light. Your guard went out against what it could see, and lost a point.')
   if device is PHONE:
-    body = (Band(device, 2) + TopBar(device, 'Mon 21:43', 'at Larch') +
+    body = (Band(device, 2) + TopBar(device, 'Mon 21:43', 'aboard the court ship · Larch') +
             f'<div class="content"><span class="btn quiet" style="align-self:flex-start">‹ Briefing</span>{FailureCard()}</div>' +
             Adviser(8, 0, 374, 'What you couldn\'t see.', text, 'F1 of 3', bottom=82) + TabBar('Briefing'))
   else:
@@ -455,7 +468,7 @@ def Failure(device):
     middle = f'<div class="pane" style="width:560px">{FailureCard()}</div>'
     right = f'<div class="pane bare" style="flex:1;display:flex">{MapBox(m, head, "<span>Grid squares: 10 million km</span>")}</div>'
     head2 = '<div style="padding:0 var(--gap)"><div class="headline">All quiet. Next news at 07:00.</div><div class="subline">One result came in while you were away.</div></div>'
-    body = (Band(device, 2) + TopBar(device, 'Mon 21:43', 'at Larch', 'Tue 07:00') + Tabs('Briefing') + head2 +
+    body = (Band(device, 2) + TopBar(device, 'Mon 21:43', 'aboard the court ship · Larch', 'Tue 07:00') + Tabs('Briefing') + head2 +
             f'<div class="panes">{left}{middle}{right}</div>' +
             Adviser(30, 330, 420, 'What you couldn\'t see.', text, 'F1 of 3'))
   return Page(device, 'Staged failure, step F1', body)
@@ -473,7 +486,7 @@ def Chapter3(device):
   mm = device['mm']
   text = 'One ship came in dark and was seen braking 53 minutes out. No order could reach Skerry in time, so it did what you set.'
   if device is PHONE:
-    body = (Band(device, 3) + TopBar(device, 'Tue 07:00', 'at Larch') +
+    body = (Band(device, 3) + TopBar(device, 'Tue 07:00', 'aboard the court ship · Larch') +
             '<div class="content"><div class="headline">All quiet. Next news at 12:00.</div><div class="subline">Standing orders handled one thing overnight.</div>'
             f'<div class="group">Handled for you</div>{MorningCard()}</div>' +
             Adviser(8, 0, 374, 'While you slept.', text, '5 of 6', nextButton=False, bottom=82,
@@ -487,7 +500,7 @@ def Chapter3(device):
     right = f'<div class="pane bare" style="flex:1;display:flex">{MapBox(m, head, "<span>Grid squares: 10 million km</span>")}</div>'
     head2 = '<div style="padding:0 var(--gap)"><div class="headline">All quiet. Next news at 12:00.</div><div class="subline">Standing orders handled one thing overnight.</div></div>'
     body = (Band(device, 3) + '<div class="jump">+9 h 15 min · in the game you would have slept</div>' +
-            TopBar(device, 'Tue 07:00', 'at Larch', '12:00') + Tabs('Briefing') + head2 +
+            TopBar(device, 'Tue 07:00', 'aboard the court ship · Larch', '12:00') + Tabs('Briefing') + head2 +
             f'<div class="panes">{left}{middle}{right}</div>' +
             Adviser(500, 220, 460, 'While you slept.', text, 'Chapter 3 · 5 of 6', nextButton=False,
                     extra='<div class="muted">Open the card.</div>'))
@@ -515,7 +528,7 @@ def Chapter4(device):
   if device is PHONE:
     footer = ('<div class="subject" style="margin:0 var(--gap) 4px;padding:4px"><span class="btn primary wide">Send operation</span>'
               '<div class="muted" style="margin-top:4px">Passes Gall Wed 11:33 there · you hear from 11:36</div></div>')
-    body = (Band(device, 4) + TopBar(device, 'Tue 07:00', 'at Larch') +
+    body = (Band(device, 4) + TopBar(device, 'Tue 07:00', 'aboard the court ship · Larch') +
             f'<div class="content" style="overflow:hidden">{Composer(mm, subjectSend=False, compact=True, phone=True)}</div>{footer}' +
             Adviser(8, 0, 374, 'The game works out', 'when each report is due. Send it.', '6 of 8', nextButton=False, bottom=225) + TabBar('Regions'))
   else:
@@ -526,7 +539,7 @@ def Chapter4(device):
             'Their ships come from somewhere beyond Skerry.</div></div></div>')
     middle = f'<div class="pane" style="width:560px">{Composer(mm)}</div>'
     right = f'<div class="pane bare" style="flex:1;display:flex">{MapBox(m, head, "<span>Grid squares: 10 million km</span>")}</div>'
-    body = (Band(device, 4) + TopBar(device, 'Tue 07:00', 'at Larch', '12:00') + Tabs('Regions') +
+    body = (Band(device, 4) + TopBar(device, 'Tue 07:00', 'aboard the court ship · Larch', '12:00') + Tabs('Regions') +
             f'<div class="panes">{left}{middle}{right}</div>' +
             Adviser(40, 640, 400, 'The game works out', 'when each report is due. Send it.', 'Chapter 4 · 6 of 8', nextButton=False))
   return Page(device, 'Chapter 4, step 4.6', body)
