@@ -243,7 +243,7 @@ public:
     order.operation.odds = CommonLogic::AcceptedOdds::Any;
 
     CommonLogic::PlaceView view;
-    view.Record(order, CommonLogic::OrderMoments{at(10), at(20), at(10), at(20), false},
+    view.Record(order, CommonLogic::OrderMoments{at(10), at(20), at(10), at(20), false, std::nullopt},
                 {{OperationMoment::Leaves, at(10), at(20), std::nullopt, false},
                  {OperationMoment::TurnsRound, at(70), at(80), std::nullopt, false},
                  {OperationMoment::Arrives, at(130), at(140), std::nullopt, false},
