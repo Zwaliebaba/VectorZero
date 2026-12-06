@@ -93,11 +93,41 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
   bool closed = false;
   bool exited = false;
   DWORD exitCode = 1;
+  std::size_t framesBeforeInput = 0;
+  ULONGLONG nextInput = 0;
+  bool windowSeen = false;
+  std::string lastDebug;
+  const auto advanceInput = [&]
+  {
+    WindowSearch search{process.dwProcessId, nullptr};
+    EnumWindows(FindApplicationWindow, reinterpret_cast<LPARAM>(&search));
+    windowSeen = windowSeen || search.window != nullptr;
+    if (search.window == nullptr || frames <= framesBeforeInput || GetTickCount64() < nextInput || closed)
+    {
+      return;
+    }
+    if (sent < KEYS.size())
+    {
+      Check(PostMessageW(search.window, WM_KEYDOWN, KEYS[sent], 1), "Send navigation key");
+      Check(PostMessageW(search.window, WM_KEYUP, KEYS[sent], static_cast<LPARAM>(0xC0000001u)), "Release navigation key");
+      ++sent;
+    }
+    else
+    {
+      Check(PostMessageW(search.window, WM_CLOSE, 0, 0), "Close actual application");
+      closed = true;
+    }
+    framesBeforeInput = frames;
+    nextInput = GetTickCount64() + 350;
+  };
   const ULONGLONG deadline = GetTickCount64() + 60'000;
   while (!exited && GetTickCount64() < deadline)
   {
+    // Pace input after continuing the debug event. Optimized builds can otherwise coalesce
+    // several posted navigation keys before the preceding screen has finished changing.
+    advanceInput();
     DEBUG_EVENT event = {};
-    if (!WaitForDebugEventEx(&event, 1'000))
+    if (!WaitForDebugEventEx(&event, 100))
     {
       continue;
     }
@@ -105,6 +135,11 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
     if (event.dwDebugEventCode == OUTPUT_DEBUG_STRING_EVENT)
     {
       const std::wstring text = DebugText(reader.get(), event.u.DebugString);
+      lastDebug.clear();
+      for (const wchar_t character : text.substr(0, 240))
+      {
+        lastDebug.push_back(character >= 32 && character <= 126 ? static_cast<char>(character) : ' ');
+      }
       if (text.starts_with(L"Vector:Zero frame:") && text.find(L" glyphs") != std::wstring::npos)
       {
         std::fwprintf(stdout, L"%ls", text.c_str());
@@ -116,19 +151,6 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
         }
         ++frames;
         glyphCounts.insert(glyphs);
-        WindowSearch search{process.dwProcessId, nullptr};
-        EnumWindows(FindApplicationWindow, reinterpret_cast<LPARAM>(&search));
-        if (search.window != nullptr && sent < KEYS.size())
-        {
-          Check(PostMessageW(search.window, WM_KEYDOWN, KEYS[sent], 1), "Send navigation key");
-          Check(PostMessageW(search.window, WM_KEYUP, KEYS[sent], static_cast<LPARAM>(0xC0000001u)), "Release navigation key");
-          ++sent;
-        }
-        else if (search.window != nullptr && !closed)
-        {
-          Check(PostMessageW(search.window, WM_CLOSE, 0, 0), "Close actual application");
-          closed = true;
-        }
       }
     }
     else if (event.dwDebugEventCode == CREATE_PROCESS_DEBUG_EVENT)
@@ -169,7 +191,9 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
   if (!exited)
   {
     TerminateProcess(reader.get(), 1);
-    throw std::runtime_error("Actual application startup/input smoke timed out");
+    throw std::runtime_error("Actual application smoke timed out: frames=" + std::to_string(frames) + ", keys=" + std::to_string(sent) +
+                             ", glyph states=" + std::to_string(glyphCounts.size()) + ", window=" + std::to_string(windowSeen) +
+                             ", close requested=" + std::to_string(closed) + ", last debug=" + lastDebug);
   }
   if (exitCode != 0 || !closed || sent != KEYS.size() || frames <= KEYS.size() || glyphCounts.size() < 2)
   {

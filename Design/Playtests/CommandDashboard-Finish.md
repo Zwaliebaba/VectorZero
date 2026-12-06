@@ -10,6 +10,7 @@ Acceptance follows the approved CommandDashboard concepts and the owner's native
 - [x] Regions: compact summaries; complete reports, places, forces, stores and ages remain in details.
 - [x] Standing orders: category navigation, retained drafts, explicit send/undo and one order per changed setting. Selecting and changing categories sends nothing.
 - [x] Automated native evidence: real DirectWrite and embedded Direct3D shaders rendered through WARP, with revision/adapter/viewport/scale metadata. PNG colors are checked against GPU readback after explicit WIC format conversion.
+- [x] Actual Windows x64 application: Debug and Release startup, rendered frames, navigation/zoom/developer input and clean shutdown through the real window on D3D12 WARP.
 - [ ] Device evidence: native ARM64 GPU, touch/pen where present, Windows scaling and performance on the owner's device.
 
 ## Validation
@@ -17,6 +18,8 @@ Acceptance follows the approved CommandDashboard concepts and the owner's native
 The application implementation at `14279a5` passed Debug and Release builds on x64 and ARM64, and the complete native Windows x64 test suites in both configurations. All 221 selected portable regression tests passed as an additional check. Project registration, formatting and native clang-tidy gates passed. The native export correction and final edge-label placement are covered by the PR gates. The existing no-label-over-mark regression now includes offscreen labels as well.
 
 The x64 CI smoke launches the actual `VectorZero.exe --dev --software` with an isolated saved run. It observes rendered frames with nonzero glyphs, drives its real window through Regions/Coming/Map, zoom and developer-navigation keys, and checks exit 0. `application-smoke.json` is published with the native evidence. The software adapter is explicit and requires developer mode; normal launches retain hardware selection.
+
+The actual Debug application passed in [run 47650187233](https://github.com/Zwaliebaba/VectorZero/actions/runs/47650187233): 8 rendered frames, 7 distinct glyph counts, all 7 navigation inputs and exit 0. The final Release application and smoke harness at `f897799` passed [run 47668332177](https://github.com/Zwaliebaba/VectorZero/actions/runs/47668332177), including all native x64 test suites and dashboard captures; both platform builds, formatting, project checks and clang-tidy also passed. The harness paces inputs after continuing each debug event and requires a newly rendered frame before the next input.
 
 Native captures use Segoe UI through DirectWrite and the shipping embedded shaders on D3D12 WARP. Review includes the reported 1916 × 1080 desktop at 150% scaling, tablet and phone sizes, local/system/activity framings, standing orders and command/ship inspectors. WARP results do not establish device performance or physical input behavior.
 
@@ -26,7 +29,7 @@ Native review images and their revision metadata: [PR 39 evidence branch](https:
 
 ## Owner's ARM64 check
 
-Download the `VectorZero-Release-ARM64` artifact from [the verified Release run](https://github.com/Zwaliebaba/VectorZero/actions/runs/47646061885). Extract it and, from Command Prompt in that folder, use a separate review run:
+Download the `VectorZero-Release-ARM64` artifact from [the verified Release run](https://github.com/Zwaliebaba/VectorZero/actions/runs/47668332177). Extract it and, from Command Prompt in that folder, use a separate review run:
 
 ```bat
 VectorZero.exe --run "%TEMP%\VectorZero-dashboard-review" --dev
