@@ -506,9 +506,9 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 - **Hold's largest wins now are larger, and were not traced.** They are at Farpoint on 20261921, its second assault (96.7 materials over the next best); at Vesper Works on 20261353 and 20261850, both second assaults (62.1 and 61.4); and at Vesper Works on 20261355 (46.8). Hold wins by more than a material in 35 assaults, against 43 before: fewer wins, some by more.
 
 **What comes next, as the owner decided on 5 December 2026:**
-- **The next catalogue change is D63: the buy-off price follows the loot.** The first price becomes a share of what the raider could sack at that target, so buying off pays part to save the rest, and D61's doubling for each earlier payment to the same base applies on top. The share is set on a rerun of these thousand fortnights. The rising price alone could not do it: a habit meets a second raid from its base in only a fifth of assaults.
-- **The Briefing's comparison must show the price as it is at that moment.** `CommonLogic/AnswerComparison.cpp` shows the catalogue's first price, 20, even where the base has been paid before and the next payment costs 40. That is fixed with D63's implementation.
-- **Hold's largest wins are traced in the same round:** Farpoint on 20261921, and Vesper Works on 20261353 and 20261850.
+- **The next catalogue change is D63: the buy-off price follows the loot.** The first price becomes a share of what the raider could sack at that target, so buying off pays part to save the rest, and D61's doubling for each earlier payment to the same base applies on top. The share is set on a rerun of these thousand fortnights. The rising price alone could not do it: a habit meets a second raid from its base in only a fifth of assaults. Implemented on 6 December 2026, with D75 and D76, and rerun in *The rerun with the buy-off paid from the loot*, below.
+- **The Briefing's comparison must show the price as it is at that moment.** `CommonLogic/AnswerComparison.cpp` shows the catalogue's first price, 20, even where the base has been paid before and the next payment costs 40. That was fixed with D63's implementation.
+- **Hold's largest wins are traced in the same round:** Farpoint on 20261921, and Vesper Works on 20261353 and 20261850. They are traced below.
 
 **Where each response is best alone**, in the rerun, by settlement, or by region for situations 4 and 5:
 - Stand to: Vesper Works 413, Halla 291, Pale Harbor 154, Vesper Cut 87, Brask 74, Tuve 27, Farpoint 8.
@@ -524,6 +524,68 @@ The 43 assaults after where it wins by more than a material are at Vesper Works 
 - Supply, all at Home: Ration 186, Emergency run 190, Buy 269.
 
 **How it was run.** The same driver and script, on a1e4b8c, with GCC 13 at -O2 on four processes: 631 s for the two policy arms and 6,540 s for the counterfactual arm, about 26 s a fortnight a process. The rerun's summary, and its comparison with the run before, are kept beside this file in `Rules1-Checks/`; the rows are not.
+
+### The rerun with the buy-off paid from the loot
+
+**What changed.** The owner's decisions of 5 and 6 December 2026 on Buy them off, implemented on 6 December (`GameDesign.md` D63, D75 and D76; ADR-011), on the same thousand seeds, and nothing else:
+- **The first price is half the loot, and never under 20 materials** (D63, D75). The loot is what a sack of that settlement would take, half of each store above its reserve, with propellant valued at the trader's 4 materials a unit. The share is `BUY_OFF_LOOT_SHARE_PERCENT` = 50, the midpoint of the range, chosen before this rerun and not fitted to it. D61's doubling for each earlier payment to the same base applies on top.
+- **It is paid in kind** (D76). The raiders take the price from the stores they would have looted, materials first and then propellant, and neither below its reserve. Where the stores above their reserves hold less than the price, the least price or a doubled one, they take all of it and go. That is the reading of the floor ADR-011 records, and it is with the owner to confirm.
+- **It is offered wherever there is loot to take**, or wherever the stores above their reserves cover the least price.
+- **The Briefing's comparison shows the price of the moment**, the one the governor would pay if told to now.
+
+**The occurrences.** The same 47,521. The change reaches only Buy them off's branch, so every figure for the other four situations, and every policy arm, reads exactly as in the rerun before. Buy them off is on offer in all 5,113 answered assaults, where it was in 98.7% before, and decisive assaults rise from 5,057 to 5,073.
+
+**Check 1 under G1's rule**, best of decisive assaults, the rerun before against this one:
+
+| Response | Best, before | after | Of 5,073, after | G1, after | Best alone, before | after |
+|---|---|---|---|---|---|---|
+| *Hold* | 10.5% | **10.1%** | 513 | in, by 6 assaults | 0.7% | 0.7% |
+| Evacuate and scuttle | 17.0% | **14.0%** | 712 | in | 7.1% | 4.3% |
+| Buy them off | **82.5%** | **85.6%** | 4,345 | **over** | 82.2% | 85.3% |
+
+- **G1 still fails on Buy them off, and by more than before.** It is best in 85.6% of decisive assaults, against 82.5%, and best alone in 85.3%.
+- **Evacuate and scuttle stays inside the band, but it is the response that paid for the change.** It is best in 14.0% of decisive assaults, 3.0 points fewer than before and 4.0 above G1's floor of 10%, and best alone in 4.3%, against 7.1%.
+- **Hold stays inside the band by six assaults.** It is best in 513 of 5,073; with 507 it would be under 10%. It lost 0.4 points.
+- Shadow is unchanged at 71.8%, over, as the owner accepted on 5 December 2026. No other situation moved.
+
+**Where Hold, the scuttle and Buy them off are best**, of decisive assaults, by settlement:
+
+| Settlement | Region | Decisive, after | Hold, before | after | Scuttle, before | after | Buy them off, before | after |
+|---|---|---|---|---|---|---|---|---|
+| Halla | Home | 501 | 7 | 22 | 43 | 101 | 458 | 397 |
+| Brask | Home | 643 | 112 | 139 | 114 | 143 | 521 | 495 |
+| Tuve | Home | 540 | 108 | 159 | 112 | 154 | 431 | 377 |
+| Vesper Works | Vesper | 1,180 | 48 | 15 | 206 | 60 | 970 | 1,117 |
+| Vesper Cut | Vesper | 1,193 | 188 | 109 | 227 | 147 | 956 | 1,049 |
+| Pale Harbor | The Pale | 438 | 7 | 1 | 70 | 27 | 363 | 411 |
+| Farpoint | The Pale | 578 | 61 | 68 | 90 | 80 | 472 | 499 |
+
+At Home's three settlements, Buy them off is best less often and the scuttle and Hold more often. At Vesper's and the Pale's it is the other way, and at Vesper Works the scuttle falls from 206 to 60. This was not traced.
+
+**Buy them off as a habit.** Of 5,113 assaults whose Buy them off branch was measured:
+- 2,468 paid once, 1,551 twice, 836 three times, 210 four times, 45 five times and 3 six times. So **2,645 branches, 51.7%, paid a second time or more**, against 18.8% before, and 1,094 a third time or more.
+- **The first price** has a median of 42 materials, 20 at the 10th percentile and 77 at the 90th. 580 first payments were at the least price, 20 materials to 20.3, the tenths over it being propellant rounded up. 265, 5.2%, were under it, where the stores above their reserves held less than 20.
+- Over all 9,161 payments, the median was **55** materials and the 90th percentile **130**; the most was 380. Over the 4,048 second and later payments, the median was **88** and the 90th percentile **172**.
+- **Why a habit pays again more often.** Before, every payment came out of the region's materials above their reserve, and a second payment of 40 or a third of 80 was often more than was there: Buy them off was not on offer, and the habit's branch held. Paid in kind, from propellant as well, and capped at what lies above the reserves, a payment is on offer while anything lies above them. So the habit now pays the later raids it used to have to hold against.
+- **Where Buy them off is best alone, it leads the next best by a median of 97 materials**, as before; 20 at the 10th percentile, against 17, and 192 at the 90th, against 227. Of decisive assaults, it is best in 81.4% of those whose habit paid again (2,147 of 2,639) and in 90.3% of those that paid once (2,198 of 2,434).
+- **So the price did not bring it down.** A first price of about twice the old one costs less than its lead, and the habit now also escapes the second and third sieges it used to sit out.
+
+**Supply alarms** are as in the rerun before, figure for figure.
+
+**Hold's three largest wins, traced.** Each assault was traced branch by branch, each response measured once, on the code of the rerun before and again on this one. The rerun measures Buy them off as a habit, which a trace of one answer does not; where the two differ, it is said.
+- **Farpoint, 20261921, its second assault.** A raider of 11 besieges Farpoint at 143.2 h; the outpost's clock runs out at 167.2 h. A second raider of 4, sent by the plan a day later, docks at 166.7 h. Under Hold the siege is still running: the second raider joins it, and both leave with the one sack at 167.2 h. The garrison of 2 is kept. Under the scuttle, carried out at 161.2 h, six hours before the clock runs out, and under Buy them off, paid at 144.2 h, the second raider finds no siege. It meets the garrison of 2, takes it, starts a siege of its own and sacks Farpoint a day later, stopping its output until 358.7 h where Hold's sack stopped it until 335.2 h. The 2 points lost there change who is left for a later fight, and a later fight elsewhere costs 6 points in every branch and one more in the scuttle and Buy them off branches. Before: Hold 762.9 materials held, Buy them off 666.2, the scuttle 654.2.
+- **Vesper Works, 20261353, its second assault.** A raider of 11 besieges the Works at 254.1 h; the works' clock of three days runs out at 326.1 h. A raider of 9 docks at 322.6 h, inside Hold's siege and after the scuttle at 320.1 h. Under Hold it joins the siege and leaves with its sack. Under the scuttle and Buy them off it starts a siege of its own, which holds the port when the convoy to Halla is due to sail at 360 h. The convoy's 30 propellant are taken at the dock, and the Works are sacked again. Under Hold the convoy sails, and is in flight at the read, its cargo counted as held. Before, Hold led Buy them off by 62.1 materials; 30 propellant aboard is 90 of them, and the first sack, which Buy them off avoided, gives some of it back.
+- **Vesper Works, 20261850, its second assault.** The same shape: a raider of 9 besieges the Works at 106.2 h, its clock runs out at 178.2 h, and a raider of 7 docks at 175.6 h, inside Hold's siege and after the scuttle at 172.2 h. Under the scuttle and Buy them off the second siege holds the port when the convoy to Halla is due out at 192 h, and takes its 30 propellant. Before, Hold led Buy them off by 61.4 materials.
+- **On this code, measured once, nothing changes but the price.** Buy them off pays 35 materials' worth in kind at Farpoint and is left with 668.2, and Hold still leads it by 56.9 and 61.6 materials at Vesper Works.
+- **Measured as the habit, Buy them off now wins all three.** Before, the habit paid only the first raider: the second payment was not on offer, and its branch held against the second siege as the trace does. Now it pays the second raider too, so there is no second siege, no garrison lost and no convoy taken at the dock. At Farpoint it pays 35.1 and then 56.0 materials' worth and holds 781.3, 18.4 over Hold. At Vesper Works on 20261353 it pays 23.2 and 44.0 and leads Hold by 52.3; on 20261850 it pays 23.2, 46.0 and 48.8 and leads Hold by 38.3.
+
+**What decides them: partly the rules, mostly the measurement.**
+- **The rule is working as written.** A raider that docks at a settlement already under siege joins it: the siege's clock does not start again (`World::UpdateSiege`), and every attacker leaves with the sack (`World::Sack`). So a siege that is still running absorbs a second raid, and the response that ends it early, a scuttle six hours before the clock or a buy-off at once, leaves the settlement open to a fresh siege. That is a real property of the rules, and it is worth the owner's look: the second raider takes nothing of its own, and only Hold keeps the siege running long enough to absorb it.
+- **The size of the win comes from the plan.** The generator draws a fortnight's raids in advance and sends them whatever happens, so two raids can reach the same settlement a few hours apart. In all three the second raider docks in the hours between the scuttle and the end of Hold's clock: 26 minutes before it at Farpoint, 3.5 and 2.6 hours before it at Vesper Works. A raider base that saw its first raid succeed or be paid would not send a second to arrive in that window, and a player would see it coming. So these wins measure a coincidence of the plan's timing as much as the rules.
+- **The read adds to the two at Vesper Works.** The convoy that Hold lets sail is in flight at the read and lands after it, at Halla, so it counts as held without the risk of its arrival. That is the owner's rule for cargo in flight, and it is applied the same way to every response; here it decides which side of the read most of the margin falls.
+- **On this rerun the measurement decides them the other way.** Paying the second raider is what the habit does with a plan that sends one whatever happened to the first. Hold's largest wins now are at Vesper Works on 20261749, its second assault (44.5 materials over the next best), where the habit paid three times, 41.2, 72.0 and 160.0 materials' worth; and at Tuve on 20261548 and 20262154 (32.0 and 26.6). Hold wins by more than a material in 33 assaults, against 35. These were not traced.
+
+**How it was run.** The same driver and script, on 563ea2e, with GCC 13 at -O2 on four processes: 743 s for the two policy arms and 7,714 s for the counterfactual arm, about 31 s a fortnight a process. The traces are of the same fortnights on the code of the rerun before, whose figures they reproduce, and on 563ea2e, by a probe that applies each response once and follows the fortnight to the read. The rerun's summary, and its comparison with the rerun before, are kept beside this file in `Rules1-Checks/`, as `BuyOffRerun-Summary.md` and `BuyOffRerun-Compare.md`; the rows are not.
 
 ## Delay scales
 
@@ -641,3 +703,23 @@ The same three arms, on the rerun's fortnights, with the answer book taken from 
 - **One seat, at Vesper.** The court ship docks at Vesper Works on the first Tuesday and stays. A seat at Halla would see Vesper as Home is seen here.
 
 **How it was run.** The same driver, without counterfactuals. Before: 748 s for both arms on four processes. After: 975 s for the arms at 9258dc0, and 1,982 s for all three arms at b03a38b, run alongside the counterfactual arm.
+
+### The rerun at the Pale, with the buy-off paid from the loot
+
+The same three arms, on 563ea2e, with the answer book taken from the counterfactuals of *The rerun with the buy-off paid from the loot*. Decisions at the Pale that differ, for both rulers, with assaults and without:
+
+| Ruler | Arms | Decisions | Differ | **Share** | Without assaults: decisions | differ | **share** | Before: share | without assaults |
+|---|---|---|---|---|---|---|---|---|---|
+| The desk's | 100 and 0 | 4,667 | 93 | **2.0%** | 3,651 | 93 | **2.5%** | 2.0% | 2.5% |
+| | 100 and 500 | 4,687 | 586 | **12.5%** | 3,671 | 585 | **15.9%** | 12.5% | 15.9% |
+| | 500 and 0 | 4,724 | 612 | **13.0%** | 3,708 | 611 | **16.5%** | 13.0% | 16.5% |
+| Reach | 100 and 0 | 4,670 | 1,017 | **21.8%** | 3,654 | 70 | **1.9%** | 21.5% | 1.9% |
+| | 100 and 500 | 4,740 | 519 | **10.9%** | 3,724 | 518 | **13.9%** | 10.9% | 13.9% |
+| | 500 and 0 | 4,727 | 1,467 | **31.0%** | 3,711 | 520 | **14.0%** | 30.7% | 14.0% |
+
+- **The policy arms did not move.** Doctrine answers an assault by holding, and the price changed only Buy them off, so every arm's run is the one before, row for row. What moved is the book, at the assaults where Buy them off took the best answer from Hold or the scuttle.
+- **For the desk's ruler, nothing differs from the rerun before.** The desk offers no assault, so the book's change never reaches it.
+- **For the reach ruler, 15 more assaults differ** between scale 100 and 0, and between 500 and 0: 947 of the 1,016 assaults at the Pale between 100 and 0, against 932. Without assaults, nothing moved. By situation, between scale 100 and 0, 41 inbound contacts and 29 threats differ, as before.
+- **The reading is unchanged.** For the desk's ruler the delay is decoration at the Pale between 100 and 0, with assaults or without, and 12.5% to 16.5% of decisions differ against scale 500. For the reach ruler it is not decoration between 100 and 0 (21.8%) only because of the assaults, which an order from Vesper meets inside their hour only with the delay off. Without them, 1.9% differ. Layout or thrust stays open (`GameDesign.md` open item 18).
+
+**How it was run.** The policy arms of the rerun, 743 s on four processes; the reach and the desk read off them, as in *The rerun at the Pale*.
