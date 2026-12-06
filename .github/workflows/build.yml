@@ -345,7 +345,17 @@ jobs:
 
       - name: Run clang-tidy
         shell: pwsh
-        run: python Build\RunClangTidy.py
+        run: |
+          $tidyOutput = & python Build\RunClangTidy.py 2>&1
+          $tidyExitCode = $LASTEXITCODE
+          $tidyOutput | ForEach-Object { Write-Output $_ }
+          if ($tidyExitCode -ne 0) {
+            $tidyOutput | Select-String '(warning|error):' | ForEach-Object {
+              $line = $_.Line.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error::$line"
+            }
+            exit $tidyExitCode
+          }
 
   format:
     name: clang-format
