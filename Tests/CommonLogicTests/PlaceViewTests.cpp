@@ -71,6 +71,7 @@ template <typename T> [[nodiscard]] bool SurvivesASave(T& _value)
   situation.byOrder = true;
   situation.ended = SimTime::Start() + SimDuration::Hours(9);
   situation.convoy = CommonLogic::ConvoyPassage{CommonLogic::BodyId{4}, CommonLogic::BodyId{1}, SimTime::Start() + SimDuration::Hours(1)};
+  situation.buyOffPriceTenths = 1'040;
   return situation;
 }
 
@@ -177,6 +178,11 @@ public:
     CommonLogic::Situation situation = FullSituation();
     Assert::IsTrue(SurvivesASave(situation));
 
+    // A buy-off price under nothing is damage (universe format 11).
+    situation.buyOffPriceTenths = -10;
+    Assert::IsFalse(SurvivesASave(situation));
+    situation.buyOffPriceTenths = 1'040;
+
     CommonLogic::Order order;
     order.id = 9;
     order.kind = CommonLogic::OrderKind::Answer;
@@ -237,7 +243,7 @@ public:
     order.operation.odds = CommonLogic::AcceptedOdds::Any;
 
     CommonLogic::PlaceView view;
-    view.Record(order, CommonLogic::OrderMoments{at(10), at(20), at(10), at(20), false},
+    view.Record(order, CommonLogic::OrderMoments{at(10), at(20), at(10), at(20), false, std::nullopt},
                 {{OperationMoment::Leaves, at(10), at(20), std::nullopt, false},
                  {OperationMoment::TurnsRound, at(70), at(80), std::nullopt, false},
                  {OperationMoment::Arrives, at(130), at(140), std::nullopt, false},

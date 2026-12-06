@@ -24,7 +24,7 @@ constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 // The universe format (ADR-006): the version of the universe's own save, counted apart from the
 // run-file frame around it. A loader refuses any other; there is no migration in the MVP, and a
 // new format starts a new run.
-constexpr std::uint32_t UNIVERSE_FORMAT = 10;
+constexpr std::uint32_t UNIVERSE_FORMAT = 11;
 
 // The smallest a pool can be on disk: amount, rate, since, resource, reserve, base rate, the two
 // flags and the two presence bytes of its predicted events.
@@ -35,7 +35,7 @@ constexpr std::size_t POOL_BYTES = 8 + 8 + 8 + 1 + 8 + 8 + 1 + 1 + 1 + 1;
 // two bodies and an empire, two pools, its loads, its thrust, three times, its state, three flags, a
 // presence byte and its hold. A route: a convoy, its next time and its interval. A trader's port: its
 // body.
-constexpr std::size_t GOVERNOR_BYTES = 2 + 8 + 4 + 1 + 8 + 1 + 8 + 8;
+constexpr std::size_t GOVERNOR_BYTES = 2 + 8 + 4 + 8 + 1 + 8 + 1 + 8 + 8;
 constexpr std::size_t CONVOY_BYTES = 1 + 2 + 2 + 4 + 4 + 8 + 8 + 4 + 3 * 8 + 1 + 3 + 1 + 1;
 constexpr std::size_t ROUTE_BYTES = CONVOY_BYTES + 8 + 8;
 constexpr std::size_t PORT_BYTES = 2;
@@ -1041,19 +1041,34 @@ void Universe::FireSiegeFalls(SettlementId _settlement, CommonLogic::SimTime _si
   UpdateRates(_settlement);
 }
 
+std::int64_t Universe::SackTakesTenths(std::uint32_t _pool) const
+{
+  const PoolState& state = m_pools.at(_pool);
+  return std::max<std::int64_t>(0, state.pool.AmountTenthsAt(m_now) - state.reserveTenths) / 2;
+}
+
+Plunder Universe::SackLootOf(CommonLogic::PlaceId _region) const
+{
+  Plunder loot;
+  for (const std::uint32_t pool : m_world.PoolsOf(_region))
+  {
+    (m_pools.at(pool).resource == CommonLogic::Resource::Materials ? loot.materialsTenths : loot.propellantTenths) += SackTakesTenths(pool);
+  }
+  return loot;
+}
+
 Plunder Universe::TakeHalfAboveReserve(CommonLogic::PlaceId _region)
 {
   Plunder plunder;
   for (const std::uint32_t pool : m_world.PoolsOf(_region))
   {
-    PoolState& state = m_pools[pool];
-    const std::int64_t taken = std::max<std::int64_t>(0, state.pool.AmountTenthsAt(m_now) - state.reserveTenths) / 2;
+    const std::int64_t taken = SackTakesTenths(pool);
     if (taken == 0)
     {
       continue;
     }
     Deliver(pool, -taken);
-    (state.resource == CommonLogic::Resource::Materials ? plunder.materialsTenths : plunder.propellantTenths) += taken;
+    (m_pools[pool].resource == CommonLogic::Resource::Materials ? plunder.materialsTenths : plunder.propellantTenths) += taken;
   }
   return plunder;
 }

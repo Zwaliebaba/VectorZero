@@ -43,7 +43,8 @@ public:
   [[nodiscard]] bool Create(HINSTANCE _instance, const Desc& _desc, int _showCommand) noexcept;
 
   /// Waits for at least one message, then dispatches every message that is waiting. Returns false
-  /// once the window has been closed and the message loop should end.
+  /// once the window has been closed and the message loop should end. A closed window is still
+  /// there until the Window is destroyed, so that a swap chain on it can be released first.
   [[nodiscard]] bool WaitAndDispatch() noexcept;
 
   /// True, once, after something asked for the window to be drawn again.

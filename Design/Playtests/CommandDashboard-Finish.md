@@ -10,6 +10,7 @@ Acceptance follows the approved CommandDashboard concepts and the owner's native
 - [x] Regions: compact summaries; complete reports, places, forces, stores and ages remain in details.
 - [x] Standing orders: category navigation, retained drafts, explicit send/undo and one order per changed setting. Selecting and changing categories sends nothing.
 - [x] Automated native evidence: real DirectWrite and embedded Direct3D shaders rendered through WARP, with revision/adapter/viewport/scale metadata. PNG colors are checked against GPU readback after explicit WIC format conversion.
+- [x] Actual Windows x64 application: Debug and Release startup, rendered frames, navigation/zoom/developer input and clean shutdown through the real window on D3D12 WARP.
 - [ ] Device evidence: native ARM64 GPU, touch/pen where present, Windows scaling and performance on the owner's device.
 
 ## Validation
@@ -18,15 +19,19 @@ The application implementation at `14279a5` passed Debug and Release builds on x
 
 The x64 CI smoke launches the actual `VectorZero.exe --dev --software` with an isolated saved run. It observes rendered frames with nonzero glyphs, drives its real window through Regions/Coming/Map, zoom and developer-navigation keys, and checks exit 0. `application-smoke.json` is published with the native evidence. The software adapter is explicit and requires developer mode; normal launches retain hardware selection.
 
+The actual Debug application passed in [run 47650187233](https://github.com/Zwaliebaba/VectorZero/actions/runs/47650187233): 8 rendered frames, 7 distinct glyph counts, all 7 navigation inputs and exit 0. The final Release application and smoke harness at `f897799` passed [run 47668332177](https://github.com/Zwaliebaba/VectorZero/actions/runs/47668332177), including all native x64 test suites and dashboard captures; both platform builds, formatting, project checks and clang-tidy also passed. The harness paces inputs after continuing each debug event and requires a newly rendered frame before the next input.
+
 Native captures use Segoe UI through DirectWrite and the shipping embedded shaders on D3D12 WARP. Review includes the reported 1916 × 1080 desktop at 150% scaling, tablet and phone sizes, local/system/activity framings, standing orders and command/ship inspectors. WARP results do not establish device performance or physical input behavior.
 
 The first export review caught WIC substituting BGRA for the requested RGBA pixel format. The exporter now converts to the accepted format and verifies decoded PNG samples against the GPU's RGBA readback. The capture background also matches the application's navy clear color.
 
 Native review images and their revision metadata: [PR 39 evidence branch](https://github.com/Zwaliebaba/VectorZero/tree/evidence/dashboard-pr-39). Build/test history: [PR 39](https://github.com/Zwaliebaba/VectorZero/pull/39).
 
+The owner's subsequent planet-size and text-overlap review is covered by [PR 43](https://github.com/Zwaliebaba/VectorZero/pull/43). Displayed planets are 25% smaller, and text placement reserves their full atmospheric extent plus 1 mm. This includes signal-count badges, which use separate pick targets and leaders when displaced. Regressions compare every drawn text rectangle with actual planetary and atmospheric shapes across local/system/activity framings. The PR records its final native Debug/Release runs and current application artifacts.
+
 ## Owner's ARM64 check
 
-Download the `VectorZero-Release-ARM64` artifact from [the verified Release run](https://github.com/Zwaliebaba/VectorZero/actions/runs/47646061885). Extract it and, from Command Prompt in that folder, use a separate review run:
+Download the `VectorZero-Release-ARM64` artifact from the latest successful Release run linked in [PR 43's validation record](https://github.com/Zwaliebaba/VectorZero/pull/43), which includes the planet-size and label fixes. Extract it and, from Command Prompt in that folder, use a separate review run:
 
 ```bat
 VectorZero.exe --run "%TEMP%\VectorZero-dashboard-review" --dev

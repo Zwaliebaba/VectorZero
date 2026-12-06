@@ -76,6 +76,15 @@ void Situation::Serialize(NeuronCore::SaveArchive& _archive)
                       _archive.Value(_passage.to.index);
                       _passage.departure.Serialize(_archive);
                     });
+  SerializeOptional(_archive, buyOffPriceTenths,
+                    [&](std::int64_t& _priceTenths)
+                    {
+                      _archive.Value(_priceTenths);
+                      if (_priceTenths < 0)
+                      {
+                        _archive.Fail();
+                      }
+                    });
 }
 
 } // namespace CommonLogic

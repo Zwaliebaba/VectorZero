@@ -17,6 +17,8 @@ namespace CommonLogic
 namespace
 {
 
+constexpr std::int64_t MATERIAL_TENTHS = 10;
+
 /// The rows of an answer that fights: _points counted, dug in or not, against the contact's band
 /// at the region's limit.
 void Fights(AnswerComparison& _answer, const CompareInputs& _inputs, std::optional<std::int32_t> _points, bool _dugIn)
@@ -61,7 +63,11 @@ void Fights(AnswerComparison& _answer, const CompareInputs& _inputs, std::option
     Fights(answer, _inputs, _inputs.guardPoints, true);
     break;
   case Response::BuyThemOff:
-    answer.priceMaterials = BUY_OFF_FIRST_PRICE_MATERIALS;
+    // The price as it stands, not the least first price (D63, D75).
+    if (_inputs.buyOffPriceTenths.has_value())
+    {
+      answer.priceMaterials = (*_inputs.buyOffPriceTenths + MATERIAL_TENTHS - 1) / MATERIAL_TENTHS;
+    }
     break;
   case Response::RelieveWhenTheClockStarts:
     // The reserve arrives after the raiders and fights without being dug in.
@@ -124,6 +130,7 @@ CompareInputs CompareInputsFor(const PlaceView& _view, const Situation& _situati
   CompareInputs inputs;
   inputs.situation = _situation.about.kind;
   inputs.limit = _limit;
+  inputs.buyOffPriceTenths = _situation.buyOffPriceTenths;
   inputs.reservePoints = DockedPoints(_view, _governor);
   if (IsAboutSettlement(_situation.about.kind))
   {
