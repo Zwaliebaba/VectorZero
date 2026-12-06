@@ -1390,6 +1390,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
   }
   // Reserve every signal's target before placing any count, including later clusters.
+  signalVisuals.reserve(clusters.size() * 2);
+  signalLabels.reserve(clusters.size());
   for (const auto& cluster : clusters)
   {
     signalVisuals.push_back(Rect{cluster.at.x, cluster.at.y, cluster.at.x, cluster.at.y}.Inflated(target * 0.5f));
