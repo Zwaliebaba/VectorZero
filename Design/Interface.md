@@ -603,6 +603,8 @@ The MVP starts in month 3 and states two aims on the desk from the first visit (
 
 ## 11. The drill
 
+**To be replaced by the tutorial** (`GameDesign.md` D66, `Tutorial.md`). This section stays in force until the tutorial lands.
+
 ### 11.1 What it is
 
 The owner's decisions of 5 December 2026: a guided drill, called **the drill**, now, on the real screens, framed in the fiction as a drill and clearly not the real game. It plays the existing one-raid scenario: a developer's new run without a seed, the first raid of `HOSTED_RUN_SEED`'s fortnight (ADR-016, answer 3), which sends raiders at Home while the ruler is aboard the court ship, 17 min of light away. The drill's run has that raid and no convoys (the owner's decision of 5 December 2026), so the raid leads the Briefing at the drill's start; the rule that Needs you is ordered by decide-by holds everywhere. Time pauses while each step is explained; between steps the drill jumps ahead, and says how long that wait is in the real game. D58 records why this is not the sped-up tutorial D23 set aside.
