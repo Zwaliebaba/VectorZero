@@ -17,6 +17,7 @@ namespace
 {
 
 constexpr std::wstring_view RUN_ARGUMENT = L"--run";
+constexpr std::wstring_view SOFTWARE_ARGUMENT = L"--software";
 constexpr std::wstring_view DEV_ARGUMENT = L"--dev";
 
 [[nodiscard]] LaunchParse Failure(std::wstring _error)
@@ -53,14 +54,23 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
       options.runFolder = _arguments[++index];
       runGiven = true;
     }
+    else if (argument == SOFTWARE_ARGUMENT)
+    {
+      options.software = true;
+    }
     else if (argument == DEV_ARGUMENT)
     {
       options.dev = true;
     }
     else
     {
-      return Failure(std::format(L"\"{}\" is not an option. The options are --run <folder> and --dev.", argument));
+      return Failure(std::format(L"\"{}\" is not an option. The options are --run <folder>, --dev and --software (with --dev).", argument));
     }
+  }
+
+  if (options.software && !options.dev)
+  {
+    return Failure(L"--software requires --dev.");
   }
 
   if (!runGiven)

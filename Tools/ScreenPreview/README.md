@@ -102,3 +102,12 @@ Every PNG is decoded and compared with GPU readback samples to check lossless co
 These captures verify the native text and shader pipelines. WARP is neither a performance measurement
 nor evidence that a Qualcomm GPU, touch or pen works. Follow `Design/Playtests/CommandDashboard-Finish.md`
 on the ARM64 device for that check. Native preview code never links into the shipped executable.
+
+
+The native CI step also saves an isolated `HostedRun` fixture and launches the **actual x64
+VectorZero.exe**, using the diagnostic `--dev --software` switch. `ApplicationSmoke.exe` observes the
+application's frame messages under the Windows debug API, requires nonzero glyphs and changing screens,
+sends Regions/Coming/Map, zoom and developer-navigation keys to its real HWND, and requires exit 0.
+`application-smoke.json` records that result. Normal launches continue to select a hardware adapter.
+This covers x64 startup, swap-chain presentation, the message loop and keyboard integration; WARP still
+does not substitute for a physical GPU or touch/pen check.

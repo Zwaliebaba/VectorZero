@@ -129,7 +129,8 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     return EXIT_STARTUP_FAILED;
   }
 
-  if (!m_device.Create() || !m_swapChain.Create(m_device, m_window.Handle(), m_window.ClientWidthPixels(), m_window.ClientHeightPixels()) ||
+  if (!m_device.Create(m_options.software) ||
+      !m_swapChain.Create(m_device, m_window.Handle(), m_window.ClientWidthPixels(), m_window.ClientHeightPixels()) ||
       !m_renderer.Create(m_device))
   {
     MessageBoxW(m_window.Handle(), L"No Direct3D 12 device could be created on this machine.", WINDOW_TITLE, MB_OK | MB_ICONERROR);

@@ -33,4 +33,12 @@ try {
     $result | Select-String '(error|warning)\s+[A-Z]+\d+' | ForEach-Object { Write-Output "::error::$($_.Line)" }
     throw 'Native preview compilation failed.'
   }
+  $smoke = & $compiler @flags @includes "/Fo$Output\" "/Fe$Output\ApplicationSmoke.exe" Tools\ScreenPreview\ApplicationSmoke.cpp user32.lib 2>&1
+  $code = $LASTEXITCODE
+  $smoke | ForEach-Object { Write-Output $_ }
+  if ($code -ne 0) {
+    $smoke | Select-String '(error|warning)\s+[A-Z]+\d+' | ForEach-Object { Write-Output "::error::$($_.Line)" }
+    throw 'Application smoke compilation failed.'
+  }
+
 } finally { Pop-Location }

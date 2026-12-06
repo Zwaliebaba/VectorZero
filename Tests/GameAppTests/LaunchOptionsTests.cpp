@@ -61,6 +61,16 @@ public:
     Assert::AreEqual(std::wstring(L"E:\\Run"), Held(parse.options).runFolder.wstring());
   }
 
+  TEST_METHOD(SoftwareRenderingIsExplicitAndRequiresDeveloperMode)
+  {
+    const std::vector<std::wstring> normal = {L"--dev", L"--run", L"review"};
+    Assert::IsFalse(Held(ParseLaunchOptions(normal, {}).options).software);
+    const std::vector<std::wstring> software = {L"--software", L"--run", L"review", L"--dev"};
+    Assert::IsTrue(Held(ParseLaunchOptions(software, {}).options).software);
+    const std::vector<std::wstring> refused = {L"--software", L"--run", L"review"};
+    Assert::IsFalse(ParseLaunchOptions(refused, {}).options.has_value());
+  }
+
   TEST_METHOD(WhatCannotBeReadIsRefused)
   {
     const std::vector<std::vector<std::wstring>> refused = {

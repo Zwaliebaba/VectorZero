@@ -1,6 +1,6 @@
 # Native dashboard completion — D65
 
-Acceptance follows the approved CommandDashboard concepts and the owner's native screenshot. All software redesign items are implemented. Physical ARM64 acceptance remains with the owner, who has offered a device.
+Acceptance follows the approved CommandDashboard concepts and the owner's native screenshot. All software redesign items are implemented. Physical ARM64 acceptance remains with the owner, who has offered a device and then deferred that test until x64 operation is established.
 
 - [x] Native text: visible identity/time; intact status words; captions within assigned rows; scaled DirectWrite regressions, including reuse across frames.
 - [x] Main map: readable local spherical worlds, ocean/cloud, rocky and icy surfaces, sunlight, atmosphere, subdued grid/stars and solar light.
@@ -15,6 +15,8 @@ Acceptance follows the approved CommandDashboard concepts and the owner's native
 ## Validation
 
 The application implementation at `14279a5` passed Debug and Release builds on x64 and ARM64, and the complete native Windows x64 test suites in both configurations. All 221 selected portable regression tests passed as an additional check. Project registration, formatting and native clang-tidy gates passed. The native export correction and final edge-label placement are covered by the PR gates. The existing no-label-over-mark regression now includes offscreen labels as well.
+
+The x64 CI smoke launches the actual `VectorZero.exe --dev --software` with an isolated saved run. It observes rendered frames with nonzero glyphs, drives its real window through Regions/Coming/Map, zoom and developer-navigation keys, and checks exit 0. `application-smoke.json` is published with the native evidence. The software adapter is explicit and requires developer mode; normal launches retain hardware selection.
 
 Native captures use Segoe UI through DirectWrite and the shipping embedded shaders on D3D12 WARP. Review includes the reported 1916 × 1080 desktop at 150% scaling, tablet and phone sizes, local/system/activity framings, standing orders and command/ship inspectors. WARP results do not establish device performance or physical input behavior.
 

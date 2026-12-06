@@ -5,6 +5,9 @@
 #include "Arden.h"
 #include "DrawList.h"
 #include "HostedRun.h"
+#include "DrillSession.h"
+#include "RunFile.h"
+#include "WallClock.h"
 #include "SeatFeed.h"
 #include "SeatScreens.h"
 #include "Ui.h"
@@ -21,6 +24,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <filesystem>
+#include <stdexcept>
 #include <functional>
 #include <exception>
 #include <string>
@@ -250,6 +255,19 @@ public:
     m_run.CatchUp(m_now);
     Frame();
     Frame();
+  }
+
+  void SaveFixture(const std::filesystem::path& _folder) const
+  {
+    std::filesystem::create_directories(_folder);
+    GameApp::RunMarks marks;
+    marks.counting = false;
+    marks.delayScaleHundredths = m_run.DelayScaleHundredths();
+    const GameApp::RunFile file{m_run.SaveBytes(), {GameApp::WallClock::WallNow(), m_now, 1}, marks};
+    if (!file.WriteTo(GameApp::RunFile::PathIn(_folder)) || !GameApp::WriteDrillState(_folder, GameApp::DrillState::Skipped))
+    {
+      throw std::runtime_error("Cannot write the isolated application smoke fixture");
+    }
   }
 
   void Dump(const std::string& _path) const
@@ -486,6 +504,10 @@ int Run(int _argc, char** _argv)
     else if (action == "frame")
     {
       driver.Frame();
+    }
+    else if (action.starts_with("fixture:"))
+    {
+      driver.SaveFixture(action.substr(8));
     }
     else if (action.starts_with("dump:"))
     {
