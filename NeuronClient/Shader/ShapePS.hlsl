@@ -64,7 +64,7 @@ float3 Planet(float3 _normal, float3 _light, float _material)
   const float height = Terrain(_normal * 3.8 + float3(1.7, 5.2, 8.3));
   const float detail = Noise(_normal * 32.0);
   const float daylight = saturate(dot(_normal, _light));
-  float3 surface;
+  float3 surface = float3(0.0, 0.0, 0.0);
   if (_material < 0.5)
   {
     const float land = smoothstep(0.47, 0.53, height);
@@ -113,13 +113,13 @@ float4 Sphere(ShapeVertex _vertex, float2 _pixel)
   const float toward = sqrt(saturate(1.0 - right * right - up * up)) * (fmod(kind, 2.0) < 0.5 ? 1.0 : -1.0);
   const float3 light = float3(right, up, toward);
   const float3 normal = float3(offset.x, -offset.y, sqrt(saturate(1.0 - across)));
+  const float lit = SPHERE_AMBIENT + (1.0 - SPHERE_AMBIENT) * saturate(dot(normal, light));
+  float3 shaded = float3(lit, lit, lit);
   if (kind >= 4.0)
   {
-    const float3 material = Planet(normal, light, floor((kind - 4.0) * 0.5));
-    return float4(_vertex.color.rgb * material, _vertex.color.a) * coverage;
+    shaded = Planet(normal, light, floor((kind - 4.0) * 0.5));
   }
-  const float lit = SPHERE_AMBIENT + (1.0 - SPHERE_AMBIENT) * saturate(dot(normal, light));
-  return float4(_vertex.color.rgb * lit, _vertex.color.a) * coverage;
+  return float4(_vertex.color.rgb * shaded, _vertex.color.a) * coverage;
 }
 
 float4 main(ShapeVertex _vertex) : SV_Target
