@@ -95,9 +95,23 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 
 **Why.** The owner played the drill and was still lost, both on what he was looking at and on what he was supposed to do. The drill never touches the aims, and never has the player set anything in motion.
 
-**Status.** The detailed design is in progress, to be written in `Tutorial.md`. Until the tutorial lands, the drill stays as it is (D58, 4.2).
+**Status.** The detailed design is in `Tutorial.md`, with the owner's answers to its questions (D69 to D74, below). Until the tutorial lands, the drill stays as it is (D58, 4.2).
 
 **Decided (D67). The adviser is the ruler's chamberlain, aboard the court ship.** A named aide who shares the ruler's delay, and so never knows more than the ruler does. The chamberlain speaks in the tutorial and stays on as the voice of later hints. The name and the voice come with the tutorial's design.
+
+The owner answered the tutorial design's questions on 6 December 2026, each as `Tutorial.md` recommended:
+
+**Decided (D69). The tutorial is an exercise aboard the court ship, on a holding of its own, with its names and its distance.** The chamberlain, Ines Calder, runs it with the ruler aboard the court ship, docked at the holding's home world. The holding is Larch (home), Skerry (the outpost, 2.0 light-minutes away, 35,975,095 km) and Gall (the raiders' base, 1.5 light-minutes beyond Skerry); Skerry's governor is Ana Sato. **Why.** It keeps the guide plainly apart from the game, as D58 had the drill, and invents no institution: it leans only on the court ship and its household. At 2 light-minutes an order's round trip is 4 minutes, short enough to watch and long enough to feel, and it is Vesper's distance in the run. The home world is not called Home, which is a region of Arden.
+
+**Decided (D70). One stretch of real time per chapter.** At most once a chapter, the first 20 seconds of a signal crossing the holding run at real speed, with the clock's seconds shown, and then "Skip ahead" is offered. Every other wait is a jump labelled with its length in the real game. **Why.** Without it the delay is only a number, and the tutorial is to make it felt.
+
+**Decided (D71). The staged failure is met only by choice.** It is "Meet them outside" against ships of which one runs dark and is not counted; the guard loses a point, or two on a die of 1. Only a player who chooses it meets it. Everyone else is offered a "What if" card that says what it would have cost. The chamberlain never steers the player into it. **Why.** A failure the adviser causes teaches distrust of the adviser, not the lesson.
+
+**Decided (D72). The real run's first step is pointing the Home array at Vesper.** It is the first step towards the first aim, finding the raiders' base, and the safe one: no operation the screens can send at Mon 07:00 advances either aim without risk. It needs plain orders in the order composer (`Tutorial.md` P-1, in scope for MvpPlan S4.20). Until they land, the first step is setting Vesper's standing order for unknown ships to "Scout them". The operation itself is taught on the tutorial's own world, where the player sends a scout to Gall.
+
+**Decided (D73). The tutorial's first chapter is required at the first launch.** A launch with no saved run begins chapter 1, and the rest can be skipped from its end (D66). "Leave the exercise" is always on the band, so nobody is trapped. **Why.** The first chapter sets the scene, which is the gap the drill left open.
+
+**Decided (D74). The tutorial's last chapter pauses the real run at its start.** Chapter 5 is played on the player's own run at Mon 07:00, with its clock paused while the chamberlain speaks, and the clock starts when the player takes the seat. This is not the sped-up tutorial D23 sets aside: nothing in the run moves faster; it only starts later (4.2, where D58 amends D23).
 
 ### 2.3 The empty visit
 
@@ -313,7 +327,7 @@ Points raised in the first review, and where they stand:
 
 **It amends D49** in four things. Each visit opens on one sentence that says what is happening and what, if anything, the player should do. What needs the player is listed before what is in motion: D49's list put what the player set in motion first while its own Why says the first question is "what needs me, and by when?". The two clocks are drawn once per decision, as a bar with a lane for each, and no longer written on every row. And the ledger is one tap away instead of the first thing an entry shows. Lists before the map, four states of a track, narrow first, and no number the rules do not compute all stand.
 
-**It amends D23,** which set aside "a sped-up tutorial". The drill is not that tutorial. D23 refused to speed up a newcomer's own game, with instant builds or free skips, because it teaches a pace the game then takes away and puts an artificial rule inside the game. The drill is not the player's game: it is a scenario of its own that nothing leaves, it says on every screen that it is a drill, it stops the clock only to explain, and each time it jumps ahead it says how long that wait is in the real game. It names the pace instead of hiding it. Inside the player's own run nothing is sped up, and D23 stands for it.
+**It amends D23,** which set aside "a sped-up tutorial". The drill is not that tutorial. D23 refused to speed up a newcomer's own game, with instant builds or free skips, because it teaches a pace the game then takes away and puts an artificial rule inside the game. The drill is not the player's game: it is a scenario of its own that nothing leaves, it says on every screen that it is a drill, it stops the clock only to explain, and each time it jumps ahead it says how long that wait is in the real game. It names the pace instead of hiding it. Inside the player's own run nothing is sped up, and D23 stands for it. The tutorial that replaces the drill (D66) holds to the same reading, and its last chapter pauses the player's own run at its start while the chamberlain speaks, starting the clock when the player takes the seat (D74): nothing in the run moves faster, it only starts later, and D23 stands for that too.
 
 **Why.** G1 asks that players can say why each outcome happened, and the first reader of the build could not say what was happening. The design asks a lot of a reader (old news, two clocks, answers made in advance); the screen has to carry that, and it carried none of it. The MVP starts in month 3, so without a drill nothing teaches the game before its first raid.
 
@@ -940,7 +954,7 @@ In the order the decisions depend on each other.
 | D20 | 2026-12-03 | AI empires are always labelled, and an AI home can be conquered for good. |
 | D21 | 2026-12-03 | One resource pool per region; real convoys between regions. |
 | D22 | 2026-12-03 | Speed costs propellant; 1 g is the most a warship can do. |
-| D23 | 2026-12-03 | Fast near, slow far: nothing is sped up for newcomers; distance sets the pace. Amended by D58: a drill, framed as one, beside the game. |
+| D23 | 2026-12-03 | Fast near, slow far: nothing is sped up for newcomers; distance sets the pace. Amended by D58: a drill, framed as one, beside the game. D74 confirms that the tutorial's pause of the run's start is not a speed-up. |
 | D24 | 2026-12-03 | The digest lists optional opportunities beside the situations that need a decision. |
 | D25 | 2026-12-03 | Winning is ages with honours in several categories, a permanent chronicle, and personal milestones. |
 | D26 | 2026-12-03 | Inactivity: dormant after 4 weeks, an AI empire after 6 months. |
@@ -986,6 +1000,12 @@ In the order the decisions depend on each other.
 | D66 | 2026-12-06 | A tutorial replaces the drill: one guided path of about 15 minutes in four or five chapters, each ending at a resume point, skippable after the first and replayable by chapter. It runs on a small world of its own (one home, one outpost a few light-minutes away, one governor, one raider), not Arden, on the real rules, with only the raider's plan scripted. It opens on the map, then the Briefing; it teaches the visit, old light and the two clocks, beliefs against the truth, standing orders and setting something in motion towards an aim; and it stages one failure. The detailed design is in progress, in `Tutorial.md`; the drill stays as it is until the tutorial lands. |
 | D67 | 2026-12-06 | The adviser is the ruler's chamberlain aboard the court ship: a named aide who shares the ruler's delay and so never knows more than the ruler, and who stays on as the voice of later hints. The name and the voice come with the tutorial's design. |
 | D68 | 2026-12-06 | The tutorial comes before G1's play half, so that G1 measures the game and not the onboarding. D63 and its rerun go ahead in parallel. G1's play, and with it S5.5 and the choice of layout or thrust (open question 18), move back by one stage of work. |
+| D69 | 2026-12-06 | The tutorial is an exercise the chamberlain, Ines Calder, runs with the ruler aboard the court ship, on a holding of its own: Larch (home, the court ship docked there), Skerry (the outpost, 2.0 light-minutes away; governor Ana Sato) and Gall (the raiders' base). |
+| D70 | 2026-12-06 | One stretch of real time per tutorial chapter: the first 20 seconds of a signal crossing at real speed, then "Skip ahead"; every other wait is a labelled jump. |
+| D71 | 2026-12-06 | The tutorial's staged failure is met only by choice: "Meet them outside" against a ship running dark costs the guard a point, or two on a die of 1. Others get a "What if" card; the chamberlain never steers. |
+| D72 | 2026-12-06 | The real run's first step is pointing the Home array at Vesper, which needs plain orders in the composer (in scope for S4.20); until then, Vesper's standing order for unknown ships set to "Scout them". |
+| D73 | 2026-12-06 | The tutorial's first chapter is required at the first launch, with "Leave the exercise" always on the band; the rest can be skipped from its end. |
+| D74 | 2026-12-06 | The tutorial's last chapter pauses the real run at Mon 07:00 while the chamberlain speaks and starts its clock when the player takes the seat. Not D23's speed-up: nothing moves faster, it only starts later. |
 
 ## 13. Glossary
 
