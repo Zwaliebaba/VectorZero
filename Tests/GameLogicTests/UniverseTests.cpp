@@ -240,7 +240,7 @@ public:
 
     // The version follows the four bytes of the magic number: here, the one before this build's.
     std::vector<std::byte> version = good;
-    version[4] = std::byte{1};
+    version[4] = std::byte{9};
     Assert::IsFalse(LoadBytes(version).has_value());
 
     std::vector<std::byte> truncated = good;

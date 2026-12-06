@@ -1392,6 +1392,22 @@ public:
     Assert::IsTrue(result.redrawAfterSimSeconds.has_value());
   }
 
+  TEST_METHOD(TheDesktopMapCanExpandAndReturnToThreePanes)
+  {
+    SeatBench bench;
+    Harness harness(DESKTOP);
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Map")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsTrue(harness.Screens().MapShown());
+    Assert::IsTrue(harness.Shows(L"In transit"));
+    Assert::IsFalse(harness.Shows(L"Home running low on store 1"));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {Key(NeuronClient::Key::Number, 4)}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsFalse(harness.Screens().MapShown());
+    AssertShows(harness, L"Home running low on store 1");
+  }
+
   // On a tablet the map follows the Briefing in sequence: "Map", or the 4 key, goes to it, and
   // "Back", the key again or a tab comes back (ADR-017).
   TEST_METHOD(OnATabletTheMapFollowsTheBriefing)
@@ -1508,13 +1524,16 @@ public:
     Assert::IsTrue(GameApp::GlossaryEntries().size() == 60);
   }
 
-  // A hint is shown once, closed with "Got it", and remembered in the run folder; "Show hints
-  // again" brings it back (Interface.md 10.2).
-  TEST_METHOD(AHintIsShownOnceAndRemembered)
+  // Guidance is requested from the menu, then closed and remembered (Interface.md 19).
+  TEST_METHOD(HintsWaitForARequestAndAreRemembered)
   {
     SeatBench bench;
     Harness harness(TABLET);
     harness.Screens().SetHints({});
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
+    Assert::IsFalse(harness.Shows(L"Standing orders act when you can't."));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"\u22EF")}));
+    static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Show hints again")}));
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders()));
     AssertShows(harness, L"Standing orders act when you can't.");
     static_cast<void>(harness.Frame(bench.Feed(), bench.Orders(), {harness.Tap(L"Got it")}));
@@ -1523,7 +1542,7 @@ public:
     Assert::IsTrue(harness.Screens().Hints().Seen(GameApp::Hint::StandingOrders));
     Assert::IsFalse(harness.Shows(L"Standing orders act when you can't."));
 
-    const std::filesystem::path folder = std::filesystem::temp_directory_path() / L"VectorZeroTests-AHintIsShownOnceAndRemembered";
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / L"VectorZeroTests-HintsWaitForARequestAndAreRemembered";
     std::filesystem::create_directories(folder);
     Assert::IsTrue(GameApp::WriteSeenHints(folder, harness.Screens().Hints()));
     Assert::IsTrue(GameApp::ReadSeenHints(folder) == harness.Screens().Hints());

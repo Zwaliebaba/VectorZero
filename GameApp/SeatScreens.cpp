@@ -94,16 +94,12 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   const bool mapBeside = sizeClass == NeuronClient::SizeClass::ThreePanes;
   m_mapBeside = mapBeside;
   m_hintAnchors = {};
-  if (mapBeside)
-  {
-    m_mapShown = false;
-  }
   if (!phone && m_tab == MAP_TAB)
   {
     m_tab = BRIEFING_TAB;
   }
 
-  // The keys: 1 to 3 choose the tabs, and 4 the map, as a tab on a phone or in sequence on a tablet.
+  // The keys: 1 to 3 choose the tabs, and 4 opens the map at every size.
   const std::size_t previousTab = m_tab;
   const std::optional<std::uint8_t> number = _ui.NumberPressed();
   if (!m_composing && number.has_value() && *number >= 1 && static_cast<std::size_t>(*number) <= TAB_NAMES.size())
@@ -112,7 +108,7 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
     m_mapShown = false;
     m_glossary = false;
   }
-  else if (!m_composing && !mapBeside && number == MAP_KEY_DIGIT)
+  else if (!m_composing && number == MAP_KEY_DIGIT)
   {
     if (phone)
     {
@@ -155,10 +151,9 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   }
   else
   {
-    // The tabs along the top; on a tablet, the map at their right.
+    // The tabs along the top; Map opens the larger chart at their right.
     const NeuronClient::Rect row = {bounds.left, top, bounds.right, top + target};
     NeuronClient::Rect tabs = row;
-    if (!mapBeside)
     {
       const float width = _ui.Pixels(MAP_BUTTON_MILLIMETERS);
       tabs.right -= width + spacing;
@@ -197,6 +192,7 @@ SeatScreensResult SeatScreens::Show(NeuronClient::Ui& _ui, const SeatFeed& _feed
   }
   if (m_mapShown)
   {
+    m_mapBeside = false;
     const MapResult map = m_map.Show(_ui, content, _feed);
     result.redrawAfterSimSeconds = map.redrawAfterSimSeconds;
     FollowMap(map);
@@ -232,6 +228,18 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
   const float target = _ui.TargetPixels();
   const bool phone = _ui.Class() == NeuronClient::SizeClass::OneColumn;
   const std::optional<CommonLogic::Briefing> briefing = _feed.Ready() ? std::optional(ReadSeatBriefing(_feed)) : std::nullopt;
+  _ui.Panel(_bar);
+  float statusLeft = _bar.left + spacing;
+  if (!phone)
+  {
+    NeuronClient::TextStyle brand = _ui.Body();
+    brand.weight = NeuronClient::FontWeight::Bold;
+    const float width = _ui.Measure(L"VECTOR:ZERO", brand, _bar.Width()).width;
+    _ui.LabelLine({statusLeft, _bar.top, statusLeft + width + 1.0f, _bar.bottom}, L"VECTOR:ZERO", brand, theme.accent);
+    statusLeft += width + spacing * 2.0f;
+    _ui.Draw().Line({statusLeft - spacing, _bar.top + spacing}, {statusLeft - spacing, _bar.bottom - spacing}, 1.0f,
+                    theme.accent.WithAlpha(0.35f));
+  }
 
   // Right: "⋯", then "Done for now" with the next news beside it from two panes up.
   const NeuronClient::Rect menu = {_bar.right - target, _bar.top, _bar.right, _bar.bottom};
@@ -276,7 +284,7 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
   {
     // One line at every size; a phone leaves the arrival to the popover (3.2).
     const std::wstring where = std::format(L"{} · {}", DayClockText(_feed.now), AboardText(_feed, !phone));
-    const NeuronClient::Rect whereRect = {_bar.left, _bar.top, std::max(_bar.left + target, right), _bar.bottom};
+    const NeuronClient::Rect whereRect = {statusLeft, _bar.top, std::max(statusLeft + target, right), _bar.bottom};
     _result.drillTargets[static_cast<std::size_t>(CommonLogic::DrillStep::AboardTheCourtShip)] = whereRect;
     if (_ui.Button(NeuronClient::MakeId("seat-where"), whereRect, L"", NeuronClient::Emphasis::Quiet))
     {
@@ -324,6 +332,7 @@ void SeatScreens::ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _b
                     else if (item == L"Show hints again")
                     {
                       m_hints.Reset();
+                      m_hintsRequested = true;
                       _result.hintsChanged = true;
                     }
                     else if (item == L"Developer")
@@ -488,6 +497,10 @@ void SeatScreens::FollowMap(const MapResult& _map)
 
 void SeatScreens::ShowHint(NeuronClient::Ui& _ui, SeatScreensResult& _result)
 {
+  if (!m_hintsRequested)
+  {
+    return;
+  }
   // The hint on screen goes once it is closed, by "Got it" or a tap elsewhere: seen, it is not shown again.
   if (m_hintShown.has_value() && !_ui.PopoverOpen(HINT_POPOVER))
   {

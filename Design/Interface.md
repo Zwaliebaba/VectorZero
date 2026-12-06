@@ -1,5 +1,7 @@
 # Vector:Zero — Interface
 
+**6 December 2026 amendment (D64):** the owner approved the brighter steel-blue military command-dashboard concepts and asked for implementation. Section 19 and `Mockups/CommandDashboard/` supersede the earlier colour/material treatment. Physical sizing, plain wording, the knowledge boundary and the two-clock rules remain authoritative.
+
 How the seat screens look, read and behave: the Briefing, the regions and their standing orders, what is coming, the map, the explanations and the drill. `GameDesign.md` says what the game is and `MvpPlan.md` the order it is built in; this document says what the player sees and touches, word for word. Every figure it shows is one the rules compute (D49).
 
 **Status.** Approved by the owner on 5 December 2026 (D58), with the phone fixes now written into 5.4 and 5.5; the owner's decisions on the open questions are in section 18. It is built by MvpPlan S4.12 to S4.19. Its first-time test (17) can still change it. Mockups of every screen are in [Mockups/Redesign/](Mockups/Redesign/), with their HTML sources.
@@ -800,3 +802,16 @@ Still open:
 - ~~**The convoy situations in "decide" with no decide-by** (15, finding 2)~~. **Closed:** an engine bug, fixed in 5b0ca45. The governor's act-by now reaches the seat, the convoys carry a decide-by (Tue 09:40, Fri 15:40 in the one-raid run) and are on the Briefing as Needs you cards of their own, sorted by decide-by: at Mon 07:20 convoy 0's card comes before the raid card, whose decide-by is Wed 02:38, and convoy 1's after it (`BriefingTests`). The raid card does not fold them in: it holds the "unknown ships" situations of one contact and their help, and a convoy in danger is neither.
 
 Nothing else is open.
+
+
+## 19. Approved command dashboard (6 December 2026, D64)
+
+Use the concepts in `Mockups/CommandDashboard/` as visual direction. The owner selected the brighter steel-blue military treatment: dark space, layered navy-gunmetal panels, small corners, fine edge lighting, raised selected records and one clear primary action. Ocean/cloud, rust-rock and pale-ice material families make body icons read as spherical planets. Artwork does not change scenario physics or create resources.
+
+The canvas is #0B1119; panels shade from #1B2C3D to #111B26; selected surfaces are #243B50; accent #79B7E2; own ships #94C3E4; text #E4EBF3; support #ACBCCB. Amber #D8AE65 is reserved for actual deadlines/cautions, neutral steel for standing orders, and muted oxide/coral for hostile/danger states. Pink, violet and green decorative accents are superseded.
+
+Commands and ships are visible by default. Signals are hollow projected envelopes and thin broken blue-grey paths, alpha about 0.30; their labels remain opaque. Each sent order shows its sender, intended recipient, calculated travel point, arrival and separate expected/actual confirmation. Store the transmission origin when sent. A predicted arrival is not proof of receipt. Ships show their own courses and direction, calculated with the last heard flight plan; reported and estimated positions remain distinct. All active items remain in a paged transit list when routes overlap, are offscreen or too short to resolve. A selected short signal has a local-link detail view, not a fictitious longer route.
+
+A desktop gives more width to the decision than to the compact list, with the contextual map beside it. Touch layouts keep their 9 mm targets and 3.5 mm body-text em, two panes where they fit and the dedicated map. Help must not obscure the choices: the first-encounter explanation opens only on request, and the glossary remains reachable. Selection never sends an order. The existing primary labels, fallback wording, light-age information and two-clock semantics remain unchanged.
+
+Map expands the desktop chart as well as the tablet chart; the 4 key toggles it. System frames the entire outer orbit. Linked region views, labeled "Local view · magnified", retain the actual local body arrangement and expose readable planet surfaces at the whole-system scale. Selecting a planet focuses that region. The main chart keeps real coordinates and its scale.

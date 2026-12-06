@@ -34,6 +34,70 @@ static const float SPHERE_AMBIENT = 0.22;
 // A sphere seen face on: coverage of its disc, shaded by the light. The light comes as its right
 // and up parts; its part towards the viewer is rebuilt, in front for one kind and behind for the
 // other (ADR-021).
+// Bounded procedural detail: no sampled content, texture dependency or time-varying truth.
+float Hash(float3 _point)
+{
+  float3 p = frac(_point * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return frac((p.x + p.y) * p.z);
+}
+
+float Noise(float3 _point)
+{
+  const float3 cell = floor(_point);
+  const float3 f = frac(_point);
+  const float3 w = f * f * (3.0 - 2.0 * f);
+  const float a = lerp(Hash(cell), Hash(cell + float3(1, 0, 0)), w.x);
+  const float b = lerp(Hash(cell + float3(0, 1, 0)), Hash(cell + float3(1, 1, 0)), w.x);
+  const float c = lerp(Hash(cell + float3(0, 0, 1)), Hash(cell + float3(1, 0, 1)), w.x);
+  const float d = lerp(Hash(cell + float3(0, 1, 1)), Hash(cell + float3(1, 1, 1)), w.x);
+  return lerp(lerp(a, b, w.y), lerp(c, d, w.y), w.z);
+}
+
+float Terrain(float3 _point)
+{
+  return Noise(_point) * 0.57 + Noise(_point * 2.03 + 4.7) * 0.29 + Noise(_point * 4.07 + 9.2) * 0.14;
+}
+
+float3 Planet(float3 _normal, float3 _light, float _material)
+{
+  const float height = Terrain(_normal * 3.8 + float3(1.7, 5.2, 8.3));
+  const float detail = Noise(_normal * 32.0);
+  const float daylight = saturate(dot(_normal, _light));
+  float3 surface;
+  if (_material < 0.5)
+  {
+    const float land = smoothstep(0.47, 0.53, height);
+    const float highlands = smoothstep(0.55, 0.7, height);
+    const float3 ocean = lerp(float3(0.018, 0.10, 0.23), float3(0.04, 0.30, 0.43), smoothstep(0.35, 0.50, height));
+    const float3 continent = lerp(float3(0.19, 0.29, 0.17), float3(0.52, 0.46, 0.30), highlands);
+    surface = lerp(ocean, continent, land);
+    const float polar = smoothstep(0.76, 0.94, abs(_normal.y) + height * 0.08);
+    surface = lerp(surface, float3(0.78, 0.85, 0.87), polar);
+    const float clouds = smoothstep(0.57, 0.73, Terrain(_normal * 7.4 + float3(9.1, 0.4, 3.2)));
+    surface = lerp(surface, float3(0.89, 0.93, 0.95), clouds * 0.86);
+    const float glint = pow(saturate(dot(reflect(-_light, _normal), float3(0, 0, 1))), 28.0);
+    surface += (1.0 - land) * (1.0 - clouds) * glint * daylight * 0.26;
+  }
+  else if (_material < 1.5)
+  {
+    surface = lerp(float3(0.24, 0.095, 0.045), float3(0.67, 0.36, 0.16), height);
+    surface *= 0.88 + detail * 0.24;
+    surface = lerp(surface, float3(0.72, 0.66, 0.54), smoothstep(0.91, 0.99, abs(_normal.y)) * 0.6);
+  }
+  else
+  {
+    const float bands = sin(_normal.y * 19.0 + height * 7.0) * 0.5 + 0.5;
+    surface = lerp(float3(0.24, 0.43, 0.59), float3(0.83, 0.90, 0.93), saturate(height + bands * 0.36));
+    surface *= 0.96 + detail * 0.08;
+  }
+  const float3 lit = surface * (0.09 + daylight * 0.91);
+  const float rim = pow(1.0 - _normal.z, 3.5) * (0.1 + daylight * 0.9);
+  const float3 air = _material < 0.5 ? float3(0.10, 0.34, 0.61) :
+                      (_material < 1.5 ? float3(0.29, 0.15, 0.08) : float3(0.15, 0.28, 0.40));
+  return saturate(lit + air * rim * 0.35);
+}
+
 float4 Sphere(ShapeVertex _vertex, float2 _pixel)
 {
   const float2 low = min(_vertex.ends.xy, _vertex.ends.zw);
@@ -43,14 +107,18 @@ float4 Sphere(ShapeVertex _vertex, float2 _pixel)
   const float2 offset = (_pixel - center) / radius;
   const float across = dot(offset, offset);
   const float coverage = saturate(0.5 - (sqrt(across) - 1.0) * radius);
-
-  const float lightRight = _vertex.parameters.y;
-  const float lightUp = _vertex.parameters.w;
-  const float lightToward = sqrt(saturate(1.0 - lightRight * lightRight - lightUp * lightUp)) * (_vertex.parameters.z < 2.5 ? 1.0 : -1.0);
-  // Screen y points down; the surface's normal points up the screen where the pixel is above.
+  const float kind = floor(_vertex.parameters.z + 0.5);
+  const float right = _vertex.parameters.y;
+  const float up = _vertex.parameters.w;
+  const float toward = sqrt(saturate(1.0 - right * right - up * up)) * (fmod(kind, 2.0) < 0.5 ? 1.0 : -1.0);
+  const float3 light = float3(right, up, toward);
   const float3 normal = float3(offset.x, -offset.y, sqrt(saturate(1.0 - across)));
-  const float lit = SPHERE_AMBIENT + (1.0 - SPHERE_AMBIENT) * saturate(dot(normal, float3(lightRight, lightUp, lightToward)));
-  // The colour is premultiplied, so its colour channels are dimmed and its alpha kept.
+  if (kind >= 4.0)
+  {
+    const float3 material = Planet(normal, light, floor((kind - 4.0) * 0.5));
+    return float4(_vertex.color.rgb * material, _vertex.color.a) * coverage;
+  }
+  const float lit = SPHERE_AMBIENT + (1.0 - SPHERE_AMBIENT) * saturate(dot(normal, light));
   return float4(_vertex.color.rgb * lit, _vertex.color.a) * coverage;
 }
 
@@ -60,13 +128,13 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float radius = _vertex.parameters.x;
   const float thickness = _vertex.parameters.y;
 
-  if (_vertex.parameters.z > 1.5)
+  if (_vertex.parameters.z > 1.5 && _vertex.parameters.z < 9.5)
   {
     return Sphere(_vertex, pixel);
   }
 
   float signedDistance;
-  if (_vertex.parameters.z < 0.5)
+  if (_vertex.parameters.z < 0.5 || _vertex.parameters.z > 9.5)
   {
     signedDistance = BoxDistance(pixel, min(_vertex.ends.xy, _vertex.ends.zw), max(_vertex.ends.xy, _vertex.ends.zw), radius);
   }
@@ -82,5 +150,8 @@ float4 main(ShapeVertex _vertex) : SV_Target
   }
 
   const float coverage = saturate(0.5 - signedDistance);
-  return _vertex.color * coverage;
+  const float shade = _vertex.parameters.z > 9.5 ?
+                        lerp(1.0, _vertex.parameters.w,
+                             saturate((pixel.y - _vertex.ends.y) / max(_vertex.ends.w - _vertex.ends.y, 1.0))) : 1.0;
+  return float4(_vertex.color.rgb * shade, _vertex.color.a) * coverage;
 }

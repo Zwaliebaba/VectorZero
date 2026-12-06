@@ -224,6 +224,11 @@ public:
     return m_map;
   }
 
+  [[nodiscard]] const NeuronClient::DrawList& Drawn() const noexcept
+  {
+    return m_draw;
+  }
+
 private:
   NeuronClient::Ui m_ui;
   NeuronClient::DrawList m_draw;
@@ -242,6 +247,87 @@ private:
 TEST_CLASS(MapScreenTests)
 {
 public:
+  TEST_METHOD(TheSystemShortcutHoldsTheOuterOrbitAndMagnifiesRealPlanets)
+  {
+    const OwnersMoment moment;
+    MapHarness harness(DESKTOP);
+    static_cast<void>(harness.Frame(moment.Feed()));
+    static_cast<void>(harness.Frame(moment.Feed(), {harness.Tap(L"System")}));
+    static_cast<void>(harness.Frame(moment.Feed()));
+    Assert::IsTrue(harness.Map().Framed() == GameApp::FramingKind::WholeSystem);
+    Assert::IsTrue(harness.Shows(L"Local view · magnified"));
+    Assert::IsTrue(harness.Shows(L"Halla · Brask · Tuve"));
+    double radius = 0.0;
+    for (std::size_t index = 0; index < moment.Arden().GroupCount(); ++index)
+    {
+      radius = std::max(radius, moment.Arden().GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}).orbit.radiusMeters);
+    }
+    Assert::IsTrue(harness.Map().View().WidthMeters() > radius * 2.0);
+    std::size_t materials = 0;
+    for (const auto& shape : harness.Drawn().Shapes())
+    {
+      const auto kind = static_cast<std::uint32_t>(shape.kind);
+      if (kind >= 4 && kind <= 9 && shape.x1 - shape.x0 > 20.0f)
+      {
+        ++materials;
+      }
+    }
+    Assert::IsTrue(materials >= moment.Arden().BodyCount());
+  }
+
+  TEST_METHOD(SignalsAreFaintByDefaultAndEveryActiveRecordCanBeSelected)
+  {
+    const OwnersMoment moment;
+    auto feed = moment.Feed();
+    CommonLogic::PlaceView view = *feed.view;
+    feed.view = &view;
+    CommonLogic::SeatBrief brief = *feed.brief;
+    brief.regions[0].region = CommonLogic::PlaceId{1};
+    CommonLogic::BriefRegion distant;
+    distant.region = CommonLogic::PlaceId{2};
+    distant.name = "Distant command";
+    brief.regions.push_back(distant);
+    feed.brief = &brief;
+    for (std::uint64_t id = 1; id <= 3; ++id)
+    {
+      CommonLogic::Order order;
+      order.id = id;
+      order.recipient = CommonLogic::PlaceId{static_cast<std::uint16_t>(id)};
+      order.sent = feed.now;
+      CommonLogic::OrderMoments moments;
+      moments.lands = feed.now + SimDuration::Minutes(5);
+      moments.acknowledged = moments.lands + SimDuration::Minutes(5);
+      const auto start = feed.location.PositionAt(*feed.system, feed.now.InSeconds());
+      moments.path = CommonLogic::OrderPath{start, start + Vec2{100, 100}, start};
+      view.Record(order, moments);
+    }
+    MapHarness harness(DESKTOP);
+    static_cast<void>(harness.Frame(feed));
+    Assert::IsTrue(harness.Shows(L"Signals 3"));
+    Assert::IsTrue(harness.Shows(L"Commands 3"));
+    Assert::IsTrue(harness.Shows(L"Signal link detail"));
+    std::size_t envelopes = 0;
+    for (const auto& shape : harness.Drawn().Shapes())
+    {
+      if (shape.kind == NeuronClient::ShapeKind::Box && shape.thickness > 0.0f && std::abs(shape.color[3] - 0.30f) < 1e-5f)
+      {
+        ++envelopes;
+      }
+    }
+    Assert::IsTrue(envelopes >= 3, L"Each command needs its faint hollow envelope, including overlapping commands.");
+    static_cast<void>(harness.Frame(feed, {harness.Tap(L"Signals 3")}));
+    static_cast<void>(harness.Frame(feed));
+    Assert::IsFalse(harness.Shows(L"Signal link detail"));
+    Assert::IsTrue(harness.Shows(L"Commands 3"), L"Visibility must not discard the transit records.");
+    const auto second = std::ranges::find_if(harness.Drawn().Texts(), [](const NeuronClient::TextItem& _item)
+                                             { return _item.text.starts_with(L"Request detail → Distant command"); });
+    Assert::IsTrue(second != harness.Drawn().Texts().end());
+    const std::wstring row = second->text;
+    static_cast<void>(harness.Frame(feed, {harness.Tap(row)}));
+    static_cast<void>(harness.Frame(feed));
+    Assert::IsTrue(harness.Shows(L"Signal link detail · Distant command"));
+  }
+
   // Interface.md 8.1: choosing a card chooses its contact on the map, which frames it.
   TEST_METHOD(ChoosingACardChoosesItsContact)
   {

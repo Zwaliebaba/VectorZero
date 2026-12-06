@@ -115,7 +115,7 @@ constexpr std::wstring_view AIMS_TEXT =
 /// A rounded chip of text in a card's top right: "Change by 09:48".
 void DrawChip(NeuronClient::Ui& _ui, const Rect& _rect, std::wstring_view _text, Color _color)
 {
-  _ui.Draw().FillRect(_rect, _color.WithAlpha(CHIP_FILL_ALPHA), _rect.Height() * 0.5f);
+  _ui.Draw().FillRect(_rect, _color.WithAlpha(CHIP_FILL_ALPHA), _ui.Pixels(0.5));
   NeuronClient::TextStyle style = Bold(_ui);
   style.align = NeuronClient::TextAlign::Center;
   const float height = _ui.Measure(_text, style, _rect.Width()).height;
@@ -514,7 +514,9 @@ BriefingResult BriefingScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   {
     result.quietShown = Rect{_area.left, _area.top, _area.right, top};
   }
-  const std::vector<Rect> panes = NeuronClient::Columns({_area.left, top, _area.right, _area.bottom}, 2, spacing * 2.0f);
+  const float listShare = _ui.Class() == NeuronClient::SizeClass::ThreePanes ? 0.36f : 0.35f;
+  const float split = _area.left + (_area.Width() - spacing * 2.0f) * listShare;
+  const std::array<Rect, 2> panes{{{_area.left, top, split, _area.bottom}, {split + spacing * 2.0f, top, _area.right, _area.bottom}}};
   ShowList(_ui, panes[0], briefing, _feed, false, result);
   if (open == nullptr && !m_open.has_value() && !briefing.cards.empty())
   {
@@ -676,11 +678,7 @@ void BriefingScreen::ShowList(NeuronClient::Ui& _ui, const Rect& _area, const Co
     blocks.push_back({height, [this, &_ui, &_result, &card, text = text, key, index, padding, chipWidth, line, selected, kept, siege,
                                spacing, theme](const Rect& _rect)
                       {
-                        _ui.Draw().FillRect(_rect, selected ? theme.raised : theme.panel, _ui.Pixels(1.2));
-                        if (selected)
-                        {
-                          _ui.Draw().StrokeRect(_rect, theme.accent, 1.5f, _ui.Pixels(1.2));
-                        }
+                        _ui.Panel(_rect, selected);
                         if (_ui.Button(NeuronClient::MakeId("briefing-card", index), _rect, L"", Emphasis::Quiet))
                         {
                           m_open = key;
@@ -1285,7 +1283,7 @@ void BriefingScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Br
   if (needs && !chosen.has_value())
   {
     // Disabled until an answer is chosen: drawn, and not a target.
-    _ui.Draw().FillRect(primary, theme.raised, _ui.Pixels(1.2));
+    _ui.Draw().FillGradient(primary, theme.raised, 0.7f, _ui.Pixels(0.5));
     NeuronClient::TextStyle style = Bold(_ui);
     style.align = NeuronClient::TextAlign::Center;
     const float height = _ui.Measure(label, style, primary.Width()).height;

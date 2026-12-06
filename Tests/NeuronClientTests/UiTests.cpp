@@ -197,7 +197,10 @@ public:
       _ui.Tabs(NeuronClient::MakeId("tabs"), {0, 300, 900, 390}, labels, tab);
     };
     harness.Frame({}, build);
-    harness.Frame({Event(InputKind::Tap, {300, 140}), Event(InputKind::Tap, {750, 340})}, build);
+    const auto third = std::ranges::find(harness.Drawn().Texts(), std::wstring(L"Three"), &NeuronClient::TextItem::text);
+    Assert::IsTrue(third != harness.Drawn().Texts().end());
+    const Point thirdTab = third->bounds.Center();
+    harness.Frame({Event(InputKind::Tap, {300, 140}), Event(InputKind::Tap, thirdTab)}, build);
     Assert::IsTrue(on);
     Assert::AreEqual(std::size_t{2}, tab);
   }

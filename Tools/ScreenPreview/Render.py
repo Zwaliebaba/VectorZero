@@ -3,9 +3,13 @@
 usage: python3 Render.py in.json out.png
 """
 
+import functools
 import json
+import math
 import sys
 from pathlib import Path
+
+import numpy as np
 
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
@@ -15,7 +19,7 @@ REGULAR = INTER / 'Inter-Regular.otf'
 BOLD = INTER / 'Inter-Bold.otf'
 FALLBACK = Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')  # the glyphs Inter lacks: ⛨ ▸ ⌖
 LINE_EMS = 1.33  # as Driver.cpp measures
-BACKGROUND = (4, 6, 11, 255)
+BACKGROUND = (11, 17, 25, 255)  # Ui::DEFAULT_THEME.background
 NOTICE = 'Software preview of the draw list (Inter for Segoe UI); not a GPU capture. Tools/ScreenPreview'
 
 g_fonts = {}
@@ -53,10 +57,103 @@ def Wrap(_text, _font, _maxWidth):
   return lines
 
 
-def DrawShape(_draw, _item):
-  x0, y0, x1, y1, radius, thickness, kind, _ = _item['s']
+def Frac(_value):
+  return _value - np.floor(_value)
+
+
+def Hash(_point):
+  p = Frac(_point * 0.1031)
+  p += np.sum(p * (np.roll(p, -1, axis=-1) + 33.33), axis=-1)[..., None]
+  return Frac((p[..., 0] + p[..., 1]) * p[..., 2])
+
+
+def Noise(_point):
+  cell = np.floor(_point)
+  f = Frac(_point)
+  w = f * f * (3 - 2 * f)
+  mix = lambda _a, _b, _t: _a + (_b - _a) * _t
+  a = mix(Hash(cell), Hash(cell + [1, 0, 0]), w[..., 0])
+  b = mix(Hash(cell + [0, 1, 0]), Hash(cell + [1, 1, 0]), w[..., 0])
+  c = mix(Hash(cell + [0, 0, 1]), Hash(cell + [1, 0, 1]), w[..., 0])
+  d = mix(Hash(cell + [0, 1, 1]), Hash(cell + [1, 1, 1]), w[..., 0])
+  return mix(mix(a, b, w[..., 1]), mix(c, d, w[..., 1]), w[..., 2])
+
+
+def Terrain(_point):
+  return Noise(_point) * 0.57 + Noise(_point * 2.03 + 4.7) * 0.29 + Noise(_point * 4.07 + 9.2) * 0.14
+
+
+def Smooth(_low, _high, _value):
+  t = np.clip((_value - _low) / (_high - _low), 0, 1)
+  return t * t * (3 - 2 * t)
+
+
+@functools.lru_cache(maxsize=128)
+def SphereImage(_diameter, _kind, _right, _up, _rgba):
+  # The same bounded material family as ShapePS.hlsl; not a GPU capture.
+  size = max(1, int(math.ceil(_diameter)))
+  y, x = np.mgrid[:size, :size].astype(float)
+  radius = _diameter / 2
+  x = (x + 0.5 - radius) / radius
+  y = -(y + 0.5 - radius) / radius
+  across = x * x + y * y
+  z = np.sqrt(np.clip(1 - across, 0, 1))
+  normal = np.stack([x, y, z], axis=-1)
+  toward = math.sqrt(max(0, 1 - _right * _right - _up * _up)) * (1 if _kind % 2 == 0 else -1)
+  light = np.array([_right, _up, toward])
+  daylight = np.clip(np.sum(normal * light, axis=-1), 0, 1)
+  base = np.array(Color(_rgba)[:3]) / 255
+  if _kind < 4:
+    rgb = base * (0.22 + daylight[..., None] * 0.78)
+  else:
+    height = Terrain(normal * 3.8 + [1.7, 5.2, 8.3])
+    detail = Noise(normal * 32)
+    family = (_kind - 4) // 2
+    mix = lambda _a, _b, _t: np.array(_a) + (np.array(_b) - np.array(_a)) * np.asarray(_t)[..., None]
+    if family == 0:
+      land = Smooth(0.47, 0.53, height)
+      ocean = mix([.018, .10, .23], [.04, .30, .43], Smooth(.35, .50, height))
+      continent = mix([.19, .29, .17], [.52, .46, .30], Smooth(.55, .70, height))
+      surface = mix(ocean, continent, land)
+      polar = Smooth(.76, .94, np.abs(y) + height * .08)
+      surface = mix(surface, [.78, .85, .87], polar)
+      clouds = Smooth(.57, .73, Terrain(normal * 7.4 + [9.1, .4, 3.2]))
+      surface = mix(surface, [.89, .93, .95], clouds * .86)
+      reflected = 2 * np.sum(normal * light, axis=-1)[..., None] * normal - light
+      glint = np.clip(reflected[..., 2], 0, 1) ** 28
+      surface += ((1 - land) * (1 - clouds) * glint * daylight * .26)[..., None]
+      air = [.10, .34, .61]
+    elif family == 1:
+      surface = mix([.24, .095, .045], [.67, .36, .16], height) * (.88 + detail[..., None] * .24)
+      surface = mix(surface, [.72, .66, .54], Smooth(.91, .99, np.abs(y)) * .6)
+      air = [.29, .15, .08]
+    else:
+      bands = np.sin(y * 19 + height * 7) * .5 + .5
+      surface = mix([.24, .43, .59], [.83, .90, .93], np.clip(height + bands * .36, 0, 1))
+      surface *= .96 + detail[..., None] * .08
+      air = [.15, .28, .40]
+    rim = (1 - z) ** 3.5 * (.1 + daylight * .9)
+    rgb = np.clip(surface * (.09 + daylight[..., None] * .91) + np.array(air) * rim[..., None] * .35, 0, 1) * base
+  coverage = np.clip(.5 - (np.sqrt(across) - 1) * radius, 0, 1)
+  alpha = coverage * _rgba[3]
+  pixels = np.dstack([np.clip(rgb * 255, 0, 255), alpha * 255]).astype(np.uint8)
+  return Image.fromarray(pixels)
+
+
+def DrawShape(_draw, _item, _layer):
+  x0, y0, x1, y1, radius, thickness, kind, padding = _item['s']
   color = Color(_item['c'])
-  if kind == 0:  # box
+  if kind == 10:  # one-instance vertical gradient, matching the native shader
+    left, top = int(math.floor(x0)), int(math.floor(y0))
+    width, height = max(1, int(math.ceil(x1 - x0))), max(1, int(math.ceil(y1 - y0)))
+    rows = np.linspace(1, padding, height)[:, None] * np.array(color[:3])[None, :]
+    rgb = Image.fromarray(np.uint8(np.clip(rows, 0, 255))[:, None, :]).resize((width, height))
+    rgb = rgb.convert('RGBA')
+    rgb.putalpha(color[3])
+    mask = Image.new('L', (width, height), 0)
+    ImageDraw.Draw(mask).rounded_rectangle([0, 0, width - 1, height - 1], radius=max(0, radius), fill=255)
+    _layer.paste(rgb, (left, top), mask)
+  elif kind == 0:  # box
     box = [min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)]
     if box[2] - box[0] < 0.5 or box[3] - box[1] < 0.5:
       return
@@ -69,10 +166,12 @@ def DrawShape(_draw, _item):
     _draw.line([x0, y0, x1, y1], fill=color, width=max(1, int(round(radius * 2))))
     for x, y in ((x0, y0), (x1, y1)):
       _draw.ellipse([x - radius, y - radius, x + radius, y + radius], fill=color)
-  else:  # a disc, flat; the GPU shades it as a sphere
-    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
-    r = radius if radius > 0 else (x1 - x0) / 2
-    _draw.ellipse([cx - r, cy - r, cx + r, cy + r], fill=color)
+  else:  # native Lambert shading and smooth ocean/rock/ice materials
+    if radius <= 0:
+      return
+    sphere = SphereImage(round(radius * 2, 3), int(kind), round(thickness, 6), round(padding, 6), tuple(_item['c']))
+    _layer.alpha_composite(sphere, (int(math.floor(x0)), int(math.floor(y0))))
+
 
 
 def DrawText(_draw, _item):
@@ -99,17 +198,32 @@ def Render(_in, _out):
   width, height = int(dump['w']), int(dump['h'])
   image = Image.new('RGBA', (width, height), BACKGROUND)
   for item in dump['items']:
-    layer = Image.new('RGBA', (width, height), (0, 0, 0, 0))
-    draw = ImageDraw.Draw(layer)
     if 's' in item:
-      DrawShape(draw, item)
+      values = item['s']
+      margin = values[4] + 2 if values[6] == 1 else 2
+      left = max(0, int(math.floor(min(values[0], values[2]) - margin)))
+      top = max(0, int(math.floor(min(values[1], values[3]) - margin)))
+      right = min(width, int(math.ceil(max(values[0], values[2]) + margin)))
+      bottom = min(height, int(math.ceil(max(values[1], values[3]) + margin)))
+      if right <= left or bottom <= top:
+        continue
+      layer = Image.new('RGBA', (right - left, bottom - top), (0, 0, 0, 0))
+      local = dict(item)
+      local['s'] = list(values)
+      local['s'][0] -= left
+      local['s'][2] -= left
+      local['s'][1] -= top
+      local['s'][3] -= top
+      DrawShape(ImageDraw.Draw(layer), local, layer)
+      image.alpha_composite(layer, (left, top))
     else:
-      DrawText(draw, item)
-    image = Image.alpha_composite(image, layer)
+      layer = Image.new('RGBA', (width, height), (0, 0, 0, 0))
+      DrawText(ImageDraw.Draw(layer), item)
+      image = Image.alpha_composite(image, layer)
   strip = ImageDraw.Draw(image)
   font = ImageFont.truetype(str(REGULAR), max(12, int(height * 0.012)))
-  strip.rectangle([0, height - int(height * 0.02), width, height], fill=(40, 30, 70, 255))
-  strip.text((8, height - int(height * 0.019)), NOTICE, font=font, fill=(230, 220, 255, 255))
+  strip.rectangle([0, height - int(height * 0.02), width, height], fill=(17, 27, 38, 255))
+  strip.text((8, height - int(height * 0.019)), NOTICE, font=font, fill=(228, 235, 243, 255))
   image.convert('RGB').save(_out)
 
 

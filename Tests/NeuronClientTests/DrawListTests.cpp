@@ -51,6 +51,26 @@ public:
     Assert::AreEqual(0.5, static_cast<double>(draw.Shapes()[0].color[3]), 1e-6);
   }
 
+  TEST_METHOD(GradientAndPlanetMaterialsKeepTheInstancingContract)
+  {
+    NeuronClient::DrawList draw;
+    draw.FillGradient({0, 0, 100, 50}, {0.4f, 0.6f, 0.8f, 0.5f}, 0.63f, 3.0f);
+    draw.FillPlanet({30, 30}, 12, NeuronClient::PlanetMaterial::Ocean, {1, 1, 1, 1}, 3, 0, -4);
+    draw.FillPlanet({30, 30}, 12, NeuronClient::PlanetMaterial::Rock, {1, 1, 1, 1}, 0, 0, 1);
+    draw.FillPlanet({30, 30}, 12, NeuronClient::PlanetMaterial::Ice, {1, 1, 1, 1}, 0, 0, 1);
+    draw.FillPlanet({30, 30}, 12, NeuronClient::PlanetMaterial::Ocean, {1, 1, 1, 0}, 0, 0, 1);
+    Assert::AreEqual(std::size_t{4}, draw.Shapes().size());
+    Assert::AreEqual(std::size_t{1}, draw.Batches().size());
+    Assert::AreEqual(std::size_t{48}, sizeof(NeuronClient::ShapeInstance));
+    Assert::IsTrue(draw.Shapes()[0].kind == NeuronClient::ShapeKind::GradientBox);
+    Assert::AreEqual(0.63f, draw.Shapes()[0].padding, 1e-6f);
+    Assert::AreEqual(0.2f, draw.Shapes()[0].color[0], 1e-6f);
+    Assert::IsTrue(draw.Shapes()[1].kind == NeuronClient::ShapeKind::OceanBehind);
+    Assert::IsTrue(draw.Shapes()[2].kind == NeuronClient::ShapeKind::RockFront);
+    Assert::IsTrue(draw.Shapes()[3].kind == NeuronClient::ShapeKind::IceFront);
+    Assert::AreEqual(0.6f, draw.Shapes()[1].thickness, 1e-6f);
+  }
+
   TEST_METHOD(ACircleIsABoxRoundedByItsRadius)
   {
     NeuronClient::DrawList draw;

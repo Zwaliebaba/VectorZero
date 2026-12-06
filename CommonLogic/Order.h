@@ -7,8 +7,10 @@
 #include "Situation.h"
 #include "SimTime.h"
 #include "Tuning.h"
+#include "Vec2.h"
 
 #include <cstdint>
+#include <optional>
 
 namespace NeuronCore
 {
@@ -98,6 +100,14 @@ struct Order
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// Immutable positions from the seat's draft, not subsequent hidden recipient state.
+struct OrderPath
+{
+  Vec2 sentFromMeters;
+  Vec2 landsAtMeters;
+  Vec2 confirmationAtMeters;
+};
+
 /// The four named moments of an order's path (MvpPlan 3.5): it lands; its acknowledgement reaches
 /// the seat; it is done; the report that it is done reaches the seat.
 struct OrderMoments
@@ -110,6 +120,7 @@ struct OrderMoments
   /// Worked out from where the seat believes a moving recipient is, rather than from where a body
   /// must be: the recipient may since have been given other orders.
   bool estimated = false;
+  std::optional<OrderPath> path; // universe format 10: preserves the transmission origin across movement and reload
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

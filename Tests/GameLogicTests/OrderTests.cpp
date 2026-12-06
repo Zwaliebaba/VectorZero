@@ -194,8 +194,19 @@ public:
   {
     GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
     GameLogic::Universe& straight = desk.universe;
+    const auto origin = straight.Truth().PlacePositionAt(straight.Truth().SeatPlace(desk.seat), straight.Now().InSeconds());
     const std::uint64_t order = SubmitTo(straight, desk.seat, desk.pale);
+    const auto path = RecordOf(straight, desk.seat, order).drafted.path;
+    Assert::IsTrue(path.has_value());
+    if (!path.has_value())
+    {
+      throw std::logic_error("An order needs its transmission geometry.");
+    }
+    Assert::IsTrue(path->sentFromMeters == origin);
+    const auto arrival = RecordOf(straight, desk.seat, order).drafted.lands;
+    Assert::IsTrue(path->landsAtMeters == straight.Truth().PlacePositionAt(desk.pale, arrival.InSeconds()));
     static_cast<void>(straight.AdvanceTo(SimTime::Start() + SimDuration::Hours(6)));
+    Assert::IsTrue(RecordOf(straight, desk.seat, order).drafted.path->sentFromMeters == origin);
 
     NeuronCore::SaveArchive written = straight.Save();
     auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
@@ -205,6 +216,11 @@ public:
     {
       return;
     }
+
+    const auto restored = RecordOf(*loaded, desk.seat, order).drafted.path;
+    Assert::IsTrue(restored.has_value());
+    Assert::IsTrue(restored->sentFromMeters == origin && restored->landsAtMeters == path->landsAtMeters &&
+                   restored->confirmationAtMeters == path->confirmationAtMeters);
 
     const SimTime end = SimTime::Start() + SimDuration::Hours(12);
     static_cast<void>(straight.AdvanceTo(end));

@@ -59,8 +59,9 @@ constexpr double CONTROL_VISUAL_MILLIMETERS = 6.0;
 /// The legend's popover, and the chooser's, are this wide at most.
 constexpr double POPOVER_WIDTH_MILLIMETERS = 75.0;
 
-constexpr Color CONTACT_COLOR = {0.95f, 0.45f, 0.35f, 1.0f};
-constexpr Color GRID_COLOR = {0.45f, 0.55f, 0.75f, 0.35f};
+constexpr Color CONTACT_COLOR = {0.827f, 0.553f, 0.502f, 1.0f};
+constexpr Color SHIP_COLOR = {0.580f, 0.765f, 0.894f, 1.0f};
+constexpr Color GRID_COLOR = {0.40f, 0.57f, 0.71f, 0.20f};
 /// A mark's shadow is this many times as wide as the mark, and drawn in its colour at this strength:
 /// on the dark of space a shadow has to be lighter than what it falls on to be seen at all.
 constexpr float SHADOW_WIDTH_SHARE = 2.0f;
@@ -76,6 +77,86 @@ constexpr Color BODY_COLOR = {0.70f, 0.75f, 0.82f, 1.0f};
 [[nodiscard]] NeuronClient::WidgetId IdOf(const MapMark& _mark) noexcept
 {
   return NeuronClient::MakeId("map-mark", (static_cast<std::uint64_t>(_mark.kind) << 32) | _mark.index);
+}
+
+/// World geometry is below the map controls, without reordering surrounding screen text.
+class MapLayers
+{
+public:
+  explicit MapLayers(DrawList& _page)
+    : m_page(_page),
+      m_before(std::move(_page))
+  {
+    m_page.Clear();
+  }
+  ~MapLayers()
+  {
+    m_before.Append(m_world);
+    m_before.Append(m_page);
+    m_page = std::move(m_before);
+  }
+  DrawList& World() noexcept
+  {
+    return m_world;
+  }
+
+private:
+  DrawList& m_page;
+  DrawList m_before;
+  DrawList m_world;
+};
+
+void Envelope(DrawList& _draw, Point _at, float _radius, Color _color)
+{
+  const Rect box{_at.x - _radius, _at.y - _radius * 0.65f, _at.x + _radius, _at.y + _radius * 0.65f};
+  _draw.StrokeRect(box, _color, 1.2f);
+  _draw.Line({box.left, box.top}, {_at.x, _at.y + _radius * 0.1f}, 1.2f, _color);
+  _draw.Line({box.right, box.top}, {_at.x, _at.y + _radius * 0.1f}, 1.2f, _color);
+}
+
+void CourseArrow(DrawList& _draw, Point _at, Point _toward, float _radius, Color _color, bool _ship = false)
+{
+  const float dx = _toward.x - _at.x;
+  const float dy = _toward.y - _at.y;
+  const float length = std::hypot(dx, dy);
+  if (length < 0.01f)
+  {
+    return;
+  }
+  const Point along{dx / length * _radius, dy / length * _radius};
+  const Point across{-along.y * 0.6f, along.x * 0.6f};
+  const Point nose{_at.x + along.x, _at.y + along.y};
+  const Point left{_at.x - along.x + across.x, _at.y - along.y + across.y};
+  const Point right{_at.x - along.x - across.x, _at.y - along.y - across.y};
+  _draw.Line(left, nose, 1.8f, _color);
+  _draw.Line(nose, right, 1.8f, _color);
+  if (_ship)
+  {
+    _draw.Line(right, left, 1.8f, _color);
+  }
+}
+
+void BrokenLine(DrawList& _draw, Point _from, Point _to, const Rect& _clip, Color _color, float _dash)
+{
+  const auto segment = NeuronClient::ClipToRect(_from, _to, _clip);
+  if (!segment.has_value())
+  {
+    return;
+  }
+  const float dx = segment->second.x - segment->first.x;
+  const float dy = segment->second.y - segment->first.y;
+  const float length = std::hypot(dx, dy);
+  if (length < 0.01f)
+  {
+    return;
+  }
+  const float step = std::max(3.0f, _dash);
+  for (float offset = 0.0f; offset < length; offset += step * 1.8f)
+  {
+    const float end = std::min(length, offset + step);
+    _draw.Line({segment->first.x + dx * offset / length, segment->first.y + dy * offset / length},
+               {segment->first.x + dx * end / length, segment->first.y + dy * end / length}, 1.2f, _color);
+  }
 }
 
 /// One thing the map draws a mark for, with what it says about it.
@@ -122,6 +203,15 @@ public:
     if (clipped.has_value())
     {
       m_draw.Line(Shift(clipped->first), Shift(clipped->second), _widthPixels, _color);
+    }
+  }
+
+  void Signal(CommonLogic::Vec2 _from, CommonLogic::Vec2 _to, Color _color, float _dash) const
+  {
+    const auto clipped = m_camera.ClipSegment({_from.x, _from.y}, {_to.x, _to.y}, 0.0f);
+    if (clipped.has_value())
+    {
+      BrokenLine(m_draw, Shift(clipped->first), Shift(clipped->second), m_map, _color, _dash);
     }
   }
 
@@ -265,6 +355,8 @@ struct LegendRow
     Sphere,
     SolidLine,
     DashedLine,
+    Envelope,
+    Ship,
     Shadow,
     Grid
   };
@@ -288,6 +380,8 @@ struct LegendRow
     {Sample::Shape, MarkShape::Cross, true, L"Lost since the time shown, last seen here"},
     {Sample::SolidLine, MarkShape::Disc, true, L"A course in sight"},
     {Sample::SolidLine, MarkShape::Disc, false, L"Your force's plan"},
+    {Sample::Ship, MarkShape::Hollow, false, L"Moving ship: estimated along its last received plan"},
+    {Sample::Envelope, MarkShape::Hollow, false, L"Faint envelope: command traveling; arrival is not confirmed receipt"},
     {Sample::DashedLine, MarkShape::Disc, true, L"A dark contact's line"},
     {Sample::Sphere, MarkShape::Disc, false, L"A body"},
   };
@@ -361,7 +455,13 @@ void ShowLegend(NeuronClient::Ui& _ui, const Rect& _anchor, const Rect& _map, bo
                     DrawShape(draw, row.shape, at, half, color);
                     break;
                   case LegendRow::Sample::Sphere:
-                    draw.FillSphere(at, half, color, -0.6f, 0.3f, 0.74f);
+                    draw.FillPlanet(at, half, NeuronClient::PlanetMaterial::Ocean, Color{1, 1, 1, 1}, -0.6f, 0.3f, 0.74f);
+                    break;
+                  case LegendRow::Sample::Envelope:
+                    Envelope(draw, at, half, theme.motion.WithAlpha(0.30f));
+                    break;
+                  case LegendRow::Sample::Ship:
+                    CourseArrow(draw, at, {at.x + sample, at.y}, half, theme.accent, true);
                     break;
                   case LegendRow::Sample::SolidLine:
                     draw.Line({at.x - sample, at.y}, {at.x + sample, at.y}, 1.5f, color);
@@ -395,10 +495,64 @@ void ShowLegend(NeuronClient::Ui& _ui, const Rect& _anchor, const Rect& _map, bo
 MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
-  DrawList& draw = _ui.Draw();
+  MapLayers layers(_ui.Draw());
+  DrawList& draw = layers.World();
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   MapResult result;
+  const CommonLogic::SeatBrief emptyBrief;
+  const CommonLogic::SeatBrief& brief = _feed.brief != nullptr ? *_feed.brief : emptyBrief;
+  const std::vector<MapTransmission> transmissions =
+    _feed.view != nullptr ? ReadMapTransmissions(*_feed.view, brief, _feed.now) : std::vector<MapTransmission>{};
+  const std::vector<MapJourney> journeys = _feed.view != nullptr && _feed.system != nullptr
+                                             ? ReadMapJourneys(*_feed.view, brief, *_feed.system, _feed.now)
+                                             : std::vector<MapJourney>{};
+  const bool inspector = _area.Width() >= _ui.Pixels(210.0);
+  const float inspectorWidth = inspector ? _ui.Pixels(75.0) : 0.0f;
+  const Rect chart{_area.left, _area.top, _area.right - inspectorWidth, _area.bottom};
+  const bool compactToolbar = chart.Width() < _ui.Pixels(100.0);
+  const Rect toolbar{chart.left, chart.top, chart.right, chart.top + (compactToolbar ? target * 2.0f + spacing : target)};
+  const float toggleBottom = toolbar.top + target;
+  _ui.Panel(toolbar);
+  const float listWidth = std::max(target, _ui.Measure(L"Transit", _ui.Body(), toolbar.Width()).width + spacing * 2.0f);
+  const float systemWidth = std::max(target, _ui.Measure(L"System", _ui.Body(), toolbar.Width()).width + spacing * 2.0f);
+  const float toggleWidth =
+    std::max(target, (toolbar.Width() - (compactToolbar ? spacing : listWidth + systemWidth + spacing * 3.0f)) * 0.5f);
+  _ui.Toggle(NeuronClient::MakeId("map-signals"), {toolbar.left, toolbar.top, toolbar.left + toggleWidth, toggleBottom},
+             std::format(L"Signals {}", transmissions.size()), m_showCommands);
+  _ui.Toggle(NeuronClient::MakeId("map-ships"),
+             {toolbar.left + toggleWidth + spacing, toolbar.top, toolbar.left + toggleWidth * 2.0f + spacing, toggleBottom},
+             std::format(L"Ships {}", journeys.size()), m_showShips);
+  const float actionsTop = compactToolbar ? toggleBottom + spacing : toolbar.top;
+  const Rect transitButton{toolbar.right - listWidth, actionsTop, toolbar.right, toolbar.bottom};
+  if (_ui.Button(NeuronClient::MakeId("map-system"),
+                 {transitButton.left - spacing - systemWidth, actionsTop, transitButton.left - spacing, toolbar.bottom}, L"System",
+                 NeuronClient::Emphasis::Quiet))
+  {
+    m_pendingChoice.reset();
+    m_pendingFraming = FramingKind::WholeSystem;
+  }
+  if (_ui.Button(NeuronClient::MakeId("map-transit-list"), transitButton, L"Transit", NeuronClient::Emphasis::Quiet))
+  {
+    if (!inspector)
+    {
+      m_transitOpen = !m_transitOpen;
+      if (m_transitOpen)
+      {
+        _ui.OpenPopover(NeuronClient::MakeId("map-transit"));
+      }
+      else
+      {
+        _ui.ClosePopover();
+      }
+    }
+  }
+  if (inspector && m_transitOpen)
+  {
+    m_transitOpen = false;
+    _ui.ClosePopover();
+  }
+  const Rect plotArea{chart.left, toolbar.bottom + spacing, chart.right, chart.bottom};
 
   // The caption line: above the map on the desktop, a sheet at its foot on a tablet or a phone
   // (Interface.md 8.6). A phone is too narrow for the line, its age chip and two buttons of 9 mm
@@ -407,10 +561,15 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   const bool captionOnTop = _ui.Class() == NeuronClient::SizeClass::ThreePanes;
   const bool captionTwoRows = _ui.Class() == NeuronClient::SizeClass::OneColumn;
   const float captionHeight = (captionTwoRows ? target * 2.0f : target) + spacing;
-  const Rect captionRow = captionOnTop ? Rect{_area.left, _area.top, _area.right, _area.top + captionHeight}
-                                       : Rect{_area.left, std::max(_area.top, _area.bottom - captionHeight), _area.right, _area.bottom};
-  const Rect map = captionOnTop ? Rect{_area.left, captionRow.bottom, _area.right, std::max(captionRow.bottom + 1.0f, _area.bottom)}
-                                : Rect{_area.left, _area.top, _area.right, std::max(_area.top + 1.0f, captionRow.top)};
+  const Rect captionRow = captionOnTop
+                            ? Rect{plotArea.left, plotArea.top, plotArea.right, plotArea.top + captionHeight}
+                            : Rect{plotArea.left, std::max(plotArea.top, plotArea.bottom - captionHeight), plotArea.right, plotArea.bottom};
+  const Rect chartMap = captionOnTop
+                          ? Rect{plotArea.left, captionRow.bottom, plotArea.right, std::max(captionRow.bottom + 1.0f, plotArea.bottom)}
+                          : Rect{plotArea.left, plotArea.top, plotArea.right, std::max(plotArea.top + 1.0f, captionRow.top)};
+  const float scaleHeight = target * 1.5f + spacing * 2.0f;
+  const Rect scaleRow{chartMap.left, std::max(chartMap.top, chartMap.bottom - scaleHeight), chartMap.right, chartMap.bottom};
+  const Rect map{chartMap.left, chartMap.top, chartMap.right, std::max(chartMap.top + 1.0f, scaleRow.top)};
   const NeuronClient::Size viewport = {map.Width(), map.Height()};
 
   if (_feed.view == nullptr || _feed.system == nullptr)
@@ -422,7 +581,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   const CommonLogic::PlaceView& view = *_feed.view;
   const double seconds = _feed.now.InSeconds();
   // While a popover of the map is open, a touch on the map is the popover's, not a mark's.
-  const bool overlay = _ui.PopoverOpen(LEGEND_POPOVER) || _ui.PopoverOpen(DETAILS_POPOVER) || _ui.PopoverOpen(CHOOSER_POPOVER);
+  const bool overlay =
+    _ui.PopoverOpen(LEGEND_POPOVER) || _ui.PopoverOpen(DETAILS_POPOVER) || _ui.PopoverOpen(CHOOSER_POPOVER) || m_transitOpen;
 
   // ── What is on the map, in Arden's frame ──────────────────────────────────────────────────────
   std::vector<Item> items;
@@ -471,6 +631,10 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   std::vector<std::optional<CommonLogic::Flight>> plans;
   for (const CommonLogic::ForceReading& reading : view.OwnForces())
   {
+    if (!m_showShips)
+    {
+      continue;
+    }
     // The brief names the force and the command an order to it is sent to (ADR-016).
     const CommonLogic::BriefForce* named = nullptr;
     if (_feed.brief != nullptr)
@@ -488,7 +652,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     item.mark = {MapMarkKind::OwnForce, reading.report.force.index, {}};
     item.worldMeters = place.positionMeters;
     item.shape = place.presumed ? MarkShape::Hollow : MarkShape::Square;
-    item.color = theme.accent;
+    item.color = SHIP_COLOR;
     item.radiusPixels = markRadius;
     item.caption = CaptionForForce(name, reading, place.dockedAt, place.flight.has_value() ? &*place.flight : nullptr, place.presumed,
                                    _feed.now, system);
@@ -636,6 +800,14 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   }
 
   // ── The compact controls at the map's right edge (Interface.md 8.5, 8.7) ───────────────────────
+  const auto regionBand = [&]() -> std::optional<Rect>
+  {
+    if (m_framing != FramingKind::WholeSystem || map.Width() < _ui.Pixels(110.0) || map.Height() < _ui.Pixels(100.0))
+    {
+      return std::nullopt;
+    }
+    return Rect{map.left + spacing, map.top + spacing, map.right - target - spacing * 2.0f, map.top + _ui.Pixels(55.0)};
+  };
   bool moved = false;
   const float control = _ui.Pixels(CONTROL_VISUAL_MILLIMETERS);
   const float controlLeft = map.right - spacing - control;
@@ -691,17 +863,22 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
     const Point at = visual.Center();
     const float ring = control * 0.22f;
-    draw.StrokeCircle(at, ring, 1.5f, theme.text);
-    draw.FillCircle(at, 1.5f, theme.text);
-    draw.Line({at.x - ring * 1.6f, at.y}, {at.x - ring * 0.6f, at.y}, 1.5f, theme.text);
-    draw.Line({at.x + ring * 0.6f, at.y}, {at.x + ring * 1.6f, at.y}, 1.5f, theme.text);
-    draw.Line({at.x, at.y - ring * 1.6f}, {at.x, at.y - ring * 0.6f}, 1.5f, theme.text);
-    draw.Line({at.x, at.y + ring * 0.6f}, {at.x, at.y + ring * 1.6f}, 1.5f, theme.text);
+    DrawList& controls = _ui.Draw();
+    controls.StrokeCircle(at, ring, 1.5f, theme.text);
+    controls.FillCircle(at, 1.5f, theme.text);
+    controls.Line({at.x - ring * 1.6f, at.y}, {at.x - ring * 0.6f, at.y}, 1.5f, theme.text);
+    controls.Line({at.x + ring * 0.6f, at.y}, {at.x + ring * 1.6f, at.y}, 1.5f, theme.text);
+    controls.Line({at.x, at.y - ring * 1.6f}, {at.x, at.y - ring * 0.6f}, 1.5f, theme.text);
+    controls.Line({at.x, at.y + ring * 0.6f}, {at.x, at.y + ring * 1.6f}, 1.5f, theme.text);
   }
   const Rect controlColumn = {controlLeft - spacing, map.top, map.right, controlTop};
 
   // ── The input that moves the view ─────────────────────────────────────────────────────────────
-  const auto onMap = [&](Point _point) { return map.Contains(_point) && !controlColumn.Contains(_point) && !overlay; };
+  const auto onMap = [&](Point _point)
+  {
+    const auto band = regionBand();
+    return map.Contains(_point) && !controlColumn.Contains(_point) && !(band.has_value() && band->Contains(_point)) && !overlay;
+  };
   const auto local = [&](Point _window) { return Point{_window.x - map.left, _window.y - map.top}; };
   std::optional<Point> tap;
   for (const NeuronClient::InputEvent& event : _ui.Input())
@@ -774,6 +951,37 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   m_camera.Settle(system, seconds);
   const NeuronClient::Camera camera = m_camera.CameraAt(system, seconds, viewport);
   const Painter paint(draw, camera, map);
+  draw.FillRect(map, theme.background);
+  // Fixed distant decoration, independent of hidden simulation objects.
+  std::uint32_t starSeed = 7'919;
+  for (std::size_t index = 0; index < 96; ++index)
+  {
+    starSeed = starSeed * 1'664'525u + 1'013'904'223u;
+    const float x = map.left + static_cast<float>(starSeed & 0xFFFFu) / 65'535.0f * map.Width();
+    starSeed = starSeed * 1'664'525u + 1'013'904'223u;
+    const float y = map.top + static_cast<float>(starSeed & 0xFFFFu) / 65'535.0f * map.Height();
+    draw.FillCircle({x, y}, _ui.Pixels(index % 5 == 0 ? 0.12 : 0.07), theme.mutedText.WithAlpha(index % 5 == 0 ? 0.4f : 0.18f));
+  }
+  // Body icons may be enhanced, but never move their model coordinates or cover a neighbour.
+  for (Item& item : items)
+  {
+    if (item.mark.kind != MapMarkKind::Body)
+    {
+      continue;
+    }
+    const Point at = paint.ToScreen(item.worldMeters);
+    float radius = _ui.Pixels(7.5);
+    for (const Item& other : items)
+    {
+      if (other.mark.kind == MapMarkKind::Body && other.mark.index != item.mark.index)
+      {
+        const Point adjacent = paint.ToScreen(other.worldMeters);
+        radius = std::min(radius, std::max(bodyRadius, std::hypot(at.x - adjacent.x, at.y - adjacent.y) * 0.23f));
+      }
+    }
+    const float edge = std::min({at.x - map.left, map.right - at.x, at.y - map.top, map.bottom - at.y});
+    item.radiusPixels = std::max(0.0f, std::min(radius, edge));
+  }
 
   // ── The map, back to front: the grid, orbits, Arden, plans and tracks' geometry, then the marks ──
   const EclipticGrid grid = GridFor(camera);
@@ -794,16 +1002,202 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     draw.FillSphere(star, _ui.Pixels(STAR_RADIUS_MILLIMETERS), STAR_COLOR, 0.0f, 0.0f, 1.0f);
   }
 
-  for (const std::optional<CommonLogic::Flight>& plan : plans)
+  // Local views preserve each group's actual body arrangement. Leaders tie their magnification
+  // to the true position on the main chart; the main chart's distances are never spread apart.
+  const std::optional<Rect> regions = regionBand();
+  std::optional<MapMark> regionChosen;
+  if (regions.has_value() && system.GroupCount() > 0)
   {
-    if (plan.has_value())
+    const auto tiles = NeuronClient::Columns(*regions, system.GroupCount(), spacing);
+    for (std::size_t groupIndex = 0; groupIndex < system.GroupCount(); ++groupIndex)
     {
-      const FlightEnds ends = EndsOf(*plan, system, seconds);
-      paint.Line(ends.fromMeters, ends.toMeters, 1.5f, theme.accent.WithAlpha(0.6f * paint.Share(ends.toMeters)));
+      const auto group = CommonLogic::GroupId{static_cast<std::uint16_t>(groupIndex)};
+      const Rect tile = tiles[groupIndex];
+      const CommonLogic::Vec2 center = system.GroupCenterAt(group, seconds);
+      const Point actual = paint.ToScreen(center);
+      if (map.Contains(actual))
+      {
+        draw.Line({tile.Center().x, tile.bottom}, actual, 1.0f, theme.accent.WithAlpha(0.18f));
+        draw.StrokeCircle(actual, markRadius * 1.8f, 1.0f, theme.accent.WithAlpha(0.6f));
+      }
+      _ui.Panel(tile);
+      const Rect inside = tile.Inflated(-spacing);
+      NeuronClient::TextStyle strong = _ui.Body();
+      strong.weight = NeuronClient::FontWeight::Bold;
+      _ui.LabelLine({inside.left, inside.top, inside.right, inside.top + target}, Widen(system.GroupAt(group).name), strong, theme.text);
+      _ui.LabelLine({inside.left, inside.top + target, inside.right, inside.top + target * 2.0f}, L"Local view · magnified", _ui.Body(),
+                    theme.mutedText);
+      const Rect bodyArea{inside.left, inside.top + target * 2.0f, inside.right, inside.bottom - target};
+      double extent = 1.0;
+      std::wstring names;
+      for (std::size_t index = 0; index < system.BodyCount(); ++index)
+      {
+        const auto body = CommonLogic::BodyId{static_cast<std::uint16_t>(index)};
+        if (system.BodyAt(body).group != group)
+        {
+          continue;
+        }
+        const auto relative = system.BodyPositionAt(body, seconds) - center;
+        extent = std::max(
+          {extent, std::abs(relative.x), std::abs(relative.y) * static_cast<double>(bodyArea.Width() / std::max(1.0f, bodyArea.Height()))});
+        names += (names.empty() ? L"" : L" · ") + Widen(system.BodyAt(body).name);
+      }
+      NeuronClient::Camera detail;
+      detail.Frame({center.x, center.y}, extent * 3.6, {bodyArea.Width(), bodyArea.Height()});
+      for (std::size_t index = 0; index < system.BodyCount(); ++index)
+      {
+        const auto body = CommonLogic::BodyId{static_cast<std::uint16_t>(index)};
+        if (system.BodyAt(body).group != group)
+        {
+          continue;
+        }
+        const auto world = system.BodyPositionAt(body, seconds);
+        Point at = detail.ToScreen({world.x, world.y});
+        at.x += bodyArea.left;
+        at.y += bodyArea.top;
+        float radius = std::min(_ui.Pixels(5.5), bodyArea.Height() * 0.28f);
+        for (std::size_t adjacent = 0; adjacent < system.BodyCount(); ++adjacent)
+        {
+          const auto other = CommonLogic::BodyId{static_cast<std::uint16_t>(adjacent)};
+          if (other == body || system.BodyAt(other).group != group)
+          {
+            continue;
+          }
+          const auto position = system.BodyPositionAt(other, seconds);
+          const Point projected = detail.ToScreen({position.x, position.y});
+          radius = std::min(radius, std::hypot(projected.x + bodyArea.left - at.x, projected.y + bodyArea.top - at.y) * 0.32f);
+        }
+        const auto light = detail.ToView(-world.x, -world.y, 0.0);
+        _ui.Draw().FillPlanet(at, radius, static_cast<NeuronClient::PlanetMaterial>(index % 3u), Color{1, 1, 1, 1},
+                              static_cast<float>(light.right), static_cast<float>(light.up), static_cast<float>(light.toward));
+        if (_ui.Mark(NeuronClient::MakeId("map-region-body", index), at, radius, Color{0, 0, 0, 0}))
+        {
+          regionChosen = MapMark{MapMarkKind::Body, static_cast<std::uint32_t>(index), paint.ToScreen(world)};
+          m_camera.Frame({{center.x, center.y}, extent * 4.0}, system, seconds);
+          m_camera.CenterOn(world, system, seconds);
+          m_framing.reset();
+        }
+      }
+      _ui.LabelLine({inside.left, inside.bottom - target, inside.right, inside.bottom}, names, _ui.Body(), theme.mutedText);
+    }
+  }
+
+  if (m_showShips)
+  {
+    for (const MapJourney& journey : journeys)
+    {
+      paint.Line(journey.ends.fromMeters, journey.ends.toMeters, 1.8f, SHIP_COLOR.WithAlpha(0.78f));
+      const Point toward = paint.ToScreen(journey.ends.toMeters);
+      for (int step = 1; step <= 4; ++step)
+      {
+        const auto point = journey.ends.fromMeters + (journey.ends.toMeters - journey.ends.fromMeters) * (static_cast<double>(step) / 5.0);
+        const Point at = paint.ToScreen(point);
+        if (map.Inflated(-markRadius * 2.0f).Contains(at))
+        {
+          CourseArrow(draw, at, toward, markRadius * 0.6f, SHIP_COLOR.WithAlpha(0.8f));
+        }
+      }
+      const Point reported = paint.ToScreen(journey.reportedMeters);
+      const Point estimated = paint.ToScreen(journey.positionMeters);
+      if (journey.estimated && map.Inflated(-markRadius).Contains(reported) &&
+          std::hypot(reported.x - estimated.x, reported.y - estimated.y) > target)
+      {
+        if (_ui.Mark(NeuronClient::MakeId("map-reported-force", journey.force.index), reported, markRadius, Color{0, 0, 0, 0}))
+        {
+          Choose(MapSubject::OfForce(journey.force));
+        }
+        DrawShape(draw, MarkShape::Square, reported, markRadius * 0.7f, theme.mutedText.WithAlpha(0.75f));
+      }
+    }
+  }
+
+  bool commandActivated = false;
+  const MapTransmission* selectedTransmission = nullptr;
+  for (const MapTransmission& transmission : transmissions)
+  {
+    if (m_selectedOrder == transmission.order)
+    {
+      selectedTransmission = &transmission;
+    }
+    if (!m_showCommands || !transmission.path.has_value())
+    {
+      continue;
+    }
+    const auto& path = *transmission.path;
+    const Color signal = theme.motion.WithAlpha(0.30f);
+    paint.Signal(path.sentFromMeters, path.landsAtMeters, signal, _ui.Pixels(1.2));
+    const Point at = paint.ToScreen(transmission.positionMeters);
+    if (map.Inflated(-markRadius).Contains(at))
+    {
+      if (_ui.Mark(NeuronClient::MakeId("map-command", transmission.order), at, markRadius, Color{0, 0, 0, 0}))
+      {
+        m_selectedOrder = transmission.order;
+        selectedTransmission = &transmission;
+        commandActivated = true;
+      }
+      Envelope(draw, at, markRadius, theme.motion.WithAlpha(m_selectedOrder == transmission.order ? 0.45f : 0.30f));
+    }
+  }
+  if (selectedTransmission == nullptr && !transmissions.empty())
+  {
+    selectedTransmission = &transmissions.front();
+  }
+  std::optional<Rect> inset;
+  if (m_showCommands && selectedTransmission != nullptr && selectedTransmission->path.has_value() && map.Width() > _ui.Pixels(60.0))
+  {
+    const auto& path = *selectedTransmission->path;
+    const Point from = paint.ToScreen(path.sentFromMeters);
+    const Point to = paint.ToScreen(path.landsAtMeters);
+    if (std::hypot(to.x - from.x, to.y - from.y) < target * 2.0f)
+    {
+      const float width = std::min(map.Width() * 0.75f, _ui.Pixels(82.0));
+      const float height = target * 3.0f + spacing;
+      const float detailTop = regions.has_value() ? regions->bottom + spacing : map.top + spacing;
+      const std::array<Rect, 2> candidates{
+        {{map.left + spacing, detailTop, map.left + spacing + width, detailTop + height},
+         {map.left + spacing, map.bottom - spacing - height, map.left + spacing + width, map.bottom - spacing}}};
+      for (const Rect& candidate : candidates)
+      {
+        const bool clear = candidate.top >= map.top && candidate.bottom <= map.bottom &&
+                           std::ranges::none_of(items,
+                                                [&](const Item& _item)
+                                                {
+                                                  const Point at = paint.ToScreen(_item.worldMeters);
+                                                  return candidate.Inflated(_item.radiusPixels + spacing).Contains(at);
+                                                });
+        if (clear)
+        {
+          inset = candidate;
+          break;
+        }
+      }
+      if (inset.has_value())
+      {
+        _ui.Panel(*inset, true);
+        const Rect inside = inset->Inflated(-spacing);
+        _ui.LabelLine({inside.left, inside.top, inside.right, inside.top + target},
+                      L"Signal link detail · " + selectedTransmission->recipient, _ui.Body(), theme.text);
+        const Point left{inside.left + target * 0.5f, inside.Center().y};
+        const Point right{inside.right - target * 0.5f, left.y};
+        BrokenLine(_ui.Draw(), left, right, *inset, theme.motion.WithAlpha(0.30f), _ui.Pixels(1.2));
+        DrawShape(_ui.Draw(), MarkShape::Seat, left, markRadius, theme.accent);
+        DrawShape(_ui.Draw(), MarkShape::Ring, right, markRadius, theme.mutedText);
+        Envelope(_ui.Draw(), {left.x + (right.x - left.x) * static_cast<float>(selectedTransmission->progress), left.y}, markRadius,
+                 theme.motion.WithAlpha(0.30f));
+        const std::wstring status = selectedTransmission->phase == TransmissionPhase::InTransit
+                                      ? L"Arrives " + ClockText(selectedTransmission->arrival, _feed.now)
+                                      : L"Awaiting confirmation";
+        _ui.LabelLine({inside.left, inside.bottom - target, inside.right, inside.bottom}, status, _ui.Body(), theme.text);
+      }
     }
   }
 
   double fastest = 0.0;
+  if (m_showCommands && _feed.delayScaleHundredths > 0 &&
+      std::ranges::any_of(transmissions, [](const MapTransmission& _value) { return _value.phase == TransmissionPhase::InTransit; }))
+  {
+    fastest = CommonLogic::SPEED_OF_LIGHT_METERS_PER_SECOND * 100.0 / static_cast<double>(_feed.delayScaleHundredths);
+  }
   for (std::size_t index = 0; index < system.GroupCount(); ++index)
   {
     fastest = std::max(fastest, system.GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}).orbit.SpeedMetersPerSecond());
@@ -899,13 +1293,28 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       // A body is a sphere lit from Arden, at the middle of the system (D59).
       const CommonLogic::Vec2 toArden = CommonLogic::Vec2{} - item.worldMeters;
       const NeuronClient::ViewVector light = camera.ToView(toArden.x, toArden.y, 0.0);
-      draw.FillSphere(at, item.radiusPixels, color, static_cast<float>(light.right), static_cast<float>(light.up),
-                      static_cast<float>(light.toward));
+      const auto material = static_cast<NeuronClient::PlanetMaterial>(item.mark.index % 3u);
+      draw.FillPlanet(at, item.radiusPixels, material, Color{item.share, item.share, item.share, 1.0f}, static_cast<float>(light.right),
+                      static_cast<float>(light.up), static_cast<float>(light.toward));
     }
     else
     {
       paint.Shadow(item.worldMeters, item.radiusPixels, color);
-      DrawShape(draw, item.shape, at, item.radiusPixels, color);
+      const auto journey =
+        std::ranges::find_if(journeys, [&](const MapJourney& _value)
+                             { return item.mark.kind == MapMarkKind::OwnForce && _value.force.index == item.mark.index; });
+      if (journey != journeys.end())
+      {
+        CourseArrow(draw, at, paint.ToScreen(journey->ends.toMeters), item.radiusPixels * 1.3f, color, true);
+        if (!journey->estimated)
+        {
+          draw.FillCircle(at, item.radiusPixels * 0.4f, color);
+        }
+      }
+      else
+      {
+        DrawShape(draw, item.shape, at, item.radiusPixels, color);
+      }
     }
     if (m_selected.has_value() && SameThing(*m_selected, item.mark))
     {
@@ -916,8 +1325,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   }
 
   // A touch is matched against the marks of the frame it was made on, as the kit's own targets are.
-  std::optional<MapMark> chosenHere;
-  if (tap.has_value())
+  std::optional<MapMark> chosenHere = regionChosen;
+  if (tap.has_value() && !commandActivated)
   {
     const std::vector<std::size_t> under = MarksUnder(m_marks, *tap, target);
     if (under.size() > 1)
@@ -1007,6 +1416,14 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     // The controls are things a label must not cover either.
     std::vector<Rect> obstacles = m_markVisuals;
     obstacles.push_back(controlColumn);
+    if (regions.has_value())
+    {
+      obstacles.push_back(*regions);
+    }
+    if (inset.has_value())
+    {
+      obstacles.push_back(*inset);
+    }
     // A label with no room is not drawn, and its mark keeps its target, so a tap still names it
     // (Interface.md 8.3): on the map that is a choice, not a defect.
     const NeuronClient::LabelPlacement placed = NeuronClient::PlaceLabels(obstacles, labels, sizes, markRadius, map);
@@ -1022,12 +1439,12 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   }
 
   // ── The scale, and the caption line ─────────────────────────────────────────────────────────────
-  ShowScale(_ui, map, camera, m_camera.WidthMeters(), grid);
+  _ui.Panel(scaleRow);
+  ShowScale(_ui, {scaleRow.left, scaleRow.top, scaleRow.right, scaleRow.bottom - target * 0.55f}, camera, m_camera.WidthMeters(), grid);
 
-  if (!captionOnTop)
-  {
-    _ui.Panel(captionRow);
-  }
+  _ui.LabelLine({scaleRow.left + spacing, scaleRow.bottom - target * 0.65f, scaleRow.right, scaleRow.bottom}, L"Body sizes enhanced",
+                _ui.Body(), theme.mutedText);
+  _ui.Panel(captionRow);
   const NeuronClient::TextStyle body = _ui.Body();
   NeuronClient::TextStyle strong = body;
   strong.weight = NeuronClient::FontWeight::Bold;
@@ -1059,13 +1476,13 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     const float chipRight = chipFits && !captionTwoRows ? textRight - chip.width - spacing : textRight;
     const std::wstring name = _ui.FitLine(caption.name, strong, std::max(0.0f, chipRight - textLeft - 2.0f));
     float x = textLeft + widthOf(name, strong);
-    draw.Text(name, strong, {textLeft, textTop, x, textBottom}, theme.text);
+    _ui.Draw().Text(name, strong, {textLeft, textTop, x, textBottom}, theme.text);
     const std::wstring summary = _ui.FitLine(L" · " + caption.summary, body, std::max(0.0f, chipRight - x - 2.0f));
     if (!summary.empty())
     {
       const float summaryLeft = x;
       x += widthOf(summary, body);
-      draw.Text(summary, body, {summaryLeft, textTop, x, textBottom}, theme.text);
+      _ui.Draw().Text(summary, body, {summaryLeft, textTop, x, textBottom}, theme.text);
     }
     if (chipFits)
     {
@@ -1116,8 +1533,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     {
       line += L" · moving with " + Widen(system.GroupAt(*m_camera.Followed()).name);
     }
-    draw.Text(_ui.FitLine(line, body, std::max(0.0f, textRight - textLeft - 2.0f)), body, {textLeft, textTop, textRight, textBottom},
-              theme.mutedText);
+    _ui.Draw().Text(_ui.FitLine(line, body, std::max(0.0f, textRight - textLeft - 2.0f)), body, {textLeft, textTop, textRight, textBottom},
+                    theme.mutedText);
   }
   if (_ui.Button(NeuronClient::MakeId("map-legend-button"), legendButton, L"Legend", NeuronClient::Emphasis::Quiet))
   {
@@ -1169,11 +1586,111 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
 
   if (chosenHere.has_value())
   {
+    m_selectedOrder.reset();
     m_selected = chosenHere;
     result.chosen = SubjectOf(*chosenHere);
   }
+  if (inspector)
+  {
+    ShowTransit(_ui, {chart.right + spacing, _area.top, _area.right, _area.bottom}, _feed, transmissions, journeys);
+  }
+  else if (m_transitOpen)
+  {
+    const float width = std::min(_ui.Pixels(85.0), _ui.Bounds().Width() - spacing * 4.0f);
+    const bool open = _ui.Popover(
+      NeuronClient::MakeId("map-transit"), transitButton, {width, std::min(_ui.Pixels(130.0), _ui.Bounds().Height() - target * 4.0f)},
+      [&](NeuronClient::Ui& _inner, const Rect& _content) { ShowTransit(_inner, _content, _feed, transmissions, journeys); });
+    if (!open)
+    {
+      m_transitOpen = false;
+    }
+  }
   result.redrawAfterSimSeconds = MapRedrawSeconds(fastest, camera.PixelsPerUnit());
   return result;
+}
+
+void MapScreen::ShowTransit(NeuronClient::Ui& _ui, const Rect& _area, const SeatFeed& _feed,
+                            std::span<const MapTransmission> _transmissions, std::span<const MapJourney> _journeys)
+{
+  const float spacing = _ui.SpacingPixels();
+  _ui.Panel(_area);
+  Rect content = _area.Inflated(-spacing);
+  content.top += _ui.Label(content, L"In transit", _ui.Heading(), _ui.Colors().text) + spacing;
+  content.top += _ui.Label(content, std::format(L"Commands {} · Ships {}", _transmissions.size(), _journeys.size()), _ui.Body(),
+                           _ui.Colors().mutedText) +
+                 spacing;
+  std::vector<std::wstring> rows;
+  for (const MapTransmission& value : _transmissions)
+  {
+    std::wstring row = value.title + L" → " + value.recipient;
+    row += value.phase == TransmissionPhase::InTransit ? L"\nIn transit · arrives " + ClockText(value.arrival, _feed.now)
+                                                       : L"\nArrival expected · awaiting confirmation";
+    row +=
+      L"\nFrom your seat at " + ClockText(value.sent, _feed.now) + L" · confirmation expected " + ClockText(value.confirmation, _feed.now);
+    if (value.estimated)
+    {
+      row += L"\nRecipient position estimated";
+    }
+    rows.push_back(std::move(row));
+  }
+  for (const MapJourney& value : _journeys)
+  {
+    rows.push_back(value.name + L" → " + value.destination + L"\nArrives " + ClockText(value.flight.arrival, _feed.now) +
+                   (value.estimated ? L"\nEstimated · report " : L"\nReported ") + ClockText(value.asOf, _feed.now));
+  }
+  if (rows.empty())
+  {
+    _ui.Label(content, L"No commands or ships in transit.", _ui.Body(), _ui.Colors().mutedText);
+    return;
+  }
+  // Rows disappear as confirmations arrive: keep selection attached to an identity, not its old index.
+  m_transitList.selected.reset();
+  if (m_selectedOrder.has_value())
+  {
+    const auto selected = std::ranges::find(_transmissions, *m_selectedOrder, &MapTransmission::order);
+    if (selected != _transmissions.end())
+    {
+      m_transitList.selected = static_cast<std::size_t>(selected - _transmissions.begin());
+    }
+    else
+    {
+      m_selectedOrder.reset();
+    }
+  }
+  else if (m_selected.has_value() && m_selected->kind == MapMarkKind::OwnForce)
+  {
+    const auto selected =
+      std::ranges::find_if(_journeys, [&](const MapJourney& _journey) { return _journey.force.index == m_selected->index; });
+    if (selected != _journeys.end())
+    {
+      m_transitList.selected = _transmissions.size() + static_cast<std::size_t>(selected - _journeys.begin());
+    }
+  }
+  const auto chosen = _ui.PagedList(NeuronClient::MakeId("map-transit-rows"), content, rows, m_transitList);
+  if (chosen.has_value())
+  {
+    if (*chosen < _transmissions.size())
+    {
+      const MapTransmission& value = _transmissions[*chosen];
+      m_selectedOrder = value.order;
+      m_showCommands = true;
+      if (value.path.has_value() && _feed.system != nullptr)
+      {
+        m_camera.CenterOn(value.positionMeters, *_feed.system, _feed.now.InSeconds());
+        m_framing.reset();
+      }
+    }
+    else
+    {
+      const std::size_t index = *chosen - _transmissions.size();
+      if (index < _journeys.size())
+      {
+        m_selectedOrder.reset();
+        m_showShips = true;
+        Choose(MapSubject::OfForce(_journeys[index].force));
+      }
+    }
+  }
 }
 
 } // namespace GameApp

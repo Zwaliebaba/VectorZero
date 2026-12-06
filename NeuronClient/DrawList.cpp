@@ -33,6 +33,36 @@ void DrawList::StrokeRect(const Rect& _rect, Color _color, float _thicknessPixel
   AddShape(shape, _color);
 }
 
+void DrawList::FillGradient(const Rect& _rect, Color _color, float _bottomShare, float _cornerRadiusPixels)
+{
+  if (_rect.Width() <= 0.0f || _rect.Height() <= 0.0f || _color.alpha <= 0.0f)
+  {
+    return;
+  }
+  ShapeInstance shape;
+  shape.x0 = _rect.left;
+  shape.y0 = _rect.top;
+  shape.x1 = _rect.right;
+  shape.y1 = _rect.bottom;
+  shape.radius = std::clamp(_cornerRadiusPixels, 0.0f, std::min(_rect.Width(), _rect.Height()) * 0.5f);
+  shape.padding = std::clamp(_bottomShare, 0.0f, 1.0f);
+  shape.kind = ShapeKind::GradientBox;
+  AddShape(shape, _color);
+}
+
+void DrawList::FillPlanet(Point _center, float _radiusPixels, PlanetMaterial _material, Color _color, float _lightRight, float _lightUp,
+                          float _lightToward)
+{
+  if (_radiusPixels <= 0.0f || _color.alpha <= 0.0f)
+  {
+    return;
+  }
+  FillSphere(_center, _radiusPixels, _color, _lightRight, _lightUp, _lightToward);
+  const auto material = static_cast<std::uint32_t>(_material);
+  const std::uint32_t side = _lightToward >= 0.0f ? 0u : 1u;
+  m_shapes.back().kind = static_cast<ShapeKind>(4u + 2u * std::min(material, 2u) + side);
+}
+
 void DrawList::FillCircle(Point _center, float _radiusPixels, Color _color)
 {
   StrokeCircle(_center, _radiusPixels, 0.0f, _color);

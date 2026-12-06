@@ -228,6 +228,14 @@ public:
     Frame();
   }
 
+  void Advance(CommonLogic::SimDuration _duration)
+  {
+    m_now = m_now + _duration;
+    m_run.CatchUp(m_now);
+    Frame();
+    Frame();
+  }
+
   void Dump(const std::string& _path) const
   {
     std::ofstream out(_path);
@@ -283,8 +291,8 @@ CommonLogic::SimTime Minutes(std::int64_t _minutes)
 
 void Usage()
 {
-  std::fprintf(stderr, "usage: Driver <moment|quiet|drill> <phone|tablet|desktop> [action...]\n"
-                       "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  hint  frame  dump:path.json\n");
+  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill> <phone|tablet|desktop> [action...]\n"
+                       "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  hint  frame  dump:path.json\n");
 }
 
 } // namespace
@@ -302,11 +310,27 @@ int main(int _argc, char** _argv)
   // The scenarios of Design/Playtests/RedesignReview1.md.
   GameLogic::HostedRun run;
   CommonLogic::SimTime now;
-  if (scenario == "moment")
+  if (scenario == "moment" || scenario == "transit")
   {
     run.Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, GameLogic::HostedRun::Raids::Fortnight);
     now = Minutes(3);
     run.CatchUp(now);
+    if (scenario == "transit")
+    {
+      // Real submitted orders and the same simulation as the game, including acknowledgements.
+      for (const CommonLogic::BriefRegion& region : run.Brief().regions)
+      {
+        CommonLogic::OrderRequest request;
+        request.kind = CommonLogic::OrderKind::AskForDetail;
+        request.recipient = region.region;
+        if (!run.Submit(request).has_value())
+        {
+          return 1;
+        }
+      }
+      now = now + CommonLogic::SimDuration::Minutes(1);
+      run.CatchUp(now);
+    }
   }
   else if (scenario == "drill")
   {
@@ -387,6 +411,10 @@ int main(int _argc, char** _argv)
     else if (action.starts_with("key:"))
     {
       driver.Key(static_cast<std::uint8_t>(std::atoi(action.c_str() + 4)));
+    }
+    else if (action.starts_with("advance:"))
+    {
+      driver.Advance(CommonLogic::SimDuration::Minutes(std::stoll(action.substr(8))));
     }
     else if (action == "hint")
     {
