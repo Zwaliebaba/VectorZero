@@ -60,7 +60,7 @@ public:
   {
     return m_placedLabels;
   }
-  /// What the marks drawn on the last frame cover, the sun's included.
+  /// Label exclusion bounds on the last frame, including planetary atmosphere and clearance.
   [[nodiscard]] std::span<const NeuronClient::Rect> MarkVisuals() const noexcept
   {
     return m_markVisuals;

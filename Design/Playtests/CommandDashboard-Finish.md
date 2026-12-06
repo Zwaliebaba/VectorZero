@@ -27,9 +27,11 @@ The first export review caught WIC substituting BGRA for the requested RGBA pixe
 
 Native review images and their revision metadata: [PR 39 evidence branch](https://github.com/Zwaliebaba/VectorZero/tree/evidence/dashboard-pr-39). Build/test history: [PR 39](https://github.com/Zwaliebaba/VectorZero/pull/39).
 
+The owner's subsequent planet-size and text-overlap review is covered by [PR 43](https://github.com/Zwaliebaba/VectorZero/pull/43). Displayed planets are 25% smaller, and text placement reserves their full atmospheric extent plus 1 mm. This includes signal-count badges, which use separate pick targets and leaders when displaced. Regressions compare every drawn text rectangle with actual planetary and atmospheric shapes across local/system/activity framings. The PR records its final native Debug/Release runs and current application artifacts.
+
 ## Owner's ARM64 check
 
-Download the `VectorZero-Release-ARM64` artifact from [the verified Release run](https://github.com/Zwaliebaba/VectorZero/actions/runs/47668332177). Extract it and, from Command Prompt in that folder, use a separate review run:
+Download the `VectorZero-Release-ARM64` artifact from the latest successful Release run linked in [PR 43's validation record](https://github.com/Zwaliebaba/VectorZero/pull/43), which includes the planet-size and label fixes. Extract it and, from Command Prompt in that folder, use a separate review run:
 
 ```bat
 VectorZero.exe --run "%TEMP%\VectorZero-dashboard-review" --dev
