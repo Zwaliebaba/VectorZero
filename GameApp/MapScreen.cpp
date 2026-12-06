@@ -48,6 +48,10 @@ constexpr NeuronClient::WidgetId CHOOSER_POPOVER = NeuronClient::MakeId("map-cho
 constexpr double STAR_RADIUS_MILLIMETERS = 9.0;
 constexpr double BODY_RADIUS_MILLIMETERS = 1.2;
 constexpr double MARK_RADIUS_MILLIMETERS = 1.4;
+/// The owner's native review reduced enhanced worlds by a quarter (Interface.md 20).
+constexpr float PLANET_DISPLAY_SCALE = 0.75f;
+constexpr float PLANET_ATMOSPHERE_SCALE = 1.18f;
+constexpr double PLANET_TEXT_CLEARANCE_MILLIMETERS = 1.0;
 /// A held contact's course, drawn ahead of it, when it has not turned round.
 constexpr double COURSE_TICK_MILLIMETERS = 6.0;
 /// A chord of a circle strays from it by at most this.
@@ -598,6 +602,15 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   std::vector<Item> items;
   const float markRadius = _ui.Pixels(MARK_RADIUS_MILLIMETERS);
   const float bodyRadius = _ui.Pixels(BODY_RADIUS_MILLIMETERS);
+  const float planetTextClearance = _ui.Pixels(PLANET_TEXT_CLEARANCE_MILLIMETERS);
+  const auto labelRadius = [planetTextClearance](const Item& _item)
+  {
+    if (_item.mark.kind == MapMarkKind::Body)
+    {
+      return _item.radiusPixels * PLANET_ATMOSPHERE_SCALE + planetTextClearance;
+    }
+    return _item.mark.kind == MapMarkKind::Seat ? _item.radiusPixels * 1.3f : _item.radiusPixels;
+  };
 
   std::vector<CommonLogic::BodyId> settlements;
   if (_feed.brief != nullptr)
@@ -1035,7 +1048,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       }
     }
     const float edge = std::min({at.x - map.left, map.right - at.x, at.y - map.top, map.bottom - at.y});
-    item.radiusPixels = std::max(0.0f, std::min(radius, edge));
+    item.radiusPixels = std::max(0.0f, std::min(radius, edge)) * PLANET_DISPLAY_SCALE;
   }
 
   std::vector<Item*> displayedWorlds;
@@ -1217,7 +1230,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         {
           return _item.mark.kind == MapMarkKind::Body && !_item.clustered && _item.radiusPixels > 0 &&
                  overlaps(_candidate, Rect{_item.mark.center.x, _item.mark.center.y, _item.mark.center.x, _item.mark.center.y}.Inflated(
-                                        _item.radiusPixels + spacing));
+                                        labelRadius(_item) + spacing));
         });
     };
     // Search along the nearest edge first, then the other columns. World symbols and controls
@@ -1438,8 +1451,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
                            std::ranges::none_of(items,
                                                 [&](const Item& _item)
                                                 {
-                                                  const Point at = paint.ToScreen(_item.worldMeters);
-                                                  return candidate.Inflated(_item.radiusPixels + spacing).Contains(at);
+                                                  const Point at = _item.mark.kind == MapMarkKind::Body ? _item.mark.center : _item.anchor;
+                                                  return candidate.Inflated(labelRadius(_item) + spacing).Contains(at);
                                                 });
         if (clear)
         {
@@ -1648,7 +1661,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         material == NeuronClient::PlanetMaterial::Rock ? Color{0.65f, 0.35f, 0.19f, 0.16f} : Color{0.24f, 0.56f, 0.91f, 0.30f};
       if (item.radiusPixels > bodyRadius * 2.0f)
       {
-        draw.FillGlow(at, item.radiusPixels * 1.18f, air);
+        draw.FillGlow(at, item.radiusPixels * PLANET_ATMOSPHERE_SCALE, air);
         draw.StrokeCircle(at, item.radiusPixels + 1.0f, 1.8f, air);
       }
       draw.FillPlanet(at, item.radiusPixels, material, Color{item.share, item.share, item.share, 1.0f}, static_cast<float>(light.right),
@@ -1728,8 +1741,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       if (!item.clustered && paint.Shows(item.mark.center))
       {
         ordered.push_back(&item);
-        m_markVisuals.push_back(Rect{item.mark.center.x, item.mark.center.y, item.mark.center.x, item.mark.center.y}.Inflated(
-          item.mark.kind == MapMarkKind::Seat ? item.radiusPixels * 1.3f : item.radiusPixels));
+        m_markVisuals.push_back(
+          Rect{item.mark.center.x, item.mark.center.y, item.mark.center.x, item.mark.center.y}.Inflated(labelRadius(item)));
       }
     }
     if (paint.Shows(star))
@@ -1753,10 +1766,11 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         continue;
       }
       MapLabel label;
-      label.leftPixels = item->mark.center.x - item->radiusPixels;
-      label.rightPixels = item->mark.center.x + item->radiusPixels;
+      const float radius = labelRadius(*item);
+      label.leftPixels = item->mark.center.x - radius;
+      label.rightPixels = item->mark.center.x + radius;
       label.centerYPixels = item->mark.center.y;
-      label.halfHeightPixels = item->radiusPixels;
+      label.halfHeightPixels = radius;
       labels.push_back(std::move(label));
       texts.push_back(item->label.empty() ? item->caption.name : item->label);
       bold.push_back(chosen);

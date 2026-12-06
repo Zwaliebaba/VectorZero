@@ -444,29 +444,51 @@ public:
     Assert::IsTrue(harness.Map().View().WidthMeters() < CommonLogic::METERS_PER_AU * 0.01);
   }
 
-  // MvpPlan S4.17's test: at the owner's moment, with contact 8 chosen, no label covers a mark, on a
-  // desktop's pane and a phone, tilted and flat.
+  // Labels clear marks and the actual rendered planetary glow across framings, tilted and flat.
   TEST_METHOD(AtTheOwnersMomentNoLabelCoversAMark)
   {
     const OwnersMoment moment;
-    for (const NeuronClient::Size viewport : {DESKTOP_PANE, PHONE})
+    for (const NeuronClient::Size viewport : {DESKTOP, DESKTOP_PANE, PHONE})
     {
       for (const bool flat : {false, true})
       {
-        MapHarness harness(viewport);
-        harness.Map().Choose(MapSubject::OfContact(ForceId{CONTACT_8}));
-        static_cast<void>(harness.Frame(moment.Feed()));
-        if (flat)
+        for (const std::wstring_view framing : {L"Local", L"System", L"Fit activity"})
         {
-          static_cast<void>(harness.Frame(moment.Feed(), {harness.Tap(L"2D")}));
-        }
-        static_cast<void>(harness.Frame(moment.Feed()));
-        Assert::IsFalse(harness.Map().PlacedLabels().empty());
-        for (const Rect& label : harness.Map().PlacedLabels())
-        {
-          for (const Rect& mark : harness.Map().MarkVisuals())
+          MapHarness harness(viewport);
+          harness.Map().Choose(MapSubject::OfContact(ForceId{CONTACT_8}));
+          static_cast<void>(harness.Frame(moment.Feed()));
+          static_cast<void>(harness.Frame(moment.Feed(), {harness.Tap(framing)}));
+          if (flat)
           {
-            Assert::IsFalse(Overlap(label, mark), L"a label covers a mark");
+            static_cast<void>(harness.Frame(moment.Feed(), {harness.Tap(L"2D")}));
+          }
+          static_cast<void>(harness.Frame(moment.Feed()));
+          Assert::IsFalse(harness.Map().PlacedLabels().empty());
+          for (const Rect& label : harness.Map().PlacedLabels())
+          {
+            for (const Rect& mark : harness.Map().MarkVisuals())
+            {
+              Assert::IsFalse(Overlap(label, mark), L"a label covers a mark");
+            }
+            for (const auto& glow : harness.Drawn().Shapes())
+            {
+              if (glow.kind != NeuronClient::ShapeKind::Glow)
+              {
+                continue;
+              }
+              const bool atmosphere = std::ranges::any_of(harness.Drawn().Shapes(),
+                                                          [&](const auto& _shape)
+                                                          {
+                                                            return _shape.kind >= NeuronClient::ShapeKind::OceanFront &&
+                                                                   _shape.kind <= NeuronClient::ShapeKind::IceBehind &&
+                                                                   std::abs((_shape.x0 + _shape.x1) - (glow.x0 + glow.x1)) < 0.1f &&
+                                                                   std::abs((_shape.y0 + _shape.y1) - (glow.y0 + glow.y1)) < 0.1f;
+                                                          });
+              if (atmosphere)
+              {
+                Assert::IsFalse(Overlap(label, Rect{glow.x0, glow.y0, glow.x1, glow.y1}), L"a label covers a planet's atmosphere");
+              }
+            }
           }
         }
       }
