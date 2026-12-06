@@ -4,6 +4,7 @@
 #include "MapCamera.h"
 #include "MapMarks.h"
 #include "MapSubject.h"
+#include "MapTransit.h"
 #include "PlaceView.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
@@ -95,6 +96,14 @@ public:
   }
 
 private:
+  void ShowTransit(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed,
+                   std::span<const MapTransmission> _transmissions, std::span<const MapJourney> _journeys);
+
+  bool m_showCommands = true;
+  bool m_showShips = true;
+  bool m_transitOpen = false;
+  std::optional<std::uint64_t> m_selectedOrder;
+  NeuronClient::Ui::ListState m_transitList;
   MapCamera m_camera;
   std::optional<FramingKind> m_pendingFraming;
   std::optional<FramingKind> m_framing;

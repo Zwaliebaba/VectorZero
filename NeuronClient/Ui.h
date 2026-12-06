@@ -72,25 +72,25 @@ struct Theme
   Color accentText;
   Color focus;
   Color needs;    // amber: what asks for the player
-  Color standing; // teal: what is done in advance
-  Color motion;   // violet: what is under way
+  Color standing; // steel: what is done in advance
+  Color motion;   // blue-grey: what is under way
   Color warning;  // red: what is overdue or lost, and what destroys
 };
 
 inline constexpr Theme DEFAULT_THEME = {
-  {0.015f, 0.022f, 0.045f, 1.0f}, // background: deep space, a little blue
-  {0.055f, 0.075f, 0.120f, 1.0f}, // panel
-  {0.105f, 0.135f, 0.210f, 1.0f}, // raised: a button at rest
-  {0.180f, 0.230f, 0.350f, 1.0f}, // pressed
-  {0.880f, 0.910f, 0.960f, 1.0f}, // text
-  {0.580f, 0.640f, 0.740f, 1.0f}, // muted text
-  {0.300f, 0.620f, 0.950f, 1.0f}, // accent
-  {0.020f, 0.040f, 0.080f, 1.0f}, // text on the accent
-  {1.000f, 0.780f, 0.250f, 1.0f}, // the keyboard focus ring
-  {0.949f, 0.706f, 0.255f, 1.0f}, // needs: #F2B441
-  {0.373f, 0.780f, 0.722f, 1.0f}, // standing: #5FC7B8
-  {0.663f, 0.545f, 0.941f, 1.0f}, // motion: #A98BF0
-  {0.949f, 0.443f, 0.420f, 1.0f}, // warning: #F2716B
+  {0.043f, 0.067f, 0.098f, 1.0f}, // canvas #0B1119
+  {0.106f, 0.173f, 0.239f, 1.0f}, // panel upper tone #1B2C3D
+  {0.141f, 0.231f, 0.314f, 1.0f}, // raised #243B50
+  {0.184f, 0.306f, 0.416f, 1.0f}, // pressed
+  {0.894f, 0.922f, 0.953f, 1.0f}, // text #E4EBF3
+  {0.675f, 0.737f, 0.796f, 1.0f}, // supporting text #ACBCCB
+  {0.475f, 0.718f, 0.886f, 1.0f}, // brighter steel blue #79B7E2
+  {0.043f, 0.067f, 0.098f, 1.0f}, // dark text on blue
+  {0.894f, 0.953f, 1.000f, 1.0f}, // distinct keyboard focus
+  {0.847f, 0.682f, 0.396f, 1.0f}, // actual deadline/caution #D8AE65
+  {0.694f, 0.753f, 0.796f, 1.0f}, // neutral steel standing orders
+  {0.600f, 0.722f, 0.812f, 1.0f}, // blue-grey communication #99B8CF
+  {0.827f, 0.553f, 0.502f, 1.0f}, // muted oxide/coral #D38D80
 };
 
 /// How much a button asks to be pressed (Interface.md 3.3). At most one Primary is on screen.
@@ -241,7 +241,7 @@ public:
   [[nodiscard]] std::wstring FitLine(std::wstring_view _text, const TextStyle& _style, float _widthPixels) const;
 
   // ── Widgets ──────────────────────────────────────────────────────────────────────────────────
-  void Panel(const Rect& _area);
+  void Panel(const Rect& _area, bool _selected = false);
 
   /// Text wrapped at the width of _area, from its top left. Returns the height it took.
   float Label(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color);

@@ -743,6 +743,8 @@ std::optional<CommonLogic::OrderMoments> World::Draft(CommonLogic::SeatId _seat,
   moments.done = moments.lands + CommonLogic::CarryOutDuration(_request.kind);
   moments.resultKnown =
     CommonLogic::ArrivalAtReceiver(recipientAt(moments.done.InSeconds()), moments.done, seatAt, _delayScaleHundredths).arrival;
+  moments.path =
+    CommonLogic::OrderPath{seatAt(_now.InSeconds()), recipientAt(moments.lands.InSeconds()), seatAt(moments.acknowledged.InSeconds())};
   return moments;
 }
 

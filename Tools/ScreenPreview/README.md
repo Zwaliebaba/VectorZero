@@ -6,12 +6,12 @@ The layout, the words and the hit-testing are the game's own. The text is not: t
 
 **These are not GPU captures, and they never stand in for the device run (AGENTS.md §3).** Every picture says so in a strip at its foot.
 
-This is a development tool under `Tools/`. It never ships and never links into the game, so Pillow, fontTools and the Inter font are allowed here (AGENTS.md R14).
+This is a development tool under `Tools/`. It never ships and never links into the game, so Pillow, fontTools, numpy and the Inter font are allowed here (AGENTS.md R14).
 
 ## What it needs
 
 - Linux with g++ 13 or later (C++23).
-- Python 3.10 or later, with Pillow and fontTools: `pip install pillow fonttools`.
+- Python 3.10 or later, with Pillow, fontTools and numpy: `pip install pillow fonttools numpy`.
 - The Inter and DejaVu fonts: `apt install fonts-inter fonts-dejavu-core`. DejaVu supplies the few glyphs Inter lacks, such as ⛨ and ⌖.
 
 ## Running it
@@ -56,6 +56,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | Scenario | What it is |
 |---|---|
 | `moment` | The generated fortnight of `HOSTED_RUN_SEED` at Mon 07:03: the raid on Vesper, with you aboard the court ship (Interface.md 15) |
+| `transit` | The same run at Mon 07:04, after submitting a real detail request to each governor at 07:03 |
 | `quiet` | The one-raid run at Thu 07:00, with a standing-order change sent to the Pale, a minute later: nothing needs you |
 | `drill` | The one-raid run at Mon 07:20: two convoys and Home need you |
 
@@ -75,15 +76,16 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `line:Prefix` | Taps the first drawn text that starts with `Prefix` |
 | `at:X,Y` | Taps a point, in pixels |
 | `key:N` | Presses number key N; 1 to 4 are the tabs and the map |
-| `hint` | Closes any first-encounter hints showing, by their "Got it" |
+| `advance:Minutes` | Advances the real run by this many minutes, then draws again |
+| `hint` | Closes any requested hints showing, by their "Got it" |
 | `frame` | Draws one more frame |
 | `dump:path.json` | Writes the current frame |
 
-A first-encounter hint takes the next tap anywhere on the screen, as it does in the game. So put `hint` before a tap that must land.
+Hints stay closed until requested from the game's menu.
 
 ## What it does not show
 
 - **The font.** Text is wrapped greedily at spaces, in Inter, with a line height of 1.33 em. Segoe UI is slightly narrower, so a line that only just wraps here may not on the device.
-- **Shading.** Spheres are drawn as flat discs, and the map's grid fade and shadows are approximations.
+- **Shading.** Spheres use the native shader's Lambert lighting and procedural ocean/rock/ice material families. Floating-point details, grid fade and shadows remain software approximations.
 - **Rendering detail.** There is no DirectWrite layout, no glyph atlas and no multisampling.
-- **Time.** It shows one moment. Nothing animates, and the run does not advance while the driver taps.
+- **Time.** Nothing animates between frames. The run advances only when an `advance` action asks it to.

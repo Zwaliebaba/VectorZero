@@ -14,7 +14,7 @@ namespace
 {
 
 constexpr double SPACING_MILLIMETERS = 2.0;
-constexpr double CORNER_MILLIMETERS = 1.2;
+constexpr double CORNER_MILLIMETERS = 0.5;
 constexpr double ROW_PADDING_MILLIMETERS = 2.0;
 constexpr double PAGE_SWIPE_MILLIMETERS = 8.0; // a pan shorter than this on a list does not turn the page
 constexpr float HEADING_SCALE = 1.35f;
@@ -438,9 +438,15 @@ std::wstring Ui::FitLine(std::wstring_view _text, const TextStyle& _style, float
   return lineWidth(line) <= _widthPixels ? line : std::wstring();
 }
 
-void Ui::Panel(const Rect& _area)
+void Ui::Panel(const Rect& _area, bool _selected)
 {
-  m_draw->FillRect(_area, m_theme.panel, Pixels(CORNER_MILLIMETERS));
+  const float corner = Pixels(CORNER_MILLIMETERS);
+  const Color fill = _selected ? m_theme.raised : m_theme.panel;
+  m_draw->FillGradient(_area, fill, 0.63f, corner);
+  m_draw->StrokeRect(_area, _selected ? m_theme.accent : m_theme.mutedText.WithAlpha(0.28f), 1.0f, corner);
+  const float edge = std::min(Pixels(0.25), _area.Height());
+  m_draw->FillRect({_area.left + corner, _area.top, _area.right - corner, _area.top + edge},
+                   m_theme.accent.WithAlpha(_selected ? 0.5f : 0.16f));
 }
 
 float Ui::Label(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color)
@@ -504,12 +510,13 @@ bool Ui::Button(WidgetId _id, const Rect& _visual, std::wstring_view _label, Emp
   switch (_emphasis)
   {
   case Emphasis::Primary:
-    m_draw->FillRect(_visual, m_theme.accent, corner);
+    m_draw->FillGradient(_visual, m_theme.accent, 0.78f, corner);
     m_draw->StrokeRect(_visual, pressed ? m_theme.text : m_theme.accent, pressed ? PRESSED_OUTLINE_PIXELS : 1.0f, corner);
     style.weight = FontWeight::Bold;
     textColor = m_theme.accentText;
     break;
   case Emphasis::Secondary:
+    m_draw->FillGradient(_visual, m_theme.panel, 0.65f, corner);
     if (pressed)
     {
       m_draw->FillRect(_visual, m_theme.pressed, corner);
@@ -630,7 +637,18 @@ bool Ui::Choice(WidgetId _id, const Rect& _area, std::span<const std::wstring_vi
 
 bool Ui::Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view> _labels, std::size_t& _selected)
 {
-  const std::vector<Rect> cells = Columns(_area, _labels.size(), 0.0f);
+  std::vector<Rect> cells;
+  float left = _area.left;
+  for (const std::wstring_view label : _labels)
+  {
+    const float width = std::max(TargetPixels(), Measure(label, Heading(), _area.Width()).width + SpacingPixels() * 3.0f);
+    cells.push_back({left, _area.top, left + width, _area.bottom});
+    left += width;
+  }
+  if (left > _area.right)
+  {
+    cells = Columns(_area, _labels.size(), 0.0f);
+  }
   bool changed = false;
   for (std::size_t index = 0; index < _labels.size(); ++index)
   {
@@ -729,8 +747,7 @@ std::optional<std::size_t> Ui::PagedList(WidgetId _id, const Rect& _area, std::s
       _state.selected = row;
     }
     const bool selected = _state.selected == row;
-    const Color fill = selected ? m_theme.pressed : (IsPressed(rowId) ? m_theme.raised : m_theme.panel);
-    m_draw->FillRect(visual, fill, Pixels(CORNER_MILLIMETERS));
+    Panel(visual, selected || IsPressed(rowId));
     if (selected)
     {
       // Selection is a bar at the leading edge as well as a lighter fill.
@@ -802,7 +819,7 @@ bool Ui::Option(WidgetId _id, const Rect& _visual, const OptionDesc& _option, bo
   const float corner = Pixels(CORNER_MILLIMETERS);
 
   const Color fill = _selected ? m_theme.raised : (IsPressed(_id) ? m_theme.pressed : m_theme.panel);
-  m_draw->FillRect(_visual, fill, corner);
+  m_draw->FillGradient(_visual, fill, _selected ? 0.78f : 0.63f, corner);
   m_draw->StrokeRect(_visual, _selected ? m_theme.accent : m_theme.mutedText.WithAlpha(0.35f),
                      IsPressed(_id) ? PRESSED_OUTLINE_PIXELS : 1.0f, corner);
   if (_selected)
@@ -965,7 +982,7 @@ bool Ui::TimeChip(WidgetId _id, const Rect& _visual, std::wstring_view _text)
 {
   AddTarget(_id, _visual);
   const bool pressed = IsPressed(_id);
-  const float radius = _visual.Height() * 0.5f;
+  const float radius = Pixels(CORNER_MILLIMETERS);
   if (pressed)
   {
     m_draw->FillRect(_visual, m_theme.pressed, radius);
@@ -988,7 +1005,7 @@ FooterLayout Ui::PinnedFooter(const Rect& _area, std::size_t _rows)
   const float height = rows * TargetPixels() + (rows - 1.0f) * spacing * 0.5f + 2.0f * spacing;
   const float top = std::max(_area.top, _area.bottom - height);
   const Rect footer = {_area.left, top, _area.right, _area.bottom};
-  m_draw->FillRect(footer, m_theme.panel);
+  Panel(footer);
   m_draw->FillRect({footer.left, footer.top, footer.right, footer.top + 1.0f}, m_theme.mutedText.WithAlpha(0.35f));
   return {{_area.left, _area.top, _area.right, top}, footer.Inflated(-spacing)};
 }

@@ -4,6 +4,9 @@
 
 #include "SaveArchive.h"
 
+#include <cmath>
+#include <initializer_list>
+
 namespace CommonLogic
 {
 
@@ -42,6 +45,24 @@ void OrderMoments::Serialize(NeuronCore::SaveArchive& _archive)
   done.Serialize(_archive);
   resultKnown.Serialize(_archive);
   _archive.Value(estimated);
+  bool present = path.has_value();
+  _archive.Value(present);
+  if (_archive.IsReading())
+  {
+    path = present ? std::optional<OrderPath>{OrderPath{}} : std::nullopt;
+  }
+  if (path.has_value())
+  {
+    for (Vec2* point : {&path->sentFromMeters, &path->landsAtMeters, &path->confirmationAtMeters})
+    {
+      _archive.Value(point->x);
+      _archive.Value(point->y);
+      if (!std::isfinite(point->x) || !std::isfinite(point->y))
+      {
+        _archive.Fail();
+      }
+    }
+  }
 }
 
 } // namespace CommonLogic

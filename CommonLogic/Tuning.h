@@ -266,7 +266,7 @@ inline constexpr std::int64_t SAVE_INTERVAL_MINUTES = 10;
 
 /// Free zoom runs from a view this narrow to one this wide, measured across the map.
 inline constexpr double MAP_NARROWEST_VIEW_METERS = 1.0e5;
-inline constexpr double MAP_WIDEST_VIEW_METERS = 1.0e13;
+inline constexpr double MAP_WIDEST_VIEW_METERS = 1.0e14; // holds the outer orbit at wide desktop aspects too
 
 /// One notch of the wheel away from the player narrows the view to this share of a hundred, as a
 /// divisor: 150 shows two thirds of the width. A notch towards the player widens it as much.

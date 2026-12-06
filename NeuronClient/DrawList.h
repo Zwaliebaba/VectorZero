@@ -21,6 +21,21 @@ enum class ShapeKind : std::uint32_t
   Segment = 1,      // a line between two points with round ends
   SphereFront = 2,  // a lit sphere, its light on the viewer's side of it
   SphereBehind = 3, // a lit sphere, its light beyond it
+  OceanFront = 4,
+  OceanBehind = 5,
+  RockFront = 6,
+  RockBehind = 7,
+  IceFront = 8,
+  IceBehind = 9,
+  GradientBox = 10,
+};
+
+/// Illustrative spherical material; it changes no world geometry or physics.
+enum class PlanetMaterial : std::uint8_t
+{
+  Ocean,
+  Rock,
+  Ice
 };
 
 /// One shape as the shapes pipeline reads it (Shader/ShapeVS.hlsl). Its layout is the shader's.
@@ -33,7 +48,7 @@ struct ShapeInstance
   float radius = 0.0f;    // Box: the corner radius. Segment: half the line's width. Sphere: its radius.
   float thickness = 0.0f; // zero for a filled shape; otherwise the width of its outline. Sphere: the light's rightward part.
   ShapeKind kind = ShapeKind::Box;
-  float padding = 0.0f; // Sphere: the light's upward part; its part towards the viewer follows, its sign from the kind
+  float padding = 0.0f; // Sphere: light's upward part (toward sign from kind). GradientBox: bottom brightness.
 
   std::array<float, 4> color = {}; // premultiplied
 };
@@ -88,12 +103,16 @@ public:
 
   void FillRect(const Rect& _rect, Color _color, float _cornerRadiusPixels = 0.0f);
   void StrokeRect(const Rect& _rect, Color _color, float _thicknessPixels, float _cornerRadiusPixels = 0.0f);
+  /// One shape: its hue shades vertically from full strength to _bottomShare, with constant alpha.
+  void FillGradient(const Rect& _rect, Color _color, float _bottomShare, float _cornerRadiusPixels = 0.0f);
   void FillCircle(Point _center, float _radiusPixels, Color _color);
   void StrokeCircle(Point _center, float _radiusPixels, float _thicknessPixels, Color _color);
   /// A sphere of _radiusPixels about _center, shaded by a light from the unit direction _light as
   /// the viewer sees it (right, up, towards the viewer), with a little light everywhere so that its
   /// dark side still shows. A light straight at the viewer gives a full disc darkening at its rim.
   void FillSphere(Point _center, float _radiusPixels, Color _color, float _lightRight, float _lightUp, float _lightToward);
+  void FillPlanet(Point _center, float _radiusPixels, PlanetMaterial _material, Color _color, float _lightRight, float _lightUp,
+                  float _lightToward);
   void Line(Point _from, Point _to, float _widthPixels, Color _color);
   void Text(std::wstring_view _text, const TextStyle& _style, const Rect& _bounds, Color _color);
 

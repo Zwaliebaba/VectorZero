@@ -110,6 +110,7 @@ private:
   std::optional<MapSubject> m_mapFollows; // what the map was last handed from the Briefing
   GlossaryPage m_glossaryPage;
   SeenHints m_hints;
+  bool m_hintsRequested = false;
   std::optional<Hint> m_hintShown;                                         // the hint on screen, one at a time
   std::array<std::optional<NeuronClient::Rect>, HINT_COUNT> m_hintAnchors; // where each hint's moment was seen this frame
   std::optional<NeuronClient::Rect> m_doneButton;

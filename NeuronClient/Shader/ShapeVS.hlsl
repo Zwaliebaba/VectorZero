@@ -7,8 +7,8 @@ struct Shape
   float4 ends;      // Box: top left and bottom right. Segment: the two ends.
   float radius;     // Box: the corner radius. Segment: half the line's width.
   float thickness;  // zero when filled; otherwise the outline's width, inside the edge
-  uint kind;        // 0 Box, 1 Segment, 2 a sphere lit from in front, 3 a sphere lit from behind
-  float padding;    // a sphere: the light's upward part
+  uint kind;        // 0 Box, 1 Segment, 2..9 sphere material/light side, 10 GradientBox
+  float padding;    // sphere: light's upward part; gradient: bottom brightness
   float4 color;     // premultiplied
 };
 
