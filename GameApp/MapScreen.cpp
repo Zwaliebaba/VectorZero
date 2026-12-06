@@ -1027,7 +1027,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     float radius = std::min(_ui.Pixels(item.groupRepresentative ? 9.0 : (item.mark.index % 3u == 0 ? 22.0 : 14.0)), map.Width() * 0.18f);
     for (const Item& other : items)
     {
-      if (other.mark.kind == MapMarkKind::Body && other.mark.index != item.mark.index && !other.clustered)
+      if (!item.groupRepresentative && other.mark.kind == MapMarkKind::Body && other.mark.index != item.mark.index && !other.clustered)
       {
         const Point adjacent = paint.ToScreen(other.worldMeters);
         radius = std::min(
@@ -1036,6 +1036,57 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
     const float edge = std::min({at.x - map.left, map.right - at.x, at.y - map.top, map.bottom - at.y});
     item.radiusPixels = std::max(0.0f, std::min(radius, edge));
+  }
+
+  std::vector<Item*> displayedWorlds;
+  for (auto& item : items)
+  {
+    item.anchor = paint.ToScreen(item.worldMeters);
+    item.mark.center = item.anchor;
+    if (item.mark.kind != MapMarkKind::Body || item.clustered || !map.Contains(item.anchor))
+    {
+      continue;
+    }
+    if (item.groupRepresentative)
+    {
+      const auto clear = [&](Point _at)
+      {
+        if (!map.Inflated(-item.radiusPixels - spacing).Contains(_at))
+        {
+          return false;
+        }
+        const Point sun = paint.ToScreen({});
+        if (std::hypot(_at.x - sun.x, _at.y - sun.y) < item.radiusPixels + _ui.Pixels(STAR_RADIUS_MILLIMETERS) + spacing)
+        {
+          return false;
+        }
+        return std::ranges::none_of(displayedWorlds,
+                                    [&](const Item* _other) {
+                                      return std::hypot(_at.x - _other->mark.center.x, _at.y - _other->mark.center.y) <
+                                             item.radiusPixels + _other->radiusPixels + target;
+                                    });
+      };
+      if (!clear(item.mark.center))
+      {
+        bool placed = false;
+        for (int ring = 1; ring <= 10 && !placed; ++ring)
+        {
+          for (int step = 0; step < 12; ++step)
+          {
+            const float angle = static_cast<float>(step) * 0.5235988f;
+            const float distance = target * static_cast<float>(ring);
+            const Point candidate{item.anchor.x + std::cos(angle) * distance, item.anchor.y + std::sin(angle) * distance};
+            if (clear(candidate))
+            {
+              item.mark.center = candidate;
+              placed = true;
+              break;
+            }
+          }
+        }
+      }
+    }
+    displayedWorlds.push_back(&item);
   }
 
   // ── The map, back to front: the grid, orbits, Arden, plans and tracks' geometry, then the marks ──
@@ -1441,8 +1492,16 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     {
       continue;
     }
-    Point at = paint.ToScreen(item.worldMeters);
-    item.anchor = at;
+    Point at = item.mark.kind == MapMarkKind::Body ? item.mark.center : item.anchor;
+    if (item.groupRepresentative && std::hypot(at.x - item.anchor.x, at.y - item.anchor.y) > 1.0f)
+    {
+      const float dx = item.anchor.x - at.x;
+      const float dy = item.anchor.y - at.y;
+      const float length = std::hypot(dx, dy);
+      draw.Line(item.anchor, {at.x + dx / length * item.radiusPixels, at.y + dy / length * item.radiusPixels}, 1.0f,
+                theme.accent.WithAlpha(0.35f));
+      draw.StrokeCircle(item.anchor, _ui.Pixels(0.6), 1.2f, theme.accent);
+    }
     if (item.mark.kind != MapMarkKind::Body && paint.Shows(at))
     {
       const auto clear = [&](Point _candidate)
@@ -1457,7 +1516,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
           {
             continue;
           }
-          const Point center = paint.ToScreen(body.worldMeters);
+          const Point center = body.mark.center;
           if (std::hypot(_candidate.x - center.x, _candidate.y - center.y) < body.radiusPixels + target * 0.6f)
           {
             return false;
@@ -1671,7 +1730,11 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         const Point end{std::clamp(attachment.x, rect->left, rect->right), std::clamp(attachment.y, rect->top, rect->bottom)};
         if (std::hypot(end.x - attachment.x, end.y - attachment.y) > _ui.Pixels(3.0))
         {
-          draw.Line(attachment, end, 1.0f, theme.accent.WithAlpha(0.25f));
+          const float dx = end.x - attachment.x;
+          const float dy = end.y - attachment.y;
+          const float length = std::hypot(dx, dy);
+          const float radius = std::min(labels[index].halfHeightPixels, length);
+          draw.Line({attachment.x + dx / length * radius, attachment.y + dy / length * radius}, end, 1.0f, theme.accent.WithAlpha(0.25f));
         }
         draw.Text(texts[index], bold[index] ? boldStyle : labelStyle, *rect, labels[index].bodies.empty() ? theme.text : theme.mutedText);
         m_placedLabels.push_back(*rect);
@@ -1683,8 +1746,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   _ui.Panel(scaleRow);
   ShowScale(_ui, {scaleRow.left, scaleRow.top, scaleRow.right, scaleRow.bottom - target * 0.55f}, camera, m_camera.WidthMeters(), grid);
 
-  _ui.LabelLine({scaleRow.left + spacing, scaleRow.bottom - target * 0.65f, scaleRow.right, scaleRow.bottom}, L"Body sizes enhanced",
-                _ui.Body(), theme.mutedText);
+  _ui.LabelLine({scaleRow.left + spacing, scaleRow.bottom - target * 0.65f, scaleRow.right, scaleRow.bottom},
+                L"Symbols enhanced · leaders show positions", _ui.Body(), theme.mutedText);
   _ui.Panel(captionRow);
   const NeuronClient::TextStyle body = _ui.Body();
   NeuronClient::TextStyle strong = body;
@@ -1885,9 +1948,22 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     const auto order =
       m_selectedOrder.has_value() ? std::ranges::find(transmissions, *m_selectedOrder, &MapTransmission::order) : transmissions.end();
     const Item* subject = m_selected.has_value() ? find(*m_selected) : nullptr;
+    if (order != transmissions.end() || subject != nullptr)
+    {
+      const float width = _inner.Pixels(25);
+      if (_inner.Button(NeuronClient::MakeId("map-inspector-overview"),
+                        {content.right - width, content.top, content.right, content.top + target}, L"Overview",
+                        NeuronClient::Emphasis::Quiet))
+      {
+        m_selectedOrder.reset();
+        m_selected.reset();
+      }
+    }
     if (order != transmissions.end())
     {
-      content.top += _inner.Label(content, L"Selected command", _inner.Heading(), theme.text) + spacing;
+      _inner.LabelLine({content.left, content.top, content.right - _inner.Pixels(26), content.top + target}, L"Command", _inner.Heading(),
+                       theme.text);
+      content.top += target + spacing;
       content.top += _inner.Label(content, order->title + L" → " + order->recipient, strong, theme.text) + spacing * 0.5f;
       std::wstring detail = L"Sent " + ClockText(order->sent, _feed.now);
       if (order->phase == TransmissionPhase::InTransit)
@@ -1917,7 +1993,9 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
     else if (subject != nullptr)
     {
-      content.top += _inner.Label(content, L"Selected object", _inner.Heading(), theme.text) + spacing;
+      _inner.LabelLine({content.left, content.top, content.right - _inner.Pixels(26), content.top + target}, L"Object", _inner.Heading(),
+                       theme.text);
+      content.top += target + spacing;
       content.top += _inner.Label(content, subject->caption.name, strong, theme.text) + spacing * 0.5f;
       content.top += _inner.Label(content, subject->caption.summary, body, theme.mutedText) + spacing * 0.5f;
       if (!subject->caption.age.empty())

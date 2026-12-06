@@ -126,10 +126,19 @@ jobs:
       - name: Build
         shell: pwsh
         run: |
-          msbuild "${{ steps.solution.outputs.path }}" `
+          $buildOutput = & msbuild "${{ steps.solution.outputs.path }}" `
             /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM `
             /m /nologo /v:minimal /warnaserror `
-            /flp:LogFile=build.log`;Verbosity=normal
+            /flp:LogFile=build.log`;Verbosity=normal 2>&1
+          $buildExitCode = $LASTEXITCODE
+          $buildOutput | ForEach-Object { Write-Output $_ }
+          if ($buildExitCode -ne 0) {
+            $buildOutput | Select-String '(error|warning)\s+[A-Z]+\d+|error:' | ForEach-Object {
+              $line = $_.Line.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Output "::error::$line"
+            }
+            exit $buildExitCode
+          }
 
       # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
       # vstest reports "no tests found" as a pass, so a suite that did not build is not a suite

@@ -438,7 +438,9 @@ void RegionsScreen::ShowLadder(NeuronClient::Ui& _ui, const NeuronClient::Rect& 
   ShowPaged(_ui, page, blocks, m_ladderPage, NeuronClient::MakeId("regions-ladder"));
 
   // The tab's one primary action (Interface.md 6.1).
-  if (_ui.Button(NeuronClient::MakeId("regions-new-operation"), layout.footer, L"New operation", NeuronClient::Emphasis::Primary))
+  if (_ui.Button(NeuronClient::MakeId("regions-new-operation"), layout.footer, L"New operation",
+                 m_detail == Detail::StandingOrders && ChangeCount() > 0 ? NeuronClient::Emphasis::Secondary
+                                                                         : NeuronClient::Emphasis::Primary))
   {
     _result.newOperation = true;
   }

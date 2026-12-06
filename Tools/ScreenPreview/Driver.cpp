@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <exception>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -221,7 +222,7 @@ public:
     }
     if (!_quiet)
     {
-      std::fprintf(stderr, "Driver: no text \"%s\" on screen\n", Utf8(_text, false).c_str());
+      std::fprintf(stderr, "::error::Driver: no text \"%s\" on screen\n", Utf8(_text, false).c_str());
     }
     return false;
   }
@@ -318,7 +319,7 @@ void Usage()
 
 } // namespace
 
-int main(int _argc, char** _argv)
+int Run(int _argc, char** _argv)
 {
   if (_argc < 3)
   {
@@ -480,4 +481,17 @@ int main(int _argc, char** _argv)
     }
   }
   return failures == 0 ? 0 : 1;
+}
+
+int main(int _argc, char** _argv)
+{
+  try
+  {
+    return Run(_argc, _argv);
+  }
+  catch (const std::exception& _error)
+  {
+    std::fprintf(stderr, "::error::%s\n", _error.what());
+    return 1;
+  }
 }
