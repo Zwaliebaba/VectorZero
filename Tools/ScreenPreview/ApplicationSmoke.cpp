@@ -97,6 +97,13 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
   ULONGLONG nextInput = 0;
   bool windowSeen = false;
   std::string lastDebug;
+  // Times since launch, for the log: when the first frame was drawn, the close was sent and the
+  // process exited.
+  const ULONGLONG started = GetTickCount64();
+  const auto elapsed = [started] { return GetTickCount64() - started; };
+  ULONGLONG firstFrameMilliseconds = 0;
+  ULONGLONG closedMilliseconds = 0;
+  ULONGLONG exitedMilliseconds = 0;
   const auto advanceInput = [&]
   {
     WindowSearch search{process.dwProcessId, nullptr};
@@ -116,6 +123,7 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
     {
       Check(PostMessageW(search.window, WM_CLOSE, 0, 0), "Close actual application");
       closed = true;
+      closedMilliseconds = elapsed();
     }
     framesBeforeInput = frames;
     nextInput = GetTickCount64() + 350;
@@ -142,12 +150,16 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
       }
       if (text.starts_with(L"Vector:Zero frame:") && text.find(L" glyphs") != std::wstring::npos)
       {
-        std::fwprintf(stdout, L"%ls", text.c_str());
+        std::fwprintf(stdout, L"+%llu ms %ls", elapsed(), text.c_str());
         const auto comma = text.rfind(L',');
         const std::size_t glyphs = comma == std::wstring::npos ? 0 : std::stoull(text.substr(comma + 1));
         if (glyphs == 0)
         {
           throw std::runtime_error("The actual application rendered no glyphs");
+        }
+        if (frames == 0)
+        {
+          firstFrameMilliseconds = elapsed();
         }
         ++frames;
         glyphCounts.insert(glyphs);
@@ -184,6 +196,7 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
     else if (event.dwDebugEventCode == EXIT_PROCESS_DEBUG_EVENT)
     {
       exited = true;
+      exitedMilliseconds = elapsed();
       exitCode = event.u.ExitProcess.dwExitCode;
     }
     Check(ContinueDebugEvent(event.dwProcessId, event.dwThreadId, disposition), "Continue application");
@@ -203,6 +216,8 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
   report << "{\"application\":\"VectorZero.exe\",\"architecture\":\"x64\",\"adapter\":\"D3D12 WARP\",\"renderedFrames\":" << frames
          << ",\"distinctGlyphCounts\":" << glyphCounts.size() << ",\"navigationKeys\":" << sent << ",\"exitCode\":" << exitCode << "}\n";
   std::fwprintf(stdout, L"Actual x64 application: %zu rendered frames, %zu navigation/zoom/developer keys, exit 0\n", frames, sent);
+  std::fwprintf(stdout, L"Actual x64 application timing: first frame %llu ms, close sent %llu ms, exited %llu ms after launch\n",
+                firstFrameMilliseconds, closedMilliseconds, exitedMilliseconds);
   return 0;
 }
 } // namespace
