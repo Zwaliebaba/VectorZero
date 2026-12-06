@@ -241,6 +241,30 @@ private:
   return _a.left < _b.right && _b.left < _a.right && _a.top < _b.bottom && _b.top < _a.bottom;
 }
 
+void AssertTextClearsPlanets(const MapHarness& _harness)
+{
+  for (const auto& planet : _harness.Drawn().Shapes())
+  {
+    if (planet.kind < NeuronClient::ShapeKind::OceanFront || planet.kind > NeuronClient::ShapeKind::IceBehind)
+    {
+      continue;
+    }
+    Rect footprint{planet.x0, planet.y0, planet.x1, planet.y1};
+    for (const auto& glow : _harness.Drawn().Shapes())
+    {
+      if (glow.kind == NeuronClient::ShapeKind::Glow && std::abs((planet.x0 + planet.x1) - (glow.x0 + glow.x1)) < 0.1f &&
+          std::abs((planet.y0 + planet.y1) - (glow.y0 + glow.y1)) < 0.1f)
+      {
+        footprint = {glow.x0, glow.y0, glow.x1, glow.y1};
+      }
+    }
+    for (const auto& text : _harness.Drawn().Texts())
+    {
+      Assert::IsFalse(Overlap(text.bounds, footprint), (L"Planet overlaps text: " + text.text).c_str());
+    }
+  }
+}
+
 } // namespace
 
 // MvpPlan S4.17: the map in the redesign (Interface.md 8).
@@ -318,6 +342,13 @@ public:
       }
     }
     Assert::IsTrue(envelopes >= 3, L"Each command needs its faint hollow envelope, including overlapping commands.");
+    for (const std::wstring_view framing : {L"Local", L"System", L"Fit activity"})
+    {
+      static_cast<void>(harness.Frame(feed, {harness.Tap(framing)}));
+      static_cast<void>(harness.Frame(feed));
+      Assert::IsTrue(harness.Shows(L"3 signals"));
+      AssertTextClearsPlanets(harness);
+    }
     static_cast<void>(harness.Frame(feed, {harness.Tap(L"Signals 3")}));
     static_cast<void>(harness.Frame(feed));
     Assert::IsFalse(harness.Shows(L"Signal link detail"));
@@ -355,6 +386,16 @@ public:
     static_cast<void>(harness.Frame(feed));
     static_cast<void>(harness.Frame(feed));
     Assert::IsTrue(harness.Shows(L"2 signals"), L"No cluster count");
+    static_cast<void>(harness.Frame(feed, {harness.Tap(L"2 signals")}));
+    static_cast<void>(harness.Frame(feed));
+    Assert::IsTrue(harness.Shows(L"Overlapping signals"), L"No chooser after selecting the count label");
+    InputEvent escape;
+    escape.kind = NeuronClient::InputKind::KeyDown;
+    escape.key = NeuronClient::Key::Escape;
+    static_cast<void>(harness.Frame(feed, {escape}));
+    static_cast<void>(harness.Frame(feed));
+    static_cast<void>(harness.Frame(feed, {harness.Tap(L"Overview")}));
+    static_cast<void>(harness.Frame(feed));
     const auto envelope = std::ranges::find_if(
       harness.Drawn().Shapes(), [](const auto& _shape)
       { return _shape.kind == NeuronClient::ShapeKind::Box && _shape.thickness > 0 && std::abs(_shape.color[3] - 0.27f) < 1e-4f; });
@@ -470,26 +511,8 @@ public:
             {
               Assert::IsFalse(Overlap(label, mark), L"a label covers a mark");
             }
-            for (const auto& glow : harness.Drawn().Shapes())
-            {
-              if (glow.kind != NeuronClient::ShapeKind::Glow)
-              {
-                continue;
-              }
-              const bool atmosphere = std::ranges::any_of(harness.Drawn().Shapes(),
-                                                          [&](const auto& _shape)
-                                                          {
-                                                            return _shape.kind >= NeuronClient::ShapeKind::OceanFront &&
-                                                                   _shape.kind <= NeuronClient::ShapeKind::IceBehind &&
-                                                                   std::abs((_shape.x0 + _shape.x1) - (glow.x0 + glow.x1)) < 0.1f &&
-                                                                   std::abs((_shape.y0 + _shape.y1) - (glow.y0 + glow.y1)) < 0.1f;
-                                                          });
-              if (atmosphere)
-              {
-                Assert::IsFalse(Overlap(label, Rect{glow.x0, glow.y0, glow.x1, glow.y1}), L"a label covers a planet's atmosphere");
-              }
-            }
           }
+          AssertTextClearsPlanets(harness);
         }
       }
     }
