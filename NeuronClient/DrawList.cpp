@@ -63,6 +63,37 @@ void DrawList::FillPlanet(Point _center, float _radiusPixels, PlanetMaterial _ma
   m_shapes.back().kind = static_cast<ShapeKind>(4u + 2u * std::min(material, 2u) + side);
 }
 
+void DrawList::FillSurface(Point _center, float _radiusPixels, SurfacePalette _palette, std::uint32_t _seed, Color _color,
+                           float _lightRight, float _lightUp, float _lightToward)
+{
+  if (_radiusPixels <= 0.0f || _color.alpha <= 0.0f)
+  {
+    return;
+  }
+  float length = std::sqrt(_lightRight * _lightRight + _lightUp * _lightUp + _lightToward * _lightToward);
+  if (!(length > 0.0f))
+  {
+    _lightRight = 0.0f;
+    _lightUp = 0.0f;
+    _lightToward = 1.0f;
+    length = 1.0f;
+  }
+  ShapeInstance shape;
+  shape.x0 = _center.x - _radiusPixels;
+  shape.y0 = _center.y - _radiusPixels;
+  shape.x1 = _center.x + _radiusPixels;
+  shape.y1 = _center.y + _radiusPixels;
+  // The planets pipeline reads the palette and the seed from the radius, which it does not need: the
+  // quad gives the disc (PlanetPS.hlsl).
+  shape.radius = static_cast<float>(static_cast<std::uint32_t>(_palette) * SURFACE_SEED_SPAN + _seed % SURFACE_SEED_SPAN);
+  shape.thickness = _lightRight / length;
+  shape.padding = _lightUp / length;
+  shape.kind = _lightToward >= 0.0f ? ShapeKind::SurfaceFront : ShapeKind::SurfaceBehind;
+  shape.color = {_color.red * _color.alpha, _color.green * _color.alpha, _color.blue * _color.alpha, _color.alpha};
+  m_shapes.push_back(shape);
+  Extend(BatchKind::Surfaces, m_shapes.size() - 1);
+}
+
 void DrawList::FillCircle(Point _center, float _radiusPixels, Color _color)
 {
   StrokeCircle(_center, _radiusPixels, 0.0f, _color);
@@ -148,10 +179,10 @@ void DrawList::Append(const DrawList& _other)
   {
     for (std::size_t index = batch.first; index < batch.first + batch.count; ++index)
     {
-      if (batch.kind == BatchKind::Shapes)
+      if (batch.kind != BatchKind::Text)
       {
         m_shapes.push_back(_other.m_shapes[index]);
-        Extend(BatchKind::Shapes, m_shapes.size() - 1);
+        Extend(batch.kind, m_shapes.size() - 1);
       }
       else
       {

@@ -323,7 +323,7 @@ public:
       {
         out << (first ? "" : ",\n");
         first = false;
-        if (batch.kind == NeuronClient::BatchKind::Shapes)
+        if (batch.kind != NeuronClient::BatchKind::Text)
         {
           const auto& s = m_draw.Shapes()[batch.first + k];
           out << "{\"s\":[" << s.x0 << "," << s.y0 << "," << s.x1 << "," << s.y1 << "," << s.radius << "," << s.thickness << ","

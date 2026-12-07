@@ -2,6 +2,7 @@
 
 #include "Renderer.h"
 
+#include "CompiledShader/PlanetPS.h"
 #include "CompiledShader/ShapePS.h"
 #include "CompiledShader/ShapeVS.h"
 #include "CompiledShader/TextPS.h"
@@ -69,6 +70,7 @@ bool Renderer::Create(GraphicsDevice& _device) noexcept
   m_device = _device.Device();
   return m_ring.Create(m_device) && CreateRootSignature() &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_ShapePS, sizeof(g_ShapePS), m_shapePipeline) &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_PlanetPS, sizeof(g_PlanetPS), m_planetPipeline) &&
          CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas();
 }
 
@@ -121,9 +123,10 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
     ID3D12PipelineState* pipeline = nullptr;
     D3D12_GPU_VIRTUAL_ADDRESS address = 0;
     std::size_t count = 0;
-    if (batch.kind == BatchKind::Shapes)
+    if (batch.kind != BatchKind::Text)
     {
-      pipeline = m_shapePipeline.Get();
+      // A procedural surface is a shape instance drawn by the planets pipeline (ADR-041).
+      pipeline = batch.kind == BatchKind::Surfaces ? m_planetPipeline.Get() : m_shapePipeline.Get();
       address = *shapes + sizeof(ShapeInstance) * batch.first;
       count = batch.count;
     }

@@ -191,8 +191,9 @@ private:
   void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
   /// The body card at the map's lower left (D177); a far place's has no actions in stage A (D176).
   void ShowCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, const BodyCard& _card);
-  /// The line along the foot of the map: what a touch does, and the tabs' keys.
-  void ShowFooter(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
+  /// The line along the foot of either tab: what a touch does there, and the tabs' keys, which a tap
+  /// switches to as the tabs do. Returns the tab tapped.
+  std::optional<SystemTab> ShowFooter(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _outpost);
   /// The send sheet over the map, opened from the card on _body (D166).
   void ShowSend(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                 SystemScreenResult& _result);
@@ -209,6 +210,7 @@ private:
   SystemLayout m_layout;
   std::optional<BodyCard> m_card;
   std::optional<CommonLogic::BodyId> m_lastOutpost; // the planet screen the "Outpost" tab goes back to
+  std::optional<SystemTab> m_footerTab;             // a tab chosen in the footer on this frame
   bool m_railOpen = false;                          // in portrait, the rail's sheet is open over the map
   bool m_viewBase = false;                          // the card's "View base" was pressed on this frame
   std::optional<CommonLogic::GroupId> m_homeGroup;

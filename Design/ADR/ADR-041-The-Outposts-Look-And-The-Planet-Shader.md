@@ -1,0 +1,122 @@
+# ADR-041 — The outpost's look, and the planet shader
+
+Status: accepted for review, 7 December 2026. The owner's mockup of the Outpost tab, `Design/Mockups/Overhaul/outpost-desktop.png`, as D179 to D182 decide it (`Overhaul.md` 2.15). It follows ADR-040, which gave the system map its look and the two tabs their shared bar.
+
+## Context
+
+Inside the system screen, the planet screen was ADR-030's base view under ADR-040's bar. It had:
+- a summary panel;
+- round site marks with level badges;
+- a build queue panel and a ships strip;
+- the giant drawn behind the moon.
+
+The planet was drawn by the shapes pipeline's lit sphere in its ice material: a few octaves of noise, the same for every body.
+
+The mockup asks for more:
+- a large name over a stats column;
+- diamond sites labelled beside them;
+- queue and ships panels in its style;
+- a planet whose land, sea and cloud read as a world;
+- the free-sites card as something other than a decision.
+
+Development is otherwise paused, so the work stays in views and shaders, and changes no model, message or rule.
+
+## Decision
+
+### The planet shader (D181)
+
+**`NeuronClient/Shader/PlanetPS.hlsl` is a new pixel shader, with a pipeline of its own.** It pairs with `ShapeVS.hlsl` and reads the shapes' instance record, so the frame uploads nothing new:
+- `Renderer` creates `m_planetPipeline` from the shapes' vertex shader and `g_PlanetPS`.
+- `DrawList::FillSurface` adds a shape instance in a batch of its own kind, `BatchKind::Surfaces`.
+- The renderer binds that batch's pipeline and draws from the shapes' buffer.
+- `DrawList::Append` keeps the batch kind.
+- `NeuronClient.vcxproj` compiles the shader by `FXCompile`, as the other four are compiled. Its header, `CompiledShader/PlanetPS.h`, is build output. `Renderer.cpp` includes it and nothing else does (AGENTS.md section 2).
+
+**The surface is noise alone, with no image.**
+- Five octaves of value noise, warped by three more fields, give the height: ocean below a threshold, land above it.
+- Cloud is a further swirled field.
+- The day side has a soft terminator. The rim glows in the colour of the body's air.
+- There are four palettes, `SurfacePalette`: Temperate, Rust, Ice and Ash.
+
+**The palette and the seed travel in the record's `radius`,** which a sphere does not read, as `palette * 4096 + seed`. The light's side is in the kind: `SurfaceFront` is 13, `SurfaceBehind` is 14. So `ShapeInstance` stays 48 bytes, and `ShapeVS.hlsl` is unchanged.
+
+**The floats are `/fp:precise` on the CPU,** as R16 asks: the packing is integer arithmetic held exactly in a float below 2^24. On the GPU the shader is a placeholder picture, with no bearing on any rule, so nothing in it needs to reproduce across platforms.
+
+**`SurfaceFor(name)` (`BaseArt`) gives each body its look:**
+- Cradle is Temperate, Veil Rust, Tessaly Reach Ice and Marrow Ash.
+- Any other body takes a palette and a seed from an FNV-1a hash of its name, the same on every machine.
+
+The outpost draws its body with it. So does the system map, in the system screen's form; the Ruler's Desk keeps its spheres.
+
+**The preview renders it too.** `Tools/ScreenPreview/Render.py` mirrors the shader in numpy for kinds 13 and 14, as it mirrors the shapes' spheres, and the driver dumps the surfaces' batches with the shapes. The pictures are the preview's and not GPU captures.
+
+### The outpost's frame (D179)
+
+Inside the system screen, the planet screen (`BaseScreen`, `OfferSystem`) lays itself out to the mockup.
+
+**At the upper left:**
+- the breadcrumb, from the group the system screen names: "HOLLIN / HOME GROUP";
+- the name in capitals, large;
+- "Home outpost" or "Outpost", with a LIVE badge while the pool is live, that is, while the seat is there (D81);
+- the stats: the Command level, the build sites used of all, the staff assigned of all, and the light to the nearest place.
+
+**The light comes from the client's own system.** The system screen works out the light from the base to each other body of its group, and hands the nearest to the feed as `NearPlace`. No report is needed (ADR-014). Today that is Veil, which is a place and not a base: the mockup's "Light to Veil".
+
+**The body is centred between the left column and the rail.** It stands against the stars alone: the giant behind it is the map's to show.
+
+**The sites are diamonds,** each with its module's sign, labelled beside it with its name and level ("Mine  LV 1"). A free site is a dashed diamond with a "+", labelled "Build site 04". The faint links from Command are gone.
+
+**The system screen draws the footer under both tabs.** Its key hints can be tapped as the tabs can.
+
+**In portrait** the stats are the one line under the bar, as before.
+
+### The queue and the ships (D180)
+
+**The build queue panel** has:
+- "BUILD QUEUE" with "1 / 2 SLOTS";
+- up to three builds, each with its sign in a box, its name and level, "Upgrade in progress", "Construction in progress" or "Waiting", the time left, and a progress bar;
+- "+ Queue construction", dashed.
+
+A tap on a build opens its site's sheet, which holds Cancel. "+ Queue construction" opens the sheet on the first free site. With none free it opens a picker of the built sites' next levels, and each opens its sheet.
+
+**The ships panel** stands above the queue in the same style. With no ships it is "SHIPS · NONE" alone. A docked ship opens the send sheet (D166).
+
+**In portrait** the two are one strip above the rail, the queue beside the ships.
+
+### The hint (D182)
+
+**`RailSection::Hint` and `RailHeading::Hint` are new.**
+- A hint card is labelled "HINT" with a ring.
+- It is outlined in the standing colour, with no tint and no time.
+- It follows what needs the player.
+- It is never counted with the decisions.
+
+**The free-sites card (D106) is the one hint today.** `BaseFeed` makes it a hint rather than a decision. SA.7's hints, when they come, take the same place.
+
+### Tests
+
+`OutpostLookTests` covers:
+- the name, the breadcrumb, LIVE, the four stats and "Light to Veil";
+- a site's label and a free site's;
+- the footer;
+- "+ Queue construction" opening site 3 on the phone and the tablet;
+- the ships panel's count with no ships;
+- the free sites as a hint, with "0 DECISIONS".
+
+`DrawListTests` covers the surfaces' batch, its packing and `Append`. `EventRailTests` now expects the store warning to lead and the free-sites hint to follow it.
+
+The previews are `d-`, `t-` and `p-system-outpost`, and `d-` and `p-system-building`.
+
+## What it forecloses
+
+- **A second pipeline is bound per frame wherever a surface is drawn.** Surfaces between shapes split the shapes' batches, so a body drawn amid other marks costs a pipeline change. That is fine at today's handful of bodies, and the first thing to look at if many are drawn.
+- **The palette and the seed have no field of their own.** A surface that needs more parameters needs a record of its own, or a second word, and a change to `ShapeVS.hlsl`.
+- **A body's look is chosen by its name.** Renaming a body changes how it looks, until the art pass replaces all of this.
+- **The free sites no longer count as something that needs the player.** A visit whose only open question is the free sites shows "0 DECISIONS".
+
+## Not done here
+
+- **The renderer has not been run here.** There was no Windows machine. The shader and pipeline compile and draw for the first time in CI's build and its WARP smoke test of the first week, which opens on the outpost.
+- **There is no device run on ARM64.**
+- **The planet in the pictures is the numpy mirror,** not the shader.
+- **Mockup details A's content cannot show:** the mockup's typeface, "CONCEPT PREVIEW", and the hint's own words for SA.7.

@@ -51,6 +51,8 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
     return L"COMING UP";
   case RailHeading::NextNews:
     return L"NEXT NEWS";
+  case RailHeading::Hint:
+    return L"HINT";
   }
   return L"";
 }
@@ -71,6 +73,8 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   case RailHeading::ComingUp:
   case RailHeading::NextNews:
     return NeuronClient::Glyph::Clock;
+  case RailHeading::Hint:
+    return NeuronClient::Glyph::Ring;
   }
   return NeuronClient::Glyph::None;
 }
@@ -88,6 +92,8 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   case RailHeading::ComingUp:
   case RailHeading::NextNews:
     return _theme.mutedText;
+  case RailHeading::Hint:
+    return _theme.standing;
   }
   return _theme.text;
 }
@@ -141,6 +147,10 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
     card.heading = RailHeading::ComingUp;
     card.tag = L"Coming up";
     card.when = _item.at.has_value() ? L"Due " + ClockText(*_item.at, _now, _startSinceMonday) : std::wstring{};
+    break;
+  case RailSection::Hint:
+    card.heading = RailHeading::Hint;
+    card.tag = L"Hint";
     break;
   }
   return card;
@@ -196,8 +206,7 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   cards.reserve(_base.rail.size() + _base.queue.size() + 3); // the items, the builds, two stores and the next news
 
   // Decisions: the nearest decide-by first, then those without one, each kept in the model's order;
-  // then what is being lost now. The first decision of a run, what to build on the free sites, leads
-  // the rail as D106 has it, even while the stores it starts with are full.
+  // then what is being lost now.
   std::vector<const RailItem*> decisions = ofSection(RailSection::Decision);
   std::ranges::stable_sort(decisions, {}, [](const RailItem* _item) { return _item->decideBy.value_or(NEVER); });
   for (const RailItem* item : decisions)
@@ -224,6 +233,12 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   };
   storeFull(_base.pool.materials, L"materials");
   storeFull(_base.pool.propellant, L"propellant");
+
+  // Hints (D182): after what needs the player, in a style of their own, and never in its count.
+  for (const RailItem* item : ofSection(RailSection::Hint))
+  {
+    cards.push_back(CardOf(*item, now, _base.startSinceMonday));
+  }
 
   // News: the newest first.
   std::vector<const RailItem*> news = ofSection(RailSection::News);
@@ -325,8 +340,14 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   const NeuronClient::WidgetId id = NeuronClient::MakeId("rail-card", _index);
 
   // An outlined card on the dark of the rail; a decision tinted and outlined in amber (D178).
+  // A hint (D182) is quieter than a decision: no tint, an outline in its own colour.
+  const bool hint = _card.heading == RailHeading::Hint;
   _ui.Draw().FillRect(_area, decision ? color.WithAlpha(0.10f) : theme.background.WithAlpha(0.55f));
-  _ui.Draw().StrokeRect(_area, decision ? color.WithAlpha(0.75f) : theme.mutedText.WithAlpha(0.25f), decision ? 1.5f : 1.0f);
+  _ui.Draw().StrokeRect(_area,
+                        decision ? color.WithAlpha(0.75f)
+                        : hint   ? color.WithAlpha(0.5f)
+                                 : theme.mutedText.WithAlpha(0.25f),
+                        decision ? 1.5f : 1.0f);
   const float bar = decision ? _ui.Pixels(CARD_BAR_MILLIMETERS) * 0.6f : 0.0f;
   if (decision)
   {

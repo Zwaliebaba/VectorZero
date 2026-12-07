@@ -344,7 +344,7 @@ public:
         Assert::IsTrue(bench.Shows(L"MARROW"), L"A far place is on the map, faded, as last reported");
         Assert::IsTrue(bench.Shows(L"No report yet"));
       }
-      Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?") || bench.Shows(L"EVENTS · 1 DECISION   ▴"),
+      Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?") || bench.ShowsStarting(L"EVENTS · "),
                      L"The rail stays on the map: a column, or a sheet in portrait");
     }
   }
@@ -606,6 +606,60 @@ private:
     const std::vector<BodyId> outposts = {_bench.cradle};
     return GameApp::ReadBodyCard(_bench.valen, _body, _bench.view, _bench.brief, feed.location, feed.now, feed.delayScaleHundredths,
                                  _bench.valen.BodyAt(_bench.cradle).group, outposts);
+  }
+};
+
+// The outpost's look (D179 to D182, ADR-041): its name and stats, its sites, the queue and the ships.
+TEST_CLASS(OutpostLookTests)
+{
+public:
+  TEST_METHOD(TheOutpostHasItsNameItsStatsAndItsSites)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"HOLLIN / HOME GROUP"));
+    Assert::IsTrue(bench.Shows(L"CRADLE"));
+    Assert::IsTrue(bench.Shows(L"Home outpost"));
+    Assert::IsTrue(bench.Shows(L"LIVE"), L"The seat is at Cradle, so its pool is live");
+    Assert::IsTrue(bench.Shows(L"Command level") && bench.Shows(L"Build sites") && bench.Shows(L"Staff assigned"));
+    Assert::IsTrue(bench.Shows(L"Light to Veil"), L"The nearest other place of the group, from the client's system");
+    Assert::IsTrue(bench.Shows(L"Command  LV 1"));
+    Assert::IsTrue(bench.Shows(L"Build site 04"));
+    Assert::IsTrue(bench.Shows(L"Select a site to manage construction"));
+    const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+    Assert::IsTrue(home != nullptr && home->Layout().title.has_value());
+  }
+
+  TEST_METHOD(QueueConstructionOpensTheFirstFreeSite)
+  {
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(bench.Shows(L"BUILD QUEUE") && bench.Shows(L"0 / 2 SLOTS"));
+      static_cast<void>(bench.Tap(L"Queue construction"));
+      const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+      Assert::IsTrue(home != nullptr && home->SheetSite() == 3u, L"Sites 0 to 2 are built; 3 is the first free");
+    }
+  }
+
+  TEST_METHOD(TheShipsPanelIsACountWithNoShips)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"SHIPS") && bench.Shows(L"NONE"));
+    const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+    Assert::IsTrue(home != nullptr && home->Layout().ships.has_value() && home->Layout().shipRows.empty());
+  }
+
+  TEST_METHOD(TheFreeSitesAreAHintNotADecision)
+  {
+    // D182: a nudge with no clock is drawn as a hint and kept out of the count of decisions.
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"HINT"));
+    Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?"));
+    Assert::IsTrue(bench.Shows(L"0 DECISIONS"));
   }
 };
 

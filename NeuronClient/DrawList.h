@@ -30,6 +30,8 @@ enum class ShapeKind : std::uint32_t
   GradientBox = 10,
   Glow = 11,
   Star = 12,
+  SurfaceFront = 13,  // a body's procedural surface (PlanetPS.hlsl), its light on the viewer's side
+  SurfaceBehind = 14, // the same, its light beyond it
 };
 
 /// Illustrative spherical material; it changes no world geometry or physics.
@@ -39,6 +41,18 @@ enum class PlanetMaterial : std::uint8_t
   Rock,
   Ice
 };
+
+/// The colours of a procedural surface (PlanetPS.hlsl): which land, sea, cloud and air a body has.
+enum class SurfacePalette : std::uint8_t
+{
+  Temperate, // ocean, sand and dry land, polar ice, heavy cloud
+  Rust,      // dust plains and dark basins, thin haze
+  Ice,       // blue-white plains and cracks
+  Ash        // grey rock, no air to speak of
+};
+
+/// The seeds a procedural surface takes: one less than the span the shader unpacks them by.
+inline constexpr std::uint32_t SURFACE_SEED_SPAN = 4096;
 
 /// One shape as the shapes pipeline reads it (Shader/ShapeVS.hlsl). Its layout is the shader's.
 struct ShapeInstance
@@ -85,7 +99,8 @@ struct TextItem
 enum class BatchKind : std::uint8_t
 {
   Shapes,
-  Text
+  Text,
+  Surfaces // shapes drawn by the planets pipeline (PlanetPS.hlsl), from the same instances
 };
 
 /// A run of consecutive shapes, or of consecutive text items, drawn with one pipeline.
@@ -115,6 +130,10 @@ public:
   /// the viewer sees it (right, up, towards the viewer), with a little light everywhere so that its
   /// dark side still shows. A light straight at the viewer gives a full disc darkening at its rim.
   void FillSphere(Point _center, float _radiusPixels, Color _color, float _lightRight, float _lightUp, float _lightToward);
+  /// A body's procedural surface (D181, ADR-041): land, sea and cloud from noise, in _palette's colours
+  /// and laid out by _seed, lit as FillSphere lights. _color tints it. Drawn by the planets pipeline.
+  void FillSurface(Point _center, float _radiusPixels, SurfacePalette _palette, std::uint32_t _seed, Color _color, float _lightRight,
+                   float _lightUp, float _lightToward);
   void FillPlanet(Point _center, float _radiusPixels, PlanetMaterial _material, Color _color, float _lightRight, float _lightUp,
                   float _lightToward);
   void Line(Point _from, Point _to, float _widthPixels, Color _color);

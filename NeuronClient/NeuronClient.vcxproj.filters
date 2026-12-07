@@ -142,6 +142,9 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <FxCompile Include="Shader\PlanetPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
     <FxCompile Include="Shader\ShapePS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>

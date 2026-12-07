@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D178); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D182); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), and the system map's look (D175 to D178). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), and the look of the system map and the outpost (D175 to D182). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -191,6 +191,8 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 **Set aside:** weeks 2 to 3; and the first days.
 
 **Decided (D106). There is no research until a Lab stands.** The first decision on the rail is what to build on the three free sites (D94), with the Lab among them. The first choice of research appears once a Lab is built.
+
+**Amended (D182).** The choice of what to build on the free sites is shown on the rail as a hint, not a decision: it has no clock, and it is not counted with the decisions.
 
 **Set aside:** starting with a Lab already built, four of six sites; and slow research at Command before a Lab.
 
@@ -728,6 +730,62 @@ On a phone or a portrait tablet:
 **Why.** Most of it was already in the map; it is restyled and placed as the mockup does.
 
 **Set aside:** changing only the map and the top bar.
+
+**The outpost's look.** The owner added a second mockup on the same day, of the Outpost tab, `Design/Mockups/Overhaul/outpost-desktop.png`. D179 to D182 decide it, under the same rule: it is the direction, its figures are placeholders, and each **Why** is the conductor's draft as the owner adopted it. ADR-041 holds the engineering.
+
+**Decided (D179). The outpost screen's frame is the mockup's.**
+
+- **The top bar** is D178's, shared with the map.
+- **At the upper left:**
+  - the breadcrumb ("HOLLIN / HOME GROUP");
+  - the body's name, large;
+  - under it, "Home outpost" or "Outpost", with a LIVE badge while the seat is there.
+- **The stats column:**
+  - the Command level;
+  - the build sites used of all;
+  - the staff assigned of all, in the game's word rather than the mockup's "crew";
+  - the light delay to the nearest other place of the group.
+- **The planet** is large at the centre. Its sites are diamonds on its surface, each labelled with its name and level. A free site is a dashed diamond with a "+", labelled "Build site 04".
+- **The rail** is on the right, in D178's cards.
+- **The footer** reads "Select a site to manage construction".
+
+On a phone or a portrait tablet the stats are one line under the bar.
+
+**Why.** One frame for both tabs, with what you build at the centre.
+
+**Set aside:** today's layout, restyled.
+
+**Decided (D180). The build queue is a panel at the lower left.**
+
+- **Its heading** gives the slots used of all.
+- **Each build** has:
+  - its icon, name and level;
+  - its state, "Upgrade in progress" or "Waiting";
+  - its countdown and a progress bar;
+  - Cancel, in the menu the build opens, its site's sheet.
+- **"+ Queue construction"** opens the site sheet on the first free site. With none free, it opens a picker of the upgrades the built sites offer.
+- **A "Ships" panel** is stacked with the queue, in the same style. It is collapsed to a count while there are no ships. Tapping a ship opens the send sheet (D166).
+
+On a phone or a portrait tablet the two panels are one strip above the rail.
+
+**Why.** The queue is what a short visit checks first.
+
+**Set aside:** the queue inside the site sheet only.
+
+**Decided (D181). The planet is drawn procedurally, toward the mockup's look.** A pixel shader draws land, ocean and cloud from noise, with terminator and rim-light shading. Each body has its own palette and seed: Cradle as drawn, Veil and the others varied. There are no image assets. It is a placeholder until D173's art pass after G0.
+
+**Why.** It comes close without licensed assets, and it leaves D173's choice open.
+
+**Set aside:**
+
+- Texture images now, which R14's licensing would gate.
+- Keeping today's drawing.
+
+**Decided (D182). "Choose your next module" is a hint, not a decision.** Hints have their own style on the rail, and they are not counted with the decisions. Their content comes with SA.7 (D118), and this slice builds only the hint's style and its place on the rail. The one nudge already on the rail, what to build on the free sites (D106), moves into that place.
+
+**Why.** A decision has a clock; a nudge without one would keep the count of decisions from ever reading zero.
+
+**Set aside:** a decision with no deadline.
 
 ## 3. The outpost's modules
 

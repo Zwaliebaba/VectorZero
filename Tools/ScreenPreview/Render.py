@@ -88,6 +88,76 @@ def Smooth(_low, _high, _value):
   return t * t * (3 - 2 * t)
 
 
+def Fractal(_point):
+  # Five octaves, as PlanetPS.hlsl's Fractal.
+  total = np.zeros(_point.shape[:-1])
+  weight = 0.5
+  p = _point
+  for _ in range(5):
+    total = total + Noise(p) * weight
+    p = p * 2.03 + [1.7, 9.2, 4.1]
+    weight *= 0.5
+  return total / 0.96875
+
+
+@functools.lru_cache(maxsize=64)
+def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba):
+  # The same procedural surface as PlanetPS.hlsl (D181, ADR-041); not a GPU capture.
+  size = max(1, int(math.ceil(_diameter)))
+  y, x = np.mgrid[:size, :size].astype(float)
+  radius = _diameter / 2
+  x = (x + 0.5 - radius) / radius
+  y = -(y + 0.5 - radius) / radius
+  across = x * x + y * y
+  z = np.sqrt(np.clip(1 - across, 0, 1))
+  n = np.stack([x, y, z], axis=-1)
+  toward = math.sqrt(max(0, 1 - _right * _right - _up * _up)) * (1 if _kind == 13 else -1)
+  light = np.array([_right, _up, toward])
+  palette = _packed // 4096
+  seed = _packed - palette * 4096
+  offset = (np.array([seed * 0.1731, seed * 0.3713, seed * 0.5119]) % 1.0) * 97.0
+  mix = lambda _a, _b, _t: np.array(_a) + (np.array(_b) - np.array(_a)) * np.asarray(_t)[..., None]
+  q = n * 2.1 + offset
+  warp = np.stack([Fractal(q), Fractal(q + [5.2, 1.3, 2.8]), Fractal(q + [1.7, 9.2, 3.1])], axis=-1)
+  height = Fractal(q + warp * 1.6)
+  detail = Noise(n * 40.0 + offset)
+  swirl = n * 2.6 + warp * 2.2 + offset * 1.7 + [3.3, 0.7, 5.9]
+  cloud = np.zeros_like(height)
+  air = [0.30, 0.52, 0.80]
+  if palette == 0:
+    land = Smooth(0.50, 0.53, height)
+    ocean = mix([0.05, 0.16, 0.30], [0.20, 0.42, 0.56], Smooth(0.32, 0.50, height))
+    ground = mix([0.56, 0.52, 0.42], [0.74, 0.69, 0.56], Smooth(0.53, 0.70, height))
+    surface = mix(ocean, ground * (0.90 + detail[..., None] * 0.2), land)
+    polar = Smooth(0.70, 0.92, np.abs(y) + (height - 0.5) * 0.3)
+    surface = mix(surface, [0.86, 0.90, 0.93], polar)
+    cloud = Smooth(0.48, 0.72, Fractal(swirl)) * 0.92
+  elif palette == 1:
+    surface = mix([0.22, 0.09, 0.05], [0.70, 0.40, 0.20], Smooth(0.30, 0.72, height)) * (0.85 + detail[..., None] * 0.3)
+    surface = mix(surface, [0.80, 0.72, 0.62], Smooth(0.88, 0.98, np.abs(y)) * 0.7)
+    cloud = Smooth(0.62, 0.80, Fractal(swirl)) * 0.25
+    air = [0.62, 0.36, 0.20]
+  elif palette == 2:
+    crack = 1 - Smooth(0.0, 0.035, np.abs(Fractal(q * 1.7) - 0.5))
+    surface = mix([0.62, 0.74, 0.84], [0.92, 0.95, 0.98], height)
+    surface = mix(surface, [0.30, 0.44, 0.58], crack * 0.6)
+    cloud = Smooth(0.60, 0.80, Fractal(swirl)) * 0.35
+    air = [0.45, 0.65, 0.85]
+  else:
+    surface = mix([0.20, 0.20, 0.22], [0.58, 0.56, 0.54], Smooth(0.35, 0.70, height)) * (0.85 + detail[..., None] * 0.3)
+    air = [0.35, 0.38, 0.42]
+  surface = mix(surface, [0.93, 0.95, 0.97], cloud)
+  facing = np.sum(n * light, axis=-1)
+  daylight = Smooth(-0.18, 0.45, facing)
+  lit = surface * (0.035 + daylight[..., None] * 1.02)
+  rim = (1 - z) ** 2.6 * (0.15 + 0.85 * Smooth(-0.3, 0.6, facing))
+  base = np.array(Color(_rgba)[:3]) / 255
+  rgb = np.clip(lit + np.array(air) * rim[..., None] * 0.75, 0, 1) * base
+  coverage = np.clip(.5 - (np.sqrt(across) - 1) * radius, 0, 1) * _rgba[3]
+  pixels = np.dstack([np.clip(rgb * 255, 0, 255), coverage * 255]).astype(np.uint8)
+  return Image.fromarray(pixels)
+
+
 @functools.lru_cache(maxsize=128)
 def SphereImage(_diameter, _kind, _right, _up, _rgba):
   # The same bounded material family as ShapePS.hlsl; not a GPU capture.
@@ -172,6 +242,9 @@ def DrawShape(_draw, _item, _layer):
     _draw.line([x0, y0, x1, y1], fill=color, width=max(1, int(round(radius * 2))))
     for x, y in ((x0, y0), (x1, y1)):
       _draw.ellipse([x - radius, y - radius, x + radius, y + radius], fill=color)
+  elif kind in (13, 14):  # a procedural surface, drawn by the planets pipeline
+    surface = SurfaceImage(round(x1 - x0, 3), int(kind), round(thickness, 6), round(padding, 6), int(round(radius)), tuple(_item['c']))
+    _layer.alpha_composite(surface, (int(math.floor(x0)), int(math.floor(y0))))
   else:  # native Lambert shading and smooth ocean/rock/ice materials
     if radius <= 0:
       return
