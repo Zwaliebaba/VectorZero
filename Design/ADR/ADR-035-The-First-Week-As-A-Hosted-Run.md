@@ -1,6 +1,6 @@
 # ADR-035 — The first week as a hosted run
 
-Status: accepted for review, 7 December 2026. The base view (ADR-030) moves from its fixture onto SA.4's first week (ADR-033). The default launch is unchanged until SA.9 retires the old screens (D117).
+Status: accepted for review, 7 December 2026; amended the same day by D138. The base view (ADR-030) moves from its fixture onto SA.4's first week (ADR-033). D138 makes the first week the default launch, and moves the Ruler's Desk behind `--desk`; see the amendment at the end.
 
 ## Context
 
@@ -68,4 +68,17 @@ The queue now says "New, round the base" for Defences, which stand on no site (D
 
 - The rail's real raid cards, the scout's sighting and its decide-by, come from the seat's view in the next slice. Until then the real run's rail holds the free-site decision and the outpost's news.
 - The map under `--base` waits for SA.8. With `--dev` the old screens are reachable and draw Valen's map, but their one-region brief was not checked.
-- The default launch moves to the first week with SA.9 (D117).
+- The default launch was to move to the first week with SA.9 (D117); D138 moved it now (see the amendment below).
+
+## Amended by D138: the first week is the default launch
+
+The owner decided on 7 December 2026 to play the first week by default before the raid cards and the ship orders land (D138). What `--base` did above, a plain launch now does:
+
+- Without `--desk`, the client asks the host for a new first week, restores `Run.sav` from `%LOCALAPPDATA%\VectorZero\FirstWeek` (or the `--run` folder), and opens on the base view as its only screen. A new run from the dev page is a new first week.
+- `--desk` runs the Ruler's Desk: `%LOCALAPPDATA%\VectorZero\Run`, its screens, "Briefing" on the base view, the fixture behind the dev page's base view, and the drill at a launch with no saved run.
+- `--base` is still accepted, so old shortcuts launch, and changes nothing. `--desk` with `--base` is refused, since they ask for different runs.
+- A `Run.sav` of the other scenario is kept as it is, as above, whichever way the launch goes.
+
+The application smoke test in CI runs the default launch, the first week, from an empty run folder. A second run, `--desk` from the transit fixture, keeps the desk's screens covered until SA.9 retires them with the drill and `--desk` itself.
+
+This brings D117's switch of the default forward. SA.9 still retires the old screens, the drill and the dashboard capture.
