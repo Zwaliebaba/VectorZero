@@ -167,7 +167,7 @@ std::optional<std::filesystem::path> RunFile::SetAside(const std::filesystem::pa
   const std::wstring stem = _path.filename().wstring() + L".unreadable-" + FormatNameOf(_path);
   for (int attempt = 1; attempt <= SET_ASIDE_ATTEMPTS; ++attempt)
   {
-    const std::filesystem::path aside = _path.parent_path() / (attempt == 1 ? stem : std::format(L"{}-{}", stem, attempt));
+    std::filesystem::path aside = _path.parent_path() / (attempt == 1 ? stem : std::format(L"{}-{}", stem, attempt));
     if (std::filesystem::exists(aside, error))
     {
       continue;
