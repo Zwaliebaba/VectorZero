@@ -4,6 +4,7 @@
   python Build/RunClangTidy.py                 # every project
   python Build/RunClangTidy.py NeuronCore      # one or more projects by name
   python Build/RunClangTidy.py --print-commands
+  python Build/RunClangTidy.py --changed-since origin/main   # only what a pull request changed (ADR-039)
 
 Run it from a Developer PowerShell, after a Debug|x64 build: clang-tidy reaches the CRT and the Windows SDK through
 the INCLUDE variable that VsDevCmd sets, and the NuGet packages must have been restored. Each command line is built
@@ -14,6 +15,10 @@ anything runs, since it would fall back to its default checks and pass.
 
 The version is pinned in .github/workflows/build.yml (CLANG_TIDY_VERSION); "python -m pip install clang-tidy==<it>"
 gets the same binary the gate runs.
+
+With --changed-since, it lints only the .cpp files changed since the merge base with that ref, as CI does for a pull
+request (ADR-039). It lints everything when the diff cannot be worked out, and whenever a change can reach a file it
+did not touch: a header, .clang-tidy, a project file, the solution, a package or anything under Build/.
 """
 
 import argparse
@@ -114,12 +119,39 @@ def ConfigProblem(executable, source):
   return None
 
 
+# A change to any of these can change the findings in a .cpp file it does not touch: every file is linted (ADR-039).
+WHOLE_TREE_SUFFIXES = ('.h', '.vcxproj', '.filters', '.slnx', '.props', '.targets')
+WHOLE_TREE_NAMES = ('.clang-tidy', 'packages.config')
+
+
+def ChangedSince(base):
+  """The paths changed between the merge base of base and HEAD, or None when they cannot be worked out."""
+  command = ['git', 'diff', '--name-only', '--no-renames', f'{base}...HEAD']
+  result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
+  if result.returncode != 0:
+    print(f'RunClangTidy: cannot diff against {base}: {result.stderr.strip()}', file=sys.stderr)
+    return None
+  return [line.strip() for line in result.stdout.splitlines() if line.strip()]
+
+
+def WholeTreeReason(changed):
+  """Why a change set must lint every file, or None when its .cpp files alone will do."""
+  for path in changed:
+    name = pathlib.PurePosixPath(path).name
+    if path.startswith('Build/') or name in WHOLE_TREE_NAMES or name.endswith(WHOLE_TREE_SUFFIXES):
+      return f'{path} changed'
+  return None
+
+
 def Main():
   parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   parser.add_argument('projects', nargs='*', help='project names; all of them when none is given')
   parser.add_argument('--clang-tidy', default='clang-tidy', help='the clang-tidy executable to run')
   parser.add_argument('--jobs', type=int, default=os.cpu_count() or 4)
   parser.add_argument('--print-commands', action='store_true', help='print the command lines and run nothing')
+  parser.add_argument('--changed-since', metavar='REF',
+                      help='lint only the .cpp files changed since the merge base with REF; everything when a '
+                           'header, a project, .clang-tidy or Build/ changed, or when the diff fails')
   arguments = parser.parse_args()
 
   executable = shutil.which(arguments.clang_tidy)
@@ -160,6 +192,18 @@ def Main():
     if problem is not None:
       print(f'RunClangTidy: .clang-tidy did not load, so its checks would not run: {problem}', file=sys.stderr)
       return 2
+
+  if arguments.changed_since:
+    # Fail closed: a diff that cannot be worked out, or a change that reaches files it does not touch, lints all.
+    changed = ChangedSince(arguments.changed_since)
+    reason = 'the diff could not be worked out' if changed is None else WholeTreeReason(changed)
+    if reason is not None:
+      print(f'RunClangTidy: every file, because {reason}.')
+    else:
+      wanted = {path for path in changed if path.endswith('.cpp')}
+      commands = [(name, command) for name, command in commands if name in wanted]
+      print(f'RunClangTidy: {len(changed)} path(s) changed since {arguments.changed_since}; '
+            f'linting the {len(commands)} .cpp file(s) among them.')
 
   version = subprocess.run([executable, '--version'], capture_output=True, text=True).stdout
   match = re.search(r'version\s+([0-9.]+)', version)

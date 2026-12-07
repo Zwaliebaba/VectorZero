@@ -37,6 +37,26 @@ name: Build
 # device, and that is all. The tests run on the x64 leg only, and clang-tidy runs once, in a job of
 # its own beside the build -- see AGENTS.md §6.
 #
+# ── What runs when (ADR-039) ───────────────────────────────────────────────────────────────
+#
+# The first job, "what changed", is seconds on Linux and decides for the rest:
+#
+#   A PULL REQUEST builds x64 only. ARM64 builds on every push to main, so a break that is only on
+#   ARM64 shows on main right after the merge rather than on the pull request; a manual run can
+#   choose either platform or both. The owner chose this, against the review's advice, for the
+#   time it saves: ARM64 is the build that ships.
+#
+#   A change that touches only documents -- Design/ and Markdown anywhere -- skips the Windows jobs.
+#   clang-format still runs, so no pull request is left with no check at all. When the diff cannot
+#   be worked out, as on a branch's first push, everything runs.
+#
+#   clang-tidy on a pull request lints the .cpp files it changes, and the whole tree whenever it
+#   changes a header, a project, .clang-tidy or Build/, or the diff fails (Build/RunClangTidy.py).
+#   On main and on a manual run it lints the whole tree.
+#
+#   The native step runs the application smoke tests and nothing else: the real VectorZero.exe on
+#   the first week, and under --desk until SA.9 retires the Ruler's Desk.
+#
 # ── Why the toolchain is not pinned to an image ────────────────────────────────────────────
 #
 # PlatformToolset is pinned in the project files. The runner image is not: it is whatever GitHub
@@ -57,6 +77,11 @@ on:
         type: choice
         options: [Debug, Release]
         default: Debug
+      platform:
+        description: Platforms to build (the tests run on x64)
+        type: choice
+        options: [both, x64, ARM64]
+        default: both
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -66,18 +91,69 @@ permissions:
   contents: read
 
 jobs:
+  # ── What changed, and so what runs (ADR-039) ──────────────────────────────────────────────
+  #
+  # Seconds on Linux. "code" is false only for a diff that is certainly documents alone; anything
+  # it cannot work out runs everything. "platforms" is x64 for a pull request, both on main, and the
+  # manual run's choice.
+  changes:
+    name: what changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.decide.outputs.code }}
+      platforms: ${{ steps.decide.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Decide what runs
+        id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          BEFORE: ${{ github.event.before }}
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          set -u
+          case "$EVENT" in
+            pull_request) range="$BASE...HEAD" ;;
+            push) range="$BEFORE..HEAD" ;;
+            *) range="" ;;
+          esac
+          code=true
+          if [ -n "$range" ] && changed=$(git diff --name-only "$range") && [ -n "$changed" ]; then
+            code=false
+            while IFS= read -r path; do
+              case "$path" in
+                Design/* | *.md) ;;
+                *) code=true ;;
+              esac
+            done <<< "$changed"
+          fi
+          case "$EVENT:$PLATFORM" in
+            pull_request:*) platforms='["x64"]' ;;
+            workflow_dispatch:x64) platforms='["x64"]' ;;
+            workflow_dispatch:ARM64) platforms='["ARM64"]' ;;
+            *) platforms='["x64","ARM64"]' ;;
+          esac
+          echo "Event $EVENT, range '${range}': code=$code, platforms=$platforms"
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
+
   windows:
     name: ${{ inputs.configuration || 'Debug' }}|${{ matrix.platform }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
-    permissions:
-      contents: write # native capture documentation branch, same-repository PRs only
 
-    # Both legs report, so one platform failing does not hide whether the other one did.
+    # Every leg reports, so one platform failing does not hide whether another did.
     strategy:
       fail-fast: false
       matrix:
-        platform: [x64, ARM64]
+        platform: ${{ fromJSON(needs.changes.outputs.platforms) }}
 
     env:
       CONFIGURATION: ${{ inputs.configuration || 'Debug' }}
@@ -190,84 +266,37 @@ jobs:
             exit $testExitCode
           }
 
-      - name: Capture the native dashboard
+      # The real VectorZero.exe, launched twice under ApplicationSmoke: the default launch, the first
+      # week (D138), from an empty run folder; and --desk, the Ruler's Desk, restored from a fixture
+      # the native driver saves, until SA.9 retires it (D117). BuildNative.ps1 builds both tools; the
+      # driver is needed for the fixture alone. The screen captures this step once took went with
+      # ADR-039.
+      - name: Smoke-test the application
         if: matrix.platform == 'x64'
         shell: pwsh
         run: |
-          $capture = Join-Path $env:RUNNER_TEMP 'native-dashboard'
+          $capture = Join-Path $env:RUNNER_TEMP 'application-smoke'
           New-Item -ItemType Directory -Force $capture | Out-Null
           ./Tools/ScreenPreview/BuildNative.ps1 -Configuration $env:CONFIGURATION -Output $capture
           $driver = Join-Path $capture 'NativeDriver.exe'
-          & $driver moment native 'tap:Regions' 'tap:Vesper' 'tap:Standing orders' "dump:$capture/standing.json"
-          if ($LASTEXITCODE -ne 0) { throw 'Native standing orders capture failed.' }
-          & $driver transit native 'tap:Map' 'tap:Local' "dump:$capture/local.json" 'tap:System' "dump:$capture/system.json" 'tap:Fit activity' "dump:$capture/activity.json"
-          if ($LASTEXITCODE -ne 0) { throw 'Native map capture failed.' }
-          & $driver transit native 'tap:Map' 'tap:Fit activity' 'line:Request detail' "dump:$capture/selected-command.json"
-          if ($LASTEXITCODE -ne 0) { throw 'Native command inspector capture failed.' }
-          & $driver transit native 'tap:Map' 'tap:Fit activity' 'line:the court ship' "dump:$capture/selected-ship.json"
-          if ($LASTEXITCODE -ne 0) { throw 'Native ship inspector capture failed.' }
-          & $driver moment tablet 'tap:Map' "dump:$capture/tablet.json"
-          if ($LASTEXITCODE -ne 0) { throw 'Native tablet capture failed.' }
-          & $driver moment phone 'tap:Map' "dump:$capture/phone.json"
-          if ($LASTEXITCODE -ne 0) { throw 'Native phone capture failed.' }
           $application = (Resolve-Path "x64/$env:CONFIGURATION/VectorZero.exe").Path
-          # The default launch, the first week (D138), from an empty run folder.
           $firstWeek = Join-Path $capture 'first-week-run'
           New-Item -ItemType Directory -Force $firstWeek | Out-Null
           & (Join-Path $capture 'ApplicationSmoke.exe') $application $firstWeek (Join-Path $capture 'application-smoke.json')
           if ($LASTEXITCODE -ne 0) { throw 'Actual x64 application smoke of the first week failed.' }
-          # The Ruler's Desk behind --desk, restored from the transit fixture, and its screens, until
-          # SA.9 retires them (D117).
           $fixture = Join-Path $capture 'application-run'
           & $driver transit native "fixture:$fixture"
           if ($LASTEXITCODE -ne 0) { throw 'Application smoke fixture failed.' }
           & (Join-Path $capture 'ApplicationSmoke.exe') $application $fixture (Join-Path $capture 'application-smoke-desk.json') --desk
           if ($LASTEXITCODE -ne 0) { throw 'Actual x64 application smoke of the Ruler''s Desk failed.' }
-          @{ revision = '${{ github.sha }}'; adapter = 'D3D12 WARP'; text = 'Segoe UI / DirectWrite'; configuration = $env:CONFIGURATION } |
-            ConvertTo-Json | Set-Content (Join-Path $capture 'metadata.json')
 
-      - name: Upload native dashboard captures
+      - name: Upload the application smoke results
         if: matrix.platform == 'x64'
         uses: actions/upload-artifact@v4
         with:
-          name: native-dashboard
-          path: |
-            ${{ runner.temp }}/native-dashboard/*.json
-            ${{ runner.temp }}/native-dashboard/*.png
-            ${{ runner.temp }}/native-dashboard/*.txt
+          name: application-smoke
+          path: ${{ runner.temp }}/application-smoke/application-smoke*.json
           if-no-files-found: error
-
-      # Documentation snapshots, separate from the source branch and from compiled build output.
-      # Their revision metadata allows review over ordinary Git even when an artifact CDN is unavailable.
-      - name: Publish native review evidence
-        if: matrix.platform == 'x64' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        shell: pwsh
-        run: |
-          $capture = Join-Path $env:RUNNER_TEMP 'native-dashboard'
-          $branch = 'evidence/dashboard-pr-${{ github.event.number }}'
-          $env:GIT_INDEX_FILE = Join-Path $env:RUNNER_TEMP 'native-evidence.index'
-          try {
-            git read-tree --empty
-            $files = @(Get-ChildItem $capture -File | Where-Object { $_.Name -like '*.png' -or $_.Name -eq 'metadata.json' -or $_.Name -like 'application-smoke*.json' })
-            foreach ($file in $files) {
-              $blob = git hash-object -w $file.FullName
-              git update-index --add --cacheinfo "100644,$blob,$($file.Name)"
-              if ($LASTEXITCODE -ne 0) { throw 'Cannot stage native evidence.' }
-            }
-            $tree = git write-tree
-            $previous = git ls-remote origin "refs/heads/$branch"
-            $parents = @()
-            if ($previous) {
-              git fetch origin $branch
-              if ($LASTEXITCODE -ne 0) { throw 'Cannot read prior native evidence.' }
-              $parents = @('-p', (git rev-parse FETCH_HEAD))
-            }
-            $commit = git -c user.name='VectorZero native rendering' -c user.email='native-rendering@users.noreply.github.com' `
-              commit-tree $tree @parents -m 'Record native dashboard rendering for ${{ github.sha }}'
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot record native evidence.' }
-            git push origin "${commit}:refs/heads/$branch"
-            if ($LASTEXITCODE -ne 0) { throw 'Cannot publish native evidence.' }
-          } finally { Remove-Item Env:GIT_INDEX_FILE }
 
       - name: Save the test durations
         if: matrix.platform == 'x64'
@@ -331,6 +360,8 @@ jobs:
   # naming and the checks enabled in .clang-tidy do not depend on the target. One pass is the gate.
   clang-tidy:
     name: build shape and clang-tidy
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
 
@@ -359,7 +390,10 @@ jobs:
       CLANG_TIDY_VERSION: 22.1.8
 
     steps:
+      # The whole history, so that a pull request's clang-tidy can diff against its base.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-python@v5
         with:
@@ -459,10 +493,15 @@ jobs:
           $headers = @(Get-ChildItem -Path . -Recurse -Filter '*.h' -File | Where-Object { $_.DirectoryName -match '\\CompiledShader$' })
           Write-Output "$($headers.Count) shader header(s) compiled"
 
+      # A pull request lints what it changed; main and a manual run lint the whole tree (ADR-039).
       - name: Run clang-tidy
         shell: pwsh
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          $tidyOutput = & python Build\RunClangTidy.py 2>&1
+          $scope = @()
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { $scope = @('--changed-since', $env:BASE) }
+          $tidyOutput = & python Build\RunClangTidy.py @scope 2>&1
           $tidyExitCode = $LASTEXITCODE
           $tidyOutput | ForEach-Object { Write-Output $_ }
           if ($tidyExitCode -ne 0) {
