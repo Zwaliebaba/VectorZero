@@ -96,6 +96,19 @@ SA.2 (research) and SA.4 (the Valen layout, finds and offers) are built beside S
 
 - **`Universe::DispatchTrader(outpost, from, goods)`** is the call SA.4 makes when an offer is taken. A trader's ship leaves `from` at `TRADER_SHIP_THRUST_MILLI_G` for the outpost's body.
 - **When it docks,** it delivers what it brings, up to the stores' limits, and takes what it buys, if the stores hold it above their reserves. If they do not, nothing changes hands. Then it flies back to `from` and is gone. It holds no berth.
+- **Where it comes from** is SA.4's to say: from the home bound group, so that it docks within hours (D139, ADR-033).
+
+### The trader's ship on the map: the plan for SA.8 (D140)
+
+D125 says the trader's ship is visible on the map. D140 puts that with SA.8's map work, and not before: until then the ship is seen by no sensor and no seat, and a trade reaches the rail as news when the ship docks (the rail is SA.6's; the seat today hears the trade only as its stores' change, in the outpost report). Making the ship a contact is more than a small change to the sensors, so it was not done with the hooks. What it takes, as found then:
+
+- **Sensors see forces, and only forces.** `World::Sweep` walks the World's forces and skips the sensor's own empire. A contact is a `ForceId` all the way through: `TrackReport::contact`, the sensor's sightings, `PlaceView`'s tracks and identifications, a far region's summary, and GameApp's map marks. The trader's ship is a `Ship` of the Universe, which the World does not know, and it is of the player's own empire, which a sensor skips.
+- **Either it becomes a force of a neutral trader empire,** which the sensors then see at their light delay by the rules that exist. A force of 0 points is a destroyed one: `World::Dispatch` refuses it, its arrival is ignored, and the loader expects no arrival for it. So it would have a point, and with it a strength band like a raider's, unless the band is told apart; it must be hostile to no one, so it never fights; and the ship's docking must hang on the force's arrival rather than its own.
+- **Or a contact gets a second kind,** a ship beside a force: `TrackReport` names which, the sweep walks the Universe's trader ships as well, and `PlaceView` and the map key tracks by both. That changes the message and the save, and needs its section in ADR-006.
+- **Either way the Governor changes.** It treats every contact it cannot name as a threat: an unknown contact inbound raises `UnknownContactInbound`, and with it a settlement threatened and the standing answers. And it adds every inbound track's band to the enemy's strength when it weighs sending its reserve, named or not. A trader inbound to Cradle would raise the alarm and weigh against the guard. So the region and the seat must know the trader for what it is, as a shadow's identification names a contact, from the moment it is called, and the strength the Governor weighs must count only contacts that may be hostile.
+- **The map** draws it as a trader, not a raider: the client needs the kind of contact, or its identification, to mark it.
+
+The choice between a neutral force and a second kind of contact is SA.8's, with its ADR.
 
 ### Events and the save
 
@@ -156,7 +169,7 @@ The tests' layout is Arden's, kept in the test file and out of production code, 
 - **Ships without strength** are charged the flight's propellant as one point of strength.
 - **Berths away from home.** Berths count ships away from home as well as docked ones. The model counts only docked ships.
 - **The guard ship's cost** is D130's provisional 30 materials and no propellant, until the model is rerun.
-- **What the seat is not told.** The seat gets no position readings of its ships, and no message when a founding ends. The trader's ship is not visible to sensors or seats, although D125 says it is visible on the map; that comes with SA.4 and SA.5's screens.
+- **What the seat is not told.** The seat gets no position readings of its ships, and no message when a founding ends. The trader's ship is not visible to sensors or seats, although D125 says it is visible on the map; that comes with SA.8 (D140), by the plan above.
 - **What the walls lose (D136).** D136 sets the rule, a level of Defences for each dug-in point the walls lose; what is guessed is how it meets the rest:
   - when a guard and the walls fight together, the losses fall on the guard's ships first and then on the walls;
   - a Defences build in the queue when the level drops is canceled with D126's refund, not carried on to a lower level. `Overhaul.md`'s model guesses the other way: it lets a build under way carry on and raise the walls one level from where they now stand. The two differ only when a Defences build is under way at a fight. The game's rule stands, and the model is not rerun: its figures for that case are off by the rebuild time, as `Overhaul.md` 3.1 notes;

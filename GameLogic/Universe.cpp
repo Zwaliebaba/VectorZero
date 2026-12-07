@@ -548,23 +548,7 @@ std::expected<CommonLogic::ModuleCost, CommonLogic::ResearchCancelRefusal> Unive
   const QueuedResearch canceled = research->Cancel(_item);
   if (canceled.done.has_value())
   {
-    // The item under way has its one completion pending (IsConsistent), found by what it carries.
-    std::optional<EventHandle> completion;
-    static_cast<void>(m_queue.AllOf(
-      [&](const Event& _event)
-      {
-        if (_event.kind == EventKind::ResearchDone && _event.subject == _empire.index && _event.value == static_cast<std::int64_t>(_item) &&
-            _event.time == *canceled.done)
-        {
-          completion = _event.Handle();
-          return false;
-        }
-        return true;
-      }));
-    if (completion.has_value())
-    {
-      static_cast<void>(m_queue.Cancel(*completion));
-    }
+    CancelResearchDone(_empire, _item, *canceled.done);
   }
   const CommonLogic::ModuleCost refund = CommonLogic::ResearchRefund(_item, canceled.done.has_value());
   if (const std::optional<std::uint32_t> home = HomeOutpostOf(_empire))
@@ -581,6 +565,41 @@ std::expected<CommonLogic::ModuleCost, CommonLogic::ResearchCancelRefusal> Unive
   }
   research->StartNext(m_now, m_queue);
   return refund;
+}
+
+void Universe::CancelResearchDone(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item, CommonLogic::SimTime _done)
+{
+  // The item under way has its one completion pending (IsConsistent), found by what it carries.
+  std::optional<EventHandle> completion;
+  static_cast<void>(m_queue.AllOf(
+    [&](const Event& _event)
+    {
+      if (_event.kind == EventKind::ResearchDone && _event.subject == _empire.index && _event.value == static_cast<std::int64_t>(_item) &&
+          _event.time == _done)
+      {
+        completion = _event.Handle();
+        return false;
+      }
+      return true;
+    }));
+  if (completion.has_value())
+  {
+    static_cast<void>(m_queue.Cancel(*completion));
+  }
+}
+
+bool Universe::HastenResearch(CommonLogic::EmpireId _empire, CommonLogic::SimDuration _by)
+{
+  // No Lab, no research (D106), and nothing under way, nothing to hasten: the hours are lost.
+  Research* const research = ResearchFor(_empire);
+  if (LabLevelOf(_empire) < 1 || research == nullptr || research->Queue().empty() || !research->Queue().front().done.has_value() ||
+      _by <= CommonLogic::SimDuration{})
+  {
+    return false;
+  }
+  const QueuedResearch underWay = research->Queue().front();
+  CancelResearchDone(_empire, underWay.item, underWay.done.value_or(m_now));
+  return research->Hasten(_by, m_now, m_queue);
 }
 
 void Universe::FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item)

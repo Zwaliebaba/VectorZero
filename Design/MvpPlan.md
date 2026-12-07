@@ -70,7 +70,7 @@ The loop is on screen at the end of stage 4, before the map exists, so that the 
 | **SA.5** | The base view, in `NeuronClient` and `GameApp`: the lit body with its sites (D102); tapping a site opens its sheet; the queue panel and the top bar. | **Run:** on x64, and on the ARM64 tablet. |
 | **SA.6** | The event rail (D92, D103): decisions, news, in flight, coming up, and next news. | To be set with the task. |
 | **SA.7** | The chamberlain's hints (D118). | To be set with the task. |
-| **SA.8** | Tap a body to zoom (D100), within the home group, reusing the tilted map of D59. | To be set with the task. |
+| **SA.8** | Tap a body to zoom (D100), within the home group, reusing the tilted map of D59. The trader's ship becomes visible on the map here, by ADR-032's plan (D140); until then a trade shows on the rail as news when the ship docks. | To be set with the task. |
 | **SA.9** | Retirement (D117): the list screens, the drill and the dashboard capture, and `--desk`'s launch of the Ruler's Desk with them. The first week is already the default launch (D138). | The application smoke test in CI runs on the new screens only: its `--desk` run goes. |
 | **SA.10** | The visit and return logs G0 needs: the length of each visit, and the days returned. | To be set with the task. |
 

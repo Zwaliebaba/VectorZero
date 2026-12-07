@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D137); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D140); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1083,6 +1083,8 @@ In the order the decisions depend on each other.
 | D136 | 2026-12-07 | A fight at the walls costs the base Defences levels: each dug-in point the walls lose takes the Defences level down, so that the level's dug-in points equal what is left, and the levels are rebuilt at their normal cost and time. Losses follow `CommonLogic::Fight`, and with a guard and the walls together they fall on the ships first, then on the walls. A 1-point scout against Defences 1 is destroyed, the walls hold, and Defences drop to 0. See `Overhaul.md`. |
 | D137 | 2026-12-07 | One lost Defences level is enough harm for stage A: the week-2 raid, which costs a rushed player one Defences level and a balanced player nothing, is accepted as it is, and nothing is retuned now. Stage A tests whether the player digs in; how hard a raid hurts belongs to B's retune of scale (D123). See `Overhaul.md`. |
 | D138 | 2026-12-07 | The first week is the default launch now: a plain launch starts or restores it in `%LOCALAPPDATA%\VectorZero\FirstWeek`, on the base view and its rail, and the Ruler's Desk moves behind `--desk`, with its folder, its screens and the drill. `--base` is still accepted and changes nothing; `--dev` still reaches the old screens. Why: to play the new game by default now, though the raid cards and ship orders are still to come. It brings D117's switch of the default forward; SA.9 still retires the old screens and the drill. See `Overhaul.md`. |
+| D139 | 2026-12-07 | The trader's ship starts near Hollin, in the home group, so that it docks at Cradle within hours, as D125 says: from Veil, 3 h 33 at 1 g. The offer still arises at Marrow. Why: from Marrow the ship took more than two days to dock. See `Overhaul.md` and ADR-033. |
+| D140 | 2026-12-07 | The trader's ship becomes visible on the map with SA.8's map work, not before. Until then a trade shows on the rail as news when the ship docks. ADR-032 holds the plan: a neutral trader empire or a new kind of contact, with the Governor changed so that a trader is no threat. Why: making the ship a contact touches the sensors, the tracks and the Governor, more than stage A's hooks should carry. See `Overhaul.md`. |
 
 ## 13. Glossary
 

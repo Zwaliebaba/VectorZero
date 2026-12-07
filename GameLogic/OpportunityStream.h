@@ -119,12 +119,15 @@ private:
   /// Draws the jitter of opportunity _index and schedules its arising.
   void ScheduleArising(Universe& _universe, std::uint32_t _index);
 
-  /// The hook for a survey find, taken: hours off the research under way (D120). SA.2 builds research.
-  static void TakeHoursOffResearch(Universe& _universe, std::int64_t _hours);
+  /// A survey find, taken: _hours off the item under way in the Lab of the region's empire (D120,
+  /// ADR-033). With no Lab, or nothing under way, the hours are lost.
+  void TakeHoursOffResearch(Universe& _universe, std::int64_t _hours) const;
 
-  /// The hook for a trader's offer, taken: a trader's ship calls at the home base, and the goods
-  /// change hands when it docks (D125). SA.3 builds the trader's ship.
-  static void CallTrader(Universe& _universe, const CommonLogic::OpportunityOffer& _offer);
+  /// A trader's offer, taken: a trader's ship leaves another body of the home bound group for the
+  /// home base of the region's empire, and the goods change hands when it docks (D125, D139,
+  /// ADR-032, ADR-033). False, with no ship sent, when the empire has no home base, its group has no
+  /// other body, or the flight cannot be planned.
+  bool CallTrader(Universe& _universe, const CommonLogic::OpportunityOffer& _offer) const;
 
   bool m_running = false;
   CommonLogic::SeatId m_seat;

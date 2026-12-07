@@ -145,6 +145,24 @@ bool Research::Finish(CommonLogic::ResearchItem _item, CommonLogic::SimTime _now
   return true;
 }
 
+bool Research::Hasten(CommonLogic::SimDuration _by, CommonLogic::SimTime _now, EventQueue& _queue)
+{
+  if (m_queue.empty() || _by <= CommonLogic::SimDuration{})
+  {
+    return false;
+  }
+  QueuedResearch& underWay = m_queue.front();
+  if (!underWay.done.has_value())
+  {
+    return false;
+  }
+  const CommonLogic::SimTime sooner = *underWay.done - _by;
+  const CommonLogic::SimTime done = sooner < _now ? _now : sooner;
+  underWay.done = done;
+  static_cast<void>(_queue.Schedule(_now, done, EventKind::ResearchDone, m_empire.index, static_cast<std::int64_t>(underWay.item)));
+  return true;
+}
+
 std::optional<CommonLogic::ResearchCancelRefusal> Research::CancelRefusalFor(CommonLogic::ResearchItem _item) const noexcept
 {
   if (!IsQueued(_item))
