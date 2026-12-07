@@ -682,7 +682,9 @@ void Client::PassOnVisits()
     // A run that is not saved, beside a kept one, is not logged either (ADR-035).
     if (m_visitLog && m_savePolicy.has_value())
     {
-      m_visitLog(MakeVisitRecord(visit, m_marks, counts));
+      m_visitLog(MakeVisitRecord(
+        visit, m_marks, counts,
+        {WallClock::UtcOffsetMinutesAt(visit.start.wallMilliseconds), WallClock::UtcOffsetMinutesAt(visit.end.wallMilliseconds)}));
     }
   }
 }

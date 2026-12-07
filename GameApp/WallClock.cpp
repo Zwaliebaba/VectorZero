@@ -59,4 +59,19 @@ std::int64_t WallClock::WallNow() noexcept
   return std::chrono::duration_cast<std::chrono::milliseconds>(sinceEpoch).count();
 }
 
+std::int32_t WallClock::UtcOffsetMinutesAt(std::int64_t _wallMilliseconds) noexcept
+{
+  try
+  {
+    const std::chrono::sys_time<std::chrono::milliseconds> at{std::chrono::milliseconds(_wallMilliseconds)};
+    const std::chrono::sys_info info = std::chrono::current_zone()->get_info(at);
+    return static_cast<std::int32_t>(std::chrono::duration_cast<std::chrono::minutes>(info.offset).count());
+  }
+  catch (...)
+  {
+    // No time zone database: the visit is dated in UTC, and says so by its +00:00.
+    return 0;
+  }
+}
+
 } // namespace GameApp

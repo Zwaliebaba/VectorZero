@@ -1,0 +1,168 @@
+"""Reads G0's measures off a run folder: the visits, the days returned, and D50's first session.
+
+usage: python Tools/G0Report/Report.py <run folder> [--week N]
+
+It reads the run folder's Visits.csv and Milestones.csv, as the game writes them (SA.10, ADR-038),
+and prints, for the week asked (week 1 unless --week says otherwise):
+
+- every visit that counts, with its day, its local date and time, and its length;
+- the days of the week with a visit, out of 7, as gate G0 counts returns (D116);
+- the visits on each day, and the mean of the week's first three days against its last three;
+- the median visit length on each day, and over the week's first four days, the two readings of
+  D116's "median visit by day 4", which the owner has not chosen between;
+- the visit D50's first session was reached in, from Milestones.csv.
+
+A visit belongs to the player's local date it began on, read from its own row's offset, so a visit
+that runs past midnight counts for the day it started, and a change of time zone between visits does
+not move a day. Day 1 is the local date of the first visit that counts. A row whose run had stopped
+counting, after a developer control was used, is left out.
+
+It is a development tool under Tools/: it never ships, and needs only Python 3.11.
+"""
+
+import argparse
+import csv
+import datetime
+import re
+import statistics
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+
+VISITS_FILE = 'Visits.csv'
+MILESTONES_FILE = 'Milestones.csv'
+FIRST_SESSION = 'first-session'
+DAYS_PER_WEEK = 7
+
+# A time of the run as the logs write it: "+1d 19:00:00.000 Tue 02:00".
+RUN_TIME = re.compile(r'^([+-])(\d+)d (\d\d):(\d\d):(\d\d)\.(\d\d\d)')
+
+
+@dataclass
+class Visit:
+  number: int
+  start_ms: int  # the run's clock, in milliseconds from its start
+  end_ms: int
+  length_seconds: float
+  start_local: datetime.datetime
+  day: int = 0  # the day of the run's weeks, counted from the first visit's local date
+
+
+@dataclass
+class Report:
+  week: int
+  visits: list  # the week's visits that count, in order
+  per_day: list  # visits on each of the week's 7 days
+  returned: int  # days of the week with a visit
+  first_three_mean: float
+  last_three_mean: float
+  median_by_day: list  # median length in seconds on each day, None for a day with no visit
+  median_first_four: float | None
+  first_session: str | None  # where D50's first session fell, in words
+  left_out: int  # rows that do not count, or carry no local time
+
+
+def RunMilliseconds(_text: str) -> int:
+  match = RUN_TIME.match(_text)
+  if match is None:
+    raise ValueError(f'not a time of the run: {_text!r}')
+  sign, days, hours, minutes, seconds, milliseconds = match.groups()
+  total = ((int(days) * 24 + int(hours)) * 60 + int(minutes)) * 60_000 + int(seconds) * 1000 + int(milliseconds)
+  return -total if sign == '-' else total
+
+
+def ReadVisits(_folder: Path) -> tuple[list, int]:
+  """The visits that count and carry a local time, in order, and how many rows were left out."""
+  visits = []
+  left_out = 0
+  with open(_folder / VISITS_FILE, newline='', encoding='utf-8') as file:
+    for row in csv.DictReader(file):
+      if row.get('counts') != 'yes' or not row.get('start_local'):
+        left_out += 1
+        continue
+      visits.append(Visit(int(row['visit']), RunMilliseconds(row['start']), RunMilliseconds(row['end']), float(row['length_seconds']),
+                          datetime.datetime.fromisoformat(row['start_local'])))
+  if visits:
+    # Each row's own offset gives its local date: what the player's calendar said when it began.
+    first = visits[0].start_local.date()
+    for visit in visits:
+      visit.day = (visit.start_local.date() - first).days + 1
+  return visits, left_out
+
+
+def ReadMilestones(_folder: Path) -> dict:
+  path = _folder / MILESTONES_FILE
+  if not path.exists():
+    return {}
+  with open(path, newline='', encoding='utf-8') as file:
+    return {row['milestone']: row for row in csv.DictReader(file)}
+
+
+def WhereInVisits(_at_ms: int, _visits: list) -> str:
+  for visit in _visits:
+    if visit.start_ms <= _at_ms <= visit.end_ms:
+      return f'in visit {visit.number}'
+  before = [visit for visit in _visits if visit.end_ms < _at_ms]
+  return f'after visit {before[-1].number}, outside any visit' if before else 'before the first visit'
+
+
+def Measure(_folder: Path, _week: int = 1) -> Report:
+  visits, left_out = ReadVisits(_folder)
+  first_day = DAYS_PER_WEEK * (_week - 1) + 1
+  days = range(first_day, first_day + DAYS_PER_WEEK)
+  in_week = [visit for visit in visits if visit.day in days]
+  per_day = [sum(1 for visit in in_week if visit.day == day) for day in days]
+  median_by_day = []
+  for day in days:
+    lengths = [visit.length_seconds for visit in in_week if visit.day == day]
+    median_by_day.append(statistics.median(lengths) if lengths else None)
+  first_four = [visit.length_seconds for visit in in_week if visit.day < first_day + 4]
+  first_session = None
+  milestone = ReadMilestones(_folder).get(FIRST_SESSION)
+  if milestone is not None:
+    first_session = f"{milestone['at']}, {WhereInVisits(RunMilliseconds(milestone['at']), visits)}"
+  return Report(_week, in_week, per_day, sum(1 for count in per_day if count > 0), sum(per_day[:3]) / 3, sum(per_day[4:]) / 3,
+                median_by_day, statistics.median(first_four) if first_four else None, first_session, left_out)
+
+
+def Duration(_seconds: float | None) -> str:
+  if _seconds is None:
+    return '-'
+  whole = round(_seconds)
+  return f'{whole // 60} min {whole % 60:02} s'
+
+
+def Print(_folder: Path, _report: Report) -> None:
+  first = DAYS_PER_WEEK * (_report.week - 1) + 1
+  print(f'G0 report for {_folder}, week {_report.week} (days {first} to {first + DAYS_PER_WEEK - 1})')
+  print(f'Rows left out (not counting, or no local time): {_report.left_out}')
+  print()
+  print('Visit  Day  Local start                 Length')
+  for visit in _report.visits:
+    print(f'{visit.number:5}  {visit.day:3}  {visit.start_local.isoformat():26}  {Duration(visit.length_seconds)}')
+  print()
+  print(f'Returned on {_report.returned} of {DAYS_PER_WEEK} days. G0 asks for at least 5.')
+  print('Visits a day: ' + ', '.join(f'day {first + index} {count}' for index, count in enumerate(_report.per_day)))
+  print(f'Mean visits a day: first three days {_report.first_three_mean:.2f}, last three days {_report.last_three_mean:.2f}')
+  print('Median visit length a day: ' +
+        ', '.join(f'day {first + index} {Duration(median)}' for index, median in enumerate(_report.median_by_day)))
+  print(f'Median visit length over days {first} to {first + 3}: {Duration(_report.median_first_four)}')
+  print(f"First session (D50): {_report.first_session or 'not reached'}")
+
+
+def main() -> int:
+  parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+  parser.add_argument('folder', type=Path, help='the run folder, holding Visits.csv')
+  parser.add_argument('--week', type=int, default=1, help='the week of the run to report, from 1')
+  arguments = parser.parse_args()
+  if arguments.week < 1:
+    parser.error('--week counts from 1')
+  if not (arguments.folder / VISITS_FILE).exists():
+    print(f'No {VISITS_FILE} in {arguments.folder}', file=sys.stderr)
+    return 1
+  Print(arguments.folder, Measure(arguments.folder, arguments.week))
+  return 0
+
+
+if __name__ == '__main__':
+  sys.exit(main())
