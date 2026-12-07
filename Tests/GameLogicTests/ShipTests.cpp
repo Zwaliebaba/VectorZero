@@ -6,6 +6,7 @@
 #include "PlaceView.h"
 #include "Pool.h"
 #include "Random.h"
+#include "ResearchTree.h"
 #include "SaveArchive.h"
 #include "Ship.h"
 #include "ShipKind.h"
@@ -114,7 +115,8 @@ struct Game
   }
 };
 
-[[nodiscard]] Game MakeGame(const GameLogic::ModuleLevels& _levels, std::int64_t _materials = 150, std::int64_t _propellant = 60)
+[[nodiscard]] Game MakeGame(const GameLogic::ModuleLevels& _levels, std::int64_t _materials = 150, std::int64_t _propellant = 60,
+                            bool _researched = true)
 {
   Game game;
   GameLogic::Universe& universe = game.universe;
@@ -138,6 +140,12 @@ struct Game
     throw std::logic_error("The outpost was refused.");
   }
   game.outpost = *added;
+  // The settler and the guard ship need their research (D108); the empire has both unless asked not to.
+  if (_researched && (!universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::SettlerShip) ||
+                      !universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::GuardShip)))
+  {
+    throw std::logic_error("The research was refused.");
+  }
   return game;
 }
 
@@ -299,11 +307,29 @@ public:
     Assert::IsTrue(Refused(first.Order(ShipKind::Settler), ShipRefusal::ShipyardTooLow));
     Assert::IsTrue(Refused(first.Order(ShipKind::Guard), ShipRefusal::ShipyardTooLow));
     Assert::IsTrue(first.Order(ShipKind::Survey).has_value());
-    Assert::IsTrue(first.universe.IsShipUnlocked(ShipKind::Settler)); // SA.2's hook: nothing is locked yet
+    Assert::IsTrue(first.universe.IsShipUnlocked(EMPIRE, ShipKind::Settler));
 
     Game second = MakeGame(Levels(1, 2));
     Assert::IsTrue(second.Order(ShipKind::Settler).has_value());
     Assert::IsTrue(second.Order(ShipKind::Guard).has_value());
+  }
+
+  // The settler needs the Settler ship item and the guard ship the Guard ship item (D108); the
+  // survey ship needs no research. A Shipyard refuses a locked kind.
+  TEST_METHOD(AShipIsRefusedWithoutItsResearch)
+  {
+    Game game = MakeGame(Levels(1, 2), 150, 60, false);
+    Assert::IsFalse(game.universe.IsShipUnlocked(EMPIRE, ShipKind::Settler));
+    Assert::IsFalse(game.universe.IsShipUnlocked(EMPIRE, ShipKind::Guard));
+    Assert::IsTrue(game.universe.IsShipUnlocked(EMPIRE, ShipKind::Survey));
+    Assert::IsTrue(Refused(game.Order(ShipKind::Settler), ShipRefusal::NotResearched));
+    Assert::IsTrue(Refused(game.Order(ShipKind::Guard), ShipRefusal::NotResearched));
+    Assert::IsTrue(game.Order(ShipKind::Survey).has_value());
+
+    Assert::IsTrue(game.universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::SettlerShip));
+    Assert::IsFalse(game.universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::SettlerShip));
+    Assert::IsTrue(game.Order(ShipKind::Settler).has_value());
+    Assert::IsTrue(Refused(game.Order(ShipKind::Guard), ShipRefusal::NotResearched));
   }
 
   // Berths limit the ships a base supports (D97): Command's two, and a Dock's beyond them. A ship
@@ -686,6 +712,7 @@ public:
   TEST_METHOD(AWallLossCancelsADefencesBuild)
   {
     Game game = MakeGame(Levels(2, 0, 0, 1));
+    Assert::IsTrue(game.universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::DugInDefenses)); // Defences 2 (D133)
     const CommonLogic::ForceId scout = SendRaider(game, 1, std::nullopt);
     game.At(SimDuration::Hours(2));
     Assert::AreEqual(2, game.universe.OrderBuild(game.outpost, ModuleKind::Defenses).value_or(0));

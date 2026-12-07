@@ -5,6 +5,8 @@
 #include "OutpostReport.h"
 #include "OutpostState.h"
 #include "PlaceView.h"
+#include "Pool.h"
+#include "ResearchTree.h"
 #include "SimTime.h"
 #include "StartingOutpost.h"
 #include "Universe.h"
@@ -126,6 +128,91 @@ private:
   return nullptr;
 }
 
+/// Asserts that, for every kind and every site from before the first to past the last, the rules the
+/// client asks of _report refuse exactly what the server refuses at _outpost, the stores aside
+/// (ADR-034), the gates of research among them (ADR-031).
+void AssertTheRulesAgree(const GameLogic::Universe& _universe, std::uint32_t _outpost, const CommonLogic::OutpostReport& _report)
+{
+  for (const ModuleKind kind : {ModuleKind::Command, ModuleKind::Mine, ModuleKind::IceWorks, ModuleKind::Depot, ModuleKind::Habitat,
+                                ModuleKind::Lab, ModuleKind::Shipyard, ModuleKind::Array, ModuleKind::Defenses, ModuleKind::Dock})
+  {
+    for (std::int32_t site = -2; site <= 9; ++site)
+    {
+      const std::optional<std::int32_t> given = site == -2 ? std::nullopt : std::optional<std::int32_t>{site};
+      // Each answer as a number, -1 for none, and GoodsShort as none: the client leaves the stores aside.
+      const auto code = [](std::optional<BuildRefusal> _refusal)
+      { return _refusal.has_value() && *_refusal != BuildRefusal::GoodsShort ? static_cast<int>(*_refusal) : -1; };
+      const std::wstring what =
+        std::to_wstring(_outpost) + L": " + std::to_wstring(static_cast<int>(kind)) + L" on " + std::to_wstring(site);
+      Assert::AreEqual(code(_universe.BuildRefusalAt(_outpost, kind, given)), code(CommonLogic::RefusalFor(_report.state, kind, given)),
+                       what.c_str());
+    }
+  }
+}
+
+/// A seat at home on Halla, with a home outpost there at Command 3 beside a Lab 3, Habitat 1, the
+/// Shipyard and the Array at 2 and Defences at 1, so that every gate of research stands in a build's
+/// way; and an outpost away from home on Brask, in the same region, where a Lab may not stand.
+struct GatedHome
+{
+  GameLogic::Universe universe{REPORT_SEED, REPORT_STREAM};
+  CommonLogic::SeatId seat;
+  std::uint32_t home = 0;
+  std::uint32_t away = 0;
+  SimTime now;
+
+  GatedHome()
+  {
+    const std::optional<CommonLogic::BodyId> halla = universe.System().FindBody("Halla");
+    const std::optional<CommonLogic::BodyId> brask = universe.System().FindBody("Brask");
+    if (!halla.has_value() || !brask.has_value())
+    {
+      throw std::logic_error("Arden has no Halla or no Brask.");
+    }
+    const std::optional<CommonLogic::SeatId> added = universe.AddSeat(REPORT_EMPIRE, *halla);
+    const CommonLogic::PlaceId region = universe.AddRegion(REPORT_EMPIRE, *halla);
+    const std::uint32_t materials = universe.AddPool(150 * CommonLogic::TENTHS_PER_UNIT, 0, CommonLogic::Resource::Materials);
+    const std::uint32_t propellant = universe.AddPool(60 * CommonLogic::TENTHS_PER_UNIT, 0, CommonLogic::Resource::Propellant);
+    const bool assigned = universe.AssignPool(region, materials) && universe.AssignPool(region, propellant);
+    const std::optional<GameLogic::SettlementId> cradle =
+      universe.AddSettlement(REPORT_EMPIRE, *halla, region, CommonLogic::SettlementKind::Home, {});
+    const std::optional<GameLogic::SettlementId> veil =
+      universe.AddSettlement(REPORT_EMPIRE, *brask, region, CommonLogic::SettlementKind::Outpost, {});
+    if (!added.has_value() || !assigned || !cradle.has_value() || !veil.has_value())
+    {
+      throw std::logic_error("The seat, the stores or the settlements were refused.");
+    }
+    const std::optional<std::uint32_t> homeOutpost =
+      universe.AddOutpost({*cradle, 0, 5, GameLogic::ModuleLevels{3, 1, 1, 0, 1, 3, 2, 2, 1, 0}});
+    const std::optional<std::uint32_t> awayOutpost =
+      universe.AddOutpost({*veil, 2, 4, GameLogic::ModuleLevels{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}});
+    if (!homeOutpost.has_value() || !awayOutpost.has_value())
+    {
+      throw std::logic_error("An outpost was refused.");
+    }
+    seat = *added;
+    home = *homeOutpost;
+    away = *awayOutpost;
+    Wait(SimDuration::Seconds(1));
+  }
+
+  void Wait(SimDuration _duration)
+  {
+    now = now + _duration;
+    static_cast<void>(universe.AdvanceTo(now));
+  }
+
+  [[nodiscard]] const CommonLogic::OutpostReport& Report(std::uint32_t _outpost) const
+  {
+    const CommonLogic::OutpostReading* reading = universe.View(seat).FindOutpost(_outpost);
+    if (reading == nullptr)
+    {
+      throw std::logic_error("The seat has no report of the outpost.");
+    }
+    return reading->report;
+  }
+};
+
 } // namespace
 
 // The base view's path to the outpost (SA.5, ADR-034): what the outpost reports to the seat, and the
@@ -190,7 +277,7 @@ public:
     Assert::IsTrue(mine != nullptr && lab != nullptr);
     Assert::IsTrue(mine->done.has_value());
     Assert::IsFalse(lab->done.has_value());
-    Assert::IsTrue(lab->finishes == *mine->done + CommonLogic::BuildDuration(ModuleKind::Lab, 1));
+    Assert::IsTrue(lab->finishes == mine->done.value_or(SimTime{}) + CommonLogic::BuildDuration(ModuleKind::Lab, 1));
     Assert::IsTrue(lab->refund == CommonLogic::BuildCost(ModuleKind::Lab, 1));
   }
 
@@ -239,22 +326,38 @@ public:
     // of its report refuse exactly what the server refuses, the stores aside (ADR-034).
     Home home;
     static_cast<void>(home.Build(ModuleKind::Mine));
-    const CommonLogic::OutpostReport& report = home.Report();
-    for (const ModuleKind kind : {ModuleKind::Command, ModuleKind::Mine, ModuleKind::IceWorks, ModuleKind::Depot, ModuleKind::Habitat,
-                                  ModuleKind::Lab, ModuleKind::Shipyard, ModuleKind::Array, ModuleKind::Defenses, ModuleKind::Dock})
-    {
-      for (std::int32_t site = -2; site <= 7; ++site)
-      {
-        const std::optional<std::int32_t> given = site == -2 ? std::nullopt : std::optional<std::int32_t>{site};
-        std::optional<BuildRefusal> server = home.universe.BuildRefusalAt(home.start.outpost, kind, given);
-        if (server == BuildRefusal::GoodsShort)
-        {
-          server.reset();
-        }
-        const std::wstring what = std::to_wstring(static_cast<int>(kind)) + L" on " + std::to_wstring(site);
-        Assert::IsTrue(server == CommonLogic::RefusalFor(report.state, kind, given), what.c_str());
-      }
-    }
+    AssertTheRulesAgree(home.universe, home.start.outpost, home.Report());
+  }
+
+  TEST_METHOD(TheClientsResearchGatesAgreeWithTheServers)
+  {
+    // The gates of research are the shared rules' too (ADR-031): the report carries whether the
+    // outpost stands at home and what its empire has researched, so the client refuses a gated level
+    // and a Lab away from home exactly as the server does, before and after the research lands.
+    GatedHome game;
+    const CommonLogic::OutpostReport& home = game.Report(game.home);
+    const CommonLogic::OutpostReport& away = game.Report(game.away);
+    Assert::IsTrue(home.state.atHome);
+    Assert::IsFalse(away.state.atHome);
+    Assert::IsTrue(CommonLogic::RefusalFor(home.state, ModuleKind::Defenses, std::nullopt) == BuildRefusal::NotResearched);
+    Assert::IsTrue(CommonLogic::RefusalFor(home.state, ModuleKind::Array, std::nullopt) == BuildRefusal::NotResearched);
+    Assert::IsTrue(CommonLogic::RefusalFor(home.state, ModuleKind::Shipyard, std::nullopt) == BuildRefusal::NotResearched);
+    Assert::IsTrue(CommonLogic::RefusalFor(away.state, ModuleKind::Lab, 3) == BuildRefusal::NotAtHome);
+    // D133: Defences 1 is never refused for research, at home or away.
+    Assert::IsFalse(CommonLogic::RefusalFor(away.state, ModuleKind::Defenses, std::nullopt) == BuildRefusal::NotResearched);
+    AssertTheRulesAgree(game.universe, game.home, home);
+    AssertTheRulesAgree(game.universe, game.away, away);
+
+    // Deep array lands: the next report opens Array 3 at home, and the client sees it as the server does.
+    Assert::IsTrue(game.universe.OrderResearch(REPORT_EMPIRE, CommonLogic::ResearchItem::DeepArray).has_value());
+    game.Wait(CommonLogic::ResearchDuration(CommonLogic::ResearchItem::DeepArray) + SimDuration::Seconds(1));
+    Assert::IsTrue(game.universe.IsUnlocked(REPORT_EMPIRE, CommonLogic::ResearchItem::DeepArray));
+    const CommonLogic::OutpostReport& later = game.Report(game.home);
+    Assert::IsTrue(later.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::DeepArray)]);
+    Assert::IsFalse(CommonLogic::RefusalFor(later.state, ModuleKind::Array, std::nullopt) == BuildRefusal::NotResearched);
+    Assert::IsTrue(CommonLogic::RefusalFor(later.state, ModuleKind::Defenses, std::nullopt) == BuildRefusal::NotResearched);
+    AssertTheRulesAgree(game.universe, game.home, later);
+    AssertTheRulesAgree(game.universe, game.away, game.Report(game.away));
   }
 };
 

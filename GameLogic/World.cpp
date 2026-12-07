@@ -121,7 +121,13 @@ constexpr std::size_t LONE_GROUP_BYTES = 4 + 3 * 8;
 } // namespace
 
 World::World()
-  : m_system(CommonLogic::MakeArden())
+  : World(CommonLogic::SystemKind::Arden)
+{
+}
+
+World::World(CommonLogic::SystemKind _system)
+  : m_systemKind(_system),
+    m_system(CommonLogic::MakeSystem(_system))
 {
 }
 
@@ -1886,12 +1892,24 @@ CommonLogic::ResponseBudget World::ResponseBudgetOf(SettlementId _settlement, Co
 
 void World::Serialize(NeuronCore::SaveArchive& _archive)
 {
-  // The groups added to the build's Arden, each a lone body at its centre: the raiders' base
+  // The system the world is in, which the loader builds afresh (SA.4, ADR-033; universe format 12).
+  _archive.Value(m_systemKind);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood() || static_cast<std::uint8_t>(m_systemKind) >= CommonLogic::SYSTEM_KIND_COUNT)
+    {
+      _archive.Fail();
+      return;
+    }
+    m_system = CommonLogic::MakeSystem(m_systemKind);
+  }
+
+  // The groups added to the build's system, each a lone body at its centre: the raiders' base
   // (section 14, AddLoneBody). They are saved before anything that names a body (ADR-006, universe format 7).
-  const std::size_t ardenGroups = CommonLogic::MakeArden().GroupCount();
-  std::uint64_t lone = m_system.GroupCount() - ardenGroups;
+  const std::size_t builtGroups = CommonLogic::MakeSystem(m_systemKind).GroupCount();
+  std::uint64_t lone = m_system.GroupCount() - builtGroups;
   _archive.Count(lone, LONE_GROUP_BYTES);
-  if (!_archive.IsGood() || (_archive.IsReading() && m_system.GroupCount() != ardenGroups))
+  if (!_archive.IsGood() || (_archive.IsReading() && m_system.GroupCount() != builtGroups))
   {
     _archive.Fail();
     return;
@@ -1915,7 +1933,7 @@ void World::Serialize(NeuronCore::SaveArchive& _archive)
       static_cast<void>(AddLoneBody(std::move(name), orbit));
       continue;
     }
-    const CommonLogic::GroupId group{static_cast<std::uint16_t>(ardenGroups + index)};
+    const CommonLogic::GroupId group{static_cast<std::uint16_t>(builtGroups + index)};
     CommonLogic::BoundGroup saved = m_system.GroupAt(group);
     _archive.Value(saved.name);
     _archive.Value(saved.orbit.radiusMeters);

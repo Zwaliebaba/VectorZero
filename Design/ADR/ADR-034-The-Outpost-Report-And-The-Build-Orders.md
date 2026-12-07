@@ -14,9 +14,10 @@ SA.1 built the outpost, its build queue and its stores in `GameLogic`, with orde
 
 **The rules of an outpost's builds are CommonLogic's.** `CommonLogic/OutpostState.h` holds `OutpostState` and `RefusalFor`. `OutpostState` is what the rules read: the levels, the levels the queue will bring them to, the site of each module, the length of the queue and what the body allows. `RefusalFor` gives BuildRefusal's reasons, in their order, up to StaffShort.
 
-- `GameLogic::Outpost` builds its state and asks `RefusalFor`. Its counting readers (sites, staff, slots, crews) ask the state too, so there is one copy of the rules.
+- `GameLogic::Outpost` builds its state, which the `Universe` completes and asks `RefusalFor` of. Its counting readers (sites, staff, slots, crews) ask the state too, so there is one copy of the rules.
 - What it decides did not change. SA.1's tests stand as they were, and a test asks both halves the same question for every kind of module on every site, from before the first to past the last.
 - Whether the stores hold a build's cost (GoodsShort) stays with the pools, asked after the rules.
+- The gates of research (SA.2, ADR-031), `NotResearched` and `NotAtHome`, are the shared rules' too. `OutpostState` also carries whether the outpost stands at home and what its empire has researched. Those are not the outpost's own, so `Universe::StateOf` adds them to `Outpost::State` before it asks `RefusalFor` or sends the report, and `Outpost` no longer asks the rules itself.
 
 **An outpost reports itself to its empire's seats.** `CommonLogic::OutpostReport` is a message, kind 11, appended after OperationReport. It carries:
 

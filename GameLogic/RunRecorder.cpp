@@ -8,6 +8,7 @@
 #include "Ship.h"
 #include "ShipKind.h"
 #include "Report.h"
+#include "ResearchTree.h"
 #include "Sensing.h"
 #include "Settlement.h"
 #include "Track.h"
@@ -84,6 +85,7 @@ namespace
   case EventKind::ShipBuilt:
   case EventKind::ShipArrives:
   case EventKind::FoundingDone:
+  case EventKind::ResearchDone:
   case EventKind::PoolEmpty:
     return true;
   default:
@@ -158,6 +160,16 @@ namespace
       return {BodyName(system, ship.body),
               std::format("ship {}, {}, {}", _event.subject, CommonLogic::ShipName(ship.kind),
                           _event.kind == EventKind::ShipArrives ? "arrived" : (founded ? "founded a settlement" : "could not found"))};
+    }
+    break;
+  case EventKind::ResearchDone:
+    if (_event.subject <= UINT8_MAX && _event.value >= 0 && _event.value < CommonLogic::RESEARCH_ITEM_COUNT)
+    {
+      const CommonLogic::EmpireId empire{static_cast<std::uint8_t>(_event.subject)};
+      const auto item = static_cast<CommonLogic::ResearchItem>(_event.value);
+      const std::optional<std::uint32_t> home = _universe.HomeOutpostOf(empire);
+      return {home.has_value() ? BodyName(system, world.SettlementAt(_universe.Outposts()[*home].SettlementOf()).body) : std::string(),
+              std::format("empire {}: {} researched", _event.subject, CommonLogic::ResearchName(item))};
     }
     break;
   default:
@@ -477,6 +489,16 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "ship-arrives";
   case EventKind::FoundingDone:
     return "founding-done";
+  case EventKind::ResearchDone:
+    return "research-done";
+  case EventKind::OpportunityArises:
+    return "opportunity-arises";
+  case EventKind::OpportunityOffered:
+    return "opportunity-offered";
+  case EventKind::OpportunityExpires:
+    return "opportunity-expires";
+  case EventKind::OpportunityAnswerLands:
+    return "opportunity-answer-lands";
   }
   return "?";
 }

@@ -16,6 +16,9 @@
     <Filter Include="Outpost">
       <UniqueIdentifier>{6B1F0C52-3D7E-5A49-9C0E-2F8A4D1B7E63}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Research">
+      <UniqueIdentifier>{4C2E8B71-5A93-4F06-B8D1-7E3A9C5F2D14}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scenario">
       <UniqueIdentifier>{84E458D5-FA67-524D-8DE9-D43AC42409B1}</UniqueIdentifier>
     </Filter>
@@ -36,6 +39,9 @@
     <ClInclude Include="EventQueue.h">
       <Filter>Events</Filter>
     </ClInclude>
+    <ClInclude Include="FirstWeek.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
     <ClInclude Include="Governor.h">
       <Filter>Doctrine</Filter>
     </ClInclude>
@@ -45,11 +51,17 @@
     <ClInclude Include="Operation.h">
       <Filter>Operations</Filter>
     </ClInclude>
+    <ClInclude Include="OpportunityStream.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
     <ClInclude Include="Outpost.h">
       <Filter>Outpost</Filter>
     </ClInclude>
     <ClInclude Include="RaidPlan.h">
       <Filter>Scenario</Filter>
+    </ClInclude>
+    <ClInclude Include="Research.h">
+      <Filter>Research</Filter>
     </ClInclude>
     <ClInclude Include="RulersDesk.h">
       <Filter>Scenario</Filter>
@@ -83,6 +95,9 @@
     <ClCompile Include="EventQueue.cpp">
       <Filter>Events</Filter>
     </ClCompile>
+    <ClCompile Include="FirstWeek.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="Governor.cpp">
       <Filter>Doctrine</Filter>
     </ClCompile>
@@ -91,6 +106,9 @@
     </ClCompile>
     <ClCompile Include="Operation.cpp">
       <Filter>Operations</Filter>
+    </ClCompile>
+    <ClCompile Include="OpportunityStream.cpp">
+      <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="Outpost.cpp">
       <Filter>Outpost</Filter>
@@ -103,6 +121,9 @@
     </ClCompile>
     <ClCompile Include="RaidPlan.cpp">
       <Filter>Scenario</Filter>
+    </ClCompile>
+    <ClCompile Include="Research.cpp">
+      <Filter>Research</Filter>
     </ClCompile>
     <ClCompile Include="RulersDesk.cpp">
       <Filter>Scenario</Filter>

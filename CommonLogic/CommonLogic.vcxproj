@@ -196,6 +196,7 @@
     <ClInclude Include="Message.h" />
     <ClInclude Include="Module.h" />
     <ClInclude Include="OperationPlan.h" />
+    <ClInclude Include="OpportunityOffer.h" />
     <ClInclude Include="Orbit.h" />
     <ClInclude Include="Order.h" />
     <ClInclude Include="OutpostReport.h" />
@@ -203,6 +204,7 @@
     <ClInclude Include="PlaceView.h" />
     <ClInclude Include="Pool.h" />
     <ClInclude Include="Report.h" />
+    <ClInclude Include="ResearchTree.h" />
     <ClInclude Include="ResponseBudget.h" />
     <ClInclude Include="RunLog.h" />
     <ClInclude Include="SeatBrief.h" />
@@ -217,6 +219,7 @@
     <ClInclude Include="Units.h" />
     <ClInclude Include="Vec2.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="Valen.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AnswerComparison.cpp" />
@@ -239,6 +242,7 @@
     <ClCompile Include="PlaceView.cpp" />
     <ClCompile Include="Pool.cpp" />
     <ClCompile Include="Report.cpp" />
+    <ClCompile Include="ResearchTree.cpp" />
     <ClCompile Include="ResponseBudget.cpp" />
     <ClCompile Include="RunLog.cpp" />
     <ClCompile Include="ShipKind.cpp" />
@@ -247,6 +251,7 @@
     <ClCompile Include="StarSystem.cpp" />
     <ClCompile Include="Timeline.cpp" />
     <ClCompile Include="Track.cpp" />
+    <ClCompile Include="Valen.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>

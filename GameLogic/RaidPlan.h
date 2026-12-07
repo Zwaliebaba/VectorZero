@@ -87,12 +87,22 @@ inline constexpr std::uint64_t CONVOY_DRAW_STREAM = 15;
 /// The orbit the base keeps: circular round Arden, through where _placement puts it at the start.
 [[nodiscard]] CommonLogic::Orbit BaseOrbit(const CommonLogic::StarSystem& _system, const RaiderBasePlacement& _placement);
 
+/// The orbit a base keeps round a star of _gravitationalParameter: circular, through where
+/// _placement puts it at the start, counted from _anchorMeters rather than from Vesper Works.
+[[nodiscard]] CommonLogic::Orbit BaseOrbit(const RaiderBasePlacement& _placement, CommonLogic::Vec2 _anchorMeters,
+                                           double _gravitationalParameterCubicMetersPerSecondSquared);
+
 /// Puts _plan into _desk, which must not have a base yet: the base as a body of its own, with a
 /// region of the raiders, a sensor of Pale Harbor's class and its guard docked there; and each raid
 /// as a raider force whose home is the base, flying from the base at its start on its profile,
 /// with its own accepted odds. A raid waits docked at the base until it leaves. Throws when a
 /// raid's flight cannot be flown.
 RaiderForces ApplyRaidPlan(RulersDesk& _desk, const RaidPlan& _plan);
+
+/// The same for any universe whose player and raiders are PLAYER_EMPIRE and RAIDER_EMPIRE: the base
+/// on _baseOrbit, and the plan's raids from it. How the Valen scenario applies its scripted raids
+/// (SA.4, ADR-033).
+RaiderForces ApplyRaidPlan(Universe& _universe, const RaidPlan& _plan, const CommonLogic::Orbit& _baseOrbit);
 
 /// _plan as the text of a raid-plan file (ADR-014): a seed line, a base line, and a line for each
 /// raid. Bodies are named as _system names them.

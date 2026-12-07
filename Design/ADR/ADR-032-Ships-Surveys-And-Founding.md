@@ -62,7 +62,7 @@ SA.2 (research) and SA.4 (the Valen layout, finds and offers) are built beside S
   - the refund goes into the stores up to their limits, and what does not fit is lost (D127);
   - the next order starts at once.
 - **Berths (D97).** A base has `COMMAND_BERTHS` (2) with Command, and its Dock's level adds `DOCK_BERTHS`. Every ship of the outpost that is not lost counts against them, wherever it is, and so does every order in its Shipyard's queue.
-- **The SA.2 hook.** `Universe::IsShipUnlocked` returns true for every kind until research lands. Its comment, headed THE HOOK FOR SA.2, says what SA.2 puts there, and `ShipRefusal::NotResearched` already exists for it.
+- **Research (SA.2).** The settler needs the Settler ship item and the guard ship the Guard ship item (D108); the survey ship needs none, and the trader's ship is not built. `ResearchNeededFor(ShipKind)` in the shared rules says which, and `Universe::IsShipUnlocked(empire, kind)` asks the empire's research. A Shipyard refuses a locked kind with `ShipRefusal::NotResearched`, checked before its level. `Universe::AddResearched(empire, item)` marks an item researched without the Lab, as `AddOutpost` gives levels, for a scenario's start or a test.
 
 ### The ships
 
@@ -99,11 +99,11 @@ SA.2 (research) and SA.4 (the Valen layout, finds and offers) are built beside S
 
 ### Events and the save
 
-- **Event kinds** 26 `ShipBuilt`, 27 `ShipArrives` and 28 `FoundingDone`. 24 and 25 are left for SA.2, and `EVENT_KIND_COUNT` is 29. The run recorder records and describes all three.
+- **Event kinds** 26 `ShipBuilt`, 27 `ShipArrives` and 28 `FoundingDone`. 24 is SA.2's `ResearchDone`, 25 is unused, 29 to 31 are free, and `EVENT_KIND_COUNT` is 36, after SA.4's 32 to 35. The run recorder records and describes all three.
 - **Message kind** 12 is `SurveyReport`. It was 11 on this branch; ADR-034's `OutpostReport` reached main first and holds 11, so `SurveyReport` follows it in `MessageKind` and in `MessagePayload`. A view's survey readings are saved after its outpost readings.
-- **The save:** universe format 12 is extended, not counted on. The layout is ADR-006's "Universe format 12, as SA.3 extends it", which says how to renumber it if format 12 has left the repository. A ship's flight is saved as what planned it and planned again on load. A settlement's dug-in points are not saved: they are derived from Defences, and set again on load.
+- **The save:** universe format 12 is extended, not counted on. The layout is ADR-006's "Universe format 12, as SA.3 extends it", which says how to renumber it if format 12 has left the repository. A ship's flight is saved as what planned it and planned again on load. A settlement's dug-in points are not saved: they are derived from Defences, and set again on load. SA.3's Shipyards, ships and surveys come after the outposts and before each empire's research, which ends the save.
 
-**Measured,** with a probe built from this tree under GCC 13 at -O1, after the merge of SA.1's latest. It saves Arden with a region, its two stores, a home settlement with a seat, and an outpost at Command 2, Shipyard 2, Dock 1, Mine 1 and Ice works 1:
+**Measured** before SA.2's research was merged, so without its count at the end, with a probe built from this tree under GCC 13 at -O1, after the merge of SA.1's latest. It saves Arden with a region, its two stores, a home settlement with a seat, and an outpost at Command 2, Shipyard 2, Dock 1, Mine 1 and Ice works 1:
 
 | The universe holds | Save |
 |---|---|
@@ -148,7 +148,7 @@ The tests' layout is Arden's, kept in the test file and out of production code, 
 - Tuve is the third body of the home group;
 - Vesper Works is a far body, outside the group.
 
-`OutpostTests`' save test reaches its fields from the end of the save, so it skips SA.3's 32 bytes after the outposts.
+`OutpostTests`' save test reaches its fields from the end of the save, so it skips SA.3's 32 bytes after the outposts and SA.2's research count after them. `DoctrineTests`' cut of a save before its research count skips SA.3's three counts too. `ShipTests` gives its empire both ship items of research, and one test orders without them.
 
 ### Guesses, to be settled by the owner or a later task
 

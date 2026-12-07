@@ -33,11 +33,14 @@ constexpr std::uint64_t SEED = 20261207;
 constexpr std::uint64_t STREAM = 1;
 constexpr CommonLogic::EmpireId EMPIRE{0};
 
-// Where a universe's save keeps its format (ADR-006).
+// Where a universe's save keeps its format (ADR-006), and the count of research it ends with, after
+// the outposts and SA.3's ships (ADR-031).
 constexpr std::size_t FORMAT_OFFSET = 4;
+constexpr std::size_t RESEARCH_COUNT_BYTES = 8;
 
-// What a save with one outpost, no ships and no surveys writes after the outposts (ADR-032): the
-// count of the Shipyards, the one Shipyard's empty queue, and the counts of the ships and surveys.
+// What a save with one outpost, no ships and no surveys writes after the outposts and before the
+// count of research (ADR-032): the count of the Shipyards, the one Shipyard's empty queue, and the
+// counts of the ships and surveys.
 constexpr std::size_t SHIPS_TAIL_BYTES = std::size_t{4} * 8;
 
 [[nodiscard]] CommonLogic::BodyId Halla(const GameLogic::Universe& _universe)
@@ -417,7 +420,7 @@ public:
     Game refused = MakeStart();
     GameLogic::Universe& universe = refused.universe;
     const std::optional<GameLogic::SettlementId> other =
-      universe.AddSettlement(EMPIRE, universe.System().FindBody("Brask").value_or(Halla(universe)), refused.start.region,
+      universe.AddSettlement(EMPIRE, universe.System().FindBody("Brask").value_or(CommonLogic::BodyId{}), refused.start.region,
                              CommonLogic::SettlementKind::Outpost, {});
     Assert::IsTrue(other.has_value());
     Assert::IsFalse(universe.AddOutpost({other.value_or(GameLogic::SettlementId{}), 0, 5, Levels(1, 5, 1)}).has_value());
@@ -510,8 +513,9 @@ public:
     Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Defenses));
     Assert::IsFalse(outpost.Outpost().SiteOf(ModuleKind::Defenses).has_value());
 
-    // An upgrade given a site ignores it, rather than being refused as NotItsSite.
-    Assert::IsTrue(outpost.OrderAt(ModuleKind::Defenses, 0) == 2);
+    // An upgrade given a site is not refused as NotItsSite: Defences 2 waits only for Dug-in defences
+    // (D133, ADR-031). OutpostStateTests shows the site ignored once it is researched.
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Defenses, 0), BuildRefusal::NotResearched));
     Assert::IsFalse(outpost.Outpost().SiteOf(ModuleKind::Defenses).has_value());
     Assert::IsTrue(outpost.Outpost().ModuleAt(0) == ModuleKind::Command);
 
@@ -887,17 +891,18 @@ public:
     earlier[FORMAT_OFFSET] = std::byte{11};
     Assert::IsFalse(Loads(earlier));
 
-    // The save ends with the last build of the queue, the Depot under way: its time of being done,
-    // moved a millisecond, no longer matches its pending event.
+    // The outposts end with the last build of the queue, the Depot under way: its time of being done,
+    // moved a millisecond, no longer matches its pending event. After it comes the count of research.
     std::vector<std::byte> moved = bytes;
-    const std::size_t doneAt = moved.size() - SHIPS_TAIL_BYTES - 8;
-    moved[doneAt] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[doneAt]) + 1);
+    const std::size_t done = moved.size() - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - 8;
+    moved[done] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[done]) + 1);
     Assert::IsFalse(Loads(moved));
 
     // Before the queue's count and its one build, the sites: the Depot's, moved onto Command's site
     // 0, is refused.
     std::vector<std::byte> shared = bytes;
-    const std::size_t depotSite = shared.size() - SHIPS_TAIL_BYTES - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
+    const std::size_t depotSite =
+      shared.size() - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
     Assert::IsTrue(shared[depotSite] == std::byte{3});
     shared[depotSite] = std::byte{0};
     Assert::IsFalse(Loads(shared));

@@ -61,6 +61,21 @@ std::int32_t ShipyardLevelFor(ShipKind _kind) noexcept
   return tuning != nullptr ? tuning->shipyardLevel : 0;
 }
 
+std::optional<ResearchItem> ResearchNeededFor(ShipKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case ShipKind::Settler:
+    return ResearchItem::SettlerShip;
+  case ShipKind::Guard:
+    return ResearchItem::GuardShip;
+  case ShipKind::Survey:
+  case ShipKind::Trader:
+    break;
+  }
+  return std::nullopt;
+}
+
 ModuleCost ShipCost(ShipKind _kind) noexcept
 {
   const ShipTuning* tuning = TuningOf(_kind);

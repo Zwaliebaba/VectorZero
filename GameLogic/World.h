@@ -164,16 +164,24 @@ struct WallLoss
 /// (MvpPlan 3.5). It is internal to GameLogic; the client half reads only the views of its places,
 /// which change only when a message reaches them.
 ///
-/// The star system is the build's, not the save's: there is one, Arden, and a world loaded from a
-/// save is in it.
+/// The star system is the build's, not the save's: the build knows Arden and Valen (SystemKind),
+/// the save says which of them a world is in, and a world loaded from a save is in that one.
 class World
 {
 public:
+  /// A world in Arden, the Ruler's Desk's system.
   World();
+
+  /// A world in the system _system names (ADR-033).
+  explicit World(CommonLogic::SystemKind _system);
 
   [[nodiscard]] const CommonLogic::StarSystem& System() const noexcept
   {
     return m_system;
+  }
+  [[nodiscard]] CommonLogic::SystemKind SystemOf() const noexcept
+  {
+    return m_systemKind;
   }
 
   // ── Building the world ──────────────────────────────────────────────────────────────────────────
@@ -609,6 +617,7 @@ private:
   void ReportFromSettlement(CommonLogic::BodyId _body, bool _fought, std::span<const CommonLogic::ForceId> _involved,
                             CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
 
+  CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;
   CommonLogic::StarSystem m_system;
   std::vector<Force> m_forces;
   std::vector<Sensor> m_sensors;

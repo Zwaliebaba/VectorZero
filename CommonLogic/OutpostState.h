@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Module.h"
+#include "ResearchTree.h"
 
 #include <array>
 #include <cstdint>
@@ -21,9 +22,10 @@ inline constexpr std::int32_t NO_SITE = -1;
 
 /// What the rules of an outpost's builds read of it (SA.1, ADR-029, ADR-034): its levels, the levels
 /// its queue will bring them to, where each module stands, how long its queue is and what its body
-/// allows. The server's Outpost and the client's outpost report both give one, so that both ask the
-/// same rules the same question: the client says why a site cannot take a module before the player
-/// asks, and the server refuses it for the same reason when the order lands.
+/// allows; and, for the gates of research (SA.2, ADR-031), whether it stands at its empire's home and
+/// what its empire has researched. The server's Universe and the client's outpost report both give
+/// one, so that both ask the same rules the same question: the client says why a site cannot take a
+/// module before the player asks, and the server refuses it for the same reason when the order lands.
 struct OutpostState
 {
   ModuleLevels levels{};       // as built
@@ -32,6 +34,8 @@ struct OutpostState
   std::int32_t queueLength = 0;
   std::int32_t fewerSites = 0; // a body smaller than Cradle (SMALL_BODY_FEWER_SITES)
   std::int32_t commandHighestLevel = HighestLevel(ModuleKind::Command);
+  bool atHome = false;          // at a settlement of the Home kind: where a Lab may stand (D89)
+  ResearchedItems researched{}; // the empire's, which open the gated levels (ResearchNeededFor)
 
   [[nodiscard]] std::int32_t Level(ModuleKind _kind) const noexcept;
   [[nodiscard]] std::int32_t QueuedLevel(ModuleKind _kind) const noexcept;
@@ -50,14 +54,18 @@ struct OutpostState
   [[nodiscard]] std::int32_t Crews() const noexcept;
   /// The highest level _kind may reach here: its kind's highest, or for Command the body's.
   [[nodiscard]] std::int32_t HighestLevelOf(ModuleKind _kind) const noexcept;
+  /// Whether research lets _level of _kind be built here (ResearchNeededFor; Defences 1 always, D133).
+  [[nodiscard]] bool IsLevelResearched(ModuleKind _kind, std::int32_t _level) const noexcept;
 
   [[nodiscard]] friend bool operator==(const OutpostState&, const OutpostState&) noexcept = default;
 };
 
 /// Why the next level of _kind may not be queued at an outpost in _state, a new module on _site,
 /// leaving its cost aside: the first of BuildRefusal's reasons that applies, in that order, up to
-/// StaffShort. Nothing when it may. Defences take no site: no site reason applies to them, and a
-/// site given with them is ignored (D131). Whether the stores hold its cost (GoodsShort) is the pools'
+/// StaffShort. Nothing when it may. The gates of research, NotResearched and NotAtHome, come after
+/// Command's own gate and before the queue, the sites and the staff (ADR-031); Defences 1 is never
+/// gated (D133). Defences take no site: no site reason applies to them, and a site given with them
+/// is ignored (D131). Whether the stores hold its cost (GoodsShort) is the pools'
 /// question, asked after this one.
 [[nodiscard]] std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _kind,
                                                      std::optional<std::int32_t> _site) noexcept;

@@ -1,9 +1,11 @@
 #pragma once
 
 #include "Module.h"
+#include "ResearchTree.h"
 #include "SimTime.h"
 
 #include <cstdint>
+#include <optional>
 #include <string_view>
 
 namespace CommonLogic
@@ -31,7 +33,7 @@ enum class ShipRefusal : std::uint8_t
 {
   NoSuchOutpost,  // the order names an outpost that does not exist
   NotBuiltHere,   // the kind is not one a Shipyard builds: a trader's ship
-  NotResearched,  // its research is not done (SA.2's: no kind is refused for it yet)
+  NotResearched,  // the empire has not researched the item the kind needs (D108)
   ShipyardTooLow, // the outpost's Shipyard stands below the level the kind needs
   QueueFull,      // the Shipyard's queue holds SHIPYARD_QUEUE_SLOTS ships already
   NoFreeBerth,    // the outpost's ships and those ordered fill every berth (D97)
@@ -77,6 +79,10 @@ enum class ShipCancelRefusal : std::uint8_t
 
 /// The Shipyard level the kind needs; zero for a kind no Shipyard builds.
 [[nodiscard]] std::int32_t ShipyardLevelFor(ShipKind _kind) noexcept;
+
+/// The item of research the kind needs (D108): the Settler ship item for the settler, and the Guard
+/// ship item for the guard ship. Nothing for the survey ship and the trader's ship, which need none.
+[[nodiscard]] std::optional<ResearchItem> ResearchNeededFor(ShipKind _kind) noexcept;
 
 /// What building the kind costs, in tenths, and how long it takes; nothing for a kind no Shipyard
 /// builds.
