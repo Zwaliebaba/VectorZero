@@ -62,6 +62,8 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `base-start` | The base view and its rail over the base fixture at D94's start: Cradle, Command 1, Mine 1 and Ice works 1 on six sites (ADR-030) |
 | `base-week1` | The same on day 3 at 19:00, the evening the raider scout is sighted |
 | `base-run` | The base view over a real HostedRun of the first week a minute in, as `--base` opens on it (ADR-035) |
+| `base-run-scout` | The same on day 3 at 10:10, six minutes after the scout is sighted: the rail's decision and its answer sheet (ADR-036) |
+| `base-run-assault` | The same on day 5 at 10:40, as the scout reaches Cradle: the siege, too soon for an answer (ADR-036) |
 
 **Sizes:**
 

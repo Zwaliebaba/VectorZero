@@ -1,0 +1,196 @@
+#include "pch.h"
+
+#include "AnswerSheet.h"
+
+#include "SeatText.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <string>
+#include <string_view>
+
+namespace GameApp
+{
+
+namespace
+{
+
+using NeuronClient::Rect;
+using NeuronClient::TextStyle;
+
+constexpr double PADDING_MILLIMETERS = 3.0;
+
+[[nodiscard]] TextStyle SmallBold(const NeuronClient::Ui& _ui)
+{
+  // Never smaller than body text (MvpPlan 3.9): set apart by weight and case only.
+  TextStyle style = _ui.Body();
+  style.weight = NeuronClient::FontWeight::Bold;
+  style.singleLine = true;
+  return style;
+}
+
+} // namespace
+
+void AnswerSheet::Open(std::uint32_t _situation) noexcept
+{
+  m_situation = _situation;
+  m_chosen.reset();
+  m_standing.reset();
+}
+
+AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const AnswerOffer& _offer)
+{
+  AnswerSheetResult result;
+  const NeuronClient::Theme& theme = _ui.Colors();
+  _ui.Panel(_area, false);
+  const float padding = _ui.Pixels(PADDING_MILLIMETERS);
+  const float spacing = _ui.SpacingPixels();
+  const Rect inner = _area.Inflated(-padding);
+  const NeuronClient::FooterLayout footer = _ui.PinnedFooter(inner, 1);
+  const Rect page = footer.page;
+  float y = page.top;
+
+  // The heading: a decision's diamond, what it is, and by when.
+  const float mark = _ui.TargetPixels();
+  _ui.DrawGlyph(NeuronClient::Glyph::Diamond, {page.left + mark * 0.2f, y + mark * 0.2f, page.left + mark * 0.8f, y + mark * 0.8f},
+                theme.needs);
+  const float textLeft = page.left + mark + spacing;
+  const TextStyle heading = _ui.Heading();
+  const float titleHeight = _ui.Label({textLeft, y, page.right, page.bottom}, _offer.title, heading, theme.text);
+  // An answer is decided by its decide-by; too late for one, a standing-order change by its change-by.
+  std::wstring when = _offer.answerable ? std::wstring(L"No deadline") : std::wstring(L"Too soon for an answer");
+  if (_offer.decideBy.has_value())
+  {
+    when =
+      (_offer.answerable ? L"Decide by " : L"Too soon for an answer · change by ") + DayClockText(*_offer.decideBy, _base.startSinceMonday);
+  }
+  const TextStyle small = SmallBold(_ui);
+  const float smallHeight = _ui.Measure(L"0", small, page.Width()).height;
+  _ui.LabelLine({textLeft, y + titleHeight, page.right, y + titleHeight + smallHeight}, when, small, theme.needs);
+  y += std::max(mark, titleHeight + smallHeight) + spacing;
+  if (!_offer.facts.empty())
+  {
+    y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.facts, _ui.Body(), theme.text) + spacing;
+  }
+
+  // The question and the three answers, while an answer still arrives in time.
+  if (_offer.answerable)
+  {
+    y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.question, SmallBold(_ui), theme.text) + spacing * 0.5f;
+    for (std::size_t index = 0; index < _offer.choices.size(); ++index)
+    {
+      const AnswerChoice& choice = _offer.choices[index];
+      const NeuronClient::OptionDesc option = {choice.name, choice.line, choice.standing ? L"Standing order" : L"",
+                                               choice.standing ? NeuronClient::Glyph::Shield : NeuronClient::Glyph::None, true};
+      const float height = _ui.OptionHeight(option, page.Width());
+      if (_ui.Option(NeuronClient::MakeId("answer-sheet-answer", index), {page.left, y, page.right, y + height}, option, m_chosen == index))
+      {
+        m_chosen = index;
+      }
+      y += height + spacing * 0.25f;
+    }
+    y += spacing * 0.5f;
+  }
+  y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.ifNothing, _ui.Body(), theme.mutedText) + spacing * 0.5f;
+  if (_offer.answerable && m_chosen.has_value() && !_offer.lands.empty())
+  {
+    y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.lands, _ui.Body(), theme.text);
+  }
+  y += spacing * 0.5f;
+
+  // The standing order for this kind of situation in the region (D50).
+  const auto current = std::ranges::find_if(_offer.choices, [](const AnswerChoice& _choice) { return _choice.standing; });
+  const std::size_t standingIndex = current != _offer.choices.end() ? static_cast<std::size_t>(current - _offer.choices.begin()) : 0;
+  if (y + smallHeight + _ui.TargetPixels() <= page.bottom)
+  {
+    _ui.LabelLine({page.left, y, page.right, y + smallHeight}, L"STANDING ORDER · " + _offer.standingName, small, theme.mutedText);
+    y += smallHeight * 1.3f;
+    std::array<std::wstring_view, CommonLogic::RESPONSES_PER_SITUATION> names{};
+    float widest = 0.0f;
+    for (std::size_t index = 0; index < _offer.choices.size(); ++index)
+    {
+      names[index] = _offer.choices[index].name;
+      widest = std::max(widest, _ui.Measure(names[index], _ui.Body(), page.Width()).width);
+    }
+    const bool changed = m_standing.has_value() && *m_standing != standingIndex;
+    const float changeWidth =
+      changed ? std::min(page.Width() * 0.35f, _ui.Measure(L"Change it", SmallBold(_ui), page.Width()).width + _ui.TargetPixels()) : 0.0f;
+    const float rowRight = page.right - (changeWidth > 0.0f ? changeWidth + spacing : 0.0f);
+    // Side by side while every name fits its third; one under another when one does not.
+    const bool stacked = widest + 2.0f * spacing > (rowRight - page.left) / static_cast<float>(names.size());
+    std::size_t selected = m_standing.value_or(standingIndex);
+    Rect row;
+    if (stacked)
+    {
+      for (std::size_t index = 0; index < names.size(); ++index)
+      {
+        const NeuronClient::OptionDesc option = {names[index], L"", L"", NeuronClient::Glyph::None, false};
+        const float height = _ui.OptionHeight(option, page.Width());
+        if (_ui.Option(NeuronClient::MakeId("answer-sheet-standing-row", index), {page.left, y, page.right, y + height}, option,
+                       selected == index))
+        {
+          m_standing = index;
+        }
+        y += height + spacing * 0.25f;
+      }
+      row = {page.left, y, page.right, changed ? y + _ui.TargetPixels() : y};
+    }
+    else
+    {
+      row = {page.left, y, rowRight, y + _ui.TargetPixels()};
+      if (_ui.Choice(NeuronClient::MakeId("answer-sheet-standing"), row, names, selected))
+      {
+        m_standing = selected;
+      }
+    }
+    const Rect change = stacked ? row : Rect{row.right + spacing, row.top, page.right, row.bottom};
+    if (changed && m_standing.has_value() && _ui.Button(NeuronClient::MakeId("answer-sheet-change"), change, L"Change it"))
+    {
+      result.standing = _offer.choices[*m_standing].response;
+      m_standing.reset();
+    }
+    y = row.bottom + spacing * 0.5f;
+    if (!_offer.standingLands.empty() && y + smallHeight <= page.bottom)
+    {
+      y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.standingLands, _ui.Body(), theme.mutedText);
+    }
+  }
+
+  // The footer: send the answer chosen, which says what it sends, and close.
+  const float closeWidth = std::min(footer.footer.Width() * 0.35f, _ui.Pixels(30.0));
+  const Rect close = {footer.footer.right - closeWidth, footer.footer.top, footer.footer.right, footer.footer.bottom};
+  const Rect primary = {footer.footer.left, footer.footer.top, close.left - spacing, footer.footer.bottom};
+  if (_offer.answerable)
+  {
+    if (m_chosen.has_value() && *m_chosen < _offer.choices.size())
+    {
+      const AnswerChoice& choice = _offer.choices[*m_chosen];
+      if (_ui.Button(NeuronClient::MakeId("answer-sheet-send"), primary, std::format(L"Send: {}", choice.name),
+                     NeuronClient::Emphasis::Primary))
+      {
+        result.answer = choice.response;
+      }
+    }
+    else
+    {
+      // Disabled until an answer is chosen: drawn, and not a target.
+      _ui.Draw().FillGradient(primary, theme.raised, 0.7f, _ui.Pixels(0.5));
+      TextStyle label = SmallBold(_ui);
+      label.align = NeuronClient::TextAlign::Center;
+      _ui.LabelLine(primary, L"Choose an answer", label, theme.mutedText);
+    }
+  }
+  if (_ui.Button(NeuronClient::MakeId("answer-sheet-close"), _offer.answerable ? close : footer.footer, L"Close",
+                 NeuronClient::Emphasis::Secondary) ||
+      _ui.EscapePressed())
+  {
+    result.close = true;
+  }
+  return result;
+}
+
+} // namespace GameApp

@@ -1,0 +1,392 @@
+#include "pch.h"
+
+#include "RaidRail.h"
+
+#include "AnswerComparison.h"
+#include "Briefing.h"
+#include "BriefingText.h"
+#include "Catalogue.h"
+#include "Ledger.h"
+#include "Order.h"
+#include "PlaceView.h"
+#include "PlainWords.h"
+#include "SeatBrief.h"
+#include "SeatReading.h"
+#include "SeatText.h"
+#include "Situation.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <format>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace GameApp
+{
+
+namespace
+{
+
+using CommonLogic::BriefingCard;
+using CommonLogic::BriefingGroup;
+using CommonLogic::CardKind;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+
+[[nodiscard]] const CommonLogic::Situation* SituationAt(const SeatFeed& _feed, std::size_t _index) noexcept
+{
+  const std::span<const CommonLogic::SituationReading> readings = _feed.view->Situations();
+  return _index < readings.size() ? &readings[_index].report.situation : nullptr;
+}
+
+/// The card's first situation, if it has one the view still holds.
+[[nodiscard]] const CommonLogic::Situation* FirstOf(const BriefingCard& _card, const SeatFeed& _feed) noexcept
+{
+  return _card.situations.empty() ? nullptr : SituationAt(_feed, _card.situations.front());
+}
+
+/// What a decision says, in one or two sentences, with its clock read from the run's start: the
+/// contact's strength and burn, what standing orders will do and when, and when it could arrive.
+[[nodiscard]] std::wstring DecisionDetail(const BriefingCard& _card, const SeatFeed& _feed, SimDuration _start)
+{
+  const CommonLogic::Situation* situation = FirstOf(_card, _feed);
+  const CommonLogic::BriefRegion* region = FindRegion(*_feed.brief, _card.region);
+  if (situation == nullptr || region == nullptr)
+  {
+    return {};
+  }
+  const KnownDoctrine known = KnownDoctrineOf(*region, *_feed.view);
+  const std::wstring place = SubjectText(*_feed.system, situation->about, _feed.view);
+  std::wstring sentence;
+  if (_card.kind == CardKind::Raid)
+  {
+    const CommonLogic::CompareInputs inputs = CommonLogic::CompareInputsFor(*_feed.view, *situation, region->governor, known.odds);
+    if (inputs.enemyLowPoints.has_value() && inputs.enemyHighPoints.has_value())
+    {
+      sentence = std::format(L"Strength {} to {}", *inputs.enemyLowPoints, *inputs.enemyHighPoints);
+      if (situation->observation.has_value() && situation->observation->brightness == CommonLogic::Brightness::HardBurn)
+      {
+        sentence += L", burning hard";
+      }
+      sentence += L". ";
+    }
+  }
+  if (_card.actBy.has_value())
+  {
+    sentence += std::format(L"Standing orders {} at {}. ", AnswerVerb(known.doctrine.AnswerTo(situation->about.kind)),
+                            ClockText(*_card.actBy, _feed.now, _start));
+  }
+  if (CommonLogic::IsAboutSettlement(situation->about.kind) && situation->contact.has_value())
+  {
+    const CommonLogic::ArrivalBound arrival = CommonLogic::ArrivalBoundOf(*_feed.view, *situation, *_feed.system);
+    sentence += std::format(L"Could reach {} from {}.", place, ClockText(arrival.at, _feed.now, _start));
+  }
+  while (!sentence.empty() && sentence.back() == L' ')
+  {
+    sentence.pop_back();
+  }
+  return sentence;
+}
+
+/// What standing orders or the seat's order did, as news: "Raise the alert at Cradle."
+[[nodiscard]] std::wstring HandledDetail(const BriefingCard& _card, const SeatFeed& _feed, SimDuration _start)
+{
+  if (_card.kind == CardKind::RaidOver && _card.ended.has_value())
+  {
+    return std::format(L"Standing orders met it. It ended at {} there.", ClockText(*_card.ended, _feed.now, _start));
+  }
+  if (_card.kind == CardKind::LastTransmission)
+  {
+    const std::span<const CommonLogic::LastTransmissionReading> last = _feed.view->LastTransmissions();
+    if (_card.lastTransmission < last.size())
+    {
+      const CommonLogic::LastTransmission& transmission = last[_card.lastTransmission].transmission;
+      return std::format(L"{} {} at {} there.", BodyName(*_feed.system, transmission.settlement),
+                         transmission.plundered ? L"was plundered" : (transmission.scuttled ? L"was scuttled" : L"fell"),
+                         ClockText(transmission.fell, _feed.now, _start));
+    }
+    return {};
+  }
+  const CommonLogic::Situation* situation = FirstOf(_card, _feed);
+  if (situation == nullptr)
+  {
+    return {};
+  }
+  const std::wstring place = SubjectText(*_feed.system, situation->about, _feed.view);
+  if (_card.report == CommonLogic::RegionReportKind::NoSiegeHeard)
+  {
+    return L"Watch: no siege heard. Standing orders hold until one is.";
+  }
+  if (situation->applied.has_value())
+  {
+    return std::format(L"{} at {}.", Capitalized(std::wstring(AnswerVerb(*situation->applied))), place);
+  }
+  if (_card.report == CommonLogic::RegionReportKind::EndedUnanswered && situation->ended.has_value())
+  {
+    return std::format(L"It ended at {} there before anything was needed.", ClockText(*situation->ended, _feed.now, _start));
+  }
+  if (situation->actBy.has_value())
+  {
+    return std::format(L"No order from you could arrive before {} there.", ClockText(*situation->actBy, _feed.now, _start));
+  }
+  return {};
+}
+
+/// When the seat heard what a handled card stands for: its situation's last report, a raid's end, or
+/// a last transmission.
+[[nodiscard]] std::optional<SimTime> HeardAt(const BriefingCard& _card, const SeatFeed& _feed) noexcept
+{
+  if (_card.kind == CardKind::LastTransmission)
+  {
+    const std::span<const CommonLogic::LastTransmissionReading> last = _feed.view->LastTransmissions();
+    return _card.lastTransmission < last.size() ? std::optional(last[_card.lastTransmission].received) : std::nullopt;
+  }
+  std::optional<SimTime> heard;
+  const std::span<const CommonLogic::SituationReading> readings = _feed.view->Situations();
+  for (const std::size_t index : _card.situations)
+  {
+    if (index < readings.size())
+    {
+      heard = std::max(heard.value_or(readings[index].received), readings[index].received);
+    }
+  }
+  return heard;
+}
+
+/// When the light of what a decision stands for left where it was seen: the age the card carries.
+[[nodiscard]] std::optional<SimTime> LightLeft(const BriefingCard& _card, const SeatFeed& _feed) noexcept
+{
+  const CommonLogic::Situation* situation = FirstOf(_card, _feed);
+  if (situation != nullptr && situation->observation.has_value())
+  {
+    return situation->observation->lightLeft;
+  }
+  return std::nullopt;
+}
+
+/// The Briefing card of _feed that stands for the _situation-th situation, if one does.
+[[nodiscard]] std::optional<BriefingCard> CardOf(const CommonLogic::Briefing& _briefing, std::uint32_t _situation)
+{
+  for (const BriefingCard& card : _briefing.cards)
+  {
+    if (std::ranges::find(card.situations, static_cast<std::size_t>(_situation)) != card.situations.end())
+    {
+      return card;
+    }
+  }
+  return std::nullopt;
+}
+
+} // namespace
+
+std::vector<RailItem> RaidRailItems(const SeatFeed& _feed, SimDuration _startSinceMonday)
+{
+  std::vector<RailItem> items;
+  if (!_feed.Ready())
+  {
+    return items;
+  }
+  const CommonLogic::Briefing briefing = ReadSeatBriefing(_feed);
+  items.reserve(briefing.cards.size());
+  for (const BriefingCard& card : briefing.cards)
+  {
+    RailItem item;
+    item.title = CardTextOf(card, _feed).title;
+    switch (card.group)
+    {
+    case BriefingGroup::NeedsYou:
+    case BriefingGroup::YoursToChange:
+      if (card.situations.empty())
+      {
+        continue;
+      }
+      item.section = RailSection::Decision;
+      item.detail = DecisionDetail(card, _feed, _startSinceMonday);
+      if (card.group == BriefingGroup::YoursToChange)
+      {
+        // Too short a window to wait for an answer: only a change of standing orders still lands.
+        item.detail = L"Too soon for an answer. " + item.detail;
+        item.changeBy = true;
+      }
+      item.decideBy = card.decideBy;
+      item.lightLeft = LightLeft(card, _feed);
+      item.jump = {RailJump::Kind::Answer, static_cast<std::uint32_t>(card.situations.front())};
+      break;
+    case BriefingGroup::InMotion:
+    {
+      const CommonLogic::OrderRecord* record = _feed.view->FindOrder(card.order);
+      if (record == nullptr)
+      {
+        continue;
+      }
+      item.section = RailSection::InFlight;
+      item.detail = std::format(L"Arrives there {}.", ClockText(record->drafted.lands, _feed.now, _startSinceMonday));
+      item.at = card.due.value_or(record->drafted.acknowledged);
+      break;
+    }
+    case BriefingGroup::HandledForYou:
+      item.section = RailSection::News;
+      item.detail = HandledDetail(card, _feed, _startSinceMonday);
+      item.at = HeardAt(card, _feed);
+      break;
+    case BriefingGroup::WorthALook:
+      // Opportunities come to the rail with SA.4's stream and the trader (ADR-036).
+      continue;
+    }
+    items.push_back(std::move(item));
+  }
+  return items;
+}
+
+std::optional<AnswerOffer> AnswerOfferFor(const SeatFeed& _feed, const SeatOrders& _orders, std::uint32_t _situation,
+                                          SimDuration _startSinceMonday)
+{
+  if (!_feed.Ready())
+  {
+    return std::nullopt;
+  }
+  const std::span<const CommonLogic::SituationReading> readings = _feed.view->Situations();
+  if (_situation >= readings.size())
+  {
+    return std::nullopt;
+  }
+  const CommonLogic::SituationReport& report = readings[_situation].report;
+  const CommonLogic::Situation& situation = report.situation;
+  const CommonLogic::BriefRegion* region = FindRegion(*_feed.brief, report.region);
+  if (region == nullptr || situation.applied.has_value() || situation.ended.has_value())
+  {
+    return std::nullopt;
+  }
+  const std::optional<BriefingCard> card = CardOf(ReadSeatBriefing(_feed), _situation);
+  if (!card.has_value() || (card->group != BriefingGroup::NeedsYou && card->group != BriefingGroup::YoursToChange))
+  {
+    return std::nullopt;
+  }
+
+  const KnownDoctrine known = KnownDoctrineOf(*region, *_feed.view);
+  const CommonLogic::Response standing = known.doctrine.AnswerTo(situation.about.kind);
+  const std::wstring place = SubjectText(*_feed.system, situation.about, _feed.view);
+  const std::wstring regionName = RegionName(_feed, report.region);
+
+  AnswerOffer offer;
+  offer.situation = _situation;
+  offer.kind = situation.about.kind;
+  offer.title = CardTextOf(*card, _feed).title;
+  // A raid's facts say what is coming; another situation's say only when standing orders act, which
+  // the sheet's last line says too.
+  offer.facts = card->kind == CardKind::Raid ? DecisionDetail(*card, _feed, _startSinceMonday) : std::wstring();
+  offer.question = QuestionOf(situation.about.kind, place, regionName);
+  offer.answerable = card->group == BriefingGroup::NeedsYou;
+  offer.decideBy = card->decideBy;
+
+  // The three answers, with the rules' "Now" line where an answer would act as another.
+  const CommonLogic::CompareInputs inputs = CommonLogic::CompareInputsFor(*_feed.view, situation, region->governor, known.odds);
+  const auto compared = CommonLogic::CompareAnswers(inputs);
+  const auto responses = CommonLogic::ResponsesTo(situation.about.kind);
+  for (std::size_t index = 0; index < responses.size(); ++index)
+  {
+    AnswerChoice& choice = offer.choices[index];
+    choice.response = responses[index];
+    choice.name = std::wstring(AnswerName(responses[index]));
+    choice.line = std::wstring(AnswerLine(responses[index]));
+    if (const auto found = std::ranges::find(compared, responses[index], &CommonLogic::AnswerComparison::response); found != compared.end())
+    {
+      if (const std::optional<std::wstring> now = NowLine(*found, inputs, place, true); now.has_value())
+      {
+        choice.line = *now;
+      }
+    }
+    choice.standing = responses[index] == standing;
+  }
+
+  // If nothing is done, and when an answer sent now lands.
+  const std::wstring actBy =
+    situation.actBy.has_value() ? L" at " + ClockText(*situation.actBy, _feed.now, _startSinceMonday) : std::wstring();
+  if (offer.answerable)
+  {
+    offer.ifNothing =
+      std::format(L"If you don't decide by {}, standing orders will {} at {}{}.",
+                  card->decideBy.has_value() ? ClockText(*card->decideBy, _feed.now, _startSinceMonday) : std::wstring(L"then"),
+                  AnswerVerb(standing), place, actBy);
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::Answer;
+    request.recipient = report.region;
+    request.premise = situation.about;
+    request.response = standing;
+    if (const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(request); moments.has_value())
+    {
+      offer.lands = std::format(L"Arrives there {}. You hear the result from {}.", ClockText(moments->lands, _feed.now, _startSinceMonday),
+                                ClockText(moments->resultKnown, _feed.now, _startSinceMonday));
+    }
+  }
+  else
+  {
+    offer.ifNothing = std::format(L"No answer can arrive in time: standing orders will {} at {}{}.", AnswerVerb(standing), place, actBy);
+  }
+
+  // The standing order for every situation of this kind in the region (D50's first session).
+  offer.standingName = std::wstring(SituationHeading(situation.about.kind));
+  CommonLogic::OrderRequest change;
+  change.kind = CommonLogic::OrderKind::SetStandingAnswer;
+  change.recipient = report.region;
+  change.response = standing;
+  if (const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(change); moments.has_value())
+  {
+    offer.standingLands = std::format(L"A change arrives at {} {}, and applies to this and every one after it.", regionName,
+                                      ClockText(moments->lands, _feed.now, _startSinceMonday));
+  }
+  return offer;
+}
+
+void AddAnswerOrders(BaseOrders& _base, const SeatFeed& _feed, const SeatOrders& _orders, SimDuration _startSinceMonday)
+{
+  _base.answerOffer = [_feed, _orders, _startSinceMonday](std::uint32_t _situation)
+  { return AnswerOfferFor(_feed, _orders, _situation, _startSinceMonday); };
+  _base.answer = [_feed, _orders](std::uint32_t _situation, CommonLogic::Response _response)
+  {
+    const std::span<const CommonLogic::SituationReading> readings =
+      _feed.Ready() ? _feed.view->Situations() : std::span<const CommonLogic::SituationReading>{};
+    if (_situation >= readings.size())
+    {
+      return false;
+    }
+    // A raid card stands for every place one contact threatens in a region: each gets the answer,
+    // with its own premise, so that each lapses on its own (D41).
+    const std::optional<BriefingCard> card = CardOf(ReadSeatBriefing(_feed), _situation);
+    std::vector<std::size_t> each = card.has_value() ? card->situations : std::vector<std::size_t>{_situation};
+    bool sent = false;
+    for (const std::size_t index : each)
+    {
+      if (index >= readings.size())
+      {
+        continue;
+      }
+      CommonLogic::OrderRequest request;
+      request.kind = CommonLogic::OrderKind::Answer;
+      request.recipient = readings[index].report.region;
+      request.premise = readings[index].report.situation.about;
+      request.response = _response;
+      sent = _orders.Submit(request).has_value() || sent;
+    }
+    return sent;
+  };
+  _base.standing = [_feed, _orders](std::uint32_t _situation, CommonLogic::Response _response)
+  {
+    const std::span<const CommonLogic::SituationReading> readings =
+      _feed.Ready() ? _feed.view->Situations() : std::span<const CommonLogic::SituationReading>{};
+    if (_situation >= readings.size() || CommonLogic::SituationOf(_response) != readings[_situation].report.situation.about.kind)
+    {
+      return false;
+    }
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::SetStandingAnswer;
+    request.recipient = readings[_situation].report.region;
+    request.response = _response;
+    return _orders.Submit(request).has_value();
+  };
+}
+
+} // namespace GameApp

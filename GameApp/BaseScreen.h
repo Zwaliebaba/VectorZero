@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AnswerSheet.h"
 #include "BaseModel.h"
 #include "EventRail.h"
 #include "SiteSheet.h"
@@ -16,8 +17,8 @@ namespace GameApp
 struct BaseScreenResult
 {
   bool close = false;     // "Briefing": back to the seat screens
-  bool queued = false;    // a build was queued; the snapshot is out of date
-  bool sheetOpen = false; // the site sheet is on screen
+  bool queued = false;    // a build was queued, or an answer sent; the snapshot is out of date
+  bool sheetOpen = false; // the site sheet or the answer sheet is on screen
 };
 
 /// Where the base view put things on its last frame, for tests and for whoever must point at them.
@@ -71,6 +72,7 @@ private:
   void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
 
   SiteSheet m_sheet;
+  AnswerSheet m_answer;
   bool m_offersBriefing = true;
   EventRail m_rail;
   std::optional<std::uint32_t> m_selected;  // the site whose sheet is open, ringed on the body
