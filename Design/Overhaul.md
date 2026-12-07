@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D123); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D125); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D123). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D125). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -245,7 +245,7 @@ The times are illustrative, and are to be retuned to D95's curve.
 
 **Set aside:** two or more newcomers; and the owner alone.
 
-The proposed tasks for A are in `MvpPlan.md` 2.1.
+The tasks for A are in `MvpPlan.md` 2.1 (D124).
 
 ### 2.9 The tuning's findings
 
@@ -285,6 +285,21 @@ The owner decided these on 7 December 2026, after the model of 3.1 had been run 
 - The model measured about 32 materials a day by day 14, against Arden Home's 10.
 
 **Set aside:** lowering Mine output now; and raising the price of strength.
+
+### 2.10 Stage A's plan, and the trader
+
+The owner decided these on 7 December 2026.
+
+**Decided (D124). Stage A's plan is adopted.** The tasks of `MvpPlan.md` 2.1, SA.1 to SA.10, and then gate G0, are the plan for stage A (D115).
+
+**Decided (D125). A trader's offer in stage A works by a trader's ship calling.** Accepting an offer (D120) brings a trader's ship to Cradle, and the goods change hands when it docks, hours later. The ship is visible on the map.
+
+**Why.** It keeps D45: nothing changes hands except by convoy, a trader's goods included.
+
+**Set aside:**
+
+- An instant swap, in stage A only.
+- No traders in stage A.
 
 ## 3. The outpost's modules
 
@@ -415,6 +430,7 @@ Flight times are 2√(d/a) (MvpPlan 3.3).
 | Derelict | 2 in 10 | 16 h | 0/1 | 5/0 |
 | Body worth claiming | 2 in 10 | 24 h | 1/0 | Knowledge: a claimed body, kept for stage B |
 
+- **The trader's ship.** The model swaps a trader's goods the moment the offer is taken. In the game a trader's ship calls at Cradle and the goods change hands when it docks, hours later (D125); the model's instant swap stands in for that.
 - **Every expiry outlasts a busy player's longest gap.** The shortest expiry is 14 hours, and the longest gap between a busy player's visits is 12 hours. So no pattern misses an opportunity (D121).
 - **The gains are kept small.** Over the 14 days the stream's net gain is about 2 to 3 materials a day, with a little propellant spent (measured). That is against Mine output of 6 to 32 a day. The rate and gains were tried at one every 4 and 5 hours, and with dearer costs; those runs are in "what the model shows".
 - **The greedy player's rule.** It takes an opportunity when it can pay for it above the reserve and the opportunity does it some good. A survey find counts only while research is under way. A trade counts only when the good given is the fuller of the two, against its limit.
