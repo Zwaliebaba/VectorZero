@@ -97,6 +97,31 @@ public:
     Assert::IsTrue(CommonLogic::RefusalFor(queued, ModuleKind::Lab, 3) == BuildRefusal::QueueFull);
   }
 
+  // D131 and D133 in the rules both halves ask: Defences take no site, need only Command 1, and a
+  // site given with them is ignored, even when every site is taken.
+  TEST_METHOD(DefensesTakeNoSiteInTheSharedRules)
+  {
+    CommonLogic::OutpostState state = Start();
+    for (const auto& [kind, site] : {std::pair{ModuleKind::Lab, 3}, std::pair{ModuleKind::Shipyard, 4}, std::pair{ModuleKind::Array, 5}})
+    {
+      state.levels[static_cast<std::size_t>(kind)] = 1;
+      state.queuedLevels[static_cast<std::size_t>(kind)] = 1;
+      state.sites[static_cast<std::size_t>(kind)] = site;
+    }
+    Assert::AreEqual(state.Sites(), state.SitesUsed());
+    Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Depot, std::nullopt) == BuildRefusal::NoFreeSite);
+    for (const std::optional<std::int32_t> site :
+         {std::optional<std::int32_t>{}, std::optional<std::int32_t>{2}, std::optional<std::int32_t>{9}})
+    {
+      Assert::IsFalse(CommonLogic::RefusalFor(state, ModuleKind::Defenses, site).has_value());
+    }
+
+    state.queuedLevels[static_cast<std::size_t>(ModuleKind::Defenses)] = 1;
+    state.queueLength = 1;
+    Assert::AreEqual(state.Sites(), state.SitesUsed());
+    Assert::IsFalse(state.SiteOf(ModuleKind::Defenses).has_value());
+  }
+
   TEST_METHOD(AReportReadsBackAsItWasWritten)
   {
     CommonLogic::OutpostReport original = Report();
