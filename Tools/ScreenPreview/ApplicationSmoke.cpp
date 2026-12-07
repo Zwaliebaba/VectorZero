@@ -71,9 +71,16 @@ std::wstring DebugText(HANDLE _process, const OUTPUT_DEBUG_STRING_INFO& _info)
   return {narrow.begin(), narrow.end()};
 }
 
-int Run(const std::filesystem::path& _application, const std::filesystem::path& _runFolder, const std::filesystem::path& _report)
+int Run(const std::filesystem::path& _application, const std::filesystem::path& _runFolder, const std::filesystem::path& _report,
+        const std::wstring& _launch)
 {
+  // _launch is what the run asks for besides the smoke's own options: nothing for the default
+  // launch, the first week, or --desk for the Ruler's Desk (D138).
   std::wstring command = L"\"" + _application.wstring() + L"\" --dev --software --run \"" + _runFolder.wstring() + L"\"";
+  if (!_launch.empty())
+  {
+    command += L" " + _launch;
+  }
   STARTUPINFOW startup = {};
   startup.cb = sizeof(startup);
   PROCESS_INFORMATION process = {};
@@ -226,11 +233,16 @@ int wmain(int _argc, wchar_t** _argv)
 {
   try
   {
-    if (_argc != 4)
+    if (_argc != 4 && _argc != 5)
     {
-      throw std::runtime_error("ApplicationSmoke <VectorZero.exe> <fixture folder> <report.json>");
+      throw std::runtime_error("ApplicationSmoke <VectorZero.exe> <run folder> <report.json> [--desk]");
     }
-    return Run(std::filesystem::absolute(_argv[1]), std::filesystem::absolute(_argv[2]), std::filesystem::absolute(_argv[3]));
+    const std::wstring launch = _argc == 5 ? std::wstring(_argv[4]) : std::wstring();
+    if (!launch.empty() && launch != L"--desk")
+    {
+      throw std::runtime_error("ApplicationSmoke takes --desk or nothing after the report");
+    }
+    return Run(std::filesystem::absolute(_argv[1]), std::filesystem::absolute(_argv[2]), std::filesystem::absolute(_argv[3]), launch);
   }
   catch (const std::exception& _error)
   {

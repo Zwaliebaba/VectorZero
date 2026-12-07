@@ -210,12 +210,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Native tablet capture failed.' }
           & $driver moment phone 'tap:Map' "dump:$capture/phone.json"
           if ($LASTEXITCODE -ne 0) { throw 'Native phone capture failed.' }
+          $application = (Resolve-Path "x64/$env:CONFIGURATION/VectorZero.exe").Path
+          # The default launch, the first week (D138), from an empty run folder.
+          $firstWeek = Join-Path $capture 'first-week-run'
+          New-Item -ItemType Directory -Force $firstWeek | Out-Null
+          & (Join-Path $capture 'ApplicationSmoke.exe') $application $firstWeek (Join-Path $capture 'application-smoke.json')
+          if ($LASTEXITCODE -ne 0) { throw 'Actual x64 application smoke of the first week failed.' }
+          # The Ruler's Desk behind --desk, restored from the transit fixture, and its screens, until
+          # SA.9 retires them (D117).
           $fixture = Join-Path $capture 'application-run'
           & $driver transit native "fixture:$fixture"
           if ($LASTEXITCODE -ne 0) { throw 'Application smoke fixture failed.' }
-          $application = (Resolve-Path "x64/$env:CONFIGURATION/VectorZero.exe").Path
-          & (Join-Path $capture 'ApplicationSmoke.exe') $application $fixture (Join-Path $capture 'application-smoke.json')
-          if ($LASTEXITCODE -ne 0) { throw 'Actual x64 application smoke failed.' }
+          & (Join-Path $capture 'ApplicationSmoke.exe') $application $fixture (Join-Path $capture 'application-smoke-desk.json') --desk
+          if ($LASTEXITCODE -ne 0) { throw 'Actual x64 application smoke of the Ruler''s Desk failed.' }
           @{ revision = '${{ github.sha }}'; adapter = 'D3D12 WARP'; text = 'Segoe UI / DirectWrite'; configuration = $env:CONFIGURATION } |
             ConvertTo-Json | Set-Content (Join-Path $capture 'metadata.json')
 
@@ -241,7 +248,7 @@ jobs:
           $env:GIT_INDEX_FILE = Join-Path $env:RUNNER_TEMP 'native-evidence.index'
           try {
             git read-tree --empty
-            $files = @(Get-ChildItem $capture -File | Where-Object { $_.Name -like '*.png' -or $_.Name -eq 'metadata.json' -or $_.Name -eq 'application-smoke.json' })
+            $files = @(Get-ChildItem $capture -File | Where-Object { $_.Name -like '*.png' -or $_.Name -eq 'metadata.json' -or $_.Name -like 'application-smoke*.json' })
             foreach ($file in $files) {
               $blob = git hash-object -w $file.FullName
               git update-index --add --cacheinfo "100644,$blob,$($file.Name)"
