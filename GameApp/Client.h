@@ -2,6 +2,8 @@
 
 #include "WindowsHeaders.h"
 
+#include "BaseFixture.h"
+#include "BaseScreen.h"
 #include "DevControls.h"
 #include "DevScreen.h"
 #include "DrawList.h"
@@ -81,6 +83,12 @@ private:
   /// Tells the visit tracker when the window gains or loses the player's attention.
   void ObserveAttention();
   void ShowDeveloperControls();
+  /// Opens the base view (SA.5) over a fresh fixture of the start (ADR-030), from --base or the
+  /// developer page. Its clock runs with the client's from the moment it opens.
+  void OpenBase();
+  /// The base view and its rail, while open. Returns how much sim time may pass before it must be
+  /// drawn again.
+  [[nodiscard]] double ShowBase();
   /// The seat screens, read from the run host's seat at the client's clock. Returns how much sim
   /// time may pass before the map must be drawn again, when it is on screen.
   [[nodiscard]] std::optional<double> ShowSeat();
@@ -129,6 +137,10 @@ private:
   std::optional<CommonLogic::SimTime> m_lastVisitEnd;
   CommonLogic::StarSystem m_arden; // the client's own map: never the world's (ADR-014)
   SeatScreens m_seat;
+  std::optional<BaseFixture> m_baseFixture; // stands in for SA.1's base model; never the run's (ADR-030)
+  CommonLogic::SimDuration m_baseOffset;    // the fixture's clock less the client's
+  BaseScreen m_base;
+  bool m_baseOpen = false;
   std::optional<SeatScreens> m_drillSeat; // the drill's screens: their tabs and drafts are not the real run's
   DrillFlow m_drill;
   std::wstring m_doneSheet; // what "Done for now" said, shown above the visit's two questions

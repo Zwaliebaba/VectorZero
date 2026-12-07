@@ -40,6 +40,17 @@ SHOTS = {
   'd-coming': ('moment', 'desktop', ['hint', "tap:What's coming", 'hint']),
   'd-quiet': ('quiet', 'desktop', []),
   'd-drill': ('drill', 'desktop', []),
+  # The base view and its rail (SA.5, SA.6; ADR-030), over the base fixture.
+  'p-base-start': ('base-start', 'phone', []),
+  'p-base-sheet': ('base-start', 'phone', ['at:390,775', 'tap:Shipyard']),
+  'p-base-week1': ('base-week1', 'phone', []),
+  't-base-start': ('base-start', 'tablet', []),
+  't-base-sheet': ('base-start', 'tablet', ['tap:+ Build', 'tap:Shipyard']),
+  't-base-upgrade': ('base-start', 'tablet', ['tap:Mine 1']),
+  't-base-queued': ('base-start', 'tablet', ['tap:+ Build', 'tap:Shipyard', 'tap:Add to build queue', 'advance:3']),
+  't-base-week1': ('base-week1', 'tablet', []),
+  'd-base-start': ('base-start', 'desktop', []),
+  'd-base-week1': ('base-week1', 'desktop', []),
 }
 
 

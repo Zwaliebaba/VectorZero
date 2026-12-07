@@ -1,0 +1,408 @@
+#include "pch.h"
+
+#include "SiteSheet.h"
+
+#include "BaseArt.h"
+#include "SeatText.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cwctype>
+#include <format>
+#include <optional>
+#include <span>
+#include <string>
+#include <vector>
+
+namespace GameApp
+{
+
+namespace
+{
+
+using NeuronClient::Color;
+using NeuronClient::Rect;
+using NeuronClient::TextStyle;
+
+constexpr double PADDING_MILLIMETERS = 3.0;
+constexpr double TILE_HEIGHT_MILLIMETERS = 11.0;
+// Narrower than this, the facts stand in rows, one under another, rather than in a grid of four.
+constexpr double FACT_GRID_WIDEST_MILLIMETERS = 100.0;
+constexpr double TILE_MINIMUM_WIDTH_MILLIMETERS = 15.0;
+constexpr double FACT_GAP_MILLIMETERS = 2.0;
+constexpr double STAFF_CELL_GAP_MILLIMETERS = 0.5;
+constexpr std::uint32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
+
+[[nodiscard]] TextStyle Small(const NeuronClient::Ui& _ui, NeuronClient::FontWeight _weight)
+{
+  // Never smaller than body text (MvpPlan 3.9): what is small here is only set apart by weight and case.
+  TextStyle style = _ui.Body();
+  style.weight = _weight;
+  style.singleLine = true;
+  return style;
+}
+
+[[nodiscard]] TextStyle Bold(const NeuronClient::Ui& _ui)
+{
+  return {_ui.Body().emPixels, NeuronClient::FontWeight::Bold};
+}
+
+[[nodiscard]] std::wstring Upper(std::wstring _text)
+{
+  std::ranges::transform(_text, _text.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
+  return _text;
+}
+
+/// "Starts now, done 18:41" or "After the queue, done Tue 02:10".
+[[nodiscard]] std::wstring WhenText(const SiteOffer& _offer, CommonLogic::SimTime _now)
+{
+  if (!_offer.doneAt.has_value())
+  {
+    return {};
+  }
+  return std::format(L"{}, done {}", _offer.startsNow ? L"Starts now" : L"After the queue", ClockText(*_offer.doneAt, _now));
+}
+
+} // namespace
+
+void SiteSheet::Open(std::uint32_t _site) noexcept
+{
+  m_site = _site;
+  m_choice = 0;
+}
+
+SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const SiteOffer> _offers)
+{
+  SiteSheetResult result;
+  if (!m_site.has_value() || *m_site >= _base.sites.size())
+  {
+    result.close = true;
+    return result;
+  }
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const std::uint32_t site = *m_site;
+  const BaseSite& held = _base.sites[site];
+  const BaseQueueEntry* queued = _base.QueuedOn(site);
+  const bool picking = !held.module.has_value() && queued == nullptr;
+  m_choice = _offers.empty() ? 0 : std::min(m_choice, _offers.size() - 1);
+
+  _ui.Panel(_area, false);
+  const float padding = _ui.Pixels(PADDING_MILLIMETERS);
+  const float spacing = _ui.SpacingPixels();
+  const Rect inner = _area.Inflated(-padding);
+  const NeuronClient::FooterLayout footer = _ui.PinnedFooter(inner, 1);
+  const Rect page = footer.page;
+  float y = page.top;
+
+  // The heading: the module's sign in a ring, what the sheet is for, and where.
+  const float ring = _ui.TargetPixels();
+  const NeuronClient::Point ringCenter = {page.left + ring * 0.5f, y + ring * 0.5f};
+  _ui.Draw().FillCircle(ringCenter, ring * 0.5f, theme.background);
+  _ui.Draw().StrokeCircle(ringCenter, ring * 0.5f, 1.5f, theme.accent);
+  const std::optional<ModuleKind> shownModule = held.module.has_value() ? held.module
+                                                : queued != nullptr
+                                                  ? std::optional<ModuleKind>{queued->module}
+                                                  : (_offers.empty() ? std::nullopt : std::optional<ModuleKind>{_offers[m_choice].module});
+  if (shownModule.has_value())
+  {
+    DrawModuleSign(_ui.Draw(), *shownModule, ringCenter, ring * 0.5f, theme.text);
+  }
+  else
+  {
+    DrawPlus(_ui.Draw(), ringCenter, ring * 0.35f, 2.0f, theme.accent);
+  }
+  std::wstring title;
+  std::wstring subtitle;
+  if (held.module.has_value())
+  {
+    title = ModuleLevelName(*held.module, held.level);
+    subtitle = std::format(L"Site {} · built", site + 1);
+  }
+  else if (queued != nullptr)
+  {
+    title = ModuleLevelName(queued->module, queued->level);
+    subtitle = std::format(L"Site {} · {}", site + 1, queued->start.has_value() ? L"building" : L"queued");
+  }
+  else
+  {
+    title = std::format(L"Build on site {}", site + 1);
+    subtitle = L"Free site";
+  }
+  const float textLeft = page.left + ring + spacing;
+  const TextStyle heading = _ui.Heading();
+  const float titleHeight = _ui.Measure(L"0", heading, page.Width()).height;
+  _ui.LabelLine({textLeft, y, page.right, y + titleHeight}, title, heading, theme.text);
+  const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
+  const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
+  const float smallHeight = _ui.Measure(L"0", smallRegular, page.Width()).height;
+  _ui.LabelLine({textLeft, y + titleHeight, page.right, y + titleHeight + smallHeight}, subtitle, smallRegular, theme.mutedText);
+  y += std::max(ring, titleHeight + smallHeight) + spacing;
+
+  // On a free site, the choice of module: a tile each, dimmed when it cannot be built.
+  if (picking && !_offers.empty())
+  {
+    _ui.LabelLine({page.left, y, page.right, y + smallHeight}, L"CHOOSE A MODULE", smallBold, theme.mutedText);
+    y += smallHeight * 1.3f;
+    const float gap = _ui.Pixels(FACT_GAP_MILLIMETERS);
+    const auto columns =
+      static_cast<std::size_t>(std::clamp((page.Width() + gap) / (_ui.Pixels(TILE_MINIMUM_WIDTH_MILLIMETERS) + gap), 1.0f, 5.0f));
+    const std::size_t rows = (_offers.size() + columns - 1) / columns;
+    const float tileHeight = std::max(_ui.TargetPixels(), _ui.Pixels(TILE_HEIGHT_MILLIMETERS));
+    const Rect grid = {page.left, y, page.right, y + static_cast<float>(rows) * (tileHeight + gap) - gap};
+    const std::vector<Rect> cells = NeuronClient::GridCells(grid, columns, rows, gap);
+    for (std::size_t i = 0; i < _offers.size(); ++i)
+    {
+      const SiteOffer& offer = _offers[i];
+      const Rect& cell = cells[i];
+      const bool chosen = i == m_choice;
+      const Color ink = offer.Allowed() ? theme.text : theme.mutedText.WithAlpha(0.55f);
+      _ui.Draw().FillRect(cell, chosen ? theme.raised : theme.background.WithAlpha(0.6f), _ui.Pixels(0.8));
+      _ui.Draw().StrokeRect(cell, chosen ? theme.accent : theme.mutedText.WithAlpha(0.25f), chosen ? 2.0f : 1.0f, _ui.Pixels(0.8));
+      const float sign = std::min(cell.Height() * 0.38f, cell.Width() * 0.3f);
+      DrawModuleSign(_ui.Draw(), offer.module, {cell.Center().x, cell.top + cell.Height() * 0.36f}, sign, ink);
+      TextStyle name = chosen ? smallBold : smallRegular;
+      name.align = NeuronClient::TextAlign::Center;
+      _ui.LabelLine({cell.left + 2.0f, cell.top + cell.Height() * 0.62f, cell.right - 2.0f, cell.bottom - 2.0f}, ModuleName(offer.module),
+                    name, ink);
+      if (_ui.Area(NeuronClient::MakeId("site-sheet-module", i), cell))
+      {
+        m_choice = i;
+      }
+    }
+    y = grid.bottom + spacing;
+  }
+
+  if (_offers.empty())
+  {
+    _ui.Label({page.left, y, page.right, page.bottom}, L"Nothing can be built here.", _ui.Body(), theme.mutedText);
+  }
+  else
+  {
+    const SiteOffer& offer = _offers[m_choice];
+    if (!offer.Allowed())
+    {
+      // Why it cannot be built: a caution shape and the words.
+      const float glyph = smallBold.emPixels;
+      _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
+                    {page.left, y + (smallHeight - glyph) * 0.5f, page.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
+      y += _ui.Label({page.left + glyph * 1.6f, y, page.right, page.bottom}, offer.blockedBecause, _ui.Body(), theme.text) + spacing * 0.5f;
+    }
+    const std::wstring offerTitle = queued != nullptr && !held.module.has_value() ? ModuleLevelName(offer.module, queued->level)
+                                                                                  : ModuleLevelName(offer.module, offer.level);
+    _ui.LabelLine({page.left, y, page.right, y + smallHeight}, Upper(offerTitle), smallBold, theme.mutedText);
+    y += smallHeight * 1.3f;
+    ShowFacts(_ui, {page.left, y, page.right, page.bottom}, _base, offer);
+  }
+
+  // The footer: the one Primary of the sheet, and Cancel.
+  const float gap = spacing;
+  const float cancelWidth = std::min(footer.footer.Width() * 0.35f, _ui.Pixels(30.0));
+  const Rect cancel = {footer.footer.right - cancelWidth, footer.footer.top, footer.footer.right, footer.footer.bottom};
+  const Rect primary = {footer.footer.left, footer.footer.top, cancel.left - gap, footer.footer.bottom};
+  const bool canQueue = !_offers.empty() && _offers[m_choice].Allowed();
+  if (canQueue)
+  {
+    const std::wstring label = held.module.has_value()
+                                 ? std::format(L"Upgrade to {}", ModuleLevelName(_offers[m_choice].module, _offers[m_choice].level))
+                                 : std::wstring(L"Add to build queue");
+    if (_ui.Button(NeuronClient::MakeId("site-sheet-queue"), primary, label, NeuronClient::Emphasis::Primary))
+    {
+      result.enqueue = _offers[m_choice].module;
+    }
+  }
+  if (_ui.Button(NeuronClient::MakeId("site-sheet-cancel"), canQueue ? cancel : footer.footer, canQueue ? L"Cancel" : L"Close",
+                 NeuronClient::Emphasis::Secondary) ||
+      _ui.EscapePressed())
+  {
+    result.close = true;
+  }
+  return result;
+}
+
+void SiteSheet::ShowFacts(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer)
+{
+  if (_area.Width() < _ui.Pixels(FACT_GRID_WIDEST_MILLIMETERS))
+  {
+    ShowFactRows(_ui, _area, _base, _offer);
+    return;
+  }
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float gap = _ui.Pixels(FACT_GAP_MILLIMETERS);
+  const float padding = _ui.Pixels(2.0);
+  const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
+  const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
+  const TextStyle bold = Bold(_ui);
+  const float smallHeight = _ui.Measure(L"0", smallRegular, _area.Width()).height;
+  const float boldHeight = _ui.Measure(L"0", bold, _area.Width()).height;
+  const float boxHeight = 2.0f * padding + smallHeight + boldHeight + smallHeight * 2.0f;
+
+  const std::vector<Rect> top = NeuronClient::Columns({_area.left, _area.top, _area.right, _area.top + boxHeight}, 2, gap);
+  const std::vector<Rect> bottom =
+    NeuronClient::Columns({_area.left, _area.top + boxHeight + gap, _area.right, _area.top + 2.0f * boxHeight + gap}, 2, gap);
+
+  const auto box = [&](const Rect& _box, std::wstring_view _label, std::wstring_view _value, std::wstring_view _beside,
+                       std::wstring_view _line, int _sign, Color _lineColor)
+  {
+    _ui.Draw().FillRect(_box, theme.background.WithAlpha(0.55f), _ui.Pixels(0.8));
+    float x = _box.left + padding;
+    float y = _box.top + padding;
+    _ui.LabelLine({x, y, _box.right - padding, y + smallHeight}, _label, smallBold, theme.mutedText);
+    y += smallHeight;
+    if (_sign != 0)
+    {
+      const float size = boldHeight * 0.62f;
+      const NeuronClient::Point center = {x + size * 0.5f, y + boldHeight * 0.5f};
+      if (_sign == 1)
+      {
+        DrawMaterialsSign(_ui.Draw(), center, size, theme.text);
+      }
+      else
+      {
+        DrawPropellantSign(_ui.Draw(), center, size, theme.text);
+      }
+      x += size + padding;
+    }
+    const float valueWidth = _ui.Measure(_value, bold, _box.Width()).width;
+    _ui.LabelLine({x, y, _box.right - padding, y + boldHeight}, _value, bold, theme.text);
+    if (!_beside.empty())
+    {
+      _ui.LabelLine({x + valueWidth + padding, y, _box.right - padding, y + boldHeight}, _beside, smallRegular, theme.mutedText);
+    }
+    y += boldHeight;
+    if (!_line.empty())
+    {
+      _ui.Label({_box.left + padding, y, _box.right - padding, _box.bottom - padding}, _line, _ui.Body(), _lineColor);
+    }
+  };
+
+  const GoodReading& materials = _base.pool.materials;
+  const GoodReading& propellant = _base.pool.propellant;
+  const auto spareLine = [&](std::int64_t _cost, const GoodReading& _good) -> std::wstring
+  {
+    const std::int64_t spare = std::max<std::int64_t>(0, _good.amountTenths - _good.reserveTenths);
+    if (_cost == 0)
+    {
+      return L"None needed";
+    }
+    return std::format(L"{} spare above the reserve", UnitsText(spare));
+  };
+  box(top[0], L"MATERIALS", UnitsText(_offer.materialsTenths), L"of " + UnitsText(materials.amountTenths),
+      spareLine(_offer.materialsTenths, materials), 1, theme.mutedText);
+  box(top[1], L"PROPELLANT", UnitsText(_offer.propellantTenths), L"of " + UnitsText(propellant.amountTenths),
+      spareLine(_offer.propellantTenths, propellant), 2, theme.mutedText);
+  box(bottom[0], L"BUILD TIME", DurationText(_offer.buildTime), L"", WhenText(_offer, _base.now), 0, theme.mutedText);
+
+  // Staffing (D98): the staff after this level against what is housed, as cells while they are few.
+  const bool needsStaff = _offer.staffAfter > _base.staffUsed;
+  const std::wstring staffValue = std::format(L"{} of {}", _offer.staffAfter, _offer.staffHoused);
+  std::wstring staffLine = needsStaff ? std::wstring(L"After this.") : std::wstring(L"Needs no more staff.");
+  if (_offer.staffAfter >= _offer.staffHoused)
+  {
+    staffLine += L" A Habitat houses more.";
+  }
+  box(bottom[1], L"STAFFING", staffValue, L"", L"", 0, theme.mutedText);
+  {
+    const Rect& cellArea = bottom[1];
+    const float barTop = cellArea.top + padding + smallHeight + boldHeight + smallHeight * 0.2f;
+    const float barHeight = smallHeight * 0.45f;
+    const float left = cellArea.left + padding;
+    const float right = cellArea.right - padding;
+    const std::uint32_t housed = std::max<std::uint32_t>(1, _offer.staffHoused);
+    if (housed <= STAFF_CELLS_DRAWN_AT_MOST)
+    {
+      const float cellGap = _ui.Pixels(STAFF_CELL_GAP_MILLIMETERS);
+      const float cellWidth = (right - left - cellGap * static_cast<float>(housed - 1)) / static_cast<float>(housed);
+      for (std::uint32_t i = 0; i < housed; ++i)
+      {
+        const float x = left + static_cast<float>(i) * (cellWidth + cellGap);
+        const Rect cell = {x, barTop, x + cellWidth, barTop + barHeight};
+        if (i < _base.staffUsed)
+        {
+          _ui.Draw().FillRect(cell, theme.accent);
+        }
+        else if (i < _offer.staffAfter)
+        {
+          _ui.Draw().FillRect(cell, theme.needs);
+        }
+        else
+        {
+          _ui.Draw().StrokeRect(cell, theme.mutedText.WithAlpha(0.5f), 1.0f);
+        }
+      }
+    }
+    else
+    {
+      const float used = static_cast<float>(std::min(_base.staffUsed, housed)) / static_cast<float>(housed);
+      const float after = static_cast<float>(std::min(_offer.staffAfter, housed)) / static_cast<float>(housed);
+      _ui.Draw().StrokeRect({left, barTop, right, barTop + barHeight}, theme.mutedText.WithAlpha(0.5f), 1.0f);
+      _ui.Draw().FillRect({left, barTop, left + (right - left) * after, barTop + barHeight}, theme.needs);
+      _ui.Draw().FillRect({left, barTop, left + (right - left) * used, barTop + barHeight}, theme.accent);
+    }
+    _ui.Label({left, barTop + barHeight + smallHeight * 0.2f, right, cellArea.bottom - padding}, staffLine, _ui.Body(), theme.mutedText);
+  }
+
+  // What the level gives, a line each, as far as there is room.
+  float y = bottom[0].bottom + gap;
+  if (!_offer.gives.empty() && y + smallHeight * 2.0f < _area.bottom)
+  {
+    _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, L"GIVES", smallBold, theme.mutedText);
+    y += smallHeight * 1.3f;
+    for (const std::wstring& line : _offer.gives)
+    {
+      const float height = _ui.Measure(line, _ui.Body(), _area.Width()).height;
+      if (y + height > _area.bottom)
+      {
+        break;
+      }
+      y += _ui.Label({_area.left, y, _area.right, _area.bottom}, line, _ui.Body(), theme.text);
+    }
+  }
+}
+
+void SiteSheet::ShowFactRows(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer)
+{
+  // The phone's: a row a fact, its name at the left and what it is beside it, wrapped.
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
+  const float spacing = _ui.SpacingPixels();
+  const float nameWidth = _ui.Measure(L"PROPELLANT", smallBold, _area.Width()).width + spacing;
+  const float lineHeight = _ui.Measure(L"0", smallBold, _area.Width()).height;
+  const Rect values = {_area.left + nameWidth, _area.top, _area.right, _area.bottom};
+  float y = _area.top;
+
+  const auto spare = [](std::int64_t _cost, const GoodReading& _good) -> std::wstring
+  {
+    if (_cost == 0)
+    {
+      return L"None needed";
+    }
+    return std::format(L"{} of {} · {} spare above the reserve", UnitsText(_cost), UnitsText(_good.amountTenths),
+                       UnitsText(std::max<std::int64_t>(0, _good.amountTenths - _good.reserveTenths)));
+  };
+  const auto row = [&](std::wstring_view _name, std::wstring_view _value)
+  {
+    _ui.LabelLine({_area.left, y, values.left, y + lineHeight}, _name, smallBold, theme.mutedText);
+    y += std::max(lineHeight, _ui.Label({values.left, y, values.right, _area.bottom}, _value, _ui.Body(), theme.text)) + spacing * 0.4f;
+  };
+  row(L"MATERIALS", spare(_offer.materialsTenths, _base.pool.materials));
+  row(L"PROPELLANT", spare(_offer.propellantTenths, _base.pool.propellant));
+  const std::wstring when = WhenText(_offer, _base.now);
+  row(L"BUILD TIME", when.empty() ? DurationText(_offer.buildTime) : DurationText(_offer.buildTime) + L" · " + when);
+  std::wstring staff = std::format(L"{} of {}", _offer.staffAfter, _offer.staffHoused);
+  staff += _offer.staffAfter > _base.staffUsed ? L" after this" : L" · needs no more";
+  row(L"STAFFING", staff);
+
+  // What the level gives, as far as there is room.
+  for (const std::wstring& line : _offer.gives)
+  {
+    const float height = _ui.Measure(line, _ui.Body(), values.Width()).height;
+    if (y + height > _area.bottom)
+    {
+      break;
+    }
+    row(&line == &_offer.gives.front() ? L"GIVES" : L"", line);
+  }
+}
+
+} // namespace GameApp

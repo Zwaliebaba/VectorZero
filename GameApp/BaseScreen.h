@@ -1,0 +1,73 @@
+#pragma once
+
+#include "BaseModel.h"
+#include "EventRail.h"
+#include "SiteSheet.h"
+#include "Ui.h"
+
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace GameApp
+{
+
+/// What the base view asks of the client after a frame.
+struct BaseScreenResult
+{
+  bool close = false;     // "Briefing": back to the seat screens
+  bool queued = false;    // a build was queued; the snapshot is out of date
+  bool sheetOpen = false; // the site sheet is on screen
+};
+
+/// Where the base view put things on its last frame, for tests and for whoever must point at them.
+struct BaseLayout
+{
+  bool landscape = false;
+  NeuronClient::Rect topBar;
+  NeuronClient::Rect body; // the square the body is drawn in
+  NeuronClient::Rect queue;
+  NeuronClient::Rect rail;
+  std::optional<NeuronClient::Rect> sheet;
+  std::vector<NeuronClient::Rect> siteMarks;  // by site
+  std::vector<NeuronClient::Rect> siteLabels; // by site
+};
+
+/// The base view, or planet screen (SA.5, D85, D102, D103): the body drawn large and lit with its build
+/// sites on its surface and round its rim, the top bar with the pool and its age, the build queue,
+/// and the event rail (SA.6) on the right in landscape or along the bottom in portrait. A tapped site
+/// opens its sheet; a tapped card of the rail jumps to the place it concerns. It reads a BaseSnapshot
+/// and asks the base model through BaseOrders, and knows nothing else (ADR-030).
+class BaseScreen
+{
+public:
+  BaseScreenResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const BaseOrders& _orders);
+
+  [[nodiscard]] const BaseLayout& Layout() const noexcept
+  {
+    return m_layout;
+  }
+  [[nodiscard]] std::optional<std::uint32_t> SheetSite() const noexcept
+  {
+    return m_sheet.Site();
+  }
+
+  /// Does what a card of the rail asks: a site opens its sheet, the queue is marked, a place is marked.
+  void Jump(const RailJump& _jump) noexcept;
+
+private:
+  void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result);
+  void ShowPool(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+  void ShowSummary(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, bool _oneLine);
+  void ShowBody(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+  void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+
+  SiteSheet m_sheet;
+  EventRail m_rail;
+  std::optional<std::uint32_t> m_selected;  // the site whose sheet is open, ringed on the body
+  bool m_markQueue = false;                 // a card jumped to the queue
+  std::optional<std::uint32_t> m_markPlace; // a card jumped to another place of the group
+  BaseLayout m_layout;
+};
+
+} // namespace GameApp

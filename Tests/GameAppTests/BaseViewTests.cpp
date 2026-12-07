@@ -1,0 +1,477 @@
+#include "pch.h"
+
+#include "BaseFixture.h"
+#include "BaseModel.h"
+#include "BaseScreen.h"
+#include "DrawList.h"
+#include "EventRail.h"
+#include "Input.h"
+#include "Layout.h"
+#include "SimTime.h"
+#include "Ui.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+using GameApp::BaseFixture;
+using GameApp::BaseSnapshot;
+using GameApp::ModuleKind;
+using GameApp::RailHeading;
+using GameApp::RailItem;
+using GameApp::RailSection;
+
+namespace GameAppTests
+{
+
+namespace
+{
+
+constexpr double PIXELS_PER_MILLIMETER = 10.0;
+
+/// A phone held upright, a 13-inch tablet and a desktop monitor, at ten pixels to the millimetre.
+constexpr NeuronClient::Size BASE_PHONE = {700.0f, 1'500.0f};
+constexpr NeuronClient::Size BASE_TABLET = {2'750.0f, 1'830.0f};
+constexpr NeuronClient::Size BASE_DESKTOP = {5'200.0f, 2'900.0f};
+
+/// Stands in for DirectWrite: every character is half an em wide and a line is 1.2 em tall.
+[[nodiscard]] NeuronClient::Size HalfEmMeasure(std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidth)
+{
+  const float width = static_cast<float>(_text.size()) * _style.emPixels * 0.5f;
+  const float lines = _style.singleLine ? 1.0f : std::max(1.0f, std::ceil(width / std::max(1.0f, _maxWidth)));
+  return {std::min(width, _maxWidth), lines * _style.emPixels * 1.2f};
+}
+
+[[nodiscard]] bool Overlaps(const NeuronClient::Rect& _a, const NeuronClient::Rect& _b) noexcept
+{
+  return _a.left < _b.right && _b.left < _a.right && _a.top < _b.bottom && _b.top < _a.bottom;
+}
+
+[[nodiscard]] std::uint32_t FreeSite(const BaseSnapshot& _base)
+{
+  for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
+  {
+    if (!_base.sites[site].module.has_value() && _base.QueuedOn(site) == nullptr)
+    {
+      return site;
+    }
+  }
+  throw std::logic_error("The base has no free site.");
+}
+
+[[nodiscard]] std::optional<std::uint32_t> SiteOf(const BaseSnapshot& _base, ModuleKind _kind)
+{
+  for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
+  {
+    if (_base.sites[site].module == _kind)
+    {
+      return site;
+    }
+  }
+  return std::nullopt;
+}
+
+/// Queues _kind, on its own site or a free one, and waits until it is built.
+void Build(BaseFixture& _fixture, ModuleKind _kind)
+{
+  const BaseSnapshot before = _fixture.Snapshot();
+  const std::optional<std::uint32_t> held = SiteOf(before, _kind);
+  const std::uint32_t site = held.has_value() ? *held : FreeSite(before);
+  Assert::IsTrue(_fixture.Enqueue(site, _kind), GameApp::ModuleName(_kind).data());
+  _fixture.AdvanceTo(_fixture.Snapshot().queue.back().end);
+}
+
+/// Frames of the base view, as the client draws them.
+class BaseHarness
+{
+public:
+  explicit BaseHarness(NeuronClient::Size _viewport, BaseFixture::Moment _moment = BaseFixture::Moment::Start)
+    : m_ui(HalfEmMeasure),
+      m_viewport(_viewport),
+      m_fixture(_moment)
+  {
+  }
+
+  GameApp::BaseScreenResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})
+  {
+    m_draw.Clear();
+    m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true}, _input}, m_draw);
+    const GameApp::BaseSnapshot snapshot = m_fixture.Snapshot();
+    const GameApp::BaseScreenResult result = m_screen.Show(m_ui, m_ui.Bounds(), snapshot, m_fixture.Orders());
+    m_ui.End();
+    return result;
+  }
+
+  /// A tap at _point, and the frame after it, which shows what it did.
+  GameApp::BaseScreenResult TapAt(NeuronClient::Point _point)
+  {
+    NeuronClient::InputEvent tap;
+    tap.kind = NeuronClient::InputKind::Tap;
+    tap.position = _point;
+    const GameApp::BaseScreenResult result = Frame({tap});
+    static_cast<void>(Frame());
+    return result;
+  }
+
+  /// A tap on what was drawn with exactly _text in the last frame.
+  GameApp::BaseScreenResult Tap(std::wstring_view _text)
+  {
+    for (const NeuronClient::TextItem& item : m_draw.Texts())
+    {
+      if (item.text == _text)
+      {
+        return TapAt(item.bounds.Center());
+      }
+    }
+    throw std::logic_error("Nothing with that text was drawn.");
+  }
+
+  [[nodiscard]] bool Shows(std::wstring_view _text) const
+  {
+    return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; });
+  }
+  [[nodiscard]] bool ShowsStarting(std::wstring_view _text) const
+  {
+    return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text.starts_with(_text); });
+  }
+
+  [[nodiscard]] const GameApp::BaseScreen& Screen() const noexcept
+  {
+    return m_screen;
+  }
+  [[nodiscard]] BaseFixture& Fixture() noexcept
+  {
+    return m_fixture;
+  }
+  [[nodiscard]] const NeuronClient::DrawList& Draw() const noexcept
+  {
+    return m_draw;
+  }
+
+private:
+  NeuronClient::Ui m_ui;
+  NeuronClient::DrawList m_draw;
+  NeuronClient::Size m_viewport;
+  BaseFixture m_fixture;
+  GameApp::BaseScreen m_screen;
+};
+
+[[nodiscard]] RailItem Item(RailSection _section, std::wstring _title, std::optional<SimTime> _at = std::nullopt)
+{
+  RailItem item;
+  item.section = _section;
+  item.title = std::move(_title);
+  item.at = _at;
+  return item;
+}
+
+[[nodiscard]] SimTime At(std::int64_t _minutes)
+{
+  return SimTime::Start() + SimDuration::Minutes(_minutes);
+}
+
+} // namespace
+
+// The fixture that stands in for SA.1 (ADR-030): it must play Overhaul.md 3.1's tables, or the
+// pictures the owner reviews show figures no rule computes.
+TEST_CLASS(BaseFixtureTests)
+{
+public:
+  TEST_METHOD(TheStartIsD94s)
+  {
+    const BaseSnapshot start = BaseFixture(BaseFixture::Moment::Start).Snapshot();
+    Assert::AreEqual(std::size_t{6}, start.sites.size());
+    Assert::IsTrue(start.sites[0].module == ModuleKind::Command && start.sites[0].level == 1);
+    Assert::AreEqual(3u, start.SitesUsed());
+    Assert::IsTrue(SiteOf(start, ModuleKind::Mine).has_value() && SiteOf(start, ModuleKind::IceWorks).has_value());
+    Assert::IsTrue(start.queue.empty());
+    Assert::AreEqual(2u, start.queueSlots);
+    // Stores full at Command's store; Mine 1 makes 6 a day, Ice works 1 makes 2 and the settlement burns 1.
+    Assert::AreEqual(std::int64_t{1'500}, start.pool.materials.amountTenths);
+    Assert::AreEqual(std::int64_t{1'500}, start.pool.materials.limitTenths);
+    Assert::AreEqual(std::int64_t{600}, start.pool.propellant.amountTenths);
+    Assert::AreEqual(std::int64_t{60}, start.pool.materials.ratePerDayTenths);
+    Assert::AreEqual(std::int64_t{10}, start.pool.propellant.ratePerDayTenths);
+    Assert::IsFalse(start.pool.reportedAt.has_value());
+    // Staffing (D98): Mine 1 and Ice works 1 need one each; Command 1 houses six.
+    Assert::AreEqual(2u, start.staffUsed);
+    Assert::AreEqual(6u, start.staffHoused);
+  }
+
+  TEST_METHOD(OffersFollowTheCurveOf3Point1)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    const std::uint32_t free = FreeSite(fixture.Snapshot());
+    const std::vector<GameApp::SiteOffer> offers = fixture.Offers(free);
+    const auto shipyard = std::ranges::find(offers, ModuleKind::Shipyard, &GameApp::SiteOffer::module);
+    Assert::IsTrue(shipyard != offers.end());
+    Assert::IsTrue(shipyard->Allowed());
+    Assert::AreEqual(std::int64_t{20}, shipyard->materialsTenths); // 2/0 at step 1
+    Assert::AreEqual(std::int64_t{0}, shipyard->propellantTenths);
+    Assert::IsTrue(shipyard->buildTime == SimDuration::Minutes(8));
+
+    // Command 2 is step 6: 6/1 and 15 h 50 min.
+    const std::vector<GameApp::SiteOffer> command = fixture.Offers(0);
+    Assert::AreEqual(std::size_t{1}, command.size());
+    Assert::AreEqual(2u, command.front().level);
+    Assert::AreEqual(std::int64_t{60}, command.front().materialsTenths);
+    Assert::AreEqual(std::int64_t{10}, command.front().propellantTenths);
+    Assert::IsTrue(command.front().buildTime == SimDuration::Minutes(950));
+
+    // Defences and the Dock need Command 2, and a free site does not take a second Mine.
+    for (const ModuleKind kind : {ModuleKind::Defenses, ModuleKind::Dock, ModuleKind::Mine})
+    {
+      const auto offer = std::ranges::find(offers, kind, &GameApp::SiteOffer::module);
+      Assert::IsTrue(offer != offers.end() && !offer->Allowed(), GameApp::ModuleName(kind).data());
+    }
+  }
+
+  TEST_METHOD(AQueuedBuildIsPaidAndFinishesInItsTime)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    const std::uint32_t free = FreeSite(fixture.Snapshot());
+    Assert::IsTrue(fixture.Enqueue(free, ModuleKind::Shipyard));
+    BaseSnapshot queued = fixture.Snapshot();
+    Assert::AreEqual(std::int64_t{1'480}, queued.pool.materials.amountTenths);
+    Assert::AreEqual(std::size_t{1}, queued.queue.size());
+    Assert::IsTrue(queued.queue.front().start.has_value());
+    Assert::IsTrue(queued.queue.front().end == At(8));
+
+    fixture.AdvanceTo(At(7));
+    Assert::IsFalse(fixture.Snapshot().sites[free].module.has_value());
+    fixture.AdvanceTo(At(8));
+    const BaseSnapshot built = fixture.Snapshot();
+    Assert::IsTrue(built.sites[free].module == ModuleKind::Shipyard);
+    Assert::IsTrue(built.queue.empty());
+    Assert::IsTrue(std::ranges::any_of(built.rail, [](const RailItem& _item) { return _item.title == L"Shipyard 1 finished"; }));
+  }
+
+  TEST_METHOD(OneCrewBuildsInTheOrderQueued)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    const BaseSnapshot start = fixture.Snapshot();
+    Assert::IsTrue(fixture.Enqueue(*SiteOf(start, ModuleKind::Mine), ModuleKind::Mine));
+    Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
+    const BaseSnapshot queued = fixture.Snapshot();
+    Assert::IsTrue(queued.queue[0].end == At(21)); // Mine 2 is step 2
+    Assert::IsFalse(queued.queue[1].start.has_value());
+    Assert::IsTrue(queued.queue[1].end == At(29)); // the Lab, step 1, after it
+    // The queue is full at Command 1's two slots.
+    const std::vector<GameApp::SiteOffer> more = fixture.Offers(FreeSite(queued));
+    Assert::IsTrue(std::ranges::none_of(more, &GameApp::SiteOffer::Allowed));
+  }
+
+  TEST_METHOD(StaffingRefusesPastTheHabitatCap)
+  {
+    // Command 1 houses six. Shipyard, Lab and Array take three more, Mine 3 a second for the Mine, and
+    // Ice works 2 still needs one: six of six. Ice works 3 needs a second, and is refused until a
+    // Habitat stands.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    for (const ModuleKind kind :
+         {ModuleKind::Shipyard, ModuleKind::Lab, ModuleKind::Array, ModuleKind::Mine, ModuleKind::Mine, ModuleKind::IceWorks})
+    {
+      Build(fixture, kind);
+    }
+    const BaseSnapshot full = fixture.Snapshot();
+    Assert::AreEqual(6u, full.staffUsed);
+    const std::vector<GameApp::SiteOffer> ice = fixture.Offers(*SiteOf(full, ModuleKind::IceWorks));
+    Assert::IsTrue(ice.front().level == 3);
+    Assert::IsFalse(ice.front().Allowed());
+    Assert::IsTrue(ice.front().blockedBecause.starts_with(L"Needs staff"));
+    Assert::IsFalse(fixture.Enqueue(*SiteOf(full, ModuleKind::IceWorks), ModuleKind::IceWorks));
+  }
+};
+
+// The rail (SA.6, D92): decisions first, then news, in flight, coming up and the next news; no time
+// it shows is its own, and every fact from afar carries its age.
+TEST_CLASS(EventRailTests)
+{
+public:
+  TEST_METHOD(SectionsComeInTheOrderOfD92)
+  {
+    BaseSnapshot base;
+    base.now = At(60);
+    base.rail = {Item(RailSection::ComingUp, L"Due", At(300)), Item(RailSection::News, L"Older", At(10)),
+                 Item(RailSection::InFlight, L"Flying", At(200)), Item(RailSection::News, L"Newer", At(50)),
+                 Item(RailSection::Decision, L"Open")};
+    RailItem urgent = Item(RailSection::Decision, L"Urgent");
+    urgent.decideBy = At(120);
+    base.rail.push_back(urgent);
+
+    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base);
+    const std::vector<std::wstring> titles = [&]
+    {
+      std::vector<std::wstring> out;
+      for (const GameApp::RailCard& card : cards)
+      {
+        out.push_back(card.title);
+      }
+      return out;
+    }();
+    const std::vector<std::wstring> expected = {L"Urgent", L"Open", L"Newer", L"Older", L"Flying", L"Due", L"Flying"};
+    Assert::AreEqual(expected.size(), titles.size());
+    for (std::size_t i = 0; i < expected.size(); ++i)
+    {
+      Assert::AreEqual(expected[i], titles[i]);
+    }
+    Assert::IsTrue(cards.back().heading == RailHeading::NextNews);
+    Assert::AreEqual(std::wstring(L"No deadline"), cards[1].when);
+    Assert::IsTrue(cards[0].when.starts_with(L"Decide by"));
+  }
+
+  TEST_METHOD(TheQueueIsComingUpAndSetsTheNextNews)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    Assert::IsTrue(GameApp::RailCards(fixture.Snapshot()).back().title == L"Nothing is due");
+    Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
+    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(fixture.Snapshot());
+    Assert::IsTrue(std::ranges::any_of(cards, [](const GameApp::RailCard& _card)
+                                       { return _card.heading == RailHeading::ComingUp && _card.title == L"Lab 1 finished"; }));
+    Assert::AreEqual(std::wstring(L"Lab 1 finished"), cards.back().title);
+    Assert::AreEqual(std::wstring(L"07:08"), cards.back().when);
+  }
+
+  TEST_METHOD(EveryFactFromAfarCarriesItsAge)
+  {
+    const BaseSnapshot week = BaseFixture(BaseFixture::Moment::WeekOne).Snapshot();
+    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(week, 10);
+    std::size_t aged = 0;
+    for (const RailItem& item : week.rail)
+    {
+      if (!item.lightLeft.has_value())
+      {
+        continue;
+      }
+      ++aged;
+      const auto card = std::ranges::find(cards, item.title, &GameApp::RailCard::title);
+      Assert::IsTrue(card != cards.end(), item.title.c_str());
+      Assert::IsTrue(card->age.starts_with(L"Seen "), item.title.c_str());
+    }
+    Assert::IsTrue(aged >= 2);
+    // The raider scout leads, with its arrival as the decide-by (D122).
+    Assert::IsTrue(cards.front().heading == RailHeading::NeedsYou);
+    Assert::AreEqual(std::wstring(L"Raider scout inbound"), cards.front().title);
+  }
+};
+
+// The base view (SA.5, D102, D103): its two layouts, its targets, and what a tap does.
+TEST_CLASS(BaseScreenTests)
+{
+public:
+  TEST_METHOD(TheRailIsAColumnInLandscapeAndAStripOnAPhone)
+  {
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport);
+      static_cast<void>(harness.Frame());
+      const GameApp::BaseLayout& layout = harness.Screen().Layout();
+      const bool phone = viewport == BASE_PHONE;
+      Assert::AreEqual(!phone, layout.landscape);
+      if (phone)
+      {
+        Assert::AreEqual(viewport.height, layout.rail.bottom);
+        Assert::AreEqual(0.0f, layout.rail.left);
+        Assert::AreEqual(viewport.width, layout.rail.right);
+      }
+      else
+      {
+        Assert::AreEqual(viewport.width, layout.rail.right);
+        Assert::IsTrue(layout.rail.left > viewport.width * 0.5f);
+        Assert::IsTrue(layout.rail.bottom == viewport.height);
+      }
+      Assert::IsTrue(harness.Shows(L"Three free sites: what to build next?"));
+      Assert::IsTrue(harness.Shows(L"LIVE"));
+    }
+  }
+
+  TEST_METHOD(EverySiteIsAFullTargetAndNoLabelCoversAnother)
+  {
+    for (const BaseFixture::Moment moment : {BaseFixture::Moment::Start, BaseFixture::Moment::WeekOne})
+    {
+      for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+      {
+        BaseHarness harness(viewport, moment);
+        static_cast<void>(harness.Frame());
+        const GameApp::BaseLayout& layout = harness.Screen().Layout();
+        const float target = static_cast<float>(NeuronClient::MINIMUM_TARGET_MILLIMETERS * PIXELS_PER_MILLIMETER);
+        for (const NeuronClient::Rect& mark : layout.siteMarks)
+        {
+          Assert::IsTrue(mark.Width() >= target - 0.5f && mark.Height() >= target - 0.5f);
+        }
+        for (std::size_t i = 0; i < layout.siteLabels.size(); ++i)
+        {
+          const NeuronClient::Rect& label = layout.siteLabels[i];
+          if (label.Width() <= 0.0f)
+          {
+            continue;
+          }
+          for (std::size_t j = 0; j < layout.siteMarks.size(); ++j)
+          {
+            Assert::IsFalse(Overlaps(label, layout.siteMarks[j]), L"A site's label covers a mark");
+          }
+          for (std::size_t j = i + 1; j < layout.siteLabels.size(); ++j)
+          {
+            Assert::IsFalse(Overlaps(label, layout.siteLabels[j]), L"Two sites' labels overlap");
+          }
+        }
+      }
+    }
+  }
+
+  TEST_METHOD(TappingASiteOpensItsSheetAndQueuesWhatIsChosen)
+  {
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
+    {
+      BaseHarness harness(viewport);
+      static_cast<void>(harness.Frame());
+      const std::uint32_t free = FreeSite(harness.Fixture().Snapshot());
+      static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[free].Center()));
+      Assert::IsTrue(harness.Screen().SheetSite() == free);
+      Assert::IsTrue(harness.Shows(std::wstring(L"Build on site ") + std::to_wstring(free + 1)));
+
+      static_cast<void>(harness.Tap(L"Shipyard"));
+      Assert::IsTrue(harness.ShowsStarting(L"Builds the survey ship"));
+      const GameApp::BaseScreenResult queued = harness.Tap(L"Add to build queue");
+      Assert::IsTrue(queued.queued);
+      Assert::IsFalse(harness.Screen().SheetSite().has_value());
+      Assert::IsTrue(harness.Fixture().Snapshot().QueuedOn(free) != nullptr);
+      Assert::IsTrue(harness.Shows(L"Shipyard 1"));
+    }
+  }
+
+  TEST_METHOD(ADecisionCardJumpsToTheSiteItConcerns)
+  {
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.Tap(L"Three free sites: what to build next?"));
+    const std::optional<std::uint32_t> site = harness.Screen().SheetSite();
+    Assert::IsTrue(site.has_value());
+    Assert::IsFalse(harness.Fixture().Snapshot().sites[*site].module.has_value());
+  }
+
+  TEST_METHOD(EscapeClosesTheSheetAndBriefingLeaves)
+  {
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[0].Center()));
+    Assert::IsTrue(harness.Screen().SheetSite() == 0u);
+    NeuronClient::InputEvent escape;
+    escape.kind = NeuronClient::InputKind::KeyDown;
+    escape.key = NeuronClient::Key::Escape;
+    static_cast<void>(harness.Frame({escape}));
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Screen().SheetSite().has_value());
+    Assert::IsTrue(harness.Tap(L"Briefing").close);
+  }
+};
+
+} // namespace GameAppTests

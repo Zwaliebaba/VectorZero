@@ -119,6 +119,10 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   // The drill is offered at a launch with no saved run, until it is skipped or played (ADR-023).
   m_drill.Start(!resumedRun, m_options.runFolder);
   m_seat.SetHints(ReadSeenHints(m_options.runFolder));
+  if (m_options.base)
+  {
+    OpenBase();
+  }
 
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
   // give a window of this size.
@@ -232,7 +236,12 @@ bool Client::Redraw()
       m_devOpen = true;
       m_window.RequestRedraw();
     }
-    if (m_runHost.seat && m_drill.Shown() != DrillShown::None)
+    if (m_baseOpen)
+    {
+      const double simSeconds = ShowBase();
+      result.redrawAfterSeconds = std::max(SEAT_FRAME_FLOOR_SECONDS, simSeconds / static_cast<double>(m_clock.Anchor().SpeedFactor()));
+    }
+    else if (m_runHost.seat && m_drill.Shown() != DrillShown::None)
     {
       ShowDrill(input);
       result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
@@ -372,14 +381,50 @@ void Client::ShowDeveloperControls()
       m_devStatus = L"The truth could not be written to the run folder.";
     }
   }
+  if (action.openBase)
+  {
+    OpenBase();
+    m_devOpen = false;
+  }
   if (action.close)
   {
     m_devOpen = false;
   }
-  if (action.speedFactor.has_value() || action.jump.has_value() || action.newRun.has_value() || action.revealTruth || action.close)
+  if (action.speedFactor.has_value() || action.jump.has_value() || action.newRun.has_value() || action.revealTruth || action.close ||
+      action.openBase)
   {
     m_window.RequestRedraw();
   }
+}
+
+void Client::OpenBase()
+{
+  m_baseFixture.emplace(BaseFixture::Moment::Start);
+  m_baseOffset = m_baseFixture->Now() - m_clock.Now();
+  m_base = BaseScreen{};
+  m_baseOpen = true;
+}
+
+double Client::ShowBase()
+{
+  m_baseFixture->AdvanceTo(m_clock.Now() + m_baseOffset);
+  const BaseSnapshot snapshot = m_baseFixture->Snapshot();
+  const BaseScreenResult result = m_base.Show(m_ui, m_ui.Bounds(), snapshot, m_baseFixture->Orders());
+  if (result.close)
+  {
+    m_baseOpen = false;
+  }
+  if (result.close || result.queued)
+  {
+    m_window.RequestRedraw();
+  }
+  // The clock reads to the minute, and a build's arc moves with it: the next frame is due when the
+  // fixture's minute turns over.
+  const std::int64_t milliseconds = snapshot.now.InMilliseconds();
+  const std::int64_t toNextMinute =
+    CommonLogic::MILLISECONDS_PER_MINUTE -
+    ((milliseconds % CommonLogic::MILLISECONDS_PER_MINUTE) + CommonLogic::MILLISECONDS_PER_MINUTE) % CommonLogic::MILLISECONDS_PER_MINUTE;
+  return static_cast<double>(toNextMinute) / 1000.0;
 }
 
 std::optional<double> Client::ShowSeat()
