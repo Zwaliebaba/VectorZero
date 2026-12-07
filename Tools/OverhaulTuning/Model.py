@@ -1,0 +1,816 @@
+"""Plays the overhaul's first 14 days greedily against the provisional tables, and checks them. See README.md.
+
+usage: python3 Model.py [--pattern keen|normal|busy] [--order rushed|balanced] [--visits] [--tables] [--no-upkeep]
+
+Deterministic: there is no randomness anywhere, so a run prints the same thing every time.
+"""
+
+import argparse
+import math
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import Tables as T  # noqa: E402
+
+DAY = T.MINUTES_PER_DAY
+HOUR = T.MINUTES_PER_HOUR
+START = 19 * HOUR                     # day 1, 19:00 (D50's first session)
+END = START + 14 * DAY                # the first 14 days
+FIRST_SESSION_MINUTES = 45            # the first session: the player stays, and acts as things finish
+NIGHT_MINUTES = 8 * HOUR
+
+
+def At(day, hour, minute=0):
+  return (day - 1) * DAY + hour * HOUR + minute
+
+
+def Clock(t):
+  day, rest = divmod(int(t), DAY)
+  return f'd{day + 1} {rest // HOUR:02d}:{rest % HOUR:02d}'
+
+
+def Span(minutes):
+  minutes = int(round(minutes))
+  if minutes < HOUR:
+    return f'{minutes} min'
+  if minutes < DAY:
+    return f'{minutes // HOUR} h {minutes % HOUR:02d}' if minutes % HOUR else f'{minutes // HOUR} h'
+  return f'{minutes // DAY} d {minutes % DAY // HOUR} h'
+
+
+# ── Visit patterns ───────────────────────────────────────────────────────────────────────────────────────────────
+PATTERNS = {
+  'keen': [(7, 0), (9, 30), (12, 0), (14, 30), (17, 0), (19, 30), (22, 0)],   # every 2.5 h while awake
+  'normal': [(8, 0), (12, 30), (18, 0), (22, 30)],
+  'busy': [(8, 0), (20, 0)],
+}
+
+
+def Visits(pattern):
+  times = [START + minute for minute in range(FIRST_SESSION_MINUTES + 1)]
+  for day in range(1, 16):
+    for hour, minute in PATTERNS[pattern]:
+      t = At(day, hour, minute)
+      if START + FIRST_SESSION_MINUTES + HOUR <= t < END:
+        times.append(t)
+  return times
+
+
+# ── Research orders ──────────────────────────────────────────────────────────────────────────────────────────────
+ORDERS = {
+  'rushed': ['Settler ship', 'Freighter', "Governor's charter", 'Guard ship', 'Deep array', 'Low-thrust drive',
+             'Dug-in defences', 'Picket buoy', 'Hard-burn drive', 'Survey drone', 'Running dark', 'Convoy escort',
+             'Relief standing order'],
+  'balanced': ['Settler ship', 'Guard ship', 'Deep array', 'Low-thrust drive', 'Dug-in defences', 'Freighter',
+               'Picket buoy', 'Hard-burn drive', "Governor's charter", 'Convoy escort', 'Survey drone', 'Running dark',
+               'Relief standing order'],
+}
+
+# Taps per decision: a build is the site, the module or Upgrade, and Confirm; research is the Lab, the item and
+# Confirm; a ship is the Shipyard, the type and Confirm; sending one is its card on the rail and Send; a standing
+# answer is the card, the answer and Confirm; answering a threat is its card and an answer. A decision on Veil
+# adds one tap to zoom to it (D100), once a visit.
+TAPS = {'build': 3, 'research': 3, 'ship': 3, 'send': 2, 'standing': 3, 'answer': 2}
+READ_SECONDS = 60                     # reading the rail at the start of a visit
+SECONDS_PER_DECISION = 30             # choosing, besides the taps
+
+
+class Run:
+  def __init__(self, pattern, order, upkeep=True):
+    self.pattern = pattern
+    self.order = ORDERS[order]
+    self.upkeep = upkeep
+    self.t = START
+    self.materials, self.propellant = T.START_STORES
+    self.settlements = {'Cradle': {'modules': dict(T.START_MODULES), 'queue': [], 'idle': 0}}
+    self.lab = []
+    self.yard = []
+    self.researched = {}              # item -> time done
+    self.ships = []                   # dicts: type, state, arrive
+    self.surveyed = {}                # place -> time the report reached Cradle
+    self.veilFoundedAt = None
+    self.standing = None
+    self.raider = None
+    self.raiderLaunch = At(*T.RAIDER_SCOUT_LAUNCH_DAY_AND_HOUR)
+    self.raiderAnswered = None
+    self.log = []
+    self.visits = []
+    self.bought = {}                  # kind -> spend, for the report
+    self.wasted = [0.0, 0.0]          # output lost to a full store
+    self.built = 0                    # minutes of building finished, on every queue
+    self.snapshots = {}               # day -> (module levels, minutes of building finished, items researched)
+
+  # ── The pool (D21, D45) ──────────────────────────────────────────────────────────────────────────────────────
+  def Store(self):
+    (ml, mr), (pl, pr) = T.COMMAND_STORE
+    for settlement in self.settlements.values():
+      level = settlement['modules'].get('Depot', 0)
+      if level:
+        (dml, dmr), (dpl, dpr) = T.DEPOT_STORE[level - 1]
+        ml, mr, pl, pr = ml + dml, mr + dmr, pl + dpl, pr + dpr
+    return (ml, mr), (pl, pr)
+
+  def RatesPerDay(self):
+    materials = propellant = 0.0
+    for settlement in self.settlements.values():
+      modules = settlement['modules']
+      if modules.get('Mine'):
+        materials += T.MINE_MATERIALS_PER_DAY[modules['Mine'] - 1]
+      if modules.get('Ice works'):
+        propellant += T.ICE_WORKS_PROPELLANT_PER_DAY[modules['Ice works'] - 1]
+      propellant -= T.SETTLEMENT_PROPELLANT_USE_PER_DAY
+    if self.upkeep:
+      propellant -= self.Strength() * T.UPKEEP_PROPELLANT_TENTHS_PER_POINT_PER_DAY / 10
+    return materials, propellant
+
+  def Spendable(self):
+    (_, mr), (_, pr) = self.Store()
+    return self.materials - mr, self.propellant - pr
+
+  def CanPay(self, cost):
+    m, p = self.Spendable()
+    return m >= cost[0] and p >= cost[1]
+
+  def Pay(self, cost, what):
+    self.materials -= cost[0]
+    self.propellant -= cost[1]
+    spent = self.bought.setdefault(what, [0, 0])
+    spent[0] += cost[0]
+    spent[1] += cost[1]
+
+  def Strength(self):
+    return sum(T.SHIPS[ship['type']]['strength'] for ship in self.ships if ship['state'] != 'lost')
+
+  # ── Time ─────────────────────────────────────────────────────────────────────────────────────────────────────
+  def AdvanceTo(self, until):
+    while self.t < until:
+      self.t += 1
+      materials, propellant = self.RatesPerDay()
+      (ml, _), (pl, _) = self.Store()
+      self.materials += materials / DAY
+      self.propellant += propellant / DAY
+      if self.materials > ml:
+        self.wasted[0] += self.materials - ml
+        self.materials = ml
+      if self.propellant > pl:
+        self.wasted[1] += self.propellant - pl
+        self.propellant = pl
+      self.propellant = max(self.propellant, 0.0)
+      self.Tick()
+
+  def Tick(self):
+    t = self.t
+    if (t - START) % DAY == 0:
+      self.snapshots[(t - START) // DAY] = (self.Levels(), self.built, len(self.researched))
+    for name, settlement in self.settlements.items():
+      queue = settlement['queue']
+      for item in [item for item in queue if item['end'] is not None and item['end'] <= t]:
+        queue.remove(item)
+        settlement['modules'][item['kind']] = item['level']
+        self.built += item['minutes']
+        self.log.append((t, f'{name}: {item["kind"]} {item["level"]} finished'))
+      self.StartWaiting(name)
+      settlement['idle'] += self.Crews(name) - sum(1 for item in queue if item['end'] is not None)
+    if self.lab and self.lab[0]['end'] <= t:
+      item = self.lab.pop(0)
+      self.researched[item['name']] = t
+      self.log.append((t, f'Researched {item["name"]}'))
+      if self.lab:
+        self.lab[0]['end'] = t + self.lab[0]['minutes']
+    if self.yard and self.yard[0]['end'] <= t:
+      item = self.yard.pop(0)
+      self.ships.append({'type': item['type'], 'state': 'docked', 'arrive': None, 'built': t})
+      self.log.append((t, f'{item["type"]} built'))
+      if self.yard:
+        self.yard[0]['end'] = t + self.yard[0]['minutes']
+    for ship in self.ships:
+      if ship['state'] == 'to Veil' and ship['arrive'] <= t:
+        if ship['type'] == 'Survey ship':
+          light = T.LightMinutes(T.CRADLE_VEIL_KILOMETERS * 1000)
+          self.surveyed['Veil'] = t + math.ceil(light)
+          self.log.append((t, 'Survey ship at Veil: reports ice and rock'))
+          ship['state'] = 'to Marrow'
+          ship['arrive'] = t + T.FlightMinutes(T.MARROW_FROM_HOLLIN_AU * T.AU_METERS, 0.1)
+        else:
+          ship['state'] = 'founding'
+          ship['arrive'] = t + T.FOUNDING_MINUTES
+          self.log.append((t, 'Settler at Veil: founding begins'))
+      elif ship['state'] == 'to Marrow' and ship['arrive'] <= t:
+        ship['state'] = 'at Marrow'
+        self.surveyed['Marrow'] = t + T.LightMinutes(T.MARROW_FROM_HOLLIN_AU * T.AU_METERS)
+        self.log.append((t, 'Survey ship at Marrow'))
+      elif ship['state'] == 'founding' and ship['arrive'] <= t:
+        ship['state'] = 'lost'   # the settler becomes the settlement
+        self.veilFoundedAt = t
+        self.settlements['Veil'] = {'modules': {'Command': 1}, 'queue': [], 'idle': 0}
+        self.log.append((t, 'Veil founded'))
+    if self.raider is None and t >= self.raiderLaunch:
+      distance = T.RAIDER_BASE_FROM_HOLLIN_AU * T.AU_METERS
+      flight = T.FlightMinutes(distance, T.RAIDER_SCOUT_THRUST_G)
+      self.raider = {'launch': t, 'seen': t + T.LightMinutes(distance), 'arrive': t + flight, 'fight': None}
+    if self.raider and self.raider['fight'] is None and t >= self.raider['arrive']:
+      self.raider['fight'] = self.Fight()
+
+  def Fight(self):
+    """Section 13's fight, against a raider of strength 1, at Cradle."""
+    guard = sum(1 for ship in self.ships if ship['type'] == 'Guard ship' and ship['state'] == 'docked')
+    defences = self.settlements['Cradle']['modules'].get('Defences', 0)
+    dugIn = T.DEFENCES_DUG_IN_POINTS[defences - 1] if defences else 0
+    raider = T.RAIDER_SCOUT_STRENGTH
+    if guard == 0:
+      return f'no guard: a siege of the home; plundered after 7 days unless bought off (20 materials) or relieved'
+    counted = guard + dugIn
+    if counted >= 2 * raider:
+      return f'guard {guard} + dug in {dugIn} against 1: the raider is destroyed, the guard loses 0'
+    if counted * 2 <= raider:
+      return f'guard {guard} + dug in {dugIn} against 1: the guard refuses battle and is taken inside the walls'
+    return f'guard {guard} + dug in {dugIn} against 1: each side loses 1'
+
+  # ── What may be built (D85, D97, D98) ────────────────────────────────────────────────────────────────────────
+  def Projected(self, name, kind):
+    settlement = self.settlements[name]
+    level = settlement['modules'].get(kind, 0)
+    return level + sum(1 for item in settlement['queue'] if item['kind'] == kind)
+
+  def Housing(self, name):
+    modules = self.settlements[name]['modules']
+    housing = T.COMMAND_STAFF[modules['Command'] - 1]
+    if modules.get('Habitat'):
+      housing += T.HABITAT_STAFF[modules['Habitat'] - 1]
+    return housing
+
+  def StaffAfter(self, name, kind=None):
+    settlement = self.settlements[name]
+    kinds = set(settlement['modules']) | {item['kind'] for item in settlement['queue']}
+    if kind:
+      kinds.add(kind)
+    staff = 0
+    for each in kinds:
+      if T.MODULES[each].staffed:
+        level = self.Projected(name, each) + (1 if each == kind else 0)
+        staff += T.StaffFor(level)
+    return staff
+
+  def Sites(self, name):
+    command = self.settlements[name]['modules']['Command']
+    sites = T.COMMAND_SITES_CRADLE[command - 1]
+    return sites - T.VEIL_FEWER_SITES if name == 'Veil' else sites
+
+  def MaxCommand(self, name):
+    return T.VEIL_COMMAND_MAX_LEVEL if name == 'Veil' else T.MODULES['Command'].maxLevel
+
+  def Allowed(self, name, kind):
+    """The next level of this kind at this settlement, if it may be queued now, else None."""
+    module = T.MODULES[kind]
+    settlement = self.settlements[name]
+    command = settlement['modules']['Command']
+    level = self.Projected(name, kind) + 1
+    if level > (self.MaxCommand(name) if kind == 'Command' else module.maxLevel):
+      return None
+    if kind != 'Command' and level > command + T.MODULE_LEVELS_ABOVE_COMMAND:
+      return None
+    if module.homeOnly and name != 'Cradle':
+      return None
+    if any(item['kind'] == kind for item in settlement['queue']):
+      return None  # one level of a module is under construction at a time: its site is busy
+    if level == 1:
+      if command < module.commandLevel or (module.research and module.research not in self.researched):
+        return None
+      used = len(set(settlement['modules']) | {item['kind'] for item in settlement['queue']})
+      if used >= self.Sites(name):
+        return None
+    if kind == 'Array' and level >= T.ARRAY_LEVEL_NEEDING_DEEP_ARRAY and 'Deep array' not in self.researched:
+      return None
+    if kind == 'Shipyard' and level == 3 and 'Freighter' not in self.researched:
+      return None
+    if module.staffed and self.StaffAfter(name, kind) > self.Housing(name):
+      return None
+    return level
+
+  def Slots(self, name):
+    return T.COMMAND_QUEUE_SLOTS[self.settlements[name]['modules']['Command'] - 1]
+
+  def Crews(self, name):
+    return T.COMMAND_CREWS[self.settlements[name]['modules']['Command'] - 1]
+
+  def StartWaiting(self, name):
+    queue = self.settlements[name]['queue']
+    for item in queue:
+      if sum(1 for each in queue if each['end'] is not None) >= self.Crews(name):
+        break
+      if item['end'] is None:
+        item['end'] = self.t + item['minutes']
+
+  def Schedule(self, name):
+    """When each item of the queue will finish, if nothing more is added: (end, item)."""
+    queue = self.settlements[name]['queue']
+    crews = sorted(item['end'] for item in queue if item['end'] is not None)
+    crews += [self.t] * max(0, self.Crews(name) - len(crews))
+    out = [(item['end'], item) for item in queue if item['end'] is not None]
+    for item in queue:
+      if item['end'] is None:
+        crews.sort()
+        start = crews.pop(0)
+        crews.append(start + item['minutes'])
+        out.append((start + item['minutes'], item))
+    return out
+
+  def QueueEnds(self, name):
+    """When the first crew of the settlement falls idle."""
+    schedule = self.Schedule(name)
+    if len(schedule) < self.Crews(name):
+      return self.t
+    ends = sorted(end for end, _ in schedule)
+    crews = self.Crews(name)
+    # Every crew is busy until its last item ends; the first to finish its last item is the first idle.
+    queue = self.settlements[name]['queue']
+    lanes = sorted(item['end'] for item in queue if item['end'] is not None)
+    lanes += [self.t] * max(0, crews - len(lanes))
+    for item in queue:
+      if item['end'] is None:
+        lanes.sort()
+        lanes[0] += item['minutes']
+    return min(lanes)
+
+  def Order(self):
+    """The player's order of research. Once a raider is seen, a balanced player moves Dug-in defences to the front;
+    a player rushing the charter does not."""
+    if self.order is ORDERS['balanced'] and self.raider is not None and self.raider['seen'] <= self.t:
+      first = ['Guard ship', 'Dug-in defences']
+      return first + [name for name in self.order if name not in first]
+    return self.order
+
+  def NextResearch(self):
+    lab = self.settlements['Cradle']['modules'].get('Lab', 0)
+    queued = {item['name'] for item in self.lab}
+    for name in self.Order():
+      if name in self.researched or name in queued:
+        continue
+      item = T.ResearchItem(name)
+      if item['after'] and item['after'] not in self.researched and item['after'] not in queued:
+        continue
+      if lab < item['lab']:
+        continue
+      return item
+    return None
+
+  def WantedResearchLab(self):
+    """The Lab level the next item in the player's order needs."""
+    queued = {item['name'] for item in self.lab}
+    for name in self.Order():
+      if name not in self.researched and name not in queued:
+        return T.ResearchItem(name)['lab']
+    return 0
+
+  def Candidates(self, name):
+    """Every useful next level at this settlement, with the priority a greedy player gives it (lower first)."""
+    modules = self.settlements[name]['modules']
+    out = []
+    materialsRate, propellantRate = self.RatesPerDay()
+    (ml, _), (pl, _) = self.Store()
+    nearFull = self.materials + 1.5 * materialsRate >= ml or self.propellant + 1.5 * max(propellantRate, 0) >= pl
+    housingLeft = self.Housing(name) - self.StaffAfter(name)
+    for kind in T.MODULES:
+      if name != 'Cradle' and kind in ('Array', 'Shipyard'):
+        continue  # the greedy player keeps one Array and one Shipyard, at home
+      level = self.Allowed(name, kind)
+      if level is None:
+        continue
+      if kind == 'Shipyard' and level == 1 and name == 'Cradle':
+        priority = 0
+      elif kind == 'Lab' and level == 1:
+        priority = 1
+      elif kind == 'Array' and level == 1 and name == 'Cradle':
+        priority = 2
+      elif kind == 'Mine' and level == 2 and name == 'Cradle':
+        priority = 3
+      elif kind in ('Mine', 'Ice works') and level == 1:
+        priority = 5
+      elif kind == 'Lab' and level <= self.WantedResearchLab():
+        priority = 4
+      elif kind == 'Shipyard' and level == 2:
+        priority = 5 if name == 'Cradle' and {'Settler ship', 'Guard ship'} & set(self.researched) or self.lab else 9
+      elif kind == 'Shipyard' and level == 3:
+        priority = 9
+      elif kind == 'Defences':
+        threat = self.raider is not None and self.raider['seen'] <= self.t and self.raider['fight'] is None
+        priority = 0.5 if level == 1 and threat and name == 'Cradle' else 6 if level == 1 else 9
+      elif kind == 'Habitat':
+        if housingLeft >= 2:
+          continue
+        priority = 7
+      elif kind == 'Command':
+        capped = any(modules.get(k, 0) >= modules["Command"] + T.MODULE_LEVELS_ABOVE_COMMAND
+                     for k in ('Mine', 'Ice works'))
+        priority = 7 if capped or len(modules) >= self.Sites(name) else 9
+      elif kind in ('Mine', 'Ice works'):
+        priority = 8
+      elif kind == 'Depot':
+        # Worth it only when a store is near its limit, and only when the higher reserve would not lock goods
+        # the store already holds (payments keep the reserve).
+        (dml, dmr), (dpl, dpr) = T.DEPOT_STORE[level - 1]
+        if level > 1:
+          (oml, omr), (opl, opr) = T.DEPOT_STORE[level - 2]
+          dmr, dpr = dmr - omr, dpr - opr
+        (_, mr), (_, pr) = self.Store()
+        materialsFull = self.materials + 1.5 * materialsRate >= ml
+        if not nearFull or self.materials < mr + dmr or (not materialsFull and self.propellant < pr + dpr):
+          continue
+        priority = 7
+      elif kind == 'Dock':
+        berthsUsed = self.Berthed()
+        berths = T.COMMAND_BERTHS + (T.DOCK_BERTHS[modules['Dock'] - 1] if modules.get('Dock') else 0)
+        if berthsUsed < berths:
+          continue
+        priority = 9
+      elif kind == 'Lab':
+        continue
+      else:
+        priority = 9
+      out.append((priority, kind, level))
+    return out
+
+  # ── A visit ──────────────────────────────────────────────────────────────────────────────────────────────────
+  def Options(self, nextVisit):
+    """Everything the player could start now, as (priority, kind, label, cost, start). Lower priority goes first.
+    The research, the settler and the guard ships are what a player saves for: a build of priority 6 or more waits
+    while one of them cannot be paid."""
+    t = self.t
+    options = []
+    if len(self.lab) < T.RESEARCH_QUEUE_SLOTS:
+      item = self.NextResearch()
+      if item:
+        options.append((1, 'research', item['name'], item['cost'], lambda item=item: self.StartResearch(item)))
+    if len(self.yard) < T.SHIPYARD_QUEUE_SLOTS and self.settlements['Cradle']['modules'].get('Shipyard'):
+      wanted = self.WantedShip()
+      if wanted:
+        threat = self.raider is not None and self.raider['seen'] <= t
+        priority = {'Survey ship': 0, 'Settler': 2, 'Guard ship': 3 if threat else 8}[wanted]
+        options.append((priority, 'ship', wanted, T.SHIPS[wanted]['cost'], lambda w=wanted: self.StartShip(w)))
+    for name, settlement in self.settlements.items():
+      if len(settlement['queue']) >= self.Slots(name):
+        continue
+      candidates = self.Candidates(name)
+      gap = nextVisit - t
+      lastSlot = len(settlement['queue']) == self.Slots(name) - 1
+      coverNeeded = gap - (self.QueueEnds(name) - t)
+      for priority, kind, level in candidates:
+        cost = T.MODULES[kind].Cost(level)
+        if lastSlot and coverNeeded > 0 and gap >= 6 * HOUR and priority >= 6:
+          # Before a long gap, the last slot goes to the build that best covers it.
+          priority = 6 + abs(T.MODULES[kind].BuildMinutes(level) - coverNeeded) / DAY
+        else:
+          priority = priority + T.MODULES[kind].BuildMinutes(level) / (100 * DAY)
+        urgent = priority < 5
+        options.append((priority, 'build', f'{name}: {kind} {level}', cost,
+                        lambda name=name, kind=kind, level=level, urgent=urgent: self.StartBuild(name, kind, level,
+                                                                                                  urgent)))
+    return sorted(options, key=lambda option: option[0])
+
+  def StartResearch(self, item):
+    self.Pay(item['cost'], 'research')
+    end = None if self.lab else self.t + item['minutes']
+    self.lab.append({'name': item['name'], 'minutes': item['minutes'], 'end': end})
+
+  def StartShip(self, wanted):
+    ship = T.SHIPS[wanted]
+    self.Pay(ship['cost'], 'ships')
+    end = None if self.yard else self.t + ship['minutes']
+    self.yard.append({'type': wanted, 'minutes': ship['minutes'], 'end': end})
+
+  def StartBuild(self, name, kind, level, urgent=False):
+    """Queues a build. An urgent one goes ahead of every build still waiting; what is under way carries on."""
+    module = T.MODULES[kind]
+    self.Pay(module.Cost(level), kind)
+    queue = self.settlements[name]['queue']
+    item = {'kind': kind, 'level': level, 'minutes': module.BuildMinutes(level), 'end': None}
+    if urgent:
+      running = sum(1 for each in queue if each['end'] is not None)
+      queue.insert(running, item)
+    else:
+      queue.append(item)
+    self.StartWaiting(name)
+
+  def Visit(self, nextVisit):
+    decisions = []
+    blocked = []
+    t = self.t
+
+    if self.raider and self.raider['seen'] <= t and self.raiderAnswered is None:
+      self.raiderAnswered = t
+      decisions.append(('answer', 'Raider scout inbound: answer it'))
+
+    for ship in self.ships:
+      if ship['type'] == 'Survey ship' and ship['state'] == 'docked':
+        ship['state'] = 'to Veil'
+        ship['arrive'] = t + T.FlightMinutes(T.CRADLE_VEIL_KILOMETERS * 1000, 1.0)
+        self.propellant -= 0.1
+        decisions.append(('send', 'Survey ship: Veil, then Marrow at 0.1 g'))
+      if ship['type'] == 'Settler' and ship['state'] == 'docked' and 'Veil' in self.surveyed:
+        ship['state'] = 'to Veil'
+        ship['arrive'] = t + T.FlightMinutes(T.CRADLE_VEIL_KILOMETERS * 1000, 0.3)
+        self.propellant -= 0.1
+        decisions.append(('send', 'Settler to Veil'))
+
+    if self.standing is None and self.settlements['Cradle']['modules'].get('Array'):
+      self.standing = t
+      decisions.append(('standing', 'Standing answer for unknown ships'))
+
+    for name in self.settlements:
+      if len(self.settlements[name]['queue']) < self.Slots(name) and not self.Candidates(name):
+        blocked.append(f'{name}: nothing may be built')
+    saving = (0, 0)
+    tried = set()
+    while True:
+      options = [o for o in self.Options(nextVisit) if o[2] not in tried]
+      if not options:
+        break
+      chosen = None
+      for priority, kind, label, cost, start in options:
+        m, p = self.Spendable()
+        mustSave = priority >= 6
+        if m - (saving[0] if mustSave else 0) >= cost[0] and p - (saving[1] if mustSave else 0) >= cost[1]:
+          chosen = (kind, label, start)
+          break
+        tried.add(label)
+        blocked.append(label)
+        if priority < 6:
+          saving = (max(saving[0], cost[0]), max(saving[1], cost[1]))
+      if chosen is None:
+        break
+      kind, label, start = chosen
+      start()
+      decisions.append((kind, label))
+    return decisions, blocked
+
+  def Berthed(self):
+    """Ships that need a berth at home: those docked there. A ship away does not hold one, and a settler that has
+    landed is the settlement."""
+    return sum(1 for ship in self.ships if ship['state'] == 'docked')
+
+  def WantedShip(self):
+    built = [ship['type'] for ship in self.ships] + [item['type'] for item in self.yard]
+    shipyard = self.settlements['Cradle']['modules'].get('Shipyard', 0)
+    if 'Survey ship' not in built:
+      return 'Survey ship'
+    if shipyard >= 2 and 'Settler ship' in self.researched and 'Settler' not in built:
+      return 'Settler'
+    if shipyard >= 2 and 'Guard ship' in self.researched:
+      guards = built.count('Guard ship')
+      wanted = 1
+      modules = self.settlements['Cradle']['modules']
+      berths = T.COMMAND_BERTHS + (T.DOCK_BERTHS[modules['Dock'] - 1] if modules.get('Dock') else 0)
+      if guards < wanted and self.Berthed() + len(self.yard) < berths:
+        return 'Guard ship'
+    return None
+
+  # ── What is in flight, and next news ─────────────────────────────────────────────────────────────────────────
+  def InFlight(self):
+    items = []
+    for name in self.settlements:
+      for end, item in self.Schedule(name):
+        items.append((end, f'{name}: {item["kind"]} {item["level"]}'))
+    end = None
+    for item in self.lab:
+      end = item['end'] if end is None else end + item['minutes']
+      items.append((end, f'research {item["name"]}'))
+    end = None
+    for item in self.yard:
+      end = item['end'] if end is None else end + item['minutes']
+      items.append((end, item['type']))
+    for ship in self.ships:
+      if ship['state'] in ('to Veil', 'to Marrow', 'founding'):
+        items.append((ship['arrive'], f'{ship["type"]} {ship["state"]}'))
+      if ship['type'] == 'Survey ship' and ship['state'] == 'to Veil':
+        marrow = ship['arrive'] + T.FlightMinutes(T.MARROW_FROM_HOLLIN_AU * T.AU_METERS, 0.1)
+        items.append((marrow, 'Survey ship at Marrow, as planned'))
+    if self.raider and self.raider['seen'] <= self.t and self.raider['fight'] is None:
+      items.append((self.raider['arrive'], 'raider scout arrives'))
+    return sorted(items)
+
+  def Levels(self):
+    return sum(level for settlement in self.settlements.values() for level in settlement['modules'].values())
+
+  # ── The run ──────────────────────────────────────────────────────────────────────────────────────────────────
+  def Play(self):
+    times = Visits(self.pattern)
+    for index, t in enumerate(times):
+      self.AdvanceTo(t)
+      nextVisit = times[index + 1] if index + 1 < len(times) else END
+      decisions, blocked = self.Visit(nextVisit)
+      inFlight = self.InFlight()
+      firstSession = t < START + FIRST_SESSION_MINUTES + 1
+      if firstSession and not decisions and t != START + FIRST_SESSION_MINUTES:
+        continue
+      self.visits.append({'t': t, 'decisions': decisions, 'blocked': blocked, 'inFlight': inFlight,
+                          'firstSession': firstSession, 'next': nextVisit,
+                          'queueEnds': {name: self.QueueEnds(name) for name in self.settlements},
+                          'levels': self.Levels(), 'materials': self.materials, 'propellant': self.propellant})
+    self.AdvanceTo(END)
+
+
+# ── Reports ──────────────────────────────────────────────────────────────────────────────────────────────────────
+def Taps(decisions):
+  taps = sum(TAPS[kind] for kind, _ in decisions)
+  if any(kind == 'build' and text.startswith('Veil') for kind, text in decisions):
+    taps += 1
+  return taps
+
+
+def VisitMinutes(decisions):
+  return (READ_SECONDS + SECONDS_PER_DECISION * len(decisions) + 1.5 * Taps(decisions)) / 60
+
+
+def Merge(visits):
+  """Folds the first session's moments into one visit."""
+  merged = []
+  for visit in visits:
+    if visit['firstSession'] and merged and merged[-1]['firstSession']:
+      merged[-1]['decisions'] += visit['decisions']
+      merged[-1].update({k: visit[k] for k in ('inFlight', 'queueEnds', 'next', 'levels', 'materials', 'propellant')})
+    else:
+      merged.append(dict(visit, decisions=list(visit['decisions'])))
+  return merged
+
+
+def PrintVisits(run):
+  print(f'\n== {run.pattern}, {run.orderName}: every visit ==')
+  for visit in Merge(run.visits):
+    d = visit['decisions']
+    what = '; '.join(text for _, text in d) or '-'
+    blocked = f'  [waiting on goods: {", ".join(visit["blocked"])}]' if visit['blocked'] else ''
+    print(f'{Clock(visit["t"])}  {len(d)} decisions, {Taps(d)} taps, ~{VisitMinutes(d):.1f} min, '
+          f'stores {visit["materials"]:.0f}/{visit["propellant"]:.0f}: {what}{blocked}')
+
+
+def Summary(run):
+  visits = Merge(run.visits)
+  out = {'pattern': run.pattern, 'order': run.orderName, 'visits': visits, 'run': run}
+  out['charter'] = run.researched.get("Governor's charter")
+  out['veil'] = run.veilFoundedAt
+  out['levels'] = run.Levels()
+  out['researched'] = len(run.researched)
+  out['rates'] = run.RatesPerDay()
+  out['strength'] = run.Strength()
+  return out
+
+
+def DayOf(t):
+  return int(t) // DAY + 1
+
+
+def PrintDays(run):
+  print(f'\n== {run.pattern}, {run.orderName}: each day, at the last visit ==')
+  visits = Merge(run.visits)
+  for day in range(1, 16):
+    today = [v for v in visits if DayOf(v['t']) == day]
+    if not today:
+      continue
+    last = today[-1]
+    news = [item for item in last['inFlight'] if item[0] > last['t']]
+    nextNews = Clock(news[0][0]) + ' (' + news[0][1] + ')' if news else 'none'
+    cover = last['queueEnds'].get('Cradle', last['t']) - last['t']
+    print(f'day {day:2d} last visit {Clock(last["t"])}: {len(news)} in flight; next news {nextNews}; '
+          f'Cradle queue runs {Span(cover)} past it')
+    for end, what in news:
+      print(f'          {Clock(end)}  {what}')
+
+
+def PrintTables():
+  print('### Modules: level, build time, cost (materials / propellant), staff\n')
+  for module in T.MODULES.values():
+    cells = []
+    for level in range(1, module.maxLevel + 1):
+      m, p = module.Cost(level)
+      cells.append(f'{level}: {Span(module.BuildMinutes(level))}, {m}/{p}')
+    print(f'- **{module.name}** (max {module.maxLevel}, steps {module.steps}): '
+          + '; '.join(cells))
+  print('\n### The curve\n')
+  print('| Step | ' + ' | '.join(str(s) for s in range(1, 9)) + ' |')
+  print('|---|' + '---|' * 8)
+  print('| Time | ' + ' | '.join(Span(m) for m in T.STEP_MINUTES) + ' |')
+  print('| Cost units | ' + ' | '.join(str(c) for c in T.STEP_COST_UNITS) + ' |')
+  print('\n### Flights\n')
+  for name, meters in (('Cradle–Veil', T.CRADLE_VEIL_KILOMETERS * 1000),
+                       ('Hollin–Marrow', T.MARROW_FROM_HOLLIN_AU * T.AU_METERS),
+                       ('raider base–Hollin', T.RAIDER_BASE_FROM_HOLLIN_AU * T.AU_METERS),
+                       ('Hollin–Tessaly', T.TESSALY_FROM_HOLLIN_AU * T.AU_METERS)):
+    times = ', '.join(f'{g} g {Span(T.FlightMinutes(meters, g))}' for g in (1.0, 0.3, 0.1))
+    print(f'- {name}: {times}; light {T.LightMinutes(meters) * 60:.1f} s' if meters < 1e9 else
+          f'- {name}: {times}; light {Span(T.LightMinutes(meters))}')
+  print('\n### Warning a sensor gives a 1 g raider braking in\n')
+  for name, reach in (('Command', T.COMMAND_SENSOR), *((f'Array {i + 1}', r) for i, r in enumerate(T.ARRAY_REACH))):
+    hard = min(reach[0] * T.AU_METERS, T.RAIDER_BASE_FROM_HOLLIN_AU * T.AU_METERS)
+    print(f'- {name}: hard-burn reach {reach[0]} AU; a raider from {T.RAIDER_BASE_FROM_HOLLIN_AU} AU at 1 g is seen '
+          f'{"at launch" if reach[0] * T.AU_METERS >= T.RAIDER_BASE_FROM_HOLLIN_AU * T.AU_METERS else "braking"}; '
+          f'a dark one braking at 1 g, {Span(T.BrakingMinutesAtReach(reach[2] * 1000, 1.0))} out')
+  print()
+
+
+def Checks(summaries):
+  print('\n== The checks ==')
+  byKey = {(s['pattern'], s['order']): s for s in summaries}
+
+  # D50's first session.
+  print('\nD50, the first session (19:00), balanced order, normal pattern:')
+  first = byKey[('normal', 'balanced')]['visits'][0]
+  for end, what in first['inFlight']:
+    print(f'  due {Clock(end)} (in {Span(end - first["t"])}): {what}')
+  print(f'  decisions: {len(first["decisions"])}; standing answer set: '
+        f'{any(k == "standing" for k, _ in first["decisions"])}')
+
+  # The first threat.
+  run = byKey[('normal', 'balanced')]['run']
+  raider = run.raider
+  print(f'\nFirst threat: launched {Clock(raider["launch"])}, light at Cradle {Clock(raider["seen"])}, '
+        f'arrives {Clock(raider["arrive"])}: {Span(raider["arrive"] - raider["seen"])} of warning')
+  for s in summaries:
+    r = s['run']
+    seen = next((v['t'] for v in s['visits'] if v['t'] >= r.raider['seen']), None)
+    print(f'  {s["pattern"]:6s} {s["order"]:8s}: first visit after the sighting {Clock(seen)}, '
+          f'{Span(r.raider["arrive"] - seen)} before arrival; at arrival: {r.raider["fight"]}')
+
+  print('\nThe charter, and Veil:')
+  for s in summaries:
+    charter = Clock(s['charter']) if s['charter'] else 'not by day 15'
+    veil = Clock(s['veil']) if s['veil'] else 'not founded'
+    print(f'  {s["pattern"]:6s} {s["order"]:8s}: charter researched {charter}; Veil founded {veil}')
+
+  print('\nDecisions a visit (first session excluded), by week:')
+  for s in summaries:
+    visits = s['visits'][1:]
+    for week, (lo, hi) in ((1, (1, 7)), (2, (8, 15))):
+      these = [v for v in visits if lo <= DayOf(v['t']) <= hi]
+      counts = [len(v['decisions']) for v in these]
+      zero = sum(1 for c in counts if c == 0)
+      over = sum(1 for c in counts if c > 3)
+      longest = max(VisitMinutes(v['decisions']) for v in these)
+      taps = max(Taps(v['decisions']) for v in these)
+      mean = sum(counts) / len(counts)
+      print(f'  {s["pattern"]:6s} {s["order"]:8s} week {week}: {len(counts)} visits, mean {mean:.1f}, '
+            f'zero {zero}, more than 3 {over}, most taps {taps}, longest ~{longest:.1f} min')
+
+  print('\nThe night: Cradle\'s build queue at the last visit of each day, against 8 hours:')
+  for s in summaries:
+    shortfalls = []
+    for day in range(1, 15):
+      today = [v for v in s['visits'] if DayOf(v['t']) == day]
+      if not today:
+        continue
+      last = today[-1]
+      cover = last['queueEnds']['Cradle'] - last['t']
+      if cover < NIGHT_MINUTES:
+        shortfalls.append(f'd{day} {Span(cover)}')
+    print(f'  {s["pattern"]:6s} {s["order"]:8s}: ' + ('covered every night' if not shortfalls else
+                                                    'short on ' + ', '.join(shortfalls)))
+
+  print('\nDay 14, keen against busy:')
+  for order in ORDERS:
+    rows = [byKey[(p, order)] for p in PATTERNS]
+    for s in rows:
+      m, p = s['rates']
+      idle = sum(st['idle'] for st in s['run'].settlements.values())
+      print(f'  {s["pattern"]:6s} {order:8s}: module levels {s["levels"]}, research {s["researched"]}, '
+            f'materials {m:.0f}/day, propellant {p:.1f}/day, strength {s["strength"]}, builder idle {Span(idle)}')
+    keen, busy = rows[0], rows[2]
+    for day in (3, 7, 14):
+      cells = []
+      for s in rows:
+        levels, built, researched = s['run'].snapshots[day]
+        cells.append(f'{s["pattern"]} {levels} levels, {built / DAY:.1f} d built, {researched} researched')
+      print(f'  after {day:2d} days: ' + '; '.join(cells))
+    keenBuilt, busyBuilt = keen['run'].snapshots[14][1], busy['run'].snapshots[14][1]
+    moreLevels = 100 * (keen['levels'] - busy['levels']) / busy['levels']
+    print(f'  keen over busy at day 14: {moreLevels:.0f}% more module levels, '
+          f'{100 * (keenBuilt - busyBuilt) / busyBuilt:.0f}% more building finished, '
+          f'{keen["researched"] - busy["researched"]} more items of research')
+
+
+def Main():
+  parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+  parser.add_argument('--pattern', choices=list(PATTERNS), help='print one pattern only, visit by visit')
+  parser.add_argument('--order', choices=list(ORDERS), default='balanced')
+  parser.add_argument('--visits', action='store_true', help='print every visit and every day')
+  parser.add_argument('--tables', action='store_true', help='print the tables as Markdown, and stop')
+  parser.add_argument('--no-upkeep', action='store_true', help='play without upkeep on strength (D45)')
+  arguments = parser.parse_args()
+  if arguments.tables:
+    PrintTables()
+    return 0
+  summaries = []
+  for order in ORDERS:
+    for pattern in PATTERNS:
+      run = Run(pattern, order, upkeep=not arguments.no_upkeep)
+      run.orderName = order
+      run.Play()
+      summaries.append(Summary(run))
+      if arguments.visits and (arguments.pattern in (None, pattern)) and order == arguments.order:
+        PrintVisits(run)
+        PrintDays(run)
+  Checks(summaries)
+  return 0
+
+
+if __name__ == '__main__':
+  sys.exit(Main())
