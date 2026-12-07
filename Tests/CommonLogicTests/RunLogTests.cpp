@@ -118,13 +118,28 @@ public:
     Assert::AreEqual("relieve-at-once", std::string(CommonLogic::ResponseWord(CommonLogic::Response::RelieveAtOnce)).c_str());
   }
 
+  // SA.10: a visit's wall time as the player's local time, with its offset, so a day is read off it
+  // as the player lived it.
+  TEST_METHOD(AWallTimeIsWrittenAsTheLocalTimeWithItsOffset)
+  {
+    // 2026-12-08 06:31:05 UTC, and 2026-12-08 03:00:00 UTC.
+    constexpr std::int64_t MORNING = 1'796'711'465'000;
+    constexpr std::int64_t NIGHT = 1'796'698'800'000;
+    Assert::AreEqual("2026-12-08T07:31:05+01:00", CommonLogic::FormatLocalTime(MORNING, 60).c_str());
+    Assert::AreEqual("2026-12-08T06:31:05+00:00", CommonLogic::FormatLocalTime(MORNING, 0).c_str());
+    // Five hours behind UTC, 03:00 UTC is still the evening before.
+    Assert::AreEqual("2026-12-07T22:00:00-05:00", CommonLogic::FormatLocalTime(NIGHT, -300).c_str());
+    Assert::AreEqual("2026-12-08T08:30:00+05:30", CommonLogic::FormatLocalTime(NIGHT, 330).c_str());
+    Assert::IsTrue(CommonLogic::FormatLocalTime(0, 60).empty(), L"A wall time that is not known is an empty field");
+  }
+
   TEST_METHOD(AVisitIsARowOfVisitsCsv)
   {
     const RunLogs logs = FarpointLogs();
-    Assert::AreEqual("1,+0d 01:00:00.000 Mon 08:00,+0d 01:20:00.000 Mon 08:20,1200.000,3,1,0,no,no,yes,yes,yes,100",
+    Assert::AreEqual("1,+0d 01:00:00.000 Mon 08:00,+0d 01:20:00.000 Mon 08:20,1200.000,3,1,0,no,no,yes,yes,yes,100,,",
                      CommonLogic::FormatVisit(logs.visits[0]).c_str());
     // A question left unanswered is an empty field.
-    Assert::AreEqual("2,+1d 00:00:00.000 Tue 07:00,+1d 00:30:00.000 Tue 07:30,1800.000,4,1,1,no,no,yes,,yes,100",
+    Assert::AreEqual("2,+1d 00:00:00.000 Tue 07:00,+1d 00:30:00.000 Tue 07:30,1800.000,4,1,1,no,no,yes,,yes,100,,",
                      CommonLogic::FormatVisit(logs.visits[1]).c_str());
   }
 

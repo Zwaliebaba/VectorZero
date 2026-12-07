@@ -1923,7 +1923,7 @@ public:
     GameApp::RunMarks marks;
     marks.counting = false;
     marks.delayScaleHundredths = 500;
-    const CommonLogic::VisitRecord record = GameApp::MakeVisitRecord(visit, marks, {3, 2, 1, true});
+    const CommonLogic::VisitRecord record = GameApp::MakeVisitRecord(visit, marks, {3, 2, 1, true}, {});
     Assert::AreEqual(Tuesday(7, 30).InMilliseconds(), record.end.InMilliseconds());
     Assert::AreEqual(std::uint32_t{3}, record.entriesShown);
     Assert::AreEqual(std::uint32_t{2}, record.actionsTaken);
