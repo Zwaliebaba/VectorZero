@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D103); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D107); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,9 +10,9 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D103). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D107). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
-**Mockups.** Static mockups of the overhaul are being drawn into `Design/Mockups/Overhaul/` on a separate branch. They are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
+**Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
 ## 1. What the overhaul is, and why
 
@@ -51,6 +51,8 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 **Decided (D93). A far base is drawn as last reported, and fades.** It is drawn exactly as the last report showed it, with an age stamp, and it loses colour as the report ages. Anything the report did not cover is drawn as an outline marked "not heard since". This is how D81's far place is drawn.
 
 **Set aside:** a framed, dated snapshot of the last report; and a summary card of figures with no drawn base.
+
+**Decided (D105). Contacts are drawn in the four states of a track, not as a cone.** The four states are held, on rails, bounded and lost (4.2 of `GameDesign.md`). A contact on the overhaul's map is drawn in one of them, each by one rule, as today. D49's setting aside of a cone of probability stands. The first mockups drew a "may be now" cone, and it is being replaced.
 
 **Decided (D83). Touch-first stays.** Windows-on-ARM tablets come first, as `AGENTS.md` says. The base view and the maps are designed for fingers, and work with a mouse.
 
@@ -124,7 +126,7 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 
 ### 2.5 The first session
 
-**Decided (D94). The starting outpost.** The run begins on a moon inside the home bound group. The base starts at Command level 1 with six build sites (D85), three of them built: Command, Mine 1 and Ice works 1. So Command, Mine and Ice works exist; the full list of modules is D97's (section 3).
+**Decided (D94). The starting outpost.** The run begins on a moon inside the home bound group (Cradle, D107). The base starts at Command level 1 with six build sites (D85), three of them built: Command, Mine 1 and Ice works 1. So Command, Mine and Ice works exist; the full list of modules is D97's (section 3).
 
 **Recommended because** it fills the first session with choices about the other three sites.
 
@@ -140,18 +142,28 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 
 **Set aside:** weeks 2 to 3; and the first days.
 
-**Proposed, not decided: the first session, step by step.** On D94's outpost, against D50's contract:
+**Decided (D106). There is no research until a Lab stands.** The first decision on the rail is what to build on the three free sites (D94), with the Lab among them. The first choice of research appears once a Lab is built.
+
+**Set aside:** starting with a Lab already built, four of six sites; and slow research at Command before a Lab.
+
+**Proposed, not decided: the first session, step by step.** On D94's outpost at Cradle, against D50's contract:
 
 - At the start, queue Mine 2 (5 minutes) and Shipyard 1 (20 minutes).
-- Build a survey ship (40 minutes) and send it to the next moon, due in about 3 hours: the thing due within hours.
+- Build a survey ship (40 minutes) and send it to Veil, the near moon, due in about 3 hours: the thing due within hours.
 - Build Array 1, which shows the first old light: a drive plume stamped hours old.
-- Build a lab and research the settler ship, due tomorrow.
+- Build a Lab on a free site (D106) and research the settler ship, due tomorrow.
 - Set a standing answer for unknown ships, and see "next news" on the rail (D92).
 - On day 3, a raider scout is sighted two days out.
 
 The times are illustrative, and are to be retuned to D95's curve.
 
-### 2.6 Today's build, and the work in flight
+### 2.6 The mockups and the working names
+
+**Decided (D104). The mockups set the direction.** The look and the structure of the mockups in `Design/Mockups/Overhaul/` are the direction: the base with its sites around the body, the site sheet, the tilted system map with the bright, live home group against greyed far places, the far colony's planet screen with the governor's plan, and the rail. They remain illustrative and not a specification: D49's rule stands, and where they differ from the documents, the documents are right. Their figures, costs, queue slots, Habitat caps and the controls of the governor's plan are placeholders, not decisions.
+
+**Decided (D107). Working names.** The star is Valen. The home group is Hollin, a gas giant, with Cradle as the moon the run starts on and Veil as the near moon. The far group is Tessaly, with the colony Tessaly Reach. Marrow is an unclaimed group. They are working names, used in the design from now on, and can change later. Arden's names are unchanged: Arden stays the test scenario (D86).
+
+### 2.7 Today's build, and the work in flight
 
 **Decided (D86). Arden in month 3 stays, as a test scenario.** The new game starts at an outpost. The Arden month-3 scenario remains, for testing the rules (G1's sweeps) and as a reference for what an empire grows into. It changes where a new run begins, which D31 set at month 3 for the MVP.
 
@@ -191,4 +203,4 @@ Each module's levels and build times stay open, under D95's curve.
 5. **The new tutorial,** redesigned for the new interaction (D87).
 6. **The new first playable and its gates in MvpPlan.**
 7. **Whether standing orders lead** stays open for trade (D80).
-8. **The week-2 risk.** Once the near moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96).
+8. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96).

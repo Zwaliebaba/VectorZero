@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D103); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D107); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1046,6 +1046,10 @@ In the order the decisions depend on each other.
 | D101 | 2026-12-07 | On a governed far colony's planet screen the player sets the governor's build plan and priorities only, as an order at light speed; no building site by site, and the screen is drawn as last reported (D93). See `Overhaul.md`. |
 | D102 | 2026-12-07 | The planet screen draws the body large in the middle, with its build sites around its rim and on its surface; the player taps a site to build or upgrade; it works in portrait and landscape. See `Overhaul.md`. |
 | D103 | 2026-12-07 | The event rail is a column of cards on the right edge on a tablet or desktop in landscape, and a strip along the bottom on a phone or a portrait tablet. See `Overhaul.md`. |
+| D104 | 2026-12-07 | The overhaul's mockups (`Design/Mockups/Overhaul/`) set the direction for look and structure: the base with sites around the body, the site sheet, the tilted system map, the far colony's planet screen with the governor's plan, and the rail. Still illustrative, not a specification (D49's rule stands); their figures, costs, queue slots, Habitat caps and plan controls are placeholders. See `Overhaul.md`. |
+| D105 | 2026-12-07 | Contacts on the overhaul's map are drawn in the four states of a track (held, on rails, bounded, lost), each by one rule, as today; D49's set-aside of a cone of probability stands, and the mockups' "may be now" cone is being replaced. See `Overhaul.md`. |
+| D106 | 2026-12-07 | There is no research until a Lab stands: the first decision on the rail is what to build on the three free sites, the Lab among them, and the first research choice appears once a Lab is built. See `Overhaul.md`. |
+| D107 | 2026-12-07 | Working names: the star Valen; the home group Hollin, a gas giant, with Cradle the start moon and Veil the near moon; the far group Tessaly, with the colony Tessaly Reach; Marrow, an unclaimed group. They can change later; Arden's names are unchanged (D86). See `Overhaul.md`. |
 
 ## 13. Glossary
 
