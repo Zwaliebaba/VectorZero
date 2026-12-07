@@ -186,6 +186,18 @@ std::optional<CommonLogic::OrderMoments> Universe::Draft(CommonLogic::SeatId _se
 
 std::optional<std::uint64_t> Universe::Submit(CommonLogic::SeatId _seat, const CommonLogic::OrderRequest& _request)
 {
+  if (_request.kind == CommonLogic::OrderKind::TakeOpportunity || _request.kind == CommonLogic::OrderKind::DeclineOpportunity)
+  {
+    // The seat decides now, by the stream's rules (D120, ADR-033); the order carries the decision to
+    // the stream's region. The stream's own landing is scheduled first, so at the moment the order
+    // lands, the region has already carried it out and its result says what came of it.
+    if (!m_stream.IsRunning() || _request.recipient != m_stream.Region() || !Draft(_seat, _request).has_value() ||
+        m_stream.Answer(*this, _seat, _request.opportunity, _request.kind == CommonLogic::OrderKind::TakeOpportunity).has_value())
+    {
+      return std::nullopt;
+    }
+    return m_world.Submit(_seat, _request, m_now, m_delayScaleHundredths, m_queue);
+  }
   if (_request.kind != CommonLogic::OrderKind::Operation)
   {
     return m_world.Submit(_seat, _request, m_now, m_delayScaleHundredths, m_queue);
@@ -1293,6 +1305,7 @@ void Universe::Trade(std::uint32_t _ship)
     Exchange(region, ship.goods.takes, ship.goods.brings);
     ship.traded = true;
   }
+  m_stream.Traded(*this, _ship, ship.traded, ship.goods);
 }
 
 CommonLogic::OutpostState Universe::StateOf(const Outpost& _outpost) const
@@ -2470,7 +2483,7 @@ void Universe::Fire(const Event& _event)
     m_stream.Offer(*this, _event.subject);
     return;
   case EventKind::OpportunityExpires:
-    m_stream.Expire(_event.subject);
+    m_stream.Expire(*this, _event.subject);
     return;
   case EventKind::OpportunityAnswerLands:
     m_stream.Land(*this, _event.subject);

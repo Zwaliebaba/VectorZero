@@ -2,6 +2,7 @@
 
 #include "Ids.h"
 #include "OperationPlan.h"
+#include "OpportunityOffer.h"
 #include "OutpostReport.h"
 #include "Order.h"
 #include "Report.h"
@@ -75,10 +76,13 @@ enum class MessageKind : std::uint8_t
   OperationReport = 10,
   OutpostReport = 11, // SA.5 (ADR-034)
   SurveyReport = 12,  // SA.3 (ADR-032)
+  // D120, D140 (ADR-033)
+  OpportunityReport = 13,
 };
 
-using MessagePayload = std::variant<TrackReport, Order, Acknowledgement, DetailReport, LastTransmission, OrderResult, SettlementReport,
-                                    Identification, SituationReport, Summary, OperationReport, OutpostReport, SurveyReport>;
+using MessagePayload =
+  std::variant<TrackReport, Order, Acknowledgement, DetailReport, LastTransmission, OrderResult, SettlementReport, Identification,
+               SituationReport, Summary, OperationReport, OutpostReport, SurveyReport, OpportunityReport>;
 
 inline constexpr std::uint8_t MESSAGE_KIND_COUNT = static_cast<std::uint8_t>(std::variant_size_v<MessagePayload>);
 

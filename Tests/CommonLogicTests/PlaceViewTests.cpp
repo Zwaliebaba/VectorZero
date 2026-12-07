@@ -6,12 +6,15 @@
 #include "Fight.h"
 #include "Message.h"
 #include "OperationPlan.h"
+#include "OpportunityOffer.h"
 #include "Order.h"
 #include "PlaceView.h"
 #include "SaveArchive.h"
 #include "SimTime.h"
 #include "Situation.h"
 
+#include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <utility>
@@ -287,6 +290,87 @@ public:
     std::get<CommonLogic::OperationReport>(reported.payload).seen = {{ForceId{12}, CommonLogic::EmpireId{1}, 4, at(150)}};
     Assert::IsTrue(SurvivesASave(reported));
     Assert::IsTrue(SurvivesASave(view));
+  }
+
+  // ADR-033: of an opportunity's reports, the view keeps the one that says the most, whatever order
+  // they arrive in: offered, then answered or expired, then carried out, then traded (D140). A report
+  // that says less, arriving after, changes nothing.
+  TEST_METHOD(AViewKeepsTheOpportunityReportThatSaysTheMost)
+  {
+    using CommonLogic::OpportunityState;
+    CommonLogic::OpportunityReport open;
+    open.opportunity = 4;
+    open.region = CommonLogic::PlaceId{1};
+    open.offer.kind = CommonLogic::OpportunityKind::TraderOffersPropellant;
+    open.offer.state = OpportunityState::Open;
+    open.offer.offered = SimTime::Start() + SimDuration::Hours(2);
+    open.offer.expires = open.offer.offered + SimDuration::Hours(14);
+    CommonLogic::OpportunityReport taking = open;
+    taking.offer.state = OpportunityState::Taking;
+    taking.offer.answered = SimTime::Start() + SimDuration::Hours(3);
+    CommonLogic::OpportunityReport taken = taking;
+    taken.offer.state = OpportunityState::Taken;
+    taken.offer.trader = 0;
+    CommonLogic::OpportunityReport traded = taken;
+    traded.trade = CommonLogic::TradeOutcome{SimTime::Start() + SimDuration::Hours(7), true, 0, 40, 60, 0};
+
+    // Every order of arrival ends on the trade; any prefix of the story ends on the most it says.
+    const std::vector<CommonLogic::OpportunityReport> story = {open, taking, taken, traded};
+    std::vector<std::size_t> order = {0, 1, 2, 3};
+    do
+    {
+      CommonLogic::PlaceView view;
+      SimTime received = SimTime::Start() + SimDuration::Hours(8);
+      std::size_t most = 0;
+      for (const std::size_t index : order)
+      {
+        CommonLogic::Message message;
+        message.payload = story[index];
+        view.Receive(message, received);
+        received = received + SimDuration::Minutes(1);
+        most = std::max(most, index);
+        const CommonLogic::OpportunityReading* reading = view.FindOpportunity(4);
+        Assert::IsTrue(reading != nullptr && reading->report == story[most]);
+      }
+      Assert::AreEqual(std::size_t{1}, view.Opportunities().size());
+    } while (std::ranges::next_permutation(order).found);
+
+    // Declined and expired say as much as taking: neither gives way to an open report heard late.
+    CommonLogic::PlaceView view;
+    CommonLogic::OpportunityReport declined = open;
+    declined.opportunity = 2;
+    declined.offer.state = OpportunityState::Declined;
+    CommonLogic::OpportunityReport stillOpen = open;
+    stillOpen.opportunity = 2;
+    CommonLogic::OpportunityReport expired = open;
+    expired.opportunity = 6;
+    expired.offer.state = OpportunityState::Expired;
+    CommonLogic::OpportunityReport openSix = open;
+    openSix.opportunity = 6;
+    for (const CommonLogic::OpportunityReport& report : {declined, stillOpen, expired, openSix, traded})
+    {
+      CommonLogic::Message message;
+      message.payload = report;
+      view.Receive(message, SimTime::Start() + SimDuration::Hours(9));
+    }
+    Assert::AreEqual(std::size_t{3}, view.Opportunities().size());
+    Assert::AreEqual(std::uint32_t{2}, view.Opportunities()[0].report.opportunity);
+    Assert::IsTrue(view.FindOpportunity(2)->report.offer.state == OpportunityState::Declined);
+    Assert::IsTrue(view.FindOpportunity(6)->report.offer.state == OpportunityState::Expired);
+    Assert::IsTrue(view.FindOpportunity(5) == nullptr);
+
+    // Saved and read back, the view holds the same; a message carries the report as its own kind.
+    Assert::IsTrue(SurvivesASave(view));
+    auto writer = NeuronCore::SaveArchive::ForWriting();
+    view.Serialize(writer);
+    auto reader = NeuronCore::SaveArchive::ForReading(writer.Bytes());
+    CommonLogic::PlaceView loaded;
+    loaded.Serialize(reader);
+    Assert::IsTrue(reader.IsGood() && reader.AtEnd());
+    Assert::IsTrue(loaded.FindOpportunity(4) != nullptr && loaded.FindOpportunity(4)->report == traded);
+    CommonLogic::Message message;
+    message.payload = traded;
+    Assert::IsTrue(message.Kind() == CommonLogic::MessageKind::OpportunityReport);
   }
 };
 

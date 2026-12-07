@@ -170,6 +170,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="OpportunityOffer.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="OutpostReport.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>

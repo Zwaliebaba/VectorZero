@@ -5,6 +5,7 @@
 #include "Arden.h"
 #include "BaseFeed.h"
 #include "BaseFixture.h"
+#include "OpportunityRail.h"
 #include "RaidRail.h"
 #include "BaseScreen.h"
 #include "DrawList.h"
@@ -476,6 +477,11 @@ struct RunBaseScene
         snapshot.rail.push_back(std::move(item));
       }
       GameApp::AddAnswerOrders(baseOrders, seat, orders, start);
+      for (GameApp::RailItem& item : GameApp::OpportunityRailItems(seat))
+      {
+        snapshot.rail.push_back(std::move(item));
+      }
+      GameApp::AddOpportunityOrders(baseOrders, seat, orders, start);
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, baseOrders));
     };
     made.advance = [this](CommonLogic::SimDuration _duration)
@@ -545,7 +551,8 @@ void Usage()
   std::fprintf(
     stderr, "usage: Driver "
             "<moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|"
-            "system-run|system-run-scout|system-run-trader|system-run-ships> <phone|tablet|desktop> [action...]\n"
+            "system-run|system-run-scout|system-run-trader|system-run-ships|base-run-offers|base-run-traded|system-run-offers> "
+            "<phone|tablet|desktop> [action...]\n"
             "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  hint  frame  "
             "dump:path.json\n");
 }
@@ -683,6 +690,65 @@ int Run(int _argc, char** _argv)
       now = now + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Survey) + CommonLogic::SimDuration::Minutes(5);
     }
     run.CatchUp(now);
+  }
+  else if (scenario == "base-run-offers" || scenario == "base-run-traded" || scenario == "system-run-offers")
+  {
+    // The first week on day 2 at 10:00, with the offers the seat has heard of on the rail (D120,
+    // ADR-033). Traded: the first trader's offer taken by order, and the week run on until its ship
+    // has docked and the trade is news (D140).
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+    now = GameLogic::FirstWeekTime(2, 10);
+    run.CatchUp(now);
+    if (scenario == "base-run-traded")
+    {
+      const auto isTrader = [](const CommonLogic::OpportunityReading& _reading)
+      {
+        return _reading.report.offer.state == CommonLogic::OpportunityState::Open &&
+               (_reading.report.offer.kind == CommonLogic::OpportunityKind::TraderOffersPropellant ||
+                _reading.report.offer.kind == CommonLogic::OpportunityKind::TraderOffersMaterials);
+      };
+      std::optional<CommonLogic::OpportunityReport> offer;
+      while (!offer.has_value() && now < GameLogic::FirstWeekTime(6, 0))
+      {
+        for (const CommonLogic::OpportunityReading& reading : run.View().Opportunities())
+        {
+          if (isTrader(reading))
+          {
+            offer = reading.report;
+          }
+        }
+        if (!offer.has_value())
+        {
+          now = now + CommonLogic::SimDuration::Minutes(10);
+          run.CatchUp(now);
+        }
+      }
+      if (!offer.has_value())
+      {
+        return 1;
+      }
+      CommonLogic::OrderRequest take;
+      take.kind = CommonLogic::OrderKind::TakeOpportunity;
+      take.recipient = offer->region;
+      take.opportunity = offer->opportunity;
+      if (!run.Submit(take).has_value())
+      {
+        return 1;
+      }
+      const auto traded = [&]()
+      {
+        const CommonLogic::OpportunityReading* reading = run.View().FindOpportunity(offer->opportunity);
+        return reading != nullptr && reading->report.trade.has_value();
+      };
+      while (!traded() && now < GameLogic::FirstWeekTime(7, 0))
+      {
+        now = now + CommonLogic::SimDuration::Minutes(10);
+        run.CatchUp(now);
+      }
+    }
   }
   else if (scenario != "base-start" && scenario != "base-week1")
   {

@@ -195,9 +195,53 @@ The fortnight's mix is a small sample of the pinned stream. It is short of trade
 
 `DoctrineTests`' cut of a save back to format 8 takes off the stream's byte as well.
 
+## Extended: the seat's view of the stream
+
+Written with the opportunities on the rail (D120) and the trade as news (D140), on 7 December 2026. The stream above ran in the truth alone. The seat could not see an offer, and answered through `Universe::AnswerOpportunity`, which no client reaches. This section gives the seat a view of the stream, and an answer by order.
+
+**The seat hears of each offer through a message, `OpportunityReport` (message kind 13).** The report carries:
+- the stream's index of the offer, and the region that carries out a taking;
+- the offer as the stream holds it: its kind, state, origin and moments;
+- for a trader's offer whose ship has docked, the trade: when the ship docked, and the goods it brought and took. If the stores could not pay, it says nothing changed hands.
+
+The stream sends a report at each change:
+- **Known at the seat as it happens:** the offer opens there when its light arrives; it is answered there; it expires there. These reports come from the seat's own place.
+- **Known when the light from the region gets there:** what the region made of a taking, Taken or Lapsed.
+- **D140, the trade:** for a trader's offer, its trade when the ship docks, sent from where the ship docked. `OpportunityOffer::trader` keeps which trader's ship the offer called, so the dock can find the offer.
+
+**The seat keeps the report that says the most.** `PlaceView` keeps one reading per offer. A report replaces the one held only if it says more, by `OpportunityReport::Progress`, in this order:
+1. offered;
+2. answered or expired;
+3. carried out or lapsed;
+4. traded.
+
+So a report sent before another but arriving after it changes nothing. A test plays every order of arrival of an offer's four reports.
+
+**The answer is an order, and only the transport (the owner's choice (a), 7 December 2026).** `OrderKind::TakeOpportunity` (15) and `DeclineOpportunity` (16) carry the offer's index to the stream's region. `Universe::Submit` hands them to the stream's own `Answer` at once, so D120's rules hold as they were:
+- **Expiry is judged at the seat.** The seat decides when it sends, and an offer cannot expire while its answer is on its way.
+- **Refused at the seat, nothing is sent.** That covers an offer not open, answered already or expired, an order to any region but the stream's, and an order that cannot be drafted.
+- **A taking still lands as the stream's own event.** That event is scheduled before the order is sent. Both cross the same light, from the seat's place to the region, by the same `ArrivalAtReceiver`, so they land in the same millisecond, and the stream's event fires first.
+- **The order's result reports the stream's outcome.** When the governor takes the order in hand, the stream has already carried the taking out or lapsed it. The governor reports the order lapsed exactly when the offer did.
+- **A decline** has nothing to carry out, and its order is done when it lands.
+
+**On the rail, an open offer is a decision whose decide-by is its expiry.** D92's rail has decisions, news and what is due; it has no place for "Worth a look" (Interface.md 5's sixth group). An offer must be seen while it is open, so it is shown as a decision:
+- its card reads "Expires Tue 17:18" where a decision's reads "Decide by";
+- its card opens an offer sheet with what it gives and costs, how it is paid, and Take or Decline.
+
+This is chosen here, not decided by the owner: an open offer could sit in a section of its own instead. It is recorded for the owner to confirm.
+
+**What comes of an offer is news:**
+- a taking carried out, or lapsed and why;
+- for a trader's offer, the trade when the ship docks (D140), with what changed hands.
+
+A declined or expired offer simply leaves the rail.
+
+**Universe format 12 is extended in place once more** (ADR-006, "the seat's view of the opportunities"). Format 13 is stage B's (D142). A format-12 save from before is refused and set aside, never written over.
+
 ## What it forecloses
 
 - **A run in a system the build does not know.** A save names its system, and the loader builds it from code, not from the save. A new system is a new `SystemKind`.
 - **Half points of strength in stage A** (D134).
 - **Opportunities from more than one origin,** for now. The stream keeps one origin, and each record keeps its own, so a later stage can vary it without a new format.
 - **Loading a format-12 save from before this change.** Format 12 has not left the repository, so it is extended in place. A later PR moves the number when it lands (ADR-006).
+- **An answer judged where it lands.** An offer is answered at the seat, by D120's rules; the order only carries the answer. A rule that judged expiry at the region would be a change to D120.

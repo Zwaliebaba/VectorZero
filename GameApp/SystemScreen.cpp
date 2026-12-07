@@ -2,6 +2,7 @@
 
 #include "SystemScreen.h"
 
+#include "OpportunityRail.h"
 #include "RaidRail.h"
 #include "SeatText.h"
 #include "Tuning.h"
@@ -109,6 +110,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     pane->snapshot = pane->feed.Snapshot(_feed.now);
     pane->orders = pane->feed.Orders(_orders, _feed.now);
     AddAnswerOrders(pane->orders, _feed, _orders, _startSinceMonday);
+    AddOpportunityOrders(pane->orders, _feed, _orders, _startSinceMonday);
     ++index;
   }
 }
@@ -286,6 +288,9 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
 
   ReadPanes(_feed, _orders, start);
   m_raids = RaidRailItems(_feed, start);
+  // The opportunities the seat has heard of (D120, ADR-033), with the raids' items: the seat's, not a base's.
+  std::vector<RailItem> offers = OpportunityRailItems(_feed);
+  m_raids.insert(m_raids.end(), std::make_move_iterator(offers.begin()), std::make_move_iterator(offers.end()));
 
   // Stage A's map is the home group's (SA.8): the home base's group, or, before any base, the seat's.
   if (!m_panes.empty() && m_panes.front().body.index < system.BodyCount())

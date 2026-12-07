@@ -41,10 +41,14 @@ enum class OrderKind : std::uint8_t
   CancelBuild = 11,      // a governor: an outpost of the region cancels the build of a module (D126)
   BuildShip = 12,        // a governor: an outpost's Shipyard of the region queues a ship (SA.3, ADR-034)
   CancelShip = 13,       // a governor: an outpost's Shipyard cancels the ship at a place in its queue (D126)
-  SendShip = 14          // a governor: a ship of the region's outpost flies to a body on an errand (SA.3)
+  SendShip = 14,         // a governor: a ship of the region's outpost flies to a body on an errand (SA.3)
+  // The seat takes an opportunity (D120): decided at the seat, carried out by the region (ADR-033).
+  TakeOpportunity = 15,
+  // The seat declines an opportunity (D120): decided at the seat, with nothing to carry out.
+  DeclineOpportunity = 16
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 15;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 17;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -91,6 +95,7 @@ struct OrderRequest
   std::uint32_t ship = 0;                    // SendShip: the ship, as its outpost's report names it
   std::uint32_t shipPlace = 0;               // CancelShip: its place in the Shipyard's queue
   ShipErrand errand = ShipErrand::Move;      // SendShip: what it does where it lands; site is where
+  std::uint32_t opportunity = 0;             // TakeOpportunity, DeclineOpportunity: the stream's index of it
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -118,6 +123,7 @@ struct Order
   std::uint32_t ship = 0;
   std::uint32_t shipPlace = 0;
   ShipErrand errand = ShipErrand::Move;
+  std::uint32_t opportunity = 0;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

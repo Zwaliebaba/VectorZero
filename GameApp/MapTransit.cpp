@@ -51,6 +51,10 @@ namespace
     return L"Cancel ship";
   case OrderKind::SendShip:
     return L"Send ship";
+  case OrderKind::TakeOpportunity:
+    return L"Take offer";
+  case OrderKind::DeclineOpportunity:
+    return L"Decline offer";
   }
   return L"Command";
 }

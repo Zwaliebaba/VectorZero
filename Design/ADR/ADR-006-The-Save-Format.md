@@ -368,13 +368,28 @@ An order's least size grows by 10, a result's and an order record's by 4, an out
 
 `CommonLogicTests` saves an outpost report with a ship under way, one waiting, one docked and one flying, alone and in a message, and reads both back; it refuses one with a ship of an unknown status, and reads back a result refused for a berth and a flight. `GameLogicTests` sends the seat's ship orders to a Shipyard and its ships, and reads what the seat was told.
 
+## Universe format 12, extended: the seat's view of the opportunities
+
+Written with the opportunities on the rail and the trade as news (D120, D140, ADR-033's "the seat's view of the stream"). Format 13 is stage B's (D142), so this extends format 12 in place once more. A format-12 save written before it is refused and set aside, as above. It changes four places:
+
+| Field | Encoding |
+|---|---|
+| An opportunity, in the stream and in a report, after its answer | a presence byte, then u32 the trader's ship a taken trader's offer called |
+| An order, after its errand | u32 the opportunity it answers. Order kinds 15 and 16 are TakeOpportunity and DeclineOpportunity |
+| A message of kind 13, an opportunity report | u32 the opportunity, u16 the region that carries it out, the opportunity as above, a presence byte, then the trade: i64 when the ship docked, u8 whether the goods changed hands, i64 materials and i64 propellant brought, i64 materials and i64 propellant taken |
+| A view, after its survey readings | u64 count, then each an opportunity report and i64 when it was received, in rising order of the opportunity; out of order is refused |
+
+An opportunity's least size grows by 1, and an order's and an order record's by 4.
+
+`CommonLogicTests` reads a view's opportunity reports in every order of arrival, keeps the one that says the most, and saves and reads the view back. `GameLogicTests` has the seat hear of offers, answer them by order and hear the trade; the first week's tests that save and reload mid-week pass with the readings in the views.
+
 ## Universe format 12, as a whole, in byte order
 
 The sections above change format 12 at places that interleave. Read in the order a save is written, after format 11's layout:
 
 1. each pool carries its limit (SA.1);
 2. the world's section begins with the system (SA.4), then the lone groups;
-3. inside the world, wherever an order is written it carries its outpost, module and site; a view's order records carry the refused build, and each view ends with its outpost readings, then its survey readings (SA.3); a message may be an outpost report (kind 11) or a survey report (kind 12, SA.3), and its order's result carries the refused build (SA.5). An outpost report's state ends with whether the outpost stands at home and what its empire has researched (SA.2);
+3. inside the world, wherever an order is written it carries its outpost, module and site; a view's order records carry the refused build, and each view ends with its outpost readings, then its survey readings (SA.3), then its opportunity readings (D120); a message may be an outpost report (kind 11), a survey report (kind 12, SA.3) or an opportunity report (kind 13, D120), and its order's result carries the refused build (SA.5). An outpost report's state ends with whether the outpost stands at home and what its empire has researched (SA.2);
 4. after the buy-off tallies comes the opportunity stream (SA.4);
 5. then the outposts (SA.1);
 6. then the Shipyards, one for each outpost, the ships and the surveys (SA.3);

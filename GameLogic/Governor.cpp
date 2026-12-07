@@ -1002,6 +1002,17 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     }
     break;
   }
+  case CommonLogic::OrderKind::TakeOpportunity:
+  {
+    // The seat's taking was decided when it was sent, and the stream carried it out as this order
+    // landed, just before (ADR-033): it is done if the region could carry it out, and lapsed if not.
+    const std::span<const CommonLogic::OpportunityOffer> offers = _universe.m_stream.Opportunities();
+    lapsed = _order.opportunity >= offers.size() || offers[_order.opportunity].state != CommonLogic::OpportunityState::Taken;
+    break;
+  }
+  case CommonLogic::OrderKind::DeclineOpportunity:
+    // Declined at the seat when it was sent: nothing is left to carry out.
+    break;
   case CommonLogic::OrderKind::BuildStrength:
   case CommonLogic::OrderKind::BuildSensor:
     // A build that starts is answered when it is finished.

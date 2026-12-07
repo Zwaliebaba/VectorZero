@@ -9,6 +9,9 @@
 #include "Flight.h"
 #include "Input.h"
 #include "Layout.h"
+#include "Message.h"
+#include "OpportunityOffer.h"
+#include "OpportunityRail.h"
 #include "Order.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
@@ -590,6 +593,93 @@ public:
   }
 };
 
+// The rail's opportunities (D120, D140, ADR-033): an open offer is a decision that expires; what came
+// of one taken, and a trade when the trader's ship docks, are news.
+TEST_CLASS(OpportunityRailTests)
+{
+public:
+  TEST_METHOD(AnOpenOfferIsADecisionThatExpires)
+  {
+    RaidBench bench;
+    const CommonLogic::BodyId marrow = bench.valen.FindBody("Marrow").value_or(CommonLogic::BodyId{});
+    CommonLogic::OpportunityReport derelict;
+    derelict.opportunity = 3;
+    derelict.region = RaidBench::REGION;
+    derelict.offer.kind = CommonLogic::OpportunityKind::Derelict;
+    derelict.offer.state = CommonLogic::OpportunityState::Open;
+    derelict.offer.origin = marrow;
+    derelict.offer.offered = bench.Now() - SimDuration::Hours(1);
+    derelict.offer.expires = bench.Now() + SimDuration::Hours(15);
+    CommonLogic::Message message;
+    message.payload = derelict;
+    bench.view.Receive(message, derelict.offer.offered);
+
+    const std::vector<RailItem> items = GameApp::OpportunityRailItems(bench.Feed());
+    Assert::AreEqual(std::size_t{1}, items.size());
+    Assert::IsTrue(items[0].section == RailSection::Decision && items[0].expires);
+    Assert::AreEqual(std::wstring(L"A derelict near Marrow"), items[0].title);
+    Assert::AreEqual(std::wstring(L"Gives 5 materials. Costs 1 propellant."), items[0].detail);
+    Assert::IsTrue(items[0].decideBy == derelict.offer.expires);
+    Assert::IsTrue(items[0].jump == GameApp::RailJump{GameApp::RailJump::Kind::Opportunity, 3});
+
+    // Its sheet, and taking it: the seat's order to the region that carries it out.
+    GameApp::BaseOrders orders;
+    GameApp::AddOpportunityOrders(orders, bench.Feed(), bench.Orders(), RaidBench::START);
+    const std::optional<GameApp::OpportunityCard> card = orders.OpportunityCardFor(3);
+    Assert::IsTrue(card.has_value() && card->answerable && card->expires == derelict.offer.expires);
+    Assert::IsTrue(card.has_value() && card->gives == L"5 materials" && card->costs == L"1 propellant" && !card->lands.empty());
+    Assert::IsTrue(orders.AnswerOpportunity(3, true));
+    Assert::AreEqual(std::size_t{1}, bench.sent.size());
+    Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::TakeOpportunity && bench.sent[0].opportunity == 3);
+    Assert::IsTrue(bench.sent[0].recipient == RaidBench::REGION);
+    Assert::IsFalse(orders.AnswerOpportunity(4, false));
+
+    // Expired by the seat's clock, it is no longer a decision, nor answerable.
+    bench.later = derelict.offer.expires;
+    Assert::IsTrue(GameApp::OpportunityRailItems(bench.Feed()).empty());
+    GameApp::BaseOrders later;
+    GameApp::AddOpportunityOrders(later, bench.Feed(), bench.Orders(), RaidBench::START);
+    Assert::IsFalse(later.AnswerOpportunity(3, true));
+  }
+
+  TEST_METHOD(WhatCameOfATakingAndATradeAreNews)
+  {
+    RaidBench bench;
+    CommonLogic::OpportunityReport trader;
+    trader.opportunity = 5;
+    trader.region = RaidBench::REGION;
+    trader.offer.kind = CommonLogic::OpportunityKind::TraderOffersPropellant;
+    trader.offer.state = CommonLogic::OpportunityState::Taken;
+    trader.offer.expires = bench.Now() + SimDuration::Hours(10);
+    CommonLogic::OpportunityReport lapsed = trader;
+    lapsed.opportunity = 6;
+    lapsed.offer.kind = CommonLogic::OpportunityKind::Derelict;
+    lapsed.offer.state = CommonLogic::OpportunityState::Lapsed;
+    for (const CommonLogic::OpportunityReport& report : {trader, lapsed})
+    {
+      CommonLogic::Message message;
+      message.payload = report;
+      bench.view.Receive(message, bench.Now());
+    }
+    std::vector<RailItem> items = GameApp::OpportunityRailItems(bench.Feed());
+    Assert::AreEqual(std::size_t{2}, items.size());
+    Assert::IsTrue(std::ranges::all_of(items, [](const RailItem& _item) { return _item.section == RailSection::News; }));
+    Assert::AreEqual(std::wstring(L"A trader offers propellant: taken"), items[0].title);
+    Assert::AreEqual(std::wstring(L"A derelict near Cradle: lapsed"), items[1].title);
+
+    // D140: the trade is news when the ship docks, with what changed hands.
+    CommonLogic::OpportunityReport traded = trader;
+    traded.trade = CommonLogic::TradeOutcome{bench.Now() + SimDuration::Hours(3), true, 0, 40, 60, 0};
+    CommonLogic::Message message;
+    message.payload = traded;
+    bench.view.Receive(message, traded.trade->docked);
+    items = GameApp::OpportunityRailItems(bench.Feed());
+    Assert::AreEqual(std::wstring(L"The trader's ship docked"), items[0].title);
+    Assert::AreEqual(std::wstring(L"It brought 4 propellant and took 6 materials."), items[0].detail);
+    Assert::IsTrue(items[0].at == traded.trade->docked);
+  }
+};
+
 // The base view read from what the seat was told (ADR-034): an outpost's report, its rules, and the
 // seat's orders to it.
 TEST_CLASS(BaseFeedTests)
@@ -1001,6 +1091,17 @@ public:
       Assert::IsTrue(harness.Fixture().Snapshot().QueuedOn(free) != nullptr);
       Assert::IsTrue(harness.Shows(L"Shipyard 1"));
     }
+  }
+
+  TEST_METHOD(AnOfferOpensItsSheetWhereTheSiteSheetStands)
+  {
+    // ADR-033: an offer's card opens the offer sheet; with nothing heard of it, the sheet closes.
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Opportunity, 2});
+    const GameApp::BaseScreenResult result = harness.Frame();
+    Assert::IsFalse(result.sheetOpen); // the fixture's base model offers no opportunity
+    Assert::IsFalse(harness.Screen().Layout().sheet.has_value() && harness.Shows(L"Take"));
   }
 
   TEST_METHOD(TheSendSheetOpensOnABodyWhereTheSiteSheetStands)

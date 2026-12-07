@@ -3,6 +3,7 @@
 #include "AnswerSheet.h"
 #include "BaseModel.h"
 #include "EventRail.h"
+#include "OfferSheet.h"
 #include "SendSheet.h"
 #include "SiteSheet.h"
 #include "Ui.h"
@@ -18,8 +19,8 @@ namespace GameApp
 struct BaseScreenResult
 {
   bool close = false;           // "Briefing": back to the seat screens
-  bool queued = false;          // a build was queued, an answer or a ship sent; the snapshot is out of date
-  bool sheetOpen = false;       // the site sheet, the answer sheet or the send sheet is on screen
+  bool queued = false;          // a build was queued, an answer or a ship sent, or an offer answered; the snapshot is out of date
+  bool sheetOpen = false;       // the site, answer, offer or send sheet is on screen
   bool system = false;          // "System", or a pinch out past the base's widest: out to the system map (D165)
   std::optional<RailJump> jump; // a card of the rail, for the system screen to route (SA.8); see RouteJumps
 };
@@ -122,6 +123,7 @@ private:
 
   SiteSheet m_sheet;
   AnswerSheet m_answer;
+  OfferSheet m_offer;
   SendSheet m_send;
   bool m_offersBriefing = true;
   bool m_offersSystem = false;

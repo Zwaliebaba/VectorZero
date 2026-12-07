@@ -25,7 +25,7 @@ constexpr std::size_t COVER_BYTES = 2 + 3 * 8;
 
 // An order record: the order with its terms, four moments and a flag, the presence bytes of two
 // times, and whether it lapsed.
-constexpr std::size_t ORDER_RECORD_BYTES = (8 + 1 + 2 + 2 + 8 + 1 + 1 + 1 + 4 + 4 + 1 + 4) + (4 * 8 + 1) + 2 + 1 + 2 + 8;
+constexpr std::size_t ORDER_RECORD_BYTES = (8 + 1 + 2 + 2 + 8 + 1 + 1 + 1 + 4 + 4 + 1 + 4 + 4) + (4 * 8 + 1) + 2 + 1 + 2 + 8;
 constexpr std::size_t EXPECTATION_BYTES = 1 + 8 + 8 + 1 + 1;
 constexpr std::size_t FORCE_READING_BYTES = (2 + 4 + 2 + 1) + 8 + 8;
 constexpr std::size_t POOL_READING_BYTES = (4 + 8 + 8) + 8 + 8;
@@ -38,6 +38,7 @@ constexpr std::size_t SETTLEMENT_READING_BYTES = (2 + 8 + 1 + 8 + 4 + 8 + 1) + 8
 constexpr std::size_t IDENTIFICATION_READING_BYTES = (2 + 1 + 4 + 8) + 8;
 constexpr std::size_t SITUATION_READING_BYTES = (2 + (4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1 + 1 + 1)) + 8;
 constexpr std::size_t SURVEY_READING_BYTES = (2 + 8 + 1 + 1) + 8;
+constexpr std::size_t OPPORTUNITY_READING_BYTES = (4 + 2 + (1 + 1 + 2 + 3 * 8 + 1 + 1) + 1) + 8;
 
 /// The place in _items, kept in rising order of _key, where an item with _wanted is or would go.
 template <typename T, typename Wanted, typename Key>
@@ -201,6 +202,12 @@ void SituationReading::Serialize(NeuronCore::SaveArchive& _archive)
 }
 
 void SurveyReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  report.Serialize(_archive);
+  received.Serialize(_archive);
+}
+
+void OpportunityReading::Serialize(NeuronCore::SaveArchive& _archive)
 {
   report.Serialize(_archive);
   received.Serialize(_archive);
@@ -383,6 +390,28 @@ void PlaceView::Receive(const SurveyReport& _report, SimTime _received)
   {
     *reading = SurveyReading{_report, _received};
   }
+}
+
+void PlaceView::Receive(const OpportunityReport& _report, SimTime _received)
+{
+  // The report that says the most: one that says less, sent before and arriving after, changes nothing.
+  const auto reading =
+    PlaceFor(m_opportunities, _report.opportunity, [](const OpportunityReading& _held) { return _held.report.opportunity; });
+  if (reading == m_opportunities.end() || reading->report.opportunity != _report.opportunity)
+  {
+    m_opportunities.insert(reading, OpportunityReading{_report, _received});
+  }
+  else if (reading->report.Progress() < _report.Progress())
+  {
+    *reading = OpportunityReading{_report, _received};
+  }
+}
+
+const OpportunityReading* PlaceView::FindOpportunity(std::uint32_t _opportunity) const noexcept
+{
+  const auto found =
+    std::ranges::lower_bound(m_opportunities, _opportunity, {}, [](const OpportunityReading& _held) { return _held.report.opportunity; });
+  return found != m_opportunities.end() && found->report.opportunity == _opportunity ? &*found : nullptr;
 }
 
 const SurveyReading* PlaceView::FindSurvey(BodyId _body) const noexcept
@@ -587,7 +616,7 @@ void PlaceView::Serialize(NeuronCore::SaveArchive& _archive)
       !SerializeItems(_archive, m_settlements, SETTLEMENT_READING_BYTES) ||
       !SerializeItems(_archive, m_identifications, IDENTIFICATION_READING_BYTES) ||
       !SerializeItems(_archive, m_situations, SITUATION_READING_BYTES) || !SerializeItems(_archive, m_outposts, OUTPOST_READING_BYTES) ||
-      !SerializeItems(_archive, m_surveys, SURVEY_READING_BYTES))
+      !SerializeItems(_archive, m_surveys, SURVEY_READING_BYTES) || !SerializeItems(_archive, m_opportunities, OPPORTUNITY_READING_BYTES))
   {
     return;
   }
@@ -602,7 +631,8 @@ void PlaceView::Serialize(NeuronCore::SaveArchive& _archive)
       StrictlyRising(m_outposts, [](const OutpostReading& _reading) { return _reading.report.outpost; }) &&
       StrictlyRising(m_situations,
                      [](const SituationReading& _reading) { return std::pair{_reading.report.region, _reading.report.situation.id}; }) &&
-      StrictlyRising(m_surveys, [](const SurveyReading& _reading) { return _reading.report.body; });
+      StrictlyRising(m_surveys, [](const SurveyReading& _reading) { return _reading.report.body; }) &&
+      StrictlyRising(m_opportunities, [](const OpportunityReading& _reading) { return _reading.report.opportunity; });
     if (!ordered)
     {
       _archive.Fail();

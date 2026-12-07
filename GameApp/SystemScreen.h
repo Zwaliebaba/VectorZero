@@ -174,6 +174,7 @@ private:
                   SystemScreenResult& _result);
 
   std::deque<Pane> m_panes; // a deque, so that a pane's BaseFeed, which its orders point at, never moves
+  // The seat's own items of the rail: the raids', and the opportunities' (ADR-033).
   std::vector<RailItem> m_raids;
   MapScreen m_map;
   EventRail m_rail; // the map's; each planet screen has its own
