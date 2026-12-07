@@ -303,7 +303,7 @@ void Outpost::Serialize(NeuronCore::SaveArchive& _archive)
   {
     auto onDisk = static_cast<std::int8_t>(site);
     _archive.Value(onDisk);
-    site = onDisk;
+    site = std::int32_t{onDisk};
   }
   std::uint64_t count = m_queue.size();
   _archive.Count(count, QUEUED_BUILD_BYTES);
