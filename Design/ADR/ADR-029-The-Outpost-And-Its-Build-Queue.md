@@ -1,6 +1,6 @@
 # ADR-029 — The outpost and its build queue
 
-Status: accepted, 7 December 2026. Written with SA.1 of stage A (`MvpPlan.md` 2.1, D124). Amended the same day for the owner's decisions D126 (a build is paid when ordered, and can be canceled) and D127 (output above a store's limit is lost in stage A), which settled three of the points this ADR first recorded as the engineering's own reading.
+Status: accepted, 7 December 2026. Written with SA.1 of stage A (`MvpPlan.md` 2.1, D124). Amended the same day for the owner's decisions D126 (a build is paid when ordered, and can be canceled) and D127 (output above a store's limit is lost in stage A), which settled three of the points this ADR first recorded as the engineering's own reading; and for the site each module stands on, which the views need (D85; ADR-030 on the views branch).
 
 ## Context
 
@@ -19,7 +19,20 @@ SA.1 builds the model only. The screens are SA.5's, research is SA.2's, ships ar
 - **`CommonLogic/Tuning.h`** holds the figures, as `UPPER_CASE` tables with their units in their names. Every one is commented provisional (3.1, tuned on G0).
 - **`GameLogic/Outpost.h`** is the state. An `Outpost` belongs to one settlement, and holds a level for each kind and the queue; it keeps the rules that need nothing else. It is called `Outpost`, not `Base` as the design says, because R2 forbids a type named `…Base`. The name is not to be confused with `SettlementKind::Outpost`, the smallest kind of settlement, which is a different thing.
 - **`GameLogic::Universe`** keeps the outposts in a list, in the order they were added, and is what pays for builds, fires their completions and turns levels into effects on the region's stores. The stores are the region's materials and propellant pools (D21, D45), found with `StoreOf`.
-- **`GameLogic/StartingOutpost.h`** is D94's start, for SA.4: a region on the body given, its two stores at `START_MATERIALS` and `START_PROPELLANT`, a home settlement, and its outpost with Command, Mine and Ice works at level 1. It does not build the Valen layout. The tests put it on Arden's Halla, because the build's star system is still Arden.
+- **`GameLogic/StartingOutpost.h`** is D94's start, for SA.4: a region on the body given, its two stores at `START_MATERIALS` and `START_PROPELLANT`, a home settlement, and its outpost with Command, Mine and Ice works at level 1, on sites 0, 1 and 2. It does not build the Valen layout. The tests put it on Arden's Halla, because the build's star system is still Arden.
+
+### Which site a module stands on
+
+D85 has the player tap a site to build, and the views place each site by its index. So a module stands on the site that was tapped, and stays there.
+
+- **The outpost holds a site for each kind,** `ModuleSites`, an index from 0 among its sites, or `NO_SITE` for a module neither built nor queued. `SiteOf(kind)` and `ModuleAt(site)` read it.
+- **A new module's order carries its site.** `OrderBuild(outpost, kind, site, urgent)` and `BuildRefusalAt(outpost, kind, site)` take it as `std::optional<std::int32_t>`. The site is held from the moment the order is queued, as the site count already was.
+- **An upgrade carries none and stays where it is.** Giving its own site is allowed; giving another is refused.
+- **Four refusals are new,** tried after "no free site" and before "staff short": no site given for a new module (`SiteNeeded`), a site that is not one of the outpost's at its present Command level (`SiteOutOfRange`), a site a module stands on or is queued for (`SiteOccupied`), and another site given for an upgrade (`NotItsSite`).
+- **Canceling a new module's build frees its site** (D126); canceling an upgrade leaves the module where it stands.
+- **D94's start** puts Command on site 0, the Mine on 1 and the Ice works on 2. An outpost added with no sites given (`Desc::sites` empty) puts the modules that stand on sites 0, 1, 2 and on, in the order of `ModuleKind`, which gives the same.
+- **The loader refuses** a module built or queued without a site, a site out of range, two modules on one site, and a site for a module neither built nor queued.
+- **On disk**, each site is one signed byte, after the levels: format 12, changed in place before it was merged, and still the only format that loads.
 
 ### How builds are timed, and caught up
 
@@ -59,11 +72,11 @@ The universe format moves from 11 to **12**, and only 12 loads (ADR-006, "Univer
 | The universe holds | Save |
 |---|---|
 | A region, its two stores and a home settlement, and no outpost | 513 bytes |
-| The same, made by `AddStartingOutpost`, so with its outpost | 607 bytes |
-| And the Depot ordered, so one build under way and its event | 650 bytes |
-| And the Habitat ordered too, so a build waiting | 656 bytes |
+| The same, made by `AddStartingOutpost`, so with its outpost | 617 bytes |
+| And the Depot ordered, so one build under way and its event | 660 bytes |
+| And the Habitat ordered too, so a build waiting | 666 bytes |
 
-An outpost with an empty queue writes 58 bytes; a waiting build adds 6, and a build under way 14 and its event. The S3.8 MVP scenario's save grows from 30,287 bytes to 30,343, 8 bytes for each of its 7 pools, and its 14 days run in 1.87 s where they ran in 1.96 s (`ScaleTests`' log line, one run each, before and after; the difference is noise).
+An outpost with an empty queue writes 68 bytes, ten of them its sites; a waiting build adds 6, and a build under way 14 and its event. The S3.8 MVP scenario's save grows from 30,287 bytes to 30,343, 8 bytes for each of its 7 pools, and its 14 days run in 1.87 s where they ran in 1.96 s (`ScaleTests`' log line, one run each, before and after; the difference is noise).
 
 ### Tests
 
@@ -72,13 +85,16 @@ An outpost with an empty queue writes 58 bytes; a waiting build adds 6, and a bu
 - `ModuleTests`, 8 tests: build times, costs, what a canceled build gives back, highest levels, staffing, Command's rules, the kinds that need Command 2, and the tables of the Mine, Ice works, Habitat and Depot.
 - `PoolTests`, 3 more: the limit, a full pool rebased, and a save with a limit, refused when its amount is over it.
 
-`GameLogicTests` grows from 169 tests to 187, with `OutpostTests`' 18. They cover:
+`GameLogicTests` grows from 169 tests to 190, with `OutpostTests`' 21. They cover:
 
-- D94's start;
+- D94's start, its modules on sites 0, 1 and 2;
+- a build landing on the site tapped, kept across a save and by an upgrade;
+- a site refused when none is given, when it is taken or queued for, or when it is out of range, on Cradle and on a smaller body;
+- canceling a new module's build freeing its site, and an upgrade's keeping it;
 - a module built in its time;
 - an urgent build going ahead of what waits, and a new module needing a free site;
 - small steps of the clock giving the same outpost as one leap;
-- the queue caught up across saves, against a straight run, and again with a build under way and a waiting one canceled and ordered again, the game closed between each cancel and the next order;
+- the queue caught up across saves, against a straight run, with new modules on sites tapped, and again with a build under way and a waiting one canceled and ordered again, the game closed between each cancel and the next order;
 - a waiting build canceled for its whole cost, freeing its site, staff and slot; one under way canceled for half, its completion gone from the queue and from the save, and the next build taking its crew at once;
 - a full store readable from the model, and a refund stopping at the store's limit;
 - staffing refused past the cap;
@@ -87,7 +103,7 @@ An outpost with an empty queue writes 58 bytes; a waiting build adds 6, and a bu
 - refusal when goods are short;
 - output reaching the stores;
 - the Depot's limit and reserve;
-- the save round trip, refused when the format is 11, when a build's done time is moved, or when the save is cut short.
+- the save round trip, refused when the format is 11, when a build's done time is moved, when a module's site is moved onto another's, or when the save is cut short.
 
 ## What it forecloses
 

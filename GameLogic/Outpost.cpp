@@ -58,6 +58,46 @@ Outpost::Outpost(const Desc& _desc)
     m_commandHighestLevel(_desc.commandHighestLevel),
     m_levels(_desc.levels)
 {
+  if (_desc.sites.has_value())
+  {
+    m_sites = *_desc.sites;
+    return;
+  }
+  m_sites.fill(NO_SITE);
+  std::int32_t next = 0;
+  for (std::size_t index = 0; index < m_levels.size(); ++index)
+  {
+    if (m_levels[index] > 0)
+    {
+      m_sites[index] = next++;
+    }
+  }
+}
+
+std::optional<std::int32_t> Outpost::SiteOf(CommonLogic::ModuleKind _kind) const noexcept
+{
+  const std::size_t index = IndexOf(_kind);
+  if (index >= m_sites.size() || m_sites[index] == NO_SITE)
+  {
+    return std::nullopt;
+  }
+  return m_sites[index];
+}
+
+std::optional<CommonLogic::ModuleKind> Outpost::ModuleAt(std::int32_t _site) const noexcept
+{
+  if (_site == NO_SITE)
+  {
+    return std::nullopt;
+  }
+  for (std::size_t index = 0; index < m_sites.size(); ++index)
+  {
+    if (m_sites[index] == _site)
+    {
+      return KindAt(index);
+    }
+  }
+  return std::nullopt;
 }
 
 std::int32_t Outpost::Level(CommonLogic::ModuleKind _kind) const noexcept
@@ -127,7 +167,8 @@ std::int32_t Outpost::HighestLevelOf(CommonLogic::ModuleKind _kind) const noexce
                                                    : CommonLogic::HighestLevel(_kind);
 }
 
-std::optional<CommonLogic::BuildRefusal> Outpost::RefusalFor(CommonLogic::ModuleKind _kind) const noexcept
+std::optional<CommonLogic::BuildRefusal> Outpost::RefusalFor(CommonLogic::ModuleKind _kind,
+                                                             std::optional<std::int32_t> _site) const noexcept
 {
   using CommonLogic::BuildRefusal;
   if (IndexOf(_kind) >= m_levels.size())
@@ -160,6 +201,25 @@ std::optional<CommonLogic::BuildRefusal> Outpost::RefusalFor(CommonLogic::Module
   {
     return BuildRefusal::NoFreeSite;
   }
+  if (next == 1)
+  {
+    if (!_site.has_value())
+    {
+      return BuildRefusal::SiteNeeded;
+    }
+    if (*_site < 0 || *_site >= Sites())
+    {
+      return BuildRefusal::SiteOutOfRange;
+    }
+    if (ModuleAt(*_site).has_value())
+    {
+      return BuildRefusal::SiteOccupied;
+    }
+  }
+  else if (_site.has_value() && *_site != m_sites[IndexOf(_kind)])
+  {
+    return BuildRefusal::NotItsSite;
+  }
   if (StaffNeeded() - CommonLogic::StaffFor(_kind, next - 1) + CommonLogic::StaffFor(_kind, next) > StaffHoused())
   {
     return BuildRefusal::StaffShort;
@@ -167,9 +227,13 @@ std::optional<CommonLogic::BuildRefusal> Outpost::RefusalFor(CommonLogic::Module
   return std::nullopt;
 }
 
-std::int32_t Outpost::Enqueue(CommonLogic::ModuleKind _kind, bool _urgent)
+std::int32_t Outpost::Enqueue(CommonLogic::ModuleKind _kind, std::optional<std::int32_t> _site, bool _urgent)
 {
   const QueuedBuild build{_kind, QueuedLevel(_kind) + 1, std::nullopt};
+  if (build.level == 1)
+  {
+    m_sites[IndexOf(_kind)] = _site.value_or(NO_SITE);
+  }
   const auto waiting = std::ranges::find_if(m_queue, [](const QueuedBuild& _queued) { return !_queued.done.has_value(); });
   m_queue.insert(_urgent ? waiting : m_queue.end(), build);
   return build.level;
@@ -203,6 +267,10 @@ std::optional<QueuedBuild> Outpost::Cancel(CommonLogic::ModuleKind _kind)
   }
   const QueuedBuild build = *found;
   m_queue.erase(found);
+  if (build.level == 1)
+  {
+    m_sites[IndexOf(_kind)] = NO_SITE;
+  }
   return build;
 }
 
@@ -226,6 +294,12 @@ void Outpost::Serialize(NeuronCore::SaveArchive& _archive)
   for (std::int32_t& level : m_levels)
   {
     _archive.Value(level);
+  }
+  for (std::int32_t& site : m_sites)
+  {
+    auto onDisk = static_cast<std::int8_t>(site);
+    _archive.Value(onDisk);
+    site = onDisk;
   }
   std::uint64_t count = m_queue.size();
   _archive.Count(count, QUEUED_BUILD_BYTES);
@@ -264,6 +338,16 @@ bool Outpost::IsConsistent(CommonLogic::SimTime _now) const
   if (SitesUsed() > Sites() || StaffNeeded() > StaffHoused() || static_cast<std::int32_t>(m_queue.size()) > QueueSlots())
   {
     return false;
+  }
+  // A module built or queued has a site of its own, among the outpost's; one neither has none.
+  for (std::size_t index = 0; index < m_sites.size(); ++index)
+  {
+    const std::int32_t site = m_sites[index];
+    const bool stands = QueuedLevel(KindAt(index)) > 0;
+    if (stands != (site != NO_SITE) || (stands && (site < 0 || site >= Sites())) || (stands && std::ranges::count(m_sites, site) != 1))
+    {
+      return false;
+    }
   }
 
   bool waiting = false;

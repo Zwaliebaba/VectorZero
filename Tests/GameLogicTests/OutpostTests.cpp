@@ -64,9 +64,23 @@ struct Game
   {
     return universe.PoolAmountTenths(start.propellant);
   }
+  /// Orders the next level of _kind: a new module on the first free site, as a tap would choose it.
   std::expected<std::int32_t, BuildRefusal> Order(ModuleKind _kind, bool _urgent = false)
   {
-    return universe.OrderBuild(start.outpost, _kind, _urgent);
+    std::optional<std::int32_t> site;
+    for (std::int32_t index = 0; Outpost().QueuedLevel(_kind) == 0 && index < Outpost().Sites(); ++index)
+    {
+      if (!Outpost().ModuleAt(index).has_value())
+      {
+        site = index;
+        break;
+      }
+    }
+    return universe.OrderBuild(start.outpost, _kind, site, _urgent);
+  }
+  std::expected<std::int32_t, BuildRefusal> OrderAt(ModuleKind _kind, std::optional<std::int32_t> _site)
+  {
+    return universe.OrderBuild(start.outpost, _kind, _site);
   }
   void At(SimDuration _since)
   {
@@ -165,33 +179,38 @@ struct TimedOrder
   SimDuration at;
   ModuleKind kind;
   bool cancel = false;
+  std::optional<std::int32_t> site = std::nullopt; // the site tapped for a new module; nothing for the first free one
 };
 
 const std::vector<TimedOrder>& FirstDaysOrders()
 {
-  static const std::vector<TimedOrder> orders = {
-    {SimDuration::Minutes(0), ModuleKind::Mine},  {SimDuration::Minutes(0), ModuleKind::IceWorks},
-    {SimDuration::Hours(1), ModuleKind::Command}, {SimDuration::Hours(1), ModuleKind::Habitat},
-    {SimDuration::Days(1), ModuleKind::Mine},     {SimDuration::Days(1), ModuleKind::IceWorks},
-    {SimDuration::Days(1), ModuleKind::Lab},      {SimDuration::Days(2), ModuleKind::Depot},
-    {SimDuration::Days(2), ModuleKind::Shipyard},
+  static const std::vector<TimedOrder> ORDERS = {
+    {SimDuration::Minutes(0), ModuleKind::Mine},
+    {SimDuration::Minutes(0), ModuleKind::IceWorks},
+    {SimDuration::Hours(1), ModuleKind::Command},
+    {SimDuration::Hours(1), ModuleKind::Habitat, false, 5},
+    {SimDuration::Days(1), ModuleKind::Mine},
+    {SimDuration::Days(1), ModuleKind::IceWorks},
+    {SimDuration::Days(1), ModuleKind::Lab, false, 3},
+    {SimDuration::Days(2), ModuleKind::Depot},
+    {SimDuration::Days(2), ModuleKind::Shipyard, false, 6},
   };
-  return orders;
+  return ORDERS;
 }
 
 /// The same days, with a build under way canceled and a waiting one canceled, and both given
 /// again later.
 const std::vector<TimedOrder>& FirstDaysOrdersWithCancels()
 {
-  static const std::vector<TimedOrder> orders = {
+  static const std::vector<TimedOrder> ORDERS = {
     {SimDuration::Minutes(0), ModuleKind::Mine},        {SimDuration::Minutes(0), ModuleKind::IceWorks},
-    {SimDuration::Hours(1), ModuleKind::Command},       {SimDuration::Hours(1), ModuleKind::Habitat},
+    {SimDuration::Hours(1), ModuleKind::Command},       {SimDuration::Hours(1), ModuleKind::Habitat, false, 4},
     {SimDuration::Hours(3), ModuleKind::Command, true}, // under way: the Habitat takes its crew
     {SimDuration::Hours(4), ModuleKind::Command},       {SimDuration::Hours(5), ModuleKind::Command, true}, // waiting behind the Habitat
     {SimDuration::Hours(6), ModuleKind::Command},       {SimDuration::Days(1), ModuleKind::Mine},
     {SimDuration::Days(2), ModuleKind::Depot},
   };
-  return orders;
+  return ORDERS;
 }
 
 /// Plays the first days' orders to _until, saving and loading the universe at each of _reloads on
@@ -213,8 +232,9 @@ const std::vector<TimedOrder>& FirstDaysOrdersWithCancels()
   for (const TimedOrder& order : _orders)
   {
     runTo(order.at);
-    const bool done =
-      order.cancel ? outpost.universe.CancelBuild(outpost.start.outpost, order.kind).has_value() : outpost.Order(order.kind).has_value();
+    const bool done = order.cancel             ? outpost.universe.CancelBuild(outpost.start.outpost, order.kind).has_value()
+                      : order.site.has_value() ? outpost.OrderAt(order.kind, order.site).has_value()
+                                               : outpost.Order(order.kind).has_value();
     if (!done)
     {
       throw std::logic_error("An order of the first days was refused.");
@@ -245,6 +265,12 @@ public:
     Assert::AreEqual(2, built.QueueSlots());
     Assert::AreEqual(1, built.Crews());
     Assert::IsTrue(built.Queue().empty());
+    Assert::IsTrue(built.SiteOf(ModuleKind::Command) == 0);
+    Assert::IsTrue(built.SiteOf(ModuleKind::Mine) == 1);
+    Assert::IsTrue(built.SiteOf(ModuleKind::IceWorks) == 2);
+    Assert::IsFalse(built.SiteOf(ModuleKind::Depot).has_value());
+    Assert::IsTrue(built.ModuleAt(0) == ModuleKind::Command);
+    Assert::IsFalse(built.ModuleAt(3).has_value());
 
     const GameLogic::Universe& universe = outpost.universe;
     Assert::AreEqual(std::int64_t{1'500}, outpost.Materials());
@@ -396,8 +422,8 @@ public:
     Game outpost = MakeStart();
     Assert::IsTrue(Refused(outpost.Order(ModuleKind::Defenses), BuildRefusal::NotAllowedYet));
     Assert::IsTrue(Refused(outpost.Order(ModuleKind::Dock), BuildRefusal::NotAllowedYet));
-    Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Lab).has_value());
-    Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Array).has_value());
+    Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Lab, 3).has_value());
+    Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Array, 3).has_value());
 
     Game two = MakeOutpost(Levels(2, 1, 1));
     Assert::IsTrue(two.Order(ModuleKind::Defenses).has_value());
@@ -524,6 +550,74 @@ public:
     Assert::IsFalse(low.universe.CanPayAboveReserve(low.start.materials, 301));
   }
 
+  // D85: a new module goes on the site the player tapped, and an upgrade stays on it.
+  TEST_METHOD(ABuildLandsOnTheSiteTapped)
+  {
+    Game outpost = MakeStart();
+    Assert::IsTrue(outpost.OrderAt(ModuleKind::Depot, 4).has_value());
+    Assert::IsTrue(outpost.Outpost().SiteOf(ModuleKind::Depot) == 4);
+    Assert::IsTrue(outpost.Outpost().ModuleAt(4) == ModuleKind::Depot);
+    Assert::IsFalse(outpost.Outpost().ModuleAt(3).has_value());
+    Assert::AreEqual(4, outpost.Outpost().SitesUsed());
+
+    // Saved and loaded, then built: it stands where it was tapped.
+    outpost.universe = SaveAndLoad(outpost.universe);
+    Assert::IsTrue(outpost.Outpost().SiteOf(ModuleKind::Depot) == 4);
+    outpost.At(SimDuration::Minutes(21));
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Depot));
+    Assert::IsTrue(outpost.Outpost().SiteOf(ModuleKind::Depot) == 4);
+
+    // An upgrade gives no site, or its own, and keeps it; another is refused.
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Depot, 3), BuildRefusal::NotItsSite));
+    Assert::IsTrue(outpost.OrderAt(ModuleKind::Depot, std::nullopt).has_value());
+    outpost.At(SimDuration::Minutes(21 + 54));
+    Assert::AreEqual(2, outpost.Outpost().Level(ModuleKind::Depot));
+    Assert::IsTrue(outpost.Outpost().SiteOf(ModuleKind::Depot) == 4);
+    Assert::IsTrue(outpost.OrderAt(ModuleKind::Mine, 1).has_value());
+    Assert::IsTrue(outpost.Outpost().SiteOf(ModuleKind::Mine) == 1);
+  }
+
+  // D85: a new module needs a site, one of the outpost's, and a free one; nothing is paid for a
+  // refusal.
+  TEST_METHOD(ASiteTakenOrNotTheOutpostsIsRefused)
+  {
+    Game outpost = MakeStart();
+    const std::int64_t materials = outpost.Materials();
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Lab, std::nullopt), BuildRefusal::SiteNeeded));
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Lab, 0), BuildRefusal::SiteOccupied));
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Lab, 2), BuildRefusal::SiteOccupied));
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Lab, 6), BuildRefusal::SiteOutOfRange));
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Lab, -1), BuildRefusal::SiteOutOfRange));
+    Assert::AreEqual(materials, outpost.Materials());
+    Assert::IsTrue(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Lab, 0) == BuildRefusal::SiteOccupied);
+
+    // A site queued for is taken as one built on.
+    Assert::IsTrue(outpost.OrderAt(ModuleKind::Lab, 5).has_value());
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Depot, 5), BuildRefusal::SiteOccupied));
+
+    // Veil's smaller body has two sites fewer: site 4 of Command 4's is beyond it.
+    Game small = MakeOutpost(Levels(1, 1, 1), 150, 60, 2, 4);
+    Assert::IsTrue(Refused(small.OrderAt(ModuleKind::Depot, 4), BuildRefusal::SiteOutOfRange));
+    Assert::IsTrue(small.OrderAt(ModuleKind::Depot, 3).has_value());
+  }
+
+  // D126 and D85: canceling a new module's build frees its site; canceling an upgrade keeps it.
+  TEST_METHOD(CancelingANewModuleFreesItsSite)
+  {
+    Game outpost = MakeStart();
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+    Assert::IsTrue(outpost.OrderAt(ModuleKind::Depot, 3).has_value());
+    Assert::IsTrue(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Depot).has_value());
+    Assert::IsFalse(outpost.Outpost().SiteOf(ModuleKind::Depot).has_value());
+    Assert::IsFalse(outpost.Outpost().ModuleAt(3).has_value());
+    Assert::IsTrue(outpost.OrderAt(ModuleKind::Lab, 3).has_value());
+
+    Assert::IsTrue(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Mine).has_value());
+    Assert::IsTrue(outpost.Outpost().SiteOf(ModuleKind::Mine) == 1);
+    outpost.universe = SaveAndLoad(outpost.universe);
+    Assert::IsTrue(outpost.Outpost().ModuleAt(3) == ModuleKind::Lab);
+  }
+
   // D126: a build that waits is canceled for its whole cost, and frees its site, staff and slot.
   TEST_METHOD(CancelingAWaitingBuildGivesBackItsWholeCost)
   {
@@ -641,6 +735,10 @@ public:
     Assert::AreEqual(1, built.Level(ModuleKind::Lab));
     Assert::AreEqual(1, built.Level(ModuleKind::Depot));
     Assert::AreEqual(1, built.Level(ModuleKind::Shipyard));
+    Assert::IsTrue(built.SiteOf(ModuleKind::Habitat) == 5);
+    Assert::IsTrue(built.SiteOf(ModuleKind::Lab) == 3);
+    Assert::IsTrue(built.SiteOf(ModuleKind::Depot) == 4);
+    Assert::IsTrue(built.SiteOf(ModuleKind::Shipyard) == 6);
     Assert::IsTrue(built.Queue().empty());
 
     // And the hash is a hash of something: a run with no orders ends elsewhere.
@@ -681,11 +779,12 @@ public:
     outpost.At(SimDuration::Minutes(30));
 
     const NeuronCore::SaveArchive written = outpost.universe.Save();
-    const std::vector<std::byte> bytes = written.Bytes();
+    const std::vector<std::byte>& bytes = written.Bytes();
     Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{12});
     const GameLogic::Universe loaded = SaveAndLoad(outpost.universe);
     Assert::IsTrue(loaded.Save().Bytes() == bytes);
     Assert::IsTrue(loaded.Outposts()[outpost.start.outpost] == outpost.Outpost());
+    Assert::IsTrue(loaded.Outposts()[outpost.start.outpost].SiteOf(ModuleKind::Depot) == 3);
     Assert::AreEqual(outpost.universe.PoolLimitTenths(outpost.start.materials), loaded.PoolLimitTenths(outpost.start.materials));
 
     // Loaded, it carries on as the original does.
@@ -705,6 +804,14 @@ public:
     std::vector<std::byte> moved = bytes;
     moved[moved.size() - 8] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[moved.size() - 8]) + 1);
     Assert::IsFalse(Loads(moved));
+
+    // Before the queue's count and its one build, the sites: the Depot's, moved onto Command's site
+    // 0, is refused.
+    std::vector<std::byte> shared = bytes;
+    const std::size_t depotSite = shared.size() - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
+    Assert::IsTrue(shared[depotSite] == std::byte{3});
+    shared[depotSite] = std::byte{0};
+    Assert::IsFalse(Loads(shared));
 
     std::vector<std::byte> truncated = bytes;
     truncated.pop_back();

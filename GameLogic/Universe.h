@@ -260,16 +260,18 @@ public:
     return m_outposts;
   }
 
-  /// Why the next level of _kind may not be queued at _outpost now, its cost included; nothing when it
-  /// may. A build is paid only from what the stores hold above their reserves (D45).
-  [[nodiscard]] std::optional<CommonLogic::BuildRefusal> BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind) const;
+  /// Why the next level of _kind may not be queued at _outpost now, on _site, its cost included;
+  /// nothing when it may. A new module needs the free site the player tapped, and an upgrade stays on
+  /// its own (D85). A build is paid only from what the stores hold above their reserves (D45).
+  [[nodiscard]] std::optional<CommonLogic::BuildRefusal> BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
+                                                                        std::optional<std::int32_t> _site = std::nullopt) const;
 
-  /// Queues the next level of _kind at _outpost now, and takes its cost from the stores of its region
+  /// Queues the next level of _kind at _outpost now, a new module on _site, and takes its cost from the stores of its region
   /// at once (D21, D45). A crew starts it as soon as one is free, and it is built in its time, by an
   /// event, whether the game is open or not. The level queued; or, with nothing paid or queued, why
   /// not. An order given at the outpost itself: the seat's path to it comes with its screens (SA.5).
   std::expected<std::int32_t, CommonLogic::BuildRefusal> OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
-                                                                    bool _urgent = false);
+                                                                    std::optional<std::int32_t> _site = std::nullopt, bool _urgent = false);
 
   /// Cancels the build of _kind queued at _outpost now (D126). A build that waits gives back its
   /// whole cost and one under way half of it (CancelRefund), into the stores of its region up to

@@ -33,9 +33,9 @@ constexpr std::uint32_t UNIVERSE_FORMAT = 12;
 // two flags and the two presence bytes of its predicted events.
 constexpr std::size_t POOL_BYTES = 8 + 8 + 8 + 8 + 1 + 8 + 8 + 1 + 1 + 1 + 1;
 
-// An outpost: its settlement, its fewer sites, its Command's highest level, a level for each kind of
+// An outpost: its settlement, its fewer sites, its Command's highest level, a level and a site for each kind of
 // module, and the count of its queue.
-constexpr std::size_t OUTPOST_BYTES = 2 + 4 + 4 + 4 * std::size_t{CommonLogic::MODULE_KIND_COUNT} + 8;
+constexpr std::size_t OUTPOST_BYTES = 2 + 4 + 4 + (4 + 1) * std::size_t{CommonLogic::MODULE_KIND_COUNT} + 8;
 
 // A governor: its region, the count of its situations, its buy-offs, rationing, its last summary,
 // the presence of its next reassessment, and the counts of its purchases and its builds. A convoy:
@@ -289,14 +289,15 @@ std::optional<std::uint32_t> Universe::AddOutpost(const Outpost::Desc& _desc)
   return index;
 }
 
-std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind) const
+std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
+                                                                  std::optional<std::int32_t> _site) const
 {
   if (_outpost >= m_outposts.size())
   {
     return CommonLogic::BuildRefusal::NoSuchOutpost;
   }
   const Outpost& outpost = m_outposts[_outpost];
-  if (const std::optional<CommonLogic::BuildRefusal> refusal = outpost.RefusalFor(_kind))
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = outpost.RefusalFor(_kind, _site))
   {
     return refusal;
   }
@@ -315,9 +316,9 @@ std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t 
 }
 
 std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
-                                                                            bool _urgent)
+                                                                            std::optional<std::int32_t> _site, bool _urgent)
 {
-  if (const std::optional<CommonLogic::BuildRefusal> refusal = BuildRefusalAt(_outpost, _kind))
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = BuildRefusalAt(_outpost, _kind, _site))
   {
     return std::unexpected(*refusal);
   }
@@ -326,7 +327,7 @@ std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std:
   const CommonLogic::PlaceId region = RegionOf(outpost);
   Pay(StoreOf(region, CommonLogic::Resource::Materials).value_or(0), cost.materialsTenths);
   Pay(StoreOf(region, CommonLogic::Resource::Propellant).value_or(0), cost.propellantTenths);
-  const std::int32_t level = outpost.Enqueue(_kind, _urgent);
+  const std::int32_t level = outpost.Enqueue(_kind, _site, _urgent);
   outpost.StartWaiting(_outpost, m_now, m_queue);
   return level;
 }
