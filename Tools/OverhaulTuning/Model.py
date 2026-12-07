@@ -274,6 +274,12 @@ class Run:
     sites = T.COMMAND_SITES_CRADLE[command - 1]
     return sites - T.VEIL_FEWER_SITES if name == 'Veil' else sites
 
+  def SitesUsed(self, name):
+    """The sites built on or queued for. Defences are the base's walls and take none (D131)."""
+    settlement = self.settlements[name]
+    kinds = set(settlement['modules']) | {item['kind'] for item in settlement['queue']}
+    return len(kinds - {'Defences'})
+
   def MaxCommand(self, name):
     return T.VEIL_COMMAND_MAX_LEVEL if name == 'Veil' else T.MODULES['Command'].maxLevel
 
@@ -294,8 +300,7 @@ class Run:
     if level == 1:
       if command < module.commandLevel or (module.research and module.research not in self.researched):
         return None
-      used = len(set(settlement['modules']) | {item['kind'] for item in settlement['queue']})
-      if used >= self.Sites(name):
+      if kind != 'Defences' and self.SitesUsed(name) >= self.Sites(name):
         return None
     if kind == 'Array' and level >= T.ARRAY_LEVEL_NEEDING_DEEP_ARRAY and 'Deep array' not in self.researched:
       return None
@@ -423,7 +428,7 @@ class Run:
       elif kind == 'Command':
         capped = any(modules.get(k, 0) >= modules["Command"] + T.MODULE_LEVELS_ABOVE_COMMAND
                      for k in ('Mine', 'Ice works'))
-        priority = 7 if capped or len(modules) >= self.Sites(name) else 9
+        priority = 7 if capped or self.SitesUsed(name) >= self.Sites(name) else 9
       elif kind in ('Mine', 'Ice works'):
         priority = 8
       elif kind == 'Depot':
@@ -572,7 +577,7 @@ class Run:
         decisions.append(('ship', 'Guard ship'))
       else:
         blocked.append('Guard ship')
-    if not self.Short(threat, max(1, self.GuardsProjected())):
+    if not self.Short(threat, self.GuardsProjected()):   # the guards that stand or are ordered, and no more
       return
     level = self.Allowed('Cradle', 'Defences')   # one level of a module is queued at a time
     if level is None:

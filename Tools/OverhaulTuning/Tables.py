@@ -71,7 +71,7 @@ MODULES = {
   'Lab': Module('Lab', [1, 3, 6], 2.0, 0.5, True, 1, homeOnly=True),
   'Shipyard': Module('Shipyard', [1, 4, 7], 2.0, 0.5, True, 1),
   'Array': Module('Array', [1, 3, 5, 7], 1.5, 0.0, True, 1),
-  'Defences': Module('Defences', [3, 4, 5, 6, 7], 2.0, 0.0, True, 2, research='Dug-in defences'),
+  'Defences': Module('Defences', [3, 4, 5, 6, 7], 2.0, 0.0, True, 2, research='Dug-in defences'),  # no site (D131)
   'Dock': Module('Dock', [3, 4, 5, 6, 7], 1.5, 0.0, True, 2),
 }
 
@@ -148,13 +148,13 @@ def ResearchItem(name):
 
 
 # ── Ships (stage A) ──────────────────────────────────────────────────────────────────────────────────────────────
-# Strength is on section 13's scale; a ship of strength 0 cannot fight. A guard ship is one point of strength at
-# Arden's price of a point (Tuning.h BUILD_STRENGTH_COST_MATERIALS).
+# Strength is on section 13's scale; a ship of strength 0 cannot fight. A guard ship is one point of strength, and
+# costs materials only (D130): about 30, a guess the model supports. Propellant stays the good for moving and industry.
 SHIPS = {
   'Survey ship': {'shipyard': 1, 'research': None, 'cost': (4, 1), 'minutes': 20, 'strength': 0, 'thrustG': 1.0},
   'Settler': {'shipyard': 2, 'research': 'Settler ship', 'cost': (40, 10), 'minutes': 6 * MINUTES_PER_HOUR,
               'strength': 0, 'thrustG': 0.3},
-  'Guard ship': {'shipyard': 2, 'research': 'Guard ship', 'cost': (20, 5), 'minutes': 12 * MINUTES_PER_HOUR,
+  'Guard ship': {'shipyard': 2, 'research': 'Guard ship', 'cost': (30, 0), 'minutes': 12 * MINUTES_PER_HOUR,
                  'strength': 1, 'thrustG': 1.0},
 }
 FOUNDING_MINUTES = 2 * MINUTES_PER_DAY     # Tuning.h FOUND_BUILD_DAYS
