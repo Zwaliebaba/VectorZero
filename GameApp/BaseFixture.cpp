@@ -78,9 +78,9 @@ constexpr std::array<std::uint32_t, 5> DEFENCES_DUG_IN_POINTS = {1, 2, 3, 4, 5};
 constexpr std::uint32_t COMMAND_BERTHS = 2;
 constexpr std::array<std::uint32_t, 5> DOCK_BERTHS = {2, 4, 6, 8, 10};
 
-// The start (D94): the stores hold Command's store, full.
-constexpr std::int64_t START_MATERIALS = 150;
-constexpr std::int64_t START_PROPELLANT = 60;
+// The start (D94, D128): below Command 1's store of 150 and 60, so that nothing is lost at first.
+constexpr std::int64_t START_MATERIALS = 100;
+constexpr std::int64_t START_PROPELLANT = 40;
 
 // The layout (3.1): Cradle to Veil, and the raider's base half an AU out at 1 g (D122).
 constexpr double CRADLE_VEIL_METERS = 400'000.0 * CommonLogic::METERS_PER_KILOMETER;
@@ -233,7 +233,7 @@ BaseFixture::BaseFixture(Moment _moment)
   m_sites[0] = {ModuleKind::Command, 1};
   if (_moment == Moment::Start)
   {
-    // D94: Command 1, Mine 1 and Ice works 1, on six sites; the stores full.
+    // D94: Command on site 0, Mine 1 and Ice works 1 on sites 1 and 2, of six; the stores of D128.
     m_sites[1] = {ModuleKind::Mine, 1};
     m_sites[2] = {ModuleKind::IceWorks, 1};
     m_materialsTenths = START_MATERIALS * TENTHS;

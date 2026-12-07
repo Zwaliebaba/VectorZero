@@ -195,10 +195,14 @@ public:
     Assert::IsTrue(SiteOf(start, ModuleKind::Mine).has_value() && SiteOf(start, ModuleKind::IceWorks).has_value());
     Assert::IsTrue(start.queue.empty());
     Assert::AreEqual(2, start.queueSlots);
-    // Stores full at Command's store; Mine 1 makes 6 a day, Ice works 1 makes 2 and the settlement burns 1.
-    Assert::AreEqual(std::int64_t{1'500}, start.pool.materials.amountTenths);
+    // D128: the stores start below Command's store of 150 and 60. Mine 1 makes 6 a day, Ice works 1
+    // makes 2 and the settlement burns 1.
+    Assert::AreEqual(std::int64_t{1'000}, start.pool.materials.amountTenths);
     Assert::AreEqual(std::int64_t{1'500}, start.pool.materials.limitTenths);
-    Assert::AreEqual(std::int64_t{600}, start.pool.propellant.amountTenths);
+    Assert::AreEqual(std::int64_t{400}, start.pool.propellant.amountTenths);
+    Assert::AreEqual(std::int64_t{600}, start.pool.propellant.limitTenths);
+    // Command on site 0, Mine and Ice works on sites 1 and 2.
+    Assert::IsTrue(start.sites[1].kind == ModuleKind::Mine && start.sites[2].kind == ModuleKind::IceWorks);
     Assert::AreEqual(std::int64_t{60}, start.pool.materials.ratePerDayTenths);
     Assert::AreEqual(std::int64_t{10}, start.pool.propellant.ratePerDayTenths);
     Assert::IsFalse(start.pool.reportedAt.has_value());
@@ -241,7 +245,7 @@ public:
     const std::uint32_t free = FreeSite(fixture.Snapshot());
     Assert::IsTrue(fixture.Enqueue(free, ModuleKind::Shipyard));
     BaseSnapshot queued = fixture.Snapshot();
-    Assert::AreEqual(std::int64_t{1'480}, queued.pool.materials.amountTenths);
+    Assert::AreEqual(std::int64_t{980}, queued.pool.materials.amountTenths);
     Assert::AreEqual(std::size_t{1}, queued.queue.size());
     Assert::IsTrue(queued.queue.front().UnderWay());
     Assert::IsTrue(queued.queue.front().finishes == At(8));
@@ -281,15 +285,15 @@ public:
     Assert::IsTrue(fixture.Enqueue(*SiteOf(fixture.Snapshot(), ModuleKind::Mine), ModuleKind::Mine));
     Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
     const BaseSnapshot queued = fixture.Snapshot();
-    Assert::AreEqual(std::int64_t{1'460}, queued.pool.materials.amountTenths);
+    Assert::AreEqual(std::int64_t{960}, queued.pool.materials.amountTenths);
     Assert::AreEqual(std::int64_t{20}, queued.queue[1].refund.materialsTenths);
     Assert::AreEqual(std::int64_t{10}, queued.queue[0].refund.materialsTenths);
 
     Assert::IsTrue(fixture.Cancel(ModuleKind::Lab));
-    Assert::AreEqual(std::int64_t{1'480}, fixture.Snapshot().pool.materials.amountTenths);
+    Assert::AreEqual(std::int64_t{980}, fixture.Snapshot().pool.materials.amountTenths);
     Assert::IsTrue(fixture.Cancel(ModuleKind::Mine));
     const BaseSnapshot canceled = fixture.Snapshot();
-    Assert::AreEqual(std::int64_t{1'490}, canceled.pool.materials.amountTenths);
+    Assert::AreEqual(std::int64_t{990}, canceled.pool.materials.amountTenths);
     Assert::IsTrue(canceled.queue.empty());
     Assert::IsFalse(fixture.Cancel(ModuleKind::Mine));
   }
@@ -367,21 +371,25 @@ public:
 
   TEST_METHOD(AFullStoreThatStillFillsIsAWarning)
   {
-    // D94's start holds Command's store full, and Mine 1 and Ice works 1 still produce (D127).
+    // D128's start is below the limits: no warning on the first screen.
     BaseFixture fixture(BaseFixture::Moment::Start);
     std::vector<GameApp::RailCard> cards = GameApp::RailCards(fixture.Snapshot());
     const auto warnings = [&cards] { return std::ranges::count_if(cards, &GameApp::RailCard::loss); };
-    Assert::AreEqual(std::ptrdiff_t{2}, static_cast<std::ptrdiff_t>(warnings()));
-    // The first decision still leads (D106); the warnings follow it among what needs the player.
+    Assert::AreEqual(std::ptrdiff_t{0}, static_cast<std::ptrdiff_t>(warnings()));
+
+    // Mine 1's 6 a day fills the 50 left in nine days; propellant, at 1 a day net, is not full yet.
+    fixture.AdvanceTo(At(9 * 24 * 60));
+    cards = GameApp::RailCards(fixture.Snapshot());
+    Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(warnings()));
+    // The first decision still leads (D106); the warning follows it among what needs the player (D127).
     Assert::AreEqual(std::wstring(L"Three free sites: what to build next?"), cards[0].title);
     Assert::IsTrue(cards[1].loss && cards[1].heading == RailHeading::NeedsYou);
     Assert::AreEqual(std::wstring(L"Materials store full"), cards[1].title);
-    Assert::AreEqual(std::wstring(L"Propellant store full"), cards[2].title);
-    // Spending materials below their limit takes their warning away; the Lab costs no propellant.
+
+    // Spending below the limit takes the warning away.
     Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
     cards = GameApp::RailCards(fixture.Snapshot());
-    Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(warnings()));
-    Assert::IsTrue(std::ranges::none_of(cards, [](const GameApp::RailCard& _card) { return _card.title == L"Materials store full"; }));
+    Assert::AreEqual(std::ptrdiff_t{0}, static_cast<std::ptrdiff_t>(warnings()));
   }
 
   TEST_METHOD(EveryFactFromAfarCarriesItsAge)

@@ -16,7 +16,7 @@ Stage A replaces the list screens with a base view, also called the planet scree
 - Levels are `std::int32_t`.
 - `BaseQueueEntry` carries what SA.1's `QueuedBuild` does: a kind, a level and a done time for a build under way. It adds two things for the view: when each build finishes if nothing more is added, and what cancelling it gives back. The client therefore computes no schedule, and the outpost report that SA.5 adds will carry both.
 
-Where a module stands is the view's own record for now: SA.1 keeps a level per kind, not a site per module, and the conductor has been asked whether the outpost should keep it.
+Where a module stands is the outpost's: SA.1 keeps a site for each kind, an order for a new module carries the site the player tapped, and an upgrade keeps its site. D94's start has Command on site 0 and the Mine and the Ice works on sites 1 and 2. The fixture keeps the same.
 
 **The fixture plays 3.1's tables by SA.1's rules.** `BaseFixture` stands in for SA.1. It holds one base, at the D94 start or on day 3 of the first week (the evening the raider scout is sighted, D122). It plays the provisional tables of `Overhaul.md` 3.1 by SA.1's rules:
 
@@ -58,7 +58,7 @@ A decision is amber with a diamond and its deadline as a chip ("Decide by …", 
 - the queue, which is marked;
 - another place of the group, which marks its line until SA.8's zoom gives it a screen.
 
-A store that is full while it still fills gets a warning card among what needs the player, red with a triangle: what passes the limit is lost (D127). It comes after the decisions, so that the first decision of a run, what to build on the free sites, still leads the rail (D106). D94's start holds Command's store full, so the first screen carries both warnings. The rail computes nothing but the order, the next news and whether a store is full.
+A store that is full while it still fills gets a warning card among what needs the player, red with a triangle: what passes the limit is lost (D127). It comes after the decisions, so that the first decision of a run, what to build on the free sites, still leads the rail (D106). D128 starts the stores below their limits, at 100 materials and 40 propellant, so the first screen carries none. The rail computes nothing but the order, the next news and whether a store is full.
 
 **Cancelling.** The sheet of a site whose build is in the queue shows when it is done and what cancelling it gives back. Its action is "Cancel build", drawn as the kit's danger button.
 
