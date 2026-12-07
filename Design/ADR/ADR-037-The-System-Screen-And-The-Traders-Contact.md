@@ -118,7 +118,16 @@ The 545 bytes are the force and its flight, the force index on the ship, and in 
 - **The body sheet:** an unsurveyed body offers a survey and a move; a surveyed free body offers a founding and its sites; no founding where one is settled, or outside the home group.
 - **The trader's mark:** only a contact named as the trader's is a trader.
 
-`GameLogicTests` grows from 254 tests to 255, with `FirstWeekTests`' `TheTradersShipIsAContactNamedAsTheTradersAndNoThreat`:
+`GameLogicTests` grows from 254 tests to 256, with two of `FirstWeekTests`.
+
+`ACalledTraderIsNamedBeforeItIsSeenAndRaisesNothing` takes the trader's offer in one run of the first week and declines it in a twin. Then, minute by minute until the trader is home:
+- whenever the seat tracks the trader, it has already been told it is the trader's;
+- the seat's situations are the twin's: what was raised, its act-by, what was applied and when it ended. So the Briefing's raid cards, the standing orders' alerts and their responses are the twin's too;
+- every force of the player's is where the twin's is, at the same strength, so no reserve went out.
+
+With the announcement switched off, it fails at the trader's first sighting.
+
+`TheTradersShipIsAContactNamedAsTheTradersAndNoThreat` calls the trader directly:
 - the force is the trader empire's, of one point, hostile to no one, on the ship's flight;
 - half way, the seat tracks and names it, and no situation is raised;
 - a save and reload in flight gives the same state hash, and still does after the ship is home;
@@ -144,4 +153,4 @@ ScreenPreview gains:
 - **"Send a ship here"** waits for the ship orders' send sheet on main (D166).
 - **The map beyond the home group** is stage B's.
 - **The owner's device run.** The zoom's glide and the pinch are judged on the ARM64 device. The previews are software pictures of the draw list, and say so.
-- **The Governor's relief with a trader inbound** is changed by the same test that keeps a trader from raising a situation, and has no test of its own.
+- **The Governor's relief with a trader inbound** is checked only through the twin run: no situation is raised, so relief is never weighed with a trader inbound. `MayBeHostile` in the relief's count has no test of its own.

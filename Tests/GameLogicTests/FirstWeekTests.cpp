@@ -827,6 +827,86 @@ public:
     Assert::IsTrue(universe.Ships()[1].force == force);
   }
 
+  // D140 and ADR-037, the conductor's condition: a trader called by taking the offer is named to the
+  // seat before or with its first sighting, never after, and raises nothing. Against a twin run that
+  // declined the offer, minute by minute until the trader is home: whenever the seat tracks it, the
+  // seat has named it as the trader's; the seat's situations, and so its Briefing's raid cards, its
+  // standing orders' alerts and their responses, are the twin's; and every force of the player's
+  // stands and flies as the twin's does, so no reserve went out.
+  TEST_METHOD(ACalledTraderIsNamedBeforeItIsSeenAndRaisesNothing)
+  {
+    GameLogic::FirstWeek taker = MakeWeek();
+    GameLogic::FirstWeek twin = MakeWeek();
+    GameLogic::Universe& universe = taker.universe;
+    const std::uint32_t offer = NextOpen(universe, OpportunityKind::TraderOffersPropellant, SimTime::Start() + SimDuration::Days(14));
+    static_cast<void>(twin.universe.AdvanceTo(universe.Now()));
+    Assert::IsFalse(universe.AnswerOpportunity(taker.seat, offer, true).has_value());
+    Assert::IsFalse(twin.universe.AnswerOpportunity(twin.seat, offer, false).has_value());
+    static_cast<void>(universe.AdvanceTo(universe.Now()));
+    static_cast<void>(twin.universe.AdvanceTo(universe.Now()));
+    Assert::AreEqual(std::size_t{1}, universe.Ships().size());
+    const std::optional<CommonLogic::ForceId> force = universe.Ships().front().force;
+    Assert::IsTrue(force.has_value());
+    if (!force.has_value())
+    {
+      return;
+    }
+
+    const auto sameSituations = [&]
+    {
+      const auto ours = universe.View(taker.seat).Situations();
+      const auto theirs = twin.universe.View(twin.seat).Situations();
+      return std::ranges::equal(ours, theirs,
+                                [](const CommonLogic::SituationReading& _a, const CommonLogic::SituationReading& _b)
+                                {
+                                  const CommonLogic::Situation& a = _a.report.situation;
+                                  const CommonLogic::Situation& b = _b.report.situation;
+                                  return a.about == b.about && a.contact == b.contact && a.applied == b.applied && a.actBy == b.actBy &&
+                                         a.ended == b.ended;
+                                });
+    };
+    const auto samePlayerForces = [&]
+    {
+      const GameLogic::World& ours = universe.Truth();
+      const GameLogic::World& theirs = twin.universe.Truth();
+      for (std::size_t index = 0; index < theirs.ForceCount(); ++index)
+      {
+        const CommonLogic::ForceId each{static_cast<std::uint16_t>(index)};
+        if (theirs.ForceAt(each).empire != GameLogic::PLAYER_EMPIRE)
+        {
+          continue;
+        }
+        const std::optional<CommonLogic::BodyId> at = ours.DockedAt(each, universe.Now());
+        if (at != theirs.DockedAt(each, universe.Now()) || ours.ForceAt(each).strengthPoints != theirs.ForceAt(each).strengthPoints)
+        {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    bool seen = false;
+    const SimTime until = universe.Now() + SimDuration::Hours(9);
+    while (universe.Now() < until)
+    {
+      const SimTime next = universe.Now() + SimDuration::Minutes(1);
+      static_cast<void>(universe.AdvanceTo(next));
+      static_cast<void>(twin.universe.AdvanceTo(next));
+      const CommonLogic::PlaceView& view = universe.View(taker.seat);
+      if (view.Find(*force) != nullptr)
+      {
+        seen = true;
+        const CommonLogic::IdentificationReading* named = view.FindIdentification(*force);
+        Assert::IsTrue(named != nullptr && named->identification.empire == CommonLogic::TRADER_EMPIRE,
+                       L"The seat tracks the trader before it knows it as the trader's");
+      }
+      Assert::IsTrue(sameSituations(), L"The trader changed what the seat was told of its situations");
+      Assert::IsTrue(samePlayerForces(), L"The trader moved a force of the player's");
+    }
+    Assert::IsTrue(seen, L"The seat never tracked the trader");
+    Assert::IsTrue(universe.Ships().front().state == GameLogic::ShipState::Gone);
+  }
+
   // D120 and ADR-033: a survey find takes two hours off the item under way at the home Lab, and its
   // completion moves with it. With less than two hours left the item is done at once, and the item
   // that waits starts then; what is left over is lost. With nothing under way the find is taken and
