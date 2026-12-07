@@ -71,7 +71,7 @@ The loop is on screen at the end of stage 4, before the map exists, so that the 
 | **SA.6** | The event rail (D92, D103): decisions, news, in flight, coming up, and next news. | To be set with the task. |
 | **SA.7** | The chamberlain's hints (D118). | To be set with the task. |
 | **SA.8** | Tap a body to zoom (D100), within the home group, reusing the tilted map of D59. | To be set with the task. |
-| **SA.9** | Retirement (D117): the list screens, the drill and the dashboard capture. | The application smoke test in CI runs on the new screens. |
+| **SA.9** | Retirement (D117): the list screens, the drill and the dashboard capture, and `--desk`'s launch of the Ruler's Desk with them. The first week is already the default launch (D138). | The application smoke test in CI runs on the new screens only: its `--desk` run goes. |
 | **SA.10** | The visit and return logs G0 needs: the length of each visit, and the days returned. | To be set with the task. |
 
 Then **gate G0**, "the first week" (D116, played as D119 says):
@@ -194,7 +194,7 @@ For the first answers an order would have had to leave Halla on Monday at 20:59,
 
 ### 3.7 Saving
 
-A versioned binary format: a magic number, a version, the whole `World`, every `PlaceView`, the state of the random generator, the clock anchor and the delay scale. It is written to the run folder as `Run.sav` through a temporary file and a rename, at the end of every visit, every 10 minutes while the game is open, and on exit. The run folder is `%LOCALAPPDATA%\VectorZero\Run` unless `--run <folder>` names another, so that one run can live in a folder both devices reach. A loader refuses a version it does not know. There is no migration in the MVP: a new version starts a new run. Beside `Run.sav` and the logs of 3.8, a developer's reveal of the truth writes `Truth.log` there (3.8).
+A versioned binary format: a magic number, a version, the whole `World`, every `PlaceView`, the state of the random generator, the clock anchor and the delay scale. It is written to the run folder as `Run.sav` through a temporary file and a rename, at the end of every visit, every 10 minutes while the game is open, and on exit. The run folder is `%LOCALAPPDATA%\VectorZero\Run` unless `--run <folder>` names another, so that one run can live in a folder both devices reach. Since D138 that is the Ruler's Desk's folder, behind `--desk`; the first week, the default launch, keeps its run in `%LOCALAPPDATA%\VectorZero\FirstWeek` (ADR-035). A loader refuses a version it does not know. There is no migration in the MVP: a new version starts a new run. Beside `Run.sav` and the logs of 3.8, a developer's reveal of the truth writes `Truth.log` there (3.8).
 
 ### 3.8 The run: logs and developer controls
 

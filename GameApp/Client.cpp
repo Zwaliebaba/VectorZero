@@ -106,8 +106,9 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     return EXIT_STARTUP_FAILED;
   }
 
-  // --base runs the first week, not the Ruler's Desk the server began with (ADR-035).
-  if (m_options.base && m_runHost.newRun)
+  // The launch runs the first week, not the Ruler's Desk the server began with, unless --desk asks
+  // for the desk (D138, ADR-035).
+  if (!m_options.desk && m_runHost.newRun)
   {
     NewRunRequest firstWeek;
     firstWeek.firstWeek = true;
@@ -141,10 +142,10 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     MessageBoxW(nullptr, kept.c_str(), WINDOW_TITLE, MB_OK | MB_ICONINFORMATION);
   }
   // The drill is offered at a launch with no saved run, until it is skipped or played (ADR-023). It
-  // is the Ruler's Desk's, and --base does not offer it.
-  m_drill.Start(!resumedRun && !m_options.base, m_options.runFolder);
+  // is the Ruler's Desk's, and only --desk offers it.
+  m_drill.Start(!resumedRun && m_options.desk, m_options.runFolder);
   m_seat.SetHints(ReadSeenHints(m_options.runFolder));
-  if (m_options.base)
+  if (!m_options.desk)
   {
     OpenBase();
   }
@@ -375,9 +376,9 @@ void Client::ShowDeveloperControls()
   }
   if (action.newRun.has_value())
   {
-    // Under --base a new run is a new first week (ADR-035).
+    // A new run is a new first week, unless the launch is --desk's (D138, ADR-035).
     NewRunRequest request = *action.newRun;
-    request.firstWeek = m_options.base;
+    request.firstWeek = !m_options.desk;
     if (!m_runHost.newRun)
     {
       m_devStatus = L"This build has no server to start a run in.";
@@ -440,16 +441,17 @@ const CommonLogic::StarSystem& Client::SystemOf(const SeatFeed& _feed)
 void Client::OpenBase()
 {
   // The fixture stands in only for the dev page's base view over the Ruler's Desk, which has no
-  // outpost; --base reads the first week's (ADR-035).
+  // outpost; the first week's launch reads its own (ADR-035).
   m_baseFixture.reset();
-  if (!m_options.base)
+  if (m_options.desk)
   {
     m_baseFixture.emplace(BaseFixture::Moment::Start);
     m_baseOffset = m_baseFixture->Now() - m_clock.Now();
   }
   m_base = BaseScreen{};
-  // Under --base the base view is the only screen: the seat screens are the developer's (ADR-035).
-  m_base.OfferBriefing(!m_options.base || m_dev.Enabled());
+  // In the first week the base view is the only screen: the seat screens are the developer's (D138,
+  // ADR-035).
+  m_base.OfferBriefing(m_options.desk || m_dev.Enabled());
   m_baseOpen = true;
 }
 

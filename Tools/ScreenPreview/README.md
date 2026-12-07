@@ -61,7 +61,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `drill` | The one-raid run at Mon 07:20: two convoys and Home need you |
 | `base-start` | The base view and its rail over the base fixture at D94's start: Cradle, Command 1, Mine 1 and Ice works 1 on six sites (ADR-030) |
 | `base-week1` | The same on day 3 at 19:00, the evening the raider scout is sighted |
-| `base-run` | The base view over a real HostedRun of the first week a minute in, as `--base` opens on it (ADR-035) |
+| `base-run` | The base view over a real HostedRun of the first week a minute in, as the default launch opens on it (ADR-035, D138) |
 | `base-run-scout` | The same on day 3 at 10:10, six minutes after the scout is sighted: the rail's decision and its answer sheet (ADR-036) |
 | `base-run-assault` | The same on day 5 at 10:40, as the scout reaches Cradle: the siege, too soon for an answer (ADR-036) |
 
@@ -109,10 +109,16 @@ nor evidence that a Qualcomm GPU, touch or pen works. Follow `Design/Playtests/C
 on the ARM64 device for that check. Native preview code never links into the shipped executable.
 
 
-The native CI step also saves an isolated `HostedRun` fixture and launches the **actual x64
-VectorZero.exe**, using the diagnostic `--dev --software` switch. `ApplicationSmoke.exe` observes the
-application's frame messages under the Windows debug API, requires nonzero glyphs and changing screens,
-sends Regions/Coming/Map, zoom and developer-navigation keys to its real HWND, and requires exit 0.
-`application-smoke.json` records that result. Normal launches continue to select a hardware adapter.
+The native CI step launches the **actual x64 VectorZero.exe** twice, using the diagnostic
+`--dev --software` switch. `ApplicationSmoke.exe` observes the application's frame messages under the
+Windows debug API, requires nonzero glyphs and changing screens, sends the same number, zoom and
+developer-navigation keys to its real HWND, and requires exit 0.
+
+- The default launch, the first week (D138), from an empty run folder: the base view, then the
+  developer page and back. `application-smoke.json` records it.
+- `--desk`, the Ruler's Desk, restored from an isolated `HostedRun` fixture the native driver saves:
+  Regions, Coming and the Map. `application-smoke-desk.json` records it. It goes with the desk's
+  screens in SA.9.
+ Normal launches continue to select a hardware adapter.
 This covers x64 startup, swap-chain presentation, the message loop and keyboard integration; WARP still
 does not substitute for a physical GPU or touch/pen check.
