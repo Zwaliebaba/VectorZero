@@ -33,7 +33,7 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   GameApp::RunHost host;
   host.newRun = [&run](const GameApp::NewRunRequest& _request)
   {
-    // The first week, for --base (ADR-035).
+    // The first week, which a launch runs unless --desk asks for the desk (D138, ADR-035).
     if (_request.firstWeek)
     {
       return run.BeginFirstWeek(_request.delayScaleHundredths);

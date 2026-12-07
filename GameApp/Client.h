@@ -84,7 +84,7 @@ private:
   /// Tells the visit tracker when the window gains or loses the player's attention.
   void ObserveAttention();
   void ShowDeveloperControls();
-  /// Opens the base view (SA.5), from --base or the developer page: on the seat's own outpost when its
+  /// Opens the base view (SA.5), at a launch of the first week or from the developer page: on the seat's own outpost when its
   /// view has heard of one (ADR-034), otherwise over a fresh fixture of the start (ADR-030), whose
   /// clock runs with the client's from the moment it opens.
   void OpenBase();
