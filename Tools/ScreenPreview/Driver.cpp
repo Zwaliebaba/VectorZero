@@ -3,6 +3,8 @@
 // here ships.
 
 #include "Arden.h"
+#include "BaseFixture.h"
+#include "BaseScreen.h"
 #include "DrawList.h"
 #include "HostedRun.h"
 #include "DrillSession.h"
@@ -27,6 +29,7 @@
 #include <filesystem>
 #include <stdexcept>
 #include <functional>
+#include <optional>
 #include <exception>
 #include <string>
 #include <string_view>
@@ -171,16 +174,24 @@ std::wstring Wide(std::string_view _utf8)
   return out;
 }
 
+// What the driver shows: one frame of a screen, how to move its clock, and how to save it for the
+// application smoke.
+struct Screen
+{
+  std::function<void(NeuronClient::Ui&)> show;
+  std::function<void(CommonLogic::SimDuration)> advance;
+  std::function<void(const std::filesystem::path&)> saveFixture;
+};
+
 class Driver
 {
 public:
-  Driver(GameLogic::HostedRun& _run, NeuronClient::Size _viewport, double _pixelsPerMillimeter, CommonLogic::SimTime _now,
-         NeuronClient::TextMeasure _measure, std::function<void()> _beginFrame)
+  Driver(Screen _screen, NeuronClient::Size _viewport, double _pixelsPerMillimeter, NeuronClient::TextMeasure _measure,
+         std::function<void()> _beginFrame)
     : m_ui(std::move(_measure)),
       m_viewport(_viewport),
       m_pixelsPerMillimeter(_pixelsPerMillimeter),
-      m_run(_run),
-      m_now(_now),
+      m_screen(std::move(_screen)),
       m_beginFrame(std::move(_beginFrame))
   {
   }
@@ -191,22 +202,9 @@ public:
     {
       m_beginFrame();
     }
-    GameApp::SeatOrders orders;
-    orders.draft = [this](const auto& _request) { return m_run.Draft(_request); };
-    orders.preview = [this](const auto& _request) { return m_run.Preview(_request); };
-    orders.submit = [this](const auto& _request) { return m_run.Submit(_request); };
-
-    GameApp::SeatFeed feed;
-    feed.view = &m_run.View();
-    feed.brief = &m_run.Brief();
-    feed.system = &m_system;
-    feed.now = m_now;
-    feed.location = m_run.SeatNow();
-    feed.delayScaleHundredths = m_run.DelayScaleHundredths();
-
     m_draw.Clear();
     m_ui.Begin({m_viewport, {m_pixelsPerMillimeter, true}, std::move(_input)}, m_draw);
-    m_screens.Show(m_ui, feed, orders, false, true);
+    m_screen.show(m_ui);
     m_ui.End();
   }
 
@@ -251,23 +249,18 @@ public:
 
   void Advance(CommonLogic::SimDuration _duration)
   {
-    m_now = m_now + _duration;
-    m_run.CatchUp(m_now);
+    m_screen.advance(_duration);
     Frame();
     Frame();
   }
 
   void SaveFixture(const std::filesystem::path& _folder) const
   {
-    std::filesystem::create_directories(_folder);
-    GameApp::RunMarks marks;
-    marks.counting = false;
-    marks.delayScaleHundredths = m_run.DelayScaleHundredths();
-    const GameApp::RunFile file{m_run.SaveBytes(), {GameApp::WallClock::WallNow(), m_now, 1}, marks};
-    if (!file.WriteTo(GameApp::RunFile::PathIn(_folder)) || !GameApp::WriteDrillState(_folder, GameApp::DrillState::Skipped))
+    if (!m_screen.saveFixture)
     {
-      throw std::runtime_error("Cannot write the isolated application smoke fixture");
+      throw std::runtime_error("This scenario has no application smoke fixture");
     }
+    m_screen.saveFixture(_folder);
   }
 
   void Dump(const std::string& _path) const
@@ -323,13 +316,77 @@ public:
 private:
   NeuronClient::Ui m_ui;
   NeuronClient::DrawList m_draw;
-  GameApp::SeatScreens m_screens;
   NeuronClient::Size m_viewport;
   double m_pixelsPerMillimeter;
-  GameLogic::HostedRun& m_run;
-  CommonLogic::StarSystem m_system = CommonLogic::MakeArden();
-  CommonLogic::SimTime m_now;
+  Screen m_screen;
   std::function<void()> m_beginFrame;
+};
+
+// The seat screens over a real HostedRun, at the client's clock.
+struct SeatScene
+{
+  GameLogic::HostedRun& run;
+  CommonLogic::SimTime now;
+  GameApp::SeatScreens screens;
+  CommonLogic::StarSystem system = CommonLogic::MakeArden();
+
+  Screen MakeScreen()
+  {
+    Screen screen;
+    screen.show = [this](NeuronClient::Ui& _ui)
+    {
+      GameApp::SeatOrders orders;
+      orders.draft = [this](const auto& _request) { return run.Draft(_request); };
+      orders.preview = [this](const auto& _request) { return run.Preview(_request); };
+      orders.submit = [this](const auto& _request) { return run.Submit(_request); };
+
+      GameApp::SeatFeed feed;
+      feed.view = &run.View();
+      feed.brief = &run.Brief();
+      feed.system = &system;
+      feed.now = now;
+      feed.location = run.SeatNow();
+      feed.delayScaleHundredths = run.DelayScaleHundredths();
+      screens.Show(_ui, feed, orders, false, true);
+    };
+    screen.advance = [this](CommonLogic::SimDuration _duration)
+    {
+      now = now + _duration;
+      run.CatchUp(now);
+    };
+    screen.saveFixture = [this](const std::filesystem::path& _folder)
+    {
+      std::filesystem::create_directories(_folder);
+      GameApp::RunMarks marks;
+      marks.counting = false;
+      marks.delayScaleHundredths = run.DelayScaleHundredths();
+      const GameApp::RunFile file{run.SaveBytes(), {GameApp::WallClock::WallNow(), now, 1}, marks};
+      if (!file.WriteTo(GameApp::RunFile::PathIn(_folder)) || !GameApp::WriteDrillState(_folder, GameApp::DrillState::Skipped))
+      {
+        throw std::runtime_error("Cannot write the isolated application smoke fixture");
+      }
+    };
+    return screen;
+  }
+};
+
+// The base view (SA.5) and its rail (SA.6) over the base fixture (ADR-030).
+struct BaseScene
+{
+  GameApp::BaseFixture fixture;
+  GameApp::BaseScreen screen;
+
+  Screen MakeScreen()
+  {
+    Screen made;
+    made.show = [this](NeuronClient::Ui& _ui)
+    {
+      const GameApp::BaseSnapshot snapshot = fixture.Snapshot();
+      static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, fixture.Orders()));
+    };
+    made.advance = [this](CommonLogic::SimDuration _duration) { fixture.AdvanceTo(fixture.Now() + _duration); };
+    return made;
+  }
 };
 
 CommonLogic::SimTime Minutes(std::int64_t _minutes)
@@ -339,7 +396,7 @@ CommonLogic::SimTime Minutes(std::int64_t _minutes)
 
 void Usage()
 {
-  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill> <phone|tablet|desktop> [action...]\n"
+  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1> <phone|tablet|desktop> [action...]\n"
                        "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  hint  frame  dump:path.json\n");
 }
 
@@ -399,7 +456,7 @@ int Run(int _argc, char** _argv)
     now = Minutes(3 * 24 * 60 + 1);
     run.CatchUp(now);
   }
-  else
+  else if (scenario != "base-start" && scenario != "base-week1")
   {
     Usage();
     return 2;
@@ -451,7 +508,21 @@ int Run(int _argc, char** _argv)
 #if defined(VECTOR_ZERO_NATIVE_PREVIEW)
   beginFrame = [&native] { native.NextFrame(); };
 #endif
-  Driver driver(run, viewport, pixelsPerMillimeter, now, std::move(measure), std::move(beginFrame));
+  std::optional<SeatScene> seat;
+  std::optional<BaseScene> base;
+  Screen screen;
+  if (scenario.starts_with("base-"))
+  {
+    base.emplace(
+      GameApp::BaseFixture(scenario == "base-start" ? GameApp::BaseFixture::Moment::Start : GameApp::BaseFixture::Moment::WeekOne));
+    screen = base->MakeScreen();
+  }
+  else
+  {
+    seat.emplace(run, now);
+    screen = seat->MakeScreen();
+  }
+  Driver driver(std::move(screen), viewport, pixelsPerMillimeter, std::move(measure), std::move(beginFrame));
   driver.Frame();
   driver.Frame();
   driver.Frame();

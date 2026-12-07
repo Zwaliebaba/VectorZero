@@ -71,6 +71,14 @@ public:
     Assert::IsFalse(ParseLaunchOptions(refused, {}).options.has_value());
   }
 
+  TEST_METHOD(TheBaseViewIsOpenedOnlyWhenAskedFor)
+  {
+    const std::vector<std::wstring> normal = {L"--run", L"review"};
+    Assert::IsFalse(Held(ParseLaunchOptions(normal, {}).options).base);
+    const std::vector<std::wstring> base = {L"--base", L"--run", L"review"};
+    Assert::IsTrue(Held(ParseLaunchOptions(base, {}).options).base);
+  }
+
   TEST_METHOD(WhatCannotBeReadIsRefused)
   {
     const std::vector<std::vector<std::wstring>> refused = {

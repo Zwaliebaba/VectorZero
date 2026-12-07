@@ -20,6 +20,7 @@ struct DevAction
   std::optional<CommonLogic::SimDuration> jump;
   std::optional<NewRunRequest> newRun;
   bool revealTruth = false; // ask the server to write the truth to the run folder
+  bool openBase = false;    // open the base view over its fixture (ADR-030)
   bool close = false;
 };
 
