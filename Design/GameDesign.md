@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D107); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D111); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -538,6 +538,8 @@ What the player hears depends on distance. A near region reports every event. A 
 
 **Open.** How regions are formed and changed (a region is one bound group, D37; whether it may span more is open); what a development policy contains (proposed and not decided: one dial, grow, arm or ship, and one supply rule, "keep so many days and send the rest to region X"); at what distance reports turn into summaries, and what a summary holds beyond the stores, which every region sends daily (D60); what a governor may ask of the player; and whether a governor's settlement serves as the successor seat (4.3).
 
+**Amended (D110, [Overhaul.md](Overhaul.md)).** For the overhaul, a governor's plan is the proposed dial and supply rule plus one named project the governor works towards.
+
 ## 6. The four Xs under delay
 
 Exploring and expanding are still to cover, and with them the reason to extend at all: what an empire gains from what it risks (7.1). Fighting has its first decisions in 6.2.
@@ -1050,6 +1052,10 @@ In the order the decisions depend on each other.
 | D105 | 2026-12-07 | Contacts on the overhaul's map are drawn in the four states of a track (held, on rails, bounded, lost), each by one rule, as today; D49's set-aside of a cone of probability stands, and the mockups' "may be now" cone is being replaced. See `Overhaul.md`. |
 | D106 | 2026-12-07 | There is no research until a Lab stands: the first decision on the rail is what to build on the three free sites, the Lab among them, and the first research choice appears once a Lab is built. See `Overhaul.md`. |
 | D107 | 2026-12-07 | Working names: the star Valen; the home group Hollin, a gas giant, with Cradle the start moon and Veil the near moon; the far group Tessaly, with the colony Tessaly Reach; Marrow, an unclaimed group. They can change later; Arden's names are unchanged (D86). See `Overhaul.md`. |
+| D108 | 2026-12-07 | The research tree has four short branches and about 14 unlocks, in an order the player chooses: Reach (settler ship, freighter, governor's charter), Sight (deep array, picket buoy, survey drone), Drive (low-thrust drive, hard-burn drive, running dark) and Guard (guard ship, dug-in defences, convoy escort, relief standing order). Research costs Lab time and goods; Lab levels and item costs stay open. See `Overhaul.md`. |
+| D109 | 2026-12-07 | Research ends: once the tree is done the Lab can be torn down to free its site, and the decisions have moved up to regions, propellant and campaigns (D51). The cost is a Lab with nothing to do and no endless research. See `Overhaul.md`. |
+| D110 | 2026-12-07 | The governor's plan has three parts: a dial (grow, arm or ship), a supply rule, and one named project. It settles 5.3's proposed development policy for the overhaul, and adds the project. See `Overhaul.md`. |
+| D111 | 2026-12-07 | A governor has a temperament, cautious, steady or bold, chosen at the charter: a preset of the colony's starting doctrine defaults, such as accepted odds and what the governor asks for. See `Overhaul.md`. |
 
 ## 13. Glossary
 

@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D107); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D111); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D107). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D111). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -82,11 +82,38 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 
 **Set aside:** mostly unlocks, plus a few upgrades that can be explained; and a mixed classic tree.
 
-**Proposed, not decided:** examples of items. The settler ship; low-thrust drives (D22); running dark; a long-range array; dug-in defences; convoy escorts; a governor's charter (D90).
+**Proposed, then settled by D108:** examples of items. The settler ship; low-thrust drives (D22); running dark; a long-range array; dug-in defences; convoy escorts; a governor's charter (D90).
 
 **Decided (D89). Research happens at home, in a lab module.** It runs live at the home base, and its queue is set by hand there. It adds a Lab to the modules (section 3).
 
 **Set aside:** labs in every colony adding up, with far output arriving at light speed; and research bought with delivered goods.
+
+**Decided (D108). The research tree has four short branches, about 14 unlocks, and the player chooses the order.**
+
+- **Reach:** Settler ship, then Freighter, then Governor's charter. It decides where to found a settlement, what to ship between groups, and when to step outside the home group.
+- **Sight:** Deep array, then Picket buoy, then Survey drone. It decides how far out the player sees live, where to put sensor cover, and what to look at.
+- **Drive:** Low-thrust drive, then Hard-burn drive, then Running dark. It decides fast and expensive against slow and cheap (D22), and whether to be seen.
+- **Guard:** Guard ship, then Dug-in defences, then Convoy escort, then the Relief standing order. It decides what to defend, and with what.
+
+Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The charter is third in Reach, so a player who rushes it reaches it by the end of week 1 (D96), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, stay open under D95's curve.
+
+**Set aside:** one list in a fixed order, which gives no choice of order; and five or six smaller branches.
+
+**Decided (D109). Research ends.** Once the tree is done, the Lab's work is over, and it can be torn down to free its site. By then the decisions have moved up a level, to regions, propellant and campaigns (D51's rule of scale).
+
+**What it costs.** A Lab with nothing to do, and a universe with no endless research.
+
+**Set aside:** turning the Lab to surveying the unclaimed groups; and repeatable late items, which would amend D88.
+
+**Decided (D110). The governor's plan has three parts.** A dial: grow, arm or ship. A supply rule, such as "keep 10 days, send the rest home". And one named project the governor works towards, such as Shipyard 2. This settles, for the overhaul, the development policy proposed in 5.3 of `GameDesign.md`, and adds the project.
+
+**Recommended because** the one project is what lets a player say a colony did what they told it, while the rest is not management by hand through a delay (D82, D101).
+
+**Set aside:** the dial and the supply rule only, with the governor choosing every build; and an ordered list of builds, which means more taps, with every change delayed.
+
+**Decided (D111). A governor has a temperament, chosen at the charter.** Cautious, steady or bold: a preset of the doctrine defaults the colony starts with, such as its accepted odds and what the governor asks for. It reuses doctrine, so it is cheap, and it gives each colony a character.
+
+**Set aside:** identical governors; and named characters with traits and loyalty, a richer story but much more content.
 
 ### 2.4 The base, the map and the rail
 
@@ -196,11 +223,9 @@ Each module's levels and build times stay open, under D95's curve.
 
 ## 4. Open
 
-1. **Each module's levels and build times,** under D95's curve. The kinds are decided (D97).
-2. **The research list's contents.** Which 10 to 20 items it holds (D84). That every item is an unlock is decided (D88).
-3. **A governor's build plan.** What a build plan and its priorities hold (D82), and how it relates to the development policy left open in 5.3 of `GameDesign.md`.
-4. **Art direction under procedural drawing.**
-5. **The new tutorial,** redesigned for the new interaction (D87).
-6. **The new first playable and its gates in MvpPlan.**
-7. **Whether standing orders lead** stays open for trade (D80).
-8. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96).
+1. **Levels, costs and times,** under D95's curve: each module's levels and build times, the Lab's levels, and each research item's cost and time. The kinds of module (D97) and the research tree (D108) are decided.
+2. **Art direction under procedural drawing.**
+3. **The new tutorial,** redesigned for the new interaction (D87).
+4. **The new first playable and its gates in MvpPlan.**
+5. **Whether standing orders lead** stays open for trade (D80).
+6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96).
