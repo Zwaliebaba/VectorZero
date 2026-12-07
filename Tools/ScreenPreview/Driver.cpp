@@ -3,6 +3,7 @@
 // here ships.
 
 #include "Arden.h"
+#include "BaseFeed.h"
 #include "BaseFixture.h"
 #include "BaseScreen.h"
 #include "DrawList.h"
@@ -12,6 +13,8 @@
 #include "WallClock.h"
 #include "SeatFeed.h"
 #include "SeatScreens.h"
+#include "StarSystem.h"
+#include "Tuning.h"
 #include "Ui.h"
 
 #if defined(VECTOR_ZERO_NATIVE_PREVIEW)
@@ -389,6 +392,45 @@ struct BaseScene
   }
 };
 
+// The base view over a real HostedRun of the first week (SA.4, ADR-035), read as the client reads it:
+// the seat's outpost report through BaseFeed, and its orders through the run.
+struct RunBaseScene
+{
+  GameLogic::HostedRun& run;
+  CommonLogic::SimTime now;
+  GameApp::BaseFeed feed;
+  GameApp::BaseScreen screen;
+  CommonLogic::StarSystem system = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+
+  Screen MakeScreen()
+  {
+    Screen made;
+    made.show = [this](NeuronClient::Ui& _ui)
+    {
+      GameApp::SeatOrders orders;
+      orders.draft = [this](const auto& _request) { return run.Draft(_request); };
+      orders.preview = [this](const auto& _request) { return run.Preview(_request); };
+      orders.submit = [this](const auto& _request) { return run.Submit(_request); };
+      const CommonLogic::OutpostReading& reading = run.View().Outposts().front();
+      const CommonLogic::Body& body = system.BodyAt(reading.report.body);
+      feed.SetNames({Wide(body.name),
+                     L"Home base · " + Wide(system.GroupAt(body.group).name),
+                     {},
+                     CommonLogic::SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR)});
+      feed.Read(reading.report, reading.received);
+      feed.ReadOrders(run.View().Orders());
+      screen.OfferBriefing(false);
+      static_cast<void>(screen.Show(_ui, _ui.Bounds(), feed.Snapshot(now), feed.Orders(orders, now)));
+    };
+    made.advance = [this](CommonLogic::SimDuration _duration)
+    {
+      now = now + _duration;
+      run.CatchUp(now);
+    };
+    return made;
+  }
+};
+
 CommonLogic::SimTime Minutes(std::int64_t _minutes)
 {
   return CommonLogic::SimTime::Milliseconds(_minutes * 60'000);
@@ -396,7 +438,7 @@ CommonLogic::SimTime Minutes(std::int64_t _minutes)
 
 void Usage()
 {
-  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1> <phone|tablet|desktop> [action...]\n"
+  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1|base-run> <phone|tablet|desktop> [action...]\n"
                        "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  hint  frame  dump:path.json\n");
 }
 
@@ -456,6 +498,16 @@ int Run(int _argc, char** _argv)
     now = Minutes(3 * 24 * 60 + 1);
     run.CatchUp(now);
   }
+  else if (scenario == "base-run")
+  {
+    // The first week a minute in, as --base opens on it (ADR-035).
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+    now = Minutes(1);
+    run.CatchUp(now);
+  }
   else if (scenario != "base-start" && scenario != "base-week1")
   {
     Usage();
@@ -510,8 +562,14 @@ int Run(int _argc, char** _argv)
 #endif
   std::optional<SeatScene> seat;
   std::optional<BaseScene> base;
+  std::optional<RunBaseScene> runBase;
   Screen screen;
-  if (scenario.starts_with("base-"))
+  if (scenario == "base-run")
+  {
+    runBase.emplace(run, now);
+    screen = runBase->MakeScreen();
+  }
+  else if (scenario.starts_with("base-"))
   {
     base.emplace(
       GameApp::BaseFixture(scenario == "base-start" ? GameApp::BaseFixture::Moment::Start : GameApp::BaseFixture::Moment::WeekOne));

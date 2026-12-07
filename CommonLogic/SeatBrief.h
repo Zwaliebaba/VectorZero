@@ -57,7 +57,8 @@ struct SeatBrief
 {
   SeatId seat;
   EmpireId empire;
-  std::vector<BriefRegion> regions; // in the order the desk lists them
+  SystemKind system = SystemKind::Arden; // the star system the run is in, whose map the client draws (ADR-035)
+  std::vector<BriefRegion> regions;      // in the order the desk lists them
   std::vector<BriefForce> forces;
   std::optional<ForceId> aboard; // the force the seat rides with, if it rides with one: the court ship
 };

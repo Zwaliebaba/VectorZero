@@ -10,13 +10,16 @@
 #include "RunLog.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
+#include "StarSystem.h"
 #include "Tuning.h"
 #include "VisitsFile.h"
 #include "WallClock.h"
 
 #include <filesystem>
+#include <format>
 #include <memory>
 #include <optional>
+#include <string>
 #include <utility>
 
 // VectorZero.exe runs the client and the server in one process (ADR-001). The server is the run
@@ -30,6 +33,11 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   GameApp::RunHost host;
   host.newRun = [&run](const GameApp::NewRunRequest& _request)
   {
+    // The first week, for --base (ADR-035).
+    if (_request.firstWeek)
+    {
+      return run.BeginFirstWeek(_request.delayScaleHundredths);
+    }
     // Without a seed, the run is S4.8's test scenario of one raid.
     if (_request.raidSeed.has_value())
     {
@@ -54,6 +62,25 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   // Run.sav (MvpPlan 3.7, ADR-006 run-file frame 1): the universe's save, carried with the client's anchor
   // and marks. A file whose two delay scales differ is refused, and the run the server began with
   // goes on.
+  // A Run.sav of the other scenario is kept as it is (ADR-035): its star system says which it is.
+  host.keptRun = [&run](const std::filesystem::path& _runFolder)
+  {
+    std::optional<GameApp::RunFile> file = GameApp::RunFile::ReadFrom(GameApp::RunFile::PathIn(_runFolder));
+    if (!file.has_value())
+    {
+      return std::wstring();
+    }
+    const std::optional<CommonLogic::SystemKind> saved = GameLogic::SavedSystem(std::move(file->universe));
+    const bool firstWeek = run.Hosting() == GameLogic::HostedRun::Scenario::FirstWeek;
+    if (!saved.has_value() || (*saved == CommonLogic::SystemKind::Valen) == firstWeek)
+    {
+      return std::wstring();
+    }
+    return std::format(L"The run saved in {} is a run of {}, and is kept as it is. This run of {} starts new and is not saved; "
+                       L"give it a folder of its own with --run <folder>.",
+                       _runFolder.wstring(), firstWeek ? L"the Ruler's Desk" : L"the first week",
+                       firstWeek ? L"the first week" : L"the Ruler's Desk");
+  };
   host.load = [&run](const std::filesystem::path& _runFolder) -> std::optional<GameApp::RunResume>
   {
     std::optional<GameApp::RunFile> file = GameApp::RunFile::ReadFrom(GameApp::RunFile::PathIn(_runFolder));

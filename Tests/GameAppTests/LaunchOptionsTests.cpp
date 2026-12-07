@@ -79,6 +79,17 @@ public:
     Assert::IsTrue(Held(ParseLaunchOptions(base, {}).options).base);
   }
 
+  TEST_METHOD(TheFirstWeekKeepsAFolderOfItsOwn)
+  {
+    // ADR-035: --base's run lives apart from the Ruler's Desk's unless --run names a folder.
+    const std::filesystem::path localAppData = LOCAL_APP_DATA;
+    const std::vector<std::wstring> base = {L"--base"};
+    Assert::IsTrue(Held(ParseLaunchOptions(base, localAppData).options).runFolder == GameApp::DefaultFirstWeekFolder(localAppData));
+    Assert::IsFalse(GameApp::DefaultFirstWeekFolder(localAppData) == GameApp::DefaultRunFolder(localAppData));
+    const std::vector<std::wstring> named = {L"--base", L"--run", L"review"};
+    Assert::IsTrue(Held(ParseLaunchOptions(named, localAppData).options).runFolder == std::filesystem::path(L"review"));
+  }
+
   TEST_METHOD(WhatCannotBeReadIsRefused)
   {
     const std::vector<std::vector<std::wstring>> refused = {

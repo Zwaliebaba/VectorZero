@@ -32,11 +32,14 @@ inline constexpr std::int64_t RUN_START_HOUR = 7;
 /// The first letter in capitals: "the Pale" at the start of a line.
 [[nodiscard]] std::wstring Capitalized(std::wstring _text);
 
-/// A moment to the minute: "12:05" on the same day as _now, "Wed 02:33" on any other.
+/// A moment to the minute: "12:05" on the same day as _now, "Wed 02:33" on any other. The run starts
+/// _startSinceMonday after the Monday 00:00 of its first day: 07:00 unless it says otherwise.
 [[nodiscard]] std::wstring ClockText(CommonLogic::SimTime _time, CommonLogic::SimTime _now);
+[[nodiscard]] std::wstring ClockText(CommonLogic::SimTime _time, CommonLogic::SimTime _now, CommonLogic::SimDuration _startSinceMonday);
 
 /// A moment with its day, always: "Tue 12:05".
 [[nodiscard]] std::wstring DayClockText(CommonLogic::SimTime _time);
+[[nodiscard]] std::wstring DayClockText(CommonLogic::SimTime _time, CommonLogic::SimDuration _startSinceMonday);
 
 /// A duration as the game writes one: "14 h 28 min".
 [[nodiscard]] std::wstring DurationText(CommonLogic::SimDuration _duration);

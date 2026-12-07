@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "Catalogue.h"
+#include "FirstWeek.h"
 #include "HostedRun.h"
 #include "Ids.h"
 #include "Order.h"
@@ -8,6 +9,7 @@
 #include "RulersDesk.h"
 #include "SeatBrief.h"
 #include "SimTime.h"
+#include "StarSystem.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -98,6 +100,90 @@ public:
                      desk.farpointSensor.index == 3);
       Assert::IsTrue(desk.seat.index == 0);
     }
+  }
+
+  TEST_METHOD(TheFirstWeekHandsOutItsIdsInAFixedOrder)
+  {
+    // ADR-035: a restored first week is named by a fresh one, as the desk is.
+    const GameLogic::FirstWeek first = GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM);
+    for (const std::int32_t scale : {100, 500, 0})
+    {
+      const GameLogic::FirstWeek week = GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, scale);
+      Assert::IsTrue(week.seat == first.seat && week.commandSensor == first.commandSensor && week.cradle == first.cradle);
+      Assert::IsTrue(week.start.region == first.start.region && week.start.materials == first.start.materials &&
+                     week.start.propellant == first.start.propellant && week.start.settlement == first.start.settlement &&
+                     week.start.outpost == first.start.outpost);
+    }
+  }
+
+  TEST_METHOD(AFirstWeekRunIsHostedWithItsOutpostAndItsBrief)
+  {
+    HostedRun run(HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(run.Hosting() == HostedRun::Scenario::FirstWeek);
+    const GameLogic::FirstWeek week = GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM);
+    const CommonLogic::SeatBrief& brief = run.Brief();
+    Assert::IsTrue(brief.system == CommonLogic::SystemKind::Valen);
+    Assert::AreEqual(std::size_t{1}, brief.regions.size());
+    Assert::IsTrue(brief.regions.front().region == week.start.region && brief.regions.front().governor == week.cradle);
+    Assert::AreEqual(std::size_t{2}, brief.regions.front().pools.size());
+    Assert::IsTrue(brief.forces.empty() && !brief.aboard.has_value());
+    // The seat is on Cradle, and hears of its outpost a moment after the start (ADR-034).
+    Assert::IsTrue(run.SeatNow().body == week.cradle && !run.SeatNow().flight.has_value());
+    run.CatchUp(SimTime::Start() + SimDuration::Seconds(1));
+    Assert::AreEqual(std::size_t{1}, run.View().Outposts().size());
+    Assert::IsTrue(run.View().Outposts().front().report.body == week.cradle);
+
+    // The Ruler's Desk names its own system, and a new first week replaces it.
+    HostedRun desk;
+    Assert::IsTrue(desk.Hosting() == HostedRun::Scenario::RulersDesk && desk.Brief().system == CommonLogic::SystemKind::Arden);
+    Assert::IsTrue(desk.BeginFirstWeek(500));
+    Assert::IsTrue(desk.Hosting() == HostedRun::Scenario::FirstWeek && desk.DelayScaleHundredths() == 500);
+    Assert::IsFalse(desk.BeginFirstWeek(-1));
+    Assert::IsTrue(desk.Begin(100, 7, HostedRun::Raids::OneRaid));
+    Assert::IsTrue(desk.Hosting() == HostedRun::Scenario::RulersDesk);
+  }
+
+  TEST_METHOD(TheSeatBuildsAtCradleThroughTheRun)
+  {
+    HostedRun run(HostedRun::Scenario::FirstWeek);
+    const GameLogic::FirstWeek week = GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM);
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::Build;
+    request.recipient = week.start.region;
+    request.outpost = week.start.outpost;
+    request.module = CommonLogic::ModuleKind::Defenses;
+    Assert::IsTrue(run.Submit(request).has_value());
+    // The seat is at Cradle, so the order lands at once and the next report holds the build.
+    run.CatchUp(SimTime::Start() + SimDuration::Minutes(1));
+    const CommonLogic::OutpostReport& report = run.View().Outposts().front().report;
+    Assert::AreEqual(std::size_t{1}, report.queue.size());
+    Assert::IsTrue(report.queue.front().kind == CommonLogic::ModuleKind::Defenses && report.queue.front().level == 1);
+  }
+
+  TEST_METHOD(ASaveIsRestoredOnlyIntoARunOfItsOwnScenario)
+  {
+    HostedRun week(HostedRun::Scenario::FirstWeek);
+    week.CatchUp(SimTime::Start() + SimDuration::Hours(3));
+    const std::vector<std::byte> weekBytes = week.SaveBytes();
+    HostedRun desk;
+    const std::vector<std::byte> deskBytes = desk.SaveBytes();
+    Assert::IsTrue(GameLogic::SavedSystem(weekBytes) == CommonLogic::SystemKind::Valen);
+    Assert::IsTrue(GameLogic::SavedSystem(deskBytes) == CommonLogic::SystemKind::Arden);
+    Assert::IsFalse(GameLogic::SavedSystem({}).has_value());
+
+    // ADR-035: a save of one scenario never becomes a run of the other, and the run goes on.
+    Assert::IsFalse(desk.Restore(weekBytes, week.DelayScaleHundredths()));
+    Assert::IsTrue(desk.Hosting() == HostedRun::Scenario::RulersDesk);
+    HostedRun other(HostedRun::Scenario::FirstWeek);
+    Assert::IsFalse(other.Restore(deskBytes, desk.DelayScaleHundredths()));
+    Assert::IsTrue(other.Hosting() == HostedRun::Scenario::FirstWeek && other.Now() == SimTime::Start());
+
+    // Its own is restored to the same state.
+    Assert::IsTrue(other.Restore(weekBytes, week.DelayScaleHundredths()));
+    Assert::IsTrue(other.Now() == week.Now());
+    Assert::IsTrue(other.SaveBytes() == weekBytes);
+    Assert::IsTrue(other.Brief().system == CommonLogic::SystemKind::Valen);
+    Assert::AreEqual(std::size_t{1}, other.View().Outposts().size());
   }
 
   TEST_METHOD(ItCatchesUpAndNeverGoesBack)

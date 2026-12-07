@@ -1,5 +1,6 @@
 #pragma once
 
+#include "FirstWeek.h"
 #include "Ids.h"
 #include "Ledger.h"
 #include "OperationPlan.h"
@@ -39,14 +40,23 @@ inline constexpr std::string_view BELIEFS_FILE_NAME = "Beliefs.log";
 /// The file the reveal of the truth writes to in the run folder, beside Events.log (MvpPlan 3.8).
 inline constexpr std::string_view TRUTH_FILE_NAME = "Truth.log";
 
-/// The run the one-process server holds for the client (ADR-016): the Ruler's Desk of section 12,
-/// with its convoys and its raids, caught up to the client's clock. What the client may read of it
+/// The run the one-process server holds for the client (ADR-016, ADR-035): the Ruler's Desk of
+/// section 12, with its convoys and its raids, or the overhaul's first week (SA.4), caught up to the
+/// client's clock. What the client may read of it
 /// is the seat's view, the seat's brief and where the seat is; what the client may do is draft and
 /// send orders as the seat, start a new run, and ask for the truth to be written to a file.
 class HostedRun
 {
 public:
-  /// What kind of raids a run has.
+  /// Which world a run is built from (ADR-035). A run holds one, and its save says which by its star
+  /// system: Arden's is the Ruler's Desk, Valen's the first week.
+  enum class Scenario : std::uint8_t
+  {
+    RulersDesk, // section 12, the test scenario (D86), and the default launch's
+    FirstWeek   // the overhaul's first playable (D115, SA.4), --base's
+  };
+
+  /// What kind of raids a run of the Ruler's Desk has.
   enum class Raids : std::uint8_t
   {
     Fortnight, // a fortnight drawn by the raid generator (section 14)
@@ -54,30 +64,40 @@ public:
     Drill      // that raid alone and no convoys: the drill's run (ADR-023), so the raid leads its Briefing
   };
 
-  /// The first run: a generated fortnight from HOSTED_RUN_SEED, at the playtest's delay scale.
-  HostedRun();
+  /// The first run at the playtest's delay scale: of the Ruler's Desk, a generated fortnight from
+  /// HOSTED_RUN_SEED; of the first week, MakeFirstWeek from HOSTED_RUN_SEED and HOSTED_RUN_STREAM.
+  explicit HostedRun(Scenario _scenario = Scenario::RulersDesk);
 
-  /// Replaces the run with a new one at sim time 0: at _delayScaleHundredths, with _raids drawn from
-  /// _raidSeed. False, and the run unchanged, when the run cannot be built.
+  [[nodiscard]] Scenario Hosting() const noexcept
+  {
+    return m_desk ? Scenario::RulersDesk : Scenario::FirstWeek;
+  }
+
+  /// Replaces the run with a new one of the Ruler's Desk at sim time 0: at _delayScaleHundredths,
+  /// with _raids drawn from _raidSeed. False, and the run unchanged, when the run cannot be built.
   bool Begin(std::int32_t _delayScaleHundredths, std::uint64_t _raidSeed, Raids _raids);
+
+  /// Replaces the run with a new first week at sim time 0, at _delayScaleHundredths. False, and the
+  /// run unchanged, when the run cannot be built.
+  bool BeginFirstWeek(std::int32_t _delayScaleHundredths);
 
   /// Fires every event due up to _now. A time before the run's own changes nothing.
   void CatchUp(CommonLogic::SimTime _now);
 
   [[nodiscard]] CommonLogic::SimTime Now() const noexcept
   {
-    return m_desk->universe.Now();
+    return Held().Now();
   }
   [[nodiscard]] std::int32_t DelayScaleHundredths() const noexcept
   {
-    return m_desk->universe.DelayScaleHundredths();
+    return Held().DelayScaleHundredths();
   }
 
   // ── What the seat may read ──────────────────────────────────────────────────────────────────────
 
   [[nodiscard]] const CommonLogic::PlaceView& View() const
   {
-    return m_desk->universe.View(m_desk->seat);
+    return Held().View(Seat());
   }
   [[nodiscard]] const CommonLogic::SeatBrief& Brief() const noexcept
   {
@@ -98,7 +118,9 @@ public:
   [[nodiscard]] std::vector<std::byte> SaveBytes() const;
 
   /// Replaces the run with the universe _bytes hold, as LoadUniverse reads them. False, and the run
-  /// unchanged, when they are refused. The save carries the raiders' base (ADR-006, universe format 7).
+  /// unchanged, when they are refused, and when they hold a run of the other scenario: a save of one
+  /// never becomes a run of the other (ADR-035). The save carries the raiders' base (ADR-006,
+  /// universe format 7).
   bool Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleHundredths);
 
   // ── The logs (S4.9b, ADR-019) ──────────────────────────────────────────────────────────────────
@@ -121,6 +143,19 @@ public:
   bool RevealTruth(const std::filesystem::path& _runFolder) const;
 
 private:
+  [[nodiscard]] Universe& Held() noexcept
+  {
+    return m_desk ? m_desk->universe : m_week->universe;
+  }
+  [[nodiscard]] const Universe& Held() const noexcept
+  {
+    return m_desk ? m_desk->universe : m_week->universe;
+  }
+  [[nodiscard]] CommonLogic::SeatId Seat() const noexcept
+  {
+    return m_desk ? m_desk->seat : m_week->seat;
+  }
+
   /// A recorder for the run in hand, given to its universe.
   void Attach();
 
@@ -129,7 +164,9 @@ private:
   [[nodiscard]] std::optional<CommonLogic::ChoiceRecord> InPersonChoice(const CommonLogic::OrderRequest& _request,
                                                                         const std::optional<CommonLogic::OrderMoments>& _drafted) const;
 
+  // The run in hand: exactly one of the two is held.
   std::unique_ptr<RulersDesk> m_desk;
+  std::unique_ptr<FirstWeek> m_week;
   CommonLogic::SeatBrief m_brief;
   std::unique_ptr<RunRecorder> m_recorder;
   bool m_logsContinued = false; // the first WriteLogs since the recorder began has been made
@@ -146,11 +183,22 @@ private:
 /// and a file where the two differ is refused. Nothing when either check fails.
 [[nodiscard]] std::optional<Universe> LoadUniverse(std::vector<std::byte> _bytes, std::int32_t _delayScaleHundredths);
 
+/// The star system of the run _bytes hold, as Universe::Load reads them: Arden for the Ruler's
+/// Desk, Valen for the first week (ADR-035). Nothing when they cannot be read.
+[[nodiscard]] std::optional<CommonLogic::SystemKind> SavedSystem(std::vector<std::byte> _bytes);
+
+/// Where _seat in _universe is now, as it knows itself (D5): aboard a ship, docked or on its flight.
+[[nodiscard]] CommonLogic::SeatLocation SeatLocationOf(const Universe& _universe, CommonLogic::SeatId _seat);
+
 /// Where the seat of _desk is now, as it knows itself (D5): aboard the court ship, docked or on its
 /// flight.
 [[nodiscard]] CommonLogic::SeatLocation SeatLocationOf(const RulersDesk& _desk);
 
 /// What the seat of _desk knows of its own empire from the start of the run (ADR-016).
 [[nodiscard]] CommonLogic::SeatBrief BriefOf(const RulersDesk& _desk);
+
+/// What the seat of _week knows of its own empire from the start of the run (ADR-016, ADR-035): its
+/// one region, Cradle, with the home settlement and its two stores. It commands no force.
+[[nodiscard]] CommonLogic::SeatBrief BriefOf(const FirstWeek& _week);
 
 } // namespace GameLogic

@@ -55,13 +55,14 @@ constexpr std::int32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
 }
 
 /// "Starts now, done 18:41" or "After the queue, done Tue 02:10".
-[[nodiscard]] std::wstring WhenText(const SiteOffer& _offer, CommonLogic::SimTime _now)
+[[nodiscard]] std::wstring WhenText(const SiteOffer& _offer, CommonLogic::SimTime _now, CommonLogic::SimDuration _startSinceMonday)
 {
   if (!_offer.finishes.has_value())
   {
     return {};
   }
-  return std::format(L"{}, done {}", _offer.startsNow ? L"Starts now" : L"After the queue", ClockText(*_offer.finishes, _now));
+  return std::format(L"{}, done {}", _offer.startsNow ? L"Starts now" : L"After the queue",
+                     ClockText(*_offer.finishes, _now, _startSinceMonday));
 }
 
 } // namespace
@@ -190,8 +191,8 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     _ui.LabelLine({page.left, y, page.right, y + smallHeight}, Upper(ModuleLevelName(queued->kind, queued->level)) + L" · " + state,
                   smallBold, theme.mutedText);
     y += smallHeight * 1.3f;
-    const std::wstring done =
-      std::format(L"Done {}, in {}.", ClockText(queued->finishes, _base.now), DurationText(queued->finishes - _base.now));
+    const std::wstring done = std::format(L"Done {}, in {}.", ClockText(queued->finishes, _base.now, _base.startSinceMonday),
+                                          DurationText(queued->finishes - _base.now));
     y += _ui.Label({page.left, y, page.right, page.bottom}, done, _ui.Body(), theme.text) + spacing * 0.5f;
     const std::wstring refund = std::format(L"Cancelling it gives back {} materials and {} propellant: {}.",
                                             UnitsText(queued->refund.materialsTenths), UnitsText(queued->refund.propellantTenths),
@@ -343,7 +344,8 @@ void SiteSheet::ShowFacts(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       spareLine(_offer.cost.materialsTenths, materials), 1, theme.mutedText);
   box(top[1], L"PROPELLANT", UnitsText(_offer.cost.propellantTenths), L"of " + UnitsText(propellant.amountTenths),
       spareLine(_offer.cost.propellantTenths, propellant), 2, theme.mutedText);
-  box(bottom[0], L"BUILD TIME", DurationText(_offer.duration), L"", WhenText(_offer, _base.now), 0, theme.mutedText);
+  box(bottom[0], L"BUILD TIME", DurationText(_offer.duration), L"", WhenText(_offer, _base.now, _base.startSinceMonday), 0,
+      theme.mutedText);
 
   // Staffing (D98): the staff after this level against what is housed, as cells while they are few.
   const bool needsStaff = _offer.staffAfter > _base.staffNeeded;
@@ -439,7 +441,7 @@ void SiteSheet::ShowFactRows(NeuronClient::Ui& _ui, const Rect& _area, const Bas
   };
   row(L"MATERIALS", spare(_offer.cost.materialsTenths, _base.pool.materials));
   row(L"PROPELLANT", spare(_offer.cost.propellantTenths, _base.pool.propellant));
-  const std::wstring when = WhenText(_offer, _base.now);
+  const std::wstring when = WhenText(_offer, _base.now, _base.startSinceMonday);
   row(L"BUILD TIME", when.empty() ? DurationText(_offer.duration) : DurationText(_offer.duration) + L" · " + when);
   std::wstring staff = std::format(L"{} of {}", _offer.staffAfter, _offer.staffHoused);
   staff += _offer.staffAfter > _base.staffNeeded ? L" after this" : L" · needs no more";
