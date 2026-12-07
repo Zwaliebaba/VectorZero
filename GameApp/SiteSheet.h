@@ -15,8 +15,10 @@ namespace GameApp
 struct SiteSheetResult
 {
   bool close = false;
-  std::optional<ModuleKind> enqueue; // "Add to build queue" was pressed for this module
-  std::optional<ModuleKind> cancel;  // "Cancel build" was pressed for the build of this module (D126)
+  std::optional<ModuleKind> enqueue;              // "Add to build queue" was pressed for this module
+  std::optional<ModuleKind> cancel;               // "Cancel build" was pressed for the build of this module (D126)
+  std::optional<CommonLogic::ShipKind> orderShip; // "Order" was pressed for a ship of this kind (SA.3)
+  std::optional<std::uint32_t> cancelShip;        // "Cancel" was pressed for the ship at this place in the queue
 };
 
 /// The sheet a tapped build site opens (SA.5, D85): on a free site, a choice of module; on a built
@@ -39,15 +41,21 @@ public:
     return m_site;
   }
 
+  /// _ships are the Shipyard's offers (SA.3): on a built Shipyard the sheet has two tabs, its ships
+  /// and its next level.
   SiteSheetResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base,
-                       std::span<const SiteOffer> _offers);
+                       std::span<const SiteOffer> _offers, std::span<const ShipOffer> _ships = {});
 
 private:
+  void ShowShips(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, std::span<const ShipOffer> _ships,
+                 SiteSheetResult& _result);
+
   void ShowFacts(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer);
   void ShowFactRows(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer);
 
   std::optional<std::uint32_t> m_site;
   std::size_t m_choice = 0; // the offer shown, by index
+  std::size_t m_tab = 0;    // on a built Shipyard: 0 its ships, 1 its next level
 };
 
 } // namespace GameApp

@@ -48,3 +48,23 @@ The server works out the finishes and refunds, so the client computes no schedul
 - A change to a store that comes from outside the outpost, such as a trader's delivery, is reported through `Predict` like any other.
 - Message kind 11 is also SA.3's SurveyReport on its branch. Whichever of the two merges second takes 12 (MessageKind is positional). No save is affected, as no format-12 save has left the repository.
 - **What it forecloses:** a second copy of the build rules in the client; and orders given at an outpost from the seat without the light delay.
+
+## Extended: the ship orders
+
+Written with ship orders' first slice (SA.3, ADR-032), on 7 December 2026. SA.3 built the Shipyard and the ships in `GameLogic`, ordered and sent at the outpost itself. The seat reaches them the way it reaches the builds.
+
+**The Shipyard's rules are CommonLogic's.** `OutpostState` carries the Shipyard queue's length and the berths in use, and `Berths()` gives what Command and the Dock allow (D97). `ShipRefusalFor` gives ShipRefusal's reasons in their order, from NotBuiltHere to NoFreeBerth. `Universe::ShipRefusalAt` asks it of the outpost's state and then asks the stores (GoodsShort), so both halves answer from one rule. A test asks both halves, for every kind of ship, at a Shipyard and without one, with the queue full, and before and after Guard ship is researched.
+
+**The report carries the Shipyard and the ships.**
+- `ships`: the Shipyard's queue, the ship under way first, each with when it is done if nothing more is ordered and what canceling it gives back (D126). The server works these out.
+- `fleet`: the ships whose berths the outpost holds, each with the universe's index for it, its kind, and whether it is docked, flying (from where, to where, landing when) or founding (until when).
+- The `Universe` re-sends the report when a ship is ordered, canceled, built, sent, lands, or begins or ends a founding. A trader's ship is no base's, and changes its stores only.
+
+**Ordering, canceling and sending are orders.** `OrderKind::BuildShip` (12), `CancelShip` (13) and `SendShip` (14) go to the governor of the outpost's region.
+- BuildShip carries the outpost and the kind of ship; CancelShip, the outpost and the ship's place in the queue; SendShip, the ship, the destination (the order's `site`, as SendFreighter's) and the errand.
+- The governor carries them out through `OrderShip`, `CancelShip` and `SendShip`. A ship or an outpost of another region is refused as NoSuchShip or NoSuchOutpost.
+- `OrderResult`, and the seat's order record, carry a BuildShip's ShipRefusal and a SendShip's SendRefusal. A cancel with nothing at that place lapses.
+
+**The save format is extended in place again** (ADR-006, "the ship orders"). Format 13 is stage B's (D142). A format-12 save from before is refused and set aside, never written over.
+
+**The base view orders ships.** A built Shipyard's site sheet has two tabs, its ships and its next level. The ships tab lists the queue, each with Cancel, and the survey ship, the settler and the guard ship, each with its cost, time and when it would be done, and Order, or why not in SA.2's words. A ship order refused when it landed is news. Sending ships, from a ships strip and a send sheet that SA.8's map opens with a destination filled in (D166), is the next slice's.

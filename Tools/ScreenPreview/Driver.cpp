@@ -455,9 +455,10 @@ CommonLogic::SimTime Minutes(std::int64_t _minutes)
 
 void Usage()
 {
-  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault> "
-                       "<phone|tablet|desktop> [action...]\n"
-                       "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  hint  frame  dump:path.json\n");
+  std::fprintf(
+    stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard> "
+            "<phone|tablet|desktop> [action...]\n"
+            "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  hint  frame  dump:path.json\n");
 }
 
 } // namespace
@@ -527,6 +528,41 @@ int Run(int _argc, char** _argv)
     now = scenario == "base-run"         ? Minutes(1)
           : scenario == "base-run-scout" ? GameLogic::FirstWeekTime(3, 10, 10)
                                          : GameLogic::FirstWeekTime(5, 10, 40);
+    run.CatchUp(now);
+  }
+  else if (scenario == "base-run-shipyard")
+  {
+    // The first week with Shipyard 1 built on site 3 through the seat's own order, then a survey
+    // ship ordered from it (SA.3, ADR-034): the Shipyard's sheet has a ship under way.
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+    now = Minutes(1);
+    run.CatchUp(now);
+    const CommonLogic::OutpostReport& report = run.View().Outposts().front().report;
+    CommonLogic::OrderRequest build;
+    build.kind = CommonLogic::OrderKind::Build;
+    build.recipient = report.region;
+    build.outpost = report.outpost;
+    build.module = CommonLogic::ModuleKind::Shipyard;
+    build.outpostSite = 3;
+    if (!run.Submit(build).has_value())
+    {
+      return 1;
+    }
+    now = now + CommonLogic::BuildDuration(CommonLogic::ModuleKind::Shipyard, 1) + CommonLogic::SimDuration::Minutes(1);
+    run.CatchUp(now);
+    CommonLogic::OrderRequest ship;
+    ship.kind = CommonLogic::OrderKind::BuildShip;
+    ship.recipient = report.region;
+    ship.outpost = report.outpost;
+    ship.shipKind = CommonLogic::ShipKind::Survey;
+    if (!run.Submit(ship).has_value())
+    {
+      return 1;
+    }
+    now = now + CommonLogic::SimDuration::Minutes(1);
     run.CatchUp(now);
   }
   else if (scenario != "base-start" && scenario != "base-week1")
