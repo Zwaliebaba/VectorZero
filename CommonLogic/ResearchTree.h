@@ -3,6 +3,7 @@
 #include "Module.h"
 #include "SimTime.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string_view>
@@ -52,6 +53,9 @@ enum class ResearchItem : std::uint8_t
 };
 
 inline constexpr std::uint8_t RESEARCH_ITEM_COUNT = 13;
+
+/// Which items an empire has researched, one flag for each in the order of ResearchItem.
+using ResearchedItems = std::array<bool, RESEARCH_ITEM_COUNT>;
 
 /// Why an item may not be queued. Where several apply, the first in this order is given.
 enum class ResearchRefusal : std::uint8_t

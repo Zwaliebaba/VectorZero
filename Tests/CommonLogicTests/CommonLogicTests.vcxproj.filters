@@ -47,6 +47,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="OutpostStateTests.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="ArdenTests.cpp">
       <Filter>Space</Filter>
     </ClCompile>

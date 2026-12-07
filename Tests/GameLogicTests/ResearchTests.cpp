@@ -204,7 +204,7 @@ struct TimedAction
 
 const std::vector<TimedAction>& FirstDaysOfResearch()
 {
-  static const std::vector<TimedAction> actions = {
+  static const std::vector<TimedAction> ACTIONS = {
     {SimDuration::Minutes(0), [](Game& _game) { return _game.Build(ModuleKind::Lab).has_value(); }},
     {SimDuration::Minutes(10), [](Game& _game) { return _game.Research(ResearchItem::SettlerShip).has_value(); }},
     {SimDuration::Minutes(10), [](Game& _game) { return _game.Research(ResearchItem::DeepArray).has_value(); }},
@@ -214,7 +214,7 @@ const std::vector<TimedAction>& FirstDaysOfResearch()
     {SimDuration::Hours(14), [](Game& _game) { return _game.Research(ResearchItem::Freighter).has_value(); }},
     {SimDuration::Days(1) + SimDuration::Hours(2), [](Game& _game) { return _game.Research(ResearchItem::GuardShip).has_value(); }},
   };
-  return actions;
+  return ACTIONS;
 }
 
 /// Plays the first days of research to _until, saving and loading the universe at each of _reloads
@@ -278,8 +278,10 @@ public:
     // An empire with no home has no Lab; and a Lab is refused away from home.
     Assert::IsTrue(Refused(game.universe.OrderResearch(CommonLogic::EmpireId{1}, ResearchItem::SettlerShip), ResearchRefusal::NoLab));
     GameLogic::Universe& universe = game.universe;
+    const std::optional<CommonLogic::BodyId> brask = universe.System().FindBody("Brask");
+    Assert::IsTrue(brask.has_value());
     const std::optional<GameLogic::SettlementId> veil =
-      universe.AddSettlement(EMPIRE, *universe.System().FindBody("Brask"), game.start.region, CommonLogic::SettlementKind::Outpost, {});
+      universe.AddSettlement(EMPIRE, brask.value_or(CommonLogic::BodyId{}), game.start.region, CommonLogic::SettlementKind::Outpost, {});
     Assert::IsTrue(veil.has_value());
     const std::optional<std::uint32_t> away =
       universe.AddOutpost({veil.value_or(GameLogic::SettlementId{}), 2, 4, GameLogic::ModuleLevels{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}});
@@ -396,8 +398,8 @@ public:
     Assert::IsTrue(game.Research(ResearchItem::GuardShip).has_value());
     Assert::IsTrue(Refused(game.Research(ResearchItem::DeepArray), ResearchRefusal::QueueFull));
     Assert::IsTrue(Refused(game.Research(ResearchItem::SettlerShip), ResearchRefusal::AlreadyQueued));
-    Assert::AreEqual(materials - 2 * 30, game.Materials());
-    Assert::AreEqual(propellant - 2 * 20, game.Propellant());
+    Assert::AreEqual(materials - std::int64_t{2} * 30, game.Materials());
+    Assert::AreEqual(propellant - std::int64_t{2} * 20, game.Propellant());
 
     Assert::AreEqual(std::size_t{2}, game.Queue().size());
     Assert::IsTrue(game.Queue()[0].done == SimTime::Start() + SimDuration::Hours(12));
@@ -572,7 +574,7 @@ public:
     game.At(SimDuration::Hours(13));
 
     const NeuronCore::SaveArchive written = game.universe.Save();
-    const std::vector<std::byte> bytes = written.Bytes();
+    const auto& bytes = written.Bytes();
     Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{12});
     const GameLogic::Universe loaded = SaveAndLoad(game.universe);
     Assert::IsTrue(loaded.Save().Bytes() == bytes);
@@ -620,7 +622,9 @@ public:
   {
     Game game;
     static_cast<void>(game.universe.AdvanceTo(SimTime::Start() + SimDuration::Hours(19)));
-    game.start = GameLogic::AddStartingOutpost(game.universe, EMPIRE, Halla(game.universe)).value();
+    const std::optional<GameLogic::StartingOutpost> start = GameLogic::AddStartingOutpost(game.universe, EMPIRE, Halla(game.universe));
+    Assert::IsTrue(start.has_value());
+    game.start = start.value_or(GameLogic::StartingOutpost{});
 
     const auto nextResearch = [&]() -> std::optional<ResearchItem>
     {
@@ -654,7 +658,7 @@ public:
     {
       if (game.Outpost().QueuedLevel(ModuleKind::Lab) < wantedLab())
       {
-        static_cast<void>(game.Build(ModuleKind::Lab));
+        Assert::IsTrue(game.Build(ModuleKind::Lab).has_value());
       }
       while (const std::optional<ResearchItem> item = nextResearch())
       {

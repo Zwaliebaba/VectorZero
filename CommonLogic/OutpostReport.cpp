@@ -1,0 +1,136 @@
+#include "pch.h"
+
+#include "OutpostReport.h"
+
+#include "SaveArchive.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace CommonLogic
+{
+
+namespace
+{
+
+// The least a queued build and a store take on disk.
+constexpr std::size_t QUEUED_BUILD_REPORT_BYTES = 1 + 4 + 1 + 8 + 8 + 8;
+constexpr std::size_t STORE_REPORT_BYTES = 1 + 8 + 8 + 8 + 8 + 1;
+
+void SerializeOptionalTime(NeuronCore::SaveArchive& _archive, std::optional<SimTime>& _time)
+{
+  bool present = _time.has_value();
+  _archive.Value(present);
+  if (_archive.IsReading())
+  {
+    _time.reset();
+    if (present && _archive.IsGood())
+    {
+      _time.emplace();
+    }
+  }
+  if (_time.has_value())
+  {
+    _time->Serialize(_archive);
+  }
+}
+
+template <typename T> void SerializeItems(NeuronCore::SaveArchive& _archive, std::vector<T>& _items, std::size_t _minimumBytesEach)
+{
+  std::uint64_t count = _items.size();
+  _archive.Count(count, _minimumBytesEach);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood())
+    {
+      return;
+    }
+    _items.assign(static_cast<std::size_t>(count), T{});
+  }
+  for (T& item : _items)
+  {
+    item.Serialize(_archive);
+  }
+}
+
+void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
+{
+  for (std::int32_t& level : _state.levels)
+  {
+    _archive.Value(level);
+  }
+  for (std::int32_t& level : _state.queuedLevels)
+  {
+    _archive.Value(level);
+  }
+  for (std::int32_t& site : _state.sites)
+  {
+    _archive.Value(site);
+  }
+  _archive.Value(_state.queueLength);
+  _archive.Value(_state.fewerSites);
+  _archive.Value(_state.commandHighestLevel);
+  // The gates of research (SA.2, ADR-031): whether at home, and what the empire has researched.
+  _archive.Value(_state.atHome);
+  for (bool& researched : _state.researched)
+  {
+    _archive.Value(researched);
+  }
+}
+
+} // namespace
+
+void QueuedBuildReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(kind);
+  _archive.Value(level);
+  SerializeOptionalTime(_archive, done);
+  finishes.Serialize(_archive);
+  _archive.Value(refund.materialsTenths);
+  _archive.Value(refund.propellantTenths);
+  if (static_cast<std::uint8_t>(kind) >= MODULE_KIND_COUNT)
+  {
+    _archive.Fail();
+  }
+}
+
+void StoreReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(resource);
+  _archive.Value(amountTenths);
+  _archive.Value(limitTenths);
+  _archive.Value(reserveTenths);
+  _archive.Value(ratePerDayTenths);
+  _archive.Value(full);
+  if (resource != Resource::Materials && resource != Resource::Propellant)
+  {
+    _archive.Fail();
+  }
+}
+
+const StoreReport* OutpostReport::Store(Resource _resource) const noexcept
+{
+  for (const StoreReport& store : stores)
+  {
+    if (store.resource == _resource)
+    {
+      return &store;
+    }
+  }
+  return nullptr;
+}
+
+void OutpostReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(outpost);
+  _archive.Value(body.index);
+  _archive.Value(region.index);
+  asOf.Serialize(_archive);
+  SerializeState(_archive, state);
+  SerializeItems(_archive, queue, QUEUED_BUILD_REPORT_BYTES);
+  SerializeItems(_archive, stores, STORE_REPORT_BYTES);
+}
+
+} // namespace CommonLogic

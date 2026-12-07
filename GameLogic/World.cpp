@@ -773,6 +773,9 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
   order.hold = _request.hold;
   order.pool = _request.pool;
   order.toward = _request.toward;
+  order.outpost = _request.outpost;
+  order.module = _request.module;
+  order.outpostSite = _request.outpostSite;
   const PlaceId seatPlace = m_seats[_seat.index];
   m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));
   Send(order, PlacePositionAt(seatPlace, _now.InSeconds()), seatPlace, _request.recipient, _now, _delayScaleHundredths, _queue);
@@ -838,14 +841,14 @@ std::optional<CommonLogic::Order> World::CarryOut(PlaceId _place, std::uint64_t 
 }
 
 void World::ReportResult(PlaceId _place, const CommonLogic::Order& _order, bool _lapsed, SimTime _now, std::int32_t _delayScaleHundredths,
-                         EventQueue& _queue)
+                         EventQueue& _queue, std::optional<CommonLogic::BuildRefusal> _refusal)
 {
   if (_order.seat.index >= m_seats.size())
   {
     return;
   }
-  Send(CommonLogic::OrderResult{_order.id, _lapsed}, PlacePositionAt(_place, _now.InSeconds()), _place, m_seats[_order.seat.index], _now,
-       _delayScaleHundredths, _queue);
+  Send(CommonLogic::OrderResult{_order.id, _lapsed, _refusal}, PlacePositionAt(_place, _now.InSeconds()), _place,
+       m_seats[_order.seat.index], _now, _delayScaleHundredths, _queue);
 }
 
 bool World::IsCarryingOut(PlaceId _place, std::uint64_t _orderId) const noexcept

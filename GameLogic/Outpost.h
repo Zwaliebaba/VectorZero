@@ -2,6 +2,7 @@
 
 #include "EventQueue.h"
 #include "Module.h"
+#include "OutpostState.h"
 #include "Settlement.h"
 #include "SimTime.h"
 
@@ -19,15 +20,11 @@ class SaveArchive;
 namespace GameLogic
 {
 
-/// The levels of an outpost's modules, one for each kind, in the order of ModuleKind. Level 0 is a
-/// module not built.
-using ModuleLevels = std::array<std::int32_t, CommonLogic::MODULE_KIND_COUNT>;
-
-/// The site each module stands on, or is queued for, one for each kind in the order of ModuleKind
-/// (D85). A site is an index, from 0, among the outpost's sites; NO_SITE for a module neither built
-/// nor queued.
-using ModuleSites = std::array<std::int32_t, CommonLogic::MODULE_KIND_COUNT>;
-inline constexpr std::int32_t NO_SITE = -1;
+/// The levels and sites of an outpost's modules, and the rules that read them, are CommonLogic's
+/// (OutpostState.h), so that the client asks the same rules (ADR-034).
+using CommonLogic::ModuleLevels;
+using CommonLogic::ModuleSites;
+using CommonLogic::NO_SITE;
 
 /// A build in an outpost's queue: the next level of one of its modules.
 struct QueuedBuild
@@ -119,15 +116,14 @@ public:
   /// The highest level _kind may reach here: its kind's highest, or for Command the body's.
   [[nodiscard]] std::int32_t HighestLevelOf(CommonLogic::ModuleKind _kind) const noexcept;
 
-  /// Why the next level of _kind may not be queued now, on _site, leaving its cost aside; nothing
-  /// when it may. A new module needs the free site the player tapped; an upgrade stays on its own
-  /// site, and needs none given.
-  [[nodiscard]] std::optional<CommonLogic::BuildRefusal> RefusalFor(CommonLogic::ModuleKind _kind,
-                                                                    std::optional<std::int32_t> _site) const noexcept;
+  /// The outpost as the rules of its builds read it (CommonLogic::OutpostState), but for what is
+  /// not its own: whether it stands at home and what its empire has researched, which the Universe
+  /// adds before it asks CommonLogic::RefusalFor and sends the report (ADR-031, ADR-034).
+  [[nodiscard]] CommonLogic::OutpostState State() const noexcept;
 
-  /// Queues the next level of _kind, which RefusalFor must allow, a new module on _site: after every
-  /// build that waits, or, when _urgent, ahead of them, though never ahead of a build already under
-  /// way. The level.
+  /// Queues the next level of _kind, which Universe::BuildRefusalAt must allow, a new module on
+  /// _site: after every build that waits, or, when _urgent, ahead of them, though never ahead of a
+  /// build already under way. The level.
   std::int32_t Enqueue(CommonLogic::ModuleKind _kind, std::optional<std::int32_t> _site, bool _urgent);
 
   /// Starts the builds that wait, in the queue's order, while a crew is free, and schedules each

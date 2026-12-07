@@ -123,6 +123,18 @@ void OrderResult::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(order);
   _archive.Value(lapsed);
+  bool refused = refusal.has_value();
+  _archive.Value(refused);
+  auto reason = refusal.value_or(BuildRefusal::NoSuchOutpost);
+  _archive.Value(reason);
+  if (_archive.IsReading())
+  {
+    refusal = refused ? std::optional<BuildRefusal>{reason} : std::nullopt;
+  }
+  if (static_cast<std::uint8_t>(reason) > static_cast<std::uint8_t>(BuildRefusal::GoodsShort))
+  {
+    _archive.Fail();
+  }
 }
 
 void SettlementReport::Serialize(NeuronCore::SaveArchive& _archive)

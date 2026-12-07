@@ -282,6 +282,12 @@ public:
   /// back, or why nothing was canceled.
   std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
 
+  /// What _outpost tells its empire's seats of itself now (ADR-034): its state as the rules read it,
+  /// its queue with when each build finishes if nothing more is added and what canceling it would
+  /// give back, and its region's stores. It is sent whenever the outpost or one of those stores
+  /// changes; the seat's base view is drawn from the last one that reached it.
+  [[nodiscard]] CommonLogic::OutpostReport OutpostReportOf(std::uint32_t _outpost) const;
+
   // ── Research (D88, D89, D106, D108, D109; SA.2, ADR-031) ────────────────────────────────────────
 
   /// _empire's home outpost: the first outpost at one of its settlements of the Home kind. Its Lab
@@ -445,6 +451,15 @@ private:
   /// The build of _kind at _outpost is done: its module stands a level higher, what that level gives
   /// takes effect, and a crew it frees starts the next build that waits.
   void FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
+  /// Sends the empire's seats the report of every outpost of _region (ADR-034).
+  void ReportOutposts(CommonLogic::PlaceId _region);
+  /// Sends _empire's seats the report of every outpost of every region it holds one in: what its
+  /// empire has researched is part of each (ADR-031).
+  void ReportOutposts(CommonLogic::EmpireId _empire);
+
+  /// _outpost as the rules of its builds read it (CommonLogic::RefusalFor): its own state, with
+  /// whether it stands at home and what its empire has researched (SA.2, ADR-031, ADR-034).
+  [[nodiscard]] CommonLogic::OutpostState StateOf(const Outpost& _outpost) const;
 
   /// _empire's Lab finishes _item: it is researched, and the Lab starts the next that waits.
   void FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item);

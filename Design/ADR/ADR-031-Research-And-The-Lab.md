@@ -48,7 +48,8 @@ The figures are `Overhaul.md` 3.1's, which are provisional and tuned on G0; the 
 ### What an item unlocks
 
 - **An item unlocks what it names, and nothing else** (D88). `Universe::IsUnlocked(empire, item)` is the one question everything asks: the settler and the guard ship (SA.3), and the freighter, the drives, running dark, the picket buoy, the survey drone, the convoy escort, the relief standing order and the charter (stage B). Those effects are not built here; each is built by whoever builds its thing, and asks.
-- **Three items gate module levels,** and `Universe` enforces them in its build refusals with the new reason `BuildRefusal::NotResearched`: Dug-in defences gates Defences 2 and up, Deep array gates Array 3 and 4, and Freighter gates Shipyard 3 (3.1). Defences 1 needs no research and any base may build it (D133); the levels are `Tuning.h`'s `DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES`, `ARRAY_LEVEL_NEEDING_DEEP_ARRAY` and `SHIPYARD_LEVEL_NEEDING_FREIGHTER`. D131, Defences taking no build site, is SA.1's and is not built here. These were notes in SA.1 (ADR-029). The research gate is checked after Command's own gate and before the queue, the sites and the staff, so a player is told first what stands in the way of the module itself. `IsModuleLevelUnlocked` gives the gate alone.
+- **Three items gate module levels,** and the build refusals enforce them with the new reason `BuildRefusal::NotResearched`: Dug-in defences gates Defences 2 and up, Deep array gates Array 3 and 4, and Freighter gates Shipyard 3 (3.1). Defences 1 needs no research and any base may build it (D133); the levels are `Tuning.h`'s `DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES`, `ARRAY_LEVEL_NEEDING_DEEP_ARRAY` and `SHIPYARD_LEVEL_NEEDING_FREIGHTER`. D131, Defences taking no build site, is SA.1's and is not built here. These were notes in SA.1 (ADR-029). The research gate is checked after Command's own gate and before the queue, the sites and the staff, so a player is told first what stands in the way of the module itself. `IsModuleLevelUnlocked` gives the gate alone.
+- **The gates live in the shared rules** (ADR-034). `CommonLogic::RefusalFor` checks `NotResearched` and `NotAtHome` from what `CommonLogic::OutpostState` carries: `atHome`, whether the outpost stands at a settlement of the Home kind, and `researched`, a flag for each item its empire has researched. `GameLogic::Outpost::State` gives the outpost's own part; `Universe::StateOf` adds the two from the settlement and the empire's `Research`, and both `Universe::BuildRefusalAt` and the outpost report use it. The client therefore judges both gates from its report exactly as the server does, and no research report is needed for it. When an item is researched, the `Universe` sends the report of every outpost of the empire again, so a newly opened level reaches the seats.
 - **A gate is checked on an order, not on a load.** An outpost added with a gated level, by a scenario or a test, is not refused; only ordering the level is.
 
 ### Research ends
@@ -57,7 +58,7 @@ Once every item is researched, every order is refused with `ResearchRefusal::Tre
 
 ### Universe format 12, extended
 
-As SA.1's format 12 is not yet released, SA.2 extends it rather than counting on; when the stage's tasks are merged, the counter moves on as `MvpPlan.md` 2.1's merges are sequenced (ADR-006, "Universe format 12, extended by SA.2: research"). The research is written after the outposts: a count, then for each empire its index, a byte for each of the thirteen items, and its queue.
+Format 12 has not left the repository, so stage A extends it in place rather than counting on, as ADR-034 does (ADR-006, "Universe format 12, extended by SA.2: research", which follows ADR-034's section). The research is written after the outposts, at the end of the save: a count, then for each empire its index, a byte for each of the thirteen items, and its queue. The outpost report's state, after ADR-034's fields, adds a byte for whether the outpost is at home and a byte for each item researched.
 
 **Measured,** with a probe built from this tree under GCC 13 at -O1, saving D94's start on Arden's Halla:
 
@@ -69,7 +70,7 @@ As SA.1's format 12 is not yet released, SA.2 extends it rather than counting on
 | And the guard ship waiting | 688 bytes |
 | Both researched, the queue empty | 647 bytes |
 
-An empire's research with an empty queue writes 22 bytes; an item that waits adds 2, and the item under way 10 and its event. The S3.8 MVP scenario, which has no outpost and no research, saves 30,351 bytes where SA.1's saved 30,343, the 8 bytes of the empty count, and fires the same 608,080 events and sends the same 817 messages (`ScaleTests`' log line).
+These figures were measured before ADR-034 merged, whose outpost readings add to a seat's view; they are SA.2's own additions. An empire's research with an empty queue writes 22 bytes; an item that waits adds 2, and the item under way 10 and its event. The S3.8 MVP scenario, which has no outpost and no research, saves 30,351 bytes where SA.1's saved 30,343, the 8 bytes of the empty count, and fires the same 608,080 events and sends the same 817 messages (`ScaleTests`' log line).
 
 ### The charter by the end of week 1
 

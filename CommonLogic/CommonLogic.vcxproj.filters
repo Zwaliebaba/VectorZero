@@ -51,6 +51,12 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="OutpostReport.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
+    <ClInclude Include="OutpostState.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
     <ClInclude Include="AnswerComparison.h">
       <Filter>Desk</Filter>
     </ClInclude>
@@ -158,6 +164,12 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="OutpostReport.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
+    <ClCompile Include="OutpostState.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="AnswerComparison.cpp">
       <Filter>Desk</Filter>
     </ClCompile>

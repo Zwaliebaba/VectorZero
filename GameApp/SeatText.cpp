@@ -317,6 +317,10 @@ std::wstring_view OrderKindName(CommonLogic::OrderKind _kind) noexcept
     return L"a sensor";
   case CommonLogic::OrderKind::PointArray:
     return L"the array";
+  case CommonLogic::OrderKind::Build:
+    return L"a module build";
+  case CommonLogic::OrderKind::CancelBuild:
+    return L"a canceled build";
   }
   return L"an order";
 }
