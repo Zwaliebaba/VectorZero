@@ -112,6 +112,24 @@ Universe::Universe(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _del
 {
 }
 
+Universe::Universe(CommonLogic::SystemKind _system, std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths)
+  : m_delayScaleHundredths(_delayScaleHundredths),
+    m_random(_seed, _stream),
+    m_world(_system)
+{
+}
+
+bool Universe::StartOpportunities(CommonLogic::SeatId _seat, CommonLogic::PlaceId _region, CommonLogic::BodyId _origin,
+                                  CommonLogic::SimTime _firstSessionEnds)
+{
+  if (_seat.index >= m_world.SeatCount() || _region.index >= m_world.PlaceCount() || m_world.PlaceAt(_region).kind != PlaceKind::Region ||
+      _origin.index >= m_world.System().BodyCount())
+  {
+    return false;
+  }
+  return m_stream.Start(*this, _seat, _region, _origin, _firstSessionEnds);
+}
+
 bool Universe::AdvanceTo(CommonLogic::SimTime _target)
 {
   if (_target < m_now)
@@ -1088,6 +1106,13 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     }
   }
 
+  // Universe format 12, as SA.4 extends it: the opportunity stream (D120, ADR-033).
+  m_stream.Serialize(_archive);
+  if (!_archive.IsGood())
+  {
+    return;
+  }
+
   // Universe format 12: the bases, their modules and their queues (SA.1, ADR-029).
   if (!SerializeItems(_archive, m_outposts, OUTPOST_BYTES))
   {
@@ -1152,6 +1177,7 @@ bool Universe::IsConsistent() const
   std::size_t traderCalls = 0;
   // For each outpost, the completions pending for each kind of module.
   std::vector<std::array<std::uint8_t, CommonLogic::MODULE_KIND_COUNT>> modulesBuilt(m_outposts.size());
+  OpportunityStream::PendingEvents opportunityEvents = m_stream.NoEventsYet();
   // For each empire's research, the completions pending of the item under way.
   std::vector<std::uint8_t> researchDone(m_research.size(), 0);
   const auto governorIndex = [this](std::uint32_t _subject) -> std::optional<std::size_t>
@@ -1304,6 +1330,12 @@ bool Universe::IsConsistent() const
         return static_cast<std::int64_t>(underWay.item) == _event.value && underWay.done == _event.time &&
                ++researchDone[static_cast<std::size_t>(found - m_research.begin())] == 1;
       }
+      // The stream's events are of opportunities it holds, in the states they are for (ADR-033).
+      case EventKind::OpportunityArises:
+      case EventKind::OpportunityOffered:
+      case EventKind::OpportunityExpires:
+      case EventKind::OpportunityAnswerLands:
+        return m_stream.Count(_event, opportunityEvents);
       }
       return false;
     });
@@ -1312,6 +1344,17 @@ bool Universe::IsConsistent() const
   const bool everyRouteIsDue = std::ranges::all_of(routesDue, [](std::uint32_t _count) { return _count == 1; });
   if (!eventsValid || !everySensorSweeps || !everyGovernorSummarizes || !everyRouteIsDue || (traderCalls == 1) != !m_traderPorts.empty() ||
       deliveries != m_world.MessagesInFlight() || ordersDone != m_world.OrdersBeingCarriedOut())
+  {
+    return false;
+  }
+
+  // The opportunity stream offers to a seat, and is carried out by a region, that exist.
+  if (m_stream.IsRunning() && (m_stream.Seat().index >= m_world.SeatCount() || m_stream.Region().index >= m_world.PlaceCount() ||
+                               m_world.PlaceAt(m_stream.Region()).kind != PlaceKind::Region))
+  {
+    return false;
+  }
+  if (!m_stream.IsConsistent(m_now, m_world.System().BodyCount(), opportunityEvents))
   {
     return false;
   }
@@ -1648,6 +1691,18 @@ void Universe::Fire(const Event& _event)
                        static_cast<CommonLogic::ResearchItem>(_event.value));
     }
     return;
+  case EventKind::OpportunityArises:
+    m_stream.Arise(*this, _event.subject);
+    return;
+  case EventKind::OpportunityOffered:
+    m_stream.Offer(*this, _event.subject);
+    return;
+  case EventKind::OpportunityExpires:
+    m_stream.Expire(_event.subject);
+    return;
+  case EventKind::OpportunityAnswerLands:
+    m_stream.Land(*this, _event.subject);
+    return;
   }
 }
 
@@ -1943,6 +1998,10 @@ void Universe::FirePool(const Event& _event)
   case EventKind::BuildDone:
   case EventKind::ModuleBuilt:
   case EventKind::ResearchDone:
+  case EventKind::OpportunityArises:
+  case EventKind::OpportunityOffered:
+  case EventKind::OpportunityExpires:
+  case EventKind::OpportunityAnswerLands:
     break;
   }
 }

@@ -80,6 +80,9 @@
     <ClCompile Include="FarpointTests.cpp">
       <Filter>Desk</Filter>
     </ClCompile>
+    <ClCompile Include="FirstWeekTests.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="FortnightCheckTests.cpp">
       <Filter>Doctrine</Filter>
     </ClCompile>

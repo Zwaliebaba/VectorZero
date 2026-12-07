@@ -235,11 +235,17 @@ CommonLogic::FlightProfile ProfileOf(const Raid& _raid) noexcept
 
 CommonLogic::Orbit BaseOrbit(const CommonLogic::StarSystem& _system, const RaiderBasePlacement& _placement)
 {
+  return BaseOrbit(_placement, _system.BodyPositionAt(Body(_system, "Vesper Works"), 0.0),
+                   CommonLogic::ARDEN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED);
+}
+
+CommonLogic::Orbit BaseOrbit(const RaiderBasePlacement& _placement, CommonLogic::Vec2 _anchorMeters,
+                             double _gravitationalParameterCubicMetersPerSecondSquared)
+{
   const double distance = _placement.distanceMilliAu * CommonLogic::METERS_PER_AU / MILLI_PER_UNIT;
   const double bearing = _placement.bearingDegrees * 2.0 * std::numbers::pi / DEGREES_PER_TURN;
-  const CommonLogic::Vec2 position = _system.BodyPositionAt(Body(_system, "Vesper Works"), 0.0) +
-                                     CommonLogic::Vec2{distance * std::cos(bearing), distance * std::sin(bearing)};
-  return CommonLogic::Orbit::Circular(position.Length(), CommonLogic::ARDEN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED,
+  const CommonLogic::Vec2 position = _anchorMeters + CommonLogic::Vec2{distance * std::cos(bearing), distance * std::sin(bearing)};
+  return CommonLogic::Orbit::Circular(position.Length(), _gravitationalParameterCubicMetersPerSecondSquared,
                                       std::atan2(position.y, position.x));
 }
 
@@ -346,9 +352,14 @@ RaidPlan GenerateRaidPlan(const RulersDesk& _desk, std::uint64_t _seed)
 
 RaiderForces ApplyRaidPlan(RulersDesk& _desk, const RaidPlan& _plan)
 {
-  Universe& universe = _desk.universe;
+  return ApplyRaidPlan(_desk.universe, _plan, BaseOrbit(_desk.universe.System(), _plan.base));
+}
+
+RaiderForces ApplyRaidPlan(Universe& _universe, const RaidPlan& _plan, const CommonLogic::Orbit& _baseOrbit)
+{
+  Universe& universe = _universe;
   RaiderForces forces;
-  forces.base = universe.AddLoneBody(std::string(RAIDER_BASE_NAME), BaseOrbit(universe.System(), _plan.base));
+  forces.base = universe.AddLoneBody(std::string(RAIDER_BASE_NAME), _baseOrbit);
   forces.region = universe.AddRegion(RAIDER_EMPIRE, forces.base);
   const std::optional<CommonLogic::SensorId> sensor = universe.AddSensor(RAIDER_EMPIRE, forces.base, forces.region, PaleHarborReach());
   if (!sensor.has_value())

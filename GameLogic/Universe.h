@@ -5,6 +5,8 @@
 #include "Governor.h"
 #include "Module.h"
 #include "Operation.h"
+#include "OpportunityOffer.h"
+#include "OpportunityStream.h"
 #include "Outpost.h"
 #include "Pool.h"
 #include "Random.h"
@@ -38,6 +40,11 @@ class Universe
 public:
   /// A new run at sim time 0. The seed and the stream start the run's one generator.
   Universe(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+
+  /// A new run at sim time 0 in the star system _system names (ADR-033). The constructor above is
+  /// this one in Arden.
+  Universe(CommonLogic::SystemKind _system, std::uint64_t _seed, std::uint64_t _stream,
+           std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
 
   [[nodiscard]] CommonLogic::SimTime Now() const noexcept
   {
@@ -282,6 +289,33 @@ public:
   /// back, or why nothing was canceled.
   std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
 
+  // ── The opportunity stream (D120; SA.4, ADR-033) ───────────────────────────────────────────────
+
+  /// Starts the stream of opportunities: they arise at _origin and are offered to _seat when their
+  /// light arrives; what the seat takes, _region carries out and pays for from its stores. The first
+  /// arises about OPPORTUNITY_EVERY_MINUTES after _firstSessionEnds. False, with nothing started, when
+  /// a stream runs already, _seat, _region or _origin does not exist, _region is not a region, or
+  /// _firstSessionEnds is past.
+  bool StartOpportunities(CommonLogic::SeatId _seat, CommonLogic::PlaceId _region, CommonLogic::BodyId _origin,
+                          CommonLogic::SimTime _firstSessionEnds);
+
+  /// Every opportunity that has arisen, in order, whatever became of it. Empty when no stream runs.
+  [[nodiscard]] std::span<const CommonLogic::OpportunityOffer> Opportunities() const noexcept
+  {
+    return m_stream.Opportunities();
+  }
+  [[nodiscard]] const OpportunityStream& Stream() const noexcept
+  {
+    return m_stream;
+  }
+
+  /// _seat takes or declines opportunity _index now. A taking travels to the stream's region at the
+  /// speed of light and is carried out there. Nothing when the answer is accepted; otherwise why not.
+  std::optional<CommonLogic::OpportunityRefusal> AnswerOpportunity(CommonLogic::SeatId _seat, std::uint32_t _index, bool _take)
+  {
+    return m_stream.Answer(*this, _seat, _index, _take);
+  }
+
   /// What _outpost tells its empire's seats of itself now (ADR-034): its state as the rules read it,
   /// its queue with when each build finishes if nothing more is added and what canceling it would
   /// give back, and its region's stores. It is sent whenever the outpost or one of those stores
@@ -397,6 +431,7 @@ public:
 private:
   friend class Governor;
   friend class Operation;
+  friend class OpportunityStream;
 
   struct BuyOffTally
   {
@@ -543,6 +578,7 @@ private:
   std::vector<Operation> m_operations;      // every one taken in hand; an operation's index is its events' subject
   std::vector<BuyOffTally> m_buyOffTallies; // one for each payee paid, in the order first paid
   std::vector<Outpost> m_outposts;          // an outpost's index is its events' subject
+  OpportunityStream m_stream;               // D120's opportunities, when the scenario runs them
   std::vector<Research> m_research;         // one for each empire that has ordered research, in the order first ordered
   std::uint64_t m_eventsFired = 0;
 };

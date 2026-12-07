@@ -456,6 +456,14 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "module-built";
   case EventKind::ResearchDone:
     return "research-done";
+  case EventKind::OpportunityArises:
+    return "opportunity-arises";
+  case EventKind::OpportunityOffered:
+    return "opportunity-offered";
+  case EventKind::OpportunityExpires:
+    return "opportunity-expires";
+  case EventKind::OpportunityAnswerLands:
+    return "opportunity-answer-lands";
   }
   return "?";
 }
