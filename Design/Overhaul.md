@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D114); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D119); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D114). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D119). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -215,6 +215,38 @@ The times are illustrative, and are to be retuned to D95's curve.
 
 **Decided (D87). The work in flight on today's screens is on hold.** The tutorial build (MvpPlan S4.20, `Tutorial.md`) and G1's play half stay on hold. Nothing new is built on today's screens until the new interaction is decided, and the tutorial is then redesigned for it. G1's sweeps go on, on the Arden scenario (D86).
 
+### 2.8 The first playable
+
+**Decided (D115). Two stages, A then B, each with its own gate.**
+
+- **A, "the first week".** Played in real time for 7 days. In: the home group only (Cradle and Veil, D107); the modules a first week needs; the build queue; the Lab and the first items of research; a survey ship, and a settler founding on Veil; the rail; and a scripted raider scout on day 3, with at least a day of warning (D50). Out: governors and far colonies.
+- **B, "through the charter".** A, plus the charter, one far colony with a governor (D110 to D114), freighters and convoys between groups, and the system map with its faded far places. Played for 2 to 3 weeks; it tests the week-2 risk. B's gate is open (section 4).
+
+**What it costs.** A good first week says nothing about week 3, so A answers only whether people come back.
+
+**Set aside:** going straight to B as one stage, with one gate and later first feedback; and A alone, planning B after A's results.
+
+**Decided (D116). Gate G0, "the first week", for A.**
+
+- **Pass:** each player returns on at least 5 of the 7 days without being asked, and the visits a day hold steady from the first three days to the last three. And a newcomer finishes the first session, D50's three things in flight and one standing answer, with only the hints in the game.
+- **Change course:** if the median visit is longer than 10 minutes by day 4, the build queue and the rail are revisited before B. Visit length is measured, but it is not a pass criterion.
+
+**Set aside:** visit length as a pass criterion; and "every visit ends with something in motion and a next-news time" as a criterion, which the owner did not choose.
+
+**Decided (D117). The list screens are retired when A's screens replace them.** What goes: the Briefing, the order composer, the regions, what's coming, the drill, and the capture of the native dashboard. They stay until A's base view and rail are playable, and then go in one change, with the application smoke test in CI moved onto the new screens. Arden's G1 sweeps run headless and are unaffected (D86).
+
+**Set aside:** retiring them now, which leaves no playable build until A lands; and keeping them for players as a list mode.
+
+**Decided (D118). A teaches through the chamberlain's hints on the rail.** D67's chamberlain gives short first-encounter hints as cards on the rail: the first build, the first research, the first old light, the first threat. The real tutorial reuses them later.
+
+**Set aside:** no teaching, with testers told in person; and designing the tutorial first.
+
+**Decided (D119). G0 is played by the owner and at least one newcomer** who has not read the design. "Finishes the first session with only the hints" is judged on the newcomer.
+
+**Set aside:** two or more newcomers; and the owner alone.
+
+The proposed tasks for A are in `MvpPlan.md` 2.1.
+
 ## 3. The outpost's modules
 
 **Decided (D97). There are ten kinds of module.** The conductor's first proposal, on the two goods of D45, is decided, and the owner added Defences, Dock and Habitat to it:
@@ -245,6 +277,6 @@ Each module's levels and build times stay open, under D95's curve.
 1. **Levels, costs and times,** under D95's curve: each module's levels and build times, the Lab's levels, and each research item's cost and time. The kinds of module (D97) and the research tree (D108) are decided.
 2. **Art direction under procedural drawing.**
 3. **The new tutorial,** redesigned for the new interaction (D87).
-4. **The new first playable and its gates in MvpPlan.**
+4. **B's gate.** What counts as a pass for stage B, which is played for 2 to 3 weeks and tests the week-2 risk (D115).
 5. **Whether standing orders lead** stays open for trade (D80).
 6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96), and what fills a quiet visit is now partly answered: governors' requests (D114), research picks and base builds. Whether that is enough is open until it is played.

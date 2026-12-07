@@ -53,8 +53,34 @@ The MVP is the smallest build of the real game that someone can play for a week 
 | 5. The map and the timeline | The map of beliefs | — | — |
 | 6. The scenario and the run | A build ready for a week of play | — | — |
 | 7. The playtest | Two weeks of play by more than one person | G2 | Does anyone return unprompted? Is it readable, and does it look and feel like the game? |
+| A. The overhaul's first week (2.1; proposed) | The first week at an outpost, on the base view and the rail | G0 | Do people come back? |
 
 The loop is on screen at the end of stage 4, before the map exists, so that the first played loop comes as early as an engine-drawn build allows. The map follows at once and is in the playtest.
+
+### 2.1 The overhaul's first playable A
+
+**Proposed, not decided; for the owner's review.** The tasks of stage A, the first of the overhaul's two stages (`GameDesign.md` D115; `Overhaul.md` 2.8). Stages 0 to 7 above stand as they are. A builds on stages 0 to 3 and on the rule work of stage 4; it replaces the list screens of stage 4 when its own are playable (D117), and G1's sweeps go on headless on the Arden scenario (D86).
+
+| Task | Work | Done when |
+|---|---|---|
+| **SA.1** | The base model, in `CommonLogic` and `GameLogic`: sites, modules and levels; staffing against the Habitat cap (D98); the build queue; costs and times in `Tuning.h`, on D95's curve; the region's pool (D21, D45). | Tests: a module builds in its time; the queue continues while the game is closed, and catches up; staffing refuses past the cap. |
+| **SA.2** | Research: the Lab and the tree of D108. A needs the first items: Settler ship, Deep array, Low-thrust drive, Guard ship, Dug-in defences. | Test: an item unlocks what it names and nothing else (D88). |
+| **SA.3** | Ships and founding: the shipyard builds the survey ship, the settler and the guard ship; the survey operation; founding a settlement on Veil, which shares the home pool. | Tests against the flight and light-delay rules already built. |
+| **SA.4** | The scenario: the Valen, Hollin, Cradle and Veil layout (D107), the start of D94, and the scripted raider scout on day 3, with at least a day of warning. | To be set with the task. |
+| **SA.5** | The base view, in `NeuronClient` and `GameApp`: the lit body with its sites (D102); tapping a site opens its sheet; the queue panel and the top bar. | **Run:** on x64, and on the ARM64 tablet. |
+| **SA.6** | The event rail (D92, D103): decisions, news, in flight, coming up, and next news. | To be set with the task. |
+| **SA.7** | The chamberlain's hints (D118). | To be set with the task. |
+| **SA.8** | Tap a body to zoom (D100), within the home group, reusing the tilted map of D59. | To be set with the task. |
+| **SA.9** | Retirement (D117): the list screens, the drill and the dashboard capture. | The application smoke test in CI runs on the new screens. |
+| **SA.10** | The visit and return logs G0 needs: the length of each visit, and the days returned. | To be set with the task. |
+
+Then **gate G0**, "the first week" (D116, played as D119 says):
+
+| Gate | Pass | Change course |
+|---|---|---|
+| **G0** The first week, A, in real time for 7 days | Each player returns on at least 5 of the 7 days without being asked, and the visits a day hold steady from the first three days to the last three; and a newcomer finishes the first session (D50: three things in flight and one standing answer) with only the hints in the game. | The median visit is longer than 10 minutes by day 4: the build queue and the rail are revisited before B. Visit length is measured, and is not a pass criterion. |
+
+**Before SA.1 is accepted,** `Overhaul.md`'s open item "levels, costs and times" needs a first set of provisional values. They are tuned on G0.
 
 ---
 
