@@ -193,7 +193,29 @@ SETTLEMENT_PROPELLANT_USE_PER_DAY = 1      # each settlement's industry, as Hall
 # ── Upkeep (D45) ─────────────────────────────────────────────────────────────────────────────────────────────────
 UPKEEP_PROPELLANT_TENTHS_PER_POINT_PER_DAY = 2
 
-# ── The scripted threat (D50, D115) ──────────────────────────────────────────────────────────────────────────────
-RAIDER_SCOUT_LAUNCH_DAY_AND_HOUR = (3, 10)  # sighted as it launches, on day 3 at 10:00
-RAIDER_SCOUT_STRENGTH = 1
-RAIDER_SCOUT_THRUST_G = 1.0
+# ── The scripted raids (D50, D115, D122) ─────────────────────────────────────────────────────────────────────────
+# (name, launch day and hour, strength on section 13's scale). Each launches from the raider's base at 1 g and is
+# sighted as it launches. The day-3 scout is weaker than one guard ship (D122): half a point, below Arden's smallest
+# raid of one. The first raid that can hurt comes in week 2: two points, which one guard alone cannot beat.
+RAIDS = [('Raider scout', (3, 10), 0.5),
+         ('Raid', (9, 10), 2)]
+RAIDER_THRUST_G = 1.0
+
+# ── Opportunities (D120) ─────────────────────────────────────────────────────────────────────────────────────────
+# A steady stream from the world, from the end of the first session: one every OPPORTUNITY_EVERY_MINUTES, each
+# shifted by up to OPPORTUNITY_JITTER_MINUTES either way, with its kind drawn by share. A pinned generator with a
+# recorded seed draws both, so a run is the same every time. Each is optional, decided in two taps, and expires.
+# Every expiry outlasts the longest gap between a busy player's visits (12 hours), so attendance does not pay (D121).
+OPPORTUNITY_EVERY_MINUTES = 6 * MINUTES_PER_HOUR
+OPPORTUNITY_JITTER_MINUTES = 90
+OPPORTUNITY_SEED = 120
+
+# kind: share of the stream, hours to expiry, cost (materials, propellant), gain (materials, propellant), and the
+# hours it takes off the research under way. A claimed body is knowledge kept for stage B, and gives nothing in A.
+OPPORTUNITIES = {
+  'Survey find': {'share': 3, 'expiryHours': 24, 'cost': (0, 0), 'gain': (0, 0), 'researchHours': 2},
+  "Trader's offer, propellant": {'share': 2, 'expiryHours': 14, 'cost': (6, 0), 'gain': (0, 4), 'researchHours': 0},
+  "Trader's offer, materials": {'share': 1, 'expiryHours': 14, 'cost': (0, 4), 'gain': (6, 0), 'researchHours': 0},
+  'Derelict': {'share': 2, 'expiryHours': 16, 'cost': (0, 1), 'gain': (5, 0), 'researchHours': 0},
+  'Body worth claiming': {'share': 2, 'expiryHours': 24, 'cost': (1, 0), 'gain': (0, 0), 'researchHours': 0},
+}

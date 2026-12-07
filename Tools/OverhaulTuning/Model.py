@@ -7,6 +7,7 @@ Deterministic: there is no randomness anywhere, so a run prints the same thing e
 
 import argparse
 import math
+import random
 import sys
 from pathlib import Path
 
@@ -69,9 +70,10 @@ ORDERS = {
 
 # Taps per decision: a build is the site, the module or Upgrade, and Confirm; research is the Lab, the item and
 # Confirm; a ship is the Shipyard, the type and Confirm; sending one is its card on the rail and Send; a standing
-# answer is the card, the answer and Confirm; answering a threat is its card and an answer. A decision on Veil
+# answer is the card, the answer and Confirm; answering a threat is its card and an answer; an opportunity is its
+# card and Take or Decline. A decision on Veil
 # adds one tap to zoom to it (D100), once a visit.
-TAPS = {'build': 3, 'research': 3, 'ship': 3, 'send': 2, 'standing': 3, 'answer': 2}
+TAPS = {'build': 3, 'research': 3, 'ship': 3, 'send': 2, 'standing': 3, 'answer': 2, 'opportunity': 2}
 READ_SECONDS = 60                     # reading the rail at the start of a visit
 SECONDS_PER_DECISION = 30             # choosing, besides the taps
 
@@ -91,9 +93,10 @@ class Run:
     self.surveyed = {}                # place -> time the report reached Cradle
     self.veilFoundedAt = None
     self.standing = None
-    self.raider = None
-    self.raiderLaunch = At(*T.RAIDER_SCOUT_LAUNCH_DAY_AND_HOUR)
-    self.raiderAnswered = None
+    self.raids = [{'name': name, 'strength': strength, 'launchAt': At(*launch), 'launch': None, 'seen': None,
+                   'arrive': None, 'fight': None, 'answered': None} for name, launch, strength in T.RAIDS]
+    self.opportunities = Opportunities()
+    self.claims = 0
     self.log = []
     self.visits = []
     self.bought = {}                  # kind -> spend, for the report
@@ -205,27 +208,41 @@ class Run:
         self.veilFoundedAt = t
         self.settlements['Veil'] = {'modules': {'Command': 1}, 'queue': [], 'idle': 0}
         self.log.append((t, 'Veil founded'))
-    if self.raider is None and t >= self.raiderLaunch:
-      distance = T.RAIDER_BASE_FROM_HOLLIN_AU * T.AU_METERS
-      flight = T.FlightMinutes(distance, T.RAIDER_SCOUT_THRUST_G)
-      self.raider = {'launch': t, 'seen': t + T.LightMinutes(distance), 'arrive': t + flight, 'fight': None}
-    if self.raider and self.raider['fight'] is None and t >= self.raider['arrive']:
-      self.raider['fight'] = self.Fight()
+    for raid in self.raids:
+      if raid['launch'] is None and t >= raid['launchAt']:
+        distance = T.RAIDER_BASE_FROM_HOLLIN_AU * T.AU_METERS
+        raid.update(launch=t, seen=t + T.LightMinutes(distance),
+                    arrive=t + T.FlightMinutes(distance, T.RAIDER_THRUST_G))
+      if raid['launch'] is not None and raid['fight'] is None and t >= raid['arrive']:
+        raid['fight'] = self.Fight(raid)
 
-  def Fight(self):
-    """Section 13's fight, against a raider of strength 1, at Cradle."""
-    guard = sum(1 for ship in self.ships if ship['type'] == 'Guard ship' and ship['state'] == 'docked')
-    defences = self.settlements['Cradle']['modules'].get('Defences', 0)
-    dugIn = T.DEFENCES_DUG_IN_POINTS[defences - 1] if defences else 0
-    raider = T.RAIDER_SCOUT_STRENGTH
-    if guard == 0:
-      return f'no guard: a siege of the home; plundered after 7 days unless bought off (20 materials) or relieved'
+  def Guards(self):
+    return sum(1 for ship in self.ships if ship['type'] == 'Guard ship' and ship['state'] == 'docked')
+
+  def DugIn(self, projected=False):
+    modules = self.settlements['Cradle']['modules']
+    level = self.Projected('Cradle', 'Defences') if projected else modules.get('Defences', 0)
+    return T.DEFENCES_DUG_IN_POINTS[level - 1] if level else 0
+
+  def Threat(self):
+    """The first raid seen at Cradle that has not yet arrived, if any."""
+    for raid in self.raids:
+      if raid['seen'] is not None and raid['seen'] <= self.t and raid['fight'] is None:
+        return raid
+    return None
+
+  def Fight(self, raid):
+    """Section 13's fight, simplified to the guard and the dug-in points at Cradle against one raid."""
+    guard, dugIn, raider = self.Guards(), self.DugIn(), raid['strength']
+    against = f'guard {guard} + dug in {dugIn} against {raider:g}'
+    if guard == 0 and dugIn == 0:
+      return f'{against}: a siege of the home; plundered after 7 days unless bought off (20 materials) or relieved'
     counted = guard + dugIn
     if counted >= 2 * raider:
-      return f'guard {guard} + dug in {dugIn} against 1: the raider is destroyed, the guard loses 0'
+      return f'{against}: the raider is destroyed, the guard loses 0'
     if counted * 2 <= raider:
-      return f'guard {guard} + dug in {dugIn} against 1: the guard refuses battle and is taken inside the walls'
-    return f'guard {guard} + dug in {dugIn} against 1: each side loses 1'
+      return f'{against}: the guard refuses battle and is taken inside the walls; a siege of the home'
+    return f'{against}: each side loses 1 (it hurts)'
 
   # ── What may be built (D85, D97, D98) ────────────────────────────────────────────────────────────────────────
   def Projected(self, name, kind):
@@ -334,10 +351,11 @@ class Run:
     return min(lanes)
 
   def Order(self):
-    """The player's order of research. Once a raider is seen, a balanced player moves Dug-in defences to the front;
-    a player rushing the charter does not."""
-    if self.order is ORDERS['balanced'] and self.raider is not None and self.raider['seen'] <= self.t:
-      first = ['Guard ship', 'Dug-in defences']
+    """The player's order of research. While a raid is inbound, every player moves the guard ship to the front, as
+    the answer in person (D122); a balanced player moves Dug-in defences there too, and one rushing the charter does
+    not."""
+    if self.Threat() is not None:
+      first = ['Guard ship'] + (['Dug-in defences'] if self.order is ORDERS['balanced'] else [])
       return first + [name for name in self.order if name not in first]
     return self.order
 
@@ -394,8 +412,10 @@ class Run:
       elif kind == 'Shipyard' and level == 3:
         priority = 9
       elif kind == 'Defences':
-        threat = self.raider is not None and self.raider['seen'] <= self.t and self.raider['fight'] is None
-        priority = 0.5 if level == 1 and threat and name == 'Cradle' else 6 if level == 1 else 9
+        threat = self.Threat()
+        short = threat is not None and name == 'Cradle' and \
+          max(1, self.Guards()) + self.DugIn(projected=True) < 2 * threat['strength']
+        priority = 0.5 if short else 6 if level == 1 else 9
       elif kind == 'Habitat':
         if housingLeft >= 2:
           continue
@@ -441,12 +461,14 @@ class Run:
     if len(self.lab) < T.RESEARCH_QUEUE_SLOTS:
       item = self.NextResearch()
       if item:
-        options.append((1, 'research', item['name'], item['cost'], lambda item=item: self.StartResearch(item)))
+        urgent = self.Threat() is not None and item['name'] in ('Guard ship', 'Dug-in defences')
+        options.append((0.5 if urgent else 1, 'research', item['name'], item['cost'],
+                        lambda item=item, urgent=urgent: self.StartResearch(item, urgent)))
     if len(self.yard) < T.SHIPYARD_QUEUE_SLOTS and self.settlements['Cradle']['modules'].get('Shipyard'):
       wanted = self.WantedShip()
       if wanted:
-        threat = self.raider is not None and self.raider['seen'] <= t
-        priority = {'Survey ship': 0, 'Settler': 2, 'Guard ship': 3 if threat else 8}[wanted]
+        threat = self.Threat() is not None
+        priority = {'Survey ship': 0, 'Settler': 2, 'Guard ship': 0.5 if threat else 8}[wanted]
         options.append((priority, 'ship', wanted, T.SHIPS[wanted]['cost'], lambda w=wanted: self.StartShip(w)))
     for name, settlement in self.settlements.items():
       if len(settlement['queue']) >= self.Slots(name):
@@ -468,10 +490,15 @@ class Run:
                                                                                                   urgent)))
     return sorted(options, key=lambda option: option[0])
 
-  def StartResearch(self, item):
+  def StartResearch(self, item, urgent=False):
+    """Queues research. An urgent item goes ahead of what is waiting; what is under way carries on."""
     self.Pay(item['cost'], 'research')
     end = None if self.lab else self.t + item['minutes']
-    self.lab.append({'name': item['name'], 'minutes': item['minutes'], 'end': end})
+    entry = {'name': item['name'], 'minutes': item['minutes'], 'end': end}
+    if urgent and self.lab:
+      self.lab.insert(1, entry)
+    else:
+      self.lab.append(entry)
 
   def StartShip(self, wanted):
     ship = T.SHIPS[wanted]
@@ -497,9 +524,22 @@ class Run:
     blocked = []
     t = self.t
 
-    if self.raider and self.raider['seen'] <= t and self.raiderAnswered is None:
-      self.raiderAnswered = t
-      decisions.append(('answer', 'Raider scout inbound: answer it'))
+    for raid in self.raids:
+      if raid['seen'] is not None and raid['seen'] <= t and raid['answered'] is None:
+        raid['answered'] = t
+        decisions.append(('answer', f'{raid["name"]} inbound: answer it'))
+
+    for opportunity in self.opportunities:
+      if opportunity['outcome'] is None and opportunity['expire'] <= t:
+        opportunity['outcome'] = 'missed'
+    for opportunity in self.opportunities:
+      if opportunity['outcome'] is None and opportunity['arrive'] <= t:
+        opportunity['seen'] = t
+        take = self.WouldTake(opportunity)
+        if take:
+          self.Take(opportunity)
+        opportunity['outcome'] = 'taken' if take else 'declined'
+        decisions.append(('opportunity', f'{opportunity["kind"]}: {opportunity["outcome"]}'))
 
     for ship in self.ships:
       if ship['type'] == 'Survey ship' and ship['state'] == 'docked':
@@ -544,6 +584,31 @@ class Run:
       decisions.append((kind, label))
     return decisions, blocked
 
+  def WouldTake(self, opportunity):
+    """The greedy player takes an opportunity it can pay for above the reserve and that does it some good."""
+    kind = T.OPPORTUNITIES[opportunity['kind']]
+    if not self.CanPay(kind['cost']):
+      return False
+    if kind['researchHours']:
+      return bool(self.lab)
+    if kind['cost'][0] and kind['gain'][1] or kind['cost'][1] and kind['gain'][0]:
+      # A trade: worth it only when the good given is fuller, against its limit, than the good received.
+      (ml, _), (pl, _) = self.Store()
+      materialsFull, propellantFull = self.materials / ml, self.propellant / pl
+      return materialsFull > propellantFull if kind['cost'][0] else propellantFull > materialsFull
+    return True
+
+  def Take(self, opportunity):
+    kind = T.OPPORTUNITIES[opportunity['kind']]
+    self.Pay(kind['cost'], 'opportunities')
+    (ml, _), (pl, _) = self.Store()
+    self.materials = min(ml, self.materials + kind['gain'][0])
+    self.propellant = min(pl, self.propellant + kind['gain'][1])
+    if kind['researchHours'] and self.lab:
+      self.lab[0]['end'] = max(self.t + 1, self.lab[0]['end'] - kind['researchHours'] * HOUR)
+    if opportunity['kind'] == 'Body worth claiming':
+      self.claims += 1
+
   def Berthed(self):
     """Ships that need a berth at home: those docked there. A ship away does not hold one, and a settler that has
     landed is the settlement."""
@@ -585,8 +650,9 @@ class Run:
       if ship['type'] == 'Survey ship' and ship['state'] == 'to Veil':
         marrow = ship['arrive'] + T.FlightMinutes(T.MARROW_FROM_HOLLIN_AU * T.AU_METERS, 0.1)
         items.append((marrow, 'Survey ship at Marrow, as planned'))
-    if self.raider and self.raider['seen'] <= self.t and self.raider['fight'] is None:
-      items.append((self.raider['arrive'], 'raider scout arrives'))
+    threat = self.Threat()
+    if threat is not None:
+      items.append((threat['arrive'], f'{threat["name"]} arrives'))
     return sorted(items)
 
   def Levels(self):
@@ -608,6 +674,28 @@ class Run:
                           'queueEnds': {name: self.QueueEnds(name) for name in self.settlements},
                           'levels': self.Levels(), 'materials': self.materials, 'propellant': self.propellant})
     self.AdvanceTo(END)
+    for opportunity in self.opportunities:
+      if opportunity['outcome'] is None and opportunity['expire'] <= END:
+        opportunity['outcome'] = 'missed'
+
+
+def Opportunities():
+  """The stream of D120, drawn once by a pinned generator: the same for every pattern and every run."""
+  generator = random.Random(T.OPPORTUNITY_SEED)
+  kinds = list(T.OPPORTUNITIES)
+  shares = [T.OPPORTUNITIES[kind]['share'] for kind in kinds]
+  out = []
+  k = 1
+  first = START + FIRST_SESSION_MINUTES
+  while True:
+    jitter = generator.uniform(-T.OPPORTUNITY_JITTER_MINUTES, T.OPPORTUNITY_JITTER_MINUTES)
+    arrive = round(first + k * T.OPPORTUNITY_EVERY_MINUTES + jitter)
+    if arrive >= END:
+      return out
+    kind = generator.choices(kinds, weights=shares)[0]
+    out.append({'kind': kind, 'arrive': arrive, 'expire': arrive + T.OPPORTUNITIES[kind]['expiryHours'] * HOUR,
+                'outcome': None, 'seen': None})
+    k += 1
 
 
 # ── Reports ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -720,16 +808,46 @@ def Checks(summaries):
   print(f'  decisions: {len(first["decisions"])}; standing answer set: '
         f'{any(k == "standing" for k, _ in first["decisions"])}')
 
-  # The first threat.
+  # The raids.
   run = byKey[('normal', 'balanced')]['run']
-  raider = run.raider
-  print(f'\nFirst threat: launched {Clock(raider["launch"])}, light at Cradle {Clock(raider["seen"])}, '
-        f'arrives {Clock(raider["arrive"])}: {Span(raider["arrive"] - raider["seen"])} of warning')
+  for index, raid in enumerate(run.raids):
+    print(f'\n{raid["name"]} of strength {raid["strength"]:g}: launched {Clock(raid["launch"])}, light at Cradle '
+          f'{Clock(raid["seen"])}, arrives {Clock(raid["arrive"])}: {Span(raid["arrive"] - raid["seen"])} of warning')
+    for s in summaries:
+      r = s['run'].raids[index]
+      seen = next((v['t'] for v in s['visits'] if v['t'] >= r['seen']), None)
+      print(f'  {s["pattern"]:6s} {s["order"]:8s}: first visit after the sighting {Clock(seen)}, '
+            f'{Span(r["arrive"] - seen)} before arrival; at arrival: {r["fight"]}')
+
+  # The opportunities (D120).
+  stream = run.opportunities
+  kinds = {}
+  for opportunity in stream:
+    kinds[opportunity['kind']] = kinds.get(opportunity['kind'], 0) + 1
+  perDay = len(stream) / ((END - START - FIRST_SESSION_MINUTES) / DAY)
+  print(f'\nOpportunities (D120): {len(stream)} in 14 days, {perDay:.1f} a day: '
+        + ', '.join(f'{kind} {count}' for kind, count in kinds.items()))
+  shortest = min(kind['expiryHours'] for kind in T.OPPORTUNITIES.values()) * HOUR
   for s in summaries:
     r = s['run']
-    seen = next((v['t'] for v in s['visits'] if v['t'] >= r.raider['seen']), None)
-    print(f'  {s["pattern"]:6s} {s["order"]:8s}: first visit after the sighting {Clock(seen)}, '
-          f'{Span(r.raider["arrive"] - seen)} before arrival; at arrival: {r.raider["fight"]}')
+    times = [v['t'] for v in s['visits']]
+    longestGap = max(b - a for a, b in zip(times, times[1:]))
+    outcomes = {}
+    for opportunity in r.opportunities:
+      outcomes[opportunity['outcome']] = outcomes.get(opportunity['outcome'], 0) + 1
+    waits = [o['seen'] - o['arrive'] for o in r.opportunities if o['seen'] is not None]
+    waits = waits or [0]
+    gained = [0, 0]
+    for o in r.opportunities:
+      if o['outcome'] == 'taken':
+        kind = T.OPPORTUNITIES[o['kind']]
+        gained[0] += kind['gain'][0] - kind['cost'][0]
+        gained[1] += kind['gain'][1] - kind['cost'][1]
+    print(f'  {s["pattern"]:6s} {s["order"]:8s}: longest gap between visits {Span(longestGap)} against the shortest '
+          f'expiry {Span(shortest)}; taken {outcomes.get("taken", 0)}, declined {outcomes.get("declined", 0)}, '
+          f'missed {outcomes.get("missed", 0)}, still open {outcomes.get(None, 0)}; seen on average '
+          f'{Span(sum(waits) / len(waits))} after arriving, at most {Span(max(waits))}; net goods '
+          f'{gained[0]:+d}/{gained[1]:+d}; bodies claimed {r.claims}')
 
   print('\nThe charter, and Veil:')
   for s in summaries:
@@ -745,11 +863,15 @@ def Checks(summaries):
       counts = [len(v['decisions']) for v in these]
       zero = sum(1 for c in counts if c == 0)
       over = sum(1 for c in counts if c > 3)
+      ownTurn = sum(1 for v in these if not any(kind == 'opportunity' for kind, _ in v['decisions'])
+                    and v['decisions'])
       longest = max(VisitMinutes(v['decisions']) for v in these)
       taps = max(Taps(v['decisions']) for v in these)
       mean = sum(counts) / len(counts)
       print(f'  {s["pattern"]:6s} {s["order"]:8s} week {week}: {len(counts)} visits, mean {mean:.1f}, '
-            f'zero {zero}, more than 3 {over}, most taps {taps}, longest ~{longest:.1f} min')
+            f'zero {zero} (1 in {len(counts) / zero if zero else float("inf"):.1f}), more than 3 {over}, '
+            f'most decisions {max(counts)}, most taps {taps}, longest ~{longest:.1f} min; '
+            f'visits with no opportunity but something else to decide {ownTurn}')
 
   print('\nThe night: Cradle\'s build queue at the last visit of each day, against 8 hours:')
   for s in summaries:

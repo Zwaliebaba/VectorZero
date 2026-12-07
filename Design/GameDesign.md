@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D119); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D123); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1064,6 +1064,10 @@ In the order the decisions depend on each other.
 | D117 | 2026-12-07 | The list screens, the drill and the native dashboard capture stay until A's base view and rail are playable, then are retired in one change, with the CI smoke moved onto the new screens; Arden's headless G1 sweeps are unaffected. See `Overhaul.md`. |
 | D118 | 2026-12-07 | A teaches through the chamberlain's (D67) first-encounter hints as cards on the rail: the first build, research, old light and threat. The real tutorial reuses them later. See `Overhaul.md`. |
 | D119 | 2026-12-07 | G0 is played by the owner and at least one newcomer who has not read the design; the unaided first session is judged on the newcomer. See `Overhaul.md`. |
+| D120 | 2026-12-07 | A stream of opportunities fills the quiet visits, giving D24 a supply: survey finds, a trader's offer, a derelict, a body worth claiming; each optional, quick to decide and expiring. See `Overhaul.md`. |
+| D121 | 2026-12-07 | Attendance does not pay, and that is accepted: two visits a day is enough, and extra visits are for pleasure, not advantage. D10's "a few visits a day" is the comfortable rhythm, not the optimum. See `Overhaul.md`. |
+| D122 | 2026-12-07 | The day-3 contact is a scout weaker than one guard ship, which a player who answers in person with the day of warning always beats; the first raid that can really hurt comes in week 2. See `Overhaul.md`. |
+| D123 | 2026-12-07 | Scale is retuned in B, not now: A's figures stand, and the price of strength or the Mine curve is set when B is planned, against Arden's fight rules. See `Overhaul.md`. |
 
 ## 13. Glossary
 

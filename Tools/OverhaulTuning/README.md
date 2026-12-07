@@ -30,7 +30,7 @@ There is no randomness, so a run prints the same thing every time.
 
 | File | What it holds |
 |---|---|
-| `Tables.py` | The tables: the curve, the ten modules, research, ships, the start, the layout and the scripted raider |
+| `Tables.py` | The tables: the curve, the ten modules, research, ships, the start, the layout, the scripted raids and the opportunities |
 | `Model.py` | The player, the clock and the checks |
 
 Change a value in `Tables.py`, then run `Model.py` again.
@@ -54,10 +54,11 @@ The run starts at 19:00 on day 1 with a first session of 45 minutes. During that
 
 **At each visit** the player is greedy:
 
-1. Answers a threat, if one is showing.
-2. Sends ships that are ready.
-3. Takes the cheapest useful build, research or ship by priority until nothing more fits. A goal below priority 6 that cannot be paid yet is saved for.
-4. Picks the last queue slot to cover the coming night where one fits.
+1. Answers a threat in person, if one is showing (D122). It moves the guard ship to the front of research, builds or keeps a guard, and raises Defences at Cradle until the guard and the dug-in points are twice the raid. A balanced player also moves Dug-in defences to the front.
+2. Takes or declines every opportunity that has arrived and not expired (D120). It takes one it can pay for above the reserve that does it some good.
+3. Sends ships that are ready.
+4. Takes the cheapest useful build, research or ship by priority until nothing more fits. A goal below priority 6 that cannot be paid yet is saved for.
+5. Picks the last queue slot to cover the coming night where one fits.
 
 A build is paid only from what lies above the reserve.
 
@@ -66,14 +67,15 @@ A build is paid only from what lies above the reserve.
 | Decision | Taps |
 |---|---|
 | Build, research, ship or standing answer | 3 |
-| Sending a ship, or answering a threat | 2 |
+| Sending a ship, answering a threat, or taking or declining an opportunity | 2 |
 | Switching to Veil | 1 more |
 
 A visit is estimated at 60 seconds to read the rail, 30 seconds a decision and 1.5 seconds a tap.
 
 ## What it does not model
 
-- **No raids but the one scripted raider scout on day 3.** No trade and no convoys.
+- **No raids but the two scripted ones:** the scout on day 3 and the raid on day 9. There are no convoys, and trade is only the opportunities' traders.
+- **One stream of opportunities.** A pinned generator draws it once, so every pattern sees the same stream.
 - **No governors.** The charter is the end of the model, not a start.
 - **No real player.** A real player plans ahead, forgets, and stops when bored. The greedy player does none of these.
 - **The fight rule is simplified.** It is section 13's rule for one ship and a dug-in point against one raider.
