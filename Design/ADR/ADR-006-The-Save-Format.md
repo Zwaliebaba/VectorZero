@@ -365,6 +365,20 @@ The sections above change format 12 at places that interleave. Read in the order
 6. then the Shipyards, one for each outpost, the ships and the surveys (SA.3);
 7. then each empire's research (SA.2), which ends the save.
 
+## A run that cannot be read is set aside
+
+Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.
+
+Now a launch whose run host cannot restore the folder's `Run.sav` moves it aside, in the same folder, before the new run begins:
+
+- It is renamed `Run.sav.unreadable-<format>`, named by what its first bytes say: the universe format inside the frame, such as `12`; `frame-2` for a run-file frame this build does not read; or `unknown` for a file that is no run file or is too short to say. If that name is taken, `-2`, `-3` and on follow it.
+- A line saying what was set aside, and that a new run began, is added to `Launch.log` in the run folder.
+- The new run then begins and saves as any new run does.
+
+It applies to whatever makes the load fail: another format, a damaged file, or a delay scale that disagrees with the marks. A save of the other scenario is not refused by the loader; it is kept by ADR-035's rule, and no new run is saved beside it. The logs of the old run, `Events.log`, `Choices.csv`, `Beliefs.log` and `Visits.csv`, are append-only and are left where they are. The new run's lines follow the old run's.
+
+`GameAppTests` holds it: a run file of format 12 is set aside under that name, and reads back whole; a second takes the next name and leaves the first alone; a frame-2 file and a file that is no run file are named for what they are; and the launch log gets its line.
+
 ## What comes next
 
 Later stages add to the end of the universe's layout, or to the frame, and bump the counter of whichever they change.

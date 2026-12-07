@@ -82,3 +82,7 @@ The owner decided on 7 December 2026 to play the first week by default before th
 The application smoke test in CI runs the default launch, the first week, from an empty run folder. A second run, `--desk` from the transit fixture, keeps the desk's screens covered until SA.9 retires them with the drill and `--desk` itself.
 
 This brings D117's switch of the default forward. SA.9 still retires the old screens, the drill and the dashboard capture.
+
+## A refused load sets the file aside
+
+A `Run.sav` of this launch's own scenario that the loader refuses, of another format, damaged, or of a delay scale that disagrees, is no longer written over by the new run: the launch sets it aside as `Run.sav.unreadable-<format>` and says so in `Launch.log` (ADR-006, "A run that cannot be read is set aside"). A save of the other scenario is still kept where it is, as above, and the new run is not saved beside it.
