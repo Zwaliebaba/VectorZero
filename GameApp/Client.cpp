@@ -484,7 +484,7 @@ double Client::ShowBase()
     // The first week starts at FIRST_WEEK_START_HOUR on its first day, the Ruler's Desk at 07:00.
     const CommonLogic::SimDuration start = CommonLogic::SimDuration::Hours(
       seat.brief != nullptr && seat.brief->system == CommonLogic::SystemKind::Valen ? CommonLogic::FIRST_WEEK_START_HOUR : RUN_START_HOUR);
-    m_baseFeed.SetNames({place, placeLine, {}, start});
+    m_baseFeed.SetNames({place, placeLine, {}, start, &system});
     m_baseFeed.Read(reading.report, reading.received);
     m_baseFeed.ReadOrders(seat.view->Orders());
     snapshot = m_baseFeed.Snapshot(m_clock.Now());

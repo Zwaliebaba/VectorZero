@@ -3,6 +3,7 @@
 #include "AnswerSheet.h"
 #include "BaseModel.h"
 #include "EventRail.h"
+#include "SendSheet.h"
 #include "SiteSheet.h"
 #include "Ui.h"
 
@@ -17,8 +18,8 @@ namespace GameApp
 struct BaseScreenResult
 {
   bool close = false;     // "Briefing": back to the seat screens
-  bool queued = false;    // a build was queued, or an answer sent; the snapshot is out of date
-  bool sheetOpen = false; // the site sheet or the answer sheet is on screen
+  bool queued = false;    // a build was queued, an answer or a ship sent; the snapshot is out of date
+  bool sheetOpen = false; // the site sheet, the answer sheet or the send sheet is on screen
 };
 
 /// Where the base view put things on its last frame, for tests and for whoever must point at them.
@@ -28,6 +29,8 @@ struct BaseLayout
   NeuronClient::Rect topBar;
   NeuronClient::Rect body; // the square the body is drawn in
   NeuronClient::Rect queue;
+  std::optional<NeuronClient::Rect> ships;  // the ships strip, while the base has a ship
+  std::vector<NeuronClient::Rect> shipRows; // by ship, those the strip has room for
   NeuronClient::Rect rail;
   std::optional<NeuronClient::Rect> sheet;
   std::vector<NeuronClient::Rect> siteMarks;  // by site
@@ -54,6 +57,14 @@ public:
     return m_sheet.Site();
   }
 
+  /// Opens the send sheet on _request (SA.3, D166), in the place the site sheet takes: the ships strip
+  /// opens it with a ship, and the system map's "Send a ship here" with a body.
+  void OpenSend(const SendRequest& _request) noexcept;
+  [[nodiscard]] const std::optional<SendRequest>& Sending() const noexcept
+  {
+    return m_send.Request();
+  }
+
   /// Does what a card of the rail asks: a site opens its sheet, the queue is marked, a place is marked.
   void Jump(const RailJump& _jump) noexcept;
 
@@ -70,9 +81,11 @@ private:
   void ShowSummary(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, bool _oneLine);
   void ShowBody(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+  void ShowShips(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
 
   SiteSheet m_sheet;
   AnswerSheet m_answer;
+  SendSheet m_send;
   bool m_offersBriefing = true;
   EventRail m_rail;
   std::optional<std::uint32_t> m_selected;  // the site whose sheet is open, ringed on the body

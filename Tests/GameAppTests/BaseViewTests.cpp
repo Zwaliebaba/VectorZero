@@ -6,6 +6,7 @@
 #include "BaseScreen.h"
 #include "DrawList.h"
 #include "EventRail.h"
+#include "Flight.h"
 #include "Input.h"
 #include "Layout.h"
 #include "Order.h"
@@ -158,6 +159,10 @@ public:
   }
 
   [[nodiscard]] const GameApp::BaseScreen& Screen() const noexcept
+  {
+    return m_screen;
+  }
+  [[nodiscard]] GameApp::BaseScreen& EditScreen() noexcept
   {
     return m_screen;
   }
@@ -680,6 +685,71 @@ public:
     const BaseSnapshot later = feed.Snapshot(At(6));
     Assert::IsTrue(std::ranges::any_of(later.rail, [](const RailItem& _item) { return _item.title == L"Survey ship was not ordered"; }));
   }
+
+  TEST_METHOD(TheSendSheetOffersEverySendThatFitsItsRequest)
+  {
+    // SA.3, D166: a survey ship and a settler docked at Cradle, and a survey ship flying. The send
+    // options are planned on the client's map, by the flight rules, and refused for what the seat can
+    // tell; opened on a body, they are every docked ship's ways there.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::BodyId cradle{0};
+    const CommonLogic::BodyId veil{1};
+    const CommonLogic::BodyId marrow{2};
+    report.body = cradle;
+    report.fleet.push_back(
+      {7, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Docked, cradle, cradle, std::nullopt, CommonLogic::ShipErrand::Move});
+    report.fleet.push_back(
+      {8, CommonLogic::ShipKind::Settler, CommonLogic::ShipStatus::Docked, cradle, cradle, std::nullopt, CommonLogic::ShipErrand::Move});
+    report.fleet.push_back({9, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Flying, cradle, marrow,
+                            report.asOf + SimDuration::Hours(30), CommonLogic::ShipErrand::Survey});
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.system = &valen;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
+    Assert::AreEqual(std::size_t{3}, snapshot.ships.size());
+    Assert::AreEqual(std::wstring(L"Cradle"), snapshot.ships[0].place);
+    Assert::AreEqual(std::wstring(L"Marrow"), snapshot.ships[2].toPlace);
+
+    // Opened on the survey ship: each other body, surveyed or gone to; it lands when the flight
+    // rules say, and burns what they charge.
+    const std::vector<GameApp::SendOption> fromShip = feed.SendOptions({7, std::nullopt}, report.asOf);
+    Assert::AreEqual(std::size_t{6}, fromShip.size());
+    Assert::IsTrue(std::ranges::all_of(fromShip, [](const GameApp::SendOption& _option) { return _option.ship == 7; }));
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+      valen, cradle, veil, report.asOf, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+    Assert::IsTrue(flight.has_value());
+    Assert::IsTrue(fromShip[0].to == veil && fromShip[0].errand == CommonLogic::ShipErrand::Survey && fromShip[0].Allowed());
+    Assert::IsTrue(fromShip[0].lands == flight->arrival);
+    Assert::AreEqual(std::wstring(L"Survey Veil"), GameApp::SendErrandText(fromShip[0]));
+
+    // Opened on Marrow: the docked ships only. The settler may not found outside the home group.
+    const std::vector<GameApp::SendOption> toMarrow = feed.SendOptions({std::nullopt, marrow}, report.asOf);
+    Assert::AreEqual(std::size_t{4}, toMarrow.size());
+    Assert::IsTrue(std::ranges::none_of(toMarrow, [](const GameApp::SendOption& _option) { return _option.ship == 9; }));
+    const auto found = std::ranges::find(toMarrow, CommonLogic::ShipErrand::Found, &GameApp::SendOption::errand);
+    Assert::IsTrue(found != toMarrow.end() && found->refusal == CommonLogic::SendRefusal::OutsideHomeGroup);
+    // At its own body, a ship is there already.
+    const std::vector<GameApp::SendOption> toCradle = feed.SendOptions({7, cradle}, report.asOf);
+    Assert::IsTrue(!toCradle.empty() && toCradle[0].refusal == CommonLogic::SendRefusal::AlreadyThere);
+
+    // The send is the seat's SendShip order to the outpost's region.
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
+    Assert::AreEqual(std::size_t{6}, orders.SendOptions({7, std::nullopt}).size());
+    Assert::IsTrue(orders.SendShip(7, veil, CommonLogic::ShipErrand::Survey));
+    Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::SendShip && sent[0].ship == 7 && sent[0].site == veil);
+    Assert::IsTrue(sent[0].errand == CommonLogic::ShipErrand::Survey && sent[0].recipient == report.region);
+  }
 };
 
 // The rail (SA.6, D92): decisions first, then news, in flight, coming up and the next news; no time
@@ -860,6 +930,32 @@ public:
       Assert::IsFalse(harness.Screen().SheetSite().has_value());
       Assert::IsTrue(harness.Fixture().Snapshot().QueuedOn(free) != nullptr);
       Assert::IsTrue(harness.Shows(L"Shipyard 1"));
+    }
+  }
+
+  TEST_METHOD(TheSendSheetOpensOnABodyWhereTheSiteSheetStands)
+  {
+    // D166: the system map's "Send a ship here" opens the send sheet with a body, from outside the
+    // base view's own taps; a site tapped then takes its place.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
+    {
+      BaseHarness harness(viewport);
+      static_cast<void>(harness.Frame());
+      Assert::IsFalse(harness.Screen().Layout().ships.has_value()); // the fixture's base has no ship
+      harness.EditScreen().OpenSend({std::nullopt, CommonLogic::BodyId{1}});
+      const GameApp::BaseScreenResult open = harness.Frame();
+      Assert::IsTrue(open.sheetOpen && harness.Screen().Layout().sheet.has_value());
+      Assert::IsTrue(harness.Shows(L"SEND A SHIP"));
+      Assert::IsTrue(harness.Shows(L"No ship of the base's is docked to send."));
+      static_cast<void>(harness.Tap(L"Close"));
+      Assert::IsFalse(harness.Screen().Sending().has_value());
+
+      harness.EditScreen().OpenSend({std::nullopt, CommonLogic::BodyId{1}});
+      static_cast<void>(harness.Frame());
+      harness.EditScreen().Jump({GameApp::RailJump::Kind::Site, 0});
+      static_cast<void>(harness.Frame());
+      Assert::IsFalse(harness.Screen().Sending().has_value());
+      Assert::IsTrue(harness.Screen().SheetSite() == 0u);
     }
   }
 
