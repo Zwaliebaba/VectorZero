@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58).
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D90); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -112,6 +112,8 @@ The owner answered the tutorial design's questions on 6 December 2026, each as `
 **Decided (D73). The tutorial's first chapter is required at the first launch.** A launch with no saved run begins chapter 1, and the rest can be skipped from its end (D66). "Leave the exercise" is always on the band, so nobody is trapped. **Why.** The first chapter sets the scene, which is the gap the drill left open.
 
 **Decided (D74). The tutorial's last chapter pauses the real run at its start.** Chapter 5 is played on the player's own run at Mon 07:00, with its clock paused while the chamberlain speaks, and the clock starts when the player takes the seat. This is not the sped-up tutorial D23 sets aside: nothing in the run moves faster; it only starts later (4.2, where D58 amends D23).
+
+**Amended (D87, [Overhaul.md](Overhaul.md)).** The tutorial of D66 to D74, and G1's play half that waits on it (D68, section 9), are on hold while the overhaul is designed; the tutorial is redesigned for the new interaction once that is decided. Until then the drill stays as it is.
 
 ### 2.3 The empty visit
 
@@ -306,6 +308,8 @@ Points raised in the first review, and where they stand:
 4. **The resource bar implies one stockpile, known instantly.** Answered by D21: a pool belongs to a region and is shown on that region's row, with its age.
 5. **The player's own position is not on the map.** Answered: the seat is marked, and the ladder of regions is scaled in light-time.
 6. **Density.** Answered by "narrow first".
+
+**Amended (D78, D79, D81, [Overhaul.md](Overhaul.md)).** The overhaul moves the game from lists before the map to a visual interaction that opens on the map and the base, with a far place drawn as last reported and its age stamped on it instead of two written clocks. D49, as amended by D58, stands for today's build until the overhaul lands.
 
 **Decided (D58). The seat screens are redesigned for a reader who has never seen them, and a drill teaches them. The specification is [Interface.md](Interface.md).** The owner played the stage 4 build on 5 December 2026 and judged its screens "way too complex and not understandable": no screen said what was happening or what to do, the report of a short window contradicted itself, the two clocks were written out on every row, every control had the same weight, and the design's own words were on screen unexplained. The owner decided four things that day:
 
@@ -874,6 +878,8 @@ What stands from D35:
 
 **What it costs.** G1's play, and with it real height (MvpPlan S5.5) and the choice of layout or thrust (open question 18), move back by one stage of work.
 
+**Amended (D87).** The tutorial and G1's play half are on hold while the overhaul is designed (2.2, [Overhaul.md](Overhaul.md)).
+
 Risks, the most dangerous first, each with the cheapest test that would retire it. The list is the design partner's:
 
 1. **Commanding by report and doctrine may not be fun.** The game's reply half is the loop "read a report, decide or set a standing answer, wait, read the outcome". If that feels helpless or dull, nothing else matters. Test: the loop on the MVP's list screens, first with time sped up and then in real time.
@@ -980,7 +986,7 @@ In the order the decisions depend on each other.
 | D46 | 2026-12-04 | One open neighbourhood takes every newcomer; the world grows on the clock as well as the count; the first public universe is a test universe. |
 | D47 | 2026-12-04 | Opponents run by the game are built in three stages on one autopilot: raiders with bases and traders; settlers; rulers that plan. |
 | D48 | 2026-12-04 | Honours measure what was done within the age and grant nothing; dormancy is never shown to others, and news coarsens with age. |
-| D49 | 2026-12-04 | The mockup is direction for the look only; the screen is built from lists and two clocks, with four states of a track and no number the rules do not compute. Amended by D58. |
+| D49 | 2026-12-04 | The mockup is direction for the look only; the screen is built from lists and two clocks, with four states of a track and no number the rules do not compute. Amended by D58. The overhaul (D78, D79, D81) replaces lists before the map once it lands. |
 | D50 | 2026-12-04 | The first session leaves three things in flight and one standing answer; a build queue; a slow first situation; "next news". Provisional until a first session is built and played. |
 | D51 | 2026-12-04 | A rule of scale; anything with a clock is reported at once; a governor's request arrives as a drafted operation; one autopilot. |
 | D52 | 2026-12-04 | A burning force shows its size within a band; the price of surprise is shown to both sides. |
@@ -997,9 +1003,9 @@ In the order the decisions depend on each other.
 | D63 | 2026-12-05 | The price of buying raiders off follows the loot: the first price is a share of what the raider could sack at that target, so buying them off is paying part to save the rest. D61's rise for each earlier payment to the same base applies on top. The share is a named tuning value, set on a rerun of G1's thousand fortnights. The Briefing's comparison shows the price as it stands at that moment. Decided after G1's rerun, which found Buy them off best in 82.5% of decisive assaults with the rising price alone. Refined by D75 and D76, and implemented with them on 6 December 2026. The share is settled at 50% by D77. |
 | D64 | 2026-12-06 | The owner approved the brighter steel-blue military dashboard, spherical ocean/rock/ice planetary art, and default-visible outgoing command signals and moving ships on the map. Messages are faint projected envelopes, ships are stronger physical marks, and estimates never reveal hidden truth. See Interface.md 19 and ADR-025. This is presentation, not a change to distances, light propagation, resources or combat. |
 | D65 | 2026-12-06 | After reviewing the first native implementation, the owner requested completion of all remaining redesign items: readable planets in the main map, local/system framing, tactical route selection and disambiguation, consistent dashboard materials and icons, compact Regions summaries, category-based standing orders, and native visual validation. The fixed tilted camera, truthful coordinates, belief model, physical target sizes and explicit send semantics remain. See Interface.md 20 and ADR-026. |
-| D66 | 2026-12-06 | A tutorial replaces the drill: one guided path of about 15 minutes in four or five chapters, each ending at a resume point, skippable after the first and replayable by chapter. It runs on a small world of its own (one home, one outpost a few light-minutes away, one governor, one raider), not Arden, on the real rules, with only the raider's plan scripted. It opens on the map, then the Briefing; it teaches the visit, old light and the two clocks, beliefs against the truth, standing orders and setting something in motion towards an aim; and it stages one failure. The detailed design is in progress, in `Tutorial.md`; the drill stays as it is until the tutorial lands. |
+| D66 | 2026-12-06 | A tutorial replaces the drill: one guided path of about 15 minutes in four or five chapters, each ending at a resume point, skippable after the first and replayable by chapter. It runs on a small world of its own (one home, one outpost a few light-minutes away, one governor, one raider), not Arden, on the real rules, with only the raider's plan scripted. It opens on the map, then the Briefing; it teaches the visit, old light and the two clocks, beliefs against the truth, standing orders and setting something in motion towards an aim; and it stages one failure. The detailed design is in progress, in `Tutorial.md`; the drill stays as it is until the tutorial lands. On hold by D87. |
 | D67 | 2026-12-06 | The adviser is the ruler's chamberlain aboard the court ship: a named aide who shares the ruler's delay and so never knows more than the ruler, and who stays on as the voice of later hints. The name and the voice come with the tutorial's design. |
-| D68 | 2026-12-06 | The tutorial comes before G1's play half, so that G1 measures the game and not the onboarding. D63 and its rerun go ahead in parallel. G1's play, and with it S5.5 and the choice of layout or thrust (open question 18), move back by one stage of work. |
+| D68 | 2026-12-06 | The tutorial comes before G1's play half, so that G1 measures the game and not the onboarding. D63 and its rerun go ahead in parallel. G1's play, and with it S5.5 and the choice of layout or thrust (open question 18), move back by one stage of work. On hold by D87. |
 | D69 | 2026-12-06 | The tutorial is an exercise the chamberlain, Ines Calder, runs with the ruler aboard the court ship, on a holding of its own: Larch (home, the court ship docked there), Skerry (the outpost, 2.0 light-minutes away; governor Ana Sato) and Gall (the raiders' base). |
 | D70 | 2026-12-06 | One stretch of real time per tutorial chapter: the first 20 seconds of a signal crossing at real speed, then "Skip ahead"; every other wait is a labelled jump. |
 | D71 | 2026-12-06 | The tutorial's staged failure is met only by choice: "Meet them outside" against a ship running dark costs the guard a point, or two on a die of 1. Others get a "What if" card; the chamberlain never steers. |
@@ -1009,6 +1015,19 @@ In the order the decisions depend on each other.
 | D75 | 2026-12-06 | Refines D63: the first price of buying raiders off is the larger of the least price, 20 materials, and the share of the loot, and D61's doubling for each earlier payment to the same base applies on top. The loot is what a sack would take at that moment, half of each store above its reserve, with propellant valued at the trader's 4 materials a unit. The share starts at 50%, chosen before the rerun and not fitted to it. Refined by D76; the share is settled at 50% by D77. |
 | D76 | 2026-12-06 | Refines D63 and D75: a buy-off is paid in kind. The raider takes the price from the stores it would have looted, materials first and then propellant at the trader's 4 materials a unit, and never takes a store below its reserve, so paying part to save the rest stays literally true. Buy them off is offered wherever there is loot to take, or wherever the stores can cover the least price of 20. Where the stores above their reserves hold less than the price, the least price or a price D61 has doubled, the raider takes all that lies above them and goes. That reading is confirmed by D77. |
 | D77 | 2026-12-06 | After G1's rerun with the buy-off priced from the loot and paid in kind, which found Buy them off best in 85.6% of decisive assaults: accepted. Buying them off stays the usual right answer to an assault the defence cannot win. The loot share stays at 50%, and G1's check 1 is recorded as over for Buy them off and accepted, as Shadow's 71.8% was. D76's reading of the floor is confirmed: where the stores above their reserves hold less than the price, the raiders take everything above the reserves and leave, and never take a store below its reserve. |
+| D78 | 2026-12-07 | The overhaul covers both the start and the interaction: the run begins as one small outpost and grows (D23, D50), and the interaction is redesigned around it, the outpost-first early game designed together with it. See `Overhaul.md`. |
+| D79 | 2026-12-07 | The visual interaction follows two traditional 4X references together: a galaxy or system map with a screen per planet or colony, and a base builder with build queues and upgrade timers. A free-layout outpost is set aside. See `Overhaul.md`. |
+| D80 | 2026-12-07 | Short visits (D10) are the one commitment held as hard; the age of every fact, standing orders leading and touch-first were left open for trade, and D81 and D83 then decided two of them. A change in how the tests of D33 are held, not in D33. See `Overhaul.md`. |
+| D81 | 2026-12-07 | Light delay stays a rule and is shown visually: a near place is live and fully drawn, a far one drawn as last reported, with an age stamp, fading as the report ages, instead of text cards and two clocks. See `Overhaul.md`. |
+| D82 | 2026-12-07 | The home base and near colonies are run by hand; a far colony is handed to a governor with a build plan and priorities, and the player looks in when they choose. D9 and D51 given a face. See `Overhaul.md`. |
+| D83 | 2026-12-07 | Touch-first stays: Windows-on-ARM tablets first; the base view and maps are designed for fingers and work with a mouse. See `Overhaul.md`. |
+| D84 | 2026-12-07 | Progression is module levels plus a short research list of about 10 to 20 items, with one research queue beside the build queue; its contents are open. See `Overhaul.md`. |
+| D85 | 2026-12-07 | The home body is drawn with a fixed set of build sites, more unlocking as the command module grows; the player taps a site to build or upgrade. See `Overhaul.md`. |
+| D86 | 2026-12-07 | The new game starts at an outpost; the Arden month-3 scenario stays, for testing the rules (G1's sweeps) and as a reference for what an empire grows into. See `Overhaul.md`. |
+| D87 | 2026-12-07 | The tutorial build (MvpPlan S4.20, `Tutorial.md`) and G1's play half are on hold; nothing new is built on today's screens until the new interaction is decided, and the tutorial is redesigned for it. See `Overhaul.md`. |
+| D88 | 2026-12-07 | Every item of research is an unlock the player then decides with (a module, a ship type, a thrust option, a governor's charter); no percentage items. See `Overhaul.md`. |
+| D89 | 2026-12-07 | Research happens at home, in a lab module, live, with its queue set by hand there. See `Overhaul.md`. |
+| D90 | 2026-12-07 | The step from near to far is the bound group, by charter: the home bound group is run by hand, and founding in another group needs a governor's charter, an item of research, and that colony is governed. Builds on D37. See `Overhaul.md`. |
 
 ## 13. Glossary
 
