@@ -37,6 +37,9 @@ constexpr std::size_t POOL_BYTES = 8 + 8 + 8 + 8 + 1 + 8 + 8 + 1 + 1 + 1 + 1;
 // module, and the count of its queue.
 constexpr std::size_t OUTPOST_BYTES = 2 + 4 + 4 + (4 + 1) * std::size_t{CommonLogic::MODULE_KIND_COUNT} + 8;
 
+// An empire's research: its empire, a flag for each item, and the count of its queue.
+constexpr std::size_t RESEARCH_BYTES = 1 + std::size_t{CommonLogic::RESEARCH_ITEM_COUNT} + 8;
+
 // A governor: its region, the count of its situations, its buy-offs, rationing, its last summary,
 // the presence of its next reassessment, and the counts of its purchases and its builds. A convoy:
 // two bodies and an empire, two pools, its loads, its thrust, three times, its state, three flags, a
@@ -316,7 +319,9 @@ std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t 
     return CommonLogic::BuildRefusal::NoSuchOutpost;
   }
   const Outpost& outpost = m_outposts[_outpost];
-  if (const std::optional<CommonLogic::BuildRefusal> refusal = outpost.RefusalFor(_kind, _site))
+  // The rules, the gates of research among them, are CommonLogic's, so that the client reads them
+  // from its report (ADR-031, ADR-034).
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = CommonLogic::RefusalFor(StateOf(outpost), _kind, _site))
   {
     return refusal;
   }
@@ -400,6 +405,163 @@ std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> Universe::Can
   return refund;
 }
 
+std::optional<std::uint32_t> Universe::HomeOutpostOf(CommonLogic::EmpireId _empire) const
+{
+  for (std::size_t index = 0; index < m_outposts.size(); ++index)
+  {
+    const SettlementId settlement = m_outposts[index].SettlementOf();
+    if (settlement.index < m_world.SettlementCount() && m_world.SettlementAt(settlement).empire == _empire &&
+        m_world.SettlementAt(settlement).kind == CommonLogic::SettlementKind::Home)
+    {
+      return static_cast<std::uint32_t>(index);
+    }
+  }
+  return std::nullopt;
+}
+
+std::int32_t Universe::LabLevelOf(CommonLogic::EmpireId _empire) const
+{
+  const std::optional<std::uint32_t> home = HomeOutpostOf(_empire);
+  return home.has_value() ? m_outposts[*home].Level(CommonLogic::ModuleKind::Lab) : 0;
+}
+
+const Research* Universe::ResearchOf(CommonLogic::EmpireId _empire) const noexcept
+{
+  const auto found = std::ranges::find_if(m_research, [&](const Research& _research) { return _research.Empire() == _empire; });
+  return found == m_research.end() ? nullptr : &*found;
+}
+
+Research* Universe::ResearchFor(CommonLogic::EmpireId _empire) noexcept
+{
+  const auto found = std::ranges::find_if(m_research, [&](const Research& _research) { return _research.Empire() == _empire; });
+  return found == m_research.end() ? nullptr : &*found;
+}
+
+bool Universe::IsUnlocked(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item) const noexcept
+{
+  const Research* const research = ResearchOf(_empire);
+  return research != nullptr && research->IsResearched(_item);
+}
+
+bool Universe::IsModuleLevelUnlocked(CommonLogic::EmpireId _empire, CommonLogic::ModuleKind _kind, std::int32_t _level) const noexcept
+{
+  const std::optional<CommonLogic::ResearchItem> needed = CommonLogic::ResearchNeededFor(_kind, _level);
+  return !needed.has_value() || IsUnlocked(_empire, *needed);
+}
+
+bool Universe::IsResearchDone(CommonLogic::EmpireId _empire) const noexcept
+{
+  const Research* const research = ResearchOf(_empire);
+  return research != nullptr && research->IsTreeDone();
+}
+
+std::optional<CommonLogic::ResearchRefusal> Universe::ResearchRefusalFor(CommonLogic::EmpireId _empire,
+                                                                         CommonLogic::ResearchItem _item) const
+{
+  const Research* const research = ResearchOf(_empire);
+  const Research none(_empire);
+  if (const std::optional<CommonLogic::ResearchRefusal> refusal =
+        (research != nullptr ? *research : none).RefusalFor(_item, LabLevelOf(_empire)))
+  {
+    return refusal;
+  }
+  // A Lab stands, so the home outpost does.
+  const CommonLogic::ModuleCost cost = CommonLogic::ResearchCost(_item);
+  const CommonLogic::PlaceId region = RegionOf(m_outposts[HomeOutpostOf(_empire).value_or(0)]);
+  const auto canPay = [&](CommonLogic::Resource _resource, std::int64_t _priceTenths)
+  {
+    const std::optional<std::uint32_t> store = StoreOf(region, _resource);
+    return _priceTenths <= 0 || (store.has_value() && CanPayAboveReserve(*store, _priceTenths));
+  };
+  if (!canPay(CommonLogic::Resource::Materials, cost.materialsTenths) || !canPay(CommonLogic::Resource::Propellant, cost.propellantTenths))
+  {
+    return CommonLogic::ResearchRefusal::GoodsShort;
+  }
+  return std::nullopt;
+}
+
+std::expected<void, CommonLogic::ResearchRefusal> Universe::OrderResearch(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item)
+{
+  if (const std::optional<CommonLogic::ResearchRefusal> refusal = ResearchRefusalFor(_empire, _item))
+  {
+    return std::unexpected(*refusal);
+  }
+  const CommonLogic::ModuleCost cost = CommonLogic::ResearchCost(_item);
+  const CommonLogic::PlaceId region = RegionOf(m_outposts[HomeOutpostOf(_empire).value_or(0)]);
+  Pay(StoreOf(region, CommonLogic::Resource::Materials).value_or(0), cost.materialsTenths);
+  Pay(StoreOf(region, CommonLogic::Resource::Propellant).value_or(0), cost.propellantTenths);
+  Research* research = ResearchFor(_empire);
+  if (research == nullptr)
+  {
+    research = &m_research.emplace_back(_empire);
+  }
+  research->Enqueue(_item);
+  research->StartNext(m_now, m_queue);
+  return {};
+}
+
+std::expected<CommonLogic::ModuleCost, CommonLogic::ResearchCancelRefusal> Universe::CancelResearch(CommonLogic::EmpireId _empire,
+                                                                                                    CommonLogic::ResearchItem _item)
+{
+  Research* const research = ResearchFor(_empire);
+  if (research == nullptr)
+  {
+    return std::unexpected(CommonLogic::ResearchCancelRefusal::NotQueued);
+  }
+  if (const std::optional<CommonLogic::ResearchCancelRefusal> refusal = research->CancelRefusalFor(_item))
+  {
+    return std::unexpected(*refusal);
+  }
+  const QueuedResearch canceled = research->Cancel(_item);
+  if (canceled.done.has_value())
+  {
+    // The item under way has its one completion pending (IsConsistent), found by what it carries.
+    std::optional<EventHandle> completion;
+    static_cast<void>(m_queue.AllOf(
+      [&](const Event& _event)
+      {
+        if (_event.kind == EventKind::ResearchDone && _event.subject == _empire.index && _event.value == static_cast<std::int64_t>(_item) &&
+            _event.time == *canceled.done)
+        {
+          completion = _event.Handle();
+          return false;
+        }
+        return true;
+      }));
+    if (completion.has_value())
+    {
+      static_cast<void>(m_queue.Cancel(*completion));
+    }
+  }
+  const CommonLogic::ModuleCost refund = CommonLogic::ResearchRefund(_item, canceled.done.has_value());
+  if (const std::optional<std::uint32_t> home = HomeOutpostOf(_empire))
+  {
+    const CommonLogic::PlaceId region = RegionOf(m_outposts[*home]);
+    if (const std::optional<std::uint32_t> materials = StoreOf(region, CommonLogic::Resource::Materials))
+    {
+      Refund(*materials, refund.materialsTenths);
+    }
+    if (const std::optional<std::uint32_t> propellant = StoreOf(region, CommonLogic::Resource::Propellant))
+    {
+      Refund(*propellant, refund.propellantTenths);
+    }
+  }
+  research->StartNext(m_now, m_queue);
+  return refund;
+}
+
+void Universe::FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item)
+{
+  Research* const research = ResearchFor(_empire);
+  if (research == nullptr || !research->Finish(_item, m_now))
+  {
+    return;
+  }
+  research->StartNext(m_now, m_queue);
+  // What is researched opens levels the seats judge from their reports (ADR-031).
+  ReportOutposts(_empire);
+}
+
 void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind)
 {
   if (_outpost >= m_outposts.size() || !m_outposts[_outpost].Finish(_kind, m_now))
@@ -415,9 +577,9 @@ void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _
   case CommonLogic::ModuleKind::Depot:
     UpdateStores(RegionOf(m_outposts[_outpost]));
     break;
-  // Command's sites, staff, slots and crews, and Habitat's staff, are read from the levels as they
-  // stand. What the Lab, the Shipyard, the Array, Defences and the Dock give comes with the later
-  // tasks of stage A (SA.2, SA.3 and after; ADR-029).
+  // Command's sites, staff, slots and crews, Habitat's staff and the tiers the Lab opens (SA.2,
+  // ADR-031) are read from the levels as they stand. What the Shipyard, the Array, Defences and the
+  // Dock give comes with the later tasks of stage A (SA.3 and after; ADR-029).
   case CommonLogic::ModuleKind::Command:
   case CommonLogic::ModuleKind::Habitat:
   case CommonLogic::ModuleKind::Lab:
@@ -443,7 +605,7 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
   report.body = m_world.SettlementAt(outpost.SettlementOf()).body;
   report.region = RegionOf(outpost);
   report.asOf = m_now;
-  report.state = outpost.State();
+  report.state = StateOf(outpost);
 
   // When each build finishes if nothing more is added: those under way when their crews finish
   // them, and those that wait, in order, on the crew that falls idle first.
@@ -492,6 +654,37 @@ void Universe::ReportOutposts(CommonLogic::PlaceId _region)
       m_world.Broadcast(_region, OutpostReportOf(index), m_now, m_delayScaleHundredths, m_queue);
     }
   }
+}
+
+void Universe::ReportOutposts(CommonLogic::EmpireId _empire)
+{
+  std::vector<CommonLogic::PlaceId> regions;
+  for (const Outpost& outpost : m_outposts)
+  {
+    const SettlementId settlement = outpost.SettlementOf();
+    const CommonLogic::PlaceId region = RegionOf(outpost);
+    if (settlement.index < m_world.SettlementCount() && m_world.SettlementAt(settlement).empire == _empire &&
+        std::ranges::find(regions, region) == regions.end())
+    {
+      regions.push_back(region);
+      ReportOutposts(region);
+    }
+  }
+}
+
+CommonLogic::OutpostState Universe::StateOf(const Outpost& _outpost) const
+{
+  CommonLogic::OutpostState state = _outpost.State();
+  if (_outpost.SettlementOf().index < m_world.SettlementCount())
+  {
+    const Settlement& settlement = m_world.SettlementAt(_outpost.SettlementOf());
+    state.atHome = settlement.kind == CommonLogic::SettlementKind::Home;
+    for (std::size_t index = 0; index < state.researched.size(); ++index)
+    {
+      state.researched[index] = IsUnlocked(settlement.empire, static_cast<CommonLogic::ResearchItem>(index));
+    }
+  }
+  return state;
 }
 
 CommonLogic::PlaceId Universe::RegionOf(const Outpost& _outpost) const
@@ -921,7 +1114,13 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   }
 
   // Universe format 12: the bases, their modules and their queues (SA.1, ADR-029).
-  static_cast<void>(SerializeItems(_archive, m_outposts, OUTPOST_BYTES));
+  if (!SerializeItems(_archive, m_outposts, OUTPOST_BYTES))
+  {
+    return;
+  }
+
+  // Universe format 12, extended by SA.2: each empire's research and its Lab's queue (ADR-031).
+  static_cast<void>(SerializeItems(_archive, m_research, RESEARCH_BYTES));
 }
 
 bool Universe::IsConsistent() const
@@ -979,6 +1178,8 @@ bool Universe::IsConsistent() const
   // For each outpost, the completions pending for each kind of module.
   std::vector<std::array<std::uint8_t, CommonLogic::MODULE_KIND_COUNT>> modulesBuilt(m_outposts.size());
   OpportunityStream::PendingEvents opportunityEvents = m_stream.NoEventsYet();
+  // For each empire's research, the completions pending of the item under way.
+  std::vector<std::uint8_t> researchDone(m_research.size(), 0);
   const auto governorIndex = [this](std::uint32_t _subject) -> std::optional<std::size_t>
   {
     const auto found =
@@ -1116,6 +1317,19 @@ bool Universe::IsConsistent() const
           std::ranges::any_of(queue, [&](const QueuedBuild& _build) { return _build.kind == kind && _build.done == _event.time; });
         return due && ++modulesBuilt[_event.subject][static_cast<std::size_t>(_event.value)] == 1;
       }
+      // An item's completion is of the item under way in its empire's Lab, due then, once.
+      case EventKind::ResearchDone:
+      {
+        const auto found =
+          std::ranges::find_if(m_research, [&](const Research& _research) { return _research.Empire().index == _event.subject; });
+        if (found == m_research.end() || found->Queue().empty())
+        {
+          return false;
+        }
+        const QueuedResearch& underWay = found->Queue().front();
+        return static_cast<std::int64_t>(underWay.item) == _event.value && underWay.done == _event.time &&
+               ++researchDone[static_cast<std::size_t>(found - m_research.begin())] == 1;
+      }
       // The stream's events are of opportunities it holds, in the states they are for (ADR-033).
       case EventKind::OpportunityArises:
       case EventKind::OpportunityOffered:
@@ -1228,6 +1442,20 @@ bool Universe::IsConsistent() const
       {
         return false;
       }
+    }
+  }
+
+  // Every empire's research is of an empire, once, keeps its own rules, and has its one completion
+  // pending for the item under way.
+  for (std::size_t index = 0; index < m_research.size(); ++index)
+  {
+    const Research& research = m_research[index];
+    if (!research.IsConsistent(m_now) ||
+        std::ranges::any_of(m_research.begin(), m_research.begin() + static_cast<std::ptrdiff_t>(index),
+                            [&](const Research& _earlier) { return _earlier.Empire() == research.Empire(); }) ||
+        (!research.Queue().empty() && researchDone[index] == 0))
+    {
+      return false;
     }
   }
 
@@ -1454,6 +1682,13 @@ void Universe::Fire(const Event& _event)
     if (_event.value >= 0 && _event.value < CommonLogic::MODULE_KIND_COUNT)
     {
       FireModuleBuilt(_event.subject, static_cast<CommonLogic::ModuleKind>(_event.value));
+    }
+    return;
+  case EventKind::ResearchDone:
+    if (_event.subject <= UINT8_MAX && _event.value >= 0 && _event.value < CommonLogic::RESEARCH_ITEM_COUNT)
+    {
+      FireResearchDone(CommonLogic::EmpireId{static_cast<std::uint8_t>(_event.subject)},
+                       static_cast<CommonLogic::ResearchItem>(_event.value));
     }
     return;
   case EventKind::OpportunityArises:
@@ -1762,6 +1997,7 @@ void Universe::FirePool(const Event& _event)
   case EventKind::OperationStep:
   case EventKind::BuildDone:
   case EventKind::ModuleBuilt:
+  case EventKind::ResearchDone:
   case EventKind::OpportunityArises:
   case EventKind::OpportunityOffered:
   case EventKind::OpportunityExpires:

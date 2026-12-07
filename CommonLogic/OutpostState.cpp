@@ -111,6 +111,12 @@ std::int32_t OutpostState::HighestLevelOf(ModuleKind _kind) const noexcept
   return _kind == ModuleKind::Command ? std::min(commandHighestLevel, HighestLevel(_kind)) : HighestLevel(_kind);
 }
 
+bool OutpostState::IsLevelResearched(ModuleKind _kind, std::int32_t _level) const noexcept
+{
+  const std::optional<ResearchItem> needed = ResearchNeededFor(_kind, _level);
+  return !needed.has_value() || (static_cast<std::size_t>(*needed) < researched.size() && researched[static_cast<std::size_t>(*needed)]);
+}
+
 std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _kind, std::optional<std::int32_t> _site) noexcept
 {
   if (IndexOf(_kind) >= _state.levels.size())
@@ -126,6 +132,15 @@ std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _k
   if (next == 1 && command < CommandLevelFor(_kind))
   {
     return BuildRefusal::NotAllowedYet;
+  }
+  // Research gates a level, and the Lab stands at home only (SA.2, ADR-031).
+  if (!_state.IsLevelResearched(_kind, next))
+  {
+    return BuildRefusal::NotResearched;
+  }
+  if (_kind == ModuleKind::Lab && !_state.atHome)
+  {
+    return BuildRefusal::NotAtHome;
   }
   if (_kind != ModuleKind::Command && next > HighestLevelBesideCommand(command))
   {

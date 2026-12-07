@@ -189,6 +189,7 @@
     <ClInclude Include="OpportunityStream.h" />
     <ClInclude Include="Outpost.h" />
     <ClInclude Include="RaidPlan.h" />
+    <ClInclude Include="Research.h" />
     <ClInclude Include="RulersDesk.h" />
     <ClInclude Include="RunRecorder.h" />
     <ClInclude Include="ScaleLoads.h" />
@@ -208,6 +209,7 @@
     <ClCompile Include="OpportunityStream.cpp" />
     <ClCompile Include="Outpost.cpp" />
     <ClCompile Include="RaidPlan.cpp" />
+    <ClCompile Include="Research.cpp" />
     <ClCompile Include="RulersDesk.cpp" />
     <ClCompile Include="RunRecorder.cpp" />
     <ClCompile Include="ScaleLoads.cpp" />

@@ -283,6 +283,7 @@ public:
     Assert::IsTrue(report.body == week.cradle);
     Assert::IsTrue(report.region == week.start.region);
     Assert::IsTrue(report.asOf == SimTime::Start());
+    Assert::IsTrue(report.state.atHome);
     Assert::AreEqual(1, report.state.Level(ModuleKind::Command));
     Assert::AreEqual(1, report.state.Level(ModuleKind::Mine));
     Assert::AreEqual(1, report.state.Level(ModuleKind::IceWorks));
