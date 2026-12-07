@@ -1,5 +1,7 @@
 # Vector:Zero — The tutorial
 
+**On hold (D87, 7 December 2026):** nothing here is built while the overhaul is designed (`Overhaul.md`), and this tutorial will be redesigned for the overhaul's new interaction.
+
 A design for the guided tutorial that replaces the drill of `Interface.md` 11 (`GameDesign.md` D66 to D74; MvpPlan S4.20). It is a design only. Nothing here is built. The owner decided its direction (D66 to D68) and then answered all ten of its open questions, each as recommended (D69 to D74, and two engineering calls recorded in MvpPlan S4.20). Section 17 lists them. Like `Interface.md`, it says what the player sees and touches, word for word; `GameDesign.md` says what the game is, and `MvpPlan.md` the order it is built in.
 
 **Where it comes from.** The owner played the drill on 6 December 2026 and was still lost: they did not know **what they were looking at** or **what they were supposed to do**. The owner answered seven questions the same day (the brief), and the conductor added four points to answer (section 3). The owner's answers are taken as fixed here:
