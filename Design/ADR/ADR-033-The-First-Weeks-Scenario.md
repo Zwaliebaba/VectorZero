@@ -100,9 +100,30 @@ This ADR proposed the second, and the owner decided it as D134: **no fight rule 
 - **What a taking does when it lands:**
   - **A derelict** costs 1 propellant and gives 5 materials, into the stores up to their limits (D127).
   - **A body worth claiming** costs 1 material. The taken opportunity is the record for stage B, and its origin is the body.
-  - **A survey find:** `// HOOK(SA.2)` in `OpportunityStream::TakeHoursOffResearch`. It should take 2 hours off the research under way. Until SA.2 lands, it is recorded and does nothing.
-  - **A trader's offer:** `// HOOK(SA.3)` in `OpportunityStream::CallTrader`. It should send the trader's ship to Cradle, with goods changing hands when it docks (D125). Until SA.3 lands, it is recorded and nothing is paid or delivered.
-  - **Payment.** A cost is paid only from what the stores hold above their reserves (D45). A taking that cannot pay when it lands **lapses**, as an order does.
+  - **A survey find** takes 2 hours off the research under way, through SA.2's research (see "The hooks", below).
+  - **A trader's offer** calls SA.3's trader's ship to Cradle, and the goods change hands when it docks (D125; see "The hooks", below).
+  - **Payment.** A cost is paid only from what the stores hold above their reserves (D45). A derelict or a claim that cannot pay when its taking lands **lapses**, as an order does. A trader's offer is paid when its ship docks, not when the taking lands (below).
+
+### The hooks, wired
+
+SA.4 left a marked hook for each of SA.2's and SA.3's effects. Both are wired since SA.2, SA.3 and SA.4 are on main.
+
+**A trader's offer (D125).** `OpportunityStream::CallTrader` calls `Universe::DispatchTrader(outpost, from, goods)`:
+
+- **The outpost** is the home outpost of the stream's region's empire, Cradle's (`HomeOutpostOf`).
+- **The ship starts in the home bound group (D139),** so that it docks within hours, as D125 says: from the group's first body that is not the home base's own, which is Veil in Valen. The offer itself still arises at Marrow; only the ship starts near Hollin. At SA.3's 1 g the flight is 3.1's Cradle–Veil time, 3 h 33 (measured, below). A group with no other body sends no ship, and the offer lapses. This branch first sent the ship from the offer's origin, Marrow, a flight of 2 d 5 h 43 min; the owner set that aside with D139.
+- **The goods** are the offer's kind in 3.1's table, in tenths: the ship brings the kind's gain and takes its cost. A trader's offer of propellant brings 4 propellant and takes 6 materials; one of materials brings 6 materials and takes 4 propellant.
+- **Who pays, and when.** SA.4's stream paid when a taking landed, from above the reserves, and lapsed what could not pay. SA.3's trader pays when its ship docks, from above the reserves, and if the stores cannot pay then, nothing changes hands and the ship goes home. The two disagreed for a trader's offer. **The trader's rule is kept,** because D125's text is that "the goods change hands when it docks, hours later": nothing is paid when the taking lands, and a trader's offer never lapses for want of goods. It is taken when the ship is called, and whether the goods changed hands is the ship's `traded`. It lapses only if no ship can be sent: no home outpost, or no flight from the origin.
+- **The ship is seen on the map with SA.8, not before (D140).** Until then it is seen by no sensor and no seat, and a trade reaches the rail as news when the ship docks. Making it a contact is not a small change to the sensors; ADR-032's "The trader's ship on the map" is the plan for SA.8.
+
+**A survey find (D120).** `OpportunityStream::TakeHoursOffResearch` calls `Universe::HastenResearch(empire, 2 h)`, for the empire of the stream's region:
+
+- **The item under way at the home Lab** is done 2 hours sooner. Its done time moves, and its `ResearchDone` event is taken out of the queue and scheduled again at the new time (`Research::Hasten`), so the save holds the moved time and the one event that matches it, as ADR-031's loader requires.
+- **With less than 2 hours left,** the item is done at the moment the taking lands: its `ResearchDone` is scheduled at that moment and fires next, and the item that waits starts then. What is left of the 2 hours is lost; it is not carried to the next item.
+- **With no Lab, or nothing under way,** the find is still taken, costs nothing, as 3.1 has it, and does nothing: the hours are not banked for a later item. This is the smallest rule that follows 3.1's "2 hours off the research under way": there is no research under way to take them off. It does not lapse, because nothing was short; lapsing is for a taking that cannot pay. `Model.py`'s greedy player takes a find only while research is under way, so the model never meets the case.
+- **Nothing in the save changes.** A moved done time is a done time, and its event an event; ADR-006's layout is unchanged.
+
+Measured with a probe built from this tree under GCC 13 at -O1, in `FirstWeekTests`' stream: the first trader's offer of propellant, taken at the first ten-minute step at which it is open, 26 h into the run, is docked at Cradle 12,771,018 ms, 3 h 32 min 51 s, later. `ATakenTradersOfferCallsTheTradersShip` logs it.
 - **States.** On its way, open, taking, taken, declined, expired and lapsed.
 - **Events.** Four new event kinds, numbered after the 24 to 31 that SA.2 and SA.3 hold:
   - 32, `OpportunityArises`;
@@ -153,19 +174,23 @@ The fortnight's mix is a small sample of the pinned stream. It is short of trade
 - `MakeSystem` for each kind;
 - 3.1's mix and expiries, read from the tuning.
 
-`GameLogicTests` grows from 190 to 203 tests with `FirstWeekTests`:
+`GameLogicTests` grew from 190 to 203 tests with `FirstWeekTests`, and from 246 to 250, on main at 3bc6eeb, with the hooks':
 
 - **The layout and the start.** The base is 0.5 AU from Hollin through the fortnight. The start is D94's on Cradle: the stores at D128's start, the seat at Cradle, holding Cradle's outpost report from the start, nothing far away, and Command's sensor.
 - **The scout.** It is sighted at the seat 4 to 5 minutes after it leaves, at least a day ahead, and arrives at 10:31 on day 5 (to the hour).
 - **The week-2 raid.** It has 2 points, arrives on day 11, and is sighted at least two days ahead, less ten minutes.
 - **A guard ship holds against the scout.** It stays at Cradle with its point and no siege starts. Without it, the scout lays siege.
+- **Defences 1 alone turn the scout back** (D135, D136): with no guard, the scout fights the walls, is destroyed, no siege starts, and Defences fall to 0.
 - **The fortnight's stream.** It offers 53 to 59 opportunities in the first 14 days, each kind among them. Each arises within 90 minutes of its slot and is offered after its light from Marrow. Each expires its kind's hours after it is offered.
 - **An offer opens with its light** and not before, and expires on the millisecond.
 - **The mix** holds over a thousand offers, each kind within 30 of its share.
 - **Every run sees the same stream,** whatever its seed.
-- **Taking, declining and refusals.** A derelict and a claim pay and give, and a survey find and a trader's offer wait on their hooks. A decline is final, and refusals are given for an answer to an offer not open, for one that does not exist and for a seat that is not the stream's.
+- **Taking, declining and refusals.** A derelict and a claim pay and give; a survey find with no Lab is taken and does nothing, and a trader's offer pays nothing when it lands. A decline is final, and refusals are given for an answer to an offer not open, for one that does not exist and for a seat that is not the stream's.
 - **Catch-up.** A week played to day 12 with a guard, answering at 08:00 and 20:00, gives the same state hash and the same stream straight through as with eight saves and loads. The loads fall while an offer is on its way, at the scout's sighting and arrival, and at the raid's sighting.
 - **The save round trip** is to the same bytes in Valen, and a save cut short is refused.
+- **A trader's offer, taken,** sends a trader's ship from Veil to Cradle with the offer's goods, docking 3 h 33 later, within a minute (D139). Nothing changes hands when the taking lands; at docking the stores lose its six materials and gain its four propellant against a run that declined it, and the ship flies home and is gone.
+- **A survey find, taken,** moves the item under way 2 hours sooner, to the millisecond, and the next item starts then; with half an hour left, the item is done the moment the taking lands; with nothing under way, the find does nothing.
+- **The hooks across saves.** A run that takes a find and a trader's offer gives the same state hash straight through as saved and loaded right after each taking, while the find's earlier completion is pending, while the trader flies in and back, and as it docks.
 - **Arden runs no stream,** and saves and loads in Arden.
 
 `DoctrineTests`' cut of a save back to format 8 takes off the stream's byte as well.
