@@ -3,6 +3,7 @@
 #include "MapMarks.h"
 
 #include "Framing.h"
+#include "ShipKind.h"
 #include "Tuning.h"
 #include "Units.h"
 
@@ -51,6 +52,12 @@ std::vector<std::size_t> MarksUnder(std::span<const MapMark> _marks, NeuronClien
                              return a < b || (a == b && _a > _b);
                            });
   return under;
+}
+
+bool IsTrader(const CommonLogic::PlaceView& _view, CommonLogic::ForceId _contact) noexcept
+{
+  const CommonLogic::IdentificationReading* known = _view.FindIdentification(_contact);
+  return known != nullptr && known->identification.empire == CommonLogic::TRADER_EMPIRE;
 }
 
 TrackLook LookOf(CommonLogic::TrackState _state) noexcept

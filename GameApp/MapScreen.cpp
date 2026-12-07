@@ -69,6 +69,7 @@ constexpr double POPOVER_WIDTH_MILLIMETERS = 75.0;
 
 constexpr Color CONTACT_COLOR = {0.827f, 0.553f, 0.502f, 1.0f};
 constexpr Color SHIP_COLOR = {0.580f, 0.765f, 0.894f, 1.0f};
+constexpr Color TRADER_COLOR = {0.694f, 0.753f, 0.796f, 1.0f}; // the theme's steel: neither yours nor an enemy's
 constexpr Color GRID_COLOR = {0.40f, 0.57f, 0.71f, 0.085f};
 /// A mark's shadow is this many times as wide as the mark, and drawn in its colour at this strength:
 /// on the dark of space a shadow has to be lighter than what it falls on to be seen at all.
@@ -715,6 +716,15 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     item.color = CONTACT_COLOR;
     item.radiusPixels = markRadius;
     item.caption = CaptionForContact(track, assessment, _feed.now, system, settlements, _feed.startSinceMonday);
+    if (IsTrader(view, track.contact))
+    {
+      // The trader's ship (D140, ADR-037): named, in a neutral colour, and with no card to open,
+      // since it threatens nothing. Its shape still says what its track's state is.
+      item.color = TRADER_COLOR;
+      item.caption.name = L"Trader's ship";
+      item.caption.hasCard = false;
+      item.caption.details = L"A trader's ship, calling at your base to trade. It fights no one. " + item.caption.summary + L".";
+    }
     item.label = item.caption.name + L" · " + std::wstring(StateWords(assessment.state));
     item.priority = 1;
     items.push_back(std::move(item));
@@ -1582,7 +1592,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     const double age = std::max(0.0, (_feed.now - report.lightLeft).InSeconds());
     fastest = std::max(fastest, TrackSpeedMetersPerSecond(report, assessment, _feed.now));
     const float share = paint.Share(assessment.positionMeters);
-    const auto contact = [&](float _alpha) { return CONTACT_COLOR.WithAlpha(_alpha * share); };
+    const Color drawn = IsTrader(view, track->contact) ? TRADER_COLOR : CONTACT_COLOR;
+    const auto contact = [&](float _alpha) { return drawn.WithAlpha(_alpha * share); };
     if (look.course)
     {
       if (assessment.stopMeters.has_value() && assessment.stopTime.has_value() && *assessment.stopTime > _feed.now)

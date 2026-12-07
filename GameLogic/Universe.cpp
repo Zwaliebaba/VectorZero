@@ -938,10 +938,41 @@ std::optional<std::uint32_t> Universe::DispatchTrader(std::uint32_t _outpost, Co
   trader.body = _from;
   trader.origin = _from;
   trader.goods = _goods;
+  trader.force = TraderForceAt(_from);
   const auto index = static_cast<std::uint32_t>(m_ships.size());
   m_ships.push_back(trader);
   Fly(index, *flight, CommonLogic::ShipErrand::Trade);
+
+  // The ship is seen (D140, ADR-037): a force of the trader empire flies its legs, the same flight
+  // planned from the same place at the same moment, so the sensors see it by the rules every contact
+  // is seen by. The region it calls at names it at once, so no governor counts it as a threat.
+  const CommonLogic::ForceId force = *m_ships[index].force;
+  static_cast<void>(m_world.Dispatch(force, settlement.body, {CommonLogic::TRADER_SHIP_THRUST_MILLI_G, std::nullopt}, m_now,
+                                     m_delayScaleHundredths, m_queue));
+  m_world.Announce(settlement.region, {force, CommonLogic::TRADER_EMPIRE, m_world.ForceAt(force).strengthPoints, m_now}, m_now,
+                   m_delayScaleHundredths, m_queue);
   return index;
+}
+
+CommonLogic::ForceId Universe::TraderForceAt(CommonLogic::BodyId _body)
+{
+  // A trader's ship that has gone home waits there, and is the one called again: the map shows one
+  // trader at its port, not one for every call.
+  for (const Ship& ship : m_ships)
+  {
+    if (ship.kind != CommonLogic::ShipKind::Trader || !ship.force.has_value() || m_world.DockedAt(*ship.force, m_now) != _body)
+    {
+      continue;
+    }
+    const CommonLogic::ForceId force = *ship.force;
+    const bool calling =
+      std::ranges::any_of(m_ships, [&](const Ship& _other) { return _other.force == force && _other.state != ShipState::Gone; });
+    if (!calling)
+    {
+      return force;
+    }
+  }
+  return m_world.AddForce(CommonLogic::TRADER_EMPIRE, CommonLogic::TRADER_SHIP_STRENGTH_POINTS, _body);
 }
 
 bool Universe::CanPayAboveReserves(CommonLogic::PlaceId _region, const CommonLogic::ModuleCost& _cost) const
@@ -1111,10 +1142,15 @@ void Universe::FireShipArrives(std::uint32_t _ship, CommonLogic::SimTime _arriva
   {
     Trade(_ship);
     const Ship& trader = m_ships[_ship];
-    const std::optional<CommonLogic::Flight> back =
-      CommonLogic::PlanFlight(System(), trader.body, trader.origin, m_now, {CommonLogic::TRADER_SHIP_THRUST_MILLI_G, std::nullopt});
+    const CommonLogic::FlightProfile profile{CommonLogic::TRADER_SHIP_THRUST_MILLI_G, std::nullopt};
+    const std::optional<CommonLogic::Flight> back = CommonLogic::PlanFlight(System(), trader.body, trader.origin, m_now, profile);
     if (back.has_value())
     {
+      // Its force flies the way back with it, as it flew the way in (ADR-037).
+      if (trader.force.has_value())
+      {
+        static_cast<void>(m_world.Dispatch(*trader.force, trader.origin, profile, m_now, m_delayScaleHundredths, m_queue));
+      }
       Fly(_ship, *back, CommonLogic::ShipErrand::Leave);
     }
     else
@@ -2082,7 +2118,8 @@ bool Universe::IsConsistent() const
     const bool founding = ship.state == ShipState::Founding;
     const bool trading = ship.errand == CommonLogic::ShipErrand::Trade || ship.errand == CommonLogic::ShipErrand::Leave;
     if (ship.outpost >= m_outposts.size() || ship.body.index >= bodyCount || ship.origin.index >= bodyCount ||
-        guard != ship.force.has_value() || (ship.force.has_value() && ship.force->index >= forceCount) ||
+        (guard && !ship.force.has_value()) || (ship.force.has_value() && !guard && !trader) ||
+        (ship.force.has_value() && ship.force->index >= forceCount) ||
         (guard && (ship.state != ShipState::Docked || ship.flight.has_value())) || flying != ship.flight.has_value() ||
         founding != ship.foundingDone.has_value() || (flying && shipArrivals[index] != 1) || (founding && foundings[index] != 1) ||
         (founding && ship.kind != CommonLogic::ShipKind::Settler) || (flying && trader != trading))

@@ -53,6 +53,15 @@ constexpr std::int64_t BUY_OFF_PRICE_CEILING_TENTHS = std::int64_t{1} << 50;
   return std::max(1, (_report.strengthLowPoints + _report.strengthHighPoints) / 2);
 }
 
+/// Whether _view may count the contact of _track as an enemy of _empire: unless it names it, as a
+/// shadow's sighting or a trader's call does (D140, ADR-037), as of an empire that is not.
+[[nodiscard]] bool MayBeHostile(const CommonLogic::PlaceView& _view, const World& _world, const CommonLogic::Track& _track,
+                                CommonLogic::EmpireId _empire)
+{
+  const CommonLogic::IdentificationReading* known = _view.FindIdentification(_track.contact);
+  return known == nullptr || _world.AreHostile(known->identification.empire, _empire);
+}
+
 /// The contact of _situation as _view counts it: its band, or nothing where it is not tracked.
 [[nodiscard]] std::int32_t ContactPoints(const CommonLogic::PlaceView& _view, const Situation& _situation)
 {
@@ -206,11 +215,7 @@ void Governor::Assess(Universe& _universe)
   };
 
   // A contact the governor knows to be no enemy is no threat; one it cannot name may be.
-  const auto threat = [&](const CommonLogic::Track& _track)
-  {
-    const CommonLogic::IdentificationReading* known = view.FindIdentification(_track.contact);
-    return known == nullptr || world.AreHostile(known->identification.empire, place.empire);
-  };
+  const auto threat = [&](const CommonLogic::Track& _track) { return MayBeHostile(view, world, _track, place.empire); };
   const SimDuration reach = SimDuration::Hours(CommonLogic::INBOUND_REACH_HOURS);
 
   for (const Settlement& settlement : world.Settlements())
@@ -745,7 +750,9 @@ void Governor::Apply(Universe& _universe, std::uint32_t _situation, Response _re
     {
       for (const CommonLogic::Track& track : place.view.Tracks())
       {
-        if (CommonLogic::IsInbound(track, now, world.System(), body, place.view.Cover()))
+        // Only a contact that may be an enemy weighs against the reserve: not a trader (ADR-037).
+        if (MayBeHostile(place.view, world, track, place.empire) &&
+            CommonLogic::IsInbound(track, now, world.System(), body, place.view.Cover()))
         {
           enemy += BandPoints(track.Current().report);
         }

@@ -12,6 +12,7 @@
 #include "RulersDesk.h"
 #include "SaveArchive.h"
 #include "Ship.h"
+#include "ShipKind.h"
 #include "SimTime.h"
 #include "StartingOutpost.h"
 #include "Tuning.h"
@@ -761,6 +762,62 @@ public:
     static_cast<void>(
       universe.AdvanceTo(docks + (docks - universe.Opportunities()[offer].answered.value_or(docks)) + SimDuration::Hours(1)));
     Assert::IsTrue(universe.Ships().front().state == GameLogic::ShipState::Gone);
+  }
+
+  // D140 and ADR-037: the trader's ship is seen. A force of the trader empire, of one point, flies
+  // its legs with it, the same flights; the seat tracks it by the rules every contact is tracked by,
+  // and was told at the call that it is the trader's, so no situation is raised for it. Home at Veil,
+  // it waits, and the next call sends the same force. A save and reload in flight changes nothing.
+  TEST_METHOD(TheTradersShipIsAContactNamedAsTheTradersAndNoThreat)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    GameLogic::Universe& universe = week.universe;
+    static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Minutes(10)));
+    const GameLogic::TraderGoods goods{{0, 4 * CommonLogic::TENTHS_PER_UNIT}, {6 * CommonLogic::TENTHS_PER_UNIT, 0}};
+    Assert::IsTrue(universe.DispatchTrader(week.start.outpost, week.veil, goods) == 0u);
+
+    const GameLogic::Ship& trader = universe.Ships().front();
+    Assert::IsTrue(trader.force.has_value());
+    const CommonLogic::ForceId force = trader.force.value_or(CommonLogic::ForceId{});
+    const GameLogic::World& truth = universe.Truth();
+    Assert::IsTrue(truth.ForceAt(force).empire == CommonLogic::TRADER_EMPIRE);
+    Assert::AreEqual(CommonLogic::TRADER_SHIP_STRENGTH_POINTS, truth.ForceAt(force).strengthPoints);
+    Assert::IsFalse(truth.AreHostile(CommonLogic::TRADER_EMPIRE, GameLogic::PLAYER_EMPIRE));
+    Assert::IsFalse(truth.AreHostile(CommonLogic::TRADER_EMPIRE, GameLogic::RAIDER_EMPIRE));
+    Assert::IsTrue(truth.ForceAt(force).flight.has_value() && trader.flight.has_value());
+    Assert::IsTrue(truth.ForceAt(force).flight->arrival == trader.flight->arrival, L"The force flies the ship's own flight");
+    const SimTime docks = trader.flight->arrival;
+
+    // Half way: the seat holds its track, names it as the trader's, and nothing is raised.
+    static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Minutes(100)));
+    const CommonLogic::PlaceView& view = universe.View(week.seat);
+    Assert::IsTrue(view.Find(force) != nullptr);
+    const CommonLogic::IdentificationReading* named = view.FindIdentification(force);
+    Assert::IsTrue(named != nullptr && named->identification.empire == CommonLogic::TRADER_EMPIRE);
+    Assert::IsTrue(view.Situations().empty());
+
+    // Saved and read back in flight, it goes on the same.
+    const NeuronCore::SaveArchive written = universe.Save();
+    auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
+    std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
+    Assert::IsTrue(loaded.has_value());
+    Assert::AreEqual(universe.StateHash(), loaded->StateHash());
+
+    // It docks, trades and flies home with its force, and is gone there; the force waits at Veil.
+    static_cast<void>(universe.AdvanceTo(docks));
+    Assert::IsTrue(universe.Ships().front().traded);
+    const std::optional<CommonLogic::Flight>& back = universe.Ships().front().flight;
+    Assert::IsTrue(back.has_value() && truth.ForceAt(force).flight.has_value() && truth.ForceAt(force).flight->arrival == back->arrival);
+    static_cast<void>(universe.AdvanceTo(back->arrival + SimDuration::Minutes(1)));
+    static_cast<void>(loaded->AdvanceTo(back->arrival + SimDuration::Minutes(1)));
+    Assert::AreEqual(universe.StateHash(), loaded->StateHash());
+    Assert::IsTrue(universe.Ships().front().state == GameLogic::ShipState::Gone);
+    Assert::IsTrue(truth.DockedAt(force, universe.Now()) == week.veil);
+    Assert::IsTrue(universe.View(week.seat).Situations().empty());
+
+    // The next call sends the same force, so the map shows one trader, not one for every call.
+    Assert::IsTrue(universe.DispatchTrader(week.start.outpost, week.veil, goods) == 1u);
+    Assert::IsTrue(universe.Ships()[1].force == force);
   }
 
   // D120 and ADR-033: a survey find takes two hours off the item under way at the home Lab, and its
