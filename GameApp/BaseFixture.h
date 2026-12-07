@@ -11,11 +11,12 @@ namespace GameApp
 {
 
 /// A stand-in for the base model of SA.1, so that the base view and the rail can be built and seen
-/// before it lands (ADR-030). It holds one base at one of two moments and plays the rules of the
-/// provisional tables of Overhaul.md 3.1, as Tools/OverhaulTuning/Model.py plays them: one module of
-/// each kind per settlement, one level of a module queued at a time, paid when queued from what lies
-/// above the reserve, built by Command's crews in the order queued. Every figure it shows is computed
-/// from those tables; none is typed in for the picture. It is not the world, and it is never fed to a
+/// before it lands (ADR-030). It holds one base at one of two moments and plays the provisional
+/// tables of Overhaul.md 3.1 by SA.1's rules: one module of each kind per outpost, one level of a
+/// module queued at a time, refusals in BuildRefusal's order, paid when queued from what lies above
+/// the reserve, built by Command's crews in the order queued, and a build cancelled for all its cost
+/// while it waits and half once under way (D126). No research gates anything: that is SA.2's. Every
+/// figure it shows is computed from those tables; none is typed in for the picture. It is not the world, and it is never fed to a
 /// real run: the base view shows it only behind --base or the developer page.
 ///
 /// It goes when the view is wired to SA.1's messages.
@@ -41,7 +42,8 @@ public:
 
   [[nodiscard]] BaseSnapshot Snapshot() const;
   [[nodiscard]] std::vector<SiteOffer> Offers(std::uint32_t _site) const;
-  bool Enqueue(std::uint32_t _site, ModuleKind _module);
+  bool Enqueue(std::uint32_t _site, ModuleKind _kind);
+  bool Cancel(ModuleKind _kind);
 
   /// The fixture's offers and enqueue as the base view reaches them. The fixture must outlive them.
   [[nodiscard]] BaseOrders Orders();
@@ -50,19 +52,22 @@ private:
   struct Entry
   {
     std::uint32_t site = 0;
-    ModuleKind module = ModuleKind::Command;
-    std::uint32_t level = 0;
+    ModuleKind kind = ModuleKind::Command;
+    std::int32_t level = 0;
     CommonLogic::SimDuration duration;
-    std::optional<CommonLogic::SimTime> end; // set once a crew takes it
+    ModuleCost paid;
+    std::optional<CommonLogic::SimTime> done; // set once a crew takes it
   };
 
-  [[nodiscard]] std::uint32_t LevelOf(ModuleKind _kind) const noexcept;
-  [[nodiscard]] std::uint32_t ProjectedLevel(ModuleKind _kind) const noexcept;
+  [[nodiscard]] std::int32_t LevelOf(ModuleKind _kind) const noexcept;
+  [[nodiscard]] std::int32_t ProjectedLevel(ModuleKind _kind) const noexcept;
   [[nodiscard]] std::uint32_t SiteCount() const noexcept;
-  [[nodiscard]] std::uint32_t Crews() const noexcept;
-  [[nodiscard]] std::uint32_t Slots() const noexcept;
-  [[nodiscard]] std::uint32_t StaffHoused() const noexcept;
-  [[nodiscard]] std::uint32_t StaffUsed(std::optional<ModuleKind> _adding) const noexcept;
+  [[nodiscard]] std::int32_t SitesUsed() const noexcept;
+  [[nodiscard]] std::int32_t Crews() const noexcept;
+  [[nodiscard]] std::int32_t Slots() const noexcept;
+  [[nodiscard]] std::int32_t StaffHoused() const noexcept;
+  [[nodiscard]] std::int32_t StaffNeeded(std::optional<ModuleKind> _adding) const noexcept;
+  [[nodiscard]] ModuleCost RefundOf(const Entry& _entry) const noexcept;
   [[nodiscard]] GoodReading Materials() const noexcept;
   [[nodiscard]] GoodReading Propellant() const noexcept;
   /// When each entry of the queue ends, the waiting ones as if nothing more were added.
@@ -81,9 +86,6 @@ private:
   std::vector<Entry> m_queue;
   std::int64_t m_materialsTenths = 0;
   std::int64_t m_propellantTenths = 0;
-  bool m_dugInDefenses = false; // the research Defences needs (3.1)
-  bool m_deepArray = false;     // the research Array 3 needs
-  bool m_veil = false;          // the near settlement, founded, sharing the pool (D21)
   std::vector<RailItem> m_news; // what has happened, newest last
 };
 

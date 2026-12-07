@@ -32,12 +32,14 @@ struct RailCard
   std::wstring detail;
   std::wstring when; // "No deadline", "Decide by Fri 10:31", "18:02", "Due 22:45"
   std::wstring age;  // "Seen 4 min ago": every fact that came from somewhere else has one
+  bool loss = false; // something is being lost now, such as output over a full store: drawn as a warning
   RailJump jump;
 };
 
 /// The rail's cards for _base in the order D92 gives them: decisions first, the nearest decide-by
-/// first and those with none after; then news, the newest first; then what is in flight and what is
-/// coming up, each the soonest first; and last the one card that says when the next news comes,
+/// first and those with none after, then a warning for each store that is full while it still fills
+/// (D127: what passes its limit is lost); then news, the newest first; then what is in flight and what
+/// is coming up, each the soonest first; and last the one card that says when the next news comes,
 /// which is the soonest of everything in flight, coming up or building. A build of the queue is
 /// coming up when it ends. At most _newsShown news cards are kept.
 [[nodiscard]] std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShown = 3);

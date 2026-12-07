@@ -39,7 +39,7 @@ std::wstring_view ModuleName(ModuleKind _kind) noexcept
   return L"Module";
 }
 
-std::wstring ModuleLevelName(ModuleKind _kind, std::uint32_t _level)
+std::wstring ModuleLevelName(ModuleKind _kind, std::int32_t _level)
 {
   return std::format(L"{} {}", ModuleName(_kind), _level);
 }
@@ -55,15 +55,65 @@ std::wstring UnitsText(std::int64_t _tenths)
   return std::format(L"{}{}.{}", sign, magnitude / 10, magnitude % 10);
 }
 
-std::uint32_t BaseSnapshot::SitesUsed() const noexcept
+std::int32_t BaseSnapshot::SitesUsed() const noexcept
 {
-  return static_cast<std::uint32_t>(std::ranges::count_if(sites, [](const BaseSite& _site) { return _site.module.has_value(); }));
+  // A site is used when a module stands on it or a new one is queued for it.
+  std::int32_t used = 0;
+  for (std::uint32_t site = 0; site < sites.size(); ++site)
+  {
+    if (sites[site].kind.has_value() || QueuedOn(site) != nullptr)
+    {
+      ++used;
+    }
+  }
+  return used;
 }
 
 const BaseQueueEntry* BaseSnapshot::QueuedOn(std::uint32_t _site) const noexcept
 {
   const auto found = std::ranges::find(queue, _site, &BaseQueueEntry::site);
   return found == queue.end() ? nullptr : &*found;
+}
+
+std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
+{
+  if (_offer.standsOnSite.has_value())
+  {
+    return std::format(L"{} has its {}, on site {}: upgrade it there.", _base.place, ModuleName(_offer.kind), *_offer.standsOnSite + 1);
+  }
+  if (!_offer.refusal.has_value())
+  {
+    return {};
+  }
+  switch (*_offer.refusal)
+  {
+  case BuildRefusal::NoSuchOutpost:
+    return L"There is no outpost here.";
+  case BuildRefusal::HighestLevel:
+    return L"At its highest level.";
+  case BuildRefusal::NotAllowedYet:
+  case BuildRefusal::TooFarAboveCommand:
+    return std::format(L"Needs Command {}.", _offer.commandLevelNeeded);
+  case BuildRefusal::AlreadyQueued:
+    return L"A level of it is already in the queue.";
+  case BuildRefusal::QueueFull:
+    return std::format(L"The queue is full: {} of {} slots.", _base.queue.size(), _base.queueSlots);
+  case BuildRefusal::NoFreeSite:
+    return L"Every site is built on or queued for.";
+  case BuildRefusal::StaffShort:
+    return std::format(L"Needs staff: {} of {} housed. A Habitat houses more.", _offer.staffAfter, _offer.staffHoused);
+  case BuildRefusal::GoodsShort:
+  {
+    const std::int64_t materials = std::max<std::int64_t>(0, _base.pool.materials.amountTenths - _base.pool.materials.reserveTenths);
+    const std::int64_t propellant = std::max<std::int64_t>(0, _base.pool.propellant.amountTenths - _base.pool.propellant.reserveTenths);
+    if (materials < _offer.cost.materialsTenths)
+    {
+      return std::format(L"Needs {} materials above the reserve; {} spare.", UnitsText(_offer.cost.materialsTenths), UnitsText(materials));
+    }
+    return std::format(L"Needs {} propellant above the reserve; {} spare.", UnitsText(_offer.cost.propellantTenths), UnitsText(propellant));
+  }
+  }
+  return {};
 }
 
 } // namespace GameApp

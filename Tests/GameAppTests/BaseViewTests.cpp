@@ -60,7 +60,7 @@ constexpr NeuronClient::Size BASE_DESKTOP = {5'200.0f, 2'900.0f};
 {
   for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
   {
-    if (!_base.sites[site].module.has_value() && _base.QueuedOn(site) == nullptr)
+    if (!_base.sites[site].kind.has_value() && _base.QueuedOn(site) == nullptr)
     {
       return site;
     }
@@ -72,7 +72,7 @@ constexpr NeuronClient::Size BASE_DESKTOP = {5'200.0f, 2'900.0f};
 {
   for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
   {
-    if (_base.sites[site].module == _kind)
+    if (_base.sites[site].kind == _kind)
     {
       return site;
     }
@@ -86,8 +86,8 @@ void Build(BaseFixture& _fixture, ModuleKind _kind)
   const BaseSnapshot before = _fixture.Snapshot();
   const std::optional<std::uint32_t> held = SiteOf(before, _kind);
   const std::uint32_t site = held.has_value() ? *held : FreeSite(before);
-  Assert::IsTrue(_fixture.Enqueue(site, _kind), GameApp::ModuleName(_kind).data());
-  _fixture.AdvanceTo(_fixture.Snapshot().queue.back().end);
+  Assert::IsTrue(_fixture.Enqueue(site, _kind), std::wstring(GameApp::ModuleName(_kind)).c_str());
+  _fixture.AdvanceTo(_fixture.Snapshot().queue.back().finishes);
 }
 
 /// Frames of the base view, as the client draws them.
@@ -190,11 +190,11 @@ public:
   {
     const BaseSnapshot start = BaseFixture(BaseFixture::Moment::Start).Snapshot();
     Assert::AreEqual(std::size_t{6}, start.sites.size());
-    Assert::IsTrue(start.sites[0].module == ModuleKind::Command && start.sites[0].level == 1);
-    Assert::AreEqual(3u, start.SitesUsed());
+    Assert::IsTrue(start.sites[0].kind == ModuleKind::Command && start.sites[0].level == 1);
+    Assert::AreEqual(3, start.SitesUsed());
     Assert::IsTrue(SiteOf(start, ModuleKind::Mine).has_value() && SiteOf(start, ModuleKind::IceWorks).has_value());
     Assert::IsTrue(start.queue.empty());
-    Assert::AreEqual(2u, start.queueSlots);
+    Assert::AreEqual(2, start.queueSlots);
     // Stores full at Command's store; Mine 1 makes 6 a day, Ice works 1 makes 2 and the settlement burns 1.
     Assert::AreEqual(std::int64_t{1'500}, start.pool.materials.amountTenths);
     Assert::AreEqual(std::int64_t{1'500}, start.pool.materials.limitTenths);
@@ -203,8 +203,8 @@ public:
     Assert::AreEqual(std::int64_t{10}, start.pool.propellant.ratePerDayTenths);
     Assert::IsFalse(start.pool.reportedAt.has_value());
     // Staffing (D98): Mine 1 and Ice works 1 need one each; Command 1 houses six.
-    Assert::AreEqual(2u, start.staffUsed);
-    Assert::AreEqual(6u, start.staffHoused);
+    Assert::AreEqual(2, start.staffNeeded);
+    Assert::AreEqual(6, start.staffHoused);
   }
 
   TEST_METHOD(OffersFollowTheCurveOf3Point1)
@@ -212,26 +212,26 @@ public:
     BaseFixture fixture(BaseFixture::Moment::Start);
     const std::uint32_t free = FreeSite(fixture.Snapshot());
     const std::vector<GameApp::SiteOffer> offers = fixture.Offers(free);
-    const auto shipyard = std::ranges::find(offers, ModuleKind::Shipyard, &GameApp::SiteOffer::module);
+    const auto shipyard = std::ranges::find(offers, ModuleKind::Shipyard, &GameApp::SiteOffer::kind);
     Assert::IsTrue(shipyard != offers.end());
     Assert::IsTrue(shipyard->Allowed());
-    Assert::AreEqual(std::int64_t{20}, shipyard->materialsTenths); // 2/0 at step 1
-    Assert::AreEqual(std::int64_t{0}, shipyard->propellantTenths);
-    Assert::IsTrue(shipyard->buildTime == SimDuration::Minutes(8));
+    Assert::AreEqual(std::int64_t{20}, shipyard->cost.materialsTenths); // 2/0 at step 1
+    Assert::AreEqual(std::int64_t{0}, shipyard->cost.propellantTenths);
+    Assert::IsTrue(shipyard->duration == SimDuration::Minutes(8));
 
     // Command 2 is step 6: 6/1 and 15 h 50 min.
     const std::vector<GameApp::SiteOffer> command = fixture.Offers(0);
     Assert::AreEqual(std::size_t{1}, command.size());
-    Assert::AreEqual(2u, command.front().level);
-    Assert::AreEqual(std::int64_t{60}, command.front().materialsTenths);
-    Assert::AreEqual(std::int64_t{10}, command.front().propellantTenths);
-    Assert::IsTrue(command.front().buildTime == SimDuration::Minutes(950));
+    Assert::AreEqual(2, command.front().level);
+    Assert::AreEqual(std::int64_t{60}, command.front().cost.materialsTenths);
+    Assert::AreEqual(std::int64_t{10}, command.front().cost.propellantTenths);
+    Assert::IsTrue(command.front().duration == SimDuration::Minutes(950));
 
     // Defences and the Dock need Command 2, and a free site does not take a second Mine.
     for (const ModuleKind kind : {ModuleKind::Defenses, ModuleKind::Dock, ModuleKind::Mine})
     {
-      const auto offer = std::ranges::find(offers, kind, &GameApp::SiteOffer::module);
-      Assert::IsTrue(offer != offers.end() && !offer->Allowed(), GameApp::ModuleName(kind).data());
+      const auto offer = std::ranges::find(offers, kind, &GameApp::SiteOffer::kind);
+      Assert::IsTrue(offer != offers.end() && !offer->Allowed(), std::wstring(GameApp::ModuleName(kind)).c_str());
     }
   }
 
@@ -243,14 +243,14 @@ public:
     BaseSnapshot queued = fixture.Snapshot();
     Assert::AreEqual(std::int64_t{1'480}, queued.pool.materials.amountTenths);
     Assert::AreEqual(std::size_t{1}, queued.queue.size());
-    Assert::IsTrue(queued.queue.front().start.has_value());
-    Assert::IsTrue(queued.queue.front().end == At(8));
+    Assert::IsTrue(queued.queue.front().UnderWay());
+    Assert::IsTrue(queued.queue.front().finishes == At(8));
 
     fixture.AdvanceTo(At(7));
-    Assert::IsFalse(fixture.Snapshot().sites[free].module.has_value());
+    Assert::IsFalse(fixture.Snapshot().sites[free].kind.has_value());
     fixture.AdvanceTo(At(8));
     const BaseSnapshot built = fixture.Snapshot();
-    Assert::IsTrue(built.sites[free].module == ModuleKind::Shipyard);
+    Assert::IsTrue(built.sites[free].kind == ModuleKind::Shipyard);
     Assert::IsTrue(built.queue.empty());
     Assert::IsTrue(std::ranges::any_of(built.rail, [](const RailItem& _item) { return _item.title == L"Shipyard 1 finished"; }));
   }
@@ -262,12 +262,36 @@ public:
     Assert::IsTrue(fixture.Enqueue(*SiteOf(start, ModuleKind::Mine), ModuleKind::Mine));
     Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
     const BaseSnapshot queued = fixture.Snapshot();
-    Assert::IsTrue(queued.queue[0].end == At(21)); // Mine 2 is step 2
-    Assert::IsFalse(queued.queue[1].start.has_value());
-    Assert::IsTrue(queued.queue[1].end == At(29)); // the Lab, step 1, after it
-    // The queue is full at Command 1's two slots.
+    Assert::IsTrue(queued.queue[0].finishes == At(21)); // Mine 2 is step 2
+    Assert::IsFalse(queued.queue[1].UnderWay());
+    Assert::IsTrue(queued.queue[1].finishes == At(29)); // the Lab, step 1, after it
+    // The queue is full at Command 1's two slots, and that is the refusal given, ahead of any after it.
     const std::vector<GameApp::SiteOffer> more = fixture.Offers(FreeSite(queued));
     Assert::IsTrue(std::ranges::none_of(more, &GameApp::SiteOffer::Allowed));
+    const auto array = std::ranges::find(more, ModuleKind::Array, &GameApp::SiteOffer::kind);
+    Assert::IsTrue(array != more.end() && array->refusal == GameApp::BuildRefusal::QueueFull);
+    const auto dock = std::ranges::find(more, ModuleKind::Dock, &GameApp::SiteOffer::kind);
+    Assert::IsTrue(dock != more.end() && dock->refusal == GameApp::BuildRefusal::NotAllowedYet && dock->commandLevelNeeded == 2);
+  }
+
+  TEST_METHOD(CancelingRefundsAllWhileWaitingAndHalfOnceBegun)
+  {
+    // D126. Mine 2 is under way and the Lab waits behind it; both cost 2 materials.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    Assert::IsTrue(fixture.Enqueue(*SiteOf(fixture.Snapshot(), ModuleKind::Mine), ModuleKind::Mine));
+    Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
+    const BaseSnapshot queued = fixture.Snapshot();
+    Assert::AreEqual(std::int64_t{1'460}, queued.pool.materials.amountTenths);
+    Assert::AreEqual(std::int64_t{20}, queued.queue[1].refund.materialsTenths);
+    Assert::AreEqual(std::int64_t{10}, queued.queue[0].refund.materialsTenths);
+
+    Assert::IsTrue(fixture.Cancel(ModuleKind::Lab));
+    Assert::AreEqual(std::int64_t{1'480}, fixture.Snapshot().pool.materials.amountTenths);
+    Assert::IsTrue(fixture.Cancel(ModuleKind::Mine));
+    const BaseSnapshot canceled = fixture.Snapshot();
+    Assert::AreEqual(std::int64_t{1'490}, canceled.pool.materials.amountTenths);
+    Assert::IsTrue(canceled.queue.empty());
+    Assert::IsFalse(fixture.Cancel(ModuleKind::Mine));
   }
 
   TEST_METHOD(StaffingRefusesPastTheHabitatCap)
@@ -282,11 +306,11 @@ public:
       Build(fixture, kind);
     }
     const BaseSnapshot full = fixture.Snapshot();
-    Assert::AreEqual(6u, full.staffUsed);
+    Assert::AreEqual(6, full.staffNeeded);
     const std::vector<GameApp::SiteOffer> ice = fixture.Offers(*SiteOf(full, ModuleKind::IceWorks));
     Assert::IsTrue(ice.front().level == 3);
     Assert::IsFalse(ice.front().Allowed());
-    Assert::IsTrue(ice.front().blockedBecause.starts_with(L"Needs staff"));
+    Assert::IsTrue(ice.front().refusal == GameApp::BuildRefusal::StaffShort);
     Assert::IsFalse(fixture.Enqueue(*SiteOf(full, ModuleKind::IceWorks), ModuleKind::IceWorks));
   }
 };
@@ -311,6 +335,7 @@ public:
     const std::vector<std::wstring> titles = [&]
     {
       std::vector<std::wstring> out;
+      out.reserve(cards.size());
       for (const GameApp::RailCard& card : cards)
       {
         out.push_back(card.title);
@@ -338,6 +363,25 @@ public:
                                        { return _card.heading == RailHeading::ComingUp && _card.title == L"Lab 1 finished"; }));
     Assert::AreEqual(std::wstring(L"Lab 1 finished"), cards.back().title);
     Assert::AreEqual(std::wstring(L"07:08"), cards.back().when);
+  }
+
+  TEST_METHOD(AFullStoreThatStillFillsIsAWarning)
+  {
+    // D94's start holds Command's store full, and Mine 1 and Ice works 1 still produce (D127).
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    std::vector<GameApp::RailCard> cards = GameApp::RailCards(fixture.Snapshot());
+    const auto warnings = [&cards] { return std::ranges::count_if(cards, &GameApp::RailCard::loss); };
+    Assert::AreEqual(std::ptrdiff_t{2}, static_cast<std::ptrdiff_t>(warnings()));
+    // The first decision still leads (D106); the warnings follow it among what needs the player.
+    Assert::AreEqual(std::wstring(L"Three free sites: what to build next?"), cards[0].title);
+    Assert::IsTrue(cards[1].loss && cards[1].heading == RailHeading::NeedsYou);
+    Assert::AreEqual(std::wstring(L"Materials store full"), cards[1].title);
+    Assert::AreEqual(std::wstring(L"Propellant store full"), cards[2].title);
+    // Spending materials below their limit takes their warning away; the Lab costs no propellant.
+    Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
+    cards = GameApp::RailCards(fixture.Snapshot());
+    Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(warnings()));
+    Assert::IsTrue(std::ranges::none_of(cards, [](const GameApp::RailCard& _card) { return _card.title == L"Materials store full"; }));
   }
 
   TEST_METHOD(EveryFactFromAfarCarriesItsAge)
@@ -455,7 +499,7 @@ public:
     static_cast<void>(harness.Tap(L"Three free sites: what to build next?"));
     const std::optional<std::uint32_t> site = harness.Screen().SheetSite();
     Assert::IsTrue(site.has_value());
-    Assert::IsFalse(harness.Fixture().Snapshot().sites[*site].module.has_value());
+    Assert::IsFalse(harness.Fixture().Snapshot().sites[*site].kind.has_value());
   }
 
   TEST_METHOD(EscapeClosesTheSheetAndBriefingLeaves)

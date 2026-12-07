@@ -198,14 +198,37 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   };
 
   std::vector<RailCard> cards;
+  cards.reserve(_base.rail.size() + _base.queue.size() + 3); // the items, the builds, two stores and the next news
 
-  // Decisions: the nearest decide-by first, those without one after, each kept in the model's order.
+  // Decisions: the nearest decide-by first, then those without one, each kept in the model's order;
+  // then what is being lost now. The first decision of a run, what to build on the free sites, leads
+  // the rail as D106 has it, even while the stores it starts with are full.
   std::vector<const RailItem*> decisions = ofSection(RailSection::Decision);
   std::ranges::stable_sort(decisions, {}, [](const RailItem* _item) { return _item->decideBy.value_or(NEVER); });
   for (const RailItem* item : decisions)
   {
     cards.push_back(CardOf(*item, now));
   }
+  const auto storeFull = [&](const GoodReading& _good, std::wstring_view _name)
+  {
+    if (_good.limitTenths <= 0 || _good.amountTenths < _good.limitTenths || _good.ratePerDayTenths <= 0)
+    {
+      return;
+    }
+    RailCard card;
+    card.heading = RailHeading::NeedsYou;
+    card.tag = L"Store full";
+    card.title = std::format(L"{} store full", Capitalized(std::wstring(_name)));
+    card.detail = std::format(L"What passes {} is lost. Spend it, or build a Depot.", UnitsText(_good.limitTenths));
+    card.loss = true;
+    if (_base.pool.reportedAt.has_value())
+    {
+      card.age = AgeText(*_base.pool.reportedAt, now);
+    }
+    cards.push_back(std::move(card));
+  };
+  storeFull(_base.pool.materials, L"materials");
+  storeFull(_base.pool.propellant, L"propellant");
 
   // News: the newest first.
   std::vector<const RailItem*> news = ofSection(RailSection::News);
@@ -217,6 +240,7 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
 
   // In flight, then coming up: the soonest first. The queue's builds are coming up as they end.
   std::vector<RailItem> due;
+  due.reserve(_base.rail.size() + _base.queue.size());
   for (const RailItem& item : _base.rail)
   {
     if (item.section == RailSection::InFlight || item.section == RailSection::ComingUp)
@@ -228,9 +252,9 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   {
     RailItem build;
     build.section = RailSection::ComingUp;
-    build.title = ModuleLevelName(entry.module, entry.level) + L" finished";
-    build.detail = entry.start.has_value() ? std::wstring(L"Building now.") : std::wstring(L"Waiting in the queue.");
-    build.at = entry.end;
+    build.title = ModuleLevelName(entry.kind, entry.level) + L" finished";
+    build.detail = entry.UnderWay() ? std::wstring(L"Building now.") : std::wstring(L"Waiting in the queue.");
+    build.at = entry.finishes;
     build.jump = {RailJump::Kind::Site, entry.site};
     due.push_back(std::move(build));
   }
@@ -300,7 +324,7 @@ float EventRail::CardHeight(const NeuronClient::Ui& _ui, const RailCard& _card, 
 bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCard& _card, std::size_t _index, bool _tagged)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
-  const Color color = ColorOf(theme, _card.heading);
+  const Color color = _card.loss ? theme.warning : ColorOf(theme, _card.heading);
   const bool decision = _card.heading == RailHeading::NeedsYou;
   const NeuronClient::WidgetId id = NeuronClient::MakeId("rail-card", _index);
 
@@ -321,7 +345,8 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
 
   const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
   const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
-  _ui.DrawGlyph(GlyphOf(_card.heading), {_area.left + bar + padding, y, _area.left + bar + padding + glyph, y + glyph}, color);
+  _ui.DrawGlyph(_card.loss ? NeuronClient::Glyph::Triangle : GlyphOf(_card.heading),
+                {_area.left + bar + padding, y, _area.left + bar + padding + glyph, y + glyph}, color);
   if (decision || _tagged)
   {
     std::wstring tag = _card.tag;
@@ -434,7 +459,7 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
                 {header.left, header.Center().y - glyph * 0.5f, header.left + glyph, header.Center().y + glyph * 0.5f}, theme.needs);
   _ui.LabelLine({header.left + glyph * 1.6f, header.top, header.right, header.bottom}, L"EVENTS", smallBold, theme.mutedText);
   const auto decisions = static_cast<std::size_t>(std::ranges::count(cards, RailHeading::NeedsYou, &RailCard::heading));
-  const std::wstring count = decisions == 1 ? std::wstring(L"1 decision") : std::format(L"{} decisions", decisions);
+  const std::wstring count = std::format(L"{} {}", decisions, decisions == 1 ? L"needs you" : L"need you");
 
   // The paging buttons sit at the right of the heading; the count stands just left of them.
   const float buttonWidth = rowHeight;

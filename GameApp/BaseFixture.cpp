@@ -35,29 +35,28 @@ struct ModuleRules
   std::int64_t materialsShareHalves = 0;
   std::int64_t propellantShareHalves = 0;
   bool staffed = false;
-  std::uint32_t commandLevel = 1;
-  bool needsDugInDefenses = false;
+  std::int32_t commandLevel = 1;
 };
 
 // In the order of ModuleKind.
 constexpr std::array<ModuleRules, MODULE_KIND_COUNT> MODULE_RULES = {{
-  {{4, 6, 7, 7, 8}, 6, 1, false, 1, false},         // Command
-  {{1, 2, 3, 4, 5, 6, 7, 8}, 3, 0, true, 1, false}, // Mine
-  {{1, 2, 3, 4, 5, 6, 7, 8}, 3, 0, true, 1, false}, // Ice works
-  {{2, 3, 4, 5, 6, 7}, 4, 0, true, 1, false},       // Depot
-  {{1, 4, 7}, 4, 1, true, 1, false},                // Shipyard
-  {{1, 3, 5, 7}, 3, 0, true, 1, false},             // Array
-  {{1, 3, 6}, 4, 1, true, 1, false},                // Lab
-  {{3, 4, 5, 6, 7}, 4, 0, true, 2, true},           // Defences
-  {{3, 4, 5, 6, 7}, 3, 0, true, 2, false},          // Dock
-  {{2, 3, 4, 5, 6, 7}, 3, 0, false, 1, false},      // Habitat
+  {{4, 6, 7, 7, 8}, 6, 1, false, 1},         // Command
+  {{1, 2, 3, 4, 5, 6, 7, 8}, 3, 0, true, 1}, // Mine
+  {{1, 2, 3, 4, 5, 6, 7, 8}, 3, 0, true, 1}, // Ice works
+  {{2, 3, 4, 5, 6, 7}, 4, 0, true, 1},       // Depot
+  {{2, 3, 4, 5, 6, 7}, 3, 0, false, 1},      // Habitat
+  {{1, 3, 6}, 4, 1, true, 1},                // Lab
+  {{1, 4, 7}, 4, 1, true, 1},                // Shipyard
+  {{1, 3, 5, 7}, 3, 0, true, 1},             // Array
+  {{3, 4, 5, 6, 7}, 4, 0, true, 2},          // Defences
+  {{3, 4, 5, 6, 7}, 3, 0, true, 2},          // Dock
 }};
 
 constexpr std::array<std::uint32_t, 5> COMMAND_SITES = {6, 7, 8, 9, 10};
-constexpr std::array<std::uint32_t, 5> COMMAND_STAFF = {6, 7, 8, 9, 10};
-constexpr std::array<std::uint32_t, 5> COMMAND_QUEUE_SLOTS = {2, 3, 4, 4, 5};
-constexpr std::array<std::uint32_t, 5> COMMAND_CREWS = {1, 1, 2, 2, 2};
-constexpr std::uint32_t MODULE_LEVELS_ABOVE_COMMAND = 3;
+constexpr std::array<std::int32_t, 5> COMMAND_STAFF = {6, 7, 8, 9, 10};
+constexpr std::array<std::int32_t, 5> COMMAND_QUEUE_SLOTS = {2, 3, 4, 4, 5};
+constexpr std::array<std::int32_t, 5> COMMAND_CREWS = {1, 1, 2, 2, 2};
+constexpr std::int32_t MODULE_LEVELS_ABOVE_COMMAND = 3;
 constexpr std::uint32_t MAXIMUM_SITES = 10;
 
 constexpr std::array<std::int64_t, 8> MINE_MATERIALS_PER_DAY = {6, 8, 9, 10, 12, 14, 16, 18};
@@ -74,11 +73,10 @@ struct Store
 constexpr Store COMMAND_STORE = {150, 30, 60, 15};
 constexpr std::array<Store, 6> DEPOT_STORE = {
   {{80, 40, 40, 20}, {120, 60, 60, 30}, {170, 85, 85, 40}, {230, 115, 115, 55}, {300, 150, 150, 75}, {380, 190, 190, 95}}};
-constexpr std::array<std::uint32_t, 6> HABITAT_STAFF = {4, 8, 13, 19, 26, 34};
+constexpr std::array<std::int32_t, 6> HABITAT_STAFF = {4, 8, 13, 19, 26, 34};
 constexpr std::array<std::uint32_t, 5> DEFENCES_DUG_IN_POINTS = {1, 2, 3, 4, 5};
 constexpr std::uint32_t COMMAND_BERTHS = 2;
 constexpr std::array<std::uint32_t, 5> DOCK_BERTHS = {2, 4, 6, 8, 10};
-constexpr std::uint32_t ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3;
 
 // The start (D94): the stores hold Command's store, full.
 constexpr std::int64_t START_MATERIALS = 150;
@@ -95,13 +93,13 @@ constexpr std::int64_t TENTHS = 10;
   return MODULE_RULES[static_cast<std::size_t>(_kind)];
 }
 
-[[nodiscard]] std::uint32_t MaximumLevel(ModuleKind _kind) noexcept
+[[nodiscard]] std::int32_t HighestLevel(ModuleKind _kind) noexcept
 {
   const ModuleRules& rules = RulesOf(_kind);
-  return static_cast<std::uint32_t>(std::ranges::count_if(rules.steps, [](std::uint8_t _step) { return _step != 0; }));
+  return static_cast<std::int32_t>(std::ranges::count_if(rules.steps, [](std::uint8_t _step) { return _step != 0; }));
 }
 
-[[nodiscard]] std::size_t StepIndex(ModuleKind _kind, std::uint32_t _level) noexcept
+[[nodiscard]] std::size_t StepIndex(ModuleKind _kind, std::int32_t _level) noexcept
 {
   return static_cast<std::size_t>(RulesOf(_kind).steps[_level - 1]) - 1;
 }
@@ -113,27 +111,21 @@ constexpr std::int64_t TENTHS = 10;
   return (_twice % 2 != 0 && half % 2 != 0) ? half + 1 : half;
 }
 
-struct Cost
-{
-  std::int64_t materials = 0;
-  std::int64_t propellant = 0;
-};
-
-[[nodiscard]] Cost CostOf(ModuleKind _kind, std::uint32_t _level) noexcept
+[[nodiscard]] ModuleCost CostOf(ModuleKind _kind, std::int32_t _level) noexcept
 {
   const ModuleRules& rules = RulesOf(_kind);
   const std::int64_t units = STEP_COST_UNITS[StepIndex(_kind, _level)];
   const std::int64_t materials =
     rules.materialsShareHalves == 0 ? 0 : std::max<std::int64_t>(1, HalfRoundedEven(units * rules.materialsShareHalves));
-  return {materials, HalfRoundedEven(units * rules.propellantShareHalves)};
+  return {materials * TENTHS, HalfRoundedEven(units * rules.propellantShareHalves) * TENTHS};
 }
 
-[[nodiscard]] SimDuration BuildTimeOf(ModuleKind _kind, std::uint32_t _level) noexcept
+[[nodiscard]] SimDuration BuildTimeOf(ModuleKind _kind, std::int32_t _level) noexcept
 {
   return SimDuration::Minutes(STEP_MINUTES[StepIndex(_kind, _level)]);
 }
 
-[[nodiscard]] std::uint32_t StaffFor(std::uint32_t _level) noexcept
+[[nodiscard]] std::int32_t StaffFor(std::int32_t _level) noexcept
 {
   return (_level + 1) / 2;
 }
@@ -161,9 +153,9 @@ struct Cost
 }
 
 /// What one level of a module gives, in the words of 3.1's last column.
-[[nodiscard]] std::vector<std::wstring> GivesOf(ModuleKind _kind, std::uint32_t _level)
+[[nodiscard]] std::vector<std::wstring> GivesOf(ModuleKind _kind, std::int32_t _level)
 {
-  const std::size_t index = _level - 1;
+  const auto index = static_cast<std::size_t>(_level - 1);
   switch (_kind)
   {
   case ModuleKind::Command:
@@ -209,9 +201,9 @@ struct Cost
     }
     if (_level == 3)
     {
-      return {L"Sees hard burns to 100 AU, low burns to 3 AU", L"Sees coasting ships to 300,000 km"};
+      return {L"Sees hard burns to 100 AU, low burns to 3 AU", L"Sees coasting ships to 300,000 km", L"Needs the research Deep array"};
     }
-    return {L"Sees hard burns to 100 AU, low burns to 10 AU", L"Sees coasting ships to 400,000 km"};
+    return {L"Sees hard burns to 100 AU, low burns to 10 AU", L"Sees coasting ships to 400,000 km", L"Needs the research Deep array"};
   case ModuleKind::Lab:
     if (_level == 1)
     {
@@ -262,12 +254,11 @@ BaseFixture::BaseFixture(Moment _moment)
   m_sites[5] = {ModuleKind::Array, 1};
   m_materialsTenths = 640;
   m_propellantTenths = 380;
-  m_veil = false;
 
-  // Habitat 1 on the last free site, under way; Mine 4 waits behind it.
-  m_queue.push_back({6, ModuleKind::Habitat, 1, BuildTimeOf(ModuleKind::Habitat, 1),
-                     m_now - SimDuration::Minutes(9) + BuildTimeOf(ModuleKind::Habitat, 1)});
-  m_queue.push_back({1, ModuleKind::Mine, 4, BuildTimeOf(ModuleKind::Mine, 4), std::nullopt});
+  // Habitat 1 on the last free site, under way for nine minutes; Mine 4 waits behind it.
+  const SimDuration habitat = BuildTimeOf(ModuleKind::Habitat, 1);
+  m_queue.push_back({6, ModuleKind::Habitat, 1, habitat, CostOf(ModuleKind::Habitat, 1), m_now - SimDuration::Minutes(9) + habitat});
+  m_queue.push_back({1, ModuleKind::Mine, 4, BuildTimeOf(ModuleKind::Mine, 4), CostOf(ModuleKind::Mine, 4), std::nullopt});
 
   const SimTime command2 = SimTime{} + SimDuration::Days(1) + SimDuration::Hours(6) + SimDuration::Minutes(55);
   m_news.push_back(
@@ -290,7 +281,7 @@ void BaseFixture::AdvanceTo(SimTime _now)
     }
     Settle(*next);
     m_now = *next;
-    const auto done = std::ranges::find(m_queue, *next, [](const Entry& _entry) { return _entry.end.value_or(SimTime::Milliseconds(-1)); });
+    const auto done = std::ranges::find(m_queue, next, &Entry::done);
     const Entry finished = *done;
     m_queue.erase(done);
     Finish(finished);
@@ -305,9 +296,9 @@ std::optional<SimTime> BaseFixture::NextEnd() const noexcept
   std::optional<SimTime> next;
   for (const Entry& entry : m_queue)
   {
-    if (entry.end.has_value() && (!next.has_value() || *entry.end < *next))
+    if (entry.done.has_value() && (!next.has_value() || *entry.done < *next))
     {
-      next = entry.end;
+      next = entry.done;
     }
   }
   return next;
@@ -316,11 +307,11 @@ std::optional<SimTime> BaseFixture::NextEnd() const noexcept
 void BaseFixture::Finish(const Entry& _entry)
 {
   Settle(m_now);
-  m_sites[_entry.site] = {_entry.module, _entry.level};
+  m_sites[_entry.site] = {_entry.kind, _entry.level};
   RailItem news;
   news.section = RailSection::News;
-  news.title = ModuleLevelName(_entry.module, _entry.level) + L" finished";
-  const std::vector<std::wstring> gives = GivesOf(_entry.module, _entry.level);
+  news.title = ModuleLevelName(_entry.kind, _entry.level) + L" finished";
+  const std::vector<std::wstring> gives = GivesOf(_entry.kind, _entry.level);
   news.detail = gives.empty() ? std::wstring{} : gives.front() + L".";
   news.at = m_now;
   news.jump = {RailJump::Kind::Site, _entry.site};
@@ -332,14 +323,14 @@ void BaseFixture::StartWaiting()
   for (Entry& entry : m_queue)
   {
     const auto running =
-      static_cast<std::uint32_t>(std::ranges::count_if(m_queue, [](const Entry& _entry) { return _entry.end.has_value(); }));
+      static_cast<std::int32_t>(std::ranges::count_if(m_queue, [](const Entry& _entry) { return _entry.done.has_value(); }));
     if (running >= Crews())
     {
       break;
     }
-    if (!entry.end.has_value())
+    if (!entry.done.has_value())
     {
-      entry.end = m_now + entry.duration;
+      entry.done = m_now + entry.duration;
     }
   }
 }
@@ -350,6 +341,7 @@ void BaseFixture::Settle(SimTime _time)
   {
     return;
   }
+  // Output above a store's limit is lost (D127).
   const std::int64_t elapsed = (_time - m_storesSince).InMilliseconds();
   const auto grow = [elapsed](std::int64_t& _amount, const GoodReading& _good)
   {
@@ -370,48 +362,61 @@ void BaseFixture::Settle(SimTime _time)
   m_storesSince = _time;
 }
 
-std::uint32_t BaseFixture::LevelOf(ModuleKind _kind) const noexcept
+std::int32_t BaseFixture::LevelOf(ModuleKind _kind) const noexcept
 {
-  const auto found = std::ranges::find(m_sites, std::optional<ModuleKind>{_kind}, &BaseSite::module);
+  const auto found = std::ranges::find(m_sites, std::optional<ModuleKind>{_kind}, &BaseSite::kind);
   return found == m_sites.end() ? 0 : found->level;
 }
 
-std::uint32_t BaseFixture::ProjectedLevel(ModuleKind _kind) const noexcept
+std::int32_t BaseFixture::ProjectedLevel(ModuleKind _kind) const noexcept
 {
-  return LevelOf(_kind) + static_cast<std::uint32_t>(std::ranges::count(m_queue, _kind, &Entry::module));
+  return LevelOf(_kind) + static_cast<std::int32_t>(std::ranges::count(m_queue, _kind, &Entry::kind));
 }
 
 std::uint32_t BaseFixture::SiteCount() const noexcept
 {
-  return COMMAND_SITES[LevelOf(ModuleKind::Command) - 1];
+  return COMMAND_SITES[static_cast<std::size_t>(LevelOf(ModuleKind::Command) - 1)];
 }
 
-std::uint32_t BaseFixture::Crews() const noexcept
+std::int32_t BaseFixture::SitesUsed() const noexcept
 {
-  return COMMAND_CREWS[LevelOf(ModuleKind::Command) - 1];
-}
-
-std::uint32_t BaseFixture::Slots() const noexcept
-{
-  return COMMAND_QUEUE_SLOTS[LevelOf(ModuleKind::Command) - 1];
-}
-
-std::uint32_t BaseFixture::StaffHoused() const noexcept
-{
-  std::uint32_t housed = COMMAND_STAFF[LevelOf(ModuleKind::Command) - 1];
-  if (const std::uint32_t habitat = LevelOf(ModuleKind::Habitat); habitat > 0)
+  std::int32_t used = 0;
+  for (std::uint32_t site = 0; site < SiteCount(); ++site)
   {
-    housed += HABITAT_STAFF[habitat - 1];
+    if (m_sites[site].kind.has_value() || std::ranges::find(m_queue, site, &Entry::site) != m_queue.end())
+    {
+      ++used;
+    }
+  }
+  return used;
+}
+
+std::int32_t BaseFixture::Crews() const noexcept
+{
+  return COMMAND_CREWS[static_cast<std::size_t>(LevelOf(ModuleKind::Command) - 1)];
+}
+
+std::int32_t BaseFixture::Slots() const noexcept
+{
+  return COMMAND_QUEUE_SLOTS[static_cast<std::size_t>(LevelOf(ModuleKind::Command) - 1)];
+}
+
+std::int32_t BaseFixture::StaffHoused() const noexcept
+{
+  std::int32_t housed = COMMAND_STAFF[static_cast<std::size_t>(LevelOf(ModuleKind::Command) - 1)];
+  if (const std::int32_t habitat = LevelOf(ModuleKind::Habitat); habitat > 0)
+  {
+    housed += HABITAT_STAFF[static_cast<std::size_t>(habitat - 1)];
   }
   return housed;
 }
 
-std::uint32_t BaseFixture::StaffUsed(std::optional<ModuleKind> _adding) const noexcept
+std::int32_t BaseFixture::StaffNeeded(std::optional<ModuleKind> _adding) const noexcept
 {
-  std::uint32_t staff = 0;
+  std::int32_t staff = 0;
   for (const ModuleKind kind : ALL_MODULE_KINDS)
   {
-    const std::uint32_t level = ProjectedLevel(kind) + (_adding == kind ? 1u : 0u);
+    const std::int32_t level = ProjectedLevel(kind) + (_adding == kind ? 1 : 0);
     if (RulesOf(kind).staffed && level > 0)
     {
       staff += StaffFor(level);
@@ -420,20 +425,30 @@ std::uint32_t BaseFixture::StaffUsed(std::optional<ModuleKind> _adding) const no
   return staff;
 }
 
+ModuleCost BaseFixture::RefundOf(const Entry& _entry) const noexcept
+{
+  // D126: all of it while the build waits, half once a crew has it, to the tenth below.
+  if (!_entry.done.has_value())
+  {
+    return _entry.paid;
+  }
+  return {_entry.paid.materialsTenths / 2, _entry.paid.propellantTenths / 2};
+}
+
 GoodReading BaseFixture::Materials() const noexcept
 {
   GoodReading good;
   good.amountTenths = m_materialsTenths;
   good.limitTenths = COMMAND_STORE.materialsLimit * TENTHS;
   good.reserveTenths = COMMAND_STORE.materialsReserve * TENTHS;
-  if (const std::uint32_t depot = LevelOf(ModuleKind::Depot); depot > 0)
+  if (const std::int32_t depot = LevelOf(ModuleKind::Depot); depot > 0)
   {
-    good.limitTenths += DEPOT_STORE[depot - 1].materialsLimit * TENTHS;
-    good.reserveTenths += DEPOT_STORE[depot - 1].materialsReserve * TENTHS;
+    good.limitTenths += DEPOT_STORE[static_cast<std::size_t>(depot - 1)].materialsLimit * TENTHS;
+    good.reserveTenths += DEPOT_STORE[static_cast<std::size_t>(depot - 1)].materialsReserve * TENTHS;
   }
-  if (const std::uint32_t mine = LevelOf(ModuleKind::Mine); mine > 0)
+  if (const std::int32_t mine = LevelOf(ModuleKind::Mine); mine > 0)
   {
-    good.ratePerDayTenths = MINE_MATERIALS_PER_DAY[mine - 1] * TENTHS;
+    good.ratePerDayTenths = MINE_MATERIALS_PER_DAY[static_cast<std::size_t>(mine - 1)] * TENTHS;
   }
   return good;
 }
@@ -444,16 +459,16 @@ GoodReading BaseFixture::Propellant() const noexcept
   good.amountTenths = m_propellantTenths;
   good.limitTenths = COMMAND_STORE.propellantLimit * TENTHS;
   good.reserveTenths = COMMAND_STORE.propellantReserve * TENTHS;
-  if (const std::uint32_t depot = LevelOf(ModuleKind::Depot); depot > 0)
+  if (const std::int32_t depot = LevelOf(ModuleKind::Depot); depot > 0)
   {
-    good.limitTenths += DEPOT_STORE[depot - 1].propellantLimit * TENTHS;
-    good.reserveTenths += DEPOT_STORE[depot - 1].propellantReserve * TENTHS;
+    good.limitTenths += DEPOT_STORE[static_cast<std::size_t>(depot - 1)].propellantLimit * TENTHS;
+    good.reserveTenths += DEPOT_STORE[static_cast<std::size_t>(depot - 1)].propellantReserve * TENTHS;
   }
-  if (const std::uint32_t ice = LevelOf(ModuleKind::IceWorks); ice > 0)
+  if (const std::int32_t ice = LevelOf(ModuleKind::IceWorks); ice > 0)
   {
-    good.ratePerDayTenths = ICE_WORKS_PROPELLANT_PER_DAY[ice - 1] * TENTHS;
+    good.ratePerDayTenths = ICE_WORKS_PROPELLANT_PER_DAY[static_cast<std::size_t>(ice - 1)] * TENTHS;
   }
-  good.ratePerDayTenths -= SETTLEMENT_PROPELLANT_USE_PER_DAY * TENTHS * (m_veil ? 2 : 1);
+  good.ratePerDayTenths -= SETTLEMENT_PROPELLANT_USE_PER_DAY * TENTHS;
   return good;
 }
 
@@ -462,21 +477,22 @@ std::vector<SimTime> BaseFixture::Schedule() const
   std::vector<SimTime> lanes;
   for (const Entry& entry : m_queue)
   {
-    if (entry.end.has_value())
+    if (entry.done.has_value())
     {
-      lanes.push_back(*entry.end);
+      lanes.push_back(*entry.done);
     }
   }
-  while (lanes.size() < Crews())
+  while (static_cast<std::int32_t>(lanes.size()) < Crews())
   {
     lanes.push_back(m_now);
   }
   std::vector<SimTime> ends;
+  ends.reserve(m_queue.size());
   for (const Entry& entry : m_queue)
   {
-    if (entry.end.has_value())
+    if (entry.done.has_value())
     {
-      ends.push_back(*entry.end);
+      ends.push_back(*entry.done);
       continue;
     }
     std::ranges::sort(lanes);
@@ -500,22 +516,14 @@ BaseSnapshot BaseFixture::Snapshot() const
   snapshot.commandLevel = LevelOf(ModuleKind::Command);
   snapshot.sites.assign(m_sites.begin(), m_sites.begin() + SiteCount());
   const std::vector<SimTime> ends = Schedule();
+  snapshot.queue.reserve(m_queue.size());
   for (std::size_t i = 0; i < m_queue.size(); ++i)
   {
     const Entry& entry = m_queue[i];
-    BaseQueueEntry shown;
-    shown.site = entry.site;
-    shown.module = entry.module;
-    shown.level = entry.level;
-    shown.end = ends[i];
-    if (entry.end.has_value())
-    {
-      shown.start = *entry.end - entry.duration;
-    }
-    snapshot.queue.push_back(shown);
+    snapshot.queue.push_back({entry.site, entry.kind, entry.level, entry.duration, entry.done, ends[i], RefundOf(entry)});
   }
   snapshot.queueSlots = Slots();
-  snapshot.staffUsed = StaffUsed(std::nullopt);
+  snapshot.staffNeeded = StaffNeeded(std::nullopt);
   snapshot.staffHoused = StaffHoused();
   snapshot.pool.materials = settled.Materials();
   snapshot.pool.propellant = settled.Propellant();
@@ -535,7 +543,7 @@ std::vector<RailItem> BaseFixture::Rail() const
   for (std::uint32_t site = 0; site < SiteCount(); ++site)
   {
     const bool queued = std::ranges::find(m_queue, site, &Entry::site) != m_queue.end();
-    if (!m_sites[site].module.has_value() && !queued)
+    if (!m_sites[site].kind.has_value() && !queued)
     {
       ++free;
       firstFree = firstFree.value_or(site);
@@ -559,16 +567,14 @@ std::vector<RailItem> BaseFixture::Rail() const
     // The raider scout of D122: launched half an AU out at 10:00 on day 3, at 1 g, and held by
     // Command's own sensor since. Its arrival and the age of its light are the flight rules'.
     const SimTime launch = SimTime{} + SimDuration::Days(2) + SimDuration::Hours(3);
-    const SimDuration flight = FlightTime(RAIDER_BASE_METERS, 1.0);
-    const SimTime arrival = launch + flight;
+    const SimTime arrival = launch + FlightTime(RAIDER_BASE_METERS, 1.0);
     const SimDuration age = LightTime(RemainingMeters(RAIDER_BASE_METERS, 1.0, m_now - launch));
     if (m_now < arrival)
     {
       RailItem scout;
       scout.section = RailSection::Decision;
       scout.title = L"Raider scout inbound";
-      scout.detail = std::format(L"Burning hard towards Hollin. Earliest at Cradle {}.",
-                                 Widen(CommonLogic::FormatClock(arrival, SimDuration::Hours(7))));
+      scout.detail = std::format(L"Burning hard towards Hollin. Earliest at Cradle {}.", DayClockText(arrival));
       scout.decideBy = arrival;
       scout.lightLeft = m_now - age;
       scout.at = launch + LightTime(RAIDER_BASE_METERS);
@@ -594,98 +600,78 @@ std::vector<RailItem> BaseFixture::Rail() const
   return rail;
 }
 
-SiteOffer BaseFixture::OfferFor(std::uint32_t _site, ModuleKind _module) const
+SiteOffer BaseFixture::OfferFor(std::uint32_t _site, ModuleKind _kind) const
 {
   SiteOffer offer;
-  offer.module = _module;
-  offer.level = ProjectedLevel(_module) + 1;
+  offer.kind = _kind;
+  offer.level = ProjectedLevel(_kind) + 1;
   offer.staffHoused = StaffHoused();
-  const ModuleRules& rules = RulesOf(_module);
-  const std::uint32_t command = LevelOf(ModuleKind::Command);
-  const bool queued = std::ranges::find(m_queue, _module, &Entry::module) != m_queue.end();
+  const ModuleRules& rules = RulesOf(_kind);
+  const std::int32_t command = LevelOf(ModuleKind::Command);
+  const std::int32_t highest = HighestLevel(_kind);
+  const std::int32_t shownLevel = std::min(offer.level, highest);
+  offer.cost = CostOf(_kind, shownLevel);
+  offer.duration = BuildTimeOf(_kind, shownLevel);
+  offer.gives = GivesOf(_kind, shownLevel);
+  offer.staffAfter = StaffNeeded(rules.staffed ? std::optional<ModuleKind>{_kind} : std::nullopt);
 
-  // The figures of the level the offer is for, where there is such a level.
-  const std::uint32_t top = MaximumLevel(_module);
-  const std::uint32_t shownLevel = std::min(offer.level, top);
-  if (shownLevel >= 1)
+  // One module of each kind: on a free site, a kind that stands elsewhere is upgraded there.
+  if (!m_sites[_site].kind.has_value() && LevelOf(_kind) > 0)
   {
-    const Cost cost = CostOf(_module, shownLevel);
-    offer.materialsTenths = cost.materials * TENTHS;
-    offer.propellantTenths = cost.propellant * TENTHS;
-    offer.buildTime = BuildTimeOf(_module, shownLevel);
-    offer.gives = GivesOf(_module, shownLevel);
+    const auto stands = std::ranges::find(m_sites, std::optional<ModuleKind>{_kind}, &BaseSite::kind);
+    offer.standsOnSite = static_cast<std::uint32_t>(stands - m_sites.begin());
+    return offer;
   }
-  offer.staffAfter = StaffUsed(rules.staffed ? std::optional<ModuleKind>{_module} : std::nullopt);
 
-  const bool siteHolds = m_sites[_site].module.has_value();
-  if (!siteHolds && LevelOf(_module) > 0)
+  // SA.1's refusals, the first that applies, in BuildRefusal's order.
+  BaseFixture settled = *this;
+  settled.Settle(m_now);
+  const bool queued = std::ranges::find(m_queue, _kind, &Entry::kind) != m_queue.end();
+  const bool isNew = LevelOf(_kind) == 0 && !queued;
+  if (offer.level > highest)
   {
-    offer.blockedBecause = std::format(L"Cradle has its {}: upgrade it on its own site.", ModuleName(_module));
-  }
-  else if (queued)
-  {
-    offer.blockedBecause = std::format(L"{} is already in the queue.", ModuleLevelName(_module, ProjectedLevel(_module)));
-  }
-  else if (offer.level > top)
-  {
-    offer.blockedBecause = L"At its top level.";
-  }
-  else if (_module != ModuleKind::Command && offer.level > command + MODULE_LEVELS_ABOVE_COMMAND)
-  {
-    offer.blockedBecause = std::format(L"Needs Command {}.", offer.level - MODULE_LEVELS_ABOVE_COMMAND);
+    offer.refusal = BuildRefusal::HighestLevel;
   }
   else if (offer.level == 1 && command < rules.commandLevel)
   {
-    offer.blockedBecause = std::format(L"Needs Command {}.", rules.commandLevel);
+    offer.refusal = BuildRefusal::NotAllowedYet;
+    offer.commandLevelNeeded = rules.commandLevel;
   }
-  else if (offer.level == 1 && rules.needsDugInDefenses && !m_dugInDefenses)
+  else if (_kind != ModuleKind::Command && offer.level > command + MODULE_LEVELS_ABOVE_COMMAND)
   {
-    offer.blockedBecause = L"Needs the research Dug-in defences.";
+    offer.refusal = BuildRefusal::TooFarAboveCommand;
+    offer.commandLevelNeeded = offer.level - MODULE_LEVELS_ABOVE_COMMAND;
   }
-  else if (_module == ModuleKind::Array && offer.level >= ARRAY_LEVEL_NEEDING_DEEP_ARRAY && !m_deepArray)
+  else if (queued)
   {
-    offer.blockedBecause = L"Needs the research Deep array.";
+    offer.refusal = BuildRefusal::AlreadyQueued;
   }
-  else if (_module == ModuleKind::Shipyard && offer.level == 3)
+  else if (static_cast<std::int32_t>(m_queue.size()) >= Slots())
   {
-    offer.blockedBecause = L"Needs the research Freighter.";
+    offer.refusal = BuildRefusal::QueueFull;
+  }
+  else if (isNew && SitesUsed() >= static_cast<std::int32_t>(SiteCount()))
+  {
+    offer.refusal = BuildRefusal::NoFreeSite;
   }
   else if (rules.staffed && offer.staffAfter > offer.staffHoused)
   {
-    offer.blockedBecause = std::format(L"Needs staff: {} of {} housed. A Habitat houses more.", offer.staffAfter, offer.staffHoused);
+    offer.refusal = BuildRefusal::StaffShort;
   }
-  else if (m_queue.size() >= Slots())
+  else if (settled.m_materialsTenths - Materials().reserveTenths < offer.cost.materialsTenths ||
+           settled.m_propellantTenths - Propellant().reserveTenths < offer.cost.propellantTenths)
   {
-    offer.blockedBecause = std::format(L"The queue is full: {} of {} slots.", m_queue.size(), Slots());
-  }
-  else
-  {
-    const GoodReading materials = Materials();
-    const GoodReading propellant = Propellant();
-    BaseFixture settled = *this;
-    settled.Settle(m_now);
-    const std::int64_t spareMaterials = settled.m_materialsTenths - materials.reserveTenths;
-    const std::int64_t sparePropellant = settled.m_propellantTenths - propellant.reserveTenths;
-    if (spareMaterials < offer.materialsTenths)
-    {
-      offer.blockedBecause = std::format(L"Needs {} materials above the reserve; {} spare.", UnitsText(offer.materialsTenths),
-                                         UnitsText(std::max<std::int64_t>(0, spareMaterials)));
-    }
-    else if (sparePropellant < offer.propellantTenths)
-    {
-      offer.blockedBecause = std::format(L"Needs {} propellant above the reserve; {} spare.", UnitsText(offer.propellantTenths),
-                                         UnitsText(std::max<std::int64_t>(0, sparePropellant)));
-    }
+    offer.refusal = BuildRefusal::GoodsShort;
   }
 
   if (offer.Allowed())
   {
     // When it would finish, queued now behind what is there.
     BaseFixture trial = *this;
-    trial.m_queue.push_back({_site, _module, offer.level, offer.buildTime, std::nullopt});
+    trial.m_queue.push_back({_site, _kind, offer.level, offer.duration, offer.cost, std::nullopt});
     trial.StartWaiting();
-    offer.startsNow = trial.m_queue.back().end.has_value();
-    offer.doneAt = trial.Schedule().back();
+    offer.startsNow = trial.m_queue.back().done.has_value();
+    offer.finishes = trial.Schedule().back();
   }
   return offer;
 }
@@ -697,14 +683,14 @@ std::vector<SiteOffer> BaseFixture::Offers(std::uint32_t _site) const
   {
     return offers;
   }
-  if (const std::optional<ModuleKind> held = m_sites[_site].module; held.has_value())
+  if (const std::optional<ModuleKind> held = m_sites[_site].kind; held.has_value())
   {
     offers.push_back(OfferFor(_site, *held));
     return offers;
   }
   if (const auto queued = std::ranges::find(m_queue, _site, &Entry::site); queued != m_queue.end())
   {
-    offers.push_back(OfferFor(_site, queued->module));
+    offers.push_back(OfferFor(_site, queued->kind));
     return offers;
   }
   for (const ModuleKind kind : ALL_MODULE_KINDS)
@@ -714,19 +700,19 @@ std::vector<SiteOffer> BaseFixture::Offers(std::uint32_t _site) const
       offers.push_back(OfferFor(_site, kind));
     }
   }
-  // What can be built first, in the order of D97; what cannot after it.
+  // What can be built first, in the order of ModuleKind; what cannot after it.
   std::ranges::stable_partition(offers, &SiteOffer::Allowed);
   return offers;
 }
 
-bool BaseFixture::Enqueue(std::uint32_t _site, ModuleKind _module)
+bool BaseFixture::Enqueue(std::uint32_t _site, ModuleKind _kind)
 {
   if (_site >= SiteCount())
   {
     return false;
   }
-  const bool siteHolds = m_sites[_site].module.has_value();
-  if (siteHolds && m_sites[_site].module != _module)
+  const bool siteHolds = m_sites[_site].kind.has_value();
+  if (siteHolds && m_sites[_site].kind != _kind)
   {
     return false;
   }
@@ -734,15 +720,32 @@ bool BaseFixture::Enqueue(std::uint32_t _site, ModuleKind _module)
   {
     return false;
   }
-  const SiteOffer offer = OfferFor(_site, _module);
+  const SiteOffer offer = OfferFor(_site, _kind);
   if (!offer.Allowed())
   {
     return false;
   }
   Settle(m_now);
-  m_materialsTenths -= offer.materialsTenths;
-  m_propellantTenths -= offer.propellantTenths;
-  m_queue.push_back({_site, _module, offer.level, offer.buildTime, std::nullopt});
+  m_materialsTenths -= offer.cost.materialsTenths;
+  m_propellantTenths -= offer.cost.propellantTenths;
+  m_queue.push_back({_site, _kind, offer.level, offer.duration, offer.cost, std::nullopt});
+  StartWaiting();
+  return true;
+}
+
+bool BaseFixture::Cancel(ModuleKind _kind)
+{
+  const auto found = std::ranges::find(m_queue, _kind, &Entry::kind);
+  if (found == m_queue.end())
+  {
+    return false;
+  }
+  Settle(m_now);
+  const ModuleCost refund = RefundOf(*found);
+  // A refund over the store's limit is lost with the rest (D127).
+  m_materialsTenths = std::min(m_materialsTenths + refund.materialsTenths, std::max(m_materialsTenths, Materials().limitTenths));
+  m_propellantTenths = std::min(m_propellantTenths + refund.propellantTenths, std::max(m_propellantTenths, Propellant().limitTenths));
+  m_queue.erase(found);
   StartWaiting();
   return true;
 }
@@ -751,7 +754,8 @@ BaseOrders BaseFixture::Orders()
 {
   BaseOrders orders;
   orders.offers = [this](std::uint32_t _site) { return Offers(_site); };
-  orders.enqueue = [this](std::uint32_t _site, ModuleKind _module) { return Enqueue(_site, _module); };
+  orders.enqueue = [this](std::uint32_t _site, ModuleKind _kind) { return Enqueue(_site, _kind); };
+  orders.cancel = [this](ModuleKind _kind) { return Cancel(_kind); };
   return orders;
 }
 

@@ -98,18 +98,19 @@ constexpr float LIGHT_TOWARD = 0.70f;
 /// How far along a build is, from 0 to 1.
 [[nodiscard]] float Progress(const BaseQueueEntry& _entry, SimTime _now) noexcept
 {
-  if (!_entry.start.has_value() || _entry.end <= *_entry.start)
+  const std::optional<SimTime> start = _entry.Start();
+  if (!start.has_value() || _entry.finishes <= *start)
   {
     return 0.0f;
   }
-  const double done = (_now - *_entry.start).InSeconds() / (_entry.end - *_entry.start).InSeconds();
+  const double done = (_now - *start).InSeconds() / (_entry.finishes - *start).InSeconds();
   return static_cast<float>(std::clamp(done, 0.0, 1.0));
 }
 
 /// What a row of the queue builds: "Upgrading Mine 1", or a new module on its site.
 [[nodiscard]] std::wstring QueueLine(const BaseQueueEntry& _entry)
 {
-  std::wstring what = _entry.level > 1 ? std::format(L"Upgrading {}", ModuleLevelName(_entry.module, _entry.level - 1))
+  std::wstring what = _entry.level > 1 ? std::format(L"Upgrading {}", ModuleLevelName(_entry.kind, _entry.level - 1))
                                        : std::format(L"New, on site {}", _entry.site + 1);
   return what;
 }
@@ -250,6 +251,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
         m_selected.reset();
         m_markQueue = true;
       }
+    }
+    if (sheet.cancel.has_value() && _orders.Cancel(*sheet.cancel))
+    {
+      result.queued = true;
+      m_sheet.Close();
+      m_selected.reset();
     }
     if (sheet.close)
     {
@@ -414,7 +421,7 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const std::wstring sites = std::format(L"{} of {} used", _base.SitesUsed(), _base.sites.size());
-  const std::wstring staff = std::format(L"{} of {}", _base.staffUsed, _base.staffHoused);
+  const std::wstring staff = std::format(L"{} of {}", _base.staffNeeded, _base.staffHoused);
   std::wstring light;
   std::wstring lightLabel;
   if (!_base.nearPlaces.empty())
@@ -427,7 +434,7 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
   if (_oneLine)
   {
     std::wstring line = std::format(L"Command {} · sites {}/{} · staff {}/{}", _base.commandLevel, _base.SitesUsed(), _base.sites.size(),
-                                    _base.staffUsed, _base.staffHoused);
+                                    _base.staffNeeded, _base.staffHoused);
     if (!light.empty())
     {
       line += std::format(L" · {} {}", _base.nearPlaces.front().name, light);
@@ -504,6 +511,7 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
 
   // First every mark, so that the labels are placed clear of all of them.
   std::vector<Rect> taken;
+  taken.reserve(2 * _base.sites.size()); // every mark, then every label
   for (std::size_t site = 0; site < _base.sites.size(); ++site)
   {
     const Point at = SiteCenter(site, center, radius);
@@ -528,13 +536,13 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     std::wstring name;
     std::wstring status;
     Color statusColor = theme.mutedText;
-    if (held.module.has_value())
+    if (held.kind.has_value())
     {
       _ui.Draw().FillCircle({at.x, at.y + mark * 0.18f}, mark * 1.05f, Color{0.0f, 0.0f, 0.0f, 0.35f});
       _ui.Draw().FillCircle(at, mark, theme.background);
       _ui.Draw().StrokeCircle(at, mark, 2.0f, theme.accent);
-      DrawModuleSign(_ui.Draw(), *held.module, at, mark * 0.95f, theme.text);
-      name = ModuleLevelName(*held.module, held.level);
+      DrawModuleSign(_ui.Draw(), *held.kind, at, mark * 0.95f, theme.text);
+      name = ModuleLevelName(*held.kind, held.level);
       // The level, in a small disc at the upper right.
       const float badge = std::max(mark * 0.36f, lineHeight * 0.5f);
       const Point badgeAt = {at.x + mark * 0.74f, at.y - mark * 0.74f};
@@ -549,8 +557,8 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       DrawDashedRing(_ui.Draw(), at, mark, 2.0f, theme.accent, 14);
       if (queued != nullptr)
       {
-        DrawModuleSign(_ui.Draw(), queued->module, at, mark * 0.95f, theme.mutedText);
-        name = ModuleLevelName(queued->module, queued->level);
+        DrawModuleSign(_ui.Draw(), queued->kind, at, mark * 0.95f, theme.mutedText);
+        name = ModuleLevelName(queued->kind, queued->level);
       }
       else
       {
@@ -560,19 +568,18 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     }
     if (queued != nullptr)
     {
-      if (queued->start.has_value())
+      if (queued->UnderWay())
       {
         DrawArc(_ui.Draw(), at, mark + 3.0f, 3.0f, theme.accent, Progress(*queued, _base.now));
         status =
-          held.module.has_value() ? std::format(L"{} building", ModuleLevelName(queued->module, queued->level)) : std::wstring(L"Building");
+          held.kind.has_value() ? std::format(L"{} building", ModuleLevelName(queued->kind, queued->level)) : std::wstring(L"Building");
         statusColor = theme.accent;
       }
       else
       {
         // Waiting: a dashed ring round the mark, where a build under way draws its arc.
         DrawDashedRing(_ui.Draw(), at, mark + 3.0f, 2.0f, theme.mutedText, 16);
-        status =
-          held.module.has_value() ? std::format(L"{} queued", ModuleLevelName(queued->module, queued->level)) : std::wstring(L"Queued");
+        status = held.kind.has_value() ? std::format(L"{} queued", ModuleLevelName(queued->kind, queued->level)) : std::wstring(L"Queued");
       }
     }
 
@@ -686,7 +693,7 @@ void BaseScreen::ShowQueue(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   {
     const BaseQueueEntry& entry = _base.queue[i];
     const Rect row = {inner.left, y, inner.right, y + rowHeight - spacing * 0.25f};
-    const bool building = entry.start.has_value();
+    const bool building = entry.UnderWay();
     if (building)
     {
       _ui.Draw().FillRect(row, theme.raised, _ui.Pixels(0.8));
@@ -703,17 +710,17 @@ void BaseScreen::ShowQueue(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
     {
       DrawDashedRing(_ui.Draw(), ringAt, ring * 0.5f, 1.5f, theme.mutedText, 10);
     }
-    DrawModuleSign(_ui.Draw(), entry.module, ringAt, ring * 0.5f, theme.text);
+    DrawModuleSign(_ui.Draw(), entry.kind, ringAt, ring * 0.5f, theme.text);
 
     const float textLeft = ringAt.x + ring * 0.5f + spacing;
-    const std::wstring when = DurationText(entry.end - _base.now);
-    const std::wstring whenLine = building ? std::wstring(L"left") : L"done " + ClockText(entry.end, _base.now);
+    const std::wstring when = DurationText(entry.finishes - _base.now);
+    const std::wstring whenLine = building ? std::wstring(L"left") : L"done " + ClockText(entry.finishes, _base.now);
     const float whenWidth =
       std::max(_ui.Measure(when, bold, inner.Width()).width, _ui.Measure(whenLine, regular, inner.Width()).width) + 2.0f;
     const float textTop = row.Center().y - lineHeight;
     const float right = row.right - spacing * 0.5f;
     const std::wstring what = QueueLine(entry);
-    _ui.LabelLine({textLeft, textTop, right - whenWidth - spacing, textTop + lineHeight}, ModuleLevelName(entry.module, entry.level), bold,
+    _ui.LabelLine({textLeft, textTop, right - whenWidth - spacing, textTop + lineHeight}, ModuleLevelName(entry.kind, entry.level), bold,
                   theme.text);
     _ui.LabelLine({textLeft, textTop + lineHeight, right - whenWidth - spacing, textTop + 2.0f * lineHeight}, what, regular,
                   theme.mutedText);

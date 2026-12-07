@@ -8,16 +8,27 @@ Stage A replaces the list screens with a base view, also called the planet scree
 
 ## Decision
 
-**A view model in GameApp, fed by a fixture.** `BaseModel.h` holds what the view reads: a `BaseSnapshot` with the sites, the queue, the pool and its age, staffing and the rail's items, and a `SiteOffer` for each module a tapped site could take. The view asks for offers and queues builds through `BaseOrders`, a pair of functions shaped like `SeatOrders`. The module kind is the client's own enum until SA.1 lands. Then `BaseModel.h` becomes a translation of SA.1's `CommonLogic` messages, and the enum is replaced by SA.1's.
+**A view model in GameApp, fed by a fixture.** `BaseModel.h` holds what the view reads: a `BaseSnapshot` with the sites, the queue, the pool and its age, staffing and the rail's items, and a `SiteOffer` for each module a tapped site could take. The view asks for offers, queues builds and cancels them through `BaseOrders`, a set of functions shaped like `SeatOrders`. Its types mirror SA.1's one to one so that wiring is a translation:
 
-**The fixture plays 3.1's tables.** `BaseFixture` stands in for SA.1. It holds one base, at the D94 start or on day 3 of the first week (the evening the raider scout is sighted, D122), and plays the provisional tables of `Overhaul.md` 3.1 by the rules `Tools/OverhaulTuning/Model.py` plays them:
+- `ModuleKind` has the same order and values, spelling `Defenses`, as R11 asks; the screen says "Defences".
+- `BuildRefusal` has the same reasons in the same order.
+- `ModuleCost` matches.
+- Levels are `std::int32_t`.
+- `BaseQueueEntry` carries what SA.1's `QueuedBuild` does: a kind, a level and a done time for a build under way. It adds two things for the view: when each build finishes if nothing more is added, and what cancelling it gives back. The client therefore computes no schedule, and the outpost report that SA.5 adds will carry both.
 
-- one module of each kind per settlement;
+Where a module stands is the view's own record for now: SA.1 keeps a level per kind, not a site per module, and the conductor has been asked whether the outpost should keep it.
+
+**The fixture plays 3.1's tables by SA.1's rules.** `BaseFixture` stands in for SA.1. It holds one base, at the D94 start or on day 3 of the first week (the evening the raider scout is sighted, D122). It plays the provisional tables of `Overhaul.md` 3.1 by SA.1's rules:
+
+- one module of each kind per outpost;
 - one level of a module queued at a time;
+- refusals in `BuildRefusal`'s order;
 - paid when queued, from what lies above the reserve;
-- built by Command's crews in the order queued.
+- built by Command's crews in the order queued;
+- cancelled for all its cost while it waits and for half once a crew has begun it (D126);
+- output above a store's limit lost (D127).
 
-It includes Python's ties-to-even rounding of the cost shares, so its costs match the printed table. Its build times, costs, unlocks, staffing, store limits, rates, the scout's arrival and the age of its light all come from those tables and the flight rules. The only figures it states are the day-3 stores and which modules stand then, because a fixture has no history to compute them from. It is shown only behind `--base` or the developer page's "Open the base view (fixture)", and never fed to a real run. It is deleted when the view is wired to SA.1.
+Nothing is gated by research, which is SA.2's. The fixture includes the tuning model's ties-to-even rounding of the cost shares, so its costs match the printed table. Its build times, costs, unlocks, staffing, store limits, rates, the scout's arrival and the age of its light all come from those tables and the flight rules. The only figures it states are the day-3 stores and which modules stand then, because a fixture has no history to compute them from. It is shown only behind `--base` or the developer page's "Open the base view (fixture)", and never fed to a real run. It is deleted when the view is wired to SA.1.
 
 **The screen opens only when asked, for now.** `--base` and the developer page open the base view; the default launch is unchanged. Once SA.4 gives a real outpost run, the base becomes the screen a new run opens on (D91). Until then, opening a new real run on it would show a fixture's outpost beside a live Arden run. The old screens, the drill and the application smoke are untouched (D117). "Briefing" in the base view's top bar returns to them.
 
@@ -47,7 +58,9 @@ A decision is amber with a diamond and its deadline as a chip ("Decide by …", 
 - the queue, which is marked;
 - another place of the group, which marks its line until SA.8's zoom gives it a screen.
 
-The rail computes nothing but the order and the next news.
+A store that is full while it still fills gets a warning card among what needs the player, red with a triangle: what passes the limit is lost (D127). It comes after the decisions, so that the first decision of a run, what to build on the free sites, still leads the rail (D106). D94's start holds Command's store full, so the first screen carries both warnings. The rail computes nothing but the order, the next news and whether a store is full.
+
+**Cancelling.** The sheet of a site whose build is in the queue shows when it is done and what cancelling it gives back. Its action is "Cancel build", drawn as the kit's danger button.
 
 **Look.** The overhaul's screens follow D64's steel-blue palette through the kit's `DEFAULT_THEME`, not the older tokens of `Interface.md` 4 that the mockups drew. The mockups are direction only (D104). No text is smaller than the body em. The moon is drawn with the shapes pipeline's existing icy planet material, lit from the upper left, with Hollin dim behind it. Module signs, dashed rings, arcs and the stars are lines and circles of the same pipeline. There is no new shader, texture or dependency.
 

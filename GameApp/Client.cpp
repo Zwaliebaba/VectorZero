@@ -407,9 +407,15 @@ void Client::OpenBase()
 
 double Client::ShowBase()
 {
-  m_baseFixture->AdvanceTo(m_clock.Now() + m_baseOffset);
-  const BaseSnapshot snapshot = m_baseFixture->Snapshot();
-  const BaseScreenResult result = m_base.Show(m_ui, m_ui.Bounds(), snapshot, m_baseFixture->Orders());
+  if (!m_baseFixture.has_value())
+  {
+    m_baseOpen = false;
+    return 0.0;
+  }
+  BaseFixture& fixture = *m_baseFixture;
+  fixture.AdvanceTo(m_clock.Now() + m_baseOffset);
+  const BaseSnapshot snapshot = fixture.Snapshot();
+  const BaseScreenResult result = m_base.Show(m_ui, m_ui.Bounds(), snapshot, fixture.Orders());
   if (result.close)
   {
     m_baseOpen = false;
