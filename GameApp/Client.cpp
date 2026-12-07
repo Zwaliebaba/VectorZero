@@ -5,6 +5,7 @@
 #include "Arden.h"
 #include "Hints.h"
 #include "Monitor.h"
+#include "RunFile.h"
 #include "SeatReading.h"
 #include "SeatText.h"
 #include "Tuning.h"
@@ -129,6 +130,14 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
       m_clock.Anchor() = resumed->anchor;
       m_marks = resumed->marks;
       resumedRun = true;
+    }
+    else if (const std::optional<std::filesystem::path> aside = RunFile::SetAside(RunFile::PathIn(m_options.runFolder)); aside.has_value())
+    {
+      // A run this build cannot read is set aside before the new run's first save, never written
+      // over (ADR-006): another format, a damaged file, or a delay scale that disagrees.
+      static_cast<void>(
+        AppendLaunchLog(m_options.runFolder,
+                        std::format("Run.sav could not be read, and was set aside as {}; a new run began.", aside->filename().string())));
     }
   }
   if (kept.empty())
