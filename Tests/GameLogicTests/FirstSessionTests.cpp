@@ -47,16 +47,12 @@ public:
     region = run.Brief().regions.front().region;
   }
 
-  ~FirstSessionBench()
+  /// The test's own folder goes when it is done.
+  void Clean()
   {
     std::error_code error;
     std::filesystem::remove_all(folder, error);
   }
-
-  FirstSessionBench(const FirstSessionBench&) = delete;
-  FirstSessionBench& operator=(const FirstSessionBench&) = delete;
-  FirstSessionBench(FirstSessionBench&&) = delete;
-  FirstSessionBench& operator=(FirstSessionBench&&) = delete;
 
   void RunTo(SimTime _at)
   {
@@ -163,6 +159,7 @@ public:
     bench.RunTo(reached + SimDuration::Hours(4));
     Assert::IsTrue(bench.run.WriteLogs(bench.folder));
     Assert::AreEqual(std::size_t{2}, bench.MilestoneLines().size());
+    bench.Clean();
   }
 
   TEST_METHOD(NoStandingAnswerNoFirstSession)
@@ -177,6 +174,7 @@ public:
     bench.RunTo(bench.run.Now() + SimDuration::Hours(1));
     Assert::IsTrue(bench.run.WriteLogs(bench.folder));
     Assert::AreEqual(std::size_t{1}, bench.MilestoneLines().size());
+    bench.Clean();
   }
 };
 
