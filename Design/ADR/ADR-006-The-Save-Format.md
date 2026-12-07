@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11" and "Universe format 12" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11", "Universe format 12" and "Universe format 12, as SA.3 extends it" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -291,6 +291,20 @@ Written with SA.1 of stage A (ADR-029). A settlement may have an outpost, whose 
 A pool's least size grows by 8, and an outpost's least size is 68. The loader refuses, beyond format 11's list: two outposts of one settlement, or one of a settlement that does not exist; levels or a queue that break an outpost's rules; a build under way without its one completion pending, at its done time; a module without a site of its own among the outpost's, or a site for one neither built nor queued; and a settlement's shares, or a store's limit and reserve, that are not what its outposts give.
 
 `CommonLogicTests` saves a pool with a limit and refuses one whose amount is over it. `GameLogicTests` saves a universe with an outpost and builds under way and waiting, reads it back to the same state hash, and refuses the same save with its header set to format 11, with a build's done time moved by a millisecond, or cut short.
+
+## Universe format 12, as SA.3 extends it
+
+Written with SA.3 of stage A (ADR-032): ships, surveys and founding. SA.1's format 12 had not left the repository when SA.3 was written, so SA.3 extends it rather than counting on. **If a format-12 save has left the repository by the time this lands, this section becomes the next format: renumber its heading and `UNIVERSE_FORMAT`, and nothing else in it changes.** SA.3 changes three places:
+
+| Field | Encoding |
+|---|---|
+| A place's view, after its situation readings | u64 count of survey readings, then each, in rising order of body: the survey report below, then i64 the milliseconds it was received; refused out of order, or with two of one body |
+| A message in flight, by its kind | kind 11, a survey report: u16 the body, i64 the milliseconds it was surveyed, u8 1 if settled and 0 if not, u8 the empire that settled it (0 when not) |
+| After the outposts | the Shipyards: u64 count, then each its queue: u64 count, and each order u8 its kind of ship, u8 1 if under way and 0 if waiting, and when under way its completion's event handle, i64 milliseconds and u64 sequence. Then the ships: u64 count, and each u8 its kind, u8 its empire, u32 its outpost, u16 the body it is at or left, its flight as a presence byte and, when flying, u16 the body it flies to, i64 the milliseconds it left and i32 its thrust in thousandths of a g, then u8 its state, u8 its errand, the presence byte and i64 milliseconds of its founding's end, the presence byte and u16 of its force, u16 its origin, i64 and i64 the materials and propellant it brings and the same it takes, in tenths, and u8 1 if it has traded. Then the surveys: u64 count, and each the survey report above, u32 the ship that made it, and the presence byte and i64 milliseconds of when a seat first heard it |
+
+A flight is saved as what planned it, and planned again on load, as a force's is (ADR-005). A view's least size grows by 8, a Shipyard's least size is 8, an order's 2, a ship's 48 and a survey's 17. The loader refuses, beyond format 12's list: a count of Shipyards that is not the count of outposts; a queue longer than `SHIPYARD_QUEUE_SLOTS`, a queue whose first order has not its one completion pending, or an order after the first that is under way; a ship of an outpost or at a body that does not exist; a guard ship without its force, or another kind with one; a ship flying without its arrival pending, once, at its arrival, or founding without its founding's end pending; a flight that cannot be planned again; a survey of a body that does not exist, by a ship that does not, or surveyed or heard after the save's time; and a kind of ship, a state or an errand that is not one.
+
+`CommonLogicTests` saves a view with two survey readings and reads it back. `GameLogicTests` saves a universe with ships building, flying, founding and trading, and with a survey heard, at five moments of a run, and each reload carries on to the same state hash as the run that was never saved.
 
 ## What comes next
 

@@ -1,0 +1,152 @@
+# ADR-032 — Ships, surveys and founding
+
+Status: accepted, 7 December 2026. Written with SA.3 of stage A (`MvpPlan.md` 2.1).
+
+## Context
+
+SA.1 (ADR-029) gave the base its modules and a build queue. Three of the modules then did nothing: the Shipyard, Defences and the Dock. SA.3 gives them their effects (`Overhaul.md` section 3, D90, D97, D125, D126, D127, D130, D131):
+
+- the Shipyard builds the survey ship, the settler and the guard ship;
+- the Dock gives berths;
+- Defences dig in the base's guard;
+- the survey ship's report comes home at light speed;
+- a settler founds a settlement in the home bound group, which shares the home region's stores;
+- a trader's ship calls with goods.
+
+The figures are 3.1's. They are provisional and tuned on G0, and are copied from `Tools/OverhaulTuning/Tables.py`.
+
+Four rules from earlier engineering hold:
+
+- state is integers and changes only inside events (ADR-005);
+- the flight rules are S1.3's (`PlanFlight`, at a thrust in thousandths of a g);
+- the fight rules are section 13's (`EffectivePoints`, `Fight`);
+- everything held is saved (ADR-006).
+
+SA.2 (research) and SA.4 (the Valen layout, finds and offers) are built beside SA.3, so SA.3 leaves a marked hook for each and takes nothing of theirs.
+
+## Decision
+
+### Where the state lives
+
+- **`CommonLogic/ShipKind.h`** holds the rules of a ship, and nothing in it holds state:
+  - `ShipKind`: the survey ship, settler, guard ship and trader, in that order;
+  - the refusals: `ShipRefusal`, `SendRefusal` and `ShipCancelRefusal`;
+  - `ShipErrand`;
+  - functions that read 3.1's tables: the Shipyard level, cost, build time, strength and thrust of each kind;
+  - `ShipCancelRefund`;
+  - `Berths`.
+- **`CommonLogic/Tuning.h`** gains a section of SA.3's own, appended after SA.1's:
+  - `SURVEY_SHIP`, `SETTLER_SHIP` and `GUARD_SHIP`;
+  - `SHIPYARD_QUEUE_SLOTS`;
+  - `COMMAND_BERTHS` and `DOCK_BERTHS`;
+  - `DEFENSES_DUG_IN_POINTS`;
+  - `TRADER_SHIP_THRUST_MILLI_G`.
+- **`GameLogic/Ship.h`** is the state:
+  - a `Ship`: its kind, empire, outpost, the body it is at or left, its flight, state and errand, its founding's end, its force when it is a guard ship, and a trader's origin and goods;
+  - a `Shipyard`, which is a queue of `ShipOrder`s;
+  - a `SurveyRecord`.
+- **`GameLogic::Universe`** keeps one Shipyard for each outpost, in the outposts' order, plus the ships and the surveys in the order they were made. It pays for ships, fires their events and turns them into settlements and fights. The calls are added beside SA.1's; none of SA.1's was restructured.
+
+### The Shipyard and its queue
+
+- **A ship is paid at order,** as a module is (ADR-029). The cost is taken from the region's stores above their reserves (D45), or the order is refused with nothing taken.
+- **Refusals.** An order is refused:
+  - when the kind needs a higher Shipyard level than the outpost has;
+  - when the queue is full (`SHIPYARD_QUEUE_SLOTS`, 2);
+  - when no berth is free;
+  - when the goods are short.
+- **One at a time.** The Shipyard builds its ships in the order they were ordered, each in its time. `ShipBuilt` fires at the end of each build.
+- **Canceling** follows D126, through SA.1's `UNDER_WAY_REFUND_PERCENT`:
+  - an order that waits gives back its whole cost;
+  - one under way gives back half, rounded down to the tenth;
+  - the refund goes into the stores up to their limits, and what does not fit is lost (D127);
+  - the next order starts at once.
+- **Berths (D97).** A base has `COMMAND_BERTHS` (2) with Command, and its Dock's level adds `DOCK_BERTHS`. Every ship of the outpost that is not lost counts against them, wherever it is, and so does every order in its Shipyard's queue.
+- **The SA.2 hook.** `Universe::IsShipUnlocked` returns true for every kind until research lands. Its comment, headed THE HOOK FOR SA.2, says what SA.2 puts there, and `ShipRefusal::NotResearched` already exists for it.
+
+### The ships
+
+- **Ships fly on S1.3's flight rules.** A ship is sent from its body with `SendShip`, at its kind's thrust (`PlanFlight`, `2√(d/a)`), and the flight's propellant is taken from its base's region. `ShipArrives` fires when it lands.
+- **The guard ship is a World force of 1 point** (section 13). It is added with `AddForce` and given a command, and it flies by `World::Dispatch`, so it fights on the existing rules. It stays its own force; it does not merge into others.
+- **Defences** set the dug-in points of their settlement's guard. A level gives `DEFENSES_DUG_IN_POINTS` (1 to 5), and `FightSide` carries them to `EffectivePoints`. They are read from the module level alone, never from a site (D131). Level 1 is section 13's `DUG_IN_POINTS`. An outpost without Defences has none, while Arden's settlements, which have no outpost, keep their one.
+- **The survey ship** surveys the body it lands on, on the survey errand. The survey is recorded, and a `SurveyReport` (the body, when it was surveyed and who has settled it) leaves for each seat of the empire. It leaves by `World::Tell` from the body's position, so it arrives after its light delay. A seat's `PlaceView` keeps the latest report of each body.
+- **The SA.4 hook.** When the first seat hears a report, `Universe::SurveyHeard` is called. That is the hook for SA.4, headed THE HOOK FOR SA.4: what a find yields starts there, and SA.3 only records when the report was heard.
+
+### Founding (D90)
+
+- **A settler founds a settlement** on a body of its base's bound group. Founding outside the home group is refused with `SendRefusal::OutsideHomeGroup`, because that needs the charter, which is stage B's. Founding where a settlement already stands is refused with `SendRefusal::Settled`.
+- **The settler lands and founds** for `FOUND_BUILD_DAYS` (two days). `FoundingDone` fires at the end, and the settler is gone.
+- **The new settlement** is a `SettlementKind::Outpost` in its base's region, so it shares the region's stores (D21). Its outpost has Command 1, `SMALL_BODY_FEWER_SITES` fewer sites and `SMALL_BODY_COMMAND_HIGHEST_LEVEL` as its highest Command level. On Veil that is 4 sites and Command 4.
+
+### The trader's ship (D125)
+
+- **`Universe::DispatchTrader(outpost, from, goods)`** is the call SA.4 makes when an offer is taken. A trader's ship leaves `from` at `TRADER_SHIP_THRUST_MILLI_G` for the outpost's body.
+- **When it docks,** it delivers what it brings, up to the stores' limits, and takes what it buys, if the stores hold it above their reserves. If they do not, nothing changes hands. Then it flies back to `from` and is gone. It holds no berth.
+
+### Events and the save
+
+- **Event kinds** 26 `ShipBuilt`, 27 `ShipArrives` and 28 `FoundingDone`. 24 and 25 are left for SA.2, and `EVENT_KIND_COUNT` is 29. The run recorder records and describes all three.
+- **Message kind** 11 is `SurveyReport`.
+- **The save:** universe format 12 is extended, not counted on. The layout is ADR-006's "Universe format 12, as SA.3 extends it", which says how to renumber it if format 12 has left the repository. A ship's flight is saved as what planned it and planned again on load. A settlement's dug-in points are not saved: they are derived from Defences, and set again on load.
+
+**Measured,** with a probe built from this tree under GCC 13 at -O1, after the merge of SA.1's latest. It saves Arden with a region, its two stores, a home settlement with a seat, and an outpost at Command 2, Shipyard 2, Dock 1, Mine 1 and Ice works 1:
+
+| The universe holds | Save |
+|---|---|
+| The outpost, and no ship | 758 bytes |
+| A survey ship ordered, so a ship under way and its event | 805 bytes |
+| And a settler ordered, so one waiting | 807 bytes |
+| The survey ship built and docked, the settler under way | 853 bytes |
+| The survey ship flying to Brask | 896 bytes |
+| Brask surveyed, and the report heard | 898 bytes |
+| And a trader's ship flying | 989 bytes |
+
+The same universe without SA.3 measured 700 bytes against 748 with it, before the merge. The 48 bytes are each of the two places' survey count, and the counts of the Shipyards, the one Shipyard's queue, the ships and the surveys, at 8 bytes each.
+
+### Tests
+
+`CommonLogicTests` grows from 107 tests to 111, with `ShipKindTests`' 4:
+
+- the ship tables;
+- canceling refunds;
+- berths and dug-in points;
+- a view keeping the latest survey of each body, saved and read back.
+
+`GameLogicTests` grows from 190 tests to 202, with `ShipTests`' 12:
+
+- each ship built in its time;
+- refusals without the Shipyard level, without a free berth, and when goods are short;
+- canceling;
+- Cradle to Veil in 3 h 33 at 1 g and 6 h 29 at 0.3 g, within a minute;
+- the survey report arriving after its light delay;
+- founding on Veil taking two days and sharing the pool;
+- founding outside the home group refused;
+- Defences adding to a fight at the outpost;
+- the trader docking, and the goods changing hands;
+- catch-up across save and reload, at five moments, giving the same state hash as a straight run.
+
+The tests' layout is Arden's, kept in the test file and out of production code, because the build's star system is still Arden:
+
+- Halla stands for Cradle;
+- Brask, 400,000 km away, for Veil;
+- Tuve is the third body of the home group;
+- Vesper Works is a far body, outside the group.
+
+`OutpostTests`' save test reaches its fields from the end of the save, so it skips SA.3's 32 bytes after the outposts.
+
+### Guesses, to be settled by the owner or a later task
+
+- **Trader thrust.** The trader's ship flies at 1 g. 3.1 gives no figure.
+- **Ships without strength** are charged the flight's propellant as one point of strength.
+- **Berths away from home.** Berths count ships away from home as well as docked ones. The model counts only docked ships.
+- **The guard ship's cost** is D130's provisional 30 materials and no propellant, until the model is rerun.
+- **What the seat is not told.** The seat gets no position readings of its ships, and no message when a founding ends. The trader's ship is not visible to sensors or seats, although D125 says it is visible on the map; that comes with SA.4 and SA.5's screens.
+- **Survey report.** A `SurveyReport` carries only the body, when and by whom it is settled. What a survey finds is SA.4's.
+
+## What it forecloses
+
+- **More than one Shipyard queue for each outpost,** or a Shipyard building two ships at once.
+- **Founding outside the home bound group** before stage B's charter.
+- **A trader's ship that waits for goods.** It trades at docking or not at all.
+- **Loading a save of SA.1's format 12** into this build, or the reverse. The layout differs, and a save is refused, not converted.
+- **ADR-029's statement** that the Shipyard, Defences and the Dock "have levels and nothing else yet" no longer holds for these three. This ADR supersedes it there; the Lab and the Array are unchanged.

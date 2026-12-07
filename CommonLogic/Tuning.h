@@ -386,4 +386,44 @@ inline constexpr std::int32_t START_MINE_LEVEL = 1;
 inline constexpr std::int32_t START_ICE_WORKS_LEVEL = 1;
 inline constexpr std::int64_t START_MATERIALS = 100;
 inline constexpr std::int64_t START_PROPELLANT = 40;
+
+// ── Ships and founding (Overhaul.md 3.1, D97, D125; SA.3) ───────────────────────────────────────
+//
+// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0), copied from
+// Tools/OverhaulTuning/Tables.py, except where a comment says it is SA.3's own guess.
+
+/// A kind of ship the Shipyard builds: the Shipyard level it needs, what it costs in materials and
+/// propellant, how long it takes, its strength on section 13's scale and its thrust. Provisional
+/// (Overhaul.md 3.1, tuned on G0).
+struct ShipTuning
+{
+  std::int32_t shipyardLevel;
+  std::int64_t costMaterials;
+  std::int64_t costPropellant;
+  std::int64_t buildMinutes;
+  std::int32_t strengthPoints;
+  std::int32_t thrustMilliG;
+};
+inline constexpr ShipTuning SURVEY_SHIP = {1, 4, 1, 20, 0, 1'000};
+inline constexpr ShipTuning SETTLER_SHIP = {2, 40, 10, 6 * 60, 0, 300};
+// The guard ship costs materials only (D130): 30 and no propellant, provisional until the model is rerun.
+inline constexpr ShipTuning GUARD_SHIP = {2, 30, 0, 12 * 60, 1, 1'000};
+
+/// The ships a Shipyard's queue holds; it builds one at a time. Provisional (Overhaul.md 3.1,
+/// Tables.py SHIPYARD_QUEUE_SLOTS, tuned on G0).
+inline constexpr std::int32_t SHIPYARD_QUEUE_SLOTS = 2;
+
+/// Berths (D97): a base with Command has this many, and a Dock adds its level's to them, level 1
+/// first. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t COMMAND_BERTHS = 2;
+inline constexpr std::array<std::int32_t, 5> DOCK_BERTHS = {2, 4, 6, 8, 10};
+
+/// What Defences give a base's guard in a fight at it, in dug-in points, level 1 first (D97).
+/// Level 1 is section 13's one dug-in point (DUG_IN_POINTS). Provisional (Overhaul.md 3.1, tuned
+/// on G0).
+inline constexpr std::array<std::int32_t, 5> DEFENSES_DUG_IN_POINTS = {1, 2, 3, 4, 5};
+
+/// A trader's ship (D125) flies at this thrust. SA.3's guess: 3.1 gives none, and 1 g is the
+/// survey ship's and the raiders'.
+inline constexpr std::int32_t TRADER_SHIP_THRUST_MILLI_G = 1'000;
 } // namespace CommonLogic

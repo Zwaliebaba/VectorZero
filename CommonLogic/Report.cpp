@@ -163,6 +163,20 @@ void SituationReport::Serialize(NeuronCore::SaveArchive& _archive)
   situation.Serialize(_archive);
 }
 
+void SurveyReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(body.index);
+  surveyed.Serialize(_archive);
+  bool settled = settledBy.has_value();
+  _archive.Value(settled);
+  std::uint8_t empire = settledBy.value_or(EmpireId{}).index;
+  _archive.Value(empire);
+  if (_archive.IsReading())
+  {
+    settledBy = settled ? std::optional<EmpireId>{EmpireId{empire}} : std::nullopt;
+  }
+}
+
 void DetailReport::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(order);

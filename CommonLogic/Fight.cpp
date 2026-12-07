@@ -20,8 +20,8 @@ constexpr std::int32_t WEAKER_UNLUCKY = 6;
 
 FightResult Fight(const FightSide& _first, const FightSide& _second, std::int32_t _die) noexcept
 {
-  const std::int32_t first = EffectivePoints(_first.points, _first.dugIn);
-  const std::int32_t second = EffectivePoints(_second.points, _second.dugIn);
+  const std::int32_t first = EffectivePoints(_first.points, _first.dugIn, _first.dugInPoints);
+  const std::int32_t second = EffectivePoints(_second.points, _second.dugIn, _second.dugInPoints);
 
   // At double strength the stronger side wins outright, and loses half the loser's strength.
   if (first >= 2 * second)
@@ -46,8 +46,8 @@ FightResult Fight(const FightSide& _first, const FightSide& _second, std::int32_
   FightResult result;
   result.firstLeft = std::max(0, _first.points - firstLoss);
   result.secondLeft = std::max(0, _second.points - secondLoss);
-  const std::int32_t firstStanding = EffectivePoints(result.firstLeft, _first.dugIn);
-  const std::int32_t secondStanding = EffectivePoints(result.secondLeft, _second.dugIn);
+  const std::int32_t firstStanding = EffectivePoints(result.firstLeft, _first.dugIn, _first.dugInPoints);
+  const std::int32_t secondStanding = EffectivePoints(result.secondLeft, _second.dugIn, _second.dugInPoints);
   result.firstHolds = firstStanding != secondStanding ? firstStanding > secondStanding : !_second.thereFirst || _first.thereFirst;
   return result;
 }

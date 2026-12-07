@@ -33,6 +33,7 @@ constexpr std::size_t LAST_TRANSMISSION_READING_BYTES = (2 + 8 + 4 + 8 + 8 + 4 +
 constexpr std::size_t SETTLEMENT_READING_BYTES = (2 + 8 + 1 + 8 + 4 + 8 + 1) + 8;
 constexpr std::size_t IDENTIFICATION_READING_BYTES = (2 + 1 + 4 + 8) + 8;
 constexpr std::size_t SITUATION_READING_BYTES = (2 + (4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1 + 1 + 1)) + 8;
+constexpr std::size_t SURVEY_READING_BYTES = (2 + 8 + 1 + 1) + 8;
 
 /// The place in _items, kept in rising order of _key, where an item with _wanted is or would go.
 template <typename T, typename Wanted, typename Key>
@@ -147,6 +148,12 @@ void IdentificationReading::Serialize(NeuronCore::SaveArchive& _archive)
 }
 
 void SituationReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  report.Serialize(_archive);
+  received.Serialize(_archive);
+}
+
+void SurveyReading::Serialize(NeuronCore::SaveArchive& _archive)
 {
   report.Serialize(_archive);
   received.Serialize(_archive);
@@ -291,6 +298,25 @@ void PlaceView::Receive(const Identification& _identification, SimTime _received
   {
     *reading = IdentificationReading{_identification, _received};
   }
+}
+
+void PlaceView::Receive(const SurveyReport& _report, SimTime _received)
+{
+  const auto reading = PlaceFor(m_surveys, _report.body, [](const SurveyReading& _held) { return _held.report.body; });
+  if (reading == m_surveys.end() || reading->report.body != _report.body)
+  {
+    m_surveys.insert(reading, SurveyReading{_report, _received});
+  }
+  else if (reading->report.surveyed <= _report.surveyed)
+  {
+    *reading = SurveyReading{_report, _received};
+  }
+}
+
+const SurveyReading* PlaceView::FindSurvey(BodyId _body) const noexcept
+{
+  const auto found = std::ranges::lower_bound(m_surveys, _body, {}, [](const SurveyReading& _held) { return _held.report.body; });
+  return found != m_surveys.end() && found->report.body == _body ? &*found : nullptr;
 }
 
 void PlaceView::Receive(const SituationReport& _report, SimTime _received)
@@ -488,7 +514,7 @@ void PlaceView::Serialize(NeuronCore::SaveArchive& _archive)
       !SerializeItems(_archive, m_lastTransmissions, LAST_TRANSMISSION_READING_BYTES) ||
       !SerializeItems(_archive, m_settlements, SETTLEMENT_READING_BYTES) ||
       !SerializeItems(_archive, m_identifications, IDENTIFICATION_READING_BYTES) ||
-      !SerializeItems(_archive, m_situations, SITUATION_READING_BYTES))
+      !SerializeItems(_archive, m_situations, SITUATION_READING_BYTES) || !SerializeItems(_archive, m_surveys, SURVEY_READING_BYTES))
   {
     return;
   }
@@ -501,7 +527,8 @@ void PlaceView::Serialize(NeuronCore::SaveArchive& _archive)
       StrictlyRising(m_settlements, [](const SettlementReading& _reading) { return _reading.report.settlement; }) &&
       StrictlyRising(m_identifications, [](const IdentificationReading& _reading) { return _reading.identification.contact; }) &&
       StrictlyRising(m_situations,
-                     [](const SituationReading& _reading) { return std::pair{_reading.report.region, _reading.report.situation.id}; });
+                     [](const SituationReading& _reading) { return std::pair{_reading.report.region, _reading.report.situation.id}; }) &&
+      StrictlyRising(m_surveys, [](const SurveyReading& _reading) { return _reading.report.body; });
     if (!ordered)
     {
       _archive.Fail();

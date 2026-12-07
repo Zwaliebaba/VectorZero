@@ -36,6 +36,10 @@ constexpr CommonLogic::EmpireId EMPIRE{0};
 // Where a universe's save keeps its format (ADR-006).
 constexpr std::size_t FORMAT_OFFSET = 4;
 
+// What a save with one outpost, no ships and no surveys writes after the outposts (ADR-032): the
+// count of the Shipyards, the one Shipyard's empty queue, and the counts of the ships and surveys.
+constexpr std::size_t SHIPS_TAIL_BYTES = 4 * 8;
+
 [[nodiscard]] CommonLogic::BodyId Halla(const GameLogic::Universe& _universe)
 {
   const std::optional<CommonLogic::BodyId> body = _universe.System().FindBody("Halla");
@@ -805,13 +809,14 @@ public:
     // The save ends with the last build of the queue, the Depot under way: its time of being done,
     // moved a millisecond, no longer matches its pending event.
     std::vector<std::byte> moved = bytes;
-    moved[moved.size() - 8] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[moved.size() - 8]) + 1);
+    const std::size_t doneAt = moved.size() - SHIPS_TAIL_BYTES - 8;
+    moved[doneAt] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[doneAt]) + 1);
     Assert::IsFalse(Loads(moved));
 
     // Before the queue's count and its one build, the sites: the Depot's, moved onto Command's site
     // 0, is refused.
     std::vector<std::byte> shared = bytes;
-    const std::size_t depotSite = shared.size() - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
+    const std::size_t depotSite = shared.size() - SHIPS_TAIL_BYTES - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
     Assert::IsTrue(shared[depotSite] == std::byte{3});
     shared[depotSite] = std::byte{0};
     Assert::IsFalse(Loads(shared));

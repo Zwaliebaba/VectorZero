@@ -471,6 +471,9 @@ public:
   /// makes and uses (SA.1). The Universe sets the rates.
   void SetShares(SettlementId _settlement, std::vector<Share> _shares);
 
+  /// What _settlement's guard gains by being dug in, from now: what its base's Defences give (SA.3).
+  void SetDugInPoints(SettlementId _settlement, std::int32_t _points);
+
   /// One point of strength built at _body: it joins the first force of _empire docked there, or is
   /// a force of its own with a commander. The force it is in.
   CommonLogic::ForceId BuildStrength(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, CommonLogic::SimTime _now);

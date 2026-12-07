@@ -1286,19 +1286,21 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
     // The cover is spent in meeting it.
     const bool covering = std::ranges::any_of(first.forces, [&](ForceId _force) { return m_forces[_force.index].covering; });
     const bool dugIn = owns(first) && !covering;
+    const std::int32_t dugInPoints = settlement.has_value() ? m_settlements[settlement->index].dugInPoints : CommonLogic::DUG_IN_POINTS;
     for (const ForceId force : first.forces)
     {
       m_forces[force.index].covering = false;
     }
 
     // The newcomer decides first whether to fight what it finds; then the side that was there.
-    const std::int32_t firstCounted = CommonLogic::EffectivePoints(CountedPoints(first.forces), dugIn);
+    const std::int32_t firstCounted = CommonLogic::EffectivePoints(CountedPoints(first.forces), dugIn, dugInPoints);
     if (!CommonLogic::Accepts(OddsOf(second.forces, _body), second.points, firstCounted))
     {
       withdrawAll(second, false);
       continue;
     }
-    if (!CommonLogic::Accepts(OddsOf(first.forces, _body), CommonLogic::EffectivePoints(first.points, dugIn), CountedPoints(second.forces)))
+    if (!CommonLogic::Accepts(OddsOf(first.forces, _body), CommonLogic::EffectivePoints(first.points, dugIn, dugInPoints),
+                              CountedPoints(second.forces)))
     {
       if (!owns(first) || covering)
       {
@@ -1320,7 +1322,8 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
 
     fought = true;
     const std::int32_t die = CommonLogic::ThrowDie(_random);
-    const CommonLogic::FightResult result = CommonLogic::Fight({first.points, dugIn, true}, {second.points, false, false}, die);
+    const CommonLogic::FightResult result =
+      CommonLogic::Fight({first.points, dugIn, true, dugInPoints}, {second.points, false, false}, die);
     applyLosses(first, result.firstLeft);
     applyLosses(second, result.secondLeft);
     withdrawAll(result.firstHolds ? second : first, false);
@@ -1604,6 +1607,11 @@ void World::SetYard(SettlementId _settlement, bool _yard)
 void World::SetShares(SettlementId _settlement, std::vector<Share> _shares)
 {
   m_settlements.at(_settlement.index).shares = std::move(_shares);
+}
+
+void World::SetDugInPoints(SettlementId _settlement, std::int32_t _points)
+{
+  m_settlements.at(_settlement.index).dugInPoints = _points;
 }
 
 ForceId World::BuildStrength(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, SimTime _now)

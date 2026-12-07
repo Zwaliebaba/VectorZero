@@ -72,10 +72,11 @@ enum class MessageKind : std::uint8_t
   SituationReport = 8,
   Summary = 9,
   OperationReport = 10,
+  SurveyReport = 11, // SA.3
 };
 
 using MessagePayload = std::variant<TrackReport, Order, Acknowledgement, DetailReport, LastTransmission, OrderResult, SettlementReport,
-                                    Identification, SituationReport, Summary, OperationReport>;
+                                    Identification, SituationReport, Summary, OperationReport, SurveyReport>;
 
 inline constexpr std::uint8_t MESSAGE_KIND_COUNT = static_cast<std::uint8_t>(std::variant_size_v<MessagePayload>);
 

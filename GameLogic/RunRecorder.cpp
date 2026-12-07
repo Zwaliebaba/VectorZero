@@ -5,6 +5,8 @@
 #include "Convoy.h"
 #include "Module.h"
 #include "Outpost.h"
+#include "Ship.h"
+#include "ShipKind.h"
 #include "Report.h"
 #include "Sensing.h"
 #include "Settlement.h"
@@ -79,6 +81,9 @@ namespace
   case EventKind::OperationStep:
   case EventKind::BuildDone:
   case EventKind::ModuleBuilt:
+  case EventKind::ShipBuilt:
+  case EventKind::ShipArrives:
+  case EventKind::FoundingDone:
   case EventKind::PoolEmpty:
     return true;
   default:
@@ -134,6 +139,25 @@ namespace
       const auto kind = static_cast<CommonLogic::ModuleKind>(_event.value);
       return {BodyName(system, world.SettlementAt(outpost.SettlementOf()).body),
               std::format("outpost {}: {} {} built", _event.subject, CommonLogic::ModuleName(kind), outpost.Level(kind))};
+    }
+    break;
+  case EventKind::ShipBuilt:
+    if (_event.subject < _universe.Outposts().size() && _event.value >= 0 && _event.value < CommonLogic::SHIP_KIND_COUNT)
+    {
+      const Outpost& outpost = _universe.Outposts()[_event.subject];
+      return {BodyName(system, world.SettlementAt(outpost.SettlementOf()).body),
+              std::format("outpost {}: {} built", _event.subject, CommonLogic::ShipName(static_cast<CommonLogic::ShipKind>(_event.value)))};
+    }
+    break;
+  case EventKind::ShipArrives:
+  case EventKind::FoundingDone:
+    if (_event.subject < _universe.Ships().size())
+    {
+      const Ship& ship = _universe.Ships()[_event.subject];
+      const bool founded = ship.state == ShipState::Gone && ship.kind == CommonLogic::ShipKind::Settler;
+      return {BodyName(system, ship.body),
+              std::format("ship {}, {}, {}", _event.subject, CommonLogic::ShipName(ship.kind),
+                          _event.kind == EventKind::ShipArrives ? "arrived" : (founded ? "founded a settlement" : "could not found"))};
     }
     break;
   default:
@@ -382,6 +406,11 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
     return std::format("summary as of {}: {} tracks, {} stores", FormatRunTime(summary->asOf), summary->tracks.size(),
                        summary->pools.size());
   }
+  if (const auto* survey = std::get_if<CommonLogic::SurveyReport>(&_payload); survey != nullptr)
+  {
+    return std::format("{} surveyed at {}{}", BodyName(_system, survey->body), FormatRunTime(survey->surveyed),
+                       survey->settledBy.has_value() ? std::format(", settled by empire {}", survey->settledBy->index) : std::string());
+  }
   if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
   {
     return std::format("operation {} {} at {}{}{}", operation->order, MomentWord(operation->moment), BodyName(_system, operation->body),
@@ -442,6 +471,12 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "build-done";
   case EventKind::ModuleBuilt:
     return "module-built";
+  case EventKind::ShipBuilt:
+    return "ship-built";
+  case EventKind::ShipArrives:
+    return "ship-arrives";
+  case EventKind::FoundingDone:
+    return "founding-done";
   }
   return "?";
 }

@@ -1,0 +1,98 @@
+#pragma once
+
+#include "Module.h"
+#include "SimTime.h"
+
+#include <cstdint>
+#include <string_view>
+
+namespace CommonLogic
+{
+
+// The rules of the ships of stage A (Overhaul.md 3.1, D97, D125; SA.3, ADR-032), worked out from
+// the provisional tables of Tuning.h. Both halves read them: the server to build, send and land
+// ships, the client to say what a Shipyard may build and why not.
+
+/// The kinds of ship. The values are saved, so they are never renumbered: the freighter of stage B
+/// takes the next number.
+enum class ShipKind : std::uint8_t
+{
+  Survey = 0,  // flies to a body and reports what it finds
+  Settler = 1, // founds a settlement where it lands, and is spent in doing it
+  Guard = 2,   // one point of strength (D123)
+  Trader = 3   // a trader's ship, which calls from outside and is never built here (D125)
+};
+
+inline constexpr std::uint8_t SHIP_KIND_COUNT = 4;
+
+/// Why a Shipyard may not take an order for a ship. Where several apply, the first in this order
+/// is given.
+enum class ShipRefusal : std::uint8_t
+{
+  NoSuchOutpost,  // the order names an outpost that does not exist
+  NotBuiltHere,   // the kind is not one a Shipyard builds: a trader's ship
+  NotResearched,  // its research is not done (SA.2's: no kind is refused for it yet)
+  ShipyardTooLow, // the outpost's Shipyard stands below the level the kind needs
+  QueueFull,      // the Shipyard's queue holds SHIPYARD_QUEUE_SLOTS ships already
+  NoFreeBerth,    // the outpost's ships and those ordered fill every berth (D97)
+  GoodsShort      // the region's stores do not hold its cost above their reserves (D45)
+};
+
+/// What a ship does where its flight lands. The values are saved, so they are never renumbered.
+enum class ShipErrand : std::uint8_t
+{
+  Move = 0,   // nothing: it docks there
+  Survey = 1, // a survey ship surveys the body, and its report leaves for the seats by light
+  Found = 2,  // a settler founds a settlement on the body, which takes FOUND_BUILD_DAYS
+  Trade = 3,  // a trader's ship calls at its outpost, and the goods change hands (D125)
+  Leave = 4   // a trader's ship that has called goes back where it came from, and is gone
+};
+
+/// Why a ship may not be sent. Where several apply, the first in this order is given.
+enum class SendRefusal : std::uint8_t
+{
+  NoSuchShip,       // no ship of the player's has that index, or it is gone
+  NotDocked,        // it is flying, founding, or has been destroyed
+  NoSuchBody,       // the body does not exist
+  AlreadyThere,     // it is docked at that body
+  WrongKind,        // the errand is not one its kind does: a survey is a survey ship's, a founding a settler's
+  OutsideHomeGroup, // a founding outside its base's bound group needs the charter, which is stage B's (D90)
+  Settled,          // a founding where a settlement already stands
+  NoFlight,         // the flight cannot be planned
+  GoodsShort        // its base's region does not hold the flight's propellant above its reserve
+};
+
+/// Why a ship order may not be canceled.
+enum class ShipCancelRefusal : std::uint8_t
+{
+  NoSuchOutpost, // the order names an outpost that does not exist
+  NoSuchOrder    // its Shipyard's queue has no ship at that place
+};
+
+/// What a ship is called on screen and in the logs.
+[[nodiscard]] std::string_view ShipName(ShipKind _kind) noexcept;
+
+/// Whether a Shipyard builds the kind: every kind but the trader's ship.
+[[nodiscard]] bool IsBuiltAtShipyard(ShipKind _kind) noexcept;
+
+/// The Shipyard level the kind needs; zero for a kind no Shipyard builds.
+[[nodiscard]] std::int32_t ShipyardLevelFor(ShipKind _kind) noexcept;
+
+/// What building the kind costs, in tenths, and how long it takes; nothing for a kind no Shipyard
+/// builds.
+[[nodiscard]] ModuleCost ShipCost(ShipKind _kind) noexcept;
+[[nodiscard]] SimDuration ShipBuildDuration(ShipKind _kind) noexcept;
+
+/// What a canceled order gives back: all of its cost while it waits, and UNDER_WAY_REFUND_PERCENT of
+/// it, rounded down to the tenth, once its build is under way, as a module's build does (D126).
+[[nodiscard]] ModuleCost ShipCancelRefund(ShipKind _kind, bool _underWay) noexcept;
+
+/// The kind's strength on section 13's scale, and its thrust.
+[[nodiscard]] std::int32_t ShipStrengthPoints(ShipKind _kind) noexcept;
+[[nodiscard]] std::int32_t ShipThrustMilliG(ShipKind _kind) noexcept;
+
+/// The berths of a base with Command at _commandLevel and a Dock at _dockLevel (D97): Command's
+/// own, and the Dock's beyond them. None without Command.
+[[nodiscard]] std::int32_t Berths(std::int32_t _commandLevel, std::int32_t _dockLevel) noexcept;
+
+} // namespace CommonLogic

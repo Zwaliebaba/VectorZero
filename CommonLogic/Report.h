@@ -132,4 +132,18 @@ struct SituationReport
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// What a survey ship found at a body (SA.3, ADR-032): the body, when it was surveyed, and whose
+/// settlement stands there, if one does. It is sent from the body to every seat of the ship's
+/// empire, and reaches each when the light does. What a find is worth is SA.4's.
+struct SurveyReport
+{
+  BodyId body;
+  SimTime surveyed;
+  std::optional<EmpireId> settledBy;
+
+  [[nodiscard]] friend bool operator==(const SurveyReport&, const SurveyReport&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 } // namespace CommonLogic
