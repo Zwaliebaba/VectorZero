@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D90); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D93); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D90). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D93). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 ## 1. What the overhaul is, and why
 
@@ -41,6 +41,10 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 **Recommended because** light delay is what distinguishes the game from OGame, Stellaris and mobile base builders.
 
 **Set aside:** softening the delay to long range only; and dropping it, so that information is instant.
+
+**Decided (D93). A far base is drawn as last reported, and fades.** It is drawn exactly as the last report showed it, with an age stamp, and it loses colour as the report ages. Anything the report did not cover is drawn as an outline marked "not heard since". This is how D81's far place is drawn.
+
+**Set aside:** a framed, dated snapshot of the last report; and a summary card of figures with no drawn base.
 
 **Decided (D83). Touch-first stays.** Windows-on-ARM tablets come first, as `AGENTS.md` says. The base view and the maps are designed for fingers, and work with a mouse.
 
@@ -76,11 +80,21 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 
 **Set aside:** labs in every colony adding up, with far output arriving at light speed; and research bought with delivered goods.
 
-### 2.4 The base view
+### 2.4 The base, the map and the rail
 
 **Decided (D85). The home body is drawn with a fixed set of build sites.** More sites unlock as the base's command module grows. The player taps a site to build or to upgrade.
 
 **Set aside:** a free grid layout; and an orbital station that grows ring by ring.
+
+**Decided (D91). The screen the game opens on follows the empire.** While the empire is one bound group, the game opens on the home base view. Once the player holds a far colony (D90), it opens on the system map. This follows D23's arc from commander to sovereign.
+
+**Set aside:** always opening on the base, with the map one tap away; and always opening on the map.
+
+**Decided (D92). The event rail replaces the Briefing's "what needs me, and by when?".** It is a compact strip of cards along the edge of whichever view is open: decisions first, then news, then what is due. A card jumps to the place it concerns. The base and the map stay the main thing on screen.
+
+**Recommended because** this answer is what keeps a visit to 5–10 minutes (D10). Without it, the player hunts across planets for what changed.
+
+**Set aside:** markers on the map and the base only, with no list; and keeping a restyled Briefing page as a tab.
 
 ### 2.5 Today's build, and the work in flight
 
@@ -108,12 +122,10 @@ The conductor's first proposal of the kinds of module the outpost builds, on the
 
 1. **The module list.** Which kinds of module there are, what each does, and how its levels go (section 3).
 2. **The research list's contents.** Which 10 to 20 items it holds (D84). That every item is an unlock is decided (D88).
-3. **How a far base is drawn as a belief.** What D81's drawing as last reported, its age stamp and its fading look like,.
-4. **The planet or colony screen.** What it shows for a place run by hand and for a governed one.
-5. **A governor's build plan.** What a build plan and its priorities hold (D82), and how it relates to the development policy left open in 5.3 of `GameDesign.md`.
-6. **The galaxy or system map's role,** beside the tilted map of D59.
-7. **Art direction under procedural drawing.**
-8. **What replaces the Briefing and the desk.**
-9. **The new tutorial,** redesigned for the new interaction (D87).
-10. **The new first playable and its gates in MvpPlan.**
-11. **Whether standing orders lead** stays open for trade (D80).
+3. **The planet or colony screen.** What it shows for a place run by hand and for a governed one.
+4. **A governor's build plan.** What a build plan and its priorities hold (D82), and how it relates to the development policy left open in 5.3 of `GameDesign.md`.
+5. **The galaxy or system map's role,** beside the tilted map of D59.
+6. **Art direction under procedural drawing.**
+7. **The new tutorial,** redesigned for the new interaction (D87).
+8. **The new first playable and its gates in MvpPlan.**
+9. **Whether standing orders lead** stays open for trade (D80).

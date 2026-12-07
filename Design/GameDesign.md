@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D90); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D93); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -78,6 +78,8 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 **Why.** The first session decides whether there is a second. Without a queue the best first week is played every ten minutes. And a game that says when it does not need the player is keeping the promise of its fourth test.
 
 **Provisional** until a first session has been built and played by someone who has not read this document. The first playable starts in month 3 (D31) and does not test it.
+
+**Amended (D78, [Overhaul.md](Overhaul.md)).** The overhaul designs this first session: the run begins as one small outpost, and the outpost-first early game is designed together with the new interaction.
 
 **Set aside: slow from the first minute.** With buildings that take hours and a first ship that takes days, a newcomer taps twice, waits and does not return.
 
@@ -856,6 +858,8 @@ Both periods are starting values. An account that never reached a milestone laps
 
 **Decided (D30). The first playable is an MVP; the paper playtest and the text-only prototype are skipped.** This replaces D29. The MVP is the smallest build of the real game, drawn and playable by touch, that one person can play for two weeks in real time. Five choices for it were decided by the owner (D31): the game starts in month 3 with the empire built; the seat can move but cannot be lost; text is drawn from a DirectWrite atlas; the owner is the only player; and touch is tested on a Snapdragon X-class tablet.
 
+**Amended (D86, [Overhaul.md](Overhaul.md)).** A new run begins at an outpost. The Arden month-3 start of D31 stays as a test scenario, for G1's sweeps and as a reference for what an empire grows into.
+
 **Decided (D32). The MVP is built to [MvpPlan.md](MvpPlan.md)**, an implementation plan in stages, revised on 4 December 2026 under D36 and D53. It carries over the scenario and the first catalogue of five situations, which were written for the paper playtest. It also fills one gap in 5.1 with a default the playtest is to confirm: when a situation comes to the player and when the local commander applies doctrine (the "act-by" rule, MvpPlan 3.11).
 
 **Decided (D53). The first playable is built directly as the MVP application; there is no paper stage and no console stage.** This replaces the first two steps of D35, which had put a paper sitting and a console version of the loop ahead of anything drawn. The owner wants the first thing played to be the game itself, drawn and under the finger, because how it looks and feels is part of what is being tested.
@@ -933,6 +937,7 @@ In the order the decisions depend on each other.
 19. **Whether any attack still pays** once every protection and both drains are in. (6.2)
 20. **Who hosts the universe, and for how many.** (7.4)
 21. **Treaties.** Whether a treaty is one shared record between two empires of one neighbourhood. Proposed and not decided. (7.3)
+22. **The overhaul.** What is still open in the outpost-first, visual 4X design: see the Open list of [Overhaul.md](Overhaul.md), section 4.
 
 ## 12. Decision log
 
@@ -968,7 +973,7 @@ In the order the decisions depend on each other.
 | D28 | 2026-12-03 | Physics left out: gravity on ships, the third dimension, relativity, bodies blocking signals, lost messages. |
 | D29 | 2026-12-03 | Three playables in order: paper, text first, map first. Replaced by D30. |
 | D30 | 2026-12-03 | Skip the paper playtest and the text-only prototype; the first playable is an MVP. Amended by D35, and confirmed by D53. |
-| D31 | 2026-12-03 | MVP choices: start in month 3, a seat that moves but cannot be lost, DirectWrite atlas text, the owner as the only player, touch tested on a Snapdragon X tablet. Amended by D36. |
+| D31 | 2026-12-03 | MVP choices: start in month 3, a seat that moves but cannot be lost, DirectWrite atlas text, the owner as the only player, touch tested on a Snapdragon X tablet. Amended by D36. A new run begins at an outpost by D86; the month-3 start stays as a test scenario. |
 | D32 | 2026-12-03 | The MVP is built to the implementation plan in `MvpPlan.md`. The plan was revised on 2026-12-04 under D36 and D53. |
 | D33 | 2026-12-04 | The game is described by what the player does (ruling at a distance); five statements are the tests a proposal is held against; "artificial" is not by itself a reason to set a rule aside. |
 | D34 | 2026-12-04 | The game is designed for one to fifty humans, alone first; the fewest it must be fun for is one. |
@@ -1028,6 +1033,9 @@ In the order the decisions depend on each other.
 | D88 | 2026-12-07 | Every item of research is an unlock the player then decides with (a module, a ship type, a thrust option, a governor's charter); no percentage items. See `Overhaul.md`. |
 | D89 | 2026-12-07 | Research happens at home, in a lab module, live, with its queue set by hand there. See `Overhaul.md`. |
 | D90 | 2026-12-07 | The step from near to far is the bound group, by charter: the home bound group is run by hand, and founding in another group needs a governor's charter, an item of research, and that colony is governed. Builds on D37. See `Overhaul.md`. |
+| D91 | 2026-12-07 | The game opens on the home base view while the empire is one bound group, and on the system map once the player holds a far colony, following D23's arc from commander to sovereign. See `Overhaul.md`. |
+| D92 | 2026-12-07 | An event rail, a compact strip of cards along the edge of whichever view is open (decisions, then news, then what is due), replaces the Briefing's "what needs me, and by when?"; a card jumps to the place it concerns. See `Overhaul.md`. |
+| D93 | 2026-12-07 | A far base is drawn exactly as last reported, with an age stamp, losing colour as the report ages; what the report did not cover is an outline marked "not heard since". See `Overhaul.md`. |
 
 ## 13. Glossary
 

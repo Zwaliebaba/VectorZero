@@ -1,5 +1,7 @@
 # Vector:Zero — Interface
 
+**7 December 2026 (D78, D79, D92):** this document describes today's screens, which the overhaul (`Overhaul.md`) replaces once it lands.
+
 **6 December 2026 amendment (D64):** the owner approved the brighter steel-blue military command-dashboard concepts and asked for implementation. Section 19 and `Mockups/CommandDashboard/` supersede the earlier colour/material treatment. Physical sizing, plain wording, the knowledge boundary and the two-clock rules remain authoritative.
 
 How the seat screens look, read and behave: the Briefing, the regions and their standing orders, what is coming, the map, the explanations and the drill. `GameDesign.md` says what the game is and `MvpPlan.md` the order it is built in; this document says what the player sees and touches, word for word. Every figure it shows is one the rules compute (D49).
