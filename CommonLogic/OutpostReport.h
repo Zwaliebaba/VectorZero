@@ -4,6 +4,7 @@
 #include "Module.h"
 #include "OutpostState.h"
 #include "Pool.h"
+#include "ShipKind.h"
 #include "SimTime.h"
 #include "StarSystem.h"
 
@@ -50,6 +51,49 @@ struct StoreReport
   [[nodiscard]] friend bool operator==(const StoreReport&, const StoreReport&) noexcept = default;
 };
 
+/// One ship of the Shipyard's queue as the report gives it (SA.3, ADR-034): its kind, when it is done
+/// if it is under way, when it is done if nothing more is ordered, and what canceling it now would
+/// give back (D126). Its place in the queue is its index in the report's list.
+struct QueuedShipReport
+{
+  ShipKind kind = ShipKind::Survey;
+  std::optional<SimTime> done; // under way: when the Shipyard finishes it
+  SimTime finishes;
+  ModuleCost refund;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+
+  [[nodiscard]] friend bool operator==(const QueuedShipReport&, const QueuedShipReport&) noexcept = default;
+};
+
+/// Where one of the base's ships is, as the report gives it. The values are saved, so they are never
+/// renumbered.
+enum class ShipStatus : std::uint8_t
+{
+  Docked = 0,  // at its body
+  Flying = 1,  // on its flight, to `to`, landing at `lands`
+  Founding = 2 // a settler founding a settlement at its body until `foundingDone`
+};
+
+inline constexpr std::uint8_t SHIP_STATUS_COUNT = 3;
+
+/// One ship whose berth the outpost holds (D97), as the report gives it (SA.3, ADR-034): the
+/// universe's index for it, which a SendShip order names, its kind and where it is.
+struct ShipReport
+{
+  std::uint32_t ship = 0;
+  ShipKind kind = ShipKind::Survey;
+  ShipStatus status = ShipStatus::Docked;
+  BodyId body;                 // docked or founding there; flying, where its flight left from
+  BodyId to;                   // flying: where it lands
+  std::optional<SimTime> ends; // flying: when it lands; founding: when the founding is done
+  ShipErrand errand = ShipErrand::Move;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+
+  [[nodiscard]] friend bool operator==(const ShipReport&, const ShipReport&) noexcept = default;
+};
+
 /// What an outpost tells its empire's seats whenever it changes (SA.5, ADR-034): a build queued,
 /// begun, finished or canceled, or one of its stores filling or no longer full. It carries the
 /// outpost as the rules of its builds read it, so that the client asks them the same questions the
@@ -64,6 +108,8 @@ struct OutpostReport
   OutpostState state;
   std::vector<QueuedBuildReport> queue; // in the queue's order: those under way first
   std::vector<StoreReport> stores;      // materials, then propellant, where the region has them
+  std::vector<QueuedShipReport> ships;  // the Shipyard's queue, the one under way first (SA.3)
+  std::vector<ShipReport> fleet;        // the ships whose berths it holds, in the order they were built
 
   [[nodiscard]] const StoreReport* Store(Resource _resource) const noexcept;
 

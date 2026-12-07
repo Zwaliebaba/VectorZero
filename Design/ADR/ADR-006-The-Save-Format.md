@@ -353,6 +353,21 @@ A flight is saved as what planned it, and planned again on load, as a force's is
 
 `CommonLogicTests` saves a view with two survey readings and reads it back. `GameLogicTests` saves a universe with ships building, flying, founding and trading, and with a survey heard, at five moments of a run, and each reload carries on to the same state hash as the run that was never saved.
 
+## Universe format 12, extended: the ship orders
+
+Written with the seat's path to the Shipyard and its ships (SA.3, ADR-034's ship orders), after D138 put format-12 saves on the device. Format 13 is stage B's (D142), so this extends format 12 in place once more. A format-12 save written before it is refused, and is set aside as `Run.sav.unreadable-12`, never written over ("A run that cannot be read is set aside", above); the first week restarts once. It changes four places:
+
+| Field | Encoding |
+|---|---|
+| An order, after its site (ADR-034) | u8 its kind of ship, u32 its ship, u32 its place in the Shipyard's queue, u8 its errand; a kind of ship or an errand that is not one is refused. Order kinds 12, 13 and 14 are BuildShip, CancelShip and SendShip |
+| An order's result, after a build's refusal (ADR-034) | u8 1 if a ship order was refused, then u8 its ShipRefusal; u8 1 if a sending was refused, then u8 its SendRefusal (0 when none); one past GoodsShort is refused in each |
+| A view's order record, after a build's refusal | the same four bytes as the result's |
+| An outpost report's state, after what is researched (SA.2) | i32 the Shipyard queue's length, i32 the berths in use; negative is refused. Then, after the stores, the Shipyard's queue: u64 count, and each u8 its kind of ship, a presence byte and i64 when it is done, i64 when it finishes, i64 and i64 its refund's materials and propellant. Then the ships whose berths it holds: u64 count, and each u32 the ship, u8 its kind, u8 its status (docked, flying, founding), u16 its body, u16 where it flies to, a presence byte and i64 when it lands or its founding ends, u8 its errand; a kind, a status or an errand that is not one is refused |
+
+An order's least size grows by 10, a result's and an order record's by 4, an outpost report's by 8 + 8 + 8.
+
+`CommonLogicTests` saves an outpost report with a ship under way, one waiting, one docked and one flying, alone and in a message, and reads both back; it refuses one with a ship of an unknown status, and reads back a result refused for a berth and a flight. `GameLogicTests` sends the seat's ship orders to a Shipyard and its ships, and reads what the seat was told.
+
 ## Universe format 12, as a whole, in byte order
 
 The sections above change format 12 at places that interleave. Read in the order a save is written, after format 11's layout:

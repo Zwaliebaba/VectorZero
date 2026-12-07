@@ -4,8 +4,10 @@
 
 #include "BaseArt.h"
 #include "SeatText.h"
+#include "Tuning.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cwctype>
@@ -31,6 +33,7 @@ constexpr double TILE_HEIGHT_MILLIMETERS = 11.0;
 constexpr double FACT_GRID_WIDEST_MILLIMETERS = 100.0;
 constexpr double TILE_MINIMUM_WIDTH_MILLIMETERS = 15.0;
 constexpr double FACT_GAP_MILLIMETERS = 2.0;
+constexpr double BUTTON_WIDTH_MILLIMETERS = 22.0; // a ship's Order and Cancel
 constexpr double STAFF_CELL_GAP_MILLIMETERS = 0.5;
 constexpr std::int32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
 
@@ -71,9 +74,11 @@ void SiteSheet::Open(std::uint32_t _site) noexcept
 {
   m_site = _site;
   m_choice = 0;
+  m_tab = 0;
 }
 
-SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const SiteOffer> _offers)
+SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const SiteOffer> _offers,
+                                std::span<const ShipOffer> _ships)
 {
   SiteSheetResult result;
   if (!m_site.has_value() || (*m_site != WALLS && *m_site >= _base.sites.size()))
@@ -149,6 +154,25 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   const float smallHeight = _ui.Measure(L"0", smallRegular, page.Width()).height;
   _ui.LabelLine({textLeft, y + titleHeight, page.right, y + titleHeight + smallHeight}, subtitle, smallRegular, theme.mutedText);
   y += std::max(ring, titleHeight + smallHeight) + spacing;
+
+  // A built Shipyard's sheet has its ships and its next level, a tab each (SA.3); its ships first.
+  if (!walls && held.kind == ModuleKind::Shipyard && queued == nullptr && !_ships.empty())
+  {
+    const std::array<std::wstring_view, 2> tabs = {L"Ships", L"Upgrade"};
+    const Rect tabRow = {page.left, y, page.right, y + _ui.TargetPixels()};
+    static_cast<void>(_ui.Choice(NeuronClient::MakeId("site-sheet-tab"), tabRow, tabs, m_tab));
+    y = tabRow.bottom + spacing;
+    if (m_tab == 0)
+    {
+      ShowShips(_ui, {page.left, y, page.right, page.bottom}, _base, _ships, result);
+      if (_ui.Button(NeuronClient::MakeId("site-sheet-close"), footer.footer, L"Close", NeuronClient::Emphasis::Secondary) ||
+          _ui.EscapePressed())
+      {
+        result.close = true;
+      }
+      return result;
+    }
+  }
 
   // On a free site, the choice of module: a tile each, dimmed when it cannot be built.
   if (picking && !_offers.empty())
@@ -271,6 +295,85 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     result.close = true;
   }
   return result;
+}
+
+void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const ShipOffer> _ships,
+                          SiteSheetResult& _result)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float spacing = _ui.SpacingPixels();
+  const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
+  const float smallHeight = _ui.Measure(L"0", smallBold, _area.Width()).height;
+  const float target = _ui.TargetPixels();
+  const float buttonWidth = std::min(_area.Width() * 0.3f, _ui.Pixels(BUTTON_WIDTH_MILLIMETERS));
+  float y = _area.top;
+
+  // The queue: the ship under way, then those that wait, each with Cancel (D126).
+  _ui.LabelLine({_area.left, y, _area.right, y + smallHeight},
+                std::format(L"SHIPYARD QUEUE · {} OF {} · BERTHS {} OF {}", _base.shipQueue.size(), CommonLogic::SHIPYARD_QUEUE_SLOTS,
+                            _base.berthsUsed, _base.berths),
+                smallBold, theme.mutedText);
+  y += smallHeight * 1.3f;
+  if (_base.shipQueue.empty())
+  {
+    y += _ui.Label({_area.left, y, _area.right, _area.bottom}, L"Nothing is being built.", _ui.Body(), theme.mutedText) + spacing;
+  }
+  for (std::size_t place = 0; place < _base.shipQueue.size(); ++place)
+  {
+    const BaseShipQueueEntry& entry = _base.shipQueue[place];
+    const Rect row = {_area.left, y, _area.right, y + target};
+    const std::wstring when = entry.UnderWay()
+                                ? std::format(L"Done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday))
+                                : std::format(L"Waits · done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday));
+    _ui.LabelLine({row.left, row.top, row.right - buttonWidth - spacing, row.top + row.Height() * 0.5f}, ShipLabel(entry.kind), smallBold,
+                  theme.text);
+    _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, row.right - buttonWidth - spacing, row.bottom}, when,
+                  Small(_ui, NeuronClient::FontWeight::Regular), theme.mutedText);
+    if (_ui.Button(NeuronClient::MakeId("site-sheet-cancel-ship", place), {row.right - buttonWidth, row.top, row.right, row.bottom},
+                   L"Cancel", NeuronClient::Emphasis::Danger))
+    {
+      _result.cancelShip = static_cast<std::uint32_t>(place);
+    }
+    y = row.bottom + spacing * 0.5f;
+  }
+  y += spacing * 0.5f;
+
+  // The ships it could build: each with what it costs and takes, and Order, or why not.
+  _ui.LabelLine({_area.left, y, _area.right, y + smallHeight}, L"ORDER A SHIP", smallBold, theme.mutedText);
+  y += smallHeight * 1.3f;
+  for (std::size_t index = 0; index < _ships.size() && y + target <= _area.bottom; ++index)
+  {
+    const ShipOffer& offer = _ships[index];
+    const Color ink = offer.Allowed() ? theme.text : theme.mutedText;
+    const std::wstring cost =
+      std::format(L"{} materials{} · {} · done {}", UnitsText(offer.cost.materialsTenths),
+                  offer.cost.propellantTenths > 0 ? L", " + UnitsText(offer.cost.propellantTenths) + L" propellant" : std::wstring(),
+                  DurationText(offer.duration), ClockText(offer.finishes, _base.now, _base.startSinceMonday));
+    const float textRight = _area.right - (offer.Allowed() ? buttonWidth + spacing : 0.0f);
+    _ui.LabelLine({_area.left, y, textRight, y + smallHeight}, ShipLabel(offer.kind), smallBold, ink);
+    y += smallHeight;
+    const float costHeight = _ui.Label({_area.left, y, textRight, _area.bottom}, cost, _ui.Body(), theme.mutedText);
+    if (offer.Allowed())
+    {
+      const float top = y - smallHeight;
+      if (_ui.Button(NeuronClient::MakeId("site-sheet-order-ship", index),
+                     {_area.right - buttonWidth, top, _area.right, std::max(top + target, y + costHeight)}, L"Order",
+                     NeuronClient::Emphasis::Primary))
+      {
+        _result.orderShip = offer.kind;
+      }
+    }
+    y += costHeight;
+    if (!offer.Allowed())
+    {
+      // Why it cannot be ordered: a caution shape and the words, as a module's refusal is drawn.
+      const float glyph = smallBold.emPixels;
+      _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
+                    {_area.left, y + (smallHeight - glyph) * 0.5f, _area.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
+      y += _ui.Label({_area.left + glyph * 1.6f, y, _area.right, _area.bottom}, ShipRefusalText(offer, _base), _ui.Body(), theme.text);
+    }
+    y += spacing;
+  }
 }
 
 void SiteSheet::ShowFacts(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer)

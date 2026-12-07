@@ -2,6 +2,7 @@
 
 #include "Catalogue.h"
 #include "Module.h"
+#include "ShipKind.h"
 #include "SimTime.h"
 
 #include <array>
@@ -70,6 +71,40 @@ struct BaseQueueEntry
     return done.has_value() ? std::optional<CommonLogic::SimTime>{*done - duration} : std::nullopt;
   }
 };
+
+/// One ship of the Shipyard's queue (SA.3): what it is, when it is done, and what canceling it gives
+/// back (D126). Its place in the queue is its index in the snapshot's list.
+struct BaseShipQueueEntry
+{
+  CommonLogic::ShipKind kind = CommonLogic::ShipKind::Survey;
+  std::optional<CommonLogic::SimTime> done; // under way: when the Shipyard finishes it
+  CommonLogic::SimTime finishes;
+  ModuleCost refund;
+
+  [[nodiscard]] bool UnderWay() const noexcept
+  {
+    return done.has_value();
+  }
+};
+
+/// A ship the Shipyard could build now (SA.3), as the sheet offers it: what it costs and takes, when
+/// it would be done, and, when it may not be ordered, why, as the shared rules give it (ADR-034).
+struct ShipOffer
+{
+  CommonLogic::ShipKind kind = CommonLogic::ShipKind::Survey;
+  ModuleCost cost;
+  CommonLogic::SimDuration duration;
+  CommonLogic::SimTime finishes; // after the ships already queued
+  std::optional<CommonLogic::ShipRefusal> refusal;
+
+  [[nodiscard]] bool Allowed() const noexcept
+  {
+    return !refusal.has_value();
+  }
+};
+
+/// The name of a kind of ship on screen: "Survey ship", "Settler", "Guard ship".
+[[nodiscard]] std::wstring ShipLabel(CommonLogic::ShipKind _kind);
 
 /// One good of the pool (D21, D45), in tenths of a unit, as the rules compute it at the reading.
 struct GoodReading
@@ -152,7 +187,10 @@ struct BaseSnapshot
   std::int32_t queueSlots = 0;
   std::int32_t staffNeeded = 0; // by the modules once the queue is done (D98)
   std::int32_t staffHoused = 0;
-  std::int32_t walls = 0; // the level of Defences, which take no site (D131)
+  std::int32_t walls = 0;                    // the level of Defences, which take no site (D131)
+  std::vector<BaseShipQueueEntry> shipQueue; // the Shipyard's, the one under way first (SA.3)
+  std::int32_t berths = 0;                   // what Command and the Dock give (D97)
+  std::int32_t berthsUsed = 0;               // by the base's ships and those its Shipyard is to build
   PoolReading pool;
   std::vector<NearPlace> nearPlaces;
   std::vector<RailItem> rail;
@@ -219,6 +257,9 @@ struct AnswerOffer
   std::optional<CommonLogic::SimTime> decideBy;
 };
 
+/// The few words that say why _offer may not be ordered: "Needs Guard ship researched at the Lab."
+[[nodiscard]] std::wstring ShipRefusalText(const ShipOffer& _offer, const BaseSnapshot& _base);
+
 /// What the base view may ask of the base model. Each is the model's, reached through a host; an
 /// empty one does nothing.
 struct BaseOrders
@@ -231,6 +272,12 @@ struct BaseOrders
   /// Makes _response the standing answer to the _index-th situation's kind, in its region
   /// (OrderKind::SetStandingAnswer). True when sent.
   std::function<bool(std::uint32_t, CommonLogic::Response)> standing;
+  /// The ships the Shipyard could build now: every kind it builds, allowed or not (SA.3).
+  std::function<std::vector<ShipOffer>()> shipOffers;
+  /// Orders a ship of _kind at the Shipyard. True when the order was sent.
+  std::function<bool(CommonLogic::ShipKind)> orderShip;
+  /// Cancels the ship at _place in the Shipyard's queue, with D126's refund. True when sent.
+  std::function<bool(std::uint32_t)> cancelShip;
 
   /// Every module that could go on _site: its next level, allowed or not.
   std::function<std::vector<SiteOffer>(std::uint32_t)> offers;
@@ -262,6 +309,18 @@ struct BaseOrders
   bool Standing(std::uint32_t _situation, CommonLogic::Response _response) const
   {
     return standing ? standing(_situation, _response) : false;
+  }
+  [[nodiscard]] std::vector<ShipOffer> ShipOffers() const
+  {
+    return shipOffers ? shipOffers() : std::vector<ShipOffer>{};
+  }
+  bool OrderShip(CommonLogic::ShipKind _kind) const
+  {
+    return orderShip ? orderShip(_kind) : false;
+  }
+  bool CancelShip(std::uint32_t _place) const
+  {
+    return cancelShip ? cancelShip(_place) : false;
   }
 };
 

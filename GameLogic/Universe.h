@@ -628,6 +628,8 @@ private:
 
   /// Starts the first ship of _outpost's Shipyard queue, if one waits and none is under way.
   void StartShip(std::uint32_t _outpost);
+  /// Sends the report of _ship's base, when it is a ship of the empire's own (ADR-034).
+  void ReportShipBase(std::uint32_t _ship);
 
   /// The propellant _ship's flight would cost, charged on its strength, and on one point for a ship
   /// of none.

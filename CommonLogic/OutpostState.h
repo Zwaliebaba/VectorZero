@@ -2,6 +2,7 @@
 
 #include "Module.h"
 #include "ResearchTree.h"
+#include "ShipKind.h"
 
 #include <array>
 #include <cstdint>
@@ -34,8 +35,10 @@ struct OutpostState
   std::int32_t queueLength = 0;
   std::int32_t fewerSites = 0; // a body smaller than Cradle (SMALL_BODY_FEWER_SITES)
   std::int32_t commandHighestLevel = HighestLevel(ModuleKind::Command);
-  bool atHome = false;          // at a settlement of the Home kind: where a Lab may stand (D89)
-  ResearchedItems researched{}; // the empire's, which open the gated levels (ResearchNeededFor)
+  bool atHome = false;              // at a settlement of the Home kind: where a Lab may stand (D89)
+  ResearchedItems researched{};     // the empire's, which open the gated levels (ResearchNeededFor)
+  std::int32_t shipQueueLength = 0; // the ships its Shipyard's queue holds, the one under way first (SA.3)
+  std::int32_t berthsUsed = 0;      // its ships that last, wherever they are, and those its Shipyard is to build (D97)
 
   [[nodiscard]] std::int32_t Level(ModuleKind _kind) const noexcept;
   [[nodiscard]] std::int32_t QueuedLevel(ModuleKind _kind) const noexcept;
@@ -56,6 +59,8 @@ struct OutpostState
   [[nodiscard]] std::int32_t HighestLevelOf(ModuleKind _kind) const noexcept;
   /// Whether research lets _level of _kind be built here (ResearchNeededFor; Defences 1 always, D133).
   [[nodiscard]] bool IsLevelResearched(ModuleKind _kind, std::int32_t _level) const noexcept;
+  /// The berths Command and the Dock give at their built levels (D97).
+  [[nodiscard]] std::int32_t Berths() const noexcept;
 
   [[nodiscard]] friend bool operator==(const OutpostState&, const OutpostState&) noexcept = default;
 };
@@ -69,5 +74,11 @@ struct OutpostState
 /// question, asked after this one.
 [[nodiscard]] std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _kind,
                                                      std::optional<std::int32_t> _site) noexcept;
+
+/// Why the Shipyard of an outpost in _state may not take an order for a ship of _kind, leaving its
+/// cost aside: the first of ShipRefusal's reasons that applies, from NotBuiltHere to NoFreeBerth, in
+/// that order. Nothing when it may. Whether the stores hold its cost (GoodsShort) is the pools'
+/// question, asked after this one, as a module's is (ADR-034).
+[[nodiscard]] std::optional<ShipRefusal> ShipRefusalFor(const OutpostState& _state, ShipKind _kind) noexcept;
 
 } // namespace CommonLogic

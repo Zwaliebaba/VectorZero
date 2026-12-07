@@ -5,12 +5,14 @@
 #include "Module.h"
 #include "OutpostState.h"
 #include "Pool.h"
+#include "ShipKind.h"
 #include "Tuning.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <format>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <string>
@@ -137,8 +139,27 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
   for (const CommonLogic::OrderRecord& record : _orders)
   {
     const CommonLogic::Order& order = record.order;
-    if (order.kind != CommonLogic::OrderKind::Build || order.outpost != m_report->outpost || !record.refusal.has_value() ||
-        !record.resultKnown.has_value() || std::ranges::find(m_refusalsHeard, order.id) != m_refusalsHeard.end())
+    if (!record.resultKnown.has_value() || std::ranges::find(m_refusalsHeard, order.id) != m_refusalsHeard.end())
+    {
+      continue;
+    }
+    // A ship the Shipyard was ordered and refused, with why (SA.3).
+    if (order.kind == CommonLogic::OrderKind::BuildShip && order.outpost == m_report->outpost && record.shipRefusal.has_value())
+    {
+      m_refusalsHeard.push_back(order.id);
+      ShipOffer refused;
+      refused.kind = order.shipKind;
+      refused.cost = CommonLogic::ShipCost(order.shipKind);
+      refused.refusal = record.shipRefusal;
+      RailItem news;
+      news.section = RailSection::News;
+      news.title = std::format(L"{} was not ordered", ShipLabel(order.shipKind));
+      news.detail = ShipRefusalText(refused, Snapshot(*record.resultKnown));
+      news.at = record.resultKnown;
+      m_news.push_back(std::move(news));
+      continue;
+    }
+    if (order.kind != CommonLogic::OrderKind::Build || order.outpost != m_report->outpost || !record.refusal.has_value())
     {
       continue;
     }
@@ -212,6 +233,13 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
     snapshot.queue.push_back({SiteOfKind(state, build.kind), build.kind, build.level, CommonLogic::BuildDuration(build.kind, build.level),
                               build.done, build.finishes, build.refund});
   }
+  // The Shipyard's queue and the berths (SA.3).
+  for (const CommonLogic::QueuedShipReport& ship : m_report->ships)
+  {
+    snapshot.shipQueue.push_back({ship.kind, ship.done, ship.finishes, ship.refund});
+  }
+  snapshot.berths = state.Berths();
+  snapshot.berthsUsed = state.berthsUsed;
 
   snapshot.pool.materials = StoreAt(CommonLogic::Resource::Materials, _now);
   snapshot.pool.propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
@@ -343,10 +371,46 @@ std::vector<SiteOffer> BaseFeed::Offers(std::uint32_t _site, SimTime _now) const
   return offers;
 }
 
+std::vector<ShipOffer> BaseFeed::ShipOffers(SimTime _now) const
+{
+  std::vector<ShipOffer> offers;
+  if (!m_report.has_value())
+  {
+    return offers;
+  }
+  const CommonLogic::OutpostReport& report = *m_report;
+  // The Shipyard builds one ship at a time: a new one is done after those already queued.
+  SimTime free = _now;
+  for (const CommonLogic::QueuedShipReport& queued : report.ships)
+  {
+    free = std::max(free, queued.finishes);
+  }
+  const GoodReading materials = StoreAt(CommonLogic::Resource::Materials, _now);
+  const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
+  for (const CommonLogic::ShipKind kind : {CommonLogic::ShipKind::Survey, CommonLogic::ShipKind::Settler, CommonLogic::ShipKind::Guard})
+  {
+    ShipOffer offer;
+    offer.kind = kind;
+    offer.cost = CommonLogic::ShipCost(kind);
+    offer.duration = CommonLogic::ShipBuildDuration(kind);
+    offer.finishes = free + offer.duration;
+    // The shared rules first (ADR-034), then the stores, as the server asks them.
+    offer.refusal = CommonLogic::ShipRefusalFor(report.state, kind);
+    if (!offer.refusal.has_value() && (materials.amountTenths - materials.reserveTenths < offer.cost.materialsTenths ||
+                                       propellant.amountTenths - propellant.reserveTenths < offer.cost.propellantTenths))
+    {
+      offer.refusal = CommonLogic::ShipRefusal::GoodsShort;
+    }
+    offers.push_back(offer);
+  }
+  return offers;
+}
+
 BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
 {
   BaseOrders orders;
   orders.offers = [this, _now](std::uint32_t _site) { return Offers(_site, _now); };
+  orders.shipOffers = [this, _now]() { return ShipOffers(_now); };
   if (!m_report.has_value())
   {
     return orders;
@@ -371,6 +435,25 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.recipient = region;
     request.outpost = outpost;
     request.module = _kind;
+    return _orders.Submit(request).has_value();
+  };
+  // The Shipyard's orders (SA.3, ADR-034).
+  orders.orderShip = [_orders, region, outpost](CommonLogic::ShipKind _kind)
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::BuildShip;
+    request.recipient = region;
+    request.outpost = outpost;
+    request.shipKind = _kind;
+    return _orders.Submit(request).has_value();
+  };
+  orders.cancelShip = [_orders, region, outpost](std::uint32_t _place)
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::CancelShip;
+    request.recipient = region;
+    request.outpost = outpost;
+    request.shipPlace = _place;
     return _orders.Submit(request).has_value();
   };
   return orders;

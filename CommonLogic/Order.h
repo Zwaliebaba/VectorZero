@@ -6,6 +6,7 @@
 #include "Module.h"
 #include "OperationPlan.h"
 #include "OutpostState.h"
+#include "ShipKind.h"
 #include "Situation.h"
 #include "SimTime.h"
 #include "Tuning.h"
@@ -37,10 +38,13 @@ enum class OrderKind : std::uint8_t
   BuildSensor = 8,       // a governor: a sensor is built at a settlement of the region
   PointArray = 9,        // a governor: the region's array is pointed at a region for a day
   Build = 10,            // a governor: an outpost of the region queues the next level of a module (SA.5, ADR-034)
-  CancelBuild = 11       // a governor: an outpost of the region cancels the build of a module (D126)
+  CancelBuild = 11,      // a governor: an outpost of the region cancels the build of a module (D126)
+  BuildShip = 12,        // a governor: an outpost's Shipyard of the region queues a ship (SA.3, ADR-034)
+  CancelShip = 13,       // a governor: an outpost's Shipyard cancels the ship at a place in its queue (D126)
+  SendShip = 14          // a governor: a ship of the region's outpost flies to a body on an errand (SA.3)
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 12;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 15;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -83,6 +87,10 @@ struct OrderRequest
   std::uint32_t outpost = 0;                 // Build, CancelBuild: which outpost
   ModuleKind module = ModuleKind::Command;   // Build, CancelBuild: which module
   std::int32_t outpostSite = NO_SITE;        // Build: the site a new module goes on (D85)
+  ShipKind shipKind = ShipKind::Survey;      // BuildShip: the kind of ship
+  std::uint32_t ship = 0;                    // SendShip: the ship, as its outpost's report names it
+  std::uint32_t shipPlace = 0;               // CancelShip: its place in the Shipyard's queue
+  ShipErrand errand = ShipErrand::Move;      // SendShip: what it does where it lands; site is where
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -106,6 +114,10 @@ struct Order
   std::uint32_t outpost = 0;
   ModuleKind module = ModuleKind::Command;
   std::int32_t outpostSite = NO_SITE;
+  ShipKind shipKind = ShipKind::Survey;
+  std::uint32_t ship = 0;
+  std::uint32_t shipPlace = 0;
+  ShipErrand errand = ShipErrand::Move;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

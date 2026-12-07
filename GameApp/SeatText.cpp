@@ -331,6 +331,12 @@ std::wstring_view OrderKindName(CommonLogic::OrderKind _kind) noexcept
     return L"a module build";
   case CommonLogic::OrderKind::CancelBuild:
     return L"a canceled build";
+  case CommonLogic::OrderKind::BuildShip:
+    return L"a ship's build";
+  case CommonLogic::OrderKind::CancelShip:
+    return L"a canceled ship";
+  case CommonLogic::OrderKind::SendShip:
+    return L"a ship sent";
   }
   return L"an order";
 }

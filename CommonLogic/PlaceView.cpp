@@ -129,6 +129,28 @@ SimTime OrderRecord::LastWord() const noexcept
   return last;
 }
 
+namespace
+{
+
+/// An optional reason, as a flag and the reason, refused past _last.
+template <typename Reason> void SerializeRefusal(NeuronCore::SaveArchive& _archive, std::optional<Reason>& _refusal, Reason _last)
+{
+  bool refused = _refusal.has_value();
+  _archive.Value(refused);
+  auto reason = _refusal.value_or(Reason{});
+  _archive.Value(reason);
+  if (_archive.IsReading())
+  {
+    _refusal = refused ? std::optional<Reason>{reason} : std::nullopt;
+  }
+  if (static_cast<std::uint8_t>(reason) > static_cast<std::uint8_t>(_last))
+  {
+    _archive.Fail();
+  }
+}
+
+} // namespace
+
 void OrderRecord::Serialize(NeuronCore::SaveArchive& _archive)
 {
   order.Serialize(_archive);
@@ -148,6 +170,9 @@ void OrderRecord::Serialize(NeuronCore::SaveArchive& _archive)
   {
     _archive.Fail();
   }
+  // A ship order refused when it landed, and why (SA.3, ADR-034).
+  SerializeRefusal(_archive, shipRefusal, ShipRefusal::GoodsShort);
+  SerializeRefusal(_archive, sendRefusal, SendRefusal::GoodsShort);
   static_cast<void>(SerializeItems(_archive, expected, EXPECTATION_BYTES));
 }
 
@@ -237,7 +262,8 @@ void PlaceView::Receive(const ForceReport& _report, SimTime _asOf, SimTime _rece
 void PlaceView::Record(const Order& _order, const OrderMoments& _drafted, std::vector<Expectation> _expected)
 {
   const auto place = std::ranges::lower_bound(m_orders, _order.id, {}, [](const OrderRecord& _record) { return _record.order.id; });
-  m_orders.insert(place, OrderRecord{_order, _drafted, std::nullopt, std::nullopt, false, std::nullopt, std::move(_expected)});
+  m_orders.insert(place, OrderRecord{_order, _drafted, std::nullopt, std::nullopt, false, std::nullopt, std::nullopt, std::nullopt,
+                                     std::move(_expected)});
 }
 
 void PlaceView::Receive(const Acknowledgement& _acknowledgement, SimTime _received)
@@ -289,6 +315,8 @@ void PlaceView::Receive(const OrderResult& _result, SimTime _received)
     record->resultKnown = _received;
     record->lapsed = _result.lapsed;
     record->refusal = _result.refusal;
+    record->shipRefusal = _result.shipRefusal;
+    record->sendRefusal = _result.sendRefusal;
   }
 }
 

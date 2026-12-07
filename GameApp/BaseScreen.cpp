@@ -256,13 +256,27 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   ShowTopBar(_ui, topBar, _base, result);
 
-  if (sheetArea.has_value() && m_sheet.Site().has_value())
+  const std::optional<std::uint32_t> sheetSite = m_sheet.Site();
+  const std::optional<std::uint32_t> answering = m_answer.Situation();
+  if (sheetArea.has_value() && sheetSite.has_value())
   {
-    const std::vector<SiteOffer> offers = _orders.Offers(*m_sheet.Site());
-    const SiteSheetResult sheet = m_sheet.Show(_ui, *sheetArea, _base, offers);
+    const std::uint32_t site = *sheetSite;
+    const std::vector<SiteOffer> offers = _orders.Offers(site);
+    // A built Shipyard's sheet offers its ships too (SA.3).
+    const bool shipyard = site < _base.sites.size() && _base.sites[site].kind == ModuleKind::Shipyard;
+    const std::vector<ShipOffer> ships = shipyard ? _orders.ShipOffers() : std::vector<ShipOffer>{};
+    const SiteSheetResult sheet = m_sheet.Show(_ui, *sheetArea, _base, offers, ships);
+    if (sheet.orderShip.has_value() && _orders.OrderShip(*sheet.orderShip))
+    {
+      result.queued = true;
+    }
+    if (sheet.cancelShip.has_value() && _orders.CancelShip(*sheet.cancelShip))
+    {
+      result.queued = true;
+    }
     if (sheet.enqueue.has_value())
     {
-      result.queued = _orders.Enqueue(*m_sheet.Site(), *sheet.enqueue);
+      result.queued = _orders.Enqueue(site, *sheet.enqueue);
       if (result.queued)
       {
         m_sheet.Close();
@@ -282,9 +296,9 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       m_selected.reset();
     }
   }
-  else if (sheetArea.has_value() && m_answer.Situation().has_value())
+  else if (sheetArea.has_value() && answering.has_value())
   {
-    const std::uint32_t situation = *m_answer.Situation();
+    const std::uint32_t situation = *answering;
     const std::optional<AnswerOffer> offer = _orders.AnswerOfferFor(situation);
     if (!offer.has_value())
     {

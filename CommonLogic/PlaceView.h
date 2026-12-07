@@ -37,11 +37,13 @@ struct OrderRecord
 {
   Order order;
   OrderMoments drafted;
-  std::optional<SimTime> acknowledged; // when the acknowledgement reached the seat
-  std::optional<SimTime> resultKnown;  // when the report that it was done reached the seat
-  bool lapsed = false;                 // it reached its recipient after its premise had gone, or could not be done (D41)
-  std::optional<BuildRefusal> refusal; // a build order refused when it landed, and why (ADR-034)
-  std::vector<Expectation> expected;   // an operation's marks, in the order of their moments
+  std::optional<SimTime> acknowledged;    // when the acknowledgement reached the seat
+  std::optional<SimTime> resultKnown;     // when the report that it was done reached the seat
+  bool lapsed = false;                    // it reached its recipient after its premise had gone, or could not be done (D41)
+  std::optional<BuildRefusal> refusal;    // a build order refused when it landed, and why (ADR-034)
+  std::optional<ShipRefusal> shipRefusal; // a BuildShip refused when it landed, and why (SA.3)
+  std::optional<SendRefusal> sendRefusal; // a SendShip refused when it landed, and why (SA.3)
+  std::vector<Expectation> expected;      // an operation's marks, in the order of their moments
 
   /// The first mark not yet filled, or nothing when every one has been: the desk's "next report due".
   [[nodiscard]] const Expectation* NextExpected() const noexcept;
