@@ -114,6 +114,11 @@ public:
   /// one's completion as an event for _self, this outpost's index.
   void StartWaiting(std::uint32_t _self, CommonLogic::SimTime _now, EventQueue& _queue);
 
+  /// Takes the build of _kind out of the queue, freeing its site, its staff and its slot (D126). The
+  /// build taken out, under way or waiting, or nothing when no level of _kind is queued. The caller
+  /// cancels its completion and starts what waits.
+  std::optional<QueuedBuild> Cancel(CommonLogic::ModuleKind _kind);
+
   /// The build of _kind is done at _now: its module stands at the build's level, and the build
   /// leaves the queue. False, changing nothing, when no build of _kind is done then.
   bool Finish(CommonLogic::ModuleKind _kind, CommonLogic::SimTime _now);

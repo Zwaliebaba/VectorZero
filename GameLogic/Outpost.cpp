@@ -194,6 +194,18 @@ void Outpost::StartWaiting(std::uint32_t _self, CommonLogic::SimTime _now, Event
   }
 }
 
+std::optional<QueuedBuild> Outpost::Cancel(CommonLogic::ModuleKind _kind)
+{
+  const auto found = std::ranges::find_if(m_queue, [&](const QueuedBuild& _build) { return _build.kind == _kind; });
+  if (found == m_queue.end())
+  {
+    return std::nullopt;
+  }
+  const QueuedBuild build = *found;
+  m_queue.erase(found);
+  return build;
+}
+
 bool Outpost::Finish(CommonLogic::ModuleKind _kind, CommonLogic::SimTime _now)
 {
   const auto found = std::ranges::find_if(m_queue, [&](const QueuedBuild& _build) { return _build.kind == _kind; });

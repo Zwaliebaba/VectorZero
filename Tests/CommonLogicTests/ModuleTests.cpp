@@ -49,6 +49,18 @@ public:
     Assert::IsTrue(CommonLogic::BuildCost(ModuleKind::Dock, 6) == CommonLogic::ModuleCost{});
   }
 
+  // D126: a canceled build gives back its whole cost while it waits, and half once under way,
+  // rounded down to whole tenths of each good.
+  TEST_METHOD(ACanceledBuildGivesBackAllOrHalf)
+  {
+    Assert::IsTrue(CommonLogic::CancelRefund(ModuleKind::Command, 2, false) == CommonLogic::ModuleCost{60, 10});
+    Assert::IsTrue(CommonLogic::CancelRefund(ModuleKind::Command, 2, true) == CommonLogic::ModuleCost{30, 5});
+    Assert::IsTrue(CommonLogic::CancelRefund(ModuleKind::Command, 5, true) == CommonLogic::ModuleCost{75, 10});
+    Assert::IsTrue(CommonLogic::CancelRefund(ModuleKind::Lab, 3, true) == CommonLogic::ModuleCost{20, 5});
+    Assert::IsTrue(CommonLogic::CancelRefund(ModuleKind::Dock, 6, false) == CommonLogic::ModuleCost{});
+    Assert::AreEqual(std::int64_t{50}, CommonLogic::UNDER_WAY_REFUND_PERCENT);
+  }
+
   // The ten kinds of D97 and their highest levels.
   TEST_METHOD(EachKindHasItsHighestLevel)
   {

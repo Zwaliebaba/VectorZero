@@ -52,6 +52,17 @@ enum class BuildRefusal : std::uint8_t
   GoodsShort          // the region's stores do not hold its cost above their reserves (D45)
 };
 
+/// Why a build may not be canceled (D126).
+enum class CancelRefusal : std::uint8_t
+{
+  NoSuchOutpost, // the order names an outpost that does not exist
+  NotQueued      // no level of the module is in the queue
+};
+
+/// What a build under way gives back when it is canceled, as a percentage of its cost; a build
+/// that waits gives back all of it (D126, decided).
+inline constexpr std::int64_t UNDER_WAY_REFUND_PERCENT = 50;
+
 /// What a level costs, in tenths, as the pools hold it.
 struct ModuleCost
 {
@@ -72,6 +83,11 @@ struct ModuleCost
 
 /// What building _level of _kind costs; nothing for a level that is not one.
 [[nodiscard]] ModuleCost BuildCost(ModuleKind _kind, std::int32_t _level) noexcept;
+
+/// What canceling the build of _level of _kind gives back: its whole cost while it waits, and
+/// UNDER_WAY_REFUND_PERCENT of it, rounded down to whole tenths of each good, once it is under way
+/// (D126).
+[[nodiscard]] ModuleCost CancelRefund(ModuleKind _kind, std::int32_t _level, bool _underWay) noexcept;
 
 /// The Command level an outpost needs before it may build the kind's first level.
 [[nodiscard]] std::int32_t CommandLevelFor(ModuleKind _kind) noexcept;

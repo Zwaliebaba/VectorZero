@@ -107,6 +107,16 @@ ModuleCost BuildCost(ModuleKind _kind, std::int32_t _level) noexcept
   return level == nullptr ? ModuleCost{} : ModuleCost{level->costMaterials * TENTHS_PER_UNIT, level->costPropellant * TENTHS_PER_UNIT};
 }
 
+ModuleCost CancelRefund(ModuleKind _kind, std::int32_t _level, bool _underWay) noexcept
+{
+  const ModuleCost cost = BuildCost(_kind, _level);
+  if (!_underWay)
+  {
+    return cost;
+  }
+  return {cost.materialsTenths * UNDER_WAY_REFUND_PERCENT / 100, cost.propellantTenths * UNDER_WAY_REFUND_PERCENT / 100};
+}
+
 std::int32_t CommandLevelFor(ModuleKind _kind) noexcept
 {
   return _kind == ModuleKind::Defenses || _kind == ModuleKind::Dock ? DEFENSES_DOCK_COMMAND_LEVEL : 1;

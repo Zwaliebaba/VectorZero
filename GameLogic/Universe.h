@@ -84,6 +84,10 @@ public:
   /// The first store of _resource that _region keeps, if it keeps one.
   [[nodiscard]] std::optional<std::uint32_t> StoreOf(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const;
 
+  /// Whether _region's store of _resource is full now: what is made beyond its limit is lost (D127),
+  /// and the rail warns of it (SA.6). False for a region that keeps no such store.
+  [[nodiscard]] bool StoreIsFull(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const;
+
   /// Whether _pool holds _priceTenths above its reserve. A founding and a build are paid only from
   /// that (the owner's answer of 5 December 2026). The trader's price is an emergency payment, which
   /// is what a reserve is for, and may spend it. A buy-off is paid in kind from what lies above the
@@ -267,6 +271,13 @@ public:
   std::expected<std::int32_t, CommonLogic::BuildRefusal> OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
                                                                     bool _urgent = false);
 
+  /// Cancels the build of _kind queued at _outpost now (D126). A build that waits gives back its
+  /// whole cost and one under way half of it (CancelRefund), into the stores of its region up to
+  /// their limits; what does not fit is lost (D127). Its site, staff and slot are freed, a build
+  /// under way no longer completes, and its crew starts the next build that waits. What was given
+  /// back, or why nothing was canceled.
+  std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
+
   /// A sensor that sweeps from now on, every SENSOR_SWEEP_SECONDS.
   std::optional<CommonLogic::SensorId> AddSensor(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, CommonLogic::PlaceId _region,
                                                  const CommonLogic::SensorReach& _reach)
@@ -410,6 +421,9 @@ private:
 
   /// Takes _priceTenths from _pool now, if there is a price.
   void Pay(std::uint32_t _pool, std::int64_t _priceTenths);
+
+  /// Puts _refundTenths back into _pool now, if there is a refund, up to its limit.
+  void Refund(std::uint32_t _pool, std::int64_t _refundTenths);
 
   /// Convoys held at _body by its standing to leave now, unless an order holds them.
   void ReleaseHeld(CommonLogic::BodyId _body);

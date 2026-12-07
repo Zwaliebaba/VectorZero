@@ -1,6 +1,6 @@
 # ADR-029 — The outpost and its build queue
 
-Status: accepted, 7 December 2026. Written with SA.1 of stage A (`MvpPlan.md` 2.1, D124).
+Status: accepted, 7 December 2026. Written with SA.1 of stage A (`MvpPlan.md` 2.1, D124). Amended the same day for the owner's decisions D126 (a build is paid when ordered, and can be canceled) and D127 (output above a store's limit is lost in stage A), which settled three of the points this ADR first recorded as the engineering's own reading.
 
 ## Context
 
@@ -30,8 +30,9 @@ SA.1 builds the model only. The screens are SA.5's, research is SA.2's, ships ar
 
 ### Costs, staffing and refusals
 
-- **A build is paid when it is ordered,** in full, from the region's stores, and only from what they hold above their reserves (D45). This is when `Model.py`'s `StartBuild` pays. A build is never refused later for want of goods, and a queued build is never cancelled; there is no refund, because there is no cancelling.
-- **Sites, staff and queue slots are counted with the queue.** A level ordered holds its site and its staff from the moment it is ordered, so two orders cannot both take the last site.
+- **A build is paid when it is ordered (D126),** in full, from the region's stores, and only from what they hold above their reserves (D45). This is when `Model.py`'s `StartBuild` pays, and the owner decided it so that the queue never stalls overnight for want of goods: a build is never refused later for want of them. First the engineering's reading, it is now D126.
+- **Sites, staff and queue slots are counted with the queue (D126).** A level ordered holds its site, its staff and its slot from the moment it is ordered, so two orders cannot both take the last site, until it is built or canceled.
+- **A build can be canceled (D126).** `Universe::CancelBuild(outpost, kind)` returns `std::expected<ModuleCost, CancelRefusal>`: what was given back, or why nothing was canceled (no such outpost; no level of the kind in the queue). A build that waits gives back its whole cost; a build under way gives back `UNDER_WAY_REFUND_PERCENT`, 50, of it, rounded down to whole tenths of each good (`CommonLogic::CancelRefund`). Today's costs are whole units, so the halves are exact. The refund goes into the region's stores as far as their limits, and what does not fit is lost (D127). Canceling frees the site, the staff and the slot at once. A build under way also has its `ModuleBuilt` event taken out of the queue, found by what the event carries (the outpost, the kind and the done time, which `IsConsistent` already holds to be one event), so nothing is added to the save; its crew then starts the next build that waits, at the same moment. Rules read from Command's and Habitat's built levels, not their queued ones, so canceling a build never leaves another in the queue breaking a rule.
 - **Staff** is housed by Command's staff and Habitat's (D98). A staffed module needs `(level + 1) / 2`; Command and Habitat need none.
 - **A refusal is a reason, and the first that applies is given.** `OrderBuild` returns `std::expected<std::int32_t, BuildRefusal>`: the level queued, or the reason, with nothing paid or queued. The reasons are tried in this order: no such outpost, the kind is at its highest level, Command is too low to allow the kind (Defences and Dock need Command 2), the level would stand more than 3 above Command, the kind is already in the queue, the queue is full, there is no free site, the staff is short, and the goods are short. `BuildRefusalAt` gives the same answer without acting, for SA.5's screens.
 - **Smaller bodies.** A body's fewer sites and its Command's highest level are in the outpost's `Desc`, for Veil (2 fewer, Command 4 at most).
@@ -39,7 +40,7 @@ SA.1 builds the model only. The screens are SA.5's, research is SA.2's, ships ar
 ### What a level does
 
 - **Mine and Ice works** make their output into the region's stores as the settlement's shares of the pools' rates, in tenths a day. They replace the settlement's shares whenever their level changes. A settlement with an outpost also uses 1 propellant a day (`OUTPOST_PROPELLANT_USE_PER_DAY`), so a store fills at the rate the model has.
-- **Command's store and each Depot's** set each store's limit and reserve: Command's once in the region, and every Depot's in the region on top. The pool limit is new (below). Output past the limit is lost; D45's standing policy for what lies above it is not in stage A.
+- **Command's store and each Depot's** set each store's limit and reserve: Command's once in the region, and every Depot's in the region on top. The pool limit is new (below). Output past the limit is lost, and production does not pause (D127). D45's policy of spending or shipping what lies above the limit comes with convoys, in stage B. The rail's warning that a store is full is SA.6's; the model gives it `Universe::StoreIsFull(region, resource)`.
 - **Command and Habitat** give what is read from their levels: sites, staff, queue slots and crews.
 - **The Lab, the Shipyard, the Array, Defences and the Dock have levels and nothing else yet.** They can be built, are paid for, take sites and staff, and count against Command's rules, but a finished level changes nothing. Their effects come with SA.2 (research), SA.3 (ships) and the later tasks. The `ModuleBuilt` handler lists them, with a comment, so that adding one is a change in one place. Research gates (Defences behind Dug-in defences, Array 3 behind Deep array, Shipyard 3 behind Freighter) are not enforced, and come with SA.2.
 - **Orders act directly at the outpost,** at the universe's present. The seat's path to its outpost, over light delay or not, comes with SA.5.
@@ -66,18 +67,20 @@ An outpost with an empty queue writes 58 bytes; a waiting build adds 6, and a bu
 
 ### Tests
 
-`CommonLogicTests` grows from 96 tests to 106:
+`CommonLogicTests` grows from 96 tests to 107:
 
-- `ModuleTests`, 7 tests: build times, costs, highest levels, staffing, Command's rules, the kinds that need Command 2, and the tables of the Mine, Ice works, Habitat and Depot.
+- `ModuleTests`, 8 tests: build times, costs, what a canceled build gives back, highest levels, staffing, Command's rules, the kinds that need Command 2, and the tables of the Mine, Ice works, Habitat and Depot.
 - `PoolTests`, 3 more: the limit, a full pool rebased, and a save with a limit, refused when its amount is over it.
 
-`GameLogicTests` grows from 169 tests to 184, with `OutpostTests`' 15. They cover:
+`GameLogicTests` grows from 169 tests to 187, with `OutpostTests`' 18. They cover:
 
 - D94's start;
 - a module built in its time;
 - an urgent build going ahead of what waits, and a new module needing a free site;
 - small steps of the clock giving the same outpost as one leap;
-- the queue caught up across saves, against a straight run;
+- the queue caught up across saves, against a straight run, and again with a build under way and a waiting one canceled and ordered again, the game closed between each cancel and the next order;
+- a waiting build canceled for its whole cost, freeing its site, staff and slot; one under way canceled for half, its completion gone from the queue and from the save, and the next build taking its crew at once;
+- a full store readable from the model, and a refund stopping at the store's limit;
 - staffing refused past the cap;
 - queue slots and crews;
 - the levels-above-Command rule;
@@ -88,8 +91,8 @@ An outpost with an empty queue writes 58 bytes; a waiting build adds 6, and a bu
 
 ## What it forecloses
 
-- **Paying for a build when a crew starts it.** A cost is taken when the build is ordered. A later stage that wants a build to wait for goods would need a refusal at crew start, which the queue does not have, and a refund rule for cancelling.
-- **Cancelling a build,** for now: there is no order for it.
+- **Paying for a build when a crew starts it** (set aside by D126). A cost is taken when the build is ordered, and a build that waits never stalls for want of goods.
+- **Pausing production when a store is full** (set aside by D127).
 - **More than one level of a kind in the queue,** and more than one outpost per settlement.
 - **Loading a format-11 save.** As ADR-006 already says, a save from another format is refused, not converted.
 - **A type named `Base`** for the design's base. The code says `Outpost`; the design may go on saying base.

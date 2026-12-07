@@ -128,6 +128,18 @@ struct Game
   return !_result.has_value() && _result.error() == _why;
 }
 
+[[nodiscard]] bool Refunded(const std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal>& _result,
+                            CommonLogic::ModuleCost _refund)
+{
+  return _result.has_value() && *_result == _refund;
+}
+
+[[nodiscard]] bool Refused(const std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal>& _result,
+                           CommonLogic::CancelRefusal _why)
+{
+  return !_result.has_value() && _result.error() == _why;
+}
+
 [[nodiscard]] GameLogic::Universe SaveAndLoad(const GameLogic::Universe& _universe)
 {
   const NeuronCore::SaveArchive written = _universe.Save();
@@ -146,11 +158,13 @@ struct Game
   return GameLogic::Universe::Load(reader).has_value();
 }
 
-/// The orders of a first few days, each given at its time: what the catch-up test plays.
+/// The orders of a first few days, each given at its time: what the catch-up test plays. An order
+/// to cancel takes the build of its kind out of the queue (D126).
 struct TimedOrder
 {
   SimDuration at;
   ModuleKind kind;
+  bool cancel = false;
 };
 
 const std::vector<TimedOrder>& FirstDaysOrders()
@@ -165,9 +179,25 @@ const std::vector<TimedOrder>& FirstDaysOrders()
   return orders;
 }
 
+/// The same days, with a build under way canceled and a waiting one canceled, and both given
+/// again later.
+const std::vector<TimedOrder>& FirstDaysOrdersWithCancels()
+{
+  static const std::vector<TimedOrder> orders = {
+    {SimDuration::Minutes(0), ModuleKind::Mine},        {SimDuration::Minutes(0), ModuleKind::IceWorks},
+    {SimDuration::Hours(1), ModuleKind::Command},       {SimDuration::Hours(1), ModuleKind::Habitat},
+    {SimDuration::Hours(3), ModuleKind::Command, true}, // under way: the Habitat takes its crew
+    {SimDuration::Hours(4), ModuleKind::Command},       {SimDuration::Hours(5), ModuleKind::Command, true}, // waiting behind the Habitat
+    {SimDuration::Hours(6), ModuleKind::Command},       {SimDuration::Days(1), ModuleKind::Mine},
+    {SimDuration::Days(2), ModuleKind::Depot},
+  };
+  return orders;
+}
+
 /// Plays the first days' orders to _until, saving and loading the universe at each of _reloads on
 /// the way: a game closed then, and opened again only at the next order or at _until.
-[[nodiscard]] Game PlayFirstDays(SimDuration _until, const std::vector<SimDuration>& _reloads)
+[[nodiscard]] Game PlayFirstDays(SimDuration _until, const std::vector<SimDuration>& _reloads,
+                                 const std::vector<TimedOrder>& _orders = FirstDaysOrders())
 {
   Game outpost = MakeStart();
   std::size_t reload = 0;
@@ -180,10 +210,12 @@ const std::vector<TimedOrder>& FirstDaysOrders()
     }
     outpost.At(_to);
   };
-  for (const TimedOrder& order : FirstDaysOrders())
+  for (const TimedOrder& order : _orders)
   {
     runTo(order.at);
-    if (!outpost.Order(order.kind).has_value())
+    const bool done =
+      order.cancel ? outpost.universe.CancelBuild(outpost.start.outpost, order.kind).has_value() : outpost.Order(order.kind).has_value();
+    if (!done)
     {
       throw std::logic_error("An order of the first days was refused.");
     }
@@ -492,6 +524,91 @@ public:
     Assert::IsFalse(low.universe.CanPayAboveReserve(low.start.materials, 301));
   }
 
+  // D126: a build that waits is canceled for its whole cost, and frees its site, staff and slot.
+  TEST_METHOD(CancelingAWaitingBuildGivesBackItsWholeCost)
+  {
+    Game outpost = MakeStart();
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+    Assert::IsTrue(outpost.Order(ModuleKind::Depot).has_value());
+    Assert::AreEqual(std::int64_t{1'460}, outpost.Materials());
+    Assert::AreEqual(4, outpost.Outpost().SitesUsed());
+    Assert::AreEqual(3, outpost.Outpost().StaffNeeded());
+    const std::size_t pending = outpost.universe.PendingEventCount();
+
+    Assert::IsTrue(Refunded(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Depot), {20, 0}));
+    Assert::AreEqual(std::int64_t{1'480}, outpost.Materials());
+    Assert::AreEqual(3, outpost.Outpost().SitesUsed());
+    Assert::AreEqual(2, outpost.Outpost().StaffNeeded());
+    Assert::AreEqual(std::size_t{1}, outpost.Outpost().Queue().size());
+    Assert::AreEqual(0, outpost.Outpost().QueuedLevel(ModuleKind::Depot));
+    Assert::AreEqual(pending, outpost.universe.PendingEventCount());
+
+    // The slot it held takes another order; what is not queued, or not there, is refused.
+    Assert::IsTrue(outpost.Order(ModuleKind::IceWorks).has_value());
+    Assert::IsTrue(Refused(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Depot), CommonLogic::CancelRefusal::NotQueued));
+    Assert::IsTrue(Refused(outpost.universe.CancelBuild(7, ModuleKind::Mine), CommonLogic::CancelRefusal::NoSuchOutpost));
+  }
+
+  // D126: a build under way is canceled for half its cost, rounded down to whole tenths; its
+  // completion is gone, and the next build that waits takes its crew at once.
+  TEST_METHOD(CancelingABuildUnderWayGivesBackHalfAndFreesItsCrew)
+  {
+    Game outpost = MakeStart();
+    Assert::IsTrue(outpost.Order(ModuleKind::Command).has_value()); // 6 materials, 1 propellant
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+    outpost.At(SimDuration::Hours(1));
+    const std::int64_t materials = outpost.Materials();
+    const std::int64_t propellant = outpost.Propellant();
+    const std::size_t pending = outpost.universe.PendingEventCount();
+
+    Assert::IsTrue(Refunded(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Command), {30, 5}));
+    Assert::AreEqual(materials + 30, outpost.Materials());
+    Assert::AreEqual(propellant + 5, outpost.Propellant());
+    Assert::AreEqual(std::size_t{1}, outpost.Outpost().Queue().size());
+    Assert::IsTrue(outpost.Outpost().Queue()[0].done == SimTime::Start() + SimDuration::Hours(1) + SimDuration::Minutes(21));
+    Assert::AreEqual(pending, outpost.universe.PendingEventCount()); // Command's completion out, the Mine's in
+
+    // A save holds no completion for it: a loader refuses one that has no build under way.
+    outpost.universe = SaveAndLoad(outpost.universe);
+    outpost.At(SimDuration::Hours(1) + SimDuration::Minutes(21));
+    Assert::AreEqual(2, outpost.Outpost().Level(ModuleKind::Mine));
+    const std::size_t idle = outpost.universe.PendingEventCount();
+    outpost.At(SimDuration::Hours(16));
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Command));
+    Assert::IsTrue(outpost.Outpost().Queue().empty());
+
+    // With nothing waiting, canceling takes the one completion out and starts nothing.
+    Assert::IsTrue(outpost.Order(ModuleKind::Depot).has_value());
+    Assert::AreEqual(idle + 1, outpost.universe.PendingEventCount());
+    Assert::IsTrue(Refunded(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Depot), {10, 0}));
+    Assert::AreEqual(idle, outpost.universe.PendingEventCount());
+    Assert::AreEqual(0, outpost.Outpost().BuildsUnderWay());
+  }
+
+  // D127: the model says when a store is full, for the rail's warning (SA.6), and a refund is put
+  // back only as far as the store's limit: what lies above it is lost.
+  TEST_METHOD(AFullStoreIsReadableAndARefundStopsAtItsLimit)
+  {
+    Game outpost = MakeStart();
+    const CommonLogic::PlaceId region = outpost.start.region;
+    Assert::IsTrue(outpost.universe.StoreIsFull(region, CommonLogic::Resource::Materials));
+    Assert::IsTrue(outpost.universe.StoreIsFull(region, CommonLogic::Resource::Propellant));
+
+    Assert::IsTrue(outpost.Order(ModuleKind::Command).has_value());
+    Assert::IsFalse(outpost.universe.StoreIsFull(region, CommonLogic::Resource::Materials));
+    Assert::IsFalse(outpost.universe.StoreIsFull(region, CommonLogic::Resource::Propellant));
+
+    // 15 hours make 3.7 materials and 0.6 propellant again: half of Command 2's cost does not fit.
+    outpost.At(SimDuration::Hours(15));
+    Assert::AreEqual(std::int64_t{1'477}, outpost.Materials());
+    Assert::AreEqual(std::int64_t{596}, outpost.Propellant());
+    Assert::IsTrue(Refunded(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Command), {30, 5}));
+    Assert::AreEqual(std::int64_t{1'500}, outpost.Materials());
+    Assert::AreEqual(std::int64_t{600}, outpost.Propellant());
+    Assert::IsTrue(outpost.universe.StoreIsFull(region, CommonLogic::Resource::Materials));
+    Assert::IsTrue(outpost.universe.StoreIsFull(region, CommonLogic::Resource::Propellant));
+  }
+
   // MvpPlan SA.1: the queue continues while the game is closed, and catches up. A run straight to
   // day 5 and one saved and reloaded on the way, with builds under way and waiting each time, end
   // in the same state, as S1.7's catch-up test does (ADR-005).
@@ -502,6 +619,17 @@ public:
     const Game closed = PlayFirstDays(
       dayFive, {SimDuration::Minutes(30), SimDuration::Hours(17), SimDuration::Days(1) + SimDuration::Hours(1), SimDuration::Days(2)});
     Assert::AreEqual(straight.universe.StateHash(), closed.universe.StateHash());
+
+    // And with builds canceled (D126), the game closed between each cancel and the next order.
+    const Game canceled = PlayFirstDays(dayFive, {}, FirstDaysOrdersWithCancels());
+    const Game canceledClosed =
+      PlayFirstDays(dayFive,
+                    {SimDuration::Hours(2), SimDuration::Hours(3) + SimDuration::Minutes(30),
+                     SimDuration::Hours(5) + SimDuration::Minutes(30), SimDuration::Days(1) + SimDuration::Hours(1)},
+                    FirstDaysOrdersWithCancels());
+    Assert::AreEqual(canceled.universe.StateHash(), canceledClosed.universe.StateHash());
+    Assert::AreEqual(2, canceledClosed.Outpost().Level(ModuleKind::Command));
+    Assert::AreEqual(1, canceledClosed.Outpost().Level(ModuleKind::Habitat));
 
     // Builds finished while it was closed: Command 2, Habitat 1, Mine 3, Ice works 3, the Lab, the
     // Depot and the Shipyard, each by its own event.
