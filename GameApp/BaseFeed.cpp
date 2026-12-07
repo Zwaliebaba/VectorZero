@@ -159,14 +159,19 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
 GoodReading BaseFeed::StoreAt(CommonLogic::Resource _resource, SimTime _now) const
 {
   GoodReading good;
-  const CommonLogic::StoreReport* store = m_report.has_value() ? m_report->Store(_resource) : nullptr;
+  if (!m_report.has_value())
+  {
+    return good;
+  }
+  const CommonLogic::OutpostReport& report = *m_report;
+  const CommonLogic::StoreReport* store = report.Store(_resource);
   if (store == nullptr)
   {
     return good;
   }
   // The store as reported, carried to now by the pool's own rule: at its rate, never past its limit.
-  const CommonLogic::Pool pool(store->amountTenths, store->ratePerDayTenths, m_report->asOf, store->limitTenths);
-  good.amountTenths = pool.AmountTenthsAt(std::max(_now, m_report->asOf));
+  const CommonLogic::Pool pool(store->amountTenths, store->ratePerDayTenths, report.asOf, store->limitTenths);
+  good.amountTenths = pool.AmountTenthsAt(std::max(_now, report.asOf));
   good.limitTenths = store->limitTenths;
   good.reserveTenths = store->reserveTenths;
   good.ratePerDayTenths = store->ratePerDayTenths;
@@ -245,9 +250,14 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
 
 SiteOffer BaseFeed::OfferFor(std::uint32_t _site, ModuleKind _kind, SimTime _now) const
 {
-  const CommonLogic::OutpostState& state = m_report->state;
   SiteOffer offer;
   offer.kind = _kind;
+  if (!m_report.has_value())
+  {
+    return offer;
+  }
+  const CommonLogic::OutpostReport& report = *m_report;
+  const CommonLogic::OutpostState& state = report.state;
   offer.level = state.QueuedLevel(_kind) + 1;
   const std::int32_t shown = std::min(offer.level, state.HighestLevelOf(_kind));
   offer.cost = CommonLogic::BuildCost(_kind, shown);
@@ -280,8 +290,8 @@ SiteOffer BaseFeed::OfferFor(std::uint32_t _site, ModuleKind _kind, SimTime _now
   {
     // A crew is free for it when fewer are building than Command has, and nothing waits before it.
     const auto underWay =
-      std::ranges::count_if(m_report->queue, [](const CommonLogic::QueuedBuildReport& _build) { return _build.done.has_value(); });
-    offer.startsNow = static_cast<std::int32_t>(underWay) < state.Crews() && static_cast<std::size_t>(underWay) == m_report->queue.size();
+      std::ranges::count_if(report.queue, [](const CommonLogic::QueuedBuildReport& _build) { return _build.done.has_value(); });
+    offer.startsNow = static_cast<std::int32_t>(underWay) < state.Crews() && static_cast<std::size_t>(underWay) == report.queue.size();
     if (offer.startsNow)
     {
       offer.finishes = _now + offer.duration;

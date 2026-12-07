@@ -359,7 +359,7 @@ public:
     GameApp::BaseFeed feed;
     feed.Read(report, report.asOf);
     // Mine 1's 6 a day for a day, and never past the limit after.
-    Assert::AreEqual(std::int64_t{1'060}, feed.Snapshot(At(24 * 60)).pool.materials.amountTenths);
+    Assert::AreEqual(std::int64_t{1'060}, feed.Snapshot(At(std::int64_t{24} * 60)).pool.materials.amountTenths);
     Assert::AreEqual(std::int64_t{1'500}, feed.Snapshot(At(std::int64_t{60} * 24 * 60)).pool.materials.amountTenths);
   }
 
