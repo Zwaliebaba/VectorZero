@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D93); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D96); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D93). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D96). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 ## 1. What the overhaul is, and why
 
@@ -96,7 +96,36 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 
 **Set aside:** markers on the map and the base only, with no list; and keeping a restyled Briefing page as a tab.
 
-### 2.5 Today's build, and the work in flight
+### 2.5 The first session
+
+**Decided (D94). The starting outpost.** The run begins on a moon inside the home bound group. The base starts at Command level 1 with six build sites (D85), three of them built: Command, Mine 1 and Ice works 1. So Command, Mine and Ice works exist; the rest of the module list stays proposed (section 3).
+
+**Recommended because** it fills the first session with choices about the other three sites.
+
+**Set aside:** an emptier start, with only Command built; and starting on a planet with 8 to 10 sites.
+
+**Decided (D95). Build times grow slowly and steeply.** Level 1 takes minutes, so D23's fast near and D50's first session hold. The top levels take days.
+
+**What it costs.** A slower game, in which the build queue (D50) carries more of the growth, and in which a visit has to find enough to decide while builds run.
+
+**Set aside:** the recommended curve, which ran from minutes to hours to about a day at the top; and a faster curve that stays within a few hours.
+
+**Decided (D96). The governor's charter (D90) can be researched by the end of week 1.** The near game hands over to the governed far game before the near moons run out of things to do.
+
+**Set aside:** weeks 2 to 3; and the first days.
+
+**Proposed, not decided: the first session, step by step.** On D94's outpost, against D50's contract:
+
+- At the start, queue Mine 2 (5 minutes) and Shipyard 1 (20 minutes).
+- Build a survey ship (40 minutes) and send it to the next moon, due in about 3 hours: the thing due within hours.
+- Build Array 1, which shows the first old light: a drive plume stamped hours old.
+- Build a lab and research the settler ship, due tomorrow.
+- Set a standing answer for unknown ships, and see "next news" on the rail (D92).
+- On day 3, a raider scout is sighted two days out.
+
+The times are illustrative, and are to be retuned to D95's curve.
+
+### 2.6 Today's build, and the work in flight
 
 **Decided (D86). Arden in month 3 stays, as a test scenario.** The new game starts at an outpost. The Arden month-3 scenario remains, for testing the rules (G1's sweeps) and as a reference for what an empire grows into. It changes where a new run begins, which D31 set at month 3 for the MVP.
 
@@ -104,7 +133,7 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 
 ## 3. Proposed, not decided: the outpost's modules
 
-The conductor's first proposal of the kinds of module the outpost builds, on the two goods of D45. It is a proposal waiting for an answer, and it is open (section 4).
+The conductor's first proposal of the kinds of module the outpost builds, on the two goods of D45. It is a proposal waiting for an answer, and it is open (section 4), except that D94 decides that Command, Mine and Ice works exist.
 
 - **Mine:** materials.
 - **Ice works:** propellant.
@@ -114,13 +143,13 @@ The conductor's first proposal of the kinds of module the outpost builds, on the
 - **Command:** more build sites (D85), and later governors.
 - **Lab:** research (added by D89).
 
-**Build times** start in minutes and grow with level: D23's fast near, and D50's build queue.
+**Build times** start in minutes and grow with level: D23's fast near, and D50's build queue. The curve is decided by D95: minutes at level 1, days at the top.
 
 **The first new settlements** are on bodies light-seconds away, share the home pool (D21) and are opened by hand. A settlement further out becomes a region with a governor, seen as last reported (D81, D82). Where "further out" begins is decided by D90: another bound group, by charter.
 
 ## 4. Open
 
-1. **The module list.** Which kinds of module there are, what each does, and how its levels go (section 3).
+1. **The module list.** Which kinds of module there are, what each does, and how its levels go (section 3). Command, Mine and Ice works exist (D94).
 2. **The research list's contents.** Which 10 to 20 items it holds (D84). That every item is an unlock is decided (D88).
 3. **The planet or colony screen.** What it shows for a place run by hand and for a governed one.
 4. **A governor's build plan.** What a build plan and its priorities hold (D82), and how it relates to the development policy left open in 5.3 of `GameDesign.md`.
@@ -129,3 +158,4 @@ The conductor's first proposal of the kinds of module the outpost builds, on the
 7. **The new tutorial,** redesigned for the new interaction (D87).
 8. **The new first playable and its gates in MvpPlan.**
 9. **Whether standing orders lead** stays open for trade (D80).
+10. **The week-2 risk.** Once the near moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96).

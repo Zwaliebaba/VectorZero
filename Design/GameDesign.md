@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D93); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D96); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1036,6 +1036,9 @@ In the order the decisions depend on each other.
 | D91 | 2026-12-07 | The game opens on the home base view while the empire is one bound group, and on the system map once the player holds a far colony, following D23's arc from commander to sovereign. See `Overhaul.md`. |
 | D92 | 2026-12-07 | An event rail, a compact strip of cards along the edge of whichever view is open (decisions, then news, then what is due), replaces the Briefing's "what needs me, and by when?"; a card jumps to the place it concerns. See `Overhaul.md`. |
 | D93 | 2026-12-07 | A far base is drawn exactly as last reported, with an age stamp, losing colour as the report ages; what the report did not cover is an outline marked "not heard since". See `Overhaul.md`. |
+| D94 | 2026-12-07 | The run begins on a moon inside the home bound group, at Command level 1 with six build sites, three built: Command, Mine 1 and Ice works 1. See `Overhaul.md`. |
+| D95 | 2026-12-07 | Build times grow slowly and steeply: level 1 takes minutes, so D23 and D50 hold, and the top levels take days; the cost is a slower game in which the queue carries more of the growth. See `Overhaul.md`. |
+| D96 | 2026-12-07 | The governor's charter (D90) can be researched by the end of week 1, so the near game hands over to the governed far game before the near moons run out of things to do. See `Overhaul.md`. |
 
 ## 13. Glossary
 
