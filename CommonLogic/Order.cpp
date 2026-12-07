@@ -38,6 +38,16 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   {
     _archive.Fail();
   }
+  // The ship orders (SA.3, ADR-034).
+  _archive.Value(shipKind);
+  _archive.Value(ship);
+  _archive.Value(shipPlace);
+  _archive.Value(errand);
+  if (static_cast<std::uint8_t>(shipKind) >= SHIP_KIND_COUNT ||
+      static_cast<std::uint8_t>(errand) > static_cast<std::uint8_t>(ShipErrand::Leave))
+  {
+    _archive.Fail();
+  }
   if (static_cast<std::uint8_t>(response) >= RESPONSE_COUNT || odds > AcceptedOdds::Any ||
       static_cast<std::uint8_t>(premise.kind) >= SITUATION_KIND_COUNT)
   {

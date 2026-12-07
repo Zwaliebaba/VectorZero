@@ -45,6 +45,12 @@ namespace
     return L"Build module";
   case OrderKind::CancelBuild:
     return L"Cancel build";
+  case OrderKind::BuildShip:
+    return L"Build ship";
+  case OrderKind::CancelShip:
+    return L"Cancel ship";
+  case OrderKind::SendShip:
+    return L"Send ship";
   }
   return L"Command";
 }

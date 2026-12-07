@@ -2,6 +2,8 @@
 
 #include "OutpostState.h"
 
+#include "Tuning.h"
+
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -109,6 +111,38 @@ std::int32_t OutpostState::Crews() const noexcept
 std::int32_t OutpostState::HighestLevelOf(ModuleKind _kind) const noexcept
 {
   return _kind == ModuleKind::Command ? std::min(commandHighestLevel, HighestLevel(_kind)) : HighestLevel(_kind);
+}
+
+std::int32_t OutpostState::Berths() const noexcept
+{
+  return CommonLogic::Berths(Level(ModuleKind::Command), Level(ModuleKind::Dock));
+}
+
+std::optional<ShipRefusal> ShipRefusalFor(const OutpostState& _state, ShipKind _kind) noexcept
+{
+  if (!IsBuiltAtShipyard(_kind))
+  {
+    return ShipRefusal::NotBuiltHere;
+  }
+  if (const std::optional<ResearchItem> needed = ResearchNeededFor(_kind);
+      needed.has_value() &&
+      (static_cast<std::size_t>(*needed) >= _state.researched.size() || !_state.researched[static_cast<std::size_t>(*needed)]))
+  {
+    return ShipRefusal::NotResearched;
+  }
+  if (_state.Level(ModuleKind::Shipyard) < ShipyardLevelFor(_kind))
+  {
+    return ShipRefusal::ShipyardTooLow;
+  }
+  if (_state.shipQueueLength >= SHIPYARD_QUEUE_SLOTS)
+  {
+    return ShipRefusal::QueueFull;
+  }
+  if (_state.berthsUsed >= _state.Berths())
+  {
+    return ShipRefusal::NoFreeBerth;
+  }
+  return std::nullopt;
 }
 
 bool OutpostState::IsLevelResearched(ModuleKind _kind, std::int32_t _level) const noexcept

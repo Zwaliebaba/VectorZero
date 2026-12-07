@@ -119,6 +119,28 @@ void LastTransmission::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(scuttled);
 }
 
+namespace
+{
+
+/// An optional reason, as a flag and the reason, refused past _last.
+template <typename Reason> void SerializeRefusal(NeuronCore::SaveArchive& _archive, std::optional<Reason>& _refusal, Reason _last)
+{
+  bool refused = _refusal.has_value();
+  _archive.Value(refused);
+  auto reason = _refusal.value_or(Reason{});
+  _archive.Value(reason);
+  if (_archive.IsReading())
+  {
+    _refusal = refused ? std::optional<Reason>{reason} : std::nullopt;
+  }
+  if (static_cast<std::uint8_t>(reason) > static_cast<std::uint8_t>(_last))
+  {
+    _archive.Fail();
+  }
+}
+
+} // namespace
+
 void OrderResult::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(order);
@@ -135,6 +157,9 @@ void OrderResult::Serialize(NeuronCore::SaveArchive& _archive)
   {
     _archive.Fail();
   }
+  // A ship order refused when it landed, and why (SA.3, ADR-034).
+  SerializeRefusal(_archive, shipRefusal, ShipRefusal::GoodsShort);
+  SerializeRefusal(_archive, sendRefusal, SendRefusal::GoodsShort);
 }
 
 void SettlementReport::Serialize(NeuronCore::SaveArchive& _archive)
