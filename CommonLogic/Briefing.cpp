@@ -227,7 +227,8 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
       continue;
     }
 
-    // A siege laid at one of its places when it arrived: the raid goes on until it ends (D163).
+    // A siege standing at one of its places when it arrived, laid by it or joined: the raid goes on
+    // until it ends (D163).
     std::vector<std::size_t> sieges;
     std::optional<SimTime> siegeEnded;
     for (std::size_t index = 0; index < readings.size(); ++index)
@@ -235,7 +236,8 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
       const SituationReading& reading = readings[index];
       const Situation& situation = reading.report.situation;
       if (reading.report.region == region && situation.about.kind == SituationKind::SettlementUnderAssault &&
-          std::ranges::find(places, situation.about.subject) != places.end() && situation.opened >= *first && situation.opened <= *last)
+          std::ranges::find(places, situation.about.subject) != places.end() && situation.opened <= *last &&
+          (!situation.ended.has_value() || *situation.ended >= *last))
       {
         if (situation.ended.has_value())
         {
@@ -302,6 +304,24 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
       }
       return false;
     };
+    // D167: a siege that ended with a sack at home, the raiders gone with what they took. The sack is
+    // the end of the raid's story, so its last transmission is told on the raid's card, not its own.
+    std::optional<std::size_t> sack;
+    const std::span<const LastTransmissionReading> transmissions = _view.LastTransmissions();
+    for (std::size_t index = 0; index < transmissions.size() && siegeEnded.has_value(); ++index)
+    {
+      const LastTransmission& transmission = transmissions[index].transmission;
+      if (transmission.plundered && transmission.fell == *siegeEnded &&
+          std::ranges::find(places, static_cast<std::uint32_t>(transmission.settlement.index)) != places.end())
+      {
+        sack = index;
+      }
+    }
+    if (sack.has_value())
+    {
+      std::erase_if(_handled, [&sack](const BriefingCard& _card)
+                    { return _card.kind == CardKind::LastTransmission && _card.lastTransmission == *sack; });
+    }
     const auto firstMember = std::ranges::find_if(_handled, member);
     if (firstMember == _handled.end())
     {
@@ -313,6 +333,11 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
     folded.region = region;
     folded.contact = contact;
     folded.ended = last;
+    if (sack.has_value())
+    {
+      folded.sacked = true;
+      folded.lastTransmission = *sack;
+    }
     for (const BriefingCard& card : _handled)
     {
       if (member(card))

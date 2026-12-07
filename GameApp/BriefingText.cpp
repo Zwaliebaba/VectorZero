@@ -4,6 +4,7 @@
 
 #include "Desk.h"
 #include "Ledger.h"
+#include "BaseModel.h"
 #include "Order.h"
 #include "SeatReading.h"
 #include "SeatText.h"
@@ -47,7 +48,7 @@ using CommonLogic::Response;
   case CommonLogic::CardKind::Raid:
     return std::format(L"Unknown ships heading for {}", region);
   case CommonLogic::CardKind::RaidOver:
-    return std::format(L"Raid on {}: over", region);
+    return std::format(L"Raid on {}: over{}", region, _card.sacked ? L" \u2014 sacked" : L"");
   case CommonLogic::CardKind::LastTransmission:
   {
     const std::span<const CommonLogic::LastTransmissionReading> last = _feed.view->LastTransmissions();
@@ -118,6 +119,23 @@ using CommonLogic::Response;
 }
 
 } // namespace
+
+std::wstring SackText(const CommonLogic::LastTransmission& _sack, const CommonLogic::StarSystem& _system, CommonLogic::SimTime _now,
+                      std::optional<CommonLogic::SimDuration> _startSinceMonday)
+{
+  const std::wstring when = _startSinceMonday.has_value() ? ClockText(_sack.fell, _now, *_startSinceMonday) : ClockText(_sack.fell, _now);
+  std::wstring took;
+  if (_sack.materialsTakenTenths > 0)
+  {
+    took = UnitsText(_sack.materialsTakenTenths) + L" materials";
+  }
+  if (_sack.propellantTakenTenths > 0)
+  {
+    took += (took.empty() ? L"" : L" and ") + UnitsText(_sack.propellantTakenTenths) + L" propellant";
+  }
+  return std::format(L"{} was sacked at {}: the raiders took {}, and left.", BodyName(_system, _sack.settlement), when,
+                     took.empty() ? std::wstring(L"nothing") : took);
+}
 
 std::wstring SituationTitle(CommonLogic::SituationKind _kind, std::wstring_view _subject, std::wstring_view _region)
 {
@@ -409,6 +427,10 @@ CardText CardTextOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _fee
                               transmission.plundered ? L"was plundered" : (transmission.scuttled ? L"was scuttled" : L"fell"),
                               ClockText(transmission.fell, _feed.now));
     }
+  }
+  else if (_card.kind == CommonLogic::CardKind::RaidOver && _card.sacked && _card.lastTransmission < _feed.view->LastTransmissions().size())
+  {
+    text.body = SackText(_feed.view->LastTransmissions()[_card.lastTransmission].transmission, *_feed.system, _feed.now, std::nullopt);
   }
   else if (_card.kind == CommonLogic::CardKind::RaidOver && _card.ended.has_value())
   {

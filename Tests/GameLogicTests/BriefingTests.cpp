@@ -418,6 +418,46 @@ public:
     Assert::IsFalse(std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::Raid; }));
   }
 
+  // D167: left unanswered, the siege of Cradle ends with one sack, the raiders gone with what they took.
+  // The raid is then over, one card of news that tells the sack; the sack is not a card of its own.
+  TEST_METHOD(ARaidEndsWithASackAtHome)
+  {
+    HostedRun run;
+    Assert::IsTrue(run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+    SimTime now = GameLogic::FirstWeekTime(5, 9);
+    const auto plundered = [&run]()
+    {
+      return std::ranges::count_if(run.View().LastTransmissions(),
+                                   [](const CommonLogic::LastTransmissionReading& _reading) { return _reading.transmission.plundered; });
+    };
+    while (plundered() == 0 && now < GameLogic::FirstWeekTime(13, 0))
+    {
+      now = now + SimDuration::Minutes(10);
+      run.CatchUp(now);
+    }
+    Assert::AreEqual(std::ptrdiff_t{1}, plundered(), L"the siege ends in a sack");
+    BriefingBench bench(run);
+    const CommonLogic::Briefing briefing = bench.Read();
+    // The scout's raid and the week-2 raid that joined its siege on day 11 both end with the sack.
+    const auto over = std::ranges::find(briefing.cards, CardKind::RaidOver, &BriefingCard::kind);
+    Assert::IsTrue(over != briefing.cards.end());
+    for (const BriefingCard& card : briefing.cards)
+    {
+      if (card.kind == CardKind::RaidOver)
+      {
+        Assert::IsTrue(card.sacked && card.group == BriefingGroup::HandledForYou);
+        Assert::IsTrue(run.View().LastTransmissions()[card.lastTransmission].transmission.plundered);
+      }
+    }
+    Assert::IsFalse(
+      std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::LastTransmission; }));
+    Assert::IsFalse(std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::Raid; }));
+
+    // No second plunder follows: the raiders have gone.
+    run.CatchUp(GameLogic::FirstWeekTime(14, 0));
+    Assert::AreEqual(std::ptrdiff_t{1}, plundered());
+  }
+
   // While its places are still threatened, a raid is not over.
   TEST_METHOD(ARaidThatIsUnderWayIsNotFolded)
   {

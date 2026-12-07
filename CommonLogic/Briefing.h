@@ -77,6 +77,10 @@ struct BriefingCard
   /// RaidOver: when its last situation ended, there.
   std::optional<SimTime> ended;
 
+  /// RaidOver: its siege ended in a sack at home, the raiders leaving with what they took (D167).
+  /// lastTransmission is then the sack's, and the sack is not a card of its own.
+  bool sacked = false;
+
   /// Needs you and Yours to change: the earliest act-by of what it stands for.
   std::optional<SimTime> actBy;
   bool actByEstimated = false;
