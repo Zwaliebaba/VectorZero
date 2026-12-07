@@ -27,6 +27,9 @@ WINDOWS_ONLY = {
 
 # The Windows headers the libraries include, as empty files.
 STUB_HEADERS = ['windows.h', 'd3d12.h', 'dxgi1_6.h', 'wrl/client.h']
+# What a stand-in holds. minwindef.h defines far and near as empty macros, so an identifier of either
+# name breaks the Windows build; the stand-in does the same, so that it breaks here too.
+STUB_TEXT = {'windows.h': '#define far\n#define near\n'}
 
 INTER = Path('/usr/share/fonts/opentype/inter')
 OUT = Path(os.environ.get('SCREEN_PREVIEW_OUT', Path.home() / '.cache' / 'VectorZero' / 'ScreenPreview'))
@@ -87,8 +90,10 @@ def main() -> int:
   for directory in (stubs / 'wrl', objects):
     directory.mkdir(parents=True, exist_ok=True)
   for header in STUB_HEADERS:
-    if not (stubs / header).exists():  # touched once only, or every object would look stale
-      (stubs / header).touch()
+    # Written only when it is missing or differs, or every object would look stale.
+    text = STUB_TEXT.get(header, '')
+    if not (stubs / header).exists() or (stubs / header).read_text() != text:
+      (stubs / header).write_text(text)
   if args.clean:
     for path in objects.glob('*.o'):
       path.unlink()

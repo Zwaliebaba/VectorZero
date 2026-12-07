@@ -445,7 +445,7 @@ public:
       static_cast<void>(bench.Frame());
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
       const std::optional<GameApp::BodyCard>& card = bench.screen.ShownCard();
-      Assert::IsTrue(card.has_value() && card->far);
+      Assert::IsTrue(card.has_value() && card->isFar);
       Assert::IsFalse(card->hasBase);
       Assert::IsFalse(card->canSend);
       Assert::IsFalse(bench.Shows(L"Send a ship here"), L"D176: a far place is inspected, not acted on, in A");
@@ -556,7 +556,7 @@ public:
     Assert::AreEqual(std::wstring(L"Live"), card.report);
     Assert::AreEqual(std::wstring(L"Home base · live"), card.mapLine);
     Assert::IsTrue(card.live && card.hasBase && card.canSend);
-    Assert::IsFalse(card.far);
+    Assert::IsFalse(card.isFar);
   }
 
   TEST_METHOD(ANearBodyWithoutABaseHasItsSurveyAndTheLightAcrossTheGroup)
@@ -567,7 +567,7 @@ public:
     Assert::AreEqual(std::wstring(L"No report yet"), unsurveyed.report);
     Assert::AreEqual(std::wstring(L"400,000 km"), unsurveyed.distance);
     Assert::IsTrue(unsurveyed.canSend);
-    Assert::IsFalse(unsurveyed.hasBase || unsurveyed.far || unsurveyed.live);
+    Assert::IsFalse(unsurveyed.hasBase || unsurveyed.isFar || unsurveyed.live);
 
     // A survey seen two hours ago dates the card, by when it was made, not when it arrived.
     bench.Hear(CommonLogic::SurveyReport{bench.veil, bench.now - SimDuration::Hours(2), std::nullopt}, bench.now - SimDuration::Hours(1));
@@ -580,7 +580,7 @@ public:
   {
     SystemBench bench(SYSTEM_TABLET);
     const GameApp::BodyCard card = Card(bench, bench.marrow);
-    Assert::IsTrue(card.far);
+    Assert::IsTrue(card.isFar);
     Assert::IsFalse(card.canSend || card.hasBase);
     Assert::AreEqual(std::wstring(L"Far group · not surveyed"), card.kind);
     Assert::AreEqual(std::wstring(L"0.60 AU"), card.distance, L"Marrow shares Hollin's orbit, 0.6 AU behind it (ADR-033)");

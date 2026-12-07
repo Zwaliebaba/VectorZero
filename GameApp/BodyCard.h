@@ -27,7 +27,7 @@ struct BodyCard
   std::wstring light;    // the light delay across that distance: "4 min 59 s"
   std::wstring mapLine;  // the second line of its label on the map: "Home base · live", "Not surveyed", "No report yet"
   bool live = false;     // the seat is docked here, so what it shows is now
-  bool far = false;      // outside the home group: inspect only in stage A (D176)
+  bool isFar = false;    // outside the home group: inspect only in stage A (D176)
   bool hasBase = false;  // a base of the player's stands here: "View base"
   bool canSend = false;  // "Send a ship here" opens D166's send sheet
 };
