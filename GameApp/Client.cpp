@@ -5,7 +5,6 @@
 #include "Arden.h"
 #include "Hints.h"
 #include "Monitor.h"
-#include "RaidRail.h"
 #include "RunFile.h"
 #include "SeatReading.h"
 #include "SeatText.h"
@@ -20,7 +19,6 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
-#include <iterator>
 #include <limits>
 #include <optional>
 #include <string>
@@ -273,6 +271,11 @@ bool Client::Redraw()
     {
       const double simSeconds = ShowBase();
       result.redrawAfterSeconds = std::max(SEAT_FRAME_FLOOR_SECONDS, simSeconds / static_cast<double>(m_clock.Anchor().SpeedFactor()));
+      // A glide of the system screen's zoom runs on the wall clock, at the display's pace (D100).
+      if (const std::optional<std::int64_t> glide = std::exchange(m_glideDueMilliseconds, std::nullopt); glide.has_value())
+      {
+        result.redrawAfterSeconds = static_cast<double>(*glide) / 1000.0;
+      }
     }
     else if (m_runHost.seat && m_drill.Shown() != DrillShown::None)
     {
@@ -459,57 +462,44 @@ void Client::OpenBase()
   // In the first week the base view is the only screen: the seat screens are the developer's (D138,
   // ADR-035).
   m_base.OfferBriefing(m_options.desk || m_dev.Enabled());
+  // The first week's base is one planet screen of the system screen, which opens on it (SA.8, D91).
+  m_systemScreen = SystemScreen{};
+  m_systemScreen.OfferBriefing(m_dev.Enabled());
   m_baseOpen = true;
 }
 
 double Client::ShowBase()
 {
-  // The seat's own outpost when its view has heard of one (ADR-034): what it was told, and its orders
-  // through the run host. The fixture otherwise, until SA.4 places an outpost in the run.
-  const SeatFeed seat = m_runHost.seat ? m_runHost.seat() : SeatFeed{};
-  BaseSnapshot snapshot;
-  BaseOrders orders;
-  if (seat.view != nullptr && !seat.view->Outposts().empty())
+  // The first week: the system screen, over what the seat was told (SA.8, ADR-037). It opens on the
+  // seat's own outpost (ADR-034), and shows the home group's map until the view has heard of one.
+  if (!m_options.desk && m_runHost.seat)
   {
-    const CommonLogic::OutpostReading& reading = seat.view->Outposts().front();
-    const CommonLogic::StarSystem& system = SystemOf(seat);
-    std::wstring place = L"Outpost";
-    std::wstring placeLine = L"Home base";
-    if (reading.report.body.index < system.BodyCount())
+    SeatFeed seat = m_runHost.seat();
+    seat.system = &SystemOf(seat);
+    seat.now = m_clock.Now();
+    const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, WallClock::WallNow());
+    if (result.briefing)
     {
-      const CommonLogic::Body& body = system.BodyAt(reading.report.body);
-      place = Widen(body.name);
-      placeLine = std::format(L"Home base · {}", Widen(system.GroupAt(body.group).name));
+      m_baseOpen = false;
     }
-    // The first week starts at FIRST_WEEK_START_HOUR on its first day, the Ruler's Desk at 07:00.
-    const CommonLogic::SimDuration start = CommonLogic::SimDuration::Hours(
-      seat.brief != nullptr && seat.brief->system == CommonLogic::SystemKind::Valen ? CommonLogic::FIRST_WEEK_START_HOUR : RUN_START_HOUR);
-    m_baseFeed.SetNames({place, placeLine, {}, start, &system});
-    m_baseFeed.Read(reading.report, reading.received);
-    m_baseFeed.ReadOrders(seat.view->Orders());
-    snapshot = m_baseFeed.Snapshot(m_clock.Now());
-    orders = m_baseFeed.Orders(m_runHost.orders, m_clock.Now());
-    // The rail's threats and answers, from the seat's Briefing (ADR-036).
-    SeatFeed briefed = seat;
-    briefed.system = &system;
-    briefed.now = m_clock.Now();
-    std::vector<RailItem> raids = RaidRailItems(briefed, start);
-    snapshot.rail.insert(snapshot.rail.end(), std::make_move_iterator(raids.begin()), std::make_move_iterator(raids.end()));
-    AddAnswerOrders(orders, briefed, m_runHost.orders, start);
+    if (result.briefing || result.queued)
+    {
+      m_window.RequestRedraw();
+    }
+    m_glideDueMilliseconds = result.redrawAfterWallMilliseconds;
+    return result.redrawAfterSimSeconds;
   }
-  else if (m_baseFixture.has_value())
-  {
-    BaseFixture& fixture = *m_baseFixture;
-    fixture.AdvanceTo(m_clock.Now() + m_baseOffset);
-    snapshot = fixture.Snapshot();
-    orders = fixture.Orders();
-  }
-  else
+
+  // The dev page's base view over the Ruler's Desk, which has no outpost: the fixture (ADR-030).
+  if (!m_baseFixture.has_value())
   {
     m_baseOpen = false;
     return 0.0;
   }
-  const BaseScreenResult result = m_base.Show(m_ui, m_ui.Bounds(), snapshot, orders);
+  BaseFixture& fixture = *m_baseFixture;
+  fixture.AdvanceTo(m_clock.Now() + m_baseOffset);
+  const BaseSnapshot snapshot = fixture.Snapshot();
+  const BaseScreenResult result = m_base.Show(m_ui, m_ui.Bounds(), snapshot, fixture.Orders());
   if (result.close)
   {
     m_baseOpen = false;

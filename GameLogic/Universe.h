@@ -637,6 +637,9 @@ private:
 
   /// Puts _ship on _flight now, docked or not, and schedules its arrival.
   void Fly(std::uint32_t _ship, const CommonLogic::Flight& _flight, CommonLogic::ShipErrand _errand);
+  /// The force of the trader empire that flies a trader's ship from _body (D140, ADR-037): one waiting
+  /// there from an earlier call that is not calling now, or a new one.
+  [[nodiscard]] CommonLogic::ForceId TraderForceAt(CommonLogic::BodyId _body);
 
   void FireShipBuilt(std::uint32_t _outpost, EventHandle _event);
   void FireShipArrives(std::uint32_t _ship, CommonLogic::SimTime _arrival);

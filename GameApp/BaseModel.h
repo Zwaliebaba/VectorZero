@@ -5,6 +5,7 @@
 #include "OutpostReport.h"
 #include "ShipKind.h"
 #include "SimTime.h"
+#include "StarSystem.h"
 
 #include <array>
 #include <cstddef>
@@ -198,6 +199,9 @@ struct RailJump
 
   Kind kind = Kind::None;
   std::uint32_t index = 0;
+  // The body whose planet screen the jump lands on (SA.8): a site's or the queue's outpost, a place's
+  // body. Nothing for the base on screen, as one base alone has it.
+  std::optional<CommonLogic::BodyId> body;
 
   [[nodiscard]] friend bool operator==(const RailJump&, const RailJump&) noexcept = default;
 };

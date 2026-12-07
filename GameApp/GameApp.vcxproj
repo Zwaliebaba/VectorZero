@@ -186,6 +186,7 @@
     <ClInclude Include="BaseFixture.h" />
     <ClInclude Include="BaseModel.h" />
     <ClInclude Include="BaseScreen.h" />
+    <ClInclude Include="BodySheet.h" />
     <ClInclude Include="BriefingScreen.h" />
     <ClInclude Include="BriefingText.h" />
     <ClInclude Include="Client.h" />
@@ -227,6 +228,8 @@
     <ClInclude Include="SeatText.h" />
     <ClInclude Include="SendSheet.h" />
     <ClInclude Include="SiteSheet.h" />
+    <ClInclude Include="SystemScreen.h" />
+    <ClInclude Include="SystemZoom.h" />
     <ClInclude Include="TestCardScreen.h" />
     <ClInclude Include="TextScreen.h" />
     <ClInclude Include="TimelineStrip.h" />
@@ -244,6 +247,7 @@
     <ClCompile Include="BaseFixture.cpp" />
     <ClCompile Include="BaseModel.cpp" />
     <ClCompile Include="BaseScreen.cpp" />
+    <ClCompile Include="BodySheet.cpp" />
     <ClCompile Include="BriefingScreen.cpp" />
     <ClCompile Include="BriefingText.cpp" />
     <ClCompile Include="Client.cpp" />
@@ -282,6 +286,8 @@
     <ClCompile Include="SeatText.cpp" />
     <ClCompile Include="SendSheet.cpp" />
     <ClCompile Include="SiteSheet.cpp" />
+    <ClCompile Include="SystemScreen.cpp" />
+    <ClCompile Include="SystemZoom.cpp" />
     <ClCompile Include="TestCardScreen.cpp" />
     <ClCompile Include="TextScreen.cpp" />
     <ClCompile Include="TimelineStrip.cpp" />

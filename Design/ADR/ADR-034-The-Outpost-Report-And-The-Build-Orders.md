@@ -72,7 +72,8 @@ Written with ship orders' first slice (SA.3, ADR-032), on 7 December 2026. SA.3 
 **The base view sends ships** (ship orders' second slice, D166). The base view shows the ships in a strip above the build queue: three rows in landscape, and one row in portrait with the rest counted in the heading. Each row says where the ship is docked, where it is flying and when it lands, or where it is founding. Tapping a docked ship opens the send sheet.
 
 **The send sheet's entry point is a plain request.** The sheet opens on a `SendRequest`, which names a ship, a destination body, or both.
-- `BaseScreen::OpenSend` opens it where the site sheet stands. SA.8's "Send a ship here" uses the same call with the body filled in.
+- `BaseScreen::OpenSend` opens it where the site sheet stands.
+- On the system screen, a body sheet's "Send a ship here" (ADR-037) opens it over the body sheet, on that body. It offers every base's docked ships, and sends each through the orders of the base that holds it. Its Close returns to the body sheet.
 - A caller outside the base view can use `SendSheet` alone, with `BaseOrders::SendOptions` and `BaseOrders::SendShip`.
 - The sheet lists every send that fits the request. For each it shows the destination, the errand (Survey for a survey ship, Found for a settler, Go for any ship), when it lands and the propellant it burns, with Send; or why it may not be sent.
 

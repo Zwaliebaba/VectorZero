@@ -66,6 +66,30 @@ public:
     return m_markVisuals;
   }
 
+  /// Confines the map to _group (SA.8): only its bodies are drawn and can be tapped, the view widens
+  /// no further than a few times the group's framing, and the Ruler's Desk's toolbar, inspector and
+  /// fixed framings are gone. Tracks and the seat are drawn wherever they are. Nothing lifts it.
+  void Confine(std::optional<CommonLogic::GroupId> _group) noexcept
+  {
+    m_confined = _group;
+  }
+  [[nodiscard]] std::optional<CommonLogic::GroupId> Confined() const noexcept
+  {
+    return m_confined;
+  }
+
+  /// The next frame puts the view on _view, as the system screen's zoom asks (D100, ADR-037).
+  void Place(const Framing& _view) noexcept
+  {
+    m_pendingView = _view;
+  }
+
+  /// The size of the map on the last frame, in pixels, inside the area it was given.
+  [[nodiscard]] NeuronClient::Size Viewport() const noexcept
+  {
+    return m_viewport;
+  }
+
   /// The next frame puts the view on _kind.
   void Frame(FramingKind _kind) noexcept
   {
@@ -115,6 +139,9 @@ private:
   void ShowTransit(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed,
                    std::span<const MapTransmission> _transmissions, std::span<const MapJourney> _journeys);
 
+  std::optional<CommonLogic::GroupId> m_confined;
+  std::optional<Framing> m_pendingView;
+  NeuronClient::Size m_viewport;
   std::optional<CommonLogic::GroupId> m_localGroup;
   bool m_frameLocal = false;
   bool m_fitActivity = false;
