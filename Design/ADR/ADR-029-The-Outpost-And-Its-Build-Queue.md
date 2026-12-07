@@ -19,7 +19,7 @@ SA.1 builds the model only. The screens are SA.5's, research is SA.2's, ships ar
 - **`CommonLogic/Tuning.h`** holds the figures, as `UPPER_CASE` tables with their units in their names. Every one is commented provisional (3.1, tuned on G0).
 - **`GameLogic/Outpost.h`** is the state. An `Outpost` belongs to one settlement, and holds a level for each kind and the queue; it keeps the rules that need nothing else. It is called `Outpost`, not `Base` as the design says, because R2 forbids a type named `…Base`. The name is not to be confused with `SettlementKind::Outpost`, the smallest kind of settlement, which is a different thing.
 - **`GameLogic::Universe`** keeps the outposts in a list, in the order they were added, and is what pays for builds, fires their completions and turns levels into effects on the region's stores. The stores are the region's materials and propellant pools (D21, D45), found with `StoreOf`.
-- **`GameLogic/StartingOutpost.h`** is D94's start, for SA.4: a region on the body given, its two stores at `START_MATERIALS` and `START_PROPELLANT`, a home settlement, and its outpost with Command, Mine and Ice works at level 1, on sites 0, 1 and 2. It does not build the Valen layout. The tests put it on Arden's Halla, because the build's star system is still Arden.
+- **`GameLogic/StartingOutpost.h`** is D94's start, for SA.4: a region on the body given, its two stores at `START_MATERIALS` and `START_PROPELLANT` (100 and 40, about two-thirds of Command's store, D128), a home settlement, and its outpost with Command, Mine and Ice works at level 1, on sites 0, 1 and 2. It does not build the Valen layout. The tests put it on Arden's Halla, because the build's star system is still Arden.
 
 ### Which site a module stands on
 

@@ -187,7 +187,7 @@ def BrakingMinutesAtReach(reachMeters, thrustG):
 
 # ── The start (D94) ──────────────────────────────────────────────────────────────────────────────────────────────
 START_MODULES = {'Command': 1, 'Mine': 1, 'Ice works': 1}
-START_STORES = (150, 60)                   # materials, propellant: Command's store, full
+START_STORES = (100, 40)                   # materials, propellant: about two-thirds of Command's store (D128)
 SETTLEMENT_PROPELLANT_USE_PER_DAY = 1      # each settlement's industry, as Halla's 3 and Tuve's 1 in Arden
 
 # ── Upkeep (D45) ─────────────────────────────────────────────────────────────────────────────────────────────────

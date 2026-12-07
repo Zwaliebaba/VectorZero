@@ -378,13 +378,14 @@ inline constexpr StoreTuning COMMAND_PROPELLANT_STORE = {60, 15};
 inline constexpr std::array<StoreTuning, 6> DEPOT_MATERIALS_STORE = {{{80, 40}, {120, 60}, {170, 85}, {230, 115}, {300, 150}, {380, 190}}};
 inline constexpr std::array<StoreTuning, 6> DEPOT_PROPELLANT_STORE = {{{40, 20}, {60, 30}, {85, 40}, {115, 55}, {150, 75}, {190, 95}}};
 
-/// The start (D94): the base on Cradle stands at these levels, and the stores hold Command's store
-/// full. Provisional (Overhaul.md 3.1, tuned on G0).
+/// The start (D94): the base on Cradle stands at these levels, and the stores hold about two-thirds
+/// of Command's store, so nothing is lost to a full store in the first hour (D128). Provisional
+/// (Overhaul.md 3.1, tuned on G0).
 inline constexpr std::int32_t START_COMMAND_LEVEL = 1;
 inline constexpr std::int32_t START_MINE_LEVEL = 1;
 inline constexpr std::int32_t START_ICE_WORKS_LEVEL = 1;
-inline constexpr std::int64_t START_MATERIALS = 150;
-inline constexpr std::int64_t START_PROPELLANT = 60;
+inline constexpr std::int64_t START_MATERIALS = 100;
+inline constexpr std::int64_t START_PROPELLANT = 40;
 
 // ── Research (Overhaul.md 3.1, D88, D89, D106, D108, D109; SA.2) ─────────────────────────────────
 //

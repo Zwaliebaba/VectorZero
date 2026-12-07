@@ -23,7 +23,7 @@ struct StartingOutpost
 };
 
 /// The outpost a run starts from (D94; SA.1, ADR-029), added to _universe now for _empire on
-/// _body: a region with a store of materials and one of propellant, holding Command's store full
+/// _body: a region with a store of materials and one of propellant, about two-thirds full (D128)
 /// (START_MATERIALS, START_PROPELLANT); a home settlement there; and its outpost, on a body the size
 /// of Cradle, with Command, Mine and Ice works at their starting levels on three of its six sites.
 ///

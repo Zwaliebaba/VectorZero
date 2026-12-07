@@ -251,7 +251,7 @@ const std::vector<TimedOrder>& FirstDaysOrdersWithCancels()
 TEST_CLASS(OutpostTests)
 {
 public:
-  // D94: Command 1, Mine 1 and Ice works 1 on three of six sites, and Command's store full.
+  // D94: Command 1, Mine 1 and Ice works 1 on three of six sites, and the stores two-thirds full (D128).
   TEST_METHOD(TheStartIsCommandMineAndIceWorksOnSixSites)
   {
     const Game outpost = MakeStart();
@@ -275,8 +275,11 @@ public:
     Assert::IsFalse(built.ModuleAt(3).has_value());
 
     const GameLogic::Universe& universe = outpost.universe;
-    Assert::AreEqual(std::int64_t{1'500}, outpost.Materials());
-    Assert::AreEqual(std::int64_t{600}, outpost.Propellant());
+    // About two-thirds of Command's store, so neither store starts full (D128).
+    Assert::AreEqual(std::int64_t{1'000}, outpost.Materials());
+    Assert::AreEqual(std::int64_t{400}, outpost.Propellant());
+    Assert::IsFalse(universe.StoreIsFull(outpost.start.region, CommonLogic::Resource::Materials));
+    Assert::IsFalse(universe.StoreIsFull(outpost.start.region, CommonLogic::Resource::Propellant));
     Assert::AreEqual(std::int64_t{1'500}, universe.PoolLimitTenths(outpost.start.materials));
     Assert::AreEqual(std::int64_t{300}, universe.PoolReserveTenths(outpost.start.materials));
     Assert::AreEqual(std::int64_t{600}, universe.PoolLimitTenths(outpost.start.propellant));
@@ -294,7 +297,7 @@ public:
   // MvpPlan SA.1: a module builds in its time, and its cost is taken when it is ordered.
   TEST_METHOD(AModuleBuildsInItsTime)
   {
-    Game outpost = MakeStart();
+    Game outpost = MakeOutpost(Levels(1, 1, 1)); // D94's modules, with full stores
     const auto ordered = outpost.Order(ModuleKind::Mine);
     Assert::IsTrue(ordered.has_value());
     Assert::AreEqual(2, ordered.value_or(0));
@@ -504,7 +507,7 @@ public:
   // What a Mine and an Ice works make reaches the region's pool from the moment the level stands.
   TEST_METHOD(OutputReachesThePool)
   {
-    Game outpost = MakeStart();
+    Game outpost = MakeOutpost(Levels(1, 1, 1)); // D94's modules, with full stores
     Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
     Assert::IsTrue(outpost.Order(ModuleKind::IceWorks).has_value());
     Assert::AreEqual(std::int64_t{1'460}, outpost.Materials());
@@ -531,7 +534,7 @@ public:
   // A Depot adds its level's limit and reserve to Command's own (D45).
   TEST_METHOD(ADepotRaisesTheLimitAndTheReserve)
   {
-    Game outpost = MakeStart();
+    Game outpost = MakeOutpost(Levels(1, 1, 1)); // D94's modules, with full stores
     Assert::IsTrue(outpost.Order(ModuleKind::Depot).has_value());
     outpost.At(SimDuration::Minutes(21));
     const GameLogic::Universe& universe = outpost.universe;
@@ -624,7 +627,7 @@ public:
   // D126: a build that waits is canceled for its whole cost, and frees its site, staff and slot.
   TEST_METHOD(CancelingAWaitingBuildGivesBackItsWholeCost)
   {
-    Game outpost = MakeStart();
+    Game outpost = MakeOutpost(Levels(1, 1, 1)); // D94's modules, with full stores
     Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
     Assert::IsTrue(outpost.Order(ModuleKind::Depot).has_value());
     Assert::AreEqual(std::int64_t{1'460}, outpost.Materials());
@@ -650,7 +653,7 @@ public:
   // completion is gone, and the next build that waits takes its crew at once.
   TEST_METHOD(CancelingABuildUnderWayGivesBackHalfAndFreesItsCrew)
   {
-    Game outpost = MakeStart();
+    Game outpost = MakeOutpost(Levels(1, 1, 1));                    // D94's modules, with full stores
     Assert::IsTrue(outpost.Order(ModuleKind::Command).has_value()); // 6 materials, 1 propellant
     Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
     outpost.At(SimDuration::Hours(1));
@@ -686,7 +689,7 @@ public:
   // back only as far as the store's limit: what lies above it is lost.
   TEST_METHOD(AFullStoreIsReadableAndARefundStopsAtItsLimit)
   {
-    Game outpost = MakeStart();
+    Game outpost = MakeOutpost(Levels(1, 1, 1)); // D94's modules, with full stores
     const CommonLogic::PlaceId region = outpost.start.region;
     Assert::IsTrue(outpost.universe.StoreIsFull(region, CommonLogic::Resource::Materials));
     Assert::IsTrue(outpost.universe.StoreIsFull(region, CommonLogic::Resource::Propellant));
