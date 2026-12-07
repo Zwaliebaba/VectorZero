@@ -75,6 +75,13 @@ struct FightResult
   std::int32_t secondLeft = 0;
   bool firstHolds = false; // the side holding the field; the other falls back, or is destroyed
   bool decisive = false;   // one side had at least double the other's strength
+
+  /// What each side was dealt, before its strength ran out: half the other's strength, at least a
+  /// point, and the die's; in a decisive fight half the loser's strength to the winner, and to the
+  /// loser all it counted, dug-in points included. A side whose losses fall on more than its ships,
+  /// as a guard's do on its walls (D136), reads its whole loss here.
+  std::int32_t firstLoss = 0;
+  std::int32_t secondLoss = 0;
 };
 
 /// The fight of section 13 between _first and _second, with _die the throw of one die, 1 to 6. A

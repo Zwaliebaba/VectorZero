@@ -135,6 +135,11 @@ bool Universe::AdvanceTo(CommonLogic::SimTime _target)
       recorder->EventBegins();
     }
     Fire(*event);
+    // A base whose walls lost points in a fight loses as many of its Defences' (D136).
+    for (const WallLoss& loss : m_world.TakeWallLosses())
+    {
+      LowerDefenses(loss);
+    }
     // An operation's end condition answers to the engagements of the event that made them.
     if (const std::vector<CommonLogic::ForceId> engaged = m_world.TakeEngaged(); !engaged.empty())
     {
@@ -690,6 +695,31 @@ void Universe::UpdateDugIn(std::uint32_t _outpost)
 {
   const Outpost& outpost = m_outposts.at(_outpost);
   m_world.SetDugInPoints(outpost.SettlementOf(), CommonLogic::DefensesDugInPoints(outpost.Level(CommonLogic::ModuleKind::Defenses)));
+}
+
+void Universe::LowerDefenses(const WallLoss& _loss)
+{
+  const auto found = std::ranges::find(m_outposts, _loss.settlement, &Outpost::SettlementOf);
+  if (found == m_outposts.end())
+  {
+    return;
+  }
+  const auto index = static_cast<std::uint32_t>(found - m_outposts.begin());
+  constexpr CommonLogic::ModuleKind DEFENSES = CommonLogic::ModuleKind::Defenses;
+  const std::int32_t left = CommonLogic::DefensesDugInPoints(found->Level(DEFENSES)) - _loss.points;
+  std::int32_t level = found->Level(DEFENSES);
+  while (level > 0 && CommonLogic::DefensesDugInPoints(level) > left)
+  {
+    --level;
+  }
+  // The next level, waiting or under way, would stand above what is left: it is canceled, with
+  // D126's refund, and the player orders it again at its cost and time.
+  const bool queued = found->QueuedLevel(DEFENSES) > found->Level(DEFENSES);
+  if (level < found->Level(DEFENSES) && (!queued || CancelBuild(index, DEFENSES).has_value()))
+  {
+    static_cast<void>(found->Lower(DEFENSES, level));
+  }
+  UpdateDugIn(index);
 }
 
 void Universe::StartShip(std::uint32_t _outpost)

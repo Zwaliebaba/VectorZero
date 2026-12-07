@@ -5,6 +5,7 @@
 #include "Outpost.h"
 #include "PlaceView.h"
 #include "Pool.h"
+#include "Random.h"
 #include "SaveArchive.h"
 #include "Ship.h"
 #include "ShipKind.h"
@@ -165,6 +166,21 @@ struct Game
     throw std::logic_error("The ship is not flying.");
   }
   return (_ship.flight->arrival - _ship.flight->departure).InSeconds();
+}
+
+/// A raider of _points that leaves its home on Veil now for the base on Cradle, at _odds or the
+/// default; it arrives in about three and a half hours.
+CommonLogic::ForceId SendRaider(Game& _game, std::int32_t _points, std::optional<CommonLogic::AcceptedOdds> _odds)
+{
+  _game.universe.SetHostile(EMPIRE, RAIDERS);
+  const std::optional<CommonLogic::ForceId> raider = _game.universe.AddForceInFlight(
+    RAIDERS, _points, _game.Veil(), _game.Cradle(), _game.universe.Now(), {CommonLogic::MILLI_G_PER_G, std::nullopt});
+  if (!raider.has_value() || !_game.universe.SetHome(*raider, _game.Veil()) ||
+      (_odds.has_value() && !_game.universe.SetAcceptedOdds(*raider, *_odds)))
+  {
+    throw std::logic_error("The raider was refused.");
+  }
+  return *raider;
 }
 
 /// The first days of ships at a base, each step given at its time: what the catch-up test plays.
@@ -551,12 +567,13 @@ public:
     Game open = MakeGame(Levels(2, 0, 0, 0));
     Assert::IsTrue(raid(open, 1, std::nullopt).second);
 
-    // A raid stronger than the walls fights them, and besieges the base; the walls keep their level.
+    // A raid stronger than the walls fights them, and besieges the base; the walls lose their point,
+    // and with it their level (D136).
     Game stormed = MakeGame(Levels(2, 0, 0, 1));
     const auto [stormer, stormBesieges] = raid(stormed, 3, CommonLogic::AcceptedOdds::Any);
     Assert::IsTrue(stormBesieges);
     Assert::AreEqual(3, stormed.universe.Truth().ForceAt(stormer).strengthPoints);
-    Assert::AreEqual(1, stormed.universe.Outposts()[stormed.outpost].Level(ModuleKind::Defenses));
+    Assert::AreEqual(0, stormed.universe.Outposts()[stormed.outpost].Level(ModuleKind::Defenses));
 
     // With a guard there, its points and the walls' add up, as DefensesAddToAFightAtTheOutpost
     // shows; a settlement with no base has no walls, and a raider besieges it when no guard is there.
@@ -568,6 +585,144 @@ public:
     arden.settlement = *plain;
     Assert::IsFalse(arden.universe.Truth().SettlementAt(arden.settlement).walled);
     Assert::IsTrue(raid(arden, 1, CommonLogic::AcceptedOdds::Any).second);
+  }
+
+  // D136: each dug-in point the walls lose in a fight takes the base's Defences down a level. A
+  // scout against Defences 1 is destroyed, the walls hold, and Defences fall to 0; Defences 2 make
+  // it refuse, and lose nothing.
+  TEST_METHOD(AFightAtTheWallsCostsDefencesLevels)
+  {
+    Game scouted = MakeGame(Levels(2, 0, 0, 1));
+    const std::optional<std::int32_t> site = scouted.universe.Outposts()[scouted.outpost].SiteOf(ModuleKind::Defenses);
+    const CommonLogic::ForceId scout = SendRaider(scouted, 1, std::nullopt);
+    scouted.At(SimDuration::Hours(6));
+    const GameLogic::Settlement& place = scouted.universe.Truth().SettlementAt(scouted.settlement);
+    Assert::AreEqual(0, scouted.universe.Truth().ForceAt(scout).strengthPoints);
+    Assert::IsFalse(place.siegeSince.has_value());
+    Assert::AreEqual(0, scouted.universe.Outposts()[scouted.outpost].Level(ModuleKind::Defenses));
+    Assert::AreEqual(0, place.dugInPoints);
+    Assert::IsTrue(place.walled);
+
+    // At level 0 the Defences are gone and their site is free: level 1 is built again as a new
+    // module, at its cost and time, on a site the player taps.
+    Assert::IsTrue(site.has_value());
+    Assert::IsFalse(scouted.universe.Outposts()[scouted.outpost].SiteOf(ModuleKind::Defenses).has_value());
+    Assert::IsTrue(scouted.universe.BuildRefusalAt(scouted.outpost, ModuleKind::Defenses) == CommonLogic::BuildRefusal::SiteNeeded);
+    Assert::AreEqual(1, scouted.universe.OrderBuild(scouted.outpost, ModuleKind::Defenses, site).value_or(0));
+
+    // Defences 2 make the same scout refuse battle: it goes home whole, and no level is lost.
+    Game refused = MakeGame(Levels(2, 0, 0, 2));
+    const CommonLogic::ForceId turned = SendRaider(refused, 1, std::nullopt);
+    refused.At(SimDuration::Hours(6));
+    Assert::AreEqual(1, refused.universe.Truth().ForceAt(turned).strengthPoints);
+    Assert::AreEqual(2, refused.universe.Outposts()[refused.outpost].Level(ModuleKind::Defenses));
+    Assert::AreEqual(2, refused.universe.Truth().SettlementAt(refused.settlement).dugInPoints);
+  }
+
+  // D136: a 2-point raid against Defences 3 alone fights at 3:2. The walls lose half its strength, a
+  // point, and one more when the die goes against them; Defences fall to what is left.
+  TEST_METHOD(ARaidAgainstDefencesThreeLeavesWhatTheWallsKeep)
+  {
+    Game game = MakeGame(Levels(2, 0, 0, 3));
+    const CommonLogic::ForceId raider = SendRaider(game, 2, std::nullopt);
+    game.At(SimDuration::Hours(6));
+
+    // Nothing else in this world draws on the generator, so the die is its first throw.
+    NeuronCore::Random random(SEED, STREAM);
+    const std::int32_t die = CommonLogic::ThrowDie(random);
+    const CommonLogic::FightResult expected = CommonLogic::Fight({3, false, true, 0}, {2, false, false}, die);
+    Assert::IsTrue(expected.firstHolds && !expected.decisive);
+    Assert::IsTrue(expected.firstLeft == 1 || expected.firstLeft == 2);
+    const GameLogic::Settlement& place = game.universe.Truth().SettlementAt(game.settlement);
+    Assert::AreEqual(expected.secondLeft, game.universe.Truth().ForceAt(raider).strengthPoints);
+    Assert::AreEqual(expected.firstLeft, game.universe.Outposts()[game.outpost].Level(ModuleKind::Defenses));
+    Assert::AreEqual(expected.firstLeft, place.dugInPoints);
+    Assert::IsFalse(place.siegeSince.has_value());
+  }
+
+  // D136: a guard and its walls fight as one, and the losses fall on the guard's ships first, then on
+  // the walls (a guess, ADR-032). Against 2 points the fight deals the guard 1, which it takes, and
+  // Defences stay at 3; against 4 it deals 2, one to the guard and one to the walls, and they fall to 2.
+  TEST_METHOD(AGuardTakesTheLossesBeforeTheWalls)
+  {
+    for (const std::int32_t points : {2, 4})
+    {
+      Game game = MakeGame(Levels(2, 2, 0, 3));
+      Assert::IsTrue(game.Order(ShipKind::Guard).has_value());
+      game.At(SimDuration::Hours(12));
+      const CommonLogic::ForceId guard = game.ShipAt(0).force.value_or(CommonLogic::ForceId{});
+      Assert::AreEqual(1, game.universe.Truth().ForceAt(guard).strengthPoints);
+
+      const CommonLogic::ForceId raider = SendRaider(game, points, CommonLogic::AcceptedOdds::Any);
+      game.At(SimDuration::Hours(17));
+      const GameLogic::World& world = game.universe.Truth();
+      const std::int32_t defenses = points == 2 ? 3 : 2;
+      Assert::AreEqual(0, world.ForceAt(guard).strengthPoints);
+      Assert::IsTrue(game.universe.IsShipLost(0));
+      Assert::AreEqual(points == 2 ? 0 : 3, world.ForceAt(raider).strengthPoints);
+      Assert::AreEqual(defenses, game.universe.Outposts()[game.outpost].Level(ModuleKind::Defenses));
+      Assert::AreEqual(defenses, world.SettlementAt(game.settlement).dugInPoints);
+    }
+  }
+
+  // D136: a Defences build under way when the walls lose a level is canceled as D126 cancels one,
+  // with its refund; the player orders the level again.
+  TEST_METHOD(AWallLossCancelsADefencesBuild)
+  {
+    Game game = MakeGame(Levels(2, 0, 0, 1));
+    const CommonLogic::ForceId scout = SendRaider(game, 1, std::nullopt);
+    game.At(SimDuration::Hours(2));
+    Assert::AreEqual(2, game.universe.OrderBuild(game.outpost, ModuleKind::Defenses).value_or(0));
+    Assert::IsTrue(game.universe.Outposts()[game.outpost].Queue().front().done.has_value());
+    game.At(SimDuration::Hours(6));
+
+    const GameLogic::Outpost& outpost = game.universe.Outposts()[game.outpost];
+    Assert::AreEqual(0, game.universe.Truth().ForceAt(scout).strengthPoints);
+    Assert::AreEqual(0, outpost.Level(ModuleKind::Defenses));
+    Assert::IsTrue(outpost.Queue().empty());
+    Assert::IsTrue(outpost.IsConsistent(game.universe.Now()));
+  }
+
+  // ADR-005, D136: Defences lowered by a fight, played straight through and again with the game
+  // closed and opened before and after the fight, give the same state, and the dug-in points set
+  // again on load are those of the lowered level. A settlement with no base loses nothing.
+  TEST_METHOD(AWallLossSurvivesSaveAndReload)
+  {
+    const auto play = [](const std::vector<SimDuration>& _reloads)
+    {
+      Game game = MakeGame(Levels(2, 0, 0, 3));
+      static_cast<void>(SendRaider(game, 2, std::nullopt));
+      for (const SimDuration reload : _reloads)
+      {
+        game.At(reload);
+        game.universe = SaveAndLoad(game.universe);
+      }
+      game.At(SimDuration::Days(1));
+      return game;
+    };
+    const Game straight = play({});
+    const Game reloaded = play({SimDuration::Hours(1), SimDuration::Hours(5)});
+    Assert::AreEqual(straight.universe.StateHash(), reloaded.universe.StateHash());
+    const std::int32_t level = reloaded.universe.Outposts()[reloaded.outpost].Level(ModuleKind::Defenses);
+    Assert::IsTrue(level < 3);
+    Assert::AreEqual(CommonLogic::DefensesDugInPoints(level), reloaded.universe.Truth().SettlementAt(reloaded.settlement).dugInPoints);
+    Assert::AreEqual(straight.universe.Truth().SettlementAt(straight.settlement).dugInPoints,
+                     reloaded.universe.Truth().SettlementAt(reloaded.settlement).dugInPoints);
+
+    // Arden's settlements without an outpost keep section 13's one dug-in point through a guard's
+    // fight there: they have no walls to lose.
+    Game arden;
+    arden.region = arden.universe.AddRegion(EMPIRE, arden.Cradle());
+    const std::optional<GameLogic::SettlementId> plain =
+      arden.universe.AddSettlement(EMPIRE, arden.Cradle(), arden.region, CommonLogic::SettlementKind::Home, {});
+    Assert::IsTrue(plain.has_value());
+    arden.settlement = plain.value_or(GameLogic::SettlementId{});
+    const CommonLogic::ForceId guard = arden.universe.AddForce(EMPIRE, 3, arden.Cradle());
+    static_cast<void>(SendRaider(arden, 4, CommonLogic::AcceptedOdds::Any));
+    arden.At(SimDuration::Hours(6));
+    Assert::IsTrue(arden.universe.Truth().ForceAt(guard).strengthPoints < 3);
+    Assert::IsFalse(arden.universe.Truth().SettlementAt(arden.settlement).walled);
+    Assert::AreEqual(CommonLogic::DUG_IN_POINTS, arden.universe.Truth().SettlementAt(arden.settlement).dugInPoints);
   }
 
   // D125: a trader's ship calls from outside, and the goods change hands through the stores when it

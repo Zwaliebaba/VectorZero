@@ -511,6 +511,11 @@ private:
   /// Sets what _outpost's settlement's guard gains by being dug in, from its Defences (D97).
   void UpdateDugIn(std::uint32_t _outpost);
 
+  /// A base's walls lost _loss's dug-in points in a fight: its Defences fall to the level whose
+  /// dug-in points are what is left (D136), canceling a Defences build in its queue as D126 cancels
+  /// one, and its dug-in points are set again from them.
+  void LowerDefenses(const WallLoss& _loss);
+
   /// Starts the first ship of _outpost's Shipyard queue, if one waits and none is under way.
   void StartShip(std::uint32_t _outpost);
 

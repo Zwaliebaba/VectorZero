@@ -153,6 +153,13 @@ struct Plunder
   std::int64_t propellantTenths = 0;
 };
 
+/// The dug-in points a base's walls lost in a fight (D136), for the Universe to take from its Defences.
+struct WallLoss
+{
+  SettlementId settlement;
+  std::int32_t points = 0;
+};
+
 /// The truth of the world: its forces, its sensors, its places and the messages between them
 /// (MvpPlan 3.5). It is internal to GameLogic; the client half reads only the views of its places,
 /// which change only when a message reaches them.
@@ -446,6 +453,14 @@ public:
     return std::exchange(m_engaged, {});
   }
 
+  /// The dug-in points the walls of bases lost since this was last called, in the order of the fights
+  /// (D136). A settlement's dug-in points are lowered at once; the Universe takes these inside the
+  /// event that made them and lowers each base's Defences to match, so they are never saved.
+  [[nodiscard]] std::vector<WallLoss> TakeWallLosses() noexcept
+  {
+    return std::exchange(m_wallLosses, {});
+  }
+
   // ── Operations and plain orders (section 12, S4.6) ────────────────────────────────────────────
 
   /// _force's own accepted odds while it is on an operation; nothing gives it back its region's.
@@ -607,6 +622,7 @@ private:
   std::vector<CommonLogic::EmpireId> m_raiders;                                   // sorted
   CommonLogic::GuardRule m_guardRule = CommonLogic::GUARD_RULE;
   std::vector<CommonLogic::ForceId> m_engaged; // taken within the event that made them; never saved
+  std::vector<WallLoss> m_wallLosses;          // taken within the event that made them; never saved
 };
 
 } // namespace GameLogic

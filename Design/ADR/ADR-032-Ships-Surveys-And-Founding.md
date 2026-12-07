@@ -4,7 +4,7 @@ Status: accepted, 7 December 2026. Written with SA.3 of stage A (`MvpPlan.md` 2.
 
 ## Context
 
-SA.1 (ADR-029) gave the base its modules and a build queue. Three of the modules then did nothing: the Shipyard, Defences and the Dock. SA.3 gives them their effects (`Overhaul.md` section 3, D90, D97, D125, D126, D127, D130, D131, D135):
+SA.1 (ADR-029) gave the base its modules and a build queue. Three of the modules then did nothing: the Shipyard, Defences and the Dock. SA.3 gives them their effects (`Overhaul.md` section 3, D90, D97, D125, D126, D127, D130, D131, D135, D136):
 
 - the Shipyard builds the survey ship, the settler and the guard ship;
 - the Dock gives berths;
@@ -74,8 +74,15 @@ SA.2 (research) and SA.4 (the Valen layout, finds and offers) are built beside S
   - if it accepts, section 13's `Fight` is fought with the walls as the first side, of their dug-in points, and the raider as the second;
   - if the walls hold, the raider takes its losses and withdraws; if they lose, nothing stands outside the walls, and the base is besieged as before;
   - with a guard there, nothing changes: the guard counts its points and the walls' dug-in points together, as above.
+- **What the walls lose (D136).** A fight at the walls costs the base Defences levels. Each dug-in point the walls lose in a fight takes the Defences level down until its dug-in points equal what is left; the levels are rebuilt at their normal cost and time. A 1-point scout against Defences 1 is not decisive: each side loses half the other's points, at least 1, so the scout is destroyed, the walls hold, and Defences fall to level 0.
+  - **Alone,** the walls lose what section 13's `Fight` takes from their side: their dug-in points less what it leaves them.
+  - **With a guard,** the losses fall on the guard's ships first and then on the walls. `FightResult` carries `firstLoss` and `secondLoss`, what each side was dealt before its strength ran out, and what the guard's ships cannot take comes off the walls. A guard that loses decisively loses everything it counted, its walls' points with it. That the ships go first is a guess (below).
+  - **How it is applied.** `World::Engage` lowers the settlement's dug-in points at once, so a second enemy in the same engagement meets what is left, and records a `WallLoss`. The Universe takes them with `World::TakeWallLosses` inside the event that made them, as it takes `TakeEngaged`, and `Universe::LowerDefenses` lowers the outpost's level with `Outpost::Lower` and sets its dug-in points again from it. A wall loss is never saved: the level it changed is, and the dug-in points are derived from the level on load as before. It needs no event kind.
+  - **A Defences build in the queue** when the level drops, waiting or under way, is canceled as D126 cancels one, with `CancelBuild`'s refund (its whole cost while it waits, `UNDER_WAY_REFUND_PERCENT` once under way). The queue's rule that a build is the next level of what stands holds without exception, and the player orders the next level again, at its cost and time.
+  - **Level 0** is a module not built, as everywhere in an outpost: the Defences' site is freed, and their staff. Level 1 is built again as a new module, on a site the player taps, at level 1's cost and time. A base at Defences 0 stays walled, with walls of no points, which do not fight.
+  - **Breached while besieged.** Walls the raider has beaten stay breached while the siege lasts: they keep the level the fight left them, a second raider arriving at the besieged base does not fight them and takes nothing more from them, and the siege, its fall and a sack take no level. Once the siege ends, they defend again at the level they kept.
 
-  Only a base has walls: `Settlement::walled` is set with its dug-in points, by the Universe, and like them it is not saved. Arden's settlements without an outpost keep section 13's rule, where a dug-in point adds only to a guard.
+  Only a base has walls: `Settlement::walled` is set with its dug-in points, by the Universe, and like them it is not saved. Arden's settlements without an outpost keep section 13's rule, where a dug-in point adds only to a guard, and they never lose it (D136).
 - **The survey ship** surveys the body it lands on, on the survey errand. The survey is recorded, and a `SurveyReport` (the body, when it was surveyed and who has settled it) leaves for each seat of the empire. It leaves by `World::Tell` from the body's position, so it arrives after its light delay. A seat's `PlaceView` keeps the latest report of each body.
 - **The SA.4 hook.** When the first seat hears a report, `Universe::SurveyHeard` is called. That is the hook for SA.4, headed THE HOOK FOR SA.4: what a find yields starts there, and SA.3 only records when the report was heard.
 
@@ -119,7 +126,7 @@ The same universe without SA.3 measured 700 bytes against 748 with it, before th
 - berths and dug-in points;
 - a view keeping the latest survey of each body, saved and read back.
 
-`GameLogicTests` grows from 190 tests to 203, with `ShipTests`' 13:
+`GameLogicTests` grows from 190 tests to 208, with `ShipTests`' 18:
 
 - each ship built in its time;
 - refusals without the Shipyard level, without a free berth, and when goods are short;
@@ -129,7 +136,8 @@ The same universe without SA.3 measured 700 bytes against 748 with it, before th
 - founding on Veil taking two days and sharing the pool;
 - founding outside the home group refused;
 - Defences adding to a fight at the outpost;
-- the walls alone (D135): Defences 1 turn back a 1-point raider, which fights and loses its point; Defences 2 make it refuse and go home whole; with no Defences and no guard the base is besieged; a raid stronger than the walls besieges it, and Defences keep their level; a settlement with no base is besieged as before;
+- the walls alone (D135): Defences 1 turn back a 1-point raider, which fights and loses its point; Defences 2 make it refuse and go home whole; with no Defences and no guard the base is besieged; a raid stronger than the walls besieges it, and takes Defences to 0; a settlement with no base is besieged as before;
+- what the walls lose (D136): a scout against Defences 1 leaves Defences 0, their site free, and level 1 orderable again on a site; Defences 2 make it refuse, and lose no level; a 2-point raid against Defences 3 alone leaves the level that section 13's fight, at the test's first die, leaves the walls; with a guard and the walls, the guard's ship is lost first, and against 4 points the walls lose one level; a Defences build under way when the level drops is canceled; a save and reload before and after a loss gives the same state hash, and the dug-in points of the lowered level; Arden's settlements without an outpost keep their one dug-in point through a guard's fight;
 - the trader docking, and the goods changing hands;
 - catch-up across save and reload, at five moments, giving the same state hash as a straight run.
 
@@ -149,7 +157,13 @@ The tests' layout is Arden's, kept in the test file and out of production code, 
 - **Berths away from home.** Berths count ships away from home as well as docked ones. The model counts only docked ships.
 - **The guard ship's cost** is D130's provisional 30 materials and no propellant, until the model is rerun.
 - **What the seat is not told.** The seat gets no position readings of its ships, and no message when a founding ends. The trader's ship is not visible to sensors or seats, although D125 says it is visible on the map; that comes with SA.4 and SA.5's screens.
-- **What the walls lose (D135).** The smallest rule: nothing. A fight takes no level from Defences, and the walls take no losses. Walls the raider has beaten stay breached while the siege lasts, so a second raider arriving at a besieged base does not fight them again; once the siege ends, they defend again. The walls fight only the force that arrived, and only when no guard of the base's own stood outside them; a guard that went inside the walls rather than fight leaves the walls to fight alone.
+- **What the walls lose (D136).** D136 sets the rule, a level of Defences for each dug-in point the walls lose; what is guessed is how it meets the rest:
+  - when a guard and the walls fight together, the losses fall on the guard's ships first and then on the walls;
+  - a Defences build in the queue when the level drops is canceled with D126's refund, not carried on to a lower level;
+  - at level 0 the Defences' site is freed, as for any module not built;
+  - breached walls take no more losses while the siege lasts, and the siege, its fall and a sack take no level.
+
+  From D135, unchanged: the walls fight only the force that arrived, and only when no guard of the base's own stood outside them; a guard that went inside the walls rather than fight leaves the walls to fight alone.
 - **Survey report.** A `SurveyReport` carries only the body, when and by whom it is settled. What a survey finds is SA.4's.
 
 ## What it forecloses

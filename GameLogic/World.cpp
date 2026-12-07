@@ -1247,6 +1247,17 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
   const CommonLogic::EmpireId arriving = m_forces.at(_newcomer.index).empire;
   const std::optional<SettlementId> settlement = SettlementAtBody(_body);
   const auto owns = [&](const Side& _side) { return settlement.has_value() && m_settlements[settlement->index].empire == _side.empire; };
+  // D136: the dug-in points a base's walls lose come off at once, and the Universe takes as many from
+  // its Defences. A settlement with no base has no walls, and its dug-in point is never lost.
+  const auto loseWalls = [&](std::int32_t _points)
+  {
+    Settlement& place = m_settlements[settlement->index];
+    if (place.walled && _points > 0)
+    {
+      place.dugInPoints -= _points;
+      m_wallLosses.push_back({*settlement, _points});
+    }
+  };
 
   std::vector<CommonLogic::EmpireId> enemies;
   std::vector<ForceId> involved; // every force that met an enemy here
@@ -1328,12 +1339,18 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
       CommonLogic::Fight({first.points, dugIn, true, dugInPoints}, {second.points, false, false}, die);
     applyLosses(first, result.firstLeft);
     applyLosses(second, result.secondLeft);
+    if (dugIn)
+    {
+      // D136: a guard's losses fall on its ships first, and what they cannot take on its walls.
+      loseWalls(std::clamp(result.firstLoss - first.points, 0, dugInPoints));
+    }
     withdrawAll(result.firstHolds ? second : first, false);
   }
 
   // D135: a base's walls defend it alone when no guard of its own stood outside them, dug in and
-  // there first, counting their dug-in points. The raider decides first, at its odds; a fight takes
-  // nothing from the walls, and walls the raider has beaten stay breached while the siege lasts.
+  // there first, counting their dug-in points. The raider decides first, at its odds; each point the
+  // walls lose in a fight costs the base a level of Defences (D136), and walls the raider has beaten
+  // stay breached while the siege lasts.
   if (settlement.has_value() && !guarded)
   {
     const Settlement& place = m_settlements[settlement->index];
@@ -1353,6 +1370,7 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
         const std::int32_t die = CommonLogic::ThrowDie(_random);
         const CommonLogic::FightResult result = CommonLogic::Fight({wallPoints, false, true, 0}, {raider->points, false, false}, die);
         applyLosses(*raider, result.secondLeft);
+        loseWalls(wallPoints - result.firstLeft);
         if (result.firstHolds)
         {
           withdrawAll(*raider, false);
