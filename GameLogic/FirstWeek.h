@@ -1,0 +1,75 @@
+#pragma once
+
+#include "Ids.h"
+#include "RaidPlan.h"
+#include "SimTime.h"
+#include "StarSystem.h"
+#include "StartingOutpost.h"
+#include "Tuning.h"
+#include "Universe.h"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace GameLogic
+{
+
+/// The world of the overhaul's first playable at sim time 0 (D115, SA.4, ADR-033), and the names of
+/// what is in it: D94's outpost on Cradle in Valen's layout (D107), the seat there, the raiders'
+/// base with D122's two scripted raids, and D120's stream of opportunities.
+///
+/// Arden's Ruler's Desk (RulersDesk.h) stays as it is, the test scenario (D86). Which of the two a
+/// new run is built from is the client's choice, and its launch default is unchanged.
+struct FirstWeek
+{
+  Universe universe;
+
+  // D94's start on Cradle: the region, its two stores, the home settlement and its outpost.
+  StartingOutpost start{};
+
+  // The bodies of D107's layout.
+  CommonLogic::BodyId cradle{};
+  CommonLogic::BodyId veil{};
+  CommonLogic::BodyId marrow{};
+  CommonLogic::BodyId tessalyReach{};
+
+  // The seat, at Cradle, and Command's own sensor there (3.1: Pale Harbor's class).
+  CommonLogic::SeatId seat{};
+  CommonLogic::SensorId commandSensor{};
+
+  // The raiders' base and its raids: raids[0] the scout of day 3, raids[1] the raid of week 2.
+  RaiderForces raiders{};
+};
+
+/// The indices of the scripted raids in FirstWeek::raiders.raids.
+inline constexpr std::size_t FIRST_WEEK_SCOUT = 0;
+inline constexpr std::size_t FIRST_WEEK_RAID = 1;
+
+/// The bearing of the raiders' base from Hollin's centre, in Valen's frame, counted from its x axis
+/// towards its y axis: straight out from Valen. Across Hollin's motion, a raid's flight is the 2 days
+/// 3.1 works out for a still target; along it, Hollin's own speed would shorten or lengthen the flight
+/// by about half an hour. 3.1 gives the distance and not the bearing.
+inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_BEARING_DEGREES = 0;
+
+/// The moment the scenario calls day _day at _hour:_minute. Day 1 is the day the run starts, and the
+/// run starts at FIRST_WEEK_START_HOUR on it, so day 1 at 19:00 is sim time 0.
+[[nodiscard]] constexpr CommonLogic::SimTime FirstWeekTime(std::int64_t _day, std::int64_t _hour, std::int64_t _minute = 0) noexcept
+{
+  return CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Days(_day - 1) +
+         CommonLogic::SimDuration::Hours(_hour - CommonLogic::FIRST_WEEK_START_HOUR) + CommonLogic::SimDuration::Minutes(_minute);
+}
+
+/// D122's scripted raids as a raid plan (section 14's vocabulary, S4.9's machinery): the scout,
+/// leaving the base at 10:00 on day 3, and the raid of week 2, leaving at 10:00 on day 9, each at
+/// 1 g to Cradle. Its base lies RAIDER_BASE_FROM_HOLLIN_AU from Hollin's centre, at
+/// FIRST_WEEK_RAIDER_BASE_BEARING_DEGREES. _system is Valen, which names Cradle.
+[[nodiscard]] RaidPlan FirstWeekRaidPlan(const CommonLogic::StarSystem& _system, std::uint64_t _seed);
+
+/// Builds the first week's world in Valen at sim time 0, from the run's seed and stream: D94's start
+/// on Cradle with Command's store full, Command's sensor and the seat there, the raiders hostile
+/// with their base and D122's raids, and D120's stream, from the end of the first session, arising
+/// at Marrow.
+[[nodiscard]] FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream,
+                                      std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+
+} // namespace GameLogic

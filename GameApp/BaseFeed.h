@@ -1,0 +1,84 @@
+#pragma once
+
+#include "BaseModel.h"
+#include "OutpostReport.h"
+#include "PlaceView.h"
+#include "SeatFeed.h"
+#include "SimTime.h"
+
+#include <cstdint>
+#include <optional>
+#include <span>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace GameApp
+{
+
+/// The base view's model, read from what the seat was told (ADR-034): the last report of one outpost,
+/// the seat's orders to it, and the rules both halves share. It works out nothing the rules do not:
+/// a site's offers are CommonLogic::RefusalFor's answers on the report's state, and the stores are
+/// the report's, carried to now by CommonLogic::Pool. What changed since the last report it read it
+/// keeps as news.
+class BaseFeed
+{
+public:
+  /// What the view calls the place, which the report does not carry.
+  struct Names
+  {
+    std::wstring place;     // "Cradle"
+    std::wstring placeLine; // "Home base · moon of Hollin · home group"
+    std::vector<NearPlace> nearPlaces;
+  };
+
+  void SetNames(Names _names)
+  {
+    m_names = std::move(_names);
+  }
+
+  /// Reads _report, which reached the seat at _received. A report older than the one held changes
+  /// nothing; a newer one replaces it, and every module that stands higher than before is news.
+  void Read(const CommonLogic::OutpostReport& _report, CommonLogic::SimTime _received);
+
+  /// Reads the seat's records of its orders to the outpost: a build refused when it landed is news,
+  /// with why.
+  void ReadOrders(std::span<const CommonLogic::OrderRecord> _orders);
+
+  [[nodiscard]] bool HasReport() const noexcept
+  {
+    return m_report.has_value();
+  }
+  [[nodiscard]] const CommonLogic::OutpostReport* Report() const noexcept
+  {
+    return m_report.has_value() ? &*m_report : nullptr;
+  }
+
+  /// What the base view draws at _now. Its rail holds the first decision (D106) while a site is free,
+  /// and the news this feed has kept, newest last.
+  [[nodiscard]] BaseSnapshot Snapshot(CommonLogic::SimTime _now) const;
+
+  /// Every module that could go on _site at _now: its next level, allowed or not, and why. On a free
+  /// site, every kind that takes a site; on a built one, its own; on WALLS, Defences.
+  [[nodiscard]] std::vector<SiteOffer> Offers(std::uint32_t _site, CommonLogic::SimTime _now) const;
+
+  /// The base view's orders through the seat's: a build or a cancel, as an order to the outpost's
+  /// region (ADR-034). The feed must outlive them.
+  [[nodiscard]] BaseOrders Orders(const SeatOrders& _orders, CommonLogic::SimTime _now) const;
+
+  /// What one level of a module gives, in words: from the rules for what SA.1 built, from
+  /// Overhaul.md 3.1 for what later tasks of stage A give.
+  [[nodiscard]] static std::vector<std::wstring> Gives(ModuleKind _kind, std::int32_t _level);
+
+private:
+  [[nodiscard]] SiteOffer OfferFor(std::uint32_t _site, ModuleKind _kind, CommonLogic::SimTime _now) const;
+  [[nodiscard]] GoodReading StoreAt(CommonLogic::Resource _resource, CommonLogic::SimTime _now) const;
+
+  Names m_names;
+  std::optional<CommonLogic::OutpostReport> m_report;
+  CommonLogic::SimTime m_received;
+  std::vector<RailItem> m_news;               // oldest first
+  std::vector<std::uint64_t> m_refusalsHeard; // orders whose refusal is already news
+};
+
+} // namespace GameApp

@@ -157,16 +157,24 @@ struct Plunder
 /// (MvpPlan 3.5). It is internal to GameLogic; the client half reads only the views of its places,
 /// which change only when a message reaches them.
 ///
-/// The star system is the build's, not the save's: there is one, Arden, and a world loaded from a
-/// save is in it.
+/// The star system is the build's, not the save's: the build knows Arden and Valen (SystemKind),
+/// the save says which of them a world is in, and a world loaded from a save is in that one.
 class World
 {
 public:
+  /// A world in Arden, the Ruler's Desk's system.
   World();
+
+  /// A world in the system _system names (ADR-033).
+  explicit World(CommonLogic::SystemKind _system);
 
   [[nodiscard]] const CommonLogic::StarSystem& System() const noexcept
   {
     return m_system;
+  }
+  [[nodiscard]] CommonLogic::SystemKind SystemOf() const noexcept
+  {
+    return m_systemKind;
   }
 
   // ── Building the world ──────────────────────────────────────────────────────────────────────────
@@ -390,9 +398,11 @@ public:
                                              std::int32_t _delayScaleHundredths, EventQueue& _queue,
                                              std::span<const CommonLogic::PoolReport> _pools);
 
-  /// Tells the seat that sent _order whether _place carried it out or it lapsed.
+  /// Tells the seat that sent _order whether _place carried it out or it lapsed, and for a build
+  /// refused when it landed, why (ADR-034).
   void ReportResult(CommonLogic::PlaceId _place, const CommonLogic::Order& _order, bool _lapsed, CommonLogic::SimTime _now,
-                    std::int32_t _delayScaleHundredths, EventQueue& _queue);
+                    std::int32_t _delayScaleHundredths, EventQueue& _queue,
+                    std::optional<CommonLogic::BuildRefusal> _refusal = std::nullopt);
 
   // ── What a region tells its seats (D51, S4.10) ─────────────────────────────────────────────────
 
@@ -466,6 +476,10 @@ public:
 
   /// A yard: it can build a point of strength (section 12).
   void SetYard(SettlementId _settlement, bool _yard);
+
+  /// What _settlement adds to and takes from its region's stores each day, from now: what its base
+  /// makes and uses (SA.1). The Universe sets the rates.
+  void SetShares(SettlementId _settlement, std::vector<Share> _shares);
 
   /// One point of strength built at _body: it joins the first force of _empire docked there, or is
   /// a force of its own with a commander. The force it is in.
@@ -584,6 +598,7 @@ private:
   void ReportFromSettlement(CommonLogic::BodyId _body, bool _fought, std::span<const CommonLogic::ForceId> _involved,
                             CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, EventQueue& _queue);
 
+  CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;
   CommonLogic::StarSystem m_system;
   std::vector<Force> m_forces;
   std::vector<Sensor> m_sensors;

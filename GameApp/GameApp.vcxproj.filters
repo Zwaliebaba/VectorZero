@@ -33,6 +33,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="BaseFeed.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="BaseArt.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -191,6 +194,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="BaseFeed.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
     <ClCompile Include="BaseArt.cpp">
       <Filter>Base</Filter>
     </ClCompile>

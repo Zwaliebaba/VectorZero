@@ -2,6 +2,7 @@
 
 #include "WindowsHeaders.h"
 
+#include "BaseFeed.h"
 #include "BaseFixture.h"
 #include "BaseScreen.h"
 #include "DevControls.h"
@@ -83,8 +84,9 @@ private:
   /// Tells the visit tracker when the window gains or loses the player's attention.
   void ObserveAttention();
   void ShowDeveloperControls();
-  /// Opens the base view (SA.5) over a fresh fixture of the start (ADR-030), from --base or the
-  /// developer page. Its clock runs with the client's from the moment it opens.
+  /// Opens the base view (SA.5), from --base or the developer page: on the seat's own outpost when its
+  /// view has heard of one (ADR-034), otherwise over a fresh fixture of the start (ADR-030), whose
+  /// clock runs with the client's from the moment it opens.
   void OpenBase();
   /// The base view and its rail, while open. Returns how much sim time may pass before it must be
   /// drawn again.
@@ -137,7 +139,8 @@ private:
   std::optional<CommonLogic::SimTime> m_lastVisitEnd;
   CommonLogic::StarSystem m_arden; // the client's own map: never the world's (ADR-014)
   SeatScreens m_seat;
-  std::optional<BaseFixture> m_baseFixture; // stands in for SA.1's base model; never the run's (ADR-030)
+  std::optional<BaseFixture> m_baseFixture; // while the seat has no outpost, until SA.4 places one (ADR-030)
+  BaseFeed m_baseFeed;                      // the seat's own outpost, from its reports (ADR-034)
   CommonLogic::SimDuration m_baseOffset;    // the fixture's clock less the client's
   BaseScreen m_base;
   bool m_baseOpen = false;

@@ -216,13 +216,17 @@
     <ClCompile Include="DrillTests.cpp" />
     <ClCompile Include="EventQueueTests.cpp" />
     <ClCompile Include="FarpointTests.cpp" />
+    <ClCompile Include="FirstWeekTests.cpp" />
     <ClCompile Include="FortnightCheckTests.cpp" />
     <ClCompile Include="HostedRunTests.cpp" />
     <ClCompile Include="OperationTests.cpp" />
     <ClCompile Include="NightTests.cpp" />
     <ClCompile Include="OrderTests.cpp" />
+    <ClCompile Include="OutpostReportTests.cpp" />
+    <ClCompile Include="OutpostTests.cpp" />
     <ClCompile Include="PlainOrderTests.cpp" />
     <ClCompile Include="RaidPlanTests.cpp" />
+    <ClCompile Include="ResearchTests.cpp" />
     <ClCompile Include="RunRecorderTests.cpp" />
     <ClCompile Include="ScaleTests.cpp" />
     <ClCompile Include="SummaryTests.cpp" />

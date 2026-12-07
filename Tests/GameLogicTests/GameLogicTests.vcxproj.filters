@@ -22,6 +22,12 @@
     <Filter Include="Operations">
       <UniqueIdentifier>{9D57F6EF-07CA-54B4-8478-6F50DF33FC58}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Outpost">
+      <UniqueIdentifier>{6B1F0C52-3D7E-5A49-9C0E-2F8A4D1B7E63}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Research">
+      <UniqueIdentifier>{4C2E8B71-5A93-4F06-B8D1-7E3A9C5F2D14}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Scenario">
       <UniqueIdentifier>{667C4EA7-2301-5473-96E0-37D631633494}</UniqueIdentifier>
     </Filter>
@@ -44,6 +50,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="OutpostReportTests.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="ActByTests.cpp">
       <Filter>Desk</Filter>
     </ClCompile>
@@ -71,6 +80,9 @@
     <ClCompile Include="FarpointTests.cpp">
       <Filter>Desk</Filter>
     </ClCompile>
+    <ClCompile Include="FirstWeekTests.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="FortnightCheckTests.cpp">
       <Filter>Doctrine</Filter>
     </ClCompile>
@@ -86,11 +98,17 @@
     <ClCompile Include="OrderTests.cpp">
       <Filter>World</Filter>
     </ClCompile>
+    <ClCompile Include="OutpostTests.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="PlainOrderTests.cpp">
       <Filter>Operations</Filter>
     </ClCompile>
     <ClCompile Include="RaidPlanTests.cpp">
       <Filter>Scenario</Filter>
+    </ClCompile>
+    <ClCompile Include="ResearchTests.cpp">
+      <Filter>Research</Filter>
     </ClCompile>
     <ClCompile Include="RunRecorderTests.cpp">
       <Filter>Events</Filter>

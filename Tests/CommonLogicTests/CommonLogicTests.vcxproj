@@ -212,13 +212,17 @@
     <ClCompile Include="FlightTests.cpp" />
     <ClCompile Include="LedgerTests.cpp" />
     <ClCompile Include="LightDelayTests.cpp" />
+    <ClCompile Include="ModuleTests.cpp" />
+    <ClCompile Include="OutpostStateTests.cpp" />
     <ClCompile Include="PlaceViewTests.cpp" />
     <ClCompile Include="PoolTests.cpp" />
+    <ClCompile Include="ResearchTreeTests.cpp" />
     <ClCompile Include="ResponseBudgetTests.cpp" />
     <ClCompile Include="RunLogTests.cpp" />
     <ClCompile Include="SimTimeTests.cpp" />
     <ClCompile Include="TimelineTests.cpp" />
     <ClCompile Include="TrackTests.cpp" />
+    <ClCompile Include="ValenTests.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>

@@ -19,6 +19,12 @@
     <Filter Include="Light">
       <UniqueIdentifier>{F91EBF65-B38A-53CE-893D-A13EBAAC1F6D}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Outpost">
+      <UniqueIdentifier>{6B1F0C52-3D7E-5A49-9C0E-2F8A4D1B7E63}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Research">
+      <UniqueIdentifier>{4C2E8B71-5A93-4F06-B8D1-7E3A9C5F2D14}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Run">
       <UniqueIdentifier>{0D12B83B-67CB-5A24-838D-466283E8B3AC}</UniqueIdentifier>
     </Filter>
@@ -41,6 +47,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="OutpostStateTests.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="ArdenTests.cpp">
       <Filter>Space</Filter>
     </ClCompile>
@@ -59,11 +68,17 @@
     <ClCompile Include="LightDelayTests.cpp">
       <Filter>Light</Filter>
     </ClCompile>
+    <ClCompile Include="ModuleTests.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="PlaceViewTests.cpp">
       <Filter>Knowledge</Filter>
     </ClCompile>
     <ClCompile Include="PoolTests.cpp">
       <Filter>Supply</Filter>
+    </ClCompile>
+    <ClCompile Include="ResearchTreeTests.cpp">
+      <Filter>Research</Filter>
     </ClCompile>
     <ClCompile Include="ResponseBudgetTests.cpp">
       <Filter>Conflict</Filter>
@@ -82,6 +97,9 @@
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>
+    </ClCompile>
+    <ClCompile Include="ValenTests.cpp">
+      <Filter>Space</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

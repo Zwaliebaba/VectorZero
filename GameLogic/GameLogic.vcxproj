@@ -182,14 +182,19 @@
   <ItemGroup>
     <ClInclude Include="Convoy.h" />
     <ClInclude Include="EventQueue.h" />
+    <ClInclude Include="FirstWeek.h" />
     <ClInclude Include="Governor.h" />
     <ClInclude Include="HostedRun.h" />
     <ClInclude Include="Operation.h" />
+    <ClInclude Include="OpportunityStream.h" />
+    <ClInclude Include="Outpost.h" />
     <ClInclude Include="RaidPlan.h" />
+    <ClInclude Include="Research.h" />
     <ClInclude Include="RulersDesk.h" />
     <ClInclude Include="RunRecorder.h" />
     <ClInclude Include="ScaleLoads.h" />
     <ClInclude Include="Settlement.h" />
+    <ClInclude Include="StartingOutpost.h" />
     <ClInclude Include="Universe.h" />
     <ClInclude Include="World.h" />
     <ClInclude Include="pch.h" />
@@ -197,13 +202,18 @@
   <ItemGroup>
     <ClCompile Include="Convoy.cpp" />
     <ClCompile Include="EventQueue.cpp" />
+    <ClCompile Include="FirstWeek.cpp" />
     <ClCompile Include="Governor.cpp" />
     <ClCompile Include="HostedRun.cpp" />
     <ClCompile Include="Operation.cpp" />
+    <ClCompile Include="OpportunityStream.cpp" />
+    <ClCompile Include="Outpost.cpp" />
     <ClCompile Include="RaidPlan.cpp" />
+    <ClCompile Include="Research.cpp" />
     <ClCompile Include="RulersDesk.cpp" />
     <ClCompile Include="RunRecorder.cpp" />
     <ClCompile Include="ScaleLoads.cpp" />
+    <ClCompile Include="StartingOutpost.cpp" />
     <ClCompile Include="Universe.cpp" />
     <ClCompile Include="World.cpp" />
     <ClCompile Include="pch.cpp">

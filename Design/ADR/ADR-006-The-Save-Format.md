@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9" and "Universe format 11" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11", "Universe format 12" and "Universe format 12, extended by SA.2" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -278,6 +278,77 @@ Written with D63 and D75 (the owner's decisions of 5 and 6 December 2026, ADR-01
 A situation's least size on disk grows by the presence byte, wherever one is written: in a governor's list, in a view's situation readings and in a situation report in flight. A governor's least size grows by 8.
 
 `CommonLogicTests` saves a situation with a price and reads it back to the same bytes, and refuses one with a price under nothing. `GameLogicTests` saves a universe in which two regions have paid raiders, reads back what each region spent, and refuses the same save with its header set to format 10 or 9.
+
+## Universe format 12: the outposts
+
+Written with SA.1 of stage A (ADR-029). A settlement may have an outpost, whose modules make goods into its region's stores, and a store has a limit that its Command and Depots set. Format 12 changes two places:
+
+| Field | Encoding |
+|---|---|
+| A pool's limit, after the time it was last rebased | i64 tenths, refused below 0 or below the amount the pool holds; a pool without one writes the largest i64 |
+| The outposts, after the buy-off tallies | u64 count, then each: u16 its settlement, i32 its fewer sites, i32 its Command's highest level, i32 a level for each of the ten kinds of module, i8 a site for each of them (−1 for none), then its queue: u64 count, and each build u8 its kind, i32 its level, u8 1 if under way and 0 if waiting, and when under way i64 the milliseconds it is done |
+
+A pool's least size grows by 8, and an outpost's least size is 68. The loader refuses, beyond format 11's list: two outposts of one settlement, or one of a settlement that does not exist; levels or a queue that break an outpost's rules; a build under way without its one completion pending, at its done time; a module without a site of its own among the outpost's, or a site for one neither built nor queued; and a settlement's shares, or a store's limit and reserve, that are not what its outposts give.
+
+`CommonLogicTests` saves a pool with a limit and refuses one whose amount is over it. `GameLogicTests` saves a universe with an outpost and builds under way and waiting, reads it back to the same state hash, and refuses the same save with its header set to format 11, with a build's done time moved by a millisecond, or cut short.
+
+## Universe format 12, as SA.4 extends it: the system and the opportunity stream
+
+Written with SA.4 of stage A (ADR-033). Format 12 has not left the repository, so SA.4 extends it in place, as the rest of stage A does. A run names the star system it is played in, and the first week's runs carry a stream of opportunities. Two places change:
+
+| Field | Encoding |
+|---|---|
+| The system, at the start of the world's section, before the lone groups | u8 its kind: 0 Arden, 1 Valen. The loader builds that system, then adds the lone groups to it |
+| The opportunity stream, after the buy-off tallies and before the outposts | u8 1 if it runs and 0 if not, and when it runs: u16 the seat, u16 the region, u16 the origin, i64 when the first session ends in sim milliseconds, the generator's state as u64 state and u64 increment, then u64 count, and each opportunity: u8 its kind, u8 its state, u16 its origin, i64 when it arose, i64 when it is offered, i64 when it expires, presence byte and i64 when it was answered |
+
+An opportunity's least size is 29. A Ruler's Desk run saves 2 bytes more than before: the system and a stream that does not run. The loader refuses, beyond format 12's list as SA.1 left it:
+
+- a system kind it does not know;
+- a stream whose seat, region or origin does not exist;
+- an opportunity whose kind or state it does not know, whose expiry is not its kind's hours after its offer, or whose answer does not match its state;
+- a stream whose pending events do not match it: each opportunity on its way has its one offer at its offer's time, each open one its one expiry at its expiry's time, each taking its one landing, and a running stream its one next arising, at the time its event carries.
+
+`GameLogicTests` saves the first week at its start and after fourteen days, reads each back to the same bytes, and refuses each cut short. It also runs a week across eight saves and loads to the same state hash as one run straight through. `DoctrineTests`' cut of a save back to format 8 takes off the stream's byte as well.
+
+## Universe format 12, extended: the outpost report and the build orders
+
+Written with the seat's path to the outposts (SA.5, ADR-034). Stage A keeps format 12 and extends it in place, because no format-12 save has left the repository; SA.2, SA.3 and SA.4 extend it the same way. It changes five places:
+
+| Field | Encoding |
+|---|---|
+| An order, after the region its array is pointed at | u32 its outpost, u8 its module, i32 its site (−1 for none); an order whose module is not one of the ten is refused |
+| An order's result, after whether it lapsed | u8 1 if a build was refused and 0 if not, then u8 the refusal (0 when none); one past GoodsShort is refused |
+| A view's order record, after whether it lapsed | the same two bytes as the result's |
+| A message's payload | a new kind, 11, the outpost report: u32 its outpost, u16 its body, u16 its region, i64 when, then its state (i32 a level for each of the ten kinds, i32 each queued level, i32 each site, i32 the queue's length, i32 the fewer sites, i32 Command's highest level), then its queue (u64 count, and each build u8 its kind, i32 its level, a presence byte and i64 when it is done, i64 when it finishes, i64 and i64 its refund's materials and propellant), then its stores (u64 count, and each u8 its good, i64 amount, limit, reserve and rate, all in tenths, and u8 1 if full) |
+| A view's outpost readings, after its situations | u64 count, then each: an outpost report as above, then i64 when it reached the place; in the order of the outposts, each once |
+
+An order's least size grows by 9, an order record's by 11; an outpost reading's least size is 176. The loader refuses a queued build of a module that is not one of the ten, a store of a good that is not one of the two, and a view whose outpost readings are not in rising order of their outposts.
+
+`CommonLogicTests` saves an outpost report alone and inside a message, and reads both back to the same value. It also refuses a report whose build names an eleventh module, saves a refused build's result and reads it back, and checks that a view keeps each outpost's latest report. `GameLogicTests` sends a seat's build and cancel orders to an outpost and reads what the seat was told.
+
+## Universe format 12, extended by SA.2: research
+
+Written with SA.2 of stage A (ADR-031), after the outpost report above. Stage A keeps format 12 and extends it in place, as that section says, because no format-12 save has left the repository. It changes two places:
+
+| Field | Encoding |
+|---|---|
+| An outpost report's state, after Command's highest level | u8 1 if the outpost stands at its empire's home and 0 if not, then a bool for each of the thirteen items in the order of `ResearchItem`, 1 if its empire has researched it |
+| Each empire's research, after the outposts, at the end of the save | u64 count, then each: u8 its empire, a bool for each of the thirteen items in the order of `ResearchItem`, then its queue: u64 count, and each item u8 the item, u8 1 if under way and 0 if waiting, and when under way i64 the milliseconds it is done |
+
+An outpost reading's least size grows by 14, to 190. An empire's research is at least 22 bytes, and a universe with none writes the 8 bytes of the count, which is then the last thing in the save: a test that counts a save's bytes back from its end counts these 8 first. The loader refuses, beyond the list above: an item that is not one; two entries for one empire; an item researched before the item before it in its branch; a queue longer than two, with an item twice, an item already researched, or an item queued ahead of the item before it; a queue whose first item is not under way, or whose later item is; an item under way due before the present, or without its one completion pending at its done time; and a completion pending for an item not under way.
+
+`CommonLogicTests` saves an outpost report whose state carries research, and reads it back to the same value. `GameLogicTests` saves a universe with an item under way and one waiting, reads it back to the same bytes and state hash, and refuses the same save with an item number out of range, the done time moved by a millisecond, an item marked researched while still queued, or a byte cut off.
+
+## Universe format 12, as a whole, in byte order
+
+The four sections above change format 12 at places that interleave. Read in the order a save is written, after format 11's layout:
+
+1. each pool carries its limit (SA.1);
+2. the world's section begins with the system (SA.4), then the lone groups;
+3. inside the world, wherever an order is written it carries its outpost, module and site; a view's order records carry the refused build, and each view ends with its outpost readings; a message may be an outpost report, and its order's result carries the refused build (SA.5). An outpost report's state ends with whether the outpost stands at home and what its empire has researched (SA.2);
+4. after the buy-off tallies comes the opportunity stream (SA.4);
+5. then the outposts (SA.1);
+6. then each empire's research (SA.2), which ends the save.
 
 ## What comes next
 

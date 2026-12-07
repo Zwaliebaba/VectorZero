@@ -3,7 +3,10 @@
 #include "RunRecorder.h"
 
 #include "Convoy.h"
+#include "Module.h"
+#include "Outpost.h"
 #include "Report.h"
+#include "ResearchTree.h"
 #include "Sensing.h"
 #include "Settlement.h"
 #include "Track.h"
@@ -76,6 +79,8 @@ namespace
   case EventKind::ConvoyArrives:
   case EventKind::OperationStep:
   case EventKind::BuildDone:
+  case EventKind::ModuleBuilt:
+  case EventKind::ResearchDone:
   case EventKind::PoolEmpty:
     return true;
   default:
@@ -122,6 +127,25 @@ namespace
     {
       return {BodyName(system, world.PlaceAt(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)}).body),
               std::format("message {} reached place {}", _event.value, _event.subject)};
+    }
+    break;
+  case EventKind::ModuleBuilt:
+    if (_event.subject < _universe.Outposts().size() && _event.value >= 0 && _event.value < CommonLogic::MODULE_KIND_COUNT)
+    {
+      const Outpost& outpost = _universe.Outposts()[_event.subject];
+      const auto kind = static_cast<CommonLogic::ModuleKind>(_event.value);
+      return {BodyName(system, world.SettlementAt(outpost.SettlementOf()).body),
+              std::format("outpost {}: {} {} built", _event.subject, CommonLogic::ModuleName(kind), outpost.Level(kind))};
+    }
+    break;
+  case EventKind::ResearchDone:
+    if (_event.subject <= UINT8_MAX && _event.value >= 0 && _event.value < CommonLogic::RESEARCH_ITEM_COUNT)
+    {
+      const CommonLogic::EmpireId empire{static_cast<std::uint8_t>(_event.subject)};
+      const auto item = static_cast<CommonLogic::ResearchItem>(_event.value);
+      const std::optional<std::uint32_t> home = _universe.HomeOutpostOf(empire);
+      return {home.has_value() ? BodyName(system, world.SettlementAt(_universe.Outposts()[*home].SettlementOf()).body) : std::string(),
+              std::format("empire {}: {} researched", _event.subject, CommonLogic::ResearchName(item))};
     }
     break;
   default:
@@ -428,6 +452,18 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "operation-step";
   case EventKind::BuildDone:
     return "build-done";
+  case EventKind::ModuleBuilt:
+    return "module-built";
+  case EventKind::ResearchDone:
+    return "research-done";
+  case EventKind::OpportunityArises:
+    return "opportunity-arises";
+  case EventKind::OpportunityOffered:
+    return "opportunity-offered";
+  case EventKind::OpportunityExpires:
+    return "opportunity-expires";
+  case EventKind::OpportunityAnswerLands:
+    return "opportunity-answer-lands";
   }
   return "?";
 }

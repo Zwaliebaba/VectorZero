@@ -2,6 +2,9 @@
 
 #include "StarSystem.h"
 
+#include "Arden.h"
+#include "Valen.h"
+
 #include <stdexcept>
 #include <utility>
 
@@ -73,6 +76,18 @@ std::optional<double> StarSystem::SeparationMeters(BodyId _a, BodyId _b) const
     return std::nullopt;
   }
   return Distance(BodyAt(_a).offsetMeters, BodyAt(_b).offsetMeters);
+}
+
+StarSystem MakeSystem(SystemKind _kind)
+{
+  switch (_kind)
+  {
+  case SystemKind::Arden:
+    return MakeArden();
+  case SystemKind::Valen:
+    return MakeValen();
+  }
+  throw std::out_of_range("MakeSystem: no such system");
 }
 
 } // namespace CommonLogic

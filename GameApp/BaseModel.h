@@ -1,11 +1,13 @@
 #pragma once
 
+#include "Module.h"
 #include "SimTime.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -14,53 +16,23 @@
 namespace GameApp
 {
 
-/// The ten kinds of module (Overhaul.md D97), in the order and with the values of SA.1's
-/// CommonLogic::ModuleKind, which replaces this one when the view is wired to it (ADR-030).
-enum class ModuleKind : std::uint8_t
-{
-  Command = 0,
-  Mine = 1,
-  IceWorks = 2,
-  Depot = 3,
-  Habitat = 4,
-  Lab = 5,
-  Shipyard = 6,
-  Array = 7,
-  Defenses = 8, // "Defences" on screen, as the design spells it; R11 spells identifiers the SDK's way
-  Dock = 9
-};
-
-inline constexpr std::size_t MODULE_KIND_COUNT = 10;
+// The kinds of module, why a build is refused and what it costs are CommonLogic's (SA.1, ADR-029),
+// and the rules that refuse it (ADR-034).
+using CommonLogic::BuildRefusal;
+using CommonLogic::MODULE_KIND_COUNT;
+using CommonLogic::ModuleCost;
+using CommonLogic::ModuleKind;
 
 inline constexpr std::array<ModuleKind, MODULE_KIND_COUNT> ALL_MODULE_KINDS = {
   ModuleKind::Command, ModuleKind::Mine,     ModuleKind::IceWorks, ModuleKind::Depot,    ModuleKind::Habitat,
   ModuleKind::Lab,     ModuleKind::Shipyard, ModuleKind::Array,    ModuleKind::Defenses, ModuleKind::Dock};
 
-/// Why the next level of a module may not be queued, as SA.1's CommonLogic::BuildRefusal gives it:
-/// where several apply, the first in this order.
-enum class BuildRefusal : std::uint8_t
-{
-  NoSuchOutpost,
-  HighestLevel,
-  NotAllowedYet,
-  TooFarAboveCommand,
-  AlreadyQueued,
-  QueueFull,
-  NoFreeSite,
-  StaffShort,
-  GoodsShort
-};
+/// The name of a kind of module on screen: "Ice works", and "Defences" as the design spells it.
+[[nodiscard]] std::wstring_view ModuleLabel(ModuleKind _kind) noexcept;
 
-/// What a level costs, in tenths, as the pools hold it (SA.1's CommonLogic::ModuleCost).
-struct ModuleCost
-{
-  std::int64_t materialsTenths = 0;
-  std::int64_t propellantTenths = 0;
-
-  [[nodiscard]] friend constexpr bool operator==(const ModuleCost&, const ModuleCost&) noexcept = default;
-};
-
-[[nodiscard]] std::wstring_view ModuleName(ModuleKind _kind) noexcept;
+/// The site the walls stand on: Defences take no build site (D131), and their sheet and queue entry
+/// name this instead.
+inline constexpr std::uint32_t WALLS = std::numeric_limits<std::uint32_t>::max();
 
 /// "Mine 2".
 [[nodiscard]] std::wstring ModuleLevelName(ModuleKind _kind, std::int32_t _level);
@@ -177,6 +149,7 @@ struct BaseSnapshot
   std::int32_t queueSlots = 0;
   std::int32_t staffNeeded = 0; // by the modules once the queue is done (D98)
   std::int32_t staffHoused = 0;
+  std::int32_t walls = 0; // the level of Defences, which take no site (D131)
   PoolReading pool;
   std::vector<NearPlace> nearPlaces;
   std::vector<RailItem> rail;

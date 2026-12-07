@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D123); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D137); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D123). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D137). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -245,7 +245,7 @@ The times are illustrative, and are to be retuned to D95's curve.
 
 **Set aside:** two or more newcomers; and the owner alone.
 
-The proposed tasks for A are in `MvpPlan.md` 2.1.
+The tasks for A are in `MvpPlan.md` 2.1 (D124).
 
 ### 2.9 The tuning's findings
 
@@ -286,6 +286,71 @@ The owner decided these on 7 December 2026, after the model of 3.1 had been run 
 
 **Set aside:** lowering Mine output now; and raising the price of strength.
 
+### 2.10 Stage A's plan, the trader, builds, and the stores
+
+The owner decided these on 7 December 2026.
+
+**Decided (D124). Stage A's plan is adopted.** The tasks of `MvpPlan.md` 2.1, SA.1 to SA.10, and then gate G0, are the plan for stage A (D115).
+
+**Decided (D125). A trader's offer in stage A works by a trader's ship calling.** Accepting an offer (D120) brings a trader's ship to Cradle, and the goods change hands when it docks, hours later. The ship is visible on the map.
+
+**Why.** It keeps D45: nothing changes hands except by convoy, a trader's goods included.
+
+**Set aside:**
+
+- An instant swap, in stage A only.
+- No traders in stage A.
+
+**Decided (D126). A build is paid when it is ordered, and can be cancelled.** Its goods are taken when it is queued, so the queue never stalls overnight for want of goods. A build that is still waiting can be cancelled for a full refund; a build under way can be cancelled for half its cost, rounded down to whole tenths of each good. Cancelling frees the build's site, its staff and its queue slot.
+
+**Set aside:**
+
+- Paying when it is ordered, with no way to cancel.
+- Paying when a crew starts the build, so that the queue can stall.
+
+**Decided (D127). In stage A, output above a store's limit is lost.** The rail warns when a store is full. D45's policy of spending or shipping what lies above the limit comes with convoys, in stage B.
+
+**Set aside:** pausing production when a store is full.
+
+**Decided (D128). The start's stores sit below Command's limit.** The run starts with 100 materials and 40 propellant, against Command 1's limits of 150 and 60: about two-thirds, so nothing is lost in the first hour and the first screen shows no warning that a store is full.
+
+**Why.** With D127, starting at the limit warned that both stores were full and lost Mine 1's output from the first minute.
+
+**Set aside:**
+
+- Raising Command's limit.
+- Keeping the stores full, as a nudge.
+
+### 2.11 Answering the first raids
+
+The owner decided these on 7 December 2026, after D128's start left the day-3 scout winning in the model.
+
+**Decided (D129). Fix the model first.** The model's in-person answer to a sighting (D122) uses D126's cancels to fund defence: at the first visit after a sighting, before spending anything else, it cancels module builds, waiting ones first for their whole cost and then ones under way for half, to fund the guard ship and then Defences. The game is retuned only if the scout still wins after that.
+
+**Decided (D130). The guard ship costs materials only:** 30 materials and no propellant. The figure is a guess, at or near the owner's 30, that the model supports. Propellant stays the good for moving and for industry.
+
+**Decided (D131). Defences take no build site.** They are the base's walls: levelled like a module, but never on a site, so they never count against Command's sites.
+
+**Why.** Every base can always dig in, and site planning stays about the economy.
+
+**Decided (D132). The charter's timing (D108) is decided after the rerun.** Research costs are retuned only if a rushed charter still lands after day 8.
+
+**Decided (D133). Defences 1 needs no research, and only Command 1.** Every base can build its first level of Defences at any time, from the start; the Dug-in defences research unlocks level 2 and up, which also need whatever Command level the tables set. The Dock keeps its own rule, Command 2.
+
+**Why.** With the guard at 30 materials, no run could pay for one by the scout, and Dug-in defences was not researched in time. A first dug-in point that needs no research and no Command 2 held the scout while it was half a point (3.1).
+
+**Decided (D134). The day-3 scout has one point of strength, not half.** Points stay whole, as GameLogic holds them. The model's fight follows GameLogic's: a guard at its own settlement counts its dug-in points, a settlement with no guard has no defender and is besieged, and one guard ship dug in at Cradle makes the scout refuse battle at 3:2 and go home.
+
+**Decided (D135). A base's Defences defend it with their dug-in points even when no ship stands there.** With no guard, the walls are the defender, dug in and there first; the raider decides first, at 3:2, whether to fight them. With a guard, the guard's points and the dug-in points add up. Dug-in points come only from Defences' levels, none at level 0. This applies to bases only, not to Arden's settlements.
+
+**Decided (D136). A fight at the walls costs the base Defences levels.** Each dug-in point the walls lose in a fight takes the Defences level down, so that the level's dug-in points equal what is left. The lost levels are rebuilt at their normal cost and time. Losses follow `CommonLogic::Fight`: at double strength or better the stronger side wins outright and loses half the loser's strength; otherwise each side loses half the other's points, and at least 1. With a guard and the walls together, the losses fall on the ships first, then on the walls. So a 1-point scout against Defences 1 is destroyed, the walls hold, and Defences drop to 0.
+
+**Why.** Under D135 the walls lost nothing, so a fight at them cost the base nothing and the week-2 raid no longer hurt a rushed player (3.1).
+
+**Decided (D137). One lost Defences level is enough harm for stage A.** Under D136 the week-2 raid costs a rushed player one Defences level, and a balanced player nothing (3.1). That is accepted for A, and nothing is retuned now.
+
+**Why.** Stage A tests whether the player digs in. How hard a raid hurts belongs to B's retune of scale (D123).
+
 ## 3. The outpost's modules
 
 **Decided (D97). There are ten kinds of module.** The conductor's first proposal, on the two goods of D45, is decided, and the owner added Defences, Dock and Habitat to it:
@@ -297,7 +362,7 @@ The owner decided these on 7 December 2026, after the model of 3.1 had been run 
 - **Shipyard:** survey, freighter, settler and guard ships.
 - **Array:** the reach of the sensors, and so how far the player sees live.
 - **Lab:** research (D89).
-- **Defences:** dug-in strength for the base; today's dug-in point.
+- **Defences:** dug-in strength for the base; today's dug-in point. They are the base's walls, levelled like a module but on no build site (D131). Level 1 needs only Command 1 and no research; the Dug-in defences research unlocks level 2 and up (D133).
 - **Dock:** berths for ships, and the hub for convoys and traders. It limits how many ships a base supports.
 - **Habitat:** staffing (D98).
 
@@ -341,7 +406,7 @@ A raid, a sack and a guard therefore mean the same here as in Arden.
 
 | Module | Max | Steps by level | Cost by level | What each level gives |
 |---|---|---|---|---|
-| Command | 5 | 4, 6, 7, 7, 8 | 3/0, 6/1, 9/2, 9/2, 15/2 | Sites on Cradle 6, 7, 8, 9, 10 (Veil has 2 fewer, and Command 4 at most). Staff 6, 7, 8, 9, 10. Queue slots 2, 3, 4, 4, 5. Crews building at once 1, 1, 2, 2, 2. Other modules may stand at most 3 levels above Command. Command 1 allows every kind of module except Defences and Dock, which need Command 2. |
+| Command | 5 | 4, 6, 7, 7, 8 | 3/0, 6/1, 9/2, 9/2, 15/2 | Sites on Cradle 6, 7, 8, 9, 10 (Veil has 2 fewer, and Command 4 at most). Staff 6, 7, 8, 9, 10. Queue slots 2, 3, 4, 4, 5. Crews building at once 1, 1, 2, 2, 2. Other modules may stand at most 3 levels above Command. Command 1 allows every kind of module except the Dock, which needs Command 2; Defences 1 needs only Command 1 (D133). |
 | Mine | 8 | 1–8 | 2/0 at levels 1–5, then 3, 4, 8 | Materials a day 6, 8, 9, 10, 12, 14, 16, 18 |
 | Ice works | 8 | 1–8 | as Mine | Propellant a day 2, 3, 3, 4, 4, 5, 6, 7 |
 | Depot | 6 | 2–7 | 2/0 at levels 1–4, then 4, 6 | Store limit/reserve, materials: 80/40, 120/60, 170/85, 230/115, 300/150, 380/190. Propellant is about half. This adds to Command's own 150/30 and 60/15. |
@@ -349,7 +414,7 @@ A raid, a sack and a guard therefore mean the same here as in Arden.
 | Lab | 3 | 1, 3, 6 | 2/0, 2/0, 4/1 | Lab 1 opens tier 1, Lab 2 tier 2, and Lab 3 tiers 3 and 4. Cradle only (D89). |
 | Shipyard | 3 | 1, 4, 7 | 2/0, 2/0, 6/2 | Shipyard 1 builds the survey ship. Shipyard 2 builds the settler and the guard ship. Shipyard 3 builds the freighter (stage B). |
 | Array | 4 | 1, 3, 5, 7 | 2/0 at levels 1–3, then 4/0 | Hard-burn, low-burn and coasting reach: 40 AU/0.3 AU/100,000 km; 40/1/200,000; 100/3/300,000; 100/10/400,000. Levels 3 and 4 need Deep array. Command's own sensor is 1 AU/0.1 AU/50,000 km, Pale Harbor's class. |
-| Defences | 5 | 3–7 | 2/0 at levels 1–3, then 4, 6 | Dug-in points 1, 2, 3, 4, 5. Needs the Dug-in defences research. |
+| Defences | 5 | 3–7 | 2/0 at levels 1–3, then 4, 6 | Dug-in points 1, 2, 3, 4, 5. Takes no site (D131). Level 1 needs only Command 1 and no research; levels 2 and up need Dug-in defences (D133). |
 | Dock | 5 | 3–7 | 2/0 at levels 1–3, then 3, 4 | Berths beyond Command's 2: 2, 4, 6, 8, 10 |
 
 **Staffing (D98), chosen.** A staffed module needs one staff at levels 1 and 2, two at levels 3 and 4, and so on. Command and Habitat need none.
@@ -382,10 +447,10 @@ The Lab researches one item at a time and queues two. A player rushing the chart
 |---|---|---|---|---|---|---|---|
 | Survey ship | 1 | — | 4/1 | 20 min | 0 | 1 g | 3 h 33 |
 | Settler | 2 | Settler ship | 40/10 | 6 h | 0 | 0.3 g | 6 h 29 |
-| Guard ship | 2 | Guard ship | 20/5 | 12 h | 1 | 1 g | 3 h 33 |
+| Guard ship | 2 | Guard ship | 30/0 | 12 h | 1 | 1 g | 3 h 33 |
 
 - **The settler.** Its 40 materials and two-day founding are Arden's founding.
-- **The guard ship.** It is one point of strength at Arden's price of a point. It builds in 12 hours rather than three days, because a first week cannot wait three days for its only guard. This is a guess, and it departs from Arden.
+- **The guard ship.** It is one point of strength. It costs 30 materials and no propellant (D130), above Arden's 20 for a point, and builds in 12 hours rather than three days, because a first week cannot wait three days for its only guard. Both are guesses, and both depart from Arden.
 
 **The layout (D107), chosen.** The layout was not fixed, so these distances are proposed:
 
@@ -398,11 +463,11 @@ The Lab researches one item at a time and queues two. A player rushing the chart
 
 Flight times are 2√(d/a) (MvpPlan 3.3).
 
-**The start (D94), chosen.** Command 1, Mine 1 and Ice works 1 on Cradle, with six sites. The stores hold 150 materials and 60 propellant, which is Command's store full. Each settlement's industry uses 1 propellant a day.
+**The start (D94), chosen.** Command 1, Mine 1 and Ice works 1 on Cradle, with six sites. The stores hold 100 materials and 40 propellant, about two-thirds of Command's store of 150 and 60 (D128). Each settlement's industry uses 1 propellant a day.
 
 **The scripted raids (D122), chosen.** Each raid launches 0.5 AU out, at 1 g. Command's own 1 AU hard-burn reach sees it at launch, so each gives two days of warning.
 
-- **The raider scout** launches at 10:00 on day 3. Its strength is half a point, weaker than one guard ship. That is below Arden's smallest raid of one point, and is a guess.
+- **The raider scout** launches at 10:00 on day 3, with one point of strength (D134): Arden's smallest raid, and as strong as one guard ship. Points stay whole, as GameLogic holds them. One guard dug in at Cradle counts two, and so do Defences 2 alone (D135): either makes the scout refuse battle at 3:2 and go home. Against Defences 1 alone it fights: it is destroyed, the walls hold, and they lose their point and drop to Defences 0 (D136).
 - **The first raid that can hurt** launches at 10:00 on day 9, with strength 2. One guard alone cannot beat it.
 
 **Opportunities (D120), chosen.** One opportunity arrives about every 6 hours, which is about 4 a day. It comes day and night, starting from the end of the first session, and each arrival time is shifted by up to 90 minutes either way. A pinned generator with seed 120 draws both the times and the kinds, so every run sees the same stream. Each opportunity is decided in two taps, take or decline, and the model counts either as a decision. Costs and gains are materials/propellant.
@@ -415,35 +480,38 @@ Flight times are 2√(d/a) (MvpPlan 3.3).
 | Derelict | 2 in 10 | 16 h | 0/1 | 5/0 |
 | Body worth claiming | 2 in 10 | 24 h | 1/0 | Knowledge: a claimed body, kept for stage B |
 
+- **The trader's ship.** The model swaps a trader's goods the moment the offer is taken. In the game a trader's ship calls at Cradle and the goods change hands when it docks, hours later (D125); the model's instant swap stands in for that.
 - **Every expiry outlasts a busy player's longest gap.** The shortest expiry is 14 hours, and the longest gap between a busy player's visits is 12 hours. So no pattern misses an opportunity (D121).
-- **The gains are kept small.** Over the 14 days the stream's net gain is about 2 to 3 materials a day, with a little propellant spent (measured). That is against Mine output of 6 to 32 a day. The rate and gains were tried at one every 4 and 5 hours, and with dearer costs; those runs are in "what the model shows".
+- **The gains are kept small.** Over the 14 days the stream's net gain is about 1 to 3.3 materials a day (14 to 46 over the fortnight), with a few units of propellant spent or gained (measured). That is against Mine output of 6 to 30 a day. The rate and gains were tried at one every 4 and 5 hours, and with dearer costs; those runs are in "what the model shows".
 - **The greedy player's rule.** It takes an opportunity when it can pay for it above the reserve and the opportunity does it some good. A survey find counts only while research is under way. A trade counts only when the good given is the fuller of the two, against its limit.
 
 **Upkeep (D45): not in stage A, recommended.**
 
 - D45 already keeps upkeep out of the first playable: a fortnight cannot show a drain.
-- The model was run with and without upkeep, at 0.2 propellant a day for each point of strength. The difference was 0.2 propellant a day and not one module level (measured), because stage A has a single point of strength.
+- The model was run with and without upkeep, at 0.2 propellant a day for each point of strength. The difference was 0.2 propellant a day and no module levels in any of the six runs (measured), because stage A has a single point of strength.
 - Upkeep would be a rule to explain that has no visible effect, so it waits for stage B's fleets.
 
 #### What the model shows
 
-The model plays six runs: three visit patterns (keen, normal and busy) and two research orders (rushed and balanced). The runs include D120's opportunities and D122's answer in person. All figures below are measured, except where marked.
+The model plays six runs: three visit patterns (keen, normal and busy) and two research orders (rushed and balanced). The runs include D120's opportunities and D122's answer in person. All figures below are measured, except where marked, from the start of D128 (100 materials and 40 propellant), with D129's answer, D130's guard at 30 materials, Defences on no site (D131) Defences 1 at Command 1 without research (D133), the scout at one point under GameLogic's fight (D134), the walls defending alone (D135), and a fight at the walls costing Defences levels (D136). **The day-3 scout and the week-2 raid are still held in every run. The scout now costs four runs of six their one Defences level, rebuilt 12 to 22 hours later. The week-2 raid costs each rushed run one Defences level and a balanced run nothing: real harm, but small, at 2 materials and a few hours of building, with no siege and no stores lost. The rushed charter still lands on day 8.** These are reported, not tuned (D132).
 
 | Check | Result |
 |---|---|
-| D50's first session, from 19:00 | Holds. The session takes 11 decisions and about 32 taps, and ends with the standing answer set. It leaves something due within hours (Shipyard 2 at 22:05, the survey ship at Veil at 23:00), something due tomorrow (the settler ship researched at 07:16, Command 2 at 13:55) and something due next week (the survey ship at Marrow on day 8). |
+| D50's first session, from 19:00 | Holds. The session takes 11 decisions and about 32 taps, and ends with the standing answer set and Defences 1 ordered. It leaves something due within hours (Shipyard 2 at 22:05, Defences 1 at 22:59, the survey ship at Veil at 23:00), something due tomorrow (the settler ship researched at 07:16, the guard ship at 19:16) and something due next week (the survey ship at Marrow on day 8). |
 | The day-3 scout: warning | Holds. It is seen at 10:04 on day 3 and arrives at 10:31 on day 5, which is 2 days of warning. The first visit after the sighting comes 1 d 14 h (busy) to 1 d 22 h (keen and normal) before it arrives. |
-| The day-3 scout: the answer holds (D122) | Holds in all six runs. The guard and 0 to 2 dug-in points against half a point: the scout is destroyed, and the guard loses nothing. |
-| The week-2 raid | It hurts a player who rushed the charter, and is beaten by one who did not. It has strength 2, launches on day 9 and arrives on day 11, with 2 days of warning. Rushed: a guard and 2 dug-in points, so each side loses 1. Balanced: a guard and 3 dug-in points, so the raider is destroyed. |
-| The charter rushed, by the end of week 1 | Holds: 19:16 on day 6 to 07:01 on day 7. Survey finds bring it about half a day earlier than without the stream. |
-| The charter in normal play, in week 2 | Holds: 23:16 on day 9 to 02:30 on day 11. Veil is founded on the night of day 4. |
-| Normal pattern: zero-decision visits, at most about 1 in 5 (D120) | Holds. Week 1 has 2 to 3 of 25 visits with no decision (1 in 8 to 1 in 13). Week 2 has 2 to 4 of 31 (1 in 8 to 1 in 16). Before the stream, week 2 had 13 to 17 of 31. |
-| Normal pattern: 1 to 3 decisions a visit | Not always. The mean is 2.7 to 2.8 in week 1 and 1.8 in week 2. In week 1, 7 to 8 of 25 visits have more than 3 decisions, with at most 8. |
-| Any visit under about 10 minutes | Holds. The longest normal visit is about 5.6 minutes and 8 decisions. The longest busy visit is about 7.3 minutes and 11 decisions. |
-| The night covered | Mostly. Each run falls short of 8 hours on two to six nights. |
-| Week-2 zero-decision visits | Keen: 20 and 22 of 54. Normal: 4 and 2 of 31. Busy: 0 and 0 of 15. (Rushed, then balanced.) |
-| Opportunities missed | None, in any pattern. A busy player sees an opportunity 5 h 09 after it arrives on average, and at most 11 h 43, against an expiry of at least 14 hours. Every pattern takes 38 to 44 of the 56 and declines the rest; the 1 to 3 still open at the end are not missed. |
-| Keen ahead of busy by day 14 (D121) | Holds on module levels. Keen has 0% to 3% more module levels and the same research. Keen has 0% (rushed) to 22% (balanced) more building finished, measured in minutes of builds. That figure swings on whether one multi-day build, such as Command 5 at four and a half days, lands before day 14. The busy player catches up after day 14. |
+| The day-3 scout: the answer holds (D122) | **Holds in all six runs, on the walls alone (D135), at the cost of Defences 1 in four (D136).** No guard stands when it arrives; Defences 1 stands in all six. In normal and busy balanced, which had Dug-in defences, Defences 2 stood (finished at 14:50 and 22:20 on day 4) and the scout refused battle and went home: nothing lost. In the three rushed runs and keen balanced one dug-in point met it: the scout fought and was destroyed, the walls held, and they lost their point, from Defences 1 to 0. Defences 1 stood again at 22:54 on day 5 (keen, 12 h 23 after the fight) or 08:54 on day 6 (normal and busy, 22 h 23 after), at 2 materials and 54 minutes of building. Defences 1 had first finished at 22:59 on day 1 (keen and normal balanced), at 21:48 on day 2 (busy balanced), or between 07:33 on day 3 and 08:54 on day 4 (rushed). At the first visit after the sighting the guard, at 30 materials, could be paid for in no run (2 to 15 spendable). |
+| The answer's cost | The scout's answer is 1 decision and 2 taps; it canceled nothing in any run, because the guard could not be funded even by canceling every build that may go, and Defences 1 already stood or waited only on staff. The week-2 answer canceled nothing in any run. Over the fortnight, D136 adds 0 to 2 decisions and 0 to 7 taps to a run (rushed 133, 131 and 125 decisions against 132, 129 and 125 under D135; balanced 129, 128 and 120 against 127, 128 and 120; keen, normal, busy): the rebuilt levels. |
+| The week-2 raid | **Held in every run; it separates rushed from balanced by one Defences level (D136), and by nothing more.** It has strength 2, launches on day 9 and arrives on day 11, with 2 days of warning. The scout's lost level was rebuilt before it in every run. Every balanced run turns it away and loses nothing: a guard and 4 dug-in points in keen and normal balanced, the walls alone with 4 in busy balanced. Every rushed run meets it with the walls alone: 3, 2 and 3 dug-in points (keen, normal, busy). The raider fights, loses a point and falls back, and the walls lose one: Defences 3 to 2 (keen, busy) or 2 to 1 (normal). They stood at their old level again at 11:50 on day 11 (busy, 1 h 19 after: the next level was already under way), 12:25 on day 12 (normal, 1 d 2 h) and 15:35 on day 12 (keen, 1 d 5 h). The level lost costs 2 materials and 2 h 20 (Defences 2) or 6 h 05 (Defences 3) to rebuild. There is no siege and nothing is plundered: the stores at arrival hold 34 to 51 materials. Over the fortnight the rushed runs spend 4 to 6 materials more on Defences than under D135 (36, 36 and 32 against 32, 32 and 26). A guard is first ordered between 22:00 on day 10 and 08:00 on day 11; busy rushed orders none by day 15. |
+| The charter rushed, by the end of week 1 | **Not by the end of week 1, but not after day 8 (D132):** 00:00 to 02:00 on day 8 (normal, keen, busy), the same as under D135. Under D128 alone it was 06:30 on day 9 to 14:00 on day 10. |
+| The charter in normal play, in week 2 | Holds: 18:30 on day 10 to 14:00 on day 11. Veil is founded on the night of day 4. |
+| Normal pattern: zero-decision visits, at most about 1 in 5 (D120) | Holds. Week 1 has 1 and 2 of 25 visits with no decision (rushed, then balanced). Week 2 has 3 and 3 of 31. Before the stream, week 2 had 13 to 17 of 31. |
+| Normal pattern: 1 to 3 decisions a visit | Not always. The mean is 2.1 to 2.4 in week 1 and 2.0 to 2.1 in week 2. In week 1, 4 or 5 of 25 visits have more than 3 decisions, with at most 7. |
+| Any visit under about 10 minutes | Holds. The longest normal visit is about 5.0 minutes and 7 decisions. The longest busy visit is about 6.7 minutes and 10 decisions. |
+| The night covered | Less often. Each run falls short of 8 hours on five to ten nights, and on several of them, from day 3 to day 11, the queue is empty at the day's last visit. |
+| Week-2 zero-decision visits | Keen: 16 and 17 of 54. Normal: 3 and 3 of 31. Busy: 0 and 0 of 15. (Rushed, then balanced.) |
+| Opportunities missed | None, in any pattern. A busy player sees an opportunity 5 h 09 after it arrives on average, and at most 11 h 43, against an expiry of at least 14 hours. Every pattern takes 39 to 42 of the 56 and declines the rest; the 1 to 3 still open at the end are not missed. |
+| Keen ahead of busy by day 14 (D121) | Holds, narrowly. Keen has 6% (rushed) and 11% (balanced) more module levels, and the same research. Keen has 29% (rushed) and 53% (balanced) more building finished, measured in minutes of builds. At day 14 the module levels are 54, 52 and 51 rushed (55, 52 and 51 under D135) and 51, 52 and 46 balanced (48, 52 and 46), keen, normal, busy. Keen balanced gains three levels under D136 because the rebuild shifts its later builds and orders, not because a fight pays; it still ends one level short of normal balanced, with its builder idle 17 d 14 h of crew time. |
+| Without upkeep | The scout, the raid, the levels lost and the charter come out the same in all six runs, and so do the module levels at day 14. |
 
 **Taps and minutes are a guess (chosen).**
 
@@ -462,10 +530,13 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 
 #### What does not hold, and the guesses
 
-- **The week-2 raid hurts a rushed player even with two days of warning.** Answered in person, the player builds Defences, but one level at a time and only at visits. Without Dug-in defences researched before the sighting, it reaches 2 dug-in points and not the 3 it needs. That may be what the owner wants from "a raid that can really hurt" (D122). It is reported here, not tuned.
-- **Busy visits are long.** A busy player meets 4 to 5 decisions a visit on average, and up to 11. That is still under 10 minutes, but more than 3 decisions a visit. It is the price of a stream that outlasts the busy player's gaps (D121).
-- **Keen visits are still often empty.** In week 2, 20 to 22 of 54 keen visits have no decision. That is accepted by D121: extra visits are for pleasure.
-- **Materials are three times Arden's.** The rate is about 32 a day by day 14, against Arden Home's 10. It is not retuned now (D123).
+- **The walls carry the defence, and the guard comes late.** At 30 materials the stores never hold a guard's price above the reserve in time, so the scout meets Defences alone in all six runs and the week-2 raid in four. The walls hold every time.
+- **The week-2 raid hurts a rushed player, but only a little (D136).** It costs one Defences level, worth 2 materials and at most about 6 hours of a crew, back within 1 h 19 to 1 d 5 h; there is no siege and no plunder, and a rushed run's module levels at day 14 move by at most one. It is accepted for stage A (D137); how hard a raid hurts is retuned with scale in B (D123).
+- **How the model plays D136 where the rules are silent (a guess):** the die is not thrown, as before; and a Defences build under way when the walls lose a level carries on and raises them one level from where they now stand (normal and busy rushed, at the week-2 raid).
+- **The rushed charter lands on day 8, not in week 1.** It is no later than day 8, so D132 does not retune research costs.
+- **Busy visits are long.** A busy player meets 3.8 to 4.5 decisions a visit on average, and up to 10. That is still under 10 minutes, but more than 3 decisions a visit. It is the price of a stream that outlasts the busy player's gaps (D121).
+- **Keen visits are still often empty.** In week 2, 16 and 17 of 54 keen visits have no decision (rushed, balanced). That is accepted by D121: extra visits are for pleasure.
+- **Materials are nearly three times Arden's.** The rate is 26 to 28 a day by day 14, against Arden Home's 10. It is not retuned now (D123).
 - **The reserve is short of D45's week in week 1.**
   - Command's store holds 25 days of starting output.
   - Its reserve of 30 is only 5 days at 6 a day, and 3 days once Mine 4 stands.
@@ -474,19 +545,19 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 - **The guesses** (every chosen figure is a guess; these are the ones the results lean on):
   - the curve's two ratios;
   - Mine and Ice works output;
-  - the 12-hour guard ship;
+  - the 12-hour, 30-material guard ship (D130);
   - Command's crews and queue slots;
   - the three-above-Command level rule;
   - the research times;
   - the opportunities' rate, mix, expiries, costs and gains;
-  - the scout's half point and the week-2 raid's two points;
+  - the scout's one point (D134) and the week-2 raid's two points;
   - the taps per decision and seconds per visit;
   - the layout's distances;
   - the greedy player itself, which takes every opportunity it can use and does not plan ahead.
 
 ## 4. Open
 
-1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123).
+1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123), and with it how hard a raid hurts: the week-2 raid's weight, which costs a rushed player one Defences level in A (D136, D137).
 2. **Art direction under procedural drawing.**
 3. **The new tutorial,** redesigned for the new interaction (D87).
 4. **B's gate.** What counts as a pass for stage B, which is played for 2 to 3 weeks and tests the week-2 risk (D115).

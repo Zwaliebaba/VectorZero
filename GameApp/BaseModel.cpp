@@ -1,17 +1,19 @@
 #include "pch.h"
 
 #include "BaseModel.h"
+#include "ResearchTree.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 
 namespace GameApp
 {
 
-std::wstring_view ModuleName(ModuleKind _kind) noexcept
+std::wstring_view ModuleLabel(ModuleKind _kind) noexcept
 {
   switch (_kind)
   {
@@ -41,7 +43,7 @@ std::wstring_view ModuleName(ModuleKind _kind) noexcept
 
 std::wstring ModuleLevelName(ModuleKind _kind, std::int32_t _level)
 {
-  return std::format(L"{} {}", ModuleName(_kind), _level);
+  return std::format(L"{} {}", ModuleLabel(_kind), _level);
 }
 
 std::wstring UnitsText(std::int64_t _tenths)
@@ -79,7 +81,7 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
 {
   if (_offer.standsOnSite.has_value())
   {
-    return std::format(L"{} has its {}, on site {}: upgrade it there.", _base.place, ModuleName(_offer.kind), *_offer.standsOnSite + 1);
+    return std::format(L"{} has its {}, on site {}: upgrade it there.", _base.place, ModuleLabel(_offer.kind), *_offer.standsOnSite + 1);
   }
   if (!_offer.refusal.has_value())
   {
@@ -94,12 +96,32 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
   case BuildRefusal::NotAllowedYet:
   case BuildRefusal::TooFarAboveCommand:
     return std::format(L"Needs Command {}.", _offer.commandLevelNeeded);
+  case BuildRefusal::NotResearched:
+  {
+    const std::optional<CommonLogic::ResearchItem> item = CommonLogic::ResearchNeededFor(_offer.kind, _offer.level);
+    if (!item.has_value())
+    {
+      return L"Needs research first.";
+    }
+    const std::string_view name = CommonLogic::ResearchName(*item);
+    return std::format(L"Needs {} researched at the Lab.", std::wstring(name.begin(), name.end()));
+  }
+  case BuildRefusal::NotAtHome:
+    return L"A Lab stands only at the home settlement.";
   case BuildRefusal::AlreadyQueued:
     return L"A level of it is already in the queue.";
   case BuildRefusal::QueueFull:
     return std::format(L"The queue is full: {} of {} slots.", _base.queue.size(), _base.queueSlots);
   case BuildRefusal::NoFreeSite:
     return L"Every site is built on or queued for.";
+  case BuildRefusal::SiteNeeded:
+    return L"Tap a free site to build it on.";
+  case BuildRefusal::SiteOutOfRange:
+    return std::format(L"Command {} does not open this site yet.", _base.commandLevel);
+  case BuildRefusal::SiteOccupied:
+    return L"Something else stands on this site.";
+  case BuildRefusal::NotItsSite:
+    return std::format(L"{} stands on another site: upgrade it there.", ModuleLabel(_offer.kind));
   case BuildRefusal::StaffShort:
     return std::format(L"Needs staff: {} of {} housed. A Habitat houses more.", _offer.staffAfter, _offer.staffHoused);
   case BuildRefusal::GoodsShort:

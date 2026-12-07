@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "BaseFeed.h"
 #include "BaseFixture.h"
 #include "BaseModel.h"
 #include "BaseScreen.h"
@@ -7,6 +8,10 @@
 #include "EventRail.h"
 #include "Input.h"
 #include "Layout.h"
+#include "Order.h"
+#include "OutpostReport.h"
+#include "PlaceView.h"
+#include "SeatFeed.h"
 #include "SimTime.h"
 #include "Ui.h"
 
@@ -86,7 +91,7 @@ void Build(BaseFixture& _fixture, ModuleKind _kind)
   const BaseSnapshot before = _fixture.Snapshot();
   const std::optional<std::uint32_t> held = SiteOf(before, _kind);
   const std::uint32_t site = held.has_value() ? *held : FreeSite(before);
-  Assert::IsTrue(_fixture.Enqueue(site, _kind), std::wstring(GameApp::ModuleName(_kind)).c_str());
+  Assert::IsTrue(_fixture.Enqueue(site, _kind), std::wstring(GameApp::ModuleLabel(_kind)).c_str());
   _fixture.AdvanceTo(_fixture.Snapshot().queue.back().finishes);
 }
 
@@ -231,12 +236,33 @@ public:
     Assert::AreEqual(std::int64_t{10}, command.front().cost.propellantTenths);
     Assert::IsTrue(command.front().duration == SimDuration::Minutes(950));
 
-    // Defences and the Dock need Command 2, and a free site does not take a second Mine.
-    for (const ModuleKind kind : {ModuleKind::Defenses, ModuleKind::Dock, ModuleKind::Mine})
+    // The Dock needs Command 2, and a free site does not take a second Mine.
+    for (const ModuleKind kind : {ModuleKind::Dock, ModuleKind::Mine})
     {
       const auto offer = std::ranges::find(offers, kind, &GameApp::SiteOffer::kind);
-      Assert::IsTrue(offer != offers.end() && !offer->Allowed(), std::wstring(GameApp::ModuleName(kind)).c_str());
+      Assert::IsTrue(offer != offers.end() && !offer->Allowed(), std::wstring(GameApp::ModuleLabel(kind)).c_str());
     }
+    // Defences take no site (D131): never offered on one, and offered on the walls.
+    Assert::IsTrue(std::ranges::find(offers, ModuleKind::Defenses, &GameApp::SiteOffer::kind) == offers.end());
+    const std::vector<GameApp::SiteOffer> walls = fixture.Offers(GameApp::WALLS);
+    Assert::AreEqual(std::size_t{1}, walls.size());
+    Assert::IsTrue(walls.front().kind == ModuleKind::Defenses && walls.front().level == 1);
+    Assert::IsTrue(walls.front().Allowed()); // D133: Defences 1 at Command 1, and never gated by research
+  }
+
+  TEST_METHOD(ResearchGatesALevelAndTheSheetSaysWhich)
+  {
+    // SA.2 (ADR-031): Shipyard 3 needs Freighter, and nothing is researched in week one.
+    BaseFixture fixture(BaseFixture::Moment::WeekOne);
+    const BaseSnapshot base = fixture.Snapshot();
+    const std::vector<GameApp::SiteOffer> shipyard = fixture.Offers(*SiteOf(base, ModuleKind::Shipyard));
+    Assert::AreEqual(std::size_t{1}, shipyard.size());
+    Assert::AreEqual(3, shipyard.front().level);
+    Assert::IsTrue(shipyard.front().refusal == GameApp::BuildRefusal::NotResearched);
+    Assert::IsTrue(GameApp::RefusalText(shipyard.front(), base).find(L"Freighter") != std::wstring::npos);
+    // The Lab stands at home, and Cradle is home: the gate of D89 does not close it here.
+    const std::vector<GameApp::SiteOffer> lab = fixture.Offers(*SiteOf(base, ModuleKind::Lab));
+    Assert::IsTrue(lab.front().refusal != GameApp::BuildRefusal::NotAtHome);
   }
 
   TEST_METHOD(AQueuedBuildIsPaidAndFinishesInItsTime)
@@ -316,6 +342,100 @@ public:
     Assert::IsFalse(ice.front().Allowed());
     Assert::IsTrue(ice.front().refusal == GameApp::BuildRefusal::StaffShort);
     Assert::IsFalse(fixture.Enqueue(*SiteOf(full, ModuleKind::IceWorks), ModuleKind::IceWorks));
+  }
+};
+
+// The base view read from what the seat was told (ADR-034): an outpost's report, its rules, and the
+// seat's orders to it.
+TEST_CLASS(BaseFeedTests)
+{
+public:
+  TEST_METHOD(AReportBecomesWhatTheViewDraws)
+  {
+    BaseFixture fixture(BaseFixture::Moment::WeekOne);
+    const CommonLogic::OutpostReport report = fixture.Report();
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
+    Assert::AreEqual(report.state.Sites(), static_cast<std::int32_t>(snapshot.sites.size()));
+    Assert::IsTrue(snapshot.sites[1].kind == ModuleKind::Mine && snapshot.sites[1].level == 3);
+    Assert::IsFalse(snapshot.sites[6].kind.has_value()); // Habitat 1 is queued on it, not built
+    Assert::IsTrue(snapshot.QueuedOn(6) != nullptr && snapshot.QueuedOn(6)->kind == ModuleKind::Habitat);
+    Assert::AreEqual(report.queue.size(), snapshot.queue.size());
+    Assert::IsTrue(snapshot.queue[1].finishes == report.queue[1].finishes);
+    Assert::AreEqual(report.state.StaffNeeded(), snapshot.staffNeeded);
+    Assert::AreEqual(report.Store(CommonLogic::Resource::Materials)->amountTenths, snapshot.pool.materials.amountTenths);
+    Assert::IsFalse(snapshot.pool.reportedAt.has_value()); // heard at once: live
+  }
+
+  TEST_METHOD(TheStoresAreCarriedToNowByThePoolsRule)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    const CommonLogic::OutpostReport report = fixture.Report();
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    // Mine 1's 6 a day for a day, and never past the limit after.
+    Assert::AreEqual(std::int64_t{1'060}, feed.Snapshot(At(std::int64_t{24} * 60)).pool.materials.amountTenths);
+    Assert::AreEqual(std::int64_t{1'500}, feed.Snapshot(At(std::int64_t{60} * 24 * 60)).pool.materials.amountTenths);
+  }
+
+  TEST_METHOD(AModuleStandingHigherIsNews)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    GameApp::BaseFeed feed;
+    feed.Read(fixture.Report(), fixture.Now());
+    Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
+    fixture.AdvanceTo(At(8));
+    feed.Read(fixture.Report(), fixture.Now());
+    const BaseSnapshot snapshot = feed.Snapshot(fixture.Now());
+    Assert::IsTrue(std::ranges::any_of(snapshot.rail, [](const RailItem& _item) { return _item.title == L"Lab 1 finished"; }));
+  }
+
+  TEST_METHOD(TheViewsOrdersGoToTheOutpostsRegion)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.outpost = 4;
+    report.region = CommonLogic::PlaceId{2};
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
+    Assert::IsTrue(orders.Enqueue(3, ModuleKind::Lab));
+    Assert::IsTrue(orders.Enqueue(1, ModuleKind::Mine));
+    Assert::IsTrue(orders.Cancel(ModuleKind::Lab));
+    Assert::AreEqual(std::size_t{3}, sent.size());
+    Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::Build && sent[0].module == ModuleKind::Lab && sent[0].outpostSite == 3);
+    Assert::IsTrue(sent[0].recipient == CommonLogic::PlaceId{2} && sent[0].outpost == 4);
+    Assert::AreEqual(CommonLogic::NO_SITE, sent[1].outpostSite); // an upgrade stays on its own site
+    Assert::IsTrue(sent[2].kind == CommonLogic::OrderKind::CancelBuild && sent[2].module == ModuleKind::Lab);
+  }
+
+  TEST_METHOD(ARefusedBuildIsNewsWithItsReason)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    const CommonLogic::OutpostReport report = fixture.Report();
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    CommonLogic::OrderRecord record;
+    record.order.id = 11;
+    record.order.kind = CommonLogic::OrderKind::Build;
+    record.order.module = ModuleKind::Lab;
+    record.resultKnown = At(5);
+    record.lapsed = true;
+    record.refusal = GameApp::BuildRefusal::SiteOccupied;
+    const std::vector<CommonLogic::OrderRecord> records = {record};
+    feed.ReadOrders(records);
+    feed.ReadOrders(records); // heard once
+    const BaseSnapshot snapshot = feed.Snapshot(At(6));
+    Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(std::ranges::count_if(
+                                          snapshot.rail, [](const RailItem& _item) { return _item.title == L"Lab was not built"; })));
   }
 };
 

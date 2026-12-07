@@ -75,16 +75,19 @@ void SiteSheet::Open(std::uint32_t _site) noexcept
 SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const SiteOffer> _offers)
 {
   SiteSheetResult result;
-  if (!m_site.has_value() || *m_site >= _base.sites.size())
+  if (!m_site.has_value() || (*m_site != WALLS && *m_site >= _base.sites.size()))
   {
     result.close = true;
     return result;
   }
   const NeuronClient::Theme& theme = _ui.Colors();
   const std::uint32_t site = *m_site;
-  const BaseSite& held = _base.sites[site];
+  const bool walls = site == WALLS;
+  // The walls take no site (D131): their sheet is Defences', built or not.
+  const BaseSite held =
+    walls ? BaseSite{_base.walls > 0 ? std::optional<ModuleKind>{ModuleKind::Defenses} : std::nullopt, _base.walls} : _base.sites[site];
   const BaseQueueEntry* queued = _base.QueuedOn(site);
-  const bool picking = !held.kind.has_value() && queued == nullptr;
+  const bool picking = !walls && !held.kind.has_value() && queued == nullptr;
   m_choice = _offers.empty() ? 0 : std::min(m_choice, _offers.size() - 1);
 
   _ui.Panel(_area, false);
@@ -100,7 +103,8 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   const NeuronClient::Point ringCenter = {page.left + ring * 0.5f, y + ring * 0.5f};
   _ui.Draw().FillCircle(ringCenter, ring * 0.5f, theme.background);
   _ui.Draw().StrokeCircle(ringCenter, ring * 0.5f, 1.5f, theme.accent);
-  const std::optional<ModuleKind> shownModule = held.kind.has_value() ? held.kind
+  const std::optional<ModuleKind> shownModule = walls                   ? std::optional<ModuleKind>{ModuleKind::Defenses}
+                                                : held.kind.has_value() ? held.kind
                                                 : queued != nullptr
                                                   ? std::optional<ModuleKind>{queued->kind}
                                                   : (_offers.empty() ? std::nullopt : std::optional<ModuleKind>{_offers[m_choice].kind});
@@ -114,7 +118,13 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   }
   std::wstring title;
   std::wstring subtitle;
-  if (held.kind.has_value())
+  if (walls)
+  {
+    title = held.kind.has_value() ? ModuleLevelName(ModuleKind::Defenses, held.level) : std::wstring(L"Walls");
+    subtitle = queued != nullptr ? std::wstring(queued->UnderWay() ? L"Round the base · building" : L"Round the base · queued")
+                                 : std::wstring(L"Round the base · on no site");
+  }
+  else if (held.kind.has_value())
   {
     title = ModuleLevelName(*held.kind, held.level);
     subtitle = std::format(L"Site {} · built", site + 1);
@@ -163,7 +173,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
       DrawModuleSign(_ui.Draw(), offer.kind, {cell.Center().x, cell.top + cell.Height() * 0.36f}, sign, ink);
       TextStyle name = chosen ? smallBold : smallRegular;
       name.align = NeuronClient::TextAlign::Center;
-      _ui.LabelLine({cell.left + 2.0f, cell.top + cell.Height() * 0.62f, cell.right - 2.0f, cell.bottom - 2.0f}, ModuleName(offer.kind),
+      _ui.LabelLine({cell.left + 2.0f, cell.top + cell.Height() * 0.62f, cell.right - 2.0f, cell.bottom - 2.0f}, ModuleLabel(offer.kind),
                     name, ink);
       if (_ui.Area(NeuronClient::MakeId("site-sheet-module", i), cell))
       {

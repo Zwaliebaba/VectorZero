@@ -121,7 +121,13 @@ constexpr std::size_t LONE_GROUP_BYTES = 4 + 3 * 8;
 } // namespace
 
 World::World()
-  : m_system(CommonLogic::MakeArden())
+  : World(CommonLogic::SystemKind::Arden)
+{
+}
+
+World::World(CommonLogic::SystemKind _system)
+  : m_systemKind(_system),
+    m_system(CommonLogic::MakeSystem(_system))
 {
 }
 
@@ -773,6 +779,9 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
   order.hold = _request.hold;
   order.pool = _request.pool;
   order.toward = _request.toward;
+  order.outpost = _request.outpost;
+  order.module = _request.module;
+  order.outpostSite = _request.outpostSite;
   const PlaceId seatPlace = m_seats[_seat.index];
   m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));
   Send(order, PlacePositionAt(seatPlace, _now.InSeconds()), seatPlace, _request.recipient, _now, _delayScaleHundredths, _queue);
@@ -838,14 +847,14 @@ std::optional<CommonLogic::Order> World::CarryOut(PlaceId _place, std::uint64_t 
 }
 
 void World::ReportResult(PlaceId _place, const CommonLogic::Order& _order, bool _lapsed, SimTime _now, std::int32_t _delayScaleHundredths,
-                         EventQueue& _queue)
+                         EventQueue& _queue, std::optional<CommonLogic::BuildRefusal> _refusal)
 {
   if (_order.seat.index >= m_seats.size())
   {
     return;
   }
-  Send(CommonLogic::OrderResult{_order.id, _lapsed}, PlacePositionAt(_place, _now.InSeconds()), _place, m_seats[_order.seat.index], _now,
-       _delayScaleHundredths, _queue);
+  Send(CommonLogic::OrderResult{_order.id, _lapsed, _refusal}, PlacePositionAt(_place, _now.InSeconds()), _place,
+       m_seats[_order.seat.index], _now, _delayScaleHundredths, _queue);
 }
 
 bool World::IsCarryingOut(PlaceId _place, std::uint64_t _orderId) const noexcept
@@ -1601,6 +1610,11 @@ void World::SetYard(SettlementId _settlement, bool _yard)
   m_settlements.at(_settlement.index).yard = _yard;
 }
 
+void World::SetShares(SettlementId _settlement, std::vector<Share> _shares)
+{
+  m_settlements.at(_settlement.index).shares = std::move(_shares);
+}
+
 ForceId World::BuildStrength(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, SimTime _now)
 {
   const std::vector<ForceId> there = ForcesAt(_body, _empire, _now);
@@ -1819,12 +1833,24 @@ CommonLogic::ResponseBudget World::ResponseBudgetOf(SettlementId _settlement, Co
 
 void World::Serialize(NeuronCore::SaveArchive& _archive)
 {
-  // The groups added to the build's Arden, each a lone body at its centre: the raiders' base
+  // The system the world is in, which the loader builds afresh (SA.4, ADR-033; universe format 12).
+  _archive.Value(m_systemKind);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood() || static_cast<std::uint8_t>(m_systemKind) >= CommonLogic::SYSTEM_KIND_COUNT)
+    {
+      _archive.Fail();
+      return;
+    }
+    m_system = CommonLogic::MakeSystem(m_systemKind);
+  }
+
+  // The groups added to the build's system, each a lone body at its centre: the raiders' base
   // (section 14, AddLoneBody). They are saved before anything that names a body (ADR-006, universe format 7).
-  const std::size_t ardenGroups = CommonLogic::MakeArden().GroupCount();
-  std::uint64_t lone = m_system.GroupCount() - ardenGroups;
+  const std::size_t builtGroups = CommonLogic::MakeSystem(m_systemKind).GroupCount();
+  std::uint64_t lone = m_system.GroupCount() - builtGroups;
   _archive.Count(lone, LONE_GROUP_BYTES);
-  if (!_archive.IsGood() || (_archive.IsReading() && m_system.GroupCount() != ardenGroups))
+  if (!_archive.IsGood() || (_archive.IsReading() && m_system.GroupCount() != builtGroups))
   {
     _archive.Fail();
     return;
@@ -1848,7 +1874,7 @@ void World::Serialize(NeuronCore::SaveArchive& _archive)
       static_cast<void>(AddLoneBody(std::move(name), orbit));
       continue;
     }
-    const CommonLogic::GroupId group{static_cast<std::uint16_t>(ardenGroups + index)};
+    const CommonLogic::GroupId group{static_cast<std::uint16_t>(builtGroups + index)};
     CommonLogic::BoundGroup saved = m_system.GroupAt(group);
     _archive.Value(saved.name);
     _archive.Value(saved.orbit.radiusMeters);

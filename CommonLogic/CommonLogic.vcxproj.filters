@@ -25,6 +25,12 @@
     <Filter Include="Operations">
       <UniqueIdentifier>{9D57F6EF-07CA-54B4-8478-6F50DF33FC58}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Outpost">
+      <UniqueIdentifier>{6B1F0C52-3D7E-5A49-9C0E-2F8A4D1B7E63}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Research">
+      <UniqueIdentifier>{4C2E8B71-5A93-4F06-B8D1-7E3A9C5F2D14}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Run">
       <UniqueIdentifier>{1F213589-9C97-5F63-969E-55A2340C0311}</UniqueIdentifier>
     </Filter>
@@ -45,6 +51,12 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="OutpostReport.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
+    <ClInclude Include="OutpostState.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
     <ClInclude Include="AnswerComparison.h">
       <Filter>Desk</Filter>
     </ClInclude>
@@ -87,8 +99,14 @@
     <ClInclude Include="Message.h">
       <Filter>Knowledge</Filter>
     </ClInclude>
+    <ClInclude Include="Module.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
     <ClInclude Include="OperationPlan.h">
       <Filter>Operations</Filter>
+    </ClInclude>
+    <ClInclude Include="OpportunityOffer.h">
+      <Filter>Outpost</Filter>
     </ClInclude>
     <ClInclude Include="Orbit.h">
       <Filter>Space</Filter>
@@ -104,6 +122,9 @@
     </ClInclude>
     <ClInclude Include="Report.h">
       <Filter>Knowledge</Filter>
+    </ClInclude>
+    <ClInclude Include="ResearchTree.h">
+      <Filter>Research</Filter>
     </ClInclude>
     <ClInclude Include="ResponseBudget.h">
       <Filter>Conflict</Filter>
@@ -144,8 +165,17 @@
     <ClInclude Include="pch.h">
       <Filter>Build</Filter>
     </ClInclude>
+    <ClInclude Include="Valen.h">
+      <Filter>Space</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="OutpostReport.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
+    <ClCompile Include="OutpostState.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="AnswerComparison.cpp">
       <Filter>Desk</Filter>
     </ClCompile>
@@ -179,6 +209,9 @@
     <ClCompile Include="Message.cpp">
       <Filter>Knowledge</Filter>
     </ClCompile>
+    <ClCompile Include="Module.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="OperationPlan.cpp">
       <Filter>Operations</Filter>
     </ClCompile>
@@ -196,6 +229,9 @@
     </ClCompile>
     <ClCompile Include="Report.cpp">
       <Filter>Knowledge</Filter>
+    </ClCompile>
+    <ClCompile Include="ResearchTree.cpp">
+      <Filter>Research</Filter>
     </ClCompile>
     <ClCompile Include="ResponseBudget.cpp">
       <Filter>Conflict</Filter>
@@ -220,6 +256,9 @@
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>
+    </ClCompile>
+    <ClCompile Include="Valen.cpp">
+      <Filter>Space</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

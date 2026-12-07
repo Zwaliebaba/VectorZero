@@ -31,6 +31,7 @@ struct BaseLayout
   std::optional<NeuronClient::Rect> sheet;
   std::vector<NeuronClient::Rect> siteMarks;  // by site
   std::vector<NeuronClient::Rect> siteLabels; // by site
+  NeuronClient::Rect walls;                   // the walls' badge on the rim (D131)
 };
 
 /// The base view, or planet screen (SA.5, D85, D102, D103): the body drawn large and lit with its build

@@ -261,7 +261,7 @@ public:
     view.Receive(heard, NOW + SimDuration::Hours(10));
     inFlight = CommonLogic::OrdersInFlight(view);
     Assert::IsTrue(inFlight[0].marks[1].at == NOW + SimDuration::Hours(10) && !inFlight[0].marks[1].estimated);
-    heard.payload = CommonLogic::OrderResult{4, false};
+    heard.payload = CommonLogic::OrderResult{4, false, std::nullopt};
     view.Receive(heard, NOW + SimDuration::Hours(10));
     Assert::IsTrue(CommonLogic::OrdersInFlight(view).empty());
   }

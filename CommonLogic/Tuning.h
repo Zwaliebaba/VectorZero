@@ -295,4 +295,198 @@ inline constexpr double MAP_TILT_ELEVATION_DEGREES = 35.0;
 /// Tilted, what lies beyond the middle of the view is drawn dimmer with its depth, down to this
 /// share of a hundred less at the far edge of the view (D59).
 inline constexpr std::int64_t MAP_FAR_SIDE_DIM_PERCENT = 30;
+
+// ── The outpost (Overhaul.md 3.1, D94 to D98; SA.1) ────────────────────────────────────────────
+//
+// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0): chosen by hand to fit
+// the constraint named beside it, and copied from Tools/OverhaulTuning/Tables.py, which plays them.
+// Goods are in whole units here, as the tables give them; a pool holds tenths (Pool.h).
+
+/// One level of a kind of module: the step of D95's curve it is built on, and what it costs in
+/// materials and propellant. Provisional (Overhaul.md 3.1, tuned on G0).
+struct ModuleLevelTuning
+{
+  std::int32_t step;
+  std::int64_t costMaterials;
+  std::int64_t costPropellant;
+};
+
+/// D95's curve: how long a build on each step takes, step 1 first. Each step is about 2.6 times the
+/// one before it, from 8 minutes to four and a half days. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::array<std::int64_t, 8> BUILD_STEP_MINUTES = {8, 21, 54, 140, 365, 950, 2'460, 6'420};
+
+/// Each kind's levels, level 1 first; a kind's highest level is the size of its table (D97).
+/// Provisional (Overhaul.md 3.1, tuned on G0). Only Command, the Lab and the Shipyard cost propellant.
+inline constexpr std::array<ModuleLevelTuning, 5> COMMAND_LEVELS = {{{4, 3, 0}, {6, 6, 1}, {7, 9, 2}, {7, 9, 2}, {8, 15, 2}}};
+inline constexpr std::array<ModuleLevelTuning, 8> MINE_LEVELS = {
+  {{1, 2, 0}, {2, 2, 0}, {3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 3, 0}, {7, 4, 0}, {8, 8, 0}}};
+inline constexpr std::array<ModuleLevelTuning, 8> ICE_WORKS_LEVELS = MINE_LEVELS;
+inline constexpr std::array<ModuleLevelTuning, 6> DEPOT_LEVELS = {{{2, 2, 0}, {3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 4, 0}, {7, 6, 0}}};
+inline constexpr std::array<ModuleLevelTuning, 6> HABITAT_LEVELS = {{{2, 2, 0}, {3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 3, 0}, {7, 4, 0}}};
+inline constexpr std::array<ModuleLevelTuning, 3> LAB_LEVELS = {{{1, 2, 0}, {3, 2, 0}, {6, 4, 1}}};
+inline constexpr std::array<ModuleLevelTuning, 3> SHIPYARD_LEVELS = {{{1, 2, 0}, {4, 2, 0}, {7, 6, 2}}};
+inline constexpr std::array<ModuleLevelTuning, 4> ARRAY_LEVELS = {{{1, 2, 0}, {3, 2, 0}, {5, 2, 0}, {7, 4, 0}}};
+inline constexpr std::array<ModuleLevelTuning, 5> DEFENSES_LEVELS = {{{3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 4, 0}, {7, 6, 0}}};
+inline constexpr std::array<ModuleLevelTuning, 5> DOCK_LEVELS = {{{3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 3, 0}, {7, 4, 0}}};
+
+/// Command (D85): at each of its levels, level 1 first, the build sites of a body the size of
+/// Cradle, the staff it houses, the builds its queue holds, and how many of them its crews build at
+/// once. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::array<std::int32_t, 5> COMMAND_SITES = {6, 7, 8, 9, 10};
+inline constexpr std::array<std::int32_t, 5> COMMAND_STAFF = {6, 7, 8, 9, 10};
+inline constexpr std::array<std::int32_t, 5> COMMAND_QUEUE_SLOTS = {2, 3, 4, 4, 5};
+inline constexpr std::array<std::int32_t, 5> COMMAND_CREWS = {1, 1, 2, 2, 2};
+
+/// A smaller body, such as Veil, has this many fewer sites at every Command level, and its Command
+/// stops at this level. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t SMALL_BODY_FEWER_SITES = 2;
+inline constexpr std::int32_t SMALL_BODY_COMMAND_HIGHEST_LEVEL = 4;
+
+/// Every other module of a base stands at most this many levels above its Command. Provisional
+/// (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t MODULE_LEVELS_ABOVE_COMMAND = 3;
+
+/// Command 1 allows every kind of module but the Dock, which needs this Command level; Defences 1
+/// needs only Command 1 (D133). Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t DOCK_COMMAND_LEVEL = 2;
+
+/// Staffing (D98): a staffed module needs one staff for every this many of its levels, rounded up,
+/// so one at levels 1 and 2 and two at levels 3 and 4. Command and Habitat need none. Each level of
+/// Habitat houses this many staff beyond Command's own, level 1 first. Provisional (Overhaul.md 3.1,
+/// tuned on G0).
+inline constexpr std::int32_t MODULE_LEVELS_PER_STAFF = 2;
+inline constexpr std::array<std::int32_t, 6> HABITAT_STAFF = {4, 8, 13, 19, 26, 34};
+
+/// What a Mine and an Ice works add to their region's pool each day, in whole units, level 1 first.
+/// Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::array<std::int64_t, 8> MINE_MATERIALS_PER_DAY = {6, 8, 9, 10, 12, 14, 16, 18};
+inline constexpr std::array<std::int64_t, 8> ICE_WORKS_PROPELLANT_PER_DAY = {2, 3, 3, 4, 4, 5, 6, 7};
+
+/// What each settlement with a base uses of its region's propellant each day, for its industry, in
+/// whole units. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int64_t OUTPOST_PROPELLANT_USE_PER_DAY = 1;
+
+/// A store's limit and reserve, in whole units (D45). A region with a base has Command's store once,
+/// and each Depot of the region adds its level's to it. Provisional (Overhaul.md 3.1, tuned on G0).
+struct StoreTuning
+{
+  std::int64_t limit;
+  std::int64_t reserve;
+};
+inline constexpr StoreTuning COMMAND_MATERIALS_STORE = {150, 30};
+inline constexpr StoreTuning COMMAND_PROPELLANT_STORE = {60, 15};
+inline constexpr std::array<StoreTuning, 6> DEPOT_MATERIALS_STORE = {{{80, 40}, {120, 60}, {170, 85}, {230, 115}, {300, 150}, {380, 190}}};
+inline constexpr std::array<StoreTuning, 6> DEPOT_PROPELLANT_STORE = {{{40, 20}, {60, 30}, {85, 40}, {115, 55}, {150, 75}, {190, 95}}};
+
+/// The start (D94): the base on Cradle stands at these levels, and the stores hold about two-thirds
+/// of Command's store, so nothing is lost to a full store in the first hour (D128). Provisional
+/// (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t START_COMMAND_LEVEL = 1;
+inline constexpr std::int32_t START_MINE_LEVEL = 1;
+inline constexpr std::int32_t START_ICE_WORKS_LEVEL = 1;
+inline constexpr std::int64_t START_MATERIALS = 100;
+inline constexpr std::int64_t START_PROPELLANT = 40;
+
+// ── Research (Overhaul.md 3.1, D88, D89, D106, D108, D109; SA.2) ─────────────────────────────────
+//
+// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0): chosen by hand, and
+// copied from Tools/OverhaulTuning/Tables.py, which plays them. Goods are in whole units.
+
+/// One tier of a branch of the research tree: the Lab level that opens it, what an item of it costs
+/// in materials and propellant, and how long the Lab takes over it. Provisional (Overhaul.md 3.1,
+/// tuned on G0).
+struct ResearchTierTuning
+{
+  std::int32_t labLevel;
+  std::int64_t costMaterials;
+  std::int64_t costPropellant;
+  std::int64_t hours;
+};
+
+/// The four tiers, tier 1 first: Lab 1 opens tier 1, Lab 2 tier 2, and Lab 3 tiers 3 and 4 (D108).
+/// Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::array<ResearchTierTuning, 4> RESEARCH_TIERS = {{{1, 3, 2, 12}, {2, 6, 3, 24}, {3, 10, 5, 60}, {3, 10, 5, 60}}};
+
+/// The governor's charter, third in Reach, has a cost and a time of its own, so that a player who
+/// rushes it has it on day 7 (D96). Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr ResearchTierTuning CHARTER_RESEARCH = {3, 16, 8, 72};
+
+/// The Lab researches one item at a time, and its queue holds this many: the one under way and those
+/// that wait. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t RESEARCH_QUEUE_SLOTS = 2;
+
+/// The day, counted from 1, by whose end a player who rushes the governor's charter has it: the end
+/// of week 1 (D96). A target the tables are checked against, not a figure the game plays. Under
+/// review: D132 decides the charter's timing once the model is rerun with D128's start, D130 and D131.
+inline constexpr std::int32_t CHARTER_RUSHED_BY_DAY = 7;
+
+/// The levels from which research is needed: Defences from level 2 on Dug-in defences, as Defences 1
+/// needs none (D133); the Array from level 3 on Deep array; and the Shipyard from level 3 on Freighter.
+/// Provisional (Overhaul.md 3.1, tuned on G0), but for D133's Defences 1.
+inline constexpr std::int32_t DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES = 2;
+inline constexpr std::int32_t ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3;
+inline constexpr std::int32_t SHIPYARD_LEVEL_NEEDING_FREIGHTER = 3;
+
+// ── The first week's scenario (Overhaul.md 3.1, D94, D107, D120, D122; SA.4, ADR-033) ──────────
+//
+// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0), chosen by hand and
+// copied from Tools/OverhaulTuning/Tables.py, which plays them. Where 3.1 fixes none, the choice is
+// ADR-033's and is a guess.
+
+/// The layout of Valen (D107), as 3.1 proposes it: Cradle to Veil, Hollin to Marrow, the raiders'
+/// base to Hollin, and Tessaly from Hollin at the start of the run. Hollin's own distance from Valen
+/// is not in 3.1; this is Tables.py's, 1.2 light-hours, as the system-map mockup draws it.
+inline constexpr double CRADLE_VEIL_KILOMETERS = 400'000.0;
+inline constexpr double MARROW_FROM_HOLLIN_AU = 0.6;
+inline constexpr double RAIDER_BASE_FROM_HOLLIN_AU = 0.5;
+inline constexpr double TESSALY_FROM_HOLLIN_AU = 34.8;
+inline constexpr double HOLLIN_ORBIT_RADIUS_AU = 8.6;
+
+/// The run starts at this hour of its first day, the start of D50's first session as Model.py
+/// plays it. The scenario's days are counted from that day: day 3 at 10:00 is 39 hours in.
+inline constexpr std::int64_t FIRST_WEEK_START_HOUR = 19;
+
+/// The scripted raids (D122): each leaves the raiders' base at its day and hour, at 1 g. The scout
+/// is 3.1's half a point held as one, the least a force holds (ADR-033); the week-2 raid is 3.1's two.
+inline constexpr std::int64_t SCOUT_LAUNCH_DAY = 3;
+inline constexpr std::int64_t SCOUT_LAUNCH_HOUR = 10;
+inline constexpr std::int32_t SCOUT_STRENGTH_POINTS = 1;
+inline constexpr std::int64_t WEEK_TWO_RAID_LAUNCH_DAY = 9;
+inline constexpr std::int64_t WEEK_TWO_RAID_LAUNCH_HOUR = 10;
+inline constexpr std::int32_t WEEK_TWO_RAID_STRENGTH_POINTS = 2;
+
+/// The guard of the raiders' base: the fewest section 14 allows. Nothing in stage A strikes it.
+inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_GUARD_POINTS = 2;
+
+/// The opportunity stream (D120): one about every OPPORTUNITY_EVERY_MINUTES from the end of the
+/// first session, each shifted by up to OPPORTUNITY_JITTER_MINUTES either way, its time and its kind
+/// drawn by a PCG32 of its own, pinned to OPPORTUNITY_SEED, so that every run sees the same stream.
+inline constexpr std::int64_t OPPORTUNITY_EVERY_MINUTES = 360;
+inline constexpr std::int64_t OPPORTUNITY_JITTER_MINUTES = 90;
+inline constexpr std::int64_t OPPORTUNITY_FIRST_SESSION_MINUTES = 45;
+inline constexpr std::uint64_t OPPORTUNITY_SEED = 120;
+
+/// One kind of opportunity (D120, 3.1): its share of the stream in tenths, how long after it is
+/// offered it expires, what taking it costs and gives, in whole units, and the hours of research it
+/// saves.
+struct OpportunityTuning
+{
+  std::int32_t shareTenths;
+  std::int64_t expiryHours;
+  std::int64_t costMaterials;
+  std::int64_t costPropellant;
+  std::int64_t gainMaterials;
+  std::int64_t gainPropellant;
+  std::int64_t researchHours;
+};
+
+/// In the order of OpportunityKind: a survey find, a trader's offer of propellant, one of
+/// materials, a derelict, and a body worth claiming. The shares add up to ten.
+inline constexpr std::array<OpportunityTuning, 5> OPPORTUNITY_KINDS = {{
+  {3, 24, 0, 0, 0, 0, 2},
+  {2, 14, 6, 0, 0, 4, 0},
+  {1, 14, 0, 4, 6, 0, 0},
+  {2, 16, 0, 1, 5, 0, 0},
+  {2, 24, 1, 0, 0, 0, 0},
+}};
 } // namespace CommonLogic

@@ -3,15 +3,22 @@
 #include "Convoy.h"
 #include "EventQueue.h"
 #include "Governor.h"
+#include "Module.h"
 #include "Operation.h"
+#include "OpportunityOffer.h"
+#include "OpportunityStream.h"
+#include "Outpost.h"
 #include "Pool.h"
 #include "Random.h"
+#include "Research.h"
+#include "ResearchTree.h"
 #include "SaveArchive.h"
 #include "SimTime.h"
 #include "Tuning.h"
 #include "World.h"
 
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <span>
 #include <string>
@@ -33,6 +40,11 @@ class Universe
 public:
   /// A new run at sim time 0. The seed and the stream start the run's one generator.
   Universe(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+
+  /// A new run at sim time 0 in the star system _system names (ADR-033). The constructor above is
+  /// this one in Arden.
+  Universe(CommonLogic::SystemKind _system, std::uint64_t _seed, std::uint64_t _stream,
+           std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
 
   [[nodiscard]] CommonLogic::SimTime Now() const noexcept
   {
@@ -73,6 +85,17 @@ public:
   [[nodiscard]] std::int64_t PoolRatePerDayTenths(std::uint32_t _pool) const;
   [[nodiscard]] CommonLogic::Resource PoolResource(std::uint32_t _pool) const;
   [[nodiscard]] std::int64_t PoolReserveTenths(std::uint32_t _pool) const;
+
+  /// The most _pool holds: what is made beyond it is lost. NO_LIMIT_TENTHS for a store whose region
+  /// has no outpost, as Arden's have none (SA.1, ADR-029).
+  [[nodiscard]] std::int64_t PoolLimitTenths(std::uint32_t _pool) const;
+
+  /// The first store of _resource that _region keeps, if it keeps one.
+  [[nodiscard]] std::optional<std::uint32_t> StoreOf(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const;
+
+  /// Whether _region's store of _resource is full now: what is made beyond its limit is lost (D127),
+  /// and the rail warns of it (SA.6). False for a region that keeps no such store.
+  [[nodiscard]] bool StoreIsFull(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const;
 
   /// Whether _pool holds _priceTenths above its reserve. A founding and a build are paid only from
   /// that (the owner's answer of 5 December 2026). The trader's price is an emergency payment, which
@@ -231,6 +254,114 @@ public:
     return m_world.ResponseBudgetOf(_settlement, _seat, m_now, m_delayScaleHundredths);
   }
 
+  // ── Outposts (D85, D94 to D98; SA.1, ADR-029) ───────────────────────────────────────────────────────
+
+  /// An outpost at _desc.settlement, its modules standing at _desc.levels and its queue empty. The
+  /// region of its settlement keeps a store of materials and one of propellant (StoreOf): from now,
+  /// what the outpost makes and uses flows into them as its settlement's shares, and they take
+  /// Command's limit and reserve once and each Depot's of the region on top. Its index, or nothing
+  /// when the settlement does not exist or has an outpost, its region keeps no such stores, or the
+  /// levels break an outpost's rules (Outpost::IsConsistent).
+  std::optional<std::uint32_t> AddOutpost(const Outpost::Desc& _desc);
+
+  [[nodiscard]] std::span<const Outpost> Outposts() const noexcept
+  {
+    return m_outposts;
+  }
+
+  /// Why the next level of _kind may not be queued at _outpost now, on _site, its cost included;
+  /// nothing when it may. A new module needs the free site the player tapped, and an upgrade stays on
+  /// its own (D85). A build is paid only from what the stores hold above their reserves (D45).
+  [[nodiscard]] std::optional<CommonLogic::BuildRefusal> BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
+                                                                        std::optional<std::int32_t> _site = std::nullopt) const;
+
+  /// Queues the next level of _kind at _outpost now, a new module on _site, and takes its cost from the stores of its region
+  /// at once (D21, D45). A crew starts it as soon as one is free, and it is built in its time, by an
+  /// event, whether the game is open or not. The level queued; or, with nothing paid or queued, why
+  /// not. An order given at the outpost itself: the seat's path to it comes with its screens (SA.5).
+  std::expected<std::int32_t, CommonLogic::BuildRefusal> OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
+                                                                    std::optional<std::int32_t> _site = std::nullopt, bool _urgent = false);
+
+  /// Cancels the build of _kind queued at _outpost now (D126). A build that waits gives back its
+  /// whole cost and one under way half of it (CancelRefund), into the stores of its region up to
+  /// their limits; what does not fit is lost (D127). Its site, staff and slot are freed, a build
+  /// under way no longer completes, and its crew starts the next build that waits. What was given
+  /// back, or why nothing was canceled.
+  std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
+
+  // ── The opportunity stream (D120; SA.4, ADR-033) ───────────────────────────────────────────────
+
+  /// Starts the stream of opportunities: they arise at _origin and are offered to _seat when their
+  /// light arrives; what the seat takes, _region carries out and pays for from its stores. The first
+  /// arises about OPPORTUNITY_EVERY_MINUTES after _firstSessionEnds. False, with nothing started, when
+  /// a stream runs already, _seat, _region or _origin does not exist, _region is not a region, or
+  /// _firstSessionEnds is past.
+  bool StartOpportunities(CommonLogic::SeatId _seat, CommonLogic::PlaceId _region, CommonLogic::BodyId _origin,
+                          CommonLogic::SimTime _firstSessionEnds);
+
+  /// Every opportunity that has arisen, in order, whatever became of it. Empty when no stream runs.
+  [[nodiscard]] std::span<const CommonLogic::OpportunityOffer> Opportunities() const noexcept
+  {
+    return m_stream.Opportunities();
+  }
+  [[nodiscard]] const OpportunityStream& Stream() const noexcept
+  {
+    return m_stream;
+  }
+
+  /// _seat takes or declines opportunity _index now. A taking travels to the stream's region at the
+  /// speed of light and is carried out there. Nothing when the answer is accepted; otherwise why not.
+  std::optional<CommonLogic::OpportunityRefusal> AnswerOpportunity(CommonLogic::SeatId _seat, std::uint32_t _index, bool _take)
+  {
+    return m_stream.Answer(*this, _seat, _index, _take);
+  }
+
+  /// What _outpost tells its empire's seats of itself now (ADR-034): its state as the rules read it,
+  /// its queue with when each build finishes if nothing more is added and what canceling it would
+  /// give back, and its region's stores. It is sent whenever the outpost or one of those stores
+  /// changes; the seat's base view is drawn from the last one that reached it.
+  [[nodiscard]] CommonLogic::OutpostReport OutpostReportOf(std::uint32_t _outpost) const;
+
+  // ── Research (D88, D89, D106, D108, D109; SA.2, ADR-031) ────────────────────────────────────────
+
+  /// _empire's home outpost: the first outpost at one of its settlements of the Home kind. Its Lab
+  /// is the empire's Lab, and its region's stores pay for research (D89).
+  [[nodiscard]] std::optional<std::uint32_t> HomeOutpostOf(CommonLogic::EmpireId _empire) const;
+
+  /// The level of _empire's Lab: 0 while none stands, when there is no research (D106).
+  [[nodiscard]] std::int32_t LabLevelOf(CommonLogic::EmpireId _empire) const;
+
+  /// _empire's research, or nothing before its first item is ordered.
+  [[nodiscard]] const Research* ResearchOf(CommonLogic::EmpireId _empire) const noexcept;
+
+  /// Whether _item is researched for _empire, which is whether what it names is unlocked: a ship
+  /// type, a drive, an ability, a standing order or the charter (D88). What each unlocks is given its
+  /// effect by whoever builds that thing, which asks here.
+  [[nodiscard]] bool IsUnlocked(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item) const noexcept;
+
+  /// Whether research lets _empire build _level of _kind (ResearchNeededFor).
+  [[nodiscard]] bool IsModuleLevelUnlocked(CommonLogic::EmpireId _empire, CommonLogic::ModuleKind _kind,
+                                           std::int32_t _level) const noexcept;
+
+  /// Whether _empire has researched the whole tree: its research has ended (D109).
+  [[nodiscard]] bool IsResearchDone(CommonLogic::EmpireId _empire) const noexcept;
+
+  /// Why _empire's Lab may not queue _item now, its cost included; nothing when it may.
+  [[nodiscard]] std::optional<CommonLogic::ResearchRefusal> ResearchRefusalFor(CommonLogic::EmpireId _empire,
+                                                                               CommonLogic::ResearchItem _item) const;
+
+  /// Queues _item in _empire's Lab now, and takes its cost from its home region's stores at once
+  /// (D45). The Lab starts it as soon as the item before it is done, and it is researched in its
+  /// time, by an event, whether the game is open or not. Or, with nothing paid or queued, why not.
+  /// Ordered at home, where the Lab is (D89).
+  std::expected<void, CommonLogic::ResearchRefusal> OrderResearch(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item);
+
+  /// Takes _item out of _empire's Lab queue now. An item that waits gives back its whole cost, and
+  /// the one under way half of it (ResearchRefund), into the home region's stores up to their
+  /// limits; the Lab starts what waits next. What was given back, or why not.
+  std::expected<CommonLogic::ModuleCost, CommonLogic::ResearchCancelRefusal> CancelResearch(CommonLogic::EmpireId _empire,
+                                                                                            CommonLogic::ResearchItem _item);
+
   /// A sensor that sweeps from now on, every SENSOR_SWEEP_SECONDS.
   std::optional<CommonLogic::SensorId> AddSensor(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, CommonLogic::PlaceId _region,
                                                  const CommonLogic::SensorReach& _reach)
@@ -300,6 +431,7 @@ public:
 private:
   friend class Governor;
   friend class Operation;
+  friend class OpportunityStream;
 
   struct BuyOffTally
   {
@@ -350,6 +482,48 @@ private:
   void FireConvoyDeparts(std::uint32_t _convoy, CommonLogic::SimTime _departure);
   void FireConvoyArrives(std::uint32_t _convoy, CommonLogic::SimTime _arrival);
   void FireRouteDue(std::uint32_t _route);
+
+  /// The build of _kind at _outpost is done: its module stands a level higher, what that level gives
+  /// takes effect, and a crew it frees starts the next build that waits.
+  void FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
+  /// Sends the empire's seats the report of every outpost of _region (ADR-034).
+  void ReportOutposts(CommonLogic::PlaceId _region);
+  /// Sends _empire's seats the report of every outpost of every region it holds one in: what its
+  /// empire has researched is part of each (ADR-031).
+  void ReportOutposts(CommonLogic::EmpireId _empire);
+
+  /// _outpost as the rules of its builds read it (CommonLogic::RefusalFor): its own state, with
+  /// whether it stands at home and what its empire has researched (SA.2, ADR-031, ADR-034).
+  [[nodiscard]] CommonLogic::OutpostState StateOf(const Outpost& _outpost) const;
+
+  /// _empire's Lab finishes _item: it is researched, and the Lab starts the next that waits.
+  void FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item);
+
+  /// _empire's research, or nothing before its first item is ordered.
+  [[nodiscard]] Research* ResearchFor(CommonLogic::EmpireId _empire) noexcept;
+
+  /// The region of _outpost's settlement.
+  [[nodiscard]] CommonLogic::PlaceId RegionOf(const Outpost& _outpost) const;
+
+  /// What _outpost's settlement adds to and takes from its region's stores each day: its Mine's
+  /// materials, its Ice works' propellant, and the propellant its industry uses.
+  [[nodiscard]] std::vector<Share> SharesOf(const Outpost& _outpost) const;
+
+  /// Sets _outpost's settlement's shares to SharesOf, and the rates of the stores they feed.
+  void UpdateOutput(std::uint32_t _outpost);
+
+  /// The limit and reserve of _region's store of _resource: Command's once, and each Depot's of the
+  /// region on top (D45).
+  [[nodiscard]] CommonLogic::StoreLimits StoreLimitsOf(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const;
+
+  /// Sets the limit and reserve of _region's stores to StoreLimitsOf.
+  void UpdateStores(CommonLogic::PlaceId _region);
+
+  /// Takes _priceTenths from _pool now, if there is a price.
+  void Pay(std::uint32_t _pool, std::int64_t _priceTenths);
+
+  /// Puts _refundTenths back into _pool now, if there is a refund, up to its limit.
+  void Refund(std::uint32_t _pool, std::int64_t _refundTenths);
 
   /// Convoys held at _body by its standing to leave now, unless an order holds them.
   void ReleaseHeld(CommonLogic::BodyId _body);
@@ -403,6 +577,9 @@ private:
   std::vector<CommonLogic::BodyId> m_traderPorts;
   std::vector<Operation> m_operations;      // every one taken in hand; an operation's index is its events' subject
   std::vector<BuyOffTally> m_buyOffTallies; // one for each payee paid, in the order first paid
+  std::vector<Outpost> m_outposts;          // an outpost's index is its events' subject
+  OpportunityStream m_stream;               // D120's opportunities, when the scenario runs them
+  std::vector<Research> m_research;         // one for each empire that has ordered research, in the order first ordered
   std::uint64_t m_eventsFired = 0;
 };
 

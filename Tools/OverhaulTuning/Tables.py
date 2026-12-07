@@ -38,7 +38,7 @@ STEP_COST_UNITS = [max(1, round(CURVE_COST_UNITS_AT_STEP_ONE * CURVE_COST_RATIO 
 
 class Module:
   def __init__(self, name, steps, materialsShare, propellantShare, staffed, commandLevel, research=None,
-               homeOnly=False):
+               homeOnly=False, researchFrom=1):
     self.name = name
     self.steps = steps                    # the step of the curve each level sits on, from level 1
     self.maxLevel = len(steps)
@@ -47,6 +47,7 @@ class Module:
     self.staffed = staffed                # whether its levels need staff against the Habitat cap (D98)
     self.commandLevel = commandLevel      # the Command level that allows this kind of module
     self.research = research              # the item of research that unlocks it, if any (D88)
+    self.researchFrom = researchFrom      # the first level that research gates (D133: Defences from level 2)
     self.homeOnly = homeOnly              # one per run, at the home base (D89)
 
   def Step(self, level):
@@ -71,7 +72,8 @@ MODULES = {
   'Lab': Module('Lab', [1, 3, 6], 2.0, 0.5, True, 1, homeOnly=True),
   'Shipyard': Module('Shipyard', [1, 4, 7], 2.0, 0.5, True, 1),
   'Array': Module('Array', [1, 3, 5, 7], 1.5, 0.0, True, 1),
-  'Defences': Module('Defences', [3, 4, 5, 6, 7], 2.0, 0.0, True, 2, research='Dug-in defences'),
+  'Defences': Module('Defences', [3, 4, 5, 6, 7], 2.0, 0.0, True, 1, research='Dug-in defences',
+                     researchFrom=2),  # no site (D131); level 1 needs Command 1 and no research (D133)
   'Dock': Module('Dock', [3, 4, 5, 6, 7], 1.5, 0.0, True, 2),
 }
 
@@ -113,6 +115,9 @@ ARRAY_REACH = [(40.0, 0.3, 100_000),       # hard burns across the system: the f
 ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3
 
 DEFENCES_DUG_IN_POINTS = [1, 2, 3, 4, 5]   # level 1 is today's one dug-in point (Tuning.h DUG_IN_POINTS)
+# The odds both sides fight by: three to two, the default every force starts with (Fight.h, D19). A side fights
+# when the enemy counts no more than 3/2 of what it counts itself.
+ACCEPTED_ODDS = (3, 2)
 COMMAND_BERTHS = 2
 DOCK_BERTHS = [2, 4, 6, 8, 10]             # berths beyond Command's own
 
@@ -148,13 +153,13 @@ def ResearchItem(name):
 
 
 # ── Ships (stage A) ──────────────────────────────────────────────────────────────────────────────────────────────
-# Strength is on section 13's scale; a ship of strength 0 cannot fight. A guard ship is one point of strength at
-# Arden's price of a point (Tuning.h BUILD_STRENGTH_COST_MATERIALS).
+# Strength is on section 13's scale; a ship of strength 0 cannot fight. A guard ship is one point of strength, and
+# costs materials only (D130): about 30, a guess the model supports. Propellant stays the good for moving and industry.
 SHIPS = {
   'Survey ship': {'shipyard': 1, 'research': None, 'cost': (4, 1), 'minutes': 20, 'strength': 0, 'thrustG': 1.0},
   'Settler': {'shipyard': 2, 'research': 'Settler ship', 'cost': (40, 10), 'minutes': 6 * MINUTES_PER_HOUR,
               'strength': 0, 'thrustG': 0.3},
-  'Guard ship': {'shipyard': 2, 'research': 'Guard ship', 'cost': (20, 5), 'minutes': 12 * MINUTES_PER_HOUR,
+  'Guard ship': {'shipyard': 2, 'research': 'Guard ship', 'cost': (30, 0), 'minutes': 12 * MINUTES_PER_HOUR,
                  'strength': 1, 'thrustG': 1.0},
 }
 FOUNDING_MINUTES = 2 * MINUTES_PER_DAY     # Tuning.h FOUND_BUILD_DAYS
@@ -187,7 +192,7 @@ def BrakingMinutesAtReach(reachMeters, thrustG):
 
 # ── The start (D94) ──────────────────────────────────────────────────────────────────────────────────────────────
 START_MODULES = {'Command': 1, 'Mine': 1, 'Ice works': 1}
-START_STORES = (150, 60)                   # materials, propellant: Command's store, full
+START_STORES = (100, 40)                   # materials, propellant: about two-thirds of Command's store (D128)
 SETTLEMENT_PROPELLANT_USE_PER_DAY = 1      # each settlement's industry, as Halla's 3 and Tuve's 1 in Arden
 
 # ── Upkeep (D45) ─────────────────────────────────────────────────────────────────────────────────────────────────
@@ -195,9 +200,10 @@ UPKEEP_PROPELLANT_TENTHS_PER_POINT_PER_DAY = 2
 
 # ── The scripted raids (D50, D115, D122) ─────────────────────────────────────────────────────────────────────────
 # (name, launch day and hour, strength on section 13's scale). Each launches from the raider's base at 1 g and is
-# sighted as it launches. The day-3 scout is weaker than one guard ship (D122): half a point, below Arden's smallest
-# raid of one. The first raid that can hurt comes in week 2: two points, which one guard alone cannot beat.
-RAIDS = [('Raider scout', (3, 10), 0.5),
+# sighted as it launches. The day-3 scout has one point (D134): points stay whole, as GameLogic holds them, and one
+# guard ship dug in at Cradle, or Defences 2 with no ship (D135), makes it refuse battle at 3:2. The first raid that can hurt comes in week 2: two
+# points, which one guard alone cannot beat.
+RAIDS = [('Raider scout', (3, 10), 1),
          ('Raid', (9, 10), 2)]
 RAIDER_THRUST_G = 1.0
 
