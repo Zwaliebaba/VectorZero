@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D111); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D114); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D111). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D114). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -105,7 +105,7 @@ Research costs Lab time and goods, and a higher level of the Lab opens a branch'
 
 **Set aside:** turning the Lab to surveying the unclaimed groups; and repeatable late items, which would amend D88.
 
-**Decided (D110). The governor's plan has three parts.** A dial: grow, arm or ship. A supply rule, such as "keep 10 days, send the rest home". And one named project the governor works towards, such as Shipyard 2. This settles, for the overhaul, the development policy proposed in 5.3 of `GameDesign.md`, and adds the project.
+**Decided (D110). The governor's plan has three parts.** A dial: grow or arm (D112; it was first grow, arm or ship). A supply rule, such as "keep 10 days, send the rest home". And one named project the governor works towards, such as Shipyard 2. This settles, for the overhaul, the development policy proposed in 5.3 of `GameDesign.md`, and adds the project.
 
 **Recommended because** the one project is what lets a player say a colony did what they told it, while the rest is not management by hand through a delay (D82, D101).
 
@@ -114,6 +114,25 @@ Research costs Lab time and goods, and a higher level of the Lab opens a branch'
 **Decided (D111). A governor has a temperament, chosen at the charter.** Cautious, steady or bold: a preset of the doctrine defaults the colony starts with, such as its accepted odds and what the governor asks for. It reuses doctrine, so it is cheap, and it gives each colony a character.
 
 **Set aside:** identical governors; and named characters with traits and loyalty, a richer story but much more content.
+
+**Decided (D112). The dial is grow or arm, and the supply rule alone ships.** It refines D110. The dial says what the governor builds, economy or defence. The supply rule alone says what leaves the colony. There is no "ship" setting.
+
+**Recommended because** the "ship" setting overlapped the supply rule: without it there is no overlap, and one setting fewer.
+
+**Set aside:** keeping grow, arm or ship, with "ship" meaning freighters, the Dock and pushed exports.
+
+**Decided (D113). A governor is replaced by sending a new one.** The new governor travels from home by ship, and until they arrive the old one keeps the colony. Changing one's mind costs real time.
+
+**Set aside:** replacing a governor by an order at light speed; and no replacing, with the temperament fixed for the colony's life.
+
+**Decided (D114). What a governor may ask for.** Each request arrives on the rail as a drafted operation (D51), to send, alter or refuse. A governor may ask for any of four things:
+
+- **Reinforcements:** guard ships from home, when a threat exceeds what the colony can meet.
+- **Goods:** a convoy of materials or propellant, when its stores fall below the reserve.
+- **A change of project:** a different named project, such as Defences when raiders are sighted.
+- **Permission to found** a new settlement inside its own group.
+
+The temperament (D111) shapes how readily a governor asks. What fills a quiet visit in week 2 is these requests, with the research picks and the base builds.
 
 ### 2.4 The base, the map and the rail
 
@@ -228,4 +247,4 @@ Each module's levels and build times stay open, under D95's curve.
 3. **The new tutorial,** redesigned for the new interaction (D87).
 4. **The new first playable and its gates in MvpPlan.**
 5. **Whether standing orders lead** stays open for trade (D80).
-6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96).
+6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96), and what fills a quiet visit is now partly answered: governors' requests (D114), research picks and base builds. Whether that is enough is open until it is played.
