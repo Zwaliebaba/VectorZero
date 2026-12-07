@@ -12,6 +12,7 @@
 #include "RulersDesk.h"
 #include "SaveArchive.h"
 #include "Ship.h"
+#include "ShipKind.h"
 #include "SimTime.h"
 #include "StartingOutpost.h"
 #include "Tuning.h"
@@ -844,6 +845,149 @@ public:
 
     static_cast<void>(
       universe.AdvanceTo(docks + (docks - universe.Opportunities()[offer].answered.value_or(docks)) + SimDuration::Hours(1)));
+    Assert::IsTrue(universe.Ships().front().state == GameLogic::ShipState::Gone);
+  }
+
+  // D140 and ADR-037: the trader's ship is seen. A force of the trader empire, of one point, flies
+  // its legs with it, the same flights; the seat tracks it by the rules every contact is tracked by,
+  // and was told at the call that it is the trader's, so no situation is raised for it. Home at Veil,
+  // it waits, and the next call sends the same force. A save and reload in flight changes nothing.
+  TEST_METHOD(TheTradersShipIsAContactNamedAsTheTradersAndNoThreat)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    GameLogic::Universe& universe = week.universe;
+    static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Minutes(10)));
+    const GameLogic::TraderGoods goods{{0, 4 * CommonLogic::TENTHS_PER_UNIT}, {6 * CommonLogic::TENTHS_PER_UNIT, 0}};
+    Assert::IsTrue(universe.DispatchTrader(week.start.outpost, week.veil, goods) == 0u);
+
+    // The arrival of a flight that may be over, copied while it stands: a flight that lands is reset.
+    const auto arrival = [](const std::optional<CommonLogic::Flight>& _flight)
+    { return _flight.has_value() ? std::optional<SimTime>{_flight->arrival} : std::nullopt; };
+    Assert::IsTrue(universe.Ships().front().force.has_value());
+    const CommonLogic::ForceId force = universe.Ships().front().force.value_or(CommonLogic::ForceId{});
+    const GameLogic::World& truth = universe.Truth();
+    Assert::IsTrue(truth.ForceAt(force).empire == CommonLogic::TRADER_EMPIRE);
+    Assert::AreEqual(CommonLogic::TRADER_SHIP_STRENGTH_POINTS, truth.ForceAt(force).strengthPoints);
+    Assert::IsFalse(truth.AreHostile(CommonLogic::TRADER_EMPIRE, GameLogic::PLAYER_EMPIRE));
+    Assert::IsFalse(truth.AreHostile(CommonLogic::TRADER_EMPIRE, GameLogic::RAIDER_EMPIRE));
+    const std::optional<SimTime> docks = arrival(universe.Ships().front().flight);
+    Assert::IsTrue(docks.has_value());
+    Assert::IsTrue(arrival(truth.ForceAt(force).flight) == docks, L"The force flies the ship's own flight");
+
+    // Half way: the seat holds its track, names it as the trader's, and nothing is raised.
+    static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Minutes(100)));
+    const CommonLogic::PlaceView& view = universe.View(week.seat);
+    Assert::IsTrue(view.Find(force) != nullptr);
+    const CommonLogic::IdentificationReading* named = view.FindIdentification(force);
+    Assert::IsTrue(named != nullptr && named->identification.empire == CommonLogic::TRADER_EMPIRE);
+    Assert::IsTrue(view.Situations().empty());
+
+    // Saved and read back in flight, it goes on the same.
+    const NeuronCore::SaveArchive written = universe.Save();
+    auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
+    std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
+    Assert::IsTrue(loaded.has_value() && loaded->StateHash() == universe.StateHash());
+
+    // It docks, trades and flies home with its force, and is gone there; the force waits at Veil.
+    static_cast<void>(universe.AdvanceTo(docks.value_or(SimTime{})));
+    Assert::IsTrue(universe.Ships().front().traded);
+    const std::optional<SimTime> home = arrival(universe.Ships().front().flight);
+    Assert::IsTrue(home.has_value());
+    Assert::IsTrue(arrival(truth.ForceAt(force).flight) == home);
+    const SimTime after = home.value_or(SimTime{}) + SimDuration::Minutes(1);
+    static_cast<void>(universe.AdvanceTo(after));
+    Assert::IsTrue(loaded.has_value());
+    if (loaded.has_value())
+    {
+      static_cast<void>(loaded->AdvanceTo(after));
+      Assert::AreEqual(universe.StateHash(), loaded->StateHash());
+    }
+    Assert::IsTrue(universe.Ships().front().state == GameLogic::ShipState::Gone);
+    Assert::IsTrue(truth.DockedAt(force, universe.Now()) == week.veil);
+    Assert::IsTrue(universe.View(week.seat).Situations().empty());
+
+    // The next call sends the same force, so the map shows one trader, not one for every call.
+    Assert::IsTrue(universe.DispatchTrader(week.start.outpost, week.veil, goods) == 1u);
+    Assert::IsTrue(universe.Ships()[1].force == force);
+  }
+
+  // D140 and ADR-037, the conductor's condition: a trader called by taking the offer is named to the
+  // seat before or with its first sighting, never after, and raises nothing. Against a twin run that
+  // declined the offer, minute by minute until the trader is home: whenever the seat tracks it, the
+  // seat has named it as the trader's; the seat's situations, and so its Briefing's raid cards, its
+  // standing orders' alerts and their responses, are the twin's; and every force of the player's
+  // stands and flies as the twin's does, so no reserve went out.
+  TEST_METHOD(ACalledTraderIsNamedBeforeItIsSeenAndRaisesNothing)
+  {
+    GameLogic::FirstWeek taker = MakeWeek();
+    GameLogic::FirstWeek twin = MakeWeek();
+    GameLogic::Universe& universe = taker.universe;
+    const std::uint32_t offer = NextOpen(universe, OpportunityKind::TraderOffersPropellant, SimTime::Start() + SimDuration::Days(14));
+    static_cast<void>(twin.universe.AdvanceTo(universe.Now()));
+    Assert::IsFalse(universe.AnswerOpportunity(taker.seat, offer, true).has_value());
+    Assert::IsFalse(twin.universe.AnswerOpportunity(twin.seat, offer, false).has_value());
+    static_cast<void>(universe.AdvanceTo(universe.Now()));
+    static_cast<void>(twin.universe.AdvanceTo(universe.Now()));
+    Assert::AreEqual(std::size_t{1}, universe.Ships().size());
+    const std::optional<CommonLogic::ForceId> force = universe.Ships().front().force;
+    Assert::IsTrue(force.has_value());
+    if (!force.has_value())
+    {
+      return;
+    }
+
+    const auto sameSituations = [&]
+    {
+      const auto ours = universe.View(taker.seat).Situations();
+      const auto theirs = twin.universe.View(twin.seat).Situations();
+      return std::ranges::equal(ours, theirs,
+                                [](const CommonLogic::SituationReading& _a, const CommonLogic::SituationReading& _b)
+                                {
+                                  const CommonLogic::Situation& a = _a.report.situation;
+                                  const CommonLogic::Situation& b = _b.report.situation;
+                                  return a.about == b.about && a.contact == b.contact && a.applied == b.applied && a.actBy == b.actBy &&
+                                         a.ended == b.ended;
+                                });
+    };
+    const auto samePlayerForces = [&]
+    {
+      const GameLogic::World& ours = universe.Truth();
+      const GameLogic::World& theirs = twin.universe.Truth();
+      for (std::size_t index = 0; index < theirs.ForceCount(); ++index)
+      {
+        const CommonLogic::ForceId each{static_cast<std::uint16_t>(index)};
+        if (theirs.ForceAt(each).empire != GameLogic::PLAYER_EMPIRE)
+        {
+          continue;
+        }
+        const std::optional<CommonLogic::BodyId> at = ours.DockedAt(each, universe.Now());
+        if (at != theirs.DockedAt(each, universe.Now()) || ours.ForceAt(each).strengthPoints != theirs.ForceAt(each).strengthPoints)
+        {
+          return false;
+        }
+      }
+      return true;
+    };
+
+    bool seen = false;
+    const SimTime until = universe.Now() + SimDuration::Hours(9);
+    while (universe.Now() < until)
+    {
+      const SimTime next = universe.Now() + SimDuration::Minutes(1);
+      static_cast<void>(universe.AdvanceTo(next));
+      static_cast<void>(twin.universe.AdvanceTo(next));
+      const CommonLogic::PlaceView& view = universe.View(taker.seat);
+      if (view.Find(*force) != nullptr)
+      {
+        seen = true;
+        const CommonLogic::IdentificationReading* named = view.FindIdentification(*force);
+        Assert::IsTrue(named != nullptr && named->identification.empire == CommonLogic::TRADER_EMPIRE,
+                       L"The seat tracks the trader before it knows it as the trader's");
+      }
+      Assert::IsTrue(sameSituations(), L"The trader changed what the seat was told of its situations");
+      Assert::IsTrue(samePlayerForces(), L"The trader moved a force of the player's");
+    }
+    Assert::IsTrue(seen, L"The seat never tracked the trader");
     Assert::IsTrue(universe.Ships().front().state == GameLogic::ShipState::Gone);
   }
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ids.h"
 #include "Module.h"
 #include "ResearchTree.h"
 #include "SimTime.h"
@@ -26,6 +27,12 @@ enum class ShipKind : std::uint8_t
 };
 
 inline constexpr std::uint8_t SHIP_KIND_COUNT = 4;
+
+/// The empire of the trader's ships (D125, D140, ADR-037): hostile to no one, so its ships never fight,
+/// and named as a trader by the region a ship calls at from the moment it is called, so that no
+/// governor counts one as a threat and the map draws it as a trader. The highest id, so that it is
+/// never a scenario's own empire.
+inline constexpr EmpireId TRADER_EMPIRE{0xFF};
 
 /// Why a Shipyard may not take an order for a ship. Where several apply, the first in this order
 /// is given.

@@ -64,6 +64,10 @@ enum class MarkShape : std::uint8_t
   Seat    // the seat: a square with a dot
 };
 
+/// Whether the seat's _view names _contact as a trader's ship (D140, ADR-037): the trader's call told
+/// the seat that the contact is of the trader empire. The map draws it as a trader, not a raider.
+[[nodiscard]] bool IsTrader(const CommonLogic::PlaceView& _view, CommonLogic::ForceId _contact) noexcept;
+
 /// How a track in one of its four states is drawn (MvpPlan 3.5's table).
 struct TrackLook
 {

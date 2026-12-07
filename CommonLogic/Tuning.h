@@ -427,6 +427,10 @@ inline constexpr std::array<std::int32_t, 5> DEFENSES_DUG_IN_POINTS = {1, 2, 3, 
 /// survey ship's and the raiders'.
 inline constexpr std::int32_t TRADER_SHIP_THRUST_MILLI_G = 1'000;
 
+/// A trader's ship is seen as a contact of this strength (D140, ADR-037): a force of 0 points is a
+/// destroyed one, so it needs one. It fights no one, being of no one's enemies. A guess.
+inline constexpr std::int32_t TRADER_SHIP_STRENGTH_POINTS = 1;
+
 // ── Research (Overhaul.md 3.1, D88, D89, D106, D108, D109; SA.2) ─────────────────────────────────
 //
 // Every value in this section is provisional (Overhaul.md 3.1, tuned on G0): chosen by hand, and

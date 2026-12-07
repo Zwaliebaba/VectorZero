@@ -262,7 +262,15 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   if (const std::optional<RailJump> jump = m_rail.Show(_ui, railArea, _base, landscape ? RailForm::Column : RailForm::Strip);
       jump.has_value())
   {
-    Jump(*jump);
+    // On a planet screen of the system screen, a jump may land elsewhere: the system screen routes it.
+    if (m_offersSystem)
+    {
+      result.jump = jump;
+    }
+    else
+    {
+      Jump(*jump);
+    }
   }
   ShowTopBar(_ui, topBar, _base, result);
 
@@ -357,7 +365,59 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
   }
   result.sheetOpen = m_sheet.Site().has_value() || m_answer.Situation().has_value() || m_offer.Opportunity().has_value();
+  if (m_offersSystem && WentOut(_ui))
+  {
+    result.system = true;
+  }
   return result;
+}
+
+bool BaseScreen::WentOut(const NeuronClient::Ui& _ui) noexcept
+{
+  // D165: the base has one zoom, so a pinch that closes past PINCH_OUT_TO_SYSTEM_SHARE of where it
+  // started, or the wheel turned towards the player, is a pinch out past its widest. It goes out once
+  // a gesture, and never scales the base on the way.
+  bool out = false;
+  for (const NeuronClient::InputEvent& event : _ui.Input())
+  {
+    switch (event.kind)
+    {
+    case NeuronClient::InputKind::Press:
+    case NeuronClient::InputKind::PanEnd:
+    case NeuronClient::InputKind::Cancel:
+      m_pinchShare = 1.0f;
+      m_wentOut = false;
+      break;
+    case NeuronClient::InputKind::Pinch:
+      m_pinchShare *= event.pinchScale > 0.0f ? event.pinchScale : 1.0f;
+      if (!m_wentOut && m_pinchShare <= PINCH_OUT_TO_SYSTEM_SHARE)
+      {
+        m_wentOut = true;
+        out = true;
+      }
+      break;
+    case NeuronClient::InputKind::Wheel:
+      if (event.wheelNotches > 0.0f)
+      {
+        m_wheelNotches = 0.0f;
+        break;
+      }
+      m_wheelNotches -= event.wheelNotches;
+      if (m_wheelNotches >= WHEEL_OUT_TO_SYSTEM_NOTCHES)
+      {
+        m_wheelNotches = 0.0f;
+        out = true;
+      }
+      break;
+    case NeuronClient::InputKind::Tap:
+    case NeuronClient::InputKind::LongPress:
+    case NeuronClient::InputKind::PanStart:
+    case NeuronClient::InputKind::Pan:
+    case NeuronClient::InputKind::KeyDown:
+      break;
+    }
+  }
+  return out;
 }
 
 void BaseScreen::ShowTopBar(NeuronClient::Ui& _ui, const Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result)
@@ -378,12 +438,26 @@ void BaseScreen::ShowTopBar(NeuronClient::Ui& _ui, const Rect& _bar, const BaseS
   // they are offered.
   const float buttonWidth =
     m_offersBriefing ? std::max(target * 2.2f, _ui.Measure(L"Briefing", bold, _bar.Width()).width + spacing * 2.0f) : 0.0f;
-  const Rect button = {firstRow.right - buttonWidth, firstRow.Center().y - target * 0.5f, firstRow.right,
-                       firstRow.Center().y + target * 0.5f};
-  if (m_offersBriefing && _ui.Button(NeuronClient::MakeId("base-briefing"), button, L"Briefing", NeuronClient::Emphasis::Secondary))
+  const Rect briefing = {firstRow.right - buttonWidth, firstRow.Center().y - target * 0.5f, firstRow.right,
+                         firstRow.Center().y + target * 0.5f};
+  if (m_offersBriefing && _ui.Button(NeuronClient::MakeId("base-briefing"), briefing, L"Briefing", NeuronClient::Emphasis::Secondary))
   {
     _result.close = true;
   }
+  // "System", left of it: out to the system map (D165).
+  Rect button = briefing;
+  if (m_offersSystem)
+  {
+    const float systemWidth = std::max(target * 2.2f, _ui.Measure(L"System", bold, _bar.Width()).width + spacing * 2.0f);
+    const float right = m_offersBriefing ? briefing.left - spacing : firstRow.right;
+    button = {right - systemWidth, briefing.top, right, briefing.bottom};
+    m_layout.system = button;
+    if (_ui.Button(NeuronClient::MakeId("base-system"), button, L"System", NeuronClient::Emphasis::Secondary))
+    {
+      _result.system = true;
+    }
+  }
+  const bool anyButton = m_offersBriefing || m_offersSystem;
 
   // The clock and the day of the run, left of the button.
   const std::wstring clock = Widen(CommonLogic::FormatClock(_base.now, _base.startSinceMonday));
@@ -392,7 +466,7 @@ void BaseScreen::ShowTopBar(NeuronClient::Ui& _ui, const Rect& _bar, const BaseS
   const std::wstring dayText = std::format(L"day {}", day);
   // A pixel or two over the measure, so that trailing text is never cut to "…" by rounding.
   const float clockWidth = std::max(_ui.Measure(clock, bold, _bar.Width()).width, _ui.Measure(dayText, regular, _bar.Width()).width) + 2.0f;
-  const float clockRight = m_offersBriefing ? button.left - spacing : firstRow.right;
+  const float clockRight = anyButton ? button.left - spacing : firstRow.right;
   const float textTop = firstRow.Center().y - lineHeight;
   TextStyle boldRight = bold;
   boldRight.align = NeuronClient::TextAlign::Trailing;
