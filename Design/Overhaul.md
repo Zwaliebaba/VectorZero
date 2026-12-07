@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D101); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D103); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,9 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D101). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D103). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+
+**Mockups.** Static mockups of the overhaul are being drawn into `Design/Mockups/Overhaul/` on a separate branch. They are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
 ## 1. What the overhaul is, and why
 
@@ -110,6 +112,16 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 
 **Set aside:** setting the plan, or queuing a specific build, as a delayed order.
 
+**Decided (D102). The planet screen's layout.** The body is drawn large in the middle, with its build sites around its rim and on its surface. The player taps a site to build or to upgrade it. The layout works in portrait and in landscape.
+
+**Set aside:** a horizon view, with the surface side-on and the modules standing on it like a skyline; and a top-down patch of surface, with the sites as pads.
+
+**Decided (D103). Where the event rail sits.** On a tablet or the desktop in landscape, the rail (D92) is a column of cards on the right edge. On a phone, or a tablet in portrait, it is a horizontal strip along the bottom.
+
+**Recommended against the drawer because** "what needs me" would no longer be readable at a glance (D92).
+
+**Set aside:** a bottom strip in every layout; and a pull-out drawer behind a badge.
+
 ### 2.5 The first session
 
 **Decided (D94). The starting outpost.** The run begins on a moon inside the home bound group. The base starts at Command level 1 with six build sites (D85), three of them built: Command, Mine 1 and Ice works 1. So Command, Mine and Ice works exist; the full list of modules is D97's (section 3).
@@ -174,10 +186,9 @@ Each module's levels and build times stay open, under D95's curve.
 
 1. **Each module's levels and build times,** under D95's curve. The kinds are decided (D97).
 2. **The research list's contents.** Which 10 to 20 items it holds (D84). That every item is an unlock is decided (D88).
-3. **The planet screen's layout, and the event rail on it.** How it is reached is decided (D100), and what the player does on a governed colony's (D101).
-4. **A governor's build plan.** What a build plan and its priorities hold (D82), and how it relates to the development policy left open in 5.3 of `GameDesign.md`.
-5. **Art direction under procedural drawing.**
-6. **The new tutorial,** redesigned for the new interaction (D87).
-7. **The new first playable and its gates in MvpPlan.**
-8. **Whether standing orders lead** stays open for trade (D80).
-9. **The week-2 risk.** Once the near moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96).
+3. **A governor's build plan.** What a build plan and its priorities hold (D82), and how it relates to the development policy left open in 5.3 of `GameDesign.md`.
+4. **Art direction under procedural drawing.**
+5. **The new tutorial,** redesigned for the new interaction (D87).
+6. **The new first playable and its gates in MvpPlan.**
+7. **Whether standing orders lead** stays open for trade (D80).
+8. **The week-2 risk.** Once the near moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96).
