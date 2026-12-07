@@ -87,6 +87,12 @@ public:
   /// nothing, when _item is not the one under way or is not done then.
   bool Finish(CommonLogic::ResearchItem _item, CommonLogic::SimTime _now);
 
+  /// Takes _by off the item under way (a survey find, D120): it is done _by sooner, and at _now at
+  /// the soonest, and its completion is scheduled then. What is left of _by past _now is lost. The
+  /// caller cancels the completion it had. False, changing nothing, when nothing is under way or _by
+  /// is not positive.
+  bool Hasten(CommonLogic::SimDuration _by, CommonLogic::SimTime _now, EventQueue& _queue);
+
   /// Why _item may not be taken out of the queue; nothing when it may.
   [[nodiscard]] std::optional<CommonLogic::ResearchCancelRefusal> CancelRefusalFor(CommonLogic::ResearchItem _item) const noexcept;
 

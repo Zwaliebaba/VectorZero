@@ -7,8 +7,11 @@
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "Pool.h"
+#include "Research.h"
+#include "ResearchTree.h"
 #include "RulersDesk.h"
 #include "SaveArchive.h"
+#include "Ship.h"
 #include "SimTime.h"
 #include "StartingOutpost.h"
 #include "Tuning.h"
@@ -19,6 +22,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -31,6 +35,7 @@ using CommonLogic::OpportunityKind;
 using CommonLogic::OpportunityOffer;
 using CommonLogic::OpportunityRefusal;
 using CommonLogic::OpportunityState;
+using CommonLogic::ResearchItem;
 using CommonLogic::SimDuration;
 using CommonLogic::SimTime;
 using GameLogic::FirstWeekTime;
@@ -185,6 +190,93 @@ void AnswerAll(GameLogic::Universe& _universe, CommonLogic::SeatId _seat)
   }
   runTo(_until);
   return std::move(week.universe);
+}
+
+/// The site the tests' Lab stands on: one of the three D94's start leaves free.
+constexpr std::int32_t LAB_SITE = 3;
+
+/// MakeStreamOnly's universe with a Lab 1 standing at Cradle an hour in, so that research can be
+/// ordered (D106).
+[[nodiscard]] StreamOnly MakeStreamWithLab()
+{
+  StreamOnly made = MakeStreamOnly();
+  if (made.universe.OrderBuild(made.start.outpost, ModuleKind::Lab, LAB_SITE).value_or(0) != 1)
+  {
+    throw std::logic_error("The Lab was refused.");
+  }
+  static_cast<void>(made.universe.AdvanceTo(SimTime::Start() + SimDuration::Hours(1)));
+  if (made.universe.LabLevelOf(GameLogic::PLAYER_EMPIRE) != 1)
+  {
+    throw std::logic_error("The Lab was not built.");
+  }
+  return made;
+}
+
+/// Orders the settler ship and then the guard ship at the Lab of MakeStreamWithLab's universe: the
+/// first under way and the second waiting.
+void OrderTwoItems(GameLogic::Universe& _universe)
+{
+  if (!_universe.OrderResearch(GameLogic::PLAYER_EMPIRE, ResearchItem::SettlerShip).has_value() ||
+      !_universe.OrderResearch(GameLogic::PLAYER_EMPIRE, ResearchItem::GuardShip).has_value())
+  {
+    throw std::logic_error("The research was refused.");
+  }
+}
+
+/// When the item under way at the player's Lab is done; nothing when none is.
+[[nodiscard]] std::optional<SimTime> UnderWayDone(const GameLogic::Universe& _universe)
+{
+  const GameLogic::Research* research = _universe.ResearchOf(GameLogic::PLAYER_EMPIRE);
+  return research == nullptr || research->Queue().empty() ? std::nullopt : research->Queue().front().done;
+}
+
+/// The moments of a run that takes a survey find and a trader's offer of propellant, as a straight
+/// run first finds them.
+struct HookScript
+{
+  std::uint32_t find = 0;
+  SimTime findOpen;
+  std::uint32_t trader = 0;
+  SimTime traderOpen;
+};
+
+/// Plays MakeStreamWithLab's universe to _until: at _script.findOpen it orders two items of research
+/// and takes the survey find, and at _script.traderOpen it takes the trader's offer. It saves and
+/// loads the universe at each of _reloads on the way, and right after each answer, while the taking
+/// is on its way, when _reloadAtAnswers.
+[[nodiscard]] GameLogic::Universe PlayHooks(const HookScript& _script, SimTime _until, const std::vector<SimTime>& _reloads,
+                                            bool _reloadAtAnswers)
+{
+  StreamOnly made = MakeStreamWithLab();
+  GameLogic::Universe& universe = made.universe;
+  std::size_t reload = 0;
+  const auto runTo = [&](SimTime _to)
+  {
+    for (; reload < _reloads.size() && _reloads[reload] <= _to; ++reload)
+    {
+      static_cast<void>(universe.AdvanceTo(_reloads[reload]));
+      universe = SaveAndLoad(universe);
+    }
+    static_cast<void>(universe.AdvanceTo(_to));
+  };
+  const auto take = [&](std::uint32_t _index)
+  {
+    if (universe.AnswerOpportunity(made.seat, _index, true).has_value())
+    {
+      throw std::logic_error("The taking was refused.");
+    }
+    if (_reloadAtAnswers)
+    {
+      universe = SaveAndLoad(universe);
+    }
+  };
+  runTo(_script.findOpen);
+  OrderTwoItems(universe);
+  take(_script.find);
+  runTo(_script.traderOpen);
+  take(_script.trader);
+  runTo(_until);
+  return std::move(made.universe);
 }
 
 } // namespace
@@ -480,9 +572,9 @@ public:
   }
 
   // Taking and declining (D120): a derelict pays a propellant for five materials, landing at once
-  // at the seat's own base; a claim costs a material and is kept; a survey find and a trader's offer
-  // are taken and wait on research (SA.2) and the trader's ship (SA.3); a declined offer is gone,
-  // and nothing is answered twice.
+  // at the seat's own base; a claim costs a material and is kept; a survey find with no Lab is taken
+  // and does nothing, and a trader's offer is taken and pays nothing until its ship docks
+  // (ATakenTradersOfferCallsTheTradersShip); a declined offer is gone, and nothing is answered twice.
   TEST_METHOD(TakingAndDecliningAnOffer)
   {
     StreamOnly stream = MakeStreamOnly();
@@ -590,6 +682,172 @@ public:
     truncated.pop_back();
     auto reader = NeuronCore::SaveArchive::ForReading(std::move(truncated));
     Assert::IsFalse(GameLogic::Universe::Load(reader).has_value());
+  }
+
+  // D122, D135 and D136: Defences 1 alone, with no guard, turn the scout back. The walls are the
+  // defender; the scout fights them at three to two, is destroyed, and the walls hold, losing their
+  // dug-in point: Defences fall to 0, and no siege starts.
+  TEST_METHOD(DefencesOneAloneTurnBackTheScout)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    Assert::AreEqual(1, week.universe.OrderBuild(week.start.outpost, ModuleKind::Defenses).value_or(0));
+    const CommonLogic::ForceId scout = week.raiders.raids[GameLogic::FIRST_WEEK_SCOUT];
+    const std::optional<CommonLogic::Flight>& flight = week.universe.Truth().ForceAt(scout).flight;
+    Assert::IsTrue(flight.has_value());
+    const SimTime arrival = flight.has_value() ? flight->arrival : SimTime{};
+
+    static_cast<void>(week.universe.AdvanceTo(arrival - SimDuration::Minutes(1)));
+    Assert::AreEqual(1, week.universe.Outposts()[week.start.outpost].Level(ModuleKind::Defenses));
+    Assert::AreEqual(CommonLogic::SCOUT_STRENGTH_POINTS, week.universe.Truth().ForceAt(scout).strengthPoints);
+
+    static_cast<void>(week.universe.AdvanceTo(arrival + SimDuration::Hours(6)));
+    const GameLogic::World& truth = week.universe.Truth();
+    Assert::AreEqual(0, truth.ForceAt(scout).strengthPoints);
+    Assert::IsFalse(truth.SettlementAt(week.start.settlement).siegeSince.has_value());
+    Assert::AreEqual(0, week.universe.Outposts()[week.start.outpost].Level(ModuleKind::Defenses));
+  }
+
+  // D125 and ADR-033: a trader's offer of propellant, taken, calls a trader's ship from where the
+  // offer arose, Marrow, to Cradle. Nothing is paid when the taking lands. When the ship docks, hours
+  // later, it takes the offer's six materials, from above the reserve, and brings its four
+  // propellant; then it flies home and is gone. A twin run that declined the offer shows the
+  // difference.
+  TEST_METHOD(ATakenTradersOfferCallsTheTradersShip)
+  {
+    StreamOnly taker = MakeStreamOnly();
+    StreamOnly twin = MakeStreamOnly();
+    GameLogic::Universe& universe = taker.universe;
+    const std::uint32_t offer = NextOpen(universe, OpportunityKind::TraderOffersPropellant, SimTime::Start() + SimDuration::Days(14));
+    static_cast<void>(twin.universe.AdvanceTo(universe.Now()));
+    Assert::IsFalse(universe.AnswerOpportunity(taker.seat, offer, true).has_value());
+    Assert::IsFalse(twin.universe.AnswerOpportunity(twin.seat, offer, false).has_value());
+    Assert::IsTrue(universe.Ships().empty());
+    static_cast<void>(universe.AdvanceTo(universe.Now()));
+    Assert::IsTrue(universe.Opportunities()[offer].state == OpportunityState::Taken);
+
+    const CommonLogic::BodyId cradle = universe.System().FindBody("Cradle").value_or(CommonLogic::BodyId{});
+    Assert::AreEqual(std::size_t{1}, universe.Ships().size());
+    const GameLogic::Ship& trader = universe.Ships().front();
+    Assert::IsTrue(trader.kind == CommonLogic::ShipKind::Trader);
+    Assert::IsTrue(trader.state == GameLogic::ShipState::Flying);
+    Assert::IsTrue(trader.origin == universe.Opportunities()[offer].origin);
+    Assert::IsTrue(trader.flight.has_value() && trader.flight->to == cradle);
+    const GameLogic::TraderGoods goods{{0, 4 * CommonLogic::TENTHS_PER_UNIT}, {6 * CommonLogic::TENTHS_PER_UNIT, 0}};
+    Assert::IsTrue(trader.goods == goods);
+    const SimTime docks = trader.flight.has_value() ? trader.flight->arrival : SimTime{};
+    Assert::IsTrue(docks - universe.Now() >= SimDuration::Hours(1));
+    Logger::WriteMessage(std::format("The trader's ship, called at {} ms, docks at Cradle {} ms later.",
+                                     (universe.Now() - SimTime::Start()).InMilliseconds(), (docks - universe.Now()).InMilliseconds())
+                           .c_str());
+
+    const auto amounts = [](const StreamOnly& _run)
+    { return std::pair{_run.universe.PoolAmountTenths(_run.start.materials), _run.universe.PoolAmountTenths(_run.start.propellant)}; };
+    static_cast<void>(universe.AdvanceTo(docks - SimDuration::Milliseconds(1)));
+    static_cast<void>(twin.universe.AdvanceTo(docks - SimDuration::Milliseconds(1)));
+    Assert::IsTrue(amounts(taker) == amounts(twin));
+    Assert::IsFalse(universe.Ships().front().traded);
+
+    static_cast<void>(universe.AdvanceTo(docks));
+    static_cast<void>(twin.universe.AdvanceTo(docks));
+    Assert::IsTrue(universe.Ships().front().traded);
+    Assert::AreEqual(amounts(twin).first - goods.takes.materialsTenths, amounts(taker).first);
+    Assert::AreEqual(std::min(amounts(twin).second + goods.brings.propellantTenths, universe.PoolLimitTenths(taker.start.propellant)),
+                     amounts(taker).second);
+    Assert::IsTrue(universe.Ships().front().state == GameLogic::ShipState::Flying);
+
+    static_cast<void>(
+      universe.AdvanceTo(docks + (docks - universe.Opportunities()[offer].answered.value_or(docks)) + SimDuration::Hours(1)));
+    Assert::IsTrue(universe.Ships().front().state == GameLogic::ShipState::Gone);
+  }
+
+  // D120 and ADR-033: a survey find takes two hours off the item under way at the home Lab, and its
+  // completion moves with it. With less than two hours left the item is done at once, and the item
+  // that waits starts then; what is left over is lost. With nothing under way the find is taken and
+  // does nothing.
+  TEST_METHOD(ASurveyFindTakesTwoHoursOffTheResearchUnderWay)
+  {
+    StreamOnly whole = MakeStreamWithLab();
+    StreamOnly late = MakeStreamWithLab();
+    const std::uint32_t find = NextOpen(whole.universe, OpportunityKind::SurveyFind, SimTime::Start() + SimDuration::Days(14));
+    const SimTime open = whole.universe.Now();
+    static_cast<void>(late.universe.AdvanceTo(open));
+    OrderTwoItems(whole.universe);
+    OrderTwoItems(late.universe);
+    const SimTime due = open + CommonLogic::ResearchDuration(ResearchItem::SettlerShip);
+    Assert::IsTrue(UnderWayDone(whole.universe) == std::optional<SimTime>{due});
+
+    // Taken at once: two hours off, and done then, to the millisecond.
+    const SimTime sooner = due - SimDuration::Hours(CommonLogic::TuningOf(OpportunityKind::SurveyFind).researchHours);
+    Assert::IsFalse(whole.universe.AnswerOpportunity(whole.seat, find, true).has_value());
+    static_cast<void>(whole.universe.AdvanceTo(open));
+    Assert::IsTrue(whole.universe.Opportunities()[find].state == OpportunityState::Taken);
+    Assert::IsTrue(UnderWayDone(whole.universe) == std::optional<SimTime>{sooner});
+    static_cast<void>(whole.universe.AdvanceTo(sooner - SimDuration::Milliseconds(1)));
+    Assert::IsFalse(whole.universe.IsUnlocked(GameLogic::PLAYER_EMPIRE, ResearchItem::SettlerShip));
+    static_cast<void>(whole.universe.AdvanceTo(sooner));
+    Assert::IsTrue(whole.universe.IsUnlocked(GameLogic::PLAYER_EMPIRE, ResearchItem::SettlerShip));
+    Assert::IsTrue(UnderWayDone(whole.universe) == std::optional<SimTime>{sooner + CommonLogic::ResearchDuration(ResearchItem::GuardShip)});
+    Assert::AreEqual(std::size_t{1}, whole.universe.ResearchOf(GameLogic::PLAYER_EMPIRE)->Queue().size());
+
+    // Taken with half an hour left: done the moment it lands, and the next item starts then.
+    const SimTime halfHourLeft = due - SimDuration::Minutes(30);
+    static_cast<void>(late.universe.AdvanceTo(halfHourLeft));
+    Assert::IsFalse(late.universe.AnswerOpportunity(late.seat, find, true).has_value());
+    static_cast<void>(late.universe.AdvanceTo(halfHourLeft));
+    Assert::IsTrue(late.universe.IsUnlocked(GameLogic::PLAYER_EMPIRE, ResearchItem::SettlerShip));
+    Assert::IsTrue(UnderWayDone(late.universe) ==
+                   std::optional<SimTime>{halfHourLeft + CommonLogic::ResearchDuration(ResearchItem::GuardShip)});
+
+    // Nothing under way: the waiting guard ship is canceled, and the next find is taken for nothing.
+    Assert::IsTrue(late.universe.CancelResearch(GameLogic::PLAYER_EMPIRE, ResearchItem::GuardShip).has_value());
+    Assert::IsFalse(UnderWayDone(late.universe).has_value());
+    const std::uint32_t next = NextOpen(late.universe, OpportunityKind::SurveyFind, SimTime::Start() + SimDuration::Days(14));
+    Assert::IsTrue(next != find);
+    const std::int64_t materials = late.universe.PoolAmountTenths(late.start.materials);
+    Assert::IsFalse(late.universe.AnswerOpportunity(late.seat, next, true).has_value());
+    static_cast<void>(late.universe.AdvanceTo(late.universe.Now()));
+    Assert::IsTrue(late.universe.Opportunities()[next].state == OpportunityState::Taken);
+    Assert::IsFalse(UnderWayDone(late.universe).has_value());
+    Assert::AreEqual(materials, late.universe.PoolAmountTenths(late.start.materials));
+  }
+
+  // ADR-005 and ADR-006 across the hooks: a run that takes a survey find and a trader's offer gives
+  // the same state hash played straight through as saved and loaded right after each taking, while
+  // the find's earlier completion is pending, while the trader flies in and back, and as it docks.
+  TEST_METHOD(TheHooksSurviveSavesWithTheSameState)
+  {
+    StreamOnly probe = MakeStreamWithLab();
+    HookScript script;
+    script.find = NextOpen(probe.universe, OpportunityKind::SurveyFind, SimTime::Start() + SimDuration::Days(14));
+    script.findOpen = probe.universe.Now();
+    script.trader = NextOpen(probe.universe, OpportunityKind::TraderOffersPropellant, SimTime::Start() + SimDuration::Days(14));
+    script.traderOpen = probe.universe.Now();
+
+    // The straight run, to find when the trader docks.
+    const SimTime findDone = script.findOpen + CommonLogic::ResearchDuration(ResearchItem::SettlerShip) - SimDuration::Hours(2);
+    const GameLogic::Universe called = PlayHooks(script, script.traderOpen + SimDuration::Minutes(1), {}, false);
+    const std::span<const GameLogic::Ship> ships = called.Ships();
+    Assert::AreEqual(std::size_t{1}, ships.size());
+    const std::optional<CommonLogic::Flight>& flight = ships.front().flight;
+    Assert::IsTrue(flight.has_value());
+    const SimTime docks = flight.has_value() ? flight->arrival : SimTime{};
+    const SimTime until = docks + SimDuration::Days(1);
+
+    const GameLogic::Universe straight = PlayHooks(script, until, {}, false);
+    std::vector<SimTime> reloads = {script.findOpen + SimDuration::Hours(1), findDone, script.traderOpen + SimDuration::Hours(1),
+                                    docks - SimDuration::Minutes(1),         docks,    docks + SimDuration::Hours(1)};
+    std::ranges::sort(reloads);
+    const GameLogic::Universe closed = PlayHooks(script, until, reloads, true);
+    Assert::AreEqual(straight.StateHash(), closed.StateHash());
+
+    // The hooks did their work in both.
+    for (const GameLogic::Universe* universe : {&straight, &closed})
+    {
+      Assert::IsTrue(universe->IsUnlocked(GameLogic::PLAYER_EMPIRE, ResearchItem::SettlerShip));
+      Assert::IsTrue(universe->Ships().front().traded);
+      Assert::IsTrue(universe->Opportunities()[script.find].state == OpportunityState::Taken);
+      Assert::IsTrue(universe->Opportunities()[script.trader].state == OpportunityState::Taken);
+    }
   }
 
   // Arden stays as it is (D86): its universe is in Arden, and runs no stream.
