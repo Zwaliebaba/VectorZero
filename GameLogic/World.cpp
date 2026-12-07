@@ -1563,9 +1563,11 @@ SimTime World::Sack(SettlementId _settlement, const Plunder& _plunder, SimTime _
   transmission.plundered = settlement.kind == CommonLogic::SettlementKind::Home;
   Send(transmission, m_system.BodyPositionAt(body, _now.InSeconds()), std::nullopt, settlement.region, _now, _delayScaleHundredths, _queue);
 
-  // A home cannot fall: its clock restarts with the raiders still there. Anywhere else they go.
+  // A home cannot fall: its clock restarts with the raiders still there. Anywhere else they go, and
+  // from a base's home too, once, with what they took (D167): the overhaul's bases alone, as D135's
+  // walls are, so Arden's homes keep their siege.
   settlement.siegeSince.reset();
-  if (settlement.kind != CommonLogic::SettlementKind::Home)
+  if (settlement.kind != CommonLogic::SettlementKind::Home || settlement.walled)
   {
     for (const ForceId attacker : attackers)
     {

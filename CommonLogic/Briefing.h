@@ -71,11 +71,15 @@ struct BriefingCard
   /// at the same moment: the help standing orders would send (Interface.md 5.4).
   std::vector<std::size_t> help;
 
-  /// Raid and RaidOver: the contact.
+  /// Raid and RaidOver: the contact. A siege's card: the contact of the raid it carries on (D163).
   std::optional<ForceId> contact;
 
   /// RaidOver: when its last situation ended, there.
   std::optional<SimTime> ended;
+
+  /// RaidOver: its siege ended in a sack at home, the raiders leaving with what they took (D167).
+  /// lastTransmission is then the sack's, and the sack is not a card of its own.
+  bool sacked = false;
 
   /// Needs you and Yours to change: the earliest act-by of what it stands for.
   std::optional<SimTime> actBy;

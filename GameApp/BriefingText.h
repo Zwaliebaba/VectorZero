@@ -6,6 +6,7 @@
 #include "Fight.h"
 #include "Ledger.h"
 #include "PlainWords.h"
+#include "Report.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
 #include "Situation.h"
@@ -67,6 +68,12 @@ struct CardText
 };
 
 [[nodiscard]] CardText CardTextOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed);
+
+/// What a sack at home took, the raiders gone with it (D167): "Cradle was sacked at Sat 10:40: the
+/// raiders took 26.4 materials and 12 propellant, and left." Its clock reads from the run's start when
+/// _startSinceMonday is given.
+[[nodiscard]] std::wstring SackText(const CommonLogic::LastTransmission& _sack, const CommonLogic::StarSystem& _system,
+                                    CommonLogic::SimTime _now, std::optional<CommonLogic::SimDuration> _startSinceMonday);
 
 /// The light from the seat to _region's governor, as a duration: "2 min", "4 h 59 min".
 [[nodiscard]] std::wstring LightTo(const SeatFeed& _feed, const CommonLogic::BriefRegion& _region);

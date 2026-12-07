@@ -466,6 +466,42 @@ public:
     Assert::IsTrue(open.universe.Truth().SettlementAt(open.start.settlement).siegeSince.has_value());
   }
 
+  // D167: an undefended Cradle that never answers is sacked once when its siege clock runs out, seven
+  // days on (a home's clock). The
+  // scout leaves with what it took, the siege ends, and no second plunder follows: a home of the
+  // overhaul's bases is not besieged without end, as Arden's are.
+  TEST_METHOD(AnUndefendedHomeIsSackedOnceAndTheRaidersLeave)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    const CommonLogic::ForceId scout = week.raiders.raids[GameLogic::FIRST_WEEK_SCOUT];
+    const std::optional<CommonLogic::Flight>& flight = week.universe.Truth().ForceAt(scout).flight;
+    Assert::IsTrue(flight.has_value());
+    const SimTime arrival = flight.has_value() ? flight->arrival : SimTime{};
+    static_cast<void>(week.universe.AdvanceTo(arrival + SimDuration::Hours(1)));
+    const std::optional<SimTime> since = week.universe.Truth().SettlementAt(week.start.settlement).siegeSince;
+    Assert::IsTrue(since.has_value());
+
+    const auto plunders = [&week]()
+    {
+      const auto transmissions = week.universe.View(week.seat).LastTransmissions();
+      return std::ranges::count_if(transmissions,
+                                   [](const CommonLogic::LastTransmissionReading& _reading) { return _reading.transmission.plundered; });
+    };
+    const SimTime falls = since.value_or(arrival) + CommonLogic::SiegeClock(CommonLogic::SettlementKind::Home);
+    static_cast<void>(week.universe.AdvanceTo(falls + SimDuration::Minutes(1)));
+    const GameLogic::World& truth = week.universe.Truth();
+    Assert::IsFalse(truth.SettlementAt(week.start.settlement).siegeSince.has_value());
+    Assert::IsTrue(truth.DockedAt(scout, week.universe.Now()) != std::optional<CommonLogic::BodyId>{week.cradle});
+    Assert::AreEqual(std::ptrdiff_t{1}, plunders());
+
+    // Days on: one plunder, and no siege. The week-2 raid, which joined the siege on day 11, left too.
+    static_cast<void>(week.universe.AdvanceTo(FirstWeekTime(14, 0)));
+    Assert::IsTrue(week.universe.Truth().DockedAt(week.raiders.raids[GameLogic::FIRST_WEEK_RAID], week.universe.Now()) !=
+                   std::optional<CommonLogic::BodyId>{week.cradle});
+    Assert::IsFalse(week.universe.Truth().SettlementAt(week.start.settlement).siegeSince.has_value());
+    Assert::AreEqual(std::ptrdiff_t{1}, plunders());
+  }
+
   // D120 and 3.1: one opportunity about every 6 hours from the end of the first session, 56 in the
   // model's fortnight, give or take 3; each offered once its light from Marrow is in, and each
   // expiring its kind's hours after that.
