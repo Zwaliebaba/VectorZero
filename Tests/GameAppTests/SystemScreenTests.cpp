@@ -446,10 +446,11 @@ public:
       bench.screen.ChooseBody(bench.marrow);
       static_cast<void>(bench.Frame());
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
-      const std::optional<GameApp::BodyCard>& card = bench.screen.ShownCard();
-      Assert::IsTrue(card.has_value() && card->isFar);
-      Assert::IsFalse(card->hasBase);
-      Assert::IsFalse(card->canSend);
+      Assert::IsTrue(bench.screen.ShownCard().has_value());
+      const GameApp::BodyCard card = bench.screen.ShownCard().value_or(GameApp::BodyCard{});
+      Assert::IsTrue(card.isFar);
+      Assert::IsFalse(card.hasBase);
+      Assert::IsFalse(card.canSend);
       Assert::IsFalse(bench.Shows(L"Send a ship here"), L"D176: a far place is inspected, not acted on, in A");
       Assert::IsFalse(bench.Shows(L"View base ↗"));
     }
