@@ -230,6 +230,7 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
     // A siege standing at one of its places when it arrived, laid by it or joined: the raid goes on
     // until it ends (D163).
     std::vector<std::size_t> sieges;
+    std::vector<std::size_t> endedSieges;
     std::optional<SimTime> siegeEnded;
     for (std::size_t index = 0; index < readings.size(); ++index)
     {
@@ -242,6 +243,7 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
         if (situation.ended.has_value())
         {
           siegeEnded = siegeEnded.has_value() ? std::max(*siegeEnded, *situation.ended) : *situation.ended;
+          endedSieges.push_back(index);
         }
         else
         {
@@ -345,9 +347,35 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
         folded.situations.push_back(card.situations.front());
       }
     }
+    // The sieges that carried it are part of its story, laid by it or joined.
+    folded.situations.insert(folded.situations.end(), endedSieges.begin(), endedSieges.end());
     std::ranges::sort(folded.situations);
+    const auto [repeats, end] = std::ranges::unique(folded.situations);
+    folded.situations.erase(repeats, end);
     const auto at = static_cast<std::ptrdiff_t>(firstMember - _handled.begin());
     std::erase_if(_handled, member);
+
+    // Two raids that one siege carried end together: one story, and one card (D163, D167).
+    const auto shares = [&](const BriefingCard& _card)
+    {
+      return _card.kind == CardKind::RaidOver && _card.region == region &&
+             std::ranges::any_of(endedSieges,
+                                 [&_card](std::size_t _siege) { return std::ranges::binary_search(_card.situations, _siege); });
+    };
+    if (const auto together = std::ranges::find_if(_handled, shares); together != _handled.end())
+    {
+      together->situations.insert(together->situations.end(), folded.situations.begin(), folded.situations.end());
+      std::ranges::sort(together->situations);
+      const auto [again, tail] = std::ranges::unique(together->situations);
+      together->situations.erase(again, tail);
+      together->ended = std::max(together->ended.value_or(*last), *last);
+      if (folded.sacked)
+      {
+        together->sacked = true;
+        together->lastTransmission = folded.lastTransmission;
+      }
+      continue;
+    }
     _handled.insert(_handled.begin() + std::min(at, static_cast<std::ptrdiff_t>(_handled.size())), std::move(folded));
   }
 }

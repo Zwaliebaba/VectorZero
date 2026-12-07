@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D166); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D167); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1107,10 +1107,11 @@ In the order the decisions depend on each other.
 | D160 | 2026-12-07 | The colony's group gains a second small body, so that all four of D114's requests can arise. See `Overhaul.md`. |
 | D161 | 2026-12-07 | Upkeep stays out of B unless the extended model shows it changes something a player sees. See `Overhaul.md`. |
 | D162 | 2026-12-07 | The opportunity stream goes on through weeks 2 and 3 at A's rate, at Cradle; the colony gets none in B. See `Overhaul.md`. |
-| D163 | 2026-12-07 | A raid is one story. When raiders arrive and lay siege, the inbound card gives way to the siege's card, and "Raid on Cradle: over" appears only when the siege ends (beaten off, sacked or paid off), never at the arrival. A home is never taken, so at Cradle that means beaten off or paid off. Why: at the day-5 scout's arrival, the rail called the raid over while Cradle was under siege. See `Overhaul.md` 2.11. |
+| D163 | 2026-12-07 | A raid is one story. When raiders arrive and lay siege, the inbound card gives way to the siege's card, and "Raid on Cradle: over" appears only when the siege ends (beaten off, sacked or paid off), never at the arrival. A raid that arrives into a standing siege is carried on by it, and raids one siege carried close together as one card. Why: at the day-5 scout's arrival, the rail called the raid over while Cradle was under siege. See `Overhaul.md` 2.11. |
 | D164 | 2026-12-07 | Tapping a body without a base of the player's zooms onto it and opens a body sheet: what the survey has found, its sites once surveyed, and "Send a ship here" with the errands that fit (survey, found, move). There is no planet screen until there is a base. See `Overhaul.md`. |
 | D165 | 2026-12-07 | In A, the way out from the base view to the map is a "System" button and a pinch out past the base's widest zoom, a discrete step rather than D100's continuous pinch. The game still opens on the base (D91). See `Overhaul.md`. |
 | D166 | 2026-12-07 | There is one send-ship sheet: the base view's ships strip opens it with a destination chosen from a list, and a body sheet's "Send a ship here" opens it with the destination filled in. See `Overhaul.md`. |
+| D167 | 2026-12-07 | After a sack at home, the raiders leave with their plunder, and the raid closes as "sacked": one sack, and the siege ends with it. For the overhaul's bases only, as D135. Why: a home's siege clock is 7 days, so under the old rule the scout's siege, sacked on day 12, would run on to a second sack past stage A. The 7-day siege's length is left to G0's tuning (noted, not decided). See `Overhaul.md` 2.11. |
 
 ## 13. Glossary
 

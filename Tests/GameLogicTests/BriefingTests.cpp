@@ -438,17 +438,18 @@ public:
     Assert::AreEqual(std::ptrdiff_t{1}, plundered(), L"the siege ends in a sack");
     BriefingBench bench(run);
     const CommonLogic::Briefing briefing = bench.Read();
-    // The scout's raid and the week-2 raid that joined its siege on day 11 both end with the sack.
+    // The scout's raid and the week-2 raid that joined its siege on day 11 end together with the sack:
+    // one story, one card, holding the siege.
+    Assert::AreEqual(std::ptrdiff_t{1}, std::ranges::count(briefing.cards, CardKind::RaidOver, &BriefingCard::kind));
     const auto over = std::ranges::find(briefing.cards, CardKind::RaidOver, &BriefingCard::kind);
-    Assert::IsTrue(over != briefing.cards.end());
-    for (const BriefingCard& card : briefing.cards)
-    {
-      if (card.kind == CardKind::RaidOver)
-      {
-        Assert::IsTrue(card.sacked && card.group == BriefingGroup::HandledForYou);
-        Assert::IsTrue(run.View().LastTransmissions()[card.lastTransmission].transmission.plundered);
-      }
-    }
+    Assert::IsTrue(over != briefing.cards.end() && over->sacked && over->group == BriefingGroup::HandledForYou);
+    Assert::IsTrue(over != briefing.cards.end() && run.View().LastTransmissions()[over->lastTransmission].transmission.plundered);
+    Assert::IsTrue(over != briefing.cards.end() &&
+                   std::ranges::any_of(over->situations,
+                                       [&run](std::size_t _index) {
+                                         return run.View().Situations()[_index].report.situation.about.kind ==
+                                                CommonLogic::SituationKind::SettlementUnderAssault;
+                                       }));
     Assert::IsFalse(
       std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::LastTransmission; }));
     Assert::IsFalse(std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::Raid; }));
