@@ -413,7 +413,8 @@ public:
     Game refused = MakeStart();
     GameLogic::Universe& universe = refused.universe;
     const std::optional<GameLogic::SettlementId> other =
-      universe.AddSettlement(EMPIRE, *universe.System().FindBody("Brask"), refused.start.region, CommonLogic::SettlementKind::Outpost, {});
+      universe.AddSettlement(EMPIRE, universe.System().FindBody("Brask").value_or(CommonLogic::BodyId{}), refused.start.region,
+                             CommonLogic::SettlementKind::Outpost, {});
     Assert::IsTrue(other.has_value());
     Assert::IsFalse(universe.AddOutpost({other.value_or(GameLogic::SettlementId{}), 0, 5, Levels(1, 5, 1)}).has_value());
     Assert::IsFalse(universe.AddOutpost({refused.start.settlement, 0, 5, Levels(1, 1, 1)}).has_value());

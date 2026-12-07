@@ -190,7 +190,7 @@ public:
     Assert::IsTrue(mine != nullptr && lab != nullptr);
     Assert::IsTrue(mine->done.has_value());
     Assert::IsFalse(lab->done.has_value());
-    Assert::IsTrue(lab->finishes == *mine->done + CommonLogic::BuildDuration(ModuleKind::Lab, 1));
+    Assert::IsTrue(mine->done.has_value() && lab->finishes == *mine->done + CommonLogic::BuildDuration(ModuleKind::Lab, 1));
     Assert::IsTrue(lab->refund == CommonLogic::BuildCost(ModuleKind::Lab, 1));
   }
 
@@ -246,13 +246,13 @@ public:
       for (std::int32_t site = -2; site <= 7; ++site)
       {
         const std::optional<std::int32_t> given = site == -2 ? std::nullopt : std::optional<std::int32_t>{site};
-        std::optional<BuildRefusal> server = home.universe.BuildRefusalAt(home.start.outpost, kind, given);
-        if (server == BuildRefusal::GoodsShort)
-        {
-          server.reset();
-        }
+        // Each side as a code, -1 for none, so that a failure names both reasons.
+        const std::optional<BuildRefusal> server = home.universe.BuildRefusalAt(home.start.outpost, kind, given);
+        const std::optional<BuildRefusal> client = CommonLogic::RefusalFor(report.state, kind, given);
+        const std::int32_t serverCode = server.has_value() && *server != BuildRefusal::GoodsShort ? static_cast<std::int32_t>(*server) : -1;
+        const std::int32_t clientCode = client.has_value() ? static_cast<std::int32_t>(*client) : -1;
         const std::wstring what = std::to_wstring(static_cast<int>(kind)) + L" on " + std::to_wstring(site);
-        Assert::IsTrue(server == CommonLogic::RefusalFor(report.state, kind, given), what.c_str());
+        Assert::AreEqual(serverCode, clientCode, what.c_str());
       }
     }
   }
