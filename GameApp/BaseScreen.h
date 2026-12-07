@@ -16,9 +16,11 @@ namespace GameApp
 /// What the base view asks of the client after a frame.
 struct BaseScreenResult
 {
-  bool close = false;     // "Briefing": back to the seat screens
-  bool queued = false;    // a build was queued, or an answer sent; the snapshot is out of date
-  bool sheetOpen = false; // the site sheet or the answer sheet is on screen
+  bool close = false;           // "Briefing": back to the seat screens
+  bool queued = false;          // a build was queued, or an answer sent; the snapshot is out of date
+  bool sheetOpen = false;       // the site sheet or the answer sheet is on screen
+  bool system = false;          // "System", or a pinch out past the base's widest: out to the system map (D165)
+  std::optional<RailJump> jump; // a card of the rail, for the system screen to route (SA.8); see RouteJumps
 };
 
 /// Where the base view put things on its last frame, for tests and for whoever must point at them.
@@ -33,7 +35,17 @@ struct BaseLayout
   std::vector<NeuronClient::Rect> siteMarks;  // by site
   std::vector<NeuronClient::Rect> siteLabels; // by site
   NeuronClient::Rect walls;                   // the walls' badge on the rim (D131)
+  std::optional<NeuronClient::Rect> system;   // the "System" button, where it is offered (D165)
 };
+
+/// How far the fingers of one pinch must close, as a share of how far apart they started, before the
+/// base view goes out to the system map (D165). The base has one zoom, so its widest is where it
+/// stands, and the pinch is a discrete step: it does not scale the base on the way. A guess.
+inline constexpr float PINCH_OUT_TO_SYSTEM_SHARE = 0.75f;
+
+/// How many notches of the wheel towards the player, in one turn of it, go out to the system map, as
+/// the pinch does on a touch screen (D165). A guess.
+inline constexpr float WHEEL_OUT_TO_SYSTEM_NOTCHES = 1.0f;
 
 /// The base view, or planet screen (SA.5, D85, D102, D103): the body drawn large and lit with its build
 /// sites on its surface and round its rim, the top bar with the pool and its age, the build queue,
@@ -43,6 +55,20 @@ struct BaseLayout
 class BaseScreen
 {
 public:
+  BaseScreen() = default;
+  /// The planet screen of the outpost on _outpost (SA.8). Each outpost has its own, with its own
+  /// sheet, selection and rail.
+  explicit BaseScreen(CommonLogic::BodyId _outpost) noexcept
+    : m_outpost(_outpost)
+  {
+  }
+
+  /// The body whose outpost this screen shows; nothing for the fixture's base, which stands nowhere.
+  [[nodiscard]] std::optional<CommonLogic::BodyId> Outpost() const noexcept
+  {
+    return m_outpost;
+  }
+
   BaseScreenResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const BaseOrders& _orders);
 
   [[nodiscard]] const BaseLayout& Layout() const noexcept
@@ -64,16 +90,32 @@ public:
     m_offersBriefing = _offered;
   }
 
+  /// Whether the base view is one of the system screen's planet screens (SA.8, D165): its top bar
+  /// offers "System", a pinch out past its widest goes out to the map, and its rail's jumps are handed
+  /// to the system screen in the result rather than done here, since a jump may land on another
+  /// outpost or the map.
+  void OfferSystem(bool _offered) noexcept
+  {
+    m_offersSystem = _offered;
+  }
+
 private:
   void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result);
   void ShowPool(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowSummary(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, bool _oneLine);
   void ShowBody(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+  /// Whether this frame's input pinched or wheeled out past the base's widest (D165).
+  [[nodiscard]] bool WentOut(const NeuronClient::Ui& _ui) noexcept;
 
   SiteSheet m_sheet;
   AnswerSheet m_answer;
   bool m_offersBriefing = true;
+  bool m_offersSystem = false;
+  std::optional<CommonLogic::BodyId> m_outpost;
+  float m_pinchShare = 1.0f;   // how far the pinch under way has closed, of where it started
+  float m_wheelNotches = 0.0f; // the wheel towards the player, since the frame it last turned away
+  bool m_wentOut = false;      // this pinch has already gone out to the map
   EventRail m_rail;
   std::optional<std::uint32_t> m_selected;  // the site whose sheet is open, ringed on the body
   bool m_markQueue = false;                 // a card jumped to the queue

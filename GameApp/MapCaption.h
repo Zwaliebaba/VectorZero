@@ -4,6 +4,7 @@
 #include "Ids.h"
 #include "Ledger.h"
 #include "PlaceView.h"
+#include "SeatText.h"
 #include "SimTime.h"
 #include "StarSystem.h"
 #include "Track.h"
@@ -33,20 +34,24 @@ struct MapCaption
 [[nodiscard]] std::wstring_view StateWords(CommonLogic::TrackState _state) noexcept;
 
 /// The caption of the contact of _track, which the seat's view puts as _assessment says at _now.
-/// "It could reach" names the earliest of _settlements the contact could reach and stop at.
+/// "It could reach" names the earliest of _settlements the contact could reach and stop at. Every
+/// clock in a caption reads from the run's start, _startSinceMonday after its first Monday 00:00.
 [[nodiscard]] MapCaption CaptionForContact(const CommonLogic::Track& _track, const CommonLogic::TrackAssessment& _assessment,
                                            CommonLogic::SimTime _now, const CommonLogic::StarSystem& _system,
-                                           std::span<const CommonLogic::BodyId> _settlements);
+                                           std::span<const CommonLogic::BodyId> _settlements,
+                                           CommonLogic::SimDuration _startSinceMonday = CommonLogic::SimDuration::Hours(RUN_START_HOUR));
 
 /// The caption of one of the seat's own forces, named _name, last heard of in _reading, at _place
 /// now: docked at _dockedAt, or flying _flight; _presumed while an order to it is unheard of.
 [[nodiscard]] MapCaption CaptionForForce(std::wstring_view _name, const CommonLogic::ForceReading& _reading, CommonLogic::BodyId _dockedAt,
                                          const CommonLogic::Flight* _flight, bool _presumed, CommonLogic::SimTime _now,
-                                         const CommonLogic::StarSystem& _system);
+                                         const CommonLogic::StarSystem& _system,
+                                         CommonLogic::SimDuration _startSinceMonday = CommonLogic::SimDuration::Hours(RUN_START_HOUR));
 
 /// The caption of where you are.
 [[nodiscard]] MapCaption CaptionForSeat(const CommonLogic::SeatLocation& _seat, CommonLogic::SimTime _now,
-                                        const CommonLogic::StarSystem& _system);
+                                        const CommonLogic::StarSystem& _system,
+                                        CommonLogic::SimDuration _startSinceMonday = CommonLogic::SimDuration::Hours(RUN_START_HOUR));
 
 /// The caption of a body, with how long news takes from it to the seat at the run's delay scale.
 [[nodiscard]] MapCaption CaptionForBody(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body,

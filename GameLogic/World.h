@@ -451,6 +451,12 @@ public:
   bool Dispatch(CommonLogic::ForceId _force, CommonLogic::BodyId _to, const CommonLogic::FlightProfile& _profile, CommonLogic::SimTime _now,
                 std::int32_t _delayScaleHundredths, EventQueue& _queue);
 
+  /// Tells _region what _identification names, at _now, as a shadow's sighting is told (section 13):
+  /// the region hears it at once, and passes it on to its empire's seats. A trader's call names its
+  /// ship this way (D140, ADR-037).
+  void Announce(CommonLogic::PlaceId _region, const CommonLogic::Identification& _identification, CommonLogic::SimTime _now,
+                std::int32_t _delayScaleHundredths, EventQueue& _queue);
+
   /// _force arrives at the end of the flight that arrives at _arrival: it meets what is there.
   /// Nothing happens for a flight that has since been replaced, or a force that has been destroyed.
   void Arrive(CommonLogic::ForceId _force, CommonLogic::SimTime _arrival, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths,

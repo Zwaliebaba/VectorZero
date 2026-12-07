@@ -1077,6 +1077,16 @@ bool World::Dispatch(ForceId _force, CommonLogic::BodyId _to, const CommonLogic:
   return true;
 }
 
+void World::Announce(PlaceId _region, const CommonLogic::Identification& _identification, SimTime _now, std::int32_t _delayScaleHundredths,
+                     EventQueue& _queue)
+{
+  if (_region.index >= m_places.size() || m_places[_region.index].kind != PlaceKind::Region)
+  {
+    return;
+  }
+  Send(_identification, PlacePositionAt(_region, _now.InSeconds()), std::nullopt, _region, _now, _delayScaleHundredths, _queue);
+}
+
 bool World::Launch(ForceId _force, CommonLogic::BodyId _to, const CommonLogic::FlightProfile& _profile, SimTime _now, EventQueue& _queue)
 {
   if (_force.index >= m_forces.size() || _to.index >= m_system.BodyCount())
