@@ -188,11 +188,11 @@ void OpportunityStream::Land(Universe& _universe, std::uint32_t _index)
     opportunity.state = OpportunityState::Lapsed;
     return;
   }
-  if (costMaterials > 0)
+  if (costMaterials > 0 && materials.has_value())
   {
     _universe.Pay(*materials, costMaterials);
   }
-  if (costPropellant > 0)
+  if (costPropellant > 0 && propellant.has_value())
   {
     _universe.Pay(*propellant, costPropellant);
   }
@@ -216,9 +216,9 @@ void OpportunityStream::Land(Universe& _universe, std::uint32_t _index)
     return;
   case OpportunityKind::BodyWorthClaiming:
     // The claim is the opportunity itself, taken: its origin is the body, kept for stage B.
-    return;
   case OpportunityKind::TraderOffersPropellant:
   case OpportunityKind::TraderOffersMaterials:
+    // A trader's offer was answered above, and never reaches here.
     return;
   }
 }
