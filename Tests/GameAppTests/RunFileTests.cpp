@@ -219,12 +219,16 @@ public:
     }
     Assert::AreEqual(std::wstring(L"unknown"), RunFile::FormatNameOf(path));
 
-    // And the launch says so in Launch.log.
-    Assert::IsTrue(GameApp::AppendLaunchLog(folder, "Run.sav could not be read"));
+    // What a launch does: the unknown file is set aside under its name, and Launch.log says so.
+    const std::optional<std::filesystem::path> unknown = GameApp::SetAsideUnreadableRun(folder);
+    Assert::AreEqual(std::wstring(L"Run.sav.unreadable-unknown"), unknown.value_or(std::filesystem::path{}).filename().wstring());
+    Assert::IsFalse(std::filesystem::exists(path));
+    Assert::IsFalse(GameApp::SetAsideUnreadableRun(folder).has_value(), L"no file, nothing set aside, nothing logged");
     std::ifstream log(folder / GameApp::LAUNCH_LOG_FILE_NAME, std::ios::binary);
     std::string line;
     std::getline(log, line);
-    Assert::AreEqual(std::string("Run.sav could not be read\r"), line);
+    Assert::AreEqual(std::string("Run.sav could not be read, and was set aside as Run.sav.unreadable-unknown; a new run began.\r"), line);
+    Assert::IsFalse(static_cast<bool>(std::getline(log, line)));
     log.close();
     std::filesystem::remove_all(folder);
   }

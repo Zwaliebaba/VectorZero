@@ -60,4 +60,9 @@ inline constexpr const wchar_t* LAUNCH_LOG_FILE_NAME = L"Launch.log";
 /// Appends _line, and a CR LF, to Launch.log in _runFolder. True when it was written.
 bool AppendLaunchLog(const std::filesystem::path& _runFolder, std::string_view _line);
 
+/// What a launch does when its run host could not restore Run.sav in _runFolder (ADR-006): sets the
+/// file aside with RunFile::SetAside, and says so in Launch.log, so that the new run's first save
+/// never writes over it. Where it went, or nothing when there was no file or it could not be moved.
+std::optional<std::filesystem::path> SetAsideUnreadableRun(const std::filesystem::path& _runFolder);
+
 } // namespace GameApp

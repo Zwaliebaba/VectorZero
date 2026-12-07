@@ -182,6 +182,17 @@ std::optional<std::filesystem::path> RunFile::SetAside(const std::filesystem::pa
   return std::nullopt;
 }
 
+std::optional<std::filesystem::path> SetAsideUnreadableRun(const std::filesystem::path& _runFolder)
+{
+  const std::optional<std::filesystem::path> aside = RunFile::SetAside(RunFile::PathIn(_runFolder));
+  if (aside.has_value())
+  {
+    static_cast<void>(AppendLaunchLog(
+      _runFolder, std::format("Run.sav could not be read, and was set aside as {}; a new run began.", aside->filename().string())));
+  }
+  return aside;
+}
+
 bool AppendLaunchLog(const std::filesystem::path& _runFolder, std::string_view _line)
 {
   std::ofstream file(_runFolder / LAUNCH_LOG_FILE_NAME, std::ios::binary | std::ios::app);
