@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D134); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D135); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1079,6 +1079,7 @@ In the order the decisions depend on each other.
 | D132 | 2026-12-07 | The charter's timing (D108) is decided after the rerun: research costs are retuned only if a rushed charter still lands after day 8. See `Overhaul.md`. |
 | D133 | 2026-12-07 | Defences 1 needs no research and only Command 1, so every base can build it at any time, from the start; the Dug-in defences research unlocks level 2 and up, which also need whatever Command level the tables set. The Dock keeps Command 2. See `Overhaul.md`. |
 | D134 | 2026-12-07 | The day-3 scout has one point of strength, not half: points stay whole, as GameLogic holds them. The model's fight follows GameLogic's, in which one guard ship dug in at Cradle makes the scout refuse battle at 3:2 and go home. See `Overhaul.md`. |
+| D135 | 2026-12-07 | A base's Defences defend it with their dug-in points even when no ship stands there: with no guard the walls are the defender, dug in and there first, and the raider decides first at 3:2; with a guard, its points and the dug-in points add up. Dug-in points come only from Defences' levels, none at level 0. Bases only, not Arden's settlements. See `Overhaul.md`. |
 
 ## 13. Glossary
 

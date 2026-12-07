@@ -201,7 +201,7 @@ UPKEEP_PROPELLANT_TENTHS_PER_POINT_PER_DAY = 2
 # ── The scripted raids (D50, D115, D122) ─────────────────────────────────────────────────────────────────────────
 # (name, launch day and hour, strength on section 13's scale). Each launches from the raider's base at 1 g and is
 # sighted as it launches. The day-3 scout has one point (D134): points stay whole, as GameLogic holds them, and one
-# guard ship dug in at Cradle makes it refuse battle at 3:2. The first raid that can hurt comes in week 2: two
+# guard ship dug in at Cradle, or Defences 2 with no ship (D135), makes it refuse battle at 3:2. The first raid that can hurt comes in week 2: two
 # points, which one guard alone cannot beat.
 RAIDS = [('Raider scout', (3, 10), 1),
          ('Raid', (9, 10), 2)]

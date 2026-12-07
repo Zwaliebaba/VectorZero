@@ -239,18 +239,32 @@ class Run:
 
   def Fight(self, raid):
     """Section 13's fight as GameLogic plays it (World::Arrive, CommonLogic::Fight), at Cradle against one raid.
-    Dug-in points count only for a guard at its own settlement (EffectivePoints): with no guard there is no
-    defender, and the home is besieged. The raider, arriving, decides first whether to fight at its odds, then the
+    Dug-in points come from Defences' levels (DefensesDugInPoints) and add to a guard at its own settlement; with no
+    guard, the walls defend alone (D135), and with neither there is no defender and the home is besieged. The raider, arriving, decides first whether to fight at its odds, then the
     guard at its own; a guard that will not fight goes inside the walls. At double strength the stronger side wins
     outright and loses half the loser's points; otherwise each loses half the other's, at least one, and a die adds
     one more to one side."""
     guard, raider = self.Guards(), raid['strength']
-    dugIn = self.DugIn() if guard > 0 else 0
+    dugIn = self.DugIn()
     counted = guard + dugIn
     against = f'guard {guard} + dug in {dugIn} against {raider:g}'
     siege = 'a siege of the home; plundered after 7 days unless bought off (20 materials) or relieved'
-    if guard == 0:
+    if counted == 0:
       return f'{against}: no defender, {siege}'
+    if guard == 0:
+      # D135: a base's walls defend it with their dug-in points when no ship stands there, dug in and there
+      # first. The raider decides first; the walls cannot refuse, and lose no points: they hold unless the raider
+      # beats them outright or outlasts them.
+      if not Accepts(raider, counted):
+        return f'{against}: the raider refuses battle and goes home, the walls hold'
+      if counted >= 2 * raider:
+        return f'{against}: the raider is destroyed by the walls'
+      if raider >= 2 * counted:
+        return f'{against}: the walls fall; {siege}'
+      left = max(0, raider - 1)
+      if left == 0 or counted >= left:
+        return f'{against}: the raider loses 1 and falls back, the walls hold (it hurts the raider)'
+      return f'{against}: the raider loses 1 and holds the field; {siege}'
     if not Accepts(raider, counted):
       return f'{against}: the raider refuses battle and goes home, the guard loses 0'
     if not Accepts(counted, raider):

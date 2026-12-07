@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D134); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D135); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D134). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D135). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -341,6 +341,8 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 **Decided (D134). The day-3 scout has one point of strength, not half.** Points stay whole, as GameLogic holds them. The model's fight follows GameLogic's: a guard at its own settlement counts its dug-in points, a settlement with no guard has no defender and is besieged, and one guard ship dug in at Cradle makes the scout refuse battle at 3:2 and go home.
 
+**Decided (D135). A base's Defences defend it with their dug-in points even when no ship stands there.** With no guard, the walls are the defender, dug in and there first; the raider decides first, at 3:2, whether to fight them. With a guard, the guard's points and the dug-in points add up. Dug-in points come only from Defences' levels, none at level 0. This applies to bases only, not to Arden's settlements.
+
 ## 3. The outpost's modules
 
 **Decided (D97). There are ten kinds of module.** The conductor's first proposal, on the two goods of D45, is decided, and the owner added Defences, Dock and Habitat to it:
@@ -457,7 +459,7 @@ Flight times are 2√(d/a) (MvpPlan 3.3).
 
 **The scripted raids (D122), chosen.** Each raid launches 0.5 AU out, at 1 g. Command's own 1 AU hard-burn reach sees it at launch, so each gives two days of warning.
 
-- **The raider scout** launches at 10:00 on day 3, with one point of strength (D134): Arden's smallest raid, and as strong as one guard ship. Points stay whole, as GameLogic holds them. One guard dug in at Cradle counts two, so the scout refuses battle at 3:2 and goes home.
+- **The raider scout** launches at 10:00 on day 3, with one point of strength (D134): Arden's smallest raid, and as strong as one guard ship. Points stay whole, as GameLogic holds them. One guard dug in at Cradle counts two, and so do Defences 2 alone (D135): either makes the scout refuse battle at 3:2 and go home.
 - **The first raid that can hurt** launches at 10:00 on day 9, with strength 2. One guard alone cannot beat it.
 
 **Opportunities (D120), chosen.** One opportunity arrives about every 6 hours, which is about 4 a day. It comes day and night, starting from the end of the first session, and each arrival time is shifted by up to 90 minutes either way. A pinned generator with seed 120 draws both the times and the kinds, so every run sees the same stream. Each opportunity is decided in two taps, take or decline, and the model counts either as a decision. Costs and gains are materials/propellant.
@@ -483,15 +485,15 @@ Flight times are 2√(d/a) (MvpPlan 3.3).
 
 #### What the model shows
 
-The model plays six runs: three visit patterns (keen, normal and busy) and two research orders (rushed and balanced). The runs include D120's opportunities and D122's answer in person. All figures below are measured, except where marked, from the start of D128 (100 materials and 40 propellant), with D129's answer, D130's guard at 30 materials, Defences on no site (D131) Defences 1 at Command 1 without research (D133), and the scout at one point under GameLogic's fight (D134). **With the scout at one point (D134) and GameLogic's fight, the day-3 scout wins in every run and the week-2 raid in five of six: no guard stands, and dug-in points count only for a guard. The rushed charter lands on day 8, not in week 1.** These are reported, not tuned (D132).
+The model plays six runs: three visit patterns (keen, normal and busy) and two research orders (rushed and balanced). The runs include D120's opportunities and D122's answer in person. All figures below are measured, except where marked, from the start of D128 (100 materials and 40 propellant), with D129's answer, D130's guard at 30 materials, Defences on no site (D131) Defences 1 at Command 1 without research (D133), the scout at one point under GameLogic's fight (D134), and the walls defending alone (D135). **With the walls defending alone (D135), the day-3 scout and the week-2 raid are held in every run, and mostly without a guard. A balanced player's walls turn the raid away; a rushed player's walls fight it. The rushed charter lands on day 8, not in week 1.** These are reported, not tuned (D132).
 
 | Check | Result |
 |---|---|
 | D50's first session, from 19:00 | Holds. The session takes 11 decisions and about 32 taps, and ends with the standing answer set and Defences 1 ordered. It leaves something due within hours (Shipyard 2 at 22:05, Defences 1 at 22:59, the survey ship at Veil at 23:00), something due tomorrow (the settler ship researched at 07:16, the guard ship at 19:16) and something due next week (the survey ship at Marrow on day 8). |
 | The day-3 scout: warning | Holds. It is seen at 10:04 on day 3 and arrives at 10:31 on day 5, which is 2 days of warning. The first visit after the sighting comes 1 d 14 h (busy) to 1 d 22 h (keen and normal) before it arrives. |
-| The day-3 scout: the answer holds (D122) | **Fails in all six runs.** No guard stands when it arrives, so there is no defender: the home is besieged, and plundered after 7 days unless bought off (20 materials) or relieved. Defences 1 stands in every run (ordered in the first session, on the evening of day 2, or at 07:00 or 08:00 on day 4 once its staff was housed), but in GameLogic's fight a dug-in point counts only for a guard. At the first visit after the sighting the guard, at 30 materials, could be paid for in no run (2 to 15 spendable). With the guard at 25 materials the scout refuses battle in 3 runs of six; at 20, in 4 (and a fifth fights it to a draw); at 15 or less, in all six. |
-| The answer's cost | The scout's answer is 1 decision and 2 taps; it canceled nothing in any run, because the guard could not be funded even by canceling every build that may go. The week-2 answer canceled one build in one run (normal rushed: a waiting Command 3, to pay for Defences 2). |
-| The week-2 raid | **Wins in five runs of six.** It has strength 2, launches on day 9 and arrives on day 11, with 2 days of warning. Only normal balanced has a guard by then, ordered at 22:30 on day 10: with it and 4 dug-in points the raid refuses battle and goes home. In the other five no guard stands and the home is besieged. A guard is first ordered between 22:30 on day 10 and 08:00 on day 15. |
+| The day-3 scout: the answer holds (D122) | **Holds in all six runs, on the walls alone (D135).** No guard stands when it arrives; Defences 1 stands in all six. In the two balanced runs that had Dug-in defences, Defences 2 stood (since 12:30 and 20:00 on day 4) and the scout refused battle and went home. In the other four one dug-in point met it: the scout fought, lost its point, and the walls held. Defences 1 went in during the first session, on the evening of day 2, or at 07:00 or 08:00 on day 4 once its staff was housed. At the first visit after the sighting the guard, at 30 materials, could be paid for in no run (2 to 15 spendable). |
+| The answer's cost | The scout's answer is 1 decision and 2 taps; it canceled nothing in any run, because the guard could not be funded even by canceling every build that may go, and Defences 1 already stood or waited only on staff. The week-2 answer canceled one build in one run (normal rushed: a waiting Command 3, to pay for Defences 2). |
+| The week-2 raid | **Held in every run; it separates rushed from balanced only by whether a fight happens.** It has strength 2, launches on day 9 and arrives on day 11, with 2 days of warning. Every balanced run turns it away: the walls with 4 dug-in points, or in normal balanced a guard and 4. Every rushed run meets it with the walls alone, 2 or 3 dug-in points: the raider fights, loses a point and falls back, and the walls hold. In the model the walls lose nothing, so the rushed player is not hurt. A guard is first ordered between 22:30 on day 10 and 08:00 on day 15. |
 | The charter rushed, by the end of week 1 | **Not by the end of week 1, but not after day 8 (D132):** 00:00 to 02:00 on day 8 (normal, keen, busy). Under D128 alone it was 06:30 on day 9 to 14:00 on day 10. |
 | The charter in normal play, in week 2 | Holds: 18:30 on day 10 to 14:00 on day 11. Veil is founded on the night of day 4. |
 | Normal pattern: zero-decision visits, at most about 1 in 5 (D120) | Holds. Week 1 has 1 and 2 of 25 visits with no decision (rushed, then balanced). Week 2 has 2 and 3 of 31. Before the stream, week 2 had 13 to 17 of 31. |
@@ -520,7 +522,7 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 
 #### What does not hold, and the guesses
 
-- **No guard stands for either raid in most runs.** At 30 materials the stores never hold a guard's price above the reserve in time, and in GameLogic's fight Defences alone defend nothing, so both scripted raids besiege the home. It is reported here, not tuned (D129).
+- **The walls carry the defence, and the guard comes late.** At 30 materials the stores never hold a guard's price above the reserve in time, so both raids meet Defences alone in five runs of six. Under D135 the walls hold every time. How much a fight against the walls costs the base is not yet in the model: it takes no loss there, so the week-2 raid no longer hurts a rushed player (D122). That is reported here, not tuned.
 - **The rushed charter lands on day 8, not in week 1.** It is no later than day 8, so D132 does not retune research costs.
 - **Busy visits are long.** A busy player meets 4 to 5 decisions a visit on average, and up to 11. That is still under 10 minutes, but more than 3 decisions a visit. It is the price of a stream that outlasts the busy player's gaps (D121).
 - **Keen visits are still often empty.** In week 2, 20 to 22 of 54 keen visits have no decision. That is accepted by D121: extra visits are for pleasure.
