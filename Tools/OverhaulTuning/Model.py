@@ -100,7 +100,8 @@ class Run:
     self.veilFoundedAt = None
     self.standing = None
     self.raids = [{'name': name, 'strength': strength, 'launchAt': At(*launch), 'launch': None, 'seen': None,
-                   'arrive': None, 'fight': None, 'answered': None} for name, launch, strength in T.RAIDS]
+                   'arrive': None, 'fight': None, 'answered': None, 'wallsBefore': 0, 'wallsAfter': 0, 'guardsLost': 0,
+                   'rebuilt': None, 'stores': None, 'defencesSpent': 0} for name, launch, strength in T.RAIDS]
     self.opportunities = Opportunities()
     self.claims = 0
     self.log = []
@@ -179,6 +180,10 @@ class Run:
         settlement['modules'][item['kind']] = item['level']
         self.built += item['minutes']
         self.log.append((t, f'{name}: {item["kind"]} {item["level"]} finished'))
+        if name == 'Cradle' and item['kind'] == 'Defences':
+          for raid in self.raids:
+            if raid['fight'] and raid['rebuilt'] is None and item['level'] >= raid['wallsBefore'] > raid['wallsAfter']:
+              raid['rebuilt'] = t
       self.StartWaiting(name)
       settlement['idle'] += self.Crews(name) - sum(1 for item in queue if item['end'] is not None)
     if self.lab and self.lab[0]['end'] <= t:
@@ -220,6 +225,8 @@ class Run:
         raid.update(launch=t, seen=t + T.LightMinutes(distance),
                     arrive=t + T.FlightMinutes(distance, T.RAIDER_THRUST_G))
       if raid['launch'] is not None and raid['fight'] is None and t >= raid['arrive']:
+        raid['stores'] = (self.materials, self.propellant)
+        raid['defencesSpent'] = self.bought.get('Defences', [0, 0])[0]
         raid['fight'] = self.Fight(raid)
 
   def Guards(self):
@@ -240,41 +247,65 @@ class Run:
   def Fight(self, raid):
     """Section 13's fight as GameLogic plays it (World::Arrive, CommonLogic::Fight), at Cradle against one raid.
     Dug-in points come from Defences' levels (DefensesDugInPoints) and add to a guard at its own settlement; with no
-    guard, the walls defend alone (D135), and with neither there is no defender and the home is besieged. The raider, arriving, decides first whether to fight at its odds, then the
-    guard at its own; a guard that will not fight goes inside the walls. At double strength the stronger side wins
-    outright and loses half the loser's points; otherwise each loses half the other's, at least one, and a die adds
-    one more to one side."""
+    guard, the walls defend alone (D135), and with neither there is no defender and the home is besieged. The raider,
+    arriving, decides first whether to fight at its odds, then the guard at its own; a guard that will not fight goes
+    inside the walls, and the walls cannot refuse. At double strength the stronger side wins outright and loses half
+    the loser's points; otherwise each loses half the other's, at least one. The die is not thrown. What the defence
+    loses falls on the guard ships first, then on the walls, and each dug-in point the walls lose takes Defences down
+    a level, to the level whose dug-in points are what is left (D136)."""
     guard, raider = self.Guards(), raid['strength']
     dugIn = self.DugIn()
     counted = guard + dugIn
+    level = self.settlements['Cradle']['modules'].get('Defences', 0)
+    raid.update(wallsBefore=level, wallsAfter=level, guardsLost=0)
     against = f'guard {guard} + dug in {dugIn} against {raider:g}'
     siege = 'a siege of the home; plundered after 7 days unless bought off (20 materials) or relieved'
     if counted == 0:
       return f'{against}: no defender, {siege}'
-    if guard == 0:
-      # D135: a base's walls defend it with their dug-in points when no ship stands there, dug in and there
-      # first. The raider decides first; the walls cannot refuse, and lose no points: they hold unless the raider
-      # beats them outright or outlasts them.
-      if not Accepts(raider, counted):
-        return f'{against}: the raider refuses battle and goes home, the walls hold'
-      if counted >= 2 * raider:
-        return f'{against}: the raider is destroyed by the walls'
-      if raider >= 2 * counted:
-        return f'{against}: the walls fall; {siege}'
-      left = max(0, raider - 1)
-      if left == 0 or counted >= left:
-        return f'{against}: the raider loses 1 and falls back, the walls hold (it hurts the raider)'
-      return f'{against}: the raider loses 1 and holds the field; {siege}'
     if not Accepts(raider, counted):
-      return f'{against}: the raider refuses battle and goes home, the guard loses 0'
-    if not Accepts(counted, raider):
+      return f'{against}: the raider refuses battle and goes home, nothing lost'
+    if guard and not Accepts(counted, raider):
       return f'{against}: the guard refuses battle and is taken inside the walls; {siege}'
     if counted >= 2 * raider:
-      return f'{against}: the raider is destroyed, the guard loses {raider // 2}'
-    if raider >= 2 * counted:
-      return f'{against}: the guard is destroyed; {siege}'
-    return (f'{against}: each side loses {max(1, raider // 2)} and {max(1, guard // 2)}, and the die one more to '
-            f'one of them (it hurts)')
+      lost, raiderLeft, holds, how = raider // 2, 0, True, 'the raider is destroyed'
+    elif raider >= 2 * counted:
+      lost, raiderLeft, holds, how = counted, max(0, raider - counted // 2), False, 'the defence is destroyed'
+    else:
+      lost = max(1, raider // 2)
+      raiderLeft = max(0, raider - max(1, counted // 2))
+      holds = counted - lost >= raiderLeft   # a tie goes to the walls, there first
+      how = 'the raider is destroyed' if raiderLeft == 0 else \
+        f'the raider loses {raider - raiderLeft} and {"falls back" if holds else "holds the field"}'
+    lost = min(lost, counted)
+    guardsLost = min(lost, guard)
+    wallsLeft = dugIn - (lost - guardsLost)
+    self.LoseGuards(guardsLost)
+    after = self.Breach(wallsLeft)
+    raid.update(wallsAfter=after, guardsLost=guardsLost)
+    loss = f'the defence loses {lost} ({guardsLost} guard, {lost - guardsLost} dug in): Defences {level} to {after}'
+    return f'{against}: {how}, {loss}' + ('' if holds else f'; {siege}')
+
+  def LoseGuards(self, count):
+    for ship in self.ships:
+      if count and ship['type'] == 'Guard ship' and ship['state'] == 'docked':
+        ship['state'] = 'lost'
+        count -= 1
+
+  def Breach(self, pointsLeft):
+    """Takes Cradle's Defences down to the highest level whose dug-in points the walls still have (D136). A level
+    under construction carries on, and raises the walls one level from where they now stand."""
+    settlement = self.settlements['Cradle']
+    level = sum(1 for points in T.DEFENCES_DUG_IN_POINTS if points <= pointsLeft)
+    level = min(level, settlement['modules'].get('Defences', 0))
+    if level:
+      settlement['modules']['Defences'] = level
+    else:
+      settlement['modules'].pop('Defences', None)
+    for item in settlement['queue']:
+      if item['kind'] == 'Defences':
+        item['level'] = level + 1
+        self.log.append((self.t, f'Cradle: the Defences build under way now raises them to {level + 1}'))
+    return level
 
   # ── What may be built (D85, D97, D98) ────────────────────────────────────────────────────────────────────────
   def Projected(self, name, kind):
@@ -959,6 +990,21 @@ def Checks(summaries):
       seen = next((v['t'] for v in s['visits'] if v['t'] >= r['seen']), None)
       print(f'  {s["pattern"]:6s} {s["order"]:8s}: first visit after the sighting {Clock(seen)}, '
             f'{Span(r["arrive"] - seen)} before arrival; at arrival: {r["fight"]}')
+    print('  The harm (D136): Defences after the fight, and when they stood again at the level they had:')
+    for s in summaries:
+      r = s['run'].raids[index]
+      later = s['run'].raids[index + 1] if index + 1 < len(s['run'].raids) else None
+      if r['wallsAfter'] == r['wallsBefore']:
+        harm = 'no level lost'
+      else:
+        back = Clock(r['rebuilt']) if r['rebuilt'] else 'not by day 15'
+        harm = f'Defences {r["wallsBefore"]} to {r["wallsAfter"]}, back at {r["wallsBefore"]} {back}'
+      if later is not None:
+        harm += f'; Defences {later["wallsBefore"]} at the next raid'
+      spent = (later['defencesSpent'] if later else s['run'].bought.get('Defences', [0, 0])[0]) - r['defencesSpent']
+      print(f'  {s["pattern"]:6s} {s["order"]:8s}: {harm}, guards lost {r["guardsLost"]}; stores at arrival '
+            f'{r["stores"][0]:.0f}/{r["stores"][1]:.0f}; materials on Defences after it, '
+            f'{"to the next raid" if later else "to day 15"}: {spent:g}')
 
   # The opportunities (D120).
   stream = run.opportunities
