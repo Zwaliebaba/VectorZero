@@ -2,6 +2,7 @@
 
 #include "Flight.h"
 #include "Ids.h"
+#include "Module.h"
 #include "SimTime.h"
 #include "Situation.h"
 #include "StarSystem.h"
@@ -92,6 +93,9 @@ struct OrderResult
 {
   std::uint64_t order = 0;
   bool lapsed = false;
+  /// A build order refused when it landed, and why (SA.5, ADR-034): the outpost the seat last heard
+  /// of was not the one there when it arrived. Nothing for any other order, or one carried out.
+  std::optional<BuildRefusal> refusal;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

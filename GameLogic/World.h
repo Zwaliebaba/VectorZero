@@ -390,9 +390,11 @@ public:
                                              std::int32_t _delayScaleHundredths, EventQueue& _queue,
                                              std::span<const CommonLogic::PoolReport> _pools);
 
-  /// Tells the seat that sent _order whether _place carried it out or it lapsed.
+  /// Tells the seat that sent _order whether _place carried it out or it lapsed, and for a build
+  /// refused when it landed, why (ADR-034).
   void ReportResult(CommonLogic::PlaceId _place, const CommonLogic::Order& _order, bool _lapsed, CommonLogic::SimTime _now,
-                    std::int32_t _delayScaleHundredths, EventQueue& _queue);
+                    std::int32_t _delayScaleHundredths, EventQueue& _queue,
+                    std::optional<CommonLogic::BuildRefusal> _refusal = std::nullopt);
 
   // ── What a region tells its seats (D51, S4.10) ─────────────────────────────────────────────────
 

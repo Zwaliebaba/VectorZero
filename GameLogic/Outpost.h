@@ -2,6 +2,7 @@
 
 #include "EventQueue.h"
 #include "Module.h"
+#include "OutpostState.h"
 #include "Settlement.h"
 #include "SimTime.h"
 
@@ -19,15 +20,11 @@ class SaveArchive;
 namespace GameLogic
 {
 
-/// The levels of an outpost's modules, one for each kind, in the order of ModuleKind. Level 0 is a
-/// module not built.
-using ModuleLevels = std::array<std::int32_t, CommonLogic::MODULE_KIND_COUNT>;
-
-/// The site each module stands on, or is queued for, one for each kind in the order of ModuleKind
-/// (D85). A site is an index, from 0, among the outpost's sites; NO_SITE for a module neither built
-/// nor queued, and always for Defences, which take no site (D131).
-using ModuleSites = std::array<std::int32_t, CommonLogic::MODULE_KIND_COUNT>;
-inline constexpr std::int32_t NO_SITE = -1;
+/// The levels and sites of an outpost's modules, and the rules that read them, are CommonLogic's
+/// (OutpostState.h), so that the client asks the same rules (ADR-034).
+using CommonLogic::ModuleLevels;
+using CommonLogic::ModuleSites;
+using CommonLogic::NO_SITE;
 
 /// A build in an outpost's queue: the next level of one of its modules.
 struct QueuedBuild
@@ -123,6 +120,10 @@ public:
   /// Why the next level of _kind may not be queued now, on _site, leaving its cost aside; nothing
   /// when it may. A new module needs the free site the player tapped; an upgrade stays on its own
   /// site, and needs none given. Defences take no site, and a site given with them is ignored (D131).
+  /// The outpost as the rules of its builds read it (CommonLogic::OutpostState), and as its report
+  /// gives it to the seats.
+  [[nodiscard]] CommonLogic::OutpostState State() const noexcept;
+
   [[nodiscard]] std::optional<CommonLogic::BuildRefusal> RefusalFor(CommonLogic::ModuleKind _kind,
                                                                     std::optional<std::int32_t> _site) const noexcept;
 

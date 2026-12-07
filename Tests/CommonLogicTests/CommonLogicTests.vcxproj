@@ -213,6 +213,7 @@
     <ClCompile Include="LedgerTests.cpp" />
     <ClCompile Include="LightDelayTests.cpp" />
     <ClCompile Include="ModuleTests.cpp" />
+    <ClCompile Include="OutpostStateTests.cpp" />
     <ClCompile Include="PlaceViewTests.cpp" />
     <ClCompile Include="PoolTests.cpp" />
     <ClCompile Include="ResponseBudgetTests.cpp" />

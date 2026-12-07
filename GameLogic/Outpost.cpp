@@ -76,28 +76,12 @@ Outpost::Outpost(const Desc& _desc)
 
 std::optional<std::int32_t> Outpost::SiteOf(CommonLogic::ModuleKind _kind) const noexcept
 {
-  const std::size_t index = IndexOf(_kind);
-  if (index >= m_sites.size() || m_sites[index] == NO_SITE)
-  {
-    return std::nullopt;
-  }
-  return m_sites[index];
+  return State().SiteOf(_kind);
 }
 
 std::optional<CommonLogic::ModuleKind> Outpost::ModuleAt(std::int32_t _site) const noexcept
 {
-  if (_site == NO_SITE)
-  {
-    return std::nullopt;
-  }
-  for (std::size_t index = 0; index < m_sites.size(); ++index)
-  {
-    if (m_sites[index] == _site)
-    {
-      return KindAt(index);
-    }
-  }
-  return std::nullopt;
+  return State().ModuleAt(_site);
 }
 
 std::int32_t Outpost::Level(CommonLogic::ModuleKind _kind) const noexcept
@@ -112,48 +96,49 @@ std::int32_t Outpost::QueuedLevel(CommonLogic::ModuleKind _kind) const noexcept
   return queued != nullptr ? queued->level : Level(_kind);
 }
 
+CommonLogic::OutpostState Outpost::State() const noexcept
+{
+  CommonLogic::OutpostState state;
+  state.levels = m_levels;
+  for (std::size_t index = 0; index < m_levels.size(); ++index)
+  {
+    state.queuedLevels[index] = QueuedLevel(KindAt(index));
+  }
+  state.sites = m_sites;
+  state.queueLength = static_cast<std::int32_t>(m_queue.size());
+  state.fewerSites = m_fewerSites;
+  state.commandHighestLevel = m_commandHighestLevel;
+  return state;
+}
+
 std::int32_t Outpost::Sites() const noexcept
 {
-  return CommonLogic::CommandSites(Level(CommonLogic::ModuleKind::Command)) - m_fewerSites;
+  return State().Sites();
 }
 
 std::int32_t Outpost::SitesUsed() const noexcept
 {
-  std::int32_t used = 0;
-  for (std::size_t index = 0; index < m_levels.size(); ++index)
-  {
-    if (CommonLogic::TakesSite(KindAt(index)) && QueuedLevel(KindAt(index)) > 0)
-    {
-      ++used;
-    }
-  }
-  return used;
+  return State().SitesUsed();
 }
 
 std::int32_t Outpost::StaffHoused() const noexcept
 {
-  return CommonLogic::CommandStaff(Level(CommonLogic::ModuleKind::Command)) +
-         CommonLogic::HabitatStaff(Level(CommonLogic::ModuleKind::Habitat));
+  return State().StaffHoused();
 }
 
 std::int32_t Outpost::StaffNeeded() const noexcept
 {
-  std::int32_t staff = 0;
-  for (std::size_t index = 0; index < m_levels.size(); ++index)
-  {
-    staff += CommonLogic::StaffFor(KindAt(index), QueuedLevel(KindAt(index)));
-  }
-  return staff;
+  return State().StaffNeeded();
 }
 
 std::int32_t Outpost::QueueSlots() const noexcept
 {
-  return CommonLogic::CommandQueueSlots(Level(CommonLogic::ModuleKind::Command));
+  return State().QueueSlots();
 }
 
 std::int32_t Outpost::Crews() const noexcept
 {
-  return CommonLogic::CommandCrews(Level(CommonLogic::ModuleKind::Command));
+  return State().Crews();
 }
 
 std::int32_t Outpost::BuildsUnderWay() const noexcept
@@ -163,72 +148,14 @@ std::int32_t Outpost::BuildsUnderWay() const noexcept
 
 std::int32_t Outpost::HighestLevelOf(CommonLogic::ModuleKind _kind) const noexcept
 {
-  return _kind == CommonLogic::ModuleKind::Command ? std::min(m_commandHighestLevel, CommonLogic::HighestLevel(_kind))
-                                                   : CommonLogic::HighestLevel(_kind);
+  return State().HighestLevelOf(_kind);
 }
 
 std::optional<CommonLogic::BuildRefusal> Outpost::RefusalFor(CommonLogic::ModuleKind _kind,
                                                              std::optional<std::int32_t> _site) const noexcept
 {
-  using CommonLogic::BuildRefusal;
-  if (IndexOf(_kind) >= m_levels.size())
-  {
-    return BuildRefusal::HighestLevel;
-  }
-  const std::int32_t command = Level(CommonLogic::ModuleKind::Command);
-  const std::int32_t next = QueuedLevel(_kind) + 1;
-  if (next > HighestLevelOf(_kind))
-  {
-    return BuildRefusal::HighestLevel;
-  }
-  if (next == 1 && command < CommonLogic::CommandLevelFor(_kind))
-  {
-    return BuildRefusal::NotAllowedYet;
-  }
-  if (_kind != CommonLogic::ModuleKind::Command && next > CommonLogic::HighestLevelBesideCommand(command))
-  {
-    return BuildRefusal::TooFarAboveCommand;
-  }
-  if (Queued(_kind) != nullptr)
-  {
-    return BuildRefusal::AlreadyQueued;
-  }
-  if (static_cast<std::int32_t>(m_queue.size()) >= QueueSlots())
-  {
-    return BuildRefusal::QueueFull;
-  }
-  // Defences take no site, and a site given with them is ignored (D131).
-  if (CommonLogic::TakesSite(_kind))
-  {
-    if (next == 1 && SitesUsed() >= Sites())
-    {
-      return BuildRefusal::NoFreeSite;
-    }
-    if (next == 1)
-    {
-      if (!_site.has_value())
-      {
-        return BuildRefusal::SiteNeeded;
-      }
-      if (*_site < 0 || *_site >= Sites())
-      {
-        return BuildRefusal::SiteOutOfRange;
-      }
-      if (ModuleAt(*_site).has_value())
-      {
-        return BuildRefusal::SiteOccupied;
-      }
-    }
-    else if (_site.has_value() && *_site != m_sites[IndexOf(_kind)])
-    {
-      return BuildRefusal::NotItsSite;
-    }
-  }
-  if (StaffNeeded() - CommonLogic::StaffFor(_kind, next - 1) + CommonLogic::StaffFor(_kind, next) > StaffHoused())
-  {
-    return BuildRefusal::StaffShort;
-  }
-  return std::nullopt;
+  // The rules are CommonLogic's, so that the client reads them from its report (ADR-034).
+  return CommonLogic::RefusalFor(State(), _kind, _site);
 }
 
 std::int32_t Outpost::Enqueue(CommonLogic::ModuleKind _kind, std::optional<std::int32_t> _site, bool _urgent)
