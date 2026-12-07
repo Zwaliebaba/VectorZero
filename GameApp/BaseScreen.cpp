@@ -123,6 +123,14 @@ constexpr float LIGHT_TOWARD = 0.70f;
 
 } // namespace
 
+void BaseScreen::OpenSend(const SendRequest& _request) noexcept
+{
+  m_sheet.Close();
+  m_answer.Close();
+  m_selected.reset();
+  m_send.Open(_request);
+}
+
 void BaseScreen::Jump(const RailJump& _jump) noexcept
 {
   m_markQueue = false;
@@ -132,12 +140,14 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
   case RailJump::Kind::Site:
     m_selected = _jump.index;
     m_answer.Close();
+    m_send.Close();
     m_sheet.Open(_jump.index);
     break;
   case RailJump::Kind::Answer:
     // A decision opens its answer sheet where the site sheet would stand (ADR-036).
     m_selected.reset();
     m_sheet.Close();
+    m_send.Close();
     m_answer.Open(_jump.index);
     break;
   case RailJump::Kind::Queue:
@@ -207,14 +217,30 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   m_layout.queue = queueArea;
 
+  // The ships strip (SA.3), while the base has a ship: above the queue, a row a ship in landscape
+  // and one row in portrait, whose heading counts the rest.
+  std::optional<Rect> shipsArea;
+  if (!_base.ships.empty())
+  {
+    const std::size_t shipRows = std::min<std::size_t>(_base.ships.size(), landscape ? 3 : 1);
+    const float height = 2.0f * padding + headingHeight + static_cast<float>(shipRows) * rowHeight;
+    shipsArea = Rect{queueArea.left, queueArea.top - spacing * 0.5f - height, queueArea.right, queueArea.top - spacing * 0.5f};
+    if (!landscape)
+    {
+      bodyArea.bottom = shipsArea->top - spacing * 0.5f;
+    }
+  }
+  m_layout.ships = shipsArea;
+
   // The sheet: beside the body in landscape, over the lower screen in portrait. A site's sheet and a
   // decision's answer sheet share the place, and a site tapped closes the answer sheet.
   if (m_sheet.Site().has_value())
   {
     m_answer.Close();
+    m_send.Close();
   }
   std::optional<Rect> sheetArea;
-  if (m_sheet.Site().has_value() || m_answer.Situation().has_value())
+  if (m_sheet.Site().has_value() || m_answer.Situation().has_value() || m_send.Request().has_value())
   {
     if (landscape)
     {
@@ -249,6 +275,10 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   ShowBody(_ui, bodyArea, _base);
   ShowSummary(_ui, summaryArea, _base, !landscape);
   ShowQueue(_ui, queueArea, _base);
+  if (shipsArea.has_value())
+  {
+    ShowShips(_ui, *shipsArea, _base);
+  }
   if (const std::optional<RailJump> jump = m_rail.Show(_ui, railArea, _base, landscape ? RailForm::Column : RailForm::Strip);
       jump.has_value())
   {
@@ -266,6 +296,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 
   const std::optional<std::uint32_t> sheetSite = m_sheet.Site();
   const std::optional<std::uint32_t> answering = m_answer.Situation();
+  const std::optional<SendRequest> sending = m_send.Request();
   if (sheetArea.has_value() && sheetSite.has_value())
   {
     const std::uint32_t site = *sheetSite;
@@ -331,7 +362,21 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
     }
   }
-  result.sheetOpen = m_sheet.Site().has_value() || m_answer.Situation().has_value();
+  else if (sheetArea.has_value() && sending.has_value())
+  {
+    const std::vector<SendOption> options = _orders.SendOptions(*sending);
+    const SendSheetResult sheet = m_send.Show(_ui, *sheetArea, _base, options);
+    if (sheet.send.has_value() && _orders.SendShip(sheet.send->ship, sheet.send->to, sheet.send->errand))
+    {
+      result.queued = true;
+      m_send.Close();
+    }
+    if (sheet.close)
+    {
+      m_send.Close();
+    }
+  }
+  result.sheetOpen = m_sheet.Site().has_value() || m_answer.Situation().has_value() || m_send.Request().has_value();
   if (m_offersSystem && WentOut(_ui))
   {
     result.system = true;
@@ -944,6 +989,57 @@ void BaseScreen::ShowQueue(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
     if (_ui.Area(NeuronClient::MakeId("base-queue-row", i), row))
     {
       Jump({RailJump::Kind::Site, entry.site});
+    }
+    y += rowHeight;
+  }
+}
+
+void BaseScreen::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  _ui.Panel(_area, m_send.Request().has_value());
+  const float padding = _ui.Pixels(PANEL_PADDING_MILLIMETERS);
+  const float spacing = _ui.SpacingPixels();
+  const Rect inner = _area.Inflated(-padding);
+  const TextStyle bold = BoldBody(_ui);
+  const TextStyle regular = OneLine(_ui);
+  const float lineHeight = _ui.Measure(L"0", regular, inner.Width()).height;
+  const float headingHeight = lineHeight * 1.5f;
+  const std::size_t docked = static_cast<std::size_t>(std::ranges::count(_base.ships, CommonLogic::ShipStatus::Docked, &BaseShip::status));
+  _ui.LabelLine({inner.left, inner.top, inner.right, inner.top + headingHeight},
+                std::format(L"SHIPS · {} OF {} DOCKED", docked, _base.ships.size()), bold, theme.mutedText);
+  float y = inner.top + headingHeight;
+  const float rowHeight = _ui.TargetPixels() + spacing * 0.5f;
+  for (std::size_t i = 0; i < _base.ships.size() && y + rowHeight <= inner.bottom + 1.0f; ++i)
+  {
+    const BaseShip& ship = _base.ships[i];
+    const Rect row = {inner.left, y, inner.right, y + rowHeight - spacing * 0.25f};
+    m_layout.shipRows.push_back(row);
+    const bool sendable = ship.status == CommonLogic::ShipStatus::Docked;
+    std::wstring where;
+    switch (ship.status)
+    {
+    case CommonLogic::ShipStatus::Docked:
+      where = L"Docked at " + ship.place + L" · tap to send";
+      break;
+    case CommonLogic::ShipStatus::Flying:
+      where = ship.ends.has_value()
+                ? std::format(L"To {} · lands {}", ship.toPlace, ClockText(*ship.ends, _base.now, _base.startSinceMonday))
+                : L"To " + ship.toPlace;
+      break;
+    case CommonLogic::ShipStatus::Founding:
+      where = ship.ends.has_value()
+                ? std::format(L"Founding on {} · done {}", ship.place, ClockText(*ship.ends, _base.now, _base.startSinceMonday))
+                : L"Founding on " + ship.place;
+      break;
+    }
+    const float textTop = row.Center().y - lineHeight;
+    const float left = row.left + spacing * 0.5f;
+    _ui.LabelLine({left, textTop, row.right, textTop + lineHeight}, ShipLabel(ship.kind), bold, sendable ? theme.text : theme.mutedText);
+    _ui.LabelLine({left, textTop + lineHeight, row.right, textTop + 2.0f * lineHeight}, where, regular, theme.mutedText);
+    if (sendable && _ui.Area(NeuronClient::MakeId("base-ship-row", i), row))
+    {
+      OpenSend({ship.ship, std::nullopt});
     }
     y += rowHeight;
   }

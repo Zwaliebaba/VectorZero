@@ -1,0 +1,131 @@
+#include "pch.h"
+
+#include "SendSheet.h"
+
+#include "SeatText.h"
+
+#include <algorithm>
+#include <cstddef>
+#include <cwctype>
+#include <format>
+#include <string>
+
+namespace GameApp
+{
+
+namespace
+{
+
+using NeuronClient::Rect;
+using NeuronClient::TextStyle;
+
+constexpr double PADDING_MILLIMETERS = 3.0;
+
+[[nodiscard]] TextStyle SmallBold(const NeuronClient::Ui& _ui)
+{
+  // Never smaller than body text (MvpPlan 3.9): set apart by weight and case only.
+  TextStyle style = _ui.Body();
+  style.weight = NeuronClient::FontWeight::Bold;
+  style.singleLine = true;
+  return style;
+}
+
+[[nodiscard]] std::wstring Upper(std::wstring _text)
+{
+  std::ranges::transform(_text, _text.begin(), [](wchar_t _letter) { return static_cast<wchar_t>(std::towupper(_letter)); });
+  return _text;
+}
+
+[[nodiscard]] std::wstring Heading(const BaseSnapshot& _base, const SendRequest& _request)
+{
+  if (_request.ship.has_value())
+  {
+    const auto ship = std::ranges::find_if(_base.ships, [&_request](const BaseShip& _each) { return _each.ship == *_request.ship; });
+    if (ship != _base.ships.end())
+    {
+      return L"SEND THE " + Upper(ShipLabel(ship->kind));
+    }
+  }
+  return L"SEND A SHIP";
+}
+
+} // namespace
+
+SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base,
+                                std::span<const SendOption> _options) const
+{
+  SendSheetResult result;
+  const NeuronClient::Theme& theme = _ui.Colors();
+  _ui.Panel(_area, false);
+  const float padding = _ui.Pixels(PADDING_MILLIMETERS);
+  const float spacing = _ui.SpacingPixels();
+  const float target = _ui.TargetPixels();
+  const NeuronClient::FooterLayout footer = _ui.PinnedFooter(_area.Inflated(-padding), 1);
+  const Rect page = footer.page;
+  const TextStyle small = SmallBold(_ui);
+  const float smallHeight = _ui.Measure(L"0", small, page.Width()).height;
+  float y = page.top;
+
+  const SendRequest request = m_request.value_or(SendRequest{});
+  std::wstring heading = Heading(_base, request);
+  if (request.to.has_value() && !_options.empty())
+  {
+    heading = L"SEND A SHIP TO " + Upper(_options.front().toPlace);
+  }
+  _ui.LabelLine({page.left, y, page.right, y + smallHeight}, heading, small, theme.mutedText);
+  y += smallHeight * 1.3f;
+  if (_options.empty())
+  {
+    _ui.Label({page.left, y, page.right, page.bottom}, L"No ship of the base's is docked to send.", _ui.Body(), theme.mutedText);
+  }
+
+  // Each send: where and why, when it lands and what it burns, and Send; or why not.
+  const float buttonWidth = std::min(page.Width() * 0.3f, _ui.Pixels(22.0));
+  for (std::size_t index = 0; index < _options.size() && y + target <= page.bottom; ++index)
+  {
+    const SendOption& option = _options[index];
+    const NeuronClient::Color ink = option.Allowed() ? theme.text : theme.mutedText;
+    // Opened on a body, the ship is what varies; opened on a ship, the errand.
+    const std::wstring title = request.ship.has_value() ? SendErrandText(option) : ShipLabel(option.kind) + L" · " + SendErrandText(option);
+    const float textRight = page.right - (option.Allowed() ? buttonWidth + spacing : 0.0f);
+    _ui.LabelLine({page.left, y, textRight, y + smallHeight}, title, small, ink);
+    y += smallHeight;
+    float lineHeight = 0.0f;
+    if (option.lands.has_value())
+    {
+      const std::wstring line =
+        std::format(L"Lands {} · {} propellant", DayClockText(*option.lands, _base.startSinceMonday), UnitsText(option.propellantTenths));
+      lineHeight = _ui.Label({page.left, y, textRight, page.bottom}, line, _ui.Body(), theme.mutedText);
+    }
+    if (option.Allowed())
+    {
+      const float top = y - smallHeight;
+      if (_ui.Button(NeuronClient::MakeId("send-sheet-send", index),
+                     {page.right - buttonWidth, top, page.right, std::max(top + target, y + lineHeight)}, L"Send",
+                     NeuronClient::Emphasis::Primary))
+      {
+        result.send = option;
+      }
+      y = std::max(y + lineHeight, top + target);
+    }
+    else
+    {
+      y += lineHeight;
+      // Why it cannot be sent: a caution shape and the words, as a ship's refusal is drawn.
+      const float glyph = small.emPixels;
+      _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
+                    {page.left, y + (smallHeight - glyph) * 0.5f, page.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
+      y += _ui.Label({page.left + glyph * 1.6f, y, page.right, page.bottom}, SendRefusalText(option), _ui.Body(), theme.text);
+    }
+    y += spacing;
+  }
+
+  if (_ui.Button(NeuronClient::MakeId("send-sheet-close"), footer.footer, L"Close", NeuronClient::Emphasis::Secondary) ||
+      _ui.EscapePressed())
+  {
+    result.close = true;
+  }
+  return result;
+}
+
+} // namespace GameApp

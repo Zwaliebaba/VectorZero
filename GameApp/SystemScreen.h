@@ -4,6 +4,7 @@
 #include "BaseModel.h"
 #include "BaseScreen.h"
 #include "BodySheet.h"
+#include "SendSheet.h"
 #include "EventRail.h"
 #include "Framing.h"
 #include "MapScreen.h"
@@ -107,6 +108,11 @@ public:
   {
     return m_facts;
   }
+  /// What the send sheet, opened from a body sheet, was opened on (D166).
+  [[nodiscard]] const std::optional<SendRequest>& Sending() const noexcept
+  {
+    return m_send.Request();
+  }
 
 private:
   /// One outpost's planet screen and what it read this frame.
@@ -172,6 +178,7 @@ private:
   MapScreen m_map;
   EventRail m_rail; // the map's; each planet screen has its own
   BodySheet m_bodySheet;
+  SendSheet m_send; // over the body sheet, opened by "Send a ship here" (D166)
   SystemZoom m_zoom;
   SystemLayout m_layout;
   std::optional<BodyFacts> m_facts;

@@ -6,6 +6,7 @@
 #include "SeatFeed.h"
 #include "SeatText.h"
 #include "SimTime.h"
+#include "StarSystem.h"
 
 #include <cstdint>
 #include <optional>
@@ -34,6 +35,9 @@ public:
     // When the run starts, counted from the Monday 00:00 of its first day: 07:00 for the Ruler's Desk
     // (MvpPlan 3.2), FIRST_WEEK_START_HOUR for the first week (ADR-035).
     CommonLogic::SimDuration startSinceMonday = CommonLogic::SimDuration::Hours(RUN_START_HOUR);
+    // The client's own map of the run's system (ADR-014, ADR-035): the ships' places by name, and
+    // their flights planned by the flight rules. Nothing when it has none; it must outlive the feed.
+    const CommonLogic::StarSystem* system = nullptr;
   };
 
   void SetNames(Names _names)
@@ -69,6 +73,11 @@ public:
   /// The ships the Shipyard could build at _now (SA.3): survey ship, settler and guard ship, each with
   /// its cost and time and, when it may not be ordered, why, by the shared rules and then the stores.
   [[nodiscard]] std::vector<ShipOffer> ShipOffers(CommonLogic::SimTime _now) const;
+
+  /// Every send that fits _request at _now (SA.3, D166): each docked ship of the base, to each body
+  /// of the system but its own, on each errand its kind does. Each is planned on the client's map,
+  /// and refused for what the seat can tell from its report and its view; the rest is the server's.
+  [[nodiscard]] std::vector<SendOption> SendOptions(const SendRequest& _request, CommonLogic::SimTime _now) const;
 
   /// The base view's orders through the seat's: a build or a cancel, as an order to the outpost's
   /// region (ADR-034). The feed must outlive them.
