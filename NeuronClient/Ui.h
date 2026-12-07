@@ -293,6 +293,11 @@ public:
   /// The height of the bottom tab bar.
   [[nodiscard]] float BottomTabsHeight() const noexcept;
 
+  /// A target over something the screen drew itself, such as a card or a build site: the kit draws
+  /// only the pressed outline and the keyboard focus, over it, so call it after what it covers. True
+  /// in the frame it is activated.
+  bool Area(WidgetId _id, const Rect& _visual);
+
   /// A small round mark with a full-size target, as the map will draw a ship.
   bool Mark(WidgetId _id, Point _center, float _radiusPixels, Color _color);
 

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <Filter Include="Base">
+      <UniqueIdentifier>{8A9AB9AB-B152-5C11-9D8B-EB8D50B8D1A7}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Build">
       <UniqueIdentifier>{C35D3B28-0F8C-5C72-AE5A-ED7A01EDE34C}</UniqueIdentifier>
     </Filter>
@@ -30,6 +33,27 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="BaseFeed.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="BaseArt.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="BaseFixture.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="BaseModel.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="BaseScreen.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="EventRail.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="SiteSheet.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="BriefingScreen.h">
       <Filter>Seat</Filter>
     </ClInclude>
@@ -170,6 +194,27 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="BaseFeed.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="BaseArt.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="BaseFixture.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="BaseModel.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="BaseScreen.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="EventRail.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="SiteSheet.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
     <ClCompile Include="BriefingScreen.cpp">
       <Filter>Seat</Filter>
     </ClCompile>

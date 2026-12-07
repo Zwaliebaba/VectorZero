@@ -119,17 +119,17 @@ The same universe without SA.3 measured 700 bytes against 748 with it, before th
 
 ### Tests
 
-`CommonLogicTests` grows from 116 tests to 120, on main at e678acf, with `ShipKindTests`' 4:
+`CommonLogicTests` grows from 128 tests to 132, on main at 3f03ffe, with `ShipKindTests`' 4:
 
 - the ship tables;
 - canceling refunds;
 - berths and dug-in points;
 - a view keeping the latest survey of each body, saved and read back.
 
-`GameLogicTests` grows from 201 tests to 219, on main at e678acf, with `ShipTests`' 18:
+`GameLogicTests` grows from 227 tests to 246, on main at 3f03ffe, with `ShipTests`' 19:
 
 - each ship built in its time;
-- refusals without the Shipyard level, without a free berth, and when goods are short;
+- refusals without the Shipyard level, without the research the kind needs, without a free berth, and when goods are short;
 - canceling;
 - Cradle to Veil in 3 h 33 at 1 g and 6 h 29 at 0.3 g, within a minute;
 - the survey report arriving after its light delay;
@@ -148,7 +148,7 @@ The tests' layout is Arden's, kept in the test file and out of production code, 
 - Tuve is the third body of the home group;
 - Vesper Works is a far body, outside the group.
 
-`OutpostTests`' save test reaches its fields from the end of the save, so it skips SA.3's 32 bytes after the outposts and SA.2's research count after them. `DoctrineTests`' cut of a save before its research count skips SA.3's three counts too. `ShipTests` gives its empire both ship items of research, and one test orders without them.
+`OutpostTests`' save test reaches its fields from the end of the save, so it skips SA.3's 32 bytes after the outposts and SA.2's research count after them. `DoctrineTests`' cut of a save before its research count skips SA.3's three counts too. `ShipTests` gives its empire both ship items of research, and one test orders without them. `FirstWeekTests`' guard ship against the scout now stands behind Defences 1, which it orders at the start: under D135 the dug-in points are Defences', none at level 0, so a lone guard at a base with no Defences counts 1 and the scout would fight it.
 
 ### Guesses, to be settled by the owner or a later task
 

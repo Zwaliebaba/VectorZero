@@ -180,6 +180,11 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="BaseArt.h" />
+    <ClInclude Include="BaseFeed.h" />
+    <ClInclude Include="BaseFixture.h" />
+    <ClInclude Include="BaseModel.h" />
+    <ClInclude Include="BaseScreen.h" />
     <ClInclude Include="BriefingScreen.h" />
     <ClInclude Include="BriefingText.h" />
     <ClInclude Include="Client.h" />
@@ -190,6 +195,7 @@
     <ClInclude Include="DevScreen.h" />
     <ClInclude Include="DrillFlow.h" />
     <ClInclude Include="DrillSession.h" />
+    <ClInclude Include="EventRail.h" />
     <ClInclude Include="FrameStats.h" />
     <ClInclude Include="Framing.h" />
     <ClInclude Include="FramingScreen.h" />
@@ -217,6 +223,7 @@
     <ClInclude Include="SeatReading.h" />
     <ClInclude Include="SeatScreens.h" />
     <ClInclude Include="SeatText.h" />
+    <ClInclude Include="SiteSheet.h" />
     <ClInclude Include="TestCardScreen.h" />
     <ClInclude Include="TextScreen.h" />
     <ClInclude Include="TimelineStrip.h" />
@@ -228,6 +235,11 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="BaseArt.cpp" />
+    <ClCompile Include="BaseFeed.cpp" />
+    <ClCompile Include="BaseFixture.cpp" />
+    <ClCompile Include="BaseModel.cpp" />
+    <ClCompile Include="BaseScreen.cpp" />
     <ClCompile Include="BriefingScreen.cpp" />
     <ClCompile Include="BriefingText.cpp" />
     <ClCompile Include="Client.cpp" />
@@ -238,6 +250,7 @@
     <ClCompile Include="DevScreen.cpp" />
     <ClCompile Include="DrillFlow.cpp" />
     <ClCompile Include="DrillSession.cpp" />
+    <ClCompile Include="EventRail.cpp" />
     <ClCompile Include="Framing.cpp" />
     <ClCompile Include="FramingScreen.cpp" />
     <ClCompile Include="Glossary.cpp" />
@@ -262,6 +275,7 @@
     <ClCompile Include="SeatReading.cpp" />
     <ClCompile Include="SeatScreens.cpp" />
     <ClCompile Include="SeatText.cpp" />
+    <ClCompile Include="SiteSheet.cpp" />
     <ClCompile Include="TestCardScreen.cpp" />
     <ClCompile Include="TextScreen.cpp" />
     <ClCompile Include="TimelineStrip.cpp" />

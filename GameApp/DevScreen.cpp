@@ -125,6 +125,13 @@ DevAction DevScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   }
   top += target + spacing * 3.0f;
 
+  // The base view and its rail, over the fixture that stands in for stage A's base model (ADR-030).
+  if (_ui.Button(NeuronClient::MakeId("dev-base"), {inside.left, top, right, top + target}, L"Open the base view (fixture)"))
+  {
+    action.openBase = true;
+  }
+  top += target + spacing * 3.0f;
+
   // The reveal: the server writes the truth beside Events.log; nothing of it is drawn (ADR-015).
   if (_ui.Button(NeuronClient::MakeId("dev-reveal"), {inside.left, top, right, top + target}, L"Write the truth to the run folder"))
   {
