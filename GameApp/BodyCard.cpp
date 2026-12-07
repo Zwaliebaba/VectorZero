@@ -46,7 +46,7 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   }
   const CommonLogic::GroupId group = _system.BodyAt(_body).group;
   const std::wstring groupName = Widen(_system.GroupAt(group).name);
-  card.far = group != _homeGroup;
+  card.isFar = group != _homeGroup;
 
   // Distance and light from where the seat is, on the client's system: geometry, not a report.
   const double seconds = _now.InSeconds();
@@ -66,7 +66,7 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   {
     card.kind = (*survey->report.settledBy == _brief.empire ? L"Settled by you · " : L"Settled by another power · ") + groupName;
   }
-  else if (card.far)
+  else if (card.isFar)
   {
     card.kind = survey != nullptr ? L"Far group · unclaimed when surveyed" : L"Far group · not surveyed";
   }
@@ -109,7 +109,7 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
 
   // The map's label says the one thing that matters most: how old a far place's report is, what a
   // near one is.
-  if (card.far)
+  if (card.isFar)
   {
     card.mapLine = card.report;
   }
@@ -123,7 +123,7 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   }
 
   // In stage A a far place is inspected, not acted on (D176); in the home group a ship can be sent.
-  card.canSend = !card.far;
+  card.canSend = !card.isFar;
   return card;
 }
 

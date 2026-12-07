@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <cwctype>
 #include <format>
 #include <optional>
 #include <span>
@@ -680,7 +681,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         const BodyCard card =
           ReadBodyCard(system, body, *_feed.view, *_feed.brief, _feed.location, _feed.now, _feed.delayScaleHundredths, *m_home, m_outposts);
         item.line = card.mapLine;
-        if (card.far)
+        if (card.isFar)
         {
           item.caption.summary = card.distance + L" · " + card.light + L" light";
         }

@@ -848,7 +848,7 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
   {
     height += padding + _ui.TargetPixels() + padding * 0.5f;
   }
-  else if (_card.far)
+  else if (_card.isFar)
   {
     height +=
       padding * 0.5f +
@@ -892,11 +892,12 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   {
     TextStyle compactName = name;
     compactName.emPixels = _ui.Body().emPixels * 1.25f;
-    _ui.LabelLine({inner.left, y, inner.right, y + line * 1.4f}, upper(_card.name), compactName, _card.far ? theme.mutedText : theme.text);
+    _ui.LabelLine({inner.left, y, inner.right, y + line * 1.4f}, upper(_card.name), compactName,
+                  _card.isFar ? theme.mutedText : theme.text);
     _ui.LabelLine({inner.left, y, inner.right, y + line * 1.4f}, upper(_card.report), smallRight,
                   _card.live ? theme.accent : theme.mutedText);
     y += line * 1.4f;
-    _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.far ? _card.kind + L" · inspect only" : _card.kind, regular,
+    _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.isFar ? _card.kind + L" · inspect only" : _card.kind, regular,
                   theme.mutedText);
     y += line;
     _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.distance + L" · " + _card.light + L" light", regular, theme.text);
@@ -919,7 +920,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   _ui.LabelLine({inner.left, y, inner.right, y + line * 0.9f}, upper(_card.report), smallRight,
                 _card.live ? theme.accent : theme.mutedText);
   y += line * 0.9f;
-  _ui.LabelLine({inner.left, y, inner.right, y + line * 1.9f}, upper(_card.name), name, _card.far ? theme.mutedText : theme.text);
+  _ui.LabelLine({inner.left, y, inner.right, y + line * 1.9f}, upper(_card.name), name, _card.isFar ? theme.mutedText : theme.text);
   y += line * 1.9f;
   _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.kind, regular, theme.mutedText);
   y += line + padding * 0.5f;
@@ -953,7 +954,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
       m_send.Open({std::nullopt, _card.body});
     }
   }
-  else if (_card.far)
+  else if (_card.isFar)
   {
     _ui.Label({inner.left, y - padding * 0.5f, inner.right, inner.bottom},
               L"Far place: shown as last reported. You can look, not act, until stage B.", _ui.Body(), theme.mutedText);

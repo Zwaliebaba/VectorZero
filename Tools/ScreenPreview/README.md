@@ -45,7 +45,7 @@ python3 Tools/ScreenPreview/Render.py in.json out.png
 `Build.py` does four things:
 
 1. It compiles every `.cpp` of NeuronCore, CommonLogic, GameLogic, NeuronClient and GameApp, except the Windows, Direct3D and MsQuic side listed in `WINDOWS_ONLY` and the precompiled headers.
-2. It supplies empty stand-ins for `windows.h`, `d3d12.h`, `dxgi1_6.h` and `wrl/client.h`.
+2. It supplies stand-ins for `windows.h`, `d3d12.h`, `dxgi1_6.h` and `wrl/client.h`. They are empty, except that `windows.h` defines `far` and `near` as empty macros, as `minwindef.h` does, so that an identifier of either name fails here as it fails on Windows.
 3. It writes Inter's advance widths to `FontWidths.h`.
 4. It links the result with `Driver.cpp`.
 
