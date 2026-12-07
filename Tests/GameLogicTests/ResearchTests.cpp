@@ -9,6 +9,7 @@
 #include "SaveArchive.h"
 #include "SimTime.h"
 #include "StartingOutpost.h"
+#include "Tuning.h"
 #include "Universe.h"
 
 #include <array>
@@ -595,7 +596,7 @@ public:
     Assert::IsFalse(Loads(truncated));
   }
 
-  // D96 and 3.1: rushed, the charter is ready by day 7. A headless run mirrors Model.py's rushed
+  // D96 and 3.1: rushed, the charter is ready by the end of CHARTER_RUSHED_BY_DAY. A headless run mirrors Model.py's rushed
   // order on its busy pattern: the first session at 19:00 on day 1, then visits at 08:00 and 20:00.
   // At each, the player orders the Lab level the next item of its order needs, and queues the first
   // items of the order it may, as Model.py's NextResearch picks them. Only the Lab is built here,
@@ -677,10 +678,10 @@ public:
     Logger::WriteMessage(
       std::format("The charter, rushed: ready {} ms after the start of day 1.", (ready - SimTime::Start()).InMilliseconds()).c_str());
 
-    // By the end of day 7, the end of week 1 (D96). Measured: queued at 20:00 on day 3, behind Deep
-    // array, it starts at 07:08 on day 4 and is ready at 07:08 on day 7.
-    Assert::IsTrue(ready <= SimTime::Start() + SimDuration::Days(7));
-    Assert::IsTrue(ready == SimTime::Start() + SimDuration::Days(6) + SimDuration::Hours(7) + SimDuration::Minutes(8));
+    // By the end of the day Tuning.h names (D96, under review by D132). Measured with 3.1's tables:
+    // queued at 20:00 on day 3, behind Deep array, it starts at 07:08 on day 4 and is ready at 07:08
+    // on day 7; the time is logged above, and not pinned.
+    Assert::IsTrue(ready <= SimTime::Start() + SimDuration::Days(CommonLogic::CHARTER_RUSHED_BY_DAY));
   }
 };
 

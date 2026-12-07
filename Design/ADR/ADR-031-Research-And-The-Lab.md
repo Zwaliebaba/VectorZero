@@ -20,7 +20,7 @@ The figures are `Overhaul.md` 3.1's, which are provisional and tuned on G0; the 
 ### Where the state lives
 
 - **`CommonLogic/ResearchTree.h`** holds what the tree is: `ResearchItem`, the thirteen items of 3.1, numbered branch by branch in the order of 3.1's table (Reach, Sight, Drive, Guard); the branches; and the functions that read 3.1's tables. These are an item's branch and tier, the item before it in its branch, the Lab level that opens its tier, its cost and time, what cancelling it gives back, and which module levels wait on which item. It also holds `ResearchRefusal` and `ResearchCancelRefusal`. Nothing in it holds state, so the client half can read the same rules when SA.5 shows them.
-- **`CommonLogic/Tuning.h`** holds the figures in a section of their own: the four tiers, the charter, the queue's two slots, and the levels of the Array and the Shipyard that wait on research. Every one is commented provisional.
+- **`CommonLogic/Tuning.h`** holds the figures in a section of their own: the four tiers, the charter, the queue's two slots, the day by which a rushed charter must be ready (`CHARTER_RUSHED_BY_DAY`, 7), and the levels of the Array and the Shipyard that wait on research. Every one is commented provisional.
 - **`GameLogic/Research.h`** is the state of one empire: a flag for each item, and the Lab's queue. It keeps the rules that need nothing else.
 - **`GameLogic::Universe`** keeps one `Research` for each empire that has ordered an item, in the order first ordered. It finds the empire's Lab, pays for items, fires their completions and answers what is unlocked.
 
@@ -71,9 +71,11 @@ As SA.1's format 12 is not yet released, SA.2 extends it rather than counting on
 
 An empire's research with an empty queue writes 22 bytes; an item that waits adds 2, and the item under way 10 and its event. The S3.8 MVP scenario, which has no outpost and no research, saves 30,351 bytes where SA.1's saved 30,343, the 8 bytes of the empty count, and fires the same 608,080 events and sends the same 817 messages (`ScaleTests`' log line).
 
-### The charter by day 7
+### The charter by the end of week 1
 
 `ResearchTests` plays `Model.py`'s rushed order on its busy pattern: a first session at 19:00 on day 1, acting each minute for 45 minutes, then visits at 08:00 and 20:00. At each visit the player orders the Lab level that the next item of its order needs, and queues items as `Model.py`'s `NextResearch` picks them. Only the Lab is built, so this is research's own pace, with no survey finds. **Measured:** the charter is queued at 20:00 on day 3 behind Deep array, starts at 07:08 on day 4, and is ready at **07:08 on day 7**, inside week 1 (D96). The model, which builds the whole base and takes survey finds off the research, has it between 19:16 on day 6 and 07:01 on day 7 (3.1).
+
+The test asserts only that the charter is ready by the end of `CHARTER_RUSHED_BY_DAY`, read from `Tuning.h`, and logs the time rather than pinning it. Its timing is under review: with D128's start of 100/40 the model's rushed charter lands on day 9 or 10, and D132 decides it once the model is rerun with D130 and D131. If the research costs are retuned, or the target moves, the test follows `Tuning.h`. The research costs here are 3.1's, not tuned to force day 7.
 
 ### Tests
 
@@ -90,7 +92,7 @@ An empire's research with an empty queue writes 22 bytes; an item that waits add
 - a gated module refused until researched;
 - the queue caught up across saves, against a straight run, by state hash;
 - the save round trip, refused for an item that is not one, a moved done time, an item both researched and queued, or a save cut short;
-- the charter by day 7, rushed.
+- the charter by the end of `CHARTER_RUSHED_BY_DAY`, rushed.
 
 Three of SA.1's tests change with the layout and the gate: `OutpostTests`' Defences at Command 2 now wait for Dug-in defences, and `OutpostTests`' and `DoctrineTests`' format checks find the count of research at the end of the save.
 

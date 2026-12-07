@@ -414,6 +414,11 @@ inline constexpr ResearchTierTuning CHARTER_RESEARCH = {3, 16, 8, 72};
 /// that wait. Provisional (Overhaul.md 3.1, tuned on G0).
 inline constexpr std::int32_t RESEARCH_QUEUE_SLOTS = 2;
 
+/// The day, counted from 1, by whose end a player who rushes the governor's charter has it: the end
+/// of week 1 (D96). A target the tables are checked against, not a figure the game plays. Under
+/// review: D132 decides the charter's timing once the model is rerun with D128's start, D130 and D131.
+inline constexpr std::int32_t CHARTER_RUSHED_BY_DAY = 7;
+
 /// The Array levels from which Deep array is needed, and the Shipyard level from which Freighter is.
 /// Defences need Dug-in defences from level 1. Provisional (Overhaul.md 3.1, tuned on G0).
 inline constexpr std::int32_t ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3;
