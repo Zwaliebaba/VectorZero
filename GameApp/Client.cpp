@@ -407,15 +407,35 @@ void Client::OpenBase()
 
 double Client::ShowBase()
 {
-  if (!m_baseFixture.has_value())
+  // The seat's own outpost when its view has heard of one (ADR-034): what it was told, and its orders
+  // through the run host. The fixture otherwise, until SA.4 places an outpost in the run.
+  const SeatFeed seat = m_runHost.seat ? m_runHost.seat() : SeatFeed{};
+  BaseSnapshot snapshot;
+  BaseOrders orders;
+  if (seat.view != nullptr && !seat.view->Outposts().empty())
+  {
+    const CommonLogic::OutpostReading& reading = seat.view->Outposts().front();
+    const std::wstring place =
+      reading.report.body.index < m_arden.BodyCount() ? Widen(m_arden.BodyAt(reading.report.body).name) : std::wstring(L"Outpost");
+    m_baseFeed.SetNames({place, L"Home base", {}});
+    m_baseFeed.Read(reading.report, reading.received);
+    m_baseFeed.ReadOrders(seat.view->Orders());
+    snapshot = m_baseFeed.Snapshot(m_clock.Now());
+    orders = m_baseFeed.Orders(m_runHost.orders, m_clock.Now());
+  }
+  else if (m_baseFixture.has_value())
+  {
+    BaseFixture& fixture = *m_baseFixture;
+    fixture.AdvanceTo(m_clock.Now() + m_baseOffset);
+    snapshot = fixture.Snapshot();
+    orders = fixture.Orders();
+  }
+  else
   {
     m_baseOpen = false;
     return 0.0;
   }
-  BaseFixture& fixture = *m_baseFixture;
-  fixture.AdvanceTo(m_clock.Now() + m_baseOffset);
-  const BaseSnapshot snapshot = fixture.Snapshot();
-  const BaseScreenResult result = m_base.Show(m_ui, m_ui.Bounds(), snapshot, fixture.Orders());
+  const BaseScreenResult result = m_base.Show(m_ui, m_ui.Bounds(), snapshot, orders);
   if (result.close)
   {
     m_baseOpen = false;

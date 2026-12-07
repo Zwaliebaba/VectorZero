@@ -50,6 +50,11 @@ constexpr std::array<SitePlace, 10> SITE_PLACES = {{{0.0f, 0.0f},
                                                     {45.0f, 0.87f},
                                                     {207.0f, 0.87f}}};
 
+// The walls (D131): a ring just outside the body, and their badge on it in the one gap the sites
+// leave on the rim, to the upper right.
+constexpr float WALLS_RING_SHARE = 1.05f;
+constexpr float WALLS_BADGE_ANGLE_DEGREES = 315.0f;
+
 constexpr float SITE_MARK_SHARE = 0.125f; // a site's disc, against the body's radius
 constexpr double SITE_MARK_LARGEST_MILLIMETERS = 7.5;
 constexpr double SITE_MARK_SMALLEST_MILLIMETERS = 4.5; // a disc as wide as the smallest target
@@ -493,6 +498,18 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   _ui.Draw().FillPlanet(center, radius, NeuronClient::PlanetMaterial::Ice, Color{0.86f, 0.86f, 0.88f, 1.0f}, LIGHT_RIGHT, LIGHT_UP,
                         LIGHT_TOWARD);
 
+  // The walls round the base (D131): dashed until Defences stand, then a solid ring, heavier with
+  // each level. They take no site.
+  const BaseQueueEntry* wallsQueued = _base.QueuedOn(WALLS);
+  if (_base.walls > 0)
+  {
+    _ui.Draw().StrokeCircle(center, radius * WALLS_RING_SHARE, 1.5f + static_cast<float>(_base.walls), theme.accent.WithAlpha(0.8f));
+  }
+  else
+  {
+    DrawDashedRing(_ui.Draw(), center, radius * WALLS_RING_SHARE, 1.5f, theme.mutedText.WithAlpha(0.6f), 48);
+  }
+
   const float mark =
     std::clamp(radius * SITE_MARK_SHARE, _ui.Pixels(SITE_MARK_SMALLEST_MILLIMETERS), _ui.Pixels(SITE_MARK_LARGEST_MILLIMETERS));
   const TextStyle bold = BoldBody(_ui);
@@ -518,6 +535,13 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     taken.push_back({at.x - mark, at.y - mark, at.x + mark, at.y + mark});
   }
   m_layout.siteMarks = taken;
+
+  // The walls' badge: a mark like a site's, on the walls' ring, so the labels keep clear of it.
+  const float wallsAngle = WALLS_BADGE_ANGLE_DEGREES * std::numbers::pi_v<float> / 180.0f;
+  const Point wallsAt = {center.x + radius * WALLS_RING_SHARE * std::cos(wallsAngle),
+                         center.y + radius * WALLS_RING_SHARE * std::sin(wallsAngle)};
+  m_layout.walls = {wallsAt.x - mark, wallsAt.y - mark, wallsAt.x + mark, wallsAt.y + mark};
+  taken.push_back(m_layout.walls);
 
   for (std::size_t site = 0; site < _base.sites.size(); ++site)
   {
@@ -660,6 +684,57 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       m_markQueue = false;
       m_markPlace.reset();
     }
+  }
+
+  // The walls' badge, drawn last so it sits over the ring: the sign of Defences, its level, and
+  // a build's arc while one is under way.
+  const bool wallsSelected = m_selected == WALLS;
+  if (wallsSelected)
+  {
+    _ui.Draw().StrokeCircle(wallsAt, mark * 1.35f, 2.0f, theme.accent);
+  }
+  _ui.Draw().FillCircle(wallsAt, mark, theme.background);
+  _ui.Draw().StrokeCircle(wallsAt, mark, 2.0f, _base.walls > 0 ? theme.accent : theme.mutedText);
+  DrawModuleSign(_ui.Draw(), ModuleKind::Defenses, wallsAt, mark * 0.95f, _base.walls > 0 ? theme.text : theme.mutedText);
+  if (_base.walls > 0)
+  {
+    const float badge = std::max(mark * 0.36f, lineHeight * 0.5f);
+    const Point badgeAt = {wallsAt.x + mark * 0.74f, wallsAt.y - mark * 0.74f};
+    _ui.Draw().FillCircle(badgeAt, badge, theme.accent);
+    _ui.LabelLine({badgeAt.x - badge, badgeAt.y - lineHeight * 0.5f, badgeAt.x + badge, badgeAt.y + lineHeight * 0.5f},
+                  std::to_wstring(_base.walls), boldCenter, theme.accentText);
+  }
+  if (m_layout.landscape)
+  {
+    // Its name beside it, outside the body, as a site's is under it.
+    const std::wstring name = _base.walls > 0 ? ModuleLevelName(ModuleKind::Defenses, _base.walls) : std::wstring(L"Walls");
+    const float width = _ui.Measure(name, bold, _area.Width()).width + 2.0f * labelPad + _ui.Pixels(1.0);
+    const Rect label = {wallsAt.x + mark + _ui.Pixels(0.8), wallsAt.y - lineHeight * 0.5f - labelPad * 0.5f,
+                        wallsAt.x + mark + _ui.Pixels(0.8) + width, wallsAt.y + lineHeight * 0.5f + labelPad * 0.5f};
+    _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f), _ui.Pixels(0.8));
+    _ui.LabelLine(label, name, boldCenter, _base.walls > 0 ? theme.text : theme.mutedText);
+    if (_ui.Area(NeuronClient::MakeId("base-walls-label"), label))
+    {
+      m_selected = WALLS;
+      m_sheet.Open(WALLS);
+      m_markQueue = false;
+      m_markPlace.reset();
+    }
+  }
+  if (wallsQueued != nullptr && wallsQueued->UnderWay())
+  {
+    DrawArc(_ui.Draw(), wallsAt, mark + 3.0f, 3.0f, theme.accent, Progress(*wallsQueued, _base.now));
+  }
+  else if (wallsQueued != nullptr)
+  {
+    DrawDashedRing(_ui.Draw(), wallsAt, mark + 3.0f, 2.0f, theme.mutedText, 16);
+  }
+  if (_ui.Area(NeuronClient::MakeId("base-walls"), m_layout.walls))
+  {
+    m_selected = WALLS;
+    m_sheet.Open(WALLS);
+    m_markQueue = false;
+    m_markPlace.reset();
   }
 }
 

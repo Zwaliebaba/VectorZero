@@ -66,6 +66,21 @@ A store that is full while it still fills gets a warning card among what needs t
 
 **The kit gains `Ui::Area`.** This is a target over something a screen drew itself, such as a card or a site. The kit draws only the pressed outline and the focus over it, so keyboard focus and Enter reach cards and sites (D83).
 
+**Wired to the outpost report (amended with ADR-034).** The view model's kinds of module, refusals and costs are now CommonLogic's.
+
+- `BaseFeed` turns the seat's latest `OutpostReport` into the `BaseSnapshot`:
+  - a site's offers are `CommonLogic::RefusalFor`'s answers on the report's state, then whether the stores, carried to now by `CommonLogic::Pool`, hold the cost above their reserves;
+  - a module that stands higher than in the last report is news, and so is a build order refused when it landed, with why.
+- The view's orders go out as the seat's: Build, with the tapped site for a new module, and CancelBuild.
+- The fixture keeps one outpost by the same rules and writes the same report, read through the same `BaseFeed`, so its copy of 3.1's tables is gone. The base view opens on the seat's own outpost when its view has heard of one, and on the fixture until SA.4 places an outpost in the run.
+
+**The walls (D131).** Defences take no build site: they are the base's walls.
+
+- They are never offered on a site.
+- They are drawn as a ring just outside the body, dashed until they stand, with their badge in the one gap the sites leave on the rim, to the upper right.
+- The badge, and in landscape its label, open the walls' sheet, which builds and upgrades them as a site's sheet does.
+- Until D131 reaches main the rules still ask Defences for a site, so the walls' sheet shows that refusal.
+
 ## Consequences
 
 - The view can be reviewed now, on the Linux preview (`Tools/ScreenPreview`, scenarios `base-start` and `base-week1`), in tests, and natively behind `--base`.
