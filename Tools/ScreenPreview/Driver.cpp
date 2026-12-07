@@ -8,6 +8,7 @@
 #include "RaidRail.h"
 #include "BaseScreen.h"
 #include "DrawList.h"
+#include "FirstWeek.h"
 #include "HostedRun.h"
 #include "DrillSession.h"
 #include "RunFile.h"
@@ -186,7 +187,8 @@ struct Screen
   std::function<void(NeuronClient::Ui&)> show;
   std::function<void(CommonLogic::SimDuration)> advance;
   std::function<void(const std::filesystem::path&)> saveFixture;
-  std::function<void(std::int64_t)> wait; // moves the wall clock, for the system screen's zoom
+  std::function<void(std::int64_t)> wait;             // moves the wall clock, for the system screen's zoom
+  std::function<bool(const std::string&)> chooseBody; // the system screen glides onto the body of that name
 };
 
 class Driver
@@ -281,6 +283,17 @@ public:
     pinch.pinchScale = _share;
     Frame({press, pinch});
     Frame();
+  }
+
+  bool ChooseBody(const std::string& _name)
+  {
+    if (!m_screen.chooseBody || !m_screen.chooseBody(_name))
+    {
+      std::fprintf(stderr, "::error::Driver: no body \"%s\" to choose\n", _name.c_str());
+      return false;
+    }
+    Frame();
+    return true;
   }
 
   void SaveFixture(const std::filesystem::path& _folder) const
@@ -508,6 +521,15 @@ struct RunSystemScene
       run.CatchUp(now);
     };
     made.wait = [this](std::int64_t _milliseconds) { wallMilliseconds += _milliseconds; };
+    made.chooseBody = [this](const std::string& _name)
+    {
+      const std::optional<CommonLogic::BodyId> body = system.FindBody(_name);
+      if (body.has_value())
+      {
+        screen.ChooseBody(*body);
+      }
+      return body.has_value();
+    };
     return made;
   }
 };
@@ -519,10 +541,11 @@ CommonLogic::SimTime Minutes(std::int64_t _minutes)
 
 void Usage()
 {
-  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault|"
-                       "system-run|system-run-scout> <phone|tablet|desktop> [action...]\n"
-                       "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  pinch:Share  hint  frame  "
-                       "dump:path.json\n");
+  std::fprintf(
+    stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault|"
+            "system-run|system-run-scout|system-run-trader> <phone|tablet|desktop> [action...]\n"
+            "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  hint  frame  "
+            "dump:path.json\n");
 }
 
 } // namespace
@@ -580,6 +603,30 @@ int Run(int _argc, char** _argv)
     static_cast<void>(run.Submit(change));
     now = Minutes(3 * 24 * 60 + 1);
     run.CatchUp(now);
+  }
+  else if (scenario == "system-run-trader")
+  {
+    // The first week with a trader's ship called from Veil at 19:10 on day 1, an hour on: its ship
+    // half way to Cradle, seen on the map as a trader (D140, ADR-037). The opportunity has no seat
+    // path yet, so the trader is called on the universe, which the hosted run then restores.
+    GameLogic::FirstWeek week =
+      GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+    static_cast<void>(week.universe.AdvanceTo(Minutes(10)));
+    GameLogic::TraderGoods goods;
+    goods.brings.propellantTenths = 200;
+    goods.takes.materialsTenths = 100;
+    if (!week.universe.DispatchTrader(0, week.veil, goods).has_value())
+    {
+      return 1;
+    }
+    static_cast<void>(week.universe.AdvanceTo(Minutes(100)));
+    const NeuronCore::SaveArchive saved = week.universe.Save();
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS) ||
+        !run.Restore(saved.Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+    now = Minutes(100);
   }
   else if (scenario == "base-run" || scenario == "base-run-scout" || scenario == "base-run-assault" || scenario == "system-run" ||
            scenario == "system-run-scout")
@@ -726,6 +773,10 @@ int Run(int _argc, char** _argv)
     else if (action.starts_with("wait:"))
     {
       driver.Wait(std::stoll(action.substr(5)));
+    }
+    else if (action.starts_with("body:"))
+    {
+      failures += driver.ChooseBody(action.substr(5)) ? 0 : 1;
     }
     else if (action.starts_with("pinch:"))
     {

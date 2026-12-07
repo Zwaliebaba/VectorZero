@@ -37,7 +37,6 @@ constexpr std::int64_t GLIDE_FRAME_MILLISECONDS = 16;
 
 constexpr double SHEET_WIDTH_MILLIMETERS = 105.0;
 constexpr float SHEET_SHARE_OF_MAP = 0.58f;
-constexpr float SHEET_SHARE_OF_PORTRAIT = 0.55f;
 
 [[nodiscard]] TextStyle BoldBody(const NeuronClient::Ui& _ui)
 {
@@ -422,7 +421,8 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   m_layout.topBar = topBar;
   m_layout.rail = railArea;
 
-  // The body sheet (D164): beside the map in landscape, under it in portrait, so the body stays in view.
+  // The body sheet (D164): beside the map in landscape, so the body stays in view; over the whole of
+  // it in portrait, as the planet screen's sheets are, since a phone has no room for both.
   Rect mapArea = main;
   if (m_zoom.Stage() == ZoomStage::Body)
   {
@@ -435,9 +435,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     }
     else
     {
-      const float top = main.bottom - main.Height() * SHEET_SHARE_OF_PORTRAIT;
-      sheet = {main.left + spacing * 0.5f, top, main.right - spacing * 0.5f, main.bottom - spacing * 0.5f};
-      mapArea.bottom = sheet.top - spacing * 0.5f;
+      sheet = {main.left + spacing * 0.5f, main.top + spacing * 0.5f, main.right - spacing * 0.5f, main.bottom - spacing * 0.5f};
     }
     m_layout.sheet = sheet;
   }
@@ -462,13 +460,17 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     }
   }
 
-  SeatFeed feed = _frame.feed;
-  feed.startSinceMonday = _startSinceMonday;
-  const MapResult map = m_map.Show(_ui, mapArea, feed);
-  _result.redrawAfterSimSeconds = map.redrawAfterSimSeconds;
-  if (map.chosen.has_value() && map.chosen->kind == MapSubject::Kind::Body && !m_zoom.Gliding())
+  // Under a sheet that covers it, the map is neither drawn nor touched.
+  if (!m_layout.sheet.has_value() || landscape)
   {
-    Glide(_frame, CommonLogic::BodyId{static_cast<std::uint16_t>(map.chosen->index)});
+    SeatFeed feed = _frame.feed;
+    feed.startSinceMonday = _startSinceMonday;
+    const MapResult map = m_map.Show(_ui, mapArea, feed);
+    _result.redrawAfterSimSeconds = map.redrawAfterSimSeconds;
+    if (map.chosen.has_value() && map.chosen->kind == MapSubject::Kind::Body && !m_zoom.Gliding())
+    {
+      Glide(_frame, CommonLogic::BodyId{static_cast<std::uint16_t>(map.chosen->index)});
+    }
   }
 
   if (m_layout.sheet.has_value() && m_zoom.Stage() == ZoomStage::Body && m_zoom.Subject().has_value() && m_homeGroup.has_value())
