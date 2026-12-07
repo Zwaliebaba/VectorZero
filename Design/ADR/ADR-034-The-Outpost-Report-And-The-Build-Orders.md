@@ -67,4 +67,16 @@ Written with ship orders' first slice (SA.3, ADR-032), on 7 December 2026. SA.3 
 
 **The save format is extended in place again** (ADR-006, "the ship orders"). Format 13 is stage B's (D142). A format-12 save from before is refused and set aside, never written over.
 
-**The base view orders ships.** A built Shipyard's site sheet has two tabs, its ships and its next level. The ships tab lists the queue, each with Cancel, and the survey ship, the settler and the guard ship, each with its cost, time and when it would be done, and Order, or why not in SA.2's words. A ship order refused when it landed is news. Sending ships, from a ships strip and a send sheet that SA.8's map opens with a destination filled in (D166), is the next slice's.
+**The base view orders ships.** A built Shipyard's site sheet has two tabs, its ships and its next level. The ships tab lists the queue, each with Cancel, and the survey ship, the settler and the guard ship, each with its cost, time and when it would be done, and Order, or why not in SA.2's words. A ship order refused when it landed is news. Sending ships is the next section's.
+
+**The base view sends ships** (ship orders' second slice, D166). The base view shows the ships in a strip above the build queue: three rows in landscape, and one row in portrait with the rest counted in the heading. Each row says where the ship is docked, where it is flying and when it lands, or where it is founding. Tapping a docked ship opens the send sheet.
+
+**The send sheet's entry point is a plain request.** The sheet opens on a `SendRequest`, which names a ship, a destination body, or both.
+- `BaseScreen::OpenSend` opens it where the site sheet stands.
+- On the system screen, a body sheet's "Send a ship here" (ADR-037) opens it over the body sheet, on that body. It offers every base's docked ships, and sends each through the orders of the base that holds it. Its Close returns to the body sheet.
+- A caller outside the base view can use `SendSheet` alone, with `BaseOrders::SendOptions` and `BaseOrders::SendShip`.
+- The sheet lists every send that fits the request. For each it shows the destination, the errand (Survey for a survey ship, Found for a settler, Go for any ship), when it lands and the propellant it burns, with Send; or why it may not be sent.
+
+**The client plans each send from the shared rules, and adds none of its own.** `BaseFeed` plans the flight on the client's map of the system with `PlanFlight` and the kind's thrust, and charges `PropellantChargeTenths` for the kind's strength, as `Universe::SendShip` does. It refuses what the seat can tell from its report, in the server's order: AlreadyThere, a founding outside the home group, a founding on the base's own body, no flight, and too little propellant above the reserve.
+
+**Some refusals are the server's alone.** These are a body already surveyed or settled elsewhere, and a ship lost since the report. The sheet never offers an errand the ship's kind does not do, so it never shows WrongKind. They come back as the order's SendRefusal, which the seat's record carries, as with every order. Adding them to the client would need new shared state in the report, and this slice adds none.

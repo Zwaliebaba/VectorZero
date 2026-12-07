@@ -456,7 +456,8 @@ struct RunBaseScene
       feed.SetNames({Wide(body.name),
                      L"Home base · " + Wide(system.GroupAt(body.group).name),
                      {},
-                     CommonLogic::SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR)});
+                     CommonLogic::SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR),
+                     &system});
       feed.Read(reading.report, reading.received);
       feed.ReadOrders(run.View().Orders());
       screen.OfferBriefing(false);
@@ -548,11 +549,12 @@ CommonLogic::SimTime Minutes(std::int64_t _minutes)
 void Usage()
 {
   std::fprintf(
-    stderr,
-    "usage: Driver <moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|"
-    "system-run|system-run-scout|system-run-trader|base-run-offers|base-run-traded|system-run-offers> <phone|tablet|desktop> [action...]\n"
-    "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  hint  frame  "
-    "dump:path.json\n");
+    stderr, "usage: Driver "
+            "<moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|"
+            "system-run|system-run-scout|system-run-trader|system-run-ships|base-run-offers|base-run-traded|system-run-offers> "
+            "<phone|tablet|desktop> [action...]\n"
+            "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  hint  frame  "
+            "dump:path.json\n");
 }
 
 } // namespace
@@ -649,10 +651,11 @@ int Run(int _argc, char** _argv)
                                                                            : GameLogic::FirstWeekTime(5, 10, 40);
     run.CatchUp(now);
   }
-  else if (scenario == "base-run-shipyard")
+  else if (scenario == "base-run-shipyard" || scenario == "base-run-ships" || scenario == "system-run-ships")
   {
     // The first week with Shipyard 1 built on site 3 through the seat's own order, then a survey
-    // ship ordered from it (SA.3, ADR-034): the Shipyard's sheet has a ship under way.
+    // ship ordered from it (SA.3, ADR-034): the Shipyard's sheet has a ship under way. With ships,
+    // it is built and docked at Cradle, in the ships strip and ready to send.
     if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
     {
       return 1;
@@ -682,6 +685,10 @@ int Run(int _argc, char** _argv)
       return 1;
     }
     now = now + CommonLogic::SimDuration::Minutes(1);
+    if (scenario == "base-run-ships" || scenario == "system-run-ships")
+    {
+      now = now + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Survey) + CommonLogic::SimDuration::Minutes(5);
+    }
     run.CatchUp(now);
   }
   else if (scenario == "base-run-offers" || scenario == "base-run-traded" || scenario == "system-run-offers")

@@ -25,10 +25,18 @@ struct VisitCounts
   bool expectedOpenedWithNothingToDecide = false;
 };
 
-/// The row of Visits.csv for _visit: its sim times, what was counted, its two answers, and whether
-/// the run counted and at what delay scale, by _marks as they were when it ended. The visit's
-/// number is left for AppendVisit to give.
-[[nodiscard]] CommonLogic::VisitRecord MakeVisitRecord(const Visit& _visit, const RunMarks& _marks, const VisitCounts& _counts);
+/// The player's offset from UTC, in minutes, at the start and the end of a visit (SA.10).
+struct VisitOffsets
+{
+  std::int32_t startMinutes = 0;
+  std::int32_t endMinutes = 0;
+};
+
+/// The row of Visits.csv for _visit: its sim times, its wall times as the player's local times at
+/// _offsets, what was counted, its two answers, and whether the run counted and at what delay scale,
+/// by _marks as they were when it ended. The visit's number is left for AppendVisit to give.
+[[nodiscard]] CommonLogic::VisitRecord MakeVisitRecord(const Visit& _visit, const RunMarks& _marks, const VisitCounts& _counts,
+                                                       const VisitOffsets& _offsets);
 
 /// Adds _record to Visits.csv in _runFolder as the next visit, after the rows already there, and
 /// starts the file with its header when there is none. False when the file cannot be written.

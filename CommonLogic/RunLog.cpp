@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <cstdlib>
 #include <format>
 #include <map>
 
@@ -128,7 +130,7 @@ std::string_view VisitsHeader() noexcept
 {
   return "visit,start,end,length_seconds,entries_shown,actions_taken,expected_reports_landed,"
          "expected_opened_with_nothing_to_decide,timeline_opened_with_nothing_to_decide,wanted_this_visit,wants_next_visit,counts,"
-         "delay_scale_hundredths";
+         "delay_scale_hundredths,start_local,end_local";
 }
 
 std::string_view ChoicesHeader() noexcept
@@ -149,10 +151,41 @@ std::string BeliefsHeader(std::int32_t _delayScaleHundredths)
 
 std::string FormatVisit(const VisitRecord& _visit)
 {
-  return std::format("{},{},{},{},{},{},{},{},{},{},{},{},{}", _visit.visit, FormatRunTime(_visit.start), FormatRunTime(_visit.end),
+  return std::format("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", _visit.visit, FormatRunTime(_visit.start), FormatRunTime(_visit.end),
                      Seconds(_visit.end - _visit.start), _visit.entriesShown, _visit.actionsTaken, _visit.expectedReportsLanded,
                      YesNo(_visit.expectedOpenedWithNothingToDecide), YesNo(_visit.timelineOpenedWithNothingToDecide),
-                     YesNo(_visit.wantedThisVisit), YesNo(_visit.wantsNextVisit), YesNo(_visit.counts), _visit.delayScaleHundredths);
+                     YesNo(_visit.wantedThisVisit), YesNo(_visit.wantsNextVisit), YesNo(_visit.counts), _visit.delayScaleHundredths,
+                     FormatLocalTime(_visit.startWallMilliseconds, _visit.startUtcOffsetMinutes),
+                     FormatLocalTime(_visit.endWallMilliseconds, _visit.endUtcOffsetMinutes));
+}
+
+std::string FormatLocalTime(std::int64_t _wallMilliseconds, std::int32_t _utcOffsetMinutes)
+{
+  if (_wallMilliseconds == 0)
+  {
+    return {};
+  }
+  // The local time is UTC moved by the offset, and its calendar date is that moment's.
+  const std::chrono::sys_seconds local = std::chrono::floor<std::chrono::seconds>(
+    std::chrono::sys_time<std::chrono::milliseconds>(std::chrono::milliseconds(_wallMilliseconds)) +
+    std::chrono::minutes(_utcOffsetMinutes));
+  const std::chrono::sys_days day = std::chrono::floor<std::chrono::days>(local);
+  const std::chrono::year_month_day date(day);
+  const std::chrono::hh_mm_ss<std::chrono::seconds> time(local - day);
+  const std::int32_t offset = std::abs(_utcOffsetMinutes);
+  return std::format("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{}{:02}:{:02}", static_cast<int>(date.year()), static_cast<unsigned>(date.month()),
+                     static_cast<unsigned>(date.day()), time.hours().count(), time.minutes().count(), time.seconds().count(),
+                     _utcOffsetMinutes < 0 ? '-' : '+', offset / 60, offset % 60);
+}
+
+std::string_view MilestonesHeader() noexcept
+{
+  return "milestone,at,detail";
+}
+
+std::string FormatMilestone(const MilestoneRecord& _milestone)
+{
+  return std::format("{},{},{}", CsvField(_milestone.milestone), FormatRunTime(_milestone.at), CsvField(_milestone.detail));
 }
 
 std::string FormatChoice(const ChoiceRecord& _choice)

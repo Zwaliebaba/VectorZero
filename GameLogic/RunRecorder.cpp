@@ -3,6 +3,7 @@
 #include "RunRecorder.h"
 
 #include "Convoy.h"
+#include "FirstSession.h"
 #include "Module.h"
 #include "Outpost.h"
 #include "Ship.h"
@@ -197,9 +198,25 @@ void RunRecorder::EventBegins() noexcept
   m_told.clear();
 }
 
+void RunRecorder::CheckMilestones(const Universe& _universe, CommonLogic::SimTime _now)
+{
+  if (!m_milestonesOf.has_value() || m_firstSessionFound)
+  {
+    return;
+  }
+  if (std::optional<CommonLogic::MilestoneRecord> reached = FirstSessionAt(_universe, m_milestonesOf->seat, m_milestonesOf->empire, _now);
+      reached.has_value())
+  {
+    m_firstSessionFound = true;
+    m_released.milestones.push_back(*reached);
+    m_unwritten.milestones.push_back(std::move(*reached));
+  }
+}
+
 void RunRecorder::EventEnds(const Universe& _universe, const Event& _event)
 {
   m_inEvent = false;
+  CheckMilestones(_universe, _event.time);
   if (m_told.empty() && !AlwaysRecorded(_event.kind))
   {
     return;

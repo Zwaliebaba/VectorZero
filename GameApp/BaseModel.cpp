@@ -156,6 +156,54 @@ std::wstring ShipLabel(CommonLogic::ShipKind _kind)
   return L"Ship";
 }
 
+std::wstring SendErrandText(const SendOption& _option)
+{
+  switch (_option.errand)
+  {
+  case CommonLogic::ShipErrand::Survey:
+    return L"Survey " + _option.toPlace;
+  case CommonLogic::ShipErrand::Found:
+    return L"Found on " + _option.toPlace;
+  case CommonLogic::ShipErrand::Move:
+  case CommonLogic::ShipErrand::Trade:
+  case CommonLogic::ShipErrand::Leave:
+    break;
+  }
+  return L"Go to " + _option.toPlace;
+}
+
+std::wstring SendRefusalText(const SendOption& _option)
+{
+  if (!_option.refusal.has_value())
+  {
+    return {};
+  }
+  using CommonLogic::SendRefusal;
+  switch (*_option.refusal)
+  {
+  case SendRefusal::NoSuchShip:
+    return L"That ship is no longer the base's.";
+  case SendRefusal::NotDocked:
+    return L"It is not docked: it can be sent once it lands.";
+  case SendRefusal::NoSuchBody:
+    return L"There is no such place.";
+  case SendRefusal::AlreadyThere:
+    return std::format(L"It is at {} already.", _option.toPlace);
+  case SendRefusal::WrongKind:
+    return _option.errand == CommonLogic::ShipErrand::Found ? std::wstring(L"Only a settler founds a settlement.")
+                                                            : std::wstring(L"Only a survey ship surveys.");
+  case SendRefusal::OutsideHomeGroup:
+    return L"A settlement outside the home group needs a charter, which comes later.";
+  case SendRefusal::Settled:
+    return std::format(L"{} is settled already.", _option.toPlace);
+  case SendRefusal::NoFlight:
+    return L"No flight can be planned there now.";
+  case SendRefusal::GoodsShort:
+    return std::format(L"Needs {} propellant above the reserve.", UnitsText(_option.propellantTenths));
+  }
+  return {};
+}
+
 std::wstring ShipRefusalText(const ShipOffer& _offer, const BaseSnapshot& _base)
 {
   if (!_offer.refusal.has_value())

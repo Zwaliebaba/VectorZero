@@ -58,6 +58,11 @@ public:
   /// Milliseconds since the Unix epoch, from the system clock. This is the only read of it.
   [[nodiscard]] static std::int64_t WallNow() noexcept;
 
+  /// The player's offset from UTC at _wallMilliseconds, in minutes, by the machine's time zone and
+  /// its daylight saving: what Visits.csv dates a visit by (SA.10, ADR-038). 0 when the zone cannot
+  /// be read.
+  [[nodiscard]] static std::int32_t UtcOffsetMinutesAt(std::int64_t _wallMilliseconds) noexcept;
+
   [[nodiscard]] CommonLogic::SimTime Now() const noexcept
   {
     return m_anchor.SimAt(WallNow());
