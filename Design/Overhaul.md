@@ -557,7 +557,7 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 
 ### 2.13 The system map and the planet screens (SA.8)
 
-The owner decided these on 7 December 2026, while SA.8 built D100's zoom. D163 is another task's. Each **Why** here was drafted with SA.8, for the owner to confirm or replace. ADR-037 holds the engineering.
+The owner decided these on 7 December 2026, while SA.8 built D100's zoom. D163 is another task's. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft. ADR-037 holds the engineering.
 
 **Decided (D164). A body without a base of the player's opens a body sheet, not a planet screen.** Tapping it zooms onto it, as D100 zooms onto a base, and opens a sheet over the map: what the survey has found, its build sites once it is surveyed, and "Send a ship here" with the errands that fit it: survey, found, move. There is no planet screen until there is a base. In Valen's home group today the one such body is Veil. Hollin is drawn as the group and is no body of the map, and the group has no other moon (ADR-033).
 
