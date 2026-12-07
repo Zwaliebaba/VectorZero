@@ -106,7 +106,7 @@ The 545 bytes are the force and its flight, the force index on the ship, and in 
 
 ### Tests
 
-`GameAppTests` grows from 196 tests to 211, with `SystemScreenTests.cpp`'s 15:
+`GameAppTests` grows from 197 tests to 212, with `SystemScreenTests.cpp`'s 15:
 - **The zoom:** it opens on the planet screen; map, zoom, planet and back; a body without a base ends in its sheet; a glide takes no other; the ease and the steady narrowing.
 - **The system screen, on a phone and a tablet:**
   - it opens on the home base, "System" glides out, and the map is the home group's with the rail;
@@ -134,7 +134,7 @@ With the announcement switched off, it fails at the trader's first sighting.
 - it docks and flies home with its force;
 - the next call sends the same force.
 
-The counts are of `TEST_METHOD`s, on this branch against main at c254e9c. Main has since moved, by design documents only.
+The counts are those CI's run lists, on this branch against main at a4ef322: 690 tests in all, every one passing.
 
 ScreenPreview gains:
 - the scenarios `system-run`, `system-run-scout` and `system-run-trader`;
