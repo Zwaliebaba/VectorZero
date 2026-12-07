@@ -72,6 +72,12 @@ void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
   _archive.Value(_state.queueLength);
   _archive.Value(_state.fewerSites);
   _archive.Value(_state.commandHighestLevel);
+  // The gates of research (SA.2, ADR-031): whether at home, and what the empire has researched.
+  _archive.Value(_state.atHome);
+  for (bool& researched : _state.researched)
+  {
+    _archive.Value(researched);
+  }
 }
 
 } // namespace

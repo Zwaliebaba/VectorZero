@@ -151,13 +151,6 @@ std::int32_t Outpost::HighestLevelOf(CommonLogic::ModuleKind _kind) const noexce
   return State().HighestLevelOf(_kind);
 }
 
-std::optional<CommonLogic::BuildRefusal> Outpost::RefusalFor(CommonLogic::ModuleKind _kind,
-                                                             std::optional<std::int32_t> _site) const noexcept
-{
-  // The rules are CommonLogic's, so that the client reads them from its report (ADR-034).
-  return CommonLogic::RefusalFor(State(), _kind, _site);
-}
-
 std::int32_t Outpost::Enqueue(CommonLogic::ModuleKind _kind, std::optional<std::int32_t> _site, bool _urgent)
 {
   const QueuedBuild build{_kind, QueuedLevel(_kind) + 1, std::nullopt};

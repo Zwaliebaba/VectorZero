@@ -31,8 +31,9 @@ constexpr std::size_t FORCE_READING_BYTES = (2 + 4 + 2 + 1) + 8 + 8;
 constexpr std::size_t POOL_READING_BYTES = (4 + 8 + 8) + 8 + 8;
 constexpr std::size_t LAST_TRANSMISSION_READING_BYTES = (2 + 8 + 4 + 8 + 8 + 4 + 1 + 1) + 8;
 // An outpost's report and when it arrived: the outpost, its body and region, the time, its state
-// (three arrays of ten and three counts), two empty lists, and the time it was received.
-constexpr std::size_t OUTPOST_READING_BYTES = (4 + 2 + 2 + 8 + (3 * 10 * 4 + 3 * 4) + 8 + 8) + 8;
+// (three arrays of ten, three counts, whether at home and a flag for each of the thirteen items of
+// research), two empty lists, and the time it was received.
+constexpr std::size_t OUTPOST_READING_BYTES = (4 + 2 + 2 + 8 + (3 * 10 * 4 + 3 * 4 + 1 + 13) + 8 + 8) + 8;
 constexpr std::size_t SETTLEMENT_READING_BYTES = (2 + 8 + 1 + 8 + 4 + 8 + 1) + 8;
 constexpr std::size_t IDENTIFICATION_READING_BYTES = (2 + 1 + 4 + 8) + 8;
 constexpr std::size_t SITUATION_READING_BYTES = (2 + (4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1 + 1 + 1)) + 8;

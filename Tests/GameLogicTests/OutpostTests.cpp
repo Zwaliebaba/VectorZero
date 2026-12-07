@@ -33,8 +33,10 @@ constexpr std::uint64_t SEED = 20261207;
 constexpr std::uint64_t STREAM = 1;
 constexpr CommonLogic::EmpireId EMPIRE{0};
 
-// Where a universe's save keeps its format (ADR-006).
+// Where a universe's save keeps its format (ADR-006), and the count of research it ends with, after
+// the outposts (ADR-031).
 constexpr std::size_t FORMAT_OFFSET = 4;
+constexpr std::size_t RESEARCH_COUNT_BYTES = 8;
 
 [[nodiscard]] CommonLogic::BodyId Halla(const GameLogic::Universe& _universe)
 {
@@ -505,8 +507,9 @@ public:
     Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Defenses));
     Assert::IsFalse(outpost.Outpost().SiteOf(ModuleKind::Defenses).has_value());
 
-    // An upgrade given a site ignores it, rather than being refused as NotItsSite.
-    Assert::IsTrue(outpost.OrderAt(ModuleKind::Defenses, 0) == 2);
+    // An upgrade given a site is not refused as NotItsSite: Defences 2 waits only for Dug-in defences
+    // (D133, ADR-031). OutpostStateTests shows the site ignored once it is researched.
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Defenses, 0), BuildRefusal::NotResearched));
     Assert::IsFalse(outpost.Outpost().SiteOf(ModuleKind::Defenses).has_value());
     Assert::IsTrue(outpost.Outpost().ModuleAt(0) == ModuleKind::Command);
 
@@ -882,16 +885,17 @@ public:
     earlier[FORMAT_OFFSET] = std::byte{11};
     Assert::IsFalse(Loads(earlier));
 
-    // The save ends with the last build of the queue, the Depot under way: its time of being done,
-    // moved a millisecond, no longer matches its pending event.
+    // The outposts end with the last build of the queue, the Depot under way: its time of being done,
+    // moved a millisecond, no longer matches its pending event. After it comes the count of research.
     std::vector<std::byte> moved = bytes;
-    moved[moved.size() - 8] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[moved.size() - 8]) + 1);
+    const std::size_t done = moved.size() - RESEARCH_COUNT_BYTES - 8;
+    moved[done] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[done]) + 1);
     Assert::IsFalse(Loads(moved));
 
     // Before the queue's count and its one build, the sites: the Depot's, moved onto Command's site
     // 0, is refused.
     std::vector<std::byte> shared = bytes;
-    const std::size_t depotSite = shared.size() - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
+    const std::size_t depotSite = shared.size() - RESEARCH_COUNT_BYTES - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
     Assert::IsTrue(shared[depotSite] == std::byte{3});
     shared[depotSite] = std::byte{0};
     Assert::IsFalse(Loads(shared));

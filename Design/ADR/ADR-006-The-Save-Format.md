@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11" and "Universe format 12" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11", "Universe format 12" and "Universe format 12, extended by SA.2" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -307,6 +307,19 @@ Written with the seat's path to the outposts (SA.5, ADR-034). Stage A keeps form
 An order's least size grows by 9, an order record's by 11; an outpost reading's least size is 176. The loader refuses a queued build of a module that is not one of the ten, a store of a good that is not one of the two, and a view whose outpost readings are not in rising order of their outposts.
 
 `CommonLogicTests` saves an outpost report alone and inside a message, and reads both back to the same value. It also refuses a report whose build names an eleventh module, saves a refused build's result and reads it back, and checks that a view keeps each outpost's latest report. `GameLogicTests` sends a seat's build and cancel orders to an outpost and reads what the seat was told.
+
+## Universe format 12, extended by SA.2: research
+
+Written with SA.2 of stage A (ADR-031), after the outpost report above. Stage A keeps format 12 and extends it in place, as that section says, because no format-12 save has left the repository. It changes two places:
+
+| Field | Encoding |
+|---|---|
+| An outpost report's state, after Command's highest level | u8 1 if the outpost stands at its empire's home and 0 if not, then a bool for each of the thirteen items in the order of `ResearchItem`, 1 if its empire has researched it |
+| Each empire's research, after the outposts, at the end of the save | u64 count, then each: u8 its empire, a bool for each of the thirteen items in the order of `ResearchItem`, then its queue: u64 count, and each item u8 the item, u8 1 if under way and 0 if waiting, and when under way i64 the milliseconds it is done |
+
+An outpost reading's least size grows by 14, to 190. An empire's research is at least 22 bytes, and a universe with none writes the 8 bytes of the count, which is then the last thing in the save: a test that counts a save's bytes back from its end counts these 8 first. The loader refuses, beyond the list above: an item that is not one; two entries for one empire; an item researched before the item before it in its branch; a queue longer than two, with an item twice, an item already researched, or an item queued ahead of the item before it; a queue whose first item is not under way, or whose later item is; an item under way due before the present, or without its one completion pending at its done time; and a completion pending for an item not under way.
+
+`CommonLogicTests` saves an outpost report whose state carries research, and reads it back to the same value. `GameLogicTests` saves a universe with an item under way and one waiting, reads it back to the same bytes and state hash, and refuses the same save with an item number out of range, the done time moved by a millisecond, an item marked researched while still queued, or a byte cut off.
 
 ## What comes next
 
