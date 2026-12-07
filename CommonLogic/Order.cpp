@@ -31,6 +31,13 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(hold);
   _archive.Value(pool);
   _archive.Value(toward.index);
+  _archive.Value(outpost);
+  _archive.Value(module);
+  _archive.Value(outpostSite);
+  if (static_cast<std::uint8_t>(module) >= MODULE_KIND_COUNT)
+  {
+    _archive.Fail();
+  }
   if (static_cast<std::uint8_t>(response) >= RESPONSE_COUNT || odds > AcceptedOdds::Any ||
       static_cast<std::uint8_t>(premise.kind) >= SITUATION_KIND_COUNT)
   {

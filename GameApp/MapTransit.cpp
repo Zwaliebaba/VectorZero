@@ -41,6 +41,10 @@ namespace
     return L"Build sensor";
   case OrderKind::PointArray:
     return L"Point array";
+  case OrderKind::Build:
+    return L"Build module";
+  case OrderKind::CancelBuild:
+    return L"Cancel build";
   }
   return L"Command";
 }
