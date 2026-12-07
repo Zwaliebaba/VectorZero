@@ -184,7 +184,7 @@ std::optional<std::filesystem::path> RunFile::SetAside(const std::filesystem::pa
 
 std::optional<std::filesystem::path> SetAsideUnreadableRun(const std::filesystem::path& _runFolder)
 {
-  const std::optional<std::filesystem::path> aside = RunFile::SetAside(RunFile::PathIn(_runFolder));
+  std::optional<std::filesystem::path> aside = RunFile::SetAside(RunFile::PathIn(_runFolder));
   if (aside.has_value())
   {
     static_cast<void>(AppendLaunchLog(
