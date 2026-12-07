@@ -60,6 +60,18 @@ public:
   /// An order the seat sent in person, as a row of Choices.csv.
   void ChosenInPerson(CommonLogic::ChoiceRecord _choice);
 
+  /// Watches for G0's moments of _seat's empire (SA.10, ADR-038): D50's first session. Only the
+  /// first week's run host asks for it.
+  void WatchMilestones(CommonLogic::SeatId _seat, CommonLogic::EmpireId _empire) noexcept
+  {
+    m_milestonesOf = Watched{_seat, _empire};
+  }
+
+  /// Records each watched moment the run has reached by _now for the first time, as a row of
+  /// Milestones.csv. The universe calls it as each event ends, and the run host after each order the
+  /// seat sends, since sending a standing answer is an order and no event.
+  void CheckMilestones(const Universe& _universe, CommonLogic::SimTime _now);
+
   /// The name a region goes by in Choices.csv.
   [[nodiscard]] std::string RegionName(CommonLogic::PlaceId _region) const;
 
@@ -87,6 +99,12 @@ private:
     std::optional<CommonLogic::SimTime> actBy;
   };
 
+  struct Watched
+  {
+    CommonLogic::SeatId seat;
+    CommonLogic::EmpireId empire;
+  };
+
   void Release();
   void Emit(CommonLogic::TrueEventRecord _event);
 
@@ -99,6 +117,9 @@ private:
   std::vector<std::uint64_t> m_told; // the messages the event in hand has sent
   std::uint64_t m_nextEventId = 1;
   bool m_taken = false;
+
+  std::optional<Watched> m_milestonesOf;
+  bool m_firstSessionFound = false; // a restored run finds it again: the run host keeps it to one row
 
   std::vector<HeldChoice> m_held; // in the order they were made
   CommonLogic::RunLogs m_released;

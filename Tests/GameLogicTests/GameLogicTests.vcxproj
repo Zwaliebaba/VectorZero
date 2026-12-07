@@ -216,6 +216,7 @@
     <ClCompile Include="DrillTests.cpp" />
     <ClCompile Include="EventQueueTests.cpp" />
     <ClCompile Include="FarpointTests.cpp" />
+    <ClCompile Include="FirstSessionTests.cpp" />
     <ClCompile Include="FirstWeekTests.cpp" />
     <ClCompile Include="FortnightCheckTests.cpp" />
     <ClCompile Include="HostedRunTests.cpp" />

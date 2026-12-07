@@ -69,6 +69,9 @@
     <ClInclude Include="RunRecorder.h">
       <Filter>Events</Filter>
     </ClInclude>
+    <ClInclude Include="FirstSession.h">
+      <Filter>Events</Filter>
+    </ClInclude>
     <ClInclude Include="ScaleLoads.h">
       <Filter>Scenario</Filter>
     </ClInclude>
@@ -129,6 +132,9 @@
       <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="RunRecorder.cpp">
+      <Filter>Events</Filter>
+    </ClCompile>
+    <ClCompile Include="FirstSession.cpp">
       <Filter>Events</Filter>
     </ClCompile>
     <ClCompile Include="ScaleLoads.cpp">
