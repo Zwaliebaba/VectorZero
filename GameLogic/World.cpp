@@ -53,7 +53,7 @@ constexpr std::size_t SHARE_BYTES = 4 + 8;
 constexpr std::size_t HOSTILE_BYTES = 1 + 1;
 constexpr std::size_t SEAT_BYTES = 2;
 constexpr std::size_t MESSAGE_BYTES = 8 + 1 + 2 + 8 + 16 + 8 + 1;
-constexpr std::size_t ORDER_BYTES = 8 + 1 + 2 + 2 + 8 + (1 + 2 + 4 + 1 + 8 + 1 + 4) + 2 + 4 + 1 + 4 + 2;
+constexpr std::size_t ORDER_BYTES = 8 + 1 + 2 + 2 + 8 + (1 + 2 + 4 + 1 + 8 + 1 + 4) + 2 + 4 + 1 + 4 + 2 + 4;
 
 [[nodiscard]] Vec2 BodyVelocityAt(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body, double _timeSeconds)
 {
@@ -786,6 +786,7 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
   order.ship = _request.ship;
   order.shipPlace = _request.shipPlace;
   order.errand = _request.errand;
+  order.opportunity = _request.opportunity;
   const PlaceId seatPlace = m_seats[_seat.index];
   m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));
   Send(order, PlacePositionAt(seatPlace, _now.InSeconds()), seatPlace, _request.recipient, _now, _delayScaleHundredths, _queue);

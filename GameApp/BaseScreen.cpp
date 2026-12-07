@@ -132,13 +132,22 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
   case RailJump::Kind::Site:
     m_selected = _jump.index;
     m_answer.Close();
+    m_offer.Close();
     m_sheet.Open(_jump.index);
     break;
   case RailJump::Kind::Answer:
     // A decision opens its answer sheet where the site sheet would stand (ADR-036).
     m_selected.reset();
     m_sheet.Close();
+    m_offer.Close();
     m_answer.Open(_jump.index);
+    break;
+  case RailJump::Kind::Opportunity:
+    // An offer opens its sheet where the site sheet would stand (D120, ADR-033).
+    m_selected.reset();
+    m_sheet.Close();
+    m_answer.Close();
+    m_offer.Open(_jump.index);
     break;
   case RailJump::Kind::Queue:
     m_markQueue = true;
@@ -212,9 +221,10 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   if (m_sheet.Site().has_value())
   {
     m_answer.Close();
+    m_offer.Close();
   }
   std::optional<Rect> sheetArea;
-  if (m_sheet.Site().has_value() || m_answer.Situation().has_value())
+  if (m_sheet.Site().has_value() || m_answer.Situation().has_value() || m_offer.Opportunity().has_value())
   {
     if (landscape)
     {
@@ -258,6 +268,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 
   const std::optional<std::uint32_t> sheetSite = m_sheet.Site();
   const std::optional<std::uint32_t> answering = m_answer.Situation();
+  const std::optional<std::uint32_t> offering = m_offer.Opportunity();
   if (sheetArea.has_value() && sheetSite.has_value())
   {
     const std::uint32_t site = *sheetSite;
@@ -323,7 +334,29 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
     }
   }
-  result.sheetOpen = m_sheet.Site().has_value() || m_answer.Situation().has_value();
+  else if (sheetArea.has_value() && offering.has_value())
+  {
+    const std::uint32_t opportunity = *offering;
+    const std::optional<OpportunityCard> card = _orders.OpportunityCardFor(opportunity);
+    if (!card.has_value())
+    {
+      m_offer.Close();
+    }
+    else
+    {
+      const OfferSheetResult sheet = m_offer.Show(_ui, *sheetArea, _base, *card);
+      if (sheet.answer.has_value() && _orders.AnswerOpportunity(opportunity, *sheet.answer))
+      {
+        result.queued = true;
+        m_offer.Close();
+      }
+      if (sheet.close)
+      {
+        m_offer.Close();
+      }
+    }
+  }
+  result.sheetOpen = m_sheet.Site().has_value() || m_answer.Situation().has_value() || m_offer.Opportunity().has_value();
   return result;
 }
 

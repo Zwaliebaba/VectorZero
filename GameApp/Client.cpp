@@ -5,6 +5,7 @@
 #include "Arden.h"
 #include "Hints.h"
 #include "Monitor.h"
+#include "OpportunityRail.h"
 #include "RaidRail.h"
 #include "RunFile.h"
 #include "SeatReading.h"
@@ -496,6 +497,10 @@ double Client::ShowBase()
     std::vector<RailItem> raids = RaidRailItems(briefed, start);
     snapshot.rail.insert(snapshot.rail.end(), std::make_move_iterator(raids.begin()), std::make_move_iterator(raids.end()));
     AddAnswerOrders(orders, briefed, m_runHost.orders, start);
+    // The opportunities the seat has heard of (D120, ADR-033).
+    std::vector<RailItem> offers = OpportunityRailItems(briefed);
+    snapshot.rail.insert(snapshot.rail.end(), std::make_move_iterator(offers.begin()), std::make_move_iterator(offers.end()));
+    AddOpportunityOrders(orders, briefed, m_runHost.orders, start);
   }
   else if (m_baseFixture.has_value())
   {

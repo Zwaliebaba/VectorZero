@@ -9,6 +9,11 @@
 #include <cstdint>
 #include <optional>
 
+namespace NeuronCore
+{
+class SaveArchive;
+}
+
 namespace CommonLogic
 {
 
@@ -59,8 +64,47 @@ struct OpportunityOffer
   SimTime offered;                 // at the seat, when the light from origin arrives
   SimTime expires;                 // offered plus the kind's expiry
   std::optional<SimTime> answered; // at the seat, when it was taken or declined
+  // A trader's offer, taken: the universe's index of the ship it called (D140).
+  std::optional<std::uint32_t> trader;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
 
   [[nodiscard]] friend bool operator==(const OpportunityOffer&, const OpportunityOffer&) noexcept = default;
+};
+
+/// What a taken trader's offer came to when the trader's ship docked (D125, D140): the goods it
+/// brought and took, in tenths, or nothing when the stores could not pay then.
+struct TradeOutcome
+{
+  SimTime docked;
+  bool traded = false;
+  std::int64_t gotMaterialsTenths = 0;
+  std::int64_t gotPropellantTenths = 0;
+  std::int64_t gaveMaterialsTenths = 0;
+  std::int64_t gavePropellantTenths = 0;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+
+  [[nodiscard]] friend bool operator==(const TradeOutcome&, const TradeOutcome&) noexcept = default;
+};
+
+/// One opportunity as the seat hears of it (D120, ADR-033): offered, answered, expired, carried out
+/// or lapsed at the region, and, for a trader's offer, its trade when the ship docks. Each report
+/// says all it knows, so the seat keeps the one that says the most.
+struct OpportunityReport
+{
+  std::uint32_t opportunity = 0; // the stream's index of it, which a TakeOpportunity or DeclineOpportunity order names
+  PlaceId region;                // the region that carries out a taking, to which the seat's answer is sent
+  OpportunityOffer offer;
+  std::optional<TradeOutcome> trade;
+
+  /// How far along it is: offered, then answered or expired, then carried out or lapsed, then traded.
+  /// A report that says less than the one held is out of date, whenever it arrives.
+  [[nodiscard]] std::int32_t Progress() const noexcept;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+
+  [[nodiscard]] friend bool operator==(const OpportunityReport&, const OpportunityReport&) noexcept = default;
 };
 
 /// The figures of _kind (3.1).

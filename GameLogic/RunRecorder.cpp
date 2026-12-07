@@ -423,6 +423,12 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
     return std::format("{} surveyed at {}{}", BodyName(_system, survey->body), FormatRunTime(survey->surveyed),
                        survey->settledBy.has_value() ? std::format(", settled by empire {}", survey->settledBy->index) : std::string());
   }
+  if (const auto* opportunity = std::get_if<CommonLogic::OpportunityReport>(&_payload); opportunity != nullptr)
+  {
+    return std::format("opportunity {}: kind {}, state {}{}", opportunity->opportunity, static_cast<int>(opportunity->offer.kind),
+                       static_cast<int>(opportunity->offer.state),
+                       opportunity->trade.has_value() ? (opportunity->trade->traded ? ", traded" : ", nothing traded") : "");
+  }
   if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
   {
     return std::format("operation {} {} at {}{}{}", operation->order, MomentWord(operation->moment), BodyName(_system, operation->body),

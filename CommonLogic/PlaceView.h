@@ -121,6 +121,15 @@ struct SurveyReading
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// The report that says the most of one opportunity (D120, ADR-033), and when it arrived.
+struct OpportunityReading
+{
+  OpportunityReport report;
+  SimTime received;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 /// The last report heard on one of the player's pools.
 struct PoolReading
 {
@@ -231,6 +240,14 @@ public:
   }
   [[nodiscard]] const SurveyReading* FindSurvey(BodyId _body) const noexcept;
 
+  /// What the seat has heard of each opportunity, in the order of the stream (D120, ADR-033): of
+  /// its reports, the one that says the most, whatever order they arrived in.
+  [[nodiscard]] std::span<const OpportunityReading> Opportunities() const noexcept
+  {
+    return m_opportunities;
+  }
+  [[nodiscard]] const OpportunityReading* FindOpportunity(std::uint32_t _opportunity) const noexcept;
+
   /// Where _track puts its contact at _at, by the one rule, against the place's cover.
   [[nodiscard]] TrackAssessment Assess(const Track& _track, SimTime _at, const StarSystem& _system) const;
 
@@ -248,6 +265,7 @@ private:
   void Receive(const OperationReport& _report, SimTime _received);
   void Receive(const OutpostReport& _report, SimTime _received);
   void Receive(const SurveyReport& _report, SimTime _received);
+  void Receive(const OpportunityReport& _report, SimTime _received);
   void Receive(const PoolReport& _report, SimTime _asOf, SimTime _received);
 
   std::vector<Track> m_tracks;
@@ -261,6 +279,7 @@ private:
   std::vector<SituationReading> m_situations;           // in the order of their regions and ids
   std::vector<OutpostReading> m_outposts;               // in the order of the outposts
   std::vector<SurveyReading> m_surveys;                 // in the order of their bodies
+  std::vector<OpportunityReading> m_opportunities;      // in the order of the stream
 };
 
 } // namespace CommonLogic

@@ -22,6 +22,7 @@ namespace GameLogic
 {
 
 class Universe;
+struct TraderGoods;
 
 /// The stream of opportunities of D120 (Overhaul.md 3.1; SA.4, ADR-033). One arises about every
 /// OPPORTUNITY_EVERY_MINUTES at its origin, from the end of the first session; its light carries it
@@ -84,10 +85,14 @@ public:
   void Offer(Universe& _universe, std::uint32_t _index);
 
   /// It expires, if it is still open.
-  void Expire(std::uint32_t _index);
+  void Expire(Universe& _universe, std::uint32_t _index);
 
   /// The seat's taking lands at the region, which carries it out, or lapses it if it cannot pay.
   void Land(Universe& _universe, std::uint32_t _index);
+
+  /// The trader's ship _ship has docked, and its goods changed hands if _traded (D125, D140). The
+  /// offer that called it, if one did, tells the seat what came of it.
+  void Traded(Universe& _universe, std::uint32_t _ship, bool _traded, const TraderGoods& _goods);
 
   // ── Saving (ADR-006) ────────────────────────────────────────────────────────────────────────────
 
@@ -125,9 +130,16 @@ private:
 
   /// A trader's offer, taken: a trader's ship leaves another body of the home bound group for the
   /// home base of the region's empire, and the goods change hands when it docks (D125, D139,
-  /// ADR-032, ADR-033). False, with no ship sent, when the empire has no home base, its group has no
-  /// other body, or the flight cannot be planned.
-  bool CallTrader(Universe& _universe, const CommonLogic::OpportunityOffer& _offer) const;
+  /// ADR-032, ADR-033). The ship's index; nothing, with no ship sent, when the empire has no home
+  /// base, its group has no other body, or the flight cannot be planned.
+  std::optional<std::uint32_t> CallTrader(Universe& _universe, const CommonLogic::OpportunityOffer& _offer) const;
+
+  /// What the region does with a taking that has landed: pays for it and carries it out, or lapses it.
+  void CarryOut(Universe& _universe, std::uint32_t _index);
+
+  /// Tells the seat where opportunity _index stands now: from the seat itself, or from the region
+  /// when the region carried it out (ADR-033).
+  void Report(Universe& _universe, std::uint32_t _index, bool _fromRegion) const;
 
   bool m_running = false;
   CommonLogic::SeatId m_seat;

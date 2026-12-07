@@ -146,10 +146,12 @@ struct RailJump
   enum class Kind : std::uint8_t
   {
     None,
-    Site,  // a build site of the base on screen
-    Queue, // the build queue
-    Place, // another place: the body _index of the base's NearPlace list
-    Answer // a situation to answer: the _index-th of the seat's view's Situations() (ADR-036)
+    Site,   // a build site of the base on screen
+    Queue,  // the build queue
+    Place,  // another place: the body _index of the base's NearPlace list
+    Answer, // a situation to answer: the _index-th of the seat's view's Situations() (ADR-036)
+    // An offer to take or decline: the stream's _index-th opportunity (D120, ADR-033).
+    Opportunity
   };
 
   Kind kind = Kind::None;
@@ -168,6 +170,7 @@ struct RailItem
   std::optional<CommonLogic::SimTime> at;        // News: when it happened. In flight, coming up: when it is due.
   std::optional<CommonLogic::SimTime> decideBy;  // Decision: by when; nothing is "No deadline"
   bool changeBy = false;                         // Decision: decideBy is the last moment a standing-order change lands (ADR-036)
+  bool expires = false;                          // Decision: decideBy is when an offer expires (D120, ADR-033)
   std::optional<CommonLogic::SimTime> lightLeft; // a fact from a distance: its age runs from here
   RailJump jump;
 };
@@ -257,6 +260,20 @@ struct AnswerOffer
   std::optional<CommonLogic::SimTime> decideBy;
 };
 
+/// What the offer sheet shows for one opportunity of the rail (D120, ADR-033): what it gives and
+/// costs, by the stream's figures, and when it expires, from the seat's report of it.
+struct OpportunityCard
+{
+  std::uint32_t opportunity = 0; // the stream's index of it
+  std::wstring title;            // "A derelict near Marrow"
+  std::wstring gives;            // "5 materials"
+  std::wstring costs;            // "1 propellant", or "Nothing"
+  std::wstring note;             // how and when it is paid and carried out
+  CommonLogic::SimTime expires;
+  bool answerable = false; // still open, and not yet answered
+  std::wstring lands;      // "Arrives there 10:12. You hear the result from 10:24."
+};
+
 /// The few words that say why _offer may not be ordered: "Needs Guard ship researched at the Lab."
 [[nodiscard]] std::wstring ShipRefusalText(const ShipOffer& _offer, const BaseSnapshot& _base);
 
@@ -272,6 +289,12 @@ struct BaseOrders
   /// Makes _response the standing answer to the _index-th situation's kind, in its region
   /// (OrderKind::SetStandingAnswer). True when sent.
   std::function<bool(std::uint32_t, CommonLogic::Response)> standing;
+  /// The offer sheet of the stream's _index-th opportunity, while the seat has heard of it; nothing
+  /// otherwise (D120, ADR-033).
+  std::function<std::optional<OpportunityCard>(std::uint32_t)> opportunityCard;
+  /// Takes the _index-th opportunity, or declines it (OrderKind::TakeOpportunity,
+  /// DeclineOpportunity). True when sent.
+  std::function<bool(std::uint32_t, bool)> answerOpportunity;
   /// The ships the Shipyard could build now: every kind it builds, allowed or not (SA.3).
   std::function<std::vector<ShipOffer>()> shipOffers;
   /// Orders a ship of _kind at the Shipyard. True when the order was sent.
@@ -309,6 +332,14 @@ struct BaseOrders
   bool Standing(std::uint32_t _situation, CommonLogic::Response _response) const
   {
     return standing ? standing(_situation, _response) : false;
+  }
+  [[nodiscard]] std::optional<OpportunityCard> OpportunityCardFor(std::uint32_t _opportunity) const
+  {
+    return opportunityCard ? opportunityCard(_opportunity) : std::nullopt;
+  }
+  bool AnswerOpportunity(std::uint32_t _opportunity, bool _take) const
+  {
+    return answerOpportunity ? answerOpportunity(_opportunity, _take) : false;
   }
   [[nodiscard]] std::vector<ShipOffer> ShipOffers() const
   {
