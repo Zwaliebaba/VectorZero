@@ -121,3 +121,33 @@ Path filters (`paths-ignore`) were not used. A pull request that changed only do
   - Review of how a screen looks is a run of the executable, as `AGENTS.md` §3 already requires.
   - The `evidence/dashboard-pr-<n>` branches already pushed stay as they are. No new ones are made.
 - **A document-only change is not built.** Markdown under a project folder is not compiled, so nothing it changes can break the build. A future build step that reads a `.md` file would have to come off that list.
+
+## Amended: no second build of the solution
+
+The owner read the measurements above and decided, on 7 December 2026, to remove `Tools/ScreenPreview/BuildNative.ps1`.
+
+- The workflow's step "Smoke-test the application" compiles the two tools itself:
+  - `NativeDriver.exe` from `Driver.cpp` and `NativePreview.cpp`, with the six libraries the Build step made;
+  - `ApplicationSmoke.exe` from `ApplicationSmoke.cpp`, with `user32.lib`.
+- It uses the flags `BuildNative.ps1` used. It never runs MSBuild.
+- It imports the `VsDevCmd.bat` environment only when the compiler or its `INCLUDE` is not already set. `setup-msbuild` puts MSBuild on the path, not the compiler.
+- The two smoke runs, and the fixture the driver saves for `--desk`, are as they were.
+- `Tools/ScreenPreview/README.md` gives a developer the same two compiles after a solution build. There is no script in place of the one removed.
+
+**Measured.** On this amendment's pull request run, 47923619944, against 47918240489, by the same method:
+
+| | 47918240489 | 47923619944 |
+|---|---|---|
+| Build (x64), for runner speed | 264 s | 216 s |
+| native step | 273 s | 26 s |
+| native step, scaled to this run's runner by the Build step (273 × 216 / 264) | 223 s | 26 s |
+| Debug\|x64 job | 890 s | 526 s |
+| whole run, wall clock | 908 s | 539 s |
+
+- **The native step now takes about 200 s less on the same runner.** That is the amendment's saving, measured once. Scaled the same way against the first baseline, 47912305502 (180 × 216 / 158), the step went from 246 s to 26 s.
+- **What is left of the step**, read from the timestamps in its log:
+  - about 5 s to import the environment;
+  - about 16 s to compile the two tools;
+  - about 10 s for the two smoke runs.
+- **The same run is the first to show item 1.** It changed only the workflow, two Markdown files and the deleted script, so no `.cpp` file. Its clang-tidy linted none: "4 path(s) changed since 1e4630f…; linting the 0 .cpp file(s) among them". The step took 0 s, and the clang-tidy job 64 s, against 569 s and 297 s before.
+- **None of these figures is a sample of more than one run.**

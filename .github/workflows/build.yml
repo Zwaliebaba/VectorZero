@@ -268,16 +268,36 @@ jobs:
 
       # The real VectorZero.exe, launched twice under ApplicationSmoke: the default launch, the first
       # week (D138), from an empty run folder; and --desk, the Ruler's Desk, restored from a fixture
-      # the native driver saves, until SA.9 retires it (D117). BuildNative.ps1 builds both tools; the
-      # driver is needed for the fixture alone. The screen captures this step once took went with
-      # ADR-039.
+      # the native driver saves, until SA.9 retires it (D117). The driver is needed for the fixture
+      # alone. Both tools are compiled here against the libraries the Build step made, with no second
+      # build of the solution (ADR-039, "Amended"). Tools/ScreenPreview/README.md gives the same two
+      # compiles for a developer.
       - name: Smoke-test the application
         if: matrix.platform == 'x64'
         shell: pwsh
         run: |
+          # setup-msbuild puts MSBuild on PATH, not the compiler and its INCLUDE and LIB.
+          if (-not (Get-Command cl.exe -ErrorAction SilentlyContinue) -or -not $env:INCLUDE) {
+            $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+            $install = & $vswhere -latest -products * -property installationPath
+            if (-not $install) { throw 'vswhere found no Visual Studio installation.' }
+            $devcmd = Join-Path $install 'Common7\Tools\VsDevCmd.bat'
+            cmd /c "`"$devcmd`" -arch=amd64 -host_arch=amd64 -no_logo && set" | ForEach-Object {
+              if ($_ -match '^([^=]+)=(.*)$') { [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2], 'Process') }
+            }
+          }
           $capture = Join-Path $env:RUNNER_TEMP 'application-smoke'
           New-Item -ItemType Directory -Force $capture | Out-Null
-          ./Tools/ScreenPreview/BuildNative.ps1 -Configuration $env:CONFIGURATION -Output $capture
+          $flags = @('/nologo', '/std:c++latest', '/permissive-', '/W4', '/WX', '/fp:precise', '/EHsc', '/utf-8', '/arch:AVX2', '/DVECTOR_ZERO_NATIVE_PREVIEW')
+          if ($env:CONFIGURATION -eq 'Debug') { $flags += @('/MDd', '/D_DEBUG', '/Od') } else { $flags += @('/MD', '/DNDEBUG', '/O2') }
+          $libraries = @('GameApp', 'GameLogic', 'CommonLogic', 'NeuronClient', 'NeuronServer', 'NeuronCore')
+          $includes = $libraries | ForEach-Object { "/I$_" }
+          $archives = $libraries | ForEach-Object { "x64\$env:CONFIGURATION\$_.lib" }
+          & cl.exe @flags @includes "/Fo$capture\" "/Fe$capture\NativeDriver.exe" `
+            Tools\ScreenPreview\Driver.cpp Tools\ScreenPreview\NativePreview.cpp @archives
+          if ($LASTEXITCODE -ne 0) { throw 'Native driver compilation failed.' }
+          & cl.exe @flags @includes "/Fo$capture\" "/Fe$capture\ApplicationSmoke.exe" Tools\ScreenPreview\ApplicationSmoke.cpp user32.lib
+          if ($LASTEXITCODE -ne 0) { throw 'Application smoke compilation failed.' }
           $driver = Join-Path $capture 'NativeDriver.exe'
           $application = (Resolve-Path "x64/$env:CONFIGURATION/VectorZero.exe").Path
           $firstWeek = Join-Path $capture 'first-week-run'

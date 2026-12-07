@@ -97,9 +97,26 @@ Hints stay closed until requested from the game's menu.
 
 ## Native Windows rendering
 
-`./Tools/ScreenPreview/BuildNative.ps1` builds the solution, then a development-only driver in the
-system temporary directory. It uses the game's **D3D12 renderer, embedded shaders and Segoe UI through
-DirectWrite**, on the Windows WARP software adapter. No window or desktop session is required.
+`NativeDriver.exe` is a development-only driver, built against the libraries of a solution build.
+Build the solution, then compile the driver, and `ApplicationSmoke.exe` beside it, in a Developer
+PowerShell from the repository root. CI's step "Smoke-test the application" runs the same two compiles:
+
+```powershell
+msbuild VectorZero.slnx /p:Configuration=Debug /p:Platform=x64 /m /v:minimal /nologo
+$out = Join-Path ([IO.Path]::GetTempPath()) 'VectorZero-NativePreview'; New-Item -ItemType Directory -Force $out | Out-Null
+$flags = @('/nologo', '/std:c++latest', '/permissive-', '/W4', '/WX', '/fp:precise', '/EHsc', '/utf-8', '/arch:AVX2',
+  '/DVECTOR_ZERO_NATIVE_PREVIEW', '/MDd', '/D_DEBUG', '/Od')
+$libraries = @('GameApp', 'GameLogic', 'CommonLogic', 'NeuronClient', 'NeuronServer', 'NeuronCore')
+$includes = $libraries | ForEach-Object { "/I$_" }
+$archives = $libraries | ForEach-Object { "x64\Debug\$_.lib" }
+cl @flags @includes "/Fo$out\" "/Fe$out\NativeDriver.exe" Tools\ScreenPreview\Driver.cpp Tools\ScreenPreview\NativePreview.cpp @archives
+cl @flags @includes "/Fo$out\" "/Fe$out\ApplicationSmoke.exe" Tools\ScreenPreview\ApplicationSmoke.cpp user32.lib
+```
+
+For Release, build the solution with `/p:Configuration=Release`, and replace the last three flags
+with `/MD /DNDEBUG /O2` and `x64\Debug` with `x64\Release`.
+
+The driver uses the game's **D3D12 renderer, embedded shaders and Segoe UI through DirectWrite**, on the Windows WARP software adapter. No window or desktop session is required.
 Use `NativeDriver.exe` with the same actions above; `dump:path.json` also writes `path.json.png`.
 Every PNG is decoded and compared with GPU readback samples to check lossless color export. The `native` size reproduces the reported 1916 × 1080 desktop at 150% scaling; `desktop`, `tablet` and
 `phone` retain the physical dimensions above.
