@@ -54,7 +54,7 @@ The run starts at 19:00 on day 1 with a first session of 45 minutes. During that
 
 **At each visit** the player is greedy:
 
-1. Answers a threat in person, if one is showing (D122). It moves the guard ship to the front of research, builds or keeps a guard, and raises Defences at Cradle until the guard and the dug-in points are twice the raid. A balanced player also moves Dug-in defences to the front.
+1. Answers a threat in person, if one is showing (D122). It moves the guard ship to the front of research, builds or keeps a guard, and raises Defences at Cradle until the guard and the dug-in points are twice the raid. A balanced player also moves Dug-in defences to the front. At the first visit after a sighting, before spending anything else, it funds the guard ship and then a level of Defences by canceling module builds (D126, D129): waiting builds first, the last queued first, for their whole cost, then builds under way, the last to finish first, for half, the refunds filling the stores only to their limits (D127). It keeps the builds the answer itself needs, and cancels nothing when canceling everything it may would still not pay. Until the raid arrives it orders no new module but Defences at Cradle.
 2. Takes or declines every opportunity that has arrived and not expired (D120). It takes one it can pay for above the reserve that does it some good.
 3. Sends ships that are ready.
 4. Takes the cheapest useful build, research or ship by priority until nothing more fits. A goal below priority 6 that cannot be paid yet is saved for.
@@ -67,7 +67,7 @@ A build is paid only from what lies above the reserve.
 | Decision | Taps |
 |---|---|
 | Build, research, ship or standing answer | 3 |
-| Sending a ship, answering a threat, or taking or declining an opportunity | 2 |
+| Sending a ship, answering a threat, taking or declining an opportunity, or canceling a build | 2 |
 | Switching to Veil | 1 more |
 
 A visit is estimated at 60 seconds to read the rail, 30 seconds a decision and 1.5 seconds a tap.

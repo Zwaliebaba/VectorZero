@@ -71,9 +71,9 @@ ORDERS = {
 # Taps per decision: a build is the site, the module or Upgrade, and Confirm; research is the Lab, the item and
 # Confirm; a ship is the Shipyard, the type and Confirm; sending one is its card on the rail and Send; a standing
 # answer is the card, the answer and Confirm; answering a threat is its card and an answer; an opportunity is its
-# card and Take or Decline. A decision on Veil
+# card and Take or Decline; canceling a build (D126) is the build in the queue and Cancel. A decision on Veil
 # adds one tap to zoom to it (D100), once a visit.
-TAPS = {'build': 3, 'research': 3, 'ship': 3, 'send': 2, 'standing': 3, 'answer': 2, 'opportunity': 2}
+TAPS = {'build': 3, 'research': 3, 'ship': 3, 'send': 2, 'standing': 3, 'answer': 2, 'opportunity': 2, 'cancel': 2}
 READ_SECONDS = 60                     # reading the rail at the start of a visit
 SECONDS_PER_DECISION = 30             # choosing, besides the taps
 
@@ -474,6 +474,8 @@ class Run:
       if len(settlement['queue']) >= self.Slots(name):
         continue
       candidates = self.Candidates(name)
+      if self.Holding():
+        candidates = [c for c in candidates if c[1] == 'Defences' and name == 'Cradle']
       gap = nextVisit - t
       lastSlot = len(settlement['queue']) == self.Slots(name) - 1
       coverNeeded = gap - (self.QueueEnds(name) - t)
@@ -489,6 +491,102 @@ class Run:
                         lambda name=name, kind=kind, level=level, urgent=urgent: self.StartBuild(name, kind, level,
                                                                                                   urgent)))
     return sorted(options, key=lambda option: option[0])
+
+  # ── The answer in person (D122, D129) ─────────────────────────────────────────────────────────────────────────
+  def Holding(self):
+    """While a raid that has been answered is inbound, the player orders no new module but Defences (D129)."""
+    threat = self.Threat()
+    return threat is not None and threat['answered'] is not None
+
+  def Short(self, threat, guards):
+    return guards + self.DugIn(projected=True) < 2 * threat['strength']
+
+  def GuardsProjected(self):
+    built = [ship['type'] for ship in self.ships if ship['state'] != 'lost'] + [item['type'] for item in self.yard]
+    return built.count('Guard ship')
+
+  def Cancel(self, name, item):
+    """Cancels a module build (D126): all of its cost back while it waits, half once under way, rounded down to whole
+    tenths of each good; the refund fills the stores only to their limits, and what does not fit is lost (D127)."""
+    cost = T.MODULES[item['kind']].Cost(item['level'])
+    share = 1.0 if item['end'] is None else 0.5
+    refund = [math.floor(c * share * 10) / 10 for c in cost]
+    self.settlements[name]['queue'].remove(item)
+    (ml, _), (pl, _) = self.Store()
+    self.wasted[0] += max(0.0, self.materials + refund[0] - ml)
+    self.wasted[1] += max(0.0, self.propellant + refund[1] - pl)
+    self.materials = min(ml, self.materials + refund[0])
+    self.propellant = min(pl, self.propellant + refund[1])
+    spent = self.bought.setdefault(item['kind'], [0, 0])
+    spent[0] -= refund[0]
+    spent[1] -= refund[1]
+    self.StartWaiting(name)
+    return f'cancel {name}: {item["kind"]} {item["level"]} ({"waiting" if item["end"] is None else "under way"})'
+
+  def Cancellable(self):
+    """Module builds that may go to fund the answer, in the order they go: those that wait, the last queued first,
+    then those under way, the last to finish first. What the answer itself needs stays: Defences, Command while it is
+    below the level Defences need, and the Shipyard while it is below the level a guard ship needs."""
+    cradle = self.settlements['Cradle']['modules']
+    keep = {'Defences'}
+    if cradle['Command'] < T.MODULES['Defences'].commandLevel:
+      keep.add('Command')
+    if cradle.get('Shipyard', 0) < T.SHIPS['Guard ship']['shipyard']:
+      keep.add('Shipyard')
+    waiting, underWay = [], []
+    for name, settlement in self.settlements.items():
+      for item in settlement['queue']:
+        if name == 'Cradle' and item['kind'] in keep:
+          continue
+        (waiting if item['end'] is None else underWay).append((name, item))
+    return waiting[::-1] + sorted(underWay, key=lambda each: -each[1]['end'])
+
+  def Fund(self, cost, decisions):
+    """Cancels builds, one at a time, until cost can be paid above the reserve. True when it can. When canceling
+    every build that may go would still not pay for it, nothing is canceled."""
+    m, p = self.Spendable()
+    (ml, mr), (pl, pr) = self.Store()
+    for _, item in self.Cancellable():
+      share = 1.0 if item['end'] is None else 0.5
+      refund = [math.floor(c * share * 10) / 10 for c in T.MODULES[item['kind']].Cost(item['level'])]
+      m, p = min(m + refund[0], ml - mr), min(p + refund[1], pl - pr)
+    if m < cost[0] or p < cost[1]:
+      return False
+    while not self.CanPay(cost):
+      cancellable = self.Cancellable()
+      if not cancellable:
+        return False
+      name, item = cancellable[0]
+      decisions.append(('cancel', self.Cancel(name, item)))
+    return True
+
+  def AnswerInPerson(self, threat, decisions, blocked):
+    """At the first visit after a sighting, before anything else is spent: the guard ship first, then Defences
+    levels while the home is short, each funded by canceling module builds if it must be (D126, D129)."""
+    if self.WantedShip() == 'Guard ship' and len(self.yard) < T.SHIPYARD_QUEUE_SLOTS:
+      cost = T.SHIPS['Guard ship']['cost']
+      if self.Fund(cost, decisions):
+        self.StartShip('Guard ship')
+        if len(self.yard) > 1:
+          self.yard.insert(1, self.yard.pop())   # ahead of what waits; what is under way carries on
+        decisions.append(('ship', 'Guard ship'))
+      else:
+        blocked.append('Guard ship')
+    if not self.Short(threat, max(1, self.GuardsProjected())):
+      return
+    level = self.Allowed('Cradle', 'Defences')   # one level of a module is queued at a time
+    if level is None:
+      return
+    queue = self.settlements['Cradle']['queue']
+    if len(queue) >= self.Slots('Cradle'):
+      cradle = [each for each in self.Cancellable() if each[0] == 'Cradle']
+      if cradle:
+        decisions.append(('cancel', self.Cancel(*cradle[0])))
+    if len(queue) < self.Slots('Cradle') and self.Fund(T.MODULES['Defences'].Cost(level), decisions):
+      self.StartBuild('Cradle', 'Defences', level, urgent=True)
+      decisions.append(('build', f'Cradle: Defences {level}'))
+    else:
+      blocked.append(f'Cradle: Defences {level}')
 
   def StartResearch(self, item, urgent=False):
     """Queues research. An urgent item goes ahead of what is waiting; what is under way carries on."""
@@ -528,6 +626,8 @@ class Run:
       if raid['seen'] is not None and raid['seen'] <= t and raid['answered'] is None:
         raid['answered'] = t
         decisions.append(('answer', f'{raid["name"]} inbound: answer it'))
+        if raid['fight'] is None:
+          self.AnswerInPerson(raid, decisions, blocked)
 
     for opportunity in self.opportunities:
       if opportunity['outcome'] is None and opportunity['expire'] <= t:
