@@ -700,6 +700,17 @@ bool Ui::Tabs(WidgetId _id, const Rect& _area, std::span<const std::wstring_view
   return changed;
 }
 
+bool Ui::Area(WidgetId _id, const Rect& _visual)
+{
+  AddTarget(_id, _visual);
+  if (IsPressed(_id))
+  {
+    m_draw->StrokeRect(_visual, m_theme.text, PRESSED_OUTLINE_PIXELS, Pixels(CORNER_MILLIMETERS));
+  }
+  DrawFocus(_id, _visual);
+  return IsActivated(_id);
+}
+
 bool Ui::Mark(WidgetId _id, Point _center, float _radiusPixels, Color _color)
 {
   const Rect visual = {_center.x - _radiusPixels, _center.y - _radiusPixels, _center.x + _radiusPixels, _center.y + _radiusPixels};
