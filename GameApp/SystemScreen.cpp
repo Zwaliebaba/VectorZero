@@ -112,7 +112,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     }
     // The other bodies of its group, nearest first, with the light between: the client's own system,
     // not a report (D179).
-    std::vector<NearPlace> near;
+    std::vector<NearPlace> nearby;
     if (body.index < system.BodyCount())
     {
       const double seconds = _feed.now.InSeconds();
@@ -123,12 +123,12 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
         if (there != body && system.BodyAt(there).group == system.BodyAt(body).group)
         {
           const double meters = CommonLogic::Distance(here, system.BodyPositionAt(there, seconds));
-          near.push_back({Widen(system.BodyAt(there).name), CommonLogic::LightDelay(meters, _feed.delayScaleHundredths), std::nullopt});
+          nearby.push_back({Widen(system.BodyAt(there).name), CommonLogic::LightDelay(meters, _feed.delayScaleHundredths), std::nullopt});
         }
       }
-      std::ranges::sort(near, {}, [](const NearPlace& _place) { return _place.light; });
+      std::ranges::sort(nearby, {}, [](const NearPlace& _place) { return _place.light; });
     }
-    pane->feed.SetNames({place, placeLine, std::move(near), _startSinceMonday, _feed.system});
+    pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system});
     pane->feed.Read(reading.report, reading.received);
     pane->feed.ReadOrders(_feed.view->Orders());
     pane->snapshot = pane->feed.Snapshot(_feed.now);

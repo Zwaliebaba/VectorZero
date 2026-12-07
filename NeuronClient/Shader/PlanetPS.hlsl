@@ -59,7 +59,7 @@ float3 Surface(float3 _n, float _palette, float3 _offset, out float _cloud, out 
   const float3 swirl = _n * 2.6 + warp * 2.2 + _offset * 1.7 + float3(3.3, 0.7, 5.9);
   _cloud = 0.0;
   _air = float3(0.30, 0.52, 0.80);
-  float3 surface;
+  float3 surface = float3(0.0, 0.0, 0.0);
   if (_palette < 0.5)
   {
     // Temperate, as Cradle: deep and shallow ocean, sand and dry land, ice at the poles, heavy cloud.
@@ -135,7 +135,7 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float facing = dot(normal, light);
   const float daylight = smoothstep(-0.18, 0.45, facing);
   const float3 lit = surface * (0.035 + daylight * 1.02);
-  const float rim = pow(1.0 - normal.z, 2.6) * (0.15 + 0.85 * smoothstep(-0.3, 0.6, facing));
+  const float rim = pow(saturate(1.0 - normal.z), 2.6) * (0.15 + 0.85 * smoothstep(-0.3, 0.6, facing));
   const float3 shaded = saturate(lit + air * rim * 0.75);
   return float4(_vertex.color.rgb * shaded, _vertex.color.a) * coverage;
 }
