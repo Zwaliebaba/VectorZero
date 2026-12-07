@@ -121,3 +121,17 @@ Path filters (`paths-ignore`) were not used. A pull request that changed only do
   - Review of how a screen looks is a run of the executable, as `AGENTS.md` §3 already requires.
   - The `evidence/dashboard-pr-<n>` branches already pushed stay as they are. No new ones are made.
 - **A document-only change is not built.** Markdown under a project folder is not compiled, so nothing it changes can break the build. A future build step that reads a `.md` file would have to come off that list.
+
+## Amended: no second build of the solution
+
+The owner read the measurements above and decided, on 7 December 2026, to remove `Tools/ScreenPreview/BuildNative.ps1`.
+
+- The workflow's step "Smoke-test the application" compiles the two tools itself:
+  - `NativeDriver.exe` from `Driver.cpp` and `NativePreview.cpp`, with the six libraries the Build step made;
+  - `ApplicationSmoke.exe` from `ApplicationSmoke.cpp`, with `user32.lib`.
+- It uses the flags `BuildNative.ps1` used. It never runs MSBuild.
+- It imports the `VsDevCmd.bat` environment only when the compiler or its `INCLUDE` is not already set. `setup-msbuild` puts MSBuild on the path, not the compiler.
+- The two smoke runs, and the fixture the driver saves for `--desk`, are as they were.
+- `Tools/ScreenPreview/README.md` gives a developer the same two compiles after a solution build. There is no script in place of the one removed.
+
+**Measured.** <AMENDED>
