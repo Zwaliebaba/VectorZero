@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11" and "Universe format 12" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11", "Universe format 12" and "Universe format 12, extended by SA.2" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -291,6 +291,18 @@ Written with SA.1 of stage A (ADR-029). A settlement may have an outpost, whose 
 A pool's least size grows by 8, and an outpost's least size is 58. The loader refuses, beyond format 11's list: two outposts of one settlement, or one of a settlement that does not exist; levels or a queue that break an outpost's rules; a build under way without its one completion pending, at its done time; and a settlement's shares, or a store's limit and reserve, that are not what its outposts give.
 
 `CommonLogicTests` saves a pool with a limit and refuses one whose amount is over it. `GameLogicTests` saves a universe with an outpost and builds under way and waiting, reads it back to the same state hash, and refuses the same save with its header set to format 11, with a build's done time moved by a millisecond, or cut short.
+
+## Universe format 12, extended by SA.2: research
+
+Written with SA.2 of stage A (ADR-031). Each empire that has ordered research keeps a flag for each item and its Lab's queue. Format 12 was not yet released when SA.2 was written, so SA.2 extends it in place. **When the tasks of stage A are merged one after another, this section takes the next universe format number in turn: the field below, the `UNIVERSE_FORMAT` constant, and the format checks of `ResearchTests`, `OutpostTests` and `DoctrineTests` change together.**
+
+| Field | Encoding |
+|---|---|
+| Each empire's research, after the outposts | u64 count, then each: u8 its empire, a bool for each of the thirteen items in the order of `ResearchItem`, then its queue: u64 count, and each item u8 the item, u8 1 if under way and 0 if waiting, and when under way i64 the milliseconds it is done |
+
+An empire's research is at least 22 bytes, and a universe with none writes the 8 bytes of the count. The loader refuses, beyond the list above: an item that is not one; two entries for one empire; an item researched before the item before it in its branch; a queue longer than two, with an item twice, an item already researched, or an item queued ahead of the item before it; a queue whose first item is not under way, or whose later item is; an item under way due before the present, or without its one completion pending at its done time; and a completion pending for an item not under way.
+
+`GameLogicTests` saves a universe with an item under way and one waiting, reads it back to the same bytes and state hash, and refuses the same save with an item number out of range, the done time moved by a millisecond, an item marked researched while still queued, or a byte cut off.
 
 ## What comes next
 

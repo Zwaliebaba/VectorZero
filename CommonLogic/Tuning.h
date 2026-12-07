@@ -385,4 +385,41 @@ inline constexpr std::int32_t START_MINE_LEVEL = 1;
 inline constexpr std::int32_t START_ICE_WORKS_LEVEL = 1;
 inline constexpr std::int64_t START_MATERIALS = 150;
 inline constexpr std::int64_t START_PROPELLANT = 60;
+
+// ── Research (Overhaul.md 3.1, D88, D89, D106, D108, D109; SA.2) ─────────────────────────────────
+//
+// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0): chosen by hand, and
+// copied from Tools/OverhaulTuning/Tables.py, which plays them. Goods are in whole units.
+
+/// One tier of a branch of the research tree: the Lab level that opens it, what an item of it costs
+/// in materials and propellant, and how long the Lab takes over it. Provisional (Overhaul.md 3.1,
+/// tuned on G0).
+struct ResearchTierTuning
+{
+  std::int32_t labLevel;
+  std::int64_t costMaterials;
+  std::int64_t costPropellant;
+  std::int64_t hours;
+};
+
+/// The four tiers, tier 1 first: Lab 1 opens tier 1, Lab 2 tier 2, and Lab 3 tiers 3 and 4 (D108).
+/// Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::array<ResearchTierTuning, 4> RESEARCH_TIERS = {{{1, 3, 2, 12}, {2, 6, 3, 24}, {3, 10, 5, 60}, {3, 10, 5, 60}}};
+
+/// The governor's charter, third in Reach, has a cost and a time of its own, so that a player who
+/// rushes it has it on day 7 (D96). Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr ResearchTierTuning CHARTER_RESEARCH = {3, 16, 8, 72};
+
+/// The Lab researches one item at a time, and its queue holds this many: the one under way and those
+/// that wait. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t RESEARCH_QUEUE_SLOTS = 2;
+
+/// The Array levels from which Deep array is needed, and the Shipyard level from which Freighter is.
+/// Defences need Dug-in defences from level 1. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3;
+inline constexpr std::int32_t SHIPYARD_LEVEL_NEEDING_FREIGHTER = 3;
+
+/// An item cancelled while the Lab works on it gives back this share of a hundred of its cost; one
+/// that waits gives back all of it, as a build does (D126).
+inline constexpr std::int64_t RESEARCH_UNDER_WAY_REFUND_PERCENT = 50;
 } // namespace CommonLogic

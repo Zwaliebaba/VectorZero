@@ -8,6 +8,8 @@
 #include "Outpost.h"
 #include "Pool.h"
 #include "Random.h"
+#include "Research.h"
+#include "ResearchTree.h"
 #include "SaveArchive.h"
 #include "SimTime.h"
 #include "Tuning.h"
@@ -267,6 +269,46 @@ public:
   std::expected<std::int32_t, CommonLogic::BuildRefusal> OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
                                                                     bool _urgent = false);
 
+  // ── Research (D88, D89, D106, D108, D109; SA.2, ADR-031) ────────────────────────────────────────
+
+  /// _empire's home outpost: the first outpost at one of its settlements of the Home kind. Its Lab
+  /// is the empire's Lab, and its region's stores pay for research (D89).
+  [[nodiscard]] std::optional<std::uint32_t> HomeOutpostOf(CommonLogic::EmpireId _empire) const;
+
+  /// The level of _empire's Lab: 0 while none stands, when there is no research (D106).
+  [[nodiscard]] std::int32_t LabLevelOf(CommonLogic::EmpireId _empire) const;
+
+  /// _empire's research, or nothing before its first item is ordered.
+  [[nodiscard]] const Research* ResearchOf(CommonLogic::EmpireId _empire) const noexcept;
+
+  /// Whether _item is researched for _empire, which is whether what it names is unlocked: a ship
+  /// type, a drive, an ability, a standing order or the charter (D88). What each unlocks is given its
+  /// effect by whoever builds that thing, which asks here.
+  [[nodiscard]] bool IsUnlocked(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item) const noexcept;
+
+  /// Whether research lets _empire build _level of _kind (ResearchNeededFor).
+  [[nodiscard]] bool IsModuleLevelUnlocked(CommonLogic::EmpireId _empire, CommonLogic::ModuleKind _kind,
+                                           std::int32_t _level) const noexcept;
+
+  /// Whether _empire has researched the whole tree: its research has ended (D109).
+  [[nodiscard]] bool IsResearchDone(CommonLogic::EmpireId _empire) const noexcept;
+
+  /// Why _empire's Lab may not queue _item now, its cost included; nothing when it may.
+  [[nodiscard]] std::optional<CommonLogic::ResearchRefusal> ResearchRefusalFor(CommonLogic::EmpireId _empire,
+                                                                               CommonLogic::ResearchItem _item) const;
+
+  /// Queues _item in _empire's Lab now, and takes its cost from its home region's stores at once
+  /// (D45). The Lab starts it as soon as the item before it is done, and it is researched in its
+  /// time, by an event, whether the game is open or not. Or, with nothing paid or queued, why not.
+  /// Ordered at home, where the Lab is (D89).
+  std::expected<void, CommonLogic::ResearchRefusal> OrderResearch(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item);
+
+  /// Takes _item out of _empire's Lab queue now. An item that waits gives back its whole cost, and
+  /// the one under way half of it (ResearchRefund), into the home region's stores up to their
+  /// limits; the Lab starts what waits next. What was given back, or why not.
+  std::expected<CommonLogic::ModuleCost, CommonLogic::ResearchCancelRefusal> CancelResearch(CommonLogic::EmpireId _empire,
+                                                                                            CommonLogic::ResearchItem _item);
+
   /// A sensor that sweeps from now on, every SENSOR_SWEEP_SECONDS.
   std::optional<CommonLogic::SensorId> AddSensor(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, CommonLogic::PlaceId _region,
                                                  const CommonLogic::SensorReach& _reach)
@@ -391,6 +433,15 @@ private:
   /// takes effect, and a crew it frees starts the next build that waits.
   void FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
 
+  /// _empire's Lab finishes _item: it is researched, and the Lab starts the next that waits.
+  void FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item);
+
+  /// _empire's research, or nothing before its first item is ordered.
+  [[nodiscard]] Research* ResearchFor(CommonLogic::EmpireId _empire) noexcept;
+
+  /// Puts _amountTenths back into _pool now, up to its limit, if there is an amount.
+  void GiveBack(std::uint32_t _pool, std::int64_t _amountTenths);
+
   /// The region of _outpost's settlement.
   [[nodiscard]] CommonLogic::PlaceId RegionOf(const Outpost& _outpost) const;
 
@@ -464,6 +515,7 @@ private:
   std::vector<Operation> m_operations;      // every one taken in hand; an operation's index is its events' subject
   std::vector<BuyOffTally> m_buyOffTallies; // one for each payee paid, in the order first paid
   std::vector<Outpost> m_outposts;          // an outpost's index is its events' subject
+  std::vector<Research> m_research;         // one for each empire that has ordered research, in the order first ordered
   std::uint64_t m_eventsFired = 0;
 };
 

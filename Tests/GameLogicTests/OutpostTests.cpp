@@ -33,8 +33,10 @@ constexpr std::uint64_t SEED = 20261207;
 constexpr std::uint64_t STREAM = 1;
 constexpr CommonLogic::EmpireId EMPIRE{0};
 
-// Where a universe's save keeps its format (ADR-006).
+// Where a universe's save keeps its format (ADR-006), and the count of research it ends with, after
+// the outposts (ADR-031).
 constexpr std::size_t FORMAT_OFFSET = 4;
+constexpr std::size_t RESEARCH_COUNT_BYTES = 8;
 
 [[nodiscard]] CommonLogic::BodyId Halla(const GameLogic::Universe& _universe)
 {
@@ -367,8 +369,9 @@ public:
     Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Lab).has_value());
     Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Array).has_value());
 
+    // At Command 2, Defences wait for Dug-in defences (SA.2, ResearchTests); the Dock does not.
     Game two = MakeOutpost(Levels(2, 1, 1));
-    Assert::IsTrue(two.Order(ModuleKind::Defenses).has_value());
+    Assert::IsTrue(Refused(two.Order(ModuleKind::Defenses), BuildRefusal::NotResearched));
     Assert::IsTrue(two.Order(ModuleKind::Dock).has_value());
   }
 
@@ -572,10 +575,11 @@ public:
     earlier[FORMAT_OFFSET] = std::byte{11};
     Assert::IsFalse(Loads(earlier));
 
-    // The save ends with the last build of the queue, the Depot under way: its time of being done,
-    // moved a millisecond, no longer matches its pending event.
+    // The outposts end with the last build of the queue, the Depot under way: its time of being done,
+    // moved a millisecond, no longer matches its pending event. After it comes the count of research.
     std::vector<std::byte> moved = bytes;
-    moved[moved.size() - 8] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[moved.size() - 8]) + 1);
+    const std::size_t done = moved.size() - RESEARCH_COUNT_BYTES - 8;
+    moved[done] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[done]) + 1);
     Assert::IsFalse(Loads(moved));
 
     std::vector<std::byte> truncated = bytes;

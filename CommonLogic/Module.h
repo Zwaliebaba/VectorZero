@@ -19,8 +19,8 @@ namespace CommonLogic
 /// SA.1 gives what Command, Mine, Ice works, Depot and Habitat do. The Lab, the Shipyard, the
 /// Array, Defences and the Dock are built and levelled here, but what their levels give comes with
 /// the later tasks of stage A (SA.2, SA.3 and after): until then a level of one of them gives
-/// nothing but takes its staff and its site. Nor does any research gate a kind or a level yet: that
-/// is SA.2's.
+/// nothing but takes its staff and its site. Research gates Defences, Array 3 and Shipyard 3, and
+/// the Lab stands at home only (SA.2, ResearchTree.h).
 enum class ModuleKind : std::uint8_t
 {
   Command = 0,  // build sites, staff, the queue and its crews (D85)
@@ -28,7 +28,7 @@ enum class ModuleKind : std::uint8_t
   IceWorks = 2, // propellant
   Depot = 3,    // the store's limit and its reserve
   Habitat = 4,  // staff (D98)
-  Lab = 5,      // research (D89): what it gives comes with SA.2
+  Lab = 5,      // research (D89): its level opens the tiers of the tree (SA.2)
   Shipyard = 6, // ships: what it gives comes with SA.3
   Array = 7,    // the sensors' reach: what it gives comes later in stage A
   Defenses = 8, // dug-in strength: what it gives comes later in stage A
@@ -44,6 +44,8 @@ enum class BuildRefusal : std::uint8_t
   NoSuchOutpost,      // the order names an outpost that does not exist
   HighestLevel,       // the module stands, or is queued, at its kind's highest level
   NotAllowedYet,      // its kind needs a higher level of Command
+  NotResearched,      // the level needs an item of research the empire has not researched (SA.2)
+  NotAtHome,          // a Lab stands only at the empire's home settlement (D89; SA.2)
   TooFarAboveCommand, // the level would stand more than MODULE_LEVELS_ABOVE_COMMAND above Command
   AlreadyQueued,      // a level of this module is already in the queue: one at a time
   QueueFull,          // every slot of the queue is taken

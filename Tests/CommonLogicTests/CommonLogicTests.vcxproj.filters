@@ -22,6 +22,9 @@
     <Filter Include="Outpost">
       <UniqueIdentifier>{6B1F0C52-3D7E-5A49-9C0E-2F8A4D1B7E63}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Research">
+      <UniqueIdentifier>{4C2E8B71-5A93-4F06-B8D1-7E3A9C5F2D14}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Run">
       <UniqueIdentifier>{0D12B83B-67CB-5A24-838D-466283E8B3AC}</UniqueIdentifier>
     </Filter>
@@ -70,6 +73,9 @@
     </ClCompile>
     <ClCompile Include="PoolTests.cpp">
       <Filter>Supply</Filter>
+    </ClCompile>
+    <ClCompile Include="ResearchTreeTests.cpp">
+      <Filter>Research</Filter>
     </ClCompile>
     <ClCompile Include="ResponseBudgetTests.cpp">
       <Filter>Conflict</Filter>
