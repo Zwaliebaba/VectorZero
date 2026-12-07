@@ -48,7 +48,7 @@ The figures are `Overhaul.md` 3.1's, which are provisional and tuned on G0; the 
 ### What an item unlocks
 
 - **An item unlocks what it names, and nothing else** (D88). `Universe::IsUnlocked(empire, item)` is the one question everything asks: the settler and the guard ship (SA.3), and the freighter, the drives, running dark, the picket buoy, the survey drone, the convoy escort, the relief standing order and the charter (stage B). Those effects are not built here; each is built by whoever builds its thing, and asks.
-- **Three items gate module levels,** and `Universe` enforces them in its build refusals with the new reason `BuildRefusal::NotResearched`: Dug-in defences gates every level of Defences, Deep array gates Array 3 and 4, and Freighter gates Shipyard 3 (3.1). These were notes in SA.1 (ADR-029). The research gate is checked after Command's own gate and before the queue, the sites and the staff, so a player is told first what stands in the way of the module itself. `IsModuleLevelUnlocked` gives the gate alone.
+- **Three items gate module levels,** and `Universe` enforces them in its build refusals with the new reason `BuildRefusal::NotResearched`: Dug-in defences gates Defences 2 and up, Deep array gates Array 3 and 4, and Freighter gates Shipyard 3 (3.1). Defences 1 needs no research and any base may build it (D133); the levels are `Tuning.h`'s `DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES`, `ARRAY_LEVEL_NEEDING_DEEP_ARRAY` and `SHIPYARD_LEVEL_NEEDING_FREIGHTER`. D131, Defences taking no build site, is SA.1's and is not built here. These were notes in SA.1 (ADR-029). The research gate is checked after Command's own gate and before the queue, the sites and the staff, so a player is told first what stands in the way of the module itself. `IsModuleLevelUnlocked` gives the gate alone.
 - **A gate is checked on an order, not on a load.** An outpost added with a gated level, by a scenario or a test, is not refused; only ordering the level is.
 
 ### Research ends
@@ -81,7 +81,7 @@ The test asserts only that the charter is ready by the end of `CHARTER_RUSHED_BY
 
 `CommonLogicTests` grows from 107 tests to 112, with `ResearchTreeTests`' 5: the four branches of thirteen items, the Lab's tiers, the costs and times, the refund, and the three gated modules and nothing else.
 
-`GameLogicTests` grows from 190 tests to 200, with `ResearchTests`' 10:
+`GameLogicTests` grows from 190 tests to 201, with `ResearchTests`' 11:
 
 - no research until a Lab stands, and no Lab away from home;
 - the Lab's levels opening the later tiers, and an item after the one before it;
@@ -90,11 +90,12 @@ The test asserts only that the charter is ready by the end of `CHARTER_RUSHED_BY
 - refused when goods are short, with nothing paid;
 - cancel and refund, whole and half, and the item a queued one waits on refused;
 - a gated module refused until researched;
+- Defences 1 never refused for research, with no Lab and nothing researched (D133);
 - the queue caught up across saves, against a straight run, by state hash;
 - the save round trip, refused for an item that is not one, a moved done time, an item both researched and queued, or a save cut short;
 - the charter by the end of `CHARTER_RUSHED_BY_DAY`, rushed.
 
-Three of SA.1's tests change with the layout and the gate: `OutpostTests`' Defences at Command 2 now wait for Dug-in defences, and `OutpostTests`' and `DoctrineTests`' format checks find the count of research at the end of the save.
+Two of SA.1's tests change with the layout: `OutpostTests`' and `DoctrineTests`' format checks find the count of research at the end of the save. `OutpostTests`' Defences at Command 2 still build, as Defences 1 needs no research (D133).
 
 The refund is SA.1's `UNDER_WAY_REFUND_PERCENT` (D126), shared with the build queue, and a refund goes back through SA.1's `Universe::Refund`.
 

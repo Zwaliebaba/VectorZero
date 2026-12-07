@@ -107,7 +107,7 @@ public:
     Assert::IsTrue(CommonLogic::ResearchRefund(ResearchItem::GovernorsCharter, true) == CommonLogic::ModuleCost{80, 40});
   }
 
-  // 3.1: Defences need Dug-in defences, Array 3 and 4 Deep array, and Shipyard 3 Freighter. Nothing
+  // 3.1 and D133: Defences 2 and up need Dug-in defences, Array 3 and 4 Deep array, and Shipyard 3 Freighter. Nothing
   // else of any module waits on research.
   TEST_METHOD(ThreeItemsGateModuleLevels)
   {
@@ -117,7 +117,7 @@ public:
       for (std::int32_t level = 1; level <= CommonLogic::HighestLevel(kind); ++level)
       {
         std::optional<ResearchItem> expected;
-        if (kind == ModuleKind::Defenses)
+        if (kind == ModuleKind::Defenses && level >= 2)
         {
           expected = ResearchItem::DugInDefenses;
         }

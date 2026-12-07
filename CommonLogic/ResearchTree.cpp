@@ -147,7 +147,7 @@ std::optional<ResearchItem> ResearchNeededFor(ModuleKind _kind, std::int32_t _le
   switch (_kind)
   {
   case ModuleKind::Defenses:
-    return ResearchItem::DugInDefenses;
+    return _level >= DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES ? std::optional{ResearchItem::DugInDefenses} : std::nullopt;
   case ModuleKind::Array:
     return _level >= ARRAY_LEVEL_NEEDING_DEEP_ARRAY ? std::optional{ResearchItem::DeepArray} : std::nullopt;
   case ModuleKind::Shipyard:

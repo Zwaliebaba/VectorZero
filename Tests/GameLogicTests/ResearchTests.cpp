@@ -491,9 +491,9 @@ public:
   // Deep array, and Shipyard 3 for Freighter (3.1).
   TEST_METHOD(AGatedModuleIsRefusedUntilResearched)
   {
-    // Command 3 and Habitat 1, with the Shipyard and the Array at 2 beside a Lab 3: sites and staff
-    // for every build the test makes.
-    Game game = MakeOutpost({3, 1, 1, 0, 1, 3, 2, 2, 0, 0}, 150, 60);
+    // Command 3 and Habitat 1, with the Shipyard and the Array at 2 and Defences at 1 beside a Lab 3:
+    // sites and staff for every build the test makes.
+    Game game = MakeOutpost({3, 1, 1, 0, 1, 3, 2, 2, 1, 0}, 150, 60);
 
     // Refused for research, ahead of the queue, the sites and the staff; Command's own gate first.
     Assert::IsTrue(Refused(game.Build(ModuleKind::Defenses), BuildRefusal::NotResearched));
@@ -514,6 +514,7 @@ public:
     game.At(SimDuration::Hours(48));
     Assert::IsTrue(game.Researched(ResearchItem::DugInDefenses));
     Assert::IsTrue(game.Build(ModuleKind::Defenses).has_value());
+    Assert::IsTrue(game.Outpost().QueuedLevel(ModuleKind::Defenses) == CommonLogic::DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES);
     Assert::IsTrue(Refused(game.Build(ModuleKind::Shipyard), BuildRefusal::NotResearched));
     Assert::IsTrue(game.Research(ResearchItem::SettlerShip).has_value());
     Assert::IsTrue(game.Research(ResearchItem::Freighter).has_value());
@@ -522,9 +523,22 @@ public:
     Assert::IsTrue(game.Build(ModuleKind::Shipyard).has_value());
   }
 
-  // MvpPlan SA.2: the queue continues while the game is closed, and catches up. The first days of
-  // research are played straight through, and again with the universe saved and loaded on the way;
-  // the two hash the same.
+  TEST_METHOD(DefensesOneIsNeverRefusedForResearch)
+  {
+    // D133: Defences 1 needs no research, at any base, with or without a Lab.
+    Game start = MakeStart();
+    Assert::IsTrue(start.universe.IsModuleLevelUnlocked(EMPIRE, ModuleKind::Defenses, 1));
+    Assert::IsFalse(
+      start.universe.IsModuleLevelUnlocked(EMPIRE, ModuleKind::Defenses, CommonLogic::DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES));
+    Assert::IsFalse(start.universe.BuildRefusalAt(start.start.outpost, ModuleKind::Defenses) == BuildRefusal::NotResearched);
+
+    // At Command 2 with no Lab and nothing researched, Defences 1 builds; Defences 2 then waits.
+    Game game = MakeOutpost({2, 1, 1, 0, 0, 0, 0, 0, 0, 0}, 150, 60);
+    Assert::IsTrue(game.universe.ResearchOf(EMPIRE) == nullptr || game.universe.ResearchOf(EMPIRE)->ResearchedCount() == 0);
+    Assert::IsTrue(game.Build(ModuleKind::Defenses).has_value());
+    Assert::IsTrue(Refused(game.Build(ModuleKind::Defenses), BuildRefusal::NotResearched));
+  }
+
   TEST_METHOD(TheQueueCatchesUpAcrossASave)
   {
     const SimDuration until = SimDuration::Days(2) + SimDuration::Hours(6);

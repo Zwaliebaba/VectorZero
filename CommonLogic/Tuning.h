@@ -420,8 +420,10 @@ inline constexpr std::int32_t RESEARCH_QUEUE_SLOTS = 2;
 /// review: D132 decides the charter's timing once the model is rerun with D128's start, D130 and D131.
 inline constexpr std::int32_t CHARTER_RUSHED_BY_DAY = 7;
 
-/// The Array levels from which Deep array is needed, and the Shipyard level from which Freighter is.
-/// Defences need Dug-in defences from level 1. Provisional (Overhaul.md 3.1, tuned on G0).
+/// The levels from which research is needed: Defences from level 2 on Dug-in defences, as Defences 1
+/// needs none (D133); the Array from level 3 on Deep array; and the Shipyard from level 3 on Freighter.
+/// Provisional (Overhaul.md 3.1, tuned on G0), but for D133's Defences 1.
+inline constexpr std::int32_t DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES = 2;
 inline constexpr std::int32_t ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3;
 inline constexpr std::int32_t SHIPYARD_LEVEL_NEEDING_FREIGHTER = 3;
 } // namespace CommonLogic

@@ -430,9 +430,8 @@ public:
     Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Lab, 3).has_value());
     Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Array, 3).has_value());
 
-    // At Command 2, Defences wait for Dug-in defences (SA.2, ResearchTests); the Dock does not.
     Game two = MakeOutpost(Levels(2, 1, 1));
-    Assert::IsTrue(Refused(two.Order(ModuleKind::Defenses), BuildRefusal::NotResearched));
+    Assert::IsTrue(two.Order(ModuleKind::Defenses).has_value());
     Assert::IsTrue(two.Order(ModuleKind::Dock).has_value());
   }
 

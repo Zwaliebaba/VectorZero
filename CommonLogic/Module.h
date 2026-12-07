@@ -19,7 +19,7 @@ namespace CommonLogic
 /// SA.1 gives what Command, Mine, Ice works, Depot and Habitat do. The Lab, the Shipyard, the
 /// Array, Defences and the Dock are built and levelled here, but what their levels give comes with
 /// the later tasks of stage A (SA.2, SA.3 and after): until then a level of one of them gives
-/// nothing but takes its staff and its site. Research gates Defences, Array 3 and Shipyard 3, and
+/// nothing but takes its staff and its site. Research gates Defences 2, Array 3 and Shipyard 3, and
 /// the Lab stands at home only (SA.2, ResearchTree.h).
 enum class ModuleKind : std::uint8_t
 {

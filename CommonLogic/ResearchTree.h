@@ -30,7 +30,7 @@ inline constexpr std::uint8_t RESEARCH_BRANCH_COUNT = 4;
 /// values are saved, so they are never renumbered.
 ///
 /// Three items also open module levels, which the build queue enforces (ResearchNeededFor): Deep
-/// array opens Array 3 and 4, Dug-in defences opens Defences, and Freighter opens Shipyard 3. What
+/// array opens Array 3 and 4, Dug-in defences opens Defences 2 and up (D133), and Freighter opens Shipyard 3. What
 /// the others unlock, a ship type, a drive, an ability, a standing order or the charter, is asked
 /// of the empire's research by whoever gives it its effect: SA.3 for the settler and the guard
 /// ship, stage B for the rest.
@@ -46,7 +46,7 @@ enum class ResearchItem : std::uint8_t
   HardBurnDrive = 7,        // Drive 2
   RunningDark = 8,          // Drive 3
   GuardShip = 9,            // Guard 1: the guard ship (SA.3)
-  DugInDefenses = 10,       // Guard 2: the Defences module
+  DugInDefenses = 10,       // Guard 2: Defences 2 and up; Defences 1 needs no research (D133)
   ConvoyEscort = 11,        // Guard 3
   ReliefStandingOrder = 12, // Guard 4
 };
@@ -98,7 +98,7 @@ enum class ResearchCancelRefusal : std::uint8_t
 [[nodiscard]] ModuleCost ResearchRefund(ResearchItem _item, bool _underWay) noexcept;
 
 /// The item that must be researched before _level of _kind may be built, if one must: Dug-in
-/// defences for every level of Defences, Deep array for Array 3 and above, and Freighter for
+/// defences for Defences 2 and above (Defences 1 needs none, D133), Deep array for Array 3 and above, and Freighter for
 /// Shipyard 3 and above (Overhaul.md 3.1).
 [[nodiscard]] std::optional<ResearchItem> ResearchNeededFor(ModuleKind _kind, std::int32_t _level) noexcept;
 
