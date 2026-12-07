@@ -425,6 +425,12 @@ jobs:
         shell: pwsh
         run: python Build\TestCheckProjectFiles.py
 
+      # G0's report (SA.10, ADR-038) on a fixture run folder in the format the game writes, so the
+      # owner's reading of Visits.csv and Milestones.csv cannot drift from what the game writes.
+      - name: Test the G0 report
+        shell: pwsh
+        run: python Tools\G0Report\TestReport.py
+
       # The packages' include directories are on clang-tidy's command lines (RunClangTidy.py).
       - name: Restore the NuGet packages
         shell: pwsh

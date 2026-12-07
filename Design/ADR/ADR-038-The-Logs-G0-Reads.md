@@ -1,0 +1,99 @@
+# ADR-038 — The logs G0 reads
+
+Status: accepted for review, 7 December 2026. SA.10: the visit and return logs gate G0 needs (D116, D119), and D50's first session.
+
+## Context
+
+G0 is played for 7 days in real time by the owner and at least one newcomer (D116, D119). It reads three things for each player:
+- the length of each visit;
+- the days returned out of 7, and whether the visits a day hold steady from the first three days to the last three;
+- for the newcomer, whether the first session ended with D50's three things in flight and one standing answer, using only the hints.
+
+The first week's run folder already held `Visits.csv`, written by the client for every visit in both scenarios (ADR-015, ADR-016), and the server's three logs (ADR-019). Two things were missing:
+
+1. **The player's days.** A row of `Visits.csv` carried only the run's clock. A counting run's clock moves one second a second with the wall, but the first week's clock starts at "Mon 19:00" whatever the real hour. So a player's calendar days could not be read from it, and G0 counts returns by them.
+2. **D50's moment.** No log said when, or whether, the run first had three things in flight and a standing answer set.
+
+SB.12 extends these logs to weeks 2 and 3 for G1B, so they are shaped to be read by week.
+
+## Decision
+
+### Visits.csv dates each visit by the player's own clock
+
+**Two columns are added at the end of the row**, `start_local` and `end_local`: the visit's wall times as the player's local time, in ISO 8601 with the UTC offset in force at each, for example `2026-12-08T07:31:05+01:00`. Every earlier column keeps its place and meaning.
+- `CommonLogic::VisitRecord` carries the two wall times and two offsets. `FormatLocalTime` writes them, and writes an empty field for a wall time that is not known.
+- `GameApp::MakeVisitRecord` takes the offsets. The client reads them from the machine's time zone, with its daylight saving, at each end of the visit (`WallClock::UtcOffsetMinutesAt`, through `std::chrono::current_zone`). A machine with no zone database dates its visits in UTC, and the `+00:00` says so.
+
+**A visit belongs to the local date it began on**, by its own row's offset, so a visit past midnight counts for the day it started, and a change of time zone between visits moves no day.
+
+A `Visits.csv` begun by an older build keeps its old header, and its new rows carry two more fields than the header names. The report reads only rows with a `start_local`, so it reads such a file's new rows only if the header is replaced by hand. No G0 run has been started yet, so no player's file is affected.
+
+### Milestones.csv holds the moments a gate reads
+
+**`Milestones.csv`** is a new file of the run folder, written by `HostedRun::WriteLogs` beside the server's other logs, so whenever the run is saved. Its columns are `milestone,at,detail`, and a run has at most one row of each milestone. SA.10 writes one: `first-session`. SB.12 adds its own, such as the day the colony was founded.
+
+**D50's first session** is the first moment at which:
+- the player's empire has at least three things in flight, and
+- the seat has sent a change of standing answer.
+
+"Sent" is deliberate: D50 measures what the newcomer did, not when the order landed. Things in flight are, by `GameLogic::ThingsInFlight`:
+- each build in the empire's outposts' queues, under way or waiting;
+- each item of its research, under way or waiting;
+- each ship ordered at its Shipyards;
+- each of its ships flying.
+
+A trader's ship is the trader's (ADR-037), and is not counted.
+
+The row's detail names each thing in flight and when it is due, counted from the moment, or "waiting". The spread D50 asks for (something within hours, something tomorrow, something next week) is read from it by hand.
+
+**How it is found.** `RunRecorder::CheckMilestones` tests the moment after each event, from the universe's hook, and after each order the seat sends, from the run host, since sending a standing answer is an order and no event. Both halves of the test are read from the run's own state: the universe's queues and ships, and the seat's view, whose orders are saved. So it adds no state to the run and changes no save. The recorder watches only the first week (`WatchMilestones`).
+
+**Once a run.** The recorder is not saved, so a restored run finds the moment again. `WriteLogs` writes a milestone only if `Milestones.csv` has no row of that name. If the executable stopped after reaching it and before the next save, the restored run writes it at the moment it finds it again, which is later. The row keeps the first time it was written.
+
+### Tools/G0Report reads them
+
+**`Tools/G0Report/Report.py`** reads a run folder's two files and prints, for a week (`--week N`, week 1 by default):
+- each visit that counts;
+- the days with a visit, out of 7;
+- the visits on each day, and the mean of the week's first three days against its last three;
+- the median visit length on each day, and over the week's first four days;
+- the visit the first session fell in.
+
+Day 1 is the local date of the first visit that counts. Rows of a run that stopped counting, after a developer control, are left out.
+
+**Open reading, for the owner.** D116's change-course line says "the median visit is longer than 10 minutes by day 4". That reads two ways: the median of each day, up to and including day 4, or the median over days 1 to 4 together. The report prints both and chooses neither.
+
+### Tests
+
+These are SA.10's acceptance (`MvpPlan.md`):
+- **`GameLogicTests`' `FirstSessionTests` (2):**
+  - A first week run at speed through the run host has a scripted player who queues Command 2 and a Lab, and sends a standing answer. That is two things, and no row.
+  - Once Command 2 stands, the player queues Mine 2 and a Habitat. One row is written, at the moment the Habitat went in, naming the Lab, Mine 2 and the Habitat.
+  - Further writes, and a restore from the run's own save, add no second row.
+  - With the same builds and no standing answer, no row is written.
+- **`GameAppTests`' `VisitLogTests` (3):**
+  - Nine visits over seven days, the fourth missed and one past midnight, go through the tracker, the record and the file at a counting run's speed and an offset of +01:00. Each row has its length and its local start; the late visit is dated by its start.
+  - The header is pinned.
+  - The machine's offset is read as whole minutes within a day.
+- **`CommonLogicTests`' `RunLogTests`:** one new test, of local times with positive, negative and half-hour offsets.
+- **`Tools/G0Report/TestReport.py` (9 cases)**, run in CI beside `TestCheckProjectFiles.py`. On a fixture run folder in the writer's format, which is `VisitLogTests`' week plus a visit five hours behind UTC and a row that does not count, it checks:
+  - 6 days of 7 returned, with visits a day of 2, 2, 1, 0, 1, 1, 2;
+  - means of 1.67 and 1.33;
+  - medians a day of 14 min, 21 min, 10 min, none, 15 min, 30 min, 7 min 30 s, and 12 min over days 1 to 4;
+  - the first session in visit 1;
+  - an empty week 2.
+
+Counts of `TEST_METHOD`s against main at 1bcf63f: `CommonLogicTests` 135 to 136, `GameAppTests` 213 to 216, `GameLogicTests` 259 to 261.
+
+**Measured.** In `FirstSessionTests`' scripted week, three things in flight are first possible with Command 2, which the run reports done 15 h 50 min after the start. Command 1's queue holds two builds, and the seat has no order today for research, or for taking an opportunity. So in today's build a newcomer cannot reach D50's first session within a first sitting.
+
+## What it forecloses
+
+- Counting G0's returns by the run's clock.
+- A milestone written twice in one run folder.
+
+## Not done here
+
+- **An opportunity taken whose outcome is still pending** is to count as a thing in flight, as the trader's call is in A. It waits for the views session's opportunity report to reach main, and is not counted yet. TODO for whoever lands that report: add it to `ThingsInFlight` and to `FirstSessionTests`.
+- **The run's clock in the logs** still reads from the Ruler's Desk's 07:00 (`FormatRunTime`). In the first week, the clock part of `start`, `end` and a milestone's `at` is twelve hours off the clock the player sees. The `+Nd hh:mm:ss.mmm` part, which the report reads, is right. It is left as it is, since every log shares it; G0 reads `start_local`.
+- **Whether a player returned "without being asked"** is not in any log. It is the owner's to judge.

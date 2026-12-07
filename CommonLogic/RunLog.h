@@ -34,6 +34,13 @@ struct VisitRecord
   std::optional<bool> wantsNextVisit;
   bool counts = true; // no developer control has been used in the run so far
   std::int32_t delayScaleHundredths = 0;
+  // The player's own clock (SA.10, ADR-038): when the visit began and ended, in milliseconds since
+  // the Unix epoch, and the offset from UTC in force at each, in minutes. G0 counts the days a
+  // player returned by these, not by the run's clock. A wall time of 0 is not known.
+  std::int64_t startWallMilliseconds = 0;
+  std::int64_t endWallMilliseconds = 0;
+  std::int32_t startUtcOffsetMinutes = 0;
+  std::int32_t endUtcOffsetMinutes = 0;
 };
 
 /// Whether a choice began from a report, or from the player.
@@ -89,6 +96,22 @@ struct BeliefRecord
   std::string belief;
 };
 
+/// The file G0's moments are written to in the run folder (SA.10, ADR-038).
+inline constexpr std::string_view MILESTONES_FILE_NAME = "Milestones.csv";
+
+/// D50's first session: the first moment the player has three things in flight and has set a
+/// standing answer (SA.10, ADR-038).
+inline constexpr std::string_view FIRST_SESSION_MILESTONE = "first-session";
+
+/// A moment a gate reads off a run, the first time the run reaches it (SA.10, ADR-038): its name,
+/// when, and what made it. A row of Milestones.csv, once for each name in a run.
+struct MilestoneRecord
+{
+  std::string milestone;
+  SimTime at;
+  std::string detail;
+};
+
 /// A response's word in the logs: "stand-to", "relieve-at-once" ...
 [[nodiscard]] std::string_view ResponseWord(Response _response) noexcept;
 [[nodiscard]] std::string_view SituationWord(SituationKind _situation) noexcept;
@@ -97,17 +120,23 @@ struct BeliefRecord
 /// on Monday at 07:00. Before the run it reads "-0d 05:00:00.000 Mon 02:00".
 [[nodiscard]] std::string FormatRunTime(SimTime _time);
 
+/// _wallMilliseconds since the Unix epoch as the local time _utcOffsetMinutes from UTC, in ISO 8601
+/// with its offset: "2026-12-08T07:31:05+01:00". Empty for a wall time of 0, which is not known.
+[[nodiscard]] std::string FormatLocalTime(std::int64_t _wallMilliseconds, std::int32_t _utcOffsetMinutes);
+
 /// The first line of each file.
 [[nodiscard]] std::string_view VisitsHeader() noexcept;
 [[nodiscard]] std::string_view ChoicesHeader() noexcept;
 [[nodiscard]] std::string EventsHeader(std::int32_t _delayScaleHundredths);
 [[nodiscard]] std::string BeliefsHeader(std::int32_t _delayScaleHundredths);
+[[nodiscard]] std::string_view MilestonesHeader() noexcept;
 
 /// One line of each file, without its line ending.
 [[nodiscard]] std::string FormatVisit(const VisitRecord& _visit);
 [[nodiscard]] std::string FormatChoice(const ChoiceRecord& _choice);
 [[nodiscard]] std::string FormatTrueEvent(const TrueEventRecord& _event);
 [[nodiscard]] std::string FormatBelief(const BeliefRecord& _belief);
+[[nodiscard]] std::string FormatMilestone(const MilestoneRecord& _milestone);
 
 /// The four logs of one run, as their records.
 struct RunLogs
@@ -117,6 +146,7 @@ struct RunLogs
   std::vector<ChoiceRecord> choices;
   std::vector<TrueEventRecord> events;
   std::vector<BeliefRecord> beliefs;
+  std::vector<MilestoneRecord> milestones;
 };
 
 /// One file of the run folder: its name, and its text, a header line and then a line for each

@@ -4,6 +4,7 @@
 
 #include "Module.h"
 #include "OutpostState.h"
+#include "Flight.h"
 #include "Pool.h"
 #include "ShipKind.h"
 #include "Tuning.h"
@@ -240,6 +241,18 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
   }
   snapshot.berths = state.Berths();
   snapshot.berthsUsed = state.berthsUsed;
+  const auto placeName = [this](CommonLogic::BodyId _body)
+  {
+    return m_names.system != nullptr && _body.index < m_names.system->BodyCount()
+             ? std::wstring(m_names.system->BodyAt(_body).name.begin(), m_names.system->BodyAt(_body).name.end())
+             : std::wstring();
+  };
+  for (const CommonLogic::ShipReport& ship : m_report->fleet)
+  {
+    snapshot.ships.push_back({ship.ship, ship.kind, ship.status, ship.body, ship.to, placeName(ship.body),
+                              ship.status == CommonLogic::ShipStatus::Flying ? placeName(ship.to) : std::wstring(), ship.ends,
+                              ship.errand});
+  }
 
   snapshot.pool.materials = StoreAt(CommonLogic::Resource::Materials, _now);
   snapshot.pool.propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
@@ -406,11 +419,89 @@ std::vector<ShipOffer> BaseFeed::ShipOffers(SimTime _now) const
   return offers;
 }
 
+std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTime _now) const
+{
+  std::vector<SendOption> options;
+  if (!m_report.has_value() || m_names.system == nullptr)
+  {
+    return options;
+  }
+  const CommonLogic::StarSystem& system = *m_names.system;
+  const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
+  for (const CommonLogic::ShipReport& ship : m_report->fleet)
+  {
+    if ((_request.ship.has_value() && *_request.ship != ship.ship) || ship.status != CommonLogic::ShipStatus::Docked)
+    {
+      continue;
+    }
+    // The errands its kind does: a survey ship surveys, a settler founds, and any ship goes.
+    std::vector<CommonLogic::ShipErrand> errands;
+    if (ship.kind == CommonLogic::ShipKind::Survey)
+    {
+      errands.push_back(CommonLogic::ShipErrand::Survey);
+    }
+    if (ship.kind == CommonLogic::ShipKind::Settler)
+    {
+      errands.push_back(CommonLogic::ShipErrand::Found);
+    }
+    errands.push_back(CommonLogic::ShipErrand::Move);
+    for (std::size_t index = 0; index < system.BodyCount(); ++index)
+    {
+      const CommonLogic::BodyId to{static_cast<std::uint16_t>(index)};
+      if ((_request.to.has_value() && *_request.to != to) || (!_request.to.has_value() && to == ship.body))
+      {
+        continue;
+      }
+      for (const CommonLogic::ShipErrand errand : errands)
+      {
+        SendOption option;
+        option.ship = ship.ship;
+        option.kind = ship.kind;
+        option.to = to;
+        option.toPlace = std::wstring(system.BodyAt(to).name.begin(), system.BodyAt(to).name.end());
+        option.errand = errand;
+        // What the seat can tell, in the server's order (SA.3): where it is, what its kind does, the
+        // charter, a settlement it has heard of, the flight and the propellant.
+        if (to == ship.body)
+        {
+          option.refusal = CommonLogic::SendRefusal::AlreadyThere;
+        }
+        else if (errand == CommonLogic::ShipErrand::Found && !system.SameGroup(m_report->body, to))
+        {
+          option.refusal = CommonLogic::SendRefusal::OutsideHomeGroup;
+        }
+        else if (errand == CommonLogic::ShipErrand::Found && to == m_report->body)
+        {
+          option.refusal = CommonLogic::SendRefusal::Settled;
+        }
+        else if (const std::optional<CommonLogic::Flight> flight =
+                   CommonLogic::PlanFlight(system, ship.body, to, _now, {CommonLogic::ShipThrustMilliG(ship.kind), std::nullopt});
+                 !flight.has_value())
+        {
+          option.refusal = CommonLogic::SendRefusal::NoFlight;
+        }
+        else
+        {
+          option.lands = flight->arrival;
+          option.propellantTenths = CommonLogic::PropellantChargeTenths(*flight, std::max(1, CommonLogic::ShipStrengthPoints(ship.kind)));
+          if (propellant.amountTenths - propellant.reserveTenths < option.propellantTenths)
+          {
+            option.refusal = CommonLogic::SendRefusal::GoodsShort;
+          }
+        }
+        options.push_back(std::move(option));
+      }
+    }
+  }
+  return options;
+}
+
 BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
 {
   BaseOrders orders;
   orders.offers = [this, _now](std::uint32_t _site) { return Offers(_site, _now); };
   orders.shipOffers = [this, _now]() { return ShipOffers(_now); };
+  orders.sendOptions = [this, _now](const SendRequest& _request) { return SendOptions(_request, _now); };
   if (!m_report.has_value())
   {
     return orders;
@@ -445,6 +536,16 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.recipient = region;
     request.outpost = outpost;
     request.shipKind = _kind;
+    return _orders.Submit(request).has_value();
+  };
+  orders.sendShip = [_orders, region](std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand)
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::SendShip;
+    request.recipient = region;
+    request.ship = _ship;
+    request.site = _to;
+    request.errand = _errand;
     return _orders.Submit(request).has_value();
   };
   orders.cancelShip = [_orders, region, outpost](std::uint32_t _place)
