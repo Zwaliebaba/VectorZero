@@ -16,10 +16,10 @@ On run 47912305502, a pull request from `claude/stage-a-opportunities`, the jobs
 | Debug\|ARM64 job | 221 s |
 | — Build | 191 s |
 | build shape and clang-tidy job | 569 s |
-| — Run clang-tidy, 221 files | 486 s |
+| — Run clang-tidy, 205 files | 486 s |
 | clang-format job | 30 s |
 
-These are wall-clock step times from `gh api repos/{owner}/{repo}/actions/runs/47912305502/jobs`. The jobs run side by side, so the run's wall clock is the slowest of them, which was clang-tidy.
+These are wall-clock step times from `gh api repos/{owner}/{repo}/actions/runs/47912305502/jobs`. The jobs run side by side, so the run's wall clock, 582 s, is the slowest of them, which was clang-tidy.
 
 Three things cost time:
 
@@ -77,25 +77,36 @@ Path filters (`paths-ignore`) were not used. A pull request that changed only do
 - The owner chose this against the conductor's recommendation, because ARM64 is the build that ships.
 - The safeguard is the push to main: a break that is only on ARM64 shows there, right after the merge.
 
-**Measured.** This pull request's own run, against 47912305502, by the same method:
+**Measured.** This pull request's own run, 47918240489, against 47912305502, by the same method. The native step is broken down by the timestamps in the job's log. PowerShell prints a command's output when it ends, so each part is read from one command's end to the next's.
 
-| | baseline 47912305502 | this pull request, run <RUN> |
+| | baseline 47912305502 | this pull request, 47918240489 |
 |---|---|---|
-| what changed | — | <T> |
-| Build (x64), for runner speed | 158 s | <T> |
-| Run the tests | 149 s | <T> |
-| native step | 180 s + 4 s publish | <T> |
-| Debug\|x64 job | 523 s | <T> |
+| what changed | — | 11 s |
+| Build (x64), for runner speed | 158 s | 264 s |
+| Run the tests | 149 s | 312 s |
+| native step | 180 s, and 4 s to publish | 273 s |
+| — `BuildNative.ps1`'s build of the solution | about 148 s | about 247 s |
+| — the native driver and `ApplicationSmoke.exe` compiled | about 22 s | about 14 s |
+| — the six captures and the two smoke runs | about 9 s | about 7 s, smoke runs alone |
+| Debug\|x64 job | 523 s | 890 s |
 | Debug\|ARM64 job | 221 s | not run |
-| Run clang-tidy | 486 s | <T>, whole tree |
-| clang-tidy job | 569 s | <T> |
-| whole run, wall clock | <T> | <T> |
+| Run clang-tidy, 205 files both times | 486 s | 236 s |
+| clang-tidy job | 569 s | 297 s |
+| whole run, wall clock | 582 s | 908 s |
 
-This pull request changes `Build/RunClangTidy.py`, so its own run lints the whole tree by rule 1, and it does not show what item 1 saves.
+**What the run shows.**
 
-- **Item 1.** It shows the fail-closed path working. What a `.cpp`-only pull request saves scales with the files it changes: the baseline is 486 s for 221 files.
-- **Item 3.** This change touches code, so its run does not show the documents-only skip.
-- **Item 4.** ARM64 ran in parallel with x64, so dropping it saves runner time, 221 s a pull request, and not wall clock.
+- **Runner speed decides the wall clock, not this change.**
+  - The x64 runner of this run was about 1.7 times slower than the baseline's: its build took 264 s against 158 s, and its tests 312 s against 149 s.
+  - The clang-tidy runner was about twice as fast: the same 205 files took 236 s against 486 s.
+  - So the x64 job became the critical path, and the run took longer than the baseline. Neither figure is a saving or a cost of this change. ADR-020 saw variance of 1.5 times between runs on the same commit.
+- **Item 2 bought a few seconds, not minutes.**
+  - The six captures took about 5 s of the baseline's 180 s, and the evidence push 4 s.
+  - Most of the native step is `BuildNative.ps1` building the whole solution again: about 148 s of 180, and 247 s of 273 here. It is a full rebuild, every `pch.cpp` and test included, immediately after the Build step built the same configuration. The likely cause is the environment it imports from `VsDevCmd.bat` differing from the one the Build step ran in, but that is not confirmed.
+  - Removing that rebuild is the saving still on the table. It is a change to `Tools/ScreenPreview/BuildNative.ps1`, which this task was not to restructure, and it is left for the owner to decide.
+- **Item 4 saves runner time, not wall clock.** ARM64 ran in parallel with x64, so dropping it from a pull request saves its 221 s of runner time and nothing off the run's length.
+- **Item 1 is not shown by this run.** This pull request changes `Build/RunClangTidy.py`, so its run linted the whole tree by rule 1, and the log says so: "every file, because Build/RunClangTidy.py changed". That is the fail-closed path working. What a `.cpp`-only pull request saves scales with the files it changes, against 486 s for 205 files in the baseline, and shows on the next such pull request.
+- **Item 3 is not shown by this run.** This change touches code, so its run does not show the documents-only skip. The deciding job took 11 s, and the Windows jobs started 2–3 s after it finished.
 
 ## What this forecloses
 
