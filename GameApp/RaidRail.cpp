@@ -94,6 +94,10 @@ using CommonLogic::SimTime;
 /// What standing orders or the seat's order did, as news: "Raise the alert at Cradle."
 [[nodiscard]] std::wstring HandledDetail(const BriefingCard& _card, const SeatFeed& _feed, SimDuration _start)
 {
+  if (_card.kind == CardKind::RaidOver && _card.sacked && _card.lastTransmission < _feed.view->LastTransmissions().size())
+  {
+    return SackText(_feed.view->LastTransmissions()[_card.lastTransmission].transmission, *_feed.system, _feed.now, _start);
+  }
   if (_card.kind == CardKind::RaidOver && _card.ended.has_value())
   {
     return std::format(L"Standing orders met it. It ended at {} there.", ClockText(*_card.ended, _feed.now, _start));

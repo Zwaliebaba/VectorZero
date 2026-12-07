@@ -437,7 +437,7 @@ public:
 
   [[nodiscard]] SimTime Now() const noexcept
   {
-    return seen + SimDuration::Minutes(10);
+    return later.value_or(seen + SimDuration::Minutes(10));
   }
 
   static constexpr CommonLogic::PlaceId REGION{0};
@@ -451,6 +451,7 @@ public:
   CommonLogic::PlaceView view;
   CommonLogic::Situation situation;
   std::vector<CommonLogic::OrderRequest> sent;
+  std::optional<SimTime> later; // the seat's time, when a test moves it on
 };
 
 TEST_CLASS(RaidRailTests)
@@ -503,6 +504,76 @@ public:
     Assert::IsFalse(orders.Standing(0, CommonLogic::Response::Hold));
     Assert::IsFalse(orders.Answer(7, CommonLogic::Response::StandTo));
     Assert::AreEqual(std::size_t{2}, bench.sent.size());
+  }
+
+  TEST_METHOD(ARaidIsOneStoryUntilItsSiegeEnds)
+  {
+    // D163: the scout reaches Cradle and lays siege. The unknown ships give way to the siege, and
+    // the raid is not over; "Raid on Cradle: over" comes when the siege ends.
+    RaidBench bench;
+    const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
+    CommonLogic::Situation inbound = bench.situation;
+    inbound.applied = CommonLogic::Response::StandTo;
+    inbound.ended = arrived;
+    bench.Hear(inbound);
+    CommonLogic::Situation siege;
+    siege.id = bench.situation.id + 1;
+    siege.about = {CommonLogic::SituationKind::SettlementUnderAssault, bench.cradle.index};
+    siege.opened = arrived;
+    siege.actBy = arrived + SimDuration::Hours(CommonLogic::ASSAULT_ACT_BY_HOURS);
+    bench.Hear(siege);
+    bench.later = arrived + SimDuration::Minutes(5);
+    const auto titled = [](const std::vector<RailItem>& _items, std::wstring_view _title)
+    { return std::ranges::any_of(_items, [_title](const RailItem& _item) { return _item.title == _title; }); };
+
+    const std::vector<RailItem> during = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    Assert::IsTrue(titled(during, L"Cradle under siege"));
+    Assert::IsFalse(titled(during, L"Raid on Cradle: over"));
+    Assert::IsFalse(titled(during, L"Unknown ships heading for Cradle"));
+
+    siege.ended = arrived + SimDuration::Hours(6);
+    bench.Hear(siege);
+    bench.later = arrived + SimDuration::Hours(7);
+    const std::vector<RailItem> after = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    const auto over = std::ranges::find(after, std::wstring_view(L"Raid on Cradle: over"), &RailItem::title);
+    Assert::IsTrue(over != after.end() && over->section == RailSection::News);
+    Assert::IsFalse(titled(after, L"Cradle under siege"));
+  }
+
+  TEST_METHOD(ARaidThatEndsInASackSaysSo)
+  {
+    // D167: the siege of Cradle ends with a sack, the raiders gone with what they took. The raid is one
+    // card of news that tells the sack, and the sack is not a card of its own.
+    RaidBench bench;
+    const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
+    CommonLogic::Situation inbound = bench.situation;
+    inbound.applied = CommonLogic::Response::StandTo;
+    inbound.ended = arrived;
+    bench.Hear(inbound);
+    const SimTime fell = arrived + SimDuration::Days(CommonLogic::HOME_PLUNDER_CLOCK_DAYS);
+    CommonLogic::Situation siege;
+    siege.id = bench.situation.id + 1;
+    siege.about = {CommonLogic::SituationKind::SettlementUnderAssault, bench.cradle.index};
+    siege.opened = arrived;
+    siege.ended = fell;
+    bench.Hear(siege);
+    CommonLogic::LastTransmission sack;
+    sack.settlement = bench.cradle;
+    sack.fell = fell;
+    sack.materialsTakenTenths = 264;
+    sack.propellantTakenTenths = 120;
+    sack.plundered = true;
+    CommonLogic::Message message;
+    message.payload = sack;
+    bench.view.Receive(message, fell);
+    bench.later = fell + SimDuration::Minutes(5);
+
+    const std::vector<RailItem> items = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    const auto over = std::ranges::find(items, std::wstring_view(L"Raid on Cradle: over \u2014 sacked"), &RailItem::title);
+    Assert::IsTrue(over != items.end() && over->section == RailSection::News);
+    Assert::IsTrue(over != items.end() && over->detail.starts_with(L"Cradle was sacked at ") &&
+                   over->detail.ends_with(L": the raiders took 26.4 materials and 12 propellant, and left."));
+    Assert::IsFalse(std::ranges::any_of(items, [](const RailItem& _item) { return _item.title.ends_with(L"last transmission"); }));
   }
 
   TEST_METHOD(WhatStandingOrdersDidIsNewsAndNoLongerAsked)
