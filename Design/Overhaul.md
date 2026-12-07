@@ -606,7 +606,7 @@ The owner decided these on 7 December 2026, while SA.8 built D100's zoom. D163 i
 
 ### 2.14 The readings left by stage A
 
-The owner answered these on 7 December 2026, while development was paused short of G0. They are the points the building of stage A could not settle, each recorded where it arose and listed in `MvpPlan.md`'s section "Paused". The Whys of D164 to D166 in 2.13 were confirmed with them. The logs' run clock was found not to be a design question, and is a fix among the next steps there. Where the owner gave no reason, none is written.
+The owner answered these on 7 December 2026, while development was paused short of G0. They are the points the building of stage A could not settle, each recorded where it arose and listed in `MvpPlan.md`'s section "Paused". The Whys of D164 to D166 in 2.13 were confirmed with them. The logs' run clock was found not to be a design question, and is a fix among the next steps there. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft.
 
 **Decided (D168). D116's "the median visit is longer than 10 minutes by day 4" means the median of the visits on day 4 itself.** `Tools/G0Report` prints it as day 4 on its line of medians a day, and says that is the criterion.
 
@@ -619,6 +619,8 @@ The owner answered these on 7 December 2026, while development was paused short 
 
 **Decided (D169). While the seat is docked, "You" shows as a small badge on its base's mark on the system map,** not as a mark of its own that can be tapped. Undocked, the seat keeps its own mark. It is built after the pause (`MvpPlan.md`, "Paused").
 
+**Why.** It shows where the seat is without adding a tap target beside its base.
+
 **Set aside:**
 
 - Leaving it off the map while docked, as SA.8 built it (ADR-037).
@@ -626,11 +628,13 @@ The owner answered these on 7 December 2026, while development was paused short 
 
 **Decided (D170). An open offer stays on the rail as a decision whose decide-by is its expiry,** as ADR-033 chose it.
 
-**Why,** as ADR-033 gave it, which is not the owner's: D92's rail has decisions, news and what is due, and an offer must be seen while it is open.
+**Why.** D92's rail has decisions, news and what is due, and an offer must be seen while it is open.
 
 **Set aside:** a "Worth a look" section of its own.
 
 **Decided (D171). "Standing orders lead" stays tradable,** as D80 left it. Section 4's item 5 is closed.
+
+**Why.** A builds standing orders to lead by default, and D80 already lets the overhaul trade that away, saying so when it does. No stage or test could have closed it.
 
 **Set aside:**
 
@@ -644,6 +648,8 @@ The owner answered these on 7 December 2026, while development was paused short 
 **Set aside:** shortening it before G0.
 
 **Decided (D173). The art direction under procedural drawing is decided after G0,** in a pass between G0 and stage B, with mockups for the owner. Section 4's item 2 has that stage.
+
+**Why.** G0 tests whether people come back, not how the game looks, and the base and map are procedural placeholders until then.
 
 **Set aside:**
 
