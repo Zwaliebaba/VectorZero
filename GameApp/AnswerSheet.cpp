@@ -156,7 +156,7 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
     y = row.bottom + spacing * 0.5f;
     if (!_offer.standingLands.empty() && y + smallHeight <= page.bottom)
     {
-      y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.standingLands, _ui.Body(), theme.mutedText);
+      _ui.Label({page.left, y, page.right, page.bottom}, _offer.standingLands, _ui.Body(), theme.mutedText);
     }
   }
 

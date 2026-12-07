@@ -359,57 +359,57 @@ class RaidBench
 {
 public:
   RaidBench()
-    : m_valen(CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen)),
-      m_cradle(m_valen.FindBody("Cradle").value_or(CommonLogic::BodyId{})),
-      m_seen(SimTime::Start() + SimDuration::Hours(39) + SimDuration::Minutes(4))
+    : valen(CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen)),
+      cradle(valen.FindBody("Cradle").value_or(CommonLogic::BodyId{})),
+      seen(SimTime::Start() + SimDuration::Hours(39) + SimDuration::Minutes(4))
   {
     namespace Cl = CommonLogic;
-    m_brief.system = Cl::SystemKind::Valen;
+    brief.system = Cl::SystemKind::Valen;
     Cl::BriefRegion region;
     region.region = REGION;
     region.name = "Cradle";
-    region.governor = m_cradle;
-    region.settlements = {{m_cradle, Cl::SettlementKind::Home}};
+    region.governor = cradle;
+    region.settlements = {{cradle, Cl::SettlementKind::Home}};
     region.pools = {{0, Cl::Resource::Materials}, {1, Cl::Resource::Propellant}};
-    m_brief.regions = {region};
+    brief.regions = {region};
 
     // Half an AU out, burning hard straight for Cradle at 1 g.
-    const Cl::Vec2 cradle = m_valen.BodyPositionAt(m_cradle, m_seen.InSeconds());
+    const Cl::Vec2 cradleAt = valen.BodyPositionAt(cradle, seen.InSeconds());
     const Cl::Vec2 out = {Cl::METERS_PER_AU * 0.5, 0.0};
     Cl::TrackReport track;
     track.contact = SCOUT;
     track.inView = true;
-    track.lightLeft = m_seen;
-    track.positionMeters = cradle + out;
+    track.lightLeft = seen;
+    track.positionMeters = cradleAt + out;
     track.accelerationMetersPerSecondSquared = out * (-9.81 / out.Length());
     track.brightness = Cl::Brightness::HardBurn;
     track.strengthLowPoints = 1;
     track.strengthHighPoints = 2;
-    m_view.Receive(track, m_seen + SimDuration::Minutes(4));
+    view.Receive(track, seen + SimDuration::Minutes(4));
 
-    m_situation.about = {Cl::SituationKind::UnknownContactInbound, m_cradle.index};
-    m_situation.contact = SCOUT;
-    m_situation.observation = Cl::Observation{m_seen, track.positionMeters, Cl::Brightness::HardBurn, false};
-    m_situation.opened = m_seen + SimDuration::Minutes(4);
-    m_situation.actBy = m_situation.opened + SimDuration::Hours(32);
-    Hear(m_situation);
+    situation.about = {Cl::SituationKind::UnknownContactInbound, cradle.index};
+    situation.contact = SCOUT;
+    situation.observation = Cl::Observation{seen, track.positionMeters, Cl::Brightness::HardBurn, false};
+    situation.opened = seen + SimDuration::Minutes(4);
+    situation.actBy = situation.opened + SimDuration::Hours(32);
+    Hear(situation);
   }
 
   void Hear(const CommonLogic::Situation& _situation)
   {
     CommonLogic::Message raised;
     raised.payload = CommonLogic::SituationReport{REGION, _situation};
-    m_view.Receive(raised, _situation.opened);
+    view.Receive(raised, _situation.opened);
   }
 
   [[nodiscard]] GameApp::SeatFeed Feed() const
   {
     GameApp::SeatFeed feed;
-    feed.view = &m_view;
-    feed.brief = &m_brief;
-    feed.system = &m_valen;
+    feed.view = &view;
+    feed.brief = &brief;
+    feed.system = &valen;
     feed.now = Now();
-    feed.location = {m_cradle, std::nullopt};
+    feed.location = {cradle, std::nullopt};
     return feed;
   }
 
@@ -424,28 +424,28 @@ public:
     };
     orders.submit = [this](const CommonLogic::OrderRequest& _request)
     {
-      m_sent.push_back(_request);
-      return std::optional<std::uint64_t>{m_sent.size()};
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
     };
     return orders;
   }
 
   [[nodiscard]] SimTime Now() const noexcept
   {
-    return m_seen + SimDuration::Minutes(10);
+    return seen + SimDuration::Minutes(10);
   }
 
   static constexpr CommonLogic::PlaceId REGION{0};
   static constexpr CommonLogic::ForceId SCOUT{1};
   static constexpr SimDuration START = SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR);
 
-  CommonLogic::StarSystem m_valen;
-  CommonLogic::BodyId m_cradle;
-  SimTime m_seen;
-  CommonLogic::SeatBrief m_brief;
-  CommonLogic::PlaceView m_view;
-  CommonLogic::Situation m_situation;
-  std::vector<CommonLogic::OrderRequest> m_sent;
+  CommonLogic::StarSystem valen;
+  CommonLogic::BodyId cradle;
+  SimTime seen;
+  CommonLogic::SeatBrief brief;
+  CommonLogic::PlaceView view;
+  CommonLogic::Situation situation;
+  std::vector<CommonLogic::OrderRequest> sent;
 };
 
 TEST_CLASS(RaidRailTests)
@@ -459,9 +459,9 @@ public:
     Assert::IsTrue(decision != items.end());
     // D49: it says only what the seat knows, in the Briefing's words.
     Assert::AreEqual(std::wstring(L"Unknown ships heading for Cradle"), decision->title);
-    Assert::IsTrue(decision->decideBy.has_value() && *decision->decideBy <= *bench.m_situation.actBy);
+    Assert::IsTrue(decision->decideBy.has_value() && *decision->decideBy <= *bench.situation.actBy);
     Assert::IsFalse(decision->changeBy);
-    Assert::IsTrue(decision->lightLeft == bench.m_seen);
+    Assert::IsTrue(decision->lightLeft == bench.seen);
     Assert::IsTrue(decision->jump == GameApp::RailJump{GameApp::RailJump::Kind::Answer, 0});
     Assert::IsTrue(decision->detail.find(L"Could reach Cradle from") != std::wstring::npos);
     // Its clock reads from the first week's start: act-by is day 4, a Thursday.
@@ -489,21 +489,21 @@ public:
     GameApp::BaseOrders orders;
     GameApp::AddAnswerOrders(orders, bench.Feed(), bench.Orders(), RaidBench::START);
     Assert::IsTrue(orders.Answer(0, CommonLogic::Response::Shadow));
-    Assert::AreEqual(std::size_t{1}, bench.m_sent.size());
-    Assert::IsTrue(bench.m_sent[0].kind == CommonLogic::OrderKind::Answer && bench.m_sent[0].response == CommonLogic::Response::Shadow);
-    Assert::IsTrue(bench.m_sent[0].premise == bench.m_situation.about && bench.m_sent[0].recipient == RaidBench::REGION);
+    Assert::AreEqual(std::size_t{1}, bench.sent.size());
+    Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::Answer && bench.sent[0].response == CommonLogic::Response::Shadow);
+    Assert::IsTrue(bench.sent[0].premise == bench.situation.about && bench.sent[0].recipient == RaidBench::REGION);
     // D50: the standing order for unknown ships, and only an answer of their kind.
     Assert::IsTrue(orders.Standing(0, CommonLogic::Response::CoverTheApproach));
-    Assert::IsTrue(bench.m_sent[1].kind == CommonLogic::OrderKind::SetStandingAnswer);
+    Assert::IsTrue(bench.sent[1].kind == CommonLogic::OrderKind::SetStandingAnswer);
     Assert::IsFalse(orders.Standing(0, CommonLogic::Response::Hold));
     Assert::IsFalse(orders.Answer(7, CommonLogic::Response::StandTo));
-    Assert::AreEqual(std::size_t{2}, bench.m_sent.size());
+    Assert::AreEqual(std::size_t{2}, bench.sent.size());
   }
 
   TEST_METHOD(WhatStandingOrdersDidIsNewsAndNoLongerAsked)
   {
     RaidBench bench;
-    CommonLogic::Situation applied = bench.m_situation;
+    CommonLogic::Situation applied = bench.situation;
     applied.applied = CommonLogic::Response::StandTo;
     bench.Hear(applied);
     Assert::IsFalse(GameApp::AnswerOfferFor(bench.Feed(), bench.Orders(), 0, RaidBench::START).has_value());
