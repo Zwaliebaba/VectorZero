@@ -706,11 +706,19 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   }
   if (m_layout.landscape)
   {
-    // Its name beside it, outside the body, as a site's is under it.
+    // Its name beside it, outside the body, as a site's is under it. Where an open sheet leaves no
+    // room to the right, it goes above the badge instead, kept inside the body's area.
     const std::wstring name = _base.walls > 0 ? ModuleLevelName(ModuleKind::Defenses, _base.walls) : std::wstring(L"Walls");
     const float width = _ui.Measure(name, bold, _area.Width()).width + 2.0f * labelPad + _ui.Pixels(1.0);
-    const Rect label = {wallsAt.x + mark + _ui.Pixels(0.8), wallsAt.y - lineHeight * 0.5f - labelPad * 0.5f,
-                        wallsAt.x + mark + _ui.Pixels(0.8) + width, wallsAt.y + lineHeight * 0.5f + labelPad * 0.5f};
+    const float height = lineHeight + labelPad;
+    Rect label = {wallsAt.x + mark + _ui.Pixels(0.8), wallsAt.y - height * 0.5f, wallsAt.x + mark + _ui.Pixels(0.8) + width,
+                  wallsAt.y + height * 0.5f};
+    if (label.right > _area.right)
+    {
+      const float left = std::clamp(wallsAt.x - width * 0.5f, _area.left, std::max(_area.left, _area.right - width));
+      const float bottom = wallsAt.y - mark - _ui.Pixels(0.8);
+      label = {left, bottom - height, left + width, bottom};
+    }
     _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f), _ui.Pixels(0.8));
     _ui.LabelLine(label, name, boldCenter, _base.walls > 0 ? theme.text : theme.mutedText);
     if (_ui.Area(NeuronClient::MakeId("base-walls-label"), label))
