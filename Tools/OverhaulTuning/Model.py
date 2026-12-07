@@ -71,11 +71,17 @@ ORDERS = {
 # Taps per decision: a build is the site, the module or Upgrade, and Confirm; research is the Lab, the item and
 # Confirm; a ship is the Shipyard, the type and Confirm; sending one is its card on the rail and Send; a standing
 # answer is the card, the answer and Confirm; answering a threat is its card and an answer; an opportunity is its
-# card and Take or Decline. A decision on Veil
+# card and Take or Decline; canceling a build (D126) is the build in the queue and Cancel. A decision on Veil
 # adds one tap to zoom to it (D100), once a visit.
-TAPS = {'build': 3, 'research': 3, 'ship': 3, 'send': 2, 'standing': 3, 'answer': 2, 'opportunity': 2}
+TAPS = {'build': 3, 'research': 3, 'ship': 3, 'send': 2, 'standing': 3, 'answer': 2, 'opportunity': 2, 'cancel': 2}
 READ_SECONDS = 60                     # reading the rail at the start of a visit
 SECONDS_PER_DECISION = 30             # choosing, besides the taps
+
+
+def Accepts(own, enemy):
+  """Whether a side that counts own fights an enemy that counts enemy, at the accepted odds (Fight.h Accepts)."""
+  most, least = T.ACCEPTED_ODDS
+  return least * enemy <= most * own
 
 
 class Run:
@@ -94,7 +100,8 @@ class Run:
     self.veilFoundedAt = None
     self.standing = None
     self.raids = [{'name': name, 'strength': strength, 'launchAt': At(*launch), 'launch': None, 'seen': None,
-                   'arrive': None, 'fight': None, 'answered': None} for name, launch, strength in T.RAIDS]
+                   'arrive': None, 'fight': None, 'answered': None, 'wallsBefore': 0, 'wallsAfter': 0, 'guardsLost': 0,
+                   'rebuilt': None, 'stores': None, 'defencesSpent': 0} for name, launch, strength in T.RAIDS]
     self.opportunities = Opportunities()
     self.claims = 0
     self.log = []
@@ -173,6 +180,10 @@ class Run:
         settlement['modules'][item['kind']] = item['level']
         self.built += item['minutes']
         self.log.append((t, f'{name}: {item["kind"]} {item["level"]} finished'))
+        if name == 'Cradle' and item['kind'] == 'Defences':
+          for raid in self.raids:
+            if raid['fight'] and raid['rebuilt'] is None and item['level'] >= raid['wallsBefore'] > raid['wallsAfter']:
+              raid['rebuilt'] = t
       self.StartWaiting(name)
       settlement['idle'] += self.Crews(name) - sum(1 for item in queue if item['end'] is not None)
     if self.lab and self.lab[0]['end'] <= t:
@@ -214,6 +225,8 @@ class Run:
         raid.update(launch=t, seen=t + T.LightMinutes(distance),
                     arrive=t + T.FlightMinutes(distance, T.RAIDER_THRUST_G))
       if raid['launch'] is not None and raid['fight'] is None and t >= raid['arrive']:
+        raid['stores'] = (self.materials, self.propellant)
+        raid['defencesSpent'] = self.bought.get('Defences', [0, 0])[0]
         raid['fight'] = self.Fight(raid)
 
   def Guards(self):
@@ -232,17 +245,67 @@ class Run:
     return None
 
   def Fight(self, raid):
-    """Section 13's fight, simplified to the guard and the dug-in points at Cradle against one raid."""
-    guard, dugIn, raider = self.Guards(), self.DugIn(), raid['strength']
-    against = f'guard {guard} + dug in {dugIn} against {raider:g}'
-    if guard == 0 and dugIn == 0:
-      return f'{against}: a siege of the home; plundered after 7 days unless bought off (20 materials) or relieved'
+    """Section 13's fight as GameLogic plays it (World::Arrive, CommonLogic::Fight), at Cradle against one raid.
+    Dug-in points come from Defences' levels (DefensesDugInPoints) and add to a guard at its own settlement; with no
+    guard, the walls defend alone (D135), and with neither there is no defender and the home is besieged. The raider,
+    arriving, decides first whether to fight at its odds, then the guard at its own; a guard that will not fight goes
+    inside the walls, and the walls cannot refuse. At double strength the stronger side wins outright and loses half
+    the loser's points; otherwise each loses half the other's, at least one. The die is not thrown. What the defence
+    loses falls on the guard ships first, then on the walls, and each dug-in point the walls lose takes Defences down
+    a level, to the level whose dug-in points are what is left (D136)."""
+    guard, raider = self.Guards(), raid['strength']
+    dugIn = self.DugIn()
     counted = guard + dugIn
+    level = self.settlements['Cradle']['modules'].get('Defences', 0)
+    raid.update(wallsBefore=level, wallsAfter=level, guardsLost=0)
+    against = f'guard {guard} + dug in {dugIn} against {raider:g}'
+    siege = 'a siege of the home; plundered after 7 days unless bought off (20 materials) or relieved'
+    if counted == 0:
+      return f'{against}: no defender, {siege}'
+    if not Accepts(raider, counted):
+      return f'{against}: the raider refuses battle and goes home, nothing lost'
+    if guard and not Accepts(counted, raider):
+      return f'{against}: the guard refuses battle and is taken inside the walls; {siege}'
     if counted >= 2 * raider:
-      return f'{against}: the raider is destroyed, the guard loses 0'
-    if counted * 2 <= raider:
-      return f'{against}: the guard refuses battle and is taken inside the walls; a siege of the home'
-    return f'{against}: each side loses 1 (it hurts)'
+      lost, raiderLeft, holds, how = raider // 2, 0, True, 'the raider is destroyed'
+    elif raider >= 2 * counted:
+      lost, raiderLeft, holds, how = counted, max(0, raider - counted // 2), False, 'the defence is destroyed'
+    else:
+      lost = max(1, raider // 2)
+      raiderLeft = max(0, raider - max(1, counted // 2))
+      holds = counted - lost >= raiderLeft   # a tie goes to the walls, there first
+      how = 'the raider is destroyed' if raiderLeft == 0 else \
+        f'the raider loses {raider - raiderLeft} and {"falls back" if holds else "holds the field"}'
+    lost = min(lost, counted)
+    guardsLost = min(lost, guard)
+    wallsLeft = dugIn - (lost - guardsLost)
+    self.LoseGuards(guardsLost)
+    after = self.Breach(wallsLeft)
+    raid.update(wallsAfter=after, guardsLost=guardsLost)
+    loss = f'the defence loses {lost} ({guardsLost} guard, {lost - guardsLost} dug in): Defences {level} to {after}'
+    return f'{against}: {how}, {loss}' + ('' if holds else f'; {siege}')
+
+  def LoseGuards(self, count):
+    for ship in self.ships:
+      if count and ship['type'] == 'Guard ship' and ship['state'] == 'docked':
+        ship['state'] = 'lost'
+        count -= 1
+
+  def Breach(self, pointsLeft):
+    """Takes Cradle's Defences down to the highest level whose dug-in points the walls still have (D136). A level
+    under construction carries on, and raises the walls one level from where they now stand."""
+    settlement = self.settlements['Cradle']
+    level = sum(1 for points in T.DEFENCES_DUG_IN_POINTS if points <= pointsLeft)
+    level = min(level, settlement['modules'].get('Defences', 0))
+    if level:
+      settlement['modules']['Defences'] = level
+    else:
+      settlement['modules'].pop('Defences', None)
+    for item in settlement['queue']:
+      if item['kind'] == 'Defences':
+        item['level'] = level + 1
+        self.log.append((self.t, f'Cradle: the Defences build under way now raises them to {level + 1}'))
+    return level
 
   # ── What may be built (D85, D97, D98) ────────────────────────────────────────────────────────────────────────
   def Projected(self, name, kind):
@@ -274,6 +337,12 @@ class Run:
     sites = T.COMMAND_SITES_CRADLE[command - 1]
     return sites - T.VEIL_FEWER_SITES if name == 'Veil' else sites
 
+  def SitesUsed(self, name):
+    """The sites built on or queued for. Defences are the base's walls and take none (D131)."""
+    settlement = self.settlements[name]
+    kinds = set(settlement['modules']) | {item['kind'] for item in settlement['queue']}
+    return len(kinds - {'Defences'})
+
   def MaxCommand(self, name):
     return T.VEIL_COMMAND_MAX_LEVEL if name == 'Veil' else T.MODULES['Command'].maxLevel
 
@@ -291,11 +360,12 @@ class Run:
       return None
     if any(item['kind'] == kind for item in settlement['queue']):
       return None  # one level of a module is under construction at a time: its site is busy
+    if module.research and level >= module.researchFrom and module.research not in self.researched:
+      return None
     if level == 1:
-      if command < module.commandLevel or (module.research and module.research not in self.researched):
+      if command < module.commandLevel:
         return None
-      used = len(set(settlement['modules']) | {item['kind'] for item in settlement['queue']})
-      if used >= self.Sites(name):
+      if kind != 'Defences' and self.SitesUsed(name) >= self.Sites(name):
         return None
     if kind == 'Array' and level >= T.ARRAY_LEVEL_NEEDING_DEEP_ARRAY and 'Deep array' not in self.researched:
       return None
@@ -414,7 +484,7 @@ class Run:
       elif kind == 'Defences':
         threat = self.Threat()
         short = threat is not None and name == 'Cradle' and \
-          max(1, self.Guards()) + self.DugIn(projected=True) < 2 * threat['strength']
+          self.Guards() + self.DugIn(projected=True) < 2 * threat['strength']
         priority = 0.5 if short else 6 if level == 1 else 9
       elif kind == 'Habitat':
         if housingLeft >= 2:
@@ -423,7 +493,7 @@ class Run:
       elif kind == 'Command':
         capped = any(modules.get(k, 0) >= modules["Command"] + T.MODULE_LEVELS_ABOVE_COMMAND
                      for k in ('Mine', 'Ice works'))
-        priority = 7 if capped or len(modules) >= self.Sites(name) else 9
+        priority = 7 if capped or self.SitesUsed(name) >= self.Sites(name) else 9
       elif kind in ('Mine', 'Ice works'):
         priority = 8
       elif kind == 'Depot':
@@ -474,6 +544,8 @@ class Run:
       if len(settlement['queue']) >= self.Slots(name):
         continue
       candidates = self.Candidates(name)
+      if self.Holding():
+        candidates = [c for c in candidates if c[1] == 'Defences' and name == 'Cradle']
       gap = nextVisit - t
       lastSlot = len(settlement['queue']) == self.Slots(name) - 1
       coverNeeded = gap - (self.QueueEnds(name) - t)
@@ -489,6 +561,104 @@ class Run:
                         lambda name=name, kind=kind, level=level, urgent=urgent: self.StartBuild(name, kind, level,
                                                                                                   urgent)))
     return sorted(options, key=lambda option: option[0])
+
+  # ── The answer in person (D122, D129) ─────────────────────────────────────────────────────────────────────────
+  def Holding(self):
+    """While a raid that has been answered is inbound, the player orders no new module but Defences (D129)."""
+    threat = self.Threat()
+    return threat is not None and threat['answered'] is not None
+
+  def Short(self, threat, guards):
+    return guards + self.DugIn(projected=True) < 2 * threat['strength']
+
+  def GuardsProjected(self):
+    built = [ship['type'] for ship in self.ships if ship['state'] != 'lost'] + [item['type'] for item in self.yard]
+    return built.count('Guard ship')
+
+  def Cancel(self, name, item):
+    """Cancels a module build (D126): all of its cost back while it waits, half once under way, rounded down to whole
+    tenths of each good; the refund fills the stores only to their limits, and what does not fit is lost (D127)."""
+    cost = T.MODULES[item['kind']].Cost(item['level'])
+    share = 1.0 if item['end'] is None else 0.5
+    refund = [math.floor(c * share * 10) / 10 for c in cost]
+    self.settlements[name]['queue'].remove(item)
+    (ml, _), (pl, _) = self.Store()
+    self.wasted[0] += max(0.0, self.materials + refund[0] - ml)
+    self.wasted[1] += max(0.0, self.propellant + refund[1] - pl)
+    self.materials = min(ml, self.materials + refund[0])
+    self.propellant = min(pl, self.propellant + refund[1])
+    spent = self.bought.setdefault(item['kind'], [0, 0])
+    spent[0] -= refund[0]
+    spent[1] -= refund[1]
+    self.StartWaiting(name)
+    return f'cancel {name}: {item["kind"]} {item["level"]} ({"waiting" if item["end"] is None else "under way"})'
+
+  def Cancellable(self):
+    """Module builds that may go to fund the answer, in the order they go: those that wait, the last queued first,
+    then those under way, the last to finish first. What the answer itself needs stays: Defences, Command while it is
+    below the level Defences need, and the Shipyard while it is below the level a guard ship needs."""
+    cradle = self.settlements['Cradle']['modules']
+    keep = {'Defences'}
+    if cradle['Command'] < T.MODULES['Defences'].commandLevel:
+      keep.add('Command')
+    if cradle.get('Shipyard', 0) < T.SHIPS['Guard ship']['shipyard']:
+      keep.add('Shipyard')
+    waiting, underWay = [], []
+    for name, settlement in self.settlements.items():
+      for item in settlement['queue']:
+        if name == 'Cradle' and item['kind'] in keep:
+          continue
+        (waiting if item['end'] is None else underWay).append((name, item))
+    return waiting[::-1] + sorted(underWay, key=lambda each: -each[1]['end'])
+
+  def Fund(self, cost, decisions):
+    """Cancels builds, one at a time, until cost can be paid above the reserve. True when it can. When canceling
+    every build that may go would still not pay for it, nothing is canceled."""
+    m, p = self.Spendable()
+    (ml, mr), (pl, pr) = self.Store()
+    for _, item in self.Cancellable():
+      share = 1.0 if item['end'] is None else 0.5
+      refund = [math.floor(c * share * 10) / 10 for c in T.MODULES[item['kind']].Cost(item['level'])]
+      m, p = min(m + refund[0], ml - mr), min(p + refund[1], pl - pr)
+    if m < cost[0] or p < cost[1]:
+      return False
+    while not self.CanPay(cost):
+      cancellable = self.Cancellable()
+      if not cancellable:
+        return False
+      name, item = cancellable[0]
+      decisions.append(('cancel', self.Cancel(name, item)))
+    return True
+
+  def AnswerInPerson(self, threat, decisions, blocked):
+    """At the first visit after a sighting, before anything else is spent: the guard ship first, then Defences
+    levels while the home is short, each funded by canceling module builds if it must be (D126, D129). When the guard
+    cannot be paid for even so, Defences 1 goes first (D133: it needs no research) and the guard is bought once it
+    is affordable."""
+    if self.WantedShip() == 'Guard ship' and len(self.yard) < T.SHIPYARD_QUEUE_SLOTS:
+      cost = T.SHIPS['Guard ship']['cost']
+      if self.Fund(cost, decisions):
+        self.StartShip('Guard ship')
+        if len(self.yard) > 1:
+          self.yard.insert(1, self.yard.pop())   # ahead of what waits; what is under way carries on
+        decisions.append(('ship', 'Guard ship'))
+      else:
+        blocked.append('Guard ship')
+    if not self.Short(threat, self.GuardsProjected()):   # the guards that stand or are ordered, and no more
+      return
+    level = self.Allowed('Cradle', 'Defences')   # one level of a module is queued at a time
+    if level is None:
+      return
+    queue = self.settlements['Cradle']['queue']
+    if len(queue) >= self.Slots('Cradle'):
+      cradle = [each for each in self.Cancellable() if each[0] == 'Cradle']
+      if cradle:
+        decisions.append(('cancel', self.Cancel(*cradle[0])))
+    if len(queue) < self.Slots('Cradle') and self.Fund(T.MODULES['Defences'].Cost(level), decisions):
+      self.StartBuild('Cradle', 'Defences', level, urgent=True)
+      decisions.append(('build', f'Cradle: Defences {level}'))
+    else:
+      blocked.append(f'Cradle: Defences {level}')
 
   def StartResearch(self, item, urgent=False):
     """Queues research. An urgent item goes ahead of what is waiting; what is under way carries on."""
@@ -528,6 +698,8 @@ class Run:
       if raid['seen'] is not None and raid['seen'] <= t and raid['answered'] is None:
         raid['answered'] = t
         decisions.append(('answer', f'{raid["name"]} inbound: answer it'))
+        if raid['fight'] is None:
+          self.AnswerInPerson(raid, decisions, blocked)
 
     for opportunity in self.opportunities:
       if opportunity['outcome'] is None and opportunity['expire'] <= t:
@@ -818,6 +990,21 @@ def Checks(summaries):
       seen = next((v['t'] for v in s['visits'] if v['t'] >= r['seen']), None)
       print(f'  {s["pattern"]:6s} {s["order"]:8s}: first visit after the sighting {Clock(seen)}, '
             f'{Span(r["arrive"] - seen)} before arrival; at arrival: {r["fight"]}')
+    print('  The harm (D136): Defences after the fight, and when they stood again at the level they had:')
+    for s in summaries:
+      r = s['run'].raids[index]
+      later = s['run'].raids[index + 1] if index + 1 < len(s['run'].raids) else None
+      if r['wallsAfter'] == r['wallsBefore']:
+        harm = 'no level lost'
+      else:
+        back = Clock(r['rebuilt']) if r['rebuilt'] else 'not by day 15'
+        harm = f'Defences {r["wallsBefore"]} to {r["wallsAfter"]}, back at {r["wallsBefore"]} {back}'
+      if later is not None:
+        harm += f'; Defences {later["wallsBefore"]} at the next raid'
+      spent = (later['defencesSpent'] if later else s['run'].bought.get('Defences', [0, 0])[0]) - r['defencesSpent']
+      print(f'  {s["pattern"]:6s} {s["order"]:8s}: {harm}, guards lost {r["guardsLost"]}; stores at arrival '
+            f'{r["stores"][0]:.0f}/{r["stores"][1]:.0f}; materials on Defences after it, '
+            f'{"to the next raid" if later else "to day 15"}: {spent:g}')
 
   # The opportunities (D120).
   stream = run.opportunities

@@ -25,11 +25,14 @@ constexpr std::size_t COVER_BYTES = 2 + 3 * 8;
 
 // An order record: the order with its terms, four moments and a flag, the presence bytes of two
 // times, and whether it lapsed.
-constexpr std::size_t ORDER_RECORD_BYTES = (8 + 1 + 2 + 2 + 8 + 1 + 1 + 1 + 4) + (4 * 8 + 1) + 2 + 1 + 8;
+constexpr std::size_t ORDER_RECORD_BYTES = (8 + 1 + 2 + 2 + 8 + 1 + 1 + 1 + 4 + 4 + 1 + 4) + (4 * 8 + 1) + 2 + 1 + 2 + 8;
 constexpr std::size_t EXPECTATION_BYTES = 1 + 8 + 8 + 1 + 1;
 constexpr std::size_t FORCE_READING_BYTES = (2 + 4 + 2 + 1) + 8 + 8;
 constexpr std::size_t POOL_READING_BYTES = (4 + 8 + 8) + 8 + 8;
 constexpr std::size_t LAST_TRANSMISSION_READING_BYTES = (2 + 8 + 4 + 8 + 8 + 4 + 1 + 1) + 8;
+// An outpost's report and when it arrived: the outpost, its body and region, the time, its state
+// (three arrays of ten and three counts), two empty lists, and the time it was received.
+constexpr std::size_t OUTPOST_READING_BYTES = (4 + 2 + 2 + 8 + (3 * 10 * 4 + 3 * 4) + 8 + 8) + 8;
 constexpr std::size_t SETTLEMENT_READING_BYTES = (2 + 8 + 1 + 8 + 4 + 8 + 1) + 8;
 constexpr std::size_t IDENTIFICATION_READING_BYTES = (2 + 1 + 4 + 8) + 8;
 constexpr std::size_t SITUATION_READING_BYTES = (2 + (4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1 + 1 + 1)) + 8;
@@ -132,7 +135,25 @@ void OrderRecord::Serialize(NeuronCore::SaveArchive& _archive)
   SerializeOptionalTime(_archive, acknowledged);
   SerializeOptionalTime(_archive, resultKnown);
   _archive.Value(lapsed);
+  bool refused = refusal.has_value();
+  _archive.Value(refused);
+  auto reason = refusal.value_or(BuildRefusal::NoSuchOutpost);
+  _archive.Value(reason);
+  if (_archive.IsReading())
+  {
+    refusal = refused ? std::optional<BuildRefusal>{reason} : std::nullopt;
+  }
+  if (static_cast<std::uint8_t>(reason) > static_cast<std::uint8_t>(BuildRefusal::GoodsShort))
+  {
+    _archive.Fail();
+  }
   static_cast<void>(SerializeItems(_archive, expected, EXPECTATION_BYTES));
+}
+
+void OutpostReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  report.Serialize(_archive);
+  received.Serialize(_archive);
 }
 
 void SettlementReading::Serialize(NeuronCore::SaveArchive& _archive)
@@ -215,7 +236,7 @@ void PlaceView::Receive(const ForceReport& _report, SimTime _asOf, SimTime _rece
 void PlaceView::Record(const Order& _order, const OrderMoments& _drafted, std::vector<Expectation> _expected)
 {
   const auto place = std::ranges::lower_bound(m_orders, _order.id, {}, [](const OrderRecord& _record) { return _record.order.id; });
-  m_orders.insert(place, OrderRecord{_order, _drafted, std::nullopt, std::nullopt, false, std::move(_expected)});
+  m_orders.insert(place, OrderRecord{_order, _drafted, std::nullopt, std::nullopt, false, std::nullopt, std::move(_expected)});
 }
 
 void PlaceView::Receive(const Acknowledgement& _acknowledgement, SimTime _received)
@@ -266,7 +287,29 @@ void PlaceView::Receive(const OrderResult& _result, SimTime _received)
   {
     record->resultKnown = _received;
     record->lapsed = _result.lapsed;
+    record->refusal = _result.refusal;
   }
+}
+
+void PlaceView::Receive(const OutpostReport& _report, SimTime _received)
+{
+  // The latest of each outpost's reports: one sent earlier that arrives later changes nothing.
+  const auto reading =
+    std::ranges::lower_bound(m_outposts, _report.outpost, {}, [](const OutpostReading& _held) { return _held.report.outpost; });
+  if (reading == m_outposts.end() || reading->report.outpost != _report.outpost)
+  {
+    m_outposts.insert(reading, OutpostReading{_report, _received});
+  }
+  else if (reading->report.asOf <= _report.asOf)
+  {
+    *reading = OutpostReading{_report, _received};
+  }
+}
+
+const OutpostReading* PlaceView::FindOutpost(std::uint32_t _outpost) const noexcept
+{
+  const auto reading = std::ranges::lower_bound(m_outposts, _outpost, {}, [](const OutpostReading& _held) { return _held.report.outpost; });
+  return reading != m_outposts.end() && reading->report.outpost == _outpost ? &*reading : nullptr;
 }
 
 void PlaceView::Receive(const SettlementReport& _report, SimTime _received)
@@ -514,7 +557,8 @@ void PlaceView::Serialize(NeuronCore::SaveArchive& _archive)
       !SerializeItems(_archive, m_lastTransmissions, LAST_TRANSMISSION_READING_BYTES) ||
       !SerializeItems(_archive, m_settlements, SETTLEMENT_READING_BYTES) ||
       !SerializeItems(_archive, m_identifications, IDENTIFICATION_READING_BYTES) ||
-      !SerializeItems(_archive, m_situations, SITUATION_READING_BYTES) || !SerializeItems(_archive, m_surveys, SURVEY_READING_BYTES))
+      !SerializeItems(_archive, m_situations, SITUATION_READING_BYTES) || !SerializeItems(_archive, m_outposts, OUTPOST_READING_BYTES) ||
+      !SerializeItems(_archive, m_surveys, SURVEY_READING_BYTES))
   {
     return;
   }
@@ -526,6 +570,7 @@ void PlaceView::Serialize(NeuronCore::SaveArchive& _archive)
       StrictlyRising(m_pools, [](const PoolReading& _reading) { return _reading.report.pool; }) &&
       StrictlyRising(m_settlements, [](const SettlementReading& _reading) { return _reading.report.settlement; }) &&
       StrictlyRising(m_identifications, [](const IdentificationReading& _reading) { return _reading.identification.contact; }) &&
+      StrictlyRising(m_outposts, [](const OutpostReading& _reading) { return _reading.report.outpost; }) &&
       StrictlyRising(m_situations,
                      [](const SituationReading& _reading) { return std::pair{_reading.report.region, _reading.report.situation.id}; }) &&
       StrictlyRising(m_surveys, [](const SurveyReading& _reading) { return _reading.report.body; });

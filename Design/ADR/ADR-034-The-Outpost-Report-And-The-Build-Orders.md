@@ -1,0 +1,49 @@
+# ADR-034 — The outpost report and the build orders
+
+Status: accepted for review, 7 December 2026. The seat's path to SA.1's outposts (ADR-029), for SA.5's base view (ADR-030). ADR-031 to ADR-033 are SA.2's, SA.3's and SA.4's.
+
+## Context
+
+SA.1 built the outpost, its build queue and its stores in `GameLogic`, with orders given at the outpost itself. The client never reaches `GameLogic` (ADR-001, S3.6), and every deed is a message (D15). The base view needs three things from the server:
+
+- what an outpost is;
+- why a module may not go on a site, before the player taps;
+- a way to build and to cancel.
+
+## Decision
+
+**The rules of an outpost's builds are CommonLogic's.** `CommonLogic/OutpostState.h` holds `OutpostState` and `RefusalFor`. `OutpostState` is what the rules read: the levels, the levels the queue will bring them to, the site of each module, the length of the queue and what the body allows. `RefusalFor` gives BuildRefusal's reasons, in their order, up to StaffShort.
+
+- `GameLogic::Outpost` builds its state and asks `RefusalFor`. Its counting readers (sites, staff, slots, crews) ask the state too, so there is one copy of the rules.
+- What it decides did not change. SA.1's tests stand as they were, and a test asks both halves the same question for every kind of module on every site, from before the first to past the last.
+- Whether the stores hold a build's cost (GoodsShort) stays with the pools, asked after the rules.
+
+**An outpost reports itself to its empire's seats.** `CommonLogic::OutpostReport` is a message, kind 11, appended after OperationReport. It carries:
+
+- the outpost and its body and region, and when it was true;
+- its `OutpostState`;
+- its queue, with each build's done time when under way, when it finishes if nothing more is added, and what canceling it now would give back (D126);
+- its region's stores: amount, limit, reserve, rate per day and whether full (D127).
+
+The server works out the finishes and refunds, so the client computes no schedule.
+
+- **When it is sent.** The `Universe` broadcasts one from the region whenever the outpost or one of its region's stores changes: when the outpost is added, a build is queued, begun, finished or canceled, or a store of its region changes rate, amount or limit (`Predict`).
+- **How the seat keeps it.** A seat's `PlaceView` keeps the latest report of each outpost, by `asOf`.
+- **No event for a store filling.** No event is scheduled for the moment a store reaches its limit: the report carries each store's amount, rate and limit at its time, and the client projects them with `CommonLogic::Pool`, which holds the rule. At home the report crosses no light delay, so the seat holds it live (D81).
+
+**Building and canceling are orders.** `OrderKind::Build` (10) and `OrderKind::CancelBuild` (11) go to the governor of the outpost's region, like any plain order. They carry the outpost, the module and, for a new module, the site the player tapped (D85; NO_SITE otherwise).
+
+- When an order lands, the governor carries it out through `Universe::OrderBuild` or `Universe::CancelBuild`. An outpost of another region is refused as NoSuchOutpost.
+- `OrderResult` carries the refusal of a build that the outpost refused when the order landed. The seat drew the outpost as last reported, so it is told why. A cancel with nothing to cancel lapses.
+
+**The save format is extended in place.** Format 12 carries the new message, order fields, result and view readings; no format-12 save has left the repository. ADR-006 has the section.
+
+**The base view reads the report.** Wiring the base view's model to the report is SA.5's, on the branch of ADR-030. The fixture stays behind `--base` until SA.4 places an outpost in a run.
+
+## Consequences
+
+- The client says why a site cannot take a module from what it was told. The server refuses the same thing for the same reason when the order lands, or for a newer reason that the order's result names.
+- Reports are sent often: twice for an order that pays, once on the payment and once on the queue. Each replaces the last by `asOf`, and none carries more than one outpost.
+- A change to a store that comes from outside the outpost, such as a trader's delivery, is reported through `Predict` like any other.
+- Message kind 11 is also SA.3's SurveyReport on its branch. Whichever of the two merges second takes 12 (MessageKind is positional). No save is affected, as no format-12 save has left the repository.
+- **What it forecloses:** a second copy of the build rules in the client; and orders given at an outpost from the seat without the light delay.

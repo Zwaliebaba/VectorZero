@@ -77,9 +77,9 @@ SA.2 (research) and SA.4 (the Valen layout, finds and offers) are built beside S
 - **What the walls lose (D136).** A fight at the walls costs the base Defences levels. Each dug-in point the walls lose in a fight takes the Defences level down until its dug-in points equal what is left; the levels are rebuilt at their normal cost and time. A 1-point scout against Defences 1 is not decisive: each side loses half the other's points, at least 1, so the scout is destroyed, the walls hold, and Defences fall to level 0.
   - **Alone,** the walls lose what section 13's `Fight` takes from their side: their dug-in points less what it leaves them.
   - **With a guard,** the losses fall on the guard's ships first and then on the walls. `FightResult` carries `firstLoss` and `secondLoss`, what each side was dealt before its strength ran out, and what the guard's ships cannot take comes off the walls. A guard that loses decisively loses everything it counted, its walls' points with it. That the ships go first is a guess (below).
-  - **How it is applied.** `World::Engage` lowers the settlement's dug-in points at once, so a second enemy in the same engagement meets what is left, and records a `WallLoss`. The Universe takes them with `World::TakeWallLosses` inside the event that made them, as it takes `TakeEngaged`, and `Universe::LowerDefenses` lowers the outpost's level with `Outpost::Lower` and sets its dug-in points again from it. A wall loss is never saved: the level it changed is, and the dug-in points are derived from the level on load as before. It needs no event kind.
+  - **How it is applied.** `World::Engage` lowers the settlement's dug-in points at once, so a second enemy in the same engagement meets what is left, and records a `WallLoss`. The Universe takes them with `World::TakeWallLosses` inside the event that made them, as it takes `TakeEngaged`, and `Universe::LowerDefenses` lowers the outpost's level with `Outpost::Lower`, sets its dug-in points again from it, and reports the outpost to its seats, as ADR-034 has it for any change to an outpost. A wall loss is never saved: the level it changed is, and the dug-in points are derived from the level on load as before. It needs no event kind.
   - **A Defences build in the queue** when the level drops, waiting or under way, is canceled as D126 cancels one, with `CancelBuild`'s refund (its whole cost while it waits, `UNDER_WAY_REFUND_PERCENT` once under way). The queue's rule that a build is the next level of what stands holds without exception, and the player orders the next level again, at its cost and time.
-  - **Level 0** is a module not built, as everywhere in an outpost: the Defences' site is freed, and their staff. Level 1 is built again as a new module, on a site the player taps, at level 1's cost and time. A base at Defences 0 stays walled, with walls of no points, which do not fight.
+  - **Level 0** is a module not built, as everywhere in an outpost: its staff are freed. Defences take no site (D131), so there is none to free, and level 1 is ordered again with no site, at level 1's cost and time; it needs only Command 1 (D133). A base at Defences 0 stays walled, with walls of no points, which do not fight.
   - **Breached while besieged.** Walls the raider has beaten stay breached while the siege lasts: they keep the level the fight left them, a second raider arriving at the besieged base does not fight them and takes nothing more from them, and the siege, its fall and a sack take no level. Once the siege ends, they defend again at the level they kept.
 
   Only a base has walls: `Settlement::walled` is set with its dug-in points, by the Universe, and like them it is not saved. Arden's settlements without an outpost keep section 13's rule, where a dug-in point adds only to a guard, and they never lose it (D136).
@@ -100,7 +100,7 @@ SA.2 (research) and SA.4 (the Valen layout, finds and offers) are built beside S
 ### Events and the save
 
 - **Event kinds** 26 `ShipBuilt`, 27 `ShipArrives` and 28 `FoundingDone`. 24 and 25 are left for SA.2, and `EVENT_KIND_COUNT` is 29. The run recorder records and describes all three.
-- **Message kind** 11 is `SurveyReport`.
+- **Message kind** 12 is `SurveyReport`. It was 11 on this branch; ADR-034's `OutpostReport` reached main first and holds 11, so `SurveyReport` follows it in `MessageKind` and in `MessagePayload`. A view's survey readings are saved after its outpost readings.
 - **The save:** universe format 12 is extended, not counted on. The layout is ADR-006's "Universe format 12, as SA.3 extends it", which says how to renumber it if format 12 has left the repository. A ship's flight is saved as what planned it and planned again on load. A settlement's dug-in points are not saved: they are derived from Defences, and set again on load.
 
 **Measured,** with a probe built from this tree under GCC 13 at -O1, after the merge of SA.1's latest. It saves Arden with a region, its two stores, a home settlement with a seat, and an outpost at Command 2, Shipyard 2, Dock 1, Mine 1 and Ice works 1:
@@ -119,14 +119,14 @@ The same universe without SA.3 measured 700 bytes against 748 with it, before th
 
 ### Tests
 
-`CommonLogicTests` grows from 107 tests to 111, with `ShipKindTests`' 4:
+`CommonLogicTests` grows from 116 tests to 120, on main at e678acf, with `ShipKindTests`' 4:
 
 - the ship tables;
 - canceling refunds;
 - berths and dug-in points;
 - a view keeping the latest survey of each body, saved and read back.
 
-`GameLogicTests` grows from 190 tests to 208, with `ShipTests`' 18:
+`GameLogicTests` grows from 201 tests to 219, on main at e678acf, with `ShipTests`' 18:
 
 - each ship built in its time;
 - refusals without the Shipyard level, without a free berth, and when goods are short;
@@ -137,7 +137,7 @@ The same universe without SA.3 measured 700 bytes against 748 with it, before th
 - founding outside the home group refused;
 - Defences adding to a fight at the outpost;
 - the walls alone (D135): Defences 1 turn back a 1-point raider, which fights and loses its point; Defences 2 make it refuse and go home whole; with no Defences and no guard the base is besieged; a raid stronger than the walls besieges it, and takes Defences to 0; a settlement with no base is besieged as before;
-- what the walls lose (D136): a scout against Defences 1 leaves Defences 0, their site free, and level 1 orderable again on a site; Defences 2 make it refuse, and lose no level; a 2-point raid against Defences 3 alone leaves the level that section 13's fight, at the test's first die, leaves the walls; with a guard and the walls, the guard's ship is lost first, and against 4 points the walls lose one level; a Defences build under way when the level drops is canceled; a save and reload before and after a loss gives the same state hash, and the dug-in points of the lowered level; Arden's settlements without an outpost keep their one dug-in point through a guard's fight;
+- what the walls lose (D136): a scout against Defences 1 leaves Defences 0, the sites used unchanged, and level 1 orderable again with no site; Defences 2 make it refuse, and lose no level; a 2-point raid against Defences 3 alone leaves the level that section 13's fight, at the test's first die, leaves the walls; with a guard and the walls, the guard's ship is lost first, and against 4 points the walls lose one level; a Defences build under way when the level drops is canceled; a save and reload before and after a loss gives the same state hash, and the dug-in points of the lowered level; Arden's settlements without an outpost keep their one dug-in point through a guard's fight;
 - the trader docking, and the goods changing hands;
 - catch-up across save and reload, at five moments, giving the same state hash as a straight run.
 
@@ -159,12 +159,12 @@ The tests' layout is Arden's, kept in the test file and out of production code, 
 - **What the seat is not told.** The seat gets no position readings of its ships, and no message when a founding ends. The trader's ship is not visible to sensors or seats, although D125 says it is visible on the map; that comes with SA.4 and SA.5's screens.
 - **What the walls lose (D136).** D136 sets the rule, a level of Defences for each dug-in point the walls lose; what is guessed is how it meets the rest:
   - when a guard and the walls fight together, the losses fall on the guard's ships first and then on the walls;
-  - a Defences build in the queue when the level drops is canceled with D126's refund, not carried on to a lower level;
-  - at level 0 the Defences' site is freed, as for any module not built;
+  - a Defences build in the queue when the level drops is canceled with D126's refund, not carried on to a lower level. `Overhaul.md`'s model guesses the other way: it lets a build under way carry on and raise the walls one level from where they now stand. The two differ only when a Defences build is under way at a fight; the owner settles which;
   - breached walls take no more losses while the siege lasts, and the siege, its fall and a sack take no level.
 
   From D135, unchanged: the walls fight only the force that arrived, and only when no guard of the base's own stood outside them; a guard that went inside the walls rather than fight leaves the walls to fight alone.
 - **Survey report.** A `SurveyReport` carries only the body, when and by whom it is settled. What a survey finds is SA.4's.
+- **Where a ship order's refusals live.** ADR-034 moved the rules of a module's build into `CommonLogic/OutpostState.h`, so that the client asks the same `RefusalFor` as the server. A ship order's refusals (`ShipRefusal`, from `Universe::ShipRefusalAt`) and a send's (`SendRefusal`) belong there by the same argument, once the seat orders ships. They stay in the Universe for now: SA.3 has no seat path for ships, and moving them is left to the task that adds one.
 
 ## What it forecloses
 

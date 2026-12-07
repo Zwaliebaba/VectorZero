@@ -346,9 +346,9 @@ inline constexpr std::int32_t SMALL_BODY_COMMAND_HIGHEST_LEVEL = 4;
 /// (Overhaul.md 3.1, tuned on G0).
 inline constexpr std::int32_t MODULE_LEVELS_ABOVE_COMMAND = 3;
 
-/// Command 1 allows every kind of module but Defences and the Dock, which need this Command level.
-/// Provisional (Overhaul.md 3.1, tuned on G0).
-inline constexpr std::int32_t DEFENSES_DOCK_COMMAND_LEVEL = 2;
+/// Command 1 allows every kind of module but the Dock, which needs this Command level; Defences 1
+/// needs only Command 1 (D133). Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t DOCK_COMMAND_LEVEL = 2;
 
 /// Staffing (D98): a staffed module needs one staff for every this many of its levels, rounded up,
 /// so one at levels 1 and 2 and two at levels 3 and 4. Command and Habitat need none. Each level of
@@ -405,9 +405,9 @@ struct ShipTuning
   std::int32_t thrustMilliG;
 };
 inline constexpr ShipTuning SURVEY_SHIP = {1, 4, 1, 20, 0, 1'000};
-inline constexpr ShipTuning SETTLER_SHIP = {2, 40, 10, 6 * 60, 0, 300};
+inline constexpr ShipTuning SETTLER_SHIP = {2, 40, 10, std::int64_t{6} * 60, 0, 300};
 // The guard ship costs materials only (D130): 30 and no propellant, provisional until the model is rerun.
-inline constexpr ShipTuning GUARD_SHIP = {2, 30, 0, 12 * 60, 1, 1'000};
+inline constexpr ShipTuning GUARD_SHIP = {2, 30, 0, std::int64_t{12} * 60, 1, 1'000};
 
 /// The ships a Shipyard's queue holds; it builds one at a time. Provisional (Overhaul.md 3.1,
 /// Tables.py SHIPYARD_QUEUE_SLOTS, tuned on G0).

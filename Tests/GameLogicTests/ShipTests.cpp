@@ -158,6 +158,16 @@ struct Game
   return std::move(*loaded);
 }
 
+/// When a flying ship's flight arrives.
+[[nodiscard]] SimTime ArrivalOf(const GameLogic::Ship& _ship)
+{
+  if (!_ship.flight.has_value())
+  {
+    throw std::logic_error("The ship is not flying.");
+  }
+  return _ship.flight->arrival;
+}
+
 /// A ship's flight, from its departure to its arrival, in seconds.
 [[nodiscard]] double FlightSeconds(const GameLogic::Ship& _ship)
 {
@@ -270,9 +280,9 @@ public:
     Assert::AreEqual(std::size_t{3}, game.universe.Ships().size());
     const GameLogic::Ship& guard = game.ShipAt(2);
     Assert::IsTrue(guard.kind == ShipKind::Guard && guard.force.has_value());
-    const GameLogic::Force& force = game.universe.Truth().ForceAt(*guard.force);
-    Assert::AreEqual(1, force.strengthPoints);
-    Assert::IsTrue(game.universe.Truth().DockedAt(*guard.force, game.universe.Now()) == game.Cradle());
+    const CommonLogic::ForceId guardForce = guard.force.value_or(CommonLogic::ForceId{});
+    Assert::AreEqual(1, game.universe.Truth().ForceAt(guardForce).strengthPoints);
+    Assert::IsTrue(game.universe.Truth().DockedAt(guardForce, game.universe.Now()) == game.Cradle());
     Assert::IsTrue(game.universe.ShipQueue(game.outpost).empty());
   }
 
@@ -424,14 +434,19 @@ public:
                                                         game.universe.System().BodyPositionAt(game.Cradle(), arrives->InSeconds())) /
                                   CommonLogic::SPEED_OF_LIGHT_METERS_PER_SECOND;
       game.AtTime(*arrives + SimDuration::Days(1));
-      const std::optional<SimTime> heard = game.universe.Surveys()[leg].heard;
-      Assert::IsTrue(heard.has_value());
-      Assert::AreEqual(lightSeconds, (*heard - *arrives).InSeconds(), 1.0);
+      Assert::IsTrue(game.universe.Surveys()[leg].heard.has_value());
+      const SimTime heard = game.universe.Surveys()[leg].heard.value_or(SimTime{});
+      Assert::AreEqual(lightSeconds, (heard - *arrives).InSeconds(), 1.0);
       const CommonLogic::SurveyReading* reading = game.universe.View(game.seat).FindSurvey(legs[leg].body);
-      Assert::IsTrue(reading != nullptr && reading->received == *heard && reading->report == made.report);
+      Assert::IsTrue(reading != nullptr && reading->received == heard && reading->report == made.report);
     }
-    Assert::AreEqual(1.33, (*game.universe.Surveys()[0].heard - game.universe.Surveys()[0].report.surveyed).InSeconds(), 0.01);
-    Assert::IsTrue((*game.universe.Surveys()[1].heard - game.universe.Surveys()[1].report.surveyed) > SimDuration::Minutes(15));
+    const auto delay = [&](std::size_t _survey)
+    {
+      const GameLogic::SurveyRecord& survey = game.universe.Surveys()[_survey];
+      return survey.heard.value_or(SimTime{}) - survey.report.surveyed;
+    };
+    Assert::AreEqual(1.33, delay(0).InSeconds(), 0.01);
+    Assert::IsTrue(delay(1) > SimDuration::Minutes(15));
   }
 
   // 3.1, D21: a settler founds a settlement on Veil two days after it lands. Veil's outpost is on a
@@ -453,17 +468,18 @@ public:
     Assert::AreEqual(std::size_t{1}, game.universe.Outposts().size());
 
     game.AtTime(founded);
-    const std::optional<GameLogic::SettlementId> veil = game.universe.Truth().SettlementAtBody(game.Veil());
-    Assert::IsTrue(veil.has_value());
+    const std::optional<GameLogic::SettlementId> atVeil = game.universe.Truth().SettlementAtBody(game.Veil());
+    Assert::IsTrue(atVeil.has_value());
+    const GameLogic::SettlementId veil = atVeil.value_or(GameLogic::SettlementId{});
     Assert::IsTrue(game.ShipAt(0).state == GameLogic::ShipState::Gone);
     Assert::AreEqual(0, game.universe.BerthsUsed(game.outpost));
-    const GameLogic::Settlement& settlement = game.universe.Truth().SettlementAt(*veil);
+    const GameLogic::Settlement& settlement = game.universe.Truth().SettlementAt(veil);
     Assert::IsTrue(settlement.region == game.region && settlement.empire == EMPIRE);
     Assert::IsTrue(game.universe.StoreOf(settlement.region, CommonLogic::Resource::Materials) == game.materials);
 
     Assert::AreEqual(std::size_t{2}, game.universe.Outposts().size());
     const GameLogic::Outpost& outpost = game.universe.Outposts()[1];
-    Assert::IsTrue(outpost.SettlementOf() == *veil);
+    Assert::IsTrue(outpost.SettlementOf() == veil);
     Assert::AreEqual(1, outpost.Level(ModuleKind::Command));
     Assert::AreEqual(4, outpost.Sites());
     Assert::AreEqual(4, outpost.CommandHighestLevel());
@@ -510,14 +526,15 @@ public:
       const CommonLogic::ForceId guard = game.ShipAt(0).force.value_or(CommonLogic::ForceId{});
 
       game.universe.SetHostile(EMPIRE, RAIDERS);
-      const std::optional<CommonLogic::ForceId> raider = game.universe.AddForceInFlight(
+      const std::optional<CommonLogic::ForceId> flying = game.universe.AddForceInFlight(
         RAIDERS, 1, game.Veil(), game.Cradle(), game.universe.Now(), {CommonLogic::MILLI_G_PER_G, std::nullopt});
-      Assert::IsTrue(raider.has_value());
-      Assert::IsTrue(game.universe.SetAcceptedOdds(*raider, CommonLogic::AcceptedOdds::Any));
+      Assert::IsTrue(flying.has_value());
+      const CommonLogic::ForceId raider = flying.value_or(CommonLogic::ForceId{});
+      Assert::IsTrue(game.universe.SetAcceptedOdds(raider, CommonLogic::AcceptedOdds::Any));
       game.At(SimDuration::Hours(17));
 
       const GameLogic::World& world = game.universe.Truth();
-      Assert::AreEqual(0, world.ForceAt(*raider).strengthPoints);
+      Assert::AreEqual(0, world.ForceAt(raider).strengthPoints);
       Assert::AreEqual(defenses == 0 ? 0 : 1, world.ForceAt(guard).strengthPoints);
       Assert::AreEqual(defenses == 0, game.universe.IsShipLost(0));
     }
@@ -582,7 +599,7 @@ public:
     const std::optional<GameLogic::SettlementId> plain =
       arden.universe.AddSettlement(EMPIRE, arden.Cradle(), arden.region, CommonLogic::SettlementKind::Home, {});
     Assert::IsTrue(plain.has_value());
-    arden.settlement = *plain;
+    arden.settlement = plain.value_or(GameLogic::SettlementId{});
     Assert::IsFalse(arden.universe.Truth().SettlementAt(arden.settlement).walled);
     Assert::IsTrue(raid(arden, 1, CommonLogic::AcceptedOdds::Any).second);
   }
@@ -593,7 +610,7 @@ public:
   TEST_METHOD(AFightAtTheWallsCostsDefencesLevels)
   {
     Game scouted = MakeGame(Levels(2, 0, 0, 1));
-    const std::optional<std::int32_t> site = scouted.universe.Outposts()[scouted.outpost].SiteOf(ModuleKind::Defenses);
+    const std::int32_t sitesUsed = scouted.universe.Outposts()[scouted.outpost].SitesUsed();
     const CommonLogic::ForceId scout = SendRaider(scouted, 1, std::nullopt);
     scouted.At(SimDuration::Hours(6));
     const GameLogic::Settlement& place = scouted.universe.Truth().SettlementAt(scouted.settlement);
@@ -603,12 +620,11 @@ public:
     Assert::AreEqual(0, place.dugInPoints);
     Assert::IsTrue(place.walled);
 
-    // At level 0 the Defences are gone and their site is free: level 1 is built again as a new
-    // module, at its cost and time, on a site the player taps.
-    Assert::IsTrue(site.has_value());
+    // Defences take no site (D131), so none is freed at level 0, and level 1 is ordered again with
+    // none given, at its cost and time.
     Assert::IsFalse(scouted.universe.Outposts()[scouted.outpost].SiteOf(ModuleKind::Defenses).has_value());
-    Assert::IsTrue(scouted.universe.BuildRefusalAt(scouted.outpost, ModuleKind::Defenses) == CommonLogic::BuildRefusal::SiteNeeded);
-    Assert::AreEqual(1, scouted.universe.OrderBuild(scouted.outpost, ModuleKind::Defenses, site).value_or(0));
+    Assert::AreEqual(sitesUsed, scouted.universe.Outposts()[scouted.outpost].SitesUsed());
+    Assert::AreEqual(1, scouted.universe.OrderBuild(scouted.outpost, ModuleKind::Defenses).value_or(0));
 
     // Defences 2 make the same scout refuse battle: it goes home whole, and no level is lost.
     Game refused = MakeGame(Levels(2, 0, 0, 2));
@@ -731,32 +747,34 @@ public:
   {
     // No Mine, so the materials do not move but by trade.
     Game game = MakeGame(Levels(1, 0, 0, 0, 0, 1), 100, 40);
-    const std::optional<std::uint32_t> trader = game.universe.DispatchTrader(game.outpost, Body(game.universe, "Tuve"), {{0, 40}, {60, 0}});
-    Assert::IsTrue(trader.has_value());
+    const std::optional<std::uint32_t> dispatched =
+      game.universe.DispatchTrader(game.outpost, Body(game.universe, "Tuve"), {{0, 40}, {60, 0}});
+    Assert::IsTrue(dispatched.has_value());
+    const std::uint32_t trader = dispatched.value_or(0);
     Assert::IsFalse(game.universe.DispatchTrader(game.outpost, game.Cradle(), {}).has_value());
-    const SimTime docks = game.ShipAt(*trader).flight.value().arrival;
+    const SimTime docks = ArrivalOf(game.ShipAt(trader));
     Assert::AreEqual(0, game.universe.BerthsUsed(game.outpost));
 
     game.AtTime(docks - SimDuration::Milliseconds(1));
     Assert::AreEqual(std::int64_t{1'000}, game.Materials());
     const std::int64_t propellant = game.Propellant();
-    Assert::IsFalse(game.ShipAt(*trader).traded);
+    Assert::IsFalse(game.ShipAt(trader).traded);
     game.AtTime(docks);
-    Assert::IsTrue(game.ShipAt(*trader).traded);
+    Assert::IsTrue(game.ShipAt(trader).traded);
     Assert::AreEqual(std::int64_t{940}, game.Materials());
     Assert::AreEqual(static_cast<double>(propellant + 40), static_cast<double>(game.Propellant()), 1.0);
 
     // It leaves for where it came from, and is gone when it is there.
-    Assert::IsTrue(game.ShipAt(*trader).state == GameLogic::ShipState::Flying);
-    game.AtTime(game.ShipAt(*trader).flight.value().arrival);
-    Assert::IsTrue(game.ShipAt(*trader).state == GameLogic::ShipState::Gone);
+    Assert::IsTrue(game.ShipAt(trader).state == GameLogic::ShipState::Flying);
+    game.AtTime(ArrivalOf(game.ShipAt(trader)));
+    Assert::IsTrue(game.ShipAt(trader).state == GameLogic::ShipState::Gone);
 
     // A trader whose price the stores do not hold above their reserves trades nothing.
     Game poor = MakeGame(Levels(1, 0, 0, 0, 0, 1), 33, 40);
     const std::optional<std::uint32_t> second = poor.universe.DispatchTrader(poor.outpost, Body(poor.universe, "Tuve"), {{0, 40}, {60, 0}});
     Assert::IsTrue(second.has_value());
-    poor.AtTime(poor.ShipAt(*second).flight.value().arrival);
-    Assert::IsFalse(poor.ShipAt(*second).traded);
+    poor.AtTime(ArrivalOf(poor.ShipAt(second.value_or(0))));
+    Assert::IsFalse(poor.ShipAt(second.value_or(0)).traded);
     Assert::AreEqual(std::int64_t{330}, poor.Materials());
   }
 

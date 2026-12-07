@@ -213,11 +213,12 @@
     <ClCompile Include="LedgerTests.cpp" />
     <ClCompile Include="LightDelayTests.cpp" />
     <ClCompile Include="ModuleTests.cpp" />
-    <ClCompile Include="ShipKindTests.cpp" />
+    <ClCompile Include="OutpostStateTests.cpp" />
     <ClCompile Include="PlaceViewTests.cpp" />
     <ClCompile Include="PoolTests.cpp" />
     <ClCompile Include="ResponseBudgetTests.cpp" />
     <ClCompile Include="RunLogTests.cpp" />
+    <ClCompile Include="ShipKindTests.cpp" />
     <ClCompile Include="SimTimeTests.cpp" />
     <ClCompile Include="TimelineTests.cpp" />
     <ClCompile Include="TrackTests.cpp" />
