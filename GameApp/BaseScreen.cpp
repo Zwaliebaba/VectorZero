@@ -131,7 +131,14 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
   {
   case RailJump::Kind::Site:
     m_selected = _jump.index;
+    m_answer.Close();
     m_sheet.Open(_jump.index);
+    break;
+  case RailJump::Kind::Answer:
+    // A decision opens its answer sheet where the site sheet would stand (ADR-036).
+    m_selected.reset();
+    m_sheet.Close();
+    m_answer.Open(_jump.index);
     break;
   case RailJump::Kind::Queue:
     m_markQueue = true;
@@ -200,9 +207,14 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   m_layout.queue = queueArea;
 
-  // The sheet: beside the body in landscape, over the lower screen in portrait.
-  std::optional<Rect> sheetArea;
+  // The sheet: beside the body in landscape, over the lower screen in portrait. A site's sheet and a
+  // decision's answer sheet share the place, and a site tapped closes the answer sheet.
   if (m_sheet.Site().has_value())
+  {
+    m_answer.Close();
+  }
+  std::optional<Rect> sheetArea;
+  if (m_sheet.Site().has_value() || m_answer.Situation().has_value())
   {
     if (landscape)
     {
@@ -270,7 +282,34 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       m_selected.reset();
     }
   }
-  result.sheetOpen = m_sheet.Site().has_value();
+  else if (sheetArea.has_value() && m_answer.Situation().has_value())
+  {
+    const std::uint32_t situation = *m_answer.Situation();
+    const std::optional<AnswerOffer> offer = _orders.AnswerOfferFor(situation);
+    if (!offer.has_value())
+    {
+      // Answered, ended, or no longer the seat's to answer: the sheet has nothing to ask.
+      m_answer.Close();
+    }
+    else
+    {
+      const AnswerSheetResult sheet = m_answer.Show(_ui, *sheetArea, _base, *offer);
+      if (sheet.answer.has_value() && _orders.Answer(situation, *sheet.answer))
+      {
+        result.queued = true;
+        m_answer.Close();
+      }
+      if (sheet.standing.has_value() && _orders.Standing(situation, *sheet.standing))
+      {
+        result.queued = true;
+      }
+      if (sheet.close)
+      {
+        m_answer.Close();
+      }
+    }
+  }
+  result.sheetOpen = m_sheet.Site().has_value() || m_answer.Situation().has_value();
   return result;
 }
 

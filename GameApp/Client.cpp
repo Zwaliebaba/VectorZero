@@ -5,6 +5,7 @@
 #include "Arden.h"
 #include "Hints.h"
 #include "Monitor.h"
+#include "RaidRail.h"
 #include "SeatReading.h"
 #include "SeatText.h"
 #include "Tuning.h"
@@ -18,6 +19,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <format>
+#include <iterator>
 #include <limits>
 #include <optional>
 #include <string>
@@ -480,6 +482,13 @@ double Client::ShowBase()
     m_baseFeed.ReadOrders(seat.view->Orders());
     snapshot = m_baseFeed.Snapshot(m_clock.Now());
     orders = m_baseFeed.Orders(m_runHost.orders, m_clock.Now());
+    // The rail's threats and answers, from the seat's Briefing (ADR-036).
+    SeatFeed briefed = seat;
+    briefed.system = &system;
+    briefed.now = m_clock.Now();
+    std::vector<RailItem> raids = RaidRailItems(briefed, start);
+    snapshot.rail.insert(snapshot.rail.end(), std::make_move_iterator(raids.begin()), std::make_move_iterator(raids.end()));
+    AddAnswerOrders(orders, briefed, m_runHost.orders, start);
   }
   else if (m_baseFixture.has_value())
   {

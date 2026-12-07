@@ -180,6 +180,7 @@
     </Lib>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClInclude Include="AnswerSheet.h" />
     <ClInclude Include="BaseArt.h" />
     <ClInclude Include="BaseFeed.h" />
     <ClInclude Include="BaseFixture.h" />
@@ -214,6 +215,7 @@
     <ClInclude Include="MapSubject.h" />
     <ClInclude Include="OrderComposer.h" />
     <ClInclude Include="PlainWords.h" />
+    <ClInclude Include="RaidRail.h" />
     <ClInclude Include="RegionsScreen.h" />
     <ClInclude Include="RunFile.h" />
     <ClInclude Include="RunHost.h" />
@@ -235,6 +237,7 @@
     <ClInclude Include="pch.h" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="AnswerSheet.cpp" />
     <ClCompile Include="BaseArt.cpp" />
     <ClCompile Include="BaseFeed.cpp" />
     <ClCompile Include="BaseFixture.cpp" />
@@ -268,6 +271,7 @@
     <ClCompile Include="MapSubject.cpp" />
     <ClCompile Include="OrderComposer.cpp" />
     <ClCompile Include="PlainWords.cpp" />
+    <ClCompile Include="RaidRail.cpp" />
     <ClCompile Include="RegionsScreen.cpp" />
     <ClCompile Include="RunFile.cpp" />
     <ClCompile Include="RunMarks.cpp" />

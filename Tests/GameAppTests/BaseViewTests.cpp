@@ -11,6 +11,11 @@
 #include "Order.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
+#include "RaidRail.h"
+#include "SeatBrief.h"
+#include "Situation.h"
+#include "StarSystem.h"
+#include "Units.h"
 #include "SeatFeed.h"
 #include "SeatText.h"
 #include "SimTime.h"
@@ -25,6 +30,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -344,6 +350,167 @@ public:
     Assert::IsFalse(ice.front().Allowed());
     Assert::IsTrue(ice.front().refusal == GameApp::BuildRefusal::StaffShort);
     Assert::IsFalse(fixture.Enqueue(*SiteOf(full, ModuleKind::IceWorks), ModuleKind::IceWorks));
+  }
+};
+
+// The rail's threats and answers, read from the seat's Briefing (ADR-036): a first week's seat at
+// Cradle that has seen unknown ships burning for it.
+class RaidBench
+{
+public:
+  RaidBench()
+    : valen(CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen)),
+      cradle(valen.FindBody("Cradle").value_or(CommonLogic::BodyId{})),
+      seen(SimTime::Start() + SimDuration::Hours(39) + SimDuration::Minutes(4))
+  {
+    namespace Cl = CommonLogic;
+    brief.system = Cl::SystemKind::Valen;
+    Cl::BriefRegion region;
+    region.region = REGION;
+    region.name = "Cradle";
+    region.governor = cradle;
+    region.settlements = {{cradle, Cl::SettlementKind::Home}};
+    region.pools = {{0, Cl::Resource::Materials}, {1, Cl::Resource::Propellant}};
+    brief.regions = {region};
+
+    // Half an AU out, burning hard straight for Cradle at 1 g.
+    const Cl::Vec2 cradleAt = valen.BodyPositionAt(cradle, seen.InSeconds());
+    const Cl::Vec2 out = {Cl::METERS_PER_AU * 0.5, 0.0};
+    Cl::TrackReport track;
+    track.contact = SCOUT;
+    track.inView = true;
+    track.lightLeft = seen;
+    track.positionMeters = cradleAt + out;
+    track.accelerationMetersPerSecondSquared = out * (-9.81 / out.Length());
+    track.brightness = Cl::Brightness::HardBurn;
+    track.strengthLowPoints = 1;
+    track.strengthHighPoints = 2;
+    view.Receive(track, seen + SimDuration::Minutes(4));
+
+    situation.about = {Cl::SituationKind::UnknownContactInbound, cradle.index};
+    situation.contact = SCOUT;
+    situation.observation = Cl::Observation{seen, track.positionMeters, Cl::Brightness::HardBurn, false};
+    situation.opened = seen + SimDuration::Minutes(4);
+    situation.actBy = situation.opened + SimDuration::Hours(32);
+    Hear(situation);
+  }
+
+  void Hear(const CommonLogic::Situation& _situation)
+  {
+    CommonLogic::Message raised;
+    raised.payload = CommonLogic::SituationReport{REGION, _situation};
+    view.Receive(raised, _situation.opened);
+  }
+
+  [[nodiscard]] GameApp::SeatFeed Feed() const
+  {
+    GameApp::SeatFeed feed;
+    feed.view = &view;
+    feed.brief = &brief;
+    feed.system = &valen;
+    feed.now = Now();
+    feed.location = {cradle, std::nullopt};
+    return feed;
+  }
+
+  /// The seat's orders: drafted to land at once, as at Cradle, and kept when sent.
+  [[nodiscard]] GameApp::SeatOrders Orders()
+  {
+    GameApp::SeatOrders orders;
+    orders.draft = [this](const CommonLogic::OrderRequest&)
+    {
+      const SimTime now = Now();
+      return std::optional<CommonLogic::OrderMoments>{CommonLogic::OrderMoments{now, now, now, now}};
+    };
+    orders.submit = [this](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    return orders;
+  }
+
+  [[nodiscard]] SimTime Now() const noexcept
+  {
+    return seen + SimDuration::Minutes(10);
+  }
+
+  static constexpr CommonLogic::PlaceId REGION{0};
+  static constexpr CommonLogic::ForceId SCOUT{1};
+  static constexpr SimDuration START = SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR);
+
+  CommonLogic::StarSystem valen;
+  CommonLogic::BodyId cradle;
+  SimTime seen;
+  CommonLogic::SeatBrief brief;
+  CommonLogic::PlaceView view;
+  CommonLogic::Situation situation;
+  std::vector<CommonLogic::OrderRequest> sent;
+};
+
+TEST_CLASS(RaidRailTests)
+{
+public:
+  TEST_METHOD(UnknownShipsAreADecisionOnTheRail)
+  {
+    RaidBench bench;
+    const std::vector<RailItem> items = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    const auto decision = std::ranges::find(items, RailSection::Decision, &RailItem::section);
+    Assert::IsTrue(decision != items.end());
+    // D49: it says only what the seat knows, in the Briefing's words.
+    Assert::AreEqual(std::wstring(L"Unknown ships heading for Cradle"), decision->title);
+    Assert::IsTrue(decision->decideBy.has_value() && *decision->decideBy <= *bench.situation.actBy);
+    Assert::IsFalse(decision->changeBy);
+    Assert::IsTrue(decision->lightLeft == bench.seen);
+    Assert::IsTrue(decision->jump == GameApp::RailJump{GameApp::RailJump::Kind::Answer, 0});
+    Assert::IsTrue(decision->detail.find(L"Could reach Cradle from") != std::wstring::npos);
+    // Its clock reads from the first week's start: act-by is day 4, a Thursday.
+    Assert::IsTrue(decision->detail.find(L"Thu ") != std::wstring::npos);
+  }
+
+  TEST_METHOD(TheAnswerSheetOffersTheThreeAnswersAndTheStandingOrder)
+  {
+    RaidBench bench;
+    const std::optional<GameApp::AnswerOffer> offer = GameApp::AnswerOfferFor(bench.Feed(), bench.Orders(), 0, RaidBench::START);
+    Assert::IsTrue(offer.has_value());
+    const GameApp::AnswerOffer& sheet = offer.value_or(GameApp::AnswerOffer{});
+    Assert::IsTrue(sheet.answerable);
+    Assert::AreEqual(std::wstring(L"How should Cradle meet them?"), sheet.question);
+    Assert::IsTrue(sheet.choices[0].response == CommonLogic::Response::StandTo && sheet.choices[0].standing);
+    Assert::IsFalse(sheet.choices[1].standing || sheet.choices[2].standing);
+    Assert::IsTrue(sheet.ifNothing.find(L"standing orders will") != std::wstring::npos);
+    Assert::IsFalse(sheet.lands.empty());
+    Assert::IsFalse(sheet.standingLands.empty());
+  }
+
+  TEST_METHOD(AnAnswerAndAStandingOrderAreTheSeatsOrders)
+  {
+    RaidBench bench;
+    GameApp::BaseOrders orders;
+    GameApp::AddAnswerOrders(orders, bench.Feed(), bench.Orders(), RaidBench::START);
+    Assert::IsTrue(orders.Answer(0, CommonLogic::Response::Shadow));
+    Assert::AreEqual(std::size_t{1}, bench.sent.size());
+    Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::Answer && bench.sent[0].response == CommonLogic::Response::Shadow);
+    Assert::IsTrue(bench.sent[0].premise == bench.situation.about && bench.sent[0].recipient == RaidBench::REGION);
+    // D50: the standing order for unknown ships, and only an answer of their kind.
+    Assert::IsTrue(orders.Standing(0, CommonLogic::Response::CoverTheApproach));
+    Assert::IsTrue(bench.sent[1].kind == CommonLogic::OrderKind::SetStandingAnswer);
+    Assert::IsFalse(orders.Standing(0, CommonLogic::Response::Hold));
+    Assert::IsFalse(orders.Answer(7, CommonLogic::Response::StandTo));
+    Assert::AreEqual(std::size_t{2}, bench.sent.size());
+  }
+
+  TEST_METHOD(WhatStandingOrdersDidIsNewsAndNoLongerAsked)
+  {
+    RaidBench bench;
+    CommonLogic::Situation applied = bench.situation;
+    applied.applied = CommonLogic::Response::StandTo;
+    bench.Hear(applied);
+    Assert::IsFalse(GameApp::AnswerOfferFor(bench.Feed(), bench.Orders(), 0, RaidBench::START).has_value());
+    const std::vector<RailItem> items = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    Assert::IsTrue(std::ranges::find(items, RailSection::Decision, &RailItem::section) == items.end());
+    const auto news = std::ranges::find(items, RailSection::News, &RailItem::section);
+    Assert::IsTrue(news != items.end() && news->detail.find(L"Cradle") != std::wstring::npos);
   }
 };
 

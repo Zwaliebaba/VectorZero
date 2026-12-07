@@ -124,8 +124,9 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   case RailSection::Decision:
     card.heading = RailHeading::NeedsYou;
     card.tag = _item.decideBy.has_value() ? L"Decide" : L"Your choice";
-    card.when =
-      _item.decideBy.has_value() ? L"Decide by " + DayClockText(*_item.decideBy, _startSinceMonday) : std::wstring(L"No deadline");
+    card.when = _item.decideBy.has_value()
+                  ? (_item.changeBy ? L"Change by " : L"Decide by ") + DayClockText(*_item.decideBy, _startSinceMonday)
+                  : std::wstring(L"No deadline");
     break;
   case RailSection::News:
     card.heading = RailHeading::News;
