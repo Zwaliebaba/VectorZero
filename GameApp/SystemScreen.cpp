@@ -293,7 +293,7 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
       {
         GlideOut(_frame);
       }
-      m_map.Select(*_jump.body);
+      m_map.Select(_jump.body);
     }
     return;
   }
