@@ -38,7 +38,7 @@ STEP_COST_UNITS = [max(1, round(CURVE_COST_UNITS_AT_STEP_ONE * CURVE_COST_RATIO 
 
 class Module:
   def __init__(self, name, steps, materialsShare, propellantShare, staffed, commandLevel, research=None,
-               homeOnly=False):
+               homeOnly=False, researchFrom=1):
     self.name = name
     self.steps = steps                    # the step of the curve each level sits on, from level 1
     self.maxLevel = len(steps)
@@ -47,6 +47,7 @@ class Module:
     self.staffed = staffed                # whether its levels need staff against the Habitat cap (D98)
     self.commandLevel = commandLevel      # the Command level that allows this kind of module
     self.research = research              # the item of research that unlocks it, if any (D88)
+    self.researchFrom = researchFrom      # the first level that research gates (D133: Defences from level 2)
     self.homeOnly = homeOnly              # one per run, at the home base (D89)
 
   def Step(self, level):
@@ -71,7 +72,8 @@ MODULES = {
   'Lab': Module('Lab', [1, 3, 6], 2.0, 0.5, True, 1, homeOnly=True),
   'Shipyard': Module('Shipyard', [1, 4, 7], 2.0, 0.5, True, 1),
   'Array': Module('Array', [1, 3, 5, 7], 1.5, 0.0, True, 1),
-  'Defences': Module('Defences', [3, 4, 5, 6, 7], 2.0, 0.0, True, 2, research='Dug-in defences'),  # no site (D131)
+  'Defences': Module('Defences', [3, 4, 5, 6, 7], 2.0, 0.0, True, 2, research='Dug-in defences',
+                     researchFrom=2),  # no site (D131); level 1 needs no research (D133)
   'Dock': Module('Dock', [3, 4, 5, 6, 7], 1.5, 0.0, True, 2),
 }
 

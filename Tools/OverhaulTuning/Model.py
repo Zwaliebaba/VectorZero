@@ -297,8 +297,10 @@ class Run:
       return None
     if any(item['kind'] == kind for item in settlement['queue']):
       return None  # one level of a module is under construction at a time: its site is busy
+    if module.research and level >= module.researchFrom and module.research not in self.researched:
+      return None
     if level == 1:
-      if command < module.commandLevel or (module.research and module.research not in self.researched):
+      if command < module.commandLevel:
         return None
       if kind != 'Defences' and self.SitesUsed(name) >= self.Sites(name):
         return None
@@ -419,7 +421,7 @@ class Run:
       elif kind == 'Defences':
         threat = self.Threat()
         short = threat is not None and name == 'Cradle' and \
-          max(1, self.Guards()) + self.DugIn(projected=True) < 2 * threat['strength']
+          self.Guards() + self.DugIn(projected=True) < 2 * threat['strength']
         priority = 0.5 if short else 6 if level == 1 else 9
       elif kind == 'Habitat':
         if housingLeft >= 2:
@@ -567,7 +569,9 @@ class Run:
 
   def AnswerInPerson(self, threat, decisions, blocked):
     """At the first visit after a sighting, before anything else is spent: the guard ship first, then Defences
-    levels while the home is short, each funded by canceling module builds if it must be (D126, D129)."""
+    levels while the home is short, each funded by canceling module builds if it must be (D126, D129). When the guard
+    cannot be paid for even so, Defences 1 goes first (D133: it needs no research) and the guard is bought once it
+    is affordable."""
     if self.WantedShip() == 'Guard ship' and len(self.yard) < T.SHIPYARD_QUEUE_SLOTS:
       cost = T.SHIPS['Guard ship']['cost']
       if self.Fund(cost, decisions):
