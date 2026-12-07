@@ -159,7 +159,7 @@ The tests' layout is Arden's, kept in the test file and out of production code, 
 - **What the seat is not told.** The seat gets no position readings of its ships, and no message when a founding ends. The trader's ship is not visible to sensors or seats, although D125 says it is visible on the map; that comes with SA.4 and SA.5's screens.
 - **What the walls lose (D136).** D136 sets the rule, a level of Defences for each dug-in point the walls lose; what is guessed is how it meets the rest:
   - when a guard and the walls fight together, the losses fall on the guard's ships first and then on the walls;
-  - a Defences build in the queue when the level drops is canceled with D126's refund, not carried on to a lower level. `Overhaul.md`'s model guesses the other way: it lets a build under way carry on and raise the walls one level from where they now stand. The two differ only when a Defences build is under way at a fight; the owner settles which;
+  - a Defences build in the queue when the level drops is canceled with D126's refund, not carried on to a lower level. `Overhaul.md`'s model guesses the other way: it lets a build under way carry on and raise the walls one level from where they now stand. The two differ only when a Defences build is under way at a fight. The game's rule stands, and the model is not rerun: its figures for that case are off by the rebuild time, as `Overhaul.md` 3.1 notes;
   - breached walls take no more losses while the siege lasts, and the siege, its fall and a sack take no level.
 
   From D135, unchanged: the walls fight only the force that arrived, and only when no guard of the base's own stood outside them; a guard that went inside the walls rather than fight leaves the walls to fight alone.
