@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D138); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D143); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D138). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D143). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -220,7 +220,7 @@ The times are illustrative, and are to be retuned to D95's curve.
 **Decided (D115). Two stages, A then B, each with its own gate.**
 
 - **A, "the first week".** Played in real time for 7 days. In: the home group only (Cradle and Veil, D107); the modules a first week needs; the build queue; the Lab and the first items of research; a survey ship, and a settler founding on Veil; the rail; and a scripted raider scout on day 3, with at least a day of warning (D50). Out: governors and far colonies.
-- **B, "through the charter".** A, plus the charter, one far colony with a governor (D110 to D114), freighters and convoys between groups, and the system map with its faded far places. Played for 2 to 3 weeks; it tests the week-2 risk. B's gate is open (section 4).
+- **B, "through the charter".** A, plus the charter, one far colony with a governor (D110 to D114), freighters and convoys between groups, and the system map with its faded far places. Played for 2 to 3 weeks; it tests the week-2 risk. B's gate is D141's, its start D142's and its scope D143's (2.12).
 
 **What it costs.** A good first week says nothing about week 3, so A answers only whether people come back.
 
@@ -245,7 +245,7 @@ The times are illustrative, and are to be retuned to D95's curve.
 
 **Set aside:** two or more newcomers; and the owner alone.
 
-The tasks for A are in `MvpPlan.md` 2.1 (D124).
+The tasks for A are in `MvpPlan.md` 2.1 (D124), and those proposed for B in 2.2.
 
 ### 2.9 The tuning's findings
 
@@ -354,6 +354,42 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 **Decided (D138). The first week is the default launch now.** A plain launch of VectorZero.exe starts, or restores, the first week in `%LOCALAPPDATA%\VectorZero\FirstWeek`, on the base view and its rail, as `--base` did. The Ruler's Desk moves behind `--desk`, with its own folder, its screens and the drill. `--base` is still accepted, and changes nothing. `--dev` still reaches the Briefing and the old screens. This brings D117's switch of the default forward; SA.9 still retires the old screens and the drill.
 
 **Why.** The owner wants to play the new game by default now, even though the rail's raid cards and the ship orders are still to come.
+
+### 2.12 Stage B's shape
+
+The owner decided these on 7 December 2026, when stage B was planned. The tasks for B are in `MvpPlan.md` 2.2, and the questions they leave are under "Open for B" in section 4. The brief that carried these decisions gave no reasons of the owner's: each **Why** below gives the reason D115 and section 4 already state, and names them.
+
+**Decided (D141). B's gate: returns hold into week 3.** Each player keeps returning on at least 5 of 7 days, without being asked, through week 2 and through week 3, as G0 asks of week 1 (D116); and each player founds a governed colony (D90). The model's measure of empty visits, about 1 visit in 10 in week 2 (3.1), is checked against SA.10's logs, and it is not a pass criterion. The gate is `MvpPlan.md`'s G1B. This settles the open item on B's gate.
+
+**Why.** D115 put the week-2 risk on B, and says that a good first week says nothing about week 3. A gate on returns through weeks 2 and 3 asks the same question G0 asked of week 1, at the weeks the risk lives in (section 4, item 6).
+
+**Set aside:**
+
+- The share of empty visits as a pass criterion. It is the model's figure, and the model plays no real player (3.1).
+- Returns alone, with no colony founded: a run that never takes the charter has not been through it.
+
+**Decided (D142). B starts from the player's own stage-A save.** B continues the run each player began in A, charter and all: the 2 to 3 weeks are one run. A's save format must therefore carry forward into B. Universe format 12 is extended in place through stage A, as SA.1 to SA.5 have done (ADR-006), and B moves to the next format number, 13, with a stated rule for loading a save of A's.
+
+**What it costs.** For the first time a save is converted rather than refused. ADR-006 and `MvpPlan.md` 3.7 have refused every format but the one that wrote the save; B's build loads 12 and 13, and refuses the rest. A's format is fixed from the build G0 is played on: a change to format 12 after that strands the testers' runs.
+
+**Why.** It follows from D115's two stages: B tests the weeks after the first, and a run that began again at day 1 would spend B's first week replaying A's.
+
+**Set aside:**
+
+- A fresh run for B that starts at day 1 on B's build.
+- A scripted start at the charter, around day 8, which would skip the week the player built.
+
+**Decided (D143). B's scope: 2.8's list, with one far colony.** B builds:
+
+- one charter (D90, D108);
+- one governed colony, in one bound group other than Hollin;
+- freighters, and convoys between the two groups (D21, D45);
+- the governor's plan (D110, D112), the temperament (D111), replacement by travel (D113) and the governor's requests (D114);
+- the system map, with its far places faded and drawn as last reported (D93, D101).
+
+Several colonies are set aside for B. Which group the colony is founded in is open (section 4, B1).
+
+**Set aside:** more than one governed colony in B.
 
 ## 3. The outpost's modules
 
@@ -562,9 +598,120 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 
 ## 4. Open
 
-1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123), and with it how hard a raid hurts: the week-2 raid's weight, which costs a rushed player one Defences level in A (D136, D137).
+1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123), and with it how hard a raid hurts: the week-2 raid's weight, which costs a rushed player one Defences level in A (D136, D137). How B retunes them is B10 below.
 2. **Art direction under procedural drawing.**
 3. **The new tutorial,** redesigned for the new interaction (D87).
-4. **B's gate.** What counts as a pass for stage B, which is played for 2 to 3 weeks and tests the week-2 risk (D115).
+4. **B's gate. Settled by D141:** returns on at least 5 of 7 days through weeks 2 and 3, and a governed colony founded by each player. What sends B back for change is B15 below.
 5. **Whether standing orders lead** stays open for trade (D80).
-6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96), and what fills a quiet visit is now partly answered: governors' requests (D114), research picks, base builds, and the stream of opportunities (D120), which brings the model's empty normal visits in week 2 down to about 1 in 10 (3.1). Whether that is enough is open until it is played.
+6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96), and what fills a quiet visit is now partly answered: governors' requests (D114), research picks, base builds, and the stream of opportunities (D120), which brings the model's empty normal visits in week 2 down to about 1 in 10 (3.1). Whether that is enough is open until it is played; G1B plays it, through week 3 (D141).
+
+### Open for B
+
+The questions stage B's plan (`MvpPlan.md` 2.2) cannot settle from the decisions. Each gives the option recommended to the owner and its alternatives. None is decided. Figures are 3.1's, or worked from them by 3.1's rule of `2√(d/a)` and marked so, or marked as guesses.
+
+**B1. Which group the far colony is founded in.**
+
+- **Recommended: Marrow,** 0.6 AU and 5 light-minutes from Hollin. A settler at its 0.3 g reaches it in 4 d 1 h (3.1's flights, measured). With the charter on day 8 rushed and between day 10 and day 11 in normal play (3.1), a settler built ahead and sent at once founds there, after its two days, around day 14 rushed and day 17 normally: worked from 3.1's figures, not run in the model. Tessaly Reach's name (D107) can move to it, or Marrow keep its own.
+- **Tessaly as laid out,** 34.8 AU and 4 h 49 of light. A settler takes 30 d 19 h at 0.3 g, and even a 1 g ship 16 d 20 h (measured), so no colony is founded there inside B, and D141 cannot be passed.
+- **Tessaly moved in.** Any group a 0.3 g settler reaches inside a week lies within about 1.8 AU, 15 light-minutes; inside a week at 1 g, within about 6 AU, 50 light-minutes (worked by 3.1's rule). Light-hours of delay and a colony founded inside B cannot both be had.
+
+**B2. How a governed colony reports.** At Marrow's 5 light-minutes a colony that reports every change, as Cradle's outpost does (ADR-034), is drawn almost live, and D93's fading barely shows.
+
+- **Recommended: as a far region,** whatever the distance: the daily summary (D9, D60), with anything that has a clock breaking through at once (D51). "Governed" is the charter's line (D90), so a governed colony reports as D9's far region does, and its screen ages through the day.
+- By every change, as at home, with its 5-minute stamp.
+- By light-time, at ADR-011's hour, under which Marrow counts as near.
+
+**B3. What a new colony starts with.**
+
+- **Recommended:** what a founding in A gives (ADR-032): Command 1, with Marrow sized as Veil is, two sites fewer and Command 4 at most (a guess); its own region and empty stores, but for a cargo the settler carries from home, sized in SB.1's model.
+- Cradle's start (D94): Command, Mine and Ice works at level 1.
+- Empty stores, the first goods arriving by convoy only.
+
+**B4. What the governor builds with the grow/arm dial.**
+
+- **Recommended:** the project first, whenever the stores above the supply rule's keep can pay for its next level; then, on grow, the cheapest useful level of Mine, Ice works, Depot, Habitat or Command, as the model's greedy player chooses; on arm, Defences, then guard ships once its Shipyard can build them.
+- A fixed build list for each setting of the dial.
+- A mix weighted by the temperament (D111).
+
+**B5. The supply rule's form, and D45's policy for what lies above a store's limit** (deferred to B by D127).
+
+- **Recommended:** one rule per region, "keep so many days of each good, send the rest to" a named region, the days chosen from a short list; a freighter leaves when the surplus fills one. At the colony it is the governor's rule (D110). At home what lies above the limit is still lost, with A's warning (D127), until the player sets the same rule there.
+- At home, ship the surplus to the colony by default.
+- Spend the surplus on the next build in the queue.
+
+**B6. Convoy escort.**
+
+- **Recommended:** the Convoy escort research (D108) unlocks ADR-012's Escort aim for a guard ship; a convoy is met only at the ends of its flight (ADR-011); B scripts no raid on a convoy.
+- A scripted raid on a convoy at the colony's dock in week 3, so that escort is tested.
+- Convoy escort left out of B.
+
+**B7. B's raids, and their weight (D137).**
+
+- **Recommended:** A's week-2 raid stays (day 9), and one scripted raid falls on the colony in week 3. It is sized in SB.1 so that a colony with neither Defences nor a request for reinforcements answered is besieged and sacked, Arden's half of what lies above the reserve (3.1), and a colony that digs in or is reinforced holds. That is the harm D137 deferred, inside D12's week.
+- Raids on the home group only.
+- A raiders' base that can be found and struck, as Arden's is.
+
+**B8. How much faster a far colony's timers run.**
+
+- **Recommended: not at all.** One curve (D95) for every base: a governed colony is slow because it is far, not because its timers differ.
+- A step faster at the colony, so that it grows inside B.
+- A colony that starts at higher levels (B3).
+
+**B9. The home group's hand-run settlements after the charter.**
+
+- **Recommended: unchanged.** Cradle and Veil stay hand-run (D82, D90). Only the screen the game opens on changes (D91).
+- Veil may be handed to a governor too.
+- The home group becomes a governed region, governed from the seat.
+
+**B10. D123's retune of scale.** The model measured 26 to 28 materials a day by day 14, against Arden Home's 10 (3.1).
+
+- **Recommended: lower the Mine curve's upper levels,** and keep a point of strength at Arden's 20 materials, since 3.1's units are Arden's so that a raid, a sack and a guard mean the same in both. It is set on SB.1's run, after G0, as it changes A's figures.
+- Raise the price of strength.
+- Both, by smaller steps.
+
+**B11. B's length.**
+
+- **Recommended: to day 21,** weeks 2 and 3, the span D141 judges. The colony is governed for a week or so (B1).
+- To day 28, so that the colony is governed for a fortnight; week 4 is measured and not judged.
+
+**B12. The pause between A's build and B's.** A run's clock is the wall clock (ADR-015), so a G0 save opened weeks later in B's build catches up those weeks.
+
+- **Recommended:** loading an A save moves the run's clock anchor so that the run resumes at the moment it was saved; the pause is logged, and its days do not count against returns.
+- B's build is ready before G0 ends, and the run never pauses.
+- Catch up the pause, as any absence is.
+
+**B13. When the temperament is chosen (D111).**
+
+- **Recommended:** when the settler is sent, since the governor sails with it, and again for each replacement (D113).
+- Once, when the charter's research is done.
+
+**B14. How a new governor travels (D113).**
+
+- **Recommended:** as an errand any ship of the home Shipyard can carry; the survey ship is the cheapest, and reaches Marrow in 2 d 5 h at 1 g (measured).
+- A ship kind of its own.
+- Only in a settler.
+
+**B15. What sends B back for change.** D141 sets a pass and no change of course.
+
+- **Recommended:** if more than about 1 visit in 5 is empty in week 2 or in week 3, the ceiling 3.1 checks D120 against, the stream and the governor's requests are revisited before more is built.
+- None, as D141 sets none.
+
+**B16. Who plays G1B.**
+
+- **Recommended:** G0's players, on their own saves (D142); a player who missed G0 starts at day 1 on B's build.
+- Fresh runs for everyone.
+
+**B17. Permission to found (D114) needs a second body in the colony's group.** Marrow and Tessaly each hold one body (ADR-033).
+
+- **Recommended:** add a second small body to the colony's group, so that all four requests can arise.
+- Leave the fourth request out of B.
+
+**B18. Upkeep (D45).** 3.1 kept it out of A, to wait for B's fleets.
+
+- **Recommended:** still out, unless SB.1's run shows it changes something a player sees.
+- In from B, at a rate SB.1 measures.
+
+**B19. Opportunities in weeks 2 and 3 (D120).**
+
+- **Recommended:** the stream goes on at A's rate, at Cradle; the colony gets none in B.
+- Some arise at the colony, and reach the seat at light speed.
