@@ -123,9 +123,10 @@ private:
   /// ADR-033). With no Lab, or nothing under way, the hours are lost.
   void TakeHoursOffResearch(Universe& _universe, std::int64_t _hours) const;
 
-  /// A trader's offer, taken: a trader's ship leaves _offer's origin for the home base of the
-  /// region's empire, and the goods change hands when it docks (D125, ADR-032, ADR-033). False, with
-  /// no ship sent, when the empire has no home base or the flight cannot be planned.
+  /// A trader's offer, taken: a trader's ship leaves another body of the home bound group for the
+  /// home base of the region's empire, and the goods change hands when it docks (D125, D139,
+  /// ADR-032, ADR-033). False, with no ship sent, when the empire has no home base, its group has no
+  /// other body, or the flight cannot be planned.
   bool CallTrader(Universe& _universe, const CommonLogic::OpportunityOffer& _offer) const;
 
   bool m_running = false;

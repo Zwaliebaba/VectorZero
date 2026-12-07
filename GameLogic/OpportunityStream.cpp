@@ -235,10 +235,26 @@ void OpportunityStream::TakeHoursOffResearch(Universe& _universe, std::int64_t _
 
 bool OpportunityStream::CallTrader(Universe& _universe, const OpportunityOffer& _offer) const
 {
-  // The trader is where the offer arose, and calls at the home base, Cradle (D125). It brings the
-  // offer's gain and takes its cost, in tenths.
+  // The trader calls at the home base, Cradle (D125), from the home bound group, so that it docks
+  // within hours (D139): from the group's first body that is not the base's own, Veil in Valen. It
+  // brings the offer's gain and takes its cost, in tenths.
   const std::optional<std::uint32_t> home = _universe.HomeOutpostOf(_universe.m_world.PlaceAt(m_region).empire);
   if (!home.has_value())
+  {
+    return false;
+  }
+  const CommonLogic::StarSystem& system = _universe.System();
+  const CommonLogic::BodyId base = _universe.m_world.SettlementAt(_universe.m_outposts[*home].SettlementOf()).body;
+  std::optional<CommonLogic::BodyId> from;
+  for (std::size_t index = 0; index < system.BodyCount() && !from.has_value(); ++index)
+  {
+    const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
+    if (body != base && system.SameGroup(body, base))
+    {
+      from = body;
+    }
+  }
+  if (!from.has_value())
   {
     return false;
   }
@@ -246,7 +262,7 @@ bool OpportunityStream::CallTrader(Universe& _universe, const OpportunityOffer& 
   TraderGoods goods;
   goods.brings = {tuning.gainMaterials * CommonLogic::TENTHS_PER_UNIT, tuning.gainPropellant * CommonLogic::TENTHS_PER_UNIT};
   goods.takes = {tuning.costMaterials * CommonLogic::TENTHS_PER_UNIT, tuning.costPropellant * CommonLogic::TENTHS_PER_UNIT};
-  return _universe.DispatchTrader(*home, _offer.origin, goods).has_value();
+  return _universe.DispatchTrader(*home, *from, goods).has_value();
 }
 
 void OpportunityStream::Serialize(NeuronCore::SaveArchive& _archive)

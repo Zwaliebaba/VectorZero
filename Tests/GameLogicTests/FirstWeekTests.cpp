@@ -707,9 +707,9 @@ public:
     Assert::AreEqual(0, week.universe.Outposts()[week.start.outpost].Level(ModuleKind::Defenses));
   }
 
-  // D125 and ADR-033: a trader's offer of propellant, taken, calls a trader's ship from where the
-  // offer arose, Marrow, to Cradle. Nothing is paid when the taking lands. When the ship docks, hours
-  // later, it takes the offer's six materials, from above the reserve, and brings its four
+  // D125, D139 and ADR-033: a trader's offer of propellant, taken, calls a trader's ship from the
+  // home bound group, Veil, to Cradle. Nothing is paid when the taking lands. When the ship docks,
+  // hours later, it takes the offer's six materials, from above the reserve, and brings its four
   // propellant; then it flies home and is gone. A twin run that declined the offer shows the
   // difference.
   TEST_METHOD(ATakenTradersOfferCallsTheTradersShip)
@@ -730,12 +730,15 @@ public:
     const GameLogic::Ship& trader = universe.Ships().front();
     Assert::IsTrue(trader.kind == CommonLogic::ShipKind::Trader);
     Assert::IsTrue(trader.state == GameLogic::ShipState::Flying);
-    Assert::IsTrue(trader.origin == universe.Opportunities()[offer].origin);
+    const CommonLogic::BodyId veil = universe.System().FindBody("Veil").value_or(CommonLogic::BodyId{});
+    Assert::IsTrue(trader.origin == veil);
+    Assert::IsTrue(trader.flight.has_value() && trader.flight->from == veil);
     Assert::IsTrue(trader.flight.has_value() && trader.flight->to == cradle);
     const GameLogic::TraderGoods goods{{0, 4 * CommonLogic::TENTHS_PER_UNIT}, {6 * CommonLogic::TENTHS_PER_UNIT, 0}};
     Assert::IsTrue(trader.goods == goods);
     const SimTime docks = trader.flight.has_value() ? trader.flight->arrival : SimTime{};
-    Assert::IsTrue(docks - universe.Now() >= SimDuration::Hours(1));
+    // Within hours (D139): 3.1's Cradle-Veil flight at 1 g, 3 h 33, give or take a minute.
+    Assert::AreEqual(3.0 * 60.0 + 33.0, (docks - universe.Now()).InSeconds() / 60.0, 1.0);
     Logger::WriteMessage(std::format("The trader's ship, called at {} ms, docks at Cradle {} ms later.",
                                      (universe.Now() - SimTime::Start()).InMilliseconds(), (docks - universe.Now()).InMilliseconds())
                            .c_str());
