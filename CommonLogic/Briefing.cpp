@@ -173,8 +173,11 @@ void FoldRaids(const PlaceView& _view, std::vector<BriefingCard>& _cards, std::v
   _cards.insert(_cards.end(), std::make_move_iterator(raids.begin()), std::make_move_iterator(raids.end()));
 }
 
-/// Folds the "Handled for you" cards of each raid that is over into one card (Interface.md 5.7).
-void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _handled)
+/// Folds the "Handled for you" cards of each raid that is over into one card (Interface.md 5.7). A
+/// raid is one story (D163): once every inbound situation of its contact has ended, a siege it laid at
+/// one of its places carries it on. The siege's card stands for the raid, and names its contact; the
+/// raid's ended arrivals are held back, and it is over only when the siege ends.
+void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions, std::vector<BriefingCard>& _handled)
 {
   const std::span<const SituationReading> readings = _view.Situations();
   const auto situationOf = [&](const BriefingCard& _card) -> const SituationReading*
@@ -222,6 +225,59 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _handled)
     if (!over || !first.has_value() || !last.has_value())
     {
       continue;
+    }
+
+    // A siege laid at one of its places when it arrived: the raid goes on until it ends (D163).
+    std::vector<std::size_t> sieges;
+    std::optional<SimTime> siegeEnded;
+    for (std::size_t index = 0; index < readings.size(); ++index)
+    {
+      const SituationReading& reading = readings[index];
+      const Situation& situation = reading.report.situation;
+      if (reading.report.region == region && situation.about.kind == SituationKind::SettlementUnderAssault &&
+          std::ranges::find(places, situation.about.subject) != places.end() && situation.opened >= *first && situation.opened <= *last)
+      {
+        if (situation.ended.has_value())
+        {
+          siegeEnded = siegeEnded.has_value() ? std::max(*siegeEnded, *situation.ended) : *situation.ended;
+        }
+        else
+        {
+          sieges.push_back(index);
+        }
+      }
+    }
+    if (!sieges.empty())
+    {
+      const auto ofSiege = [&](const BriefingCard& _card)
+      {
+        return _card.kind == CardKind::Situation && _card.situations.size() == 1 &&
+               std::ranges::find(sieges, _card.situations.front()) != sieges.end();
+      };
+      // The siege's card carries the raid on, wherever it stands; what came before it waits for the end.
+      for (std::vector<BriefingCard>* list : {&_decisions, &_handled})
+      {
+        for (BriefingCard& card : *list)
+        {
+          if (ofSiege(card))
+          {
+            card.contact = contact;
+          }
+        }
+      }
+      std::erase_if(_handled,
+                    [&](const BriefingCard& _card)
+                    {
+                      const SituationReading* reading = situationOf(_card);
+                      return reading != nullptr && reading->report.region == region &&
+                             reading->report.situation.about.kind == SituationKind::UnknownContactInbound &&
+                             reading->report.situation.contact == contact;
+                    });
+      continue;
+    }
+    if (siegeEnded.has_value())
+    {
+      last = std::max(*last, *siegeEnded);
     }
 
     const auto member = [&](const BriefingCard& _card)
@@ -383,7 +439,7 @@ Briefing ReadBriefing(const PlaceView& _view, const StarSystem& _system, const D
   }
 
   FoldRaids(_view, decisions, handled);
-  FoldRaidsOver(_view, handled);
+  FoldRaidsOver(_view, decisions, handled);
 
   std::vector<BriefingCard> needsYou;
   std::vector<BriefingCard> yoursToChange;

@@ -71,7 +71,7 @@ struct BriefingCard
   /// at the same moment: the help standing orders would send (Interface.md 5.4).
   std::vector<std::size_t> help;
 
-  /// Raid and RaidOver: the contact.
+  /// Raid and RaidOver: the contact. A siege's card: the contact of the raid it carries on (D163).
   std::optional<ForceId> contact;
 
   /// RaidOver: when its last situation ended, there.

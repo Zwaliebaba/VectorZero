@@ -7,6 +7,7 @@
 #include "DelayBar.h"
 #include "Desk.h"
 #include "Fight.h"
+#include "FirstWeek.h"
 #include "HostedRun.h"
 #include "Ids.h"
 #include "Ledger.h"
@@ -53,7 +54,7 @@ class BriefingBench
 public:
   explicit BriefingBench(const HostedRun& _run)
     : m_run(_run),
-      m_arden(CommonLogic::MakeArden())
+      m_arden(CommonLogic::MakeSystem(_run.Brief().system))
   {
     for (const CommonLogic::BriefRegion& region : _run.Brief().regions)
     {
@@ -330,6 +331,91 @@ public:
       }
     }
     Assert::IsTrue(bench.PlacesOf(watched) == std::set<std::string>{"Brask", "Tuve"});
+  }
+
+  // D163: a raid is one story. When the day-5 scout reaches an undefended Cradle and lays siege, the
+  // inbound card gives way to the siege's, which names the raid's contact; "Raid on Cradle: over"
+  // comes only when the siege ends, and holds the siege.
+  TEST_METHOD(ARaidIsOverOnlyWhenItsSiegeEnds)
+  {
+    HostedRun run;
+    Assert::IsTrue(run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+    const auto openSiege = [&run]() -> std::optional<std::size_t>
+    {
+      const auto readings = run.View().Situations();
+      for (std::size_t index = 0; index < readings.size(); ++index)
+      {
+        const CommonLogic::Situation& situation = readings[index].report.situation;
+        if (situation.about.kind == CommonLogic::SituationKind::SettlementUnderAssault && !situation.ended.has_value())
+        {
+          return index;
+        }
+      }
+      return std::nullopt;
+    };
+    const auto raidOver = [](const CommonLogic::Briefing& _briefing)
+    { return std::ranges::find(_briefing.cards, CardKind::RaidOver, &BriefingCard::kind); };
+
+    // The scout reaches Cradle on day 5 at about 10:40; the siege is heard at once there.
+    SimTime now = GameLogic::FirstWeekTime(5, 9);
+    std::optional<std::size_t> siege;
+    while (!siege.has_value() && now < GameLogic::FirstWeekTime(6, 0))
+    {
+      now = now + SimDuration::Minutes(5);
+      run.CatchUp(now);
+      siege = openSiege();
+    }
+    Assert::IsTrue(siege.has_value(), L"the scout lays siege to an undefended Cradle");
+    {
+      BriefingBench bench(run);
+      const CommonLogic::Briefing briefing = bench.Read();
+      Assert::IsTrue(GroupsInOrder(briefing));
+      Assert::IsTrue(raidOver(briefing) == briefing.cards.end(), L"the raid is not over while its siege stands");
+      const auto story = std::ranges::find_if(briefing.cards, [&](const BriefingCard& _card)
+                                              { return std::ranges::find(_card.situations, Held(siege)) != _card.situations.end(); });
+      Assert::IsTrue(story != briefing.cards.end() && story->kind == CardKind::Situation && story->contact.has_value());
+      // The scout's arrival is not news of its own: the inbound card has become the siege's.
+      for (const BriefingCard& card : briefing.cards)
+      {
+        if (card.kind == CardKind::Situation)
+        {
+          Assert::IsFalse(run.View().Situations()[card.situations.front()].report.situation.about.kind ==
+                          CommonLogic::SituationKind::UnknownContactInbound);
+        }
+      }
+    }
+
+    // A home is never taken (D163's sacked ends a siege elsewhere): the raiders stay until beaten off
+    // or paid off. Paid off here, the siege ends, and with it the raid, as one card of news.
+    CommonLogic::OrderRequest payOff;
+    payOff.kind = CommonLogic::OrderKind::Answer;
+    payOff.recipient = run.View().Situations()[Held(siege)].report.region;
+    payOff.premise = run.View().Situations()[Held(siege)].report.situation.about;
+    payOff.response = CommonLogic::Response::BuyThemOff;
+    Assert::IsTrue(run.Submit(payOff).has_value());
+    const SimTime giveUp = now + SimDuration::Days(1);
+    while (!run.View().Situations()[Held(siege)].report.situation.ended.has_value() && now < giveUp)
+    {
+      now = now + SimDuration::Minutes(10);
+      run.CatchUp(now);
+      {
+        BriefingBench during(run);
+        const CommonLogic::Briefing briefing = during.Read();
+        if (!run.View().Situations()[Held(siege)].report.situation.ended.has_value())
+        {
+          Assert::IsTrue(raidOver(briefing) == briefing.cards.end(), L"never over while the siege stands");
+        }
+      }
+    }
+    const std::optional<SimTime> ended = run.View().Situations()[Held(siege)].report.situation.ended;
+    Assert::IsTrue(ended.has_value(), L"paid off, the siege ends");
+    BriefingBench bench(run);
+    const CommonLogic::Briefing briefing = bench.Read();
+    const auto over = raidOver(briefing);
+    Assert::IsTrue(over != briefing.cards.end() && over->group == BriefingGroup::HandledForYou);
+    Assert::IsTrue(std::ranges::find(over->situations, Held(siege)) != over->situations.end());
+    Assert::IsTrue(Held(over->ended) >= Held(ended));
+    Assert::IsFalse(std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::Raid; }));
   }
 
   // While its places are still threatened, a raid is not over.
