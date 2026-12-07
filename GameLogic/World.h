@@ -467,6 +467,10 @@ public:
   /// A yard: it can build a point of strength (section 12).
   void SetYard(SettlementId _settlement, bool _yard);
 
+  /// What _settlement adds to and takes from its region's stores each day, from now: what its base
+  /// makes and uses (SA.1). The Universe sets the rates.
+  void SetShares(SettlementId _settlement, std::vector<Share> _shares);
+
   /// One point of strength built at _body: it joins the first force of _empire docked there, or is
   /// a force of its own with a commander. The force it is in.
   CommonLogic::ForceId BuildStrength(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, CommonLogic::SimTime _now);

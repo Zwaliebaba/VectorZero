@@ -1,0 +1,587 @@
+#include "pch.h"
+
+#include "Module.h"
+#include "Outpost.h"
+#include "Pool.h"
+#include "ResponseBudget.h"
+#include "SaveArchive.h"
+#include "SimTime.h"
+#include "StartingOutpost.h"
+#include "Universe.h"
+
+#include <cstddef>
+#include <cstdint>
+#include <expected>
+#include <optional>
+#include <stdexcept>
+#include <utility>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+using CommonLogic::BuildRefusal;
+using CommonLogic::ModuleKind;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+
+namespace GameLogicTests
+{
+
+namespace
+{
+
+constexpr std::uint64_t SEED = 20261207;
+constexpr std::uint64_t STREAM = 1;
+constexpr CommonLogic::EmpireId EMPIRE{0};
+
+// Where a universe's save keeps its format (ADR-006).
+constexpr std::size_t FORMAT_OFFSET = 4;
+
+[[nodiscard]] CommonLogic::BodyId Halla(const GameLogic::Universe& _universe)
+{
+  const std::optional<CommonLogic::BodyId> body = _universe.System().FindBody("Halla");
+  if (!body.has_value())
+  {
+    throw std::logic_error("Arden has no Halla.");
+  }
+  return *body;
+}
+
+/// A universe with D94's outpost, on an Arden body: SA.4 places it on Cradle.
+struct Game
+{
+  GameLogic::Universe universe{SEED, STREAM};
+  GameLogic::StartingOutpost start;
+
+  [[nodiscard]] const GameLogic::Outpost& Outpost() const
+  {
+    return universe.Outposts()[start.outpost];
+  }
+  [[nodiscard]] std::int64_t Materials() const
+  {
+    return universe.PoolAmountTenths(start.materials);
+  }
+  [[nodiscard]] std::int64_t Propellant() const
+  {
+    return universe.PoolAmountTenths(start.propellant);
+  }
+  std::expected<std::int32_t, BuildRefusal> Order(ModuleKind _kind, bool _urgent = false)
+  {
+    return universe.OrderBuild(start.outpost, _kind, _urgent);
+  }
+  void At(SimDuration _since)
+  {
+    static_cast<void>(universe.AdvanceTo(SimTime::Start() + _since));
+  }
+};
+
+[[nodiscard]] Game MakeStart()
+{
+  Game outpost;
+  const std::optional<GameLogic::StartingOutpost> start = GameLogic::AddStartingOutpost(outpost.universe, EMPIRE, Halla(outpost.universe));
+  if (!start.has_value())
+  {
+    throw std::logic_error("The starting outpost was refused.");
+  }
+  outpost.start = *start;
+  return outpost;
+}
+
+/// An outpost at the levels given, its region's stores holding _materials and _propellant units.
+[[nodiscard]] Game MakeOutpost(const GameLogic::ModuleLevels& _levels, std::int64_t _materials = 150, std::int64_t _propellant = 60,
+                               std::int32_t _fewerSites = 0, std::int32_t _commandHighestLevel = 5)
+{
+  Game outpost;
+  GameLogic::Universe& universe = outpost.universe;
+  const CommonLogic::BodyId body = Halla(universe);
+  outpost.start.region = universe.AddRegion(EMPIRE, body);
+  outpost.start.materials = universe.AddPool(_materials * CommonLogic::TENTHS_PER_UNIT, 0, CommonLogic::Resource::Materials);
+  outpost.start.propellant = universe.AddPool(_propellant * CommonLogic::TENTHS_PER_UNIT, 0, CommonLogic::Resource::Propellant);
+  const bool assigned = universe.AssignPool(outpost.start.region, outpost.start.materials) &&
+                        universe.AssignPool(outpost.start.region, outpost.start.propellant);
+  const std::optional<GameLogic::SettlementId> settlement =
+    universe.AddSettlement(EMPIRE, body, outpost.start.region, CommonLogic::SettlementKind::Home, {});
+  if (!assigned || !settlement.has_value())
+  {
+    throw std::logic_error("The outpost's settlement was refused.");
+  }
+  outpost.start.settlement = *settlement;
+  const std::optional<std::uint32_t> added = universe.AddOutpost({*settlement, _fewerSites, _commandHighestLevel, _levels});
+  if (!added.has_value())
+  {
+    throw std::logic_error("The outpost was refused.");
+  }
+  outpost.start.outpost = *added;
+  return outpost;
+}
+
+/// Levels for MakeOutpost, in the order of ModuleKind: Command, Mine, Ice works, Depot, Habitat, Lab,
+/// Shipyard, Array, Defences, Dock.
+[[nodiscard]] constexpr GameLogic::ModuleLevels Levels(std::int32_t _command, std::int32_t _mine, std::int32_t _iceWorks,
+                                                       std::int32_t _depot = 0, std::int32_t _habitat = 0, std::int32_t _lab = 0,
+                                                       std::int32_t _shipyard = 0)
+{
+  return {_command, _mine, _iceWorks, _depot, _habitat, _lab, _shipyard, 0, 0, 0};
+}
+
+[[nodiscard]] bool Refused(const std::expected<std::int32_t, BuildRefusal>& _result, BuildRefusal _why)
+{
+  return !_result.has_value() && _result.error() == _why;
+}
+
+[[nodiscard]] GameLogic::Universe SaveAndLoad(const GameLogic::Universe& _universe)
+{
+  const NeuronCore::SaveArchive written = _universe.Save();
+  auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
+  std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
+  if (!loaded.has_value())
+  {
+    throw std::logic_error("A save this build wrote was refused.");
+  }
+  return std::move(*loaded);
+}
+
+[[nodiscard]] bool Loads(std::vector<std::byte> _bytes)
+{
+  auto reader = NeuronCore::SaveArchive::ForReading(std::move(_bytes));
+  return GameLogic::Universe::Load(reader).has_value();
+}
+
+/// The orders of a first few days, each given at its time: what the catch-up test plays.
+struct TimedOrder
+{
+  SimDuration at;
+  ModuleKind kind;
+};
+
+const std::vector<TimedOrder>& FirstDaysOrders()
+{
+  static const std::vector<TimedOrder> orders = {
+    {SimDuration::Minutes(0), ModuleKind::Mine},  {SimDuration::Minutes(0), ModuleKind::IceWorks},
+    {SimDuration::Hours(1), ModuleKind::Command}, {SimDuration::Hours(1), ModuleKind::Habitat},
+    {SimDuration::Days(1), ModuleKind::Mine},     {SimDuration::Days(1), ModuleKind::IceWorks},
+    {SimDuration::Days(1), ModuleKind::Lab},      {SimDuration::Days(2), ModuleKind::Depot},
+    {SimDuration::Days(2), ModuleKind::Shipyard},
+  };
+  return orders;
+}
+
+/// Plays the first days' orders to _until, saving and loading the universe at each of _reloads on
+/// the way: a game closed then, and opened again only at the next order or at _until.
+[[nodiscard]] Game PlayFirstDays(SimDuration _until, const std::vector<SimDuration>& _reloads)
+{
+  Game outpost = MakeStart();
+  std::size_t reload = 0;
+  const auto runTo = [&](SimDuration _to)
+  {
+    for (; reload < _reloads.size() && _reloads[reload] <= _to; ++reload)
+    {
+      outpost.At(_reloads[reload]);
+      outpost.universe = SaveAndLoad(outpost.universe);
+    }
+    outpost.At(_to);
+  };
+  for (const TimedOrder& order : FirstDaysOrders())
+  {
+    runTo(order.at);
+    if (!outpost.Order(order.kind).has_value())
+    {
+      throw std::logic_error("An order of the first days was refused.");
+    }
+  }
+  runTo(_until);
+  return outpost;
+}
+
+} // namespace
+
+TEST_CLASS(OutpostTests)
+{
+public:
+  // D94: Command 1, Mine 1 and Ice works 1 on three of six sites, and Command's store full.
+  TEST_METHOD(TheStartIsCommandMineAndIceWorksOnSixSites)
+  {
+    const Game outpost = MakeStart();
+    const GameLogic::Outpost& built = outpost.Outpost();
+    Assert::AreEqual(1, built.Level(ModuleKind::Command));
+    Assert::AreEqual(1, built.Level(ModuleKind::Mine));
+    Assert::AreEqual(1, built.Level(ModuleKind::IceWorks));
+    Assert::AreEqual(0, built.Level(ModuleKind::Lab));
+    Assert::AreEqual(6, built.Sites());
+    Assert::AreEqual(3, built.SitesUsed());
+    Assert::AreEqual(2, built.StaffNeeded());
+    Assert::AreEqual(6, built.StaffHoused());
+    Assert::AreEqual(2, built.QueueSlots());
+    Assert::AreEqual(1, built.Crews());
+    Assert::IsTrue(built.Queue().empty());
+
+    const GameLogic::Universe& universe = outpost.universe;
+    Assert::AreEqual(std::int64_t{1'500}, outpost.Materials());
+    Assert::AreEqual(std::int64_t{600}, outpost.Propellant());
+    Assert::AreEqual(std::int64_t{1'500}, universe.PoolLimitTenths(outpost.start.materials));
+    Assert::AreEqual(std::int64_t{300}, universe.PoolReserveTenths(outpost.start.materials));
+    Assert::AreEqual(std::int64_t{600}, universe.PoolLimitTenths(outpost.start.propellant));
+    Assert::AreEqual(std::int64_t{150}, universe.PoolReserveTenths(outpost.start.propellant));
+    // Mine 1 makes 6 a day; Ice works 1 makes 2, and the settlement's industry uses 1.
+    Assert::AreEqual(std::int64_t{60}, universe.PoolRatePerDayTenths(outpost.start.materials));
+    Assert::AreEqual(std::int64_t{10}, universe.PoolRatePerDayTenths(outpost.start.propellant));
+    Assert::IsTrue(universe.Truth().SettlementAt(outpost.start.settlement).kind == CommonLogic::SettlementKind::Home);
+
+    // A second outpost on the same body is refused.
+    Game again = MakeStart();
+    Assert::IsFalse(GameLogic::AddStartingOutpost(again.universe, EMPIRE, Halla(again.universe)).has_value());
+  }
+
+  // MvpPlan SA.1: a module builds in its time, and its cost is taken when it is ordered.
+  TEST_METHOD(AModuleBuildsInItsTime)
+  {
+    Game outpost = MakeStart();
+    const auto ordered = outpost.Order(ModuleKind::Mine);
+    Assert::IsTrue(ordered.has_value());
+    Assert::AreEqual(2, ordered.value_or(0));
+    Assert::AreEqual(std::int64_t{1'480}, outpost.Materials());
+    Assert::AreEqual(std::int64_t{600}, outpost.Propellant());
+    Assert::AreEqual(2, outpost.Outpost().QueuedLevel(ModuleKind::Mine));
+    Assert::IsTrue(outpost.Outpost().Queue()[0].done == SimTime::Start() + SimDuration::Minutes(21));
+
+    outpost.At(SimDuration::Minutes(21) - SimDuration::Milliseconds(1));
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Mine));
+    outpost.At(SimDuration::Minutes(21));
+    Assert::AreEqual(2, outpost.Outpost().Level(ModuleKind::Mine));
+    Assert::IsTrue(outpost.Outpost().Queue().empty());
+
+    // Command 2 takes 15 h 50 and costs a unit of propellant as well.
+    Assert::IsTrue(outpost.Order(ModuleKind::Command).has_value());
+    Assert::AreEqual(std::int64_t{590}, outpost.Propellant());
+    outpost.At(SimDuration::Minutes(21) + SimDuration::Hours(15) + SimDuration::Minutes(50) - SimDuration::Milliseconds(1));
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Command));
+    outpost.At(SimDuration::Minutes(21) + SimDuration::Hours(15) + SimDuration::Minutes(50));
+    Assert::AreEqual(2, outpost.Outpost().Level(ModuleKind::Command));
+    Assert::AreEqual(7, outpost.Outpost().Sites());
+  }
+
+  // The queue holds Command's slots, one level of a module at a time, and its crews build one
+  // after the other.
+  TEST_METHOD(TheQueueHoldsItsSlotsAndOneLevelOfAModule)
+  {
+    Game outpost = MakeStart();
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Mine), BuildRefusal::AlreadyQueued));
+    Assert::IsTrue(outpost.Order(ModuleKind::IceWorks).has_value());
+    const std::int64_t materials = outpost.Materials();
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Depot), BuildRefusal::QueueFull));
+    Assert::AreEqual(materials, outpost.Materials());
+    Assert::AreEqual(std::size_t{2}, outpost.Outpost().Queue().size());
+
+    // One crew at Command 1: the Ice works waits for the Mine, then takes its own 21 minutes.
+    Assert::AreEqual(1, outpost.Outpost().BuildsUnderWay());
+    Assert::IsFalse(outpost.Outpost().Queue()[1].done.has_value());
+    outpost.At(SimDuration::Minutes(21));
+    Assert::AreEqual(2, outpost.Outpost().Level(ModuleKind::Mine));
+    Assert::IsTrue(outpost.Outpost().Queue()[0].done == SimTime::Start() + SimDuration::Minutes(42));
+    Assert::IsTrue(outpost.Order(ModuleKind::Depot).has_value());
+    outpost.At(SimDuration::Minutes(42));
+    Assert::AreEqual(2, outpost.Outpost().Level(ModuleKind::IceWorks));
+    outpost.At(SimDuration::Minutes(63));
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Depot));
+  }
+
+  // Command 3 has two crews, which build at once; a third build waits for the first crew free. A
+  // Command level finished takes its crews at once.
+  TEST_METHOD(CrewsBuildAtOnceUpToCommandsCount)
+  {
+    Game three = MakeOutpost(Levels(3, 1, 1));
+    Assert::IsTrue(three.Order(ModuleKind::Mine).has_value());
+    Assert::IsTrue(three.Order(ModuleKind::IceWorks).has_value());
+    Assert::IsTrue(three.Order(ModuleKind::Depot).has_value());
+    Assert::AreEqual(2, three.Outpost().BuildsUnderWay());
+    three.At(SimDuration::Minutes(21));
+    Assert::AreEqual(2, three.Outpost().Level(ModuleKind::Mine));
+    Assert::AreEqual(2, three.Outpost().Level(ModuleKind::IceWorks));
+    Assert::IsTrue(three.Outpost().Queue()[0].done == SimTime::Start() + SimDuration::Minutes(42));
+
+    Game two = MakeOutpost(Levels(2, 1, 1));
+    Assert::IsTrue(two.Order(ModuleKind::Command).has_value());
+    Assert::IsTrue(two.Order(ModuleKind::Mine).has_value());
+    Assert::IsTrue(two.Order(ModuleKind::IceWorks).has_value());
+    const SimDuration commandThree = CommonLogic::BuildDuration(ModuleKind::Command, 3);
+    two.At(commandThree);
+    Assert::AreEqual(3, two.Outpost().Level(ModuleKind::Command));
+    Assert::AreEqual(2, two.Outpost().BuildsUnderWay());
+    for (const GameLogic::QueuedBuild& build : two.Outpost().Queue())
+    {
+      Assert::IsTrue(build.done == SimTime::Start() + commandThree + SimDuration::Minutes(21));
+    }
+  }
+
+  // An urgent build goes ahead of what waits, and never ahead of what is under way.
+  TEST_METHOD(AnUrgentBuildGoesAheadOfWhatWaits)
+  {
+    Game outpost = MakeOutpost(Levels(2, 1, 1));
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+    Assert::IsTrue(outpost.Order(ModuleKind::IceWorks).has_value());
+    Assert::IsTrue(outpost.Order(ModuleKind::Depot, true).has_value());
+    const auto queue = outpost.Outpost().Queue();
+    Assert::IsTrue(queue[0].kind == ModuleKind::Mine && queue[1].kind == ModuleKind::Depot && queue[2].kind == ModuleKind::IceWorks);
+    outpost.At(SimDuration::Minutes(42));
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Depot));
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::IceWorks));
+  }
+
+  // No module stands more than three levels above Command; Command's own highest is its body's.
+  TEST_METHOD(AModuleStandsAtMostThreeLevelsAboveCommand)
+  {
+    Game outpost = MakeOutpost(Levels(1, 3, 4));
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::IceWorks), BuildRefusal::TooFarAboveCommand));
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+    outpost.At(CommonLogic::BuildDuration(ModuleKind::Mine, 4));
+    Assert::AreEqual(4, outpost.Outpost().Level(ModuleKind::Mine));
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Mine), BuildRefusal::TooFarAboveCommand));
+    Assert::IsTrue(outpost.Order(ModuleKind::Command).has_value());
+    outpost.At(CommonLogic::BuildDuration(ModuleKind::Mine, 4) + CommonLogic::BuildDuration(ModuleKind::Command, 2));
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+
+    // A smaller body's Command stops at 4, and every Command stops at 5.
+    Game small = MakeOutpost(Levels(4, 1, 1), 150, 60, 2, 4);
+    Assert::AreEqual(7, small.Outpost().Sites());
+    Assert::IsTrue(Refused(small.Order(ModuleKind::Command), BuildRefusal::HighestLevel));
+    Game top = MakeOutpost(Levels(5, 8, 1));
+    Assert::IsTrue(Refused(top.Order(ModuleKind::Command), BuildRefusal::HighestLevel));
+    Assert::IsTrue(Refused(top.Order(ModuleKind::Mine), BuildRefusal::HighestLevel));
+
+    // An outpost whose levels break the rule is not added.
+    Game refused = MakeStart();
+    GameLogic::Universe& universe = refused.universe;
+    const std::optional<GameLogic::SettlementId> other =
+      universe.AddSettlement(EMPIRE, *universe.System().FindBody("Brask"), refused.start.region, CommonLogic::SettlementKind::Outpost, {});
+    Assert::IsTrue(other.has_value());
+    Assert::IsFalse(universe.AddOutpost({other.value_or(GameLogic::SettlementId{}), 0, 5, Levels(1, 5, 1)}).has_value());
+    Assert::IsFalse(universe.AddOutpost({refused.start.settlement, 0, 5, Levels(1, 1, 1)}).has_value());
+  }
+
+  // Command 1 allows every kind but Defences and the Dock, which need Command 2.
+  TEST_METHOD(DefensesAndTheDockWaitForCommandTwo)
+  {
+    Game outpost = MakeStart();
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Defenses), BuildRefusal::NotAllowedYet));
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Dock), BuildRefusal::NotAllowedYet));
+    Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Lab).has_value());
+    Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Array).has_value());
+
+    Game two = MakeOutpost(Levels(2, 1, 1));
+    Assert::IsTrue(two.Order(ModuleKind::Defenses).has_value());
+    Assert::IsTrue(two.Order(ModuleKind::Dock).has_value());
+  }
+
+  // MvpPlan SA.1: staffing refuses past the cap (D98), until a Habitat houses more.
+  TEST_METHOD(StaffingRefusesPastTheHabitatCap)
+  {
+    // Mine 3 and Ice works 3 need two staff each, Depot 2 and the Lab one: all six of Command 1's.
+    Game outpost = MakeOutpost(Levels(1, 3, 3, 2, 0, 1));
+    Assert::AreEqual(6, outpost.Outpost().StaffNeeded());
+    Assert::AreEqual(6, outpost.Outpost().StaffHoused());
+    // Depot 3 needs a second staff.
+    const std::int64_t materials = outpost.Materials();
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Depot), BuildRefusal::StaffShort));
+    Assert::AreEqual(materials, outpost.Materials());
+    Assert::IsTrue(outpost.Outpost().Queue().empty());
+
+    // Mine 4 needs the same two staff as Mine 3; Habitat needs none.
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+    Assert::IsTrue(outpost.Order(ModuleKind::Habitat).has_value());
+    // A Habitat queued houses no one until it stands.
+    outpost.At(CommonLogic::BuildDuration(ModuleKind::Mine, 4));
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Depot), BuildRefusal::StaffShort));
+    outpost.At(CommonLogic::BuildDuration(ModuleKind::Mine, 4) + CommonLogic::BuildDuration(ModuleKind::Habitat, 1));
+    Assert::AreEqual(10, outpost.Outpost().StaffHoused());
+    Assert::IsTrue(outpost.Order(ModuleKind::Depot).has_value());
+    // A queued level holds its staff as a built one does.
+    Assert::AreEqual(7, outpost.Outpost().StaffNeeded());
+  }
+
+  TEST_METHOD(ANewModuleNeedsAFreeSite)
+  {
+    Game outpost = MakeOutpost(Levels(1, 1, 1, 1, 1, 1));
+    Assert::AreEqual(6, outpost.Outpost().SitesUsed());
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Shipyard), BuildRefusal::NoFreeSite));
+    // A level of a module that stands needs no new site.
+    Assert::IsTrue(outpost.Order(ModuleKind::Lab).has_value());
+
+    // A queued module holds its site: the sixth site, queued for, leaves none.
+    Game start = MakeStart();
+    Assert::IsTrue(start.Order(ModuleKind::Lab).has_value());
+    Assert::IsTrue(start.Order(ModuleKind::Shipyard).has_value());
+    start.At(SimDuration::Minutes(16));
+    Assert::AreEqual(1, start.Outpost().Level(ModuleKind::Shipyard));
+    Assert::IsTrue(start.Order(ModuleKind::Depot).has_value());
+    Assert::AreEqual(6, start.Outpost().SitesUsed());
+    Assert::IsTrue(Refused(start.Order(ModuleKind::Array), BuildRefusal::NoFreeSite));
+  }
+
+  // A build is paid only from what the stores hold above their reserves (D45), and is refused, with
+  // nothing taken, when they do not hold its cost.
+  TEST_METHOD(ABuildIsRefusedWhenGoodsAreShort)
+  {
+    // 31 materials against Command's reserve of 30: a Mine 2 at 2 is short by one.
+    Game outpost = MakeOutpost(Levels(1, 1, 1), 31, 60);
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Mine), BuildRefusal::GoodsShort));
+    Assert::AreEqual(std::int64_t{310}, outpost.Materials());
+    Assert::IsTrue(outpost.Outpost().Queue().empty());
+    // Mine 1 makes the missing unit in four hours.
+    outpost.At(SimDuration::Hours(4) - SimDuration::Milliseconds(1));
+    Assert::IsTrue(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Mine) == BuildRefusal::GoodsShort);
+    outpost.At(SimDuration::Hours(4));
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+    Assert::AreEqual(std::int64_t{300}, outpost.Materials());
+
+    // Command 2 costs a unit of propellant: refused at the propellant reserve of 15.
+    Game dry = MakeOutpost(Levels(1, 1, 1), 150, 15);
+    Assert::IsTrue(Refused(dry.Order(ModuleKind::Command), BuildRefusal::GoodsShort));
+    Assert::AreEqual(std::int64_t{1'500}, dry.Materials());
+    Assert::AreEqual(std::int64_t{150}, dry.Propellant());
+  }
+
+  // What a Mine and an Ice works make reaches the region's pool from the moment the level stands.
+  TEST_METHOD(OutputReachesThePool)
+  {
+    Game outpost = MakeStart();
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+    Assert::IsTrue(outpost.Order(ModuleKind::IceWorks).has_value());
+    Assert::AreEqual(std::int64_t{1'460}, outpost.Materials());
+
+    // The Mine stands at 21 minutes and makes 8 a day from then: 1 every 3 hours.
+    outpost.At(SimDuration::Minutes(21));
+    Assert::AreEqual(std::int64_t{80}, outpost.universe.PoolRatePerDayTenths(outpost.start.materials));
+    Assert::AreEqual(std::int64_t{1'460}, outpost.Materials());
+
+    // The Ice works stands at 42 minutes: 3 a day, less the 1 the settlement uses.
+    Assert::AreEqual(std::int64_t{10}, outpost.universe.PoolRatePerDayTenths(outpost.start.propellant));
+    outpost.At(SimDuration::Minutes(42));
+    Assert::AreEqual(std::int64_t{20}, outpost.universe.PoolRatePerDayTenths(outpost.start.propellant));
+
+    outpost.At(SimDuration::Minutes(21) + SimDuration::Hours(3));
+    Assert::AreEqual(std::int64_t{1'470}, outpost.Materials());
+
+    // A full store stays at its limit: what is made beyond it is lost.
+    outpost.At(SimDuration::Days(3));
+    Assert::AreEqual(std::int64_t{1'500}, outpost.Materials());
+    Assert::AreEqual(std::int64_t{600}, outpost.Propellant());
+  }
+
+  // A Depot adds its level's limit and reserve to Command's own (D45).
+  TEST_METHOD(ADepotRaisesTheLimitAndTheReserve)
+  {
+    Game outpost = MakeStart();
+    Assert::IsTrue(outpost.Order(ModuleKind::Depot).has_value());
+    outpost.At(SimDuration::Minutes(21));
+    const GameLogic::Universe& universe = outpost.universe;
+    Assert::AreEqual(std::int64_t{2'300}, universe.PoolLimitTenths(outpost.start.materials));
+    Assert::AreEqual(std::int64_t{700}, universe.PoolReserveTenths(outpost.start.materials));
+    Assert::AreEqual(std::int64_t{1'000}, universe.PoolLimitTenths(outpost.start.propellant));
+    Assert::AreEqual(std::int64_t{350}, universe.PoolReserveTenths(outpost.start.propellant));
+
+    // 148 materials at 6 a day fill the new limit of 230 in under fourteen days, and stop there. The
+    // propellant, full at 60 until the Depot stood, gains its 1 a day from then.
+    outpost.At(SimDuration::Days(20));
+    Assert::AreEqual(std::int64_t{2'300}, outpost.Materials());
+    Assert::AreEqual(std::int64_t{799}, outpost.Propellant());
+
+    // The higher reserve is not spent: 30 materials above it, and not 70.
+    Game low = MakeOutpost(Levels(1, 1, 1, 1), 100, 60);
+    Assert::AreEqual(std::int64_t{700}, low.universe.PoolReserveTenths(low.start.materials));
+    Assert::IsTrue(low.universe.CanPayAboveReserve(low.start.materials, 300));
+    Assert::IsFalse(low.universe.CanPayAboveReserve(low.start.materials, 301));
+  }
+
+  // MvpPlan SA.1: the queue continues while the game is closed, and catches up. A run straight to
+  // day 5 and one saved and reloaded on the way, with builds under way and waiting each time, end
+  // in the same state, as S1.7's catch-up test does (ADR-005).
+  TEST_METHOD(TheQueueCatchesUpWhileTheGameIsClosed)
+  {
+    const SimDuration dayFive = SimDuration::Days(5);
+    const Game straight = PlayFirstDays(dayFive, {});
+    const Game closed = PlayFirstDays(
+      dayFive, {SimDuration::Minutes(30), SimDuration::Hours(17), SimDuration::Days(1) + SimDuration::Hours(1), SimDuration::Days(2)});
+    Assert::AreEqual(straight.universe.StateHash(), closed.universe.StateHash());
+
+    // Builds finished while it was closed: Command 2, Habitat 1, Mine 3, Ice works 3, the Lab, the
+    // Depot and the Shipyard, each by its own event.
+    const GameLogic::Outpost& built = closed.Outpost();
+    Assert::AreEqual(2, built.Level(ModuleKind::Command));
+    Assert::AreEqual(1, built.Level(ModuleKind::Habitat));
+    Assert::AreEqual(3, built.Level(ModuleKind::Mine));
+    Assert::AreEqual(3, built.Level(ModuleKind::IceWorks));
+    Assert::AreEqual(1, built.Level(ModuleKind::Lab));
+    Assert::AreEqual(1, built.Level(ModuleKind::Depot));
+    Assert::AreEqual(1, built.Level(ModuleKind::Shipyard));
+    Assert::IsTrue(built.Queue().empty());
+
+    // And the hash is a hash of something: a run with no orders ends elsewhere.
+    Game idle = MakeStart();
+    idle.At(dayFive);
+    Assert::AreNotEqual(straight.universe.StateHash(), idle.universe.StateHash());
+  }
+
+  // Visits catch up in many small steps rather than one: that must not change the state either.
+  TEST_METHOD(SmallStepsGiveTheSameOutpostAsOneLeap)
+  {
+    Game leap = MakeOutpost(Levels(3, 1, 1));
+    Game steps = MakeOutpost(Levels(3, 1, 1));
+    for (Game* outpost : {&leap, &steps})
+    {
+      for (const ModuleKind kind : {ModuleKind::Mine, ModuleKind::IceWorks, ModuleKind::Command, ModuleKind::Depot})
+      {
+        Assert::IsTrue(outpost->Order(kind).has_value());
+      }
+    }
+    leap.At(SimDuration::Days(4));
+    for (SimTime now = SimTime::Start(); now < SimTime::Start() + SimDuration::Days(4); now += SimDuration::Minutes(7))
+    {
+      static_cast<void>(steps.universe.AdvanceTo(now));
+    }
+    steps.At(SimDuration::Days(4));
+    Assert::AreEqual(leap.universe.StateHash(), steps.universe.StateHash());
+    Assert::AreEqual(4, leap.Outpost().Level(ModuleKind::Command));
+  }
+
+  // Universe format 12 (ADR-006, ADR-029): the outpost, its queue and the stores' limits round-trip;
+  // the loader refuses format 11 and a queue that no longer matches its events.
+  TEST_METHOD(TheOutpostSurvivesASave)
+  {
+    Game outpost = MakeStart();
+    Assert::IsTrue(outpost.Order(ModuleKind::Mine).has_value());
+    Assert::IsTrue(outpost.Order(ModuleKind::Depot).has_value());
+    outpost.At(SimDuration::Minutes(30));
+
+    const NeuronCore::SaveArchive written = outpost.universe.Save();
+    const std::vector<std::byte> bytes = written.Bytes();
+    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{12});
+    const GameLogic::Universe loaded = SaveAndLoad(outpost.universe);
+    Assert::IsTrue(loaded.Save().Bytes() == bytes);
+    Assert::IsTrue(loaded.Outposts()[outpost.start.outpost] == outpost.Outpost());
+    Assert::AreEqual(outpost.universe.PoolLimitTenths(outpost.start.materials), loaded.PoolLimitTenths(outpost.start.materials));
+
+    // Loaded, it carries on as the original does.
+    GameLogic::Universe original = outpost.universe;
+    GameLogic::Universe resumed = loaded;
+    static_cast<void>(original.AdvanceTo(SimTime::Start() + SimDuration::Hours(2)));
+    static_cast<void>(resumed.AdvanceTo(SimTime::Start() + SimDuration::Hours(2)));
+    Assert::AreEqual(original.StateHash(), resumed.StateHash());
+    Assert::AreEqual(1, resumed.Outposts()[outpost.start.outpost].Level(ModuleKind::Depot));
+
+    std::vector<std::byte> earlier = bytes;
+    earlier[FORMAT_OFFSET] = std::byte{11};
+    Assert::IsFalse(Loads(earlier));
+
+    // The save ends with the last build of the queue, the Depot under way: its time of being done,
+    // moved a millisecond, no longer matches its pending event.
+    std::vector<std::byte> moved = bytes;
+    moved[moved.size() - 8] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[moved.size() - 8]) + 1);
+    Assert::IsFalse(Loads(moved));
+
+    std::vector<std::byte> truncated = bytes;
+    truncated.pop_back();
+    Assert::IsFalse(Loads(truncated));
+  }
+};
+
+} // namespace GameLogicTests

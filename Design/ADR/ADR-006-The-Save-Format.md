@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9" and "Universe format 11" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11" and "Universe format 12" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -278,6 +278,19 @@ Written with D63 and D75 (the owner's decisions of 5 and 6 December 2026, ADR-01
 A situation's least size on disk grows by the presence byte, wherever one is written: in a governor's list, in a view's situation readings and in a situation report in flight. A governor's least size grows by 8.
 
 `CommonLogicTests` saves a situation with a price and reads it back to the same bytes, and refuses one with a price under nothing. `GameLogicTests` saves a universe in which two regions have paid raiders, reads back what each region spent, and refuses the same save with its header set to format 10 or 9.
+
+## Universe format 12: the outposts
+
+Written with SA.1 of stage A (ADR-029). A settlement may have an outpost, whose modules make goods into its region's stores, and a store has a limit that its Command and Depots set. Format 12 changes two places:
+
+| Field | Encoding |
+|---|---|
+| A pool's limit, after the time it was last rebased | i64 tenths, refused below 0 or below the amount the pool holds; a pool without one writes the largest i64 |
+| The outposts, after the buy-off tallies | u64 count, then each: u16 its settlement, i32 its fewer sites, i32 its Command's highest level, i32 a level for each of the ten kinds of module, then its queue: u64 count, and each build u8 its kind, i32 its level, u8 1 if under way and 0 if waiting, and when under way i64 the milliseconds it is done |
+
+A pool's least size grows by 8, and an outpost's least size is 58. The loader refuses, beyond format 11's list: two outposts of one settlement, or one of a settlement that does not exist; levels or a queue that break an outpost's rules; a build under way without its one completion pending, at its done time; and a settlement's shares, or a store's limit and reserve, that are not what its outposts give.
+
+`CommonLogicTests` saves a pool with a limit and refuses one whose amount is over it. `GameLogicTests` saves a universe with an outpost and builds under way and waiting, reads it back to the same state hash, and refuses the same save with its header set to format 11, with a build's done time moved by a millisecond, or cut short.
 
 ## What comes next
 

@@ -185,11 +185,13 @@
     <ClInclude Include="Governor.h" />
     <ClInclude Include="HostedRun.h" />
     <ClInclude Include="Operation.h" />
+    <ClInclude Include="Outpost.h" />
     <ClInclude Include="RaidPlan.h" />
     <ClInclude Include="RulersDesk.h" />
     <ClInclude Include="RunRecorder.h" />
     <ClInclude Include="ScaleLoads.h" />
     <ClInclude Include="Settlement.h" />
+    <ClInclude Include="StartingOutpost.h" />
     <ClInclude Include="Universe.h" />
     <ClInclude Include="World.h" />
     <ClInclude Include="pch.h" />
@@ -200,10 +202,12 @@
     <ClCompile Include="Governor.cpp" />
     <ClCompile Include="HostedRun.cpp" />
     <ClCompile Include="Operation.cpp" />
+    <ClCompile Include="Outpost.cpp" />
     <ClCompile Include="RaidPlan.cpp" />
     <ClCompile Include="RulersDesk.cpp" />
     <ClCompile Include="RunRecorder.cpp" />
     <ClCompile Include="ScaleLoads.cpp" />
+    <ClCompile Include="StartingOutpost.cpp" />
     <ClCompile Include="Universe.cpp" />
     <ClCompile Include="World.cpp" />
     <ClCompile Include="pch.cpp">

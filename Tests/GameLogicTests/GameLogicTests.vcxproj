@@ -221,6 +221,7 @@
     <ClCompile Include="OperationTests.cpp" />
     <ClCompile Include="NightTests.cpp" />
     <ClCompile Include="OrderTests.cpp" />
+    <ClCompile Include="OutpostTests.cpp" />
     <ClCompile Include="PlainOrderTests.cpp" />
     <ClCompile Include="RaidPlanTests.cpp" />
     <ClCompile Include="RunRecorderTests.cpp" />

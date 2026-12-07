@@ -194,6 +194,7 @@
     <ClInclude Include="Ledger.h" />
     <ClInclude Include="LightDelay.h" />
     <ClInclude Include="Message.h" />
+    <ClInclude Include="Module.h" />
     <ClInclude Include="OperationPlan.h" />
     <ClInclude Include="Orbit.h" />
     <ClInclude Include="Order.h" />
@@ -226,6 +227,7 @@
     <ClCompile Include="Flight.cpp" />
     <ClCompile Include="Ledger.cpp" />
     <ClCompile Include="Message.cpp" />
+    <ClCompile Include="Module.cpp" />
     <ClCompile Include="OperationPlan.cpp" />
     <ClCompile Include="Orbit.cpp" />
     <ClCompile Include="Order.cpp" />
