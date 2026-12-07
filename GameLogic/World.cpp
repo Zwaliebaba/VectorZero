@@ -1601,6 +1601,11 @@ void World::SetYard(SettlementId _settlement, bool _yard)
   m_settlements.at(_settlement.index).yard = _yard;
 }
 
+void World::SetShares(SettlementId _settlement, std::vector<Share> _shares)
+{
+  m_settlements.at(_settlement.index).shares = std::move(_shares);
+}
+
 ForceId World::BuildStrength(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, SimTime _now)
 {
   const std::vector<ForceId> there = ForcesAt(_body, _empire, _now);

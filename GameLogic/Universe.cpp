@@ -5,7 +5,10 @@
 #include "RunRecorder.h"
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <expected>
 #include <functional>
 #include <optional>
 #include <span>
@@ -24,11 +27,15 @@ constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 // The universe format (ADR-006): the version of the universe's own save, counted apart from the
 // run-file frame around it. A loader refuses any other; there is no migration in the MVP, and a
 // new format starts a new run.
-constexpr std::uint32_t UNIVERSE_FORMAT = 11;
+constexpr std::uint32_t UNIVERSE_FORMAT = 12;
 
-// The smallest a pool can be on disk: amount, rate, since, resource, reserve, base rate, the two
-// flags and the two presence bytes of its predicted events.
-constexpr std::size_t POOL_BYTES = 8 + 8 + 8 + 1 + 8 + 8 + 1 + 1 + 1 + 1;
+// The smallest a pool can be on disk: amount, rate, since, limit, resource, reserve, base rate, the
+// two flags and the two presence bytes of its predicted events.
+constexpr std::size_t POOL_BYTES = 8 + 8 + 8 + 8 + 1 + 8 + 8 + 1 + 1 + 1 + 1;
+
+// An outpost: its settlement, its fewer sites, its Command's highest level, a level and a site for each kind of
+// module, and the count of its queue.
+constexpr std::size_t OUTPOST_BYTES = 2 + 4 + 4 + (4 + 1) * std::size_t{CommonLogic::MODULE_KIND_COUNT} + 8;
 
 // A governor: its region, the count of its situations, its buy-offs, rationing, its last summary,
 // the presence of its next reassessment, and the counts of its purchases and its builds. A convoy:
@@ -238,6 +245,251 @@ CommonLogic::Resource Universe::PoolResource(std::uint32_t _pool) const
 std::int64_t Universe::PoolReserveTenths(std::uint32_t _pool) const
 {
   return m_pools.at(_pool).reserveTenths;
+}
+
+std::int64_t Universe::PoolLimitTenths(std::uint32_t _pool) const
+{
+  return m_pools.at(_pool).pool.LimitTenths();
+}
+
+std::optional<std::uint32_t> Universe::StoreOf(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const
+{
+  if (_region.index >= m_world.PlaceCount())
+  {
+    return std::nullopt;
+  }
+  for (const std::uint32_t pool : m_world.PoolsOf(_region))
+  {
+    if (pool < m_pools.size() && m_pools[pool].resource == _resource)
+    {
+      return pool;
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<std::uint32_t> Universe::AddOutpost(const Outpost::Desc& _desc)
+{
+  if (_desc.settlement.index >= m_world.SettlementCount() ||
+      std::ranges::any_of(m_outposts, [&](const Outpost& _outpost) { return _outpost.SettlementOf() == _desc.settlement; }))
+  {
+    return std::nullopt;
+  }
+  Outpost outpost(_desc);
+  const CommonLogic::PlaceId region = RegionOf(outpost);
+  if (!outpost.IsConsistent(m_now) || !StoreOf(region, CommonLogic::Resource::Materials).has_value() ||
+      !StoreOf(region, CommonLogic::Resource::Propellant).has_value())
+  {
+    return std::nullopt;
+  }
+  const auto index = static_cast<std::uint32_t>(m_outposts.size());
+  m_outposts.push_back(std::move(outpost));
+  UpdateOutput(index);
+  UpdateStores(region);
+  return index;
+}
+
+std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
+                                                                  std::optional<std::int32_t> _site) const
+{
+  if (_outpost >= m_outposts.size())
+  {
+    return CommonLogic::BuildRefusal::NoSuchOutpost;
+  }
+  const Outpost& outpost = m_outposts[_outpost];
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = outpost.RefusalFor(_kind, _site))
+  {
+    return refusal;
+  }
+  const CommonLogic::ModuleCost cost = CommonLogic::BuildCost(_kind, outpost.QueuedLevel(_kind) + 1);
+  const CommonLogic::PlaceId region = RegionOf(outpost);
+  const auto canPay = [&](CommonLogic::Resource _resource, std::int64_t _priceTenths)
+  {
+    const std::optional<std::uint32_t> store = StoreOf(region, _resource);
+    return _priceTenths <= 0 || (store.has_value() && CanPayAboveReserve(*store, _priceTenths));
+  };
+  if (!canPay(CommonLogic::Resource::Materials, cost.materialsTenths) || !canPay(CommonLogic::Resource::Propellant, cost.propellantTenths))
+  {
+    return CommonLogic::BuildRefusal::GoodsShort;
+  }
+  return std::nullopt;
+}
+
+std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
+                                                                            std::optional<std::int32_t> _site, bool _urgent)
+{
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = BuildRefusalAt(_outpost, _kind, _site))
+  {
+    return std::unexpected(*refusal);
+  }
+  Outpost& outpost = m_outposts[_outpost];
+  const CommonLogic::ModuleCost cost = CommonLogic::BuildCost(_kind, outpost.QueuedLevel(_kind) + 1);
+  const CommonLogic::PlaceId region = RegionOf(outpost);
+  Pay(StoreOf(region, CommonLogic::Resource::Materials).value_or(0), cost.materialsTenths);
+  Pay(StoreOf(region, CommonLogic::Resource::Propellant).value_or(0), cost.propellantTenths);
+  const std::int32_t level = outpost.Enqueue(_kind, _site, _urgent);
+  outpost.StartWaiting(_outpost, m_now, m_queue);
+  return level;
+}
+
+std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> Universe::CancelBuild(std::uint32_t _outpost,
+                                                                                         CommonLogic::ModuleKind _kind)
+{
+  if (_outpost >= m_outposts.size())
+  {
+    return std::unexpected(CommonLogic::CancelRefusal::NoSuchOutpost);
+  }
+  Outpost& outpost = m_outposts[_outpost];
+  const std::optional<QueuedBuild> canceled = outpost.Cancel(_kind);
+  if (!canceled.has_value())
+  {
+    return std::unexpected(CommonLogic::CancelRefusal::NotQueued);
+  }
+  if (canceled->done.has_value())
+  {
+    // A build under way has its one completion pending (IsConsistent), found by what it carries.
+    std::optional<EventHandle> completion;
+    static_cast<void>(m_queue.AllOf(
+      [&](const Event& _event)
+      {
+        if (_event.kind == EventKind::ModuleBuilt && _event.subject == _outpost && _event.value == static_cast<std::int64_t>(_kind) &&
+            _event.time == *canceled->done)
+        {
+          completion = _event.Handle();
+          return false;
+        }
+        return true;
+      }));
+    if (completion.has_value())
+    {
+      static_cast<void>(m_queue.Cancel(*completion));
+    }
+  }
+  const CommonLogic::ModuleCost refund = CommonLogic::CancelRefund(_kind, canceled->level, canceled->done.has_value());
+  const CommonLogic::PlaceId region = RegionOf(outpost);
+  if (const std::optional<std::uint32_t> materials = StoreOf(region, CommonLogic::Resource::Materials))
+  {
+    Refund(*materials, refund.materialsTenths);
+  }
+  if (const std::optional<std::uint32_t> propellant = StoreOf(region, CommonLogic::Resource::Propellant))
+  {
+    Refund(*propellant, refund.propellantTenths);
+  }
+  outpost.StartWaiting(_outpost, m_now, m_queue);
+  return refund;
+}
+
+void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind)
+{
+  if (_outpost >= m_outposts.size() || !m_outposts[_outpost].Finish(_kind, m_now))
+  {
+    return;
+  }
+  switch (_kind)
+  {
+  case CommonLogic::ModuleKind::Mine:
+  case CommonLogic::ModuleKind::IceWorks:
+    UpdateOutput(_outpost);
+    break;
+  case CommonLogic::ModuleKind::Depot:
+    UpdateStores(RegionOf(m_outposts[_outpost]));
+    break;
+  // Command's sites, staff, slots and crews, and Habitat's staff, are read from the levels as they
+  // stand. What the Lab, the Shipyard, the Array, Defences and the Dock give comes with the later
+  // tasks of stage A (SA.2, SA.3 and after; ADR-029).
+  case CommonLogic::ModuleKind::Command:
+  case CommonLogic::ModuleKind::Habitat:
+  case CommonLogic::ModuleKind::Lab:
+  case CommonLogic::ModuleKind::Shipyard:
+  case CommonLogic::ModuleKind::Array:
+  case CommonLogic::ModuleKind::Defenses:
+  case CommonLogic::ModuleKind::Dock:
+    break;
+  }
+  m_outposts[_outpost].StartWaiting(_outpost, m_now, m_queue);
+}
+
+CommonLogic::PlaceId Universe::RegionOf(const Outpost& _outpost) const
+{
+  return _outpost.SettlementOf().index < m_world.SettlementCount() ? m_world.SettlementAt(_outpost.SettlementOf()).region
+                                                                   : CommonLogic::PlaceId{UINT16_MAX};
+}
+
+std::vector<Share> Universe::SharesOf(const Outpost& _outpost) const
+{
+  const CommonLogic::PlaceId region = RegionOf(_outpost);
+  const std::uint32_t materials = StoreOf(region, CommonLogic::Resource::Materials).value_or(0);
+  const std::uint32_t propellant = StoreOf(region, CommonLogic::Resource::Propellant).value_or(0);
+  return {Share{materials, CommonLogic::MineMaterialsPerDayTenths(_outpost.Level(CommonLogic::ModuleKind::Mine))},
+          Share{propellant, CommonLogic::IceWorksPropellantPerDayTenths(_outpost.Level(CommonLogic::ModuleKind::IceWorks))},
+          Share{propellant, -CommonLogic::OUTPOST_PROPELLANT_USE_PER_DAY * CommonLogic::TENTHS_PER_UNIT}};
+}
+
+void Universe::UpdateOutput(std::uint32_t _outpost)
+{
+  const SettlementId settlement = m_outposts.at(_outpost).SettlementOf();
+  std::vector<Share> touched = m_world.SettlementAt(settlement).shares;
+  std::vector<Share> shares = SharesOf(m_outposts[_outpost]);
+  touched.insert(touched.end(), shares.begin(), shares.end());
+  m_world.SetShares(settlement, std::move(shares));
+  for (const Share& share : touched)
+  {
+    UpdateRate(share.pool);
+  }
+}
+
+CommonLogic::StoreLimits Universe::StoreLimitsOf(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const
+{
+  CommonLogic::StoreLimits limits = CommonLogic::CommandStore(_resource);
+  for (const Outpost& outpost : m_outposts)
+  {
+    if (RegionOf(outpost) == _region)
+    {
+      const CommonLogic::StoreLimits depot = CommonLogic::DepotStore(_resource, outpost.Level(CommonLogic::ModuleKind::Depot));
+      limits.limitTenths += depot.limitTenths;
+      limits.reserveTenths += depot.reserveTenths;
+    }
+  }
+  return limits;
+}
+
+void Universe::UpdateStores(CommonLogic::PlaceId _region)
+{
+  for (const CommonLogic::Resource resource : {CommonLogic::Resource::Materials, CommonLogic::Resource::Propellant})
+  {
+    if (const std::optional<std::uint32_t> store = StoreOf(_region, resource))
+    {
+      const CommonLogic::StoreLimits limits = StoreLimitsOf(_region, resource);
+      PoolState& state = m_pools[*store];
+      state.reserveTenths = limits.reserveTenths;
+      state.pool.SetLimit(m_now, limits.limitTenths);
+      Predict(*store);
+    }
+  }
+}
+
+void Universe::Pay(std::uint32_t _pool, std::int64_t _priceTenths)
+{
+  if (_priceTenths > 0)
+  {
+    m_pools.at(_pool).pool.Add(m_now, -_priceTenths);
+    Predict(_pool);
+  }
+}
+
+void Universe::Refund(std::uint32_t _pool, std::int64_t _refundTenths)
+{
+  if (_refundTenths > 0)
+  {
+    m_pools.at(_pool).pool.Add(m_now, _refundTenths);
+    Predict(_pool);
+  }
+}
+
+bool Universe::StoreIsFull(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const
+{
+  const std::optional<std::uint32_t> store = StoreOf(_region, _resource);
+  return store.has_value() && PoolAmountTenths(*store) >= PoolLimitTenths(*store);
 }
 
 bool Universe::CanPayAboveReserve(std::uint32_t _pool, std::int64_t _priceTenths) const
@@ -575,6 +827,9 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
       }
     }
   }
+
+  // Universe format 12: the bases, their modules and their queues (SA.1, ADR-029).
+  static_cast<void>(SerializeItems(_archive, m_outposts, OUTPOST_BYTES));
 }
 
 bool Universe::IsConsistent() const
@@ -629,6 +884,8 @@ bool Universe::IsConsistent() const
     buildsDone[index].assign(m_governors[index].Builds().size(), 0);
   }
   std::size_t traderCalls = 0;
+  // For each outpost, the completions pending for each kind of module.
+  std::vector<std::array<std::uint8_t, CommonLogic::MODULE_KIND_COUNT>> modulesBuilt(m_outposts.size());
   const auto governorIndex = [this](std::uint32_t _subject) -> std::optional<std::size_t>
   {
     const auto found =
@@ -753,6 +1010,19 @@ bool Universe::IsConsistent() const
         const auto build = static_cast<std::size_t>(_event.value);
         return !m_governors[*governor].Builds()[build].finished && ++buildsDone[*governor][build] == 1;
       }
+      // A module's completion is of a build under way at its outpost, due then, once.
+      case EventKind::ModuleBuilt:
+      {
+        if (_event.subject >= m_outposts.size() || _event.value < 0 || _event.value >= CommonLogic::MODULE_KIND_COUNT)
+        {
+          return false;
+        }
+        const auto kind = static_cast<CommonLogic::ModuleKind>(_event.value);
+        const std::span<const QueuedBuild> queue = m_outposts[_event.subject].Queue();
+        const bool due =
+          std::ranges::any_of(queue, [&](const QueuedBuild& _build) { return _build.kind == kind && _build.done == _event.time; });
+        return due && ++modulesBuilt[_event.subject][static_cast<std::size_t>(_event.value)] == 1;
+      }
       }
       return false;
     });
@@ -801,6 +1071,50 @@ bool Universe::IsConsistent() const
     for (std::size_t build = 0; build < governor.Builds().size(); ++build)
     {
       if (!governor.Builds()[build].finished && buildsDone[index][build] == 0)
+      {
+        return false;
+      }
+    }
+  }
+
+  // Every outpost is of a settlement, once, keeps its own rules, and has its one completion pending for
+  // each build under way; its settlement's shares are what it makes and uses, and its region's
+  // stores have the limits and reserves its Command and Depots give them.
+  for (std::size_t index = 0; index < m_outposts.size(); ++index)
+  {
+    const Outpost& outpost = m_outposts[index];
+    if (outpost.SettlementOf().index >= settlementCount || !outpost.IsConsistent(m_now) ||
+        std::ranges::any_of(m_outposts.begin(), m_outposts.begin() + static_cast<std::ptrdiff_t>(index),
+                            [&](const Outpost& _earlier) { return _earlier.SettlementOf() == outpost.SettlementOf(); }))
+    {
+      return false;
+    }
+    for (const QueuedBuild& build : outpost.Queue())
+    {
+      if (build.done.has_value() && modulesBuilt[index][static_cast<std::size_t>(build.kind)] == 0)
+      {
+        return false;
+      }
+    }
+    const CommonLogic::PlaceId region = RegionOf(outpost);
+    const std::optional<std::uint32_t> materials = StoreOf(region, CommonLogic::Resource::Materials);
+    const std::optional<std::uint32_t> propellant = StoreOf(region, CommonLogic::Resource::Propellant);
+    if (!materials.has_value() || !propellant.has_value())
+    {
+      return false;
+    }
+    const std::vector<Share> shares = SharesOf(outpost);
+    const std::vector<Share>& held = m_world.SettlementAt(outpost.SettlementOf()).shares;
+    if (held.size() != shares.size() || !std::ranges::equal(held, shares, [](const Share& _a, const Share& _b)
+                                                            { return _a.pool == _b.pool && _a.ratePerDayTenths == _b.ratePerDayTenths; }))
+    {
+      return false;
+    }
+    for (const auto& [store, resource] :
+         {std::pair{*materials, CommonLogic::Resource::Materials}, std::pair{*propellant, CommonLogic::Resource::Propellant}})
+    {
+      const CommonLogic::StoreLimits limits = StoreLimitsOf(region, resource);
+      if (m_pools[store].pool.LimitTenths() != limits.limitTenths || m_pools[store].reserveTenths != limits.reserveTenths)
       {
         return false;
       }
@@ -1024,6 +1338,12 @@ void Universe::Fire(const Event& _event)
         governor != nullptr && _event.value >= 0 && _event.value <= UINT32_MAX)
     {
       governor->BuildDone(*this, static_cast<std::uint32_t>(_event.value));
+    }
+    return;
+  case EventKind::ModuleBuilt:
+    if (_event.value >= 0 && _event.value < CommonLogic::MODULE_KIND_COUNT)
+    {
+      FireModuleBuilt(_event.subject, static_cast<CommonLogic::ModuleKind>(_event.value));
     }
     return;
   }
@@ -1319,6 +1639,7 @@ void Universe::FirePool(const Event& _event)
   case EventKind::TraderCalls:
   case EventKind::OperationStep:
   case EventKind::BuildDone:
+  case EventKind::ModuleBuilt:
     break;
   }
 }

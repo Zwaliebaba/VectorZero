@@ -295,4 +295,95 @@ inline constexpr double MAP_TILT_ELEVATION_DEGREES = 35.0;
 /// Tilted, what lies beyond the middle of the view is drawn dimmer with its depth, down to this
 /// share of a hundred less at the far edge of the view (D59).
 inline constexpr std::int64_t MAP_FAR_SIDE_DIM_PERCENT = 30;
+
+// ── The outpost (Overhaul.md 3.1, D94 to D98; SA.1) ────────────────────────────────────────────
+//
+// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0): chosen by hand to fit
+// the constraint named beside it, and copied from Tools/OverhaulTuning/Tables.py, which plays them.
+// Goods are in whole units here, as the tables give them; a pool holds tenths (Pool.h).
+
+/// One level of a kind of module: the step of D95's curve it is built on, and what it costs in
+/// materials and propellant. Provisional (Overhaul.md 3.1, tuned on G0).
+struct ModuleLevelTuning
+{
+  std::int32_t step;
+  std::int64_t costMaterials;
+  std::int64_t costPropellant;
+};
+
+/// D95's curve: how long a build on each step takes, step 1 first. Each step is about 2.6 times the
+/// one before it, from 8 minutes to four and a half days. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::array<std::int64_t, 8> BUILD_STEP_MINUTES = {8, 21, 54, 140, 365, 950, 2'460, 6'420};
+
+/// Each kind's levels, level 1 first; a kind's highest level is the size of its table (D97).
+/// Provisional (Overhaul.md 3.1, tuned on G0). Only Command, the Lab and the Shipyard cost propellant.
+inline constexpr std::array<ModuleLevelTuning, 5> COMMAND_LEVELS = {{{4, 3, 0}, {6, 6, 1}, {7, 9, 2}, {7, 9, 2}, {8, 15, 2}}};
+inline constexpr std::array<ModuleLevelTuning, 8> MINE_LEVELS = {
+  {{1, 2, 0}, {2, 2, 0}, {3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 3, 0}, {7, 4, 0}, {8, 8, 0}}};
+inline constexpr std::array<ModuleLevelTuning, 8> ICE_WORKS_LEVELS = MINE_LEVELS;
+inline constexpr std::array<ModuleLevelTuning, 6> DEPOT_LEVELS = {{{2, 2, 0}, {3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 4, 0}, {7, 6, 0}}};
+inline constexpr std::array<ModuleLevelTuning, 6> HABITAT_LEVELS = {{{2, 2, 0}, {3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 3, 0}, {7, 4, 0}}};
+inline constexpr std::array<ModuleLevelTuning, 3> LAB_LEVELS = {{{1, 2, 0}, {3, 2, 0}, {6, 4, 1}}};
+inline constexpr std::array<ModuleLevelTuning, 3> SHIPYARD_LEVELS = {{{1, 2, 0}, {4, 2, 0}, {7, 6, 2}}};
+inline constexpr std::array<ModuleLevelTuning, 4> ARRAY_LEVELS = {{{1, 2, 0}, {3, 2, 0}, {5, 2, 0}, {7, 4, 0}}};
+inline constexpr std::array<ModuleLevelTuning, 5> DEFENSES_LEVELS = {{{3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 4, 0}, {7, 6, 0}}};
+inline constexpr std::array<ModuleLevelTuning, 5> DOCK_LEVELS = {{{3, 2, 0}, {4, 2, 0}, {5, 2, 0}, {6, 3, 0}, {7, 4, 0}}};
+
+/// Command (D85): at each of its levels, level 1 first, the build sites of a body the size of
+/// Cradle, the staff it houses, the builds its queue holds, and how many of them its crews build at
+/// once. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::array<std::int32_t, 5> COMMAND_SITES = {6, 7, 8, 9, 10};
+inline constexpr std::array<std::int32_t, 5> COMMAND_STAFF = {6, 7, 8, 9, 10};
+inline constexpr std::array<std::int32_t, 5> COMMAND_QUEUE_SLOTS = {2, 3, 4, 4, 5};
+inline constexpr std::array<std::int32_t, 5> COMMAND_CREWS = {1, 1, 2, 2, 2};
+
+/// A smaller body, such as Veil, has this many fewer sites at every Command level, and its Command
+/// stops at this level. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t SMALL_BODY_FEWER_SITES = 2;
+inline constexpr std::int32_t SMALL_BODY_COMMAND_HIGHEST_LEVEL = 4;
+
+/// Every other module of a base stands at most this many levels above its Command. Provisional
+/// (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t MODULE_LEVELS_ABOVE_COMMAND = 3;
+
+/// Command 1 allows every kind of module but Defences and the Dock, which need this Command level.
+/// Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t DEFENSES_DOCK_COMMAND_LEVEL = 2;
+
+/// Staffing (D98): a staffed module needs one staff for every this many of its levels, rounded up,
+/// so one at levels 1 and 2 and two at levels 3 and 4. Command and Habitat need none. Each level of
+/// Habitat houses this many staff beyond Command's own, level 1 first. Provisional (Overhaul.md 3.1,
+/// tuned on G0).
+inline constexpr std::int32_t MODULE_LEVELS_PER_STAFF = 2;
+inline constexpr std::array<std::int32_t, 6> HABITAT_STAFF = {4, 8, 13, 19, 26, 34};
+
+/// What a Mine and an Ice works add to their region's pool each day, in whole units, level 1 first.
+/// Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::array<std::int64_t, 8> MINE_MATERIALS_PER_DAY = {6, 8, 9, 10, 12, 14, 16, 18};
+inline constexpr std::array<std::int64_t, 8> ICE_WORKS_PROPELLANT_PER_DAY = {2, 3, 3, 4, 4, 5, 6, 7};
+
+/// What each settlement with a base uses of its region's propellant each day, for its industry, in
+/// whole units. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int64_t OUTPOST_PROPELLANT_USE_PER_DAY = 1;
+
+/// A store's limit and reserve, in whole units (D45). A region with a base has Command's store once,
+/// and each Depot of the region adds its level's to it. Provisional (Overhaul.md 3.1, tuned on G0).
+struct StoreTuning
+{
+  std::int64_t limit;
+  std::int64_t reserve;
+};
+inline constexpr StoreTuning COMMAND_MATERIALS_STORE = {150, 30};
+inline constexpr StoreTuning COMMAND_PROPELLANT_STORE = {60, 15};
+inline constexpr std::array<StoreTuning, 6> DEPOT_MATERIALS_STORE = {{{80, 40}, {120, 60}, {170, 85}, {230, 115}, {300, 150}, {380, 190}}};
+inline constexpr std::array<StoreTuning, 6> DEPOT_PROPELLANT_STORE = {{{40, 20}, {60, 30}, {85, 40}, {115, 55}, {150, 75}, {190, 95}}};
+
+/// The start (D94): the base on Cradle stands at these levels, and the stores hold about two-thirds
+/// of Command's store, so nothing is lost to a full store in the first hour (D128). Provisional
+/// (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t START_COMMAND_LEVEL = 1;
+inline constexpr std::int32_t START_MINE_LEVEL = 1;
+inline constexpr std::int32_t START_ICE_WORKS_LEVEL = 1;
+inline constexpr std::int64_t START_MATERIALS = 100;
+inline constexpr std::int64_t START_PROPELLANT = 40;
 } // namespace CommonLogic

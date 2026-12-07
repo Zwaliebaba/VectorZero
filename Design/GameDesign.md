@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D123); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D128); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1068,6 +1068,11 @@ In the order the decisions depend on each other.
 | D121 | 2026-12-07 | Attendance does not pay, and that is accepted: two visits a day is enough, and extra visits are for pleasure, not advantage. D10's "a few visits a day" is the comfortable rhythm, not the optimum. See `Overhaul.md`. |
 | D122 | 2026-12-07 | The day-3 contact is a scout weaker than one guard ship, which a player who answers in person with the day of warning always beats; the first raid that can really hurt comes in week 2. See `Overhaul.md`. |
 | D123 | 2026-12-07 | Scale is retuned in B, not now: A's figures stand, and the price of strength or the Mine curve is set when B is planned, against Arden's fight rules. See `Overhaul.md`. |
+| D124 | 2026-12-07 | Stage A's plan is adopted: the tasks SA.1 to SA.10 of `MvpPlan.md` 2.1, then gate G0. See `Overhaul.md`. |
+| D125 | 2026-12-07 | A trader's offer in stage A works by a trader's ship calling: accepting brings a trader's ship to Cradle, visible on the map, and the goods change hands when it docks, hours later. It keeps D45: nothing changes hands except by convoy, a trader's goods included. An instant swap in A, and no traders in A, are set aside. See `Overhaul.md`. |
+| D126 | 2026-12-07 | A build is paid when it is ordered, so the queue never stalls overnight for want of goods, and it can be cancelled: a waiting build for a full refund, one under way for half its cost, rounded down to whole tenths of each good. Cancelling frees its site, its staff and its queue slot. Paying at order with no cancel, and paying when a crew starts, are set aside. See `Overhaul.md`. |
+| D127 | 2026-12-07 | In stage A, output above a store's limit is lost, and the rail warns when a store is full. D45's spending or shipping of what lies above the limit comes with convoys in B. Pausing production when a store is full is set aside. See `Overhaul.md`. |
+| D128 | 2026-12-07 | The start's stores sit below Command's limit: 100 materials and 40 propellant against Command 1's 150 and 60, about two-thirds, so nothing is lost in the first hour and the first screen shows no warning that a store is full. With D127, starting at the limit warned of both stores and lost Mine 1's output from the first minute. Raising Command's limit, and keeping the stores full as a nudge, are set aside. See `Overhaul.md`. |
 
 ## 13. Glossary
 

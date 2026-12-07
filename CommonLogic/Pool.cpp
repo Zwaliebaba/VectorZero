@@ -9,9 +9,10 @@
 namespace CommonLogic
 {
 
-Pool::Pool(std::int64_t _amountTenths, std::int64_t _ratePerDayTenths, SimTime _since) noexcept
-  : m_amountTenths(std::max<std::int64_t>(0, _amountTenths)),
+Pool::Pool(std::int64_t _amountTenths, std::int64_t _ratePerDayTenths, SimTime _since, std::int64_t _limitTenths) noexcept
+  : m_amountTenths(std::clamp<std::int64_t>(_amountTenths, 0, std::max<std::int64_t>(0, _limitTenths))),
     m_ratePerDayTenths(_ratePerDayTenths),
+    m_limitTenths(std::max<std::int64_t>(0, _limitTenths)),
     m_since(_since)
 {
 }
@@ -19,7 +20,7 @@ Pool::Pool(std::int64_t _amountTenths, std::int64_t _ratePerDayTenths, SimTime _
 std::int64_t Pool::AmountTenthsAt(SimTime _time) const noexcept
 {
   const std::int64_t elapsed = (_time - m_since).InMilliseconds();
-  return std::max<std::int64_t>(0, m_amountTenths + FloorDivide(m_ratePerDayTenths * elapsed, MILLISECONDS_PER_DAY));
+  return std::clamp<std::int64_t>(m_amountTenths + FloorDivide(m_ratePerDayTenths * elapsed, MILLISECONDS_PER_DAY), 0, m_limitTenths);
 }
 
 void Pool::SetRate(SimTime _time, std::int64_t _ratePerDayTenths) noexcept
@@ -31,7 +32,15 @@ void Pool::SetRate(SimTime _time, std::int64_t _ratePerDayTenths) noexcept
 void Pool::Add(SimTime _time, std::int64_t _deltaTenths) noexcept
 {
   Rebase(_time);
-  m_amountTenths = std::max<std::int64_t>(0, m_amountTenths + _deltaTenths);
+  // The amount is at most the limit, so adding to it cannot overflow for any delta a store sees.
+  m_amountTenths = std::clamp<std::int64_t>(m_amountTenths + _deltaTenths, 0, m_limitTenths);
+}
+
+void Pool::SetLimit(SimTime _time, std::int64_t _limitTenths) noexcept
+{
+  Rebase(_time);
+  m_limitTenths = std::max<std::int64_t>(0, _limitTenths);
+  m_amountTenths = std::min(m_amountTenths, m_limitTenths);
 }
 
 std::optional<SimTime> Pool::FirstTimeBelow(std::int64_t _levelTenths) const noexcept
@@ -56,7 +65,9 @@ void Pool::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(m_amountTenths);
   _archive.Value(m_ratePerDayTenths);
   m_since.Serialize(_archive);
-  if (m_amountTenths < 0)
+  // Universe format 12 (ADR-006, ADR-029): the limit.
+  _archive.Value(m_limitTenths);
+  if (m_amountTenths < 0 || m_limitTenths < 0 || m_amountTenths > m_limitTenths)
   {
     _archive.Fail();
   }

@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D123); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D128); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D123). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D128). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -245,7 +245,7 @@ The times are illustrative, and are to be retuned to D95's curve.
 
 **Set aside:** two or more newcomers; and the owner alone.
 
-The proposed tasks for A are in `MvpPlan.md` 2.1.
+The tasks for A are in `MvpPlan.md` 2.1 (D124).
 
 ### 2.9 The tuning's findings
 
@@ -285,6 +285,41 @@ The owner decided these on 7 December 2026, after the model of 3.1 had been run 
 - The model measured about 32 materials a day by day 14, against Arden Home's 10.
 
 **Set aside:** lowering Mine output now; and raising the price of strength.
+
+### 2.10 Stage A's plan, the trader, builds, and the stores
+
+The owner decided these on 7 December 2026.
+
+**Decided (D124). Stage A's plan is adopted.** The tasks of `MvpPlan.md` 2.1, SA.1 to SA.10, and then gate G0, are the plan for stage A (D115).
+
+**Decided (D125). A trader's offer in stage A works by a trader's ship calling.** Accepting an offer (D120) brings a trader's ship to Cradle, and the goods change hands when it docks, hours later. The ship is visible on the map.
+
+**Why.** It keeps D45: nothing changes hands except by convoy, a trader's goods included.
+
+**Set aside:**
+
+- An instant swap, in stage A only.
+- No traders in stage A.
+
+**Decided (D126). A build is paid when it is ordered, and can be cancelled.** Its goods are taken when it is queued, so the queue never stalls overnight for want of goods. A build that is still waiting can be cancelled for a full refund; a build under way can be cancelled for half its cost, rounded down to whole tenths of each good. Cancelling frees the build's site, its staff and its queue slot.
+
+**Set aside:**
+
+- Paying when it is ordered, with no way to cancel.
+- Paying when a crew starts the build, so that the queue can stall.
+
+**Decided (D127). In stage A, output above a store's limit is lost.** The rail warns when a store is full. D45's policy of spending or shipping what lies above the limit comes with convoys, in stage B.
+
+**Set aside:** pausing production when a store is full.
+
+**Decided (D128). The start's stores sit below Command's limit.** The run starts with 100 materials and 40 propellant, against Command 1's limits of 150 and 60: about two-thirds, so nothing is lost in the first hour and the first screen shows no warning that a store is full.
+
+**Why.** With D127, starting at the limit warned that both stores were full and lost Mine 1's output from the first minute.
+
+**Set aside:**
+
+- Raising Command's limit.
+- Keeping the stores full, as a nudge.
 
 ## 3. The outpost's modules
 
@@ -398,7 +433,7 @@ The Lab researches one item at a time and queues two. A player rushing the chart
 
 Flight times are 2√(d/a) (MvpPlan 3.3).
 
-**The start (D94), chosen.** Command 1, Mine 1 and Ice works 1 on Cradle, with six sites. The stores hold 150 materials and 60 propellant, which is Command's store full. Each settlement's industry uses 1 propellant a day.
+**The start (D94), chosen.** Command 1, Mine 1 and Ice works 1 on Cradle, with six sites. The stores hold 100 materials and 40 propellant, about two-thirds of Command's store of 150 and 60 (D128). Each settlement's industry uses 1 propellant a day.
 
 **The scripted raids (D122), chosen.** Each raid launches 0.5 AU out, at 1 g. Command's own 1 AU hard-burn reach sees it at launch, so each gives two days of warning.
 
@@ -415,35 +450,36 @@ Flight times are 2√(d/a) (MvpPlan 3.3).
 | Derelict | 2 in 10 | 16 h | 0/1 | 5/0 |
 | Body worth claiming | 2 in 10 | 24 h | 1/0 | Knowledge: a claimed body, kept for stage B |
 
+- **The trader's ship.** The model swaps a trader's goods the moment the offer is taken. In the game a trader's ship calls at Cradle and the goods change hands when it docks, hours later (D125); the model's instant swap stands in for that.
 - **Every expiry outlasts a busy player's longest gap.** The shortest expiry is 14 hours, and the longest gap between a busy player's visits is 12 hours. So no pattern misses an opportunity (D121).
-- **The gains are kept small.** Over the 14 days the stream's net gain is about 2 to 3 materials a day, with a little propellant spent (measured). That is against Mine output of 6 to 32 a day. The rate and gains were tried at one every 4 and 5 hours, and with dearer costs; those runs are in "what the model shows".
+- **The gains are kept small.** Over the 14 days the stream's net gain is about 1 to 2.5 materials a day, with a few units of propellant spent or gained (measured). That is against Mine output of 6 to 30 a day. The rate and gains were tried at one every 4 and 5 hours, and with dearer costs; those runs are in "what the model shows".
 - **The greedy player's rule.** It takes an opportunity when it can pay for it above the reserve and the opportunity does it some good. A survey find counts only while research is under way. A trade counts only when the good given is the fuller of the two, against its limit.
 
 **Upkeep (D45): not in stage A, recommended.**
 
 - D45 already keeps upkeep out of the first playable: a fortnight cannot show a drain.
-- The model was run with and without upkeep, at 0.2 propellant a day for each point of strength. The difference was 0.2 propellant a day and not one module level (measured), because stage A has a single point of strength.
+- The model was run with and without upkeep, at 0.2 propellant a day for each point of strength. The difference was 0.2 propellant a day and at most two module levels, in one run of six (measured), because stage A has a single point of strength.
 - Upkeep would be a rule to explain that has no visible effect, so it waits for stage B's fleets.
 
 #### What the model shows
 
-The model plays six runs: three visit patterns (keen, normal and busy) and two research orders (rushed and balanced). The runs include D120's opportunities and D122's answer in person. All figures below are measured, except where marked.
+The model plays six runs: three visit patterns (keen, normal and busy) and two research orders (rushed and balanced). The runs include D120's opportunities and D122's answer in person. All figures below are measured, except where marked, from the start of D128: 100 materials and 40 propellant. **With that start, the day-3 scout, the week-2 raid and the rushed charter no longer hold;** they are reported, not yet tuned around.
 
 | Check | Result |
 |---|---|
 | D50's first session, from 19:00 | Holds. The session takes 11 decisions and about 32 taps, and ends with the standing answer set. It leaves something due within hours (Shipyard 2 at 22:05, the survey ship at Veil at 23:00), something due tomorrow (the settler ship researched at 07:16, Command 2 at 13:55) and something due next week (the survey ship at Marrow on day 8). |
 | The day-3 scout: warning | Holds. It is seen at 10:04 on day 3 and arrives at 10:31 on day 5, which is 2 days of warning. The first visit after the sighting comes 1 d 14 h (busy) to 1 d 22 h (keen and normal) before it arrives. |
-| The day-3 scout: the answer holds (D122) | Holds in all six runs. The guard and 0 to 2 dug-in points against half a point: the scout is destroyed, and the guard loses nothing. |
-| The week-2 raid | It hurts a player who rushed the charter, and is beaten by one who did not. It has strength 2, launches on day 9 and arrives on day 11, with 2 days of warning. Rushed: a guard and 2 dug-in points, so each side loses 1. Balanced: a guard and 3 dug-in points, so the raider is destroyed. |
-| The charter rushed, by the end of week 1 | Holds: 19:16 on day 6 to 07:01 on day 7. Survey finds bring it about half a day earlier than without the stream. |
-| The charter in normal play, in week 2 | Holds: 23:16 on day 9 to 02:30 on day 11. Veil is founded on the night of day 4. |
-| Normal pattern: zero-decision visits, at most about 1 in 5 (D120) | Holds. Week 1 has 2 to 3 of 25 visits with no decision (1 in 8 to 1 in 13). Week 2 has 2 to 4 of 31 (1 in 8 to 1 in 16). Before the stream, week 2 had 13 to 17 of 31. |
-| Normal pattern: 1 to 3 decisions a visit | Not always. The mean is 2.7 to 2.8 in week 1 and 1.8 in week 2. In week 1, 7 to 8 of 25 visits have more than 3 decisions, with at most 8. |
-| Any visit under about 10 minutes | Holds. The longest normal visit is about 5.6 minutes and 8 decisions. The longest busy visit is about 7.3 minutes and 11 decisions. |
-| The night covered | Mostly. Each run falls short of 8 hours on two to six nights. |
-| Week-2 zero-decision visits | Keen: 20 and 22 of 54. Normal: 4 and 2 of 31. Busy: 0 and 0 of 15. (Rushed, then balanced.) |
-| Opportunities missed | None, in any pattern. A busy player sees an opportunity 5 h 09 after it arrives on average, and at most 11 h 43, against an expiry of at least 14 hours. Every pattern takes 38 to 44 of the 56 and declines the rest; the 1 to 3 still open at the end are not missed. |
-| Keen ahead of busy by day 14 (D121) | Holds on module levels. Keen has 0% to 3% more module levels and the same research. Keen has 0% (rushed) to 22% (balanced) more building finished, measured in minutes of builds. That figure swings on whether one multi-day build, such as Command 5 at four and a half days, lands before day 14. The busy player catches up after day 14. |
+| The day-3 scout: the answer holds (D122) | **Fails in all six runs.** No guard stands when it arrives: no guard and no dug-in points against half a point, so a siege of the home, plundered after 7 days unless bought off (20 materials) or relieved. With full stores, the guard and 0 to 2 dug-in points destroyed it. |
+| The week-2 raid | **No longer as intended.** It has strength 2, launches on day 9 and arrives on day 11, with 2 days of warning. In all six runs a guard and no dug-in points meet it: the guard refuses battle and is taken inside the walls, and the home is besieged. With full stores it hurt a player who rushed the charter and was beaten by one who did not. |
+| The charter rushed, by the end of week 1 | **No longer holds:** 06:30 on day 9 to 14:00 on day 10. With full stores it was 19:16 on day 6 to 07:01 on day 7. |
+| The charter in normal play, in week 2 | Holds: 02:01 on day 10 to 22:00 on day 11. Veil is founded on the night of day 4. |
+| Normal pattern: zero-decision visits, at most about 1 in 5 (D120) | Holds. Week 1 has 2 of 25 visits with no decision (1 in 13). Week 2 has 2 of 31 (1 in 16). Before the stream, week 2 had 13 to 17 of 31. |
+| Normal pattern: 1 to 3 decisions a visit | Not always. The mean is 2.1 to 2.2 in week 1 and 2.1 in week 2. In week 1, 4 to 6 of 25 visits have more than 3 decisions, with at most 8. |
+| Any visit under about 10 minutes | Holds. The longest normal visit is about 5.6 minutes and 8 decisions. The longest busy visit is about 6.2 minutes and 9 decisions. |
+| The night covered | Less often. Each run falls short of 8 hours on four to eight nights, and on several of them, from day 3 to day 8, the queue is empty at the day's last visit. |
+| Week-2 zero-decision visits | Keen: 18 and 20 of 54. Normal: 2 and 2 of 31. Busy: 0 and 0 of 15. (Rushed, then balanced.) |
+| Opportunities missed | None, in any pattern. A busy player sees an opportunity 5 h 09 after it arrives on average, and at most 11 h 43, against an expiry of at least 14 hours. Every pattern takes 35 to 42 of the 56 and declines the rest; the 1 to 3 still open at the end are not missed. |
+| Keen ahead of busy by day 14 (D121) | Holds. Keen has 4% (rushed) to 12% (balanced) more module levels and one more item of research. Keen has 6% (rushed) to 37% (balanced) more building finished, measured in minutes of builds. That figure swings on whether one multi-day build lands before day 14. |
 
 **Taps and minutes are a guess (chosen).**
 

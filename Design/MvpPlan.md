@@ -53,13 +53,13 @@ The MVP is the smallest build of the real game that someone can play for a week 
 | 5. The map and the timeline | The map of beliefs | — | — |
 | 6. The scenario and the run | A build ready for a week of play | — | — |
 | 7. The playtest | Two weeks of play by more than one person | G2 | Does anyone return unprompted? Is it readable, and does it look and feel like the game? |
-| A. The overhaul's first week (2.1; proposed) | The first week at an outpost, on the base view and the rail | G0 | Do people come back? |
+| A. The overhaul's first week (2.1) | The first week at an outpost, on the base view and the rail | G0 | Do people come back? |
 
 The loop is on screen at the end of stage 4, before the map exists, so that the first played loop comes as early as an engine-drawn build allows. The map follows at once and is in the playtest.
 
 ### 2.1 The overhaul's first playable A
 
-**Proposed, not decided; for the owner's review.** The tasks of stage A, the first of the overhaul's two stages (`GameDesign.md` D115; `Overhaul.md` 2.8). Stages 0 to 7 above stand as they are. A builds on stages 0 to 3 and on the rule work of stage 4; it replaces the list screens of stage 4 when its own are playable (D117), and G1's sweeps go on headless on the Arden scenario (D86).
+**Decided (D124).** The tasks of stage A, the first of the overhaul's two stages (`GameDesign.md` D115; `Overhaul.md` 2.8). Stages 0 to 7 above stand as they are. A builds on stages 0 to 3 and on the rule work of stage 4; it replaces the list screens of stage 4 when its own are playable (D117), and G1's sweeps go on headless on the Arden scenario (D86).
 
 | Task | Work | Done when |
 |---|---|---|
