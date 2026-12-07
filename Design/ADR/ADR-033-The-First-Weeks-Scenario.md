@@ -228,7 +228,7 @@ So a report sent before another but arriving after it changes nothing. A test pl
 - its card reads "Expires Tue 17:18" where a decision's reads "Decide by";
 - its card opens an offer sheet with what it gives and costs, how it is paid, and Take or Decline.
 
-This is chosen here, not decided by the owner: an open offer could sit in a section of its own instead. It is recorded for the owner to confirm.
+This was chosen here, not decided by the owner: an open offer could sit in a section of its own instead. The owner confirmed it on 7 December 2026 (D170).
 
 **What comes of an offer is news:**
 - a taking carried out, or lapsed and why;

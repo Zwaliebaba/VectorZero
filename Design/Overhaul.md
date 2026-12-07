@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D167); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D174); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,9 +10,9 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), and the readings stage A left on the day it paused (D168 to D174). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
-**Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and lists the owner's open readings in one place.
+**Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -233,7 +233,7 @@ The times are illustrative, and are to be retuned to D95's curve.
 **Decided (D116). Gate G0, "the first week", for A.**
 
 - **Pass:** each player returns on at least 5 of the 7 days without being asked, and the visits a day hold steady from the first three days to the last three. And a newcomer finishes the first session, D50's three things in flight and one standing answer, with only the hints in the game.
-- **Change course:** if the median visit is longer than 10 minutes by day 4, the build queue and the rail are revisited before B. Visit length is measured, but it is not a pass criterion.
+- **Change course:** if the median visit is longer than 10 minutes by day 4, the median of day 4's own visits (D168), the build queue and the rail are revisited before B. Visit length is measured, but it is not a pass criterion.
 
 **Set aside:** visit length as a pass criterion; and "every visit ends with something in motion and a next-news time" as a criterion, which the owner did not choose.
 
@@ -384,7 +384,7 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 - The raiders leave after a set number of sacks.
 - The siege goes on until it is answered: beaten off or paid off.
 
-**Noted, not decided: the length of a home's 7-day siege is left to G0's tuning.** Whether a week under siege is too long for stage A is a question for the measured play of G0, not for the model now.
+**Noted, not decided: the length of a home's 7-day siege is left to G0's tuning.** Whether a week under siege is too long for stage A is a question for the measured play of G0, not for the model now. D172 (2.14) has since decided so.
 
 ### 2.12 Stage B's shape
 
@@ -604,6 +604,61 @@ The owner decided these on 7 December 2026, while SA.8 built D100's zoom. D163 i
 
 **Set aside:** sending only from the map.
 
+### 2.14 The readings left by stage A
+
+The owner answered these on 7 December 2026, while development was paused short of G0. They are the points the building of stage A could not settle, each recorded where it arose and listed in `MvpPlan.md`'s section "Paused". The Whys of D164 to D166 in 2.13 were confirmed with them. The logs' run clock was found not to be a design question, and is a fix among the next steps there. Where the owner gave no reason, none is written.
+
+**Decided (D168). D116's "the median visit is longer than 10 minutes by day 4" means the median of the visits on day 4 itself.** `Tools/G0Report` prints it as day 4 on its line of medians a day, and says that is the criterion.
+
+**Why.** By day 4 the novelty is gone, so the question is whether visits are still long. Days 1 to 3 are long anyway, from learning the game.
+
+**Set aside:**
+
+- The median over days 1 to 4.
+- Either reading tripping it.
+
+**Decided (D169). While the seat is docked, "You" shows as a small badge on its base's mark on the system map,** not as a mark of its own that can be tapped. Undocked, the seat keeps its own mark. It is built after the pause (`MvpPlan.md`, "Paused").
+
+**Set aside:**
+
+- Leaving it off the map while docked, as SA.8 built it (ADR-037).
+- A tappable mark offset from the base's.
+
+**Decided (D170). An open offer stays on the rail as a decision whose decide-by is its expiry,** as ADR-033 chose it.
+
+**Why,** as ADR-033 gave it, which is not the owner's: D92's rail has decisions, news and what is due, and an offer must be seen while it is open.
+
+**Set aside:** a "Worth a look" section of its own.
+
+**Decided (D171). "Standing orders lead" stays tradable,** as D80 left it. Section 4's item 5 is closed.
+
+**Set aside:**
+
+- Holding it as hard.
+- Judging it at G1B.
+
+**Decided (D172). The length of a home's 7-day siege is tuned from G0's data, with no change before G0.** G0's logs show whether besieged players stop returning.
+
+**Why.** Whether a week under siege is too long is a question of whether players come back through it, and G0 measures that.
+
+**Set aside:** shortening it before G0.
+
+**Decided (D173). The art direction under procedural drawing is decided after G0,** in a pass between G0 and stage B, with mockups for the owner. Section 4's item 2 has that stage.
+
+**Set aside:**
+
+- Deciding it before G0.
+- Deciding it with B.
+
+**Decided (D174). The new tutorial stays parked until after G0.** If SA.7's hints do not carry newcomers through the first session (D50), the tutorial comes next, shaped by what G0 showed. Section 4's item 3 has that stage.
+
+**Why.** G0 judges the first session with only the hints (D116), so G0 is what shows whether a tutorial is needed, and what it has to teach.
+
+**Set aside:**
+
+- Building it before G0.
+- Dropping it.
+
 ## 3. The outpost's modules
 
 **Decided (D97). There are ten kinds of module.** The conductor's first proposal, on the two goods of D45, is decided, and the owner added Defences, Dock and Habitat to it:
@@ -812,9 +867,9 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 ## 4. Open
 
 1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123) by lowering the Mine curve's upper levels (D153), and how hard a raid hurts by B's raid on the colony (D150, after D136 and D137); both are set on SB.1's run.
-2. **Art direction under procedural drawing.**
-3. **The new tutorial,** redesigned for the new interaction (D87).
+2. **Art direction under procedural drawing.** Decided after G0, in a pass between G0 and B, with mockups for the owner (D173).
+3. **The new tutorial,** redesigned for the new interaction (D87). Parked until after G0; it comes next if SA.7's hints do not carry newcomers through the first session (D174).
 4. **B's gate. Settled by D141:** returns on at least 5 of 7 days through weeks 2 and 3, and a governed colony founded by each player; what sends B back for change is D158.
-5. **Whether standing orders lead** stays open for trade (D80).
+5. **Closed by D171:** whether standing orders lead stays tradable, as D80 left it.
 6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96), and what fills a quiet visit is now partly answered: governors' requests (D114), research picks, base builds, and the stream of opportunities (D120), which brings the model's empty normal visits in week 2 down to about 1 in 10 (3.1). Whether that is enough is open until it is played; G1B plays it, through week 3 (D141).
-7. **The owner's open readings.** Points the building of stage A could not settle, each recorded where it arose, are listed in one place in `MvpPlan.md`'s section "Paused": D116's median visit by day 4, "You" on the system map, the Whys of D164 to D166, offers on the rail as decisions that expire, the length of a home's 7-day siege, and the logs' run clock.
+7. **The owner's open readings. Answered by D168 to D174** (2.14). Points the building of stage A could not settle were listed in `MvpPlan.md`'s section "Paused"; none is open now.
