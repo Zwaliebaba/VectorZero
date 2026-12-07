@@ -34,9 +34,14 @@ constexpr std::uint64_t STREAM = 1;
 constexpr CommonLogic::EmpireId EMPIRE{0};
 
 // Where a universe's save keeps its format (ADR-006), and the count of research it ends with, after
-// the outposts (ADR-031).
+// the outposts and SA.3's ships (ADR-031).
 constexpr std::size_t FORMAT_OFFSET = 4;
 constexpr std::size_t RESEARCH_COUNT_BYTES = 8;
+
+// What a save with one outpost, no ships and no surveys writes after the outposts and before the
+// count of research (ADR-032): the count of the Shipyards, the one Shipyard's empty queue, and the
+// counts of the ships and surveys.
+constexpr std::size_t SHIPS_TAIL_BYTES = std::size_t{4} * 8;
 
 [[nodiscard]] CommonLogic::BodyId Halla(const GameLogic::Universe& _universe)
 {
@@ -889,14 +894,15 @@ public:
     // The outposts end with the last build of the queue, the Depot under way: its time of being done,
     // moved a millisecond, no longer matches its pending event. After it comes the count of research.
     std::vector<std::byte> moved = bytes;
-    const std::size_t done = moved.size() - RESEARCH_COUNT_BYTES - 8;
+    const std::size_t done = moved.size() - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - 8;
     moved[done] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[done]) + 1);
     Assert::IsFalse(Loads(moved));
 
     // Before the queue's count and its one build, the sites: the Depot's, moved onto Command's site
     // 0, is refused.
     std::vector<std::byte> shared = bytes;
-    const std::size_t depotSite = shared.size() - RESEARCH_COUNT_BYTES - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
+    const std::size_t depotSite =
+      shared.size() - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
     Assert::IsTrue(shared[depotSite] == std::byte{3});
     shared[depotSite] = std::byte{0};
     Assert::IsFalse(Loads(shared));

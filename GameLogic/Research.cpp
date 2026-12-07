@@ -123,6 +123,17 @@ void Research::StartNext(CommonLogic::SimTime _now, EventQueue& _queue)
   static_cast<void>(_queue.Schedule(_now, *next.done, EventKind::ResearchDone, m_empire.index, static_cast<std::int64_t>(next.item)));
 }
 
+bool Research::AddResearched(CommonLogic::ResearchItem _item)
+{
+  const std::optional<CommonLogic::ResearchItem> earlier = CommonLogic::EarlierItem(_item);
+  if (!IsItem(_item) || IsResearched(_item) || IsQueued(_item) || (earlier.has_value() && !IsResearched(*earlier)))
+  {
+    return false;
+  }
+  m_researched[IndexOf(_item)] = true;
+  return true;
+}
+
 bool Research::Finish(CommonLogic::ResearchItem _item, CommonLogic::SimTime _now)
 {
   if (m_queue.empty() || m_queue.front().item != _item || m_queue.front().done != _now)

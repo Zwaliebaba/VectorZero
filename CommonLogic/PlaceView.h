@@ -110,6 +110,15 @@ struct SituationReading
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// The last survey heard of one body (SA.3).
+struct SurveyReading
+{
+  SurveyReport report;
+  SimTime received;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 /// The last report heard on one of the player's pools.
 struct PoolReading
 {
@@ -213,6 +222,13 @@ public:
     return m_situations;
   }
 
+  /// The last survey of each body heard of, in the order of the bodies (SA.3, ADR-032).
+  [[nodiscard]] std::span<const SurveyReading> Surveys() const noexcept
+  {
+    return m_surveys;
+  }
+  [[nodiscard]] const SurveyReading* FindSurvey(BodyId _body) const noexcept;
+
   /// Where _track puts its contact at _at, by the one rule, against the place's cover.
   [[nodiscard]] TrackAssessment Assess(const Track& _track, SimTime _at, const StarSystem& _system) const;
 
@@ -229,6 +245,7 @@ private:
   void Receive(const Summary& _summary, SimTime _received);
   void Receive(const OperationReport& _report, SimTime _received);
   void Receive(const OutpostReport& _report, SimTime _received);
+  void Receive(const SurveyReport& _report, SimTime _received);
   void Receive(const PoolReport& _report, SimTime _asOf, SimTime _received);
 
   std::vector<Track> m_tracks;
@@ -241,6 +258,7 @@ private:
   std::vector<IdentificationReading> m_identifications; // in the order of their contacts
   std::vector<SituationReading> m_situations;           // in the order of their regions and ids
   std::vector<OutpostReading> m_outposts;               // in the order of the outposts
+  std::vector<SurveyReading> m_surveys;                 // in the order of their bodies
 };
 
 } // namespace CommonLogic

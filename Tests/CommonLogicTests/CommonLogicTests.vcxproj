@@ -219,6 +219,7 @@
     <ClCompile Include="ResearchTreeTests.cpp" />
     <ClCompile Include="ResponseBudgetTests.cpp" />
     <ClCompile Include="RunLogTests.cpp" />
+    <ClCompile Include="ShipKindTests.cpp" />
     <ClCompile Include="SimTimeTests.cpp" />
     <ClCompile Include="TimelineTests.cpp" />
     <ClCompile Include="TrackTests.cpp" />

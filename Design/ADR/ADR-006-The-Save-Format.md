@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11", "Universe format 12" and "Universe format 12, extended by SA.2" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11", "Universe format 12", "Universe format 12, extended by SA.2" and "Universe format 12, as SA.3 extends it" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -333,22 +333,37 @@ Written with SA.2 of stage A (ADR-031), after the outpost report above. Stage A 
 | Field | Encoding |
 |---|---|
 | An outpost report's state, after Command's highest level | u8 1 if the outpost stands at its empire's home and 0 if not, then a bool for each of the thirteen items in the order of `ResearchItem`, 1 if its empire has researched it |
-| Each empire's research, after the outposts, at the end of the save | u64 count, then each: u8 its empire, a bool for each of the thirteen items in the order of `ResearchItem`, then its queue: u64 count, and each item u8 the item, u8 1 if under way and 0 if waiting, and when under way i64 the milliseconds it is done |
+| Each empire's research, after the outposts and SA.3's ships, at the end of the save | u64 count, then each: u8 its empire, a bool for each of the thirteen items in the order of `ResearchItem`, then its queue: u64 count, and each item u8 the item, u8 1 if under way and 0 if waiting, and when under way i64 the milliseconds it is done |
 
 An outpost reading's least size grows by 14, to 190. An empire's research is at least 22 bytes, and a universe with none writes the 8 bytes of the count, which is then the last thing in the save: a test that counts a save's bytes back from its end counts these 8 first. The loader refuses, beyond the list above: an item that is not one; two entries for one empire; an item researched before the item before it in its branch; a queue longer than two, with an item twice, an item already researched, or an item queued ahead of the item before it; a queue whose first item is not under way, or whose later item is; an item under way due before the present, or without its one completion pending at its done time; and a completion pending for an item not under way.
 
 `CommonLogicTests` saves an outpost report whose state carries research, and reads it back to the same value. `GameLogicTests` saves a universe with an item under way and one waiting, reads it back to the same bytes and state hash, and refuses the same save with an item number out of range, the done time moved by a millisecond, an item marked researched while still queued, or a byte cut off.
 
+## Universe format 12, as SA.3 extends it
+
+Written with SA.3 of stage A (ADR-032): ships, surveys and founding. SA.1's format 12 had not left the repository when SA.3 was written, so SA.3 extends it rather than counting on. **If a format-12 save has left the repository by the time this lands, this section becomes the next format: renumber its heading and `UNIVERSE_FORMAT`, and nothing else in it changes.** SA.3 changes three places:
+
+| Field | Encoding |
+|---|---|
+| A place's view, after its outpost readings (ADR-034) | u64 count of survey readings, then each, in rising order of body: the survey report below, then i64 the milliseconds it was received; refused out of order, or with two of one body |
+| A message in flight, by its kind | kind 12, after ADR-034's outpost report at 11, a survey report: u16 the body, i64 the milliseconds it was surveyed, u8 1 if settled and 0 if not, u8 the empire that settled it (0 when not) |
+| After the outposts, before each empire's research (SA.2) | the Shipyards: u64 count, then each its queue: u64 count, and each order u8 its kind of ship, u8 1 if under way and 0 if waiting, and when under way its completion's event handle, i64 milliseconds and u64 sequence. Then the ships: u64 count, and each u8 its kind, u8 its empire, u32 its outpost, u16 the body it is at or left, its flight as a presence byte and, when flying, u16 the body it flies to, i64 the milliseconds it left and i32 its thrust in thousandths of a g, then u8 its state, u8 its errand, the presence byte and i64 milliseconds of its founding's end, the presence byte and u16 of its force, u16 its origin, i64 and i64 the materials and propellant it brings and the same it takes, in tenths, and u8 1 if it has traded. Then the surveys: u64 count, and each the survey report above, u32 the ship that made it, and the presence byte and i64 milliseconds of when a seat first heard it |
+
+A flight is saved as what planned it, and planned again on load, as a force's is (ADR-005). A view's least size grows by 8, a Shipyard's least size is 8, an order's 2, a ship's 48 and a survey's 17. The loader refuses, beyond format 12's list: a count of Shipyards that is not the count of outposts; a queue longer than `SHIPYARD_QUEUE_SLOTS`, a queue whose first order has not its one completion pending, or an order after the first that is under way; a ship of an outpost or at a body that does not exist; a guard ship without its force, or another kind with one; a ship flying without its arrival pending, once, at its arrival, or founding without its founding's end pending; a flight that cannot be planned again; a survey of a body that does not exist, by a ship that does not, or surveyed or heard after the save's time; and a kind of ship, a state or an errand that is not one.
+
+`CommonLogicTests` saves a view with two survey readings and reads it back. `GameLogicTests` saves a universe with ships building, flying, founding and trading, and with a survey heard, at five moments of a run, and each reload carries on to the same state hash as the run that was never saved.
+
 ## Universe format 12, as a whole, in byte order
 
-The four sections above change format 12 at places that interleave. Read in the order a save is written, after format 11's layout:
+The sections above change format 12 at places that interleave. Read in the order a save is written, after format 11's layout:
 
 1. each pool carries its limit (SA.1);
 2. the world's section begins with the system (SA.4), then the lone groups;
-3. inside the world, wherever an order is written it carries its outpost, module and site; a view's order records carry the refused build, and each view ends with its outpost readings; a message may be an outpost report, and its order's result carries the refused build (SA.5). An outpost report's state ends with whether the outpost stands at home and what its empire has researched (SA.2);
+3. inside the world, wherever an order is written it carries its outpost, module and site; a view's order records carry the refused build, and each view ends with its outpost readings, then its survey readings (SA.3); a message may be an outpost report (kind 11) or a survey report (kind 12, SA.3), and its order's result carries the refused build (SA.5). An outpost report's state ends with whether the outpost stands at home and what its empire has researched (SA.2);
 4. after the buy-off tallies comes the opportunity stream (SA.4);
 5. then the outposts (SA.1);
-6. then each empire's research (SA.2), which ends the save.
+6. then the Shipyards, one for each outpost, the ships and the surveys (SA.3);
+7. then each empire's research (SA.2), which ends the save.
 
 ## What comes next
 

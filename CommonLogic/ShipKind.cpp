@@ -1,0 +1,123 @@
+#include "pch.h"
+
+#include "ShipKind.h"
+
+#include "Pool.h"
+#include "Tuning.h"
+
+#include <cstddef>
+
+namespace CommonLogic
+{
+
+namespace
+{
+
+constexpr std::int64_t PERCENT = 100;
+
+/// The tuning of a kind the Shipyard builds, or nothing.
+[[nodiscard]] const ShipTuning* TuningOf(ShipKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case ShipKind::Survey:
+    return &SURVEY_SHIP;
+  case ShipKind::Settler:
+    return &SETTLER_SHIP;
+  case ShipKind::Guard:
+    return &GUARD_SHIP;
+  case ShipKind::Trader:
+    return nullptr;
+  }
+  return nullptr;
+}
+
+} // namespace
+
+std::string_view ShipName(ShipKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case ShipKind::Survey:
+    return "Survey ship";
+  case ShipKind::Settler:
+    return "Settler";
+  case ShipKind::Guard:
+    return "Guard ship";
+  case ShipKind::Trader:
+    return "Trader's ship";
+  }
+  return "?";
+}
+
+bool IsBuiltAtShipyard(ShipKind _kind) noexcept
+{
+  return TuningOf(_kind) != nullptr;
+}
+
+std::int32_t ShipyardLevelFor(ShipKind _kind) noexcept
+{
+  const ShipTuning* tuning = TuningOf(_kind);
+  return tuning != nullptr ? tuning->shipyardLevel : 0;
+}
+
+std::optional<ResearchItem> ResearchNeededFor(ShipKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case ShipKind::Settler:
+    return ResearchItem::SettlerShip;
+  case ShipKind::Guard:
+    return ResearchItem::GuardShip;
+  case ShipKind::Survey:
+  case ShipKind::Trader:
+    break;
+  }
+  return std::nullopt;
+}
+
+ModuleCost ShipCost(ShipKind _kind) noexcept
+{
+  const ShipTuning* tuning = TuningOf(_kind);
+  return tuning != nullptr ? ModuleCost{tuning->costMaterials * TENTHS_PER_UNIT, tuning->costPropellant * TENTHS_PER_UNIT} : ModuleCost{};
+}
+
+SimDuration ShipBuildDuration(ShipKind _kind) noexcept
+{
+  const ShipTuning* tuning = TuningOf(_kind);
+  return tuning != nullptr ? SimDuration::Minutes(tuning->buildMinutes) : SimDuration{};
+}
+
+ModuleCost ShipCancelRefund(ShipKind _kind, bool _underWay) noexcept
+{
+  const ModuleCost cost = ShipCost(_kind);
+  if (!_underWay)
+  {
+    return cost;
+  }
+  return {cost.materialsTenths * UNDER_WAY_REFUND_PERCENT / PERCENT, cost.propellantTenths * UNDER_WAY_REFUND_PERCENT / PERCENT};
+}
+
+std::int32_t ShipStrengthPoints(ShipKind _kind) noexcept
+{
+  const ShipTuning* tuning = TuningOf(_kind);
+  return tuning != nullptr ? tuning->strengthPoints : 0;
+}
+
+std::int32_t ShipThrustMilliG(ShipKind _kind) noexcept
+{
+  const ShipTuning* tuning = TuningOf(_kind);
+  return tuning != nullptr ? tuning->thrustMilliG : TRADER_SHIP_THRUST_MILLI_G;
+}
+
+std::int32_t Berths(std::int32_t _commandLevel, std::int32_t _dockLevel) noexcept
+{
+  if (_commandLevel < 1)
+  {
+    return 0;
+  }
+  const bool docked = _dockLevel >= 1 && static_cast<std::size_t>(_dockLevel) <= DOCK_BERTHS.size();
+  return COMMAND_BERTHS + (docked ? DOCK_BERTHS[static_cast<std::size_t>(_dockLevel - 1)] : 0);
+}
+
+} // namespace CommonLogic

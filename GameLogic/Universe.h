@@ -13,6 +13,8 @@
 #include "Research.h"
 #include "ResearchTree.h"
 #include "SaveArchive.h"
+#include "Ship.h"
+#include "ShipKind.h"
 #include "SimTime.h"
 #include "Tuning.h"
 #include "World.h"
@@ -289,6 +291,75 @@ public:
   /// back, or why nothing was canceled.
   std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
 
+  // ── Ships and founding (D97, D125; SA.3, ADR-032) ─────────────────────────────────────────────────
+
+  /// Whether _empire has the research _kind needs (D108, ResearchNeededFor): the Settler ship item
+  /// for the settler and the Guard ship item for the guard ship; the survey ship needs none. A
+  /// Shipyard refuses a locked kind with ShipRefusal::NotResearched.
+  [[nodiscard]] bool IsShipUnlocked(CommonLogic::EmpireId _empire, CommonLogic::ShipKind _kind) const noexcept;
+
+  /// The berths of _outpost (D97), and how many its ships and its Shipyard's orders hold: every ship
+  /// it built that is not gone or destroyed, wherever it is, and every ship in its Shipyard's queue.
+  [[nodiscard]] std::int32_t BerthsOf(std::uint32_t _outpost) const;
+  [[nodiscard]] std::int32_t BerthsUsed(std::uint32_t _outpost) const;
+
+  /// Why _outpost's Shipyard may not take an order for a ship of _kind now, its cost included;
+  /// nothing when it may.
+  [[nodiscard]] std::optional<CommonLogic::ShipRefusal> ShipRefusalAt(std::uint32_t _outpost, CommonLogic::ShipKind _kind) const;
+
+  /// Orders a ship of _kind at _outpost's Shipyard now, and takes its cost from the stores of its
+  /// region at once, as a module's build is paid (D126). The Shipyard builds its ships one at a time
+  /// in the order they were ordered, each in its time, by an event, whether the game is open or not.
+  /// Its place in the queue, the first being the one under way; or, with nothing paid or queued, why
+  /// not.
+  std::expected<std::size_t, CommonLogic::ShipRefusal> OrderShip(std::uint32_t _outpost, CommonLogic::ShipKind _kind);
+
+  /// Cancels the ship at _place in _outpost's Shipyard queue, and gives back what ShipCancelRefund
+  /// says into the region's stores, up to their limits (D126, D127). One under way stops, and the next
+  /// starts at once. What was given back, or why nothing was canceled.
+  std::expected<CommonLogic::ModuleCost, CommonLogic::ShipCancelRefusal> CancelShip(std::uint32_t _outpost, std::size_t _place);
+
+  /// _outpost's Shipyard queue: the ship under way first, then those that wait.
+  [[nodiscard]] std::span<const ShipOrder> ShipQueue(std::uint32_t _outpost) const;
+
+  /// Every ship, gone ones included, in the order they were built or called.
+  [[nodiscard]] std::span<const Ship> Ships() const noexcept
+  {
+    return m_ships;
+  }
+
+  /// Whether _ship is gone, or is a guard ship whose force has been destroyed.
+  [[nodiscard]] bool IsShipLost(std::uint32_t _ship) const;
+
+  /// Where _ship is at _time, by the flight rules (S1.3).
+  [[nodiscard]] CommonLogic::Vec2 ShipPositionAt(std::uint32_t _ship, CommonLogic::SimTime _time) const;
+
+  /// Why _ship may not be sent to _to on _errand now; nothing when it may.
+  [[nodiscard]] std::optional<CommonLogic::SendRefusal> SendRefusalAt(std::uint32_t _ship, CommonLogic::BodyId _to,
+                                                                      CommonLogic::ShipErrand _errand) const;
+
+  /// Sends _ship, docked, to _to now on _errand, at its kind's thrust, and takes the flight's
+  /// propellant from its base's region. A survey ship surveys _to when it lands, and its report
+  /// reaches each seat of its empire by light (S3.2). A settler founds a settlement on _to, a body of
+  /// its base's bound group, which takes FOUND_BUILD_DAYS: the settlement is in its base's region and
+  /// shares its stores (D21), with an outpost on a smaller body. A guard ship flies as the force it
+  /// is. When it lands, or why it was not sent.
+  std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> SendShip(std::uint32_t _ship, CommonLogic::BodyId _to,
+                                                                         CommonLogic::ShipErrand _errand = CommonLogic::ShipErrand::Move);
+
+  /// A trader's ship (D125) leaves _from now for _outpost's body, at TRADER_SHIP_THRUST_MILLI_G. When
+  /// it docks, the goods change hands through the region's stores: it delivers _goods.brings, up to
+  /// the stores' limits, and takes _goods.takes, if the stores hold it above their reserves; if they
+  /// do not, nothing changes hands. Then it goes back to _from, and is gone when it is there. The call
+  /// SA.4 makes when an offer is taken. The ship's index, or nothing when there is no such outpost or
+  /// body, _from is the outpost's own body, or the flight cannot be planned.
+  std::optional<std::uint32_t> DispatchTrader(std::uint32_t _outpost, CommonLogic::BodyId _from, const TraderGoods& _goods);
+
+  /// Every survey made, in the order they were made, and when a seat first heard of each.
+  [[nodiscard]] std::span<const SurveyRecord> Surveys() const noexcept
+  {
+    return m_surveys;
+  }
   // ── The opportunity stream (D120; SA.4, ADR-033) ───────────────────────────────────────────────
 
   /// Starts the stream of opportunities: they arise at _origin and are offered to _seat when their
@@ -355,6 +426,11 @@ public:
   /// time, by an event, whether the game is open or not. Or, with nothing paid or queued, why not.
   /// Ordered at home, where the Lab is (D89).
   std::expected<void, CommonLogic::ResearchRefusal> OrderResearch(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item);
+
+  /// _empire has _item researched from now, without its Lab, as a scenario's start or a test gives
+  /// it, as AddOutpost gives levels. False, with nothing changed, for an item already researched or
+  /// queued, or one whose earlier item in its branch is not researched.
+  bool AddResearched(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item);
 
   /// Takes _item out of _empire's Lab queue now. An item that waits gives back its whole cost, and
   /// the one under way half of it (ResearchRefund), into the home region's stores up to their
@@ -525,6 +601,47 @@ private:
   /// Puts _refundTenths back into _pool now, if there is a refund, up to its limit.
   void Refund(std::uint32_t _pool, std::int64_t _refundTenths);
 
+  // Ships (SA.3, ADR-032).
+
+  /// Whether the stores of _region hold _cost above their reserves.
+  [[nodiscard]] bool CanPayAboveReserves(CommonLogic::PlaceId _region, const CommonLogic::ModuleCost& _cost) const;
+
+  /// Takes _cost from the stores of _region, and adds _gain to them, now.
+  void Exchange(CommonLogic::PlaceId _region, const CommonLogic::ModuleCost& _cost, const CommonLogic::ModuleCost& _gain);
+
+  /// Sets what _outpost's settlement's guard gains by being dug in, from its Defences (D97).
+  void UpdateDugIn(std::uint32_t _outpost);
+
+  /// A base's walls lost _loss's dug-in points in a fight: its Defences fall to the level whose
+  /// dug-in points are what is left (D136), canceling a Defences build in its queue as D126 cancels
+  /// one, and its dug-in points are set again from them.
+  void LowerDefenses(const WallLoss& _loss);
+
+  /// Starts the first ship of _outpost's Shipyard queue, if one waits and none is under way.
+  void StartShip(std::uint32_t _outpost);
+
+  /// The propellant _ship's flight would cost, charged on its strength, and on one point for a ship
+  /// of none.
+  [[nodiscard]] static std::int64_t ShipFlightChargeTenths(const Ship& _ship, const CommonLogic::Flight& _flight) noexcept;
+
+  /// Puts _ship on _flight now, docked or not, and schedules its arrival.
+  void Fly(std::uint32_t _ship, const CommonLogic::Flight& _flight, CommonLogic::ShipErrand _errand);
+
+  void FireShipBuilt(std::uint32_t _outpost, EventHandle _event);
+  void FireShipArrives(std::uint32_t _ship, CommonLogic::SimTime _arrival);
+  void FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done);
+
+  /// _ship has surveyed the body it is docked at: the survey is recorded, and its report leaves for
+  /// each seat of its empire by light.
+  void Survey(std::uint32_t _ship);
+
+  /// THE HOOK FOR SA.4: the report of survey _survey has reached a seat, the first to hear of it. A
+  /// find's opportunities start from here; SA.3 records only when it was heard.
+  void SurveyHeard(std::size_t _survey);
+
+  /// The trader's ship _ship has docked at its outpost: its goods change hands, if they can.
+  void Trade(std::uint32_t _ship);
+
   /// Convoys held at _body by its standing to leave now, unless an order holds them.
   void ReleaseHeld(CommonLogic::BodyId _body);
 
@@ -578,6 +695,9 @@ private:
   std::vector<Operation> m_operations;      // every one taken in hand; an operation's index is its events' subject
   std::vector<BuyOffTally> m_buyOffTallies; // one for each payee paid, in the order first paid
   std::vector<Outpost> m_outposts;          // an outpost's index is its events' subject
+  std::vector<Shipyard> m_shipyards;        // one for each outpost, in the same order (SA.3)
+  std::vector<Ship> m_ships;                // a ship's index is its events' subject (SA.3)
+  std::vector<SurveyRecord> m_surveys;      // in the order they were made (SA.3)
   OpportunityStream m_stream;               // D120's opportunities, when the scenario runs them
   std::vector<Research> m_research;         // one for each empire that has ordered research, in the order first ordered
   std::uint64_t m_eventsFired = 0;

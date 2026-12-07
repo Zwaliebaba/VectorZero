@@ -346,11 +346,13 @@ public:
   }
 
   // D122: a guard ship at Cradle, answering the scout in person, holds. The scout counts the guard,
-  // dug in, at two points against its one, refuses battle and goes home; the guard loses nothing and
-  // no siege starts. Without the guard, the scout lays siege to Cradle.
+  // dug in behind Defences 1, at two points against its one (D135: the dug-in points are Defences'),
+  // refuses battle and goes home; the guard loses nothing and no siege starts. Without the guard or
+  // the walls, the scout lays siege to Cradle.
   TEST_METHOD(AGuardShipHoldsAgainstTheScout)
   {
     GameLogic::FirstWeek guarded = MakeWeek();
+    Assert::AreEqual(1, guarded.universe.OrderBuild(guarded.start.outpost, ModuleKind::Defenses).value_or(0));
     const CommonLogic::ForceId guard = guarded.universe.AddForce(GameLogic::PLAYER_EMPIRE, GUARD_SHIP_POINTS, guarded.cradle);
     const CommonLogic::ForceId scout = guarded.raiders.raids[GameLogic::FIRST_WEEK_SCOUT];
     const std::optional<CommonLogic::Flight>& flight = guarded.universe.Truth().ForceAt(scout).flight;

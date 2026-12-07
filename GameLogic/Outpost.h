@@ -141,6 +141,12 @@ public:
   /// leaves the queue. False, changing nothing, when no build of _kind is done then.
   bool Finish(CommonLogic::ModuleKind _kind, CommonLogic::SimTime _now);
 
+  /// _kind falls to _level, below the level it stands at, as Defences do when their walls lose a
+  /// fight (D136); at level 0 the module is gone, and a site it stood on is free (Defences stand on
+  /// none, D131). False, changing nothing,
+  /// when _level is not below its level, or a build of _kind is queued: the caller cancels that first.
+  bool Lower(CommonLogic::ModuleKind _kind, std::int32_t _level);
+
   void Serialize(NeuronCore::SaveArchive& _archive);
 
   /// Whether the outpost keeps its own rules at _now: its levels within their limits, its sites and

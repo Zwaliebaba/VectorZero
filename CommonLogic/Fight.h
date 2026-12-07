@@ -2,6 +2,7 @@
 
 #include "Tuning.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace NeuronCore
@@ -48,12 +49,24 @@ struct FightSide
   std::int32_t points = 0;
   bool dugIn = false;      // a guard at its own settlement
   bool thereFirst = false; // takes the field on a tie
+
+  /// What being dug in adds: section 13's one point, or at a base what its Defences give (D97).
+  std::int32_t dugInPoints = DUG_IN_POINTS;
 };
 
-/// What a side counts in a comparison: its strength, and the dug-in point while it has any.
-[[nodiscard]] constexpr std::int32_t EffectivePoints(std::int32_t _points, bool _dugIn) noexcept
+/// What a side counts in a comparison: its strength, and its dug-in points while it has any.
+[[nodiscard]] constexpr std::int32_t EffectivePoints(std::int32_t _points, bool _dugIn, std::int32_t _dugInPoints = DUG_IN_POINTS) noexcept
 {
-  return _points > 0 && _dugIn ? _points + DUG_IN_POINTS : _points;
+  return _points > 0 && _dugIn ? _points + _dugInPoints : _points;
+}
+
+/// The dug-in points a base's Defences at _level give its guard (D97; SA.3, ADR-032): none at level
+/// 0, and DEFENSES_DUG_IN_POINTS from level 1, whose one point is section 13's.
+[[nodiscard]] constexpr std::int32_t DefensesDugInPoints(std::int32_t _level) noexcept
+{
+  return _level >= 1 && static_cast<std::size_t>(_level) <= DEFENSES_DUG_IN_POINTS.size()
+           ? DEFENSES_DUG_IN_POINTS[static_cast<std::size_t>(_level - 1)]
+           : 0;
 }
 
 struct FightResult
@@ -62,6 +75,13 @@ struct FightResult
   std::int32_t secondLeft = 0;
   bool firstHolds = false; // the side holding the field; the other falls back, or is destroyed
   bool decisive = false;   // one side had at least double the other's strength
+
+  /// What each side was dealt, before its strength ran out: half the other's strength, at least a
+  /// point, and the die's; in a decisive fight half the loser's strength to the winner, and to the
+  /// loser all it counted, dug-in points included. A side whose losses fall on more than its ships,
+  /// as a guard's do on its walls (D136), reads its whole loss here.
+  std::int32_t firstLoss = 0;
+  std::int32_t secondLoss = 0;
 };
 
 /// The fight of section 13 between _first and _second, with _die the throw of one die, 1 to 6. A
