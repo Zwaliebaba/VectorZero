@@ -88,4 +88,17 @@ private:
   std::vector<Body> m_bodies;
 };
 
+/// The star systems the build knows: a run is in one of them, and its save says which (ADR-006,
+/// ADR-033). The values are saved, so they are never renumbered.
+enum class SystemKind : std::uint8_t
+{
+  Arden = 0, // the Ruler's Desk, the test scenario (MvpPlan section 12, D86)
+  Valen = 1  // the overhaul's first playable (D107, ADR-033)
+};
+
+inline constexpr std::uint8_t SYSTEM_KIND_COUNT = 2;
+
+/// The geography of _kind, as MakeArden or MakeValen builds it.
+[[nodiscard]] StarSystem MakeSystem(SystemKind _kind);
+
 } // namespace CommonLogic

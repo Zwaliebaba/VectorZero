@@ -182,9 +182,11 @@
   <ItemGroup>
     <ClInclude Include="Convoy.h" />
     <ClInclude Include="EventQueue.h" />
+    <ClInclude Include="FirstWeek.h" />
     <ClInclude Include="Governor.h" />
     <ClInclude Include="HostedRun.h" />
     <ClInclude Include="Operation.h" />
+    <ClInclude Include="OpportunityStream.h" />
     <ClInclude Include="Outpost.h" />
     <ClInclude Include="RaidPlan.h" />
     <ClInclude Include="RulersDesk.h" />
@@ -199,9 +201,11 @@
   <ItemGroup>
     <ClCompile Include="Convoy.cpp" />
     <ClCompile Include="EventQueue.cpp" />
+    <ClCompile Include="FirstWeek.cpp" />
     <ClCompile Include="Governor.cpp" />
     <ClCompile Include="HostedRun.cpp" />
     <ClCompile Include="Operation.cpp" />
+    <ClCompile Include="OpportunityStream.cpp" />
     <ClCompile Include="Outpost.cpp" />
     <ClCompile Include="RaidPlan.cpp" />
     <ClCompile Include="RulersDesk.cpp" />

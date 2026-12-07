@@ -385,4 +385,67 @@ inline constexpr std::int32_t START_MINE_LEVEL = 1;
 inline constexpr std::int32_t START_ICE_WORKS_LEVEL = 1;
 inline constexpr std::int64_t START_MATERIALS = 150;
 inline constexpr std::int64_t START_PROPELLANT = 60;
+
+// ── The first week's scenario (Overhaul.md 3.1, D94, D107, D120, D122; SA.4, ADR-033) ──────────
+//
+// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0), chosen by hand and
+// copied from Tools/OverhaulTuning/Tables.py, which plays them. Where 3.1 fixes none, the choice is
+// ADR-033's and is a guess.
+
+/// The layout of Valen (D107), as 3.1 proposes it: Cradle to Veil, Hollin to Marrow, the raiders'
+/// base to Hollin, and Tessaly from Hollin at the start of the run. Hollin's own distance from Valen
+/// is not in 3.1; this is Tables.py's, 1.2 light-hours, as the system-map mockup draws it.
+inline constexpr double CRADLE_VEIL_KILOMETERS = 400'000.0;
+inline constexpr double MARROW_FROM_HOLLIN_AU = 0.6;
+inline constexpr double RAIDER_BASE_FROM_HOLLIN_AU = 0.5;
+inline constexpr double TESSALY_FROM_HOLLIN_AU = 34.8;
+inline constexpr double HOLLIN_ORBIT_RADIUS_AU = 8.6;
+
+/// The run starts at this hour of its first day, the start of D50's first session as Model.py
+/// plays it. The scenario's days are counted from that day: day 3 at 10:00 is 39 hours in.
+inline constexpr std::int64_t FIRST_WEEK_START_HOUR = 19;
+
+/// The scripted raids (D122): each leaves the raiders' base at its day and hour, at 1 g. The scout
+/// is 3.1's half a point held as one, the least a force holds (ADR-033); the week-2 raid is 3.1's two.
+inline constexpr std::int64_t SCOUT_LAUNCH_DAY = 3;
+inline constexpr std::int64_t SCOUT_LAUNCH_HOUR = 10;
+inline constexpr std::int32_t SCOUT_STRENGTH_POINTS = 1;
+inline constexpr std::int64_t WEEK_TWO_RAID_LAUNCH_DAY = 9;
+inline constexpr std::int64_t WEEK_TWO_RAID_LAUNCH_HOUR = 10;
+inline constexpr std::int32_t WEEK_TWO_RAID_STRENGTH_POINTS = 2;
+
+/// The guard of the raiders' base: the fewest section 14 allows. Nothing in stage A strikes it.
+inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_GUARD_POINTS = 2;
+
+/// The opportunity stream (D120): one about every OPPORTUNITY_EVERY_MINUTES from the end of the
+/// first session, each shifted by up to OPPORTUNITY_JITTER_MINUTES either way, its time and its kind
+/// drawn by a PCG32 of its own, pinned to OPPORTUNITY_SEED, so that every run sees the same stream.
+inline constexpr std::int64_t OPPORTUNITY_EVERY_MINUTES = 360;
+inline constexpr std::int64_t OPPORTUNITY_JITTER_MINUTES = 90;
+inline constexpr std::int64_t OPPORTUNITY_FIRST_SESSION_MINUTES = 45;
+inline constexpr std::uint64_t OPPORTUNITY_SEED = 120;
+
+/// One kind of opportunity (D120, 3.1): its share of the stream in tenths, how long after it is
+/// offered it expires, what taking it costs and gives, in whole units, and the hours of research it
+/// saves.
+struct OpportunityTuning
+{
+  std::int32_t shareTenths;
+  std::int64_t expiryHours;
+  std::int64_t costMaterials;
+  std::int64_t costPropellant;
+  std::int64_t gainMaterials;
+  std::int64_t gainPropellant;
+  std::int64_t researchHours;
+};
+
+/// In the order of OpportunityKind: a survey find, a trader's offer of propellant, one of
+/// materials, a derelict, and a body worth claiming. The shares add up to ten.
+inline constexpr std::array<OpportunityTuning, 5> OPPORTUNITY_KINDS = {{
+  {3, 24, 0, 0, 0, 0, 2},
+  {2, 14, 6, 0, 0, 4, 0},
+  {1, 14, 0, 4, 6, 0, 0},
+  {2, 16, 0, 1, 5, 0, 0},
+  {2, 24, 1, 0, 0, 0, 0},
+}};
 } // namespace CommonLogic

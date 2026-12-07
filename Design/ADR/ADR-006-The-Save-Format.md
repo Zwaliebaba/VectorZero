@@ -292,6 +292,24 @@ A pool's least size grows by 8, and an outpost's least size is 68. The loader re
 
 `CommonLogicTests` saves a pool with a limit and refuses one whose amount is over it. `GameLogicTests` saves a universe with an outpost and builds under way and waiting, reads it back to the same state hash, and refuses the same save with its header set to format 11, with a build's done time moved by a millisecond, or cut short.
 
+## Universe format 12, as SA.4 extends it: the system and the opportunity stream
+
+Written with SA.4 of stage A (ADR-033). Format 12 has not left the repository, so SA.4 extends it in place. If another change of stage A takes a format number first, this section takes the next one, and only its heading and the counter in `Universe.cpp` change. A run names the star system it is played in, and the first week's runs carry a stream of opportunities. Two places change:
+
+| Field | Encoding |
+|---|---|
+| The system, at the start of the world's section, before the lone groups | u8 its kind: 0 Arden, 1 Valen. The loader builds that system, then adds the lone groups to it |
+| The opportunity stream, after the buy-off tallies and before the outposts | u8 1 if it runs and 0 if not, and when it runs: u16 the seat, u16 the region, u16 the origin, i64 when the first session ends in sim milliseconds, the generator's state as u64 state and u64 increment, then u64 count, and each opportunity: u8 its kind, u8 its state, u16 its origin, i64 when it arose, i64 when it is offered, i64 when it expires, presence byte and i64 when it was answered |
+
+An opportunity's least size is 29. A Ruler's Desk run saves 2 bytes more than before: the system and a stream that does not run. The loader refuses, beyond format 12's list as SA.1 left it:
+
+- a system kind it does not know;
+- a stream whose seat, region or origin does not exist;
+- an opportunity whose kind or state it does not know, whose expiry is not its kind's hours after its offer, or whose answer does not match its state;
+- a stream whose pending events do not match it: each opportunity on its way has its one offer at its offer's time, each open one its one expiry at its expiry's time, each taking its one landing, and a running stream its one next arising, at the time its event carries.
+
+`GameLogicTests` saves the first week at its start and after fourteen days, reads each back to the same bytes, and refuses each cut short. It also runs a week across eight saves and loads to the same state hash as one run straight through. `DoctrineTests`' cut of a save back to format 8 takes off the stream's byte as well.
+
 ## What comes next
 
 Later stages add to the end of the universe's layout, or to the frame, and bump the counter of whichever they change.

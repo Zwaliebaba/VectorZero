@@ -196,6 +196,7 @@
     <ClInclude Include="Message.h" />
     <ClInclude Include="Module.h" />
     <ClInclude Include="OperationPlan.h" />
+    <ClInclude Include="OpportunityOffer.h" />
     <ClInclude Include="Orbit.h" />
     <ClInclude Include="Order.h" />
     <ClInclude Include="PlaceView.h" />
@@ -214,6 +215,7 @@
     <ClInclude Include="Units.h" />
     <ClInclude Include="Vec2.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="Valen.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AnswerComparison.cpp" />
@@ -241,6 +243,7 @@
     <ClCompile Include="StarSystem.cpp" />
     <ClCompile Include="Timeline.cpp" />
     <ClCompile Include="Track.cpp" />
+    <ClCompile Include="Valen.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>

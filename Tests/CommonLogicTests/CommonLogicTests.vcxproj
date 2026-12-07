@@ -220,6 +220,7 @@
     <ClCompile Include="SimTimeTests.cpp" />
     <ClCompile Include="TimelineTests.cpp" />
     <ClCompile Include="TrackTests.cpp" />
+    <ClCompile Include="ValenTests.cpp" />
     <ClCompile Include="pch.cpp">
       <PrecompiledHeader>Create</PrecompiledHeader>
     </ClCompile>

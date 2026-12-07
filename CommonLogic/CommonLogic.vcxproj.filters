@@ -96,6 +96,9 @@
     <ClInclude Include="OperationPlan.h">
       <Filter>Operations</Filter>
     </ClInclude>
+    <ClInclude Include="OpportunityOffer.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
     <ClInclude Include="Orbit.h">
       <Filter>Space</Filter>
     </ClInclude>
@@ -149,6 +152,9 @@
     </ClInclude>
     <ClInclude Include="pch.h">
       <Filter>Build</Filter>
+    </ClInclude>
+    <ClInclude Include="Valen.h">
+      <Filter>Space</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -229,6 +235,9 @@
     </ClCompile>
     <ClCompile Include="pch.cpp">
       <Filter>Build</Filter>
+    </ClCompile>
+    <ClCompile Include="Valen.cpp">
+      <Filter>Space</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>

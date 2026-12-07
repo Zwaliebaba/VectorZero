@@ -1,0 +1,120 @@
+#include "pch.h"
+
+#include "FirstWeek.h"
+
+#include "Units.h"
+#include "Valen.h"
+
+#include <cmath>
+#include <optional>
+#include <stdexcept>
+#include <string_view>
+
+namespace GameLogic
+{
+
+namespace
+{
+
+using CommonLogic::BodyId;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+
+constexpr double MILLI_PER_UNIT = 1'000.0;
+
+[[nodiscard]] BodyId Body(const CommonLogic::StarSystem& _system, std::string_view _name)
+{
+  const std::optional<BodyId> body = _system.FindBody(_name);
+  if (!body.has_value())
+  {
+    throw std::logic_error("Valen has no such body");
+  }
+  return *body;
+}
+
+[[nodiscard]] CommonLogic::Orbit FirstWeekBaseOrbit(const CommonLogic::StarSystem& _system, const RaiderBasePlacement& _placement)
+{
+  const std::optional<CommonLogic::GroupId> hollin = _system.FindGroup("Hollin");
+  if (!hollin.has_value())
+  {
+    throw std::logic_error("Valen has no Hollin");
+  }
+  return BaseOrbit(_placement, _system.GroupCenterAt(*hollin, 0.0),
+                   CommonLogic::VALEN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED);
+}
+
+} // namespace
+
+RaidPlan FirstWeekRaidPlan(const CommonLogic::StarSystem& _system, std::uint64_t _seed)
+{
+  RaidPlan plan;
+  plan.seed = _seed;
+  plan.base.distanceMilliAu = static_cast<std::int32_t>(std::lround(CommonLogic::RAIDER_BASE_FROM_HOLLIN_AU * MILLI_PER_UNIT));
+  plan.base.bearingDegrees = FIRST_WEEK_RAIDER_BASE_BEARING_DEGREES;
+  plan.base.guardPoints = CommonLogic::FIRST_WEEK_RAIDER_BASE_GUARD_POINTS;
+
+  // Both burn hard all the way, so Command's own 1 AU hard-burn reach sees each as it leaves (3.1),
+  // and both fight by the accepted odds every force starts with (D19).
+  const BodyId cradle = Body(_system, "Cradle");
+  const auto raid = [&](std::int64_t _day, std::int64_t _hour, std::int32_t _points)
+  {
+    Raid made;
+    made.start = FirstWeekTime(_day, _hour);
+    made.strengthPoints = _points;
+    made.target = cradle;
+    made.behavior = RaidBehavior::Burn;
+    made.thrustMilliG = CommonLogic::MILLI_G_PER_G;
+    made.odds = CommonLogic::DEFAULT_ACCEPTED_ODDS;
+    return made;
+  };
+  plan.raids.push_back(raid(CommonLogic::SCOUT_LAUNCH_DAY, CommonLogic::SCOUT_LAUNCH_HOUR, CommonLogic::SCOUT_STRENGTH_POINTS));
+  plan.raids.push_back(
+    raid(CommonLogic::WEEK_TWO_RAID_LAUNCH_DAY, CommonLogic::WEEK_TWO_RAID_LAUNCH_HOUR, CommonLogic::WEEK_TWO_RAID_STRENGTH_POINTS));
+  return plan;
+}
+
+FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths)
+{
+  FirstWeek week{Universe(CommonLogic::SystemKind::Valen, _seed, _stream, _delayScaleHundredths)};
+  Universe& universe = week.universe;
+  const CommonLogic::StarSystem& valen = universe.System();
+  week.cradle = Body(valen, "Cradle");
+  week.veil = Body(valen, "Veil");
+  week.marrow = Body(valen, "Marrow");
+  week.tessalyReach = Body(valen, "Tessaly Reach");
+
+  // D94's outpost, with D128's stores, at the run's start.
+  const std::optional<StartingOutpost> start = AddStartingOutpost(universe, PLAYER_EMPIRE, week.cradle);
+  if (!start.has_value())
+  {
+    throw std::logic_error("the starting outpost cannot be placed on Cradle");
+  }
+  week.start = *start;
+
+  // Command's own sensor (3.1), then the seat beside it: the ruler is at the home base, and nothing
+  // the player holds is far away.
+  const std::optional<CommonLogic::SensorId> sensor = universe.AddSensor(PLAYER_EMPIRE, week.cradle, week.start.region, PaleHarborReach());
+  const std::optional<CommonLogic::SeatId> seat = universe.AddSeat(PLAYER_EMPIRE, week.cradle);
+  if (!sensor.has_value() || !seat.has_value())
+  {
+    throw std::logic_error("Cradle cannot hold its sensor or the seat");
+  }
+  week.commandSensor = *sensor;
+  week.seat = *seat;
+
+  // The raiders, with their base and D122's two raids.
+  universe.SetHostile(PLAYER_EMPIRE, RAIDER_EMPIRE);
+  universe.SetRaider(RAIDER_EMPIRE);
+  const RaidPlan plan = FirstWeekRaidPlan(valen, _seed);
+  week.raiders = ApplyRaidPlan(universe, plan, FirstWeekBaseOrbit(valen, plan.base));
+
+  // D120's stream, from the end of the first session; what is found is found at Marrow.
+  const SimTime firstSessionEnds = SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES);
+  if (!universe.StartOpportunities(week.seat, week.start.region, week.marrow, firstSessionEnds))
+  {
+    throw std::logic_error("the opportunity stream cannot start");
+  }
+  return week;
+}
+
+} // namespace GameLogic

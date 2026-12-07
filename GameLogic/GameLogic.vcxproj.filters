@@ -36,6 +36,9 @@
     <ClInclude Include="EventQueue.h">
       <Filter>Events</Filter>
     </ClInclude>
+    <ClInclude Include="FirstWeek.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
     <ClInclude Include="Governor.h">
       <Filter>Doctrine</Filter>
     </ClInclude>
@@ -44,6 +47,9 @@
     </ClInclude>
     <ClInclude Include="Operation.h">
       <Filter>Operations</Filter>
+    </ClInclude>
+    <ClInclude Include="OpportunityStream.h">
+      <Filter>Scenario</Filter>
     </ClInclude>
     <ClInclude Include="Outpost.h">
       <Filter>Outpost</Filter>
@@ -83,6 +89,9 @@
     <ClCompile Include="EventQueue.cpp">
       <Filter>Events</Filter>
     </ClCompile>
+    <ClCompile Include="FirstWeek.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="Governor.cpp">
       <Filter>Doctrine</Filter>
     </ClCompile>
@@ -91,6 +100,9 @@
     </ClCompile>
     <ClCompile Include="Operation.cpp">
       <Filter>Operations</Filter>
+    </ClCompile>
+    <ClCompile Include="OpportunityStream.cpp">
+      <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="Outpost.cpp">
       <Filter>Outpost</Filter>
