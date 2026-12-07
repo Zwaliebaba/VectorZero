@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D136); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D137); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D136). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D137). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -347,6 +347,10 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 **Why.** Under D135 the walls lost nothing, so a fight at them cost the base nothing and the week-2 raid no longer hurt a rushed player (3.1).
 
+**Decided (D137). One lost Defences level is enough harm for stage A.** Under D136 the week-2 raid costs a rushed player one Defences level, and a balanced player nothing (3.1). That is accepted for A, and nothing is retuned now.
+
+**Why.** Stage A tests whether the player digs in. How hard a raid hurts belongs to B's retune of scale (D123).
+
 ## 3. The outpost's modules
 
 **Decided (D97). There are ten kinds of module.** The conductor's first proposal, on the two goods of D45, is decided, and the owner added Defences, Dock and Habitat to it:
@@ -527,7 +531,7 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 #### What does not hold, and the guesses
 
 - **The walls carry the defence, and the guard comes late.** At 30 materials the stores never hold a guard's price above the reserve in time, so the scout meets Defences alone in all six runs and the week-2 raid in four. The walls hold every time.
-- **The week-2 raid hurts a rushed player, but only a little (D136).** It costs one Defences level, worth 2 materials and at most about 6 hours of a crew, back within 1 h 19 to 1 d 5 h; there is no siege and no plunder, and a rushed run's module levels at day 14 move by at most one. Whether that is enough harm for D122 is the owner's question; it is reported here, not tuned.
+- **The week-2 raid hurts a rushed player, but only a little (D136).** It costs one Defences level, worth 2 materials and at most about 6 hours of a crew, back within 1 h 19 to 1 d 5 h; there is no siege and no plunder, and a rushed run's module levels at day 14 move by at most one. It is accepted for stage A (D137); how hard a raid hurts is retuned with scale in B (D123).
 - **How the model plays D136 where the rules are silent (a guess):** the die is not thrown, as before; and a Defences build under way when the walls lose a level carries on and raises them one level from where they now stand (normal and busy rushed, at the week-2 raid).
 - **The rushed charter lands on day 8, not in week 1.** It is no later than day 8, so D132 does not retune research costs.
 - **Busy visits are long.** A busy player meets 3.8 to 4.5 decisions a visit on average, and up to 10. That is still under 10 minutes, but more than 3 decisions a visit. It is the price of a stream that outlasts the busy player's gaps (D121).
@@ -553,7 +557,7 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 
 ## 4. Open
 
-1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123).
+1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123), and with it how hard a raid hurts: the week-2 raid's weight, which costs a rushed player one Defences level in A (D136, D137).
 2. **Art direction under procedural drawing.**
 3. **The new tutorial,** redesigned for the new interaction (D87).
 4. **B's gate.** What counts as a pass for stage B, which is played for 2 to 3 weeks and tests the week-2 risk (D115).
