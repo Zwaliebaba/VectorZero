@@ -201,6 +201,11 @@ std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& 
   {
     m_recorder->ChosenInPerson(*choice);
   }
+  if (sent.has_value())
+  {
+    // A standing answer sent may be what completes D50's first session (SA.10).
+    m_recorder->CheckMilestones(Held(), Held().Now());
+  }
   return sent;
 }
 
@@ -233,6 +238,11 @@ void HostedRun::Attach()
   };
   m_recorder = std::make_unique<RunRecorder>(DelayScaleHundredths(), Held().Truth().MessagesSent(), std::move(lands), std::move(names));
   Held().SetRecorder(m_recorder.get());
+  // G0's moments are the first week's (SA.10, ADR-038).
+  if (!m_desk)
+  {
+    m_recorder->WatchMilestones(seat, m_brief.empire);
+  }
   m_logsContinued = false;
 }
 
@@ -311,6 +321,21 @@ namespace
 
 /// The id of the last event in an Events.log, or 0 when there is none: the second field of its
 /// last line, "#123".
+/// Whether _path, a Milestones.csv, already has a row for _milestone.
+[[nodiscard]] bool MilestoneWritten(const std::filesystem::path& _path, std::string_view _milestone)
+{
+  std::ifstream file(_path, std::ios::binary);
+  std::string line;
+  while (std::getline(file, line))
+  {
+    if (line.starts_with(_milestone) && line.size() > _milestone.size() && line[_milestone.size()] == ',')
+    {
+      return true;
+    }
+  }
+  return false;
+}
+
 [[nodiscard]] std::uint64_t LastEventId(const std::filesystem::path& _path)
 {
   std::ifstream file(_path, std::ios::binary);
@@ -377,7 +402,18 @@ bool HostedRun::WriteLogs(const std::filesystem::path& _runFolder)
   const bool events = AppendLog(_runFolder / EVENTS_FILE_NAME, CommonLogic::EventsHeader(scale), logs.events, CommonLogic::FormatTrueEvent);
   const bool beliefs =
     AppendLog(_runFolder / BELIEFS_FILE_NAME, CommonLogic::BeliefsHeader(scale), logs.beliefs, CommonLogic::FormatBelief);
-  return choices && events && beliefs;
+  // A restored run finds its moments again: each is written once, the first time (SA.10).
+  const std::filesystem::path milestonesPath = _runFolder / CommonLogic::MILESTONES_FILE_NAME;
+  std::vector<CommonLogic::MilestoneRecord> milestones;
+  for (const CommonLogic::MilestoneRecord& milestone : logs.milestones)
+  {
+    if (!MilestoneWritten(milestonesPath, milestone.milestone))
+    {
+      milestones.push_back(milestone);
+    }
+  }
+  const bool reached = AppendLog(milestonesPath, CommonLogic::MilestonesHeader(), milestones, CommonLogic::FormatMilestone);
+  return choices && events && beliefs && reached;
 }
 
 std::vector<std::byte> HostedRun::SaveBytes() const

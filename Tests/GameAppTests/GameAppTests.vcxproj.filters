@@ -92,6 +92,9 @@
     <ClCompile Include="TimelineStripTests.cpp">
       <Filter>Timeline</Filter>
     </ClCompile>
+    <ClCompile Include="VisitLogTests.cpp">
+      <Filter>Visits</Filter>
+    </ClCompile>
     <ClCompile Include="VisitTrackerTests.cpp">
       <Filter>Visits</Filter>
     </ClCompile>
