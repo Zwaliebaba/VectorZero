@@ -4,6 +4,7 @@
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "SeatFeed.h"
+#include "SeatText.h"
 #include "SimTime.h"
 
 #include <cstdint>
@@ -30,6 +31,9 @@ public:
     std::wstring place;     // "Cradle"
     std::wstring placeLine; // "Home base · moon of Hollin · home group"
     std::vector<NearPlace> nearPlaces;
+    // When the run starts, counted from the Monday 00:00 of its first day: 07:00 for the Ruler's Desk
+    // (MvpPlan 3.2), FIRST_WEEK_START_HOUR for the first week (ADR-035).
+    CommonLogic::SimDuration startSinceMonday = CommonLogic::SimDuration::Hours(RUN_START_HOUR);
   };
 
   void SetNames(Names _names)

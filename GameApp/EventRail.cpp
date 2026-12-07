@@ -109,7 +109,7 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   return std::format(L"Seen {} ago", DurationText(age));
 }
 
-[[nodiscard]] RailCard CardOf(const RailItem& _item, SimTime _now)
+[[nodiscard]] RailCard CardOf(const RailItem& _item, SimTime _now, CommonLogic::SimDuration _startSinceMonday)
 {
   RailCard card;
   card.title = _item.title;
@@ -124,22 +124,23 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   case RailSection::Decision:
     card.heading = RailHeading::NeedsYou;
     card.tag = _item.decideBy.has_value() ? L"Decide" : L"Your choice";
-    card.when = _item.decideBy.has_value() ? L"Decide by " + DayClockText(*_item.decideBy) : std::wstring(L"No deadline");
+    card.when =
+      _item.decideBy.has_value() ? L"Decide by " + DayClockText(*_item.decideBy, _startSinceMonday) : std::wstring(L"No deadline");
     break;
   case RailSection::News:
     card.heading = RailHeading::News;
     card.tag = L"News";
-    card.when = _item.at.has_value() ? ClockText(*_item.at, _now) : std::wstring{};
+    card.when = _item.at.has_value() ? ClockText(*_item.at, _now, _startSinceMonday) : std::wstring{};
     break;
   case RailSection::InFlight:
     card.heading = RailHeading::InFlight;
     card.tag = L"In flight";
-    card.when = _item.at.has_value() ? L"Due " + ClockText(*_item.at, _now) : std::wstring{};
+    card.when = _item.at.has_value() ? L"Due " + ClockText(*_item.at, _now, _startSinceMonday) : std::wstring{};
     break;
   case RailSection::ComingUp:
     card.heading = RailHeading::ComingUp;
     card.tag = L"Coming up";
-    card.when = _item.at.has_value() ? L"Due " + ClockText(*_item.at, _now) : std::wstring{};
+    card.when = _item.at.has_value() ? L"Due " + ClockText(*_item.at, _now, _startSinceMonday) : std::wstring{};
     break;
   }
   return card;
@@ -207,7 +208,7 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   std::ranges::stable_sort(decisions, {}, [](const RailItem* _item) { return _item->decideBy.value_or(NEVER); });
   for (const RailItem* item : decisions)
   {
-    cards.push_back(CardOf(*item, now));
+    cards.push_back(CardOf(*item, now, _base.startSinceMonday));
   }
   const auto storeFull = [&](const GoodReading& _good, std::wstring_view _name)
   {
@@ -235,7 +236,7 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   std::ranges::stable_sort(news, std::ranges::greater{}, [](const RailItem* _item) { return _item->at.value_or(LONG_AGO); });
   for (const RailItem* item : news | std::views::take(_newsShown))
   {
-    cards.push_back(CardOf(*item, now));
+    cards.push_back(CardOf(*item, now, _base.startSinceMonday));
   }
 
   // In flight, then coming up: the soonest first. The queue's builds are coming up as they end.
@@ -261,7 +262,7 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   std::ranges::stable_sort(due, {}, [](const RailItem& _item) { return std::pair{_item.section, _item.at.value_or(NEVER)}; });
   for (const RailItem& item : due)
   {
-    cards.push_back(CardOf(item, now));
+    cards.push_back(CardOf(item, now, _base.startSinceMonday));
   }
 
   // The next news: the soonest of what is due after now.
@@ -279,7 +280,7 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   if (soonest != nullptr)
   {
     next.title = soonest->title;
-    next.when = ClockText(*soonest->at, now);
+    next.when = ClockText(*soonest->at, now, _base.startSinceMonday);
     next.detail = std::format(L"In {}.", DurationText(*soonest->at - now));
     next.jump = soonest->jump;
   }

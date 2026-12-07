@@ -35,6 +35,11 @@ std::filesystem::path DefaultRunFolder(const std::filesystem::path& _localAppDat
   return _localAppData / L"VectorZero" / L"Run";
 }
 
+std::filesystem::path DefaultFirstWeekFolder(const std::filesystem::path& _localAppData)
+{
+  return _localAppData / L"VectorZero" / L"FirstWeek";
+}
+
 LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const std::filesystem::path& _localAppData)
 {
   LaunchOptions options;
@@ -85,7 +90,7 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     {
       return Failure(L"LOCALAPPDATA is not set, so there is no run folder. Name one with --run <folder>.");
     }
-    options.runFolder = DefaultRunFolder(_localAppData);
+    options.runFolder = options.base ? DefaultFirstWeekFolder(_localAppData) : DefaultRunFolder(_localAppData);
   }
 
   LaunchParse parse;

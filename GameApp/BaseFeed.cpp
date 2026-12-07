@@ -185,7 +185,7 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
   snapshot.placeLine = m_names.placeLine;
   snapshot.nearPlaces = m_names.nearPlaces;
   snapshot.now = _now;
-  snapshot.startSinceMonday = CommonLogic::SimDuration::Hours(7); // the run starts on Monday 07:00 (MvpPlan 3.2)
+  snapshot.startSinceMonday = m_names.startSinceMonday;
   if (!m_report.has_value())
   {
     return snapshot;

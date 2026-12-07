@@ -12,7 +12,9 @@
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "SeatFeed.h"
+#include "SeatText.h"
 #include "SimTime.h"
+#include "Tuning.h"
 #include "Ui.h"
 
 #include <algorithm>
@@ -366,6 +368,25 @@ public:
     Assert::AreEqual(report.state.StaffNeeded(), snapshot.staffNeeded);
     Assert::AreEqual(report.Store(CommonLogic::Resource::Materials)->amountTenths, snapshot.pool.materials.amountTenths);
     Assert::IsFalse(snapshot.pool.reportedAt.has_value()); // heard at once: live
+  }
+
+  TEST_METHOD(TheClockReadsFromTheRunsOwnStart)
+  {
+    // ADR-035: the first week starts at 19:00 on day 1, and its day turns at midnight, not 19:00.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    const CommonLogic::OutpostReport report = fixture.Report();
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.place = L"Cradle";
+    names.startSinceMonday = SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR);
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
+    Assert::IsTrue(snapshot.startSinceMonday == SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR));
+    Assert::AreEqual(std::wstring(L"19:55"),
+                     GameApp::ClockText(report.asOf + SimDuration::Minutes(55), report.asOf, snapshot.startSinceMonday));
+    Assert::AreEqual(std::wstring(L"Tue 01:00"),
+                     GameApp::ClockText(report.asOf + SimDuration::Hours(6), report.asOf, snapshot.startSinceMonday));
   }
 
   TEST_METHOD(TheStoresAreCarriedToNowByThePoolsRule)

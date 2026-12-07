@@ -91,6 +91,8 @@ private:
   /// The base view and its rail, while open. Returns how much sim time may pass before it must be
   /// drawn again.
   [[nodiscard]] double ShowBase();
+  /// The map of the run _feed is from, of the system its brief names (ADR-035).
+  [[nodiscard]] const CommonLogic::StarSystem& SystemOf(const SeatFeed& _feed);
   /// The seat screens, read from the run host's seat at the client's clock. Returns how much sim
   /// time may pass before the map must be drawn again, when it is on screen.
   [[nodiscard]] std::optional<double> ShowSeat();
@@ -137,9 +139,11 @@ private:
   VisitQuestionsScreen m_questions;
   VisitCounts m_counts; // since the last visit was passed on
   std::optional<CommonLogic::SimTime> m_lastVisitEnd;
-  CommonLogic::StarSystem m_arden; // the client's own map: never the world's (ADR-014)
+  CommonLogic::StarSystem m_arden;  // the drill's map, and the client's own: never the world's (ADR-014)
+  CommonLogic::StarSystem m_system; // the run's map, of the system its brief names (ADR-035)
+  CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;
   SeatScreens m_seat;
-  std::optional<BaseFixture> m_baseFixture; // while the seat has no outpost, until SA.4 places one (ADR-030)
+  std::optional<BaseFixture> m_baseFixture; // the dev page's base view while the seat has no outpost (ADR-030)
   BaseFeed m_baseFeed;                      // the seat's own outpost, from its reports (ADR-034)
   CommonLogic::SimDuration m_baseOffset;    // the fixture's clock less the client's
   BaseScreen m_base;
