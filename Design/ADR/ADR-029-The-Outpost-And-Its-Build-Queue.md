@@ -33,6 +33,7 @@ D85 has the player tap a site to build, and the views place each site by its ind
 - **D94's start** puts Command on site 0, the Mine on 1 and the Ice works on 2. An outpost added with no sites given (`Desc::sites` empty) puts the modules that stand on sites 0, 1, 2 and on, in the order of `ModuleKind`, which gives the same.
 - **The loader refuses** a module built or queued without a site, a site out of range, two modules on one site, and a site for a module neither built nor queued.
 - **On disk**, each site is one signed byte, after the levels: format 12, changed in place before it was merged, and still the only format that loads.
+- **Defences take no site (D131).** They are the base's walls, levelled like a module but never on a site. `CommonLogic::TakesSite` is false for them alone. They never count in `SitesUsed`, so "no free site" never refuses them, and a site given with their order is ignored rather than refused: whether it is free, taken or not the outpost's, and as an upgrade's site, so a tap that carries one still builds the walls. Their site stays `NO_SITE`, in the save as in memory, so format 12 is unchanged. An outpost added with no sites given puts none under Defences, and the loader refuses Defences on a site.
 
 ### How builds are timed, and caught up
 
@@ -47,7 +48,7 @@ D85 has the player tap a site to build, and the views place each site by its ind
 - **Sites, staff and queue slots are counted with the queue (D126).** A level ordered holds its site, its staff and its slot from the moment it is ordered, so two orders cannot both take the last site, until it is built or canceled.
 - **A build can be canceled (D126).** `Universe::CancelBuild(outpost, kind)` returns `std::expected<ModuleCost, CancelRefusal>`: what was given back, or why nothing was canceled (no such outpost; no level of the kind in the queue). A build that waits gives back its whole cost; a build under way gives back `UNDER_WAY_REFUND_PERCENT`, 50, of it, rounded down to whole tenths of each good (`CommonLogic::CancelRefund`). Today's costs are whole units, so the halves are exact. The refund goes into the region's stores as far as their limits, and what does not fit is lost (D127). Canceling frees the site, the staff and the slot at once. A build under way also has its `ModuleBuilt` event taken out of the queue, found by what the event carries (the outpost, the kind and the done time, which `IsConsistent` already holds to be one event), so nothing is added to the save; its crew then starts the next build that waits, at the same moment. Rules read from Command's and Habitat's built levels, not their queued ones, so canceling a build never leaves another in the queue breaking a rule.
 - **Staff** is housed by Command's staff and Habitat's (D98). A staffed module needs `(level + 1) / 2`; Command and Habitat need none.
-- **A refusal is a reason, and the first that applies is given.** `OrderBuild` returns `std::expected<std::int32_t, BuildRefusal>`: the level queued, or the reason, with nothing paid or queued. The reasons are tried in this order: no such outpost, the kind is at its highest level, Command is too low to allow the kind (Defences and Dock need Command 2), the level would stand more than 3 above Command, the kind is already in the queue, the queue is full, there is no free site, the staff is short, and the goods are short. `BuildRefusalAt` gives the same answer without acting, for SA.5's screens.
+- **A refusal is a reason, and the first that applies is given.** `OrderBuild` returns `std::expected<std::int32_t, BuildRefusal>`: the level queued, or the reason, with nothing paid or queued. The reasons are tried in this order: no such outpost, the kind is at its highest level, Command is too low to allow the kind (the Dock needs Command 2; Defences 1 needs only Command 1, D133), the level would stand more than 3 above Command, the kind is already in the queue, the queue is full, there is no free site, the staff is short, and the goods are short. `BuildRefusalAt` gives the same answer without acting, for SA.5's screens.
 - **Smaller bodies.** A body's fewer sites and its Command's highest level are in the outpost's `Desc`, for Veil (2 fewer, Command 4 at most).
 
 ### What a level does
@@ -55,7 +56,7 @@ D85 has the player tap a site to build, and the views place each site by its ind
 - **Mine and Ice works** make their output into the region's stores as the settlement's shares of the pools' rates, in tenths a day. They replace the settlement's shares whenever their level changes. A settlement with an outpost also uses 1 propellant a day (`OUTPOST_PROPELLANT_USE_PER_DAY`), so a store fills at the rate the model has.
 - **Command's store and each Depot's** set each store's limit and reserve: Command's once in the region, and every Depot's in the region on top. The pool limit is new (below). Output past the limit is lost, and production does not pause (D127). D45's policy of spending or shipping what lies above the limit comes with convoys, in stage B. The rail's warning that a store is full is SA.6's; the model gives it `Universe::StoreIsFull(region, resource)`.
 - **Command and Habitat** give what is read from their levels: sites, staff, queue slots and crews.
-- **The Lab, the Shipyard, the Array, Defences and the Dock have levels and nothing else yet.** They can be built, are paid for, take sites and staff, and count against Command's rules, but a finished level changes nothing. Their effects come with SA.2 (research), SA.3 (ships) and the later tasks. The `ModuleBuilt` handler lists them, with a comment, so that adding one is a change in one place. Research gates (Defences behind Dug-in defences, Array 3 behind Deep array, Shipyard 3 behind Freighter) are not enforced, and come with SA.2.
+- **The Lab, the Shipyard, the Array, Defences and the Dock have levels and nothing else yet.** They can be built, are paid for, take sites (all but Defences, D131) and staff, and count against Command's rules, but a finished level changes nothing. Their effects come with SA.2 (research), SA.3 (ships) and the later tasks. The `ModuleBuilt` handler lists them, with a comment, so that adding one is a change in one place. Research gates (Defences 2 and up behind Dug-in defences, Defences 1 needing none by D133; Array 3 behind Deep array; Shipyard 3 behind Freighter) are not enforced, and come with SA.2.
 - **Orders act directly at the outpost,** at the universe's present. The seat's path to its outpost, over light delay or not, comes with SA.5.
 
 ### The pool limit, and universe format 12
@@ -80,12 +81,12 @@ An outpost with an empty queue writes 68 bytes, ten of them its sites; a waiting
 
 ### Tests
 
-`CommonLogicTests` grows from 96 tests to 107:
+`CommonLogicTests` grows from 96 tests to 108:
 
-- `ModuleTests`, 8 tests: build times, costs, what a canceled build gives back, highest levels, staffing, Command's rules, the kinds that need Command 2, and the tables of the Mine, Ice works, Habitat and Depot.
+- `ModuleTests`, 9 tests: build times, costs, what a canceled build gives back, highest levels, staffing, Command's rules, the kind that needs Command 2, the kind that takes no site, and the tables of the Mine, Ice works, Habitat and Depot.
 - `PoolTests`, 3 more: the limit, a full pool rebased, and a save with a limit, refused when its amount is over it.
 
-`GameLogicTests` grows from 169 tests to 190, with `OutpostTests`' 21. They cover:
+`GameLogicTests` grows from 169 tests to 194, with `OutpostTests`' 25. They cover:
 
 - D94's start, its modules on sites 0, 1 and 2;
 - a build landing on the site tapped, kept across a save and by an upgrade;
@@ -98,6 +99,8 @@ An outpost with an empty queue writes 68 bytes, ten of them its sites; a waiting
 - a waiting build canceled for its whole cost, freeing its site, staff and slot; one under way canceled for half, its completion gone from the queue and from the save, and the next build taking its crew at once;
 - a full store readable from the model, and a refund stopping at the store's limit;
 - staffing refused past the cap;
+- Defences on no site (D131): built with every site taken, a site given with them ignored, none freed when they are canceled, none in the save, and an outpost with Defences on a site refused;
+- Defences 1 built at Command 1 (D133), and the Dock waiting for Command 2;
 - queue slots and crews;
 - the levels-above-Command rule;
 - refusal when goods are short;

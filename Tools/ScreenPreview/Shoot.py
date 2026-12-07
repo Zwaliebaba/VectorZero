@@ -51,6 +51,7 @@ SHOTS = {
   't-base-week1': ('base-week1', 'tablet', []),
   't-base-cancel': ('base-week1', 'tablet', ['tap:Mine 3']),
   't-base-walls': ('base-start', 'tablet', ['tap:Walls']),
+  't-base-research': ('base-week1', 'tablet', ['tap:Shipyard 2']),
   'p-base-cancel': ('base-week1', 'phone', ['tap:Habitat 1']),
   'd-base-start': ('base-start', 'desktop', []),
   'd-base-week1': ('base-week1', 'desktop', []),

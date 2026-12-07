@@ -145,6 +145,7 @@ CommonLogic::OutpostState BaseFixture::State() const
   }
   state.sites = m_sites;
   state.queueLength = static_cast<std::int32_t>(m_queue.size());
+  state.atHome = true; // Cradle is the home base, where the Lab stands (D89); nothing is researched yet
   return state;
 }
 

@@ -67,7 +67,7 @@ Outpost::Outpost(const Desc& _desc)
   std::int32_t next = 0;
   for (std::size_t index = 0; index < m_levels.size(); ++index)
   {
-    if (m_levels[index] > 0)
+    if (m_levels[index] > 0 && CommonLogic::TakesSite(KindAt(index)))
     {
       m_sites[index] = next++;
     }
@@ -151,17 +151,10 @@ std::int32_t Outpost::HighestLevelOf(CommonLogic::ModuleKind _kind) const noexce
   return State().HighestLevelOf(_kind);
 }
 
-std::optional<CommonLogic::BuildRefusal> Outpost::RefusalFor(CommonLogic::ModuleKind _kind,
-                                                             std::optional<std::int32_t> _site) const noexcept
-{
-  // The rules are CommonLogic's, so that the client reads them from its report (ADR-034).
-  return CommonLogic::RefusalFor(State(), _kind, _site);
-}
-
 std::int32_t Outpost::Enqueue(CommonLogic::ModuleKind _kind, std::optional<std::int32_t> _site, bool _urgent)
 {
   const QueuedBuild build{_kind, QueuedLevel(_kind) + 1, std::nullopt};
-  if (build.level == 1)
+  if (build.level == 1 && CommonLogic::TakesSite(_kind))
   {
     m_sites[IndexOf(_kind)] = _site.value_or(NO_SITE);
   }
@@ -270,11 +263,12 @@ bool Outpost::IsConsistent(CommonLogic::SimTime _now) const
   {
     return false;
   }
-  // A module built or queued has a site of its own, among the outpost's; one neither has none.
+  // A module built or queued has a site of its own, among the outpost's; one neither has none, and
+  // nor do Defences (D131).
   for (std::size_t index = 0; index < m_sites.size(); ++index)
   {
     const std::int32_t site = m_sites[index];
-    const bool stands = QueuedLevel(KindAt(index)) > 0;
+    const bool stands = CommonLogic::TakesSite(KindAt(index)) && QueuedLevel(KindAt(index)) > 0;
     if (stands != (site != NO_SITE) || (stands && (site < 0 || site >= Sites())) || (stands && std::ranges::count(m_sites, site) != 1))
     {
       return false;

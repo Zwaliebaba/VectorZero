@@ -1,10 +1,12 @@
 #include "pch.h"
 
 #include "BaseModel.h"
+#include "ResearchTree.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <format>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -94,6 +96,18 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
   case BuildRefusal::NotAllowedYet:
   case BuildRefusal::TooFarAboveCommand:
     return std::format(L"Needs Command {}.", _offer.commandLevelNeeded);
+  case BuildRefusal::NotResearched:
+  {
+    const std::optional<CommonLogic::ResearchItem> item = CommonLogic::ResearchNeededFor(_offer.kind, _offer.level);
+    if (!item.has_value())
+    {
+      return L"Needs research first.";
+    }
+    const std::string_view name = CommonLogic::ResearchName(*item);
+    return std::format(L"Needs {} researched at the Lab.", std::wstring(name.begin(), name.end()));
+  }
+  case BuildRefusal::NotAtHome:
+    return L"A Lab stands only at the home settlement.";
   case BuildRefusal::AlreadyQueued:
     return L"A level of it is already in the queue.";
   case BuildRefusal::QueueFull:

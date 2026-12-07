@@ -33,8 +33,10 @@ constexpr std::uint64_t SEED = 20261207;
 constexpr std::uint64_t STREAM = 1;
 constexpr CommonLogic::EmpireId EMPIRE{0};
 
-// Where a universe's save keeps its format (ADR-006).
+// Where a universe's save keeps its format (ADR-006), and the count of research it ends with, after
+// the outposts (ADR-031).
 constexpr std::size_t FORMAT_OFFSET = 4;
+constexpr std::size_t RESEARCH_COUNT_BYTES = 8;
 
 [[nodiscard]] CommonLogic::BodyId Halla(const GameLogic::Universe& _universe)
 {
@@ -419,18 +421,29 @@ public:
     Assert::IsFalse(universe.AddOutpost({refused.start.settlement, 0, 5, Levels(1, 1, 1)}).has_value());
   }
 
-  // Command 1 allows every kind but Defences and the Dock, which need Command 2.
-  TEST_METHOD(DefensesAndTheDockWaitForCommandTwo)
+  // Command 1 allows every kind but the Dock, which needs Command 2.
+  TEST_METHOD(TheDockWaitsForCommandTwo)
   {
     Game outpost = MakeStart();
-    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Defenses), BuildRefusal::NotAllowedYet));
     Assert::IsTrue(Refused(outpost.Order(ModuleKind::Dock), BuildRefusal::NotAllowedYet));
     Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Lab, 3).has_value());
     Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Array, 3).has_value());
 
     Game two = MakeOutpost(Levels(2, 1, 1));
-    Assert::IsTrue(two.Order(ModuleKind::Defenses).has_value());
     Assert::IsTrue(two.Order(ModuleKind::Dock).has_value());
+  }
+
+  // D133: every base can dig in from the start. Defences 1 needs only Command 1, and builds there.
+  TEST_METHOD(DefensesOneBuildsAtCommandOne)
+  {
+    Game outpost = MakeStart();
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Command));
+    Assert::IsFalse(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Defenses).has_value());
+    Assert::IsTrue(outpost.OrderAt(ModuleKind::Defenses, std::nullopt) == 1);
+    outpost.At(CommonLogic::BuildDuration(ModuleKind::Defenses, 1));
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Defenses));
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Command));
+    Assert::AreEqual(3, outpost.Outpost().SitesUsed());
   }
 
   // MvpPlan SA.1: staffing refuses past the cap (D98), until a Habitat houses more.
@@ -476,6 +489,76 @@ public:
     Assert::IsTrue(start.Order(ModuleKind::Depot).has_value());
     Assert::AreEqual(6, start.Outpost().SitesUsed());
     Assert::IsTrue(Refused(start.Order(ModuleKind::Array), BuildRefusal::NoFreeSite));
+  }
+
+  // D131: Defences are the base's walls. They take no site and never count against Command's, so
+  // an outpost with every site taken can still dig in, and level them up.
+  TEST_METHOD(DefensesTakeNoSite)
+  {
+    Game outpost = MakeOutpost(Levels(2, 1, 1, 1, 1, 1, 1));
+    Assert::AreEqual(7, outpost.Outpost().Sites());
+    Assert::AreEqual(7, outpost.Outpost().SitesUsed());
+    Assert::IsTrue(Refused(outpost.Order(ModuleKind::Dock), BuildRefusal::NoFreeSite));
+
+    Assert::IsTrue(outpost.OrderAt(ModuleKind::Defenses, std::nullopt) == 1);
+    Assert::IsFalse(outpost.Outpost().SiteOf(ModuleKind::Defenses).has_value());
+    Assert::AreEqual(7, outpost.Outpost().SitesUsed());
+    outpost.At(CommonLogic::BuildDuration(ModuleKind::Defenses, 1));
+    Assert::AreEqual(1, outpost.Outpost().Level(ModuleKind::Defenses));
+    Assert::IsFalse(outpost.Outpost().SiteOf(ModuleKind::Defenses).has_value());
+
+    // An upgrade given a site is not refused as NotItsSite: Defences 2 waits only for Dug-in defences
+    // (D133, ADR-031). OutpostStateTests shows the site ignored once it is researched.
+    Assert::IsTrue(Refused(outpost.OrderAt(ModuleKind::Defenses, 0), BuildRefusal::NotResearched));
+    Assert::IsFalse(outpost.Outpost().SiteOf(ModuleKind::Defenses).has_value());
+    Assert::IsTrue(outpost.Outpost().ModuleAt(0) == ModuleKind::Command);
+
+    // The save keeps Defences on no site, in format 12 as it stands.
+    outpost.universe = SaveAndLoad(outpost.universe);
+    Assert::IsFalse(outpost.Outpost().SiteOf(ModuleKind::Defenses).has_value());
+    Assert::AreEqual(7, outpost.Outpost().SitesUsed());
+  }
+
+  // D131: a site given with a new Defences is ignored, whether free, taken or not the outpost's,
+  // and stays free for a module.
+  TEST_METHOD(ASiteGivenWithDefensesIsIgnored)
+  {
+    Game outpost = MakeOutpost(Levels(2, 1, 1));
+    Assert::IsTrue(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Defenses, 0) == std::nullopt);
+    Assert::IsTrue(outpost.universe.BuildRefusalAt(outpost.start.outpost, ModuleKind::Defenses, 99) == std::nullopt);
+    Assert::IsTrue(outpost.OrderAt(ModuleKind::Defenses, 3) == 1);
+    Assert::IsFalse(outpost.Outpost().SiteOf(ModuleKind::Defenses).has_value());
+    Assert::IsFalse(outpost.Outpost().ModuleAt(3).has_value());
+    Assert::AreEqual(3, outpost.Outpost().SitesUsed());
+    Assert::IsTrue(outpost.OrderAt(ModuleKind::Depot, 3) == 1);
+
+    // Canceled, Defences free no site, for they held none.
+    Assert::IsTrue(outpost.universe.CancelBuild(outpost.start.outpost, ModuleKind::Defenses).has_value());
+    Assert::IsTrue(outpost.Outpost().ModuleAt(3) == ModuleKind::Depot);
+    Assert::AreEqual(4, outpost.Outpost().SitesUsed());
+  }
+
+  // D131: an outpost made with Defences standing puts them on no site, and one that has them on a
+  // site breaks its rules.
+  TEST_METHOD(DefensesStandOnNoSite)
+  {
+    GameLogic::Outpost::Desc desc;
+    desc.levels = {2, 1, 1, 0, 0, 0, 0, 0, 1, 1};
+    const GameLogic::Outpost made(desc);
+    Assert::IsFalse(made.SiteOf(ModuleKind::Defenses).has_value());
+    Assert::IsTrue(made.SiteOf(ModuleKind::Dock) == 3);
+    Assert::AreEqual(4, made.SitesUsed());
+    Assert::IsTrue(made.IsConsistent(SimTime::Start()));
+
+    GameLogic::ModuleSites sites{};
+    sites.fill(GameLogic::NO_SITE);
+    sites[0] = 0;
+    sites[1] = 1;
+    sites[2] = 2;
+    sites[8] = 3;
+    sites[9] = 4;
+    desc.sites = sites;
+    Assert::IsFalse(GameLogic::Outpost(desc).IsConsistent(SimTime::Start()));
   }
 
   // A build is paid only from what the stores hold above their reserves (D45), and is refused, with
@@ -802,16 +885,17 @@ public:
     earlier[FORMAT_OFFSET] = std::byte{11};
     Assert::IsFalse(Loads(earlier));
 
-    // The save ends with the last build of the queue, the Depot under way: its time of being done,
-    // moved a millisecond, no longer matches its pending event.
+    // The outposts end with the last build of the queue, the Depot under way: its time of being done,
+    // moved a millisecond, no longer matches its pending event. After it comes the count of research.
     std::vector<std::byte> moved = bytes;
-    moved[moved.size() - 8] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[moved.size() - 8]) + 1);
+    const std::size_t done = moved.size() - RESEARCH_COUNT_BYTES - 8;
+    moved[done] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[done]) + 1);
     Assert::IsFalse(Loads(moved));
 
     // Before the queue's count and its one build, the sites: the Depot's, moved onto Command's site
     // 0, is refused.
     std::vector<std::byte> shared = bytes;
-    const std::size_t depotSite = shared.size() - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
+    const std::size_t depotSite = shared.size() - RESEARCH_COUNT_BYTES - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
     Assert::IsTrue(shared[depotSite] == std::byte{3});
     shared[depotSite] = std::byte{0};
     Assert::IsFalse(Loads(shared));

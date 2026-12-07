@@ -346,9 +346,9 @@ inline constexpr std::int32_t SMALL_BODY_COMMAND_HIGHEST_LEVEL = 4;
 /// (Overhaul.md 3.1, tuned on G0).
 inline constexpr std::int32_t MODULE_LEVELS_ABOVE_COMMAND = 3;
 
-/// Command 1 allows every kind of module but Defences and the Dock, which need this Command level.
-/// Provisional (Overhaul.md 3.1, tuned on G0).
-inline constexpr std::int32_t DEFENSES_DOCK_COMMAND_LEVEL = 2;
+/// Command 1 allows every kind of module but the Dock, which needs this Command level; Defences 1
+/// needs only Command 1 (D133). Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t DOCK_COMMAND_LEVEL = 2;
 
 /// Staffing (D98): a staffed module needs one staff for every this many of its levels, rounded up,
 /// so one at levels 1 and 2 and two at levels 3 and 4. Command and Habitat need none. Each level of
@@ -386,4 +386,44 @@ inline constexpr std::int32_t START_MINE_LEVEL = 1;
 inline constexpr std::int32_t START_ICE_WORKS_LEVEL = 1;
 inline constexpr std::int64_t START_MATERIALS = 100;
 inline constexpr std::int64_t START_PROPELLANT = 40;
+
+// ── Research (Overhaul.md 3.1, D88, D89, D106, D108, D109; SA.2) ─────────────────────────────────
+//
+// Every value in this section is provisional (Overhaul.md 3.1, tuned on G0): chosen by hand, and
+// copied from Tools/OverhaulTuning/Tables.py, which plays them. Goods are in whole units.
+
+/// One tier of a branch of the research tree: the Lab level that opens it, what an item of it costs
+/// in materials and propellant, and how long the Lab takes over it. Provisional (Overhaul.md 3.1,
+/// tuned on G0).
+struct ResearchTierTuning
+{
+  std::int32_t labLevel;
+  std::int64_t costMaterials;
+  std::int64_t costPropellant;
+  std::int64_t hours;
+};
+
+/// The four tiers, tier 1 first: Lab 1 opens tier 1, Lab 2 tier 2, and Lab 3 tiers 3 and 4 (D108).
+/// Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::array<ResearchTierTuning, 4> RESEARCH_TIERS = {{{1, 3, 2, 12}, {2, 6, 3, 24}, {3, 10, 5, 60}, {3, 10, 5, 60}}};
+
+/// The governor's charter, third in Reach, has a cost and a time of its own, so that a player who
+/// rushes it has it on day 7 (D96). Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr ResearchTierTuning CHARTER_RESEARCH = {3, 16, 8, 72};
+
+/// The Lab researches one item at a time, and its queue holds this many: the one under way and those
+/// that wait. Provisional (Overhaul.md 3.1, tuned on G0).
+inline constexpr std::int32_t RESEARCH_QUEUE_SLOTS = 2;
+
+/// The day, counted from 1, by whose end a player who rushes the governor's charter has it: the end
+/// of week 1 (D96). A target the tables are checked against, not a figure the game plays. Under
+/// review: D132 decides the charter's timing once the model is rerun with D128's start, D130 and D131.
+inline constexpr std::int32_t CHARTER_RUSHED_BY_DAY = 7;
+
+/// The levels from which research is needed: Defences from level 2 on Dug-in defences, as Defences 1
+/// needs none (D133); the Array from level 3 on Deep array; and the Shipyard from level 3 on Freighter.
+/// Provisional (Overhaul.md 3.1, tuned on G0), but for D133's Defences 1.
+inline constexpr std::int32_t DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES = 2;
+inline constexpr std::int32_t ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3;
+inline constexpr std::int32_t SHIPYARD_LEVEL_NEEDING_FREIGHTER = 3;
 } // namespace CommonLogic

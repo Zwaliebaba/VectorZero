@@ -45,9 +45,10 @@ enum class EventKind : std::uint8_t
   OperationStep = 21,   // subject: the operation; value: the step, as Operation.h numbers them
   BuildDone = 22,       // subject: the region; value: the build, an index into its governor's builds
   ModuleBuilt = 23,     // subject: the outpost; value: the kind of module its build finishes (SA.1)
+  ResearchDone = 24,    // subject: the empire; value: the item of research its Lab finishes (SA.2)
 };
 
-inline constexpr std::uint8_t EVENT_KIND_COUNT = 24;
+inline constexpr std::uint8_t EVENT_KIND_COUNT = 25;
 
 /// How ResponseApplies packs a situation and a response into one value.
 inline constexpr std::int64_t RESPONSE_SLOTS = 16;

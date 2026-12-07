@@ -247,6 +247,22 @@ public:
     const std::vector<GameApp::SiteOffer> walls = fixture.Offers(GameApp::WALLS);
     Assert::AreEqual(std::size_t{1}, walls.size());
     Assert::IsTrue(walls.front().kind == ModuleKind::Defenses && walls.front().level == 1);
+    Assert::IsTrue(walls.front().Allowed()); // D133: Defences 1 at Command 1, and never gated by research
+  }
+
+  TEST_METHOD(ResearchGatesALevelAndTheSheetSaysWhich)
+  {
+    // SA.2 (ADR-031): Shipyard 3 needs Freighter, and nothing is researched in week one.
+    BaseFixture fixture(BaseFixture::Moment::WeekOne);
+    const BaseSnapshot base = fixture.Snapshot();
+    const std::vector<GameApp::SiteOffer> shipyard = fixture.Offers(*SiteOf(base, ModuleKind::Shipyard));
+    Assert::AreEqual(std::size_t{1}, shipyard.size());
+    Assert::AreEqual(3, shipyard.front().level);
+    Assert::IsTrue(shipyard.front().refusal == GameApp::BuildRefusal::NotResearched);
+    Assert::IsTrue(GameApp::RefusalText(shipyard.front(), base).find(L"Freighter") != std::wstring::npos);
+    // The Lab stands at home, and Cradle is home: the gate of D89 does not close it here.
+    const std::vector<GameApp::SiteOffer> lab = fixture.Offers(*SiteOf(base, ModuleKind::Lab));
+    Assert::IsTrue(lab.front().refusal != GameApp::BuildRefusal::NotAtHome);
   }
 
   TEST_METHOD(AQueuedBuildIsPaidAndFinishesInItsTime)
