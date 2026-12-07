@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D162); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D166); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D162). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D166). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -554,6 +554,34 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 **Why.** It keeps what the model measured for week 2, and the colony's visits are filled by its governor's requests.
 
 **Set aside:** opportunities that arise at the colony and reach the seat at light speed.
+
+### 2.13 The system map and the planet screens (SA.8)
+
+The owner decided these on 7 December 2026, while SA.8 built D100's zoom. D163 is another task's. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft. ADR-037 holds the engineering.
+
+**Decided (D164). A body without a base of the player's opens a body sheet, not a planet screen.** Tapping it zooms onto it, as D100 zooms onto a base, and opens a sheet over the map: what the survey has found, its build sites once it is surveyed, and "Send a ship here" with the errands that fit it: survey, found, move. There is no planet screen until there is a base. In Valen's home group today the one such body is Veil. Hollin is drawn as the group and is no body of the map, and the group has no other moon (ADR-033).
+
+**Why.** A planet screen is where a base is built, and an empty one has nothing to build. What the player can do at a body without a base is send a ship there, and the sheet says which errands fit.
+
+**Set aside:**
+
+- An empty planet screen with greyed-out sites.
+- Bodies that cannot be tapped.
+
+**Decided (D165). In A, the way out from the base view to the map is a "System" button, and a pinch out past the base's widest zoom.** The pinch is a discrete step: past a threshold it goes out to the map, and it does not scale the base on the way. It is not D100's set-aside continuous pinch. The game still opens on the base while the empire is one bound group (D91).
+
+**Why.** A button can always be found, and a pinch out is what a touch player tries first. A discrete pinch costs almost nothing, where the continuous one is the most work (D100).
+
+**Set aside:**
+
+- A button only.
+- Back only.
+
+**Decided (D166). There is one send-ship sheet.** The ship-orders work builds the orders to build, cancel and send a ship, and the rules both halves share, then a ships strip on the base view with a send sheet whose destination is chosen from a list. A body sheet's "Send a ship here" (D164) opens that same sheet with the destination filled in.
+
+**Why.** One sheet means one set of refusals and one way to read a flight's cost and time, wherever the send starts.
+
+**Set aside:** sending only from the map.
 
 ## 3. The outpost's modules
 

@@ -59,7 +59,8 @@ std::wstring_view StateWords(CommonLogic::TrackState _state) noexcept
 }
 
 MapCaption CaptionForContact(const CommonLogic::Track& _track, const CommonLogic::TrackAssessment& _assessment, CommonLogic::SimTime _now,
-                             const CommonLogic::StarSystem& _system, std::span<const CommonLogic::BodyId> _settlements)
+                             const CommonLogic::StarSystem& _system, std::span<const CommonLogic::BodyId> _settlements,
+                             CommonLogic::SimDuration _startSinceMonday)
 {
   const CommonLogic::TrackReading& current = _track.Current();
   const CommonLogic::TrackReport& report = current.report;
@@ -70,13 +71,13 @@ MapCaption CaptionForContact(const CommonLogic::Track& _track, const CommonLogic
   caption.summary = std::wstring(StateWords(_assessment.state));
   if (_assessment.state == CommonLogic::TrackState::Lost)
   {
-    caption.summary += L" since " + ClockText(_assessment.lastSeen, _now);
+    caption.summary += L" since " + ClockText(_assessment.lastSeen, _now, _startSinceMonday);
   }
   if (report.strengthHighPoints > 0)
   {
     caption.summary += std::format(L" · strength {} to {}", report.strengthLowPoints, report.strengthHighPoints);
   }
-  caption.summary += L" · seen " + ClockText(report.lightLeft, _now) + L" there";
+  caption.summary += L" · seen " + ClockText(report.lightLeft, _now, _startSinceMonday) + L" there";
   caption.age = Age(_now - report.lightLeft);
 
   std::wstring details;
@@ -85,7 +86,7 @@ MapCaption CaptionForContact(const CommonLogic::Track& _track, const CommonLogic
   case CommonLogic::TrackState::Held:
     if (_assessment.stopTime.has_value() && *_assessment.stopTime > _now)
     {
-      details += L"Coming to a stop at " + ClockText(*_assessment.stopTime, _now) + L" on its present course. ";
+      details += L"Coming to a stop at " + ClockText(*_assessment.stopTime, _now, _startSinceMonday) + L" on its present course. ";
     }
     break;
   case CommonLogic::TrackState::OnRails:
@@ -95,7 +96,8 @@ MapCaption CaptionForContact(const CommonLogic::Track& _track, const CommonLogic
     details += L"Its drive is off; it is somewhere inside the circle drawn. ";
     break;
   case CommonLogic::TrackState::Lost:
-    details += L"Out of all sensor cover since " + ClockText(_assessment.lastSeen, _now) + L"; it was last seen where the cross is. ";
+    details += L"Out of all sensor cover since " + ClockText(_assessment.lastSeen, _now, _startSinceMonday) +
+               L"; it was last seen where the cross is. ";
     break;
   }
 
@@ -116,18 +118,18 @@ MapCaption CaptionForContact(const CommonLogic::Track& _track, const CommonLogic
   {
     details += earliest->first <= _now ? std::format(L"It could already have reached {}. ", BodyName(_system, earliest->second))
                                        : std::format(L"It could reach {} from {} at the earliest. ", BodyName(_system, earliest->second),
-                                                     ClockText(earliest->first, _now));
+                                                     ClockText(earliest->first, _now, _startSinceMonday));
   }
   details += std::wstring(Burn(report.brightness)) + L" ";
-  details +=
-    L"Its light left it at " + ClockText(report.lightLeft, _now) + L" and reached you at " + ClockText(current.received, _now) + L".";
+  details += L"Its light left it at " + ClockText(report.lightLeft, _now, _startSinceMonday) + L" and reached you at " +
+             ClockText(current.received, _now, _startSinceMonday) + L".";
   caption.details = std::move(details);
   return caption;
 }
 
 MapCaption CaptionForForce(std::wstring_view _name, const CommonLogic::ForceReading& _reading, CommonLogic::BodyId _dockedAt,
                            const CommonLogic::Flight* _flight, bool _presumed, CommonLogic::SimTime _now,
-                           const CommonLogic::StarSystem& _system)
+                           const CommonLogic::StarSystem& _system, CommonLogic::SimDuration _startSinceMonday)
 {
   MapCaption caption;
   caption.name = std::wstring(_name);
@@ -137,32 +139,33 @@ MapCaption CaptionForForce(std::wstring_view _name, const CommonLogic::ForceRead
   {
     caption.summary += L" · not yet confirmed";
   }
-  caption.summary += L" · heard " + ClockText(_reading.asOf, _now);
+  caption.summary += L" · heard " + ClockText(_reading.asOf, _now, _startSinceMonday);
   caption.age = Age(_now - _reading.asOf);
 
   std::wstring details;
   if (_flight != nullptr)
   {
-    details += L"Flying to " + BodyName(_system, _flight->to) + L", arriving " + ClockText(_flight->arrival, _now) +
+    details += L"Flying to " + BodyName(_system, _flight->to) + L", arriving " + ClockText(_flight->arrival, _now, _startSinceMonday) +
                L", by the plan last heard of. ";
   }
   if (_presumed)
   {
     details += L"An order to it should have arrived, and you have not heard that it did: it is drawn where its last plan puts it. ";
   }
-  details +=
-    L"Its last report was as of " + ClockText(_reading.asOf, _now) + L" and reached you at " + ClockText(_reading.received, _now) + L".";
+  details += L"Its last report was as of " + ClockText(_reading.asOf, _now, _startSinceMonday) + L" and reached you at " +
+             ClockText(_reading.received, _now, _startSinceMonday) + L".";
   caption.details = std::move(details);
   return caption;
 }
 
-MapCaption CaptionForSeat(const CommonLogic::SeatLocation& _seat, CommonLogic::SimTime _now, const CommonLogic::StarSystem& _system)
+MapCaption CaptionForSeat(const CommonLogic::SeatLocation& _seat, CommonLogic::SimTime _now, const CommonLogic::StarSystem& _system,
+                          CommonLogic::SimDuration _startSinceMonday)
 {
   MapCaption caption;
   caption.name = L"Where you are";
   const bool flying = _seat.flight.has_value() && _now < _seat.flight->arrival;
   caption.summary = flying ? L"aboard, on the way to " + BodyName(_system, _seat.flight->to) : L"at " + BodyName(_system, _seat.body);
-  caption.details = flying ? L"You are aboard a ship, arriving " + ClockText(_seat.flight->arrival, _now) +
+  caption.details = flying ? L"You are aboard a ship, arriving " + ClockText(_seat.flight->arrival, _now, _startSinceMonday) +
                                L". Every delay is measured from where the ship is."
                            : L"Every delay is measured from here.";
   return caption;
