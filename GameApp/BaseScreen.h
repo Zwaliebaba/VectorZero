@@ -56,6 +56,13 @@ public:
   /// Does what a card of the rail asks: a site opens its sheet, the queue is marked, a place is marked.
   void Jump(const RailJump& _jump) noexcept;
 
+  /// Whether the top bar offers "Briefing", the way to the seat screens. Under --base the base view
+  /// is the only screen, and only the developer is offered the old ones (ADR-035).
+  void OfferBriefing(bool _offered) noexcept
+  {
+    m_offersBriefing = _offered;
+  }
+
 private:
   void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result);
   void ShowPool(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
@@ -64,6 +71,7 @@ private:
   void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
 
   SiteSheet m_sheet;
+  bool m_offersBriefing = true;
   EventRail m_rail;
   std::optional<std::uint32_t> m_selected;  // the site whose sheet is open, ringed on the body
   bool m_markQueue = false;                 // a card jumped to the queue

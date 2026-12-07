@@ -92,10 +92,18 @@ namespace
 
 } // namespace
 
-HostedRun::HostedRun()
-  : m_desk(BuildDesk(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, HOSTED_RUN_SEED, Raids::Fortnight)),
-    m_brief(BriefOf(*m_desk))
+HostedRun::HostedRun(Scenario _scenario)
 {
+  if (_scenario == Scenario::FirstWeek)
+  {
+    m_week = std::make_unique<FirstWeek>(MakeFirstWeek(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+    m_brief = BriefOf(*m_week);
+  }
+  else
+  {
+    m_desk = BuildDesk(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, HOSTED_RUN_SEED, Raids::Fortnight);
+    m_brief = BriefOf(*m_desk);
+  }
   Attach();
 }
 
@@ -117,27 +125,55 @@ bool HostedRun::Begin(std::int32_t _delayScaleHundredths, std::uint64_t _raidSee
   }
   m_brief = BriefOf(*desk);
   m_desk = std::move(desk);
+  m_week.reset();
+  Attach();
+  return true;
+}
+
+bool HostedRun::BeginFirstWeek(std::int32_t _delayScaleHundredths)
+{
+  if (_delayScaleHundredths < 0)
+  {
+    return false;
+  }
+  std::unique_ptr<FirstWeek> week;
+  try
+  {
+    week = std::make_unique<FirstWeek>(MakeFirstWeek(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
+  }
+  catch (const std::exception&)
+  {
+    return false;
+  }
+  m_brief = BriefOf(*week);
+  m_week = std::move(week);
+  m_desk.reset();
   Attach();
   return true;
 }
 
 void HostedRun::CatchUp(CommonLogic::SimTime _now)
 {
-  if (_now > m_desk->universe.Now())
+  if (_now > Held().Now())
   {
-    static_cast<void>(m_desk->universe.AdvanceTo(_now));
+    static_cast<void>(Held().AdvanceTo(_now));
   }
 }
 
 CommonLogic::SeatLocation HostedRun::SeatNow() const
 {
-  return SeatLocationOf(*m_desk);
+  return SeatLocationOf(Held(), Seat());
 }
 
 CommonLogic::SeatLocation SeatLocationOf(const RulersDesk& _desk)
 {
-  const World& world = _desk.universe.Truth();
-  const Place& seat = world.PlaceAt(world.SeatPlace(_desk.seat));
+  return SeatLocationOf(_desk.universe, _desk.seat);
+}
+
+CommonLogic::SeatLocation SeatLocationOf(const Universe& _universe, CommonLogic::SeatId _seat)
+{
+  const World& world = _universe.Truth();
+  const Place& seat = world.PlaceAt(world.SeatPlace(_seat));
   if (!seat.aboard.has_value())
   {
     return {seat.body, std::nullopt};
@@ -148,19 +184,19 @@ CommonLogic::SeatLocation SeatLocationOf(const RulersDesk& _desk)
 
 std::optional<CommonLogic::OrderMoments> HostedRun::Draft(const CommonLogic::OrderRequest& _request) const
 {
-  return m_desk->universe.Draft(m_desk->seat, _request);
+  return Held().Draft(Seat(), _request);
 }
 
 std::optional<CommonLogic::OperationPreview> HostedRun::Preview(const CommonLogic::OrderRequest& _request) const
 {
-  return m_desk->universe.PreviewOperation(m_desk->seat, _request);
+  return Held().PreviewOperation(Seat(), _request);
 }
 
 std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& _request)
 {
   const std::optional<CommonLogic::OrderMoments> drafted = Draft(_request);
   const std::optional<CommonLogic::ChoiceRecord> choice = InPersonChoice(_request, drafted);
-  const std::optional<std::uint64_t> sent = m_desk->universe.Submit(m_desk->seat, _request);
+  const std::optional<std::uint64_t> sent = Held().Submit(Seat(), _request);
   if (sent.has_value() && choice.has_value())
   {
     m_recorder->ChosenInPerson(*choice);
@@ -183,20 +219,20 @@ void HostedRun::Attach()
   {
     governors.emplace_back(region.region, region.governor);
   }
-  const RulersDesk* const desk = m_desk.get();
-  RunRecorder::LandsAt lands = [desk, governors](CommonLogic::PlaceId _region, CommonLogic::SimTime _sent)
+  const Universe* const universe = &Held();
+  const CommonLogic::SeatId seat = Seat();
+  RunRecorder::LandsAt lands = [universe, seat, governors](CommonLogic::PlaceId _region, CommonLogic::SimTime _sent)
   {
     const auto governor = std::ranges::find(governors, _region, &std::pair<CommonLogic::PlaceId, CommonLogic::BodyId>::first);
     if (governor == governors.end())
     {
       return _sent;
     }
-    const CommonLogic::SeatLink link{SeatLocationOf(*desk), governor->second, desk->universe.DelayScaleHundredths()};
-    return link.Lands(desk->universe.System(), _sent);
+    const CommonLogic::SeatLink link{SeatLocationOf(*universe, seat), governor->second, universe->DelayScaleHundredths()};
+    return link.Lands(universe->System(), _sent);
   };
-  m_recorder =
-    std::make_unique<RunRecorder>(DelayScaleHundredths(), m_desk->universe.Truth().MessagesSent(), std::move(lands), std::move(names));
-  m_desk->universe.SetRecorder(m_recorder.get());
+  m_recorder = std::make_unique<RunRecorder>(DelayScaleHundredths(), Held().Truth().MessagesSent(), std::move(lands), std::move(names));
+  Held().SetRecorder(m_recorder.get());
   m_logsContinued = false;
 }
 
@@ -206,7 +242,7 @@ std::optional<CommonLogic::ChoiceRecord> HostedRun::InPersonChoice(const CommonL
   CommonLogic::ChoiceRecord choice;
   choice.at = Now();
   choice.region = m_recorder->RegionName(_request.recipient);
-  const World& world = m_desk->universe.Truth();
+  const World& world = Held().Truth();
   switch (_request.kind)
   {
   case CommonLogic::OrderKind::Answer:
@@ -346,7 +382,7 @@ bool HostedRun::WriteLogs(const std::filesystem::path& _runFolder)
 
 std::vector<std::byte> HostedRun::SaveBytes() const
 {
-  return m_desk->universe.Save().Bytes();
+  return Held().Save().Bytes();
 }
 
 bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleHundredths)
@@ -356,14 +392,42 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
   {
     return false;
   }
-  // The ids of section 12's desk are given out in the same order every time it is built, so a
-  // fresh desk names what the loaded universe holds (HostedRunTests::TheDeskHandsOutItsIdsInAFixedOrder).
-  auto desk = std::make_unique<RulersDesk>(MakeRulersDesk(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
-  desk->universe = std::move(*universe);
-  m_brief = BriefOf(*desk);
-  m_desk = std::move(desk);
+  // A save of one scenario never becomes a run of the other (ADR-035): its star system says which.
+  const CommonLogic::SystemKind system = universe->Truth().SystemOf();
+  if (system != (m_desk ? CommonLogic::SystemKind::Arden : CommonLogic::SystemKind::Valen))
+  {
+    return false;
+  }
+  // The ids of section 12's desk, and of the first week, are given out in the same order every time
+  // each is built, so a fresh one names what the loaded universe holds
+  // (HostedRunTests::TheDeskHandsOutItsIdsInAFixedOrder, TheFirstWeekHandsOutItsIdsInAFixedOrder).
+  if (m_desk)
+  {
+    auto desk = std::make_unique<RulersDesk>(MakeRulersDesk(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
+    desk->universe = std::move(*universe);
+    m_brief = BriefOf(*desk);
+    m_desk = std::move(desk);
+  }
+  else
+  {
+    auto week = std::make_unique<FirstWeek>(MakeFirstWeek(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
+    week->universe = std::move(*universe);
+    m_brief = BriefOf(*week);
+    m_week = std::move(week);
+  }
   Attach();
   return true;
+}
+
+std::optional<CommonLogic::SystemKind> SavedSystem(std::vector<std::byte> _bytes)
+{
+  NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForReading(std::move(_bytes));
+  const std::optional<Universe> universe = Universe::Load(archive);
+  if (!universe.has_value())
+  {
+    return std::nullopt;
+  }
+  return universe->Truth().SystemOf();
 }
 
 std::optional<Universe> LoadUniverse(std::vector<std::byte> _bytes, std::int32_t _delayScaleHundredths)
@@ -384,7 +448,7 @@ bool HostedRun::RevealTruth(const std::filesystem::path& _runFolder) const
   {
     return false;
   }
-  const std::string text = FormatTruth(m_desk->universe);
+  const std::string text = FormatTruth(Held());
   file.write(text.data(), static_cast<std::streamsize>(text.size()));
   return static_cast<bool>(file);
 }
@@ -475,6 +539,38 @@ CommonLogic::SeatBrief BriefOf(const RulersDesk& _desk)
     {_desk.paleGuard, _desk.paleGuardCommand, "the Pale Guard"},          {_desk.relief, _desk.reliefCommand, "R-1"},
   };
   brief.aboard = world.PlaceAt(world.SeatPlace(_desk.seat)).aboard;
+  return brief;
+}
+
+CommonLogic::SeatBrief BriefOf(const FirstWeek& _week)
+{
+  const Universe& universe = _week.universe;
+  const World& world = universe.Truth();
+  CommonLogic::SeatBrief brief;
+  brief.seat = _week.seat;
+  brief.empire = PLAYER_EMPIRE;
+  brief.system = CommonLogic::SystemKind::Valen;
+
+  const Place& place = world.PlaceAt(_week.start.region);
+  CommonLogic::BriefRegion region;
+  region.region = _week.start.region;
+  region.name = "Cradle";
+  region.governor = place.body;
+  for (const Settlement& settlement : world.Settlements())
+  {
+    if (settlement.region == _week.start.region)
+    {
+      region.settlements.push_back({settlement.body, settlement.kind});
+    }
+  }
+  for (const std::uint32_t pool : place.pools)
+  {
+    region.pools.push_back({pool, universe.PoolResource(pool)});
+  }
+  region.doctrine = place.doctrine;
+  region.odds = place.odds;
+  brief.regions.push_back(std::move(region));
+  brief.aboard = world.PlaceAt(world.SeatPlace(_week.seat)).aboard;
   return brief;
 }
 

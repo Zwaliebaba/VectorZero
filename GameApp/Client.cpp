@@ -80,7 +80,8 @@ constexpr double SEAT_FRAME_FLOOR_SECONDS = 0.1;
 Client::Client()
   : m_ui([this](std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidthPixels)
          { return m_text.Measure(_text, _style, _maxWidthPixels); }),
-    m_arden(CommonLogic::MakeArden())
+    m_arden(CommonLogic::MakeArden()),
+    m_system(CommonLogic::MakeArden())
 {
 }
 
@@ -103,10 +104,24 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     return EXIT_STARTUP_FAILED;
   }
 
+  // --base runs the first week, not the Ruler's Desk the server began with (ADR-035).
+  if (m_options.base && m_runHost.newRun)
+  {
+    NewRunRequest firstWeek;
+    firstWeek.firstWeek = true;
+    if (!m_runHost.newRun(firstWeek))
+    {
+      MessageBoxW(nullptr, L"The first week could not be built.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
+      return EXIT_STARTUP_FAILED;
+    }
+  }
+
   // The run saved in the folder, if the server accepts it; otherwise the run the server began with
-  // goes on, from the clock this client started.
+  // goes on, from the clock this client started. A run of the other scenario is kept as it is: this
+  // run is neither saved over it nor logged beside it, and the player is told so (ADR-035).
+  const std::wstring kept = m_runHost.keptRun ? m_runHost.keptRun(m_options.runFolder) : std::wstring();
   bool resumedRun = false;
-  if (m_runHost.load)
+  if (kept.empty() && m_runHost.load)
   {
     if (const std::optional<RunResume> resumed = m_runHost.load(m_options.runFolder); resumed.has_value())
     {
@@ -115,9 +130,17 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
       resumedRun = true;
     }
   }
-  m_savePolicy.emplace(WallClock::WallNow());
-  // The drill is offered at a launch with no saved run, until it is skipped or played (ADR-023).
-  m_drill.Start(!resumedRun, m_options.runFolder);
+  if (kept.empty())
+  {
+    m_savePolicy.emplace(WallClock::WallNow());
+  }
+  else
+  {
+    MessageBoxW(nullptr, kept.c_str(), WINDOW_TITLE, MB_OK | MB_ICONINFORMATION);
+  }
+  // The drill is offered at a launch with no saved run, until it is skipped or played (ADR-023). It
+  // is the Ruler's Desk's, and --base does not offer it.
+  m_drill.Start(!resumedRun && !m_options.base, m_options.runFolder);
   m_seat.SetHints(ReadSeenHints(m_options.runFolder));
   if (m_options.base)
   {
@@ -350,11 +373,14 @@ void Client::ShowDeveloperControls()
   }
   if (action.newRun.has_value())
   {
+    // Under --base a new run is a new first week (ADR-035).
+    NewRunRequest request = *action.newRun;
+    request.firstWeek = m_options.base;
     if (!m_runHost.newRun)
     {
       m_devStatus = L"This build has no server to start a run in.";
     }
-    else if (m_runHost.newRun(*action.newRun) && m_dev.BeginRun(*action.newRun, wall, m_clock.Anchor(), m_marks))
+    else if (m_runHost.newRun(request) && m_dev.BeginRun(request, wall, m_clock.Anchor(), m_marks))
     {
       m_devStatus = L"A new run began.";
       m_lastVisitEnd.reset();
@@ -397,11 +423,31 @@ void Client::ShowDeveloperControls()
   }
 }
 
+const CommonLogic::StarSystem& Client::SystemOf(const SeatFeed& _feed)
+{
+  // The map follows the run: the system its brief names, made once when it changes (ADR-035).
+  const CommonLogic::SystemKind kind = _feed.brief != nullptr ? _feed.brief->system : CommonLogic::SystemKind::Arden;
+  if (kind != m_systemKind)
+  {
+    m_system = CommonLogic::MakeSystem(kind);
+    m_systemKind = kind;
+  }
+  return m_system;
+}
+
 void Client::OpenBase()
 {
-  m_baseFixture.emplace(BaseFixture::Moment::Start);
-  m_baseOffset = m_baseFixture->Now() - m_clock.Now();
+  // The fixture stands in only for the dev page's base view over the Ruler's Desk, which has no
+  // outpost; --base reads the first week's (ADR-035).
+  m_baseFixture.reset();
+  if (!m_options.base)
+  {
+    m_baseFixture.emplace(BaseFixture::Moment::Start);
+    m_baseOffset = m_baseFixture->Now() - m_clock.Now();
+  }
   m_base = BaseScreen{};
+  // Under --base the base view is the only screen: the seat screens are the developer's (ADR-035).
+  m_base.OfferBriefing(!m_options.base || m_dev.Enabled());
   m_baseOpen = true;
 }
 
@@ -415,9 +461,19 @@ double Client::ShowBase()
   if (seat.view != nullptr && !seat.view->Outposts().empty())
   {
     const CommonLogic::OutpostReading& reading = seat.view->Outposts().front();
-    const std::wstring place =
-      reading.report.body.index < m_arden.BodyCount() ? Widen(m_arden.BodyAt(reading.report.body).name) : std::wstring(L"Outpost");
-    m_baseFeed.SetNames({place, L"Home base", {}});
+    const CommonLogic::StarSystem& system = SystemOf(seat);
+    std::wstring place = L"Outpost";
+    std::wstring placeLine = L"Home base";
+    if (reading.report.body.index < system.BodyCount())
+    {
+      const CommonLogic::Body& body = system.BodyAt(reading.report.body);
+      place = Widen(body.name);
+      placeLine = std::format(L"Home base · {}", Widen(system.GroupAt(body.group).name));
+    }
+    // The first week starts at FIRST_WEEK_START_HOUR on its first day, the Ruler's Desk at 07:00.
+    const CommonLogic::SimDuration start = CommonLogic::SimDuration::Hours(
+      seat.brief != nullptr && seat.brief->system == CommonLogic::SystemKind::Valen ? CommonLogic::FIRST_WEEK_START_HOUR : RUN_START_HOUR);
+    m_baseFeed.SetNames({place, placeLine, {}, start});
     m_baseFeed.Read(reading.report, reading.received);
     m_baseFeed.ReadOrders(seat.view->Orders());
     snapshot = m_baseFeed.Snapshot(m_clock.Now());
@@ -456,7 +512,7 @@ double Client::ShowBase()
 std::optional<double> Client::ShowSeat()
 {
   SeatFeed feed = m_runHost.seat();
-  feed.system = &m_arden;
+  feed.system = &SystemOf(feed);
   feed.now = m_clock.Now();
   if (const std::optional<Moment>& last = m_visits.LastStart(); last.has_value() && last->sim <= feed.now)
   {
@@ -615,7 +671,8 @@ void Client::PassOnVisits()
       }
     }
     m_lastVisitEnd = visit.end.sim;
-    if (m_visitLog)
+    // A run that is not saved, beside a kept one, is not logged either (ADR-035).
+    if (m_visitLog && m_savePolicy.has_value())
     {
       m_visitLog(MakeVisitRecord(visit, m_marks, counts));
     }

@@ -42,6 +42,10 @@ struct RunHost
   /// What the seat may do.
   SeatOrders orders;
 
+  /// Why the run saved in the run folder is kept as it is, neither loaded nor saved over: it is a run
+  /// of the other scenario (ADR-035). Empty when there is none, or when load may read it.
+  std::function<std::wstring(const std::filesystem::path&)> keptRun;
+
   /// Restores the run saved in the run folder, if there is one the server accepts, and hands back
   /// the client's half of it. Nothing, and the run as it was, otherwise (MvpPlan 3.7).
   std::function<std::optional<RunResume>(const std::filesystem::path&)> load;

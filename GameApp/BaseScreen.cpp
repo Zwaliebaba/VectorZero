@@ -115,8 +115,9 @@ constexpr float LIGHT_TOWARD = 0.70f;
 /// What a row of the queue builds: "Upgrading Mine 1", or a new module on its site.
 [[nodiscard]] std::wstring QueueLine(const BaseQueueEntry& _entry)
 {
-  std::wstring what = _entry.level > 1 ? std::format(L"Upgrading {}", ModuleLevelName(_entry.kind, _entry.level - 1))
-                                       : std::format(L"New, on site {}", _entry.site + 1);
+  std::wstring what = _entry.level > 1       ? std::format(L"Upgrading {}", ModuleLevelName(_entry.kind, _entry.level - 1))
+                      : _entry.site == WALLS ? std::wstring(L"New, round the base")
+                                             : std::format(L"New, on site {}", _entry.site + 1);
   return what;
 }
 
@@ -287,22 +288,25 @@ void BaseScreen::ShowTopBar(NeuronClient::Ui& _ui, const Rect& _bar, const BaseS
   const bool twoRows = _bar.Height() > 1.8f * target;
   const Rect firstRow = {_bar.left + spacing, _bar.top, _bar.right - spacing, twoRows ? _bar.top + target : _bar.bottom};
 
-  // "Briefing" at the far right: the way back to the seat screens while they stand (D117).
-  const float buttonWidth = std::max(target * 2.2f, _ui.Measure(L"Briefing", bold, _bar.Width()).width + spacing * 2.0f);
+  // "Briefing" at the far right: the way back to the seat screens while they stand (D117), where
+  // they are offered.
+  const float buttonWidth =
+    m_offersBriefing ? std::max(target * 2.2f, _ui.Measure(L"Briefing", bold, _bar.Width()).width + spacing * 2.0f) : 0.0f;
   const Rect button = {firstRow.right - buttonWidth, firstRow.Center().y - target * 0.5f, firstRow.right,
                        firstRow.Center().y + target * 0.5f};
-  if (_ui.Button(NeuronClient::MakeId("base-briefing"), button, L"Briefing", NeuronClient::Emphasis::Secondary))
+  if (m_offersBriefing && _ui.Button(NeuronClient::MakeId("base-briefing"), button, L"Briefing", NeuronClient::Emphasis::Secondary))
   {
     _result.close = true;
   }
 
   // The clock and the day of the run, left of the button.
   const std::wstring clock = Widen(CommonLogic::FormatClock(_base.now, _base.startSinceMonday));
-  const auto day = static_cast<std::int64_t>((_base.now - SimTime{}).InDays()) + 1;
+  // Days are counted from the run's first Monday, as the clock beside them reads.
+  const auto day = static_cast<std::int64_t>(((_base.now - SimTime{}) + _base.startSinceMonday).InDays()) + 1;
   const std::wstring dayText = std::format(L"day {}", day);
   // A pixel or two over the measure, so that trailing text is never cut to "…" by rounding.
   const float clockWidth = std::max(_ui.Measure(clock, bold, _bar.Width()).width, _ui.Measure(dayText, regular, _bar.Width()).width) + 2.0f;
-  const float clockRight = button.left - spacing;
+  const float clockRight = m_offersBriefing ? button.left - spacing : firstRow.right;
   const float textTop = firstRow.Center().y - lineHeight;
   TextStyle boldRight = bold;
   boldRight.align = NeuronClient::TextAlign::Trailing;
@@ -797,7 +801,8 @@ void BaseScreen::ShowQueue(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
 
     const float textLeft = ringAt.x + ring * 0.5f + spacing;
     const std::wstring when = DurationText(entry.finishes - _base.now);
-    const std::wstring whenLine = building ? std::wstring(L"left") : L"done " + ClockText(entry.finishes, _base.now);
+    const std::wstring whenLine =
+      building ? std::wstring(L"left") : L"done " + ClockText(entry.finishes, _base.now, _base.startSinceMonday);
     const float whenWidth =
       std::max(_ui.Measure(when, bold, inner.Width()).width, _ui.Measure(whenLine, regular, inner.Width()).width) + 2.0f;
     const float textTop = row.Center().y - lineHeight;

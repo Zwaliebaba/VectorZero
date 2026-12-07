@@ -27,6 +27,7 @@ struct NewRunRequest
 {
   std::int32_t delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS;
   std::optional<std::uint64_t> raidSeed;
+  bool firstWeek = false; // a new first week (SA.4, ADR-035) instead of the Ruler's Desk; raidSeed is then ignored
 };
 
 /// The developer controls of MvpPlan 3.8, offered only behind --dev. Each acts on the client's
