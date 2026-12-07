@@ -76,9 +76,19 @@ struct Game
   {
     return universe.PoolAmountTenths(start.propellant);
   }
+  /// Orders the next level of _kind: a new module on the first free site, as a tap would choose it.
   std::expected<std::int32_t, BuildRefusal> Build(ModuleKind _kind)
   {
-    return universe.OrderBuild(start.outpost, _kind);
+    std::optional<std::int32_t> site;
+    for (std::int32_t index = 0; Outpost().QueuedLevel(_kind) == 0 && index < Outpost().Sites(); ++index)
+    {
+      if (!Outpost().ModuleAt(index).has_value())
+      {
+        site = index;
+        break;
+      }
+    }
+    return universe.OrderBuild(start.outpost, _kind, site);
   }
   std::expected<void, ResearchRefusal> Research(ResearchItem _item)
   {
@@ -274,7 +284,8 @@ public:
       universe.AddOutpost({veil.value_or(GameLogic::SettlementId{}), 2, 4, GameLogic::ModuleLevels{1, 0, 0, 0, 0, 0, 0, 0, 0, 0}});
     Assert::IsTrue(away.has_value());
     Assert::IsTrue(universe.BuildRefusalAt(away.value_or(0), ModuleKind::Lab) == BuildRefusal::NotAtHome);
-    Assert::IsFalse(universe.BuildRefusalAt(away.value_or(0), ModuleKind::Mine).has_value());
+    Assert::IsTrue(universe.BuildRefusalAt(away.value_or(0), ModuleKind::Lab, 1) == BuildRefusal::NotAtHome);
+    Assert::IsFalse(universe.BuildRefusalAt(away.value_or(0), ModuleKind::Mine, 1).has_value());
     Assert::IsTrue(universe.HomeOutpostOf(EMPIRE) == game.start.outpost);
   }
 

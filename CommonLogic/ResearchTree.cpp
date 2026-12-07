@@ -135,8 +135,7 @@ ModuleCost ResearchRefund(ResearchItem _item, bool _underWay) noexcept
   {
     return cost;
   }
-  return {cost.materialsTenths * RESEARCH_UNDER_WAY_REFUND_PERCENT / PERCENT,
-          cost.propellantTenths * RESEARCH_UNDER_WAY_REFUND_PERCENT / PERCENT};
+  return {cost.materialsTenths * UNDER_WAY_REFUND_PERCENT / PERCENT, cost.propellantTenths * UNDER_WAY_REFUND_PERCENT / PERCENT};
 }
 
 std::optional<ResearchItem> ResearchNeededFor(ModuleKind _kind, std::int32_t _level) noexcept

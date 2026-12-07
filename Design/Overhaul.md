@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D125); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D127); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D125). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D127). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -286,7 +286,7 @@ The owner decided these on 7 December 2026, after the model of 3.1 had been run 
 
 **Set aside:** lowering Mine output now; and raising the price of strength.
 
-### 2.10 Stage A's plan, and the trader
+### 2.10 Stage A's plan, the trader, and builds and full stores
 
 The owner decided these on 7 December 2026.
 
@@ -300,6 +300,17 @@ The owner decided these on 7 December 2026.
 
 - An instant swap, in stage A only.
 - No traders in stage A.
+
+**Decided (D126). A build is paid when it is ordered, and can be cancelled.** Its goods are taken when it is queued, so the queue never stalls overnight for want of goods. A build that is still waiting can be cancelled for a full refund; a build under way can be cancelled for half its cost, rounded down to whole tenths of each good. Cancelling frees the build's site, its staff and its queue slot.
+
+**Set aside:**
+
+- Paying when it is ordered, with no way to cancel.
+- Paying when a crew starts the build, so that the queue can stall.
+
+**Decided (D127). In stage A, output above a store's limit is lost.** The rail warns when a store is full. D45's policy of spending or shipping what lies above the limit comes with convoys, in stage B.
+
+**Set aside:** pausing production when a store is full.
 
 ## 3. The outpost's modules
 

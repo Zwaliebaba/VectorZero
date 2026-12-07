@@ -93,7 +93,7 @@ enum class ResearchCancelRefusal : std::uint8_t
 [[nodiscard]] SimDuration ResearchDuration(ResearchItem _item) noexcept;
 
 /// What taking _item out of the queue gives back: its whole cost while it waits, and
-/// RESEARCH_UNDER_WAY_REFUND_PERCENT of it, rounded down to whole tenths of each good, once the Lab
+/// UNDER_WAY_REFUND_PERCENT of it, rounded down to whole tenths of each good, once the Lab
 /// works on it (as a build does, D126).
 [[nodiscard]] ModuleCost ResearchRefund(ResearchItem _item, bool _underWay) noexcept;
 

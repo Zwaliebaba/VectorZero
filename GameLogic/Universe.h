@@ -86,6 +86,10 @@ public:
   /// The first store of _resource that _region keeps, if it keeps one.
   [[nodiscard]] std::optional<std::uint32_t> StoreOf(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const;
 
+  /// Whether _region's store of _resource is full now: what is made beyond its limit is lost (D127),
+  /// and the rail warns of it (SA.6). False for a region that keeps no such store.
+  [[nodiscard]] bool StoreIsFull(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const;
+
   /// Whether _pool holds _priceTenths above its reserve. A founding and a build are paid only from
   /// that (the owner's answer of 5 December 2026). The trader's price is an emergency payment, which
   /// is what a reserve is for, and may spend it. A buy-off is paid in kind from what lies above the
@@ -258,16 +262,25 @@ public:
     return m_outposts;
   }
 
-  /// Why the next level of _kind may not be queued at _outpost now, its cost included; nothing when it
-  /// may. A build is paid only from what the stores hold above their reserves (D45).
-  [[nodiscard]] std::optional<CommonLogic::BuildRefusal> BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind) const;
+  /// Why the next level of _kind may not be queued at _outpost now, on _site, its cost included;
+  /// nothing when it may. A new module needs the free site the player tapped, and an upgrade stays on
+  /// its own (D85). A build is paid only from what the stores hold above their reserves (D45).
+  [[nodiscard]] std::optional<CommonLogic::BuildRefusal> BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
+                                                                        std::optional<std::int32_t> _site = std::nullopt) const;
 
-  /// Queues the next level of _kind at _outpost now, and takes its cost from the stores of its region
+  /// Queues the next level of _kind at _outpost now, a new module on _site, and takes its cost from the stores of its region
   /// at once (D21, D45). A crew starts it as soon as one is free, and it is built in its time, by an
   /// event, whether the game is open or not. The level queued; or, with nothing paid or queued, why
   /// not. An order given at the outpost itself: the seat's path to it comes with its screens (SA.5).
   std::expected<std::int32_t, CommonLogic::BuildRefusal> OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
-                                                                    bool _urgent = false);
+                                                                    std::optional<std::int32_t> _site = std::nullopt, bool _urgent = false);
+
+  /// Cancels the build of _kind queued at _outpost now (D126). A build that waits gives back its
+  /// whole cost and one under way half of it (CancelRefund), into the stores of its region up to
+  /// their limits; what does not fit is lost (D127). Its site, staff and slot are freed, a build
+  /// under way no longer completes, and its crew starts the next build that waits. What was given
+  /// back, or why nothing was canceled.
+  std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> CancelBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
 
   // ── Research (D88, D89, D106, D108, D109; SA.2, ADR-031) ────────────────────────────────────────
 
@@ -439,9 +452,6 @@ private:
   /// _empire's research, or nothing before its first item is ordered.
   [[nodiscard]] Research* ResearchFor(CommonLogic::EmpireId _empire) noexcept;
 
-  /// Puts _amountTenths back into _pool now, up to its limit, if there is an amount.
-  void GiveBack(std::uint32_t _pool, std::int64_t _amountTenths);
-
   /// The region of _outpost's settlement.
   [[nodiscard]] CommonLogic::PlaceId RegionOf(const Outpost& _outpost) const;
 
@@ -461,6 +471,9 @@ private:
 
   /// Takes _priceTenths from _pool now, if there is a price.
   void Pay(std::uint32_t _pool, std::int64_t _priceTenths);
+
+  /// Puts _refundTenths back into _pool now, if there is a refund, up to its limit.
+  void Refund(std::uint32_t _pool, std::int64_t _refundTenths);
 
   /// Convoys held at _body by its standing to leave now, unless an order holds them.
   void ReleaseHeld(CommonLogic::BodyId _body);

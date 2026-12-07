@@ -20,7 +20,7 @@ The figures are `Overhaul.md` 3.1's, which are provisional and tuned on G0; the 
 ### Where the state lives
 
 - **`CommonLogic/ResearchTree.h`** holds what the tree is: `ResearchItem`, the thirteen items of 3.1, numbered branch by branch in the order of 3.1's table (Reach, Sight, Drive, Guard); the branches; and the functions that read 3.1's tables. These are an item's branch and tier, the item before it in its branch, the Lab level that opens its tier, its cost and time, what cancelling it gives back, and which module levels wait on which item. It also holds `ResearchRefusal` and `ResearchCancelRefusal`. Nothing in it holds state, so the client half can read the same rules when SA.5 shows them.
-- **`CommonLogic/Tuning.h`** holds the figures in a section of their own: the four tiers, the charter, the queue's two slots, the levels of the Array and the Shipyard that wait on research, and the refund. Every one is commented provisional.
+- **`CommonLogic/Tuning.h`** holds the figures in a section of their own: the four tiers, the charter, the queue's two slots, and the levels of the Array and the Shipyard that wait on research. Every one is commented provisional.
 - **`GameLogic/Research.h`** is the state of one empire: a flag for each item, and the Lab's queue. It keeps the rules that need nothing else.
 - **`GameLogic::Universe`** keeps one `Research` for each empire that has ordered an item, in the order first ordered. It finds the empire's Lab, pays for items, fires their completions and answers what is unlocked.
 
@@ -42,7 +42,7 @@ The figures are `Overhaul.md` 3.1's, which are provisional and tuned on G0; the 
 ### Costs and cancelling
 
 - **An item is paid when it is ordered,** in full, from the home region's stores, and only from what they hold above their reserves (D45), as a build is.
-- **Cancelling follows D126:** an item that waits gives back its whole cost, and the item under way half of it (`RESEARCH_UNDER_WAY_REFUND_PERCENT`), rounded down to the tenth. What is given back goes into the home stores up to their limits; what does not fit is lost, as output past a limit is. The item under way, cancelled, has its completion taken out of the event queue, and the item that waits starts at once.
+- **Cancelling follows D126:** an item that waits gives back its whole cost, and the item under way half of it (`UNDER_WAY_REFUND_PERCENT`, the build queue's), rounded down to the tenth. What is given back goes into the home stores up to their limits; what does not fit is lost, as output past a limit is. The item under way, cancelled, has its completion taken out of the event queue, and the item that waits starts at once.
 - **An item that a queued item waits on is not cancelled** (`ResearchCancelRefusal::NeededByQueued`). The player cancels the later item first. Cancelling both at once would take back something the player did not tap.
 
 ### What an item unlocks
@@ -63,13 +63,13 @@ As SA.1's format 12 is not yet released, SA.2 extends it rather than counting on
 
 | The universe holds | Save |
 |---|---|
-| D94's start and no research, as in SA.1's 607 bytes | 615 bytes |
-| A Lab 1 built, and no research ordered | 615 bytes |
-| The settler ship under way | 676 bytes |
-| And the guard ship waiting | 678 bytes |
-| Both researched, the queue empty | 637 bytes |
+| D94's start and no research: SA.1's save, with the 8 bytes of the empty count | 625 bytes |
+| A Lab 1 built, and no research ordered | 625 bytes |
+| The settler ship under way | 686 bytes |
+| And the guard ship waiting | 688 bytes |
+| Both researched, the queue empty | 647 bytes |
 
-An empire's research with an empty queue writes 22 bytes; an item that waits adds 2, and the item under way 10 and its event. The S3.8 MVP scenario, which has no outpost and no research, saves 30,351 bytes where it saved 30,343, the 8 bytes of the empty count, and fires the same 608,080 events and sends the same 817 messages (`ScaleTests`' log line).
+An empire's research with an empty queue writes 22 bytes; an item that waits adds 2, and the item under way 10 and its event. The S3.8 MVP scenario, which has no outpost and no research, saves 30,351 bytes where SA.1's saved 30,343, the 8 bytes of the empty count, and fires the same 608,080 events and sends the same 817 messages (`ScaleTests`' log line).
 
 ### The charter by day 7
 
@@ -77,9 +77,9 @@ An empire's research with an empty queue writes 22 bytes; an item that waits add
 
 ### Tests
 
-`CommonLogicTests` grows from 106 tests to 111, with `ResearchTreeTests`' 5: the four branches of thirteen items, the Lab's tiers, the costs and times, the refund, and the three gated modules and nothing else.
+`CommonLogicTests` grows from 107 tests to 112, with `ResearchTreeTests`' 5: the four branches of thirteen items, the Lab's tiers, the costs and times, the refund, and the three gated modules and nothing else.
 
-`GameLogicTests` grows from 184 tests to 194, with `ResearchTests`' 10:
+`GameLogicTests` grows from 190 tests to 200, with `ResearchTests`' 10:
 
 - no research until a Lab stands, and no Lab away from home;
 - the Lab's levels opening the later tiers, and an item after the one before it;
@@ -93,6 +93,8 @@ An empire's research with an empty queue writes 22 bytes; an item that waits add
 - the charter by day 7, rushed.
 
 Three of SA.1's tests change with the layout and the gate: `OutpostTests`' Defences at Command 2 now wait for Dug-in defences, and `OutpostTests`' and `DoctrineTests`' format checks find the count of research at the end of the save.
+
+The refund is SA.1's `UNDER_WAY_REFUND_PERCENT` (D126), shared with the build queue, and a refund goes back through SA.1's `Universe::Refund`.
 
 ## What it forecloses
 

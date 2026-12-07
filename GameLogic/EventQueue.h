@@ -44,7 +44,7 @@ enum class EventKind : std::uint8_t
   TraderCalls = 20,     // the trader calls at its ports
   OperationStep = 21,   // subject: the operation; value: the step, as Operation.h numbers them
   BuildDone = 22,       // subject: the region; value: the build, an index into its governor's builds
-  ModuleBuilt = 23,     // subject: the base; value: the kind of module its build finishes (SA.1)
+  ModuleBuilt = 23,     // subject: the outpost; value: the kind of module its build finishes (SA.1)
   ResearchDone = 24,    // subject: the empire; value: the item of research its Lab finishes (SA.2)
 };
 

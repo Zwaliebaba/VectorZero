@@ -418,8 +418,4 @@ inline constexpr std::int32_t RESEARCH_QUEUE_SLOTS = 2;
 /// Defences need Dug-in defences from level 1. Provisional (Overhaul.md 3.1, tuned on G0).
 inline constexpr std::int32_t ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3;
 inline constexpr std::int32_t SHIPYARD_LEVEL_NEEDING_FREIGHTER = 3;
-
-/// An item cancelled while the Lab works on it gives back this share of a hundred of its cost; one
-/// that waits gives back all of it, as a build does (D126).
-inline constexpr std::int64_t RESEARCH_UNDER_WAY_REFUND_PERCENT = 50;
 } // namespace CommonLogic

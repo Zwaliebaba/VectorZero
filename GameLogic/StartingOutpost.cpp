@@ -42,6 +42,13 @@ std::optional<StartingOutpost> AddStartingOutpost(Universe& _universe, CommonLog
   desc.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Command)] = CommonLogic::START_COMMAND_LEVEL;
   desc.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Mine)] = CommonLogic::START_MINE_LEVEL;
   desc.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::IceWorks)] = CommonLogic::START_ICE_WORKS_LEVEL;
+  // Command on site 0, the Mine on site 1 and the Ice works on site 2 (D94).
+  ModuleSites sites{};
+  sites.fill(NO_SITE);
+  sites[static_cast<std::size_t>(CommonLogic::ModuleKind::Command)] = 0;
+  sites[static_cast<std::size_t>(CommonLogic::ModuleKind::Mine)] = 1;
+  sites[static_cast<std::size_t>(CommonLogic::ModuleKind::IceWorks)] = 2;
+  desc.sites = sites;
   const std::optional<std::uint32_t> outpost = _universe.AddOutpost(desc);
   if (!outpost.has_value())
   {

@@ -33,9 +33,9 @@ constexpr std::uint32_t UNIVERSE_FORMAT = 12;
 // two flags and the two presence bytes of its predicted events.
 constexpr std::size_t POOL_BYTES = 8 + 8 + 8 + 8 + 1 + 8 + 8 + 1 + 1 + 1 + 1;
 
-// An outpost: its settlement, its fewer sites, its Command's highest level, a level for each kind of
+// An outpost: its settlement, its fewer sites, its Command's highest level, a level and a site for each kind of
 // module, and the count of its queue.
-constexpr std::size_t OUTPOST_BYTES = 2 + 4 + 4 + 4 * std::size_t{CommonLogic::MODULE_KIND_COUNT} + 8;
+constexpr std::size_t OUTPOST_BYTES = 2 + 4 + 4 + (4 + 1) * std::size_t{CommonLogic::MODULE_KIND_COUNT} + 8;
 
 // An empire's research: its empire, a flag for each item, and the count of its queue.
 constexpr std::size_t RESEARCH_BYTES = 1 + std::size_t{CommonLogic::RESEARCH_ITEM_COUNT} + 8;
@@ -292,14 +292,15 @@ std::optional<std::uint32_t> Universe::AddOutpost(const Outpost::Desc& _desc)
   return index;
 }
 
-std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind) const
+std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
+                                                                  std::optional<std::int32_t> _site) const
 {
   if (_outpost >= m_outposts.size())
   {
     return CommonLogic::BuildRefusal::NoSuchOutpost;
   }
   const Outpost& outpost = m_outposts[_outpost];
-  const std::optional<CommonLogic::BuildRefusal> refusal = outpost.RefusalFor(_kind);
+  const std::optional<CommonLogic::BuildRefusal> refusal = outpost.RefusalFor(_kind, _site);
   if (refusal == CommonLogic::BuildRefusal::HighestLevel || refusal == CommonLogic::BuildRefusal::NotAllowedYet)
   {
     return refusal;
@@ -334,9 +335,9 @@ std::optional<CommonLogic::BuildRefusal> Universe::BuildRefusalAt(std::uint32_t 
 }
 
 std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std::uint32_t _outpost, CommonLogic::ModuleKind _kind,
-                                                                            bool _urgent)
+                                                                            std::optional<std::int32_t> _site, bool _urgent)
 {
-  if (const std::optional<CommonLogic::BuildRefusal> refusal = BuildRefusalAt(_outpost, _kind))
+  if (const std::optional<CommonLogic::BuildRefusal> refusal = BuildRefusalAt(_outpost, _kind, _site))
   {
     return std::unexpected(*refusal);
   }
@@ -345,9 +346,56 @@ std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std:
   const CommonLogic::PlaceId region = RegionOf(outpost);
   Pay(StoreOf(region, CommonLogic::Resource::Materials).value_or(0), cost.materialsTenths);
   Pay(StoreOf(region, CommonLogic::Resource::Propellant).value_or(0), cost.propellantTenths);
-  const std::int32_t level = outpost.Enqueue(_kind, _urgent);
+  const std::int32_t level = outpost.Enqueue(_kind, _site, _urgent);
   outpost.StartWaiting(_outpost, m_now, m_queue);
   return level;
+}
+
+std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> Universe::CancelBuild(std::uint32_t _outpost,
+                                                                                         CommonLogic::ModuleKind _kind)
+{
+  if (_outpost >= m_outposts.size())
+  {
+    return std::unexpected(CommonLogic::CancelRefusal::NoSuchOutpost);
+  }
+  Outpost& outpost = m_outposts[_outpost];
+  const std::optional<QueuedBuild> canceled = outpost.Cancel(_kind);
+  if (!canceled.has_value())
+  {
+    return std::unexpected(CommonLogic::CancelRefusal::NotQueued);
+  }
+  if (canceled->done.has_value())
+  {
+    // A build under way has its one completion pending (IsConsistent), found by what it carries.
+    std::optional<EventHandle> completion;
+    static_cast<void>(m_queue.AllOf(
+      [&](const Event& _event)
+      {
+        if (_event.kind == EventKind::ModuleBuilt && _event.subject == _outpost && _event.value == static_cast<std::int64_t>(_kind) &&
+            _event.time == *canceled->done)
+        {
+          completion = _event.Handle();
+          return false;
+        }
+        return true;
+      }));
+    if (completion.has_value())
+    {
+      static_cast<void>(m_queue.Cancel(*completion));
+    }
+  }
+  const CommonLogic::ModuleCost refund = CommonLogic::CancelRefund(_kind, canceled->level, canceled->done.has_value());
+  const CommonLogic::PlaceId region = RegionOf(outpost);
+  if (const std::optional<std::uint32_t> materials = StoreOf(region, CommonLogic::Resource::Materials))
+  {
+    Refund(*materials, refund.materialsTenths);
+  }
+  if (const std::optional<std::uint32_t> propellant = StoreOf(region, CommonLogic::Resource::Propellant))
+  {
+    Refund(*propellant, refund.propellantTenths);
+  }
+  outpost.StartWaiting(_outpost, m_now, m_queue);
+  return refund;
 }
 
 std::optional<std::uint32_t> Universe::HomeOutpostOf(CommonLogic::EmpireId _empire) const
@@ -484,11 +532,11 @@ std::expected<CommonLogic::ModuleCost, CommonLogic::ResearchCancelRefusal> Unive
     const CommonLogic::PlaceId region = RegionOf(m_outposts[*home]);
     if (const std::optional<std::uint32_t> materials = StoreOf(region, CommonLogic::Resource::Materials))
     {
-      GiveBack(*materials, refund.materialsTenths);
+      Refund(*materials, refund.materialsTenths);
     }
     if (const std::optional<std::uint32_t> propellant = StoreOf(region, CommonLogic::Resource::Propellant))
     {
-      GiveBack(*propellant, refund.propellantTenths);
+      Refund(*propellant, refund.propellantTenths);
     }
   }
   research->StartNext(m_now, m_queue);
@@ -503,15 +551,6 @@ void Universe::FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::Rese
     return;
   }
   research->StartNext(m_now, m_queue);
-}
-
-void Universe::GiveBack(std::uint32_t _pool, std::int64_t _amountTenths)
-{
-  if (_amountTenths > 0)
-  {
-    m_pools.at(_pool).pool.Add(m_now, _amountTenths);
-    Predict(_pool);
-  }
 }
 
 void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind)
@@ -610,6 +649,21 @@ void Universe::Pay(std::uint32_t _pool, std::int64_t _priceTenths)
     m_pools.at(_pool).pool.Add(m_now, -_priceTenths);
     Predict(_pool);
   }
+}
+
+void Universe::Refund(std::uint32_t _pool, std::int64_t _refundTenths)
+{
+  if (_refundTenths > 0)
+  {
+    m_pools.at(_pool).pool.Add(m_now, _refundTenths);
+    Predict(_pool);
+  }
+}
+
+bool Universe::StoreIsFull(CommonLogic::PlaceId _region, CommonLogic::Resource _resource) const
+{
+  const std::optional<std::uint32_t> store = StoreOf(_region, _resource);
+  return store.has_value() && PoolAmountTenths(*store) >= PoolLimitTenths(*store);
 }
 
 bool Universe::CanPayAboveReserve(std::uint32_t _pool, std::int64_t _priceTenths) const
