@@ -4,6 +4,8 @@
 #include "LightDelay.h"
 #include "Module.h"
 #include "OpportunityOffer.h"
+#include "OutpostReport.h"
+#include "PlaceView.h"
 #include "Pool.h"
 #include "RulersDesk.h"
 #include "SaveArchive.h"
@@ -263,6 +265,39 @@ public:
     Assert::AreEqual(1.0, sensor.reach.hardBurnMeters / CommonLogic::METERS_PER_AU, 1e-9);
     Assert::AreEqual(0.1, sensor.reach.lowBurnMeters / CommonLogic::METERS_PER_AU, 1e-9);
     Assert::AreEqual(50'000.0, sensor.reach.coastingMeters / CommonLogic::METERS_PER_KILOMETER, 1e-6);
+  }
+
+  // ADR-034: Cradle's outpost reports itself to the seat beside it from the start, so the seat's base
+  // view has D94's outpost and D128's stores before the player does anything.
+  TEST_METHOD(TheSeatHoldsAReportOfCradleAtTheStart)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    static_cast<void>(week.universe.AdvanceTo(SimTime::Start() + SimDuration::Seconds(1)));
+
+    const CommonLogic::OutpostReading* reading = week.universe.View(week.seat).FindOutpost(week.start.outpost);
+    if (reading == nullptr)
+    {
+      throw std::logic_error("The seat has no report of Cradle's outpost.");
+    }
+    const CommonLogic::OutpostReport& report = reading->report;
+    Assert::IsTrue(report.body == week.cradle);
+    Assert::IsTrue(report.region == week.start.region);
+    Assert::IsTrue(report.asOf == SimTime::Start());
+    Assert::AreEqual(1, report.state.Level(ModuleKind::Command));
+    Assert::AreEqual(1, report.state.Level(ModuleKind::Mine));
+    Assert::AreEqual(1, report.state.Level(ModuleKind::IceWorks));
+    Assert::AreEqual(6, report.state.Sites());
+    Assert::AreEqual(3, report.state.SitesUsed());
+    Assert::IsTrue(report.queue.empty());
+
+    const CommonLogic::StoreReport* materials = report.Store(CommonLogic::Resource::Materials);
+    const CommonLogic::StoreReport* propellant = report.Store(CommonLogic::Resource::Propellant);
+    if (materials == nullptr || propellant == nullptr)
+    {
+      throw std::logic_error("The report does not carry Cradle's two stores.");
+    }
+    Assert::AreEqual(CommonLogic::START_MATERIALS * CommonLogic::TENTHS_PER_UNIT, materials->amountTenths);
+    Assert::AreEqual(CommonLogic::START_PROPELLANT * CommonLogic::TENTHS_PER_UNIT, propellant->amountTenths);
   }
 
   // D122 and D50: the scout leaves at 10:00 on day 3, is sighted at the seat within minutes, and

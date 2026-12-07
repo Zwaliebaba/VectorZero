@@ -314,6 +314,12 @@ public:
     return m_stream.Answer(*this, _seat, _index, _take);
   }
 
+  /// What _outpost tells its empire's seats of itself now (ADR-034): its state as the rules read it,
+  /// its queue with when each build finishes if nothing more is added and what canceling it would
+  /// give back, and its region's stores. It is sent whenever the outpost or one of those stores
+  /// changes; the seat's base view is drawn from the last one that reached it.
+  [[nodiscard]] CommonLogic::OutpostReport OutpostReportOf(std::uint32_t _outpost) const;
+
   /// A sensor that sweeps from now on, every SENSOR_SWEEP_SECONDS.
   std::optional<CommonLogic::SensorId> AddSensor(CommonLogic::EmpireId _empire, CommonLogic::BodyId _body, CommonLogic::PlaceId _region,
                                                  const CommonLogic::SensorReach& _reach)
@@ -438,6 +444,8 @@ private:
   /// The build of _kind at _outpost is done: its module stands a level higher, what that level gives
   /// takes effect, and a crew it frees starts the next build that waits.
   void FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind);
+  /// Sends the empire's seats the report of every outpost of _region (ADR-034).
+  void ReportOutposts(CommonLogic::PlaceId _region);
 
   /// The region of _outpost's settlement.
   [[nodiscard]] CommonLogic::PlaceId RegionOf(const Outpost& _outpost) const;

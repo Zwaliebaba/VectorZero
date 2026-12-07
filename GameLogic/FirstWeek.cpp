@@ -83,6 +83,15 @@ FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t
   week.marrow = Body(valen, "Marrow");
   week.tessalyReach = Body(valen, "Tessaly Reach");
 
+  // The seat first, at Cradle: the ruler is at the home base, and nothing the player holds is far
+  // away. Placed before the outpost, it hears the outpost's first report (ADR-034).
+  const std::optional<CommonLogic::SeatId> seat = universe.AddSeat(PLAYER_EMPIRE, week.cradle);
+  if (!seat.has_value())
+  {
+    throw std::logic_error("Cradle cannot hold the seat");
+  }
+  week.seat = *seat;
+
   // D94's outpost, with D128's stores, at the run's start.
   const std::optional<StartingOutpost> start = AddStartingOutpost(universe, PLAYER_EMPIRE, week.cradle);
   if (!start.has_value())
@@ -91,16 +100,13 @@ FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t
   }
   week.start = *start;
 
-  // Command's own sensor (3.1), then the seat beside it: the ruler is at the home base, and nothing
-  // the player holds is far away.
+  // Command's own sensor (3.1).
   const std::optional<CommonLogic::SensorId> sensor = universe.AddSensor(PLAYER_EMPIRE, week.cradle, week.start.region, PaleHarborReach());
-  const std::optional<CommonLogic::SeatId> seat = universe.AddSeat(PLAYER_EMPIRE, week.cradle);
-  if (!sensor.has_value() || !seat.has_value())
+  if (!sensor.has_value())
   {
-    throw std::logic_error("Cradle cannot hold its sensor or the seat");
+    throw std::logic_error("Cradle cannot hold its sensor");
   }
   week.commandSensor = *sensor;
-  week.seat = *seat;
 
   // The raiders, with their base and D122's two raids.
   universe.SetHostile(PLAYER_EMPIRE, RAIDER_EMPIRE);

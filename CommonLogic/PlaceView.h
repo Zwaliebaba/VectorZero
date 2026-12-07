@@ -8,6 +8,7 @@
 #include "SimTime.h"
 #include "Track.h"
 
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <utility>
@@ -39,6 +40,7 @@ struct OrderRecord
   std::optional<SimTime> acknowledged; // when the acknowledgement reached the seat
   std::optional<SimTime> resultKnown;  // when the report that it was done reached the seat
   bool lapsed = false;                 // it reached its recipient after its premise had gone, or could not be done (D41)
+  std::optional<BuildRefusal> refusal; // a build order refused when it landed, and why (ADR-034)
   std::vector<Expectation> expected;   // an operation's marks, in the order of their moments
 
   /// The first mark not yet filled, or nothing when every one has been: the desk's "next report due".
@@ -73,6 +75,15 @@ struct LastTransmissionReading
 };
 
 /// The last report heard from one of the empire's settlements.
+/// The last report of one of the empire's outposts, and when it reached the place (ADR-034).
+struct OutpostReading
+{
+  OutpostReport report;
+  SimTime received;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 struct SettlementReading
 {
   SettlementReport report;
@@ -181,6 +192,14 @@ public:
   }
   [[nodiscard]] const SettlementReading* FindSettlement(BodyId _settlement) const noexcept;
 
+  /// The last report of each of the empire's outposts that has reported, in the order of the
+  /// outposts (ADR-034).
+  [[nodiscard]] std::span<const OutpostReading> Outposts() const noexcept
+  {
+    return m_outposts;
+  }
+  [[nodiscard]] const OutpostReading* FindOutpost(std::uint32_t _outpost) const noexcept;
+
   /// What shadows have seen, one for each contact, in the order of the contacts.
   [[nodiscard]] std::span<const IdentificationReading> Identifications() const noexcept
   {
@@ -209,6 +228,7 @@ private:
   void Receive(const SituationReport& _report, SimTime _received);
   void Receive(const Summary& _summary, SimTime _received);
   void Receive(const OperationReport& _report, SimTime _received);
+  void Receive(const OutpostReport& _report, SimTime _received);
   void Receive(const PoolReport& _report, SimTime _asOf, SimTime _received);
 
   std::vector<Track> m_tracks;
@@ -220,6 +240,7 @@ private:
   std::vector<SettlementReading> m_settlements;         // in the order of their bodies
   std::vector<IdentificationReading> m_identifications; // in the order of their contacts
   std::vector<SituationReading> m_situations;           // in the order of their regions and ids
+  std::vector<OutpostReading> m_outposts;               // in the order of the outposts
 };
 
 } // namespace CommonLogic

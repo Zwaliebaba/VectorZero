@@ -54,7 +54,7 @@ SA.2 (research) and SA.3 (ships and the trader's ship) are built beside this tas
 
 - **The outpost.** SA.1's `AddStartingOutpost` puts the outpost on Cradle at the run's start: a region with its two stores holding `START_MATERIALS` and `START_PROPELLANT`, a home settlement, and Command, Mine and Ice works at level 1 on three of six sites.
 - **Command's own sensor** stands at Cradle. 3.1 gives it as Pale Harbor's class: 1 AU hard burn, 0.1 AU low burn, 50,000 km coasting. It is added by the scenario, not by the outpost. The Array's reach, which would change it, comes with a later task.
-- **The seat is at Cradle**, through `AddSeat` with no ship to be aboard. Nothing the player holds is far away.
+- **The seat is at Cradle**, through `AddSeat` with no ship to be aboard. Nothing the player holds is far away. It is added before the outpost, so that it hears the outpost's first report (ADR-034) and holds a report of Cradle from the start.
 - **The run starts at 19:00 on day 1** (`FIRST_WEEK_START_HOUR`), the start of D50's first session as `Model.py` plays it. `FirstWeekTime(day, hour, minute)` turns the scenario's days into sim time, so day 3 at 10:00 is 39 hours in.
 
 ### The threats (D122), as a raid plan
@@ -75,14 +75,14 @@ The two raids are a `RaidPlan`, applied by S4.9's machinery, so the rules of det
 | The scout | Day 3, 10:00 | 1 point (see below) | Day 5, 10:31 | Day 3, 10:05 |
 | The raid of week 2 | Day 9, 10:00 | 2 points | Day 11, 10:31 | Day 9, 10:05 |
 
-**The scout is one point (D134).** `Fight`, a force's strength and the sensors' bands are all whole points (ADR-010, MvpPlan 3.6). 3.1's scout is half a point. The two ways to hold half a point were:
+**The scout is one point (D134).** `Fight`, a force's strength and the sensors' bands are all whole points (ADR-010, MvpPlan 3.6). 3.1's scout was half a point. The two ways to hold half a point were:
 
 - tenths in the force, which changes the fight rules, the strength band and every save of a force;
 - the scout as one point.
 
 This ADR proposed the second, and the owner decided it as D134: **no fight rule changes**. The scout is `SCOUT_STRENGTH_POINTS = 1`, the least a force holds, and is as strong as one guard ship, not weaker as D122 says. A guard ship at Cradle is dug in, so the fight counts it at 2 (section 13's `DUG_IN_POINTS`). The scout counts 2 against its own 1, refuses battle at three to two and goes home. The guard loses nothing, no siege starts, and D122's "a player who answers it in person always holds" stands.
 
-`Model.py` plays half a point that fights and is destroyed. Here, the scout turns away. Set aside with D134: tenths of a point in a force, and a guard of 2 points against a scout of 1, which would double every strength in stage A.
+`Model.py` played half a point that fought and was destroyed; since D134 its fight follows GameLogic's, and the scout turns away there too. Set aside with D134: tenths of a point in a force, and a guard of 2 points against a scout of 1, which would double every strength in stage A.
 
 ### The opportunity stream (D120, 3.1)
 
@@ -155,7 +155,7 @@ The fortnight's mix is a small sample of the pinned stream. It is short of trade
 
 `GameLogicTests` grows from 190 to 203 tests with `FirstWeekTests`:
 
-- **The layout and the start.** The base is 0.5 AU from Hollin through the fortnight. The start is D94's on Cradle: the stores at D128's start, the seat at Cradle, nothing far away, and Command's sensor.
+- **The layout and the start.** The base is 0.5 AU from Hollin through the fortnight. The start is D94's on Cradle: the stores at D128's start, the seat at Cradle, holding Cradle's outpost report from the start, nothing far away, and Command's sensor.
 - **The scout.** It is sighted at the seat 4 to 5 minutes after it leaves, at least a day ahead, and arrives at 10:31 on day 5 (to the hour).
 - **The week-2 raid.** It has 2 points, arrives on day 11, and is sighted at least two days ahead, less ten minutes.
 - **A guard ship holds against the scout.** It stays at Cradle with its point and no siege starts. Without it, the scout lays siege.

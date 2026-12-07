@@ -304,6 +304,7 @@ std::optional<std::uint32_t> Universe::AddOutpost(const Outpost::Desc& _desc)
   m_outposts.push_back(std::move(outpost));
   UpdateOutput(index);
   UpdateStores(region);
+  ReportOutposts(region);
   return index;
 }
 
@@ -347,6 +348,7 @@ std::expected<std::int32_t, CommonLogic::BuildRefusal> Universe::OrderBuild(std:
   Pay(StoreOf(region, CommonLogic::Resource::Propellant).value_or(0), cost.propellantTenths);
   const std::int32_t level = outpost.Enqueue(_kind, _site, _urgent);
   outpost.StartWaiting(_outpost, m_now, m_queue);
+  ReportOutposts(region);
   return level;
 }
 
@@ -394,6 +396,7 @@ std::expected<CommonLogic::ModuleCost, CommonLogic::CancelRefusal> Universe::Can
     Refund(*propellant, refund.propellantTenths);
   }
   outpost.StartWaiting(_outpost, m_now, m_queue);
+  ReportOutposts(region);
   return refund;
 }
 
@@ -425,6 +428,70 @@ void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _
     break;
   }
   m_outposts[_outpost].StartWaiting(_outpost, m_now, m_queue);
+  ReportOutposts(RegionOf(m_outposts[_outpost]));
+}
+
+CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) const
+{
+  CommonLogic::OutpostReport report;
+  if (_outpost >= m_outposts.size())
+  {
+    return report;
+  }
+  const Outpost& outpost = m_outposts[_outpost];
+  report.outpost = _outpost;
+  report.body = m_world.SettlementAt(outpost.SettlementOf()).body;
+  report.region = RegionOf(outpost);
+  report.asOf = m_now;
+  report.state = outpost.State();
+
+  // When each build finishes if nothing more is added: those under way when their crews finish
+  // them, and those that wait, in order, on the crew that falls idle first.
+  std::vector<CommonLogic::SimTime> crews;
+  for (const QueuedBuild& build : outpost.Queue())
+  {
+    if (build.done.has_value())
+    {
+      crews.push_back(*build.done);
+    }
+  }
+  while (static_cast<std::int32_t>(crews.size()) < outpost.Crews())
+  {
+    crews.push_back(m_now);
+  }
+  for (const QueuedBuild& build : outpost.Queue())
+  {
+    CommonLogic::QueuedBuildReport entry{build.kind, build.level, build.done, build.done.value_or(m_now), {}};
+    if (!build.done.has_value() && !crews.empty())
+    {
+      const auto idle = std::ranges::min_element(crews);
+      *idle = *idle + CommonLogic::BuildDuration(build.kind, build.level);
+      entry.finishes = *idle;
+    }
+    entry.refund = CommonLogic::CancelRefund(build.kind, build.level, build.done.has_value());
+    report.queue.push_back(entry);
+  }
+
+  for (const CommonLogic::Resource resource : {CommonLogic::Resource::Materials, CommonLogic::Resource::Propellant})
+  {
+    if (const std::optional<std::uint32_t> store = StoreOf(report.region, resource))
+    {
+      report.stores.push_back({resource, PoolAmountTenths(*store), PoolLimitTenths(*store), PoolReserveTenths(*store),
+                               m_pools[*store].pool.RatePerDayTenths(), StoreIsFull(report.region, resource)});
+    }
+  }
+  return report;
+}
+
+void Universe::ReportOutposts(CommonLogic::PlaceId _region)
+{
+  for (std::uint32_t index = 0; index < m_outposts.size(); ++index)
+  {
+    if (RegionOf(m_outposts[index]) == _region)
+    {
+      m_world.Broadcast(_region, OutpostReportOf(index), m_now, m_delayScaleHundredths, m_queue);
+    }
+  }
 }
 
 CommonLogic::PlaceId Universe::RegionOf(const Outpost& _outpost) const
@@ -1726,6 +1793,17 @@ void Universe::Predict(std::uint32_t _pool)
   if (state.empty != wasEmpty)
   {
     UpdateRegionOf(_pool);
+  }
+
+  // An outpost's report carries its region's stores, so a change to one is reported (ADR-034).
+  for (const Outpost& outpost : m_outposts)
+  {
+    const CommonLogic::PlaceId region = RegionOf(outpost);
+    if (StoreOf(region, state.resource) == _pool)
+    {
+      ReportOutposts(region);
+      return;
+    }
   }
 }
 
