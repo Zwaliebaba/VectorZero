@@ -2,6 +2,7 @@
 
 #include "Catalogue.h"
 #include "Module.h"
+#include "OutpostReport.h"
 #include "ShipKind.h"
 #include "SimTime.h"
 #include "StarSystem.h"
@@ -104,6 +105,49 @@ struct ShipOffer
   }
 };
 
+/// One of the base's ships (SA.3), as its report gives it, with the places it names in words.
+struct BaseShip
+{
+  std::uint32_t ship = 0; // the universe's index for it, which a SendShip order names
+  CommonLogic::ShipKind kind = CommonLogic::ShipKind::Survey;
+  CommonLogic::ShipStatus status = CommonLogic::ShipStatus::Docked;
+  CommonLogic::BodyId body;                 // docked or founding there; flying, where it left from
+  CommonLogic::BodyId to;                   // flying: where it lands
+  std::wstring place;                       // body's name
+  std::wstring toPlace;                     // to's name, when flying
+  std::optional<CommonLogic::SimTime> ends; // flying: when it lands; founding: when the founding is done
+  CommonLogic::ShipErrand errand = CommonLogic::ShipErrand::Move;
+};
+
+/// What the send sheet is opened on (SA.3, D166): a ship, a destination, or both. From the ships
+/// strip it names the ship; from the system map's "Send a ship here" it names the body; the sheet then
+/// offers every send that fits.
+struct SendRequest
+{
+  std::optional<std::uint32_t> ship;
+  std::optional<CommonLogic::BodyId> to;
+};
+
+/// One way to send one ship (SA.3): where, on what errand, and when it would land and what it would
+/// cost, by the flight rules on the client's map; or why it cannot go, as far as the seat can tell. A
+/// reason only the server knows comes back as the order's result (ADR-034).
+struct SendOption
+{
+  std::uint32_t ship = 0;
+  CommonLogic::ShipKind kind = CommonLogic::ShipKind::Survey;
+  CommonLogic::BodyId to;
+  std::wstring toPlace;
+  CommonLogic::ShipErrand errand = CommonLogic::ShipErrand::Move;
+  std::optional<CommonLogic::SimTime> lands;
+  std::int64_t propellantTenths = 0;
+  std::optional<CommonLogic::SendRefusal> refusal;
+
+  [[nodiscard]] bool Allowed() const noexcept
+  {
+    return !refusal.has_value();
+  }
+};
+
 /// The name of a kind of ship on screen: "Survey ship", "Settler", "Guard ship".
 [[nodiscard]] std::wstring ShipLabel(CommonLogic::ShipKind _kind);
 
@@ -147,10 +191,12 @@ struct RailJump
   enum class Kind : std::uint8_t
   {
     None,
-    Site,  // a build site of the base on screen
-    Queue, // the build queue
-    Place, // another place: the body _index of the base's NearPlace list
-    Answer // a situation to answer: the _index-th of the seat's view's Situations() (ADR-036)
+    Site,   // a build site of the base on screen
+    Queue,  // the build queue
+    Place,  // another place: the body _index of the base's NearPlace list
+    Answer, // a situation to answer: the _index-th of the seat's view's Situations() (ADR-036)
+    // An offer to take or decline: the stream's _index-th opportunity (D120, ADR-033).
+    Opportunity
   };
 
   Kind kind = Kind::None;
@@ -172,6 +218,7 @@ struct RailItem
   std::optional<CommonLogic::SimTime> at;        // News: when it happened. In flight, coming up: when it is due.
   std::optional<CommonLogic::SimTime> decideBy;  // Decision: by when; nothing is "No deadline"
   bool changeBy = false;                         // Decision: decideBy is the last moment a standing-order change lands (ADR-036)
+  bool expires = false;                          // Decision: decideBy is when an offer expires (D120, ADR-033)
   std::optional<CommonLogic::SimTime> lightLeft; // a fact from a distance: its age runs from here
   RailJump jump;
 };
@@ -195,6 +242,7 @@ struct BaseSnapshot
   std::vector<BaseShipQueueEntry> shipQueue; // the Shipyard's, the one under way first (SA.3)
   std::int32_t berths = 0;                   // what Command and the Dock give (D97)
   std::int32_t berthsUsed = 0;               // by the base's ships and those its Shipyard is to build
+  std::vector<BaseShip> ships;               // the ships whose berths it holds, in the order they were built
   PoolReading pool;
   std::vector<NearPlace> nearPlaces;
   std::vector<RailItem> rail;
@@ -261,8 +309,28 @@ struct AnswerOffer
   std::optional<CommonLogic::SimTime> decideBy;
 };
 
+/// What the offer sheet shows for one opportunity of the rail (D120, ADR-033): what it gives and
+/// costs, by the stream's figures, and when it expires, from the seat's report of it.
+struct OpportunityCard
+{
+  std::uint32_t opportunity = 0; // the stream's index of it
+  std::wstring title;            // "A derelict near Marrow"
+  std::wstring gives;            // "5 materials"
+  std::wstring costs;            // "1 propellant", or "Nothing"
+  std::wstring note;             // how and when it is paid and carried out
+  CommonLogic::SimTime expires;
+  bool answerable = false; // still open, and not yet answered
+  std::wstring lands;      // "Arrives there 10:12. You hear the result from 10:24."
+};
+
 /// The few words that say why _offer may not be ordered: "Needs Guard ship researched at the Lab."
 [[nodiscard]] std::wstring ShipRefusalText(const ShipOffer& _offer, const BaseSnapshot& _base);
+
+/// The few words that say why _option may not be sent: "It is a survey ship: it cannot found."
+[[nodiscard]] std::wstring SendRefusalText(const SendOption& _option);
+
+/// What a send does, in a few words: "Survey Veil", "Found on Veil", "Go to Veil".
+[[nodiscard]] std::wstring SendErrandText(const SendOption& _option);
 
 /// What the base view may ask of the base model. Each is the model's, reached through a host; an
 /// empty one does nothing.
@@ -276,12 +344,23 @@ struct BaseOrders
   /// Makes _response the standing answer to the _index-th situation's kind, in its region
   /// (OrderKind::SetStandingAnswer). True when sent.
   std::function<bool(std::uint32_t, CommonLogic::Response)> standing;
+  /// The offer sheet of the stream's _index-th opportunity, while the seat has heard of it; nothing
+  /// otherwise (D120, ADR-033).
+  std::function<std::optional<OpportunityCard>(std::uint32_t)> opportunityCard;
+  /// Takes the _index-th opportunity, or declines it (OrderKind::TakeOpportunity,
+  /// DeclineOpportunity). True when sent.
+  std::function<bool(std::uint32_t, bool)> answerOpportunity;
   /// The ships the Shipyard could build now: every kind it builds, allowed or not (SA.3).
   std::function<std::vector<ShipOffer>()> shipOffers;
   /// Orders a ship of _kind at the Shipyard. True when the order was sent.
   std::function<bool(CommonLogic::ShipKind)> orderShip;
   /// Cancels the ship at _place in the Shipyard's queue, with D126's refund. True when sent.
   std::function<bool(std::uint32_t)> cancelShip;
+  /// Every send that fits _request: each docked ship of the base to each body, on each errand its kind
+  /// does, allowed or not (SA.3, D166).
+  std::function<std::vector<SendOption>(const SendRequest&)> sendOptions;
+  /// Sends _ship to _to on _errand (OrderKind::SendShip). True when the order was sent.
+  std::function<bool(std::uint32_t, CommonLogic::BodyId, CommonLogic::ShipErrand)> sendShip;
 
   /// Every module that could go on _site: its next level, allowed or not.
   std::function<std::vector<SiteOffer>(std::uint32_t)> offers;
@@ -314,6 +393,14 @@ struct BaseOrders
   {
     return standing ? standing(_situation, _response) : false;
   }
+  [[nodiscard]] std::optional<OpportunityCard> OpportunityCardFor(std::uint32_t _opportunity) const
+  {
+    return opportunityCard ? opportunityCard(_opportunity) : std::nullopt;
+  }
+  bool AnswerOpportunity(std::uint32_t _opportunity, bool _take) const
+  {
+    return answerOpportunity ? answerOpportunity(_opportunity, _take) : false;
+  }
   [[nodiscard]] std::vector<ShipOffer> ShipOffers() const
   {
     return shipOffers ? shipOffers() : std::vector<ShipOffer>{};
@@ -325,6 +412,14 @@ struct BaseOrders
   bool CancelShip(std::uint32_t _place) const
   {
     return cancelShip ? cancelShip(_place) : false;
+  }
+  [[nodiscard]] std::vector<SendOption> SendOptions(const SendRequest& _request) const
+  {
+    return sendOptions ? sendOptions(_request) : std::vector<SendOption>{};
+  }
+  bool SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand) const
+  {
+    return sendShip ? sendShip(_ship, _to, _errand) : false;
   }
 };
 

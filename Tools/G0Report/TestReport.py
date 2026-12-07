@@ -1,0 +1,71 @@
+"""Tests Report.py on a fixture run folder in the format the game writes (SA.10's acceptance).
+
+usage: python Tools/G0Report/TestReport.py
+
+The fixture's Visits.csv is what GameAppTests' VisitLogTests writes for its scripted week: six days
+of seven, the fourth missed, and the sixth's late visit past midnight. Two rows are added: one taken
+five hours behind UTC on day 7, which must still count for day 7, and one after a developer control
+was used, which must not count. Its Milestones.csv has D50's first session inside the first visit.
+"""
+
+import sys
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import Report  # noqa: E402
+
+FIXTURE = HERE / 'Fixture'
+
+
+class ReportTests(unittest.TestCase):
+
+  def setUp(self) -> None:
+    self.report = Report.Measure(FIXTURE)
+
+  def test_returns_are_counted_by_local_day(self) -> None:
+    self.assertEqual([2, 2, 1, 0, 1, 1, 2], self.report.per_day)
+    self.assertEqual(6, self.report.returned)
+
+  def test_a_visit_past_midnight_counts_for_its_start(self) -> None:
+    visit = next(visit for visit in self.report.visits if visit.number == 7)
+    self.assertEqual(6, visit.day)
+
+  def test_a_change_of_time_zone_moves_no_day(self) -> None:
+    # 18:00 five hours behind UTC is already the next day in the first visits' zone.
+    visit = next(visit for visit in self.report.visits if visit.number == 9)
+    self.assertEqual(7, visit.day)
+
+  def test_a_run_that_stopped_counting_is_left_out(self) -> None:
+    self.assertNotIn(10, [visit.number for visit in self.report.visits])
+    self.assertEqual(1, self.report.left_out)
+
+  def test_the_first_and_last_three_days_are_compared(self) -> None:
+    self.assertAlmostEqual(5 / 3, self.report.first_three_mean)
+    self.assertAlmostEqual(4 / 3, self.report.last_three_mean)
+
+  def test_both_readings_of_the_median_by_day_four(self) -> None:
+    self.assertEqual([840, 1260, 600, None, 900, 1800, 450], self.report.median_by_day)
+    self.assertEqual(720, self.report.median_first_four)
+
+  def test_the_first_session_is_placed_in_its_visit(self) -> None:
+    self.assertEqual('+0d 00:20:00.000 Mon 07:20, in visit 1', self.report.first_session)
+
+  def test_a_later_week_reads_its_own_days(self) -> None:
+    second = Report.Measure(FIXTURE, 2)
+    self.assertEqual([0] * 7, second.per_day)
+    self.assertEqual(0, second.returned)
+    self.assertIsNone(second.median_first_four)
+
+  def test_the_visits_header_is_the_writers(self) -> None:
+    # GameAppTests' VisitLogTests pins the same header on the writer's side.
+    header = (FIXTURE / Report.VISITS_FILE).read_text(encoding='utf-8').splitlines()[0]
+    self.assertEqual(
+      'visit,start,end,length_seconds,entries_shown,actions_taken,expected_reports_landed,'
+      'expected_opened_with_nothing_to_decide,timeline_opened_with_nothing_to_decide,wanted_this_visit,wants_next_visit,'
+      'counts,delay_scale_hundredths,start_local,end_local', header)
+
+
+if __name__ == '__main__':
+  unittest.main()

@@ -3,6 +3,7 @@
 #include "RunRecorder.h"
 
 #include "Convoy.h"
+#include "FirstSession.h"
 #include "Module.h"
 #include "Outpost.h"
 #include "Ship.h"
@@ -197,9 +198,25 @@ void RunRecorder::EventBegins() noexcept
   m_told.clear();
 }
 
+void RunRecorder::CheckMilestones(const Universe& _universe, CommonLogic::SimTime _now)
+{
+  if (!m_milestonesOf.has_value() || m_firstSessionFound)
+  {
+    return;
+  }
+  if (std::optional<CommonLogic::MilestoneRecord> reached = FirstSessionAt(_universe, m_milestonesOf->seat, m_milestonesOf->empire, _now);
+      reached.has_value())
+  {
+    m_firstSessionFound = true;
+    m_released.milestones.push_back(*reached);
+    m_unwritten.milestones.push_back(std::move(*reached));
+  }
+}
+
 void RunRecorder::EventEnds(const Universe& _universe, const Event& _event)
 {
   m_inEvent = false;
+  CheckMilestones(_universe, _event.time);
   if (m_told.empty() && !AlwaysRecorded(_event.kind))
   {
     return;
@@ -422,6 +439,12 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
   {
     return std::format("{} surveyed at {}{}", BodyName(_system, survey->body), FormatRunTime(survey->surveyed),
                        survey->settledBy.has_value() ? std::format(", settled by empire {}", survey->settledBy->index) : std::string());
+  }
+  if (const auto* opportunity = std::get_if<CommonLogic::OpportunityReport>(&_payload); opportunity != nullptr)
+  {
+    return std::format("opportunity {}: kind {}, state {}{}", opportunity->opportunity, static_cast<int>(opportunity->offer.kind),
+                       static_cast<int>(opportunity->offer.state),
+                       opportunity->trade.has_value() ? (opportunity->trade->traded ? ", traded" : ", nothing traded") : "");
   }
   if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
   {

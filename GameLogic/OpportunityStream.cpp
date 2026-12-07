@@ -8,6 +8,7 @@
 #include "Ship.h"
 #include "Universe.h"
 
+#include <algorithm>
 #include <cstddef>
 
 namespace GameLogic
@@ -25,7 +26,7 @@ using CommonLogic::SimTime;
 
 /// An opportunity's least size in a save: its kind, its state, its origin, three times and the
 /// presence byte of its answer.
-constexpr std::size_t OPPORTUNITY_BYTES = 1 + 1 + 2 + 3 * 8 + 1;
+constexpr std::size_t OPPORTUNITY_BYTES = 1 + 1 + 2 + 3 * 8 + 1 + 1;
 
 /// The draw of a kind: a tenth of the stream, 0 to 9, against the shares of OPPORTUNITY_KINDS.
 constexpr std::uint32_t SHARE_TENTHS = 10;
@@ -112,13 +113,15 @@ void OpportunityStream::Offer(Universe& _universe, std::uint32_t _index)
   OpportunityOffer& opportunity = m_opportunities[_index];
   opportunity.state = OpportunityState::Open;
   static_cast<void>(_universe.m_queue.Schedule(_universe.m_now, opportunity.expires, EventKind::OpportunityExpires, _index, 0));
+  Report(_universe, _index, false);
 }
 
-void OpportunityStream::Expire(std::uint32_t _index)
+void OpportunityStream::Expire(Universe& _universe, std::uint32_t _index)
 {
   if (_index < m_opportunities.size() && m_opportunities[_index].state == OpportunityState::Open)
   {
     m_opportunities[_index].state = OpportunityState::Expired;
+    Report(_universe, _index, false);
   }
 }
 
@@ -143,6 +146,7 @@ std::optional<OpportunityRefusal> OpportunityStream::Answer(Universe& _universe,
   if (!_take)
   {
     opportunity.state = OpportunityState::Declined;
+    Report(_universe, _index, false);
     return std::nullopt;
   }
 
@@ -156,6 +160,7 @@ std::optional<OpportunityRefusal> OpportunityStream::Answer(Universe& _universe,
                           .arrival;
   opportunity.state = OpportunityState::Taking;
   static_cast<void>(_universe.m_queue.Schedule(_universe.m_now, lands, EventKind::OpportunityAnswerLands, _index, 0));
+  Report(_universe, _index, false);
   return std::nullopt;
 }
 
@@ -165,6 +170,46 @@ void OpportunityStream::Land(Universe& _universe, std::uint32_t _index)
   {
     return;
   }
+  CarryOut(_universe, _index);
+  // What came of it is the region's to tell: the seat hears when the light gets there.
+  Report(_universe, _index, true);
+}
+
+void OpportunityStream::Traded(Universe& _universe, std::uint32_t _ship, bool _traded, const TraderGoods& _goods)
+{
+  const auto called = std::ranges::find(m_opportunities, std::optional<std::uint32_t>{_ship}, &OpportunityOffer::trader);
+  if (called == m_opportunities.end())
+  {
+    return;
+  }
+  // The trade is news at the seat when the ship docks, as the light from the base tells it (D140).
+  CommonLogic::TradeOutcome trade;
+  trade.docked = _universe.m_now;
+  trade.traded = _traded;
+  trade.gotMaterialsTenths = _goods.brings.materialsTenths;
+  trade.gotPropellantTenths = _goods.brings.propellantTenths;
+  trade.gaveMaterialsTenths = _goods.takes.materialsTenths;
+  trade.gavePropellantTenths = _goods.takes.propellantTenths;
+  const auto index = static_cast<std::uint32_t>(called - m_opportunities.begin());
+  const World& world = _universe.m_world;
+  const CommonLogic::Vec2 from = world.System().BodyPositionAt(_universe.m_ships.at(_ship).body, _universe.m_now.InSeconds());
+  _universe.m_world.Tell(m_region, from, m_seat, CommonLogic::OpportunityReport{index, m_region, *called, trade}, _universe.m_now,
+                         _universe.m_delayScaleHundredths, _universe.m_queue);
+}
+
+void OpportunityStream::Report(Universe& _universe, std::uint32_t _index, bool _fromRegion) const
+{
+  // Offered, answered and expired are known at the seat as they happen; what the region did, when
+  // its light reaches the seat (ADR-033).
+  World& world = _universe.m_world;
+  const CommonLogic::PlaceId from = _fromRegion ? m_region : world.SeatPlace(m_seat);
+  world.Tell(from, world.PlacePositionAt(from, _universe.m_now.InSeconds()), m_seat,
+             CommonLogic::OpportunityReport{_index, m_region, m_opportunities.at(_index), std::nullopt}, _universe.m_now,
+             _universe.m_delayScaleHundredths, _universe.m_queue);
+}
+
+void OpportunityStream::CarryOut(Universe& _universe, std::uint32_t _index)
+{
   OpportunityOffer& opportunity = m_opportunities[_index];
   const CommonLogic::OpportunityTuning& tuning = CommonLogic::TuningOf(opportunity.kind);
 
@@ -174,7 +219,8 @@ void OpportunityStream::Land(Universe& _universe, std::uint32_t _index)
   // goods; it lapses only when no ship can be sent.
   if (opportunity.kind == OpportunityKind::TraderOffersPropellant || opportunity.kind == OpportunityKind::TraderOffersMaterials)
   {
-    opportunity.state = CallTrader(_universe, opportunity) ? OpportunityState::Taken : OpportunityState::Lapsed;
+    opportunity.trader = CallTrader(_universe, opportunity);
+    opportunity.state = opportunity.trader.has_value() ? OpportunityState::Taken : OpportunityState::Lapsed;
     return;
   }
 
@@ -233,7 +279,7 @@ void OpportunityStream::TakeHoursOffResearch(Universe& _universe, std::int64_t _
   static_cast<void>(_universe.HastenResearch(_universe.m_world.PlaceAt(m_region).empire, SimDuration::Hours(_hours)));
 }
 
-bool OpportunityStream::CallTrader(Universe& _universe, const OpportunityOffer& _offer) const
+std::optional<std::uint32_t> OpportunityStream::CallTrader(Universe& _universe, const OpportunityOffer& _offer) const
 {
   // The trader calls at the home base, Cradle (D125), from the home bound group, so that it docks
   // within hours (D139): from the group's first body that is not the base's own, Veil in Valen. It
@@ -241,7 +287,7 @@ bool OpportunityStream::CallTrader(Universe& _universe, const OpportunityOffer& 
   const std::optional<std::uint32_t> home = _universe.HomeOutpostOf(_universe.m_world.PlaceAt(m_region).empire);
   if (!home.has_value())
   {
-    return false;
+    return std::nullopt;
   }
   const CommonLogic::StarSystem& system = _universe.System();
   const CommonLogic::BodyId base = _universe.m_world.SettlementAt(_universe.m_outposts[*home].SettlementOf()).body;
@@ -256,13 +302,13 @@ bool OpportunityStream::CallTrader(Universe& _universe, const OpportunityOffer& 
   }
   if (!from.has_value())
   {
-    return false;
+    return std::nullopt;
   }
   const CommonLogic::OpportunityTuning& tuning = CommonLogic::TuningOf(_offer.kind);
   TraderGoods goods;
   goods.brings = {tuning.gainMaterials * CommonLogic::TENTHS_PER_UNIT, tuning.gainPropellant * CommonLogic::TENTHS_PER_UNIT};
   goods.takes = {tuning.costMaterials * CommonLogic::TENTHS_PER_UNIT, tuning.costPropellant * CommonLogic::TENTHS_PER_UNIT};
-  return _universe.DispatchTrader(*home, *from, goods).has_value();
+  return _universe.DispatchTrader(*home, *from, goods);
 }
 
 void OpportunityStream::Serialize(NeuronCore::SaveArchive& _archive)
@@ -290,28 +336,10 @@ void OpportunityStream::Serialize(NeuronCore::SaveArchive& _archive)
   }
   for (OpportunityOffer& opportunity : m_opportunities)
   {
-    _archive.Value(opportunity.kind);
-    _archive.Value(opportunity.state);
-    _archive.Value(opportunity.origin.index);
-    SerializeTime(_archive, opportunity.arose);
-    SerializeTime(_archive, opportunity.offered);
-    SerializeTime(_archive, opportunity.expires);
-    bool answered = opportunity.answered.has_value();
-    _archive.Value(answered);
-    SimTime when = opportunity.answered.value_or(SimTime{});
-    if (answered)
+    opportunity.Serialize(_archive);
+    if (!_archive.IsGood())
     {
-      SerializeTime(_archive, when);
-    }
-    if (_archive.IsReading())
-    {
-      if (!_archive.IsGood() || static_cast<std::uint8_t>(opportunity.kind) >= CommonLogic::OPPORTUNITY_KIND_COUNT ||
-          static_cast<std::uint8_t>(opportunity.state) >= CommonLogic::OPPORTUNITY_STATE_COUNT)
-      {
-        _archive.Fail();
-        return;
-      }
-      opportunity.answered = answered ? std::optional<SimTime>{when} : std::nullopt;
+      return;
     }
   }
 }

@@ -62,6 +62,15 @@ SHOTS = {
   't-base-shipyard': ('base-run-shipyard', 'tablet', ['tap:Shipyard 1']),
   'p-base-shipyard': ('base-run-shipyard', 'phone', ['at:390,700']),
   't-base-shipyard-upgrade': ('base-run-shipyard', 'tablet', ['tap:Shipyard 1', 'tap:Upgrade']),
+  't-base-ships': ('base-run-ships', 'tablet', []),
+  't-base-send': ('base-run-ships', 'tablet', ['tap:Survey ship']),
+  'p-base-send': ('base-run-ships', 'phone', ['tap:Survey ship']),
+  't-base-offers': ('base-run-offers', 'tablet', []),
+  'p-base-offers': ('base-run-offers', 'phone', []),
+  't-base-traded': ('base-run-traded', 'tablet', []),
+  't-system-offer': ('system-run-offers', 'tablet', ['tap:A derelict near Marrow', 'wait:500']),
+  't-base-offer-sheet': ('base-run-offers', 'tablet', ['tap:A derelict near Marrow']),
+  'p-base-offer-sheet': ('base-run-offers', 'phone', ['tap:A derelict near Marrow']),
   't-base-assault-sheet': ('base-run-assault', 'tablet', ['line:Cradle under siege']),
   't-base-run-walls': ('base-run', 'tablet', ['tap:Walls', 'tap:Add to build queue', 'advance:2']),
   'p-base-cancel': ('base-week1', 'phone', ['tap:Habitat 1']),
@@ -75,6 +84,8 @@ SHOTS = {
   't-system-veil': ('system-run', 'tablet', ['tap:System', 'wait:500', 'body:Veil', 'wait:500']),
   'p-system-veil': ('system-run', 'phone', ['tap:System', 'wait:500', 'body:Veil', 'wait:500']),
   't-system-trader': ('system-run-trader', 'tablet', ['tap:System', 'wait:500']),
+  't-system-send': ('system-run-ships', 'tablet', ['tap:System', 'wait:500', 'body:Veil', 'wait:500', 'tap:Send a ship here']),
+  'p-system-send': ('system-run-ships', 'phone', ['tap:System', 'wait:500', 'body:Veil', 'wait:500', 'tap:Send a ship here']),
 }
 
 

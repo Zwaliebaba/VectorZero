@@ -399,6 +399,28 @@ public:
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
     }
   }
+  TEST_METHOD(SendAShipHereOpensTheSendSheetOnTheBody)
+  {
+    // D166: the body sheet's "Send a ship here" opens the send sheet with the body filled in, over the
+    // body sheet; its Close goes back to the body sheet, not out to the map.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      static_cast<void>(bench.Frame());
+      bench.screen.ChooseBody(bench.veil);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+      static_cast<void>(bench.Tap(L"Send a ship here"));
+      const std::optional<GameApp::SendRequest> sending = bench.screen.Sending();
+      Assert::IsTrue(sending.has_value() && !sending->ship.has_value() && sending->to == std::optional<CommonLogic::BodyId>{bench.veil});
+      Assert::IsTrue(bench.Shows(L"No ship of the base's is docked to send."));
+
+      static_cast<void>(bench.Tap(L"Close"));
+      Assert::IsFalse(bench.screen.Sending().has_value());
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Body);
+      Assert::IsTrue(bench.Shows(L"SURVEY"));
+    }
+  }
 };
 
 // D164's body sheet: what the survey found, the sites once surveyed, and the errands that fit.

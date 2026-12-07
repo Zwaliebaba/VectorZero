@@ -1,0 +1,29 @@
+# G0's report
+
+Reads gate G0's measures off a first week's run folder (SA.10, ADR-038):
+
+```sh
+python Tools/G0Report/Report.py "%LOCALAPPDATA%\VectorZero\FirstWeek"
+python Tools/G0Report/Report.py <run folder> --week 2
+```
+
+It reads two files the game writes into the run folder:
+
+| File | Written by | What G0 reads from it |
+|---|---|---|
+| `Visits.csv` | the client, as each visit's record is complete | each visit's length, and its local start, by which it is dated |
+| `Milestones.csv` | the server, with the other logs, each time the run is saved | `first-session`: when D50's first session was reached, and what was in flight |
+
+It prints, for the week asked:
+
+- each visit that counts;
+- the days returned out of 7;
+- the visits on each day, with the mean of the first three days against the last three;
+- the median visit length on each day, and over the first four days;
+- the visit the first session fell in.
+
+**Day 1 is the local date of the first visit that counts.** A visit is dated by the local date it began on, read from its own row's offset. So a visit past midnight counts for the day it began, and travel between time zones moves no day. A row of a run that stopped counting, after a developer control was used, is left out.
+
+**D116's "median visit by day 4" has two readings, and the owner has not chosen between them.** The report prints both: the median of each day, and the median over days 1 to 4.
+
+`TestReport.py` runs the report on `Fixture/`, a run folder in the format the game writes, and CI runs it. It is a development tool: it never ships, and needs only Python 3.11 or later.

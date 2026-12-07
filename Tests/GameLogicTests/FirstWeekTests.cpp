@@ -466,6 +466,42 @@ public:
     Assert::IsTrue(open.universe.Truth().SettlementAt(open.start.settlement).siegeSince.has_value());
   }
 
+  // D167: an undefended Cradle that never answers is sacked once when its siege clock runs out, seven
+  // days on (a home's clock). The
+  // scout leaves with what it took, the siege ends, and no second plunder follows: a home of the
+  // overhaul's bases is not besieged without end, as Arden's are.
+  TEST_METHOD(AnUndefendedHomeIsSackedOnceAndTheRaidersLeave)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    const CommonLogic::ForceId scout = week.raiders.raids[GameLogic::FIRST_WEEK_SCOUT];
+    const std::optional<CommonLogic::Flight>& flight = week.universe.Truth().ForceAt(scout).flight;
+    Assert::IsTrue(flight.has_value());
+    const SimTime arrival = flight.has_value() ? flight->arrival : SimTime{};
+    static_cast<void>(week.universe.AdvanceTo(arrival + SimDuration::Hours(1)));
+    const std::optional<SimTime> since = week.universe.Truth().SettlementAt(week.start.settlement).siegeSince;
+    Assert::IsTrue(since.has_value());
+
+    const auto plunders = [&week]()
+    {
+      const auto transmissions = week.universe.View(week.seat).LastTransmissions();
+      return std::ranges::count_if(transmissions,
+                                   [](const CommonLogic::LastTransmissionReading& _reading) { return _reading.transmission.plundered; });
+    };
+    const SimTime falls = since.value_or(arrival) + CommonLogic::SiegeClock(CommonLogic::SettlementKind::Home);
+    static_cast<void>(week.universe.AdvanceTo(falls + SimDuration::Minutes(1)));
+    const GameLogic::World& truth = week.universe.Truth();
+    Assert::IsFalse(truth.SettlementAt(week.start.settlement).siegeSince.has_value());
+    Assert::IsTrue(truth.DockedAt(scout, week.universe.Now()) != std::optional<CommonLogic::BodyId>{week.cradle});
+    Assert::AreEqual(std::ptrdiff_t{1}, plunders());
+
+    // Days on: one plunder, and no siege. The week-2 raid, which joined the siege on day 11, left too.
+    static_cast<void>(week.universe.AdvanceTo(FirstWeekTime(14, 0)));
+    Assert::IsTrue(week.universe.Truth().DockedAt(week.raiders.raids[GameLogic::FIRST_WEEK_RAID], week.universe.Now()) !=
+                   std::optional<CommonLogic::BodyId>{week.cradle});
+    Assert::IsFalse(week.universe.Truth().SettlementAt(week.start.settlement).siegeSince.has_value());
+    Assert::AreEqual(std::ptrdiff_t{1}, plunders());
+  }
+
   // D120 and 3.1: one opportunity about every 6 hours from the end of the first session, 56 in the
   // model's fortnight, give or take 3; each offered once its light from Marrow is in, and each
   // expiring its kind's hours after that.
@@ -706,6 +742,90 @@ public:
     Assert::AreEqual(0, truth.ForceAt(scout).strengthPoints);
     Assert::IsFalse(truth.SettlementAt(week.start.settlement).siegeSince.has_value());
     Assert::AreEqual(0, week.universe.Outposts()[week.start.outpost].Level(ModuleKind::Defenses));
+  }
+
+  // ADR-033: the seat hears of each offer when its light arrives, and answers it by order. The order
+  // is the decision's transport: the stream takes it at the seat when it is sent, by D120's rules,
+  // and the order's result says what the region made of it. Answered or not, an offer is never
+  // answered twice, and an order to another region is refused.
+  TEST_METHOD(TheSeatHearsOfOffersAndAnswersThemByOrder)
+  {
+    StreamOnly stream = MakeStreamOnly();
+    GameLogic::Universe& universe = stream.universe;
+    const SimTime fortnight = SimTime::Start() + SimDuration::Days(14);
+    const auto reading = [&](std::uint32_t _index) { return universe.View(stream.seat).FindOpportunity(_index); };
+    const auto answer = [&](std::uint32_t _index, bool _take, CommonLogic::PlaceId _to)
+    {
+      CommonLogic::OrderRequest request;
+      request.kind = _take ? CommonLogic::OrderKind::TakeOpportunity : CommonLogic::OrderKind::DeclineOpportunity;
+      request.recipient = _to;
+      request.opportunity = _index;
+      return universe.Submit(stream.seat, request);
+    };
+
+    const std::uint32_t derelict = NextOpen(universe, OpportunityKind::Derelict, fortnight);
+    const CommonLogic::OpportunityReading* heard = reading(derelict);
+    Assert::IsTrue(heard != nullptr && heard->report.offer == universe.Opportunities()[derelict]);
+    Assert::IsTrue(heard != nullptr && heard->received == universe.Opportunities()[derelict].offered);
+
+    Assert::IsFalse(answer(derelict, true, CommonLogic::PlaceId{UINT16_MAX}).has_value());
+    Assert::IsTrue(universe.Opportunities()[derelict].state == OpportunityState::Open);
+    const std::optional<std::uint64_t> taken = answer(derelict, true, stream.start.region);
+    Assert::IsTrue(taken.has_value());
+    Assert::IsTrue(universe.Opportunities()[derelict].state == OpportunityState::Taking);
+    Assert::IsFalse(answer(derelict, false, stream.start.region).has_value());
+    static_cast<void>(universe.AdvanceTo(universe.Now()));
+    Assert::IsTrue(universe.Opportunities()[derelict].state == OpportunityState::Taken);
+    heard = reading(derelict);
+    Assert::IsTrue(heard != nullptr && heard->report.offer.state == OpportunityState::Taken);
+    const CommonLogic::OrderRecord* record = universe.View(stream.seat).FindOrder(taken.value_or(0));
+    Assert::IsTrue(record != nullptr && record->resultKnown.has_value() && !record->lapsed);
+
+    const std::uint32_t declined = NextOpen(universe, OpportunityKind::SurveyFind, fortnight);
+    const std::optional<std::uint64_t> declining = answer(declined, false, stream.start.region);
+    Assert::IsTrue(declining.has_value());
+    static_cast<void>(universe.AdvanceTo(universe.Now()));
+    heard = reading(declined);
+    Assert::IsTrue(heard != nullptr && heard->report.offer.state == OpportunityState::Declined);
+    record = universe.View(stream.seat).FindOrder(declining.value_or(0));
+    Assert::IsTrue(record != nullptr && record->resultKnown.has_value() && !record->lapsed);
+
+    // One left alone expires, and the seat hears so at once.
+    const std::uint32_t ignored = NextOpen(universe, OpportunityKind::Derelict, fortnight);
+    const SimTime expires = universe.Opportunities()[ignored].expires;
+    static_cast<void>(universe.AdvanceTo(expires));
+    heard = reading(ignored);
+    Assert::IsTrue(heard != nullptr && heard->report.offer.state == OpportunityState::Expired && heard->received == expires);
+    Assert::IsFalse(answer(ignored, true, stream.start.region).has_value());
+  }
+
+  // D140: a trader's offer taken by order is news at the seat when the trader's ship docks: what it
+  // brought and what it took.
+  TEST_METHOD(ATradeIsHeardWhenTheTradersShipDocks)
+  {
+    StreamOnly stream = MakeStreamOnly();
+    GameLogic::Universe& universe = stream.universe;
+    const std::uint32_t offer = NextOpen(universe, OpportunityKind::TraderOffersPropellant, SimTime::Start() + SimDuration::Days(14));
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::TakeOpportunity;
+    request.recipient = stream.start.region;
+    request.opportunity = offer;
+    Assert::IsTrue(universe.Submit(stream.seat, request).has_value());
+    static_cast<void>(universe.AdvanceTo(universe.Now()));
+    Assert::IsTrue(universe.Opportunities()[offer].trader == std::optional<std::uint32_t>{0});
+    const GameLogic::Ship& trader = universe.Ships().front();
+    const SimTime docks = trader.flight.has_value() ? trader.flight->arrival : SimTime{};
+    const CommonLogic::OpportunityReading* heard = universe.View(stream.seat).FindOpportunity(offer);
+    Assert::IsTrue(heard != nullptr && heard->report.offer.state == OpportunityState::Taken && !heard->report.trade.has_value());
+
+    static_cast<void>(universe.AdvanceTo(docks));
+    heard = universe.View(stream.seat).FindOpportunity(offer);
+    Assert::IsTrue(heard != nullptr && heard->report.trade.has_value());
+    const CommonLogic::TradeOutcome trade =
+      heard != nullptr ? heard->report.trade.value_or(CommonLogic::TradeOutcome{}) : CommonLogic::TradeOutcome{};
+    Assert::IsTrue(heard != nullptr && trade.traded && trade.docked == docks && heard->received == docks);
+    Assert::AreEqual(std::int64_t{4 * CommonLogic::TENTHS_PER_UNIT}, trade.gotPropellantTenths);
+    Assert::AreEqual(std::int64_t{6 * CommonLogic::TENTHS_PER_UNIT}, trade.gaveMaterialsTenths);
   }
 
   // D125, D139 and ADR-033: a trader's offer of propellant, taken, calls a trader's ship from the

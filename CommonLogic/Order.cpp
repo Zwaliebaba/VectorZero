@@ -43,6 +43,8 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(ship);
   _archive.Value(shipPlace);
   _archive.Value(errand);
+  // The opportunity it answers (D120, ADR-033).
+  _archive.Value(opportunity);
   if (static_cast<std::uint8_t>(shipKind) >= SHIP_KIND_COUNT ||
       static_cast<std::uint8_t>(errand) > static_cast<std::uint8_t>(ShipErrand::Leave))
   {

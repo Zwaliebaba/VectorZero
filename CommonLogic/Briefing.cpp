@@ -173,8 +173,11 @@ void FoldRaids(const PlaceView& _view, std::vector<BriefingCard>& _cards, std::v
   _cards.insert(_cards.end(), std::make_move_iterator(raids.begin()), std::make_move_iterator(raids.end()));
 }
 
-/// Folds the "Handled for you" cards of each raid that is over into one card (Interface.md 5.7).
-void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _handled)
+/// Folds the "Handled for you" cards of each raid that is over into one card (Interface.md 5.7). A
+/// raid is one story (D163): once every inbound situation of its contact has ended, a siege it laid at
+/// one of its places carries it on. The siege's card stands for the raid, and names its contact; the
+/// raid's ended arrivals are held back, and it is over only when the siege ends.
+void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions, std::vector<BriefingCard>& _handled)
 {
   const std::span<const SituationReading> readings = _view.Situations();
   const auto situationOf = [&](const BriefingCard& _card) -> const SituationReading*
@@ -224,6 +227,63 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _handled)
       continue;
     }
 
+    // A siege standing at one of its places when it arrived, laid by it or joined: the raid goes on
+    // until it ends (D163).
+    std::vector<std::size_t> sieges;
+    std::vector<std::size_t> endedSieges;
+    std::optional<SimTime> siegeEnded;
+    for (std::size_t index = 0; index < readings.size(); ++index)
+    {
+      const SituationReading& reading = readings[index];
+      const Situation& situation = reading.report.situation;
+      if (reading.report.region == region && situation.about.kind == SituationKind::SettlementUnderAssault &&
+          std::ranges::find(places, situation.about.subject) != places.end() && situation.opened <= *last &&
+          (!situation.ended.has_value() || *situation.ended >= *last))
+      {
+        if (situation.ended.has_value())
+        {
+          siegeEnded = siegeEnded.has_value() ? std::max(*siegeEnded, *situation.ended) : *situation.ended;
+          endedSieges.push_back(index);
+        }
+        else
+        {
+          sieges.push_back(index);
+        }
+      }
+    }
+    if (!sieges.empty())
+    {
+      const auto ofSiege = [&](const BriefingCard& _card)
+      {
+        return _card.kind == CardKind::Situation && _card.situations.size() == 1 &&
+               std::ranges::find(sieges, _card.situations.front()) != sieges.end();
+      };
+      // The siege's card carries the raid on, wherever it stands; what came before it waits for the end.
+      for (std::vector<BriefingCard>* list : {&_decisions, &_handled})
+      {
+        for (BriefingCard& card : *list)
+        {
+          if (ofSiege(card))
+          {
+            card.contact = contact;
+          }
+        }
+      }
+      std::erase_if(_handled,
+                    [&](const BriefingCard& _card)
+                    {
+                      const SituationReading* reading = situationOf(_card);
+                      return reading != nullptr && reading->report.region == region &&
+                             reading->report.situation.about.kind == SituationKind::UnknownContactInbound &&
+                             reading->report.situation.contact == contact;
+                    });
+      continue;
+    }
+    if (siegeEnded.has_value())
+    {
+      last = std::max(*last, *siegeEnded);
+    }
+
     const auto member = [&](const BriefingCard& _card)
     {
       const SituationReading* reading = situationOf(_card);
@@ -246,6 +306,24 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _handled)
       }
       return false;
     };
+    // D167: a siege that ended with a sack at home, the raiders gone with what they took. The sack is
+    // the end of the raid's story, so its last transmission is told on the raid's card, not its own.
+    std::optional<std::size_t> sack;
+    const std::span<const LastTransmissionReading> transmissions = _view.LastTransmissions();
+    for (std::size_t index = 0; index < transmissions.size() && siegeEnded.has_value(); ++index)
+    {
+      const LastTransmission& transmission = transmissions[index].transmission;
+      if (transmission.plundered && transmission.fell == *siegeEnded &&
+          std::ranges::find(places, static_cast<std::uint32_t>(transmission.settlement.index)) != places.end())
+      {
+        sack = index;
+      }
+    }
+    if (sack.has_value())
+    {
+      std::erase_if(_handled, [&sack](const BriefingCard& _card)
+                    { return _card.kind == CardKind::LastTransmission && _card.lastTransmission == *sack; });
+    }
     const auto firstMember = std::ranges::find_if(_handled, member);
     if (firstMember == _handled.end())
     {
@@ -257,6 +335,11 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _handled)
     folded.region = region;
     folded.contact = contact;
     folded.ended = last;
+    if (sack.has_value())
+    {
+      folded.sacked = true;
+      folded.lastTransmission = *sack;
+    }
     for (const BriefingCard& card : _handled)
     {
       if (member(card))
@@ -264,9 +347,35 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _handled)
         folded.situations.push_back(card.situations.front());
       }
     }
+    // The sieges that carried it are part of its story, laid by it or joined.
+    folded.situations.insert(folded.situations.end(), endedSieges.begin(), endedSieges.end());
     std::ranges::sort(folded.situations);
+    const auto [repeats, end] = std::ranges::unique(folded.situations);
+    folded.situations.erase(repeats, end);
     const auto at = static_cast<std::ptrdiff_t>(firstMember - _handled.begin());
     std::erase_if(_handled, member);
+
+    // Two raids that one siege carried end together: one story, and one card (D163, D167).
+    const auto shares = [&](const BriefingCard& _card)
+    {
+      return _card.kind == CardKind::RaidOver && _card.region == region &&
+             std::ranges::any_of(endedSieges,
+                                 [&_card](std::size_t _siege) { return std::ranges::binary_search(_card.situations, _siege); });
+    };
+    if (const auto together = std::ranges::find_if(_handled, shares); together != _handled.end())
+    {
+      together->situations.insert(together->situations.end(), folded.situations.begin(), folded.situations.end());
+      std::ranges::sort(together->situations);
+      const auto [again, tail] = std::ranges::unique(together->situations);
+      together->situations.erase(again, tail);
+      together->ended = std::max(together->ended.value_or(*last), *last);
+      if (folded.sacked)
+      {
+        together->sacked = true;
+        together->lastTransmission = folded.lastTransmission;
+      }
+      continue;
+    }
     _handled.insert(_handled.begin() + std::min(at, static_cast<std::ptrdiff_t>(_handled.size())), std::move(folded));
   }
 }
@@ -383,7 +492,7 @@ Briefing ReadBriefing(const PlaceView& _view, const StarSystem& _system, const D
   }
 
   FoldRaids(_view, decisions, handled);
-  FoldRaidsOver(_view, handled);
+  FoldRaidsOver(_view, decisions, handled);
 
   std::vector<BriefingCard> needsYou;
   std::vector<BriefingCard> yoursToChange;

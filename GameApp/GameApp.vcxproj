@@ -214,6 +214,8 @@
     <ClInclude Include="MapScreen.h" />
     <ClInclude Include="MapTransit.h" />
     <ClInclude Include="MapSubject.h" />
+    <ClInclude Include="OfferSheet.h" />
+    <ClInclude Include="OpportunityRail.h" />
     <ClInclude Include="OrderComposer.h" />
     <ClInclude Include="PlainWords.h" />
     <ClInclude Include="RaidRail.h" />
@@ -226,6 +228,7 @@
     <ClInclude Include="SeatReading.h" />
     <ClInclude Include="SeatScreens.h" />
     <ClInclude Include="SeatText.h" />
+    <ClInclude Include="SendSheet.h" />
     <ClInclude Include="SiteSheet.h" />
     <ClInclude Include="SystemScreen.h" />
     <ClInclude Include="SystemZoom.h" />
@@ -273,6 +276,8 @@
     <ClCompile Include="MapScreen.cpp" />
     <ClCompile Include="MapTransit.cpp" />
     <ClCompile Include="MapSubject.cpp" />
+    <ClCompile Include="OfferSheet.cpp" />
+    <ClCompile Include="OpportunityRail.cpp" />
     <ClCompile Include="OrderComposer.cpp" />
     <ClCompile Include="PlainWords.cpp" />
     <ClCompile Include="RaidRail.cpp" />
@@ -283,6 +288,7 @@
     <ClCompile Include="SeatReading.cpp" />
     <ClCompile Include="SeatScreens.cpp" />
     <ClCompile Include="SeatText.cpp" />
+    <ClCompile Include="SendSheet.cpp" />
     <ClCompile Include="SiteSheet.cpp" />
     <ClCompile Include="SystemScreen.cpp" />
     <ClCompile Include="SystemZoom.cpp" />

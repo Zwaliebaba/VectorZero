@@ -365,6 +365,25 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 **Why.** Making the ship a contact touches the sensors, the tracks and the Governor's threats, which is more than the hooks of stage A should carry; SA.8 builds the map it is seen on.
 
+**Decided (D163). A raid is one story.** When raiders arrive and lay siege, the card for the inbound ships gives way to the siege's card, which belongs to the same raid. "Raid on Cradle: over" appears only when the siege ends, whether the raiders are beaten off, sack the base or are paid off. It never appears at their arrival. Until then, the raid's arrival is not news on its own. A raid that lays no siege, because the walls or a guard turned it back or it went home, is over when it arrives, as before.
+
+**What it means at Cradle.** A home is never taken, and its siege clock is 7 days, not an outpost's 24 hours. An undefended Cradle that never answers is besieged by the day-5 scout from day 5 until a sack on day 12, and the week-2 raid arrives into that siege on day 11. D167 settles what follows the sack.
+
+**A raid that arrives into a standing siege is carried on by it,** whether it laid the siege or joined it. Two raids carried by one siege end together, as one card.
+
+**Why.** When the day-5 scout reached an undefended Cradle and laid siege, the rail called the raid over while Cradle was under siege.
+
+**Decided (D167). After a sack at home, the raiders leave with their plunder, and the raid closes as "sacked".** There is one sack, and the siege ends with it. The rail's card reads "Raid on Cradle: over — sacked" and says what the raiders took. This applies to the overhaul's bases only, as D135 does; Arden's homes keep their siege.
+
+**Why.** Under the old rule a home's siege clock simply started again after a sack, with the raiders still there. At Cradle's 7-day clock the scout's siege, laid on day 5 and sacked on day 12, would then run on to a second sack on day 19, past stage A. With D167 the siege ends at the sack instead of outlasting A, and the harm stays bounded, in keeping with D137's small harm in A.
+
+**Set aside:**
+
+- The raiders leave after a set number of sacks.
+- The siege goes on until it is answered: beaten off or paid off.
+
+**Noted, not decided: the length of a home's 7-day siege is left to G0's tuning.** Whether a week under siege is too long for stage A is a question for the measured play of G0, not for the model now.
+
 ### 2.12 Stage B's shape
 
 The owner decided these on 7 December 2026, when stage B was planned: its gate, start and scope (D141 to D143), then the questions its plan raised (D144 to D162). The tasks for B are in `MvpPlan.md` 2.2. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft.

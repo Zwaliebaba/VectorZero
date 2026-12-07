@@ -235,6 +235,7 @@
     <ClCompile Include="Message.cpp" />
     <ClCompile Include="Module.cpp" />
     <ClCompile Include="OperationPlan.cpp" />
+    <ClCompile Include="OpportunityOffer.cpp" />
     <ClCompile Include="Orbit.cpp" />
     <ClCompile Include="Order.cpp" />
     <ClCompile Include="OutpostReport.cpp" />

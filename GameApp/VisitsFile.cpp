@@ -35,11 +35,16 @@ namespace
 
 } // namespace
 
-CommonLogic::VisitRecord MakeVisitRecord(const Visit& _visit, const RunMarks& _marks, const VisitCounts& _counts)
+CommonLogic::VisitRecord MakeVisitRecord(const Visit& _visit, const RunMarks& _marks, const VisitCounts& _counts,
+                                         const VisitOffsets& _offsets)
 {
   CommonLogic::VisitRecord record;
   record.start = _visit.start.sim;
   record.end = _visit.end.sim;
+  record.startWallMilliseconds = _visit.start.wallMilliseconds;
+  record.endWallMilliseconds = _visit.end.wallMilliseconds;
+  record.startUtcOffsetMinutes = _offsets.startMinutes;
+  record.endUtcOffsetMinutes = _offsets.endMinutes;
   record.entriesShown = _counts.entriesShown;
   record.actionsTaken = _counts.actionsTaken;
   record.expectedReportsLanded = _counts.reportsLanded;

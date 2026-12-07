@@ -141,12 +141,19 @@ BodySheetResult BodySheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   };
   section(L"SURVEY", _facts.survey);
   section(L"BUILD SITES", _facts.sites);
-  // No base here, so no planet screen (D164): only what a ship could be sent to do. D166's send sheet
-  // comes with the ship orders, and "Send a ship here" with it.
+  // No base here, so no planet screen (D164): only what a ship could be sent to do, and the way to send
+  // one, D166's send sheet on this body.
   section(L"SHIPS", _facts.errandsLine);
 
-  if (_ui.Button(NeuronClient::MakeId("body-sheet-close"), footer.footer, L"Close", NeuronClient::Emphasis::Secondary) ||
-      _ui.EscapePressed())
+  const float closeWidth = std::min(footer.footer.Width() * 0.35f, _ui.Pixels(30.0));
+  const Rect close = {footer.footer.right - closeWidth, footer.footer.top, footer.footer.right, footer.footer.bottom};
+  if (_ui.Button(NeuronClient::MakeId("body-sheet-send"),
+                 {footer.footer.left, footer.footer.top, close.left - spacing, footer.footer.bottom}, L"Send a ship here",
+                 NeuronClient::Emphasis::Primary))
+  {
+    result.sendShip = true;
+  }
+  if (_ui.Button(NeuronClient::MakeId("body-sheet-close"), close, L"Close", NeuronClient::Emphasis::Secondary) || _ui.EscapePressed())
   {
     result.close = true;
   }

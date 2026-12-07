@@ -2,6 +2,7 @@
 
 #include "SystemScreen.h"
 
+#include "OpportunityRail.h"
 #include "RaidRail.h"
 #include "SeatText.h"
 #include "Tuning.h"
@@ -103,12 +104,13 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       place = Widen(system.BodyAt(body).name);
       placeLine += L" · " + Widen(system.GroupAt(system.BodyAt(body).group).name);
     }
-    pane->feed.SetNames({place, placeLine, {}, _startSinceMonday});
+    pane->feed.SetNames({place, placeLine, {}, _startSinceMonday, _feed.system});
     pane->feed.Read(reading.report, reading.received);
     pane->feed.ReadOrders(_feed.view->Orders());
     pane->snapshot = pane->feed.Snapshot(_feed.now);
     pane->orders = pane->feed.Orders(_orders, _feed.now);
     AddAnswerOrders(pane->orders, _feed, _orders, _startSinceMonday);
+    AddOpportunityOrders(pane->orders, _feed, _orders, _startSinceMonday);
     ++index;
   }
 }
@@ -286,6 +288,9 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
 
   ReadPanes(_feed, _orders, start);
   m_raids = RaidRailItems(_feed, start);
+  // The opportunities the seat has heard of (D120, ADR-033), with the raids' items: the seat's, not a base's.
+  std::vector<RailItem> offers = OpportunityRailItems(_feed);
+  m_raids.insert(m_raids.end(), std::make_move_iterator(offers.begin()), std::make_move_iterator(offers.end()));
 
   // Stage A's map is the home group's (SA.8): the home base's group, or, before any base, the seat's.
   if (!m_panes.empty() && m_panes.front().body.index < system.BodyCount())
@@ -475,10 +480,58 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     const SeatFeed& seat = _frame.feed;
     m_facts = ReadBodyFacts(_frame.system, *m_zoom.Subject(), *seat.view, *seat.brief, seat.location, seat.now, seat.delayScaleHundredths,
                             _startSinceMonday, *m_homeGroup);
-    if (m_bodySheet.Show(_ui, *m_layout.sheet, *m_facts).close)
+    const CommonLogic::BodyId body = m_zoom.Subject().value_or(CommonLogic::BodyId{});
+    const std::optional<SendRequest> sending = m_send.Request();
+    if (sending.has_value() && sending->to == std::optional<CommonLogic::BodyId>{body})
     {
-      GlideOut(_frame);
+      // D166: the send sheet on this body, over the body sheet. Every base's docked ships are offered,
+      // and each is sent through the orders of the base that holds it.
+      std::vector<SendOption> options;
+      for (const Pane& pane : m_panes)
+      {
+        const std::vector<SendOption> own = pane.orders.SendOptions(*sending);
+        options.insert(options.end(), own.begin(), own.end());
+      }
+      BaseSnapshot shown;
+      shown.now = seat.now;
+      shown.startSinceMonday = _startSinceMonday;
+      const SendSheetResult sheet = m_send.Show(_ui, *m_layout.sheet, shown, options);
+      if (const std::optional<SendOption> chosen = sheet.send; chosen.has_value())
+      {
+        const SendOption& send = *chosen;
+        for (const Pane& pane : m_panes)
+        {
+          const bool holds = std::ranges::any_of(pane.snapshot.ships, [&](const BaseShip& _ship) { return _ship.ship == send.ship; });
+          if (holds && pane.orders.SendShip(send.ship, send.to, send.errand))
+          {
+            _result.queued = true;
+            m_send.Close();
+            break;
+          }
+        }
+      }
+      if (sheet.close)
+      {
+        m_send.Close();
+      }
     }
+    else
+    {
+      m_send.Close();
+      const BodySheetResult asked = m_bodySheet.Show(_ui, *m_layout.sheet, *m_facts);
+      if (asked.sendShip)
+      {
+        m_send.Open({std::nullopt, body});
+      }
+      if (asked.close)
+      {
+        GlideOut(_frame);
+      }
+    }
+  }
+  else
+  {
+    m_send.Close();
   }
 
   const Pane* home = m_panes.empty() ? nullptr : &m_panes.front();

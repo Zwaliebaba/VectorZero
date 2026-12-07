@@ -6,8 +6,12 @@
 #include "BaseScreen.h"
 #include "DrawList.h"
 #include "EventRail.h"
+#include "Flight.h"
 #include "Input.h"
 #include "Layout.h"
+#include "Message.h"
+#include "OpportunityOffer.h"
+#include "OpportunityRail.h"
 #include "Order.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
@@ -158,6 +162,10 @@ public:
   }
 
   [[nodiscard]] const GameApp::BaseScreen& Screen() const noexcept
+  {
+    return m_screen;
+  }
+  [[nodiscard]] GameApp::BaseScreen& EditScreen() noexcept
   {
     return m_screen;
   }
@@ -432,7 +440,7 @@ public:
 
   [[nodiscard]] SimTime Now() const noexcept
   {
-    return seen + SimDuration::Minutes(10);
+    return later.value_or(seen + SimDuration::Minutes(10));
   }
 
   static constexpr CommonLogic::PlaceId REGION{0};
@@ -446,6 +454,7 @@ public:
   CommonLogic::PlaceView view;
   CommonLogic::Situation situation;
   std::vector<CommonLogic::OrderRequest> sent;
+  std::optional<SimTime> later; // the seat's time, when a test moves it on
 };
 
 TEST_CLASS(RaidRailTests)
@@ -500,6 +509,76 @@ public:
     Assert::AreEqual(std::size_t{2}, bench.sent.size());
   }
 
+  TEST_METHOD(ARaidIsOneStoryUntilItsSiegeEnds)
+  {
+    // D163: the scout reaches Cradle and lays siege. The unknown ships give way to the siege, and
+    // the raid is not over; "Raid on Cradle: over" comes when the siege ends.
+    RaidBench bench;
+    const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
+    CommonLogic::Situation inbound = bench.situation;
+    inbound.applied = CommonLogic::Response::StandTo;
+    inbound.ended = arrived;
+    bench.Hear(inbound);
+    CommonLogic::Situation siege;
+    siege.id = bench.situation.id + 1;
+    siege.about = {CommonLogic::SituationKind::SettlementUnderAssault, bench.cradle.index};
+    siege.opened = arrived;
+    siege.actBy = arrived + SimDuration::Hours(CommonLogic::ASSAULT_ACT_BY_HOURS);
+    bench.Hear(siege);
+    bench.later = arrived + SimDuration::Minutes(5);
+    const auto titled = [](const std::vector<RailItem>& _items, std::wstring_view _title)
+    { return std::ranges::any_of(_items, [_title](const RailItem& _item) { return _item.title == _title; }); };
+
+    const std::vector<RailItem> during = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    Assert::IsTrue(titled(during, L"Cradle under siege"));
+    Assert::IsFalse(titled(during, L"Raid on Cradle: over"));
+    Assert::IsFalse(titled(during, L"Unknown ships heading for Cradle"));
+
+    siege.ended = arrived + SimDuration::Hours(6);
+    bench.Hear(siege);
+    bench.later = arrived + SimDuration::Hours(7);
+    const std::vector<RailItem> after = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    const auto over = std::ranges::find(after, std::wstring_view(L"Raid on Cradle: over"), &RailItem::title);
+    Assert::IsTrue(over != after.end() && over->section == RailSection::News);
+    Assert::IsFalse(titled(after, L"Cradle under siege"));
+  }
+
+  TEST_METHOD(ARaidThatEndsInASackSaysSo)
+  {
+    // D167: the siege of Cradle ends with a sack, the raiders gone with what they took. The raid is one
+    // card of news that tells the sack, and the sack is not a card of its own.
+    RaidBench bench;
+    const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
+    CommonLogic::Situation inbound = bench.situation;
+    inbound.applied = CommonLogic::Response::StandTo;
+    inbound.ended = arrived;
+    bench.Hear(inbound);
+    const SimTime fell = arrived + SimDuration::Days(CommonLogic::HOME_PLUNDER_CLOCK_DAYS);
+    CommonLogic::Situation siege;
+    siege.id = bench.situation.id + 1;
+    siege.about = {CommonLogic::SituationKind::SettlementUnderAssault, bench.cradle.index};
+    siege.opened = arrived;
+    siege.ended = fell;
+    bench.Hear(siege);
+    CommonLogic::LastTransmission sack;
+    sack.settlement = bench.cradle;
+    sack.fell = fell;
+    sack.materialsTakenTenths = 264;
+    sack.propellantTakenTenths = 120;
+    sack.plundered = true;
+    CommonLogic::Message message;
+    message.payload = sack;
+    bench.view.Receive(message, fell);
+    bench.later = fell + SimDuration::Minutes(5);
+
+    const std::vector<RailItem> items = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    const auto over = std::ranges::find(items, std::wstring_view(L"Raid on Cradle: over \u2014 sacked"), &RailItem::title);
+    Assert::IsTrue(over != items.end() && over->section == RailSection::News);
+    Assert::IsTrue(over != items.end() && over->detail.starts_with(L"Cradle was sacked at ") &&
+                   over->detail.ends_with(L": the raiders took 26.4 materials and 12 propellant, and left."));
+    Assert::IsFalse(std::ranges::any_of(items, [](const RailItem& _item) { return _item.title.ends_with(L"last transmission"); }));
+  }
+
   TEST_METHOD(WhatStandingOrdersDidIsNewsAndNoLongerAsked)
   {
     RaidBench bench;
@@ -511,6 +590,93 @@ public:
     Assert::IsTrue(std::ranges::find(items, RailSection::Decision, &RailItem::section) == items.end());
     const auto news = std::ranges::find(items, RailSection::News, &RailItem::section);
     Assert::IsTrue(news != items.end() && news->detail.find(L"Cradle") != std::wstring::npos);
+  }
+};
+
+// The rail's opportunities (D120, D140, ADR-033): an open offer is a decision that expires; what came
+// of one taken, and a trade when the trader's ship docks, are news.
+TEST_CLASS(OpportunityRailTests)
+{
+public:
+  TEST_METHOD(AnOpenOfferIsADecisionThatExpires)
+  {
+    RaidBench bench;
+    const CommonLogic::BodyId marrow = bench.valen.FindBody("Marrow").value_or(CommonLogic::BodyId{});
+    CommonLogic::OpportunityReport derelict;
+    derelict.opportunity = 3;
+    derelict.region = RaidBench::REGION;
+    derelict.offer.kind = CommonLogic::OpportunityKind::Derelict;
+    derelict.offer.state = CommonLogic::OpportunityState::Open;
+    derelict.offer.origin = marrow;
+    derelict.offer.offered = bench.Now() - SimDuration::Hours(1);
+    derelict.offer.expires = bench.Now() + SimDuration::Hours(15);
+    CommonLogic::Message message;
+    message.payload = derelict;
+    bench.view.Receive(message, derelict.offer.offered);
+
+    const std::vector<RailItem> items = GameApp::OpportunityRailItems(bench.Feed());
+    Assert::AreEqual(std::size_t{1}, items.size());
+    Assert::IsTrue(items[0].section == RailSection::Decision && items[0].expires);
+    Assert::AreEqual(std::wstring(L"A derelict near Marrow"), items[0].title);
+    Assert::AreEqual(std::wstring(L"Gives 5 materials. Costs 1 propellant."), items[0].detail);
+    Assert::IsTrue(items[0].decideBy == derelict.offer.expires);
+    Assert::IsTrue(items[0].jump == GameApp::RailJump{GameApp::RailJump::Kind::Opportunity, 3});
+
+    // Its sheet, and taking it: the seat's order to the region that carries it out.
+    GameApp::BaseOrders orders;
+    GameApp::AddOpportunityOrders(orders, bench.Feed(), bench.Orders(), RaidBench::START);
+    const std::optional<GameApp::OpportunityCard> card = orders.OpportunityCardFor(3);
+    Assert::IsTrue(card.has_value() && card->answerable && card->expires == derelict.offer.expires);
+    Assert::IsTrue(card.has_value() && card->gives == L"5 materials" && card->costs == L"1 propellant" && !card->lands.empty());
+    Assert::IsTrue(orders.AnswerOpportunity(3, true));
+    Assert::AreEqual(std::size_t{1}, bench.sent.size());
+    Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::TakeOpportunity && bench.sent[0].opportunity == 3);
+    Assert::IsTrue(bench.sent[0].recipient == RaidBench::REGION);
+    Assert::IsFalse(orders.AnswerOpportunity(4, false));
+
+    // Expired by the seat's clock, it is no longer a decision, nor answerable.
+    bench.later = derelict.offer.expires;
+    Assert::IsTrue(GameApp::OpportunityRailItems(bench.Feed()).empty());
+    GameApp::BaseOrders later;
+    GameApp::AddOpportunityOrders(later, bench.Feed(), bench.Orders(), RaidBench::START);
+    Assert::IsFalse(later.AnswerOpportunity(3, true));
+  }
+
+  TEST_METHOD(WhatCameOfATakingAndATradeAreNews)
+  {
+    RaidBench bench;
+    CommonLogic::OpportunityReport trader;
+    trader.opportunity = 5;
+    trader.region = RaidBench::REGION;
+    trader.offer.kind = CommonLogic::OpportunityKind::TraderOffersPropellant;
+    trader.offer.state = CommonLogic::OpportunityState::Taken;
+    trader.offer.expires = bench.Now() + SimDuration::Hours(10);
+    CommonLogic::OpportunityReport lapsed = trader;
+    lapsed.opportunity = 6;
+    lapsed.offer.kind = CommonLogic::OpportunityKind::Derelict;
+    lapsed.offer.state = CommonLogic::OpportunityState::Lapsed;
+    for (const CommonLogic::OpportunityReport& report : {trader, lapsed})
+    {
+      CommonLogic::Message message;
+      message.payload = report;
+      bench.view.Receive(message, bench.Now());
+    }
+    std::vector<RailItem> items = GameApp::OpportunityRailItems(bench.Feed());
+    Assert::AreEqual(std::size_t{2}, items.size());
+    Assert::IsTrue(std::ranges::all_of(items, [](const RailItem& _item) { return _item.section == RailSection::News; }));
+    Assert::AreEqual(std::wstring(L"A trader offers propellant: taken"), items[0].title);
+    Assert::AreEqual(std::wstring(L"A derelict near Cradle: lapsed"), items[1].title);
+
+    // D140: the trade is news when the ship docks, with what changed hands.
+    CommonLogic::OpportunityReport traded = trader;
+    traded.trade = CommonLogic::TradeOutcome{bench.Now() + SimDuration::Hours(3), true, 0, 40, 60, 0};
+    CommonLogic::Message message;
+    message.payload = traded;
+    bench.view.Receive(message, traded.trade->docked);
+    items = GameApp::OpportunityRailItems(bench.Feed());
+    Assert::AreEqual(std::wstring(L"The trader's ship docked"), items[0].title);
+    Assert::AreEqual(std::wstring(L"It brought 4 propellant and took 6 materials."), items[0].detail);
+    Assert::IsTrue(items[0].at == traded.trade->docked);
   }
 };
 
@@ -679,6 +845,70 @@ public:
     feed.ReadOrders(records);
     const BaseSnapshot later = feed.Snapshot(At(6));
     Assert::IsTrue(std::ranges::any_of(later.rail, [](const RailItem& _item) { return _item.title == L"Survey ship was not ordered"; }));
+  }
+
+  TEST_METHOD(TheSendSheetOffersEverySendThatFitsItsRequest)
+  {
+    // SA.3, D166: a survey ship and a settler docked at Cradle, and a survey ship flying. The send
+    // options are planned on the client's map, by the flight rules, and refused for what the seat can
+    // tell; opened on a body, they are every docked ship's ways there.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::BodyId cradle{0};
+    const CommonLogic::BodyId veil{1};
+    const CommonLogic::BodyId marrow{2};
+    report.body = cradle;
+    report.fleet.push_back(
+      {7, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Docked, cradle, cradle, std::nullopt, CommonLogic::ShipErrand::Move});
+    report.fleet.push_back(
+      {8, CommonLogic::ShipKind::Settler, CommonLogic::ShipStatus::Docked, cradle, cradle, std::nullopt, CommonLogic::ShipErrand::Move});
+    report.fleet.push_back({9, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Flying, cradle, marrow,
+                            report.asOf + SimDuration::Hours(30), CommonLogic::ShipErrand::Survey});
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.system = &valen;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
+    Assert::AreEqual(std::size_t{3}, snapshot.ships.size());
+    Assert::AreEqual(std::wstring(L"Cradle"), snapshot.ships[0].place);
+    Assert::AreEqual(std::wstring(L"Marrow"), snapshot.ships[2].toPlace);
+
+    // Opened on the survey ship: each other body, surveyed or gone to; it lands when the flight
+    // rules say, and burns what they charge.
+    const std::vector<GameApp::SendOption> fromShip = feed.SendOptions({7, std::nullopt}, report.asOf);
+    Assert::AreEqual(std::size_t{6}, fromShip.size());
+    Assert::IsTrue(std::ranges::all_of(fromShip, [](const GameApp::SendOption& _option) { return _option.ship == 7; }));
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+      valen, cradle, veil, report.asOf, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+    Assert::IsTrue(fromShip[0].to == veil && fromShip[0].errand == CommonLogic::ShipErrand::Survey && fromShip[0].Allowed());
+    Assert::IsTrue(flight.has_value() && fromShip[0].lands == flight->arrival);
+    Assert::AreEqual(std::wstring(L"Survey Veil"), GameApp::SendErrandText(fromShip[0]));
+
+    // Opened on Marrow: the docked ships only. The settler may not found outside the home group.
+    const std::vector<GameApp::SendOption> toMarrow = feed.SendOptions({std::nullopt, marrow}, report.asOf);
+    Assert::AreEqual(std::size_t{4}, toMarrow.size());
+    Assert::IsTrue(std::ranges::none_of(toMarrow, [](const GameApp::SendOption& _option) { return _option.ship == 9; }));
+    const auto found = std::ranges::find(toMarrow, CommonLogic::ShipErrand::Found, &GameApp::SendOption::errand);
+    Assert::IsTrue(found != toMarrow.end() && found->refusal == CommonLogic::SendRefusal::OutsideHomeGroup);
+    // At its own body, a ship is there already.
+    const std::vector<GameApp::SendOption> toCradle = feed.SendOptions({7, cradle}, report.asOf);
+    Assert::IsTrue(!toCradle.empty() && toCradle[0].refusal == CommonLogic::SendRefusal::AlreadyThere);
+
+    // The send is the seat's SendShip order to the outpost's region.
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
+    Assert::AreEqual(std::size_t{6}, orders.SendOptions({7, std::nullopt}).size());
+    Assert::IsTrue(orders.SendShip(7, veil, CommonLogic::ShipErrand::Survey));
+    Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::SendShip && sent[0].ship == 7 && sent[0].site == veil);
+    Assert::IsTrue(sent[0].errand == CommonLogic::ShipErrand::Survey && sent[0].recipient == report.region);
   }
 };
 
@@ -860,6 +1090,43 @@ public:
       Assert::IsFalse(harness.Screen().SheetSite().has_value());
       Assert::IsTrue(harness.Fixture().Snapshot().QueuedOn(free) != nullptr);
       Assert::IsTrue(harness.Shows(L"Shipyard 1"));
+    }
+  }
+
+  TEST_METHOD(AnOfferOpensItsSheetWhereTheSiteSheetStands)
+  {
+    // ADR-033: an offer's card opens the offer sheet; with nothing heard of it, the sheet closes.
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Opportunity, 2});
+    const GameApp::BaseScreenResult result = harness.Frame();
+    Assert::IsFalse(result.sheetOpen); // the fixture's base model offers no opportunity
+    Assert::IsFalse(harness.Screen().Layout().sheet.has_value() && harness.Shows(L"Take"));
+  }
+
+  TEST_METHOD(TheSendSheetOpensOnABodyWhereTheSiteSheetStands)
+  {
+    // D166: the system map's "Send a ship here" opens the send sheet with a body, from outside the
+    // base view's own taps; a site tapped then takes its place.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
+    {
+      BaseHarness harness(viewport);
+      static_cast<void>(harness.Frame());
+      Assert::IsFalse(harness.Screen().Layout().ships.has_value()); // the fixture's base has no ship
+      harness.EditScreen().OpenSend({std::nullopt, CommonLogic::BodyId{1}});
+      const GameApp::BaseScreenResult open = harness.Frame();
+      Assert::IsTrue(open.sheetOpen && harness.Screen().Layout().sheet.has_value());
+      Assert::IsTrue(harness.Shows(L"SEND A SHIP"));
+      Assert::IsTrue(harness.Shows(L"No ship of the base's is docked to send."));
+      static_cast<void>(harness.Tap(L"Close"));
+      Assert::IsFalse(harness.Screen().Sending().has_value());
+
+      harness.EditScreen().OpenSend({std::nullopt, CommonLogic::BodyId{1}});
+      static_cast<void>(harness.Frame());
+      harness.EditScreen().Jump({GameApp::RailJump::Kind::Site, 0});
+      static_cast<void>(harness.Frame());
+      Assert::IsFalse(harness.Screen().Sending().has_value());
+      Assert::IsTrue(harness.Screen().SheetSite() == 0u);
     }
   }
 

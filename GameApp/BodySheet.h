@@ -45,13 +45,14 @@ struct BodyFacts
 /// What the body sheet asks for on one frame.
 struct BodySheetResult
 {
-  bool close = false; // "Close", or Escape: the map zooms back out (D100)
+  bool close = false;    // "Close", or Escape: the map zooms back out (D100)
+  bool sendShip = false; // "Send a ship here": the send sheet opens on this body (D166)
 };
 
 /// The sheet a body without a base of the player's opens on the map once the camera is on it (D164):
 /// what the survey has found, its sites once it is surveyed, and the errands a ship could be sent on
-/// there. There is no planet screen until there is a base. "Send a ship here" opens D166's send sheet,
-/// which comes with the ship orders; until then the sheet names the errands and sends nothing.
+/// there. There is no planet screen until there is a base. "Send a ship here" opens D166's send sheet
+/// on the body, which offers each docked ship's errands there.
 class BodySheet
 {
 public:
