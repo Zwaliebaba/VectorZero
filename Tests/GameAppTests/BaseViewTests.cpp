@@ -378,7 +378,7 @@ public:
     Assert::AreEqual(std::ptrdiff_t{0}, static_cast<std::ptrdiff_t>(warnings()));
 
     // Mine 1's 6 a day fills the 50 left in nine days; propellant, at 1 a day net, is not full yet.
-    fixture.AdvanceTo(At(9 * 24 * 60));
+    fixture.AdvanceTo(At(std::int64_t{9} * 24 * 60));
     cards = GameApp::RailCards(fixture.Snapshot());
     Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(warnings()));
     // The first decision still leads (D106); the warning follows it among what needs the player (D127).
