@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D96); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D101); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1039,6 +1039,11 @@ In the order the decisions depend on each other.
 | D94 | 2026-12-07 | The run begins on a moon inside the home bound group, at Command level 1 with six build sites, three built: Command, Mine 1 and Ice works 1. See `Overhaul.md`. |
 | D95 | 2026-12-07 | Build times grow slowly and steeply: level 1 takes minutes, so D23 and D50 hold, and the top levels take days; the cost is a slower game in which the queue carries more of the growth. See `Overhaul.md`. |
 | D96 | 2026-12-07 | The governor's charter (D90) can be researched by the end of week 1, so the near game hands over to the governed far game before the near moons run out of things to do. See `Overhaul.md`. |
+| D97 | 2026-12-07 | The outpost has ten kinds of module: Command, Mine, Ice works, Depot, Shipyard, Array, Lab, Defences, Dock and Habitat. The proposed list becomes decided, with Defences, Dock and Habitat added by the owner; levels and build times stay open under D95. See `Overhaul.md`. |
+| D98 | 2026-12-07 | Habitat is a staffing cap, not a good: each level staffs a number of modules, and population is never stockpiled, spent, shipped or lost in a raid, so D45's two goods stand. See `Overhaul.md`. |
+| D99 | 2026-12-07 | The universe stays one star system: the strategic view is the system map (D59), and the bound groups play the part a 4X galaxy gives to stars. D79's reference is read this way. See `Overhaul.md`. |
+| D100 | 2026-12-07 | Tapping a body on the system map zooms into its planet screen, which is D85's base view for that body; back zooms out. See `Overhaul.md`. |
+| D101 | 2026-12-07 | On a governed far colony's planet screen the player sets the governor's build plan and priorities only, as an order at light speed; no building site by site, and the screen is drawn as last reported (D93). See `Overhaul.md`. |
 
 ## 13. Glossary
 
