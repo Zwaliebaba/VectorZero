@@ -721,9 +721,8 @@ public:
     Assert::IsTrue(std::ranges::all_of(fromShip, [](const GameApp::SendOption& _option) { return _option.ship == 7; }));
     const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
       valen, cradle, veil, report.asOf, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
-    Assert::IsTrue(flight.has_value());
     Assert::IsTrue(fromShip[0].to == veil && fromShip[0].errand == CommonLogic::ShipErrand::Survey && fromShip[0].Allowed());
-    Assert::IsTrue(fromShip[0].lands == flight->arrival);
+    Assert::IsTrue(flight.has_value() && fromShip[0].lands == flight->arrival);
     Assert::AreEqual(std::wstring(L"Survey Veil"), GameApp::SendErrandText(fromShip[0]));
 
     // Opened on Marrow: the docked ships only. The settler may not found outside the home group.
