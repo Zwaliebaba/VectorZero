@@ -15,6 +15,7 @@
 #include "SeatFeed.h"
 #include "SeatScreens.h"
 #include "StarSystem.h"
+#include "SystemScreen.h"
 #include "Tuning.h"
 #include "Ui.h"
 
@@ -185,6 +186,7 @@ struct Screen
   std::function<void(NeuronClient::Ui&)> show;
   std::function<void(CommonLogic::SimDuration)> advance;
   std::function<void(const std::filesystem::path&)> saveFixture;
+  std::function<void(std::int64_t)> wait; // moves the wall clock, for the system screen's zoom
 };
 
 class Driver
@@ -255,6 +257,29 @@ public:
   {
     m_screen.advance(_duration);
     Frame();
+    Frame();
+  }
+
+  void Wait(std::int64_t _milliseconds)
+  {
+    if (m_screen.wait)
+    {
+      m_screen.wait(_milliseconds);
+    }
+    Frame();
+  }
+
+  // Two fingers closing to _share of how far apart they started, in one step, about the middle.
+  void Pinch(float _share)
+  {
+    NeuronClient::InputEvent press;
+    press.kind = NeuronClient::InputKind::Press;
+    press.position = {m_viewport.width * 0.5f, m_viewport.height * 0.5f};
+    NeuronClient::InputEvent pinch;
+    pinch.kind = NeuronClient::InputKind::Pinch;
+    pinch.position = press.position;
+    pinch.pinchScale = _share;
+    Frame({press, pinch});
     Frame();
   }
 
@@ -448,6 +473,45 @@ struct RunBaseScene
   }
 };
 
+// The system screen (SA.8, ADR-037) over a real HostedRun of the first week, as the default launch
+// opens on it: the home base's planet screen, the home group's map, and the zoom between them. Its
+// wall clock moves only when a wait action asks, so a glide can be caught part way.
+struct RunSystemScene
+{
+  GameLogic::HostedRun& run;
+  CommonLogic::SimTime now;
+  GameApp::SystemScreen screen;
+  CommonLogic::StarSystem system = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+  std::int64_t wallMilliseconds = 1'000'000;
+
+  Screen MakeScreen()
+  {
+    Screen made;
+    made.show = [this](NeuronClient::Ui& _ui)
+    {
+      GameApp::SeatOrders orders;
+      orders.draft = [this](const auto& _request) { return run.Draft(_request); };
+      orders.preview = [this](const auto& _request) { return run.Preview(_request); };
+      orders.submit = [this](const auto& _request) { return run.Submit(_request); };
+      GameApp::SeatFeed seat;
+      seat.view = &run.View();
+      seat.brief = &run.Brief();
+      seat.system = &system;
+      seat.location = run.SeatNow();
+      seat.now = now;
+      seat.delayScaleHundredths = run.DelayScaleHundredths();
+      static_cast<void>(screen.Show(_ui, _ui.Bounds(), seat, orders, wallMilliseconds));
+    };
+    made.advance = [this](CommonLogic::SimDuration _duration)
+    {
+      now = now + _duration;
+      run.CatchUp(now);
+    };
+    made.wait = [this](std::int64_t _milliseconds) { wallMilliseconds += _milliseconds; };
+    return made;
+  }
+};
+
 CommonLogic::SimTime Minutes(std::int64_t _minutes)
 {
   return CommonLogic::SimTime::Milliseconds(_minutes * 60'000);
@@ -455,9 +519,10 @@ CommonLogic::SimTime Minutes(std::int64_t _minutes)
 
 void Usage()
 {
-  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault> "
-                       "<phone|tablet|desktop> [action...]\n"
-                       "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  hint  frame  dump:path.json\n");
+  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault|"
+                       "system-run|system-run-scout> <phone|tablet|desktop> [action...]\n"
+                       "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  pinch:Share  hint  frame  "
+                       "dump:path.json\n");
 }
 
 } // namespace
@@ -516,7 +581,8 @@ int Run(int _argc, char** _argv)
     now = Minutes(3 * 24 * 60 + 1);
     run.CatchUp(now);
   }
-  else if (scenario == "base-run" || scenario == "base-run-scout" || scenario == "base-run-assault")
+  else if (scenario == "base-run" || scenario == "base-run-scout" || scenario == "base-run-assault" || scenario == "system-run" ||
+           scenario == "system-run-scout")
   {
     // The first week as the default launch opens on it (ADR-035, D138): a minute in; on day 3 at
     // 10:10, six minutes after the scout is sighted; or on day 5 at 10:40, as it reaches Cradle.
@@ -524,9 +590,9 @@ int Run(int _argc, char** _argv)
     {
       return 1;
     }
-    now = scenario == "base-run"         ? Minutes(1)
-          : scenario == "base-run-scout" ? GameLogic::FirstWeekTime(3, 10, 10)
-                                         : GameLogic::FirstWeekTime(5, 10, 40);
+    now = scenario == "base-run" || scenario == "system-run"               ? Minutes(1)
+          : scenario == "base-run-scout" || scenario == "system-run-scout" ? GameLogic::FirstWeekTime(3, 10, 10)
+                                                                           : GameLogic::FirstWeekTime(5, 10, 40);
     run.CatchUp(now);
   }
   else if (scenario != "base-start" && scenario != "base-week1")
@@ -584,8 +650,14 @@ int Run(int _argc, char** _argv)
   std::optional<SeatScene> seat;
   std::optional<BaseScene> base;
   std::optional<RunBaseScene> runBase;
+  std::optional<RunSystemScene> runSystem;
   Screen screen;
-  if (scenario.starts_with("base-run"))
+  if (scenario.starts_with("system-run"))
+  {
+    runSystem.emplace(run, now);
+    screen = runSystem->MakeScreen();
+  }
+  else if (scenario.starts_with("base-run"))
   {
     runBase.emplace(run, now);
     screen = runBase->MakeScreen();
@@ -650,6 +722,14 @@ int Run(int _argc, char** _argv)
       for (int hint = 0; hint < 8 && driver.TapText(L"Got it", false, true); ++hint)
       {
       }
+    }
+    else if (action.starts_with("wait:"))
+    {
+      driver.Wait(std::stoll(action.substr(5)));
+    }
+    else if (action.starts_with("pinch:"))
+    {
+      driver.Pinch(std::stof(action.substr(6)));
     }
     else if (action == "frame")
     {

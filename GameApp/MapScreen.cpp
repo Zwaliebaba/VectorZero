@@ -39,6 +39,8 @@ constexpr std::array<FramingKind, 3> FRAMING_KINDS = {FramingKind::Neighborhood,
 
 /// The zoom buttons halve or double the width of the view.
 constexpr double BUTTON_ZOOM_FACTOR = 2.0;
+// Confined to a group (SA.8), the view widens no further than this many times the group's framing.
+constexpr double CONFINED_WIDEST_SHARE = 4.0;
 
 constexpr NeuronClient::WidgetId LEGEND_POPOVER = NeuronClient::MakeId("map-legend");
 constexpr NeuronClient::WidgetId DETAILS_POPOVER = NeuronClient::MakeId("map-details");
@@ -520,52 +522,61 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   const std::vector<MapJourney> journeys = _feed.view != nullptr && _feed.system != nullptr
                                              ? ReadMapJourneys(*_feed.view, brief, *_feed.system, _feed.now)
                                              : std::vector<MapJourney>{};
-  const bool inspector = _area.Width() >= _ui.Pixels(210.0);
+  // Confined to one group (SA.8), the map has no inspector and no toolbar: no signals, ships, framings
+  // or transit list of the Ruler's Desk, only the group, its tracks and the camera's own controls.
+  const bool confined = m_confined.has_value();
+  const bool inspector = !confined && _area.Width() >= _ui.Pixels(210.0);
   const float inspectorWidth = inspector ? _ui.Pixels(75.0) : 0.0f;
   const Rect chart{_area.left, _area.top, _area.right - inspectorWidth, _area.bottom};
   const bool compactToolbar = chart.Width() < _ui.Pixels(150.0);
-  const Rect toolbar{chart.left, chart.top, chart.right, chart.top + (compactToolbar ? target * 2.0f + spacing : target)};
-  _ui.Panel(toolbar);
-  const float actionsWidth = compactToolbar ? toolbar.Width() : _ui.Pixels(91.0);
-  const float togglesRight = compactToolbar ? toolbar.right : toolbar.right - actionsWidth - spacing;
-  const auto toggles = NeuronClient::Columns({toolbar.left, toolbar.top, togglesRight, toolbar.top + target}, 2, spacing);
-  _ui.Toggle(NeuronClient::MakeId("map-signals"), toggles[0], std::format(L"Signals {}", transmissions.size()), m_showCommands);
-  _ui.Toggle(NeuronClient::MakeId("map-ships"), toggles[1], std::format(L"Ships {}", journeys.size()), m_showShips);
-  const float actionsTop = compactToolbar ? toolbar.top + target + spacing : toolbar.top;
-  const auto actions = NeuronClient::Columns({toolbar.right - actionsWidth, actionsTop, toolbar.right, toolbar.bottom}, 4, spacing * 0.25f);
-  const Rect transitButton = actions[3];
-  if (_ui.Button(NeuronClient::MakeId("map-local"), actions[0], L"Local", NeuronClient::Emphasis::Quiet))
+  const Rect toolbar{chart.left, chart.top, chart.right,
+                     confined ? chart.top - spacing : chart.top + (compactToolbar ? target * 2.0f + spacing : target)};
+  Rect transitButton;
+  if (!confined)
   {
-    m_frameLocal = true;
-    m_pendingChoice.reset();
-  }
-  if (_ui.Button(NeuronClient::MakeId("map-system"), actions[1], L"System", NeuronClient::Emphasis::Quiet))
-  {
-    m_pendingChoice.reset();
-    m_localGroup.reset();
-    m_pendingFraming = FramingKind::WholeSystem;
-  }
-  if (_ui.Button(NeuronClient::MakeId("map-fit"), actions[2], L"Fit activity", NeuronClient::Emphasis::Quiet))
-  {
-    m_fitActivity = true;
-    m_pendingChoice.reset();
-  }
-  if (_ui.Button(NeuronClient::MakeId("map-transit-list"), transitButton, L"Transit", NeuronClient::Emphasis::Quiet) && !inspector)
-  {
-    m_transitOpen = !m_transitOpen;
-    if (m_transitOpen)
+    _ui.Panel(toolbar);
+    const float actionsWidth = compactToolbar ? toolbar.Width() : _ui.Pixels(91.0);
+    const float togglesRight = compactToolbar ? toolbar.right : toolbar.right - actionsWidth - spacing;
+    const auto toggles = NeuronClient::Columns({toolbar.left, toolbar.top, togglesRight, toolbar.top + target}, 2, spacing);
+    _ui.Toggle(NeuronClient::MakeId("map-signals"), toggles[0], std::format(L"Signals {}", transmissions.size()), m_showCommands);
+    _ui.Toggle(NeuronClient::MakeId("map-ships"), toggles[1], std::format(L"Ships {}", journeys.size()), m_showShips);
+    const float actionsTop = compactToolbar ? toolbar.top + target + spacing : toolbar.top;
+    const auto actions =
+      NeuronClient::Columns({toolbar.right - actionsWidth, actionsTop, toolbar.right, toolbar.bottom}, 4, spacing * 0.25f);
+    transitButton = actions[3];
+    if (_ui.Button(NeuronClient::MakeId("map-local"), actions[0], L"Local", NeuronClient::Emphasis::Quiet))
     {
-      _ui.OpenPopover(NeuronClient::MakeId("map-transit"));
+      m_frameLocal = true;
+      m_pendingChoice.reset();
     }
-    else
+    if (_ui.Button(NeuronClient::MakeId("map-system"), actions[1], L"System", NeuronClient::Emphasis::Quiet))
     {
+      m_pendingChoice.reset();
+      m_localGroup.reset();
+      m_pendingFraming = FramingKind::WholeSystem;
+    }
+    if (_ui.Button(NeuronClient::MakeId("map-fit"), actions[2], L"Fit activity", NeuronClient::Emphasis::Quiet))
+    {
+      m_fitActivity = true;
+      m_pendingChoice.reset();
+    }
+    if (_ui.Button(NeuronClient::MakeId("map-transit-list"), transitButton, L"Transit", NeuronClient::Emphasis::Quiet) && !inspector)
+    {
+      m_transitOpen = !m_transitOpen;
+      if (m_transitOpen)
+      {
+        _ui.OpenPopover(NeuronClient::MakeId("map-transit"));
+      }
+      else
+      {
+        _ui.ClosePopover();
+      }
+    }
+    if (inspector && m_transitOpen)
+    {
+      m_transitOpen = false;
       _ui.ClosePopover();
     }
-  }
-  if (inspector && m_transitOpen)
-  {
-    m_transitOpen = false;
-    _ui.ClosePopover();
   }
   const Rect plotArea{chart.left, toolbar.bottom + spacing, chart.right, chart.bottom};
 
@@ -628,6 +639,10 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   for (std::size_t index = 0; index < system.BodyCount(); ++index)
   {
     const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
+    if (confined && system.BodyAt(body).group != *m_confined)
+    {
+      continue;
+    }
     Item item;
     item.mark = {MapMarkKind::Body, static_cast<std::uint32_t>(index), {}};
     item.worldMeters = system.BodyPositionAt(body, seconds);
@@ -639,6 +654,9 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     items.push_back(std::move(item));
   }
 
+  // Confined (SA.8), a seat docked at a body is at its base, and its mark would only stand on the
+  // body's and make a tap on the body a choice between the two. Aboard a ship it is drawn.
+  if (!confined || _feed.location.flight.has_value())
   {
     Item seat;
     seat.mark = {MapMarkKind::Seat, 0, {}};
@@ -646,7 +664,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     seat.shape = MarkShape::Seat;
     seat.color = theme.text;
     seat.radiusPixels = markRadius;
-    seat.caption = CaptionForSeat(_feed.location, _feed.now, system);
+    seat.caption = CaptionForSeat(_feed.location, _feed.now, system, _feed.startSinceMonday);
     seat.label = L"You";
     seat.priority = 2;
     items.push_back(std::move(seat));
@@ -679,7 +697,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     item.color = SHIP_COLOR;
     item.radiusPixels = markRadius;
     item.caption = CaptionForForce(name, reading, place.dockedAt, place.flight.has_value() ? &*place.flight : nullptr, place.presumed,
-                                   _feed.now, system);
+                                   _feed.now, system, _feed.startSinceMonday);
     item.label = place.presumed ? name + L" · not yet confirmed" : name;
     item.priority = 2;
     items.push_back(std::move(item));
@@ -696,7 +714,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     item.shape = LookOf(assessment.state).shape;
     item.color = CONTACT_COLOR;
     item.radiusPixels = markRadius;
-    item.caption = CaptionForContact(track, assessment, _feed.now, system, settlements);
+    item.caption = CaptionForContact(track, assessment, _feed.now, system, settlements, _feed.startSinceMonday);
     item.label = item.caption.name + L" · " + std::wstring(StateWords(assessment.state));
     item.priority = 1;
     items.push_back(std::move(item));
@@ -739,6 +757,10 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         nearest = group;
         nearestMeters = meters;
       }
+    }
+    if (confined)
+    {
+      nearest = m_confined;
     }
     if (nearest.has_value())
     {
@@ -869,6 +891,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     m_camera.Zoom(1.0 / BUTTON_ZOOM_FACTOR, middle, viewport, system, seconds);
     moved = true;
   }
+  if (!confined)
   {
     // The framing button cycles Home, Home and Vesper and the whole system; the caption names the one shown.
     const Rect visual = nextControl();
@@ -959,7 +982,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
                       seconds);
         moved = true;
       }
-      else if (event.key == NeuronClient::Key::F)
+      else if (event.key == NeuronClient::Key::F && !confined)
       {
         cycleFraming();
       }
@@ -981,8 +1004,27 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     m_framing = m_pendingFraming;
     m_pendingFraming.reset();
   }
+  if (m_pendingView.has_value())
+  {
+    // The system screen's zoom (D100, ADR-037) puts the view where its glide has reached.
+    m_camera.Frame(*m_pendingView, system, seconds);
+    m_localGroup.reset();
+    m_framing.reset();
+    m_pendingView.reset();
+  }
+  else if (confined)
+  {
+    // Confined, the view widens no further than a few times its group's own framing.
+    const double widest = FrameGroupFor(*m_confined, system, seconds, aspect()).widthMeters * CONFINED_WIDEST_SHARE;
+    if (m_camera.WidthMeters() > widest)
+    {
+      const CommonLogic::Vec2 center = m_camera.CenterAt(system, seconds);
+      m_camera.Frame({{center.x, center.y}, widest}, system, seconds);
+    }
+  }
   m_camera.Settle(system, seconds);
   const NeuronClient::Camera camera = m_camera.CameraAt(system, seconds, viewport);
+  m_viewport = viewport;
   const Painter paint(draw, camera, map);
   draw.FillRect(map, theme.background);
   // Fixed distant decoration, independent of hidden simulation objects.
@@ -1308,7 +1350,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       paint.Line(journey.ends.fromMeters, journey.ends.toMeters, selectedRoute ? 2.8f : 1.5f,
                  SHIP_COLOR.WithAlpha(selectedRoute ? 1.0f : 0.55f));
       routeTarget(journey.ends.fromMeters, journey.ends.toMeters, std::nullopt, journey.force);
-      if (edgeMarker(journey.ends.toMeters, journey.destination + L" · " + ClockText(journey.flight.arrival, _feed.now),
+      if (edgeMarker(journey.ends.toMeters,
+                     journey.destination + L" · " + ClockText(journey.flight.arrival, _feed.now, _feed.startSinceMonday),
                      NeuronClient::MakeId("map-ship-edge", journey.force.index), SHIP_COLOR))
       {
         Choose(MapSubject::OfForce(journey.force));
@@ -1381,7 +1424,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         clusters.push_back({at, {&transmission}});
       }
     }
-    if (edgeMarker(path.landsAtMeters, transmission.recipient + L" · " + ClockText(transmission.arrival, _feed.now),
+    if (edgeMarker(path.landsAtMeters, transmission.recipient + L" · " + ClockText(transmission.arrival, _feed.now, _feed.startSinceMonday),
                    NeuronClient::MakeId("map-signal-edge", transmission.order), theme.motion.WithAlpha(0.8f)))
     {
       m_selectedOrder = transmission.order;
@@ -1515,7 +1558,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         Envelope(_ui.Draw(), {left.x + (right.x - left.x) * static_cast<float>(selectedTransmission->progress), left.y}, markRadius,
                  theme.motion.WithAlpha(0.30f));
         const std::wstring status = selectedTransmission->phase == TransmissionPhase::InTransit
-                                      ? L"Arrives " + ClockText(selectedTransmission->arrival, _feed.now)
+                                      ? L"Arrives " + ClockText(selectedTransmission->arrival, _feed.now, _feed.startSinceMonday)
                                       : L"Awaiting confirmation";
         _ui.LabelLine({inside.left, inside.bottom - target, inside.right, inside.bottom}, status, _ui.Body(), theme.text);
       }
@@ -1971,7 +2014,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   else
   {
     // Nothing chosen: the time and the framing the view is on (Interface.md 8.5).
-    std::wstring line = DayClockText(_feed.now) + L" · " +
+    std::wstring line = DayClockText(_feed.now, _feed.startSinceMonday) + L" · " +
                         (m_framing.has_value()      ? std::wstring(FRAMING_NAMES[static_cast<std::size_t>(*m_framing)])
                          : m_localGroup.has_value() ? L"Local · " + Widen(system.GroupAt(*m_localGroup).name)
                                                     : std::wstring(L"Free zoom"));
@@ -2105,16 +2148,17 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
                        theme.text);
       content.top += target + spacing;
       content.top += _inner.Label(content, order->title + L" → " + order->recipient, strong, theme.text) + spacing * 0.5f;
-      std::wstring detail = L"Sent " + ClockText(order->sent, _feed.now);
+      std::wstring detail = L"Sent " + ClockText(order->sent, _feed.now, _feed.startSinceMonday);
       if (order->phase == TransmissionPhase::InTransit)
       {
-        detail += L"\nArrives " + ClockText(order->arrival, _feed.now) + L" · " + DurationText(order->arrival - _feed.now) + L" remaining";
+        detail += L"\nArrives " + ClockText(order->arrival, _feed.now, _feed.startSinceMonday) + L" · " +
+                  DurationText(order->arrival - _feed.now) + L" remaining";
       }
       else
       {
         detail += L"\nArrival expected · awaiting confirmation";
       }
-      detail += L"\nExpected confirmation " + ClockText(order->confirmation, _feed.now);
+      detail += L"\nExpected confirmation " + ClockText(order->confirmation, _feed.now, _feed.startSinceMonday);
       if (order->estimated)
       {
         detail += L"\nRecipient position estimated";
@@ -2148,7 +2192,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       if (journey != journeys.end())
       {
         content.top += _inner.Label(content,
-                                    L"To " + journey->destination + L"\nArrives " + ClockText(journey->flight.arrival, _feed.now) + L" · " +
+                                    L"To " + journey->destination + L"\nArrives " +
+                                      ClockText(journey->flight.arrival, _feed.now, _feed.startSinceMonday) + L" · " +
                                       DurationText(journey->flight.arrival - _feed.now) + L" remaining" +
                                       (journey->estimated ? L"\nEstimated position" : L"\nReported position"),
                                     body, theme.motion) +
@@ -2212,8 +2257,9 @@ void MapScreen::ShowTransit(NeuronClient::Ui& _ui, const Rect& _area, const Seat
   for (const MapTransmission& value : _transmissions)
   {
     std::wstring row = value.title + L" → " + value.recipient;
-    row += value.phase == TransmissionPhase::InTransit ? L"\nIn transit · arrives " + ClockText(value.arrival, _feed.now)
-                                                       : L"\nArrival expected · awaiting confirmation";
+    row += value.phase == TransmissionPhase::InTransit
+             ? L"\nIn transit · arrives " + ClockText(value.arrival, _feed.now, _feed.startSinceMonday)
+             : L"\nArrival expected · awaiting confirmation";
 
     if (value.estimated)
     {
@@ -2223,8 +2269,9 @@ void MapScreen::ShowTransit(NeuronClient::Ui& _ui, const Rect& _area, const Seat
   }
   for (const MapJourney& value : _journeys)
   {
-    rows.push_back(value.name + L" → " + value.destination + L"\nArrives " + ClockText(value.flight.arrival, _feed.now) +
-                   (value.estimated ? L"\nEstimated · report " : L"\nReported ") + ClockText(value.asOf, _feed.now));
+    rows.push_back(
+      value.name + L" → " + value.destination + L"\nArrives " + ClockText(value.flight.arrival, _feed.now, _feed.startSinceMonday) +
+      (value.estimated ? L"\nEstimated · report " : L"\nReported ") + ClockText(value.asOf, _feed.now, _feed.startSinceMonday));
   }
   if (rows.empty())
   {
