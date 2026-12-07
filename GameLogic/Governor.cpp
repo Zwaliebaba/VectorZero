@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <expected>
 #include <optional>
 #include <tuple>
 #include <vector>
@@ -892,6 +893,7 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
 {
   World& world = _universe.m_world;
   bool lapsed = false;
+  std::optional<CommonLogic::BuildRefusal> refusal;
   switch (_order.kind)
   {
   case CommonLogic::OrderKind::SetStandingAnswer:
@@ -929,6 +931,29 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
   case CommonLogic::OrderKind::PointArray:
     lapsed = !PointArray(_universe, _order);
     break;
+  case CommonLogic::OrderKind::Build:
+  {
+    // An outpost of this region queues the build the seat asked for, if the rules allow it now; the
+    // seat drew the outpost as last reported, so a refusal says why (ADR-034).
+    const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;
+    const std::optional<std::int32_t> site =
+      _order.outpostSite == CommonLogic::NO_SITE ? std::nullopt : std::optional<std::int32_t>{_order.outpostSite};
+    const std::expected<std::int32_t, CommonLogic::BuildRefusal> built =
+      ours ? _universe.OrderBuild(_order.outpost, _order.module, site)
+           : std::expected<std::int32_t, CommonLogic::BuildRefusal>{std::unexpect, CommonLogic::BuildRefusal::NoSuchOutpost};
+    if (!built.has_value())
+    {
+      refusal = built.error();
+      lapsed = true;
+    }
+    break;
+  }
+  case CommonLogic::OrderKind::CancelBuild:
+  {
+    const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;
+    lapsed = !ours || !_universe.CancelBuild(_order.outpost, _order.module).has_value();
+    break;
+  }
   case CommonLogic::OrderKind::BuildStrength:
   case CommonLogic::OrderKind::BuildSensor:
     // A build that starts is answered when it is finished.
@@ -943,7 +968,7 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
   case CommonLogic::OrderKind::Operation:
     return;
   }
-  world.ReportResult(m_region, _order, lapsed, _universe.m_now, _universe.m_delayScaleHundredths, _universe.m_queue);
+  world.ReportResult(m_region, _order, lapsed, _universe.m_now, _universe.m_delayScaleHundredths, _universe.m_queue, refusal);
   Assess(_universe);
 }
 

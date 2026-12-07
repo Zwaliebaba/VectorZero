@@ -3,7 +3,9 @@
 #include "Catalogue.h"
 #include "Fight.h"
 #include "Ids.h"
+#include "Module.h"
 #include "OperationPlan.h"
+#include "OutpostState.h"
 #include "Situation.h"
 #include "SimTime.h"
 #include "Tuning.h"
@@ -33,10 +35,12 @@ enum class OrderKind : std::uint8_t
   SendFreighter = 6,     // a governor: the region's spare freighter carries a load to a settlement
   BuildStrength = 7,     // a governor: a yard of the region builds a point of strength
   BuildSensor = 8,       // a governor: a sensor is built at a settlement of the region
-  PointArray = 9         // a governor: the region's array is pointed at a region for a day
+  PointArray = 9,        // a governor: the region's array is pointed at a region for a day
+  Build = 10,            // a governor: an outpost of the region queues the next level of a module (SA.5, ADR-034)
+  CancelBuild = 11       // a governor: an outpost of the region cancels the build of a module (D126)
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 10;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 12;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -76,6 +80,9 @@ struct OrderRequest
   bool hold = true;                          // HoldConvoy: hold it, or let it go
   std::uint32_t pool = 0;                    // SendFreighter: the store it loads from
   PlaceId toward{};                          // PointArray: the region it is pointed at
+  std::uint32_t outpost = 0;                 // Build, CancelBuild: which outpost
+  ModuleKind module = ModuleKind::Command;   // Build, CancelBuild: which module
+  std::int32_t outpostSite = NO_SITE;        // Build: the site a new module goes on (D85)
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -96,6 +103,9 @@ struct Order
   bool hold = true;
   std::uint32_t pool = 0;
   PlaceId toward{};
+  std::uint32_t outpost = 0;
+  ModuleKind module = ModuleKind::Command;
+  std::int32_t outpostSite = NO_SITE;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

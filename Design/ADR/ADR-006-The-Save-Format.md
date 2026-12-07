@@ -292,6 +292,22 @@ A pool's least size grows by 8, and an outpost's least size is 68. The loader re
 
 `CommonLogicTests` saves a pool with a limit and refuses one whose amount is over it. `GameLogicTests` saves a universe with an outpost and builds under way and waiting, reads it back to the same state hash, and refuses the same save with its header set to format 11, with a build's done time moved by a millisecond, or cut short.
 
+## Universe format 12, extended: the outpost report and the build orders
+
+Written with the seat's path to the outposts (SA.5, ADR-034). Stage A keeps format 12 and extends it in place, because no format-12 save has left the repository; SA.2, SA.3 and SA.4 extend it the same way. It changes five places:
+
+| Field | Encoding |
+|---|---|
+| An order, after the region its array is pointed at | u32 its outpost, u8 its module, i32 its site (−1 for none); an order whose module is not one of the ten is refused |
+| An order's result, after whether it lapsed | u8 1 if a build was refused and 0 if not, then u8 the refusal (0 when none); one past GoodsShort is refused |
+| A view's order record, after whether it lapsed | the same two bytes as the result's |
+| A message's payload | a new kind, 11, the outpost report: u32 its outpost, u16 its body, u16 its region, i64 when, then its state (i32 a level for each of the ten kinds, i32 each queued level, i32 each site, i32 the queue's length, i32 the fewer sites, i32 Command's highest level), then its queue (u64 count, and each build u8 its kind, i32 its level, a presence byte and i64 when it is done, i64 when it finishes, i64 and i64 its refund's materials and propellant), then its stores (u64 count, and each u8 its good, i64 amount, limit, reserve and rate, all in tenths, and u8 1 if full) |
+| A view's outpost readings, after its situations | u64 count, then each: an outpost report as above, then i64 when it reached the place; in the order of the outposts, each once |
+
+An order's least size grows by 9, an order record's by 11; an outpost reading's least size is 176. The loader refuses a queued build of a module that is not one of the ten, a store of a good that is not one of the two, and a view whose outpost readings are not in rising order of their outposts.
+
+`CommonLogicTests` saves an outpost report alone and inside a message, and reads both back to the same value. It also refuses a report whose build names an eleventh module, saves a refused build's result and reads it back, and checks that a view keeps each outpost's latest report. `GameLogicTests` sends a seat's build and cancel orders to an outpost and reads what the seat was told.
+
 ## What comes next
 
 Later stages add to the end of the universe's layout, or to the frame, and bump the counter of whichever they change.
