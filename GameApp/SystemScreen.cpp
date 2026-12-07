@@ -555,7 +555,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     if (selected.has_value() && selected->index < _frame.system.BodyCount() && m_homeGroup.has_value() && !m_zoom.Gliding())
     {
       m_card = ReadBodyCard(_frame.system, *selected, *_frame.feed.view, *_frame.feed.brief, _frame.feed.location, _frame.feed.now,
-                            _frame.feed.delayScaleHundredths, *m_homeGroup, Outposts());
+                            _frame.feed.delayScaleHundredths, *m_homeGroup, Outposts(), _startSinceMonday);
     }
   };
   readCard();
@@ -870,10 +870,15 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
   {
     // Portrait: the name and the age on one row, what it is, and the distance and light on one line.
     const bool actions = _card.hasBase || (_card.canSend && !m_panes.empty());
-    return padding * 2.0f + line * 1.4f + line * 2.0f + (actions ? padding * 0.5f + _ui.TargetPixels() : 0.0f);
+    return padding * 2.0f + line * 1.4f + line * 2.0f + (_card.sitesLine.empty() ? 0.0f : line) +
+           (actions ? padding * 0.5f + _ui.TargetPixels() : 0.0f);
   }
   float height = padding * 2.0f + line * 0.9f /* LAST REPORT */ + line * 1.9f /* the name */ + line /* the kind */ + padding + line * 0.9f +
                  line /* distance and light */;
+  if (!_card.sitesLine.empty())
+  {
+    height += padding * 0.5f + line * 1.6f; // what the survey found, two small lines
+  }
   const bool actions = _card.hasBase || (_card.canSend && !m_panes.empty());
   if (actions)
   {
@@ -932,7 +937,13 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
                   theme.mutedText);
     y += line;
     _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.distance + L" · " + _card.light + L" light", regular, theme.text);
-    y += line + padding * 0.5f;
+    y += line;
+    if (!_card.sitesLine.empty())
+    {
+      _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.sitesLine, regular, theme.mutedText);
+      y += line;
+    }
+    y += padding * 0.5f;
     const float gap = padding * 0.5f;
     const float split = _card.hasBase && send ? inner.left + inner.Width() * 0.45f : inner.right;
     if (_card.hasBase && _ui.Button(NeuronClient::MakeId("card-view-base"), {inner.left, y, split - (send ? gap * 0.5f : 0.0f), y + target},
@@ -963,7 +974,19 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   y += line * 0.9f;
   _ui.LabelLine({inner.left, y, inner.left + column, y + line}, _card.distance, regular, theme.text);
   _ui.LabelLine({inner.left + column, y, inner.right, y + line}, _card.light, regular, theme.text);
-  y += line + padding;
+  y += line;
+  if (!_card.sitesLine.empty())
+  {
+    // What the survey found, as a compact block under the distance (ADR-040).
+    TextStyle note = regular;
+    note.emPixels *= 0.8f;
+    y += padding * 0.5f;
+    _ui.LabelLine({inner.left, y, inner.right, y + line * 0.8f}, _card.sitesLine, note, theme.text);
+    y += line * 0.8f;
+    _ui.LabelLine({inner.left, y, inner.right, y + line * 0.8f}, _card.surveyLine, note, theme.mutedText);
+    y += line * 0.8f;
+  }
+  y += padding;
 
   if (_card.hasBase || send)
   {

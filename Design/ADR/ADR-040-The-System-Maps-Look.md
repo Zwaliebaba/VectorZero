@@ -78,7 +78,7 @@ Every body, far or near, takes a tap. The view widens no further than one and a 
 `SystemScreen::ChooseBody` now selects, as a tap does. A rail card of a place still glides onto a base and selects any other body.
 
 **The body sheet and `ReadBodyFacts` are gone,** with D164's sheet:
-- The survey and site facts the sheet listed are not on the card.
+- The survey and site facts the sheet listed are on the card instead, for a surveyed body of the home group: a compact block under the distance gives its build sites and how many are free, and when it was surveyed and whether anyone has settled it (`BodyCard::sitesLine`, `surveyLine`). A far card and an unsurveyed one have no block.
 - The errands a ship can run are the send sheet's, as they were.
 
 ### The chrome and the rail (D178)
@@ -121,12 +121,11 @@ The previews are `d-`, `t-` and `p-system-outpost`, `-map` and `-marrow`, with `
 
 - **The map no longer has a confined form.** Valen's map always draws the inner system with every group, and a test or scenario that relied on a confined map has to say what it means.
 - **A tap never zooms.** A shortcut that zooms has to be deliberate: "View base", a second tap on a selected base, or a tab.
-- **The body sheet's survey and site facts are not on screen in A.** They return with the founding work, on the send sheet or the card.
 - **The rail has one card style on both tabs.** A screen that wants section headings back has to bring them back for both.
 
 ## Not done here
 
-- **Mockup details A's content cannot show:**
+- **Not built: the mockup's details that A's content cannot show:**
   - "View colony", which comes with B's colony;
   - the track annotation's "Earliest at …" line, which needs the track's own arrival;
   - the mockup's typeface, whose engine has one family;

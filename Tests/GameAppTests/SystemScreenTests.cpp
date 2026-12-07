@@ -8,6 +8,7 @@
 #include "Framing.h"
 #include "Input.h"
 #include "MapMarks.h"
+#include "Module.h"
 #include "Message.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
@@ -27,6 +28,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -574,6 +576,13 @@ public:
     const GameApp::BodyCard surveyed = Card(bench, bench.veil);
     Assert::AreEqual(std::wstring(L"Hollin's group · surveyed"), surveyed.kind);
     Assert::AreEqual(std::wstring(L"2 h old"), surveyed.report);
+    // What the survey found is on the card, as D164's sheet had it (ADR-040).
+    Assert::AreEqual(std::format(L"{} build sites, all free · Command up to {}",
+                                 CommonLogic::CommandSites(1) - CommonLogic::SMALL_BODY_FEWER_SITES,
+                                 CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL),
+                     surveyed.sitesLine);
+    Assert::IsTrue(surveyed.surveyLine.starts_with(L"Surveyed ") && surveyed.surveyLine.ends_with(L" · unclaimed"));
+    Assert::IsTrue(unsurveyed.sitesLine.empty() && unsurveyed.surveyLine.empty(), L"An unsurveyed card stays as it was");
   }
 
   TEST_METHOD(AFarPlaceIsInspectedNotActedOn)
@@ -589,6 +598,7 @@ public:
 
     bench.Hear(CommonLogic::SurveyReport{bench.marrow, bench.now - SimDuration::Hours(9), std::nullopt}, bench.now - SimDuration::Hours(8));
     Assert::AreEqual(std::wstring(L"9 h old"), Card(bench, bench.marrow).mapLine);
+    Assert::IsTrue(Card(bench, bench.marrow).sitesLine.empty(), L"A far card stays as it was, surveyed or not");
   }
 
   TEST_METHOD(DistancesReadInAstronomicalUnitsOrKilometres)
@@ -605,7 +615,8 @@ private:
     const GameApp::SeatFeed feed = _bench.Feed();
     const std::vector<BodyId> outposts = {_bench.cradle};
     return GameApp::ReadBodyCard(_bench.valen, _body, _bench.view, _bench.brief, feed.location, feed.now, feed.delayScaleHundredths,
-                                 _bench.valen.BodyAt(_bench.cradle).group, outposts);
+                                 _bench.valen.BodyAt(_bench.cradle).group, outposts,
+                                 SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR));
   }
 };
 

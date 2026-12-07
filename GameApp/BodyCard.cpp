@@ -3,7 +3,10 @@
 #include "BodyCard.h"
 
 #include "LightDelay.h"
+#include "Module.h"
+#include "OutpostState.h"
 #include "SeatText.h"
+#include "Tuning.h"
 #include "Units.h"
 
 #include <algorithm>
@@ -35,7 +38,8 @@ std::wstring DistanceText(double _meters)
 
 BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body, const CommonLogic::PlaceView& _view,
                       const CommonLogic::SeatBrief& _brief, const CommonLogic::SeatLocation& _seat, CommonLogic::SimTime _now,
-                      std::int32_t _delayScaleHundredths, CommonLogic::GroupId _homeGroup, std::span<const CommonLogic::BodyId> _outposts)
+                      std::int32_t _delayScaleHundredths, CommonLogic::GroupId _homeGroup, std::span<const CommonLogic::BodyId> _outposts,
+                      CommonLogic::SimDuration _startSinceMonday)
 {
   BodyCard card;
   card.body = _body;
@@ -119,6 +123,31 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
     if (card.live)
     {
       card.mapLine += L" · live";
+    }
+  }
+
+  // What the survey found, for a surveyed body of the home group: its sites, how many are free, and
+  // the survey's own facts. A base's sites are its report's; a body with none would have the sites a
+  // founding follows the rules to (ADR-032).
+  if (survey != nullptr && !card.isFar)
+  {
+    const std::optional<CommonLogic::EmpireId>& settledBy = survey->report.settledBy;
+    const std::wstring who = !settledBy.has_value()        ? std::wstring(L"unclaimed")
+                             : *settledBy == _brief.empire ? std::wstring(L"settled by you")
+                                                           : std::wstring(L"settled by another power");
+    card.surveyLine = L"Surveyed " + DayClockText(survey->report.surveyed, _startSinceMonday) + L" · " + who;
+    const auto outpost =
+      std::ranges::find_if(_view.Outposts(), [&](const CommonLogic::OutpostReading& _reading) { return _reading.report.body == _body; });
+    if (outpost != _view.Outposts().end())
+    {
+      const CommonLogic::OutpostState& state = outpost->report.state;
+      card.sitesLine = std::format(L"{} build sites · {} free", state.Sites(), state.Sites() - state.SitesUsed());
+    }
+    else
+    {
+      card.sitesLine =
+        std::format(L"{} build sites, all free · Command up to {}", CommonLogic::CommandSites(1) - CommonLogic::SMALL_BODY_FEWER_SITES,
+                    CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL);
     }
   }
 

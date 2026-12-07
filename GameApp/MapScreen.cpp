@@ -679,8 +679,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       }
       if (_feed.brief != nullptr)
       {
-        const BodyCard card =
-          ReadBodyCard(system, body, *_feed.view, *_feed.brief, _feed.location, _feed.now, _feed.delayScaleHundredths, *m_home, m_outposts);
+        const BodyCard card = ReadBodyCard(system, body, *_feed.view, *_feed.brief, _feed.location, _feed.now, _feed.delayScaleHundredths,
+                                           *m_home, m_outposts, _feed.startSinceMonday);
         item.line = card.mapLine;
         if (card.isFar)
         {
