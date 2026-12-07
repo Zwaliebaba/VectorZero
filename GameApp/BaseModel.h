@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Catalogue.h"
 #include "Module.h"
 #include "SimTime.h"
 
@@ -112,7 +113,8 @@ struct RailJump
     None,
     Site,  // a build site of the base on screen
     Queue, // the build queue
-    Place  // another place: the body _index of the base's NearPlace list
+    Place, // another place: the body _index of the base's NearPlace list
+    Answer // a situation to answer: the _index-th of the seat's view's Situations() (ADR-036)
   };
 
   Kind kind = Kind::None;
@@ -130,6 +132,7 @@ struct RailItem
   std::wstring detail;
   std::optional<CommonLogic::SimTime> at;        // News: when it happened. In flight, coming up: when it is due.
   std::optional<CommonLogic::SimTime> decideBy;  // Decision: by when; nothing is "No deadline"
+  bool changeBy = false;                         // Decision: decideBy is the last moment a standing-order change lands (ADR-036)
   std::optional<CommonLogic::SimTime> lightLeft; // a fact from a distance: its age runs from here
   RailJump jump;
 };
@@ -187,10 +190,48 @@ struct SiteOffer
 /// The few words that say why _offer may not be queued: "Needs Command 2.", "The queue is full."
 [[nodiscard]] std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base);
 
+/// One answer to a situation, as the answer sheet offers it (ADR-036): its plain name, its one line,
+/// and the rules' "Now" line where they say it would act as another (Interface.md 5.4).
+struct AnswerChoice
+{
+  CommonLogic::Response response = CommonLogic::Response::StandTo;
+  std::wstring name;
+  std::wstring line;
+  bool standing = false; // the region's standing order, as the seat knows it
+};
+
+/// What the answer sheet shows for one decision of the rail (ADR-036). Every time on it is the
+/// rules': the decide-by and act-by from the seat's Briefing, and when an order sent now lands and is
+/// heard, from the seat's draft.
+struct AnswerOffer
+{
+  std::uint32_t situation = 0; // its index in the seat's view's Situations()
+  CommonLogic::SituationKind kind = CommonLogic::SituationKind::UnknownContactInbound;
+  std::wstring title;    // "Unknown ships heading for Cradle"
+  std::wstring facts;    // "Strength 1 to 2, burning hard. Could reach Cradle from Thu 10:31."
+  std::wstring question; // "How should Cradle meet them?"
+  std::array<AnswerChoice, CommonLogic::RESPONSES_PER_SITUATION> choices;
+  bool answerable = false;   // an answer sent now still lands before standing orders act
+  std::wstring ifNothing;    // "If you don't decide by …, standing orders will raise the alert at Cradle at …."
+  std::wstring lands;        // "Arrives there 10:12. You hear the result from 10:24."
+  std::wstring standingName; // "Unknown ships heading for a place": the standing order this kind follows
+  std::wstring standingLands;
+  std::optional<CommonLogic::SimTime> decideBy;
+};
+
 /// What the base view may ask of the base model. Each is the model's, reached through a host; an
 /// empty one does nothing.
 struct BaseOrders
 {
+  /// The answer sheet of the _index-th situation of the seat's view, while it can be answered or its
+  /// standing order changed; nothing otherwise.
+  std::function<std::optional<AnswerOffer>(std::uint32_t)> answerOffer;
+  /// Sends _response as the answer to the _index-th situation (OrderKind::Answer). True when sent.
+  std::function<bool(std::uint32_t, CommonLogic::Response)> answer;
+  /// Makes _response the standing answer to the _index-th situation's kind, in its region
+  /// (OrderKind::SetStandingAnswer). True when sent.
+  std::function<bool(std::uint32_t, CommonLogic::Response)> standing;
+
   /// Every module that could go on _site: its next level, allowed or not.
   std::function<std::vector<SiteOffer>(std::uint32_t)> offers;
   /// Queues the next level of _kind on _site. True when the model accepted it.
@@ -209,6 +250,18 @@ struct BaseOrders
   bool Cancel(ModuleKind _kind) const
   {
     return cancel ? cancel(_kind) : false;
+  }
+  [[nodiscard]] std::optional<AnswerOffer> AnswerOfferFor(std::uint32_t _situation) const
+  {
+    return answerOffer ? answerOffer(_situation) : std::nullopt;
+  }
+  bool Answer(std::uint32_t _situation, CommonLogic::Response _response) const
+  {
+    return answer ? answer(_situation, _response) : false;
+  }
+  bool Standing(std::uint32_t _situation, CommonLogic::Response _response) const
+  {
+    return standing ? standing(_situation, _response) : false;
   }
 };
 
