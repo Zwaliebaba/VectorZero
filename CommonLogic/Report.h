@@ -3,6 +3,7 @@
 #include "Flight.h"
 #include "Ids.h"
 #include "Module.h"
+#include "ShipKind.h"
 #include "SimTime.h"
 #include "Situation.h"
 #include "StarSystem.h"
@@ -96,6 +97,9 @@ struct OrderResult
   /// A build order refused when it landed, and why (SA.5, ADR-034): the outpost the seat last heard
   /// of was not the one there when it arrived. Nothing for any other order, or one carried out.
   std::optional<BuildRefusal> refusal;
+  /// A ship order refused when it landed, and why (SA.3, ADR-034): a BuildShip's, or a SendShip's.
+  std::optional<ShipRefusal> shipRefusal;
+  std::optional<SendRefusal> sendRefusal;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

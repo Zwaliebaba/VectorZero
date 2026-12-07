@@ -211,7 +211,49 @@ struct GatedHome
     }
     return reading->report;
   }
+
+  /// Sends the seat's ship order, as the base view would, and waits for it to land and be answered.
+  [[nodiscard]] const CommonLogic::OrderRecord& Ship(CommonLogic::OrderKind _kind, std::uint32_t _outpost,
+                                                     CommonLogic::ShipKind _shipKind = CommonLogic::ShipKind::Survey)
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = _kind;
+    request.recipient = Report(_outpost).region;
+    request.outpost = _outpost;
+    request.shipKind = _shipKind;
+    return Send(request);
+  }
+
+  [[nodiscard]] const CommonLogic::OrderRecord& Send(const CommonLogic::OrderRequest& _request)
+  {
+    const std::optional<std::uint64_t> order = universe.Submit(seat, _request);
+    if (!order.has_value())
+    {
+      throw std::logic_error("The order could not be drafted.");
+    }
+    Wait(SimDuration::Seconds(2));
+    const CommonLogic::OrderRecord* record = universe.View(seat).FindOrder(*order);
+    if (record == nullptr)
+    {
+      throw std::logic_error("The seat has no record of its order.");
+    }
+    return *record;
+  }
 };
+
+/// Asserts that, for every kind of ship, the Shipyard rules the client asks of _report refuse exactly
+/// what the server refuses at _outpost, the stores aside (SA.3, ADR-034).
+void AssertTheShipRulesAgree(const GameLogic::Universe& _universe, std::uint32_t _outpost, const CommonLogic::OutpostReport& _report)
+{
+  for (const CommonLogic::ShipKind kind :
+       {CommonLogic::ShipKind::Survey, CommonLogic::ShipKind::Settler, CommonLogic::ShipKind::Guard, CommonLogic::ShipKind::Trader})
+  {
+    const auto code = [](std::optional<CommonLogic::ShipRefusal> _refusal)
+    { return _refusal.has_value() && *_refusal != CommonLogic::ShipRefusal::GoodsShort ? static_cast<int>(*_refusal) : -1; };
+    const std::wstring what = std::to_wstring(_outpost) + L": ship " + std::to_wstring(static_cast<int>(kind));
+    Assert::AreEqual(code(_universe.ShipRefusalAt(_outpost, kind)), code(CommonLogic::ShipRefusalFor(_report.state, kind)), what.c_str());
+  }
+}
 
 } // namespace
 
@@ -358,6 +400,108 @@ public:
     Assert::IsTrue(CommonLogic::RefusalFor(later.state, ModuleKind::Defenses, std::nullopt) == BuildRefusal::NotResearched);
     AssertTheRulesAgree(game.universe, game.home, later);
     AssertTheRulesAgree(game.universe, game.away, game.Report(game.away));
+  }
+
+  TEST_METHOD(TheClientsShipRulesAgreeWithTheServers)
+  {
+    // The Shipyard's rules are the shared rules' too (SA.3, ADR-034): the report carries its queue's
+    // length and the berths in use, so the client refuses a ship exactly as the server does, at a
+    // Shipyard and without one, before and after the queue fills and the research lands.
+    GatedHome game;
+    const CommonLogic::OutpostReport& home = game.Report(game.home);
+    Assert::IsTrue(CommonLogic::ShipRefusalFor(home.state, CommonLogic::ShipKind::Guard) == CommonLogic::ShipRefusal::NotResearched);
+    Assert::IsTrue(CommonLogic::ShipRefusalFor(home.state, CommonLogic::ShipKind::Trader) == CommonLogic::ShipRefusal::NotBuiltHere);
+    Assert::IsFalse(CommonLogic::ShipRefusalFor(home.state, CommonLogic::ShipKind::Survey).has_value());
+    AssertTheShipRulesAgree(game.universe, game.home, home);
+    AssertTheShipRulesAgree(game.universe, game.away, game.Report(game.away));
+
+    // Two survey ships fill the queue: the next is refused for it, by both halves.
+    Assert::IsFalse(game.Ship(CommonLogic::OrderKind::BuildShip, game.home).lapsed);
+    Assert::IsFalse(game.Ship(CommonLogic::OrderKind::BuildShip, game.home).lapsed);
+    const CommonLogic::OutpostReport& full = game.Report(game.home);
+    Assert::AreEqual(2, full.state.shipQueueLength);
+    Assert::AreEqual(2, full.state.berthsUsed);
+    Assert::IsTrue(CommonLogic::ShipRefusalFor(full.state, CommonLogic::ShipKind::Survey) == CommonLogic::ShipRefusal::QueueFull);
+    AssertTheShipRulesAgree(game.universe, game.home, full);
+
+    // Guard ship lands: the next report opens it, and both halves agree again.
+    Assert::IsTrue(game.universe.OrderResearch(REPORT_EMPIRE, CommonLogic::ResearchItem::GuardShip).has_value());
+    game.Wait(CommonLogic::ResearchDuration(CommonLogic::ResearchItem::GuardShip) + SimDuration::Seconds(1));
+    AssertTheShipRulesAgree(game.universe, game.home, game.Report(game.home));
+  }
+
+  TEST_METHOD(AShipOrderQueuesTheShipAndARefusalComesBackWithItsReason)
+  {
+    GatedHome game;
+    const std::int64_t before = game.Report(game.home).Store(CommonLogic::Resource::Materials)->amountTenths;
+    const CommonLogic::OrderRecord& ordered = game.Ship(CommonLogic::OrderKind::BuildShip, game.home);
+    Assert::IsTrue(ordered.resultKnown.has_value());
+    Assert::IsFalse(ordered.lapsed || ordered.shipRefusal.has_value());
+    const CommonLogic::OutpostReport& report = game.Report(game.home);
+    Assert::AreEqual(std::size_t{1}, report.ships.size());
+    Assert::IsTrue(report.ships[0].kind == CommonLogic::ShipKind::Survey && report.ships[0].done.has_value());
+    Assert::IsTrue(report.ships[0].finishes == report.ships[0].done.value_or(SimTime{}));
+    Assert::IsTrue(report.ships[0].refund == CommonLogic::ShipCancelRefund(CommonLogic::ShipKind::Survey, true));
+    Assert::AreEqual(before - CommonLogic::ShipCost(CommonLogic::ShipKind::Survey).materialsTenths,
+                     report.Store(CommonLogic::Resource::Materials)->amountTenths);
+
+    // A settler needs its research; the outpost away has no Shipyard.
+    Assert::IsTrue(game.Ship(CommonLogic::OrderKind::BuildShip, game.home, CommonLogic::ShipKind::Settler).shipRefusal ==
+                   CommonLogic::ShipRefusal::NotResearched);
+    Assert::IsTrue(game.Ship(CommonLogic::OrderKind::BuildShip, game.away).shipRefusal == CommonLogic::ShipRefusal::ShipyardTooLow);
+    Assert::AreEqual(std::size_t{1}, game.Report(game.home).ships.size());
+  }
+
+  TEST_METHOD(AShipOrderIsCanceledAndAShipIsSent)
+  {
+    GatedHome game;
+    // A second survey ship waits behind the first: canceling it gives all of it back (D126).
+    static_cast<void>(game.Ship(CommonLogic::OrderKind::BuildShip, game.home));
+    static_cast<void>(game.Ship(CommonLogic::OrderKind::BuildShip, game.home));
+    const CommonLogic::OutpostReport& two = game.Report(game.home);
+    Assert::AreEqual(std::size_t{2}, two.ships.size());
+    Assert::IsFalse(two.ships[1].done.has_value());
+    Assert::IsTrue(two.ships[1].finishes ==
+                   two.ships[0].done.value_or(SimTime{}) + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Survey));
+    CommonLogic::OrderRequest cancel;
+    cancel.kind = CommonLogic::OrderKind::CancelShip;
+    cancel.recipient = two.region;
+    cancel.outpost = game.home;
+    cancel.shipPlace = 1;
+    Assert::IsFalse(game.Send(cancel).lapsed);
+    Assert::AreEqual(std::size_t{1}, game.Report(game.home).ships.size());
+    Assert::IsTrue(game.Send(cancel).lapsed); // nothing at that place now
+
+    // The first is built: the report has it docked at home; sent to survey Brask, it is reported
+    // flying there, and docked there once it lands.
+    game.Wait(CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Survey));
+    const CommonLogic::OutpostReport& built = game.Report(game.home);
+    Assert::IsTrue(built.ships.empty());
+    Assert::AreEqual(std::size_t{1}, built.fleet.size());
+    const CommonLogic::ShipReport ship = built.fleet[0];
+    Assert::IsTrue(ship.kind == CommonLogic::ShipKind::Survey && ship.status == CommonLogic::ShipStatus::Docked);
+    Assert::IsTrue(ship.body == built.body);
+    const CommonLogic::BodyId brask = game.universe.System().FindBody("Brask").value_or(CommonLogic::BodyId{});
+
+    CommonLogic::OrderRequest found;
+    found.kind = CommonLogic::OrderKind::SendShip;
+    found.recipient = built.region;
+    found.ship = ship.ship;
+    found.site = brask;
+    found.errand = CommonLogic::ShipErrand::Found;
+    Assert::IsTrue(game.Send(found).sendRefusal == CommonLogic::SendRefusal::WrongKind);
+
+    CommonLogic::OrderRequest survey = found;
+    survey.errand = CommonLogic::ShipErrand::Survey;
+    const CommonLogic::OrderRecord& sent = game.Send(survey);
+    Assert::IsFalse(sent.lapsed || sent.sendRefusal.has_value());
+    const CommonLogic::OutpostReport& flying = game.Report(game.home);
+    Assert::AreEqual(std::size_t{1}, flying.fleet.size());
+    Assert::IsTrue(flying.fleet[0].status == CommonLogic::ShipStatus::Flying && flying.fleet[0].to == brask);
+    Assert::IsTrue(flying.fleet[0].errand == CommonLogic::ShipErrand::Survey && flying.fleet[0].ends.has_value());
+    game.Wait(flying.fleet[0].ends.value_or(game.now) - game.now + SimDuration::Minutes(1));
+    const CommonLogic::OutpostReport& landed = game.Report(game.home);
+    Assert::IsTrue(landed.fleet[0].status == CommonLogic::ShipStatus::Docked && landed.fleet[0].body == brask);
   }
 };
 

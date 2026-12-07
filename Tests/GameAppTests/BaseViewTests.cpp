@@ -625,6 +625,61 @@ public:
     Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(std::ranges::count_if(
                                           snapshot.rail, [](const RailItem& _item) { return _item.title == L"Lab was not built"; })));
   }
+
+  TEST_METHOD(TheShipyardOffersItsShipsByTheSharedRules)
+  {
+    // SA.3, ADR-034: a Shipyard 1 with a survey ship under way. The sheet's offers are the shared
+    // rules' answers on the report, then the stores'; its orders go to the outpost's region.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.state.levels[static_cast<std::size_t>(ModuleKind::Shipyard)] = 1;
+    report.state.shipQueueLength = 1;
+    report.state.berthsUsed = 1;
+    report.ships.push_back({CommonLogic::ShipKind::Survey, report.asOf + SimDuration::Minutes(20), report.asOf + SimDuration::Minutes(20),
+                            CommonLogic::ShipCancelRefund(CommonLogic::ShipKind::Survey, true)});
+    GameApp::BaseFeed feed;
+    feed.Read(report, report.asOf);
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
+    Assert::AreEqual(std::size_t{1}, snapshot.shipQueue.size());
+    Assert::IsTrue(snapshot.shipQueue[0].UnderWay());
+    Assert::AreEqual(report.state.Berths(), snapshot.berths);
+
+    const std::vector<GameApp::ShipOffer> offers = feed.ShipOffers(report.asOf);
+    Assert::AreEqual(std::size_t{3}, offers.size());
+    Assert::IsTrue(offers[0].kind == CommonLogic::ShipKind::Survey && offers[0].Allowed());
+    // A new ship is done after the one under way.
+    Assert::IsTrue(offers[0].finishes == report.ships[0].finishes + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Survey));
+    Assert::IsTrue(offers[1].refusal == CommonLogic::ShipRefusal::NotResearched);
+    Assert::AreEqual(std::wstring(L"Needs Settler ship researched at the Lab."), GameApp::ShipRefusalText(offers[1], snapshot));
+
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
+    Assert::IsTrue(orders.OrderShip(CommonLogic::ShipKind::Survey));
+    Assert::IsTrue(orders.CancelShip(0));
+    Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::BuildShip && sent[0].shipKind == CommonLogic::ShipKind::Survey);
+    Assert::IsTrue(sent[0].recipient == report.region && sent[0].outpost == report.outpost);
+    Assert::IsTrue(sent[1].kind == CommonLogic::OrderKind::CancelShip && sent[1].shipPlace == 0);
+
+    // A ship refused where the order landed is news, with why.
+    CommonLogic::OrderRecord record;
+    record.order.id = 12;
+    record.order.kind = CommonLogic::OrderKind::BuildShip;
+    record.order.outpost = report.outpost;
+    record.order.shipKind = CommonLogic::ShipKind::Survey;
+    record.resultKnown = At(5);
+    record.lapsed = true;
+    record.shipRefusal = CommonLogic::ShipRefusal::NoFreeBerth;
+    const std::vector<CommonLogic::OrderRecord> records = {record};
+    feed.ReadOrders(records);
+    const BaseSnapshot later = feed.Snapshot(At(6));
+    Assert::IsTrue(std::ranges::any_of(later.rail, [](const RailItem& _item) { return _item.title == L"Survey ship was not ordered"; }));
+  }
 };
 
 // The rail (SA.6, D92): decisions first, then news, in flight, coming up and the next news; no time

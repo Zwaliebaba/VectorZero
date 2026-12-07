@@ -8,7 +8,9 @@
 #include "Report.h"
 #include "ResearchTree.h"
 #include "SaveArchive.h"
+#include "ShipKind.h"
 #include "SimTime.h"
+#include "Tuning.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -61,6 +63,22 @@ namespace
                           CommonLogic::CancelRefund(ModuleKind::Mine, 2, true)});
   report.stores.push_back({CommonLogic::Resource::Materials, 980, 1'500, 300, 60, false});
   report.stores.push_back({CommonLogic::Resource::Propellant, 600, 600, 150, 10, true});
+  // The Shipyard and the ships (SA.3): one under way and one waiting, one docked and one flying.
+  report.state.shipQueueLength = 2;
+  report.state.berthsUsed = 4;
+  report.ships.push_back({CommonLogic::ShipKind::Survey, report.asOf + SimDuration::Minutes(20), report.asOf + SimDuration::Minutes(20),
+                          CommonLogic::ShipCancelRefund(CommonLogic::ShipKind::Survey, true)});
+  report.ships.push_back({CommonLogic::ShipKind::Settler, std::nullopt, report.asOf + SimDuration::Hours(7),
+                          CommonLogic::ShipCost(CommonLogic::ShipKind::Settler)});
+  report.fleet.push_back({4,
+                          CommonLogic::ShipKind::Guard,
+                          CommonLogic::ShipStatus::Docked,
+                          CommonLogic::BodyId{5},
+                          {},
+                          std::nullopt,
+                          CommonLogic::ShipErrand::Move});
+  report.fleet.push_back({6, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Flying, CommonLogic::BodyId{5}, CommonLogic::BodyId{8},
+                          report.asOf + SimDuration::Hours(3), CommonLogic::ShipErrand::Survey});
   return report;
 }
 
@@ -232,6 +250,54 @@ public:
     CommonLogic::OutpostReport restored;
     restored.Serialize(reader);
     Assert::IsFalse(reader.IsGood());
+  }
+
+  TEST_METHOD(ShipRefusalsComeInTheirOrder)
+  {
+    // SA.3's Shipyard rules, shared by both halves (ADR-034): a trader's ship is never built here,
+    // then research, the Shipyard's level, its queue and the berths, in that order.
+    using CommonLogic::ShipKind;
+    using CommonLogic::ShipRefusal;
+    CommonLogic::OutpostState state = Start();
+    Assert::IsTrue(CommonLogic::ShipRefusalFor(state, ShipKind::Trader) == ShipRefusal::NotBuiltHere);
+    Assert::IsTrue(CommonLogic::ShipRefusalFor(state, ShipKind::Settler) == ShipRefusal::NotResearched);
+    Assert::IsTrue(CommonLogic::ShipRefusalFor(state, ShipKind::Survey) == ShipRefusal::ShipyardTooLow);
+    state.levels[static_cast<std::size_t>(ModuleKind::Shipyard)] = 1;
+    Assert::IsFalse(CommonLogic::ShipRefusalFor(state, ShipKind::Survey).has_value());
+    state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::SettlerShip)] = true;
+    Assert::IsTrue(CommonLogic::ShipRefusalFor(state, ShipKind::Settler) == ShipRefusal::ShipyardTooLow);
+    state.shipQueueLength = CommonLogic::SHIPYARD_QUEUE_SLOTS;
+    Assert::IsTrue(CommonLogic::ShipRefusalFor(state, ShipKind::Survey) == ShipRefusal::QueueFull);
+    state.shipQueueLength = 0;
+    state.berthsUsed = state.Berths();
+    Assert::IsTrue(CommonLogic::ShipRefusalFor(state, ShipKind::Survey) == ShipRefusal::NoFreeBerth);
+    Assert::AreEqual(CommonLogic::Berths(1, 0), state.Berths());
+  }
+
+  TEST_METHOD(AReportOfAnUnknownShipIsRefused)
+  {
+    CommonLogic::OutpostReport original = Report();
+    original.fleet.back().status = static_cast<CommonLogic::ShipStatus>(CommonLogic::SHIP_STATUS_COUNT);
+    auto writer = NeuronCore::SaveArchive::ForWriting();
+    original.Serialize(writer);
+    auto reader = NeuronCore::SaveArchive::ForReading(writer.Bytes());
+    CommonLogic::OutpostReport restored;
+    restored.Serialize(reader);
+    Assert::IsFalse(reader.IsGood());
+  }
+
+  TEST_METHOD(ARefusedShipsResultReadsBack)
+  {
+    CommonLogic::OrderResult original{9, true, std::nullopt, CommonLogic::ShipRefusal::NoFreeBerth, CommonLogic::SendRefusal::NoFlight};
+    auto writer = NeuronCore::SaveArchive::ForWriting();
+    original.Serialize(writer);
+    auto reader = NeuronCore::SaveArchive::ForReading(writer.Bytes());
+    CommonLogic::OrderResult restored;
+    restored.Serialize(reader);
+    Assert::IsTrue(reader.IsGood() && reader.AtEnd());
+    Assert::IsFalse(restored.refusal.has_value());
+    Assert::IsTrue(restored.shipRefusal == CommonLogic::ShipRefusal::NoFreeBerth &&
+                   restored.sendRefusal == CommonLogic::SendRefusal::NoFlight);
   }
 
   TEST_METHOD(ARefusedBuildsResultReadsBack)

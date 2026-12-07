@@ -18,6 +18,9 @@ namespace
 // The least a queued build and a store take on disk.
 constexpr std::size_t QUEUED_BUILD_REPORT_BYTES = 1 + 4 + 1 + 8 + 8 + 8;
 constexpr std::size_t STORE_REPORT_BYTES = 1 + 8 + 8 + 8 + 8 + 1;
+// And a queued ship, and a ship of the base (SA.3).
+constexpr std::size_t QUEUED_SHIP_REPORT_BYTES = 1 + 1 + 8 + 8 + 8;
+constexpr std::size_t SHIP_REPORT_BYTES = 4 + 1 + 1 + 2 + 2 + 1 + 1;
 
 void SerializeOptionalTime(NeuronCore::SaveArchive& _archive, std::optional<SimTime>& _time)
 {
@@ -78,6 +81,13 @@ void SerializeState(NeuronCore::SaveArchive& _archive, OutpostState& _state)
   {
     _archive.Value(researched);
   }
+  // What the Shipyard's rules read (SA.3, ADR-034): its queue's length and the berths in use.
+  _archive.Value(_state.shipQueueLength);
+  _archive.Value(_state.berthsUsed);
+  if (_state.shipQueueLength < 0 || _state.berthsUsed < 0)
+  {
+    _archive.Fail();
+  }
 }
 
 } // namespace
@@ -91,6 +101,35 @@ void QueuedBuildReport::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(refund.materialsTenths);
   _archive.Value(refund.propellantTenths);
   if (static_cast<std::uint8_t>(kind) >= MODULE_KIND_COUNT)
+  {
+    _archive.Fail();
+  }
+}
+
+void QueuedShipReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(kind);
+  SerializeOptionalTime(_archive, done);
+  finishes.Serialize(_archive);
+  _archive.Value(refund.materialsTenths);
+  _archive.Value(refund.propellantTenths);
+  if (static_cast<std::uint8_t>(kind) >= SHIP_KIND_COUNT)
+  {
+    _archive.Fail();
+  }
+}
+
+void ShipReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(ship);
+  _archive.Value(kind);
+  _archive.Value(status);
+  _archive.Value(body.index);
+  _archive.Value(to.index);
+  SerializeOptionalTime(_archive, ends);
+  _archive.Value(errand);
+  if (static_cast<std::uint8_t>(kind) >= SHIP_KIND_COUNT || static_cast<std::uint8_t>(status) >= SHIP_STATUS_COUNT ||
+      static_cast<std::uint8_t>(errand) > static_cast<std::uint8_t>(ShipErrand::Leave))
   {
     _archive.Fail();
   }
@@ -131,6 +170,8 @@ void OutpostReport::Serialize(NeuronCore::SaveArchive& _archive)
   SerializeState(_archive, state);
   SerializeItems(_archive, queue, QUEUED_BUILD_REPORT_BYTES);
   SerializeItems(_archive, stores, STORE_REPORT_BYTES);
+  SerializeItems(_archive, ships, QUEUED_SHIP_REPORT_BYTES);
+  SerializeItems(_archive, fleet, SHIP_REPORT_BYTES);
 }
 
 } // namespace CommonLogic

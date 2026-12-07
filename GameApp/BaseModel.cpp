@@ -2,6 +2,8 @@
 
 #include "BaseModel.h"
 #include "ResearchTree.h"
+#include "ShipKind.h"
+#include "Tuning.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -125,6 +127,66 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
   case BuildRefusal::StaffShort:
     return std::format(L"Needs staff: {} of {} housed. A Habitat houses more.", _offer.staffAfter, _offer.staffHoused);
   case BuildRefusal::GoodsShort:
+  {
+    const std::int64_t materials = std::max<std::int64_t>(0, _base.pool.materials.amountTenths - _base.pool.materials.reserveTenths);
+    const std::int64_t propellant = std::max<std::int64_t>(0, _base.pool.propellant.amountTenths - _base.pool.propellant.reserveTenths);
+    if (materials < _offer.cost.materialsTenths)
+    {
+      return std::format(L"Needs {} materials above the reserve; {} spare.", UnitsText(_offer.cost.materialsTenths), UnitsText(materials));
+    }
+    return std::format(L"Needs {} propellant above the reserve; {} spare.", UnitsText(_offer.cost.propellantTenths), UnitsText(propellant));
+  }
+  }
+  return {};
+}
+
+std::wstring ShipLabel(CommonLogic::ShipKind _kind)
+{
+  switch (_kind)
+  {
+  case CommonLogic::ShipKind::Survey:
+    return L"Survey ship";
+  case CommonLogic::ShipKind::Settler:
+    return L"Settler";
+  case CommonLogic::ShipKind::Guard:
+    return L"Guard ship";
+  case CommonLogic::ShipKind::Trader:
+    return L"Trader's ship";
+  }
+  return L"Ship";
+}
+
+std::wstring ShipRefusalText(const ShipOffer& _offer, const BaseSnapshot& _base)
+{
+  if (!_offer.refusal.has_value())
+  {
+    return {};
+  }
+  using CommonLogic::ShipRefusal;
+  switch (*_offer.refusal)
+  {
+  case ShipRefusal::NoSuchOutpost:
+    return L"There is no outpost here.";
+  case ShipRefusal::NotBuiltHere:
+    return L"A Shipyard does not build it.";
+  case ShipRefusal::NotResearched:
+  {
+    // SA.2's words, as a module gated by research has them.
+    const std::optional<CommonLogic::ResearchItem> item = CommonLogic::ResearchNeededFor(_offer.kind);
+    if (!item.has_value())
+    {
+      return L"Needs research first.";
+    }
+    const std::string_view name = CommonLogic::ResearchName(*item);
+    return std::format(L"Needs {} researched at the Lab.", std::wstring(name.begin(), name.end()));
+  }
+  case ShipRefusal::ShipyardTooLow:
+    return std::format(L"Needs Shipyard {}.", CommonLogic::ShipyardLevelFor(_offer.kind));
+  case ShipRefusal::QueueFull:
+    return std::format(L"The Shipyard's queue is full: {} of {}.", _base.shipQueue.size(), CommonLogic::SHIPYARD_QUEUE_SLOTS);
+  case ShipRefusal::NoFreeBerth:
+    return std::format(L"No free berth: {} of {} in use. A Dock adds berths.", _base.berthsUsed, _base.berths);
+  case ShipRefusal::GoodsShort:
   {
     const std::int64_t materials = std::max<std::int64_t>(0, _base.pool.materials.amountTenths - _base.pool.materials.reserveTenths);
     const std::int64_t propellant = std::max<std::int64_t>(0, _base.pool.propellant.amountTenths - _base.pool.propellant.reserveTenths);
