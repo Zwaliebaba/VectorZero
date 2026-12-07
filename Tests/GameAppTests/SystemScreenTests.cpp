@@ -440,8 +440,8 @@ public:
     Assert::IsTrue(settled.survey.ends_with(L"You have settled it."));
     Assert::IsTrue(settled.errands == std::vector<CommonLogic::ShipErrand>{CommonLogic::ShipErrand::Move});
     // A founding outside the home group needs the charter, which is stage B's (D90).
-    const GameApp::BodyFacts far = Facts(bench, bench.marrow);
-    Assert::IsTrue(far.errands == std::vector<CommonLogic::ShipErrand>{CommonLogic::ShipErrand::Move});
+    const GameApp::BodyFacts outside = Facts(bench, bench.marrow);
+    Assert::IsTrue(outside.errands == std::vector<CommonLogic::ShipErrand>{CommonLogic::ShipErrand::Move});
   }
 
 private:

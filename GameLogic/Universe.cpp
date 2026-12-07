@@ -938,7 +938,8 @@ std::optional<std::uint32_t> Universe::DispatchTrader(std::uint32_t _outpost, Co
   trader.body = _from;
   trader.origin = _from;
   trader.goods = _goods;
-  trader.force = TraderForceAt(_from);
+  const CommonLogic::ForceId force = TraderForceAt(_from);
+  trader.force = force;
   const auto index = static_cast<std::uint32_t>(m_ships.size());
   m_ships.push_back(trader);
   Fly(index, *flight, CommonLogic::ShipErrand::Trade);
@@ -946,7 +947,6 @@ std::optional<std::uint32_t> Universe::DispatchTrader(std::uint32_t _outpost, Co
   // The ship is seen (D140, ADR-037): a force of the trader empire flies its legs, the same flight
   // planned from the same place at the same moment, so the sensors see it by the rules every contact
   // is seen by. The region it calls at names it at once, so no governor counts it as a threat.
-  const CommonLogic::ForceId force = *m_ships[index].force;
   static_cast<void>(m_world.Dispatch(force, settlement.body, {CommonLogic::TRADER_SHIP_THRUST_MILLI_G, std::nullopt}, m_now,
                                      m_delayScaleHundredths, m_queue));
   m_world.Announce(settlement.region, {force, CommonLogic::TRADER_EMPIRE, m_world.ForceAt(force).strengthPoints, m_now}, m_now,
@@ -960,11 +960,15 @@ CommonLogic::ForceId Universe::TraderForceAt(CommonLogic::BodyId _body)
   // trader at its port, not one for every call.
   for (const Ship& ship : m_ships)
   {
-    if (ship.kind != CommonLogic::ShipKind::Trader || !ship.force.has_value() || m_world.DockedAt(*ship.force, m_now) != _body)
+    if (ship.kind != CommonLogic::ShipKind::Trader || !ship.force.has_value())
     {
       continue;
     }
     const CommonLogic::ForceId force = *ship.force;
+    if (m_world.DockedAt(force, m_now) != _body)
+    {
+      continue;
+    }
     const bool calling =
       std::ranges::any_of(m_ships, [&](const Ship& _other) { return _other.force == force && _other.state != ShipState::Gone; });
     if (!calling)

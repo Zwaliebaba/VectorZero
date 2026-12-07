@@ -776,17 +776,19 @@ public:
     const GameLogic::TraderGoods goods{{0, 4 * CommonLogic::TENTHS_PER_UNIT}, {6 * CommonLogic::TENTHS_PER_UNIT, 0}};
     Assert::IsTrue(universe.DispatchTrader(week.start.outpost, week.veil, goods) == 0u);
 
-    const GameLogic::Ship& trader = universe.Ships().front();
-    Assert::IsTrue(trader.force.has_value());
-    const CommonLogic::ForceId force = trader.force.value_or(CommonLogic::ForceId{});
+    // The arrival of a flight that may be over, copied while it stands: a flight that lands is reset.
+    const auto arrival = [](const std::optional<CommonLogic::Flight>& _flight)
+    { return _flight.has_value() ? std::optional<SimTime>{_flight->arrival} : std::nullopt; };
+    Assert::IsTrue(universe.Ships().front().force.has_value());
+    const CommonLogic::ForceId force = universe.Ships().front().force.value_or(CommonLogic::ForceId{});
     const GameLogic::World& truth = universe.Truth();
     Assert::IsTrue(truth.ForceAt(force).empire == CommonLogic::TRADER_EMPIRE);
     Assert::AreEqual(CommonLogic::TRADER_SHIP_STRENGTH_POINTS, truth.ForceAt(force).strengthPoints);
     Assert::IsFalse(truth.AreHostile(CommonLogic::TRADER_EMPIRE, GameLogic::PLAYER_EMPIRE));
     Assert::IsFalse(truth.AreHostile(CommonLogic::TRADER_EMPIRE, GameLogic::RAIDER_EMPIRE));
-    Assert::IsTrue(truth.ForceAt(force).flight.has_value() && trader.flight.has_value());
-    Assert::IsTrue(truth.ForceAt(force).flight->arrival == trader.flight->arrival, L"The force flies the ship's own flight");
-    const SimTime docks = trader.flight->arrival;
+    const std::optional<SimTime> docks = arrival(universe.Ships().front().flight);
+    Assert::IsTrue(docks.has_value());
+    Assert::IsTrue(arrival(truth.ForceAt(force).flight) == docks, L"The force flies the ship's own flight");
 
     // Half way: the seat holds its track, names it as the trader's, and nothing is raised.
     static_cast<void>(universe.AdvanceTo(SimTime::Start() + SimDuration::Minutes(100)));
@@ -800,17 +802,22 @@ public:
     const NeuronCore::SaveArchive written = universe.Save();
     auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
     std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
-    Assert::IsTrue(loaded.has_value());
-    Assert::AreEqual(universe.StateHash(), loaded->StateHash());
+    Assert::IsTrue(loaded.has_value() && loaded->StateHash() == universe.StateHash());
 
     // It docks, trades and flies home with its force, and is gone there; the force waits at Veil.
-    static_cast<void>(universe.AdvanceTo(docks));
+    static_cast<void>(universe.AdvanceTo(docks.value_or(SimTime{})));
     Assert::IsTrue(universe.Ships().front().traded);
-    const std::optional<CommonLogic::Flight>& back = universe.Ships().front().flight;
-    Assert::IsTrue(back.has_value() && truth.ForceAt(force).flight.has_value() && truth.ForceAt(force).flight->arrival == back->arrival);
-    static_cast<void>(universe.AdvanceTo(back->arrival + SimDuration::Minutes(1)));
-    static_cast<void>(loaded->AdvanceTo(back->arrival + SimDuration::Minutes(1)));
-    Assert::AreEqual(universe.StateHash(), loaded->StateHash());
+    const std::optional<SimTime> home = arrival(universe.Ships().front().flight);
+    Assert::IsTrue(home.has_value());
+    Assert::IsTrue(arrival(truth.ForceAt(force).flight) == home);
+    const SimTime after = home.value_or(SimTime{}) + SimDuration::Minutes(1);
+    static_cast<void>(universe.AdvanceTo(after));
+    Assert::IsTrue(loaded.has_value());
+    if (loaded.has_value())
+    {
+      static_cast<void>(loaded->AdvanceTo(after));
+      Assert::AreEqual(universe.StateHash(), loaded->StateHash());
+    }
     Assert::IsTrue(universe.Ships().front().state == GameLogic::ShipState::Gone);
     Assert::IsTrue(truth.DockedAt(force, universe.Now()) == week.veil);
     Assert::IsTrue(universe.View(week.seat).Situations().empty());

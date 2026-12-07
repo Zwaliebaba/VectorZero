@@ -332,16 +332,13 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     // The glide out ends where the player left the map.
     m_map.Place(*m_mapView);
   }
-  if (m_zoom.Stage() == ZoomStage::Planet && m_pendingJump.has_value())
+  if (const std::optional<PendingJump> pending = m_pendingJump; m_zoom.Stage() == ZoomStage::Planet && pending.has_value())
   {
-    if (m_pendingJump->body == m_zoom.Subject())
-    {
-      if (Pane* pane = PaneFor(m_pendingJump->body); pane != nullptr)
-      {
-        pane->screen.Jump(m_pendingJump->jump);
-      }
-    }
     m_pendingJump.reset();
+    if (Pane* pane = pending->body == m_zoom.Subject() ? PaneFor(pending->body) : nullptr; pane != nullptr)
+    {
+      pane->screen.Jump(pending->jump);
+    }
   }
   else if (!m_zoom.Gliding())
   {
