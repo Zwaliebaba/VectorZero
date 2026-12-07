@@ -107,11 +107,12 @@ public:
   TEST_METHOD(ResearchGatesComeAfterCommandsOwnGate)
   {
     // Command 3, Habitat 1 and a Lab beside D94's modules, the Shipyard and the Array at 2 and
-    // Defences at 1 (SA.2, ADR-031): every gated level is refused for research, ahead of the queue.
+    // Defences at 1, on no site (D131): every gated level is refused for research, ahead of the queue
+    // (SA.2, ADR-031).
     CommonLogic::OutpostState state = Start();
-    for (const auto& [kind, level, site] :
-         {std::tuple{ModuleKind::Command, 3, 0}, std::tuple{ModuleKind::Habitat, 1, 3}, std::tuple{ModuleKind::Lab, 3, 4},
-          std::tuple{ModuleKind::Shipyard, 2, 5}, std::tuple{ModuleKind::Array, 2, 6}, std::tuple{ModuleKind::Defenses, 1, 7}})
+    for (const auto& [kind, level, site] : {std::tuple{ModuleKind::Command, 3, 0}, std::tuple{ModuleKind::Habitat, 1, 3},
+                                            std::tuple{ModuleKind::Lab, 3, 4}, std::tuple{ModuleKind::Shipyard, 2, 5},
+                                            std::tuple{ModuleKind::Array, 2, 6}, std::tuple{ModuleKind::Defenses, 1, CommonLogic::NO_SITE}})
     {
       state.levels[static_cast<std::size_t>(kind)] = level;
       state.queuedLevels[static_cast<std::size_t>(kind)] = level;
@@ -132,23 +133,26 @@ public:
     Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Defenses, std::nullopt) == BuildRefusal::QueueFull);
     Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Shipyard, std::nullopt) == BuildRefusal::QueueFull);
 
-    // Command's own gate comes first: at Command 1, Defences is not allowed yet.
-    Assert::IsTrue(CommonLogic::RefusalFor(Start(), ModuleKind::Defenses, 3) == BuildRefusal::NotAllowedYet);
+    // Command's own gate comes first: at Command 1, the Dock is not allowed yet, researched or not.
+    Assert::IsTrue(CommonLogic::RefusalFor(Start(), ModuleKind::Dock, 3) == BuildRefusal::NotAllowedYet);
+
+    // An upgrade of Defences, researched, ignores a site given with it (D131).
+    state.queueLength = 0;
+    Assert::IsFalse(CommonLogic::RefusalFor(state, ModuleKind::Defenses, 2).has_value());
   }
 
   TEST_METHOD(DefensesOneIsNeverRefusedForResearch)
   {
-    // D133: at Command 2 with nothing researched, Defences 1 is allowed, at home or away, and
+    // D133: at Command 1 with nothing researched, Defences 1 is allowed, at home or away, and
     // Defences 2 then waits.
     CommonLogic::OutpostState state = Start();
-    state.levels[static_cast<std::size_t>(ModuleKind::Command)] = 2;
-    state.queuedLevels[static_cast<std::size_t>(ModuleKind::Command)] = 2;
     Assert::IsFalse(CommonLogic::RefusalFor(state, ModuleKind::Defenses, 3).has_value());
     state.atHome = false;
     Assert::IsFalse(CommonLogic::RefusalFor(state, ModuleKind::Defenses, 3).has_value());
     state.levels[static_cast<std::size_t>(ModuleKind::Defenses)] = 1;
     state.queuedLevels[static_cast<std::size_t>(ModuleKind::Defenses)] = 1;
-    state.sites[static_cast<std::size_t>(ModuleKind::Defenses)] = 3;
+    state.levels[static_cast<std::size_t>(ModuleKind::Command)] = 2;
+    state.queuedLevels[static_cast<std::size_t>(ModuleKind::Command)] = 2;
     Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Defenses, std::nullopt) == BuildRefusal::NotResearched);
   }
 
@@ -161,6 +165,31 @@ public:
     Assert::IsTrue(CommonLogic::RefusalFor(away, ModuleKind::Lab, 1) == BuildRefusal::NotAtHome);
     Assert::IsFalse(CommonLogic::RefusalFor(away, ModuleKind::Mine, 1).has_value());
     Assert::IsFalse(CommonLogic::RefusalFor(Start(), ModuleKind::Lab, 3).has_value());
+  }
+
+  // D131 and D133 in the rules both halves ask: Defences take no site, need only Command 1, and a
+  // site given with them is ignored, even when every site is taken.
+  TEST_METHOD(DefensesTakeNoSiteInTheSharedRules)
+  {
+    CommonLogic::OutpostState state = Start();
+    for (const auto& [kind, site] : {std::pair{ModuleKind::Lab, 3}, std::pair{ModuleKind::Shipyard, 4}, std::pair{ModuleKind::Array, 5}})
+    {
+      state.levels[static_cast<std::size_t>(kind)] = 1;
+      state.queuedLevels[static_cast<std::size_t>(kind)] = 1;
+      state.sites[static_cast<std::size_t>(kind)] = site;
+    }
+    Assert::AreEqual(state.Sites(), state.SitesUsed());
+    Assert::IsTrue(CommonLogic::RefusalFor(state, ModuleKind::Depot, std::nullopt) == BuildRefusal::NoFreeSite);
+    for (const std::optional<std::int32_t> site :
+         {std::optional<std::int32_t>{}, std::optional<std::int32_t>{2}, std::optional<std::int32_t>{9}})
+    {
+      Assert::IsFalse(CommonLogic::RefusalFor(state, ModuleKind::Defenses, site).has_value());
+    }
+
+    state.queuedLevels[static_cast<std::size_t>(ModuleKind::Defenses)] = 1;
+    state.queueLength = 1;
+    Assert::AreEqual(state.Sites(), state.SitesUsed());
+    Assert::IsFalse(state.SiteOf(ModuleKind::Defenses).has_value());
   }
 
   TEST_METHOD(AReportReadsBackAsItWasWritten)

@@ -65,7 +65,7 @@ public:
     ModuleLevels levels{};
 
     /// The site each module that stands is on. Nothing puts them on sites 0, 1, 2 and on, in the
-    /// order of ModuleKind, so that Command is on site 0.
+    /// order of ModuleKind, so that Command is on site 0; Defences go on none (D131).
     std::optional<ModuleSites> sites = std::nullopt;
   };
 
@@ -100,7 +100,8 @@ public:
     return m_queue;
   }
 
-  /// The sites the outpost has at its Command level, and how many are built on or queued for.
+  /// The sites the outpost has at its Command level, and how many are built on or queued for:
+  /// Defences take none (D131).
   [[nodiscard]] std::int32_t Sites() const noexcept;
   [[nodiscard]] std::int32_t SitesUsed() const noexcept;
 

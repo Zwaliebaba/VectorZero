@@ -96,7 +96,7 @@ The test asserts only that the charter is ready by the end of `CHARTER_RUSHED_BY
 - the save round trip, refused for an item that is not one, a moved done time, an item both researched and queued, or a save cut short;
 - the charter by the end of `CHARTER_RUSHED_BY_DAY`, rushed.
 
-Two of SA.1's tests change with the layout: `OutpostTests`' and `DoctrineTests`' format checks find the count of research at the end of the save. `OutpostTests`' Defences at Command 2 still build, as Defences 1 needs no research (D133).
+Two of SA.1's tests change with the layout: `OutpostTests`' and `DoctrineTests`' format checks find the count of research at the end of the save. `OutpostTests`' Defences 1 still builds, at Command 1 since D133 opened it there, as Defences 1 needs no research. Merged with D131's Defences taking no site, `OutpostTests`' upgrade of Defences given a site is refused for research rather than built, as Defences 2 needs Dug-in defences; `OutpostStateTests` shows the site ignored once it is researched.
 
 The refund is SA.1's `UNDER_WAY_REFUND_PERCENT` (D126), shared with the build queue, and a refund goes back through SA.1's `Universe::Refund`.
 

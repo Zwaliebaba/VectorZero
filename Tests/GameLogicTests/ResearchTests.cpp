@@ -497,13 +497,16 @@ public:
     // sites and staff for every build the test makes.
     Game game = MakeOutpost({3, 1, 1, 0, 1, 3, 2, 2, 1, 0}, 150, 60);
 
-    // Refused for research, ahead of the queue, the sites and the staff; Command's own gate first.
+    // Refused for research, ahead of the queue, the sites and the staff.
     Assert::IsTrue(Refused(game.Build(ModuleKind::Defenses), BuildRefusal::NotResearched));
     Assert::IsTrue(Refused(game.Build(ModuleKind::Array), BuildRefusal::NotResearched));
     Assert::IsTrue(Refused(game.Build(ModuleKind::Shipyard), BuildRefusal::NotResearched));
     Assert::IsTrue(game.universe.BuildRefusalAt(game.start.outpost, ModuleKind::Defenses) == BuildRefusal::NotResearched);
+    // At D94's start, Command 1 opens Defences 1, which needs no research (D133), and the Dock waits
+    // on Command's own gate.
     Game early = MakeStart();
-    Assert::IsTrue(Refused(early.Build(ModuleKind::Defenses), BuildRefusal::NotAllowedYet));
+    Assert::IsTrue(Refused(early.Build(ModuleKind::Dock), BuildRefusal::NotAllowedYet));
+    Assert::IsTrue(early.Build(ModuleKind::Defenses).has_value());
 
     // Each opens with its item, and only its own.
     Assert::IsTrue(game.Research(ResearchItem::DeepArray).has_value());

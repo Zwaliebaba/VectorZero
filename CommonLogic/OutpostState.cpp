@@ -73,7 +73,7 @@ std::int32_t OutpostState::SitesUsed() const noexcept
   std::int32_t used = 0;
   for (std::size_t index = 0; index < queuedLevels.size(); ++index)
   {
-    if (queuedLevels[index] > 0)
+    if (TakesSite(KindAt(index)) && queuedLevels[index] > 0)
     {
       ++used;
     }
@@ -154,28 +154,32 @@ std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _k
   {
     return BuildRefusal::QueueFull;
   }
-  if (next == 1 && _state.SitesUsed() >= _state.Sites())
+  // Defences take no site, and a site given with them is ignored (D131).
+  if (TakesSite(_kind))
   {
-    return BuildRefusal::NoFreeSite;
-  }
-  if (next == 1)
-  {
-    if (!_site.has_value())
+    if (next == 1 && _state.SitesUsed() >= _state.Sites())
     {
-      return BuildRefusal::SiteNeeded;
+      return BuildRefusal::NoFreeSite;
     }
-    if (*_site < 0 || *_site >= _state.Sites())
+    if (next == 1)
     {
-      return BuildRefusal::SiteOutOfRange;
+      if (!_site.has_value())
+      {
+        return BuildRefusal::SiteNeeded;
+      }
+      if (*_site < 0 || *_site >= _state.Sites())
+      {
+        return BuildRefusal::SiteOutOfRange;
+      }
+      if (_state.ModuleAt(*_site).has_value())
+      {
+        return BuildRefusal::SiteOccupied;
+      }
     }
-    if (_state.ModuleAt(*_site).has_value())
+    else if (_site.has_value() && *_site != _state.sites[IndexOf(_kind)])
     {
-      return BuildRefusal::SiteOccupied;
+      return BuildRefusal::NotItsSite;
     }
-  }
-  else if (_site.has_value() && *_site != _state.sites[IndexOf(_kind)])
-  {
-    return BuildRefusal::NotItsSite;
   }
   if (_state.StaffNeeded() - StaffFor(_kind, next - 1) + StaffFor(_kind, next) > _state.StaffHoused())
   {

@@ -49,7 +49,7 @@ enum class BuildRefusal : std::uint8_t
   TooFarAboveCommand, // the level would stand more than MODULE_LEVELS_ABOVE_COMMAND above Command
   AlreadyQueued,      // a level of this module is already in the queue: one at a time
   QueueFull,          // every slot of the queue is taken
-  NoFreeSite,         // a new module needs a site, and every site is built on or queued for
+  NoFreeSite,         // a new module needs a site, and every site is built on or queued for (never Defences, D131)
   SiteNeeded,         // a new module goes on the site the player tapped, and none was given (D85)
   SiteOutOfRange,     // the site given is not one of the outpost's
   SiteOccupied,       // a module stands on, or is queued for, the site given
@@ -100,6 +100,10 @@ struct ModuleCost
 
 /// Whether the kind's levels need staff (D98): every kind but Command and Habitat.
 [[nodiscard]] bool IsStaffed(ModuleKind _kind) noexcept;
+
+/// Whether a module of the kind stands on a build site: every kind but Defences, which are the
+/// base's walls, levelled like a module but never on a site (D131).
+[[nodiscard]] bool TakesSite(ModuleKind _kind) noexcept;
 
 /// The staff a module of _kind at _level needs: none at level 0 or for a kind that is not staffed.
 [[nodiscard]] std::int32_t StaffFor(ModuleKind _kind, std::int32_t _level) noexcept;

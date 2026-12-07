@@ -16,7 +16,7 @@ using ModuleLevels = std::array<std::int32_t, MODULE_KIND_COUNT>;
 
 /// The site each module stands on, or is queued for, one for each kind in the order of ModuleKind
 /// (D85). A site is an index, from 0, among the outpost's sites; NO_SITE for a module neither built
-/// nor queued.
+/// nor queued, and always for Defences, which take no site (D131).
 using ModuleSites = std::array<std::int32_t, MODULE_KIND_COUNT>;
 inline constexpr std::int32_t NO_SITE = -1;
 
@@ -30,7 +30,7 @@ struct OutpostState
 {
   ModuleLevels levels{};       // as built
   ModuleLevels queuedLevels{}; // as they will stand once the queue is done
-  ModuleSites sites{};         // NO_SITE for a module neither built nor queued
+  ModuleSites sites{};         // NO_SITE for a module neither built nor queued, and for Defences
   std::int32_t queueLength = 0;
   std::int32_t fewerSites = 0; // a body smaller than Cradle (SMALL_BODY_FEWER_SITES)
   std::int32_t commandHighestLevel = HighestLevel(ModuleKind::Command);
@@ -42,7 +42,8 @@ struct OutpostState
   [[nodiscard]] std::optional<std::int32_t> SiteOf(ModuleKind _kind) const noexcept;
   [[nodiscard]] std::optional<ModuleKind> ModuleAt(std::int32_t _site) const noexcept;
 
-  /// The sites Command's built level gives the body, and how many are built on or queued for.
+  /// The sites Command's built level gives the body, and how many are built on or queued for:
+  /// Defences take none (D131).
   [[nodiscard]] std::int32_t Sites() const noexcept;
   [[nodiscard]] std::int32_t SitesUsed() const noexcept;
   /// The staff Command and Habitat house, and what the modules need once the queue is done (D98).
@@ -61,8 +62,10 @@ struct OutpostState
 
 /// Why the next level of _kind may not be queued at an outpost in _state, a new module on _site,
 /// leaving its cost aside: the first of BuildRefusal's reasons that applies, in that order, up to
-/// StaffShort. The gates of research, NotResearched and NotAtHome, come after Command's own gate and
-/// before the queue, the sites and the staff (ADR-031). Nothing when it may. Whether the stores hold its cost (GoodsShort) is the pools'
+/// StaffShort. Nothing when it may. The gates of research, NotResearched and NotAtHome, come after
+/// Command's own gate and before the queue, the sites and the staff (ADR-031); Defences 1 is never
+/// gated (D133). Defences take no site: no site reason applies to them, and a site given with them
+/// is ignored (D131). Whether the stores hold its cost (GoodsShort) is the pools'
 /// question, asked after this one.
 [[nodiscard]] std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _kind,
                                                      std::optional<std::int32_t> _site) noexcept;
