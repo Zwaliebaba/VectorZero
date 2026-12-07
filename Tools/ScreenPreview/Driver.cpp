@@ -5,6 +5,7 @@
 #include "Arden.h"
 #include "BaseFeed.h"
 #include "BaseFixture.h"
+#include "RaidRail.h"
 #include "BaseScreen.h"
 #include "DrawList.h"
 #include "HostedRun.h"
@@ -420,7 +421,23 @@ struct RunBaseScene
       feed.Read(reading.report, reading.received);
       feed.ReadOrders(run.View().Orders());
       screen.OfferBriefing(false);
-      static_cast<void>(screen.Show(_ui, _ui.Bounds(), feed.Snapshot(now), feed.Orders(orders, now)));
+      const CommonLogic::SimDuration start = CommonLogic::SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR);
+      GameApp::BaseSnapshot snapshot = feed.Snapshot(now);
+      GameApp::BaseOrders baseOrders = feed.Orders(orders, now);
+      // The rail's threats and answers, from the seat's Briefing, as the client adds them (ADR-036).
+      GameApp::SeatFeed seat;
+      seat.view = &run.View();
+      seat.brief = &run.Brief();
+      seat.system = &system;
+      seat.location = run.SeatNow();
+      seat.now = now;
+      seat.delayScaleHundredths = run.DelayScaleHundredths();
+      for (GameApp::RailItem& item : GameApp::RaidRailItems(seat, start))
+      {
+        snapshot.rail.push_back(std::move(item));
+      }
+      GameApp::AddAnswerOrders(baseOrders, seat, orders, start);
+      static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, baseOrders));
     };
     made.advance = [this](CommonLogic::SimDuration _duration)
     {
@@ -438,7 +455,8 @@ CommonLogic::SimTime Minutes(std::int64_t _minutes)
 
 void Usage()
 {
-  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1|base-run> <phone|tablet|desktop> [action...]\n"
+  std::fprintf(stderr, "usage: Driver <moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault> "
+                       "<phone|tablet|desktop> [action...]\n"
                        "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  hint  frame  dump:path.json\n");
 }
 
@@ -498,14 +516,17 @@ int Run(int _argc, char** _argv)
     now = Minutes(3 * 24 * 60 + 1);
     run.CatchUp(now);
   }
-  else if (scenario == "base-run")
+  else if (scenario == "base-run" || scenario == "base-run-scout" || scenario == "base-run-assault")
   {
-    // The first week a minute in, as --base opens on it (ADR-035).
+    // The first week as the default launch opens on it (ADR-035, D138): a minute in; on day 3 at
+    // 10:10, six minutes after the scout is sighted; or on day 5 at 10:40, as it reaches Cradle.
     if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
     {
       return 1;
     }
-    now = Minutes(1);
+    now = scenario == "base-run"         ? Minutes(1)
+          : scenario == "base-run-scout" ? GameLogic::FirstWeekTime(3, 10, 10)
+                                         : GameLogic::FirstWeekTime(5, 10, 40);
     run.CatchUp(now);
   }
   else if (scenario != "base-start" && scenario != "base-week1")
@@ -564,7 +585,7 @@ int Run(int _argc, char** _argv)
   std::optional<BaseScene> base;
   std::optional<RunBaseScene> runBase;
   Screen screen;
-  if (scenario == "base-run")
+  if (scenario.starts_with("base-run"))
   {
     runBase.emplace(run, now);
     screen = runBase->MakeScreen();

@@ -33,6 +33,12 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="RaidRail.h">
+      <Filter>Base</Filter>
+    </ClInclude>
+    <ClInclude Include="AnswerSheet.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="BaseFeed.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -194,6 +200,12 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="RaidRail.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="AnswerSheet.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
     <ClCompile Include="BaseFeed.cpp">
       <Filter>Base</Filter>
     </ClCompile>
