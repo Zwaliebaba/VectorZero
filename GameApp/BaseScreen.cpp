@@ -189,7 +189,8 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
-  const float topHeight = landscape ? target + spacing * 1.5f : 2.0f * target + spacing;
+  // Inside the system screen its top bar is the system screen's, which both tabs share (D175).
+  const float topHeight = m_offersSystem ? 0.0f : landscape ? target + spacing * 1.5f : 2.0f * target + spacing;
   const Rect topBar = {_area.left, _area.top, _area.right, _area.top + topHeight};
   Rect main = {_area.left, topBar.bottom, _area.right, _area.bottom};
   Rect railArea;
@@ -304,7 +305,10 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       Jump(*jump);
     }
   }
-  ShowTopBar(_ui, topBar, _base, result);
+  if (!m_offersSystem)
+  {
+    ShowTopBar(_ui, topBar, _base, result);
+  }
 
   const std::optional<std::uint32_t> sheetSite = m_sheet.Site();
   const std::optional<std::uint32_t> answering = m_answer.Situation();
@@ -492,21 +496,6 @@ void BaseScreen::ShowTopBar(NeuronClient::Ui& _ui, const Rect& _bar, const BaseS
   {
     _result.close = true;
   }
-  // "System", left of it: out to the system map (D165).
-  Rect button = briefing;
-  if (m_offersSystem)
-  {
-    const float systemWidth = std::max(target * 2.2f, _ui.Measure(L"System", bold, _bar.Width()).width + spacing * 2.0f);
-    const float right = m_offersBriefing ? briefing.left - spacing : firstRow.right;
-    button = {right - systemWidth, briefing.top, right, briefing.bottom};
-    m_layout.system = button;
-    if (_ui.Button(NeuronClient::MakeId("base-system"), button, L"System", NeuronClient::Emphasis::Secondary))
-    {
-      _result.system = true;
-    }
-  }
-  const bool anyButton = m_offersBriefing || m_offersSystem;
-
   // The clock and the day of the run, left of the button.
   const std::wstring clock = Widen(CommonLogic::FormatClock(_base.now, _base.startSinceMonday));
   // Days are counted from the run's first Monday, as the clock beside them reads.
@@ -514,7 +503,7 @@ void BaseScreen::ShowTopBar(NeuronClient::Ui& _ui, const Rect& _bar, const BaseS
   const std::wstring dayText = std::format(L"day {}", day);
   // A pixel or two over the measure, so that trailing text is never cut to "…" by rounding.
   const float clockWidth = std::max(_ui.Measure(clock, bold, _bar.Width()).width, _ui.Measure(dayText, regular, _bar.Width()).width) + 2.0f;
-  const float clockRight = anyButton ? button.left - spacing : firstRow.right;
+  const float clockRight = m_offersBriefing ? briefing.left - spacing : firstRow.right;
   const float textTop = firstRow.Center().y - lineHeight;
   TextStyle boldRight = bold;
   boldRight.align = NeuronClient::TextAlign::Trailing;
@@ -652,6 +641,11 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
   {
     std::wstring line = std::format(L"Command {} · sites {}/{} · staff {}/{}", _base.commandLevel, _base.SitesUsed(), _base.sites.size(),
                                     _base.staffNeeded, _base.staffHoused);
+    if (m_offersSystem)
+    {
+      // Under the system screen's bar, which names no place, the line starts with the outpost's.
+      line = _base.place + L" · " + line;
+    }
     if (!light.empty())
     {
       line += std::format(L" · {} {}", _base.nearPlaces.front().name, light);

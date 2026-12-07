@@ -2,6 +2,7 @@
 
 #include "MapScreen.h"
 
+#include "BodyCard.h"
 #include "Camera.h"
 #include "Flight.h"
 #include "MapCaption.h"
@@ -39,8 +40,12 @@ constexpr std::array<FramingKind, 3> FRAMING_KINDS = {FramingKind::Neighborhood,
 
 /// The zoom buttons halve or double the width of the view.
 constexpr double BUTTON_ZOOM_FACTOR = 2.0;
-// Confined to a group (SA.8), the view widens no further than this many times the group's framing.
-constexpr double CONFINED_WIDEST_SHARE = 4.0;
+// In the system screen's form (D176), the inner system is the star and the home group's orbit, with
+// this much round it, and the view widens no further than this many times it.
+constexpr double INNER_SYSTEM_MARGIN = 1.25;
+constexpr double HOME_WIDEST_SHARE = 1.5;
+/// A far place keeps this much of its colour: faded, as last reported (D93, D176).
+constexpr float FAR_FADE = 0.42f;
 
 constexpr NeuronClient::WidgetId LEGEND_POPOVER = NeuronClient::MakeId("map-legend");
 constexpr NeuronClient::WidgetId DETAILS_POPOVER = NeuronClient::MakeId("map-details");
@@ -186,6 +191,8 @@ struct Item
   bool groupRepresentative = false;
   Point anchor;
   float share = 1.0f; // how much of its colour it keeps: less on the far side, tilted (D59)
+  float fade = 1.0f;  // a far place's, in the system screen's form (D176)
+  std::wstring line;  // the boxed label's second line, in the system screen's form (D178)
 };
 
 /// Draws the screen's world-space lines and circles, clipped in double to the map before anything
@@ -508,6 +515,26 @@ void ShowLegend(NeuronClient::Ui& _ui, const Rect& _anchor, const Rect& _map, bo
 
 } // namespace
 
+Framing MapScreen::HomeFraming(HomeView _view, const CommonLogic::StarSystem& _system, double _timeSeconds,
+                               NeuronClient::Size _viewport) const
+{
+  const double aspect =
+    static_cast<double>(_viewport.width) / std::max(1.0, static_cast<double>(_viewport.height)) * std::sin(m_camera.ElevationRadians());
+  if (!m_home.has_value() || m_home->index >= _system.GroupCount())
+  {
+    return FramePoints(std::array{CommonLogic::Vec2{}}, aspect);
+  }
+  if (_view == HomeView::HomeGroup)
+  {
+    return FrameGroupFor(*m_home, _system, _timeSeconds, aspect);
+  }
+  // The inner system: the star, and the home group's orbit round it.
+  const double radius = _system.GroupAt(*m_home).orbit.radiusMeters;
+  const std::array points = {CommonLogic::Vec2{-radius, 0.0}, CommonLogic::Vec2{radius, 0.0}, CommonLogic::Vec2{0.0, -radius},
+                             CommonLogic::Vec2{0.0, radius}};
+  return FramePoints(points, aspect, INNER_SYSTEM_MARGIN);
+}
+
 MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
@@ -525,7 +552,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
                                              : std::vector<MapJourney>{};
   // Confined to one group (SA.8), the map has no inspector and no toolbar: no signals, ships, framings
   // or transit list of the Ruler's Desk, only the group, its tracks and the camera's own controls.
-  const bool confined = m_confined.has_value();
+  const bool confined = m_home.has_value();
   const bool inspector = !confined && _area.Width() >= _ui.Pixels(210.0);
   const float inspectorWidth = inspector ? _ui.Pixels(75.0) : 0.0f;
   const Rect chart{_area.left, _area.top, _area.right - inspectorWidth, _area.bottom};
@@ -587,14 +614,14 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   // has both whether or not anything is chosen, so that choosing does not move the map.
   const bool captionOnTop = _ui.Class() == NeuronClient::SizeClass::ThreePanes;
   const bool captionTwoRows = _ui.Class() == NeuronClient::SizeClass::OneColumn;
-  const float captionHeight = (captionTwoRows ? target * 2.0f : target) + spacing;
+  const float captionHeight = confined ? 0.0f : (captionTwoRows ? target * 2.0f : target) + spacing;
   const Rect captionRow = captionOnTop
                             ? Rect{plotArea.left, plotArea.top, plotArea.right, plotArea.top + captionHeight}
                             : Rect{plotArea.left, std::max(plotArea.top, plotArea.bottom - captionHeight), plotArea.right, plotArea.bottom};
   const Rect chartMap = captionOnTop
                           ? Rect{plotArea.left, captionRow.bottom, plotArea.right, std::max(captionRow.bottom + 1.0f, plotArea.bottom)}
                           : Rect{plotArea.left, plotArea.top, plotArea.right, std::max(plotArea.top + 1.0f, captionRow.top)};
-  const float scaleHeight = target * 1.5f + spacing * 2.0f;
+  const float scaleHeight = confined ? 0.0f : target * 1.5f + spacing * 2.0f;
   const Rect scaleRow{chartMap.left, std::max(chartMap.top, chartMap.bottom - scaleHeight), chartMap.right, chartMap.bottom};
   const Rect map{chartMap.left, chartMap.top, chartMap.right, std::max(chartMap.top + 1.0f, scaleRow.top)};
   const NeuronClient::Size viewport = {map.Width(), map.Height()};
@@ -640,17 +667,36 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   for (std::size_t index = 0; index < system.BodyCount(); ++index)
   {
     const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
-    if (confined && system.BodyAt(body).group != *m_confined)
-    {
-      continue;
-    }
     Item item;
+    if (confined)
+    {
+      // The system screen's form (D176): the home group live, every other group faded, as last reported.
+      if (system.BodyAt(body).group != *m_home)
+      {
+        item.fade = FAR_FADE;
+      }
+      if (_feed.brief != nullptr)
+      {
+        const BodyCard card =
+          ReadBodyCard(system, body, *_feed.view, *_feed.brief, _feed.location, _feed.now, _feed.delayScaleHundredths, *m_home, m_outposts);
+        item.line = card.mapLine;
+        if (card.far)
+        {
+          item.caption.summary = card.distance + L" · " + card.light + L" light";
+        }
+      }
+    }
     item.mark = {MapMarkKind::Body, static_cast<std::uint32_t>(index), {}};
     item.worldMeters = system.BodyPositionAt(body, seconds);
     item.shape = MarkShape::Disc;
     item.color = BODY_COLOR;
     item.radiusPixels = bodyRadius;
+    const std::wstring farLine = item.caption.summary;
     item.caption = CaptionForBody(system, body, _feed.location, _feed.now, _feed.delayScaleHundredths);
+    if (!farLine.empty())
+    {
+      item.caption.summary = farLine;
+    }
     item.priority = 3;
     items.push_back(std::move(item));
   }
@@ -770,7 +816,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
     if (confined)
     {
-      nearest = m_confined;
+      nearest = m_home;
     }
     if (nearest.has_value())
     {
@@ -874,8 +920,49 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
   }
 
-  // Compact controls keep nine-millimetre targets.
+  // What the system screen asked between frames (ADR-040).
   bool moved = false;
+  if (m_pendingSelect.has_value())
+  {
+    if (*m_pendingSelect < 0)
+    {
+      m_selected.reset();
+    }
+    else
+    {
+      m_selected = MapMark{MapMarkKind::Body, static_cast<std::uint32_t>(*m_pendingSelect), {}};
+    }
+    m_selectedOrder.reset();
+    m_pendingSelect.reset();
+  }
+  if (m_pendingFlat.has_value())
+  {
+    m_camera.SetFlat(*m_pendingFlat);
+    m_pendingFlat.reset();
+    if (m_homeView.has_value() && !m_pendingHomeView.has_value())
+    {
+      m_pendingHomeView = m_homeView;
+    }
+  }
+  if (m_pendingZoom != 0)
+  {
+    m_camera.Zoom(m_pendingZoom > 0 ? BUTTON_ZOOM_FACTOR : 1.0 / BUTTON_ZOOM_FACTOR, {viewport.width * 0.5f, viewport.height * 0.5f},
+                  viewport, system, seconds);
+    m_pendingZoom = 0;
+    moved = true;
+  }
+  if (m_pendingRecenter)
+  {
+    const Item* selected = m_selected.has_value() ? find(*m_selected) : nullptr;
+    m_camera.CenterOn(selected != nullptr  ? selected->worldMeters
+                      : m_home.has_value() ? system.GroupCenterAt(*m_home, seconds)
+                                           : CommonLogic::Vec2{},
+                      system, seconds);
+    m_pendingRecenter = false;
+    moved = true;
+  }
+
+  // Compact controls keep nine-millimetre targets.
   const float control = _ui.Pixels(CONTROL_VISUAL_MILLIMETERS);
   const float controlLeft = map.right - spacing - control;
   float controlTop = map.top + spacing;
@@ -891,12 +978,12 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     const std::size_t next = m_framing.has_value() ? (static_cast<std::size_t>(*m_framing) + 1) % FRAMING_KINDS.size() : 0;
     m_pendingFraming = FRAMING_KINDS[next];
   };
-  if (_ui.Button(NeuronClient::MakeId("map-zoom-in"), nextControl(), L"+", NeuronClient::Emphasis::Secondary))
+  if (!confined && _ui.Button(NeuronClient::MakeId("map-zoom-in"), nextControl(), L"+", NeuronClient::Emphasis::Secondary))
   {
     m_camera.Zoom(BUTTON_ZOOM_FACTOR, middle, viewport, system, seconds);
     moved = true;
   }
-  if (_ui.Button(NeuronClient::MakeId("map-zoom-out"), nextControl(), L"−", NeuronClient::Emphasis::Secondary))
+  if (!confined && _ui.Button(NeuronClient::MakeId("map-zoom-out"), nextControl(), L"−", NeuronClient::Emphasis::Secondary))
   {
     m_camera.Zoom(1.0 / BUTTON_ZOOM_FACTOR, middle, viewport, system, seconds);
     moved = true;
@@ -912,7 +999,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     _ui.DrawGlyph(NeuronClient::Glyph::Square, visual.Inflated(-control * 0.3f), theme.text);
   }
   // Flat and tilted (D59): the button names what it does.
-  if (_ui.Button(NeuronClient::MakeId("map-flat"), nextControl(), m_camera.Flat() ? L"3D" : L"2D", NeuronClient::Emphasis::Secondary))
+  if (!confined &&
+      _ui.Button(NeuronClient::MakeId("map-flat"), nextControl(), m_camera.Flat() ? L"3D" : L"2D", NeuronClient::Emphasis::Secondary))
   {
     m_camera.SetFlat(!m_camera.Flat());
     if (m_framing.has_value())
@@ -920,7 +1008,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       m_pendingFraming = m_framing;
     }
   }
-  if (const Item* selected = m_selected.has_value() ? find(*m_selected) : nullptr; selected != nullptr)
+  if (const Item* selected = m_selected.has_value() && !confined ? find(*m_selected) : nullptr; selected != nullptr)
   {
     // Centre on it: a ring with a dot and four ticks.
     const Rect visual = nextControl();
@@ -939,10 +1027,14 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     controls.Line({at.x, at.y - ring * 1.6f}, {at.x, at.y - ring * 0.6f}, 1.5f, theme.text);
     controls.Line({at.x, at.y + ring * 0.6f}, {at.x, at.y + ring * 1.6f}, 1.5f, theme.text);
   }
-  const Rect controlColumn = {controlLeft - spacing, map.top, map.right, controlTop};
+  const Rect controlColumn = confined ? Rect{} : Rect{controlLeft - spacing, map.top, map.right, controlTop};
 
   // ── The input that moves the view ─────────────────────────────────────────────────────────────
-  const auto onMap = [&](Point _point) { return map.Contains(_point) && !controlColumn.Contains(_point) && !overlay; };
+  const auto onMap = [&](Point _point)
+  {
+    return map.Contains(_point) && !controlColumn.Contains(_point) && !overlay &&
+           std::ranges::none_of(m_covered, [&](const Rect& _covered) { return _covered.Contains(_point); });
+  };
   const auto local = [&](Point _window) { return Point{_window.x - map.left, _window.y - map.top}; };
   std::optional<Point> tap;
   for (const NeuronClient::InputEvent& event : _ui.Input())
@@ -1006,6 +1098,15 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   {
     m_framing.reset();
     m_localGroup.reset();
+    m_homeView.reset();
+  }
+  if (m_pendingHomeView.has_value() && confined)
+  {
+    m_camera.Frame(HomeFraming(*m_pendingHomeView, system, seconds, viewport), system, seconds);
+    m_localGroup.reset();
+    m_framing.reset();
+    m_homeView = m_pendingHomeView;
+    m_pendingHomeView.reset();
   }
   if (m_pendingFraming.has_value())
   {
@@ -1020,12 +1121,13 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     m_camera.Frame(*m_pendingView, system, seconds);
     m_localGroup.reset();
     m_framing.reset();
+    m_homeView.reset();
     m_pendingView.reset();
   }
   else if (confined)
   {
-    // Confined, the view widens no further than a few times its group's own framing.
-    const double widest = FrameGroupFor(*m_confined, system, seconds, aspect()).widthMeters * CONFINED_WIDEST_SHARE;
+    // In the system screen's form, the view widens no further than the inner system and a margin (D176).
+    const double widest = HomeFraming(HomeView::InnerSystem, system, seconds, viewport).widthMeters * HOME_WIDEST_SHARE;
     if (m_camera.WidthMeters() > widest)
     {
       const CommonLogic::Vec2 center = m_camera.CenterAt(system, seconds);
@@ -1090,7 +1192,11 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       continue;
     }
     const Point at = paint.ToScreen(item.worldMeters);
-    float radius = std::min(_ui.Pixels(item.groupRepresentative ? 9.0 : (item.mark.index % 3u == 0 ? 22.0 : 14.0)), map.Width() * 0.18f);
+    // In the system screen's form a group drawn as one world is smaller, so that a far group beside it
+    // stays in sight (D176).
+    const double representative = confined ? 4.5 : 9.0;
+    float radius =
+      std::min(_ui.Pixels(item.groupRepresentative ? representative : (item.mark.index % 3u == 0 ? 22.0 : 14.0)), map.Width() * 0.18f);
     for (const Item& other : items)
     {
       if (!item.groupRepresentative && other.mark.kind == MapMarkKind::Body && other.mark.index != item.mark.index && !other.clustered)
@@ -1243,8 +1349,18 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   std::vector<Rect> edgeLabels;
   const auto overlaps = [](const Rect& _a, const Rect& _b)
   { return _a.left < _b.right && _a.right > _b.left && _a.top < _b.bottom && _a.bottom > _b.top; };
-  const auto edgeMarker = [&](CommonLogic::Vec2 _world, std::wstring_view _label, NeuronClient::WidgetId _id, Color _color)
+  const auto edgeMarker =
+    [&](CommonLogic::Vec2 _world, std::wstring_view _label, NeuronClient::WidgetId _id, Color _color, std::wstring_view _line = {})
   {
+    // A far place's pointer is a box of two lines, its name over its distance and light (D176).
+    const bool boxed = !_line.empty();
+    NeuronClient::TextStyle nameStyle = _ui.Body();
+    nameStyle.singleLine = true;
+    nameStyle.weight = boxed ? NeuronClient::FontWeight::Bold : NeuronClient::FontWeight::Regular;
+    NeuronClient::TextStyle lineStyle = nameStyle;
+    lineStyle.weight = NeuronClient::FontWeight::Regular;
+    lineStyle.emPixels *= 0.78f;
+    const float rowHeight = boxed ? target * 1.4f : target;
     const Point projected = paint.ToScreen(_world);
     if (map.Contains(projected))
     {
@@ -1257,13 +1373,18 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     const float factor =
       1.0f / std::max({std::abs(dx) / std::max(1.0f, safe.Width() * 0.5f), std::abs(dy) / std::max(1.0f, safe.Height() * 0.5f), 1.0f});
     Point at{center.x + dx * factor, center.y + dy * factor};
-    const float width = std::min(_ui.Pixels(42.0), safe.Width() * 0.46f);
+    const float width =
+      boxed ? std::min(std::max(_ui.Measure(_label, nameStyle, map.Width()).width, _ui.Measure(_line, lineStyle, map.Width()).width) +
+                         spacing * 4.0f + markRadius * 2.0f,
+                       safe.Width() * 0.6f)
+            : std::min(_ui.Pixels(42.0), safe.Width() * 0.46f);
     const float preferredLeft = std::clamp(at.x - width * 0.5f, safe.left, safe.right - width);
-    const float preferredTop = std::clamp(at.y - target * 0.5f, safe.top, safe.bottom - target);
-    Rect label{preferredLeft, preferredTop, preferredLeft + width, preferredTop + target};
+    const float preferredTop = std::clamp(at.y - rowHeight * 0.5f, safe.top, safe.bottom - rowHeight);
+    Rect label{preferredLeft, preferredTop, preferredLeft + width, preferredTop + rowHeight};
     const auto blocked = [&](const Rect& _candidate)
     {
-      if (overlaps(_candidate, controlColumn))
+      if (overlaps(_candidate, controlColumn) ||
+          std::ranges::any_of(m_covered, [&](const Rect& _covered) { return overlaps(_candidate, _covered); }))
       {
         return true;
       }
@@ -1290,7 +1411,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     // are obstacles too: an indicator must not disappear behind a planet after it was placed.
     const std::array<float, 3> columns = {preferredLeft, preferredLeft < safe.Center().x ? safe.right - width : safe.left,
                                           safe.Center().x - width * 0.5f};
-    const auto rows = static_cast<std::size_t>(std::ceil(safe.Height() / target));
+    const auto rows = static_cast<std::size_t>(std::ceil(safe.Height() / rowHeight));
     bool placed = false;
     for (const float left : columns)
     {
@@ -1298,8 +1419,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       {
         const std::size_t rowOffset = (step + 1) / 2;
         const float delta = static_cast<float>(rowOffset) * (step % 2 == 0 ? 1.0f : -1.0f);
-        const float top = std::clamp(preferredTop + delta * (target + spacing * 0.25f), safe.top, safe.bottom - target);
-        const Rect candidate{left, top, left + width, top + target};
+        const float top = std::clamp(preferredTop + delta * (rowHeight + spacing * 0.25f), safe.top, safe.bottom - rowHeight);
+        const Rect candidate{left, top, left + width, top + rowHeight};
         if (!blocked(candidate))
         {
           label = candidate;
@@ -1332,7 +1453,18 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     overlayDraw.FillRect(label, theme.background.WithAlpha(0.94f), _ui.Pixels(0.4));
     const Point arrow{placed ? label.left + spacing : label.Center().x, label.Center().y};
     CourseArrow(overlayDraw, arrow, {arrow.x + dx, arrow.y + dy}, markRadius * 0.6f, _color);
-    if (placed)
+    if (placed && boxed)
+    {
+      overlayDraw.StrokeRect(label, theme.mutedText.WithAlpha(0.35f), 1.0f);
+      const float nameHeight = _ui.Measure(_label, nameStyle, label.Width()).height;
+      const float lineHeight = _ui.Measure(_line, lineStyle, label.Width()).height;
+      const float top = label.Center().y - (nameHeight + lineHeight) * 0.5f;
+      overlayDraw.Text(_ui.FitLine(_label, nameStyle, label.Width() - spacing * 3.0f), nameStyle,
+                       {label.left + spacing * 2.0f, top, label.right, top + nameHeight}, _color);
+      overlayDraw.Text(_ui.FitLine(_line, lineStyle, label.Width() - spacing * 3.0f), lineStyle,
+                       {label.left + spacing * 2.0f, top + nameHeight, label.right, top + nameHeight + lineHeight}, theme.mutedText);
+    }
+    else if (placed)
     {
       NeuronClient::TextStyle style = _ui.Body();
       style.singleLine = true;
@@ -1348,6 +1480,28 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     {
       Choose(SubjectOf(item.mark));
       commandActivated = true;
+    }
+  }
+  // A far place off the map keeps a pointer at its edge, with its distance and light (D176); a tap on
+  // it selects it, as a tap on its mark would.
+  m_edgeBodies.clear();
+  std::optional<MapMark> pointedAt;
+  if (confined)
+  {
+    for (const auto& item : items)
+    {
+      if (item.mark.kind != MapMarkKind::Body || item.fade >= 1.0f || item.clustered || map.Contains(paint.ToScreen(item.worldMeters)))
+      {
+        continue;
+      }
+      m_edgeBodies.push_back(CommonLogic::BodyId{static_cast<std::uint16_t>(item.mark.index)});
+      std::wstring name = item.caption.name;
+      std::ranges::transform(name, name.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
+      if (edgeMarker(item.worldMeters, name, IdOf(item.mark), theme.text, item.caption.summary))
+      {
+        pointedAt = item.mark;
+        commandActivated = true;
+      }
     }
   }
 
@@ -1746,7 +1900,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     {
       activated = item.mark;
     }
-    const Color color = item.color.WithAlpha(item.color.alpha * item.share);
+    const Color color = item.color.WithAlpha(item.color.alpha * item.share * item.fade);
     if (item.mark.kind == MapMarkKind::Body)
     {
       // A body is a sphere lit from Arden, at the middle of the system (D59).
@@ -1756,13 +1910,14 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         item.mark.index >= 6 ? NeuronClient::PlanetMaterial::Ice : static_cast<NeuronClient::PlanetMaterial>(item.mark.index % 3u);
       const Color air =
         material == NeuronClient::PlanetMaterial::Rock ? Color{0.65f, 0.35f, 0.19f, 0.16f} : Color{0.24f, 0.56f, 0.91f, 0.30f};
-      if (item.radiusPixels > bodyRadius * 2.0f)
+      if (item.radiusPixels > bodyRadius * 2.0f && item.fade >= 1.0f)
       {
         draw.FillGlow(at, item.radiusPixels * PLANET_ATMOSPHERE_SCALE, air);
         draw.StrokeCircle(at, item.radiusPixels + 1.0f, 1.8f, air);
       }
-      draw.FillPlanet(at, item.radiusPixels, material, Color{item.share, item.share, item.share, 1.0f}, static_cast<float>(light.right),
-                      static_cast<float>(light.up), static_cast<float>(light.toward));
+      const float lit = item.share * item.fade;
+      draw.FillPlanet(at, item.radiusPixels, material, Color{lit, lit, lit, item.fade < 1.0f ? 0.75f : 1.0f},
+                      static_cast<float>(light.right), static_cast<float>(light.up), static_cast<float>(light.toward));
     }
     else
     {
@@ -1786,15 +1941,34 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     if (m_selected.has_value() && SameThing(*m_selected, item.mark))
     {
       m_selected = item.mark; // where it is drawn now
-      // The chosen mark has a ring (Interface.md 8.1).
-      draw.StrokeCircle(at, item.radiusPixels + _ui.Pixels(1.0), 1.5f, theme.accent);
+      if (confined)
+      {
+        // In the system screen's form the chosen body is framed by four corners (D178).
+        const float half = item.radiusPixels + _ui.Pixels(2.0);
+        const float arm = half * 0.35f;
+        const Color corner = theme.needs;
+        for (const float sx : {-1.0f, 1.0f})
+        {
+          for (const float sy : {-1.0f, 1.0f})
+          {
+            const Point tip{at.x + sx * half, at.y + sy * half};
+            draw.Line(tip, {tip.x - sx * arm, tip.y}, 1.5f, corner);
+            draw.Line(tip, {tip.x, tip.y - sy * arm}, 1.5f, corner);
+          }
+        }
+      }
+      else
+      {
+        // The chosen mark has a ring (Interface.md 8.1).
+        draw.StrokeCircle(at, item.radiusPixels + _ui.Pixels(1.0), 1.5f, theme.accent);
+      }
     }
   }
 
   _ui.Draw().Append(commandGlyphs);
 
   // A touch is matched against the marks of the frame it was made on, as the kit's own targets are.
-  std::optional<MapMark> chosenHere;
+  std::optional<MapMark> chosenHere = pointedAt;
   if (tap.has_value() && !commandActivated)
   {
     const std::vector<std::size_t> under = MarksUnder(m_marks, *tap, target);
@@ -1853,11 +2027,26 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     std::vector<std::optional<Point>> bodyPoints(system.BodyCount());
     std::vector<MapLabel> labels;
     std::vector<std::wstring> texts;
+    std::vector<std::wstring> lines; // the boxed label's second line, in the system screen's form
+    std::vector<bool> you;           // the "You" badge of D169 goes on this label
     std::vector<bool> bold;
+    // Docked, the seat is a badge on its base's label rather than a mark of its own (D169); on its
+    // group's, when the group is drawn as one.
+    const std::optional<CommonLogic::BodyId> dockedAt =
+      confined && !_feed.location.flight.has_value() ? std::optional<CommonLogic::BodyId>{_feed.location.body} : std::nullopt;
+    const auto carriesYou = [&](const Item* _item)
+    {
+      if (!dockedAt.has_value() || _item->mark.kind != MapMarkKind::Body || dockedAt->index >= system.BodyCount())
+      {
+        return false;
+      }
+      const CommonLogic::BodyId body{static_cast<std::uint16_t>(_item->mark.index)};
+      return body == *dockedAt || (_item->groupRepresentative && system.BodyAt(body).group == system.BodyAt(*dockedAt).group);
+    };
     for (const Item* item : ordered)
     {
       const bool chosen = chosenFirst(item) == 0;
-      if (item->mark.kind == MapMarkKind::Body && !chosen && item->radiusPixels <= bodyRadius * 2.0f)
+      if (item->mark.kind == MapMarkKind::Body && !chosen && item->radiusPixels <= bodyRadius * 2.0f && !confined)
       {
         bodyPoints[item->mark.index] = item->mark.center;
         continue;
@@ -1869,38 +2058,83 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       label.centerYPixels = item->mark.center.y;
       label.halfHeightPixels = radius;
       labels.push_back(std::move(label));
-      texts.push_back(item->label.empty() ? item->caption.name : item->label);
-      bold.push_back(chosen);
+      std::wstring text = item->label.empty() ? item->caption.name : item->label;
+      std::wstring line = item->line;
+      if (confined && item->groupRepresentative)
+      {
+        // A group drawn as one world: its name, and whether it is the home group, live.
+        const CommonLogic::GroupId group = system.BodyAt(CommonLogic::BodyId{static_cast<std::uint16_t>(item->mark.index)}).group;
+        text = Widen(system.GroupAt(group).name);
+        line = group == m_home ? (dockedAt.has_value() ? L"Home group · live" : L"Home group") : item->line;
+      }
+      else if (confined && item->mark.kind == MapMarkKind::Track)
+      {
+        line = item->caption.age;
+      }
+      texts.push_back(std::move(text));
+      lines.push_back(confined ? std::move(line) : std::wstring{});
+      you.push_back(carriesYou(item));
+      bold.push_back(chosen || confined);
     }
     if (map.Contains(star))
     {
       const float radius = _ui.Pixels(STAR_RADIUS_MILLIMETERS);
       labels.push_back({"", star.x - radius, star.x + radius, star.y, {}, radius});
-      texts.push_back(L"Arden");
-      bold.push_back(false);
+      const bool valen = _feed.brief != nullptr && _feed.brief->system == CommonLogic::SystemKind::Valen;
+      texts.push_back(valen ? L"Valen" : L"Arden");
+      lines.push_back(confined ? L"System primary" : L"");
+      you.push_back(false);
+      bold.push_back(confined);
     }
     for (MapLabel& label : LabelBodies(system, bodyPoints, bodyRadius, target))
     {
       texts.push_back(Widen(label.text));
       labels.push_back(std::move(label));
+      lines.emplace_back();
+      you.push_back(false);
       bold.push_back(false);
+    }
+    if (confined)
+    {
+      // The system screen's labels are names in capitals (D178).
+      for (std::wstring& text : texts)
+      {
+        std::ranges::transform(text, text.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
+      }
     }
     NeuronClient::TextStyle labelStyle = _ui.Body();
     labelStyle.singleLine = true;
     NeuronClient::TextStyle boldStyle = labelStyle;
     boldStyle.weight = NeuronClient::FontWeight::Bold;
+    NeuronClient::TextStyle lineStyle = labelStyle;
+    lineStyle.emPixels = labelStyle.emPixels * 0.78f;
+    const float boxPadding = confined ? _ui.Pixels(1.2) : 0.0f;
+    const NeuronClient::Size badge = _ui.Measure(L"YOU", lineStyle, map.Width());
+    const float badgeWidth = badge.width + boxPadding * 2.0f;
     std::vector<NeuronClient::Size> sizes;
     sizes.reserve(texts.size());
     for (std::size_t index = 0; index < texts.size(); ++index)
     {
-      const NeuronClient::Size measured = _ui.Measure(texts[index], bold[index] ? boldStyle : labelStyle, map.Width());
-      // A pixel to spare, so that the layout does not wrap a line measured to fit exactly.
-      sizes.push_back({std::ceil(measured.width) + 1.0f, measured.height});
+      NeuronClient::Size measured = _ui.Measure(texts[index], bold[index] ? boldStyle : labelStyle, map.Width());
+      if (you[index])
+      {
+        measured.width += boxPadding + badgeWidth;
+      }
+      if (!lines[index].empty())
+      {
+        const NeuronClient::Size second = _ui.Measure(lines[index], lineStyle, map.Width());
+        measured.width = std::max(measured.width, second.width);
+        measured.height += second.height;
+      }
+      // A pixel to spare, so that the layout does not wrap a line measured to fit exactly; a boxed
+      // label has its padding and the bar at its left.
+      sizes.push_back({std::ceil(measured.width) + 1.0f + boxPadding * 3.0f, measured.height + boxPadding * 2.0f});
     }
     // The controls are things a label must not cover either.
     std::vector<Rect> obstacles = m_markVisuals;
     obstacles.insert(obstacles.end(), signalVisuals.begin(), signalVisuals.end());
     obstacles.push_back(controlColumn);
+    obstacles.insert(obstacles.end(), m_covered.begin(), m_covered.end());
     for (const auto& edge : edgeLabels)
     {
       obstacles.push_back(edge);
@@ -1927,7 +2161,31 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
           const float radius = std::min(labels[index].halfHeightPixels, length);
           draw.Line({attachment.x + dx / length * radius, attachment.y + dy / length * radius}, end, 1.0f, theme.accent.WithAlpha(0.25f));
         }
-        draw.Text(texts[index], bold[index] ? boldStyle : labelStyle, *rect, labels[index].bodies.empty() ? theme.text : theme.mutedText);
+        if (confined)
+        {
+          // A box with a bar at its left, the name, and its line beneath (D178).
+          draw.FillRect(*rect, theme.background.WithAlpha(0.82f));
+          draw.FillRect({rect->left, rect->top, rect->left + 2.0f, rect->bottom}, you[index] ? theme.accent : theme.needs.WithAlpha(0.8f));
+          const float left = rect->left + boxPadding * 2.0f;
+          const float nameHeight = _ui.Measure(texts[index], boldStyle, map.Width()).height;
+          const float nameWidth = _ui.Measure(texts[index], boldStyle, map.Width()).width;
+          draw.Text(texts[index], boldStyle, {left, rect->top + boxPadding, rect->right, rect->top + boxPadding + nameHeight}, theme.text);
+          if (you[index])
+          {
+            const Rect pill{left + nameWidth + boxPadding, rect->top + boxPadding + (nameHeight - badge.height) * 0.5f,
+                            left + nameWidth + boxPadding + badgeWidth, rect->top + boxPadding + (nameHeight + badge.height) * 0.5f};
+            draw.FillRect(pill, theme.accent, pill.Height() * 0.5f);
+            draw.Text(L"YOU", lineStyle, {pill.left + boxPadding, pill.top, pill.right, pill.bottom}, theme.accentText);
+          }
+          if (!lines[index].empty())
+          {
+            draw.Text(lines[index], lineStyle, {left, rect->top + boxPadding + nameHeight, rect->right, rect->bottom}, theme.mutedText);
+          }
+        }
+        else
+        {
+          draw.Text(texts[index], bold[index] ? boldStyle : labelStyle, *rect, labels[index].bodies.empty() ? theme.text : theme.mutedText);
+        }
         m_placedLabels.push_back(*rect);
       }
     }
@@ -1937,110 +2195,124 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   m_placedLabels.insert(m_placedLabels.end(), signalLabels.begin(), signalLabels.end());
 
   // ── The scale, and the caption line ─────────────────────────────────────────────────────────────
-  _ui.Panel(scaleRow);
-  ShowScale(_ui, {scaleRow.left, scaleRow.top, scaleRow.right, scaleRow.bottom - target * 0.55f}, camera, m_camera.WidthMeters(), grid);
-
-  _ui.LabelLine({scaleRow.left + spacing, scaleRow.bottom - target * 0.65f, scaleRow.right, scaleRow.bottom},
-                L"Symbols enhanced · leaders show positions", _ui.Body(), theme.mutedText);
-  _ui.Panel(captionRow);
+  m_gridLabel = grid.label;
   const NeuronClient::TextStyle body = _ui.Body();
   NeuronClient::TextStyle strong = body;
   strong.singleLine = true;
   strong.weight = NeuronClient::FontWeight::Bold;
-  // "Details" and "Legend" are quiet buttons at the line's right end.
-  const float buttonWidth = std::max(target * 2.0f, _ui.Measure(L"Details", body, captionRow.Width()).width + spacing * 2.0f);
-  const float lineTop = captionRow.top + spacing * 0.5f;
-  const float buttonTop = captionTwoRows ? lineTop + target : lineTop;
-  const Rect legendButton = {captionRow.right - buttonWidth, buttonTop, captionRow.right, buttonTop + target};
-  const Rect detailsButton = {legendButton.left - spacing - buttonWidth, legendButton.top, legendButton.left - spacing,
-                              legendButton.bottom};
-  const Item* selected = m_selected.has_value() ? find(*m_selected) : nullptr;
-  const float textLeft = captionRow.left + spacing;
-  const float textRight =
-    captionTwoRows ? captionRow.right - spacing : (selected != nullptr ? detailsButton.left : legendButton.left) - spacing;
-  const float textTop = lineTop + (target - _ui.Measure(L"Ag", body, captionRow.Width()).height) * 0.5f;
-  const float textBottom = lineTop + target;
-  if (selected != nullptr)
+  if (confined)
   {
-    const MapCaption& caption = selected->caption;
-    // One line, never wrapped (Interface.md 8.4): the name first, then the age chip, then as much
-    // of the summary as fits between them, cut with "…"; Details holds the whole of it. Each piece is
-    // laid out at the width it measures, fitted two pixels short for the rounding, so the chip follows
-    // what is drawn and nothing reaches the buttons. On a phone the chip is on the row beneath.
-    const auto widthOf = [&](const std::wstring& _text, const NeuronClient::TextStyle& _style)
-    { return _text.empty() ? 0.0f : std::ceil(_ui.Measure(_text, _style, textRight - textLeft).width) + 1.0f; };
-    const NeuronClient::Size chip = caption.age.empty() ? NeuronClient::Size{} : _ui.TimeChipSize(caption.age);
-    const bool chipFits = !caption.age.empty() && (captionTwoRows ? chip.width <= detailsButton.left - spacing - textLeft
-                                                                  : chip.width + spacing <= textRight - textLeft);
-    const float chipRight = chipFits && !captionTwoRows ? textRight - chip.width - spacing : textRight;
-    const std::wstring name = _ui.FitLine(caption.name, strong, std::max(0.0f, chipRight - textLeft - 2.0f));
-    float x = textLeft + widthOf(name, strong);
-    _ui.Draw().Text(name, strong, {textLeft, textTop, x, textBottom}, theme.text);
-    const std::wstring summary = _ui.FitLine(L" · " + caption.summary, body, std::max(0.0f, chipRight - x - 2.0f));
-    if (!summary.empty())
+    // The system screen draws its own scale line, legend button and card (D178); the map draws the
+    // legend it asks for.
+    if (std::exchange(m_openLegend, false))
     {
-      const float summaryLeft = x;
-      x += widthOf(summary, body);
-      _ui.Draw().Text(summary, body, {summaryLeft, textTop, x, textBottom}, theme.text);
+      _ui.OpenPopover(LEGEND_POPOVER);
     }
-    if (chipFits)
-    {
-      const float chipLeft = captionTwoRows ? textLeft : x + spacing;
-      const Rect chipRect = {chipLeft, legendButton.top + (target - chip.height) * 0.5f, chipLeft + chip.width,
-                             legendButton.top + (target + chip.height) * 0.5f};
-      if (_ui.TimeChip(NeuronClient::MakeId("map-age"), chipRect, caption.age))
-      {
-        _ui.OpenPopover(DETAILS_POPOVER);
-      }
-    }
-    if (_ui.Button(NeuronClient::MakeId("map-details-button"), detailsButton, L"Details", NeuronClient::Emphasis::Quiet))
-    {
-      _ui.OpenPopover(DETAILS_POPOVER);
-    }
-    const float width = std::min(map.Width() - 2.0f * spacing, _ui.Pixels(POPOVER_WIDTH_MILLIMETERS));
-    const float detailsHeight = _ui.Measure(caption.name, strong, width).height + spacing * 0.5f +
-                                _ui.Measure(caption.details, body, width).height + (caption.hasCard ? spacing + target : 0.0f);
-    bool openCard = false;
-    _ui.Popover(
-      DETAILS_POPOVER, detailsButton, {width, detailsHeight},
-      [&](NeuronClient::Ui& _inner, const Rect& _content)
-      {
-        float top = _content.top;
-        top += _inner.Label(_content, caption.name, strong, _inner.Colors().text) + spacing * 0.5f;
-        top += _inner.Label({_content.left, top, _content.right, _content.bottom}, caption.details, body, _inner.Colors().text) + spacing;
-        if (caption.hasCard)
-        {
-          const float cardWidth =
-            std::min(_content.Width(), _inner.Measure(L"Open its card", body, _content.Width()).width + spacing * 3.0f);
-          openCard = _inner.Button(NeuronClient::MakeId("map-open-card"), {_content.left, top, _content.left + cardWidth, top + target},
-                                   L"Open its card", NeuronClient::Emphasis::Secondary);
-        }
-      });
-    if (openCard && selected->mark.kind == MapMarkKind::Track)
-    {
-      result.openCard = CommonLogic::ForceId{static_cast<std::uint16_t>(selected->mark.index)};
-      _ui.ClosePopover();
-    }
+    ShowLegend(_ui, m_legendAnchor, map, !camera.LooksStraightDown());
   }
   else
   {
-    // Nothing chosen: the time and the framing the view is on (Interface.md 8.5).
-    std::wstring line = DayClockText(_feed.now, _feed.startSinceMonday) + L" · " +
-                        (m_framing.has_value()      ? std::wstring(FRAMING_NAMES[static_cast<std::size_t>(*m_framing)])
-                         : m_localGroup.has_value() ? L"Local · " + Widen(system.GroupAt(*m_localGroup).name)
-                                                    : std::wstring(L"Free zoom"));
-    if (m_camera.Followed().has_value())
+    _ui.Panel(scaleRow);
+    ShowScale(_ui, {scaleRow.left, scaleRow.top, scaleRow.right, scaleRow.bottom - target * 0.55f}, camera, m_camera.WidthMeters(), grid);
+
+    _ui.LabelLine({scaleRow.left + spacing, scaleRow.bottom - target * 0.65f, scaleRow.right, scaleRow.bottom},
+                  L"Symbols enhanced · leaders show positions", _ui.Body(), theme.mutedText);
+    _ui.Panel(captionRow);
+    // "Details" and "Legend" are quiet buttons at the line's right end.
+    const float buttonWidth = std::max(target * 2.0f, _ui.Measure(L"Details", body, captionRow.Width()).width + spacing * 2.0f);
+    const float lineTop = captionRow.top + spacing * 0.5f;
+    const float buttonTop = captionTwoRows ? lineTop + target : lineTop;
+    const Rect legendButton = {captionRow.right - buttonWidth, buttonTop, captionRow.right, buttonTop + target};
+    const Rect detailsButton = {legendButton.left - spacing - buttonWidth, legendButton.top, legendButton.left - spacing,
+                                legendButton.bottom};
+    const Item* selected = m_selected.has_value() ? find(*m_selected) : nullptr;
+    const float textLeft = captionRow.left + spacing;
+    const float textRight =
+      captionTwoRows ? captionRow.right - spacing : (selected != nullptr ? detailsButton.left : legendButton.left) - spacing;
+    const float textTop = lineTop + (target - _ui.Measure(L"Ag", body, captionRow.Width()).height) * 0.5f;
+    const float textBottom = lineTop + target;
+    if (selected != nullptr)
     {
-      line += L" · moving with " + Widen(system.GroupAt(*m_camera.Followed()).name);
+      const MapCaption& caption = selected->caption;
+      // One line, never wrapped (Interface.md 8.4): the name first, then the age chip, then as much
+      // of the summary as fits between them, cut with "…"; Details holds the whole of it. Each piece is
+      // laid out at the width it measures, fitted two pixels short for the rounding, so the chip follows
+      // what is drawn and nothing reaches the buttons. On a phone the chip is on the row beneath.
+      const auto widthOf = [&](const std::wstring& _text, const NeuronClient::TextStyle& _style)
+      { return _text.empty() ? 0.0f : std::ceil(_ui.Measure(_text, _style, textRight - textLeft).width) + 1.0f; };
+      const NeuronClient::Size chip = caption.age.empty() ? NeuronClient::Size{} : _ui.TimeChipSize(caption.age);
+      const bool chipFits = !caption.age.empty() && (captionTwoRows ? chip.width <= detailsButton.left - spacing - textLeft
+                                                                    : chip.width + spacing <= textRight - textLeft);
+      const float chipRight = chipFits && !captionTwoRows ? textRight - chip.width - spacing : textRight;
+      const std::wstring name = _ui.FitLine(caption.name, strong, std::max(0.0f, chipRight - textLeft - 2.0f));
+      float x = textLeft + widthOf(name, strong);
+      _ui.Draw().Text(name, strong, {textLeft, textTop, x, textBottom}, theme.text);
+      const std::wstring summary = _ui.FitLine(L" · " + caption.summary, body, std::max(0.0f, chipRight - x - 2.0f));
+      if (!summary.empty())
+      {
+        const float summaryLeft = x;
+        x += widthOf(summary, body);
+        _ui.Draw().Text(summary, body, {summaryLeft, textTop, x, textBottom}, theme.text);
+      }
+      if (chipFits)
+      {
+        const float chipLeft = captionTwoRows ? textLeft : x + spacing;
+        const Rect chipRect = {chipLeft, legendButton.top + (target - chip.height) * 0.5f, chipLeft + chip.width,
+                               legendButton.top + (target + chip.height) * 0.5f};
+        if (_ui.TimeChip(NeuronClient::MakeId("map-age"), chipRect, caption.age))
+        {
+          _ui.OpenPopover(DETAILS_POPOVER);
+        }
+      }
+      if (_ui.Button(NeuronClient::MakeId("map-details-button"), detailsButton, L"Details", NeuronClient::Emphasis::Quiet))
+      {
+        _ui.OpenPopover(DETAILS_POPOVER);
+      }
+      const float width = std::min(map.Width() - 2.0f * spacing, _ui.Pixels(POPOVER_WIDTH_MILLIMETERS));
+      const float detailsHeight = _ui.Measure(caption.name, strong, width).height + spacing * 0.5f +
+                                  _ui.Measure(caption.details, body, width).height + (caption.hasCard ? spacing + target : 0.0f);
+      bool openCard = false;
+      _ui.Popover(
+        DETAILS_POPOVER, detailsButton, {width, detailsHeight},
+        [&](NeuronClient::Ui& _inner, const Rect& _content)
+        {
+          float top = _content.top;
+          top += _inner.Label(_content, caption.name, strong, _inner.Colors().text) + spacing * 0.5f;
+          top += _inner.Label({_content.left, top, _content.right, _content.bottom}, caption.details, body, _inner.Colors().text) + spacing;
+          if (caption.hasCard)
+          {
+            const float cardWidth =
+              std::min(_content.Width(), _inner.Measure(L"Open its card", body, _content.Width()).width + spacing * 3.0f);
+            openCard = _inner.Button(NeuronClient::MakeId("map-open-card"), {_content.left, top, _content.left + cardWidth, top + target},
+                                     L"Open its card", NeuronClient::Emphasis::Secondary);
+          }
+        });
+      if (openCard && selected->mark.kind == MapMarkKind::Track)
+      {
+        result.openCard = CommonLogic::ForceId{static_cast<std::uint16_t>(selected->mark.index)};
+        _ui.ClosePopover();
+      }
     }
-    _ui.Draw().Text(_ui.FitLine(line, body, std::max(0.0f, textRight - textLeft - 2.0f)), body, {textLeft, textTop, textRight, textBottom},
-                    theme.mutedText);
+    else
+    {
+      // Nothing chosen: the time and the framing the view is on (Interface.md 8.5).
+      std::wstring line = DayClockText(_feed.now, _feed.startSinceMonday) + L" · " +
+                          (m_framing.has_value()      ? std::wstring(FRAMING_NAMES[static_cast<std::size_t>(*m_framing)])
+                           : m_localGroup.has_value() ? L"Local · " + Widen(system.GroupAt(*m_localGroup).name)
+                                                      : std::wstring(L"Free zoom"));
+      if (m_camera.Followed().has_value())
+      {
+        line += L" · moving with " + Widen(system.GroupAt(*m_camera.Followed()).name);
+      }
+      _ui.Draw().Text(_ui.FitLine(line, body, std::max(0.0f, textRight - textLeft - 2.0f)), body,
+                      {textLeft, textTop, textRight, textBottom}, theme.mutedText);
+    }
+    if (_ui.Button(NeuronClient::MakeId("map-legend-button"), legendButton, L"Legend", NeuronClient::Emphasis::Quiet))
+    {
+      _ui.OpenPopover(LEGEND_POPOVER);
+    }
+    ShowLegend(_ui, legendButton, map, !camera.LooksStraightDown());
   }
-  if (_ui.Button(NeuronClient::MakeId("map-legend-button"), legendButton, L"Legend", NeuronClient::Emphasis::Quiet))
-  {
-    _ui.OpenPopover(LEGEND_POPOVER);
-  }
-  ShowLegend(_ui, legendButton, map, !camera.LooksStraightDown());
 
   // ── The chooser, where two marks or more were under one touch ───────────────────────────────────
   if (!m_choices.empty())

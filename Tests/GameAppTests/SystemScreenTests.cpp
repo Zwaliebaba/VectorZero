@@ -3,7 +3,7 @@
 #include "BaseFixture.h"
 #include "BaseModel.h"
 #include "BaseScreen.h"
-#include "BodySheet.h"
+#include "BodyCard.h"
 #include "DrawList.h"
 #include "Framing.h"
 #include "Input.h"
@@ -19,13 +19,16 @@
 #include "StarSystem.h"
 #include "SystemScreen.h"
 #include "SystemZoom.h"
+#include "TopBar.h"
 #include "Tuning.h"
+#include "Units.h"
 #include "Ui.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -158,6 +161,33 @@ public:
     static_cast<void>(Frame({press, pinch}));
   }
 
+  /// A key of the top row: 1 or 2.
+  GameApp::SystemScreenResult Key(int _number)
+  {
+    NeuronClient::InputEvent key;
+    key.kind = NeuronClient::InputKind::KeyDown;
+    key.key = NeuronClient::Key::Number;
+    key.number = static_cast<std::uint8_t>(_number);
+    const GameApp::SystemScreenResult result = Frame({key});
+    static_cast<void>(Frame());
+    return result;
+  }
+
+  /// Out to the map, past the glide, and a frame drawn there.
+  void OnTheMap()
+  {
+    static_cast<void>(Frame());
+    screen.ZoomOut();
+    static_cast<void>(Frame());
+    static_cast<void>(Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(Frame());
+  }
+
+  [[nodiscard]] bool ShowsStarting(std::wstring_view _text) const
+  {
+    return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text.starts_with(_text); });
+  }
+
   [[nodiscard]] bool Shows(std::wstring_view _text) const
   {
     return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; });
@@ -277,12 +307,12 @@ public:
   }
 };
 
-// The system screen (SA.8, ADR-037): the home group's map, a planet screen per outpost, the rail
-// across both and the zoom between them.
+// The system screen (SA.8, ADR-037, ADR-040): the inner system's map, a planet screen per outpost,
+// the top bar and its tabs over both, the rail across both and the zoom between them.
 TEST_CLASS(SystemScreenTests)
 {
 public:
-  TEST_METHOD(ItOpensOnTheHomeBaseAndSystemGoesOutToTheMap)
+  TEST_METHOD(ItOpensOnTheHomeBaseAndTheMapTabGoesOutToTheMap)
   {
     for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
     {
@@ -290,25 +320,66 @@ public:
       static_cast<void>(bench.Frame());
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Planet);
       Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle);
-      Assert::IsTrue(bench.Shows(L"Cradle"));
+      Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::Outpost);
       Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?"), L"The planet screen has the rail");
-      const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
-      Assert::IsTrue(home != nullptr && home->Layout().system.has_value());
+      Assert::IsFalse(bench.Shows(L"System"), L"D175: the tabs replace D165's \"System\" button");
 
-      static_cast<void>(bench.Tap(L"System"));
+      static_cast<void>(bench.Tap(L"System map"));
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::ZoomingOut);
+      Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::SystemMap);
       const GameApp::SystemScreenResult gliding = bench.Wait(GameApp::ZOOM_MILLISECONDS / 2);
       Assert::IsTrue(gliding.redrawAfterWallMilliseconds.has_value(), L"A glide asks for its next frame");
       const GameApp::SystemScreenResult out = bench.Wait(GameApp::ZOOM_MILLISECONDS);
+      static_cast<void>(bench.Frame());
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
       Assert::IsFalse(out.redrawAfterWallMilliseconds.has_value());
 
-      // In stage A the map is the home group's, and the rail stays on it.
-      Assert::IsTrue(bench.screen.Map().Confined() == bench.valen.BodyAt(bench.cradle).group);
-      Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?"));
-      Assert::IsTrue(bench.Shows(L"Veil"));
-      Assert::IsFalse(bench.Shows(L"Marrow"), L"A body outside the home group is not on the map");
+      // D176: the inner system, with the home group live and Marrow faded beside it.
+      Assert::IsTrue(bench.screen.Map().Home() == bench.valen.BodyAt(bench.cradle).group);
+      Assert::IsTrue(bench.screen.Map().ShownHomeView() == GameApp::MapScreen::HomeView::InnerSystem);
+      Assert::IsTrue(bench.Shows(L"VALEN"));
+      if (viewport.width > viewport.height)
+      {
+        // On the phone's narrow map a label with no room is left off, and its mark keeps its target.
+        Assert::IsTrue(bench.Shows(L"MARROW"), L"A far place is on the map, faded, as last reported");
+        Assert::IsTrue(bench.Shows(L"No report yet"));
+      }
+      Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?") || bench.Shows(L"EVENTS · 1 DECISION   ▴"),
+                     L"The rail stays on the map: a column, or a sheet in portrait");
     }
+  }
+
+  TEST_METHOD(TheKeysOneAndTwoSwitchTheTabs)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Key(2));
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::ZoomingOut);
+    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::SystemMap);
+    static_cast<void>(bench.Key(1));
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::ZoomingIn);
+    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Planet);
+    Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle, L"The Outpost tab goes back to the planet screen last shown");
+  }
+
+  TEST_METHOD(TheTopBarHasTheTabsTheStoresAndTheDay)
+  {
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      static_cast<void>(bench.Frame());
+      const GameApp::TopBarLayout& bar = bench.screen.Bar().Layout();
+      Assert::AreEqual(viewport.height < viewport.width ? false : true, bar.twoRows, L"Two rows in portrait");
+      Assert::IsTrue(bar.outpostTab.Width() > 0.0f && bar.mapTab.left >= bar.outpostTab.right);
+      Assert::IsTrue(bench.screen.Layout().topBar.Contains(bar.mapTab.Center()));
+      Assert::IsTrue(bench.Shows(L"Outpost") && bench.Shows(L"System map"));
+      Assert::IsTrue(bench.Shows(L"MATERIALS") && bench.Shows(L"PROPELLANT"));
+      Assert::IsTrue(bench.Shows(L"DAY 1"));
+    }
+    Assert::AreEqual(std::wstring(L"DAY 2"), GameApp::RunDayText(SimTime{} + SimDuration::Hours(20), SimDuration::Hours(7)));
+    Assert::AreEqual(std::wstring(L"03:00"), GameApp::ClockTimeText(SimTime{} + SimDuration::Hours(20), SimDuration::Hours(7)));
   }
 
   TEST_METHOD(APinchOutPastTheBasesWidestGoesToTheMap)
@@ -321,18 +392,109 @@ public:
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::ZoomingOut);
   }
 
-  TEST_METHOD(TappingABaseGlidesOntoItsPlanetScreen)
+  TEST_METHOD(ATapSelectsAndViewBaseGlidesOntoTheBase)
   {
+    // D177: a tap selects and shows the card; the zoom is on "View base", not on the tap.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      bench.OnTheMap();
+      bench.screen.ChooseBody(bench.veil);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map, L"Selecting is not zooming");
+      Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->name == L"Veil");
+      Assert::IsTrue(bench.screen.Layout().card.has_value());
+      Assert::IsFalse(bench.Shows(L"View base ↗"), L"Veil has no base");
+
+      bench.screen.ChooseBody(bench.cradle);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
+      Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->hasBase);
+      static_cast<void>(bench.Tap(L"View base ↗"));
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::ZoomingIn);
+      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Planet);
+      Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle);
+      Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::Outpost);
+    }
+  }
+
+  TEST_METHOD(ARailCardOfAPlaceGlidesOntoABaseAndSelectsAnyOtherBody)
+  {
+    SystemBench bench(SYSTEM_TABLET, true);
+    bench.OnTheMap();
+    bench.screen.Jump({GameApp::RailJump::Kind::Place, 0, bench.marrow});
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
+    Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->body == bench.marrow);
+
+    bench.screen.Jump({GameApp::RailJump::Kind::Place, 0, bench.veil});
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::ZoomingIn, L"A base named by a card is glided onto");
+    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    Assert::IsTrue(bench.screen.Zoom().Subject() == bench.veil);
+  }
+
+  TEST_METHOD(AFarPlacesCardHasNoActionsInStageA)
+  {
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      bench.OnTheMap();
+      bench.screen.ChooseBody(bench.marrow);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
+      const std::optional<GameApp::BodyCard>& card = bench.screen.ShownCard();
+      Assert::IsTrue(card.has_value() && card->far);
+      Assert::IsFalse(card->hasBase);
+      Assert::IsFalse(card->canSend);
+      Assert::IsFalse(bench.Shows(L"Send a ship here"), L"D176: a far place is inspected, not acted on, in A");
+      Assert::IsFalse(bench.Shows(L"View base ↗"));
+    }
+  }
+
+  TEST_METHOD(SendAShipHereOpensTheSendSheetOnTheBody)
+  {
+    // D166 from the card: the send sheet opens with the body filled in; its Close goes back to the
+    // map, with the card still up.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      bench.OnTheMap();
+      bench.screen.ChooseBody(bench.veil);
+      static_cast<void>(bench.Frame());
+      static_cast<void>(bench.Tap(L"Send a ship here"));
+      const std::optional<GameApp::SendRequest> sending = bench.screen.Sending();
+      Assert::IsTrue(sending.has_value() && !sending->ship.has_value() && sending->to == std::optional<CommonLogic::BodyId>{bench.veil});
+      Assert::IsTrue(bench.Shows(L"No ship of the base's is docked to send."));
+
+      static_cast<void>(bench.Tap(L"Close"));
+      Assert::IsFalse(bench.screen.Sending().has_value());
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
+      Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->name == L"Veil");
+    }
+  }
+
+  TEST_METHOD(TessalyIsAPointerAtTheEdge)
+  {
+    // D176: Tessaly, 34.8 AU out, is off the inner system's map, and keeps a pointer at its edge.
     SystemBench bench(SYSTEM_TABLET);
-    static_cast<void>(bench.Frame());
-    static_cast<void>(bench.Tap(L"System"));
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
-    bench.screen.ChooseBody(bench.cradle);
-    static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::ZoomingIn);
-    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
-    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Planet);
-    Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle);
+    bench.OnTheMap();
+    const BodyId tessaly = bench.valen.FindBody("Tessaly Reach").value_or(BodyId{});
+    const std::span<const BodyId> pointers = bench.screen.Map().EdgePointers();
+    Assert::IsTrue(std::ranges::find(pointers, tessaly) != pointers.end());
+    Assert::IsTrue(std::ranges::find(pointers, bench.marrow) == pointers.end(), L"Marrow is in view");
+    Assert::IsTrue(bench.Shows(L"TESSALY REACH"));
+    Assert::IsTrue(bench.ShowsStarting(L"34.8 AU · "));
+  }
+
+  TEST_METHOD(DockedTheSeatIsABadgeOnItsBase)
+  {
+    // D169: docked, "You" is a badge on the base's label, here on the home group drawn as one world.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Assert::IsTrue(bench.Shows(L"YOU"));
+    Assert::IsTrue(bench.Shows(L"Home group · live"));
   }
 
   TEST_METHOD(EachOutpostHasItsOwnPlanetScreen)
@@ -351,9 +513,11 @@ public:
     bench.screen.ChooseBody(bench.veil);
     static_cast<void>(bench.Frame());
     static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Tap(L"View base ↗"));
+    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Planet);
     Assert::IsTrue(bench.screen.Zoom().Subject() == bench.veil);
-    Assert::IsTrue(bench.Shows(L"Base · Hollin"));
   }
 
   TEST_METHOD(ARailCardLandsOnItsOutpostsScreen)
@@ -377,101 +541,71 @@ public:
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Planet);
     Assert::IsTrue(bench.screen.PlanetScreen(bench.veil)->SheetSite() == 4u);
   }
-
-  TEST_METHOD(ABodyWithoutABaseOpensItsSheetAndCloseGoesBack)
-  {
-    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
-    {
-      SystemBench bench(viewport);
-      static_cast<void>(bench.Frame());
-      bench.screen.ChooseBody(bench.veil);
-      static_cast<void>(bench.Frame());
-      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
-      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Body);
-      Assert::IsTrue(bench.screen.PlanetScreen(bench.veil) == nullptr, L"There is no planet screen until there is a base");
-      Assert::IsTrue(bench.screen.Layout().sheet.has_value());
-      Assert::IsTrue(bench.screen.ShownFacts().has_value() && bench.screen.ShownFacts()->name == L"Veil");
-      Assert::IsTrue(bench.Shows(L"SURVEY"));
-
-      static_cast<void>(bench.Tap(L"Close"));
-      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::ZoomingOut);
-      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
-      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
-    }
-  }
-  TEST_METHOD(SendAShipHereOpensTheSendSheetOnTheBody)
-  {
-    // D166: the body sheet's "Send a ship here" opens the send sheet with the body filled in, over the
-    // body sheet; its Close goes back to the body sheet, not out to the map.
-    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
-    {
-      SystemBench bench(viewport);
-      static_cast<void>(bench.Frame());
-      bench.screen.ChooseBody(bench.veil);
-      static_cast<void>(bench.Frame());
-      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
-      static_cast<void>(bench.Tap(L"Send a ship here"));
-      const std::optional<GameApp::SendRequest> sending = bench.screen.Sending();
-      Assert::IsTrue(sending.has_value() && !sending->ship.has_value() && sending->to == std::optional<CommonLogic::BodyId>{bench.veil});
-      Assert::IsTrue(bench.Shows(L"No ship of the base's is docked to send."));
-
-      static_cast<void>(bench.Tap(L"Close"));
-      Assert::IsFalse(bench.screen.Sending().has_value());
-      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Body);
-      Assert::IsTrue(bench.Shows(L"SURVEY"));
-    }
-  }
 };
 
-// D164's body sheet: what the survey found, the sites once surveyed, and the errands that fit.
-TEST_CLASS(BodySheetTests)
+// D177's body card, worked out from what the seat was told (ADR-040).
+TEST_CLASS(BodyCardTests)
 {
 public:
-  TEST_METHOD(AnUnsurveyedBodyOffersASurveyAndAMove)
+  TEST_METHOD(TheHomeBaseIsLiveWhereTheSeatIsDocked)
   {
     SystemBench bench(SYSTEM_TABLET);
-    const GameApp::BodyFacts facts = Facts(bench, bench.veil);
-    Assert::AreEqual(std::wstring(L"Veil"), facts.name);
-    Assert::IsFalse(facts.surveyed);
-    Assert::IsFalse(facts.sitesAtCommandOne.has_value());
-    Assert::IsTrue(facts.sites.empty());
-    Assert::IsTrue(facts.errands == std::vector<CommonLogic::ShipErrand>{CommonLogic::ShipErrand::Survey, CommonLogic::ShipErrand::Move});
-    Assert::AreEqual(std::wstring(L"A ship could survey it, or move there."), facts.errandsLine);
+    const GameApp::BodyCard card = Card(bench, bench.cradle);
+    Assert::AreEqual(std::wstring(L"Cradle"), card.name);
+    Assert::AreEqual(std::wstring(L"Home base · Hollin"), card.kind);
+    Assert::AreEqual(std::wstring(L"Live"), card.report);
+    Assert::AreEqual(std::wstring(L"Home base · live"), card.mapLine);
+    Assert::IsTrue(card.live && card.hasBase && card.canSend);
+    Assert::IsFalse(card.far);
   }
 
-  TEST_METHOD(ASurveyedFreeBodyOffersAFoundingAndItsSites)
+  TEST_METHOD(ANearBodyWithoutABaseHasItsSurveyAndTheLightAcrossTheGroup)
   {
     SystemBench bench(SYSTEM_TABLET);
+    const GameApp::BodyCard unsurveyed = Card(bench, bench.veil);
+    Assert::AreEqual(std::wstring(L"Hollin's group · not surveyed"), unsurveyed.kind);
+    Assert::AreEqual(std::wstring(L"No report yet"), unsurveyed.report);
+    Assert::AreEqual(std::wstring(L"400,000 km"), unsurveyed.distance);
+    Assert::IsTrue(unsurveyed.canSend);
+    Assert::IsFalse(unsurveyed.hasBase || unsurveyed.far || unsurveyed.live);
+
+    // A survey seen two hours ago dates the card, by when it was made, not when it arrived.
     bench.Hear(CommonLogic::SurveyReport{bench.veil, bench.now - SimDuration::Hours(2), std::nullopt}, bench.now - SimDuration::Hours(1));
-    const GameApp::BodyFacts facts = Facts(bench, bench.veil);
-    Assert::IsTrue(facts.surveyed);
-    Assert::IsTrue(facts.survey.ends_with(L"No one has settled it."));
-    // The rules a founding follows (Overhaul.md 3.1): a smaller body than the home.
-    Assert::IsTrue(facts.sitesAtCommandOne == CommonLogic::COMMAND_SITES[0] - CommonLogic::SMALL_BODY_FEWER_SITES);
-    Assert::IsTrue(facts.highestCommand == CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL);
-    Assert::IsTrue(facts.errands == std::vector<CommonLogic::ShipErrand>{CommonLogic::ShipErrand::Found, CommonLogic::ShipErrand::Move});
+    const GameApp::BodyCard surveyed = Card(bench, bench.veil);
+    Assert::AreEqual(std::wstring(L"Hollin's group · surveyed"), surveyed.kind);
+    Assert::AreEqual(std::wstring(L"2 h old"), surveyed.report);
   }
 
-  TEST_METHOD(NoFoundingWhereOneIsSettledOrOutsideTheHomeGroup)
+  TEST_METHOD(AFarPlaceIsInspectedNotActedOn)
   {
     SystemBench bench(SYSTEM_TABLET);
-    bench.Hear(CommonLogic::SurveyReport{bench.veil, bench.now - SimDuration::Hours(2), bench.brief.empire},
-               bench.now - SimDuration::Hours(1));
-    bench.Hear(CommonLogic::SurveyReport{bench.marrow, bench.now - SimDuration::Hours(2), std::nullopt}, bench.now - SimDuration::Hours(1));
-    const GameApp::BodyFacts settled = Facts(bench, bench.veil);
-    Assert::IsTrue(settled.survey.ends_with(L"You have settled it."));
-    Assert::IsTrue(settled.errands == std::vector<CommonLogic::ShipErrand>{CommonLogic::ShipErrand::Move});
-    // A founding outside the home group needs the charter, which is stage B's (D90).
-    const GameApp::BodyFacts outside = Facts(bench, bench.marrow);
-    Assert::IsTrue(outside.errands == std::vector<CommonLogic::ShipErrand>{CommonLogic::ShipErrand::Move});
+    const GameApp::BodyCard card = Card(bench, bench.marrow);
+    Assert::IsTrue(card.far);
+    Assert::IsFalse(card.canSend || card.hasBase);
+    Assert::AreEqual(std::wstring(L"Far group · not surveyed"), card.kind);
+    Assert::AreEqual(std::wstring(L"0.60 AU"), card.distance, L"Marrow shares Hollin's orbit, 0.6 AU behind it (ADR-033)");
+    Assert::AreEqual(std::wstring(L"No report yet"), card.mapLine);
+    Assert::IsFalse(card.light.empty());
+
+    bench.Hear(CommonLogic::SurveyReport{bench.marrow, bench.now - SimDuration::Hours(9), std::nullopt}, bench.now - SimDuration::Hours(8));
+    Assert::AreEqual(std::wstring(L"9 h old"), Card(bench, bench.marrow).mapLine);
+  }
+
+  TEST_METHOD(DistancesReadInAstronomicalUnitsOrKilometres)
+  {
+    Assert::AreEqual(std::wstring(L"34.8 AU"), GameApp::DistanceText(34.8 * CommonLogic::METERS_PER_AU));
+    Assert::AreEqual(std::wstring(L"0.60 AU"), GameApp::DistanceText(0.6 * CommonLogic::METERS_PER_AU));
+    Assert::AreEqual(std::wstring(L"0.01 AU"), GameApp::DistanceText(0.01 * CommonLogic::METERS_PER_AU));
+    Assert::AreEqual(std::wstring(L"400,000 km"), GameApp::DistanceText(400'000'000.0));
   }
 
 private:
-  [[nodiscard]] static GameApp::BodyFacts Facts(const SystemBench& _bench, BodyId _body)
+  [[nodiscard]] static GameApp::BodyCard Card(const SystemBench& _bench, BodyId _body)
   {
     const GameApp::SeatFeed feed = _bench.Feed();
-    return GameApp::ReadBodyFacts(_bench.valen, _body, _bench.view, _bench.brief, feed.location, feed.now, feed.delayScaleHundredths,
-                                  SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR), _bench.valen.BodyAt(_bench.cradle).group);
+    const std::vector<BodyId> outposts = {_bench.cradle};
+    return GameApp::ReadBodyCard(_bench.valen, _body, _bench.view, _bench.brief, feed.location, feed.now, feed.delayScaleHundredths,
+                                 _bench.valen.BodyAt(_bench.cradle).group, outposts);
   }
 };
 

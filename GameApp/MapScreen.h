@@ -11,8 +11,11 @@
 #include "StarSystem.h"
 #include "Ui.h"
 
+#include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
+#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -66,16 +69,102 @@ public:
     return m_markVisuals;
   }
 
-  /// Confines the map to _group (SA.8): only its bodies are drawn and can be tapped, the view widens
-  /// no further than a few times the group's framing, and the Ruler's Desk's toolbar, inspector and
-  /// fixed framings are gone. Tracks and the seat are drawn wherever they are. Nothing lifts it.
-  void Confine(std::optional<CommonLogic::GroupId> _group) noexcept
+  /// Puts the map in the system screen's form (SA.8, D176, D178, ADR-040). _group, the home group, is
+  /// drawn live; every other group is drawn faded, as last reported, and a far place off the map keeps
+  /// a pointer at its edge. The labels are boxed, each with a line of what it is. The view widens no
+  /// further than the inner system. The Ruler's Desk's toolbar, inspector, fixed framings, caption
+  /// and controls are gone: the system screen draws its own and steers the map through the calls
+  /// below. _outposts are the bodies of the player's bases, the home first; the seat docked at one is
+  /// a "You" badge on it (D169).
+  void SetHome(std::optional<CommonLogic::GroupId> _group, std::vector<CommonLogic::BodyId> _outposts = {})
   {
-    m_confined = _group;
+    m_home = _group;
+    m_outposts = std::move(_outposts);
   }
-  [[nodiscard]] std::optional<CommonLogic::GroupId> Confined() const noexcept
+  [[nodiscard]] std::optional<CommonLogic::GroupId> Home() const noexcept
   {
-    return m_confined;
+    return m_home;
+  }
+
+  /// The views of the framing menu (D178): the inner system, round the star out past the home group's
+  /// orbit, and the home group framed whole.
+  enum class HomeView : std::uint8_t
+  {
+    InnerSystem,
+    HomeGroup
+  };
+  /// The next frame puts the view on _view.
+  void FrameHome(HomeView _view) noexcept
+  {
+    m_pendingHomeView = _view;
+  }
+  /// The home view the map is on, or nothing once it has been zoomed or panned.
+  [[nodiscard]] std::optional<HomeView> ShownHomeView() const noexcept
+  {
+    return m_homeView;
+  }
+  /// The next frame zooms by one step of the + and - buttons, in or out.
+  void ZoomStep(bool _in) noexcept
+  {
+    m_pendingZoom = _in ? 1 : -1;
+  }
+  /// The next frame centres on the selected body, or the home group when none is.
+  void Recenter() noexcept
+  {
+    m_pendingRecenter = true;
+  }
+  /// Tilted (D59) or flat, looking straight down.
+  void SetFlat(bool _flat) noexcept
+  {
+    m_pendingFlat = _flat;
+  }
+  [[nodiscard]] bool Flat() const noexcept
+  {
+    return m_pendingFlat.value_or(m_camera.Flat());
+  }
+  /// Selects _body without moving the view, or clears the selection (D177).
+  void Select(std::optional<CommonLogic::BodyId> _body) noexcept
+  {
+    m_pendingSelect = _body.has_value() ? std::optional<std::int32_t>{_body->index} : std::optional<std::int32_t>{-1};
+  }
+  /// The body selected, counting a selection asked for and not yet drawn.
+  [[nodiscard]] std::optional<CommonLogic::BodyId> SelectedBody() const noexcept
+  {
+    if (m_pendingSelect.has_value())
+    {
+      return *m_pendingSelect < 0 ? std::nullopt
+                                  : std::optional<CommonLogic::BodyId>{CommonLogic::BodyId{static_cast<std::uint16_t>(*m_pendingSelect)}};
+    }
+    if (m_selected.has_value() && m_selected->kind == MapMarkKind::Body)
+    {
+      return CommonLogic::BodyId{static_cast<std::uint16_t>(m_selected->index)};
+    }
+    return std::nullopt;
+  }
+  /// Opens the legend beside _anchor, a button the system screen drew.
+  void OpenLegend(const NeuronClient::Rect& _anchor) noexcept
+  {
+    m_legendAnchor = _anchor;
+    m_openLegend = true;
+  }
+  /// What one square of the grid was on the last frame: "0.25 AU · 2 min 5 s".
+  [[nodiscard]] const std::wstring& GridLabel() const noexcept
+  {
+    return m_gridLabel;
+  }
+  /// Where the system screen draws over the map on this frame: a touch there is not the map's, and
+  /// no label is placed under it.
+  void SetCovered(std::vector<NeuronClient::Rect> _covered)
+  {
+    m_covered = std::move(_covered);
+  }
+  /// The view _view puts the map on at _timeSeconds, for a map of _viewport.
+  [[nodiscard]] Framing HomeFraming(HomeView _view, const CommonLogic::StarSystem& _system, double _timeSeconds,
+                                    NeuronClient::Size _viewport) const;
+  /// The far places that stood at the edge of the map on the last frame, as pointers (D176).
+  [[nodiscard]] std::span<const CommonLogic::BodyId> EdgePointers() const noexcept
+  {
+    return m_edgeBodies;
   }
 
   /// The next frame puts the view on _view, as the system screen's zoom asks (D100, ADR-037).
@@ -139,7 +228,19 @@ private:
   void ShowTransit(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed,
                    std::span<const MapTransmission> _transmissions, std::span<const MapJourney> _journeys);
 
-  std::optional<CommonLogic::GroupId> m_confined;
+  std::optional<CommonLogic::GroupId> m_home;
+  std::vector<CommonLogic::BodyId> m_outposts;
+  std::optional<HomeView> m_pendingHomeView;
+  std::optional<HomeView> m_homeView;
+  int m_pendingZoom = 0;
+  bool m_pendingRecenter = false;
+  std::optional<bool> m_pendingFlat;
+  std::optional<std::int32_t> m_pendingSelect; // -1 clears
+  NeuronClient::Rect m_legendAnchor;
+  bool m_openLegend = false;
+  std::wstring m_gridLabel;
+  std::vector<CommonLogic::BodyId> m_edgeBodies;
+  std::vector<NeuronClient::Rect> m_covered;
   std::optional<Framing> m_pendingView;
   NeuronClient::Size m_viewport;
   std::optional<CommonLogic::GroupId> m_localGroup;

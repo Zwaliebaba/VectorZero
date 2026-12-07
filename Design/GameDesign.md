@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D174); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D178); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1119,6 +1119,10 @@ In the order the decisions depend on each other.
 | D172 | 2026-12-07 | The length of a home's 7-day siege is tuned from G0's data, with no change before G0; G0's logs show whether besieged players stop returning. See `Overhaul.md` 2.14. |
 | D173 | 2026-12-07 | The art direction under procedural drawing is decided after G0, in a pass between G0 and stage B, with mockups for the owner. See `Overhaul.md` 2.14. |
 | D174 | 2026-12-07 | The new tutorial stays parked until after G0; if SA.7's hints do not carry newcomers through the first session (D50), it comes next, shaped by G0. See `Overhaul.md` 2.14. |
+| D175 | 2026-12-07 | A top bar with two tabs, "Outpost" and "System map", is the main way to switch, with the keys 1 and 2; the pinch out and a second tap on a selected base stay as shortcuts, and the "System" button goes. Amends D165. See `Overhaul.md` 2.15. |
+| D176 | 2026-12-07 | In A the map shows the inner system: Valen and the home group live, the far places faded and labelled with distance, light delay and the last report's age, inspected but not acted on; Tessaly a pointer at the edge. Brings B's faded far places forward. See `Overhaul.md` 2.15. |
+| D177 | 2026-12-07 | Tapping any body selects it and shows its card: name, kind, report age, distance, light delay, and "View base" and "Send a ship here"; the zoom is on "View", not on the tap. Amends D100 and replaces D164's body sheet. See `Overhaul.md` 2.15. |
+| D178 | 2026-12-07 | The system map's chrome is the owner's mockup's: the shared top bar, the map's controls, title, labels and footer, and the rail's cards with their kind labels. See `Overhaul.md` 2.15. |
 
 ## 13. Glossary
 
