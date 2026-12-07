@@ -75,14 +75,14 @@ The two raids are a `RaidPlan`, applied by S4.9's machinery, so the rules of det
 | The scout | Day 3, 10:00 | 1 point (see below) | Day 5, 10:31 | Day 3, 10:05 |
 | The raid of week 2 | Day 9, 10:00 | 2 points | Day 11, 10:31 | Day 9, 10:05 |
 
-**The half point is held as one point.** `Fight`, a force's strength and the sensors' bands are all whole points (ADR-010, MvpPlan 3.6). 3.1's scout is half a point. The two ways to hold half a point were:
+**The scout is one point (D134).** `Fight`, a force's strength and the sensors' bands are all whole points (ADR-010, MvpPlan 3.6). 3.1's scout is half a point. The two ways to hold half a point were:
 
 - tenths in the force, which changes the fight rules, the strength band and every save of a force;
 - the scout as one point.
 
-This ADR takes the second, and **bends no fight rule**. The scout is `SCOUT_STRENGTH_POINTS = 1`, the least a force holds, and is as strong as one guard ship, not weaker as D122 says. A guard ship at Cradle is dug in, so the fight counts it at 2 (section 13's `DUG_IN_POINTS`). The scout counts 2 against its own 1, refuses battle at three to two and goes home. The guard loses nothing, no siege starts, and D122's "a player who answers it in person always holds" stands.
+This ADR proposed the second, and the owner decided it as D134: **no fight rule changes**. The scout is `SCOUT_STRENGTH_POINTS = 1`, the least a force holds, and is as strong as one guard ship, not weaker as D122 says. A guard ship at Cradle is dug in, so the fight counts it at 2 (section 13's `DUG_IN_POINTS`). The scout counts 2 against its own 1, refuses battle at three to two and goes home. The guard loses nothing, no siege starts, and D122's "a player who answers it in person always holds" stands.
 
-`Model.py` plays half a point that fights and is destroyed. Here, the scout turns away. If D122's "weaker" must hold literally, for example against a guard that is not dug in, the choice is the owner's: either tenths of a point, or a guard of 2 points against a scout of 1, which would double every strength in stage A. **This is a question for the owner.**
+`Model.py` plays half a point that fights and is destroyed. Here, the scout turns away. Set aside with D134: tenths of a point in a force, and a guard of 2 points against a scout of 1, which would double every strength in stage A.
 
 ### The opportunity stream (D120, 3.1)
 
@@ -173,6 +173,6 @@ The fortnight's mix is a small sample of the pinned stream. It is short of trade
 ## What it forecloses
 
 - **A run in a system the build does not know.** A save names its system, and the loader builds it from code, not from the save. A new system is a new `SystemKind`.
-- **Half points of strength in stage A,** until the owner answers the question above.
+- **Half points of strength in stage A** (D134).
 - **Opportunities from more than one origin,** for now. The stream keeps one origin, and each record keeps its own, so a later stage can vary it without a new format.
 - **Loading a format-12 save from before this change.** Format 12 has not left the repository, so it is extended in place. A later PR moves the number when it lands (ADR-006).
