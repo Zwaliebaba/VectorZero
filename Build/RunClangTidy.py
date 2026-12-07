@@ -8,7 +8,9 @@
 Run it from a Developer PowerShell, after a Debug|x64 build: clang-tidy reaches the CRT and the Windows SDK through
 the INCLUDE variable that VsDevCmd sets, and the NuGet packages must have been restored. Each command line is built
 from the project's own Debug|x64 settings -- its include directories, definitions and packages -- through clang's
-MSVC driver. The checks, the naming rules and the header filter come from .clang-tidy; every finding is fatal.
+MSVC driver. The checks, the naming rules and the header filter come from .clang-tidy; every finding is fatal. A
+clang-tidy that cannot load .clang-tidy as written -- an older one that does not know a key, say -- is refused before
+anything runs, since it would fall back to its default checks and pass.
 
 The version is pinned in .github/workflows/build.yml (CLANG_TIDY_VERSION); "python -m pip install clang-tidy==<it>"
 gets the same binary the gate runs.
@@ -93,6 +95,25 @@ def CommandFor(project, source, executable):
   return arguments
 
 
+def ConfigProblem(executable, source):
+  """Why clang-tidy did not load .clang-tidy as written, or None when it did.
+
+  A clang-tidy that meets a key it does not know reports it, falls back to its default checks and still exits 0, so
+  a run under it is clean because nothing it was asked to check was checked. Its own view of the configuration for
+  one source must carry every check option .clang-tidy sets. (Not the header filter: how a dump quotes its
+  backslashes is the version's to choose.)
+  """
+  config = (ROOT / '.clang-tidy').read_text(encoding='utf-8')
+  result = subprocess.run([executable, '--dump-config', str(source), '--'], cwd=ROOT, capture_output=True, text=True)
+  if result.returncode != 0 or re.search(r'\berror\b|Error parsing', result.stderr):
+    return result.stderr.strip() or f'clang-tidy --dump-config exited {result.returncode}'
+  wanted = re.findall(r'\bkey:\s*([A-Za-z0-9_.-]+)', config)
+  missing = [text for text in wanted if text not in result.stdout]
+  if missing:
+    return f'the configuration it loaded lacks {len(missing)} setting(s) of .clang-tidy, the first {missing[0]}'
+  return None
+
+
 def Main():
   parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   parser.add_argument('projects', nargs='*', help='project names; all of them when none is given')
@@ -133,6 +154,12 @@ def Main():
     for _, command in commands:
       print(' '.join(command))
     return 0
+
+  if commands:
+    problem = ConfigProblem(executable, ROOT / commands[0][0])
+    if problem is not None:
+      print(f'RunClangTidy: .clang-tidy did not load, so its checks would not run: {problem}', file=sys.stderr)
+      return 2
 
   version = subprocess.run([executable, '--version'], capture_output=True, text=True).stdout
   match = re.search(r'version\s+([0-9.]+)', version)
