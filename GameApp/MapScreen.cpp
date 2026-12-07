@@ -2,6 +2,7 @@
 
 #include "MapScreen.h"
 
+#include "BaseArt.h"
 #include "BodyCard.h"
 #include "Camera.h"
 #include "Flight.h"
@@ -678,8 +679,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       }
       if (_feed.brief != nullptr)
       {
-        const BodyCard card =
-          ReadBodyCard(system, body, *_feed.view, *_feed.brief, _feed.location, _feed.now, _feed.delayScaleHundredths, *m_home, m_outposts);
+        const BodyCard card = ReadBodyCard(system, body, *_feed.view, *_feed.brief, _feed.location, _feed.now, _feed.delayScaleHundredths,
+                                           *m_home, m_outposts, _feed.startSinceMonday);
         item.line = card.mapLine;
         if (card.isFar)
         {
@@ -1917,8 +1918,18 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         draw.StrokeCircle(at, item.radiusPixels + 1.0f, 1.8f, air);
       }
       const float lit = item.share * item.fade;
-      draw.FillPlanet(at, item.radiusPixels, material, Color{lit, lit, lit, item.fade < 1.0f ? 0.75f : 1.0f},
-                      static_cast<float>(light.right), static_cast<float>(light.up), static_cast<float>(light.toward));
+      if (confined)
+      {
+        // The system screen's bodies have their procedural surfaces, as the outpost draws them (D181).
+        const SurfaceLook look = SurfaceFor(item.caption.name);
+        draw.FillSurface(at, item.radiusPixels, look.palette, look.seed, Color{lit, lit, lit, item.fade < 1.0f ? 0.75f : 1.0f},
+                         static_cast<float>(light.right), static_cast<float>(light.up), static_cast<float>(light.toward));
+      }
+      else
+      {
+        draw.FillPlanet(at, item.radiusPixels, material, Color{lit, lit, lit, item.fade < 1.0f ? 0.75f : 1.0f},
+                        static_cast<float>(light.right), static_cast<float>(light.up), static_cast<float>(light.toward));
+      }
     }
     else
     {

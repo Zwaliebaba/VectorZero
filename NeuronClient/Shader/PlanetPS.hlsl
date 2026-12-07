@@ -1,0 +1,141 @@
+// The planets pipeline's pixel shader (D181, ADR-041): a body's surface drawn from noise alone, with no
+// image, as a placeholder until the art pass after G0 (D173). Land, ocean and cloud come from warped
+// fractal noise over the sphere's normal; a palette and a seed per body make each one its own. The
+// day side is lit with a soft terminator, and the rim glows with the body's air. It shares the shapes
+// pipeline's vertex shader and instance record (ShapeVS.hlsl): the quad, the light's parts, and
+//   radius = palette * 4096 + seed, kind 13 with the light in front of the body, 14 behind it.
+
+struct ShapeVertex
+{
+  float4 position : SV_Position;
+  nointerpolation float4 ends : ENDS;
+  nointerpolation float4 parameters : PARAMETERS;
+  nointerpolation float4 color : COLOR;
+};
+
+static const float SEED_SPAN = 4096.0;
+
+float Hash(float3 _point)
+{
+  float3 p = frac(_point * 0.1031);
+  p += dot(p, p.yzx + 33.33);
+  return frac((p.x + p.y) * p.z);
+}
+
+float Noise(float3 _point)
+{
+  const float3 cell = floor(_point);
+  const float3 f = frac(_point);
+  const float3 w = f * f * (3.0 - 2.0 * f);
+  const float a = lerp(Hash(cell), Hash(cell + float3(1.0, 0.0, 0.0)), w.x);
+  const float b = lerp(Hash(cell + float3(0.0, 1.0, 0.0)), Hash(cell + float3(1.0, 1.0, 0.0)), w.x);
+  const float c = lerp(Hash(cell + float3(0.0, 0.0, 1.0)), Hash(cell + float3(1.0, 0.0, 1.0)), w.x);
+  const float d = lerp(Hash(cell + float3(0.0, 1.0, 1.0)), Hash(cell + float3(1.0, 1.0, 1.0)), w.x);
+  return lerp(lerp(a, b, w.y), lerp(c, d, w.y), w.z);
+}
+
+// Five octaves, each half as strong and about twice as fine: 0 to 1, about 0.5 on average.
+float Fractal(float3 _point)
+{
+  float sum = 0.0;
+  float weight = 0.5;
+  float3 p = _point;
+  [unroll] for (int octave = 0; octave < 5; ++octave)
+  {
+    sum += Noise(p) * weight;
+    p = p * 2.03 + float3(1.7, 9.2, 4.1);
+    weight *= 0.5;
+  }
+  return sum / 0.96875;
+}
+
+// The surface under the normal _n, unlit, for a palette and an offset the seed gives.
+float3 Surface(float3 _n, float _palette, float3 _offset, out float _cloud, out float3 _air)
+{
+  const float3 q = _n * 2.1 + _offset;
+  const float3 warp = float3(Fractal(q), Fractal(q + float3(5.2, 1.3, 2.8)), Fractal(q + float3(1.7, 9.2, 3.1)));
+  const float height = Fractal(q + warp * 1.6);
+  const float detail = Noise(_n * 40.0 + _offset);
+  const float3 swirl = _n * 2.6 + warp * 2.2 + _offset * 1.7 + float3(3.3, 0.7, 5.9);
+  _cloud = 0.0;
+  _air = float3(0.30, 0.52, 0.80);
+  float3 surface = float3(0.0, 0.0, 0.0);
+  if (_palette < 0.5)
+  {
+    // Temperate, as Cradle: deep and shallow ocean, sand and dry land, ice at the poles, heavy cloud.
+    const float land = smoothstep(0.50, 0.53, height);
+    const float3 ocean = lerp(float3(0.05, 0.16, 0.30), float3(0.20, 0.42, 0.56), smoothstep(0.32, 0.50, height));
+    const float3 ground = lerp(float3(0.56, 0.52, 0.42), float3(0.74, 0.69, 0.56), smoothstep(0.53, 0.70, height));
+    surface = lerp(ocean, ground * (0.90 + detail * 0.2), land);
+    const float polar = smoothstep(0.70, 0.92, abs(_n.y) + (height - 0.5) * 0.3);
+    surface = lerp(surface, float3(0.86, 0.90, 0.93), polar);
+    _cloud = smoothstep(0.48, 0.72, Fractal(swirl)) * 0.92;
+  }
+  else if (_palette < 1.5)
+  {
+    // Rust, as Veil: dust plains and dark basins, a pale polar cap, thin haze.
+    surface = lerp(float3(0.22, 0.09, 0.05), float3(0.70, 0.40, 0.20), smoothstep(0.30, 0.72, height));
+    surface *= 0.85 + detail * 0.3;
+    surface = lerp(surface, float3(0.80, 0.72, 0.62), smoothstep(0.88, 0.98, abs(_n.y)) * 0.7);
+    _cloud = smoothstep(0.62, 0.80, Fractal(swirl)) * 0.25;
+    _air = float3(0.62, 0.36, 0.20);
+  }
+  else if (_palette < 2.5)
+  {
+    // Ice: blue-white plains crossed by darker cracks.
+    const float crack = 1.0 - smoothstep(0.0, 0.035, abs(Fractal(q * 1.7) - 0.5));
+    surface = lerp(float3(0.62, 0.74, 0.84), float3(0.92, 0.95, 0.98), height);
+    surface = lerp(surface, float3(0.30, 0.44, 0.58), crack * 0.6);
+    _cloud = smoothstep(0.60, 0.80, Fractal(swirl)) * 0.35;
+    _air = float3(0.45, 0.65, 0.85);
+  }
+  else
+  {
+    // Ash: grey rock, darker seas of old lava, no air to speak of.
+    surface = lerp(float3(0.20, 0.20, 0.22), float3(0.58, 0.56, 0.54), smoothstep(0.35, 0.70, height));
+    surface *= 0.85 + detail * 0.3;
+    _air = float3(0.35, 0.38, 0.42);
+  }
+  return surface;
+}
+
+float4 main(ShapeVertex _vertex) : SV_Target
+{
+  const float2 low = min(_vertex.ends.xy, _vertex.ends.zw);
+  const float2 high = max(_vertex.ends.xy, _vertex.ends.zw);
+  const float2 center = (low + high) * 0.5;
+  const float radius = max((high.x - low.x) * 0.5, 1e-3);
+  const float2 offset = (_vertex.position.xy - center) / radius;
+  const float across = dot(offset, offset);
+  const float coverage = saturate(0.5 - (sqrt(across) - 1.0) * radius);
+  if (coverage <= 0.0)
+  {
+    discard;
+  }
+
+  // The light, rebuilt from its right and up parts as the shapes pipeline does (ADR-021).
+  const float kind = floor(_vertex.parameters.z + 0.5);
+  const float right = _vertex.parameters.y;
+  const float up = _vertex.parameters.w;
+  const float toward = sqrt(saturate(1.0 - right * right - up * up)) * (kind < 13.5 ? 1.0 : -1.0);
+  const float3 light = float3(right, up, toward);
+  const float3 normal = float3(offset.x, -offset.y, sqrt(saturate(1.0 - across)));
+
+  const float packed = floor(_vertex.parameters.x + 0.5);
+  const float palette = floor(packed / SEED_SPAN);
+  const float seed = packed - palette * SEED_SPAN;
+  const float3 seedOffset = frac(float3(seed * 0.1731, seed * 0.3713, seed * 0.5119)) * 97.0;
+
+  float cloud;
+  float3 air;
+  const float3 ground = Surface(normal, palette, seedOffset, cloud, air);
+  const float3 surface = lerp(ground, float3(0.93, 0.95, 0.97), cloud);
+
+  // A soft terminator, a little light wrapped round it, and a rim of the air, brighter on the day side.
+  const float facing = dot(normal, light);
+  const float daylight = smoothstep(-0.18, 0.45, facing);
+  const float3 lit = surface * (0.035 + daylight * 1.02);
+  const float rim = pow(saturate(1.0 - normal.z), 2.6) * (0.15 + 0.85 * smoothstep(-0.3, 0.6, facing));
+  const float3 shaded = saturate(lit + air * rim * 0.75);
+  return float4(_vertex.color.rgb * shaded, _vertex.color.a) * coverage;
+}

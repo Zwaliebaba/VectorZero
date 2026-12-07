@@ -19,7 +19,8 @@ enum class RailHeading : std::uint8_t
   News,
   InFlight,
   ComingUp,
-  NextNews
+  NextNews,
+  Hint // D182: a nudge with no clock, in a style of its own and outside the count of decisions
 };
 
 /// One card of the rail, in words, ready to draw. Every time on it is one the rules computed; the

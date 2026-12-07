@@ -56,6 +56,7 @@ private:
   ID3D12Device* m_device = nullptr;
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_shapePipeline;
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_planetPipeline; // the shapes' vertex shader with PlanetPS.hlsl
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_textPipeline;
   Microsoft::WRL::ComPtr<ID3D12Resource> m_atlas;
   Microsoft::WRL::ComPtr<ID3D12DescriptorHeap> m_atlasHeap;

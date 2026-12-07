@@ -6,6 +6,7 @@
 #include "Geometry.h"
 
 #include <cstdint>
+#include <string_view>
 
 namespace GameApp
 {
@@ -33,6 +34,18 @@ void DrawPlus(NeuronClient::DrawList& _draw, NeuronClient::Point _center, float 
 /// The pool's two signs: a box for materials, a drop for propellant.
 void DrawMaterialsSign(NeuronClient::DrawList& _draw, NeuronClient::Point _center, float _sizePixels, NeuronClient::Color _color);
 void DrawPropellantSign(NeuronClient::DrawList& _draw, NeuronClient::Point _center, float _sizePixels, NeuronClient::Color _color);
+
+/// How a body's procedural surface looks (D181): its palette, and the seed that lays out its land.
+struct SurfaceLook
+{
+  NeuronClient::SurfacePalette palette = NeuronClient::SurfacePalette::Ash;
+  std::uint32_t seed = 0;
+};
+
+/// The look of the body named _name: Cradle temperate, Veil rust, Tessaly Reach ice and Marrow ash in
+/// Valen; any other body a palette and a seed from its name, the same every time. A placeholder until
+/// the art pass after G0 (D173).
+[[nodiscard]] SurfaceLook SurfaceFor(std::wstring_view _name) noexcept;
 
 /// A field of faint stars over _area, the same for the same _seed.
 void DrawStarField(NeuronClient::DrawList& _draw, const NeuronClient::Rect& _area, float _densityPerSquarePixel, std::uint32_t _seed);

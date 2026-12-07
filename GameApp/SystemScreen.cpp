@@ -4,6 +4,7 @@
 
 #include "OpportunityRail.h"
 #include "RaidRail.h"
+#include "LightDelay.h"
 #include "SeatText.h"
 #include "Tuning.h"
 #include "MapMarks.h"
@@ -109,10 +110,33 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       place = Widen(system.BodyAt(body).name);
       placeLine += L" · " + Widen(system.GroupAt(system.BodyAt(body).group).name);
     }
-    pane->feed.SetNames({place, placeLine, {}, _startSinceMonday, _feed.system});
+    // The other bodies of its group, nearest first, with the light between: the client's own system,
+    // not a report (D179).
+    std::vector<NearPlace> nearby;
+    if (body.index < system.BodyCount())
+    {
+      const double seconds = _feed.now.InSeconds();
+      const CommonLogic::Vec2 here = system.BodyPositionAt(body, seconds);
+      for (std::size_t other = 0; other < system.BodyCount(); ++other)
+      {
+        const CommonLogic::BodyId there{static_cast<std::uint16_t>(other)};
+        if (there != body && system.BodyAt(there).group == system.BodyAt(body).group)
+        {
+          const double meters = CommonLogic::Distance(here, system.BodyPositionAt(there, seconds));
+          nearby.push_back({Widen(system.BodyAt(there).name), CommonLogic::LightDelay(meters, _feed.delayScaleHundredths), std::nullopt});
+        }
+      }
+      std::ranges::sort(nearby, {}, [](const NearPlace& _place) { return _place.light; });
+    }
+    pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system});
     pane->feed.Read(reading.report, reading.received);
     pane->feed.ReadOrders(_feed.view->Orders());
     pane->snapshot = pane->feed.Snapshot(_feed.now);
+    pane->snapshot.home = index == 0;
+    if (body.index < system.BodyCount())
+    {
+      pane->snapshot.group = Widen(system.GroupAt(system.BodyAt(body).group).name);
+    }
     pane->orders = pane->feed.Orders(_orders, _feed.now);
     AddAnswerOrders(pane->orders, _feed, _orders, _startSinceMonday);
     AddOpportunityOrders(pane->orders, _feed, _orders, _startSinceMonday);
@@ -269,7 +293,7 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
       {
         GlideOut(_frame);
       }
-      m_map.Select(*_jump.body);
+      m_map.Select(_jump.body);
     }
     return;
   }
@@ -409,7 +433,10 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   {
     m_lastOutpost = shown->body;
     const BaseSnapshot rail = RailOver(shown, _feed, start);
-    const BaseScreenResult planet = shown->screen.Show(_ui, content, rail, shown->orders);
+    // The footer along the foot of the outpost too (D179), under its rail.
+    const Rect footer = {content.left, content.bottom - _ui.TargetPixels() * 0.8f, content.right, content.bottom};
+    const BaseScreenResult planet = shown->screen.Show(_ui, {content.left, content.top, content.right, footer.top}, rail, shown->orders);
+    m_footerTab = ShowFooter(_ui, footer, true);
     result.queued = planet.queued;
     if (planet.jump.has_value())
     {
@@ -443,7 +470,11 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   facts.now = _feed.now;
   facts.startSinceMonday = start;
   facts.offersBriefing = m_offersBriefing;
-  const TopBarResult chosen = m_bar.Show(_ui, bar, facts);
+  TopBarResult chosen = m_bar.Show(_ui, bar, facts);
+  if (const std::optional<SystemTab> footer = std::exchange(m_footerTab, std::nullopt); footer.has_value() && *footer != facts.tab)
+  {
+    chosen.chosen = footer;
+  }
   result.briefing = result.briefing || chosen.briefing;
   if (chosen.chosen == SystemTab::SystemMap)
   {
@@ -524,7 +555,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     if (selected.has_value() && selected->index < _frame.system.BodyCount() && m_homeGroup.has_value() && !m_zoom.Gliding())
     {
       m_card = ReadBodyCard(_frame.system, *selected, *_frame.feed.view, *_frame.feed.brief, _frame.feed.location, _frame.feed.now,
-                            _frame.feed.delayScaleHundredths, *m_homeGroup, Outposts());
+                            _frame.feed.delayScaleHundredths, *m_homeGroup, Outposts(), _startSinceMonday);
     }
   };
   readCard();
@@ -698,7 +729,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       m_railOpen = !m_railOpen;
     }
   }
-  ShowFooter(_ui, footer);
+  m_footerTab = ShowFooter(_ui, footer, false);
 }
 
 void SystemScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const Frame& _frame)
@@ -839,10 +870,15 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
   {
     // Portrait: the name and the age on one row, what it is, and the distance and light on one line.
     const bool actions = _card.hasBase || (_card.canSend && !m_panes.empty());
-    return padding * 2.0f + line * 1.4f + line * 2.0f + (actions ? padding * 0.5f + _ui.TargetPixels() : 0.0f);
+    return padding * 2.0f + line * 1.4f + line * 2.0f + (_card.sitesLine.empty() ? 0.0f : line) +
+           (actions ? padding * 0.5f + _ui.TargetPixels() : 0.0f);
   }
   float height = padding * 2.0f + line * 0.9f /* LAST REPORT */ + line * 1.9f /* the name */ + line /* the kind */ + padding + line * 0.9f +
                  line /* distance and light */;
+  if (!_card.sitesLine.empty())
+  {
+    height += padding * 0.5f + line * 1.6f; // what the survey found, two small lines
+  }
   const bool actions = _card.hasBase || (_card.canSend && !m_panes.empty());
   if (actions)
   {
@@ -901,7 +937,13 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
                   theme.mutedText);
     y += line;
     _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.distance + L" · " + _card.light + L" light", regular, theme.text);
-    y += line + padding * 0.5f;
+    y += line;
+    if (!_card.sitesLine.empty())
+    {
+      _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.sitesLine, regular, theme.mutedText);
+      y += line;
+    }
+    y += padding * 0.5f;
     const float gap = padding * 0.5f;
     const float split = _card.hasBase && send ? inner.left + inner.Width() * 0.45f : inner.right;
     if (_card.hasBase && _ui.Button(NeuronClient::MakeId("card-view-base"), {inner.left, y, split - (send ? gap * 0.5f : 0.0f), y + target},
@@ -932,7 +974,19 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   y += line * 0.9f;
   _ui.LabelLine({inner.left, y, inner.left + column, y + line}, _card.distance, regular, theme.text);
   _ui.LabelLine({inner.left + column, y, inner.right, y + line}, _card.light, regular, theme.text);
-  y += line + padding;
+  y += line;
+  if (!_card.sitesLine.empty())
+  {
+    // What the survey found, as a compact block under the distance (ADR-040).
+    TextStyle note = regular;
+    note.emPixels *= 0.8f;
+    y += padding * 0.5f;
+    _ui.LabelLine({inner.left, y, inner.right, y + line * 0.8f}, _card.sitesLine, note, theme.text);
+    y += line * 0.8f;
+    _ui.LabelLine({inner.left, y, inner.right, y + line * 0.8f}, _card.surveyLine, note, theme.mutedText);
+    y += line * 0.8f;
+  }
+  y += padding;
 
   if (_card.hasBase || send)
   {
@@ -1001,7 +1055,7 @@ void SystemScreen::ShowSend(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   }
 }
 
-void SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const Rect& _area)
+std::optional<SystemTab> SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const Rect& _area, bool _outpost)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
@@ -1019,7 +1073,8 @@ void SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const Rect& _area)
   draw.StrokeCircle(at, icon * 0.45f, 1.2f, theme.mutedText);
   draw.FillCircle(at, icon * 0.15f, theme.mutedText);
   const bool phone = _ui.Class() == NeuronClient::SizeClass::OneColumn;
-  const std::wstring hint = phone                ? L"Tap a body · drag to pan"
+  const std::wstring hint = _outpost             ? (phone ? L"Tap a site to build" : L"Select a site to manage construction")
+                            : phone              ? L"Tap a body · drag to pan"
                             : m_card.has_value() ? L"Tap the map to put the card away · Drag to pan"
                                                  : L"Select a body to inspect · Drag to pan";
   _ui.LabelLine({_area.left + spacing * 1.5f + icon, middle - height * 0.5f, phone ? _area.right - spacing : _area.Center().x - spacing,
@@ -1027,8 +1082,9 @@ void SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const Rect& _area)
                 hint, small, theme.mutedText);
   if (phone)
   {
-    return;
+    return std::nullopt;
   }
+  std::optional<SystemTab> chosen;
   float x = _area.Center().x;
   for (const auto& [key, word] : std::array{std::pair{L"1", L"Outpost"}, std::pair{L"2", L"System map"}})
   {
@@ -1041,8 +1097,15 @@ void SystemScreen::ShowFooter(NeuronClient::Ui& _ui, const Rect& _area)
     x = box.right + spacing * 0.5f;
     const float wordWidth = _ui.Measure(word, small, _area.Width()).width + 2.0f;
     _ui.LabelLine({x, middle - height * 0.5f, x + wordWidth, middle + height * 0.5f}, word, small, theme.mutedText);
+    const SystemTab tab = key[0] == L'1' ? SystemTab::Outpost : SystemTab::SystemMap;
+    if (_ui.Area(NeuronClient::MakeId("system-footer-tab", static_cast<std::size_t>(tab)),
+                 {box.left, _area.top, x + wordWidth, _area.bottom}))
+    {
+      chosen = tab;
+    }
     x += wordWidth + spacing * 1.5f;
   }
+  return chosen;
 }
 
 } // namespace GameApp

@@ -36,9 +36,11 @@ struct BaseLayout
   std::vector<NeuronClient::Rect> shipRows; // by ship, those the strip has room for
   NeuronClient::Rect rail;
   std::optional<NeuronClient::Rect> sheet;
-  std::vector<NeuronClient::Rect> siteMarks;  // by site
-  std::vector<NeuronClient::Rect> siteLabels; // by site
-  NeuronClient::Rect walls;                   // the walls' badge on the rim (D131)
+  std::vector<NeuronClient::Rect> siteMarks;           // by site
+  std::vector<NeuronClient::Rect> siteLabels;          // by site
+  NeuronClient::Rect walls;                            // the walls' badge on the rim (D131)
+  std::optional<NeuronClient::Rect> title;             // inside the system screen: the name and its stats (D179)
+  std::optional<NeuronClient::Rect> queueConstruction; // inside the system screen: "+ Queue construction" (D180)
 };
 
 /// How far the fingers of one pinch must close, as a share of how far apart they started, before the
@@ -112,6 +114,17 @@ public:
 
 private:
   void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result);
+  // Inside the system screen (D179, D180): the large name and its stats, and the queue and the ships
+  // as panels of the mockup's style.
+  [[nodiscard]] float TitleHeight(const NeuronClient::Ui& _ui) const;
+  void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+  [[nodiscard]] float QueuePanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const;
+  void ShowQueuePanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+  [[nodiscard]] float ShipsPanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const;
+  void ShowShipsPanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+  /// "+ Queue construction" (D180): the site sheet on the first free site, or, with none free, a
+  /// picker of the upgrades the built sites offer.
+  void QueueConstruction(NeuronClient::Ui& _ui, const BaseSnapshot& _base);
   void ShowPool(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowSummary(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, bool _oneLine);
   void ShowBody(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);

@@ -80,6 +80,8 @@ SHOTS = {
   # places faded (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
   # the trader's ship (D140), over a real HostedRun of the first week.
   'd-system-outpost': ('system-run', 'desktop', []),
+  'd-system-building': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'advance:3']),
+  'p-system-building': ('system-run', 'phone', ['tap:Queue construction', 'tap:Add to build queue', 'advance:3']),
   't-system-outpost': ('system-run', 'tablet', []),
   'p-system-outpost': ('system-run', 'phone', []),
   'd-system-map': ('system-run', 'desktop', ['tap:System map', 'wait:500']),

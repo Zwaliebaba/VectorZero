@@ -13,6 +13,35 @@
 namespace GameApp
 {
 
+SurfaceLook SurfaceFor(std::wstring_view _name) noexcept
+{
+  // FNV-1a over the name: a seed that is the same on every machine and every run.
+  std::uint32_t hash = 2'166'136'261u;
+  for (const wchar_t character : _name)
+  {
+    hash = (hash ^ static_cast<std::uint32_t>(character)) * 16'777'619u;
+  }
+  using NeuronClient::SurfacePalette;
+  SurfaceLook look{static_cast<SurfacePalette>(hash % 4u), hash % NeuronClient::SURFACE_SEED_SPAN};
+  if (_name == L"Cradle")
+  {
+    look.palette = SurfacePalette::Temperate;
+  }
+  else if (_name == L"Veil")
+  {
+    look.palette = SurfacePalette::Rust;
+  }
+  else if (_name == L"Tessaly Reach")
+  {
+    look.palette = SurfacePalette::Ice;
+  }
+  else if (_name == L"Marrow")
+  {
+    look.palette = SurfacePalette::Ash;
+  }
+  return look;
+}
+
 namespace
 {
 

@@ -8,6 +8,7 @@
 #include "Framing.h"
 #include "Input.h"
 #include "MapMarks.h"
+#include "Module.h"
 #include "Message.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
@@ -27,6 +28,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -344,7 +346,7 @@ public:
         Assert::IsTrue(bench.Shows(L"MARROW"), L"A far place is on the map, faded, as last reported");
         Assert::IsTrue(bench.Shows(L"No report yet"));
       }
-      Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?") || bench.Shows(L"EVENTS · 1 DECISION   ▴"),
+      Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?") || bench.ShowsStarting(L"EVENTS · "),
                      L"The rail stays on the map: a column, or a sheet in portrait");
     }
   }
@@ -575,6 +577,13 @@ public:
     const GameApp::BodyCard surveyed = Card(bench, bench.veil);
     Assert::AreEqual(std::wstring(L"Hollin's group · surveyed"), surveyed.kind);
     Assert::AreEqual(std::wstring(L"2 h old"), surveyed.report);
+    // What the survey found is on the card, as D164's sheet had it (ADR-040).
+    Assert::AreEqual(std::format(L"{} build sites, all free · Command up to {}",
+                                 CommonLogic::CommandSites(1) - CommonLogic::SMALL_BODY_FEWER_SITES,
+                                 CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL),
+                     surveyed.sitesLine);
+    Assert::IsTrue(surveyed.surveyLine.starts_with(L"Surveyed ") && surveyed.surveyLine.ends_with(L" · unclaimed"));
+    Assert::IsTrue(unsurveyed.sitesLine.empty() && unsurveyed.surveyLine.empty(), L"An unsurveyed card stays as it was");
   }
 
   TEST_METHOD(AFarPlaceIsInspectedNotActedOn)
@@ -590,6 +599,7 @@ public:
 
     bench.Hear(CommonLogic::SurveyReport{bench.marrow, bench.now - SimDuration::Hours(9), std::nullopt}, bench.now - SimDuration::Hours(8));
     Assert::AreEqual(std::wstring(L"9 h old"), Card(bench, bench.marrow).mapLine);
+    Assert::IsTrue(Card(bench, bench.marrow).sitesLine.empty(), L"A far card stays as it was, surveyed or not");
   }
 
   TEST_METHOD(DistancesReadInAstronomicalUnitsOrKilometres)
@@ -606,7 +616,62 @@ private:
     const GameApp::SeatFeed feed = _bench.Feed();
     const std::vector<BodyId> outposts = {_bench.cradle};
     return GameApp::ReadBodyCard(_bench.valen, _body, _bench.view, _bench.brief, feed.location, feed.now, feed.delayScaleHundredths,
-                                 _bench.valen.BodyAt(_bench.cradle).group, outposts);
+                                 _bench.valen.BodyAt(_bench.cradle).group, outposts,
+                                 SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR));
+  }
+};
+
+// The outpost's look (D179 to D182, ADR-041): its name and stats, its sites, the queue and the ships.
+TEST_CLASS(OutpostLookTests)
+{
+public:
+  TEST_METHOD(TheOutpostHasItsNameItsStatsAndItsSites)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"HOLLIN / HOME GROUP"));
+    Assert::IsTrue(bench.Shows(L"CRADLE"));
+    Assert::IsTrue(bench.Shows(L"Home outpost"));
+    Assert::IsTrue(bench.Shows(L"LIVE"), L"The seat is at Cradle, so its pool is live");
+    Assert::IsTrue(bench.Shows(L"Command level") && bench.Shows(L"Build sites") && bench.Shows(L"Staff assigned"));
+    Assert::IsTrue(bench.Shows(L"Light to Veil"), L"The nearest other place of the group, from the client's system");
+    Assert::IsTrue(bench.Shows(L"Command  LV 1"));
+    Assert::IsTrue(bench.Shows(L"Build site 04"));
+    Assert::IsTrue(bench.Shows(L"Select a site to manage construction"));
+    const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+    Assert::IsTrue(home != nullptr && home->Layout().title.has_value());
+  }
+
+  TEST_METHOD(QueueConstructionOpensTheFirstFreeSite)
+  {
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(bench.Shows(L"BUILD QUEUE") && bench.Shows(L"0 / 2 SLOTS"));
+      static_cast<void>(bench.Tap(L"Queue construction"));
+      const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+      Assert::IsTrue(home != nullptr && home->SheetSite() == 3u, L"Sites 0 to 2 are built; 3 is the first free");
+    }
+  }
+
+  TEST_METHOD(TheShipsPanelIsACountWithNoShips)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"SHIPS") && bench.Shows(L"NONE"));
+    const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+    Assert::IsTrue(home != nullptr && home->Layout().ships.has_value() && home->Layout().shipRows.empty());
+  }
+
+  TEST_METHOD(TheFreeSitesAreAHintNotADecision)
+  {
+    // D182: a nudge with no clock is drawn as a hint and kept out of the count of decisions.
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"HINT"));
+    Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?"));
+    Assert::IsTrue(bench.Shows(L"0 DECISIONS"));
   }
 };
 

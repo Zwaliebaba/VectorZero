@@ -38,6 +38,32 @@ public:
     Assert::IsTrue(batches[2].kind == BatchKind::Shapes && batches[2].first == 2 && batches[2].count == 1);
   }
 
+  TEST_METHOD(ASurfaceIsABatchOfItsOwnForThePlanetsPipeline)
+  {
+    // D181, ADR-041: a procedural surface is a shape instance in a batch the planets pipeline draws,
+    // with its palette and seed packed in the radius and the light's side in its kind.
+    NeuronClient::DrawList draw;
+    const Color white = {1, 1, 1, 1};
+    draw.FillCircle({5, 5}, 3, white);
+    draw.FillSurface({50, 50}, 40, NeuronClient::SurfacePalette::Rust, 4097u, white, -0.5f, 0.4f, 0.7f);
+    draw.FillSurface({150, 50}, 40, NeuronClient::SurfacePalette::Ice, 12u, white, 0.0f, 0.0f, -1.0f);
+    draw.FillCircle({5, 5}, 3, white);
+
+    const std::vector<NeuronClient::Batch>& batches = draw.Batches();
+    Assert::AreEqual(std::size_t{3}, batches.size());
+    Assert::IsTrue(batches[0].kind == BatchKind::Shapes && batches[0].count == 1);
+    Assert::IsTrue(batches[1].kind == BatchKind::Surfaces && batches[1].first == 1 && batches[1].count == 2);
+    Assert::IsTrue(batches[2].kind == BatchKind::Shapes && batches[2].first == 3);
+    const NeuronClient::ShapeInstance& rust = draw.Shapes()[1];
+    Assert::IsTrue(rust.kind == NeuronClient::ShapeKind::SurfaceFront);
+    Assert::AreEqual(static_cast<float>(1u * NeuronClient::SURFACE_SEED_SPAN + 1u), rust.radius, L"The seed wraps at the span");
+    Assert::IsTrue(draw.Shapes()[2].kind == NeuronClient::ShapeKind::SurfaceBehind);
+
+    NeuronClient::DrawList copy;
+    copy.Append(draw);
+    Assert::IsTrue(copy.Batches().size() == 3 && copy.Batches()[1].kind == BatchKind::Surfaces);
+  }
+
   TEST_METHOD(ColorsArePremultipliedAndInvisibleThingsAreDropped)
   {
     NeuronClient::DrawList draw;

@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D178); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D182); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1123,6 +1123,10 @@ In the order the decisions depend on each other.
 | D176 | 2026-12-07 | In A the map shows the inner system: Valen and the home group live, the far places faded and labelled with distance, light delay and the last report's age, inspected but not acted on; Tessaly a pointer at the edge. Brings B's faded far places forward. See `Overhaul.md` 2.15. |
 | D177 | 2026-12-07 | Tapping any body selects it and shows its card: name, kind, report age, distance, light delay, and "View base" and "Send a ship here"; the zoom is on "View", not on the tap. Amends D100 and replaces D164's body sheet. See `Overhaul.md` 2.15. |
 | D178 | 2026-12-07 | The system map's chrome is the owner's mockup's: the shared top bar, the map's controls, title, labels and footer, and the rail's cards with their kind labels. See `Overhaul.md` 2.15. |
+| D179 | 2026-12-07 | The outpost screen's frame is the owner's mockup's: the shared top bar, the breadcrumb, the large name with "Home outpost" and LIVE, a stats column (Command, sites, staff, light to the nearest place), the planet large with diamond sites labelled by name and level, the rail on the right, and "Select a site to manage construction". See `Overhaul.md` 2.15. |
+| D180 | 2026-12-07 | The build queue is a panel at the lower left: slots, each build's icon, name, level, state, countdown and progress, and "+ Queue construction" to the first free site or a picker of upgrades; a Ships panel stacked with it, collapsed to a count with no ships, whose ships open the send sheet (D166). See `Overhaul.md` 2.15. |
+| D181 | 2026-12-07 | The planet is drawn procedurally by a pixel shader, with land, ocean and cloud from noise, terminator and rim light, and a palette and seed per body; no image assets; a placeholder until D173's art pass. See `Overhaul.md` 2.15. |
+| D182 | 2026-12-07 | A nudge with no clock, such as "Choose your next module", is a hint, not a decision: a style of its own on the rail, and not counted with the decisions. Its content comes with SA.7; the free-sites nudge of D106 moves into it. See `Overhaul.md` 2.15. |
 
 ## 13. Glossary
 

@@ -69,6 +69,7 @@ constexpr double BODY_LARGEST_RADIUS_MILLIMETERS = 85.0; // on a large desktop t
 constexpr float LIGHT_RIGHT = -0.55f;
 constexpr float LIGHT_UP = 0.45f;
 constexpr float LIGHT_TOWARD = 0.70f;
+constexpr NeuronClient::WidgetId UPGRADE_PICKER = NeuronClient::MakeId("base-upgrade-picker");
 
 [[nodiscard]] Point SiteCenter(std::size_t _site, Point _center, float _radius) noexcept
 {
@@ -285,12 +286,58 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     bodyArea.top = summaryArea.bottom;
   }
 
-  ShowBody(_ui, bodyArea, _base);
-  ShowSummary(_ui, summaryArea, _base, !landscape);
-  ShowQueue(_ui, queueArea, _base);
-  if (shipsArea.has_value())
+  // Inside the system screen, the owner's frame (D179, D180): the name and its stats at the upper
+  // left, the queue and the ships as panels at the lower left, and the body between them and the rail.
+  // In portrait the stats are the one line under the bar, and the panels a band above the rail.
+  if (m_offersSystem)
   {
-    ShowShips(_ui, *shipsArea, _base);
+    const float queuePanel = QueuePanelHeight(_ui, _base, landscape);
+    const float shipsPanel = ShipsPanelHeight(_ui, _base, landscape);
+    if (landscape)
+    {
+      const float width = std::min(_ui.Pixels(QUEUE_WIDTH_MILLIMETERS), main.Width() * 0.3f);
+      summaryArea = {main.left + spacing * 1.5f, main.top + spacing, main.left + spacing * 1.5f + width,
+                     main.top + spacing + TitleHeight(_ui)};
+      queueArea = {main.left + spacing, main.bottom - spacing - queuePanel, main.left + spacing + width, main.bottom - spacing};
+      shipsArea = Rect{queueArea.left, queueArea.top - spacing * 0.5f - shipsPanel, queueArea.right, queueArea.top - spacing * 0.5f};
+      bodyArea.left = std::min(main.left + width * 0.6f, bodyArea.right - 1.0f);
+    }
+    else
+    {
+      // One strip: the queue, and the ships beside it.
+      const float strip = std::max(queuePanel, shipsPanel);
+      const float split = main.left + (main.Width() - spacing) * 0.62f;
+      queueArea = {main.left + spacing * 0.5f, main.bottom - spacing * 0.5f - strip, split, main.bottom - spacing * 0.5f};
+      shipsArea = Rect{split + spacing * 0.5f, queueArea.top, main.right - spacing * 0.5f, queueArea.bottom};
+      bodyArea.bottom = std::max(bodyArea.top + 1.0f, queueArea.top - spacing * 0.5f);
+    }
+    m_layout.queue = queueArea;
+    m_layout.ships = shipsArea;
+    m_layout.title = landscape ? std::optional<Rect>{summaryArea} : std::nullopt;
+  }
+
+  ShowBody(_ui, bodyArea, _base);
+  if (m_offersSystem)
+  {
+    if (landscape)
+    {
+      ShowTitle(_ui, summaryArea, _base);
+    }
+    else
+    {
+      ShowSummary(_ui, summaryArea, _base, true);
+    }
+    ShowShipsPanel(_ui, *shipsArea, _base);
+    ShowQueuePanel(_ui, queueArea, _base);
+  }
+  else
+  {
+    ShowSummary(_ui, summaryArea, _base, !landscape);
+    ShowQueue(_ui, queueArea, _base);
+    if (shipsArea.has_value())
+    {
+      ShowShips(_ui, *shipsArea, _base);
+    }
   }
   if (const std::optional<RailJump> jump = m_rail.Show(_ui, railArea, _base, landscape ? RailForm::Column : RailForm::Strip);
       jump.has_value())
@@ -697,12 +744,18 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
 
   // Hollin, the gas giant the moon goes round, large and dim behind it to the upper right; then the
   // moon itself, lit, with a faint halo of the light it scatters.
-  const float giant = radius * 1.6f;
-  const Point giantCenter = {center.x + radius * 1.45f, center.y - radius * 1.25f};
-  _ui.Draw().FillSphere(giantCenter, giant, Color{0.42f, 0.34f, 0.25f, 0.55f}, LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD);
+  // Inside the system screen the body stands alone against the stars, as the owner's mockup has it
+  // (D179); the giant is the map's to show.
+  if (!m_offersSystem)
+  {
+    const float giant = radius * 1.6f;
+    const Point giantCenter = {center.x + radius * 1.45f, center.y - radius * 1.25f};
+    _ui.Draw().FillSphere(giantCenter, giant, Color{0.42f, 0.34f, 0.25f, 0.55f}, LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD);
+  }
   _ui.Draw().FillGlow(center, radius * 1.12f, theme.accent.WithAlpha(0.12f));
-  _ui.Draw().FillPlanet(center, radius, NeuronClient::PlanetMaterial::Ice, Color{0.86f, 0.86f, 0.88f, 1.0f}, LIGHT_RIGHT, LIGHT_UP,
-                        LIGHT_TOWARD);
+  // The body's procedural surface (D181), with its own palette and seed.
+  const SurfaceLook look = SurfaceFor(_base.place);
+  _ui.Draw().FillSurface(center, radius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD);
 
   // The walls round the base (D131): dashed until Defences stand, then a solid ring, heavier with
   // each level. They take no site.
@@ -726,8 +779,8 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   const float lineHeight = _ui.Measure(L"0", bold, _area.Width()).height;
   const float labelPad = _ui.Pixels(1.0);
 
-  // The links from Command to each site, faint, under everything else.
-  for (std::size_t site = 1; site < _base.sites.size(); ++site)
+  // The links from Command to each site, faint, under everything else; not in the owner's frame.
+  for (std::size_t site = 1; site < _base.sites.size() && !m_offersSystem; ++site)
   {
     _ui.Draw().Line(center, SiteCenter(site, center, radius), 1.5f, theme.accent.WithAlpha(0.25f));
   }
@@ -766,7 +819,51 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     std::wstring name;
     std::wstring status;
     Color statusColor = theme.mutedText;
-    if (held.kind.has_value())
+    if (m_offersSystem)
+    {
+      // The owner's mockup (D179): a diamond on the surface, a module's sign in it, its name and level
+      // beside it; a free site a dashed diamond with a "+", "Build site 04".
+      const float half = mark * 1.05f;
+      const std::array<Point, 4> corners = {Point{at.x, at.y - half}, Point{at.x + half, at.y}, Point{at.x, at.y + half},
+                                            Point{at.x - half, at.y}};
+      _ui.Draw().FillCircle(at, half * 0.72f, theme.background.WithAlpha(held.kind.has_value() ? 0.92f : 0.6f));
+      const Color edge = held.kind.has_value() ? theme.accent : theme.accent.WithAlpha(0.85f);
+      for (std::size_t corner = 0; corner < corners.size(); ++corner)
+      {
+        const Point from = corners[corner];
+        const Point to = corners[(corner + 1) % corners.size()];
+        if (held.kind.has_value())
+        {
+          _ui.Draw().Line(from, to, 2.0f, edge);
+        }
+        else
+        {
+          for (int dash = 0; dash < 4; ++dash)
+          {
+            const float a = static_cast<float>(dash) / 4.0f;
+            const float b = a + 0.14f;
+            _ui.Draw().Line({from.x + (to.x - from.x) * a, from.y + (to.y - from.y) * a},
+                            {from.x + (to.x - from.x) * b, from.y + (to.y - from.y) * b}, 2.0f, edge);
+          }
+        }
+      }
+      if (held.kind.has_value())
+      {
+        DrawModuleSign(_ui.Draw(), *held.kind, at, mark * 0.8f, theme.text);
+        name = std::format(L"{}  LV {}", ModuleLabel(*held.kind), held.level);
+      }
+      else if (queued != nullptr)
+      {
+        DrawModuleSign(_ui.Draw(), queued->kind, at, mark * 0.8f, theme.mutedText);
+        name = std::format(L"{}  LV {}", ModuleLabel(queued->kind), queued->level);
+      }
+      else
+      {
+        DrawPlus(_ui.Draw(), at, mark * 0.6f, 2.0f, theme.text);
+        name = std::format(L"Build site {:02}", site + 1);
+      }
+    }
+    else if (held.kind.has_value())
     {
       _ui.Draw().FillCircle({at.x, at.y + mark * 0.18f}, mark * 1.05f, Color{0.0f, 0.0f, 0.0f, 0.35f});
       _ui.Draw().FillCircle(at, mark, theme.background);
@@ -836,13 +933,15 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     const float height = (status.empty() ? 1.0f : 2.0f) * lineHeight + labelPad;
     const float gap = _ui.Pixels(0.8);
     const float outward = at.x >= center.x ? 1.0f : -1.0f;
-    const std::array<Rect, 4> tries = {
-      Rect{at.x - width * 0.5f, at.y + mark + gap, at.x + width * 0.5f, at.y + mark + gap + height},
-      Rect{at.x - width * 0.5f, at.y - mark - gap - height, at.x + width * 0.5f, at.y - mark - gap},
-      outward > 0.0f ? Rect{at.x + mark + gap, at.y - height * 0.5f, at.x + mark + gap + width, at.y + height * 0.5f}
-                     : Rect{at.x - mark - gap - width, at.y - height * 0.5f, at.x - mark - gap, at.y + height * 0.5f},
-      outward > 0.0f ? Rect{at.x - mark - gap - width, at.y - height * 0.5f, at.x - mark - gap, at.y + height * 0.5f}
-                     : Rect{at.x + mark + gap, at.y - height * 0.5f, at.x + mark + gap + width, at.y + height * 0.5f}};
+    const Rect below = {at.x - width * 0.5f, at.y + mark + gap, at.x + width * 0.5f, at.y + mark + gap + height};
+    const Rect above = {at.x - width * 0.5f, at.y - mark - gap - height, at.x + width * 0.5f, at.y - mark - gap};
+    const Rect outside = outward > 0.0f ? Rect{at.x + mark + gap, at.y - height * 0.5f, at.x + mark + gap + width, at.y + height * 0.5f}
+                                        : Rect{at.x - mark - gap - width, at.y - height * 0.5f, at.x - mark - gap, at.y + height * 0.5f};
+    const Rect inside = outward > 0.0f ? Rect{at.x - mark - gap - width, at.y - height * 0.5f, at.x - mark - gap, at.y + height * 0.5f}
+                                       : Rect{at.x + mark + gap, at.y - height * 0.5f, at.x + mark + gap + width, at.y + height * 0.5f};
+    // In the owner's frame a label stands beside its diamond (D179); otherwise under its disc.
+    const std::array<Rect, 4> tries =
+      m_offersSystem ? std::array<Rect, 4>{outside, inside, below, above} : std::array<Rect, 4>{below, above, outside, inside};
     // The first place clear of everything; failing that, the one that covers least. Each is first
     // moved inside the view, so that it is judged where it would be drawn.
     Rect label = tries[0];
@@ -875,7 +974,7 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f), _ui.Pixels(0.8));
     _ui.Draw().StrokeRect(label, theme.mutedText.WithAlpha(selected ? 0.0f : 0.3f), 1.0f, _ui.Pixels(0.8));
     _ui.LabelLine({label.left, label.top + labelPad * 0.5f, label.right, label.top + labelPad * 0.5f + lineHeight}, name, boldCenter,
-                  name == L"+ Build" ? theme.accent : theme.text);
+                  name == L"+ Build" || name.starts_with(L"Build site") ? theme.accent : theme.text);
     if (!status.empty())
     {
       _ui.LabelLine({label.left, label.top + labelPad * 0.5f + lineHeight, label.right, label.bottom}, status, regularCenter, statusColor);
@@ -1072,6 +1171,277 @@ void BaseScreen::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
       OpenSend({ship.ship, std::nullopt});
     }
     y += rowHeight;
+  }
+}
+
+float BaseScreen::TitleHeight(const NeuronClient::Ui& _ui) const
+{
+  const float line = _ui.Measure(L"0", _ui.Body(), 1000.0f).height;
+  // The breadcrumb, the name, what it is, a rule, and four stats.
+  return line * 0.9f + line * 3.2f + line * 1.6f + line * 0.6f + line * 4.4f;
+}
+
+void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float spacing = _ui.SpacingPixels();
+  const float line = _ui.Measure(L"0", _ui.Body(), _area.Width()).height;
+  TextStyle small = OneLine(_ui);
+  small.emPixels *= 0.72f;
+  small.weight = NeuronClient::FontWeight::Bold;
+  TextStyle big = BoldBody(_ui);
+  big.emPixels *= 3.8f;
+  TextStyle regular = OneLine(_ui);
+  TextStyle right = regular;
+  right.align = NeuronClient::TextAlign::Trailing;
+  const auto upper = [](std::wstring _text)
+  {
+    std::ranges::transform(_text, _text.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
+    return _text;
+  };
+
+  // Where it is: its group, and that it is the home group.
+  float y = _area.top;
+  const float bar = line * 0.8f;
+  _ui.Draw().FillRect({_area.left, y + line * 0.38f, _area.left + bar, y + line * 0.5f}, theme.needs);
+  const std::wstring crumb =
+    upper(_base.group.empty() ? std::wstring(L"Outpost") : _base.group + (_base.home ? L" / Home group" : L" / Outpost"));
+  _ui.LabelLine({_area.left + bar + spacing * 0.5f, y, _area.right, y + line * 0.9f}, crumb, small, theme.mutedText);
+  y += line * 0.9f;
+  const float nameHeight = _ui.Measure(L"0", big, _area.Width()).height;
+  _ui.LabelLine({_area.left, y, _area.right, y + nameHeight}, upper(_base.place), big, theme.text);
+  y += std::max(nameHeight, line * 3.2f);
+
+  // What it is, and LIVE while the seat is there: its pool is as it stands, not a report (D81).
+  const std::wstring kind = _base.home ? L"Home outpost" : L"Outpost";
+  const float kindWidth = _ui.Measure(kind, regular, _area.Width()).width + 2.0f;
+  _ui.LabelLine({_area.left, y, _area.left + kindWidth, y + line * 1.6f}, kind, regular, theme.text);
+  if (!_base.pool.reportedAt.has_value())
+  {
+    const float width = _ui.Measure(L"LIVE", small, _area.Width()).width + spacing * 2.2f;
+    const Rect badge = {_area.left + kindWidth + spacing, y + line * 0.25f, _area.left + kindWidth + spacing + width, y + line * 1.35f};
+    _ui.Draw().FillRect(badge, theme.accent.WithAlpha(0.12f));
+    _ui.Draw().StrokeRect(badge, theme.accent.WithAlpha(0.7f), 1.0f);
+    _ui.Draw().FillCircle({badge.left + spacing * 0.6f, badge.Center().y}, spacing * 0.22f, theme.accent);
+    _ui.LabelLine({badge.left + spacing * 1.1f, badge.top, badge.right, badge.bottom}, L"LIVE", small, theme.accent);
+  }
+  y += line * 1.6f;
+  _ui.Draw().FillRect({_area.left, y + line * 0.2f, _area.right, y + line * 0.2f + 1.0f}, theme.mutedText.WithAlpha(0.3f));
+  y += line * 0.6f;
+
+  // The stats (D179): Command, the sites, the staff, and the light to the nearest place of the group.
+  const auto row = [&](std::wstring_view _label, const std::wstring& _value)
+  {
+    _ui.LabelLine({_area.left, y, _area.right, y + line * 1.1f}, _label, regular, theme.mutedText);
+    _ui.LabelLine({_area.left, y, _area.right, y + line * 1.1f}, _value, right, theme.text);
+    y += line * 1.1f;
+  };
+  row(L"Command level", std::to_wstring(_base.commandLevel));
+  row(L"Build sites", std::format(L"{} / {}", _base.SitesUsed(), _base.sites.size()));
+  row(L"Staff assigned", std::format(L"{} / {}", _base.staffNeeded, _base.staffHoused));
+  if (!_base.nearPlaces.empty())
+  {
+    row(L"Light to " + _base.nearPlaces.front().name, DurationText(_base.nearPlaces.front().light));
+  }
+}
+
+float BaseScreen::QueuePanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const
+{
+  const float padding = _ui.Pixels(PANEL_PADDING_MILLIMETERS) * (_landscape ? 1.0f : 0.5f);
+  const float line = _ui.Measure(L"0", _ui.Body(), 1000.0f).height;
+  const float target = _ui.TargetPixels();
+  const std::size_t rows = std::min<std::size_t>(_base.queue.size(), _landscape ? 3 : 1);
+  return padding * 2.0f + line * (_landscape ? 1.8f : 1.3f) + static_cast<float>(rows) * (target * 1.25f + padding * 0.5f) + target +
+         padding * 0.5f;
+}
+
+void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const bool compact = !m_layout.landscape;
+  const float padding = _ui.Pixels(PANEL_PADDING_MILLIMETERS) * (compact ? 0.5f : 1.0f);
+  const float spacing = _ui.SpacingPixels();
+  const float target = _ui.TargetPixels();
+  NeuronClient::DrawList& draw = _ui.Draw();
+  draw.FillRect(_area, theme.panel.WithAlpha(0.9f));
+  draw.StrokeRect(_area, m_markQueue ? theme.accent : theme.mutedText.WithAlpha(0.3f), m_markQueue ? 2.0f : 1.0f);
+  const Rect inner = _area.Inflated(-padding);
+  const float line = _ui.Measure(L"0", _ui.Body(), inner.Width()).height;
+  TextStyle title = BoldBody(_ui);
+  title.emPixels *= compact ? 0.9f : 1.2f;
+  TextStyle small = OneLine(_ui);
+  small.emPixels *= 0.8f;
+  TextStyle smallRight = small;
+  smallRight.align = NeuronClient::TextAlign::Trailing;
+  const TextStyle bold = BoldBody(_ui);
+  TextStyle boldRight = bold;
+  boldRight.align = NeuronClient::TextAlign::Trailing;
+
+  // The heading: the queue, and its slots used of all it has.
+  float y = inner.top;
+  const float heading = line * (compact ? 1.3f : 1.6f);
+  _ui.LabelLine({inner.left, y, inner.right, y + heading}, L"BUILD QUEUE", title, theme.text);
+  _ui.LabelLine({inner.left, y, inner.right, y + heading}, std::format(L"{} / {} SLOTS", _base.queue.size(), _base.queueSlots), smallRight,
+                theme.mutedText);
+  y += heading + (compact ? 0.0f : line * 0.2f);
+
+  // Each build: its sign, its name and level, its state, the time left, and how far along it is. A
+  // tap opens its site's sheet, which has Cancel (D180).
+  const std::size_t rows = std::min<std::size_t>(_base.queue.size(), m_layout.landscape ? 3 : 1);
+  for (std::size_t index = 0; index < rows; ++index)
+  {
+    const BaseQueueEntry& entry = _base.queue[index];
+    const Rect row = {inner.left, y, inner.right, y + target * 1.25f};
+    const bool building = entry.UnderWay();
+    draw.FillRect(row, building ? theme.needs.WithAlpha(0.08f) : theme.background.WithAlpha(0.4f));
+    draw.StrokeRect(row, building ? theme.needs.WithAlpha(0.5f) : theme.mutedText.WithAlpha(0.25f), 1.0f);
+    draw.FillRect({row.left, row.top, row.left + 2.0f, row.bottom}, building ? theme.needs : theme.mutedText);
+    const float icon = row.Height() * 0.62f;
+    const Rect box = {row.left + spacing, row.Center().y - icon * 0.5f, row.left + spacing + icon, row.Center().y + icon * 0.5f};
+    draw.StrokeRect(box, theme.mutedText.WithAlpha(0.5f), 1.0f);
+    DrawModuleSign(draw, entry.kind, box.Center(), icon * 0.6f, building ? theme.needs : theme.text);
+    const float textLeft = box.right + spacing;
+    const BaseSite* held = entry.site < _base.sites.size() ? &_base.sites[entry.site] : nullptr;
+    const std::wstring state = !building                                   ? std::wstring(L"Waiting")
+                               : held != nullptr && held->kind.has_value() ? std::wstring(L"Upgrade in progress")
+                                                                           : std::wstring(L"Construction in progress");
+    const std::wstring left =
+      building ? DurationText(entry.finishes - _base.now) : L"done " + ClockText(entry.finishes, _base.now, _base.startSinceMonday);
+    const float top = row.top + spacing * 0.4f;
+    _ui.LabelLine({textLeft, top, row.right - spacing, top + line}, ModuleLevelName(entry.kind, entry.level), bold, theme.text);
+    _ui.LabelLine({textLeft, top, row.right - spacing, top + line}, left, building ? boldRight : smallRight,
+                  building ? theme.needs : theme.mutedText);
+    _ui.LabelLine({textLeft, top + line, row.right - spacing, top + line * 1.9f}, state, small, theme.mutedText);
+    if (building)
+    {
+      const float barTop = row.bottom - spacing * 0.6f;
+      draw.FillRect({textLeft, barTop, row.right - spacing, barTop + 2.0f}, theme.mutedText.WithAlpha(0.3f));
+      draw.FillRect({textLeft, barTop, textLeft + (row.right - spacing - textLeft) * Progress(entry, _base.now), barTop + 2.0f},
+                    theme.needs);
+    }
+    if (_ui.Area(NeuronClient::MakeId("base-queue-row", index), row))
+    {
+      Jump({RailJump::Kind::Site, entry.site});
+    }
+    y = row.bottom + padding * 0.5f;
+  }
+
+  // "+ Queue construction", dashed (D180).
+  const Rect button = {inner.left, y, inner.right, std::min(y + target, inner.bottom)};
+  m_layout.queueConstruction = button;
+  for (int dash = 0; dash < 24; ++dash)
+  {
+    const float a = static_cast<float>(dash) / 24.0f;
+    const float b = a + 0.025f;
+    draw.Line({button.left + button.Width() * a, button.top}, {button.left + button.Width() * b, button.top}, 1.0f,
+              theme.mutedText.WithAlpha(0.6f));
+    draw.Line({button.left + button.Width() * a, button.bottom}, {button.left + button.Width() * b, button.bottom}, 1.0f,
+              theme.mutedText.WithAlpha(0.6f));
+  }
+  DrawPlus(draw, {button.left + spacing * 1.5f, button.Center().y}, line * 0.6f, 2.0f, theme.text);
+  _ui.LabelLine({button.left + spacing * 3.0f, button.Center().y - line * 0.5f, button.right, button.Center().y + line * 0.5f},
+                L"Queue construction", OneLine(_ui), theme.text);
+  if (_ui.Area(NeuronClient::MakeId("base-queue-construction"), button))
+  {
+    QueueConstruction(_ui, _base);
+  }
+  // The picker of upgrades, when no site is free.
+  const float rowStep = target + spacing * 0.5f;
+  std::vector<std::uint32_t> built;
+  for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
+  {
+    if (_base.sites[site].kind.has_value())
+    {
+      built.push_back(site);
+    }
+  }
+  const float width = std::max(button.Width(), _ui.Pixels(50.0));
+  _ui.Popover(UPGRADE_PICKER, button, {width, rowStep * static_cast<float>(std::max<std::size_t>(built.size(), 1))},
+              [&](NeuronClient::Ui& _inner, const Rect& _content)
+              {
+                for (std::size_t index = 0; index < built.size(); ++index)
+                {
+                  const BaseSite& held = _base.sites[built[index]];
+                  const float top = _content.top + rowStep * static_cast<float>(index);
+                  const ModuleKind kind = held.kind.value_or(ModuleKind::Command);
+                  if (_inner.Button(NeuronClient::MakeId("base-upgrade-option", index), {_content.left, top, _content.right, top + target},
+                                    std::format(L"{} → {}", ModuleLevelName(kind, held.level), held.level + 1),
+                                    NeuronClient::Emphasis::Quiet))
+                  {
+                    m_selected = built[index];
+                    m_sheet.Open(built[index]);
+                    _inner.ClosePopover();
+                  }
+                }
+              });
+}
+
+void BaseScreen::QueueConstruction(NeuronClient::Ui& _ui, const BaseSnapshot& _base)
+{
+  for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
+  {
+    if (!_base.sites[site].kind.has_value() && _base.QueuedOn(site) == nullptr)
+    {
+      m_selected = site;
+      m_sheet.Open(site);
+      m_markQueue = false;
+      m_markPlace.reset();
+      return;
+    }
+  }
+  _ui.OpenPopover(UPGRADE_PICKER);
+}
+
+float BaseScreen::ShipsPanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const
+{
+  const float padding = _ui.Pixels(PANEL_PADDING_MILLIMETERS) * (_landscape ? 1.0f : 0.5f);
+  const float line = _ui.Measure(L"0", _ui.Body(), 1000.0f).height;
+  // With no ship it is its heading alone, a count of none (D180).
+  const std::size_t rows = std::min<std::size_t>(_base.ships.size(), _landscape ? 2 : 1);
+  return padding * 2.0f + line * 1.4f + static_cast<float>(rows) * (_ui.TargetPixels() + padding * 0.25f);
+}
+
+void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float padding = _ui.Pixels(PANEL_PADDING_MILLIMETERS) * (m_layout.landscape ? 1.0f : 0.5f);
+  const float spacing = _ui.SpacingPixels();
+  const float target = _ui.TargetPixels();
+  NeuronClient::DrawList& draw = _ui.Draw();
+  draw.FillRect(_area, theme.panel.WithAlpha(0.9f));
+  draw.StrokeRect(_area, m_send.Request().has_value() ? theme.accent : theme.mutedText.WithAlpha(0.3f), 1.0f);
+  const Rect inner = _area.Inflated(-padding);
+  const float line = _ui.Measure(L"0", _ui.Body(), inner.Width()).height;
+  TextStyle title = BoldBody(_ui);
+  TextStyle small = OneLine(_ui);
+  small.emPixels *= 0.8f;
+  TextStyle smallRight = small;
+  smallRight.align = NeuronClient::TextAlign::Trailing;
+  const std::size_t docked = static_cast<std::size_t>(std::ranges::count(_base.ships, CommonLogic::ShipStatus::Docked, &BaseShip::status));
+  _ui.LabelLine({inner.left, inner.top, inner.right, inner.top + line * 1.4f}, L"SHIPS", title, theme.text);
+  _ui.LabelLine({inner.left, inner.top, inner.right, inner.top + line * 1.4f},
+                _base.ships.empty() ? std::wstring(L"NONE") : std::format(L"{} / {} DOCKED", docked, _base.ships.size()), smallRight,
+                theme.mutedText);
+  float y = inner.top + line * 1.4f;
+  const std::size_t rows = std::min<std::size_t>(_base.ships.size(), m_layout.landscape ? 2 : 1);
+  for (std::size_t index = 0; index < rows; ++index)
+  {
+    const BaseShip& ship = _base.ships[index];
+    const Rect row = {inner.left, y, inner.right, y + target};
+    m_layout.shipRows.push_back(row);
+    const bool sendable = ship.status == CommonLogic::ShipStatus::Docked;
+    draw.StrokeRect(row, theme.mutedText.WithAlpha(0.25f), 1.0f);
+    const std::wstring where = ship.status == CommonLogic::ShipStatus::Docked   ? L"Docked · tap to send"
+                               : ship.status == CommonLogic::ShipStatus::Flying ? L"To " + ship.toPlace
+                                                                                : L"Founding on " + ship.place;
+    _ui.LabelLine({row.left + spacing, row.top, row.right - spacing, row.bottom}, ShipLabel(ship.kind), BoldBody(_ui),
+                  sendable ? theme.text : theme.mutedText);
+    _ui.LabelLine({row.left + spacing, row.top, row.right - spacing, row.bottom}, where, smallRight, theme.mutedText);
+    if (sendable && _ui.Area(NeuronClient::MakeId("base-ship-row", index), row))
+    {
+      OpenSend({ship.ship, std::nullopt});
+    }
+    y = row.bottom + padding * 0.25f;
   }
 }
 

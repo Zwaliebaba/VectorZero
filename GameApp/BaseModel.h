@@ -182,7 +182,8 @@ enum class RailSection : std::uint8_t
   Decision,
   News,
   InFlight,
-  ComingUp
+  ComingUp,
+  Hint // a nudge with no clock (D182): drawn as a hint, never counted as a decision
 };
 
 /// Where a card of the rail jumps to.
@@ -230,6 +231,8 @@ struct BaseSnapshot
 {
   std::wstring place;     // "Cradle"
   std::wstring placeLine; // "Home base · moon of Hollin · home group"
+  std::wstring group;     // the bound group it is in, "Hollin", where the system screen names it (D179)
+  bool home = false;      // the home outpost, which the run starts on
   CommonLogic::SimTime now;
   CommonLogic::SimDuration startSinceMonday; // for the clock, as FormatClock reads it
   std::int32_t commandLevel = 1;
