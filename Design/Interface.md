@@ -2,6 +2,16 @@
 
 **7 December 2026 (D78, D79, D92):** this document describes today's screens, which the overhaul (`Overhaul.md`) replaces once it lands.
 
+**7 December 2026, at the pause (`MvpPlan.md`, "Paused"):** stage A's screens have landed beside these, and the first week is the default launch (D138). Where they supersede this document:
+- **The Briefing (section 5)** gives way to the base view's event rail (D92, D103; ADR-030, ADR-036). Its decision card and answers (5.4, 5.9) live on in the rail's answer sheet, which reads the Briefing.
+- **The regions and their standing orders (section 6)** are reached in the first week only through the answer sheet's standing-order row.
+- **What's coming (section 7)** gives way to the rail's "in flight", "coming up" and "next news".
+- **The map (section 8)** is, in the first week, the system screen's map of the home group, reached from the base view and zoomed into a body's planet screen or body sheet (D100, D164, D165; ADR-037). Its toolbar, inspector and fixed framings are the Ruler's Desk's only.
+- **The order composer (section 9)** has no counterpart: the base view's site sheet, Shipyard tab, ships strip and send sheet give the first week's orders.
+- **The first-encounter hints (10.2)** are to be replaced by the chamberlain's hints on the rail (D118, SA.7), which are not built.
+
+Under `--desk` the Ruler's Desk keeps all of this document's screens until SA.9 retires them (D117). This document is not rewritten for stage A.
+
 **6 December 2026 amendment (D64):** the owner approved the brighter steel-blue military command-dashboard concepts and asked for implementation. Section 19 and `Mockups/CommandDashboard/` supersede the earlier colour/material treatment. Physical sizing, plain wording, the knowledge boundary and the two-clock rules remain authoritative.
 
 How the seat screens look, read and behave: the Briefing, the regions and their standing orders, what is coming, the map, the explanations and the drill. `GameDesign.md` says what the game is and `MvpPlan.md` the order it is built in; this document says what the player sees and touches, word for word. Every figure it shows is one the rules compute (D49).

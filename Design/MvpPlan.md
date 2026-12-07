@@ -4,6 +4,60 @@ How the first playable build of Vector:Zero is built, in stages and in tasks the
 
 **Status.** Accepted by the owner on 3 December 2026 (D32) and revised on 4 December 2026 after the design review (D36, D53; the review's record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md)). The MVP is built directly as the application it will be, drawn and under the finger: there is no paper stage and no console version (D53), because how the game looks and feels is part of what is being tested. Inside it the loop is played on list screens first; the map of beliefs is built next, and before the playtest. Every number in this file is a playtest value. Nothing here belongs in the tuning table of `GameDesign.md` until the playtest has earned it a place there.
 
+## Paused, 7 December 2026
+
+The owner paused development on 7 December 2026, with stage A short of gate G0. Main stood at 4809b2c. This section says where the plan stands, and the rest of the plan is unchanged.
+
+**On main.** Each stage A task, with the pull requests that built it:
+
+| Task | State on main |
+|---|---|
+| SA.1 The base model | Done: #50, and the outpost report and build orders, #54 (ADR-029, ADR-034). |
+| SA.2 Research | Done on the server: #52 (ADR-031). The seat cannot order research; see "Not started". |
+| SA.3 Ships and founding | Done: #56, with the walls of #53 (ADR-032). Ship orders from the seat: #64 and #68 (ADR-034's "Extended: the ship orders"). |
+| SA.4 The scenario | Done: #57, run as a hosted first week, #58, with its hooks, #59, and as the default launch, #60 (ADR-033, ADR-035). Opportunities and trade news on the rail: #70 (ADR-033's "Extended: the seat's view of the stream"). |
+| SA.5 The base view | Built: #51 and #55 (ADR-030). Its "done when" asks for a run on the ARM64 tablet, which is the owner's and is not yet recorded. |
+| SA.6 The event rail | Done: #51, with the raid cards of #61 (ADR-036), and one raid as one story, #69 (D163, D167). |
+| SA.7 The chamberlain's hints | Not started. |
+| SA.8 Tap a body to zoom | Done: #65 (ADR-037). |
+| SA.9 Retirement | Not started. |
+| SA.10 The logs G0 needs | Done: #66 (ADR-038). |
+
+Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-006).
+
+**Not started.**
+- SA.7, the chamberlain's hints (D118).
+- SA.9, the retirement of the list screens (D117).
+- **Research orders.** The seat has no order to start or cancel research. So in today's build three things in flight are first possible with Command 2, about 16 hours into the run, and a newcomer cannot finish D50's first session in one sitting (ADR-038, "Measured"). G0 cannot pass without them. Order kinds 17 (`StartResearch`) and 18 (`CancelResearch`) are kept for them; 15 and 16 are the opportunities' take and decline.
+- All of stage B (2.2).
+
+**What stands between the tree and G0:**
+- research orders;
+- SA.7's hints, since G0 judges the newcomer's first session "with only the hints" (D116);
+- SA.9's retirement, which the plan puts before G0;
+- the owner's runs of the first week on the device, below.
+
+**The owner's open readings**, which the work could not settle:
+- **D116's "the median visit is longer than 10 minutes by day 4".** It reads as the median of each day up to day 4, or as the median over days 1 to 4. `Tools/G0Report` prints both (ADR-038).
+- **"You" on the system map.** The seat's mark is left off the home group's map while the seat is docked, since it would stand on its base's body (ADR-037).
+- **The Whys of D164 to D166,** adopted from the conductor's draft (`Overhaul.md` 2.13), to be confirmed.
+- **Offers on the rail as decisions that expire.** An open offer is shown in the rail's decision section; it could instead have a section of its own (ADR-033).
+- **The length of a home's 7-day siege,** left to G0's tuning (`Overhaul.md` 2.11, the note after D167).
+- **The logs' run clock.** Every log's run-time column reads its clock from the Ruler's Desk's 07:00, so in the first week the clock part is 12 hours off what the player sees. The elapsed part, which `Tools/G0Report` reads, is right (ADR-038, "Not done here"). It was to be fixed with research orders, and is not.
+
+**The owner's to-dos:**
+- **Run the first week natively,** on x64 and on the ARM64 device. The first launch of the new build cannot read the old save. It sets it aside, keeping it, and starts a new first week (#63).
+- **CppWinRT is pinned in every project,** though only the client calls Windows Runtime APIs (ADR-028, "Narrowing the pins").
+- **Byte-order marks and final newlines.** Every `packages.config` starts with a byte-order mark, and the `.vcxproj`, `.vcxproj.filters` and `packages.config` files end without a final newline. Both are as Visual Studio writes them; `.editorconfig` asks for UTF-8 without a mark and a final newline.
+
+**The views session's next steps,** as it left them:
+- refusals on the send sheet worked out client-side from the seat's `SurveyReading`;
+- a test of an opportunity that lapses, through `TakeOpportunity`;
+- a rerun of `Tools/OverhaulTuning/Model.py` with D167;
+- the edge of D163's joiner, checked against B's raid plan;
+- ScreenPreview's `Build.py` dropping objects whose sources are gone;
+- optionals bound once, for older clang-tidy.
+
 **How to use it.** Work through the stages in order. Each task has an identifier such as `S1.3`, which is used in the branch name and the PR title. A task is done when its "done when" line is true and the checklist in `AGENTS.md` section 7 is ticked. Where a task makes an engineering decision, it writes the ADR named beside it in the same commit. Two stages end at a gate: a question about play, with what counts as a pass and what as a reason to change course written down before it is played (section 15). When the build teaches something that contradicts this plan, change the plan in the same PR: the plan has to describe the work as it actually is.
 
 Some task numbers differ from the plan of 3 December. Section 19 says where each old task went.
@@ -761,6 +815,22 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-022 | The interface kit's overlay layer: popovers and coach marks (D58) | S4.12 |
 | ADR-023 | The drill's run, kept apart from the real run (D58) | S4.18 |
 | ADR-024 | The Briefing screen: pages of whole blocks, the delay bar's layout, and the hints file | S4.14 |
+| ADR-025 | The command dashboard (D64) | none: the owner's redesign |
+| ADR-026 | Complete the native dashboard (D65) | none: the owner's redesign |
+| ADR-027 | Reserved for the tutorial's engineering choices, and not yet written | S4.20, on hold (D87) |
+| ADR-028 | C++/WinRT, for calling Windows Runtime APIs from the client | S4.20 |
+| ADR-029 | The outpost and its build queue | SA.1 |
+| ADR-030 | The base view and the event rail | SA.5, SA.6 |
+| ADR-031 | Research and the Lab | SA.2 |
+| ADR-032 | Ships, surveys and founding | SA.3 |
+| ADR-033 | The first week's scenario: Valen, the scripted raids and the opportunity stream. Extended: the seat's view of the stream | SA.4 |
+| ADR-034 | The outpost report and the build orders. Extended: the ship orders | SA.1, SA.3 |
+| ADR-035 | The first week as a hosted run | SA.4 |
+| ADR-036 | The rail reads the Briefing | SA.6 |
+| ADR-037 | The system screen, and the trader's ship as a contact | SA.8 |
+| ADR-038 | The logs G0 reads | SA.10 |
+
+ADR-006's save format has a section for each format and each extension of format 12, in the order they landed: format 12 itself (SA.1); as SA.4 extends it; the outpost report and the build orders; research (SA.2); as SA.3 extends it; the ship orders; the seat's view of the opportunities; and format 12 as a whole, in byte order. ADR-031 and ADR-033 each carry a "Universe format 12, extended" section of their own. Each ADR's status line says what it implements.
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

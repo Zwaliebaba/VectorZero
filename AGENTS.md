@@ -6,7 +6,7 @@ This repository is **Vector:Zero**, a mobile 4X strategy game set in one persist
 
 **The name.** *Vector:Zero* is how the game is written in prose and on screen. A colon is legal in neither a C++ identifier nor a Windows file name, so wherever code, a file, a project or the solution needs the game's name, it is **`VectorZero`** — one PascalCase word (R2, R4), and one spelling of it (R11).
 
-**The tree is young.** It holds this file, the root configuration files, the design under `Design/`, the checkers under `Build/`, and the solution `VectorZero.slnx` with its projects as ADR-001 lays them out. Nothing below is a target to migrate towards; it describes the code as it must be written from the first line. There is no legacy here and nothing is grandfathered, so a whole-tree run of any checker comes back clean, by conformance.
+**The tree is young.** It holds this file, the root configuration files, the design under `Design/`, the checkers and the test runner under `Build/`, the development tools under `Tools/`, and the solution `VectorZero.slnx` with its projects as ADR-001 lays them out. Nothing below is a target to migrate towards; it describes the code as it must be written from the first line. There is no legacy here and nothing is grandfathered, so a whole-tree run of any checker comes back clean, by conformance.
 
 **Where these rules come from.** They are carried over from two sibling repositories: `Outpost.Warzone`, where the formatter and linter settings were measured against roughly 223,000 lines, and `Nomad-Commander`. That lineage is why `.clang-format` and `.clang-tidy` are what they are, and it is why code can move between the trees without a rename or a reflow pass. **What did not come across is the other trees' design, their decisions or their plan.** A decision taken there binds nothing here.
 
@@ -185,7 +185,7 @@ The client half never references the server half: nothing `GameApp` or `NeuronCl
 
 That alignment matters more than it looks, because **CI builds Debug only** (§6). Release is compiled by whoever ships, and a Release that quietly lost an include directory or sat on an older language standard would not be discovered until then. A static check of the two configurations is what stands in for the build nobody runs.
 
-**Build through the solution, never a `.vcxproj` directly.** Output paths and cross-project include directories are anchored on `$(SolutionDir)`, and MSBuild defines `SolutionDir` only for a solution build. Building a project file directly resolves every one of those paths against the *project* folder instead of the repository root. **It does not fail — that is the problem.** Output lands in the wrong folder, so the next solution build links against whichever copy is staler, and every cross-project include path becomes a directory that does not exist. The breakage is latent: it bites the first time a file reaches across projects, which may be weeks after someone got into the habit. To build one project, name it on the solution as `/t:<Folder>\<ProjectName>` — `/t:Engine\NeuronClient`, `/t:Tests\GameLogicTests` — with the solution folder `VectorZero.slnx` puts it in; only `VectorZero`, which sits in no folder, is its bare name. A bare name for a project inside a folder, or a forward slash, fails with MSB4057, because MSBuild hands it to every project as a target name.
+**Build through the solution, never a `.vcxproj` directly.** Output paths and cross-project include directories are anchored on `$(SolutionDir)`, and MSBuild defines `SolutionDir` only for a solution build. Building a project file directly resolves every one of those paths against the *project* folder instead of the repository root. **It does not fail — that is the problem.** Output lands in the wrong folder, so the next solution build links against whichever copy is staler, and every cross-project include path becomes a directory that does not exist. The breakage is latent: it bites the first time a file reaches across projects, which may be weeks after someone got into the habit. To build one project, name it on the solution with the solution folder `VectorZero.slnx` puts it in, as `/t:<Folder>\<ProjectName>`. Its one folder is `Tests`, which holds the test projects: `/t:Tests\GameLogicTests`. The libraries and `VectorZero` sit in no folder, and go by their bare names: `/t:NeuronClient`, `/t:VectorZero`. A bare name for a project inside a folder, or a forward slash, fails with MSB4057, because MSBuild hands it to every project as a target name.
 
 ```powershell
 # Everything, from the repository root, naming the solution.
@@ -194,8 +194,9 @@ msbuild <Solution>.slnx /p:Configuration=Debug /p:Platform=x64 /m /v:minimal /no
 # The mobile target. Cross-compiles from an x64 machine; running it needs an ARM64 device.
 msbuild <Solution>.slnx /p:Configuration=Debug /p:Platform=ARM64 /m /v:minimal /nologo
 
-# One project, still through the solution, named with its solution folder.
-msbuild <Solution>.slnx /t:<Folder>\<ProjectName> /p:Configuration=Debug /p:Platform=x64 /m /nologo
+# One project, still through the solution: a test project with its solution folder, any other by its bare name.
+msbuild <Solution>.slnx /t:Tests\<ProjectName> /p:Configuration=Debug /p:Platform=x64 /m /nologo
+msbuild <Solution>.slnx /t:<ProjectName> /p:Configuration=Debug /p:Platform=x64 /m /nologo
 
 # Release, before you claim anything about it.
 msbuild <Solution>.slnx /p:Configuration=Release /p:Platform=x64 /m /v:minimal /nologo
@@ -276,7 +277,12 @@ For Direct3D the base is what the Windows SDK installs: `d3d12.h`, `dxgi1_6.h`, 
 
 **Keep the checkers honest.** `Build/CheckFormat.py`, `Build/CheckProjectFiles.py` and `Build/RunClangTidy.py` are what §1, §2 and §3 lean on. A rule that changes here changes its checker in the same commit, and a project that is added is added to `CheckProjectFiles.py`'s edge table (ADR-001) and to `.clang-tidy`'s `HeaderFilterRegex`.
 
-**What CI runs.** [`.github/workflows/build.yml`](.github/workflows/build.yml) has three jobs: a Windows job, run once per platform, that builds **Debug|x64** and **Debug|ARM64**, then runs the test suites on the x64 leg; a Windows job beside it that checks the build shape, compiles the shader headers and runs clang-tidy over the whole tree; and a Linux job that checks formatting on a pinned clang-format. The tests run in parallel shards, packed from the durations the last run measured and checked afterwards against the full list, so a shard that missed a test fails the step (ADR-020). **Every step blocks.** The steps were once guarded on the file each needs — the checker script, the solution, the built test DLLs — and since stage 0 of the MVP every input is permanently there, so no step is guarded any more. Nothing is `continue-on-error`, a script that fails fails the build, and a guard is never added to get past a red build.
+**What CI runs.** [`.github/workflows/build.yml`](.github/workflows/build.yml) has three jobs:
+- A Windows job, run once per platform, that builds **Debug|x64** and **Debug|ARM64**. On the x64 leg it then runs the test suites. It also captures the native screens through the game's renderer on WARP, and runs the application smoke test, which launches the real `VectorZero.exe` on the first week and under `--desk` (`Tools/ScreenPreview/README.md`).
+- A Windows job beside it that checks the build shape, tests that checker's boundary check and `Tools/G0Report`'s report, compiles the shader headers and runs clang-tidy over the whole tree.
+- A Linux job that checks formatting on a pinned clang-format.
+
+The tests run in parallel shards, packed from the durations the last run measured and checked afterwards against the full list, so a shard that missed a test fails the step (ADR-020). **Every step blocks.** The steps were once guarded on the file each needs — the checker script, the solution, the built test DLLs — and since stage 0 of the MVP every input is permanently there, so no step is guarded any more. Nothing is `continue-on-error`, a script that fails fails the build, and a guard is never added to get past a red build.
 
 **The ARM64 leg proves it builds, not that it runs.** It is cross-compiled on an x64 runner, which cannot execute what it produced, so the tests and clang-tidy run on x64 only. Running on the mobile target is §3's device run, and it is a person's job, not CI's.
 
