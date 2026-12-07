@@ -1250,12 +1250,14 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
 
   std::vector<CommonLogic::EmpireId> enemies;
   std::vector<ForceId> involved; // every force that met an enemy here
+  bool guarded = false;          // a force of the settlement's own stood outside its walls
   for (const Side& side : gather())
   {
     if (AreHostile(arriving, side.empire))
     {
       enemies.push_back(side.empire);
     }
+    guarded = guarded || owns(side);
   }
   bool fought = false;
 
@@ -1327,6 +1329,36 @@ void World::Engage(CommonLogic::BodyId _body, ForceId _newcomer, SimTime _now, s
     applyLosses(first, result.firstLeft);
     applyLosses(second, result.secondLeft);
     withdrawAll(result.firstHolds ? second : first, false);
+  }
+
+  // D135: a base's walls defend it alone when no guard of its own stood outside them, dug in and
+  // there first, counting their dug-in points. The raider decides first, at its odds; a fight takes
+  // nothing from the walls, and walls the raider has beaten stay breached while the siege lasts.
+  if (settlement.has_value() && !guarded)
+  {
+    const Settlement& place = m_settlements[settlement->index];
+    const std::int32_t wallPoints = place.dugInPoints;
+    const std::vector<Side> sides = gather();
+    const auto raider = std::ranges::find(sides, arriving, &Side::empire);
+    if (place.walled && wallPoints > 0 && !place.siegeSince.has_value() && AreHostile(arriving, place.empire) && raider != sides.end())
+    {
+      involved.insert(involved.end(), raider->forces.begin(), raider->forces.end());
+      if (!CommonLogic::Accepts(OddsOf(raider->forces, _body), raider->points, wallPoints))
+      {
+        withdrawAll(*raider, false);
+      }
+      else
+      {
+        fought = true;
+        const std::int32_t die = CommonLogic::ThrowDie(_random);
+        const CommonLogic::FightResult result = CommonLogic::Fight({wallPoints, false, true, 0}, {raider->points, false, false}, die);
+        applyLosses(*raider, result.secondLeft);
+        if (result.firstHolds)
+        {
+          withdrawAll(*raider, false);
+        }
+      }
+    }
   }
 
   m_engaged.insert(m_engaged.end(), involved.begin(), involved.end());
@@ -1612,6 +1644,7 @@ void World::SetShares(SettlementId _settlement, std::vector<Share> _shares)
 void World::SetDugInPoints(SettlementId _settlement, std::int32_t _points)
 {
   m_settlements.at(_settlement.index).dugInPoints = _points;
+  m_settlements[_settlement.index].walled = true;
 }
 
 ForceId World::BuildStrength(CommonLogic::BodyId _body, CommonLogic::EmpireId _empire, SimTime _now)

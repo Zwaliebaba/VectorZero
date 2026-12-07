@@ -4,7 +4,7 @@ Status: accepted, 7 December 2026. Written with SA.3 of stage A (`MvpPlan.md` 2.
 
 ## Context
 
-SA.1 (ADR-029) gave the base its modules and a build queue. Three of the modules then did nothing: the Shipyard, Defences and the Dock. SA.3 gives them their effects (`Overhaul.md` section 3, D90, D97, D125, D126, D127, D130, D131):
+SA.1 (ADR-029) gave the base its modules and a build queue. Three of the modules then did nothing: the Shipyard, Defences and the Dock. SA.3 gives them their effects (`Overhaul.md` section 3, D90, D97, D125, D126, D127, D130, D131, D135):
 
 - the Shipyard builds the survey ship, the settler and the guard ship;
 - the Dock gives berths;
@@ -69,6 +69,13 @@ SA.2 (research) and SA.4 (the Valen layout, finds and offers) are built beside S
 - **Ships fly on S1.3's flight rules.** A ship is sent from its body with `SendShip`, at its kind's thrust (`PlanFlight`, `2√(d/a)`), and the flight's propellant is taken from its base's region. `ShipArrives` fires when it lands.
 - **The guard ship is a World force of 1 point** (section 13). It is added with `AddForce` and given a command, and it flies by `World::Dispatch`, so it fights on the existing rules. It stays its own force; it does not merge into others.
 - **Defences** set the dug-in points of their settlement's guard. A level gives `DEFENSES_DUG_IN_POINTS` (1 to 5), and `FightSide` carries them to `EffectivePoints`. They are read from the module level alone, never from a site (D131). Level 1 is section 13's `DUG_IN_POINTS`. An outpost without Defences has none, while Arden's settlements, which have no outpost, keep their one.
+- **The walls (D135).** A base's Defences defend it with their dug-in points even when no ship stands there. When a hostile force arrives at a base whose Defences give dug-in points, and no force of the base's own stood outside its walls, the walls are a defender of their dug-in points, dug in and there first:
+  - the raider decides first, at its accepted odds, by section 13's `Accepts`: at the default 3:2 a 1-point raider fights Defences 1 and refuses Defences 2, as `Overhaul.md`'s model run of D135 has it;
+  - if it accepts, section 13's `Fight` is fought with the walls as the first side, of their dug-in points, and the raider as the second;
+  - if the walls hold, the raider takes its losses and withdraws; if they lose, nothing stands outside the walls, and the base is besieged as before;
+  - with a guard there, nothing changes: the guard counts its points and the walls' dug-in points together, as above.
+
+  Only a base has walls: `Settlement::walled` is set with its dug-in points, by the Universe, and like them it is not saved. Arden's settlements without an outpost keep section 13's rule, where a dug-in point adds only to a guard.
 - **The survey ship** surveys the body it lands on, on the survey errand. The survey is recorded, and a `SurveyReport` (the body, when it was surveyed and who has settled it) leaves for each seat of the empire. It leaves by `World::Tell` from the body's position, so it arrives after its light delay. A seat's `PlaceView` keeps the latest report of each body.
 - **The SA.4 hook.** When the first seat hears a report, `Universe::SurveyHeard` is called. That is the hook for SA.4, headed THE HOOK FOR SA.4: what a find yields starts there, and SA.3 only records when the report was heard.
 
@@ -112,7 +119,7 @@ The same universe without SA.3 measured 700 bytes against 748 with it, before th
 - berths and dug-in points;
 - a view keeping the latest survey of each body, saved and read back.
 
-`GameLogicTests` grows from 190 tests to 202, with `ShipTests`' 12:
+`GameLogicTests` grows from 190 tests to 203, with `ShipTests`' 13:
 
 - each ship built in its time;
 - refusals without the Shipyard level, without a free berth, and when goods are short;
@@ -122,6 +129,7 @@ The same universe without SA.3 measured 700 bytes against 748 with it, before th
 - founding on Veil taking two days and sharing the pool;
 - founding outside the home group refused;
 - Defences adding to a fight at the outpost;
+- the walls alone (D135): Defences 1 turn back a 1-point raider, which fights and loses its point; Defences 2 make it refuse and go home whole; with no Defences and no guard the base is besieged; a raid stronger than the walls besieges it, and Defences keep their level; a settlement with no base is besieged as before;
 - the trader docking, and the goods changing hands;
 - catch-up across save and reload, at five moments, giving the same state hash as a straight run.
 
@@ -141,6 +149,7 @@ The tests' layout is Arden's, kept in the test file and out of production code, 
 - **Berths away from home.** Berths count ships away from home as well as docked ones. The model counts only docked ships.
 - **The guard ship's cost** is D130's provisional 30 materials and no propellant, until the model is rerun.
 - **What the seat is not told.** The seat gets no position readings of its ships, and no message when a founding ends. The trader's ship is not visible to sensors or seats, although D125 says it is visible on the map; that comes with SA.4 and SA.5's screens.
+- **What the walls lose (D135).** The smallest rule: nothing. A fight takes no level from Defences, and the walls take no losses. Walls the raider has beaten stay breached while the siege lasts, so a second raider arriving at a besieged base does not fight them again; once the siege ends, they defend again. The walls fight only the force that arrived, and only when no guard of the base's own stood outside them; a guard that went inside the walls rather than fight leaves the walls to fight alone.
 - **Survey report.** A `SurveyReport` carries only the body, when and by whom it is settled. What a survey finds is SA.4's.
 
 ## What it forecloses

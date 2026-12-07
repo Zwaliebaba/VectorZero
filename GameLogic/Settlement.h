@@ -55,6 +55,10 @@ struct Settlement
   /// is added, when its Defences rise, and when a save is loaded.
   std::int32_t dugInPoints = CommonLogic::DUG_IN_POINTS;
 
+  /// Whether it is a base, whose Defences are walls that defend it with their dug-in points when
+  /// none of its own forces stands outside them (D135). Not saved: set with dugInPoints.
+  bool walled = false;
+
   [[nodiscard]] bool OutputStoppedAt(CommonLogic::SimTime _time) const noexcept
   {
     return outputStoppedUntil.has_value() && _time < *outputStoppedUntil;

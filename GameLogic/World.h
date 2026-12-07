@@ -472,6 +472,7 @@ public:
   void SetShares(SettlementId _settlement, std::vector<Share> _shares);
 
   /// What _settlement's guard gains by being dug in, from now: what its base's Defences give (SA.3).
+  /// It marks the settlement as a base, whose walls defend it alone when no guard stands there (D135).
   void SetDugInPoints(SettlementId _settlement, std::int32_t _points);
 
   /// One point of strength built at _body: it joins the first force of _empire docked there, or is

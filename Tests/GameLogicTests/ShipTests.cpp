@@ -512,6 +512,64 @@ public:
     Assert::AreEqual(0, CommonLogic::DefensesDugInPoints(6));
   }
 
+  // D135: a base's Defences defend it with their dug-in points when no ship stands there. The raider
+  // decides first, at its odds; a raid stronger than the walls besieges the base. A settlement with
+  // no base keeps section 13's rule, where dug-in points add only to a guard.
+  TEST_METHOD(TheWallsDefendABaseWithNoGuard)
+  {
+    // A raider of _points from its home on Veil, at _odds, and whether the base is besieged once it
+    // is there.
+    const auto raid = [](Game& _game, std::int32_t _points, std::optional<CommonLogic::AcceptedOdds> _odds)
+    {
+      _game.universe.SetHostile(EMPIRE, RAIDERS);
+      const std::optional<CommonLogic::ForceId> raider = _game.universe.AddForceInFlight(
+        RAIDERS, _points, _game.Veil(), _game.Cradle(), _game.universe.Now(), {CommonLogic::MILLI_G_PER_G, std::nullopt});
+      Assert::IsTrue(raider.has_value() && _game.universe.SetHome(*raider, _game.Veil()));
+      if (_odds.has_value())
+      {
+        Assert::IsTrue(_game.universe.SetAcceptedOdds(*raider, *_odds));
+      }
+      _game.At(SimDuration::Hours(6));
+      return std::pair{*raider, _game.universe.Truth().SettlementAt(_game.settlement).siegeSince.has_value()};
+    };
+
+    // Defences 1 alone turn back a 1-point raider. At 3:2 it fights walls of its own strength, and
+    // loses its point to walls that were there first; the base is not besieged.
+    Game walls = MakeGame(Levels(2, 0, 0, 1));
+    Assert::IsTrue(walls.universe.Truth().SettlementAt(walls.settlement).walled);
+    const auto [scout, scoutBesieges] = raid(walls, 1, std::nullopt);
+    Assert::IsFalse(scoutBesieges);
+    Assert::AreEqual(0, walls.universe.Truth().ForceAt(scout).strengthPoints);
+
+    // Defences 2 alone count two: at 3:2 the same raider refuses battle and goes home, whole.
+    Game higher = MakeGame(Levels(2, 0, 0, 2));
+    const auto [refused, refusedBesieges] = raid(higher, 1, std::nullopt);
+    Assert::IsFalse(refusedBesieges);
+    Assert::AreEqual(1, higher.universe.Truth().ForceAt(refused).strengthPoints);
+
+    // Without Defences, and with no guard, the same raider besieges the base.
+    Game open = MakeGame(Levels(2, 0, 0, 0));
+    Assert::IsTrue(raid(open, 1, std::nullopt).second);
+
+    // A raid stronger than the walls fights them, and besieges the base; the walls keep their level.
+    Game stormed = MakeGame(Levels(2, 0, 0, 1));
+    const auto [stormer, stormBesieges] = raid(stormed, 3, CommonLogic::AcceptedOdds::Any);
+    Assert::IsTrue(stormBesieges);
+    Assert::AreEqual(3, stormed.universe.Truth().ForceAt(stormer).strengthPoints);
+    Assert::AreEqual(1, stormed.universe.Outposts()[stormed.outpost].Level(ModuleKind::Defenses));
+
+    // With a guard there, its points and the walls' add up, as DefensesAddToAFightAtTheOutpost
+    // shows; a settlement with no base has no walls, and a raider besieges it when no guard is there.
+    Game arden;
+    arden.region = arden.universe.AddRegion(EMPIRE, arden.Cradle());
+    const std::optional<GameLogic::SettlementId> plain =
+      arden.universe.AddSettlement(EMPIRE, arden.Cradle(), arden.region, CommonLogic::SettlementKind::Home, {});
+    Assert::IsTrue(plain.has_value());
+    arden.settlement = *plain;
+    Assert::IsFalse(arden.universe.Truth().SettlementAt(arden.settlement).walled);
+    Assert::IsTrue(raid(arden, 1, CommonLogic::AcceptedOdds::Any).second);
+  }
+
   // D125: a trader's ship calls from outside, and the goods change hands through the stores when it
   // docks. Then it goes back, and is gone.
   TEST_METHOD(TheTraderDocksAndTheGoodsChangeHands)
