@@ -24,6 +24,6 @@ It prints, for the week asked:
 
 **Day 1 is the local date of the first visit that counts.** A visit is dated by the local date it began on, read from its own row's offset. So a visit past midnight counts for the day it began, and travel between time zones moves no day. A row of a run that stopped counting, after a developer control was used, is left out.
 
-**D116's "median visit by day 4" has two readings, and the owner has not chosen between them.** The report prints both: the median of each day, and the median over days 1 to 4.
+**D116's "median visit by day 4" is day 4's median (D168).** The owner chose the median of the visits on day 4 itself. That is day 4 on the line of medians a day, which the report labels as the criterion. The median over days 1 to 4 is still printed, labelled as not the criterion.
 
 `TestReport.py` runs the report on `Fixture/`, a run folder in the format the game writes, and CI runs it. It is a development tool: it never ships, and needs only Python 3.11 or later.

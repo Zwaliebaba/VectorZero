@@ -8,8 +8,8 @@ and prints, for the week asked (week 1 unless --week says otherwise):
 - every visit that counts, with its day, its local date and time, and its length;
 - the days of the week with a visit, out of 7, as gate G0 counts returns (D116);
 - the visits on each day, and the mean of the week's first three days against its last three;
-- the median visit length on each day, and over the week's first four days, the two readings of
-  D116's "median visit by day 4", which the owner has not chosen between;
+- the median visit length on each day, where day 4's is D116's "median visit by day 4" (D168),
+  and over the week's first four days, which is not the criterion;
 - the visit D50's first session was reached in, from Milestones.csv.
 
 A visit belongs to the player's local date it began on, read from its own row's offset, so a visit
@@ -144,9 +144,10 @@ def Print(_folder: Path, _report: Report) -> None:
   print(f'Returned on {_report.returned} of {DAYS_PER_WEEK} days. G0 asks for at least 5.')
   print('Visits a day: ' + ', '.join(f'day {first + index} {count}' for index, count in enumerate(_report.per_day)))
   print(f'Mean visits a day: first three days {_report.first_three_mean:.2f}, last three days {_report.last_three_mean:.2f}')
-  print('Median visit length a day: ' +
+  print(f'Median visit length a day, day {first + 3} the criterion of D116 (D168): ' +
         ', '.join(f'day {first + index} {Duration(median)}' for index, median in enumerate(_report.median_by_day)))
-  print(f'Median visit length over days {first} to {first + 3}: {Duration(_report.median_first_four)}')
+  print(f'Median visit length over days {first} to {first + 3}, not the criterion: '
+        f'{Duration(_report.median_first_four)}')
   print(f"First session (D50): {_report.first_session or 'not reached'}")
 
 
