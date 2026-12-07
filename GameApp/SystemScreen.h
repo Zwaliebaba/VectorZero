@@ -3,7 +3,7 @@
 #include "BaseFeed.h"
 #include "BaseModel.h"
 #include "BaseScreen.h"
-#include "BodySheet.h"
+#include "BodyCard.h"
 #include "SendSheet.h"
 #include "EventRail.h"
 #include "Framing.h"
@@ -12,6 +12,7 @@
 #include "SimTime.h"
 #include "StarSystem.h"
 #include "SystemZoom.h"
+#include "TopBar.h"
 #include "Ui.h"
 
 #include <cstdint>
@@ -32,22 +33,30 @@ struct SystemScreenResult
   double redrawAfterSimSeconds = LONGEST_REDRAW_SECONDS; // how much sim time may pass before it must be drawn again
 };
 
-/// Where the system screen put things on its last frame, when the map was on screen.
+/// Where the system screen put things on its last frame.
 struct SystemLayout
 {
   bool landscape = false;
   NeuronClient::Rect topBar;
+  // The rest is the map's, while it is on screen.
   NeuronClient::Rect map;
   NeuronClient::Rect rail;
-  std::optional<NeuronClient::Rect> sheet; // the body sheet (D164)
+  NeuronClient::Rect footer;
+  NeuronClient::Rect title;
+  NeuronClient::Rect controls;
+  NeuronClient::Rect legend;
+  std::optional<NeuronClient::Rect> card;  // the body card (D177)
+  std::optional<NeuronClient::Rect> sheet; // the send sheet, opened from the card (D166)
 };
 
-/// The system screen (SA.8, D100, ADR-037): the system map of D59, confined in stage A to the home
-/// group, and a planet screen (D85, D102) for each outpost the seat has heard of, with the event rail
-/// (D92) across both. Tapping a body glides the map's camera onto it; at the end of the glide a body
-/// with a base of the player's opens its planet screen, any other its body sheet over the map (D164).
-/// "System", or a pinch out past the base's widest, glides back out (D165). It opens on the home base,
-/// the first outpost the seat heard of (D91).
+/// The system screen (SA.8, D100, ADR-037, ADR-040): the system map of D59 and a planet screen (D85,
+/// D102) for each outpost the seat has heard of, under one top bar whose two tabs, "Outpost" and
+/// "System map", switch between them, as the keys 1 and 2 do (D175). The map shows the inner system:
+/// the home group live, every far place faded, as last reported, and inspected but not acted on in
+/// stage A (D176). Tapping a body selects it and shows its card; "View base" glides the camera onto
+/// the base and opens its planet screen, as a second tap on the selected base does (D177). A pinch out
+/// past the base's widest glides back out (D165). It opens on the home base, the first outpost the seat
+/// heard of (D91).
 ///
 /// A card of the rail lands where it concerns: a site, the queue or an answer on its outpost's planet
 /// screen, gliding there first when another is on screen, and a place on its body.
@@ -66,19 +75,25 @@ public:
     m_offersBriefing = _offered;
   }
 
-  /// The next frame glides onto _body, as a tap on its mark does: its planet screen if it has a base
-  /// of the player's, its body sheet otherwise. Nothing happens while a glide is under way, or when the
-  /// zoom is already on it.
+  /// The next frame selects _body on the map and shows its card, as a tap on its mark does (D177),
+  /// going out to the map first from a planet screen. The card's "View base" glides onto a base.
   void ChooseBody(CommonLogic::BodyId _body) noexcept
   {
     m_asked = Ask{Ask::Kind::Body, {}, _body};
   }
 
-  /// The next frame glides back out to the map, as "System" does on a planet screen and "Close" on a
-  /// body sheet.
+  /// The next frame glides back out to the map, as the "System map" tab does.
   void ZoomOut() noexcept
   {
     m_asked = Ask{Ask::Kind::Out, {}, {}};
+  }
+
+  /// The tab the top bar shows as open: the outpost's while a planet screen is on or being glided
+  /// onto, the map's otherwise.
+  [[nodiscard]] SystemTab Tab() const noexcept;
+  [[nodiscard]] const TopBar& Bar() const noexcept
+  {
+    return m_bar;
   }
 
   /// The next frame does what a card of the rail asks, as a tap on the card does.
@@ -103,12 +118,12 @@ public:
   [[nodiscard]] const BaseScreen* PlanetScreen(CommonLogic::BodyId _body) const noexcept;
   /// The bodies of the outposts the seat has heard of, the home first.
   [[nodiscard]] std::vector<CommonLogic::BodyId> Outposts() const;
-  /// What the body sheet showed on the last frame, while it was open.
-  [[nodiscard]] const std::optional<BodyFacts>& ShownFacts() const noexcept
+  /// What the body card showed on the last frame, while a body was selected on the map (D177).
+  [[nodiscard]] const std::optional<BodyCard>& ShownCard() const noexcept
   {
-    return m_facts;
+    return m_card;
   }
-  /// What the send sheet, opened from a body sheet, was opened on (D166).
+  /// What the send sheet, opened from a body card, was opened on (D166).
   [[nodiscard]] const std::optional<SendRequest>& Sending() const noexcept
   {
     return m_send.Request();
@@ -170,21 +185,35 @@ private:
   [[nodiscard]] Framing MapViewNow(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
   void ShowMap(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                SystemScreenResult& _result);
-  void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday,
-                  SystemScreenResult& _result);
+  /// The large title at the map's upper left: where the map is, the system's name, and what it is.
+  void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame);
+  /// Tilted or flat, the framing menu, zoom and recenter, at the map's upper right (D178).
+  void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
+  /// The body card at the map's lower left (D177); a far place's has no actions in stage A (D176).
+  void ShowCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, const BodyCard& _card);
+  /// The line along the foot of the map: what a touch does, and the tabs' keys.
+  void ShowFooter(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
+  /// The send sheet over the map, opened from the card on _body (D166).
+  void ShowSend(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
+                SystemScreenResult& _result);
+  [[nodiscard]] float CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _card, float _width) const;
 
   std::deque<Pane> m_panes; // a deque, so that a pane's BaseFeed, which its orders point at, never moves
   // The seat's own items of the rail: the raids', and the opportunities' (ADR-033).
   std::vector<RailItem> m_raids;
   MapScreen m_map;
   EventRail m_rail; // the map's; each planet screen has its own
-  BodySheet m_bodySheet;
-  SendSheet m_send; // over the body sheet, opened by "Send a ship here" (D166)
+  TopBar m_bar;
+  SendSheet m_send; // over the map, opened by the card's "Send a ship here" (D166)
   SystemZoom m_zoom;
   SystemLayout m_layout;
-  std::optional<BodyFacts> m_facts;
+  std::optional<BodyCard> m_card;
+  std::optional<CommonLogic::BodyId> m_lastOutpost; // the planet screen the "Outpost" tab goes back to
+  bool m_railOpen = false;                          // in portrait, the rail's sheet is open over the map
+  bool m_viewBase = false;                          // the card's "View base" was pressed on this frame
   std::optional<CommonLogic::GroupId> m_homeGroup;
   std::optional<Framing> m_mapView;   // where the player left the map, to glide back out to
+  bool m_mapViewInner = false;        // m_mapView is the inner system the map first opens on
   std::optional<Framing> m_glideFrom; // where the glide under way began
   std::optional<PendingJump> m_pendingJump;
   std::optional<Ask> m_asked;

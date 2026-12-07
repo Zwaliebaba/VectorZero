@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D174); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D178); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), and the readings stage A left on the day it paused (D168 to D174). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), and the system map's look (D175 to D178). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -152,7 +152,7 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 **Set aside:** markers on the map and the base only, with no list; and keeping a restyled Briefing page as a tab.
 
-**Decided (D100). Tapping a body on the system map zooms into its planet screen.** The planet screen is D85's base view for that body. Back zooms out.
+**Decided (D100). Tapping a body on the system map zooms into its planet screen.** The planet screen is D85's base view for that body. Back zooms out. *Amended by D177 (2.15): a tap selects the body and shows its card; "View base" zooms.*
 
 **Recommended because** it reads well on touch, and is cheap with D59's orthographic view.
 
@@ -589,6 +589,8 @@ The owner decided these on 7 December 2026, while SA.8 built D100's zoom. D163 i
 - An empty planet screen with greyed-out sites.
 - Bodies that cannot be tapped.
 
+**Replaced (D177).** The body sheet is replaced by the body card of 2.15: tapping any body selects it and shows its card, with "Send a ship here", and nothing zooms on the tap.
+
 **Decided (D165). In A, the way out from the base view to the map is a "System" button, and a pinch out past the base's widest zoom.** The pinch is a discrete step: past a threshold it goes out to the map, and it does not scale the base on the way. It is not D100's set-aside continuous pinch. The game still opens on the base while the empire is one bound group (D91).
 
 **Why.** A button can always be found, and a pinch out is what a touch player tries first. A discrete pinch costs almost nothing, where the continuous one is the most work (D100).
@@ -597,6 +599,8 @@ The owner decided these on 7 December 2026, while SA.8 built D100's zoom. D163 i
 
 - A button only.
 - Back only.
+
+**Amended (D175).** The tabs of 2.15 replace the "System" button; the pinch out stays, as a shortcut.
 
 **Decided (D166). There is one send-ship sheet.** The ship-orders work builds the orders to build, cancel and send a ship, and the rules both halves share, then a ships strip on the base view with a send sheet whose destination is chosen from a list. A body sheet's "Send a ship here" (D164) opens that same sheet with the destination filled in.
 
@@ -664,6 +668,66 @@ The owner answered these on 7 December 2026, while development was paused short 
 
 - Building it before G0.
 - Dropping it.
+
+### 2.15 The system map's look
+
+The owner decided these on 7 December 2026, from their mockup of the system map, `Design/Mockups/Overhaul/system-map-desktop.png`. The mockup is the direction and not a specification, as D104 says of the others, and its figures and content are placeholders. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft. ADR-040 holds the engineering.
+
+**Decided (D175). A top bar with two tabs, "Outpost" and "System map", is the main way to switch,** with the keys 1 and 2. A pinch out on the base still goes to the map, and a second tap on a selected base views it: both are shortcuts. The "System" button goes. This amends D165.
+
+**Why.** Tabs are always visible, and they say where you are.
+
+**Set aside:**
+
+- Tabs only.
+- Keeping D165 as it was.
+
+**Decided (D176). In A, the map shows the inner system.** Valen and the home group are live. The far places, Marrow and any other group in range, are faded and labelled with their distance, light delay and the age of the last report. They can be inspected, not acted on, in A. Tessaly is a pointer at the map's edge, with its distance and light. This brings forward the faded far places planned for B (SB.8), and amends the confinement of ADR-037.
+
+**Why.** The map has a purpose in A, and it shows what lies ahead.
+
+**Set aside:** the home group only.
+
+**Decided (D177). Tapping any body selects it and shows its card,** at the lower left of the map. The card gives:
+
+- the name and kind;
+- the report's age;
+- the distance and the light delay;
+- the actions: "View base", or "View colony" in B, and "Send a ship here" with D166's sheet.
+
+The zoom happens on "View", not on the tap. This amends D100 and replaces D164's body sheet.
+
+**Why.** One way to inspect anything, and no accidental zooms.
+
+**Set aside:** tapping a base still zooms straight in.
+
+**Decided (D178). The chrome is the mockup's.**
+
+- **The top bar** is shared by both tabs: the game's mark, the tabs, the stores with their limits, and the day of the run with the time.
+- **The map's controls:**
+  - the Tilted and Flat switch;
+  - zoom and recenter;
+  - the framing menu, "Inner system" and others;
+  - Legend;
+  - the footer, "Select a body to inspect · Drag to pan", with the tabs' keys.
+- **On the map itself:**
+  - the large title: the system's name under its breadcrumb;
+  - labels on bodies and tracks, a name over a line of what each is.
+- **The rail on the right** uses the mockup's cards:
+  - a type icon;
+  - a kind label: NEEDS YOU, NEWS, IN FLIGHT or COMING UP;
+  - the title, the body and a meta line;
+  - the count of decisions in its header.
+
+On a phone or a portrait tablet:
+
+- the rail is a sheet;
+- the card sits above the footer;
+- the top bar has two rows (D102).
+
+**Why.** Most of it was already in the map; it is restyled and placed as the mockup does.
+
+**Set aside:** changing only the map and the top bar.
 
 ## 3. The outpost's modules
 

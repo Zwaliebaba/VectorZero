@@ -76,16 +76,25 @@ SHOTS = {
   'p-base-cancel': ('base-week1', 'phone', ['tap:Habitat 1']),
   'd-base-start': ('base-start', 'desktop', []),
   'd-base-week1': ('base-week1', 'desktop', []),
-  # The system screen (SA.8, ADR-037): the home group's map, the zoom onto a body, D164's body sheet
-  # and the trader's ship (D140), over a real HostedRun of the first week.
-  't-system-map': ('system-run', 'tablet', ['tap:System', 'wait:500']),
-  'p-system-map': ('system-run', 'phone', ['tap:System', 'wait:500']),
-  't-system-zoom': ('system-run', 'tablet', ['tap:System', 'wait:500', 'body:Veil', 'wait:200']),
-  't-system-veil': ('system-run', 'tablet', ['tap:System', 'wait:500', 'body:Veil', 'wait:500']),
-  'p-system-veil': ('system-run', 'phone', ['tap:System', 'wait:500', 'body:Veil', 'wait:500']),
-  't-system-trader': ('system-run-trader', 'tablet', ['tap:System', 'wait:500']),
-  't-system-send': ('system-run-ships', 'tablet', ['tap:System', 'wait:500', 'body:Veil', 'wait:500', 'tap:Send a ship here']),
-  'p-system-send': ('system-run-ships', 'phone', ['tap:System', 'wait:500', 'body:Veil', 'wait:500', 'tap:Send a ship here']),
+  # The system screen (SA.8, ADR-037, ADR-040): the inner system with the home group live and the far
+  # places faded (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
+  # the trader's ship (D140), over a real HostedRun of the first week.
+  'd-system-outpost': ('system-run', 'desktop', []),
+  't-system-outpost': ('system-run', 'tablet', []),
+  'p-system-outpost': ('system-run', 'phone', []),
+  'd-system-map': ('system-run', 'desktop', ['tap:System map', 'wait:500']),
+  't-system-map': ('system-run', 'tablet', ['tap:System map', 'wait:500']),
+  'p-system-map': ('system-run', 'phone', ['tap:System map', 'wait:500']),
+  'd-system-marrow': ('system-run', 'desktop', ['tap:System map', 'wait:500', 'body:Marrow']),
+  't-system-marrow': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Marrow']),
+  'p-system-marrow': ('system-run', 'phone', ['tap:System map', 'wait:500', 'body:Marrow']),
+  't-system-home': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
+  't-system-veil': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Veil']),
+  'p-system-veil': ('system-run', 'phone', ['tap:System map', 'wait:500', 'body:Veil']),
+  't-system-zoom': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Cradle', 'tap:View base ↗', 'wait:200']),
+  't-system-trader': ('system-run-trader', 'tablet', ['tap:System map', 'wait:500']),
+  't-system-send': ('system-run-ships', 'tablet', ['tap:System map', 'wait:500', 'body:Veil', 'tap:Send a ship here']),
+  'p-system-send': ('system-run-ships', 'phone', ['tap:System map', 'wait:500', 'body:Veil', 'tap:Send a ship here']),
 }
 
 

@@ -141,13 +141,16 @@
     <ClInclude Include="MapScreen.h">
       <Filter>Map</Filter>
     </ClInclude>
-    <ClInclude Include="BodySheet.h">
+    <ClInclude Include="BodyCard.h">
       <Filter>Map</Filter>
     </ClInclude>
     <ClInclude Include="SystemScreen.h">
       <Filter>Map</Filter>
     </ClInclude>
     <ClInclude Include="SystemZoom.h">
+      <Filter>Map</Filter>
+    </ClInclude>
+    <ClInclude Include="TopBar.h">
       <Filter>Map</Filter>
     </ClInclude>
     <ClInclude Include="MapTransit.h">
@@ -323,13 +326,16 @@
     <ClCompile Include="MapScreen.cpp">
       <Filter>Map</Filter>
     </ClCompile>
-    <ClCompile Include="BodySheet.cpp">
+    <ClCompile Include="BodyCard.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="SystemScreen.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="SystemZoom.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="TopBar.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="MapTransit.cpp">

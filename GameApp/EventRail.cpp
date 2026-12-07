@@ -12,7 +12,6 @@
 #include <limits>
 #include <optional>
 #include <ranges>
-#include <span>
 #include <string>
 #include <vector>
 
@@ -175,12 +174,6 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   return both <= _textWidthPixels ? 1 : 2;
 }
 
-/// The heading of the section a card is the first of, if it is the first.
-[[nodiscard]] bool StartsSection(std::span<const RailCard> _cards, std::size_t _index) noexcept
-{
-  return _index == 0 || _cards[_index - 1].heading != _cards[_index].heading;
-}
-
 } // namespace
 
 std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShown)
@@ -312,7 +305,8 @@ float EventRail::CardHeight(const NeuronClient::Ui& _ui, const RailCard& _card, 
   const TextStyle regular = Small(_ui, NeuronClient::FontWeight::Regular);
   // Only a decision carries its tag as a line of its own in the column; any other card's section
   // heading names it.
-  float height = 2.0f * padding + (_card.heading == RailHeading::NeedsYou ? _ui.Measure(_card.tag, small, textWidth).height : 0.0f);
+  // Every card carries its kind on a line of its own, as the system map's rail draws it (D178).
+  float height = 2.0f * padding + _ui.Measure(HeadingName(_card.heading), small, textWidth).height;
   height += _ui.Measure(_card.title, {_ui.Body().emPixels, NeuronClient::FontWeight::Bold}, textWidth).height;
   if (!_card.detail.empty())
   {
@@ -330,13 +324,14 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   const bool decision = _card.heading == RailHeading::NeedsYou;
   const NeuronClient::WidgetId id = NeuronClient::MakeId("rail-card", _index);
 
-  _ui.Panel(_area, decision);
+  // An outlined card on the dark of the rail; a decision tinted and outlined in amber (D178).
+  _ui.Draw().FillRect(_area, decision ? color.WithAlpha(0.10f) : theme.background.WithAlpha(0.55f));
+  _ui.Draw().StrokeRect(_area, decision ? color.WithAlpha(0.75f) : theme.mutedText.WithAlpha(0.25f), decision ? 1.5f : 1.0f);
+  const float bar = decision ? _ui.Pixels(CARD_BAR_MILLIMETERS) * 0.6f : 0.0f;
   if (decision)
   {
-    _ui.Draw().StrokeRect(_area, color.WithAlpha(0.7f), 1.5f, _ui.Pixels(1.0));
+    _ui.Draw().FillRect({_area.left, _area.top, _area.left + bar, _area.bottom}, color, 0.0f);
   }
-  const float bar = _ui.Pixels(CARD_BAR_MILLIMETERS);
-  _ui.Draw().FillRect({_area.left, _area.top, _area.left + bar, _area.bottom}, color, 0.0f);
 
   const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS);
   const float glyph = _ui.Body().emPixels;
@@ -349,12 +344,8 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
   _ui.DrawGlyph(_card.loss ? NeuronClient::Glyph::Triangle : GlyphOf(_card.heading),
                 {_area.left + bar + padding, y, _area.left + bar + padding + glyph, y + glyph}, color);
-  if (decision || _tagged)
-  {
-    std::wstring tag = _card.tag;
-    std::ranges::transform(tag, tag.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
-    y += _ui.Label({textLeft, y, textRight, _area.bottom}, tag, smallBold, color);
-  }
+  static_cast<void>(_tagged);
+  y += _ui.Label({textLeft, y, textRight, _area.bottom}, HeadingName(_card.heading), smallBold, color);
 
   // The time and the age are kept, always, at the foot of the card (every fact from afar carries its
   // age); the title and the detail have what is left above them, and the detail is cut to one line
@@ -459,15 +450,17 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   const float glyph = smallBold.emPixels;
   _ui.DrawGlyph(NeuronClient::Glyph::Diamond,
                 {header.left, header.Center().y - glyph * 0.5f, header.left + glyph, header.Center().y + glyph * 0.5f}, theme.needs);
-  _ui.LabelLine({header.left + glyph * 1.6f, header.top, header.right, header.bottom}, L"EVENTS", smallBold, theme.mutedText);
+  TextStyle title = smallBold;
+  title.emPixels = _ui.Body().emPixels * 1.25f;
+  _ui.LabelLine({header.left + glyph * 1.6f, header.top, header.right, header.bottom}, L"EVENTS", title, theme.text);
   const auto decisions = static_cast<std::size_t>(std::ranges::count(cards, RailHeading::NeedsYou, &RailCard::heading));
-  const std::wstring count = std::format(L"{} {}", decisions, decisions == 1 ? L"needs you" : L"need you");
+  const std::wstring count = std::format(L"{} {}", decisions, decisions == 1 ? L"DECISION" : L"DECISIONS");
 
   // The paging buttons sit at the right of the heading; the count stands just left of them.
   const float buttonWidth = rowHeight;
   const Rect nextButton = {header.right - buttonWidth, header.top, header.right, header.bottom};
   const Rect previousButton = {nextButton.left - buttonWidth, header.top, nextButton.left, header.bottom};
-  const float countLeft = header.left + glyph * 1.6f + _ui.Measure(L"EVENTS", smallBold, header.Width()).width + side;
+  const float countLeft = header.left + glyph * 1.6f + _ui.Measure(L"EVENTS", title, header.Width()).width + side;
   _ui.LabelLine({countLeft, header.top, previousButton.left, header.bottom}, count, smallRegular,
                 decisions > 0 ? theme.needs : theme.mutedText);
 
@@ -480,20 +473,12 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
     for (std::size_t i = m_first; i < cards.size(); ++i)
     {
       const RailCard& card = cards[i];
-      float headingHeight = 0.0f;
-      if (StartsSection(cards, i) || i == m_first)
-      {
-        headingHeight = _ui.Measure(L"0", smallBold, width).height * 1.6f;
-      }
+      // No heading over a section: each card names its kind (D178).
+      const float headingHeight = 0.0f;
       const float height = CardHeight(_ui, card, width);
       if (y + headingHeight + height > _area.bottom - side && i > m_first)
       {
         break;
-      }
-      if (headingHeight > 0.0f)
-      {
-        _ui.LabelLine({_area.left + side, y, _area.right - side, y + headingHeight}, HeadingName(card.heading), smallBold, theme.mutedText);
-        y += headingHeight;
       }
       const Rect cardArea = {_area.left + side, y, _area.right - side, std::min(y + height, _area.bottom - side)};
       if (DrawCard(_ui, cardArea, card, i, false))

@@ -21,7 +21,7 @@ struct BaseScreenResult
   bool close = false;           // "Briefing": back to the seat screens
   bool queued = false;          // a build was queued, an answer or a ship sent, or an offer answered; the snapshot is out of date
   bool sheetOpen = false;       // the site, answer, offer or send sheet is on screen
-  bool system = false;          // "System", or a pinch out past the base's widest: out to the system map (D165)
+  bool system = false;          // a pinch out past the base's widest: out to the system map (D165)
   std::optional<RailJump> jump; // a card of the rail, for the system screen to route (SA.8); see RouteJumps
 };
 
@@ -39,7 +39,6 @@ struct BaseLayout
   std::vector<NeuronClient::Rect> siteMarks;  // by site
   std::vector<NeuronClient::Rect> siteLabels; // by site
   NeuronClient::Rect walls;                   // the walls' badge on the rim (D131)
-  std::optional<NeuronClient::Rect> system;   // the "System" button, where it is offered (D165)
 };
 
 /// How far the fingers of one pinch must close, as a share of how far apart they started, before the
@@ -102,10 +101,10 @@ public:
     m_offersBriefing = _offered;
   }
 
-  /// Whether the base view is one of the system screen's planet screens (SA.8, D165): its top bar
-  /// offers "System", a pinch out past its widest goes out to the map, and its rail's jumps are handed
-  /// to the system screen in the result rather than done here, since a jump may land on another
-  /// outpost or the map.
+  /// Whether the base view is one of the system screen's planet screens (SA.8, D165, D175): it has no
+  /// top bar of its own, since the system screen's is shared by both tabs, a pinch out past its widest
+  /// goes out to the map, and its rail's jumps are handed to the system screen in the result rather
+  /// than done here, since a jump may land on another outpost or the map.
   void OfferSystem(bool _offered) noexcept
   {
     m_offersSystem = _offered;

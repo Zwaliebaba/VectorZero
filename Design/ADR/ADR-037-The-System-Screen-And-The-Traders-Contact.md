@@ -1,6 +1,6 @@
 # ADR-037 — The system screen, and the trader's ship as a contact
 
-Status: accepted for review, 7 December 2026. SA.8: the zoom between the system map and the planet screens (D100, D164, D165), and the trader's ship on the map (D140), by ADR-032's plan.
+Status: accepted for review, 7 December 2026. SA.8: the zoom between the system map and the planet screens (D100, D164, D165), and the trader's ship on the map (D140), by ADR-032's plan. Amended by ADR-040: the map's confinement, the body sheet and the "System" button gave way to D175 to D178.
 
 ## Context
 
