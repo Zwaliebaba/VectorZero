@@ -67,6 +67,14 @@ SHOTS = {
   'p-base-cancel': ('base-week1', 'phone', ['tap:Habitat 1']),
   'd-base-start': ('base-start', 'desktop', []),
   'd-base-week1': ('base-week1', 'desktop', []),
+  # The system screen (SA.8, ADR-037): the home group's map, the zoom onto a body, D164's body sheet
+  # and the trader's ship (D140), over a real HostedRun of the first week.
+  't-system-map': ('system-run', 'tablet', ['tap:System', 'wait:500']),
+  'p-system-map': ('system-run', 'phone', ['tap:System', 'wait:500']),
+  't-system-zoom': ('system-run', 'tablet', ['tap:System', 'wait:500', 'body:Veil', 'wait:200']),
+  't-system-veil': ('system-run', 'tablet', ['tap:System', 'wait:500', 'body:Veil', 'wait:500']),
+  'p-system-veil': ('system-run', 'phone', ['tap:System', 'wait:500', 'body:Veil', 'wait:500']),
+  't-system-trader': ('system-run-trader', 'tablet', ['tap:System', 'wait:500']),
 }
 
 

@@ -61,7 +61,8 @@ struct Ship
   /// A settler's founding is done then.
   std::optional<CommonLogic::SimTime> foundingDone;
 
-  /// The force a guard ship is.
+  /// The force a guard ship is. A trader's ship flies with a force of the trader empire beside it,
+  /// which the sensors see (D140, ADR-037); its flight is the ship's own, and the force's the same.
   std::optional<CommonLogic::ForceId> force;
 
   /// A trader's ship: where it came from and goes back to, its goods, and whether they changed hands.

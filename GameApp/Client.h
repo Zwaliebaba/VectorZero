@@ -2,7 +2,6 @@
 
 #include "WindowsHeaders.h"
 
-#include "BaseFeed.h"
 #include "BaseFixture.h"
 #include "BaseScreen.h"
 #include "DevControls.h"
@@ -22,6 +21,7 @@
 #include "SimTime.h"
 #include "StarSystem.h"
 #include "SwapChain.h"
+#include "SystemScreen.h"
 #include "TextSystem.h"
 #include "Ui.h"
 #include "VisitQuestionsScreen.h"
@@ -84,12 +84,13 @@ private:
   /// Tells the visit tracker when the window gains or loses the player's attention.
   void ObserveAttention();
   void ShowDeveloperControls();
-  /// Opens the base view (SA.5), at a launch of the first week or from the developer page: on the seat's own outpost when its
-  /// view has heard of one (ADR-034), otherwise over a fresh fixture of the start (ADR-030), whose
-  /// clock runs with the client's from the moment it opens.
+  /// Opens the base view (SA.5), at a launch of the first week or from the developer page: in the
+  /// first week, the system screen, on the seat's own outpost (SA.8, ADR-037); under --desk, over a
+  /// fresh fixture of the start (ADR-030), whose clock runs with the client's from the moment it opens.
   void OpenBase();
-  /// The base view and its rail, while open. Returns how much sim time may pass before it must be
-  /// drawn again.
+  /// The system screen, or the fixture's base view, and its rail, while open. Returns how much sim
+  /// time may pass before it must be drawn again; a glide of the zoom asks for its frame through
+  /// m_glideDueMilliseconds.
   [[nodiscard]] double ShowBase();
   /// The map of the run _feed is from, of the system its brief names (ADR-035).
   [[nodiscard]] const CommonLogic::StarSystem& SystemOf(const SeatFeed& _feed);
@@ -143,10 +144,11 @@ private:
   CommonLogic::StarSystem m_system; // the run's map, of the system its brief names (ADR-035)
   CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;
   SeatScreens m_seat;
-  std::optional<BaseFixture> m_baseFixture; // the dev page's base view while the seat has no outpost (ADR-030)
-  BaseFeed m_baseFeed;                      // the seat's own outpost, from its reports (ADR-034)
-  CommonLogic::SimDuration m_baseOffset;    // the fixture's clock less the client's
-  BaseScreen m_base;
+  std::optional<BaseFixture> m_baseFixture;           // the dev page's base view while the seat has no outpost (ADR-030)
+  CommonLogic::SimDuration m_baseOffset;              // the fixture's clock less the client's
+  BaseScreen m_base;                                  // the fixture's base view, under --desk
+  SystemScreen m_systemScreen;                        // the first week's map and planet screens (SA.8)
+  std::optional<std::int64_t> m_glideDueMilliseconds; // the zoom's next frame, in wall milliseconds
   bool m_baseOpen = false;
   std::optional<SeatScreens> m_drillSeat; // the drill's screens: their tabs and drafts are not the real run's
   DrillFlow m_drill;
