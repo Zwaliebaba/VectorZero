@@ -7,6 +7,8 @@
 #include <cstddef>
 #include <filesystem>
 #include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 namespace GameApp
@@ -39,6 +41,28 @@ struct RunFile
 
   /// The run at _path, or nothing if there is no file there or Decode refuses it.
   [[nodiscard]] static std::optional<RunFile> ReadFrom(const std::filesystem::path& _path);
+
+  /// What the file at _path says it is, from its first bytes, to name it by when it is set aside:
+  /// "12" for universe format 12 in this build's frame, "frame-2" for a frame this build does not
+  /// read, and "unknown" for a file that is not a run file or is too short to say.
+  [[nodiscard]] static std::wstring FormatNameOf(const std::filesystem::path& _path);
+
+  /// Moves the run at _path aside, in its folder, as "Run.sav.unreadable-<FormatNameOf>", or with
+  /// "-2", "-3" and on after it when that name is taken, so that a run this build cannot read is
+  /// never written over (ADR-006). The path it has now, or nothing when there was no file or it
+  /// could not be moved.
+  [[nodiscard]] static std::optional<std::filesystem::path> SetAside(const std::filesystem::path& _path);
 };
+
+/// The log of the launches' own notes in a run folder: what was set aside, and why.
+inline constexpr const wchar_t* LAUNCH_LOG_FILE_NAME = L"Launch.log";
+
+/// Appends _line, and a CR LF, to Launch.log in _runFolder. True when it was written.
+bool AppendLaunchLog(const std::filesystem::path& _runFolder, std::string_view _line);
+
+/// What a launch does when its run host could not restore Run.sav in _runFolder (ADR-006): sets the
+/// file aside with RunFile::SetAside, and says so in Launch.log, so that the new run's first save
+/// never writes over it. Where it went, or nothing when there was no file or it could not be moved.
+std::optional<std::filesystem::path> SetAsideUnreadableRun(const std::filesystem::path& _runFolder);
 
 } // namespace GameApp

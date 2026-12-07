@@ -6,9 +6,12 @@
 #include "SimTime.h"
 #include "WallClock.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <ios>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -173,6 +176,61 @@ public:
 
     std::filesystem::remove_all(folder);
     Assert::IsFalse(RunFile::ReadFrom(path).has_value(), L"no file reads as no run");
+  }
+
+  TEST_METHOD(AnUnreadableRunIsSetAsideAndNeverWrittenOver)
+  {
+    // ADR-006: a launch that cannot read its run moves it aside, named for its format, before the
+    // new run's first save.
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / L"VectorZeroRunFileSetAsideTests";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    const std::filesystem::path path = RunFile::PathIn(folder);
+    Assert::IsFalse(RunFile::SetAside(path).has_value(), L"no file, nothing set aside");
+
+    // A run file whose universe says "VZSV", format 12.
+    RunFile run = MakeRunFile();
+    run.universe = {std::byte{0x56}, std::byte{0x5A}, std::byte{0x53}, std::byte{0x56},
+                    std::byte{12},   std::byte{0},    std::byte{0},    std::byte{0}};
+    Assert::IsTrue(run.WriteTo(path));
+    Assert::AreEqual(std::wstring(L"12"), RunFile::FormatNameOf(path));
+    const std::optional<std::filesystem::path> first = RunFile::SetAside(path);
+    Assert::IsTrue(first.has_value());
+    Assert::AreEqual(std::wstring(L"Run.sav.unreadable-12"), first.value_or(std::filesystem::path{}).filename().wstring());
+    Assert::IsFalse(std::filesystem::exists(path));
+    AssertSame(run, Held(RunFile::ReadFrom(first.value_or(std::filesystem::path{}))));
+
+    // A second of the same format takes the next name; the first is untouched.
+    Assert::IsTrue(run.WriteTo(path));
+    const std::optional<std::filesystem::path> second = RunFile::SetAside(path);
+    Assert::AreEqual(std::wstring(L"Run.sav.unreadable-12-2"), second.value_or(std::filesystem::path{}).filename().wstring());
+    Assert::IsTrue(std::filesystem::exists(first.value_or(std::filesystem::path{})));
+
+    // A frame this build does not know, and what is no run file at all.
+    {
+      std::ofstream other(path, std::ios::binary);
+      const std::array<char, 8> frameTwo = {'V', 'Z', 'R', 'F', 2, 0, 0, 0};
+      other.write(frameTwo.data(), static_cast<std::streamsize>(frameTwo.size()));
+    }
+    Assert::AreEqual(std::wstring(L"frame-2"), RunFile::FormatNameOf(path));
+    {
+      std::ofstream other(path, std::ios::binary | std::ios::trunc);
+      other << "not a run";
+    }
+    Assert::AreEqual(std::wstring(L"unknown"), RunFile::FormatNameOf(path));
+
+    // What a launch does: the unknown file is set aside under its name, and Launch.log says so.
+    const std::optional<std::filesystem::path> unknown = GameApp::SetAsideUnreadableRun(folder);
+    Assert::AreEqual(std::wstring(L"Run.sav.unreadable-unknown"), unknown.value_or(std::filesystem::path{}).filename().wstring());
+    Assert::IsFalse(std::filesystem::exists(path));
+    Assert::IsFalse(GameApp::SetAsideUnreadableRun(folder).has_value(), L"no file, nothing set aside, nothing logged");
+    std::ifstream log(folder / GameApp::LAUNCH_LOG_FILE_NAME, std::ios::binary);
+    std::string line;
+    std::getline(log, line);
+    Assert::AreEqual(std::string("Run.sav could not be read, and was set aside as Run.sav.unreadable-unknown; a new run began.\r"), line);
+    Assert::IsFalse(static_cast<bool>(std::getline(log, line)));
+    log.close();
+    std::filesystem::remove_all(folder);
   }
 };
 
