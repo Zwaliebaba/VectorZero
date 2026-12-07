@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D167); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D174); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1112,6 +1112,13 @@ In the order the decisions depend on each other.
 | D165 | 2026-12-07 | In A, the way out from the base view to the map is a "System" button and a pinch out past the base's widest zoom, a discrete step rather than D100's continuous pinch. The game still opens on the base (D91). See `Overhaul.md`. |
 | D166 | 2026-12-07 | There is one send-ship sheet: the base view's ships strip opens it with a destination chosen from a list, and a body sheet's "Send a ship here" opens it with the destination filled in. See `Overhaul.md`. |
 | D167 | 2026-12-07 | After a sack at home, the raiders leave with their plunder, and the raid closes as "sacked": one sack, and the siege ends with it. For the overhaul's bases only, as D135. Why: a home's siege clock is 7 days, so under the old rule the scout's siege, sacked on day 12, would run on to a second sack past stage A. The 7-day siege's length is left to G0's tuning (noted, not decided). See `Overhaul.md` 2.11. |
+| D168 | 2026-12-07 | D116's "the median visit is longer than 10 minutes by day 4" means the median of the visits on day 4 itself. Why: by day 4 the novelty is gone, so the question is whether visits are still long; days 1 to 3 are long anyway from learning. See `Overhaul.md` 2.14. |
+| D169 | 2026-12-07 | While the seat is docked, "You" shows as a small badge on its base's mark on the system map, not as a mark that can be tapped; undocked, the seat keeps its own mark. Built after the pause. See `Overhaul.md` 2.14. |
+| D170 | 2026-12-07 | An open offer stays on the rail as a decision whose decide-by is its expiry, as ADR-033 chose; there is no "Worth a look" section. See `Overhaul.md` 2.14. |
+| D171 | 2026-12-07 | "Standing orders lead" stays tradable, as D80 left it. See `Overhaul.md` 2.14. |
+| D172 | 2026-12-07 | The length of a home's 7-day siege is tuned from G0's data, with no change before G0; G0's logs show whether besieged players stop returning. See `Overhaul.md` 2.14. |
+| D173 | 2026-12-07 | The art direction under procedural drawing is decided after G0, in a pass between G0 and stage B, with mockups for the owner. See `Overhaul.md` 2.14. |
+| D174 | 2026-12-07 | The new tutorial stays parked until after G0; if SA.7's hints do not carry newcomers through the first session (D50), it comes next, shaped by G0. See `Overhaul.md` 2.14. |
 
 ## 13. Glossary
 

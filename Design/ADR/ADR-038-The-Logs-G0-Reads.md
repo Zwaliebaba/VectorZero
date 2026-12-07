@@ -61,7 +61,7 @@ The row's detail names each thing in flight and when it is due, counted from the
 
 Day 1 is the local date of the first visit that counts. Rows of a run that stopped counting, after a developer control, are left out.
 
-**Open reading, for the owner.** D116's change-course line says "the median visit is longer than 10 minutes by day 4". That reads two ways: the median of each day, up to and including day 4, or the median over days 1 to 4 together. The report prints both and chooses neither.
+**Open reading, for the owner.** D116's change-course line says "the median visit is longer than 10 minutes by day 4". That reads two ways: the median of each day, up to and including day 4, or the median over days 1 to 4 together. The report prints both and chooses neither. The owner chose the first on 7 December 2026: the median of day 4's own visits (D168). The report's labels say so; its code is unchanged.
 
 ### Tests
 

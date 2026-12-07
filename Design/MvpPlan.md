@@ -37,13 +37,11 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 - SA.9's retirement, which the plan puts before G0;
 - the owner's runs of the first week on the device, below.
 
-**The owner's open readings**, which the work could not settle:
-- **D116's "the median visit is longer than 10 minutes by day 4".** It reads as the median of each day up to day 4, or as the median over days 1 to 4. `Tools/G0Report` prints both (ADR-038).
-- **"You" on the system map.** The seat's mark is left off the home group's map while the seat is docked, since it would stand on its base's body (ADR-037).
-- **The Whys of D164 to D166,** adopted from the conductor's draft (`Overhaul.md` 2.13), to be confirmed.
-- **Offers on the rail as decisions that expire.** An open offer is shown in the rail's decision section; it could instead have a section of its own (ADR-033).
-- **The length of a home's 7-day siege,** left to G0's tuning (`Overhaul.md` 2.11, the note after D167).
-- **The logs' run clock.** Every log's run-time column reads its clock from the Ruler's Desk's 07:00, so in the first week the clock part is 12 hours off what the player sees. The elapsed part, which `Tools/G0Report` reads, is right (ADR-038, "Not done here"). It was to be fixed with research orders, and is not.
+**The owner's readings**, which the work could not settle, were answered on 7 December 2026 as D168 to D174 (`Overhaul.md` 2.14), and the Whys of D164 to D166 were confirmed. None is open.
+
+**Next steps after the pause,** besides the views session's below:
+- **"You" on the system map (D169).** While the seat is docked, a small "You" badge on its base's mark; undocked, its own mark, as now. SA.8 left it off while docked (ADR-037).
+- **The logs' run clock, a fix.** Every log's run-time column reads its clock from the Ruler's Desk's 07:00, so in the first week the clock part is 12 hours off what the player sees. The elapsed part, which `Tools/G0Report` reads, is right (ADR-038, "Not done here").
 
 **The owner's to-dos:**
 - **Run the first week natively,** on x64 and on the ARM64 device. The first launch of the new build cannot read the old save. It sets it aside, keeping it, and starts a new first week (#63).
