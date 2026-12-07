@@ -119,12 +119,17 @@ ModuleCost CancelRefund(ModuleKind _kind, std::int32_t _level, bool _underWay) n
 
 std::int32_t CommandLevelFor(ModuleKind _kind) noexcept
 {
-  return _kind == ModuleKind::Defenses || _kind == ModuleKind::Dock ? DEFENSES_DOCK_COMMAND_LEVEL : 1;
+  return _kind == ModuleKind::Dock ? DOCK_COMMAND_LEVEL : 1;
 }
 
 bool IsStaffed(ModuleKind _kind) noexcept
 {
   return _kind != ModuleKind::Command && _kind != ModuleKind::Habitat;
+}
+
+bool TakesSite(ModuleKind _kind) noexcept
+{
+  return _kind != ModuleKind::Defenses;
 }
 
 std::int32_t StaffFor(ModuleKind _kind, std::int32_t _level) noexcept

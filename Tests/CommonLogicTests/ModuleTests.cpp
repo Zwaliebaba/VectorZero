@@ -73,6 +73,16 @@ public:
     Assert::AreEqual(std::string("Defences"), std::string(CommonLogic::ModuleName(ModuleKind::Defenses)));
   }
 
+  // D131: every kind stands on a build site but Defences, the base's walls.
+  TEST_METHOD(OnlyDefensesTakeNoSite)
+  {
+    for (std::uint8_t index = 0; index < CommonLogic::MODULE_KIND_COUNT; ++index)
+    {
+      const auto kind = static_cast<ModuleKind>(index);
+      Assert::AreEqual(kind != ModuleKind::Defenses, CommonLogic::TakesSite(kind));
+    }
+  }
+
   // D98: one staff at levels 1 and 2, two at 3 and 4, and so on; Command and Habitat need none.
   TEST_METHOD(StaffGrowsEveryTwoLevels)
   {
@@ -106,14 +116,14 @@ public:
     Assert::AreEqual(0, CommonLogic::CommandCrews(6));
   }
 
-  // Command 1 allows every kind but Defences and the Dock, which need Command 2.
-  TEST_METHOD(DefensesAndTheDockNeedCommandTwo)
+  // Command 1 allows every kind but the Dock, which needs Command 2; Defences 1 needs only Command 1
+  // (D133).
+  TEST_METHOD(OnlyTheDockNeedsCommandTwo)
   {
     for (std::uint8_t kind = 0; kind < CommonLogic::MODULE_KIND_COUNT; ++kind)
     {
       const auto module = static_cast<ModuleKind>(kind);
-      const bool late = module == ModuleKind::Defenses || module == ModuleKind::Dock;
-      Assert::AreEqual(late ? 2 : 1, CommonLogic::CommandLevelFor(module));
+      Assert::AreEqual(module == ModuleKind::Dock ? 2 : 1, CommonLogic::CommandLevelFor(module));
     }
   }
 

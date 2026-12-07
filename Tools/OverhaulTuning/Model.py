@@ -78,6 +78,12 @@ READ_SECONDS = 60                     # reading the rail at the start of a visit
 SECONDS_PER_DECISION = 30             # choosing, besides the taps
 
 
+def Accepts(own, enemy):
+  """Whether a side that counts own fights an enemy that counts enemy, at the accepted odds (Fight.h Accepts)."""
+  most, least = T.ACCEPTED_ODDS
+  return least * enemy <= most * own
+
+
 class Run:
   def __init__(self, pattern, order, upkeep=True):
     self.pattern = pattern
@@ -232,17 +238,29 @@ class Run:
     return None
 
   def Fight(self, raid):
-    """Section 13's fight, simplified to the guard and the dug-in points at Cradle against one raid."""
-    guard, dugIn, raider = self.Guards(), self.DugIn(), raid['strength']
-    against = f'guard {guard} + dug in {dugIn} against {raider:g}'
-    if guard == 0 and dugIn == 0:
-      return f'{against}: a siege of the home; plundered after 7 days unless bought off (20 materials) or relieved'
+    """Section 13's fight as GameLogic plays it (World::Arrive, CommonLogic::Fight), at Cradle against one raid.
+    Dug-in points count only for a guard at its own settlement (EffectivePoints): with no guard there is no
+    defender, and the home is besieged. The raider, arriving, decides first whether to fight at its odds, then the
+    guard at its own; a guard that will not fight goes inside the walls. At double strength the stronger side wins
+    outright and loses half the loser's points; otherwise each loses half the other's, at least one, and a die adds
+    one more to one side."""
+    guard, raider = self.Guards(), raid['strength']
+    dugIn = self.DugIn() if guard > 0 else 0
     counted = guard + dugIn
+    against = f'guard {guard} + dug in {dugIn} against {raider:g}'
+    siege = 'a siege of the home; plundered after 7 days unless bought off (20 materials) or relieved'
+    if guard == 0:
+      return f'{against}: no defender, {siege}'
+    if not Accepts(raider, counted):
+      return f'{against}: the raider refuses battle and goes home, the guard loses 0'
+    if not Accepts(counted, raider):
+      return f'{against}: the guard refuses battle and is taken inside the walls; {siege}'
     if counted >= 2 * raider:
-      return f'{against}: the raider is destroyed, the guard loses 0'
-    if counted * 2 <= raider:
-      return f'{against}: the guard refuses battle and is taken inside the walls; a siege of the home'
-    return f'{against}: each side loses 1 (it hurts)'
+      return f'{against}: the raider is destroyed, the guard loses {raider // 2}'
+    if raider >= 2 * counted:
+      return f'{against}: the guard is destroyed; {siege}'
+    return (f'{against}: each side loses {max(1, raider // 2)} and {max(1, guard // 2)}, and the die one more to '
+            f'one of them (it hurts)')
 
   # ── What may be built (D85, D97, D98) ────────────────────────────────────────────────────────────────────────
   def Projected(self, name, kind):

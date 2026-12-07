@@ -72,8 +72,8 @@ MODULES = {
   'Lab': Module('Lab', [1, 3, 6], 2.0, 0.5, True, 1, homeOnly=True),
   'Shipyard': Module('Shipyard', [1, 4, 7], 2.0, 0.5, True, 1),
   'Array': Module('Array', [1, 3, 5, 7], 1.5, 0.0, True, 1),
-  'Defences': Module('Defences', [3, 4, 5, 6, 7], 2.0, 0.0, True, 2, research='Dug-in defences',
-                     researchFrom=2),  # no site (D131); level 1 needs no research (D133)
+  'Defences': Module('Defences', [3, 4, 5, 6, 7], 2.0, 0.0, True, 1, research='Dug-in defences',
+                     researchFrom=2),  # no site (D131); level 1 needs Command 1 and no research (D133)
   'Dock': Module('Dock', [3, 4, 5, 6, 7], 1.5, 0.0, True, 2),
 }
 
@@ -115,6 +115,9 @@ ARRAY_REACH = [(40.0, 0.3, 100_000),       # hard burns across the system: the f
 ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3
 
 DEFENCES_DUG_IN_POINTS = [1, 2, 3, 4, 5]   # level 1 is today's one dug-in point (Tuning.h DUG_IN_POINTS)
+# The odds both sides fight by: three to two, the default every force starts with (Fight.h, D19). A side fights
+# when the enemy counts no more than 3/2 of what it counts itself.
+ACCEPTED_ODDS = (3, 2)
 COMMAND_BERTHS = 2
 DOCK_BERTHS = [2, 4, 6, 8, 10]             # berths beyond Command's own
 
@@ -197,9 +200,10 @@ UPKEEP_PROPELLANT_TENTHS_PER_POINT_PER_DAY = 2
 
 # ── The scripted raids (D50, D115, D122) ─────────────────────────────────────────────────────────────────────────
 # (name, launch day and hour, strength on section 13's scale). Each launches from the raider's base at 1 g and is
-# sighted as it launches. The day-3 scout is weaker than one guard ship (D122): half a point, below Arden's smallest
-# raid of one. The first raid that can hurt comes in week 2: two points, which one guard alone cannot beat.
-RAIDS = [('Raider scout', (3, 10), 0.5),
+# sighted as it launches. The day-3 scout has one point (D134): points stay whole, as GameLogic holds them, and one
+# guard ship dug in at Cradle makes it refuse battle at 3:2. The first raid that can hurt comes in week 2: two
+# points, which one guard alone cannot beat.
+RAIDS = [('Raider scout', (3, 10), 1),
          ('Raid', (9, 10), 2)]
 RAIDER_THRUST_G = 1.0
 
