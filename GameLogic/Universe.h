@@ -575,6 +575,15 @@ private:
   /// _empire's Lab finishes _item: it is researched, and the Lab starts the next that waits.
   void FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item);
 
+  /// Takes the one completion pending for _item, under way in _empire's Lab until _done, out of the
+  /// event queue.
+  void CancelResearchDone(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item, CommonLogic::SimTime _done);
+
+  /// Takes _by off the item under way in _empire's Lab now, as a survey find does (D120, ADR-033):
+  /// it is done _by sooner, and now at the soonest, and its completion moves with it; what is left
+  /// over is lost. False, changing nothing, when no Lab stands or nothing is under way.
+  bool HastenResearch(CommonLogic::EmpireId _empire, CommonLogic::SimDuration _by);
+
   /// _empire's research, or nothing before its first item is ordered.
   [[nodiscard]] Research* ResearchFor(CommonLogic::EmpireId _empire) noexcept;
 

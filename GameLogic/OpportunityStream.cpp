@@ -5,6 +5,7 @@
 #include "LightDelay.h"
 #include "Pool.h"
 #include "SaveArchive.h"
+#include "Ship.h"
 #include "Universe.h"
 
 #include <cstddef>
@@ -167,11 +168,13 @@ void OpportunityStream::Land(Universe& _universe, std::uint32_t _index)
   OpportunityOffer& opportunity = m_opportunities[_index];
   const CommonLogic::OpportunityTuning& tuning = CommonLogic::TuningOf(opportunity.kind);
 
-  // A trader's goods change hands when its ship docks, hours from now, and are paid for then (D125).
+  // A trader's goods change hands when its ship docks, hours from now, and are paid for then, from
+  // what the stores hold above their reserves; if they cannot pay then, nothing changes hands (D125,
+  // ADR-033). Nothing is paid when the answer lands, so a trader's offer never lapses for want of
+  // goods; it lapses only when no ship can be sent.
   if (opportunity.kind == OpportunityKind::TraderOffersPropellant || opportunity.kind == OpportunityKind::TraderOffersMaterials)
   {
-    opportunity.state = OpportunityState::Taken;
-    CallTrader(_universe, opportunity);
+    opportunity.state = CallTrader(_universe, opportunity) ? OpportunityState::Taken : OpportunityState::Lapsed;
     return;
   }
 
@@ -223,21 +226,43 @@ void OpportunityStream::Land(Universe& _universe, std::uint32_t _index)
   }
 }
 
-void OpportunityStream::TakeHoursOffResearch(Universe& _universe, std::int64_t _hours)
+void OpportunityStream::TakeHoursOffResearch(Universe& _universe, std::int64_t _hours) const
 {
-  // HOOK(SA.2): take _hours off the item the Lab is researching, once research exists. Until then a
-  // survey find, taken, is recorded and does nothing else.
-  static_cast<void>(_universe);
-  static_cast<void>(_hours);
+  // The find is taken whether or not anything is under way; with no Lab or nothing under way, its
+  // hours are lost, and nothing is banked for the next item (ADR-033).
+  static_cast<void>(_universe.HastenResearch(_universe.m_world.PlaceAt(m_region).empire, SimDuration::Hours(_hours)));
 }
 
-void OpportunityStream::CallTrader(Universe& _universe, const OpportunityOffer& _offer)
+bool OpportunityStream::CallTrader(Universe& _universe, const OpportunityOffer& _offer) const
 {
-  // HOOK(SA.3): send a trader's ship to the home base, to swap TuningOf(_offer.kind)'s cost for its
-  // gain when it docks (D125). Until the ship exists an offer, taken, is recorded and does nothing
-  // else: nothing is paid and nothing is delivered.
-  static_cast<void>(_universe);
-  static_cast<void>(_offer);
+  // The trader calls at the home base, Cradle (D125), from the home bound group, so that it docks
+  // within hours (D139): from the group's first body that is not the base's own, Veil in Valen. It
+  // brings the offer's gain and takes its cost, in tenths.
+  const std::optional<std::uint32_t> home = _universe.HomeOutpostOf(_universe.m_world.PlaceAt(m_region).empire);
+  if (!home.has_value())
+  {
+    return false;
+  }
+  const CommonLogic::StarSystem& system = _universe.System();
+  const CommonLogic::BodyId base = _universe.m_world.SettlementAt(_universe.m_outposts[*home].SettlementOf()).body;
+  std::optional<CommonLogic::BodyId> from;
+  for (std::size_t index = 0; index < system.BodyCount() && !from.has_value(); ++index)
+  {
+    const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
+    if (body != base && system.SameGroup(body, base))
+    {
+      from = body;
+    }
+  }
+  if (!from.has_value())
+  {
+    return false;
+  }
+  const CommonLogic::OpportunityTuning& tuning = CommonLogic::TuningOf(_offer.kind);
+  TraderGoods goods;
+  goods.brings = {tuning.gainMaterials * CommonLogic::TENTHS_PER_UNIT, tuning.gainPropellant * CommonLogic::TENTHS_PER_UNIT};
+  goods.takes = {tuning.costMaterials * CommonLogic::TENTHS_PER_UNIT, tuning.costPropellant * CommonLogic::TENTHS_PER_UNIT};
+  return _universe.DispatchTrader(*home, *from, goods).has_value();
 }
 
 void OpportunityStream::Serialize(NeuronCore::SaveArchive& _archive)

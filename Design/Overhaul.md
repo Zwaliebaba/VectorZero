@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D143); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D162); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D143). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D162). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
 
 **Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -209,6 +209,8 @@ The times are illustrative, and are to be retuned to D95's curve.
 
 **Decided (D107). Working names.** The star is Valen. The home group is Hollin, a gas giant, with Cradle as the moon the run starts on and Veil as the near moon. The far group is Tessaly, with the colony Tessaly Reach. Marrow is an unclaimed group. They are working names, used in the design from now on, and can change later. Arden's names are unchanged: Arden stays the test scenario (D86).
 
+**Amended (D144).** B founds its governed colony at Marrow, not at Tessaly Reach as D107 and the mockups name it; Tessaly stays the further group for later. D107's text and the mockups are not rewritten.
+
 ### 2.7 Today's build, and the work in flight
 
 **Decided (D86). Arden in month 3 stays, as a test scenario.** The new game starts at an outpost. The Arden month-3 scenario remains, for testing the rules (G1's sweeps) and as a reference for what an empire grows into. It changes where a new run begins, which D31 set at month 3 for the MVP.
@@ -355,9 +357,17 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 **Why.** The owner wants to play the new game by default now, even though the rail's raid cards and the ship orders are still to come.
 
+**Decided (D139). The trader's ship starts near Hollin, in the home group.** A trader's offer, taken, sends a trader's ship from the home bound group, so that it docks at Cradle within hours, as D125 says: from Veil, 3 h 33 at 1 g. The offer still arises at Marrow.
+
+**Why.** From Marrow, where the offer arises, the ship took more than two days to dock, which is not D125's "hours later".
+
+**Decided (D140). The trader's ship becomes visible on the map with SA.8's map work, not before.** Until then the ship is not seen, and a trade shows on the rail as news when the ship docks. ADR-032 holds the plan: a neutral trader empire or a new kind of contact, with the Governor changed so that a trader is no threat.
+
+**Why.** Making the ship a contact touches the sensors, the tracks and the Governor's threats, which is more than the hooks of stage A should carry; SA.8 builds the map it is seen on.
+
 ### 2.12 Stage B's shape
 
-The owner decided these on 7 December 2026, when stage B was planned. The tasks for B are in `MvpPlan.md` 2.2, and the questions they leave are under "Open for B" in section 4. The brief that carried these decisions gave no reasons of the owner's: each **Why** below gives the reason D115 and section 4 already state, and names them.
+The owner decided these on 7 December 2026, when stage B was planned: its gate, start and scope (D141 to D143), then the questions its plan raised (D144 to D162). The tasks for B are in `MvpPlan.md` 2.2. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft.
 
 **Decided (D141). B's gate: returns hold into week 3.** Each player keeps returning on at least 5 of 7 days, without being asked, through week 2 and through week 3, as G0 asks of week 1 (D116); and each player founds a governed colony (D90). The model's measure of empty visits, about 1 visit in 10 in week 2 (3.1), is checked against SA.10's logs, and it is not a pass criterion. The gate is `MvpPlan.md`'s G1B. This settles the open item on B's gate.
 
@@ -387,9 +397,163 @@ The owner decided these on 7 December 2026, when stage B was planned. The tasks 
 - the governor's plan (D110, D112), the temperament (D111), replacement by travel (D113) and the governor's requests (D114);
 - the system map, with its far places faded and drawn as last reported (D93, D101).
 
-Several colonies are set aside for B. Which group the colony is founded in is open (section 4, B1).
+Several colonies are set aside for B. The colony is founded at Marrow (D144).
 
 **Set aside:** more than one governed colony in B.
+
+#### B's questions, answered
+
+The owner answered the questions B's plan left open on 7 December 2026, adopting the conductor's recommendation on each, with Marrow named for the colony (D144). The options set aside are the draft's alternatives.
+
+**Decided (D144). The colony is founded at Marrow, and Tessaly stays the further group for later.** Marrow is 0.6 AU and 5 light-minutes from Hollin. A settler at its 0.3 g reaches it in 4 d 1 h (3.1's flights, measured). With the charter on day 8 rushed and between day 10 and day 11 in normal play (3.1), a settler built ahead and sent at once founds there, after its two days, around day 14 rushed and day 17 normally: worked from 3.1's figures, not run in the model. The colony feels far through governance and summaries (D145), not through light-hours. This amends D107 and the mockups (D104), which name Tessaly Reach as the governed colony; their text is not rewritten.
+
+**Why.** Tessaly, at 34.8 AU and 4 h 49 of light, takes a settler 30 d 19 h at 0.3 g, and even a 1 g ship 16 d 20 h (measured), so no colony could be founded there inside B and D141 could not be passed. And any group a 0.3 g settler reaches inside a week lies within about 1.8 AU, 15 light-minutes (worked by 3.1's rule of `2√(d/a)`): light-hours of delay and a colony founded inside B cannot both be had.
+
+**Set aside:**
+
+- Tessaly as laid out, unreachable inside B.
+- Tessaly moved in, which brings its delay down to minutes as well.
+
+**Decided (D145). A governed colony reports as a far region does, whatever its distance.** It sends the daily summary (D9, D60), and anything that has a clock breaks through at once (D51). Its screen is drawn from those reports, and ages through the day (D93).
+
+**Why.** "Governed" is the charter's line (D90). At Marrow's 5 light-minutes a colony that reported every change, as Cradle's outpost does (ADR-034), would be drawn almost live, and D93's fading would barely show.
+
+**Set aside:**
+
+- Every change, as at home, with its 5-minute stamp.
+- By light-time, at ADR-011's hour, under which Marrow counts as near.
+
+**Decided (D146). A new colony starts as a founding in A does.** Command 1 (ADR-032), with Marrow sized as Veil is, two sites fewer and Command 4 at most (a guess); its own region, with empty stores but for a cargo the settler carries from home, sized in SB.1's model.
+
+**Why.** It reuses the founding A already built, and leaves the governor something to build from the first day.
+
+**Set aside:**
+
+- Cradle's start (D94): Command, Mine and Ice works at level 1.
+- Empty stores, with the first goods arriving by convoy only.
+
+**Decided (D147). What the governor builds with the dial.** The project first, whenever the stores above the supply rule's keep can pay for its next level. Then, on grow, the cheapest useful level of Mine, Ice works, Depot, Habitat or Command, as the model's greedy player chooses; on arm, Defences, then guard ships once its Shipyard can build them.
+
+**Why.** The project is what lets a player say the colony did what they told it (D110), and one rule for the rest is the rule the model already plays.
+
+**Set aside:**
+
+- A fixed build list for each setting of the dial.
+- A mix weighted by the temperament (D111).
+
+**Decided (D148). The supply rule, and D45's policy for what lies above a store's limit.** One rule per region: "keep so many days of each good, and send the rest to" a named region, the days chosen from a short list. A freighter leaves when the surplus fills one. At the colony it is the governor's rule (D110). At home, what lies above the limit is still lost, with A's warning (D127), until the player sets the same rule there. This is the policy D127 deferred to B.
+
+**Why.** One rule serves both regions, and nothing at home changes behind the player's back.
+
+**Set aside:**
+
+- At home, shipping the surplus to the colony by default.
+- Spending the surplus on the next build in the queue.
+
+**Decided (D149). Convoy escort is ADR-012's Escort aim, unlocked by research.** The Convoy escort item (D108) unlocks the Escort aim for a guard ship. A convoy is met only at the ends of its flight (ADR-011). B scripts no raid on a convoy.
+
+**Why.** It reuses the escort already built, and B's threat is the raid on the colony (D150).
+
+**Set aside:**
+
+- A scripted raid on a convoy at the colony's dock in week 3.
+- Convoy escort left out of B.
+
+**Decided (D150). B's raids.** A's raid on day 9 stays. One scripted raid falls on the colony in week 3, sized in SB.1 so that a colony with neither Defences nor a request for reinforcements answered is besieged and sacked, Arden's half of what lies above the reserve (3.1), and a colony that digs in or is reinforced holds. That is the harm D137 deferred to B, inside D12's week.
+
+**Why.** It tests the governor's temperament and its request for reinforcements (D111, D114) against a real loss.
+
+**Set aside:**
+
+- Raids on the home group only.
+- A raiders' base that can be found and struck, as Arden's is.
+
+**Decided (D151). A far colony's timers run as fast as any base's.** One curve (D95) for every base.
+
+**Why.** A governed colony is slow because it is far, not because its timers differ.
+
+**Set aside:**
+
+- A step faster at the colony, so that it grows inside B.
+- A colony that starts at higher levels.
+
+**Decided (D152). The home group's settlements stay hand-run after the charter.** Cradle and Veil are run by hand as before (D82, D90). Only the screen the game opens on changes (D91).
+
+**Why.** D90 draws the line between hand and governor at the bound group, and the charter does not move it.
+
+**Set aside:**
+
+- Veil handed to a governor too.
+- The home group as a governed region, governed from the seat.
+
+**Decided (D153). D123's retune of scale lowers the Mine curve's upper levels.** A point of strength stays at Arden's 20 materials. The new curve is set on SB.1's run, after G0, since it changes A's figures. The model measured 26 to 28 materials a day by day 14, against Arden Home's 10 (3.1).
+
+**Why.** 3.1's units are Arden's, so that a raid, a sack and a guard mean the same in both; the Mine curve is a chosen guess, and the price of strength is not.
+
+**Set aside:**
+
+- Raising the price of strength.
+- Both, by smaller steps.
+
+**Decided (D154). B runs to day 21.** It is weeks 2 and 3 of the run, the span D141 judges. The colony is governed for a week or so (D144).
+
+**Why.** It is the span the gate is stated over.
+
+**Set aside:** running to day 28, so that the colony is governed for a fortnight, with week 4 measured and not judged.
+
+**Decided (D155). Loading an A save resumes the run where it was saved.** A run's clock is the wall clock (ADR-015), so a G0 save opened weeks later in B's build would catch up those weeks. Loading it into B's build moves the run's clock anchor so that the run resumes at the moment it was saved. The pause is logged, and its days do not count against returns.
+
+**Why.** D142 makes A and B one run, and a run that caught up a pause between builds would begin B with weeks nobody played.
+
+**Set aside:**
+
+- B's build ready before G0 ends, so that the run never pauses.
+- Catching up the pause, as any absence is.
+
+**Decided (D156). The temperament is chosen when the settler is sent,** since the governor sails with it, and again for each replacement (D113). This reads D111's "chosen at the charter".
+
+**Why.** A temperament belongs to a governor, and the charter is one item of research for the empire.
+
+**Set aside:** choosing it once, when the charter's research is done.
+
+**Decided (D157). A new governor travels as an errand of any ship from the home Shipyard.** The survey ship is the cheapest, and reaches Marrow in 2 d 5 h at 1 g (measured).
+
+**Why.** It needs no new kind of ship, and D113's real time is the flight.
+
+**Set aside:**
+
+- A ship kind of its own.
+- Only in a settler.
+
+**Decided (D158). What sends B back for change.** If more than about 1 visit in 5 is empty in week 2 or in week 3, the ceiling 3.1 checks D120 against, the stream of opportunities and the governor's requests are revisited before more is built. It adds a change of course to D141, which set none.
+
+**Why.** It is the ceiling the model already holds the stream to, so the gate and the model read the same measure.
+
+**Set aside:** no change of course, as D141 alone gave.
+
+**Decided (D159). G1B is played by G0's players, on their own saves** (D142). A player who missed G0 starts at day 1 on B's build.
+
+**Why.** D142 makes B the continuation of A's run.
+
+**Set aside:** fresh runs for everyone.
+
+**Decided (D160). The colony's group gains a second small body,** so that all four of D114's requests can arise, permission to found among them. Marrow and Tessaly each hold one body (ADR-033).
+
+**Why.** Without it the fourth request can never be made.
+
+**Set aside:** leaving the fourth request out of B.
+
+**Decided (D161). Upkeep stays out of B,** unless SB.1's run shows it changes something a player sees. 3.1 kept it out of A, to wait for B's fleets.
+
+**Why.** In A the model found it changed nothing a player sees (3.1); a rule with no visible effect is a rule to explain for nothing.
+
+**Set aside:** upkeep from B, at a rate SB.1 measures.
+
+**Decided (D162). The stream of opportunities goes on through weeks 2 and 3** at A's rate, at Cradle (D120). The colony gets none in B.
+
+**Why.** It keeps what the model measured for week 2, and the colony's visits are filled by its governor's requests.
+
+**Set aside:** opportunities that arise at the colony and reach the seat at light speed.
 
 ## 3. The outpost's modules
 
@@ -598,120 +762,9 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 
 ## 4. Open
 
-1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123), and with it how hard a raid hurts: the week-2 raid's weight, which costs a rushed player one Defences level in A (D136, D137). How B retunes them is B10 below.
+1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123) by lowering the Mine curve's upper levels (D153), and how hard a raid hurts by B's raid on the colony (D150, after D136 and D137); both are set on SB.1's run.
 2. **Art direction under procedural drawing.**
 3. **The new tutorial,** redesigned for the new interaction (D87).
-4. **B's gate. Settled by D141:** returns on at least 5 of 7 days through weeks 2 and 3, and a governed colony founded by each player. What sends B back for change is B15 below.
+4. **B's gate. Settled by D141:** returns on at least 5 of 7 days through weeks 2 and 3, and a governed colony founded by each player; what sends B back for change is D158.
 5. **Whether standing orders lead** stays open for trade (D80).
 6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96), and what fills a quiet visit is now partly answered: governors' requests (D114), research picks, base builds, and the stream of opportunities (D120), which brings the model's empty normal visits in week 2 down to about 1 in 10 (3.1). Whether that is enough is open until it is played; G1B plays it, through week 3 (D141).
-
-### Open for B
-
-The questions stage B's plan (`MvpPlan.md` 2.2) cannot settle from the decisions. Each gives the option recommended to the owner and its alternatives. None is decided. Figures are 3.1's, or worked from them by 3.1's rule of `2√(d/a)` and marked so, or marked as guesses.
-
-**B1. Which group the far colony is founded in.**
-
-- **Recommended: Marrow,** 0.6 AU and 5 light-minutes from Hollin. A settler at its 0.3 g reaches it in 4 d 1 h (3.1's flights, measured). With the charter on day 8 rushed and between day 10 and day 11 in normal play (3.1), a settler built ahead and sent at once founds there, after its two days, around day 14 rushed and day 17 normally: worked from 3.1's figures, not run in the model. Tessaly Reach's name (D107) can move to it, or Marrow keep its own.
-- **Tessaly as laid out,** 34.8 AU and 4 h 49 of light. A settler takes 30 d 19 h at 0.3 g, and even a 1 g ship 16 d 20 h (measured), so no colony is founded there inside B, and D141 cannot be passed.
-- **Tessaly moved in.** Any group a 0.3 g settler reaches inside a week lies within about 1.8 AU, 15 light-minutes; inside a week at 1 g, within about 6 AU, 50 light-minutes (worked by 3.1's rule). Light-hours of delay and a colony founded inside B cannot both be had.
-
-**B2. How a governed colony reports.** At Marrow's 5 light-minutes a colony that reports every change, as Cradle's outpost does (ADR-034), is drawn almost live, and D93's fading barely shows.
-
-- **Recommended: as a far region,** whatever the distance: the daily summary (D9, D60), with anything that has a clock breaking through at once (D51). "Governed" is the charter's line (D90), so a governed colony reports as D9's far region does, and its screen ages through the day.
-- By every change, as at home, with its 5-minute stamp.
-- By light-time, at ADR-011's hour, under which Marrow counts as near.
-
-**B3. What a new colony starts with.**
-
-- **Recommended:** what a founding in A gives (ADR-032): Command 1, with Marrow sized as Veil is, two sites fewer and Command 4 at most (a guess); its own region and empty stores, but for a cargo the settler carries from home, sized in SB.1's model.
-- Cradle's start (D94): Command, Mine and Ice works at level 1.
-- Empty stores, the first goods arriving by convoy only.
-
-**B4. What the governor builds with the grow/arm dial.**
-
-- **Recommended:** the project first, whenever the stores above the supply rule's keep can pay for its next level; then, on grow, the cheapest useful level of Mine, Ice works, Depot, Habitat or Command, as the model's greedy player chooses; on arm, Defences, then guard ships once its Shipyard can build them.
-- A fixed build list for each setting of the dial.
-- A mix weighted by the temperament (D111).
-
-**B5. The supply rule's form, and D45's policy for what lies above a store's limit** (deferred to B by D127).
-
-- **Recommended:** one rule per region, "keep so many days of each good, send the rest to" a named region, the days chosen from a short list; a freighter leaves when the surplus fills one. At the colony it is the governor's rule (D110). At home what lies above the limit is still lost, with A's warning (D127), until the player sets the same rule there.
-- At home, ship the surplus to the colony by default.
-- Spend the surplus on the next build in the queue.
-
-**B6. Convoy escort.**
-
-- **Recommended:** the Convoy escort research (D108) unlocks ADR-012's Escort aim for a guard ship; a convoy is met only at the ends of its flight (ADR-011); B scripts no raid on a convoy.
-- A scripted raid on a convoy at the colony's dock in week 3, so that escort is tested.
-- Convoy escort left out of B.
-
-**B7. B's raids, and their weight (D137).**
-
-- **Recommended:** A's week-2 raid stays (day 9), and one scripted raid falls on the colony in week 3. It is sized in SB.1 so that a colony with neither Defences nor a request for reinforcements answered is besieged and sacked, Arden's half of what lies above the reserve (3.1), and a colony that digs in or is reinforced holds. That is the harm D137 deferred, inside D12's week.
-- Raids on the home group only.
-- A raiders' base that can be found and struck, as Arden's is.
-
-**B8. How much faster a far colony's timers run.**
-
-- **Recommended: not at all.** One curve (D95) for every base: a governed colony is slow because it is far, not because its timers differ.
-- A step faster at the colony, so that it grows inside B.
-- A colony that starts at higher levels (B3).
-
-**B9. The home group's hand-run settlements after the charter.**
-
-- **Recommended: unchanged.** Cradle and Veil stay hand-run (D82, D90). Only the screen the game opens on changes (D91).
-- Veil may be handed to a governor too.
-- The home group becomes a governed region, governed from the seat.
-
-**B10. D123's retune of scale.** The model measured 26 to 28 materials a day by day 14, against Arden Home's 10 (3.1).
-
-- **Recommended: lower the Mine curve's upper levels,** and keep a point of strength at Arden's 20 materials, since 3.1's units are Arden's so that a raid, a sack and a guard mean the same in both. It is set on SB.1's run, after G0, as it changes A's figures.
-- Raise the price of strength.
-- Both, by smaller steps.
-
-**B11. B's length.**
-
-- **Recommended: to day 21,** weeks 2 and 3, the span D141 judges. The colony is governed for a week or so (B1).
-- To day 28, so that the colony is governed for a fortnight; week 4 is measured and not judged.
-
-**B12. The pause between A's build and B's.** A run's clock is the wall clock (ADR-015), so a G0 save opened weeks later in B's build catches up those weeks.
-
-- **Recommended:** loading an A save moves the run's clock anchor so that the run resumes at the moment it was saved; the pause is logged, and its days do not count against returns.
-- B's build is ready before G0 ends, and the run never pauses.
-- Catch up the pause, as any absence is.
-
-**B13. When the temperament is chosen (D111).**
-
-- **Recommended:** when the settler is sent, since the governor sails with it, and again for each replacement (D113).
-- Once, when the charter's research is done.
-
-**B14. How a new governor travels (D113).**
-
-- **Recommended:** as an errand any ship of the home Shipyard can carry; the survey ship is the cheapest, and reaches Marrow in 2 d 5 h at 1 g (measured).
-- A ship kind of its own.
-- Only in a settler.
-
-**B15. What sends B back for change.** D141 sets a pass and no change of course.
-
-- **Recommended:** if more than about 1 visit in 5 is empty in week 2 or in week 3, the ceiling 3.1 checks D120 against, the stream and the governor's requests are revisited before more is built.
-- None, as D141 sets none.
-
-**B16. Who plays G1B.**
-
-- **Recommended:** G0's players, on their own saves (D142); a player who missed G0 starts at day 1 on B's build.
-- Fresh runs for everyone.
-
-**B17. Permission to found (D114) needs a second body in the colony's group.** Marrow and Tessaly each hold one body (ADR-033).
-
-- **Recommended:** add a second small body to the colony's group, so that all four requests can arise.
-- Leave the fourth request out of B.
-
-**B18. Upkeep (D45).** 3.1 kept it out of A, to wait for B's fleets.
-
-- **Recommended:** still out, unless SB.1's run shows it changes something a player sees.
-- In from B, at a rate SB.1 measures.
-
-**B19. Opportunities in weeks 2 and 3 (D120).**
-
-- **Recommended:** the stream goes on at A's rate, at Cradle; the colony gets none in B.
-- Some arise at the colony, and reach the seat at light speed.
