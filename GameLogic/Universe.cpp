@@ -12,7 +12,9 @@
 #include <functional>
 #include <optional>
 #include <span>
+#include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace GameLogic
@@ -37,6 +39,13 @@ constexpr std::size_t POOL_BYTES = 8 + 8 + 8 + 8 + 1 + 8 + 8 + 1 + 1 + 1 + 1;
 // module, and the count of its queue.
 constexpr std::size_t OUTPOST_BYTES = 2 + 4 + 4 + (4 + 1) * std::size_t{CommonLogic::MODULE_KIND_COUNT} + 8;
 
+// A Shipyard: the count of its queue. A ship: its kind, empire, outpost and body, the presence of its
+// flight, its state and errand, the presences of its founding and its force, its origin, the four
+// goods of a trader's and whether they changed hands. A survey: its body, time and the presence and
+// empire of a settlement, its ship, and the presence of when it was heard (SA.3, ADR-032).
+constexpr std::size_t SHIPYARD_BYTES = 8;
+constexpr std::size_t SHIP_BYTES = 1 + 1 + 4 + 2 + 1 + 1 + 1 + 1 + 1 + 2 + 4 * 8 + 1;
+constexpr std::size_t SURVEY_BYTES = 2 + 8 + 1 + 1 + 4 + 1;
 // An empire's research: its empire, a flag for each item, and the count of its queue.
 constexpr std::size_t RESEARCH_BYTES = 1 + std::size_t{CommonLogic::RESEARCH_ITEM_COUNT} + 8;
 
@@ -146,6 +155,11 @@ bool Universe::AdvanceTo(CommonLogic::SimTime _target)
       recorder->EventBegins();
     }
     Fire(*event);
+    // A base whose walls lost points in a fight loses as many of its Defences' (D136).
+    for (const WallLoss& loss : m_world.TakeWallLosses())
+    {
+      LowerDefenses(loss);
+    }
     // An operation's end condition answers to the engagements of the event that made them.
     if (const std::vector<CommonLogic::ForceId> engaged = m_world.TakeEngaged(); !engaged.empty())
     {
@@ -305,8 +319,10 @@ std::optional<std::uint32_t> Universe::AddOutpost(const Outpost::Desc& _desc)
   }
   const auto index = static_cast<std::uint32_t>(m_outposts.size());
   m_outposts.push_back(std::move(outpost));
+  m_shipyards.emplace_back();
   UpdateOutput(index);
   UpdateStores(region);
+  UpdateDugIn(index);
   ReportOutposts(region);
   return index;
 }
@@ -500,6 +516,23 @@ std::expected<void, CommonLogic::ResearchRefusal> Universe::OrderResearch(Common
   return {};
 }
 
+bool Universe::AddResearched(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item)
+{
+  Research* const research = ResearchFor(_empire);
+  Research fresh(_empire);
+  if (!(research != nullptr ? *research : fresh).AddResearched(_item))
+  {
+    return false;
+  }
+  if (research == nullptr)
+  {
+    m_research.push_back(std::move(fresh));
+  }
+  // What is researched opens levels the seats judge from their reports (ADR-031).
+  ReportOutposts(_empire);
+  return true;
+}
+
 std::expected<CommonLogic::ModuleCost, CommonLogic::ResearchCancelRefusal> Universe::CancelResearch(CommonLogic::EmpireId _empire,
                                                                                                     CommonLogic::ResearchItem _item)
 {
@@ -577,15 +610,17 @@ void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _
   case CommonLogic::ModuleKind::Depot:
     UpdateStores(RegionOf(m_outposts[_outpost]));
     break;
+  case CommonLogic::ModuleKind::Defenses:
+    UpdateDugIn(_outpost); // its guard's dug-in points (SA.3, ADR-032)
+    break;
   // Command's sites, staff, slots and crews, Habitat's staff and the tiers the Lab opens (SA.2,
-  // ADR-031) are read from the levels as they stand. What the Shipyard, the Array, Defences and the
-  // Dock give comes with the later tasks of stage A (SA.3 and after; ADR-029).
+  // ADR-031) are read from the levels as they stand, and so are the Shipyard's ships and the Dock's
+  // berths (SA.3). What the Array gives comes with the later tasks of stage A (ADR-029).
   case CommonLogic::ModuleKind::Command:
   case CommonLogic::ModuleKind::Habitat:
   case CommonLogic::ModuleKind::Lab:
   case CommonLogic::ModuleKind::Shipyard:
   case CommonLogic::ModuleKind::Array:
-  case CommonLogic::ModuleKind::Defenses:
   case CommonLogic::ModuleKind::Dock:
     break;
   }
@@ -656,6 +691,267 @@ void Universe::ReportOutposts(CommonLogic::PlaceId _region)
   }
 }
 
+// ── Ships and founding (SA.3, ADR-032) ─────────────────────────────────────────────────────────────
+
+bool Universe::IsShipUnlocked(CommonLogic::EmpireId _empire, CommonLogic::ShipKind _kind) const noexcept
+{
+  const std::optional<CommonLogic::ResearchItem> needed = CommonLogic::ResearchNeededFor(_kind);
+  return !needed.has_value() || IsUnlocked(_empire, *needed);
+}
+
+std::int32_t Universe::BerthsOf(std::uint32_t _outpost) const
+{
+  const Outpost& outpost = m_outposts.at(_outpost);
+  return CommonLogic::Berths(outpost.Level(CommonLogic::ModuleKind::Command), outpost.Level(CommonLogic::ModuleKind::Dock));
+}
+
+std::int32_t Universe::BerthsUsed(std::uint32_t _outpost) const
+{
+  std::size_t used = m_shipyards.at(_outpost).queue.size();
+  for (std::uint32_t index = 0; index < m_ships.size(); ++index)
+  {
+    const Ship& ship = m_ships[index];
+    if (ship.outpost == _outpost && ship.kind != CommonLogic::ShipKind::Trader && !IsShipLost(index))
+    {
+      ++used;
+    }
+  }
+  return static_cast<std::int32_t>(used);
+}
+
+std::optional<CommonLogic::ShipRefusal> Universe::ShipRefusalAt(std::uint32_t _outpost, CommonLogic::ShipKind _kind) const
+{
+  using CommonLogic::ShipRefusal;
+  if (_outpost >= m_outposts.size())
+  {
+    return ShipRefusal::NoSuchOutpost;
+  }
+  if (!CommonLogic::IsBuiltAtShipyard(_kind))
+  {
+    return ShipRefusal::NotBuiltHere;
+  }
+  if (!IsShipUnlocked(m_world.SettlementAt(m_outposts[_outpost].SettlementOf()).empire, _kind))
+  {
+    return ShipRefusal::NotResearched;
+  }
+  if (m_outposts[_outpost].Level(CommonLogic::ModuleKind::Shipyard) < CommonLogic::ShipyardLevelFor(_kind))
+  {
+    return ShipRefusal::ShipyardTooLow;
+  }
+  if (m_shipyards[_outpost].queue.size() >= static_cast<std::size_t>(CommonLogic::SHIPYARD_QUEUE_SLOTS))
+  {
+    return ShipRefusal::QueueFull;
+  }
+  if (BerthsUsed(_outpost) >= BerthsOf(_outpost))
+  {
+    return ShipRefusal::NoFreeBerth;
+  }
+  if (!CanPayAboveReserves(RegionOf(m_outposts[_outpost]), CommonLogic::ShipCost(_kind)))
+  {
+    return ShipRefusal::GoodsShort;
+  }
+  return std::nullopt;
+}
+
+std::expected<std::size_t, CommonLogic::ShipRefusal> Universe::OrderShip(std::uint32_t _outpost, CommonLogic::ShipKind _kind)
+{
+  if (const std::optional<CommonLogic::ShipRefusal> refusal = ShipRefusalAt(_outpost, _kind))
+  {
+    return std::unexpected(*refusal);
+  }
+  Exchange(RegionOf(m_outposts[_outpost]), CommonLogic::ShipCost(_kind), {});
+  std::vector<ShipOrder>& queue = m_shipyards[_outpost].queue;
+  queue.push_back(ShipOrder{_kind, std::nullopt});
+  StartShip(_outpost);
+  return queue.size() - 1;
+}
+
+std::expected<CommonLogic::ModuleCost, CommonLogic::ShipCancelRefusal> Universe::CancelShip(std::uint32_t _outpost, std::size_t _place)
+{
+  if (_outpost >= m_outposts.size())
+  {
+    return std::unexpected(CommonLogic::ShipCancelRefusal::NoSuchOutpost);
+  }
+  std::vector<ShipOrder>& queue = m_shipyards[_outpost].queue;
+  if (_place >= queue.size())
+  {
+    return std::unexpected(CommonLogic::ShipCancelRefusal::NoSuchOrder);
+  }
+  const ShipOrder order = queue[_place];
+  if (order.completion.has_value())
+  {
+    static_cast<void>(m_queue.Cancel(*order.completion));
+  }
+  queue.erase(queue.begin() + static_cast<std::ptrdiff_t>(_place));
+  const CommonLogic::ModuleCost refund = CommonLogic::ShipCancelRefund(order.kind, order.completion.has_value());
+  Exchange(RegionOf(m_outposts[_outpost]), {}, refund);
+  StartShip(_outpost);
+  return refund;
+}
+
+std::span<const ShipOrder> Universe::ShipQueue(std::uint32_t _outpost) const
+{
+  return m_shipyards.at(_outpost).queue;
+}
+
+bool Universe::IsShipLost(std::uint32_t _ship) const
+{
+  const Ship& ship = m_ships.at(_ship);
+  return ship.state == ShipState::Gone || (ship.force.has_value() && m_world.ForceAt(*ship.force).strengthPoints <= 0);
+}
+
+CommonLogic::Vec2 Universe::ShipPositionAt(std::uint32_t _ship, CommonLogic::SimTime _time) const
+{
+  const Ship& ship = m_ships.at(_ship);
+  if (ship.force.has_value())
+  {
+    return m_world.ForcePositionAt(*ship.force, _time.InSeconds());
+  }
+  return CommonLogic::ForcePositionAt(System(), ship.body, ship.flight, _time.InSeconds());
+}
+
+std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _ship, CommonLogic::BodyId _to,
+                                                                CommonLogic::ShipErrand _errand) const
+{
+  using CommonLogic::SendRefusal;
+  using CommonLogic::ShipErrand;
+  using CommonLogic::ShipKind;
+  if (_ship >= m_ships.size() || m_ships[_ship].kind == ShipKind::Trader || IsShipLost(_ship))
+  {
+    return SendRefusal::NoSuchShip;
+  }
+  const Ship& ship = m_ships[_ship];
+  const std::optional<CommonLogic::BodyId> here =
+    ship.force.has_value() ? m_world.DockedAt(*ship.force, m_now)
+                           : (ship.state == ShipState::Docked ? std::optional<CommonLogic::BodyId>{ship.body} : std::nullopt);
+  if (!here.has_value())
+  {
+    return SendRefusal::NotDocked;
+  }
+  if (_to.index >= System().BodyCount())
+  {
+    return SendRefusal::NoSuchBody;
+  }
+  if (*here == _to)
+  {
+    return SendRefusal::AlreadyThere;
+  }
+  const bool rightKind = _errand == ShipErrand::Move || (_errand == ShipErrand::Survey && ship.kind == ShipKind::Survey) ||
+                         (_errand == ShipErrand::Found && ship.kind == ShipKind::Settler);
+  if (!rightKind)
+  {
+    return SendRefusal::WrongKind;
+  }
+  const Outpost& base = m_outposts[ship.outpost];
+  if (_errand == ShipErrand::Found)
+  {
+    // A settlement outside the home bound group needs the governor's charter, which is stage B's (D90).
+    if (!System().SameGroup(m_world.SettlementAt(base.SettlementOf()).body, _to))
+    {
+      return SendRefusal::OutsideHomeGroup;
+    }
+    if (m_world.SettlementAtBody(_to).has_value())
+    {
+      return SendRefusal::Settled;
+    }
+  }
+  const std::optional<CommonLogic::Flight> flight =
+    CommonLogic::PlanFlight(System(), *here, _to, m_now, {CommonLogic::ShipThrustMilliG(ship.kind), std::nullopt});
+  if (!flight.has_value())
+  {
+    return SendRefusal::NoFlight;
+  }
+  if (!CanPayAboveReserves(RegionOf(base), {0, ShipFlightChargeTenths(ship, *flight)}))
+  {
+    return SendRefusal::GoodsShort;
+  }
+  return std::nullopt;
+}
+
+std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> Universe::SendShip(std::uint32_t _ship, CommonLogic::BodyId _to,
+                                                                                 CommonLogic::ShipErrand _errand)
+{
+  if (const std::optional<CommonLogic::SendRefusal> refusal = SendRefusalAt(_ship, _to, _errand))
+  {
+    return std::unexpected(*refusal);
+  }
+  const Ship& ship = m_ships[_ship];
+  const CommonLogic::FlightProfile profile{CommonLogic::ShipThrustMilliG(ship.kind), std::nullopt};
+  const CommonLogic::BodyId here = ship.force.has_value() ? m_world.DockedAt(*ship.force, m_now).value_or(ship.body) : ship.body;
+  const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(System(), here, _to, m_now, profile);
+  if (!flight.has_value())
+  {
+    return std::unexpected(CommonLogic::SendRefusal::NoFlight);
+  }
+  Exchange(RegionOf(m_outposts[ship.outpost]), {0, ShipFlightChargeTenths(ship, *flight)}, {});
+  if (ship.force.has_value())
+  {
+    // A guard ship flies, meets and fights as the force it is.
+    static_cast<void>(m_world.Dispatch(*ship.force, _to, profile, m_now, m_delayScaleHundredths, m_queue));
+    return m_world.ForceAt(*ship.force).flight.value_or(*flight).arrival;
+  }
+  Fly(_ship, *flight, _errand);
+  return flight->arrival;
+}
+
+std::optional<std::uint32_t> Universe::DispatchTrader(std::uint32_t _outpost, CommonLogic::BodyId _from, const TraderGoods& _goods)
+{
+  if (_outpost >= m_outposts.size() || _from.index >= System().BodyCount() || _goods.brings.materialsTenths < 0 ||
+      _goods.brings.propellantTenths < 0 || _goods.takes.materialsTenths < 0 || _goods.takes.propellantTenths < 0)
+  {
+    return std::nullopt;
+  }
+  const Settlement& settlement = m_world.SettlementAt(m_outposts[_outpost].SettlementOf());
+  if (_from == settlement.body)
+  {
+    return std::nullopt;
+  }
+  const std::optional<CommonLogic::Flight> flight =
+    CommonLogic::PlanFlight(System(), _from, settlement.body, m_now, {CommonLogic::TRADER_SHIP_THRUST_MILLI_G, std::nullopt});
+  if (!flight.has_value())
+  {
+    return std::nullopt;
+  }
+  Ship trader;
+  trader.kind = CommonLogic::ShipKind::Trader;
+  trader.empire = settlement.empire;
+  trader.outpost = _outpost;
+  trader.body = _from;
+  trader.origin = _from;
+  trader.goods = _goods;
+  const auto index = static_cast<std::uint32_t>(m_ships.size());
+  m_ships.push_back(trader);
+  Fly(index, *flight, CommonLogic::ShipErrand::Trade);
+  return index;
+}
+
+bool Universe::CanPayAboveReserves(CommonLogic::PlaceId _region, const CommonLogic::ModuleCost& _cost) const
+{
+  const auto canPay = [&](CommonLogic::Resource _resource, std::int64_t _priceTenths)
+  {
+    const std::optional<std::uint32_t> store = StoreOf(_region, _resource);
+    return _priceTenths <= 0 || (store.has_value() && CanPayAboveReserve(*store, _priceTenths));
+  };
+  return canPay(CommonLogic::Resource::Materials, _cost.materialsTenths) &&
+         canPay(CommonLogic::Resource::Propellant, _cost.propellantTenths);
+}
+
+void Universe::Exchange(CommonLogic::PlaceId _region, const CommonLogic::ModuleCost& _cost, const CommonLogic::ModuleCost& _gain)
+{
+  for (const auto& [resource, cost, gain] : {std::tuple{CommonLogic::Resource::Materials, _cost.materialsTenths, _gain.materialsTenths},
+                                             std::tuple{CommonLogic::Resource::Propellant, _cost.propellantTenths, _gain.propellantTenths}})
+  {
+    if (const std::optional<std::uint32_t> store = StoreOf(_region, resource))
+    {
+      Pay(*store, cost);
+      if (gain > 0)
+      {
+        Deliver(*store, gain);
+      }
+    }
+  }
+}
+
 void Universe::ReportOutposts(CommonLogic::EmpireId _empire)
 {
   std::vector<CommonLogic::PlaceId> regions;
@@ -669,6 +965,222 @@ void Universe::ReportOutposts(CommonLogic::EmpireId _empire)
       regions.push_back(region);
       ReportOutposts(region);
     }
+  }
+}
+
+void Universe::UpdateDugIn(std::uint32_t _outpost)
+{
+  const Outpost& outpost = m_outposts.at(_outpost);
+  m_world.SetDugInPoints(outpost.SettlementOf(), CommonLogic::DefensesDugInPoints(outpost.Level(CommonLogic::ModuleKind::Defenses)));
+}
+
+void Universe::LowerDefenses(const WallLoss& _loss)
+{
+  const auto found = std::ranges::find(m_outposts, _loss.settlement, &Outpost::SettlementOf);
+  if (found == m_outposts.end())
+  {
+    return;
+  }
+  const auto index = static_cast<std::uint32_t>(found - m_outposts.begin());
+  constexpr CommonLogic::ModuleKind DEFENSES = CommonLogic::ModuleKind::Defenses;
+  const std::int32_t left = CommonLogic::DefensesDugInPoints(found->Level(DEFENSES)) - _loss.points;
+  std::int32_t level = found->Level(DEFENSES);
+  while (level > 0 && CommonLogic::DefensesDugInPoints(level) > left)
+  {
+    --level;
+  }
+  // The next level, waiting or under way, would stand above what is left: it is canceled, with
+  // D126's refund, and the player orders it again at its cost and time.
+  const bool queued = found->QueuedLevel(DEFENSES) > found->Level(DEFENSES);
+  if (level < found->Level(DEFENSES) && (!queued || CancelBuild(index, DEFENSES).has_value()))
+  {
+    static_cast<void>(found->Lower(DEFENSES, level));
+  }
+  UpdateDugIn(index);
+  ReportOutposts(RegionOf(*found)); // the outpost changed (ADR-034)
+}
+
+void Universe::StartShip(std::uint32_t _outpost)
+{
+  std::vector<ShipOrder>& queue = m_shipyards.at(_outpost).queue;
+  if (queue.empty() || queue.front().completion.has_value())
+  {
+    return;
+  }
+  ShipOrder& next = queue.front();
+  next.completion = m_queue.Schedule(m_now, m_now + CommonLogic::ShipBuildDuration(next.kind), EventKind::ShipBuilt, _outpost,
+                                     static_cast<std::int64_t>(next.kind));
+}
+
+std::int64_t Universe::ShipFlightChargeTenths(const Ship& _ship, const CommonLogic::Flight& _flight) noexcept
+{
+  return CommonLogic::PropellantChargeTenths(_flight, std::max(1, CommonLogic::ShipStrengthPoints(_ship.kind)));
+}
+
+void Universe::Fly(std::uint32_t _ship, const CommonLogic::Flight& _flight, CommonLogic::ShipErrand _errand)
+{
+  Ship& ship = m_ships.at(_ship);
+  ship.body = _flight.from;
+  ship.flight = _flight;
+  ship.state = ShipState::Flying;
+  ship.errand = _errand;
+  static_cast<void>(m_queue.Schedule(m_now, _flight.arrival, EventKind::ShipArrives, _ship, _flight.arrival.InMilliseconds()));
+}
+
+void Universe::FireShipBuilt(std::uint32_t _outpost, EventHandle _event)
+{
+  if (_outpost >= m_shipyards.size() || m_shipyards[_outpost].queue.empty() || m_shipyards[_outpost].queue.front().completion != _event)
+  {
+    return;
+  }
+  std::vector<ShipOrder>& queue = m_shipyards[_outpost].queue;
+  const CommonLogic::ShipKind kind = queue.front().kind;
+  queue.erase(queue.begin());
+
+  const Settlement& settlement = m_world.SettlementAt(m_outposts[_outpost].SettlementOf());
+  Ship built;
+  built.kind = kind;
+  built.empire = settlement.empire;
+  built.outpost = _outpost;
+  built.body = settlement.body;
+  built.origin = settlement.body;
+  if (CommonLogic::ShipStrengthPoints(kind) > 0)
+  {
+    // A guard ship is a force of its own, with a commander, docked at its base: its point of
+    // strength guards the settlement by the rules of section 13 (D123).
+    built.force = m_world.AddForce(settlement.empire, CommonLogic::ShipStrengthPoints(kind), settlement.body);
+    static_cast<void>(m_world.AddCommand(*built.force));
+  }
+  m_ships.push_back(built);
+  StartShip(_outpost);
+}
+
+void Universe::FireShipArrives(std::uint32_t _ship, CommonLogic::SimTime _arrival)
+{
+  if (_ship >= m_ships.size())
+  {
+    return;
+  }
+  Ship& ship = m_ships[_ship];
+  if (ship.state != ShipState::Flying || !ship.flight.has_value() || ship.flight->arrival != _arrival)
+  {
+    return;
+  }
+  ship.body = ship.flight->to;
+  ship.flight.reset();
+  ship.state = ShipState::Docked;
+  const CommonLogic::ShipErrand errand = std::exchange(ship.errand, CommonLogic::ShipErrand::Move);
+  switch (errand)
+  {
+  case CommonLogic::ShipErrand::Move:
+    return;
+  case CommonLogic::ShipErrand::Survey:
+    Survey(_ship);
+    return;
+  case CommonLogic::ShipErrand::Found:
+    // The founding begins if the site is still free and no enemy is there; otherwise the settler
+    // stays docked, to be sent again.
+    if (!m_world.SettlementAtBody(ship.body).has_value() && m_world.HostilesAt(ship.body, ship.empire, m_now).empty())
+    {
+      ship.state = ShipState::Founding;
+      ship.errand = CommonLogic::ShipErrand::Found;
+      ship.foundingDone = m_now + CommonLogic::SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS);
+      static_cast<void>(m_queue.Schedule(m_now, *ship.foundingDone, EventKind::FoundingDone, _ship, ship.foundingDone->InMilliseconds()));
+    }
+    return;
+  case CommonLogic::ShipErrand::Trade:
+  {
+    Trade(_ship);
+    const Ship& trader = m_ships[_ship];
+    const std::optional<CommonLogic::Flight> back =
+      CommonLogic::PlanFlight(System(), trader.body, trader.origin, m_now, {CommonLogic::TRADER_SHIP_THRUST_MILLI_G, std::nullopt});
+    if (back.has_value())
+    {
+      Fly(_ship, *back, CommonLogic::ShipErrand::Leave);
+    }
+    else
+    {
+      m_ships[_ship].state = ShipState::Gone;
+    }
+    return;
+  }
+  case CommonLogic::ShipErrand::Leave:
+    ship.state = ShipState::Gone;
+    return;
+  }
+}
+
+void Universe::FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done)
+{
+  if (_ship >= m_ships.size() || m_ships[_ship].state != ShipState::Founding || m_ships[_ship].foundingDone != _done)
+  {
+    return;
+  }
+  Ship& ship = m_ships[_ship];
+  ship.foundingDone.reset();
+  ship.errand = CommonLogic::ShipErrand::Move;
+  ship.state = ShipState::Docked;
+  if (m_world.SettlementAtBody(ship.body).has_value() || !m_world.HostilesAt(ship.body, ship.empire, m_now).empty())
+  {
+    return;
+  }
+
+  // The settlement is in its base's region, so it shares the region's stores (D21), and its outpost
+  // is on a smaller body than Cradle: fewer sites, and a lower highest Command (Overhaul.md 3.1).
+  const std::optional<SettlementId> settlement =
+    AddSettlement(ship.empire, ship.body, RegionOf(m_outposts[ship.outpost]), CommonLogic::SettlementKind::Outpost, {});
+  if (!settlement.has_value())
+  {
+    return;
+  }
+  Outpost::Desc desc;
+  desc.settlement = *settlement;
+  desc.fewerSites = CommonLogic::SMALL_BODY_FEWER_SITES;
+  desc.commandHighestLevel = CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL;
+  desc.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Command)] = 1;
+  static_cast<void>(AddOutpost(desc));
+  m_ships[_ship].state = ShipState::Gone;
+}
+
+void Universe::Survey(std::uint32_t _ship)
+{
+  const Ship& ship = m_ships.at(_ship);
+  CommonLogic::SurveyReport report;
+  report.body = ship.body;
+  report.surveyed = m_now;
+  if (const std::optional<SettlementId> settled = m_world.SettlementAtBody(ship.body))
+  {
+    report.settledBy = m_world.SettlementAt(*settled).empire;
+  }
+  m_surveys.push_back(SurveyRecord{report, _ship, std::nullopt});
+
+  // The report leaves the body now, and reaches each seat when the light does (S3.2).
+  const CommonLogic::Vec2 from = System().BodyPositionAt(ship.body, m_now.InSeconds());
+  for (std::size_t index = 0; index < m_world.SeatCount(); ++index)
+  {
+    const CommonLogic::SeatId seat{static_cast<std::uint16_t>(index)};
+    if (m_world.PlaceAt(m_world.SeatPlace(seat)).empire == ship.empire)
+    {
+      m_world.Tell(std::nullopt, from, seat, report, m_now, m_delayScaleHundredths, m_queue);
+    }
+  }
+}
+
+void Universe::SurveyHeard(std::size_t _survey)
+{
+  // THE HOOK FOR SA.4: what a survey finds feeds its opportunities (D120), and the seat knows of the
+  // find from this moment, not before. SA.4 adds its call here.
+  m_surveys.at(_survey).heard = m_now;
+}
+
+void Universe::Trade(std::uint32_t _ship)
+{
+  Ship& ship = m_ships.at(_ship);
+  const CommonLogic::PlaceId region = RegionOf(m_outposts.at(ship.outpost));
+  if (CanPayAboveReserves(region, ship.goods.takes))
+  {
+    Exchange(region, ship.goods.takes, ship.goods.brings);
+    ship.traded = true;
   }
 }
 
@@ -997,6 +1509,11 @@ std::optional<Universe> Universe::Load(NeuronCore::SaveArchive& _archive)
   {
     return std::nullopt;
   }
+  // What a guard gains by being dug in is not saved: it is what each outpost's Defences give (SA.3).
+  for (std::uint32_t outpost = 0; outpost < universe.m_outposts.size(); ++outpost)
+  {
+    universe.UpdateDugIn(outpost);
+  }
   return universe;
 }
 
@@ -1119,6 +1636,31 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     return;
   }
 
+  // Universe format 12 as SA.3 extends it: the Shipyards' queues, one for each outpost, the ships and
+  // the surveys (ADR-032).
+  if (!SerializeItems(_archive, m_shipyards, SHIPYARD_BYTES))
+  {
+    return;
+  }
+  std::uint64_t ships = m_ships.size();
+  _archive.Count(ships, SHIP_BYTES);
+  if (_archive.IsReading())
+  {
+    if (!_archive.IsGood())
+    {
+      return;
+    }
+    m_ships.assign(static_cast<std::size_t>(ships), Ship{});
+  }
+  for (Ship& ship : m_ships)
+  {
+    ship.Serialize(_archive, m_world.System());
+  }
+  if (!SerializeItems(_archive, m_surveys, SURVEY_BYTES))
+  {
+    return;
+  }
+
   // Universe format 12, extended by SA.2: each empire's research and its Lab's queue (ADR-031).
   static_cast<void>(SerializeItems(_archive, m_research, RESEARCH_BYTES));
 }
@@ -1177,6 +1719,10 @@ bool Universe::IsConsistent() const
   std::size_t traderCalls = 0;
   // For each outpost, the completions pending for each kind of module.
   std::vector<std::array<std::uint8_t, CommonLogic::MODULE_KIND_COUNT>> modulesBuilt(m_outposts.size());
+  // For each Shipyard, its completion pending; for each ship, its arrival and its founding (SA.3).
+  std::vector<std::uint8_t> shipsBuilt(m_shipyards.size(), 0);
+  std::vector<std::uint8_t> shipArrivals(m_ships.size(), 0);
+  std::vector<std::uint8_t> foundings(m_ships.size(), 0);
   OpportunityStream::PendingEvents opportunityEvents = m_stream.NoEventsYet();
   // For each empire's research, the completions pending of the item under way.
   std::vector<std::uint8_t> researchDone(m_research.size(), 0);
@@ -1316,6 +1862,38 @@ bool Universe::IsConsistent() const
         const bool due =
           std::ranges::any_of(queue, [&](const QueuedBuild& _build) { return _build.kind == kind && _build.done == _event.time; });
         return due && ++modulesBuilt[_event.subject][static_cast<std::size_t>(_event.value)] == 1;
+      }
+      // A ship's completion is of the first ship of its Shipyard, which holds its handle; an arrival
+      // and a founding are of a ship flying or founding then, once (SA.3).
+      case EventKind::ShipBuilt:
+      {
+        if (_event.subject >= m_shipyards.size() || m_shipyards[_event.subject].queue.empty())
+        {
+          return false;
+        }
+        const ShipOrder& first = m_shipyards[_event.subject].queue.front();
+        return first.completion == _event.Handle() && _event.value == static_cast<std::int64_t>(first.kind) &&
+               ++shipsBuilt[_event.subject] == 1;
+      }
+      case EventKind::ShipArrives:
+      {
+        if (_event.subject >= m_ships.size())
+        {
+          return false;
+        }
+        const Ship& ship = m_ships[_event.subject];
+        return ship.state == ShipState::Flying && ship.flight.has_value() && ship.flight->arrival == at(_event.value) &&
+               _event.time == at(_event.value) && ++shipArrivals[_event.subject] == 1;
+      }
+      case EventKind::FoundingDone:
+      {
+        if (_event.subject >= m_ships.size())
+        {
+          return false;
+        }
+        const Ship& ship = m_ships[_event.subject];
+        return ship.state == ShipState::Founding && ship.foundingDone == at(_event.value) && _event.time == at(_event.value) &&
+               ++foundings[_event.subject] == 1;
       }
       // An item's completion is of the item under way in its empire's Lab, due then, once.
       case EventKind::ResearchDone:
@@ -1458,6 +2036,50 @@ bool Universe::IsConsistent() const
       return false;
     }
   }
+  // Every outpost has its Shipyard, whose queue is short enough and has its first ship under way and
+  // the rest waiting; every ship is of an outpost and at a body, a guard ship is a force, and one
+  // flying or founding has its event pending; every survey is of a body, by a ship (SA.3).
+  if (m_shipyards.size() != m_outposts.size())
+  {
+    return false;
+  }
+  for (std::size_t index = 0; index < m_shipyards.size(); ++index)
+  {
+    const std::vector<ShipOrder>& queue = m_shipyards[index].queue;
+    if (queue.size() > static_cast<std::size_t>(CommonLogic::SHIPYARD_QUEUE_SLOTS) || (!queue.empty() && shipsBuilt[index] != 1) ||
+        std::ranges::any_of(queue.begin() + (queue.empty() ? 0 : 1), queue.end(),
+                            [](const ShipOrder& _order) { return _order.completion.has_value(); }))
+    {
+      return false;
+    }
+  }
+  const std::size_t bodyCount = m_world.System().BodyCount();
+  for (std::size_t index = 0; index < m_ships.size(); ++index)
+  {
+    const Ship& ship = m_ships[index];
+    const bool guard = ship.kind == CommonLogic::ShipKind::Guard;
+    const bool trader = ship.kind == CommonLogic::ShipKind::Trader;
+    const bool flying = ship.state == ShipState::Flying;
+    const bool founding = ship.state == ShipState::Founding;
+    const bool trading = ship.errand == CommonLogic::ShipErrand::Trade || ship.errand == CommonLogic::ShipErrand::Leave;
+    if (ship.outpost >= m_outposts.size() || ship.body.index >= bodyCount || ship.origin.index >= bodyCount ||
+        guard != ship.force.has_value() || (ship.force.has_value() && ship.force->index >= forceCount) ||
+        (guard && (ship.state != ShipState::Docked || ship.flight.has_value())) || flying != ship.flight.has_value() ||
+        founding != ship.foundingDone.has_value() || (flying && shipArrivals[index] != 1) || (founding && foundings[index] != 1) ||
+        (founding && ship.kind != CommonLogic::ShipKind::Settler) || (flying && trader != trading))
+    {
+      return false;
+    }
+  }
+  if (!std::ranges::all_of(m_surveys,
+                           [&](const SurveyRecord& _survey)
+                           {
+                             return _survey.report.body.index < bodyCount && _survey.ship < m_ships.size() &&
+                                    _survey.report.surveyed <= m_now && (!_survey.heard.has_value() || *_survey.heard <= m_now);
+                           }))
+  {
+    return false;
+  }
 
   // Every operation holds itself together, and a force away scouting is away on one.
   if (!std::ranges::all_of(m_operations, [&](const Operation& _operation) { return _operation.IsConsistent(*this); }))
@@ -1526,8 +2148,28 @@ void Universe::Fire(const Event& _event)
   case EventKind::MessageDelivery:
   {
     const CommonLogic::PlaceId place{static_cast<std::uint16_t>(_event.subject)};
+    // A survey's report reaching a seat is when the seat hears of the find (SA.3).
+    std::optional<CommonLogic::SurveyReport> survey;
+    const std::vector<CommonLogic::Message>& messages = m_world.Messages();
+    if (const auto found = std::ranges::lower_bound(messages, static_cast<std::uint64_t>(_event.value), {}, &CommonLogic::Message::id);
+        found != messages.end() && found->id == static_cast<std::uint64_t>(_event.value) && found->recipient == place)
+    {
+      if (const auto* report = std::get_if<CommonLogic::SurveyReport>(&found->payload); report != nullptr)
+      {
+        survey = *report;
+      }
+    }
     m_world.Deliver(place, static_cast<std::uint64_t>(_event.value), m_now, m_delayScaleHundredths, m_queue);
     Assess(place);
+    if (survey.has_value() && place.index < m_world.PlaceCount() && m_world.PlaceAt(place).kind == PlaceKind::Seat)
+    {
+      const auto record = std::ranges::find_if(m_surveys, [&](const SurveyRecord& _record)
+                                               { return _record.report == *survey && !_record.heard.has_value(); });
+      if (record != m_surveys.end())
+      {
+        SurveyHeard(static_cast<std::size_t>(record - m_surveys.begin()));
+      }
+    }
     return;
   }
   case EventKind::OrderDone:
@@ -1683,6 +2325,15 @@ void Universe::Fire(const Event& _event)
     {
       FireModuleBuilt(_event.subject, static_cast<CommonLogic::ModuleKind>(_event.value));
     }
+    return;
+  case EventKind::ShipBuilt:
+    FireShipBuilt(_event.subject, _event.Handle());
+    return;
+  case EventKind::ShipArrives:
+    FireShipArrives(_event.subject, CommonLogic::SimTime::Milliseconds(_event.value));
+    return;
+  case EventKind::FoundingDone:
+    FireFoundingDone(_event.subject, CommonLogic::SimTime::Milliseconds(_event.value));
     return;
   case EventKind::ResearchDone:
     if (_event.subject <= UINT8_MAX && _event.value >= 0 && _event.value < CommonLogic::RESEARCH_ITEM_COUNT)
@@ -1997,6 +2648,9 @@ void Universe::FirePool(const Event& _event)
   case EventKind::OperationStep:
   case EventKind::BuildDone:
   case EventKind::ModuleBuilt:
+  case EventKind::ShipBuilt:
+  case EventKind::ShipArrives:
+  case EventKind::FoundingDone:
   case EventKind::ResearchDone:
   case EventKind::OpportunityArises:
   case EventKind::OpportunityOffered:

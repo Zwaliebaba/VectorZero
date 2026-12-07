@@ -210,6 +210,20 @@ bool Outpost::Finish(CommonLogic::ModuleKind _kind, CommonLogic::SimTime _now)
   return true;
 }
 
+bool Outpost::Lower(CommonLogic::ModuleKind _kind, std::int32_t _level)
+{
+  if (_level < 0 || _level >= Level(_kind) || Queued(_kind) != nullptr)
+  {
+    return false;
+  }
+  m_levels[IndexOf(_kind)] = _level;
+  if (_level == 0)
+  {
+    m_sites[IndexOf(_kind)] = NO_SITE;
+  }
+  return true;
+}
+
 void Outpost::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(m_settlement.index);

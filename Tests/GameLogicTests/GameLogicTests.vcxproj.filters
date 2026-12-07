@@ -101,6 +101,9 @@
     <ClCompile Include="OutpostTests.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>
+    <ClCompile Include="ShipTests.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="PlainOrderTests.cpp">
       <Filter>Operations</Filter>
     </ClCompile>

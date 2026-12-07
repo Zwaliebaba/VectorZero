@@ -113,6 +113,12 @@
     <ClCompile Include="Outpost.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>
+    <ClInclude Include="Ship.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
+    <ClCompile Include="Ship.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="RaidPlan.cpp">
       <Filter>Scenario</Filter>
     </ClCompile>

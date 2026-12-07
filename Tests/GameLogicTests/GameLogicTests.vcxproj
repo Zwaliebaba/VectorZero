@@ -229,6 +229,7 @@
     <ClCompile Include="ResearchTests.cpp" />
     <ClCompile Include="RunRecorderTests.cpp" />
     <ClCompile Include="ScaleTests.cpp" />
+    <ClCompile Include="ShipTests.cpp" />
     <ClCompile Include="SummaryTests.cpp" />
     <ClCompile Include="SweepTests.cpp" />
     <ClCompile Include="UniverseTests.cpp" />

@@ -194,6 +194,7 @@
     <ClInclude Include="RunRecorder.h" />
     <ClInclude Include="ScaleLoads.h" />
     <ClInclude Include="Settlement.h" />
+    <ClInclude Include="Ship.h" />
     <ClInclude Include="StartingOutpost.h" />
     <ClInclude Include="Universe.h" />
     <ClInclude Include="World.h" />
@@ -213,6 +214,7 @@
     <ClCompile Include="RulersDesk.cpp" />
     <ClCompile Include="RunRecorder.cpp" />
     <ClCompile Include="ScaleLoads.cpp" />
+    <ClCompile Include="Ship.cpp" />
     <ClCompile Include="StartingOutpost.cpp" />
     <ClCompile Include="Universe.cpp" />
     <ClCompile Include="World.cpp" />

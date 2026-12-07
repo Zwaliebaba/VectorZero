@@ -74,6 +74,11 @@ public:
   /// item: with two slots, nothing that waits could be passed (ADR-031).
   void Enqueue(CommonLogic::ResearchItem _item);
 
+  /// Marks _item researched without the Lab, as a scenario's start or a test gives it. False,
+  /// changing nothing, for an item already researched or queued, or one whose earlier item in its
+  /// branch is not researched.
+  bool AddResearched(CommonLogic::ResearchItem _item);
+
   /// Starts the first item that waits, when none is under way, and schedules its completion as an
   /// event for the empire.
   void StartNext(CommonLogic::SimTime _now, EventQueue& _queue);

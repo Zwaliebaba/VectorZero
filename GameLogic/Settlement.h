@@ -4,6 +4,7 @@
 #include "ResponseBudget.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "Tuning.h"
 
 #include <cstdint>
 #include <optional>
@@ -48,6 +49,15 @@ struct Settlement
 
   /// A yard builds a point of strength at a time (section 12).
   bool yard = false;
+
+  /// What its guard gains by being dug in: section 13's one point, or at a base what its Defences
+  /// give (D97; SA.3, ADR-032). Not saved: the Universe sets it from its outpost, when the outpost
+  /// is added, when its Defences rise, and when a save is loaded.
+  std::int32_t dugInPoints = CommonLogic::DUG_IN_POINTS;
+
+  /// Whether it is a base, whose Defences are walls that defend it with their dug-in points when
+  /// none of its own forces stands outside them (D135). Not saved: set with dugInPoints.
+  bool walled = false;
 
   [[nodiscard]] bool OutputStoppedAt(CommonLogic::SimTime _time) const noexcept
   {

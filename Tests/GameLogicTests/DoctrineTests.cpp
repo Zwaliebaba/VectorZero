@@ -58,9 +58,10 @@ constexpr BodyId VESPER_CUT{4};
 // Where a universe's save keeps its format, and the size of its buy-off tallies (ADR-006).
 constexpr std::size_t FORMAT_OFFSET = 4;
 constexpr std::size_t TALLY_COUNT_BYTES = 8;
-constexpr std::size_t BASE_COUNT_BYTES = 8;     // format 12's count of bases, after the tallies (ADR-029)
-constexpr std::size_t STREAM_BYTES = 1;         // format 12's presence byte of the opportunity stream, before them (ADR-033)
-constexpr std::size_t RESEARCH_COUNT_BYTES = 8; // and its count of empires' research, after the bases (ADR-031)
+constexpr std::size_t BASE_COUNT_BYTES = 8;                   // format 12's count of bases, after the tallies (ADR-029)
+constexpr std::size_t STREAM_BYTES = 1;                       // format 12's presence byte of the opportunity stream, before them (ADR-033)
+constexpr std::size_t SHIPS_COUNT_BYTES = 3 * std::size_t{8}; // its counts of Shipyards, ships and surveys, after the bases (ADR-032)
+constexpr std::size_t RESEARCH_COUNT_BYTES = 8;               // and its count of empires' research, after those (ADR-031)
 constexpr std::size_t TALLY_BYTES = 1 + 1 + 2 + 4;
 constexpr BodyId ASHFALL{5};
 constexpr BodyId PALE_HARBOR{6};
@@ -631,7 +632,8 @@ public:
 
     // A loader reads its own format only (ADR-006): the same save with its format, the four bytes
     // after the magic number, set to 11, 10 or 9 is refused; and cut back to format 8's layout, by
-    // taking off the counts of research and of bases (none), the stream's byte, the count of two
+    // taking off the counts of research, of Shipyards, ships and surveys, and of bases (none), the
+    // stream's byte, the count of two
     // tallies and the tallies, and set to 8 or to 7, it is refused too. Format 12 changed the pools
     // too, so this cut is format 8's at its end only.
     std::vector<std::byte> bytes = written.Bytes();
@@ -641,7 +643,8 @@ public:
       auto earlier = NeuronCore::SaveArchive::ForReading(bytes);
       Assert::IsFalse(GameLogic::Universe::Load(earlier).has_value());
     }
-    bytes.resize(bytes.size() - RESEARCH_COUNT_BYTES - BASE_COUNT_BYTES - STREAM_BYTES - TALLY_COUNT_BYTES - 2 * TALLY_BYTES);
+    bytes.resize(bytes.size() - RESEARCH_COUNT_BYTES - SHIPS_COUNT_BYTES - BASE_COUNT_BYTES - STREAM_BYTES - TALLY_COUNT_BYTES -
+                 2 * TALLY_BYTES);
     for (const std::uint8_t format : {std::uint8_t{8}, std::uint8_t{7}})
     {
       bytes[FORMAT_OFFSET] = std::byte{format};

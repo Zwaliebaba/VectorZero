@@ -212,6 +212,12 @@
     <ClCompile Include="Module.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>
+    <ClInclude Include="ShipKind.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
+    <ClCompile Include="ShipKind.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="OperationPlan.cpp">
       <Filter>Operations</Filter>
     </ClCompile>
