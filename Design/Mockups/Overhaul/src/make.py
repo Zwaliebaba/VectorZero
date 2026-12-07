@@ -365,11 +365,14 @@ START_POOL = [Good('materials', '150', '+60/h', '500'), Good('propellant', '80',
 START_POOL_BEFORE = [Good('materials', '420', '+60/h', '500'), Good('propellant', '160', '+30/h', '300')]
 
 START_CARDS = [
-  {'kind': 'decision', 'title': 'Choose your first research', 'sub': 'Settler ship, survey array or running dark. It starts once a Lab stands.',
-   'short': 'Settler ship, survey array or running dark.', 'when': 'No deadline'},
+  {'kind': 'decision', 'word': 'Your choice', 'title': 'Two free sites: what to build next?', 'sub': 'Lab, Array, Depot, Habitat… A Lab opens research.',
+   'short': 'Lab, Array, Depot, Habitat…', 'when': 'No deadline'},
   {'kind': 'news', 'title': 'Outpost founded on Cradle', 'sub': 'Mine 1 and Ice works 1 are running. 18:02'},
   {'kind': 'due', 'title': 'Next news: survey ship arrives 22:45', 'sub': 'At Veil, the next moon out', 'jump': True},
 ]
+
+# The site sheet is drawn before Mine 2 and Shipyard 1 were queued, so all three free sites are still open.
+START_CARDS_BEFORE = [dict(START_CARDS[0], title='Three free sites: what to build next?', sub='Lab, Shipyard, Array, Depot… A Lab opens research.')] + START_CARDS[1:]
 
 
 def StartQueue(device, left, top, width):
@@ -554,7 +557,7 @@ def SiteSheet(device, upgrade):
   scene = PlanetScene(1240, 1000, 440, 530, 280, sites, 7, 40, 15, parent=(1100, 150, 330, 'giant'))
   top = TopBar(TABLET, 'Cradle', 'Home base · moon of Hollin · home group', Pool(START_POOL_BEFORE, LIVE), 'Thu 18:21', 'day 1 of the run')
   queue = f'<div class="panel" style="left:20px;top:84px;width:250px"><h3>Build queue</h3>{emptyQueue}</div>'
-  rail = Rail(TABLET, START_CARDS, 64)
+  rail = Rail(TABLET, START_CARDS_BEFORE, 64)
   sheet = (f'<div class="scrim" style="top:64px;right:360px;background:linear-gradient(90deg,rgba(4,6,11,0) 45%,rgba(4,6,11,0.6) 60%)"></div>'
            f'<div class="sheet" style="left:770px;width:450px;top:{120 if upgrade else 90}px">{content}</div>')
   return name, Page(TABLET, f'{name}, tablet', scene + top + queue + rail + sheet)
@@ -694,11 +697,12 @@ def SystemMap(width, height, cx, cy, scale, phone=False):
   out.append(f'<polyline points="{pts}" fill="none" stroke="{C["warning"]}" stroke-opacity="0.75" stroke-width="1.6"/>')
   for x, y in past:
     out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.2" fill="{C["warning"]}" opacity="0.7"/>')
-  reach = 0.75
-  a = Project(cx, cy, scale, RAIDER[0] + hdx * reach - hdy * 0.3, RAIDER[1] + hdy * reach + hdx * 0.3)
-  b2 = Project(cx, cy, scale, RAIDER[0] + hdx * reach + hdy * 0.3, RAIDER[1] + hdy * reach - hdx * 0.3)
-  out.append(f'<path d="M{rpx:.1f} {rpy:.1f} L{a[0]:.1f} {a[1]:.1f} L{b2[0]:.1f} {b2[1]:.1f} Z" fill="{C["warning"]}" fill-opacity="0.14" '
-             f'stroke="{C["warning"]}" stroke-opacity="0.55" stroke-dasharray="3 4"/>')
+  # Held: burning in view and turned round at the midpoint, so its destination and hour of arrival are fixed. A line to the fixed arrival.
+  stop = 44 * k + 6
+  ax, ay = tx - (tx - rpx) / math.hypot(tx - rpx, ty - rpy) * stop, ty - (ty - rpy) / math.hypot(tx - rpx, ty - rpy) * stop
+  out.append(f'<line x1="{rpx:.1f}" y1="{rpy:.1f}" x2="{ax:.1f}" y2="{ay:.1f}" stroke="{C["warning"]}" stroke-opacity="0.8" stroke-width="2"/>')
+  out.append(f'<circle cx="{ax:.1f}" cy="{ay:.1f}" r="6" fill="{C["background"]}" stroke="{C["warning"]}" stroke-width="2"/>')
+  out.append(f'<circle cx="{ax:.1f}" cy="{ay:.1f}" r="2.2" fill="{C["warning"]}"/>')
   out.append(ShipMark(rpx, rpy, C['warning'], 'contact', 8 * (0.85 if phone else 1)))
 
   # Labels.
@@ -707,15 +711,17 @@ def SystemMap(width, height, cx, cy, scale, phone=False):
     out.append(Label(hx - 120, hy + 34, [('Home group', C['text'], True), ('LIVE', C['standing'], True)], size=fs))
     out.append(Label(tx - 20, ty + 36, [('Tessaly · governed', C['muted'], True), ('reported 5 h 12 min ago', C['muted'], False)], size=fs, dashed=True))
     out.append(Label(fpx - 30, fpy - 50, [('Freighter', C['muted'], True), ('not heard since Tue', C['muted'], False)], size=fs * 0.9, dashed=True))
-    out.append(Label(rpx - 50, rpy - 62, [('Raider scout', C['warning'], True), ('seen 2 h 05 min ago', C['warning'], False)], size=fs, border=C['warning']))
+    out.append(Label(rpx - 70, rpy - 76, [('earliest at Tessaly Fri 06:10', C['text'], True), ('Raider scout · Held', C['warning'], True),
+                                          ('seen 2 h 05 min ago', C['muted'], False)], size=fs, border=C['warning']))
     out.append(Label(mx + 14, my - 4, [('Marrow', C['muted'], True)], size=fs))
   else:
     out.append(Label(hx - 210, hy + 52, [('Home group · Hollin', C['text'], True), ('Cradle, Veil · LIVE', C['standing'], True)], size=fs))
     out.append(Label(tx - 90, ty + 66, [('Tessaly group · governed', C['muted'], True), ('reported 5 h 12 min ago', C['muted'], False),
                                         ('4 h 50 min of light away', C['muted'], False)], size=fs, dashed=True))
     out.append(Label(fpx - 70, fpy - 62, [('Freighter Ward 2', C['muted'], True), ('not heard since Tue 09:40', C['muted'], False)], size=fs * 0.92, dashed=True))
-    out.append(Label(rpx - 40, rpy - 82, [('Raider scout', C['warning'], True), ('seen 2 h 05 min ago, 2.1 light-h out', C['warning'], False),
-                                          ('shaded: where it may be now', C['muted'], False)], size=fs, border=C['warning']))
+    out.append(Label(rpx - 40, rpy - 96, [('earliest at Tessaly Fri 06:10', C['text'], True), ('Raider scout · Held', C['warning'], True),
+                                          ('burning in view; turned at midpoint', C['muted'], False), ('seen 2 h 05 min ago, 2.1 light-h out', C['muted'], False)],
+                     size=fs, border=C['warning']))
     out.append(Label(mx + 18, my + 4, [('Marrow group', C['muted'], True), ('unclaimed · seen 47 min ago', C['muted'], False)], size=fs))
     out.append(Label(s1[0] + 18, s1[1] - 44, [('Settler ship', C['accent'], True), ('to Marrow, lands Wed 10:15', C['muted'], False)], size=fs * 0.92))
     out.append(Label(fx - 50, fy + 22, [('Plan change to Tessaly', C['motion'], True), ('arrives there 01:40', C['motion'], False)], size=fs * 0.92,
@@ -724,8 +730,8 @@ def SystemMap(width, height, cx, cy, scale, phone=False):
 
 
 MAP_CARDS = [
-  {'kind': 'decision', 'title': 'Raider scout heading for Tessaly', 'sub': 'Seen 2 h 05 min ago. The governor\'s plan is changing to Arm; send guards from home too?',
-   'short': 'Seen 2 h 05 min ago. Send guards from home too?', 'when': 'Decide by Mon 09:00'},
+  {'kind': 'decision', 'title': 'Raider scout heading for Tessaly', 'sub': 'Held: earliest at Tessaly Fri 06:10. The governor\'s plan is changing to Arm; send guards from home too?',
+   'short': 'Held: earliest at Tessaly Fri 06:10.', 'when': 'Decide by Mon 09:00'},
   {'kind': 'motion', 'title': 'Plan change to Tessaly', 'sub': 'Grow → Arm. Arrives there 01:40; result known about 06:30.', 'short': 'Arrives 01:40; result about 06:30.'},
   {'kind': 'news', 'title': 'Tessaly report: Mine 2 finished', 'sub': 'Reported 5 h 12 min ago. Stores 610 materials, 240 propellant.', 'short': 'Reported 5 h 12 min ago.'},
   {'kind': 'due', 'title': 'Next news: Tessaly daily report 22:30', 'sub': 'Settler ship lands on Marrow Wed 10:15'},
@@ -750,6 +756,12 @@ def SystemMapShot(device):
             f'<div class="stat"><span>Bright, LIVE</span><b>home group</b></div>'
             f'<div class="stat"><span>Grey, aged</span><b>as last reported</b></div>'
             f'<div class="stat"><span>Dashed outline</span><b>not heard since</b></div>'
+            f'<h3 style="margin-top:10px">Contact tracks</h3>'
+            f'<div class="stat"><span>Held</span><b>line to fixed arrival</b></div>'
+            f'<div class="stat"><span>On rails</span><b>narrow corridor</b></div>'
+            f'<div class="stat"><span>Bounded</span><b>a bound</b></div>'
+            f'<div class="stat"><span>Lost</span><b>nothing: "lost since"</b></div>'
+            f'<div class="muted" style="font-size:0.86em;margin-top:4px">First line of a track: its earliest arrival at a place of yours.</div>'
             f'<div class="muted" style="font-size:0.86em;margin-top:6px">Tap a body to zoom into its planet screen.</div></div>')
   toggle = ('<div class="abs" style="left:20px;top:84px;display:flex;gap:6px;z-index:12"><div class="navbtn" style="background:#22304c;'
             'border:1.5px solid #4D9EF2;font-weight:700">Tilted</div><div class="navbtn">Flat</div></div>')
@@ -773,7 +785,7 @@ FAR_POOL = [Good('materials', '610', '', None), Good('propellant', '240', '', No
 FAR_STAMP = '<span class="aged">REPORTED 5 h 07 min AGO</span>'
 
 FAR_CARDS = [
-  {'kind': 'decision', 'title': 'Raider scout heading for Tessaly', 'sub': 'Seen 2 h 05 min ago from home. Set the governor to Arm?', 'when': 'Decide by Mon 09:00'},
+  {'kind': 'decision', 'title': 'Raider scout heading for Tessaly', 'sub': 'Held: earliest at Tessaly Fri 06:10. Set the governor to Arm?', 'when': 'Decide by Mon 09:00'},
   {'kind': 'news', 'title': 'Tessaly: Mine 2 finished', 'sub': 'Reported 5 h 07 min ago'},
   {'kind': 'due', 'title': 'Plan change drafted, not sent', 'sub': 'Arrives 4 h 50 min after you send it.', 'word': 'Draft'},
   {'kind': 'due', 'title': 'Next report from Tessaly 22:30', 'sub': 'Its daily report, 4 h 50 min in transit'},

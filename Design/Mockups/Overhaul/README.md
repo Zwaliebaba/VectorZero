@@ -6,11 +6,11 @@ Each shot comes in two sizes. **Tablet** is landscape at 1600×1000 CSS px, with
 
 | Shot | Files | What it shows | Decisions it illustrates |
 |---|---|---|---|
-| `base-start` | `base-start-tablet.png`, `base-start-phone.png` | The first minutes: the moon Cradle, with six sites. Command 1, Mine 1 and Ice works 1 are built, and three free sites read "+ Build". The build queue holds Mine 2 (4 min left) and Shipyard 1 (queued, 20 min). The home pool is marked live. The rail holds one decision, one news card and the next news. | D94, D85, D95, D97, D45, D92, D91 (the game opens on the base) |
+| `base-start` | `base-start-tablet.png`, `base-start-phone.png` | The first minutes: the moon Cradle, with six sites. Command 1, Mine 1 and Ice works 1 are built, and three free sites read "+ Build". The build queue holds Mine 2 (4 min left) and Shipyard 1 (queued, 20 min). The home pool is marked live. The rail holds a choice about the two free sites still open (Lab among the options, no deadline), one news card and the next news. | D94, D85, D95, D97, D45, D92, D91 (the game opens on the base) |
 | `base-week1` | `base-week1-tablet.png`, `base-week1-phone.png` | About a week in. Command 3 with nine sites, Defences 1 still building. A chip for the near settlement on Veil, live. The research queue shows Governor's charter, 1 d 3 h. The rail leads with a raider-scout decision. | D85, D89, D96, D97, D98, D90, D92 |
 | `site-sheet` | `site-sheet-tablet.png`, `site-sheet-phone.png` | A free site tapped on the start base: the sheet to build Shipyard 1. It shows the module picker, the cost in materials and propellant against the pool, the build time, staffing against the cap, and what it unlocks. | D85, D95, D98, D45 |
 | `site-sheet-upgrade` | `site-sheet-upgrade-tablet.png`, `site-sheet-upgrade-phone.png` | The same sheet for Mine 1 tapped: upgrade to Mine 2. | D85, D95, D98 |
-| `system-map` | `system-map-tablet.png`, `system-map-phone.png` | The tilted system map once a far colony is held. The sun, orbits and a fading grid of one light-hour squares. The home group (Hollin, with Cradle and Veil) is bright and live. The governed Tessaly group is greyed, with its age stamp, and a freighter of Tessaly's is a dashed outline marked "not heard since". A raider contact track shows the age of its sighting and a cone for where it may be now. The governor's plan change is drawn in flight. | D59, D91, D99, D100, D81, D93, D90, D92 |
+| `system-map` | `system-map-tablet.png`, `system-map-phone.png` | The tilted system map once a far colony is held. The sun, orbits and a fading grid of one light-hour squares. The home group (Hollin, with Cradle and Veil) is bright and live. The governed Tessaly group is greyed, with its age stamp, and a freighter of Tessaly's is a dashed outline marked "not heard since". A raider scout is drawn in the track state *Held*: burning in view and turned at the midpoint, with a line to its fixed arrival and its first line the time, "earliest at Tessaly Fri 06:10". The legend names the four track states. The governor's plan change is drawn in flight. | D59, D91, D99, D100, D81, D93, D90, D92, D49 (four track states) |
 | `far-colony` | `far-colony-tablet.png`, `far-colony-phone.png` | Tessaly Reach's planet screen, drawn as last reported. The moon is greyed and stamped "reported 5 h 07 min ago", and two sites are outlines marked "not heard since". The governor's plan panel holds a grow/arm/ship dial, the supply rule "keep 10 days, send the rest home", and the build plan in order. It shows the light-speed travel of the change: arrives in 4 h 50 min, result known in about 9 h 40 min. | D101, D82, D93, D81, D90 |
 
 ## Sources
@@ -42,7 +42,7 @@ None of the following is decided. All of it was invented to draw the pictures.
 - Which modules need which Command level.
 - That a base has one Mine, upgraded rather than duplicated.
 
-**The first research decision.** At the start no Lab stands, yet the decision card asks the player to choose the first research. I drew it as "it starts once a Lab stands". Whether the first research is chosen before a Lab exists is open.
+**The start base's choice card.** With no Lab, the rail shows no research card. It offers the free sites instead: "Two free sites: what to build next?", with Lab among the options and no deadline, styled amber under "Needs you" with the word "Your choice". It says two, not three, because Shipyard 1 is already queued on the third. On the site sheet, drawn before anything was queued, the same card says three.
 
 **Ten kinds on nine sites.** The week-1 base was to show Command, Mine and Ice works plus Lab, Array, Shipyard, Dock, Depot, Defences and Habitat on "nine sites mostly built". That is ten modules on nine sites. I drew nine sites on Cradle, with Defences 1 still building, and put the Depot on the near settlement, Veil, where it raises the shared home pool's limit (D21).
 
@@ -61,7 +61,8 @@ None of the following is decided. All of it was invented to draw the pictures.
 - The layout of the system: home at 1.2 light-hours from the sun, Tessaly at 5.2 light-hours, and the two 4.83 light-hours (4 h 50 min) apart. The positions are drawn to that scale and the bodies enlarged.
 - That the tilt compresses north-south by cos 35°.
 - That the home group is ringed in teal as "live".
-- The raider's track: three past sightings, and a cone for "where it may be now". How a track is drawn on the overhaul's map is open (GameDesign.md, open question 8).
+- The raider's track: three past sightings, then the *Held* state, drawn as a line to a ringed arrival point at Tessaly. The legend's drawings for *On rails* (a narrow corridor), *Bounded* (a bound) and *Lost* (nothing, "lost since …") are named but not shown. How each state is drawn on the overhaul's map is open (GameDesign.md, open question 8).
+- "Earliest at Tessaly Fri 06:10": about five days for some 2.6 light-hours, a guess at a scout's speed.
 - A "Tilted / Flat" toggle as D59 describes it, and a legend panel.
 
 **Reports and ages.**
