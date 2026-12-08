@@ -173,19 +173,6 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
     pending.push_back(ModuleHint(HintKind::FirstBuild, state, mineDone ? ModuleKind::Shipyard : ModuleKind::Mine));
   }
 
-  // The standing answer for unknown ships, once the first build is queued, until one is set. It
-  // comes before the steps that take hours: it does nothing until a threat comes, and D50's first
-  // session is the moment it is set and three things are in flight.
-  if (firstBuildDone && !SentOrder(_view, [](const Order& _order) { return _order.kind == OrderKind::SetStandingAnswer; }))
-  {
-    ChamberlainHint hint;
-    hint.kind = HintKind::StandingAnswer;
-    hint.point = HintPoint::Standing;
-    hint.situationKind = SituationKind::UnknownContactInbound;
-    hint.region = home.region;
-    pending.push_back(hint);
-  }
-
   const bool shipyardStands = state.Level(ModuleKind::Shipyard) >= 1;
   // A survey ship, built and sent: done by the send.
   if (shipyardStands &&
@@ -223,20 +210,24 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
     pending.push_back(hint);
   }
 
-  // A Lab, once the first build is done and the Shipyard stands, which frees the queue; then its
-  // first research, once it stands, until anything is researched; then Array 1. The Lab goes first
-  // so that the research's twelve hours run beside the survey ship's flight (D184).
+  // Array 1, then a Lab, once the first build is done and the Shipyard stands, which frees the queue;
+  // then the Lab's first research, once it stands, until anything is researched (D184's order).
   const bool queueFree = firstBuildDone && shipyardStands;
+  if (queueFree && !SentBuild(_view, ModuleKind::Array) && state.QueuedLevel(ModuleKind::Array) < 1)
+  {
+    pending.push_back(ModuleHint(HintKind::Array, state, ModuleKind::Array));
+  }
   if (queueFree && !SentBuild(_view, ModuleKind::Lab) && state.QueuedLevel(ModuleKind::Lab) < 1)
   {
     pending.push_back(ModuleHint(HintKind::Lab, state, ModuleKind::Lab));
   }
+  const bool labStands = state.Level(ModuleKind::Lab) >= 1;
   bool researched = false;
   for (const bool item : state.researched)
   {
     researched = researched || item;
   }
-  if (state.Level(ModuleKind::Lab) >= 1 && !researched)
+  if (labStands && !researched)
   {
     ChamberlainHint hint;
     hint.kind = HintKind::Research;
@@ -244,9 +235,16 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
     hint.site = SiteFor(state, ModuleKind::Lab);
     pending.push_back(hint);
   }
-  if (queueFree && !SentBuild(_view, ModuleKind::Array) && state.QueuedLevel(ModuleKind::Array) < 1)
+
+  // The standing answer for unknown ships, D184's last step: once the Lab stands, until one is set.
+  if (labStands && !SentOrder(_view, [](const Order& _order) { return _order.kind == OrderKind::SetStandingAnswer; }))
   {
-    pending.push_back(ModuleHint(HintKind::Array, state, ModuleKind::Array));
+    ChamberlainHint hint;
+    hint.kind = HintKind::StandingAnswer;
+    hint.point = HintPoint::Standing;
+    hint.situationKind = SituationKind::UnknownContactInbound;
+    hint.region = home.region;
+    pending.push_back(hint);
   }
   return pending;
 }

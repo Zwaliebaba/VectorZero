@@ -47,25 +47,36 @@ An order refused or lapsed when it landed does not count, since it was never car
 | Threat (D118) | the first unknown contact inbound is heard | an answer or a standing answer sent since it opened; or its situation applied or ended |
 | Old light (D118) | the same situation, when it names its contact | any order sent since it opened; or its situation ended |
 | First build (D118, D184) | the first report of the home outpost | Mine 2 and a Shipyard each sent, or standing or queued |
-| Standing answer (D184) | the first build is done | a standing answer sent |
 | Survey ship (D184) | the Shipyard stands | a survey ship sent to survey |
+| Array (D184) | the first build is done and the Shipyard stands | an Array sent, or standing or queued |
 | Lab (D184) | the first build is done and the Shipyard stands | a Lab sent, or standing or queued |
 | Research (D118, D184) | the Lab stands | anything researched (see below) |
-| Array (D184) | the first build is done and the Shipyard stands | an Array sent, or standing or queued |
+| Standing answer (D184) | the Lab stands | a standing answer sent |
 
 **The first build points at Mine 2, then at a Shipyard on the first free site.** It is the free-sites nudge of D106 and D182, made one of the chamberlain's: "Your first build: Mine 2", then "Next: a Shipyard on a free site". `BaseFeed` no longer makes a free-sites card.
 
 **The survey ship points at the Shipyard until a survey ship stands docked, then at that ship.** It goes to the nearest body of the home group the seat has no survey of, which is Veil from Cradle. While the ship builds, the hint says so, and a tap opens the Shipyard.
 
-**Old light and the threat come first while they stand.** They are what is happening now, and the steps can wait a visit.
+**The steps keep D184's order.** With two shown at a time, the next step comes on as one leaves, so the rail walks a newcomer through D184 in the owner's order.
 
-**Two of D184's steps are in a different order on the rail than in D184's list:**
-- **The standing answer comes straight after the first build,** not last. It does nothing until a threat comes. D50's first session is the moment the standing answer has been set and three things are in flight, so it has to be set before that moment rather than after the last step.
-- **The Lab comes before Array 1.** D184's builds take 8 to 21 minutes and one crew builds them one after the other, so they never overlap the survey ship's flight for long. The settler ship's twelve hours of research is the third thing that is still in flight when the survey ship flies, and it can only start once the Lab stands. With the Lab first, a newcomer on the hints has the survey ship flying, the research under way and Array 1 building at once, at 07:51 on the first morning.
+**Old light and the threat come first while they stand,** above every step. They are what is happening now, and the steps can wait a visit. If the scout is heard while a newcomer is still part way through D184, the two of them take the rail's two places and push the steps off it until they leave, which an answer to the threat does for both. That is intended: a threat comes first.
+
+### D184's order and D50's first session
+
+**The `first-session` milestone fires at the first moment a standing answer has been sent and three things are in flight, in either order** (ADR-038, amended). A standing answer sent last, as D184 sets it, counts if three things are still in flight when it is sent.
+
+**Measured: in D184's order, three things are not in flight when the standing answer is set.** This was measured on the hosted first week, built for Linux. A scripted newcomer did what each shown hint pointed at, ten minutes at a time. The research hint was acted on by starting the research on the server directly, standing in for research orders. The steps went like this:
+- Mine 2 and the Shipyard at 07:01.
+- The survey ship and Array 1 at 07:31.
+- The Lab at 07:41.
+- The survey ship sent to Veil, and the settler ship's research, at 07:51.
+- The standing answer at 08:01.
+
+At 08:01 two things are in flight: the survey ship's flight, until 11:24, and the research, until 19:51. D184's builds take 8 to 21 minutes and one crew builds them one after the other, so every one has landed by then. A newcomer on the hints alone does not reach D50's first session. Putting the standing answer earlier would reach it, but that changes D184's order, which is the owner's to change. It is reported, not done.
 
 ### The research hint waits on research orders
 
-The seat has no order to start research yet; research orders are being built as order kinds 17 and 18 (`MvpPlan.md`, "Not started"). Until they land, the research hint points at the Lab and leaves only once an item is researched, which the seat cannot cause. When they land, its done condition becomes "a research order sent", and the newcomer's test sends one. Without research, the newcomer never has three things in flight: every D184 step is done by 07:51 and at most two are ever in flight. This was measured on the hosted first week, built for Linux, by stepping a scripted newcomer ten minutes at a time and reading `ThingsInFlight`.
+The seat has no order to start research yet; research orders are being built as order kinds 17 and 18 (`MvpPlan.md`, "Not started"). Until they land, the research hint points at the Lab and leaves only once an item is researched, which the seat cannot cause. When they land, its done condition becomes "a research order sent", and the newcomer's test sends one.
 
 ### On the rail
 
@@ -77,7 +88,7 @@ The seat has no order to start research yet; research orders are being built as 
 - `RailJump::Kind::Answer` opens the threat's answer sheet;
 - `RailJump::Kind::Map`, new, takes the system screen out to the map.
 
-**The answer sheet has a standing-only mode,** `AnswerSheet::OpenStanding(kind)`:
+**The answer sheet has a standing-only mode,** `AnswerSheet::OpenStanding(kind)`, which the standing-answer hint opens. Without it, D184's standing answer could not be set before the first threat: the answer sheet opened only on a situation, and the first is heard on Tuesday evening. The mode:
 - It shows the kind of situation and a line on what a standing order is for.
 - It shows the region's three answers with the one that stands.
 - Its button is "Set it", offered even when the choice is the answer that already stands, since setting it is the decision (D50).
@@ -85,7 +96,6 @@ The seat has no order to start research yet; research orders are being built as 
 
 ### Not changed
 
-- **Interface.md 10.2's hints** stay as they are under `--desk`, with `Hints.txt`, until SA.9 retires the Ruler's Desk.
 - **No hint is about B's firsts.** SB.11 adds those on this engine.
 
 ## What it forecloses
@@ -97,7 +107,7 @@ The seat has no order to start research yet; research orders are being built as 
 ## Tests
 
 - `GameLogicTests::ChamberlainHintTests`, on the hosted first week:
-  - a newcomer who does only what the shown hints point at reaches D50's first session and writes the `first-session` milestone in the first sitting, having been shown D184's steps;
+  - a newcomer who does only what the shown hints point at reaches D50's first session and writes the `first-session` milestone in the first sitting, having been shown D184's steps. It fails today: it needs research orders, and then D184's order (above);
   - the first hint is the first build, and canceling does not bring it back;
   - the hints are the same after a restore;
   - the first threat brings the threat and old-light hints, and an answer takes both away.

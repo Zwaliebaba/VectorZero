@@ -22,14 +22,14 @@ class PlaceView;
 /// values are not saved anywhere and may be renumbered.
 enum class HintKind : std::uint8_t
 {
-  Threat,         // the first threat: unknown ships inbound, and what the standing order will do
-  OldLight,       // the first old light: what is seen of the contact is hours old
-  FirstBuild,     // the first build: Mine 2, then a Shipyard on a free site (D184)
-  StandingAnswer, // a standing answer for unknown ships (D50's first session)
-  SurveyShip,     // a survey ship, built and sent to the nearest body not yet surveyed
-  Lab,            // a Lab on a free site, which opens research
-  Research,       // the first research: the settler ship
-  Array           // Array 1 on a free site
+  Threat,        // the first threat: unknown ships inbound, and what the standing order will do
+  OldLight,      // the first old light: what is seen of the contact is hours old
+  FirstBuild,    // the first build: Mine 2, then a Shipyard on a free site (D184)
+  SurveyShip,    // a survey ship, built and sent to the nearest body not yet surveyed
+  Array,         // Array 1 on a free site
+  Lab,           // a Lab on a free site, which opens research
+  Research,      // the first research: the settler ship
+  StandingAnswer // a standing answer for unknown ships (D50's first session)
 };
 
 inline constexpr std::size_t HINT_KIND_COUNT = 8;

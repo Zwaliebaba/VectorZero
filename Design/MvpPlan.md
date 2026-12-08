@@ -18,7 +18,7 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 | SA.4 The scenario | Done: #57, run as a hosted first week, #58, with its hooks, #59, and as the default launch, #60 (ADR-033, ADR-035). Opportunities and trade news on the rail: #70 (ADR-033's "Extended: the seat's view of the stream"). |
 | SA.5 The base view | Built: #51 and #55 (ADR-030). Its "done when" asks for a run on the ARM64 tablet, which is the owner's and is not yet recorded. |
 | SA.6 The event rail | Done: #51, with the raid cards of #61 (ADR-036), and one raid as one story, #69 (D163, D167). |
-| SA.7 The chamberlain's hints | Built (ADR-042), on research orders: its acceptance needs the seat to start research. |
+| SA.7 The chamberlain's hints | Built (ADR-042). Its acceptance waits on research orders, and on the owner: in D184's order, a newcomer on the hints alone does not have three things in flight when the standing answer is set (ADR-042, measured). |
 | SA.8 Tap a body to zoom | Done: #65 (ADR-037). |
 | SA.9 Retirement | Not started. |
 | SA.10 The logs G0 needs | Done: #66 (ADR-038). |

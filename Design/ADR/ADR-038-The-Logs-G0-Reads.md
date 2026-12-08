@@ -87,6 +87,13 @@ Counts of `TEST_METHOD`s against main at 1bcf63f: `CommonLogicTests` 135 to 136,
 
 **Measured.** In `FirstSessionTests`' scripted week, three things in flight are first possible with Command 2, which the run reports done 15 h 50 min after the start. Command 1's queue holds two builds, and the seat has no order today for research, or for taking an opportunity. So in today's build a newcomer cannot reach D50's first session within a first sitting.
 
+### Amended, 8 December 2026: either order (SA.7)
+
+**The moment is the first at which both hold, in either order.** D50's contract is three things in flight and one standing answer, and it says nothing of which comes first. D184's first session sets the standing answer last, so the milestone must not require it before the third thing. The test as written already allowed this: it runs after every order the seat sends, so a standing answer sent while three things are in flight is found at the moment it is sent. The amendment states it as the rule and tests it. `FirstSessionTests` has three cases:
+- the standing answer first and the third thing after it, logged when the third goes in;
+- three things in flight first and the standing answer after it, logged when the answer is sent;
+- the third thing landed before the standing answer is sent, which writes no row.
+
 ## What it forecloses
 
 - Counting G0's returns by the run's clock.

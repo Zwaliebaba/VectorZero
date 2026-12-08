@@ -126,6 +126,22 @@ public:
     return result;
   }
 
+  /// A later report of Cradle, with a Lab standing on site 4 beside D94's start.
+  void HearLabStands()
+  {
+    const GameApp::BaseFixture fixture(GameApp::BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.body = cradle;
+    report.region = REGION;
+    report.outpost = 0;
+    const auto lab = static_cast<std::size_t>(CommonLogic::ModuleKind::Lab);
+    report.state.levels[lab] = 1;
+    report.state.queuedLevels[lab] = 1;
+    report.state.sites[lab] = 3;
+    report.asOf = now;
+    Hear(report, now);
+  }
+
   /// The seat's record of an order it sent now, as the run host keeps it.
   void Sent(CommonLogic::OrderKind _kind, CommonLogic::ModuleKind _module = CommonLogic::ModuleKind::Command)
   {
@@ -720,8 +736,10 @@ public:
       sent.push_back(_request);
       return std::optional<std::uint64_t>{sent.size()};
     };
+    // D184's last step, once the Lab stands.
     bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Mine);
     bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Shipyard);
+    bench.HearLabStands();
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"HINT"));
     Assert::IsTrue(bench.Shows(L"0 DECISIONS"), L"D182: a hint is not counted as a decision");
