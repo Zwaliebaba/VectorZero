@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D182); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D184); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), and the look of the system map and the outpost (D175 to D182). Most of the overhaul is still open (section 4). Until it lands, today's build, its screens (`Interface.md`) and the Arden scenario stand as they are, and the work in flight on them is on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -196,16 +196,16 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 **Set aside:** starting with a Lab already built, four of six sites; and slow research at Command before a Lab.
 
-**Proposed, not decided: the first session, step by step.** On D94's outpost at Cradle, against D50's contract:
+**Decided (D184, 8 December 2026). The first session, step by step.** On D94's outpost at Cradle, against D50's contract. The times are D95's curve as 3.1's tables give it:
 
-- At the start, queue Mine 2 (5 minutes) and Shipyard 1 (20 minutes).
-- Build a survey ship (40 minutes) and send it to Veil, the near moon, due in about 3 hours: the thing due within hours.
-- Build Array 1, which shows the first old light: a drive plume stamped hours old.
-- Build a Lab on a free site (D106) and research the settler ship, due tomorrow.
+- At the start, queue Mine 2 (21 minutes: the Mine's level 2 is step 2) and Shipyard 1 (8 minutes: step 1). Command 1 has one crew, so the two build one after the other (3.1, the modules).
+- Build a survey ship (20 minutes, 3.1's ships) and send it to Veil, the near moon. It flies 3 h 33 at 1 g (3.1's ships and layout): the thing due within hours.
+- Build Array 1 (8 minutes: step 1), which shows the first old light: a drive plume stamped hours old.
+- Build a Lab on a free site (8 minutes: step 1, D106) and research the settler ship, due tomorrow: a tier 1 item takes 12 hours (3.1, research).
 - Set a standing answer for unknown ships, and see "next news" on the rail (D92).
-- On day 3, a raider scout is sighted two days out.
+- On day 3, a raider scout is sighted two days out: it launches at 10:00 on day 3, 0.5 AU out at 1 g, and arrives on day 5 (3.1, the scripted raids).
 
-The times are illustrative, and are to be retuned to D95's curve.
+The owner gave no reason, so none is written. 3.1's figures are provisional until G0, and these times move with them.
 
 ### 2.6 The mockups and the working names
 
@@ -358,6 +358,8 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 **Why.** Stage A tests whether the player digs in. How hard a raid hurts belongs to B's retune of scale (D123).
 
 **Decided (D138). The first week is the default launch now.** A plain launch of VectorZero.exe starts, or restores, the first week in `%LOCALAPPDATA%\VectorZero\FirstWeek`, on the base view and its rail, as `--base` did. The Ruler's Desk moves behind `--desk`, with its own folder, its screens and the drill. `--base` is still accepted, and changes nothing. `--dev` still reaches the Briefing and the old screens. This brings D117's switch of the default forward; SA.9 still retires the old screens and the drill.
+
+**Amended by SA.9 (D117), 8 December 2026.** The old screens and the drill are retired, and with them `--desk` and the Ruler's Desk's launch. `--dev` no longer reaches the Briefing or the old screens, and a launch runs the first week only. `--base` is still accepted and changes nothing.
 
 **Why.** The owner wants to play the new game by default now, even though the rail's raid cards and the ship orders are still to come.
 
@@ -787,6 +789,21 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 
 **Set aside:** a decision with no deadline.
 
+### 2.16 The gates after A
+
+**Decided (D183, 8 December 2026). G0 and G1B replace G2.** Stage 7 of `MvpPlan.md`, the playtest, and its gate G2 are superseded by stage A with G0 and stage B with G1B. They are not owed after B. The owner gave no reason, so none is written.
+
+**What G2 asked that neither G0 nor G1B asks.** These are dropped, not moved to another gate:
+
+- three readers who did not build the game, reading it for ten minutes each;
+- each player retelling one outcome they put down to their own standing answer;
+- at least one action in five started by the player;
+- at least one expected report landing per visit, on average;
+- thrust variety: no single thrust in more than four moves of five;
+- after five days away, what was lost feels earned, and the catch-up is read in under ten minutes.
+
+G2's debrief (`MvpPlan.md` section 15) was written for G2 and the Ruler's Desk at Arden, and is kept as it was. G0's debrief questions are open (section 4).
+
 ## 3. The outpost's modules
 
 **Decided (D97). There are ten kinds of module.** The conductor's first proposal, on the two goods of D45, is decided, and the owner added Defences, Dock and Habitat to it:
@@ -1001,3 +1018,4 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 5. **Closed by D171:** whether standing orders lead stays tradable, as D80 left it.
 6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96), and what fills a quiet visit is now partly answered: governors' requests (D114), research picks, base builds, and the stream of opportunities (D120), which brings the model's empty normal visits in week 2 down to about 1 in 10 (3.1). Whether that is enough is open until it is played; G1B plays it, through week 3 (D141).
 7. **The owner's open readings. Answered by D168 to D174** (2.14). Points the building of stage A could not settle were listed in `MvpPlan.md`'s section "Paused"; none is open now.
+8. **G0's debrief questions,** for the owner to set before G0 is played. The debrief in `MvpPlan.md` section 15 was written for G2 and the Ruler's Desk, and is not G0's (D183).

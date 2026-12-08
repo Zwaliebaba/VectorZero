@@ -207,10 +207,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BaseViewTests.cpp" />
-    <ClCompile Include="DelayBarLayoutTests.cpp" />
     <ClCompile Include="DevControlsTests.cpp" />
-    <ClCompile Include="DrillFlowTests.cpp" />
-    <ClCompile Include="DrillSessionTests.cpp" />
     <ClCompile Include="FramingTests.cpp" />
     <ClCompile Include="KitCardScreenTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />
@@ -222,9 +219,8 @@
     <ClCompile Include="ResearchViewTests.cpp" />
     <ClCompile Include="RunFileTests.cpp" />
     <ClCompile Include="SavePolicyTests.cpp" />
-    <ClCompile Include="SeatScreensTests.cpp" />
+    <ClCompile Include="SeatReadingTests.cpp" />
     <ClCompile Include="SystemScreenTests.cpp" />
-    <ClCompile Include="TimelineStripTests.cpp" />
     <ClCompile Include="VisitLogTests.cpp" />
     <ClCompile Include="VisitTrackerTests.cpp" />
     <ClCompile Include="WorkbenchTests.cpp" />

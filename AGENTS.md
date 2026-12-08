@@ -279,7 +279,7 @@ For Direct3D the base is what the Windows SDK installs: `d3d12.h`, `dxgi1_6.h`, 
 
 **What CI runs.** [`.github/workflows/build.yml`](.github/workflows/build.yml) has four jobs (ADR-039):
 - A Linux job, first, that decides what the rest run from what the change touches.
-- A Windows job, run once per platform, that builds **Debug|x64** and, on a push to main, **Debug|ARM64**. A pull request builds x64 only, so a break that is only on ARM64 shows on main right after the merge; a manual run can choose either platform or both. On the x64 leg it then runs the test suites, and the application smoke test, which launches the real `VectorZero.exe` on the first week and under `--desk` (`Tools/ScreenPreview/README.md`).
+- A Windows job, run once per platform, that builds **Debug|x64** and, on a push to main, **Debug|ARM64**. A pull request builds x64 only, so a break that is only on ARM64 shows on main right after the merge; a manual run can choose either platform or both. On the x64 leg it then runs the test suites, and the application smoke test, which launches the real `VectorZero.exe` on the first week, the only screens since SA.9 retired the Ruler's Desk (`Tools/ScreenPreview/README.md`).
 - A Windows job beside it that checks the build shape, tests that checker's boundary check and `Tools/G0Report`'s report, compiles the shader headers and runs clang-tidy. On a pull request clang-tidy lints the `.cpp` files it changes, and the whole tree when it changes a header, a project, `.clang-tidy` or `Build/`; on main and on a manual run, the whole tree.
 - A Linux job that checks formatting on a pinned clang-format.
 

@@ -83,6 +83,8 @@ The application smoke test in CI runs the default launch, the first week, from a
 
 This brings D117's switch of the default forward. SA.9 still retires the old screens, the drill and the dashboard capture.
 
+**Amended by SA.9, 8 December 2026.** SA.9 retired them (D117). `--desk` is refused with that reason, `%LOCALAPPDATA%\VectorZero\Run` is no longer a default folder, the dev page has no base-view fixture and no Ruler's Desk run, and the smoke test's `--desk` run is gone (ADR-039, "Amended by SA.9"). A launch, and a new run from the dev page, is the first week. A `Run.sav` of the Ruler's Desk named with `--run` is still kept as it is, as above.
+
 ## A refused load sets the file aside
 
 A `Run.sav` of this launch's own scenario that the loader refuses, of another format, damaged, or of a delay scale that disagrees, is no longer written over by the new run: the launch sets it aside as `Run.sav.unreadable-<format>` and says so in `Launch.log` (ADR-006, "A run that cannot be read is set aside"). A save of the other scenario is still kept where it is, as above, and the new run is not saved beside it.

@@ -20,22 +20,21 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 | SA.6 The event rail | Done: #51, with the raid cards of #61 (ADR-036), and one raid as one story, #69 (D163, D167). |
 | SA.7 The chamberlain's hints | Not started. |
 | SA.8 Tap a body to zoom | Done: #65 (ADR-037). |
-| SA.9 Retirement | Not started. |
+| SA.9 Retirement | Built on `claude/stage-a-retirement`: the seat screens, the drill and `--desk` are gone, and the CI smoke runs on the first week only. |
 | SA.10 The logs G0 needs | Done: #66 (ADR-038). |
 
-Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-006).
+Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-006). And, built after the pause began: the system map's look, #75 (D175 to D178, ADR-040), and the outpost's look, #76 (D179 to D182, ADR-041).
 
 **Not started.**
 - SA.7, the chamberlain's hints (D118).
-- SA.9, the retirement of the list screens (D117).
 - All of stage B (2.2).
 
 **Built since the pause: research orders.** The seat starts and cancels research with order kinds 17 (`StartResearch`) and 18 (`CancelResearch`), from the Lab's site sheet, and the Lab's queue is a row of the build-queue panel (ADR-031, "Extended: research orders"). With them, a scripted newcomer has D50's three things in flight and a standing answer 9 minutes into the run, where it took until Command 2, about 16 hours in, before (ADR-038, "Measured again"). A format-12 save from before them still loads (ADR-006).
 
 **What stands between the tree and G0:**
 - SA.7's hints, since G0 judges the newcomer's first session "with only the hints" (D116);
-- SA.9's retirement, which the plan puts before G0;
-- the owner's runs of the first week on the device, below.
+- the owner's runs of the first week on the device, below;
+- **G0's debrief questions,** for the owner to set before G0 is played. Section 15's debrief was written for G2 and is not G0's (D183).
 
 **The owner's readings**, which the work could not settle, were answered on 7 December 2026 as D168 to D174 (`Overhaul.md` 2.14), and the Whys of D164 to D166 were confirmed. None is open.
 
@@ -102,17 +101,19 @@ The MVP is the smallest build of the real game that someone can play for a week 
 | 2. Drawing | Shapes, text and a list under the finger | — | — |
 | 3. Knowledge | Each place knows only what has reached it | — | Can the knowledge model keep pace? (risk 6) |
 | 4. Command | The loop, played by touch on four list screens | G1 | Does the loop hold on real rules? Is any response dominated? Does the delay decide anything? Does presence still pay? |
-| 5. The map and the timeline | The map of beliefs | — | — |
-| 6. The scenario and the run | A build ready for a week of play | — | — |
-| 7. The playtest | Two weeks of play by more than one person | G2 | Does anyone return unprompted? Is it readable, and does it look and feel like the game? |
+| 5. The map and the timeline | The map of beliefs | — | — *Superseded by D183: what was built of it stands, and S5.5 is not owed.* |
+| 6. The scenario and the run | A build ready for a week of play | — | — *Superseded by D183: what was built of it stands; what readies stage 7 (S6.4 to S6.6) is not owed.* |
+| 7. The playtest | Two weeks of play by more than one person | G2 | *Superseded by D183: G0 and G1B replace G2, which is not owed after B.* Does anyone return unprompted? Is it readable, and does it look and feel like the game? |
 | A. The overhaul's first week (2.1) | The first week at an outpost, on the base view and the rail | G0 | Do people come back? |
 | B. Through the charter (2.2) | Weeks 2 and 3 of the same run, with one governed colony, convoys and the system map | G1B | Do the returns hold into week 3? |
 
 The loop is on screen at the end of stage 4, before the map exists, so that the first played loop comes as early as an engine-drawn build allows. The map follows at once and is in the playtest.
 
+**Superseded (D183, 8 December 2026).** Stage 7, the playtest, and its gate G2 are superseded by stage A with G0 and stage B with G1B, and are not owed after B; stages 5 and 6 go with them as far as they were not built. Their rows stay as the record. What G2 asked that neither G0 nor G1B asks is dropped, not moved; D183 lists it.
+
 ### 2.1 The overhaul's first playable A
 
-**Decided (D124).** The tasks of stage A, the first of the overhaul's two stages (`GameDesign.md` D115; `Overhaul.md` 2.8). Stages 0 to 7 above stand as they are. A builds on stages 0 to 3 and on the rule work of stage 4; it replaces the list screens of stage 4 when its own are playable (D117), and G1's sweeps go on headless on the Arden scenario (D86).
+**Decided (D124).** The tasks of stage A, the first of the overhaul's two stages (`GameDesign.md` D115; `Overhaul.md` 2.8). Stages 0 to 7 above stand as they are. A builds on stages 0 to 3 and on the rule work of stage 4 (stage 7 and G2 were later superseded by D183); it replaces the list screens of stage 4 when its own are playable (D117), and G1's sweeps go on headless on the Arden scenario (D86).
 
 | Task | Work | Done when |
 |---|---|---|
@@ -336,7 +337,7 @@ This is the rule that decides whether a situation comes to the player or to the 
 | Convoy threatened | when the convoy is 2 hours from the approach the threat is in |
 | Supply running low | when the reserve equals the flight time of an emergency run plus one day |
 
-This is a design default made to unblock the build, and it is marked for the owner to confirm at the debrief of G2.
+This is a design default made to unblock the build, and it is marked for the owner to confirm at the debrief of G0 (D183: G2's debrief is not owed).
 
 ### 3.12 Where values live
 
@@ -511,6 +512,8 @@ The owner chose to start this stage before gate G1 (5 December 2026): the map dr
 ---
 
 ## 11. Stage 7: The playtest
+
+**Superseded (D183, 8 December 2026).** G0 and G1B replace G2, and this stage is not owed after B. Its tasks stay below as the record of what was planned.
 
 | Task | Work | Done when |
 |---|---|---|
@@ -749,7 +752,7 @@ A settlement that is captured, scuttled or sacked, or a home that is plundered, 
 
 **The raid-plan file** is plain text, one line per raid, kept outside the repository and passed with `--raid-plan <path>`. It starts with a seed line and a line that places the base. Each raid line gives the start time, the strength, the target, a behaviour (`burn`, `low`, `coast` or `convoy`), the thrust and the accepted odds.
 
-**Three plans, and a generator.** The design partner writes three plans before stage 7 and no player opens one until its debrief. Two are ordinary. The third is written to break the rules, and contains at least: a probe that reads a standing answer followed by a strike inside the delay; a contact held near a settlement for three days without arriving; an arrival at double strength timed for just after the ruler's last evening visit; and a feint at one settlement with the real force at another. A seeded generator in `Simulation` produces further fortnights from the same vocabulary, for the thousand runs of S4.11 and so that no single author's sense of drama sets the pace.
+**Three plans, and a generator.** *The three plans are superseded with stage 7 (D183), and nothing takes their place: B's scripted raids (D150) test the colony's defence and its governor, not the rules these plans were written to break. The seeded generator stays, for S4.11's sweeps.* The design partner writes three plans before stage 7 and no player opens one until its debrief. Two are ordinary. The third is written to break the rules, and contains at least: a probe that reads a standing answer followed by a strike inside the delay; a contact held near a settlement for three days without arriving; an arrival at double strength timed for just after the ruler's last evening visit; and a feint at one settlement with the real force at another. A seeded generator in `Simulation` produces further fortnights from the same vocabulary, for the thousand runs of S4.11 and so that no single author's sense of drama sets the pace.
 
 ---
 
@@ -767,9 +770,9 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | Gate | Pass | Change course |
 |---|---|---|
 | **G1** The loop on list screens, with time sped up | From S4.11: across a thousand generated fortnights no response is best in under 10% or over 70% of its situation's decisive occurrences, those where some answer changes what is lost for good by more than a material, a tie within a material counting as best for each response in it (the owner's decision of 5 December 2026), except Shadow, whose 71.8% of decisive inbound contacts on the rerun the owner accepted on 5 December 2026 as a known edge, to be revisited after G1's play half, and Buy them off, whose 85.6% of decisive assaults on the rerun of 6 December 2026 the owner accepted the same day as the usual right answer to an assault the defence cannot win (`GameDesign.md` D77); the decisions that differ between delay scales 100, 500 and 0 have been counted; on every night of the set (`Design/Playtests/Rules1-Checks.md`), measured over one day after the raider arrives, what was lost for good differs between the three rulers by under a tenth of a week's output under at least one guard rule; at least one target repays its capture inside about six weeks, and raiding stores at range does not pay. From play, once the tutorial of S4.20 has landed (D68), and on hold with it under D87: the owner and one other person each play a generated fortnight on the build in under an hour, and can say why each outcome happened. | A dominated response: change the catalogue before the map is built. Players cannot say why an outcome happened: fix the report before anything else is drawn. At the Pale, fewer than one decision in five differs between scale 100 and 0: the delay is decoration there, and "layout or thrust" (`GameDesign.md` 3.2) is decided on the scale-500 run. Presence still pays under both guard rules: slow battles are considered. No target pays the attacker: a protection comes out. |
-| **G2** The playtest | The owner's visits a day in the last three days of a run are at least 70% of the first three, unprompted, and the other player returns on five days of seven without being asked. Each can retell one outcome they put down to their own standing answer. At least one action in five is started by the player. At least one expected report lands per visit, on average. No single thrust is used in more than four moves of five. After the five days away, what was lost feels earned and the catch-up is read in under ten minutes. All three readers can say how old a report is, where a contact could be now, and when they would know an order worked; of the Farpoint example (3.5), two of three answer "can you still do anything, by when, and when will you know?". | By day 4, under one visit a day and "nothing to do": the loop needs something to want before anything else is built. Fewer than one action in five self-started: it is an inbox, and operations (D40) are reopened. Under one expected report per visit: tune the supply of events, not the interface. The scale-500 arm is preferred, and home confirmation times are tolerable to someone who is not the owner: thrust and spacing are reopened. The two clocks are misread: one "you hear at" clock. |
+| **G2** The playtest. *Superseded by D183: not owed; G0 and G1B replace it.* | The owner's visits a day in the last three days of a run are at least 70% of the first three, unprompted, and the other player returns on five days of seven without being asked. Each can retell one outcome they put down to their own standing answer. At least one action in five is started by the player. At least one expected report lands per visit, on average. No single thrust is used in more than four moves of five. After the five days away, what was lost feels earned and the catch-up is read in under ten minutes. All three readers can say how old a report is, where a contact could be now, and when they would know an order worked; of the Farpoint example (3.5), two of three answer "can you still do anything, by when, and when will you know?". | By day 4, under one visit a day and "nothing to do": the loop needs something to want before anything else is built. Fewer than one action in five self-started: it is an inbox, and operations (D40) are reopened. Under one expected report per visit: tune the supply of events, not the interface. The scale-500 arm is preferred, and home confirmation times are tolerable to someone who is not the owner: thrust and spacing are reopened. The two clocks are misread: one "you hear at" clock. |
 
-**The debrief** opens the raid plans, reads `Events.log` beside `Beliefs.log`, and answers, with the logs as the evidence:
+**The debrief, written for G2** and the Ruler's Desk at Arden. It is kept as written, and is not G0's: G0's debrief questions are open, for the owner to set before G0 is played (D183). It opens the raid plans, reads `Events.log` beside `Beliefs.log`, and answers, with the logs as the evidence:
 
 1. Which decisions felt like real choices, and which were obvious?
 2. When a standing answer fired, did the outcome feel like yours? For each one: would you have chosen or ordered differently in person?
@@ -827,6 +830,9 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-036 | The rail reads the Briefing | SA.6 |
 | ADR-037 | The system screen, and the trader's ship as a contact | SA.8 |
 | ADR-038 | The logs G0 reads | SA.10 |
+| ADR-039 | CI runs what a change needs | none: CI, outside the plan |
+| ADR-040 | The system map's look (D175 to D178) | SA.8, after the pause |
+| ADR-041 | The outpost's look, and the planet shader (D179 to D182) | SA.5, after the pause |
 
 ADR-006's save format has a section for each format and each extension of format 12, in the order they landed: format 12 itself (SA.1); as SA.4 extends it; the outpost report and the build orders; research (SA.2); as SA.3 extends it; the ship orders; the seat's view of the opportunities; research orders, the first to leave earlier saves readable; and format 12 as a whole, in byte order. ADR-031 and ADR-033 each carry a "Universe format 12, extended" section of their own. Each ADR's status line says what it implements.
 
@@ -837,11 +843,11 @@ The numbers are given in the order the tasks are expected to land. If they land 
 - **The first answer comes late.** Whether the loop is fun is first learnt at the end of stage 4, after the engine, the text and the interface kit exist (D53). Three things shorten the wait: the loop is played on lists before the map is built; the catalogue lands two situations at a time; and S4.11 finds a dominated response by test, before a person has to.
 - **The catalogue goes into code unplayed.** Section 13 was written to arithmetic, not to anyone's experience of it. Changing a response after stage 4 means changing its tests, so G1 is where the catalogue is expected to change.
 - **The interface is the largest piece.** The text, the interface kit, four list screens, the map and the timeline are likely to cost more than the simulation. The order of work is the mitigation: stage 4 accepts plain screens, and the map follows the first played loop.
-- **Few people can play it.** A player needs a Windows machine with AVX2 or a Snapdragon X-class device (`AGENTS.md` R16), and nothing can be played by chat. One other player and three readers are what G2 asks for; more is better.
+- **Few people can play it.** A player needs a Windows machine with AVX2 or a Snapdragon X-class device (`AGENTS.md` R16), and nothing can be played by chat. G0 is played by the owner and at least one newcomer (D119), and G1B by each player through weeks 2 and 3 (D141); more is better. G2's three readers are not owed (D183).
 - **The sensing cost** rests on an estimate. It is measured in S3.8, early, with the remedy named.
 - **Touch on the tablet** is tested from stage 0 onward, not at the end.
 - **The act-by rule** is a design default made to unblock the build (3.11). If the playtest shows it is wrong, it changes the feel of doctrine more than any other single value.
-- **Three rules are decided and unplayed** (D54, D55, D56). The guard rule is kept as a tuning value so that S4.11 can test its alternative; the other two are what the adversarial raid plan is written to probe.
+- **Three rules are decided and unplayed** (D54, D55, D56). The guard rule is kept as a tuning value so that S4.11 can test its alternative; the other two are what the adversarial raid plan is written to probe, and with that plan superseded (D183) they go unprobed until play.
 
 ## 18. Points raised against `AGENTS.md`
 
