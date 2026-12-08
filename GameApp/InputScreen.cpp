@@ -82,6 +82,12 @@ void InputScreen::Record(const NeuronClient::InputEvent& _event)
   case InputKind::PanEnd:
     line = std::format(L"Pan ends, {:.0f}, {:.0f} in all", _event.total.x, _event.total.y);
     break;
+  case InputKind::Twist:
+    line = std::format(L"Twist {:+.3f} rad", _event.twistRadians);
+    break;
+  case InputKind::Tilt:
+    line = std::format(L"Tilt {:+.0f}", _event.delta.y);
+    break;
   case InputKind::Cancel:
     line = L"Cancelled";
     break;

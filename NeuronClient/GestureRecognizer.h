@@ -15,6 +15,8 @@ namespace NeuronClient
 /// every scaling; the window converts it to pixels.
 inline constexpr double PAN_SLOP_MILLIMETERS = 2.0;
 inline constexpr std::uint64_t LONG_PRESS_MILLISECONDS = 600;
+/// How far two fingers move before what they do is classified as a pinch, a twist or a tilt (D200).
+inline constexpr double TWO_FINGER_CLASSIFY_MILLIMETERS = 8.0;
 
 /// One reading of a pointer, in client-area pixels, at a time in milliseconds from any fixed start.
 struct PointerSample
@@ -36,6 +38,9 @@ public:
   {
     float slopPixels;
     std::uint64_t longPressMilliseconds;
+    /// Two fingers are classified once they have moved this far, and then stay a pinch, a twist or a
+    /// tilt until they lift (D200). Zero, the default, makes every two-finger movement a pinch at once.
+    float classifyPixels = 0.0f;
   };
 
   explicit GestureRecognizer(const Desc& _desc) noexcept
@@ -87,7 +92,17 @@ private:
   {
     return m_state == State::Pinching && _pointerId == m_secondId;
   }
+  enum class TwoFingers : std::uint8_t
+  {
+    Unclassified,
+    Pinch,
+    Twist,
+    Tilt
+  };
+
   void PinchTo(Point _first, Point _second, std::vector<InputEvent>& _out);
+  /// The two fingers are now at _first and _second: classified, or still waiting to be.
+  void TwoFingersTo(Point _first, Point _second, std::vector<InputEvent>& _out);
 
   Desc m_desc;
   State m_state = State::Idle;
@@ -98,6 +113,9 @@ private:
   std::uint64_t m_downMilliseconds = 0;
   std::uint32_t m_secondId = 0;
   Point m_second; // Pinching: where the second finger is
+  TwoFingers m_twoFingers = TwoFingers::Pinch;
+  Point m_firstAtSecond; // where both fingers were when the second came down
+  Point m_secondAtSecond;
 };
 
 } // namespace NeuronClient

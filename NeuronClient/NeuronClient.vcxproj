@@ -182,6 +182,7 @@
   <ItemGroup>
     <ClInclude Include="AtlasPacker.h" />
     <ClInclude Include="Camera.h" />
+    <ClInclude Include="PerspectiveCamera.h" />
     <ClInclude Include="Color.h" />
     <ClInclude Include="DrawList.h" />
     <ClInclude Include="Edid.h" />
@@ -205,6 +206,7 @@
   <ItemGroup>
     <ClCompile Include="AtlasPacker.cpp" />
     <ClCompile Include="Camera.cpp" />
+    <ClCompile Include="PerspectiveCamera.cpp" />
     <ClCompile Include="DrawList.cpp" />
     <ClCompile Include="Edid.cpp" />
     <ClCompile Include="GestureRecognizer.cpp" />

@@ -207,6 +207,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="CameraTests.cpp" />
+    <ClCompile Include="PerspectiveCameraTests.cpp" />
     <ClCompile Include="DrawListTests.cpp" />
     <ClCompile Include="GestureRecognizerTests.cpp" />
     <ClCompile Include="LayoutTests.cpp" />

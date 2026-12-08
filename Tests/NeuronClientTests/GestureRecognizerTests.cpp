@@ -2,6 +2,8 @@
 
 #include "GestureRecognizer.h"
 
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <vector>
@@ -18,6 +20,8 @@ namespace
 {
 
 constexpr NeuronClient::GestureRecognizer::Desc DESC = {5.0f, 600};
+/// The two-finger classifier on, at 40 px: 8 mm at 5 px a millimetre.
+constexpr NeuronClient::GestureRecognizer::Desc CLASSIFIED = {5.0f, 600, 40.0f};
 constexpr std::uint32_t FINGER = 7;
 constexpr std::uint32_t OTHER_FINGER = 8;
 
@@ -131,6 +135,92 @@ public:
   }
 
   // After a pinch, the finger left down neither taps nor pans, and a new touch starts afresh.
+  // D200: with the two-finger classifier on, two fingers do one of three things, decided once they
+  // have moved TWO_FINGER_CLASSIFY_MILLIMETERS, and keep doing it until they lift.
+  TEST_METHOD(ClassifiedTwoFingersWaitUntilTheyHaveMovedFar)
+  {
+    NeuronClient::GestureRecognizer gestures(CLASSIFIED);
+    std::vector<InputEvent> events;
+    gestures.Down(At(100, 300, 0), events);
+    gestures.Down(At(300, 300, 0, OTHER_FINGER), events);
+    gestures.Move(At(305, 300, 10, OTHER_FINGER), events); // 5 px apart more: under the 40 px
+    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel}), L"Nothing until classified");
+  }
+
+  TEST_METHOD(ClassifiedFingersSpreadingAreAPinchWithAllTheirScale)
+  {
+    NeuronClient::GestureRecognizer gestures(CLASSIFIED);
+    std::vector<InputEvent> events;
+    gestures.Down(At(100, 300, 0), events);
+    gestures.Down(At(300, 300, 0, OTHER_FINGER), events);
+    gestures.Move(At(320, 300, 10, OTHER_FINGER), events);
+    gestures.Move(At(350, 300, 20, OTHER_FINGER), events);
+    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Pinch}));
+    Assert::AreEqual(250.0 / 200.0, static_cast<double>(events[2].pinchScale), 1e-5, L"The first pinch carries the waiting spread");
+    gestures.Move(At(70, 300, 30), events);
+    Assert::IsTrue(events.back().kind == InputKind::Pinch, L"A pinch stays a pinch");
+  }
+
+  TEST_METHOD(ClassifiedFingersTurningAreATwist)
+  {
+    NeuronClient::GestureRecognizer gestures(CLASSIFIED);
+    std::vector<InputEvent> events;
+    gestures.Down(At(200, 300, 0), events);
+    gestures.Down(At(400, 300, 0, OTHER_FINGER), events);
+    // The second finger swings down round the first, at the same spread: a turn of 0.25 radians.
+    gestures.Move(At(200.0f + 200.0f * std::cos(0.25f), 300.0f + 200.0f * std::sin(0.25f), 10, OTHER_FINGER), events);
+    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Twist}));
+    Assert::AreEqual(0.25, static_cast<double>(events[2].twistRadians), 1e-4, L"Clockwise on the screen is positive");
+    gestures.Move(At(200.0f + 200.0f * std::cos(0.35f), 300.0f + 200.0f * std::sin(0.35f), 20, OTHER_FINGER), events);
+    Assert::IsTrue(events.back().kind == InputKind::Twist);
+    Assert::AreEqual(0.10, static_cast<double>(events.back().twistRadians), 1e-4, L"Then each turn since the last");
+  }
+
+  TEST_METHOD(ClassifiedFingersMovingUpTogetherAreATilt)
+  {
+    NeuronClient::GestureRecognizer gestures(CLASSIFIED);
+    std::vector<InputEvent> events;
+    gestures.Down(At(200, 400, 0), events);
+    gestures.Down(At(400, 400, 0, OTHER_FINGER), events);
+    // Both fingers move up the screen, in turn, ten pixels a step.
+    for (int step = 1; step <= 6; ++step)
+    {
+      const float y = 400.0f - 10.0f * static_cast<float>(step);
+      gestures.Move(At(200, y, static_cast<std::uint64_t>(step) * 20), events);
+      gestures.Move(At(400, y, static_cast<std::uint64_t>(step) * 20 + 10, OTHER_FINGER), events);
+    }
+    Assert::IsTrue(events.size() > 3 && events[2].kind == InputKind::Tilt);
+    float total = 0.0f;
+    for (std::size_t index = 2; index < events.size(); ++index)
+    {
+      Assert::IsTrue(events[index].kind == InputKind::Tilt, L"A tilt stays a tilt");
+      total += events[index].delta.y;
+    }
+    Assert::AreEqual(-60.0, static_cast<double>(total), 1e-3, L"Every step up the screen is given, negative being up");
+  }
+
+  TEST_METHOD(ClassifiedFingersDraggedAcrossTogetherAreAPinchThatPans)
+  {
+    NeuronClient::GestureRecognizer gestures(CLASSIFIED);
+    std::vector<InputEvent> events;
+    gestures.Down(At(200, 400, 0), events);
+    gestures.Down(At(400, 400, 0, OTHER_FINGER), events);
+    for (int step = 1; step <= 6; ++step)
+    {
+      const float x = 10.0f * static_cast<float>(step);
+      gestures.Move(At(200.0f + x, 400, static_cast<std::uint64_t>(step) * 20), events);
+      gestures.Move(At(400.0f + x, 400, static_cast<std::uint64_t>(step) * 20 + 10, OTHER_FINGER), events);
+    }
+    Assert::IsTrue(events.size() > 3 && events[2].kind == InputKind::Pinch, L"Not a twist, not a tilt");
+    float total = 0.0f;
+    for (std::size_t index = 2; index < events.size(); ++index)
+    {
+      Assert::IsTrue(events[index].kind == InputKind::Pinch);
+      total += events[index].delta.x;
+    }
+    Assert::AreEqual(60.0, static_cast<double>(total), 1e-3, L"The pan is carried whole");
+  }
+
   TEST_METHOD(TheFingerLeftAfterAPinchDoesNothing)
   {
     NeuronClient::GestureRecognizer gestures(DESC);
