@@ -1139,6 +1139,158 @@ ADR-043 and ADR-040 hold the engineering.
 - A floor on each disc, which flattens a giant and its moons to one size far out.
 - Shrinking one body alone to make room.
 
+### 2.18 A 3D system view (proposed, D200)
+
+**Proposed (D200), for the owner's approval. Nothing is built until it is, and G0 waits for it.** The mockups are in `Design/Mockups/D200/`. They were rendered by `Tools/SystemViewMockup/Mockup.py` from Valen's real layout on day 2 at 08:26, 48,360 s into the run, as `MakeValen` places it:
+1. the full system, on a desktop at 1920 × 1080;
+2. Hollin with Marrow's ring, the mid zoom;
+3. Hollin's group with Cradle and Veil;
+4. the same group on a phone, 780 × 1688, turned 98° so that the line to the sun runs down the tall screen, and tilted to 45°.
+
+**What the owner saw.** On main at 509a4e1, on the desktop:
+- Cradle, Hollin and Veil read as three similar planets in a row. Hollin was drawn about twice the size of its moons, where its radius is 46 times theirs.
+- One zoom out, Marrow was half Hollin's size against a true ratio of 65, and no sun was in view.
+- The flat grid and the large boxed labels read as 2D.
+
+The reference is the feel of a tilted 3D system view, with:
+- rings round a glowing star;
+- small lit spheres, and moons beside their planet;
+- compact tags;
+- a nebula behind.
+
+Nothing of any game's art or interface is copied.
+
+**The owner's decisions (D200):**
+1. **True distances, as now.** The full system shows the true layout, with Hollin at 8.6 AU and Tessaly at 43.4 AU. The view zooms continuously into Hollin's group to Marrow at 0.6 AU and the moons at 2.0 to 2.4 million km. Labels keep AU and light time.
+2. **Moons clearly small.** Each moon is drawn a quarter to a sixth of its primary, and the star is the largest. Order by true radius stands, and D199's radii stand. D199's soft cap and its exponent of 0.3 go.
+3. **The camera is perspective, and it tilts and turns.**
+4. **Mockups first, then the owner's approval, then the build.**
+
+#### The camera
+
+- **The view.** A perspective camera looks at a focus point on the system's plane, 30° tall.
+- **The tilt.**
+  - It starts at 55° from the plane's normal.
+  - It can be set between 20° and 75°: 20° is near top-down, 75° near edge-on.
+- **The turn.** The view turns about the normal through the focus, all the way round.
+- **The zoom.** It sets the camera's distance. What it is measured by is the map scale at the focus, in metres per millimetre of screen:
+  - from 3.5 × 10^10 m/mm, which is the full system, Tessaly's ring with room round it, 118 AU across a 508 mm desktop;
+  - to 10^6 m/mm, close on a moon, 500,000 km across the same desktop.
+  - That is a range of about 35,000.
+- **Precision.** The camera works in double, relative to the focus (ADR-017's rule carried into 3D). Only positions relative to the camera are narrowed to float, so a moon 2 million km from Hollin at 8.6 AU lands on the right pixel.
+- **The focus.**
+  - It follows a chosen body as that body moves.
+  - A pan frees it.
+  - Recenter returns it to the home group.
+
+#### Reading true distances across the range
+
+- **Rings fade by their size on the screen.** A ring under 12 px across, too small to read, is not drawn, and it is drawn whole by 40 px. One wider than 12 screen widths is near a straight line, and it fades out by 40.
+  - So the full system shows Hollin's and Tessaly's rings.
+  - The mid zoom shows Marrow's and the raiders' base's rings round Hollin.
+  - Hollin's group shows Cradle's and Veil's.
+- **Everything stays findable.** Below 0.6 mm drawn radius, a body is a point marker with a ring round it, not a sphere, so a far body is never lost. The point is not part of the size order. It is a marker for something too small to draw.
+- **The star is always findable.**
+  - In view it has a strong glow, which reaches several radii.
+  - Off the view, its light rises from the edge it lies beyond, with a compact tag: "VALEN 8.6 AU". Mockups 2 to 4 show it.
+- **Grouping.**
+  - A body whose disc would sit on its primary's disc, with a 3 px gap, is folded into the primary. The primary's tag counts it: at the full system, "HOLLIN · 4 moons".
+  - Zooming in unfolds the moons as their distances on the screen outgrow Hollin's disc.
+  - A tag that would overlap another, or the edge, tries right, left, above and below in turn, and is left off when none is free. The body keeps its tap target.
+
+#### The size rule
+
+- **The rule.** The drawn radius, in mm, is 5 × (R / R☉)^0.42 × (S_ref / S)^(1/3), and never less than the body's true size at that scale. R is the true radius (D199), and S is the map scale at the focus, in m/mm. S_ref is the desktop's full-system scale, 100 AU across 508 mm.
+- **The exponent of 0.42 sets the ratios.** Every moon comes out a quarter to a sixth of Hollin:
+  - Veil 1/4.3;
+  - Cradle 1/5.0;
+  - Marrow 1/5.8.
+  - Hollin is 1/2.5 of the star.
+  - The ratios are the same at every zoom.
+- **The cube root makes the bodies separate as you zoom in.** Distances grow with the zoom, but sizes only as its cube root.
+- **There is no cap.**
+- **There is a floor at true size.** At the closest zoom the true size takes over for anything truly larger than the rule. The larger of two increasing functions is still increasing, so the order holds.
+- **The size is set at the focus's depth,** as a radius in the world. Perspective then draws nearer bodies a little larger and farther ones a little smaller, as a 3D view should.
+
+**Radii in mm at each zoom.** The scale is in m/mm; the phone's is its own camera's.
+
+| | full system (3.5 × 10^10) | mid, Marrow's ring (5.6 × 10^8) | Hollin group (1.4 × 10^7) | phone, Hollin group (4.3 × 10^7) | close on a moon (10^6) |
+|---|---|---|---|---|---|
+| Valen | 4.73 | 18.74 | 64.40 | 44.12 | 696 (true size, off the view) |
+| Hollin | 1.89 | 7.50 | 25.77 | 17.65 | 78.6 (true size) |
+| Veil | 0.44 | 1.76 | 6.06 | 4.15 | 14.52 |
+| Cradle | 0.38 | 1.50 | 5.15 | 3.53 | 12.35 |
+| Tessaly Reach | 0.33 | 1.32 | 4.53 | 3.10 | 10.85 |
+| Marrow | 0.33 | 1.29 | 4.45 | 3.05 | 10.67 |
+| Raiders' base | 0.17 (a point) | 0.67 | 2.30 | 1.58 | 5.52 |
+
+At the full system the moons fold into Hollin. Tessaly Reach is a point, and Valen's light, at 4.7 mm, is the brightest thing on screen.
+
+#### The look
+
+- **Bodies are lit sphere impostors in 3D.** Each is a screen-facing quad whose pixel shader rebuilds the sphere's normal in the world, so:
+  - a body's bands and features turn with the camera;
+  - its light comes from the star's true direction. This is D189's lighting with D193's principle: on the night side of a moon the terminator faces Valen.
+  - The surfaces are `PlanetPS.hlsl`'s palettes (D181, D194, D196), on the world normal.
+- **Rings are drawn on the plane,** thin, pale and slightly blue, fading by their size as above.
+- **The star is `StarPS.hlsl`'s photosphere and corona (D189),** with a stronger bloom that is always visible:
+  - D197's 250 ms boil stays.
+  - D199's ordered size is replaced by the rule above.
+- **The backdrop is procedural, behind everything:**
+  - a nebula of a few octaves of warped noise, in dim violet and teal;
+  - a starfield of points with a power-law brightness, a few with a small cross.
+  - No image, and no third-party art (R14 and the owner's content rule).
+  - The backdrop is fixed to the camera's turn, not its pan, so it reads as far away.
+- **The grid is dropped.** A faint radial scale on the plane can come back if play shows a need for one.
+- **Tags are compact:**
+  - a thin bar;
+  - the name in capitals, about 2.9 mm;
+  - one line beneath, about 2.3 mm: distance and light time from home, or for the home group's primary, from Valen.
+  - There are no boxes and no plates; the backdrop is dim enough without them.
+  - The home base's tag reads "home base · live".
+
+#### Touch and keys
+
+| | Touch | Mouse and keys |
+|---|---|---|
+| Pan | one-finger drag | left drag; arrow keys |
+| Zoom | pinch, about the pinch's centre on the plane | wheel; + and − |
+| Turn | two-finger twist, about the view's centre | right drag across; Q and E |
+| Tilt | two-finger drag up or down, held to 20° to 75° | right drag up or down; R and F |
+| Choose | tap, with a 9 mm target whatever the drawn size | click |
+| Recenter | the recenter button | Home |
+
+A two-finger gesture is classified on its first 8 mm as one of three: a pinch, by its spread; a twist, by its angle; or a tilt, by both fingers moving the same way vertically. After that it stays that gesture until the fingers lift, so the three do not fight. `GestureRecognizer` gains twist and tilt.
+
+#### What happens to today's code
+
+- **`MapScreen` keeps its role:**
+  - the marks, the tags, the selection, the card;
+  - the routes and contacts, drawn on the plane;
+  - the redraw policy.
+  - Its 2D projection goes, and so do its 2D size rules: D199's tanh curve and D176's group mark.
+- **`MapCamera` becomes the 3D camera,** with a focus, a distance, a tilt and a turn.
+  - Its framings (`HomeFraming`, `FrameGroupFor`) keep their meaning as a focus and a scale.
+  - D197's zoom anchor becomes the scale at the focus.
+- **D176's confined form, the system screen's,** stays as the one form, with its framing menu: Inner system, Home group, and a new Full system.
+- **D186's removed Tilted and Flat buttons stay removed.** The tilt is a gesture now, with a recenter that restores 55°.
+- **The Desk's unconfined form** keeps today's 2D map until the Desk is retired (SA.9), so it is not rebuilt in 3D.
+- **The renderer gains:**
+  - an impostor pass, from today's planets pipeline with a world normal;
+  - a backdrop pass;
+  - the stars pipeline with bloom.
+  - None of it needs a depth buffer: everything is sorted far to near, as the mockups do.
+
+#### A rough build plan, once approved
+
+1. **The camera and projection.** `MapCamera` in 3D, tilt and turn, double precision, with tests of the projection and the gestures. The map draws today's marks through it.
+2. **The size rule and grouping.** It replaces D199's curve, with D199's tests rewritten to the new rule. The fold-into-primary rule is tested at the three zooms.
+3. **The impostors and rings.** World-normal lighting from the star, and adaptive rings.
+4. **The star's bloom and off-screen light,** and the backdrop pass.
+5. **Compact tags,** and placement in 3D, with labels and obstacles from the same sizes.
+6. **Touch.** Twist, tilt and a stable gesture classification, on the phone first.
+7. **Previews and a device run on the ARM64 tablet.** Then the owner's review, and G0.
+
 ## 3. The outpost's modules
 
 **Decided (D97). There are ten kinds of module.** The conductor's first proposal, on the two goods of D45, is decided, and the owner added Defences, Dock and Habitat to it:
