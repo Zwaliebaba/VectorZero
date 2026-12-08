@@ -211,6 +211,14 @@ The owner gave no reason, so none is written. 3.1's figures are provisional unti
 
 The guard ship is the second item because a newcomer at Lab 1 can afford any tier 1 item and none else, and every tier 1 item costs 3 materials and 2 propellant and takes 12 hours, so the furthest-out choice is a tie. The guard ship breaks it: it is what meets the day-3 scout (D130). It lands 24 hours after the Lab starts, on day 2: due tomorrow, not next week.
 
+**Amended (D192, 8 December 2026). The survey ship goes on to Marrow.** After the survey at Veil, the next step sends the survey ship on from Veil to Marrow, for D50's "something next week", as 3.1's model has it. It does not hold up the first session: the standing answer and the three things in flight come before the Veil survey is heard.
+
+Measured on main at a251b0c, after D193 made Marrow a distant moon of Hollin, with SA.7's scripted newcomer on the hosted first week:
+- The Veil survey is heard, and the ship sent on, about 4 h 30 min into the run.
+- The flight planner gives a flight of about 2 days 5 hours. The ship lands early on day 4, at 04:38 on Thursday with the run's 19:00 Monday start.
+
+That is not next week. In D193's layout, Marrow is half the week out, not day 8 as in 3.1's model, which flew to an orbit of its own. And the first session's milestone row cannot name it, since the milestone is reached about an hour in, before the Veil survey is heard. The times are the planner's and move with the bodies (D195).
+
 ### 2.6 The mockups and the working names
 
 **Decided (D104). The mockups set the direction.** The look and the structure of the mockups in `Design/Mockups/Overhaul/` are the direction: the base with its sites around the body, the site sheet, the tilted system map with the bright, live home group against greyed far places, the far colony's planet screen with the governor's plan, and the rail. They remain illustrative and not a specification: D49's rule stands, and where they differ from the documents, the documents are right. Their figures, costs, queue slots, Habitat caps and the controls of the governor's plan are placeholders, not decisions.

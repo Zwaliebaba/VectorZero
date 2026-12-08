@@ -186,6 +186,33 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
 
 } // namespace
 
+std::vector<RailItem> ResearchRailItems(const BaseSnapshot& _base)
+{
+  std::vector<RailItem> items;
+  std::optional<std::uint32_t> lab;
+  for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
+  {
+    if (_base.sites[site].kind == ModuleKind::Lab)
+    {
+      lab = site;
+    }
+  }
+  for (const BaseResearchEntry& entry : _base.research)
+  {
+    RailItem research;
+    research.section = RailSection::ComingUp;
+    research.title = ResearchLabel(entry.item) + L" researched";
+    research.detail = entry.UnderWay() ? std::wstring(L"Researching now.") : std::wstring(L"Waiting in the Lab's queue.");
+    research.at = entry.finishes;
+    if (lab.has_value())
+    {
+      research.jump = {RailJump::Kind::Site, *lab};
+    }
+    items.push_back(std::move(research));
+  }
+  return items;
+}
+
 std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShown)
 {
   const SimTime now = _base.now;
@@ -268,6 +295,11 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
     build.jump = {RailJump::Kind::Site, entry.site};
     due.push_back(std::move(build));
   }
+  // The Lab's queue is set in motion too, and its news is due like a build's (D50, ADR-031).
+  for (RailItem& research : ResearchRailItems(_base))
+  {
+    due.push_back(std::move(research));
+  }
   std::ranges::stable_sort(due, {}, [](const RailItem& _item) { return std::pair{_item.section, _item.at.value_or(NEVER)}; });
   for (const RailItem& item : due)
   {
@@ -296,7 +328,7 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   else
   {
     next.title = L"Nothing is due";
-    next.detail = L"Queue a build, and the rail says when it is done.";
+    next.detail = L"Queue a build or research, and the rail says when it is done.";
   }
   cards.push_back(std::move(next));
   return cards;

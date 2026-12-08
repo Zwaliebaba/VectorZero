@@ -962,6 +962,35 @@ public:
     Assert::AreEqual(std::wstring(L"07:08"), cards.back().when);
   }
 
+  // The Lab's queue is set in motion like a build (D50): each item is coming up, and the soonest is
+  // the next news, where the rail said "Nothing is due" before (SA.7).
+  TEST_METHOD(ResearchIsComingUpAndSetsTheNextNews)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    BaseSnapshot base = fixture.Snapshot();
+    base.queue.clear();
+    GameApp::BaseResearchEntry settler;
+    settler.item = CommonLogic::ResearchItem::SettlerShip;
+    settler.duration = CommonLogic::SimDuration::Hours(12);
+    settler.done = base.now + settler.duration;
+    settler.finishes = *settler.done;
+    GameApp::BaseResearchEntry guard = settler;
+    guard.item = CommonLogic::ResearchItem::GuardShip;
+    guard.done.reset();
+    guard.finishes = settler.finishes + settler.duration;
+    base.research = {settler, guard};
+    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base);
+    const auto comingUp = [&cards](std::wstring_view _title)
+    {
+      return std::ranges::any_of(cards, [_title](const GameApp::RailCard& _card)
+                                 { return _card.heading == RailHeading::ComingUp && _card.title == _title; });
+    };
+    Assert::IsTrue(comingUp(L"Settler ship researched"));
+    Assert::IsTrue(comingUp(L"Guard ship researched"));
+    Assert::IsTrue(cards.back().heading == RailHeading::NextNews);
+    Assert::AreEqual(std::wstring(L"Settler ship researched"), cards.back().title);
+  }
+
   TEST_METHOD(AFullStoreThatStillFillsIsAWarning)
   {
     // D128's start is below the limits: no warning on the first screen.

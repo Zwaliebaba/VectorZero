@@ -4,6 +4,7 @@
 #include "HostedRun.h"
 #include "Module.h"
 #include "Order.h"
+#include "OutpostReport.h"
 #include "PlaceView.h"
 #include "RunLog.h"
 #include "SeatBrief.h"
@@ -102,11 +103,14 @@ public:
         request.premise = {hint.situationKind, 0};
         request.response = CommonLogic::Response::StandTo;
         break;
+      case HintPoint::Research:
+        request.kind = CommonLogic::OrderKind::StartResearch;
+        request.research = hint.research;
+        break;
       case HintPoint::Situation:
       case HintPoint::ShipQueue:
-      case HintPoint::Research:
       case HintPoint::Contact:
-        // Nothing to send: it waits, or looks. Research orders are not built yet.
+        // Nothing to send: it waits, or looks.
         continue;
       }
       Assert::IsTrue(run.Submit(request).has_value(), L"A hint pointed at an order the run refused");
@@ -169,11 +173,68 @@ public:
     Assert::AreEqual(std::size_t{2}, lines.size());
     Assert::IsTrue(lines[1].starts_with(CommonLogic::FIRST_SESSION_MILESTONE));
     Assert::IsTrue(lines[1].find("a standing answer set") != std::string::npos);
-    // It went through D184's steps on the way, as the hints gave them.
-    for (const HintKind kind : {HintKind::FirstBuild, HintKind::SurveyShip, HintKind::Array, HintKind::Lab, HintKind::StandingAnswer})
+    // D190: the research step's two items, the second waiting behind the first, and the survey
+    // ship's flight make the three.
+    Assert::IsTrue(lines[1].find("Research: Settler ship") != std::string::npos);
+    Assert::IsTrue(lines[1].find("Research: Guard ship, waiting") != std::string::npos);
+    Assert::IsTrue(lines[1].find("Survey ship flying to Veil") != std::string::npos);
+    // It went through D184's steps on the way, in D184's order, as the hints gave them.
+    const std::vector<HintKind> order = {HintKind::FirstBuild, HintKind::SurveyShip, HintKind::Array,
+                                         HintKind::Lab,        HintKind::Research,   HintKind::StandingAnswer};
+    std::size_t at = 0;
+    for (const HintKind kind : bench.seen)
     {
-      Assert::IsTrue(bench.Saw(kind));
+      if (at < order.size() && kind == order[at])
+      {
+        ++at;
+      }
     }
+    Assert::AreEqual(order.size(), at, L"D184's steps, in D184's order");
+    const std::string measured = "SA.7: a newcomer on the hints reaches D50's first session " +
+                                 CommonLogic::FormatDuration(reached.value_or(SimTime::Start()) - SimTime::Start()) + " after the start; " +
+                                 lines[1];
+    Logger::WriteMessage(measured.c_str());
+    bench.Clean();
+  }
+
+  // D192: once the survey of the first body is heard, the survey ship goes on to the next, Marrow.
+  // The flight is the planner's, not a figure: D195 moves the bodies, and the hint follows them.
+  TEST_METHOD(TheSurveyShipGoesOnToMarrowOnceItsFirstSurveyIsHeard)
+  {
+    NewcomerBench bench(L"VectorZeroOnwardTest");
+    const std::optional<CommonLogic::BodyId> marrow = bench.system.FindBody("Marrow");
+    Assert::IsTrue(marrow.has_value());
+    std::optional<SimTime> sent;
+    for (int step = 0; step < 6 * 24 && !sent.has_value(); ++step)
+    {
+      bench.run.CatchUp(bench.run.Now() + SimDuration::Minutes(10));
+      for (const ChamberlainHint& hint : bench.Shown())
+      {
+        if (hint.kind == HintKind::SurveyOnward)
+        {
+          Assert::IsFalse(bench.run.View().Surveys().empty(), L"Only once the first survey is heard");
+          Assert::IsTrue(hint.to == marrow.value_or(CommonLogic::BodyId{}));
+          sent = bench.run.Now();
+        }
+      }
+      bench.Act();
+    }
+    Assert::IsTrue(sent.has_value(), L"No onward survey within a day");
+    bench.run.CatchUp(bench.run.Now() + SimDuration::Minutes(1));
+    Assert::IsFalse(bench.IsShown(HintKind::SurveyOnward), L"It leaves once the ship is sent");
+    std::optional<SimTime> lands;
+    for (const CommonLogic::ShipReport& ship : bench.run.View().Outposts().front().report.fleet)
+    {
+      if (ship.kind == CommonLogic::ShipKind::Survey && ship.status == CommonLogic::ShipStatus::Flying && ship.to == marrow)
+      {
+        lands = ship.ends;
+      }
+    }
+    Assert::IsTrue(lands.has_value(), L"The survey ship flies to Marrow");
+    const std::string measured =
+      "D192: the survey ship sent on to Marrow " + CommonLogic::FormatDuration(sent.value_or(SimTime::Start()) - SimTime::Start()) +
+      " after the start, landing " + CommonLogic::FormatDuration(lands.value_or(SimTime::Start()) - SimTime::Start()) + " after the start";
+    Logger::WriteMessage(measured.c_str());
     bench.Clean();
   }
 

@@ -2,15 +2,22 @@
 
 #include "ChamberlainRail.h"
 
+#include "Flight.h"
 #include "Module.h"
 #include "PlaceView.h"
+#include "ResearchTree.h"
+#include "SeatText.h"
+#include "ShipKind.h"
 #include "StarSystem.h"
 
+#include <cmath>
 #include <cstdint>
+#include <cwctype>
 #include <format>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace GameApp
@@ -41,6 +48,35 @@ using CommonLogic::ModuleKind;
   return std::wstring(name.begin(), name.end());
 }
 
+/// "It flies 3 h 33 and lands Mon 22:34.": the survey ship's flight from _hint's body to its target,
+/// as the flight rules plan it now, so that it follows the map wherever the bodies are (D195).
+/// "Settler ship" as "settler ship", for the middle of a sentence.
+[[nodiscard]] std::wstring Lower(std::string_view _name)
+{
+  std::wstring text(_name.begin(), _name.end());
+  if (!text.empty())
+  {
+    text[0] = static_cast<wchar_t>(std::towlower(static_cast<std::wint_t>(text[0])));
+  }
+  return text;
+}
+
+[[nodiscard]] std::wstring FlightLine(const ChamberlainHint& _hint, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday)
+{
+  if (_feed.system == nullptr)
+  {
+    return {};
+  }
+  const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+    *_feed.system, _hint.from, _hint.to, _feed.now, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+  if (!flight.has_value())
+  {
+    return {};
+  }
+  const CommonLogic::SimDuration flies = CommonLogic::SimDuration::Seconds(std::llround(flight->FlightSeconds()));
+  return std::format(L"It flies {} and lands {}.", DurationText(flies), DayClockText(_feed.now + flies, _startSinceMonday));
+}
+
 [[nodiscard]] RailJump SiteJump(const ChamberlainHint& _hint, const SeatFeed& _feed)
 {
   if (_hint.site == CommonLogic::NO_SITE)
@@ -52,7 +88,7 @@ using CommonLogic::ModuleKind;
 
 } // namespace
 
-RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed)
+RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday)
 {
   RailItem item;
   item.section = RailSection::Hint;
@@ -91,7 +127,7 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed)
     if (_hint.point == HintPoint::Send)
     {
       item.title = std::format(L"Send the survey ship to {}", BodyName(_feed, _hint.to));
-      item.detail = L"The flight takes hours, and what it finds comes back at the speed of light.";
+      item.detail = FlightLine(_hint, _feed, _startSinceMonday) + L" What it finds comes back at the speed of light.";
       item.jump = {RailJump::Kind::Ship, _hint.ship, HomeBody(_feed)};
     }
     else if (_hint.point == HintPoint::ShipQueue)
@@ -113,9 +149,21 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed)
     item.jump = SiteJump(_hint, _feed);
     break;
   case HintKind::Research:
-    item.title = L"Research the settler ship";
-    item.detail = L"At the Lab. Research takes hours: it is done tomorrow.";
+    // D190: the settler ship, then the guard ship queued behind it.
+    item.title = _hint.research == CommonLogic::FIRST_SESSION_RESEARCH.front()
+                   ? std::format(L"Research the {}", Lower(CommonLogic::ResearchName(_hint.research)))
+                   : std::format(L"Queue the {} behind it", Lower(CommonLogic::ResearchName(_hint.research)));
+    item.detail = _hint.research == CommonLogic::FIRST_SESSION_RESEARCH.front()
+                    ? std::format(L"At the Lab. It takes {}, and lets the Shipyard build settlers.",
+                                  DurationText(CommonLogic::ResearchDuration(_hint.research)))
+                    : std::format(L"The Lab queues two. A guard ship meets raiders. It takes {} once the first is done.",
+                                  DurationText(CommonLogic::ResearchDuration(_hint.research)));
     item.jump = SiteJump(_hint, _feed);
+    break;
+  case HintKind::SurveyOnward:
+    item.title = std::format(L"Send the survey ship on to {}", BodyName(_feed, _hint.to));
+    item.detail = FlightLine(_hint, _feed, _startSinceMonday) + L" What it finds there is next week's news.";
+    item.jump = {RailJump::Kind::Ship, _hint.ship, HomeBody(_feed)};
     break;
   case HintKind::Array:
     item.title = L"Build an Array on a free site";
@@ -126,7 +174,7 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed)
   return item;
 }
 
-std::vector<RailItem> ChamberlainRailItems(const SeatFeed& _feed)
+std::vector<RailItem> ChamberlainRailItems(const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday)
 {
   std::vector<RailItem> items;
   if (!_feed.Ready())
@@ -135,7 +183,7 @@ std::vector<RailItem> ChamberlainRailItems(const SeatFeed& _feed)
   }
   for (const ChamberlainHint& hint : CommonLogic::ChamberlainHintsAt(*_feed.view, *_feed.system, _feed.now))
   {
-    items.push_back(HintRailItem(hint, _feed));
+    items.push_back(HintRailItem(hint, _feed, _startSinceMonday));
   }
   return items;
 }

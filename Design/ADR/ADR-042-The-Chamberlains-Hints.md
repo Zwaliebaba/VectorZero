@@ -1,6 +1,6 @@
 # ADR-042 — The chamberlain's hints
 
-Status: accepted for review, 8 December 2026. SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, in the hint style D182 gave the rail (ADR-041).
+Status: accepted for review, 8 December 2026. SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, as D190 and D192 amend it, in the hint style D182 gave the rail (ADR-041).
 
 ## Context
 
@@ -34,7 +34,8 @@ Two things in the tree shaped the decision:
 **Every trigger and every done condition reads only what never goes back,** so nothing needs to remember a hint:
 - an order the seat has sent, which `PlaceView` keeps and the save keeps with it;
 - a level the home outpost's report shows standing or queued;
-- a situation once heard, or once applied or ended.
+- a situation once heard, or once applied or ended;
+- a survey once heard, and an item once researched or queued in the seat's research report.
 
 A hint that has left the rail cannot come back. A run restored from its save shows the same hints. Nothing new is saved: `Run.sav` keeps its frame, the universe keeps its format, and `Hints.txt` is not used.
 
@@ -50,12 +51,13 @@ An order refused or lapsed when it landed does not count, since it was never car
 | Survey ship (D184) | the Shipyard stands | a survey ship sent to survey |
 | Array (D184) | the first build is done and the Shipyard stands | an Array sent, or standing or queued |
 | Lab (D184) | the first build is done and the Shipyard stands | a Lab sent, or standing or queued |
-| Research (D118, D184, D190) | the Lab stands | a research order sent for the settler ship and one for the guard ship, or each researched |
+| Research (D118, D184, D190) | the Lab stands | a research order sent for the settler ship and one for the guard ship, or each queued or researched |
 | Standing answer (D184) | the Lab stands | a standing answer sent |
+| Survey ship, onward (D192) | the first survey is heard and the survey ship is docked again | a second survey send |
 
 **The first build points at Mine 2, then at a Shipyard on the first free site.** It is the free-sites nudge of D106 and D182, made one of the chamberlain's: "Your first build: Mine 2", then "Next: a Shipyard on a free site". `BaseFeed` no longer makes a free-sites card.
 
-**The survey ship points at the Shipyard until a survey ship stands docked, then at that ship.** It goes to the nearest body of the home group the seat has no survey of, which is Veil from Cradle. While the ship builds, the hint says so, and a tap opens the Shipyard.
+**The survey ship points at the Shipyard until a survey ship stands docked, then at that ship.** It goes to the nearest body the seat has no survey of, measured from where the ship is docked: Veil from Cradle. While the ship builds, the hint says so, and a tap opens the Shipyard. **Onward (D192),** by the same rule from where the ship is docked, Veil, it goes to Marrow. No body is named in the engine: the map's positions choose, so D195's moving moons change nothing here.
 
 **The steps keep D184's order.** With two shown at a time, the next step comes on as one leaves, so the rail walks a newcomer through D184 in the owner's order.
 
@@ -65,7 +67,7 @@ An order refused or lapsed when it landed does not count, since it was never car
 
 **The `first-session` milestone fires at the first moment a standing answer has been sent and three things are in flight, in either order** (ADR-038, amended). A standing answer sent last, as D184 sets it, counts if three things are still in flight when it is sent.
 
-**Measured: in D184's order, three things are not in flight when the standing answer is set.** This was measured on the hosted first week, built for Linux. A scripted newcomer did what each shown hint pointed at, ten minutes at a time. The research hint was acted on by starting the research on the server directly, standing in for research orders. The steps went like this:
+**Measured: in D184's order, three things are not in flight when the standing answer is set.** This was measured on the hosted first week at 0c3c9b7, whose clock then read from 07:00, built for Linux. A scripted newcomer did what each shown hint pointed at, ten minutes at a time. The research hint was acted on by starting the research on the server directly, standing in for research orders. The steps went like this:
 - Mine 2 and the Shipyard at 07:01.
 - The survey ship and Array 1 at 07:31.
 - The Lab at 07:41.
@@ -76,11 +78,19 @@ At 08:01 two things are in flight: the survey ship's flight, until 11:24, and th
 
 **The owner's answer is D190:** the research step queues a second item, the guard ship, after the settler ship. The Lab queues two, and a waiting item is in flight (ADR-038), so at the standing-answer step the flight and the two items make three. The research hint asks for both, the settler ship first, and leaves once both are sent.
 
+**Measured again, with research orders and D190,** on main at a251b0c, whose first week starts at 19:00 on Monday. The newcomer reaches the first session at +0d 01:01 (Mon 20:01). The milestone row's detail reads: "3 in flight; a standing answer set; Research: Settler ship, due in 11 h 50 min; Research: Guard ship, waiting; Survey ship flying to Veil, due in 3 h 22 min". `ChamberlainHintTests` logs the row on every run.
+
+**D192's onward survey** comes after the first session, so the row cannot name it. Measured on the same run: the Veil survey is heard and the ship sent on to Marrow about 4 h 30 min in, and it lands about 2 days 5 hours later, early on day 4. That is this week, not next: `Overhaul.md` 2.5 records it under D192.
+
 ### The research hint and research orders
 
 The seat orders research with `StartResearch` (order kind 17, ADR-031's research orders). The research hint points at the Lab and names the item to queue next: the settler ship, then the guard ship (D190). Each is done by its order sent and not refused, or by the item researched.
 
 ### On the rail
+
+**Flight and research times on a hint are the rules', not figures.** A send hint's line, "It flies … and lands …", is `CommonLogic::PlanFlight` from where the ship is docked to its target, now. A research hint's time is `CommonLogic::ResearchDuration`.
+
+**Research is set in motion like a build, so the rail counts it.** `ResearchRailItems` puts each item of the Lab's queue under "coming up", with when it is researched and a jump to the Lab. "Next news" is then the soonest of builds, flights and research, where before it read "Nothing is due" while only research was under way. The system screen adds the home Lab's items to another outpost's rail too.
 
 **`GameApp::ChamberlainRailItems` turns the shown hints into rail items** of `RailSection::Hint`. The system screen adds them with the seat's other items, the raids and the opportunities, so they are the seat's and carry no base's name. Each one's words are `HintRailItem`'s. A tap lands where it points:
 - a site opens its sheet on the home base;
@@ -112,7 +122,10 @@ The seat orders research with `StartResearch` (order kind 17, ADR-031's research
   - a newcomer who does only what the shown hints point at reaches D50's first session and writes the `first-session` milestone in the first sitting, having been shown D184's steps, with D190's two research items;
   - the first hint is the first build, and canceling does not bring it back;
   - the hints are the same after a restore;
-  - the first threat brings the threat and old-light hints, and an answer takes both away.
+  - the first threat brings the threat and old-light hints, and an answer takes both away;
+  - once the first survey is heard, the onward hint points the survey ship at Marrow and leaves once it is sent, with the flight logged.
+- `GameLogicTests::FirstSessionTests`: the standing answer first, second, and after the third thing has landed (ADR-038, amended).
 - `GameAppTests::ChamberlainRailTests`:
   - the first-build hint opens the Mine's site, then turns to the Shipyard;
   - the standing hint opens the standing answer alone, counts as no decision, sends `SetStandingAnswer` on "Set it" and leaves.
+- `GameAppTests::EventRailTests`: the Lab's queue is coming up, and its soonest item is the next news.
