@@ -139,9 +139,9 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   std::size_t boundBasis = 0;
   for (const Batch& batch : _draw.Batches())
   {
-    if (batch.basis != boundBasis && batch.basis < _draw.Bases().size())
+    if (batch.basis != boundBasis)
     {
-      const std::array<float, BASIS_CONSTANT_COUNT> basis = BasisConstants(_draw.Bases()[batch.basis]);
+      const std::array<float, BASIS_CONSTANT_COUNT> basis = BasisConstants(_draw.BasisAt(batch.basis));
       commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, BASIS_CONSTANT_COUNT, basis.data(), BASIS_CONSTANT_OFFSET);
       boundBasis = batch.basis;
     }

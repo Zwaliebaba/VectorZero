@@ -13,12 +13,21 @@ void DrawList::Clear() noexcept
   m_shapes.clear();
   m_texts.clear();
   m_batches.clear();
-  m_bases.assign(1, ViewBasis{});
+  m_bases.clear(); // no allocation: an index the list does not hold is the identity (BasisAt)
   m_basis = 0;
+}
+
+ViewBasis DrawList::BasisAt(std::size_t _index) const noexcept
+{
+  return _index < m_bases.size() ? m_bases[_index] : ViewBasis{};
 }
 
 void DrawList::SetViewBasis(const ViewBasis& _basis)
 {
+  if (m_bases.empty())
+  {
+    m_bases.emplace_back(); // the identity is index 0, as every batch drawn before it took it to be
+  }
   const auto found = std::ranges::find(m_bases, _basis);
   if (found != m_bases.end())
   {
@@ -253,7 +262,7 @@ void DrawList::Append(const DrawList& _other)
   const std::size_t before = m_basis;
   for (const Batch& batch : _other.m_batches)
   {
-    SetViewBasis(_other.m_bases[batch.basis]);
+    SetViewBasis(_other.BasisAt(batch.basis));
     for (std::size_t index = batch.first; index < batch.first + batch.count; ++index)
     {
       if (batch.kind != BatchKind::Text)

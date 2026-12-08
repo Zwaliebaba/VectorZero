@@ -135,10 +135,36 @@ public:
     copy.FillCircle({5, 5}, 3, white);
     copy.Append(draw);
     copy.FillCircle({5, 5}, 3, white);
-    Assert::IsTrue(copy.Batches()[2].basis != 0 && copy.Bases()[copy.Batches()[2].basis] == turned, L"Append keeps a batch's basis");
+    Assert::IsTrue(copy.Batches()[2].basis != 0 && copy.BasisAt(copy.Batches()[2].basis) == turned, L"Append keeps a batch's basis");
     Assert::AreEqual(std::size_t{0}, copy.Batches().back().basis, L"and what follows it is on the basis before it");
     draw.Clear();
-    Assert::AreEqual(std::size_t{1}, draw.Bases().size());
+    Assert::IsTrue(draw.Bases().empty(), L"Clear allocates nothing");
+  }
+
+  TEST_METHOD(AClearedListDrawsOnTheIdentityBasis)
+  {
+    // ADR-045: Clear is noexcept and allocates nothing, so it leaves no bases; whatever is drawn after
+    // it, and any index the list does not hold, is on the identity.
+    NeuronClient::DrawList draw;
+    const Color white = {1, 1, 1, 1};
+    NeuronClient::ViewBasis turned;
+    turned.right = {0.0f, 1.0f, 0.0f};
+    turned.up = {0.0f, 0.0f, 1.0f};
+    turned.toward = {1.0f, 0.0f, 0.0f};
+    draw.SetViewBasis(turned);
+    draw.FillSurface({50, 50}, 40, NeuronClient::SurfacePalette::Rust, 1u, white, 0.0f, 0.0f, 1.0f);
+    draw.Clear();
+    draw.FillSurface({50, 50}, 40, NeuronClient::SurfacePalette::Rust, 1u, white, 0.0f, 0.0f, 1.0f);
+    Assert::AreEqual(std::size_t{1}, draw.Batches().size());
+    Assert::AreEqual(std::size_t{0}, draw.Batches()[0].basis);
+    Assert::IsTrue(draw.BasisAt(draw.Batches()[0].basis) == NeuronClient::ViewBasis{});
+    Assert::IsTrue(draw.BasisAt(99) == NeuronClient::ViewBasis{}, L"An index the list does not hold is the identity");
+
+    // Setting a basis after Clear puts the identity back at 0 first.
+    draw.SetViewBasis(turned);
+    draw.FillSurface({150, 50}, 40, NeuronClient::SurfacePalette::Ice, 2u, white, 0.0f, 0.0f, 1.0f);
+    Assert::AreEqual(std::size_t{1}, draw.Batches().back().basis);
+    Assert::IsTrue(draw.BasisAt(0) == NeuronClient::ViewBasis{} && draw.BasisAt(1) == turned);
   }
 
   TEST_METHOD(ColorsArePremultipliedAndInvisibleThingsAreDropped)
