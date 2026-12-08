@@ -130,6 +130,10 @@ constexpr NeuronClient::WidgetId UPGRADE_PICKER = NeuronClient::MakeId("base-upg
 // The job under way (D201): its arc twice the old 3 pixels at the least, and heavier with the mark on a
 // dense screen, over a dim full track; its head a bright dot in a soft glow that pulses with LIVE.
 constexpr float ACTIVE_ARC_LEAST_PIXELS = 6.0f;
+// LIVE's dot in the outpost's title, as large as the top bar chip's (D201): 1.6 mm across, and never under
+// the word's x-height, about half its em.
+constexpr double LIVE_DOT_MILLIMETERS = 1.6;
+constexpr float LIVE_DOT_LEAST_EM = 0.55f;
 constexpr float ACTIVE_ARC_SHARE = 0.14f; // of the mark's radius
 
 /// The ring of the job under way just outside a mark of _mark radius about _center, _progress of the way
@@ -1441,15 +1445,18 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   _ui.LabelLine({_area.left, y, _area.left + kindWidth, y + line * 1.6f}, kind, regular, theme.text);
   if (!_base.pool.reportedAt.has_value())
   {
-    const float width = _ui.Measure(L"LIVE", small, _area.Width()).width + spacing * 2.2f;
+    // Its dot is yellow and pulses slowly (D201), as large as the top bar's: LIVE_DOT_MILLIMETERS across, and
+    // never under the word's x-height. The word and the border stay as they were.
+    const float dot = std::max(_ui.Pixels(LIVE_DOT_MILLIMETERS) * 0.5f, small.emPixels * LIVE_DOT_LEAST_EM * 0.5f);
+    const float pad = spacing * 0.45f;
+    const float wordLeft = pad + 2.0f * dot + pad * 0.8f;
+    const float width = wordLeft + _ui.Measure(L"LIVE", small, _area.Width()).width + pad * 1.5f;
     const Rect badge = {_area.left + kindWidth + spacing, y + line * 0.25f, _area.left + kindWidth + spacing + width, y + line * 1.35f};
     _ui.Draw().FillRect(badge, theme.accent.WithAlpha(0.12f));
     _ui.Draw().StrokeRect(badge, theme.accent.WithAlpha(0.7f), 1.0f);
-    // Its dot is yellow and pulses slowly (D201); the word and the border stay as they were.
-    _ui.Draw().FillCircle({badge.left + spacing * 0.6f, badge.Center().y}, spacing * 0.22f,
-                          theme.needs.WithAlpha(PulseOpacity(m_pulseSeconds)));
+    _ui.Draw().FillCircle({badge.left + pad + dot, badge.Center().y}, dot, theme.needs.WithAlpha(PulseOpacity(m_pulseSeconds)));
     m_pulsing = true;
-    _ui.LabelLine({badge.left + spacing * 1.1f, badge.top, badge.right, badge.bottom}, L"LIVE", small, theme.accent);
+    _ui.LabelLine({badge.left + wordLeft, badge.top, badge.right, badge.bottom}, L"LIVE", small, theme.accent);
   }
   y += line * 1.6f;
   _ui.Draw().FillRect({_area.left, y + line * 0.2f, _area.right, y + line * 0.2f + 1.0f}, theme.mutedText.WithAlpha(0.3f));
