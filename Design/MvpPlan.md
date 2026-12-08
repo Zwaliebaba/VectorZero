@@ -13,7 +13,7 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 | Task | State on main |
 |---|---|
 | SA.1 The base model | Done: #50, and the outpost report and build orders, #54 (ADR-029, ADR-034). |
-| SA.2 Research | Done on the server: #52 (ADR-031). The seat cannot order research; see "Not started". |
+| SA.2 Research | Done: #52 (ADR-031). Research orders from the seat, the Lab's sheet and the research rows of the build-queue panel: ADR-031's "Extended: research orders". |
 | SA.3 Ships and founding | Done: #56, with the walls of #53 (ADR-032). Ship orders from the seat: #64 and #68 (ADR-034's "Extended: the ship orders"). |
 | SA.4 The scenario | Done: #57, run as a hosted first week, #58, with its hooks, #59, and as the default launch, #60 (ADR-033, ADR-035). Opportunities and trade news on the rail: #70 (ADR-033's "Extended: the seat's view of the stream"). |
 | SA.5 The base view | Built: #51 and #55 (ADR-030). Its "done when" asks for a run on the ARM64 tablet, which is the owner's and is not yet recorded. |
@@ -27,11 +27,11 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 
 **Not started.**
 - SA.7, the chamberlain's hints (D118).
-- **Research orders.** The seat has no order to start or cancel research. So in today's build three things in flight are first possible with Command 2, about 16 hours into the run, and a newcomer cannot finish D50's first session in one sitting (ADR-038, "Measured"). G0 cannot pass without them. Order kinds 17 (`StartResearch`) and 18 (`CancelResearch`) are kept for them; 15 and 16 are the opportunities' take and decline.
 - All of stage B (2.2).
 
+**Built since the pause: research orders.** The seat starts and cancels research with order kinds 17 (`StartResearch`) and 18 (`CancelResearch`), from the Lab's site sheet, and the Lab's queue is a row of the build-queue panel (ADR-031, "Extended: research orders"). With them, a scripted newcomer has D50's three things in flight and a standing answer 9 minutes into the run, where it took until Command 2, about 16 hours in, before (ADR-038, "Measured again"). A format-12 save from before them still loads (ADR-006).
+
 **What stands between the tree and G0:**
-- research orders;
 - SA.7's hints, since G0 judges the newcomer's first session "with only the hints" (D116);
 - the owner's runs of the first week on the device, below.
 
@@ -859,7 +859,7 @@ None of G2's eleven is dropped outright. Questions 4, 6, 8 and 9 lose their Arde
 | ADR-040 | The system map's look (D175 to D178) | SA.8, after the pause |
 | ADR-041 | The outpost's look, and the planet shader (D179 to D182) | SA.5, after the pause |
 
-ADR-006's save format has a section for each format and each extension of format 12, in the order they landed: format 12 itself (SA.1); as SA.4 extends it; the outpost report and the build orders; research (SA.2); as SA.3 extends it; the ship orders; the seat's view of the opportunities; and format 12 as a whole, in byte order. ADR-031 and ADR-033 each carry a "Universe format 12, extended" section of their own. Each ADR's status line says what it implements.
+ADR-006's save format has a section for each format and each extension of format 12, in the order they landed: format 12 itself (SA.1); as SA.4 extends it; the outpost report and the build orders; research (SA.2); as SA.3 extends it; the ship orders; the seat's view of the opportunities; research orders, the first to leave earlier saves readable; and format 12 as a whole, in byte order. ADR-031 and ADR-033 each carry a "Universe format 12, extended" section of their own. Each ADR's status line says what it implements.
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

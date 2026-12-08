@@ -405,13 +405,14 @@ public:
                                              std::int32_t _delayScaleHundredths, EventQueue& _queue,
                                              std::span<const CommonLogic::PoolReport> _pools);
 
-  /// Tells the seat that sent _order whether _place carried it out or it lapsed, and for a build or
-  /// a ship refused when it landed, why (ADR-034).
+  /// Tells the seat that sent _order whether _place carried it out or it lapsed, and for a build, a
+  /// ship or a research item refused when it landed, why (ADR-034, ADR-031).
   void ReportResult(CommonLogic::PlaceId _place, const CommonLogic::Order& _order, bool _lapsed, CommonLogic::SimTime _now,
                     std::int32_t _delayScaleHundredths, EventQueue& _queue,
                     std::optional<CommonLogic::BuildRefusal> _refusal = std::nullopt,
                     std::optional<CommonLogic::ShipRefusal> _shipRefusal = std::nullopt,
-                    std::optional<CommonLogic::SendRefusal> _sendRefusal = std::nullopt);
+                    std::optional<CommonLogic::SendRefusal> _sendRefusal = std::nullopt,
+                    std::optional<CommonLogic::ResearchRefusal> _researchRefusal = std::nullopt);
 
   // ── What a region tells its seats (D51, S4.10) ─────────────────────────────────────────────────
 
@@ -572,6 +573,10 @@ public:
   // ── Saving (ADR-006) ────────────────────────────────────────────────────────────────────────────
 
   void Serialize(NeuronCore::SaveArchive& _archive);
+
+  /// Each place's research reading, in the order of the places, apart from the rest of its view: the
+  /// universe writes it last, so a save from before research orders reads unchanged (ADR-006).
+  void SerializeResearchReadings(NeuronCore::SaveArchive& _archive);
 
   /// What a loaded world must satisfy beyond its bytes reading cleanly: every name it holds names
   /// something that exists, and nothing has been sent from the future.

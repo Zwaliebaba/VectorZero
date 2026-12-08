@@ -72,39 +72,22 @@ bool Research::IsTreeDone() const noexcept
   return ResearchedCount() == CommonLogic::RESEARCH_ITEM_COUNT;
 }
 
-std::optional<CommonLogic::ResearchRefusal> Research::RefusalFor(CommonLogic::ResearchItem _item, std::int32_t _labLevel) const noexcept
+std::optional<CommonLogic::ResearchRefusal> Research::RefusalFor(CommonLogic::ResearchItem _item, std::int32_t _labLevel) const
 {
-  using CommonLogic::ResearchRefusal;
-  if (_labLevel < 1)
+  // The rules are CommonLogic's, so that the seat asks the same question of its report (ADR-031).
+  const std::vector<CommonLogic::ResearchItem> queued = QueuedItems();
+  return CommonLogic::ResearchRefusalFor({m_researched, queued}, _item, _labLevel);
+}
+
+std::vector<CommonLogic::ResearchItem> Research::QueuedItems() const
+{
+  std::vector<CommonLogic::ResearchItem> items;
+  items.reserve(m_queue.size());
+  for (const QueuedResearch& queued : m_queue)
   {
-    return ResearchRefusal::NoLab;
+    items.push_back(queued.item);
   }
-  if (IsTreeDone())
-  {
-    return ResearchRefusal::TreeDone;
-  }
-  if (!IsItem(_item) || IsResearched(_item))
-  {
-    return ResearchRefusal::Researched;
-  }
-  if (IsQueued(_item))
-  {
-    return ResearchRefusal::AlreadyQueued;
-  }
-  if (const std::optional<CommonLogic::ResearchItem> earlier = CommonLogic::EarlierItem(_item);
-      earlier.has_value() && !IsResearched(*earlier) && !IsQueued(*earlier))
-  {
-    return ResearchRefusal::EarlierNeeded;
-  }
-  if (_labLevel < CommonLogic::LabLevelFor(_item))
-  {
-    return ResearchRefusal::LabTooLow;
-  }
-  if (static_cast<std::int32_t>(m_queue.size()) >= CommonLogic::RESEARCH_QUEUE_SLOTS)
-  {
-    return ResearchRefusal::QueueFull;
-  }
-  return std::nullopt;
+  return items;
 }
 
 void Research::Enqueue(CommonLogic::ResearchItem _item)
@@ -163,17 +146,10 @@ bool Research::Hasten(CommonLogic::SimDuration _by, CommonLogic::SimTime _now, E
   return true;
 }
 
-std::optional<CommonLogic::ResearchCancelRefusal> Research::CancelRefusalFor(CommonLogic::ResearchItem _item) const noexcept
+std::optional<CommonLogic::ResearchCancelRefusal> Research::CancelRefusalFor(CommonLogic::ResearchItem _item) const
 {
-  if (!IsQueued(_item))
-  {
-    return CommonLogic::ResearchCancelRefusal::NotQueued;
-  }
-  if (std::ranges::any_of(m_queue, [&](const QueuedResearch& _queued) { return CommonLogic::EarlierItem(_queued.item) == _item; }))
-  {
-    return CommonLogic::ResearchCancelRefusal::NeededByQueued;
-  }
-  return std::nullopt;
+  const std::vector<CommonLogic::ResearchItem> queued = QueuedItems();
+  return CommonLogic::ResearchCancelRefusalFor({m_researched, queued}, _item);
 }
 
 QueuedResearch Research::Cancel(CommonLogic::ResearchItem _item)

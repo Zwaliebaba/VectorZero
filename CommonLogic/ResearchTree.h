@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string_view>
 
 namespace CommonLogic
@@ -76,6 +77,29 @@ enum class ResearchCancelRefusal : std::uint8_t
   NotQueued,     // the item is not in the queue
   NeededByQueued // a later item of its branch waits in the queue on it: that one is cancelled first
 };
+
+/// What the rules of the queue read of one empire's research (ADR-031): what it has researched, and
+/// what its Lab's queue holds, the item under way first. The server builds it from its Research, the
+/// client from the seat's research report, so both ask ResearchRefusalFor the same question.
+struct ResearchState
+{
+  ResearchedItems researched{};
+  std::span<const ResearchItem> queued; // the item under way first, then those that wait
+
+  [[nodiscard]] bool IsResearched(ResearchItem _item) const noexcept;
+  [[nodiscard]] bool IsQueued(ResearchItem _item) const noexcept;
+  /// Whether every item is researched: research has ended (D109).
+  [[nodiscard]] bool IsTreeDone() const noexcept;
+};
+
+/// Why _item may not be queued with the Lab at _labLevel, leaving its cost aside: ResearchRefusal's
+/// reasons in their order, up to QueueFull. Whether the stores hold its cost (GoodsShort) is asked
+/// of the stores after it.
+[[nodiscard]] std::optional<ResearchRefusal> ResearchRefusalFor(const ResearchState& _state, ResearchItem _item,
+                                                                std::int32_t _labLevel) noexcept;
+
+/// Why _item may not be taken out of the queue; nothing when it may.
+[[nodiscard]] std::optional<ResearchCancelRefusal> ResearchCancelRefusalFor(const ResearchState& _state, ResearchItem _item) noexcept;
 
 /// What an item is called on screen and in the logs.
 [[nodiscard]] std::string_view ResearchName(ResearchItem _item) noexcept;

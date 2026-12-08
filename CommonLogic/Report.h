@@ -3,6 +3,7 @@
 #include "Flight.h"
 #include "Ids.h"
 #include "Module.h"
+#include "ResearchTree.h"
 #include "ShipKind.h"
 #include "SimTime.h"
 #include "Situation.h"
@@ -100,9 +101,18 @@ struct OrderResult
   /// A ship order refused when it landed, and why (SA.3, ADR-034): a BuildShip's, or a SendShip's.
   std::optional<ShipRefusal> shipRefusal;
   std::optional<SendRefusal> sendRefusal;
+  /// A StartResearch refused when it landed, and why (ADR-031, "research orders").
+  std::optional<ResearchRefusal> researchRefusal;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
+
+/// A build's refusal and a research order's share one byte on disk, as the two never come together:
+/// a presence byte, then the BuildRefusal, or RESEARCH_REFUSAL_BASE plus the ResearchRefusal. Format
+/// 12 wrote only the first, so a save from before research orders reads unchanged (ADR-031).
+inline constexpr std::uint8_t RESEARCH_REFUSAL_BASE = 128;
+void SerializeBuildRefusal(NeuronCore::SaveArchive& _archive, std::optional<BuildRefusal>& _refusal,
+                           std::optional<ResearchRefusal>& _researchRefusal);
 
 /// What a settlement tells its region's governor whenever something happens at it: a fight, the
 /// start or end of its siege, or an enemy arriving or leaving. The governor passes it on to the

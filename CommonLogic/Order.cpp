@@ -43,8 +43,20 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(ship);
   _archive.Value(shipPlace);
   _archive.Value(errand);
-  // The opportunity it answers (D120, ADR-033).
-  _archive.Value(opportunity);
+  // The opportunity it answers (D120, ADR-033), or, for a research order, the item: those kinds
+  // answer no opportunity, so the item takes its place and no byte moves (ADR-031).
+  const bool researchOrder = kind == OrderKind::StartResearch || kind == OrderKind::CancelResearch;
+  std::uint32_t subject = researchOrder ? static_cast<std::uint32_t>(research) : opportunity;
+  _archive.Value(subject);
+  if (_archive.IsReading())
+  {
+    opportunity = researchOrder ? 0 : subject;
+    research = researchOrder ? static_cast<ResearchItem>(subject) : ResearchItem::SettlerShip;
+  }
+  if (researchOrder && subject >= RESEARCH_ITEM_COUNT)
+  {
+    _archive.Fail();
+  }
   if (static_cast<std::uint8_t>(shipKind) >= SHIP_KIND_COUNT ||
       static_cast<std::uint8_t>(errand) > static_cast<std::uint8_t>(ShipErrand::Leave))
   {

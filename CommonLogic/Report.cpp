@@ -141,22 +141,34 @@ template <typename Reason> void SerializeRefusal(NeuronCore::SaveArchive& _archi
 
 } // namespace
 
+void SerializeBuildRefusal(NeuronCore::SaveArchive& _archive, std::optional<BuildRefusal>& _refusal,
+                           std::optional<ResearchRefusal>& _researchRefusal)
+{
+  bool refused = _refusal.has_value() || _researchRefusal.has_value();
+  _archive.Value(refused);
+  std::uint8_t reason = _researchRefusal.has_value()
+                          ? static_cast<std::uint8_t>(RESEARCH_REFUSAL_BASE + static_cast<std::uint8_t>(*_researchRefusal))
+                          : static_cast<std::uint8_t>(_refusal.value_or(BuildRefusal::NoSuchOutpost));
+  _archive.Value(reason);
+  const bool research = reason >= RESEARCH_REFUSAL_BASE;
+  if (_archive.IsReading())
+  {
+    _refusal = refused && !research ? std::optional<BuildRefusal>{static_cast<BuildRefusal>(reason)} : std::nullopt;
+    _researchRefusal =
+      refused && research ? std::optional<ResearchRefusal>{static_cast<ResearchRefusal>(reason - RESEARCH_REFUSAL_BASE)} : std::nullopt;
+  }
+  if ((!research && reason > static_cast<std::uint8_t>(BuildRefusal::GoodsShort)) ||
+      (research && (!refused || reason - RESEARCH_REFUSAL_BASE > static_cast<std::uint8_t>(ResearchRefusal::GoodsShort))))
+  {
+    _archive.Fail();
+  }
+}
+
 void OrderResult::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(order);
   _archive.Value(lapsed);
-  bool refused = refusal.has_value();
-  _archive.Value(refused);
-  auto reason = refusal.value_or(BuildRefusal::NoSuchOutpost);
-  _archive.Value(reason);
-  if (_archive.IsReading())
-  {
-    refusal = refused ? std::optional<BuildRefusal>{reason} : std::nullopt;
-  }
-  if (static_cast<std::uint8_t>(reason) > static_cast<std::uint8_t>(BuildRefusal::GoodsShort))
-  {
-    _archive.Fail();
-  }
+  SerializeBuildRefusal(_archive, refusal, researchRefusal);
   // A ship order refused when it landed, and why (SA.3, ADR-034).
   SerializeRefusal(_archive, shipRefusal, ShipRefusal::GoodsShort);
   SerializeRefusal(_archive, sendRefusal, SendRefusal::GoodsShort);
