@@ -8,7 +8,7 @@
 - **What's coming (section 7)** gives way to the rail's "in flight", "coming up" and "next news".
 - **The map (section 8)** is, in the first week, the system screen's map of the home group, reached from the base view and zoomed into a body's planet screen or body sheet (D100, D164, D165; ADR-037). Its toolbar, inspector and fixed framings were the Ruler's Desk's only, and are not drawn there.
 - **The order composer (section 9)** has no counterpart: the base view's site sheet, Shipyard tab, ships strip and send sheet give the first week's orders.
-- **The first-encounter hints (10.2)** are to be replaced by the chamberlain's hints on the rail (D118, SA.7), which are not built.
+- **The first-encounter hints (10.2)** are replaced by the chamberlain's hints on the rail (D118, SA.7, ADR-042).
 
 **8 December 2026, SA.9 (D117):** the screens this document describes are retired: the Briefing, the regions and their standing orders, what's coming with its timeline strip, the order composer, the drill, and the seat screens' first-encounter hints. `--desk`, which launched the Ruler's Desk with them, is gone, and a launch runs the first week only. This document is not rewritten. It stands as the record of the screens stage A replaced, and of the rules the new screens keep: plain wording, physical sizes, the two clocks and the knowledge boundary.
 

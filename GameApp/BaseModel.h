@@ -243,7 +243,10 @@ struct RailJump
     Place,  // another place: the body _index of the base's NearPlace list
     Answer, // a situation to answer: the _index-th of the seat's view's Situations() (ADR-036)
     // An offer to take or decline: the stream's _index-th opportunity (D120, ADR-033).
-    Opportunity
+    Opportunity,
+    Ship,     // a docked ship of the base, by its report's _index: its send sheet (SA.7)
+    Standing, // the standing answer to situations of the kind _index, alone on the answer sheet (SA.7)
+    Map       // the system map (SA.7)
   };
 
   Kind kind = Kind::None;
@@ -358,6 +361,9 @@ struct AnswerOffer
   std::wstring standingName; // "Unknown ships heading for a place": the standing order this kind follows
   std::wstring standingLands;
   std::optional<CommonLogic::SimTime> decideBy;
+  // The sheet is the standing order alone, with no situation to answer (SA.7): what a hint opens
+  // before the first threat comes. Its title says what kind of situation it is for.
+  bool standingOnly = false;
 };
 
 /// What the offer sheet shows for one opportunity of the rail (D120, ADR-033): what it gives and
@@ -398,6 +404,11 @@ struct BaseOrders
   /// Makes _response the standing answer to the _index-th situation's kind, in its region
   /// (OrderKind::SetStandingAnswer). True when sent.
   std::function<bool(std::uint32_t, CommonLogic::Response)> standing;
+  /// The answer sheet of the standing answer alone to situations of _kind in the home region (SA.7);
+  /// nothing when the seat has no region to send it to.
+  std::function<std::optional<AnswerOffer>(CommonLogic::SituationKind)> standingOffer;
+  /// Makes _response the standing answer to situations of its kind in the home region. True when sent.
+  std::function<bool(CommonLogic::Response)> setStanding;
   /// The offer sheet of the stream's _index-th opportunity, while the seat has heard of it; nothing
   /// otherwise (D120, ADR-033).
   std::function<std::optional<OpportunityCard>(std::uint32_t)> opportunityCard;
@@ -453,6 +464,14 @@ struct BaseOrders
   bool Standing(std::uint32_t _situation, CommonLogic::Response _response) const
   {
     return standing ? standing(_situation, _response) : false;
+  }
+  [[nodiscard]] std::optional<AnswerOffer> StandingOfferFor(CommonLogic::SituationKind _kind) const
+  {
+    return standingOffer ? standingOffer(_kind) : std::nullopt;
+  }
+  bool SetStanding(CommonLogic::Response _response) const
+  {
+    return setStanding ? setStanding(_response) : false;
   }
   [[nodiscard]] std::optional<OpportunityCard> OpportunityCardFor(std::uint32_t _opportunity) const
   {

@@ -38,6 +38,15 @@ constexpr double PADDING_MILLIMETERS = 3.0;
 void AnswerSheet::Open(std::uint32_t _situation) noexcept
 {
   m_situation = _situation;
+  m_standingKind.reset();
+  m_chosen.reset();
+  m_standing.reset();
+}
+
+void AnswerSheet::OpenStanding(CommonLogic::SituationKind _kind) noexcept
+{
+  m_situation.reset();
+  m_standingKind = _kind;
   m_chosen.reset();
   m_standing.reset();
 }
@@ -62,8 +71,10 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   const TextStyle heading = _ui.Heading();
   const float titleHeight = _ui.Label({textLeft, y, page.right, page.bottom}, _offer.title, heading, theme.text);
   // An answer is decided by its decide-by; too late for one, a standing-order change by its change-by.
-  std::wstring when = _offer.answerable ? std::wstring(L"No deadline") : std::wstring(L"Too soon for an answer");
-  if (_offer.decideBy.has_value())
+  std::wstring when = _offer.standingOnly ? std::wstring(L"Standing order")
+                      : _offer.answerable ? std::wstring(L"No deadline")
+                                          : std::wstring(L"Too soon for an answer");
+  if (_offer.decideBy.has_value() && !_offer.standingOnly)
   {
     when =
       (_offer.answerable ? L"Decide by " : L"Too soon for an answer · change by ") + DayClockText(*_offer.decideBy, _base.startSinceMonday);
@@ -95,7 +106,10 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
     }
     y += spacing * 0.5f;
   }
-  y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.ifNothing, _ui.Body(), theme.mutedText) + spacing * 0.5f;
+  if (!_offer.ifNothing.empty())
+  {
+    y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.ifNothing, _ui.Body(), theme.mutedText) + spacing * 0.5f;
+  }
   if (_offer.answerable && m_chosen.has_value() && !_offer.lands.empty())
   {
     y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.lands, _ui.Body(), theme.text);
@@ -116,9 +130,11 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
       names[index] = _offer.choices[index].name;
       widest = std::max(widest, _ui.Measure(names[index], _ui.Body(), page.Width()).width);
     }
-    const bool changed = m_standing.has_value() && *m_standing != standingIndex;
+    // Alone on the sheet, the standing order can be set as it stands: setting it is the decision (D50).
+    const bool changed = m_standing.has_value() && (*m_standing != standingIndex || _offer.standingOnly);
+    const std::wstring_view changeLabel = _offer.standingOnly ? L"Set it" : L"Change it";
     const float changeWidth =
-      changed ? std::min(page.Width() * 0.35f, _ui.Measure(L"Change it", SmallBold(_ui), page.Width()).width + _ui.TargetPixels()) : 0.0f;
+      changed ? std::min(page.Width() * 0.35f, _ui.Measure(changeLabel, SmallBold(_ui), page.Width()).width + _ui.TargetPixels()) : 0.0f;
     const float rowRight = page.right - (changeWidth > 0.0f ? changeWidth + spacing : 0.0f);
     // Side by side while every name fits its third; one under another when one does not.
     const bool stacked = widest + 2.0f * spacing > (rowRight - page.left) / static_cast<float>(names.size());
@@ -148,7 +164,7 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
       }
     }
     const Rect change = stacked ? row : Rect{row.right + spacing, row.top, page.right, row.bottom};
-    if (changed && m_standing.has_value() && _ui.Button(NeuronClient::MakeId("answer-sheet-change"), change, L"Change it"))
+    if (changed && m_standing.has_value() && _ui.Button(NeuronClient::MakeId("answer-sheet-change"), change, changeLabel))
     {
       result.standing = _offer.choices[*m_standing].response;
       m_standing.reset();

@@ -50,6 +50,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="ChamberlainHintTests.cpp">
+      <Filter>Scenario</Filter>
+    </ClCompile>
     <ClCompile Include="OutpostReportTests.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>

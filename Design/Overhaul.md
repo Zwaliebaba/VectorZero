@@ -207,6 +207,10 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 The owner gave no reason, so none is written. 3.1's figures are provisional until G0, and these times move with them.
 
+**Amended (D190).** The research step queues a second item: the settler ship, then the guard ship, so the standing-answer step finds three things in flight (2.17).
+
+**Amended (D192).** After the survey at Veil, a step sends the survey ship on to Marrow (2.17).
+
 ### 2.6 The mockups and the working names
 
 **Decided (D104). The mockups set the direction.** The look and the structure of the mockups in `Design/Mockups/Overhaul/` are the direction: the base with its sites around the body, the site sheet, the tilted system map with the bright, live home group against greyed far places, the far colony's planet screen with the governor's plan, and the rail. They remain illustrative and not a specification: D49's rule stands, and where they differ from the documents, the documents are right. Their figures, costs, queue slots, Habitat caps and the controls of the governor's plan are placeholders, not decisions.
@@ -872,6 +876,10 @@ Hollin's period is 25.2 years and Marrow's 27.9, so their synodic period is 262 
 
 On the system map the wheel and a pinch now zoom about the middle. A pinch's two-finger drag still pans. At the widest the view stops, and the centre does not move. The Desk's map is unchanged.
 
+**Decided (D190). D184's research step queues a second item.** It becomes: research the settler ship, and queue a second item, the guard ship. The Lab queues two (3.1, research), and a waiting item counts as in flight (ADR-038). So at the standing-answer step, the survey ship's flight and the two items make three things in flight, as D50 asks. Without the second item, SA.7's scripted newcomer had two: every 8 to 21 minute build of the steps before had landed (ADR-042, measured). D184's order otherwise stands.
+
+The guard ship is the second item because a newcomer at Lab 1 can afford any tier 1 item and none else, and every tier 1 item costs 3 materials and 2 propellant and takes 12 hours, so the furthest-out choice is a tie. The guard ship breaks it: it is what meets the day-3 scout (D130). It lands 24 hours after the Lab starts, on day 2: due tomorrow, not next week.
+
 **Decided (D191). On a tablet, Marrow is labelled on the system map's inner system.** The owner asked that the room be made in this order, stopping at the first that works:
 
 1. more places for the label;
@@ -881,6 +889,14 @@ On the system map the wheel and a pinch now zoom about the middle. A pinch's two
 The first works. On the system map, a body's label whose four places (right, left, above, below) are all taken now tries above, then below, once more, each moved on past the marks it would cover. On the tablet Marrow's label stands above its mark, clear of Hollin's planet and of the Tessaly pointer's box and leader line. The margin stays at a quarter. The Desk's map and the other users of the placer are unchanged. The phone stays as it was: on its narrow map Marrow's label is left off and its mark keeps its target.
 
 **Decided: everything the game shows follows the right physics.** This is the owner's principle, given with D193, and a decision in its own right.
+
+**Decided (D192). The survey ship goes on to Marrow.** After the survey at Veil, the next step sends the survey ship on from Veil to Marrow, for D50's "something next week", as 3.1's model has it. It does not hold up the first session: the standing answer and the three things in flight come before the Veil survey is heard.
+
+Measured on main at a251b0c, after D193 made Marrow a distant moon of Hollin, with SA.7's scripted newcomer on the hosted first week:
+- The Veil survey is heard, and the ship sent on, about 4 h 30 min into the run.
+- The flight planner gives a flight of about 2 days 5 hours. The ship lands early on day 4, at 04:38 on Thursday with the run's 19:00 Monday start.
+
+That is not next week. In D193's layout, Marrow is half the week out, not day 8 as in 3.1's model, which flew to an orbit of its own. And the first session's milestone row cannot name it, since the milestone is reached about an hour in, before the Veil survey is heard. The times are the planner's and move with the bodies (D195).
 
 **Decided (D193). Hollin is a super-Jupiter, and Marrow and the raiders' base are its distant moons.** It supersedes D185 for both.
 

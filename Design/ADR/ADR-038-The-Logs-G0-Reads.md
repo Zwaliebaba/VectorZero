@@ -94,6 +94,13 @@ Counts of `TEST_METHOD`s against main at 1bcf63f: `CommonLogicTests` 135 to 136,
 
 So D50's three things in flight and a standing answer now fit in one sitting. The spread D50 asks for is something within hours and something tomorrow, but not yet something next week. A survey ship sent to Marrow would add that (`Overhaul.md` 2.9). The test asserts the moment falls within the first session and logs it; it does not pin it. Measured with the Linux preview build (`Tools/ScreenPreview`) under GCC 13, running the test suite against a stand-in for the MSTest framework.
 
+### Amended, 8 December 2026: either order (SA.7)
+
+**The moment is the first at which both hold, in either order.** D50's contract is three things in flight and one standing answer, and it says nothing of which comes first. D184's first session sets the standing answer last, so the milestone must not require it before the third thing. The test as written already allowed this: it runs after every order the seat sends, so a standing answer sent while three things are in flight is found at the moment it is sent. The amendment states it as the rule and tests it. `FirstSessionTests` has three cases:
+- the standing answer first and the third thing after it, logged when the third goes in;
+- three things in flight first and the standing answer after it, logged when the answer is sent;
+- the third thing landed before the standing answer is sent, which writes no row.
+
 ## What it forecloses
 
 - Counting G0's returns by the run's clock.

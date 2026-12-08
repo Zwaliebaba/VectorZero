@@ -86,6 +86,11 @@ public:
   {
     return m_sheet.Site();
   }
+  /// The kind of situation whose standing answer the answer sheet shows alone, while it does (SA.7).
+  [[nodiscard]] std::optional<CommonLogic::SituationKind> StandingSheet() const noexcept
+  {
+    return m_answer.StandingKind();
+  }
 
   /// Opens the send sheet on _request (SA.3, D166), in the place the site sheet takes: the ships strip
   /// opens it with a ship, and the system map's "Send a ship here" with a body.

@@ -30,6 +30,9 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="ChamberlainRail.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="OfferSheet.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -185,6 +188,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="ChamberlainRail.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
     <ClCompile Include="OfferSheet.cpp">
       <Filter>Base</Filter>
     </ClCompile>
