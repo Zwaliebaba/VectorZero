@@ -31,6 +31,13 @@ enum class SystemFraming : std::uint8_t
 
 /// The zoom buttons and the + and − keys narrow or widen the view by this factor.
 inline constexpr double SYSTEM_VIEW_STEP_FACTOR = 2.0;
+/// Q and E turn the view by this much a press, and R and F tilt it by this much (2.18).
+inline constexpr double SYSTEM_VIEW_TURN_STEP_DEGREES = 15.0;
+inline constexpr double SYSTEM_VIEW_TILT_STEP_DEGREES = 5.0;
+/// An arrow key pans the view by this share of its shorter side (D202).
+inline constexpr float SYSTEM_VIEW_ARROW_STEP_SHARE = 0.1f;
+/// A tilt drag the height of the view tilts it by this much.
+inline constexpr double SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES = 60.0;
 /// The full system's framing has this much round the farthest orbit.
 inline constexpr double FULL_SYSTEM_MARGIN = 1.15;
 /// The star's glow reaches this many radii of its disc, and this much more (2.18: a strong glow,

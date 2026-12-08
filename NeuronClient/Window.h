@@ -6,6 +6,7 @@
 #include "Input.h"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace NeuronClient
@@ -127,6 +128,7 @@ private:
   bool m_resized = false;
   bool m_monitorChanged = false;
   bool m_mouseCaptured = false;
+  std::optional<Point> m_rightDragAt; // the right button is dragging the 3D view's turn and tilt (D200)
   bool m_closed = false;
 };
 

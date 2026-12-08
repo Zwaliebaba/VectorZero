@@ -44,6 +44,14 @@ constexpr double MARK_SPACING_MILLIMETERS = 5.0;
     return L"-";
   case NeuronClient::Key::F:
     return L"F";
+  case NeuronClient::Key::Q:
+    return L"Q";
+  case NeuronClient::Key::E:
+    return L"E";
+  case NeuronClient::Key::R:
+    return L"R";
+  case NeuronClient::Key::Home:
+    return L"Home";
   case NeuronClient::Key::Number:
     return L"a digit";
   }

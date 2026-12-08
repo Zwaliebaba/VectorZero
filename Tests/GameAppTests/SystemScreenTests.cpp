@@ -161,6 +161,11 @@ public:
     view.Record(order, CommonLogic::OrderMoments{});
   }
 
+  [[nodiscard]] const NeuronClient::Ui& Interface() const noexcept
+  {
+    return m_ui;
+  }
+
   [[nodiscard]] const NeuronClient::DrawList& Drawn() const noexcept
   {
     return m_draw;
@@ -1167,6 +1172,171 @@ public:
     Assert::IsFalse(bench.screen.Map().ShownFraming().has_value());
     Assert::IsFalse(folded(), L"Framed on its group, Cradle parts from Hollin");
     Assert::IsTrue(bench.Shows(L"CRADLE  · YOU"));
+  }
+
+  // A two-finger event at the middle of the map.
+  static NeuronClient::InputEvent AtTheMiddle(const SystemBench& _bench, NeuronClient::InputKind _kind)
+  {
+    NeuronClient::InputEvent event;
+    event.kind = _kind;
+    event.position = _bench.screen.Layout().map.Center();
+    return event;
+  }
+
+  static double Degrees(double _radians)
+  {
+    return _radians * 180.0 / 3.14159265358979;
+  }
+
+  TEST_METHOD(ATwistTurnsWhatIsDrawnWithTheFingersAboutTheMiddle)
+  {
+    // 2.18: a two-finger twist, or a right drag across, turns the view about its middle, and what is
+    // drawn turns the way the fingers do.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    bench.Framed(L"Home group");
+    const CommonLogic::Vec2 cradle = bench.valen.BodyPositionAt(bench.cradle, bench.now.InSeconds());
+    const CommonLogic::Vec2 focus = bench.screen.Map().Camera().FocusAt(bench.valen, bench.now.InSeconds());
+    const auto angleOf = [&bench](CommonLogic::Vec2 _world)
+    {
+      const NeuronClient::PerspectiveCamera camera = bench.screen.Map().CameraAt(bench.valen, bench.now.InSeconds());
+      const NeuronClient::Point drawn = camera.Project({_world.x, _world.y, 0.0}).pixel;
+      const NeuronClient::Size viewport = bench.screen.Map().Viewport();
+      return std::atan2(static_cast<double>(drawn.y - viewport.height * 0.5f), static_cast<double>(drawn.x - viewport.width * 0.5f));
+    };
+    const double before = angleOf(cradle);
+    NeuronClient::InputEvent twist = AtTheMiddle(bench, NeuronClient::InputKind::Twist);
+    twist.twistRadians = 0.2f;
+    static_cast<void>(bench.Frame({twist}));
+    static_cast<void>(bench.Frame());
+    // On a screen whose y runs down, clockwise is an angle that grows.
+    double turned = angleOf(cradle) - before;
+    turned = std::remainder(turned, 2.0 * 3.14159265358979);
+    Assert::IsTrue(turned > 0.05, L"Turned clockwise, with the fingers");
+    const CommonLogic::Vec2 after = bench.screen.Map().Camera().FocusAt(bench.valen, bench.now.InSeconds());
+    Assert::AreEqual(0.0, CommonLogic::Distance(focus, after), 1.0, L"About the middle: the focus stays");
+    Assert::IsFalse(bench.screen.Map().ShownFraming().has_value(), L"A turned view is a free view");
+  }
+
+  TEST_METHOD(TheTiltIsHeldBetweenTwentyAndSeventyFiveDegrees)
+  {
+    // 2.18: two fingers, or a right drag, up tilt toward edge-on and down toward top-down, held to
+    // 20° to 75°; the default is 55°.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Assert::AreEqual(55.0, Degrees(bench.screen.Map().Camera().TiltRadians()), 1e-6);
+    for (const float way : {-1.0f, 1.0f})
+    {
+      for (int step = 0; step < 12; ++step)
+      {
+        NeuronClient::InputEvent tilt = AtTheMiddle(bench, NeuronClient::InputKind::Tilt);
+        tilt.delta = {0.0f, way * 200.0f};
+        static_cast<void>(bench.Frame({tilt}));
+      }
+      Assert::AreEqual(way < 0.0f ? 75.0 : 20.0, Degrees(bench.screen.Map().Camera().TiltRadians()), 1e-6,
+                       way < 0.0f ? L"Up, edge-on at most 75°" : L"Down, top-down at most 20°");
+    }
+  }
+
+  TEST_METHOD(TheKeysTurnTiltAndRecenter)
+  {
+    // 2.18: Q and E turn, R and F tilt, Home recenters on the home group and levels the view.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    bench.Framed(L"Home group");
+    const auto press = [&bench](NeuronClient::Key _key)
+    {
+      NeuronClient::InputEvent key;
+      key.kind = NeuronClient::InputKind::KeyDown;
+      key.key = _key;
+      static_cast<void>(bench.Frame({key}));
+    };
+    const auto turn = [&bench] { return Degrees(bench.screen.Map().Camera().TurnRadians()); };
+    const auto tilt = [&bench] { return Degrees(bench.screen.Map().Camera().TiltRadians()); };
+    press(NeuronClient::Key::Q);
+    Assert::AreEqual(GameApp::SYSTEM_VIEW_TURN_STEP_DEGREES, turn(), 1e-6);
+    press(NeuronClient::Key::E);
+    press(NeuronClient::Key::E);
+    Assert::AreEqual(360.0 - GameApp::SYSTEM_VIEW_TURN_STEP_DEGREES, turn(), 1e-6, L"The turn wraps");
+    press(NeuronClient::Key::R);
+    Assert::AreEqual(55.0 + GameApp::SYSTEM_VIEW_TILT_STEP_DEGREES, tilt(), 1e-6);
+    press(NeuronClient::Key::F);
+    press(NeuronClient::Key::F);
+    Assert::AreEqual(55.0 - GameApp::SYSTEM_VIEW_TILT_STEP_DEGREES, tilt(), 1e-6);
+
+    // Panned away, Home comes back to the home group, level.
+    NeuronClient::InputEvent start = AtTheMiddle(bench, NeuronClient::InputKind::PanStart);
+    NeuronClient::InputEvent pan = AtTheMiddle(bench, NeuronClient::InputKind::Pan);
+    pan.position = {pan.position.x - 400.0f, pan.position.y};
+    pan.delta = {-400.0f, 0.0f};
+    static_cast<void>(bench.Frame({start, pan}));
+    press(NeuronClient::Key::Home);
+    static_cast<void>(bench.Frame());
+    Assert::AreEqual(55.0, tilt(), 1e-6);
+    Assert::AreEqual(0.0, turn(), 1e-6);
+    const CommonLogic::Vec2 group = bench.valen.GroupCenterAt(bench.valen.BodyAt(bench.cradle).group, bench.now.InSeconds());
+    Assert::AreEqual(0.0, CommonLogic::Distance(group, bench.screen.Map().Camera().FocusAt(bench.valen, bench.now.InSeconds())), 1.0);
+  }
+
+  static void Press(SystemBench& _bench, NeuronClient::Key _key)
+  {
+    NeuronClient::InputEvent key;
+    key.kind = NeuronClient::InputKind::KeyDown;
+    key.key = _key;
+    static_cast<void>(_bench.Frame({key}));
+    static_cast<void>(_bench.Frame());
+  }
+
+  static CommonLogic::Vec2 Focus(const SystemBench& _bench)
+  {
+    return _bench.screen.Map().Camera().FocusAt(_bench.valen, _bench.now.InSeconds());
+  }
+
+  TEST_METHOD(AnArrowWithNothingFocusedPansAndMovesNoFocus)
+  {
+    // D202: the arrows pan while the map holds the focus.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Assert::IsFalse(bench.Interface().KeyboardFocus().has_value());
+    const CommonLogic::Vec2 before = Focus(bench);
+    Press(bench, NeuronClient::Key::Right);
+    Assert::IsTrue(CommonLogic::Distance(before, Focus(bench)) > 1.0e6, L"The view panned");
+    Assert::IsFalse(bench.Interface().KeyboardFocus().has_value(), L"No control took the focus");
+  }
+
+  TEST_METHOD(AnArrowWithAControlFocusedMovesTheFocusAndDoesNotPan)
+  {
+    // D202: Tab moves the focus into the controls, and the arrows then move it.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Press(bench, NeuronClient::Key::Tab);
+    const std::optional<NeuronClient::WidgetId> focused = bench.Interface().KeyboardFocus();
+    Assert::IsTrue(focused.has_value(), L"Tab focused a control");
+    const CommonLogic::Vec2 before = Focus(bench);
+    Press(bench, NeuronClient::Key::Right);
+    Assert::IsTrue(bench.Interface().KeyboardFocus().has_value());
+    Assert::IsTrue(bench.Interface().KeyboardFocus() != focused, L"The focus moved");
+    Assert::AreEqual(0.0, CommonLogic::Distance(before, Focus(bench)), 1.0, L"The view did not pan");
+  }
+
+  TEST_METHOD(EscOrAClickOnTheMapGivesTheFocusBack)
+  {
+    // D202: Esc, or a click on the map, gives the focus back to the map, and the arrows pan again.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Press(bench, NeuronClient::Key::Tab);
+    Assert::IsTrue(bench.Interface().KeyboardFocus().has_value());
+    Press(bench, NeuronClient::Key::Escape);
+    Assert::IsFalse(bench.Interface().KeyboardFocus().has_value(), L"Esc gave the focus back");
+    const CommonLogic::Vec2 before = Focus(bench);
+    Press(bench, NeuronClient::Key::Left);
+    Assert::IsTrue(CommonLogic::Distance(before, Focus(bench)) > 1.0e6, L"The arrows pan again");
+
+    Press(bench, NeuronClient::Key::Tab);
+    Assert::IsTrue(bench.Interface().KeyboardFocus().has_value());
+    const NeuronClient::Rect map = bench.screen.Layout().map;
+    static_cast<void>(bench.TapAt({map.left + map.Width() * 0.3f, map.top + map.Height() * 0.8f}));
+    Assert::IsFalse(bench.Interface().KeyboardFocus().has_value(), L"A click on the map gave the focus back");
   }
 
   TEST_METHOD(TheViewDrawsTheKnownSystemAndNothingElse)

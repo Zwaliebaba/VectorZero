@@ -9,11 +9,13 @@ They are software renders of the draw list, not GPU captures (AGENTS.md §3). Th
 | `1-full-system-*.png` | Full system, from the framing menu | `{d,t,p}-view-full` |
 | `2-mid-hollin-*.png` | Home group, then five steps out: Hollin with Marrow's ring | `{d,t,p}-view-mid` |
 | `3-hollin-group-*.png` | Home group, from the framing menu | `{d,t,p}-view-group` |
+| `4-hollin-group-turned-*.png` | Home group, then a twist of 98° counter-clockwise and two presses of F, to 45°: mockup 4's view (slice 5) | `{d,t,p}-view-turned` |
 
-The mockups' fourth view is the group on a phone, turned 98° and tilted to 45°. Its framing is `3-hollin-group-phone.png`. Its turn and tilt come with slice 5's gestures and keys; until then every view is at the default tilt, 55°, with no turn.
+Views 1 to 3 are at the default tilt, 55°, with no turn.
 
 To take them again:
 
 ```sh
-python3 Tools/ScreenPreview/Shoot.py --only d-view-full d-view-mid d-view-group t-view-full t-view-mid t-view-group p-view-full p-view-mid p-view-group
+python3 Tools/ScreenPreview/Shoot.py --only d-view-full d-view-mid d-view-group d-view-turned t-view-full t-view-mid t-view-group t-view-turned \
+  p-view-full p-view-mid p-view-group p-view-turned
 ```

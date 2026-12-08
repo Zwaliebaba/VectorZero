@@ -6,6 +6,7 @@
 #include <array>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 namespace NeuronClient
 {
@@ -83,6 +84,7 @@ void Ui::Begin(const FrameDesc& _frame, DrawList& _draw)
   m_number.reset();
   m_escape = false;
   m_anotherFrame = false;
+  m_arrowsHeld = std::exchange(m_arrowsClaimed, false);
 
   for (const InputEvent& event : m_frame.input)
   {
@@ -173,6 +175,12 @@ void Ui::Resolve(const InputEvent& _event)
       m_focused = tapped;
       m_keyboardFocus = false;
     }
+    else if (m_arrowsHeld)
+    {
+      // A tap on the view that claims the arrows gives it the focus back (D202).
+      m_focused.reset();
+      m_keyboardFocus = false;
+    }
     break;
   }
   case InputKind::LongPress:
@@ -230,13 +238,17 @@ void Ui::Resolve(const InputEvent& _event)
     switch (_event.key)
     {
     case Key::Tab:
-    case Key::Down:
-    case Key::Right:
       MoveFocus(1);
       break;
+    case Key::Down:
+    case Key::Right:
     case Key::Up:
     case Key::Left:
-      MoveFocus(-1);
+      // With no control holding the focus, the arrows are the view's that claimed them (D202).
+      if (!m_arrowsHeld || KeyboardFocus().has_value())
+      {
+        MoveFocus(_event.key == Key::Down || _event.key == Key::Right ? 1 : -1);
+      }
       break;
     case Key::Enter:
       if (m_focused.has_value() && std::ranges::any_of(m_previousTargets, [this](const HitTarget& _target)
@@ -257,6 +269,13 @@ void Ui::Resolve(const InputEvent& _event)
         m_popover.reset(); // Escape closes the popover, and goes no further back
         m_anotherFrame = true;
       }
+      else if (m_arrowsHeld && KeyboardFocus().has_value())
+      {
+        // Escape gives the focus back to the view that claimed the arrows, and goes no further (D202).
+        m_focused.reset();
+        m_keyboardFocus = false;
+        m_anotherFrame = true;
+      }
       else
       {
         m_escape = true;
@@ -268,6 +287,10 @@ void Ui::Resolve(const InputEvent& _event)
     case Key::Plus:
     case Key::Minus:
     case Key::F:
+    case Key::Q:
+    case Key::E:
+    case Key::R:
+    case Key::Home:
       break; // a screen that answers to them reads them from Input()
     }
     break;

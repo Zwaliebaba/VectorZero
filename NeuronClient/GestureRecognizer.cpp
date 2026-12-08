@@ -46,6 +46,26 @@ namespace
 
 } // namespace
 
+void TurnAndTiltFromDrag(Point _at, Point _delta, float _widthPixels, std::vector<InputEvent>& _out)
+{
+  if (_delta.x != 0.0f && _widthPixels > 0.0f)
+  {
+    InputEvent twist;
+    twist.kind = InputKind::Twist;
+    twist.position = _at;
+    twist.twistRadians = _delta.x / _widthPixels * std::numbers::pi_v<float>;
+    _out.push_back(twist);
+  }
+  if (_delta.y != 0.0f)
+  {
+    InputEvent tilt;
+    tilt.kind = InputKind::Tilt;
+    tilt.position = _at;
+    tilt.delta = {0.0f, _delta.y};
+    _out.push_back(tilt);
+  }
+}
+
 void GestureRecognizer::Down(const PointerSample& _sample, std::vector<InputEvent>& _out)
 {
   if (m_state == State::Idle)

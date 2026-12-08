@@ -389,7 +389,15 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
   switch (_message)
   {
   case WM_POINTERDOWN:
-    // The mouse's other buttons do nothing yet.
+    // The right button alone drags the 3D system view's turn and tilt (D200); the mouse's other
+    // buttons do nothing yet.
+    if (mouse && IS_POINTER_SECONDBUTTON_WPARAM(_wParam) && !IS_POINTER_FIRSTBUTTON_WPARAM(_wParam) && !m_gestures.IsTracking())
+    {
+      m_rightDragAt = sample.position;
+      SetCapture(m_handle);
+      m_mouseCaptured = true;
+      break;
+    }
     if (mouse && !IS_POINTER_FIRSTBUTTON_WPARAM(_wParam))
     {
       return false;
@@ -405,6 +413,20 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
     break;
 
   case WM_POINTERUPDATE:
+    if (m_rightDragAt.has_value())
+    {
+      if (mouse && IS_POINTER_SECONDBUTTON_WPARAM(_wParam))
+      {
+        TurnAndTiltFromDrag(sample.position, {sample.position.x - m_rightDragAt->x, sample.position.y - m_rightDragAt->y},
+                            static_cast<float>(m_clientWidthPixels), m_input);
+        m_rightDragAt = sample.position;
+      }
+      else
+      {
+        m_rightDragAt.reset(); // released outside what this window heard
+      }
+      break;
+    }
     if (!m_gestures.IsTracking())
     {
       return false; // the mouse moving with no button down
@@ -413,6 +435,16 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
     break;
 
   case WM_POINTERUP:
+    if (m_rightDragAt.has_value())
+    {
+      m_rightDragAt.reset();
+      if (m_mouseCaptured)
+      {
+        m_mouseCaptured = false;
+        ReleaseCapture();
+      }
+      break;
+    }
     m_gestures.Up(sample, m_input);
     KillTimer(m_handle, LONG_PRESS_TIMER);
     if (m_mouseCaptured)
@@ -423,6 +455,7 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
     break;
 
   case WM_POINTERCAPTURECHANGED:
+    m_rightDragAt.reset();
     m_gestures.Cancel(pointerId, m_input);
     KillTimer(m_handle, LONG_PRESS_TIMER);
     m_mouseCaptured = false;
@@ -479,6 +512,18 @@ bool Window::HandleKey(WPARAM _key)
     break;
   case 'F':
     event.key = Key::F;
+    break;
+  case 'Q':
+    event.key = Key::Q;
+    break;
+  case 'E':
+    event.key = Key::E;
+    break;
+  case 'R':
+    event.key = Key::R;
+    break;
+  case VK_HOME:
+    event.key = Key::Home;
     break;
   default:
     if (_key >= '1' && _key <= '9')

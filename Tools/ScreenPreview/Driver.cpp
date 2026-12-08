@@ -31,6 +31,7 @@
 #include <fstream>
 #include <stdexcept>
 #include <functional>
+#include <numbers>
 #include <optional>
 #include <exception>
 #include <string>
@@ -280,6 +281,27 @@ public:
     Frame();
   }
 
+  /// A key of the 3D system view's (D200): Q, E, R, F or Home.
+  void Press(NeuronClient::Key _key)
+  {
+    NeuronClient::InputEvent key;
+    key.kind = NeuronClient::InputKind::KeyDown;
+    key.key = _key;
+    Frame({key});
+    Frame();
+  }
+
+  /// Two fingers turned clockwise by _degrees about the middle of the screen (D200).
+  void Twist(float _degrees)
+  {
+    NeuronClient::InputEvent twist;
+    twist.kind = NeuronClient::InputKind::Twist;
+    twist.position = {m_viewport.width * 0.5f, m_viewport.height * 0.5f};
+    twist.twistRadians = _degrees * std::numbers::pi_v<float> / 180.0f;
+    Frame({twist});
+    Frame();
+  }
+
   bool ChooseBody(const std::string& _name)
   {
     if (!m_screen.chooseBody || !m_screen.chooseBody(_name))
@@ -493,14 +515,13 @@ CommonLogic::SimTime Minutes(std::int64_t _minutes)
 
 void Usage()
 {
-  std::fprintf(
-    stderr, "usage: Driver "
-            "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
-            "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
-            "system-run-offers|topbar-stores> "
-            "<phone|tablet|desktop> [action...]\n"
-            "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  hint  frame  "
-            "dump:path.json\n");
+  std::fprintf(stderr, "usage: Driver "
+                       "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
+                       "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
+                       "system-run-offers|topbar-stores> "
+                       "<phone|tablet|desktop> [action...]\n"
+                       "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
+                       "twist:Degrees  press:Q|E|R|F|Home  hint  frame  dump:path.json\n");
 }
 
 } // namespace
@@ -841,6 +862,26 @@ int Run(int _argc, char** _argv)
     else if (action.starts_with("pinch:"))
     {
       driver.Pinch(std::stof(action.substr(6)));
+    }
+    else if (action.starts_with("twist:"))
+    {
+      driver.Twist(std::stof(action.substr(6)));
+    }
+    else if (action.starts_with("press:"))
+    {
+      const std::string name = action.substr(6);
+      const std::optional<NeuronClient::Key> key = name == "Q"      ? std::optional{NeuronClient::Key::Q}
+                                                   : name == "E"    ? std::optional{NeuronClient::Key::E}
+                                                   : name == "R"    ? std::optional{NeuronClient::Key::R}
+                                                   : name == "F"    ? std::optional{NeuronClient::Key::F}
+                                                   : name == "Home" ? std::optional{NeuronClient::Key::Home}
+                                                                    : std::nullopt;
+      if (!key.has_value())
+      {
+        Usage();
+        return 2;
+      }
+      driver.Press(*key);
     }
     else if (action == "frame")
     {

@@ -35,6 +35,8 @@ constexpr double TAG_PADDING_MILLIMETERS = 1.6;
 constexpr double EDGE_INSET_MILLIMETERS = 6.0;
 /// The star's tag at the edge tries this many places along it.
 constexpr int STAR_TAG_TRIES = 9;
+/// And this many rows in from the edge, when the edge itself has no room.
+constexpr int STAR_TAG_ROWS = 4;
 /// A home-group tag with no room beside its body tries this many rings farther out, each in this
 /// many directions.
 constexpr int LEADER_RINGS = 5;
@@ -308,23 +310,35 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     const float margin = static_cast<float>(EDGE_INSET_MILLIMETERS * pixelsPerMillimeter) * 0.5f;
     const NeuronClient::Point at = scene.starEdge->pixel;
     const bool upright = at.x < margin * 3.0f || at.x > viewport.width - margin * 3.0f;
-    const auto place = [&](float _shift)
+    const bool right = at.x > viewport.width * 0.5f;
+    const bool below = at.y > viewport.height * 0.5f;
+    // Along the edge by _along, and in from it, toward the middle, by _inward.
+    const auto place = [&](float _along, float _inward)
     {
-      const float x =
-        std::clamp(at.x - size.width * 0.5f + (upright ? 0.0f : _shift), margin, std::max(margin, viewport.width - margin - size.width));
-      const float y =
-        std::clamp(at.y - size.height * 0.5f + (upright ? _shift : 0.0f), margin, std::max(margin, viewport.height - margin - size.height));
+      const float inX = upright ? (right ? -_inward : _inward) : 0.0f;
+      const float inY = upright ? 0.0f : (below ? -_inward : _inward);
+      const float x = std::clamp(at.x - size.width * 0.5f + (upright ? 0.0f : _along) + inX, margin,
+                                 std::max(margin, viewport.width - margin - size.width));
+      const float y = std::clamp(at.y - size.height * 0.5f + (upright ? _along : 0.0f) + inY, margin,
+                                 std::max(margin, viewport.height - margin - size.height));
       return NeuronClient::Rect{x, y, x + size.width, y + size.height};
     };
-    NeuronClient::Rect chosen = place(0.0f);
-    for (int step = 0; step < STAR_TAG_TRIES; ++step)
+    NeuronClient::Rect chosen = place(0.0f, 0.0f);
+    bool clear = false;
+    const float stride = upright ? size.height * 1.5f : size.width * 0.6f;
+    const float inward = upright ? size.width * 0.6f : size.height * 1.5f;
+    for (int row = 0; row < STAR_TAG_ROWS && !clear; ++row)
     {
-      const int away = (step + 1) / 2; // 0, 1, 1, 2, 2, ...: one way, then the other
-      const NeuronClient::Rect rect = place(static_cast<float>(away) * (step % 2 == 0 ? 1.0f : -1.0f) * size.height * 1.5f);
-      if (std::ranges::none_of(taken, [&](const NeuronClient::Rect& _other) { return Overlap(rect, _other); }))
+      for (int step = 0; step < STAR_TAG_TRIES && !clear; ++step)
       {
-        chosen = rect;
-        break;
+        const int away = (step + 1) / 2; // 0, 1, 1, 2, 2, ...: one way, then the other
+        const NeuronClient::Rect rect =
+          place(static_cast<float>(away) * (step % 2 == 0 ? 1.0f : -1.0f) * stride, static_cast<float>(row) * inward);
+        if (std::ranges::none_of(taken, [&](const NeuronClient::Rect& _other) { return Overlap(rect, _other); }))
+        {
+          chosen = rect;
+          clear = true;
+        }
       }
     }
     scene.starEdge->rect = chosen;
