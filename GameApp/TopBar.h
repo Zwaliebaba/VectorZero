@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 
 namespace GameApp
@@ -35,12 +36,41 @@ struct TopBarResult
   bool briefing = false;
 };
 
+/// How much of each store the top bar shows (D201): a store never leaves the bar. Where both do not fit,
+/// the limit ("/ 150") goes first, or else the word over the amount, which the sign already says, then
+/// both, then the sign; the amount always stays.
+enum class StoreDetail : std::uint8_t
+{
+  Full,     // the sign, the word, the amount and its limit
+  NoLimit,  // the sign, the word and the amount
+  NoName,   // the sign, the amount and its limit
+  Bare,     // the sign and the amount
+  ValueOnly // the amount
+};
+
+/// What one store takes, in pixels, at full detail.
+struct StoreWidths
+{
+  float name = 0.0f;   // "MATERIALS"
+  float amount = 0.0f; // "103.3"
+  float limit = 0.0f;  // " / 150"
+  float sign = 0.0f;   // its sign, with the gap before the text
+};
+
+/// The width _store takes at _detail.
+[[nodiscard]] float StoreWidth(const StoreWidths& _store, StoreDetail _detail) noexcept;
+
+/// The most detail at which every one of _stores fits in _available pixels, with _gap between each two; the
+/// least, ValueOnly, when none does, since the amounts are drawn whatever the room.
+[[nodiscard]] StoreDetail FitStores(float _available, std::span<const StoreWidths> _stores, float _gap) noexcept;
+
 /// Where the top bar put things on its last frame, for tests.
 struct TopBarLayout
 {
   NeuronClient::Rect outpostTab;
   NeuronClient::Rect mapTab;
   bool twoRows = false;
+  StoreDetail storeDetail = StoreDetail::Full; // how much of the stores fitted (D201)
 };
 
 /// The top bar both tabs share (D175, D178, ADR-040): the game's mark, the two tabs, the stores with

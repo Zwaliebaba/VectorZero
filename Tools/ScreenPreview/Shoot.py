@@ -32,6 +32,8 @@ SHOTS = {
   'd-base-run-two': ('base-run', 'desktop', ['tap:+ Build', 'tap:Shipyard', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2']),
   't-base-run-two': ('base-run', 'tablet', ['tap:+ Build', 'tap:Shipyard', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2']),
   'p-base-run-two': ('base-run', 'phone', ['at:218,627', 'tap:Shipyard', 'tap:Add to build queue', 'at:617,400', 'tap:Add to build queue', 'advance:2']),
+  'p-topbar-stores': ('topbar-stores', 'phone', []),
+  't-topbar-stores': ('topbar-stores', 'tablet', []),
   'd-system-two': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
   't-system-two': ('system-run', 'tablet', ['tap:Queue construction', 'tap:Add to build queue', 'line:Shield', 'tap:Add to build queue', 'advance:2', 'wait:1000']),
   'p-system-one': ('system-run', 'phone', ['tap:Queue construction', 'tap:Add to build queue', 'advance:2', 'wait:1000']),

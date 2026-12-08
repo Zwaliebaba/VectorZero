@@ -1,12 +1,19 @@
 #include "pch.h"
 
 #include "BaseModel.h"
+#include "DrawList.h"
 #include "OutpostCues.h"
 #include "SimTime.h"
+#include "TopBar.h"
+#include "Ui.h"
 
+#include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -35,6 +42,40 @@ using GameApp::ModuleKind;
   entry.finishes = SimTime::Start() + entry.duration;
   return entry;
 }
+
+/// Text half an em wide a character, as the other screens' tests measure it.
+[[nodiscard]] NeuronClient::Size HalfEmMeasure(std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidth)
+{
+  const float width = static_cast<float>(_text.size()) * _style.emPixels * 0.5f;
+  const float lines = _style.singleLine ? 1.0f : std::max(1.0f, std::ceil(width / std::max(1.0f, _maxWidth)));
+  return {std::min(width, _maxWidth), lines * _style.emPixels * 1.2f};
+}
+
+/// The system screen's top bar drawn alone in a _width by _height view, with the stores at _materials
+/// and _propellant (in tenths, of limits of 150 and 60), and what it drew.
+struct TopBarBench
+{
+  NeuronClient::DrawList draw;
+  NeuronClient::Ui ui{HalfEmMeasure};
+  GameApp::TopBar bar;
+
+  TopBarBench(float _width, float _height, std::int64_t _materials, std::int64_t _propellant)
+  {
+    GameApp::TopBarFacts facts;
+    facts.pool.materials = {_materials, 1'500, 0, 0};
+    facts.pool.propellant = {_propellant, 600, 0, 0};
+    facts.startSinceMonday = SimDuration::Hours(19);
+    ui.Begin({{_width, _height}, {10.0, true}, {}}, draw);
+    const bool twoRows = _height > _width;
+    static_cast<void>(bar.Show(ui, {0.0f, 0.0f, _width, GameApp::TopBar::Height(ui, twoRows)}, facts));
+    ui.End();
+  }
+
+  [[nodiscard]] bool Shows(std::wstring_view _text) const
+  {
+    return std::ranges::any_of(draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; });
+  }
+};
 
 } // namespace
 
@@ -92,6 +133,37 @@ public:
     Assert::AreEqual(std::wstring(L"4th"), GameApp::QueuePlaceText(4));
     Assert::AreEqual(std::wstring(L"11th"), GameApp::QueuePlaceText(11));
     Assert::AreEqual(std::wstring(L"22nd"), GameApp::QueuePlaceText(22));
+  }
+
+  TEST_METHOD(AStoreLosesItsLimitOrItsWordThenBothThenItsSignButNeverItsAmount)
+  {
+    const std::array<GameApp::StoreWidths, 2> stores = {GameApp::StoreWidths{90.0f, 60.0f, 40.0f, 20.0f},
+                                                        GameApp::StoreWidths{100.0f, 50.0f, 30.0f, 20.0f}};
+    // Full: 20 + max(90, 100) and 20 + max(100, 80), and a gap of 10 between them, is 250.
+    Assert::IsTrue(GameApp::FitStores(250.0f, stores, 10.0f) == GameApp::StoreDetail::Full);
+    // Without the limits: 20 + max(90, 60) and 20 + max(100, 50), and the gap, is 240.
+    Assert::IsTrue(GameApp::FitStores(249.0f, stores, 10.0f) == GameApp::StoreDetail::NoLimit);
+    // Without the words, the limits kept: 20 + 60 + 40 and 20 + 50 + 30, and the gap, is 230.
+    Assert::IsTrue(GameApp::FitStores(239.0f, stores, 10.0f) == GameApp::StoreDetail::NoName);
+    // Without either: 20 + 60 and 20 + 50, and the gap, is 160.
+    Assert::IsTrue(GameApp::FitStores(229.0f, stores, 10.0f) == GameApp::StoreDetail::Bare);
+    Assert::IsTrue(GameApp::FitStores(159.0f, stores, 10.0f) == GameApp::StoreDetail::ValueOnly);
+    Assert::IsTrue(GameApp::FitStores(0.0f, stores, 10.0f) == GameApp::StoreDetail::ValueOnly, L"The amounts stay whatever the room");
+    Assert::AreEqual(60.0, static_cast<double>(GameApp::StoreWidth(stores[0], GameApp::StoreDetail::ValueOnly)));
+  }
+
+  TEST_METHOD(BothStoresStayOnThePhonesTopBar)
+  {
+    // 103.3 of 150 materials and 40.5 of 60 propellant: neither leaves the bar on a phone (D201).
+    for (const float width : {700.0f, 780.0f, 360.0f})
+    {
+      const TopBarBench bench(width, 1'600.0f, 1'033, 405);
+      Assert::IsTrue(bench.Shows(L"103.3"), L"The materials stay on the bar");
+      Assert::IsTrue(bench.Shows(L"40.5"), L"The propellant stays on the bar");
+    }
+    const TopBarBench tablet(1'600.0f, 1'000.0f, 1'033, 405);
+    Assert::IsTrue(tablet.bar.Layout().storeDetail == GameApp::StoreDetail::Full);
+    Assert::IsTrue(tablet.Shows(L"MATERIALS") && tablet.Shows(L" / 150"));
   }
 
   TEST_METHOD(TheTimeLeftIsTheLineUnderTheActiveJob)

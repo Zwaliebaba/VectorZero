@@ -1144,6 +1144,7 @@ ADR-043 and ADR-040 hold the engineering.
 - **The Shield's sign** is an energy dome, an arc over a short base line with a faint arc inside, in place of the battlements left from the walls.
 - **The job being built** is plain to see: a ring twice as heavy over a dim track, its head a bright dot in a soft glow that pulses with LIVE, and the time it has left under its label ("Shipyard 2 · 1 h 7 min left"). A job that waits has no ring, only its place in the queue ("2nd").
 - **A module that is not built**, the Shield on a fresh base, is a ghost: a dashed circle, its sign faint, a small "+" and its label muted, "Shield · not built". A tap opens the same sheet, with the build.
+- **A store never leaves the top bar.** On a phone, 103.3 of 150 materials pushed the materials off it, leaving the propellant and the clock. Where both do not fit, each store loses its limit first, or else its word, then both, then its sign; its amount always stays.
 
 ADR-041 holds the engineering.
 
