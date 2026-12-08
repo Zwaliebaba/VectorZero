@@ -38,8 +38,9 @@ struct VisitOffsets
 [[nodiscard]] CommonLogic::VisitRecord MakeVisitRecord(const Visit& _visit, const RunMarks& _marks, const VisitCounts& _counts,
                                                        const VisitOffsets& _offsets);
 
-/// Adds _record to Visits.csv in _runFolder as the next visit, after the rows already there, and
-/// starts the file with its header when there is none. False when the file cannot be written.
-bool AppendVisit(const std::filesystem::path& _runFolder, CommonLogic::VisitRecord _record);
+/// Adds _record to Visits.csv in _runFolder as the next visit, after the rows already there, its times
+/// read from the run's _startSinceMonday, and starts the file with its header when there is none.
+/// False when the file cannot be written.
+bool AppendVisit(const std::filesystem::path& _runFolder, CommonLogic::VisitRecord _record, CommonLogic::SimDuration _startSinceMonday);
 
 } // namespace GameApp

@@ -553,8 +553,9 @@ public:
     CommonLogic::VisitRecord second = first;
     second.start = Tuesday(9, 0);
     second.end = Tuesday(9, 10);
-    Assert::IsTrue(GameApp::AppendVisit(folder, first));
-    Assert::IsTrue(GameApp::AppendVisit(folder, second));
+    const CommonLogic::SimDuration desk = CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Arden);
+    Assert::IsTrue(GameApp::AppendVisit(folder, first, desk));
+    Assert::IsTrue(GameApp::AppendVisit(folder, second, desk));
 
     std::ifstream file(folder / GameApp::VISITS_FILE_NAME, std::ios::binary);
     const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
@@ -563,8 +564,8 @@ public:
     numberedFirst.visit = 1;
     CommonLogic::VisitRecord numberedSecond = second;
     numberedSecond.visit = 2;
-    const std::string expected = std::string(CommonLogic::VisitsHeader()) + "\r\n" + CommonLogic::FormatVisit(numberedFirst) + "\r\n" +
-                                 CommonLogic::FormatVisit(numberedSecond) + "\r\n";
+    const std::string expected = std::string(CommonLogic::VisitsHeader()) + "\r\n" + CommonLogic::FormatVisit(numberedFirst, desk) +
+                                 "\r\n" + CommonLogic::FormatVisit(numberedSecond, desk) + "\r\n";
     Assert::AreEqual(expected.c_str(), text.c_str());
     std::filesystem::remove_all(folder, error);
   }
