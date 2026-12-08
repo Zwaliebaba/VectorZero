@@ -43,7 +43,9 @@ A tab tapped, or the key 1 or 2, is the same as the glide it starts:
 
 **`MapScreen::SetHome(group, outposts)` replaces `Confine`.** The home group is drawn live, and every other group's bodies are drawn faded. A far place is inspected as last reported, never acted on in A.
 
-Every body, far or near, takes a tap. The view widens no further than one and a half times the inner system. The inner system is the star and the home group's orbit, framed with a quarter to spare. *Amended by D185 (8 December 2026): with 55% to spare, so that Marrow, now on its own orbit 0.6 AU outside Hollin's and in line with it, has room for its label beside Hollin's on a tablet and a desktop. At a quarter it fell at the map's edge and its label was dropped.*
+Every body, far or near, takes a tap. The view widens no further than one and a half times the inner system. The inner system is the star and the home group's orbit, framed with a quarter to spare. *Amended by D185 (8 December 2026): the inner system is the star and the orbits out to the farthest of a group that can be on the map, Marrow's at 9.2 AU, framed with a quarter to spare. A group whose orbit lies beyond the widest view round the home group's orbit, as Tessaly's does, can only be pointed to at the edge. A pointer's leader line is an obstacle for the bodies' labels, as its box already was. On a tablet Marrow's label has no room beside Hollin's and is left off, and its mark keeps its target; that is open with the owner.*
+
+*Amended by D187 (8 December 2026): on the system map the wheel and a pinch zoom about the middle of the map, as the buttons and keys do, so every zoom keeps the middle fixed. Before, they zoomed about the pointer, and at the widest view each further zoom out slid the view away from it. The Desk's map still zooms about the pointer.*
 
 **A far place off the map keeps a pointer at its edge.** The pointer is a box with the name over the distance and light, drawn by the edge marker that tracks and journeys already had. A tap on it selects the body. `EdgePointers()` lists the places it pointed at, for tests. In Valen today that is Tessaly Reach.
 

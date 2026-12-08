@@ -834,19 +834,37 @@ Hollin's period is 25.2 years and Marrow's 27.9, so their synodic period is 262 
 
   Before, Marrow trailed Hollin and so came towards a ship sent from home. Now it moves across the line between them.
 - **The way back from Marrow** at 1 g is 2 d 5 h 08, where it was 2 d 5 h 43.
-- **The map.** Marrow has its own orbit line. The inner system is framed with 55% to spare round Hollin's orbit, not a quarter (ADR-040), so that Marrow, in line with Hollin, keeps its label beside Hollin's.
-- **The raiders' base** stays 0.5 AU from Hollin, straight out from Valen (ADR-033). Marrow, also straight out, is now 0.1 AU beyond it, where it was about 0.78 AU away. The raids fly from the base to Cradle, so their flights and warning are unchanged.
+- **The map.** Marrow has its own orbit line. The inner system is now framed out to the farthest orbit of a group that can be on the map, Marrow's 9.2 AU, with the same quarter to spare (ADR-040). A group whose orbit lies beyond the widest view round Hollin's orbit can only be pointed to at the edge, as Tessaly is. The Tessaly pointer's leader line is an obstacle that no body's label may cross. On a desktop Marrow is labelled. On a tablet its label has no room beside Hollin's and is left off, and its mark keeps its target (Interface.md 8.3). Whether that may stand is open, and is put to the owner.
+
+**Decided with D185: the raiders' base moves along Hollin's orbit.** Straight out from Valen, at 0.5 AU from Hollin, the base would sit 0.1 AU, or 50 light-seconds, from Marrow, where B's colony is founded. 3.1 fixes the base's distance and not its bearing, so it moves to 90°, ahead of Hollin along its orbit. That side is off the lines from Cradle to Marrow and to Veil, and of the two sides its raid flight is the closer to 3.1's 2 days. Measured with `BaseOrbit` and `PlanFlight`:
+
+| | Start | Day 21 |
+|---|---|---|
+| Base–Hollin | 0.500000 AU | 0.499689 AU |
+| Base–Cradle | 0.500002 AU | 0.499671 AU |
+| Base–Marrow | 0.781025 AU | 0.788979 AU |
+
+- A raid's flight to Cradle at 1 g is 1 d 23 h 56. The scout lands at 09:56 on day 5 and the raid of week 2 at 09:56 on day 11, 35 minutes earlier than at 0°. Both are seen at launch, two days ahead, by Command's 1 AU hard-burn reach, as before.
+- Behind Hollin, at −90°, the flight would be 2 d 1 h 05.
+- The base's own orbit is 8.6145 AU, 0.0145 AU outside Hollin's. The base is not a planet, and its orbit is not drawn.
+- A save from before the change keeps the base where it was, because a lone group stores its orbit. That matters only once B begins, and B's lift of A's saves (SB.2) can re-place it. The format does not change for it now.
 
 **What did not move:**
 
 - 3.1's tables and `Tools/OverhaulTuning`: `Model.py` and `Model.py --tables` print the same output as before, because they use the straight-line 0.6 AU.
 - D144's figures, which are 3.1's.
 - The trader's dock times (D139), because the trader leaves from Veil.
-- The scripted raids (D122).
+- The scripted raids' strengths, launch times and warning (D122).
 
 **Saves.** The save holds the system's kind, not its groups, and the loader rebuilds Valen with `MakeValen`. A first week already under way therefore takes Marrow's new orbit when it is loaded, and the format does not change.
 
 **Decided (D186). The system map is tilted only.** The Tilted and Flat switch is removed from the system map's controls, which keep the framing menu, zoom and recenter. This amends D178. The owner gave no reason, so none is written.
+
+**Decided (D187). Every zoom on the system map keeps the middle of the map fixed, in and out.** This covers the + and − buttons, the keys, the wheel and a pinch. The owner's report: zooming in kept what was in the middle, but zooming out did not, and the sun drifted towards the lower right.
+
+**The cause.** The buttons and the keys already zoomed about the middle. The wheel and a pinch zoomed about the pointer, as the Desk's map does (S5.2). Zooming out about a pointer at the lower right draws everything towards it. Once the view reached D176's widest, one and a half times the inner system, each further notch still moved the centre as if the view had widened, and the screen then held the width about the moved centre. The view therefore slid on with nothing zooming: measured at 838, 1,611 and 2,385 pixels after successive notches on the tablet.
+
+On the system map the wheel and a pinch now zoom about the middle. A pinch's two-finger drag still pans. At the widest the view stops, and the centre does not move. The Desk's map is unchanged.
 
 ## 3. The outpost's modules
 
