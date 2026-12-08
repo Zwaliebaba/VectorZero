@@ -151,3 +151,13 @@ The owner read the measurements above and decided, on 7 December 2026, to remove
   - about 10 s for the two smoke runs.
 - **The same run is the first to show item 1.** It changed only the workflow, two Markdown files and the deleted script, so no `.cpp` file. Its clang-tidy linted none: "4 path(s) changed since 1e4630f…; linting the 0 .cpp file(s) among them". The step took 0 s, and the clang-tidy job 64 s, against 569 s and 297 s before.
 - **None of these figures is a sample of more than one run.**
+
+## Amended by SA.9: one smoke run
+
+SA.9 retired the Ruler's Desk, its screens and `--desk` (D117), on 8 December 2026. The native step is now one smoke run:
+
+- The real `VectorZero.exe` runs under `ApplicationSmoke.exe` once, on the first week, from an empty run folder. `application-smoke.json` records it; `application-smoke-desk.json` is no longer written.
+- The step compiles `ApplicationSmoke.exe` alone, with `/INeuronCore` for `WindowsHeaders.h` and `user32.lib`. It no longer compiles `NativeDriver.exe`, which was needed only for the `--desk` fixture, and no longer links the six libraries. `ApplicationSmoke.exe` no longer takes `--desk`.
+- The native driver stays a developer's tool (`Tools/ScreenPreview/README.md`), without its seat-screen scenes or its `fixture:` action.
+
+**Not measured.** The step's new time is not yet read from a run; the compile it drops was part of the "about 16 s to compile the two tools" above.

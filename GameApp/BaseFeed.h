@@ -3,6 +3,7 @@
 #include "BaseModel.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
+#include "ResearchReport.h"
 #include "SeatFeed.h"
 #include "SeatText.h"
 #include "SimTime.h"
@@ -53,6 +54,12 @@ public:
   /// with why.
   void ReadOrders(std::span<const CommonLogic::OrderRecord> _orders);
 
+  /// Reads the seat's latest research report (ADR-031, "research orders"), or nothing while none has
+  /// reached it. Only the home outpost's feed shows it, as the Lab stands at home (D89). An item newly
+  /// researched is news. Without a report, the Lab's queue is empty and what is researched is what
+  /// the outpost's report says.
+  void ReadResearch(const CommonLogic::ResearchReading* _reading);
+
   [[nodiscard]] bool HasReport() const noexcept
   {
     return m_report.has_value();
@@ -74,6 +81,11 @@ public:
   /// its cost and time and, when it may not be ordered, why, by the shared rules and then the stores.
   [[nodiscard]] std::vector<ShipOffer> ShipOffers(CommonLogic::SimTime _now) const;
 
+  /// Every item of the tree at _now, branch by branch and each branch in its order (ADR-031): its cost
+  /// and time, when it would be done after what is queued, and, when it may not be queued, why, by
+  /// the shared rules and then the stores. Empty away from home.
+  [[nodiscard]] std::vector<ResearchOffer> ResearchOffers(CommonLogic::SimTime _now) const;
+
   /// Every send that fits _request at _now (SA.3, D166): each docked ship of the base, to each body
   /// of the system but its own, on each errand its kind does. Each is planned on the client's map,
   /// and refused for what the seat can tell from its report and its view; the rest is the server's.
@@ -90,12 +102,16 @@ public:
 private:
   [[nodiscard]] SiteOffer OfferFor(std::uint32_t _site, ModuleKind _kind, CommonLogic::SimTime _now) const;
   [[nodiscard]] GoodReading StoreAt(CommonLogic::Resource _resource, CommonLogic::SimTime _now) const;
+  /// The empire's research as this feed shows it: the latest report's, with what the outpost's report
+  /// says is researched; nothing away from home.
+  [[nodiscard]] std::optional<CommonLogic::ResearchReport> ShownResearch() const;
 
   Names m_names;
   std::optional<CommonLogic::OutpostReport> m_report;
   CommonLogic::SimTime m_received;
   std::vector<RailItem> m_news;               // oldest first
   std::vector<std::uint64_t> m_refusalsHeard; // orders whose refusal is already news
+  std::optional<CommonLogic::ResearchReport> m_research;
 };
 
 } // namespace GameApp

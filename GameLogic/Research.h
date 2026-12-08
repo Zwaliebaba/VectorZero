@@ -65,10 +65,18 @@ public:
     return m_queue;
   }
 
+  /// The items of the queue, the one under way first, as the shared rules read them.
+  [[nodiscard]] std::vector<CommonLogic::ResearchItem> QueuedItems() const;
+
+  /// What it has researched, one flag for each item.
+  [[nodiscard]] const CommonLogic::ResearchedItems& Researched() const noexcept
+  {
+    return m_researched;
+  }
+
   /// Why _item may not be queued now, with the Lab at _labLevel and leaving its cost aside; nothing
   /// when it may.
-  [[nodiscard]] std::optional<CommonLogic::ResearchRefusal> RefusalFor(CommonLogic::ResearchItem _item,
-                                                                       std::int32_t _labLevel) const noexcept;
+  [[nodiscard]] std::optional<CommonLogic::ResearchRefusal> RefusalFor(CommonLogic::ResearchItem _item, std::int32_t _labLevel) const;
 
   /// Queues _item, which RefusalFor must allow, after every item already queued. There is no urgent
   /// item: with two slots, nothing that waits could be passed (ADR-031).
@@ -94,7 +102,7 @@ public:
   bool Hasten(CommonLogic::SimDuration _by, CommonLogic::SimTime _now, EventQueue& _queue);
 
   /// Why _item may not be taken out of the queue; nothing when it may.
-  [[nodiscard]] std::optional<CommonLogic::ResearchCancelRefusal> CancelRefusalFor(CommonLogic::ResearchItem _item) const noexcept;
+  [[nodiscard]] std::optional<CommonLogic::ResearchCancelRefusal> CancelRefusalFor(CommonLogic::ResearchItem _item) const;
 
   /// Takes _item out of the queue, which CancelRefusalFor must allow. What was taken out, under way
   /// or waiting. The caller cancels its completion and starts what waits.
@@ -112,7 +120,7 @@ public:
 
 private:
   CommonLogic::EmpireId m_empire;
-  std::array<bool, CommonLogic::RESEARCH_ITEM_COUNT> m_researched{};
+  CommonLogic::ResearchedItems m_researched{};
   std::vector<QueuedResearch> m_queue; // the item under way first, then those that wait, in order
 };
 

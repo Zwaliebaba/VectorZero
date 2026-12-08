@@ -182,10 +182,12 @@ public:
   {
     return m_world.SetAcceptedOdds(_force, _odds);
   }
-  /// The raiders' base: a group of one body on its own orbit (section 14). Not saved yet (ADR-014).
-  CommonLogic::BodyId AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit)
+  /// The raiders' base: a group of one body on its own orbit, round the star or round _parent
+  /// (section 14, D193).
+  CommonLogic::BodyId AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit,
+                                  std::optional<CommonLogic::GroupId> _parent = std::nullopt)
   {
-    return m_world.AddLoneBody(std::move(_name), _orbit);
+    return m_world.AddLoneBody(std::move(_name), _orbit, _parent);
   }
   void SetGuardRule(CommonLogic::GuardRule _rule) noexcept
   {
@@ -393,6 +395,11 @@ public:
   /// changes; the seat's base view is drawn from the last one that reached it.
   [[nodiscard]] CommonLogic::OutpostReport OutpostReportOf(std::uint32_t _outpost) const;
 
+  /// What _empire's research tells its seats now (ADR-031, "research orders"): what it has
+  /// researched, and the Lab's queue with when each item finishes if nothing more is queued and what
+  /// cancelling it would give back. It is sent from the home region whenever the research changes.
+  [[nodiscard]] CommonLogic::ResearchReport ResearchReportOf(CommonLogic::EmpireId _empire) const;
+
   // ── Research (D88, D89, D106, D108, D109; SA.2, ADR-031) ────────────────────────────────────────
 
   /// _empire's home outpost: the first outpost at one of its settlements of the Home kind. Its Lab
@@ -567,6 +574,9 @@ private:
   /// Sends _empire's seats the report of every outpost of every region it holds one in: what its
   /// empire has researched is part of each (ADR-031).
   void ReportOutposts(CommonLogic::EmpireId _empire);
+  /// Sends _empire's seats its research report from its home region; nothing while it has no home
+  /// outpost, and so no Lab (ADR-031).
+  void ReportResearch(CommonLogic::EmpireId _empire);
 
   /// _outpost as the rules of its builds read it (CommonLogic::RefusalFor): its own state, with
   /// whether it stands at home and what its empire has researched (SA.2, ADR-031, ADR-034).

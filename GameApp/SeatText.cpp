@@ -341,6 +341,10 @@ std::wstring_view OrderKindName(CommonLogic::OrderKind _kind) noexcept
     return L"an offer taken";
   case CommonLogic::OrderKind::DeclineOpportunity:
     return L"an offer declined";
+  case CommonLogic::OrderKind::StartResearch:
+    return L"research started";
+  case CommonLogic::OrderKind::CancelResearch:
+    return L"research canceled";
   }
   return L"an order";
 }

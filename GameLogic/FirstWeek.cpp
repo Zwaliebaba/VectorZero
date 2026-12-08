@@ -6,6 +6,7 @@
 #include "Valen.h"
 
 #include <cmath>
+#include <numbers>
 #include <optional>
 #include <stdexcept>
 #include <string_view>
@@ -32,15 +33,24 @@ constexpr double MILLI_PER_UNIT = 1'000.0;
   return *body;
 }
 
-[[nodiscard]] CommonLogic::Orbit FirstWeekBaseOrbit(const CommonLogic::StarSystem& _system, const RaiderBasePlacement& _placement)
+[[nodiscard]] CommonLogic::GroupId Hollin(const CommonLogic::StarSystem& _system)
 {
   const std::optional<CommonLogic::GroupId> hollin = _system.FindGroup("Hollin");
   if (!hollin.has_value())
   {
     throw std::logic_error("Valen has no Hollin");
   }
-  return BaseOrbit(_placement, _system.GroupCenterAt(*hollin, 0.0),
-                   CommonLogic::VALEN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED);
+  return *hollin;
+}
+
+// The base is a distant moon of Hollin (D193): a retrograde circle round its centre, at the
+// placement's distance, starting at its bearing.
+[[nodiscard]] CommonLogic::Orbit FirstWeekBaseOrbit(const RaiderBasePlacement& _placement)
+{
+  constexpr double DEGREES_PER_TURN = 360.0;
+  return CommonLogic::Orbit::Circular(_placement.distanceMilliAu * CommonLogic::METERS_PER_AU / MILLI_PER_UNIT,
+                                      CommonLogic::HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED,
+                                      _placement.bearingDegrees * 2.0 * std::numbers::pi / DEGREES_PER_TURN, true);
 }
 
 } // namespace
@@ -112,7 +122,7 @@ FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t
   universe.SetHostile(PLAYER_EMPIRE, RAIDER_EMPIRE);
   universe.SetRaider(RAIDER_EMPIRE);
   const RaidPlan plan = FirstWeekRaidPlan(valen, _seed);
-  week.raiders = ApplyRaidPlan(universe, plan, FirstWeekBaseOrbit(valen, plan.base));
+  week.raiders = ApplyRaidPlan(universe, plan, FirstWeekBaseOrbit(plan.base), Hollin(valen));
 
   // D120's stream, from the end of the first session; what is found is found at Marrow.
   const SimTime firstSessionEnds = SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES);

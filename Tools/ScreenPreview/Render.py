@@ -158,6 +158,108 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba):
   return Image.fromarray(pixels)
 
 
+def Hash3(_point):
+  p = Frac(_point * [0.1031, 0.1030, 0.0973])
+  p = p + np.sum(p * (p[..., [1, 0, 2]] + 33.33), axis=-1)[..., None]
+  return Frac((p[..., [0, 0, 1]] + p[..., [1, 0, 0]]) * p[..., [2, 1, 0]])
+
+
+def StarFractal(_point):
+  # Three octaves, as StarPS.hlsl's Fractal.
+  return (Noise(_point) * 0.5 + Noise(_point * 2.03 + [1.7, 9.2, 4.1]) * 0.25 + Noise(_point * 4.11 + [8.3, 2.8, 5.6]) * 0.125) / 0.875
+
+
+STAR_PERIOD_SECONDS = 3600.0
+GRANULE_TURNS = 300.0
+
+
+def Granulation(_point, _phase):
+  # StarPS.hlsl's boiling cells.
+  cell = np.floor(_point)
+  f = Frac(_point)
+  nearest = np.full(_point.shape[:-1], 8.0)
+  second = np.full(_point.shape[:-1], 8.0)
+  life = np.zeros(_point.shape[:-1])
+  for z in (-1.0, 0.0, 1.0):
+    for y in (-1.0, 0.0, 1.0):
+      for x in (-1.0, 0.0, 1.0):
+        neighbor = np.array([x, y, z])
+        h = Hash3(cell + neighbor)
+        turns = GRANULE_TURNS + np.floor(h * 4.0)
+        center = neighbor + 0.5 + 0.34 * np.sin(2 * math.pi * Frac(turns * _phase + h))
+        distance = np.sum((center - f) ** 2, axis=-1)
+        closer = distance < nearest
+        between = ~closer & (distance < second)
+        cycle = 0.5 + 0.5 * np.sin(2 * math.pi * Frac((GRANULE_TURNS + np.floor(h[..., 2] * 3.0)) * _phase + h[..., 0]))
+        second = np.where(closer, nearest, np.where(between, distance, second))
+        life = np.where(closer, cycle, life)
+        nearest = np.where(closer, distance, nearest)
+  lane = np.sqrt(second) - np.sqrt(nearest)
+  return Smooth(-0.15, 0.65, lane) * (0.60 + 0.40 * life)
+
+
+@functools.lru_cache(maxsize=16)
+def PhotosphereImage(_diameter, _seconds, _rgba):
+  # The same photosphere as StarPS.hlsl (D189, ADR-043); not a GPU capture.
+  size = max(1, int(math.ceil(_diameter)))
+  y, x = np.mgrid[:size, :size].astype(float)
+  radius = _diameter / 2
+  x = (x + 0.5 - radius) / radius
+  y = (y + 0.5 - radius) / radius
+  across = x * x + y * y
+  mu = np.sqrt(np.clip(1 - across, 0, 1))
+  phase = (_seconds / STAR_PERIOD_SECONDS) % 1.0
+  angle = 2 * math.pi * phase
+  normal = np.stack([x, -y, mu], axis=-1)
+  turned = np.stack([normal[..., 0] * math.cos(angle) + normal[..., 2] * math.sin(angle), normal[..., 1],
+                     normal[..., 2] * math.cos(angle) - normal[..., 0] * math.sin(angle)], axis=-1)
+  rim = (1 - mu)[..., None]
+  darkening = np.clip(1 - np.array([0.38, 0.47, 0.58]) * rim - np.array([0.20, 0.23, 0.27]) * rim * rim, 0, 1)
+  hue = np.array([1.00, 0.97, 0.86]) + (np.array([1.00, 0.50, 0.14]) - np.array([1.00, 0.97, 0.86])) * rim ** 1.1
+  granule = Granulation(turned * 12.0, phase)
+  mottle = StarFractal(turned * 3.1 + [4.2, 1.9, 7.3])
+  weight = 0.35 + 0.65 * mu
+  brightness = (1 + ((0.86 + 0.24 * granule) - 1) * weight) * (0.94 + 0.12 * mottle)
+  facula = Smooth(0.58, 0.78, StarFractal(turned * 5.3 + [2.6, 6.1, 0.4]))
+  brightness = brightness + facula * rim[..., 0] * 0.22
+  spots = [[0.55, 0.26, 0.80], [-0.70, -0.20, 0.68], [-0.30, 0.34, -0.89], [0.80, -0.30, -0.52]]
+  sizes = [1.0, 0.7, 0.85, 0.6]
+  for index, (spot, scale) in enumerate(zip(spots, sizes)):
+    spot = np.array(spot) / np.linalg.norm(spot)
+    apart = np.arccos(np.clip(np.sum(turned * spot, axis=-1), 0, 1)) / scale
+    ragged = (Noise(turned * 40.0 + [index, index * 2.0, 5.0]) - 0.5) * 0.012
+    brightness = brightness * (1 - 0.18 * (1 - Smooth(0.045, 0.085, apart + ragged)) - 0.24 * (1 - Smooth(0.018, 0.034, apart + ragged)))
+  shaded = np.clip(hue * darkening * brightness[..., None], 0, 1)
+  base = np.array(Color(_rgba)[:3]) / 255
+  coverage = np.clip(.5 - (np.sqrt(across) - 1) * radius, 0, 1) * _rgba[3]
+  pixels = np.dstack([np.clip(shaded * base * 255, 0, 255), coverage * 255]).astype(np.uint8)
+  return Image.fromarray(pixels)
+
+
+def CoronaLight(_width, _height, _center, _disc, _reach, _strength, _seconds, _rgba):
+  # The same corona as StarPS.hlsl (D189, ADR-043), as light to add to what is under it, 0 to 1.
+  y, x = np.mgrid[:_height, :_width].astype(float)
+  offset = np.stack([(x + 0.5 - _center[0]) / _disc, (y + 0.5 - _center[1]) / _disc], axis=-1)
+  r = np.sqrt(np.sum(offset * offset, axis=-1))
+  phase = (_seconds / STAR_PERIOD_SECONDS) % 1.0
+  inward = np.exp(-np.maximum(1 - r, 0) * 30.0)
+  along = offset / np.maximum(r, 1e-3)[..., None]
+  drift = 2 * math.pi * phase * 4.0
+  height = np.log2(np.maximum(r, 1.0))
+  where = np.concatenate([along * 2.3, (height * 0.45)[..., None]], axis=-1) + np.array([math.cos(drift), math.sin(drift), 0.0]) * 0.35
+  streak = Smooth(0.30, 0.78, StarFractal(where + [3.7, 1.1, 8.4]))
+  fine = Noise(np.concatenate([along * 13.0, (height * 1.5 + 0.6 * math.sin(drift))[..., None]], axis=-1))
+  streamers = 0.45 + 1.10 * streak + 0.30 * (fine - 0.5)
+  outside = np.maximum(r - 1.0, 0)
+  steep = np.exp(-outside * 9.0)
+  soft = np.maximum(r, 1.0) ** -2.4 * streamers
+  fade = 1 - Smooth(0.45, 1.0, r / _reach)
+  intensity = np.where(r < 1, inward * 0.55, steep * 0.85 + soft * 0.50) * fade * min(max(_strength, 0), 1)
+  intensity = np.where(r >= _reach, 0, intensity)
+  hue = np.array([1.00, 0.86, 0.58]) + (np.array([1.00, 0.55, 0.20]) - np.array([1.00, 0.86, 0.58])) * np.clip(outside * 0.6, 0, 1)[..., None]
+  return hue * intensity[..., None] * np.array(_rgba[:3])
+
+
 @functools.lru_cache(maxsize=128)
 def SphereImage(_diameter, _kind, _right, _up, _rgba):
   # The same bounded material family as ShapePS.hlsl; not a GPU capture.
@@ -175,9 +277,6 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba):
   base = np.array(Color(_rgba)[:3]) / 255
   if _kind == 11:
     rgb = np.broadcast_to(base, (*across.shape, 3))
-  elif _kind == 12:
-    shade = .68 + z * .32 - Noise(np.stack([x * 31, -y * 31, np.full_like(x, 7)], axis=-1)) * .12
-    rgb = base + (np.array([1., .96, .79]) - base) * shade[..., None]
   elif _kind < 4:
     rgb = base * (0.22 + daylight[..., None] * 0.78)
   else:
@@ -242,6 +341,9 @@ def DrawShape(_draw, _item, _layer):
     _draw.line([x0, y0, x1, y1], fill=color, width=max(1, int(round(radius * 2))))
     for x, y in ((x0, y0), (x1, y1)):
       _draw.ellipse([x - radius, y - radius, x + radius, y + radius], fill=color)
+  elif kind == 15:  # a star's photosphere, drawn by the stars pipeline
+    star = PhotosphereImage(round(x1 - x0, 3), round(thickness, 4), tuple(_item['c']))
+    _layer.alpha_composite(star, (int(math.floor(x0)), int(math.floor(y0))))
   elif kind in (13, 14):  # a procedural surface, drawn by the planets pipeline
     surface = SurfaceImage(round(x1 - x0, 3), int(kind), round(thickness, 6), round(padding, 6), int(round(radius)), tuple(_item['c']))
     _layer.alpha_composite(surface, (int(math.floor(x0)), int(math.floor(y0))))
@@ -285,6 +387,14 @@ def Render(_in, _out):
       right = min(width, int(math.ceil(max(values[0], values[2]) + margin)))
       bottom = min(height, int(math.ceil(max(values[1], values[3]) + margin)))
       if right <= left or bottom <= top:
+        continue
+      if values[6] == 16:  # a corona, added to what is under it by the additive pipeline
+        x0, y0, x1, y1, disc = values[:5]
+        light = CoronaLight(right - left, bottom - top, ((x0 + x1) / 2 - left, (y0 + y1) / 2 - top), max(disc, 1.0),
+                            max((x1 - x0) / 2 / max(disc, 1.0), 1.01), values[7], values[5], item['c'])
+        region = np.asarray(image.crop((left, top, right, bottom))).astype(float)
+        region[..., :3] = np.clip(region[..., :3] + light * 255, 0, 255)
+        image.paste(Image.fromarray(region.astype(np.uint8)), (left, top))
         continue
       layer = Image.new('RGBA', (right - left, bottom - top), (0, 0, 0, 0))
       local = dict(item)

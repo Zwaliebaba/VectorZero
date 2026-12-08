@@ -116,7 +116,11 @@ template <typename T>
 }
 
 /// A lone group's least size in a save: an empty name's 32-bit length, and its orbit's three doubles.
-constexpr std::size_t LONE_GROUP_BYTES = 4 + 3 * 8;
+constexpr std::size_t LONE_GROUP_BYTES = 4 + 3 * 8; // format 12's; format 13 adds the parent's two bytes
+// A lone group's parent in format 13: a group's index, or this for the star (D193, ADR-044).
+constexpr std::uint16_t STAR_PARENT = 0xFFFF;
+// The first universe format whose lone groups name what they orbit.
+constexpr std::uint32_t MOONS_FORMAT = 13;
 
 } // namespace
 
@@ -786,7 +790,12 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
   order.ship = _request.ship;
   order.shipPlace = _request.shipPlace;
   order.errand = _request.errand;
-  order.opportunity = _request.opportunity;
+  // A research order's item and an opportunity share their place on disk (ADR-031): each kind keeps
+  // only its own, so what is saved reads back the same.
+  const bool researchOrder =
+    _request.kind == CommonLogic::OrderKind::StartResearch || _request.kind == CommonLogic::OrderKind::CancelResearch;
+  order.opportunity = researchOrder ? 0 : _request.opportunity;
+  order.research = researchOrder ? _request.research : CommonLogic::ResearchItem::SettlerShip;
   const PlaceId seatPlace = m_seats[_seat.index];
   m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));
   Send(order, PlacePositionAt(seatPlace, _now.InSeconds()), seatPlace, _request.recipient, _now, _delayScaleHundredths, _queue);
@@ -853,14 +862,15 @@ std::optional<CommonLogic::Order> World::CarryOut(PlaceId _place, std::uint64_t 
 
 void World::ReportResult(PlaceId _place, const CommonLogic::Order& _order, bool _lapsed, SimTime _now, std::int32_t _delayScaleHundredths,
                          EventQueue& _queue, std::optional<CommonLogic::BuildRefusal> _refusal,
-                         std::optional<CommonLogic::ShipRefusal> _shipRefusal, std::optional<CommonLogic::SendRefusal> _sendRefusal)
+                         std::optional<CommonLogic::ShipRefusal> _shipRefusal, std::optional<CommonLogic::SendRefusal> _sendRefusal,
+                         std::optional<CommonLogic::ResearchRefusal> _researchRefusal)
 {
   if (_order.seat.index >= m_seats.size())
   {
     return;
   }
-  Send(CommonLogic::OrderResult{_order.id, _lapsed, _refusal, _shipRefusal, _sendRefusal}, PlacePositionAt(_place, _now.InSeconds()),
-       _place, m_seats[_order.seat.index], _now, _delayScaleHundredths, _queue);
+  Send(CommonLogic::OrderResult{_order.id, _lapsed, _refusal, _shipRefusal, _sendRefusal, _researchRefusal},
+       PlacePositionAt(_place, _now.InSeconds()), _place, m_seats[_order.seat.index], _now, _delayScaleHundredths, _queue);
 }
 
 bool World::IsCarryingOut(PlaceId _place, std::uint64_t _orderId) const noexcept
@@ -1005,9 +1015,9 @@ bool World::SetAcceptedOdds(ForceId _force, CommonLogic::AcceptedOdds _odds)
   return true;
 }
 
-CommonLogic::BodyId World::AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit)
+CommonLogic::BodyId World::AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit, std::optional<CommonLogic::GroupId> _parent)
 {
-  const CommonLogic::GroupId group = m_system.AddGroup(_name, _orbit);
+  const CommonLogic::GroupId group = m_system.AddGroup(_name, _orbit, _parent);
   return m_system.AddBody(std::move(_name), group, {});
 }
 
@@ -1908,7 +1918,15 @@ CommonLogic::ResponseBudget World::ResponseBudgetOf(SettlementId _settlement, Co
   return CommonLogic::AssessResponse(m_system, inputs, _now, _delayScaleHundredths);
 }
 
-void World::Serialize(NeuronCore::SaveArchive& _archive)
+void World::SerializeResearchReadings(NeuronCore::SaveArchive& _archive)
+{
+  for (Place& place : m_places)
+  {
+    place.view.SerializeResearch(_archive);
+  }
+}
+
+void World::Serialize(NeuronCore::SaveArchive& _archive, std::uint32_t _format)
 {
   // The system the world is in, which the loader builds afresh (SA.4, ADR-033; universe format 12).
   _archive.Value(m_systemKind);
@@ -1942,13 +1960,22 @@ void World::Serialize(NeuronCore::SaveArchive& _archive)
       _archive.Value(orbit.radiusMeters);
       _archive.Value(orbit.periodSeconds);
       _archive.Value(orbit.phaseAtStartRadians);
+      // Format 12 knew no moons: its lone groups orbit the star, prograde.
+      std::uint16_t parent = STAR_PARENT;
+      if (_format >= MOONS_FORMAT)
+      {
+        _archive.Value(parent);
+      }
+      const bool moon = parent != STAR_PARENT;
       if (!_archive.IsGood() || !std::isfinite(orbit.radiusMeters) || !std::isfinite(orbit.periodSeconds) ||
-          !std::isfinite(orbit.phaseAtStartRadians) || orbit.radiusMeters <= 0.0 || orbit.periodSeconds <= 0.0)
+          !std::isfinite(orbit.phaseAtStartRadians) || orbit.radiusMeters <= 0.0 || orbit.periodSeconds == 0.0 ||
+          (_format < MOONS_FORMAT && orbit.periodSeconds < 0.0) || (moon && parent >= m_system.GroupCount()))
       {
         _archive.Fail();
         return;
       }
-      static_cast<void>(AddLoneBody(std::move(name), orbit));
+      static_cast<void>(
+        AddLoneBody(std::move(name), orbit, moon ? std::optional<CommonLogic::GroupId>{CommonLogic::GroupId{parent}} : std::nullopt));
       continue;
     }
     const CommonLogic::GroupId group{static_cast<std::uint16_t>(builtGroups + index)};
@@ -1957,6 +1984,8 @@ void World::Serialize(NeuronCore::SaveArchive& _archive)
     _archive.Value(saved.orbit.radiusMeters);
     _archive.Value(saved.orbit.periodSeconds);
     _archive.Value(saved.orbit.phaseAtStartRadians);
+    std::uint16_t parent = saved.parent.has_value() ? saved.parent->index : STAR_PARENT;
+    _archive.Value(parent);
   }
 
   if (!SerializeCount(_archive, m_forces, FORCE_BYTES))

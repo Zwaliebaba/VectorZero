@@ -107,3 +107,75 @@ The refund is SA.1's `UNDER_WAY_REFUND_PERCENT` (D126), shared with the build qu
 - **An urgent item** while the queue has two slots.
 - **Cancelling an item and the items that wait on it together.**
 - **A gate checked on load.** A save, or a scenario, can hold a gated level that was never researched.
+
+## Extended: research orders
+
+Written on 8 December 2026, with the seat's orders to start and cancel research. SA.2 built research on the server, with orders given at the outpost itself. The seat had no way to reach it, so a newcomer's first session could not be finished in one sitting (ADR-038, "Measured"). The seat now reaches the Lab the way it reaches the builds and the Shipyard (ADR-034).
+
+**The Lab's rules are CommonLogic's.**
+- `CommonLogic::ResearchState` holds two things: what an empire has researched, and the items its Lab's queue holds.
+- `ResearchRefusalFor` gives ResearchRefusal's reasons in their order, from NoLab to QueueFull. `ResearchCancelRefusalFor` gives ResearchCancelRefusal's.
+- `GameLogic::Research` asks both of its own state, and so does the client of its reports. There is one copy of the rules.
+- Whether the stores hold an item's cost (GoodsShort) is asked of the stores after the rules, as a build's is.
+- `ResearchOrderTests` asks both halves the same question for every item: before any order, with an item under way, with one waiting, and once one is researched.
+
+**The seat hears the Lab's queue in a report of its own.** `CommonLogic::ResearchReport` is message kind 14. It holds:
+- the empire, and its home outpost, whose Lab it is;
+- when it was true, and what the empire has researched;
+- the queue. Each item has when the Lab finishes it if it is under way, when it finishes if nothing more is queued, and what cancelling it now would give back (D126). The server works these out.
+
+Research is the empire's, not an outpost's, so it is not carried on the outpost report. The outpost report still carries what is researched, for the gates of the build rules, and the Lab's level.
+
+**When it is sent.** The `Universe` sends it from the home region, as the outpost report is sent, whenever the research changes:
+- an item is ordered, cancelled, finished or hastened by a survey find;
+- an item is given by a scenario.
+
+An empire with no home outpost has no Lab, and nothing is sent.
+
+**How the seat keeps it.** A seat's `PlaceView` keeps the latest report, by `asOf`. Until one arrives, the client shows an empty queue and reads what is researched from the outpost's report. A run restored from an older save has no report until its research next changes.
+
+**Starting and cancelling are orders.** `OrderKind::StartResearch` (17) and `CancelResearch` (18) carry the item, and go to the governor of the home region. They cross the light delay both ways, as every order does (ADR-009).
+- When an order lands, the governor carries it out through `Universe::OrderResearch` or `Universe::CancelResearch`.
+- A region that does not hold the home outpost has no Lab, and a StartResearch sent there is refused as NoLab.
+- `OrderResult`, and the seat's order record, carry the ResearchRefusal of a StartResearch refused when it landed. The seat judged the Lab as last reported, and a second order may have filled the queue since.
+- A cancel of an item no longer queued, or of one a queued item waits on, lapses, as a cancel of a build does.
+
+**The client works out the refusals it can know.** `BaseFeed::ResearchOffers` asks `ResearchRefusalFor` of the seat's research report and the Lab's level, then the stores, in the server's order:
+- no Lab;
+- the Lab busy (QueueFull);
+- an item locked, because the item before it is neither researched nor queued (EarlierNeeded) or the Lab is too low (LabTooLow);
+- goods short.
+
+What the client cannot know comes back as the order's ResearchRefusal, and the base view shows it as news.
+
+**The Lab's sheet orders research.** A built Lab's site sheet has two tabs, Research and Upgrade, as a built Shipyard's has Ships and Upgrade (ADR-034). The research tab stays while the Lab's next level is queued.
+- It shows the Lab's queue first. Each item has when it is done, and Cancel. An item that a queued item waits on has no Cancel until that item goes.
+- Then each of D108's four branches, Reach, Sight, Drive and Guard. Each says how many of its items are researched and shows its next item that is neither researched nor queued. That item has its cost, its time and when it would be done after what is queued, with Research; or, when it may not be researched, why, in a caution line.
+- Drive is listed with the others: SA.2 names Low-thrust drive among stage A's items (`MvpPlan.md`).
+
+**The build-queue panel shows the research** (D180, ADR-041).
+- Each item of the Lab's queue is a row after the builds, with the Lab's sign and the item's name.
+- The item under way says "Lab 1 of 2 · in progress", with its countdown and a progress bar. The one waiting says "Lab 2 of 2 · waiting" and when it is done.
+- A tap opens the Lab's sheet on its research tab, which has Cancel, as a build's row opens its site's sheet (D180).
+- The heading's slots stay the build queue's. The Lab's two slots are its own.
+- On a phone the panel's one row is whichever build or item finishes first, and a research row there says only "Lab 1 of 2", which is what the narrow strip holds.
+- An item researched is news on the rail, and lands on the Lab.
+
+**The save is extended in place, and an older save still loads** (ADR-006, "Universe format 12, extended: research orders"). Unlike the ship orders' extension, no byte of the earlier layout moves:
+- The order's item takes the place of the opportunity it answers. The research kinds answer none.
+- A refused StartResearch takes the build refusal's byte, at 128 plus the ResearchRefusal.
+- Each place's research reading is written after the empires' research, at the very end of the save. The loader reads that section only when bytes are left after the research. A save from before ends there, so it loads with no reading, and the seat shows an empty Lab queue until its research next changes.
+
+**Measured,** with probes built by the preview's build (`Tools/ScreenPreview`) under GCC 13 at -O1, from origin/main at 276eae0 and from this change:
+- A first week was played on each to 22:00 on day 1 (start, Lab, Command 2, a standing answer). Main's save is 2,465 bytes.
+- This change's save of the same play is 2,468 bytes. Its first 2,465 bytes are identical to main's, and the 3 after them are the three places' empty readings.
+- Main's save loads in this change. The restored run then orders the settler ship and hears its queue. Saved again, it is 2,805 bytes, and that save loads too.
+
+**What it forecloses:**
+- Research ordered at the Lab without the light delay.
+- A second copy of the Lab's rules in the client.
+- Carrying the Lab's queue on the outpost report.
+
+**Not done here:**
+- **The rail's "next news" and "coming up"** are built from the build queue and do not yet count the Lab's queue. D50 asks that "next news" name the earliest time anything set in motion can report, and a research item is such a thing. The rail was outside this change, because SA.7's hints were changing it alongside.
+- **Researched items** are counted on each branch's line but not listed by name on the sheet.

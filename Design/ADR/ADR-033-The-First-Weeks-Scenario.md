@@ -43,7 +43,7 @@ SA.2 (research) and SA.3 (ships and the trader's ship) are built beside this tas
 - **Chosen here,** because 3.1 does not fix them:
   - Valen's mass is one solar mass, as Arden's.
   - Hollin's radius is 8.6 AU, the figure `Tables.py` takes from the system-map mockup.
-  - Marrow shares Hollin's orbit, so the two stay exactly 0.6 AU apart.
+  - Marrow shares Hollin's orbit, so the two stay exactly 0.6 AU apart. *Amended by D185 (8 December 2026): Marrow has a circular orbit of its own, 9.2 AU, 0.6 AU outside Hollin's and in line with it at the start, as Tessaly is. Measured with `MakeValen`, Hollin–Marrow is 0.600000 AU at the start, 0.600014 AU on day 7 and 0.600125 AU on day 21, about 19,000 km more; the synodic period is 262 years. The save does not hold Valen's groups, only the kind, so a loaded run takes the new orbit with no change of format.* *Superseded by D193 (8 December 2026, ADR-044): Marrow is a retrograde moon of Hollin, 0.6 AU round its centre, straight out from Valen at the start, and Hollin is a super-Jupiter of 8 Jupiter masses.*
   - Hollin, the giant, is not a body: no settlement stands on it, just as none stands on Arden's Oro.
   - The body in Marrow is named Marrow.
 - **Values in `Tuning.h`.** The layout's distances are in `Tuning.h`'s new section, as provisional values. The constructions are in `Valen.cpp`.
@@ -61,11 +61,11 @@ SA.2 (research) and SA.3 (ships and the trader's ship) are built beside this tas
 
 The two raids are a `RaidPlan`, applied by S4.9's machinery, so the rules of detection, tracks, light delay and fights apply to them unchanged.
 
-- **The base.** `RaiderBasePlacement` puts the base 0.500 AU from Hollin's centre, at a bearing of 0°, straight out from Valen. Its guard is 2 points, the fewest section 14 allows, and it has a sensor of Pale Harbor's class.
+- **The base.** `RaiderBasePlacement` puts the base 0.500 AU from Hollin's centre, at a bearing of 0°, straight out from Valen. *Amended by D185 (8 December 2026): at 90°, ahead of Hollin along its orbit, so that it is not 0.1 AU from Marrow on Marrow's new orbit; it is 0.781 AU from Marrow at the start and 0.789 AU on day 21, and the raids land at 09:56 on days 5 and 11 (measured, see `Overhaul.md` 2.17). A save from before the change keeps the base where it was, since a lone group stores its orbit; B's lift of A's saves (SB.2) can re-place it, and the format does not change for it now.* Its guard is 2 points, the fewest section 14 allows, and it has a sensor of Pale Harbor's class. *Amended by D193: the base is a retrograde moon of Hollin, 0.5 AU from its centre, starting at 90°; a save from before D193 keeps it round Valen (ADR-044).*
 - **Two refactors make this possible,** and both leave Arden's paths as they were:
   - `BaseOrbit` gains an overload that counts the placement from any point, round any star.
   - `ApplyRaidPlan` gains an overload that takes a `Universe` and the base's orbit.
-- **The bearing is chosen,** and it matters:
+- **The bearing is chosen,** and it matters. *Amended by D193 (ADR-044): the base is now a retrograde moon of Hollin, 0.5 AU from its centre, starting at 90°.*
   - Across Hollin's motion, a 0.5 AU flight at 1 g lands at 10:31 on day 5, as 3.1 works out for a still target.
   - Along Hollin's motion, at 90°, the flight lands 35 minutes earlier, because Hollin's 10 km/s carries Cradle towards the base (measured, with the probe below).
 - **The raids.** Each burns hard at 1 g all the way, and fights by the default accepted odds of three to two (D19):

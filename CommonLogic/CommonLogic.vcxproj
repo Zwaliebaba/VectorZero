@@ -205,6 +205,7 @@
     <ClInclude Include="PlaceView.h" />
     <ClInclude Include="Pool.h" />
     <ClInclude Include="Report.h" />
+    <ClInclude Include="ResearchReport.h" />
     <ClInclude Include="ResearchTree.h" />
     <ClInclude Include="ResponseBudget.h" />
     <ClInclude Include="RunLog.h" />
@@ -245,6 +246,7 @@
     <ClCompile Include="PlaceView.cpp" />
     <ClCompile Include="Pool.cpp" />
     <ClCompile Include="Report.cpp" />
+    <ClCompile Include="ResearchReport.cpp" />
     <ClCompile Include="ResearchTree.cpp" />
     <ClCompile Include="ResponseBudget.cpp" />
     <ClCompile Include="RunLog.cpp" />

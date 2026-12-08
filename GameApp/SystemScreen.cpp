@@ -6,6 +6,7 @@
 #include "OpportunityRail.h"
 #include "RaidRail.h"
 #include "LightDelay.h"
+#include "RunLog.h"
 #include "SeatText.h"
 #include "Tuning.h"
 #include "MapMarks.h"
@@ -103,6 +104,15 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       pane = &m_panes.emplace_back(Pane{body, BaseFeed{}, BaseScreen{body}, BaseSnapshot{}, BaseOrders{}});
     }
     pane->screen.OfferSystem(true);
+    // The outpost's body is lit from the star exactly as the map lights it (D189, D193): the world's
+    // direction to the star at the middle of the system, seen through the map's tilt.
+    if (body.index < system.BodyCount())
+    {
+      const CommonLogic::Vec2 here = system.BodyPositionAt(body, _feed.now.InSeconds());
+      const double elevation = m_map.View().ElevationRadians();
+      pane->screen.FaceStar(static_cast<float>(-here.x), static_cast<float>(-here.y * std::sin(elevation)),
+                            static_cast<float>(here.y * std::cos(elevation)));
+    }
     pane->screen.OfferBriefing(m_offersBriefing);
     std::wstring place = L"Outpost";
     std::wstring placeLine = index == 0 ? L"Home base" : L"Base";
@@ -132,6 +142,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system});
     pane->feed.Read(reading.report, reading.received);
     pane->feed.ReadOrders(_feed.view->Orders());
+    pane->feed.ReadResearch(_feed.view->Research());
     pane->snapshot = pane->feed.Snapshot(_feed.now);
     pane->snapshot.home = index == 0;
     if (body.index < system.BodyCount())
@@ -339,10 +350,15 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     return result;
   }
   const CommonLogic::StarSystem& system = *_feed.system;
-  // The first week starts at FIRST_WEEK_START_HOUR on its first day, the Ruler's Desk at 07:00.
-  const SimDuration start =
-    SimDuration::Hours(_feed.brief->system == CommonLogic::SystemKind::Valen ? CommonLogic::FIRST_WEEK_START_HOUR : RUN_START_HOUR);
+  // The first week starts at FIRST_WEEK_START_HOUR on its first day, the Ruler's Desk at 07:00: the
+  // clock the logs write too.
+  const SimDuration start = CommonLogic::RunStartSinceMonday(_feed.brief->system);
   const Frame frame{_feed, system, _feed.now.InSeconds(), _wallMilliseconds};
+  // The star animates for a while after any input, and then stands still (ADR-043).
+  if (!_ui.Input().empty() || !m_starAwakeUntil.has_value())
+  {
+    m_starAwakeUntil = _wallMilliseconds + STAR_AWAKE_MILLISECONDS;
+  }
 
   ReadPanes(_feed, _orders, start);
   m_raids = RaidRailItems(_feed, start);
@@ -577,9 +593,10 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   const float titleHeight = landscape ? _ui.Body().emPixels * 6.2f : _ui.Body().emPixels * 3.6f;
   const float titleWidth = std::min(mapArea.Width() * (landscape ? 0.4f : 0.5f), _ui.Pixels(landscape ? 80.0 : 40.0));
   m_layout.title = {mapArea.left + inset, mapArea.top + inset, mapArea.left + inset + titleWidth, mapArea.top + inset + titleHeight};
-  // In portrait the framing menu takes a row of its own above the other two.
-  const float controlsWidth = std::min(mapArea.Width() * (landscape ? 0.36f : 0.52f), target * 6.6f);
-  const float controlRows = landscape ? 2.0f : 3.0f;
+  // Two rows: the framing menu, then zoom and recenter (D186). In landscape the menu is as wide as it
+  // was beside the Tilted and Flat switch; in portrait it takes the row.
+  const float controlsWidth = std::min(mapArea.Width() * (landscape ? 0.2f : 0.52f), target * (landscape ? 3.6f : 6.6f));
+  const float controlRows = 2.0f;
   m_layout.controls = {mapArea.right - inset - controlsWidth, mapArea.top + inset, mapArea.right - inset,
                        mapArea.top + inset + target * controlRows + spacing * 0.5f * (controlRows - 1.0f)};
   if (landscape && m_layout.title.right > m_layout.controls.left - spacing)
@@ -648,8 +665,15 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   {
     SeatFeed feed = _frame.feed;
     feed.startSinceMonday = _startSinceMonday;
+    const std::int64_t awakeUntil = m_starAwakeUntil.value_or(_frame.wallMilliseconds);
+    m_map.SetStarClock(static_cast<double>(std::min(_frame.wallMilliseconds, awakeUntil)) / 1000.0);
     const MapResult map = m_map.Show(_ui, mapArea, feed);
     _result.redrawAfterSimSeconds = map.redrawAfterSimSeconds;
+    if (map.starShown && _frame.wallMilliseconds < awakeUntil)
+    {
+      _result.redrawAfterWallMilliseconds =
+        std::min(_result.redrawAfterWallMilliseconds.value_or(STAR_FRAME_MILLISECONDS), STAR_FRAME_MILLISECONDS);
+    }
     // A second tap on the selected base views it, as "View base" does (D177).
     if (map.chosen.has_value() && map.chosen->kind == MapSubject::Kind::Body && before.has_value() && map.chosen->index == before->index &&
         PaneFor(*before) != nullptr)
@@ -789,33 +813,8 @@ void SystemScreen::ShowControls(NeuronClient::Ui& _ui, const Rect& _area)
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   const float half = spacing * 0.25f;
-  // The first row: Tilted and Flat, side by side, the one on underlined; then the framing menu, which
-  // has a row of its own above them in portrait.
-  const bool stacked = !m_layout.landscape;
-  const Rect menuRow = {_area.left, _area.top, _area.right, _area.top + target};
-  const Rect firstRow =
-    stacked ? Rect{_area.left, menuRow.bottom + spacing * 0.5f, _area.right, menuRow.bottom + spacing * 0.5f + target} : menuRow;
-  const float segment = stacked ? firstRow.Width() / 2.0f : (firstRow.Width() - spacing * 0.5f) * 0.46f / 2.0f;
-  const bool flat = m_map.Flat();
-  const std::array<std::pair<std::wstring_view, bool>, 2> looks = {std::pair{L"Tilted", false}, std::pair{L"Flat", true}};
-  for (std::size_t index = 0; index < looks.size(); ++index)
-  {
-    const Rect button = {firstRow.left + segment * static_cast<float>(index), firstRow.top,
-                         firstRow.left + segment * static_cast<float>(index + 1) - half, firstRow.bottom};
-    const bool on = looks[index].second == flat;
-    if (_ui.Button(NeuronClient::MakeId("system-look", index), button, looks[index].first,
-                   on ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet) &&
-        !on)
-    {
-      m_map.SetFlat(looks[index].second);
-    }
-    if (on)
-    {
-      _ui.Draw().FillRect({button.left, button.bottom - 2.0f, button.right, button.bottom}, theme.needs);
-    }
-  }
-  const Rect menu =
-    stacked ? menuRow : Rect{firstRow.left + segment * 2.0f + spacing * 0.5f, firstRow.top, firstRow.right, firstRow.bottom};
+  // The first row: the framing menu. The map is tilted only (D186).
+  const Rect menu = {_area.left, _area.top, _area.right, _area.top + target};
   const std::optional<MapScreen::HomeView> view = m_map.ShownHomeView();
   const std::wstring menuWord = !view.has_value()                           ? L"Free view ▾"
                                 : *view == MapScreen::HomeView::InnerSystem ? L"Inner system ▾"
@@ -846,7 +845,7 @@ void SystemScreen::ShowControls(NeuronClient::Ui& _ui, const Rect& _area)
 
   // The second row, at the right: zoom in, zoom out, and recenter.
   const float side = target;
-  const float rowTop = firstRow.bottom + spacing * 0.5f;
+  const float rowTop = menu.bottom + spacing * 0.5f;
   const Rect recenter = {_area.right - side, rowTop, _area.right, rowTop + side};
   const Rect zoomOut = {recenter.left - side - half, rowTop, recenter.left - half, rowTop + side};
   const Rect zoomIn = {zoomOut.left - side - half, rowTop, zoomOut.left - half, rowTop + side};

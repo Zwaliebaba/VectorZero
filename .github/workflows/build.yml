@@ -54,8 +54,8 @@ name: Build
 #   changes a header, a project, .clang-tidy or Build/, or the diff fails (Build/RunClangTidy.py).
 #   On main and on a manual run it lints the whole tree.
 #
-#   The native step runs the application smoke tests and nothing else: the real VectorZero.exe on
-#   the first week, and under --desk until SA.9 retires the Ruler's Desk.
+#   The native step runs the application smoke test and nothing else: the real VectorZero.exe on
+#   the first week, the only screens since SA.9 retired the Ruler's Desk (D117).
 #
 # ── Why the toolchain is not pinned to an image ────────────────────────────────────────────
 #
@@ -266,12 +266,11 @@ jobs:
             exit $testExitCode
           }
 
-      # The real VectorZero.exe, launched twice under ApplicationSmoke: the default launch, the first
-      # week (D138), from an empty run folder; and --desk, the Ruler's Desk, restored from a fixture
-      # the native driver saves, until SA.9 retires it (D117). The driver is needed for the fixture
-      # alone. Both tools are compiled here against the libraries the Build step made, with no second
-      # build of the solution (ADR-039, "Amended"). Tools/ScreenPreview/README.md gives the same two
-      # compiles for a developer.
+      # The real VectorZero.exe, launched under ApplicationSmoke: the default launch, the first week
+      # (D138), from an empty run folder, on the new screens alone since SA.9 retired the Ruler's Desk
+      # and its --desk run (D117). The tool is compiled here against what the Build step made, with
+      # no second build of the solution (ADR-039, "Amended"). Tools/ScreenPreview/README.md gives the
+      # same compile for a developer.
       - name: Smoke-test the application
         if: matrix.platform == 'x64'
         shell: pwsh
@@ -288,27 +287,15 @@ jobs:
           }
           $capture = Join-Path $env:RUNNER_TEMP 'application-smoke'
           New-Item -ItemType Directory -Force $capture | Out-Null
-          $flags = @('/nologo', '/std:c++latest', '/permissive-', '/W4', '/WX', '/fp:precise', '/EHsc', '/utf-8', '/arch:AVX2', '/DVECTOR_ZERO_NATIVE_PREVIEW')
+          $flags = @('/nologo', '/std:c++latest', '/permissive-', '/W4', '/WX', '/fp:precise', '/EHsc', '/utf-8', '/arch:AVX2')
           if ($env:CONFIGURATION -eq 'Debug') { $flags += @('/MDd', '/D_DEBUG', '/Od') } else { $flags += @('/MD', '/DNDEBUG', '/O2') }
-          $libraries = @('GameApp', 'GameLogic', 'CommonLogic', 'NeuronClient', 'NeuronServer', 'NeuronCore')
-          $includes = $libraries | ForEach-Object { "/I$_" }
-          $archives = $libraries | ForEach-Object { "x64\$env:CONFIGURATION\$_.lib" }
-          & cl.exe @flags @includes "/Fo$capture\" "/Fe$capture\NativeDriver.exe" `
-            Tools\ScreenPreview\Driver.cpp Tools\ScreenPreview\NativePreview.cpp @archives
-          if ($LASTEXITCODE -ne 0) { throw 'Native driver compilation failed.' }
-          & cl.exe @flags @includes "/Fo$capture\" "/Fe$capture\ApplicationSmoke.exe" Tools\ScreenPreview\ApplicationSmoke.cpp user32.lib
+          & cl.exe @flags /INeuronCore "/Fo$capture\" "/Fe$capture\ApplicationSmoke.exe" Tools\ScreenPreview\ApplicationSmoke.cpp user32.lib
           if ($LASTEXITCODE -ne 0) { throw 'Application smoke compilation failed.' }
-          $driver = Join-Path $capture 'NativeDriver.exe'
           $application = (Resolve-Path "x64/$env:CONFIGURATION/VectorZero.exe").Path
           $firstWeek = Join-Path $capture 'first-week-run'
           New-Item -ItemType Directory -Force $firstWeek | Out-Null
           & (Join-Path $capture 'ApplicationSmoke.exe') $application $firstWeek (Join-Path $capture 'application-smoke.json')
           if ($LASTEXITCODE -ne 0) { throw 'Actual x64 application smoke of the first week failed.' }
-          $fixture = Join-Path $capture 'application-run'
-          & $driver transit native "fixture:$fixture"
-          if ($LASTEXITCODE -ne 0) { throw 'Application smoke fixture failed.' }
-          & (Join-Path $capture 'ApplicationSmoke.exe') $application $fixture (Join-Path $capture 'application-smoke-desk.json') --desk
-          if ($LASTEXITCODE -ne 0) { throw 'Actual x64 application smoke of the Ruler''s Desk failed.' }
 
       - name: Upload the application smoke results
         if: matrix.platform == 'x64'

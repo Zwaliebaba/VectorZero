@@ -23,6 +23,11 @@
 namespace GameApp
 {
 
+/// While the star is on the map, its surface boils at four frames a second, for a minute after the
+/// player last did anything; then it stands still and the map idles again (D189, ADR-043).
+inline constexpr std::int64_t STAR_FRAME_MILLISECONDS = 250;
+inline constexpr std::int64_t STAR_AWAKE_MILLISECONDS = 60'000;
+
 /// What the system screen asks of the client after a frame.
 struct SystemScreenResult
 {
@@ -187,7 +192,7 @@ private:
                SystemScreenResult& _result);
   /// The large title at the map's upper left: where the map is, the system's name, and what it is.
   void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame);
-  /// Tilted or flat, the framing menu, zoom and recenter, at the map's upper right (D178).
+  /// The framing menu, zoom and recenter, at the map's upper right (D178); the map is tilted only (D186).
   void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
   /// The body card at the map's lower left (D177); a far place's has no actions in stage A (D176).
   void ShowCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, const BodyCard& _card);
@@ -221,6 +226,7 @@ private:
   std::optional<Ask> m_asked;
   bool m_offersBriefing = false;
   bool m_opened = false;
+  std::optional<std::int64_t> m_starAwakeUntil; // the wall clock until which the star animates (ADR-043)
 };
 
 } // namespace GameApp

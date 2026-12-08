@@ -91,7 +91,12 @@ public:
       2.0 * std::sqrt(separation.value_or(0.0) / CommonLogic::ACCELERATION_PER_G_METERS_PER_SECOND_SQUARED) / 60.0;
     Assert::AreEqual(3.0 * 60.0 + 33.0, flightMinutes, 1.0);
 
-    // Marrow keeps Hollin's orbit, so the two stay 0.6 AU apart all fortnight and beyond.
+    // Marrow is a distant moon of Hollin, retrograde, 0.6 AU round its centre and straight out from
+    // Valen at the start (D193), so the two are 0.6 AU apart at every moment.
+    const CommonLogic::BoundGroup& marrow = valen.GroupAt(FindGroup(valen, "Marrow"));
+    Assert::IsTrue(marrow.parent == std::optional<CommonLogic::GroupId>{FindGroup(valen, "Hollin")});
+    Assert::IsTrue(marrow.orbit.periodSeconds < 0.0, L"retrograde");
+    Assert::AreEqual(9.2 * AU, valen.GroupCenterAt(FindGroup(valen, "Marrow"), 0.0).Length(), 1.0);
     for (const double day : {0.0, 7.0, 14.0, 21.0})
     {
       Assert::AreEqual(0.6 * AU, GroupDistanceMeters(valen, "Hollin", "Marrow", day * SECONDS_PER_DAY), 1.0);

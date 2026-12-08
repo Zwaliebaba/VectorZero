@@ -27,6 +27,7 @@ struct MapResult
   double redrawAfterSimSeconds = LONGEST_REDRAW_SECONDS; // how much sim time may pass before it must be drawn again
   std::optional<MapSubject> chosen;                      // the player chose this on the map in this frame
   std::optional<CommonLogic::ForceId> openCard;          // "Open its card" was pressed for this contact
+  bool starShown = false;                                // the star was drawn: its surface animates (ADR-043)
 };
 
 /// The map of beliefs (MvpPlan 3.10, S5.1, S5.2): Arden's orbits and bodies, the seat, the seat's
@@ -113,15 +114,6 @@ public:
   {
     m_pendingRecenter = true;
   }
-  /// Tilted (D59) or flat, looking straight down.
-  void SetFlat(bool _flat) noexcept
-  {
-    m_pendingFlat = _flat;
-  }
-  [[nodiscard]] bool Flat() const noexcept
-  {
-    return m_pendingFlat.value_or(m_camera.Flat());
-  }
   /// Selects _body without moving the view, or clears the selection (D177).
   void Select(std::optional<CommonLogic::BodyId> _body) noexcept
   {
@@ -207,6 +199,13 @@ public:
     return m_selectedOrder;
   }
 
+  /// The wall clock, in seconds, the star is drawn at (D189, ADR-043): its surface boils and its corona
+  /// drifts as it rises. The map's owner holds it still when nothing has happened for a while.
+  void SetStarClock(double _seconds) noexcept
+  {
+    m_starSeconds = _seconds;
+  }
+
   /// Whether the chooser is open, and what it offers.
   [[nodiscard]] std::span<const MapMark> Choices() const noexcept
   {
@@ -229,12 +228,12 @@ private:
                    std::span<const MapTransmission> _transmissions, std::span<const MapJourney> _journeys);
 
   std::optional<CommonLogic::GroupId> m_home;
+  double m_starSeconds = 0.0;
   std::vector<CommonLogic::BodyId> m_outposts;
   std::optional<HomeView> m_pendingHomeView;
   std::optional<HomeView> m_homeView;
   int m_pendingZoom = 0;
   bool m_pendingRecenter = false;
-  std::optional<bool> m_pendingFlat;
   std::optional<std::int32_t> m_pendingSelect; // -1 clears
   NeuronClient::Rect m_legendAnchor;
   bool m_openLegend = false;

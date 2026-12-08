@@ -3,6 +3,8 @@
 #include "RunLog.h"
 #include "RunMarks.h"
 #include "SimTime.h"
+#include "StarSystem.h"
+#include "TopBar.h"
 #include "VisitTracker.h"
 #include "VisitsFile.h"
 #include "WallClock.h"
@@ -33,6 +35,9 @@ constexpr std::int32_t CET_MINUTES = 60;
 constexpr std::int64_t MILLISECONDS_PER_MINUTE = 60'000;
 constexpr std::int64_t MINUTES_PER_HOUR = 60;
 constexpr std::int64_t MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
+
+/// The first week's clock: 19:00 on its first day, a Monday (ADR-035).
+constexpr CommonLogic::SimDuration FIRST_WEEK = CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Valen);
 
 /// One scripted visit: the local day of the week it began on (1 to 7), its local start, and its length.
 struct ScriptedVisit
@@ -128,13 +133,14 @@ public:
       for (const GameApp::Visit& finished : tracker.TakeFinished())
       {
         const GameApp::VisitOffsets offsets{CET_MINUTES, CET_MINUTES};
-        Assert::IsTrue(GameApp::AppendVisit(folder, GameApp::MakeVisitRecord(finished, marks, {}, offsets)));
+        Assert::IsTrue(GameApp::AppendVisit(folder, GameApp::MakeVisitRecord(finished, marks, {}, offsets), FIRST_WEEK));
       }
     }
 
     const std::vector<std::vector<std::string>> rows = ReadRows(folder / GameApp::VISITS_FILE_NAME);
     Assert::AreEqual(script.size() + 1, rows.size());
     const std::vector<std::string>& header = rows.front();
+    constexpr std::size_t START = 1;
     constexpr std::size_t LENGTH = 3;
     constexpr std::size_t COUNTS = 11;
     constexpr std::size_t START_LOCAL = 13;
@@ -156,7 +162,20 @@ public:
       // Day 1 is 7 December, and a visit is dated by its start.
       Assert::AreEqual(std::format("{:02}", 6 + visit.day), row[START_LOCAL].substr(8, 2));
       Assert::IsTrue(row[START_LOCAL].ends_with("+01:00"));
+
+      // The clock part of `start` is the one the top bar shows at that moment (ADR-038), and, for a
+      // run counted from 19:00 local at one second a second, the player's own clock.
+      const std::wstring bar = GameApp::ClockTimeText(At(start).sim, FIRST_WEEK);
+      std::string barClock;
+      for (const wchar_t character : bar)
+      {
+        barClock += static_cast<char>(character);
+      }
+      Assert::IsTrue(row[START].ends_with(" " + barClock), std::wstring(row[START].begin(), row[START].end()).c_str());
+      Assert::AreEqual(row[START_LOCAL].substr(11, 5), barClock);
     }
+    // The first visit, five minutes in: Monday 19:05 in the log as on the bar, not 07:05.
+    Assert::IsTrue(rows[1][START].ends_with(" Mon 19:05"));
     // The sixth day's visit starts on the 12th and ends on the 13th.
     Assert::AreEqual(std::string("2026-12-12T23:50:00+01:00"), rows[7][START_LOCAL]);
     Assert::AreEqual(std::string("2026-12-13T00:20:00+01:00"), rows[7][END_LOCAL]);

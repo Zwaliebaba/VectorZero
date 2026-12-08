@@ -11,13 +11,11 @@
 #include "SeatFeed.h"
 #include "SimTime.h"
 #include "StarSystem.h"
-#include "Tuning.h"
 #include "VisitsFile.h"
 #include "WallClock.h"
 
 #include <filesystem>
 #include <format>
-#include <memory>
 #include <optional>
 #include <string>
 #include <utility>
@@ -31,20 +29,8 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   GameApp::Client client;
 
   GameApp::RunHost host;
-  host.newRun = [&run](const GameApp::NewRunRequest& _request)
-  {
-    // The first week, which a launch runs unless --desk asks for the desk (D138, ADR-035).
-    if (_request.firstWeek)
-    {
-      return run.BeginFirstWeek(_request.delayScaleHundredths);
-    }
-    // Without a seed, the run is S4.8's test scenario of one raid.
-    if (_request.raidSeed.has_value())
-    {
-      return run.Begin(_request.delayScaleHundredths, *_request.raidSeed, GameLogic::HostedRun::Raids::Fortnight);
-    }
-    return run.Begin(_request.delayScaleHundredths, GameLogic::HOSTED_RUN_SEED, GameLogic::HostedRun::Raids::OneRaid);
-  };
+  // A new run is a new first week (D138); the Ruler's Desk was retired with its screens (SA.9).
+  host.newRun = [&run](const GameApp::NewRunRequest& _request) { return run.BeginFirstWeek(_request.delayScaleHundredths); };
   host.revealTruth = [&run](const std::filesystem::path& _runFolder) { return run.RevealTruth(_runFolder); };
   host.catchUp = [&run](CommonLogic::SimTime _now) { run.CatchUp(_now); };
   host.seat = [&run]()
@@ -101,40 +87,14 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
     const bool logs = run.WriteLogs(_runFolder);
     return GameApp::RunFile{run.SaveBytes(), _anchor, _marks}.WriteTo(GameApp::RunFile::PathIn(_runFolder)) && logs;
   };
-  // The drill (Interface.md 11, ADR-023): a run of its own, the one-raid run, held in memory beside
-  // the real run and never saved, loaded, revealed or logged. The real run is not touched.
-  auto drillRun = std::make_shared<std::unique_ptr<GameLogic::HostedRun>>();
-  host.beginDrill = [drillRun](GameApp::RunHost& _drill)
-  {
-    auto fresh = std::make_unique<GameLogic::HostedRun>();
-    if (!fresh->Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, GameLogic::HostedRun::Raids::Drill))
-    {
-      return false;
-    }
-    *drillRun = std::move(fresh);
-    GameLogic::HostedRun& drill = **drillRun;
-    _drill = {};
-    _drill.catchUp = [&drill](CommonLogic::SimTime _now) { drill.CatchUp(_now); };
-    _drill.seat = [&drill]()
-    {
-      GameApp::SeatFeed feed;
-      feed.view = &drill.View();
-      feed.brief = &drill.Brief();
-      feed.location = drill.SeatNow();
-      feed.now = drill.Now();
-      feed.delayScaleHundredths = drill.DelayScaleHundredths();
-      return feed;
-    };
-    _drill.orders.draft = [&drill](const CommonLogic::OrderRequest& _request) { return drill.Draft(_request); };
-    _drill.orders.preview = [&drill](const CommonLogic::OrderRequest& _request) { return drill.Preview(_request); };
-    _drill.orders.submit = [&drill](const CommonLogic::OrderRequest& _request) { return drill.Submit(_request); };
-    return true;
-  };
   client.SetRunHost(std::move(host));
 
   // Visits.csv, in the run folder the client read from its command line (MvpPlan 3.8).
-  client.SetVisitLog([&client](const CommonLogic::VisitRecord& _record)
-                     { static_cast<void>(GameApp::AppendVisit(client.Options().runFolder, _record)); });
+  // Its clock is the run's, as the top bar reads it (ADR-038).
+  client.SetVisitLog(
+    [&client, &run](const CommonLogic::VisitRecord& _record) {
+      static_cast<void>(GameApp::AppendVisit(client.Options().runFolder, _record, CommonLogic::RunStartSinceMonday(run.Brief().system)));
+    });
 
   return client.Run(_instance, _showCommand);
 }

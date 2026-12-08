@@ -73,3 +73,7 @@ ADR-016 records how the screens and the one-process server carry these out.
 - Asking the two questions before the window loses focus, except by the desk's "End visit" button (the owner's answer above).
 - A delay scale changed during a run.
 - A reveal of the truth drawn by the client, or written by client code.
+
+## Amended by SA.9
+
+SA.9 retired the Ruler's Desk (D117), on 8 December 2026. The developer page's new run is a new first week (D138): `NewRunRequest` carries the delay scale alone, and the raid seed, its toggle and its buttons are gone with the runs they chose. The page no longer opens the base view over its fixture. The speed, the jump ahead, the delay scale and the reveal of the truth are as above.

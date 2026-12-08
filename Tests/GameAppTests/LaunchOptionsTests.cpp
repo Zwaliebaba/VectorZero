@@ -43,7 +43,6 @@ public:
     Assert::IsTrue(parse.options.has_value());
     Assert::AreEqual(std::wstring(L"C:\\Users\\Player\\AppData\\Local\\VectorZero\\FirstWeek"), Held(parse.options).runFolder.wstring());
     Assert::IsFalse(Held(parse.options).dev);
-    Assert::IsFalse(Held(parse.options).desk);
   }
 
   TEST_METHOD(RunNamesTheFolderAndDevOffersTheControls)
@@ -73,29 +72,25 @@ public:
     Assert::IsFalse(ParseLaunchOptions(refused, {}).options.has_value());
   }
 
-  TEST_METHOD(TheDeskIsRunOnlyWhenAskedFor)
+  TEST_METHOD(TheDeskIsRetired)
   {
-    // D138: --desk asks for the Ruler's Desk; --base is the default's old name and changes nothing.
-    const std::vector<std::wstring> normal = {L"--run", L"review"};
-    Assert::IsFalse(Held(ParseLaunchOptions(normal, {}).options).desk);
+    // SA.9 (D117): --desk launched the Ruler's Desk, and is refused with the reason; --base is the
+    // default's old name and changes nothing.
     const std::vector<std::wstring> base = {L"--base", L"--run", L"review"};
-    Assert::IsFalse(Held(ParseLaunchOptions(base, {}).options).desk);
+    Assert::IsTrue(ParseLaunchOptions(base, {}).options.has_value());
     const std::vector<std::wstring> desk = {L"--desk", L"--run", L"review"};
-    Assert::IsTrue(Held(ParseLaunchOptions(desk, {}).options).desk);
-    const std::vector<std::wstring> both = {L"--desk", L"--base", L"--run", L"review"};
-    Assert::IsFalse(ParseLaunchOptions(both, {}).options.has_value());
+    const LaunchParse refused = ParseLaunchOptions(desk, {});
+    Assert::IsFalse(refused.options.has_value());
+    Assert::IsTrue(refused.error.find(L"SA.9") != std::wstring::npos);
   }
 
   TEST_METHOD(TheFirstWeekKeepsAFolderOfItsOwn)
   {
-    // ADR-035, D138: the first week's run lives apart from the Ruler's Desk's unless --run names a
-    // folder, and --base still finds it.
+    // ADR-035, D138: the first week's run lives in a folder of its own unless --run names one, and
+    // --base still finds it.
     const std::filesystem::path localAppData = LOCAL_APP_DATA;
     const std::vector<std::wstring> base = {L"--base"};
     Assert::IsTrue(Held(ParseLaunchOptions(base, localAppData).options).runFolder == GameApp::DefaultFirstWeekFolder(localAppData));
-    const std::vector<std::wstring> desk = {L"--desk"};
-    Assert::IsTrue(Held(ParseLaunchOptions(desk, localAppData).options).runFolder == GameApp::DefaultRunFolder(localAppData));
-    Assert::IsFalse(GameApp::DefaultFirstWeekFolder(localAppData) == GameApp::DefaultRunFolder(localAppData));
     const std::vector<std::wstring> named = {L"--base", L"--run", L"review"};
     Assert::IsTrue(Held(ParseLaunchOptions(named, localAppData).options).runFolder == std::filesystem::path(L"review"));
   }

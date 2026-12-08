@@ -2,7 +2,7 @@
 
 Status: accepted, 4 December 2026. Written with stage 1 of the MVP plan (S1.7).
 
-**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11", "Universe format 12", "Universe format 12, extended by SA.2" and "Universe format 12, as SA.3 extends it" below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
+**Two counters, two names.** This ADR numbers two formats apart. The **universe format** is the version in the header of `GameLogic::Universe::Save`, which begins `VZSV`: the sections "Version 2" to "Version 6", "Universe format 7" to "Universe format 9", "Universe format 11", "Universe format 12", "Universe format 12, extended by SA.2", "Universe format 12, as SA.3 extends it" and the in-place extensions after it below; format 10 is ADR-025's. The **run-file frame** is the version of `Run.sav`'s frame round the universe's save, which begins `VZRF`: the section "Run-file frame 1". Each counts on by itself, and neither is ever written "version" alone in code: the constants are `UNIVERSE_FORMAT` and `RUN_FILE_FRAME` (renamed 5 December 2026, before any save existed outside the repository).
 
 ## Context
 
@@ -383,6 +383,21 @@ An opportunity's least size grows by 1, and an order's and an order record's by 
 
 `CommonLogicTests` reads a view's opportunity reports in every order of arrival, keeps the one that says the most, and saves and reads the view back. `GameLogicTests` has the seat hear of offers, answer them by order and hear the trade; the first week's tests that save and reload mid-week pass with the readings in the views.
 
+## Universe format 12, extended: research orders
+
+Written with the seat's orders to start and cancel research (ADR-031, "Extended: research orders"), on 8 December 2026. Format 13 is stage B's (D142), so this extends format 12 in place once more. **Unlike the two extensions above, it moves no byte of the layout before it, and a format-12 save written before it still loads.** Format-12 saves of the first week live on the owner's device (D138), and G0 is to be played on it. It changes four places:
+
+| Field | Encoding |
+|---|---|
+| An order, its u32 after its errand | for order kinds 17 and 18, StartResearch and CancelResearch, the research item in place of the opportunity, which those kinds do not answer; an item that is not one is refused |
+| An order's result, and a view's order record: the build refusal's two bytes (ADR-034) | the presence byte, then the BuildRefusal as before, or 128 plus the ResearchRefusal of a StartResearch refused when it landed; one past GoodsShort in either range is refused, and so is a research refusal with no presence |
+| A message of kind 14, a research report | u8 the empire, u32 its home outpost, i64 as of when, a byte for each of the thirteen items researched, then the Lab's queue: u64 count, at most `RESEARCH_QUEUE_SLOTS`, and each u8 its item, a presence byte and i64 when it is done, i64 when it finishes, i64 and i64 its refund's materials and propellant |
+| After each empire's research, at the very end of the save | for each place, in the order of the places, a presence byte, then the place's research reading: the report as above and i64 when it was received |
+
+A save from before ends after the empires' research. The loader reads the readings only when bytes are left there, so such a save loads with no reading in any view. A save cut short inside the readings is refused, as any save cut short is. A save cut exactly where the readings begin cannot be told from a save written before them, and loads as one.
+
+`GameLogicTests`' `ResearchOrderTests` saves a run with a research order in flight and the seat's reading, and reads both back; it cuts the readings off and loads the rest as a save from before. `OutpostTests`' and `ResearchTests`' format checks find the research before the readings. A save of origin/main at 276eae0 was loaded by this change, outside the suites (ADR-031, "Measured").
+
 ## Universe format 12, as a whole, in byte order
 
 The sections above change format 12 at places that interleave. Read in the order a save is written, after format 11's layout:
@@ -393,7 +408,18 @@ The sections above change format 12 at places that interleave. Read in the order
 4. after the buy-off tallies comes the opportunity stream (SA.4);
 5. then the outposts (SA.1);
 6. then the Shipyards, one for each outpost, the ships and the surveys (SA.3);
-7. then each empire's research (SA.2), which ends the save.
+7. then each empire's research (SA.2);
+8. then each place's research reading (research orders), which ends the save, and which a save from before research orders does not have. Inside the world, an order of kind 17 or 18 carries its research item in the opportunity's place, a refused StartResearch's reason shares the build refusal's byte, and a message may be a research report (kind 14).
+
+## Universe format 13: moons
+
+Written with D193 (ADR-044), on 8 December 2026. A format-12 save now lives on the owner's device, so this counts on rather than extending format 12 in place.
+
+- **One change.** Each lone group, after its name and its orbit's radius, period and phase, carries its parent as a `uint16`: a group's index, or 0xFFFF for the star. The parent must be a group already present. A period may be negative, which means a retrograde orbit.
+- **The loader reads format 13 and format 12.** In format 12 a lone group has no parent and orbits the star, and its period must be positive. It refuses every other format. A save is always written as format 13, so a format-12 run, loaded and saved, becomes format 13.
+- **D142 named format 13 for stage B.** B now takes the next number after this one, by the same rule.
+
+`GameLogicTests` holds it: the first week's base keeps Hollin as its parent across a save, and a save cut down to format 12 loads with its lone group round the star and saves again as format 13. A format-12 save with a negative period is refused, and so is a save of format 11.
 
 ## A run that cannot be read is set aside
 
@@ -412,6 +438,13 @@ It applies to whatever makes the load fail: another format, a damaged file, or a
 ## What comes next
 
 Later stages add to the end of the universe's layout, or to the frame, and bump the counter of whichever they change.
+
+**An in-place extension need not refuse older saves** (research orders, above). Three means keep every earlier byte where it was:
+- reuse a field that the new kinds leave unused, as the research item takes the opportunity's u32;
+- widen a byte's range past the values it held, as a research refusal takes 128 and up of the build refusal's byte;
+- put new state in a section at the very end of the save, read only when bytes are left there.
+
+A section detected that way cannot be told from a save cut exactly where it begins, and only one such section can trail. The next change that needs it adds to that section's end in the same way, or counts on the format.
 
 The anchor is the client's and lives in `GameApp`, so in the one-process MVP it is saved beside the universe, in the same file.
 

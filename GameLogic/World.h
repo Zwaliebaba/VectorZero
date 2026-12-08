@@ -241,9 +241,10 @@ public:
   /// raid plan (section 14). False for a force that does not exist.
   bool SetAcceptedOdds(CommonLogic::ForceId _force, CommonLogic::AcceptedOdds _odds);
 
-  /// A body that is a group of its own, on _orbit round Arden: the raiders' base (section 14). The
-  /// save does not hold the star system, so a world with one does not load yet (ADR-014).
-  CommonLogic::BodyId AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit);
+  /// A body that is a group of its own, on _orbit round the star, or round _parent as a distant
+  /// moon (D193): the raiders' base (section 14). The save holds it after the system's own groups.
+  CommonLogic::BodyId AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit,
+                                  std::optional<CommonLogic::GroupId> _parent = std::nullopt);
 
   /// What a guard that refuses battle at its own settlement does (section 13). The game is played
   /// under GUARD_RULE; S4.11 runs the same night under the other.
@@ -405,13 +406,14 @@ public:
                                              std::int32_t _delayScaleHundredths, EventQueue& _queue,
                                              std::span<const CommonLogic::PoolReport> _pools);
 
-  /// Tells the seat that sent _order whether _place carried it out or it lapsed, and for a build or
-  /// a ship refused when it landed, why (ADR-034).
+  /// Tells the seat that sent _order whether _place carried it out or it lapsed, and for a build, a
+  /// ship or a research item refused when it landed, why (ADR-034, ADR-031).
   void ReportResult(CommonLogic::PlaceId _place, const CommonLogic::Order& _order, bool _lapsed, CommonLogic::SimTime _now,
                     std::int32_t _delayScaleHundredths, EventQueue& _queue,
                     std::optional<CommonLogic::BuildRefusal> _refusal = std::nullopt,
                     std::optional<CommonLogic::ShipRefusal> _shipRefusal = std::nullopt,
-                    std::optional<CommonLogic::SendRefusal> _sendRefusal = std::nullopt);
+                    std::optional<CommonLogic::SendRefusal> _sendRefusal = std::nullopt,
+                    std::optional<CommonLogic::ResearchRefusal> _researchRefusal = std::nullopt);
 
   // ── What a region tells its seats (D51, S4.10) ─────────────────────────────────────────────────
 
@@ -571,7 +573,13 @@ public:
 
   // ── Saving (ADR-006) ────────────────────────────────────────────────────────────────────────────
 
-  void Serialize(NeuronCore::SaveArchive& _archive);
+  /// _format is the universe format being read or written: format 12 holds no parent for a lone
+  /// group, which then orbits the star (ADR-006, ADR-044).
+  void Serialize(NeuronCore::SaveArchive& _archive, std::uint32_t _format);
+
+  /// Each place's research reading, in the order of the places, apart from the rest of its view: the
+  /// universe writes it last, so a save from before research orders reads unchanged (ADR-006).
+  void SerializeResearchReadings(NeuronCore::SaveArchive& _archive);
 
   /// What a loaded world must satisfy beyond its bytes reading cleanly: every name it holds names
   /// something that exists, and nothing has been sent from the future.

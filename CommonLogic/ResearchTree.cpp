@@ -5,6 +5,7 @@
 #include "Pool.h"
 #include "Tuning.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 
@@ -160,6 +161,69 @@ std::optional<ResearchItem> ResearchNeededFor(ModuleKind _kind, std::int32_t _le
   case ModuleKind::Lab:
   case ModuleKind::Dock:
     break;
+  }
+  return std::nullopt;
+}
+
+bool ResearchState::IsResearched(ResearchItem _item) const noexcept
+{
+  const auto index = static_cast<std::size_t>(_item);
+  return index < RESEARCH_ITEM_COUNT && researched[index];
+}
+
+bool ResearchState::IsQueued(ResearchItem _item) const noexcept
+{
+  return std::ranges::find(queued, _item) != queued.end();
+}
+
+bool ResearchState::IsTreeDone() const noexcept
+{
+  return std::ranges::count(researched, true) == RESEARCH_ITEM_COUNT;
+}
+
+std::optional<ResearchRefusal> ResearchRefusalFor(const ResearchState& _state, ResearchItem _item, std::int32_t _labLevel) noexcept
+{
+  if (_labLevel < 1)
+  {
+    return ResearchRefusal::NoLab;
+  }
+  if (_state.IsTreeDone())
+  {
+    return ResearchRefusal::TreeDone;
+  }
+  if (static_cast<std::size_t>(_item) >= RESEARCH_ITEM_COUNT || _state.IsResearched(_item))
+  {
+    return ResearchRefusal::Researched;
+  }
+  if (_state.IsQueued(_item))
+  {
+    return ResearchRefusal::AlreadyQueued;
+  }
+  if (const std::optional<ResearchItem> earlier = EarlierItem(_item);
+      earlier.has_value() && !_state.IsResearched(*earlier) && !_state.IsQueued(*earlier))
+  {
+    return ResearchRefusal::EarlierNeeded;
+  }
+  if (_labLevel < LabLevelFor(_item))
+  {
+    return ResearchRefusal::LabTooLow;
+  }
+  if (static_cast<std::int32_t>(_state.queued.size()) >= RESEARCH_QUEUE_SLOTS)
+  {
+    return ResearchRefusal::QueueFull;
+  }
+  return std::nullopt;
+}
+
+std::optional<ResearchCancelRefusal> ResearchCancelRefusalFor(const ResearchState& _state, ResearchItem _item) noexcept
+{
+  if (!_state.IsQueued(_item))
+  {
+    return ResearchCancelRefusal::NotQueued;
+  }
+  if (std::ranges::any_of(_state.queued, [&](ResearchItem _queued) { return EarlierItem(_queued) == _item; }))
+  {
+    return ResearchCancelRefusal::NeededByQueued;
   }
   return std::nullopt;
 }

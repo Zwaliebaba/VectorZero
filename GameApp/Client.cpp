@@ -3,7 +3,6 @@
 #include "Client.h"
 
 #include "Arden.h"
-#include "Hints.h"
 #include "Monitor.h"
 #include "RunFile.h"
 #include "SeatReading.h"
@@ -43,7 +42,7 @@ constexpr int EXIT_DEVICE_LOST = 2;
 /// The key that opens the developer controls, behind --dev.
 constexpr std::uint8_t DEVELOPER_KEY_DIGIT = 9;
 
-/// However fast sim time runs, the seat screens are drawn no more often than this.
+/// However fast sim time runs, the system screen is drawn no more often than this.
 constexpr double SEAT_FRAME_FLOOR_SECONDS = 0.1;
 
 /// The command line and %LOCALAPPDATA%, read through Windows and handed to ParseLaunchOptions.
@@ -81,7 +80,6 @@ constexpr double SEAT_FRAME_FLOOR_SECONDS = 0.1;
 Client::Client()
   : m_ui([this](std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidthPixels)
          { return m_text.Measure(_text, _style, _maxWidthPixels); }),
-    m_arden(CommonLogic::MakeArden()),
     m_system(CommonLogic::MakeArden())
 {
 }
@@ -105,13 +103,10 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
     return EXIT_STARTUP_FAILED;
   }
 
-  // The launch runs the first week, not the Ruler's Desk the server began with, unless --desk asks
-  // for the desk (D138, ADR-035).
-  if (!m_options.desk && m_runHost.newRun)
+  // The launch runs the first week, not the Ruler's Desk the server began with (D138, ADR-035).
+  if (m_runHost.newRun)
   {
-    NewRunRequest firstWeek;
-    firstWeek.firstWeek = true;
-    if (!m_runHost.newRun(firstWeek))
+    if (!m_runHost.newRun(NewRunRequest{}))
     {
       MessageBoxW(nullptr, L"The first week could not be built.", WINDOW_TITLE, MB_OK | MB_ICONERROR);
       return EXIT_STARTUP_FAILED;
@@ -122,14 +117,12 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   // goes on, from the clock this client started. A run of the other scenario is kept as it is: this
   // run is neither saved over it nor logged beside it, and the player is told so (ADR-035).
   const std::wstring kept = m_runHost.keptRun ? m_runHost.keptRun(m_options.runFolder) : std::wstring();
-  bool resumedRun = false;
   if (kept.empty() && m_runHost.load)
   {
     if (const std::optional<RunResume> resumed = m_runHost.load(m_options.runFolder); resumed.has_value())
     {
       m_clock.Anchor() = resumed->anchor;
       m_marks = resumed->marks;
-      resumedRun = true;
     }
     else
     {
@@ -145,14 +138,6 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   else
   {
     MessageBoxW(nullptr, kept.c_str(), WINDOW_TITLE, MB_OK | MB_ICONINFORMATION);
-  }
-  // The drill is offered at a launch with no saved run, until it is skipped or played (ADR-023). It
-  // is the Ruler's Desk's, and only --desk offers it.
-  m_drill.Start(!resumedRun && m_options.desk, m_options.runFolder);
-  m_seat.SetHints(ReadSeenHints(m_options.runFolder));
-  if (!m_options.desk)
-  {
-    OpenBase();
   }
 
   // The game opens borderless full screen (ADR-002); F11, Alt+Enter and the workbench's button
@@ -181,8 +166,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   // Draw only when something changed. A window that is left alone costs the GPU nothing.
   while (m_window.WaitAndDispatch())
   {
-    // While a drill runs, the real run is paused: neither caught up, saved nor visited (ADR-023).
-    if (m_runHost.catchUp && !m_drill.RealRunPaused())
+    if (m_runHost.catchUp)
     {
       m_runHost.catchUp(m_clock.Now());
     }
@@ -227,7 +211,7 @@ bool Client::Redraw()
   const std::vector<NeuronClient::InputEvent> input = m_window.TakeInput();
   m_frameDueWallMilliseconds.reset();
   // A tap that answers the questions of a visit that has ended begins no new visit.
-  if (!input.empty() && !m_visits.Asking().has_value() && !m_drill.RealRunPaused())
+  if (!input.empty() && !m_visits.Asking().has_value())
   {
     m_visits.Activity(MomentNow());
   }
@@ -244,16 +228,10 @@ bool Client::Redraw()
   m_draw.Clear();
   m_ui.Begin({viewport, m_metrics, input}, m_draw);
   WorkbenchResult result;
-  if (m_runHost.seat && m_drill.RealRunPaused())
-  {
-    // A drill under way comes first: the questions of the real visit it interrupted wait for it.
-    ShowDrill(input);
-    result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
-  }
-  else if (m_visits.Asking().has_value())
+  if (m_visits.Asking().has_value())
   {
     // The end of a visit asks its two questions before anything else is shown (MvpPlan 3.8).
-    m_questions.Show(m_ui, m_ui.Bounds(), m_visits, m_doneSheet);
+    m_questions.Show(m_ui, m_ui.Bounds(), m_visits);
     PassOnVisits();
   }
   else if (m_dev.Enabled() && m_devOpen)
@@ -267,7 +245,7 @@ bool Client::Redraw()
       m_devOpen = true;
       m_window.RequestRedraw();
     }
-    if (m_baseOpen)
+    if (m_runHost.seat)
     {
       const double simSeconds = ShowBase();
       result.redrawAfterSeconds = std::max(SEAT_FRAME_FLOOR_SECONDS, simSeconds / static_cast<double>(m_clock.Anchor().SpeedFactor()));
@@ -277,27 +255,9 @@ bool Client::Redraw()
         result.redrawAfterSeconds = static_cast<double>(*glide) / 1000.0;
       }
     }
-    else if (m_runHost.seat && m_drill.Shown() != DrillShown::None)
-    {
-      ShowDrill(input);
-      result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
-    }
-    else if (m_runHost.seat)
-    {
-      const std::optional<double> mapSimSeconds = ShowSeat();
-      result.toggleFullScreen = std::exchange(m_toggleFullScreen, false);
-      // The seat's clock reads to the minute: the next frame is due when it turns over, or sooner
-      // when something on the map moves half a pixel first.
-      const std::int64_t simMilliseconds = m_clock.Now().InMilliseconds();
-      const std::int64_t toNextMinute = CommonLogic::MILLISECONDS_PER_MINUTE -
-                                        ((simMilliseconds % CommonLogic::MILLISECONDS_PER_MINUTE) + CommonLogic::MILLISECONDS_PER_MINUTE) %
-                                          CommonLogic::MILLISECONDS_PER_MINUTE;
-      const double simSeconds =
-        std::min(static_cast<double>(toNextMinute) / 1000.0, mapSimSeconds.value_or(std::numeric_limits<double>::max()));
-      result.redrawAfterSeconds = std::max(SEAT_FRAME_FLOOR_SECONDS, simSeconds / static_cast<double>(m_clock.Anchor().SpeedFactor()));
-    }
     else
     {
+      // A build with no server has no run to show: the workbench of stage 2 (ADR-002).
       result = m_workbench.Show(m_ui, m_stats, m_clock.Now(), m_window.IsFullScreen());
     }
   }
@@ -356,11 +316,6 @@ void Client::ObserveAttention()
     return;
   }
   m_attending = attending;
-  if (m_drill.RealRunPaused())
-  {
-    // A drill's attention is not a visit of the real run; LeaveDrill takes it up again.
-    return;
-  }
   if (attending)
   {
     m_visits.Attend(MomentNow());
@@ -386,9 +341,8 @@ void Client::ShowDeveloperControls()
   }
   if (action.newRun.has_value())
   {
-    // A new run is a new first week, unless the launch is --desk's (D138, ADR-035).
-    NewRunRequest request = *action.newRun;
-    request.firstWeek = !m_options.desk;
+    // A new run is a new first week (D138); the Ruler's Desk was retired (SA.9).
+    const NewRunRequest request = *action.newRun;
     if (!m_runHost.newRun)
     {
       m_devStatus = L"This build has no server to start a run in.";
@@ -420,17 +374,11 @@ void Client::ShowDeveloperControls()
       m_devStatus = L"The truth could not be written to the run folder.";
     }
   }
-  if (action.openBase)
-  {
-    OpenBase();
-    m_devOpen = false;
-  }
   if (action.close)
   {
     m_devOpen = false;
   }
-  if (action.speedFactor.has_value() || action.jump.has_value() || action.newRun.has_value() || action.revealTruth || action.close ||
-      action.openBase)
+  if (action.speedFactor.has_value() || action.jump.has_value() || action.newRun.has_value() || action.revealTruth || action.close)
   {
     m_window.RequestRedraw();
   }
@@ -448,220 +396,20 @@ const CommonLogic::StarSystem& Client::SystemOf(const SeatFeed& _feed)
   return m_system;
 }
 
-void Client::OpenBase()
-{
-  // The fixture stands in only for the dev page's base view over the Ruler's Desk, which has no
-  // outpost; the first week's launch reads its own (ADR-035).
-  m_baseFixture.reset();
-  if (m_options.desk)
-  {
-    m_baseFixture.emplace(BaseFixture::Moment::Start);
-    m_baseOffset = m_baseFixture->Now() - m_clock.Now();
-  }
-  m_base = BaseScreen{};
-  // In the first week the base view is the only screen: the seat screens are the developer's (D138,
-  // ADR-035).
-  m_base.OfferBriefing(m_options.desk || m_dev.Enabled());
-  // The first week's base is one planet screen of the system screen, which opens on it (SA.8, D91).
-  m_systemScreen = SystemScreen{};
-  m_systemScreen.OfferBriefing(m_dev.Enabled());
-  m_baseOpen = true;
-}
-
 double Client::ShowBase()
 {
   // The first week: the system screen, over what the seat was told (SA.8, ADR-037). It opens on the
   // seat's own outpost (ADR-034), and shows the home group's map until the view has heard of one.
-  if (!m_options.desk && m_runHost.seat)
-  {
-    SeatFeed seat = m_runHost.seat();
-    seat.system = &SystemOf(seat);
-    seat.now = m_clock.Now();
-    const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, WallClock::WallNow());
-    if (result.briefing)
-    {
-      m_baseOpen = false;
-    }
-    if (result.briefing || result.queued)
-    {
-      m_window.RequestRedraw();
-    }
-    m_glideDueMilliseconds = result.redrawAfterWallMilliseconds;
-    return result.redrawAfterSimSeconds;
-  }
-
-  // The dev page's base view over the Ruler's Desk, which has no outpost: the fixture (ADR-030).
-  if (!m_baseFixture.has_value())
-  {
-    m_baseOpen = false;
-    return 0.0;
-  }
-  BaseFixture& fixture = *m_baseFixture;
-  fixture.AdvanceTo(m_clock.Now() + m_baseOffset);
-  const BaseSnapshot snapshot = fixture.Snapshot();
-  const BaseScreenResult result = m_base.Show(m_ui, m_ui.Bounds(), snapshot, fixture.Orders());
-  if (result.close)
-  {
-    m_baseOpen = false;
-  }
-  if (result.close || result.queued)
+  SeatFeed seat = m_runHost.seat();
+  seat.system = &SystemOf(seat);
+  seat.now = m_clock.Now();
+  const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, WallClock::WallNow());
+  if (result.queued)
   {
     m_window.RequestRedraw();
   }
-  // The clock reads to the minute, and a build's arc moves with it: the next frame is due when the
-  // fixture's minute turns over.
-  const std::int64_t milliseconds = snapshot.now.InMilliseconds();
-  const std::int64_t toNextMinute =
-    CommonLogic::MILLISECONDS_PER_MINUTE -
-    ((milliseconds % CommonLogic::MILLISECONDS_PER_MINUTE) + CommonLogic::MILLISECONDS_PER_MINUTE) % CommonLogic::MILLISECONDS_PER_MINUTE;
-  return static_cast<double>(toNextMinute) / 1000.0;
-}
-
-std::optional<double> Client::ShowSeat()
-{
-  SeatFeed feed = m_runHost.seat();
-  feed.system = &SystemOf(feed);
-  feed.now = m_clock.Now();
-  if (const std::optional<Moment>& last = m_visits.LastStart(); last.has_value() && last->sim <= feed.now)
-  {
-    feed.lastVisit = last->sim;
-  }
-  const SeatScreensResult result = m_seat.Show(m_ui, feed, m_runHost.orders, m_dev.Enabled(), m_window.IsFullScreen());
-  m_counts.entriesShown += result.entriesShown;
-  m_counts.actionsTaken += result.actionsTaken;
-  m_counts.expectedOpenedWithNothingToDecide = m_counts.expectedOpenedWithNothingToDecide || result.expectedOpenedWithNothingToDecide;
-  if (result.endVisit)
-  {
-    m_visits.EndNow(MomentNow());
-    m_doneSheet = result.doneSheet;
-  }
-  if (result.hintsChanged)
-  {
-    // Remembered per player in the run folder, not in Run.sav (Interface.md 10.2, ADR-024).
-    static_cast<void>(WriteSeenHints(m_options.runFolder, m_seat.Hints()));
-  }
-  if (result.openDeveloper && m_dev.Enabled())
-  {
-    m_devOpen = true;
-  }
-  m_toggleFullScreen = result.toggleFullScreen;
-  if (result.endVisit || result.openDeveloper)
-  {
-    m_window.RequestRedraw();
-  }
-  if (result.runDrill)
-  {
-    BeginDrill();
-  }
+  m_glideDueMilliseconds = result.redrawAfterWallMilliseconds;
   return result.redrawAfterSimSeconds;
-}
-
-void Client::ShowDrill(const std::vector<NeuronClient::InputEvent>& _input)
-{
-  const NeuronClient::Rect bounds = m_ui.Bounds();
-  switch (m_drill.Shown())
-  {
-  case DrillShown::None:
-    return;
-  case DrillShown::Offer:
-    if (const DrillChoice choice = ShowDrillOffer(m_ui, bounds); choice == DrillChoice::Primary)
-    {
-      BeginDrill();
-    }
-    else if (choice == DrillChoice::Secondary)
-    {
-      m_drill.Skip();
-    }
-    return;
-  case DrillShown::Finished:
-    if (const DrillChoice choice = ShowDrillEnd(m_ui, bounds); choice == DrillChoice::Primary)
-    {
-      LeaveDrill();
-    }
-    else if (choice == DrillChoice::Secondary)
-    {
-      BeginDrill();
-    }
-    return;
-  case DrillShown::Running:
-    break;
-  }
-
-  SeatScreens& drillSeat = m_drillSeat.has_value() ? *m_drillSeat : m_drillSeat.emplace();
-  for (const NeuronClient::InputEvent& event : _input)
-  {
-    if (event.kind == NeuronClient::InputKind::Press || event.kind == NeuronClient::InputKind::Tap)
-    {
-      m_drill.Touched(event.position);
-    }
-  }
-  const NeuronClient::Rect band = {bounds.left, bounds.top, bounds.right, bounds.top + DrillBandHeight(m_ui)};
-  drillSeat.ReserveTop(band.Height());
-  // The drill's run on the real screens, through the drill's own host: nothing of it reaches the
-  // real run, its visit counts, its hints or its developer page.
-  const SeatScreensResult seen =
-    drillSeat.Show(m_ui, m_drill.Session().Feed(m_arden), m_drill.Session().Host().orders, false, m_window.IsFullScreen());
-  m_toggleFullScreen = seen.toggleFullScreen;
-  // The coach mark points at what the screens drew for its step in this frame, or at the band.
-  std::optional<NeuronClient::Rect> target;
-  if (const std::optional<CommonLogic::DrillStep> step = m_drill.Step(); step.has_value())
-  {
-    target = seen.drillTargets[static_cast<std::size_t>(*step)];
-  }
-  m_drill.Aim(target);
-  CommonLogic::DrillEvents events = ShowDrillCoach(m_ui, m_drill, m_arden, target, band);
-  events.raidCardOpened = seen.raidCardOpened;
-  events.siegeReportOpened = seen.siegeReportOpened;
-  events.visitEnded = seen.endVisit;
-  const bool leave = ShowDrillBandWithLeave(m_ui, band);
-  if (leave)
-  {
-    LeaveDrill();
-  }
-  else if (seen.runDrill)
-  {
-    BeginDrill();
-  }
-  else if (m_drill.Update(events))
-  {
-    m_window.RequestRedraw();
-  }
-}
-
-void Client::BeginDrill()
-{
-  const bool wasPaused = m_drill.RealRunPaused();
-  if (!wasPaused)
-  {
-    // The real visit stops here; what the player does in the drill is not part of it.
-    m_visits.Leave(MomentNow());
-  }
-  if (m_drill.Begin(m_runHost, m_clock.Anchor(), WallClock::WallNow()))
-  {
-    // The drill's hints are its coach marks: the first-encounter hints stay the real run's.
-    SeenHints allSeen;
-    for (std::size_t index = 0; index < HINT_COUNT; ++index)
-    {
-      allSeen.MarkSeen(static_cast<Hint>(index));
-    }
-    m_drillSeat.emplace().SetHints(allSeen);
-  }
-  else if (!wasPaused && m_attending)
-  {
-    m_visits.Attend(MomentNow());
-  }
-  m_window.RequestRedraw();
-}
-
-void Client::LeaveDrill()
-{
-  m_drill.Leave(m_clock.Anchor(), WallClock::WallNow());
-  m_drillSeat.reset();
-  if (m_attending)
-  {
-    m_visits.Attend(MomentNow());
-  }
-  m_window.RequestRedraw();
 }
 
 void Client::PassOnVisits()
@@ -696,7 +444,7 @@ void Client::ScheduleWake()
   {
     due = due.has_value() ? std::min(*due, *check) : *check;
   }
-  if (m_savePolicy.has_value() && m_runHost.save && !m_drill.RealRunPaused())
+  if (m_savePolicy.has_value() && m_runHost.save)
   {
     const std::int64_t save = m_savePolicy->NextIntervalWallMilliseconds();
     due = due.has_value() ? std::min(*due, save) : save;
@@ -712,11 +460,6 @@ void Client::ScheduleWake()
 
 int Client::Finish(int _exitCode)
 {
-  // A drill left open is ended, so the real run is saved at the time it was paused at.
-  if (m_drill.RealRunPaused())
-  {
-    m_drill.Leave(m_clock.Anchor(), WallClock::WallNow());
-  }
   m_visits.Close(MomentNow());
   PassOnVisits();
   if (m_savePolicy.has_value())
@@ -729,7 +472,7 @@ int Client::Finish(int _exitCode)
 
 void Client::SaveIfDue()
 {
-  if (!m_savePolicy.has_value() || !m_runHost.save || m_drill.RealRunPaused())
+  if (!m_savePolicy.has_value() || !m_runHost.save)
   {
     return;
   }

@@ -129,6 +129,9 @@
     <ClInclude Include="Report.h">
       <Filter>Knowledge</Filter>
     </ClInclude>
+    <ClInclude Include="ResearchReport.h">
+      <Filter>Research</Filter>
+    </ClInclude>
     <ClInclude Include="ResearchTree.h">
       <Filter>Research</Filter>
     </ClInclude>
@@ -247,6 +250,9 @@
     </ClCompile>
     <ClCompile Include="Report.cpp">
       <Filter>Knowledge</Filter>
+    </ClCompile>
+    <ClCompile Include="ResearchReport.cpp">
+      <Filter>Research</Filter>
     </ClCompile>
     <ClCompile Include="ResearchTree.cpp">
       <Filter>Research</Filter>

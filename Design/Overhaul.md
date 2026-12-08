@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star from the owner's playtest (D189, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -219,6 +219,10 @@ The guard ship is the second item because a newcomer at Lab 1 can afford any tie
 
 **Amended (D144).** B founds its governed colony at Marrow, not at Tessaly Reach as D107 and the mockups name it; Tessaly stays the further group for later. D107's text and the mockups are not rewritten.
 
+**Amended (D185).** Marrow has a circular orbit of its own, 0.6 AU outside Hollin's and in line with it at the start of the run, where it shared Hollin's orbit, 0.6 AU behind it (2.17).
+
+**Amended (D193).** Hollin is a super-Jupiter of 8 Jupiter masses, and Marrow is its distant moon, 0.6 AU from it on a retrograde orbit (2.17).
+
 ### 2.7 Today's build, and the work in flight
 
 **Decided (D86). Arden in month 3 stays, as a test scenario.** The new game starts at an outpost. The Arden month-3 scenario remains, for testing the rules (G1's sweeps) and as a reference for what an empire grows into. It changes where a new run begins, which D31 set at month 3 for the MVP.
@@ -362,6 +366,8 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 **Why.** Stage A tests whether the player digs in. How hard a raid hurts belongs to B's retune of scale (D123).
 
 **Decided (D138). The first week is the default launch now.** A plain launch of VectorZero.exe starts, or restores, the first week in `%LOCALAPPDATA%\VectorZero\FirstWeek`, on the base view and its rail, as `--base` did. The Ruler's Desk moves behind `--desk`, with its own folder, its screens and the drill. `--base` is still accepted, and changes nothing. `--dev` still reaches the Briefing and the old screens. This brings D117's switch of the default forward; SA.9 still retires the old screens and the drill.
+
+**Amended by SA.9 (D117), 8 December 2026.** The old screens and the drill are retired, and with them `--desk` and the Ruler's Desk's launch. `--dev` no longer reaches the Briefing or the old screens, and a launch runs the first week only. `--base` is still accepted and changes nothing.
 
 **Why.** The owner wants to play the new game by default now, even though the rail's raid cards and the ship orders are still to come.
 
@@ -733,6 +739,8 @@ On a phone or a portrait tablet:
 
 **Why.** Most of it was already in the map; it is restyled and placed as the mockup does.
 
+**Amended (D186).** The Tilted and Flat switch is removed: the map is tilted only (2.17).
+
 **Set aside:** changing only the map and the top bar.
 
 **The outpost's look.** The owner added a second mockup on the same day, of the Outpost tab, `Design/Mockups/Overhaul/outpost-desktop.png`. D179 to D182 decide it, under the same rule: it is the direction, its figures are placeholders, and each **Why** is the conductor's draft as the owner adopted it. ADR-041 holds the engineering.
@@ -804,7 +812,133 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 - thrust variety: no single thrust in more than four moves of five;
 - after five days away, what was lost feels earned, and the catch-up is read in under ten minutes.
 
-G2's debrief (`MvpPlan.md` section 15) was written for G2 and the Ruler's Desk at Arden, and is kept as it was. G0's debrief questions are open (section 4).
+G2's debrief (`MvpPlan.md` section 15) was written for G2 and the Ruler's Desk at Arden, and is kept as it was. G0's debrief is D188's, in the same section.
+
+### 2.17 The owner's playtest, 8 December
+
+The owner decided these while playtesting the first week on 8 December 2026.
+
+**Decided (D189). The star looks natural and powerful, and the planets are lit from it.** In the owner's words: the planets look really nice, but the sun still looks like a kind of flat disk; make it look really natural and powerful.
+
+The star on the system map is drawn by a pixel shader of its own, from noise, with no image:
+- **Its surface** darkens toward the limb, as a real star's does, and reddens from white-yellow at the centre to deep orange at the edge.
+- **Fine cells of granulation** boil slowly over it. Faint spots turn with it, and bright faculae show near the limb.
+- **A corona** is added round it: a steep glow from the limb, and softer streamers that drift.
+- **The star and its corona are the same size at every framing,** so the star still reads as the system's light zoomed out past Tessaly.
+- **Labels near it sit on all but opaque plates,** so the corona never washes out their text.
+
+**The planets are lit from it.**
+- **On the map,** each planet's terminator faces the star where the star is drawn.
+- **The outpost's planet** is lit from the star exactly as the map lights it, with no key light of its own: everything shown follows the right physics (D193). With Cradle in line with Valen it is half lit, its terminator across the middle of the disc. The star is never on the outpost's screen.
+
+**The surface boils four times a second while the star is on the map, for a minute after the last touch, and then stands still,** so that the map can idle on a tablet's battery.
+
+Like D181's planets, it is a placeholder until D173's art pass after G0. ADR-043 holds the engineering.
+
+**Why.** The planets had a look the owner liked, and the star beside them did not. A lit sphere with fixed noise reads as a flat disc. A star reads as one by what a real one shows: its limb, its granulation, its corona.
+
+**Set aside:**
+
+- An image of the Sun, which R14's licensing would gate, and which D173 leaves to the art pass.
+- A star that boils for as long as it is shown, which would keep the map from ever idling.
+
+### 2.17 The owner's playtest, 8 December
+
+The owner decided these while playtesting the first week on 8 December 2026.
+
+**Decided (D185). Two planets never share an orbit, and Marrow gets its own.** *Superseded by D193, below, for Marrow and the raiders' base.* In the owner's words: "The two planets can never be in the same orbit. Planets have different orbits around a sun." Marrow moves to a circular orbit of its own, 0.6 AU outside Hollin's: 9.2 AU from Valen, in line with Hollin at the start of the run, as Tessaly already is. Until now it shared Hollin's orbit at 8.6 AU, 0.6 AU behind it, and the map drew the two on one orbit line. This amends D107's layout, as 3.1 and ADR-033 laid it out.
+
+**B's figures stand.** Measured with the game's `MakeValen`:
+
+| | Start | Day 7 | Day 21 |
+|---|---|---|---|
+| Hollin–Marrow | 0.600000 AU | 0.600014 AU | 0.600125 AU |
+| Change | — | +2,100 km, +0.002% | +18,700 km, +0.021% |
+| Light time | 4.990 min | 4.990 min | 4.991 min |
+
+Hollin's period is 25.2 years and Marrow's 27.9, so their synodic period is 262 years.
+
+**What moved:**
+
+- **Flights to Marrow in the game,** measured with `PlanFlight` from Cradle on day 0, 7 and 14. They now match 3.1's still-target figures:
+
+  | Thrust | Before | Now | 3.1 |
+  |---|---|---|---|
+  | 1 g | 2 d 4 h 34 | 2 d 5 h 08 | 2 d 5 h |
+  | 0.3 g | 3 d 23 h 07 | 4 d 1 h 02 to 4 d 1 h 03 | 4 d 1 h |
+  | 0.1 g | 6 d 18 h 23 | 7 d 0 h 09 to 7 d 0 h 13 | 7 d 0 h |
+
+  Before, Marrow trailed Hollin and so came towards a ship sent from home. Now it moves across the line between them.
+- **The way back from Marrow** at 1 g is 2 d 5 h 08, where it was 2 d 5 h 43.
+- **The map.** Marrow has its own orbit line. The inner system is now framed out to the farthest orbit of a group that can be on the map, Marrow's 9.2 AU, with the same quarter to spare (ADR-040). A group whose orbit lies beyond the widest view round Hollin's orbit can only be pointed to at the edge, as Tessaly is. The Tessaly pointer's leader line is an obstacle that no body's label may cross. On a desktop Marrow is labelled. On a tablet its label had no room beside Hollin's; D191, below, decides it.
+
+**Decided with D185: the raiders' base moves along Hollin's orbit.** Straight out from Valen, at 0.5 AU from Hollin, the base would sit 0.1 AU, or 50 light-seconds, from Marrow, where B's colony is founded. 3.1 fixes the base's distance and not its bearing, so it moves to 90°, ahead of Hollin along its orbit. That side is off the lines from Cradle to Marrow and to Veil, and of the two sides its raid flight is the closer to 3.1's 2 days. Measured with `BaseOrbit` and `PlanFlight`:
+
+| | Start | Day 21 |
+|---|---|---|
+| Base–Hollin | 0.500000 AU | 0.499689 AU |
+| Base–Cradle | 0.500002 AU | 0.499671 AU |
+| Base–Marrow | 0.781025 AU | 0.788979 AU |
+
+- A raid's flight to Cradle at 1 g is 1 d 23 h 56. The scout lands at 09:56 on day 5 and the raid of week 2 at 09:56 on day 11, 35 minutes earlier than at 0°. Both are seen at launch, two days ahead, by Command's 1 AU hard-burn reach, as before.
+- Behind Hollin, at −90°, the flight would be 2 d 1 h 05.
+- The base's own orbit is 8.6145 AU, 0.0145 AU outside Hollin's. The base is not a planet, and its orbit is not drawn.
+- A save from before the change keeps the base where it was, because a lone group stores its orbit. That matters only once B begins, and B's lift of A's saves (SB.2) can re-place it. The format does not change for it now.
+
+**What did not move:**
+
+- 3.1's tables and `Tools/OverhaulTuning`: `Model.py` and `Model.py --tables` print the same output as before, because they use the straight-line 0.6 AU.
+- D144's figures, which are 3.1's.
+- The trader's dock times (D139), because the trader leaves from Veil.
+- The scripted raids' strengths, launch times and warning (D122).
+
+**Saves.** The save holds the system's kind, not its groups, and the loader rebuilds Valen with `MakeValen`. A first week already under way therefore takes Marrow's new orbit when it is loaded, and the format does not change.
+
+**Decided (D186). The system map is tilted only.** The Tilted and Flat switch is removed from the system map's controls, which keep the framing menu, zoom and recenter. This amends D178. The owner gave no reason, so none is written.
+
+**Decided (D187). Every zoom on the system map keeps the middle of the map fixed, in and out.** This covers the + and − buttons, the keys, the wheel and a pinch. The owner's report: zooming in kept what was in the middle, but zooming out did not, and the sun drifted towards the lower right.
+
+**The cause.** The buttons and the keys already zoomed about the middle. The wheel and a pinch zoomed about the pointer, as the Desk's map does (S5.2). Zooming out about a pointer at the lower right draws everything towards it. Once the view reached D176's widest, one and a half times the inner system, each further notch still moved the centre as if the view had widened, and the screen then held the width about the moved centre. The view therefore slid on with nothing zooming: measured at 838, 1,611 and 2,385 pixels after successive notches on the tablet.
+
+On the system map the wheel and a pinch now zoom about the middle. A pinch's two-finger drag still pans. At the widest the view stops, and the centre does not move. The Desk's map is unchanged.
+
+**Decided (D191). On a tablet, Marrow is labelled on the system map's inner system.** The owner asked that the room be made in this order, stopping at the first that works:
+
+1. more places for the label;
+2. Hollin's label yielding;
+3. a smaller margin, derived.
+
+The first works. On the system map, a body's label whose four places (right, left, above, below) are all taken now tries above, then below, once more, each moved on past the marks it would cover. On the tablet Marrow's label stands above its mark, clear of Hollin's planet and of the Tessaly pointer's box and leader line. The margin stays at a quarter. The Desk's map and the other users of the placer are unchanged. The phone stays as it was: on its narrow map Marrow's label is left off and its mark keeps its target.
+
+**Decided: everything the game shows follows the right physics.** This is the owner's principle, given with D193, and a decision in its own right.
+
+**Decided (D193). Hollin is a super-Jupiter, and Marrow and the raiders' base are its distant moons.** It supersedes D185 for both.
+
+The problem it answers. The game moves groups on fixed circles with no gravity between them. Nothing goes wrong inside a run, and Hollin would catch the base only after about 92 years, but the physics is still wrong. A Saturn-mass Hollin at 8.6 AU has a Hill radius of 0.39 AU. The base, 0.5 AU from it, sits at 1.3 Hill radii, and Marrow, at 0.6 AU, sits at 1.5. Neither would stay.
+
+- **Hollin's mass is 8 Jupiter masses.** That gives a Hill radius of 1.174 AU at 8.6 AU, well under the deuterium-burning limit of about 13 Jupiter masses.
+- **Both moons are retrograde.** Distant moons stay bound to about 0.5 Hill radii prograde and about 0.7 retrograde (Hamilton and Burns 1991). Marrow sits at 0.511 Hill radii, 73% of the retrograde limit, and the base at 0.426, 61% of it.
+- **The periods.** Marrow's period round Hollin is 5.32 years at 3.36 km/s, the base's 4.05 years at 3.68 km/s, and Hollin's round Valen 25.2 years.
+- **The phases.** Marrow starts straight out from Valen, at 0°, and the base along Hollin's orbit, ahead of it, at 90°. The base stays well off the lines from Cradle to Marrow and to Veil, which both lie along 0°: over three weeks Marrow turns to −3.9° and the base to 84.9°.
+
+Measured with the game's own system and flight planner:
+
+| | Day 0 | Day 7 | Day 21 |
+|---|---|---|---|
+| Hollin–Marrow | 0.600000 AU | 0.600000 AU | 0.600000 AU |
+| Cradle–Marrow | 0.601337 AU | 0.601337 AU | 0.601334 AU |
+| Cradle–base | 0.500002 AU | 0.500042 AU | 0.500121 AU |
+| Base–Marrow | 0.781025 AU | 0.778285 AU | 0.772776 AU |
+| Survey ship to Marrow, 1 g | 2 d 5 h 08 | 2 d 5 h 07 | 2 d 5 h 05 |
+| Settler to Marrow, 0.3 g (D144) | 4 d 1 h 01 | 4 d 0 h 58 | 4 d 0 h 52 |
+| A raid to Cradle, 1 g | 1 d 23 h 56 | 1 d 23 h 56 | 1 d 23 h 56 |
+| The trader, Veil to Cradle, 1 g (D139) | 3 h 32 | 3 h 32 | 3 h 32 |
+
+- The scout leaves at 10:00 on day 3 and lands at 09:56 on day 5. The raid of week 2 leaves at 10:00 on day 9 and lands at 09:56 on day 11. Both are seen at launch, two days ahead, as before.
+- Every distance-derived figure stands. Over three weeks the base–Marrow distance falls by 1.1%, and nothing else moves by more than 0.03%, or by more than 9 minutes of flight.
+- **The model.** A moon is a group on a circle round another group's centre. ADR-044 records how, and amends ADR-004.
+- **The map.** It draws Marrow's ring round Hollin. D186, D187 and D191 hold, and Marrow keeps its label on the tablet.
+- **The save.** It names a lone group's parent: universe format 13. A format-12 save still loads; its raiders' base stays round Valen, where it was saved, until B's save lift (SB.2) re-places it.
 
 ## 3. The outpost's modules
 
@@ -918,6 +1052,8 @@ The Lab researches one item at a time and queues two. A player rushing the chart
 
 Flight times are 2√(d/a) (MvpPlan 3.3).
 
+Marrow and the raiders' base are distant moons of Hollin, a super-Jupiter of 8 Jupiter masses, on retrograde circles of 0.6 and 0.5 AU round it (D193). Marrow starts straight out from Valen, and the base along Hollin's orbit, ahead of it. Tessaly is on an orbit of its own round Valen, in line with Hollin at the start. Hollin is 8.6 AU from Valen. Over three weeks Hollin–Marrow stays 0.6 AU exactly, and every flight moves by minutes (2.17).
+
 **The start (D94), chosen.** Command 1, Mine 1 and Ice works 1 on Cradle, with six sites. The stores hold 100 materials and 40 propellant, about two-thirds of Command's store of 150 and 60 (D128). Each settlement's industry uses 1 propellant a day.
 
 **The scripted raids (D122), chosen.** Each raid launches 0.5 AU out, at 1 g. Command's own 1 AU hard-burn reach sees it at launch, so each gives two days of warning.
@@ -1020,4 +1156,4 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 5. **Closed by D171:** whether standing orders lead stays tradable, as D80 left it.
 6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96), and what fills a quiet visit is now partly answered: governors' requests (D114), research picks, base builds, and the stream of opportunities (D120), which brings the model's empty normal visits in week 2 down to about 1 in 10 (3.1). Whether that is enough is open until it is played; G1B plays it, through week 3 (D141).
 7. **The owner's open readings. Answered by D168 to D174** (2.14). Points the building of stage A could not settle were listed in `MvpPlan.md`'s section "Paused"; none is open now.
-8. **G0's debrief questions,** for the owner to set before G0 is played. The debrief in `MvpPlan.md` section 15 was written for G2 and the Ruler's Desk, and is not G0's (D183).
+8. **Closed by D188:** G0's debrief questions, which the owner set on 8 December 2026 (`MvpPlan.md` section 15).

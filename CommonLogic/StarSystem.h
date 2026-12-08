@@ -28,12 +28,14 @@ struct BodyId
 };
 
 /// A parent and what is bound to it, moving as one: Oro and its moons, the Vesper cluster, the
-/// Pale (D37). Its centre moves round Arden on its orbit; what is bound to it keeps a fixed offset
-/// from that centre, so the separation of any two of its bodies never changes.
+/// Pale (D37). Its centre moves on its orbit, round the star or, for a distant moon of another
+/// group, round that group's centre (D193, ADR-044); what is bound to it keeps a fixed offset from
+/// that centre, so the separation of any two of its bodies never changes.
 struct BoundGroup
 {
   std::string name;
   Orbit orbit;
+  std::optional<GroupId> parent; // the group it orbits; none when it orbits the star
 };
 
 /// A place a force can be at, and the only kind of place forces meet apart from the approaches
@@ -50,7 +52,8 @@ struct Body
 class StarSystem
 {
 public:
-  GroupId AddGroup(std::string _name, Orbit _orbit);
+  /// A group on _orbit round the star, or round _parent, a group added before it.
+  GroupId AddGroup(std::string _name, Orbit _orbit, std::optional<GroupId> _parent = std::nullopt);
   BodyId AddBody(std::string _name, GroupId _group, Vec2 _offsetMeters);
 
   [[nodiscard]] std::size_t GroupCount() const noexcept
@@ -78,6 +81,13 @@ public:
   [[nodiscard]] Vec2 BodyPositionAt(BodyId _body, double _timeSeconds) const;
 
   [[nodiscard]] bool SameGroup(BodyId _a, BodyId _b) const;
+
+  /// The farthest _group's centre ever is from the star: its orbit's radius, and its parent's
+  /// farthest for a moon.
+  [[nodiscard]] double FarthestFromStarMeters(GroupId _group) const;
+  /// The fastest _group's centre ever moves round the star: its own orbital speed, and its parent's
+  /// fastest for a moon.
+  [[nodiscard]] double FastestSpeedMetersPerSecond(GroupId _group) const;
 
   /// The listed separation of two bodies of one group: the same at every moment, because the group
   /// is rigid. Empty for bodies of different groups, whose distance is a function of time.

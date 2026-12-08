@@ -29,9 +29,11 @@ enum class ShapeKind : std::uint32_t
   IceBehind = 9,
   GradientBox = 10,
   Glow = 11,
-  Star = 12,
+  // 12 was the star of ShapePS.hlsl, which the stars pipeline replaced (ADR-043).
   SurfaceFront = 13,  // a body's procedural surface (PlanetPS.hlsl), its light on the viewer's side
   SurfaceBehind = 14, // the same, its light beyond it
+  Photosphere = 15,   // the star's surface (StarPS.hlsl), drawn by the stars pipeline
+  Corona = 16,        // the star's corona (StarPS.hlsl), drawn by the additive pipeline
 };
 
 /// Illustrative spherical material; it changes no world geometry or physics.
@@ -53,6 +55,10 @@ enum class SurfacePalette : std::uint8_t
 
 /// The seeds a procedural surface takes: one less than the span the shader unpacks them by.
 inline constexpr std::uint32_t SURFACE_SEED_SPAN = 4096;
+
+/// The star's animation (StarPS.hlsl) repeats over this many seconds of the wall clock: the caller
+/// sends its time into the period, and every motion turns a whole number of times in it (ADR-043).
+inline constexpr double STAR_PERIOD_SECONDS = 3600.0;
 
 /// One shape as the shapes pipeline reads it (Shader/ShapeVS.hlsl). Its layout is the shader's.
 struct ShapeInstance
@@ -100,7 +106,9 @@ enum class BatchKind : std::uint8_t
 {
   Shapes,
   Text,
-  Surfaces // shapes drawn by the planets pipeline (PlanetPS.hlsl), from the same instances
+  Surfaces, // shapes drawn by the planets pipeline (PlanetPS.hlsl), from the same instances
+  Stars,    // photospheres, drawn by the stars pipeline (StarPS.hlsl), from the same instances
+  Coronas   // coronas, drawn by StarPS.hlsl with additive blending, from the same instances
 };
 
 /// A run of consecutive shapes, or of consecutive text items, drawn with one pipeline.
@@ -124,7 +132,6 @@ public:
   void FillGradient(const Rect& _rect, Color _color, float _bottomShare, float _cornerRadiusPixels = 0.0f);
   void FillCircle(Point _center, float _radiusPixels, Color _color);
   void FillGlow(Point _center, float _radiusPixels, Color _color);
-  void FillStar(Point _center, float _radiusPixels, Color _color);
   void StrokeCircle(Point _center, float _radiusPixels, float _thicknessPixels, Color _color);
   /// A sphere of _radiusPixels about _center, shaded by a light from the unit direction _light as
   /// the viewer sees it (right, up, towards the viewer), with a little light everywhere so that its
@@ -134,6 +141,14 @@ public:
   /// and laid out by _seed, lit as FillSphere lights. _color tints it. Drawn by the planets pipeline.
   void FillSurface(Point _center, float _radiusPixels, SurfacePalette _palette, std::uint32_t _seed, Color _color, float _lightRight,
                    float _lightUp, float _lightToward);
+  /// A star's photosphere (D189, ADR-043): a disc of _radiusPixels about _center, limb-darkened and
+  /// granulated, at _seconds of the wall clock into STAR_PERIOD_SECONDS. _color tints it. Drawn by the
+  /// stars pipeline.
+  void FillPhotosphere(Point _center, float _radiusPixels, Color _color, double _seconds);
+  /// A star's corona (D189, ADR-043), added to what is under it out to _reachPixels about _center,
+  /// from the limb of a disc of _radiusPixels, at _strength from 0 to 1. Drawn by the additive pipeline,
+  /// so it brightens and never covers: a label drawn after it on a plate stays legible.
+  void AddCorona(Point _center, float _radiusPixels, float _reachPixels, Color _color, float _strength, double _seconds);
   void FillPlanet(Point _center, float _radiusPixels, PlanetMaterial _material, Color _color, float _lightRight, float _lightUp,
                   float _lightToward);
   void Line(Point _from, Point _to, float _widthPixels, Color _color);

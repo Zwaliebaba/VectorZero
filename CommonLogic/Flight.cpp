@@ -197,7 +197,7 @@ std::optional<Flight> PlanFlight(const StarSystem& _system, BodyId _from, BodyId
   const SimTime arrival = _departure + SimDuration::Milliseconds(late);
   const Vec2 end = _system.GroupCenterAt(destination, arrival.InSeconds());
   Flight flight = Assemble(_from, _to, _profile, false, _departure, arrival, start, end, acceleration);
-  if (flight.PeakSpeedMetersPerSecond() <= _system.GroupAt(destination).orbit.SpeedMetersPerSecond())
+  if (flight.PeakSpeedMetersPerSecond() <= _system.FastestSpeedMetersPerSecond(destination))
   {
     return std::nullopt;
   }

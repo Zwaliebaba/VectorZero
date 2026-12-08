@@ -3,6 +3,7 @@
 #include "SiteSheet.h"
 
 #include "BaseArt.h"
+#include "ResearchTree.h"
 #include "SeatText.h"
 #include "Tuning.h"
 
@@ -78,7 +79,7 @@ void SiteSheet::Open(std::uint32_t _site) noexcept
 }
 
 SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const SiteOffer> _offers,
-                                std::span<const ShipOffer> _ships)
+                                std::span<const ShipOffer> _ships, std::span<const ResearchOffer> _research)
 {
   SiteSheetResult result;
   if (!m_site.has_value() || (*m_site != WALLS && *m_site >= _base.sites.size()))
@@ -165,6 +166,26 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     if (m_tab == 0)
     {
       ShowShips(_ui, {page.left, y, page.right, page.bottom}, _base, _ships, result);
+      if (_ui.Button(NeuronClient::MakeId("site-sheet-close"), footer.footer, L"Close", NeuronClient::Emphasis::Secondary) ||
+          _ui.EscapePressed())
+      {
+        result.close = true;
+      }
+      return result;
+    }
+  }
+
+  // A built Lab's sheet has its research and its next level, a tab each, as the Shipyard's has
+  // (ADR-031); its research first, and it stays while the next level is queued.
+  if (!walls && held.kind == ModuleKind::Lab && !_research.empty())
+  {
+    const std::array<std::wstring_view, 2> tabs = {L"Research", L"Upgrade"};
+    const Rect tabRow = {page.left, y, page.right, y + _ui.TargetPixels()};
+    static_cast<void>(_ui.Choice(NeuronClient::MakeId("site-sheet-tab"), tabRow, tabs, m_tab));
+    y = tabRow.bottom + spacing;
+    if (m_tab == 0)
+    {
+      ShowResearch(_ui, {page.left, y, page.right, page.bottom}, _base, _research, result);
       if (_ui.Button(NeuronClient::MakeId("site-sheet-close"), footer.footer, L"Close", NeuronClient::Emphasis::Secondary) ||
           _ui.EscapePressed())
       {
@@ -371,6 +392,126 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
                     {_area.left, y + (smallHeight - glyph) * 0.5f, _area.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
       y += _ui.Label({_area.left + glyph * 1.6f, y, _area.right, _area.bottom}, ShipRefusalText(offer, _base), _ui.Body(), theme.text);
+    }
+    y += spacing;
+  }
+}
+
+void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const ResearchOffer> _research,
+                             SiteSheetResult& _result)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float spacing = _ui.SpacingPixels();
+  const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
+  const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
+  const float smallHeight = _ui.Measure(L"0", smallBold, _area.Width()).height;
+  const float target = _ui.TargetPixels();
+  const float buttonWidth = std::min(_area.Width() * 0.3f, _ui.Pixels(BUTTON_WIDTH_MILLIMETERS));
+  float y = _area.top;
+
+  // The queue: the item under way, then the one that waits, each with Cancel (D126). An item a later
+  // one waits on is cancelled after it, so it says so instead (ADR-031).
+  _ui.LabelLine({_area.left, y, _area.right, y + smallHeight},
+                std::format(L"LAB {} QUEUE · {} OF {}", _base.labLevel, _base.research.size(), CommonLogic::RESEARCH_QUEUE_SLOTS),
+                smallBold, theme.mutedText);
+  y += smallHeight * 1.3f;
+  if (_base.research.empty())
+  {
+    y += _ui.Label({_area.left, y, _area.right, _area.bottom}, L"Nothing is being researched.", _ui.Body(), theme.mutedText) + spacing;
+  }
+  std::vector<CommonLogic::ResearchItem> queued;
+  queued.reserve(_base.research.size());
+  for (const BaseResearchEntry& entry : _base.research)
+  {
+    queued.push_back(entry.item);
+  }
+  const CommonLogic::ResearchState state{{}, queued};
+  for (std::size_t place = 0; place < _base.research.size(); ++place)
+  {
+    const BaseResearchEntry& entry = _base.research[place];
+    const Rect row = {_area.left, y, _area.right, y + target};
+    const bool cancellable = !CommonLogic::ResearchCancelRefusalFor(state, entry.item).has_value();
+    const float textRight = row.right - (cancellable ? buttonWidth + spacing : 0.0f);
+    const std::wstring when = entry.UnderWay()
+                                ? std::format(L"Researching · done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday))
+                                : std::format(L"Waits · done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday));
+    _ui.LabelLine({row.left, row.top, textRight, row.top + row.Height() * 0.5f}, ResearchLabel(entry.item), smallBold, theme.text);
+    _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, textRight, row.bottom}, when, smallRegular, theme.mutedText);
+    if (cancellable && _ui.Button(NeuronClient::MakeId("site-sheet-cancel-research", place),
+                                  {row.right - buttonWidth, row.top, row.right, row.bottom}, L"Cancel", NeuronClient::Emphasis::Danger))
+    {
+      _result.cancelResearch = entry.item;
+    }
+    y = row.bottom + spacing * 0.5f;
+  }
+  y += spacing * 0.5f;
+
+  // Each branch (D108), with what it has researched and its next item: what it costs and takes, and
+  // Research, or why not.
+  for (const CommonLogic::ResearchBranch branch : {CommonLogic::ResearchBranch::Reach, CommonLogic::ResearchBranch::Sight,
+                                                   CommonLogic::ResearchBranch::Drive, CommonLogic::ResearchBranch::Guard})
+  {
+    if (y + smallHeight > _area.bottom)
+    {
+      break;
+    }
+    std::size_t items = 0;
+    std::size_t researched = 0;
+    const ResearchOffer* next = nullptr;
+    for (const ResearchOffer& offer : _research)
+    {
+      if (offer.branch != branch)
+      {
+        continue;
+      }
+      ++items;
+      if (offer.refusal == CommonLogic::ResearchRefusal::Researched)
+      {
+        ++researched;
+      }
+      else if (next == nullptr && offer.refusal != CommonLogic::ResearchRefusal::AlreadyQueued)
+      {
+        next = &offer;
+      }
+    }
+    _ui.LabelLine({_area.left, y, _area.right, y + smallHeight},
+                  std::format(L"{} · {} OF {} RESEARCHED", Upper(std::wstring(BranchLabel(branch))), researched, items), smallBold,
+                  theme.mutedText);
+    y += smallHeight * 1.3f;
+    if (next == nullptr)
+    {
+      const std::wstring all = researched == items ? std::wstring(L"Every item researched.") : std::wstring(L"The rest is in the queue.");
+      y += _ui.Label({_area.left, y, _area.right, _area.bottom}, all, _ui.Body(), theme.mutedText) + spacing;
+      continue;
+    }
+    const ResearchOffer& offer = *next;
+    const Color ink = offer.Allowed() ? theme.text : theme.mutedText;
+    const std::wstring cost =
+      std::format(L"{} materials{} · {} · done {}", UnitsText(offer.cost.materialsTenths),
+                  offer.cost.propellantTenths > 0 ? L", " + UnitsText(offer.cost.propellantTenths) + L" propellant" : std::wstring(),
+                  DurationText(offer.duration), ClockText(offer.finishes, _base.now, _base.startSinceMonday));
+    const float textRight = _area.right - (offer.Allowed() ? buttonWidth + spacing : 0.0f);
+    _ui.LabelLine({_area.left, y, textRight, y + smallHeight}, ResearchLabel(offer.item), smallBold, ink);
+    y += smallHeight;
+    const float costHeight = _ui.Label({_area.left, y, textRight, _area.bottom}, cost, _ui.Body(), theme.mutedText);
+    if (offer.Allowed())
+    {
+      const float top = y - smallHeight;
+      if (_ui.Button(NeuronClient::MakeId("site-sheet-research", static_cast<std::size_t>(offer.item)),
+                     {_area.right - buttonWidth, top, _area.right, std::max(top + target, y + costHeight)}, L"Research",
+                     NeuronClient::Emphasis::Primary))
+      {
+        _result.startResearch = offer.item;
+      }
+    }
+    y += costHeight;
+    if (!offer.Allowed())
+    {
+      // Why it cannot be researched: a caution shape and the words, as a ship's refusal is drawn.
+      const float glyph = smallBold.emPixels;
+      _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
+                    {_area.left, y + (smallHeight - glyph) * 0.5f, _area.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
+      y += _ui.Label({_area.left + glyph * 1.6f, y, _area.right, _area.bottom}, ResearchRefusalText(offer, _base), _ui.Body(), theme.text);
     }
     y += spacing;
   }

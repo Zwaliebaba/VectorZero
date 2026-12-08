@@ -181,15 +181,18 @@ namespace
 
 } // namespace
 
-RunRecorder::RunRecorder(std::int32_t _delayScaleHundredths, std::uint64_t _firstMessage, LandsAt _landsAt,
-                         std::vector<std::pair<CommonLogic::PlaceId, std::string>> _regionNames)
+RunRecorder::RunRecorder(std::int32_t _delayScaleHundredths, CommonLogic::SimDuration _startSinceMonday, std::uint64_t _firstMessage,
+                         LandsAt _landsAt, std::vector<std::pair<CommonLogic::PlaceId, std::string>> _regionNames)
   : m_delayScaleHundredths(_delayScaleHundredths),
+    m_startSinceMonday(_startSinceMonday),
     m_firstMessage(_firstMessage),
     m_landsAt(std::move(_landsAt)),
     m_regionNames(std::move(_regionNames))
 {
   m_released.delayScaleHundredths = _delayScaleHundredths;
   m_unwritten.delayScaleHundredths = _delayScaleHundredths;
+  m_released.startSinceMonday = _startSinceMonday;
+  m_unwritten.startSinceMonday = _startSinceMonday;
 }
 
 void RunRecorder::EventBegins() noexcept
@@ -242,7 +245,7 @@ void RunRecorder::MessageSent(const CommonLogic::Message& _message, const Common
   CommonLogic::TrueEventRecord record;
   record.at = _message.emitted;
   record.kind = std::holds_alternative<CommonLogic::Order>(_message.payload) ? "order-sent" : "sent";
-  record.detail = DescribeMessage(_message.payload, _system);
+  record.detail = DescribeMessage(_message.payload, _system, m_startSinceMonday);
   record.told = {_message.id};
   Emit(std::move(record));
 }
@@ -253,7 +256,7 @@ void RunRecorder::Believed(const CommonLogic::Message& _message, CommonLogic::Si
   {
     return; // sent before the recorder began, so no event of Events.log sent it
   }
-  CommonLogic::BeliefRecord belief{_received, _message.id, DescribeMessage(_message.payload, _system)};
+  CommonLogic::BeliefRecord belief{_received, _message.id, DescribeMessage(_message.payload, _system, m_startSinceMonday)};
   m_released.beliefs.push_back(belief);
   m_unwritten.beliefs.push_back(std::move(belief));
 
@@ -343,6 +346,7 @@ CommonLogic::RunLogs RunRecorder::TakeUnwritten()
   m_taken = true;
   CommonLogic::RunLogs fresh;
   fresh.delayScaleHundredths = m_delayScaleHundredths;
+  fresh.startSinceMonday = m_startSinceMonday;
   return std::exchange(m_unwritten, std::move(fresh));
 }
 
@@ -367,14 +371,15 @@ void RunRecorder::Emit(CommonLogic::TrueEventRecord _event)
   m_unwritten.events.push_back(std::move(_event));
 }
 
-std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const CommonLogic::StarSystem& _system)
+std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const CommonLogic::StarSystem& _system,
+                            CommonLogic::SimDuration _startSinceMonday)
 {
-  using CommonLogic::FormatRunTime;
+  const auto runTime = [_startSinceMonday](CommonLogic::SimTime _time) { return CommonLogic::FormatRunTime(_time, _startSinceMonday); };
   if (const auto* track = std::get_if<CommonLogic::TrackReport>(&_payload); track != nullptr)
   {
     return track->inView ? std::format("contact {} seen, {}, its light left {}", track->contact.index, BrightnessWord(track->brightness),
-                                       FormatRunTime(track->lightLeft))
-                         : std::format("contact {} lost to view, its light left {}", track->contact.index, FormatRunTime(track->lightLeft));
+                                       runTime(track->lightLeft))
+                         : std::format("contact {} lost to view, its light left {}", track->contact.index, runTime(track->lightLeft));
   }
   if (const auto* order = std::get_if<CommonLogic::Order>(&_payload); order != nullptr)
   {
@@ -386,13 +391,13 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
   }
   if (const auto* detail = std::get_if<CommonLogic::DetailReport>(&_payload); detail != nullptr)
   {
-    return std::format("detail for order {} as of {}: {} forces, {} stores", detail->order, FormatRunTime(detail->asOf),
-                       detail->forces.size(), detail->pools.size());
+    return std::format("detail for order {} as of {}: {} forces, {} stores", detail->order, runTime(detail->asOf), detail->forces.size(),
+                       detail->pools.size());
   }
   if (const auto* last = std::get_if<CommonLogic::LastTransmission>(&_payload); last != nullptr)
   {
     return std::format("{} {} at {}: {} points came, {} materials and {} propellant tenths taken", BodyName(_system, last->settlement),
-                       last->plundered ? "was plundered" : (last->scuttled ? "was scuttled" : "fell"), FormatRunTime(last->fell),
+                       last->plundered ? "was plundered" : (last->scuttled ? "was scuttled" : "fell"), runTime(last->fell),
                        last->attackerPoints, last->materialsTakenTenths, last->propellantTakenTenths);
   }
   if (const auto* result = std::get_if<CommonLogic::OrderResult>(&_payload); result != nullptr)
@@ -402,8 +407,8 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
   if (const auto* settlement = std::get_if<CommonLogic::SettlementReport>(&_payload); settlement != nullptr)
   {
     return std::format(
-      "{} as of {}: {}, {} contacts counted at {} points{}", BodyName(_system, settlement->settlement), FormatRunTime(settlement->at),
-      settlement->siegeSince.has_value() ? "besieged since " + FormatRunTime(*settlement->siegeSince) : std::string("not besieged"),
+      "{} as of {}: {}, {} contacts counted at {} points{}", BodyName(_system, settlement->settlement), runTime(settlement->at),
+      settlement->siegeSince.has_value() ? "besieged since " + runTime(*settlement->siegeSince) : std::string("not besieged"),
       settlement->contacts.size(), settlement->contactPoints, settlement->fought ? ", fought" : "");
   }
   if (const auto* identification = std::get_if<CommonLogic::Identification>(&_payload); identification != nullptr)
@@ -422,22 +427,21 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
     }
     if (situation.actBy.has_value())
     {
-      text += ", act by " + FormatRunTime(*situation.actBy);
+      text += ", act by " + runTime(*situation.actBy);
     }
     if (situation.ended.has_value())
     {
-      text += ", ended " + FormatRunTime(*situation.ended);
+      text += ", ended " + runTime(*situation.ended);
     }
     return text;
   }
   if (const auto* summary = std::get_if<CommonLogic::Summary>(&_payload); summary != nullptr)
   {
-    return std::format("summary as of {}: {} tracks, {} stores", FormatRunTime(summary->asOf), summary->tracks.size(),
-                       summary->pools.size());
+    return std::format("summary as of {}: {} tracks, {} stores", runTime(summary->asOf), summary->tracks.size(), summary->pools.size());
   }
   if (const auto* survey = std::get_if<CommonLogic::SurveyReport>(&_payload); survey != nullptr)
   {
-    return std::format("{} surveyed at {}{}", BodyName(_system, survey->body), FormatRunTime(survey->surveyed),
+    return std::format("{} surveyed at {}{}", BodyName(_system, survey->body), runTime(survey->surveyed),
                        survey->settledBy.has_value() ? std::format(", settled by empire {}", survey->settledBy->index) : std::string());
   }
   if (const auto* opportunity = std::get_if<CommonLogic::OpportunityReport>(&_payload); opportunity != nullptr)
@@ -445,6 +449,17 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
     return std::format("opportunity {}: kind {}, state {}{}", opportunity->opportunity, static_cast<int>(opportunity->offer.kind),
                        static_cast<int>(opportunity->offer.state),
                        opportunity->trade.has_value() ? (opportunity->trade->traded ? ", traded" : ", nothing traded") : "");
+  }
+  if (const auto* research = std::get_if<CommonLogic::ResearchReport>(&_payload); research != nullptr)
+  {
+    std::string queue;
+    for (const CommonLogic::QueuedResearchReport& queued : research->queue)
+    {
+      queue += std::format("{}{}{}", queue.empty() ? "" : ", ", CommonLogic::ResearchName(queued.item),
+                           queued.done.has_value() ? " under way" : " waiting");
+    }
+    return std::format("research of empire {} as of {}: {}", research->empire.index, runTime(research->asOf),
+                       queue.empty() ? std::string("nothing queued") : queue);
   }
   if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
   {
