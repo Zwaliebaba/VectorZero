@@ -40,7 +40,8 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 
 **Next steps after the pause,** besides the views session's below:
 - **"You" on the system map (D169).** Built with the system map's look (D175 to D178, ADR-040): docked, a "You" badge on the base's label, or its group's when the group is drawn as one; undocked, its own mark.
-- **The logs' run clock, a fix.** Every log's run-time column reads its clock from the Ruler's Desk's 07:00, so in the first week the clock part is 12 hours off what the player sees. The elapsed part, which `Tools/G0Report` reads, is right (ADR-038, "Not done here").
+- **The logs' run clock, a fix.** Every log's run-time column read its clock from the Ruler's Desk's 07:00, so in the first week the clock part was 12 hours off what the player sees. Fixed on `claude/stage-a-log-clock`: the logs read the run's own start, as the top bar does (ADR-038, "Not done here").
+- **After G0: SA.9's leftovers** (the owner's decision, 8 December 2026; nothing is removed before G0). The Briefing button that is never drawn and `OfferBriefing`, in `BaseScreen` and `SystemScreen`; the `BriefingText` functions only the Briefing used; `SeatReading::ReadSeatTimeline`; `MapScreen`'s toolbar, inspector and framings that only the Ruler's Desk used; and the three columns of `Visits.csv` that are always zero now, `entries_shown`, `actions_taken` and `expected_reports_landed`.
 
 **The owner's to-dos:**
 - **Run the first week natively,** on x64 and on the ARM64 device. The first launch of the new build cannot read the old save. It sets it aside, keeping it, and starts a new first week (#63).
