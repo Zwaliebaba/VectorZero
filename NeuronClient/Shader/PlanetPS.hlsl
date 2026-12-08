@@ -15,6 +15,19 @@ struct ShapeVertex
   nointerpolation float4 color : COLOR;
 };
 
+// The view basis (ADR-045): the view's right, up and toward-the-viewer in the frame the surfaces are
+// laid on, whose y is a body's pole. The identity lays a surface on the view itself, as the outpost does;
+// the 3D system view lays it on the body, so Hollin's bands follow its equator at every tilt and turn.
+cbuffer Frame : register(b0)
+{
+  float2 g_viewportPixels;
+  float g_timeSeconds;
+  float g_spare;
+  float4 g_right;
+  float4 g_up;
+  float4 g_toward;
+};
+
 static const float SEED_SPAN = 4096.0;
 
 float Hash(float3 _point)
@@ -54,7 +67,8 @@ float Fractal(float3 _point)
 // The surface under the normal _n, unlit, for a palette and an offset the seed gives.
 // _haze is how much of the haze, of colour _hazeColor, covers the ground; _rim is how strongly the
 // limb glows with _air: nothing for a body with no air.
-float3 Surface(float3 _n, float _palette, float3 _offset, out float _haze, out float3 _hazeColor, out float3 _air, out float _rim)
+// _n is the normal in the body's frame; _mu is the cosine of the angle between the line of sight and it.
+float3 Surface(float3 _n, float _mu, float _palette, float3 _offset, out float _haze, out float3 _hazeColor, out float3 _air, out float _rim)
 {
   const float3 q = _n * 2.1 + _offset;
   const float3 warp = float3(Fractal(q), Fractal(q + float3(5.2, 1.3, 2.8)), Fractal(q + float3(1.7, 9.2, 3.1)));
@@ -143,7 +157,7 @@ float3 Surface(float3 _n, float _palette, float3 _offset, out float _haze, out f
       surface = lerp(surface, stormColor, (1.0 - smoothstep(0.55, 1.0, oval)) * 0.85);
       surface *= 1.0 - 0.18 * (smoothstep(0.85, 1.0, oval) - smoothstep(1.0, 1.25, oval));
     }
-    surface *= 0.30 + 0.70 * pow(saturate(_n.z), 0.45);
+    surface *= 0.30 + 0.70 * pow(saturate(_mu), 0.45);
     _air = float3(0.85, 0.76, 0.60);
     _rim = 0.25;
   }
@@ -181,7 +195,9 @@ float4 main(ShapeVertex _vertex) : SV_Target
   float3 hazeColor;
   float3 air;
   float rimStrength;
-  const float3 ground = Surface(normal, palette, seedOffset, haze, hazeColor, air, rimStrength);
+  // The surface is laid on the body's frame; the light, the rim and the limb stay the view's.
+  const float3 body = normal.x * g_right.xyz + normal.y * g_up.xyz + normal.z * g_toward.xyz;
+  const float3 ground = Surface(body, normal.z, palette, seedOffset, haze, hazeColor, air, rimStrength);
   const float3 surface = lerp(ground, hazeColor, haze);
 
   // A soft terminator, a little light wrapped round it, and a rim of the air, if any, brighter on the day side.

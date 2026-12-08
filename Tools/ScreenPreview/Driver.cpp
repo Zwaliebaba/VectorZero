@@ -312,7 +312,15 @@ public:
           const auto& s = m_draw.Shapes()[batch.first + k];
           out << "{\"s\":[" << s.x0 << "," << s.y0 << "," << s.x1 << "," << s.y1 << "," << s.radius << "," << s.thickness << ","
               << static_cast<int>(s.kind) << "," << s.padding << "],\"c\":[" << s.color[0] << "," << s.color[1] << "," << s.color[2] << ","
-              << s.color[3] << "]}";
+              << s.color[3] << "]";
+          // A batch laid on a view basis other than the identity carries it (ADR-045).
+          if (batch.basis != 0 && batch.basis < m_draw.Bases().size())
+          {
+            const NeuronClient::ViewBasis& basis = m_draw.Bases()[batch.basis];
+            out << ",\"v\":[" << basis.right[0] << "," << basis.right[1] << "," << basis.right[2] << "," << basis.up[0] << ","
+                << basis.up[1] << "," << basis.up[2] << "," << basis.toward[0] << "," << basis.toward[1] << "," << basis.toward[2] << "]";
+          }
+          out << "}";
         }
         else
         {

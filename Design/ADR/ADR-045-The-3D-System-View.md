@@ -76,7 +76,7 @@ Two conditions shape the build:
 - The shader rebuilds a pixel's normal in view terms, as now, and turns it into the world with the camera's basis.
 - So its palettes (D181, D194, D196) are laid on the body's own sphere, and Hollin's bands lie along its equator, in the plane, at every tilt and turn.
 - The light comes from the star's true direction, packed as now, in view terms (D189, D193).
-- The night side keeps 4% of full light (2.18).
+- The night side keeps 3.5% of full light, the planets shader's existing term (2.18).
 
 **The basis is three root constants per surface batch, not a per-instance field.** There is no room in the 48 bytes for it:
 - The root signature's constants grow from 4 to 16 floats: the viewport, the time, and the camera's right, up and toward vectors. They become visible to the pixel shader as well as the vertex shader.
@@ -241,6 +241,48 @@ Nothing in the game uses the camera or the classifier yet, so there are no previ
 
 The game still does not draw the scene, so there are no previews for this slice.
 
+### Slice 3: the renderer
+
+**The root constants** grow from 4 to 16 floats:
+- the viewport, the time and a spare;
+- the view basis's right, up and toward, each padded to four.
+
+They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame starts on the identity basis. A batch laid on another basis sets the 12 basis floats before it is drawn, once per change.
+
+**`NeuronClient::ViewBasis` and `DrawList::SetViewBasis`:**
+- A batch now carries `basis`, an index into the list's `Bases()`. 0 is the identity, which every screen but the 3D view uses.
+- `Extend` splits a batch where the basis changes.
+- `Append` keeps each batch's basis, and goes back to the basis in force before it.
+- `Clear` resets the bases.
+
+**`PlanetPS.hlsl`:**
+- The palettes are laid on the body's frame: `normal.x × right + normal.y × up + normal.z × toward`. The system view passes a basis whose y is the plane's normal, so bands and caps sit on the body's pole.
+- The light, the rim and the limb stay in view terms. The gas giant's limb darkening now takes μ from the view, not from the surface's frame.
+- Under the identity basis the outpost draws exactly as before, as its preview shows.
+- The night side keeps the existing 3.5% ambient (2.18).
+
+**`BackdropPS.hlsl`, with a pipeline of its own:**
+- One shape instance, kind 17 (`ShapeKind::Backdrop`), in `BatchKind::Backdrop`, from `DrawList::FillBackdrop(rect, focal, tint)`. The focal length in pixels rides in the record's radius.
+- Each pixel's look direction comes from the basis and the focal length.
+- The nebula is three octaves of noise, warped, in violet and teal over a dark sky, mottled by dust.
+- The stars come from a grid of cells on the direction, about 1/60 rad apart. A cell has a star with a chance of 0.45, at a hashed place, with a power-law brightness, a pixel or so wide.
+- It is opaque, and drawn first.
+- It is compiled by `FXCompile` like the others. No package and no texture are added.
+
+**The preview** follows:
+- The driver dumps a batch's basis, as `"v"`, when it is not the identity.
+- `Render.py` mirrors the body-frame surfaces and the backdrop (kind 17).
+
+**Tests.** `DrawListTests.AViewBasisSplitsBatchesAndTheIdentityIsTheDefault` checks:
+- the batches and the bases;
+- the backdrop's packing;
+- that `Append` keeps the basis;
+- that `Clear` resets the bases.
+
+**Not in this slice: the star's larger bloom and its light at the edge.** They are not shader changes, so they come with `SystemView` in slice 4:
+- the bloom is a corona drawn with a larger reach;
+- the edge light is a corona centred beyond the edge.
+
 ### Not done yet
 
-Slices 3 to 5.
+Slices 4 and 5.

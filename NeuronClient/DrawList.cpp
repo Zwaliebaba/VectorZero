@@ -13,6 +13,39 @@ void DrawList::Clear() noexcept
   m_shapes.clear();
   m_texts.clear();
   m_batches.clear();
+  m_bases.assign(1, ViewBasis{});
+  m_basis = 0;
+}
+
+void DrawList::SetViewBasis(const ViewBasis& _basis)
+{
+  const auto found = std::ranges::find(m_bases, _basis);
+  if (found != m_bases.end())
+  {
+    m_basis = static_cast<std::size_t>(found - m_bases.begin());
+    return;
+  }
+  m_bases.push_back(_basis);
+  m_basis = m_bases.size() - 1;
+}
+
+void DrawList::FillBackdrop(const Rect& _rect, float _focalPixels, Color _color)
+{
+  if (_rect.Width() <= 0.0f || _rect.Height() <= 0.0f || _color.alpha <= 0.0f)
+  {
+    return;
+  }
+  ShapeInstance shape;
+  shape.x0 = _rect.left;
+  shape.y0 = _rect.top;
+  shape.x1 = _rect.right;
+  shape.y1 = _rect.bottom;
+  // The backdrop pipeline reads the focal length from the radius, which a rectangle that fills itself does not need.
+  shape.radius = std::max(_focalPixels, 1.0f);
+  shape.kind = ShapeKind::Backdrop;
+  shape.color = {_color.red * _color.alpha, _color.green * _color.alpha, _color.blue * _color.alpha, _color.alpha};
+  m_shapes.push_back(shape);
+  Extend(BatchKind::Backdrop, m_shapes.size() - 1);
 }
 
 void DrawList::FillRect(const Rect& _rect, Color _color, float _cornerRadiusPixels)
@@ -217,8 +250,10 @@ void DrawList::Text(std::wstring_view _text, const TextStyle& _style, const Rect
 
 void DrawList::Append(const DrawList& _other)
 {
+  const std::size_t before = m_basis;
   for (const Batch& batch : _other.m_batches)
   {
+    SetViewBasis(_other.m_bases[batch.basis]);
     for (std::size_t index = batch.first; index < batch.first + batch.count; ++index)
     {
       if (batch.kind != BatchKind::Text)
@@ -233,6 +268,8 @@ void DrawList::Append(const DrawList& _other)
       }
     }
   }
+  // What is drawn after the appended list is laid on the basis that was in force before it.
+  m_basis = before;
 }
 
 void DrawList::AddShape(const ShapeInstance& _shape, Color _color)
@@ -249,12 +286,12 @@ void DrawList::AddShape(const ShapeInstance& _shape, Color _color)
 
 void DrawList::Extend(BatchKind _kind, std::size_t _index)
 {
-  if (!m_batches.empty() && m_batches.back().kind == _kind)
+  if (!m_batches.empty() && m_batches.back().kind == _kind && m_batches.back().basis == m_basis)
   {
     ++m_batches.back().count;
     return;
   }
-  m_batches.push_back({_kind, _index, 1});
+  m_batches.push_back({_kind, _index, 1, m_basis});
 }
 
 } // namespace NeuronClient

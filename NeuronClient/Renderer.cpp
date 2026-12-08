@@ -2,6 +2,7 @@
 
 #include "Renderer.h"
 
+#include "CompiledShader/BackdropPS.h"
 #include "CompiledShader/PlanetPS.h"
 #include "CompiledShader/ShapePS.h"
 #include "CompiledShader/ShapeVS.h"
@@ -11,6 +12,7 @@
 #include "GraphicsDevice.h"
 #include "TextSystem.h"
 
+#include <algorithm>
 #include <array>
 #include <climits>
 #include <cstdint>
@@ -26,7 +28,17 @@ namespace
 constexpr UINT ROOT_CONSTANTS = 0;
 constexpr UINT ROOT_INSTANCES = 1;
 constexpr UINT ROOT_ATLAS = 2;
-constexpr UINT ROOT_CONSTANT_COUNT = 4;
+// The viewport, the time and a spare, then the view basis's right, up and toward, each padded to four
+// (ADR-045). The basis starts at BASIS_CONSTANT_OFFSET, and is set again for a batch laid on another.
+constexpr UINT ROOT_CONSTANT_COUNT = 16;
+constexpr UINT BASIS_CONSTANT_OFFSET = 4;
+constexpr UINT BASIS_CONSTANT_COUNT = 12;
+
+[[nodiscard]] std::array<float, BASIS_CONSTANT_COUNT> BasisConstants(const ViewBasis& _basis) noexcept
+{
+  return {_basis.right[0],  _basis.right[1],  _basis.right[2],  0.0f, _basis.up[0], _basis.up[1], _basis.up[2], 0.0f,
+          _basis.toward[0], _basis.toward[1], _basis.toward[2], 0.0f};
+}
 constexpr UINT QUAD_VERTICES = 4;
 constexpr std::uint64_t INSTANCE_ALIGNMENT = 256;
 
@@ -74,6 +86,7 @@ bool Renderer::Create(GraphicsDevice& _device) noexcept
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_PlanetPS, sizeof(g_PlanetPS), m_planetPipeline) &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_starPipeline) &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_coronaPipeline, true) &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_BackdropPS, sizeof(g_BackdropPS), m_backdropPipeline) &&
          CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas();
 }
 
@@ -109,7 +122,9 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
 
   const D3D12_VIEWPORT viewport = {0.0f, 0.0f, static_cast<float>(_frame.widthPixels), static_cast<float>(_frame.heightPixels), 0.0f, 1.0f};
   const D3D12_RECT scissor = {0, 0, static_cast<LONG>(_frame.widthPixels), static_cast<LONG>(_frame.heightPixels)};
-  const std::array<float, ROOT_CONSTANT_COUNT> constants = {viewport.Width, viewport.Height, 0.0f, 0.0f};
+  const std::array<float, BASIS_CONSTANT_COUNT> identity = BasisConstants(ViewBasis{});
+  std::array<float, ROOT_CONSTANT_COUNT> constants = {viewport.Width, viewport.Height, 0.0f, 0.0f};
+  std::copy(identity.begin(), identity.end(), constants.begin() + BASIS_CONSTANT_OFFSET);
   ID3D12DescriptorHeap* const heaps[] = {m_atlasHeap.Get()};
 
   commandList->SetGraphicsRootSignature(m_rootSignature.Get());
@@ -121,8 +136,15 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   commandList->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLESTRIP);
 
   ID3D12PipelineState* bound = nullptr;
+  std::size_t boundBasis = 0;
   for (const Batch& batch : _draw.Batches())
   {
+    if (batch.basis != boundBasis && batch.basis < _draw.Bases().size())
+    {
+      const std::array<float, BASIS_CONSTANT_COUNT> basis = BasisConstants(_draw.Bases()[batch.basis]);
+      commandList->SetGraphicsRoot32BitConstants(ROOT_CONSTANTS, BASIS_CONSTANT_COUNT, basis.data(), BASIS_CONSTANT_OFFSET);
+      boundBasis = batch.basis;
+    }
     ID3D12PipelineState* pipeline = nullptr;
     D3D12_GPU_VIRTUAL_ADDRESS address = 0;
     std::size_t count = 0;
@@ -140,6 +162,9 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
         break;
       case BatchKind::Coronas:
         pipeline = m_coronaPipeline.Get();
+        break;
+      case BatchKind::Backdrop:
+        pipeline = m_backdropPipeline.Get();
         break;
       default:
         pipeline = m_shapePipeline.Get();
@@ -234,7 +259,8 @@ bool Renderer::CreateRootSignature() noexcept
   parameters[ROOT_CONSTANTS].ParameterType = D3D12_ROOT_PARAMETER_TYPE_32BIT_CONSTANTS;
   parameters[ROOT_CONSTANTS].Constants.ShaderRegister = 0; // b0
   parameters[ROOT_CONSTANTS].Constants.Num32BitValues = ROOT_CONSTANT_COUNT;
-  parameters[ROOT_CONSTANTS].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;
+  // The pixel shaders read the time and the view basis (ADR-043, ADR-045), so the constants are seen by both stages.
+  parameters[ROOT_CONSTANTS].ShaderVisibility = D3D12_SHADER_VISIBILITY_ALL;
   parameters[ROOT_INSTANCES].ParameterType = D3D12_ROOT_PARAMETER_TYPE_SRV;
   parameters[ROOT_INSTANCES].Descriptor.ShaderRegister = 0; // t0
   parameters[ROOT_INSTANCES].ShaderVisibility = D3D12_SHADER_VISIBILITY_VERTEX;

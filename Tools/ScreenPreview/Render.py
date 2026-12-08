@@ -101,7 +101,7 @@ def Fractal(_point):
 
 
 @functools.lru_cache(maxsize=64)
-def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba):
+def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0, 0, 1, 0, 0, 0, 1)):
   # The same procedural surface as PlanetPS.hlsl (D181, ADR-041); not a GPU capture.
   size = max(1, int(math.ceil(_diameter)))
   y, x = np.mgrid[:size, :size].astype(float)
@@ -110,7 +110,10 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba):
   y = -(y + 0.5 - radius) / radius
   across = x * x + y * y
   z = np.sqrt(np.clip(1 - across, 0, 1))
-  n = np.stack([x, y, z], axis=-1)
+  view = np.stack([x, y, z], axis=-1)
+  # The surface is laid on the body's frame by the view basis (ADR-045); light and limb stay the view's.
+  basis = np.array(_basis, dtype=float).reshape(3, 3)
+  n = x[..., None] * basis[0] + y[..., None] * basis[1] + z[..., None] * basis[2]
   toward = math.sqrt(max(0, 1 - _right * _right - _up * _up)) * (1 if _kind == 13 else -1)
   light = np.array([_right, _up, toward])
   palette = _packed // 4096
@@ -148,7 +151,7 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba):
     rimStrength = 0.08
   elif palette == 1:
     surface = mix([0.22, 0.09, 0.05], [0.70, 0.40, 0.20], Smooth(0.30, 0.72, height)) * (0.85 + detail[..., None] * 0.3)
-    surface = mix(surface, [0.80, 0.72, 0.62], Smooth(0.88, 0.98, np.abs(y)) * 0.7)
+    surface = mix(surface, [0.80, 0.72, 0.62], Smooth(0.88, 0.98, np.abs(n[..., 1])) * 0.7)
     haze = Smooth(0.62, 0.80, Fractal(swirl)) * 0.15
     hazeColor = [0.78, 0.62, 0.46]
     air = [0.62, 0.36, 0.20]
@@ -180,11 +183,11 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba):
       color = [0.78, 0.44, 0.30] if storm == 0 else [0.96, 0.93, 0.86]
       surface = mix(surface, color, (1 - Smooth(0.55, 1.0, oval)) * 0.85)
       surface = surface * (1 - 0.18 * (Smooth(0.85, 1.0, oval) - Smooth(1.0, 1.25, oval)))[..., None]
-    surface = surface * (0.30 + 0.70 * np.clip(n[..., 2], 0, 1) ** 0.45)[..., None]
+    surface = surface * (0.30 + 0.70 * np.clip(z, 0, 1) ** 0.45)[..., None]
     air = [0.85, 0.76, 0.60]
     rimStrength = 0.25
   surface = mix(surface, hazeColor, haze)
-  facing = np.sum(n * light, axis=-1)
+  facing = np.sum(view * light, axis=-1)
   daylight = Smooth(-0.18, 0.45, facing)
   lit = surface * (0.035 + daylight[..., None] * 1.02)
   rim = (1 - z) ** 2.6 * (0.15 + 0.85 * Smooth(-0.3, 0.6, facing))
@@ -352,6 +355,33 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba):
   return Image.fromarray(pixels)
 
 
+def BackdropImage(_width, _height, _left, _top, _viewport, _focal, _basis, _rgba):
+  # The same sky as BackdropPS.hlsl (D200, ADR-045): a nebula and a starfield on the look direction.
+  y, x = np.mgrid[:_height, :_width].astype(float)
+  basis = np.array(_basis, dtype=float).reshape(3, 3)
+  across = (x + _left + 0.5 - _viewport[0] * 0.5) / _focal
+  upward = (_viewport[1] * 0.5 - (y + _top + 0.5)) / _focal
+  look = -basis[2] + across[..., None] * basis[0] + upward[..., None] * basis[1]
+  look = look / np.linalg.norm(look, axis=-1)[..., None]
+  p = look * 2.2
+  warp = np.stack([StarFractal(p + [3.1, 0, 0]), StarFractal(p + [7.7, 0, 0]), np.zeros_like(x)], axis=-1)
+  cloud = StarFractal(p * 1.3 + warp * 1.8)
+  drift = StarFractal(p * 0.8 + warp + [21.0, 0, 0])
+  dust = Noise(p * 6.0 + [11.0, 0, 0])
+  sky = (np.array([0.020, 0.028, 0.050]) + np.array([0.10, 0.05, 0.16]) * Smooth(0.45, 0.85, cloud)[..., None] +
+         np.array([0.02, 0.09, 0.12]) * Smooth(0.55, 0.90, drift)[..., None]) * (0.75 + 0.5 * dust)[..., None]
+  q = look * 60.0
+  cell = np.floor(q)
+  place = cell + Hash3(cell)
+  chance = Hash(cell + [17.0, 3.0, 9.0])
+  bright = Hash(cell + [5.0, 11.0, 2.0]) ** 6.0 * 1.4 + 0.05
+  pixels = np.linalg.norm(q - place, axis=-1) / 60.0 * _focal
+  star = np.where(chance > 0.55, bright * np.exp(-pixels * pixels / 0.8), 0.0)
+  tint = np.array([0.85, 0.90, 1.0]) + (np.array([1.0, 0.95, 0.85]) - np.array([0.85, 0.90, 1.0])) * Hash(cell + [2.0, 7.0, 13.0])[..., None]
+  sky = np.clip(sky + tint * star[..., None], 0, 1) * (np.array(Color(_rgba)[:3]) / 255)
+  return np.dstack([sky * 255, np.full_like(x, 255.0)]).astype(np.uint8)
+
+
 def DrawShape(_draw, _item, _layer):
   x0, y0, x1, y1, radius, thickness, kind, padding = _item['s']
   color = Color(_item['c'])
@@ -382,7 +412,8 @@ def DrawShape(_draw, _item, _layer):
     star = PhotosphereImage(round(x1 - x0, 3), round(thickness, 4), tuple(_item['c']))
     _layer.alpha_composite(star, (int(math.floor(x0)), int(math.floor(y0))))
   elif kind in (13, 14):  # a procedural surface, drawn by the planets pipeline
-    surface = SurfaceImage(round(x1 - x0, 3), int(kind), round(thickness, 6), round(padding, 6), int(round(radius)), tuple(_item['c']))
+    basis = tuple(round(v, 6) for v in _item.get('v', (1, 0, 0, 0, 1, 0, 0, 0, 1)))
+    surface = SurfaceImage(round(x1 - x0, 3), int(kind), round(thickness, 6), round(padding, 6), int(round(radius)), tuple(_item['c']), basis)
     _layer.alpha_composite(surface, (int(math.floor(x0)), int(math.floor(y0))))
   else:  # native Lambert shading and smooth ocean/rock/ice materials
     if radius <= 0:
@@ -424,6 +455,11 @@ def Render(_in, _out):
       right = min(width, int(math.ceil(max(values[0], values[2]) + margin)))
       bottom = min(height, int(math.ceil(max(values[1], values[3]) + margin)))
       if right <= left or bottom <= top:
+        continue
+      if values[6] == 17:  # the backdrop: the whole rectangle, opaque, from the view basis
+        basis = item.get('v', (1, 0, 0, 0, 1, 0, 0, 0, 1))
+        sky = BackdropImage(right - left, bottom - top, left, top, (width, height), max(values[4], 1.0), basis, item['c'])
+        image.paste(Image.fromarray(sky, 'RGBA'), (left, top))
         continue
       if values[6] == 16:  # a corona, added to what is under it by the additive pipeline
         x0, y0, x1, y1, disc = values[:5]
