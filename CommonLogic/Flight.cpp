@@ -19,6 +19,11 @@ constexpr int MAXIMUM_BRACKET_DOUBLINGS = 48;
 // A flight to a moving body inside a group looks for its first possible arrival at this step,
 // then narrows it to the millisecond (D195).
 constexpr std::int64_t MOVING_TARGET_STEP_SECONDS = 600;
+// Hard caps on the searches, so that no input can keep the planner looping: past them it refuses
+// the flight. Steps of 10 minutes reach past 28 days, beyond any flight between two moons; halving
+// a span of milliseconds that fits in 64 bits ends within 64 steps.
+constexpr int MAXIMUM_MOVING_TARGET_STEPS = 4'096;
+constexpr int MAXIMUM_BISECTION_STEPS = 64;
 
 struct Burn
 {
@@ -93,17 +98,22 @@ struct Burn
   const std::int64_t step = SimDuration::Seconds(MOVING_TARGET_STEP_SECONDS).InMilliseconds();
   std::int64_t early = 0;
   std::int64_t late = std::min(step, bound);
-  while (lateness(late) < 0.0)
+  int steps = 0;
+  while (!(lateness(late) >= 0.0))
   {
-    if (late >= bound)
+    if (late >= bound || ++steps > MAXIMUM_MOVING_TARGET_STEPS)
     {
       return std::nullopt;
     }
     early = late;
     late = std::min(late + step, bound);
   }
-  while (late - early > 1)
+  for (int halvings = 0; late - early > 1; ++halvings)
   {
+    if (halvings >= MAXIMUM_BISECTION_STEPS)
+    {
+      return std::nullopt;
+    }
     const std::int64_t middle = early + (late - early) / 2;
     if (lateness(middle) < 0.0)
     {
@@ -251,8 +261,12 @@ std::optional<Flight> PlanFlight(const StarSystem& _system, BodyId _from, BodyId
     early = late;
     late *= 2;
   }
-  while (late - early > 1)
+  for (int halvings = 0; late - early > 1; ++halvings)
   {
+    if (halvings >= MAXIMUM_BISECTION_STEPS)
+    {
+      return std::nullopt;
+    }
     const std::int64_t middle = early + (late - early) / 2;
     if (lateness(middle) < 0.0)
     {
