@@ -1259,12 +1259,14 @@ At the full system the moons fold into Hollin. Tessaly Reach is a point, and Val
 
 | | Touch | Mouse and keys |
 |---|---|---|
-| Pan | one-finger drag | left drag; arrow keys (not yet: they move the keyboard focus, ADR-045 slice 5) |
+| Pan | one-finger drag | left drag; arrow keys while the map holds the focus (D202) |
 | Zoom | pinch, keeping the middle of the view where it is (D187: "Screen centre, always") | wheel; + and −, also about the middle |
 | Turn | two-finger twist, about the view's centre | right drag across; Q and E |
 | Tilt | two-finger drag up or down, held to 20° to 75° | right drag up or down; R and F |
 | Choose | tap, with a 9 mm target whatever the drawn size | click |
 | Recenter | the recenter button | Home |
+
+**Decided (D202): the arrows pan when the map holds the focus.** While no control holds the keyboard focus, the arrow keys pan the view and move no focus. Tab moves the focus into the controls as before, and the arrows then move it. Esc, or a click or tap on the map, gives the focus back to the map.
 
 A two-finger gesture is classified on its first 8 mm as one of three: a pinch, by its spread; a twist, by its angle; or a tilt, by both fingers moving the same way vertically. After that it stays that gesture until the fingers lift, so the three do not fight. `GestureRecognizer` gains twist and tilt.
 

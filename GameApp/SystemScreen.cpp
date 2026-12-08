@@ -689,14 +689,10 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     readCard();
     placeCard();
   }
-  // Escape puts the card away.
-  for (const NeuronClient::InputEvent& event : _ui.Input())
+  // Escape puts the card away, once it has closed a popover or given the focus back to the map (D202).
+  if (_ui.EscapePressed() && m_card.has_value() && !m_send.Request().has_value())
   {
-    if (event.kind == NeuronClient::InputKind::KeyDown && event.key == NeuronClient::Key::Escape && m_card.has_value() &&
-        !m_send.Request().has_value())
-    {
-      m_map.Select(std::nullopt);
-    }
+    m_map.Select(std::nullopt);
   }
 
   ShowTitle(_ui, m_layout.title, _frame);

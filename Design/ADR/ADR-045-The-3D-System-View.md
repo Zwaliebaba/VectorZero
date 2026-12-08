@@ -375,9 +375,14 @@ They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame start
 | — | Q and E | Turn by 15° |
 | — | R and F | Tilt by 5° |
 | — | Home | Recenter: the home group, or the chosen body, and level to 55° with no turn, as the recenter button does |
+| — | The arrow keys, while the map holds the focus | Pan by a tenth of the view's shorter side (D202) |
 
 - **Pinch and wheel** keep the middle of the view (D187), as before.
-- **The arrow keys are not wired to the view.** They move the keyboard focus through the screen's controls, which is how the desktop reaches every control without a mouse. 2.18's arrows-to-pan waits on a decision: give them to the view only while no control has the focus, or put panning on other keys.
+- **The arrow keys pan while the map holds the focus (D202).**
+  - The view claims the arrows on each frame it draws (`Ui::ClaimArrows`). On the next frame, while no control holds the keyboard focus (`Ui::KeyboardFocus`), `Ui` leaves the arrows to the view, which pans a tenth of its shorter side a press.
+  - Tab moves the focus into the controls, and the arrows then move it.
+  - Escape gives the focus back to the map and goes no further, and so does a tap on nothing. The system screen's card now closes on `Ui::EscapePressed`, so the Escape that gave the focus back does not also close it.
+  - Screens that do not claim the arrows are unchanged.
 
 **`Window`:**
 - A right-button press alone starts the drag, with the mouse captured.
@@ -390,7 +395,10 @@ They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame start
 - `SystemViewTests`:
   - a twist turns what is drawn clockwise about the middle, and the focus stays;
   - the tilt is held to 20° and 75°;
-  - Q, E, R, F and Home.
+  - Q, E, R, F and Home;
+  - an arrow with nothing focused pans and moves no focus;
+  - an arrow with a control focused moves the focus and does not pan;
+  - Esc, or a click on the map, gives the focus back.
 
 **Previews:** `{d,t,p}-view-turned` is the home group turned as mockup 4 is: a twist of 98° counter-clockwise, as the mockup's azimuth turns, and two presses of F, to 45°. `Design/Mockups/D200/slice4/4-hollin-group-turned-*.png` hold them.
 

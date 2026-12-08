@@ -161,6 +161,11 @@ public:
     view.Record(order, CommonLogic::OrderMoments{});
   }
 
+  [[nodiscard]] const NeuronClient::Ui& Interface() const noexcept
+  {
+    return m_ui;
+  }
+
   [[nodiscard]] const NeuronClient::DrawList& Drawn() const noexcept
   {
     return m_draw;
@@ -1271,6 +1276,67 @@ public:
     Assert::AreEqual(0.0, turn(), 1e-6);
     const CommonLogic::Vec2 group = bench.valen.GroupCenterAt(bench.valen.BodyAt(bench.cradle).group, bench.now.InSeconds());
     Assert::AreEqual(0.0, CommonLogic::Distance(group, bench.screen.Map().Camera().FocusAt(bench.valen, bench.now.InSeconds())), 1.0);
+  }
+
+  static void Press(SystemBench& _bench, NeuronClient::Key _key)
+  {
+    NeuronClient::InputEvent key;
+    key.kind = NeuronClient::InputKind::KeyDown;
+    key.key = _key;
+    static_cast<void>(_bench.Frame({key}));
+    static_cast<void>(_bench.Frame());
+  }
+
+  static CommonLogic::Vec2 Focus(const SystemBench& _bench)
+  {
+    return _bench.screen.Map().Camera().FocusAt(_bench.valen, _bench.now.InSeconds());
+  }
+
+  TEST_METHOD(AnArrowWithNothingFocusedPansAndMovesNoFocus)
+  {
+    // D202: the arrows pan while the map holds the focus.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Assert::IsFalse(bench.Interface().KeyboardFocus().has_value());
+    const CommonLogic::Vec2 before = Focus(bench);
+    Press(bench, NeuronClient::Key::Right);
+    Assert::IsTrue(CommonLogic::Distance(before, Focus(bench)) > 1.0e6, L"The view panned");
+    Assert::IsFalse(bench.Interface().KeyboardFocus().has_value(), L"No control took the focus");
+  }
+
+  TEST_METHOD(AnArrowWithAControlFocusedMovesTheFocusAndDoesNotPan)
+  {
+    // D202: Tab moves the focus into the controls, and the arrows then move it.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Press(bench, NeuronClient::Key::Tab);
+    const std::optional<NeuronClient::WidgetId> focused = bench.Interface().KeyboardFocus();
+    Assert::IsTrue(focused.has_value(), L"Tab focused a control");
+    const CommonLogic::Vec2 before = Focus(bench);
+    Press(bench, NeuronClient::Key::Right);
+    Assert::IsTrue(bench.Interface().KeyboardFocus().has_value());
+    Assert::IsTrue(bench.Interface().KeyboardFocus() != focused, L"The focus moved");
+    Assert::AreEqual(0.0, CommonLogic::Distance(before, Focus(bench)), 1.0, L"The view did not pan");
+  }
+
+  TEST_METHOD(EscOrAClickOnTheMapGivesTheFocusBack)
+  {
+    // D202: Esc, or a click on the map, gives the focus back to the map, and the arrows pan again.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Press(bench, NeuronClient::Key::Tab);
+    Assert::IsTrue(bench.Interface().KeyboardFocus().has_value());
+    Press(bench, NeuronClient::Key::Escape);
+    Assert::IsFalse(bench.Interface().KeyboardFocus().has_value(), L"Esc gave the focus back");
+    const CommonLogic::Vec2 before = Focus(bench);
+    Press(bench, NeuronClient::Key::Left);
+    Assert::IsTrue(CommonLogic::Distance(before, Focus(bench)) > 1.0e6, L"The arrows pan again");
+
+    Press(bench, NeuronClient::Key::Tab);
+    Assert::IsTrue(bench.Interface().KeyboardFocus().has_value());
+    const NeuronClient::Rect map = bench.screen.Layout().map;
+    static_cast<void>(bench.TapAt({map.left + map.Width() * 0.3f, map.top + map.Height() * 0.8f}));
+    Assert::IsFalse(bench.Interface().KeyboardFocus().has_value(), L"A click on the map gave the focus back");
   }
 
   TEST_METHOD(TheViewDrawsTheKnownSystemAndNothingElse)

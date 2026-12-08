@@ -406,6 +406,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     m_pendingZoom = 0;
     moved = true;
   }
+  // The arrows pan while no control holds the keyboard focus (D202).
+  _ui.ClaimArrows();
   const bool overlay = _ui.PopoverOpen(LEGEND_POPOVER);
   const auto onMap = [&](Point _point)
   {
@@ -478,6 +480,19 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       else if (event.key == NeuronClient::Key::Home)
       {
         m_pendingRecenter = true;
+      }
+      else if ((event.key == NeuronClient::Key::Left || event.key == NeuronClient::Key::Right || event.key == NeuronClient::Key::Up ||
+                event.key == NeuronClient::Key::Down) &&
+               !overlay && !_ui.KeyboardFocus().has_value())
+      {
+        // An arrow shows more of the plane that way: the plane moves the other, a step of the view's.
+        const float step = std::min(viewport.width, viewport.height) * SYSTEM_VIEW_ARROW_STEP_SHARE;
+        const Point delta = event.key == NeuronClient::Key::Left    ? Point{step, 0.0f}
+                            : event.key == NeuronClient::Key::Right ? Point{-step, 0.0f}
+                            : event.key == NeuronClient::Key::Up    ? Point{0.0f, step}
+                                                                    : Point{0.0f, -step};
+        m_camera.Pan(middle, delta, viewport, perMillimeter, system, seconds);
+        moved = true;
       }
       break;
     case NeuronClient::InputKind::Twist:

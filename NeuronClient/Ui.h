@@ -355,6 +355,20 @@ public:
   std::optional<std::size_t> PagedList(WidgetId _id, const Rect& _area, std::span<const std::wstring> _rows, ListState& _state);
 
   // ── What screens that read input themselves need ─────────────────────────────────────────────
+  /// The control the keyboard focus is on, while the keyboard holds it; nothing once a tap, Escape
+  /// or a click on a view that claims the arrows gave it back.
+  [[nodiscard]] std::optional<WidgetId> KeyboardFocus() const noexcept
+  {
+    return m_keyboardFocus ? m_focused : std::nullopt;
+  }
+  /// A view that pans with the arrow keys claims them on each frame it is drawn (D202): on the next
+  /// frame, while no control holds the keyboard focus, the arrows are left to it and move no focus;
+  /// Escape, and a tap on nothing, give the focus back to it. Tab moves the focus into the controls
+  /// as ever, and the arrows then move it.
+  void ClaimArrows() noexcept
+  {
+    m_arrowsClaimed = true;
+  }
   [[nodiscard]] std::span<const InputEvent> Input() const noexcept
   {
     return m_frame.input;
@@ -455,6 +469,8 @@ private:
   std::optional<std::uint8_t> m_number;
   float m_wheelNotches = 0.0f;
   bool m_keyboardFocus = false;
+  bool m_arrowsClaimed = false; // claimed in this frame, for the next
+  bool m_arrowsHeld = false;    // claimed in the frame before: this frame's arrows are the view's
   bool m_escape = false;
   bool m_anotherFrame = false;
 };
