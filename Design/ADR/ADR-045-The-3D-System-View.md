@@ -219,6 +219,28 @@ The first commit was the record and the decision, with no code.
 
 Nothing in the game uses the camera or the classifier yet, so there are no previews for this slice.
 
+### Slice 2: the scene
+
+**`GameApp::SystemScene`** (`SystemScene.h`, `.cpp`). `BuildSystemScene` takes the seat's known system, the time, the camera, the density, the home body and a text measure. It builds:
+- **Discs.** The star, each group's primary at its centre (Hollin), and every body. Each disc has a pixel and a depth, a drawn radius from `SceneRadiusMillimeters`, a point flag below 0.6 mm, and its light from the star in view terms. They are sorted far to near.
+- **Folding.** A moon whose disc would come within 3 px of its primary's is folded and counted on the primary's tag: "HOLLIN  · 3 moons". Its primary is its own group's, or its parent group's, as for Marrow.
+- **Rings.** Every orbit: round the star, round a parent group's centre, or round a group's centre for a moon. Each is projected at 360 points into runs in front of the camera. It fades in between 12 and 40 px across, and out between 12 and 40 screen widths.
+- **The star's edge.** When the star is off the view, its light rises at the edge it lies beyond, with "VALEN  8.6 AU", measured from home. Behind the camera, the direction comes from the view vector.
+- **Tags.** They are placed greedily, the star first, then primaries and planets, then moons. Each tries right, left, above and below, clear of discs and other tags. The second line is the distance and light time from home: "home base"; "home group · … from Valen"; or AU and minutes or hours; or million km and seconds.
+
+`SystemScene::Pick` is the nearest drawn disc whose hit radius holds the touch, the hit radius being the larger of its disc and half a target. A folded moon is reached through its primary.
+
+**Tests: `SystemSceneTests`, seven:**
+- **The order of true radii.** It holds at 41 scales over the whole range, and in the scenes of the mockups' three zooms.
+- **Moon to primary.** Each moon is a quarter to a sixth of Hollin at every scale from 1.5 × 10^6 m/mm out. Closer in, Hollin's true size takes over, 78.6 mm at 10^6, and the moons are smaller still. That is 2.18's true-size floor, and the order holds.
+- **The known-only rule.** Day-2 Valen folds "3 moons", with no base disc or ring. The same system with the base added, as the world's truth would be, counts four. That shows the scene draws exactly what it is given, and the system screen gives it only the known system.
+- **Picking.** Every drawn disc is picked under its own pixel at the three zooms, and a folded moon through its primary.
+- **Moons parting.** Folded at the mid zoom, apart in Hollin's group, where Cradle is tagged.
+- **The star's edge light** off the view at the mid zoom, on the left.
+- **Rings fading.** Cradle's ring is absent in the full system; Hollin's is absent in Hollin's group.
+
+The game still does not draw the scene, so there are no previews for this slice.
+
 ### Not done yet
 
-Slices 2 to 5.
+Slices 3 to 5.
