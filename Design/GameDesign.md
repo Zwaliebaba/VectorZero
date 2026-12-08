@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D194); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D196); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1132,6 +1132,7 @@ In the order the decisions depend on each other.
 | D188 | 2026-12-08 | G0's debrief is set: G2's eleven questions adapted to the first week, with "next news", the System map tab and expired opportunities folded in, and four new ones (the hints, old light, a visit with nothing to decide, a siege). Two are asked only of the newcomer. See `MvpPlan.md` section 15. |
 | D189 | 2026-12-08 | The star looks natural and powerful, and the planets are lit from it. It is drawn procedurally by a pixel shader: a limb-darkened, granulated surface that reddens toward its edge, boils slowly and carries a few faint spots, in an additive corona with streamers. Labels near it stay legible. Each planet's terminator faces it on the map, and the outpost's planet is lit from it exactly as the map lights it, half lit when in line with the star (D193's principle). No image assets; a placeholder until D173's art pass, as D181's planets are. See `Overhaul.md` 2.17. |
 | D194 | 2026-12-08 | Cradle is an ice moon. At 8.6 AU from Valen its equilibrium temperature is about 95 K, so it has no open ocean: like Europa, it is a shell of water ice over an ocean kept liquid by Hollin's tides, and the colony lives under domes. It is drawn with a palette of its own: bright ice, reddish-brown lineae and chaos terrain, no clouds and no air. No body of Valen is drawn with liquid water or water clouds: Veil keeps a faint ochre haze, Tessaly Reach (about 42 K) loses its clouds, and Marrow has no air. The star and every distance stay. Amends D181. See `Overhaul.md` 2.17. |
+| D196 | 2026-12-08 | Hollin is drawn as a banded super-Jupiter: a palette of its own with latitude bands of cream, tan and brown whose edges are torn by turbulence and sheared along the bands, a few storm ovals, a strong limb darkening and no surface. The home group's mark on the system map, when the group is drawn as one world, is Hollin, where it drew Cradle as an Earth-like sphere. See `Overhaul.md` 2.17. |
 
 ## 13. Glossary
 

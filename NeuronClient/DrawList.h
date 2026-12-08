@@ -50,7 +50,8 @@ enum class SurfacePalette : std::uint8_t
   IceShell, // an ice-shelled moon over a tidally warmed ocean (D194): bright ice, reddish-brown lineae and chaos, no air
   Rust,     // dust plains and dark basins, a faint ochre haze
   Ice,      // blue-white plains and cracks, a faint haze at most
-  Ash       // grey rock, no air
+  Ash,      // grey rock, no air
+  GasGiant  // no surface: banded cloud decks, storm ovals, a strong limb darkening (D196)
 };
 
 /// The seeds a procedural surface takes: one less than the span the shader unpacks them by.

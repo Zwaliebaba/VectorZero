@@ -39,6 +39,10 @@ SurfaceLook SurfaceFor(std::wstring_view _name) noexcept
   {
     look.palette = SurfacePalette::Ash;
   }
+  else if (_name == L"Hollin")
+  {
+    look.palette = SurfacePalette::GasGiant; // a super-Jupiter (D193, D196)
+  }
   return look;
 }
 

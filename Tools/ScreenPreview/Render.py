@@ -159,8 +159,30 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba):
     surface = mix(surface, [0.30, 0.44, 0.58], crack * 0.6)
     air = [0.45, 0.65, 0.85]
     rimStrength = 0.30
-  else:
+  elif palette == 3:
     surface = mix([0.20, 0.20, 0.22], [0.58, 0.56, 0.54], Smooth(0.35, 0.70, height)) * (0.85 + detail[..., None] * 0.3)
+  else:
+    # Gas giant, as Hollin (D196): bands, turbulence, storms and a strong limb darkening, as PlanetPS.hlsl.
+    turbulence = (Fractal(np.stack([n[..., 0] * 3.0, n[..., 1] * 9.0, n[..., 2] * 3.0], axis=-1) + offset) - 0.5) * 0.10
+    latitude = n[..., 1] + turbulence
+    streak = Fractal(np.stack([n[..., 0] * 1.5, latitude * 26.0, n[..., 2] * 1.5], axis=-1) + offset * 1.3)
+    bands = np.sin(latitude * 23.0 + offset[0]) * 0.6 + np.sin(latitude * 9.0 + offset[1]) * 0.4
+    surface = mix([0.92, 0.86, 0.72], [0.76, 0.58, 0.40], Smooth(-0.35, 0.35, bands))
+    surface = mix(surface, [0.50, 0.34, 0.22], Smooth(0.55, 0.95, bands) * 0.7)
+    surface = surface * (0.88 + streak[..., None] * 0.24)
+    for storm in range(3):
+      key = offset + np.array([storm * 3.1, storm * 1.7, storm * 5.3])
+      eye = np.array([Hash(key) - 0.5, (Hash(key + [2.0, 0, 0]) - 0.5) * 0.9, 0.55])
+      eye = eye / np.linalg.norm(eye)
+      size = 1.0 if storm == 0 else 0.45
+      apart = n - eye
+      oval = np.sqrt((apart[..., 0] ** 2 + apart[..., 2] ** 2) / 0.13 ** 2 + apart[..., 1] ** 2 / 0.07 ** 2) / size
+      color = [0.78, 0.44, 0.30] if storm == 0 else [0.96, 0.93, 0.86]
+      surface = mix(surface, color, (1 - Smooth(0.55, 1.0, oval)) * 0.85)
+      surface = surface * (1 - 0.18 * (Smooth(0.85, 1.0, oval) - Smooth(1.0, 1.25, oval)))[..., None]
+    surface = surface * (0.30 + 0.70 * np.clip(n[..., 2], 0, 1) ** 0.45)[..., None]
+    air = [0.85, 0.76, 0.60]
+    rimStrength = 0.25
   surface = mix(surface, hazeColor, haze)
   facing = np.sum(n * light, axis=-1)
   daylight = Smooth(-0.18, 0.45, facing)

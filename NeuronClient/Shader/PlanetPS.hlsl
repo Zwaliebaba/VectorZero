@@ -2,7 +2,7 @@
 // image, as a placeholder until the art pass after G0 (D173). Its features come from warped fractal
 // noise over the sphere's normal; a palette and a seed per body make each one its own. Every body of
 // Valen is cold, 95 K at the home group and 42 K at Tessaly, so none has liquid water or clouds of
-// water (D194): at most a faint haze. The day side is lit with a soft terminator, and the rim glows
+// water (D194): at most a faint haze. Hollin, a gas giant, has no surface at all, only cloud decks (D196). The day side is lit with a soft terminator, and the rim glows
 // with the body's air, if it has any. It shares the shapes
 // pipeline's vertex shader and instance record (ShapeVS.hlsl): the quad, the light's parts, and
 //   radius = palette * 4096 + seed, kind 13 with the light in front of the body, 14 behind it.
@@ -114,11 +114,38 @@ float3 Surface(float3 _n, float _palette, float3 _offset, out float _haze, out f
     _air = float3(0.45, 0.65, 0.85);
     _rim = 0.30;
   }
-  else
+  else if (_palette < 3.5)
   {
     // Ash: grey rock, darker seas of old lava, and no air: no haze and no glow at the limb.
     surface = lerp(float3(0.20, 0.20, 0.22), float3(0.58, 0.56, 0.54), smoothstep(0.35, 0.70, height));
     surface *= 0.85 + detail * 0.3;
+  }
+  else
+  {
+    // Gas giant, as Hollin (D196): no surface, only cloud decks in latitude bands of cream, tan and
+    // brown, their edges torn by turbulence and sheared along the bands, a few storm ovals, and a
+    // strong limb darkening where the line of sight runs long through the haze above the decks.
+    const float turbulence = (Fractal(float3(_n.x * 3.0, _n.y * 9.0, _n.z * 3.0) + _offset) - 0.5) * 0.10;
+    const float latitude = _n.y + turbulence;
+    const float streak = Fractal(float3(_n.x * 1.5, latitude * 26.0, _n.z * 1.5) + _offset * 1.3);
+    const float bands = sin(latitude * 23.0 + _offset.x) * 0.6 + sin(latitude * 9.0 + _offset.y) * 0.4;
+    surface = lerp(float3(0.92, 0.86, 0.72), float3(0.76, 0.58, 0.40), smoothstep(-0.35, 0.35, bands));
+    surface = lerp(surface, float3(0.50, 0.34, 0.22), smoothstep(0.55, 0.95, bands) * 0.7);
+    surface *= 0.88 + streak * 0.24;
+    [unroll] for (int storm = 0; storm < 3; ++storm)
+    {
+      const float3 key = _offset + float3((float)storm * 3.1, (float)storm * 1.7, (float)storm * 5.3);
+      const float3 eye = normalize(float3(Hash(key) - 0.5, (Hash(key + float3(2.0, 0.0, 0.0)) - 0.5) * 0.9, 0.55));
+      const float size = storm == 0 ? 1.0 : 0.45;
+      const float3 apart = _n - eye;
+      const float oval = sqrt(dot(apart.xz, apart.xz) / (0.13 * 0.13) + apart.y * apart.y / (0.07 * 0.07)) / size;
+      const float3 stormColor = storm == 0 ? float3(0.78, 0.44, 0.30) : float3(0.96, 0.93, 0.86);
+      surface = lerp(surface, stormColor, (1.0 - smoothstep(0.55, 1.0, oval)) * 0.85);
+      surface *= 1.0 - 0.18 * (smoothstep(0.85, 1.0, oval) - smoothstep(1.0, 1.25, oval));
+    }
+    surface *= 0.30 + 0.70 * pow(saturate(_n.z), 0.45);
+    _air = float3(0.85, 0.76, 0.60);
+    _rim = 0.25;
   }
   return surface;
 }

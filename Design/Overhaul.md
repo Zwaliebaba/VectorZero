@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star and Cradle as an ice moon from the owner's playtest (D189, D194, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest (D189, D194, D196, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -857,6 +857,22 @@ This amends D181's "land, ocean and cloud". ADR-041 holds the engineering.
 **Why.** The owner asked that what is shown follow physics. An Earth-like moon at 8.6 AU breaks that more plainly than anything else on screen.
 
 **Set aside:** a temperate Cradle warmed by Hollin, which no tide warms that much at the surface.
+
+**Decided (D196). Hollin is drawn as a banded super-Jupiter.** The audit under D194 found one more body drawn against its physics. When the system map draws the home group as one world, that world's mark drew the group's first body: Cradle, which until D194 was drawn as an Earth-like sphere. Hollin is a gas giant of about eight Jupiter masses (D193), and the mark now draws Hollin.
+
+Hollin has a palette of its own:
+- latitude bands of cream, tan and brown;
+- band edges torn by turbulence and sheared along the bands;
+- a few storm ovals, one large and reddish, the others small and pale;
+- a strong limb darkening;
+- no surface;
+- a faint cream halo of its upper haze.
+
+The developer's base view outside the system screen draws Hollin behind the moon the same way. Inside the system screen the outpost shows its body alone (D179), so Hollin is not drawn there.
+
+ADR-041 holds the engineering.
+
+**Why.** The group's mark stands for the group, and a group seen as one world from afar is seen as its giant.
 
 ## 3. The outpost's modules
 

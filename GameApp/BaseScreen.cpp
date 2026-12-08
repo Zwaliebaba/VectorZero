@@ -835,15 +835,17 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   const float lightUp = light[1];
   const float lightToward = light[2];
 
-  // Hollin, the gas giant the moon goes round, large and dim behind it to the upper right; then the
-  // moon itself, lit, with a faint halo of the light it scatters.
+  // Hollin, the gas giant the moon goes round, large and dim behind it to the upper right, banded (D196);
+  // then the moon itself, lit, with a faint halo of the light its air scatters, where it has air (D194).
   // Inside the system screen the body stands alone against the stars, as the owner's mockup has it
   // (D179); the giant is the map's to show.
   if (!m_offersSystem)
   {
     const float giant = radius * 1.6f;
     const Point giantCenter = {center.x + radius * 1.45f, center.y - radius * 1.25f};
-    _ui.Draw().FillSphere(giantCenter, giant, Color{0.42f, 0.34f, 0.25f, 0.55f}, lightRight, lightUp, lightToward);
+    const SurfaceLook hollin = SurfaceFor(L"Hollin");
+    _ui.Draw().FillSurface(giantCenter, giant, hollin.palette, hollin.seed, Color{0.55f, 0.55f, 0.55f, 0.55f}, lightRight, lightUp,
+                           lightToward);
   }
   // The body's procedural surface (D181), with its own palette and seed. A faint halo of the light its
   // air scatters, where it has air (D194): none round an ice shell such as Cradle's, or bare rock.
