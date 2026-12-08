@@ -106,13 +106,11 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     }
     pane->screen.OfferSystem(true);
     // The outpost's body is lit from the star exactly as the map lights it (D189, D193): the world's
-    // direction to the star at the middle of the system, seen through the map's tilt.
+    // direction from it to the star, seen through the map's tilt and turn.
     if (body.index < system.BodyCount())
     {
-      const CommonLogic::Vec2 here = system.BodyPositionAt(body, _feed.now.InSeconds());
-      const double elevation = m_map.View().ElevationRadians();
-      pane->screen.FaceStar(static_cast<float>(-here.x), static_cast<float>(-here.y * std::sin(elevation)),
-                            static_cast<float>(here.y * std::cos(elevation)));
+      const NeuronClient::ViewVector light = m_map.LightAt(system.BodyPositionAt(body, _feed.now.InSeconds()));
+      pane->screen.FaceStar(static_cast<float>(light.right), static_cast<float>(light.up), static_cast<float>(light.toward));
     }
     pane->screen.OfferBriefing(m_offersBriefing);
     std::wstring place = L"Outpost";
@@ -211,12 +209,7 @@ BaseSnapshot SystemScreen::RailOver(const Pane* _owner, const SeatFeed& _feed, S
 
 Framing SystemScreen::GroupView(CommonLogic::GroupId _group, const CommonLogic::StarSystem& _system, double _timeSeconds) const
 {
-  const NeuronClient::Size viewport = m_map.Viewport();
-  const double aspect =
-    viewport.width > 0.0f && viewport.height > 0.0f
-      ? static_cast<double>(viewport.width) / static_cast<double>(viewport.height) * std::sin(m_map.View().ElevationRadians())
-      : 1.0;
-  return FrameGroupFor(_group, _system, _timeSeconds, aspect);
+  return FrameGroupFor(_group, _system, _timeSeconds, m_map.PlaneAspect());
 }
 
 Framing SystemScreen::BodyView(CommonLogic::BodyId _body, const CommonLogic::StarSystem& _system, double _timeSeconds) const
@@ -228,8 +221,7 @@ Framing SystemScreen::BodyView(CommonLogic::BodyId _body, const CommonLogic::Sta
 
 Framing SystemScreen::MapViewNow(const CommonLogic::StarSystem& _system, double _timeSeconds) const
 {
-  const CommonLogic::Vec2 center = m_map.View().CenterAt(_system, _timeSeconds);
-  return {{center.x, center.y}, m_map.View().WidthMeters()};
+  return m_map.Now(_system, _timeSeconds);
 }
 
 void SystemScreen::Glide(const Frame& _frame, CommonLogic::BodyId _body)
@@ -258,7 +250,7 @@ void SystemScreen::GlideOut(const Frame& _frame)
   if (m_zoom.ZoomOut(_frame.wallMilliseconds) && !m_mapView.has_value() && m_homeGroup.has_value())
   {
     // The game opened on the base (D91): out to the inner system (D176).
-    m_mapView = m_map.HomeFraming(MapScreen::HomeView::InnerSystem, _frame.system, _frame.seconds, m_map.Viewport());
+    m_mapView = m_map.HomeFraming(SystemFraming::InnerSystem, _frame.system, _frame.seconds);
     m_mapViewInner = true;
   }
 }
@@ -425,7 +417,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     // The glide out ends where the player left the map, or on the inner system the first time.
     if (std::exchange(m_mapViewInner, false))
     {
-      m_map.FrameHome(MapScreen::HomeView::InnerSystem);
+      m_map.FrameHome(SystemFraming::InnerSystem);
     }
     else
     {
@@ -709,12 +701,12 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     m_map.OpenLegend(m_layout.legend);
   }
   {
-    // What one square of the grid is, under the legend button.
+    // What a centimetre is at the middle of the view, under the legend button: the grid is gone (2.18).
     TextStyle grid = _ui.Body();
     grid.emPixels *= 0.72f;
     grid.singleLine = true;
     grid.align = NeuronClient::TextAlign::Trailing;
-    std::wstring text = L"GRID " + m_map.GridLabel();
+    std::wstring text = m_map.ScaleLabel();
     std::ranges::transform(text, text.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
     const float width = std::min(mapArea.Width() - inset * 2.0f, _ui.Pixels(90.0));
     if (landscape)
@@ -818,35 +810,37 @@ void SystemScreen::ShowControls(NeuronClient::Ui& _ui, const Rect& _area)
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   const float half = spacing * 0.25f;
-  // The first row: the framing menu. The map is tilted only (D186).
+  // The first row: the framing menu (D178, D200). The tilt is a gesture, and recenter levels it (2.18).
   const Rect menu = {_area.left, _area.top, _area.right, _area.top + target};
-  const std::optional<MapScreen::HomeView> view = m_map.ShownHomeView();
-  const std::wstring menuWord = !view.has_value()                           ? L"Free view ▾"
-                                : *view == MapScreen::HomeView::InnerSystem ? L"Inner system ▾"
-                                                                            : L"Home group ▾";
+  const std::optional<SystemFraming> view = m_map.ShownFraming();
+  const std::wstring menuWord = !view.has_value()                     ? L"Free view ▾"
+                                : *view == SystemFraming::FullSystem  ? L"Full system ▾"
+                                : *view == SystemFraming::InnerSystem ? L"Inner system ▾"
+                                                                      : L"Home group ▾";
   if (_ui.Button(NeuronClient::MakeId("system-framing"), menu, menuWord, NeuronClient::Emphasis::Secondary))
   {
     _ui.OpenPopover(FRAMING_POPOVER);
   }
   const float rowStep = target + spacing * 0.5f;
   const float menuWidth = std::max(menu.Width(), target * 4.0f);
-  _ui.Popover(FRAMING_POPOVER, menu, {menuWidth, rowStep * 2.0f},
-              [&](NeuronClient::Ui& _inner, const Rect& _content)
-              {
-                const std::array<std::pair<std::wstring_view, MapScreen::HomeView>, 2> options = {
-                  std::pair{L"Inner system", MapScreen::HomeView::InnerSystem}, std::pair{L"Home group", MapScreen::HomeView::HomeGroup}};
-                for (std::size_t index = 0; index < options.size(); ++index)
-                {
-                  const float top = _content.top + rowStep * static_cast<float>(index);
-                  if (_inner.Button(NeuronClient::MakeId("system-framing-option", index),
-                                    {_content.left, top, _content.right, top + target}, options[index].first,
-                                    NeuronClient::Emphasis::Quiet))
-                  {
-                    m_map.FrameHome(options[index].second);
-                    _inner.ClosePopover();
-                  }
-                }
-              });
+  _ui.Popover(
+    FRAMING_POPOVER, menu, {menuWidth, rowStep * 3.0f},
+    [&](NeuronClient::Ui& _inner, const Rect& _content)
+    {
+      const std::array<std::pair<std::wstring_view, SystemFraming>, 3> options = {std::pair{L"Full system", SystemFraming::FullSystem},
+                                                                                  std::pair{L"Inner system", SystemFraming::InnerSystem},
+                                                                                  std::pair{L"Home group", SystemFraming::HomeGroup}};
+      for (std::size_t index = 0; index < options.size(); ++index)
+      {
+        const float top = _content.top + rowStep * static_cast<float>(index);
+        if (_inner.Button(NeuronClient::MakeId("system-framing-option", index), {_content.left, top, _content.right, top + target},
+                          options[index].first, NeuronClient::Emphasis::Quiet))
+        {
+          m_map.FrameHome(options[index].second);
+          _inner.ClosePopover();
+        }
+      }
+    });
 
   // The second row, at the right: zoom in, zoom out, and recenter.
   const float side = target;

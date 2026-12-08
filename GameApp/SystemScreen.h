@@ -7,7 +7,7 @@
 #include "SendSheet.h"
 #include "EventRail.h"
 #include "Framing.h"
-#include "MapScreen.h"
+#include "SystemView.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
 #include "StarSystem.h"
@@ -54,11 +54,11 @@ struct SystemLayout
   std::optional<NeuronClient::Rect> sheet; // the send sheet, opened from the card (D166)
 };
 
-/// The system screen (SA.8, D100, ADR-037, ADR-040): the system map of D59 and a planet screen (D85,
-/// D102) for each outpost the seat has heard of, under one top bar whose two tabs, "Outpost" and
-/// "System map", switch between them, as the keys 1 and 2 do (D175). The map shows the inner system:
-/// the home group live, every far place faded, as last reported, and inspected but not acted on in
-/// stage A (D176). Tapping a body selects it and shows its card; "View base" glides the camera onto
+/// The system screen (SA.8, D100, ADR-037, ADR-040): the system map, which is the 3D system view of
+/// D200 (ADR-045), and a planet screen (D85, D102) for each outpost the seat has heard of, under one
+/// top bar whose two tabs, "Outpost" and "System map", switch between them, as the keys 1 and 2 do
+/// (D175). The map opens on the inner system; a far place is inspected but not acted on in stage A
+/// (D176). Tapping a body selects it and shows its card; "View base" glides the camera onto
 /// the base and opens its planet screen, as a second tap on the selected base does (D177). A pinch out
 /// past the base's widest glides back out (D165). It opens on the home base, the first outpost the seat
 /// heard of (D91).
@@ -111,7 +111,7 @@ public:
   {
     return m_zoom;
   }
-  [[nodiscard]] const MapScreen& Map() const noexcept
+  [[nodiscard]] const SystemView& Map() const noexcept
   {
     return m_map;
   }
@@ -207,7 +207,7 @@ private:
   std::deque<Pane> m_panes; // a deque, so that a pane's BaseFeed, which its orders point at, never moves
   // The seat's own items of the rail: the raids', and the opportunities' (ADR-033).
   std::vector<RailItem> m_raids;
-  MapScreen m_map;
+  SystemView m_map;
   EventRail m_rail; // the map's; each planet screen has its own
   TopBar m_bar;
   SendSheet m_send; // over the map, opened by the card's "Send a ship here" (D166)

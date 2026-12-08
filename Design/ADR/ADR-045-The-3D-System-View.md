@@ -48,6 +48,7 @@ Two conditions shape the build:
 **`GameApp::SystemCamera` holds the system view's camera state, as `MapCamera` does for the map:**
 - **The focus** is an offset from what it follows, held in double. It follows a body or a group's centre as it moves, and it is freed by a pan.
 - **The scale** is in metres per millimetre of screen, between 10^6 (close on a moon) and 3.5 × 10^10 (the full system). That is a range of 35,000.
+  - The widest is the full system with room round it, 118 AU across, which is 3.5 × 10^10 on a 508 mm desktop. A narrower view widens further, so that it holds the full system too: about 2.5 × 10^11 on a phone's 70 mm (slice 4).
 - **The tilt and the turn.**
 - **Recenter** returns the focus to the home group, the tilt to 55° and the turn to 0.
 
@@ -181,7 +182,7 @@ The first commit was the record and the decision, with no code.
 - Everything is relative to the focus in double.
 
 **`GameApp::SystemCamera`** (`SystemCamera.h`, `.cpp`):
-- The scale in m/mm is held to [10^6, 3.5 × 10^10].
+- The scale in m/mm is held to [10^6, 3.5 × 10^10], the widest widened for a narrow view in slice 4.
 - `Zoom` and `Wheel` keep the point under the pivot.
 - `Pan` moves the plane with the finger.
 - `Turn`, `Tilt` and `Level`.
@@ -283,6 +284,72 @@ They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame start
 - the bloom is a corona drawn with a larger reach;
 - the edge light is a corona centred beyond the edge.
 
+### Slice 4: the view replaces the system screen's map
+
+**`GameApp::SystemView`** (`SystemView.h`, `.cpp`) is the system screen's map now. It keeps the calls the screen made on the flat map's confined form, so the screen steers it the same way: framings, zoom steps, recenter, selection, the legend, a glide's place, what is drawn over it, and the star's clock. It draws, back to front:
+- **The backdrop,** on the camera's own basis, so the sky turns and tilts with the camera and does not move with a pan.
+- **The rings,** thin, pale and slightly blue, at the scene's fade.
+- **The discs, far to near.**
+  - The star: its photosphere, then its glow out to 6 radii and 6 mm more.
+  - Every body as `FillSurface` on the body basis (the world turned so the plane's normal is the body's y), lit from the star in view terms.
+  - A halo where there is air (D194, D196).
+  - A point with a ring below 0.6 mm.
+- **The star off the view:** a warm glow at the edge it lies beyond, and its "VALEN  8.6 AU".
+- **What is on the plane,** from the seat's view and brief only:
+  - its orders in flight, dashed;
+  - its ships' courses;
+  - the tracks' circles and stops;
+  - the marks, in the flat map's shapes and colours, now shared in `MapMarks` (`DrawMarkShape`, `MARK_*_COLOR`).
+- **The tags:**
+  - the scene's;
+  - each mark's where there is room;
+  - pointers at the edge to far places and contacts off the view (D176), kept clear of the screen's overlays, the tags and the drawn discs.
+- **Four corners** round the chosen thing (D178).
+
+**Input:**
+- A drag pans the plane.
+- The wheel, a pinch, the + and − buttons and keys zoom about the middle (D187).
+- A tap chooses, in this order: a pointer at the edge, a mark within half a target, then the body under it by `SystemScene::Pick`.
+  - A tap on a group's primary, as Hollin, frames its group, and its moons part.
+  - A tap on nothing clears the selection.
+- Twist, tilt and their keys come in slice 5.
+
+**Framings (D178, D200):**
+- **Full system,** new: the farthest orbit with 15% round it.
+- **Inner system,** as before.
+- **Home group:** the group's widest orbit with 30% round it. The flat map's room for boxed labels is not needed for spheres with compact tags.
+- Each framing levels the view to 55°, as recenter does (2.18).
+
+**The scene:**
+- It takes what the screen draws over as obstacles for its tags.
+- The home base's line is "home base · live", and the seat docked there is "YOU" on its tag (D169).
+- A tag with no room for its line is tried again with a short one ("home group", or the name alone).
+- Above and below its body, a tag slides along so as to stay on the screen.
+
+**The system screen:**
+- The outpost's light is `SystemView::LightAt`, the direction to the star through the view's tilt and turn.
+- A group's framing for the glide uses the view's plane aspect.
+- The grid's line under the legend is now the scale at the focus: "1 CM ≈ 0.25 AU · 2 MIN LIGHT". The grid is dropped (2.18).
+- The framing menu has three entries.
+
+**The Desk** keeps the flat map (`MapScreen`), unchanged but for its switch taking the new input kinds as nothing.
+
+**Tests:**
+- `SystemScreenTests` follow the view:
+  - the inner system on opening;
+  - the star sized by the scene and glowing past 6 radii, smaller zoomed out and larger in;
+  - "CRADLE  · YOU" and "home base · live" in the home group;
+  - Tessaly's pointer;
+  - every zoom about the middle;
+  - the widest bound.
+- `SystemViewTests`, new:
+  - a tap picks the body under it at the three framings on the phone and the tablet;
+  - the full system fits even the phone;
+  - a tap on Hollin frames its group and the moons part;
+  - the view draws one disc for each body of the known system and nothing else.
+
+**Previews:** `Shoot.py` has the mockups' three zooms on every size at day 2, 08:26: `{d,t,p}-view-full`, `-mid` and `-group`. The mockups' turn and tilt come with slice 5.
+
 ### Not done yet
 
-Slices 4 and 5.
+Slice 5.

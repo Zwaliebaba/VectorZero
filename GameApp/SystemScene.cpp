@@ -277,7 +277,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
   {
     return scene;
   }
-  std::vector<NeuronClient::Rect> taken;
+  std::vector<NeuronClient::Rect> taken = _input.covered;
   if (scene.starEdge.has_value())
   {
     const NeuronClient::Size size = _input.measure(scene.starEdge->text, false);
@@ -311,9 +311,13 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     {
       tag.name += std::format(L"  · {} moon{}", disc.foldedMoons, disc.foldedMoons == 1 ? L"" : L"s");
     }
+    if (disc.kind == SceneDiscKind::Body && disc.body.has_value() && disc.body == _input.docked)
+    {
+      tag.name += L"  · YOU";
+    }
     if (disc.kind == SceneDiscKind::Body && disc.body == _input.home)
     {
-      tag.line = L"home base";
+      tag.line = L"home base · live";
     }
     else if (disc.kind == SceneDiscKind::Primary && _input.home.has_value() && disc.group == system.BodyAt(*_input.home).group)
     {
@@ -324,32 +328,53 @@ SystemScene BuildSystemScene(const SceneInput& _input)
       const CommonLogic::Vec2 from = home.value_or(CommonLogic::Vec2{});
       tag.line = SceneDistanceText(std::hypot(disc.worldMeters.x - from.x, disc.worldMeters.y - from.y));
     }
-    const NeuronClient::Size name = _input.measure(tag.name, true);
-    const NeuronClient::Size line = tag.line.empty() ? NeuronClient::Size{} : _input.measure(tag.line, false);
-    const float width = std::max(name.width, line.width) + padding;
-    const float height = name.height + line.height;
+    // A tag with no room for its whole line is tried again with a short one: "home group" for the
+    // home group's primary, and the name alone for anything else.
+    const bool homePrimary = tag.line.starts_with(L"home group");
+    std::vector<std::wstring> lines = {tag.line};
+    if (!tag.line.empty())
+    {
+      lines.emplace_back(homePrimary ? L"home group" : L"");
+    }
     const float r = std::max(disc.radiusPixels, static_cast<float>(SCENE_FINDABLE_MILLIMETERS * pixelsPerMillimeter));
-    const std::array<NeuronClient::Point, 4> corners = {
-      NeuronClient::Point{disc.pixel.x + r + gap, disc.pixel.y - height * 0.5f},
-      NeuronClient::Point{disc.pixel.x - r - gap - width, disc.pixel.y - height * 0.5f},
-      NeuronClient::Point{disc.pixel.x - width * 0.5f, disc.pixel.y - r - gap - height},
-      NeuronClient::Point{disc.pixel.x - width * 0.5f, disc.pixel.y + r + gap},
-    };
     const NeuronClient::Rect own = {disc.pixel.x - disc.radiusPixels, disc.pixel.y - disc.radiusPixels, disc.pixel.x + disc.radiusPixels,
                                     disc.pixel.y + disc.radiusPixels};
-    for (const NeuronClient::Point corner : corners)
+    const NeuronClient::Size name = _input.measure(tag.name, true);
+    std::optional<std::pair<NeuronClient::Rect, std::size_t>> placed; // where, and with which line
+    for (std::size_t choice = 0; choice < lines.size() && !placed.has_value(); ++choice)
     {
-      const NeuronClient::Rect rect = {corner.x, corner.y, corner.x + width, corner.y + height};
-      const bool inside = rect.left > 2.0f && rect.top > 2.0f && rect.right < viewport.width - 2.0f && rect.bottom < viewport.height - 2.0f;
-      const bool clear =
-        std::ranges::none_of(taken, [&](const NeuronClient::Rect& _other) { return _other != own && Overlap(rect, _other); });
-      if (inside && clear)
+      const std::wstring& candidate = lines[choice];
+      const NeuronClient::Size line = candidate.empty() ? NeuronClient::Size{} : _input.measure(candidate, false);
+      const float width = std::max(name.width, line.width) + padding;
+      const float height = name.height + line.height;
+      // Above and below, a tag slides along to stay on the screen, as by a body near its edge.
+      const float across = std::clamp(disc.pixel.x - width * 0.5f, 3.0f, std::max(3.0f, viewport.width - 3.0f - width));
+      const std::array<NeuronClient::Point, 4> corners = {
+        NeuronClient::Point{disc.pixel.x + r + gap, disc.pixel.y - height * 0.5f},
+        NeuronClient::Point{disc.pixel.x - r - gap - width, disc.pixel.y - height * 0.5f},
+        NeuronClient::Point{across, disc.pixel.y - r - gap - height},
+        NeuronClient::Point{across, disc.pixel.y + r + gap},
+      };
+      for (const NeuronClient::Point corner : corners)
       {
-        tag.rect = rect;
-        taken.push_back(rect);
-        scene.tags.push_back(std::move(tag));
-        break;
+        const NeuronClient::Rect rect = {corner.x, corner.y, corner.x + width, corner.y + height};
+        const bool inside =
+          rect.left > 2.0f && rect.top > 2.0f && rect.right < viewport.width - 2.0f && rect.bottom < viewport.height - 2.0f;
+        const bool clear =
+          std::ranges::none_of(taken, [&](const NeuronClient::Rect& _other) { return _other != own && Overlap(rect, _other); });
+        if (inside && clear)
+        {
+          placed = std::pair{rect, choice};
+          break;
+        }
       }
+    }
+    if (placed.has_value())
+    {
+      tag.rect = placed->first;
+      tag.line = std::move(lines[placed->second]);
+      taken.push_back(placed->first);
+      scene.tags.push_back(std::move(tag));
     }
   }
   return scene;

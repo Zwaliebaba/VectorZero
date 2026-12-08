@@ -14,6 +14,10 @@ namespace GameApp
 /// 2.18): from close on a moon to the full system with Tessaly's ring and room round it.
 inline constexpr double SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER = 1.0e6;
 inline constexpr double SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER = 3.5e10;
+/// What the widest view holds across the view, however narrow: the full system with room round it,
+/// 118 AU, as the widest scale holds it across a 508 mm desktop. A view narrower than that, as a
+/// phone's, widens further, so that the full system fits it too (ADR-045).
+inline constexpr double SYSTEM_VIEW_WIDEST_ACROSS_METERS = SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER * 508.0;
 /// Narrower than this the focus moves with the group nearest it, as the flat map's does (ADR-017).
 inline constexpr double SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER = 1.0e8;
 /// A wheel notch away from the player narrows the view by this factor.
@@ -38,6 +42,13 @@ public:
   /// Moves the focus so that the point of the plane under a finger that moved by _deltaPixels follows it.
   void Pan(NeuronClient::Point _from, NeuronClient::Point _deltaPixels, NeuronClient::Size _viewport, double _pixelsPerMillimeter,
            const CommonLogic::StarSystem& _system, double _timeSeconds);
+
+  /// The view is _millimeters across: the widest scale is held so that it still holds the full system.
+  void FitWidest(double _millimeters) noexcept;
+  [[nodiscard]] double WidestMetersPerMillimeter() const noexcept
+  {
+    return m_widestMetersPerMillimeter;
+  }
 
   /// Turns the view about the focus by _radians.
   void Turn(double _radians) noexcept;
@@ -79,10 +90,11 @@ private:
   std::optional<CommonLogic::GroupId> m_followed;
   CommonLogic::Vec2 m_offsetMeters; // the focus, from the star or from the followed group's centre
   double m_metersPerMillimeter = SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER;
+  double m_widestMetersPerMillimeter = SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER;
   NeuronClient::PerspectiveCamera m_camera; // holds the tilt and the turn
 };
 
-/// _metersPerMillimeter held to the view's range.
-[[nodiscard]] double ClampSystemScale(double _metersPerMillimeter) noexcept;
+/// _metersPerMillimeter held to the view's range, whose widest is _widest.
+[[nodiscard]] double ClampSystemScale(double _metersPerMillimeter, double _widest = SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER) noexcept;
 
 } // namespace GameApp

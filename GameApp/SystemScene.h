@@ -110,7 +110,10 @@ struct SceneInput
   const NeuronClient::PerspectiveCamera* camera = nullptr;
   double pixelsPerMillimeter = 1.0;
   std::wstring starName = L"Valen";
-  std::optional<CommonLogic::BodyId> home; // distances on the tags are from here
+  std::optional<CommonLogic::BodyId> home;   // distances on the tags are from here
+  std::optional<CommonLogic::BodyId> docked; // the seat is docked here: "YOU" on its tag (D169)
+  /// What the screen draws over the view, in the viewport's pixels: no tag is placed under it.
+  std::vector<NeuronClient::Rect> covered;
   /// The size of a tag's two lines, for placing it.
   std::function<NeuronClient::Size(std::wstring_view, bool)> measure; // the text, and whether it is a name
 };

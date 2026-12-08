@@ -2,6 +2,7 @@
 
 #include "MapMarks.h"
 
+#include "DrawList.h"
 #include "Framing.h"
 #include "ShipKind.h"
 #include "Tuning.h"
@@ -265,6 +266,39 @@ EclipticGrid GridFor(const NeuronClient::Camera& _camera)
     addLine({left, y}, {right, y});
   }
   return grid;
+}
+
+void DrawMarkShape(NeuronClient::DrawList& _draw, MarkShape _shape, NeuronClient::Point _center, float _radius, NeuronClient::Color _color)
+{
+  const NeuronClient::Rect square = {_center.x - _radius, _center.y - _radius, _center.x + _radius, _center.y + _radius};
+  const float stroke = std::max(1.5f, _radius * 0.35f);
+  switch (_shape)
+  {
+  case MarkShape::Disc:
+    _draw.FillCircle(_center, _radius, _color);
+    break;
+  case MarkShape::Ring:
+    _draw.StrokeCircle(_center, _radius, stroke, _color);
+    break;
+  case MarkShape::Dotted:
+    _draw.StrokeCircle(_center, _radius, stroke, _color);
+    _draw.FillCircle(_center, _radius * 0.35f, _color);
+    break;
+  case MarkShape::Cross:
+    _draw.Line({square.left, square.top}, {square.right, square.bottom}, stroke, _color);
+    _draw.Line({square.left, square.bottom}, {square.right, square.top}, stroke, _color);
+    break;
+  case MarkShape::Square:
+    _draw.FillRect(square, _color);
+    break;
+  case MarkShape::Hollow:
+    _draw.StrokeRect(square, _color, stroke);
+    break;
+  case MarkShape::Seat:
+    _draw.StrokeRect(square.Inflated(_radius * 0.3f), _color, stroke);
+    _draw.FillCircle(_center, _radius * 0.45f, _color);
+    break;
+  }
 }
 
 } // namespace GameApp

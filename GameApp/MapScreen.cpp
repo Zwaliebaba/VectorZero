@@ -78,9 +78,9 @@ constexpr double CONTROL_VISUAL_MILLIMETERS = 6.0;
 /// The legend's popover, and the chooser's, are this wide at most.
 constexpr double POPOVER_WIDTH_MILLIMETERS = 75.0;
 
-constexpr Color CONTACT_COLOR = {0.827f, 0.553f, 0.502f, 1.0f};
-constexpr Color SHIP_COLOR = {0.580f, 0.765f, 0.894f, 1.0f};
-constexpr Color TRADER_COLOR = {0.694f, 0.753f, 0.796f, 1.0f}; // the theme's steel: neither yours nor an enemy's
+constexpr Color CONTACT_COLOR = MARK_CONTACT_COLOR;
+constexpr Color SHIP_COLOR = MARK_SHIP_COLOR;
+constexpr Color TRADER_COLOR = MARK_TRADER_COLOR; // the theme's steel: neither yours nor an enemy's
 constexpr Color GRID_COLOR = {0.40f, 0.57f, 0.71f, 0.085f};
 /// A mark's shadow is this many times as wide as the mark, and drawn in its colour at this strength:
 /// on the dark of space a shadow has to be lighter than what it falls on to be seen at all.
@@ -306,35 +306,7 @@ private:
 
 void DrawShape(DrawList& _draw, MarkShape _shape, Point _center, float _radius, Color _color)
 {
-  const Rect square = {_center.x - _radius, _center.y - _radius, _center.x + _radius, _center.y + _radius};
-  const float stroke = std::max(1.5f, _radius * 0.35f);
-  switch (_shape)
-  {
-  case MarkShape::Disc:
-    _draw.FillCircle(_center, _radius, _color);
-    break;
-  case MarkShape::Ring:
-    _draw.StrokeCircle(_center, _radius, stroke, _color);
-    break;
-  case MarkShape::Dotted:
-    _draw.StrokeCircle(_center, _radius, stroke, _color);
-    _draw.FillCircle(_center, _radius * 0.35f, _color);
-    break;
-  case MarkShape::Cross:
-    _draw.Line({square.left, square.top}, {square.right, square.bottom}, stroke, _color);
-    _draw.Line({square.left, square.bottom}, {square.right, square.top}, stroke, _color);
-    break;
-  case MarkShape::Square:
-    _draw.FillRect(square, _color);
-    break;
-  case MarkShape::Hollow:
-    _draw.StrokeRect(square, _color, stroke);
-    break;
-  case MarkShape::Seat:
-    _draw.StrokeRect(square.Inflated(_radius * 0.3f), _color, stroke);
-    _draw.FillCircle(_center, _radius * 0.45f, _color);
-    break;
-  }
+  DrawMarkShape(_draw, _shape, _center, _radius, _color);
 }
 
 /// What a mark on the map stands for, as another screen names it.
@@ -1130,6 +1102,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       break;
     case NeuronClient::InputKind::Press:
     case NeuronClient::InputKind::LongPress:
+    case NeuronClient::InputKind::Twist: // the 2D map neither turns nor tilts (ADR-045)
+    case NeuronClient::InputKind::Tilt:
       break;
     }
   }

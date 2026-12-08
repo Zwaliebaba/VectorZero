@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Camera.h"
+#include "Color.h"
 #include "Flight.h"
 #include "Geometry.h"
 #include "Ids.h"
@@ -17,6 +18,11 @@
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace NeuronClient
+{
+class DrawList;
+}
 
 namespace GameApp
 {
@@ -79,6 +85,15 @@ struct TrackLook
 };
 
 [[nodiscard]] TrackLook LookOf(CommonLogic::TrackState _state) noexcept;
+
+/// The colours of the marks, on the flat map and the 3D system view alike: a contact, one of the
+/// seat's own ships, and the trader's ship, the theme's steel, neither yours nor an enemy's (D140).
+inline constexpr NeuronClient::Color MARK_CONTACT_COLOR = {0.827f, 0.553f, 0.502f, 1.0f};
+inline constexpr NeuronClient::Color MARK_SHIP_COLOR = {0.580f, 0.765f, 0.894f, 1.0f};
+inline constexpr NeuronClient::Color MARK_TRADER_COLOR = {0.694f, 0.753f, 0.796f, 1.0f};
+
+/// Draws a mark of _shape, _radius about _center.
+void DrawMarkShape(NeuronClient::DrawList& _draw, MarkShape _shape, NeuronClient::Point _center, float _radius, NeuronClient::Color _color);
 
 /// What is written beside a track's mark: its state's word and how old it is. "Held · seen 4 min
 /// ago", "Held · stops Tue 14:05", "On rails · dark 3 h 12 min", "Bounded · dark 5 h 0 min",
