@@ -159,18 +159,7 @@ void OrderRecord::Serialize(NeuronCore::SaveArchive& _archive)
   SerializeOptionalTime(_archive, acknowledged);
   SerializeOptionalTime(_archive, resultKnown);
   _archive.Value(lapsed);
-  bool refused = refusal.has_value();
-  _archive.Value(refused);
-  auto reason = refusal.value_or(BuildRefusal::NoSuchOutpost);
-  _archive.Value(reason);
-  if (_archive.IsReading())
-  {
-    refusal = refused ? std::optional<BuildRefusal>{reason} : std::nullopt;
-  }
-  if (static_cast<std::uint8_t>(reason) > static_cast<std::uint8_t>(BuildRefusal::GoodsShort))
-  {
-    _archive.Fail();
-  }
+  SerializeBuildRefusal(_archive, refusal, researchRefusal);
   // A ship order refused when it landed, and why (SA.3, ADR-034).
   SerializeRefusal(_archive, shipRefusal, ShipRefusal::GoodsShort);
   SerializeRefusal(_archive, sendRefusal, SendRefusal::GoodsShort);
@@ -324,6 +313,7 @@ void PlaceView::Receive(const OrderResult& _result, SimTime _received)
     record->refusal = _result.refusal;
     record->shipRefusal = _result.shipRefusal;
     record->sendRefusal = _result.sendRefusal;
+    record->researchRefusal = _result.researchRefusal;
   }
 }
 
@@ -404,6 +394,39 @@ void PlaceView::Receive(const OpportunityReport& _report, SimTime _received)
   else if (reading->report.Progress() < _report.Progress())
   {
     *reading = OpportunityReading{_report, _received};
+  }
+}
+
+void PlaceView::Receive(const ResearchReport& _report, SimTime _received)
+{
+  // The latest of the research's reports: one sent earlier that arrives later changes nothing.
+  if (!m_research.has_value() || m_research->report.asOf <= _report.asOf)
+  {
+    m_research = ResearchReading{_report, _received};
+  }
+}
+
+void ResearchReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  report.Serialize(_archive);
+  received.Serialize(_archive);
+}
+
+void PlaceView::SerializeResearch(NeuronCore::SaveArchive& _archive)
+{
+  bool present = m_research.has_value();
+  _archive.Value(present);
+  if (_archive.IsReading())
+  {
+    m_research.reset();
+    if (present && _archive.IsGood())
+    {
+      m_research.emplace();
+    }
+  }
+  if (m_research.has_value())
+  {
+    m_research->Serialize(_archive);
   }
 }
 

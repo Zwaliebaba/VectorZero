@@ -85,7 +85,14 @@ These are SA.10's acceptance (`MvpPlan.md`):
 
 Counts of `TEST_METHOD`s against main at 1bcf63f: `CommonLogicTests` 135 to 136, `GameAppTests` 213 to 216, `GameLogicTests` 259 to 261.
 
-**Measured.** In `FirstSessionTests`' scripted week, three things in flight are first possible with Command 2, which the run reports done 15 h 50 min after the start. Command 1's queue holds two builds, and the seat has no order today for research, or for taking an opportunity. So in today's build a newcomer cannot reach D50's first session within a first sitting.
+**Measured.** In `FirstSessionTests`' scripted week, before research orders, three things in flight were first possible with Command 2, which the run reports done 15 h 50 min after the start. Command 1's queue holds two builds, and the seat had no order for research. So a newcomer could not reach D50's first session within a first sitting.
+
+**Measured again, with research orders** (ADR-031, "Extended: research orders"; 8 December 2026). In `FirstSessionTests`' `ResearchBringsThreeThingsInFlightWithinTheFirstSession`, a scripted player does three things a minute in: it queues a Lab and Mine 2, and sets the standing answer. Once the seat hears the Lab stand, it researches the settler ship and queues the guard ship behind it.
+- The row is written **9 minutes after the start**, 19:09 on the player's clock, within the first session's 45 minutes (Model.py's `FIRST_SESSION_MINUTES`).
+- At that moment, in flight: Mine 2, due in 21 minutes; the settler ship, due in 12 hours; and the guard ship, waiting.
+- The Lab takes its 8 minutes from the first minute, and the two research orders, sent at Cradle, land as they are sent.
+
+So D50's three things in flight and a standing answer now fit in one sitting. The spread D50 asks for is something within hours and something tomorrow, but not yet something next week. A survey ship sent to Marrow would add that (`Overhaul.md` 2.9). The test asserts the moment falls within the first session and logs it; it does not pin it. Measured with the Linux preview build (`Tools/ScreenPreview`) under GCC 13, running the test suite against a stand-in for the MSTest framework.
 
 ## What it forecloses
 

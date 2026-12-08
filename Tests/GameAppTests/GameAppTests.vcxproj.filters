@@ -41,6 +41,9 @@
     <ClCompile Include="BaseViewTests.cpp">
       <Filter>Base</Filter>
     </ClCompile>
+    <ClCompile Include="ResearchViewTests.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
     <ClCompile Include="DevControlsTests.cpp">
       <Filter>Developer</Filter>
     </ClCompile>

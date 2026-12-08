@@ -216,6 +216,7 @@
     <ClCompile Include="MapMarksTests.cpp" />
     <ClCompile Include="MapScreenTests.cpp" />
     <ClCompile Include="MapTransitTests.cpp" />
+    <ClCompile Include="ResearchViewTests.cpp" />
     <ClCompile Include="RunFileTests.cpp" />
     <ClCompile Include="SavePolicyTests.cpp" />
     <ClCompile Include="SeatReadingTests.cpp" />

@@ -8,6 +8,7 @@
 #include "SimTime.h"
 #include "StartingOutpost.h"
 #include "Universe.h"
+#include "World.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -42,6 +43,16 @@ constexpr std::size_t RESEARCH_COUNT_BYTES = 8;
 // count of research (ADR-032): the count of the Shipyards, the one Shipyard's empty queue, and the
 // counts of the ships and surveys.
 constexpr std::size_t SHIPS_TAIL_BYTES = std::size_t{4} * 8;
+
+/// What research orders add at the very end of a save, after the count of research: each place's
+/// research reading, a presence byte and the reading (ADR-031, "research orders").
+[[nodiscard]] std::size_t ResearchReadingsBytes(const GameLogic::Universe& _universe)
+{
+  GameLogic::World world = _universe.Truth();
+  NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForWriting();
+  world.SerializeResearchReadings(archive);
+  return archive.Bytes().size();
+}
 
 [[nodiscard]] CommonLogic::BodyId Halla(const GameLogic::Universe& _universe)
 {
@@ -892,9 +903,11 @@ public:
     Assert::IsFalse(Loads(earlier));
 
     // The outposts end with the last build of the queue, the Depot under way: its time of being done,
-    // moved a millisecond, no longer matches its pending event. After it comes the count of research.
+    // moved a millisecond, no longer matches its pending event. After it comes the count of research,
+    // then the places' research readings.
+    const std::size_t readings = ResearchReadingsBytes(outpost.universe);
     std::vector<std::byte> moved = bytes;
-    const std::size_t done = moved.size() - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - 8;
+    const std::size_t done = moved.size() - readings - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - 8;
     moved[done] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[done]) + 1);
     Assert::IsFalse(Loads(moved));
 
@@ -902,14 +915,19 @@ public:
     // 0, is refused.
     std::vector<std::byte> shared = bytes;
     const std::size_t depotSite =
-      shared.size() - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
+      shared.size() - readings - SHIPS_TAIL_BYTES - RESEARCH_COUNT_BYTES - 14 - 8 - std::size_t{CommonLogic::MODULE_KIND_COUNT} + 3;
     Assert::IsTrue(shared[depotSite] == std::byte{3});
     shared[depotSite] = std::byte{0};
     Assert::IsFalse(Loads(shared));
 
+    // Cut short before the readings, the save is cut inside the research, and refused. Cut at the
+    // readings themselves, it is a save from before research orders, which loads (ADR-031).
     std::vector<std::byte> truncated = bytes;
-    truncated.pop_back();
+    truncated.resize(truncated.size() - readings - 1);
     Assert::IsFalse(Loads(truncated));
+    std::vector<std::byte> before = bytes;
+    before.resize(before.size() - readings);
+    Assert::IsTrue(Loads(before));
   }
 };
 

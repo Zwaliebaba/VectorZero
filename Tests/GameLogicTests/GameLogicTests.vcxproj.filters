@@ -116,6 +116,9 @@
     <ClCompile Include="ResearchTests.cpp">
       <Filter>Research</Filter>
     </ClCompile>
+    <ClCompile Include="ResearchOrderTests.cpp">
+      <Filter>Research</Filter>
+    </ClCompile>
     <ClCompile Include="RunRecorderTests.cpp">
       <Filter>Events</Filter>
     </ClCompile>

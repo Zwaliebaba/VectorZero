@@ -786,7 +786,12 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
   order.ship = _request.ship;
   order.shipPlace = _request.shipPlace;
   order.errand = _request.errand;
-  order.opportunity = _request.opportunity;
+  // A research order's item and an opportunity share their place on disk (ADR-031): each kind keeps
+  // only its own, so what is saved reads back the same.
+  const bool researchOrder =
+    _request.kind == CommonLogic::OrderKind::StartResearch || _request.kind == CommonLogic::OrderKind::CancelResearch;
+  order.opportunity = researchOrder ? 0 : _request.opportunity;
+  order.research = researchOrder ? _request.research : CommonLogic::ResearchItem::SettlerShip;
   const PlaceId seatPlace = m_seats[_seat.index];
   m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));
   Send(order, PlacePositionAt(seatPlace, _now.InSeconds()), seatPlace, _request.recipient, _now, _delayScaleHundredths, _queue);
@@ -853,14 +858,15 @@ std::optional<CommonLogic::Order> World::CarryOut(PlaceId _place, std::uint64_t 
 
 void World::ReportResult(PlaceId _place, const CommonLogic::Order& _order, bool _lapsed, SimTime _now, std::int32_t _delayScaleHundredths,
                          EventQueue& _queue, std::optional<CommonLogic::BuildRefusal> _refusal,
-                         std::optional<CommonLogic::ShipRefusal> _shipRefusal, std::optional<CommonLogic::SendRefusal> _sendRefusal)
+                         std::optional<CommonLogic::ShipRefusal> _shipRefusal, std::optional<CommonLogic::SendRefusal> _sendRefusal,
+                         std::optional<CommonLogic::ResearchRefusal> _researchRefusal)
 {
   if (_order.seat.index >= m_seats.size())
   {
     return;
   }
-  Send(CommonLogic::OrderResult{_order.id, _lapsed, _refusal, _shipRefusal, _sendRefusal}, PlacePositionAt(_place, _now.InSeconds()),
-       _place, m_seats[_order.seat.index], _now, _delayScaleHundredths, _queue);
+  Send(CommonLogic::OrderResult{_order.id, _lapsed, _refusal, _shipRefusal, _sendRefusal, _researchRefusal},
+       PlacePositionAt(_place, _now.InSeconds()), _place, m_seats[_order.seat.index], _now, _delayScaleHundredths, _queue);
 }
 
 bool World::IsCarryingOut(PlaceId _place, std::uint64_t _orderId) const noexcept
@@ -1906,6 +1912,14 @@ CommonLogic::ResponseBudget World::ResponseBudgetOf(SettlementId _settlement, Co
   inputs.helpers = helpers;
   inputs.seatMeters = PlacePositionAt(m_seats.at(_seat.index), _now.InSeconds());
   return CommonLogic::AssessResponse(m_system, inputs, _now, _delayScaleHundredths);
+}
+
+void World::SerializeResearchReadings(NeuronCore::SaveArchive& _archive)
+{
+  for (Place& place : m_places)
+  {
+    place.view.SerializeResearch(_archive);
+  }
 }
 
 void World::Serialize(NeuronCore::SaveArchive& _archive)

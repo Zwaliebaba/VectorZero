@@ -113,6 +113,18 @@ constexpr NeuronClient::WidgetId UPGRADE_PICKER = NeuronClient::MakeId("base-upg
   return static_cast<float>(std::clamp(done, 0.0, 1.0));
 }
 
+/// How far along an item of the Lab's queue is, from 0 to 1.
+[[nodiscard]] float Progress(const BaseResearchEntry& _entry, SimTime _now) noexcept
+{
+  const std::optional<SimTime> start = _entry.Start();
+  if (!start.has_value() || _entry.finishes <= *start)
+  {
+    return 0.0f;
+  }
+  const double done = (_now - *start).InSeconds() / (_entry.finishes - *start).InSeconds();
+  return static_cast<float>(std::clamp(done, 0.0, 1.0));
+}
+
 /// What a row of the queue builds: "Upgrading Mine 1", or a new module on its site.
 [[nodiscard]] std::wstring QueueLine(const BaseQueueEntry& _entry)
 {
@@ -123,6 +135,62 @@ constexpr NeuronClient::WidgetId UPGRADE_PICKER = NeuronClient::MakeId("base-upg
 }
 
 } // namespace
+
+std::vector<BaseScreen::QueueRow> BaseScreen::QueueRows(const BaseSnapshot& _base, bool _landscape)
+{
+  std::vector<QueueRow> rows;
+  // The builds, up to three in landscape (D180).
+  const std::size_t builds = std::min<std::size_t>(_base.queue.size(), 3);
+  for (std::size_t index = 0; index < builds; ++index)
+  {
+    const BaseQueueEntry& entry = _base.queue[index];
+    const BaseSite* held = entry.site < _base.sites.size() ? &_base.sites[entry.site] : nullptr;
+    QueueRow row;
+    row.sign = entry.kind;
+    row.title = ModuleLevelName(entry.kind, entry.level);
+    row.state = !entry.UnderWay()                           ? std::wstring(L"Waiting")
+                : held != nullptr && held->kind.has_value() ? std::wstring(L"Upgrade in progress")
+                                                            : std::wstring(L"Construction in progress");
+    row.underWay = entry.UnderWay();
+    row.finishes = entry.finishes;
+    row.progress = Progress(entry, _base.now);
+    row.site = entry.site;
+    rows.push_back(std::move(row));
+  }
+  // The Lab's queue, a row an item, after the builds (ADR-031). Its slots are the Lab's, not the
+  // build queue's, so the row names its own and the heading does not count it (on a phone, the slot alone, which is all its strip holds); a tap opens the Lab's sheet on its research.
+  std::optional<std::uint32_t> lab;
+  for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
+  {
+    if (_base.sites[site].kind == ModuleKind::Lab)
+    {
+      lab = site;
+    }
+  }
+  for (std::size_t place = 0; place < _base.research.size(); ++place)
+  {
+    const BaseResearchEntry& entry = _base.research[place];
+    QueueRow row;
+    row.sign = ModuleKind::Lab;
+    row.title = ResearchLabel(entry.item);
+    row.state = _landscape ? std::format(L"Lab {} of {} · {}", place + 1, CommonLogic::RESEARCH_QUEUE_SLOTS,
+                                         entry.UnderWay() ? L"in progress" : L"waiting")
+                           : std::format(L"Lab {} of {}", place + 1, CommonLogic::RESEARCH_QUEUE_SLOTS);
+    row.underWay = entry.UnderWay();
+    row.finishes = entry.finishes;
+    row.progress = Progress(entry, _base.now);
+    row.site = lab;
+    row.research = true;
+    rows.push_back(std::move(row));
+  }
+  // The phone's strip has room for one: what finishes first, of the builds and the research.
+  if (!_landscape && rows.size() > 1)
+  {
+    const auto first = std::ranges::min_element(rows, {}, &QueueRow::finishes);
+    rows = {*first};
+  }
+  return rows;
+}
 
 void BaseScreen::OpenSend(const SendRequest& _request) noexcept
 {
@@ -368,7 +436,18 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     // A built Shipyard's sheet offers its ships too (SA.3).
     const bool shipyard = site < _base.sites.size() && _base.sites[site].kind == ModuleKind::Shipyard;
     const std::vector<ShipOffer> ships = shipyard ? _orders.ShipOffers() : std::vector<ShipOffer>{};
-    const SiteSheetResult sheet = m_sheet.Show(_ui, *sheetArea, _base, offers, ships);
+    // And a built Lab's, its research (ADR-031).
+    const bool lab = site < _base.sites.size() && _base.sites[site].kind == ModuleKind::Lab;
+    const std::vector<ResearchOffer> research = lab ? _orders.ResearchOffers() : std::vector<ResearchOffer>{};
+    const SiteSheetResult sheet = m_sheet.Show(_ui, *sheetArea, _base, offers, ships, research);
+    if (sheet.startResearch.has_value() && _orders.StartResearch(*sheet.startResearch))
+    {
+      result.queued = true;
+    }
+    if (sheet.cancelResearch.has_value() && _orders.CancelResearch(*sheet.cancelResearch))
+    {
+      result.queued = true;
+    }
     if (sheet.orderShip.has_value() && _orders.OrderShip(*sheet.orderShip))
     {
       result.queued = true;
@@ -1250,7 +1329,7 @@ float BaseScreen::QueuePanelHeight(const NeuronClient::Ui& _ui, const BaseSnapsh
   const float padding = _ui.Pixels(PANEL_PADDING_MILLIMETERS) * (_landscape ? 1.0f : 0.5f);
   const float line = _ui.Measure(L"0", _ui.Body(), 1000.0f).height;
   const float target = _ui.TargetPixels();
-  const std::size_t rows = std::min<std::size_t>(_base.queue.size(), _landscape ? 3 : 1);
+  const std::size_t rows = QueueRows(_base, _landscape).size();
   return padding * 2.0f + line * (_landscape ? 1.8f : 1.3f) + static_cast<float>(rows) * (target * 1.25f + padding * 0.5f) + target +
          padding * 0.5f;
 }
@@ -1286,42 +1365,38 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   y += heading + (compact ? 0.0f : line * 0.2f);
 
   // Each build: its sign, its name and level, its state, the time left, and how far along it is. A
-  // tap opens its site's sheet, which has Cancel (D180).
-  const std::size_t rows = std::min<std::size_t>(_base.queue.size(), m_layout.landscape ? 3 : 1);
-  for (std::size_t index = 0; index < rows; ++index)
+  // tap opens its site's sheet, which has Cancel (D180). After the builds, the Lab's queue, a row an
+  // item, whose tap opens the Lab's sheet on its research, which has Cancel (ADR-031).
+  const std::vector<QueueRow> queueRows = QueueRows(_base, m_layout.landscape);
+  for (std::size_t index = 0; index < queueRows.size(); ++index)
   {
-    const BaseQueueEntry& entry = _base.queue[index];
+    const QueueRow& entry = queueRows[index];
     const Rect row = {inner.left, y, inner.right, y + target * 1.25f};
-    const bool building = entry.UnderWay();
+    const bool building = entry.underWay;
     draw.FillRect(row, building ? theme.needs.WithAlpha(0.08f) : theme.background.WithAlpha(0.4f));
     draw.StrokeRect(row, building ? theme.needs.WithAlpha(0.5f) : theme.mutedText.WithAlpha(0.25f), 1.0f);
     draw.FillRect({row.left, row.top, row.left + 2.0f, row.bottom}, building ? theme.needs : theme.mutedText);
     const float icon = row.Height() * 0.62f;
     const Rect box = {row.left + spacing, row.Center().y - icon * 0.5f, row.left + spacing + icon, row.Center().y + icon * 0.5f};
     draw.StrokeRect(box, theme.mutedText.WithAlpha(0.5f), 1.0f);
-    DrawModuleSign(draw, entry.kind, box.Center(), icon * 0.6f, building ? theme.needs : theme.text);
+    DrawModuleSign(draw, entry.sign, box.Center(), icon * 0.6f, building ? theme.needs : theme.text);
     const float textLeft = box.right + spacing;
-    const BaseSite* held = entry.site < _base.sites.size() ? &_base.sites[entry.site] : nullptr;
-    const std::wstring state = !building                                   ? std::wstring(L"Waiting")
-                               : held != nullptr && held->kind.has_value() ? std::wstring(L"Upgrade in progress")
-                                                                           : std::wstring(L"Construction in progress");
     const std::wstring left =
       building ? DurationText(entry.finishes - _base.now) : L"done " + ClockText(entry.finishes, _base.now, _base.startSinceMonday);
     const float top = row.top + spacing * 0.4f;
-    _ui.LabelLine({textLeft, top, row.right - spacing, top + line}, ModuleLevelName(entry.kind, entry.level), bold, theme.text);
+    _ui.LabelLine({textLeft, top, row.right - spacing, top + line}, entry.title, bold, theme.text);
     _ui.LabelLine({textLeft, top, row.right - spacing, top + line}, left, building ? boldRight : smallRight,
                   building ? theme.needs : theme.mutedText);
-    _ui.LabelLine({textLeft, top + line, row.right - spacing, top + line * 1.9f}, state, small, theme.mutedText);
+    _ui.LabelLine({textLeft, top + line, row.right - spacing, top + line * 1.9f}, entry.state, small, theme.mutedText);
     if (building)
     {
       const float barTop = row.bottom - spacing * 0.6f;
       draw.FillRect({textLeft, barTop, row.right - spacing, barTop + 2.0f}, theme.mutedText.WithAlpha(0.3f));
-      draw.FillRect({textLeft, barTop, textLeft + (row.right - spacing - textLeft) * Progress(entry, _base.now), barTop + 2.0f},
-                    theme.needs);
+      draw.FillRect({textLeft, barTop, textLeft + (row.right - spacing - textLeft) * entry.progress, barTop + 2.0f}, theme.needs);
     }
-    if (_ui.Area(NeuronClient::MakeId("base-queue-row", index), row))
+    if (_ui.Area(NeuronClient::MakeId(entry.research ? "base-queue-research-row" : "base-queue-row", index), row) && entry.site.has_value())
     {
-      Jump({RailJump::Kind::Site, entry.site});
+      Jump({RailJump::Kind::Site, *entry.site});
     }
     y = row.bottom + padding * 0.5f;
   }

@@ -3,6 +3,7 @@
 #include "Catalogue.h"
 #include "Module.h"
 #include "OutpostReport.h"
+#include "ResearchTree.h"
 #include "ShipKind.h"
 #include "SimTime.h"
 #include "StarSystem.h"
@@ -104,6 +105,51 @@ struct ShipOffer
     return !refusal.has_value();
   }
 };
+
+/// One item of the Lab's queue (ADR-031, "research orders"): what it researches, when the Lab
+/// finishes it, and what cancelling it gives back (D126). The item under way first.
+struct BaseResearchEntry
+{
+  CommonLogic::ResearchItem item = CommonLogic::ResearchItem::SettlerShip;
+  CommonLogic::SimDuration duration;
+  std::optional<CommonLogic::SimTime> done; // under way: when the Lab finishes it
+  CommonLogic::SimTime finishes;
+  ModuleCost refund;
+
+  [[nodiscard]] bool UnderWay() const noexcept
+  {
+    return done.has_value();
+  }
+  [[nodiscard]] std::optional<CommonLogic::SimTime> Start() const noexcept
+  {
+    return done.has_value() ? std::optional<CommonLogic::SimTime>{*done - duration} : std::nullopt;
+  }
+};
+
+/// An item the Lab could research (ADR-031), as the Lab's sheet offers it: its branch and tier, what
+/// it costs and takes, when it would be done, and, when it may not be queued, why, as the shared rules
+/// give it (CommonLogic::ResearchRefusalFor) and then the stores.
+struct ResearchOffer
+{
+  CommonLogic::ResearchItem item = CommonLogic::ResearchItem::SettlerShip;
+  CommonLogic::ResearchBranch branch = CommonLogic::ResearchBranch::Reach;
+  std::int32_t tier = 1;
+  ModuleCost cost;
+  CommonLogic::SimDuration duration;
+  CommonLogic::SimTime finishes; // after the items already queued
+  std::optional<CommonLogic::ResearchRefusal> refusal;
+
+  [[nodiscard]] bool Allowed() const noexcept
+  {
+    return !refusal.has_value();
+  }
+};
+
+/// The name of a research item on screen: "Settler ship", "Dug-in defences".
+[[nodiscard]] std::wstring ResearchLabel(CommonLogic::ResearchItem _item);
+
+/// The name of a branch of the tree on screen: "Reach", "Sight", "Drive", "Guard" (D108).
+[[nodiscard]] std::wstring_view BranchLabel(CommonLogic::ResearchBranch _branch) noexcept;
 
 /// One of the base's ships (SA.3), as its report gives it, with the places it names in words.
 struct BaseShip
@@ -246,6 +292,8 @@ struct BaseSnapshot
   std::int32_t berths = 0;                   // what Command and the Dock give (D97)
   std::int32_t berthsUsed = 0;               // by the base's ships and those its Shipyard is to build
   std::vector<BaseShip> ships;               // the ships whose berths it holds, in the order they were built
+  std::int32_t labLevel = 0;                 // the Lab's, at home; research is ordered from its sheet (D89)
+  std::vector<BaseResearchEntry> research;   // the Lab's queue, the item under way first (ADR-031)
   PoolReading pool;
   std::vector<NearPlace> nearPlaces;
   std::vector<RailItem> rail;
@@ -329,6 +377,9 @@ struct OpportunityCard
 /// The few words that say why _offer may not be ordered: "Needs Guard ship researched at the Lab."
 [[nodiscard]] std::wstring ShipRefusalText(const ShipOffer& _offer, const BaseSnapshot& _base);
 
+/// The few words that say why _offer may not be researched: "Needs Lab 2.", "Needs Settler ship first."
+[[nodiscard]] std::wstring ResearchRefusalText(const ResearchOffer& _offer, const BaseSnapshot& _base);
+
 /// The few words that say why _option may not be sent: "It is a survey ship: it cannot found."
 [[nodiscard]] std::wstring SendRefusalText(const SendOption& _option);
 
@@ -359,6 +410,13 @@ struct BaseOrders
   std::function<bool(CommonLogic::ShipKind)> orderShip;
   /// Cancels the ship at _place in the Shipyard's queue, with D126's refund. True when sent.
   std::function<bool(std::uint32_t)> cancelShip;
+  /// Every item of the tree, branch by branch, as the Lab could research it now, allowed or not
+  /// (ADR-031). Empty away from home, where no Lab stands (D89).
+  std::function<std::vector<ResearchOffer>()> researchOffers;
+  /// Queues _item at the Lab (OrderKind::StartResearch). True when the order was sent.
+  std::function<bool(CommonLogic::ResearchItem)> startResearch;
+  /// Takes _item out of the Lab's queue, with D126's refund (OrderKind::CancelResearch). True when sent.
+  std::function<bool(CommonLogic::ResearchItem)> cancelResearch;
   /// Every send that fits _request: each docked ship of the base to each body, on each errand its kind
   /// does, allowed or not (SA.3, D166).
   std::function<std::vector<SendOption>(const SendRequest&)> sendOptions;
@@ -415,6 +473,18 @@ struct BaseOrders
   bool CancelShip(std::uint32_t _place) const
   {
     return cancelShip ? cancelShip(_place) : false;
+  }
+  [[nodiscard]] std::vector<ResearchOffer> ResearchOffers() const
+  {
+    return researchOffers ? researchOffers() : std::vector<ResearchOffer>{};
+  }
+  bool StartResearch(CommonLogic::ResearchItem _item) const
+  {
+    return startResearch ? startResearch(_item) : false;
+  }
+  bool CancelResearch(CommonLogic::ResearchItem _item) const
+  {
+    return cancelResearch ? cancelResearch(_item) : false;
   }
   [[nodiscard]] std::vector<SendOption> SendOptions(const SendRequest& _request) const
   {

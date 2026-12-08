@@ -15,10 +15,12 @@ namespace GameApp
 struct SiteSheetResult
 {
   bool close = false;
-  std::optional<ModuleKind> enqueue;              // "Add to build queue" was pressed for this module
-  std::optional<ModuleKind> cancel;               // "Cancel build" was pressed for the build of this module (D126)
-  std::optional<CommonLogic::ShipKind> orderShip; // "Order" was pressed for a ship of this kind (SA.3)
-  std::optional<std::uint32_t> cancelShip;        // "Cancel" was pressed for the ship at this place in the queue
+  std::optional<ModuleKind> enqueue;                       // "Add to build queue" was pressed for this module
+  std::optional<ModuleKind> cancel;                        // "Cancel build" was pressed for the build of this module (D126)
+  std::optional<CommonLogic::ShipKind> orderShip;          // "Order" was pressed for a ship of this kind (SA.3)
+  std::optional<std::uint32_t> cancelShip;                 // "Cancel" was pressed for the ship at this place in the queue
+  std::optional<CommonLogic::ResearchItem> startResearch;  // "Research" was pressed for this item (ADR-031)
+  std::optional<CommonLogic::ResearchItem> cancelResearch; // "Cancel" was pressed for this item of the Lab's queue
 };
 
 /// The sheet a tapped build site opens (SA.5, D85): on a free site, a choice of module; on a built
@@ -42,11 +44,16 @@ public:
   }
 
   /// _ships are the Shipyard's offers (SA.3): on a built Shipyard the sheet has two tabs, its ships
-  /// and its next level.
+  /// and its next level. _research are the Lab's (ADR-031): on a built Lab it has two tabs likewise,
+  /// its research and its next level, and the research tab stays while its next level is queued.
   SiteSheetResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base,
-                       std::span<const SiteOffer> _offers, std::span<const ShipOffer> _ships = {});
+                       std::span<const SiteOffer> _offers, std::span<const ShipOffer> _ships = {},
+                       std::span<const ResearchOffer> _research = {});
 
 private:
+  void ShowResearch(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base,
+                    std::span<const ResearchOffer> _research, SiteSheetResult& _result);
+
   void ShowShips(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, std::span<const ShipOffer> _ships,
                  SiteSheetResult& _result);
 
@@ -55,7 +62,7 @@ private:
 
   std::optional<std::uint32_t> m_site;
   std::size_t m_choice = 0; // the offer shown, by index
-  std::size_t m_tab = 0;    // on a built Shipyard: 0 its ships, 1 its next level
+  std::size_t m_tab = 0;    // on a built Shipyard or Lab: 0 its ships or research, 1 its next level
 };
 
 } // namespace GameApp
