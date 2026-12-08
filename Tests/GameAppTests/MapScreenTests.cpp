@@ -594,6 +594,77 @@ public:
   }
 };
 
+// D197, D199: every disc on the map by one rule from its true radius, at the map's zoom.
+TEST_CLASS(DiscRadiusTests)
+{
+public:
+  TEST_METHOD(TheOrderOfTrueRadiiHoldsAtEveryZoom)
+  {
+    // Valen, Hollin, then the moons by radius: bigger is drawn bigger, far out, at home and close in.
+    const std::array<double, 6> radii = {CommonLogic::VALEN_RADIUS_KILOMETERS,         CommonLogic::HOLLIN_RADIUS_KILOMETERS,
+                                         CommonLogic::VEIL_RADIUS_KILOMETERS,          CommonLogic::CRADLE_RADIUS_KILOMETERS,
+                                         CommonLogic::TESSALY_REACH_RADIUS_KILOMETERS, CommonLogic::MARROW_RADIUS_KILOMETERS};
+    for (const double zoom : {GameApp::MAP_ZOOM_SMALLEST, 1.0, GameApp::MAP_ZOOM_LARGEST})
+    {
+      for (std::size_t index = 1; index < radii.size(); ++index)
+      {
+        Assert::IsTrue(GameApp::DiscRadiusMillimeters(radii[index - 1], zoom) > GameApp::DiscRadiusMillimeters(radii[index], zoom),
+                       L"A larger body is drawn larger");
+      }
+    }
+    // At the home framing the sun is 9 mm, Hollin clearly smaller, and every moon clearly smaller still.
+    const double sun = GameApp::DiscRadiusMillimeters(CommonLogic::VALEN_RADIUS_KILOMETERS, 1.0);
+    const double hollin = GameApp::DiscRadiusMillimeters(CommonLogic::HOLLIN_RADIUS_KILOMETERS, 1.0);
+    const double veil = GameApp::DiscRadiusMillimeters(CommonLogic::VEIL_RADIUS_KILOMETERS, 1.0);
+    Assert::AreEqual(GameApp::STAR_HOME_RADIUS_MILLIMETERS, sun, 1e-9);
+    Assert::IsTrue(hollin < sun * 0.7 && veil < hollin * 0.5);
+  }
+
+  TEST_METHOD(TheCurveRisesStrictlyAndIsHeldAtBothEnds)
+  {
+    double previous = 0.0;
+    for (int doubling = 0; doubling <= 20; ++doubling)
+    {
+      const double disc = GameApp::DiscRadiusMillimeters(std::ldexp(1.0, doubling), 1.0);
+      Assert::IsTrue(disc > previous, L"Strictly increasing in true radius");
+      Assert::IsTrue(disc < GameApp::DISC_CAP_MILLIMETERS, L"Never past the cap");
+      previous = disc;
+    }
+    // The zoom is held: far past either end the discs stop changing, and none is flattened to another.
+    constexpr double HOME = 1.0e12;
+    Assert::AreEqual(1.0, GameApp::MapZoom(HOME, HOME), 1e-12);
+    Assert::AreEqual(GameApp::MAP_ZOOM_SMALLEST, GameApp::MapZoom(HOME, HOME * 1'000.0), 1e-12);
+    Assert::AreEqual(GameApp::MAP_ZOOM_LARGEST, GameApp::MapZoom(HOME, HOME / 1'000.0), 1e-12);
+    Assert::AreEqual(1.0, GameApp::MapZoom(0.0, HOME), 1e-12);
+    // On a phone the zoom is held lower (D199), and the order still holds there.
+    Assert::AreEqual(GameApp::MAP_ZOOM_LARGEST_PHONE, GameApp::MapZoom(HOME, HOME / 1'000.0, GameApp::MAP_ZOOM_LARGEST_PHONE), 1e-12);
+    Assert::AreEqual(GameApp::MAP_ZOOM_SMALLEST, GameApp::MapZoom(HOME, HOME * 1'000.0, GameApp::MAP_ZOOM_LARGEST_PHONE), 1e-12);
+    Assert::IsTrue(GameApp::MAP_ZOOM_LARGEST_PHONE < GameApp::MAP_ZOOM_LARGEST);
+    Assert::IsTrue(GameApp::DiscRadiusMillimeters(CommonLogic::HOLLIN_RADIUS_KILOMETERS, GameApp::MAP_ZOOM_LARGEST_PHONE) >
+                   GameApp::DiscRadiusMillimeters(CommonLogic::VEIL_RADIUS_KILOMETERS, GameApp::MAP_ZOOM_LARGEST_PHONE));
+    double wider = GameApp::DiscRadiusMillimeters(CommonLogic::VALEN_RADIUS_KILOMETERS, GameApp::MapZoom(HOME, HOME / 64.0));
+    for (int doubling = -5; doubling <= 6; ++doubling)
+    {
+      const double disc =
+        GameApp::DiscRadiusMillimeters(CommonLogic::VALEN_RADIUS_KILOMETERS, GameApp::MapZoom(HOME, std::ldexp(HOME, doubling)));
+      Assert::IsTrue(disc <= wider, L"The sun never grows as the view widens");
+      wider = disc;
+    }
+    Assert::IsTrue(GameApp::DiscRadiusMillimeters(CommonLogic::VALEN_RADIUS_KILOMETERS, GameApp::MAP_ZOOM_SMALLEST) > 1.9,
+                   L"Far out the sun stays a visible point");
+  }
+
+  TEST_METHOD(AMarkAnswersTouchesNoSmallerThanHalfATarget)
+  {
+    constexpr float TARGET = 90.0f;
+    for (const float disc : {0.0f, 5.0f, 44.9f, 45.0f, 120.0f})
+    {
+      const float hit = GameApp::HitRadiusPixels(disc, TARGET);
+      Assert::IsTrue(hit >= TARGET * 0.5f && hit >= disc);
+    }
+  }
+};
+
 // Interface.md 8.1: the framing a choice changes to.
 TEST_CLASS(MapSubjectTests)
 {

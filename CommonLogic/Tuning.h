@@ -494,6 +494,19 @@ inline constexpr double RAIDER_BASE_FROM_HOLLIN_AU = 0.5;
 inline constexpr double TESSALY_FROM_HOLLIN_AU = 34.8;
 inline constexpr double HOLLIN_ORBIT_RADIUS_AU = 8.6;
 
+/// True radii in Valen (D199), which order the map's discs. Valen is the Sun's, 1 R_sun. Hollin is
+/// 1.1 Jupiter radii, typical of 8 Jupiter masses (D193, as D195's audit took it). The moons are
+/// sized from what each is: Cradle a Europa-class ice shell over an ocean (D194; Europa is 1,561 km);
+/// Veil Titan-class, large enough to hold the thin cold air that gives its haze (Titan is 2,575 km);
+/// Marrow an airless captured moon on a distant retrograde orbit (D193; Triton, the largest such moon,
+/// is 1,353 km); Tessaly Reach a dwarf world at 42 K with a thin haze, Pluto-like (Pluto is 1,188 km).
+inline constexpr double VALEN_RADIUS_KILOMETERS = 696'000.0;
+inline constexpr double HOLLIN_RADIUS_KILOMETERS = 78'600.0;
+inline constexpr double CRADLE_RADIUS_KILOMETERS = 1'700.0;
+inline constexpr double VEIL_RADIUS_KILOMETERS = 2'500.0;
+inline constexpr double MARROW_RADIUS_KILOMETERS = 1'200.0;
+inline constexpr double TESSALY_REACH_RADIUS_KILOMETERS = 1'250.0;
+
 /// The run starts at this hour of its first day, the start of D50's first session as Model.py
 /// plays it. The scenario's days are counted from that day: day 3 at 10:00 is 39 hours in.
 inline constexpr std::int64_t FIRST_WEEK_START_HOUR = 19;

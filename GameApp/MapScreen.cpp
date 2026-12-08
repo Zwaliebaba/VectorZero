@@ -54,9 +54,8 @@ constexpr NeuronClient::WidgetId DETAILS_POPOVER = NeuronClient::MakeId("map-det
 constexpr NeuronClient::WidgetId COMMAND_CHOOSER = NeuronClient::MakeId("map-command-chooser");
 constexpr NeuronClient::WidgetId CHOOSER_POPOVER = NeuronClient::MakeId("map-chooser");
 
-constexpr double STAR_RADIUS_MILLIMETERS = 9.0;
-/// The star's corona (D189, ADR-043) reaches this many radii of its disc, and this much more on the
-/// screen, at this strength. The star is the same size at every framing, so the corona is too.
+/// The star's corona (D189, ADR-043) reaches this many radii of its disc, and this much more, scaled with
+/// the star as the star is scaled with the map (D197), at this strength.
 constexpr float CORONA_REACH_SHARE = 2.4f;
 constexpr double CORONA_REACH_MILLIMETERS = 6.0;
 constexpr float CORONA_STRENGTH = 1.0f;
@@ -64,8 +63,6 @@ constexpr float CORONA_STRENGTH = 1.0f;
 constexpr float CORONA_PLATE_ALPHA = 0.96f;
 constexpr double BODY_RADIUS_MILLIMETERS = 1.2;
 constexpr double MARK_RADIUS_MILLIMETERS = 1.4;
-/// The owner's native review reduced enhanced worlds by a quarter (Interface.md 20).
-constexpr float PLANET_DISPLAY_SCALE = 0.75f;
 constexpr float PLANET_ATMOSPHERE_SCALE = 1.18f;
 constexpr double PLANET_TEXT_CLEARANCE_MILLIMETERS = 1.0;
 constexpr int SIGNAL_LABEL_SEARCH_RINGS = 8;
@@ -534,7 +531,12 @@ Framing MapScreen::HomeFraming(HomeView _view, const CommonLogic::StarSystem& _s
   }
   if (_view == HomeView::HomeGroup)
   {
-    return FrameGroupFor(*m_home, _system, _timeSeconds, aspect);
+    Framing framing = FrameGroupFor(*m_home, _system, _timeSeconds, aspect);
+    if (m_oneColumn)
+    {
+      framing.widthMeters *= HOME_GROUP_PHONE_ROOM;
+    }
+    return framing;
   }
   // The inner system: the star, and the orbits round it out to the farthest any group that can be on
   // the map comes from it, so Marrow, a moon of Hollin, as well as Hollin (D193). A group farther than
@@ -555,9 +557,32 @@ Framing MapScreen::HomeFraming(HomeView _view, const CommonLogic::StarSystem& _s
   return FramePoints(points, aspect, INNER_SYSTEM_MARGIN);
 }
 
+double MapZoom(double _homeWidthMeters, double _viewWidthMeters, double _largest) noexcept
+{
+  if (!(_homeWidthMeters > 0.0) || !(_viewWidthMeters > 0.0))
+  {
+    return 1.0;
+  }
+  return std::clamp(_homeWidthMeters / _viewWidthMeters, MAP_ZOOM_SMALLEST, std::max(_largest, MAP_ZOOM_SMALLEST));
+}
+
+double DiscRadiusMillimeters(double _radiusKilometers, double _zoom) noexcept
+{
+  // The gain puts the reference radius, the Sun's, at STAR_HOME_RADIUS_MILLIMETERS at a zoom of 1.
+  const double gain = DISC_CAP_MILLIMETERS * std::atanh(STAR_HOME_RADIUS_MILLIMETERS / DISC_CAP_MILLIMETERS);
+  const double share = std::pow(std::max(_radiusKilometers, 1.0) / DISC_REFERENCE_RADIUS_KILOMETERS, DISC_EXPONENT);
+  return DISC_CAP_MILLIMETERS * std::tanh(gain * share * std::max(_zoom, 0.0) / DISC_CAP_MILLIMETERS);
+}
+
+float HitRadiusPixels(float _discPixels, float _targetPixels) noexcept
+{
+  return std::max(_discPixels, _targetPixels * 0.5f);
+}
+
 MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
+  m_oneColumn = _ui.Class() == NeuronClient::SizeClass::OneColumn;
   MapLayers layers(_ui.Draw());
   DrawList& draw = layers.World();
   const float spacing = _ui.SpacingPixels();
@@ -1151,6 +1176,16 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   m_camera.Settle(system, seconds);
   const NeuronClient::Camera camera = m_camera.CameraAt(system, seconds, viewport);
   m_viewport = viewport;
+  // Every disc's size comes from DiscRadiusMillimeters (D199), and the star's is worked out once here for
+  // its drawing, its mark and every rect that keeps clear of it. The zoom is against the home framing
+  // (D197): the inner system in the system screen's form and the neighbourhood, the first of its
+  // framings, in the Desk's.
+  const double homeWidthMeters = confined ? HomeFraming(HomeView::InnerSystem, system, seconds, viewport).widthMeters
+                                          : FrameFor(FramingKind::Neighborhood, system, seconds, aspect()).widthMeters;
+  const double zoom = MapZoom(homeWidthMeters, m_camera.WidthMeters(), m_oneColumn ? MAP_ZOOM_LARGEST_PHONE : MAP_ZOOM_LARGEST);
+  const double starKilometers = system.StarRadiusKilometers() > 0.0 ? system.StarRadiusKilometers() : UNMODELLED_STAR_RADIUS_KILOMETERS;
+  const double starMillimeters = DiscRadiusMillimeters(starKilometers, zoom);
+  const float starRadius = _ui.Pixels(starMillimeters);
   const Painter paint(draw, camera, map);
   draw.FillRect(map, theme.background);
   // Fixed distant decoration, independent of hidden simulation objects.
@@ -1181,7 +1216,12 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     {
       continue;
     }
-    const Point first = paint.ToScreen(bodies.front()->worldMeters);
+    // A group with a modelled primary, as Hollin, is one world only when all its moons are within a
+    // target of the primary's centre, and it is drawn there, at the primary's size (D199). Otherwise
+    // the primary is drawn at its centre and the moons apart round it.
+    const bool hasPrimary = system.GroupAt(group).primaryRadiusKilometers > 0.0;
+    const CommonLogic::Vec2 centerMeters = system.GroupCenterAt(group, seconds);
+    const Point first = paint.ToScreen(hasPrimary ? centerMeters : bodies.front()->worldMeters);
     const bool collapsed = std::ranges::all_of(bodies,
                                                [&](const Item* _body)
                                                {
@@ -1191,6 +1231,10 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     if (collapsed)
     {
       bodies.front()->groupRepresentative = true;
+      if (hasPrimary)
+      {
+        bodies.front()->worldMeters = centerMeters;
+      }
       bodies.front()->label = Widen(system.GroupAt(group).name) + std::format(L" · {} worlds", bodies.size());
       for (std::size_t index = 1; index < bodies.size(); ++index)
       {
@@ -1198,30 +1242,28 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       }
     }
   }
-  // Enhanced discs are bounded by their projected neighbours and never change model coordinates.
+  // Every body's disc by its true radius, as the star's (D199). A group drawn as one world is the size
+  // of the body it is named for, as Hollin is, or of its largest body. Discs that meet keep their
+  // sizes: no body is ever shrunk alone.
   for (Item& item : items)
   {
-    if (item.mark.kind != MapMarkKind::Body || item.clustered)
+    if (item.mark.kind != MapMarkKind::Body || item.clustered || item.mark.index >= system.BodyCount())
     {
       continue;
     }
-    const Point at = paint.ToScreen(item.worldMeters);
-    // In the system screen's form a group drawn as one world is smaller, so that a far group beside it
-    // stays in sight (D176).
-    const double representative = confined ? 4.5 : 9.0;
-    float radius =
-      std::min(_ui.Pixels(item.groupRepresentative ? representative : (item.mark.index % 3u == 0 ? 22.0 : 14.0)), map.Width() * 0.18f);
-    for (const Item& other : items)
+    const CommonLogic::BodyId body{static_cast<std::uint16_t>(item.mark.index)};
+    double kilometers = system.BodyAt(body).radiusKilometers;
+    if (item.groupRepresentative)
     {
-      if (!item.groupRepresentative && other.mark.kind == MapMarkKind::Body && other.mark.index != item.mark.index && !other.clustered)
+      const CommonLogic::GroupId group = system.BodyAt(body).group;
+      kilometers = system.GroupAt(group).primaryRadiusKilometers;
+      for (std::size_t other = 0; kilometers <= 0.0 && other < system.BodyCount(); ++other)
       {
-        const Point adjacent = paint.ToScreen(other.worldMeters);
-        radius = std::min(
-          radius, std::max(bodyRadius, std::hypot(at.x - adjacent.x, at.y - adjacent.y) * (item.mark.index % 3u == 0 ? 0.42f : 0.28f)));
+        const CommonLogic::Body& member = system.BodyAt(CommonLogic::BodyId{static_cast<std::uint16_t>(other)});
+        kilometers = member.group == group ? std::max(kilometers, member.radiusKilometers) : kilometers;
       }
     }
-    const float edge = std::min({at.x - map.left, map.right - at.x, at.y - map.top, map.bottom - at.y});
-    item.radiusPixels = std::max(0.0f, std::min(radius, edge)) * PLANET_DISPLAY_SCALE;
+    item.radiusPixels = _ui.Pixels(DiscRadiusMillimeters(kilometers > 0.0 ? kilometers : UNMODELLED_BODY_RADIUS_KILOMETERS, zoom));
   }
 
   std::vector<Item*> displayedWorlds;
@@ -1242,7 +1284,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
           return false;
         }
         const Point sun = paint.ToScreen({});
-        if (std::hypot(_at.x - sun.x, _at.y - sun.y) < item.radiusPixels + _ui.Pixels(STAR_RADIUS_MILLIMETERS) + spacing)
+        if (std::hypot(_at.x - sun.x, _at.y - sun.y) < item.radiusPixels + starRadius + spacing)
         {
           return false;
         }
@@ -1299,8 +1341,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
   }
   const Point star = paint.ToScreen({});
-  const float starRadius = _ui.Pixels(STAR_RADIUS_MILLIMETERS);
-  const float coronaReach = starRadius * CORONA_REACH_SHARE + _ui.Pixels(CORONA_REACH_MILLIMETERS);
+  const float coronaReach =
+    starRadius * CORONA_REACH_SHARE + _ui.Pixels(CORONA_REACH_MILLIMETERS * starMillimeters / STAR_HOME_RADIUS_MILLIMETERS);
   if (paint.Shows(star))
   {
     // The star is its own light (D189): its photosphere, then its corona added over it and round it,
@@ -1308,6 +1350,41 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     draw.FillPhotosphere(star, starRadius, Color{1.0f, 1.0f, 1.0f, 1.0f}, m_starSeconds);
     draw.AddCorona(star, starRadius, coronaReach, Color{1.0f, 1.0f, 1.0f, 1.0f}, CORONA_STRENGTH, m_starSeconds);
     result.starShown = true;
+  }
+  // A group's primary, as Hollin, at its centre, when its bodies are drawn apart rather than as one
+  // world (D199): its moons go round it, and it is drawn by the same rule, larger than any of them.
+  std::vector<std::pair<Point, float>> primaries;
+  for (std::size_t index = 0; index < system.GroupCount(); ++index)
+  {
+    const CommonLogic::GroupId group{static_cast<std::uint16_t>(index)};
+    const double kilometers = system.GroupAt(group).primaryRadiusKilometers;
+    const bool asOne =
+      std::ranges::any_of(items,
+                          [&](const Item& _item)
+                          {
+                            return _item.groupRepresentative && _item.mark.index < system.BodyCount() &&
+                                   system.BodyAt(CommonLogic::BodyId{static_cast<std::uint16_t>(_item.mark.index)}).group == group;
+                          });
+    const CommonLogic::Vec2 centerMeters = system.GroupCenterAt(group, seconds);
+    const Point center = paint.ToScreen(centerMeters);
+    if (kilometers <= 0.0 || asOne || !paint.Shows(center))
+    {
+      continue;
+    }
+    const float radius = _ui.Pixels(DiscRadiusMillimeters(kilometers, zoom));
+    const NeuronClient::ViewVector light = camera.ToView(-centerMeters.x, -centerMeters.y, 0.0);
+    if (confined)
+    {
+      const SurfaceLook look = SurfaceFor(Widen(system.GroupAt(group).name));
+      draw.FillSurface(center, radius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, static_cast<float>(light.right),
+                       static_cast<float>(light.up), static_cast<float>(light.toward));
+    }
+    else
+    {
+      draw.FillSphere(center, radius, Color{0.80f, 0.70f, 0.55f, 1.0f}, static_cast<float>(light.right), static_cast<float>(light.up),
+                      static_cast<float>(light.toward));
+    }
+    primaries.emplace_back(center, radius);
   }
 
   bool commandActivated = false;
@@ -1422,8 +1499,18 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         return true;
       }
       const Point sun = paint.ToScreen({});
-      if (map.Contains(sun) &&
-          overlaps(_candidate, Rect{sun.x, sun.y, sun.x, sun.y}.Inflated(_ui.Pixels(STAR_RADIUS_MILLIMETERS) + spacing)))
+      if (map.Contains(sun) && overlaps(_candidate, Rect{sun.x, sun.y, sun.x, sun.y}.Inflated(starRadius + spacing)))
+      {
+        return true;
+      }
+      // Nor over a group's primary drawn at its centre, as Hollin (D199).
+      if (std::ranges::any_of(primaries,
+                              [&](const std::pair<Point, float>& _primary)
+                              {
+                                return overlaps(_candidate,
+                                                Rect{_primary.first.x, _primary.first.y, _primary.first.x, _primary.first.y}.Inflated(
+                                                  _primary.second + spacing));
+                              }))
       {
         return true;
       }
@@ -1654,7 +1741,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       std::vector<Rect> obstacles = signalVisuals;
       obstacles.insert(obstacles.end(), edgeLabels.begin(), edgeLabels.end());
       obstacles.push_back(controlColumn);
-      obstacles.push_back(Rect{star.x, star.y, star.x, star.y}.Inflated(_ui.Pixels(STAR_RADIUS_MILLIMETERS) + spacing));
+      obstacles.push_back(Rect{star.x, star.y, star.x, star.y}.Inflated(starRadius + spacing));
       for (const Item& item : items)
       {
         if (item.mark.kind == MapMarkKind::Body && !item.clustered)
@@ -1926,7 +2013,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
     marks.push_back(item.mark);
     // The kit's mark takes the touch and draws the focus; the shape over it says what it is.
-    if (_ui.Mark(IdOf(item.mark), at, item.radiusPixels, Color{0.0f, 0.0f, 0.0f, 0.0f}))
+    if (_ui.Mark(IdOf(item.mark), at, HitRadiusPixels(item.radiusPixels, target), Color{0.0f, 0.0f, 0.0f, 0.0f}))
     {
       activated = item.mark;
     }
@@ -2087,7 +2174,11 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
     if (paint.Shows(star))
     {
-      m_markVisuals.push_back(Rect{star.x, star.y, star.x, star.y}.Inflated(_ui.Pixels(STAR_RADIUS_MILLIMETERS)));
+      m_markVisuals.push_back(Rect{star.x, star.y, star.x, star.y}.Inflated(starRadius));
+    }
+    for (const auto& [center, radius] : primaries)
+    {
+      m_markVisuals.push_back(Rect{center.x, center.y, center.x, center.y}.Inflated(radius));
     }
     const auto chosenFirst = [&](const Item* _item) { return m_selected.has_value() && SameThing(*m_selected, _item->mark) ? 0 : 1; };
     std::ranges::stable_sort(ordered, [&](const Item* _a, const Item* _b)
@@ -2147,8 +2238,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
     if (map.Contains(star))
     {
-      const float radius = _ui.Pixels(STAR_RADIUS_MILLIMETERS);
-      labels.push_back({"", star.x - radius, star.x + radius, star.y, {}, radius});
+      labels.push_back({"", star.x - starRadius, star.x + starRadius, star.y, {}, starRadius});
       const bool valen = _feed.brief != nullptr && CommonLogic::IsValen(_feed.brief->system);
       texts.push_back(valen ? L"Valen" : L"Arden");
       lines.push_back(confined ? L"System primary" : L"");

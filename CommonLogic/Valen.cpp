@@ -36,14 +36,16 @@ struct ValenGroups
     Orbit::Circular(MARROW_FROM_HOLLIN_AU * METERS_PER_AU, HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED, 0.0, true),
     valen.hollin);
   valen.tessaly = valen.system.AddGroup("Tessaly", Orbit::Circular(tessalyRadius, MU, 0.0));
+  valen.system.SetStarRadius(VALEN_RADIUS_KILOMETERS);
+  valen.system.SetPrimaryRadius(valen.hollin, HOLLIN_RADIUS_KILOMETERS);
   return valen;
 }
 
 /// The far bodies, added after Hollin's moons so that every layout numbers its bodies alike.
 [[nodiscard]] StarSystem WithFarBodies(ValenGroups _valen)
 {
-  _valen.system.AddBody("Marrow", _valen.marrow, Vec2{});
-  _valen.system.AddBody("Tessaly Reach", _valen.tessaly, Vec2{});
+  _valen.system.SetBodyRadius(_valen.system.AddBody("Marrow", _valen.marrow, Vec2{}), MARROW_RADIUS_KILOMETERS);
+  _valen.system.SetBodyRadius(_valen.system.AddBody("Tessaly Reach", _valen.tessaly, Vec2{}), TESSALY_REACH_RADIUS_KILOMETERS);
   return std::move(_valen.system);
 }
 
@@ -56,8 +58,12 @@ StarSystem MakeValen()
   constexpr double MU = HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED;
   constexpr double PHASE = MOONS_START_PHASE_DEGREES * std::numbers::pi / 180.0;
   ValenGroups valen = MakeValenGroups();
-  valen.system.AddOrbitingBody("Cradle", valen.hollin, Orbit::Circular(CRADLE_ORBIT_KILOMETERS * METERS_PER_KILOMETER, MU, PHASE));
-  valen.system.AddOrbitingBody("Veil", valen.hollin, Orbit::Circular(VEIL_ORBIT_KILOMETERS * METERS_PER_KILOMETER, MU, PHASE));
+  const BodyId cradle =
+    valen.system.AddOrbitingBody("Cradle", valen.hollin, Orbit::Circular(CRADLE_ORBIT_KILOMETERS * METERS_PER_KILOMETER, MU, PHASE));
+  const BodyId veil =
+    valen.system.AddOrbitingBody("Veil", valen.hollin, Orbit::Circular(VEIL_ORBIT_KILOMETERS * METERS_PER_KILOMETER, MU, PHASE));
+  valen.system.SetBodyRadius(cradle, CRADLE_RADIUS_KILOMETERS);
+  valen.system.SetBodyRadius(veil, VEIL_RADIUS_KILOMETERS);
   return WithFarBodies(std::move(valen));
 }
 
@@ -66,8 +72,8 @@ StarSystem MakeValenWithFixedMoons()
   // Cradle and Veil on either side of the giant, so that the pair has its listed separation.
   ValenGroups valen = MakeValenGroups();
   const double half = CRADLE_VEIL_KILOMETERS * METERS_PER_KILOMETER / 2.0;
-  valen.system.AddBody("Cradle", valen.hollin, Vec2{-half, 0.0});
-  valen.system.AddBody("Veil", valen.hollin, Vec2{half, 0.0});
+  valen.system.SetBodyRadius(valen.system.AddBody("Cradle", valen.hollin, Vec2{-half, 0.0}), CRADLE_RADIUS_KILOMETERS);
+  valen.system.SetBodyRadius(valen.system.AddBody("Veil", valen.hollin, Vec2{half, 0.0}), VEIL_RADIUS_KILOMETERS);
   return WithFarBodies(std::move(valen));
 }
 
