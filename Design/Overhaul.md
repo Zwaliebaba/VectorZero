@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star from the owner's playtest (D189, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -803,6 +803,34 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 - after five days away, what was lost feels earned, and the catch-up is read in under ten minutes.
 
 G2's debrief (`MvpPlan.md` section 15) was written for G2 and the Ruler's Desk at Arden, and is kept as it was. G0's debrief is D188's, in the same section.
+
+### 2.17 The owner's playtest, 8 December
+
+The owner decided these while playtesting the first week on 8 December 2026.
+
+**Decided (D189). The star looks natural and powerful, and the planets are lit from it.** In the owner's words: the planets look really nice, but the sun still looks like a kind of flat disk; make it look really natural and powerful.
+
+The star on the system map is drawn by a pixel shader of its own, from noise, with no image:
+- **Its surface** darkens toward the limb, as a real star's does, and reddens from white-yellow at the centre to deep orange at the edge.
+- **Fine cells of granulation** boil slowly over it. Faint spots turn with it, and bright faculae show near the limb.
+- **A corona** is added round it: a steep glow from the limb, and softer streamers that drift.
+- **The star and its corona are the same size at every framing,** so the star still reads as the system's light zoomed out past Tessaly.
+- **Labels near it sit on all but opaque plates,** so the corona never washes out their text.
+
+**The planets are lit from it.**
+- **On the map,** each planet's terminator faces the star where the star is drawn.
+- **The outpost's planet** is lit from the star exactly as the map lights it, with no key light of its own: everything shown follows the right physics (D193). With Cradle in line with Valen it is half lit, its terminator across the middle of the disc. The star is never on the outpost's screen.
+
+**The surface boils four times a second while the star is on the map, for a minute after the last touch, and then stands still,** so that the map can idle on a tablet's battery.
+
+Like D181's planets, it is a placeholder until D173's art pass after G0. ADR-043 holds the engineering.
+
+**Why.** The planets had a look the owner liked, and the star beside them did not. A lit sphere with fixed noise reads as a flat disc. A star reads as one by what a real one shows: its limb, its granulation, its corona.
+
+**Set aside:**
+
+- An image of the Sun, which R14's licensing would gate, and which D173 leaves to the art pass.
+- A star that boils for as long as it is shown, which would keep the map from ever idling.
 
 ## 3. The outpost's modules
 

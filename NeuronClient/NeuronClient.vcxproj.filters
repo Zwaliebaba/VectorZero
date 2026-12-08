@@ -148,6 +148,9 @@
     <FxCompile Include="Shader\ShapePS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
+    <FxCompile Include="Shader\StarPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
     <FxCompile Include="Shader\ShapeVS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
