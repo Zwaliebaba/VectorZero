@@ -1,7 +1,9 @@
 // The planets pipeline's pixel shader (D181, ADR-041): a body's surface drawn from noise alone, with no
-// image, as a placeholder until the art pass after G0 (D173). Land, ocean and cloud come from warped
-// fractal noise over the sphere's normal; a palette and a seed per body make each one its own. The
-// day side is lit with a soft terminator, and the rim glows with the body's air. It shares the shapes
+// image, as a placeholder until the art pass after G0 (D173). Its features come from warped fractal
+// noise over the sphere's normal; a palette and a seed per body make each one its own. Every body of
+// Valen is cold, 95 K at the home group and 42 K at Tessaly, so none has liquid water or clouds of
+// water (D194): at most a faint haze. The day side is lit with a soft terminator, and the rim glows
+// with the body's air, if it has any. It shares the shapes
 // pipeline's vertex shader and instance record (ShapeVS.hlsl): the quad, the light's parts, and
 //   radius = palette * 4096 + seed, kind 13 with the light in front of the body, 14 behind it.
 
@@ -50,26 +52,45 @@ float Fractal(float3 _point)
 }
 
 // The surface under the normal _n, unlit, for a palette and an offset the seed gives.
-float3 Surface(float3 _n, float _palette, float3 _offset, out float _cloud, out float3 _air)
+// _haze is how much of the haze, of colour _hazeColor, covers the ground; _rim is how strongly the
+// limb glows with _air: nothing for a body with no air.
+float3 Surface(float3 _n, float _palette, float3 _offset, out float _haze, out float3 _hazeColor, out float3 _air, out float _rim)
 {
   const float3 q = _n * 2.1 + _offset;
   const float3 warp = float3(Fractal(q), Fractal(q + float3(5.2, 1.3, 2.8)), Fractal(q + float3(1.7, 9.2, 3.1)));
   const float height = Fractal(q + warp * 1.6);
   const float detail = Noise(_n * 40.0 + _offset);
   const float3 swirl = _n * 2.6 + warp * 2.2 + _offset * 1.7 + float3(3.3, 0.7, 5.9);
-  _cloud = 0.0;
-  _air = float3(0.30, 0.52, 0.80);
+  _haze = 0.0;
+  _hazeColor = float3(0.0, 0.0, 0.0);
+  _air = float3(0.0, 0.0, 0.0);
+  _rim = 0.0;
   float3 surface = float3(0.0, 0.0, 0.0);
   if (_palette < 0.5)
   {
-    // Temperate, as Cradle: deep and shallow ocean, sand and dry land, ice at the poles, heavy cloud.
-    const float land = smoothstep(0.50, 0.53, height);
-    const float3 ocean = lerp(float3(0.05, 0.16, 0.30), float3(0.20, 0.42, 0.56), smoothstep(0.32, 0.50, height));
-    const float3 ground = lerp(float3(0.56, 0.52, 0.42), float3(0.74, 0.69, 0.56), smoothstep(0.53, 0.70, height));
-    surface = lerp(ocean, ground * (0.90 + detail * 0.2), land);
-    const float polar = smoothstep(0.70, 0.92, abs(_n.y) + (height - 0.5) * 0.3);
-    surface = lerp(surface, float3(0.86, 0.90, 0.93), polar);
-    _cloud = smoothstep(0.48, 0.72, Fractal(swirl)) * 0.92;
+    // Ice shell, as Cradle (D194): bright water ice over an ocean that Hollin's tides keep liquid,
+    // crossed by long reddish-brown lineae where the shell has cracked and refrozen, and blotched by
+    // chaos terrain, broken blocks of ice in darker refrozen brine. No clouds, and no air to glow.
+    const float3 ice = lerp(float3(0.80, 0.80, 0.78), float3(0.95, 0.95, 0.93), smoothstep(0.35, 0.70, height));
+    surface = ice * (0.94 + detail * 0.10);
+    const float chaos = smoothstep(0.68, 0.76, Fractal(q * 0.9 + float3(7.1, 3.3, 1.9)));
+    const float blocks = smoothstep(0.45, 0.60, Noise(_n * 26.0 + _offset));
+    surface = lerp(surface, lerp(float3(0.56, 0.40, 0.29), float3(0.86, 0.82, 0.77), blocks), chaos);
+    // Lineae: long bands that arc across the globe and cross one another, each near a great circle
+    // and wandering a little off it, darker along their middles.
+    float lineae = 0.0;
+    [unroll] for (int band = 0; band < 7; ++band)
+    {
+      const float3 key = _offset + float3((float)band * 1.37, (float)band * 2.71, (float)band * 0.53);
+      const float3 axis = normalize(float3(Hash(key), Hash(key + float3(5.1, 0.0, 0.0)), Hash(key + float3(0.0, 9.3, 0.0))) - 0.5);
+      const float offPlane = abs(dot(_n, axis) + (Fractal(_n * 3.0 + key) - 0.5) * 0.10);
+      const float width = 0.006 + 0.010 * Hash(key + float3(0.0, 0.0, 3.7));
+      lineae = max(lineae, 1.0 - smoothstep(width * 0.4, width, offPlane));
+    }
+    const float fine = 1.0 - smoothstep(0.002, 0.008, abs(Fractal(q * 2.9 + float3(2.2, 8.1, 4.4)) - 0.5));
+    surface = lerp(surface, float3(0.55, 0.32, 0.20), saturate(lineae * 0.85 + fine * 0.35));
+    _air = float3(0.62, 0.70, 0.82);
+    _rim = 0.08;
   }
   else if (_palette < 1.5)
   {
@@ -77,8 +98,11 @@ float3 Surface(float3 _n, float _palette, float3 _offset, out float _cloud, out 
     surface = lerp(float3(0.22, 0.09, 0.05), float3(0.70, 0.40, 0.20), smoothstep(0.30, 0.72, height));
     surface *= 0.85 + detail * 0.3;
     surface = lerp(surface, float3(0.80, 0.72, 0.62), smoothstep(0.88, 0.98, abs(_n.y)) * 0.7);
-    _cloud = smoothstep(0.62, 0.80, Fractal(swirl)) * 0.25;
+    // A thin, cold atmosphere carries a faint ochre haze, never water cloud (D194).
+    _haze = smoothstep(0.62, 0.80, Fractal(swirl)) * 0.15;
+    _hazeColor = float3(0.78, 0.62, 0.46);
     _air = float3(0.62, 0.36, 0.20);
+    _rim = 0.75;
   }
   else if (_palette < 2.5)
   {
@@ -86,15 +110,15 @@ float3 Surface(float3 _n, float _palette, float3 _offset, out float _cloud, out 
     const float crack = 1.0 - smoothstep(0.0, 0.035, abs(Fractal(q * 1.7) - 0.5));
     surface = lerp(float3(0.62, 0.74, 0.84), float3(0.92, 0.95, 0.98), height);
     surface = lerp(surface, float3(0.30, 0.44, 0.58), crack * 0.6);
-    _cloud = smoothstep(0.60, 0.80, Fractal(swirl)) * 0.35;
+    // At 42 K nothing condenses into cloud; a thin nitrogen haze shows only at the limb (D194).
     _air = float3(0.45, 0.65, 0.85);
+    _rim = 0.30;
   }
   else
   {
-    // Ash: grey rock, darker seas of old lava, no air to speak of.
+    // Ash: grey rock, darker seas of old lava, and no air: no haze and no glow at the limb.
     surface = lerp(float3(0.20, 0.20, 0.22), float3(0.58, 0.56, 0.54), smoothstep(0.35, 0.70, height));
     surface *= 0.85 + detail * 0.3;
-    _air = float3(0.35, 0.38, 0.42);
   }
   return surface;
 }
@@ -126,16 +150,18 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float seed = packed - palette * SEED_SPAN;
   const float3 seedOffset = frac(float3(seed * 0.1731, seed * 0.3713, seed * 0.5119)) * 97.0;
 
-  float cloud;
+  float haze;
+  float3 hazeColor;
   float3 air;
-  const float3 ground = Surface(normal, palette, seedOffset, cloud, air);
-  const float3 surface = lerp(ground, float3(0.93, 0.95, 0.97), cloud);
+  float rimStrength;
+  const float3 ground = Surface(normal, palette, seedOffset, haze, hazeColor, air, rimStrength);
+  const float3 surface = lerp(ground, hazeColor, haze);
 
-  // A soft terminator, a little light wrapped round it, and a rim of the air, brighter on the day side.
+  // A soft terminator, a little light wrapped round it, and a rim of the air, if any, brighter on the day side.
   const float facing = dot(normal, light);
   const float daylight = smoothstep(-0.18, 0.45, facing);
   const float3 lit = surface * (0.035 + daylight * 1.02);
   const float rim = pow(saturate(1.0 - normal.z), 2.6) * (0.15 + 0.85 * smoothstep(-0.3, 0.6, facing));
-  const float3 shaded = saturate(lit + air * rim * 0.75);
+  const float3 shaded = saturate(lit + air * rim * rimStrength);
   return float4(_vertex.color.rgb * shaded, _vertex.color.a) * coverage;
 }

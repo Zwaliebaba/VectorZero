@@ -36,14 +36,14 @@ Development is otherwise paused, so the work stays in views and shaders, and cha
 - Five octaves of value noise, warped by three more fields, give the height: ocean below a threshold, land above it.
 - Cloud is a further swirled field.
 - The day side has a soft terminator. The rim glows in the colour of the body's air.
-- There are four palettes, `SurfacePalette`: Temperate, Rust, Ice and Ash.
+- There are four palettes, `SurfacePalette`: IceShell, Rust, Ice and Ash. IceShell replaced Temperate under D194 (below).
 
 **The palette and the seed travel in the record's `radius`,** which a sphere does not read, as `palette * 4096 + seed`. The light's side is in the kind: `SurfaceFront` is 13, `SurfaceBehind` is 14. So `ShapeInstance` stays 48 bytes, and `ShapeVS.hlsl` is unchanged.
 
 **The floats are `/fp:precise` on the CPU,** as R16 asks: the packing is integer arithmetic held exactly in a float below 2^24. On the GPU the shader is a placeholder picture, with no bearing on any rule, so nothing in it needs to reproduce across platforms.
 
 **`SurfaceFor(name)` (`BaseArt`) gives each body its look:**
-- Cradle is Temperate, Veil Rust, Tessaly Reach Ice and Marrow Ash.
+- Cradle is IceShell, Veil Rust, Tessaly Reach Ice and Marrow Ash.
 - Any other body takes a palette and a seed from an FNV-1a hash of its name, the same on every machine.
 
 The outpost draws its body with it. So does the system map, in the system screen's form; the Ruler's Desk keeps its spheres.
@@ -128,3 +128,23 @@ The previews are `d-`, `t-` and `p-system-outpost`, and `d-` and `p-system-build
 - **The outpost's planet** is lit from the star exactly as the map lights it, the world's direction through the map's tilt (D193's principle), instead of the fixed key from the upper left. With Cradle in line with Valen it is half lit. The developer's base view over the fixture keeps that fixed key.
 
 `PlanetPS.hlsl`, the packing and `ShapeInstance` are unchanged.
+
+**By D194, 8 December 2026: Cradle is an ice moon, and no body has ocean or cloud.**
+
+**The palettes.** `SurfacePalette::Temperate`, which was ocean, land, polar ice and heavy cloud, is replaced by `IceShell` in its place, 0, so the packing and every other palette's number stay:
+- **IceShell:** bright water ice; seven lineae, each a band near a great circle chosen from the seed, wandering off it by noise; finer cracks; chaos terrain where a broad noise field is high. It has no haze, and a limb rim of 0.08, close to none.
+- **Rust:** its cloud is now an ochre haze of at most 0.15, where it was white cloud of up to 0.25.
+- **Ice:** its cloud is gone, and its limb rim falls from 0.75 to 0.30.
+- **Ash:** its limb rim is gone.
+
+`Surface` now returns, besides the ground, a haze with its colour and a limb-rim strength per palette. Before, it returned white cloud and one rim strength for all four palettes. `Tools/ScreenPreview/Render.py` mirrors the change.
+
+**The halos.** In the system screen's form, the map's atmosphere halo round a large body now follows its palette:
+- faint ochre round Rust;
+- fainter blue round Ice;
+- none round IceShell or Ash.
+
+Before, it was blue or rust by the body's index, whatever its air. The outpost's faint halo round its body is drawn only for a palette with air.
+
+**The fallback.** `SurfaceFor`'s fallback for an unnamed body hashes to one of the four, so it now lands only on a cold palette.
+

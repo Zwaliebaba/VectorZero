@@ -122,37 +122,52 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba):
   height = Fractal(q + warp * 1.6)
   detail = Noise(n * 40.0 + offset)
   swirl = n * 2.6 + warp * 2.2 + offset * 1.7 + [3.3, 0.7, 5.9]
-  cloud = np.zeros_like(height)
-  air = [0.30, 0.52, 0.80]
+  haze = np.zeros_like(height)
+  hazeColor = [0.0, 0.0, 0.0]
+  air = [0.0, 0.0, 0.0]
+  rimStrength = 0.0
   if palette == 0:
-    land = Smooth(0.50, 0.53, height)
-    ocean = mix([0.05, 0.16, 0.30], [0.20, 0.42, 0.56], Smooth(0.32, 0.50, height))
-    ground = mix([0.56, 0.52, 0.42], [0.74, 0.69, 0.56], Smooth(0.53, 0.70, height))
-    surface = mix(ocean, ground * (0.90 + detail[..., None] * 0.2), land)
-    polar = Smooth(0.70, 0.92, np.abs(y) + (height - 0.5) * 0.3)
-    surface = mix(surface, [0.86, 0.90, 0.93], polar)
-    cloud = Smooth(0.48, 0.72, Fractal(swirl)) * 0.92
+    # Ice shell, as Cradle (D194): bright ice, reddish-brown lineae and chaos, no clouds, no air.
+    ice = mix([0.80, 0.80, 0.78], [0.95, 0.95, 0.93], Smooth(0.35, 0.70, height))
+    surface = ice * (0.94 + detail[..., None] * 0.10)
+    chaos = Smooth(0.68, 0.76, Fractal(q * 0.9 + [7.1, 3.3, 1.9]))
+    blocks = Smooth(0.45, 0.60, Noise(n * 26.0 + offset))
+    rubble = mix([0.56, 0.40, 0.29], [0.86, 0.82, 0.77], blocks)
+    surface = surface + (rubble - surface) * chaos[..., None]
+    lineae = np.zeros_like(height)
+    for band in range(7):
+      key = offset + np.array([band * 1.37, band * 2.71, band * 0.53])
+      axis = np.array([Hash(key), Hash(key + [5.1, 0, 0]), Hash(key + [0, 9.3, 0])]) - 0.5
+      axis = axis / np.linalg.norm(axis)
+      offPlane = np.abs(np.sum(n * axis, axis=-1) + (Fractal(n * 3.0 + key) - 0.5) * 0.10)
+      width = 0.006 + 0.010 * Hash(key + [0, 0, 3.7])
+      lineae = np.maximum(lineae, 1 - Smooth(width * 0.4, width, offPlane))
+    fine = 1 - Smooth(0.002, 0.008, np.abs(Fractal(q * 2.9 + [2.2, 8.1, 4.4]) - 0.5))
+    surface = mix(surface, [0.55, 0.32, 0.20], np.clip(lineae * 0.85 + fine * 0.35, 0, 1))
+    air = [0.62, 0.70, 0.82]
+    rimStrength = 0.08
   elif palette == 1:
     surface = mix([0.22, 0.09, 0.05], [0.70, 0.40, 0.20], Smooth(0.30, 0.72, height)) * (0.85 + detail[..., None] * 0.3)
     surface = mix(surface, [0.80, 0.72, 0.62], Smooth(0.88, 0.98, np.abs(y)) * 0.7)
-    cloud = Smooth(0.62, 0.80, Fractal(swirl)) * 0.25
+    haze = Smooth(0.62, 0.80, Fractal(swirl)) * 0.15
+    hazeColor = [0.78, 0.62, 0.46]
     air = [0.62, 0.36, 0.20]
+    rimStrength = 0.75
   elif palette == 2:
     crack = 1 - Smooth(0.0, 0.035, np.abs(Fractal(q * 1.7) - 0.5))
     surface = mix([0.62, 0.74, 0.84], [0.92, 0.95, 0.98], height)
     surface = mix(surface, [0.30, 0.44, 0.58], crack * 0.6)
-    cloud = Smooth(0.60, 0.80, Fractal(swirl)) * 0.35
     air = [0.45, 0.65, 0.85]
+    rimStrength = 0.30
   else:
     surface = mix([0.20, 0.20, 0.22], [0.58, 0.56, 0.54], Smooth(0.35, 0.70, height)) * (0.85 + detail[..., None] * 0.3)
-    air = [0.35, 0.38, 0.42]
-  surface = mix(surface, [0.93, 0.95, 0.97], cloud)
+  surface = mix(surface, hazeColor, haze)
   facing = np.sum(n * light, axis=-1)
   daylight = Smooth(-0.18, 0.45, facing)
   lit = surface * (0.035 + daylight[..., None] * 1.02)
   rim = (1 - z) ** 2.6 * (0.15 + 0.85 * Smooth(-0.3, 0.6, facing))
   base = np.array(Color(_rgba)[:3]) / 255
-  rgb = np.clip(lit + np.array(air) * rim[..., None] * 0.75, 0, 1) * base
+  rgb = np.clip(lit + np.array(air) * rim[..., None] * rimStrength, 0, 1) * base
   coverage = np.clip(.5 - (np.sqrt(across) - 1) * radius, 0, 1) * _rgba[3]
   pixels = np.dstack([np.clip(rgb * 255, 0, 255), coverage * 255]).astype(np.uint8)
   return Image.fromarray(pixels)

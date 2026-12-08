@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star from the owner's playtest (D189, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star and Cradle as an ice moon from the owner's playtest (D189, D194, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -783,6 +783,8 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 - Texture images now, which R14's licensing would gate.
 - Keeping today's drawing.
 
+**Amended (D194).** No body of Valen has land and ocean, or clouds of water: at 95 K and colder none can. Cradle is an ice shell, drawn as one, and the other palettes keep only what their cold allows (2.17).
+
 **Decided (D182). "Choose your next module" is a hint, not a decision.** Hints have their own style on the rail, and they are not counted with the decisions. Their content comes with SA.7 (D118), and this slice builds only the hint's style and its place on the rail. The one nudge already on the rail, what to build on the free sites (D106), moves into that place.
 
 **Why.** A decision has a clock; a nudge without one would keep the count of decisions from ever reading zero.
@@ -831,6 +833,30 @@ Like D181's planets, it is a placeholder until D173's art pass after G0. ADR-043
 
 - An image of the Sun, which R14's licensing would gate, and which D173 leaves to the art pass.
 - A star that boils for as long as it is shown, which would keep the map from ever idling.
+
+**Decided (D194). Cradle is an ice moon.** At 8.6 AU from a star of the Sun's mass, Cradle's equilibrium temperature is about 95 K, so open oceans are impossible. Cradle becomes an ice-shelled moon, like Europa: an ocean under the ice is kept liquid by Hollin's tides, and the colony lives under domes. The star and every distance stay as they are.
+
+**How Cradle is drawn.** It has a palette of its own, the ice shell, distinct from Tessaly Reach's ice:
+- bright water ice;
+- long reddish-brown lineae that arc across the globe and cross one another;
+- patches of chaos terrain, broken blocks of ice in darker refrozen brine;
+- no clouds, and no air to glow at its limb or halo it.
+
+**Every other body, checked against its temperature.** Each change follows the owner's principle (D193) that what is shown follows the right physics:
+
+| Body | Palette | Temperature | Was drawn with | Now |
+|---|---|---|---|---|
+| Veil | Rust | about 95 K | white cloud over a third of it | a faint ochre haze; its rim of air stays |
+| Marrow | Ash | about 95 K | a rim and a halo of air | no air: no rim, no halo |
+| Tessaly Reach | Ice | about 42 K | white cloud | no cloud; a faint rim and halo of thin nitrogen haze |
+
+A body named nowhere above takes one of the four cold palettes. Before, it could have taken the temperate one. The temperate palette is gone: no body of Valen could have it.
+
+This amends D181's "land, ocean and cloud". ADR-041 holds the engineering.
+
+**Why.** The owner asked that what is shown follow physics. An Earth-like moon at 8.6 AU breaks that more plainly than anything else on screen.
+
+**Set aside:** a temperate Cradle warmed by Hollin, which no tide warms that much at the surface.
 
 ## 3. The outpost's modules
 
