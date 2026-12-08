@@ -158,7 +158,7 @@ What the client cannot know comes back as the order's ResearchRefusal, and the b
 - The item under way says "Lab 1 of 2 · in progress", with its countdown and a progress bar. The one waiting says "Lab 2 of 2 · waiting" and when it is done.
 - A tap opens the Lab's sheet on its research tab, which has Cancel, as a build's row opens its site's sheet (D180).
 - The heading's slots stay the build queue's. The Lab's two slots are its own.
-- On a phone the panel's one row is whichever build or item finishes first.
+- On a phone the panel's one row is whichever build or item finishes first, and a research row there says only "Lab 1 of 2", which is what the narrow strip holds.
 - An item researched is news on the rail, and lands on the Lab.
 
 **The save is extended in place, and an older save still loads** (ADR-006, "Universe format 12, extended: research orders"). Unlike the ship orders' extension, no byte of the earlier layout moves:
