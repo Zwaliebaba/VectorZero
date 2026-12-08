@@ -5,6 +5,7 @@
 #include "CompiledShader/PlanetPS.h"
 #include "CompiledShader/ShapePS.h"
 #include "CompiledShader/ShapeVS.h"
+#include "CompiledShader/StarPS.h"
 #include "CompiledShader/TextPS.h"
 #include "CompiledShader/TextVS.h"
 #include "GraphicsDevice.h"
@@ -71,6 +72,8 @@ bool Renderer::Create(GraphicsDevice& _device) noexcept
   return m_ring.Create(m_device) && CreateRootSignature() &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_ShapePS, sizeof(g_ShapePS), m_shapePipeline) &&
          CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_PlanetPS, sizeof(g_PlanetPS), m_planetPipeline) &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_starPipeline) &&
+         CreatePipeline(g_ShapeVS, sizeof(g_ShapeVS), g_StarPS, sizeof(g_StarPS), m_coronaPipeline, true) &&
          CreatePipeline(g_TextVS, sizeof(g_TextVS), g_TextPS, sizeof(g_TextPS), m_textPipeline) && CreateAtlas();
 }
 
@@ -125,8 +128,23 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
     std::size_t count = 0;
     if (batch.kind != BatchKind::Text)
     {
-      // A procedural surface is a shape instance drawn by the planets pipeline (ADR-041).
-      pipeline = batch.kind == BatchKind::Surfaces ? m_planetPipeline.Get() : m_shapePipeline.Get();
+      // A procedural surface is a shape instance drawn by the planets pipeline (ADR-041), and a star's
+      // photosphere and corona are drawn by the stars pipeline and its additive twin (ADR-043).
+      switch (batch.kind)
+      {
+      case BatchKind::Surfaces:
+        pipeline = m_planetPipeline.Get();
+        break;
+      case BatchKind::Stars:
+        pipeline = m_starPipeline.Get();
+        break;
+      case BatchKind::Coronas:
+        pipeline = m_coronaPipeline.Get();
+        break;
+      default:
+        pipeline = m_shapePipeline.Get();
+        break;
+      }
       address = *shapes + sizeof(ShapeInstance) * batch.first;
       count = batch.count;
     }
@@ -242,20 +260,21 @@ bool Renderer::CreateRootSignature() noexcept
 }
 
 bool Renderer::CreatePipeline(const void* _vertexShader, std::size_t _vertexBytes, const void* _pixelShader, std::size_t _pixelBytes,
-                              Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline) noexcept
+                              Microsoft::WRL::ComPtr<ID3D12PipelineState>& _outPipeline, bool _additive) noexcept
 {
   // Every state is spelled out: several of D3D12's enums have no zero value, so a zeroed
   // description is not a default but an invalid one.
 
-  // Premultiplied alpha: what is drawn covers what is behind it by its own alpha.
+  // Premultiplied alpha: what is drawn covers what is behind it by its own alpha. Additive: what is
+  // drawn is added to what is behind it, whose alpha stays as it was (the corona, ADR-043).
   const D3D12_RENDER_TARGET_BLEND_DESC blend = {
     .BlendEnable = TRUE,
     .LogicOpEnable = FALSE,
     .SrcBlend = D3D12_BLEND_ONE,
-    .DestBlend = D3D12_BLEND_INV_SRC_ALPHA,
+    .DestBlend = _additive ? D3D12_BLEND_ONE : D3D12_BLEND_INV_SRC_ALPHA,
     .BlendOp = D3D12_BLEND_OP_ADD,
-    .SrcBlendAlpha = D3D12_BLEND_ONE,
-    .DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA,
+    .SrcBlendAlpha = _additive ? D3D12_BLEND_ZERO : D3D12_BLEND_ONE,
+    .DestBlendAlpha = _additive ? D3D12_BLEND_ONE : D3D12_BLEND_INV_SRC_ALPHA,
     .BlendOpAlpha = D3D12_BLEND_OP_ADD,
     .LogicOp = D3D12_LOGIC_OP_NOOP,
     .RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL,

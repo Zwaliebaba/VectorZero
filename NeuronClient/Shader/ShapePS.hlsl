@@ -131,18 +131,11 @@ float4 main(ShapeVertex _vertex) : SV_Target
 
   if (_vertex.parameters.z > 10.5)
   {
+    // A glow. The star that was kind 12 is the stars pipeline's now (StarPS.hlsl, ADR-043).
     const float2 center = (_vertex.ends.xy + _vertex.ends.zw) * 0.5;
-    const float2 offset = (pixel - center) / max(radius, 1.0);
-    const float distance = length(offset);
-    if (_vertex.parameters.z < 11.5)
-    {
-      const float glow = pow(saturate(1.0 - distance), 3.0);
-      return _vertex.color * glow;
-    }
-    const float edge = saturate(0.5 - (distance - 1.0) * radius);
-    const float granulation = Noise(float3(offset * 31.0, 7.0)) * 0.12;
-    const float shade = 0.68 + sqrt(saturate(1.0 - distance * distance)) * 0.32 - granulation;
-    return float4(lerp(_vertex.color.rgb, float3(1.0, 0.96, 0.79) * _vertex.color.a, shade), _vertex.color.a) * edge;
+    const float distance = length((pixel - center) / max(radius, 1.0));
+    const float glow = pow(saturate(1.0 - distance), 3.0);
+    return _vertex.color * glow;
   }
 
   if (_vertex.parameters.z > 1.5 && _vertex.parameters.z < 9.5)

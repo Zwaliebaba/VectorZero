@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -112,6 +113,11 @@ public:
     m_offersSystem = _offered;
   }
 
+  /// Where the star is from the body, on the screen, as the system map sees it (D189, ADR-043): the
+  /// body's light comes from that side, a little towards the viewer. Until it is called the light is
+  /// a fixed key from the upper left.
+  void FaceStar(float _right, float _up) noexcept;
+
 private:
   void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result);
   // Inside the system screen (D179, D180): the large name and its stats, and the queue and the ships
@@ -139,6 +145,7 @@ private:
   SendSheet m_send;
   bool m_offersBriefing = true;
   bool m_offersSystem = false;
+  std::optional<std::pair<float, float>> m_starBearing; // right and up, of unit length
   std::optional<CommonLogic::BodyId> m_outpost;
   float m_pinchShare = 1.0f;   // how far the pinch under way has closed, of where it started
   float m_wheelNotches = 0.0f; // the wheel towards the player, since the frame it last turned away

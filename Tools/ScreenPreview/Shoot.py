@@ -91,6 +91,11 @@ SHOTS = {
   't-system-marrow': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Marrow']),
   'p-system-marrow': ('system-run', 'phone', ['tap:System map', 'wait:500', 'body:Marrow']),
   't-system-home': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
+  'd-system-home': ('system-run', 'desktop', ['tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
+  'p-system-home': ('system-run', 'phone', ['tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
+  # The star from the furthest the map is zoomed out to the far places (D189, ADR-043).
+  'd-system-far': ('system-run', 'desktop', ['tap:System map', 'wait:500', 'tap:−', 'tap:−']),
+  'p-system-far': ('system-run', 'phone', ['tap:System map', 'wait:500', 'tap:−', 'tap:−']),
   't-system-veil': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Veil']),
   'p-system-veil': ('system-run', 'phone', ['tap:System map', 'wait:500', 'body:Veil']),
   't-system-zoom': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Cradle', 'tap:View base ↗', 'wait:200']),

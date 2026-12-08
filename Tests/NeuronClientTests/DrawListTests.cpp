@@ -64,6 +64,43 @@ public:
     Assert::IsTrue(copy.Batches().size() == 3 && copy.Batches()[1].kind == BatchKind::Surfaces);
   }
 
+  TEST_METHOD(TheStarIsAPhotosphereAndAnAddedCoronaEachInABatchOfItsOwn)
+  {
+    // D189, ADR-043: the photosphere is drawn by the stars pipeline and the corona by its additive
+    // twin, each from the shapes' instances; the time into the star's period rides in the thickness.
+    NeuronClient::DrawList draw;
+    const Color white = {1, 1, 1, 1};
+    draw.FillCircle({5, 5}, 3, white);
+    draw.FillPhotosphere({100, 100}, 30, white, NeuronClient::STAR_PERIOD_SECONDS * 2.0 + 12.5);
+    draw.AddCorona({100, 100}, 30, 90, white, 1.5f, -1.0);
+    draw.AddCorona({100, 100}, 30, 20, white, 1.0f, 0.0);
+    draw.AddCorona({100, 100}, 30, 90, white, 0.0f, 0.0);
+    draw.Text(L"VALEN", {}, {140, 90, 240, 110}, white);
+
+    const std::vector<NeuronClient::Batch>& batches = draw.Batches();
+    Assert::AreEqual(std::size_t{4}, batches.size(), L"A corona inside its disc, or of no strength, is dropped");
+    Assert::IsTrue(batches[1].kind == BatchKind::Stars && batches[1].first == 1 && batches[1].count == 1);
+    Assert::IsTrue(batches[2].kind == BatchKind::Coronas && batches[2].first == 2 && batches[2].count == 1);
+    Assert::IsTrue(batches[3].kind == BatchKind::Text);
+
+    const NeuronClient::ShapeInstance& photosphere = draw.Shapes()[1];
+    Assert::IsTrue(photosphere.kind == NeuronClient::ShapeKind::Photosphere);
+    Assert::AreEqual(70.0f, photosphere.x0, 1e-6f);
+    Assert::AreEqual(12.5f, photosphere.thickness, 1e-4f, L"The time wraps at the period");
+    const NeuronClient::ShapeInstance& corona = draw.Shapes()[2];
+    Assert::IsTrue(corona.kind == NeuronClient::ShapeKind::Corona);
+    Assert::AreEqual(10.0f, corona.x0, 1e-6f, L"The corona's quad is its reach");
+    Assert::AreEqual(30.0f, corona.radius, 1e-6f, L"and its radius the disc's");
+    Assert::AreEqual(1.0f, corona.padding, 1e-6f, L"Its strength is at most 1");
+    Assert::AreEqual(static_cast<float>(NeuronClient::STAR_PERIOD_SECONDS - 1.0), corona.thickness, 1e-3f,
+                     L"A time before the period's start wraps into it");
+
+    NeuronClient::DrawList copy;
+    copy.Append(draw);
+    Assert::IsTrue(copy.Batches().size() == 4 && copy.Batches()[1].kind == BatchKind::Stars &&
+                   copy.Batches()[2].kind == BatchKind::Coronas);
+  }
+
   TEST_METHOD(ColorsArePremultipliedAndInvisibleThingsAreDropped)
   {
     NeuronClient::DrawList draw;

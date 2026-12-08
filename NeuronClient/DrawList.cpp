@@ -135,14 +135,56 @@ void DrawList::FillGlow(Point _center, float _radiusPixels, Color _color)
   AddShape(shape, _color);
 }
 
-void DrawList::FillStar(Point _center, float _radiusPixels, Color _color)
+namespace
 {
-  const auto first = m_shapes.size();
-  FillGlow(_center, _radiusPixels, _color);
-  if (m_shapes.size() > first)
+
+/// Wall-clock seconds into the star's period, which a float holds to a fraction of a millisecond.
+[[nodiscard]] float StarPhaseSeconds(double _seconds) noexcept
+{
+  const double into = std::fmod(_seconds, STAR_PERIOD_SECONDS);
+  return static_cast<float>(into < 0.0 ? into + STAR_PERIOD_SECONDS : into);
+}
+
+} // namespace
+
+void DrawList::FillPhotosphere(Point _center, float _radiusPixels, Color _color, double _seconds)
+{
+  if (_radiusPixels <= 0.0f || _color.alpha <= 0.0f)
   {
-    m_shapes.back().kind = ShapeKind::Star;
+    return;
   }
+  ShapeInstance shape;
+  shape.x0 = _center.x - _radiusPixels;
+  shape.y0 = _center.y - _radiusPixels;
+  shape.x1 = _center.x + _radiusPixels;
+  shape.y1 = _center.y + _radiusPixels;
+  shape.radius = _radiusPixels;
+  // The stars pipeline reads the time from the thickness, which a disc does not need (StarPS.hlsl).
+  shape.thickness = StarPhaseSeconds(_seconds);
+  shape.kind = ShapeKind::Photosphere;
+  shape.color = {_color.red * _color.alpha, _color.green * _color.alpha, _color.blue * _color.alpha, _color.alpha};
+  m_shapes.push_back(shape);
+  Extend(BatchKind::Stars, m_shapes.size() - 1);
+}
+
+void DrawList::AddCorona(Point _center, float _radiusPixels, float _reachPixels, Color _color, float _strength, double _seconds)
+{
+  if (_radiusPixels <= 0.0f || _reachPixels <= _radiusPixels || _strength <= 0.0f || _color.alpha <= 0.0f)
+  {
+    return;
+  }
+  ShapeInstance shape;
+  shape.x0 = _center.x - _reachPixels;
+  shape.y0 = _center.y - _reachPixels;
+  shape.x1 = _center.x + _reachPixels;
+  shape.y1 = _center.y + _reachPixels;
+  shape.radius = _radiusPixels;
+  shape.thickness = StarPhaseSeconds(_seconds);
+  shape.kind = ShapeKind::Corona;
+  shape.padding = std::min(_strength, 1.0f);
+  shape.color = {_color.red * _color.alpha, _color.green * _color.alpha, _color.blue * _color.alpha, _color.alpha};
+  m_shapes.push_back(shape);
+  Extend(BatchKind::Coronas, m_shapes.size() - 1);
 }
 
 void DrawList::StrokeCircle(Point _center, float _radiusPixels, float _thicknessPixels, Color _color)

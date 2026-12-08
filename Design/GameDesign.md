@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D184); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D189); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1129,6 +1129,7 @@ In the order the decisions depend on each other.
 | D182 | 2026-12-07 | A nudge with no clock, such as "Choose your next module", is a hint, not a decision: a style of its own on the rail, and not counted with the decisions. Its content comes with SA.7; the free-sites nudge of D106 moves into it. See `Overhaul.md` 2.15. |
 | D183 | 2026-12-08 | G0 and G1B replace G2: stage 7, the playtest, and its gate G2 are superseded by stage A with G0 and stage B with G1B, and are not owed after B. Dropped, not moved: three readers who did not build it; retelling an outcome from one's own standing answer; one action in five started by the player; one expected report per visit; thrust variety; after five days away, what was lost feels earned and the catch-up is read in under ten minutes. See `Overhaul.md` 2.16. |
 | D184 | 2026-12-08 | The first session, step by step, is decided as `Overhaul.md` 2.5 proposed it, at 3.1's times: Mine 2 (21 min) and Shipyard 1 (8 min) queued at the start; a survey ship (20 min) sent to Veil, 3 h 33 out; Array 1 (8 min) and the first old light; a Lab (8 min) researching the settler ship, 12 h; a standing answer for unknown ships and next news on the rail; and on day 3 the raider scout sighted two days out. See `Overhaul.md` 2.5. |
+| D189 | 2026-12-08 | The star looks natural and powerful, and the planets are lit from it. It is drawn procedurally by a pixel shader: a limb-darkened, granulated surface that reddens toward its edge, boils slowly and carries a few faint spots, in an additive corona with streamers. Labels near it stay legible. Each planet's terminator faces it on the map, and the outpost's planet is lit from its side. No image assets; a placeholder until D173's art pass, as D181's planets are. See `Overhaul.md` 2.17. |
 
 ## 13. Glossary
 
