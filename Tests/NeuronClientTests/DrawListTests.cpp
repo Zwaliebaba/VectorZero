@@ -101,6 +101,72 @@ public:
                    copy.Batches()[2].kind == BatchKind::Coronas);
   }
 
+  TEST_METHOD(AViewBasisSplitsBatchesAndTheIdentityIsTheDefault)
+  {
+    // ADR-045: what is drawn after SetViewBasis is laid on it, in batches of its own; the identity,
+    // index 0, is what every screen but the 3D system view draws with.
+    NeuronClient::DrawList draw;
+    const Color white = {1, 1, 1, 1};
+    NeuronClient::ViewBasis turned;
+    turned.right = {0.0f, 1.0f, 0.0f};
+    turned.up = {0.0f, 0.0f, 1.0f};
+    turned.toward = {1.0f, 0.0f, 0.0f};
+    draw.FillSurface({50, 50}, 40, NeuronClient::SurfacePalette::Rust, 1u, white, 0.0f, 0.0f, 1.0f);
+    draw.SetViewBasis(turned);
+    draw.FillBackdrop({0, 0, 640, 480}, 900.0f, white);
+    draw.FillSurface({150, 50}, 40, NeuronClient::SurfacePalette::Ice, 2u, white, 0.0f, 0.0f, 1.0f);
+    draw.SetViewBasis({});
+    draw.FillSurface({250, 50}, 40, NeuronClient::SurfacePalette::Ash, 3u, white, 0.0f, 0.0f, 1.0f);
+
+    const std::vector<NeuronClient::Batch>& batches = draw.Batches();
+    Assert::AreEqual(std::size_t{4}, batches.size(), L"A surface on another basis is a batch of its own");
+    Assert::AreEqual(std::size_t{0}, batches[0].basis);
+    Assert::IsTrue(batches[1].kind == BatchKind::Backdrop && batches[1].basis == 1);
+    Assert::IsTrue(batches[2].kind == BatchKind::Surfaces && batches[2].basis == 1);
+    Assert::IsTrue(batches[3].kind == BatchKind::Surfaces && batches[3].basis == 0, L"Setting the identity again reuses it");
+    Assert::AreEqual(std::size_t{2}, draw.Bases().size());
+    Assert::IsTrue(draw.Bases()[1] == turned);
+    const NeuronClient::ShapeInstance& sky = draw.Shapes()[1];
+    Assert::IsTrue(sky.kind == NeuronClient::ShapeKind::Backdrop);
+    Assert::AreEqual(900.0f, sky.radius, 1e-6f, L"The focal length rides in the radius");
+    Assert::AreEqual(640.0f, sky.x1, 1e-6f);
+
+    NeuronClient::DrawList copy;
+    copy.FillCircle({5, 5}, 3, white);
+    copy.Append(draw);
+    copy.FillCircle({5, 5}, 3, white);
+    Assert::IsTrue(copy.Batches()[2].basis != 0 && copy.BasisAt(copy.Batches()[2].basis) == turned, L"Append keeps a batch's basis");
+    Assert::AreEqual(std::size_t{0}, copy.Batches().back().basis, L"and what follows it is on the basis before it");
+    draw.Clear();
+    Assert::IsTrue(draw.Bases().empty(), L"Clear allocates nothing");
+  }
+
+  TEST_METHOD(AClearedListDrawsOnTheIdentityBasis)
+  {
+    // ADR-045: Clear is noexcept and allocates nothing, so it leaves no bases; whatever is drawn after
+    // it, and any index the list does not hold, is on the identity.
+    NeuronClient::DrawList draw;
+    const Color white = {1, 1, 1, 1};
+    NeuronClient::ViewBasis turned;
+    turned.right = {0.0f, 1.0f, 0.0f};
+    turned.up = {0.0f, 0.0f, 1.0f};
+    turned.toward = {1.0f, 0.0f, 0.0f};
+    draw.SetViewBasis(turned);
+    draw.FillSurface({50, 50}, 40, NeuronClient::SurfacePalette::Rust, 1u, white, 0.0f, 0.0f, 1.0f);
+    draw.Clear();
+    draw.FillSurface({50, 50}, 40, NeuronClient::SurfacePalette::Rust, 1u, white, 0.0f, 0.0f, 1.0f);
+    Assert::AreEqual(std::size_t{1}, draw.Batches().size());
+    Assert::AreEqual(std::size_t{0}, draw.Batches()[0].basis);
+    Assert::IsTrue(draw.BasisAt(draw.Batches()[0].basis) == NeuronClient::ViewBasis{});
+    Assert::IsTrue(draw.BasisAt(99) == NeuronClient::ViewBasis{}, L"An index the list does not hold is the identity");
+
+    // Setting a basis after Clear puts the identity back at 0 first.
+    draw.SetViewBasis(turned);
+    draw.FillSurface({150, 50}, 40, NeuronClient::SurfacePalette::Ice, 2u, white, 0.0f, 0.0f, 1.0f);
+    Assert::AreEqual(std::size_t{1}, draw.Batches().back().basis);
+    Assert::IsTrue(draw.BasisAt(0) == NeuronClient::ViewBasis{} && draw.BasisAt(1) == turned);
+  }
+
   TEST_METHOD(ColorsArePremultipliedAndInvisibleThingsAreDropped)
   {
     NeuronClient::DrawList draw;

@@ -1244,7 +1244,7 @@ At the full system the moons fold into Hollin. Tessaly Reach is a point, and Val
 - **Bodies are lit sphere impostors in 3D.** Each is a screen-facing quad whose pixel shader rebuilds the sphere's normal in the world, so:
   - a body's bands and features turn with the camera;
   - its light comes from the star's true direction. This is D189's lighting with D193's principle: on the night side of a moon the terminator faces Valen.
-  - Looking toward the star shows mostly night sides, which is physical, and accepted. **A faint ambient term, 4% of full light, keeps a night side reading as a sphere rather than a hole.** It is a stated convenience, like the sizes, not physics.
+  - Looking toward the star shows mostly night sides, which is physical, and accepted. **A faint ambient term, 3.5% of full light, the planets shader's own, keeps a night side reading as a sphere rather than a hole.** It is a stated convenience, like the sizes, not physics.
   - The surfaces are `PlanetPS.hlsl`'s palettes (D181, D194, D196), on the world normal.
 - **Rings are drawn on the plane,** thin, pale and slightly blue, fading by their size as above.
 - **The star is `StarPS.hlsl`'s photosphere and corona (D189),** with a stronger bloom that is always visible:

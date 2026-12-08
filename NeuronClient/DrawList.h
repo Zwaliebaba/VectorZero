@@ -34,6 +34,7 @@ enum class ShapeKind : std::uint32_t
   SurfaceBehind = 14, // the same, its light beyond it
   Photosphere = 15,   // the star's surface (StarPS.hlsl), drawn by the stars pipeline
   Corona = 16,        // the star's corona (StarPS.hlsl), drawn by the additive pipeline
+  Backdrop = 17,      // the 3D system view's nebula and starfield (BackdropPS.hlsl), over a whole rectangle
 };
 
 /// Illustrative spherical material; it changes no world geometry or physics.
@@ -109,7 +110,21 @@ enum class BatchKind : std::uint8_t
   Text,
   Surfaces, // shapes drawn by the planets pipeline (PlanetPS.hlsl), from the same instances
   Stars,    // photospheres, drawn by the stars pipeline (StarPS.hlsl), from the same instances
-  Coronas   // coronas, drawn by StarPS.hlsl with additive blending, from the same instances
+  Coronas,  // coronas, drawn by StarPS.hlsl with additive blending, from the same instances
+  Backdrop  // the nebula and starfield, drawn by BackdropPS.hlsl, from the same instances
+};
+
+/// The view's frame, for the pixel shaders that lay a surface or a sky on a direction (ADR-045): the
+/// view's right, up and toward-the-viewer, each in the frame the surfaces are laid on, whose y is a
+/// body's pole. The identity, the default, lays them on the view itself, as every screen but the 3D
+/// system view does.
+struct ViewBasis
+{
+  std::array<float, 3> right = {1.0f, 0.0f, 0.0f};
+  std::array<float, 3> up = {0.0f, 1.0f, 0.0f};
+  std::array<float, 3> toward = {0.0f, 0.0f, 1.0f};
+
+  [[nodiscard]] friend bool operator==(const ViewBasis&, const ViewBasis&) noexcept = default;
 };
 
 /// A run of consecutive shapes, or of consecutive text items, drawn with one pipeline.
@@ -118,6 +133,7 @@ struct Batch
   BatchKind kind = BatchKind::Shapes;
   std::size_t first = 0;
   std::size_t count = 0;
+  std::size_t basis = 0; // an index into the list's bases; 0 is the identity
 };
 
 /// What a frame draws, in the order it is drawn: later things cover earlier ones. Shapes and text
@@ -150,6 +166,19 @@ public:
   /// from the limb of a disc of _radiusPixels, at _strength from 0 to 1. Drawn by the additive pipeline,
   /// so it brightens and never covers: a label drawn after it on a plate stays legible.
   void AddCorona(Point _center, float _radiusPixels, float _reachPixels, Color _color, float _strength, double _seconds);
+  /// The 3D system view's nebula and starfield over _rect (ADR-045), seen through a camera whose focal
+  /// length is _focalPixels and whose frame is the view basis in force. Drawn by the backdrop pipeline.
+  void FillBackdrop(const Rect& _rect, float _focalPixels, Color _color);
+  /// What is drawn after this is laid on _basis, until it is set again (ADR-045).
+  void SetViewBasis(const ViewBasis& _basis);
+  /// The bases set since the list was cleared; index 0 is the identity once any is set.
+  [[nodiscard]] const std::vector<ViewBasis>& Bases() const noexcept
+  {
+    return m_bases;
+  }
+  /// The basis a batch's index names: the identity for 0, and for any index the list does not hold,
+  /// as after Clear, which allocates nothing.
+  [[nodiscard]] ViewBasis BasisAt(std::size_t _index) const noexcept;
   void FillPlanet(Point _center, float _radiusPixels, PlanetMaterial _material, Color _color, float _lightRight, float _lightUp,
                   float _lightToward);
   void Line(Point _from, Point _to, float _widthPixels, Color _color);
@@ -178,6 +207,8 @@ private:
   std::vector<ShapeInstance> m_shapes;
   std::vector<TextItem> m_texts;
   std::vector<Batch> m_batches;
+  std::vector<ViewBasis> m_bases; // empty until a basis is set: then the identity at 0, and the rest
+  std::size_t m_basis = 0;
 };
 
 } // namespace NeuronClient
