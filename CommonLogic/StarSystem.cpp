@@ -18,7 +18,7 @@ GroupId StarSystem::AddGroup(std::string _name, Orbit _orbit, std::optional<Grou
     throw std::out_of_range("StarSystem::AddGroup: the parent group does not exist");
   }
   const GroupId id{static_cast<std::uint16_t>(m_groups.size())};
-  m_groups.push_back({std::move(_name), _orbit, _parent});
+  m_groups.push_back({std::move(_name), _orbit, _parent, 0.0});
   return id;
 }
 
@@ -29,7 +29,7 @@ BodyId StarSystem::AddBody(std::string _name, GroupId _group, Vec2 _offsetMeters
     throw std::out_of_range("StarSystem::AddBody: the group does not exist");
   }
   const BodyId id{static_cast<std::uint16_t>(m_bodies.size())};
-  m_bodies.push_back({std::move(_name), _group, _offsetMeters, std::nullopt});
+  m_bodies.push_back({std::move(_name), _group, _offsetMeters, std::nullopt, 0.0});
   return id;
 }
 

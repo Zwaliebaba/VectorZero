@@ -1028,7 +1028,7 @@ This amends D181's "land, ocean and cloud". ADR-041 holds the engineering.
 - **A far place is drawn where its known orbit puts it now,** with what is on it as last reported. Its light would show it up to 78,000 km behind (Tessaly, 4.8 light-hours), which is invisible at the map's scale.
 - **Orbits are circles.** Distant moons' real paths loop under the solar tide, by about 28,000 km over three weeks at Marrow (ADR-044).
 - **Groups do not pull on one another.** Hollin would perturb Tessaly over centuries.
-- **Marks and bodies are drawn at symbolic sizes,** and labels sit where they fit. Nothing is computed from them.
+- **Map sizes are a convention ordered by true radius (D199).** Every disc is drawn from its body's true radius by one compressed, strictly increasing curve, so a larger body is always drawn larger, but not in true proportion: at true scale every moon would be invisible. Marks of ships and contacts are symbols. Labels sit where they fit. Nothing is computed from any of these sizes.
 - **The system is flat for now.** Inclinations of 0 to 7° come after G1 (D59; GameDesign 3.4).
 
 Audit item 9, Hollin's picture, is closed by D196.
@@ -1057,7 +1057,7 @@ ADR-041 holds the engineering.
   - In the system screen the map widens to at most 1.5 times the inner system (D176), so the sun is never smaller than 6 mm there. The floor binds only on the Desk's map, which zooms out further.
 - **Its corona scales with it,** so the glow never dwarfs a small sun.
 - **Everything that keeps clear of the sun uses the same size:** labels, marks and the room left round it.
-- **Planet marks stay fixed in size.** That was not part of the request.
+- **Planet marks stay fixed in size.** That was not part of the request. *Superseded by D199, below: every disc is sized by true radius.*
 - **The surface still boils** at four frames a second, as D189 has it.
 
 ADR-043 holds the engineering.
@@ -1068,6 +1068,68 @@ ADR-043 holds the engineering.
 
 - Unclamped scaling, which loses the sun far out and floods the map close in.
 - Scaling the planets too, which the owner did not ask for.
+
+**Decided (D199). Map disc sizes are ordered by true radius.** The owner spotted the problem at the home framing. The map drew Marrow, a moon, about four times larger than Hollin, its primary of 8 Jupiter masses:
+- Hollin was a group mark at a fixed 4.5 or 9 mm (D176).
+- Marrow was a body disc of up to 22 mm, shrunk only to keep clear of its neighbours.
+- D197's floor had the same flaw: a 2 mm sun would have been smaller than Hollin's 9 mm mark.
+
+**Every body and the star has a true radius in the model.** These are proposed for the owner's review:
+
+| Body | Radius | Why |
+|---|---|---|
+| Valen | 696,000 km | the Sun's, 1 solar radius |
+| Hollin | 78,600 km | 1.1 Jupiter radii, typical of 8 Jupiter masses (D193, as D195's audit took it) |
+| Veil | 2,500 km | Titan-class, large enough to hold the thin cold air that gives its haze (D194; Titan is 2,575 km) |
+| Cradle | 1,700 km | a Europa-class ice shell over an ocean (D194; Europa is 1,561 km) |
+| Tessaly Reach | 1,250 km | a Pluto-like dwarf at 42 K with a thin haze (Pluto is 1,188 km) |
+| Marrow | 1,200 km | an airless captured moon on a distant retrograde orbit (D193; Triton, the largest such moon, is 1,353 km) |
+
+The raiders' base, a small captured moon, would be about 250 km. It is not in the client's map of the system, so its radius is not modelled yet. Arden's bodies have none, and are drawn at a stand-in of 1,000 km.
+
+**One rule sizes every disc,** the star's and every body's:
+- It is a compressed, strictly increasing curve of the true radius: the radius to the power 0.3.
+- That is multiplied by the map's zoom: the home framing's width over the view's, as D197 defined it.
+- The result is softly capped at 18 mm.
+
+Why 0.3. Valen is 8.9 times Hollin's radius and Hollin 46 times Cradle's. To the power 0.3 those become 1.9 and 3.2. So the sun reads clearly larger than the giant, and the giant clearly larger than its moons, and the moons are still seen. At the power 1, true proportion, a moon would be a hundredth of a millimetre.
+
+**Sizes in millimetres at each zoom.** The zoom is 1 at the home framing. It is 0.67 at the system screen's widest, and 2 after one step of +. It is held between 0.2 and 6, and 6 is also where it sits for the home group's framing and closer.
+
+| | far out (0.2) | widest (0.67) | home (1) | one step in (2) | close in (6) |
+|---|---|---|---|---|---|
+| Valen | 2.0 | 6.3 | 9.0 | 14.4 | 18.0 |
+| Hollin | 1.0 | 3.4 | 5.0 | 9.3 | 16.9 |
+| Veil | 0.4 | 1.2 | 1.8 | 3.6 | 9.8 |
+| Cradle | 0.3 | 1.1 | 1.6 | 3.2 | 8.9 |
+| Tessaly Reach | 0.3 | 1.0 | 1.5 | 2.9 | 8.2 |
+| Marrow | 0.3 | 1.0 | 1.5 | 2.9 | 8.2 |
+
+**The order always holds.**
+- The floor is the zoom being held, not a floor on each disc. Far out every disc shrinks by the same factor, so no primary and moon are flattened to one size.
+- The cap is a hyperbolic tangent, so two discs near it keep their order.
+
+**This replaces the old size rules:**
+- D176's fixed size for a group drawn as one world;
+- D197's fixed planet marks;
+- the shrinking of each body to keep clear of its neighbours.
+
+**What the new rules do:**
+- **A group with a modelled primary,** as Hollin, is drawn as one world only when all its moons are within a target of its centre. It is drawn there, at the primary's size.
+- **Otherwise the primary is drawn at its centre,** and the moons apart round it.
+- **Discs that meet keep their sizes.** On a phone, Cradle and Veil meet each other and Hollin's disc in the home group's framing. One factor applied to everything was set aside: Marrow sits close beside Hollin at the home framing, so it would have shrunk the sun there too.
+- **Taps keep a target of at least half of 9 mm** whatever a disc's drawn size.
+- **Labels and obstacles use the drawn sizes.**
+
+ADR-043 and ADR-040 hold the engineering.
+
+**Why.** A moon drawn larger than its giant reads as the giant. Sizes ordered by true radius keep what the map shows physically ordered, though not to scale.
+
+**Set aside:**
+
+- True scale, at which every moon is invisible.
+- A floor on each disc, which flattens a giant and its moons to one size far out.
+- Shrinking one body alone to make room.
 
 ## 3. The outpost's modules
 

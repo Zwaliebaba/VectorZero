@@ -21,16 +21,36 @@
 namespace GameApp
 {
 
-/// The star's radius on the map follows the map's scale (D197): STAR_HOME_RADIUS_MILLIMETERS at the home
-/// framing, smaller zoomed out and larger zoomed in, held between the smallest and the largest.
+/// Every disc on the map, the star's and every body's, is sized by one rule from its true radius
+/// (D199): a compressed, strictly increasing curve of the radius, times the map's zoom, softly capped.
+/// Bigger is always drawn bigger, at every zoom.
+///
+/// The zoom is the home framing's width over the view's (D197), held between MAP_ZOOM_SMALLEST and
+/// MAP_ZOOM_LARGEST. Holding the zoom, not each disc, is the floor: far out every disc shrinks by the
+/// same factor, so no two are flattened to one size.
+inline constexpr double MAP_ZOOM_SMALLEST = 0.2;
+inline constexpr double MAP_ZOOM_LARGEST = 6.0;
+/// The curve is (radius / DISC_REFERENCE_RADIUS_KILOMETERS) ^ DISC_EXPONENT: 0.3 turns the Sun's 8.9
+/// times Hollin's radius into 1.9 times its disc, and Hollin's 46 times Cradle's into 3.2 times.
+inline constexpr double DISC_REFERENCE_RADIUS_KILOMETERS = 696'000.0;
+inline constexpr double DISC_EXPONENT = 0.3;
+/// The star is STAR_HOME_RADIUS_MILLIMETERS at the home framing, and no disc is larger than
+/// DISC_CAP_MILLIMETERS: the cap is soft, a hyperbolic tangent, so that two discs near it keep their order.
 inline constexpr double STAR_HOME_RADIUS_MILLIMETERS = 9.0;
-inline constexpr double STAR_SMALLEST_RADIUS_MILLIMETERS = 2.0;
-inline constexpr double STAR_LARGEST_RADIUS_MILLIMETERS = 18.0;
+inline constexpr double DISC_CAP_MILLIMETERS = 18.0;
+/// A star or a body whose radius is not modelled, as in Arden.
+inline constexpr double UNMODELLED_STAR_RADIUS_KILOMETERS = 696'000.0;
+inline constexpr double UNMODELLED_BODY_RADIUS_KILOMETERS = 1'000.0;
 
-/// The star's radius in millimetres for a view _viewWidthMeters across, where the home framing is
-/// _homeWidthMeters across: in proportion to the scale, then clamped. Either width not positive gives
-/// the home radius.
-[[nodiscard]] double StarRadiusMillimeters(double _homeWidthMeters, double _viewWidthMeters) noexcept;
+/// The map's zoom for a view _viewWidthMeters across, where the home framing is _homeWidthMeters
+/// across, held to its range. Either width not positive gives 1.
+[[nodiscard]] double MapZoom(double _homeWidthMeters, double _viewWidthMeters) noexcept;
+
+/// The radius in millimetres of the disc for a thing _radiusKilometers in true radius, at _zoom.
+[[nodiscard]] double DiscRadiusMillimeters(double _radiusKilometers, double _zoom) noexcept;
+
+/// What a mark answers a touch over: its disc, or half a target, whichever is larger (Interface.md 8.3).
+[[nodiscard]] float HitRadiusPixels(float _discPixels, float _targetPixels) noexcept;
 
 /// What a frame of the map asks of the screens round it.
 struct MapResult

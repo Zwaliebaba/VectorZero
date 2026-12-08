@@ -397,8 +397,8 @@ public:
 
   TEST_METHOD(TheStarScalesWithTheZoomFromNineMillimetresAtTheInnerSystem)
   {
-    // D197: the star is 9 mm at the inner system the map opens on, smaller zoomed out, larger zoomed
-    // in, and clamped; its corona keeps its reach in proportion.
+    // D197, D199: the star is 9 mm at the inner system the map opens on, smaller zoomed out, larger
+    // zoomed in, and held at the zoom's ends; its corona keeps its reach in proportion.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
     const auto star = [&bench]() -> std::optional<std::pair<float, float>>
@@ -441,8 +441,9 @@ public:
     }
     const std::optional<std::pair<float, float>> in = star();
     Assert::IsTrue(in.has_value(), L"Every zoom keeps the middle, where the star is (D187)");
-    Assert::AreEqual(GameApp::STAR_LARGEST_RADIUS_MILLIMETERS * PIXELS_PER_MILLIMETER, static_cast<double>(in.value_or(atHome).first), 1e-3,
-                     L"Zoomed far in, the cap");
+    Assert::AreEqual(GameApp::DiscRadiusMillimeters(CommonLogic::VALEN_RADIUS_KILOMETERS, GameApp::MAP_ZOOM_LARGEST) *
+                       PIXELS_PER_MILLIMETER,
+                     static_cast<double>(in.value_or(atHome).first), 1e-2, L"Zoomed far in, the cap");
   }
 
   TEST_METHOD(TheStarBoilsForAMinuteAfterInputAndThenTheMapIdles)

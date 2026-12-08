@@ -35,7 +35,8 @@ struct BoundGroup
 {
   std::string name;
   Orbit orbit;
-  std::optional<GroupId> parent; // the group it orbits; none when it orbits the star
+  std::optional<GroupId> parent;        // the group it orbits; none when it orbits the star
+  double primaryRadiusKilometers = 0.0; // the body at its centre it is named for, as Hollin (D199); zero when none is modelled
 };
 
 /// A place a force can be at, and the only kind of place forces meet apart from the approaches
@@ -44,8 +45,9 @@ struct Body
 {
   std::string name;
   GroupId group;
-  Vec2 offsetMeters;          // from the group's centre, in Arden's frame; it never changes
-  std::optional<Orbit> orbit; // a moon of the group's parent body: a circle round the centre instead (D195)
+  Vec2 offsetMeters;             // from the group's centre, in Arden's frame; it never changes
+  std::optional<Orbit> orbit;    // a moon of the group's parent body: a circle round the centre instead (D195)
+  double radiusKilometers = 0.0; // its true radius (D199); zero when none is modelled
 };
 
 /// The geography of a system: its bound groups and their bodies. It holds where things are and
@@ -59,6 +61,25 @@ public:
   /// A body on _orbit round its group's centre: a real moon of the group's parent, which moves
   /// within the group (D195, ADR-044).
   BodyId AddOrbitingBody(std::string _name, GroupId _group, const Orbit& _orbit);
+
+  /// True radii, for the map's discs (D199): the star's, the body a group is named for, and a body's.
+  /// Zero, the default, is a radius not modelled.
+  void SetStarRadius(double _radiusKilometers) noexcept
+  {
+    m_starRadiusKilometers = _radiusKilometers;
+  }
+  void SetPrimaryRadius(GroupId _group, double _radiusKilometers)
+  {
+    m_groups.at(_group.index).primaryRadiusKilometers = _radiusKilometers;
+  }
+  void SetBodyRadius(BodyId _body, double _radiusKilometers)
+  {
+    m_bodies.at(_body.index).radiusKilometers = _radiusKilometers;
+  }
+  [[nodiscard]] double StarRadiusKilometers() const noexcept
+  {
+    return m_starRadiusKilometers;
+  }
 
   [[nodiscard]] std::size_t GroupCount() const noexcept
   {
@@ -104,6 +125,7 @@ public:
 private:
   std::vector<BoundGroup> m_groups;
   std::vector<Body> m_bodies;
+  double m_starRadiusKilometers = 0.0;
 };
 
 /// The star systems the build knows: a run is in one of them, and its save says which (ADR-006,
