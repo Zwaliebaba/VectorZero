@@ -638,6 +638,8 @@ bool BaseScreen::WentOut(const NeuronClient::Ui& _ui) noexcept
     case NeuronClient::InputKind::LongPress:
     case NeuronClient::InputKind::PanStart:
     case NeuronClient::InputKind::Pan:
+    case NeuronClient::InputKind::Twist:
+    case NeuronClient::InputKind::Tilt:
     case NeuronClient::InputKind::KeyDown:
       break;
     }

@@ -221,6 +221,7 @@
     <ClInclude Include="SeatText.h" />
     <ClInclude Include="SendSheet.h" />
     <ClInclude Include="SiteSheet.h" />
+    <ClInclude Include="SystemCamera.h" />
     <ClInclude Include="SystemScreen.h" />
     <ClInclude Include="SystemZoom.h" />
     <ClInclude Include="TopBar.h" />
@@ -272,6 +273,7 @@
     <ClCompile Include="SeatText.cpp" />
     <ClCompile Include="SendSheet.cpp" />
     <ClCompile Include="SiteSheet.cpp" />
+    <ClCompile Include="SystemCamera.cpp" />
     <ClCompile Include="SystemScreen.cpp" />
     <ClCompile Include="SystemZoom.cpp" />
     <ClCompile Include="TopBar.cpp" />

@@ -30,6 +30,9 @@
     <ClInclude Include="Camera.h">
       <Filter>Rendering</Filter>
     </ClInclude>
+    <ClInclude Include="PerspectiveCamera.h">
+      <Filter>Rendering</Filter>
+    </ClInclude>
     <ClInclude Include="Color.h">
       <Filter>Rendering</Filter>
     </ClInclude>
@@ -93,6 +96,9 @@
       <Filter>Text</Filter>
     </ClCompile>
     <ClCompile Include="Camera.cpp">
+      <Filter>Rendering</Filter>
+    </ClCompile>
+    <ClCompile Include="PerspectiveCamera.cpp">
       <Filter>Rendering</Filter>
     </ClCompile>
     <ClCompile Include="DrawList.cpp">

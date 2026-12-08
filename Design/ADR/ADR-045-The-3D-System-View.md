@@ -166,6 +166,59 @@ Each slice is one or two pull requests, green on CI, with the game playable afte
 - **No depth buffer.** Bodies that interpenetrate on the screen are drawn whole, the nearer over the farther. That is right for spheres that do not truly meet.
 - **The sizes are a stated convention (2.18),** so nothing may be computed from a drawn size.
 
-## Not done here
+## Done, slice by slice
 
-This first commit is the record and the decision. No code has changed yet. Each slice adds its own **Done** and **Not done** to this record.
+The first commit was the record and the decision, with no code.
+
+### Slice 1: the camera and the gestures
+
+**`NeuronClient::PerspectiveCamera`** (`PerspectiveCamera.h`, `.cpp`):
+- `Frame` sets the focus, the scale in units per pixel at the focus, and the viewport.
+- `SetTilt` holds the tilt to [20°, 75°]; `SetTurn` wraps the turn.
+- `Project` gives a pixel and a depth; `ToPlane` gives the plane point under a pixel.
+- It also gives `PixelsPerUnitAt`, `ToView` and the basis: `Right`, `Up`, `Toward`.
+- The camera stands `focal × scale` from the focus, so a unit at the focus is the scale in pixels.
+- Everything is relative to the focus in double.
+
+**`GameApp::SystemCamera`** (`SystemCamera.h`, `.cpp`):
+- The scale in m/mm is held to [10^6, 3.5 × 10^10].
+- `Zoom` and `Wheel` keep the point under the pivot.
+- `Pan` moves the plane with the finger.
+- `Turn`, `Tilt` and `Level`.
+- The focus follows the nearest group below 10^8 m/mm, as `MapCamera` follows below its width.
+
+**`NeuronClient::GestureRecognizer`:**
+- `Desc::classifyPixels` turns the two-finger classifier on, at 8 mm (`TWO_FINGER_CLASSIFY_MILLIMETERS`).
+- At zero, the default, every two-finger movement is a pinch at once, as before. So nothing in the game changes until the view turns it on.
+- When classified, the first event carries what the fingers did while they waited.
+- `InputKind::Twist`, with `twistRadians` clockwise, and `InputKind::Tilt`, with `delta.y`, are new.
+- `Ui`, `BaseScreen` and the input test screen take the new kinds as nothing, or log them.
+
+**Tests:**
+- `PerspectiveCameraTests`, seven:
+  - the focus and its scale;
+  - the plane round trip at a turn;
+  - the tilt's range;
+  - the turn's wrap;
+  - perspective;
+  - a moon's pixel 8.6 AU out;
+  - the basis.
+- `SystemCameraTests`, six:
+  - the zoom range;
+  - Tessaly in the widest view on day 2;
+  - zoom about a pivot;
+  - pan;
+  - following Hollin;
+  - tilt and turn held and levelled.
+- `GestureRecognizerTests`, five more:
+  - nothing before 8 mm;
+  - a pinch with its waiting scale;
+  - a twist;
+  - a tilt;
+  - a two-finger drag that pans.
+
+Nothing in the game uses the camera or the classifier yet, so there are no previews for this slice.
+
+### Not done yet
+
+Slices 2 to 5.
