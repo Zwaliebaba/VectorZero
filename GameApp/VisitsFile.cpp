@@ -58,7 +58,7 @@ CommonLogic::VisitRecord MakeVisitRecord(const Visit& _visit, const RunMarks& _m
   return record;
 }
 
-bool AppendVisit(const std::filesystem::path& _runFolder, CommonLogic::VisitRecord _record)
+bool AppendVisit(const std::filesystem::path& _runFolder, CommonLogic::VisitRecord _record, CommonLogic::SimDuration _startSinceMonday)
 {
   const std::filesystem::path path = _runFolder / VISITS_FILE_NAME;
   std::error_code error;
@@ -87,7 +87,7 @@ bool AppendVisit(const std::filesystem::path& _runFolder, CommonLogic::VisitReco
   {
     text = std::string(CommonLogic::VisitsHeader()) + "\r\n";
   }
-  text += CommonLogic::FormatVisit(_record) + "\r\n";
+  text += CommonLogic::FormatVisit(_record, _startSinceMonday) + "\r\n";
   file.write(text.data(), static_cast<std::streamsize>(text.size()));
   return static_cast<bool>(file);
 }

@@ -174,8 +174,11 @@ public:
     const std::vector<std::string> lines = bench.MilestoneLines();
     Assert::AreEqual(std::size_t{2}, lines.size());
     Assert::AreEqual(std::string(CommonLogic::MilestonesHeader()), lines[0]);
-    // It is the moment the third went in: the Habitat's order, sent at Cradle, lands as it is sent.
-    const std::string expected = std::string(CommonLogic::FIRST_SESSION_MILESTONE) + "," + CommonLogic::FormatRunTime(reached) + ",";
+    // It is the moment the third went in: the Habitat's order, sent at Cradle, lands as it is sent. Its
+    // clock is the first week's, from 19:00 on its first day, as the top bar reads it (ADR-038).
+    const std::string expected = std::string(CommonLogic::FIRST_SESSION_MILESTONE) + "," +
+                                 CommonLogic::FormatRunTime(reached, CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Valen)) +
+                                 ",";
     Assert::IsTrue(lines[1].starts_with(expected), std::wstring(lines[1].begin(), lines[1].end()).c_str());
     Assert::IsTrue(lines[1].find("3 in flight; a standing answer set") != std::string::npos);
     Assert::IsTrue(lines[1].find("Lab 1") != std::string::npos && lines[1].find("Mine 2") != std::string::npos &&
@@ -211,7 +214,9 @@ public:
     Assert::IsTrue(bench.run.WriteLogs(bench.folder));
     const std::vector<std::string> lines = bench.MilestoneLines();
     Assert::AreEqual(std::size_t{2}, lines.size());
-    const std::string expected = std::string(CommonLogic::FIRST_SESSION_MILESTONE) + "," + CommonLogic::FormatRunTime(reached) + ",";
+    const std::string expected = std::string(CommonLogic::FIRST_SESSION_MILESTONE) + "," +
+                                 CommonLogic::FormatRunTime(reached, CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Valen)) +
+                                 ",";
     Assert::IsTrue(lines[1].starts_with(expected), std::wstring(lines[1].begin(), lines[1].end()).c_str());
     Assert::IsTrue(lines[1].find("3 in flight; a standing answer set") != std::string::npos);
     Assert::IsTrue(lines[1].find("Mine 2") != std::string::npos && lines[1].find("Research: Settler ship") != std::string::npos &&

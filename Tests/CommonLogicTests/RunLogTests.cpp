@@ -23,6 +23,9 @@ namespace CommonLogicTests
 namespace
 {
 
+/// The Ruler's Desk's clock, which these logs are read from: Monday 07:00.
+constexpr SimDuration DESK = CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Arden);
+
 constexpr std::int32_t SCALE = 100;
 
 [[nodiscard]] SimTime At(std::int64_t _hours, std::int64_t _minutes = 0)
@@ -88,11 +91,26 @@ TEST_CLASS(RunLogTests)
 public:
   TEST_METHOD(ARunTimeIsExactAndReadsAsAClock)
   {
-    Assert::AreEqual("+0d 00:00:00.000 Mon 07:00", CommonLogic::FormatRunTime(SimTime::Start()).c_str());
-    Assert::AreEqual("+0d 19:00:00.000 Tue 02:00", CommonLogic::FormatRunTime(At(19)).c_str());
+    Assert::AreEqual("+0d 00:00:00.000 Mon 07:00", CommonLogic::FormatRunTime(SimTime::Start(), DESK).c_str());
+    Assert::AreEqual("+0d 19:00:00.000 Tue 02:00", CommonLogic::FormatRunTime(At(19), DESK).c_str());
     Assert::AreEqual("+3d 01:02:03.004 Thu 08:02",
-                     CommonLogic::FormatRunTime(At(73, 2) + SimDuration::Seconds(3) + SimDuration::Milliseconds(4)).c_str());
-    Assert::AreEqual("-0d 05:00:00.000 Mon 02:00", CommonLogic::FormatRunTime(At(-5)).c_str());
+                     CommonLogic::FormatRunTime(At(73, 2) + SimDuration::Seconds(3) + SimDuration::Milliseconds(4), DESK).c_str());
+    Assert::AreEqual("-0d 05:00:00.000 Mon 02:00", CommonLogic::FormatRunTime(At(-5), DESK).c_str());
+  }
+
+  TEST_METHOD(TheFirstWeeksRunTimeReadsFromItsOwnStart)
+  {
+    // The first week starts at 19:00 on its first day (ADR-035): the exact part is the same, the clock is its own.
+    const SimDuration week = CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Valen);
+    Assert::AreEqual("+0d 00:00:00.000 Mon 19:00", CommonLogic::FormatRunTime(SimTime::Start(), week).c_str());
+    Assert::AreEqual("+0d 05:00:00.000 Tue 00:00", CommonLogic::FormatRunTime(At(5), week).c_str());
+    Assert::AreEqual("+1d 19:00:00.000 Wed 14:00", CommonLogic::FormatRunTime(At(43), week).c_str());
+
+    RunLogs logs = FarpointLogs();
+    logs.startSinceMonday = week;
+    const auto files = CommonLogic::FormatRunLogs(logs);
+    Assert::IsTrue(files[0].text.find(CommonLogic::FormatVisit(logs.visits[0], week)) != std::string::npos);
+    Assert::IsTrue(files[0].text.find(CommonLogic::FormatVisit(logs.visits[0], DESK)) == std::string::npos);
   }
 
   TEST_METHOD(EachResponseAndSituationHasItsOwnWord)
@@ -137,23 +155,23 @@ public:
   {
     const RunLogs logs = FarpointLogs();
     Assert::AreEqual("1,+0d 01:00:00.000 Mon 08:00,+0d 01:20:00.000 Mon 08:20,1200.000,3,1,0,no,no,yes,yes,yes,100,,",
-                     CommonLogic::FormatVisit(logs.visits[0]).c_str());
+                     CommonLogic::FormatVisit(logs.visits[0], DESK).c_str());
     // A question left unanswered is an empty field.
     Assert::AreEqual("2,+1d 00:00:00.000 Tue 07:00,+1d 00:30:00.000 Tue 07:30,1800.000,4,1,1,no,no,yes,,yes,100,,",
-                     CommonLogic::FormatVisit(logs.visits[1]).c_str());
+                     CommonLogic::FormatVisit(logs.visits[1], DESK).c_str());
   }
 
   TEST_METHOD(AChoiceIsARowOfChoicesCsv)
   {
     RunLogs logs = FarpointLogs();
     Assert::AreEqual("+0d 19:00:00.000 Tue 02:00,The Pale,unknown-contact-inbound,0,stand-to,report,doctrine,2040.000,no,yes,,,yes,12,100",
-                     CommonLogic::FormatChoice(logs.choices[0]).c_str());
+                     CommonLogic::FormatChoice(logs.choices[0], DESK).c_str());
     Assert::AreEqual("+1d 00:05:00.000 Tue 07:05,The Pale,,,reinforce,player,in-person,,,,1000,300;100,,,100",
-                     CommonLogic::FormatChoice(logs.choices[1]).c_str());
+                     CommonLogic::FormatChoice(logs.choices[1], DESK).c_str());
 
     // A field with a comma or a quote is quoted, its quotes doubled.
     logs.choices[1].region = "Home, \"the moons\"";
-    const std::string row = CommonLogic::FormatChoice(logs.choices[1]);
+    const std::string row = CommonLogic::FormatChoice(logs.choices[1], DESK);
     Assert::IsTrue(row.find(",\"Home, \"\"the moons\"\"\",") != std::string::npos);
   }
 
@@ -161,16 +179,16 @@ public:
   {
     RunLogs logs = FarpointLogs();
     Assert::AreEqual("+0d 19:00:00.000 Tue 02:00\t#1\tcontacts\tFarpoint\tcontacts at 20,000 km, drives off\ttold 11",
-                     CommonLogic::FormatTrueEvent(logs.events[0]).c_str());
+                     CommonLogic::FormatTrueEvent(logs.events[0], DESK).c_str());
     Assert::AreEqual("+1d 00:00:00.000 Tue 07:00\tmessage 12\tdoctrine answered at Farpoint: stand to",
-                     CommonLogic::FormatBelief(logs.beliefs[1]).c_str());
+                     CommonLogic::FormatBelief(logs.beliefs[1], DESK).c_str());
 
     // A tab or a line break inside a field cannot split the line; an empty field is a dash.
     logs.events[0].detail = "two\tlines\r\nof it";
     logs.events[0].where.clear();
     logs.events[0].told = {11, 13};
     Assert::AreEqual("+0d 19:00:00.000 Tue 02:00\t#1\tcontacts\t-\ttwo lines  of it\ttold 11,13",
-                     CommonLogic::FormatTrueEvent(logs.events[0]).c_str());
+                     CommonLogic::FormatTrueEvent(logs.events[0], DESK).c_str());
   }
 
   TEST_METHOD(ARunWritesFourFilesEachWithAHeaderAndALinePerRecord)
