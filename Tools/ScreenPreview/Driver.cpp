@@ -315,9 +315,8 @@ public:
               << static_cast<int>(s.kind) << "," << s.padding << "],\"c\":[" << s.color[0] << "," << s.color[1] << "," << s.color[2] << ","
               << s.color[3] << "]";
           // A batch laid on a view basis other than the identity carries it (ADR-045).
-          if (batch.basis != 0 && batch.basis < m_draw.Bases().size())
+          if (const NeuronClient::ViewBasis basis = m_draw.BasisAt(batch.basis); basis != NeuronClient::ViewBasis{})
           {
-            const NeuronClient::ViewBasis& basis = m_draw.Bases()[batch.basis];
             out << ",\"v\":[" << basis.right[0] << "," << basis.right[1] << "," << basis.right[2] << "," << basis.up[0] << ","
                 << basis.up[1] << "," << basis.up[2] << "," << basis.toward[0] << "," << basis.toward[1] << "," << basis.toward[2] << "]";
           }

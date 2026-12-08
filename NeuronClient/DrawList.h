@@ -171,10 +171,14 @@ public:
   void FillBackdrop(const Rect& _rect, float _focalPixels, Color _color);
   /// What is drawn after this is laid on _basis, until it is set again (ADR-045).
   void SetViewBasis(const ViewBasis& _basis);
+  /// The bases set since the list was cleared; index 0 is the identity once any is set.
   [[nodiscard]] const std::vector<ViewBasis>& Bases() const noexcept
   {
     return m_bases;
   }
+  /// The basis a batch's index names: the identity for 0, and for any index the list does not hold,
+  /// as after Clear, which allocates nothing.
+  [[nodiscard]] ViewBasis BasisAt(std::size_t _index) const noexcept;
   void FillPlanet(Point _center, float _radiusPixels, PlanetMaterial _material, Color _color, float _lightRight, float _lightUp,
                   float _lightToward);
   void Line(Point _from, Point _to, float _widthPixels, Color _color);
@@ -203,7 +207,7 @@ private:
   std::vector<ShapeInstance> m_shapes;
   std::vector<TextItem> m_texts;
   std::vector<Batch> m_batches;
-  std::vector<ViewBasis> m_bases = {ViewBasis{}};
+  std::vector<ViewBasis> m_bases; // empty until a basis is set: then the identity at 0, and the rest
   std::size_t m_basis = 0;
 };
 
