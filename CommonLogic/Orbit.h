@@ -21,6 +21,8 @@ struct Orbit
                                       double _phaseAtStartRadians, bool _retrograde = false) noexcept;
 
   [[nodiscard]] Vec2 PositionAt(double _timeSeconds) const noexcept;
+  /// The velocity along the circle at _timeSeconds, relative to what it orbits.
+  [[nodiscard]] Vec2 VelocityAt(double _timeSeconds) const noexcept;
   [[nodiscard]] double SpeedMetersPerSecond() const noexcept;
 };
 

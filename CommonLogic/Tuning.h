@@ -483,6 +483,12 @@ inline constexpr std::int32_t SHIPYARD_LEVEL_NEEDING_FREIGHTER = 3;
 /// orbit of its own round Valen, in line with Hollin at the start. Hollin's own distance from Valen
 /// is not in 3.1; this is Tables.py's, 1.2 light-hours, as the system-map mockup draws it.
 inline constexpr double CRADLE_VEIL_KILOMETERS = 400'000.0;
+/// Cradle's and Veil's orbits round Hollin, and where on them both start (D195): their difference
+/// is CRADLE_VEIL_KILOMETERS, so at the start, in conjunction, they are as close as 3.1's pair. The
+/// fixed offsets of runs saved before D195 keep CRADLE_VEIL_KILOMETERS.
+inline constexpr double CRADLE_ORBIT_KILOMETERS = 2'000'000.0;
+inline constexpr double VEIL_ORBIT_KILOMETERS = 2'400'000.0;
+inline constexpr double MOONS_START_PHASE_DEGREES = 180.0;
 inline constexpr double MARROW_FROM_HOLLIN_AU = 0.6;
 inline constexpr double RAIDER_BASE_FROM_HOLLIN_AU = 0.5;
 inline constexpr double TESSALY_FROM_HOLLIN_AU = 34.8;

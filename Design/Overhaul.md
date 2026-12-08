@@ -199,7 +199,7 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 **Decided (D184, 8 December 2026). The first session, step by step.** On D94's outpost at Cradle, against D50's contract. The times are D95's curve as 3.1's tables give it:
 
 - At the start, queue Mine 2 (21 minutes: the Mine's level 2 is step 2) and Shipyard 1 (8 minutes: step 1). Command 1 has one crew, so the two build one after the other (3.1, the modules).
-- Build a survey ship (20 minutes, 3.1's ships) and send it to Veil, the near moon. It flies 3 h 33 at 1 g (3.1's ships and layout): the thing due within hours.
+- Build a survey ship (20 minutes, 3.1's ships) and send it to Veil, the near moon. It flies 3 h 33 at 1 g (3.1's ships and layout): the thing due within hours. *Amended by D195: with Cradle and Veil real moons, in conjunction at the start, it flies 3 h 29 on day 1 (measured).*
 - Build Array 1 (8 minutes: step 1), which shows the first old light: a drive plume stamped hours old.
 - Build a Lab on a free site (8 minutes: step 1, D106) and research the settler ship, due tomorrow: a tier 1 item takes 12 hours (3.1, research).
 - Set a standing answer for unknown ships, and see "next news" on the rail (D92).
@@ -222,6 +222,8 @@ The owner gave no reason, so none is written. 3.1's figures are provisional unti
 **Amended (D185).** Marrow has a circular orbit of its own, 0.6 AU outside Hollin's and in line with it at the start of the run, where it shared Hollin's orbit, 0.6 AU behind it (2.17).
 
 **Amended (D193).** Hollin is a super-Jupiter of 8 Jupiter masses, and Marrow is its distant moon, 0.6 AU from it on a retrograde orbit (2.17).
+
+**Amended (D195).** Cradle and Veil are real moons of Hollin, on prograde circles of 2.0 and 2.4 million km round it (2.17).
 
 ### 2.7 Today's build, and the work in flight
 
@@ -371,7 +373,7 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 **Why.** The owner wants to play the new game by default now, even though the rail's raid cards and the ship orders are still to come.
 
-**Decided (D139). The trader's ship starts near Hollin, in the home group.** A trader's offer, taken, sends a trader's ship from the home bound group, so that it docks at Cradle within hours, as D125 says: from Veil, 3 h 33 at 1 g. The offer still arises at Marrow.
+**Decided (D139). The trader's ship starts near Hollin, in the home group.** A trader's offer, taken, sends a trader's ship from the home bound group, so that it docks at Cradle within hours, as D125 says: from Veil, 3 h 33 at 1 g. The offer still arises at Marrow. *Amended by D195: with Cradle and Veil real moons the leg depends on the date, 3 h 38 to 11 h 58 at 1 g over the first three weeks (measured): still hours.*
 
 **Why.** From Marrow, where the offer arises, the ship took more than two days to dock, which is not D125's "hours later".
 
@@ -976,6 +978,61 @@ This amends D181's "land, ocean and cloud". ADR-041 holds the engineering.
 
 **Set aside:** a temperate Cradle warmed by Hollin, which no tide warms that much at the surface.
 
+**Decided (D195). Cradle and Veil are real moons of Hollin.** The physics audit for the owner found that the fixed 400,000 km pair was the least physical thing in the game once Hollin was a super-Jupiter. At 200,000 km from its centre a real moon would circle it in 4.9 hours at 71 km/s, under 2.6 g, and inside the fluid Roche limit (audit item 1). That item is closed.
+
+- **The orbits.** Cradle is on a prograde circle of 2.0 million km round Hollin's centre, with a period of 6.46 days at 22.5 km/s. Veil's circle is 2.4 million km, with a period of 8.49 days at 20.5 km/s.
+- **The start.** Both start in conjunction on Hollin's sunward side, 400,000 km apart, as 3.1's pair was, and they are never closer. Every 27.0 days they are 4.4 million km apart on opposite sides.
+- **They are well placed.**
+  - Hollin's pull is 0.025 g at Cradle and 0.018 g at Veil, well under a ship's 1 g.
+  - Both lie far outside Hollin's Roche limit. For an icy moon, such as D194 makes Cradle, the fluid limit is about 303,000 km and the rigid limit about 156,000 km. That takes Hollin's radius as about 1.1 Jupiter radii, typical for 8 Jupiter masses; the design gives it none.
+  - Both lie deep in Hollin's stable zone, at about 0.011 and 0.014 of its Hill radius of 1.17 AU.
+- **Hollin's own light.** At 8 Jupiter masses Hollin glows with its own heat: a few hundred kelvin, depending on its age, against the 95 K that Valen's light alone gives at 8.6 AU. It warms its moons a little, nowhere near liquid water at the surface, so D194's ice moon with an ocean under the ice stands.
+- **Old saves.** A run saved before D195 keeps its Cradle and Veil fixed (ADR-044): the save names the system, and the earlier Valen keeps its own value.
+
+**What moved, measured with the game's flight planner.** Before is D193's fixed pair; after is D195's moons.
+
+| | Before, any day | After, day 0 | Day 7 | Day 21 |
+|---|---|---|---|---|
+| Cradle–Veil | 400,000 km | 400,000 km | 3,211,963 km | 2,845,586 km |
+| Survey ship, Cradle→Veil, 1 g | 3 h 32 | 3 h 29 | 10 h 24 | 9 h 22 |
+| Trader, Veil→Cradle, 1 g (D139) | 3 h 32 | 3 h 38 | 10 h 27 | 9 h 17 |
+| Settler, Cradle→Veil, 0.3 g | 6 h 28 | 6 h 08 | 19 h 45 | 17 h 40 |
+| Cradle→Veil, 0.1 g | 11 h 13 | 9 h 45 | 1 d 11 h 57 | 1 d 12 h 37 |
+| Cradle–Marrow | 0.6013 AU | 0.6134 AU | 0.6115 AU | 0.5992 AU |
+| Survey ship, Cradle→Marrow, 1 g | 2 d 5 h 08 to 2 d 5 h 05 | 2 d 5 h 43 | 2 d 5 h 38 | 2 d 5 h 04 |
+| Settler, Cradle→Marrow, 0.3 g (D144) | 4 d 1 h 01 to 4 d 0 h 52 | 4 d 2 h 06 | 4 d 1 h 54 | 4 d 0 h 50 |
+| Cradle–the raiders' base | 0.5000 to 0.5001 AU | 0.5002 AU | 0.5072 AU | 0.5133 AU |
+| A raid, base→Cradle, 1 g | 1 d 23 h 56 | 2 d 0 h 32 | 2 d 0 h 19 | 1 d 23 h 39 |
+
+- **Over the first three weeks:**
+  - the trader's leg runs from 3 h 38, at the start, to 11 h 58 on day 12.9;
+  - the settler's leg to Veil runs from 6 h 08 to 23 h 13;
+  - a raid's flight runs from 1 d 23 h 17 to 2 d 0 h 35.
+- **The scripted raids.** The scout leaves at 10:00 on day 3 and lands at 09:42 on day 5, with Cradle 0.5134 AU from the base at launch. The raid of week 2 leaves at 10:00 on day 9 and lands at 09:58 on day 11. Command's 1 AU hard-burn reach sees each at launch, with 4 minutes of light, so the two days of warning stand.
+- **D184's first session barely moves.** The survey ship reaches Veil 3 minutes sooner, and the model's first session is otherwise unchanged.
+- **D139's "within hours" holds:** 3 h 38 to 11 h 58.
+
+**What the model shows, re-run.** `Model.py` flies Cradle and Veil as the game does (`Tables.py`'s `MoonFlightMinutes`), and 3.1's table changes as follows:
+
+- Veil is founded early on day 5, at 01:33 to 04:56, where it was the night of day 4.
+- The normal-balanced charter is researched at 04:00 on day 11, 9 h 30 later than before.
+- **The normal-balanced run builds Defences 2, not 4, by the week-2 raid.** The later founding moves its builds. It meets the raid with a guard and 2 dug-in points: the raider loses a point and falls back, and the run loses its guard.
+- Every other run's raids come out as before.
+
+**The ships keep the velocity of the moon they leave** (ADR-044). A flight inside Hollin's group burns from rest to rest relative to that moon, not to Hollin, so the hop between two moons moving together is short. What it ignores is the velocity left to match on arrival: about 2 km/s near conjunction, and up to about 43 km/s at opposition, against peak speeds of 60 to 200 km/s at 1 g. That is within the stated idealisation below. Flights between groups still start at rest in Valen's frame.
+
+**The stated physics model** (decided with D193's principle; audit items 3 to 7 and 11). These are the idealisations the game states openly. Everything else it shows follows the physics.
+
+- **Flights are brachistochrones.** A ship burns to the midpoint, turns, and brakes, from rest to rest, on a straight line to where its target will be (D2). It ignores the gravity of Valen and Hollin on the way. That is about 1,200 to 15,000 km over a leg, under 0.01%, and Hollin's pull at Cradle and Veil is now 2% of a ship's thrust. It ignores the rocket equation: propellant is charged as strength times delta-v. It ignores the velocity left to match at arrival.
+- **Light delay is exact for flat, slow space.** It is the retarded time to a moving receiver, iterated and rounded up to the millisecond. Nothing in the game moves faster than 0.3% of light.
+- **A far place is drawn where its known orbit puts it now,** with what is on it as last reported. Its light would show it up to 78,000 km behind (Tessaly, 4.8 light-hours), which is invisible at the map's scale.
+- **Orbits are circles.** Distant moons' real paths loop under the solar tide, by about 28,000 km over three weeks at Marrow (ADR-044).
+- **Groups do not pull on one another.** Hollin would perturb Tessaly over centuries.
+- **Marks and bodies are drawn at symbolic sizes,** and labels sit where they fit. Nothing is computed from them.
+- **The system is flat for now.** Inclinations of 0 to 7° come after G1 (D59; GameDesign 3.4).
+
+Audit item 9, Hollin's picture, is closed by D196.
+
 **Decided (D196). Hollin is drawn as a banded super-Jupiter.** The audit under D194 found one more body drawn against its physics. When the system map draws the home group as one world, that world's mark drew the group's first body: Cradle, which until D194 was drawn as an Earth-like sphere. Hollin is a gas giant of about eight Jupiter masses (D193), and the mark now draws Hollin.
 
 Hollin has a palette of its own:
@@ -1097,7 +1154,7 @@ The Lab researches one item at a time and queues two. A player rushing the chart
 
 | Leg | Distance | Flight time | Light time |
 |---|---|---|---|
-| Cradle–Veil | 400,000 km, Halla to Brask in Arden | 3 h 33 at 1 g, 11 h 13 at 0.1 g | 1.3 s |
+| Cradle–Veil | 400,000 km, Halla to Brask in Arden; with D195 the closest the two moons come, at the start, and 4.4 million km at opposition | 3 h 33 at 1 g, 11 h 13 at 0.1 g; with D195 3 h 29 to 12 h 04 at 1 g, 5 h 59 to 23 h 14 at 0.3 g, 9 h 11 to 1 d 21 h at 0.1 g over their 27-day cycle (measured) | 1.3 s; up to 14.7 s |
 | Hollin–Marrow, where the survey ship goes on to | 0.6 AU | 2 d 5 h at 1 g, 7 d at 0.1 g | 5 min |
 | The raider's base–Hollin | 0.5 AU, D27's raider | 2 d at 1 g | — |
 | Tessaly | 34.8 AU, 4.8 light-hours, as the system-map mockup draws it | — | — |
@@ -1144,7 +1201,7 @@ The model plays six runs: three visit patterns (keen, normal and busy) and two r
 | The day-3 scout: warning | Holds. It is seen at 10:04 on day 3 and arrives at 10:31 on day 5, which is 2 days of warning. The first visit after the sighting comes 1 d 14 h (busy) to 1 d 22 h (keen and normal) before it arrives. |
 | The day-3 scout: the answer holds (D122) | **Holds in all six runs, on the walls alone (D135), at the cost of Defences 1 in four (D136).** No guard stands when it arrives; Defences 1 stands in all six. In normal and busy balanced, which had Dug-in defences, Defences 2 stood (finished at 14:50 and 22:20 on day 4) and the scout refused battle and went home: nothing lost. In the three rushed runs and keen balanced one dug-in point met it: the scout fought and was destroyed, the walls held, and they lost their point, from Defences 1 to 0. Defences 1 stood again at 22:54 on day 5 (keen, 12 h 23 after the fight) or 08:54 on day 6 (normal and busy, 22 h 23 after), at 2 materials and 54 minutes of building. Defences 1 had first finished at 22:59 on day 1 (keen and normal balanced), at 21:48 on day 2 (busy balanced), or between 07:33 on day 3 and 08:54 on day 4 (rushed). At the first visit after the sighting the guard, at 30 materials, could be paid for in no run (2 to 15 spendable). |
 | The answer's cost | The scout's answer is 1 decision and 2 taps; it canceled nothing in any run, because the guard could not be funded even by canceling every build that may go, and Defences 1 already stood or waited only on staff. The week-2 answer canceled nothing in any run. Over the fortnight, D136 adds 0 to 2 decisions and 0 to 7 taps to a run (rushed 133, 131 and 125 decisions against 132, 129 and 125 under D135; balanced 129, 128 and 120 against 127, 128 and 120; keen, normal, busy): the rebuilt levels. |
-| The week-2 raid | **Held in every run; it separates rushed from balanced by one Defences level (D136), and by nothing more.** It has strength 2, launches on day 9 and arrives on day 11, with 2 days of warning. The scout's lost level was rebuilt before it in every run. Every balanced run turns it away and loses nothing: a guard and 4 dug-in points in keen and normal balanced, the walls alone with 4 in busy balanced. Every rushed run meets it with the walls alone: 3, 2 and 3 dug-in points (keen, normal, busy). The raider fights, loses a point and falls back, and the walls lose one: Defences 3 to 2 (keen, busy) or 2 to 1 (normal). They stood at their old level again at 11:50 on day 11 (busy, 1 h 19 after: the next level was already under way), 12:25 on day 12 (normal, 1 d 2 h) and 15:35 on day 12 (keen, 1 d 5 h). The level lost costs 2 materials and 2 h 20 (Defences 2) or 6 h 05 (Defences 3) to rebuild. There is no siege and nothing is plundered: the stores at arrival hold 34 to 51 materials. Over the fortnight the rushed runs spend 4 to 6 materials more on Defences than under D135 (36, 36 and 32 against 32, 32 and 26). A guard is first ordered between 22:00 on day 10 and 08:00 on day 11; busy rushed orders none by day 15. |
+| The week-2 raid | **Held in every run: no siege, nothing plundered. It separates rushed from balanced by one Defences level (D136), except in normal balanced since D195 (below).** It has strength 2, launches on day 9 and arrives on day 11, with 2 days of warning. The scout's lost level was rebuilt before it in every run. Keen and busy balanced turn it away and lose nothing: a guard and 4 dug-in points in keen balanced, the walls alone with 4 in busy balanced. *Since D195, measured:* normal balanced, whose Veil is founded about 2 hours later with the moons on their orbits, has built Defences 2, not 4, by then; it meets the raid with a guard and 2 dug-in points, and the raider loses a point and falls back while the run loses its guard. The owner accepted this as measured, with no retune (8 December 2026); G0's debrief asks about it (`MvpPlan.md` section 15, question 16). Every rushed run meets it with the walls alone: 3, 2 and 3 dug-in points (keen, normal, busy). The raider fights, loses a point and falls back, and the walls lose one: Defences 3 to 2 (keen, busy) or 2 to 1 (normal). They stood at their old level again at 11:50 on day 11 (busy, 1 h 19 after: the next level was already under way), 12:25 on day 12 (normal, 1 d 2 h) and 15:35 on day 12 (keen, 1 d 5 h). The level lost costs 2 materials and 2 h 20 (Defences 2) or 6 h 05 (Defences 3) to rebuild. There is no siege and nothing is plundered: the stores at arrival hold 34 to 51 materials. Over the fortnight the rushed runs spend 4 to 6 materials more on Defences than under D135 (36, 36 and 32 against 32, 32 and 26). A guard is first ordered between 22:00 on day 10 and 08:00 on day 11; busy rushed orders none by day 15. |
 | The charter rushed, by the end of week 1 | **Not by the end of week 1, but not after day 8 (D132):** 00:00 to 02:00 on day 8 (normal, keen, busy), the same as under D135. Under D128 alone it was 06:30 on day 9 to 14:00 on day 10. |
 | The charter in normal play, in week 2 | Holds: 18:30 on day 10 to 14:00 on day 11. Veil is founded on the night of day 4. |
 | Normal pattern: zero-decision visits, at most about 1 in 5 (D120) | Holds. Week 1 has 1 and 2 of 25 visits with no decision (rushed, then balanced). Week 2 has 3 and 3 of 31. Before the stream, week 2 had 13 to 17 of 31. |

@@ -16,6 +16,14 @@ namespace
 // Doubling the bracket this many times from the first guess reaches past any journey that could
 // be flown; a flight that is still not bracketed is refused rather than looped on.
 constexpr int MAXIMUM_BRACKET_DOUBLINGS = 48;
+// A flight to a moving body inside a group looks for its first possible arrival at this step,
+// then narrows it to the millisecond (D195).
+constexpr std::int64_t MOVING_TARGET_STEP_SECONDS = 600;
+// Hard caps on the searches, so that no input can keep the planner looping: past them it refuses
+// the flight. Steps of 10 minutes reach past 28 days, beyond any flight between two moons; halving
+// a span of milliseconds that fits in 64 bits ends within 64 steps.
+constexpr int MAXIMUM_MOVING_TARGET_STEPS = 4'096;
+constexpr int MAXIMUM_BISECTION_STEPS = 64;
 
 struct Burn
 {
@@ -42,7 +50,7 @@ struct Burn
 }
 
 [[nodiscard]] Flight Assemble(BodyId _from, BodyId _to, const FlightProfile& _profile, bool _insideGroup, SimTime _departure,
-                              SimTime _arrival, Vec2 _start, Vec2 _end, double _acceleration)
+                              SimTime _arrival, Vec2 _start, Vec2 _end, double _acceleration, Vec2 _frameVelocity = {})
 {
   Flight flight;
   flight.from = _from;
@@ -53,12 +61,72 @@ struct Burn
   flight.arrival = _arrival;
   flight.startMeters = _start;
   flight.endMeters = _end;
-  flight.distanceMeters = Distance(_start, _end);
+  flight.frameVelocityMetersPerSecond = _frameVelocity;
+  flight.distanceMeters = flight.BurnLineMeters().Length();
   flight.accelerationMetersPerSecondSquared = _acceleration;
   const Burn burn = BurnFor(flight.distanceMeters, _acceleration, _profile);
   flight.burnSeconds = burn.burnSeconds;
   flight.coastSeconds = burn.coastSeconds;
   return flight;
+}
+
+/// A flight inside a group where either end is a body on an orbit round the group's centre (D195).
+/// The ship keeps the velocity of the body it leaves, _frameVelocity, and burns from rest to rest
+/// relative to it, so a hop between two moons that move together is short. It flies in the group's
+/// frame from _start to where the other body will be on arrival, at the first whole millisecond T
+/// at which the flight, less the frame's drift over T, takes no longer than T. Lateness need not
+/// rise steadily, so its first root is found by stepping forward, then narrowed by bisection.
+[[nodiscard]] std::optional<Flight> PlanToMovingBody(const StarSystem& _system, BodyId _from, BodyId _to, SimTime _departure,
+                                                     const FlightProfile& _profile, Vec2 _start, Vec2 _frameVelocity, double _acceleration)
+{
+  const auto lateness = [&](std::int64_t _offsetMilliseconds)
+  {
+    const SimTime candidate = _departure + SimDuration::Milliseconds(_offsetMilliseconds);
+    const double seconds = SimDuration::Milliseconds(_offsetMilliseconds).InSeconds();
+    const Vec2 line = _system.BodyOffsetAt(_to, candidate.InSeconds()) - _frameVelocity * seconds - _start;
+    const Burn burn = BurnFor(line.Length(), _acceleration, _profile);
+    return seconds - (2.0 * burn.burnSeconds + burn.coastSeconds);
+  };
+  // No flight is longer than T with a T / 2 = sqrt(reach + drift T): the far side of the orbit, and
+  // the frame's drift, both covered.
+  const std::optional<Orbit>& orbit = _system.BodyAt(_to).orbit;
+  const double reach = _start.Length() + (orbit.has_value() ? orbit->radiusMeters : _system.BodyAt(_to).offsetMeters.Length());
+  const double drift = _frameVelocity.Length();
+  const double longest = 2.0 * (drift + std::sqrt(drift * drift + _acceleration * reach)) / _acceleration;
+  const std::int64_t bound =
+    SimDuration::SecondsRoundedUp(std::max(longest, 2.0 * std::sqrt(reach / _acceleration)) * 4.0).InMilliseconds() + 1;
+  const std::int64_t step = SimDuration::Seconds(MOVING_TARGET_STEP_SECONDS).InMilliseconds();
+  std::int64_t early = 0;
+  std::int64_t late = std::min(step, bound);
+  int steps = 0;
+  while (!(lateness(late) >= 0.0))
+  {
+    if (late >= bound || ++steps > MAXIMUM_MOVING_TARGET_STEPS)
+    {
+      return std::nullopt;
+    }
+    early = late;
+    late = std::min(late + step, bound);
+  }
+  for (int halvings = 0; late - early > 1; ++halvings)
+  {
+    if (halvings >= MAXIMUM_BISECTION_STEPS)
+    {
+      return std::nullopt;
+    }
+    const std::int64_t middle = early + (late - early) / 2;
+    if (lateness(middle) < 0.0)
+    {
+      early = middle;
+    }
+    else
+    {
+      late = middle;
+    }
+  }
+  const SimTime arrival = _departure + SimDuration::Milliseconds(late);
+  return Assemble(_from, _to, _profile, true, _departure, arrival, _start, _system.BodyOffsetAt(_to, arrival.InSeconds()), _acceleration,
+                  _frameVelocity);
 }
 
 } // namespace
@@ -146,25 +214,37 @@ std::optional<Flight> PlanFlight(const StarSystem& _system, BodyId _from, BodyId
 
   if (_system.SameGroup(_from, _to))
   {
-    const Vec2 start = _system.BodyAt(_from).offsetMeters;
-    const Vec2 end = _system.BodyAt(_to).offsetMeters;
-    const Burn burn = BurnFor(Distance(start, end), acceleration, _profile);
-    const SimTime arrival = _departure + SimDuration::SecondsRoundedUp(2.0 * burn.burnSeconds + burn.coastSeconds);
-    return Assemble(_from, _to, _profile, true, _departure, arrival, start, end, acceleration);
+    const Vec2 start = _system.BodyOffsetAt(_from, _departure.InSeconds());
+    const std::optional<Orbit>& leaving = _system.BodyAt(_from).orbit;
+    if (!leaving.has_value() && !_system.BodyAt(_to).orbit.has_value())
+    {
+      const Vec2 end = _system.BodyAt(_to).offsetMeters;
+      const Burn burn = BurnFor(Distance(start, end), acceleration, _profile);
+      const SimTime arrival = _departure + SimDuration::SecondsRoundedUp(2.0 * burn.burnSeconds + burn.coastSeconds);
+      return Assemble(_from, _to, _profile, true, _departure, arrival, start, end, acceleration);
+    }
+    return PlanToMovingBody(_system, _from, _to, _departure, _profile, start,
+                            leaving.has_value() ? leaving->VelocityAt(_departure.InSeconds()) : Vec2{}, acceleration);
   }
 
   // Between groups: find the first whole millisecond T at which a flight from the departure
   // group's centre now to the destination group's centre at T takes no longer than T itself.
   // Lateness(T) = T - t0 - duration(|P(T) - start|) is increasing whenever the peak speed beats
   // the destination's own speed, which is checked once the flight is known, so bisection on it
-  // finds the one root.
+  // finds the one root. A body on an orbit round its group's centre is flown from and to where
+  // it is, not the centre, since it may be millions of km from it (D195).
   const GroupId destination = _system.BodyAt(_to).group;
-  const Vec2 start = _system.GroupCenterAt(_system.BodyAt(_from).group, _departure.InSeconds());
+  const auto endpoint = [&](BodyId _body, double _timeSeconds)
+  {
+    return _system.BodyAt(_body).orbit.has_value() ? _system.BodyPositionAt(_body, _timeSeconds)
+                                                   : _system.GroupCenterAt(_system.BodyAt(_body).group, _timeSeconds);
+  };
+  const Vec2 start = endpoint(_from, _departure.InSeconds());
 
   const auto lateness = [&](std::int64_t _offsetMilliseconds)
   {
     const SimTime candidate = _departure + SimDuration::Milliseconds(_offsetMilliseconds);
-    const double distance = Distance(_system.GroupCenterAt(destination, candidate.InSeconds()), start);
+    const double distance = Distance(endpoint(_to, candidate.InSeconds()), start);
     const Burn burn = BurnFor(distance, acceleration, _profile);
     return SimDuration::Milliseconds(_offsetMilliseconds).InSeconds() - (2.0 * burn.burnSeconds + burn.coastSeconds);
   };
@@ -181,8 +261,12 @@ std::optional<Flight> PlanFlight(const StarSystem& _system, BodyId _from, BodyId
     early = late;
     late *= 2;
   }
-  while (late - early > 1)
+  for (int halvings = 0; late - early > 1; ++halvings)
   {
+    if (halvings >= MAXIMUM_BISECTION_STEPS)
+    {
+      return std::nullopt;
+    }
     const std::int64_t middle = early + (late - early) / 2;
     if (lateness(middle) < 0.0)
     {
@@ -195,9 +279,11 @@ std::optional<Flight> PlanFlight(const StarSystem& _system, BodyId _from, BodyId
   }
 
   const SimTime arrival = _departure + SimDuration::Milliseconds(late);
-  const Vec2 end = _system.GroupCenterAt(destination, arrival.InSeconds());
+  const Vec2 end = endpoint(_to, arrival.InSeconds());
   Flight flight = Assemble(_from, _to, _profile, false, _departure, arrival, start, end, acceleration);
-  if (flight.PeakSpeedMetersPerSecond() <= _system.FastestSpeedMetersPerSecond(destination))
+  const std::optional<Orbit>& moon = _system.BodyAt(_to).orbit;
+  if (flight.PeakSpeedMetersPerSecond() <=
+      _system.FastestSpeedMetersPerSecond(destination) + (moon.has_value() ? moon->SpeedMetersPerSecond() : 0.0))
   {
     return std::nullopt;
   }
@@ -207,11 +293,13 @@ std::optional<Flight> PlanFlight(const StarSystem& _system, BodyId _from, BodyId
 Vec2 FlightPositionAt(const StarSystem& _system, const Flight& _flight, double _timeSeconds)
 {
   const double fraction = _flight.distanceMeters > 0.0 ? _flight.DistanceCoveredMetersAt(_timeSeconds) / _flight.distanceMeters : 0.0;
-  const Vec2 along = _flight.startMeters + (_flight.endMeters - _flight.startMeters) * fraction;
   if (!_flight.insideGroup)
   {
-    return along;
+    return _flight.startMeters + (_flight.endMeters - _flight.startMeters) * fraction;
   }
+  // Inside a group, along the burn line, carried by the frame it keeps (D195).
+  const double elapsed = std::clamp(_timeSeconds - _flight.departure.InSeconds(), 0.0, (_flight.arrival - _flight.departure).InSeconds());
+  const Vec2 along = _flight.startMeters + _flight.frameVelocityMetersPerSecond * elapsed + _flight.BurnLineMeters() * fraction;
   return _system.GroupCenterAt(_system.BodyAt(_flight.from).group, _timeSeconds) + along;
 }
 

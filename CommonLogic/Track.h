@@ -89,10 +89,12 @@ struct TrackAssessment
 /// Whether the contact last reported by _report was moving away from _settlement when it was seen.
 [[nodiscard]] bool MovingAway(const TrackReport& _report, const StarSystem& _system, BodyId _settlement);
 
-/// Whether a burning contact's line of flight leads into _group: it passes within
-/// COURSE_TOLERANCE_KILOMETERS of where the group will be at some moment from _now, ahead of the
-/// contact. Until it brakes, a contact's course is known only this far (section 13).
-[[nodiscard]] bool CourseLeadsInto(const TrackReport& _report, const StarSystem& _system, GroupId _group, SimTime _now);
+/// Whether a burning contact's line of flight leads into _settlement's group: it passes within
+/// COURSE_TOLERANCE_KILOMETERS of where the group's centre will be at some moment from _now, ahead
+/// of the contact, or of where _settlement will be when it is on an orbit round that centre, as a
+/// real moon millions of km out is (D195). Until it brakes, a contact's course is known only this
+/// far (section 13).
+[[nodiscard]] bool CourseLeadsInto(const TrackReport& _report, const StarSystem& _system, BodyId _settlement, SimTime _now);
 
 /// Whether the contact last reported by _report was at _settlement when it was seen: docked there,
 /// in the last seconds of its arrival, or in the first of its departure.

@@ -9,6 +9,7 @@
 #include "Units.h"
 #include "Valen.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -75,10 +76,11 @@ public:
   }
 
   // 3.1's table: Cradle–Veil 400,000 km, 3 h 33 at 1 g and 1.3 s of light; Hollin–Marrow 0.6 AU, five
-  // light-minutes; Tessaly 34.8 AU, 4.8 light-hours, at the start.
+  // light-minutes; Tessaly 34.8 AU, 4.8 light-hours, at the start. Before D195, as a run saved then
+  // holds it, Cradle and Veil are fixed offsets and their separation is listed.
   TEST_METHOD(TheDistancesAreThoseOf31)
   {
-    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValenWithFixedMoons();
     const CommonLogic::BodyId cradle = FindBody(valen, "Cradle");
     const CommonLogic::BodyId veil = FindBody(valen, "Veil");
 
@@ -112,6 +114,50 @@ public:
     Assert::AreEqual(8.6 * AU, valen.GroupCenterAt(FindGroup(valen, "Hollin"), 0.0).Length(), 1.0);
   }
 
+  // D195: Cradle and Veil are real moons of Hollin, prograde, at 2.0 and 2.4 million km. They start in
+  // conjunction 400,000 km apart, as 3.1's pair, are never closer, and are 4.4 million km apart at
+  // opposition; Hollin's pull there is far under a ship's 1 g, and both lie far outside its Roche
+  // limit (about 303,000 km for an icy moon) and deep in its Hill sphere (1.17 AU).
+  TEST_METHOD(CradleAndVeilAreRealMoonsOfHollin)
+  {
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const CommonLogic::BodyId cradle = FindBody(valen, "Cradle");
+    const CommonLogic::BodyId veil = FindBody(valen, "Veil");
+    const CommonLogic::Body& cradleBody = valen.BodyAt(cradle);
+    const CommonLogic::Body& veilBody = valen.BodyAt(veil);
+    Assert::IsTrue(cradleBody.orbit.has_value() && veilBody.orbit.has_value());
+    Assert::IsTrue(cradleBody.group == FindGroup(valen, "Hollin") && veilBody.group == FindGroup(valen, "Hollin"));
+    Assert::IsFalse(valen.SeparationMeters(cradle, veil).has_value());
+
+    const CommonLogic::Orbit cradleOrbit = cradleBody.orbit.value_or(CommonLogic::Orbit{});
+    const CommonLogic::Orbit veilOrbit = veilBody.orbit.value_or(CommonLogic::Orbit{});
+    Assert::AreEqual(2'000'000.0 * KILOMETER, cradleOrbit.radiusMeters, 1.0);
+    Assert::AreEqual(2'400'000.0 * KILOMETER, veilOrbit.radiusMeters, 1.0);
+    Assert::AreEqual(6.46, cradleOrbit.periodSeconds / SECONDS_PER_DAY, 0.01, L"prograde, 6.46 days");
+    Assert::AreEqual(8.49, veilOrbit.periodSeconds / SECONDS_PER_DAY, 0.01, L"prograde, 8.49 days");
+
+    constexpr double MU = CommonLogic::HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED;
+    for (const CommonLogic::Orbit& orbit : {cradleOrbit, veilOrbit})
+    {
+      Assert::IsTrue(MU / (orbit.radiusMeters * orbit.radiusMeters) < 0.03 * CommonLogic::ACCELERATION_PER_G_METERS_PER_SECOND_SQUARED);
+      Assert::IsTrue(orbit.radiusMeters > 303'000.0 * KILOMETER, L"outside the fluid Roche limit");
+      Assert::IsTrue(orbit.radiusMeters < 0.02 * 1.174 * AU, L"deep inside Hollin's Hill sphere");
+    }
+
+    const auto apart = [&](double _seconds)
+    { return CommonLogic::Distance(valen.BodyPositionAt(cradle, _seconds), valen.BodyPositionAt(veil, _seconds)); };
+    Assert::AreEqual(400'000.0 * KILOMETER, apart(0.0), 1.0);
+    double nearest = apart(0.0);
+    double farthest = 0.0;
+    for (int hour = 0; hour <= 28 * 24; ++hour)
+    {
+      nearest = std::min(nearest, apart(hour * 3'600.0));
+      farthest = std::max(farthest, apart(hour * 3'600.0));
+    }
+    Assert::IsTrue(nearest >= 400'000.0 * KILOMETER - 1.0, L"never closer than at the start");
+    Assert::AreEqual(4'400'000.0 * KILOMETER, farthest, 20'000.0 * KILOMETER);
+  }
+
   // A run names its system (ADR-033): each kind builds the system its maker does.
   TEST_METHOD(MakeSystemBuildsEachKind)
   {
@@ -122,6 +168,12 @@ public:
     Assert::AreEqual(CommonLogic::MakeValen().BodyCount(), valen.BodyCount());
     Assert::IsTrue(valen.FindBody("Cradle").has_value());
     Assert::IsFalse(valen.FindBody("Halla").has_value());
+    // A run saved before D195 keeps Cradle and Veil fixed, with its bodies numbered alike (ADR-044).
+    const CommonLogic::StarSystem fixed = CommonLogic::MakeSystem(CommonLogic::SystemKind::ValenFixedMoons);
+    Assert::IsTrue(fixed.FindBody("Cradle") == valen.FindBody("Cradle") && fixed.FindBody("Marrow") == valen.FindBody("Marrow"));
+    Assert::IsFalse(fixed.BodyAt(fixed.FindBody("Cradle").value_or(CommonLogic::BodyId{})).orbit.has_value());
+    Assert::IsTrue(CommonLogic::IsValen(CommonLogic::SystemKind::ValenFixedMoons) && CommonLogic::IsValen(CommonLogic::SystemKind::Valen));
+    Assert::IsFalse(CommonLogic::IsValen(CommonLogic::SystemKind::Arden));
   }
 
   // D120's mix (3.1): of every ten draws, three survey finds, two trader's offers of propellant, one

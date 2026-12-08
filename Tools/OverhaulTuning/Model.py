@@ -201,7 +201,7 @@ class Run:
     for ship in self.ships:
       if ship['state'] == 'to Veil' and ship['arrive'] <= t:
         if ship['type'] == 'Survey ship':
-          light = T.LightMinutes(T.CRADLE_VEIL_KILOMETERS * 1000)
+          light = T.LightMinutes(T.CradleVeilMeters(t - START))
           self.surveyed['Veil'] = t + math.ceil(light)
           self.log.append((t, 'Survey ship at Veil: reports ice and rock'))
           ship['state'] = 'to Marrow'
@@ -716,12 +716,12 @@ class Run:
     for ship in self.ships:
       if ship['type'] == 'Survey ship' and ship['state'] == 'docked':
         ship['state'] = 'to Veil'
-        ship['arrive'] = t + T.FlightMinutes(T.CRADLE_VEIL_KILOMETERS * 1000, 1.0)
+        ship['arrive'] = t + T.MoonFlightMinutes(T.CRADLE_ORBIT_METERS, T.VEIL_ORBIT_METERS, t - START, 1.0)
         self.propellant -= 0.1
         decisions.append(('send', 'Survey ship: Veil, then Marrow at 0.1 g'))
       if ship['type'] == 'Settler' and ship['state'] == 'docked' and 'Veil' in self.surveyed:
         ship['state'] = 'to Veil'
-        ship['arrive'] = t + T.FlightMinutes(T.CRADLE_VEIL_KILOMETERS * 1000, 0.3)
+        ship['arrive'] = t + T.MoonFlightMinutes(T.CRADLE_ORBIT_METERS, T.VEIL_ORBIT_METERS, t - START, 0.3)
         self.propellant -= 0.1
         decisions.append(('send', 'Settler to Veil'))
 
@@ -959,6 +959,11 @@ def PrintTables():
     times = ', '.join(f'{g} g {Span(T.FlightMinutes(meters, g))}' for g in (1.0, 0.3, 0.1))
     print(f'- {name}: {times}; light {T.LightMinutes(meters) * 60:.1f} s' if meters < 1e9 else
           f'- {name}: {times}; light {Span(T.LightMinutes(meters))}')
+  print('- Cradle–Veil with the moons on their orbits (D195), over their 27-day cycle: '
+        + ', '.join(f'{g} g {Span(min(T.MoonFlightMinutes(T.CRADLE_ORBIT_METERS, T.VEIL_ORBIT_METERS, m, g) for m in range(0, 27 * DAY, 6 * HOUR)))}'
+                    f' to {Span(max(T.MoonFlightMinutes(T.CRADLE_ORBIT_METERS, T.VEIL_ORBIT_METERS, m, g) for m in range(0, 27 * DAY, 6 * HOUR)))}'
+                    for g in (1.0, 0.3, 0.1))
+        + f'; {T.CradleVeilMeters(0) / 1e3:,.0f} to {max(T.CradleVeilMeters(m) for m in range(0, 27 * DAY, 60)) / 1e3:,.0f} km')
   print('\n### Warning a sensor gives a 1 g raider braking in\n')
   for name, reach in (('Command', T.COMMAND_SENSOR), *((f'Array {i + 1}', r) for i, r in enumerate(T.ARRAY_REACH))):
     hard = min(reach[0] * T.AU_METERS, T.RAIDER_BASE_FROM_HOLLIN_AU * T.AU_METERS)

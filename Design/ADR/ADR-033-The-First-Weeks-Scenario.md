@@ -28,7 +28,7 @@ SA.2 (research) and SA.3 (ships and the trader's ship) are built beside this tas
 
 - **`CommonLogic::SystemKind`** names the systems the build knows: `Arden` (0) and `Valen` (1). `MakeSystem(kind)` builds either one. `CommonLogic/Valen.h` holds `MakeValen`, beside `MakeArden`.
 - **`World`** keeps its kind and builds its system from it. `World()` is still Arden, so every earlier caller is unchanged. **`Universe`** has a second constructor that takes the kind.
-- **The save names the system.** The world's section starts with the kind as one byte, and the loader builds that system before the lone groups are added to it (ADR-006, below).
+- **The save names the system.** *Amended by D195 (ADR-044): Valen with Cradle and Veil as real moons is kind 2; kind 1 is Valen as runs saved before D195 hold it, with the two fixed.* The world's section starts with the kind as one byte, and the loader builds that system before the lone groups are added to it (ADR-006, below).
 - **The client's launch default is unchanged.** `HostedRun` still builds the Ruler's Desk. Choosing which scenario a new run uses is the views session's work.
 
 ### Valen's layout (D107, 3.1)

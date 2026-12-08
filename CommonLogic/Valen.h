@@ -23,9 +23,12 @@ inline constexpr double HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_S
 /// The system of the overhaul's first playable (D107, Overhaul.md 3.1): three bound groups, two
 /// round the star Valen and one round Hollin, with the working names of D107.
 ///
-/// - Hollin: the home group, a super-Jupiter at 8.6 AU (D193), with Cradle, the moon the run starts on, and
-///   Veil, the near moon, 400,000 km apart about its centre. The giant itself is not a body: no
-///   settlement stands on it, as none stands on Arden's Oro.
+/// - Hollin: the home group, a super-Jupiter at 8.6 AU (D193), with two real moons on prograde
+///   circles round it (D195): Cradle, the moon the run starts on, at 2.0 million km and a period of
+///   6.46 days, and Veil, the near moon, at 2.4 million km and 8.49 days. They start in conjunction
+///   on Hollin's sunward side, 400,000 km apart, and are never closer; every 27.0 days they are
+///   4.4 million km apart on opposite sides. The giant itself is not a body: no settlement stands on
+///   it, as none stands on Arden's Oro.
 /// - Marrow: an unclaimed group of one body, a distant moon of Hollin (D193): a retrograde circle
 ///   of 0.6 AU round Hollin's centre, straight out from Valen at the start of the run. It keeps
 ///   0.6 AU from Hollin exactly, and turns about 4 degrees round it in three weeks.
@@ -35,5 +38,9 @@ inline constexpr double HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_S
 /// The raiders' base, a distant moon of Hollin half an AU out, is not part of the geography: it is
 /// a raid plan's lone body (section 14, ADR-014), which the scenario adds (FirstWeek.h).
 [[nodiscard]] StarSystem MakeValen();
+
+/// Valen as runs saved before D195 hold it: the same, but with Cradle and Veil at fixed offsets
+/// 400,000 km apart either side of Hollin's centre (SystemKind::ValenFixedMoons, ADR-044).
+[[nodiscard]] StarSystem MakeValenWithFixedMoons();
 
 } // namespace CommonLogic

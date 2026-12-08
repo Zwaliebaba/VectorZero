@@ -1289,6 +1289,15 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     const CommonLogic::Vec2 around = group.parent.has_value() ? system.GroupCenterAt(*group.parent, seconds) : CommonLogic::Vec2{};
     paint.Circle(around, group.orbit.radiusMeters, 1.0f, theme.mutedText.WithAlpha(0.20f));
   }
+  // A real moon of a group's parent circles the group's centre on its own ring (D195).
+  for (std::size_t index = 0; index < system.BodyCount(); ++index)
+  {
+    const CommonLogic::Body& body = system.BodyAt(CommonLogic::BodyId{static_cast<std::uint16_t>(index)});
+    if (body.orbit.has_value())
+    {
+      paint.Circle(system.GroupCenterAt(body.group, seconds), body.orbit->radiusMeters, 1.0f, theme.mutedText.WithAlpha(0.20f));
+    }
+  }
   const Point star = paint.ToScreen({});
   const float starRadius = _ui.Pixels(STAR_RADIUS_MILLIMETERS);
   const float coronaReach = starRadius * CORONA_REACH_SHARE + _ui.Pixels(CORONA_REACH_MILLIMETERS);
@@ -2140,7 +2149,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     {
       const float radius = _ui.Pixels(STAR_RADIUS_MILLIMETERS);
       labels.push_back({"", star.x - radius, star.x + radius, star.y, {}, radius});
-      const bool valen = _feed.brief != nullptr && _feed.brief->system == CommonLogic::SystemKind::Valen;
+      const bool valen = _feed.brief != nullptr && CommonLogic::IsValen(_feed.brief->system);
       texts.push_back(valen ? L"Valen" : L"Arden");
       lines.push_back(confined ? L"System primary" : L"");
       you.push_back(false);

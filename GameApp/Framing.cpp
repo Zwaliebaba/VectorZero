@@ -168,16 +168,33 @@ Framing FramePoints(std::span<const CommonLogic::Vec2> _points, double _aspect, 
 
 Framing FrameGroupFor(CommonLogic::GroupId _group, const CommonLogic::StarSystem& _system, double _timeSeconds, double _aspect)
 {
+  // A group of fixed bodies is framed on them, with as much again round them. One whose bodies are
+  // real moons of its parent (D195) is framed on their orbits round its centre, so that each moon is
+  // seen where it is on its ring, with a quarter to spare.
   std::vector<CommonLogic::Vec2> points;
+  const CommonLogic::Vec2 center = _system.GroupCenterAt(_group, _timeSeconds);
+  bool orbits = false;
   for (std::size_t index = 0; index < _system.BodyCount(); ++index)
   {
     const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
-    if (_system.BodyAt(body).group == _group)
+    const CommonLogic::Body& each = _system.BodyAt(body);
+    if (each.group != _group)
     {
-      points.push_back(_system.BodyPositionAt(body, _timeSeconds));
+      continue;
+    }
+    points.push_back(_system.BodyPositionAt(body, _timeSeconds));
+    if (each.orbit.has_value())
+    {
+      orbits = true;
+      const double radius = each.orbit->radiusMeters;
+      for (const CommonLogic::Vec2 edge : {CommonLogic::Vec2{radius, 0.0}, CommonLogic::Vec2{-radius, 0.0}, CommonLogic::Vec2{0.0, radius},
+                                           CommonLogic::Vec2{0.0, -radius}})
+      {
+        points.push_back(center + edge);
+      }
     }
   }
-  return FramePoints(points, _aspect, 2.0);
+  return FramePoints(points, _aspect, orbits ? 1.25 : 2.0);
 }
 
 double RedrawIntervalSeconds(const CommonLogic::StarSystem& _system, double _pixelsPerMeter)

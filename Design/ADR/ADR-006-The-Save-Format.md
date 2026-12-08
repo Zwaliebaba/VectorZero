@@ -298,7 +298,7 @@ Written with SA.4 of stage A (ADR-033). Format 12 has not left the repository, s
 
 | Field | Encoding |
 |---|---|
-| The system, at the start of the world's section, before the lone groups | u8 its kind: 0 Arden, 1 Valen. The loader builds that system, then adds the lone groups to it |
+| The system, at the start of the world's section, before the lone groups | u8 its kind: 0 Arden, 1 Valen. The loader builds that system, then adds the lone groups to it. *Amended by D195 (ADR-044): 2 is Valen with Cradle and Veil real moons, which a new run uses; 1 stays Valen as it was, with the two fixed, so that a run saved before D195 loads as it was saved. No format change.* |
 | The opportunity stream, after the buy-off tallies and before the outposts | u8 1 if it runs and 0 if not, and when it runs: u16 the seat, u16 the region, u16 the origin, i64 when the first session ends in sim milliseconds, the generator's state as u64 state and u64 increment, then u64 count, and each opportunity: u8 its kind, u8 its state, u16 its origin, i64 when it arose, i64 when it is offered, i64 when it expires, presence byte and i64 when it was answered |
 
 An opportunity's least size is 29. A Ruler's Desk run saves 2 bytes more than before: the system and a stream that does not run. The loader refuses, beyond format 12's list as SA.1 left it:

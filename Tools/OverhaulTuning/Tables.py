@@ -169,7 +169,7 @@ G_METERS_PER_SECOND_SQUARED = 9.80665
 AU_METERS = 1.495978707e11
 LIGHT_METERS_PER_SECOND = 299_792_458.0
 
-CRADLE_VEIL_KILOMETERS = 400_000           # Halla to Brask in Arden
+CRADLE_VEIL_KILOMETERS = 400_000           # Halla to Brask in Arden; with D195 the closest Cradle and Veil come
 MARROW_FROM_HOLLIN_AU = 0.6                # the unclaimed group, where the survey ship goes on to
 RAIDER_BASE_FROM_HOLLIN_AU = 0.5           # D27's raider, half an AU out, two days at 1 g
 TESSALY_FROM_HOLLIN_AU = 34.8              # 4.83 light-hours, as the system-map mockup draws it
@@ -183,6 +183,50 @@ def FlightMinutes(meters, thrustG):
 
 def LightMinutes(meters):
   return meters / LIGHT_METERS_PER_SECOND / 60
+
+
+# ── Cradle and Veil, real moons of Hollin (D195): circles round its centre, in conjunction at the start ──────────
+HOLLIN_GRAVITATIONAL_PARAMETER = 8 * 1.26686534e17   # Valen.h: 8 Jupiter masses (D193)
+CRADLE_ORBIT_METERS = 2.0e9                          # Tuning.h CRADLE_ORBIT_KILOMETERS
+VEIL_ORBIT_METERS = 2.4e9                            # Tuning.h VEIL_ORBIT_KILOMETERS
+MOONS_START_PHASE = math.pi                          # Tuning.h MOONS_START_PHASE_DEGREES: both on Hollin's sunward side
+
+
+def MoonAt(radius, seconds):
+  """A prograde moon of Hollin: its offset from Hollin's centre, and its velocity, at seconds since the run began."""
+  rate = math.sqrt(HOLLIN_GRAVITATIONAL_PARAMETER / radius ** 3)
+  angle = MOONS_START_PHASE + rate * seconds
+  return ((radius * math.cos(angle), radius * math.sin(angle)),
+          (-radius * rate * math.sin(angle), radius * rate * math.cos(angle)))
+
+
+def CradleVeilMeters(runMinutes):
+  """Cradle to Veil at runMinutes since the run began: 400,000 km in conjunction, 4.4 million km at opposition."""
+  (cx, cy), _ = MoonAt(CRADLE_ORBIT_METERS, runMinutes * 60)
+  (vx, vy), _ = MoonAt(VEIL_ORBIT_METERS, runMinutes * 60)
+  return math.hypot(vx - cx, vy - cy)
+
+
+def MoonFlightMinutes(fromRadius, toRadius, runMinutes, thrustG):
+  """A flight from one of Hollin's moons to the other, leaving at runMinutes, as CommonLogic's PlanFlight plans it:
+  the ship keeps the velocity of the moon it leaves and burns from rest to rest relative to it, to where the other
+  moon will be on arrival; the first such arrival, found in 10-minute steps and narrowed by bisection."""
+  t0 = runMinutes * 60
+  (sx, sy), (ux, uy) = MoonAt(fromRadius, t0)
+  a = thrustG * G_METERS_PER_SECOND_SQUARED
+
+  def lateness(seconds):
+    (ex, ey), _ = MoonAt(toRadius, t0 + seconds)
+    distance = math.hypot(ex - ux * seconds - sx, ey - uy * seconds - sy)
+    return seconds - 2 * math.sqrt(distance / a)
+
+  early, late = 0.0, 600.0
+  while lateness(late) < 0:
+    early, late = late, late + 600.0
+  for _ in range(40):
+    middle = (early + late) / 2
+    early, late = (middle, late) if lateness(middle) < 0 else (early, middle)
+  return late / 60
 
 
 def BrakingMinutesAtReach(reachMeters, thrustG):

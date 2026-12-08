@@ -301,7 +301,11 @@ public:
     Assert::IsTrue(valen.BodyAt(week.veil).name == "Veil");
     Assert::IsTrue(valen.BodyAt(week.marrow).name == "Marrow");
     Assert::IsTrue(valen.BodyAt(week.tessalyReach).name == "Tessaly Reach");
-    Assert::AreEqual(400'000.0 * CommonLogic::METERS_PER_KILOMETER, valen.SeparationMeters(week.cradle, week.veil).value_or(0.0), 1.0);
+    // Cradle and Veil are real moons of Hollin (D195): 400,000 km apart at the start, in conjunction,
+    // and never closer; their separation is a function of time, not a listed figure.
+    Assert::IsFalse(valen.SeparationMeters(week.cradle, week.veil).has_value());
+    Assert::AreEqual(400'000.0 * CommonLogic::METERS_PER_KILOMETER,
+                     CommonLogic::Distance(valen.BodyPositionAt(week.cradle, 0.0), valen.BodyPositionAt(week.veil, 0.0)), 1.0);
 
     const CommonLogic::GroupId hollin = valen.BodyAt(week.cradle).group;
     for (const std::int64_t day : {1, 3, 5, 9, 11, 14})
@@ -527,8 +531,10 @@ public:
       Assert::IsTrue(offer.arose >= slot - SimDuration::Minutes(CommonLogic::OPPORTUNITY_JITTER_MINUTES));
       Assert::IsTrue(offer.arose <= slot + SimDuration::Minutes(CommonLogic::OPPORTUNITY_JITTER_MINUTES));
       Assert::IsTrue(offer.origin == week.marrow);
-      // Five minutes of light from Marrow, give or take what Cradle's offset from Hollin adds.
-      Assert::AreEqual(light.InSeconds(), (offer.offered - offer.arose).InSeconds(), 2.0);
+      // Five minutes of light from Marrow, give or take what Cradle's orbit round Hollin adds (D195).
+      const double orbitLight =
+        CommonLogic::CRADLE_ORBIT_KILOMETERS * CommonLogic::METERS_PER_KILOMETER / CommonLogic::SPEED_OF_LIGHT_METERS_PER_SECOND;
+      Assert::AreEqual(light.InSeconds(), (offer.offered - offer.arose).InSeconds(), orbitLight + 2.0);
       Assert::IsTrue(offer.expires == offer.offered + SimDuration::Hours(CommonLogic::TuningOf(offer.kind).expiryHours));
       if (offer.offered < fortnight)
       {
@@ -907,8 +913,10 @@ public:
     const GameLogic::TraderGoods goods{{0, 4 * CommonLogic::TENTHS_PER_UNIT}, {6 * CommonLogic::TENTHS_PER_UNIT, 0}};
     Assert::IsTrue(trader.goods == goods);
     const SimTime docks = trader.flight.has_value() ? trader.flight->arrival : SimTime{};
-    // Within hours (D139): 3.1's Cradle-Veil flight at 1 g, 3 h 33, give or take a minute.
-    Assert::AreEqual(3.0 * 60.0 + 33.0, (docks - universe.Now()).InSeconds() / 60.0, 1.0);
+    // Within hours (D139): Veil to Cradle at 1 g, which with the moons on their orbits (D195) is
+    // 3 h 38 near conjunction and at most 11 h 58 over the run (measured).
+    const double hours = (docks - universe.Now()).InSeconds() / 3'600.0;
+    Assert::IsTrue(hours >= 3.5 && hours <= 12.0);
     Logger::WriteMessage(std::format("The trader's ship, called at {} ms, docks at Cradle {} ms later.",
                                      (universe.Now() - SimTime::Start()).InMilliseconds(), (docks - universe.Now()).InMilliseconds())
                            .c_str());
@@ -1054,9 +1062,10 @@ public:
       return true;
     };
 
+    // Out and home again: each leg at most 12 hours with the moons on their orbits (D195).
     bool seen = false;
-    const SimTime until = universe.Now() + SimDuration::Hours(9);
-    while (universe.Now() < until)
+    const SimTime until = universe.Now() + SimDuration::Hours(26);
+    while (universe.Now() < until && universe.Ships().front().state != GameLogic::ShipState::Gone)
     {
       const SimTime next = universe.Now() + SimDuration::Minutes(1);
       static_cast<void>(universe.AdvanceTo(next));

@@ -203,8 +203,10 @@ bool MovingAway(const TrackReport& _report, const StarSystem& _system, BodyId _s
   return relative.Length() >= AT_REST_METERS_PER_SECOND && Dot(relative, toward) < 0.0;
 }
 
-bool CourseLeadsInto(const TrackReport& _report, const StarSystem& _system, GroupId _group, SimTime _now)
+bool CourseLeadsInto(const TrackReport& _report, const StarSystem& _system, BodyId _settlement, SimTime _now)
 {
+  const GroupId group = _system.BodyAt(_settlement).group;
+  const bool moon = _system.BodyAt(_settlement).orbit.has_value();
   if (_report.brightness == Brightness::Coasting)
   {
     return false;
@@ -222,7 +224,8 @@ bool CourseLeadsInto(const TrackReport& _report, const StarSystem& _system, Grou
   const SimTime last = _now + SimDuration::Days(COURSE_LOOKAHEAD_DAYS);
   for (SimTime at = _now; at <= last; at = at + step)
   {
-    const Vec2 offset = _system.GroupCenterAt(_group, at.InSeconds()) - _report.positionMeters;
+    const Vec2 target = moon ? _system.BodyPositionAt(_settlement, at.InSeconds()) : _system.GroupCenterAt(group, at.InSeconds());
+    const Vec2 offset = target - _report.positionMeters;
     const double along = Dot(offset, direction);
     if (along > 0.0 && (offset - direction * along).Length() <= toleranceMeters)
     {
@@ -285,7 +288,7 @@ bool IsInbound(const Track& _track, SimTime _now, const StarSystem& _system, Bod
     return false;
   }
   return EarliestArrival(report, _system, _settlement) - _now < SimDuration::Hours(INBOUND_REACH_HOURS) ||
-         CourseLeadsInto(report, _system, _system.BodyAt(_settlement).group, _now);
+         CourseLeadsInto(report, _system, _settlement, _now);
 }
 
 } // namespace CommonLogic

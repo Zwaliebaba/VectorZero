@@ -38,7 +38,7 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 **Next steps after the pause,** besides the views session's below:
 - **"You" on the system map (D169).** Built with the system map's look (D175 to D178, ADR-040): docked, a "You" badge on the base's label, or its group's when the group is drawn as one; undocked, its own mark.
 - **The logs' run clock, a fix.** Every log's run-time column read its clock from the Ruler's Desk's 07:00, so in the first week the clock part was 12 hours off what the player sees. Fixed on `claude/stage-a-log-clock`: the logs read the run's own start, as the top bar does (ADR-038, "Not done here").
-- **After G0: SA.9's leftovers** (the owner's decision, 8 December 2026; nothing is removed before G0). The Briefing button that is never drawn and `OfferBriefing`, in `BaseScreen` and `SystemScreen`; the `BriefingText` functions only the Briefing used; `SeatReading::ReadSeatTimeline`; `MapScreen`'s toolbar, inspector and framings that only the Ruler's Desk used; and the five columns of `Visits.csv` that nothing fills now: `entries_shown`, `actions_taken` and `expected_reports_landed`, always zero, and `expected_opened_with_nothing_to_decide` and `timeline_opened_with_nothing_to_decide`, always "no".
+- **After G0: SA.9's leftovers** (the owner's decision, 8 December 2026; nothing is removed before G0). The Briefing button that is never drawn and `OfferBriefing`, in `BaseScreen` and `SystemScreen`; the `BriefingText` functions only the Briefing used; `SeatReading::ReadSeatTimeline`; `MapScreen`'s toolbar, inspector and framings that only the Ruler's Desk used; and the five columns of `Visits.csv` that nothing fills now: `entries_shown`, `actions_taken` and `expected_reports_landed`, always zero, and `expected_opened_with_nothing_to_decide` and `timeline_opened_with_nothing_to_decide`, always "no". And, if it is unreachable since SA.9, `MapScreen`'s unconfined form with its `map-flat` 2D/3D button, `MapCamera`'s flat mode and its tests (D186).
 
 **The owner's to-dos:**
 - **Run the first week natively,** on x64 and on the ARM64 device. The first launch of the new build cannot read the old save. It sets it aside, keeping it, and starts a new first week (#63).
@@ -793,6 +793,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 13. **New, newcomer only.** Did you understand that a report or a contact was hours old when you saw it, the first "old light" (D118)?
 14. **New.** What did you do in a visit with nothing to decide? Was a visit ever longer than you wanted? (The change-course line: a median visit over 10 minutes by day 4, D168.)
 15. **New, only if Cradle was besieged.** Did the siege make you want to come back, or keep you away? (D172: G0's logs are to show whether besieged players stop returning.)
+16. **New.** Did the day-9 raid's outcome feel like the result of what you built in week 1, or like luck? The margin is knife-edge: in the model, Veil founded about 2 hours later (D195) turns a balanced player's week from losing nothing to losing a guard (`Overhaul.md` 3.1). Does a margin that thin matter to a player, or is it invisible?
 
 None of G2's eleven is dropped outright. Questions 4, 6, 8 and 9 lose their Arden specifics: the Pale and Vesper, the response catalogue, the raid plans' losses, and "the first loss".
 
