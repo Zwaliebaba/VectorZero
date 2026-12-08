@@ -100,9 +100,9 @@ public:
     camera.Frame(valen.GroupCenterAt(group, 0.0), 1.4e7, valen, 0.0);
     Assert::IsTrue(camera.Followed() == hollin);
     const CommonLogic::Vec2 later = camera.FocusAt(valen, DAY_TWO_SECONDS);
-    const CommonLogic::Vec2 centre = valen.GroupCenterAt(group, DAY_TWO_SECONDS);
-    Assert::AreEqual(centre.x, later.x, 1.0);
-    Assert::AreEqual(centre.y, later.y, 1.0);
+    const CommonLogic::Vec2 center = valen.GroupCenterAt(group, DAY_TWO_SECONDS);
+    Assert::AreEqual(center.x, later.x, 1.0);
+    Assert::AreEqual(center.y, later.y, 1.0);
   }
 
   TEST_METHOD(TurningAndTiltingAreHeldAndLevelled)
