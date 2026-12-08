@@ -207,6 +207,10 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 The owner gave no reason, so none is written. 3.1's figures are provisional until G0, and these times move with them.
 
+**Amended (D190, 8 December 2026). The research step queues a second item.** It becomes: research the settler ship, and queue a second item, the guard ship. The Lab queues two (3.1, research), and a waiting item counts as in flight (ADR-038). So at the standing-answer step, the survey ship's flight and the two items make three things in flight, as D50 asks. Without the second item, SA.7's scripted newcomer had two: every 8 to 21 minute build of the steps before had landed (ADR-042, measured). D184's order otherwise stands.
+
+The guard ship is the second item because a newcomer at Lab 1 can afford any tier 1 item and none else, and every tier 1 item costs 3 materials and 2 propellant and takes 12 hours, so the furthest-out choice is a tie. The guard ship breaks it: it is what meets the day-3 scout (D130). It lands 24 hours after the Lab starts, on day 2: due tomorrow, not next week.
+
 ### 2.6 The mockups and the working names
 
 **Decided (D104). The mockups set the direction.** The look and the structure of the mockups in `Design/Mockups/Overhaul/` are the direction: the base with its sites around the body, the site sheet, the tilted system map with the bright, live home group against greyed far places, the far colony's planet screen with the governor's plan, and the rail. They remain illustrative and not a specification: D49's rule stands, and where they differ from the documents, the documents are right. Their figures, costs, queue slots, Habitat caps and the controls of the governor's plan are placeholders, not decisions.

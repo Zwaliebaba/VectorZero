@@ -50,7 +50,7 @@ An order refused or lapsed when it landed does not count, since it was never car
 | Survey ship (D184) | the Shipyard stands | a survey ship sent to survey |
 | Array (D184) | the first build is done and the Shipyard stands | an Array sent, or standing or queued |
 | Lab (D184) | the first build is done and the Shipyard stands | a Lab sent, or standing or queued |
-| Research (D118, D184) | the Lab stands | anything researched (see below) |
+| Research (D118, D184, D190) | the Lab stands | a research order sent for the settler ship and one for the guard ship, or each researched |
 | Standing answer (D184) | the Lab stands | a standing answer sent |
 
 **The first build points at Mine 2, then at a Shipyard on the first free site.** It is the free-sites nudge of D106 and D182, made one of the chamberlain's: "Your first build: Mine 2", then "Next: a Shipyard on a free site". `BaseFeed` no longer makes a free-sites card.
@@ -72,11 +72,13 @@ An order refused or lapsed when it landed does not count, since it was never car
 - The survey ship sent to Veil, and the settler ship's research, at 07:51.
 - The standing answer at 08:01.
 
-At 08:01 two things are in flight: the survey ship's flight, until 11:24, and the research, until 19:51. D184's builds take 8 to 21 minutes and one crew builds them one after the other, so every one has landed by then. A newcomer on the hints alone does not reach D50's first session. Putting the standing answer earlier would reach it, but that changes D184's order, which is the owner's to change. It is reported, not done.
+At 08:01 two things are in flight: the survey ship's flight, until 11:24, and the research, until 19:51. D184's builds take 8 to 21 minutes and one crew builds them one after the other, so every one has landed by then. A newcomer on the hints alone did not reach D50's first session. It was reported to the owner, not reordered.
 
-### The research hint waits on research orders
+**The owner's answer is D190:** the research step queues a second item, the guard ship, after the settler ship. The Lab queues two, and a waiting item is in flight (ADR-038), so at the standing-answer step the flight and the two items make three. The research hint asks for both, the settler ship first, and leaves once both are sent.
 
-The seat has no order to start research yet; research orders are being built as order kinds 17 and 18 (`MvpPlan.md`, "Not started"). Until they land, the research hint points at the Lab and leaves only once an item is researched, which the seat cannot cause. When they land, its done condition becomes "a research order sent", and the newcomer's test sends one.
+### The research hint and research orders
+
+The seat orders research with `StartResearch` (order kind 17, ADR-031's research orders). The research hint points at the Lab and names the item to queue next: the settler ship, then the guard ship (D190). Each is done by its order sent and not refused, or by the item researched.
 
 ### On the rail
 
@@ -107,7 +109,7 @@ The seat has no order to start research yet; research orders are being built as 
 ## Tests
 
 - `GameLogicTests::ChamberlainHintTests`, on the hosted first week:
-  - a newcomer who does only what the shown hints point at reaches D50's first session and writes the `first-session` milestone in the first sitting, having been shown D184's steps. It fails today: it needs research orders, and then D184's order (above);
+  - a newcomer who does only what the shown hints point at reaches D50's first session and writes the `first-session` milestone in the first sitting, having been shown D184's steps, with D190's two research items;
   - the first hint is the first build, and canceling does not bring it back;
   - the hints are the same after a restore;
   - the first threat brings the threat and old-light hints, and an answer takes both away.
