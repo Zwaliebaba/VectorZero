@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D196); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D198); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -185,7 +185,7 @@ Travel time is `2 × √(distance ÷ acceleration)`, so it grows with the square
 - **Layout.** A first owned asset three or more light-hours out by weeks three to five, launched in the first session. It keeps 1 g and keeps the next moon 1.3 seconds away. A round trip of six to ten hours still fits inside every siege clock, so it changes what happens to forces and convoys and not to settlements, and it gives a newcomer a three-week supply line.
 - **Thrust and spacing.** For example, ten times the distances with drives of 10 g: the same flight times and ten times the delays. It is the only candidate that changes decisions in the first month. It costs "1 g" as a figure anyone can feel, makes a home order take most of a minute to confirm, and needs a ceiling on speed (3.4).
 
-**Known risk, answered.** A moon hop of 3.5 hours fits inside a night's sleep. Slow sieges (7.2) are the answer for settlements: a fleet can arrive overnight, but no settlement can fall in less than 24 hours. The guard inside the walls (D54, 7.2) is the answer for forces.
+**Known risk, answered.** A moon hop of 3.5 hours fits inside a night's sleep. Slow sieges (7.2) are the answer for settlements: a fleet can arrive overnight, but no settlement can fall in less than 24 hours. The guard behind the shield (D54, 7.2) is the answer for forces.
 
 **Set aside: today's rocketry.** Coasting transfers between planets take months (about eight to Mars), which is too slow even for a slow game. Coasting may return as a deliberate slow mode; see 4.1.
 
@@ -422,7 +422,7 @@ Decided with D7 (5.1): the responses offered in the decision panel and the stand
 - stores plundered, scuttled or burned on the way count at those prices;
 - so does output a settlement does not make, while it stands to, rations or has been sacked.
 
-A guard taken inside the walls costs nothing until it is lost. Time spent and propellant that comes back do not count.
+A guard taken behind the shield costs nothing until it is lost. Time spent and propellant that comes back do not count.
 
 **Why.** S4.4 and S4.11 have to say whether a response is ever the best answer, and G1 measures presence as "a tenth of a week's output": both need one scale. Materials is the scale the scenario already prices in: a point at a yard, and propellant at what the trader charges, less its premium.
 
@@ -593,8 +593,8 @@ Where forces can meet is decided in 3.2 (D37); what a siege's clock is, in 7.2 (
 
 - **Raiders sack; empires capture.** Raiders empty what lies above the reserve (6.1), stop the settlement's output for about a week, and leave. Only an empire captures. A captured settlement keeps its site and about half of what was built.
 - **A completed siege has a stated prize:** the site, the half, and any garrison that did not get away. Sites differ in worth, so a bare site is still worth taking.
-- **The prize, as read and confirmed (2026-12-05).** The half is half of what the settlement itself makes, kept for good from the capture. The garrison that did not get away is a guard taken inside the walls, worth 20 materials a point (D57). A capture takes none of the region's stores: a store belongs to the region, not to the settlement. The attacker's bill for every target of the first scenario is measured on these readings in `Playtests/Rules1-Checks.md`.
-- **The trade doctrine makes, accepted (2026-12-05).** Since the default shadows a contact the guard would refuse outside its works (D55, amended), such a guard refuses it at home as well and is taken inside the walls, where before it stood to and fought. Measured on the first scenario, Pale Harbor falls to a raider of 3 where it needed 4, and its capture repays in 4.7 weeks flown in at 0.1 g and 5.8 at 0.3 g, inside six, where it took 6.7 and 8.2; at 1 g it takes 7.9 weeks, where it took 10.9. A capture of Vesper Works keeps its guard of 3 and repays at once. The owner accepted this as the trade doctrine makes for a night that costs the same asleep and awake.
+- **The prize, as read and confirmed (2026-12-05).** The half is half of what the settlement itself makes, kept for good from the capture. The garrison that did not get away is a guard taken behind the shield, worth 20 materials a point (D57). A capture takes none of the region's stores: a store belongs to the region, not to the settlement. The attacker's bill for every target of the first scenario is measured on these readings in `Playtests/Rules1-Checks.md`.
+- **The trade doctrine makes, accepted (2026-12-05).** Since the default shadows a contact the guard would refuse outside its works (D55, amended), such a guard refuses it at home as well and is taken behind the shield, where before it stood to and fought. Measured on the first scenario, Pale Harbor falls to a raider of 3 where it needed 4, and its capture repays in 4.7 weeks flown in at 0.1 g and 5.8 at 0.3 g, inside six, where it took 6.7 and 8.2; at 1 g it takes 7.9 weeks, where it took 10.9. A capture of Vesper Works keeps its guard of 3 and repays at once. The owner accepted this as the trade doctrine makes for a night that costs the same asleep and awake.
 - **Plunder is cargo.** What is taken has to be carried home, and can be raided on the way.
 - **One lever on a siege's length.** The clock of D14 is the only one; no second rule lengthens it.
 - **A siege that nothing can reach is one decision,** not a countdown read at every visit.
@@ -633,7 +633,7 @@ Two rules, decided with D11, make a loss the player did not see feel fair:
 
 **What it costs.** Nearly every holding far from help will read "cannot be relieved". That is honest, and it is a reason to give extending a reward (6), not to hide the figure.
 
-**Forces.** A squadron lost in one night is worth more than a week of its region's output. The guard inside the walls (D54, 7.2) is what brings forces under the yardstick: a guard that would lose is not destroyed in the night, and its owner decides its fate in the morning.
+**Forces.** A squadron lost in one night is worth more than a week of its region's output. The guard behind the shield (D54, 7.2) is what brings forces under the yardstick: a guard that would lose is not destroyed in the night, and its owner decides its fate in the morning.
 
 **Decided (D12), as first worded on 3 December: one bad night costs at most about a week of progress.** Restated above by D42.
 
@@ -657,13 +657,13 @@ The goal is that a player never has to act urgently at night (1). Far from the s
 
 **Decided (D14). Starting values.** 24 hours for the smallest outpost; several days for a developed settlement. Both are provisional until a prototype has tested them.
 
-**Decided (D54). The guard inside the walls.** A guard that would hold the field still prevents the siege. A guard that would not is taken inside instead of being destroyed. It is lost with the settlement or, at a home, when the home is plundered. Before that it may sally, without the advantage of being dug in, or leave.
+**Decided (D54). The guard behind the shield.** A guard that would hold the field still prevents the siege. A guard that would not is taken inside instead of being destroyed. It is lost with the settlement or, at a home, when the home is plundered. Before that it may sally, without the advantage of being dug in, or leave.
 
 **Why.** Awake at the moment a neighbour's drives light, a player could move a guard out of the way for almost nothing; asleep, a guard that stood against double its strength was gone by morning, and it is worth more than the week of D12. This is D13's own argument taken one step further: it does not make the guard safe, it moves the guard's fate into the defender's waking hours. And of the two candidates it is the kinder to the attacker: a guard that withdraws escapes whole, while a guard inside is part of the prize unless its owner acts.
 
 **What it costs.** One more rule on the defender's side, in a design where the rules already favour the defender, and defenders may sit in port. Hence the limits of 6.2: one lever on a siege's length, and no further protection outside the home.
 
-**How it plays.** The player goes to sleep at 23:00. At 23:10 a neighbour lights the drives of a fleet twice the size of the home squadron. At 02:40 it arrives; the squadron is taken inside, and the siege clock starts. At 07:00 the player reads: "Home squadron inside the walls since 02:40. Outpost cannot fall before 02:40 tomorrow." The morning holds three choices: sally and fight without the walls, slip the squadron away to fight another day, or wait for an ally. Nothing was lost in the night; what is lost by tomorrow is the player's doing.
+**How it plays.** The player goes to sleep at 23:00. At 23:10 a neighbour lights the drives of a fleet twice the size of the home squadron. At 02:40 it arrives; the squadron is taken inside, and the siege clock starts. At 07:00 the player reads: "Home squadron behind the shield since 02:40. Outpost cannot fall before 02:40 tomorrow." The morning holds three choices: sally and fight outside the shield, slip the squadron away to fight another day, or wait for an ally. Nothing was lost in the night; what is lost by tomorrow is the player's doing.
 
 **Provisional** until the scripted nights of MvpPlan S4.11 have been run under this rule and under the alternative; the plan keeps both behind one tuning value. If, on any night of the set, what is lost for good over the day after the raider arrives still differs by more than a tenth of a week's output between a ruler who visits four times a day and one who never leaves, the decision is reopened (amended 2026-12-05: every night of a set, each measured over one day after arrival).
 
@@ -699,7 +699,7 @@ Two allies in a voice chat are a faster-than-light radio, and a second account p
 
 - A newcomer does not choose where they start (D46). People who register together start together, and that is welcome.
 - Nothing changes hands except by convoy (D45), so feeding one account from another is slow, visible and open to raiding.
-- A captor keeps half of what a captured settlement makes, for good, and any garrison taken inside the walls (D43), so losing one's outposts to a friend on purpose is a poor trade.
+- A captor keeps half of what a captured settlement makes, for good, and any garrison taken behind the shield (D43), so losing one's outposts to a friend on purpose is a poor trade.
 - Every point of strength pays its upkeep whoever owns it (D45), and honours grant nothing (D48).
 
 This matters because "home endures" (D11) would otherwise turn a second account into a post that can never be removed. It is still a sensor post: how far a home sees is open.
@@ -843,7 +843,7 @@ Both periods are starting values. An account that never reached a milestone laps
 | The most two weeks away may cost | to be set | Open (D42) |
 | A store's limit and its reserve | about two weeks and one week of the region's output | Decided (D45) as starting values |
 | Plunder at the end of a siege | half of what lies above the reserve | Decided (D42) as a starting value |
-| What a captured settlement keeps | half of the settlement's own output for good, and any garrison taken inside the walls at 20 a point; no stores | Decided (D43, amended 2026-12-05) as a starting value |
+| What a captured settlement keeps | half of the settlement's own output for good, and any garrison taken behind the shield at 20 a point; no stores | Decided (D43, amended 2026-12-05) as a starting value |
 | Upkeep per point of strength per day | to come out of a model | Open (D45) |
 | The odds a force will accept | evens, 1.5 to 1, 2 to 1 or any odds, per region | Decided (D55) as starting values |
 | Shortest siege, smallest outpost | 24 hours | Decided (D14) as a starting value |
@@ -1141,6 +1141,7 @@ In the order the decisions depend on each other.
 | D194 | 2026-12-08 | Cradle is an ice moon. At 8.6 AU from Valen its equilibrium temperature is about 95 K, so it has no open ocean: like Europa, it is a shell of water ice over an ocean kept liquid by Hollin's tides, and the colony lives under domes. It is drawn with a palette of its own: bright ice, reddish-brown lineae and chaos terrain, no clouds and no air. No body of Valen is drawn with liquid water or water clouds: Veil keeps a faint ochre haze, Tessaly Reach (about 42 K) loses its clouds, and Marrow has no air. The star and every distance stay. Amends D181. See `Overhaul.md` 2.17. |
 | D195 | 2026-12-08 | Cradle and Veil are real moons of Hollin: prograde circles of 2.0 and 2.4 million km round its centre (6.46 and 8.49 days), in conjunction at the start 400,000 km apart and never closer, 4.4 million km at opposition every 27 days. Flights between them depend on the date (3 h 29 to 12 h at 1 g). The stated physics model is written into the design. Closes the physics audit's item 1. See `Overhaul.md` 2.17 and ADR-044. |
 | D196 | 2026-12-08 | Hollin is drawn as a banded super-Jupiter: a palette of its own with latitude bands of cream, tan and brown whose edges are torn by turbulence and sheared along the bands, a few storm ovals, a strong limb darkening and no surface. The home group's mark on the system map, when the group is drawn as one world, is Hollin, where it drew Cradle as an Earth-like sphere. See `Overhaul.md` 2.17. |
+| D198 | 2026-12-08 | The defence module is called the Shield, on every screen: "Shield" before it is built, "Shield 1", "Shield 2" and up once it is, described as "A shield round the base, which fights on its own". D54's phrase "inside the walls" becomes "behind the shield", in what the player reads and in the design's prose; D54's rule is unchanged. Only text changes: `ModuleKind::Defenses`, the `walls` fields, the save and the logs' column names keep their names, and the decision log's earlier rows keep "Defences" as they were written. See `Overhaul.md` 2.17. |
 
 ## 13. Glossary
 

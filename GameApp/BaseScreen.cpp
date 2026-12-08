@@ -1149,7 +1149,7 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   {
     // Its name beside it, outside the body, as a site's is under it. Where an open sheet leaves no
     // room to the right, it goes above the badge instead, kept inside the body's area.
-    const std::wstring name = _base.walls > 0 ? ModuleLevelName(ModuleKind::Defenses, _base.walls) : std::wstring(L"Walls");
+    const std::wstring name = _base.walls > 0 ? ModuleLevelName(ModuleKind::Defenses, _base.walls) : std::wstring(L"Shield");
     const float width = _ui.Measure(name, bold, _area.Width()).width + 2.0f * labelPad + _ui.Pixels(1.0);
     const float height = lineHeight + labelPad;
     Rect label = {wallsAt.x + mark + _ui.Pixels(0.8), wallsAt.y - height * 0.5f, wallsAt.x + mark + _ui.Pixels(0.8) + width,

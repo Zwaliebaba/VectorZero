@@ -70,7 +70,7 @@ public:
       Assert::AreEqual(highest[kind], CommonLogic::HighestLevel(static_cast<ModuleKind>(kind)));
     }
     Assert::AreEqual(std::string("Ice works"), std::string(CommonLogic::ModuleName(ModuleKind::IceWorks)));
-    Assert::AreEqual(std::string("Defences"), std::string(CommonLogic::ModuleName(ModuleKind::Defenses)));
+    Assert::AreEqual(std::string("Shield"), std::string(CommonLogic::ModuleName(ModuleKind::Defenses)));
   }
 
   // D131: every kind stands on a build site but Defences, the base's walls.

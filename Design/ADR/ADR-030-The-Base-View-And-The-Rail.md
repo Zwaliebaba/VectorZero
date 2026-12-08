@@ -1,5 +1,7 @@
 # ADR-030 — The base view and the event rail
 
+> **Note (D198, 8 December 2026).** The module this record calls Defences, and the base's walls, is the Shield on screen now. Only the text changed: `ModuleKind::Defenses`, the `walls` fields and the save keep their names.
+
 Status: accepted for review, 7 December 2026. Implements SA.5 and SA.6 of `MvpPlan.md` 2.1, for `Overhaul.md` D85, D91, D92, D102, D103 and D104. ADR-027 is reserved for the tutorial and ADR-029 for SA.1's base model.
 
 ## Context

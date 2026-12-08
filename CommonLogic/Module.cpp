@@ -83,7 +83,7 @@ std::string_view ModuleName(ModuleKind _kind) noexcept
   case ModuleKind::Array:
     return "Array";
   case ModuleKind::Defenses:
-    return "Defences"; // the design's spelling, on screen; the identifier spells the SDK's (R11)
+    return "Shield"; // its name on screen (D198); the identifier keeps the SDK's spelling of the old one (R11)
   case ModuleKind::Dock:
     return "Dock";
   }

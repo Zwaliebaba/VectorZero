@@ -118,7 +118,7 @@ Kept as they are, because they are already plain: operation, region, governor, c
 **Where this departs from the first direction** (approved by the owner). Two of the first examples were not taken:
 
 - *Shadow → "follow it".* The ship does not follow: it flies past without braking, looks, and comes back (MvpPlan 13). "Follow" promises a ship that stays with the contact and keeps reporting, which nothing does. **"Scout them"** says what happens.
-- *Cover the approach → "intercept".* D37 says there is no interception in mid-flight, and a player who reads "intercept" will expect one. The guard fights near its own settlement, in the last hours of the raiders' flight. **"Meet them outside"** says that, and contrasts with the walls the guard leaves behind.
+- *Cover the approach → "intercept".* D37 says there is no interception in mid-flight, and a player who reads "intercept" will expect one. The guard fights near its own settlement, in the last hours of the raiders' flight. **"Meet them outside"** says that, and contrasts with the shield the guard leaves behind (D198).
 
 ### 2.2 How the game writes
 
@@ -367,7 +367,7 @@ The words of each answer, as the card draws them: the one line always, Does and 
 |---|---|---|---|
 | Raise the alert | Ships stay in port; the guard stays home. | Freighters stay in port and the guard stays home. {Place} makes a quarter less until the ships arrive, turn away or are identified. | You learn nothing more about them, and the output is lost for good. |
 | Scout them | One ship flies past and reports back. | One ship of {guard} flies past them without stopping and reports who they are and how strong. | That ship is away for the round trip, and the guard is one smaller meanwhile. [With no guard at {place}: "Now: {place} has no guard, so this would act as Raise the alert."] |
-| Meet them outside | The guard goes out to fight on the way in. | The guard goes out and fights them on their way in, if the odds are within your limit. Ships coming in behind it are protected. | The guard fights without its walls. [Now: "{own} against {low} to {high} is worse than your limit of {limit}, so the guard would stay in and raise the alert."] |
+| Meet them outside | The guard goes out to fight on the way in. | The guard goes out and fights them on their way in, if the odds are within your limit. Ships coming in behind it are protected. | The guard fights outside the shield. [Now: "{own} against {low} to {high} is worse than your limit of {limit}, so the guard would stay in and raise the alert."] |
 | Hold out | Keep everyone in and wait for help. | {Place} keeps its people and stores and waits for help. | If no help comes before the siege can end, raiders take half the store above the reserve, and {place} makes nothing for a week. |
 | Evacuate and burn the stores | Leave in the last six hours; burn the stores. | In the siege's last six hours, the crew and any garrison leave and the stores are destroyed. The raiders get the bare site. | You lose the stores yourself, and {place} makes nothing for a week. |
 | Pay them to leave | Raiders take a payment and go. | Raiders only. {Region} pays {price} materials and they leave at once. The siege ends. | The price doubles every time in this region, and it can come out of the reserve. |
@@ -447,7 +447,7 @@ Reached from a region card, from a decision card's "Change standing orders", and
 
 Then six sections, each a heading, a sentence that says when it applies, and its options in the selected-option style, each option with its one-line "does" (5.9). The current choice is selected; the default wears "Default" in muted text.
 
-1. **When to fight** — "How far outnumbered Vesper's forces may be and still fight. Worse than this, they refuse battle and stay inside the walls." Options: Even odds or better · Up to 3 to 2 against (default) · Up to 2 to 1 against · At any odds.
+1. **When to fight** — "How far outnumbered Vesper's forces may be and still fight. Worse than this, they refuse battle and stay behind the shield." Options: Even odds or better · Up to 3 to 2 against (default) · Up to 2 to 1 against · At any odds.
 2. **Unknown ships heading for a place** — "Ships nobody has identified could reach one of Vesper's places within a day." Raise the alert (default) · Scout them · Meet them outside.
 3. **A place under siege** — "Raiders are at a place and its siege clock is running." Hold out (default) · Evacuate and burn the stores · Pay them to leave.
 4. **Help for a threatened place** — "Whether Vesper's reserve goes to a threatened place of its own, and when." Send help once the siege starts (default) · Send help at once · Keep help at home.

@@ -32,7 +32,7 @@ inline constexpr std::array<ModuleKind, MODULE_KIND_COUNT> ALL_MODULE_KINDS = {
   ModuleKind::Command, ModuleKind::Mine,     ModuleKind::IceWorks, ModuleKind::Depot,    ModuleKind::Habitat,
   ModuleKind::Lab,     ModuleKind::Shipyard, ModuleKind::Array,    ModuleKind::Defenses, ModuleKind::Dock};
 
-/// The name of a kind of module on screen: "Ice works", and "Defences" as the design spells it.
+/// The name of a kind of module on screen: "Ice works", and "Shield" for ModuleKind::Defenses (D198).
 [[nodiscard]] std::wstring_view ModuleLabel(ModuleKind _kind) noexcept;
 
 /// The site the walls stand on: Defences take no build site (D131), and their sheet and queue entry
