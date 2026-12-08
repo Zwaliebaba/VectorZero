@@ -24,7 +24,6 @@ constexpr std::array<std::wstring_view, DEV_JUMP_HOURS.size()> JUMP_NAMES = {L"J
 constexpr std::int64_t RUN_START_HOUR = 7;
 
 constexpr double ROW_WIDTH_MILLIMETERS = 120.0;
-constexpr double SEED_BUTTON_MILLIMETERS = 14.0;
 
 /// The clock is plain ASCII.
 [[nodiscard]] std::wstring Widen(std::string_view _text)
@@ -84,51 +83,13 @@ DevAction DevScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   top += _ui.Label({inside.left, top, inside.right, inside.bottom}, L"A new run", _ui.Heading(), theme.text) + spacing;
   static_cast<void>(_ui.Choice(NeuronClient::MakeId("dev-scale"), {inside.left, top, right, top + target}, SCALE_NAMES, m_scale));
   top += target + spacing;
-  static_cast<void>(_ui.Toggle(NeuronClient::MakeId("dev-raids"), {inside.left, top, right, top + target}, L"Raids generated from a seed",
-                               m_generatedRaids));
-  top += target + spacing;
-  if (m_generatedRaids)
-  {
-    const float seedButton = _ui.Pixels(SEED_BUTTON_MILLIMETERS);
-    if (_ui.Button(NeuronClient::MakeId("dev-seed-down"), {inside.left, top, inside.left + seedButton, top + target}, L"−") &&
-        m_raidSeed > 1)
-    {
-      --m_raidSeed;
-    }
-    if (_ui.Button(NeuronClient::MakeId("dev-seed-up"), {right - seedButton, top, right, top + target}, L"+"))
-    {
-      ++m_raidSeed;
-    }
-    NeuronClient::TextStyle style = _ui.Body();
-    style.align = NeuronClient::TextAlign::Center;
-    const std::wstring seed = std::format(L"Seed {}", m_raidSeed);
-    const float seedHeight = _ui.Measure(seed, style, right - inside.left).height;
-    _ui.Label({inside.left + seedButton, top + std::max(0.0f, (target - seedHeight) * 0.5f), right - seedButton, top + target}, seed, style,
-              theme.text);
-    top += target + spacing;
-  }
-  else
-  {
-    top += _ui.Label({inside.left, top, right, inside.bottom}, L"Without a seed, the new run has one raid: the test scenario of S4.8.",
-                     _ui.Body(), theme.mutedText) +
-           spacing;
-  }
+  top +=
+    _ui.Label({inside.left, top, right, inside.bottom}, L"A new run is a new first week (D138).", _ui.Body(), theme.mutedText) + spacing;
   if (_ui.Button(NeuronClient::MakeId("dev-new-run"), {inside.left, top, right, top + target}, L"Start a new run"))
   {
     NewRunRequest request;
     request.delayScaleHundredths = DEV_DELAY_SCALES_HUNDREDTHS[m_scale];
-    if (m_generatedRaids)
-    {
-      request.raidSeed = m_raidSeed;
-    }
     action.newRun = request;
-  }
-  top += target + spacing * 3.0f;
-
-  // The base view and its rail, over the fixture that stands in for stage A's base model (ADR-030).
-  if (_ui.Button(NeuronClient::MakeId("dev-base"), {inside.left, top, right, top + target}, L"Open the base view (fixture)"))
-  {
-    action.openBase = true;
   }
   top += target + spacing * 3.0f;
 

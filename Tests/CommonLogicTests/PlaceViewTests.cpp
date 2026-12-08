@@ -9,6 +9,9 @@
 #include "OpportunityOffer.h"
 #include "Order.h"
 #include "PlaceView.h"
+#include "Report.h"
+#include "ResearchReport.h"
+#include "ResearchTree.h"
 #include "SaveArchive.h"
 #include "SimTime.h"
 #include "Situation.h"
@@ -371,6 +374,132 @@ public:
     CommonLogic::Message message;
     message.payload = traded;
     Assert::IsTrue(message.Kind() == CommonLogic::MessageKind::OpportunityReport);
+  }
+  // Research orders (ADR-031, ADR-006): a research order's item takes the opportunity's place, and a
+  // refused start the build refusal's byte, so the bytes of every earlier order and refusal are as
+  // they were.
+  TEST_METHOD(AResearchOrderAndItsRefusalTakePlacesThatWereThere)
+  {
+    CommonLogic::Order build;
+    build.kind = CommonLogic::OrderKind::TakeOpportunity;
+    build.opportunity = 7;
+    CommonLogic::Order start = build;
+    start.kind = CommonLogic::OrderKind::StartResearch;
+    start.opportunity = 0;
+    start.research = CommonLogic::ResearchItem::DugInDefenses;
+    auto buildWriter = NeuronCore::SaveArchive::ForWriting();
+    build.Serialize(buildWriter);
+    auto startWriter = NeuronCore::SaveArchive::ForWriting();
+    start.Serialize(startWriter);
+    Assert::AreEqual(buildWriter.Bytes().size(), startWriter.Bytes().size());
+    auto reader = NeuronCore::SaveArchive::ForReading(startWriter.Bytes());
+    CommonLogic::Order restored;
+    restored.Serialize(reader);
+    Assert::IsTrue(reader.IsGood() && reader.AtEnd());
+    Assert::IsTrue(restored.kind == CommonLogic::OrderKind::StartResearch && restored.research == CommonLogic::ResearchItem::DugInDefenses);
+    Assert::AreEqual(std::uint32_t{0}, restored.opportunity);
+    // An item that is not one is refused.
+    std::vector<std::byte> notAnItem = startWriter.Bytes();
+    notAnItem[notAnItem.size() - 4] = std::byte{CommonLogic::RESEARCH_ITEM_COUNT};
+    auto refused = NeuronCore::SaveArchive::ForReading(notAnItem);
+    CommonLogic::Order bad;
+    bad.Serialize(refused);
+    Assert::IsFalse(refused.IsGood());
+
+    // A build's refusal reads as before, and a research refusal beside it in the same two bytes.
+    CommonLogic::OrderResult built{3, true, CommonLogic::BuildRefusal::GoodsShort};
+    CommonLogic::OrderResult researched{4, true};
+    researched.researchRefusal = CommonLogic::ResearchRefusal::QueueFull;
+    auto builtWriter = NeuronCore::SaveArchive::ForWriting();
+    built.Serialize(builtWriter);
+    auto researchedWriter = NeuronCore::SaveArchive::ForWriting();
+    researched.Serialize(researchedWriter);
+    Assert::AreEqual(builtWriter.Bytes().size(), researchedWriter.Bytes().size());
+    // After the order and the lapse: the presence byte, then the reason.
+    Assert::IsTrue(researchedWriter.Bytes()[8 + 1 + 1] ==
+                   std::byte{static_cast<std::uint8_t>(CommonLogic::RESEARCH_REFUSAL_BASE +
+                                                       static_cast<std::uint8_t>(CommonLogic::ResearchRefusal::QueueFull))});
+    for (const auto& [writer, expected] : {std::pair{&builtWriter, built}, std::pair{&researchedWriter, researched}})
+    {
+      auto resultReader = NeuronCore::SaveArchive::ForReading(writer->Bytes());
+      CommonLogic::OrderResult back;
+      back.Serialize(resultReader);
+      Assert::IsTrue(resultReader.IsGood() && resultReader.AtEnd());
+      Assert::IsTrue(back.refusal == expected.refusal && back.researchRefusal == expected.researchRefusal);
+    }
+    // One past GoodsShort in the research range is refused.
+    std::vector<std::byte> pastLast = researchedWriter.Bytes();
+    pastLast[8 + 1 + 1] = std::byte{static_cast<std::uint8_t>(CommonLogic::RESEARCH_REFUSAL_BASE +
+                                                              static_cast<std::uint8_t>(CommonLogic::ResearchRefusal::GoodsShort) + 1)};
+    auto pastReader = NeuronCore::SaveArchive::ForReading(pastLast);
+    CommonLogic::OrderResult past;
+    past.Serialize(pastReader);
+    Assert::IsFalse(pastReader.IsGood());
+  }
+
+  // The seat's view keeps the latest research report, and saves it apart from the rest of the view,
+  // so the view's own bytes are as they were (ADR-031).
+  TEST_METHOD(AViewKeepsTheLatestResearchReportAndSavesItApart)
+  {
+    const auto minute = [](std::int64_t _minutes) { return CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Minutes(_minutes); };
+    CommonLogic::ResearchReport report;
+    report.outpost = 2;
+    report.asOf = minute(10);
+    report.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::SettlerShip)] = true;
+    CommonLogic::QueuedResearchReport underWay;
+    underWay.item = CommonLogic::ResearchItem::Freighter;
+    underWay.done = minute(10) + CommonLogic::ResearchDuration(CommonLogic::ResearchItem::Freighter);
+    underWay.finishes = *underWay.done;
+    underWay.refund = CommonLogic::ResearchRefund(CommonLogic::ResearchItem::Freighter, true);
+    report.queue.push_back(underWay);
+
+    CommonLogic::PlaceView view;
+    const auto viewBytes = [](CommonLogic::PlaceView& _view)
+    {
+      auto writer = NeuronCore::SaveArchive::ForWriting();
+      _view.Serialize(writer);
+      return writer.Bytes();
+    };
+    const std::vector<std::byte> before = viewBytes(view);
+    Assert::IsNull(view.Research());
+    CommonLogic::Message message;
+    message.payload = report;
+    view.Receive(message, minute(11));
+    Assert::IsTrue(message.Kind() == CommonLogic::MessageKind::ResearchReport);
+    Assert::IsNotNull(view.Research());
+    Assert::IsTrue(viewBytes(view) == before, L"The reading is not in the view's own bytes");
+
+    // An older report arriving later changes nothing.
+    CommonLogic::ResearchReport older = report;
+    older.asOf = minute(5);
+    older.queue.clear();
+    message.payload = older;
+    view.Receive(message, minute(12));
+    Assert::IsTrue(view.Research() != nullptr && view.Research()->report == report);
+
+    // Saved apart and read back, in a message too.
+    auto writer = NeuronCore::SaveArchive::ForWriting();
+    view.SerializeResearch(writer);
+    message.payload = report;
+    message.Serialize(writer);
+    auto reader = NeuronCore::SaveArchive::ForReading(writer.Bytes());
+    CommonLogic::PlaceView restored;
+    restored.SerializeResearch(reader);
+    CommonLogic::Message restoredMessage;
+    restoredMessage.Serialize(reader);
+    Assert::IsTrue(reader.IsGood() && reader.AtEnd());
+    Assert::IsTrue(restored.Research() != nullptr && restored.Research()->report == report && restored.Research()->received == minute(11));
+    Assert::IsTrue(restoredMessage.Kind() == CommonLogic::MessageKind::ResearchReport);
+
+    // A queue longer than the Lab's two slots is refused.
+    CommonLogic::ResearchReport crowded = report;
+    crowded.queue.resize(3);
+    auto crowdedWriter = NeuronCore::SaveArchive::ForWriting();
+    crowded.Serialize(crowdedWriter);
+    auto crowdedReader = NeuronCore::SaveArchive::ForReading(crowdedWriter.Bytes());
+    CommonLogic::ResearchReport crowdedBack;
+    crowdedBack.Serialize(crowdedReader);
+    Assert::IsFalse(crowdedReader.IsGood());
   }
 };
 

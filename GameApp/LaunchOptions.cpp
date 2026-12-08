@@ -31,11 +31,6 @@ constexpr std::wstring_view DESK_ARGUMENT = L"--desk";
 
 } // namespace
 
-std::filesystem::path DefaultRunFolder(const std::filesystem::path& _localAppData)
-{
-  return _localAppData / L"VectorZero" / L"Run";
-}
-
 std::filesystem::path DefaultFirstWeekFolder(const std::filesystem::path& _localAppData)
 {
   return _localAppData / L"VectorZero" / L"FirstWeek";
@@ -45,7 +40,6 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
 {
   LaunchOptions options;
   bool runGiven = false;
-  bool baseGiven = false;
   for (std::size_t index = 0; index < _arguments.size(); ++index)
   {
     const std::wstring& argument = _arguments[index];
@@ -73,23 +67,18 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     else if (argument == BASE_ARGUMENT)
     {
       // The default since D138; kept so that old shortcuts still launch.
-      baseGiven = true;
     }
     else if (argument == DESK_ARGUMENT)
     {
-      options.desk = true;
+      return Failure(L"--desk launched the Ruler's Desk, which was retired with its screens (SA.9). A launch runs the first week.");
     }
     else
     {
-      return Failure(std::format(
-        L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev), --desk and --base.", argument));
+      return Failure(
+        std::format(L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev) and --base.", argument));
     }
   }
 
-  if (options.desk && baseGiven)
-  {
-    return Failure(L"--desk and --base ask for different runs: give one.");
-  }
   if (options.software && !options.dev)
   {
     return Failure(L"--software requires --dev.");
@@ -101,7 +90,7 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     {
       return Failure(L"LOCALAPPDATA is not set, so there is no run folder. Name one with --run <folder>.");
     }
-    options.runFolder = options.desk ? DefaultRunFolder(_localAppData) : DefaultFirstWeekFolder(_localAppData);
+    options.runFolder = DefaultFirstWeekFolder(_localAppData);
   }
 
   LaunchParse parse;

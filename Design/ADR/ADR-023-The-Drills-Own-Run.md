@@ -42,3 +42,7 @@ Three things make this harder than it looks. The client reaches the run only thr
 - **The drill cannot be saved or resumed.** Leaving the game mid-drill loses it; the next drill starts from step 1.
 - **A drill jump is a catch-up of a minute at a time.** The longest wait, five days, is at most 7,200 catch-ups of the drill run, each of a minute's events. A coarser step would make the stops land later than the moment they explain.
 - **The checks read only the view and the orders.** A step whose check needs the truth of the drill run, rather than what the seat has heard, cannot be written without widening the drill host, which this ADR does not do.
+
+## Amended by SA.9
+
+SA.9 retired the drill (D117), on 8 December 2026: `DrillSession`, `DrillFlow`, the coach marks, the drill's offer at a launch and `RunHost::beginDrill`. `VectorZero.exe` no longer holds a drill run. GameLogic's drill run (`HostedRun::Raids::Drill`) and CommonLogic's drill steps stay, with their tests, as the server's half; no client reaches them.

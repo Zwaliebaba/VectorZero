@@ -15,3 +15,7 @@ Add an opt-in WARP adapter and frame readback for a development-only native prev
 ## Consequences
 
 No universe format, physics, sensor visibility, command meaning or physical input minimum changes. No third-party component ships. Rendering, input and DirectWrite changes are checked with native captures and targeted tests as well as the existing CI gates. Native presentation, WARP rendering and physical ARM device results are reported distinctly.
+
+## Amended by SA.9
+
+SA.9 retired the dashboard's screens (D117), on 8 December 2026, and the capture of the native dashboard had already left CI (ADR-039). The native preview driver stays a developer's tool, for the first week's screens (`Tools/ScreenPreview/README.md`).

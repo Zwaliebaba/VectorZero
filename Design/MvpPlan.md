@@ -13,30 +13,27 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 | Task | State on main |
 |---|---|
 | SA.1 The base model | Done: #50, and the outpost report and build orders, #54 (ADR-029, ADR-034). |
-| SA.2 Research | Done on the server: #52 (ADR-031). The seat cannot order research; see "Not started". |
+| SA.2 Research | Done: #52 (ADR-031). Research orders from the seat, the Lab's sheet and the research rows of the build-queue panel: ADR-031's "Extended: research orders". |
 | SA.3 Ships and founding | Done: #56, with the walls of #53 (ADR-032). Ship orders from the seat: #64 and #68 (ADR-034's "Extended: the ship orders"). |
 | SA.4 The scenario | Done: #57, run as a hosted first week, #58, with its hooks, #59, and as the default launch, #60 (ADR-033, ADR-035). Opportunities and trade news on the rail: #70 (ADR-033's "Extended: the seat's view of the stream"). |
 | SA.5 The base view | Built: #51 and #55 (ADR-030). Its "done when" asks for a run on the ARM64 tablet, which is the owner's and is not yet recorded. |
 | SA.6 The event rail | Done: #51, with the raid cards of #61 (ADR-036), and one raid as one story, #69 (D163, D167). |
 | SA.7 The chamberlain's hints | Not started. |
 | SA.8 Tap a body to zoom | Done: #65 (ADR-037). |
-| SA.9 Retirement | Not started. |
+| SA.9 Retirement | Built on `claude/stage-a-retirement`: the seat screens, the drill and `--desk` are gone, and the CI smoke runs on the first week only. |
 | SA.10 The logs G0 needs | Done: #66 (ADR-038). |
 
 Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-006). And, built after the pause began: the system map's look, #75 (D175 to D178, ADR-040), and the outpost's look, #76 (D179 to D182, ADR-041).
 
 **Not started.**
 - SA.7, the chamberlain's hints (D118).
-- SA.9, the retirement of the list screens (D117).
-- **Research orders.** The seat has no order to start or cancel research. So in today's build three things in flight are first possible with Command 2, about 16 hours into the run, and a newcomer cannot finish D50's first session in one sitting (ADR-038, "Measured"). G0 cannot pass without them. Order kinds 17 (`StartResearch`) and 18 (`CancelResearch`) are kept for them; 15 and 16 are the opportunities' take and decline.
 - All of stage B (2.2).
 
+**Built since the pause: research orders.** The seat starts and cancels research with order kinds 17 (`StartResearch`) and 18 (`CancelResearch`), from the Lab's site sheet, and the Lab's queue is a row of the build-queue panel (ADR-031, "Extended: research orders"). With them, a scripted newcomer has D50's three things in flight and a standing answer 9 minutes into the run, where it took until Command 2, about 16 hours in, before (ADR-038, "Measured again"). A format-12 save from before them still loads (ADR-006).
+
 **What stands between the tree and G0:**
-- research orders;
 - SA.7's hints, since G0 judges the newcomer's first session "with only the hints" (D116);
-- SA.9's retirement, which the plan puts before G0;
-- the owner's runs of the first week on the device, below;
-- **G0's debrief questions,** for the owner to set before G0 is played. Section 15's debrief was written for G2 and is not G0's (D183).
+- the owner's runs of the first week on the device, below.
 
 **The owner's readings**, which the work could not settle, were answered on 7 December 2026 as D168 to D174 (`Overhaul.md` 2.14), and the Whys of D164 to D166 were confirmed. None is open.
 
@@ -774,7 +771,33 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | **G1** The loop on list screens, with time sped up | From S4.11: across a thousand generated fortnights no response is best in under 10% or over 70% of its situation's decisive occurrences, those where some answer changes what is lost for good by more than a material, a tie within a material counting as best for each response in it (the owner's decision of 5 December 2026), except Shadow, whose 71.8% of decisive inbound contacts on the rerun the owner accepted on 5 December 2026 as a known edge, to be revisited after G1's play half, and Buy them off, whose 85.6% of decisive assaults on the rerun of 6 December 2026 the owner accepted the same day as the usual right answer to an assault the defence cannot win (`GameDesign.md` D77); the decisions that differ between delay scales 100, 500 and 0 have been counted; on every night of the set (`Design/Playtests/Rules1-Checks.md`), measured over one day after the raider arrives, what was lost for good differs between the three rulers by under a tenth of a week's output under at least one guard rule; at least one target repays its capture inside about six weeks, and raiding stores at range does not pay. From play, once the tutorial of S4.20 has landed (D68), and on hold with it under D87: the owner and one other person each play a generated fortnight on the build in under an hour, and can say why each outcome happened. | A dominated response: change the catalogue before the map is built. Players cannot say why an outcome happened: fix the report before anything else is drawn. At the Pale, fewer than one decision in five differs between scale 100 and 0: the delay is decoration there, and "layout or thrust" (`GameDesign.md` 3.2) is decided on the scale-500 run. Presence still pays under both guard rules: slow battles are considered. No target pays the attacker: a protection comes out. |
 | **G2** The playtest. *Superseded by D183: not owed; G0 and G1B replace it.* | The owner's visits a day in the last three days of a run are at least 70% of the first three, unprompted, and the other player returns on five days of seven without being asked. Each can retell one outcome they put down to their own standing answer. At least one action in five is started by the player. At least one expected report lands per visit, on average. No single thrust is used in more than four moves of five. After the five days away, what was lost feels earned and the catch-up is read in under ten minutes. All three readers can say how old a report is, where a contact could be now, and when they would know an order worked; of the Farpoint example (3.5), two of three answer "can you still do anything, by when, and when will you know?". | By day 4, under one visit a day and "nothing to do": the loop needs something to want before anything else is built. Fewer than one action in five self-started: it is an inbox, and operations (D40) are reopened. Under one expected report per visit: tune the supply of events, not the interface. The scale-500 arm is preferred, and home confirmation times are tolerable to someone who is not the owner: thrust and spacing are reopened. The two clocks are misread: one "you hear at" clock. |
 
-**The debrief, written for G2** and the Ruler's Desk at Arden. It is kept as written, and is not G0's: G0's debrief questions are open, for the owner to set before G0 is played (D183). It opens the raid plans, reads `Events.log` beside `Beliefs.log`, and answers, with the logs as the evidence:
+**G0's debrief (D188, 8 December 2026).** The owner set it before G0 is played; it replaces the G2 debrief below. Questions 12 and 13 are asked only of the newcomer: the owner, who knows the answers, skips them. Each says whether it is kept from G2's eleven, adapted from one, or new.
+
+*Evidence,* in place of the raid plans and `Events.log` beside `Beliefs.log` for every event:
+- `Visits.csv`;
+- the `first-session` row of `Milestones.csv`;
+- `Tools/G0Report`: days returned, visits a day, and the median visit by day;
+- the run's `Events.log` beside `Beliefs.log`, for the scout and the day-9 raid.
+
+1. **Adapted.** Which choices felt real and which were obvious: what to build on the free sites, what to research, which opportunities to take? Did one expire before you could act (D120, D121)?
+2. **Adapted.** When your standing answer for unknown ships acted on the scout (day 3 to 5), did the outcome feel like yours? Would you have answered differently in person?
+3. **Kept.** Was there a moment of helplessness, and was it drama or annoyance?
+4. **Adapted.** Did Cradle, Veil and the far places on the map (Marrow, Tessaly) feel like different places? Did the far ones make you want to reach them (D176)? Did you go to the System map tab, and what for (D175)?
+5. **Adapted.** What did the rail, a body card or the outpost's report fail to tell you that you needed?
+6. **Adapted.** What did you want to build, order or send that the game did not let you do?
+7. **Kept.** What were you trying to achieve this week?
+8. **Adapted.** If the scout or the day-9 raid cost you anything, would being there at the time have prevented it?
+9. **Adapted.** After the first raid was sighted, what was the first thing you tried to do?
+10. **Kept.** Did it look and feel like the game you meant? What on the screen got in the way?
+11. **Adapted.** At the end of each visit, did you want the next one? Did "next news" tell you when it was worth coming back, and did you come back then?
+12. **New, newcomer only.** At which step of the first session did you need help? Did the hint on the rail tell you enough, too much, or too late? (G0 judges the first session "with only the hints", D116.)
+13. **New, newcomer only.** Did you understand that a report or a contact was hours old when you saw it, the first "old light" (D118)?
+14. **New.** What did you do in a visit with nothing to decide? Was a visit ever longer than you wanted? (The change-course line: a median visit over 10 minutes by day 4, D168.)
+15. **New, only if Cradle was besieged.** Did the siege make you want to come back, or keep you away? (D172: G0's logs are to show whether besieged players stop returning.)
+
+None of G2's eleven is dropped outright. Questions 4, 6, 8 and 9 lose their Arden specifics: the Pale and Vesper, the response catalogue, the raid plans' losses, and "the first loss".
+
+**The debrief, written for G2** and the Ruler's Desk at Arden. It is kept as written, and is not G0's: G0's is above (D188). It opens the raid plans, reads `Events.log` beside `Beliefs.log`, and answers, with the logs as the evidence:
 
 1. Which decisions felt like real choices, and which were obvious?
 2. When a standing answer fired, did the outcome feel like yours? For each one: would you have chosen or ordered differently in person?
@@ -836,7 +859,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | ADR-040 | The system map's look (D175 to D178) | SA.8, after the pause |
 | ADR-041 | The outpost's look, and the planet shader (D179 to D182) | SA.5, after the pause |
 
-ADR-006's save format has a section for each format and each extension of format 12, in the order they landed: format 12 itself (SA.1); as SA.4 extends it; the outpost report and the build orders; research (SA.2); as SA.3 extends it; the ship orders; the seat's view of the opportunities; and format 12 as a whole, in byte order. ADR-031 and ADR-033 each carry a "Universe format 12, extended" section of their own. Each ADR's status line says what it implements.
+ADR-006's save format has a section for each format and each extension of format 12, in the order they landed: format 12 itself (SA.1); as SA.4 extends it; the outpost report and the build orders; research (SA.2); as SA.3 extends it; the ship orders; the seat's view of the opportunities; research orders, the first to leave earlier saves readable; and format 12 as a whole, in byte order. ADR-031 and ADR-033 each carry a "Universe format 12, extended" section of their own. Each ADR's status line says what it implements.
 
 The numbers are given in the order the tasks are expected to land. If they land in another order, the ADRs are numbered in the order they land.
 

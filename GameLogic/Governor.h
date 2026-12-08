@@ -204,6 +204,9 @@ private:
   /// TRADER_MATERIALS_PER_PROPELLANT, none below its reserve, and returns what was paid, valued so.
   std::int64_t PayInKind(Universe& _universe, std::int64_t _priceTenths) const;
 
+  /// Whether _empire's Lab stands in this region: its home outpost is here (D89, ADR-031).
+  [[nodiscard]] bool HoldsTheLab(const Universe& _universe, CommonLogic::EmpireId _empire) const;
+
   /// The plain orders of section 12. Each returns false when it cannot be carried out, and the
   /// order then lapses.
   [[nodiscard]] bool HoldConvoy(Universe& _universe, const CommonLogic::Order& _order);

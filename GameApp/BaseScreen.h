@@ -11,6 +11,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace GameApp
@@ -117,6 +118,22 @@ public:
   /// viewer (D189, D193, ADR-043). The body is lit from there exactly as the map lights it. Until it
   /// is called the light is a fixed key from the upper left.
   void FaceStar(float _right, float _up, float _toward) noexcept;
+
+  /// One row of the build-queue panel (D180): a build, or an item of the Lab's queue (ADR-031).
+  struct QueueRow
+  {
+    ModuleKind sign = ModuleKind::Command;
+    std::wstring title;
+    std::wstring state;
+    bool underWay = false;
+    CommonLogic::SimTime finishes;
+    float progress = 0.0f;
+    std::optional<std::uint32_t> site; // the sheet a tap opens: the build's site, or the Lab's
+    bool research = false;
+  };
+  /// The build-queue panel's rows: up to three builds, then the Lab's queue, in landscape; the one
+  /// that finishes first in portrait (D180, ADR-031).
+  [[nodiscard]] static std::vector<QueueRow> QueueRows(const BaseSnapshot& _base, bool _landscape);
 
 private:
   void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result);

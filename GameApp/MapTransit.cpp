@@ -55,6 +55,10 @@ namespace
     return L"Take offer";
   case OrderKind::DeclineOpportunity:
     return L"Decline offer";
+  case OrderKind::StartResearch:
+    return L"Start research";
+  case OrderKind::CancelResearch:
+    return L"Cancel research";
   }
   return L"Command";
 }

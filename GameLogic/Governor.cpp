@@ -904,6 +904,7 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
   std::optional<CommonLogic::BuildRefusal> refusal;
   std::optional<CommonLogic::ShipRefusal> shipRefusal;
   std::optional<CommonLogic::SendRefusal> sendRefusal;
+  std::optional<CommonLogic::ResearchRefusal> researchRefusal;
   switch (_order.kind)
   {
   case CommonLogic::OrderKind::SetStandingAnswer:
@@ -1013,6 +1014,30 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
   case CommonLogic::OrderKind::DeclineOpportunity:
     // Declined at the seat when it was sent: nothing is left to carry out.
     break;
+  case CommonLogic::OrderKind::StartResearch:
+  {
+    // The empire's Lab queues the item the seat asked for, if the rules allow it now. The Lab stands
+    // at home (D89): a region that does not hold the home outpost has none. The seat drew the Lab as
+    // last reported, so a refusal says why, as a build's does (ADR-031, ADR-034).
+    const CommonLogic::EmpireId empire = world.PlaceAt(m_region).empire;
+    const std::expected<void, CommonLogic::ResearchRefusal> ordered =
+      HoldsTheLab(_universe, empire)
+        ? _universe.OrderResearch(empire, _order.research)
+        : std::expected<void, CommonLogic::ResearchRefusal>{std::unexpect, CommonLogic::ResearchRefusal::NoLab};
+    if (!ordered.has_value())
+    {
+      researchRefusal = ordered.error();
+      lapsed = true;
+    }
+    break;
+  }
+  case CommonLogic::OrderKind::CancelResearch:
+  {
+    // An item no longer queued, or one a queued item waits on, lapses, as a cancel of a build does.
+    const CommonLogic::EmpireId empire = world.PlaceAt(m_region).empire;
+    lapsed = !HoldsTheLab(_universe, empire) || !_universe.CancelResearch(empire, _order.research).has_value();
+    break;
+  }
   case CommonLogic::OrderKind::BuildStrength:
   case CommonLogic::OrderKind::BuildSensor:
     // A build that starts is answered when it is finished.
@@ -1028,8 +1053,14 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     return;
   }
   world.ReportResult(m_region, _order, lapsed, _universe.m_now, _universe.m_delayScaleHundredths, _universe.m_queue, refusal, shipRefusal,
-                     sendRefusal);
+                     sendRefusal, researchRefusal);
   Assess(_universe);
+}
+
+bool Governor::HoldsTheLab(const Universe& _universe, CommonLogic::EmpireId _empire) const
+{
+  const std::optional<std::uint32_t> home = _universe.HomeOutpostOf(_empire);
+  return home.has_value() && _universe.RegionOf(_universe.m_outposts[*home]) == m_region;
 }
 
 bool Governor::HoldConvoy(Universe& _universe, const CommonLogic::Order& _order)
