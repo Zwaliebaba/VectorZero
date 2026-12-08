@@ -10,7 +10,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D187); until it lands, Interface.md describes the screens as built.
+**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md) (D78 to D191); until it lands, Interface.md describes the screens as built.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Decisions D33 to D52 follow from that review, and D53 to D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -1132,6 +1132,7 @@ In the order the decisions depend on each other.
 | D185 | 2026-12-08 | Two planets never share an orbit. Marrow moves to a circular orbit of its own, 0.6 AU outside Hollin's (9.2 AU), in line with Hollin at the start of the run, as Tessaly already is. B's figures stand: Hollin–Marrow stays 0.6 AU to within 0.03% to day 21 (measured). The raiders' base moves to 90° from Hollin, along its orbit, still 0.5 AU from Hollin, so that B's colony does not sit 0.1 AU (50 light-seconds) from it: it is 0.78 AU from Marrow at the start and 0.79 AU on day 21 (measured). Amends D107's layout and 3.1's. See `Overhaul.md` 2.17. |
 | D186 | 2026-12-08 | The system map is tilted only: the Tilted and Flat switch is removed from its controls. Amends D178. See `Overhaul.md` 2.17. |
 | D187 | 2026-12-08 | Every zoom on the system map keeps the middle of the map fixed, in and out: the buttons, the keys, the wheel and a pinch. See `Overhaul.md` 2.17. |
+| D191 | 2026-12-08 | On a tablet, Marrow is labelled on the system map's inner system. Where its label has no room beside Hollin's, it moves above or below its mark, past Hollin's. See `Overhaul.md` 2.17. |
 
 ## 13. Glossary
 

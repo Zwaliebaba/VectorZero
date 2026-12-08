@@ -341,14 +341,14 @@ public:
       Assert::IsTrue(bench.screen.Map().Home() == bench.valen.BodyAt(bench.cradle).group);
       Assert::IsTrue(bench.screen.Map().ShownHomeView() == GameApp::MapScreen::HomeView::InnerSystem);
       Assert::IsTrue(bench.Shows(L"VALEN"));
-      // A far place is on the map, faded, as last reported: a mark, not a pointer at the edge. A label
-      // with no room is left off, and its mark keeps its target (Interface.md 8.3). With Marrow on its
-      // own orbit in line with Hollin (D185), its label has no room on the tablet's inner system;
-      // whether that may stand is the owner's question, open.
+      // A far place is on the map, faded, as last reported: a mark, not a pointer at the edge.
       const std::span<const BodyId> pointers = bench.screen.Map().EdgePointers();
       Assert::IsTrue(std::ranges::find(pointers, bench.marrow) == pointers.end(), L"Marrow is drawn on the map");
-      if (bench.Shows(L"MARROW"))
+      if (viewport.width > viewport.height)
       {
+        // Labelled on the tablet, beside Hollin on its own orbit (D185, D191). On the phone's narrow
+        // map a label with no room is left off, and its mark keeps its target.
+        Assert::IsTrue(bench.Shows(L"MARROW"), L"A far place is on the map, faded, as last reported");
         Assert::IsTrue(bench.Shows(L"No report yet"));
       }
       Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?") || bench.ShowsStarting(L"EVENTS · "),

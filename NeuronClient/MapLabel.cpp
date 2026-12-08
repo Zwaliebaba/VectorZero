@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <optional>
 
 namespace NeuronClient
 {
@@ -24,7 +25,7 @@ namespace
 } // namespace
 
 LabelPlacement PlaceLabels(std::span<const Rect> _marks, std::span<const MapLabel> _labels, std::span<const Size> _sizes, float _gapPixels,
-                           std::optional<Rect> _within)
+                           std::optional<Rect> _within, bool _stepPastMarks)
 {
   LabelPlacement placement;
   placement.rects.reserve(_labels.size());
@@ -55,9 +56,39 @@ LabelPlacement PlaceLabels(std::span<const Rect> _marks, std::span<const MapLabe
       Rect{middle - size.width * 0.5f, below, middle + size.width * 0.5f, below + size.height},
     };
     const auto chosen = std::ranges::find_if(candidates, free);
+    // With none of the four free, above and then below once more, each moved on past the marks it
+    // would cover, as a neighbour's larger mark does (D191): the label then hangs off a leader.
+    std::optional<Rect> stepped;
+    if (chosen == candidates.end() && _stepPastMarks)
+    {
+      for (const bool up : {true, false})
+      {
+        Rect candidate = up ? candidates[2] : candidates[3];
+        for (std::size_t step = 0; step < _marks.size() && !free(candidate); ++step)
+        {
+          const auto hit = std::ranges::find_if(_marks, [&candidate](const Rect& _mark) { return Overlap(_mark, candidate); });
+          if (hit == _marks.end())
+          {
+            break;
+          }
+          const float shift = up ? hit->top - _gapPixels - candidate.bottom : hit->bottom + _gapPixels - candidate.top;
+          candidate.top += shift;
+          candidate.bottom += shift;
+        }
+        if (free(candidate))
+        {
+          stepped = candidate;
+          break;
+        }
+      }
+    }
     if (chosen != candidates.end())
     {
       placement.rects.emplace_back(*chosen);
+    }
+    else if (stepped.has_value())
+    {
+      placement.rects.emplace_back(*stepped);
     }
     else
     {

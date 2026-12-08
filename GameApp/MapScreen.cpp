@@ -2165,8 +2165,9 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       obstacles.push_back(*inset);
     }
     // A label with no room is not drawn, and its mark keeps its target, so a tap still names it
-    // (Interface.md 8.3): on the map that is a choice, not a defect.
-    const NeuronClient::LabelPlacement placed = NeuronClient::PlaceLabels(obstacles, labels, sizes, markRadius, map);
+    // (Interface.md 8.3): on the map that is a choice, not a defect. On the system map a label may
+    // step above or below past a neighbour's mark before it is left off (D191).
+    const NeuronClient::LabelPlacement placed = NeuronClient::PlaceLabels(obstacles, labels, sizes, markRadius, map, confined);
     for (std::size_t index = 0; index < labels.size(); ++index)
     {
       const std::optional<Rect>& rect = placed.rects[index];
