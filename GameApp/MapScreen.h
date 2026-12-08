@@ -21,6 +21,43 @@
 namespace GameApp
 {
 
+/// Every disc on the map, the star's and every body's, is sized by one rule from its true radius
+/// (D199): a compressed, strictly increasing curve of the radius, times the map's zoom, softly capped.
+/// Bigger is always drawn bigger, at every zoom.
+///
+/// The zoom is the home framing's width over the view's (D197), held between MAP_ZOOM_SMALLEST and
+/// MAP_ZOOM_LARGEST. Holding the zoom, not each disc, is the floor: far out every disc shrinks by the
+/// same factor, so no two are flattened to one size.
+inline constexpr double MAP_ZOOM_SMALLEST = 0.2;
+inline constexpr double MAP_ZOOM_LARGEST = 6.0;
+/// On a phone the zoom is held lower, so that the home group's framing fits Hollin, its moons and
+/// their labels on the narrow map, clear of the far places' pointers at its edge (D199).
+inline constexpr double MAP_ZOOM_LARGEST_PHONE = 2.0;
+/// On a phone the home group's framing has this much more room round its moons' rings, so that a
+/// moon at the ring's edge keeps room for its label (D199).
+inline constexpr double HOME_GROUP_PHONE_ROOM = 1.5;
+/// The curve is (radius / DISC_REFERENCE_RADIUS_KILOMETERS) ^ DISC_EXPONENT: 0.3 turns the Sun's 8.9
+/// times Hollin's radius into 1.9 times its disc, and Hollin's 46 times Cradle's into 3.2 times.
+inline constexpr double DISC_REFERENCE_RADIUS_KILOMETERS = 696'000.0;
+inline constexpr double DISC_EXPONENT = 0.3;
+/// The star is STAR_HOME_RADIUS_MILLIMETERS at the home framing, and no disc is larger than
+/// DISC_CAP_MILLIMETERS: the cap is soft, a hyperbolic tangent, so that two discs near it keep their order.
+inline constexpr double STAR_HOME_RADIUS_MILLIMETERS = 9.0;
+inline constexpr double DISC_CAP_MILLIMETERS = 18.0;
+/// A star or a body whose radius is not modelled, as in Arden.
+inline constexpr double UNMODELLED_STAR_RADIUS_KILOMETERS = 696'000.0;
+inline constexpr double UNMODELLED_BODY_RADIUS_KILOMETERS = 1'000.0;
+
+/// The map's zoom for a view _viewWidthMeters across, where the home framing is _homeWidthMeters
+/// across, held between MAP_ZOOM_SMALLEST and _largest. Either width not positive gives 1.
+[[nodiscard]] double MapZoom(double _homeWidthMeters, double _viewWidthMeters, double _largest = MAP_ZOOM_LARGEST) noexcept;
+
+/// The radius in millimetres of the disc for a thing _radiusKilometers in true radius, at _zoom.
+[[nodiscard]] double DiscRadiusMillimeters(double _radiusKilometers, double _zoom) noexcept;
+
+/// What a mark answers a touch over: its disc, or half a target, whichever is larger (Interface.md 8.3).
+[[nodiscard]] float HitRadiusPixels(float _discPixels, float _targetPixels) noexcept;
+
 /// What a frame of the map asks of the screens round it.
 struct MapResult
 {
@@ -242,6 +279,7 @@ private:
   std::vector<NeuronClient::Rect> m_covered;
   std::optional<Framing> m_pendingView;
   NeuronClient::Size m_viewport;
+  bool m_oneColumn = false; // the map is on a phone's one column, as the last frame drew it (D199)
   std::optional<CommonLogic::GroupId> m_localGroup;
   bool m_frameLocal = false;
   bool m_fitActivity = false;

@@ -143,3 +143,74 @@ The test that went out to the map after a glide now expects the star's frame rat
 - The outpost's planet is lit from the star exactly as the map lights it, rather than by a fixed key.
 
 ADR-041 carries a note saying so.
+
+## Amended
+
+**By D197, 8 December 2026: the star scales with the map.** The section "The corona's reach is fixed on the screen" no longer holds as written.
+
+**The radius.** `StarRadiusMillimeters(home, view)` in `MapScreen.h` gives the star's radius from two widths: the home framing's and the current view's. It is `STAR_HOME_RADIUS_MILLIMETERS` (9) times their ratio, clamped to `STAR_SMALLEST_RADIUS_MILLIMETERS` (2) and `STAR_LARGEST_RADIUS_MILLIMETERS` (18). A width that is not positive gives the home radius.
+
+**The home framing.**
+- In the system screen's form, it is the inner system, `HomeFraming(InnerSystem)`, which the map opens on.
+- In the Desk's form, it is `FramingKind::Neighborhood`, the first of its three framings. The Desk opens on a view fitted to what is happening, so it has no fixed home.
+- Anchoring the Desk on the whole system instead put the star at its cap at the Desk's usual views. There it covered the zoom buttons, and two `MapScreenTests` failed.
+
+**One size, used everywhere.** `MapScreen::Show` works the radius out once per frame and uses it for:
+- the photosphere;
+- the corona;
+- the star's label and its mark rect;
+- the obstacle rects that keep group marks, far-place pointers and labels clear of it.
+
+**The corona's reach scales with the star.** It is 2.4 radii plus `CORONA_REACH_MILLIMETERS` (6) times the star's radius over 9 mm, so it stays 3.07 radii at every size.
+
+**The figures are chosen, not measured.**
+- The cap was picked from the previews. At 24 mm, two steps of + filled a phone's map. 18 mm is exactly one step of + from the inner system.
+- In the system screen the map widens to at most 1.5 times the inner system (D176), so the star is never smaller than 6 mm there. The floor binds only on the Desk's map.
+
+**Tests.**
+- `StarRadiusTests` checks that the radius is 9 mm at the home width, never grows as the view widens, and is clamped at both ends.
+- `SystemScreenTests.TheStarScalesWithTheZoomFromNineMillimetresAtTheInnerSystem` checks the drawn star: 9 mm on the opening map, smaller after −, and the cap after several +. It also checks that the corona's reach keeps its ratio.
+
+**By D199, 8 December 2026: every disc by true radius.** D197's `StarRadiusMillimeters` and its 2 and 18 mm clamp on the star alone are replaced, so the star and every body follow one rule. These functions are in `MapScreen.h`:
+- `MapZoom(home, view)` is the home width over the view's, held between `MAP_ZOOM_SMALLEST` (0.2) and `MAP_ZOOM_LARGEST` (6).
+- `DiscRadiusMillimeters(radiusKm, zoom)` is `DISC_CAP_MILLIMETERS` (18) × tanh(gain × (radius / 696,000 km)^0.3 × zoom / 18). The gain is 18 × atanh(9/18) = 9.89, which puts the Sun's radius at 9 mm at a zoom of 1. It is strictly increasing in the radius at every zoom, and below 18 mm.
+- `HitRadiusPixels(disc, target)` is the larger of the disc and half a target. It goes to `Ui::Mark`, so a small disc still answers a full target.
+
+**The radii are in the model.**
+- `StarSystem` holds a star radius, a `primaryRadiusKilometers` per group (the body at its centre that it is named for, as Hollin) and a `radiusKilometers` per body.
+- They are set with `SetStarRadius`, `SetPrimaryRadius` and `SetBodyRadius`, from `Tuning.h`'s `*_RADIUS_KILOMETERS`.
+- Zero is not modelled. The map then uses `UNMODELLED_STAR_RADIUS_KILOMETERS` (the Sun's) and `UNMODELLED_BODY_RADIUS_KILOMETERS` (1,000), as Arden does.
+- Nothing is saved: the radii are rebuilt with the system, as its orbits are.
+
+**What the map does.**
+- A group with a primary is drawn as one world only when every moon is within a target of its centre. It is drawn there, at the primary's size, with the primary's look (D196).
+- A group whose moons are drawn apart draws its primary at its centre by the same rule. On the system screen the primary has its surface; on the Desk it is a sphere. The primary's disc is an obstacle for the labels.
+- The star's corona keeps its 3.07 radii.
+- The Desk's home framing stays `FramingKind::Neighborhood`.
+
+**Tests.**
+- `MapScreenTests.DiscRadiusTests`:
+  - Valen, Hollin, Veil, Cradle, Tessaly Reach and Marrow keep their order at the zoom's two ends and at 1;
+  - the sun is 9 mm at home, with Hollin and the moons clearly smaller;
+  - the curve is strictly increasing and under the cap;
+  - the zoom is held at both ends;
+  - the sun never grows as the view widens;
+  - a mark's hit radius is never under half a target.
+- `SystemScreenTests.TheStarScalesWithTheZoomFromNineMillimetresAtTheInnerSystem` checks 9 mm on the opening map, smaller after −, and the held zoom's size after six steps of +.
+
+**On a phone (D199, the owner's answer).** The phone is the one-column size class (`SizeClass::OneColumn`). Three things change there:
+- **The zoom is held lower.** `MapZoom` takes the largest zoom, and the map passes `MAP_ZOOM_LARGEST_PHONE` (2) instead of `MAP_ZOOM_LARGEST` (6).
+- **The home group's framing has more room.** `MapScreen::HomeFraming(HomeGroup)` widens it by `HOME_GROUP_PHONE_ROOM` (1.5).
+- **The far places' pointers keep clear of a group's primary,** as they keep clear of the star.
+
+Both figures were picked from the previews:
+- At a zoom of 6 or 3, the moons met Hollin's disc.
+- At 2 they did not, but the moons still sat about 7 mm from the map's left edge. Their labels, centred above and below, had no room on any side, so the framing was given the extra room.
+
+With both:
+- Veil and Cradle are labelled.
+- The Marrow and Tessaly Reach pointers sit above and below Hollin.
+- Hollin is 9.3 mm, and the moons 3.6 and 3.2 mm.
+
+`DiscRadiusTests` checks the phone's held zoom at both ends, that it is below the general one, and that the order holds at it.
+
