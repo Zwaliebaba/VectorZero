@@ -80,7 +80,7 @@ At 08:01 two things are in flight: the survey ship's flight, until 11:24, and th
 
 **Measured again, with research orders and D190,** on main at a251b0c, whose first week starts at 19:00 on Monday. The newcomer reaches the first session at +0d 01:01 (Mon 20:01). The milestone row's detail reads: "3 in flight; a standing answer set; Research: Settler ship, due in 11 h 50 min; Research: Guard ship, waiting; Survey ship flying to Veil, due in 3 h 22 min". `ChamberlainHintTests` logs the row on every run.
 
-**D192's onward survey** comes after the first session, so the row cannot name it. Measured on the same run: the Veil survey is heard and the ship sent on to Marrow about 4 h 30 min in, and it lands about 2 days 5 hours later, early on day 4. That is this week, not next: `Overhaul.md` 2.5 records it under D192.
+**D192's onward survey** comes after the first session, so the row cannot name it. Measured on the same run: the Veil survey is heard and the ship sent on to Marrow about 4 h 30 min in, and it lands about 2 days 5 hours later, early on day 4. That is this week, not next: `Overhaul.md` 2.17 records it under D192.
 
 ### The research hint and research orders
 
