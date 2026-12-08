@@ -184,7 +184,7 @@ public:
     RunMarks marks;
     Assert::IsFalse(controls.SetSpeed(60, ANCHOR_WALL_MILLISECONDS, anchor, marks));
     Assert::IsFalse(controls.JumpAhead(SimDuration::Hours(1), ANCHOR_WALL_MILLISECONDS, anchor, marks));
-    Assert::IsFalse(controls.BeginRun({500, 7}, ANCHOR_WALL_MILLISECONDS, anchor, marks));
+    Assert::IsFalse(controls.BeginRun({500}, ANCHOR_WALL_MILLISECONDS, anchor, marks));
     Assert::AreEqual(std::int64_t{1}, anchor.SpeedFactor());
     Assert::AreEqual(std::int64_t{0}, SimMilliseconds(anchor, ANCHOR_WALL_MILLISECONDS));
     Assert::IsTrue(marks.counting);
@@ -224,7 +224,7 @@ public:
     ClockAnchor anchor(ANCHOR_WALL_MILLISECONDS, SimTime::Milliseconds(999'999), 3'600);
     RunMarks marks;
     const std::int64_t later = ANCHOR_WALL_MILLISECONDS + ONE_MINUTE_MILLISECONDS;
-    Assert::IsTrue(controls.BeginRun({100, std::nullopt}, later, anchor, marks));
+    Assert::IsTrue(controls.BeginRun({100}, later, anchor, marks));
     Assert::AreEqual(std::int64_t{0}, SimMilliseconds(anchor, later));
     Assert::AreEqual(std::int64_t{1}, anchor.SpeedFactor());
     Assert::IsFalse(marks.counting);
@@ -238,13 +238,13 @@ public:
     {
       ClockAnchor anchor;
       RunMarks marks;
-      Assert::IsTrue(controls.BeginRun({scale, 42}, ANCHOR_WALL_MILLISECONDS, anchor, marks));
+      Assert::IsTrue(controls.BeginRun({scale}, ANCHOR_WALL_MILLISECONDS, anchor, marks));
       Assert::AreEqual(scale, marks.delayScaleHundredths);
       Assert::AreEqual(scale != 100, marks.ComparisonArm());
     }
     ClockAnchor anchor;
     RunMarks marks;
-    Assert::IsFalse(controls.BeginRun({-1, std::nullopt}, ANCHOR_WALL_MILLISECONDS, anchor, marks));
+    Assert::IsFalse(controls.BeginRun({-1}, ANCHOR_WALL_MILLISECONDS, anchor, marks));
     Assert::IsTrue(marks.counting);
   }
 
@@ -264,28 +264,21 @@ public:
     Assert::AreEqual(std::int64_t{60}, Held(action.speedFactor));
   }
 
-  TEST_METHOD(TheScreenAsksForANewRunWithAGeneratedRaidPlan)
+  TEST_METHOD(TheScreenAsksForANewRunAtAChosenScale)
   {
     GameApp::DevScreen screen;
     NeuronClient::Ui ui(FakeMeasure);
     NeuronClient::DrawList draw;
     static_cast<void>(DevFrame(ui, draw, screen, {}));
 
-    // Targets: three speeds, two jumps, three scales, the raids toggle, the new run, close.
+    // Targets: three speeds, two jumps, three scales, the new run, the reveal, close. Seven steps to
+    // the second scale, five times the delay; two more to the new run.
     const NeuronClient::InputEvent tab = Press(NeuronClient::Key::Tab);
     const NeuronClient::InputEvent enter = Press(NeuronClient::Key::Enter);
-    // Seven steps to the second scale, five times the delay; two more to the raids toggle.
     const std::vector<NeuronClient::InputEvent> input = {tab, tab, tab, tab, tab, tab, tab, enter, tab, tab, enter};
-    static_cast<void>(DevFrame(ui, draw, screen, input));
-
-    // Now the seed's two buttons come between the toggle and the new run.
-    const std::vector<NeuronClient::InputEvent> start = {Press(NeuronClient::Key::Tab), Press(NeuronClient::Key::Tab),
-                                                         Press(NeuronClient::Key::Tab), Press(NeuronClient::Key::Enter)};
-    const GameApp::DevAction action = DevFrame(ui, draw, screen, start);
+    const GameApp::DevAction action = DevFrame(ui, draw, screen, input);
     Assert::IsTrue(action.newRun.has_value());
     Assert::AreEqual(500, Held(action.newRun).delayScaleHundredths);
-    Assert::IsTrue(Held(action.newRun).raidSeed.has_value());
-    Assert::AreEqual(std::uint64_t{1}, Held(Held(action.newRun).raidSeed));
   }
 
   TEST_METHOD(EscapeClosesTheScreen)

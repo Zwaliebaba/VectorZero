@@ -20,14 +20,12 @@ struct DevAction
   std::optional<CommonLogic::SimDuration> jump;
   std::optional<NewRunRequest> newRun;
   bool revealTruth = false; // ask the server to write the truth to the run folder
-  bool openBase = false;    // open the base view over its fixture (ADR-030)
   bool close = false;
 };
 
-/// The page of developer controls, behind --dev (MvpPlan 3.8): the speed, jump ahead, a new run at
-/// a chosen delay scale, with a fortnight of raids generated from a seed or the one raid of S4.8's
-/// test scenario, and the reveal of the truth, which the server writes to the run folder. The seed is
-/// stepped with buttons, because there is no text entry anywhere (MvpPlan 3.10).
+/// The page of developer controls, behind --dev (MvpPlan 3.8): the speed, jump ahead, a new first
+/// week at a chosen delay scale, and the reveal of the truth, which the server writes to the run
+/// folder. The Ruler's Desk's runs, with raids from a seed, went with it (SA.9).
 class DevScreen
 {
 public:
@@ -36,8 +34,6 @@ public:
 
 private:
   std::size_t m_scale = 0;
-  bool m_generatedRaids = false;
-  std::uint64_t m_raidSeed = 1;
 };
 
 } // namespace GameApp

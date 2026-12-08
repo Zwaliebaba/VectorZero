@@ -22,9 +22,6 @@
     <Filter Include="Seat">
       <UniqueIdentifier>{58A9BB56-B54B-572A-8AA0-07A1404D0A45}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Timeline">
-      <UniqueIdentifier>{14E307D8-A9B9-5497-B72F-51E8F6B04B17}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Visits">
       <UniqueIdentifier>{5438D0AC-CB69-5A5D-B55D-1A61D623E3D2}</UniqueIdentifier>
     </Filter>
@@ -69,35 +66,17 @@
     <ClInclude Include="SiteSheet.h">
       <Filter>Base</Filter>
     </ClInclude>
-    <ClInclude Include="BriefingScreen.h">
-      <Filter>Seat</Filter>
-    </ClInclude>
     <ClInclude Include="BriefingText.h">
       <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="Client.h">
       <Filter>Client</Filter>
     </ClInclude>
-    <ClInclude Include="ComingScreen.h">
-      <Filter>Seat</Filter>
-    </ClInclude>
-    <ClInclude Include="DelayBarLayout.h">
-      <Filter>Seat</Filter>
-    </ClInclude>
-    <ClInclude Include="DelayBarView.h">
-      <Filter>Seat</Filter>
-    </ClInclude>
     <ClInclude Include="DevControls.h">
       <Filter>Developer</Filter>
     </ClInclude>
     <ClInclude Include="DevScreen.h">
       <Filter>Developer</Filter>
-    </ClInclude>
-    <ClInclude Include="DrillFlow.h">
-      <Filter>Seat</Filter>
-    </ClInclude>
-    <ClInclude Include="DrillSession.h">
-      <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="FrameStats.h">
       <Filter>Client</Filter>
@@ -107,9 +86,6 @@
     </ClInclude>
     <ClInclude Include="FramingScreen.h">
       <Filter>Map</Filter>
-    </ClInclude>
-    <ClInclude Include="Glossary.h">
-      <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="Hints.h">
       <Filter>Seat</Filter>
@@ -159,13 +135,7 @@
     <ClInclude Include="MapSubject.h">
       <Filter>Map</Filter>
     </ClInclude>
-    <ClInclude Include="OrderComposer.h">
-      <Filter>Seat</Filter>
-    </ClInclude>
     <ClInclude Include="PlainWords.h">
-      <Filter>Seat</Filter>
-    </ClInclude>
-    <ClInclude Include="RegionsScreen.h">
       <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="RunFile.h">
@@ -186,9 +156,6 @@
     <ClInclude Include="SeatReading.h">
       <Filter>Seat</Filter>
     </ClInclude>
-    <ClInclude Include="SeatScreens.h">
-      <Filter>Seat</Filter>
-    </ClInclude>
     <ClInclude Include="SeatText.h">
       <Filter>Seat</Filter>
     </ClInclude>
@@ -197,9 +164,6 @@
     </ClInclude>
     <ClInclude Include="TextScreen.h">
       <Filter>Workbench</Filter>
-    </ClInclude>
-    <ClInclude Include="TimelineStrip.h">
-      <Filter>Timeline</Filter>
     </ClInclude>
     <ClInclude Include="VisitQuestionsScreen.h">
       <Filter>Visits</Filter>
@@ -257,23 +221,11 @@
     <ClCompile Include="SiteSheet.cpp">
       <Filter>Base</Filter>
     </ClCompile>
-    <ClCompile Include="BriefingScreen.cpp">
-      <Filter>Seat</Filter>
-    </ClCompile>
     <ClCompile Include="BriefingText.cpp">
       <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="Client.cpp">
       <Filter>Client</Filter>
-    </ClCompile>
-    <ClCompile Include="ComingScreen.cpp">
-      <Filter>Seat</Filter>
-    </ClCompile>
-    <ClCompile Include="DelayBarLayout.cpp">
-      <Filter>Seat</Filter>
-    </ClCompile>
-    <ClCompile Include="DelayBarView.cpp">
-      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="DevControls.cpp">
       <Filter>Developer</Filter>
@@ -281,20 +233,11 @@
     <ClCompile Include="DevScreen.cpp">
       <Filter>Developer</Filter>
     </ClCompile>
-    <ClCompile Include="DrillFlow.cpp">
-      <Filter>Seat</Filter>
-    </ClCompile>
-    <ClCompile Include="DrillSession.cpp">
-      <Filter>Seat</Filter>
-    </ClCompile>
     <ClCompile Include="Framing.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="FramingScreen.cpp">
       <Filter>Map</Filter>
-    </ClCompile>
-    <ClCompile Include="Glossary.cpp">
-      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="Hints.cpp">
       <Filter>Seat</Filter>
@@ -344,13 +287,7 @@
     <ClCompile Include="MapSubject.cpp">
       <Filter>Map</Filter>
     </ClCompile>
-    <ClCompile Include="OrderComposer.cpp">
-      <Filter>Seat</Filter>
-    </ClCompile>
     <ClCompile Include="PlainWords.cpp">
-      <Filter>Seat</Filter>
-    </ClCompile>
-    <ClCompile Include="RegionsScreen.cpp">
       <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="RunFile.cpp">
@@ -365,9 +302,6 @@
     <ClCompile Include="SeatReading.cpp">
       <Filter>Seat</Filter>
     </ClCompile>
-    <ClCompile Include="SeatScreens.cpp">
-      <Filter>Seat</Filter>
-    </ClCompile>
     <ClCompile Include="SeatText.cpp">
       <Filter>Seat</Filter>
     </ClCompile>
@@ -376,9 +310,6 @@
     </ClCompile>
     <ClCompile Include="TextScreen.cpp">
       <Filter>Workbench</Filter>
-    </ClCompile>
-    <ClCompile Include="TimelineStrip.cpp">
-      <Filter>Timeline</Filter>
     </ClCompile>
     <ClCompile Include="VisitQuestionsScreen.cpp">
       <Filter>Visits</Filter>
