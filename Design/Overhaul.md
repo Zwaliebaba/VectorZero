@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest (D189, D194, D196, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest (D189, D194, D196, D197, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -1048,6 +1048,26 @@ The developer's base view outside the system screen draws Hollin behind the moon
 ADR-041 holds the engineering.
 
 **Why.** The group's mark stands for the group, and a group seen as one world from afar is seen as its giant.
+
+**Decided (D197). The sun scales with the zoom, clamped.** In the owner's words, a sun of one size at every framing is "not nice": it should get smaller as the map zooms out. D189 had drawn it at a fixed 9 mm.
+
+- **Its radius follows the map's scale.** It is 9 mm at the home framing, the inner system the map opens on. It halves when the view is twice as wide, and doubles when the view is half as wide.
+- **It is clamped,** to a floor of 2 mm and a cap of 18 mm.
+  - The cap was picked from the previews. One step of + from the inner system reaches it. At 24 mm the sun swamped a phone's map and crowded the tablet's labels.
+  - In the system screen the map widens to at most 1.5 times the inner system (D176), so the sun is never smaller than 6 mm there. The floor binds only on the Desk's map, which zooms out further.
+- **Its corona scales with it,** so the glow never dwarfs a small sun.
+- **Everything that keeps clear of the sun uses the same size:** labels, marks and the room left round it.
+- **Planet marks stay fixed in size.** That was not part of the request.
+- **The surface still boils** at four frames a second, as D189 has it.
+
+ADR-043 holds the engineering.
+
+**Why.** On a map whose scale changes, an object that keeps its size reads as part of the chrome, not the system. Clamping keeps the sun visible far out, and keeps it from crowding the map close in.
+
+**Set aside:**
+
+- Unclamped scaling, which loses the sun far out and floods the map close in.
+- Scaling the planets too, which the owner did not ask for.
 
 ## 3. The outpost's modules
 

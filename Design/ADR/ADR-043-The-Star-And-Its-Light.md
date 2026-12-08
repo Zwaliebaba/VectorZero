@@ -143,3 +143,31 @@ The test that went out to the map after a glide now expects the star's frame rat
 - The outpost's planet is lit from the star exactly as the map lights it, rather than by a fixed key.
 
 ADR-041 carries a note saying so.
+
+## Amended
+
+**By D197, 8 December 2026: the star scales with the map.** The section "The corona's reach is fixed on the screen" no longer holds as written.
+
+**The radius.** `StarRadiusMillimeters(home, view)` in `MapScreen.h` gives the star's radius from two widths: the home framing's and the current view's. It is `STAR_HOME_RADIUS_MILLIMETERS` (9) times their ratio, clamped to `STAR_SMALLEST_RADIUS_MILLIMETERS` (2) and `STAR_LARGEST_RADIUS_MILLIMETERS` (18). A width that is not positive gives the home radius.
+
+**The home framing.**
+- In the system screen's form, it is the inner system, `HomeFraming(InnerSystem)`, which the map opens on.
+- In the Desk's form, it is `FramingKind::Neighborhood`, the first of its three framings. The Desk opens on a view fitted to what is happening, so it has no fixed home.
+- Anchoring the Desk on the whole system instead put the star at its cap at the Desk's usual views. There it covered the zoom buttons, and two `MapScreenTests` failed.
+
+**One size, used everywhere.** `MapScreen::Show` works the radius out once per frame and uses it for:
+- the photosphere;
+- the corona;
+- the star's label and its mark rect;
+- the obstacle rects that keep group marks, far-place pointers and labels clear of it.
+
+**The corona's reach scales with the star.** It is 2.4 radii plus `CORONA_REACH_MILLIMETERS` (6) times the star's radius over 9 mm, so it stays 3.07 radii at every size.
+
+**The figures are chosen, not measured.**
+- The cap was picked from the previews. At 24 mm, two steps of + filled a phone's map. 18 mm is exactly one step of + from the inner system.
+- In the system screen the map widens to at most 1.5 times the inner system (D176), so the star is never smaller than 6 mm there. The floor binds only on the Desk's map.
+
+**Tests.**
+- `StarRadiusTests` checks that the radius is 9 mm at the home width, never grows as the view widens, and is clamped at both ends.
+- `SystemScreenTests.TheStarScalesWithTheZoomFromNineMillimetresAtTheInnerSystem` checks the drawn star: 9 mm on the opening map, smaller after −, and the cap after several +. It also checks that the corona's reach keeps its ratio.
+

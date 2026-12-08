@@ -594,6 +594,29 @@ public:
   }
 };
 
+// D197: the star's radius follows the map's scale, clamped at both ends.
+TEST_CLASS(StarRadiusTests)
+{
+public:
+  TEST_METHOD(TheStarShrinksAsTheMapZoomsOutAndIsClampedAtBothEnds)
+  {
+    constexpr double HOME = 1.0e12;
+    Assert::AreEqual(GameApp::STAR_HOME_RADIUS_MILLIMETERS, GameApp::StarRadiusMillimeters(HOME, HOME), 1e-12, L"9 mm at the home framing");
+    double previous = GameApp::StarRadiusMillimeters(HOME, HOME / 64.0);
+    Assert::AreEqual(GameApp::STAR_LARGEST_RADIUS_MILLIMETERS, previous, 1e-12, L"Zoomed far in, the cap");
+    for (int doubling = -5; doubling <= 6; ++doubling)
+    {
+      const double radius = GameApp::StarRadiusMillimeters(HOME, std::ldexp(HOME, doubling));
+      Assert::IsTrue(radius <= previous, L"Never larger for a wider view");
+      Assert::IsTrue(radius >= GameApp::STAR_SMALLEST_RADIUS_MILLIMETERS && radius <= GameApp::STAR_LARGEST_RADIUS_MILLIMETERS);
+      previous = radius;
+    }
+    Assert::AreEqual(GameApp::STAR_SMALLEST_RADIUS_MILLIMETERS, previous, 1e-12, L"Zoomed far out, the floor");
+    Assert::AreEqual(4.5, GameApp::StarRadiusMillimeters(HOME, HOME * 2.0), 1e-12, L"In proportion between them");
+    Assert::AreEqual(GameApp::STAR_HOME_RADIUS_MILLIMETERS, GameApp::StarRadiusMillimeters(0.0, HOME), 1e-12);
+  }
+};
+
 // Interface.md 8.1: the framing a choice changes to.
 TEST_CLASS(MapSubjectTests)
 {

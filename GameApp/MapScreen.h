@@ -21,6 +21,17 @@
 namespace GameApp
 {
 
+/// The star's radius on the map follows the map's scale (D197): STAR_HOME_RADIUS_MILLIMETERS at the home
+/// framing, smaller zoomed out and larger zoomed in, held between the smallest and the largest.
+inline constexpr double STAR_HOME_RADIUS_MILLIMETERS = 9.0;
+inline constexpr double STAR_SMALLEST_RADIUS_MILLIMETERS = 2.0;
+inline constexpr double STAR_LARGEST_RADIUS_MILLIMETERS = 18.0;
+
+/// The star's radius in millimetres for a view _viewWidthMeters across, where the home framing is
+/// _homeWidthMeters across: in proportion to the scale, then clamped. Either width not positive gives
+/// the home radius.
+[[nodiscard]] double StarRadiusMillimeters(double _homeWidthMeters, double _viewWidthMeters) noexcept;
+
 /// What a frame of the map asks of the screens round it.
 struct MapResult
 {

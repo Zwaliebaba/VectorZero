@@ -36,6 +36,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -392,6 +393,56 @@ public:
       Assert::IsTrue(bench.Shows(L"Your first build: Mine 2") || bench.ShowsStarting(L"EVENTS · "),
                      L"The rail stays on the map: a column, or a sheet in portrait");
     }
+  }
+
+  TEST_METHOD(TheStarScalesWithTheZoomFromNineMillimetresAtTheInnerSystem)
+  {
+    // D197: the star is 9 mm at the inner system the map opens on, smaller zoomed out, larger zoomed
+    // in, and clamped; its corona keeps its reach in proportion.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    const auto star = [&bench]() -> std::optional<std::pair<float, float>>
+    {
+      std::optional<float> disc;
+      std::optional<float> reach;
+      for (const NeuronClient::ShapeInstance& shape : bench.Drawn().Shapes())
+      {
+        if (shape.kind == NeuronClient::ShapeKind::Photosphere)
+        {
+          disc = (shape.x1 - shape.x0) * 0.5f;
+        }
+        else if (shape.kind == NeuronClient::ShapeKind::Corona)
+        {
+          reach = (shape.x1 - shape.x0) * 0.5f;
+        }
+      }
+      if (!disc.has_value() || !reach.has_value())
+      {
+        return std::nullopt;
+      }
+      return std::pair{disc.value_or(0.0f), reach.value_or(0.0f)};
+    };
+    const std::optional<std::pair<float, float>> home = star();
+    Assert::IsTrue(home.has_value());
+    const std::pair<float, float> atHome = home.value_or(std::pair{0.0f, 0.0f});
+    Assert::AreEqual(GameApp::STAR_HOME_RADIUS_MILLIMETERS * PIXELS_PER_MILLIMETER, static_cast<double>(atHome.first), 1e-3);
+
+    static_cast<void>(bench.Tap(L"−"));
+    const std::optional<std::pair<float, float>> out = star();
+    Assert::IsTrue(out.has_value());
+    const std::pair<float, float> zoomedOut = out.value_or(std::pair{0.0f, 0.0f});
+    Assert::IsTrue(zoomedOut.first < atHome.first, L"Smaller zoomed out");
+    Assert::AreEqual(static_cast<double>(atHome.second / atHome.first), static_cast<double>(zoomedOut.second / zoomedOut.first), 1e-3,
+                     L"The corona's reach scales with the star");
+
+    for (int step = 0; step < 6; ++step)
+    {
+      static_cast<void>(bench.Tap(L"+"));
+    }
+    const std::optional<std::pair<float, float>> in = star();
+    Assert::IsTrue(in.has_value(), L"Every zoom keeps the middle, where the star is (D187)");
+    Assert::AreEqual(GameApp::STAR_LARGEST_RADIUS_MILLIMETERS * PIXELS_PER_MILLIMETER, static_cast<double>(in.value_or(atHome).first), 1e-3,
+                     L"Zoomed far in, the cap");
   }
 
   TEST_METHOD(TheStarBoilsForAMinuteAfterInputAndThenTheMapIdles)
