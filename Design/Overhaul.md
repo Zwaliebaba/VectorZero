@@ -817,7 +817,7 @@ The star on the system map is drawn by a pixel shader of its own, from noise, wi
 
 **The planets are lit from it.**
 - **On the map,** each planet's terminator faces the star where the star is drawn.
-- **The outpost's planet** is lit from the star's side, as the map sees it, a little toward the viewer. The star is never on the outpost's screen.
+- **The outpost's planet** is lit from the star exactly as the map lights it, with no key light of its own: everything shown follows the right physics (D193). With Cradle in line with Valen it is half lit, its terminator across the middle of the disc. The star is never on the outpost's screen.
 
 **The surface boils four times a second while the star is on the map, for a minute after the last touch, and then stands still,** so that the map can idle on a tablet's battery.
 

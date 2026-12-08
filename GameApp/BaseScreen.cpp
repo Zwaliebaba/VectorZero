@@ -66,8 +66,7 @@ constexpr float BODY_SHARE_OF_SQUARE = 0.45f;            // the body's radius ag
 constexpr double BODY_LARGEST_RADIUS_MILLIMETERS = 85.0; // on a large desktop the body stops growing
 
 // The light falls from the upper left and a little towards the viewer, as on the map's spheres. Inside
-// the system screen it falls from the star's side instead, as the map has it (D189), with the same part
-// towards the viewer: the outpost is a portrait, looked at from a little sunward of the map's view.
+// the system screen it falls from the star instead, exactly as the map has it (D189, D193).
 constexpr float LIGHT_RIGHT = -0.55f;
 constexpr float LIGHT_UP = 0.45f;
 constexpr float LIGHT_TOWARD = 0.70f;
@@ -135,12 +134,12 @@ void BaseScreen::OpenSend(const SendRequest& _request) noexcept
   m_send.Open(_request);
 }
 
-void BaseScreen::FaceStar(float _right, float _up) noexcept
+void BaseScreen::FaceStar(float _right, float _up, float _toward) noexcept
 {
-  const float length = std::hypot(_right, _up);
+  const float length = std::sqrt(_right * _right + _up * _up + _toward * _toward);
   if (length > 0.0f)
   {
-    m_starBearing = std::pair{_right / length, _up / length};
+    m_starLight = std::array<float, 3>{_right / length, _up / length, _toward / length};
   }
 }
 
@@ -752,9 +751,10 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   const Point center = _area.Center();
   const float radius = std::min(side * BODY_SHARE_OF_SQUARE, _ui.Pixels(BODY_LARGEST_RADIUS_MILLIMETERS));
   m_layout.body = {center.x - radius, center.y - radius, center.x + radius, center.y + radius};
-  const float across = std::hypot(LIGHT_RIGHT, LIGHT_UP);
-  const float lightRight = m_starBearing.has_value() ? m_starBearing->first * across : LIGHT_RIGHT;
-  const float lightUp = m_starBearing.has_value() ? m_starBearing->second * across : LIGHT_UP;
+  const std::array<float, 3> light = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
+  const float lightRight = light[0];
+  const float lightUp = light[1];
+  const float lightToward = light[2];
 
   // Hollin, the gas giant the moon goes round, large and dim behind it to the upper right; then the
   // moon itself, lit, with a faint halo of the light it scatters.
@@ -764,12 +764,12 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   {
     const float giant = radius * 1.6f;
     const Point giantCenter = {center.x + radius * 1.45f, center.y - radius * 1.25f};
-    _ui.Draw().FillSphere(giantCenter, giant, Color{0.42f, 0.34f, 0.25f, 0.55f}, lightRight, lightUp, LIGHT_TOWARD);
+    _ui.Draw().FillSphere(giantCenter, giant, Color{0.42f, 0.34f, 0.25f, 0.55f}, lightRight, lightUp, lightToward);
   }
   _ui.Draw().FillGlow(center, radius * 1.12f, theme.accent.WithAlpha(0.12f));
   // The body's procedural surface (D181), with its own palette and seed.
   const SurfaceLook look = SurfaceFor(_base.place);
-  _ui.Draw().FillSurface(center, radius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, lightRight, lightUp, LIGHT_TOWARD);
+  _ui.Draw().FillSurface(center, radius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, lightRight, lightUp, lightToward);
 
   // The walls round the base (D131): dashed until Defences stand, then a solid ring, heavier with
   // each level. They take no site.

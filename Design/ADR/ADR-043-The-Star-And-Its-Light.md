@@ -73,11 +73,16 @@ The previews show this at every framing: `VALEN · System primary` beside the di
 
 **On the map, the light's bearing is the screen's.** The light's part across the screen keeps the world's length from `Camera::ToView`, and its part toward the viewer and its side (13 or 14) are kept too. Only its direction across the screen is turned, so that it points from where the body is drawn to where the star is drawn. For a body drawn at its place this changes nothing, because the camera is orthographic. For a group's mark moved to keep clear of another, the terminator now faces the star from where the mark actually is.
 
-**The outpost's planet faces the star's side.** `SystemScreen` takes the world's direction from the outpost's body to the star and turns it through the map's tilt: the right part is the world's x, and the up part is the world's y times the sine of the elevation. It hands that bearing to `BaseScreen::FaceStar`. The planet is lit from that side with the same part toward the viewer as before, 0.70. So the outpost is a portrait taken from a little sunward of the map's view:
-- The side its terminator faces is the map's.
-- Its phase is not: the map shows Cradle half lit from the left, and the outpost three-quarters lit from the left.
+**The outpost's planet is lit exactly as the map lights it.** The owner decided this, under D193's principle that everything shown follows the right physics. `SystemScreen` takes the world's direction from the outpost's body to the star and turns it through the map's tilt, as `Camera::ToView` does:
+- the right part is the world's x;
+- the up part is the world's y times the sine of the elevation;
+- the part toward the viewer is minus the world's y times its cosine.
 
-The star is never on the outpost's screen, and this is the documented key light. Outside the system screen, the developer's base view over the fixture keeps the fixed key from the upper left.
+It hands all three to `BaseScreen::FaceStar`. There is no key light and no part toward the viewer of its own.
+
+So the outpost shows the map's phase. With Cradle out along the line from Valen, as at the start of the run, Cradle is half lit: its terminator crosses the middle of the disc, facing the star's bearing. The star is never on the outpost's screen.
+
+Outside the system screen, the developer's base view over the fixture keeps the fixed key from the upper left, since it has no star to face.
 
 `PlanetPS.hlsl` and `ShapeInstance` are unchanged. The planets pipeline already took a light of three parts, which `FillSurface` packs into the record's `thickness`, its `padding` and the kind.
 
@@ -135,6 +140,6 @@ The test that went out to the map after a glide now expects the star's frame rat
 
 **ADR-041.** Two of its statements change:
 - Its planets are lit from the star's bearing on the screen, not from the world's direction alone.
-- The outpost's planet faces the star's side rather than a fixed key.
+- The outpost's planet is lit from the star exactly as the map lights it, rather than by a fixed key.
 
 ADR-041 carries a note saying so.

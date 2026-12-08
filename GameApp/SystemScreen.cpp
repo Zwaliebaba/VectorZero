@@ -102,12 +102,14 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       pane = &m_panes.emplace_back(Pane{body, BaseFeed{}, BaseScreen{body}, BaseSnapshot{}, BaseOrders{}});
     }
     pane->screen.OfferSystem(true);
-    // The outpost's body is lit from the star's side, as the map shows it (D189): the star is at the
-    // middle of the system, seen through the map's tilt.
+    // The outpost's body is lit from the star exactly as the map lights it (D189, D193): the world's
+    // direction to the star at the middle of the system, seen through the map's tilt.
     if (body.index < system.BodyCount())
     {
       const CommonLogic::Vec2 here = system.BodyPositionAt(body, _feed.now.InSeconds());
-      pane->screen.FaceStar(static_cast<float>(-here.x), static_cast<float>(-here.y * std::sin(m_map.View().ElevationRadians())));
+      const double elevation = m_map.View().ElevationRadians();
+      pane->screen.FaceStar(static_cast<float>(-here.x), static_cast<float>(-here.y * std::sin(elevation)),
+                            static_cast<float>(here.y * std::cos(elevation)));
     }
     pane->screen.OfferBriefing(m_offersBriefing);
     std::wstring place = L"Outpost";

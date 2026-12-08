@@ -125,6 +125,6 @@ The previews are `d-`, `t-` and `p-system-outpost`, and `d-` and `p-system-build
 
 **By ADR-043 (D189), 8 December 2026: the planets' light.**
 - **On the system map,** a body's light keeps the world's direction to the star through the map's camera, with its side in the kind as above. Its bearing across the screen is turned to point from where the body is drawn to where the star is drawn. That matters only for a mark moved off its place.
-- **The outpost's planet** is lit from the star's side as the map sees it, with the same part toward the viewer, 0.70, instead of the fixed key from the upper left. The developer's base view over the fixture keeps that fixed key.
+- **The outpost's planet** is lit from the star exactly as the map lights it, the world's direction through the map's tilt (D193's principle), instead of the fixed key from the upper left. With Cradle in line with Valen it is half lit. The developer's base view over the fixture keeps that fixed key.
 
 `PlanetPS.hlsl`, the packing and `ShapeInstance` are unchanged.
