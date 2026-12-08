@@ -50,7 +50,7 @@ class ReportTests(unittest.TestCase):
     self.assertEqual(720, self.report.median_first_four)
 
   def test_the_first_session_is_placed_in_its_visit(self) -> None:
-    self.assertEqual('+0d 00:20:00.000 Mon 07:20, in visit 1', self.report.first_session)
+    self.assertEqual('+0d 00:20:00.000 Mon 19:20, in visit 1', self.report.first_session)
 
   def test_a_later_week_reads_its_own_days(self) -> None:
     second = Report.Measure(FIXTURE, 2)

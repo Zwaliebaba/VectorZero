@@ -90,8 +90,11 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   client.SetRunHost(std::move(host));
 
   // Visits.csv, in the run folder the client read from its command line (MvpPlan 3.8).
-  client.SetVisitLog([&client](const CommonLogic::VisitRecord& _record)
-                     { static_cast<void>(GameApp::AppendVisit(client.Options().runFolder, _record)); });
+  // Its clock is the run's, as the top bar reads it (ADR-038).
+  client.SetVisitLog(
+    [&client, &run](const CommonLogic::VisitRecord& _record) {
+      static_cast<void>(GameApp::AppendVisit(client.Options().runFolder, _record, CommonLogic::RunStartSinceMonday(run.Brief().system)));
+    });
 
   return client.Run(_instance, _showCommand);
 }

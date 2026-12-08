@@ -2,6 +2,8 @@
 
 #include "Catalogue.h"
 #include "SimTime.h"
+#include "StarSystem.h"
+#include "Tuning.h"
 
 #include <array>
 #include <cstdint>
@@ -116,9 +118,21 @@ struct MilestoneRecord
 [[nodiscard]] std::string_view ResponseWord(Response _response) noexcept;
 [[nodiscard]] std::string_view SituationWord(SituationKind _situation) noexcept;
 
-/// A time of the run, exactly and as a clock: "+1d 19:00:00.000 Tue 02:00", for a run that started
-/// on Monday at 07:00. Before the run it reads "-0d 05:00:00.000 Mon 02:00".
-[[nodiscard]] std::string FormatRunTime(SimTime _time);
+/// The hour of its first Monday at which the Ruler's Desk starts (MvpPlan 3.2, section 12).
+inline constexpr std::int64_t RULERS_DESK_START_HOUR = 7;
+
+/// Where a run's sim time 0 sits after the Monday 00:00 of its first day, which its clock reads
+/// from: RULERS_DESK_START_HOUR at Arden, FIRST_WEEK_START_HOUR for the first week at Valen
+/// (ADR-035). The logs' clock and the top bar's are both read from it.
+[[nodiscard]] constexpr SimDuration RunStartSinceMonday(SystemKind _system) noexcept
+{
+  return SimDuration::Hours(_system == SystemKind::Valen ? FIRST_WEEK_START_HOUR : RULERS_DESK_START_HOUR);
+}
+
+/// A time of the run, exactly and as a clock read from _startSinceMonday: "+1d 19:00:00.000 Tue
+/// 02:00", for a run that started on Monday at 07:00. Before the run it reads "-0d 05:00:00.000
+/// Mon 02:00".
+[[nodiscard]] std::string FormatRunTime(SimTime _time, SimDuration _startSinceMonday);
 
 /// _wallMilliseconds since the Unix epoch as the local time _utcOffsetMinutes from UTC, in ISO 8601
 /// with its offset: "2026-12-08T07:31:05+01:00". Empty for a wall time of 0, which is not known.
@@ -131,17 +145,18 @@ struct MilestoneRecord
 [[nodiscard]] std::string BeliefsHeader(std::int32_t _delayScaleHundredths);
 [[nodiscard]] std::string_view MilestonesHeader() noexcept;
 
-/// One line of each file, without its line ending.
-[[nodiscard]] std::string FormatVisit(const VisitRecord& _visit);
-[[nodiscard]] std::string FormatChoice(const ChoiceRecord& _choice);
-[[nodiscard]] std::string FormatTrueEvent(const TrueEventRecord& _event);
-[[nodiscard]] std::string FormatBelief(const BeliefRecord& _belief);
-[[nodiscard]] std::string FormatMilestone(const MilestoneRecord& _milestone);
+/// One line of each file, without its line ending, its times read from _startSinceMonday.
+[[nodiscard]] std::string FormatVisit(const VisitRecord& _visit, SimDuration _startSinceMonday);
+[[nodiscard]] std::string FormatChoice(const ChoiceRecord& _choice, SimDuration _startSinceMonday);
+[[nodiscard]] std::string FormatTrueEvent(const TrueEventRecord& _event, SimDuration _startSinceMonday);
+[[nodiscard]] std::string FormatBelief(const BeliefRecord& _belief, SimDuration _startSinceMonday);
+[[nodiscard]] std::string FormatMilestone(const MilestoneRecord& _milestone, SimDuration _startSinceMonday);
 
 /// The four logs of one run, as their records.
 struct RunLogs
 {
-  std::int32_t delayScaleHundredths = 0; // the run's, which every log records
+  std::int32_t delayScaleHundredths = 0;                                 // the run's, which every log records
+  SimDuration startSinceMonday = RunStartSinceMonday(SystemKind::Arden); // the run's, which every time in the logs reads from
   std::vector<VisitRecord> visits;
   std::vector<ChoiceRecord> choices;
   std::vector<TrueEventRecord> events;

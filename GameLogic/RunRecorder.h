@@ -40,7 +40,9 @@ public:
   /// When an order the seat sends at a time lands at a region's governor: the seat's link to it.
   using LandsAt = std::function<CommonLogic::SimTime(CommonLogic::PlaceId, CommonLogic::SimTime)>;
 
-  RunRecorder(std::int32_t _delayScaleHundredths, std::uint64_t _firstMessage, LandsAt _landsAt,
+  /// _startSinceMonday is where the run's sim time 0 sits on its first Monday, which every time in
+  /// its logs reads from (CommonLogic::RunStartSinceMonday).
+  RunRecorder(std::int32_t _delayScaleHundredths, CommonLogic::SimDuration _startSinceMonday, std::uint64_t _firstMessage, LandsAt _landsAt,
               std::vector<std::pair<CommonLogic::PlaceId, std::string>> _regionNames);
 
   // ── Hooks: Universe and World call these inside the run ────────────────────────────────────────
@@ -109,6 +111,7 @@ private:
   void Emit(CommonLogic::TrueEventRecord _event);
 
   std::int32_t m_delayScaleHundredths = 0;
+  CommonLogic::SimDuration m_startSinceMonday;
   std::uint64_t m_firstMessage = 0;
   LandsAt m_landsAt;
   std::vector<std::pair<CommonLogic::PlaceId, std::string>> m_regionNames;
@@ -126,8 +129,10 @@ private:
   CommonLogic::RunLogs m_unwritten;
 };
 
-/// What a message carries, in a line: the seat's belief when it lands.
-[[nodiscard]] std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const CommonLogic::StarSystem& _system);
+/// What a message carries, in a line: the seat's belief when it lands, its times read from
+/// _startSinceMonday.
+[[nodiscard]] std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const CommonLogic::StarSystem& _system,
+                                          CommonLogic::SimDuration _startSinceMonday);
 
 /// The one word Events.log names an event's kind by: "arrives", "siege-falls" ...
 [[nodiscard]] std::string_view EventWord(EventKind _kind) noexcept;

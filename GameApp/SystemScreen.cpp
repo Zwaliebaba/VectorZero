@@ -5,6 +5,7 @@
 #include "OpportunityRail.h"
 #include "RaidRail.h"
 #include "LightDelay.h"
+#include "RunLog.h"
 #include "SeatText.h"
 #include "Tuning.h"
 #include "MapMarks.h"
@@ -331,9 +332,9 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     return result;
   }
   const CommonLogic::StarSystem& system = *_feed.system;
-  // The first week starts at FIRST_WEEK_START_HOUR on its first day, the Ruler's Desk at 07:00.
-  const SimDuration start =
-    SimDuration::Hours(_feed.brief->system == CommonLogic::SystemKind::Valen ? CommonLogic::FIRST_WEEK_START_HOUR : RUN_START_HOUR);
+  // The first week starts at FIRST_WEEK_START_HOUR on its first day, the Ruler's Desk at 07:00: the
+  // clock the logs write too.
+  const SimDuration start = CommonLogic::RunStartSinceMonday(_feed.brief->system);
   const Frame frame{_feed, system, _feed.now.InSeconds(), _wallMilliseconds};
 
   ReadPanes(_feed, _orders, start);
