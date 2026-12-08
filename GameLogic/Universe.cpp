@@ -525,6 +525,7 @@ std::expected<void, CommonLogic::ResearchRefusal> Universe::OrderResearch(Common
   }
   research->Enqueue(_item);
   research->StartNext(m_now, m_queue);
+  ReportResearch(_empire);
   return {};
 }
 
@@ -542,6 +543,7 @@ bool Universe::AddResearched(CommonLogic::EmpireId _empire, CommonLogic::Researc
   }
   // What is researched opens levels the seats judge from their reports (ADR-031).
   ReportOutposts(_empire);
+  ReportResearch(_empire);
   return true;
 }
 
@@ -576,6 +578,7 @@ std::expected<CommonLogic::ModuleCost, CommonLogic::ResearchCancelRefusal> Unive
     }
   }
   research->StartNext(m_now, m_queue);
+  ReportResearch(_empire);
   return refund;
 }
 
@@ -611,7 +614,9 @@ bool Universe::HastenResearch(CommonLogic::EmpireId _empire, CommonLogic::SimDur
   }
   const QueuedResearch underWay = research->Queue().front();
   CancelResearchDone(_empire, underWay.item, underWay.done.value_or(m_now));
-  return research->Hasten(_by, m_now, m_queue);
+  const bool hastened = research->Hasten(_by, m_now, m_queue);
+  ReportResearch(_empire);
+  return hastened;
 }
 
 void Universe::FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::ResearchItem _item)
@@ -624,6 +629,7 @@ void Universe::FireResearchDone(CommonLogic::EmpireId _empire, CommonLogic::Rese
   research->StartNext(m_now, m_queue);
   // What is researched opens levels the seats judge from their reports (ADR-031).
   ReportOutposts(_empire);
+  ReportResearch(_empire);
 }
 
 void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _kind)
@@ -759,6 +765,41 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
     }
   }
   return report;
+}
+
+CommonLogic::ResearchReport Universe::ResearchReportOf(CommonLogic::EmpireId _empire) const
+{
+  CommonLogic::ResearchReport report;
+  report.empire = _empire;
+  report.outpost = HomeOutpostOf(_empire).value_or(0);
+  report.asOf = m_now;
+  const Research* const research = ResearchOf(_empire);
+  if (research == nullptr)
+  {
+    return report;
+  }
+  report.researched = research->Researched();
+  // One item at a time, in order: each that waits finishes its time after the one before it.
+  CommonLogic::SimTime labFree = m_now;
+  for (const QueuedResearch& queued : research->Queue())
+  {
+    CommonLogic::QueuedResearchReport entry;
+    entry.item = queued.item;
+    entry.done = queued.done;
+    labFree = queued.done.value_or(labFree + CommonLogic::ResearchDuration(queued.item));
+    entry.finishes = labFree;
+    entry.refund = CommonLogic::ResearchRefund(queued.item, queued.done.has_value());
+    report.queue.push_back(entry);
+  }
+  return report;
+}
+
+void Universe::ReportResearch(CommonLogic::EmpireId _empire)
+{
+  if (const std::optional<std::uint32_t> home = HomeOutpostOf(_empire))
+  {
+    m_world.Broadcast(RegionOf(m_outposts[*home]), ResearchReportOf(_empire), m_now, m_delayScaleHundredths, m_queue);
+  }
 }
 
 void Universe::ReportOutposts(CommonLogic::PlaceId _region)
@@ -1793,7 +1834,17 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   }
 
   // Universe format 12, extended by SA.2: each empire's research and its Lab's queue (ADR-031).
-  static_cast<void>(SerializeItems(_archive, m_research, RESEARCH_BYTES));
+  if (!SerializeItems(_archive, m_research, RESEARCH_BYTES))
+  {
+    return;
+  }
+
+  // Universe format 12, extended by research orders: each place's research reading, a presence byte
+  // a place (ADR-031, ADR-006). A save from before them ends here, and its views have none.
+  if (!_archive.IsReading() || !_archive.AtEnd())
+  {
+    m_world.SerializeResearchReadings(_archive);
+  }
 }
 
 bool Universe::IsConsistent() const

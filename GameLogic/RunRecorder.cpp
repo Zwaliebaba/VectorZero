@@ -446,6 +446,17 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
                        static_cast<int>(opportunity->offer.state),
                        opportunity->trade.has_value() ? (opportunity->trade->traded ? ", traded" : ", nothing traded") : "");
   }
+  if (const auto* research = std::get_if<CommonLogic::ResearchReport>(&_payload); research != nullptr)
+  {
+    std::string queue;
+    for (const CommonLogic::QueuedResearchReport& queued : research->queue)
+    {
+      queue += std::format("{}{}{}", queue.empty() ? "" : ", ", CommonLogic::ResearchName(queued.item),
+                           queued.done.has_value() ? " under way" : " waiting");
+    }
+    return std::format("research of empire {} as of {}: {}", research->empire.index, FormatRunTime(research->asOf),
+                       queue.empty() ? std::string("nothing queued") : queue);
+  }
   if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
   {
     return std::format("operation {} {} at {}{}{}", operation->order, MomentWord(operation->moment), BodyName(_system, operation->body),

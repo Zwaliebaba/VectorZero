@@ -41,6 +41,9 @@
     <ClCompile Include="BaseViewTests.cpp">
       <Filter>Base</Filter>
     </ClCompile>
+    <ClCompile Include="ResearchViewTests.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
     <ClCompile Include="DelayBarLayoutTests.cpp">
       <Filter>Seat</Filter>
     </ClCompile>

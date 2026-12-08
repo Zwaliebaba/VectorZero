@@ -460,6 +460,7 @@ struct RunBaseScene
                      &system});
       feed.Read(reading.report, reading.received);
       feed.ReadOrders(run.View().Orders());
+      feed.ReadResearch(run.View().Research());
       screen.OfferBriefing(false);
       const CommonLogic::SimDuration start = CommonLogic::SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR);
       GameApp::BaseSnapshot snapshot = feed.Snapshot(now);
@@ -551,7 +552,8 @@ void Usage()
   std::fprintf(
     stderr, "usage: Driver "
             "<moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|"
-            "system-run|system-run-scout|system-run-trader|system-run-ships|base-run-offers|base-run-traded|system-run-offers> "
+            "base-run-lab|system-run-lab|system-run|system-run-scout|system-run-trader|system-run-ships|base-run-offers|base-run-traded|"
+            "system-run-offers> "
             "<phone|tablet|desktop> [action...]\n"
             "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  hint  frame  "
             "dump:path.json\n");
@@ -689,6 +691,41 @@ int Run(int _argc, char** _argv)
     {
       now = now + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Survey) + CommonLogic::SimDuration::Minutes(5);
     }
+    run.CatchUp(now);
+  }
+  else if (scenario == "base-run-lab" || scenario == "system-run-lab")
+  {
+    // The first week with Lab 1 built on site 3 and Mine 2 queued through the seat's own orders,
+    // then the settler ship researched from the Lab's sheet's order (ADR-031, "research orders"),
+    // three hours on: the Lab's sheet and the build-queue panel's research row.
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+    now = Minutes(1);
+    run.CatchUp(now);
+    const CommonLogic::OutpostReport& report = run.View().Outposts().front().report;
+    CommonLogic::OrderRequest build;
+    build.kind = CommonLogic::OrderKind::Build;
+    build.recipient = report.region;
+    build.outpost = report.outpost;
+    build.module = CommonLogic::ModuleKind::Lab;
+    build.outpostSite = 3;
+    if (!run.Submit(build).has_value())
+    {
+      return 1;
+    }
+    now = now + CommonLogic::BuildDuration(CommonLogic::ModuleKind::Lab, 1) + CommonLogic::SimDuration::Minutes(1);
+    run.CatchUp(now);
+    CommonLogic::OrderRequest research;
+    research.kind = CommonLogic::OrderKind::StartResearch;
+    research.recipient = report.region;
+    research.research = CommonLogic::ResearchItem::SettlerShip;
+    if (!run.Submit(research).has_value())
+    {
+      return 1;
+    }
+    now = now + CommonLogic::SimDuration::Hours(3);
     run.CatchUp(now);
   }
   else if (scenario == "base-run-offers" || scenario == "base-run-traded" || scenario == "system-run-offers")

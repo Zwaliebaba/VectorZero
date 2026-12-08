@@ -131,6 +131,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system});
     pane->feed.Read(reading.report, reading.received);
     pane->feed.ReadOrders(_feed.view->Orders());
+    pane->feed.ReadResearch(_feed.view->Research());
     pane->snapshot = pane->feed.Snapshot(_feed.now);
     pane->snapshot.home = index == 0;
     if (body.index < system.BodyCount())

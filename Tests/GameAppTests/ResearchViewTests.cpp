@@ -1,0 +1,431 @@
+#include "pch.h"
+
+#include "BaseFeed.h"
+#include "BaseFixture.h"
+#include "BaseModel.h"
+#include "BaseScreen.h"
+#include "DrawList.h"
+#include "Input.h"
+#include "Layout.h"
+#include "Order.h"
+#include "OutpostReport.h"
+#include "PlaceView.h"
+#include "ResearchReport.h"
+#include "ResearchTree.h"
+#include "SeatFeed.h"
+#include "SeatText.h"
+#include "SimTime.h"
+#include "Tuning.h"
+#include "Ui.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+using CommonLogic::ResearchItem;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+using GameApp::ModuleKind;
+
+namespace GameAppTests
+{
+
+namespace
+{
+
+constexpr double LAB_PIXELS_PER_MILLIMETER = 10.0;
+// A 13-inch tablet and an upright phone, at ten pixels to the millimetre.
+constexpr NeuronClient::Size LAB_TABLET = {2'750.0f, 1'830.0f};
+constexpr NeuronClient::Size LAB_PHONE = {700.0f, 1'500.0f};
+// The site the Lab stands on in these tests: one of D94's three free sites.
+constexpr std::int32_t LAB_SITE = 3;
+
+/// Stands in for DirectWrite: every character is half an em wide and a line is 1.2 em tall.
+[[nodiscard]] NeuronClient::Size LabMeasure(std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidth)
+{
+  const float width = static_cast<float>(_text.size()) * _style.emPixels * 0.5f;
+  const float lines = _style.singleLine ? 1.0f : std::max(1.0f, std::ceil(width / std::max(1.0f, _maxWidth)));
+  return {std::min(width, _maxWidth), lines * _style.emPixels * 1.2f};
+}
+
+/// One item of the Lab's queue as the report gives it: under way since _startedAgo, or waiting.
+[[nodiscard]] CommonLogic::QueuedResearchReport Queued(ResearchItem _item, SimTime _now, std::optional<SimDuration> _startedAgo,
+                                                       SimTime _after = SimTime{})
+{
+  CommonLogic::QueuedResearchReport queued;
+  queued.item = _item;
+  if (_startedAgo.has_value())
+  {
+    queued.done = _now - *_startedAgo + CommonLogic::ResearchDuration(_item);
+  }
+  queued.finishes = queued.done.value_or(_after + CommonLogic::ResearchDuration(_item));
+  queued.refund = CommonLogic::ResearchRefund(_item, queued.done.has_value());
+  return queued;
+}
+
+/// The base view of D94's start with a Lab at _labLevel on LAB_SITE, fed through the client's own
+/// path: the outpost's report and the research report, as the seat's view holds them, then the screen
+/// inside the system screen (D180). Its orders are recorded, not sent.
+class LabHarness
+{
+public:
+  LabHarness(NeuronClient::Size _viewport, std::int32_t _labLevel, std::vector<CommonLogic::QueuedResearchReport> _queue = {},
+             CommonLogic::ResearchedItems _researched = {})
+    : m_ui(LabMeasure),
+      m_viewport(_viewport)
+  {
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.state.levels[static_cast<std::size_t>(ModuleKind::Lab)] = _labLevel;
+    report.state.queuedLevels[static_cast<std::size_t>(ModuleKind::Lab)] = _labLevel;
+    report.state.sites[static_cast<std::size_t>(ModuleKind::Lab)] = LAB_SITE;
+    report.state.researched = _researched;
+    m_now = report.asOf;
+    m_feed.Read(report, report.asOf);
+    CommonLogic::ResearchReading reading;
+    reading.report.outpost = report.outpost;
+    reading.report.asOf = report.asOf;
+    reading.report.researched = _researched;
+    reading.report.queue = std::move(_queue);
+    reading.received = report.asOf;
+    m_feed.ReadResearch(&reading);
+    m_region = report.region;
+    m_seat.submit = [this](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    m_screen.OfferSystem(true);
+  }
+
+  GameApp::BaseScreenResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})
+  {
+    m_draw.Clear();
+    m_ui.Begin({m_viewport, {LAB_PIXELS_PER_MILLIMETER, true}, _input}, m_draw);
+    const GameApp::BaseScreenResult result = m_screen.Show(m_ui, m_ui.Bounds(), Snapshot(), m_feed.Orders(m_seat, m_now));
+    m_ui.End();
+    return result;
+  }
+
+  /// A tap at _point, and the frame after it, which shows what it did.
+  GameApp::BaseScreenResult TapAt(NeuronClient::Point _point)
+  {
+    NeuronClient::InputEvent tap;
+    tap.kind = NeuronClient::InputKind::Tap;
+    tap.position = _point;
+    const GameApp::BaseScreenResult result = Frame({tap});
+    static_cast<void>(Frame());
+    return result;
+  }
+
+  /// A tap on the last text drawn as exactly _text.
+  GameApp::BaseScreenResult Tap(std::wstring_view _text)
+  {
+    const NeuronClient::TextItem* found = nullptr;
+    for (const NeuronClient::TextItem& item : m_draw.Texts())
+    {
+      if (item.text == _text)
+      {
+        found = &item;
+      }
+    }
+    if (found == nullptr)
+    {
+      throw std::logic_error("Nothing with that text was drawn.");
+    }
+    return TapAt(found->bounds.Center());
+  }
+
+  /// A tap on the button labelled _button that stands on the row of the text _beside, below it or
+  /// level with it.
+  GameApp::BaseScreenResult TapBeside(std::wstring_view _beside, std::wstring_view _button)
+  {
+    const NeuronClient::TextItem* label = Find(_beside);
+    const NeuronClient::TextItem* best = nullptr;
+    for (const NeuronClient::TextItem& item : m_draw.Texts())
+    {
+      if (item.text == _button && item.bounds.left > label->bounds.left &&
+          (best == nullptr ||
+           std::fabs(item.bounds.Center().y - label->bounds.Center().y) < std::fabs(best->bounds.Center().y - label->bounds.Center().y)))
+      {
+        best = &item;
+      }
+    }
+    if (best == nullptr)
+    {
+      throw std::logic_error("No such button beside that text.");
+    }
+    return TapAt(best->bounds.Center());
+  }
+
+  [[nodiscard]] bool Shows(std::wstring_view _text) const
+  {
+    return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; });
+  }
+  [[nodiscard]] bool ShowsStarting(std::wstring_view _text) const
+  {
+    return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text.starts_with(_text); });
+  }
+  [[nodiscard]] std::size_t Count(std::wstring_view _text) const
+  {
+    return static_cast<std::size_t>(
+      std::ranges::count_if(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; }));
+  }
+
+  /// Opens the Lab's site sheet, by its mark, as a player taps it.
+  void OpenLab()
+  {
+    static_cast<void>(Frame());
+    static_cast<void>(TapAt(m_screen.Layout().siteMarks.at(static_cast<std::size_t>(LAB_SITE)).Center()));
+  }
+
+  [[nodiscard]] GameApp::BaseSnapshot Snapshot() const
+  {
+    return m_feed.Snapshot(m_now);
+  }
+  [[nodiscard]] std::vector<GameApp::ResearchOffer> Offers() const
+  {
+    return m_feed.ResearchOffers(m_now);
+  }
+  [[nodiscard]] const GameApp::BaseScreen& Screen() const noexcept
+  {
+    return m_screen;
+  }
+  [[nodiscard]] SimTime Now() const noexcept
+  {
+    return m_now;
+  }
+  [[nodiscard]] CommonLogic::PlaceId Region() const noexcept
+  {
+    return m_region;
+  }
+
+  std::vector<CommonLogic::OrderRequest> sent;
+
+private:
+  [[nodiscard]] const NeuronClient::TextItem* Find(std::wstring_view _text) const
+  {
+    for (const NeuronClient::TextItem& item : m_draw.Texts())
+    {
+      if (item.text == _text)
+      {
+        return &item;
+      }
+    }
+    throw std::logic_error("Nothing with that text was drawn.");
+  }
+
+  NeuronClient::Ui m_ui;
+  NeuronClient::DrawList m_draw;
+  NeuronClient::Size m_viewport;
+  GameApp::BaseFeed m_feed;
+  GameApp::SeatOrders m_seat;
+  GameApp::BaseScreen m_screen;
+  SimTime m_now;
+  CommonLogic::PlaceId m_region;
+};
+
+[[nodiscard]] const GameApp::ResearchOffer& OfferOf(const std::vector<GameApp::ResearchOffer>& _offers, ResearchItem _item)
+{
+  const auto found = std::ranges::find(_offers, _item, &GameApp::ResearchOffer::item);
+  if (found == _offers.end())
+  {
+    throw std::logic_error("The item is not offered.");
+  }
+  return *found;
+}
+
+} // namespace
+
+// Research ordered from the seat (ADR-031, "research orders"): the Lab's site sheet lists the branches
+// and what each may research next, with its cost and time or why it is locked, and the Lab's queue is
+// a row of the build-queue panel (D180).
+TEST_CLASS(ResearchViewTests)
+{
+public:
+  TEST_METHOD(TheLabsSheetListsTheBranchesAndOrdersAnItem)
+  {
+    LabHarness harness(LAB_TABLET, 1);
+    harness.OpenLab();
+    Assert::IsTrue(harness.Screen().SheetSite() == static_cast<std::uint32_t>(LAB_SITE));
+    // The Research tab, first, beside the Lab's next level.
+    Assert::IsTrue(harness.Shows(L"Research") && harness.Shows(L"Upgrade"));
+    Assert::IsTrue(harness.Shows(L"LAB 1 QUEUE · 0 OF 2"));
+    Assert::IsTrue(harness.Shows(L"Nothing is being researched."));
+    // Each branch of D108, with its first item, its cost and its time.
+    for (const std::wstring_view branch :
+         {L"REACH · 0 OF 3 RESEARCHED", L"SIGHT · 0 OF 3 RESEARCHED", L"DRIVE · 0 OF 3 RESEARCHED", L"GUARD · 0 OF 4 RESEARCHED"})
+    {
+      Assert::IsTrue(harness.Shows(branch), std::wstring(branch).c_str());
+    }
+    for (const std::wstring_view item : {L"Settler ship", L"Deep array", L"Low-thrust drive", L"Guard ship"})
+    {
+      Assert::IsTrue(harness.Shows(item), std::wstring(item).c_str());
+    }
+    Assert::IsTrue(harness.ShowsStarting(L"3 materials, 2 propellant · " + GameApp::DurationText(SimDuration::Hours(12)) + L" · done "));
+    Assert::AreEqual(std::size_t{4}, harness.Count(L"Research") - 1, L"A Research button for each branch, and the tab");
+
+    // Research, beside the settler ship: the seat's order, to the home region.
+    static_cast<void>(harness.TapBeside(L"Settler ship", L"Research"));
+    Assert::AreEqual(std::size_t{1}, harness.sent.size());
+    Assert::IsTrue(harness.sent[0].kind == CommonLogic::OrderKind::StartResearch && harness.sent[0].research == ResearchItem::SettlerShip);
+    Assert::IsTrue(harness.sent[0].recipient == harness.Region());
+  }
+
+  TEST_METHOD(ALockedItemSaysWhyByTheSharedRules)
+  {
+    // The settler ship under way at Lab 1: Reach's next is the freighter, which needs Lab 2.
+    const SimTime now = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report().asOf;
+    LabHarness harness(LAB_TABLET, 1, {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(2))});
+    harness.OpenLab();
+    Assert::IsTrue(harness.Shows(L"Freighter"));
+    Assert::IsTrue(harness.Shows(L"Needs Lab 2."));
+    const std::vector<GameApp::ResearchOffer> offers = harness.Offers();
+    Assert::AreEqual(std::size_t{CommonLogic::RESEARCH_ITEM_COUNT}, offers.size());
+    Assert::IsTrue(OfferOf(offers, ResearchItem::SettlerShip).refusal == CommonLogic::ResearchRefusal::AlreadyQueued);
+    Assert::IsTrue(OfferOf(offers, ResearchItem::Freighter).refusal == CommonLogic::ResearchRefusal::LabTooLow);
+    Assert::IsTrue(OfferOf(offers, ResearchItem::PicketBuoy).refusal == CommonLogic::ResearchRefusal::EarlierNeeded);
+    Assert::AreEqual(std::wstring(L"Needs Deep array first."),
+                     GameApp::ResearchRefusalText(OfferOf(offers, ResearchItem::PicketBuoy), harness.Snapshot()));
+    // A new item is done after the one under way.
+    const GameApp::ResearchOffer& deep = OfferOf(offers, ResearchItem::DeepArray);
+    Assert::IsTrue(deep.Allowed());
+    Assert::IsTrue(deep.finishes == now + SimDuration::Hours(10) + CommonLogic::ResearchDuration(ResearchItem::DeepArray));
+
+    // The Lab busy: two in its queue, and the next of every branch waits for a slot.
+    LabHarness busy(LAB_TABLET, 1,
+                    {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(2)),
+                     Queued(ResearchItem::GuardShip, now, std::nullopt, now + SimDuration::Hours(10))});
+    busy.OpenLab();
+    Assert::IsTrue(busy.Shows(L"The Lab is busy: 2 of 2 in its queue."));
+    Assert::IsTrue(OfferOf(busy.Offers(), ResearchItem::DeepArray).refusal == CommonLogic::ResearchRefusal::QueueFull);
+
+    // No Lab: nothing may be researched; goods short: the stores' words.
+    LabHarness none(LAB_TABLET, 0);
+    Assert::IsTrue(OfferOf(none.Offers(), ResearchItem::SettlerShip).refusal == CommonLogic::ResearchRefusal::NoLab);
+    GameApp::ResearchOffer dear;
+    dear.item = ResearchItem::GovernorsCharter;
+    dear.cost = CommonLogic::ResearchCost(ResearchItem::GovernorsCharter);
+    dear.refusal = CommonLogic::ResearchRefusal::GoodsShort;
+    GameApp::BaseSnapshot poor;
+    poor.pool.materials = {35 * CommonLogic::TENTHS_PER_UNIT, 150 * CommonLogic::TENTHS_PER_UNIT, 30 * CommonLogic::TENTHS_PER_UNIT, 0};
+    Assert::AreEqual(std::wstring(L"Needs 16 materials above the reserve; 5 spare."), GameApp::ResearchRefusalText(dear, poor));
+  }
+
+  TEST_METHOD(TheResearchIsARowOfTheQueuePanelWithItsProgressAndItsCancel)
+  {
+    const SimTime now = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report().asOf;
+    LabHarness harness(LAB_TABLET, 1,
+                       {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(3)),
+                        Queued(ResearchItem::GuardShip, now, std::nullopt, now + SimDuration::Hours(9))});
+    // The rows: the research after the builds, a quarter of the settler ship's twelve hours done.
+    const std::vector<GameApp::BaseScreen::QueueRow> rows = GameApp::BaseScreen::QueueRows(harness.Snapshot(), true);
+    Assert::AreEqual(std::size_t{2}, rows.size());
+    Assert::IsTrue(rows[0].research && rows[0].underWay && rows[0].sign == ModuleKind::Lab);
+    Assert::AreEqual(0.25f, rows[0].progress, 0.001f);
+    Assert::IsTrue(rows[0].site == static_cast<std::uint32_t>(LAB_SITE));
+    Assert::IsTrue(rows[1].research && !rows[1].underWay && rows[1].progress == 0.0f);
+
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"Settler ship") && harness.Shows(L"Research in progress"));
+    Assert::IsTrue(harness.Shows(L"Guard ship") && harness.Shows(L"Research waiting"));
+    Assert::IsTrue(harness.Shows(GameApp::DurationText(SimDuration::Hours(9))), L"The time left on the item under way");
+
+    // A tap on the row opens the Lab's sheet on its research, where each item has Cancel.
+    static_cast<void>(harness.Tap(L"Settler ship"));
+    Assert::IsTrue(harness.Screen().SheetSite() == static_cast<std::uint32_t>(LAB_SITE));
+    Assert::IsTrue(harness.Shows(L"LAB 1 QUEUE · 2 OF 2"));
+    Assert::AreEqual(std::size_t{2}, harness.Count(L"Cancel"));
+    static_cast<void>(harness.TapBeside(
+      L"Researching · done " + GameApp::ClockText(rows[0].finishes, now, harness.Snapshot().startSinceMonday), L"Cancel"));
+    Assert::AreEqual(std::size_t{1}, harness.sent.size());
+    Assert::IsTrue(harness.sent[0].kind == CommonLogic::OrderKind::CancelResearch && harness.sent[0].research == ResearchItem::SettlerShip);
+
+    // An item a later one waits on has no Cancel until that one goes (ADR-031).
+    LabHarness chained(LAB_TABLET, 2,
+                       {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(3)),
+                        Queued(ResearchItem::Freighter, now, std::nullopt, now + SimDuration::Hours(9))});
+    chained.OpenLab();
+    Assert::AreEqual(std::size_t{1}, chained.Count(L"Cancel"));
+  }
+
+  TEST_METHOD(OnAPhoneTheQueueShowsWhatFinishesFirst)
+  {
+    // A build that ends in minutes beside research that ends in hours: the phone's one row is the build.
+    const SimTime now = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report().asOf;
+    LabHarness harness(LAB_PHONE, 1, {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(3))});
+    GameApp::BaseSnapshot snapshot = harness.Snapshot();
+    Assert::AreEqual(std::size_t{1}, GameApp::BaseScreen::QueueRows(snapshot, false).size());
+    Assert::IsTrue(GameApp::BaseScreen::QueueRows(snapshot, false)[0].research);
+    GameApp::BaseQueueEntry build;
+    build.kind = ModuleKind::Mine;
+    build.level = 2;
+    build.duration = CommonLogic::BuildDuration(ModuleKind::Mine, 2);
+    build.done = now + SimDuration::Minutes(5);
+    build.finishes = now + SimDuration::Minutes(5);
+    snapshot.queue.push_back(build);
+    const std::vector<GameApp::BaseScreen::QueueRow> rows = GameApp::BaseScreen::QueueRows(snapshot, false);
+    Assert::AreEqual(std::size_t{1}, rows.size());
+    Assert::IsFalse(rows[0].research);
+    Assert::AreEqual(std::size_t{2}, GameApp::BaseScreen::QueueRows(snapshot, true).size());
+  }
+
+  TEST_METHOD(AnItemResearchedIsNewsAndARefusalSaysWhy)
+  {
+    const SimTime now = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report().asOf;
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.state.levels[static_cast<std::size_t>(ModuleKind::Lab)] = 1;
+    report.state.sites[static_cast<std::size_t>(ModuleKind::Lab)] = LAB_SITE;
+    GameApp::BaseFeed feed;
+    feed.Read(report, now);
+    CommonLogic::ResearchReading reading;
+    reading.report.outpost = report.outpost;
+    reading.report.asOf = now;
+    reading.report.queue = {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(11))};
+    feed.ReadResearch(&reading);
+    Assert::AreEqual(std::size_t{1}, feed.Snapshot(now).research.size());
+
+    // An hour later the item is researched: news, landing on the Lab, and the queue is empty.
+    reading.report.asOf = now + SimDuration::Hours(1);
+    reading.report.queue.clear();
+    reading.report.researched[static_cast<std::size_t>(ResearchItem::SettlerShip)] = true;
+    feed.ReadResearch(&reading);
+    const GameApp::BaseSnapshot later = feed.Snapshot(now + SimDuration::Hours(1));
+    Assert::IsTrue(later.research.empty());
+    const auto news = std::ranges::find(later.rail, std::wstring(L"Settler ship researched"), &GameApp::RailItem::title);
+    Assert::IsTrue(news != later.rail.end());
+    Assert::IsTrue(news != later.rail.end() && news->jump.kind == GameApp::RailJump::Kind::Site &&
+                   news->jump.index == static_cast<std::uint32_t>(LAB_SITE));
+
+    // A start the Lab refused where it landed is news, with why.
+    CommonLogic::OrderRecord record;
+    record.order.id = 21;
+    record.order.kind = CommonLogic::OrderKind::StartResearch;
+    record.order.recipient = report.region;
+    record.order.research = ResearchItem::GuardShip;
+    record.resultKnown = now + SimDuration::Hours(2);
+    record.lapsed = true;
+    record.researchRefusal = CommonLogic::ResearchRefusal::QueueFull;
+    const std::vector<CommonLogic::OrderRecord> records = {record};
+    feed.ReadOrders(records);
+    feed.ReadOrders(records); // heard once
+    const GameApp::BaseSnapshot refused = feed.Snapshot(now + SimDuration::Hours(2));
+    Assert::AreEqual(std::ptrdiff_t{1},
+                     std::ranges::count(refused.rail, std::wstring(L"Guard ship was not researched"), &GameApp::RailItem::title));
+
+    // Away from home there is no Lab, and so no research on the sheet.
+    report.state.atHome = false;
+    GameApp::BaseFeed away;
+    away.Read(report, now);
+    away.ReadResearch(&reading);
+    Assert::IsTrue(away.ResearchOffers(now).empty() && away.Snapshot(now).research.empty());
+  }
+};
+
+} // namespace GameAppTests
