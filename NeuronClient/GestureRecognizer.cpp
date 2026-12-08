@@ -2,6 +2,10 @@
 
 #include "GestureRecognizer.h"
 
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
 namespace NeuronClient
 {
 
@@ -11,6 +15,25 @@ namespace
 [[nodiscard]] Point Minus(Point _a, Point _b) noexcept
 {
   return {_a.x - _b.x, _a.y - _b.y};
+}
+
+/// The turn, in radians in (-pi, pi], of the line from _firstBefore to _secondBefore to the line from
+/// _firstAfter to _secondAfter: clockwise on the screen, whose y points down, is positive.
+[[nodiscard]] float AngleBetween(Point _firstBefore, Point _secondBefore, Point _firstAfter, Point _secondAfter) noexcept
+{
+  const double before =
+    std::atan2(static_cast<double>(_secondBefore.y - _firstBefore.y), static_cast<double>(_secondBefore.x - _firstBefore.x));
+  const double after = std::atan2(static_cast<double>(_secondAfter.y - _firstAfter.y), static_cast<double>(_secondAfter.x - _firstAfter.x));
+  double turn = after - before;
+  while (turn > std::numbers::pi)
+  {
+    turn -= 2.0 * std::numbers::pi;
+  }
+  while (turn <= -std::numbers::pi)
+  {
+    turn += 2.0 * std::numbers::pi;
+  }
+  return static_cast<float>(turn);
 }
 
 [[nodiscard]] InputEvent At(InputKind _kind, Point _position) noexcept
@@ -47,6 +70,78 @@ void GestureRecognizer::Down(const PointerSample& _sample, std::vector<InputEven
   m_state = State::Pinching;
   m_secondId = _sample.pointerId;
   m_second = _sample.position;
+  m_firstAtSecond = m_current;
+  m_secondAtSecond = m_second;
+  m_twoFingers = m_desc.classifyPixels > 0.0f ? TwoFingers::Unclassified : TwoFingers::Pinch;
+}
+
+void GestureRecognizer::TwoFingersTo(Point _first, Point _second, std::vector<InputEvent>& _out)
+{
+  const Point middle = {(_first.x + _second.x) * 0.5f, (_first.y + _second.y) * 0.5f};
+  if (m_twoFingers == TwoFingers::Unclassified)
+  {
+    // What the fingers have done since the second came down: spread, turned, or moved together.
+    const Point start = {(m_firstAtSecond.x + m_secondAtSecond.x) * 0.5f, (m_firstAtSecond.y + m_secondAtSecond.y) * 0.5f};
+    const float apartStart = Distance(m_firstAtSecond, m_secondAtSecond);
+    const float apartNow = Distance(_first, _second);
+    const float spread = std::abs(apartNow - apartStart);
+    const float turned = std::abs(AngleBetween(m_firstAtSecond, m_secondAtSecond, _first, _second));
+    const float arc = turned * (apartStart + apartNow) * 0.5f;
+    const Point moved = Minus(middle, start);
+    const float together = std::hypot(moved.x, moved.y);
+    if (std::max({spread, arc, together}) < m_desc.classifyPixels)
+    {
+      m_current = _first;
+      m_second = _second;
+      return;
+    }
+    // A tilt is a common movement up or down the screen, both fingers going the same way.
+    const float firstDown = _first.y - m_firstAtSecond.y;
+    const float secondDown = _second.y - m_secondAtSecond.y;
+    const bool sameWay = firstDown * secondDown > 0.0f;
+    const bool vertical = std::abs(moved.y) > 2.0f * std::abs(moved.x);
+    if (sameWay && vertical && std::abs(moved.y) >= std::max(spread, arc))
+    {
+      m_twoFingers = TwoFingers::Tilt;
+    }
+    else if (arc > spread && arc >= together)
+    {
+      m_twoFingers = TwoFingers::Twist;
+    }
+    else
+    {
+      m_twoFingers = TwoFingers::Pinch;
+    }
+    // Whatever the fingers did before they were classified is given in the first event.
+    m_current = m_firstAtSecond;
+    m_second = m_secondAtSecond;
+  }
+
+  switch (m_twoFingers)
+  {
+  case TwoFingers::Twist:
+  {
+    InputEvent twist = At(InputKind::Twist, middle);
+    twist.twistRadians = AngleBetween(m_current, m_second, _first, _second);
+    m_current = _first;
+    m_second = _second;
+    _out.push_back(twist);
+    break;
+  }
+  case TwoFingers::Tilt:
+  {
+    const Point before = {(m_current.x + m_second.x) * 0.5f, (m_current.y + m_second.y) * 0.5f};
+    InputEvent tilt = At(InputKind::Tilt, middle);
+    tilt.delta = {0.0f, middle.y - before.y};
+    m_current = _first;
+    m_second = _second;
+    _out.push_back(tilt);
+    break;
+  }
+  default:
+    PinchTo(_first, _second, _out);
+    break;
+  }
 }
 
 void GestureRecognizer::PinchTo(Point _first, Point _second, std::vector<InputEvent>& _out)
@@ -69,7 +164,7 @@ void GestureRecognizer::Move(const PointerSample& _sample, std::vector<InputEven
 {
   if (FollowsSecond(_sample.pointerId))
   {
-    PinchTo(m_current, _sample.position, _out);
+    TwoFingersTo(m_current, _sample.position, _out);
     return;
   }
   if (!Follows(_sample.pointerId))
@@ -78,7 +173,7 @@ void GestureRecognizer::Move(const PointerSample& _sample, std::vector<InputEven
   }
   if (m_state == State::Pinching)
   {
-    PinchTo(_sample.position, m_second, _out);
+    TwoFingersTo(_sample.position, m_second, _out);
     return;
   }
   m_current = _sample.position;

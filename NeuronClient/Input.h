@@ -37,6 +37,8 @@ enum class InputKind : std::uint8_t
   Cancel,    // the pointer was taken away, by the system or another window; whatever it began ends
   Wheel,     // the mouse wheel turned
   Pinch,     // two fingers moved apart or together, or moved together; whatever one finger began was cancelled
+  Twist,     // two fingers turned about each other (D200): only when the recognizer classifies two fingers
+  Tilt,      // two fingers moved up or down the screen together (D200): only when it classifies two fingers
   KeyDown
 };
 
@@ -50,6 +52,8 @@ struct InputEvent
   Point total;               // Pan, PanEnd: the movement since the pointer went down
   float wheelNotches = 0.0f; // Wheel: positive when turned away from the player
   float pinchScale = 1.0f;   // Pinch: the fingers' distance apart now over their distance at the last pinch event
+  float twistRadians = 0.0f; // Twist: the turn since the last event, clockwise on the screen positive
+                             // Tilt: delta.y is the fingers' common movement down the screen since the last event
   Key key = Key::Enter;      // KeyDown
   std::uint8_t number = 0;   // KeyDown of Key::Number: the digit
 };
