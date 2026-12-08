@@ -24,6 +24,12 @@ is a failure. A filter that silently matched nothing would fail that check rathe
 
 Each shard writes its .trx and vstest's run folders under its own directory, TestResults/Shard<n>, so no two
 processes share a path.
+
+A hung test names itself. Each shard's vstest output is streamed as it comes, every line led by its shard number, and
+vstest's console logger reports each test by name as it finishes. Each shard has a deadline, --shard-timeout-minutes
+for all its batches together: past it, its vstest process tree is killed, and the run fails with an error naming the
+test that was most likely running -- the first of the shard's tests, in the order vstest runs them, that never
+reported -- and every test that never finished.
 """
 
 import argparse
@@ -33,10 +39,13 @@ import json
 import os
 import statistics
 import pathlib
+import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import xml.etree.ElementTree as ElementTree
 
@@ -45,6 +54,10 @@ RESULTS = ROOT / 'TestResults'
 TRX = '{http://microsoft.com/schemas/VisualStudio/TeamTest/2010}'
 FILTER_SPECIALS = set('()&|=!~\\')
 COMMAND_LINE_LIMIT = 30000  # CreateProcess takes 32767 characters; leave room for the rest of the line.
+SHARD_TIMEOUT_MINUTES = 10  # Debug's longest shard runs about two and a half minutes on CI (ADR-020).
+# vstest's console logger, at normal verbosity, reports each test as it finishes: "  Passed Name [12 ms]".
+REPORTED = re.compile(r'^\s*(Passed|Failed|Skipped|NotFound|NotExecuted)\s+(\S+)')
+PRINTING = threading.Lock()
 
 
 # Never walked when looking for test projects: tooling, packages and build output hold thousands of files and no project.
@@ -113,7 +126,7 @@ def ShardCommand(vstest, platform, index, batch, tests, folder):
   dlls = list(dict.fromkeys(dll for dll, _ in tests))
   testFilter = '|'.join(f'FullyQualifiedName={Escape(name)}' for _, name in tests)
   return [vstest, *map(str, dlls), f'/Platform:{platform}', f'/Logger:trx;LogFileName=Shard{index}-{batch}.trx',
-          f'/ResultsDirectory:{folder}', f'/TestCaseFilter:{testFilter}']
+          '/Logger:console;verbosity=normal', f'/ResultsDirectory:{folder}', f'/TestCaseFilter:{testFilter}']
 
 
 def Batches(vstest, platform, index, tests, folder):
@@ -132,18 +145,77 @@ def Batches(vstest, platform, index, tests, folder):
   return batches
 
 
-def RunShard(vstest, platform, index, tests):
+ShardOutcome = collections.namedtuple('ShardOutcome', 'index code seconds timedOut unfinished')
+
+
+def RunOrder(tests, discovered):
+  """A batch's tests in the order vstest runs them: each DLL in the order it is named, its tests as they were listed."""
+  dlls = list(dict.fromkeys(dll for dll, _ in tests))
+  return sorted(tests, key=lambda test: (dlls.index(test[0]), discovered[test]))
+
+
+def KillTree(process):
+  """Kills a vstest process and the test hosts it started."""
+  if os.name == 'nt':
+    subprocess.run(['taskkill', '/F', '/T', '/PID', str(process.pid)], capture_output=True)
+  else:
+    try:
+      os.killpg(process.pid, signal.SIGKILL)
+    except ProcessLookupError:
+      pass
+
+
+def Relay(stream, index, finished):
+  """Prints a shard's output as it comes, led by its shard number, and counts each test it reports finished."""
+  for line in stream:
+    line = line.rstrip()
+    reported = REPORTED.match(line)
+    if reported:
+      with PRINTING:
+        finished[ShortName(reported.group(2))] += 1
+    with PRINTING:
+      print(f'[shard {index}] {line}', flush=True)
+
+
+def RunShard(vstest, platform, index, tests, discovered, timeoutSeconds):
   folder = RESULTS / f'Shard{index}'
   shutil.rmtree(folder, ignore_errors=True)  # a stale .trx from an earlier run would count as a result of this one
   started = time.monotonic()
+  deadline = started + timeoutSeconds
   code = 0
-  outputs = []
+  finished = collections.Counter()
+  order = []
   # A shard whose filter would not fit one command line runs as consecutive batches; Results reads every .trx in its folder.
-  for batch, tests in enumerate(Batches(vstest, platform, index, tests, folder), start=1):
-    run = subprocess.run(ShardCommand(vstest, platform, index, batch, tests, folder), cwd=ROOT, capture_output=True, text=True)
-    code = code or run.returncode
-    outputs.append((run.stdout + run.stderr).rstrip())
-  return index, code, '\n'.join(outputs), time.monotonic() - started
+  batches = Batches(vstest, platform, index, tests, folder)
+  for batch in batches:
+    order.extend(RunOrder(batch, discovered))
+
+  def Unfinished():
+    left = collections.Counter(finished)
+    unfinished = []
+    for test in order:
+      if left[ShortName(test[1])] > 0:
+        left[ShortName(test[1])] -= 1
+      else:
+        unfinished.append(test)
+    return unfinished
+
+  for batch, batchTests in enumerate(batches, start=1):
+    group = {'creationflags': subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == 'nt' else {'start_new_session': True}
+    process = subprocess.Popen(ShardCommand(vstest, platform, index, batch, batchTests, folder), cwd=ROOT, stdout=subprocess.PIPE,
+                               stderr=subprocess.STDOUT, text=True, encoding='utf-8', errors='replace', **group)
+    relay = threading.Thread(target=Relay, args=(process.stdout, index, finished), daemon=True)
+    relay.start()
+    try:
+      process.wait(timeout=max(0.0, deadline - time.monotonic()))
+    except subprocess.TimeoutExpired:
+      KillTree(process)
+      process.wait()
+      relay.join(timeout=10)
+      return ShardOutcome(index, code or 1, time.monotonic() - started, True, Unfinished())
+    relay.join()
+    code = code or process.returncode
+  return ShardOutcome(index, code, time.monotonic() - started, False, Unfinished())
 
 
 def Results(folder):
@@ -186,6 +258,8 @@ def Main():
   parser.add_argument('--jobs', type=int, default=os.cpu_count() or 4, help='vstest processes to run at once')
   parser.add_argument('--vstest', help='the vstest.console.exe to run; found with vswhere when not given')
   parser.add_argument('--durations', type=pathlib.Path, help='JSON of earlier test durations, used to pack the shards and rewritten after the run')
+  parser.add_argument('--shard-timeout-minutes', type=float, default=SHARD_TIMEOUT_MINUTES,
+                      help='how long one shard may run, all its batches together, before it is killed and the run fails')
   arguments = parser.parse_args()
   started = time.monotonic()
 
@@ -204,6 +278,7 @@ def Main():
     return 1
 
   tests = [(dll, name) for dll, names in listed for name in names]
+  discovered = {test: position for position, test in enumerate(tests)}
   durations = {}
   if arguments.durations and arguments.durations.is_file():
     try:
@@ -219,17 +294,25 @@ def Main():
   failures = []
   try:
     with concurrent.futures.ThreadPoolExecutor(max_workers=shardCount) as pool:
-      outcomes = list(pool.map(lambda pair: RunShard(vstest, arguments.platform, pair[0] + 1, pair[1]), enumerate(shards)))
+      outcomes = list(pool.map(lambda pair: RunShard(vstest, arguments.platform, pair[0] + 1, pair[1], discovered,
+                                                     arguments.shard_timeout_minutes * 60), enumerate(shards)))
   except RuntimeError as error:
     print(f'RunTests: {error}', file=sys.stderr)
     return 1
   Say('RunTests: every shard has finished')
-  for index, code, output, seconds in outcomes:
-    print(f'::group::Shard {index} ({len(shards[index - 1])} tests, {seconds:.0f}s, exit code {code})')
-    print(output)
-    print('::endgroup::')
-    if code != 0:
-      failures.append(f'shard {index}: vstest exited with {code}')
+  timedOut = []
+  for outcome in outcomes:
+    print(f'RunTests: shard {outcome.index}: {len(shards[outcome.index - 1])} tests, {outcome.seconds:.0f}s, exit code {outcome.code}'
+          + (', timed out' if outcome.timedOut else ''))
+    if outcome.timedOut:
+      running = outcome.unfinished[0][1] if outcome.unfinished else 'none: every test had reported'
+      never = ', '.join(name for _, name in outcome.unfinished) or 'none'
+      timedOut.append(f'shard {outcome.index} timed out after {arguments.shard_timeout_minutes:g} min and was killed. '
+                      f'Most likely running: {running}. Never finished ({len(outcome.unfinished)}): {never}')
+    elif outcome.code != 0:
+      failures.append(f'shard {outcome.index}: vstest exited with {outcome.code}')
+  for line in timedOut:
+    print(f'::error::RunTests: {line}', flush=True)
 
   # Every listed test has exactly one result, and every result is a pass.
   expected = collections.Counter((dll.stem.lower(), ShortName(name)) for dll, name in tests)
@@ -249,8 +332,10 @@ def Main():
     arguments.durations.parent.mkdir(parents=True, exist_ok=True)
     arguments.durations.write_text(json.dumps(measured, indent=0, sort_keys=True), encoding='utf-8')
 
-  if failures:
+  if failures or timedOut:
     print('RunTests: FAILED', file=sys.stderr)
+    for line in timedOut:
+      print(f'  {line}', file=sys.stderr)
     for failure in failures:
       print(f'  {failure}', file=sys.stderr)
     return 1

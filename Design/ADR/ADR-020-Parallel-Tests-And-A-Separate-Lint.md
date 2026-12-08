@@ -54,6 +54,21 @@ Four concurrent shards do not get four times the throughput. Summed over the sha
 
 The seven at the top are 199 s of the 256 s the suites took that run. Every other test took under 4 s, and the five suites besides GameLogicTests took under 0.1 s together. The longest test is the floor under the test step: no shard can finish before it does, and under four-way contention it took 62–139 s on the runs measured here.
 
+## Amended: a hung test names itself (8 December 2026)
+
+CI run 48020055179 hung in the test step until the job's 30-minute limit cancelled it. `RunTests.py` printed nothing per test and wrote no `.trx`, so nothing said which test had hung. The same code passed on the next run, so it was most likely the runner, but nothing in the log could show it.
+
+- **Each shard's output streams as it comes.** Every line is led by `[shard <n>]`. Each vstest run adds `/Logger:console;verbosity=normal`, which prints each test by name as it finishes. Before, a shard's output was printed only once every shard had ended.
+- **Each shard has a deadline,** `--shard-timeout-minutes`, for all its batches together. The default is 10; CI passes 6, which is over twice the longest shard and fires before the job's limit. Past it, the shard's vstest process tree is killed (`taskkill /T` on Windows, the process group elsewhere).
+- **The run then fails with a name.** One `::error::` line names the shard and the test most likely running, then lists every test of the shard that never reported finishing. The console logger reports a test only when it ends, so "most likely running" is inferred. It is the first of the shard's tests, in the order vstest runs them, that never reported: each suite in the order it is named, its tests as they were listed.
+- **The rest is unchanged.** The packing by duration, the batches under the command-line limit, the `.trx` per shard, and the check that every listed test ran once and passed all stand. A killed shard's tests show in that check as listed and not run, beside the error.
+
+Checked on Linux with a stand-in for `vstest.console.exe`, a script that lists six tests a suite, prints the console logger's lines and writes a `.trx`:
+- With every test passing, 36 of 36 ran and passed, and the shards' lines interleave in the log as they come.
+- With one test made to hang, and a test host of its own left sleeping, its shard was killed at the deadline. The error named that test and the seven after it in the shard. The run exited 1, and neither process was left behind.
+
+The Windows run, with the real vstest and its console logger's own wording, is CI's.
+
 ## What this forecloses
 
 - **Tests run concurrently, in separate processes.** A test that touches the file system uses a folder named for that test, under the temp directory, and no other test uses that folder. On every branch open when this was written, all four tests that write files already do: `VectorZeroSaveArchiveTests`, `VectorZeroRunFileTests`, `VectorZeroVisitsTest` and `VectorZeroTruthTest`. No checker enforces this, so it is a review rule. The same goes for anything else process-wide and outside the process, such as a named mutex, a registry key or a fixed port.

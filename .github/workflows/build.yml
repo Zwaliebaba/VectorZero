@@ -239,6 +239,12 @@ jobs:
       # packed longest-first from the durations an earlier run measured, kept in the Actions cache
       # (a pull request reads main's). The file only decides which shard a test lands in, never
       # whether it runs; with no cache the script deals round-robin and the run is merely slower.
+      #
+      # A HUNG TEST NAMES ITSELF. Each shard's output streams into this log as it comes, a test per
+      # line as it finishes, and a shard that runs past --shard-timeout-minutes is killed and fails
+      # the step with an ::error:: naming the test most likely running and those that never finished
+      # (ADR-020). Six minutes is over twice the longest shard, and fires before the job's 30-minute
+      # limit, which leaves the tests about nine minutes after the build.
       # x64 only: the runner cannot execute the ARM64 binaries the other leg cross-compiled.
       - name: Restore the test durations
         if: matrix.platform == 'x64'
@@ -253,7 +259,7 @@ jobs:
         shell: pwsh
         run: |
           python Build\RunTests.py --configuration $env:CONFIGURATION --platform $env:PLATFORM `
-            --durations TestResults\Durations.json
+            --durations TestResults\Durations.json --shard-timeout-minutes 6
           $testExitCode = $LASTEXITCODE
           if ($testExitCode -ne 0) {
             Get-ChildItem TestResults -Recurse -Filter '*.trx' | ForEach-Object {
