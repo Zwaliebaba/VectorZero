@@ -45,6 +45,10 @@ struct RailCard
 /// coming up when it ends. At most _newsShown news cards are kept.
 [[nodiscard]] std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShown = 3);
 
+/// The Lab's queue as the rail's "coming up": each item, when it is researched, and a jump to the Lab
+/// (ADR-031, ADR-042). Empty where no Lab stands.
+[[nodiscard]] std::vector<RailItem> ResearchRailItems(const BaseSnapshot& _base);
+
 /// How the rail is laid out (D103): a column of cards on the right edge of a landscape tablet or
 /// the desktop, a strip along the bottom of a phone or a portrait tablet.
 enum class RailForm : std::uint8_t

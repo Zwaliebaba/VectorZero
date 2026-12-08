@@ -962,6 +962,35 @@ public:
     Assert::AreEqual(std::wstring(L"07:08"), cards.back().when);
   }
 
+  // The Lab's queue is set in motion like a build (D50): each item is coming up, and the soonest is
+  // the next news, where the rail said "Nothing is due" before (SA.7).
+  TEST_METHOD(ResearchIsComingUpAndSetsTheNextNews)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    BaseSnapshot base = fixture.Snapshot();
+    base.queue.clear();
+    GameApp::BaseResearchEntry settler;
+    settler.item = CommonLogic::ResearchItem::SettlerShip;
+    settler.duration = CommonLogic::SimDuration::Hours(12);
+    settler.done = base.now + settler.duration;
+    settler.finishes = *settler.done;
+    GameApp::BaseResearchEntry guard = settler;
+    guard.item = CommonLogic::ResearchItem::GuardShip;
+    guard.done.reset();
+    guard.finishes = settler.finishes + settler.duration;
+    base.research = {settler, guard};
+    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base);
+    const auto comingUp = [&cards](std::wstring_view _title)
+    {
+      return std::ranges::any_of(cards, [_title](const GameApp::RailCard& _card)
+                                 { return _card.heading == RailHeading::ComingUp && _card.title == _title; });
+    };
+    Assert::IsTrue(comingUp(L"Settler ship researched"));
+    Assert::IsTrue(comingUp(L"Guard ship researched"));
+    Assert::IsTrue(cards.back().heading == RailHeading::NextNews);
+    Assert::AreEqual(std::wstring(L"Settler ship researched"), cards.back().title);
+  }
+
   TEST_METHOD(AFullStoreThatStillFillsIsAWarning)
   {
     // D128's start is below the limits: no warning on the first screen.
@@ -974,12 +1003,9 @@ public:
     fixture.AdvanceTo(At(std::int64_t{9} * 24 * 60));
     cards = GameApp::RailCards(fixture.Snapshot());
     Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(warnings()));
-    // The warning leads, among what needs the player (D127); the free sites follow it as a hint, which
-    // is no decision and is not counted as one (D182).
+    // The warning leads, among what needs the player (D127).
     Assert::IsTrue(cards[0].loss && cards[0].heading == RailHeading::NeedsYou);
     Assert::AreEqual(std::wstring(L"Materials store full"), cards[0].title);
-    Assert::AreEqual(std::wstring(L"Three free sites: what to build next?"), cards[1].title);
-    Assert::IsTrue(cards[1].heading == RailHeading::Hint);
 
     // Spending below the limit takes the warning away.
     Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
@@ -1035,7 +1061,7 @@ public:
         Assert::IsTrue(layout.rail.left > viewport.width * 0.5f);
         Assert::IsTrue(layout.rail.bottom == viewport.height);
       }
-      Assert::IsTrue(harness.Shows(L"Three free sites: what to build next?"));
+      Assert::IsTrue(harness.Shows(L"EVENTS"));
       Assert::IsTrue(harness.Shows(L"LIVE"));
     }
   }
@@ -1132,11 +1158,13 @@ public:
     }
   }
 
-  TEST_METHOD(ADecisionCardJumpsToTheSiteItConcerns)
+  TEST_METHOD(AHintsJumpOpensTheFreeSiteItNames)
   {
     BaseHarness harness(BASE_TABLET);
     static_cast<void>(harness.Frame());
-    static_cast<void>(harness.Tap(L"Three free sites: what to build next?"));
+    // A hint's jump to a free site (SA.7), as a tap on its card makes it.
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Site, FreeSite(harness.Fixture().Snapshot())});
+    static_cast<void>(harness.Frame());
     const std::optional<std::uint32_t> site = harness.Screen().SheetSite();
     Assert::IsTrue(site.has_value());
     Assert::IsFalse(harness.Fixture().Snapshot().sites[*site].kind.has_value());

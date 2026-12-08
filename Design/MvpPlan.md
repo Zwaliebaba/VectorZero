@@ -18,7 +18,7 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 | SA.4 The scenario | Done: #57, run as a hosted first week, #58, with its hooks, #59, and as the default launch, #60 (ADR-033, ADR-035). Opportunities and trade news on the rail: #70 (ADR-033's "Extended: the seat's view of the stream"). |
 | SA.5 The base view | Built: #51 and #55 (ADR-030). Its "done when" asks for a run on the ARM64 tablet, which is the owner's and is not yet recorded. |
 | SA.6 The event rail | Done: #51, with the raid cards of #61 (ADR-036), and one raid as one story, #69 (D163, D167). |
-| SA.7 The chamberlain's hints | Not started. |
+| SA.7 The chamberlain's hints | Built (ADR-042): D184's steps with D190's two research items and D192's onward survey, and D118's threat and old light. A newcomer on the hints alone reaches D50's first session about an hour into the run. |
 | SA.8 Tap a body to zoom | Done: #65 (ADR-037). |
 | SA.9 Retirement | Built on `claude/stage-a-retirement`: the seat screens, the drill and `--desk` are gone, and the CI smoke runs on the first week only. |
 | SA.10 The logs G0 needs | Done: #66 (ADR-038). |
@@ -26,13 +26,11 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-006). And, built after the pause began: the system map's look, #75 (D175 to D178, ADR-040), and the outpost's look, #76 (D179 to D182, ADR-041).
 
 **Not started.**
-- SA.7, the chamberlain's hints (D118).
 - All of stage B (2.2).
 
 **Built since the pause: research orders.** The seat starts and cancels research with order kinds 17 (`StartResearch`) and 18 (`CancelResearch`), from the Lab's site sheet, and the Lab's queue is a row of the build-queue panel (ADR-031, "Extended: research orders"). With them, a scripted newcomer has D50's three things in flight and a standing answer 9 minutes into the run, where it took until Command 2, about 16 hours in, before (ADR-038, "Measured again"). A format-12 save from before them still loads (ADR-006).
 
 **What stands between the tree and G0:**
-- SA.7's hints, since G0 judges the newcomer's first session "with only the hints" (D116);
 - the owner's runs of the first week on the device, below.
 
 **The owner's readings**, which the work could not settle, were answered on 7 December 2026 as D168 to D174 (`Overhaul.md` 2.14), and the Whys of D164 to D166 were confirmed. None is open.
@@ -123,7 +121,7 @@ The loop is on screen at the end of stage 4, before the map exists, so that the 
 | **SA.4** | The scenario: the Valen, Hollin, Cradle and Veil layout (D107), the start of D94, and the scripted raider scout on day 3, with at least a day of warning. | Tests (ADR-033): the layout's distances match 3.1; the start matches D94 and D128; the scout is sighted at least a day ahead and arrives on day 5, and a guard ship holds against it; the week-2 raid arrives on day 11; D120's stream offers 56±3 in 14 days, in 3.1's mix, each expiring on time; catch-up across saves gives the same state hash. |
 | **SA.5** | The base view, in `NeuronClient` and `GameApp`: the lit body with its sites (D102); tapping a site opens its sheet; the queue panel and the top bar. | **Run:** on x64, and on the ARM64 tablet. |
 | **SA.6** | The event rail (D92, D103): decisions, news, in flight, coming up, and next news. | To be set with the task. |
-| **SA.7** | The chamberlain's hints (D118). | To be set with the task. |
+| **SA.7** | The chamberlain's hints (D118). | Test (ADR-042): a scripted newcomer on the hosted first week, who does only what the shown hints point at, reaches D50's first session, three things in flight and a standing answer, and writes the `first-session` milestone in the first sitting. Never more than two hints are shown; a hint that has left does not come back; a run restored from its save shows the same hints. **Run:** on x64. |
 | **SA.8** | Tap a body to zoom (D100), within the home group, reusing the tilted map of D59. The trader's ship becomes visible on the map here, by ADR-032's plan (D140); until then a trade shows on the rail as news when the ship docks. | To be set with the task. |
 | **SA.9** | Retirement (D117): the list screens, the drill and the dashboard capture, and `--desk`'s launch of the Ruler's Desk with them. The first week is already the default launch (D138). | The application smoke test in CI runs on the new screens only: its `--desk` run goes. |
 | **SA.10** | The visit and return logs G0 needs: the length of each visit, and the days returned. | Three tests (ADR-038). `GameLogicTests`' `FirstSessionTests`: a first week run at speed through the run host, with a scripted player who queues builds and sends a standing answer, writes one `first-session` row to `Milestones.csv` at the moment the third thing went in flight, naming what was in flight; a run with two things in flight, or with no standing answer, writes none; and a restored run writes no second row. `GameAppTests`' `VisitLogTests`: a week of scripted visits fed through the visit tracker, the record and the file, six days of seven with one visit past midnight, gives `Visits.csv` rows with the expected lengths and local times, and pins the file's header. `Tools/G0Report/TestReport.py`, run in CI: the report on a fixture run folder in that format gives the expected days returned, visits a day, means of the first and last three days, median lengths by day and over days 1 to 4, and the first session's visit. |
@@ -859,6 +857,7 @@ None of G2's eleven is dropped outright. Questions 4, 6, 8 and 9 lose their Arde
 | ADR-039 | CI runs what a change needs | none: CI, outside the plan |
 | ADR-040 | The system map's look (D175 to D178) | SA.8, after the pause |
 | ADR-041 | The outpost's look, and the planet shader (D179 to D182) | SA.5, after the pause |
+| ADR-042 | The chamberlain's hints (D118, D184, D190, D192) | SA.7 |
 
 ADR-006's save format has a section for each format and each extension of format 12, in the order they landed: format 12 itself (SA.1); as SA.4 extends it; the outpost report and the build orders; research (SA.2); as SA.3 extends it; the ship orders; the seat's view of the opportunities; research orders, the first to leave earlier saves readable; and format 12 as a whole, in byte order. ADR-031 and ADR-033 each carry a "Universe format 12, extended" section of their own. Each ADR's status line says what it implements.
 

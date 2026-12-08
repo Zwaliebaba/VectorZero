@@ -152,6 +152,7 @@ public:
 TEST_CLASS(FirstSessionTests)
 {
 public:
+  // The standing answer first, the third thing in flight after it.
   TEST_METHOD(ThreeThingsInFlightAndAStandingAnswerAreLoggedOnce)
   {
     FirstSessionBench bench(L"VectorZeroFirstSessionTest");
@@ -191,6 +192,51 @@ public:
     bench.RunTo(reached + SimDuration::Hours(4));
     Assert::IsTrue(bench.run.WriteLogs(bench.folder));
     Assert::AreEqual(std::size_t{2}, bench.MilestoneLines().size());
+    bench.Clean();
+  }
+
+  // The milestone is the first moment both hold, in either order (ADR-038, amended): a standing
+  // answer set while three things are in flight is logged at the moment it is sent.
+  TEST_METHOD(AStandingAnswerSetWhileThreeAreInFlightIsLogged)
+  {
+    FirstSessionBench bench(L"VectorZeroFirstSessionSecondTest");
+    bench.RunTo(SimTime::Start() + SimDuration::Minutes(1));
+    bench.Build(ModuleKind::Command);
+    bench.Build(ModuleKind::Lab, 3);
+    bench.RunUntilCommand(2);
+    bench.Build(ModuleKind::Mine);
+    bench.Build(ModuleKind::Habitat, 4);
+    bench.RunTo(bench.run.Now() + SimDuration::Minutes(1));
+    Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+    Assert::AreEqual(std::size_t{1}, bench.MilestoneLines().size(), L"Three in flight, and no standing answer yet");
+
+    const SimTime set = bench.run.Now();
+    bench.SetStandingAnswer();
+    bench.RunTo(set + SimDuration::Hours(1));
+    Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+    const std::vector<std::string> lines = bench.MilestoneLines();
+    Assert::AreEqual(std::size_t{2}, lines.size());
+    const std::string expected = std::string(CommonLogic::FIRST_SESSION_MILESTONE) + "," +
+                                 CommonLogic::FormatRunTime(set, CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Valen)) + ",";
+    Assert::IsTrue(lines[1].starts_with(expected), std::wstring(lines[1].begin(), lines[1].end()).c_str());
+    bench.Clean();
+  }
+
+  // Once the third thing has landed, a standing answer set after it does not make the moment.
+  TEST_METHOD(AStandingAnswerSetAfterTheThirdHasLandedIsNot)
+  {
+    FirstSessionBench bench(L"VectorZeroFirstSessionLateTest");
+    bench.RunTo(SimTime::Start() + SimDuration::Minutes(1));
+    bench.Build(ModuleKind::Command);
+    bench.Build(ModuleKind::Lab, 3);
+    bench.RunUntilCommand(2);
+    bench.Build(ModuleKind::Mine);
+    bench.Build(ModuleKind::Habitat, 4);
+    bench.RunTo(bench.run.Now() + SimDuration::Days(1));
+    bench.SetStandingAnswer();
+    bench.RunTo(bench.run.Now() + SimDuration::Hours(1));
+    Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+    Assert::AreEqual(std::size_t{1}, bench.MilestoneLines().size());
     bench.Clean();
   }
 

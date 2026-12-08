@@ -29,19 +29,32 @@ class AnswerSheet
 public:
   /// Opens the sheet on the _situation-th situation of the seat's view, with nothing chosen yet.
   void Open(std::uint32_t _situation) noexcept;
+  /// Opens the sheet on the standing answer alone to situations of _kind (SA.7), with nothing to
+  /// answer: what a hint opens before the first threat comes.
+  void OpenStanding(CommonLogic::SituationKind _kind) noexcept;
   void Close() noexcept
   {
     m_situation.reset();
+    m_standingKind.reset();
   }
   [[nodiscard]] std::optional<std::uint32_t> Situation() const noexcept
   {
     return m_situation;
+  }
+  [[nodiscard]] std::optional<CommonLogic::SituationKind> StandingKind() const noexcept
+  {
+    return m_standingKind;
+  }
+  [[nodiscard]] bool IsOpen() const noexcept
+  {
+    return m_situation.has_value() || m_standingKind.has_value();
   }
 
   AnswerSheetResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const AnswerOffer& _offer);
 
 private:
   std::optional<std::uint32_t> m_situation;
+  std::optional<CommonLogic::SituationKind> m_standingKind;
   std::optional<std::size_t> m_chosen;   // the answer chosen, by index
   std::optional<std::size_t> m_standing; // the standing order chosen, by index, until sent
 };
