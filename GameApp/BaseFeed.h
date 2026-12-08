@@ -62,8 +62,8 @@ public:
     return m_report.has_value() ? &*m_report : nullptr;
   }
 
-  /// What the base view draws at _now. Its rail holds the first decision (D106) while a site is free,
-  /// and the news this feed has kept, newest last.
+  /// What the base view draws at _now. Its rail holds the news this feed has kept, newest last; the
+  /// nudge to build on a free site (D106) is the chamberlain's first hint now (SA.7, ChamberlainRail).
   [[nodiscard]] BaseSnapshot Snapshot(CommonLogic::SimTime _now) const;
 
   /// Every module that could go on _site at _now: its next level, allowed or not, and why. On a free

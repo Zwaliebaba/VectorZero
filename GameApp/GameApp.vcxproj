@@ -189,6 +189,7 @@
     <ClInclude Include="BodyCard.h" />
     <ClInclude Include="BriefingScreen.h" />
     <ClInclude Include="BriefingText.h" />
+    <ClInclude Include="ChamberlainRail.h" />
     <ClInclude Include="Client.h" />
     <ClInclude Include="ComingScreen.h" />
     <ClInclude Include="DelayBarLayout.h" />
@@ -253,6 +254,7 @@
     <ClCompile Include="BodyCard.cpp" />
     <ClCompile Include="BriefingScreen.cpp" />
     <ClCompile Include="BriefingText.cpp" />
+    <ClCompile Include="ChamberlainRail.cpp" />
     <ClCompile Include="Client.cpp" />
     <ClCompile Include="ComingScreen.cpp" />
     <ClCompile Include="DelayBarLayout.cpp" />

@@ -184,6 +184,7 @@
     <ClInclude Include="Arden.h" />
     <ClInclude Include="Briefing.h" />
     <ClInclude Include="Catalogue.h" />
+    <ClInclude Include="ChamberlainHint.h" />
     <ClInclude Include="DelayBar.h" />
     <ClInclude Include="Desk.h" />
     <ClInclude Include="Doctrine.h" />
@@ -225,6 +226,7 @@
     <ClCompile Include="AnswerComparison.cpp" />
     <ClCompile Include="Arden.cpp" />
     <ClCompile Include="Briefing.cpp" />
+    <ClCompile Include="ChamberlainHint.cpp" />
     <ClCompile Include="DelayBar.cpp" />
     <ClCompile Include="Desk.cpp" />
     <ClCompile Include="Doctrine.cpp" />

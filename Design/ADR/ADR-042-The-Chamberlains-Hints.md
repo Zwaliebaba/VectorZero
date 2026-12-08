@@ -1,0 +1,106 @@
+# ADR-042 — The chamberlain's hints
+
+Status: accepted for review, 8 December 2026. SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, in the hint style D182 gave the rail (ADR-041).
+
+## Context
+
+D118 says stage A teaches through the chamberlain's first-encounter hints, as cards on the rail: the first build, research, old light and threat. D184 sets the first session out step by step. D182 gave hints their own style on the rail, kept out of the count of decisions, and moved the one nudge the rail had, what to build on the free sites (D106), into it.
+
+The brief for SA.7 asked for these things:
+- Each hint fires once, on its trigger.
+- Each leaves the rail when its done condition is met or overtaken.
+- The hints survive save and restore.
+- Never more than one or two are shown at once.
+- A newcomer who does only what the hints point at reaches D50's first session.
+
+Two things in the tree shaped the decision:
+- **There was a hint store already:** `GameApp/Hints.h`, Interface.md 10.2's six first-encounter hints for the Ruler's Desk. It remembers the hints seen in `Hints.txt`, in the run folder and not in `Run.sav`. It is the client's, so a test in `GameLogicTests` cannot reach it.
+- **The first week had no way to set a standing answer before a threat.** The answer sheet opens only on a situation. D184's standing answer is set on day 1, and the first unknown contact is heard on Tuesday evening.
+
+## Decision
+
+### The hints hold no state of their own
+
+**`CommonLogic::ChamberlainHintsAt(view, system, now)` is the hint engine:** a pure function of the seat's view, the client's own map and the time. It returns the hints shown, at most `MAX_SHOWN_HINTS` (2), in `HintKind`'s order. Each hint carries what it points at (`HintPoint`):
+- a module and its site;
+- a ship to build, or a docked ship and where to send it;
+- the Lab;
+- a standing answer;
+- a situation;
+- a contact.
+
+`PendingHintsAt` gives every hint due before the cut.
+
+**Every trigger and every done condition reads only what never goes back,** so nothing needs to remember a hint:
+- an order the seat has sent, which `PlaceView` keeps and the save keeps with it;
+- a level the home outpost's report shows standing or queued;
+- a situation once heard, or once applied or ended.
+
+A hint that has left the rail cannot come back. A run restored from its save shows the same hints. Nothing new is saved: `Run.sav` keeps its frame, the universe keeps its format, and `Hints.txt` is not used.
+
+An order refused or lapsed when it landed does not count, since it was never carried out. At home an order lands as it is sent, so the hint it would have done stays on the rail. Canceling a build does not bring its hint back: the order was sent.
+
+### What is shown, and in what order
+
+| Hint | Shown from | Done when |
+|---|---|---|
+| Threat (D118) | the first unknown contact inbound is heard | an answer or a standing answer sent since it opened; or its situation applied or ended |
+| Old light (D118) | the same situation, when it names its contact | any order sent since it opened; or its situation ended |
+| First build (D118, D184) | the first report of the home outpost | Mine 2 and a Shipyard each sent, or standing or queued |
+| Standing answer (D184) | the first build is done | a standing answer sent |
+| Survey ship (D184) | the Shipyard stands | a survey ship sent to survey |
+| Lab (D184) | the first build is done and the Shipyard stands | a Lab sent, or standing or queued |
+| Research (D118, D184) | the Lab stands | anything researched (see below) |
+| Array (D184) | the first build is done and the Shipyard stands | an Array sent, or standing or queued |
+
+**The first build points at Mine 2, then at a Shipyard on the first free site.** It is the free-sites nudge of D106 and D182, made one of the chamberlain's: "Your first build: Mine 2", then "Next: a Shipyard on a free site". `BaseFeed` no longer makes a free-sites card.
+
+**The survey ship points at the Shipyard until a survey ship stands docked, then at that ship.** It goes to the nearest body of the home group the seat has no survey of, which is Veil from Cradle. While the ship builds, the hint says so, and a tap opens the Shipyard.
+
+**Old light and the threat come first while they stand.** They are what is happening now, and the steps can wait a visit.
+
+**Two of D184's steps are in a different order on the rail than in D184's list:**
+- **The standing answer comes straight after the first build,** not last. It does nothing until a threat comes. D50's first session is the moment the standing answer has been set and three things are in flight, so it has to be set before that moment rather than after the last step.
+- **The Lab comes before Array 1.** D184's builds take 8 to 21 minutes and one crew builds them one after the other, so they never overlap the survey ship's flight for long. The settler ship's twelve hours of research is the third thing that is still in flight when the survey ship flies, and it can only start once the Lab stands. With the Lab first, a newcomer on the hints has the survey ship flying, the research under way and Array 1 building at once, at 07:51 on the first morning.
+
+### The research hint waits on research orders
+
+The seat has no order to start research yet; research orders are being built as order kinds 17 and 18 (`MvpPlan.md`, "Not started"). Until they land, the research hint points at the Lab and leaves only once an item is researched, which the seat cannot cause. When they land, its done condition becomes "a research order sent", and the newcomer's test sends one. Without research, the newcomer never has three things in flight: every D184 step is done by 07:51 and at most two are ever in flight. This was measured on the hosted first week, built for Linux, by stepping a scripted newcomer ten minutes at a time and reading `ThingsInFlight`.
+
+### On the rail
+
+**`GameApp::ChamberlainRailItems` turns the shown hints into rail items** of `RailSection::Hint`. The system screen adds them with the seat's other items, the raids and the opportunities, so they are the seat's and carry no base's name. Each one's words are `HintRailItem`'s. A tap lands where it points:
+- a site opens its sheet on the home base;
+- the Shipyard opens its sheet, with its ships;
+- `RailJump::Kind::Ship`, new, opens a docked ship's send sheet;
+- `RailJump::Kind::Standing`, new, opens the standing answer alone;
+- `RailJump::Kind::Answer` opens the threat's answer sheet;
+- `RailJump::Kind::Map`, new, takes the system screen out to the map.
+
+**The answer sheet has a standing-only mode,** `AnswerSheet::OpenStanding(kind)`:
+- It shows the kind of situation and a line on what a standing order is for.
+- It shows the region's three answers with the one that stands.
+- Its button is "Set it", offered even when the choice is the answer that already stands, since setting it is the decision (D50).
+- `BaseOrders::standingOffer` and `setStanding` send the order to the home region.
+
+### Not changed
+
+- **Interface.md 10.2's hints** stay as they are under `--desk`, with `Hints.txt`, until SA.9 retires the Ruler's Desk.
+- **No hint is about B's firsts.** SB.11 adds those on this engine.
+
+## What it forecloses
+
+- **A hint whose done condition is something the seat did not send or hear,** such as "the player has looked at the map", needs state the view does not hold. Adding one is a change to this ADR: either a fact the view keeps, or a store of hints seen.
+- **The order of `HintKind` is the order of the rail.** Reordering it reorders what a newcomer is told first.
+- **Old light needs a contact the seat has heard of in a situation.** Array 1 gives nothing yet (`Module.h`), so in the first week the first old light is the raider scout, heard on Tuesday evening, and its hint comes with the threat's.
+
+## Tests
+
+- `GameLogicTests::ChamberlainHintTests`, on the hosted first week:
+  - a newcomer who does only what the shown hints point at reaches D50's first session and writes the `first-session` milestone in the first sitting, having been shown D184's steps;
+  - the first hint is the first build, and canceling does not bring it back;
+  - the hints are the same after a restore;
+  - the first threat brings the threat and old-light hints, and an answer takes both away.
+- `GameAppTests::ChamberlainRailTests`:
+  - the first-build hint opens the Mine's site, then turns to the Shipyard;
+  - the standing hint opens the standing answer alone, counts as no decision, sends `SetStandingAnswer` on "Set it" and leaves.

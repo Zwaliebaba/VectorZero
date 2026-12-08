@@ -345,8 +345,84 @@ std::optional<AnswerOffer> AnswerOfferFor(const SeatFeed& _feed, const SeatOrder
   return offer;
 }
 
+namespace
+{
+
+/// The home region: the home outpost's, or the seat's first.
+[[nodiscard]] const CommonLogic::BriefRegion* HomeRegion(const SeatFeed& _feed)
+{
+  if (!_feed.Ready())
+  {
+    return nullptr;
+  }
+  if (const std::span<const CommonLogic::OutpostReading> outposts = _feed.view->Outposts(); !outposts.empty())
+  {
+    return FindRegion(*_feed.brief, outposts.front().report.region);
+  }
+  return _feed.brief->regions.empty() ? nullptr : &_feed.brief->regions.front();
+}
+
+/// The standing answer alone to situations of _kind in the home region (SA.7): its three answers,
+/// which one stands, and when a change would land.
+[[nodiscard]] std::optional<AnswerOffer> StandingOfferFor(const SeatFeed& _feed, const SeatOrders& _orders,
+                                                          CommonLogic::SituationKind _kind, SimDuration _startSinceMonday)
+{
+  const CommonLogic::BriefRegion* region = HomeRegion(_feed);
+  if (region == nullptr)
+  {
+    return std::nullopt;
+  }
+  const KnownDoctrine known = KnownDoctrineOf(*region, *_feed.view);
+  const CommonLogic::Response standing = known.doctrine.AnswerTo(_kind);
+  const std::wstring regionName = RegionName(_feed, region->region);
+  AnswerOffer offer;
+  offer.kind = _kind;
+  offer.standingOnly = true;
+  offer.title = std::wstring(SituationHeading(_kind));
+  offer.facts = std::format(L"Nothing like this has happened yet. When it does, {} does what the standing order says unless you answer "
+                            L"in time, and an answer from here can take hours to arrive.",
+                            regionName);
+  const auto responses = CommonLogic::ResponsesTo(_kind);
+  for (std::size_t index = 0; index < responses.size(); ++index)
+  {
+    AnswerChoice& choice = offer.choices[index];
+    choice.response = responses[index];
+    choice.name = std::wstring(AnswerName(responses[index]));
+    choice.line = std::wstring(AnswerLine(responses[index]));
+    choice.standing = responses[index] == standing;
+  }
+  offer.standingName = std::wstring(SituationHeading(_kind));
+  CommonLogic::OrderRequest change;
+  change.kind = CommonLogic::OrderKind::SetStandingAnswer;
+  change.recipient = region->region;
+  change.response = standing;
+  if (const std::optional<CommonLogic::OrderMoments> moments = _orders.Draft(change); moments.has_value())
+  {
+    offer.standingLands = std::format(L"It arrives at {} {}, and applies to every one from then on.", regionName,
+                                      ClockText(moments->lands, _feed.now, _startSinceMonday));
+  }
+  return offer;
+}
+
+} // namespace
+
 void AddAnswerOrders(BaseOrders& _base, const SeatFeed& _feed, const SeatOrders& _orders, SimDuration _startSinceMonday)
 {
+  _base.standingOffer = [_feed, _orders, _startSinceMonday](CommonLogic::SituationKind _kind)
+  { return StandingOfferFor(_feed, _orders, _kind, _startSinceMonday); };
+  _base.setStanding = [_feed, _orders](CommonLogic::Response _response)
+  {
+    const CommonLogic::BriefRegion* region = HomeRegion(_feed);
+    if (region == nullptr)
+    {
+      return false;
+    }
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::SetStandingAnswer;
+    request.recipient = region->region;
+    request.response = _response;
+    return _orders.Submit(request).has_value();
+  };
   _base.answerOffer = [_feed, _orders, _startSinceMonday](std::uint32_t _situation)
   { return AnswerOfferFor(_feed, _orders, _situation, _startSinceMonday); };
   _base.answer = [_feed, _orders](std::uint32_t _situation, CommonLogic::Response _response)

@@ -10,6 +10,7 @@
 #include "MapMarks.h"
 #include "Module.h"
 #include "Message.h"
+#include "Order.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "Report.h"
@@ -120,9 +121,21 @@ public:
   {
     m_draw.Clear();
     m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true}, _input}, m_draw);
-    const GameApp::SystemScreenResult result = screen.Show(m_ui, m_ui.Bounds(), Feed(), GameApp::SeatOrders{}, wallMilliseconds);
+    const GameApp::SystemScreenResult result = screen.Show(m_ui, m_ui.Bounds(), Feed(), orders, wallMilliseconds);
     m_ui.End();
     return result;
+  }
+
+  /// The seat's record of an order it sent now, as the run host keeps it.
+  void Sent(CommonLogic::OrderKind _kind, CommonLogic::ModuleKind _module = CommonLogic::ModuleKind::Command)
+  {
+    CommonLogic::Order order;
+    order.id = ++m_sentOrders;
+    order.kind = _kind;
+    order.recipient = REGION;
+    order.module = _module;
+    order.sent = now;
+    view.Record(order, CommonLogic::OrderMoments{});
   }
 
   /// The wall clock moves on by _milliseconds, and a frame is drawn at it.
@@ -207,8 +220,10 @@ public:
   SimTime now;
   GameApp::SystemScreen screen;
   std::int64_t wallMilliseconds = 1'000'000;
+  GameApp::SeatOrders orders;
 
 private:
+  std::uint64_t m_sentOrders = 0;
   NeuronClient::Ui m_ui;
   NeuronClient::DrawList m_draw;
   NeuronClient::Size m_viewport;
@@ -323,7 +338,7 @@ public:
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Planet);
       Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle);
       Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::Outpost);
-      Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?"), L"The planet screen has the rail");
+      Assert::IsTrue(bench.Shows(L"Your first build: Mine 2"), L"The planet screen has the rail");
       Assert::IsFalse(bench.Shows(L"System"), L"D175: the tabs replace D165's \"System\" button");
 
       static_cast<void>(bench.Tap(L"System map"));
@@ -346,7 +361,7 @@ public:
         Assert::IsTrue(bench.Shows(L"MARROW"), L"A far place is on the map, faded, as last reported");
         Assert::IsTrue(bench.Shows(L"No report yet"));
       }
-      Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?") || bench.ShowsStarting(L"EVENTS · "),
+      Assert::IsTrue(bench.Shows(L"Your first build: Mine 2") || bench.ShowsStarting(L"EVENTS · "),
                      L"The rail stays on the map: a column, or a sheet in portrait");
     }
   }
@@ -510,8 +525,9 @@ public:
     Assert::IsTrue(bench.screen.PlanetScreen(bench.cradle)->Outpost() == bench.cradle);
     Assert::IsTrue(bench.screen.PlanetScreen(bench.veil)->Outpost() == bench.veil);
 
-    // Veil's rail items are on Cradle's rail, under Veil's name.
-    Assert::IsTrue(bench.Shows(L"Veil · Three free sites: what to build next?"));
+    // The chamberlain's hints are the seat's, read from the home base: once, and under no base's name.
+    Assert::IsTrue(bench.Shows(L"Your first build: Mine 2"));
+    Assert::IsFalse(bench.ShowsStarting(L"Veil · "));
 
     bench.screen.ChooseBody(bench.veil);
     static_cast<void>(bench.Frame());
@@ -664,14 +680,67 @@ public:
     Assert::IsTrue(home != nullptr && home->Layout().ships.has_value() && home->Layout().shipRows.empty());
   }
 
-  TEST_METHOD(TheFreeSitesAreAHintNotADecision)
+  TEST_METHOD(TheFirstBuildIsAHintNotADecision)
   {
-    // D182: a nudge with no clock is drawn as a hint and kept out of the count of decisions.
+    // D182: a nudge with no clock is drawn as a hint and kept out of the count of decisions. The
+    // free-sites nudge it was is the chamberlain's first hint now (SA.7).
     SystemBench bench(SYSTEM_TABLET);
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"HINT"));
-    Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?"));
+    Assert::IsTrue(bench.Shows(L"Your first build: Mine 2"));
     Assert::IsTrue(bench.Shows(L"0 DECISIONS"));
+  }
+};
+
+// The chamberlain's hints on the rail (D118, SA.7, ADR-042): a tap lands where the hint points.
+TEST_CLASS(ChamberlainRailTests)
+{
+public:
+  TEST_METHOD(TheFirstBuildHintOpensTheMinesSite)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Tap(L"Your first build: Mine 2"));
+    const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+    Assert::IsTrue(home != nullptr && home->SheetSite() == 1u, L"D94: the Mine stands on site 1");
+
+    // Mine 2 sent: the hint turns to the Shipyard, on a free site.
+    bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Mine);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"Next: a Shipyard on a free site"));
+    Assert::IsFalse(bench.Shows(L"Your first build: Mine 2"));
+  }
+
+  TEST_METHOD(TheStandingHintOpensTheStandingOrderAloneAndLeavesOnceSet)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    std::vector<CommonLogic::OrderRequest> sent;
+    bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Mine);
+    bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Shipyard);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"HINT"));
+    Assert::IsTrue(bench.Shows(L"0 DECISIONS"), L"D182: a hint is not counted as a decision");
+    static_cast<void>(bench.Tap(L"Set a standing order for unknown ships"));
+    const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+    Assert::IsTrue(home != nullptr && home->StandingSheet() == CommonLogic::SituationKind::UnknownContactInbound);
+    Assert::IsTrue(bench.Shows(L"Standing order"));
+
+    // Set as it stands: setting it is the decision (D50), so "Set it" is offered without a change.
+    static_cast<void>(bench.Tap(L"Raise the alert"));
+    static_cast<void>(bench.Tap(L"Set it"));
+    Assert::AreEqual(std::size_t{1}, sent.size());
+    Assert::IsTrue(sent.front().kind == CommonLogic::OrderKind::SetStandingAnswer);
+    Assert::IsTrue(sent.front().response == CommonLogic::Response::StandTo);
+    Assert::IsFalse(home->StandingSheet().has_value(), L"The sheet closes once it is sent");
+
+    bench.Sent(CommonLogic::OrderKind::SetStandingAnswer);
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.Shows(L"Set a standing order for unknown ships"));
   }
 };
 

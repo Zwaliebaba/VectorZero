@@ -16,6 +16,9 @@
     <Filter Include="Flight">
       <UniqueIdentifier>{98FC6825-9CEB-55C3-8611-BD059EE9E49B}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Hints">
+      <UniqueIdentifier>{78F0F7B9-DD15-5611-8228-B1822DD2C71F}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Knowledge">
       <UniqueIdentifier>{7CC8A569-ACE7-50DC-A150-E6A48C8AF71C}</UniqueIdentifier>
     </Filter>
@@ -68,6 +71,9 @@
     </ClInclude>
     <ClInclude Include="Catalogue.h">
       <Filter>Doctrine</Filter>
+    </ClInclude>
+    <ClInclude Include="ChamberlainHint.h">
+      <Filter>Hints</Filter>
     </ClInclude>
     <ClInclude Include="DelayBar.h">
       <Filter>Desk</Filter>
@@ -170,6 +176,9 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="ChamberlainHint.cpp">
+      <Filter>Hints</Filter>
+    </ClCompile>
     <ClCompile Include="OpportunityOffer.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>

@@ -262,30 +262,6 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
     snapshot.pool.reportedAt = m_report->asOf;
   }
 
-  // What goes on the free sites, while any is free (D106): a hint, not a decision, since it has no
-  // clock and would keep the count of decisions from ever reading zero (D182).
-  std::uint32_t free = 0;
-  std::optional<std::uint32_t> firstFree;
-  for (std::uint32_t site = 0; site < snapshot.sites.size(); ++site)
-  {
-    if (!state.ModuleAt(static_cast<std::int32_t>(site)).has_value())
-    {
-      ++free;
-      firstFree = firstFree.value_or(site);
-    }
-  }
-  if (free > 0)
-  {
-    RailItem choice;
-    choice.section = RailSection::Hint;
-    choice.title = free == 1 ? std::wstring(L"One free site: what to build next?")
-                             : std::format(L"{} free sites: what to build next?", free == 2   ? L"Two"
-                                                                                  : free == 3 ? L"Three"
-                                                                                              : L"Several");
-    choice.detail = state.Level(ModuleKind::Lab) == 0 ? L"A Lab opens research." : L"Tap a site to see what it can hold.";
-    choice.jump = {RailJump::Kind::Site, *firstFree};
-    snapshot.rail.push_back(std::move(choice));
-  }
   snapshot.rail.insert(snapshot.rail.end(), m_news.begin(), m_news.end());
   return snapshot;
 }

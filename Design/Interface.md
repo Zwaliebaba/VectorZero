@@ -8,7 +8,7 @@
 - **What's coming (section 7)** gives way to the rail's "in flight", "coming up" and "next news".
 - **The map (section 8)** is, in the first week, the system screen's map of the home group, reached from the base view and zoomed into a body's planet screen or body sheet (D100, D164, D165; ADR-037). Its toolbar, inspector and fixed framings are the Ruler's Desk's only.
 - **The order composer (section 9)** has no counterpart: the base view's site sheet, Shipyard tab, ships strip and send sheet give the first week's orders.
-- **The first-encounter hints (10.2)** are to be replaced by the chamberlain's hints on the rail (D118, SA.7), which are not built.
+- **The first-encounter hints (10.2)** are replaced in the first week by the chamberlain's hints on the rail (D118, SA.7, ADR-042); they stay under `--desk`.
 
 Under `--desk` the Ruler's Desk keeps all of this document's screens until SA.9 retires them (D117). This document is not rewritten for stage A.
 

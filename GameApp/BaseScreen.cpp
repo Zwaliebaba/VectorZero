@@ -165,6 +165,22 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
   case RailJump::Kind::Queue:
     m_markQueue = true;
     break;
+  case RailJump::Kind::Ship:
+    // A hint's ship: its send sheet, where the sheet would stand (SA.7).
+    m_selected.reset();
+    OpenSend({_jump.index, std::nullopt});
+    break;
+  case RailJump::Kind::Standing:
+    // A hint's standing answer, alone on the answer sheet (SA.7).
+    m_selected.reset();
+    m_sheet.Close();
+    m_offer.Close();
+    m_send.Close();
+    m_answer.OpenStanding(static_cast<CommonLogic::SituationKind>(_jump.index));
+    break;
+  case RailJump::Kind::Map:
+    // The system screen takes the map; the base on its own has none.
+    break;
   case RailJump::Kind::Place:
     // Another body of the group has no planet screen until the zoom of SA.8; the chip that names it
     // is marked instead.
@@ -254,7 +270,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_send.Close();
   }
   std::optional<Rect> sheetArea;
-  if (m_sheet.Site().has_value() || m_answer.Situation().has_value() || m_offer.Opportunity().has_value() || m_send.Request().has_value())
+  if (m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() || m_send.Request().has_value())
   {
     if (landscape)
     {
@@ -359,6 +375,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
 
   const std::optional<std::uint32_t> sheetSite = m_sheet.Site();
   const std::optional<std::uint32_t> answering = m_answer.Situation();
+  const std::optional<CommonLogic::SituationKind> standingKind = m_answer.StandingKind();
   const std::optional<std::uint32_t> offering = m_offer.Opportunity();
   const std::optional<SendRequest> sending = m_send.Request();
   if (sheetArea.has_value() && sheetSite.has_value())
@@ -426,6 +443,27 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
     }
   }
+  else if (sheetArea.has_value() && standingKind.has_value())
+  {
+    const std::optional<AnswerOffer> offer = _orders.StandingOfferFor(*standingKind);
+    if (!offer.has_value())
+    {
+      m_answer.Close();
+    }
+    else
+    {
+      const AnswerSheetResult sheet = m_answer.Show(_ui, *sheetArea, _base, *offer);
+      if (sheet.standing.has_value() && _orders.SetStanding(*sheet.standing))
+      {
+        result.queued = true;
+        m_answer.Close();
+      }
+      if (sheet.close)
+      {
+        m_answer.Close();
+      }
+    }
+  }
   else if (sheetArea.has_value() && offering.has_value())
   {
     const std::uint32_t opportunity = *offering;
@@ -462,8 +500,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       m_send.Close();
     }
   }
-  result.sheetOpen =
-    m_sheet.Site().has_value() || m_answer.Situation().has_value() || m_offer.Opportunity().has_value() || m_send.Request().has_value();
+  result.sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() || m_send.Request().has_value();
   if (m_offersSystem && WentOut(_ui))
   {
     result.system = true;

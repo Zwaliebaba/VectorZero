@@ -2,6 +2,7 @@
 
 #include "SystemScreen.h"
 
+#include "ChamberlainRail.h"
 #include "OpportunityRail.h"
 #include "RaidRail.h"
 #include "LightDelay.h"
@@ -257,6 +258,14 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
   {
     return;
   }
+  if (_jump.kind == RailJump::Kind::Map)
+  {
+    if (m_zoom.Stage() != ZoomStage::Map)
+    {
+      GlideOut(_frame);
+    }
+    return;
+  }
   std::optional<CommonLogic::BodyId> target = _jump.body.has_value() ? _jump.body : _owner;
   if (_jump.kind == RailJump::Kind::Answer)
   {
@@ -340,6 +349,9 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   // The opportunities the seat has heard of (D120, ADR-033), with the raids' items: the seat's, not a base's.
   std::vector<RailItem> offers = OpportunityRailItems(_feed);
   m_raids.insert(m_raids.end(), std::make_move_iterator(offers.begin()), std::make_move_iterator(offers.end()));
+  // The chamberlain's hints (D118, SA.7): the seat's, read from its whole view.
+  std::vector<RailItem> hints = ChamberlainRailItems(_feed);
+  m_raids.insert(m_raids.end(), std::make_move_iterator(hints.begin()), std::make_move_iterator(hints.end()));
 
   // The home group: the home base's group, or, before any base, the seat's.
   if (!m_panes.empty() && m_panes.front().body.index < system.BodyCount())
