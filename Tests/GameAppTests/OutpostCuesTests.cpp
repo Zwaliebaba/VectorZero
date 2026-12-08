@@ -92,9 +92,9 @@ public:
     Assert::AreEqual(0.35, static_cast<double>(GameApp::PulseOpacity(2.0)), 1e-6);
     // The same time gives the same value, a period later too.
     Assert::AreEqual(static_cast<double>(GameApp::PulseOpacity(0.3)), static_cast<double>(GameApp::PulseOpacity(4.3)), 1e-5);
-    for (double seconds = 0.0; seconds < 4.0; seconds += 0.05)
+    for (int step = 0; step < 80; ++step)
     {
-      const float opacity = GameApp::PulseOpacity(seconds);
+      const float opacity = GameApp::PulseOpacity(static_cast<double>(step) * 0.05);
       Assert::IsTrue(opacity >= 0.35f - 1e-6f && opacity <= 1.0f + 1e-6f);
     }
     // At rest, with no clock, it does not dim.
