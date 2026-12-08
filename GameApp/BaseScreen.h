@@ -8,8 +8,10 @@
 #include "SiteSheet.h"
 #include "Ui.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace GameApp
@@ -112,6 +114,27 @@ public:
     m_offersSystem = _offered;
   }
 
+  /// The direction from the body to the star, as the system map sees it: right, up and towards the
+  /// viewer (D189, D193, ADR-043). The body is lit from there exactly as the map lights it. Until it
+  /// is called the light is a fixed key from the upper left.
+  void FaceStar(float _right, float _up, float _toward) noexcept;
+
+  /// One row of the build-queue panel (D180): a build, or an item of the Lab's queue (ADR-031).
+  struct QueueRow
+  {
+    ModuleKind sign = ModuleKind::Command;
+    std::wstring title;
+    std::wstring state;
+    bool underWay = false;
+    CommonLogic::SimTime finishes;
+    float progress = 0.0f;
+    std::optional<std::uint32_t> site; // the sheet a tap opens: the build's site, or the Lab's
+    bool research = false;
+  };
+  /// The build-queue panel's rows: up to three builds, then the Lab's queue, in landscape; the one
+  /// that finishes first in portrait (D180, ADR-031).
+  [[nodiscard]] static std::vector<QueueRow> QueueRows(const BaseSnapshot& _base, bool _landscape);
+
 private:
   void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result);
   // Inside the system screen (D179, D180): the large name and its stats, and the queue and the ships
@@ -139,6 +162,7 @@ private:
   SendSheet m_send;
   bool m_offersBriefing = true;
   bool m_offersSystem = false;
+  std::optional<std::array<float, 3>> m_starLight; // right, up and toward, of unit length
   std::optional<CommonLogic::BodyId> m_outpost;
   float m_pinchShare = 1.0f;   // how far the pinch under way has closed, of where it started
   float m_wheelNotches = 0.0f; // the wheel towards the player, since the frame it last turned away

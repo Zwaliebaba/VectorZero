@@ -37,13 +37,14 @@ struct OrderRecord
 {
   Order order;
   OrderMoments drafted;
-  std::optional<SimTime> acknowledged;    // when the acknowledgement reached the seat
-  std::optional<SimTime> resultKnown;     // when the report that it was done reached the seat
-  bool lapsed = false;                    // it reached its recipient after its premise had gone, or could not be done (D41)
-  std::optional<BuildRefusal> refusal;    // a build order refused when it landed, and why (ADR-034)
-  std::optional<ShipRefusal> shipRefusal; // a BuildShip refused when it landed, and why (SA.3)
-  std::optional<SendRefusal> sendRefusal; // a SendShip refused when it landed, and why (SA.3)
-  std::vector<Expectation> expected;      // an operation's marks, in the order of their moments
+  std::optional<SimTime> acknowledged;            // when the acknowledgement reached the seat
+  std::optional<SimTime> resultKnown;             // when the report that it was done reached the seat
+  bool lapsed = false;                            // it reached its recipient after its premise had gone, or could not be done (D41)
+  std::optional<BuildRefusal> refusal;            // a build order refused when it landed, and why (ADR-034)
+  std::optional<ShipRefusal> shipRefusal;         // a BuildShip refused when it landed, and why (SA.3)
+  std::optional<SendRefusal> sendRefusal;         // a SendShip refused when it landed, and why (SA.3)
+  std::vector<Expectation> expected;              // an operation's marks, in the order of their moments
+  std::optional<ResearchRefusal> researchRefusal; // a StartResearch refused when it landed, and why (ADR-031)
 
   /// The first mark not yet filled, or nothing when every one has been: the desk's "next report due".
   [[nodiscard]] const Expectation* NextExpected() const noexcept;
@@ -125,6 +126,16 @@ struct SurveyReading
 struct OpportunityReading
 {
   OpportunityReport report;
+  SimTime received;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// The latest report of the empire's research, and when it reached the place (ADR-031, "research
+/// orders").
+struct ResearchReading
+{
+  ResearchReport report;
   SimTime received;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
@@ -248,10 +259,22 @@ public:
   }
   [[nodiscard]] const OpportunityReading* FindOpportunity(std::uint32_t _opportunity) const noexcept;
 
+  /// The latest report of the empire's research (ADR-031), or nothing while none has reached the
+  /// place: until its Lab's queue first changes, or in a view restored from a save written before
+  /// research orders.
+  [[nodiscard]] const ResearchReading* Research() const noexcept
+  {
+    return m_research.has_value() ? &*m_research : nullptr;
+  }
+
   /// Where _track puts its contact at _at, by the one rule, against the place's cover.
   [[nodiscard]] TrackAssessment Assess(const Track& _track, SimTime _at, const StarSystem& _system) const;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
+
+  /// The research reading, which the universe saves apart from the rest of the view, at the end of
+  /// its save, so that a save from before research orders reads unchanged (ADR-006).
+  void SerializeResearch(NeuronCore::SaveArchive& _archive);
 
 private:
   void Receive(const Acknowledgement& _acknowledgement, SimTime _received);
@@ -266,6 +289,7 @@ private:
   void Receive(const OutpostReport& _report, SimTime _received);
   void Receive(const SurveyReport& _report, SimTime _received);
   void Receive(const OpportunityReport& _report, SimTime _received);
+  void Receive(const ResearchReport& _report, SimTime _received);
   void Receive(const PoolReport& _report, SimTime _asOf, SimTime _received);
 
   std::vector<Track> m_tracks;
@@ -280,6 +304,7 @@ private:
   std::vector<OutpostReading> m_outposts;               // in the order of the outposts
   std::vector<SurveyReading> m_surveys;                 // in the order of their bodies
   std::vector<OpportunityReading> m_opportunities;      // in the order of the stream
+  std::optional<ResearchReading> m_research;            // the latest, by asOf
 };
 
 } // namespace CommonLogic

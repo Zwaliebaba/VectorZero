@@ -126,6 +126,11 @@ public:
     return result;
   }
 
+  [[nodiscard]] const NeuronClient::DrawList& Drawn() const noexcept
+  {
+    return m_draw;
+  }
+
   /// The wall clock moves on by _milliseconds, and a frame is drawn at it.
   GameApp::SystemScreenResult Wait(std::int64_t _milliseconds)
   {
@@ -335,7 +340,9 @@ public:
       const GameApp::SystemScreenResult out = bench.Wait(GameApp::ZOOM_MILLISECONDS);
       static_cast<void>(bench.Frame());
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
-      Assert::IsFalse(out.redrawAfterWallMilliseconds.has_value());
+      // The glide is over; what asks for the next frame now is the star, which boils (ADR-043).
+      Assert::IsTrue(out.redrawAfterWallMilliseconds.has_value());
+      Assert::AreEqual(GameApp::STAR_FRAME_MILLISECONDS, out.redrawAfterWallMilliseconds.value_or(0));
 
       // D176: the inner system, with the home group live and Marrow faded beside it.
       Assert::IsTrue(bench.screen.Map().Home() == bench.valen.BodyAt(bench.cradle).group);
@@ -354,6 +361,54 @@ public:
       Assert::IsTrue(bench.Shows(L"Three free sites: what to build next?") || bench.ShowsStarting(L"EVENTS · "),
                      L"The rail stays on the map: a column, or a sheet in portrait");
     }
+  }
+
+  TEST_METHOD(TheStarBoilsForAMinuteAfterInputAndThenTheMapIdles)
+  {
+    // D189, ADR-043: the star on the map asks for a frame at a low rate while the player is about,
+    // and stands still once nothing has happened for STAR_AWAKE_MILLISECONDS.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    const auto photosphere = [&bench]() -> std::optional<float>
+    {
+      for (const NeuronClient::ShapeInstance& shape : bench.Drawn().Shapes())
+      {
+        if (shape.kind == NeuronClient::ShapeKind::Photosphere)
+        {
+          return shape.thickness;
+        }
+      }
+      return std::nullopt;
+    };
+    const auto corona = std::ranges::count_if(bench.Drawn().Shapes(), [](const NeuronClient::ShapeInstance& _shape)
+                                              { return _shape.kind == NeuronClient::ShapeKind::Corona; });
+    Assert::IsTrue(corona == 1, L"The star has its corona");
+    Assert::IsTrue(std::ranges::any_of(bench.Drawn().Batches(),
+                                       [](const NeuronClient::Batch& _batch) { return _batch.kind == NeuronClient::BatchKind::Coronas; }));
+
+    const GameApp::SystemScreenResult awake = bench.Wait(GameApp::STAR_FRAME_MILLISECONDS);
+    Assert::IsTrue(awake.redrawAfterWallMilliseconds.has_value());
+    Assert::AreEqual(GameApp::STAR_FRAME_MILLISECONDS, awake.redrawAfterWallMilliseconds.value_or(0));
+    const std::optional<float> before = photosphere();
+    static_cast<void>(bench.Wait(GameApp::STAR_FRAME_MILLISECONDS));
+    const std::optional<float> after = photosphere();
+    Assert::IsTrue(before.has_value() && after.has_value());
+    Assert::AreEqual(0.25, static_cast<double>(after.value_or(0.0f) - before.value_or(0.0f)), 1e-3, L"Its clock is the wall's");
+
+    const GameApp::SystemScreenResult idle = bench.Wait(GameApp::STAR_AWAKE_MILLISECONDS);
+    Assert::IsFalse(idle.redrawAfterWallMilliseconds.has_value(), L"A minute after the last input the map idles");
+    const std::optional<float> still = photosphere();
+    static_cast<void>(bench.Wait(GameApp::STAR_FRAME_MILLISECONDS * 8));
+    Assert::IsTrue(still.has_value());
+    Assert::AreEqual(static_cast<double>(still.value_or(0.0f)), static_cast<double>(photosphere().value_or(1.0f)), 1e-6,
+                     L"Idle, the star stands still");
+
+    // Any input wakes it.
+    NeuronClient::InputEvent cancel;
+    cancel.kind = NeuronClient::InputKind::Cancel;
+    const GameApp::SystemScreenResult woken = bench.Frame({cancel});
+    Assert::IsTrue(woken.redrawAfterWallMilliseconds.has_value());
+    Assert::AreEqual(GameApp::STAR_FRAME_MILLISECONDS, woken.redrawAfterWallMilliseconds.value_or(0));
   }
 
   TEST_METHOD(TheKeysOneAndTwoSwitchTheTabs)

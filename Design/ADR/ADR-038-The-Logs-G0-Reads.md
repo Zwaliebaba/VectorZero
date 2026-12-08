@@ -85,7 +85,14 @@ These are SA.10's acceptance (`MvpPlan.md`):
 
 Counts of `TEST_METHOD`s against main at 1bcf63f: `CommonLogicTests` 135 to 136, `GameAppTests` 213 to 216, `GameLogicTests` 259 to 261.
 
-**Measured.** In `FirstSessionTests`' scripted week, three things in flight are first possible with Command 2, which the run reports done 15 h 50 min after the start. Command 1's queue holds two builds, and the seat has no order today for research, or for taking an opportunity. So in today's build a newcomer cannot reach D50's first session within a first sitting.
+**Measured.** In `FirstSessionTests`' scripted week, before research orders, three things in flight were first possible with Command 2, which the run reports done 15 h 50 min after the start. Command 1's queue holds two builds, and the seat had no order for research. So a newcomer could not reach D50's first session within a first sitting.
+
+**Measured again, with research orders** (ADR-031, "Extended: research orders"; 8 December 2026). In `FirstSessionTests`' `ResearchBringsThreeThingsInFlightWithinTheFirstSession`, a scripted player does three things a minute in: it queues a Lab and Mine 2, and sets the standing answer. Once the seat hears the Lab stand, it researches the settler ship and queues the guard ship behind it.
+- The row is written **9 minutes after the start**, 19:09 on the player's clock, within the first session's 45 minutes (Model.py's `FIRST_SESSION_MINUTES`).
+- At that moment, in flight: Mine 2, due in 21 minutes; the settler ship, due in 12 hours; and the guard ship, waiting.
+- The Lab takes its 8 minutes from the first minute, and the two research orders, sent at Cradle, land as they are sent.
+
+So D50's three things in flight and a standing answer now fit in one sitting. The spread D50 asks for is something within hours and something tomorrow, but not yet something next week. A survey ship sent to Marrow would add that (`Overhaul.md` 2.9). The test asserts the moment falls within the first session and logs it; it does not pin it. Measured with the Linux preview build (`Tools/ScreenPreview`) under GCC 13, running the test suite against a stand-in for the MSTest framework.
 
 ## What it forecloses
 
@@ -95,5 +102,5 @@ Counts of `TEST_METHOD`s against main at 1bcf63f: `CommonLogicTests` 135 to 136,
 ## Not done here
 
 - **An opportunity taken whose outcome is still pending** is to count as a thing in flight, as the trader's call is in A. It waits for the views session's opportunity report to reach main, and is not counted yet. TODO for whoever lands that report: add it to `ThingsInFlight` and to `FirstSessionTests`.
-- **The run's clock in the logs** still reads from the Ruler's Desk's 07:00 (`FormatRunTime`). In the first week, the clock part of `start`, `end` and a milestone's `at` is twelve hours off the clock the player sees. The `+Nd hh:mm:ss.mmm` part, which the report reads, is right. It is left as it is, since every log shares it; G0 reads `start_local`.
+- **The run's clock in the logs** read from the Ruler's Desk's 07:00 (`FormatRunTime`), so in the first week the clock part of `start`, `end` and a milestone's `at` was twelve hours off the clock the player sees. **Fixed on 8 December 2026:** every time the logs write, in all five files and in the lines of `Events.log` and `Beliefs.log`, now reads from the run's own start, `CommonLogic::RunStartSinceMonday`, which the top bar reads from too: 19:00 on the first day for the first week, 07:00 for the Ruler's Desk. The `+Nd hh:mm:ss.mmm` part did not change. `VisitLogTests` checks that the clock in `Visits.csv` is the one the top bar shows, and `Tools/G0Report`'s fixture was brought to the corrected clock. Logs written before the fix keep the old clock in their rows; G0 reads `start_local`, which was always right.
 - **Whether a player returned "without being asked"** is not in any log. It is the owner's to judge.

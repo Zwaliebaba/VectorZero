@@ -723,7 +723,7 @@ public:
     Assert::IsFalse(GameLogic::Universe::Load(reader).has_value());
   }
 
-  // D193, ADR-043: the raiders' base is a distant moon of Hollin, and a save keeps it one. A save of
+  // D193, ADR-044: the raiders' base is a distant moon of Hollin, and a save keeps it one. A save of
   // universe format 12, whose lone groups name no parent, still loads: its lone group orbits the
   // star, as the base did before Hollin had moons, and the next save is format 13.
   TEST_METHOD(TheBaseStaysAMoonAndAFormat12SaveStillLoads)

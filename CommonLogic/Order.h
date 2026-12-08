@@ -6,6 +6,7 @@
 #include "Module.h"
 #include "OperationPlan.h"
 #include "OutpostState.h"
+#include "ResearchTree.h"
 #include "ShipKind.h"
 #include "Situation.h"
 #include "SimTime.h"
@@ -45,10 +46,12 @@ enum class OrderKind : std::uint8_t
   // The seat takes an opportunity (D120): decided at the seat, carried out by the region (ADR-033).
   TakeOpportunity = 15,
   // The seat declines an opportunity (D120): decided at the seat, with nothing to carry out.
-  DeclineOpportunity = 16
+  DeclineOpportunity = 16,
+  StartResearch = 17, // a governor: the empire's Lab, at home in the region, queues an item (ADR-031)
+  CancelResearch = 18 // a governor: the Lab takes an item out of its queue, with D126's refund
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 17;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 19;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -79,23 +82,24 @@ struct OrderRequest
 {
   OrderKind kind = OrderKind::AskForDetail;
   PlaceId recipient;
-  Response response = Response::StandTo;     // SetStandingAnswer, Answer
-  AcceptedOdds odds = DEFAULT_ACCEPTED_ODDS; // SetAcceptedOdds
-  SituationSubject premise{};                // Answer: what it answers; it lapses without it (D41)
-  OperationPlan operation{};                 // Operation
-  BodyId site{};                             // BuildStrength, BuildSensor: where; SendFreighter: where it goes
-  std::uint32_t convoy = 0;                  // HoldConvoy
-  bool hold = true;                          // HoldConvoy: hold it, or let it go
-  std::uint32_t pool = 0;                    // SendFreighter: the store it loads from
-  PlaceId toward{};                          // PointArray: the region it is pointed at
-  std::uint32_t outpost = 0;                 // Build, CancelBuild: which outpost
-  ModuleKind module = ModuleKind::Command;   // Build, CancelBuild: which module
-  std::int32_t outpostSite = NO_SITE;        // Build: the site a new module goes on (D85)
-  ShipKind shipKind = ShipKind::Survey;      // BuildShip: the kind of ship
-  std::uint32_t ship = 0;                    // SendShip: the ship, as its outpost's report names it
-  std::uint32_t shipPlace = 0;               // CancelShip: its place in the Shipyard's queue
-  ShipErrand errand = ShipErrand::Move;      // SendShip: what it does where it lands; site is where
-  std::uint32_t opportunity = 0;             // TakeOpportunity, DeclineOpportunity: the stream's index of it
+  Response response = Response::StandTo;             // SetStandingAnswer, Answer
+  AcceptedOdds odds = DEFAULT_ACCEPTED_ODDS;         // SetAcceptedOdds
+  SituationSubject premise{};                        // Answer: what it answers; it lapses without it (D41)
+  OperationPlan operation{};                         // Operation
+  BodyId site{};                                     // BuildStrength, BuildSensor: where; SendFreighter: where it goes
+  std::uint32_t convoy = 0;                          // HoldConvoy
+  bool hold = true;                                  // HoldConvoy: hold it, or let it go
+  std::uint32_t pool = 0;                            // SendFreighter: the store it loads from
+  PlaceId toward{};                                  // PointArray: the region it is pointed at
+  std::uint32_t outpost = 0;                         // Build, CancelBuild: which outpost
+  ModuleKind module = ModuleKind::Command;           // Build, CancelBuild: which module
+  std::int32_t outpostSite = NO_SITE;                // Build: the site a new module goes on (D85)
+  ShipKind shipKind = ShipKind::Survey;              // BuildShip: the kind of ship
+  std::uint32_t ship = 0;                            // SendShip: the ship, as its outpost's report names it
+  std::uint32_t shipPlace = 0;                       // CancelShip: its place in the Shipyard's queue
+  ShipErrand errand = ShipErrand::Move;              // SendShip: what it does where it lands; site is where
+  std::uint32_t opportunity = 0;                     // TakeOpportunity, DeclineOpportunity: the stream's index of it
+  ResearchItem research = ResearchItem::SettlerShip; // StartResearch, CancelResearch: the item
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -124,6 +128,9 @@ struct Order
   std::uint32_t shipPlace = 0;
   ShipErrand errand = ShipErrand::Move;
   std::uint32_t opportunity = 0;
+  // StartResearch, CancelResearch. On disk it takes the opportunity's place, which those kinds do
+  // not use, so a format-12 save from before it reads unchanged (ADR-031, "research orders").
+  ResearchItem research = ResearchItem::SettlerShip;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

@@ -2,7 +2,6 @@
 // draw list as JSON for Render.py. Built by Build.py; see README.md. Not part of the solution: nothing
 // here ships.
 
-#include "Arden.h"
 #include "BaseFeed.h"
 #include "BaseFixture.h"
 #include "OpportunityRail.h"
@@ -11,11 +10,7 @@
 #include "DrawList.h"
 #include "FirstWeek.h"
 #include "HostedRun.h"
-#include "DrillSession.h"
-#include "RunFile.h"
-#include "WallClock.h"
 #include "SeatFeed.h"
-#include "SeatScreens.h"
 #include "StarSystem.h"
 #include "SystemScreen.h"
 #include "Tuning.h"
@@ -33,7 +28,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
-#include <filesystem>
 #include <stdexcept>
 #include <functional>
 #include <optional>
@@ -187,7 +181,6 @@ struct Screen
 {
   std::function<void(NeuronClient::Ui&)> show;
   std::function<void(CommonLogic::SimDuration)> advance;
-  std::function<void(const std::filesystem::path&)> saveFixture;
   std::function<void(std::int64_t)> wait;             // moves the wall clock, for the system screen's zoom
   std::function<bool(const std::string&)> chooseBody; // the system screen glides onto the body of that name
 };
@@ -297,15 +290,6 @@ public:
     return true;
   }
 
-  void SaveFixture(const std::filesystem::path& _folder) const
-  {
-    if (!m_screen.saveFixture)
-    {
-      throw std::runtime_error("This scenario has no application smoke fixture");
-    }
-    m_screen.saveFixture(_folder);
-  }
-
   void Dump(const std::string& _path) const
   {
     std::ofstream out(_path);
@@ -365,54 +349,6 @@ private:
   std::function<void()> m_beginFrame;
 };
 
-// The seat screens over a real HostedRun, at the client's clock.
-struct SeatScene
-{
-  GameLogic::HostedRun& run;
-  CommonLogic::SimTime now;
-  GameApp::SeatScreens screens;
-  CommonLogic::StarSystem system = CommonLogic::MakeArden();
-
-  Screen MakeScreen()
-  {
-    Screen screen;
-    screen.show = [this](NeuronClient::Ui& _ui)
-    {
-      GameApp::SeatOrders orders;
-      orders.draft = [this](const auto& _request) { return run.Draft(_request); };
-      orders.preview = [this](const auto& _request) { return run.Preview(_request); };
-      orders.submit = [this](const auto& _request) { return run.Submit(_request); };
-
-      GameApp::SeatFeed feed;
-      feed.view = &run.View();
-      feed.brief = &run.Brief();
-      feed.system = &system;
-      feed.now = now;
-      feed.location = run.SeatNow();
-      feed.delayScaleHundredths = run.DelayScaleHundredths();
-      screens.Show(_ui, feed, orders, false, true);
-    };
-    screen.advance = [this](CommonLogic::SimDuration _duration)
-    {
-      now = now + _duration;
-      run.CatchUp(now);
-    };
-    screen.saveFixture = [this](const std::filesystem::path& _folder)
-    {
-      std::filesystem::create_directories(_folder);
-      GameApp::RunMarks marks;
-      marks.counting = false;
-      marks.delayScaleHundredths = run.DelayScaleHundredths();
-      const GameApp::RunFile file{run.SaveBytes(), {GameApp::WallClock::WallNow(), now, 1}, marks};
-      if (!file.WriteTo(GameApp::RunFile::PathIn(_folder)) || !GameApp::WriteDrillState(_folder, GameApp::DrillState::Skipped))
-      {
-        throw std::runtime_error("Cannot write the isolated application smoke fixture");
-      }
-    };
-    return screen;
-  }
-};
-
 // The base view (SA.5) and its rail (SA.6) over the base fixture (ADR-030).
 struct BaseScene
 {
@@ -460,6 +396,7 @@ struct RunBaseScene
                      &system});
       feed.Read(reading.report, reading.received);
       feed.ReadOrders(run.View().Orders());
+      feed.ReadResearch(run.View().Research());
       screen.OfferBriefing(false);
       const CommonLogic::SimDuration start = CommonLogic::SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR);
       GameApp::BaseSnapshot snapshot = feed.Snapshot(now);
@@ -550,8 +487,9 @@ void Usage()
 {
   std::fprintf(
     stderr, "usage: Driver "
-            "<moment|transit|quiet|drill|base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|"
-            "system-run|system-run-scout|system-run-trader|system-run-ships|base-run-offers|base-run-traded|system-run-offers> "
+            "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
+            "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
+            "system-run-offers> "
             "<phone|tablet|desktop> [action...]\n"
             "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  hint  frame  "
             "dump:path.json\n");
@@ -569,51 +507,11 @@ int Run(int _argc, char** _argv)
   const std::string scenario = _argv[1];
   const std::string size = _argv[2];
 
-  // The scenarios of Design/Playtests/RedesignReview1.md.
+  // The first week's scenes, over a real HostedRun, and the base fixture's (ADR-030). The seat
+  // screens' scenes went with them (SA.9).
   GameLogic::HostedRun run;
   CommonLogic::SimTime now;
-  if (scenario == "moment" || scenario == "transit")
-  {
-    run.Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, GameLogic::HostedRun::Raids::Fortnight);
-    now = Minutes(3);
-    run.CatchUp(now);
-    if (scenario == "transit")
-    {
-      // Real submitted orders and the same simulation as the game, including acknowledgements.
-      for (const CommonLogic::BriefRegion& region : run.Brief().regions)
-      {
-        CommonLogic::OrderRequest request;
-        request.kind = CommonLogic::OrderKind::AskForDetail;
-        request.recipient = region.region;
-        if (!run.Submit(request).has_value())
-        {
-          return 1;
-        }
-      }
-      now = now + CommonLogic::SimDuration::Minutes(1);
-      run.CatchUp(now);
-    }
-  }
-  else if (scenario == "drill")
-  {
-    run.Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, GameLogic::HostedRun::Raids::OneRaid);
-    now = Minutes(20);
-    run.CatchUp(now);
-  }
-  else if (scenario == "quiet")
-  {
-    run.Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, GameLogic::HostedRun::Raids::OneRaid);
-    now = Minutes(3 * 24 * 60);
-    run.CatchUp(now);
-    CommonLogic::OrderRequest change;
-    change.kind = CommonLogic::OrderKind::SetStandingAnswer;
-    change.recipient = run.Brief().regions[2].region;
-    change.response = CommonLogic::Response::Shadow;
-    static_cast<void>(run.Submit(change));
-    now = Minutes(3 * 24 * 60 + 1);
-    run.CatchUp(now);
-  }
-  else if (scenario == "system-run-trader")
+  if (scenario == "system-run-trader")
   {
     // The first week with a trader's ship called from Veil at 19:10 on day 1, an hour on: its ship
     // half way to Cradle, seen on the map as a trader (D140, ADR-037). The opportunity has no seat
@@ -689,6 +587,41 @@ int Run(int _argc, char** _argv)
     {
       now = now + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Survey) + CommonLogic::SimDuration::Minutes(5);
     }
+    run.CatchUp(now);
+  }
+  else if (scenario == "base-run-lab" || scenario == "system-run-lab")
+  {
+    // The first week with Lab 1 built on site 3 and Mine 2 queued through the seat's own orders,
+    // then the settler ship researched from the Lab's sheet's order (ADR-031, "research orders"),
+    // three hours on: the Lab's sheet and the build-queue panel's research row.
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+    now = Minutes(1);
+    run.CatchUp(now);
+    const CommonLogic::OutpostReport& report = run.View().Outposts().front().report;
+    CommonLogic::OrderRequest build;
+    build.kind = CommonLogic::OrderKind::Build;
+    build.recipient = report.region;
+    build.outpost = report.outpost;
+    build.module = CommonLogic::ModuleKind::Lab;
+    build.outpostSite = 3;
+    if (!run.Submit(build).has_value())
+    {
+      return 1;
+    }
+    now = now + CommonLogic::BuildDuration(CommonLogic::ModuleKind::Lab, 1) + CommonLogic::SimDuration::Minutes(1);
+    run.CatchUp(now);
+    CommonLogic::OrderRequest research;
+    research.kind = CommonLogic::OrderKind::StartResearch;
+    research.recipient = report.region;
+    research.research = CommonLogic::ResearchItem::SettlerShip;
+    if (!run.Submit(research).has_value())
+    {
+      return 1;
+    }
+    now = now + CommonLogic::SimDuration::Hours(3);
     run.CatchUp(now);
   }
   else if (scenario == "base-run-offers" || scenario == "base-run-traded" || scenario == "system-run-offers")
@@ -802,7 +735,6 @@ int Run(int _argc, char** _argv)
 #if defined(VECTOR_ZERO_NATIVE_PREVIEW)
   beginFrame = [&native] { native.NextFrame(); };
 #endif
-  std::optional<SeatScene> seat;
   std::optional<BaseScene> base;
   std::optional<RunBaseScene> runBase;
   std::optional<RunSystemScene> runSystem;
@@ -822,11 +754,6 @@ int Run(int _argc, char** _argv)
     base.emplace(
       GameApp::BaseFixture(scenario == "base-start" ? GameApp::BaseFixture::Moment::Start : GameApp::BaseFixture::Moment::WeekOne));
     screen = base->MakeScreen();
-  }
-  else
-  {
-    seat.emplace(run, now);
-    screen = seat->MakeScreen();
   }
   Driver driver(std::move(screen), viewport, pixelsPerMillimeter, std::move(measure), std::move(beginFrame));
   driver.Frame();
@@ -893,10 +820,6 @@ int Run(int _argc, char** _argv)
     else if (action == "frame")
     {
       driver.Frame();
-    }
-    else if (action.starts_with("fixture:"))
-    {
-      driver.SaveFixture(action.substr(8));
     }
     else if (action.starts_with("dump:"))
     {

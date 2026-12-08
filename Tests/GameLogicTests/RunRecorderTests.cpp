@@ -157,7 +157,9 @@ public:
     };
     GameLogic::RulersDesk watched = build();
     GameLogic::RulersDesk alone = build();
-    GameLogic::RunRecorder recorder(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, watched.universe.Truth().MessagesSent(), {}, {});
+    GameLogic::RunRecorder recorder(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS,
+                                    CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Arden),
+                                    watched.universe.Truth().MessagesSent(), {}, {});
     watched.universe.SetRecorder(&recorder);
     Assert::IsTrue(watched.universe.AdvanceTo(SimTime::Start() + SimDuration::Days(3)));
     Assert::IsTrue(alone.universe.AdvanceTo(SimTime::Start() + SimDuration::Days(3)));

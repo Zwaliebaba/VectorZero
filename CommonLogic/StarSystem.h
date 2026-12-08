@@ -29,7 +29,7 @@ struct BodyId
 
 /// A parent and what is bound to it, moving as one: Oro and its moons, the Vesper cluster, the
 /// Pale (D37). Its centre moves on its orbit, round the star or, for a distant moon of another
-/// group, round that group's centre (D193, ADR-043); what is bound to it keeps a fixed offset from
+/// group, round that group's centre (D193, ADR-044); what is bound to it keeps a fixed offset from
 /// that centre, so the separation of any two of its bodies never changes.
 struct BoundGroup
 {

@@ -23,6 +23,11 @@
 namespace GameApp
 {
 
+/// While the star is on the map, its surface boils at four frames a second, for a minute after the
+/// player last did anything; then it stands still and the map idles again (D189, ADR-043).
+inline constexpr std::int64_t STAR_FRAME_MILLISECONDS = 250;
+inline constexpr std::int64_t STAR_AWAKE_MILLISECONDS = 60'000;
+
 /// What the system screen asks of the client after a frame.
 struct SystemScreenResult
 {
@@ -221,6 +226,7 @@ private:
   std::optional<Ask> m_asked;
   bool m_offersBriefing = false;
   bool m_opened = false;
+  std::optional<std::int64_t> m_starAwakeUntil; // the wall clock until which the star animates (ADR-043)
 };
 
 } // namespace GameApp

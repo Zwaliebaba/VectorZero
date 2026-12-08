@@ -1,4 +1,4 @@
-# ADR-043 — Moons of a group
+# ADR-044 — Moons of a group
 
 Status: accepted for review, 8 December 2026. D193 (`Overhaul.md` 2.17): Hollin is a super-Jupiter, and Marrow and the raiders' base are its distant moons.
 

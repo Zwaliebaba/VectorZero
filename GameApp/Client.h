@@ -2,12 +2,9 @@
 
 #include "WindowsHeaders.h"
 
-#include "BaseFixture.h"
-#include "BaseScreen.h"
 #include "DevControls.h"
 #include "DevScreen.h"
 #include "DrawList.h"
-#include "DrillFlow.h"
 #include "FrameStats.h"
 #include "GraphicsDevice.h"
 #include "LaunchOptions.h"
@@ -17,7 +14,6 @@
 #include "RunMarks.h"
 #include "SavePolicy.h"
 #include "ScreenMetrics.h"
-#include "SeatScreens.h"
 #include "SimTime.h"
 #include "StarSystem.h"
 #include "SwapChain.h"
@@ -84,24 +80,12 @@ private:
   /// Tells the visit tracker when the window gains or loses the player's attention.
   void ObserveAttention();
   void ShowDeveloperControls();
-  /// Opens the base view (SA.5), at a launch of the first week or from the developer page: in the
-  /// first week, the system screen, on the seat's own outpost (SA.8, ADR-037); under --desk, over a
-  /// fresh fixture of the start (ADR-030), whose clock runs with the client's from the moment it opens.
-  void OpenBase();
-  /// The system screen, or the fixture's base view, and its rail, while open. Returns how much sim
-  /// time may pass before it must be drawn again; a glide of the zoom asks for its frame through
-  /// m_glideDueMilliseconds.
+  /// The first week's system screen and its planet screens (SA.8, ADR-037), the only screens since
+  /// SA.9 retired the seat screens (D117). Returns how much sim time may pass before it must be drawn
+  /// again; a glide of the zoom asks for its frame through m_glideDueMilliseconds.
   [[nodiscard]] double ShowBase();
   /// The map of the run _feed is from, of the system its brief names (ADR-035).
   [[nodiscard]] const CommonLogic::StarSystem& SystemOf(const SeatFeed& _feed);
-  /// The seat screens, read from the run host's seat at the client's clock. Returns how much sim
-  /// time may pass before the map must be drawn again, when it is on screen.
-  [[nodiscard]] std::optional<double> ShowSeat();
-  /// The drill's screens, while one is offered, running or at its last card (Interface.md 11).
-  void ShowDrill(const std::vector<NeuronClient::InputEvent>& _input);
-  /// Pauses the real run and begins a drill; ends the drill and resumes the real run (ADR-023).
-  void BeginDrill();
-  void LeaveDrill();
   /// Hands each visit whose record is complete to the visit log.
   void PassOnVisits();
   /// Wakes the loop in time for the next frame something on screen asked for, or the next moment
@@ -140,22 +124,12 @@ private:
   VisitQuestionsScreen m_questions;
   VisitCounts m_counts; // since the last visit was passed on
   std::optional<CommonLogic::SimTime> m_lastVisitEnd;
-  CommonLogic::StarSystem m_arden;  // the drill's map, and the client's own: never the world's (ADR-014)
-  CommonLogic::StarSystem m_system; // the run's map, of the system its brief names (ADR-035)
+  CommonLogic::StarSystem m_system; // the run's map, of the system its brief names, never the world's (ADR-014, ADR-035)
   CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;
-  SeatScreens m_seat;
-  std::optional<BaseFixture> m_baseFixture;           // the dev page's base view while the seat has no outpost (ADR-030)
-  CommonLogic::SimDuration m_baseOffset;              // the fixture's clock less the client's
-  BaseScreen m_base;                                  // the fixture's base view, under --desk
   SystemScreen m_systemScreen;                        // the first week's map and planet screens (SA.8)
   std::optional<std::int64_t> m_glideDueMilliseconds; // the zoom's next frame, in wall milliseconds
-  bool m_baseOpen = false;
-  std::optional<SeatScreens> m_drillSeat; // the drill's screens: their tabs and drafts are not the real run's
-  DrillFlow m_drill;
-  std::wstring m_doneSheet; // what "Done for now" said, shown above the visit's two questions
-  bool m_toggleFullScreen = false;
-  std::optional<SavePolicy> m_savePolicy; // from the moment the run folder is known
-  bool m_askingSeen = false;              // the questions now open were seen opening
+  std::optional<SavePolicy> m_savePolicy;             // from the moment the run folder is known
+  bool m_askingSeen = false;                          // the questions now open were seen opening
   bool m_attending = false;
   std::optional<std::int64_t> m_frameDueWallMilliseconds;
   RunHost m_runHost;

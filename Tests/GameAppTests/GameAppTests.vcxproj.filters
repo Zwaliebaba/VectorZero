@@ -22,9 +22,6 @@
     <Filter Include="Seat">
       <UniqueIdentifier>{F4F21653-B027-516D-ACFD-319BB4A0D02A}</UniqueIdentifier>
     </Filter>
-    <Filter Include="Timeline">
-      <UniqueIdentifier>{14E307D8-A9B9-5497-B72F-51E8F6B04B17}</UniqueIdentifier>
-    </Filter>
     <Filter Include="Visits">
       <UniqueIdentifier>{5438D0AC-CB69-5A5D-B55D-1A61D623E3D2}</UniqueIdentifier>
     </Filter>
@@ -38,20 +35,17 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="SeatReadingTests.cpp">
+      <Filter>Seat</Filter>
+    </ClCompile>
     <ClCompile Include="BaseViewTests.cpp">
       <Filter>Base</Filter>
     </ClCompile>
-    <ClCompile Include="DelayBarLayoutTests.cpp">
-      <Filter>Seat</Filter>
+    <ClCompile Include="ResearchViewTests.cpp">
+      <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="DevControlsTests.cpp">
       <Filter>Developer</Filter>
-    </ClCompile>
-    <ClCompile Include="DrillFlowTests.cpp">
-      <Filter>Seat</Filter>
-    </ClCompile>
-    <ClCompile Include="DrillSessionTests.cpp">
-      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="FramingTests.cpp">
       <Filter>Map</Filter>
@@ -85,12 +79,6 @@
     </ClCompile>
     <ClCompile Include="SavePolicyTests.cpp">
       <Filter>Saving</Filter>
-    </ClCompile>
-    <ClCompile Include="SeatScreensTests.cpp">
-      <Filter>Seat</Filter>
-    </ClCompile>
-    <ClCompile Include="TimelineStripTests.cpp">
-      <Filter>Timeline</Filter>
     </ClCompile>
     <ClCompile Include="VisitLogTests.cpp">
       <Filter>Visits</Filter>

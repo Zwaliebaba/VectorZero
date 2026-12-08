@@ -5,6 +5,7 @@
 #include "OpportunityRail.h"
 #include "RaidRail.h"
 #include "LightDelay.h"
+#include "RunLog.h"
 #include "SeatText.h"
 #include "Tuning.h"
 #include "MapMarks.h"
@@ -102,6 +103,15 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       pane = &m_panes.emplace_back(Pane{body, BaseFeed{}, BaseScreen{body}, BaseSnapshot{}, BaseOrders{}});
     }
     pane->screen.OfferSystem(true);
+    // The outpost's body is lit from the star exactly as the map lights it (D189, D193): the world's
+    // direction to the star at the middle of the system, seen through the map's tilt.
+    if (body.index < system.BodyCount())
+    {
+      const CommonLogic::Vec2 here = system.BodyPositionAt(body, _feed.now.InSeconds());
+      const double elevation = m_map.View().ElevationRadians();
+      pane->screen.FaceStar(static_cast<float>(-here.x), static_cast<float>(-here.y * std::sin(elevation)),
+                            static_cast<float>(here.y * std::cos(elevation)));
+    }
     pane->screen.OfferBriefing(m_offersBriefing);
     std::wstring place = L"Outpost";
     std::wstring placeLine = index == 0 ? L"Home base" : L"Base";
@@ -131,6 +141,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system});
     pane->feed.Read(reading.report, reading.received);
     pane->feed.ReadOrders(_feed.view->Orders());
+    pane->feed.ReadResearch(_feed.view->Research());
     pane->snapshot = pane->feed.Snapshot(_feed.now);
     pane->snapshot.home = index == 0;
     if (body.index < system.BodyCount())
@@ -330,10 +341,15 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     return result;
   }
   const CommonLogic::StarSystem& system = *_feed.system;
-  // The first week starts at FIRST_WEEK_START_HOUR on its first day, the Ruler's Desk at 07:00.
-  const SimDuration start =
-    SimDuration::Hours(_feed.brief->system == CommonLogic::SystemKind::Valen ? CommonLogic::FIRST_WEEK_START_HOUR : RUN_START_HOUR);
+  // The first week starts at FIRST_WEEK_START_HOUR on its first day, the Ruler's Desk at 07:00: the
+  // clock the logs write too.
+  const SimDuration start = CommonLogic::RunStartSinceMonday(_feed.brief->system);
   const Frame frame{_feed, system, _feed.now.InSeconds(), _wallMilliseconds};
+  // The star animates for a while after any input, and then stands still (ADR-043).
+  if (!_ui.Input().empty() || !m_starAwakeUntil.has_value())
+  {
+    m_starAwakeUntil = _wallMilliseconds + STAR_AWAKE_MILLISECONDS;
+  }
 
   ReadPanes(_feed, _orders, start);
   m_raids = RaidRailItems(_feed, start);
@@ -637,8 +653,15 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   {
     SeatFeed feed = _frame.feed;
     feed.startSinceMonday = _startSinceMonday;
+    const std::int64_t awakeUntil = m_starAwakeUntil.value_or(_frame.wallMilliseconds);
+    m_map.SetStarClock(static_cast<double>(std::min(_frame.wallMilliseconds, awakeUntil)) / 1000.0);
     const MapResult map = m_map.Show(_ui, mapArea, feed);
     _result.redrawAfterSimSeconds = map.redrawAfterSimSeconds;
+    if (map.starShown && _frame.wallMilliseconds < awakeUntil)
+    {
+      _result.redrawAfterWallMilliseconds =
+        std::min(_result.redrawAfterWallMilliseconds.value_or(STAR_FRAME_MILLISECONDS), STAR_FRAME_MILLISECONDS);
+    }
     // A second tap on the selected base views it, as "View base" does (D177).
     if (map.chosen.has_value() && map.chosen->kind == MapSubject::Kind::Body && before.has_value() && map.chosen->index == before->index &&
         PaneFor(*before) != nullptr)

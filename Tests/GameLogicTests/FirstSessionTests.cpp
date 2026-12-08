@@ -5,6 +5,7 @@
 #include "Module.h"
 #include "Order.h"
 #include "PlaceView.h"
+#include "ResearchTree.h"
 #include "RunLog.h"
 #include "SeatBrief.h"
 #include "SimTime.h"
@@ -17,6 +18,7 @@
 #include <ios>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -82,6 +84,33 @@ public:
     Assert::IsTrue(run.Submit(request).has_value());
   }
 
+  /// The Lab at home researches _item (ADR-031, "research orders").
+  void Research(CommonLogic::ResearchItem _item)
+  {
+    CommonLogic::OrderRequest request;
+    request.kind = CommonLogic::OrderKind::StartResearch;
+    request.recipient = region;
+    request.research = _item;
+    Assert::IsTrue(run.Submit(request).has_value());
+  }
+
+  /// Runs on a minute at a time, as the first session's player does, until the seat hears that
+  /// _kind stands at _level; false if the first session ends first.
+  [[nodiscard]] bool RunUntilBuilt(ModuleKind _kind, std::int32_t _level)
+  {
+    const SimTime sessionEnds = SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES);
+    while (run.Now() < sessionEnds)
+    {
+      const std::span<const CommonLogic::OutpostReading> outposts = run.View().Outposts();
+      if (!outposts.empty() && outposts.front().report.state.Level(_kind) >= _level)
+      {
+        return true;
+      }
+      RunTo(run.Now() + SimDuration::Minutes(1));
+    }
+    return false;
+  }
+
   /// Runs on, ten minutes at a time, until the seat hears that Command stands at _level.
   void RunUntilCommand(std::int32_t _level)
   {
@@ -145,8 +174,11 @@ public:
     const std::vector<std::string> lines = bench.MilestoneLines();
     Assert::AreEqual(std::size_t{2}, lines.size());
     Assert::AreEqual(std::string(CommonLogic::MilestonesHeader()), lines[0]);
-    // It is the moment the third went in: the Habitat's order, sent at Cradle, lands as it is sent.
-    const std::string expected = std::string(CommonLogic::FIRST_SESSION_MILESTONE) + "," + CommonLogic::FormatRunTime(reached) + ",";
+    // It is the moment the third went in: the Habitat's order, sent at Cradle, lands as it is sent. Its
+    // clock is the first week's, from 19:00 on its first day, as the top bar reads it (ADR-038).
+    const std::string expected = std::string(CommonLogic::FIRST_SESSION_MILESTONE) + "," +
+                                 CommonLogic::FormatRunTime(reached, CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Valen)) +
+                                 ",";
     Assert::IsTrue(lines[1].starts_with(expected), std::wstring(lines[1].begin(), lines[1].end()).c_str());
     Assert::IsTrue(lines[1].find("3 in flight; a standing answer set") != std::string::npos);
     Assert::IsTrue(lines[1].find("Lab 1") != std::string::npos && lines[1].find("Mine 2") != std::string::npos &&
@@ -159,6 +191,40 @@ public:
     bench.RunTo(reached + SimDuration::Hours(4));
     Assert::IsTrue(bench.run.WriteLogs(bench.folder));
     Assert::AreEqual(std::size_t{2}, bench.MilestoneLines().size());
+    bench.Clean();
+  }
+
+  // With research orders (ADR-031), D50's first session fits in one sitting. A scripted player queues
+  // a Lab and Mine 2 a minute in, and sets the standing answer; once the Lab stands, it researches the
+  // settler ship and queues the guard ship behind it: three things in flight, within the first
+  // session's 45 minutes (Model.py's FIRST_SESSION_MINUTES). The moment is logged, not pinned; ADR-038's
+  // "Measured" has it.
+  TEST_METHOD(ResearchBringsThreeThingsInFlightWithinTheFirstSession)
+  {
+    FirstSessionBench bench(L"VectorZeroFirstSessionResearchTest");
+    bench.RunTo(SimTime::Start() + SimDuration::Minutes(1));
+    bench.Build(ModuleKind::Lab, 3);
+    bench.Build(ModuleKind::Mine);
+    bench.SetStandingAnswer();
+    Assert::IsTrue(bench.RunUntilBuilt(ModuleKind::Lab, 1), L"The Lab stands within the first session");
+    bench.Research(CommonLogic::ResearchItem::SettlerShip);
+    const SimTime reached = bench.run.Now();
+    bench.Research(CommonLogic::ResearchItem::GuardShip);
+    bench.RunTo(reached + SimDuration::Minutes(1));
+    Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+    const std::vector<std::string> lines = bench.MilestoneLines();
+    Assert::AreEqual(std::size_t{2}, lines.size());
+    const std::string expected = std::string(CommonLogic::FIRST_SESSION_MILESTONE) + "," +
+                                 CommonLogic::FormatRunTime(reached, CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Valen)) +
+                                 ",";
+    Assert::IsTrue(lines[1].starts_with(expected), std::wstring(lines[1].begin(), lines[1].end()).c_str());
+    Assert::IsTrue(lines[1].find("3 in flight; a standing answer set") != std::string::npos);
+    Assert::IsTrue(lines[1].find("Mine 2") != std::string::npos && lines[1].find("Research: Settler ship") != std::string::npos &&
+                   lines[1].find("Research: Guard ship, waiting") != std::string::npos);
+    Assert::IsTrue(reached - SimTime::Start() <= SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES));
+    const std::string measured = "D50's first session with research: three things in flight " +
+                                 CommonLogic::FormatDuration(reached - SimTime::Start()) + " after the start; " + lines[1];
+    Logger::WriteMessage(measured.c_str());
     bench.Clean();
   }
 

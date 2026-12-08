@@ -5,7 +5,7 @@
 namespace CommonLogic
 {
 
-/// A circular orbit round the star, or round a bound group's centre for a moon (D193, ADR-043),
+/// A circular orbit round the star, or round a bound group's centre for a moon (D193, ADR-044),
 /// fixed by a radius, a period and the phase at sim time 0. A negative period is a retrograde orbit,
 /// one that runs the other way. A position on it is a formula of time, relative to what it orbits;
 /// nothing about it is stepped (MvpPlan 3.3, ADR-004).

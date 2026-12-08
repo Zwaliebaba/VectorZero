@@ -61,4 +61,4 @@ Every figure here was measured by the stage 1 tests, not estimated: `CommonLogic
 
 - Floating-point time, and any clock that is not a count of milliseconds.
 - Bound groups that deform, and a body whose separation from another of its group changes with the date (D37).
-- Elliptical orbits and n-body motion. A circle, a period and a phase are all an orbit is. *Amended by D193 (8 December 2026, ADR-043): a circle need not be round the star. A group may be a moon of another group, on a circle round its centre, and the circle may run retrograde, with a negative period. Every orbit is still a circle.*
+- Elliptical orbits and n-body motion. A circle, a period and a phase are all an orbit is. *Amended by D193 (8 December 2026, ADR-044): a circle need not be round the star. A group may be a moon of another group, on a circle round its centre, and the circle may run retrograde, with a negative period. Every orbit is still a circle.*

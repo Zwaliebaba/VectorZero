@@ -11,6 +11,7 @@
 #include "StartingOutpost.h"
 #include "Tuning.h"
 #include "Universe.h"
+#include "World.h"
 
 #include <array>
 #include <cstddef>
@@ -48,6 +49,16 @@ constexpr CommonLogic::EmpireId EMPIRE{0};
 // end (ADR-031).
 constexpr std::size_t FORMAT_OFFSET = 4;
 constexpr std::size_t RESEARCH_COUNT_BYTES = 8;
+
+/// What research orders add at the very end of a save, after the count of research: each place's
+/// research reading, a presence byte and the reading (ADR-031, "research orders").
+[[nodiscard]] std::size_t ResearchReadingsBytes(const GameLogic::Universe& _universe)
+{
+  GameLogic::World world = _universe.Truth();
+  NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForWriting();
+  world.SerializeResearchReadings(archive);
+  return archive.Bytes().size();
+}
 
 [[nodiscard]] CommonLogic::BodyId Halla(const GameLogic::Universe& _universe)
 {
@@ -591,28 +602,36 @@ public:
     Assert::IsTrue(resumed.IsUnlocked(EMPIRE, ResearchItem::GuardShip));
     Assert::IsTrue(resumed.IsUnlocked(EMPIRE, ResearchItem::DeepArray));
 
-    // The save ends with the research: the empire, a flag for each item, the queue's count, then
-    // the guard ship under way (item, presence, done) and Deep array waiting (item, presence).
+    // The research comes before the places' research readings, which end the save: the empire, a
+    // flag for each item, the queue's count, then the guard ship under way (item, presence, done) and
+    // Deep array waiting (item, presence).
+    const std::size_t readings = ResearchReadingsBytes(game.universe);
     constexpr std::size_t WAITING_BYTES = 1 + 1;
     constexpr std::size_t UNDER_WAY_BYTES = 1 + 1 + 8;
     std::vector<std::byte> notAnItem = bytes;
-    notAnItem[notAnItem.size() - WAITING_BYTES] = std::byte{CommonLogic::RESEARCH_ITEM_COUNT};
+    notAnItem[notAnItem.size() - readings - WAITING_BYTES] = std::byte{CommonLogic::RESEARCH_ITEM_COUNT};
     Assert::IsFalse(Loads(notAnItem));
 
     std::vector<std::byte> moved = bytes;
-    const std::size_t done = moved.size() - WAITING_BYTES - 8;
+    const std::size_t done = moved.size() - readings - WAITING_BYTES - 8;
     moved[done] = static_cast<std::byte>(static_cast<std::uint8_t>(moved[done]) + 1);
     Assert::IsFalse(Loads(moved));
 
     // The guard ship marked researched while it is still queued.
     std::vector<std::byte> twice = bytes;
-    const std::size_t flags = twice.size() - WAITING_BYTES - UNDER_WAY_BYTES - RESEARCH_COUNT_BYTES - CommonLogic::RESEARCH_ITEM_COUNT;
+    const std::size_t flags =
+      twice.size() - readings - WAITING_BYTES - UNDER_WAY_BYTES - RESEARCH_COUNT_BYTES - CommonLogic::RESEARCH_ITEM_COUNT;
     twice[flags + static_cast<std::size_t>(ResearchItem::GuardShip)] = std::byte{1};
     Assert::IsFalse(Loads(twice));
 
+    // Cut short before the readings, the save is cut inside the research, and refused. Cut at the
+    // readings themselves, it is a save from before research orders, which loads (ADR-031).
     std::vector<std::byte> truncated = bytes;
-    truncated.pop_back();
+    truncated.resize(truncated.size() - readings - 1);
     Assert::IsFalse(Loads(truncated));
+    std::vector<std::byte> before = bytes;
+    before.resize(before.size() - readings);
+    Assert::IsTrue(Loads(before));
   }
 
   // D96 and 3.1: rushed, the charter is ready by the end of CHARTER_RUSHED_BY_DAY. A headless run mirrors Model.py's rushed

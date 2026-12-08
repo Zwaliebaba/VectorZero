@@ -34,9 +34,6 @@ constexpr std::array<std::string_view, RESPONSE_COUNT> RESPONSE_WORDS = {"stand-
 constexpr std::array<std::string_view, SITUATION_KIND_COUNT> SITUATION_WORDS = {"unknown-contact-inbound", "settlement-under-assault",
                                                                                 "settlement-threatened", "convoy-threatened", "supply-low"};
 
-/// The run starts on Monday at 07:00 (MvpPlan 3.2, section 12).
-constexpr SimDuration RUN_START_SINCE_MONDAY = SimDuration::Hours(7);
-
 [[nodiscard]] std::string_view YesNo(bool _value) noexcept
 {
   return _value ? "yes" : "no";
@@ -116,14 +113,14 @@ std::string_view SituationWord(SituationKind _situation) noexcept
   return index < SITUATION_WORDS.size() ? SITUATION_WORDS[index] : std::string_view("unknown");
 }
 
-std::string FormatRunTime(SimTime _time)
+std::string FormatRunTime(SimTime _time, SimDuration _startSinceMonday)
 {
   const std::int64_t milliseconds = _time.InMilliseconds();
   const std::int64_t whole = milliseconds < 0 ? -milliseconds : milliseconds;
   return std::format("{}{}d {:02}:{:02}:{:02}.{:03} {}", milliseconds < 0 ? '-' : '+', whole / MILLISECONDS_PER_DAY,
                      whole % MILLISECONDS_PER_DAY / MILLISECONDS_PER_HOUR, whole % MILLISECONDS_PER_HOUR / MILLISECONDS_PER_MINUTE,
                      whole % MILLISECONDS_PER_MINUTE / MILLISECONDS_PER_SECOND, whole % MILLISECONDS_PER_SECOND,
-                     FormatClock(_time, RUN_START_SINCE_MONDAY));
+                     FormatClock(_time, _startSinceMonday));
 }
 
 std::string_view VisitsHeader() noexcept
@@ -149,12 +146,13 @@ std::string BeliefsHeader(std::int32_t _delayScaleHundredths)
   return std::format("# Beliefs.log: what the seat believed when each message reached it. Delay scale {}.", _delayScaleHundredths);
 }
 
-std::string FormatVisit(const VisitRecord& _visit)
+std::string FormatVisit(const VisitRecord& _visit, SimDuration _startSinceMonday)
 {
-  return std::format("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", _visit.visit, FormatRunTime(_visit.start), FormatRunTime(_visit.end),
-                     Seconds(_visit.end - _visit.start), _visit.entriesShown, _visit.actionsTaken, _visit.expectedReportsLanded,
-                     YesNo(_visit.expectedOpenedWithNothingToDecide), YesNo(_visit.timelineOpenedWithNothingToDecide),
-                     YesNo(_visit.wantedThisVisit), YesNo(_visit.wantsNextVisit), YesNo(_visit.counts), _visit.delayScaleHundredths,
+  return std::format("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", _visit.visit, FormatRunTime(_visit.start, _startSinceMonday),
+                     FormatRunTime(_visit.end, _startSinceMonday), Seconds(_visit.end - _visit.start), _visit.entriesShown,
+                     _visit.actionsTaken, _visit.expectedReportsLanded, YesNo(_visit.expectedOpenedWithNothingToDecide),
+                     YesNo(_visit.timelineOpenedWithNothingToDecide), YesNo(_visit.wantedThisVisit), YesNo(_visit.wantsNextVisit),
+                     YesNo(_visit.counts), _visit.delayScaleHundredths,
                      FormatLocalTime(_visit.startWallMilliseconds, _visit.startUtcOffsetMinutes),
                      FormatLocalTime(_visit.endWallMilliseconds, _visit.endUtcOffsetMinutes));
 }
@@ -183,15 +181,16 @@ std::string_view MilestonesHeader() noexcept
   return "milestone,at,detail";
 }
 
-std::string FormatMilestone(const MilestoneRecord& _milestone)
+std::string FormatMilestone(const MilestoneRecord& _milestone, SimDuration _startSinceMonday)
 {
-  return std::format("{},{},{}", CsvField(_milestone.milestone), FormatRunTime(_milestone.at), CsvField(_milestone.detail));
+  return std::format("{},{},{}", CsvField(_milestone.milestone), FormatRunTime(_milestone.at, _startSinceMonday),
+                     CsvField(_milestone.detail));
 }
 
-std::string FormatChoice(const ChoiceRecord& _choice)
+std::string FormatChoice(const ChoiceRecord& _choice, SimDuration _startSinceMonday)
 {
   return std::format(
-    "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", FormatRunTime(_choice.at), CsvField(_choice.region),
+    "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", FormatRunTime(_choice.at, _startSinceMonday), CsvField(_choice.region),
     _choice.situation.has_value() ? SituationWord(*_choice.situation) : std::string_view(),
     _choice.situation.has_value() ? std::format("{}", _choice.situationId) : std::string(), CsvField(_choice.choice),
     _choice.origin == ChoiceOrigin::Report ? "report" : "player", _choice.maker == ChoiceMaker::InPerson ? "in-person" : "doctrine",
@@ -201,15 +200,15 @@ std::string FormatChoice(const ChoiceRecord& _choice)
     _choice.message.has_value() ? std::format("{}", *_choice.message) : std::string(), _choice.delayScaleHundredths);
 }
 
-std::string FormatTrueEvent(const TrueEventRecord& _event)
+std::string FormatTrueEvent(const TrueEventRecord& _event, SimDuration _startSinceMonday)
 {
-  return std::format("{}\t#{}\t{}\t{}\t{}\ttold {}", FormatRunTime(_event.at), _event.id, LogField(_event.kind), LogField(_event.where),
-                     LogField(_event.detail), _event.told.empty() ? std::string("-") : Joined(_event.told, ","));
+  return std::format("{}\t#{}\t{}\t{}\t{}\ttold {}", FormatRunTime(_event.at, _startSinceMonday), _event.id, LogField(_event.kind),
+                     LogField(_event.where), LogField(_event.detail), _event.told.empty() ? std::string("-") : Joined(_event.told, ","));
 }
 
-std::string FormatBelief(const BeliefRecord& _belief)
+std::string FormatBelief(const BeliefRecord& _belief, SimDuration _startSinceMonday)
 {
-  return std::format("{}\tmessage {}\t{}", FormatRunTime(_belief.received), _belief.message, LogField(_belief.belief));
+  return std::format("{}\tmessage {}\t{}", FormatRunTime(_belief.received, _startSinceMonday), _belief.message, LogField(_belief.belief));
 }
 
 std::array<RunLogFile, 4> FormatRunLogs(const RunLogs& _logs)
@@ -221,7 +220,7 @@ std::array<RunLogFile, 4> FormatRunLogs(const RunLogs& _logs)
     made.text += LINE_END;
     for (const auto& record : _records)
     {
-      made.text += _format(record);
+      made.text += _format(record, _logs.startSinceMonday);
       made.text += LINE_END;
     }
     return made;
@@ -300,7 +299,7 @@ std::vector<std::string> Disagreements(const RunLogs& _logs)
   for (std::size_t index = 0; index < _logs.choices.size(); ++index)
   {
     const ChoiceRecord& choice = _logs.choices[index];
-    const std::string at = FormatRunTime(choice.at);
+    const std::string at = FormatRunTime(choice.at, _logs.startSinceMonday);
     if (index > 0 && choice.at < _logs.choices[index - 1].at)
     {
       found.push_back(std::format("Choices.csv: the choice at {} is out of order", at));

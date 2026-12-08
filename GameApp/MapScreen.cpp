@@ -55,6 +55,13 @@ constexpr NeuronClient::WidgetId COMMAND_CHOOSER = NeuronClient::MakeId("map-com
 constexpr NeuronClient::WidgetId CHOOSER_POPOVER = NeuronClient::MakeId("map-chooser");
 
 constexpr double STAR_RADIUS_MILLIMETERS = 9.0;
+/// The star's corona (D189, ADR-043) reaches this many radii of its disc, and this much more on the
+/// screen, at this strength. The star is the same size at every framing, so the corona is too.
+constexpr float CORONA_REACH_SHARE = 2.4f;
+constexpr double CORONA_REACH_MILLIMETERS = 6.0;
+constexpr float CORONA_STRENGTH = 1.0f;
+/// A label's plate where the corona would show through the usual one, so that its text stays legible.
+constexpr float CORONA_PLATE_ALPHA = 0.96f;
 constexpr double BODY_RADIUS_MILLIMETERS = 1.2;
 constexpr double MARK_RADIUS_MILLIMETERS = 1.4;
 /// The owner's native review reduced enhanced worlds by a quarter (Interface.md 20).
@@ -82,7 +89,6 @@ constexpr Color GRID_COLOR = {0.40f, 0.57f, 0.71f, 0.085f};
 /// on the dark of space a shadow has to be lighter than what it falls on to be seen at all.
 constexpr float SHADOW_WIDTH_SHARE = 2.0f;
 constexpr float SHADOW_STRENGTH = 0.3f;
-constexpr Color STAR_COLOR = {1.0f, 0.85f, 0.45f, 1.0f};
 constexpr Color BODY_COLOR = {0.70f, 0.75f, 0.82f, 1.0f};
 
 [[nodiscard]] bool SameThing(const MapMark& _a, const MapMark& _b) noexcept
@@ -1284,13 +1290,15 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     paint.Circle(around, group.orbit.radiusMeters, 1.0f, theme.mutedText.WithAlpha(0.20f));
   }
   const Point star = paint.ToScreen({});
+  const float starRadius = _ui.Pixels(STAR_RADIUS_MILLIMETERS);
+  const float coronaReach = starRadius * CORONA_REACH_SHARE + _ui.Pixels(CORONA_REACH_MILLIMETERS);
   if (paint.Shows(star))
   {
-    // Arden is its own light: a sphere lit from the viewer, darker at its rim.
-    const float radius = _ui.Pixels(STAR_RADIUS_MILLIMETERS);
-    draw.FillGlow(star, radius * 3.8f, STAR_COLOR.WithAlpha(0.27f));
-    draw.FillGlow(star, radius * 1.6f, STAR_COLOR.WithAlpha(0.45f));
-    draw.FillStar(star, radius, STAR_COLOR);
+    // The star is its own light (D189): its photosphere, then its corona added over it and round it,
+    // before the marks and the labels, which cover it.
+    draw.FillPhotosphere(star, starRadius, Color{1.0f, 1.0f, 1.0f, 1.0f}, m_starSeconds);
+    draw.AddCorona(star, starRadius, coronaReach, Color{1.0f, 1.0f, 1.0f, 1.0f}, CORONA_STRENGTH, m_starSeconds);
+    result.starShown = true;
   }
 
   bool commandActivated = false;
@@ -1916,9 +1924,18 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     const Color color = item.color.WithAlpha(item.color.alpha * item.share * item.fade);
     if (item.mark.kind == MapMarkKind::Body)
     {
-      // A body is a sphere lit from Arden, at the middle of the system (D59).
+      // A body is a sphere lit from the star, at the middle of the system (D59, D189). Its terminator
+      // faces the star on the screen: a mark moved off its place to keep clear of another keeps the
+      // world's light, turned to point from where it is drawn to where the star is.
       const CommonLogic::Vec2 toArden = CommonLogic::Vec2{} - item.worldMeters;
-      const NeuronClient::ViewVector light = camera.ToView(toArden.x, toArden.y, 0.0);
+      NeuronClient::ViewVector light = camera.ToView(toArden.x, toArden.y, 0.0);
+      const double across = std::hypot(light.right, light.up);
+      const double bearing = std::hypot(static_cast<double>(star.x - at.x), static_cast<double>(star.y - at.y));
+      if (across > 0.0 && bearing > 0.5)
+      {
+        light.right = static_cast<double>(star.x - at.x) / bearing * across;
+        light.up = static_cast<double>(at.y - star.y) / bearing * across;
+      }
       const auto material =
         item.mark.index >= 6 ? NeuronClient::PlanetMaterial::Ice : static_cast<NeuronClient::PlanetMaterial>(item.mark.index % 3u);
       const Color air =
@@ -2188,8 +2205,11 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
         }
         if (confined)
         {
-          // A box with a bar at its left, the name, and its line beneath (D178).
-          draw.FillRect(*rect, theme.background.WithAlpha(0.82f));
+          // A box with a bar at its left, the name, and its line beneath (D178). Over the star's corona
+          // the box is all but opaque, so that the corona under it cannot wash its text out (D189).
+          const Point nearest{std::clamp(star.x, rect->left, rect->right), std::clamp(star.y, rect->top, rect->bottom)};
+          const bool overCorona = result.starShown && std::hypot(nearest.x - star.x, nearest.y - star.y) < coronaReach;
+          draw.FillRect(*rect, theme.background.WithAlpha(overCorona ? CORONA_PLATE_ALPHA : 0.82f));
           draw.FillRect({rect->left, rect->top, rect->left + 2.0f, rect->bottom}, you[index] ? theme.accent : theme.needs.WithAlpha(0.8f));
           const float left = rect->left + boxPadding * 2.0f;
           const float nameHeight = _ui.Measure(texts[index], boldStyle, map.Width()).height;

@@ -236,7 +236,8 @@ void HostedRun::Attach()
     const CommonLogic::SeatLink link{SeatLocationOf(*universe, seat), governor->second, universe->DelayScaleHundredths()};
     return link.Lands(universe->System(), _sent);
   };
-  m_recorder = std::make_unique<RunRecorder>(DelayScaleHundredths(), Held().Truth().MessagesSent(), std::move(lands), std::move(names));
+  m_recorder = std::make_unique<RunRecorder>(DelayScaleHundredths(), CommonLogic::RunStartSinceMonday(m_brief.system),
+                                             Held().Truth().MessagesSent(), std::move(lands), std::move(names));
   Held().SetRecorder(m_recorder.get());
   // G0's moments are the first week's (SA.10, ADR-038).
   if (!m_desk)
@@ -357,9 +358,11 @@ namespace
   return id;
 }
 
-/// Appends _records to _path, one line each by _format, after _header when the file is new.
+/// Appends _records to _path, one line each by _format with its times read from _startSinceMonday,
+/// after _header when the file is new.
 template <typename Records, typename Format>
-[[nodiscard]] bool AppendLog(const std::filesystem::path& _path, std::string_view _header, const Records& _records, Format _format)
+[[nodiscard]] bool AppendLog(const std::filesystem::path& _path, std::string_view _header, const Records& _records, Format _format,
+                             CommonLogic::SimDuration _startSinceMonday)
 {
   std::error_code error;
   const bool exists = std::filesystem::exists(_path, error);
@@ -375,7 +378,7 @@ template <typename Records, typename Format>
   }
   for (const auto& record : _records)
   {
-    text += _format(record);
+    text += _format(record, _startSinceMonday);
     text += "\r\n";
   }
   std::ofstream file(_path, std::ios::binary | std::ios::app);
@@ -398,10 +401,12 @@ bool HostedRun::WriteLogs(const std::filesystem::path& _runFolder)
   }
   const CommonLogic::RunLogs logs = m_recorder->TakeUnwritten();
   const std::int32_t scale = DelayScaleHundredths();
-  const bool choices = AppendLog(_runFolder / CHOICES_FILE_NAME, CommonLogic::ChoicesHeader(), logs.choices, CommonLogic::FormatChoice);
-  const bool events = AppendLog(_runFolder / EVENTS_FILE_NAME, CommonLogic::EventsHeader(scale), logs.events, CommonLogic::FormatTrueEvent);
-  const bool beliefs =
-    AppendLog(_runFolder / BELIEFS_FILE_NAME, CommonLogic::BeliefsHeader(scale), logs.beliefs, CommonLogic::FormatBelief);
+  const bool choices =
+    AppendLog(_runFolder / CHOICES_FILE_NAME, CommonLogic::ChoicesHeader(), logs.choices, CommonLogic::FormatChoice, logs.startSinceMonday);
+  const bool events = AppendLog(_runFolder / EVENTS_FILE_NAME, CommonLogic::EventsHeader(scale), logs.events, CommonLogic::FormatTrueEvent,
+                                logs.startSinceMonday);
+  const bool beliefs = AppendLog(_runFolder / BELIEFS_FILE_NAME, CommonLogic::BeliefsHeader(scale), logs.beliefs, CommonLogic::FormatBelief,
+                                 logs.startSinceMonday);
   // A restored run finds its moments again: each is written once, the first time (SA.10).
   const std::filesystem::path milestonesPath = _runFolder / CommonLogic::MILESTONES_FILE_NAME;
   std::vector<CommonLogic::MilestoneRecord> milestones;
@@ -412,7 +417,8 @@ bool HostedRun::WriteLogs(const std::filesystem::path& _runFolder)
       milestones.push_back(milestone);
     }
   }
-  const bool reached = AppendLog(milestonesPath, CommonLogic::MilestonesHeader(), milestones, CommonLogic::FormatMilestone);
+  const bool reached =
+    AppendLog(milestonesPath, CommonLogic::MilestonesHeader(), milestones, CommonLogic::FormatMilestone, logs.startSinceMonday);
   return choices && events && beliefs && reached;
 }
 
@@ -495,8 +501,9 @@ std::string FormatTruth(const Universe& _universe)
   const CommonLogic::StarSystem& system = world.System();
   const auto name = [&](CommonLogic::BodyId _body) { return system.BodyAt(_body).name; };
 
-  std::string text =
-    std::format("# Truth at {}, delay scale {}\r\n", CommonLogic::FormatRunTime(_universe.Now()), _universe.DelayScaleHundredths());
+  const CommonLogic::SimDuration start = CommonLogic::RunStartSinceMonday(world.SystemOf());
+  const auto runTime = [start](CommonLogic::SimTime _time) { return CommonLogic::FormatRunTime(_time, start); };
+  std::string text = std::format("# Truth at {}, delay scale {}\r\n", runTime(_universe.Now()), _universe.DelayScaleHundredths());
   for (std::size_t index = 0; index < world.ForceCount(); ++index)
   {
     const Force& force = world.ForceAt(CommonLogic::ForceId{static_cast<std::uint16_t>(index)});
@@ -505,9 +512,8 @@ std::string FormatTruth(const Universe& _universe)
     if (force.flight.has_value())
     {
       const CommonLogic::Flight& flight = *force.flight;
-      text +=
-        std::format("flying {} to {} at {} milli-g, left {}, arrives {}", name(flight.from), name(flight.to), flight.profile.thrustMilliG,
-                    CommonLogic::FormatRunTime(flight.departure), CommonLogic::FormatRunTime(flight.arrival));
+      text += std::format("flying {} to {} at {} milli-g, left {}, arrives {}", name(flight.from), name(flight.to),
+                          flight.profile.thrustMilliG, runTime(flight.departure), runTime(flight.arrival));
     }
     else
     {
@@ -518,11 +524,10 @@ std::string FormatTruth(const Universe& _universe)
   for (const Settlement& settlement : world.Settlements())
   {
     text += std::format("settlement\t{}\tregion #{}\t", name(settlement.body), settlement.region.index);
-    text += settlement.siegeSince.has_value() ? "besieged since " + CommonLogic::FormatRunTime(*settlement.siegeSince)
-                                              : std::string("not besieged");
+    text += settlement.siegeSince.has_value() ? "besieged since " + runTime(*settlement.siegeSince) : std::string("not besieged");
     if (settlement.OutputStoppedAt(_universe.Now()) && settlement.outputStoppedUntil.has_value())
     {
-      text += ", output stopped until " + CommonLogic::FormatRunTime(*settlement.outputStoppedUntil);
+      text += ", output stopped until " + runTime(*settlement.outputStoppedUntil);
     }
     text += "\r\n";
   }

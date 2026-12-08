@@ -6,6 +6,7 @@
 #include "OutpostState.h"
 #include "Flight.h"
 #include "Pool.h"
+#include "ResearchTree.h"
 #include "ShipKind.h"
 #include "Tuning.h"
 
@@ -160,6 +161,23 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
       m_news.push_back(std::move(news));
       continue;
     }
+    // An item the Lab was asked for and refused, with why (ADR-031).
+    if (order.kind == CommonLogic::OrderKind::StartResearch && m_report->state.atHome && order.recipient == m_report->region &&
+        record.researchRefusal.has_value())
+    {
+      m_refusalsHeard.push_back(order.id);
+      ResearchOffer refused;
+      refused.item = order.research;
+      refused.cost = CommonLogic::ResearchCost(order.research);
+      refused.refusal = record.researchRefusal;
+      RailItem news;
+      news.section = RailSection::News;
+      news.title = std::format(L"{} was not researched", ResearchLabel(order.research));
+      news.detail = ResearchRefusalText(refused, Snapshot(*record.resultKnown));
+      news.at = record.resultKnown;
+      m_news.push_back(std::move(news));
+      continue;
+    }
     if (order.kind != CommonLogic::OrderKind::Build || order.outpost != m_report->outpost || !record.refusal.has_value())
     {
       continue;
@@ -176,6 +194,108 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
     news.at = record.resultKnown;
     m_news.push_back(std::move(news));
   }
+}
+
+void BaseFeed::ReadResearch(const CommonLogic::ResearchReading* _reading)
+{
+  if (_reading == nullptr || (m_research.has_value() && _reading->report.asOf < m_research->asOf))
+  {
+    return;
+  }
+  const CommonLogic::ResearchReport& report = _reading->report;
+  if (m_research.has_value() && m_report.has_value() && m_report->state.atHome && report.outpost == m_report->outpost)
+  {
+    // Each item researched since the last report is news, and lands on the Lab.
+    const std::optional<std::int32_t> lab = m_report->state.SiteOf(ModuleKind::Lab);
+    for (std::size_t index = 0; index < report.researched.size(); ++index)
+    {
+      if (report.researched[index] && !m_research->researched[index])
+      {
+        const auto item = static_cast<CommonLogic::ResearchItem>(index);
+        RailItem news;
+        news.section = RailSection::News;
+        news.title = ResearchLabel(item) + L" researched";
+        news.at = report.asOf;
+        if (lab.has_value())
+        {
+          news.jump = {RailJump::Kind::Site, static_cast<std::uint32_t>(*lab)};
+        }
+        m_news.push_back(std::move(news));
+      }
+    }
+  }
+  m_research = report;
+}
+
+std::optional<CommonLogic::ResearchReport> BaseFeed::ShownResearch() const
+{
+  if (!m_report.has_value() || !m_report->state.atHome)
+  {
+    return std::nullopt;
+  }
+  CommonLogic::ResearchReport research;
+  if (m_research.has_value() && m_research->outpost == m_report->outpost)
+  {
+    research = *m_research;
+  }
+  research.outpost = m_report->outpost;
+  // The two reports are sent together when an item is researched; whichever is newer says so.
+  for (std::size_t index = 0; index < research.researched.size(); ++index)
+  {
+    research.researched[index] = research.researched[index] || m_report->state.researched[index];
+  }
+  std::erase_if(research.queue, [&](const CommonLogic::QueuedResearchReport& _queued)
+                { return research.researched[static_cast<std::size_t>(_queued.item)]; });
+  return research;
+}
+
+std::vector<ResearchOffer> BaseFeed::ResearchOffers(SimTime _now) const
+{
+  std::vector<ResearchOffer> offers;
+  const std::optional<CommonLogic::ResearchReport> research = ShownResearch();
+  if (!research.has_value() || !m_report.has_value())
+  {
+    return offers;
+  }
+  const std::vector<CommonLogic::ResearchItem> queued = research->QueuedItems();
+  const CommonLogic::ResearchState state{research->researched, queued};
+  const std::int32_t lab = m_report->state.Level(ModuleKind::Lab);
+  // The Lab researches one item at a time: a new one is done after those already queued.
+  SimTime free = _now;
+  for (const CommonLogic::QueuedResearchReport& item : research->queue)
+  {
+    free = std::max(free, item.finishes);
+  }
+  const GoodReading materials = StoreAt(CommonLogic::Resource::Materials, _now);
+  const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
+  for (const CommonLogic::ResearchBranch branch : {CommonLogic::ResearchBranch::Reach, CommonLogic::ResearchBranch::Sight,
+                                                   CommonLogic::ResearchBranch::Drive, CommonLogic::ResearchBranch::Guard})
+  {
+    for (std::uint8_t index = 0; index < CommonLogic::RESEARCH_ITEM_COUNT; ++index)
+    {
+      const auto item = static_cast<CommonLogic::ResearchItem>(index);
+      if (CommonLogic::BranchOf(item) != branch)
+      {
+        continue;
+      }
+      ResearchOffer offer;
+      offer.item = item;
+      offer.branch = branch;
+      offer.tier = CommonLogic::TierOf(item);
+      offer.cost = CommonLogic::ResearchCost(item);
+      offer.duration = CommonLogic::ResearchDuration(item);
+      offer.finishes = free + offer.duration;
+      // The shared rules first (ADR-031), then the stores, as the server asks them.
+      offer.refusal = CommonLogic::ResearchRefusalFor(state, item, lab);
+      if (!offer.refusal.has_value() && (materials.amountTenths - materials.reserveTenths < offer.cost.materialsTenths ||
+                                         propellant.amountTenths - propellant.reserveTenths < offer.cost.propellantTenths))
+      {
+        offer.refusal = CommonLogic::ResearchRefusal::GoodsShort;
+      }
+      offers.push_back(offer);
+    }
+  }
+  return offers;
 }
 
 GoodReading BaseFeed::StoreAt(CommonLogic::Resource _resource, SimTime _now) const
@@ -241,6 +361,15 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
   }
   snapshot.berths = state.Berths();
   snapshot.berthsUsed = state.berthsUsed;
+  // The Lab and its queue, at home (ADR-031).
+  if (const std::optional<CommonLogic::ResearchReport> research = ShownResearch())
+  {
+    snapshot.labLevel = state.Level(ModuleKind::Lab);
+    for (const CommonLogic::QueuedResearchReport& item : research->queue)
+    {
+      snapshot.research.push_back({item.item, CommonLogic::ResearchDuration(item.item), item.done, item.finishes, item.refund});
+    }
+  }
   const auto placeName = [this](CommonLogic::BodyId _body)
   {
     return m_names.system != nullptr && _body.index < m_names.system->BodyCount()
@@ -503,6 +632,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
   orders.offers = [this, _now](std::uint32_t _site) { return Offers(_site, _now); };
   orders.shipOffers = [this, _now]() { return ShipOffers(_now); };
   orders.sendOptions = [this, _now](const SendRequest& _request) { return SendOptions(_request, _now); };
+  orders.researchOffers = [this, _now]() { return ResearchOffers(_now); };
   if (!m_report.has_value())
   {
     return orders;
@@ -558,6 +688,26 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.shipPlace = _place;
     return _orders.Submit(request).has_value();
   };
+  // The Lab's orders, to the home region, where the Lab stands (D89, ADR-031).
+  if (m_report->state.atHome)
+  {
+    orders.startResearch = [_orders, region](CommonLogic::ResearchItem _item)
+    {
+      CommonLogic::OrderRequest request;
+      request.kind = CommonLogic::OrderKind::StartResearch;
+      request.recipient = region;
+      request.research = _item;
+      return _orders.Submit(request).has_value();
+    };
+    orders.cancelResearch = [_orders, region](CommonLogic::ResearchItem _item)
+    {
+      CommonLogic::OrderRequest request;
+      request.kind = CommonLogic::OrderKind::CancelResearch;
+      request.recipient = region;
+      request.research = _item;
+      return _orders.Submit(request).has_value();
+    };
+  }
   return orders;
 }
 

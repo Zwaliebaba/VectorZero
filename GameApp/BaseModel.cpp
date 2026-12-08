@@ -248,4 +248,67 @@ std::wstring ShipRefusalText(const ShipOffer& _offer, const BaseSnapshot& _base)
   return {};
 }
 
+std::wstring ResearchLabel(CommonLogic::ResearchItem _item)
+{
+  const std::string_view name = CommonLogic::ResearchName(_item);
+  return std::wstring(name.begin(), name.end());
+}
+
+std::wstring_view BranchLabel(CommonLogic::ResearchBranch _branch) noexcept
+{
+  switch (_branch)
+  {
+  case CommonLogic::ResearchBranch::Reach:
+    return L"Reach";
+  case CommonLogic::ResearchBranch::Sight:
+    return L"Sight";
+  case CommonLogic::ResearchBranch::Drive:
+    return L"Drive";
+  case CommonLogic::ResearchBranch::Guard:
+    return L"Guard";
+  }
+  return {};
+}
+
+std::wstring ResearchRefusalText(const ResearchOffer& _offer, const BaseSnapshot& _base)
+{
+  if (!_offer.refusal.has_value())
+  {
+    return {};
+  }
+  using CommonLogic::ResearchRefusal;
+  switch (*_offer.refusal)
+  {
+  case ResearchRefusal::NoLab:
+    return L"Needs a Lab at home.";
+  case ResearchRefusal::TreeDone:
+    return L"Every item is researched.";
+  case ResearchRefusal::Researched:
+    return L"Researched.";
+  case ResearchRefusal::AlreadyQueued:
+    return L"In the Lab's queue.";
+  case ResearchRefusal::EarlierNeeded:
+  {
+    const std::optional<CommonLogic::ResearchItem> earlier = CommonLogic::EarlierItem(_offer.item);
+    return earlier.has_value() ? std::format(L"Needs {} first.", ResearchLabel(*earlier))
+                               : std::wstring(L"Needs the item before it first.");
+  }
+  case ResearchRefusal::LabTooLow:
+    return std::format(L"Needs Lab {}.", CommonLogic::LabLevelFor(_offer.item));
+  case ResearchRefusal::QueueFull:
+    return std::format(L"The Lab is busy: {} of {} in its queue.", _base.research.size(), CommonLogic::RESEARCH_QUEUE_SLOTS);
+  case ResearchRefusal::GoodsShort:
+  {
+    const std::int64_t materials = std::max<std::int64_t>(0, _base.pool.materials.amountTenths - _base.pool.materials.reserveTenths);
+    const std::int64_t propellant = std::max<std::int64_t>(0, _base.pool.propellant.amountTenths - _base.pool.propellant.reserveTenths);
+    if (materials < _offer.cost.materialsTenths)
+    {
+      return std::format(L"Needs {} materials above the reserve; {} spare.", UnitsText(_offer.cost.materialsTenths), UnitsText(materials));
+    }
+    return std::format(L"Needs {} propellant above the reserve; {} spare.", UnitsText(_offer.cost.propellantTenths), UnitsText(propellant));
+  }
+  }
+  return {};
+}
+
 } // namespace GameApp
