@@ -333,8 +333,8 @@ public:
     Assert::IsTrue(rows[1].research && !rows[1].underWay && rows[1].progress == 0.0f);
 
     static_cast<void>(harness.Frame());
-    Assert::IsTrue(harness.Shows(L"Settler ship") && harness.Shows(L"Research in progress"));
-    Assert::IsTrue(harness.Shows(L"Guard ship") && harness.Shows(L"Research waiting"));
+    Assert::IsTrue(harness.Shows(L"Settler ship") && harness.Shows(L"Lab 1 of 2 · in progress"));
+    Assert::IsTrue(harness.Shows(L"Guard ship") && harness.Shows(L"Lab 2 of 2 · waiting"));
     Assert::IsTrue(harness.Shows(GameApp::DurationText(SimDuration::Hours(9))), L"The time left on the item under way");
 
     // A tap on the row opens the Lab's sheet on its research, where each item has Cancel.

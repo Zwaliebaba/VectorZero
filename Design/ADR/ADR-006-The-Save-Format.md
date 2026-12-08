@@ -429,6 +429,13 @@ It applies to whatever makes the load fail: another format, a damaged file, or a
 
 Later stages add to the end of the universe's layout, or to the frame, and bump the counter of whichever they change.
 
+**An in-place extension need not refuse older saves** (research orders, above). Three means keep every earlier byte where it was:
+- reuse a field that the new kinds leave unused, as the research item takes the opportunity's u32;
+- widen a byte's range past the values it held, as a research refusal takes 128 and up of the build refusal's byte;
+- put new state in a section at the very end of the save, read only when bytes are left there.
+
+A section detected that way cannot be told from a save cut exactly where it begins, and only one such section can trail. The next change that needs it adds to that section's end in the same way, or counts on the format.
+
 The anchor is the client's and lives in `GameApp`, so in the one-process MVP it is saved beside the universe, in the same file.
 
 ## What it forecloses

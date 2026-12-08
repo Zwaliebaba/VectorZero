@@ -323,7 +323,12 @@ public:
     Assert::IsNotNull(record);
     Assert::IsTrue(record != nullptr && record->order.kind == CommonLogic::OrderKind::StartResearch &&
                    record->order.research == ResearchItem::GuardShip);
-    Assert::IsNotNull(resumed.View(lab.seat).Research());
+    // Read back, the seat's research is what its view saw.
+    const CommonLogic::ResearchReading* seen = lab.universe.View(lab.seat).Research();
+    const CommonLogic::ResearchReading* read = resumed.View(lab.seat).Research();
+    Assert::IsTrue(seen != nullptr && read != nullptr);
+    Assert::IsTrue(seen != nullptr && read != nullptr && read->report == seen->report && read->received == seen->received);
+    Assert::IsTrue(read != nullptr && read->report.QueuedItems() == std::vector<ResearchItem>{ResearchItem::SettlerShip});
     static_cast<void>(resumed.AdvanceTo(moments.resultKnown + SimDuration::Milliseconds(1)));
     lab.now = moments.resultKnown + SimDuration::Milliseconds(1);
     static_cast<void>(lab.universe.AdvanceTo(lab.now));
@@ -343,6 +348,23 @@ public:
     Assert::IsNull(restored.View(lab.seat).Research());
     Assert::IsTrue(restored.ResearchOf(ORDER_EMPIRE) != nullptr &&
                    *restored.ResearchOf(ORDER_EMPIRE) == *lab.universe.ResearchOf(ORDER_EMPIRE));
+
+    // A save as one was written before research orders, with nothing researched: it loads with an
+    // empty research queue and no reading; the seat's first order then fills both.
+    Lab fresh;
+    GameLogic::World freshWorld = fresh.universe.Truth();
+    NeuronCore::SaveArchive freshReadings = NeuronCore::SaveArchive::ForWriting();
+    freshWorld.SerializeResearchReadings(freshReadings);
+    std::vector<std::byte> older = fresh.universe.Save().Bytes();
+    older.resize(older.size() - freshReadings.Bytes().size());
+    auto olderReader = NeuronCore::SaveArchive::ForReading(older);
+    std::optional<GameLogic::Universe> olderLoaded = GameLogic::Universe::Load(olderReader);
+    Assert::IsTrue(olderLoaded.has_value());
+    fresh.universe = olderLoaded.value_or(GameLogic::Universe{ORDER_SEED, ORDER_STREAM});
+    Assert::IsNull(fresh.universe.View(fresh.seat).Research());
+    Assert::IsTrue(fresh.Queue().empty());
+    Assert::IsFalse(fresh.Answered(CommonLogic::OrderKind::StartResearch, ResearchItem::SettlerShip).lapsed);
+    Assert::IsTrue(fresh.HeardQueue() == std::vector<ResearchItem>{ResearchItem::SettlerShip});
   }
 };
 

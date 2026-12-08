@@ -155,7 +155,7 @@ What the client cannot know comes back as the order's ResearchRefusal, and the b
 
 **The build-queue panel shows the research** (D180, ADR-041).
 - Each item of the Lab's queue is a row after the builds, with the Lab's sign and the item's name.
-- The item under way says "Research in progress", with its countdown and a progress bar. The one waiting says "Research waiting" and when it is done.
+- The item under way says "Lab 1 of 2 · in progress", with its countdown and a progress bar. The one waiting says "Lab 2 of 2 · waiting" and when it is done.
 - A tap opens the Lab's sheet on its research tab, which has Cancel, as a build's row opens its site's sheet (D180).
 - The heading's slots stay the build queue's. The Lab's two slots are its own.
 - On a phone the panel's one row is whichever build or item finishes first.
@@ -164,7 +164,7 @@ What the client cannot know comes back as the order's ResearchRefusal, and the b
 **The save is extended in place, and an older save still loads** (ADR-006, "Universe format 12, extended: research orders"). Unlike the ship orders' extension, no byte of the earlier layout moves:
 - The order's item takes the place of the opportunity it answers. The research kinds answer none.
 - A refused StartResearch takes the build refusal's byte, at 128 plus the ResearchRefusal.
-- Each place's research reading is written after the empires' research, at the very end of the save. A save from before ends there.
+- Each place's research reading is written after the empires' research, at the very end of the save. The loader reads that section only when bytes are left after the research. A save from before ends there, so it loads with no reading, and the seat shows an empty Lab queue until its research next changes.
 
 **Measured,** with probes built by the preview's build (`Tools/ScreenPreview`) under GCC 13 at -O1, from origin/main at 276eae0 and from this change:
 - A first week was played on each to 22:00 on day 1 (start, Lab, Command 2, a standing answer). Main's save is 2,465 bytes.

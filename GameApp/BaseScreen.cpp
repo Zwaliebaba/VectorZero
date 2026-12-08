@@ -158,7 +158,7 @@ std::vector<BaseScreen::QueueRow> BaseScreen::QueueRows(const BaseSnapshot& _bas
     rows.push_back(std::move(row));
   }
   // The Lab's queue, a row an item, after the builds (ADR-031). Its slots are the Lab's, not the
-  // build queue's, and the heading does not count them; a tap opens the Lab's sheet on its research.
+  // build queue's, so the row names its own and the heading does not count it; a tap opens the Lab's sheet on its research.
   std::optional<std::uint32_t> lab;
   for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
   {
@@ -173,7 +173,8 @@ std::vector<BaseScreen::QueueRow> BaseScreen::QueueRows(const BaseSnapshot& _bas
     QueueRow row;
     row.sign = ModuleKind::Lab;
     row.title = ResearchLabel(entry.item);
-    row.state = entry.UnderWay() ? std::wstring(L"Research in progress") : std::wstring(L"Research waiting");
+    row.state =
+      std::format(L"Lab {} of {} · {}", place + 1, CommonLogic::RESEARCH_QUEUE_SLOTS, entry.UnderWay() ? L"in progress" : L"waiting");
     row.underWay = entry.UnderWay();
     row.finishes = entry.finishes;
     row.progress = Progress(entry, _base.now);
