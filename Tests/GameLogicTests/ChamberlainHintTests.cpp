@@ -178,6 +178,8 @@ public:
     Assert::IsTrue(lines[1].find("Research: Settler ship") != std::string::npos);
     Assert::IsTrue(lines[1].find("Research: Guard ship, waiting") != std::string::npos);
     Assert::IsTrue(lines[1].find("Survey ship flying to Veil") != std::string::npos);
+    // D192, amended: what is next week, named as what follows the first survey.
+    Assert::IsTrue(lines[1].find("then: survey ship on to Marrow, after Veil is heard") != std::string::npos);
     // It went through D184's steps on the way, in D184's order, as the hints gave them.
     const std::vector<HintKind> order = {HintKind::FirstBuild, HintKind::SurveyShip, HintKind::Array,
                                          HintKind::Lab,        HintKind::Research,   HintKind::StandingAnswer};

@@ -900,6 +900,8 @@ Measured on main at a251b0c, after D193 made Marrow a distant moon of Hollin, wi
 
 That is not next week. In D193's layout, Marrow is half the week out, not day 8 as in 3.1's model, which flew to an orbit of its own. And the first session's milestone row cannot name it, since the milestone is reached about an hour in, before the Veil survey is heard. The times are the planner's and move with the bodies (D195).
 
+**Amended (D192, 8 December 2026). The first session's row names what follows the first survey.** The owner accepted Marrow on day 4. The `first-session` milestone row names the onward survey as conditional on the first: "then: survey ship on to Marrow, after Veil is heard". The next body is chosen by the hints' rule, the nearest body the seat has no survey of, so no body is named in the code. The milestone's timing is unchanged, about an hour in (ADR-038, ADR-042).
+
 **Decided (D193). Hollin is a super-Jupiter, and Marrow and the raiders' base are its distant moons.** It supersedes D185 for both.
 
 The problem it answers. The game moves groups on fixed circles with no gravity between them. Nothing goes wrong inside a run, and Hollin would catch the base only after about 92 years, but the physics is still wrong. A Saturn-mass Hollin at 8.6 AU has a Hill radius of 0.39 AU. The base, 0.5 AU from it, sits at 1.3 Hill radii, and Marrow, at 0.6 AU, sits at 1.5. Neither would stay.

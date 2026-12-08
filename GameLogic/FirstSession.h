@@ -32,6 +32,12 @@ struct InFlight
 /// counted. In the order of that list, each in its queue's order.
 [[nodiscard]] std::vector<InFlight> ThingsInFlight(const Universe& _universe, CommonLogic::EmpireId _empire, CommonLogic::SimTime _now);
 
+/// What the first survey leads to (D192, amended): while the empire's survey ship flies to its first
+/// survey and the seat has heard none, "then: survey ship on to Marrow, after Veil is heard", its next
+/// body chosen by the hints' rule (CommonLogic::NextSurveyTarget). Nothing otherwise.
+[[nodiscard]] std::optional<std::string> OnwardSurvey(const Universe& _universe, CommonLogic::SeatId _seat, CommonLogic::EmpireId _empire,
+                                                      CommonLogic::SimTime _now);
+
 /// When the seat whose view is _view first sent a change of standing answer, if it has: what D50
 /// means by setting one, which measures what the player did, not when the order landed.
 [[nodiscard]] std::optional<CommonLogic::SimTime> StandingAnswerFirstSent(const CommonLogic::PlaceView& _view) noexcept;
