@@ -5,8 +5,10 @@
 namespace CommonLogic
 {
 
-/// A circular orbit round Arden, fixed by a radius, a period and the phase at sim time 0. A
-/// position on it is a formula of time; nothing about it is stepped (MvpPlan 3.3, ADR-004).
+/// A circular orbit round the star, or round a bound group's centre for a moon (D193, ADR-043),
+/// fixed by a radius, a period and the phase at sim time 0. A negative period is a retrograde orbit,
+/// one that runs the other way. A position on it is a formula of time, relative to what it orbits;
+/// nothing about it is stepped (MvpPlan 3.3, ADR-004).
 struct Orbit
 {
   double radiusMeters = 0.0;
@@ -14,9 +16,9 @@ struct Orbit
   double phaseAtStartRadians = 0.0;
 
   /// The circular orbit of the given radius round a body of the given gravitational parameter
-  /// (G times its mass), by Kepler's third law.
+  /// (G times its mass), by Kepler's third law; retrograde, with a negative period, when asked.
   [[nodiscard]] static Orbit Circular(double _radiusMeters, double _gravitationalParameterCubicMetersPerSecondSquared,
-                                      double _phaseAtStartRadians) noexcept;
+                                      double _phaseAtStartRadians, bool _retrograde = false) noexcept;
 
   [[nodiscard]] Vec2 PositionAt(double _timeSeconds) const noexcept;
   [[nodiscard]] double SpeedMetersPerSecond() const noexcept;

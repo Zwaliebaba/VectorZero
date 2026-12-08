@@ -872,7 +872,7 @@ public:
 
     const NeuronCore::SaveArchive written = outpost.universe.Save();
     const std::vector<std::byte>& bytes = written.Bytes();
-    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{12});
+    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{13});
     const GameLogic::Universe loaded = SaveAndLoad(outpost.universe);
     Assert::IsTrue(loaded.Save().Bytes() == bytes);
     Assert::IsTrue(loaded.Outposts()[outpost.start.outpost] == outpost.Outpost());

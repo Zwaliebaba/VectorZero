@@ -578,7 +578,7 @@ public:
 
     const NeuronCore::SaveArchive written = game.universe.Save();
     const auto& bytes = written.Bytes();
-    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{12});
+    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{13});
     const GameLogic::Universe loaded = SaveAndLoad(game.universe);
     Assert::IsTrue(loaded.Save().Bytes() == bytes);
     Assert::IsTrue(*loaded.ResearchOf(EMPIRE) == *game.universe.ResearchOf(EMPIRE));

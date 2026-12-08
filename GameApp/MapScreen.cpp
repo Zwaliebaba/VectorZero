@@ -530,14 +530,15 @@ Framing MapScreen::HomeFraming(HomeView _view, const CommonLogic::StarSystem& _s
   {
     return FrameGroupFor(*m_home, _system, _timeSeconds, aspect);
   }
-  // The inner system: the star, and the orbits round it out to the farthest of a group that can be on
-  // the map, so Marrow's as well as Hollin's (D185). A group whose orbit lies beyond the widest view
-  // round the home group's orbit can never be drawn, only pointed to at the edge, as Tessaly is (D176).
+  // The inner system: the star, and the orbits round it out to the farthest any group that can be on
+  // the map comes from it, so Marrow, a moon of Hollin, as well as Hollin (D193). A group farther than
+  // the widest view round the home group's orbit can never be drawn, only pointed to at the edge, as
+  // Tessaly is (D176).
   const double homeRadius = _system.GroupAt(*m_home).orbit.radiusMeters;
   double radius = homeRadius;
   for (std::size_t index = 0; index < _system.GroupCount(); ++index)
   {
-    const double orbit = _system.GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}).orbit.radiusMeters;
+    const double orbit = _system.FarthestFromStarMeters(CommonLogic::GroupId{static_cast<std::uint16_t>(index)});
     if (orbit <= homeRadius * INNER_SYSTEM_MARGIN * HOME_WIDEST_SHARE)
     {
       radius = std::max(radius, orbit);
@@ -1277,8 +1278,10 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   }
   for (std::size_t index = 0; index < system.GroupCount(); ++index)
   {
+    // Each orbit round what it orbits: the star, or a moon's parent where that is now (D193).
     const CommonLogic::BoundGroup& group = system.GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)});
-    paint.Circle({}, group.orbit.radiusMeters, 1.0f, theme.mutedText.WithAlpha(0.20f));
+    const CommonLogic::Vec2 around = group.parent.has_value() ? system.GroupCenterAt(*group.parent, seconds) : CommonLogic::Vec2{};
+    paint.Circle(around, group.orbit.radiusMeters, 1.0f, theme.mutedText.WithAlpha(0.20f));
   }
   const Point star = paint.ToScreen({});
   if (paint.Shows(star))
@@ -1747,7 +1750,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   }
   for (std::size_t index = 0; index < system.GroupCount(); ++index)
   {
-    fastest = std::max(fastest, system.GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}).orbit.SpeedMetersPerSecond());
+    fastest = std::max(fastest, system.FastestSpeedMetersPerSecond(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}));
   }
   for (const auto& [track, assessment] : tracks)
   {

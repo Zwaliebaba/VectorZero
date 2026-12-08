@@ -134,7 +134,7 @@ Framing FrameFor(FramingKind _kind, const CommonLogic::StarSystem& _system, doub
     double radius = 0.0;
     for (std::size_t index = 0; index < _system.GroupCount(); ++index)
     {
-      radius = std::max(radius, _system.GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}).orbit.radiusMeters);
+      radius = std::max(radius, _system.FarthestFromStarMeters(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}));
     }
     box.Add({-radius, -radius});
     box.Add({radius, radius});
@@ -185,7 +185,7 @@ double RedrawIntervalSeconds(const CommonLogic::StarSystem& _system, double _pix
   double fastest = 0.0;
   for (std::size_t index = 0; index < _system.GroupCount(); ++index)
   {
-    fastest = std::max(fastest, _system.GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}).orbit.SpeedMetersPerSecond());
+    fastest = std::max(fastest, _system.FastestSpeedMetersPerSecond(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}));
   }
   const double pixelsPerSecond = fastest * _pixelsPerMeter;
   if (pixelsPerSecond <= 0.0)

@@ -13,14 +13,15 @@ StarSystem MakeValen()
 
   const double hollinRadius = HOLLIN_ORBIT_RADIUS_AU * METERS_PER_AU;
 
-  // Marrow and Tessaly each have an orbit of their own outside Hollin's (D185), in line with it at
-  // the start of the run.
-  const double marrowRadius = (HOLLIN_ORBIT_RADIUS_AU + MARROW_FROM_HOLLIN_AU) * METERS_PER_AU;
   const double tessalyRadius = (HOLLIN_ORBIT_RADIUS_AU + TESSALY_FROM_HOLLIN_AU) * METERS_PER_AU;
 
   StarSystem valen;
   const GroupId hollin = valen.AddGroup("Hollin", Orbit::Circular(hollinRadius, MU, 0.0));
-  const GroupId marrow = valen.AddGroup("Marrow", Orbit::Circular(marrowRadius, MU, 0.0));
+  // Marrow is a distant moon of Hollin, retrograde, straight out from Valen at the start (D193).
+  const GroupId marrow = valen.AddGroup(
+    "Marrow",
+    Orbit::Circular(MARROW_FROM_HOLLIN_AU * METERS_PER_AU, HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED, 0.0, true),
+    hollin);
   const GroupId tessaly = valen.AddGroup("Tessaly", Orbit::Circular(tessalyRadius, MU, 0.0));
 
   // Cradle and Veil on either side of the giant, so that the pair has its listed separation.

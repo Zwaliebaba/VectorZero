@@ -69,7 +69,8 @@ double FramingScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _are
   for (std::size_t index = 0; index < m_system.GroupCount(); ++index)
   {
     const CommonLogic::BoundGroup& group = m_system.GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)});
-    draw.StrokeCircle(toScreen({}), m_camera.ToPixels(group.orbit.radiusMeters), 1.0f, theme.mutedText.WithAlpha(0.6f));
+    const CommonLogic::Vec2 around = group.parent.has_value() ? m_system.GroupCenterAt(*group.parent, seconds) : CommonLogic::Vec2{};
+    draw.StrokeCircle(toScreen(around), m_camera.ToPixels(group.orbit.radiusMeters), 1.0f, theme.mutedText.WithAlpha(0.6f));
   }
   draw.FillCircle(toScreen({}), _ui.Pixels(STAR_RADIUS_MILLIMETERS), NeuronClient::Color{1.0f, 0.85f, 0.45f, 1.0f});
 

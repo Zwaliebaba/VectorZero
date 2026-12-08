@@ -395,6 +395,16 @@ The sections above change format 12 at places that interleave. Read in the order
 6. then the Shipyards, one for each outpost, the ships and the surveys (SA.3);
 7. then each empire's research (SA.2), which ends the save.
 
+## Universe format 13: moons
+
+Written with D193 (ADR-043), on 8 December 2026. A format-12 save now lives on the owner's device, so this counts on rather than extending format 12 in place.
+
+- **One change.** Each lone group, after its name and its orbit's radius, period and phase, carries its parent as a `uint16`: a group's index, or 0xFFFF for the star. The parent must be a group already present. A period may be negative, which means a retrograde orbit.
+- **The loader reads format 13 and format 12.** In format 12 a lone group has no parent and orbits the star, and its period must be positive. It refuses every other format. A save is always written as format 13, so a format-12 run, loaded and saved, becomes format 13.
+- **D142 named format 13 for stage B.** B now takes the next number after this one, by the same rule.
+
+`GameLogicTests` holds it: the first week's base keeps Hollin as its parent across a save, and a save cut down to format 12 loads with its lone group round the star and saves again as format 13. A format-12 save with a negative period is refused, and so is a save of format 11.
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

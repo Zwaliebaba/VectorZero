@@ -18,6 +18,7 @@
 #include "Tuning.h"
 #include "Units.h"
 #include "Universe.h"
+#include "Valen.h"
 
 #include <algorithm>
 #include <array>
@@ -27,6 +28,7 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -702,7 +704,7 @@ public:
 
     const NeuronCore::SaveArchive written = week.universe.Save();
     const std::vector<std::byte>& bytes = written.Bytes();
-    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{12});
+    Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{13});
     const GameLogic::Universe loaded = SaveAndLoad(week.universe);
     Assert::IsTrue(loaded.Save().Bytes() == bytes);
     Assert::IsTrue(loaded.Truth().SystemOf() == CommonLogic::SystemKind::Valen);
@@ -719,6 +721,53 @@ public:
     truncated.pop_back();
     auto reader = NeuronCore::SaveArchive::ForReading(std::move(truncated));
     Assert::IsFalse(GameLogic::Universe::Load(reader).has_value());
+  }
+
+  // D193, ADR-043: the raiders' base is a distant moon of Hollin, and a save keeps it one. A save of
+  // universe format 12, whose lone groups name no parent, still loads: its lone group orbits the
+  // star, as the base did before Hollin had moons, and the next save is format 13.
+  TEST_METHOD(TheBaseStaysAMoonAndAFormat12SaveStillLoads)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    const CommonLogic::StarSystem& valen = week.universe.System();
+    const CommonLogic::GroupId base = valen.BodyAt(week.raiders.base).group;
+    Assert::IsTrue(valen.GroupAt(base).parent == valen.FindGroup("Hollin"));
+    const GameLogic::Universe loaded = SaveAndLoad(week.universe);
+    Assert::IsTrue(loaded.System().GroupAt(base).parent == valen.FindGroup("Hollin"));
+    Assert::IsTrue(loaded.System().GroupAt(base).orbit.periodSeconds < 0.0, L"retrograde");
+
+    // A run whose one lone group orbits the star, written as format 13 and cut down to format 12:
+    // the format byte, and the two bytes of the group's parent after its name and orbit.
+    GameLogic::Universe old(CommonLogic::SystemKind::Valen, 7, 1, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+    const CommonLogic::Orbit orbit = CommonLogic::Orbit::Circular(
+      9.1 * CommonLogic::METERS_PER_AU, CommonLogic::VALEN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED, 0.0);
+    const CommonLogic::BodyId lone = old.AddLoneBody("Old base", orbit);
+    const std::vector<std::byte> current = old.Save().Bytes();
+    Assert::IsTrue(current[FORMAT_OFFSET] == std::byte{13});
+    constexpr std::string_view NAME = "Old base";
+    const auto named = std::ranges::search(current, std::as_bytes(std::span(NAME)));
+    Assert::IsFalse(named.empty());
+    const auto parent = static_cast<std::size_t>(named.end() - current.begin()) + 3 * sizeof(double);
+    Assert::IsTrue(current[parent] == std::byte{0xFF} && current[parent + 1] == std::byte{0xFF}, L"the star, as parent");
+    std::vector<std::byte> format12 = current;
+    format12.erase(format12.begin() + static_cast<std::ptrdiff_t>(parent), format12.begin() + static_cast<std::ptrdiff_t>(parent + 2));
+    format12[FORMAT_OFFSET] = std::byte{12};
+
+    auto reader = NeuronCore::SaveArchive::ForReading(format12);
+    const std::optional<GameLogic::Universe> restored = GameLogic::Universe::Load(reader);
+    Assert::IsTrue(restored.has_value());
+    const GameLogic::Universe& run = restored.value_or(old);
+    const CommonLogic::GroupId group = run.System().BodyAt(lone).group;
+    Assert::IsFalse(run.System().GroupAt(group).parent.has_value(), L"a format-12 lone group orbits the star");
+    Assert::AreEqual(9.1 * CommonLogic::METERS_PER_AU, run.System().GroupAt(group).orbit.radiusMeters, 1.0);
+    Assert::IsTrue(run.Save().Bytes() == current, L"saved again, as format 13");
+
+    // Format 12 knew no retrograde orbit.
+    std::vector<std::byte> backwards = format12;
+    const std::size_t period = static_cast<std::size_t>(named.end() - current.begin()) + sizeof(double) + sizeof(double) - 1;
+    backwards[period] = backwards[period] | std::byte{0x80};
+    auto refused = NeuronCore::SaveArchive::ForReading(std::move(backwards));
+    Assert::IsFalse(GameLogic::Universe::Load(refused).has_value());
   }
 
   // D122, D135 and D136: Defences 1 alone, with no guard, turn the scout back. The walls are the

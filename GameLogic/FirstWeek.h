@@ -45,12 +45,12 @@ struct FirstWeek
 inline constexpr std::size_t FIRST_WEEK_SCOUT = 0;
 inline constexpr std::size_t FIRST_WEEK_RAID = 1;
 
-/// The bearing of the raiders' base from Hollin's centre, in Valen's frame, counted from its x axis
-/// towards its y axis: along Hollin's orbit, ahead of it (D185). Straight out from Valen it would sit
-/// 0.1 AU from Marrow, where B's colony is founded; here it is 0.78 AU from Marrow, as it was before
-/// Marrow had its own orbit, and off the lines from Cradle to Marrow and to Veil. A raid's flight to
-/// Cradle is 1 d 23 h 56 at 1 g (measured), 3.1's 2 days for a still target. 3.1 gives the distance
-/// and not the bearing.
+/// The bearing of the raiders' base from Hollin's centre at the start of the run, in Valen's frame,
+/// counted from its x axis towards its y axis. The base is a distant moon of Hollin, retrograde
+/// (D193), so it starts along Hollin's orbit, ahead of it, and turns back about 5 degrees in three
+/// weeks. Straight out it would be 0.1 AU from Marrow, where B's colony is founded; here it is 0.78 AU
+/// from Marrow, and off the lines from Cradle to Marrow and to Veil. A raid's flight to Cradle is
+/// 1 d 23 h 56 at 1 g (measured), 3.1's 2 days. 3.1 gives the distance and not the bearing.
 inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_BEARING_DEGREES = 90;
 
 /// The moment the scenario calls day _day at _hour:_minute. Day 1 is the day the run starts, and the

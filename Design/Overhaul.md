@@ -217,6 +217,8 @@ The owner gave no reason, so none is written. 3.1's figures are provisional unti
 
 **Amended (D185).** Marrow has a circular orbit of its own, 0.6 AU outside Hollin's and in line with it at the start of the run, where it shared Hollin's orbit, 0.6 AU behind it (2.17).
 
+**Amended (D193).** Hollin is a super-Jupiter of 8 Jupiter masses, and Marrow is its distant moon, 0.6 AU from it on a retrograde orbit (2.17).
+
 ### 2.7 Today's build, and the work in flight
 
 **Decided (D86). Arden in month 3 stays, as a test scenario.** The new game starts at an outpost. The Arden month-3 scenario remains, for testing the rules (G1's sweeps) and as a reference for what an empire grows into. It changes where a new run begins, which D31 set at month 3 for the MVP.
@@ -810,7 +812,7 @@ G2's debrief (`MvpPlan.md` section 15) was written for G2 and the Ruler's Desk a
 
 The owner decided these while playtesting the first week on 8 December 2026.
 
-**Decided (D185). Two planets never share an orbit, and Marrow gets its own.** In the owner's words: "The two planets can never be in the same orbit. Planets have different orbits around a sun." Marrow moves to a circular orbit of its own, 0.6 AU outside Hollin's: 9.2 AU from Valen, in line with Hollin at the start of the run, as Tessaly already is. Until now it shared Hollin's orbit at 8.6 AU, 0.6 AU behind it, and the map drew the two on one orbit line. This amends D107's layout, as 3.1 and ADR-033 laid it out.
+**Decided (D185). Two planets never share an orbit, and Marrow gets its own.** *Superseded by D193, below, for Marrow and the raiders' base.* In the owner's words: "The two planets can never be in the same orbit. Planets have different orbits around a sun." Marrow moves to a circular orbit of its own, 0.6 AU outside Hollin's: 9.2 AU from Valen, in line with Hollin at the start of the run, as Tessaly already is. Until now it shared Hollin's orbit at 8.6 AU, 0.6 AU behind it, and the map drew the two on one orbit line. This amends D107's layout, as 3.1 and ADR-033 laid it out.
 
 **B's figures stand.** Measured with the game's `MakeValen`:
 
@@ -873,6 +875,36 @@ On the system map the wheel and a pinch now zoom about the middle. A pinch's two
 3. a smaller margin, derived.
 
 The first works. On the system map, a body's label whose four places (right, left, above, below) are all taken now tries above, then below, once more, each moved on past the marks it would cover. On the tablet Marrow's label stands above its mark, clear of Hollin's planet and of the Tessaly pointer's box and leader line. The margin stays at a quarter. The Desk's map and the other users of the placer are unchanged. The phone stays as it was: on its narrow map Marrow's label is left off and its mark keeps its target.
+
+**Decided: everything the game shows follows the right physics.** This is the owner's principle, given with D193, and a decision in its own right.
+
+**Decided (D193). Hollin is a super-Jupiter, and Marrow and the raiders' base are its distant moons.** It supersedes D185 for both.
+
+The problem it answers. The game moves groups on fixed circles with no gravity between them. Nothing goes wrong inside a run, and Hollin would catch the base only after about 92 years, but the physics is still wrong. A Saturn-mass Hollin at 8.6 AU has a Hill radius of 0.39 AU. The base, 0.5 AU from it, sits at 1.3 Hill radii, and Marrow, at 0.6 AU, sits at 1.5. Neither would stay.
+
+- **Hollin's mass is 8 Jupiter masses.** That gives a Hill radius of 1.174 AU at 8.6 AU, well under the deuterium-burning limit of about 13 Jupiter masses.
+- **Both moons are retrograde.** Distant moons stay bound to about 0.5 Hill radii prograde and about 0.7 retrograde (Hamilton and Burns 1991). Marrow sits at 0.511 Hill radii, 73% of the retrograde limit, and the base at 0.426, 61% of it.
+- **The periods.** Marrow's period round Hollin is 5.32 years at 3.36 km/s, the base's 4.05 years at 3.68 km/s, and Hollin's round Valen 25.2 years.
+- **The phases.** Marrow starts straight out from Valen, at 0°, and the base along Hollin's orbit, ahead of it, at 90°. The base stays well off the lines from Cradle to Marrow and to Veil, which both lie along 0°: over three weeks Marrow turns to −3.9° and the base to 84.9°.
+
+Measured with the game's own system and flight planner:
+
+| | Day 0 | Day 7 | Day 21 |
+|---|---|---|---|
+| Hollin–Marrow | 0.600000 AU | 0.600000 AU | 0.600000 AU |
+| Cradle–Marrow | 0.601337 AU | 0.601337 AU | 0.601334 AU |
+| Cradle–base | 0.500002 AU | 0.500042 AU | 0.500121 AU |
+| Base–Marrow | 0.781025 AU | 0.778285 AU | 0.772776 AU |
+| Survey ship to Marrow, 1 g | 2 d 5 h 08 | 2 d 5 h 07 | 2 d 5 h 05 |
+| Settler to Marrow, 0.3 g (D144) | 4 d 1 h 01 | 4 d 0 h 58 | 4 d 0 h 52 |
+| A raid to Cradle, 1 g | 1 d 23 h 56 | 1 d 23 h 56 | 1 d 23 h 56 |
+| The trader, Veil to Cradle, 1 g (D139) | 3 h 32 | 3 h 32 | 3 h 32 |
+
+- The scout leaves at 10:00 on day 3 and lands at 09:56 on day 5. The raid of week 2 leaves at 10:00 on day 9 and lands at 09:56 on day 11. Both are seen at launch, two days ahead, as before.
+- Every distance-derived figure stands. Over three weeks the base–Marrow distance falls by 1.1%, and nothing else moves by more than 0.03%, or by more than 9 minutes of flight.
+- **The model.** A moon is a group on a circle round another group's centre. ADR-043 records how, and amends ADR-004.
+- **The map.** It draws Marrow's ring round Hollin. D186, D187 and D191 hold, and Marrow keeps its label on the tablet.
+- **The save.** It names a lone group's parent: universe format 13. A format-12 save still loads; its raiders' base stays round Valen, where it was saved, until B's save lift (SB.2) re-places it.
 
 ## 3. The outpost's modules
 
@@ -986,7 +1018,7 @@ The Lab researches one item at a time and queues two. A player rushing the chart
 
 Flight times are 2√(d/a) (MvpPlan 3.3).
 
-Marrow and Tessaly each lie on a circular orbit of their own, outside Hollin's and in line with it at the start of the run (D185): Marrow at 9.2 AU from Valen, Hollin at 8.6 AU. The Hollin–Marrow distance drifts by 0.02% by day 21 (2.17).
+Marrow and the raiders' base are distant moons of Hollin, a super-Jupiter of 8 Jupiter masses, on retrograde circles of 0.6 and 0.5 AU round it (D193). Marrow starts straight out from Valen, and the base along Hollin's orbit, ahead of it. Tessaly is on an orbit of its own round Valen, in line with Hollin at the start. Hollin is 8.6 AU from Valen. Over three weeks Hollin–Marrow stays 0.6 AU exactly, and every flight moves by minutes (2.17).
 
 **The start (D94), chosen.** Command 1, Mine 1 and Ice works 1 on Cradle, with six sites. The stores hold 100 materials and 40 propellant, about two-thirds of Command's store of 150 and 60 (D128). Each settlement's industry uses 1 propellant a day.
 
