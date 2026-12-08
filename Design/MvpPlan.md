@@ -33,7 +33,7 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 **What stands between the tree and G0:**
 - research orders;
 - SA.7's hints, since G0 judges the newcomer's first session "with only the hints" (D116);
-- the owner's runs of the first week on the device, below;
+- the owner's runs of the first week on the device, below.
 
 **The owner's readings**, which the work could not settle, were answered on 7 December 2026 as D168 to D174 (`Overhaul.md` 2.14), and the Whys of D164 to D166 were confirmed. None is open.
 
