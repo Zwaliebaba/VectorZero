@@ -27,9 +27,11 @@ namespace
 constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 
 // The universe format (ADR-006): the version of the universe's own save, counted apart from the
-// run-file frame around it. A loader refuses any other; there is no migration in the MVP, and a
-// new format starts a new run.
-constexpr std::uint32_t UNIVERSE_FORMAT = 12;
+// run-file frame around it. The loader reads this format and format 12, whose bytes differ only in
+// that a lone group names no parent and so orbits the star (D193, ADR-044); it refuses any other,
+// and a save is always written in this one.
+constexpr std::uint32_t UNIVERSE_FORMAT = 13;
+constexpr std::uint32_t OLDEST_UNIVERSE_FORMAT = 12;
 
 // The smallest a pool can be on disk: amount, rate, since, limit, resource, reserve, base rate, the
 // two flags and the two presence bytes of its predicted events.
@@ -1711,7 +1713,7 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Expect(SAVE_MAGIC);
   std::uint32_t version = UNIVERSE_FORMAT;
   _archive.Value(version);
-  if (version != UNIVERSE_FORMAT)
+  if (version < OLDEST_UNIVERSE_FORMAT || version > UNIVERSE_FORMAT || (!_archive.IsReading() && version != UNIVERSE_FORMAT))
   {
     _archive.Fail();
   }
@@ -1740,7 +1742,7 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     state.Serialize(_archive);
   }
 
-  m_world.Serialize(_archive);
+  m_world.Serialize(_archive, version);
   if (!SerializeItems(_archive, m_governors, GOVERNOR_BYTES) || !SerializeItems(_archive, m_convoys, CONVOY_BYTES) ||
       !SerializeItems(_archive, m_routes, ROUTE_BYTES))
   {

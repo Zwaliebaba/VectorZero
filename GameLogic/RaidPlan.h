@@ -100,9 +100,10 @@ inline constexpr std::uint64_t CONVOY_DRAW_STREAM = 15;
 RaiderForces ApplyRaidPlan(RulersDesk& _desk, const RaidPlan& _plan);
 
 /// The same for any universe whose player and raiders are PLAYER_EMPIRE and RAIDER_EMPIRE: the base
-/// on _baseOrbit, and the plan's raids from it. How the Valen scenario applies its scripted raids
-/// (SA.4, ADR-033).
-RaiderForces ApplyRaidPlan(Universe& _universe, const RaidPlan& _plan, const CommonLogic::Orbit& _baseOrbit);
+/// on _baseOrbit, round the star or round _baseParent, and the plan's raids from it. How the Valen
+/// scenario applies its scripted raids (SA.4, ADR-033), with the base a moon of Hollin (D193).
+RaiderForces ApplyRaidPlan(Universe& _universe, const RaidPlan& _plan, const CommonLogic::Orbit& _baseOrbit,
+                           std::optional<CommonLogic::GroupId> _baseParent = std::nullopt);
 
 /// _plan as the text of a raid-plan file (ADR-014): a seed line, a base line, and a line for each
 /// raid. Bodies are named as _system names them.

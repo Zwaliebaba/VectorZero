@@ -129,6 +129,25 @@ public:
     Assert::IsTrue(corner.unplaced == std::vector<std::size_t>{0});
   }
 
+  // D191: beside a neighbour's larger mark, with the map's edge on the other side, all four places
+  // are taken. Asked to, the placer moves the label above, on past the larger mark; otherwise it is
+  // reported as before.
+  TEST_METHOD(ALabelMayStepPastALargerMark)
+  {
+    const Rect map = {0.0f, 0.0f, 320.0f, 200.0f};
+    const std::vector<Rect> marks = {MarkAt(300, 100), {240.0f, 70.0f, 300.0f, 130.0f}};
+    const std::vector<MapLabel> labels = {LabelFor(300, 100)};
+    const std::vector<NeuronClient::Size> sizes = {{20.0f, 10.0f}};
+
+    const NeuronClient::LabelPlacement plain = NeuronClient::PlaceLabels(marks, labels, sizes, 4.0f, map);
+    Assert::IsFalse(plain.rects[0].has_value());
+    Assert::IsTrue(plain.unplaced == std::vector<std::size_t>{0});
+
+    const NeuronClient::LabelPlacement stepped = NeuronClient::PlaceLabels(marks, labels, sizes, 4.0f, map, true);
+    Assert::IsTrue(stepped.rects[0] == Rect{290.0f, 56.0f, 310.0f, 66.0f});
+    Assert::IsTrue(stepped.unplaced.empty());
+  }
+
   // A crowd of marks with long names: whatever is placed overlaps no other label and no mark, and
   // every label not placed is reported.
   TEST_METHOD(NoPlacedLabelOverlapsALabelOrAMark)

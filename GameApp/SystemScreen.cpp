@@ -581,9 +581,10 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   const float titleHeight = landscape ? _ui.Body().emPixels * 6.2f : _ui.Body().emPixels * 3.6f;
   const float titleWidth = std::min(mapArea.Width() * (landscape ? 0.4f : 0.5f), _ui.Pixels(landscape ? 80.0 : 40.0));
   m_layout.title = {mapArea.left + inset, mapArea.top + inset, mapArea.left + inset + titleWidth, mapArea.top + inset + titleHeight};
-  // In portrait the framing menu takes a row of its own above the other two.
-  const float controlsWidth = std::min(mapArea.Width() * (landscape ? 0.36f : 0.52f), target * 6.6f);
-  const float controlRows = landscape ? 2.0f : 3.0f;
+  // Two rows: the framing menu, then zoom and recenter (D186). In landscape the menu is as wide as it
+  // was beside the Tilted and Flat switch; in portrait it takes the row.
+  const float controlsWidth = std::min(mapArea.Width() * (landscape ? 0.2f : 0.52f), target * (landscape ? 3.6f : 6.6f));
+  const float controlRows = 2.0f;
   m_layout.controls = {mapArea.right - inset - controlsWidth, mapArea.top + inset, mapArea.right - inset,
                        mapArea.top + inset + target * controlRows + spacing * 0.5f * (controlRows - 1.0f)};
   if (landscape && m_layout.title.right > m_layout.controls.left - spacing)
@@ -800,33 +801,8 @@ void SystemScreen::ShowControls(NeuronClient::Ui& _ui, const Rect& _area)
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
   const float half = spacing * 0.25f;
-  // The first row: Tilted and Flat, side by side, the one on underlined; then the framing menu, which
-  // has a row of its own above them in portrait.
-  const bool stacked = !m_layout.landscape;
-  const Rect menuRow = {_area.left, _area.top, _area.right, _area.top + target};
-  const Rect firstRow =
-    stacked ? Rect{_area.left, menuRow.bottom + spacing * 0.5f, _area.right, menuRow.bottom + spacing * 0.5f + target} : menuRow;
-  const float segment = stacked ? firstRow.Width() / 2.0f : (firstRow.Width() - spacing * 0.5f) * 0.46f / 2.0f;
-  const bool flat = m_map.Flat();
-  const std::array<std::pair<std::wstring_view, bool>, 2> looks = {std::pair{L"Tilted", false}, std::pair{L"Flat", true}};
-  for (std::size_t index = 0; index < looks.size(); ++index)
-  {
-    const Rect button = {firstRow.left + segment * static_cast<float>(index), firstRow.top,
-                         firstRow.left + segment * static_cast<float>(index + 1) - half, firstRow.bottom};
-    const bool on = looks[index].second == flat;
-    if (_ui.Button(NeuronClient::MakeId("system-look", index), button, looks[index].first,
-                   on ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet) &&
-        !on)
-    {
-      m_map.SetFlat(looks[index].second);
-    }
-    if (on)
-    {
-      _ui.Draw().FillRect({button.left, button.bottom - 2.0f, button.right, button.bottom}, theme.needs);
-    }
-  }
-  const Rect menu =
-    stacked ? menuRow : Rect{firstRow.left + segment * 2.0f + spacing * 0.5f, firstRow.top, firstRow.right, firstRow.bottom};
+  // The first row: the framing menu. The map is tilted only (D186).
+  const Rect menu = {_area.left, _area.top, _area.right, _area.top + target};
   const std::optional<MapScreen::HomeView> view = m_map.ShownHomeView();
   const std::wstring menuWord = !view.has_value()                           ? L"Free view ▾"
                                 : *view == MapScreen::HomeView::InnerSystem ? L"Inner system ▾"
@@ -857,7 +833,7 @@ void SystemScreen::ShowControls(NeuronClient::Ui& _ui, const Rect& _area)
 
   // The second row, at the right: zoom in, zoom out, and recenter.
   const float side = target;
-  const float rowTop = firstRow.bottom + spacing * 0.5f;
+  const float rowTop = menu.bottom + spacing * 0.5f;
   const Rect recenter = {_area.right - side, rowTop, _area.right, rowTop + side};
   const Rect zoomOut = {recenter.left - side - half, rowTop, recenter.left - half, rowTop + side};
   const Rect zoomIn = {zoomOut.left - side - half, rowTop, zoomOut.left - half, rowTop + side};

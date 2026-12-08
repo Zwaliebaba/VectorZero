@@ -9,19 +9,31 @@ namespace CommonLogic
 /// nothing in stage A flies far enough round it for the choice to show (ADR-033).
 inline constexpr double VALEN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED = 1.32712440018e20;
 
-/// The system of the overhaul's first playable (D107, Overhaul.md 3.1): three bound groups round
-/// the star Valen, with the working names of D107.
+/// Jupiter's gravitational parameter (JPL), the unit Hollin's mass is given in.
+inline constexpr double JUPITER_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED = 1.26686534e17;
+
+/// Hollin is a super-Jupiter of eight Jupiter masses (D193), under the deuterium-burning limit of
+/// about 13. Its Hill radius at 8.6 AU is 1.175 AU, so Marrow at 0.6 AU (0.51 of it) and the
+/// raiders' base at 0.5 AU (0.43) are distant moons inside the retrograde stability limit of about
+/// 0.7 Hill radii (Hamilton and Burns 1991), and both orbit it retrograde.
+inline constexpr double HOLLIN_MASS_JUPITERS = 8.0;
+inline constexpr double HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED =
+  HOLLIN_MASS_JUPITERS * JUPITER_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED;
+
+/// The system of the overhaul's first playable (D107, Overhaul.md 3.1): three bound groups, two
+/// round the star Valen and one round Hollin, with the working names of D107.
 ///
-/// - Hollin: the home group, a gas giant at 8.6 AU, with Cradle, the moon the run starts on, and
+/// - Hollin: the home group, a super-Jupiter at 8.6 AU (D193), with Cradle, the moon the run starts on, and
 ///   Veil, the near moon, 400,000 km apart about its centre. The giant itself is not a body: no
 ///   settlement stands on it, as none stands on Arden's Oro.
-/// - Marrow: an unclaimed group of one body, on Hollin's own orbit 0.6 AU behind it, so that the
-///   two stay 0.6 AU apart.
+/// - Marrow: an unclaimed group of one body, a distant moon of Hollin (D193): a retrograde circle
+///   of 0.6 AU round Hollin's centre, straight out from Valen at the start of the run. It keeps
+///   0.6 AU from Hollin exactly, and turns about 4 degrees round it in three weeks.
 /// - Tessaly: the far group of stage B, with the body Tessaly Reach, 34.8 AU outside Hollin and in
 ///   line with it at the start of the run. Nothing in stage A goes there.
 ///
-/// The raiders' base, half an AU from Hollin, is not part of the geography: it is a raid plan's
-/// lone body (section 14, ADR-014), which the scenario adds (FirstWeek.h).
+/// The raiders' base, a distant moon of Hollin half an AU out, is not part of the geography: it is
+/// a raid plan's lone body (section 14, ADR-014), which the scenario adds (FirstWeek.h).
 [[nodiscard]] StarSystem MakeValen();
 
 } // namespace CommonLogic

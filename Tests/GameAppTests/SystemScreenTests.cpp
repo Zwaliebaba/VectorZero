@@ -4,6 +4,7 @@
 #include "BaseModel.h"
 #include "BaseScreen.h"
 #include "BodyCard.h"
+#include "Camera.h"
 #include "DrawList.h"
 #include "Framing.h"
 #include "Input.h"
@@ -347,9 +348,13 @@ public:
       Assert::IsTrue(bench.screen.Map().Home() == bench.valen.BodyAt(bench.cradle).group);
       Assert::IsTrue(bench.screen.Map().ShownHomeView() == GameApp::MapScreen::HomeView::InnerSystem);
       Assert::IsTrue(bench.Shows(L"VALEN"));
+      // A far place is on the map, faded, as last reported: a mark, not a pointer at the edge.
+      const std::span<const BodyId> pointers = bench.screen.Map().EdgePointers();
+      Assert::IsTrue(std::ranges::find(pointers, bench.marrow) == pointers.end(), L"Marrow is drawn on the map");
       if (viewport.width > viewport.height)
       {
-        // On the phone's narrow map a label with no room is left off, and its mark keeps its target.
+        // Labelled on the tablet, beside Hollin on its own orbit (D185, D191). On the phone's narrow
+        // map a label with no room is left off, and its mark keeps its target.
         Assert::IsTrue(bench.Shows(L"MARROW"), L"A far place is on the map, faded, as last reported");
         Assert::IsTrue(bench.Shows(L"No report yet"));
       }
@@ -648,7 +653,7 @@ public:
     Assert::IsTrue(card.isFar);
     Assert::IsFalse(card.canSend || card.hasBase);
     Assert::AreEqual(std::wstring(L"Far group · not surveyed"), card.kind);
-    Assert::AreEqual(std::wstring(L"0.60 AU"), card.distance, L"Marrow shares Hollin's orbit, 0.6 AU behind it (ADR-033)");
+    Assert::AreEqual(std::wstring(L"0.60 AU"), card.distance, L"Marrow is on its own orbit, 0.6 AU outside Hollin's (D185)");
     Assert::AreEqual(std::wstring(L"No report yet"), card.mapLine);
     Assert::IsFalse(card.light.empty());
 
@@ -731,6 +736,151 @@ public:
 };
 
 // The trader's ship on the map (D140, ADR-037).
+// D187: on the system map every zoom keeps the world point at the middle of the map where it is, in
+// and out, whichever input zooms: the buttons, the keys, the wheel or a pinch.
+TEST_CLASS(SystemMapZoomTests)
+{
+  enum class ZoomInput : std::uint8_t
+  {
+    Button,
+    Key,
+    Wheel,
+    Pinch
+  };
+
+  // On the tablet's map, well away from the middle and clear of the controls, the card and the legend.
+  static constexpr NeuronClient::Point POINTER = {1'500.0f, 1'250.0f};
+  // The view widens no further than this many times the inner system (D176).
+  static constexpr double WIDEST_SHARE = 1.5;
+
+  static CommonLogic::Vec2 Middle(const SystemBench& _bench)
+  {
+    return _bench.screen.Map().View().CenterAt(_bench.valen, _bench.now.InSeconds());
+  }
+
+  static double Width(const SystemBench& _bench)
+  {
+    return _bench.screen.Map().View().WidthMeters();
+  }
+
+  // How far from the middle of the map _world is drawn now, in pixels.
+  static double DriftPixels(const SystemBench& _bench, CommonLogic::Vec2 _world)
+  {
+    const NeuronClient::Size viewport = _bench.screen.Map().Viewport();
+    const NeuronClient::Camera camera = _bench.screen.Map().View().CameraAt(_bench.valen, _bench.now.InSeconds(), viewport);
+    const NeuronClient::Point drawn = camera.ToScreen({_world.x, _world.y});
+    return std::hypot(static_cast<double>(drawn.x - viewport.width * 0.5f), static_cast<double>(drawn.y - viewport.height * 0.5f));
+  }
+
+  // Out on the map, panned so that the middle is not Valen, and one step in, so that a step out
+  // is not stopped by the widest view.
+  static void OnTheMapOffTheStar(SystemBench& _bench)
+  {
+    _bench.OnTheMap();
+    NeuronClient::InputEvent start;
+    start.kind = NeuronClient::InputKind::PanStart;
+    start.position = POINTER;
+    NeuronClient::InputEvent pan;
+    pan.kind = NeuronClient::InputKind::Pan;
+    pan.position = {POINTER.x - 300.0f, POINTER.y - 200.0f};
+    pan.delta = {-300.0f, -200.0f};
+    NeuronClient::InputEvent end;
+    end.kind = NeuronClient::InputKind::PanEnd;
+    end.position = pan.position;
+    static_cast<void>(_bench.Frame({start, pan, end}));
+    static_cast<void>(_bench.Frame());
+    Zoom(_bench, ZoomInput::Button, true);
+    Assert::IsTrue(Middle(_bench).Length() > 0.5 * CommonLogic::METERS_PER_AU, L"The middle is off the star");
+  }
+
+  static void Zoom(SystemBench& _bench, ZoomInput _input, bool _in)
+  {
+    NeuronClient::InputEvent press;
+    press.kind = NeuronClient::InputKind::Press;
+    press.position = POINTER;
+    NeuronClient::InputEvent event;
+    event.position = POINTER;
+    switch (_input)
+    {
+    case ZoomInput::Button:
+      static_cast<void>(_bench.Tap(_in ? L"+" : L"−"));
+      return;
+    case ZoomInput::Key:
+      event.kind = NeuronClient::InputKind::KeyDown;
+      event.key = _in ? NeuronClient::Key::Plus : NeuronClient::Key::Minus;
+      static_cast<void>(_bench.Frame({event}));
+      break;
+    case ZoomInput::Wheel:
+      event.kind = NeuronClient::InputKind::Wheel;
+      event.wheelNotches = _in ? 2.0f : -2.0f;
+      static_cast<void>(_bench.Frame({event}));
+      break;
+    case ZoomInput::Pinch:
+      event.kind = NeuronClient::InputKind::Pinch;
+      event.pinchScale = _in ? 1.5f : 1.0f / 1.5f;
+      static_cast<void>(_bench.Frame({press, event}));
+      break;
+    }
+    static_cast<void>(_bench.Frame());
+  }
+
+public:
+  TEST_METHOD(EveryZoomKeepsTheMiddleInAndOut)
+  {
+    for (const ZoomInput input : {ZoomInput::Button, ZoomInput::Key, ZoomInput::Wheel, ZoomInput::Pinch})
+    {
+      for (const bool in : {true, false})
+      {
+        SystemBench bench(SYSTEM_TABLET);
+        OnTheMapOffTheStar(bench);
+        const CommonLogic::Vec2 middle = Middle(bench);
+        const double before = Width(bench);
+        Zoom(bench, input, in);
+        Assert::IsTrue(in ? Width(bench) < before : Width(bench) > before, L"The view zoomed");
+        Assert::AreEqual(0.0, DriftPixels(bench, middle), 1.0, L"What was in the middle stays there");
+      }
+    }
+  }
+
+  TEST_METHOD(OutThenInReturnsToTheSameView)
+  {
+    for (const ZoomInput input : {ZoomInput::Button, ZoomInput::Key, ZoomInput::Wheel, ZoomInput::Pinch})
+    {
+      SystemBench bench(SYSTEM_TABLET);
+      OnTheMapOffTheStar(bench);
+      const CommonLogic::Vec2 middle = Middle(bench);
+      const double width = Width(bench);
+      Zoom(bench, input, false);
+      Zoom(bench, input, true);
+      // A pinch's scale is a float, so out and in again are equal only to its precision.
+      Assert::AreEqual(width, Width(bench), width * 1.0e-6);
+      Assert::AreEqual(0.0, DriftPixels(bench, middle), 1.0);
+    }
+  }
+
+  TEST_METHOD(AZoomOutAtTheWidestStaysInsideTheBound)
+  {
+    for (const ZoomInput input : {ZoomInput::Button, ZoomInput::Key, ZoomInput::Wheel, ZoomInput::Pinch})
+    {
+      SystemBench bench(SYSTEM_TABLET);
+      OnTheMapOffTheStar(bench);
+      const CommonLogic::Vec2 middle = Middle(bench);
+      const double widest =
+        bench.screen.Map()
+          .HomeFraming(GameApp::MapScreen::HomeView::InnerSystem, bench.valen, bench.now.InSeconds(), bench.screen.Map().Viewport())
+          .widthMeters *
+        WIDEST_SHARE;
+      for (int step = 0; step < 4; ++step)
+      {
+        Zoom(bench, input, false);
+        Assert::IsTrue(Width(bench) <= widest * (1.0 + 1.0e-9), L"The view stays inside the bound");
+        Assert::AreEqual(0.0, DriftPixels(bench, middle), 1.0, L"Past the bound, a zoom out does not move the view");
+      }
+      Assert::AreEqual(widest, Width(bench), widest * 1.0e-9, L"The view reached the bound");
+    }
+  }
+};
+
 TEST_CLASS(TraderMarkTests)
 {
 public:
