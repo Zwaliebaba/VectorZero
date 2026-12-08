@@ -12,13 +12,22 @@
 namespace GameApp
 {
 
-double ClampSystemScale(double _metersPerMillimeter) noexcept
+double ClampSystemScale(double _metersPerMillimeter, double _widest) noexcept
 {
+  const double widest = std::max(_widest, SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER);
   if (!(_metersPerMillimeter > 0.0) || !std::isfinite(_metersPerMillimeter))
   {
-    return SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER;
+    return widest;
   }
-  return std::clamp(_metersPerMillimeter, SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER, SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER);
+  return std::clamp(_metersPerMillimeter, SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER, widest);
+}
+
+void SystemCamera::FitWidest(double _millimeters) noexcept
+{
+  m_widestMetersPerMillimeter = _millimeters > 0.0
+                                  ? std::max(SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER, SYSTEM_VIEW_WIDEST_ACROSS_METERS / _millimeters)
+                                  : SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER;
+  m_metersPerMillimeter = ClampSystemScale(m_metersPerMillimeter, m_widestMetersPerMillimeter);
 }
 
 CommonLogic::Vec2 SystemCamera::AnchorAt(const CommonLogic::StarSystem& _system, double _timeSeconds) const
@@ -64,7 +73,7 @@ void SystemCamera::Settle(const CommonLogic::StarSystem& _system, double _timeSe
 
 void SystemCamera::Frame(CommonLogic::Vec2 _focus, double _metersPerMillimeter, const CommonLogic::StarSystem& _system, double _timeSeconds)
 {
-  m_metersPerMillimeter = ClampSystemScale(_metersPerMillimeter);
+  m_metersPerMillimeter = ClampSystemScale(_metersPerMillimeter, m_widestMetersPerMillimeter);
   MoveFocus(_focus, _system, _timeSeconds);
 }
 
@@ -86,7 +95,7 @@ void SystemCamera::Zoom(double _factor, NeuronClient::Point _pivot, NeuronClient
   }
   const NeuronClient::PerspectiveCamera before = CameraAt(_system, _timeSeconds, _viewport, _pixelsPerMillimeter);
   const std::optional<NeuronClient::WorldPoint> under = before.ToPlane(_pivot);
-  m_metersPerMillimeter = ClampSystemScale(m_metersPerMillimeter / _factor);
+  m_metersPerMillimeter = ClampSystemScale(m_metersPerMillimeter / _factor, m_widestMetersPerMillimeter);
   if (!under.has_value())
   {
     return;

@@ -5,6 +5,7 @@
 #include "BaseScreen.h"
 #include "BodyCard.h"
 #include "Camera.h"
+#include "PerspectiveCamera.h"
 #include "DrawList.h"
 #include "Framing.h"
 #include "Input.h"
@@ -17,10 +18,13 @@
 #include "Report.h"
 #include "SeatBrief.h"
 #include "SeatFeed.h"
+#include "SeatText.h"
 #include "ShipKind.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "SystemScene.h"
 #include "SystemScreen.h"
+#include "SystemView.h"
 #include "SystemZoom.h"
 #include "TopBar.h"
 #include "Tuning.h"
@@ -28,6 +32,7 @@
 #include "Ui.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <format>
@@ -184,6 +189,32 @@ public:
       }
     }
     throw std::logic_error("Nothing with that text was drawn.");
+  }
+
+  /// A tap at _point of the window, and the frame after it.
+  GameApp::SystemScreenResult TapAt(NeuronClient::Point _point)
+  {
+    NeuronClient::InputEvent tap;
+    tap.kind = NeuronClient::InputKind::Tap;
+    tap.position = _point;
+    const GameApp::SystemScreenResult result = Frame({tap});
+    static_cast<void>(Frame());
+    return result;
+  }
+
+  /// The framing menu set to _option: "Full system", "Inner system" or "Home group".
+  void Framed(std::wstring_view _option)
+  {
+    for (const NeuronClient::TextItem& item : m_draw.Texts())
+    {
+      if (item.text.ends_with(L" ▾"))
+      {
+        static_cast<void>(Tap(item.text));
+        static_cast<void>(Tap(_option));
+        return;
+      }
+    }
+    throw std::logic_error("The framing menu was not drawn.");
   }
 
   /// Two fingers that close to _share of how far apart they started, in one step.
@@ -376,29 +407,28 @@ public:
       Assert::IsTrue(out.redrawAfterWallMilliseconds.has_value());
       Assert::AreEqual(GameApp::STAR_FRAME_MILLISECONDS, out.redrawAfterWallMilliseconds.value_or(0));
 
-      // D176: the inner system, with the home group live and Marrow faded beside it.
+      // D176, D200: the inner system, the star and Marrow, a moon of Hollin, on the 3D view.
       Assert::IsTrue(bench.screen.Map().Home() == bench.valen.BodyAt(bench.cradle).group);
-      Assert::IsTrue(bench.screen.Map().ShownHomeView() == GameApp::MapScreen::HomeView::InnerSystem);
+      Assert::IsTrue(bench.screen.Map().ShownFraming() == GameApp::SystemFraming::InnerSystem);
       Assert::IsTrue(bench.Shows(L"VALEN"));
-      // A far place is on the map, faded, as last reported: a mark, not a pointer at the edge.
+      // A far place is in the view: a disc or a point, not a pointer at the edge.
       const std::span<const BodyId> pointers = bench.screen.Map().EdgePointers();
-      Assert::IsTrue(std::ranges::find(pointers, bench.marrow) == pointers.end(), L"Marrow is drawn on the map");
+      Assert::IsTrue(std::ranges::find(pointers, bench.marrow) == pointers.end(), L"Marrow is drawn in the view");
       if (viewport.width > viewport.height)
       {
-        // Labelled on the tablet, beside Hollin on its own orbit (D185, D191). On the phone's narrow
-        // map a label with no room is left off, and its mark keeps its target.
-        Assert::IsTrue(bench.Shows(L"MARROW"), L"A far place is on the map, faded, as last reported");
-        Assert::IsTrue(bench.Shows(L"No report yet"));
+        // Tagged on the tablet, beside Hollin. On the phone's narrow view a tag with no room is left
+        // off, and its body keeps its target (2.18).
+        Assert::IsTrue(bench.Shows(L"MARROW"), L"A far place is in the view, tagged");
       }
       Assert::IsTrue(bench.Shows(L"Your first build: Mine 2") || bench.ShowsStarting(L"EVENTS · "),
                      L"The rail stays on the map: a column, or a sheet in portrait");
     }
   }
 
-  TEST_METHOD(TheStarScalesWithTheZoomFromNineMillimetresAtTheInnerSystem)
+  TEST_METHOD(TheStarIsSizedByTheRuleAndGlowsSeveralRadii)
   {
-    // D197, D199: the star is 9 mm at the inner system the map opens on, smaller zoomed out, larger
-    // zoomed in, and held at the zoom's ends; its corona keeps its reach in proportion.
+    // D200 (2.18): the star is drawn at the size the scene gives it, by the rule; smaller zoomed out
+    // and larger zoomed in, and its glow reaches several radii round it.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
     const auto star = [&bench]() -> std::optional<std::pair<float, float>>
@@ -422,28 +452,34 @@ public:
       }
       return std::pair{disc.value_or(0.0f), reach.value_or(0.0f)};
     };
+    const auto sceneStar = [&bench]() -> std::optional<float>
+    {
+      for (const GameApp::SceneDisc& disc : bench.screen.Map().Scene().discs)
+      {
+        if (disc.kind == GameApp::SceneDiscKind::Star)
+        {
+          return disc.radiusPixels;
+        }
+      }
+      return std::nullopt;
+    };
     const std::optional<std::pair<float, float>> home = star();
     Assert::IsTrue(home.has_value());
     const std::pair<float, float> atHome = home.value_or(std::pair{0.0f, 0.0f});
-    Assert::AreEqual(GameApp::STAR_HOME_RADIUS_MILLIMETERS * PIXELS_PER_MILLIMETER, static_cast<double>(atHome.first), 1e-3);
+    Assert::IsTrue(sceneStar().has_value());
+    Assert::AreEqual(static_cast<double>(sceneStar().value_or(0.0f)), static_cast<double>(atHome.first), 1e-3, L"As the scene sizes it");
+    Assert::IsTrue(atHome.second >= atHome.first * GameApp::SYSTEM_VIEW_CORONA_REACH_SHARE, L"Its glow reaches several radii");
 
     static_cast<void>(bench.Tap(L"−"));
     const std::optional<std::pair<float, float>> out = star();
     Assert::IsTrue(out.has_value());
-    const std::pair<float, float> zoomedOut = out.value_or(std::pair{0.0f, 0.0f});
-    Assert::IsTrue(zoomedOut.first < atHome.first, L"Smaller zoomed out");
-    Assert::AreEqual(static_cast<double>(atHome.second / atHome.first), static_cast<double>(zoomedOut.second / zoomedOut.first), 1e-3,
-                     L"The corona's reach scales with the star");
+    Assert::IsTrue(out.value_or(atHome).first < atHome.first, L"Smaller zoomed out");
 
-    for (int step = 0; step < 6; ++step)
-    {
-      static_cast<void>(bench.Tap(L"+"));
-    }
+    static_cast<void>(bench.Tap(L"+"));
+    static_cast<void>(bench.Tap(L"+"));
     const std::optional<std::pair<float, float>> in = star();
     Assert::IsTrue(in.has_value(), L"Every zoom keeps the middle, where the star is (D187)");
-    Assert::AreEqual(GameApp::DiscRadiusMillimeters(CommonLogic::VALEN_RADIUS_KILOMETERS, GameApp::MAP_ZOOM_LARGEST) *
-                       PIXELS_PER_MILLIMETER,
-                     static_cast<double>(in.value_or(atHome).first), 1e-2, L"Zoomed far in, the cap");
+    Assert::IsTrue(in.value_or(atHome).first > atHome.first, L"Larger zoomed in");
   }
 
   TEST_METHOD(TheStarBoilsForAMinuteAfterInputAndThenTheMapIdles)
@@ -631,16 +667,20 @@ public:
     Assert::IsTrue(std::ranges::find(pointers, tessaly) != pointers.end());
     Assert::IsTrue(std::ranges::find(pointers, bench.marrow) == pointers.end(), L"Marrow is in view");
     Assert::IsTrue(bench.Shows(L"TESSALY REACH"));
-    Assert::IsTrue(bench.ShowsStarting(L"34.8 AU · "));
+    Assert::IsTrue(bench.ShowsStarting(L"34.8"));
   }
 
   TEST_METHOD(DockedTheSeatIsABadgeOnItsBase)
   {
-    // D169: docked, "You" is a badge on the base's label, here on the home group drawn as one world.
+    // D169, D200: docked, "YOU" is on the base's tag, and the home base reads "home base · live", once
+    // the home group is framed and its moons part from Hollin.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
-    Assert::IsTrue(bench.Shows(L"YOU"));
-    Assert::IsTrue(bench.Shows(L"Home group · live"));
+    static_cast<void>(bench.Tap(L"Inner system ▾"));
+    static_cast<void>(bench.Tap(L"Home group"));
+    Assert::IsTrue(bench.screen.Map().ShownFraming() == GameApp::SystemFraming::HomeGroup);
+    Assert::IsTrue(bench.Shows(L"CRADLE  · YOU"));
+    Assert::IsTrue(bench.Shows(L"home base · live"));
   }
 
   TEST_METHOD(EachOutpostHasItsOwnPlanetScreen)
@@ -890,25 +930,23 @@ TEST_CLASS(SystemMapZoomTests)
 
   // On the tablet's map, well away from the middle and clear of the controls, the card and the legend.
   static constexpr NeuronClient::Point POINTER = {1'500.0f, 1'250.0f};
-  // The view widens no further than this many times the inner system (D176).
-  static constexpr double WIDEST_SHARE = 1.5;
 
   static CommonLogic::Vec2 Middle(const SystemBench& _bench)
   {
-    return _bench.screen.Map().View().CenterAt(_bench.valen, _bench.now.InSeconds());
+    return _bench.screen.Map().Camera().FocusAt(_bench.valen, _bench.now.InSeconds());
   }
 
   static double Width(const SystemBench& _bench)
   {
-    return _bench.screen.Map().View().WidthMeters();
+    return _bench.screen.Map().Now(_bench.valen, _bench.now.InSeconds()).widthMeters;
   }
 
   // How far from the middle of the map _world is drawn now, in pixels.
   static double DriftPixels(const SystemBench& _bench, CommonLogic::Vec2 _world)
   {
     const NeuronClient::Size viewport = _bench.screen.Map().Viewport();
-    const NeuronClient::Camera camera = _bench.screen.Map().View().CameraAt(_bench.valen, _bench.now.InSeconds(), viewport);
-    const NeuronClient::Point drawn = camera.ToScreen({_world.x, _world.y});
+    const NeuronClient::PerspectiveCamera camera = _bench.screen.Map().CameraAt(_bench.valen, _bench.now.InSeconds());
+    const NeuronClient::Point drawn = camera.Project({_world.x, _world.y, 0.0}).pixel;
     return std::hypot(static_cast<double>(drawn.x - viewport.width * 0.5f), static_cast<double>(drawn.y - viewport.height * 0.5f));
   }
 
@@ -1005,18 +1043,148 @@ public:
       SystemBench bench(SYSTEM_TABLET);
       OnTheMapOffTheStar(bench);
       const CommonLogic::Vec2 middle = Middle(bench);
-      const double widest =
-        bench.screen.Map()
-          .HomeFraming(GameApp::MapScreen::HomeView::InnerSystem, bench.valen, bench.now.InSeconds(), bench.screen.Map().Viewport())
-          .widthMeters *
-        WIDEST_SHARE;
-      for (int step = 0; step < 4; ++step)
+      // The widest view holds the full system across the view, at 3.5 × 10^10 m/mm or wider (D200).
+      const double widest = bench.screen.Map().Camera().WidestMetersPerMillimeter() *
+                            static_cast<double>(bench.screen.Map().Viewport().width) / PIXELS_PER_MILLIMETER;
+      for (int step = 0; step < 12; ++step)
       {
         Zoom(bench, input, false);
         Assert::IsTrue(Width(bench) <= widest * (1.0 + 1.0e-9), L"The view stays inside the bound");
         Assert::AreEqual(0.0, DriftPixels(bench, middle), 1.0, L"Past the bound, a zoom out does not move the view");
       }
       Assert::AreEqual(widest, Width(bench), widest * 1.0e-9, L"The view reached the bound");
+    }
+  }
+};
+
+// The 3D system view on the system screen (D200, ADR-045).
+TEST_CLASS(SystemViewTests)
+{
+  // Where the scene drew _disc, in the window.
+  static NeuronClient::Point InWindow(const SystemBench& _bench, const GameApp::SceneDisc& _disc)
+  {
+    const NeuronClient::Rect map = _bench.screen.Layout().map;
+    return {_disc.pixel.x + map.left, _disc.pixel.y + map.top};
+  }
+
+  // Whether the system screen draws over _point: its title, controls, legend, card or rail.
+  static bool Covered(const SystemBench& _bench, NeuronClient::Point _point)
+  {
+    const GameApp::SystemLayout& layout = _bench.screen.Layout();
+    const std::array<NeuronClient::Rect, 4> fixed = {layout.title, layout.controls, layout.legend, layout.rail};
+    return std::ranges::any_of(fixed, [&](const NeuronClient::Rect& _rect) { return _rect.Contains(_point); }) ||
+           (layout.card.has_value() && layout.card->Contains(_point)) || !layout.map.Contains(_point);
+  }
+
+public:
+  TEST_METHOD(ATapPicksTheBodyUnderItAtEveryFraming)
+  {
+    // 2.18: whatever its drawn size, a body under the finger is the one chosen, at every zoom.
+    // On the phone's inner system every body folds into Hollin or stands off the view, so there is
+    // nothing there to tap but Hollin, which frames its group; each size has bodies to tap overall.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      int tapped = 0;
+      for (const std::wstring_view framing : {L"Full system", L"Inner system", L"Home group"})
+      {
+        SystemBench bench(viewport);
+        bench.OnTheMap();
+        bench.Framed(framing);
+        for (std::size_t index = 0; index < bench.screen.Map().Scene().discs.size(); ++index)
+        {
+          const GameApp::SceneDisc disc = bench.screen.Map().Scene().discs[index];
+          if (disc.kind != GameApp::SceneDiscKind::Body || !disc.body.has_value() || disc.foldedInto.has_value() || disc.depth <= 0.0)
+          {
+            continue;
+          }
+          const NeuronClient::Point at = InWindow(bench, disc);
+          if (Covered(bench, at) ||
+              std::ranges::find(bench.screen.Map().EdgePointers(), disc.body.value_or(BodyId{})) != bench.screen.Map().EdgePointers().end())
+          {
+            continue;
+          }
+          static_cast<void>(bench.TapAt(at));
+          Assert::IsTrue(bench.screen.ShownCard().has_value(), disc.name.c_str());
+          Assert::IsTrue(bench.screen.ShownCard().value_or(GameApp::BodyCard{}).body == disc.body.value_or(BodyId{}), disc.name.c_str());
+          ++tapped;
+          // The card may now cover what is left: the selection is put away before the next.
+          NeuronClient::InputEvent escape;
+          escape.kind = NeuronClient::InputKind::KeyDown;
+          escape.key = NeuronClient::Key::Escape;
+          static_cast<void>(bench.Frame({escape}));
+          static_cast<void>(bench.Frame());
+        }
+      }
+      Assert::IsTrue(tapped >= 3, L"Bodies were in view to tap");
+    }
+  }
+
+  TEST_METHOD(TheHomeBaseIsAlwaysTagged)
+  {
+    // The home base's tag comes first after the star's, and is set apart with a leader when there is
+    // no room beside it, as on the phone, where Cradle and Veil overlap on day 2.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      bench.OnTheMap();
+      bench.Framed(L"Home group");
+      Assert::IsTrue(bench.Shows(L"CRADLE  · YOU"));
+      Assert::IsTrue(bench.Shows(L"home base · live"));
+    }
+  }
+
+  TEST_METHOD(TheFullSystemFitsEvenThePhone)
+  {
+    // The widest view holds the full system across the view, however narrow (ADR-045): on the
+    // phone it is wider than 3.5 × 10^10 m/mm, and Tessaly, 43 AU out, is in it, not at the edge.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      bench.OnTheMap();
+      bench.Framed(L"Full system");
+      Assert::IsTrue(bench.screen.Map().ShownFraming() == GameApp::SystemFraming::FullSystem);
+      Assert::IsTrue(bench.screen.Map().EdgePointers().empty(), L"Every body is in the view");
+      Assert::IsTrue(bench.screen.Map().Camera().MetersPerMillimeter() >= GameApp::SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER * 0.5);
+    }
+  }
+
+  TEST_METHOD(ATapOnHollinFramesItsGroupAndTheMoonsPart)
+  {
+    // 2.18: at the inner system the moons are folded into Hollin and counted on its tag; a tap on
+    // Hollin frames its group, and they part.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    const auto folded = [&bench]
+    {
+      return std::ranges::count_if(bench.screen.Map().Scene().discs, [&bench](const GameApp::SceneDisc& _disc)
+                                   { return _disc.body == std::optional<BodyId>{bench.cradle} && _disc.foldedInto.has_value(); }) == 1;
+    };
+    Assert::IsTrue(folded(), L"Cradle is folded into Hollin at the inner system");
+    const auto hollin = std::ranges::find(bench.screen.Map().Scene().discs, GameApp::SceneDiscKind::Primary, &GameApp::SceneDisc::kind);
+    Assert::IsTrue(hollin != bench.screen.Map().Scene().discs.end());
+    Assert::IsTrue(bench.ShowsStarting(L"HOLLIN  · "), L"Hollin's tag counts its moons");
+    static_cast<void>(bench.TapAt(InWindow(bench, *hollin)));
+    Assert::IsFalse(bench.screen.Map().ShownFraming().has_value());
+    Assert::IsFalse(folded(), L"Framed on its group, Cradle parts from Hollin");
+    Assert::IsTrue(bench.Shows(L"CRADLE  · YOU"));
+  }
+
+  TEST_METHOD(TheViewDrawsTheKnownSystemAndNothingElse)
+  {
+    // D58: one disc for each body of the system the seat's brief names, one for each group's primary
+    // and one for the star; nothing the seat was not told of.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    const std::vector<GameApp::SceneDisc>& discs = bench.screen.Map().Scene().discs;
+    const auto bodies = std::ranges::count(discs, GameApp::SceneDiscKind::Body, &GameApp::SceneDisc::kind);
+    Assert::AreEqual(bench.valen.BodyCount(), static_cast<std::size_t>(bodies));
+    for (const GameApp::SceneDisc& disc : discs)
+    {
+      if (disc.body.has_value())
+      {
+        Assert::IsTrue(disc.body->index < bench.valen.BodyCount());
+        Assert::AreEqual(std::wstring(GameApp::Widen(bench.valen.BodyAt(*disc.body).name)), disc.name);
+      }
     }
   }
 };

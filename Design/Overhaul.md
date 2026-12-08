@@ -1189,6 +1189,7 @@ Nothing of any game's art or interface is copied.
   - from 3.5 × 10^10 m/mm, which is the full system, Tessaly's ring with room round it, 118 AU across a 508 mm desktop;
   - to 10^6 m/mm, close on a moon, 500,000 km across the same desktop.
   - That is a range of about 35,000.
+  - A view narrower than the desktop's widens past 3.5 × 10^10, so that its widest still holds the full system: about 2.5 × 10^11 on a phone. That is the built reading of "the full system", where the number alone left the phone at 16 AU across (ADR-045, slice 4).
 - **Precision.** The camera works in double, relative to the focus (ADR-017's rule carried into 3D). Only positions relative to the camera are narrowed to float, so a moon 2 million km from Hollin at 8.6 AU lands on the right pixel.
 - **The focus.**
   - It follows a chosen body as that body moves.
@@ -1219,7 +1220,7 @@ Nothing of any game's art or interface is copied.
   - Cradle 1/5.0;
   - Marrow 1/5.8.
   - Hollin is 1/2.5 of the star.
-  - The ratios are the same at every zoom.
+  - The ratios are the same at every zoom, with one exception close in. Below about 1.5 × 10^6 m/mm, Hollin's true size takes over from the rule, and the moons come out smaller still, down to 1/6.4 at the closest zoom. The floor stands: never drawing a body smaller than it really is beats an exact ratio there, and the order holds.
 - **The cube root makes the bodies separate as you zoom in.** Distances grow with the zoom, but sizes only as its cube root.
 - **There is no cap.**
 - **There is a floor at true size.** At the closest zoom the true size takes over for anything truly larger than the rule. The larger of two increasing functions is still increasing, so the order holds.
@@ -1268,7 +1269,7 @@ At the full system the moons fold into Hollin. Tessaly Reach is a point, and Val
 | | Touch | Mouse and keys |
 |---|---|---|
 | Pan | one-finger drag | left drag; arrow keys |
-| Zoom | pinch, about the pinch's centre on the plane | wheel; + and − |
+| Zoom | pinch, keeping the middle of the view where it is (D187: "Screen centre, always") | wheel; + and −, also about the middle |
 | Turn | two-finger twist, about the view's centre | right drag across; Q and E |
 | Tilt | two-finger drag up or down, held to 20° to 75° | right drag up or down; R and F |
 | Choose | tap, with a 9 mm target whatever the drawn size | click |

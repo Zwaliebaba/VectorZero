@@ -151,6 +151,13 @@ public:
     Assert::IsTrue(std::ranges::none_of(mid.scene.rings,
                                         [&](const GameApp::SceneRing& _ring) { return std::abs(_ring.radiusMeters - BASE_ORBIT) < 1.0e9; }),
                    L"No ring of the base");
+    // At the mid zoom Marrow is drawn apart, and the fold covers Cradle and Veil.
+    Assert::IsTrue(std::ranges::any_of(mid.scene.tags, [](const GameApp::SceneTag& _tag) { return _tag.name == L"HOLLIN  · 2 moons"; }));
+    for (const SceneAt* at : {&full, &mid})
+    {
+      Assert::IsTrue(std::ranges::none_of(at->scene.tags, [](const GameApp::SceneTag& _tag) { return _tag.name.starts_with(L"RAIDERS"); }),
+                     L"No tag of the base");
+    }
 
     // The scene draws exactly the system it is given: the world's truth, with the base, would count four.
     CommonLogic::StarSystem truth = CommonLogic::MakeValen();

@@ -79,6 +79,7 @@ struct SceneTag
   std::wstring name;
   std::wstring line;
   NeuronClient::Rect rect;
+  bool leader = false; // set apart from its body, with a line to it, as no place beside it was free
 };
 
 /// The star off the view: where its light rises at the edge, and its tag.
@@ -86,6 +87,7 @@ struct SceneStarEdge
 {
   NeuronClient::Point pixel;
   std::wstring text;
+  NeuronClient::Rect rect; // the tag, along the edge and clear of the discs
 };
 
 /// What the 3D system view draws on one frame (ADR-045), as plain data. Built only from the seat's
@@ -110,7 +112,10 @@ struct SceneInput
   const NeuronClient::PerspectiveCamera* camera = nullptr;
   double pixelsPerMillimeter = 1.0;
   std::wstring starName = L"Valen";
-  std::optional<CommonLogic::BodyId> home; // distances on the tags are from here
+  std::optional<CommonLogic::BodyId> home;   // distances on the tags are from here
+  std::optional<CommonLogic::BodyId> docked; // the seat is docked here: "YOU" on its tag (D169)
+  /// What the screen draws over the view, in the viewport's pixels: no tag is placed under it.
+  std::vector<NeuronClient::Rect> covered;
   /// The size of a tag's two lines, for placing it.
   std::function<NeuronClient::Size(std::wstring_view, bool)> measure; // the text, and whether it is a name
 };

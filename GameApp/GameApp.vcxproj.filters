@@ -120,6 +120,9 @@
     <ClInclude Include="SystemScene.h">
       <Filter>Map</Filter>
     </ClInclude>
+    <ClInclude Include="SystemView.h">
+      <Filter>Map</Filter>
+    </ClInclude>
     <ClInclude Include="MapLabels.h">
       <Filter>Map</Filter>
     </ClInclude>
@@ -282,6 +285,9 @@
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="SystemScene.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
+    <ClCompile Include="SystemView.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="MapLabels.cpp">

@@ -66,8 +66,8 @@ SHOTS = {
   'p-base-cancel': ('base-week1', 'phone', ['tap:Habitat 1']),
   'd-base-start': ('base-start', 'desktop', []),
   'd-base-week1': ('base-week1', 'desktop', []),
-  # The system screen (SA.8, ADR-037, ADR-040): the inner system with the home group live and the far
-  # places faded (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
+  # The system screen (SA.8, ADR-037, ADR-040): the inner system on the 3D view (D200), with far places
+  # off it as pointers at its edge (D176), a body's card (D177), the glide onto a base, the send sheet from the card and
   # the trader's ship (D140), over a real HostedRun of the first week.
   'd-system-outpost': ('system-run', 'desktop', []),
   'd-system-building': ('system-run', 'desktop', ['tap:Queue construction', 'tap:Add to build queue', 'advance:3']),
@@ -92,6 +92,18 @@ SHOTS = {
   't-system-trader': ('system-run-trader', 'tablet', ['tap:System map', 'wait:500']),
   't-system-send': ('system-run-ships', 'tablet', ['tap:System map', 'wait:500', 'body:Veil', 'tap:Send a ship here']),
   'p-system-send': ('system-run-ships', 'phone', ['tap:System map', 'wait:500', 'body:Veil', 'tap:Send a ship here']),
+  # The 3D system view's four mockup views (D200, ADR-045, Design/Mockups/D200/) on every size, at the
+  # mockups' moment, day 2 08:26: the full system, the mid zoom with Marrow, and Hollin's group. The
+  # mockups' turn and tilt come with the gestures and keys of the next slice.
+  'd-view-full': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
+  'd-view-mid': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−']),
+  'd-view-group': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
+  't-view-full': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
+  't-view-mid': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−']),
+  't-view-group': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
+  'p-view-full': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
+  'p-view-mid': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−']),
+  'p-view-group': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
 }
 
 

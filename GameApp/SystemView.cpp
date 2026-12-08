@@ -1,0 +1,1162 @@
+#include "pch.h"
+
+#include "SystemView.h"
+
+#include "BaseArt.h"
+#include "Flight.h"
+#include "MapCaption.h"
+#include "MapTransit.h"
+#include "SeatText.h"
+#include "Tuning.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <cwctype>
+#include <format>
+#include <numbers>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace GameApp
+{
+
+namespace
+{
+
+using NeuronClient::Color;
+using NeuronClient::DrawList;
+using NeuronClient::Point;
+using NeuronClient::Rect;
+
+// The inner system is the star and the orbits of the groups near the home group's, with this much
+// round them; a group farther than this many times the home group's orbit is left out (D176).
+constexpr double INNER_SYSTEM_MARGIN = 1.25;
+constexpr double INNER_SYSTEM_REACH = 1.5;
+/// The home group's framing has this much round its widest orbit.
+constexpr double HOME_GROUP_MARGIN = 1.3;
+
+constexpr NeuronClient::WidgetId LEGEND_POPOVER = NeuronClient::MakeId("system-view-legend");
+
+/// The tags of 2.18: the name in capitals, about 2.9 mm, a line beneath, about 2.3 mm, a thin bar.
+constexpr double TAG_NAME_MILLIMETERS = 2.9;
+constexpr double TAG_LINE_MILLIMETERS = 2.3;
+constexpr double TAG_BAR_MILLIMETERS = 0.35;
+constexpr double TAG_TEXT_INSET_MILLIMETERS = 1.0;
+constexpr Color TAG_BAR_COLOR = {0.839f, 0.667f, 0.361f, 0.90f};
+constexpr Color TAG_NAME_COLOR = {0.925f, 0.941f, 0.965f, 1.0f};
+constexpr Color TAG_LINE_COLOR = {0.627f, 0.690f, 0.769f, 1.0f};
+constexpr Color STAR_TAG_COLOR = {1.0f, 0.839f, 0.588f, 1.0f};
+/// The rings: thin, pale and slightly blue (2.18).
+constexpr Color RING_COLOR = {0.55f, 0.70f, 0.90f, 0.42f};
+/// A body too small to draw is a point with a ring round it (2.18).
+constexpr Color POINT_COLOR = {0.784f, 0.843f, 0.922f, 0.90f};
+constexpr float POINT_RING_SHARE = 2.6f;
+/// The star's light, warm, rising from the edge it lies beyond when it is off the view.
+constexpr Color EDGE_LIGHT_COLOR = {1.0f, 0.72f, 0.38f, 0.30f};
+constexpr float EDGE_LIGHT_SHARE = 0.35f;
+constexpr double MARK_RADIUS_MILLIMETERS = 1.4;
+constexpr double EDGE_INSET_MILLIMETERS = 3.0;
+constexpr double LEGEND_WIDTH_MILLIMETERS = 75.0;
+/// A far place keeps this much of its light and its tag this much of its colour (D176, as the flat map).
+constexpr float FAR_FADE = 0.42f;
+constexpr float FAR_ALPHA = 0.75f;
+constexpr float FAR_TAG_ALPHA = 0.65f;
+/// A pointer at the edge tries this many places along it, either side of its own.
+constexpr int EDGE_TRIES = 9;
+/// A halo where there is air to make one (D194, D196), past a disc this large.
+constexpr double HALO_LEAST_MILLIMETERS = 2.4;
+constexpr float HALO_SCALE = 1.18f;
+/// A ring is drawn as a polyline of this many chords.
+constexpr int CIRCLE_SAMPLES = 96;
+
+[[nodiscard]] std::wstring Upper(std::wstring _text)
+{
+  std::ranges::transform(_text, _text.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
+  return _text;
+}
+
+[[nodiscard]] bool SameThing(const MapMark& _a, const MapMark& _b) noexcept
+{
+  return _a.kind == _b.kind && _a.index == _b.index;
+}
+
+[[nodiscard]] MapSubject SubjectOf(const MapMark& _mark) noexcept
+{
+  switch (_mark.kind)
+  {
+  case MapMarkKind::Track:
+    return MapSubject::OfContact(CommonLogic::ForceId{static_cast<std::uint16_t>(_mark.index)});
+  case MapMarkKind::OwnForce:
+    return MapSubject::OfForce(CommonLogic::ForceId{static_cast<std::uint16_t>(_mark.index)});
+  case MapMarkKind::Body:
+    return MapSubject::OfBody(CommonLogic::BodyId{static_cast<std::uint16_t>(_mark.index)});
+  case MapMarkKind::Seat:
+    break;
+  }
+  return MapSubject::OfSeat();
+}
+
+/// The view basis a body's surface is laid on: the body's frame is the world's turned so that its
+/// pole, the plane's normal, is its y (ADR-045), and each of the camera's axes is given in it.
+[[nodiscard]] NeuronClient::ViewBasis BodyBasis(const NeuronClient::PerspectiveCamera& _camera) noexcept
+{
+  const auto inBody = [](NeuronClient::WorldVector _axis)
+  { return std::array{static_cast<float>(_axis.x), static_cast<float>(_axis.z), static_cast<float>(-_axis.y)}; };
+  return {inBody(_camera.Right()), inBody(_camera.Up()), inBody(_camera.Toward())};
+}
+
+/// The backdrop's basis: the camera's axes in the world, so that the sky turns and tilts with it and
+/// does not move with a pan (2.18).
+[[nodiscard]] NeuronClient::ViewBasis SkyBasis(const NeuronClient::PerspectiveCamera& _camera) noexcept
+{
+  const auto inWorld = [](NeuronClient::WorldVector _axis)
+  { return std::array{static_cast<float>(_axis.x), static_cast<float>(_axis.y), static_cast<float>(_axis.z)}; };
+  return {inWorld(_camera.Right()), inWorld(_camera.Up()), inWorld(_camera.Toward())};
+}
+
+/// Draws the plane's world-space lines through the camera, cut at the camera's near side in the world
+/// and clipped to the view before anything is narrowed (ADR-017's rule).
+class PlanePainter
+{
+public:
+  PlanePainter(DrawList& _draw, const NeuronClient::PerspectiveCamera& _camera, const Rect& _map)
+    : m_draw(_draw),
+      m_camera(_camera),
+      m_map(_map),
+      m_nearest(_camera.Distance() * 1.0e-3)
+  {
+  }
+
+  /// The pixel of the window _world is drawn at, while it is in front of the camera.
+  [[nodiscard]] std::optional<Point> ToWindow(CommonLogic::Vec2 _world) const noexcept
+  {
+    const NeuronClient::Projected drawn = m_camera.Project({_world.x, _world.y, 0.0});
+    if (drawn.depth <= m_nearest)
+    {
+      return std::nullopt;
+    }
+    return Point{drawn.pixel.x + m_map.left, drawn.pixel.y + m_map.top};
+  }
+
+  /// The part of the segment from _from to _to in front of the camera and in the view, in the window.
+  [[nodiscard]] std::optional<std::pair<Point, Point>> Segment(CommonLogic::Vec2 _from, CommonLogic::Vec2 _to) const noexcept
+  {
+    NeuronClient::Projected from = m_camera.Project({_from.x, _from.y, 0.0});
+    NeuronClient::Projected to = m_camera.Project({_to.x, _to.y, 0.0});
+    if (from.depth <= m_nearest && to.depth <= m_nearest)
+    {
+      return std::nullopt;
+    }
+    // Depth is linear along a segment of the world, so the cut at the near side is exact.
+    if (from.depth <= m_nearest)
+    {
+      const double share = (m_nearest - from.depth) / (to.depth - from.depth);
+      const CommonLogic::Vec2 cut = _from + (_to - _from) * share;
+      from = m_camera.Project({cut.x, cut.y, 0.0});
+    }
+    else if (to.depth <= m_nearest)
+    {
+      const double share = (m_nearest - to.depth) / (from.depth - to.depth);
+      const CommonLogic::Vec2 cut = _to + (_from - _to) * share;
+      to = m_camera.Project({cut.x, cut.y, 0.0});
+    }
+    return NeuronClient::ClipToRect({from.pixel.x + m_map.left, from.pixel.y + m_map.top},
+                                    {to.pixel.x + m_map.left, to.pixel.y + m_map.top}, m_map);
+  }
+
+  void Line(CommonLogic::Vec2 _from, CommonLogic::Vec2 _to, float _width, Color _color) const
+  {
+    if (const auto segment = Segment(_from, _to); segment.has_value())
+    {
+      m_draw.Line(segment->first, segment->second, _width, _color);
+    }
+  }
+
+  void Dashed(CommonLogic::Vec2 _from, CommonLogic::Vec2 _to, float _dash, Color _color) const
+  {
+    const auto segment = Segment(_from, _to);
+    if (!segment.has_value())
+    {
+      return;
+    }
+    const float dx = segment->second.x - segment->first.x;
+    const float dy = segment->second.y - segment->first.y;
+    const float length = std::hypot(dx, dy);
+    if (length < 0.01f)
+    {
+      return;
+    }
+    const float step = std::max(3.0f, _dash);
+    const auto dashes = static_cast<int>(std::ceil(length / (step * 1.8f)));
+    for (int dash = 0; dash < dashes; ++dash)
+    {
+      const float start = static_cast<float>(dash) * step * 1.8f;
+      const float end = std::min(length, start + step);
+      m_draw.Line({segment->first.x + dx * start / length, segment->first.y + dy * start / length},
+                  {segment->first.x + dx * end / length, segment->first.y + dy * end / length}, 1.2f, _color);
+    }
+  }
+
+  /// A circle of _radiusMeters about _center on the plane.
+  void Circle(CommonLogic::Vec2 _center, double _radiusMeters, float _width, Color _color) const
+  {
+    CommonLogic::Vec2 previous = _center + CommonLogic::Vec2{_radiusMeters, 0.0};
+    for (int sample = 1; sample <= CIRCLE_SAMPLES; ++sample)
+    {
+      const double angle = 2.0 * std::numbers::pi * static_cast<double>(sample) / CIRCLE_SAMPLES;
+      const CommonLogic::Vec2 next = _center + CommonLogic::Vec2{_radiusMeters * std::cos(angle), _radiusMeters * std::sin(angle)};
+      Line(previous, next, _width, _color);
+      previous = next;
+    }
+  }
+
+private:
+  DrawList& m_draw;
+  const NeuronClient::PerspectiveCamera& m_camera;
+  const Rect& m_map;
+  double m_nearest;
+};
+
+/// Where a pointer to something off the view stands: on the edge, inset, along the line from the
+/// middle of the view toward it.
+[[nodiscard]] Point EdgePoint(const NeuronClient::PerspectiveCamera& _camera, CommonLogic::Vec2 _world, const Rect& _map, float _inset)
+{
+  const NeuronClient::Projected drawn = _camera.Project({_world.x, _world.y, 0.0});
+  const float middleX = _map.Width() * 0.5f;
+  const float middleY = _map.Height() * 0.5f;
+  float dx = drawn.pixel.x - middleX;
+  float dy = drawn.pixel.y - middleY;
+  if (drawn.depth <= 0.0)
+  {
+    // Behind the camera the projection turns the direction round.
+    const NeuronClient::ViewVector toward = _camera.ToView(_world.x - _camera.Focus().x, _world.y - _camera.Focus().y, 0.0);
+    dx = static_cast<float>(toward.right);
+    dy = static_cast<float>(-toward.up);
+  }
+  const float reach = std::max({std::abs(dx) / std::max(middleX - _inset, 1.0f), std::abs(dy) / std::max(middleY - _inset, 1.0f), 1e-6f});
+  return {_map.left + middleX + dx / reach, _map.top + middleY + dy / reach};
+}
+
+[[nodiscard]] bool Overlaps(const Rect& _a, const Rect& _b) noexcept
+{
+  return _a.left < _b.right && _b.left < _a.right && _a.top < _b.bottom && _b.top < _a.bottom;
+}
+
+} // namespace
+
+std::optional<CommonLogic::BodyId> SystemView::SelectedBody() const noexcept
+{
+  if (m_pendingSelect.has_value())
+  {
+    return *m_pendingSelect < 0 ? std::nullopt
+                                : std::optional<CommonLogic::BodyId>{CommonLogic::BodyId{static_cast<std::uint16_t>(*m_pendingSelect)}};
+  }
+  if (m_selected.has_value() && m_selected->kind == MapMarkKind::Body)
+  {
+    return CommonLogic::BodyId{static_cast<std::uint16_t>(m_selected->index)};
+  }
+  return std::nullopt;
+}
+
+double SystemView::MillimetersAcross() const noexcept
+{
+  return m_viewport.width > 0.0f ? static_cast<double>(m_viewport.width) / std::max(m_pixelsPerMillimeter, 1e-6) : 1.0;
+}
+
+double SystemView::PlaneAspect() const noexcept
+{
+  if (!(m_viewport.width > 0.0f) || !(m_viewport.height > 0.0f))
+  {
+    return 1.0;
+  }
+  return static_cast<double>(m_viewport.width) / static_cast<double>(m_viewport.height) * std::cos(m_camera.TiltRadians());
+}
+
+Framing SystemView::Now(const CommonLogic::StarSystem& _system, double _timeSeconds) const
+{
+  const CommonLogic::Vec2 focus = m_camera.FocusAt(_system, _timeSeconds);
+  return {{focus.x, focus.y}, m_camera.MetersPerMillimeter() * MillimetersAcross()};
+}
+
+void SystemView::FrameOn(const Framing& _view, const CommonLogic::StarSystem& _system, double _timeSeconds)
+{
+  m_camera.Frame({_view.center.x, _view.center.y}, _view.widthMeters / MillimetersAcross(), _system, _timeSeconds);
+}
+
+NeuronClient::ViewVector SystemView::LightAt(CommonLogic::Vec2 _world) const noexcept
+{
+  const double length = std::hypot(_world.x, _world.y);
+  if (!(length > 0.0))
+  {
+    return {0.0, 0.0, 1.0};
+  }
+  // A direction turns only with the tilt and the turn, not with the focus or the scale.
+  NeuronClient::PerspectiveCamera camera;
+  camera.SetTilt(m_camera.TiltRadians());
+  camera.SetTurn(m_camera.TurnRadians());
+  camera.Frame({}, 1.0, {1.0f, 1.0f});
+  return camera.ToView(-_world.x / length, -_world.y / length, 0.0);
+}
+
+Framing SystemView::HomeFraming(SystemFraming _framing, const CommonLogic::StarSystem& _system, double _timeSeconds) const
+{
+  const double aspect = PlaneAspect();
+  if (_framing == SystemFraming::FullSystem || !m_home.has_value() || m_home->index >= _system.GroupCount())
+  {
+    double radius = 0.0;
+    for (std::size_t index = 0; index < _system.GroupCount(); ++index)
+    {
+      radius = std::max(radius, _system.FarthestFromStarMeters(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}));
+    }
+    const std::array points = {CommonLogic::Vec2{-radius, 0.0}, CommonLogic::Vec2{radius, 0.0}, CommonLogic::Vec2{0.0, -radius},
+                               CommonLogic::Vec2{0.0, radius}};
+    return FramePoints(points, aspect, FULL_SYSTEM_MARGIN);
+  }
+  if (_framing == SystemFraming::HomeGroup)
+  {
+    // The group's orbits, round its centre, with a margin: the bodies are spheres sized by 2.18's
+    // rule, not marks with boxed labels, so the flat map's room for labels is not needed (D200).
+    const CommonLogic::Vec2 center = _system.GroupCenterAt(*m_home, _timeSeconds);
+    double radius = 0.0;
+    for (std::size_t index = 0; index < _system.BodyCount(); ++index)
+    {
+      const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
+      if (_system.BodyAt(body).group == *m_home)
+      {
+        radius = std::max(radius, CommonLogic::Distance(center, _system.BodyPositionAt(body, _timeSeconds)));
+      }
+    }
+    radius = std::max(radius, CommonLogic::MAP_NARROWEST_VIEW_METERS);
+    const std::array points = {center + CommonLogic::Vec2{-radius, 0.0}, center + CommonLogic::Vec2{radius, 0.0},
+                               center + CommonLogic::Vec2{0.0, -radius}, center + CommonLogic::Vec2{0.0, radius}};
+    // No more room on a phone: a wider view draws the moons nearer their primary, not farther, as
+    // distances shrink with the scale and sizes only with its cube root (2.18). Moons that overlap
+    // keep their tags, set apart with a leader where they must be.
+    return FramePoints(points, aspect, HOME_GROUP_MARGIN);
+  }
+  // The inner system: the star, and the orbits round it out to the farthest of any group near the
+  // home group's orbit, so Marrow, a moon of Hollin, as well as Hollin (D176, D193).
+  const double homeRadius = _system.GroupAt(*m_home).orbit.radiusMeters;
+  double radius = homeRadius;
+  for (std::size_t index = 0; index < _system.GroupCount(); ++index)
+  {
+    const double orbit = _system.FarthestFromStarMeters(CommonLogic::GroupId{static_cast<std::uint16_t>(index)});
+    if (orbit <= homeRadius * INNER_SYSTEM_MARGIN * INNER_SYSTEM_REACH)
+    {
+      radius = std::max(radius, orbit);
+    }
+  }
+  const std::array points = {CommonLogic::Vec2{-radius, 0.0}, CommonLogic::Vec2{radius, 0.0}, CommonLogic::Vec2{0.0, -radius},
+                             CommonLogic::Vec2{0.0, radius}};
+  return FramePoints(points, aspect, INNER_SYSTEM_MARGIN);
+}
+
+MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatFeed& _feed)
+{
+  MapResult result;
+  const NeuronClient::Theme& theme = _ui.Colors();
+  DrawList& draw = _ui.Draw();
+  const float target = _ui.TargetPixels();
+  m_pixelsPerMillimeter = std::max(static_cast<double>(_ui.Pixels(1.0)), 1e-6);
+  const Rect map = _area;
+  const NeuronClient::Size viewport = {map.Width(), map.Height()};
+  m_viewport = viewport;
+  m_camera.FitWidest(MillimetersAcross());
+  if (_feed.view == nullptr || _feed.system == nullptr || _feed.brief == nullptr || viewport.width <= 1.0f || viewport.height <= 1.0f)
+  {
+    draw.FillRect(map, theme.background);
+    _ui.Label(map, L"The map has no view to draw yet.", _ui.Body(), theme.mutedText);
+    return result;
+  }
+  const CommonLogic::StarSystem& system = *_feed.system;
+  const CommonLogic::PlaceView& view = *_feed.view;
+  const CommonLogic::SeatBrief& brief = *_feed.brief;
+  const double seconds = _feed.now.InSeconds();
+  const double perMillimeter = m_pixelsPerMillimeter;
+  const Point middle = {viewport.width * 0.5f, viewport.height * 0.5f};
+  const float markRadius = _ui.Pixels(MARK_RADIUS_MILLIMETERS);
+
+  // ── What was asked between frames, and the input that moves the view ──────────────────────────
+  if (!m_placed)
+  {
+    m_placed = true;
+    if (!m_pendingFraming.has_value() && !m_pendingView.has_value())
+    {
+      m_pendingFraming = SystemFraming::HomeGroup;
+    }
+  }
+  bool moved = false;
+  if (m_pendingSelect.has_value())
+  {
+    m_selected = *m_pendingSelect < 0
+                   ? std::nullopt
+                   : std::optional<MapMark>{MapMark{MapMarkKind::Body, static_cast<std::uint32_t>(*m_pendingSelect), {}}};
+    m_pendingSelect.reset();
+  }
+  if (m_pendingZoom != 0)
+  {
+    m_camera.Zoom(m_pendingZoom > 0 ? SYSTEM_VIEW_STEP_FACTOR : 1.0 / SYSTEM_VIEW_STEP_FACTOR, middle, viewport, perMillimeter, system,
+                  seconds);
+    m_pendingZoom = 0;
+    moved = true;
+  }
+  if (std::exchange(m_pendingRecenter, false))
+  {
+    const std::optional<CommonLogic::BodyId> selected = SelectedBody();
+    const CommonLogic::Vec2 at = selected.has_value() && selected->index < system.BodyCount() ? system.BodyPositionAt(*selected, seconds)
+                                 : m_home.has_value() && m_home->index < system.GroupCount()  ? system.GroupCenterAt(*m_home, seconds)
+                                                                                              : CommonLogic::Vec2{};
+    m_camera.Level();
+    m_camera.Frame(at, m_camera.MetersPerMillimeter(), system, seconds);
+    moved = true;
+  }
+  const bool overlay = _ui.PopoverOpen(LEGEND_POPOVER);
+  const auto onMap = [&](Point _point)
+  {
+    return map.Contains(_point) && !overlay &&
+           std::ranges::none_of(m_covered, [&](const Rect& _covered) { return _covered.Contains(_point); });
+  };
+  const auto local = [&](Point _window) { return Point{_window.x - map.left, _window.y - map.top}; };
+  std::optional<Point> tap;
+  for (const NeuronClient::InputEvent& event : _ui.Input())
+  {
+    switch (event.kind)
+    {
+    case NeuronClient::InputKind::Wheel:
+      // Every zoom keeps the middle of the view where it is (D187).
+      if (onMap(event.position))
+      {
+        m_camera.Wheel(event.wheelNotches, middle, viewport, perMillimeter, system, seconds);
+        moved = true;
+      }
+      break;
+    case NeuronClient::InputKind::PanStart:
+      m_panning = onMap(event.position);
+      break;
+    case NeuronClient::InputKind::Pan:
+      if (m_panning)
+      {
+        const Point to = local(event.position);
+        m_camera.Pan({to.x - event.delta.x, to.y - event.delta.y}, event.delta, viewport, perMillimeter, system, seconds);
+        moved = true;
+      }
+      break;
+    case NeuronClient::InputKind::Pinch:
+      if (onMap(event.position))
+      {
+        const Point to = local(event.position);
+        m_camera.Pan({to.x - event.delta.x, to.y - event.delta.y}, event.delta, viewport, perMillimeter, system, seconds);
+        m_camera.Zoom(static_cast<double>(event.pinchScale), middle, viewport, perMillimeter, system, seconds);
+        moved = true;
+      }
+      break;
+    case NeuronClient::InputKind::PanEnd:
+    case NeuronClient::InputKind::Cancel:
+      m_panning = false;
+      break;
+    case NeuronClient::InputKind::Tap:
+      if (onMap(event.position))
+      {
+        tap = event.position;
+      }
+      break;
+    case NeuronClient::InputKind::KeyDown:
+      if (event.key == NeuronClient::Key::Plus || event.key == NeuronClient::Key::Minus)
+      {
+        m_camera.Zoom(event.key == NeuronClient::Key::Plus ? SYSTEM_VIEW_STEP_FACTOR : 1.0 / SYSTEM_VIEW_STEP_FACTOR, middle, viewport,
+                      perMillimeter, system, seconds);
+        moved = true;
+      }
+      break;
+    default:
+      break;
+    }
+  }
+  if (moved)
+  {
+    m_framing.reset();
+  }
+  if (m_pendingFraming.has_value())
+  {
+    m_camera.Level();
+    FrameOn(HomeFraming(*m_pendingFraming, system, seconds), system, seconds);
+    m_framing = m_pendingFraming;
+    m_pendingFraming.reset();
+  }
+  if (m_pendingView.has_value())
+  {
+    // The system screen's glide (D100, ADR-037) puts the view where it has reached.
+    FrameOn(*m_pendingView, system, seconds);
+    m_framing.reset();
+    m_pendingView.reset();
+  }
+  m_camera.Settle(system, seconds);
+
+  // ── What is on the plane: the seat's ships, the tracks of its view, and the seat aboard a ship ──
+  std::vector<Mark> marks;
+  std::vector<std::optional<CommonLogic::Flight>> plans;
+  std::vector<CommonLogic::BodyId> settlements;
+  for (const CommonLogic::BriefRegion& region : brief.regions)
+  {
+    for (const CommonLogic::BriefSettlement& settlement : region.settlements)
+    {
+      settlements.push_back(settlement.body);
+    }
+  }
+  if (_feed.location.flight.has_value())
+  {
+    Mark seat;
+    seat.mark = {MapMarkKind::Seat, 0, {}};
+    seat.worldMeters = _feed.location.PositionAt(system, seconds);
+    seat.shape = MarkShape::Seat;
+    seat.color = theme.text;
+    seat.name = L"YOU";
+    seat.line = CaptionForSeat(_feed.location, _feed.now, system, _feed.startSinceMonday).summary;
+    marks.push_back(std::move(seat));
+  }
+  for (const CommonLogic::ForceReading& reading : view.OwnForces())
+  {
+    const auto named =
+      std::ranges::find_if(brief.forces, [&](const CommonLogic::BriefForce& _force) { return _force.force == reading.report.force; });
+    const std::optional<CommonLogic::PlaceId> command =
+      named != brief.forces.end() ? std::optional<CommonLogic::PlaceId>{named->command} : std::nullopt;
+    const OwnForcePlace place = PlaceOwnForce(reading, command, view.Orders(), system, _feed.now);
+    const std::wstring name =
+      named != brief.forces.end() ? Capitalized(Widen(named->name)) : std::format(L"Force {}", reading.report.force.index);
+    Mark mark;
+    mark.mark = {MapMarkKind::OwnForce, reading.report.force.index, {}};
+    mark.worldMeters = place.positionMeters;
+    mark.shape = place.presumed ? MarkShape::Hollow : MarkShape::Square;
+    mark.color = MARK_SHIP_COLOR;
+    mark.name = Upper(name);
+    mark.line = place.presumed ? std::wstring(L"not yet confirmed") : std::wstring(L"your ship");
+    marks.push_back(std::move(mark));
+    plans.push_back(place.flight);
+  }
+  double fastest = 0.0;
+  struct TrackDrawn
+  {
+    CommonLogic::TrackReport report;
+    CommonLogic::TrackAssessment assessment;
+    Color color;
+  };
+  std::vector<TrackDrawn> tracks;
+  for (const CommonLogic::Track& track : view.Tracks())
+  {
+    const CommonLogic::TrackAssessment assessment = view.Assess(track, _feed.now, system);
+    const bool trader = IsTrader(view, track.contact);
+    Mark mark;
+    mark.mark = {MapMarkKind::Track, track.contact.index, {}};
+    mark.worldMeters = assessment.positionMeters;
+    mark.shape = LookOf(assessment.state).shape;
+    mark.color = trader ? MARK_TRADER_COLOR : MARK_CONTACT_COLOR;
+    mark.name = Upper(trader ? std::wstring(L"Trader's ship")
+                             : CaptionForContact(track, assessment, _feed.now, system, settlements, _feed.startSinceMonday).name);
+    mark.line = std::wstring(LookOf(assessment.state).word);
+    marks.push_back(std::move(mark));
+    tracks.push_back({track.Current().report, assessment, trader ? MARK_TRADER_COLOR : MARK_CONTACT_COLOR});
+    fastest = std::max(fastest, TrackSpeedMetersPerSecond(track.Current().report, assessment, _feed.now));
+  }
+  if (m_selected.has_value() && m_selected->kind != MapMarkKind::Body &&
+      std::ranges::none_of(marks, [&](const Mark& _mark) { return SameThing(_mark.mark, *m_selected); }))
+  {
+    m_selected.reset();
+  }
+  const std::vector<MapTransmission> transmissions = ReadMapTransmissions(view, brief, _feed.now);
+  const std::vector<MapJourney> journeys = ReadMapJourneys(view, brief, system, _feed.now);
+
+  // ── The scene, from the known system (D58), and what a tap means in it ───────────────────────
+  NeuronClient::TextStyle nameStyle = _ui.Body();
+  nameStyle.emPixels = _ui.Pixels(TAG_NAME_MILLIMETERS);
+  nameStyle.weight = NeuronClient::FontWeight::Bold;
+  nameStyle.singleLine = true;
+  NeuronClient::TextStyle lineStyle = _ui.Body();
+  lineStyle.emPixels = _ui.Pixels(TAG_LINE_MILLIMETERS);
+  lineStyle.singleLine = true;
+  const std::optional<CommonLogic::BodyId> home = !m_outposts.empty() ? std::optional<CommonLogic::BodyId>{m_outposts.front()}
+                                                  : _feed.location.body.index < system.BodyCount()
+                                                    ? std::optional<CommonLogic::BodyId>{_feed.location.body}
+                                                    : std::nullopt;
+  const auto distant = [this](const SceneDisc& _disc)
+  { return _disc.kind != SceneDiscKind::Star && m_home.has_value() && _disc.group.has_value() && _disc.group != m_home; };
+  NeuronClient::PerspectiveCamera camera;
+  const auto build = [&]
+  {
+    camera = m_camera.CameraAt(system, seconds, viewport, perMillimeter);
+    SceneInput input;
+    input.system = &system;
+    input.timeSeconds = seconds;
+    input.camera = &camera;
+    input.pixelsPerMillimeter = perMillimeter;
+    input.starName = CommonLogic::IsValen(brief.system) ? L"Valen" : L"Arden";
+    input.home = home;
+    if (!_feed.location.flight.has_value() && _feed.location.body.index < system.BodyCount())
+    {
+      input.docked = _feed.location.body;
+    }
+    for (const Rect& covered : m_covered)
+    {
+      input.covered.push_back({covered.left - map.left, covered.top - map.top, covered.right - map.left, covered.bottom - map.top});
+    }
+    input.measure = [&](std::wstring_view _text, bool _name) { return _ui.Measure(_text, _name ? nameStyle : lineStyle, viewport.width); };
+    m_scene = BuildSystemScene(input);
+  };
+  build();
+  const PlanePainter paint(draw, camera, map);
+  for (Mark& mark : marks)
+  {
+    mark.pixel = paint.ToWindow(mark.worldMeters);
+  }
+
+  // Pointers at the edge to far places and contacts off the view (D176), laid out before a tap is
+  // read so that a tap on one reaches it.
+  const float inset = _ui.Pixels(EDGE_INSET_MILLIMETERS);
+  std::vector<EdgeTag> edges;
+  std::vector<std::pair<std::wstring, std::wstring>> edgeWords;
+  std::vector<std::pair<Point, Point>> edgeTips; // each chevron, and the way it points
+  std::vector<Rect> sceneTags;                   // and the discs drawn as spheres
+  sceneTags.reserve(m_scene.tags.size() + m_scene.discs.size() + 1);
+  for (const SceneTag& tag : m_scene.tags)
+  {
+    sceneTags.push_back({tag.rect.left + map.left, tag.rect.top + map.top, tag.rect.right + map.left, tag.rect.bottom + map.top});
+  }
+  for (const SceneDisc& disc : m_scene.discs)
+  {
+    // A pointer is not laid over a body drawn as a sphere.
+    if (disc.depth > 0.0 && !disc.point && !disc.foldedInto.has_value())
+    {
+      sceneTags.push_back({disc.pixel.x + map.left - disc.radiusPixels, disc.pixel.y + map.top - disc.radiusPixels,
+                           disc.pixel.x + map.left + disc.radiusPixels, disc.pixel.y + map.top + disc.radiusPixels});
+    }
+  }
+  if (m_scene.starEdge.has_value())
+  {
+    const Rect& rect = m_scene.starEdge->rect;
+    sceneTags.push_back({rect.left + map.left, rect.top + map.top, rect.right + map.left, rect.bottom + map.top});
+  }
+  m_edgeBodies.clear();
+  const auto offView = [&](std::optional<Point> _pixel) { return !_pixel.has_value() || !map.Contains(*_pixel); };
+  const auto addEdge = [&](const MapMark& _mark, CommonLogic::Vec2 _world, std::wstring _name, std::wstring _line)
+  {
+    // The chevron stands at the edge, toward what it points at, and the tag beside it, inward; the
+    // two move together, a step at a time along the edge, until the tag is clear of the screen's
+    // overlays, the scene's tags and discs, and the other pointers.
+    const Point tip = EdgePoint(camera, _world, map, inset);
+    const float dx = tip.x - (map.left + map.right) * 0.5f;
+    const float dy = tip.y - (map.top + map.bottom) * 0.5f;
+    const float length = std::max(std::hypot(dx, dy), 1e-3f);
+    const Point direction = {dx / length, dy / length};
+    const NeuronClient::Size name = _ui.Measure(_name, nameStyle, viewport.width);
+    const NeuronClient::Size line = _ui.Measure(_line, lineStyle, viewport.width);
+    const float width = std::max(name.width, line.width) + _ui.Pixels(TAG_TEXT_INSET_MILLIMETERS * 2.0);
+    const float height = name.height + line.height;
+    const float room = markRadius * 3.0f;
+    const bool upright = std::abs(tip.x - map.left) < inset * 1.5f || std::abs(tip.x - map.right) < inset * 1.5f;
+    const bool right = tip.x > (map.left + map.right) * 0.5f;
+    const bool below = tip.y > (map.top + map.bottom) * 0.5f;
+    const auto clear = [&](const Rect& _rect)
+    {
+      const bool inside = _rect.left >= map.left && _rect.right <= map.right && _rect.top >= map.top && _rect.bottom <= map.bottom;
+      return inside && std::ranges::none_of(m_covered, [&](const Rect& _covered) { return Overlaps(_covered, _rect); }) &&
+             std::ranges::none_of(sceneTags, [&](const Rect& _tag) { return Overlaps(_tag, _rect); }) &&
+             std::ranges::none_of(edges, [&](const EdgeTag& _other) { return Overlaps(_other.rect, _rect); });
+    };
+    for (int step = 0; step < EDGE_TRIES; ++step)
+    {
+      const int away = (step + 1) / 2; // 0, 1, 1, 2, 2, ...: one way, then the other
+      const float shift = static_cast<float>(away) * (step % 2 == 0 ? 1.0f : -1.0f) * (upright ? height : width * 0.5f);
+      Point chevron = upright ? Point{tip.x, std::clamp(tip.y + shift, map.top + inset, map.bottom - inset)}
+                              : Point{std::clamp(tip.x + shift, map.left + inset, map.right - inset), tip.y};
+      Rect rect;
+      if (upright)
+      {
+        const float left = right ? chevron.x - room - width : chevron.x + room;
+        rect = {left, chevron.y - height * 0.5f, left + width, chevron.y + height * 0.5f};
+      }
+      else
+      {
+        const float left = std::clamp(chevron.x - width * 0.5f, map.left + inset, std::max(map.left + inset, map.right - inset - width));
+        const float top = below ? chevron.y - room - height : chevron.y + room;
+        rect = {left, top, left + width, top + height};
+      }
+      if (clear(rect))
+      {
+        edges.push_back({_mark, rect});
+        edgeWords.emplace_back(std::move(_name), std::move(_line));
+        edgeTips.emplace_back(chevron, direction);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const SceneDisc& disc : m_scene.discs)
+  {
+    if (disc.kind != SceneDiscKind::Body || !disc.body.has_value() || !m_home.has_value() || disc.group == m_home ||
+        disc.foldedInto.has_value())
+    {
+      continue;
+    }
+    // A moon of a group drawn in view through its primary is not off the view.
+    const std::optional<Point> at = paint.ToWindow(disc.worldMeters);
+    if (!offView(at))
+    {
+      continue;
+    }
+    const CommonLogic::Vec2 from = home.has_value() ? system.BodyPositionAt(*home, seconds) : CommonLogic::Vec2{};
+    if (addEdge({MapMarkKind::Body, disc.body->index, {}}, disc.worldMeters, Upper(disc.name),
+                SceneDistanceText(std::hypot(disc.worldMeters.x - from.x, disc.worldMeters.y - from.y))))
+    {
+      m_edgeBodies.push_back(*disc.body);
+    }
+  }
+  for (const Mark& mark : marks)
+  {
+    if (mark.mark.kind == MapMarkKind::Track && offView(mark.pixel))
+    {
+      static_cast<void>(addEdge(mark.mark, mark.worldMeters, mark.name, mark.line));
+    }
+  }
+
+  if (tap.has_value())
+  {
+    const Point at = *tap;
+    std::optional<MapMark> chosen;
+    bool framed = false;
+    if (const auto edge = std::ranges::find_if(edges, [&](const EdgeTag& _edge) { return _edge.rect.Contains(at); }); edge != edges.end())
+    {
+      chosen = edge->mark;
+    }
+    else
+    {
+      // A mark on the plane before a body under it: it is the smaller target.
+      const Mark* nearest = nullptr;
+      float nearestPixels = target * 0.5f;
+      for (const Mark& mark : marks)
+      {
+        if (mark.pixel.has_value())
+        {
+          const float apart = std::hypot(mark.pixel->x - at.x, mark.pixel->y - at.y);
+          if (apart <= nearestPixels)
+          {
+            nearest = &mark;
+            nearestPixels = apart;
+          }
+        }
+      }
+      if (nearest != nullptr)
+      {
+        chosen = nearest->mark;
+      }
+      else if (const std::optional<std::size_t> picked = m_scene.Pick(local(at), target); picked.has_value())
+      {
+        const SceneDisc& disc = m_scene.discs[*picked];
+        if (disc.kind == SceneDiscKind::Body && disc.body.has_value())
+        {
+          chosen = MapMark{MapMarkKind::Body, disc.body->index, {}};
+        }
+        else if (disc.kind == SceneDiscKind::Primary && disc.group.has_value())
+        {
+          // A group's primary, as Hollin: its group is framed, and its moons part (2.18).
+          FrameOn(FrameGroupFor(*disc.group, system, seconds, PlaneAspect()), system, seconds);
+          m_framing.reset();
+          framed = true;
+        }
+      }
+    }
+    if (chosen.has_value())
+    {
+      m_selected = chosen;
+      result.chosen = SubjectOf(*chosen);
+    }
+    else if (!framed)
+    {
+      m_selected.reset();
+    }
+    if (framed)
+    {
+      m_camera.Settle(system, seconds);
+      build();
+      for (Mark& mark : marks)
+      {
+        mark.pixel = paint.ToWindow(mark.worldMeters);
+      }
+    }
+  }
+
+  // ── The view, back to front: the sky, the rings, the bodies far to near, the plane's marks ─────
+  draw.FillRect(map, theme.background);
+  draw.SetViewBasis(SkyBasis(camera));
+  draw.FillBackdrop(map, static_cast<float>(camera.FocalPixels()), Color{1.0f, 1.0f, 1.0f, 1.0f});
+  draw.SetViewBasis({});
+  for (const SceneRing& ring : m_scene.rings)
+  {
+    for (const std::vector<Point>& run : ring.runs)
+    {
+      for (std::size_t index = 1; index < run.size(); ++index)
+      {
+        const auto segment = NeuronClient::ClipToRect({run[index - 1].x + map.left, run[index - 1].y + map.top},
+                                                      {run[index].x + map.left, run[index].y + map.top}, map);
+        if (segment.has_value())
+        {
+          draw.Line(segment->first, segment->second, 1.0f, RING_COLOR.WithAlpha(RING_COLOR.alpha * ring.alpha));
+        }
+      }
+    }
+  }
+  const NeuronClient::ViewBasis bodyBasis = BodyBasis(camera);
+  // A far place, outside the home group, is drawn faded, as last reported: what the seat knows of it
+  // is as old as its light (D176, D193).
+  const float findable = static_cast<float>(SCENE_FINDABLE_MILLIMETERS * perMillimeter);
+  for (const SceneDisc& disc : m_scene.discs)
+  {
+    if (disc.depth <= 0.0 || disc.foldedInto.has_value())
+    {
+      continue;
+    }
+    const Point at = {disc.pixel.x + map.left, disc.pixel.y + map.top};
+    const float reach = disc.kind == SceneDiscKind::Star
+                          ? disc.radiusPixels * SYSTEM_VIEW_CORONA_REACH_SHARE + _ui.Pixels(SYSTEM_VIEW_CORONA_REACH_MILLIMETERS)
+                          : std::max(disc.radiusPixels, findable * POINT_RING_SHARE);
+    if (at.x + reach < map.left || at.x - reach > map.right || at.y + reach < map.top || at.y - reach > map.bottom)
+    {
+      continue;
+    }
+    if (disc.kind == SceneDiscKind::Star)
+    {
+      // The star is its own light (D189): its photosphere, then its glow added over it and round it.
+      draw.FillPhotosphere(at, disc.radiusPixels, Color{1.0f, 1.0f, 1.0f, 1.0f}, m_starSeconds);
+      draw.AddCorona(at, disc.radiusPixels, reach, Color{1.0f, 1.0f, 1.0f, 1.0f}, 1.0f, m_starSeconds);
+      result.starShown = true;
+      continue;
+    }
+    const float fade = distant(disc) ? FAR_FADE : 1.0f;
+    if (disc.point)
+    {
+      draw.FillCircle(at, findable, POINT_COLOR.WithAlpha(POINT_COLOR.alpha * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
+      draw.StrokeCircle(at, findable * POINT_RING_SHARE, 1.0f, POINT_COLOR.WithAlpha(0.45f * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
+      continue;
+    }
+    const SurfaceLook look = SurfaceFor(disc.name);
+    using NeuronClient::SurfacePalette;
+    const Color air = look.palette == SurfacePalette::Rust       ? Color{0.65f, 0.35f, 0.19f, 0.12f}
+                      : look.palette == SurfacePalette::Ice      ? Color{0.45f, 0.65f, 0.85f, 0.08f}
+                      : look.palette == SurfacePalette::GasGiant ? Color{0.85f, 0.76f, 0.60f, 0.10f}
+                                                                 : Color{0.0f, 0.0f, 0.0f, 0.0f};
+    if (air.alpha > 0.0f && fade >= 1.0f && disc.radiusPixels > _ui.Pixels(HALO_LEAST_MILLIMETERS))
+    {
+      draw.FillGlow(at, disc.radiusPixels * HALO_SCALE, air);
+    }
+    draw.SetViewBasis(bodyBasis);
+    draw.FillSurface(at, disc.radiusPixels, look.palette, look.seed, Color{fade, fade, fade, fade < 1.0f ? FAR_ALPHA : 1.0f},
+                     static_cast<float>(disc.light.right), static_cast<float>(disc.light.up), static_cast<float>(disc.light.toward));
+    draw.SetViewBasis({});
+  }
+  if (m_scene.starEdge.has_value())
+  {
+    // Off the view, the star's light rises from the edge it lies beyond (2.18).
+    const Point at = {m_scene.starEdge->pixel.x + map.left, m_scene.starEdge->pixel.y + map.top};
+    draw.FillGlow(at, std::min(viewport.width, viewport.height) * EDGE_LIGHT_SHARE, EDGE_LIGHT_COLOR);
+  }
+
+  // The seat's orders in flight, at light speed, and its ships' courses, on the plane.
+  for (const MapTransmission& transmission : transmissions)
+  {
+    if (transmission.path.has_value())
+    {
+      paint.Dashed(transmission.path->sentFromMeters, transmission.path->landsAtMeters, _ui.Pixels(1.2), theme.motion.WithAlpha(0.30f));
+      if (const std::optional<Point> at = paint.ToWindow(transmission.positionMeters); at.has_value() && map.Contains(*at))
+      {
+        draw.FillCircle(*at, markRadius * 0.5f, theme.motion.WithAlpha(0.8f));
+      }
+      if (transmission.phase == TransmissionPhase::InTransit && _feed.delayScaleHundredths > 0)
+      {
+        fastest =
+          std::max(fastest, CommonLogic::SPEED_OF_LIGHT_METERS_PER_SECOND * 100.0 / static_cast<double>(_feed.delayScaleHundredths));
+      }
+    }
+  }
+  for (const MapJourney& journey : journeys)
+  {
+    const bool chosen = m_selected.has_value() && m_selected->kind == MapMarkKind::OwnForce && m_selected->index == journey.force.index;
+    paint.Line(journey.ends.fromMeters, journey.ends.toMeters, chosen ? 2.6f : 1.5f, MARK_SHIP_COLOR.WithAlpha(chosen ? 1.0f : 0.55f));
+  }
+  for (const TrackDrawn& track : tracks)
+  {
+    const TrackLook look = LookOf(track.assessment.state);
+    if (look.bound && track.assessment.uncertaintyMeters > 0.0)
+    {
+      paint.Circle(track.assessment.positionMeters, track.assessment.uncertaintyMeters, 1.0f, track.color.WithAlpha(0.6f));
+    }
+    const bool stops =
+      track.assessment.stopMeters.has_value() && track.assessment.stopTime.has_value() && *track.assessment.stopTime > _feed.now;
+    if (look.course && stops)
+    {
+      paint.Line(track.assessment.positionMeters, *track.assessment.stopMeters, 1.5f, track.color.WithAlpha(0.65f));
+    }
+    else if (look.course)
+    {
+      // Its course as projected, a little way ahead: a tenth of the view's width.
+      const double age = std::max(0.0, (_feed.now - track.report.lightLeft).InSeconds());
+      const CommonLogic::Vec2 velocity = track.report.velocityMetersPerSecond + track.report.accelerationMetersPerSecondSquared * age;
+      const double speed = velocity.Length();
+      if (speed > 0.0)
+      {
+        const double ahead = Now(system, seconds).widthMeters * 0.1;
+        paint.Line(track.assessment.positionMeters, track.assessment.positionMeters + velocity * (ahead / speed), 1.5f,
+                   track.color.WithAlpha(0.65f));
+      }
+    }
+    if (look.corridor)
+    {
+      // On rails: its line from where it was last seen, inside the corridor its age has widened.
+      paint.Line(track.report.positionMeters, track.assessment.positionMeters, 1.0f, track.color.WithAlpha(0.8f));
+      const CommonLogic::Vec2 along = track.assessment.positionMeters - track.report.positionMeters;
+      const double length = along.Length();
+      if (length > 0.0 && track.assessment.uncertaintyMeters > 0.0)
+      {
+        const CommonLogic::Vec2 across = CommonLogic::Vec2{-along.y, along.x} * (track.assessment.uncertaintyMeters / length);
+        paint.Line(track.report.positionMeters, track.assessment.positionMeters + across, 1.0f, track.color.WithAlpha(0.45f));
+        paint.Line(track.report.positionMeters, track.assessment.positionMeters - across, 1.0f, track.color.WithAlpha(0.45f));
+      }
+    }
+  }
+  for (const std::optional<CommonLogic::Flight>& plan : plans)
+  {
+    if (plan.has_value())
+    {
+      fastest = std::max(fastest, plan->PeakSpeedMetersPerSecond());
+    }
+  }
+  for (std::size_t index = 0; index < system.GroupCount(); ++index)
+  {
+    fastest = std::max(fastest, system.FastestSpeedMetersPerSecond(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}));
+  }
+  for (const Mark& mark : marks)
+  {
+    if (mark.pixel.has_value() && map.Contains(*mark.pixel))
+    {
+      DrawMarkShape(draw, mark.shape, *mark.pixel, markRadius, mark.color);
+    }
+  }
+
+  // ── Tags: the scene's, then the marks' where there is room, then the pointers at the edge ──────
+  const float barWidth = _ui.Pixels(TAG_BAR_MILLIMETERS);
+  const float textInset = _ui.Pixels(TAG_TEXT_INSET_MILLIMETERS);
+  std::vector<Rect> taken = m_covered;
+  const auto drawTag = [&](const Rect& _rect, const std::wstring& _name, const std::wstring& _line, Color _nameColor)
+  {
+    const float nameHeight = _ui.Measure(_name, nameStyle, viewport.width).height;
+    draw.FillRect({_rect.left, _rect.top, _rect.left + barWidth, _rect.bottom}, TAG_BAR_COLOR);
+    draw.Text(_name, nameStyle, {_rect.left + textInset, _rect.top, _rect.right + textInset, _rect.top + nameHeight}, _nameColor);
+    if (!_line.empty())
+    {
+      draw.Text(_line, lineStyle, {_rect.left + textInset, _rect.top + nameHeight, _rect.right + textInset, _rect.bottom}, TAG_LINE_COLOR);
+    }
+  };
+  for (const SceneTag& tag : m_scene.tags)
+  {
+    const SceneDisc& disc = m_scene.discs[tag.disc];
+    const Rect rect = {tag.rect.left + map.left, tag.rect.top + map.top, tag.rect.right + map.left, tag.rect.bottom + map.top};
+    if (tag.leader)
+    {
+      // From the tag to the edge of its body.
+      const Point at = {disc.pixel.x + map.left, disc.pixel.y + map.top};
+      const Point from = {std::clamp(at.x, rect.left, rect.right), std::clamp(at.y, rect.top, rect.bottom)};
+      const float apart = std::hypot(at.x - from.x, at.y - from.y);
+      const float r = std::max(disc.radiusPixels, findable);
+      if (apart > r)
+      {
+        draw.Line(from, {at.x + (from.x - at.x) / apart * r, at.y + (from.y - at.y) / apart * r}, 1.0f, TAG_BAR_COLOR.WithAlpha(0.6f));
+      }
+    }
+    drawTag(rect, tag.name, tag.line, distant(disc) ? TAG_NAME_COLOR.WithAlpha(FAR_TAG_ALPHA) : TAG_NAME_COLOR);
+    taken.push_back(rect);
+  }
+  for (const SceneDisc& disc : m_scene.discs)
+  {
+    if (disc.depth > 0.0 && !disc.foldedInto.has_value())
+    {
+      const float r = std::max(disc.radiusPixels, findable);
+      taken.push_back({disc.pixel.x + map.left - r, disc.pixel.y + map.top - r, disc.pixel.x + map.left + r, disc.pixel.y + map.top + r});
+    }
+  }
+  for (const Mark& mark : marks)
+  {
+    if (!mark.pixel.has_value() || !map.Contains(*mark.pixel))
+    {
+      continue;
+    }
+    const NeuronClient::Size name = _ui.Measure(mark.name, nameStyle, viewport.width);
+    const NeuronClient::Size line = _ui.Measure(mark.line, lineStyle, viewport.width);
+    const float width = std::max(name.width, line.width) + textInset * 2.0f;
+    const float height = name.height + line.height;
+    const bool chosen = m_selected.has_value() && SameThing(*m_selected, mark.mark);
+    for (const float side : {1.0f, -1.0f})
+    {
+      const float left = side > 0.0f ? mark.pixel->x + markRadius * 2.0f : mark.pixel->x - markRadius * 2.0f - width;
+      const Rect rect = {left, mark.pixel->y - height * 0.5f, left + width, mark.pixel->y + height * 0.5f};
+      const bool inside = rect.left > map.left && rect.right < map.right && rect.top > map.top && rect.bottom < map.bottom;
+      if (inside && (chosen || std::ranges::none_of(taken, [&](const Rect& _other) { return Overlaps(rect, _other); })))
+      {
+        drawTag(rect, mark.name, mark.line, mark.color);
+        taken.push_back(rect);
+        break;
+      }
+    }
+  }
+  if (m_scene.starEdge.has_value())
+  {
+    const Rect& rect = m_scene.starEdge->rect;
+    draw.Text(m_scene.starEdge->text, lineStyle,
+              {rect.left + map.left, rect.top + map.top, rect.right + map.left + 2.0f, rect.bottom + map.top}, STAR_TAG_COLOR);
+  }
+  for (std::size_t index = 0; index < edges.size(); ++index)
+  {
+    const EdgeTag& edge = edges[index];
+    const Color color = edge.mark.kind == MapMarkKind::Track ? MARK_CONTACT_COLOR : TAG_NAME_COLOR;
+    drawTag(edge.rect, edgeWords[index].first, edgeWords[index].second, color);
+    // The chevron beside the tag, pointing the way to what is off the view.
+    const auto [at, way] = edgeTips[index];
+    const float size = markRadius * 1.2f;
+    const Point apex = {at.x + way.x * size, at.y + way.y * size};
+    const Point across = {-way.y * size, way.x * size};
+    draw.Line({at.x - way.x * size + across.x, at.y - way.y * size + across.y}, apex, 1.8f, color);
+    draw.Line({at.x - way.x * size - across.x, at.y - way.y * size - across.y}, apex, 1.8f, color);
+  }
+
+  // The chosen thing is framed by four corners (D178).
+  if (m_selected.has_value())
+  {
+    std::optional<std::pair<Point, float>> frame;
+    if (m_selected->kind == MapMarkKind::Body)
+    {
+      const auto disc = std::ranges::find_if(m_scene.discs, [&](const SceneDisc& _disc)
+                                             { return _disc.body.has_value() && _disc.body->index == m_selected->index; });
+      if (disc != m_scene.discs.end() && disc->depth > 0.0)
+      {
+        const SceneDisc& shown = disc->foldedInto.has_value() ? m_scene.discs[*disc->foldedInto] : *disc;
+        frame =
+          std::pair{Point{shown.pixel.x + map.left, shown.pixel.y + map.top}, std::max(shown.radiusPixels, findable * POINT_RING_SHARE)};
+      }
+    }
+    else if (const auto mark = std::ranges::find_if(marks, [&](const Mark& _mark) { return SameThing(_mark.mark, *m_selected); });
+             mark != marks.end() && mark->pixel.has_value())
+    {
+      frame = std::pair{*mark->pixel, markRadius};
+    }
+    if (frame.has_value() && map.Contains(frame->first))
+    {
+      const float half = frame->second + _ui.Pixels(2.0);
+      const float arm = half * 0.35f;
+      for (const float sx : {-1.0f, 1.0f})
+      {
+        for (const float sy : {-1.0f, 1.0f})
+        {
+          const Point tip = {frame->first.x + sx * half, frame->first.y + sy * half};
+          draw.Line(tip, {tip.x - sx * arm, tip.y}, 2.0f, theme.needs);
+          draw.Line(tip, {tip.x, tip.y - sy * arm}, 2.0f, theme.needs);
+        }
+      }
+    }
+  }
+
+  // ── The scale at the focus, the legend, and when to draw again ─────────────────────────────────
+  m_scaleLabel = L"1 cm ≈ " + SceneDistanceText(m_camera.MetersPerMillimeter() * 10.0);
+  if (std::exchange(m_openLegend, false))
+  {
+    _ui.OpenPopover(LEGEND_POPOVER);
+  }
+  if (_ui.PopoverOpen(LEGEND_POPOVER))
+  {
+    struct Row
+    {
+      int sample; // 0 the star, 1 a body, 2 a point, 3 a ring, 4 a mark, 5 a course, 6 an order
+      MarkShape shape;
+      Color color;
+      std::wstring_view words;
+    };
+    const std::array rows = {
+      Row{0, MarkShape::Disc, STAR_TAG_COLOR, L"The star. Off the view, its light rises at the edge it lies beyond."},
+      Row{1, MarkShape::Disc, TAG_NAME_COLOR,
+          L"A body, drawn larger than true and lit from the star. A bigger body is always drawn bigger."},
+      Row{2, MarkShape::Disc, POINT_COLOR, L"A body too small to draw at this zoom."},
+      Row{3, MarkShape::Disc, RING_COLOR, L"An orbit."},
+      Row{4, MarkShape::Square, MARK_SHIP_COLOR, L"One of your ships; hollow until an order to it is confirmed."},
+      Row{4, MarkShape::Disc, MARK_CONTACT_COLOR, L"A contact in sight."},
+      Row{4, MarkShape::Ring, MARK_CONTACT_COLOR, L"A contact on rails, dark along its line."},
+      Row{4, MarkShape::Dotted, MARK_CONTACT_COLOR, L"A contact bounded: somewhere in its circle."},
+      Row{4, MarkShape::Cross, MARK_CONTACT_COLOR, L"A contact lost, where it was last seen."},
+      Row{4, MarkShape::Disc, MARK_TRADER_COLOR, L"The trader's ship."},
+      Row{5, MarkShape::Disc, MARK_SHIP_COLOR, L"A ship's course."},
+      Row{6, MarkShape::Disc, theme.motion, L"An order on its way, at the speed of light."},
+    };
+    const float spacing = _ui.SpacingPixels();
+    const NeuronClient::TextStyle body = _ui.Body();
+    NeuronClient::TextStyle strong = body;
+    strong.singleLine = true;
+    strong.weight = NeuronClient::FontWeight::Bold;
+    const float sample = markRadius * 2.0f;
+    const float width = std::min(map.Width() - 2.0f * spacing, _ui.Pixels(LEGEND_WIDTH_MILLIMETERS));
+    const float wordsWidth = std::max(1.0f, width - sample * 3.0f);
+    float height = _ui.Measure(L"Legend", strong, width).height + spacing * 0.5f;
+    for (const Row& row : rows)
+    {
+      height += std::max(sample, _ui.Measure(row.words, body, wordsWidth).height) + spacing * 0.4f;
+    }
+    _ui.Popover(LEGEND_POPOVER, m_legendAnchor, {width, height},
+                [&](NeuronClient::Ui& _inner, const Rect& _content)
+                {
+                  DrawList& legend = _inner.Draw();
+                  float top = _content.top + _inner.Label(_content, L"Legend", strong, _inner.Colors().text) + spacing * 0.5f;
+                  for (const Row& row : rows)
+                  {
+                    const float rowHeight = std::max(sample, _inner.Measure(row.words, body, wordsWidth).height);
+                    const Point at = {_content.left + sample, top + rowHeight * 0.5f};
+                    const float half = sample * 0.5f;
+                    switch (row.sample)
+                    {
+                    case 0:
+                      legend.FillGlow(at, half * 1.6f, EDGE_LIGHT_COLOR.WithAlpha(0.6f));
+                      legend.FillCircle(at, half * 0.8f, row.color);
+                      break;
+                    case 1:
+                      legend.FillSphere(at, half, Color{0.70f, 0.75f, 0.82f, 1.0f}, -0.6f, 0.3f, 0.74f);
+                      break;
+                    case 2:
+                      legend.FillCircle(at, half * 0.35f, row.color);
+                      legend.StrokeCircle(at, half * 0.9f, 1.0f, row.color.WithAlpha(0.45f));
+                      break;
+                    case 3:
+                      legend.StrokeCircle(at, half, 1.0f, row.color.WithAlpha(1.0f));
+                      break;
+                    case 4:
+                      DrawMarkShape(legend, row.shape, at, half, row.color);
+                      break;
+                    case 5:
+                      legend.Line({at.x - sample, at.y}, {at.x + sample, at.y}, 1.5f, row.color.WithAlpha(0.8f));
+                      break;
+                    default:
+                      for (int dash = 0; dash < 3; ++dash)
+                      {
+                        const float left = at.x - sample + static_cast<float>(dash) * sample * 0.75f;
+                        legend.Line({left, at.y}, {left + sample * 0.4f, at.y}, 1.2f, row.color);
+                      }
+                      break;
+                    }
+                    _inner.Label({_content.left + sample * 3.0f, top, _content.right, top + rowHeight}, row.words, body,
+                                 _inner.Colors().text);
+                    top += rowHeight + spacing * 0.4f;
+                  }
+                });
+  }
+  result.redrawAfterSimSeconds = MapRedrawSeconds(fastest, 1.0 / std::max(camera.UnitsPerPixel(), 1e-12));
+  return result;
+}
+
+} // namespace GameApp
