@@ -25,6 +25,7 @@ struct BaseScreenResult
   bool sheetOpen = false;       // the site, answer, offer or send sheet is on screen
   bool system = false;          // a pinch out past the base's widest: out to the system map (D165)
   std::optional<RailJump> jump; // a card of the rail, for the system screen to route (SA.8); see RouteJumps
+  bool pulsing = false;         // LIVE or a job's head pulses on screen (D201): worth a redraw at the star's cadence
 };
 
 /// Where the base view put things on its last frame, for tests and for whoever must point at them.
@@ -124,6 +125,13 @@ public:
   /// is called the light is a fixed key from the upper left.
   void FaceStar(float _right, float _up, float _toward) noexcept;
 
+  /// The wall clock, in seconds, for the slow pulses of LIVE and of the head of the job being built
+  /// (D201, ADR-041). Without it the screen is at rest: nothing pulses, and both stand at full.
+  void SetPulseClock(std::optional<double> _seconds) noexcept
+  {
+    m_pulseSeconds = _seconds;
+  }
+
   /// One row of the build-queue panel (D180): a build, or an item of the Lab's queue (ADR-031).
   struct QueueRow
   {
@@ -168,6 +176,8 @@ private:
   bool m_offersBriefing = true;
   bool m_offersSystem = false;
   std::optional<std::array<float, 3>> m_starLight; // right, up and toward, of unit length
+  std::optional<double> m_pulseSeconds;            // the wall clock of the pulses, while the screen is awake (D201)
+  bool m_pulsing = false;                          // something pulsed on this frame
   std::optional<CommonLogic::BodyId> m_outpost;
   float m_pinchShare = 1.0f;   // how far the pinch under way has closed, of where it started
   float m_wheelNotches = 0.0f; // the wheel towards the player, since the frame it last turned away
