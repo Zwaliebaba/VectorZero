@@ -46,3 +46,9 @@ The review of the assembled screens (`Design/Playtests/RedesignReview1.md`) foun
 - **The delay bar's labels slide to the nearest place.** A label with no room beside its mark tries every row at each distance along the bar, nearest first, rather than the whole of its first row first, which had slid a far mark's label back over the marks at "Now". Where that greedy order leaves a label with no room, the layout is made again in the first order before the bar is keyed. Labels keep a margin at their sides but not above and below, since the rows are a line apart already. A tick time keeps a whole gap from every label. With 0.55 em a character, the owner's moment lays out beside its marks from 120 mm of bar and the drill's step 4 from 87.5 mm, which `DelayBarLayoutTests` measured at every 2.5 mm from 80 mm to 220 mm.
 - **"What you have there" is said from the forces.** It names each force last reported docked at the threatened place, with its strength and the report's time, then the reserve at the governor when that is elsewhere. A guard that is also the reserve is said once. `CompareAnswers` still counts the two figures apart, so a relief answer at a place that is its own governor counts the guard twice. That is the model's, and it is left as it is here.
 - **"Now:" is under "Meet them outside" alone.** The odds line is the one answer that goes out to fight. It counts the guard out of its walls, 3 where "Raise the alert" counts 4.
+
+## Amended by SA.9
+
+SA.9 retired the Briefing screen and the delay bar (D117), on 8 December 2026: `BriefingScreen`, `DelayBarLayout` and `DelayBarView`. Two of its parts stay:
+- `BriefingText`, which the rail and its answer sheet read (ADR-036).
+- The hints file (`Hints`, `ReadSeenHints`, `WriteSeenHints`). No screen reads it now, and it is left for SA.7's chamberlain's hints (D118) to keep or replace.

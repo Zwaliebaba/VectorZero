@@ -53,11 +53,6 @@ struct RunHost
   /// Saves the run, with the client's anchor and marks, to Run.sav in the run folder. True when it
   /// did.
   std::function<bool(const std::filesystem::path&, const ClockAnchor&, const RunMarks&)> save;
-
-  /// Begins a drill (Interface.md 11, ADR-023): a run of its own, the one-raid run, held in memory
-  /// beside this one and never saved. Fills the host it is given with the drill run's. False when it could
-  /// not. The run this host reaches is not touched.
-  std::function<bool(RunHost&)> beginDrill;
 };
 
 } // namespace GameApp

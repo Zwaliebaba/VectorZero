@@ -6,11 +6,11 @@
 - **The Briefing (section 5)** gives way to the base view's event rail (D92, D103; ADR-030, ADR-036). Its decision card and answers (5.4, 5.9) live on in the rail's answer sheet, which reads the Briefing.
 - **The regions and their standing orders (section 6)** are reached in the first week only through the answer sheet's standing-order row.
 - **What's coming (section 7)** gives way to the rail's "in flight", "coming up" and "next news".
-- **The map (section 8)** is, in the first week, the system screen's map of the home group, reached from the base view and zoomed into a body's planet screen or body sheet (D100, D164, D165; ADR-037). Its toolbar, inspector and fixed framings are the Ruler's Desk's only.
+- **The map (section 8)** is, in the first week, the system screen's map of the home group, reached from the base view and zoomed into a body's planet screen or body sheet (D100, D164, D165; ADR-037). Its toolbar, inspector and fixed framings were the Ruler's Desk's only, and are not drawn there.
 - **The order composer (section 9)** has no counterpart: the base view's site sheet, Shipyard tab, ships strip and send sheet give the first week's orders.
 - **The first-encounter hints (10.2)** are to be replaced by the chamberlain's hints on the rail (D118, SA.7), which are not built.
 
-Under `--desk` the Ruler's Desk keeps all of this document's screens until SA.9 retires them (D117). This document is not rewritten for stage A.
+**8 December 2026, SA.9 (D117):** the screens this document describes are retired: the Briefing, the regions and their standing orders, what's coming with its timeline strip, the order composer, the drill, and the seat screens' first-encounter hints. `--desk`, which launched the Ruler's Desk with them, is gone, and a launch runs the first week only. This document is not rewritten. It stands as the record of the screens stage A replaced, and of the rules the new screens keep: plain wording, physical sizes, the two clocks and the knowledge boundary.
 
 **6 December 2026 amendment (D64):** the owner approved the brighter steel-blue military command-dashboard concepts and asked for implementation. Section 19 and `Mockups/CommandDashboard/` supersede the earlier colour/material treatment. Physical sizing, plain wording, the knowledge boundary and the two-clock rules remain authoritative.
 

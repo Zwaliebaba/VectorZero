@@ -20,21 +20,19 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 | SA.6 The event rail | Done: #51, with the raid cards of #61 (ADR-036), and one raid as one story, #69 (D163, D167). |
 | SA.7 The chamberlain's hints | Not started. |
 | SA.8 Tap a body to zoom | Done: #65 (ADR-037). |
-| SA.9 Retirement | Not started. |
+| SA.9 Retirement | Built on `claude/stage-a-retirement`: the seat screens, the drill and `--desk` are gone, and the CI smoke runs on the first week only. |
 | SA.10 The logs G0 needs | Done: #66 (ADR-038). |
 
 Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-006). And, built after the pause began: the system map's look, #75 (D175 to D178, ADR-040), and the outpost's look, #76 (D179 to D182, ADR-041).
 
 **Not started.**
 - SA.7, the chamberlain's hints (D118).
-- SA.9, the retirement of the list screens (D117).
 - **Research orders.** The seat has no order to start or cancel research. So in today's build three things in flight are first possible with Command 2, about 16 hours into the run, and a newcomer cannot finish D50's first session in one sitting (ADR-038, "Measured"). G0 cannot pass without them. Order kinds 17 (`StartResearch`) and 18 (`CancelResearch`) are kept for them; 15 and 16 are the opportunities' take and decline.
 - All of stage B (2.2).
 
 **What stands between the tree and G0:**
 - research orders;
 - SA.7's hints, since G0 judges the newcomer's first session "with only the hints" (D116);
-- SA.9's retirement, which the plan puts before G0;
 - the owner's runs of the first week on the device, below;
 - **G0's debrief questions,** for the owner to set before G0 is played. Section 15's debrief was written for G2 and is not G0's (D183).
 

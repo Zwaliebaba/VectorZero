@@ -53,3 +53,7 @@ MvpPlan 3.10 asks for two linear strips, the next 24 hours and the next 14 days,
 
 - A timeline that reads the truth, or that stores anything between frames other than which chooser is open.
 - Colour as the only difference between known and estimated: the shape carries it (D49).
+
+## Amended by SA.9
+
+SA.9 retired the timeline strip and the "what's coming" screen it sat on (D117), on 8 December 2026. CommonLogic's timeline, and `SeatReading`'s reading of it, stay: they are not drawn by the first week's screens, whose rail gives what is in flight and coming up (ADR-030, ADR-036).
