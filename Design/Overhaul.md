@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star from the owner's playtest (D189, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest (D189, D194, D196, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -801,6 +801,8 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 - Texture images now, which R14's licensing would gate.
 - Keeping today's drawing.
 
+**Amended (D194).** No body of Valen has land and ocean, or clouds of water: at 95 K and colder none can. Cradle is an ice shell, drawn as one, and the other palettes keep only what their cold allows (2.17).
+
 **Decided (D182). "Choose your next module" is a hint, not a decision.** Hints have their own style on the rail, and they are not counted with the decisions. Their content comes with SA.7 (D118), and this slice builds only the hint's style and its place on the rail. The one nudge already on the rail, what to build on the free sites (D106), moves into that place.
 
 **Why.** A decision has a clock; a nudge without one would keep the count of decisions from ever reading zero.
@@ -821,34 +823,6 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 - after five days away, what was lost feels earned, and the catch-up is read in under ten minutes.
 
 G2's debrief (`MvpPlan.md` section 15) was written for G2 and the Ruler's Desk at Arden, and is kept as it was. G0's debrief is D188's, in the same section.
-
-### 2.17 The owner's playtest, 8 December
-
-The owner decided these while playtesting the first week on 8 December 2026.
-
-**Decided (D189). The star looks natural and powerful, and the planets are lit from it.** In the owner's words: the planets look really nice, but the sun still looks like a kind of flat disk; make it look really natural and powerful.
-
-The star on the system map is drawn by a pixel shader of its own, from noise, with no image:
-- **Its surface** darkens toward the limb, as a real star's does, and reddens from white-yellow at the centre to deep orange at the edge.
-- **Fine cells of granulation** boil slowly over it. Faint spots turn with it, and bright faculae show near the limb.
-- **A corona** is added round it: a steep glow from the limb, and softer streamers that drift.
-- **The star and its corona are the same size at every framing,** so the star still reads as the system's light zoomed out past Tessaly.
-- **Labels near it sit on all but opaque plates,** so the corona never washes out their text.
-
-**The planets are lit from it.**
-- **On the map,** each planet's terminator faces the star where the star is drawn.
-- **The outpost's planet** is lit from the star exactly as the map lights it, with no key light of its own: everything shown follows the right physics (D193). With Cradle in line with Valen it is half lit, its terminator across the middle of the disc. The star is never on the outpost's screen.
-
-**The surface boils four times a second while the star is on the map, for a minute after the last touch, and then stands still,** so that the map can idle on a tablet's battery.
-
-Like D181's planets, it is a placeholder until D173's art pass after G0. ADR-043 holds the engineering.
-
-**Why.** The planets had a look the owner liked, and the star beside them did not. A lit sphere with fixed noise reads as a flat disc. A star reads as one by what a real one shows: its limb, its granulation, its corona.
-
-**Set aside:**
-
-- An image of the Sun, which R14's licensing would gate, and which D173 leaves to the art pass.
-- A star that boils for as long as it is shown, which would keep the map from ever idling.
 
 ### 2.17 The owner's playtest, 8 December
 
@@ -947,6 +921,70 @@ Measured with the game's own system and flight planner:
 - **The model.** A moon is a group on a circle round another group's centre. ADR-044 records how, and amends ADR-004.
 - **The map.** It draws Marrow's ring round Hollin. D186, D187 and D191 hold, and Marrow keeps its label on the tablet.
 - **The save.** It names a lone group's parent: universe format 13. A format-12 save still loads; its raiders' base stays round Valen, where it was saved, until B's save lift (SB.2) re-places it.
+
+**Decided (D189). The star looks natural and powerful, and the planets are lit from it.** In the owner's words: the planets look really nice, but the sun still looks like a kind of flat disk; make it look really natural and powerful.
+
+The star on the system map is drawn by a pixel shader of its own, from noise, with no image:
+- **Its surface** darkens toward the limb, as a real star's does, and reddens from white-yellow at the centre to deep orange at the edge.
+- **Fine cells of granulation** boil slowly over it. Faint spots turn with it, and bright faculae show near the limb.
+- **A corona** is added round it: a steep glow from the limb, and softer streamers that drift.
+- **The star and its corona are the same size at every framing,** so the star still reads as the system's light zoomed out past Tessaly.
+- **Labels near it sit on all but opaque plates,** so the corona never washes out their text.
+
+**The planets are lit from it.**
+- **On the map,** each planet's terminator faces the star where the star is drawn.
+- **The outpost's planet** is lit from the star exactly as the map lights it, with no key light of its own: everything shown follows the right physics (D193). With Cradle in line with Valen it is half lit, its terminator across the middle of the disc. The star is never on the outpost's screen.
+
+**The surface boils four times a second while the star is on the map, for a minute after the last touch, and then stands still,** so that the map can idle on a tablet's battery.
+
+Like D181's planets, it is a placeholder until D173's art pass after G0. ADR-043 holds the engineering.
+
+**Why.** The planets had a look the owner liked, and the star beside them did not. A lit sphere with fixed noise reads as a flat disc. A star reads as one by what a real one shows: its limb, its granulation, its corona.
+
+**Set aside:**
+
+- An image of the Sun, which R14's licensing would gate, and which D173 leaves to the art pass.
+- A star that boils for as long as it is shown, which would keep the map from ever idling.
+
+**Decided (D194). Cradle is an ice moon.** At 8.6 AU from a star of the Sun's mass, Cradle's equilibrium temperature is about 95 K, so open oceans are impossible. Cradle becomes an ice-shelled moon, like Europa: an ocean under the ice is kept liquid by Hollin's tides, and the colony lives under domes. The star and every distance stay as they are.
+
+**How Cradle is drawn.** It has a palette of its own, the ice shell, distinct from Tessaly Reach's ice:
+- bright water ice;
+- long reddish-brown lineae that arc across the globe and cross one another;
+- patches of chaos terrain, broken blocks of ice in darker refrozen brine;
+- no clouds, and no air to glow at its limb or halo it.
+
+**Every other body, checked against its temperature.** Each change follows the owner's principle (D193) that what is shown follows the right physics:
+
+| Body | Palette | Temperature | Was drawn with | Now |
+|---|---|---|---|---|
+| Veil | Rust | about 95 K | white cloud over a third of it | a faint ochre haze; its rim of air stays |
+| Marrow | Ash | about 95 K | a rim and a halo of air | no air: no rim, no halo |
+| Tessaly Reach | Ice | about 42 K | white cloud | no cloud; a faint rim and halo of thin nitrogen haze |
+
+A body named nowhere above takes one of the four cold palettes. Before, it could have taken the temperate one. The temperate palette is gone: no body of Valen could have it.
+
+This amends D181's "land, ocean and cloud". ADR-041 holds the engineering.
+
+**Why.** The owner asked that what is shown follow physics. An Earth-like moon at 8.6 AU breaks that more plainly than anything else on screen.
+
+**Set aside:** a temperate Cradle warmed by Hollin, which no tide warms that much at the surface.
+
+**Decided (D196). Hollin is drawn as a banded super-Jupiter.** The audit under D194 found one more body drawn against its physics. When the system map draws the home group as one world, that world's mark drew the group's first body: Cradle, which until D194 was drawn as an Earth-like sphere. Hollin is a gas giant of about eight Jupiter masses (D193), and the mark now draws Hollin.
+
+Hollin has a palette of its own:
+- latitude bands of cream, tan and brown;
+- band edges torn by turbulence and sheared along the bands;
+- a few storm ovals, one large and reddish, the others small and pale;
+- a strong limb darkening;
+- no surface;
+- a faint cream halo of its upper haze.
+
+The developer's base view outside the system screen draws Hollin behind the moon the same way. Inside the system screen the outpost shows its body alone (D179), so Hollin is not drawn there.
+
+ADR-041 holds the engineering.
+
+**Why.** The group's mark stands for the group, and a group seen as one world from afar is seen as its giant.
 
 ## 3. The outpost's modules
 

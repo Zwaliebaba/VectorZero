@@ -42,8 +42,9 @@ struct SurfaceLook
   std::uint32_t seed = 0;
 };
 
-/// The look of the body named _name: Cradle temperate, Veil rust, Tessaly Reach ice and Marrow ash in
-/// Valen; any other body a palette and a seed from its name, the same every time. A placeholder until
+/// The look of the body named _name: Cradle an ice shell (D194), Veil rust, Tessaly Reach ice, Marrow ash
+/// and Hollin a gas giant (D196) in Valen; any other body one of the first four palettes and a seed from
+/// its name, the same every time. A placeholder until
 /// the art pass after G0 (D173).
 [[nodiscard]] SurfaceLook SurfaceFor(std::wstring_view _name) noexcept;
 
