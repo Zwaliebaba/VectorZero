@@ -21,3 +21,7 @@ The universe save format advances from 9 to 10 for the stored transmission geome
 The C++/HLSL shape-instance layout stays 48 bytes and shaders remain compiled into the executable. Geometry is clipped in double precision before narrowing. Desktop and ARM64 share the same implementation; layout and targets follow physical screen size.
 
 The static concept artwork is art direction, not a source of simulation coordinates, signal progress or fabricated statistics. Native Windows x64/ARM64 builds and device/GPU validation remain required; Linux software previews are explicitly labelled.
+
+## Amended by SA.9
+
+SA.9 retired the screens this dashboard dressed (D117), on 8 December 2026: the Briefing, the regions, what's coming and the order composer. Its materials, colours and icons live on in the interface kit, and its map in the system screen's map (ADR-037, ADR-040).

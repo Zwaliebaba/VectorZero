@@ -144,3 +144,9 @@ The two gaps under "Not done here" that S4.9 needs, restoring a run with a base 
 - `--raid-plan <path>` and its parser are S6.2's.
 - Opportunities: nothing yet drafts one, so the desk's fourth group is empty in play.
 - What the other answers would have done, on a report of applied doctrine (MvpPlan 3.5), is not shown. The ledger is.
+
+## Amended by SA.9
+
+SA.9 retired the seat screens (D117), on 8 December 2026: `SeatScreens`, with the desk, the regions and what is expected, and their tabs. The client shows the first week's system screen alone (ADR-037). What this ADR set up for them stays where the new screens use it:
+- `RunHost`, `SeatFeed` and `SeatOrders`: the system screen and the base view read and order through them. `RunHost::beginDrill` is gone with the drill (ADR-023).
+- `SeatReading` and `SeatText`: the rail reads the seat's Briefing through them (ADR-036). Their tests moved to `SeatReadingTests.cpp`.

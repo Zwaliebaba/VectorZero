@@ -359,6 +359,8 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 **Decided (D138). The first week is the default launch now.** A plain launch of VectorZero.exe starts, or restores, the first week in `%LOCALAPPDATA%\VectorZero\FirstWeek`, on the base view and its rail, as `--base` did. The Ruler's Desk moves behind `--desk`, with its own folder, its screens and the drill. `--base` is still accepted, and changes nothing. `--dev` still reaches the Briefing and the old screens. This brings D117's switch of the default forward; SA.9 still retires the old screens and the drill.
 
+**Amended by SA.9 (D117), 8 December 2026.** The old screens and the drill are retired, and with them `--desk` and the Ruler's Desk's launch. `--dev` no longer reaches the Briefing or the old screens, and a launch runs the first week only. `--base` is still accepted and changes nothing.
+
 **Why.** The owner wants to play the new game by default now, even though the rail's raid cards and the ship orders are still to come.
 
 **Decided (D139). The trader's ship starts near Hollin, in the home group.** A trader's offer, taken, sends a trader's ship from the home bound group, so that it docks at Cradle within hours, as D125 says: from Veil, 3 h 33 at 1 g. The offer still arises at Marrow.

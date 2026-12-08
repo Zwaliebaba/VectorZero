@@ -1,6 +1,6 @@
 # Screen previews on Linux
 
-Pictures of the real seat screens, made without a GPU or Windows. The driver runs `GameApp::SeatScreens` over a real `GameLogic::HostedRun` at a chosen moment and size class. It replays taps and keys, and writes the frame's draw list as JSON. `Render.py` draws that list as a PNG.
+Pictures of the real screens, made without a GPU or Windows. The driver runs the first week's system screen and base view (`GameApp::SystemScreen`, `GameApp::BaseScreen`) over a real `GameLogic::HostedRun`, or the base view over its fixture (ADR-030), at a chosen moment and size class. The seat screens' scenes went with the seat screens (SA.9). It replays taps and keys, and writes the frame's draw list as JSON. `Render.py` draws that list as a PNG.
 
 The layout, the words and the hit-testing are the game's own. The text is not: the driver measures and the renderer draws in Inter, where the game uses Segoe UI through DirectWrite.
 
@@ -18,7 +18,7 @@ This is a development tool under `Tools/`. It never ships and never links into t
 
 ```sh
 python3 Tools/ScreenPreview/Shoot.py                  # build, then render every standard shot
-python3 Tools/ScreenPreview/Shoot.py --only p-card d-drill
+python3 Tools/ScreenPreview/Shoot.py --only t-base-run p-system-map
 ```
 
 Pictures land in `~/.cache/VectorZero/ScreenPreview/shots/`, or under `$SCREEN_PREVIEW_OUT` if it is set, as `<name>.png` beside `<name>.json` (the draw list) and `<name>.json.txt` (every text drawn, one per line, which is handy for `grep`).
@@ -55,10 +55,6 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 
 | Scenario | What it is |
 |---|---|
-| `moment` | The generated fortnight of `HOSTED_RUN_SEED` at Mon 07:03: the raid on Vesper, with you aboard the court ship (Interface.md 15) |
-| `transit` | The same run at Mon 07:04, after submitting a real detail request to each governor at 07:03 |
-| `quiet` | The one-raid run at Thu 07:00, with a standing-order change sent to the Pale, a minute later: nothing needs you |
-| `drill` | The one-raid run at Mon 07:20: two convoys and Home need you |
 | `base-start` | The base view and its rail over the base fixture at D94's start: Cradle, Command 1, Mine 1 and Ice works 1 on six sites (ADR-030) |
 | `base-week1` | The same on day 3 at 19:00, the evening the raider scout is sighted |
 | `base-run` | The base view over a real HostedRun of the first week a minute in, as the default launch opens on it (ADR-035, D138) |
@@ -99,7 +95,8 @@ Hints stay closed until requested from the game's menu.
 
 `NativeDriver.exe` is a development-only driver, built against the libraries of a solution build.
 Build the solution, then compile the driver, and `ApplicationSmoke.exe` beside it, in a Developer
-PowerShell from the repository root. CI's step "Smoke-test the application" runs the same two compiles:
+PowerShell from the repository root. CI's step "Smoke-test the application" runs the second compile
+only, as the smoke no longer needs the driver's fixture (SA.9):
 
 ```powershell
 msbuild VectorZero.slnx /p:Configuration=Debug /p:Platform=x64 /m /v:minimal /nologo
@@ -110,7 +107,7 @@ $libraries = @('GameApp', 'GameLogic', 'CommonLogic', 'NeuronClient', 'NeuronSer
 $includes = $libraries | ForEach-Object { "/I$_" }
 $archives = $libraries | ForEach-Object { "x64\Debug\$_.lib" }
 cl @flags @includes "/Fo$out\" "/Fe$out\NativeDriver.exe" Tools\ScreenPreview\Driver.cpp Tools\ScreenPreview\NativePreview.cpp @archives
-cl @flags @includes "/Fo$out\" "/Fe$out\ApplicationSmoke.exe" Tools\ScreenPreview\ApplicationSmoke.cpp user32.lib
+cl @flags /INeuronCore "/Fo$out\" "/Fe$out\ApplicationSmoke.exe" Tools\ScreenPreview\ApplicationSmoke.cpp user32.lib
 ```
 
 For Release, build the solution with `/p:Configuration=Release`, and replace the last three flags
@@ -126,16 +123,14 @@ nor evidence that a Qualcomm GPU, touch or pen works. Follow `Design/Playtests/C
 on the ARM64 device for that check. Native preview code never links into the shipped executable.
 
 
-The native CI step launches the **actual x64 VectorZero.exe** twice, using the diagnostic
+The native CI step launches the **actual x64 VectorZero.exe** once, using the diagnostic
 `--dev --software` switch. `ApplicationSmoke.exe` observes the application's frame messages under the
 Windows debug API, requires nonzero glyphs and changing screens, sends the same number, zoom and
 developer-navigation keys to its real HWND, and requires exit 0.
 
 - The default launch, the first week (D138), from an empty run folder: the base view, then the
-  developer page and back. `application-smoke.json` records it.
-- `--desk`, the Ruler's Desk, restored from an isolated `HostedRun` fixture the native driver saves:
-  Regions, Coming and the Map. `application-smoke-desk.json` records it. It goes with the desk's
-  screens in SA.9.
+  developer page and back. `application-smoke.json` records it. It is the only launch since SA.9
+  retired the Ruler's Desk and its `--desk` run (D117).
  Normal launches continue to select a hardware adapter.
 This covers x64 startup, swap-chain presentation, the message loop and keyboard integration; WARP still
 does not substitute for a physical GPU or touch/pen check.

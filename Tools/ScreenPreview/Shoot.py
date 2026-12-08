@@ -15,7 +15,6 @@ import Render  # noqa: E402
 
 # name: (scenario, size, actions before the dump)
 SHOTS = {
-                 ['hint', 'tap:Regions', 'hint', 'tap:Vesper', 'hint', 'tap:More ›', 'tap:Standing orders']),
   # The base view and its rail (SA.5, SA.6; ADR-030), over the base fixture.
   'p-base-start': ('base-start', 'phone', []),
   'p-base-sheet': ('base-start', 'phone', ['at:390,775', 'tap:Shipyard']),
