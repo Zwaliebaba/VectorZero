@@ -31,6 +31,11 @@ struct PointerSample
 /// whatever the first had begun. A third is ignored, and so is a finger left down after a pinch,
 /// until it lifts. It reads no clock of its own: time comes in with the samples and with Tick, so a
 /// recorded sequence gives the same gestures every time it is played back.
+/// A right-button drag across the screen turns the 3D system view, and up or down tilts it (D200,
+/// ADR-045): the drag by _delta at _at, in a client area _widthPixels wide, as a Twist, a turn of half
+/// a turn for the whole width, clockwise to the right, and a Tilt of its vertical movement.
+void TurnAndTiltFromDrag(Point _at, Point _delta, float _widthPixels, std::vector<InputEvent>& _out);
+
 class GestureRecognizer
 {
 public:

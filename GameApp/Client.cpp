@@ -486,7 +486,9 @@ void Client::SaveIfDue()
 void Client::RefreshMetrics()
 {
   m_metrics = NeuronClient::MonitorMetrics(m_window.Monitor(), m_window.DpiScale());
-  m_window.SetGestureDesc({m_metrics.Pixels(NeuronClient::PAN_SLOP_MILLIMETERS), NeuronClient::LONG_PRESS_MILLISECONDS});
+  // Two fingers are classified on their first 8 mm as a pinch, a twist or a tilt (D200, ADR-045).
+  m_window.SetGestureDesc({m_metrics.Pixels(NeuronClient::PAN_SLOP_MILLIMETERS), NeuronClient::LONG_PRESS_MILLISECONDS,
+                           m_metrics.Pixels(NeuronClient::TWO_FINGER_CLASSIFY_MILLIMETERS)});
 }
 
 void Client::ReportDeviceLost() const noexcept

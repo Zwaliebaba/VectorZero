@@ -268,6 +268,10 @@ void Ui::Resolve(const InputEvent& _event)
     case Key::Plus:
     case Key::Minus:
     case Key::F:
+    case Key::Q:
+    case Key::E:
+    case Key::R:
+    case Key::Home:
       break; // a screen that answers to them reads them from Input()
     }
     break;

@@ -296,6 +296,21 @@ public:
       events, {InputKind::Press, InputKind::PanStart, InputKind::Pan, InputKind::Pan, InputKind::Pan, InputKind::Pan, InputKind::PanEnd}));
     Assert::IsTrue(events.back().total == NeuronClient::Point{70, 22});
   }
+
+  TEST_METHOD(ARightDragAcrossTurnsAndUpOrDownTilts)
+  {
+    // D200: the whole width across is half a turn, clockwise to the right; up and down is a tilt.
+    std::vector<InputEvent> events;
+    NeuronClient::TurnAndTiltFromDrag({500.0f, 300.0f}, {100.0f, -50.0f}, 1'000.0f, events);
+    Assert::AreEqual(std::size_t{2}, events.size());
+    Assert::IsTrue(events.size() == 2 && events[0].kind == InputKind::Twist && events[1].kind == InputKind::Tilt);
+    Assert::AreEqual(0.1 * 3.14159265358979, static_cast<double>(events.empty() ? 0.0f : events[0].twistRadians), 1e-5);
+    Assert::AreEqual(-50.0f, events.size() < 2 ? 0.0f : events[1].delta.y);
+
+    events.clear();
+    NeuronClient::TurnAndTiltFromDrag({500.0f, 300.0f}, {0.0f, 0.0f}, 1'000.0f, events);
+    Assert::IsTrue(events.empty(), L"A drag that did not move does nothing");
+  }
 };
 
 } // namespace NeuronClientTests

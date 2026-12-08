@@ -84,8 +84,9 @@ SHOTS = {
   't-system-send': ('system-run-ships', 'tablet', ['tap:System map', 'wait:500', 'body:Veil', 'tap:Send a ship here']),
   'p-system-send': ('system-run-ships', 'phone', ['tap:System map', 'wait:500', 'body:Veil', 'tap:Send a ship here']),
   # The 3D system view's four mockup views (D200, ADR-045, Design/Mockups/D200/) on every size, at the
-  # mockups' moment, day 2 08:26: the full system, the mid zoom with Marrow, and Hollin's group. The
-  # mockups' turn and tilt come with the gestures and keys of the next slice.
+  # mockups' moment, day 2 08:26: the full system, the mid zoom with Marrow, and Hollin's group; and the
+  # group turned 98° and tilted to 45°, as mockup 4 is, by a twist (counter-clockwise, as the mockup's
+  # azimuth turns) and two presses of F.
   'd-view-full': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
   'd-view-mid': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−']),
   'd-view-group': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
@@ -95,6 +96,9 @@ SHOTS = {
   'p-view-full': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
   'p-view-mid': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−']),
   'p-view-group': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
+  'd-view-turned': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'twist:-98', 'press:F', 'press:F']),
+  't-view-turned': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'twist:-98', 'press:F', 'press:F']),
+  'p-view-turned': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'twist:-98', 'press:F', 'press:F']),
 }
 
 

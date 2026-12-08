@@ -637,6 +637,11 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   std::vector<Rect> covered = {m_layout.title,
                                m_layout.controls,
                                {m_layout.legend.left, m_layout.legend.top, m_layout.legend.right, m_layout.legend.bottom + gridLine}};
+  if (!landscape)
+  {
+    // In portrait the scale's line stands beside the legend button, across the foot of the map.
+    covered.push_back({mapArea.left, m_layout.legend.top, m_layout.legend.left, m_layout.legend.bottom});
+  }
   if (m_layout.card.has_value())
   {
     covered.push_back(*m_layout.card);

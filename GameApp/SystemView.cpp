@@ -406,16 +406,6 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     m_pendingZoom = 0;
     moved = true;
   }
-  if (std::exchange(m_pendingRecenter, false))
-  {
-    const std::optional<CommonLogic::BodyId> selected = SelectedBody();
-    const CommonLogic::Vec2 at = selected.has_value() && selected->index < system.BodyCount() ? system.BodyPositionAt(*selected, seconds)
-                                 : m_home.has_value() && m_home->index < system.GroupCount()  ? system.GroupCenterAt(*m_home, seconds)
-                                                                                              : CommonLogic::Vec2{};
-    m_camera.Level();
-    m_camera.Frame(at, m_camera.MetersPerMillimeter(), system, seconds);
-    moved = true;
-  }
   const bool overlay = _ui.PopoverOpen(LEGEND_POPOVER);
   const auto onMap = [&](Point _point)
   {
@@ -473,10 +463,55 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                       perMillimeter, system, seconds);
         moved = true;
       }
+      else if (event.key == NeuronClient::Key::Q || event.key == NeuronClient::Key::E)
+      {
+        // Q turns the view one way, E the other (2.18).
+        m_camera.Turn((event.key == NeuronClient::Key::Q ? 1.0 : -1.0) * SYSTEM_VIEW_TURN_STEP_DEGREES * std::numbers::pi / 180.0);
+        moved = true;
+      }
+      else if (event.key == NeuronClient::Key::R || event.key == NeuronClient::Key::F)
+      {
+        // R tilts toward edge-on, F toward top-down, held to the camera's range.
+        m_camera.Tilt((event.key == NeuronClient::Key::R ? 1.0 : -1.0) * SYSTEM_VIEW_TILT_STEP_DEGREES * std::numbers::pi / 180.0);
+        moved = true;
+      }
+      else if (event.key == NeuronClient::Key::Home)
+      {
+        m_pendingRecenter = true;
+      }
+      break;
+    case NeuronClient::InputKind::Twist:
+      // Two fingers turned, or the right button dragged across: the view turns about its middle with
+      // them, so a clockwise twist turns what is drawn clockwise.
+      if (onMap(event.position))
+      {
+        m_camera.Turn(-static_cast<double>(event.twistRadians));
+        moved = true;
+      }
+      break;
+    case NeuronClient::InputKind::Tilt:
+      // Two fingers, or the right button, dragged up tilt the view toward edge-on, and down toward
+      // top-down: the height of the view is SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES.
+      if (onMap(event.position))
+      {
+        m_camera.Tilt(-static_cast<double>(event.delta.y) / static_cast<double>(viewport.height) * SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES *
+                      std::numbers::pi / 180.0);
+        moved = true;
+      }
       break;
     default:
       break;
     }
+  }
+  if (std::exchange(m_pendingRecenter, false))
+  {
+    const std::optional<CommonLogic::BodyId> selected = SelectedBody();
+    const CommonLogic::Vec2 at = selected.has_value() && selected->index < system.BodyCount() ? system.BodyPositionAt(*selected, seconds)
+                                 : m_home.has_value() && m_home->index < system.GroupCount()  ? system.GroupCenterAt(*m_home, seconds)
+                                                                                              : CommonLogic::Vec2{};
+    m_camera.Level();
+    m_camera.Frame(at, m_camera.MetersPerMillimeter(), system, seconds);
+    moved = true;
   }
   if (moved)
   {

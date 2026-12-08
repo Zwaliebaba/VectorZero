@@ -362,6 +362,36 @@ They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame start
 
 **Previews:** `Shoot.py` has the mockups' three zooms on every size at day 2, 08:26: `{d,t,p}-view-full`, `-mid` and `-group`. The mockups' turn and tilt come with slice 5.
 
-### Not done yet
+### Slice 5: touch and keys
 
-Slice 5.
+**The classifier is on.** `Client` gives `GestureRecognizer` its 8 mm (`TWO_FINGER_CLASSIFY_MILLIMETERS`) as `classifyPixels`. Two fingers are a pinch, a twist or a tilt from their first 8 mm until they lift. A pinch's first event carries the scale it gathered while it waited, so the base view's pinch out to the map (D165) is unchanged.
+
+**The view answers to:**
+
+| Gesture | Mouse or keys | Effect |
+|---|---|---|
+| Twist | Right drag across: the whole width is half a turn, clockwise to the right (`TurnAndTiltFromDrag`) | Turns the view about its middle, so what is drawn turns with the fingers |
+| Tilt | Right drag up or down | Tilts it, 60° for the view's height: up toward edge-on, down toward top-down, held to 20° to 75° |
+| — | Q and E | Turn by 15° |
+| — | R and F | Tilt by 5° |
+| — | Home | Recenter: the home group, or the chosen body, and level to 55° with no turn, as the recenter button does |
+
+- **Pinch and wheel** keep the middle of the view (D187), as before.
+- **The arrow keys are not wired to the view.** They move the keyboard focus through the screen's controls, which is how the desktop reaches every control without a mouse. 2.18's arrows-to-pan waits on a decision: give them to the view only while no control has the focus, or put panning on other keys.
+
+**`Window`:**
+- A right-button press alone starts the drag, with the mouse captured.
+- Each move turns into a twist and a tilt.
+- The release, or a lost capture, ends it.
+- The keys Q, E, R and Home are mapped. `Ui` and the input test screen take them as nothing, or log them.
+
+**Tests:**
+- `GestureRecognizerTests.ARightDragAcrossTurnsAndUpOrDownTilts`.
+- `SystemViewTests`:
+  - a twist turns what is drawn clockwise about the middle, and the focus stays;
+  - the tilt is held to 20° and 75°;
+  - Q, E, R, F and Home.
+
+**Previews:** `{d,t,p}-view-turned` is the home group turned as mockup 4 is: a twist of 98° counter-clockwise, as the mockup's azimuth turns, and two presses of F, to 45°. `Design/Mockups/D200/slice4/4-hollin-group-turned-*.png` hold them.
+
+Not verified here: `Window.cpp` and `Client.cpp` are Windows-only, so they are built and run only by CI and on the device. G0's device run on the ARM64 tablet, and the owner's review, are what remain.

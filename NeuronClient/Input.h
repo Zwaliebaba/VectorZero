@@ -22,7 +22,11 @@ enum class Key : std::uint8_t
   Tab,
   Plus,  // + on the main keys or the keypad: the map zooms in (Interface.md 8.5)
   Minus, // - on the main keys or the keypad: the map zooms out
-  F,     // the map cycles its framings
+  F,     // the map cycles its framings; the 3D system view tilts toward top-down (D200)
+  Q,     // the 3D system view turns one way (D200)
+  E,     // and the other
+  R,     // the 3D system view tilts toward edge-on
+  Home,  // the 3D system view recenters and levels
   Number // a digit 1 to 9; the digit is in InputEvent::number
 };
 

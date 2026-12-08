@@ -1259,7 +1259,7 @@ At the full system the moons fold into Hollin. Tessaly Reach is a point, and Val
 
 | | Touch | Mouse and keys |
 |---|---|---|
-| Pan | one-finger drag | left drag; arrow keys |
+| Pan | one-finger drag | left drag; arrow keys (not yet: they move the keyboard focus, ADR-045 slice 5) |
 | Zoom | pinch, keeping the middle of the view where it is (D187: "Screen centre, always") | wheel; + and −, also about the middle |
 | Turn | two-finger twist, about the view's centre | right drag across; Q and E |
 | Tilt | two-finger drag up or down, held to 20° to 75° | right drag up or down; R and F |
