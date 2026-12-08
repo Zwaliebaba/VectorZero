@@ -778,7 +778,7 @@ void SystemScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const Fra
     crumb = Widen(_frame.system.GroupAt(*m_homeGroup).name) + L" / NAVIGATION";
   }
   std::ranges::transform(crumb, crumb.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
-  const bool valen = _frame.feed.brief->system == CommonLogic::SystemKind::Valen;
+  const bool valen = CommonLogic::IsValen(_frame.feed.brief->system);
   const std::wstring name = valen ? L"VALEN" : L"ARDEN";
   float y = _area.top;
   const float smallHeight = _ui.Measure(L"0", small, _area.Width()).height;

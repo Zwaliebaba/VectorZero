@@ -80,6 +80,36 @@ The save holds the system's kind and rebuilds Valen with `MakeValen`, so Marrow'
 - **A save is always written as format 13.**
 - **What an old save does.** A first week saved by an earlier build loads with Marrow as Hollin's moon, because Valen is rebuilt. The raiders' base stays where it was saved: round Valen, 0.5 AU straight out from Hollin, as the builds on main placed it. Its raids fly as they were planned. This matters only once B begins, and B's lift of A's saves (SB.2) can re-place the base.
 
+## Amended by D195: moons inside a group
+
+Status: accepted for review, 8 December 2026. D195 (`Overhaul.md` 2.17): Cradle and Veil are real moons of Hollin.
+
+**A body may be on an orbit round its group's centre.** `Body` gains an optional `Orbit`, which `StarSystem::AddOrbitingBody` sets. `BodyOffsetAt` is that orbit's position, or the fixed offset as before, and `BodyPositionAt` adds the group's centre. Cradle and Veil stay in Hollin's group, so that everything that reads "the home group" reads it unchanged: the live map, the settler's home-group rule, the labels and the framing menu.
+
+The alternative was a group of its own for each moon, a moon of Hollin's group as Marrow is. It was set aside: it would split the home group in two, and every rule that reads it.
+
+**`SeparationMeters` is empty for a moving body,** as for bodies of different groups: their distance is a function of time.
+
+**Flights inside a group to or from such a body are planned against its motion.**
+- The ship keeps the velocity of the body it leaves (`Flight::frameVelocityMetersPerSecond`). It burns from rest to rest relative to that body, along `BurnLineMeters`, to where the other body will be on arrival.
+- The arrival is the first moment at which the burn's time does not exceed it. It is found by stepping forward 10 minutes at a time and narrowed to the millisecond by bisection, because lateness need not rise steadily against a moon that moves faster than a slow ship's peak.
+- `FlightPositionAt`, the world's velocity of a force in flight, and the burn's direction follow the frame.
+- Between fixed bodies a flight inside a group is planned as before.
+
+**Flights between groups** start and end at a moving body itself rather than at its group's centre, since it may be millions of km from it. The check that the planner's answer is unique adds the moon's own speed. Fixed bodies keep the group's centre, as before.
+
+**A course leads into a settlement's group** (`CourseLeadsInto`, the inbound test of section 13) when it passes within the tolerance of where that settlement will be, if it is a moving body, rather than of the group's centre. Without it a raid aimed at Cradle, 2 million km from Hollin's centre, was never judged inbound.
+
+**The map** draws a moving body's ring round its group's centre. `FrameGroupFor` frames a group of moving bodies on their rings, with a quarter to spare, so the home-group view shows Cradle and Veil where they are on them.
+
+**The save does not change.** Valen's bodies are rebuilt from the system's kind, which the save holds.
+- A run saved before D195 holds kind 1, which now names `SystemKind::ValenFixedMoons`, and loads with `MakeValenWithFixedMoons`: Cradle and Veil fixed as they were.
+- A new run is `SystemKind::Valen`, value 2, with the moons. Both are `IsValen`.
+- An old run's flights are re-planned on load against the layout they were planned in, so its pending events still match. A run is never moved from one layout to the other.
+- Measured on a save written by main's build at a251b0c, on day 4 with the scout in flight and a trader just sent: it restores as kind 1 with Cradle fixed, and the client's brief says kind 1. Run on to day 6, the trader docks and trades, and the scout's siege opens at 09:56 on day 5, as it did before. It saves, and restores again.
+
+**What it measures** is `Overhaul.md` 2.17's table for D195. Hollin's pull is 0.025 g at Cradle and 0.018 g at Veil. The fluid Roche limit for an icy moon is about 303,000 km, taking Hollin's radius as 1.1 Jupiter radii. Both moons are inside 0.014 of Hollin's Hill radius.
+
 ## What it forecloses
 
 - A moon whose parent comes after it, and a moon of the star's own groups being the star.
@@ -87,4 +117,4 @@ The save holds the system's kind and rebuilds Valen with `MakeValen`, so Marrow'
 
 ## Not done here
 
-- Cradle and Veil stay a rigid group of fixed offsets about Hollin's centre (ADR-004). Real moons of an 8 M_J giant at 200,000 km would circle it in about 4.9 hours at about 71 km/s. That is one of the physics audit's items for the owner.
+- Cradle and Veil stayed a rigid group of fixed offsets about Hollin's centre (ADR-004). Real moons of an 8 M_J giant at 200,000 km would circle it in about 4.9 hours at about 71 km/s. D195, above, makes them real moons.

@@ -33,9 +33,12 @@ enum class DrivePhase : std::uint8_t
 
 /// One journey from body to body, planned at departure (MvpPlan 3.3, ADR-004).
 ///
-/// Inside a group it covers the listed separation, and its geometry is in the group's frame, so
-/// it takes the same time on any date. Between groups it is a straight line in Arden's frame, from
-/// the centre of the group it leaves to where the centre of the destination will be on arrival.
+/// Inside a group its geometry is in the group's frame: between fixed bodies it covers the listed
+/// separation and takes the same time on any date; to a body on an orbit round the group's centre
+/// (D195) it flies to where that body will be on arrival, so its time depends on the date. Between
+/// groups it is a straight line in Arden's frame, from the centre of the group it leaves to where
+/// the centre of the destination will be on arrival, or from and to the body itself where it is on
+/// such an orbit.
 struct Flight
 {
   BodyId from;
@@ -48,6 +51,9 @@ struct Flight
 
   Vec2 startMeters; // inside a group, offsets from its centre; between groups, positions round Arden
   Vec2 endMeters;
+  // Inside a group, the velocity of the body it left when that body is on an orbit (D195): the ship
+  // keeps it, and burns from rest to rest relative to it. Zero otherwise.
+  Vec2 frameVelocityMetersPerSecond;
   double distanceMeters = 0.0;
   double accelerationMetersPerSecondSquared = 0.0;
   double burnSeconds = 0.0;  // at each end
@@ -56,6 +62,12 @@ struct Flight
   [[nodiscard]] double FlightSeconds() const noexcept
   {
     return 2.0 * burnSeconds + coastSeconds;
+  }
+  /// The line the drive burns along: from the start to the end, less how far the frame it keeps
+  /// drifts over the flight. It is the line from start to end when the frame is still.
+  [[nodiscard]] Vec2 BurnLineMeters() const noexcept
+  {
+    return endMeters - frameVelocityMetersPerSecond * (arrival - departure).InSeconds() - startMeters;
   }
   [[nodiscard]] double DeltaVMetersPerSecond() const noexcept
   {

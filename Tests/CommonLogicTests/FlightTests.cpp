@@ -3,6 +3,7 @@
 #include "Arden.h"
 #include "Flight.h"
 #include "SimTime.h"
+#include "Valen.h"
 
 #include <array>
 #include <cmath>
@@ -122,6 +123,46 @@ public:
       const CommonLogic::Flight later = Plan(arden, "Brask", "Tuve", SimTime::Start() + SimDuration::Days(day), 300);
       Assert::IsTrue(later.arrival - later.departure == first.arrival - first.departure);
       Assert::AreEqual(first.distanceMeters, later.distanceMeters, 0.0);
+    }
+  }
+
+  // D195, ADR-044: between two real moons of a group the ship keeps the velocity of the moon it
+  // leaves and flies to where the other will be. At the start, in conjunction, Cradle to Veil at 1 g
+  // is 3 h 29, close to 3.1's 3 h 33; at opposition it is far longer; the flight begins at Cradle and
+  // ends at Veil, wherever they are.
+  TEST_METHOD(BetweenMoonsTheShipKeepsItsMoonsVelocity)
+  {
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const CommonLogic::BodyId cradle = valen.FindBody("Cradle").value_or(CommonLogic::BodyId{});
+    const CommonLogic::BodyId veil = valen.FindBody("Veil").value_or(CommonLogic::BodyId{});
+    for (const std::int64_t hours : {0, 7 * 24, 13 * 24})
+    {
+      const SimTime departure = SimTime::Start() + SimDuration::Hours(hours);
+      const std::optional<CommonLogic::Flight> planned = CommonLogic::PlanFlight(valen, cradle, veil, departure, {1'000, std::nullopt});
+      Assert::IsTrue(planned.has_value());
+      const CommonLogic::Flight flight = planned.value_or(CommonLogic::Flight{});
+      Assert::IsTrue(flight.insideGroup);
+      const CommonLogic::Vec2 moonVelocity = valen.BodyAt(cradle).orbit.value_or(CommonLogic::Orbit{}).VelocityAt(departure.InSeconds());
+      Assert::AreEqual(0.0, (flight.frameVelocityMetersPerSecond - moonVelocity).Length(), 1e-6);
+      Assert::AreEqual(
+        0.0,
+        (CommonLogic::FlightPositionAt(valen, flight, departure.InSeconds()) - valen.BodyPositionAt(cradle, departure.InSeconds()))
+          .Length(),
+        1.0);
+      Assert::AreEqual(
+        0.0,
+        (CommonLogic::FlightPositionAt(valen, flight, flight.arrival.InSeconds()) - valen.BodyPositionAt(veil, flight.arrival.InSeconds()))
+          .Length(),
+        1'000.0);
+      if (hours == 0)
+      {
+        Assert::AreEqual(3.0 * 60.0 + 29.0, (flight.arrival - flight.departure).InSeconds() / 60.0, 1.0);
+      }
+      else
+      {
+        Assert::IsTrue((flight.arrival - flight.departure) > SimDuration::Hours(6));
+      }
+      Assert::IsTrue((flight.arrival - flight.departure) < SimDuration::Hours(13));
     }
   }
 

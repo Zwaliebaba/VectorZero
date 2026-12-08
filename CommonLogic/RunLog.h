@@ -126,7 +126,7 @@ inline constexpr std::int64_t RULERS_DESK_START_HOUR = 7;
 /// (ADR-035). The logs' clock and the top bar's are both read from it.
 [[nodiscard]] constexpr SimDuration RunStartSinceMonday(SystemKind _system) noexcept
 {
-  return SimDuration::Hours(_system == SystemKind::Valen ? FIRST_WEEK_START_HOUR : RULERS_DESK_START_HOUR);
+  return SimDuration::Hours(IsValen(_system) ? FIRST_WEEK_START_HOUR : RULERS_DESK_START_HOUR);
 }
 
 /// A time of the run, exactly and as a clock read from _startSinceMonday: "+1d 19:00:00.000 Tue

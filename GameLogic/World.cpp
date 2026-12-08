@@ -326,7 +326,7 @@ ForceState World::LegStateAt(CommonLogic::BodyId _docked, const std::optional<Co
     return docked(flight.to, DrivePhase::Arrived);
   }
 
-  const Vec2 line = flight.endMeters - flight.startMeters;
+  const Vec2 line = flight.insideGroup ? flight.BurnLineMeters() : flight.endMeters - flight.startMeters;
   const double length = line.Length();
   const Vec2 direction = length > 0.0 ? line * (1.0 / length) : Vec2{};
   state.phase = phase;
@@ -334,8 +334,8 @@ ForceState World::LegStateAt(CommonLogic::BodyId _docked, const std::optional<Co
   state.velocityMetersPerSecond = direction * flight.SpeedMetersPerSecondAt(_timeSeconds);
   if (flight.insideGroup)
   {
-    state.velocityMetersPerSecond =
-      state.velocityMetersPerSecond + GroupVelocityAt(m_system, m_system.BodyAt(flight.from).group, _timeSeconds);
+    state.velocityMetersPerSecond = state.velocityMetersPerSecond + flight.frameVelocityMetersPerSecond +
+                                    GroupVelocityAt(m_system, m_system.BodyAt(flight.from).group, _timeSeconds);
   }
   if (phase == DrivePhase::Accelerating)
   {

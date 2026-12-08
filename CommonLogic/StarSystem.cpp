@@ -29,7 +29,14 @@ BodyId StarSystem::AddBody(std::string _name, GroupId _group, Vec2 _offsetMeters
     throw std::out_of_range("StarSystem::AddBody: the group does not exist");
   }
   const BodyId id{static_cast<std::uint16_t>(m_bodies.size())};
-  m_bodies.push_back({std::move(_name), _group, _offsetMeters});
+  m_bodies.push_back({std::move(_name), _group, _offsetMeters, std::nullopt});
+  return id;
+}
+
+BodyId StarSystem::AddOrbitingBody(std::string _name, GroupId _group, const Orbit& _orbit)
+{
+  const BodyId id = AddBody(std::move(_name), _group, Vec2{});
+  m_bodies.back().orbit = _orbit;
   return id;
 }
 
@@ -79,8 +86,13 @@ double StarSystem::FastestSpeedMetersPerSecond(GroupId _group) const
 
 Vec2 StarSystem::BodyPositionAt(BodyId _body, double _timeSeconds) const
 {
+  return GroupCenterAt(BodyAt(_body).group, _timeSeconds) + BodyOffsetAt(_body, _timeSeconds);
+}
+
+Vec2 StarSystem::BodyOffsetAt(BodyId _body, double _timeSeconds) const
+{
   const Body& body = BodyAt(_body);
-  return GroupCenterAt(body.group, _timeSeconds) + body.offsetMeters;
+  return body.orbit.has_value() ? body.orbit->PositionAt(_timeSeconds) : body.offsetMeters;
 }
 
 bool StarSystem::SameGroup(BodyId _a, BodyId _b) const
@@ -90,7 +102,7 @@ bool StarSystem::SameGroup(BodyId _a, BodyId _b) const
 
 std::optional<double> StarSystem::SeparationMeters(BodyId _a, BodyId _b) const
 {
-  if (!SameGroup(_a, _b))
+  if (!SameGroup(_a, _b) || BodyAt(_a).orbit.has_value() || BodyAt(_b).orbit.has_value())
   {
     return std::nullopt;
   }
@@ -103,6 +115,8 @@ StarSystem MakeSystem(SystemKind _kind)
   {
   case SystemKind::Arden:
     return MakeArden();
+  case SystemKind::ValenFixedMoons:
+    return MakeValenWithFixedMoons();
   case SystemKind::Valen:
     return MakeValen();
   }

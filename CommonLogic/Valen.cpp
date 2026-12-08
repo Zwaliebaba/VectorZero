@@ -4,33 +4,71 @@
 #include "Tuning.h"
 #include "Units.h"
 
+#include <numbers>
+#include <utility>
+
 namespace CommonLogic
 {
 
-StarSystem MakeValen()
+namespace
+{
+
+/// Valen's groups, Hollin, Marrow and Tessaly, without the bodies in Hollin's group.
+struct ValenGroups
+{
+  StarSystem system;
+  GroupId hollin;
+  GroupId marrow;
+  GroupId tessaly;
+};
+
+[[nodiscard]] ValenGroups MakeValenGroups()
 {
   constexpr double MU = VALEN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED;
-
   const double hollinRadius = HOLLIN_ORBIT_RADIUS_AU * METERS_PER_AU;
-
   const double tessalyRadius = (HOLLIN_ORBIT_RADIUS_AU + TESSALY_FROM_HOLLIN_AU) * METERS_PER_AU;
 
-  StarSystem valen;
-  const GroupId hollin = valen.AddGroup("Hollin", Orbit::Circular(hollinRadius, MU, 0.0));
+  ValenGroups valen;
+  valen.hollin = valen.system.AddGroup("Hollin", Orbit::Circular(hollinRadius, MU, 0.0));
   // Marrow is a distant moon of Hollin, retrograde, straight out from Valen at the start (D193).
-  const GroupId marrow = valen.AddGroup(
+  valen.marrow = valen.system.AddGroup(
     "Marrow",
     Orbit::Circular(MARROW_FROM_HOLLIN_AU * METERS_PER_AU, HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED, 0.0, true),
-    hollin);
-  const GroupId tessaly = valen.AddGroup("Tessaly", Orbit::Circular(tessalyRadius, MU, 0.0));
-
-  // Cradle and Veil on either side of the giant, so that the pair has its listed separation.
-  const double half = CRADLE_VEIL_KILOMETERS * METERS_PER_KILOMETER / 2.0;
-  valen.AddBody("Cradle", hollin, {-half, 0.0});
-  valen.AddBody("Veil", hollin, {half, 0.0});
-  valen.AddBody("Marrow", marrow, {});
-  valen.AddBody("Tessaly Reach", tessaly, {});
+    valen.hollin);
+  valen.tessaly = valen.system.AddGroup("Tessaly", Orbit::Circular(tessalyRadius, MU, 0.0));
   return valen;
+}
+
+/// The far bodies, added after Hollin's moons so that every layout numbers its bodies alike.
+[[nodiscard]] StarSystem WithFarBodies(ValenGroups _valen)
+{
+  _valen.system.AddBody("Marrow", _valen.marrow, Vec2{});
+  _valen.system.AddBody("Tessaly Reach", _valen.tessaly, Vec2{});
+  return std::move(_valen.system);
+}
+
+} // namespace
+
+StarSystem MakeValen()
+{
+  // Cradle and Veil are real moons of Hollin, prograde, in conjunction on its sunward side at the
+  // start of the run, so that they are as close as they ever come (D195).
+  constexpr double MU = HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_SQUARED;
+  constexpr double PHASE = MOONS_START_PHASE_DEGREES * std::numbers::pi / 180.0;
+  ValenGroups valen = MakeValenGroups();
+  valen.system.AddOrbitingBody("Cradle", valen.hollin, Orbit::Circular(CRADLE_ORBIT_KILOMETERS * METERS_PER_KILOMETER, MU, PHASE));
+  valen.system.AddOrbitingBody("Veil", valen.hollin, Orbit::Circular(VEIL_ORBIT_KILOMETERS * METERS_PER_KILOMETER, MU, PHASE));
+  return WithFarBodies(std::move(valen));
+}
+
+StarSystem MakeValenWithFixedMoons()
+{
+  // Cradle and Veil on either side of the giant, so that the pair has its listed separation.
+  ValenGroups valen = MakeValenGroups();
+  const double half = CRADLE_VEIL_KILOMETERS * METERS_PER_KILOMETER / 2.0;
+  valen.system.AddBody("Cradle", valen.hollin, Vec2{-half, 0.0});
+  valen.system.AddBody("Veil", valen.hollin, Vec2{half, 0.0});
+  return WithFarBodies(std::move(valen));
 }
 
 } // namespace CommonLogic

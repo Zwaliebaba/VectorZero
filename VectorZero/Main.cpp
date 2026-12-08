@@ -58,7 +58,7 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
     }
     const std::optional<CommonLogic::SystemKind> saved = GameLogic::SavedSystem(std::move(file->universe));
     const bool firstWeek = run.Hosting() == GameLogic::HostedRun::Scenario::FirstWeek;
-    if (!saved.has_value() || (*saved == CommonLogic::SystemKind::Valen) == firstWeek)
+    if (!saved.has_value() || CommonLogic::IsValen(*saved) == firstWeek)
     {
       return std::wstring();
     }

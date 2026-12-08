@@ -22,6 +22,13 @@ Vec2 Orbit::PositionAt(double _timeSeconds) const noexcept
   return {radiusMeters * std::cos(angle), radiusMeters * std::sin(angle)};
 }
 
+Vec2 Orbit::VelocityAt(double _timeSeconds) const noexcept
+{
+  const double rate = 2.0 * std::numbers::pi / periodSeconds;
+  const double angle = phaseAtStartRadians + rate * _timeSeconds;
+  return {-radiusMeters * rate * std::sin(angle), radiusMeters * rate * std::cos(angle)};
+}
+
 double Orbit::SpeedMetersPerSecond() const noexcept
 {
   return 2.0 * std::numbers::pi * radiusMeters / std::abs(periodSeconds);

@@ -436,7 +436,7 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
   }
   // A save of one scenario never becomes a run of the other (ADR-035): its star system says which.
   const CommonLogic::SystemKind system = universe->Truth().SystemOf();
-  if (system != (m_desk ? CommonLogic::SystemKind::Arden : CommonLogic::SystemKind::Valen))
+  if (m_desk ? system != CommonLogic::SystemKind::Arden : !CommonLogic::IsValen(system))
   {
     return false;
   }
@@ -590,7 +590,7 @@ CommonLogic::SeatBrief BriefOf(const FirstWeek& _week)
   CommonLogic::SeatBrief brief;
   brief.seat = _week.seat;
   brief.empire = PLAYER_EMPIRE;
-  brief.system = CommonLogic::SystemKind::Valen;
+  brief.system = world.SystemOf();
 
   const Place& place = world.PlaceAt(_week.start.region);
   CommonLogic::BriefRegion region;
