@@ -294,16 +294,23 @@ They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame start
   - Every body as `FillSurface` on the body basis (the world turned so the plane's normal is the body's y), lit from the star in view terms.
   - A halo where there is air (D194, D196).
   - A point with a ring below 0.6 mm.
-- **The star off the view:** a warm glow at the edge it lies beyond, and its "VALEN  8.6 AU".
+  - A far place, outside the home group, faded as last reported, as the flat map drew it (D176, D193's principle): 0.42 of its light, and its tag dimmed.
+- **The star off the view:** a warm glow at the edge it lies beyond, and its "VALEN  8.6 AU", slid along that edge until it is clear of the discs. The other tags keep off it.
 - **What is on the plane,** from the seat's view and brief only:
   - its orders in flight, dashed;
   - its ships' courses;
-  - the tracks' circles and stops;
+  - the tracks' geometry, as the flat map drew it:
+    - a held track's course, or its stop;
+    - an on-rails track's line inside its corridor;
+    - a bounded track's circle;
   - the marks, in the flat map's shapes and colours, now shared in `MapMarks` (`DrawMarkShape`, `MARK_*_COLOR`).
 - **The tags:**
   - the scene's;
   - each mark's where there is room;
-  - pointers at the edge to far places and contacts off the view (D176), kept clear of the screen's overlays, the tags and the drawn discs.
+  - pointers at the edge to far places and contacts off the view (D176).
+    - Each is a chevron at the edge, pointing the way, with its tag beside it.
+    - The two move together along the edge, a step at a time, until the tag is clear of the screen's overlays, the tags and the drawn discs.
+    - A pointer with no clear place is left off.
 - **Four corners** round the chosen thing (D178).
 
 **Input:**
@@ -317,13 +324,17 @@ They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame start
 **Framings (D178, D200):**
 - **Full system,** new: the farthest orbit with 15% round it.
 - **Inner system,** as before.
-- **Home group:** the group's widest orbit with 30% round it. The flat map's room for boxed labels is not needed for spheres with compact tags.
+- **Home group:** the group's widest orbit with 30% round it, on every size.
+  - The flat map's room for boxed labels is not needed for spheres with compact tags.
+  - A wider view would not part the moons. Distances shrink with the scale, and sizes only with its cube root, so a phone's extra room drew Cradle into Hollin.
+  - Moons that overlap, as Cradle and Veil do on a phone on day 2, keep their tags.
 - Each framing levels the view to 55°, as recenter does (2.18).
 
 **The scene:**
 - It takes what the screen draws over as obstacles for its tags.
 - The home base's line is "home base · live", and the seat docked there is "YOU" on its tag (D169).
 - A tag with no room for its line is tried again with a short one ("home group", or the name alone).
+- The home base is tagged first after the star. A home-group body with no room beside it gets its tag farther out, on up to five rings in eight directions, with a leader line to it.
 - Above and below its body, a tag slides along so as to stay on the screen.
 
 **The system screen:**
@@ -345,6 +356,7 @@ They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame start
 - `SystemViewTests`, new:
   - a tap picks the body under it at the three framings on the phone and the tablet;
   - the full system fits even the phone;
+  - the home base is tagged on the phone and the tablet;
   - a tap on Hollin frames its group and the moons part;
   - the view draws one disc for each body of the known system and nothing else.
 

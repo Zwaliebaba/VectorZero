@@ -79,6 +79,7 @@ struct SceneTag
   std::wstring name;
   std::wstring line;
   NeuronClient::Rect rect;
+  bool leader = false; // set apart from its body, with a line to it, as no place beside it was free
 };
 
 /// The star off the view: where its light rises at the edge, and its tag.
@@ -86,6 +87,7 @@ struct SceneStarEdge
 {
   NeuronClient::Point pixel;
   std::wstring text;
+  NeuronClient::Rect rect; // the tag, along the edge and clear of the discs
 };
 
 /// What the 3D system view draws on one frame (ADR-045), as plain data. Built only from the seat's

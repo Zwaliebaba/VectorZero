@@ -1119,6 +1119,20 @@ public:
     }
   }
 
+  TEST_METHOD(TheHomeBaseIsAlwaysTagged)
+  {
+    // The home base's tag comes first after the star's, and is set apart with a leader when there is
+    // no room beside it, as on the phone, where Cradle and Veil overlap on day 2.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      bench.OnTheMap();
+      bench.Framed(L"Home group");
+      Assert::IsTrue(bench.Shows(L"CRADLE  · YOU"));
+      Assert::IsTrue(bench.Shows(L"home base · live"));
+    }
+  }
+
   TEST_METHOD(TheFullSystemFitsEvenThePhone)
   {
     // The widest view holds the full system across the view, however narrow (ADR-045): on the

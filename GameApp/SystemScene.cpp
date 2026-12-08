@@ -33,6 +33,12 @@ constexpr float RING_FAR_PIXELS = 100'000.0f;
 constexpr double TAG_GAP_MILLIMETERS = 1.4;
 constexpr double TAG_PADDING_MILLIMETERS = 1.6;
 constexpr double EDGE_INSET_MILLIMETERS = 6.0;
+/// The star's tag at the edge tries this many places along it.
+constexpr int STAR_TAG_TRIES = 9;
+/// A home-group tag with no room beside its body tries this many rings farther out, each in this
+/// many directions.
+constexpr int LEADER_RINGS = 5;
+constexpr int LEADER_DIRECTIONS = 8;
 
 [[nodiscard]] float Smooth(float _low, float _high, float _value) noexcept
 {
@@ -278,12 +284,6 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     return scene;
   }
   std::vector<NeuronClient::Rect> taken = _input.covered;
-  if (scene.starEdge.has_value())
-  {
-    const NeuronClient::Size size = _input.measure(scene.starEdge->text, false);
-    taken.push_back({scene.starEdge->pixel.x - size.width * 0.5f, scene.starEdge->pixel.y - size.height * 0.5f,
-                     scene.starEdge->pixel.x + size.width * 0.5f, scene.starEdge->pixel.y + size.height * 0.5f});
-  }
   std::vector<std::pair<int, std::size_t>> order;
   for (std::size_t index = 0; index < scene.discs.size(); ++index)
   {
@@ -296,9 +296,40 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     taken.push_back({disc.pixel.x - disc.radiusPixels, disc.pixel.y - disc.radiusPixels, disc.pixel.x + disc.radiusPixels,
                      disc.pixel.y + disc.radiusPixels});
     const bool moon = disc.kind == SceneDiscKind::Body && disc.body.has_value() && PrimaryOf(system, *disc.body, scene.discs).has_value();
-    order.emplace_back(disc.kind == SceneDiscKind::Star ? 0 : moon ? 2 : 1, index);
+    // The star, then the home base, which is always tagged, then primaries and planets, then moons.
+    const bool homeBase = disc.kind == SceneDiscKind::Body && disc.body.has_value() && disc.body == _input.home;
+    order.emplace_back(disc.kind == SceneDiscKind::Star ? 0 : homeBase ? 1 : moon ? 3 : 2, index);
   }
   std::ranges::stable_sort(order, {}, &std::pair<int, std::size_t>::first);
+  if (scene.starEdge.has_value())
+  {
+    // The star's tag along the edge it lies beyond, slid along it until it is clear of the discs.
+    const NeuronClient::Size size = _input.measure(scene.starEdge->text, false);
+    const float margin = static_cast<float>(EDGE_INSET_MILLIMETERS * pixelsPerMillimeter) * 0.5f;
+    const NeuronClient::Point at = scene.starEdge->pixel;
+    const bool upright = at.x < margin * 3.0f || at.x > viewport.width - margin * 3.0f;
+    const auto place = [&](float _shift)
+    {
+      const float x =
+        std::clamp(at.x - size.width * 0.5f + (upright ? 0.0f : _shift), margin, std::max(margin, viewport.width - margin - size.width));
+      const float y =
+        std::clamp(at.y - size.height * 0.5f + (upright ? _shift : 0.0f), margin, std::max(margin, viewport.height - margin - size.height));
+      return NeuronClient::Rect{x, y, x + size.width, y + size.height};
+    };
+    NeuronClient::Rect chosen = place(0.0f);
+    for (int step = 0; step < STAR_TAG_TRIES; ++step)
+    {
+      const int away = (step + 1) / 2; // 0, 1, 1, 2, 2, ...: one way, then the other
+      const NeuronClient::Rect rect = place(static_cast<float>(away) * (step % 2 == 0 ? 1.0f : -1.0f) * size.height * 1.5f);
+      if (std::ranges::none_of(taken, [&](const NeuronClient::Rect& _other) { return Overlap(rect, _other); }))
+      {
+        chosen = rect;
+        break;
+      }
+    }
+    scene.starEdge->rect = chosen;
+    taken.push_back(chosen);
+  }
   const float gap = static_cast<float>(TAG_GAP_MILLIMETERS * pixelsPerMillimeter);
   const float padding = static_cast<float>(TAG_PADDING_MILLIMETERS * pixelsPerMillimeter);
   for (const auto& [priority, index] : order)
@@ -366,6 +397,39 @@ SystemScene BuildSystemScene(const SceneInput& _input)
         {
           placed = std::pair{rect, choice};
           break;
+        }
+      }
+    }
+    // A body of the home group, and the home base above all, is tagged even with no room beside
+    // it: set apart, farther out, with a line to it.
+    const bool homeGroup = home.has_value() && disc.group.has_value() && _input.home.has_value() &&
+                           (disc.group == system.BodyAt(*_input.home).group ||
+                            (disc.kind == SceneDiscKind::Body && disc.body.has_value() &&
+                             PrimaryOf(system, *disc.body, scene.discs) == PrimaryOf(system, *_input.home, scene.discs)));
+    if (!placed.has_value() && homeGroup && disc.kind != SceneDiscKind::Star)
+    {
+      for (std::size_t choice = 0; choice < lines.size() && !placed.has_value(); ++choice)
+      {
+        const NeuronClient::Size line = lines[choice].empty() ? NeuronClient::Size{} : _input.measure(lines[choice], false);
+        const float width = std::max(name.width, line.width) + padding;
+        const float height = name.height + line.height;
+        for (int ring = 1; ring <= LEADER_RINGS && !placed.has_value(); ++ring)
+        {
+          const float away = r + gap + static_cast<float>(ring) * (height + gap);
+          for (int direction = 0; direction < LEADER_DIRECTIONS && !placed.has_value(); ++direction)
+          {
+            const double angle = 2.0 * std::numbers::pi * static_cast<double>(direction) / LEADER_DIRECTIONS;
+            const float cx = disc.pixel.x + static_cast<float>(std::cos(angle)) * (away + width * 0.5f);
+            const float cy = disc.pixel.y + static_cast<float>(std::sin(angle)) * away;
+            const NeuronClient::Rect rect = {cx - width * 0.5f, cy - height * 0.5f, cx + width * 0.5f, cy + height * 0.5f};
+            const bool inside =
+              rect.left > 2.0f && rect.top > 2.0f && rect.right < viewport.width - 2.0f && rect.bottom < viewport.height - 2.0f;
+            if (inside && std::ranges::none_of(taken, [&](const NeuronClient::Rect& _other) { return Overlap(rect, _other); }))
+            {
+              placed = std::pair{rect, choice};
+              tag.leader = true;
+            }
+          }
         }
       }
     }

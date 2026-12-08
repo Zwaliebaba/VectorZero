@@ -63,6 +63,10 @@ constexpr float EDGE_LIGHT_SHARE = 0.35f;
 constexpr double MARK_RADIUS_MILLIMETERS = 1.4;
 constexpr double EDGE_INSET_MILLIMETERS = 3.0;
 constexpr double LEGEND_WIDTH_MILLIMETERS = 75.0;
+/// A far place keeps this much of its light and its tag this much of its colour (D176, as the flat map).
+constexpr float FAR_FADE = 0.42f;
+constexpr float FAR_ALPHA = 0.75f;
+constexpr float FAR_TAG_ALPHA = 0.65f;
 /// A pointer at the edge tries this many places along it, either side of its own.
 constexpr int EDGE_TRIES = 9;
 /// A halo where there is air to make one (D194, D196), past a disc this large.
@@ -331,6 +335,9 @@ Framing SystemView::HomeFraming(SystemFraming _framing, const CommonLogic::StarS
     radius = std::max(radius, CommonLogic::MAP_NARROWEST_VIEW_METERS);
     const std::array points = {center + CommonLogic::Vec2{-radius, 0.0}, center + CommonLogic::Vec2{radius, 0.0},
                                center + CommonLogic::Vec2{0.0, -radius}, center + CommonLogic::Vec2{0.0, radius}};
+    // No more room on a phone: a wider view draws the moons nearer their primary, not farther, as
+    // distances shrink with the scale and sizes only with its cube root (2.18). Moons that overlap
+    // keep their tags, set apart with a leader where they must be.
     return FramePoints(points, aspect, HOME_GROUP_MARGIN);
   }
   // The inner system: the star, and the orbits round it out to the farthest of any group near the
@@ -535,6 +542,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   double fastest = 0.0;
   struct TrackDrawn
   {
+    CommonLogic::TrackReport report;
     CommonLogic::TrackAssessment assessment;
     Color color;
   };
@@ -552,7 +560,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                              : CaptionForContact(track, assessment, _feed.now, system, settlements, _feed.startSinceMonday).name);
     mark.line = std::wstring(LookOf(assessment.state).word);
     marks.push_back(std::move(mark));
-    tracks.push_back({assessment, trader ? MARK_TRADER_COLOR : MARK_CONTACT_COLOR});
+    tracks.push_back({track.Current().report, assessment, trader ? MARK_TRADER_COLOR : MARK_CONTACT_COLOR});
     fastest = std::max(fastest, TrackSpeedMetersPerSecond(track.Current().report, assessment, _feed.now));
   }
   if (m_selected.has_value() && m_selected->kind != MapMarkKind::Body &&
@@ -575,6 +583,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                                                   : _feed.location.body.index < system.BodyCount()
                                                     ? std::optional<CommonLogic::BodyId>{_feed.location.body}
                                                     : std::nullopt;
+  const auto distant = [this](const SceneDisc& _disc)
+  { return _disc.kind != SceneDiscKind::Star && m_home.has_value() && _disc.group.has_value() && _disc.group != m_home; };
   NeuronClient::PerspectiveCamera camera;
   const auto build = [&]
   {
@@ -609,8 +619,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   const float inset = _ui.Pixels(EDGE_INSET_MILLIMETERS);
   std::vector<EdgeTag> edges;
   std::vector<std::pair<std::wstring, std::wstring>> edgeWords;
-  std::vector<Point> edgeTips;
-  std::vector<Rect> sceneTags; // and the discs drawn as spheres
+  std::vector<std::pair<Point, Point>> edgeTips; // each chevron, and the way it points
+  std::vector<Rect> sceneTags;                   // and the discs drawn as spheres
   sceneTags.reserve(m_scene.tags.size() + m_scene.discs.size() + 1);
   for (const SceneTag& tag : m_scene.tags)
   {
@@ -627,50 +637,63 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   }
   if (m_scene.starEdge.has_value())
   {
-    const Point at = {m_scene.starEdge->pixel.x + map.left, m_scene.starEdge->pixel.y + map.top};
-    sceneTags.push_back({at.x - target, at.y - target * 0.5f, at.x + target, at.y + target * 0.5f});
+    const Rect& rect = m_scene.starEdge->rect;
+    sceneTags.push_back({rect.left + map.left, rect.top + map.top, rect.right + map.left, rect.bottom + map.top});
   }
   m_edgeBodies.clear();
   const auto offView = [&](std::optional<Point> _pixel) { return !_pixel.has_value() || !map.Contains(*_pixel); };
   const auto addEdge = [&](const MapMark& _mark, CommonLogic::Vec2 _world, std::wstring _name, std::wstring _line)
   {
+    // The chevron stands at the edge, toward what it points at, and the tag beside it, inward; the
+    // two move together, a step at a time along the edge, until the tag is clear of the screen's
+    // overlays, the scene's tags and discs, and the other pointers.
     const Point tip = EdgePoint(camera, _world, map, inset);
+    const float dx = tip.x - (map.left + map.right) * 0.5f;
+    const float dy = tip.y - (map.top + map.bottom) * 0.5f;
+    const float length = std::max(std::hypot(dx, dy), 1e-3f);
+    const Point direction = {dx / length, dy / length};
     const NeuronClient::Size name = _ui.Measure(_name, nameStyle, viewport.width);
     const NeuronClient::Size line = _ui.Measure(_line, lineStyle, viewport.width);
     const float width = std::max(name.width, line.width) + _ui.Pixels(TAG_TEXT_INSET_MILLIMETERS * 2.0);
-    const float height = std::max(name.height + line.height, target);
-    const float left = std::clamp(tip.x - width * 0.5f, map.left + inset, std::max(map.left + inset, map.right - inset - width));
-    const float top = std::clamp(tip.y - height * 0.5f, map.top + inset, std::max(map.top + inset, map.bottom - inset - height));
-    // Along the edge, away from the tip a step at a time, until it is clear of the screen's overlays,
-    // the scene's tags and the other pointers.
+    const float height = name.height + line.height;
+    const float room = markRadius * 3.0f;
+    const bool upright = std::abs(tip.x - map.left) < inset * 1.5f || std::abs(tip.x - map.right) < inset * 1.5f;
+    const bool right = tip.x > (map.left + map.right) * 0.5f;
+    const bool below = tip.y > (map.top + map.bottom) * 0.5f;
     const auto clear = [&](const Rect& _rect)
     {
-      return std::ranges::none_of(m_covered, [&](const Rect& _covered) { return Overlaps(_covered, _rect); }) &&
+      const bool inside = _rect.left >= map.left && _rect.right <= map.right && _rect.top >= map.top && _rect.bottom <= map.bottom;
+      return inside && std::ranges::none_of(m_covered, [&](const Rect& _covered) { return Overlaps(_covered, _rect); }) &&
              std::ranges::none_of(sceneTags, [&](const Rect& _tag) { return Overlaps(_tag, _rect); }) &&
              std::ranges::none_of(edges, [&](const EdgeTag& _other) { return Overlaps(_other.rect, _rect); });
     };
-    const bool upright = std::abs(tip.x - map.left) < inset * 1.5f || std::abs(tip.x - map.right) < inset * 1.5f;
-    std::optional<Rect> placed;
-    for (int step = 0; step < EDGE_TRIES && !placed.has_value(); ++step)
+    for (int step = 0; step < EDGE_TRIES; ++step)
     {
       const int away = (step + 1) / 2; // 0, 1, 1, 2, 2, ...: one way, then the other
-      const float shift = static_cast<float>(away) * (step % 2 == 0 ? 1.0f : -1.0f) * (upright ? height : width);
-      const float x = upright ? left : std::clamp(left + shift, map.left + inset, std::max(map.left + inset, map.right - inset - width));
-      const float y = upright ? std::clamp(top + shift, map.top + inset, std::max(map.top + inset, map.bottom - inset - height)) : top;
-      const Rect rect = {x, y, x + width, y + height};
+      const float shift = static_cast<float>(away) * (step % 2 == 0 ? 1.0f : -1.0f) * (upright ? height : width * 0.5f);
+      Point chevron = upright ? Point{tip.x, std::clamp(tip.y + shift, map.top + inset, map.bottom - inset)}
+                              : Point{std::clamp(tip.x + shift, map.left + inset, map.right - inset), tip.y};
+      Rect rect;
+      if (upright)
+      {
+        const float left = right ? chevron.x - room - width : chevron.x + room;
+        rect = {left, chevron.y - height * 0.5f, left + width, chevron.y + height * 0.5f};
+      }
+      else
+      {
+        const float left = std::clamp(chevron.x - width * 0.5f, map.left + inset, std::max(map.left + inset, map.right - inset - width));
+        const float top = below ? chevron.y - room - height : chevron.y + room;
+        rect = {left, top, left + width, top + height};
+      }
       if (clear(rect))
       {
-        placed = rect;
+        edges.push_back({_mark, rect});
+        edgeWords.emplace_back(std::move(_name), std::move(_line));
+        edgeTips.emplace_back(chevron, direction);
+        return true;
       }
     }
-    if (!placed.has_value())
-    {
-      return false;
-    }
-    edges.push_back({_mark, *placed});
-    edgeWords.emplace_back(std::move(_name), std::move(_line));
-    edgeTips.push_back(tip);
-    return true;
+    return false;
   };
   for (const SceneDisc& disc : m_scene.discs)
   {
@@ -787,6 +810,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     }
   }
   const NeuronClient::ViewBasis bodyBasis = BodyBasis(camera);
+  // A far place, outside the home group, is drawn faded, as last reported: what the seat knows of it
+  // is as old as its light (D176, D193).
   const float findable = static_cast<float>(SCENE_FINDABLE_MILLIMETERS * perMillimeter);
   for (const SceneDisc& disc : m_scene.discs)
   {
@@ -810,10 +835,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       result.starShown = true;
       continue;
     }
+    const float fade = distant(disc) ? FAR_FADE : 1.0f;
     if (disc.point)
     {
-      draw.FillCircle(at, findable, POINT_COLOR);
-      draw.StrokeCircle(at, findable * POINT_RING_SHARE, 1.0f, POINT_COLOR.WithAlpha(0.45f));
+      draw.FillCircle(at, findable, POINT_COLOR.WithAlpha(POINT_COLOR.alpha * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
+      draw.StrokeCircle(at, findable * POINT_RING_SHARE, 1.0f, POINT_COLOR.WithAlpha(0.45f * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
       continue;
     }
     const SurfaceLook look = SurfaceFor(disc.name);
@@ -822,13 +848,13 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                       : look.palette == SurfacePalette::Ice      ? Color{0.45f, 0.65f, 0.85f, 0.08f}
                       : look.palette == SurfacePalette::GasGiant ? Color{0.85f, 0.76f, 0.60f, 0.10f}
                                                                  : Color{0.0f, 0.0f, 0.0f, 0.0f};
-    if (air.alpha > 0.0f && disc.radiusPixels > _ui.Pixels(HALO_LEAST_MILLIMETERS))
+    if (air.alpha > 0.0f && fade >= 1.0f && disc.radiusPixels > _ui.Pixels(HALO_LEAST_MILLIMETERS))
     {
       draw.FillGlow(at, disc.radiusPixels * HALO_SCALE, air);
     }
     draw.SetViewBasis(bodyBasis);
-    draw.FillSurface(at, disc.radiusPixels, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, static_cast<float>(disc.light.right),
-                     static_cast<float>(disc.light.up), static_cast<float>(disc.light.toward));
+    draw.FillSurface(at, disc.radiusPixels, look.palette, look.seed, Color{fade, fade, fade, fade < 1.0f ? FAR_ALPHA : 1.0f},
+                     static_cast<float>(disc.light.right), static_cast<float>(disc.light.up), static_cast<float>(disc.light.toward));
     draw.SetViewBasis({});
   }
   if (m_scene.starEdge.has_value())
@@ -867,9 +893,37 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     {
       paint.Circle(track.assessment.positionMeters, track.assessment.uncertaintyMeters, 1.0f, track.color.WithAlpha(0.6f));
     }
-    if (track.assessment.stopMeters.has_value() && track.assessment.stopTime.has_value() && *track.assessment.stopTime > _feed.now)
+    const bool stops =
+      track.assessment.stopMeters.has_value() && track.assessment.stopTime.has_value() && *track.assessment.stopTime > _feed.now;
+    if (look.course && stops)
     {
-      paint.Dashed(track.assessment.positionMeters, *track.assessment.stopMeters, _ui.Pixels(1.0), track.color.WithAlpha(0.6f));
+      paint.Line(track.assessment.positionMeters, *track.assessment.stopMeters, 1.5f, track.color.WithAlpha(0.65f));
+    }
+    else if (look.course)
+    {
+      // Its course as projected, a little way ahead: a tenth of the view's width.
+      const double age = std::max(0.0, (_feed.now - track.report.lightLeft).InSeconds());
+      const CommonLogic::Vec2 velocity = track.report.velocityMetersPerSecond + track.report.accelerationMetersPerSecondSquared * age;
+      const double speed = velocity.Length();
+      if (speed > 0.0)
+      {
+        const double ahead = Now(system, seconds).widthMeters * 0.1;
+        paint.Line(track.assessment.positionMeters, track.assessment.positionMeters + velocity * (ahead / speed), 1.5f,
+                   track.color.WithAlpha(0.65f));
+      }
+    }
+    if (look.corridor)
+    {
+      // On rails: its line from where it was last seen, inside the corridor its age has widened.
+      paint.Line(track.report.positionMeters, track.assessment.positionMeters, 1.0f, track.color.WithAlpha(0.8f));
+      const CommonLogic::Vec2 along = track.assessment.positionMeters - track.report.positionMeters;
+      const double length = along.Length();
+      if (length > 0.0 && track.assessment.uncertaintyMeters > 0.0)
+      {
+        const CommonLogic::Vec2 across = CommonLogic::Vec2{-along.y, along.x} * (track.assessment.uncertaintyMeters / length);
+        paint.Line(track.report.positionMeters, track.assessment.positionMeters + across, 1.0f, track.color.WithAlpha(0.45f));
+        paint.Line(track.report.positionMeters, track.assessment.positionMeters - across, 1.0f, track.color.WithAlpha(0.45f));
+      }
     }
   }
   for (const std::optional<CommonLogic::Flight>& plan : plans)
@@ -907,8 +961,21 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   };
   for (const SceneTag& tag : m_scene.tags)
   {
+    const SceneDisc& disc = m_scene.discs[tag.disc];
     const Rect rect = {tag.rect.left + map.left, tag.rect.top + map.top, tag.rect.right + map.left, tag.rect.bottom + map.top};
-    drawTag(rect, tag.name, tag.line, TAG_NAME_COLOR);
+    if (tag.leader)
+    {
+      // From the tag to the edge of its body.
+      const Point at = {disc.pixel.x + map.left, disc.pixel.y + map.top};
+      const Point from = {std::clamp(at.x, rect.left, rect.right), std::clamp(at.y, rect.top, rect.bottom)};
+      const float apart = std::hypot(at.x - from.x, at.y - from.y);
+      const float r = std::max(disc.radiusPixels, findable);
+      if (apart > r)
+      {
+        draw.Line(from, {at.x + (from.x - at.x) / apart * r, at.y + (from.y - at.y) / apart * r}, 1.0f, TAG_BAR_COLOR.WithAlpha(0.6f));
+      }
+    }
+    drawTag(rect, tag.name, tag.line, distant(disc) ? TAG_NAME_COLOR.WithAlpha(FAR_TAG_ALPHA) : TAG_NAME_COLOR);
     taken.push_back(rect);
   }
   for (const SceneDisc& disc : m_scene.discs)
@@ -945,32 +1012,22 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   }
   if (m_scene.starEdge.has_value())
   {
-    const Point at = {m_scene.starEdge->pixel.x + map.left, m_scene.starEdge->pixel.y + map.top};
-    const NeuronClient::Size size = _ui.Measure(m_scene.starEdge->text, lineStyle, viewport.width);
-    const float left = std::clamp(at.x - size.width * 0.5f, map.left + 4.0f, std::max(map.left + 4.0f, map.right - size.width - 4.0f));
-    const float top = std::clamp(at.y - size.height * 0.5f, map.top + 4.0f, std::max(map.top + 4.0f, map.bottom - size.height - 4.0f));
-    draw.Text(m_scene.starEdge->text, lineStyle, {left, top, left + size.width + 2.0f, top + size.height}, STAR_TAG_COLOR);
+    const Rect& rect = m_scene.starEdge->rect;
+    draw.Text(m_scene.starEdge->text, lineStyle,
+              {rect.left + map.left, rect.top + map.top, rect.right + map.left + 2.0f, rect.bottom + map.top}, STAR_TAG_COLOR);
   }
   for (std::size_t index = 0; index < edges.size(); ++index)
   {
     const EdgeTag& edge = edges[index];
     const Color color = edge.mark.kind == MapMarkKind::Track ? MARK_CONTACT_COLOR : TAG_NAME_COLOR;
     drawTag(edge.rect, edgeWords[index].first, edgeWords[index].second, color);
-    // A short tick at the edge toward what it points at, and a faint leader to it from the tag when
-    // the tag had to stand aside.
-    const Point center = edge.rect.Center();
-    const Point tip = edgeTips[index];
-    const float length = std::hypot(tip.x - center.x, tip.y - center.y);
-    if (length > 1.0f)
-    {
-      const float reachOut = markRadius * 2.0f;
-      draw.Line(tip, {tip.x - (tip.x - center.x) / length * reachOut, tip.y - (tip.y - center.y) / length * reachOut}, 1.5f, color);
-    }
-    const Point nearest = {std::clamp(tip.x, edge.rect.left, edge.rect.right), std::clamp(tip.y, edge.rect.top, edge.rect.bottom)};
-    if (std::hypot(tip.x - nearest.x, tip.y - nearest.y) > markRadius * 3.0f)
-    {
-      draw.Line(nearest, tip, 1.0f, color.WithAlpha(0.35f));
-    }
+    // The chevron beside the tag, pointing the way to what is off the view.
+    const auto [at, way] = edgeTips[index];
+    const float size = markRadius * 1.2f;
+    const Point apex = {at.x + way.x * size, at.y + way.y * size};
+    const Point across = {-way.y * size, way.x * size};
+    draw.Line({at.x - way.x * size + across.x, at.y - way.y * size + across.y}, apex, 1.8f, color);
+    draw.Line({at.x - way.x * size - across.x, at.y - way.y * size - across.y}, apex, 1.8f, color);
   }
 
   // The chosen thing is framed by four corners (D178).
