@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D183); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D184); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A (D183). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -196,16 +196,16 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 **Set aside:** starting with a Lab already built, four of six sites; and slow research at Command before a Lab.
 
-**Proposed, not decided: the first session, step by step.** On D94's outpost at Cradle, against D50's contract:
+**Decided (D184, 8 December 2026). The first session, step by step.** On D94's outpost at Cradle, against D50's contract. The times are D95's curve as 3.1's tables give it:
 
-- At the start, queue Mine 2 (5 minutes) and Shipyard 1 (20 minutes).
-- Build a survey ship (40 minutes) and send it to Veil, the near moon, due in about 3 hours: the thing due within hours.
-- Build Array 1, which shows the first old light: a drive plume stamped hours old.
-- Build a Lab on a free site (D106) and research the settler ship, due tomorrow.
+- At the start, queue Mine 2 (21 minutes: the Mine's level 2 is step 2) and Shipyard 1 (8 minutes: step 1). Command 1 has one crew, so the two build one after the other (3.1, the modules).
+- Build a survey ship (20 minutes, 3.1's ships) and send it to Veil, the near moon. It flies 3 h 33 at 1 g (3.1's ships and layout): the thing due within hours.
+- Build Array 1 (8 minutes: step 1), which shows the first old light: a drive plume stamped hours old.
+- Build a Lab on a free site (8 minutes: step 1, D106) and research the settler ship, due tomorrow: a tier 1 item takes 12 hours (3.1, research).
 - Set a standing answer for unknown ships, and see "next news" on the rail (D92).
-- On day 3, a raider scout is sighted two days out.
+- On day 3, a raider scout is sighted two days out: it launches at 10:00 on day 3, 0.5 AU out at 1 g, and arrives on day 5 (3.1, the scripted raids).
 
-The times are illustrative, and are to be retuned to D95's curve.
+The owner gave no reason, so none is written. 3.1's figures are provisional until G0, and these times move with them.
 
 ### 2.6 The mockups and the working names
 
