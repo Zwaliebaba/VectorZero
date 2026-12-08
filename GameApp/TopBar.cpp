@@ -7,8 +7,10 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <format>
+#include <span>
 #include <string>
 
 namespace GameApp
@@ -68,6 +70,42 @@ void DrawOrbitIcon(NeuronClient::DrawList& _draw, const Rect& _box, Color _color
 }
 
 } // namespace
+
+float StoreWidth(const StoreWidths& _store, StoreDetail _detail) noexcept
+{
+  switch (_detail)
+  {
+  case StoreDetail::Full:
+    return _store.sign + std::max(_store.name, _store.amount + _store.limit);
+  case StoreDetail::NoLimit:
+    return _store.sign + std::max(_store.name, _store.amount);
+  case StoreDetail::NoName:
+    return _store.sign + _store.amount + _store.limit;
+  case StoreDetail::Bare:
+    return _store.sign + _store.amount;
+  case StoreDetail::ValueOnly:
+    return _store.amount;
+  }
+  return _store.amount;
+}
+
+StoreDetail FitStores(float _available, std::span<const StoreWidths> _stores, float _gap) noexcept
+{
+  for (const StoreDetail detail : {StoreDetail::Full, StoreDetail::NoLimit, StoreDetail::NoName, StoreDetail::Bare})
+  {
+    // The gaps are the ones between the stores; the first stands after the clock's divider already.
+    float total = _stores.empty() ? 0.0f : -_gap;
+    for (const StoreWidths& store : _stores)
+    {
+      total += StoreWidth(store, detail) + _gap;
+    }
+    if (total <= _available)
+    {
+      return detail;
+    }
+  }
+  return StoreDetail::ValueOnly;
+}
 
 std::wstring RunDayText(CommonLogic::SimTime _now, CommonLogic::SimDuration _startSinceMonday)
 {
@@ -216,33 +254,55 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   const std::array<Store, 2> stores = {Store{L"PROPELLANT", &_facts.pool.propellant, false},
                                        Store{L"MATERIALS", &_facts.pool.materials, true}};
   const float leftmost = m_layout.twoRows ? secondRow.left : x + spacing;
-  for (const Store& store : stores)
+  // Both stores stay on the bar, whatever its width (D201): the detail is chosen for the two together.
+  const float sign = valueHeight * 0.8f;
+  std::array<std::wstring, 2> amounts;
+  std::array<std::wstring, 2> caps;
+  std::array<StoreWidths, 2> widths;
+  for (std::size_t index = 0; index < stores.size(); ++index)
   {
-    const std::wstring amount = UnitsText(store.good->amountTenths);
-    const std::wstring cap = L" / " + UnitsText(store.good->limitTenths);
-    const float amountWidth = _ui.Measure(amount, value, _bar.Width()).width + 1.0f;
-    const float capWidth = _ui.Measure(cap, limit, _bar.Width()).width + 1.0f;
-    const float width = std::max(_ui.Measure(store.name, label, _bar.Width()).width, amountWidth + capWidth) + 2.0f;
-    const float sign = valueHeight * 0.8f;
-    if (right - width - sign - spacing < leftmost)
+    amounts[index] = UnitsText(stores[index].good->amountTenths);
+    caps[index] = L" / " + UnitsText(stores[index].good->limitTenths);
+    widths[index] = {_ui.Measure(stores[index].name, label, _bar.Width()).width + 2.0f,
+                     _ui.Measure(amounts[index], value, _bar.Width()).width + 1.0f,
+                     _ui.Measure(caps[index], limit, _bar.Width()).width + 1.0f, sign + spacing};
+  }
+  const StoreDetail detail = FitStores(right - leftmost, widths, spacing * 1.5f);
+  m_layout.storeDetail = detail;
+  for (std::size_t index = 0; index < stores.size(); ++index)
+  {
+    const Store& store = stores[index];
+    const StoreWidths& width = widths[index];
+    const float text = StoreWidth(width, detail) - (detail == StoreDetail::ValueOnly ? 0.0f : width.sign);
+    const float left = right - text;
+    // Without its word the amount sits in the middle of the row.
+    const bool named = detail == StoreDetail::Full || detail == StoreDetail::NoLimit;
+    const float valueTop = named ? top + labelHeight : rowMiddle - valueHeight * 0.5f;
+    if (named)
     {
-      break;
+      _ui.LabelLine({left, top, right, top + labelHeight}, store.name, label, theme.mutedText);
     }
-    const float left = right - width;
-    _ui.LabelLine({left, top, right, top + labelHeight}, store.name, label, theme.mutedText);
-    _ui.LabelLine({left, top + labelHeight, left + amountWidth, top + labelHeight + valueHeight}, amount, value, theme.text);
-    _ui.LabelLine({left + amountWidth, top + labelHeight + valueHeight * 0.25f, right, top + labelHeight + valueHeight}, cap, limit,
-                  theme.mutedText);
-    const Point center = {left - spacing * 0.5f - sign * 0.5f, top + (labelHeight + valueHeight) * 0.5f};
-    if (store.materials)
+    _ui.LabelLine({left, valueTop, left + width.amount, valueTop + valueHeight}, amounts[index], value, theme.text);
+    if (detail == StoreDetail::Full || detail == StoreDetail::NoName)
     {
-      DrawMaterialsSign(draw, center, sign, theme.needs);
+      _ui.LabelLine({left + width.amount, valueTop + valueHeight * 0.25f, right, valueTop + valueHeight}, caps[index], limit,
+                    theme.mutedText);
     }
-    else
+    right = left;
+    if (detail != StoreDetail::ValueOnly)
     {
-      DrawPropellantSign(draw, center, sign, theme.needs);
+      const Point center = {left - spacing * 0.5f - sign * 0.5f, rowMiddle};
+      if (store.materials)
+      {
+        DrawMaterialsSign(draw, center, sign, theme.needs);
+      }
+      else
+      {
+        DrawPropellantSign(draw, center, sign, theme.needs);
+      }
+      right -= width.sign;
     }
-    right = left - sign - spacing * 2.5f;
+    right -= spacing * 1.5f;
   }
   return result;
 }

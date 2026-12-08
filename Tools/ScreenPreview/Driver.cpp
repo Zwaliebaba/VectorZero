@@ -13,6 +13,7 @@
 #include "SeatFeed.h"
 #include "StarSystem.h"
 #include "SystemScreen.h"
+#include "TopBar.h"
 #include "Tuning.h"
 #include "Ui.h"
 
@@ -489,7 +490,7 @@ void Usage()
     stderr, "usage: Driver "
             "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
             "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
-            "system-run-offers> "
+            "system-run-offers|topbar-stores> "
             "<phone|tablet|desktop> [action...]\n"
             "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  hint  frame  "
             "dump:path.json\n");
@@ -683,7 +684,7 @@ int Run(int _argc, char** _argv)
       }
     }
   }
-  else if (scenario != "base-start" && scenario != "base-week1")
+  else if (scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores")
   {
     Usage();
     return 2;
@@ -748,6 +749,23 @@ int Run(int _argc, char** _argv)
   {
     runBase.emplace(run, now);
     screen = runBase->MakeScreen();
+  }
+  else if (scenario == "topbar-stores")
+  {
+    // The system screen's top bar alone, with stores whose amounts carry a tenth: 103.3 of 150 materials
+    // and 40.5 of 60 propellant, which on a phone once pushed the materials off the bar (D201).
+    screen.show = [](NeuronClient::Ui& _ui)
+    {
+      static GameApp::TopBar bar;
+      GameApp::TopBarFacts facts;
+      facts.pool.materials = {1'033, 1'500, 0, 0};
+      facts.pool.propellant = {405, 600, 0, 0};
+      facts.startSinceMonday = CommonLogic::SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR);
+      const NeuronClient::Rect bounds = _ui.Bounds();
+      _ui.Draw().FillRect(bounds, _ui.Colors().background);
+      const bool twoRows = bounds.Height() > bounds.Width();
+      static_cast<void>(bar.Show(_ui, {bounds.left, bounds.top, bounds.right, bounds.top + GameApp::TopBar::Height(_ui, twoRows)}, facts));
+    };
   }
   else if (scenario.starts_with("base-"))
   {

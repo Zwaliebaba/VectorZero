@@ -3,6 +3,7 @@
 #include "BaseScreen.h"
 
 #include "BaseArt.h"
+#include "OutpostCues.h"
 #include "SeatText.h"
 
 #include <algorithm>
@@ -124,6 +125,50 @@ constexpr NeuronClient::WidgetId UPGRADE_PICKER = NeuronClient::MakeId("base-upg
   }
   const double done = (_now - *start).InSeconds() / (_entry.finishes - *start).InSeconds();
   return static_cast<float>(std::clamp(done, 0.0, 1.0));
+}
+
+// The job under way (D201): its arc twice the old 3 pixels at the least, and heavier with the mark on a
+// dense screen, over a dim full track; its head a bright dot in a soft glow that pulses with LIVE.
+constexpr float ACTIVE_ARC_LEAST_PIXELS = 6.0f;
+// LIVE's dot in the outpost's title, as large as the top bar chip's (D201): 1.6 mm across, and never under
+// the word's x-height, about half its em.
+constexpr double LIVE_DOT_MILLIMETERS = 1.6;
+constexpr float LIVE_DOT_LEAST_EM = 0.55f;
+constexpr float ACTIVE_ARC_SHARE = 0.14f; // of the mark's radius
+
+/// The ring of the job under way just outside a mark of _mark radius about _center, _progress of the way
+/// round from the top, its head at _pulse of its full brightness.
+void DrawActiveRing(NeuronClient::DrawList& _draw, Point _center, float _mark, Color _color, Color _head, Color _shade, float _progress,
+                    float _pulse)
+{
+  const float width = std::max(ACTIVE_ARC_LEAST_PIXELS, _mark * ACTIVE_ARC_SHARE);
+  const float radius = _mark + width;
+  // The track is dark under the arc, so that the ring reads on a bright surface as on space.
+  _draw.StrokeCircle(_center, radius, width, _shade.WithAlpha(0.6f));
+  _draw.StrokeCircle(_center, radius, width * 0.3f, _color.WithAlpha(0.35f));
+  DrawArc(_draw, _center, radius, width, _color, _progress);
+  const float angle = (std::clamp(_progress, 0.0f, 1.0f) - 0.25f) * 2.0f * std::numbers::pi_v<float>;
+  const Point head = {_center.x + radius * std::cos(angle), _center.y + radius * std::sin(angle)};
+  _draw.FillGlow(head, width * 2.6f, _color.WithAlpha(0.6f * _pulse));
+  _draw.FillCircle(head, width * 0.95f, _shade);
+  _draw.FillCircle(head, width * 0.7f, _head.WithAlpha(0.55f + 0.45f * _pulse));
+}
+
+/// A job's place in the queue on a small pill: at the lower right of its mark, or, in a row of the
+/// queue, under its sign (D201).
+void DrawQueuePlace(NeuronClient::Ui& _ui, Point _at, float _mark, std::size_t _place, bool _under = false)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  TextStyle style = {_ui.Body().emPixels * 0.72f, NeuronClient::FontWeight::Bold, NeuronClient::TextAlign::Center, true};
+  const std::wstring text = QueuePlaceText(_place);
+  const NeuronClient::Size size = _ui.Measure(text, style, _mark * 4.0f);
+  const float width = size.width + _ui.Pixels(1.2);
+  const float height = size.height + _ui.Pixels(0.3);
+  const Point center = _under ? Point{_at.x, _at.y + _mark * 0.95f} : Point{_at.x + _mark * 0.74f, _at.y + _mark * 0.74f};
+  const Rect pill = {center.x - width * 0.5f, center.y - height * 0.5f, center.x + width * 0.5f, center.y + height * 0.5f};
+  _ui.Draw().FillRect(pill, theme.raised, height * 0.5f);
+  _ui.Draw().StrokeRect(pill, theme.mutedText.WithAlpha(0.7f), 1.0f, height * 0.5f);
+  _ui.LabelLine(pill, text, style, theme.text);
 }
 
 /// What a row of the queue builds: "Upgrading Mine 1", or a new module on its site.
@@ -274,6 +319,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   BaseScreenResult result;
   const NeuronClient::Theme& theme = _ui.Colors();
   m_layout = {};
+  m_pulsing = false;
 
   // Landscape: two panes or more and wider than tall. Otherwise the phone's, or a portrait tablet's.
   const bool landscape = _ui.Class() != NeuronClient::SizeClass::OneColumn && _area.Width() >= _area.Height();
@@ -594,6 +640,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     result.system = true;
   }
+  result.pulsing = m_pulsing;
   return result;
 }
 
@@ -792,9 +839,11 @@ void BaseScreen::ShowPool(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   const Color ageColor = live ? theme.accent : theme.mutedText;
   const Rect chip = {x - spacing * 0.5f, top - lineHeight * 0.2f, x + ageWidth - spacing * 0.5f, top + lineHeight * 1.2f};
   _ui.Draw().StrokeRect(chip, ageColor.WithAlpha(0.6f), 1.0f, chip.Height() * 0.5f);
+  // LIVE's dot is yellow and pulses slowly (D201); the word and the chip stay as they were.
   _ui.DrawGlyph(live ? NeuronClient::Glyph::Disc : NeuronClient::Glyph::Ring,
                 {x + spacing * 0.2f, top + (lineHeight - sign) * 0.5f, x + spacing * 0.2f + sign * 0.8f, top + (lineHeight + sign) * 0.5f},
-                ageColor);
+                live ? theme.needs.WithAlpha(PulseOpacity(m_pulseSeconds)) : ageColor);
+  m_pulsing = m_pulsing || live;
   _ui.LabelLine({x + sign * 1.4f, top, chip.right, top + lineHeight}, ageWord, bold, ageColor);
 }
 
@@ -1001,6 +1050,19 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
         name = std::format(L"Build site {:02}", site + 1);
       }
     }
+    else if (held.kind.has_value() && MarkStateOf(held.level) == ModuleMarkState::NotBuilt)
+    {
+      // A module that is not built (D201): a dashed circle, its sign faint, a small "+", its label muted.
+      _ui.Draw().FillCircle(at, mark, theme.background.WithAlpha(0.55f));
+      DrawDashedRing(_ui.Draw(), at, mark, 2.0f, theme.mutedText, 14);
+      DrawModuleSign(_ui.Draw(), *held.kind, at, mark * 0.95f, theme.text.WithAlpha(NOT_BUILT_SIGN_OPACITY));
+      const float plus = std::max(mark * 0.3f, lineHeight * 0.4f);
+      const Point plusAt = {at.x + mark * 0.74f, at.y - mark * 0.74f};
+      _ui.Draw().FillCircle(plusAt, plus, theme.raised);
+      _ui.Draw().StrokeCircle(plusAt, plus, 1.0f, theme.accent);
+      DrawPlus(_ui.Draw(), plusAt, plus * 1.1f, 1.5f, theme.accent);
+      name = NotBuiltText(*held.kind);
+    }
     else if (held.kind.has_value())
     {
       _ui.Draw().FillCircle({at.x, at.y + mark * 0.18f}, mark * 1.05f, Color{0.0f, 0.0f, 0.0f, 0.35f});
@@ -1033,17 +1095,25 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
     }
     if (queued != nullptr)
     {
-      if (queued->UnderWay())
+      // Only the job under way has a ring, and the time it has left under its label; one that waits
+      // shows its place in the queue instead (D201).
+      const QueueMark queueMark = QueueMarkOn(_base, index);
+      if (queueMark.ring)
       {
-        DrawArc(_ui.Draw(), at, mark + 3.0f, 3.0f, theme.accent, Progress(*queued, _base.now));
-        status =
-          held.kind.has_value() ? std::format(L"{} building", ModuleLevelName(queued->kind, queued->level)) : std::wstring(L"Building");
+        DrawActiveRing(_ui.Draw(), at, mark, theme.accent, theme.text, theme.background, Progress(*queued, _base.now),
+                       PulseOpacity(m_pulseSeconds));
+        m_pulsing = true;
+        const std::optional<std::wstring> upgradeTo =
+          held.kind.has_value() ? std::optional<std::wstring>{ModuleLevelName(queued->kind, queued->level)} : std::nullopt;
+        status = TimeLeftText(upgradeTo, queued->finishes - _base.now);
         statusColor = theme.accent;
       }
       else
       {
-        // Waiting: a dashed ring round the mark, where a build under way draws its arc.
-        DrawDashedRing(_ui.Draw(), at, mark + 3.0f, 2.0f, theme.mutedText, 16);
+        if (queueMark.place.has_value())
+        {
+          DrawQueuePlace(_ui, at, mark, *queueMark.place);
+        }
         status = held.kind.has_value() ? std::format(L"{} queued", ModuleLevelName(queued->kind, queued->level)) : std::wstring(L"Queued");
       }
     }
@@ -1136,10 +1206,26 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   {
     _ui.Draw().StrokeCircle(wallsAt, mark * 1.35f, 2.0f, theme.accent);
   }
-  _ui.Draw().FillCircle(wallsAt, mark, theme.background);
-  _ui.Draw().StrokeCircle(wallsAt, mark, 2.0f, _base.walls > 0 ? theme.accent : theme.mutedText);
-  DrawModuleSign(_ui.Draw(), ModuleKind::Defenses, wallsAt, mark * 0.95f, _base.walls > 0 ? theme.text : theme.mutedText);
-  if (_base.walls > 0)
+  const bool wallsBuilt = MarkStateOf(_base.walls) == ModuleMarkState::Built;
+  if (wallsBuilt)
+  {
+    _ui.Draw().FillCircle(wallsAt, mark, theme.background);
+    _ui.Draw().StrokeCircle(wallsAt, mark, 2.0f, theme.accent);
+    DrawModuleSign(_ui.Draw(), ModuleKind::Defenses, wallsAt, mark * 0.95f, theme.text);
+  }
+  else
+  {
+    // Not built (D201): a dashed circle, the sign faint, and a small "+" where a level's badge would be.
+    _ui.Draw().FillCircle(wallsAt, mark, theme.background.WithAlpha(0.55f));
+    DrawDashedRing(_ui.Draw(), wallsAt, mark, 2.0f, theme.mutedText, 14);
+    DrawModuleSign(_ui.Draw(), ModuleKind::Defenses, wallsAt, mark * 0.95f, theme.text.WithAlpha(NOT_BUILT_SIGN_OPACITY));
+    const float plus = std::max(mark * 0.3f, lineHeight * 0.4f);
+    const Point plusAt = {wallsAt.x + mark * 0.74f, wallsAt.y - mark * 0.74f};
+    _ui.Draw().FillCircle(plusAt, plus, theme.raised);
+    _ui.Draw().StrokeCircle(plusAt, plus, 1.0f, theme.accent);
+    DrawPlus(_ui.Draw(), plusAt, plus * 1.1f, 1.5f, theme.accent);
+  }
+  if (wallsBuilt)
   {
     const float badge = std::max(mark * 0.36f, lineHeight * 0.5f);
     const Point badgeAt = {wallsAt.x + mark * 0.74f, wallsAt.y - mark * 0.74f};
@@ -1151,7 +1237,7 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   {
     // Its name beside it, outside the body, as a site's is under it. Where an open sheet leaves no
     // room to the right, it goes above the badge instead, kept inside the body's area.
-    const std::wstring name = _base.walls > 0 ? ModuleLevelName(ModuleKind::Defenses, _base.walls) : std::wstring(L"Shield");
+    const std::wstring name = wallsBuilt ? ModuleLevelName(ModuleKind::Defenses, _base.walls) : NotBuiltText(ModuleKind::Defenses);
     const float width = _ui.Measure(name, bold, _area.Width()).width + 2.0f * labelPad + _ui.Pixels(1.0);
     const float height = lineHeight + labelPad;
     Rect label = {wallsAt.x + mark + _ui.Pixels(0.8), wallsAt.y - height * 0.5f, wallsAt.x + mark + _ui.Pixels(0.8) + width,
@@ -1163,7 +1249,7 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       label = {left, bottom - height, left + width, bottom};
     }
     _ui.Draw().FillRect(label, theme.background.WithAlpha(0.82f), _ui.Pixels(0.8));
-    _ui.LabelLine(label, name, boldCenter, _base.walls > 0 ? theme.text : theme.mutedText);
+    _ui.LabelLine(label, name, boldCenter, wallsBuilt ? theme.text : theme.mutedText);
     if (_ui.Area(NeuronClient::MakeId("base-walls-label"), label))
     {
       m_selected = WALLS;
@@ -1172,13 +1258,16 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       m_markPlace.reset();
     }
   }
-  if (wallsQueued != nullptr && wallsQueued->UnderWay())
+  const QueueMark wallsMark = QueueMarkOn(_base, WALLS);
+  if (wallsQueued != nullptr && wallsMark.ring)
   {
-    DrawArc(_ui.Draw(), wallsAt, mark + 3.0f, 3.0f, theme.accent, Progress(*wallsQueued, _base.now));
+    DrawActiveRing(_ui.Draw(), wallsAt, mark, theme.accent, theme.text, theme.background, Progress(*wallsQueued, _base.now),
+                   PulseOpacity(m_pulseSeconds));
+    m_pulsing = true;
   }
-  else if (wallsQueued != nullptr)
+  else if (wallsMark.place.has_value())
   {
-    DrawDashedRing(_ui.Draw(), wallsAt, mark + 3.0f, 2.0f, theme.mutedText, 16);
+    DrawQueuePlace(_ui, wallsAt, mark, *wallsMark.place);
   }
   if (_ui.Area(NeuronClient::MakeId("base-walls"), m_layout.walls))
   {
@@ -1228,15 +1317,17 @@ void BaseScreen::ShowQueue(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
     const Point ringAt = {row.left + spacing * 0.5f + ring * 0.5f, row.Center().y};
     if (building)
     {
-      // How far along it is, as an arc round its ring, as on its site.
-      _ui.Draw().StrokeCircle(ringAt, ring * 0.5f, 1.5f, theme.mutedText.WithAlpha(0.4f));
-      DrawArc(_ui.Draw(), ringAt, ring * 0.5f, 3.0f, theme.accent, Progress(entry, _base.now));
-    }
-    else
-    {
-      DrawDashedRing(_ui.Draw(), ringAt, ring * 0.5f, 1.5f, theme.mutedText, 10);
+      // How far along it is, as the ring on its site has it (D201).
+      DrawActiveRing(_ui.Draw(), ringAt, ring * 0.42f, theme.accent, theme.text, theme.background, Progress(entry, _base.now),
+                     PulseOpacity(m_pulseSeconds));
+      m_pulsing = true;
     }
     DrawModuleSign(_ui.Draw(), entry.kind, ringAt, ring * 0.5f, theme.text);
+    if (!building)
+    {
+      // One that waits has no ring, only its place in the queue (D201).
+      DrawQueuePlace(_ui, ringAt, ring * 0.5f, i + 1, true);
+    }
 
     const float textLeft = ringAt.x + ring * 0.5f + spacing;
     const std::wstring when = DurationText(entry.finishes - _base.now);
@@ -1356,12 +1447,18 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   _ui.LabelLine({_area.left, y, _area.left + kindWidth, y + line * 1.6f}, kind, regular, theme.text);
   if (!_base.pool.reportedAt.has_value())
   {
-    const float width = _ui.Measure(L"LIVE", small, _area.Width()).width + spacing * 2.2f;
+    // Its dot is yellow and pulses slowly (D201), as large as the top bar's: LIVE_DOT_MILLIMETERS across, and
+    // never under the word's x-height. The word and the border stay as they were.
+    const float dot = std::max(_ui.Pixels(LIVE_DOT_MILLIMETERS) * 0.5f, small.emPixels * LIVE_DOT_LEAST_EM * 0.5f);
+    const float pad = spacing * 0.45f;
+    const float wordLeft = pad + 2.0f * dot + pad * 0.8f;
+    const float width = wordLeft + _ui.Measure(L"LIVE", small, _area.Width()).width + pad * 1.5f;
     const Rect badge = {_area.left + kindWidth + spacing, y + line * 0.25f, _area.left + kindWidth + spacing + width, y + line * 1.35f};
     _ui.Draw().FillRect(badge, theme.accent.WithAlpha(0.12f));
     _ui.Draw().StrokeRect(badge, theme.accent.WithAlpha(0.7f), 1.0f);
-    _ui.Draw().FillCircle({badge.left + spacing * 0.6f, badge.Center().y}, spacing * 0.22f, theme.accent);
-    _ui.LabelLine({badge.left + spacing * 1.1f, badge.top, badge.right, badge.bottom}, L"LIVE", small, theme.accent);
+    _ui.Draw().FillCircle({badge.left + pad + dot, badge.Center().y}, dot, theme.needs.WithAlpha(PulseOpacity(m_pulseSeconds)));
+    m_pulsing = true;
+    _ui.LabelLine({badge.left + wordLeft, badge.top, badge.right, badge.bottom}, L"LIVE", small, theme.accent);
   }
   y += line * 1.6f;
   _ui.Draw().FillRect({_area.left, y + line * 0.2f, _area.right, y + line * 0.2f + 1.0f}, theme.mutedText.WithAlpha(0.3f));
