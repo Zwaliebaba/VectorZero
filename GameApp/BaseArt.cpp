@@ -191,21 +191,10 @@ void DrawModuleSign(DrawList& _draw, ModuleKind _kind, Point _center, float _siz
     Polyline(_draw, _center, half, width, _color, {{-0.45f, 0.2f}, {0.45f, 0.2f}});
     break;
   case ModuleKind::Defenses:
-    // A wall with battlements.
-    Polyline(_draw, _center, half, width, _color,
-             {{-0.8f, 0.75f},
-              {-0.8f, -0.6f},
-              {-0.45f, -0.6f},
-              {-0.45f, -0.25f},
-              {-0.15f, -0.25f},
-              {-0.15f, -0.6f},
-              {0.15f, -0.6f},
-              {0.15f, -0.25f},
-              {0.45f, -0.25f},
-              {0.45f, -0.6f},
-              {0.8f, -0.6f},
-              {0.8f, 0.75f}},
-             true);
+    // The Shield (D198): an energy dome, an arc over a short base line, with a faint arc inside it (D201).
+    Polyline(_draw, _center, half, width, _color, {{-0.9f, 0.4f}, {0.9f, 0.4f}});
+    ArcIn(_draw, _center, half, width, _color, {0.0f, 0.4f}, 0.78f, 0.5f, 1.0f);
+    ArcIn(_draw, _center, half, width, _color.WithAlpha(_color.alpha * 0.4f), {0.0f, 0.4f}, 0.44f, 0.5f, 1.0f);
     break;
   case ModuleKind::Dock:
     // A berth open to the top, with two moorings.

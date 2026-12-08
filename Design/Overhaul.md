@@ -1139,6 +1139,14 @@ ADR-043 and ADR-040 hold the engineering.
 - A floor on each disc, which flattens a giant and its moons to one size far out.
 - Shrinking one body alone to make room.
 
+**Decided (D201). The outpost screen's cues.** The owner chose these from options put to them on 8 December 2026:
+- **LIVE** has a yellow dot that pulses slowly, from 35% to full on a 2-second sine; the word and the border are as they were.
+- **The Shield's sign** is an energy dome, an arc over a short base line with a faint arc inside, in place of the battlements left from the walls.
+- **The job being built** is plain to see: a ring twice as heavy over a dim track, its head a bright dot in a soft glow that pulses with LIVE, and the time it has left under its label ("Shipyard 2 · 1 h 7 min left"). A job that waits has no ring, only its place in the queue ("2nd").
+- **A module that is not built**, the Shield on a fresh base, is a ghost: a dashed circle, its sign faint, a small "+" and its label muted, "Shield · not built". A tap opens the same sheet, with the build.
+
+ADR-041 holds the engineering.
+
 ### 2.18 A 3D system view (D200)
 
 **Decided (D200).** The owner approved the mockups on 8 December 2026: "Approved, build it". It is built in slices, the game playable after each, and the system map in use today stays until the new view replaces it. G0 waits for it. ADR-045 holds the engineering. The mockups are in `Design/Mockups/D200/`. They were rendered by `Tools/SystemViewMockup/Mockup.py` from Valen's real layout on day 2 at 08:26, 48,360 s into the run, as `MakeValen` places it:

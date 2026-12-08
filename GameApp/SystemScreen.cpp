@@ -468,7 +468,15 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     const BaseSnapshot rail = RailOver(shown, _feed, start);
     // The footer along the foot of the outpost too (D179), under its rail.
     const Rect footer = {content.left, content.bottom - _ui.TargetPixels() * 0.8f, content.right, content.bottom};
+    // LIVE and the job being built pulse while the screen is awake, as the star moves, and rest after (D201).
+    const bool awake = _wallMilliseconds < m_starAwakeUntil.value_or(_wallMilliseconds);
+    shown->screen.SetPulseClock(awake ? std::optional<double>{static_cast<double>(_wallMilliseconds) / 1000.0} : std::nullopt);
     const BaseScreenResult planet = shown->screen.Show(_ui, {content.left, content.top, content.right, footer.top}, rail, shown->orders);
+    if (planet.pulsing && awake)
+    {
+      result.redrawAfterWallMilliseconds =
+        std::min(result.redrawAfterWallMilliseconds.value_or(STAR_FRAME_MILLISECONDS), STAR_FRAME_MILLISECONDS);
+    }
     m_footerTab = ShowFooter(_ui, footer, true);
     result.queued = planet.queued;
     if (planet.jump.has_value())

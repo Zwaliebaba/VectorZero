@@ -210,6 +210,7 @@
     <ClInclude Include="MapSubject.h" />
     <ClInclude Include="OfferSheet.h" />
     <ClInclude Include="OpportunityRail.h" />
+    <ClInclude Include="OutpostCues.h" />
     <ClInclude Include="PlainWords.h" />
     <ClInclude Include="RaidRail.h" />
     <ClInclude Include="RunFile.h" />
@@ -263,6 +264,7 @@
     <ClCompile Include="MapSubject.cpp" />
     <ClCompile Include="OfferSheet.cpp" />
     <ClCompile Include="OpportunityRail.cpp" />
+    <ClCompile Include="OutpostCues.cpp" />
     <ClCompile Include="PlainWords.cpp" />
     <ClCompile Include="RaidRail.cpp" />
     <ClCompile Include="RunFile.cpp" />
