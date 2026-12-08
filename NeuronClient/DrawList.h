@@ -47,10 +47,11 @@ enum class PlanetMaterial : std::uint8_t
 /// The colours of a procedural surface (PlanetPS.hlsl): which land, sea, cloud and air a body has.
 enum class SurfacePalette : std::uint8_t
 {
-  Temperate, // ocean, sand and dry land, polar ice, heavy cloud
-  Rust,      // dust plains and dark basins, thin haze
-  Ice,       // blue-white plains and cracks
-  Ash        // grey rock, no air to speak of
+  IceShell, // an ice-shelled moon over a tidally warmed ocean (D194): bright ice, reddish-brown lineae and chaos, no air
+  Rust,     // dust plains and dark basins, a faint ochre haze
+  Ice,      // blue-white plains and cracks, a faint haze at most
+  Ash,      // grey rock, no air
+  GasGiant  // no surface: banded cloud decks, storm ovals, a strong limb darkening (D196)
 };
 
 /// The seeds a procedural surface takes: one less than the span the shader unpacks them by.

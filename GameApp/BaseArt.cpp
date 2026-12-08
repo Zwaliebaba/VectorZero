@@ -25,7 +25,7 @@ SurfaceLook SurfaceFor(std::wstring_view _name) noexcept
   SurfaceLook look{static_cast<SurfacePalette>(hash % 4u), hash % NeuronClient::SURFACE_SEED_SPAN};
   if (_name == L"Cradle")
   {
-    look.palette = SurfacePalette::Temperate;
+    look.palette = SurfacePalette::IceShell;
   }
   else if (_name == L"Veil")
   {
@@ -38,6 +38,10 @@ SurfaceLook SurfaceFor(std::wstring_view _name) noexcept
   else if (_name == L"Marrow")
   {
     look.palette = SurfacePalette::Ash;
+  }
+  else if (_name == L"Hollin")
+  {
+    look.palette = SurfacePalette::GasGiant; // a super-Jupiter (D193, D196)
   }
   return look;
 }

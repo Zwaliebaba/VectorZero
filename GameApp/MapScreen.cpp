@@ -1947,9 +1947,30 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       }
       const auto material =
         item.mark.index >= 6 ? NeuronClient::PlanetMaterial::Ice : static_cast<NeuronClient::PlanetMaterial>(item.mark.index % 3u);
-      const Color air =
-        material == NeuronClient::PlanetMaterial::Rock ? Color{0.65f, 0.35f, 0.19f, 0.16f} : Color{0.24f, 0.56f, 0.91f, 0.30f};
-      if (item.radiusPixels > bodyRadius * 2.0f && item.fade >= 1.0f)
+      Color air = material == NeuronClient::PlanetMaterial::Rock ? Color{0.65f, 0.35f, 0.19f, 0.16f} : Color{0.24f, 0.56f, 0.91f, 0.30f};
+      // A group drawn as one world is drawn as its primary when that is a gas giant, as Hollin is (D196);
+      // otherwise as its first body.
+      SurfaceLook look = SurfaceFor(item.caption.name);
+      if (item.groupRepresentative && item.mark.index < system.BodyCount())
+      {
+        const CommonLogic::BodyId body{static_cast<std::uint16_t>(item.mark.index)};
+        const SurfaceLook primary = SurfaceFor(Widen(system.GroupAt(system.BodyAt(body).group).name));
+        if (primary.palette == NeuronClient::SurfacePalette::GasGiant)
+        {
+          look = primary;
+        }
+      }
+      if (confined)
+      {
+        // A halo only where there is air to make one (D194): a faint ochre round Rust, a fainter blue
+        // round Ice, cream round a gas giant (D196), and none round an ice shell or bare rock.
+        using NeuronClient::SurfacePalette;
+        air = look.palette == SurfacePalette::Rust       ? Color{0.65f, 0.35f, 0.19f, 0.12f}
+              : look.palette == SurfacePalette::Ice      ? Color{0.45f, 0.65f, 0.85f, 0.08f}
+              : look.palette == SurfacePalette::GasGiant ? Color{0.85f, 0.76f, 0.60f, 0.10f}
+                                                         : Color{0.0f, 0.0f, 0.0f, 0.0f};
+      }
+      if (item.radiusPixels > bodyRadius * 2.0f && item.fade >= 1.0f && air.alpha > 0.0f)
       {
         draw.FillGlow(at, item.radiusPixels * PLANET_ATMOSPHERE_SCALE, air);
         draw.StrokeCircle(at, item.radiusPixels + 1.0f, 1.8f, air);
@@ -1958,7 +1979,6 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       if (confined)
       {
         // The system screen's bodies have their procedural surfaces, as the outpost draws them (D181).
-        const SurfaceLook look = SurfaceFor(item.caption.name);
         draw.FillSurface(at, item.radiusPixels, look.palette, look.seed, Color{lit, lit, lit, item.fade < 1.0f ? 0.75f : 1.0f},
                          static_cast<float>(light.right), static_cast<float>(light.up), static_cast<float>(light.toward));
       }
