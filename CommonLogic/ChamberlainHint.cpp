@@ -72,37 +72,6 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
   return hint;
 }
 
-/// The body nearest _from at _now, other than _from and _home, that the seat has no survey of: where a
-/// survey ship goes next. From Cradle that is Veil (D184); from Veil, once it is surveyed, Marrow
-/// (D192). No body is named: the map's positions choose.
-[[nodiscard]] std::optional<BodyId> SurveyTarget(const PlaceView& _view, const StarSystem& _system, BodyId _from, BodyId _home,
-                                                 SimTime _now)
-{
-  if (_from.index >= _system.BodyCount())
-  {
-    return std::nullopt;
-  }
-  const double seconds = _now.InSeconds();
-  const Vec2 here = _system.BodyPositionAt(_from, seconds);
-  std::optional<BodyId> nearest;
-  double nearestMeters = 0.0;
-  for (std::size_t index = 0; index < _system.BodyCount(); ++index)
-  {
-    const BodyId body{static_cast<std::uint16_t>(index)};
-    if (body == _from || body == _home || _view.FindSurvey(body) != nullptr)
-    {
-      continue;
-    }
-    const double meters = Distance(here, _system.BodyPositionAt(body, seconds));
-    if (!nearest.has_value() || meters < nearestMeters)
-    {
-      nearest = body;
-      nearestMeters = meters;
-    }
-  }
-  return nearest;
-}
-
 /// The first docked survey ship of the home outpost, wherever it is docked.
 [[nodiscard]] const ShipReport* DockedSurveyShip(const OutpostReport& _home)
 {
@@ -170,6 +139,33 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
 
 } // namespace
 
+std::optional<BodyId> NextSurveyTarget(const PlaceView& _view, const StarSystem& _system, BodyId _from, BodyId _home, SimTime _now)
+{
+  if (_from.index >= _system.BodyCount())
+  {
+    return std::nullopt;
+  }
+  const double seconds = _now.InSeconds();
+  const Vec2 here = _system.BodyPositionAt(_from, seconds);
+  std::optional<BodyId> nearest;
+  double nearestMeters = 0.0;
+  for (std::size_t index = 0; index < _system.BodyCount(); ++index)
+  {
+    const BodyId body{static_cast<std::uint16_t>(index)};
+    if (body == _from || body == _home || _view.FindSurvey(body) != nullptr)
+    {
+      continue;
+    }
+    const double meters = Distance(here, _system.BodyPositionAt(body, seconds));
+    if (!nearest.has_value() || meters < nearestMeters)
+    {
+      nearest = body;
+      nearestMeters = meters;
+    }
+  }
+  return nearest;
+}
+
 std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSystem& _system, SimTime _now)
 {
   std::vector<ChamberlainHint> pending;
@@ -234,7 +230,7 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
     hint.kind = HintKind::SurveyShip;
     hint.site = SiteFor(state, ModuleKind::Shipyard);
     hint.shipKind = ShipKind::Survey;
-    const std::optional<BodyId> target = SurveyTarget(_view, _system, home.body, home.body, _now);
+    const std::optional<BodyId> target = NextSurveyTarget(_view, _system, home.body, home.body, _now);
     const ShipReport* docked = DockedSurveyShip(home);
     bool queued = false;
     for (const QueuedShipReport& ship : home.ships)
@@ -303,7 +299,7 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
   {
     if (const ShipReport* docked = DockedSurveyShip(home); docked != nullptr)
     {
-      if (const std::optional<BodyId> target = SurveyTarget(_view, _system, docked->body, home.body, _now); target.has_value())
+      if (const std::optional<BodyId> target = NextSurveyTarget(_view, _system, docked->body, home.body, _now); target.has_value())
       {
         ChamberlainHint hint;
         hint.kind = HintKind::SurveyOnward;

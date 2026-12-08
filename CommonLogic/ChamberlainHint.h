@@ -12,6 +12,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace CommonLogic
@@ -76,6 +77,12 @@ struct ChamberlainHint
 
   [[nodiscard]] friend bool operator==(const ChamberlainHint&, const ChamberlainHint&) noexcept = default;
 };
+
+/// The body nearest _from at _now, other than _from and _home, that the seat whose view is _view has
+/// no survey of: where a survey ship goes next. From Cradle that is Veil (D184); from Veil, once it
+/// is surveyed, Marrow (D192). No body is named: the map's positions choose.
+[[nodiscard]] std::optional<BodyId> NextSurveyTarget(const PlaceView& _view, const StarSystem& _system, BodyId _from, BodyId _home,
+                                                     SimTime _now);
 
 /// The hints shown at _now to the seat whose view is _view, at most MAX_SHOWN_HINTS, in HintKind's
 /// order, read from the first outpost of the view (the home outpost) and the client's own _system.

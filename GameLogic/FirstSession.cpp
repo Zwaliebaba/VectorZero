@@ -2,9 +2,12 @@
 
 #include "FirstSession.h"
 
+#include "ChamberlainHint.h"
 #include "Module.h"
+#include "PlaceView.h"
 #include "ResearchTree.h"
 #include "ShipKind.h"
+#include "StarSystem.h"
 #include "Universe.h"
 
 #include <algorithm>
@@ -35,6 +38,36 @@ constexpr std::int64_t MINUTES_PER_DAY = 24 * MINUTES_PER_HOUR;
 }
 
 } // namespace
+
+std::optional<std::string> OnwardSurvey(const Universe& _universe, CommonLogic::SeatId _seat, CommonLogic::EmpireId _empire,
+                                        CommonLogic::SimTime _now)
+{
+  const CommonLogic::PlaceView& view = _universe.View(_seat);
+  if (!view.Surveys().empty() || _universe.Outposts().empty())
+  {
+    return std::nullopt;
+  }
+  const World& world = _universe.Truth();
+  const CommonLogic::BodyId home = world.SettlementAt(_universe.Outposts().front().SettlementOf()).body;
+  // The seat's own map, as the client draws it and the hints read it (ADR-014): the world's has bodies,
+  // such as the raiders' base, that the seat does not know.
+  const CommonLogic::StarSystem system = CommonLogic::MakeSystem(world.SystemOf());
+  for (const Ship& ship : _universe.Ships())
+  {
+    if (ship.empire != _empire || ship.kind != CommonLogic::ShipKind::Survey || ship.errand != CommonLogic::ShipErrand::Survey ||
+        ship.state != ShipState::Flying || !ship.flight.has_value() || ship.flight->arrival <= _now)
+    {
+      continue;
+    }
+    const CommonLogic::BodyId first = ship.flight->to;
+    const std::optional<CommonLogic::BodyId> next = CommonLogic::NextSurveyTarget(view, system, first, home, _now);
+    if (next.has_value())
+    {
+      return std::format("then: survey ship on to {}, after {} is heard", system.BodyAt(*next).name, system.BodyAt(first).name);
+    }
+  }
+  return std::nullopt;
+}
 
 std::vector<InFlight> ThingsInFlight(const Universe& _universe, CommonLogic::EmpireId _empire, CommonLogic::SimTime _now)
 {
@@ -118,6 +151,10 @@ std::optional<CommonLogic::MilestoneRecord> FirstSessionAt(const Universe& _univ
   for (const InFlight& thing : things)
   {
     record.detail += std::format("; {}, {}", thing.what, thing.due.has_value() ? "due in " + DueIn(*thing.due - _now) : "waiting");
+  }
+  if (const std::optional<std::string> then = OnwardSurvey(_universe, _seat, _empire, _now); then.has_value())
+  {
+    record.detail += "; " + *then;
   }
   return record;
 }
