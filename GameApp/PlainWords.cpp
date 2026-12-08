@@ -36,7 +36,7 @@ struct AnswerDeeds
     {L"One ship of the guard flies past them without stopping and reports who they are and how strong.",
      L"That ship is away for the round trip, and the guard is one smaller meanwhile.", L"send a ship to scout them"}, // Shadow
     {L"The guard goes out and fights them on their way in, if the odds are within your limit. Ships coming in behind it are protected.",
-     L"The guard fights without its walls.", L"send the guard out to meet them"}, // CoverTheApproach
+     L"The guard fights outside the shield.", L"send the guard out to meet them"}, // CoverTheApproach
     {L"{0} keeps its people and stores and waits for help.",
      L"If no help comes before the siege can end, raiders take half the store above the reserve, and {0} makes nothing for a week.",
      L"hold out"}, // Hold

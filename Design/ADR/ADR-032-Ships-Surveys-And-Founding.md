@@ -1,5 +1,7 @@
 # ADR-032 — Ships, surveys and founding
 
+> **Note (D198, 8 December 2026).** The module this record calls Defences, and the base's walls, is the Shield on screen now. Only the text changed: `ModuleKind::Defenses`, the `walls` fields and the save keep their names.
+
 Status: accepted, 7 December 2026. Written with SA.3 of stage A (`MvpPlan.md` 2.1).
 
 ## Context

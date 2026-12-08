@@ -127,7 +127,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   std::wstring subtitle;
   if (walls)
   {
-    title = held.kind.has_value() ? ModuleLevelName(ModuleKind::Defenses, held.level) : std::wstring(L"Walls");
+    title = held.kind.has_value() ? ModuleLevelName(ModuleKind::Defenses, held.level) : std::wstring(L"Shield");
     subtitle = queued != nullptr ? std::wstring(queued->UnderWay() ? L"Round the base · building" : L"Round the base · queued")
                                  : std::wstring(L"Round the base · on no site");
   }

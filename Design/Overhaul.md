@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest (D189, D194, D196, D197, 2.17). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) stand until SA.9 retires them, and the work in flight on them stays on hold (D87).
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the defence module's name, the Shield (D198). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -1069,6 +1069,8 @@ ADR-043 holds the engineering.
 - Unclamped scaling, which loses the sun far out and floods the map close in.
 - Scaling the planets too, which the owner did not ask for.
 
+**Decided (D198). The defence module is called the Shield.** One name on every screen: "Shield" where none is built, "Shield 1", "Shield 2" and up once it is, and "A shield round the base, which fights on its own" as its description. The research that opens Shield 2 and up, Dug-in defences, is called Hardened shield. D54's "inside the walls" becomes "behind the shield", in what the player reads and in the design's prose; the rule is unchanged. Only text changes: the code keeps `ModuleKind::Defenses` and its `walls` fields, and the save and the logs' column names are as they were. This document's decisions before D198 (D131 to D137, and section 3's measurements) keep "Defences", "the walls" and "Dug-in defences" as they were written; they mean the Shield and Hardened shield.
+
 **Decided (D199). Map disc sizes are ordered by true radius.** The owner spotted the problem at the home framing. The map drew Marrow, a moon, about four times larger than Hollin, its primary of 8 Jupiter masses:
 - Hollin was a group mark at a fixed 4.5 or 9 mm (D176).
 - Marrow was a body disc of up to 22 mm, shrunk only to keep clear of its neighbours.
@@ -1148,7 +1150,7 @@ ADR-043 and ADR-040 hold the engineering.
 - **Shipyard:** survey, freighter, settler and guard ships.
 - **Array:** the reach of the sensors, and so how far the player sees live.
 - **Lab:** research (D89).
-- **Defences:** dug-in strength for the base; today's dug-in point. They are the base's walls, levelled like a module but on no build site (D131). Level 1 needs only Command 1 and no research; the Dug-in defences research unlocks level 2 and up (D133).
+- **Defences (now the Shield, D198):** dug-in strength for the base; today's dug-in point. They are the base's walls, levelled like a module but on no build site (D131). Level 1 needs only Command 1 and no research; the Dug-in defences research (now Hardened shield, D198) unlocks level 2 and up (D133).
 - **Dock:** berths for ships, and the hub for convoys and traders. It limits how many ships a base supports.
 - **Habitat:** staffing (D98).
 
@@ -1200,7 +1202,7 @@ A raid, a sack and a guard therefore mean the same here as in Arden.
 | Lab | 3 | 1, 3, 6 | 2/0, 2/0, 4/1 | Lab 1 opens tier 1, Lab 2 tier 2, and Lab 3 tiers 3 and 4. Cradle only (D89). |
 | Shipyard | 3 | 1, 4, 7 | 2/0, 2/0, 6/2 | Shipyard 1 builds the survey ship. Shipyard 2 builds the settler and the guard ship. Shipyard 3 builds the freighter (stage B). |
 | Array | 4 | 1, 3, 5, 7 | 2/0 at levels 1–3, then 4/0 | Hard-burn, low-burn and coasting reach: 40 AU/0.3 AU/100,000 km; 40/1/200,000; 100/3/300,000; 100/10/400,000. Levels 3 and 4 need Deep array. Command's own sensor is 1 AU/0.1 AU/50,000 km, Pale Harbor's class. |
-| Defences | 5 | 3–7 | 2/0 at levels 1–3, then 4, 6 | Dug-in points 1, 2, 3, 4, 5. Takes no site (D131). Level 1 needs only Command 1 and no research; levels 2 and up need Dug-in defences (D133). |
+| Defences (now the Shield, D198) | 5 | 3–7 | 2/0 at levels 1–3, then 4, 6 | Dug-in points 1, 2, 3, 4, 5. Takes no site (D131). Level 1 needs only Command 1 and no research; levels 2 and up need Dug-in defences (now Hardened shield, D198) (D133). |
 | Dock | 5 | 3–7 | 2/0 at levels 1–3, then 3, 4 | Berths beyond Command's 2: 2, 4, 6, 8, 10 |
 
 **Staffing (D98), chosen.** A staffed module needs one staff at levels 1 and 2, two at levels 3 and 4, and so on. Command and Habitat need none.
@@ -1214,7 +1216,7 @@ A raid, a sack and a guard therefore mean the same here as in Arden.
 | Reach | Settler ship | Freighter | Governor's charter | — |
 | Sight | Deep array | Picket buoy | Survey drone | — |
 | Drive | Low-thrust drive | Hard-burn drive | Running dark | — |
-| Guard | Guard ship | Dug-in defences | Convoy escort | Relief standing order |
+| Guard | Guard ship | Dug-in defences (now Hardened shield, D198) | Convoy escort | Relief standing order |
 
 Each tier has one cost and one time, except the charter:
 

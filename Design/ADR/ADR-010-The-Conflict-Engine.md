@@ -40,12 +40,12 @@ The event's value is the arrival time. A flight replaced before it began does no
 
 **Hostility is a list of pairs.** The Ruler's Desk declares the player and the raiders hostile. The scale loads of S3.8 declare nothing, so their forces still only look at one another.
 
-**When a force arrives**, everything docked at that body is grouped into sides, one side per empire. Forces taken inside the walls are not counted. The arriving force's side then meets each hostile side in turn, by section 13:
+**When a force arrives**, everything docked at that body is grouped into sides, one side per empire. Forces taken behind the shield are not counted. The arriving force's side then meets each hostile side in turn, by section 13:
 - **The side there first** holds the field on a tie. A side is there from when its first force came.
 - **Dug in.** A guard at its own settlement that was there first is dug in. Relief that arrives after the attacker is not, as responses 3 of section 13 already say.
 - **The newcomer decides first.** It counts the enemy as its band shows, never under 1 a force, plus the dug-in point. If the odds are worse than it accepts, it withdraws whole.
 - **Then the incumbent decides.** If it refuses and it is not dug in, it withdraws. If it refuses and it is dug in, the guard rule applies:
-  - inside the walls: it is taken inside;
+  - behind the shield (`GuardRule::InsideTheWalls`; D54's phrase since D198): it is taken inside;
   - withdraw: it leaves for the region's nearest other settlement.
 - **If both accept, they fight.** The die is thrown from the run's generator for every fight, decisive or not, so the generator's stream does not depend on the result. Losses fall on a side's forces in the order of their ids. The side that does not hold falls back.
 

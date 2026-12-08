@@ -34,7 +34,7 @@ std::wstring_view ModuleLabel(ModuleKind _kind) noexcept
   case ModuleKind::Lab:
     return L"Lab";
   case ModuleKind::Defenses:
-    return L"Defences";
+    return L"Shield"; // D198
   case ModuleKind::Dock:
     return L"Dock";
   case ModuleKind::Habitat:

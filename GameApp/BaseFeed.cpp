@@ -97,7 +97,7 @@ std::vector<std::wstring> BaseFeed::Gives(ModuleKind _kind, std::int32_t _level)
   case ModuleKind::Array:
     return {L"Sees further, and sees more of what it sees"};
   case ModuleKind::Defenses:
-    return {L"Walls round the base, which fight on their own"};
+    return {L"A shield round the base, which fights on its own"};
   case ModuleKind::Dock:
     return {L"Berths for more ships"};
   }

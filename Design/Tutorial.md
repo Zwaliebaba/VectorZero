@@ -298,7 +298,7 @@ The raid-plan vocabulary of MvpPlan 14 can say all of this. The raider's moves a
 - **Numbers with their clock.** "12:05 at Skerry", "you hear at 12:07". Never a number the rules do not compute.
 - **Calm and dry.** A household officer who has served aboard through raids before. No exclamation marks, no jokes about a loss, and never "simply", "just" or "easy".
 - **Never more than you know.** She speaks of what has reached the ship. "The report says", "you heard at 21:22". She never names a ship you could not see until the report has told you of it.
-- **She says why**, once. "Inside its walls the guard counts one more. Outside, it counts what it is."
+- **She says why**, once. "Behind the shield the guard counts one more. Outside, it counts what it is."
 
 Two example lines:
 
@@ -376,7 +376,7 @@ The band reads "**EXERCISE** · 2 of 5". Before the first step: "**+2 h 58 min.*
 
 **Step 2.8, by the answer chosen.** Every figure is the model's at 21:43.
 
-- **Raise the alert.** "**They turned away.** Inside its walls the guard counts one more, and they would not fight it. Skerry made a quarter less for ten hours." (25) Then a quiet link: "What if the guard had gone out? ›" It opens one card: "**It would have met three ships, not two.** The third showed no light. Out of its walls, the guard would have lost at least a point." (26)
+- **Raise the alert.** "**They turned away.** Behind the shield the guard counts one more, and they would not fight it. Skerry made a quarter less for ten hours." (25) Then a quiet link: "What if the guard had gone out? ›" It opens one card: "**It would have met three ships, not two.** The third showed no light. Outside the shield, the guard would have lost at least a point." (26)
 - **Scout them.** "**Your scout saw three ships, not two.** One had its drive off. With one ship away, the guard stayed in, and they turned away." (24)
 - **Meet them outside.** The staged failure (section 7).
 
@@ -459,7 +459,7 @@ Figures in chapter 5 are the run's, read when shown: the court ship's light to e
 | # | On screen | Calder | The player | Moves on when |
 |---|---|---|---|---|
 | F1 | The outcome card: "**The Skerry Guard met three ships.** It lost a point and holds the field. The raiders fell back." | **What you couldn't see.** Three ships came, not two. The third had its drive off, so it showed no light. Your guard went out against what it could see, and lost {a point}. (33) | Next | Next |
-| F2 | The map, replaying the approach: the two marks, then the third appearing where it braked, then the fight | **Why.** Inside its walls the guard counts one more, and they would not have fought it. Outside, it counts what it is, and it fought blind. (26) | Next | Next |
+| F2 | The map, replaying the approach: the two marks, then the third appearing where it braked, then the fight | **Why.** Behind the shield the guard counts one more, and they would not have fought it. Outside, it counts what it is, and it fought blind. (26) | Next | Next |
 | F3 | Two buttons: [ Try again ] (primary) and "Go on" (quiet) | **Try again?** Back to 12:00. Think about what you can't see. (11) | Taps one | — |
 
 **Try again** returns to the start of step 2.3 at Mon 12:00, with the card closed and nothing sent. A test holds that the run is the same as at the first attempt. Every answer is open again. If the player chooses "Meet them outside" a second time, the same thing happens, and F3 offers only "Go on".
@@ -470,7 +470,7 @@ Figures in chapter 5 are the run's, read when shown: the court ship's light to e
 
 - step 2.2 said that a ship with its drive off shows nothing;
 - the card's band said "strength 1 to 3";
-- the answer's Risk line said "The guard fights without its walls".
+- the answer's Risk line said "The guard fights outside the shield".
 
 The failure was a risk the player was shown (D11). Calder's explanation names those three things and adds no rule.
 
@@ -577,7 +577,7 @@ A test holds every step's text, filled from the model, to its budget at all thre
 | Answers; Does and Risk | 2.5 | "what it does and what it risks" |
 | In motion; confirmed | 2.6, 2.7 | the card's words |
 | Handled for you | 2.8 | the card's group |
-| The guard's walls; out of the walls | 2.8 or F2 | "Inside its walls the guard counts one more" |
+| The guard's shield; outside the shield (D198) | 2.8 or F2 | "Behind the shield the guard counts one more" |
 | Standing orders; governor | 3.2 | "what Skerry does when you can't reach it" |
 | The default ⛨ | 3.3 | "the safest answer the rules know" |
 | An aim; the aims card | 4.2 | "what you're working towards" |
