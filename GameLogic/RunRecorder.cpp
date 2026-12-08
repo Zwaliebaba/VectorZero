@@ -458,7 +458,7 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
       queue += std::format("{}{}{}", queue.empty() ? "" : ", ", CommonLogic::ResearchName(queued.item),
                            queued.done.has_value() ? " under way" : " waiting");
     }
-    return std::format("research of empire {} as of {}: {}", research->empire.index, FormatRunTime(research->asOf),
+    return std::format("research of empire {} as of {}: {}", research->empire.index, runTime(research->asOf),
                        queue.empty() ? std::string("nothing queued") : queue);
   }
   if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
