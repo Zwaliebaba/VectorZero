@@ -83,7 +83,7 @@ std::string_view ResearchName(ResearchItem _item) noexcept
   case ResearchItem::GuardShip:
     return "Guard ship";
   case ResearchItem::DugInDefenses:
-    return "Dug-in defences"; // the design's spelling, on screen; the identifier spells the SDK's (R11)
+    return "Hardened shield"; // its name on screen (D198); the identifier keeps the old name in the SDK's spelling (R11)
   case ResearchItem::ConvoyEscort:
     return "Convoy escort";
   case ResearchItem::ReliefStandingOrder:

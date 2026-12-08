@@ -145,7 +145,7 @@ struct ResearchOffer
   }
 };
 
-/// The name of a research item on screen: "Settler ship", "Dug-in defences".
+/// The name of a research item on screen: "Settler ship", "Hardened shield".
 [[nodiscard]] std::wstring ResearchLabel(CommonLogic::ResearchItem _item);
 
 /// The name of a branch of the tree on screen: "Reach", "Sight", "Drive", "Guard" (D108).

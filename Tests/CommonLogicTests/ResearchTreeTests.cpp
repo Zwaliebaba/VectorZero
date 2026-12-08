@@ -60,7 +60,7 @@ public:
     Assert::IsTrue(CommonLogic::EarlierItem(ResearchItem::DugInDefenses) == ResearchItem::GuardShip);
     Assert::IsTrue(CommonLogic::EarlierItem(ResearchItem::ReliefStandingOrder) == ResearchItem::ConvoyEscort);
     Assert::IsFalse(CommonLogic::EarlierItem(ResearchItem::DeepArray).has_value());
-    Assert::AreEqual(std::string("Dug-in defences"), std::string(CommonLogic::ResearchName(ResearchItem::DugInDefenses)));
+    Assert::AreEqual(std::string("Hardened shield"), std::string(CommonLogic::ResearchName(ResearchItem::DugInDefenses)));
     Assert::AreEqual(std::string("Governor's charter"), std::string(CommonLogic::ResearchName(ResearchItem::GovernorsCharter)));
   }
 
