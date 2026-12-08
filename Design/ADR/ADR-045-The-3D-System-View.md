@@ -1,0 +1,171 @@
+# ADR-045 — The 3D system view: its camera and its renderer
+
+Status: accepted for review, 8 December 2026. This is D200, as `Overhaul.md` 2.18 has it. It is built in slices, and this record grows with them.
+
+It supersedes, for the system screen:
+- ADR-040's 2D map;
+- D199's size curve, as ADR-043 records it.
+
+The Desk's map (ADR-021) is unchanged until the Desk is retired.
+
+## Context
+
+The owner approved a 3D system view at true distances. Its parts:
+- a perspective camera that tilts and turns;
+- bodies as lit spheres, sized by a rule with no cap;
+- rings that fade by their size;
+- a star that is always findable;
+- a procedural nebula and starfield;
+- compact tags;
+- touch gestures for turning and tilting.
+
+The map in use today has two parts:
+- `MapScreen`, over `MapCamera` and `NeuronClient::Camera`, an orthographic camera at a fixed elevation;
+- the shapes pipeline with its planets and stars pipelines (ADR-041, ADR-043).
+
+Two conditions shape the build:
+- **The game must stay playable after every slice.** The present map stays until the new view replaces it.
+- **Only what the seat knows may be shown (D58).** The first mockups counted the raiders' base, which the seat does not know on day 2.
+
+## Decision
+
+### The camera
+
+**`NeuronClient::PerspectiveCamera` is a new engine class.** `Camera` stays as it is for the Desk and the outpost. The new class looks at a focus, a point of the plane z = 0, and has:
+- a vertical field of view of 30°;
+- a tilt from the plane's normal, held to [20°, 75°] (`TILT_LEAST_DEGREES`, `TILT_MOST_DEGREES`), 55° by default;
+- a turn about the normal through the focus, all the way round;
+- a scale at the focus, in world units per pixel. This sets the camera's distance from the focus, so that the view is the scale times the viewport wide at the focus.
+
+**Precision.** Positions are double, relative to the focus. A point is turned into the camera's frame in double, and narrowed to float only as a pixel. So a moon 2 million km from Hollin, which is 8.6 AU from the origin, lands on the right pixel, as ADR-017 has it for the flat map.
+
+**What it gives:**
+- a point's pixel and depth;
+- the plane point under a pixel, for picking and for a zoom or a pan about a finger;
+- the pixels of a world length at a depth;
+- the camera's basis, right, up and toward the viewer, in world terms, for shading and the backdrop.
+
+**`GameApp::SystemCamera` holds the system view's camera state, as `MapCamera` does for the map:**
+- **The focus** is an offset from what it follows, held in double. It follows a body or a group's centre as it moves, and it is freed by a pan.
+- **The scale** is in metres per millimetre of screen, between 10^6 (close on a moon) and 3.5 × 10^10 (the full system). That is a range of 35,000.
+- **The tilt and the turn.**
+- **Recenter** returns the focus to the home group, the tilt to 55° and the turn to 0.
+
+### What is drawn, and from what
+
+**`GameApp::SystemScene` builds the view's contents each frame, as plain data:**
+- discs, each with a position, a drawn radius, a palette and a light;
+- rings;
+- point markers;
+- tags, with the bodies folded into their primaries.
+
+`SystemView` draws what `SystemScene` builds, and its tests read the same data. So the rules are tested without a GPU. The rules are 2.18's:
+- **The size rule:** 5 mm × (R/R☉)^0.42 × (S_ref/S)^(1/3), and never less than the true size, with no cap.
+- **Point markers** below 0.6 mm.
+- **Rings** fade between 12 px and 40 px across, and again between 12 and 40 screen widths.
+- **A moon folds into its primary** when its disc would touch the primary's.
+- **Tags** try right, left, above and below in turn.
+
+**`SystemScene` reads only the seat's known system.** That is `SeatFeed::system`, the system the seat's brief names, as `MakeSystem` builds it on the client, with what the seat's view has heard. It is never the world's truth: `GameLogic` is not reachable from `GameApp` (ADR-001), and the scene takes no other input. On day 2 Valen's known system is Hollin's group (Cradle, Veil), Marrow and Tessaly Reach, so Hollin folds to "3 moons". A known-only test asserts that.
+
+### The renderer
+
+**It keeps the shapes pipeline's instance record, `ShapeInstance`, at 48 bytes, and its vertex shader.** Every new draw is a shape instance in a batch of its own kind, as ADR-041 and ADR-043 laid down. There are no new packages: bloom, the nebula and the starfield are all procedural in HLSL, compiled by `FXCompile` into `CompiledShader` headers (R14).
+
+**Bodies are sphere impostors from the planets pipeline (`PlanetPS.hlsl`), turned to the world.**
+- The shader rebuilds a pixel's normal in view terms, as now, and turns it into the world with the camera's basis.
+- So its palettes (D181, D194, D196) are laid on the body's own sphere, and Hollin's bands lie along its equator, in the plane, at every tilt and turn.
+- The light comes from the star's true direction, packed as now, in view terms (D189, D193).
+- The night side keeps 4% of full light (2.18).
+
+**The basis is three root constants per surface batch, not a per-instance field.** There is no room in the 48 bytes for it:
+- The root signature's constants grow from 4 to 16 floats: the viewport, the time, and the camera's right, up and toward vectors. They become visible to the pixel shader as well as the vertex shader.
+- `DrawList::SetViewBasis` records the basis for the surfaces and backdrop batches that follow it. The renderer sets it before each such batch, which is one `SetGraphicsRoot32BitConstants` call.
+- The identity basis, which is the default, reproduces today's drawing exactly, so the outpost and the Desk are unchanged.
+
+**The star is `StarPS.hlsl`'s photosphere and corona (D189), unchanged.**
+- Its bloom is the corona's reach, drawn larger: up to 8 radii, so the star is the brightest thing on screen at every zoom.
+- Off the view, a corona instance centred beyond the edge it lies past lets its light rise from that edge, with the tag "VALEN 8.6 AU".
+- There is no post-process pass and no extra render target.
+
+**The backdrop is a new pixel shader, `BackdropPS.hlsl`, with a pipeline of its own:**
+- one full-screen shape instance, kind 17, in `BatchKind::Backdrop`, drawn first;
+- a nebula of three octaves of warped value noise, in dim violet and teal;
+- a starfield from a hash grid, points with a power-law brightness.
+- Both are laid on the view's direction from the basis, so they turn with the camera's turn and tilt, and do not move with a pan or a zoom: they read as far away.
+
+**Rings, routes and tags stay on the shapes and text pipelines.** A ring is projected on the CPU in double, as `Camera::CirclePolyline` does today, adapted to perspective, and drawn as segments.
+
+**Draw order is far to near, with no depth buffer.**
+1. the backdrop;
+2. the rings;
+3. the star;
+4. the discs, sorted by depth;
+5. the markers;
+6. the tags.
+
+### Touch and keys
+
+**`NeuronClient::GestureRecognizer` learns a two-finger twist and a two-finger tilt.**
+- **Classifying.** Until the two fingers have moved 8 mm between them, a two-finger gesture is unclassified. It is then classified by what dominates:
+  - the change of the distance between them is a pinch;
+  - the change of the angle between them, as an arc at their spread, is a twist;
+  - a common vertical movement, with little change of spread or angle, is a tilt.
+- After that it stays that gesture until the fingers lift.
+- **The events.** `InputKind::Twist` carries an angle in radians, and `InputKind::Tilt` a vertical movement in pixels, beside today's `Pinch`.
+- **The keys and the mouse:**
+  - Q and E turn;
+  - R and F tilt;
+  - a right drag turns across and tilts up and down;
+  - the wheel and + and − zoom;
+  - the arrows pan;
+  - Home recenters.
+
+### The cost of a frame
+
+These are **estimates, unmeasured until the owner's device run**, for a phone-class GPU of about 2 TFLOPS (Adreno 7-class, or Snapdragon X's GPU, which is larger). The figures are the pixel shaders' arithmetic per frame. Bandwidth and fixed costs are left out.
+
+| Pass | Pixels | Operations a pixel | Per frame |
+|---|---|---|---|
+| Backdrop, the full screen of a 2560 × 1600 tablet | 4.1 M | ~250 | ~1.0 GFLOP |
+| Star and corona, the corona up to 8 radii | up to ~1 M | ~400 | ~0.4 GFLOP |
+| Bodies, Hollin at 26 mm and four moons | up to ~0.6 M | ~900 (warped fractal) | ~0.5 GFLOP |
+| Rings, tags, shapes | small | | < 0.1 GFLOP |
+| **Total** | | | **~2 GFLOP** |
+
+How the frame rate turns that into load, as estimates:
+- At the view's resting four frames a second (ADR-043, D189), it is about 8 GFLOP/s, well under 1% of the GPU.
+- During a gesture or a glide, at 60 frames a second, it is about 120 GFLOP/s, about 6%. That is high enough that the backdrop could be cached in a texture on a later slice, if the device run shows a cost.
+
+The view still idles as ADR-043 has it: no frame is asked for after a minute with no input.
+
+### Slices
+
+Each slice is one or two pull requests, green on CI, with the game playable after each:
+1. **The camera and the gestures:**
+   - `PerspectiveCamera`, with projection, picking and tilt held to its range;
+   - `SystemCamera`, with the zoom range and following;
+   - twist and tilt in `GestureRecognizer`, with a test for each gesture.
+   - Nothing in the game uses them yet.
+2. **The scene:**
+   - `SystemScene` from the known system;
+   - the size rule, markers, rings, folding, tags and picking;
+   - tests of the order at every zoom, the moon ratios, the known-only rule and picking.
+3. **The renderer:**
+   - the view basis in the root constants;
+   - the impostors on the world normal;
+   - the backdrop pass;
+   - the star's bloom and its light from the edge.
+4. **`SystemView`.** It draws the scene through the camera, and replaces the system screen's map. The previews of the four mockup views are shot on all three sizes.
+5. **Touch and keys, wired to the view;** then the device run and G0.
+
+## What it forecloses
+
+- **Two map implementations live side by side until SA.9** retires the Desk's.
+- **The surfaces and backdrop batches cost a root-constants call each.** That is fine at today's handful, and the first thing to look at if many are drawn.
+- **No depth buffer.** Bodies that interpenetrate on the screen are drawn whole, the nearer over the farther. That is right for spheres that do not truly meet.
+- **The sizes are a stated convention (2.18),** so nothing may be computed from a drawn size.
+
+## Not done here
+
+This first commit is the record and the decision. No code has changed yet. Each slice adds its own **Done** and **Not done** to this record.
