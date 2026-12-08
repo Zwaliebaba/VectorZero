@@ -17,8 +17,8 @@ LIGHT_MINUTES_PER_AU = 8.316746
 R_SUN_KM = 696000.0
 INTER = Path('/usr/share/fonts/opentype/inter')
 
-# Valen at day 2 08:26, 48,360 s into the run, as CommonLogic::MakeValen places it (metres). The raiders'
-# base is not in the client's system; it is placed by D193's rule, 0.5 AU from Hollin, 90 degrees ahead.
+# Valen at day 2 08:26, 48,360 s into the run, as CommonLogic::MakeValen places it (metres): the seat's
+# known system. The raiders' base is not in it on day 2, so it is not drawn (D58, D200).
 HOLLIN = np.array([1.286542e12, 4.911681e8])
 BODIES = [
   # name, position (m), true radius (km), palette, parent
@@ -26,14 +26,12 @@ BODIES = [
   ('Cradle', np.array([1.284831e12, -5.444989e8]), 1700.0, 'iceshell', 'Hollin'),
   ('Veil', np.array([1.284344e12, -4.744571e8]), 2500.0, 'rust', 'Hollin'),
   ('Marrow', np.array([1.376300e12, 3.286664e8]), 1200.0, 'ash', 'Hollin'),
-  ("Raiders' base", HOLLIN + np.array([0.0, 0.5 * AU]), 250.0, 'ash', 'Hollin'),
   ('Tessaly Reach', np.array([6.492548e12, 2.186425e8]), 1250.0, 'ice', None),
 ]
 RINGS = [  # centre, radius (m), strength
   (np.zeros(2), np.linalg.norm(HOLLIN), 1.0),
   (np.zeros(2), 6.492548e12, 1.0),
   (HOLLIN, 8.975872e10, 0.8),  # Marrow round Hollin
-  (HOLLIN, 0.5 * AU, 0.5),     # the raiders' base round Hollin
   (HOLLIN, 2.0e9, 0.8),        # Cradle
   (HOLLIN, 2.4e9, 0.8),        # Veil
 ]
@@ -267,7 +265,8 @@ def DrawSphere(_canvas, _camera, _sx, _sy, _radius, _palette, _worldPos, _seed):
   facing = nWorld @ light
   daylight = Smooth(-0.12, 0.35, facing)
   surface = Palette(_palette, nWorld, _seed)
-  rgb = np.clip(surface * (0.03 + daylight[..., None] * 1.0), 0, 1)
+  # A faint ambient term, so that a night side reads as a sphere, not a hole: a stated convenience (D200).
+  rgb = np.clip(surface * (0.04 + daylight[..., None] * 1.0), 0, 1)
   coverage = np.clip(0.5 - (np.sqrt(across) - 1) * r, 0, 1)[..., None]
   region = _canvas[top:bottom, left:right]
   _canvas[top:bottom, left:right] = region * (1 - coverage) + rgb * coverage
@@ -325,7 +324,7 @@ def Render(_name, _camera, _title, _out, _hud=True):
   for item in drawn:
     if item.get('point') and not item['hidden']:
       rr = FINDABLE_MM * mm
-      color = (226, 120, 110, 230) if item['name'].startswith('Raiders') else (200, 215, 235, 230)
+      color = (200, 215, 235, 230)
       draw.ellipse([item['x'] - rr, item['y'] - rr, item['x'] + rr, item['y'] + rr], fill=color)
       draw.ellipse([item['x'] - rr * 2.6, item['y'] - rr * 2.6, item['x'] + rr * 2.6, item['y'] + rr * 2.6], outline=color[:3] + (110,), width=1)
 

@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the defence module's name, the Shield (D198). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -1139,9 +1139,9 @@ ADR-043 and ADR-040 hold the engineering.
 - A floor on each disc, which flattens a giant and its moons to one size far out.
 - Shrinking one body alone to make room.
 
-### 2.18 A 3D system view (proposed, D200)
+### 2.18 A 3D system view (D200)
 
-**Proposed (D200), for the owner's approval. Nothing is built until it is, and G0 waits for it.** The mockups are in `Design/Mockups/D200/`. They were rendered by `Tools/SystemViewMockup/Mockup.py` from Valen's real layout on day 2 at 08:26, 48,360 s into the run, as `MakeValen` places it:
+**Decided (D200).** The owner approved the mockups on 8 December 2026: "Approved, build it". It is built in slices, the game playable after each, and the system map in use today stays until the new view replaces it. G0 waits for it. ADR-045 holds the engineering. The mockups are in `Design/Mockups/D200/`. They were rendered by `Tools/SystemViewMockup/Mockup.py` from Valen's real layout on day 2 at 08:26, 48,360 s into the run, as `MakeValen` places it:
 1. the full system, on a desktop at 1920 × 1080;
 2. Hollin with Marrow's ring, the mid zoom;
 3. Hollin's group with Cradle and Veil;
@@ -1164,7 +1164,10 @@ Nothing of any game's art or interface is copied.
 1. **True distances, as now.** The full system shows the true layout, with Hollin at 8.6 AU and Tessaly at 43.4 AU. The view zooms continuously into Hollin's group to Marrow at 0.6 AU and the moons at 2.0 to 2.4 million km. Labels keep AU and light time.
 2. **Moons clearly small.** Each moon is drawn a quarter to a sixth of its primary, and the star is the largest. Order by true radius stands, and D199's radii stand. D199's soft cap and its exponent of 0.3 go.
 3. **The camera is perspective, and it tilts and turns.**
-4. **Mockups first, then the owner's approval, then the build.**
+4. **Mockups first, then the owner's approval, then the build.** The mockups were approved as drawn, with three corrections from the review:
+   - only what the seat knows is shown;
+   - D189's lighting is the rule, not D190's (a slip in the brief);
+   - night sides keep a faint ambient term.
 
 #### The camera
 
@@ -1193,6 +1196,7 @@ Nothing of any game's art or interface is copied.
 - **The star is always findable.**
   - In view it has a strong glow, which reaches several radii.
   - Off the view, its light rises from the edge it lies beyond, with a compact tag: "VALEN 8.6 AU". Mockups 2 to 4 show it.
+- **Only what the seat knows.** Every disc, ring, marker, tag and count comes from the seat's known system: the system its brief names, as `MakeSystem` builds it, and what its view has heard. Nothing comes from the world's truth (D58). On day 2 the raiders' base is unknown, so neither it nor its ring is drawn, and Hollin's count at the full system is "3 moons": Cradle, Veil and Marrow. The first mockups counted the base; they were re-rendered without it.
 - **Grouping.**
   - A body whose disc would sit on its primary's disc, with a 3 px gap, is folded into the primary. The primary's tag counts it: at the full system, "HOLLIN · 4 moons".
   - Zooming in unfolds the moons as their distances on the screen outgrow Hollin's disc.
@@ -1231,6 +1235,7 @@ At the full system the moons fold into Hollin. Tessaly Reach is a point, and Val
 - **Bodies are lit sphere impostors in 3D.** Each is a screen-facing quad whose pixel shader rebuilds the sphere's normal in the world, so:
   - a body's bands and features turn with the camera;
   - its light comes from the star's true direction. This is D189's lighting with D193's principle: on the night side of a moon the terminator faces Valen.
+  - Looking toward the star shows mostly night sides, which is physical, and accepted. **A faint ambient term, 4% of full light, keeps a night side reading as a sphere rather than a hole.** It is a stated convenience, like the sizes, not physics.
   - The surfaces are `PlanetPS.hlsl`'s palettes (D181, D194, D196), on the world normal.
 - **Rings are drawn on the plane,** thin, pale and slightly blue, fading by their size as above.
 - **The star is `StarPS.hlsl`'s photosphere and corona (D189),** with a stronger bloom that is always visible:
