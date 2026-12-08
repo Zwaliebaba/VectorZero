@@ -636,6 +636,12 @@ public:
     Assert::AreEqual(GameApp::MAP_ZOOM_SMALLEST, GameApp::MapZoom(HOME, HOME * 1'000.0), 1e-12);
     Assert::AreEqual(GameApp::MAP_ZOOM_LARGEST, GameApp::MapZoom(HOME, HOME / 1'000.0), 1e-12);
     Assert::AreEqual(1.0, GameApp::MapZoom(0.0, HOME), 1e-12);
+    // On a phone the zoom is held lower (D199), and the order still holds there.
+    Assert::AreEqual(GameApp::MAP_ZOOM_LARGEST_PHONE, GameApp::MapZoom(HOME, HOME / 1'000.0, GameApp::MAP_ZOOM_LARGEST_PHONE), 1e-12);
+    Assert::AreEqual(GameApp::MAP_ZOOM_SMALLEST, GameApp::MapZoom(HOME, HOME * 1'000.0, GameApp::MAP_ZOOM_LARGEST_PHONE), 1e-12);
+    Assert::IsTrue(GameApp::MAP_ZOOM_LARGEST_PHONE < GameApp::MAP_ZOOM_LARGEST);
+    Assert::IsTrue(GameApp::DiscRadiusMillimeters(CommonLogic::HOLLIN_RADIUS_KILOMETERS, GameApp::MAP_ZOOM_LARGEST_PHONE) >
+                   GameApp::DiscRadiusMillimeters(CommonLogic::VEIL_RADIUS_KILOMETERS, GameApp::MAP_ZOOM_LARGEST_PHONE));
     double wider = GameApp::DiscRadiusMillimeters(CommonLogic::VALEN_RADIUS_KILOMETERS, GameApp::MapZoom(HOME, HOME / 64.0));
     for (int doubling = -5; doubling <= 6; ++doubling)
     {

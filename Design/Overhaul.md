@@ -1120,6 +1120,12 @@ Why 0.3. Valen is 8.9 times Hollin's radius and Hollin 46 times Cradle's. To the
 - **Discs that meet keep their sizes.** On a phone, Cradle and Veil meet each other and Hollin's disc in the home group's framing. One factor applied to everything was set aside: Marrow sits close beside Hollin at the home framing, so it would have shrunk the sun there too.
 - **Taps keep a target of at least half of 9 mm** whatever a disc's drawn size.
 - **Labels and obstacles use the drawn sizes.**
+- **On a phone the zoom is held to 2, not 6.** This is the owner's answer to the crowded Hollin group.
+  - The phone's home-group framing also has half again as much room round the moons' rings.
+  - Hollin, its moons and their labels then fit on the narrow map.
+  - The far places' pointers at the edge keep clear of Hollin's disc, as they keep clear of the sun.
+  - At the phone's held zoom Hollin is 9.3 mm, and Veil and Cradle are 3.6 and 3.2 mm.
+  - Everywhere else the same rule applies.
 
 ADR-043 and ADR-040 hold the engineering.
 

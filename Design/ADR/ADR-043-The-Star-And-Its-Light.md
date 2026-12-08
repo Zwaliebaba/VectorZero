@@ -198,3 +198,19 @@ ADR-041 carries a note saying so.
   - a mark's hit radius is never under half a target.
 - `SystemScreenTests.TheStarScalesWithTheZoomFromNineMillimetresAtTheInnerSystem` checks 9 mm on the opening map, smaller after −, and the held zoom's size after six steps of +.
 
+**On a phone (D199, the owner's answer).** The phone is the one-column size class (`SizeClass::OneColumn`). Three things change there:
+- **The zoom is held lower.** `MapZoom` takes the largest zoom, and the map passes `MAP_ZOOM_LARGEST_PHONE` (2) instead of `MAP_ZOOM_LARGEST` (6).
+- **The home group's framing has more room.** `MapScreen::HomeFraming(HomeGroup)` widens it by `HOME_GROUP_PHONE_ROOM` (1.5).
+- **The far places' pointers keep clear of a group's primary,** as they keep clear of the star.
+
+Both figures were picked from the previews:
+- At a zoom of 6 or 3, the moons met Hollin's disc.
+- At 2 they did not, but the moons still sat about 7 mm from the map's left edge. Their labels, centred above and below, had no room on any side, so the framing was given the extra room.
+
+With both:
+- Veil and Cradle are labelled.
+- The Marrow and Tessaly Reach pointers sit above and below Hollin.
+- Hollin is 9.3 mm, and the moons 3.6 and 3.2 mm.
+
+`DiscRadiusTests` checks the phone's held zoom at both ends, that it is below the general one, and that the order holds at it.
+

@@ -531,7 +531,12 @@ Framing MapScreen::HomeFraming(HomeView _view, const CommonLogic::StarSystem& _s
   }
   if (_view == HomeView::HomeGroup)
   {
-    return FrameGroupFor(*m_home, _system, _timeSeconds, aspect);
+    Framing framing = FrameGroupFor(*m_home, _system, _timeSeconds, aspect);
+    if (m_oneColumn)
+    {
+      framing.widthMeters *= HOME_GROUP_PHONE_ROOM;
+    }
+    return framing;
   }
   // The inner system: the star, and the orbits round it out to the farthest any group that can be on
   // the map comes from it, so Marrow, a moon of Hollin, as well as Hollin (D193). A group farther than
@@ -552,13 +557,13 @@ Framing MapScreen::HomeFraming(HomeView _view, const CommonLogic::StarSystem& _s
   return FramePoints(points, aspect, INNER_SYSTEM_MARGIN);
 }
 
-double MapZoom(double _homeWidthMeters, double _viewWidthMeters) noexcept
+double MapZoom(double _homeWidthMeters, double _viewWidthMeters, double _largest) noexcept
 {
   if (!(_homeWidthMeters > 0.0) || !(_viewWidthMeters > 0.0))
   {
     return 1.0;
   }
-  return std::clamp(_homeWidthMeters / _viewWidthMeters, MAP_ZOOM_SMALLEST, MAP_ZOOM_LARGEST);
+  return std::clamp(_homeWidthMeters / _viewWidthMeters, MAP_ZOOM_SMALLEST, std::max(_largest, MAP_ZOOM_SMALLEST));
 }
 
 double DiscRadiusMillimeters(double _radiusKilometers, double _zoom) noexcept
@@ -577,6 +582,7 @@ float HitRadiusPixels(float _discPixels, float _targetPixels) noexcept
 MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
+  m_oneColumn = _ui.Class() == NeuronClient::SizeClass::OneColumn;
   MapLayers layers(_ui.Draw());
   DrawList& draw = layers.World();
   const float spacing = _ui.SpacingPixels();
@@ -1176,7 +1182,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   // framings, in the Desk's.
   const double homeWidthMeters = confined ? HomeFraming(HomeView::InnerSystem, system, seconds, viewport).widthMeters
                                           : FrameFor(FramingKind::Neighborhood, system, seconds, aspect()).widthMeters;
-  const double zoom = MapZoom(homeWidthMeters, m_camera.WidthMeters());
+  const double zoom = MapZoom(homeWidthMeters, m_camera.WidthMeters(), m_oneColumn ? MAP_ZOOM_LARGEST_PHONE : MAP_ZOOM_LARGEST);
   const double starKilometers = system.StarRadiusKilometers() > 0.0 ? system.StarRadiusKilometers() : UNMODELLED_STAR_RADIUS_KILOMETERS;
   const double starMillimeters = DiscRadiusMillimeters(starKilometers, zoom);
   const float starRadius = _ui.Pixels(starMillimeters);
@@ -1494,6 +1500,17 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       }
       const Point sun = paint.ToScreen({});
       if (map.Contains(sun) && overlaps(_candidate, Rect{sun.x, sun.y, sun.x, sun.y}.Inflated(starRadius + spacing)))
+      {
+        return true;
+      }
+      // Nor over a group's primary drawn at its centre, as Hollin (D199).
+      if (std::ranges::any_of(primaries,
+                              [&](const std::pair<Point, float>& _primary)
+                              {
+                                return overlaps(_candidate,
+                                                Rect{_primary.first.x, _primary.first.y, _primary.first.x, _primary.first.y}.Inflated(
+                                                  _primary.second + spacing));
+                              }))
       {
         return true;
       }
