@@ -11,10 +11,14 @@
 namespace CommonLogic
 {
 
-GroupId StarSystem::AddGroup(std::string _name, Orbit _orbit)
+GroupId StarSystem::AddGroup(std::string _name, Orbit _orbit, std::optional<GroupId> _parent)
 {
+  if (_parent.has_value() && _parent->index >= m_groups.size())
+  {
+    throw std::out_of_range("StarSystem::AddGroup: the parent group does not exist");
+  }
   const GroupId id{static_cast<std::uint16_t>(m_groups.size())};
-  m_groups.push_back({std::move(_name), _orbit});
+  m_groups.push_back({std::move(_name), _orbit, _parent});
   return id;
 }
 
@@ -55,7 +59,22 @@ std::optional<BodyId> StarSystem::FindBody(std::string_view _name) const noexcep
 
 Vec2 StarSystem::GroupCenterAt(GroupId _group, double _timeSeconds) const
 {
-  return GroupAt(_group).orbit.PositionAt(_timeSeconds);
+  // A parent is always added before its moon, so the chain ends.
+  const BoundGroup& group = GroupAt(_group);
+  const Vec2 own = group.orbit.PositionAt(_timeSeconds);
+  return group.parent.has_value() ? GroupCenterAt(*group.parent, _timeSeconds) + own : own;
+}
+
+double StarSystem::FarthestFromStarMeters(GroupId _group) const
+{
+  const BoundGroup& group = GroupAt(_group);
+  return group.orbit.radiusMeters + (group.parent.has_value() ? FarthestFromStarMeters(*group.parent) : 0.0);
+}
+
+double StarSystem::FastestSpeedMetersPerSecond(GroupId _group) const
+{
+  const BoundGroup& group = GroupAt(_group);
+  return group.orbit.SpeedMetersPerSecond() + (group.parent.has_value() ? FastestSpeedMetersPerSecond(*group.parent) : 0.0);
 }
 
 Vec2 StarSystem::BodyPositionAt(BodyId _body, double _timeSeconds) const

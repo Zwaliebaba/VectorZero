@@ -192,7 +192,7 @@ private:
                SystemScreenResult& _result);
   /// The large title at the map's upper left: where the map is, the system's name, and what it is.
   void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame);
-  /// Tilted or flat, the framing menu, zoom and recenter, at the map's upper right (D178).
+  /// The framing menu, zoom and recenter, at the map's upper right (D178); the map is tilted only (D186).
   void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
   /// The body card at the map's lower left (D177); a far place's has no actions in stage A (D176).
   void ShowCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, const BodyCard& _card);

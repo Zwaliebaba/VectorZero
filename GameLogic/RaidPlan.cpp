@@ -355,11 +355,12 @@ RaiderForces ApplyRaidPlan(RulersDesk& _desk, const RaidPlan& _plan)
   return ApplyRaidPlan(_desk.universe, _plan, BaseOrbit(_desk.universe.System(), _plan.base));
 }
 
-RaiderForces ApplyRaidPlan(Universe& _universe, const RaidPlan& _plan, const CommonLogic::Orbit& _baseOrbit)
+RaiderForces ApplyRaidPlan(Universe& _universe, const RaidPlan& _plan, const CommonLogic::Orbit& _baseOrbit,
+                           std::optional<CommonLogic::GroupId> _baseParent)
 {
   Universe& universe = _universe;
   RaiderForces forces;
-  forces.base = universe.AddLoneBody(std::string(RAIDER_BASE_NAME), _baseOrbit);
+  forces.base = universe.AddLoneBody(std::string(RAIDER_BASE_NAME), _baseOrbit, _baseParent);
   forces.region = universe.AddRegion(RAIDER_EMPIRE, forces.base);
   const std::optional<CommonLogic::SensorId> sensor = universe.AddSensor(RAIDER_EMPIRE, forces.base, forces.region, PaleHarborReach());
   if (!sensor.has_value())

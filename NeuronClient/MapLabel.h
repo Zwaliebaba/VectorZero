@@ -34,9 +34,11 @@ struct LabelPlacement
 /// Interface.md 12.6. Each of _labels in turn, so that earlier labels have priority, takes the first
 /// of four places round its marks, _gapPixels clear of them: right, left, above, below. A place is
 /// free when its rectangle overlaps no label already placed and none of _marks, the visuals of every
-/// mark drawn, and lies within _within when that is given. A label with no free place is reported in
-/// `unplaced`, never dropped without a word; whether that is a choice or a defect is the caller's.
+/// mark drawn, and lies within _within when that is given. With _stepPastMarks, a label with none of
+/// the four free tries above and then below once more, each moved on past the marks it would cover
+/// (D191). A label with no free place is reported in `unplaced`, never dropped without a word;
+/// whether that is a choice or a defect is the caller's.
 [[nodiscard]] LabelPlacement PlaceLabels(std::span<const Rect> _marks, std::span<const MapLabel> _labels, std::span<const Size> _sizes,
-                                         float _gapPixels, std::optional<Rect> _within = std::nullopt);
+                                         float _gapPixels, std::optional<Rect> _within = std::nullopt, bool _stepPastMarks = false);
 
 } // namespace NeuronClient

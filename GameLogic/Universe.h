@@ -182,10 +182,12 @@ public:
   {
     return m_world.SetAcceptedOdds(_force, _odds);
   }
-  /// The raiders' base: a group of one body on its own orbit (section 14). Not saved yet (ADR-014).
-  CommonLogic::BodyId AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit)
+  /// The raiders' base: a group of one body on its own orbit, round the star or round _parent
+  /// (section 14, D193).
+  CommonLogic::BodyId AddLoneBody(std::string _name, const CommonLogic::Orbit& _orbit,
+                                  std::optional<CommonLogic::GroupId> _parent = std::nullopt)
   {
-    return m_world.AddLoneBody(std::move(_name), _orbit);
+    return m_world.AddLoneBody(std::move(_name), _orbit, _parent);
   }
   void SetGuardRule(CommonLogic::GuardRule _rule) noexcept
   {

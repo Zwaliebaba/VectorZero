@@ -42,8 +42,8 @@ constexpr std::array<FramingKind, 3> FRAMING_KINDS = {FramingKind::Neighborhood,
 
 /// The zoom buttons halve or double the width of the view.
 constexpr double BUTTON_ZOOM_FACTOR = 2.0;
-// In the system screen's form (D176), the inner system is the star and the home group's orbit, with
-// this much round it, and the view widens no further than this many times it.
+// In the system screen's form (D176), the inner system is the star and the orbits of the groups that
+// can be on the map, with this much round them, and the view widens no further than this many times it.
 constexpr double INNER_SYSTEM_MARGIN = 1.25;
 constexpr double HOME_WIDEST_SHARE = 1.5;
 /// A far place keeps this much of its colour: faded, as last reported (D93, D176).
@@ -536,8 +536,20 @@ Framing MapScreen::HomeFraming(HomeView _view, const CommonLogic::StarSystem& _s
   {
     return FrameGroupFor(*m_home, _system, _timeSeconds, aspect);
   }
-  // The inner system: the star, and the home group's orbit round it.
-  const double radius = _system.GroupAt(*m_home).orbit.radiusMeters;
+  // The inner system: the star, and the orbits round it out to the farthest any group that can be on
+  // the map comes from it, so Marrow, a moon of Hollin, as well as Hollin (D193). A group farther than
+  // the widest view round the home group's orbit can never be drawn, only pointed to at the edge, as
+  // Tessaly is (D176).
+  const double homeRadius = _system.GroupAt(*m_home).orbit.radiusMeters;
+  double radius = homeRadius;
+  for (std::size_t index = 0; index < _system.GroupCount(); ++index)
+  {
+    const double orbit = _system.FarthestFromStarMeters(CommonLogic::GroupId{static_cast<std::uint16_t>(index)});
+    if (orbit <= homeRadius * INNER_SYSTEM_MARGIN * HOME_WIDEST_SHARE)
+    {
+      radius = std::max(radius, orbit);
+    }
+  }
   const std::array points = {CommonLogic::Vec2{-radius, 0.0}, CommonLogic::Vec2{radius, 0.0}, CommonLogic::Vec2{0.0, -radius},
                              CommonLogic::Vec2{0.0, radius}};
   return FramePoints(points, aspect, INNER_SYSTEM_MARGIN);
@@ -943,15 +955,6 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     m_selectedOrder.reset();
     m_pendingSelect.reset();
   }
-  if (m_pendingFlat.has_value())
-  {
-    m_camera.SetFlat(*m_pendingFlat);
-    m_pendingFlat.reset();
-    if (m_homeView.has_value() && !m_pendingHomeView.has_value())
-    {
-      m_pendingHomeView = m_homeView;
-    }
-  }
   if (m_pendingZoom != 0)
   {
     m_camera.Zoom(m_pendingZoom > 0 ? BUTTON_ZOOM_FACTOR : 1.0 / BUTTON_ZOOM_FACTOR, {viewport.width * 0.5f, viewport.height * 0.5f},
@@ -1044,6 +1047,9 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
            std::ranges::none_of(m_covered, [&](const Rect& _covered) { return _covered.Contains(_point); });
   };
   const auto local = [&](Point _window) { return Point{_window.x - map.left, _window.y - map.top}; };
+  // On the Desk the wheel and a pinch zoom about the pointer (S5.2). On the system map every zoom
+  // keeps the middle of the map where it is, in and out (D187).
+  const auto zoomPivot = [&](Point _window) { return confined ? middle : local(_window); };
   std::optional<Point> tap;
   for (const NeuronClient::InputEvent& event : _ui.Input())
   {
@@ -1052,7 +1058,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     case NeuronClient::InputKind::Wheel:
       if (onMap(event.position))
       {
-        m_camera.Wheel(event.wheelNotches, local(event.position), viewport, system, seconds);
+        m_camera.Wheel(event.wheelNotches, zoomPivot(event.position), viewport, system, seconds);
         moved = true;
       }
       break;
@@ -1070,7 +1076,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
       if (onMap(event.position))
       {
         m_camera.Pan(event.delta, viewport, system, seconds);
-        m_camera.Zoom(static_cast<double>(event.pinchScale), local(event.position), viewport, system, seconds);
+        m_camera.Zoom(static_cast<double>(event.pinchScale), zoomPivot(event.position), viewport, system, seconds);
         moved = true;
       }
       break;
@@ -1278,8 +1284,10 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   }
   for (std::size_t index = 0; index < system.GroupCount(); ++index)
   {
+    // Each orbit round what it orbits: the star, or a moon's parent where that is now (D193).
     const CommonLogic::BoundGroup& group = system.GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)});
-    paint.Circle({}, group.orbit.radiusMeters, 1.0f, theme.mutedText.WithAlpha(0.20f));
+    const CommonLogic::Vec2 around = group.parent.has_value() ? system.GroupCenterAt(*group.parent, seconds) : CommonLogic::Vec2{};
+    paint.Circle(around, group.orbit.radiusMeters, 1.0f, theme.mutedText.WithAlpha(0.20f));
   }
   const Point star = paint.ToScreen({});
   const float starRadius = _ui.Pixels(STAR_RADIUS_MILLIMETERS);
@@ -1357,6 +1365,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   // Endpoints beyond the viewport retain labelled, pickable edge markers. Offsets are presentation
   // only: every route still terminates at the projected world coordinate.
   std::vector<Rect> edgeLabels;
+  // The leader lines from the edge to the pointers' boxes, which no body's label may cross either.
+  std::vector<Rect> edgeLeaders;
   const auto overlaps = [](const Rect& _a, const Rect& _b)
   { return _a.left < _b.right && _a.right > _b.left && _a.top < _b.bottom && _a.bottom > _b.top; };
   const auto edgeMarker =
@@ -1459,6 +1469,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     if (std::hypot(leader.x - at.x, leader.y - at.y) > target * 0.5f)
     {
       overlayDraw.Line(at, leader, 1.0f, _color.WithAlpha(0.25f));
+      edgeLeaders.push_back({std::min(at.x, leader.x), std::min(at.y, leader.y), std::max(at.x, leader.x), std::max(at.y, leader.y)});
     }
     overlayDraw.FillRect(label, theme.background.WithAlpha(0.94f), _ui.Pixels(0.4));
     const Point arrow{placed ? label.left + spacing : label.Center().x, label.Center().y};
@@ -1747,7 +1758,7 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   }
   for (std::size_t index = 0; index < system.GroupCount(); ++index)
   {
-    fastest = std::max(fastest, system.GroupAt(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}).orbit.SpeedMetersPerSecond());
+    fastest = std::max(fastest, system.FastestSpeedMetersPerSecond(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}));
   }
   for (const auto& [track, assessment] : tracks)
   {
@@ -2188,13 +2199,15 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     {
       obstacles.push_back(edge);
     }
+    obstacles.insert(obstacles.end(), edgeLeaders.begin(), edgeLeaders.end());
     if (inset.has_value())
     {
       obstacles.push_back(*inset);
     }
     // A label with no room is not drawn, and its mark keeps its target, so a tap still names it
-    // (Interface.md 8.3): on the map that is a choice, not a defect.
-    const NeuronClient::LabelPlacement placed = NeuronClient::PlaceLabels(obstacles, labels, sizes, markRadius, map);
+    // (Interface.md 8.3): on the map that is a choice, not a defect. On the system map a label may
+    // step above or below past a neighbour's mark before it is left off (D191).
+    const NeuronClient::LabelPlacement placed = NeuronClient::PlaceLabels(obstacles, labels, sizes, markRadius, map, confined);
     for (std::size_t index = 0; index < labels.size(); ++index)
     {
       const std::optional<Rect>& rect = placed.rects[index];
