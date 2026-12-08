@@ -413,9 +413,9 @@ SystemScene BuildSystemScene(const SceneInput& _input)
         const NeuronClient::Size line = lines[choice].empty() ? NeuronClient::Size{} : _input.measure(lines[choice], false);
         const float width = std::max(name.width, line.width) + padding;
         const float height = name.height + line.height;
-        for (int ring = 1; ring <= LEADER_RINGS && !placed.has_value(); ++ring)
+        for (int circle = 1; circle <= LEADER_RINGS && !placed.has_value(); ++circle) // each farther out
         {
-          const float away = r + gap + static_cast<float>(ring) * (height + gap);
+          const float away = r + gap + static_cast<float>(circle) * (height + gap);
           for (int direction = 0; direction < LEADER_DIRECTIONS && !placed.has_value(); ++direction)
           {
             const double angle = 2.0 * std::numbers::pi * static_cast<double>(direction) / LEADER_DIRECTIONS;
