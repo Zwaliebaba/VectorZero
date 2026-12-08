@@ -101,6 +101,8 @@ So D50's three things in flight and a standing answer now fit in one sitting. Th
 - three things in flight first and the standing answer after it, logged when the answer is sent;
 - the third thing landed before the standing answer is sent, which writes no row.
 
+**The row names what follows the first survey (D192, amended, 8 December 2026).** While the empire's survey ship flies to its first survey and the seat has heard none, the detail ends with "then: survey ship on to Marrow, after Veil is heard". The next body is the hints' rule, `CommonLogic::NextSurveyTarget`, on the seat's map (ADR-042). It is a note on the row, not a thing in flight: the count is unchanged.
+
 ## What it forecloses
 
 - Counting G0's returns by the run's clock.
