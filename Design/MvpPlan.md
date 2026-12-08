@@ -793,6 +793,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 13. **New, newcomer only.** Did you understand that a report or a contact was hours old when you saw it, the first "old light" (D118)?
 14. **New.** What did you do in a visit with nothing to decide? Was a visit ever longer than you wanted? (The change-course line: a median visit over 10 minutes by day 4, D168.)
 15. **New, only if Cradle was besieged.** Did the siege make you want to come back, or keep you away? (D172: G0's logs are to show whether besieged players stop returning.)
+16. **New.** Did the day-9 raid's outcome feel like the result of what you built in week 1, or like luck? The margin is knife-edge: in the model, Veil founded about 2 hours later (D195) turns a balanced player's week from losing nothing to losing a guard (`Overhaul.md` 3.1). Does a margin that thin matter to a player, or is it invisible?
 
 None of G2's eleven is dropped outright. Questions 4, 6, 8 and 9 lose their Arden specifics: the Pale and Vesper, the response catalogue, the raid plans' losses, and "the first loss".
 
