@@ -33,8 +33,7 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 
 **What stands between the tree and G0:**
 - SA.7's hints, since G0 judges the newcomer's first session "with only the hints" (D116);
-- the owner's runs of the first week on the device, below;
-- **G0's debrief questions,** for the owner to set before G0 is played. Section 15's debrief was written for G2 and is not G0's (D183).
+- the owner's runs of the first week on the device, below.
 
 **The owner's readings**, which the work could not settle, were answered on 7 December 2026 as D168 to D174 (`Overhaul.md` 2.14), and the Whys of D164 to D166 were confirmed. None is open.
 
@@ -772,7 +771,33 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 | **G1** The loop on list screens, with time sped up | From S4.11: across a thousand generated fortnights no response is best in under 10% or over 70% of its situation's decisive occurrences, those where some answer changes what is lost for good by more than a material, a tie within a material counting as best for each response in it (the owner's decision of 5 December 2026), except Shadow, whose 71.8% of decisive inbound contacts on the rerun the owner accepted on 5 December 2026 as a known edge, to be revisited after G1's play half, and Buy them off, whose 85.6% of decisive assaults on the rerun of 6 December 2026 the owner accepted the same day as the usual right answer to an assault the defence cannot win (`GameDesign.md` D77); the decisions that differ between delay scales 100, 500 and 0 have been counted; on every night of the set (`Design/Playtests/Rules1-Checks.md`), measured over one day after the raider arrives, what was lost for good differs between the three rulers by under a tenth of a week's output under at least one guard rule; at least one target repays its capture inside about six weeks, and raiding stores at range does not pay. From play, once the tutorial of S4.20 has landed (D68), and on hold with it under D87: the owner and one other person each play a generated fortnight on the build in under an hour, and can say why each outcome happened. | A dominated response: change the catalogue before the map is built. Players cannot say why an outcome happened: fix the report before anything else is drawn. At the Pale, fewer than one decision in five differs between scale 100 and 0: the delay is decoration there, and "layout or thrust" (`GameDesign.md` 3.2) is decided on the scale-500 run. Presence still pays under both guard rules: slow battles are considered. No target pays the attacker: a protection comes out. |
 | **G2** The playtest. *Superseded by D183: not owed; G0 and G1B replace it.* | The owner's visits a day in the last three days of a run are at least 70% of the first three, unprompted, and the other player returns on five days of seven without being asked. Each can retell one outcome they put down to their own standing answer. At least one action in five is started by the player. At least one expected report lands per visit, on average. No single thrust is used in more than four moves of five. After the five days away, what was lost feels earned and the catch-up is read in under ten minutes. All three readers can say how old a report is, where a contact could be now, and when they would know an order worked; of the Farpoint example (3.5), two of three answer "can you still do anything, by when, and when will you know?". | By day 4, under one visit a day and "nothing to do": the loop needs something to want before anything else is built. Fewer than one action in five self-started: it is an inbox, and operations (D40) are reopened. Under one expected report per visit: tune the supply of events, not the interface. The scale-500 arm is preferred, and home confirmation times are tolerable to someone who is not the owner: thrust and spacing are reopened. The two clocks are misread: one "you hear at" clock. |
 
-**The debrief, written for G2** and the Ruler's Desk at Arden. It is kept as written, and is not G0's: G0's debrief questions are open, for the owner to set before G0 is played (D183). It opens the raid plans, reads `Events.log` beside `Beliefs.log`, and answers, with the logs as the evidence:
+**G0's debrief (D188, 8 December 2026).** The owner set it before G0 is played; it replaces the G2 debrief below. Questions 12 and 13 are asked only of the newcomer: the owner, who knows the answers, skips them. Each says whether it is kept from G2's eleven, adapted from one, or new.
+
+*Evidence,* in place of the raid plans and `Events.log` beside `Beliefs.log` for every event:
+- `Visits.csv`;
+- the `first-session` row of `Milestones.csv`;
+- `Tools/G0Report`: days returned, visits a day, and the median visit by day;
+- the run's `Events.log` beside `Beliefs.log`, for the scout and the day-9 raid.
+
+1. **Adapted.** Which choices felt real and which were obvious: what to build on the free sites, what to research, which opportunities to take? Did one expire before you could act (D120, D121)?
+2. **Adapted.** When your standing answer for unknown ships acted on the scout (day 3 to 5), did the outcome feel like yours? Would you have answered differently in person?
+3. **Kept.** Was there a moment of helplessness, and was it drama or annoyance?
+4. **Adapted.** Did Cradle, Veil and the far places on the map (Marrow, Tessaly) feel like different places? Did the far ones make you want to reach them (D176)? Did you go to the System map tab, and what for (D175)?
+5. **Adapted.** What did the rail, a body card or the outpost's report fail to tell you that you needed?
+6. **Adapted.** What did you want to build, order or send that the game did not let you do?
+7. **Kept.** What were you trying to achieve this week?
+8. **Adapted.** If the scout or the day-9 raid cost you anything, would being there at the time have prevented it?
+9. **Adapted.** After the first raid was sighted, what was the first thing you tried to do?
+10. **Kept.** Did it look and feel like the game you meant? What on the screen got in the way?
+11. **Adapted.** At the end of each visit, did you want the next one? Did "next news" tell you when it was worth coming back, and did you come back then?
+12. **New, newcomer only.** At which step of the first session did you need help? Did the hint on the rail tell you enough, too much, or too late? (G0 judges the first session "with only the hints", D116.)
+13. **New, newcomer only.** Did you understand that a report or a contact was hours old when you saw it, the first "old light" (D118)?
+14. **New.** What did you do in a visit with nothing to decide? Was a visit ever longer than you wanted? (The change-course line: a median visit over 10 minutes by day 4, D168.)
+15. **New, only if Cradle was besieged.** Did the siege make you want to come back, or keep you away? (D172: G0's logs are to show whether besieged players stop returning.)
+
+None of G2's eleven is dropped outright. Questions 4, 6, 8 and 9 lose their Arden specifics: the Pale and Vesper, the response catalogue, the raid plans' losses, and "the first loss".
+
+**The debrief, written for G2** and the Ruler's Desk at Arden. It is kept as written, and is not G0's: G0's is above (D188). It opens the raid plans, reads `Events.log` beside `Beliefs.log`, and answers, with the logs as the evidence:
 
 1. Which decisions felt like real choices, and which were obvious?
 2. When a standing answer fired, did the outcome feel like yours? For each one: would you have chosen or ordered differently in person?

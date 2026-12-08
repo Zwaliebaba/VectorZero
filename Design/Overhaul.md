@@ -802,7 +802,7 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 - thrust variety: no single thrust in more than four moves of five;
 - after five days away, what was lost feels earned, and the catch-up is read in under ten minutes.
 
-G2's debrief (`MvpPlan.md` section 15) was written for G2 and the Ruler's Desk at Arden, and is kept as it was. G0's debrief questions are open (section 4).
+G2's debrief (`MvpPlan.md` section 15) was written for G2 and the Ruler's Desk at Arden, and is kept as it was. G0's debrief is D188's, in the same section.
 
 ## 3. The outpost's modules
 
@@ -1018,4 +1018,4 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 5. **Closed by D171:** whether standing orders lead stays tradable, as D80 left it.
 6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96), and what fills a quiet visit is now partly answered: governors' requests (D114), research picks, base builds, and the stream of opportunities (D120), which brings the model's empty normal visits in week 2 down to about 1 in 10 (3.1). Whether that is enough is open until it is played; G1B plays it, through week 3 (D141).
 7. **The owner's open readings. Answered by D168 to D174** (2.14). Points the building of stage A could not settle were listed in `MvpPlan.md`'s section "Paused"; none is open now.
-8. **G0's debrief questions,** for the owner to set before G0 is played. The debrief in `MvpPlan.md` section 15 was written for G2 and the Ruler's Desk, and is not G0's (D183).
+8. **Closed by D188:** G0's debrief questions, which the owner set on 8 December 2026 (`MvpPlan.md` section 15).
