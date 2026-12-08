@@ -91,10 +91,14 @@ public:
       2.0 * std::sqrt(separation.value_or(0.0) / CommonLogic::ACCELERATION_PER_G_METERS_PER_SECOND_SQUARED) / 60.0;
     Assert::AreEqual(3.0 * 60.0 + 33.0, flightMinutes, 1.0);
 
-    // Marrow keeps Hollin's orbit, so the two stay 0.6 AU apart all fortnight and beyond.
-    for (const double day : {0.0, 7.0, 14.0, 21.0})
+    // Marrow has an orbit of its own, 0.6 AU outside Hollin's and in line with it at the start (D185).
+    // The two drift apart by about 19,000 km over the three weeks of A and B, a few hundredths of a
+    // percent, so 3.1's 0.6 AU holds to well under 0.1% to day 21.
+    Assert::AreEqual(9.2 * AU, valen.GroupAt(FindGroup(valen, "Marrow")).orbit.radiusMeters, 1.0);
+    Assert::AreEqual(0.6 * AU, GroupDistanceMeters(valen, "Hollin", "Marrow", 0.0), 1.0);
+    for (const double day : {7.0, 14.0, 21.0})
     {
-      Assert::AreEqual(0.6 * AU, GroupDistanceMeters(valen, "Hollin", "Marrow", day * SECONDS_PER_DAY), 1.0);
+      Assert::AreEqual(0.6 * AU, GroupDistanceMeters(valen, "Hollin", "Marrow", day * SECONDS_PER_DAY), 0.6 * AU * 0.001);
     }
     const SimDuration marrowLight = CommonLogic::LightDelay(0.6 * AU, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
     Assert::AreEqual(5.0, marrowLight.InSeconds() / 60.0, 0.05);

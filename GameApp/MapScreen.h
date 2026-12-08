@@ -113,15 +113,6 @@ public:
   {
     m_pendingRecenter = true;
   }
-  /// Tilted (D59) or flat, looking straight down.
-  void SetFlat(bool _flat) noexcept
-  {
-    m_pendingFlat = _flat;
-  }
-  [[nodiscard]] bool Flat() const noexcept
-  {
-    return m_pendingFlat.value_or(m_camera.Flat());
-  }
   /// Selects _body without moving the view, or clears the selection (D177).
   void Select(std::optional<CommonLogic::BodyId> _body) noexcept
   {
@@ -234,7 +225,6 @@ private:
   std::optional<HomeView> m_homeView;
   int m_pendingZoom = 0;
   bool m_pendingRecenter = false;
-  std::optional<bool> m_pendingFlat;
   std::optional<std::int32_t> m_pendingSelect; // -1 clears
   NeuronClient::Rect m_legendAnchor;
   bool m_openLegend = false;

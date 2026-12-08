@@ -43,8 +43,9 @@ constexpr std::array<FramingKind, 3> FRAMING_KINDS = {FramingKind::Neighborhood,
 /// The zoom buttons halve or double the width of the view.
 constexpr double BUTTON_ZOOM_FACTOR = 2.0;
 // In the system screen's form (D176), the inner system is the star and the home group's orbit, with
-// this much round it, and the view widens no further than this many times it.
-constexpr double INNER_SYSTEM_MARGIN = 1.25;
+// this much round it, and the view widens no further than this many times it. The margin leaves
+// Marrow, on its own orbit 0.6 AU outside Hollin's (D185), room for its label.
+constexpr double INNER_SYSTEM_MARGIN = 1.55;
 constexpr double HOME_WIDEST_SHARE = 1.5;
 /// A far place keeps this much of its colour: faded, as last reported (D93, D176).
 constexpr float FAR_FADE = 0.42f;
@@ -936,15 +937,6 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     }
     m_selectedOrder.reset();
     m_pendingSelect.reset();
-  }
-  if (m_pendingFlat.has_value())
-  {
-    m_camera.SetFlat(*m_pendingFlat);
-    m_pendingFlat.reset();
-    if (m_homeView.has_value() && !m_pendingHomeView.has_value())
-    {
-      m_pendingHomeView = m_homeView;
-    }
   }
   if (m_pendingZoom != 0)
   {

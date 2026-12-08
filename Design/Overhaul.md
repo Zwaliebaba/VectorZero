@@ -215,6 +215,8 @@ The owner gave no reason, so none is written. 3.1's figures are provisional unti
 
 **Amended (D144).** B founds its governed colony at Marrow, not at Tessaly Reach as D107 and the mockups name it; Tessaly stays the further group for later. D107's text and the mockups are not rewritten.
 
+**Amended (D185).** Marrow has a circular orbit of its own, 0.6 AU outside Hollin's and in line with it at the start of the run, where it shared Hollin's orbit, 0.6 AU behind it (2.17).
+
 ### 2.7 Today's build, and the work in flight
 
 **Decided (D86). Arden in month 3 stays, as a test scenario.** The new game starts at an outpost. The Arden month-3 scenario remains, for testing the rules (G1's sweeps) and as a reference for what an empire grows into. It changes where a new run begins, which D31 set at month 3 for the MVP.
@@ -729,6 +731,8 @@ On a phone or a portrait tablet:
 
 **Why.** Most of it was already in the map; it is restyled and placed as the mockup does.
 
+**Amended (D186).** The Tilted and Flat switch is removed: the map is tilted only (2.17).
+
 **Set aside:** changing only the map and the top bar.
 
 **The outpost's look.** The owner added a second mockup on the same day, of the Outpost tab, `Design/Mockups/Overhaul/outpost-desktop.png`. D179 to D182 decide it, under the same rule: it is the direction, its figures are placeholders, and each **Why** is the conductor's draft as the owner adopted it. ADR-041 holds the engineering.
@@ -801,6 +805,48 @@ On a phone or a portrait tablet the two panels are one strip above the rail.
 - after five days away, what was lost feels earned, and the catch-up is read in under ten minutes.
 
 G2's debrief (`MvpPlan.md` section 15) was written for G2 and the Ruler's Desk at Arden, and is kept as it was. G0's debrief questions are open (section 4).
+
+### 2.17 The owner's playtest, 8 December
+
+The owner decided these while playtesting the first week on 8 December 2026.
+
+**Decided (D185). Two planets never share an orbit, and Marrow gets its own.** In the owner's words: "The two planets can never be in the same orbit. Planets have different orbits around a sun." Marrow moves to a circular orbit of its own, 0.6 AU outside Hollin's: 9.2 AU from Valen, in line with Hollin at the start of the run, as Tessaly already is. Until now it shared Hollin's orbit at 8.6 AU, 0.6 AU behind it, and the map drew the two on one orbit line. This amends D107's layout, as 3.1 and ADR-033 laid it out.
+
+**B's figures stand.** Measured with the game's `MakeValen`:
+
+| | Start | Day 7 | Day 21 |
+|---|---|---|---|
+| Hollin–Marrow | 0.600000 AU | 0.600014 AU | 0.600125 AU |
+| Change | — | +2,100 km, +0.002% | +18,700 km, +0.021% |
+| Light time | 4.990 min | 4.990 min | 4.991 min |
+
+Hollin's period is 25.2 years and Marrow's 27.9, so their synodic period is 262 years.
+
+**What moved:**
+
+- **Flights to Marrow in the game,** measured with `PlanFlight` from Cradle on day 0, 7 and 14. They now match 3.1's still-target figures:
+
+  | Thrust | Before | Now | 3.1 |
+  |---|---|---|---|
+  | 1 g | 2 d 4 h 34 | 2 d 5 h 08 | 2 d 5 h |
+  | 0.3 g | 3 d 23 h 07 | 4 d 1 h 02 to 4 d 1 h 03 | 4 d 1 h |
+  | 0.1 g | 6 d 18 h 23 | 7 d 0 h 09 to 7 d 0 h 13 | 7 d 0 h |
+
+  Before, Marrow trailed Hollin and so came towards a ship sent from home. Now it moves across the line between them.
+- **The way back from Marrow** at 1 g is 2 d 5 h 08, where it was 2 d 5 h 43.
+- **The map.** Marrow has its own orbit line. The inner system is framed with 55% to spare round Hollin's orbit, not a quarter (ADR-040), so that Marrow, in line with Hollin, keeps its label beside Hollin's.
+- **The raiders' base** stays 0.5 AU from Hollin, straight out from Valen (ADR-033). Marrow, also straight out, is now 0.1 AU beyond it, where it was about 0.78 AU away. The raids fly from the base to Cradle, so their flights and warning are unchanged.
+
+**What did not move:**
+
+- 3.1's tables and `Tools/OverhaulTuning`: `Model.py` and `Model.py --tables` print the same output as before, because they use the straight-line 0.6 AU.
+- D144's figures, which are 3.1's.
+- The trader's dock times (D139), because the trader leaves from Veil.
+- The scripted raids (D122).
+
+**Saves.** The save holds the system's kind, not its groups, and the loader rebuilds Valen with `MakeValen`. A first week already under way therefore takes Marrow's new orbit when it is loaded, and the format does not change.
+
+**Decided (D186). The system map is tilted only.** The Tilted and Flat switch is removed from the system map's controls, which keep the framing menu, zoom and recenter. This amends D178. The owner gave no reason, so none is written.
 
 ## 3. The outpost's modules
 
@@ -913,6 +959,8 @@ The Lab researches one item at a time and queues two. A player rushing the chart
 | Tessaly | 34.8 AU, 4.8 light-hours, as the system-map mockup draws it | — | — |
 
 Flight times are 2√(d/a) (MvpPlan 3.3).
+
+Marrow and Tessaly each lie on a circular orbit of their own, outside Hollin's and in line with it at the start of the run (D185): Marrow at 9.2 AU from Valen, Hollin at 8.6 AU. The Hollin–Marrow distance drifts by 0.02% by day 21 (2.17).
 
 **The start (D94), chosen.** Command 1, Mine 1 and Ice works 1 on Cradle, with six sites. The stores hold 100 materials and 40 propellant, about two-thirds of Command's store of 150 and 60 (D128). Each settlement's industry uses 1 propellant a day.
 

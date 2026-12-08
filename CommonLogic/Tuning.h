@@ -478,8 +478,10 @@ inline constexpr std::int32_t SHIPYARD_LEVEL_NEEDING_FREIGHTER = 3;
 // ADR-033's and is a guess.
 
 /// The layout of Valen (D107), as 3.1 proposes it: Cradle to Veil, Hollin to Marrow, the raiders'
-/// base to Hollin, and Tessaly from Hollin at the start of the run. Hollin's own distance from Valen
-/// is not in 3.1; this is Tables.py's, 1.2 light-hours, as the system-map mockup draws it.
+/// base to Hollin, and Tessaly from Hollin at the start of the run. Marrow and Tessaly lie that far
+/// outside Hollin's orbit, each on an orbit of its own, in line with Hollin at the start (D185).
+/// Hollin's own distance from Valen is not in 3.1; this is Tables.py's, 1.2 light-hours, as the
+/// system-map mockup draws it.
 inline constexpr double CRADLE_VEIL_KILOMETERS = 400'000.0;
 inline constexpr double MARROW_FROM_HOLLIN_AU = 0.6;
 inline constexpr double RAIDER_BASE_FROM_HOLLIN_AU = 0.5;

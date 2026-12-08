@@ -43,7 +43,7 @@ A tab tapped, or the key 1 or 2, is the same as the glide it starts:
 
 **`MapScreen::SetHome(group, outposts)` replaces `Confine`.** The home group is drawn live, and every other group's bodies are drawn faded. A far place is inspected as last reported, never acted on in A.
 
-Every body, far or near, takes a tap. The view widens no further than one and a half times the inner system. The inner system is the star and the home group's orbit, framed with a quarter to spare.
+Every body, far or near, takes a tap. The view widens no further than one and a half times the inner system. The inner system is the star and the home group's orbit, framed with a quarter to spare. *Amended by D185 (8 December 2026): with 55% to spare, so that Marrow, now on its own orbit 0.6 AU outside Hollin's and in line with it, has room for its label beside Hollin's on a tablet and a desktop. At a quarter it fell at the map's edge and its label was dropped.*
 
 **A far place off the map keeps a pointer at its edge.** The pointer is a box with the name over the distance and light, drawn by the edge marker that tracks and journeys already had. A tap on it selects the body. `EdgePointers()` lists the places it pointed at, for tests. In Valen today that is Tessaly Reach.
 
@@ -59,7 +59,7 @@ Every body, far or near, takes a tap. The view widens no further than one and a 
 
 **The selected body is framed by four amber corners,** not the Desk's ring.
 
-**The Desk's controls, caption line and scale row are not drawn in this form.** The system screen draws its own controls and steers the map through `FrameHome`, `ZoomStep`, `Recenter`, `SetFlat`, `Select` and `OpenLegend`. It names what it draws over the map with `SetCovered`, so that a touch there is not the map's and no label is placed under it. The map hands back the grid's length for the scale line. Under `--desk` the map is as it was.
+**The Desk's controls, caption line and scale row are not drawn in this form.** The system screen draws its own controls and steers the map through `FrameHome`, `ZoomStep`, `Recenter`, `Select` and `OpenLegend`. It names what it draws over the map with `SetCovered`, so that a touch there is not the map's and no label is placed under it. The map hands back the grid's length for the scale line. Under `--desk` the map is as it was.
 
 ### The body card (D177)
 
@@ -85,12 +85,14 @@ Every body, far or near, takes a tap. The view widens no further than one and a 
 
 **Over the map the system screen draws its own chrome:**
 - at the upper left, the title: the home group's breadcrumb, the star's name large, and "System map";
-- at the upper right, the controls: Tilted and Flat, the framing menu ("Inner system", "Home group") and zoom in, zoom out and recenter;
+- at the upper right, the controls: the framing menu ("Inner system", "Home group"), then zoom in, zoom out and recenter;
 - at the lower right, Legend and the grid's length;
 - at the lower left, the card;
 - along the foot, the footer: what a touch does, and the tabs' keys where there is a keyboard.
 
-In portrait the framing menu takes a row of its own. The card is compact, and sits above the footer.
+The controls are two rows in either orientation: the menu over the zoom buttons. In portrait the menu takes the row. The card is compact, and sits above the footer.
+
+**Amended (D186, 8 December 2026).** The system map is tilted only. The Tilted and Flat switch is gone from the controls, and `MapScreen::SetFlat` and `Flat` with it. The camera's flat mode stays, because the Desk's map still has its own 2D/3D button; it goes when SA.9 retires the Desk's screens.
 
 **`EventRail`'s cards take the mockup's style on both tabs.** Each card is outlined, and a decision is tinted and outlined in amber. Each card carries its kind label: NEEDS YOU, NEWS, IN FLIGHT, COMING UP or NEXT NEWS. The section headings over the column are gone. The header counts "1 DECISION".
 

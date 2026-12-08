@@ -593,7 +593,7 @@ public:
     Assert::IsTrue(card.isFar);
     Assert::IsFalse(card.canSend || card.hasBase);
     Assert::AreEqual(std::wstring(L"Far group · not surveyed"), card.kind);
-    Assert::AreEqual(std::wstring(L"0.60 AU"), card.distance, L"Marrow shares Hollin's orbit, 0.6 AU behind it (ADR-033)");
+    Assert::AreEqual(std::wstring(L"0.60 AU"), card.distance, L"Marrow is on its own orbit, 0.6 AU outside Hollin's (D185)");
     Assert::AreEqual(std::wstring(L"No report yet"), card.mapLine);
     Assert::IsFalse(card.light.empty());
 

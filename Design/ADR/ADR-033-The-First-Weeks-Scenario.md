@@ -43,7 +43,7 @@ SA.2 (research) and SA.3 (ships and the trader's ship) are built beside this tas
 - **Chosen here,** because 3.1 does not fix them:
   - Valen's mass is one solar mass, as Arden's.
   - Hollin's radius is 8.6 AU, the figure `Tables.py` takes from the system-map mockup.
-  - Marrow shares Hollin's orbit, so the two stay exactly 0.6 AU apart.
+  - Marrow shares Hollin's orbit, so the two stay exactly 0.6 AU apart. *Amended by D185 (8 December 2026): Marrow has a circular orbit of its own, 9.2 AU, 0.6 AU outside Hollin's and in line with it at the start, as Tessaly is. Measured with `MakeValen`, Hollin–Marrow is 0.600000 AU at the start, 0.600014 AU on day 7 and 0.600125 AU on day 21, about 19,000 km more; the synodic period is 262 years. The save does not hold Valen's groups, only the kind, so a loaded run takes the new orbit with no change of format.*
   - Hollin, the giant, is not a body: no settlement stands on it, just as none stands on Arden's Oro.
   - The body in Marrow is named Marrow.
 - **Values in `Tuning.h`.** The layout's distances are in `Tuning.h`'s new section, as provisional values. The constructions are in `Valen.cpp`.
