@@ -14,6 +14,7 @@ struct LaunchOptions
   std::filesystem::path runFolder; // where Run.sav and the logs live
   bool dev = false;                // the developer controls are offered
   bool software = false;           // WARP, only with --dev, for Windows rendering diagnostics
+  bool frameLog = false;           // a line a frame to the debugger, for the application smoke test
 };
 
 /// LaunchOptions, or why there are none.
@@ -30,6 +31,9 @@ struct LaunchParse
 ///   --run <folder>  the run folder, so that one run can live in a folder both devices reach;
 ///   --dev           offers the developer controls;
 ///   --software      selects WARP for diagnostics, only with --dev;
+///   --frame-log     writes each frame's CPU and GPU time and glyph count to the debugger, as
+///                   "Vector:Zero frame: CPU … ms, GPU … ms, N glyphs", which the application smoke
+///                   test reads; without it a run writes nothing a frame;
 ///   --base          accepted, and changes nothing: the first week, on its base view and rail, is
 ///                   what a launch runs (D138). It was the first week's option before, and
 ///                   shortcuts that still pass it keep working.

@@ -19,6 +19,7 @@ namespace
 constexpr std::wstring_view RUN_ARGUMENT = L"--run";
 constexpr std::wstring_view SOFTWARE_ARGUMENT = L"--software";
 constexpr std::wstring_view DEV_ARGUMENT = L"--dev";
+constexpr std::wstring_view FRAME_LOG_ARGUMENT = L"--frame-log";
 constexpr std::wstring_view BASE_ARGUMENT = L"--base";
 constexpr std::wstring_view DESK_ARGUMENT = L"--desk";
 
@@ -64,6 +65,10 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     {
       options.dev = true;
     }
+    else if (argument == FRAME_LOG_ARGUMENT)
+    {
+      options.frameLog = true;
+    }
     else if (argument == BASE_ARGUMENT)
     {
       // The default since D138; kept so that old shortcuts still launch.
@@ -74,8 +79,8 @@ LaunchParse ParseLaunchOptions(std::span<const std::wstring> _arguments, const s
     }
     else
     {
-      return Failure(
-        std::format(L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev) and --base.", argument));
+      return Failure(std::format(
+        L"\"{}\" is not an option. The options are --run <folder>, --dev, --software (with --dev), --frame-log and --base.", argument));
     }
   }
 
