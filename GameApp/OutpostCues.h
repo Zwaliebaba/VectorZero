@@ -41,6 +41,24 @@ enum class ModuleMarkState : std::uint8_t
 /// "2nd", "3rd", "4th": a job's place in the build queue, counted from 1 for the one under way.
 [[nodiscard]] std::wstring QueuePlaceText(std::size_t _place);
 
+/// " · 1 MORE": what a queue's heading adds when _hidden of its jobs are not listed under it (D205);
+/// nothing when every job is.
+[[nodiscard]] std::wstring HiddenJobsText(std::size_t _hidden);
+
+/// How much of the queue heading's name is kept where the heading is narrow: the count of what is left
+/// out is never the part that goes (D205).
+enum class HeadingLength : std::uint8_t
+{
+  Full,  // "BUILD QUEUE · 2 OF 2 SLOTS · 1 MORE"
+  Short, // "QUEUE · 2 OF 2 SLOTS · 1 MORE"
+  Bare   // "2 OF 2 SLOTS · 1 MORE"
+};
+
+/// The base view's queue heading: "BUILD QUEUE · 2 OF 2 SLOTS", and " · 1 MORE" when _hidden jobs are
+/// not listed (D205), at _length.
+[[nodiscard]] std::wstring QueueHeadingText(std::size_t _used, std::int32_t _slots, std::size_t _hidden,
+                                            HeadingLength _length = HeadingLength::Full);
+
 /// The line under the active job's label: "Shipyard 2 · 1 h 7 min left" for an upgrade, which names
 /// the level it builds, and "1 h 7 min left" for a new module, whose label already names it.
 [[nodiscard]] std::wstring TimeLeftText(const std::optional<std::wstring>& _upgradeTo, CommonLogic::SimDuration _left);
