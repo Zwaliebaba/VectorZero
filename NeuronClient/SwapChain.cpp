@@ -123,6 +123,9 @@ bool SwapChain::Resize(std::uint32_t _widthPixels, std::uint32_t _heightPixels) 
 
 FrameResult SwapChain::BeginFrame(const Color& _clearColor, FrameTarget& _outTarget) noexcept
 {
+  const CpuScope cpuEvent("SwapChain.BeginFrame");
+  // A frame that was opened and never ended has its event closed while its recording is still open.
+  m_frameEvent.reset();
   const UINT frameIndex = m_swapChain->GetCurrentBackBufferIndex();
 
   // Do not reuse this frame's allocator until the GPU is done with what was last recorded into it.
@@ -135,19 +138,22 @@ FrameResult SwapChain::BeginFrame(const Color& _clearColor, FrameTarget& _outTar
   {
     return m_device->IsLost() ? FrameResult::DeviceLost : FrameResult::Skipped;
   }
+  m_frameEvent.emplace(m_commandList.Get(), "Frame");
 
   if (m_timestampHeap != nullptr)
   {
     m_commandList->EndQuery(m_timestampHeap.Get(), D3D12_QUERY_TYPE_TIMESTAMP, frameIndex * 2);
   }
 
-  const D3D12_RESOURCE_BARRIER toTarget = TransitionBarrier(backBuffer, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
-  m_commandList->ResourceBarrier(1, &toTarget);
-
   D3D12_CPU_DESCRIPTOR_HANDLE target = m_targetHeap->GetCPUDescriptorHandleForHeapStart();
   target.ptr += static_cast<SIZE_T>(frameIndex) * m_targetDescriptorSize;
-  const std::array<float, 4> clearColor = {_clearColor.red, _clearColor.green, _clearColor.blue, _clearColor.alpha};
-  m_commandList->ClearRenderTargetView(target, clearColor.data(), 0, nullptr);
+  {
+    const GpuScope clearEvent(m_commandList.Get(), "Clear");
+    const D3D12_RESOURCE_BARRIER toTarget = TransitionBarrier(backBuffer, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    m_commandList->ResourceBarrier(1, &toTarget);
+    const std::array<float, 4> clearColor = {_clearColor.red, _clearColor.green, _clearColor.blue, _clearColor.alpha};
+    m_commandList->ClearRenderTargetView(target, clearColor.data(), 0, nullptr);
+  }
   m_commandList->OMSetRenderTargets(1, &target, FALSE, nullptr);
 
   _outTarget.commandList = m_commandList.Get();
@@ -166,12 +172,17 @@ FrameResult SwapChain::EndFrame() noexcept
   {
     return FrameResult::Skipped;
   }
+  const CpuScope cpuEvent("SwapChain.EndFrame");
   m_frameOpen = false;
   const std::uint32_t frameIndex = m_openFrame;
   ID3D12Resource* backBuffer = m_backBuffers[frameIndex].Get();
 
-  const D3D12_RESOURCE_BARRIER toPresent = TransitionBarrier(backBuffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
-  m_commandList->ResourceBarrier(1, &toPresent);
+  {
+    const GpuScope presentEvent(m_commandList.Get(), "To Present");
+    const D3D12_RESOURCE_BARRIER toPresent =
+      TransitionBarrier(backBuffer, D3D12_RESOURCE_STATE_RENDER_TARGET, D3D12_RESOURCE_STATE_PRESENT);
+    m_commandList->ResourceBarrier(1, &toPresent);
+  }
 
   if (m_timestampHeap != nullptr)
   {
@@ -181,15 +192,26 @@ FrameResult SwapChain::EndFrame() noexcept
                                     static_cast<UINT64>(first) * sizeof(std::uint64_t));
   }
 
+  // The frame's event ends inside its own recording: a command list's events balance before Close.
+  m_frameEvent.reset();
   if (FAILED(m_commandList->Close()))
   {
     return m_device->IsLost() ? FrameResult::DeviceLost : FrameResult::Skipped;
   }
 
   ID3D12CommandList* const lists[] = {m_commandList.Get()};
-  m_device->Queue()->ExecuteCommandLists(1, lists);
+  {
+    const QueueScope queueEvent(m_device->Queue(), "ExecuteCommandLists");
+    m_device->Queue()->ExecuteCommandLists(1, lists);
+  }
 
-  const HRESULT presentResult = m_swapChain->Present(1, 0);
+  HRESULT presentResult = S_OK;
+  {
+    // Present blocks here when the display is behind: the CPU event is where that wait shows.
+    const CpuScope presentCpuEvent("SwapChain.Present");
+    const QueueScope presentQueueEvent(m_device->Queue(), "Present");
+    presentResult = m_swapChain->Present(1, 0);
+  }
   m_frameFenceValues[frameIndex] = m_device->Signal();
   m_timestampsWritten[frameIndex] = m_timestampHeap != nullptr;
 

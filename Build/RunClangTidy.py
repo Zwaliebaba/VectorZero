@@ -64,15 +64,43 @@ def DebugX64Setting(root, tool, name):
   return ''
 
 
+def DeclaredIncludeDirectories(package_directory):
+  """The include directories a restored package's own .props and .targets add, as MSBuild would expand them.
+
+  Only $(MSBuildThisFileDirectory) is expanded, which is how a package names its own folder. An entry that
+  needs any other macro -- CppWinRT's $(GeneratedFilesDir), say -- is the build's, not the package's, and is
+  left out. Conditions are not evaluated: x64 and ARM64 take the same headers.
+  """
+  directories = []
+  build = package_directory / 'build'
+  if not build.is_dir():
+    return directories
+  for path in sorted(list(build.rglob('*.props')) + list(build.rglob('*.targets'))):
+    try:
+      root = ElementTree.parse(path).getroot()
+    except ElementTree.ParseError:
+      continue
+    for element in root.iter(f'{MSBUILD}AdditionalIncludeDirectories'):
+      for entry in (element.text or '').split(';'):
+        entry = entry.strip().replace('$(MSBuildThisFileDirectory)', str(path.parent) + os.sep)
+        if entry and '$(' not in entry and '%(' not in entry:
+          directories.append(os.path.normpath(entry.replace('\\', os.sep)))
+  return directories
+
+
 def PackageIncludeDirectories(project):
+  """Each package's headers: build/native/include, the NuGet convention, and whatever the package's own
+  .props and .targets put on the include path. WinPixEventRuntime keeps its headers in Include/WinPixEventRuntime
+  and says so only in its .targets (ADR-046)."""
   config = project.parent / 'packages.config'
   if not config.is_file():
     return []
   directories = []
   for package in ElementTree.parse(config).getroot().iter('package'):
-    directory = ROOT / 'packages' / f'{package.get("id")}.{package.get("version")}' / 'build' / 'native' / 'include'
-    directories.append(str(directory))
-  return directories
+    package_directory = ROOT / 'packages' / f'{package.get("id")}.{package.get("version")}'
+    directories.append(os.path.normpath(package_directory / 'build' / 'native' / 'include'))
+    directories.extend(DeclaredIncludeDirectories(package_directory))
+  return list(dict.fromkeys(directories))
 
 
 def CommandFor(project, source, executable):

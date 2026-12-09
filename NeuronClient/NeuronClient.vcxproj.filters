@@ -10,6 +10,9 @@
     <Filter Include="Interface">
       <UniqueIdentifier>{CF1BF984-4795-55FB-A661-D09B33129777}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Profiling">
+      <UniqueIdentifier>{4ABF8F7F-07C9-51EC-918C-75818B16BB14}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Rendering">
       <UniqueIdentifier>{47C51A47-B9F8-5F6E-9A36-F2EDD3924F32}</UniqueIdentifier>
     </Filter>
@@ -62,6 +65,9 @@
     </ClInclude>
     <ClInclude Include="Monitor.h">
       <Filter>Window</Filter>
+    </ClInclude>
+    <ClInclude Include="PixMarkers.h">
+      <Filter>Profiling</Filter>
     </ClInclude>
     <ClInclude Include="Renderer.h">
       <Filter>Rendering</Filter>
@@ -121,6 +127,9 @@
     </ClCompile>
     <ClCompile Include="Monitor.cpp">
       <Filter>Window</Filter>
+    </ClCompile>
+    <ClCompile Include="PixMarkers.cpp">
+      <Filter>Profiling</Filter>
     </ClCompile>
     <ClCompile Include="Renderer.cpp">
       <Filter>Rendering</Filter>

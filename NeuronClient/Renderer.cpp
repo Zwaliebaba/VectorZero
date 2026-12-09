@@ -10,6 +10,7 @@
 #include "CompiledShader/TextPS.h"
 #include "CompiledShader/TextVS.h"
 #include "GraphicsDevice.h"
+#include "PixMarkers.h"
 #include "TextSystem.h"
 
 #include <algorithm>
@@ -76,6 +77,28 @@ template <typename T>
   return allocation->gpu;
 }
 
+// The GPU events the draws are grouped under, one per pipeline family rather than one per batch, so
+// that a capture reads as a handful of passes (ADR-046). A star's photosphere and its corona are one group.
+constexpr std::array<const char*, 5> DRAW_GROUP_NAMES = {"Draw Backdrop", "Draw Surfaces", "Draw Stars", "Draw Shapes", "Draw Text"};
+
+[[nodiscard]] constexpr std::size_t DrawGroup(BatchKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case BatchKind::Backdrop:
+    return 0;
+  case BatchKind::Surfaces:
+    return 1;
+  case BatchKind::Stars:
+  case BatchKind::Coronas:
+    return 2;
+  case BatchKind::Text:
+    return 4;
+  default:
+    return 3;
+  }
+}
+
 } // namespace
 
 bool Renderer::Create(GraphicsDevice& _device) noexcept
@@ -92,6 +115,7 @@ bool Renderer::Create(GraphicsDevice& _device) noexcept
 
 bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSystem& _text)
 {
+  const CpuScope cpuEvent("Renderer.Record");
   _text.Build(_draw.Texts(), m_glyphs, m_firstGlyph);
 
   // Everything the frame will upload, said before anything is: the one moment the ring may grow.
@@ -108,9 +132,13 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
   }
 
   ID3D12GraphicsCommandList* commandList = _frame.commandList;
-  if (!UploadGlyphs(commandList, _text))
+  const GpuScope gpuEvent(commandList, "Renderer");
   {
-    return false;
+    const GpuScope uploadEvent(commandList, "Glyph Upload");
+    if (!UploadGlyphs(commandList, _text))
+    {
+      return false;
+    }
   }
   const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> shapes = Upload(m_ring, _draw.Shapes().data(), _draw.Shapes().size());
   const std::optional<D3D12_GPU_VIRTUAL_ADDRESS> glyphs = Upload(m_ring, m_glyphs.data(), m_glyphs.size());
@@ -137,6 +165,8 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
 
   ID3D12PipelineState* bound = nullptr;
   std::size_t boundBasis = 0;
+  std::optional<GpuScope> drawEvent;
+  std::size_t drawGroup = DRAW_GROUP_NAMES.size();
   for (const Batch& batch : _draw.Batches())
   {
     if (batch.basis != boundBasis)
@@ -183,6 +213,13 @@ bool Renderer::Record(const FrameTarget& _frame, const DrawList& _draw, TextSyst
     if (count == 0)
     {
       continue;
+    }
+    if (const std::size_t group = DrawGroup(batch.kind); group != drawGroup)
+    {
+      // The group's event ends before the next one begins: reset, then emplace.
+      drawEvent.reset();
+      drawEvent.emplace(commandList, DRAW_GROUP_NAMES[group]);
+      drawGroup = group;
     }
     if (pipeline != bound)
     {
@@ -242,6 +279,7 @@ void Renderer::TransitionAtlas(ID3D12GraphicsCommandList* _commandList, D3D12_RE
   {
     return;
   }
+  const GpuScope event(_commandList, "Atlas Transition");
   const D3D12_RESOURCE_BARRIER barrier = Transition(m_atlas.Get(), m_atlasState, _state);
   _commandList->ResourceBarrier(1, &barrier);
   m_atlasState = _state;

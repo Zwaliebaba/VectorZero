@@ -2,6 +2,8 @@
 
 #include "TextSystem.h"
 
+#include "PixMarkers.h"
+
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -181,6 +183,7 @@ Size TextSystem::Measure(std::wstring_view _text, const TextStyle& _style, float
 
 void TextSystem::Build(std::span<const TextItem> _items, std::vector<GlyphInstance>& _outGlyphs, std::vector<std::size_t>& _outFirstGlyph)
 {
+  const CpuScope event("TextSystem.Build");
   m_uploads.clear();
   m_pendingPixels.clear();
   if (!BuildOnce(_items, _outGlyphs, _outFirstGlyph))
@@ -396,6 +399,8 @@ IDWriteTextLayout* TextSystem::Layout(std::wstring_view _text, const TextStyle& 
     return m_layouts.emplace(std::move(key), std::move(layout)).first->second.Get();
   }
 
+  // Marked only on a miss: a new DirectWrite layout is the cost; a cached one is a lookup.
+  const CpuScope event("TextSystem.CreateLayout");
   IDWriteTextFormat* format = Format(_style);
   if (format == nullptr)
   {

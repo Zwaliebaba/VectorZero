@@ -60,6 +60,12 @@ public:
     return _bytes + _alignment - 1;
   }
 
+  /// How many bytes of the current frame's buffer have been allocated, alignment included.
+  [[nodiscard]] std::uint64_t UsedBytes() const noexcept
+  {
+    return m_used;
+  }
+
 private:
   struct Buffer
   {
