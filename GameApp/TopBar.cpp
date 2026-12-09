@@ -3,15 +3,20 @@
 #include "TopBar.h"
 
 #include "BaseArt.h"
+#include "DesignTokens.h"
 #include "SeatText.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cmath>
 #include <format>
+#include <optional>
 #include <span>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace GameApp
 {
@@ -69,12 +74,138 @@ void DrawOrbitIcon(NeuronClient::DrawList& _draw, const Rect& _box, Color _color
   _draw.FillCircle({center.x + radius * 0.7f, center.y - radius * 0.7f}, radius * 0.25f, _color);
 }
 
+/// The staff's sign: a head over shoulders, a person from the front.
+void DrawStaffSign(NeuronClient::DrawList& _draw, Point _center, float _size, Color _color)
+{
+  _draw.FillCircle({_center.x, _center.y - _size * 0.2f}, _size * 0.18f, _color);
+  _draw.Line({_center.x - _size * 0.28f, _center.y + _size * 0.38f}, {_center.x - _size * 0.18f, _center.y + _size * 0.12f}, 2.0f, _color);
+  _draw.Line({_center.x - _size * 0.18f, _center.y + _size * 0.12f}, {_center.x + _size * 0.18f, _center.y + _size * 0.12f}, 2.0f, _color);
+  _draw.Line({_center.x + _size * 0.18f, _center.y + _size * 0.12f}, {_center.x + _size * 0.28f, _center.y + _size * 0.38f}, 2.0f, _color);
+}
+
+/// The colour of a store's meter and of the word beside its rate.
+[[nodiscard]] Color StateColor(const NeuronClient::Theme& _theme, StoreState _state) noexcept
+{
+  switch (_state)
+  {
+  case StoreState::Losing:
+    return _theme.warning;
+  case StoreState::NearFull:
+  case StoreState::Draining:
+    return _theme.needs;
+  case StoreState::Filling:
+    return _theme.positive;
+  case StoreState::Steady:
+    return _theme.mutedText;
+  }
+  return _theme.mutedText;
+}
+
+constexpr std::int64_t MILLISECONDS_PER_DAY = 86'400'000;
+constexpr NeuronClient::WidgetId STORE_POPOVER = NeuronClient::MakeId("top-store-popover");
+
 } // namespace
+
+StoreState StoreStateOf(const GoodReading& _good) noexcept
+{
+  if (_good.ratePerDayTenths < 0)
+  {
+    return StoreState::Draining;
+  }
+  if (_good.ratePerDayTenths == 0)
+  {
+    return StoreState::Steady;
+  }
+  if (_good.limitTenths > 0 && _good.amountTenths >= _good.limitTenths)
+  {
+    return StoreState::Losing;
+  }
+  if (_good.limitTenths > 0 &&
+      static_cast<float>(_good.amountTenths) >= NeuronClient::METER_NEAR_FULL_SHARE * static_cast<float>(_good.limitTenths))
+  {
+    return StoreState::NearFull;
+  }
+  return StoreState::Filling;
+}
+
+std::wstring StoreRateText(const GoodReading& _good)
+{
+  switch (StoreStateOf(_good))
+  {
+  case StoreState::Losing:
+    return L"Full";
+  case StoreState::Steady:
+    return L"Steady";
+  default:
+    break;
+  }
+  return std::format(L"{}{}/day", _good.ratePerDayTenths >= 0 ? L"+" : L"-", UnitsText(std::abs(_good.ratePerDayTenths)));
+}
+
+std::optional<CommonLogic::SimDuration> TimeToLimit(const GoodReading& _good) noexcept
+{
+  std::int64_t remaining = 0;
+  if (_good.ratePerDayTenths > 0 && _good.limitTenths > 0)
+  {
+    remaining = _good.limitTenths - _good.amountTenths;
+  }
+  else if (_good.ratePerDayTenths < 0)
+  {
+    remaining = _good.amountTenths;
+  }
+  const std::int64_t rate = std::abs(_good.ratePerDayTenths);
+  if (remaining <= 0 || rate == 0)
+  {
+    return std::nullopt;
+  }
+  return CommonLogic::SimDuration::Milliseconds((remaining * MILLISECONDS_PER_DAY + rate - 1) / rate);
+}
+
+std::vector<std::wstring> StoreDetailLines(std::wstring_view _name, const GoodReading& _good)
+{
+  std::vector<std::wstring> lines;
+  lines.push_back(std::format(L"{} of {} {} held.", UnitsText(_good.amountTenths), UnitsText(_good.limitTenths), _name));
+  if (_good.ratePerDayTenths == 0)
+  {
+    lines.emplace_back(L"Neither made nor used just now.");
+  }
+  else
+  {
+    lines.push_back(std::format(L"{} {} a day, made less used.", _good.ratePerDayTenths > 0 ? L"Gains" : L"Loses",
+                                UnitsText(std::abs(_good.ratePerDayTenths))));
+  }
+  const StoreState state = StoreStateOf(_good);
+  if (state == StoreState::Losing)
+  {
+    lines.push_back(std::format(L"Full: what passes {} is lost. Spend it, or build a Depot.", UnitsText(_good.limitTenths)));
+  }
+  else if (const std::optional<CommonLogic::SimDuration> left = TimeToLimit(_good); left.has_value())
+  {
+    lines.push_back(std::format(L"{} in {} at this rate.", state == StoreState::Draining ? L"Empty" : L"Full", DurationText(*left)));
+  }
+  if (_good.reserveTenths > 0)
+  {
+    lines.push_back(std::format(L"{} is kept in reserve, and no build spends it.", UnitsText(_good.reserveTenths)));
+  }
+  return lines;
+}
+
+std::wstring StaffFreeText(const StaffReading& _staff)
+{
+  const std::int32_t free = _staff.housed - _staff.needed;
+  if (free < 0)
+  {
+    return std::format(L"{} short", -free);
+  }
+  return free == 0 ? std::wstring(L"None free") : std::format(L"{} free", free);
+}
 
 float StoreWidth(const StoreWidths& _store, StoreDetail _detail) noexcept
 {
   switch (_detail)
   {
+  case StoreDetail::Rated:
+    return _store.sign + std::max(_store.name + _store.rate, _store.amount + _store.limit);
   case StoreDetail::Full:
     return _store.sign + std::max(_store.name, _store.amount + _store.limit);
   case StoreDetail::NoLimit:
@@ -91,8 +222,13 @@ float StoreWidth(const StoreWidths& _store, StoreDetail _detail) noexcept
 
 StoreDetail FitStores(float _available, std::span<const StoreWidths> _stores, float _gap) noexcept
 {
-  for (const StoreDetail detail : {StoreDetail::Full, StoreDetail::NoLimit, StoreDetail::NoName, StoreDetail::Bare})
+  const bool rated = std::ranges::any_of(_stores, [](const StoreWidths& _store) { return _store.rate > 0.0f; });
+  for (const StoreDetail detail : {StoreDetail::Rated, StoreDetail::Full, StoreDetail::NoLimit, StoreDetail::NoName, StoreDetail::Bare})
   {
+    if (detail == StoreDetail::Rated && !rated)
+    {
+      continue;
+    }
     // The gaps are the ones between the stores; the first stands after the clock's divider already.
     float total = _stores.empty() ? 0.0f : -_gap;
     for (const StoreWidths& store : _stores)
@@ -244,65 +380,199 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   draw.FillRect({right, top, right + 1.0f, top + labelHeight + valueHeight}, theme.mutedText.WithAlpha(0.3f));
   right -= spacing * 1.5f;
 
-  // Each store: its sign, its name over its amount, and its limit beside (D21, D45).
+  // Each store: its sign, its word with its rate beside it, its amount over its limit, and under them a
+  // meter of the amount against the limit (D21, D45, ADR-047). Then the staff of the outpost (D98),
+  // where it fits beside the stores: a store never leaves the bar (D201), the staff may.
   struct Store
   {
     std::wstring_view name;
-    const GoodReading* good;
-    bool materials;
+    std::wstring amount;
+    std::wstring limit;
+    std::wstring rate;
+    Color rateColor;
+    float share = 0.0f;
+    Color meterColor;
+    std::int64_t figure = 0; // what a change of lights the amount
+    int sign = 0;            // 0 materials, 1 propellant, 2 staff
+    std::vector<std::wstring> details;
   };
-  const std::array<Store, 2> stores = {Store{L"PROPELLANT", &_facts.pool.propellant, false},
-                                       Store{L"MATERIALS", &_facts.pool.materials, true}};
-  const float leftmost = m_layout.twoRows ? secondRow.left : x + spacing;
-  // Both stores stay on the bar, whatever its width (D201): the detail is chosen for the two together.
-  const float sign = valueHeight * 0.8f;
-  std::array<std::wstring, 2> amounts;
-  std::array<std::wstring, 2> caps;
-  std::array<StoreWidths, 2> widths;
-  for (std::size_t index = 0; index < stores.size(); ++index)
+  const auto storeOf = [&](std::wstring_view _name, const GoodReading& _good, int _sign)
   {
-    amounts[index] = UnitsText(stores[index].good->amountTenths);
-    caps[index] = L" / " + UnitsText(stores[index].good->limitTenths);
-    widths[index] = {_ui.Measure(stores[index].name, label, _bar.Width()).width + 2.0f,
-                     _ui.Measure(amounts[index], value, _bar.Width()).width + 1.0f,
-                     _ui.Measure(caps[index], limit, _bar.Width()).width + 1.0f, sign + spacing};
+    const StoreState state = StoreStateOf(_good);
+    Store store{_name,
+                UnitsText(_good.amountTenths),
+                L" / " + UnitsText(_good.limitTenths),
+                StoreRateText(_good),
+                StateColor(theme, state),
+                _good.limitTenths > 0 ? static_cast<float>(_good.amountTenths) / static_cast<float>(_good.limitTenths) : 0.0f,
+                state == StoreState::Losing || state == StoreState::NearFull ? StateColor(theme, state) : theme.accent,
+                _good.amountTenths,
+                _sign,
+                StoreDetailLines(_sign == 0 ? L"materials" : L"propellant", _good)};
+    return store;
+  };
+  // Drawn from the right: the staff by the clock, then the propellant, then the materials.
+  std::vector<Store> stores;
+  if (_facts.staff.has_value())
+  {
+    const StaffReading& staff = *_facts.staff;
+    const std::int32_t free = staff.housed - staff.needed;
+    const Color color = free < 0 ? theme.warning : free == 0 ? theme.needs : theme.positive;
+    stores.push_back({L"STAFF",
+                      std::to_wstring(staff.needed),
+                      L" / " + std::to_wstring(staff.housed),
+                      StaffFreeText(staff),
+                      color,
+                      staff.housed > 0 ? static_cast<float>(staff.needed) / static_cast<float>(staff.housed) : 0.0f,
+                      free <= 0 ? color : theme.accent,
+                      staff.needed,
+                      2,
+                      {std::format(L"{} of {} staff assigned, once the queue is done.", staff.needed, staff.housed),
+                       free < 0   ? std::format(L"{} more than Command and Habitat house: build a Habitat.", -free)
+                       : free > 0 ? std::format(L"{} free for the next module.", free)
+                                  : std::wstring(L"None free: the next staffed module needs a Habitat."),
+                       std::wstring(L"Staff is a limit, not a good: it is never spent, shipped or lost.")}});
   }
-  const StoreDetail detail = FitStores(right - leftmost, widths, spacing * 1.5f);
+  stores.push_back(storeOf(L"PROPELLANT", _facts.pool.propellant, 1));
+  stores.push_back(storeOf(L"MATERIALS", _facts.pool.materials, 0));
+  const float leftmost = m_layout.twoRows ? secondRow.left : x + spacing;
+  const float sign = valueHeight * 0.8f;
+  const TextStyle rateStyle = Styled(_ui, 0.7f, NeuronClient::FontWeight::Bold);
+  std::vector<StoreWidths> widths;
+  for (const Store& store : stores)
+  {
+    widths.push_back({_ui.Measure(store.name, label, _bar.Width()).width + 2.0f,
+                      _ui.Measure(store.amount, value, _bar.Width()).width + 1.0f,
+                      _ui.Measure(store.limit, limit, _bar.Width()).width + 1.0f, sign + spacing,
+                      _ui.Measure(store.rate, rateStyle, _bar.Width()).width + spacing});
+  }
+  StoreDetail detail = FitStores(right - leftmost, widths, spacing * 1.5f);
+  if (_facts.staff.has_value() && detail >= StoreDetail::NoName)
+  {
+    // The staff gives way before a store loses its word.
+    stores.erase(stores.begin());
+    widths.erase(widths.begin());
+    detail = FitStores(right - leftmost, widths, spacing * 1.5f);
+  }
   m_layout.storeDetail = detail;
+  const float meterHeight = std::max(2.0f, _ui.Pixels(NeuronClient::METER_HEIGHT_MILLIMETERS));
+  const float meterGap = meterHeight;
+  const float blockTop = rowMiddle - (labelHeight + valueHeight + meterGap + meterHeight) * 0.5f;
+  std::vector<Rect> blocks(stores.size());
   for (std::size_t index = 0; index < stores.size(); ++index)
   {
     const Store& store = stores[index];
     const StoreWidths& width = widths[index];
     const float text = StoreWidth(width, detail) - (detail == StoreDetail::ValueOnly ? 0.0f : width.sign);
     const float left = right - text;
-    // Without its word the amount sits in the middle of the row.
-    const bool named = detail == StoreDetail::Full || detail == StoreDetail::NoLimit;
-    const float valueTop = named ? top + labelHeight : rowMiddle - valueHeight * 0.5f;
+    // Without its word the amount sits in the middle of the row, over its meter.
+    const bool named = detail <= StoreDetail::NoLimit;
+    const float valueTop = named ? blockTop + labelHeight : rowMiddle - (valueHeight + meterGap + meterHeight) * 0.5f;
     if (named)
     {
-      _ui.LabelLine({left, top, right, top + labelHeight}, store.name, label, theme.mutedText);
+      _ui.LabelLine({left, blockTop, right, blockTop + labelHeight}, store.name, label, theme.mutedText);
+      if (detail == StoreDetail::Rated)
+      {
+        TextStyle trailing = rateStyle;
+        trailing.align = NeuronClient::TextAlign::Trailing;
+        _ui.LabelLine({left + width.name, blockTop, right, blockTop + labelHeight}, store.rate, trailing, store.rateColor);
+      }
     }
-    _ui.LabelLine({left, valueTop, left + width.amount, valueTop + valueHeight}, amounts[index], value, theme.text);
-    if (detail == StoreDetail::Full || detail == StoreDetail::NoName)
+
+    // A figure that changed is lit for a moment, then eases back (ADR-047).
+    const auto slot = static_cast<std::size_t>(store.sign);
+    if (_facts.wallSeconds.has_value())
     {
-      _ui.LabelLine({left + width.amount, valueTop + valueHeight * 0.25f, right, valueTop + valueHeight}, caps[index], limit,
+      if (m_lastAmounts[slot] >= 0 && m_lastAmounts[slot] != store.figure)
+      {
+        m_changedAt[slot] = *_facts.wallSeconds;
+      }
+      const double since = *_facts.wallSeconds - m_changedAt[slot];
+      if (since >= 0.0 && since < NeuronClient::MOTION_CHANGE_FLASH_SECONDS)
+      {
+        const auto fade = static_cast<float>(1.0 - since / NeuronClient::MOTION_CHANGE_FLASH_SECONDS);
+        draw.FillRect({left - 2.0f, valueTop, left + width.amount + 2.0f, valueTop + valueHeight}, store.rateColor.WithAlpha(0.22f * fade),
+                      _ui.Pixels(NeuronClient::CORNER_MILLIMETERS));
+        m_layout.flashing = true;
+      }
+    }
+    m_lastAmounts[slot] = store.figure;
+
+    _ui.LabelLine({left, valueTop, left + width.amount, valueTop + valueHeight}, store.amount, value, theme.text);
+    if (detail == StoreDetail::Rated || detail == StoreDetail::Full || detail == StoreDetail::NoName)
+    {
+      _ui.LabelLine({left + width.amount, valueTop + valueHeight * 0.25f, right, valueTop + valueHeight}, store.limit, limit,
                     theme.mutedText);
     }
+    const float meterTop = valueTop + valueHeight + meterGap * 0.5f;
+    _ui.Meter({left, meterTop, right, meterTop + meterHeight}, store.share, store.meterColor);
+    blocks[index] = {left, blockTop, right, blockTop + labelHeight + valueHeight + meterGap + meterHeight};
     right = left;
     if (detail != StoreDetail::ValueOnly)
     {
       const Point center = {left - spacing * 0.5f - sign * 0.5f, rowMiddle};
-      if (store.materials)
+      if (store.sign == 0)
       {
         DrawMaterialsSign(draw, center, sign, theme.needs);
       }
-      else
+      else if (store.sign == 1)
       {
         DrawPropellantSign(draw, center, sign, theme.needs);
       }
+      else
+      {
+        DrawStaffSign(draw, center, sign, theme.needs);
+      }
       right -= width.sign;
+      blocks[index].left = right;
     }
     right -= spacing * 1.5f;
+  }
+
+  // A tap on a store says what is behind its figures; nothing on the bar depends on it (ADR-047).
+  const TextStyle detailText = _ui.Body();
+  const float popoverWidth = std::min(_ui.Pixels(62.0), _bar.Width() - 2.0f * spacing);
+  for (std::size_t index = 0; index < stores.size(); ++index)
+  {
+    const Store& store = stores[index];
+    const NeuronClient::WidgetId id = NeuronClient::ChildId(STORE_POPOVER, static_cast<std::uint64_t>(store.sign));
+    if (_ui.Area(NeuronClient::ChildId(NeuronClient::MakeId("top-store"), static_cast<std::uint64_t>(store.sign)), blocks[index]))
+    {
+      _ui.OpenPopover(id);
+    }
+    if (_ui.PopoverOpen(id))
+    {
+      float height = _ui.Measure(store.name, label, popoverWidth).height * 1.3f;
+      for (const std::wstring& line : store.details)
+      {
+        height += _ui.Measure(line, detailText, popoverWidth).height + spacing * 0.3f;
+      }
+      _ui.Popover(id, blocks[index], {popoverWidth, height},
+                  [&store, &label, &detailText, spacing](NeuronClient::Ui& _inner, const Rect& _content)
+                  {
+                    float y = _content.top;
+                    _inner.LabelLine({_content.left, y, _content.right, y + _inner.Measure(store.name, label, _content.Width()).height},
+                                     store.name, label, store.rateColor);
+                    y += _inner.Measure(store.name, label, _content.Width()).height * 1.3f;
+                    for (const std::wstring& line : store.details)
+                    {
+                      y += _inner.Label({_content.left, y, _content.right, _content.bottom}, line, detailText, _inner.Colors().text) +
+                           spacing * 0.3f;
+                    }
+                  });
+    }
+  }
+  // The layout lists the stores materials first, and the staff apart.
+  for (std::size_t index = stores.size(); index-- > 0;)
+  {
+    if (stores[index].sign == 2)
+    {
+      m_layout.staff = blocks[index];
+    }
+    else
+    {
+      m_layout.stores.push_back(blocks[index]);
+    }
   }
   return result;
 }
