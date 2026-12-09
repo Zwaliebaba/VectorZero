@@ -9,5 +9,6 @@ These are pictures of the screen preview's software render of the draw list (`To
 | `outpost-desktop-*` | the first week, on the Outpost tab | desktop | 3200 × 2000 |
 | `outpost-tablet-*` | the same | tablet | 2560 × 1706 |
 | `outpost-phone-*` | the same | phone | 780 × 1688 |
+| `outpost-ships-desktop-*` | the first week with a Shipyard and a survey ship docked | desktop | 3200 × 2000 |
 
 The desktop and tablet pictures are scaled to 1600 pixels wide. The phone pictures are at full size.
