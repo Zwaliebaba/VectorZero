@@ -13,7 +13,7 @@ namespace NeuronClientTests
 {
 
 // vstest has no PIX attached, so these prove only that the markers are harmless without it: that
-// they begin and end, nest, and report, in Debug (where pix3.h turns them on) and Release alike.
+// they begin and end, nest, and report. The markers are on in Debug and Release alike (ADR-046).
 TEST_CLASS(PixMarkersTests)
 {
 public:

@@ -1,6 +1,6 @@
 # ADR-046 — WinPixEventRuntime, for PIX event markers in the client
 
-Status: accepted, 8 December 2026. Records a package the owner added on 8 December 2026 (commit 07c55f1, "PIX added"), under R14 and ADR-003. Amended 9 December 2026: the owner decided the open point on Release markers ("Release markers", under Decision). Amended again 9 December 2026: the first markers landed in the render path and the client's frame loop ("The markers", below), which made a Debug build depend on `WinPixEventRuntime.dll` at load time and taught `Build/RunClangTidy.py` where the package keeps its headers.
+Status: accepted, 8 December 2026. Records a package the owner added on 8 December 2026 (commit 07c55f1, "PIX added"), under R14 and ADR-003. Amended 9 December 2026: the owner decided the open point on Release markers ("Release markers", under Decision). Amended again 9 December 2026: the first markers landed in the render path and the client's frame loop ("The markers", below), and taught `Build/RunClangTidy.py` where the package keeps its headers. Amended a third time 9 December 2026: the owner reversed the Debug-only decision recorded in #100, and markers are now compiled into Debug and Release alike ("Markers in every build", under Decision), which makes `WinPixEventRuntime.dll` a load-time dependency of every build.
 
 ## Context
 
@@ -39,18 +39,19 @@ Both R14 checks were made on the package as nuget.org serves it. The package was
   - **`NeuronClient` compiles against it.** NeuronClient is the engine's client half, and the renderer that records command lists lives there (R9), so the markers belong there too. It is a static library, so it takes the package's include path but links nothing.
   - **`VectorZero` links it and deploys it.** It is the executable. The package's targets add `WinPixEventRuntime.lib` to its link line and copy `WinPixEventRuntime.dll` into its output folder.
   - **`NeuronClientTests` needs it because it builds NeuronClient's code.** It is a DLL that links `NeuronClient`. Once a marker is compiled into NeuronClient, this DLL has to resolve it as well. It takes the same `.lib` and the same copy of the DLL.
-- **Release markers** (the owner's decision, 9 December 2026). PIX markers are compiled in Debug only, for now.
-  - No configuration defines `USE_PIX`, `PROFILE` or `PROFILE_BUILD`, and no "profile" configuration is added. Release keeps `pix3.h`'s default, in which every marker expands to nothing.
-  - So a Release executable never imports `WinPixEventRuntime.dll`, and a Release build does not need the DLL to start, on x64 or on ARM64. The package's targets still copy the DLL into the output folder; a Release package need not carry it.
-  - Delay-loading the DLL is not needed while this holds, and is not done.
-  - **What reopens it:** profiling a Release build on the ARM64 tablet becoming the job. Markers in Release then need `USE_PIX` defined for that build. Whoever takes that job decides then between shipping the DLL beside the executable as a load-time dependency and delay-loading it, and amends this ADR.
+- **Markers in every build** (the owner's decision, 9 December 2026, superseding the Debug-only decision merged earlier that day in #100). PIX markers are compiled into Debug and Release, on x64 and ARM64.
+  - **Why.** A Debug build is unoptimised, so its timings say little about the game the tablet runs. Real profiling needs Release, and Release with no markers shows a timing capture with no named regions in it.
+  - **How.** `NeuronClient/PixMarkers.cpp` defines `USE_PIX` immediately before it includes `pix3.h`. It is the only file that includes `pix3.h`, so nothing else sees the macro, and the definition reads the same in every configuration and on both platforms. No `.vcxproj` defines `USE_PIX`, `PROFILE` or `PROFILE_BUILD`, so Debug and Release still differ only in what AGENTS.md section 3 allows, and no "profile" configuration is added.
+  - **What it costs.** Every build of `VectorZero.exe`, Release included, imports `WinPixEventRuntime.dll` at load time and will not start without it beside the executable (see "What it costs"). The DLL is a shipping dependency of the game on x64 and ARM64.
+  - **Delay-loading** the DLL, so that a missing DLL would not stop the game, is not done. It is the option to take if shipping the DLL becomes the problem.
+  - **What it replaced.** The decision recorded in #100 kept markers in Debug only, left `pix3.h`'s default in Release so that every marker expanded to nothing, and so kept the DLL out of a Release executable's imports.
 - **One translation unit includes `pix3.h`.** It is `NeuronClient/PixMarkers.cpp`, which wraps the calls in RAII scopes declared by `NeuronClient/PixMarkers.h` ("The markers", below). The header does not include `pix3.h`, so `GameApp`, `VectorZero` and the tests use the markers without the package's include path. On 8 December 2026 nothing used the package; the first markers landed on 9 December 2026.
 
 ## What it buys
 
 - **Named regions in PIX.** A GPU capture shows the frame's draws and dispatches grouped by pass (the map, the planet shader, the interface kit) rather than as one flat list. A timing capture shows the CPU's work beside the GPU's on the same named regions.
 - **Microsoft's encoding of the event.** PIX's own runtime writes the event in the format PIX decodes. Hand-encoding the data passed to `ID3D12GraphicsCommandList::BeginEvent` would mean depending on a format Microsoft does not document as a contract.
-- **Markers that disappear from builds that should not carry them.** `pix3.h` defines `USE_PIX` only when `_DEBUG`, `DBG`, `PROFILE` or `PROFILE_BUILD` is defined, and only on x64 or ARM64. Otherwise the macros expand to nothing.
+- **One switch for every build.** `pix3.h` turns the markers on when `USE_PIX` is defined, and only on x64 or ARM64; elsewhere the macros expand to nothing. This tree defines it in the one file that includes `pix3.h`, so every configuration of both platforms carries the markers. (Left to itself, `pix3.h` defines `USE_PIX` only under `_DEBUG`, `DBG`, `PROFILE` or `PROFILE_BUILD`, which is how the Debug-only decision of #100 worked.)
 
 ## What it costs
 
@@ -62,13 +63,11 @@ These costs were read from the package's own `build\WinPixEventRuntime.targets` 
 - **A load-time dependency once a marker is compiled in.**
   - The targets put `WinPixEventRuntime.lib` on the link line of every project that imports them and links.
   - This rests on how the MSVC linker behaves, not on a build: it records an import from a DLL only when a symbol from that DLL is referenced.
-  - **That dependency now exists in Debug.** With the markers compiled in, `pix3.h` calls into the DLL (`PIXGetThreadInfo`, `PIXEventsReplaceBlock`, `PIXReportCounter`), so a Debug `VectorZero.exe` and a Debug `NeuronClientTests.dll` import `WinPixEventRuntime.dll` at load time and will not start without it beside them. Whatever copies a Debug build to the ARM64 tablet must take `WinPixEventRuntime.dll` from the same output folder with it. This follows from the header and the linker rule above; no `dumpbin /imports` of a built executable has been read yet.
-  - A Release build still compiles every marker to an empty inline function, references nothing in the DLL, and starts without it.
+  - **That dependency now exists in every build.** With `USE_PIX` defined, `pix3.h` calls into the DLL (`PIXGetThreadInfo`, `PIXEventsReplaceBlock`, `PIXReportCounter`), so `VectorZero.exe` and `NeuronClientTests.dll` import `WinPixEventRuntime.dll` at load time, in Debug and Release, and will not start without it beside them. Whatever copies a build to the ARM64 tablet, or packages the game, must take `WinPixEventRuntime.dll` from the same output folder with it. This follows from the header and the linker rule above; no `dumpbin /imports` of a built executable has been read yet.
+  - **The DLL is there in every output folder.** Read from the package's `build\WinPixEventRuntime.targets`: the `Content` item that copies `bin\$(PlatformTarget)\WinPixEventRuntime.dll` has no configuration condition, only `PlatformTarget` being `x64` or `ARM64` and the target not being UAP. So `VectorZero`'s output folder, `$(SolutionDir)$(Platform)\$(Configuration)\`, gets the DLL for Debug and Release on both platforms. No Release build has been run to see it land.
   - `GameAppTests` links `GameApp` and `NeuronClient` but does not carry the package. It still links, because the only objects that call a marker (`PixMarkers`, `Renderer`, `SwapChain`, `GraphicsDevice`, `TextSystem` and `GameApp`'s `Client`) are reached from `Client.cpp` alone, which no `GameAppTests` source includes, and a static library contributes only the objects a link needs. A test there that reached one of them would need the package added to `GameAppTests`.
   - If a missing DLL should not stop the game, the DLL has to be delay-loaded (`/DELAYLOAD:WinPixEventRuntime.dll`). Nothing here does that yet.
-- **No markers in Release by default.**
-  - The Release configurations define neither `_DEBUG` nor `PROFILE`, so a timing capture of a Release build shows no regions.
-  - Measuring in Release with markers would need `USE_PIX`, or `PROFILE`, defined for that build. That would also bring in the load-time dependency above.
+- **Marker overhead in Release.** Each marker is a call into `PixMarkers.cpp` and, inside it, a write to a per-thread buffer; with no PIX attached the runtime does little more. Nothing has measured what that costs a Release frame.
 - **clang-tidy had to be taught where `pix3.h` is.**
   - `Build/RunClangTidy.py` added only `packages\<id>.<version>\build\native\include` for each package. This package keeps its headers in `Include\WinPixEventRuntime\`.
   - It now also reads each restored package's own `.props` and `.targets` and adds every `AdditionalIncludeDirectories` entry they make from `$(MSBuildThisFileDirectory)`, which finds `Include\WinPixEventRuntime\` here. An entry built on any other macro is left out. Checked with `--print-commands` against the three packages as downloaded from nuget.org: MsQuic still gets its one `build\native\include`, C++/WinRT gets the same directory as before (its targets add only `$(GeneratedFilesDir)`), and WinPixEventRuntime gets `Include\WinPixEventRuntime`.
@@ -82,7 +81,7 @@ These costs were read from the package's own `build\WinPixEventRuntime.targets` 
 
 ## The markers
 
-Added on 9 December 2026. They are compiled in Debug only, by `pix3.h`'s own rule; nothing defines `USE_PIX`, `PROFILE` or `PROFILE_BUILD`.
+Added on 9 December 2026. They are compiled into Debug and Release alike, by the `USE_PIX` that `PixMarkers.cpp` defines before it includes `pix3.h` ("Markers in every build", under Decision).
 
 **The wrapper**, `NeuronClient/PixMarkers.h`, in the `Profiling` filter. It names no game concept (AGENTS.md R9).
 
@@ -134,13 +133,13 @@ Added on 9 December 2026. They are compiled in Debug only, by `pix3.h`'s own rul
 - `DrawList.Texts`: the DrawList's text runs.
 - `UploadRing.UsedBytes`: the bytes of upload memory the frame took, alignment padding included.
 
-None of these has been seen in a PIX capture yet: the tree was changed and linted on Linux, and the first build of it is CI's Debug|x64.
+None of these has been seen in a PIX capture yet: the tree was changed and linted on Linux, the first build of it is CI's Debug|x64, and CI never builds Release.
 
 ## Taking a capture
 
 These steps follow PIX on Windows as Microsoft documents it. They have not been tried on this tree yet; correct them here when they are.
 
-1. **Build Debug.** Release has no markers. `msbuild VectorZero.slnx /p:Configuration=Debug /p:Platform=x64` gives `x64\Debug\VectorZero.exe` with `WinPixEventRuntime.dll` beside it. For the tablet, build `/p:Platform=ARM64` and copy `ARM64\Debug\VectorZero.exe` and `ARM64\Debug\WinPixEventRuntime.dll` together.
+1. **Build Release for timing, Debug for structure.** Take timing captures from Release|x64 and Release|ARM64: Debug is unoptimised, so its timings mislead. A Debug capture is for reading the structure of a frame, and for a GPU capture with the debug layer on. `msbuild VectorZero.slnx /p:Configuration=Release /p:Platform=x64` gives `x64\Release\VectorZero.exe` with `WinPixEventRuntime.dll` beside it. For the tablet, build `/p:Platform=ARM64` and copy `ARM64\Release\VectorZero.exe` and `ARM64\Release\WinPixEventRuntime.dll` together.
 2. **Launch it from PIX.** In PIX, connect to the local machine, choose Launch Win32, and set the path to the executable, the working directory, and any arguments (`--run <folder>`, `--dev`). On the ARM64 tablet, run PIX there, or connect to the tablet from PIX on another machine.
 3. **A timing capture** shows the CPU events, the counters and, with GPU timings collected, the GPU events on a timeline. Launch without GPU capture, start a timing capture, use the game for a few seconds, and stop it.
 4. **A GPU capture** records one frame's commands, grouped by the GPU events. Launch with "Launch for GPU capture" ticked, then take a capture.
@@ -148,4 +147,5 @@ These steps follow PIX on Windows as Microsoft documents it. They have not been 
 
 ## Open points for the owner
 
-- **Shipping the DLL in Debug.** This is now live: a Debug build will not start without `WinPixEventRuntime.dll` beside the executable, so whatever copies a Debug build to the ARM64 device must carry the DLL with it. Release is settled by the decision above.
+- **The DLL ships with every build.** No build of the game starts without `WinPixEventRuntime.dll` beside the executable, so whatever packages the game for the tablet, or copies a build to it, must carry the DLL. Nothing packages the game yet; whoever writes that step takes this with it.
+- **Delay-loading.** If a missing DLL should not stop the game, `/DELAYLOAD:WinPixEventRuntime.dll` is the way, and it would need its own amendment here.

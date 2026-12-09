@@ -8,9 +8,9 @@ namespace NeuronClient
 {
 
 // PIX event markers (ADR-046). Each names a region of work so that a PIX timing capture or GPU
-// capture shows it by name. They are compiled in where pix3.h turns them on, which in this tree is
-// Debug only; in Release each one is a call into an empty inline function. pix3.h is included by
-// PixMarkers.cpp alone, so nothing that uses these needs the package's include path.
+// capture shows it by name. They are compiled into Debug and Release alike, so an executable that uses
+// them imports WinPixEventRuntime.dll at load time. pix3.h is included by PixMarkers.cpp alone, so
+// nothing that uses these needs the package's include path.
 //
 // A name is a string literal with no '%' in it: PIX reads it as a format string with no arguments,
 // and copies it when the event begins. A scope ends when it is destroyed, so scopes nest as blocks do.
