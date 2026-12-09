@@ -1,6 +1,6 @@
 # ADR-046 — WinPixEventRuntime, for PIX event markers in the client
 
-Status: accepted, 8 December 2026. Records a package the owner added on 8 December 2026 (commit 07c55f1, "PIX added"), under R14 and ADR-003.
+Status: accepted, 8 December 2026. Records a package the owner added on 8 December 2026 (commit 07c55f1, "PIX added"), under R14 and ADR-003. Amended 9 December 2026: the owner decided the open point on Release markers ("Release markers", under Decision).
 
 ## Context
 
@@ -39,6 +39,11 @@ Both R14 checks were made on the package as nuget.org serves it. The package was
   - **`NeuronClient` compiles against it.** NeuronClient is the engine's client half, and the renderer that records command lists lives there (R9), so the markers belong there too. It is a static library, so it takes the package's include path but links nothing.
   - **`VectorZero` links it and deploys it.** It is the executable. The package's targets add `WinPixEventRuntime.lib` to its link line and copy `WinPixEventRuntime.dll` into its output folder.
   - **`NeuronClientTests` needs it because it builds NeuronClient's code.** It is a DLL that links `NeuronClient`. Once a marker is compiled into NeuronClient, this DLL has to resolve it as well. It takes the same `.lib` and the same copy of the DLL.
+- **Release markers** (the owner's decision, 9 December 2026). PIX markers are compiled in Debug only, for now.
+  - No configuration defines `USE_PIX`, `PROFILE` or `PROFILE_BUILD`, and no "profile" configuration is added. Release keeps `pix3.h`'s default, in which every marker expands to nothing.
+  - So a Release executable never imports `WinPixEventRuntime.dll`, and a Release build does not need the DLL to start, on x64 or on ARM64. The package's targets still copy the DLL into the output folder; a Release package need not carry it.
+  - Delay-loading the DLL is not needed while this holds, and is not done.
+  - **What reopens it:** profiling a Release build on the ARM64 tablet becoming the job. Markers in Release then need `USE_PIX` defined for that build. Whoever takes that job decides then between shipping the DLL beside the executable as a load-time dependency and delay-loading it, and amends this ADR.
 - **Nothing uses it yet.** On 8 December 2026 no `.h` or `.cpp` in the tree includes `pix3.h` or calls a `PIX` function. This was checked with a grep over every `.h` and `.cpp` outside `packages\`.
 
 ## What it buys
@@ -75,5 +80,4 @@ These costs were read from the package's own `build\WinPixEventRuntime.targets` 
 
 ## Open points for the owner
 
-- **Release markers.** Whether a "profile" build, or Release itself, defines `USE_PIX`. If it does, the DLL becomes a load-time dependency of that build. The alternative is delay-loading it.
-- **Shipping the DLL.** Whatever packages the game for the ARM64 device must carry `WinPixEventRuntime.dll` beside the executable, or the build that defines `USE_PIX` must delay-load it.
+- **Shipping the DLL in Debug.** A Debug build with a marker in it will not start without `WinPixEventRuntime.dll` beside the executable. Whatever copies a Debug build to the ARM64 device must carry the DLL with it. Release is settled by the decision above.
