@@ -1,5 +1,8 @@
 # Vector:Zero — Interface
 
+**Current Outpost presentation.** The December 2026 command-surface changes are specified in [OutpostScreenDesign.md](OutpostScreenDesign.md), with shared [UI tokens](UIDesignSystem.md), [visual direction](VisualDesign.md) and [input rules](UXInteractionModel.md). Those documents supersede older permanent Outpost panel layouts; the gameplay authority remains `GameDesign.md`. This document retains the wider interface and historical screen specifications.
+
+
 **7 December 2026 (D78, D79, D92):** this document describes today's screens, which the overhaul (`Overhaul.md`) replaces once it lands.
 
 **7 December 2026, at the pause (`MvpPlan.md`, "Paused"):** stage A's screens have landed beside these, and the first week is the default launch (D138). Where they supersede this document:
