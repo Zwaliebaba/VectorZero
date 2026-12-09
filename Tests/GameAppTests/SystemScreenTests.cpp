@@ -833,6 +833,25 @@ public:
     Assert::IsTrue(home != nullptr && home->Layout().title.has_value());
   }
 
+  TEST_METHOD(TheBodyLeavesTheStatsClear)
+  {
+    // The UI review's item 2 (ADR-047): on a tablet's two panes the body ran under the stats column and hid
+    // its values. The body may reach under the panels, which are drawn over it, but not under the stats.
+    for (const NeuronClient::Size viewport : {SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      SystemBench bench(viewport);
+      static_cast<void>(bench.Frame());
+      const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+      Assert::IsTrue(home != nullptr && home->Layout().title.has_value());
+      const NeuronClient::Rect& title = *home->Layout().title;
+      const NeuronClient::Rect& body = home->Layout().body;
+      const NeuronClient::Point center = body.Center();
+      const float dx = std::max({title.left - center.x, 0.0f, center.x - title.right});
+      const float dy = std::max({title.top - center.y, 0.0f, center.y - title.bottom});
+      Assert::IsTrue(std::hypot(dx, dy) > body.Width() * 0.5f, L"The body's disc stays off the name and its stats");
+    }
+  }
+
   TEST_METHOD(QueueConstructionOpensTheFirstFreeSite)
   {
     for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})

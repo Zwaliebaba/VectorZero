@@ -269,3 +269,87 @@ OPPORTUNITIES = {
   'Derelict': {'share': 2, 'expiryHours': 16, 'cost': (0, 1), 'gain': (5, 0), 'researchHours': 0},
   'Body worth claiming': {'share': 2, 'expiryHours': 24, 'cost': (1, 0), 'gain': (0, 0), 'researchHours': 0},
 }
+
+
+# ══ Stage B: through the charter (D141 to D162) ══════════════════════════════════════════════════════════════════
+# Every figure here is chosen by SB.1 and marked a guess, set by the owner on SB.1's run and named (D212 to D217), or
+# copied from the rules and named. `Model.py --stage b` plays them; `Model.py --stage b --tables` prints them.
+
+B_START_DAY = 8                            # B's build takes over a week-1 save on day 8 (D142, D155)
+B_LAST_DAY = 28                            # B runs to the end of day 28, week 4 measured and not judged (D212)
+
+# ── The freighter (D21, D45, SB.4), chosen ───────────────────────────────────────────────────────────────────────
+# Shipyard 3 builds it once Freighter is researched (3.1, D108). Its cargo and thrust are Arden's convoy's
+# (Tuning.h CONVOY_LOAD_UNITS, FREIGHTER_THRUST_MILLI_G); its cost and build time are guesses, cheaper than a guard
+# ship, since it fights nothing.
+SHIPS['Freighter'] = {'shipyard': 3, 'research': 'Freighter', 'cost': (20, 5), 'minutes': 8 * MINUTES_PER_HOUR,
+                      'strength': 0, 'thrustG': 0.3}
+FREIGHTER_CARGO_UNITS = 30                 # materials and propellant together
+
+# The charter's settler is the settler of stage A, built again: same cost, time and thrust (D146: a new colony
+# starts as a founding in A does).
+SHIPS['Charter settler'] = dict(SHIPS['Settler'])
+
+# ── A flight between groups pays propellant (MvpPlan 3.3, Flight.cpp PropellantChargeTenths) ──────────────────────
+# Strength times delta-v over 910,000 m/s. The game charges a ship of strength 0 nothing; D45 says no journey is free,
+# so a freighter and a settler are charged as one point (D215, which SB.4 builds).
+PROPELLANT_UNIT_DELTA_V_METERS_PER_SECOND = 910_000.0   # Tuning.h
+CHARGED_POINTS_FOR_A_HULL_OF_NO_STRENGTH = 1
+
+
+def FlightPropellant(meters, thrustG, strength):
+  """Propellant a flight between groups costs: strength times delta-v (2 * sqrt(d * a)) over 910,000 m/s."""
+  points = max(strength, CHARGED_POINTS_FOR_A_HULL_OF_NO_STRENGTH)
+  deltaV = 2 * math.sqrt(meters * thrustG * G_METERS_PER_SECOND_SQUARED)
+  return points * deltaV / PROPELLANT_UNIT_DELTA_V_METERS_PER_SECOND
+
+
+# ── Where the colony is founded (D144) ───────────────────────────────────────────────────────────────────────────
+# Straight-line distances from the home group, as 3.1's flights are worked; D193's measured flights move by minutes.
+COLONY_TARGETS = {'Marrow': MARROW_FROM_HOLLIN_AU * AU_METERS, 'Tessaly': TESSALY_FROM_HOLLIN_AU * AU_METERS}
+RAIDER_BASE_TO_MARROW_AU = 0.781           # D193, measured at the start; 0.773 by day 21
+
+# ── The colony's start (D146), chosen ────────────────────────────────────────────────────────────────────────────
+# Command 1 and nothing else, sized as Veil is (two sites fewer, Command 4 at most), in its own region with
+# Command's own store. The settler carries a cargo from home, paid when it is sent. It has to clear the colony's
+# reserve of 30 and 15, or the governor can build nothing at all: a guess that gives it ten materials and five
+# propellant to start from.
+COLONY_START_MODULES = {'Command': 1}
+COLONY_CARGO = (40, 16)
+
+# ── The governor's plan (D110, D112, D147, D148), chosen ─────────────────────────────────────────────────────────
+GOVERNOR_LOOKS_EVERY_MINUTES = 60          # a guess: Governor::Assess runs on events in the game
+SUPPLY_KEEP_DAYS_CHOICES = (2, 4, 7)       # D148's short list; a guess
+COLONY_PLAN = {'dial': 'grow', 'project': ('Mine', 3), 'keepDays': 2, 'sendTo': 'home'}
+# The keep is days of the region's own output of each good, and never less than its store's reserve (D216).
+
+# The home's rule (D148): none until the player sets one, and what lies above the limit is lost as in A (D127).
+HOME_RULE_KEEP_DAYS = 4
+
+# ── Temperaments (D111, D114), chosen ────────────────────────────────────────────────────────────────────────────
+# How readily a governor asks for reinforcements against a threat it has sighted, by the fight it foresees:
+#   cautious: whenever the colony would lose anything, a Defences level or more;
+#   steady:   whenever it would not hold;
+#   bold:     only when nothing stands to meet the raid.
+TEMPERAMENTS = ('cautious', 'steady', 'bold')
+
+# ── The colony's siege and sack (section 13, Tuning.h), copied ───────────────────────────────────────────────────
+OUTPOST_SIEGE_CLOCK_HOURS = 24             # a colony of Command 1 is an outpost, not developed
+SACK_SHARE_ABOVE_RESERVE = 0.5             # a sack takes half of each store above its reserve (Arden's)
+SACK_OUTPUT_STOP_DAYS = 7                  # and the colony makes nothing for a week; what it uses goes on
+# After a sack the raiders leave with their plunder, as D167 has it for a home: the rules are silent for a colony.
+
+# ── B's scripted raid on the colony (D150, D213), set ────────────────────────────────────────────────────────────
+# Launched from the raiders' base at 1 g, sighted by the colony's Command at launch. A colony with neither Defences
+# nor reinforcements must be besieged and sacked, and one that digs in or is reinforced must hold.
+COLONY_RAID_STRENGTH = 1
+COLONY_RAID_LAUNCH = (24, 10)              # day 24 at 10:00; it lands at 22:38 on day 26, on every colony (D213)
+
+# ── The retune of scale (D123, D153): the Mine curve's upper levels, from B's start ───────────────────────────────
+# Options for the owner to set on this run. A point of strength stays 20 materials, and 3.1's units stay Arden's.
+MINE_CURVES = {
+  'A': MINE_MATERIALS_PER_DAY,             # stage A's, unchanged
+  'flatter': [6, 8, 9, 10, 11, 12, 13, 14],
+  'flat': [6, 7, 8, 8, 9, 9, 10, 10],
+}
+B_MINE_CURVE = 'flatter'                   # the owner's choice on SB.1's run (D214)

@@ -440,7 +440,7 @@ Several colonies are set aside for B. The colony is founded at Marrow (D144).
 
 The owner answered the questions B's plan left open on 7 December 2026, adopting the conductor's recommendation on each, with Marrow named for the colony (D144). The options set aside are the draft's alternatives.
 
-**Decided (D144). The colony is founded at Marrow, and Tessaly stays the further group for later.** Marrow is 0.6 AU and 5 light-minutes from Hollin. A settler at its 0.3 g reaches it in 4 d 1 h (3.1's flights, measured). With the charter on day 8 rushed and between day 10 and day 11 in normal play (3.1), a settler built ahead and sent at once founds there, after its two days, around day 14 rushed and day 17 normally: worked from 3.1's figures, not run in the model. The colony feels far through governance and summaries (D145), not through light-hours. This amends D107 and the mockups (D104), which name Tessaly Reach as the governed colony; their text is not rewritten.
+**Decided (D144). The colony is founded at Marrow, and Tessaly stays the further group for later.** Marrow is 0.6 AU and 5 light-minutes from Hollin. A settler at its 0.3 g reaches it in 4 d 1 h (3.1's flights, measured). With the charter on day 8 rushed and between day 10 and day 11 in normal play (3.1), a settler built ahead and sent at once founds there, after its two days, around day 14 rushed and day 17 normally: worked from 3.1's figures, not run in the model. The colony feels far through governance and summaries (D145), not through light-hours. This amends D107 and the mockups (D104), which name Tessaly Reach as the governed colony; their text is not rewritten. *Amended by D212 (3.1): run in SB.1's model, the settler waits days for propellant after the charter, and the founding falls between day 19 and day 23.*
 
 **Why.** Tessaly, at 34.8 AU and 4 h 49 of light, takes a settler 30 d 19 h at 0.3 g, and even a 1 g ship 16 d 20 h (measured), so no colony could be founded there inside B and D141 could not be passed. And any group a 0.3 g settler reaches inside a week lies within about 1.8 AU, 15 light-minutes (worked by 3.1's rule of `2√(d/a)`): light-hours of delay and a colony founded inside B cannot both be had.
 
@@ -476,7 +476,7 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 - A fixed build list for each setting of the dial.
 - A mix weighted by the temperament (D111).
 
-**Decided (D148). The supply rule, and D45's policy for what lies above a store's limit.** One rule per region: "keep so many days of each good, and send the rest to" a named region, the days chosen from a short list. A freighter leaves when the surplus fills one. At the colony it is the governor's rule (D110). At home, what lies above the limit is still lost, with A's warning (D127), until the player sets the same rule there. This is the policy D127 deferred to B.
+**Decided (D148). The supply rule, and D45's policy for what lies above a store's limit.** One rule per region: "keep so many days of each good, and send the rest to" a named region, the days chosen from a short list. A freighter leaves when the surplus fills one. At the colony it is the governor's rule (D110). At home, what lies above the limit is still lost, with A's warning (D127), until the player sets the same rule there. This is the policy D127 deferred to B. *Amended by D216 and D217 (3.1): the days kept are days of the region's own output of that good, never under the store's reserve; and an empty freighter returns to the region it was sent from.*
 
 **Why.** One rule serves both regions, and nothing at home changes behind the player's back.
 
@@ -494,7 +494,7 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 - A scripted raid on a convoy at the colony's dock in week 3.
 - Convoy escort left out of B.
 
-**Decided (D150). B's raids.** A's raid on day 9 stays. One scripted raid falls on the colony in week 3, sized in SB.1 so that a colony with neither Defences nor a request for reinforcements answered is besieged and sacked, Arden's half of what lies above the reserve (3.1), and a colony that digs in or is reinforced holds. That is the harm D137 deferred to B, inside D12's week.
+**Decided (D150). B's raids.** A's raid on day 9 stays. One scripted raid falls on the colony in week 3, sized in SB.1 so that a colony with neither Defences nor a request for reinforcements answered is besieged and sacked, Arden's half of what lies above the reserve (3.1), and a colony that digs in or is reinforced holds. That is the harm D137 deferred to B, inside D12's week. *Amended by D213 (3.1): the raid has strength 1 and falls in week 4, launched at 10:00 on day 24.*
 
 **Why.** It tests the governor's temperament and its request for reinforcements (D111, D114) against a real loss.
 
@@ -521,7 +521,7 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 - Veil handed to a governor too.
 - The home group as a governed region, governed from the seat.
 
-**Decided (D153). D123's retune of scale lowers the Mine curve's upper levels.** A point of strength stays at Arden's 20 materials. The new curve is set on SB.1's run, after G0, since it changes A's figures. The model measured 26 to 28 materials a day by day 14, against Arden Home's 10 (3.1).
+**Decided (D153). D123's retune of scale lowers the Mine curve's upper levels.** A point of strength stays at Arden's 20 materials. The new curve is set on SB.1's run, after G0, since it changes A's figures. The model measured 26 to 28 materials a day by day 14, against Arden Home's 10 (3.1). *Amended by D214 (3.1): the curve is the flatter one, 6, 8, 9, 10, 11, 12, 13 and 14 materials a day for Mine 1 to 8.*
 
 **Why.** 3.1's units are Arden's, so that a raid, a sack and a guard mean the same in both; the Mine curve is a chosen guess, and the price of strength is not.
 
@@ -530,7 +530,7 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 - Raising the price of strength.
 - Both, by smaller steps.
 
-**Decided (D154). B runs to day 21.** It is weeks 2 and 3 of the run, the span D141 judges. The colony is governed for a week or so (D144).
+**Decided (D154). B runs to day 21.** It is weeks 2 and 3 of the run, the span D141 judges. The colony is governed for a week or so (D144). *Amended by D212 (3.1): B runs to day 28, its set-aside below, since on SB.1's run the colony is founded only between day 19 and day 23.*
 
 **Why.** It is the span the gate is stated over.
 
@@ -1519,12 +1519,54 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
   - the layout's distances;
   - the greedy player itself, which takes every opportunity it can use and does not plan ahead.
 
+#### Stage B's figures and what the model shows (SB.1)
+
+**Set by the owner on 9 December 2026 on this run (D212 to D217); the rest provisional. Nothing here changes `Tuning.h` or the game.** `Model.py --stage b` plays A's six runs on to the end of day 28 (D212) with B's rules, from `Tools/OverhaulTuning/StageB.py`; stage A's output is unchanged. Its README says how the colony, the governor and the player are played, and which rules are guesses. Every figure below is measured by that command unless it is marked chosen or set.
+
+**Set by the owner:**
+
+| Decision | Value | On what SB.1 measured |
+|---|---|---|
+| D212: B's span | to the end of day 28; weeks 2 and 3 judged by D141, week 4 measured and not judged; G1B's colony founded by day 28 | Run to day 21, the founding fell between day 19 and day 21 in four runs of six and not at all in two, so the colony was governed for at most 2 days. To day 28, all six found by 09:03 on day 23. |
+| D213: B's raid on the colony (D150) | strength 1, launched at 10:00 on day 24 from the raiders' base, landing at 22:38 on day 26 | Strength 1 is the only one that meets D150 as written: against nothing, siege and sack; against Defences 1 or one guard, it holds. At strength 2 a guard alone is besieged. Launched on day 24 it meets a colony at least 3 days old in every run. |
+| D214: the Mine curve (D153) | flatter: 6, 8, 9, 10, 11, 12, 13, 14 materials a day for Mine 1 to 8, from B's build | A's curve gave 28 and 32 a day at home by day 28 (rushed, balanced); this gives 24 and 26; the flat option 18 and 20. Arden Home's is 10. |
+| D215: a flight between groups for a hull of no strength | charged as one point: strength × delta-v ÷ 910,000 m/s, 1.1 propellant a freighter or settler to Marrow at 0.3 g, 2.1 a guard at 1 g | The game's rule (`PropellantChargeTenths`) charges a ship of no strength nothing, which D45's "no journey is free" contradicts. SB.4 builds it. |
+| D216: what the supply rule keeps (D148) | days of the region's own output of each good, never under the store's reserve | A colony that uses no materials would keep none of them by its use. |
+| D217: where an empty freighter waits | it returns to the region it was sent from | — |
+
+**Chosen (each a guess):**
+
+| Figure | Value | Why |
+|---|---|---|
+| Freighter | Shipyard 3 and Freighter; 20/5, 8 h; 30 units of cargo at 0.3 g | Cargo and thrust are Arden's convoy's (`CONVOY_LOAD_UNITS`, `FREIGHTER_THRUST_MILLI_G`). Cheaper than a guard ship, since it fights nothing. 4 d 1 h to Marrow. |
+| The colony's start (D146) | Command 1; a cargo of 40/16 from home, paid when the settler is sent | It must clear the colony's reserve of 30/15, or the governor can build nothing: 30/16 never builds a Mine in the rushed run (measured). 40/16 founds earlier than 40/20 or 50/25, because the founding waits on propellant (below). |
+| The plan | grow; project Mine 3; keep 2 days, send the rest home; the governor looks every hour | — |
+| The home's rule | keep 4 days, send the rest to the colony, set once a colony and a freighter exist | — |
+
+**What the model shows, with the owner's settings:**
+
+| Check | Result |
+|---|---|
+| The founding at Marrow (D144) | **Between 23:03 on day 19 and 09:03 on day 23 in every run**, not D144's worked "around day 14 rushed, day 17 normally", which assumed the settler leaves at the charter. It leaves 2 d 8 h to 9 d 8 h after it, waiting on propellant: the settler costs 10 and its send 17.1, and home holds 1 to 15 above its reserve through week 2 (normal pattern). The rushed charter, on day 8, founds no earlier than the balanced one, on day 11: at the charter its home has Ice works 2 and 1 against 4 and 3, and makes 3 propellant a day against 5. The flight and founding are then 6 d 1 h. |
+| How long the colony is governed inside B | 5 d 15 h (normal rushed) to 9 d 1 h (keen balanced), to the end of day 28. By day 28 a colony has 17 to 23 module levels and makes 10 to 12 materials and 4 to 5 propellant a day. |
+| Convoys (SB.4) | **One lands inside B, in one run of six** (keen balanced, home to Marrow, landing at 19:54 on day 28). The freighter is built between 06:00 on day 16 and 16:00 on day 19, and a flight is 4 d 1 h. Home never fills a store after day 8, so the home's rule ships almost nothing; the colony's governor spends what lies above the keep as it comes, so the colony ships nothing. Convoys are built in B and barely played in it. |
+| The governor's requests (D114) | 7 to 9 a run: project changes, a refused second founding, and reinforcements, asked in every run. A guard lands before the raid in the four keen and normal runs; in the two busy runs, whose visits are 12 hours apart, after it. |
+| B's raid on the colony (D150, D213) | **Every colony holds.** Five refuse battle, against Defences 1 to 4 with a guard or without; busy rushed's holds on Defences 1 and loses it. The governor digs in by itself: it asks for Defences as its project on sighting the raid, and Defences levels cost 2 materials. At strength 2 the normal colonies still hold, the balanced one losing its guard; strength 3 besieges the normal balanced colony. So a played colony is never sacked: the sack D150 describes is what happens to one neither dug in nor reinforced, which the governor does not leave it. A sack would take little, about 0.6 materials and 1.3 propellant (measured with an early launch, which lands before some foundings), since a colony's stores sit near its reserve; its harm is the week without output. |
+| What the colony costs at home | **The player's saving rule, strict in the model, freezes home from the charter to the send.** Home's module levels on day 14 are 23 (rushed) and 31 (balanced) on the normal pattern, against A's 52 and 52, and 55 and 63 on day 28. Busy rushed, building the settler ahead from day 5, has no walls left for the week-2 raid and is besieged on day 11. A real player would spread its spending; the figures are an upper bound on the cost. |
+| Empty visits, D141's measure and D158's ceiling of 1 in 5 | **Within it.** Normal: weeks 2, 3 and 4, 3, 2 and 2 of 28 (rushed) and 5, 1 and 2 of 28 (balanced). Keen: 15 to 20 of 49 (D121 accepts these). Busy: none. |
+| Decisions a visit, and the longest (D10) | Normal weeks 3 and 4: a mean of 1.5 to 2.1, at most 7. The longest visit of any run is about 5.6 minutes, 8 decisions (busy rushed, week 3): under 10. |
+| Upkeep (D161) | Changes no check; only the keen balanced convoy's load moves, by a unit. D161 stands: upkeep stays out of B. |
+| Tessaly beside it (D144) | The same settler, sent when the first Marrow send was, founds on day 47. Past B, as D144 said. |
+| D154 as it stood, for comparison | Run to day 21 with the raid launched on day 19, normal rushed and busy balanced found nothing by day 21, and no colony is governed for more than 2 days. |
+
+**What stays open.** The sack D150 describes does not happen to a played colony, since its governor digs in by itself; G1B shows whether players see the raid as a threat or a formality. And B builds convoys that one run of six lands: whether the freighter, its research and the supply rules earn their place in B, rather than after it, is worth reading off G1B's logs.
+
 ## 4. Open
 
-1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123) by lowering the Mine curve's upper levels (D153), and how hard a raid hurts by B's raid on the colony (D150, after D136 and D137); both are set on SB.1's run.
+1. **Levels, costs and times: tuned on G0.** Provisional tables, and a model's check of them, are in 3.1. What stays open is their tuning on G0, and the findings 3.1 lists as not holding. Scale against Arden is retuned in B (D123) by lowering the Mine curve's upper levels (D153), and how hard a raid hurts by B's raid on the colony (D150, after D136 and D137); both were set on SB.1's run (D213, D214).
 2. **Art direction under procedural drawing.** Decided after G0, in a pass between G0 and B, with mockups for the owner (D173).
 3. **The new tutorial,** redesigned for the new interaction (D87). Parked until after G0; it comes next if SA.7's hints do not carry newcomers through the first session (D174).
-4. **B's gate. Settled by D141:** returns on at least 5 of 7 days through weeks 2 and 3, and a governed colony founded by each player; what sends B back for change is D158.
+4. **B's gate. Settled by D141:** returns on at least 5 of 7 days through weeks 2 and 3, and a governed colony founded by each player, by day 28 (D212); what sends B back for change is D158.
 5. **Closed by D171:** whether standing orders lead stays tradable, as D80 left it.
 6. **The week-2 risk.** Once Hollin's moons are settled, the game must not become waiting for timers. This is why the governor's charter can be researched by the end of week 1 (D96), and what fills a quiet visit is now partly answered: governors' requests (D114), research picks, base builds, and the stream of opportunities (D120), which brings the model's empty normal visits in week 2 down to about 1 in 10 (3.1). Whether that is enough is open until it is played; G1B plays it, through week 3 (D141).
 7. **The owner's open readings. Answered by D168 to D174** (2.14). Points the building of stage A could not settle were listed in `MvpPlan.md`'s section "Paused"; none is open now.

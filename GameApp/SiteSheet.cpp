@@ -379,7 +379,7 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       const float top = y - smallHeight;
       if (_ui.Button(NeuronClient::MakeId("site-sheet-order-ship", index),
                      {_area.right - buttonWidth, top, _area.right, std::max(top + target, y + costHeight)}, L"Order",
-                     NeuronClient::Emphasis::Primary))
+                     NeuronClient::Emphasis::Secondary))
       {
         _result.orderShip = offer.kind;
       }
@@ -499,7 +499,7 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
       const float top = y - smallHeight;
       if (_ui.Button(NeuronClient::MakeId("site-sheet-research", static_cast<std::size_t>(offer.item)),
                      {_area.right - buttonWidth, top, _area.right, std::max(top + target, y + costHeight)}, L"Research",
-                     NeuronClient::Emphasis::Primary))
+                     NeuronClient::Emphasis::Secondary))
       {
         _result.startResearch = offer.item;
       }

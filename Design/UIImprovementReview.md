@@ -38,7 +38,7 @@ The screen was read at three timescales, because a 4X outpost is looked at in th
 **Specific defects, from the pictures:**
 - **The dark disc in a diamond read as a hole on lit ice.** On the desktop before-picture, the Mine and Build site 04 are dark discs with a thin blue edge.
 - **The night side was 3.5% of the surface colour,** so the limb disappeared and the marks on the dark half floated.
-- **The tablet's stats column ran under the planet,** so the values of "Command level" and "Build sites" were hidden. *Not fixed here; see 4.*
+- **The tablet's stats column ran under the planet,** so the values of "Command level" and "Build sites" were hidden. *Fixed after the review; see 4, item 2.*
 - **Colours were set per file.** `DEFAULT_THEME` held the palette, but corner radii, paddings, opacities and durations were constants in the files that used them.
 
 ## 2. What was changed
@@ -83,7 +83,7 @@ The screen was read at three timescales, because a 4X outpost is looked at in th
 ## 4. What is left, in order
 
 1. **Look at it on the device,** and on a GPU: the night fill, the lights, the halo, and the translucent panel over the real shader.
-2. **The tablet's stats column runs under the planet.** The body's area should start right of the stats column at two panes, or the column should give its values room. This is a layout fault from before this work, and it is seen in both the before and the after pictures.
+2. **Done, 9 December 2026: the tablet's stats column ran under the planet.** The body now moves right, as little as it must, to clear the name and its stats; where it already stands clear, as on the desktop, it does not move (ADR-047, "The body clears the stats"; `Mockups/UIReview/outpost-tablet-stats-clear.png`). Still to be looked at on the device.
 3. **The red's contrast on a panel** (D207): `#DB7272` or keep.
 4. **The ships panel** is a full panel when it says only "NONE". D180 asks for "a count with no ships". It could fold into the queue panel's heading.
 5. **The developer's base view** (no system offered) still draws D201's circles. It is a developer tool, but the two screens now disagree.

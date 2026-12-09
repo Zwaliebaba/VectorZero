@@ -23,6 +23,7 @@
 #include "Units.h"
 #include "SeatFeed.h"
 #include "SeatText.h"
+#include "SendSheet.h"
 #include "SimTime.h"
 #include "Tuning.h"
 #include "Ui.h"
@@ -886,6 +887,17 @@ public:
     Assert::IsTrue(fromShip[0].to == veil && fromShip[0].errand == CommonLogic::ShipErrand::Survey && fromShip[0].Allowed());
     Assert::IsTrue(flight.has_value() && fromShip[0].lands == flight->arrival);
     Assert::AreEqual(std::wstring(L"Survey Veil"), GameApp::SendErrandText(fromShip[0]));
+    {
+      // Each way has a Send of its own, and none of them is the screen's one Primary (Interface.md 3.3).
+      NeuronClient::Ui ui(HalfEmMeasure);
+      NeuronClient::DrawList draw;
+      GameApp::SendSheet sheet;
+      sheet.Open({7, std::nullopt});
+      ui.Begin({BASE_TABLET, {PIXELS_PER_MILLIMETER, true}, {}}, draw);
+      static_cast<void>(sheet.Show(ui, ui.Bounds(), snapshot, fromShip));
+      ui.End();
+      Assert::IsTrue(ui.PrimaryCount() <= 1);
+    }
 
     // Opened on Marrow: the docked ships only. The settler may not found outside the home group.
     const std::vector<GameApp::SendOption> toMarrow = feed.SendOptions({std::nullopt, marrow}, report.asOf);

@@ -193,6 +193,11 @@ public:
   {
     return m_feed.ResearchOffers(m_now);
   }
+  [[nodiscard]] const NeuronClient::Ui& Interface() const noexcept
+  {
+    return m_ui;
+  }
+
   [[nodiscard]] const GameApp::BaseScreen& Screen() const noexcept
   {
     return m_screen;
@@ -270,6 +275,7 @@ public:
     }
     Assert::IsTrue(harness.ShowsStarting(L"3 materials, 2 propellant · " + GameApp::DurationText(SimDuration::Hours(12)) + L" · done "));
     Assert::AreEqual(std::size_t{4}, harness.Count(L"Research") - 1, L"A Research button for each branch, and the tab");
+    Assert::IsTrue(harness.Interface().PrimaryCount() <= 1, L"A row's Research is not the screen's one Primary (Interface.md 3.3)");
 
     // Research, beside the settler ship: the seat's order, to the home region.
     static_cast<void>(harness.TapBeside(L"Settler ship", L"Research"));
