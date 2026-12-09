@@ -86,6 +86,10 @@ public:
   }
   /// The view _framing puts the camera on at _timeSeconds, for the viewport of the last frame.
   [[nodiscard]] Framing HomeFraming(SystemFraming _framing, const CommonLogic::StarSystem& _system, double _timeSeconds) const;
+  /// The turn the home group's framing, and recenter, start on (D203): the line of the group's two
+  /// bodies farthest apart, as Cradle and Veil, where they are at _timeSeconds, seen side-on across
+  /// the view or up it, whichever draws them farther apart for their size; 0 without a home group.
+  [[nodiscard]] double HomeTurn(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
 
   /// The next frame zooms by one step of the + and − buttons, in or out, about the middle (D187).
   void ZoomStep(bool _in) noexcept
@@ -93,7 +97,7 @@ public:
     m_pendingZoom = _in ? 1 : -1;
   }
   /// The next frame centres on the selected body, or the home group when none is, and levels the
-  /// view to its default tilt (2.18).
+  /// view to its default tilt (2.18) and the home group's turn (D203).
   void Recenter() noexcept
   {
     m_pendingRecenter = true;
@@ -195,6 +199,13 @@ private:
     NeuronClient::Rect rect;
   };
 
+  /// The home group's view (D203): its turn and its framing, fitted on its discs where they are.
+  struct HomeView
+  {
+    double turn = 0.0;
+    Framing framing;
+  };
+  [[nodiscard]] HomeView HomeGroupView(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
   void FrameOn(const Framing& _view, const CommonLogic::StarSystem& _system, double _timeSeconds);
   [[nodiscard]] double MillimetersAcross() const noexcept;
 
@@ -203,6 +214,7 @@ private:
   SystemCamera m_camera;
   SystemScene m_scene;
   NeuronClient::Size m_viewport;
+  NeuronClient::Point m_mapOrigin; // the view's top left in the window, as the last frame drew it
   double m_pixelsPerMillimeter = 1.0;
   bool m_placed = false;
   bool m_panning = false;

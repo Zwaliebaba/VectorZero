@@ -38,7 +38,18 @@ using NeuronClient::Rect;
 // round them; a group farther than this many times the home group's orbit is left out (D176).
 constexpr double INNER_SYSTEM_MARGIN = 1.25;
 constexpr double INNER_SYSTEM_REACH = 1.5;
-/// The home group's framing has this much round its widest orbit.
+/// The star counts as neither before nor behind the side-on view within this share of its distance.
+constexpr double SIDE_ON_TOLERANCE = 0.05;
+/// The home group's view is fitted on its discs with this much round them, in this many passes, as
+/// the drawn sizes follow the scale; seen up the line of its moons only when that parts them this
+/// much better than side-on (D203).
+constexpr double HOME_FIT_MARGIN = 1.12;
+constexpr int HOME_FIT_PASSES = 4;
+constexpr double UP_THE_LINE_PREFERENCE = 1.1;
+/// And widened by this factor, at most this many times, until every disc is clear in the view.
+constexpr double HOME_WIDEN_FACTOR = 1.1;
+constexpr int HOME_WIDEN_STEPS = 16;
+/// The home group's first guess has this much round its widest orbit.
 constexpr double HOME_GROUP_MARGIN = 1.3;
 
 constexpr NeuronClient::WidgetId LEGEND_POPOVER = NeuronClient::MakeId("system-view-legend");
@@ -304,6 +315,159 @@ NeuronClient::ViewVector SystemView::LightAt(CommonLogic::Vec2 _world) const noe
   return camera.ToView(-_world.x / length, -_world.y / length, 0.0);
 }
 
+SystemView::HomeView SystemView::HomeGroupView(const CommonLogic::StarSystem& _system, double _timeSeconds) const
+{
+  HomeView view;
+  if (!m_home.has_value() || m_home->index >= _system.GroupCount())
+  {
+    return view;
+  }
+  const CommonLogic::Vec2 center = _system.GroupCenterAt(*m_home, _timeSeconds);
+  struct Placed
+  {
+    CommonLogic::Vec2 at;
+    double kilometers = 0.0;
+  };
+  // The group's primary, as Hollin, and its bodies, where they are now.
+  std::vector<Placed> placed;
+  placed.push_back({center, _system.GroupAt(*m_home).primaryRadiusKilometers});
+  double orbit = CommonLogic::MAP_NARROWEST_VIEW_METERS;
+  for (std::size_t index = 0; index < _system.BodyCount(); ++index)
+  {
+    const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
+    if (_system.BodyAt(body).group == *m_home)
+    {
+      placed.push_back({_system.BodyPositionAt(body, _timeSeconds), _system.BodyAt(body).radiusKilometers});
+      orbit = std::max(orbit, CommonLogic::Distance(center, placed.back().at));
+    }
+  }
+  // The two bodies farthest apart, as Cradle and Veil, which start at one phase on one line (D203).
+  std::optional<std::pair<std::size_t, std::size_t>> pair;
+  for (std::size_t first = 1; first < placed.size(); ++first)
+  {
+    for (std::size_t second = first + 1; second < placed.size(); ++second)
+    {
+      if (!pair.has_value() || CommonLogic::Distance(placed[first].at, placed[second].at) >
+                                 CommonLogic::Distance(placed[pair->first].at, placed[pair->second].at))
+      {
+        pair = std::pair{first, second};
+      }
+    }
+  }
+  const double aspect = PlaneAspect();
+  const double foreshortening = std::max(std::cos(m_camera.TiltRadians()), 0.05); // the plane's depth, drawn
+  const double across = MillimetersAcross();
+  // The orbits round the centre, as a first guess at the scale.
+  view.framing = FramePoints(std::array{center + CommonLogic::Vec2{-orbit, 0.0}, center + CommonLogic::Vec2{orbit, 0.0},
+                                        center + CommonLogic::Vec2{0.0, -orbit}, center + CommonLogic::Vec2{0.0, orbit}},
+                             aspect, HOME_GROUP_MARGIN);
+  if (!pair.has_value() || !(CommonLogic::Distance(placed[pair->first].at, placed[pair->second].at) > 0.0))
+  {
+    return view;
+  }
+  const CommonLogic::Vec2 line = placed[pair->second].at - placed[pair->first].at;
+  const CommonLogic::Vec2 star = CommonLogic::Vec2{} - center;
+
+  // A view at _turn: the camera's right on the plane is (cos t, -sin t) and its up (sin t, cos t).
+  // Fitted on the drawn discs where they are, and scored by how far apart the two are drawn for
+  // their drawn radii.
+  const auto fit = [&](double _turn)
+  {
+    const CommonLogic::Vec2 right = {std::cos(_turn), -std::sin(_turn)};
+    const CommonLogic::Vec2 up = {std::sin(_turn), std::cos(_turn)};
+    const auto dot = [](CommonLogic::Vec2 _a, CommonLogic::Vec2 _b) { return _a.x * _b.x + _a.y * _b.y; };
+    double width = view.framing.widthMeters;
+    Framing framed = view.framing;
+    for (int pass = 0; pass < HOME_FIT_PASSES; ++pass)
+    {
+      const double scale = width / across;
+      std::vector<CommonLogic::Vec2> corners;
+      for (const Placed& each : placed)
+      {
+        // A disc's reach on the plane: its drawn radius across, and more in depth, foreshortened.
+        const double reach = SceneRadiusMillimeters(each.kilometers, scale) * scale;
+        const CommonLogic::Vec2 turned = {dot(each.at, right), dot(each.at, up)};
+        corners.push_back(turned + CommonLogic::Vec2{-reach, -reach / foreshortening});
+        corners.push_back(turned + CommonLogic::Vec2{reach, reach / foreshortening});
+      }
+      const Framing fitted = FramePoints(corners, aspect, HOME_FIT_MARGIN);
+      width = fitted.widthMeters;
+      framed = {{fitted.center.x * right.x + fitted.center.y * up.x, fitted.center.x * right.y + fitted.center.y * up.y}, width};
+    }
+    // Then seen through the camera itself, as perspective draws the near side larger and the screen
+    // draws over the map's edges: widened a step at a time until every disc is in the view and clear
+    // of what is drawn over it.
+    double score = 0.0;
+    for (int step = 0; step < HOME_WIDEN_STEPS; ++step)
+    {
+      const double scale = framed.widthMeters / across;
+      NeuronClient::PerspectiveCamera camera;
+      camera.SetTilt(m_camera.TiltRadians());
+      camera.SetTurn(_turn);
+      camera.Frame({framed.center.x, framed.center.y, 0.0}, scale / m_pixelsPerMillimeter, m_viewport);
+      bool clear = true;
+      std::vector<std::pair<NeuronClient::Point, float>> drawn;
+      for (const Placed& each : placed)
+      {
+        const NeuronClient::Projected at = camera.Project({each.at.x, each.at.y, 0.0});
+        const float radius =
+          at.depth > 0.0
+            ? static_cast<float>(SceneRadiusMillimeters(each.kilometers, scale) * m_pixelsPerMillimeter * camera.Distance() / at.depth)
+            : 0.0f;
+        drawn.emplace_back(at.pixel, radius);
+        const NeuronClient::Rect disc = {at.pixel.x - radius, at.pixel.y - radius, at.pixel.x + radius, at.pixel.y + radius};
+        const bool inside =
+          at.depth > 0.0 && disc.left >= 0.0f && disc.top >= 0.0f && disc.right <= m_viewport.width && disc.bottom <= m_viewport.height;
+        const bool uncovered = std::ranges::none_of(
+          m_covered,
+          [&](const NeuronClient::Rect& _covered)
+          {
+            const NeuronClient::Rect here = {_covered.left - m_mapOrigin.x, _covered.top - m_mapOrigin.y, _covered.right - m_mapOrigin.x,
+                                             _covered.bottom - m_mapOrigin.y};
+            return here.left < disc.right && disc.left < here.right && here.top < disc.bottom && disc.top < here.bottom;
+          });
+        clear = clear && inside && uncovered;
+      }
+      const auto [first, firstRadius] = drawn[pair->first];
+      const auto [second, secondRadius] = drawn[pair->second];
+      score = std::hypot(first.x - second.x, first.y - second.y) / std::max(firstRadius + secondRadius, 1e-3f);
+      if (clear)
+      {
+        break;
+      }
+      framed.widthMeters *= HOME_WIDEN_FACTOR;
+    }
+    return std::pair{framed, score};
+  };
+  // Two ways to see the line: across the view, side-on, or up it. Across, the star is kept on the
+  // viewer's side, its light on the faces in view, or on the left where it lies on the line; up it,
+  // the star is kept below, before the viewer, as mockup 4 has it.
+  const auto toward = [&](double _turn) { return -std::sin(_turn) * star.x - std::cos(_turn) * star.y; };
+  double sideOn = std::atan2(-line.y, line.x);
+  const double rightOfIt = std::cos(sideOn) * star.x - std::sin(sideOn) * star.y;
+  const bool sideways = std::abs(toward(sideOn)) < star.Length() * SIDE_ON_TOLERANCE;
+  if ((!sideways && toward(sideOn) < 0.0) || (sideways && rightOfIt > 0.0))
+  {
+    sideOn += std::numbers::pi;
+  }
+  double upIt = std::atan2(line.x, line.y);
+  if (toward(upIt) < 0.0)
+  {
+    upIt += std::numbers::pi;
+  }
+  const auto [sideFraming, sideScore] = fit(sideOn);
+  const auto [upFraming, upScore] = fit(upIt);
+  const bool up = upScore > sideScore * UP_THE_LINE_PREFERENCE;
+  view.turn = up ? upIt : sideOn;
+  view.framing = up ? upFraming : sideFraming;
+  return view;
+}
+
+double SystemView::HomeTurn(const CommonLogic::StarSystem& _system, double _timeSeconds) const
+{
+  return HomeGroupView(_system, _timeSeconds).turn;
+}
+
 Framing SystemView::HomeFraming(SystemFraming _framing, const CommonLogic::StarSystem& _system, double _timeSeconds) const
 {
   const double aspect = PlaneAspect();
@@ -320,25 +484,8 @@ Framing SystemView::HomeFraming(SystemFraming _framing, const CommonLogic::StarS
   }
   if (_framing == SystemFraming::HomeGroup)
   {
-    // The group's orbits, round its centre, with a margin: the bodies are spheres sized by 2.18's
-    // rule, not marks with boxed labels, so the flat map's room for labels is not needed (D200).
-    const CommonLogic::Vec2 center = _system.GroupCenterAt(*m_home, _timeSeconds);
-    double radius = 0.0;
-    for (std::size_t index = 0; index < _system.BodyCount(); ++index)
-    {
-      const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
-      if (_system.BodyAt(body).group == *m_home)
-      {
-        radius = std::max(radius, CommonLogic::Distance(center, _system.BodyPositionAt(body, _timeSeconds)));
-      }
-    }
-    radius = std::max(radius, CommonLogic::MAP_NARROWEST_VIEW_METERS);
-    const std::array points = {center + CommonLogic::Vec2{-radius, 0.0}, center + CommonLogic::Vec2{radius, 0.0},
-                               center + CommonLogic::Vec2{0.0, -radius}, center + CommonLogic::Vec2{0.0, radius}};
-    // No more room on a phone: a wider view draws the moons nearer their primary, not farther, as
-    // distances shrink with the scale and sizes only with its cube root (2.18). Moons that overlap
-    // keep their tags, set apart with a leader where they must be.
-    return FramePoints(points, aspect, HOME_GROUP_MARGIN);
+    // Fitted on the drawn discs where they are, at the home group's own turn (D203).
+    return HomeGroupView(_system, _timeSeconds).framing;
   }
   // The inner system: the star, and the orbits round it out to the farthest of any group near the
   // home group's orbit, so Marrow, a moon of Hollin, as well as Hollin (D176, D193).
@@ -367,6 +514,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   const Rect map = _area;
   const NeuronClient::Size viewport = {map.Width(), map.Height()};
   m_viewport = viewport;
+  m_mapOrigin = {map.left, map.top};
   m_camera.FitWidest(MillimetersAcross());
   if (_feed.view == nullptr || _feed.system == nullptr || _feed.brief == nullptr || viewport.width <= 1.0f || viewport.height <= 1.0f)
   {
@@ -525,6 +673,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                                  : m_home.has_value() && m_home->index < system.GroupCount()  ? system.GroupCenterAt(*m_home, seconds)
                                                                                               : CommonLogic::Vec2{};
     m_camera.Level();
+    m_camera.Turn(HomeTurn(system, seconds)); // the home group's own turn, as its framing has it (D203)
     m_camera.Frame(at, m_camera.MetersPerMillimeter(), system, seconds);
     moved = true;
   }
@@ -535,6 +684,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   if (m_pendingFraming.has_value())
   {
     m_camera.Level();
+    if (*m_pendingFraming == SystemFraming::HomeGroup)
+    {
+      // The home group is seen side-on to the line of its bodies, so they stand apart (D203).
+      m_camera.Turn(HomeTurn(system, seconds));
+    }
     FrameOn(HomeFraming(*m_pendingFraming, system, seconds), system, seconds);
     m_framing = m_pendingFraming;
     m_pendingFraming.reset();

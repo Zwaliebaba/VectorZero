@@ -60,6 +60,7 @@ namespace
 constexpr double PIXELS_PER_MILLIMETER = 10.0;
 constexpr NeuronClient::Size SYSTEM_PHONE = {700.0f, 1'500.0f};
 constexpr NeuronClient::Size SYSTEM_TABLET = {2'750.0f, 1'830.0f};
+constexpr NeuronClient::Size SYSTEM_DESKTOP = {5'080.0f, 2'860.0f};
 
 /// Stands in for DirectWrite: every character is half an em wide and a line is 1.2 em tall.
 [[nodiscard]] NeuronClient::Size HalfEmMeasure(std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidth)
@@ -1251,13 +1252,15 @@ public:
       key.key = _key;
       static_cast<void>(bench.Frame({key}));
     };
-    const auto turn = [&bench] { return Degrees(bench.screen.Map().Camera().TurnRadians()); };
+    // Turns are measured from the home group's own (D203), round the circle.
+    const double framed = Degrees(bench.screen.Map().Camera().TurnRadians());
+    const auto turn = [&bench, framed] { return std::remainder(Degrees(bench.screen.Map().Camera().TurnRadians()) - framed, 360.0); };
     const auto tilt = [&bench] { return Degrees(bench.screen.Map().Camera().TiltRadians()); };
     press(NeuronClient::Key::Q);
     Assert::AreEqual(GameApp::SYSTEM_VIEW_TURN_STEP_DEGREES, turn(), 1e-6);
     press(NeuronClient::Key::E);
     press(NeuronClient::Key::E);
-    Assert::AreEqual(360.0 - GameApp::SYSTEM_VIEW_TURN_STEP_DEGREES, turn(), 1e-6, L"The turn wraps");
+    Assert::AreEqual(-GameApp::SYSTEM_VIEW_TURN_STEP_DEGREES, turn(), 1e-6, L"The turn wraps, and E turns the other way");
     press(NeuronClient::Key::R);
     Assert::AreEqual(55.0 + GameApp::SYSTEM_VIEW_TILT_STEP_DEGREES, tilt(), 1e-6);
     press(NeuronClient::Key::F);
@@ -1273,9 +1276,33 @@ public:
     press(NeuronClient::Key::Home);
     static_cast<void>(bench.Frame());
     Assert::AreEqual(55.0, tilt(), 1e-6);
-    Assert::AreEqual(0.0, turn(), 1e-6);
+    Assert::AreEqual(0.0, turn(), 1e-6, L"Home is the home group's own turn again (D203)");
     const CommonLogic::Vec2 group = bench.valen.GroupCenterAt(bench.valen.BodyAt(bench.cradle).group, bench.now.InSeconds());
     Assert::AreEqual(0.0, CommonLogic::Distance(group, bench.screen.Map().Camera().FocusAt(bench.valen, bench.now.InSeconds())), 1.0);
+  }
+
+  TEST_METHOD(AtTheStartTheHomeGroupShowsCradleAndVeilApart)
+  {
+    // D203: the home group is seen side-on to the line of its moons, which start at the same phase, so
+    // on every size Cradle and Veil are drawn apart at the start of a new game, and both are tagged.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      SystemBench bench(viewport);
+      bench.OnTheMap();
+      bench.Framed(L"Home group");
+      const std::vector<GameApp::SceneDisc>& discs = bench.screen.Map().Scene().discs;
+      const auto cradle = std::ranges::find(discs, std::optional<BodyId>{bench.cradle}, &GameApp::SceneDisc::body);
+      const auto veil = std::ranges::find(discs, std::optional<BodyId>{bench.veil}, &GameApp::SceneDisc::body);
+      Assert::IsTrue(cradle != discs.end() && veil != discs.end());
+      if (cradle == discs.end() || veil == discs.end())
+      {
+        continue;
+      }
+      const float apart = std::hypot(cradle->pixel.x - veil->pixel.x, cradle->pixel.y - veil->pixel.y);
+      Assert::IsTrue(apart > cradle->radiusPixels + veil->radiusPixels, std::format(L"Apart at {} wide", viewport.width).c_str());
+      Assert::IsFalse(cradle->foldedInto.has_value() || veil->foldedInto.has_value(), L"Neither is folded into Hollin");
+      Assert::IsTrue(bench.Shows(L"CRADLE  · YOU") && bench.Shows(L"VEIL"));
+    }
   }
 
   static void Press(SystemBench& _bench, NeuronClient::Key _key)

@@ -403,3 +403,19 @@ They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame start
 **Previews:** `{d,t,p}-view-turned` is the home group turned as mockup 4 is: a twist of 98° counter-clockwise, as the mockup's azimuth turns, and two presses of F, to 45°. `Design/Mockups/D200/slice4/4-hollin-group-turned-*.png` hold them.
 
 Not verified here: `Window.cpp` and `Client.cpp` are Windows-only, so they are built and run only by CI and on the device. G0's device run on the ARM64 tablet, and the owner's review, are what remain.
+
+### After the slices: D203 and D204
+
+**D203: the Home group starts with its moons apart.** `SystemView::HomeGroupView` gives the Home group framing's turn and its fit, for the opening view, for a framing the player chooses and for recenter (Home).
+- **The line:** the group's two bodies farthest apart, Cradle and Veil, where they are at that moment.
+- **Two ways to see it:**
+  - side-on across the view, with the star on the viewer's side, or on the left when it lies on the line;
+  - up the view, with the star below, as mockup 4 has it.
+- **The fit.** Each way is fitted on the drawn discs where they are: the primary's and the bodies', each its drawn radius across, and more in depth for the tilt.
+  - Hollin's drawn size follows the scale, so the fit iterates.
+  - It is then checked through the camera itself, and widened a step at a time until every disc is in the view and clear of what the screen draws over it.
+- **The choice:** the way that draws the two farther apart for their drawn radii. Up the line must part them by a tenth more to win.
+- **On a new game,** the moons share a phase on the line to the star and are 0.4 million km apart. A landscape view sees them side-on. A phone sees them up the line, close, at about 2 × 10^7 m/mm, which is mockup 4's view: Hollin above, the moons below and apart, Valen's light from below. The flat orbit fit of slice 4 put the phone at 9 × 10^7 m/mm, where no turn could part them: there 0.4 million km is 4.4 mm, against 7.6 mm of drawn radii.
+- **A player's own twist** stays theirs until they choose a framing or press Home.
+- It is presentation only.
+- **Test:** `AtTheStartTheHomeGroupShowsCradleAndVeilApart`, on phone, tablet and desktop. The keys test measures turns from the framing's own.
