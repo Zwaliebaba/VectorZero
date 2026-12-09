@@ -132,6 +132,17 @@ public:
     m_pulseSeconds = _seconds;
   }
 
+  /// Whether the Operations panel is folded (ADR-047), so that the system screen keeps it folded or open
+  /// on every planet screen and the map alike.
+  [[nodiscard]] bool RailCollapsed() const noexcept
+  {
+    return m_rail.Collapsed();
+  }
+  void SetRailCollapsed(bool _collapsed) noexcept
+  {
+    m_rail.SetCollapsed(_collapsed);
+  }
+
   /// One row of the build-queue panel (D180): a build, or an item of the Lab's queue (ADR-031).
   struct QueueRow
   {

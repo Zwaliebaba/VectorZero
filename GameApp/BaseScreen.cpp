@@ -335,15 +335,23 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const float topHeight = m_offersSystem ? 0.0f : landscape ? target + spacing * 1.5f : 2.0f * target + spacing;
   const Rect topBar = {_area.left, _area.top, _area.right, _area.top + topHeight};
   Rect main = {_area.left, topBar.bottom, _area.right, _area.bottom};
+  // The Operations panel (ADR-047): read first, since it opens by itself when something new requires
+  // attention, and folded it gives the world its room.
+  m_rail.Prepare(_base);
+  m_rail.SetClock(m_pulseSeconds);
   Rect railArea;
   if (landscape)
   {
-    railArea = {_area.right - EventRail::ColumnWidth(_ui, _area.Width()), topBar.bottom, _area.right, _area.bottom};
+    railArea = {_area.right - m_rail.Width(_ui, _area.Width()), topBar.bottom, _area.right, _area.bottom};
     main.right = railArea.left;
+    if (m_rail.Collapsed())
+    {
+      railArea.bottom = std::min(railArea.bottom, railArea.top + _ui.TargetPixels() * 6.0f);
+    }
   }
   else
   {
-    railArea = {_area.left, _area.bottom - EventRail::StripHeight(_ui), _area.right, _area.bottom};
+    railArea = {_area.left, _area.bottom - m_rail.Height(_ui), _area.right, _area.bottom};
     main.bottom = railArea.top;
   }
   m_layout.topBar = topBar;
@@ -641,7 +649,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     result.system = true;
   }
-  result.pulsing = m_pulsing;
+  result.pulsing = m_pulsing || m_rail.Marking();
   return result;
 }
 
