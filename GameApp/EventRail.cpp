@@ -747,22 +747,35 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   const Rect header = {_area.left + side, _area.top, _area.right - side, _area.top + rowHeight};
   _ui.Draw().FillRect({_area.left + 1.0f, _area.top, _area.right, header.bottom},
                       theme.background.WithAlpha(NeuronClient::SURFACE_OVERLAY_ALPHA));
-  TextStyle title = smallBold;
-  title.emPixels = _ui.Body().emPixels * 1.25f;
-  _ui.LabelLine({header.left, header.top, header.right, header.bottom}, L"OPERATIONS", title, theme.text);
-  const auto attention = static_cast<std::size_t>(
-    std::ranges::count_if(cards, [](const RailCard& _card) { return GroupOf(_card.heading) == OperationsGroup::Attention; }));
-  const auto decisions = static_cast<std::size_t>(std::ranges::count(cards, RailHeading::NeedsYou, &RailCard::heading));
-  static_cast<void>(decisions);
-  const std::wstring count = AttentionText(attention);
-
+  const std::size_t attention = AttentionCount(cards);
   const float buttonWidth = rowHeight * 0.9f;
   const Rect foldButton = {header.right - buttonWidth, header.top, header.right, header.bottom};
   const Rect nextButton = {foldButton.left - buttonWidth, header.top, foldButton.left, header.bottom};
   const Rect previousButton = {nextButton.left - buttonWidth, header.top, nextButton.left, header.bottom};
+  // The count runs up to the paging buttons, and to the "previous" one only while it is shown. Where the
+  // title and the count do not fit, as on a phone, the title steps down to the body size, and then the
+  // count to its short form: the number alone, or "CLEAR".
+  const float countRight = m_first > 0 ? previousButton.left : nextButton.left;
+  TextStyle title = smallBold;
+  title.emPixels = _ui.Body().emPixels * 1.25f;
+  std::wstring count = AttentionText(attention);
+  const auto fits = [&]()
+  {
+    return header.left + _ui.Measure(L"OPERATIONS", title, header.Width()).width + side +
+             _ui.Measure(count, smallRegular, header.Width()).width <=
+           countRight;
+  };
+  if (!fits())
+  {
+    title = smallBold;
+  }
+  if (!fits())
+  {
+    count = attention == 0 ? std::wstring(L"CLEAR") : std::to_wstring(attention);
+  }
+  _ui.LabelLine({header.left, header.top, header.right, header.bottom}, L"OPERATIONS", title, theme.text);
   const float countLeft = header.left + _ui.Measure(L"OPERATIONS", title, header.Width()).width + side;
-  _ui.LabelLine({countLeft, header.top, previousButton.left, header.bottom}, count, smallRegular,
-                attention > 0 ? theme.needs : theme.positive);
+  _ui.LabelLine({countLeft, header.top, countRight, header.bottom}, count, smallRegular, attention > 0 ? theme.needs : theme.positive);
   if (_ui.Button(NeuronClient::MakeId("rail-fold"), foldButton, _form == RailForm::Strip ? L"▾" : L"›", NeuronClient::Emphasis::Quiet))
   {
     m_collapsed = true;
