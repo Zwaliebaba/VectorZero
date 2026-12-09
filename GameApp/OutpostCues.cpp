@@ -42,6 +42,26 @@ std::wstring QueuePlaceText(std::size_t _place)
   return std::format(L"{}{}", _place, suffix);
 }
 
+std::wstring HiddenJobsText(std::size_t _hidden)
+{
+  return _hidden == 0 ? std::wstring() : std::format(L" · {} MORE", _hidden);
+}
+
+std::wstring QueueHeadingText(std::size_t _used, std::int32_t _slots, std::size_t _hidden, HeadingLength _length)
+{
+  std::wstring slots = std::format(L"{} OF {} SLOTS", _used, _slots) + HiddenJobsText(_hidden);
+  switch (_length)
+  {
+  case HeadingLength::Full:
+    return L"BUILD QUEUE · " + slots;
+  case HeadingLength::Short:
+    return L"QUEUE · " + slots;
+  case HeadingLength::Bare:
+    return slots;
+  }
+  return slots;
+}
+
 std::wstring TimeLeftText(const std::optional<std::wstring>& _upgradeTo, CommonLogic::SimDuration _left)
 {
   const std::wstring left = DurationText(_left) + L" left";
