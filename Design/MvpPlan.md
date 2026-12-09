@@ -33,8 +33,11 @@ The UI review's item 2, the tablet's body over the stats, was fixed on 9 Decembe
 
 Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-006). And, built after the pause began: the system map's look, #75 (D175 to D178, ADR-040), and the outpost's look, #76 (D179 to D182, ADR-041).
 
+**Begun.**
+- SB.1, the tuning model extended to B: `Model.py --stage b`, its figures and findings in `Overhaul.md` 3.1, "Stage B's figures and what the model shows". It leaves four questions for the owner there, the first being that no run founds its colony by D144's day: the settler waits days after the charter for propellant, and four runs of six found between day 19 and day 21, so D150's raid, D154's last day and G1B's founded colony all rest on a founding that barely happens inside B.
+
 **Not started.**
-- All of stage B (2.2).
+- The rest of stage B (2.2).
 
 **Built since the pause: research orders.** The seat starts and cancels research with order kinds 17 (`StartResearch`) and 18 (`CancelResearch`), from the Lab's site sheet, and the Lab's queue is a row of the build-queue panel (ADR-031, "Extended: research orders"). With them, a scripted newcomer has D50's three things in flight and a standing answer 9 minutes into the run, where it took until Command 2, about 16 hours in, before (ADR-038, "Measured again"). A format-12 save from before them still loads (ADR-006).
 

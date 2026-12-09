@@ -17,6 +17,8 @@ python3 Tools/OverhaulTuning/Model.py                     # the checks, over eve
 python3 Tools/OverhaulTuning/Model.py --visits --pattern normal --order balanced
 python3 Tools/OverhaulTuning/Model.py --tables            # the tables, as the Markdown Overhaul.md 3.1 carries
 python3 Tools/OverhaulTuning/Model.py --no-upkeep         # the same, without upkeep on strength
+python3 Tools/OverhaulTuning/Model.py --stage b           # stage B (SB.1): on to the end of day 21, then the owner's settings
+python3 Tools/OverhaulTuning/Model.py --stage b --tables  # B's chosen figures
 ```
 
 `--visits` adds two listings:
@@ -32,6 +34,7 @@ There is no randomness, so a run prints the same thing every time.
 |---|---|
 | `Tables.py` | The tables: the curve, the ten modules, research, ships, the start, the layout, the scripted raids and the opportunities |
 | `Model.py` | The player, the clock and the checks |
+| `StageB.py` | Stage B (SB.1): the colony, its governor, the freighter, the requests and B's raid, played on from A's player |
 
 Change a value in `Tables.py`, then run `Model.py` again.
 
@@ -76,6 +79,21 @@ A visit is estimated at 60 seconds to read the rail, 30 seconds a decision and 1
 
 - **No raids but the two scripted ones:** the scout on day 3 and the raid on day 9. There are no convoys, and trade is only the opportunities' traders.
 - **One stream of opportunities.** A pinned generator draws it once, so every pattern sees the same stream.
-- **No governors.** The charter is the end of the model, not a start.
+- **No governors in stage A.** The charter is the end of the first 14 days; `--stage b` plays on from it (below).
 - **No real player.** A real player plans ahead, forgets, and stops when bored. The greedy player does none of these.
 - **The fight is GameLogic's, at one place.** It follows `World::Arrive` and `CommonLogic::Fight` for the guard at Cradle against one raid (D134): dug-in points come from Defences' levels (3.1, `DefensesDugInPoints`) and add to a guard at its own settlement; with no guard the walls defend alone, dug in and there first (D135), and with neither the home is besieged. The raider decides first whether to fight, at 3:2, then the guard; a guard that will not fight goes inside the walls. The walls cannot refuse. What the defence loses falls on the guard ships first, then on the walls, and each dug-in point the walls lose takes Defences down a level (D136); the player rebuilds the levels at their normal cost and time. A Defences build under way at the fight carries on and raises the walls one level from where they now stand. The die is not thrown: a fight that is not decisive costs each side half the other's points, and at least one. The checks report each raid's harm: the levels lost, when they stood again, the stores at arrival and the materials spent on Defences after it.
+
+## Stage B (SB.1)
+
+`--stage b` plays the same six runs on to the end of day 21 (D154) with stage B's rules, then plays the settings SB.1 leaves to the owner on the normal pattern: the colony raid's strength against each temperament (D150), the Mine curve from day 8 (D153), the colony's cargo (D146), the home's supply rule (D148), and B run to day 28 (D154's set-aside). Stage A's output is unchanged: `Model.py` with no `--stage` prints what it printed before.
+
+B's figures are at the end of `Tables.py`, each marked chosen or copied. What B adds to the player:
+
+- **The charter's settler** is built once the charter is in the Lab (D144: "built ahead"), and sent to Marrow with its cargo when the charter is done and home can pay. From the charter until it leaves, the player saves for it: it buys nothing else but its walls, and answers a raid first. A player who also builds with materials does worse (measured): it spends what it would have traded for propellant.
+- **The colony** is its own region with Command's store (D146). Its governor looks every hour (a guess) and builds by D147: the project when what lies above the keep can pay for its next level, otherwise the cheapest useful level of the dial's kinds.
+- **The supply rule** keeps so many days of the region's own output, never less than the store's reserve (a guess: D148 does not say days of what). A freighter leaves when the surplus fills it; an empty one at the colony comes home (a guess).
+- **The governor's requests** (D114) are drafted at the colony and heard after the light delay: reinforcements by the temperament's rule (`Tables.py`), a change of project to Defences when a sighted raid would break the colony, a new project when one is done, goods when a store falls below its reserve, and permission to found at Command 2. The player sends a guard if one is docked and home is not threatened, else orders one and sends it when built; takes every project; sends a convoy if a freighter is at home; and refuses a second founding (D143).
+- **Flights between groups** pay propellant by the game's rule, strength times delta-v over 910,000 m/s, with a ship of no strength charged as one point. The game charges it nothing; D45 says no journey is free. A question for SB.4.
+- **B's raid on the colony** is Run.Fight at the colony. A colony besieged for the outpost's 24 hours is sacked: half of each store above the reserve, and no output for a week. A guard landing during the siege lifts it without a fight (a guess).
+
+What it does not model, beyond A's list: the colony's daily summary (D145) and its fading, a second settlement in Marrow's group, the governor's replacement (D113, SB.7), convoy escort and any raid on a convoy (D149), and the home's siege past its start.

@@ -1,6 +1,9 @@
 """Plays the overhaul's first 14 days greedily against the provisional tables, and checks them. See README.md.
 
 usage: python3 Model.py [--pattern keen|normal|busy] [--order rushed|balanced] [--visits] [--tables] [--no-upkeep]
+                        [--stage a|b]
+
+--stage b plays on to the end of day 21 with stage B's rules (StageB.py, SB.1).
 
 Deterministic: there is no randomness anywhere, so a run prints the same thing every time.
 """
@@ -48,12 +51,12 @@ PATTERNS = {
 }
 
 
-def Visits(pattern):
+def Visits(pattern, end=END):
   times = [START + minute for minute in range(FIRST_SESSION_MINUTES + 1)]
-  for day in range(1, 16):
+  for day in range(1, DayOf(end) + 1):
     for hour, minute in PATTERNS[pattern]:
       t = At(day, hour, minute)
-      if START + FIRST_SESSION_MINUTES + HOUR <= t < END:
+      if START + FIRST_SESSION_MINUTES + HOUR <= t < end:
         times.append(t)
   return times
 
@@ -85,10 +88,11 @@ def Accepts(own, enemy):
 
 
 class Run:
-  def __init__(self, pattern, order, upkeep=True):
+  def __init__(self, pattern, order, upkeep=True, end=END):
     self.pattern = pattern
     self.order = ORDERS[order]
     self.upkeep = upkeep
+    self.end = end
     self.t = START
     self.materials, self.propellant = T.START_STORES
     self.settlements = {'Cradle': {'modules': dict(T.START_MODULES), 'queue': [], 'idle': 0}}
@@ -102,7 +106,7 @@ class Run:
     self.raids = [{'name': name, 'strength': strength, 'launchAt': At(*launch), 'launch': None, 'seen': None,
                    'arrive': None, 'fight': None, 'answered': None, 'wallsBefore': 0, 'wallsAfter': 0, 'guardsLost': 0,
                    'rebuilt': None, 'stores': None, 'defencesSpent': 0} for name, launch, strength in T.RAIDS]
-    self.opportunities = Opportunities()
+    self.opportunities = Opportunities(end)
     self.claims = 0
     self.log = []
     self.visits = []
@@ -126,13 +130,17 @@ class Run:
     for settlement in self.settlements.values():
       modules = settlement['modules']
       if modules.get('Mine'):
-        materials += T.MINE_MATERIALS_PER_DAY[modules['Mine'] - 1]
+        materials += self.MineMaterials(modules['Mine'])
       if modules.get('Ice works'):
         propellant += T.ICE_WORKS_PROPELLANT_PER_DAY[modules['Ice works'] - 1]
       propellant -= T.SETTLEMENT_PROPELLANT_USE_PER_DAY
     if self.upkeep:
       propellant -= self.Strength() * T.UPKEEP_PROPELLANT_TENTHS_PER_POINT_PER_DAY / 10
     return materials, propellant
+
+  def MineMaterials(self, level):
+    """What a Mine at this level makes a day."""
+    return T.MINE_MATERIALS_PER_DAY[level - 1]
 
   def Spendable(self):
     (_, mr), (_, pr) = self.Store()
@@ -538,7 +546,7 @@ class Run:
       wanted = self.WantedShip()
       if wanted:
         threat = self.Threat() is not None
-        priority = {'Survey ship': 0, 'Settler': 2, 'Guard ship': 0.5 if threat else 8}[wanted]
+        priority = self.ShipPriority(wanted, threat)
         options.append((priority, 'ship', wanted, T.SHIPS[wanted]['cost'], lambda w=wanted: self.StartShip(w)))
     for name, settlement in self.settlements.items():
       if len(settlement['queue']) >= self.Slots(name):
@@ -561,6 +569,10 @@ class Run:
                         lambda name=name, kind=kind, level=level, urgent=urgent: self.StartBuild(name, kind, level,
                                                                                                   urgent)))
     return sorted(options, key=lambda option: option[0])
+
+  def ShipPriority(self, wanted, threat):
+    """The priority the greedy player gives the next ship it wants."""
+    return {'Survey ship': 0, 'Settler': 2, 'Guard ship': 0.5 if threat else 8}[wanted]
 
   # ── The answer in person (D122, D129) ─────────────────────────────────────────────────────────────────────────
   def Holding(self):
@@ -832,10 +844,10 @@ class Run:
 
   # ── The run ──────────────────────────────────────────────────────────────────────────────────────────────────
   def Play(self):
-    times = Visits(self.pattern)
+    times = Visits(self.pattern, self.end)
     for index, t in enumerate(times):
       self.AdvanceTo(t)
-      nextVisit = times[index + 1] if index + 1 < len(times) else END
+      nextVisit = times[index + 1] if index + 1 < len(times) else self.end
       decisions, blocked = self.Visit(nextVisit)
       inFlight = self.InFlight()
       firstSession = t < START + FIRST_SESSION_MINUTES + 1
@@ -845,14 +857,15 @@ class Run:
                           'firstSession': firstSession, 'next': nextVisit,
                           'queueEnds': {name: self.QueueEnds(name) for name in self.settlements},
                           'levels': self.Levels(), 'materials': self.materials, 'propellant': self.propellant})
-    self.AdvanceTo(END)
+    self.AdvanceTo(self.end)
     for opportunity in self.opportunities:
-      if opportunity['outcome'] is None and opportunity['expire'] <= END:
+      if opportunity['outcome'] is None and opportunity['expire'] <= self.end:
         opportunity['outcome'] = 'missed'
 
 
-def Opportunities():
-  """The stream of D120, drawn once by a pinned generator: the same for every pattern and every run."""
+def Opportunities(end=END):
+  """The stream of D120, drawn once by a pinned generator: the same for every pattern and every run. A longer
+  run draws on from the same generator, so its first 14 days are the same stream."""
   generator = random.Random(T.OPPORTUNITY_SEED)
   kinds = list(T.OPPORTUNITIES)
   shares = [T.OPPORTUNITIES[kind]['share'] for kind in kinds]
@@ -862,7 +875,7 @@ def Opportunities():
   while True:
     jitter = generator.uniform(-T.OPPORTUNITY_JITTER_MINUTES, T.OPPORTUNITY_JITTER_MINUTES)
     arrive = round(first + k * T.OPPORTUNITY_EVERY_MINUTES + jitter)
-    if arrive >= END:
+    if arrive >= end:
       return out
     kind = generator.choices(kinds, weights=shares)[0]
     out.append({'kind': kind, 'arrive': arrive, 'expire': arrive + T.OPPORTUNITIES[kind]['expiryHours'] * HOUR,
@@ -1108,7 +1121,20 @@ def Main():
   parser.add_argument('--visits', action='store_true', help='print every visit and every day')
   parser.add_argument('--tables', action='store_true', help='print the tables as Markdown, and stop')
   parser.add_argument('--no-upkeep', action='store_true', help='play without upkeep on strength (D45)')
+  parser.add_argument('--stage', choices=['a', 'b'], default='a', help='a: the first 14 days; b: to day 21 (SB.1)')
   arguments = parser.parse_args()
+  if arguments.stage == 'b':
+    import StageB
+    if arguments.tables:
+      StageB.PrintTables()
+      return 0
+    runs = StageB.Checks(upkeep=not arguments.no_upkeep)
+    if arguments.visits:
+      for run in runs:
+        if arguments.pattern in (None, run.pattern) and run.orderName == arguments.order:
+          PrintVisits(run)
+    StageB.Sweeps()
+    return 0
   if arguments.tables:
     PrintTables()
     return 0
