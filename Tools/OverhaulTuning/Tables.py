@@ -272,11 +272,11 @@ OPPORTUNITIES = {
 
 
 # ══ Stage B: through the charter (D141 to D162) ══════════════════════════════════════════════════════════════════
-# Provisional, for the owner's review. Every figure here is chosen by SB.1 and marked a guess, or copied from the
-# rules and named. `Model.py --stage b` plays them; `Model.py --stage b --tables` prints them.
+# Every figure here is chosen by SB.1 and marked a guess, set by the owner on SB.1's run and named (D212 to D217), or
+# copied from the rules and named. `Model.py --stage b` plays them; `Model.py --stage b --tables` prints them.
 
 B_START_DAY = 8                            # B's build takes over a week-1 save on day 8 (D142, D155)
-B_LAST_DAY = 21                            # B runs to the end of day 21 (D154)
+B_LAST_DAY = 28                            # B runs to the end of day 28, week 4 measured and not judged (D212)
 
 # ── The freighter (D21, D45, SB.4), chosen ───────────────────────────────────────────────────────────────────────
 # Shipyard 3 builds it once Freighter is researched (3.1, D108). Its cargo and thrust are Arden's convoy's
@@ -292,7 +292,7 @@ SHIPS['Charter settler'] = dict(SHIPS['Settler'])
 
 # ── A flight between groups pays propellant (MvpPlan 3.3, Flight.cpp PropellantChargeTenths) ──────────────────────
 # Strength times delta-v over 910,000 m/s. The game charges a ship of strength 0 nothing; D45 says no journey is free,
-# so the model charges a freighter and a settler as one point. A guess, and a question for SB.4.
+# so a freighter and a settler are charged as one point (D215, which SB.4 builds).
 PROPELLANT_UNIT_DELTA_V_METERS_PER_SECOND = 910_000.0   # Tuning.h
 CHARGED_POINTS_FOR_A_HULL_OF_NO_STRENGTH = 1
 
@@ -321,8 +321,7 @@ COLONY_CARGO = (40, 16)
 GOVERNOR_LOOKS_EVERY_MINUTES = 60          # a guess: Governor::Assess runs on events in the game
 SUPPLY_KEEP_DAYS_CHOICES = (2, 4, 7)       # D148's short list; a guess
 COLONY_PLAN = {'dial': 'grow', 'project': ('Mine', 3), 'keepDays': 2, 'sendTo': 'home'}
-# The keep is days of the region's own output of each good, and never less than its store's reserve. D148 does not
-# say days of what; output is the guess, since a colony that uses no materials would keep none of them by its use.
+# The keep is days of the region's own output of each good, and never less than its store's reserve (D216).
 
 # The home's rule (D148): none until the player sets one, and what lies above the limit is lost as in A (D127).
 HOME_RULE_KEEP_DAYS = 4
@@ -340,11 +339,11 @@ SACK_SHARE_ABOVE_RESERVE = 0.5             # a sack takes half of each store abo
 SACK_OUTPUT_STOP_DAYS = 7                  # and the colony makes nothing for a week; what it uses goes on
 # After a sack the raiders leave with their plunder, as D167 has it for a home: the rules are silent for a colony.
 
-# ── B's scripted raid on the colony (D150), chosen by SB.1 ───────────────────────────────────────────────────────
+# ── B's scripted raid on the colony (D150, D213), set ────────────────────────────────────────────────────────────
 # Launched from the raiders' base at 1 g, sighted by the colony's Command at launch. A colony with neither Defences
 # nor reinforcements must be besieged and sacked, and one that digs in or is reinforced must hold.
 COLONY_RAID_STRENGTH = 1
-COLONY_RAID_LAUNCH = (19, 10)              # day 19 at 10:00; it lands at 22:38 on day 21, the last hours of B
+COLONY_RAID_LAUNCH = (24, 10)              # day 24 at 10:00; it lands at 22:38 on day 26, on every colony (D213)
 
 # ── The retune of scale (D123, D153): the Mine curve's upper levels, from B's start ───────────────────────────────
 # Options for the owner to set on this run. A point of strength stays 20 materials, and 3.1's units stay Arden's.
@@ -353,3 +352,4 @@ MINE_CURVES = {
   'flatter': [6, 8, 9, 10, 11, 12, 13, 14],
   'flat': [6, 7, 8, 8, 9, 9, 10, 10],
 }
+B_MINE_CURVE = 'flatter'                   # the owner's choice on SB.1's run (D214)

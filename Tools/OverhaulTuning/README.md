@@ -17,7 +17,7 @@ python3 Tools/OverhaulTuning/Model.py                     # the checks, over eve
 python3 Tools/OverhaulTuning/Model.py --visits --pattern normal --order balanced
 python3 Tools/OverhaulTuning/Model.py --tables            # the tables, as the Markdown Overhaul.md 3.1 carries
 python3 Tools/OverhaulTuning/Model.py --no-upkeep         # the same, without upkeep on strength
-python3 Tools/OverhaulTuning/Model.py --stage b           # stage B (SB.1): on to the end of day 21, then the owner's settings
+python3 Tools/OverhaulTuning/Model.py --stage b           # stage B (SB.1): on to the end of day 28, then the owner's settings
 python3 Tools/OverhaulTuning/Model.py --stage b --tables  # B's chosen figures
 ```
 
@@ -85,15 +85,15 @@ A visit is estimated at 60 seconds to read the rail, 30 seconds a decision and 1
 
 ## Stage B (SB.1)
 
-`--stage b` plays the same six runs on to the end of day 21 (D154) with stage B's rules, then plays the settings SB.1 leaves to the owner on the normal pattern: the colony raid's strength against each temperament (D150), the Mine curve from day 8 (D153), the colony's cargo (D146), the home's supply rule (D148), and B run to day 28 (D154's set-aside). Stage A's output is unchanged: `Model.py` with no `--stage` prints what it printed before.
+`--stage b` plays the same six runs on to the end of day 28 (D212) with stage B's rules and the owner's settings (D213 to D217), then plays the alternatives on the normal pattern: the colony raid's strength against each temperament (D150), the Mine curves from day 8 (D153), the colony's cargo (D146), the home's supply rule (D148), and B to day 21 as D154 had it. Stage A's output is unchanged: `Model.py` with no `--stage` prints what it printed before.
 
 B's figures are at the end of `Tables.py`, each marked chosen or copied. What B adds to the player:
 
 - **The charter's settler** is built once the charter is in the Lab (D144: "built ahead"), and sent to Marrow with its cargo when the charter is done and home can pay. From the charter until it leaves, the player saves for it: it buys nothing else but its walls, and answers a raid first. A player who also builds with materials does worse (measured): it spends what it would have traded for propellant.
 - **The colony** is its own region with Command's store (D146). Its governor looks every hour (a guess) and builds by D147: the project when what lies above the keep can pay for its next level, otherwise the cheapest useful level of the dial's kinds.
-- **The supply rule** keeps so many days of the region's own output, never less than the store's reserve (a guess: D148 does not say days of what). A freighter leaves when the surplus fills it; an empty one at the colony comes home (a guess).
+- **The supply rule** keeps so many days of the region's own output, never less than the store's reserve (D216). A freighter leaves when the surplus fills it; an empty one returns to where it was sent from (D217).
 - **The governor's requests** (D114) are drafted at the colony and heard after the light delay: reinforcements by the temperament's rule (`Tables.py`), a change of project to Defences when a sighted raid would break the colony, a new project when one is done, goods when a store falls below its reserve, and permission to found at Command 2. The player sends a guard if one is docked and home is not threatened, else orders one and sends it when built; takes every project; sends a convoy if a freighter is at home; and refuses a second founding (D143).
-- **Flights between groups** pay propellant by the game's rule, strength times delta-v over 910,000 m/s, with a ship of no strength charged as one point. The game charges it nothing; D45 says no journey is free. A question for SB.4.
+- **Flights between groups** pay propellant by the game's rule, strength times delta-v over 910,000 m/s, with a ship of no strength charged as one point (D215). The game charges it nothing until SB.4 builds it.
 - **B's raid on the colony** is Run.Fight at the colony. A colony besieged for the outpost's 24 hours is sacked: half of each store above the reserve, and no output for a week. A guard landing during the siege lifts it without a fight (a guess).
 
 What it does not model, beyond A's list: the colony's daily summary (D145) and its fading, a second settlement in Marrow's group, the governor's replacement (D113, SB.7), convoy escort and any raid on a convoy (D149), and the home's siege past its start.

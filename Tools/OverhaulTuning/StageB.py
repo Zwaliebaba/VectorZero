@@ -1,4 +1,4 @@
-"""Stage B, "through the charter" (SB.1): the first-week model played on to day 21, with a far colony and its governor.
+"""Stage B, "through the charter" (SB.1): the first-week model played on to day 28, with a far colony and its governor.
 
 `Model.py --stage b` runs it. It plays the same greedy player at home as stage A does, and adds what B builds:
 
@@ -22,7 +22,7 @@ import Tables as T
 DAY = M.DAY
 HOUR = M.HOUR
 B_START = M.At(T.B_START_DAY, 0)
-END_B = M.At(T.B_LAST_DAY + 1, 0)                 # the end of day 21
+END_B = M.At(T.B_LAST_DAY + 1, 0)                 # the end of B's last day
 LIGHT_HOME_COLONY = {name: T.LightMinutes(meters) for name, meters in T.COLONY_TARGETS.items()}
 
 # Taps for B's decisions, as M.TAPS guesses A's: the plan sent with the settler is the temperament, the dial, the
@@ -78,9 +78,9 @@ class Colony:
 
 
 class RunB(M.Run):
-  """The first-week player, played on to day 21 with stage B's rules."""
+  """The first-week player, played on to B's last day with stage B's rules."""
 
-  def __init__(self, pattern, order, upkeep=True, target='Marrow', mine='A', raidStrength=T.COLONY_RAID_STRENGTH,
+  def __init__(self, pattern, order, upkeep=True, target='Marrow', mine=T.B_MINE_CURVE, raidStrength=T.COLONY_RAID_STRENGTH,
                raidLaunch=T.COLONY_RAID_LAUNCH, temperament='steady', homeRule=True, cargo=T.COLONY_CARGO,
                lastDay=T.B_LAST_DAY):
     super().__init__(pattern, order, upkeep, end=M.At(lastDay + 1, 0))
@@ -617,7 +617,7 @@ def Foresee(guard, dugIn, raider):
 
 # ── Reports ──────────────────────────────────────────────────────────────────────────────────────────────────────
 def Weeks():
-  return ((1, (1, 7)), (2, (8, 14)), (3, (15, 21)))
+  return tuple((week, (7 * week - 6, 7 * week)) for week in range(1, T.B_LAST_DAY // 7 + 1))
 
 
 def PlayAll(**options):
@@ -632,8 +632,8 @@ def PlayAll(**options):
 
 def Checks(upkeep=True):
   runs = PlayAll(upkeep=upkeep)
-  print('\n== Stage B, to the end of day 21: the checks ==')
-  print(f'(upkeep {"on" if upkeep else "off"}; the Mine curve is A\'s; the colony\'s raid has strength '
+  print(f'\n== Stage B, to the end of day {T.B_LAST_DAY}: the checks ==')
+  print(f'(upkeep {"on" if upkeep else "off"}; the Mine curve is {T.B_MINE_CURVE}; the colony\'s raid has strength '
         f'{T.COLONY_RAID_STRENGTH}, launched {M.Clock(M.At(*T.COLONY_RAID_LAUNCH))}; temperament steady)')
 
   print('\nThe charter and the founding at Marrow (D144):')
@@ -643,7 +643,7 @@ def Checks(upkeep=True):
     sent = M.Clock(s['sent']) if s else 'not sent'
     founded = M.Clock(run.colony.founded) if run.colony else 'not founded'
     built = next((t for t, text in run.log if text == 'Charter settler built'), None)
-    print(f'  {run.pattern:6s} {run.orderName:8s}: charter {M.Clock(charter) if charter else "not by day 22"}; '
+    print(f'  {run.pattern:6s} {run.orderName:8s}: charter {M.Clock(charter) if charter else f"not by day {T.B_LAST_DAY + 1}"}; '
           f'settler built {M.Clock(built) if built else "not built"}, sent {sent}; founded {founded}')
 
   print('\nTessaly beside it: the same settler, sent at the same moment (D144):')
@@ -652,10 +652,10 @@ def Checks(upkeep=True):
       continue
     flight = T.FlightMinutes(T.COLONY_TARGETS['Tessaly'], T.SHIPS['Charter settler']['thrustG'])
     print(f'  {run.pattern:6s} {run.orderName:8s}: lands {M.Clock(run.settler["sent"] + flight)}, founded '
-          f'{M.Clock(run.settler["sent"] + flight + T.FOUNDING_MINUTES)}: past day 21')
+          f'{M.Clock(run.settler["sent"] + flight + T.FOUNDING_MINUTES)}: past day {T.B_LAST_DAY}')
     break
 
-  print('\nThe colony at the end of day 21 (D146, D147):')
+  print(f'\nThe colony at the end of day {T.B_LAST_DAY} (D146, D147):')
   for run in runs:
     c = run.colony
     if c is None:
@@ -747,7 +747,7 @@ def Sweeps():
           f'{Foresee(0, 1, strength)}; one guard {Foresee(1, 0, strength)}; Defences 2 {Foresee(0, 2, strength)}; '
           f'a guard and Defences 1 {Foresee(1, 1, strength)}')
 
-  print('\nThe Mine curve from day 8 (D153): home materials a day, and module levels at home, on days 14 and 21:')
+  print(f'\nThe Mine curve from day 8 (D153): home materials a day, and module levels at home, on days 14 and {T.B_LAST_DAY}:')
   for curve in T.MINE_CURVES:
     for order in M.ORDERS:
       run = RunB('normal', order, mine=curve)
@@ -755,8 +755,8 @@ def Sweeps():
       day14 = run.snapshots.get(14)
       m, _ = run.RatesPerDay()
       colony = run.colony.Levels() if run.colony else 0
-      print(f'  {curve:8s} {order:8s}: {m:.0f} a day at day 21; home levels {day14[0] if day14 else "-"} at day 14, '
-            f'{run.Levels()} at day 21; colony levels {colony}')
+      print(f'  {curve:8s} {order:8s}: {m:.0f} a day at day {T.B_LAST_DAY}; home levels {day14[0] if day14 else "-"} at day 14, '
+            f'{run.Levels()} at day {T.B_LAST_DAY}; colony levels {colony}')
 
   print('\nWhat the founding waits on: home propellant above the reserve at each day\'s first visit, from the charter, '
         'against the settler\'s send of', f'{RunB("normal", "balanced").SendCost()[1]:.1f}:')
@@ -770,12 +770,12 @@ def Sweeps():
         cells.append(visit)
     text = ', '.join(f'd{M.DayOf(v["t"])} {v["propellant"] - T.COMMAND_STORE[1][1]:.0f}' for v in cells[:12])
     m, p = run.RatesPerDay()
-    print(f'  {order:8s}: {text}; net propellant at day 21 {p:+.1f} a day')
+    print(f'  {order:8s}: {text}; net propellant at day {T.B_LAST_DAY} {p:+.1f} a day')
 
-  print('\nD154\'s set-aside, B to day 28, with the colony raid launched on day 24 at 10:00:')
+  print('\nD154 as it stood, B to day 21 with the colony raid launched on day 19 at 10:00, for comparison:')
   for pattern in M.PATTERNS:
     for order in M.ORDERS:
-      run = RunB(pattern, order, lastDay=28, raidLaunch=(24, 10))
+      run = RunB(pattern, order, lastDay=21, raidLaunch=(19, 10))
       run.Play()
       r = run.colonyRaid
       founded = M.Clock(run.colony.founded) if run.colony else 'not founded'
@@ -786,7 +786,7 @@ def Sweeps():
       convoys = sum(1 for c in run.convoys)
       print(f'  {pattern:6s} {order:8s}: founded {founded}; convoys landed {convoys}; colony raid: {raid}')
 
-  print('\nThe colony\'s cargo (D146): its first Mine, and its levels at day 21:')
+  print(f'\nThe colony\'s cargo (D146): its first Mine, and its levels at day {T.B_LAST_DAY}:')
   for cargo in ((40, 16), (40, 20), (30, 16), (50, 25)):
     for order in M.ORDERS:
       run = RunB('normal', order, cargo=cargo)
