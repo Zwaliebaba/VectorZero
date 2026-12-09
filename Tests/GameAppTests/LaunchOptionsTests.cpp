@@ -72,6 +72,21 @@ public:
     Assert::IsFalse(ParseLaunchOptions(refused, {}).options.has_value());
   }
 
+  TEST_METHOD(TheFrameLogIsAskedForAndOffByDefault)
+  {
+    // A line a frame to the debugger only under --frame-log, which the application smoke test passes;
+    // it needs no --dev.
+    const std::vector<std::wstring> normal = {L"--dev", L"--run", L"review"};
+    Assert::IsFalse(Held(ParseLaunchOptions(normal, {}).options).frameLog);
+    Assert::IsFalse(Held(ParseLaunchOptions({}, LOCAL_APP_DATA).options).frameLog);
+    const std::vector<std::wstring> smoke = {L"--dev", L"--software", L"--frame-log", L"--run", L"review"};
+    const GameApp::LaunchOptions asked = Held(ParseLaunchOptions(smoke, {}).options);
+    Assert::IsTrue(asked.frameLog);
+    Assert::IsTrue(asked.dev && asked.software);
+    const std::vector<std::wstring> alone = {L"--frame-log", L"--run", L"review"};
+    Assert::IsTrue(Held(ParseLaunchOptions(alone, {}).options).frameLog);
+  }
+
   TEST_METHOD(TheDeskIsRetired)
   {
     // SA.9 (D117): --desk launched the Ruler's Desk, and is refused with the reason; --base is the

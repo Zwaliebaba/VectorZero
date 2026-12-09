@@ -74,7 +74,7 @@ std::wstring DebugText(HANDLE _process, const OUTPUT_DEBUG_STRING_INFO& _info)
 int Run(const std::filesystem::path& _application, const std::filesystem::path& _runFolder, const std::filesystem::path& _report)
 {
   // The default launch, the first week (D138): the only screens since SA.9 retired the Ruler's Desk.
-  std::wstring command = L"\"" + _application.wstring() + L"\" --dev --software --run \"" + _runFolder.wstring() + L"\"";
+  std::wstring command = L"\"" + _application.wstring() + L"\" --dev --software --frame-log --run \"" + _runFolder.wstring() + L"\"";
   STARTUPINFOW startup = {};
   startup.cb = sizeof(startup);
   PROCESS_INFORMATION process = {};
