@@ -75,6 +75,7 @@ constexpr std::int32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
 void SiteSheet::Open(std::uint32_t _site) noexcept
 {
   m_site = _site;
+  m_pickerExpanded = true;
   m_confirmCancel = false;
   m_choice = 0;
   m_tab = 0;
@@ -215,7 +216,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   }
 
   // On a free site, the choice of module: a tile each, dimmed when it cannot be built.
-  if (picking && !_offers.empty())
+  if (picking && !_offers.empty() && m_pickerExpanded)
   {
     _ui.LabelLine({page.left, y, page.right, y + smallHeight}, L"CHOOSE A MODULE", smallBold, theme.mutedText);
     y += smallHeight * 1.3f;
@@ -243,9 +244,28 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
       if (_ui.Area(NeuronClient::MakeId("site-sheet-module", i), cell))
       {
         m_choice = i;
+        m_pickerExpanded = false;
       }
     }
     y = grid.bottom + spacing;
+    _ui.Label({page.left, y, page.right, page.bottom}, L"Select a module to inspect its cost, duration and benefits.", _ui.Body(),
+              theme.mutedText);
+    if (_ui.Button(NeuronClient::MakeId("site-sheet-close"), footer.footer, L"Close", NeuronClient::Emphasis::Secondary) ||
+        _ui.EscapePressed())
+    {
+      result.close = true;
+    }
+    return result;
+  }
+  if (picking && !_offers.empty())
+  {
+    const Rect change = {page.left, y, page.right, y + _ui.TargetPixels()};
+    if (_ui.Button(NeuronClient::MakeId("site-sheet-change-module"), change,
+                   std::wstring(ModuleLabel(_offers[m_choice].kind)) + L" · change module", NeuronClient::Emphasis::Secondary))
+    {
+      m_pickerExpanded = true;
+    }
+    y = change.bottom + spacing;
   }
 
   if (queued != nullptr)
@@ -473,7 +493,7 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       const float top = y - smallHeight;
       if (_ui.Button(NeuronClient::MakeId("site-sheet-order-ship", index),
                      {_area.right - buttonWidth, top, _area.right, std::max(top + target, y + costHeight)}, L"Order",
-                     NeuronClient::Emphasis::Primary))
+                     NeuronClient::Emphasis::Secondary))
       {
         _result.orderShip = offer.kind;
       }
@@ -593,7 +613,7 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
       const float top = y - smallHeight;
       if (_ui.Button(NeuronClient::MakeId("site-sheet-research", static_cast<std::size_t>(offer.item)),
                      {_area.right - buttonWidth, top, _area.right, std::max(top + target, y + costHeight)}, L"Research",
-                     NeuronClient::Emphasis::Primary))
+                     NeuronClient::Emphasis::Secondary))
       {
         _result.startResearch = offer.item;
       }
@@ -765,34 +785,51 @@ void SiteSheet::ShowFactRows(NeuronClient::Ui& _ui, const Rect& _area, const Bas
     std::format(L"Materials: {} · {} usable", UnitsText(_offer.cost.materialsTenths), usable(_base.pool.materials)),
     std::format(L"Propellant: {} · {} usable", UnitsText(_offer.cost.propellantTenths), usable(_base.pool.propellant)),
     L"Build time: " + DurationText(_offer.duration), std::format(L"Staff after build: {} / {}", _offer.staffAfter, _offer.staffHoused)};
+  const float target = _ui.TargetPixels();
+  const float gap = _ui.SpacingPixels() * 0.3f;
+  const float contentBottom = _area.bottom - target - gap;
   float y = _area.top;
   for (const std::wstring& fact : facts)
   {
-    y += _ui.Label({_area.left, y, _area.right, _area.bottom}, fact, _ui.Body(), theme.text);
+    const float height = _ui.Measure(fact, _ui.Body(), _area.Width()).height;
+    if (y + height > contentBottom)
+    {
+      break;
+    }
+    y += _ui.Label({_area.left, y, _area.right, contentBottom}, fact, _ui.Body(), theme.text);
   }
-  y += _ui.SpacingPixels() * 0.3f;
-  if (!_offer.gives.empty())
+  y += gap;
+  if (!_offer.gives.empty() && y + line * 2.0f <= contentBottom)
   {
     _ui.LabelLine({_area.left, y, _area.right, y + line}, L"GIVES", bold, theme.mutedText);
     y += line;
     for (const std::wstring& benefit : _offer.gives)
     {
-      y += _ui.Label({_area.left, y, _area.right, _area.bottom}, benefit, _ui.Body(), theme.text);
+      const float height = _ui.Measure(benefit, _ui.Body(), _area.Width()).height;
+      if (y + height > contentBottom)
+      {
+        break;
+      }
+      y += _ui.Label({_area.left, y, _area.right, contentBottom}, benefit, _ui.Body(), theme.text);
     }
   }
-  // The exact finish forecast and reserve explanation remain one tap away, rather than crowding
-  // out the decision's benefit. Ui's overlay keeps these facts accessible on the shortest windows.
-  const float target = _ui.TargetPixels();
-  const float moreTop = std::min(y + _ui.SpacingPixels() * 0.3f, _area.bottom - target);
+  // Every fact remains reachable even where large values or a short window require disclosure.
+  const float moreTop = std::min(y + gap, _area.bottom - target);
   const Rect more = {_area.left, moreTop, _area.right, moreTop + target};
   if (_ui.Button(NeuronClient::MakeId("site-facts-details"), more, L"Cost and timing details", NeuronClient::Emphasis::Quiet))
   {
     _ui.OpenPopover(NeuronClient::MakeId("site-facts-popover"));
   }
-  const std::wstring detail = std::format(
-    L"{}\nMaterials: {} of {} above reserve.\nPropellant: {} of {} above reserve.\n{}", WhenText(_offer, _base.now, _base.startSinceMonday),
-    UnitsText(_offer.cost.materialsTenths), usable(_base.pool.materials), UnitsText(_offer.cost.propellantTenths),
-    usable(_base.pool.propellant), L"Staff commitments include queued levels. A Habitat houses more staff.");
+  std::wstring detail = WhenText(_offer, _base.now, _base.startSinceMonday);
+  for (const std::wstring& fact : facts)
+  {
+    detail += L"\n" + fact;
+  }
+  for (const std::wstring& benefit : _offer.gives)
+  {
+    detail += L"\n" + benefit;
+  }
+  detail += L"\nUsable stock excludes the protected reserve. Staff commitments include queued levels.";
   const float width = std::min(_ui.Bounds().Width() - _ui.SpacingPixels() * 4.0f, _ui.Pixels(90.0));
   const float height = _ui.Measure(detail, _ui.Body(), width).height;
   _ui.Popover(NeuronClient::MakeId("site-facts-popover"), more, {width, height},

@@ -66,6 +66,7 @@ private:
   void ShowFactRows(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer);
 
   std::optional<std::uint32_t> m_site;
+  bool m_pickerExpanded = true; // a selected module collapses the grid to leave room for its consequences
   bool m_confirmCancel = false; // a started build returns only half its cost (D126)
   std::size_t m_choice = 0;     // the offer shown, by index
   std::size_t m_tab = 0;        // on a built Shipyard or Lab: 0 its ships or research, 1 its next level

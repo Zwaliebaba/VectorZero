@@ -1329,6 +1329,29 @@ public:
     }
   }
 
+  TEST_METHOD(ChoosingAModuleKeepsItsConsequencesClearOfThePinnedAction)
+  {
+    BaseHarness harness(BASE_PHONE);
+    static_cast<void>(harness.Frame());
+    const std::uint32_t site = FreeSite(harness.Fixture().Snapshot());
+    static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[site].Center()));
+    Assert::IsFalse(harness.Shows(L"Add to build queue"), L"Choose a module before committing resources");
+    static_cast<void>(harness.Tap(L"Shipyard"));
+    const auto textRect = [&](std::wstring_view _text)
+    {
+      const auto found = std::ranges::find(harness.Draw().Texts(), _text, &NeuronClient::TextItem::text);
+      Assert::IsTrue(found != harness.Draw().Texts().end());
+      return found->bounds;
+    };
+    const NeuronClient::Rect benefit = textRect(L"Builds the survey ship");
+    const NeuronClient::Rect details = textRect(L"Cost and timing details");
+    const NeuronClient::Rect action = textRect(L"Add to build queue");
+    Assert::IsTrue(benefit.bottom <= details.top && details.bottom <= action.top,
+                   L"Visible benefits and disclosure must not be covered by the pinned action");
+    static_cast<void>(harness.Tap(L"Shipyard · change module"));
+    Assert::IsTrue(harness.Shows(L"CHOOSE A MODULE") && !harness.Shows(L"Add to build queue"));
+  }
+
   TEST_METHOD(AnOfferOpensItsSheetWhereTheSiteSheetStands)
   {
     // ADR-033: an offer's card opens the offer sheet; with nothing heard of it, the sheet closes.
