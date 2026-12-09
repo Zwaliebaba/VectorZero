@@ -2,12 +2,14 @@
 
 #include "BaseModel.h"
 #include "DesignTokens.h"
+#include "Geometry.h"
 #include "SimTime.h"
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <vector>
 
 namespace GameApp
 {
@@ -74,5 +76,45 @@ struct QueueMark
 
 /// The queue's mark on _site (a site's index, or WALLS) in _base: none when nothing is queued there.
 [[nodiscard]] QueueMark QueueMarkOn(const BaseSnapshot& _base, std::uint32_t _site) noexcept;
+
+/// The family a module's mark takes its shape from (ADR-047, amending D179): the shape says what kind of
+/// thing stands on the site, before its sign is read. Command a hexagon; production, the Mine and the Ice
+/// works, a diamond; storage and logistics, the Depot and the Dock, a square; the Shield its dome; and
+/// support, the Habitat, the Lab, the Array and the Shipyard, a circle.
+enum class FacilityFamily : std::uint8_t
+{
+  Command,
+  Production,
+  Storage,
+  Shield,
+  Support
+};
+
+[[nodiscard]] FacilityFamily FamilyOf(ModuleKind _kind) noexcept;
+
+/// What a site's mark says of its state, apart from its shape and from being selected. The shape is the
+/// type and this is the state, so neither has to be read from the other.
+enum class FacilityState : std::uint8_t
+{
+  Free,     // no module and nothing queued: a faint dashed outline and a "+"
+  NotBuilt, // the Shield's place before it stands, nothing queued: its dome dashed, its sign faint
+  Planned,  // a module queued on it that waits for a crew: its shape dashed
+  Building, // a module going up on it, the job under way: its shape drawn, its ring turning
+  Operational,
+  OutputLost // standing, and its store is full: what it makes is lost (D127)
+};
+
+/// The state of _site (a site's index, or WALLS) in _base. Only what the snapshot says: a production
+/// module is OutputLost only when its good's store is full and still filling.
+[[nodiscard]] FacilityState FacilityStateOf(const BaseSnapshot& _base, std::uint32_t _site) noexcept;
+
+/// The outline of a family's mark about _center, _half its half-size, as the corners of a convex polygon
+/// in order. With no family, a free site's: a circle, which a dashed edge and a "+" tell from support.
+[[nodiscard]] std::vector<NeuronClient::Point> FacilityOutline(std::optional<FacilityFamily> _family, NeuronClient::Point _center,
+                                                               float _half);
+
+/// The line under a site's label when nothing is queued on it: "Store full · output lost" while its
+/// output is lost, otherwise nothing.
+[[nodiscard]] std::wstring FacilityStatusText(FacilityState _state);
 
 } // namespace GameApp

@@ -3,7 +3,9 @@
 #include "OutpostCues.h"
 
 #include "SeatText.h"
+#include "TopBar.h"
 
+#include <array>
 #include <cmath>
 #include <format>
 #include <numbers>
@@ -79,6 +81,118 @@ QueueMark QueueMarkOn(const BaseSnapshot& _base, std::uint32_t _site) noexcept
     }
   }
   return {};
+}
+
+FacilityFamily FamilyOf(ModuleKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case ModuleKind::Command:
+    return FacilityFamily::Command;
+  case ModuleKind::Mine:
+  case ModuleKind::IceWorks:
+    return FacilityFamily::Production;
+  case ModuleKind::Depot:
+  case ModuleKind::Dock:
+    return FacilityFamily::Storage;
+  case ModuleKind::Defenses:
+    return FacilityFamily::Shield;
+  case ModuleKind::Habitat:
+  case ModuleKind::Lab:
+  case ModuleKind::Shipyard:
+  case ModuleKind::Array:
+    return FacilityFamily::Support;
+  }
+  return FacilityFamily::Support;
+}
+
+FacilityState FacilityStateOf(const BaseSnapshot& _base, std::uint32_t _site) noexcept
+{
+  std::optional<ModuleKind> kind;
+  std::int32_t level = 0;
+  if (_site == WALLS)
+  {
+    kind = ModuleKind::Defenses;
+    level = _base.walls;
+  }
+  else if (_site < _base.sites.size())
+  {
+    kind = _base.sites[_site].kind;
+    level = _base.sites[_site].level;
+  }
+  const bool standing = kind.has_value() && MarkStateOf(level) == ModuleMarkState::Built;
+  if (standing)
+  {
+    const GoodReading* output = *kind == ModuleKind::Mine       ? &_base.pool.materials
+                                : *kind == ModuleKind::IceWorks ? &_base.pool.propellant
+                                                                : nullptr;
+    return output != nullptr && StoreStateOf(*output) == StoreState::Losing ? FacilityState::OutputLost : FacilityState::Operational;
+  }
+  const QueueMark queued = QueueMarkOn(_base, _site);
+  if (queued.ring)
+  {
+    return FacilityState::Building;
+  }
+  if (queued.place.has_value())
+  {
+    return FacilityState::Planned;
+  }
+  return _site == WALLS ? FacilityState::NotBuilt : FacilityState::Free;
+}
+
+std::vector<NeuronClient::Point> FacilityOutline(std::optional<FacilityFamily> _family, NeuronClient::Point _center, float _half)
+{
+  using NeuronClient::Point;
+  const float pi = std::numbers::pi_v<float>;
+  std::vector<Point> points;
+  const auto around = [&](int _corners, float _radius, float _startRadians)
+  {
+    for (int corner = 0; corner < _corners; ++corner)
+    {
+      const float angle = _startRadians + 2.0f * pi * static_cast<float>(corner) / static_cast<float>(_corners);
+      points.push_back({_center.x + _radius * std::cos(angle), _center.y + _radius * std::sin(angle)});
+    }
+  };
+  if (!_family.has_value() || *_family == FacilityFamily::Support)
+  {
+    around(24, _half, -0.5f * pi);
+    return points;
+  }
+  switch (*_family)
+  {
+  case FacilityFamily::Command:
+    around(6, _half * 1.12f, -0.5f * pi); // a hexagon, a point up
+    break;
+  case FacilityFamily::Production:
+    around(4, _half * 1.18f, -0.5f * pi); // a diamond
+    break;
+  case FacilityFamily::Storage:
+    around(4, _half * 1.2f, -0.25f * pi); // a square, its sides level
+    break;
+  case FacilityFamily::Shield:
+  {
+    // A dome: a half ellipse over a flat base, the base a little below the middle, its top as high as
+    // the other shapes' tops.
+    const float base = _center.y + _half * 0.6f;
+    const float across = _half * 1.15f;
+    const float up = _half * 1.6f;
+    constexpr int ARC_POINTS = 16;
+    for (int step = 0; step <= ARC_POINTS; ++step)
+    {
+      const float angle = pi + pi * static_cast<float>(step) / static_cast<float>(ARC_POINTS);
+      points.push_back({_center.x + across * std::cos(angle), base + up * std::sin(angle)});
+    }
+    break;
+  }
+  case FacilityFamily::Support:
+    break;
+  }
+  return points;
+}
+
+std::wstring FacilityStatusText(FacilityState _state)
+{
+  return _state == FacilityState::OutputLost ? std::wstring(L"Store full · output lost") : std::wstring();
 }
 
 } // namespace GameApp

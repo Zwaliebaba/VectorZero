@@ -302,4 +302,87 @@ public:
   }
 };
 
+// ADR-047: a site's mark takes its shape from its module's family and its look from its state, and the
+// two never stand in for each other.
+TEST_CLASS(FacilityMarkTests)
+{
+public:
+  TEST_METHOD(EachModuleHasTheFamilyTheOwnerChose)
+  {
+    using GameApp::FacilityFamily;
+    Assert::IsTrue(GameApp::FamilyOf(ModuleKind::Command) == FacilityFamily::Command);
+    Assert::IsTrue(GameApp::FamilyOf(ModuleKind::Mine) == FacilityFamily::Production);
+    Assert::IsTrue(GameApp::FamilyOf(ModuleKind::IceWorks) == FacilityFamily::Production);
+    Assert::IsTrue(GameApp::FamilyOf(ModuleKind::Depot) == FacilityFamily::Storage);
+    Assert::IsTrue(GameApp::FamilyOf(ModuleKind::Dock) == FacilityFamily::Storage);
+    Assert::IsTrue(GameApp::FamilyOf(ModuleKind::Defenses) == FacilityFamily::Shield);
+    for (const ModuleKind kind : {ModuleKind::Habitat, ModuleKind::Lab, ModuleKind::Array, ModuleKind::Shipyard})
+    {
+      Assert::IsTrue(GameApp::FamilyOf(kind) == FacilityFamily::Support);
+    }
+  }
+
+  TEST_METHOD(EachFamilyHasItsOwnNumberOfCorners)
+  {
+    using GameApp::FacilityFamily;
+    const NeuronClient::Point at = {100.0f, 100.0f};
+    Assert::AreEqual(std::size_t{6}, GameApp::FacilityOutline(FacilityFamily::Command, at, 10.0f).size());
+    Assert::AreEqual(std::size_t{4}, GameApp::FacilityOutline(FacilityFamily::Production, at, 10.0f).size());
+    Assert::AreEqual(std::size_t{4}, GameApp::FacilityOutline(FacilityFamily::Storage, at, 10.0f).size());
+    const std::vector<NeuronClient::Point> diamond = GameApp::FacilityOutline(FacilityFamily::Production, at, 10.0f);
+    const std::vector<NeuronClient::Point> square = GameApp::FacilityOutline(FacilityFamily::Storage, at, 10.0f);
+    // The diamond stands on a point, the square on a side.
+    Assert::AreEqual(100.0f, diamond[0].x, 0.01f);
+    Assert::AreEqual(square[0].x, square[1].x, 0.01f);
+    // The dome's base is flat and below its middle; its top above it.
+    const std::vector<NeuronClient::Point> dome = GameApp::FacilityOutline(FacilityFamily::Shield, at, 10.0f);
+    Assert::AreEqual(dome.front().y, dome.back().y, 0.01f);
+    Assert::IsTrue(dome.front().y > at.y);
+    float top = at.y;
+    for (const NeuronClient::Point& point : dome)
+    {
+      top = std::min(top, point.y);
+    }
+    Assert::IsTrue(top < at.y - 5.0f);
+    // A free site and a support module share the circle; what tells them apart is the state.
+    Assert::AreEqual(GameApp::FacilityOutline(std::nullopt, at, 10.0f).size(),
+                     GameApp::FacilityOutline(FacilityFamily::Support, at, 10.0f).size());
+  }
+
+  TEST_METHOD(ASitesStateComesFromTheSnapshotAlone)
+  {
+    using GameApp::FacilityState;
+    GameApp::BaseSnapshot base;
+    base.sites = {{ModuleKind::Command, 1}, {ModuleKind::Mine, 1}, {std::nullopt, 0}, {std::nullopt, 0}, {std::nullopt, 0}};
+    base.queue = {Job(2, ModuleKind::Habitat, true), Job(3, ModuleKind::Lab, false)};
+    base.pool.materials = {1000, 1500, 0, 60};
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 0) == FacilityState::Operational);
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 1) == FacilityState::Operational);
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 2) == FacilityState::Building);
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 3) == FacilityState::Planned);
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 4) == FacilityState::Free);
+    Assert::IsTrue(GameApp::FacilityStateOf(base, GameApp::WALLS) == FacilityState::NotBuilt);
+    base.walls = 1;
+    Assert::IsTrue(GameApp::FacilityStateOf(base, GameApp::WALLS) == FacilityState::Operational);
+  }
+
+  TEST_METHOD(AProductionModuleLosesOutputOnlyWhileItsStoreIsFull)
+  {
+    using GameApp::FacilityState;
+    GameApp::BaseSnapshot base;
+    base.sites = {{ModuleKind::Command, 1}, {ModuleKind::Mine, 1}, {ModuleKind::IceWorks, 1}, {ModuleKind::Depot, 1}};
+    base.pool.materials = {1500, 1500, 0, 60};
+    base.pool.propellant = {400, 600, 0, 10};
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 1) == FacilityState::OutputLost);
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 2) == FacilityState::Operational);
+    // A full store is the Mine's to lose, not the Depot's or Command's.
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 0) == FacilityState::Operational);
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 3) == FacilityState::Operational);
+    Assert::AreEqual(std::wstring(L"Store full · output lost"), GameApp::FacilityStatusText(FacilityState::OutputLost));
+    Assert::IsTrue(GameApp::FacilityStatusText(FacilityState::Operational).empty());
+    base.pool.materials.ratePerDayTenths = 0;
+    Assert::IsTrue(GameApp::FacilityStateOf(base, 1) == FacilityState::Operational);
+  }
+};
+
 } // namespace GameAppTests
