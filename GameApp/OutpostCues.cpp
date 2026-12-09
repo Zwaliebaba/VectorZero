@@ -6,6 +6,7 @@
 #include "SeatText.h"
 #include "TopBar.h"
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <format>
@@ -241,6 +242,63 @@ std::wstring FacilitySubtitle(const BaseSnapshot& _base, std::uint32_t _site)
     line += L" · upgrade queued";
   }
   return line;
+}
+
+float NightShareAt(NeuronClient::Point _at, NeuronClient::Point _center, float _radius, std::array<float, 3> _light) noexcept
+{
+  if (!(_radius > 0.0f))
+  {
+    return 0.0f;
+  }
+  const float x = (_at.x - _center.x) / _radius;
+  const float y = -(_at.y - _center.y) / _radius;
+  const float z = std::sqrt(std::clamp(1.0f - x * x - y * y, 0.0f, 1.0f));
+  const float length = std::sqrt(_light[0] * _light[0] + _light[1] * _light[1] + _light[2] * _light[2]);
+  if (!(length > 0.0f))
+  {
+    return 0.0f;
+  }
+  const float facing = (x * _light[0] + y * _light[1] + z * _light[2]) / length;
+  // smoothstep(-0.18, 0.45, facing), as the shader's daylight.
+  const float t = std::clamp((facing + 0.18f) / 0.63f, 0.0f, 1.0f);
+  return 1.0f - t * t * (3.0f - 2.0f * t);
+}
+
+std::vector<NeuronClient::Point> SiteLightOffsets(std::uint32_t _site, std::int32_t _level)
+{
+  std::vector<NeuronClient::Point> offsets;
+  if (_level <= 0)
+  {
+    return offsets;
+  }
+  const std::size_t count = std::min<std::size_t>(SITE_LIGHTS_MOST, 2 * static_cast<std::size_t>(_level));
+  // A small hash of the site and the light's index, so the same site lays out the same lights.
+  std::uint32_t state = 0x9E3779B9u ^ (_site * 0x85EBCA6Bu);
+  const auto next = [&state]()
+  {
+    state ^= state << 13;
+    state ^= state >> 17;
+    state ^= state << 5;
+    return static_cast<float>(state & 0xFFFFu) / 65535.0f;
+  };
+  const float pi = std::numbers::pi_v<float>;
+  for (std::size_t light = 0; light < count; ++light)
+  {
+    const float angle = 2.0f * pi * (static_cast<float>(light) + next() * 0.7f) / static_cast<float>(count);
+    const float distance = 1.45f + next() * 0.9f;
+    offsets.push_back({distance * std::cos(angle), distance * std::sin(angle)});
+  }
+  return offsets;
+}
+
+float DockedShipAngle(std::size_t _index, std::size_t _count, CommonLogic::SimTime _now) noexcept
+{
+  const double pi = std::numbers::pi;
+  const double period = NeuronClient::MOTION_ORBIT_PERIOD_SECONDS;
+  const double turn = std::fmod(_now.InSeconds(), period) / period;
+  const double apart = _count > 1 ? (0.5 * pi) / static_cast<double>(_count - 1) : 0.0;
+  const double angle = 0.75 * pi + apart * static_cast<double>(_index) + 2.0 * pi * turn;
+  return static_cast<float>(std::fmod(angle, 2.0 * pi));
 }
 
 } // namespace GameApp

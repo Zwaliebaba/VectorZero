@@ -998,6 +998,68 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   m_layout.walls = {wallsAt.x - mark, wallsAt.y - mark, wallsAt.x + mark, wallsAt.y + mark};
   taken.push_back(m_layout.walls);
 
+  if (m_offersSystem)
+  {
+    // The lights of what stands, where the ground under it is in night (ADR-047): a few warm points round
+    // each standing module, more with its level, fading in across the terminator. They follow the
+    // snapshot alone; a free or planned site has none.
+    const Color lamp = {1.0f, 0.88f, 0.66f, 1.0f};
+    for (std::size_t site = 0; site < _base.sites.size(); ++site)
+    {
+      const auto index = static_cast<std::uint32_t>(site);
+      const FacilityState state = FacilityStateOf(_base, index);
+      if (state != FacilityState::Operational && state != FacilityState::OutputLost)
+      {
+        continue;
+      }
+      const Point at = SiteCenter(site, center, radius);
+      for (const Point& offset : SiteLightOffsets(index, _base.sites[site].level))
+      {
+        const Point point = {at.x + offset.x * mark, at.y + offset.y * mark};
+        const float fromCenter = std::hypot(point.x - center.x, point.y - center.y);
+        const float night = NightShareAt(point, center, radius, light);
+        if (night < 0.05f || fromCenter > radius * 0.97f)
+        {
+          continue;
+        }
+        _ui.Draw().FillGlow(point, std::max(3.0f, mark * 0.28f), lamp.WithAlpha(0.35f * night));
+        _ui.Draw().FillCircle(point, std::max(1.0f, mark * 0.06f), lamp.WithAlpha(0.95f * night));
+      }
+    }
+
+    // The ships docked here, riding an orbit just outside the walls (ADR-047), each a small dart along its
+    // path; a tap on one opens its send sheet, as its row in the ships panel does.
+    std::vector<std::size_t> docked;
+    for (std::size_t ship = 0; ship < _base.ships.size(); ++ship)
+    {
+      if (_base.ships[ship].status == CommonLogic::ShipStatus::Docked && _base.ships[ship].place == _base.place)
+      {
+        docked.push_back(ship);
+      }
+    }
+    // No ring of its own: the walls' ring is just inside it, and a second dashed ring is clutter.
+    const float orbit = radius * 1.16f;
+    for (std::size_t i = 0; i < docked.size(); ++i)
+    {
+      const float angle = DockedShipAngle(i, docked.size(), _base.now);
+      const Point at = {center.x + orbit * std::cos(angle), center.y + orbit * std::sin(angle)};
+      const Point along = {-std::sin(angle), std::cos(angle)};
+      const Point out = {std::cos(angle), std::sin(angle)};
+      const float size = std::max(4.0f, mark * 0.42f);
+      const std::array<Point, 3> dart = {
+        Point{at.x + along.x * size, at.y + along.y * size},
+        Point{at.x - along.x * size * 0.7f + out.x * size * 0.6f, at.y - along.y * size * 0.7f + out.y * size * 0.6f},
+        Point{at.x - along.x * size * 0.7f - out.x * size * 0.6f, at.y - along.y * size * 0.7f - out.y * size * 0.6f}};
+      _ui.Draw().FillCircle(at, size * 1.1f, theme.background.WithAlpha(0.6f));
+      _ui.FillPolygon(dart, theme.text);
+      const Rect target = {at.x - mark, at.y - mark, at.x + mark, at.y + mark};
+      if (_ui.Area(NeuronClient::MakeId("base-orbit-ship", i), target))
+      {
+        OpenSend({_base.ships[docked[i]].ship, std::nullopt});
+      }
+    }
+  }
+
   for (std::size_t site = 0; site < _base.sites.size(); ++site)
   {
     const auto index = static_cast<std::uint32_t>(site);

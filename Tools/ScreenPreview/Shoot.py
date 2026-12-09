@@ -90,6 +90,7 @@ SHOTS = {
   'p-system-veil': ('system-run', 'phone', ['tap:System map', 'wait:500', 'body:Veil']),
   't-system-zoom': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Cradle', 'tap:View base ↗', 'wait:200']),
   't-system-trader': ('system-run-trader', 'tablet', ['tap:System map', 'wait:500']),
+  'd-system-ships': ('system-run-ships', 'desktop', []),
   't-system-send': ('system-run-ships', 'tablet', ['tap:System map', 'wait:500', 'body:Veil', 'tap:Send a ship here']),
   'p-system-send': ('system-run-ships', 'phone', ['tap:System map', 'wait:500', 'body:Veil', 'tap:Send a ship here']),
   # The 3D system view's four mockup views (D200, ADR-045, Design/Mockups/D200/) on every size, at the

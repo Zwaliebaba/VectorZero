@@ -11,6 +11,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -379,6 +380,46 @@ public:
     Assert::AreEqual(std::wstring(L"Round the base · on no site"), GameApp::FacilitySubtitle(base, GameApp::WALLS));
     base.pool.materials = {1500, 1500, 0, 60};
     Assert::AreEqual(std::wstring(L"Site 2 · store full, output lost"), GameApp::FacilitySubtitle(base, 1));
+  }
+
+  TEST_METHOD(TheNightSideIsWhereTheLightDoesNotFall)
+  {
+    const NeuronClient::Point center = {100.0f, 100.0f};
+    const std::array<float, 3> fromTheLeft = {-1.0f, 0.0f, 0.0f};
+    Assert::AreEqual(0.0f, GameApp::NightShareAt({20.0f, 100.0f}, center, 100.0f, fromTheLeft), 0.001f);
+    Assert::AreEqual(1.0f, GameApp::NightShareAt({180.0f, 100.0f}, center, 100.0f, fromTheLeft), 0.001f);
+    const float middle = GameApp::NightShareAt(center, center, 100.0f, fromTheLeft);
+    Assert::IsTrue(middle > 0.0f && middle < 1.0f);
+  }
+
+  TEST_METHOD(AStandingModulesLightsFollowItsLevelAlone)
+  {
+    Assert::IsTrue(GameApp::SiteLightOffsets(1, 0).empty());
+    Assert::AreEqual(std::size_t{2}, GameApp::SiteLightOffsets(1, 1).size());
+    Assert::AreEqual(std::size_t{6}, GameApp::SiteLightOffsets(1, 3).size());
+    Assert::AreEqual(GameApp::SITE_LIGHTS_MOST, GameApp::SiteLightOffsets(1, 20).size());
+    const std::vector<NeuronClient::Point> once = GameApp::SiteLightOffsets(4, 2);
+    const std::vector<NeuronClient::Point> again = GameApp::SiteLightOffsets(4, 2);
+    for (std::size_t light = 0; light < once.size(); ++light)
+    {
+      Assert::AreEqual(once[light].x, again[light].x, 0.0001f);
+      Assert::AreEqual(once[light].y, again[light].y, 0.0001f);
+      // Outside the mark, so a light is never under it.
+      Assert::IsTrue(std::hypot(once[light].x, once[light].y) > 1.2f);
+    }
+  }
+
+  TEST_METHOD(DockedShipsRideTheirOrbitByTheRunsClock)
+  {
+    const SimTime start = SimTime::Milliseconds(0);
+    const float first = GameApp::DockedShipAngle(0, 3, start);
+    const float last = GameApp::DockedShipAngle(2, 3, start);
+    Assert::AreEqual(0.5f * std::numbers::pi_v<float>, last - first, 0.001f);
+    const auto quarter = static_cast<std::int64_t>(NeuronClient::MOTION_ORBIT_PERIOD_SECONDS * 250.0);
+    const float later = GameApp::DockedShipAngle(0, 3, SimTime::Milliseconds(quarter));
+    Assert::AreEqual(0.5f * std::numbers::pi_v<float>,
+                     std::fmod(later - first + 2.0f * std::numbers::pi_v<float>, 2.0f * std::numbers::pi_v<float>), 0.001f);
+    Assert::AreEqual(first, GameApp::DockedShipAngle(0, 3, start), 0.0f);
   }
 
   TEST_METHOD(AProductionModuleLosesOutputOnlyWhileItsStoreIsFull)

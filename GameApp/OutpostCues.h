@@ -5,6 +5,7 @@
 #include "Geometry.h"
 #include "SimTime.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -121,5 +122,21 @@ enum class FacilityState : std::uint8_t
 /// standing module what it makes and the staff it takes, from the rules' figures: "Site 2 · operational ·
 /// 6 materials a day · 1 staff", "Site 2 · store full, output lost", "Round the base · building".
 [[nodiscard]] std::wstring FacilitySubtitle(const BaseSnapshot& _base, std::uint32_t _site);
+
+/// How far into the night a point of a lit body's disc stands: 0 in full day, 1 deep in the night, by the
+/// same terminator as PlanetPS.hlsl. _light is the light's direction, right, up and toward the viewer.
+[[nodiscard]] float NightShareAt(NeuronClient::Point _at, NeuronClient::Point _center, float _radius, std::array<float, 3> _light) noexcept;
+
+/// The lights round a standing module, seen on the night side (ADR-047): offsets from its site in units
+/// of its mark, outside the mark, two at level 1 and two more a level up to SITE_LIGHTS_MOST, the same
+/// every time for the same site and level. They follow the level and nothing else: no light stands for
+/// activity the rules do not have.
+inline constexpr std::size_t SITE_LIGHTS_MOST = 10;
+[[nodiscard]] std::vector<NeuronClient::Point> SiteLightOffsets(std::uint32_t _site, std::int32_t _level);
+
+/// Where the _index-th of _count ships docked at the outpost rides its orbit, in radians clockwise from
+/// the right: evenly apart over a quarter turn, and the whole group once round in
+/// MOTION_ORBIT_PERIOD_SECONDS of the run's own time, so the same moment draws them in the same place.
+[[nodiscard]] float DockedShipAngle(std::size_t _index, std::size_t _count, CommonLogic::SimTime _now) noexcept;
 
 } // namespace GameApp
