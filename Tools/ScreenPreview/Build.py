@@ -19,10 +19,11 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 LIBRARIES = ['NeuronCore', 'CommonLogic', 'GameLogic', 'NeuronClient', 'GameApp']
 
-# The sources that are the Windows, Direct3D or MsQuic side of a library, or the precompiled header; the
-# preview has no device, window or DirectWrite.
+# The sources that are the Windows, Direct3D, MsQuic or PIX side of a library, or the precompiled header; the
+# preview has no device, window, DirectWrite or WinPixEventRuntime.
 WINDOWS_ONLY = {
-  'pch', 'QuicApi', 'Client', 'GraphicsDevice', 'SwapChain', 'Renderer', 'Window', 'Monitor', 'UploadRing', 'TextSystem'
+  'pch', 'QuicApi', 'Client', 'GraphicsDevice', 'SwapChain', 'Renderer', 'Window', 'Monitor', 'UploadRing', 'TextSystem',
+  'PixMarkers'
 }
 
 # The Windows headers the libraries include, as empty files.
