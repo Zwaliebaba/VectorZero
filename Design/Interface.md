@@ -174,21 +174,7 @@ Four emphases and one selected state (12.1):
 
 ## 4. Colour and type
 
-The D49 look stays: deep blue-black space, panels one step lighter, a cool accent. What changes is that colour now means something, always with a word and a shape beside it.
-
-| Token | Use | Paired with |
-|---|---|---|
-| `background` `#04060B` | the page | — |
-| `panel` `#0E1320` | cards, panes | — |
-| `raised` `#1B2236` | a card opened, the selected option | the leading bar |
-| `text` `#E1E8F5`, `muted` `#94A3BD` | body and secondary lines | — |
-| `accent` `#4D9EF2` | primary buttons, links, the selected option | bold label, filled ring |
-| `needs` `#F2B441` (amber) | "Needs you" and "Yours to change" tags, the headline's urgency | a diamond shape and the word |
-| `standing` `#5FC7B8` (teal) | anything standing orders did or will do | a shield shape and the word |
-| `motion` `#A98BF0` (violet) | in motion, orders in flight | an arrow shape and the word |
-| `warning` `#F2716B` | overdue, losses, last transmissions, danger buttons | a triangle and the word |
-| `contact` `#F2716B` on the map | ships not yours | the shapes of the four track states |
-| `own` `#4D9EF2` on the map | your forces | squares |
+Colour still means something, always with a word and a shape beside it. The tokens, their values, their measured contrast and what each is paired with are in `UIDesignSystem.md` 2, since D207 replaced the palette this section used to list. The roles are unchanged: `needs` (amber) for what needs the ruler, `standing` for what standing orders did, `motion` for what is in flight, `warning` for loss and danger, the accent for the primary and the selected; `positive` (green) is new, for "all clear". On the map, ships not yours stay in the warning colour and your forces in the accent.
 
 Text is Segoe UI, as the build has it (ADR-007). Two weights only: regular and bold.
 
