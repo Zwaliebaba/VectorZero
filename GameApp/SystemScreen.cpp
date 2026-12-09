@@ -580,7 +580,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   }
   else
   {
-    // The rail is a sheet: a bar at the foot that says how many decisions wait, which opens it over
+    // The rail is a sheet: a bar at the foot that says how much requires attention, which opens it over
     // the lower map (D178).
     railBar = {_area.left, _area.bottom - target, _area.right, _area.bottom};
     footer = {_area.left, railBar.top - footerHeight, _area.right, railBar.top};
@@ -792,14 +792,14 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   }
   if (!landscape)
   {
-    // The sheet's bar: the count of decisions, and which way it opens.
+    // The sheet's bar: what requires attention, counted as the panel's header counts it (D208), and which
+    // way it opens.
     const std::vector<RailCard> cards = RailCards(rail);
-    const auto decisions = static_cast<std::size_t>(std::ranges::count(cards, RailHeading::NeedsYou, &RailCard::heading));
-    const std::wstring word =
-      std::format(L"OPERATIONS · {} {}   {}", decisions, decisions == 1 ? L"DECISION" : L"DECISIONS", m_railOpen ? L"▾" : L"▴");
+    const std::size_t attention = AttentionCount(cards);
+    const std::wstring word = std::format(L"OPERATIONS · {}   {}", AttentionText(attention), m_railOpen ? L"▾" : L"▴");
     m_layout.rail = railSheet ? Rect{railArea.left, railArea.top, railBar.right, railBar.bottom} : railBar;
     if (_ui.Button(NeuronClient::MakeId("system-rail-sheet"), railBar, word,
-                   decisions > 0 ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet))
+                   attention > 0 ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet))
     {
       m_railOpen = !m_railOpen;
     }

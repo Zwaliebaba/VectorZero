@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -69,6 +70,13 @@ struct RailCard
 /// soonest of everything in flight, coming up, building or being researched. At most _newsShown news
 /// cards are kept, and a card that says the same as one before it is dropped.
 [[nodiscard]] std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShown = 3);
+
+/// How many of _cards require attention (D208): what the panel's header and the phone's strip both count,
+/// so a store losing its output is counted beside the decisions and a hint is not (D182).
+[[nodiscard]] std::size_t AttentionCount(std::span<const RailCard> _cards) noexcept;
+
+/// "ALL CLEAR", "1 NEEDS YOU", "3 NEED YOU".
+[[nodiscard]] std::wstring AttentionText(std::size_t _attention);
 
 /// The Lab's queue as the rail's "coming up": each item, when it is researched, and a jump to the Lab
 /// (ADR-031, ADR-042). Empty where no Lab stands.

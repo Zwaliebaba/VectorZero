@@ -12,6 +12,7 @@
 #include <format>
 #include <limits>
 #include <optional>
+#include <span>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -574,11 +575,21 @@ float EventRail::Height(const NeuronClient::Ui& _ui) const noexcept
   return m_collapsed ? _ui.TargetPixels() + _ui.SpacingPixels() * 0.5f : StripHeight(_ui);
 }
 
+std::size_t AttentionCount(std::span<const RailCard> _cards) noexcept
+{
+  return static_cast<std::size_t>(
+    std::ranges::count_if(_cards, [](const RailCard& _card) { return GroupOf(_card.heading) == OperationsGroup::Attention; }));
+}
+
+std::wstring AttentionText(std::size_t _attention)
+{
+  return _attention == 0 ? std::wstring(L"ALL CLEAR") : std::format(L"{} NEED{} YOU", _attention, _attention == 1 ? L"S" : L"");
+}
+
 void EventRail::Prepare(const BaseSnapshot& _base)
 {
   const std::vector<RailCard> cards = RailCards(_base);
-  const auto attention = static_cast<std::size_t>(
-    std::ranges::count_if(cards, [](const RailCard& _card) { return GroupOf(_card.heading) == OperationsGroup::Attention; }));
+  const std::size_t attention = AttentionCount(cards);
   if (m_attention.has_value() && attention > *m_attention)
   {
     m_collapsed = false;
@@ -743,8 +754,7 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
     std::ranges::count_if(cards, [](const RailCard& _card) { return GroupOf(_card.heading) == OperationsGroup::Attention; }));
   const auto decisions = static_cast<std::size_t>(std::ranges::count(cards, RailHeading::NeedsYou, &RailCard::heading));
   static_cast<void>(decisions);
-  const std::wstring count =
-    attention == 0 ? std::wstring(L"ALL CLEAR") : std::format(L"{} NEED{} YOU", attention, attention == 1 ? L"S" : L"");
+  const std::wstring count = AttentionText(attention);
 
   const float buttonWidth = rowHeight * 0.9f;
   const Rect foldButton = {header.right - buttonWidth, header.top, header.right, header.bottom};

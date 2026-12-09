@@ -1079,6 +1079,19 @@ public:
     Assert::IsTrue(harness.Shows(L"OPERATIONS"));
   }
 
+  TEST_METHOD(AttentionCountsDecisionsAndLossesButNotHints)
+  {
+    std::vector<GameApp::RailCard> cards(4);
+    cards[0].heading = RailHeading::NeedsYou;
+    cards[1].heading = RailHeading::Hint;
+    cards[2].heading = RailHeading::InFlight;
+    cards[3].heading = RailHeading::NeedsYou;
+    Assert::AreEqual(std::size_t{2}, GameApp::AttentionCount(cards));
+    Assert::AreEqual(std::wstring(L"2 NEED YOU"), GameApp::AttentionText(2));
+    Assert::AreEqual(std::wstring(L"1 NEEDS YOU"), GameApp::AttentionText(1));
+    Assert::AreEqual(std::wstring(L"ALL CLEAR"), GameApp::AttentionText(0));
+  }
+
   TEST_METHOD(EachHeadingHasItsGroup)
   {
     Assert::IsTrue(GameApp::GroupOf(RailHeading::NeedsYou) == GameApp::OperationsGroup::Attention);

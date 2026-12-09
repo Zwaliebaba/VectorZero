@@ -1266,6 +1266,15 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
   {
     // The Shield's dome (ADR-047), its level in the label beside it as a site's is.
     DrawFacilityMark(_ui, ModuleKind::Defenses, FacilityStateOf(_base, WALLS), wallsAt, mark * 1.05f);
+    if (!wallsBuilt)
+    {
+      // D201's small "+" of a module that is not built, on the dome's shoulder.
+      const float plus = std::max(mark * 0.3f, lineHeight * 0.4f);
+      const Point plusAt = {wallsAt.x + mark * 0.9f, wallsAt.y - mark * 0.6f};
+      _ui.Draw().FillCircle(plusAt, plus, theme.raised);
+      _ui.Draw().StrokeCircle(plusAt, plus, 1.0f, theme.accent);
+      DrawPlus(_ui.Draw(), plusAt, plus * 1.1f, 1.5f, theme.accent);
+    }
   }
   else if (wallsBuilt)
   {
