@@ -149,6 +149,7 @@ std::vector<NeuronClient::Point> FacilityOutline(std::optional<FacilityFamily> _
   std::vector<Point> points;
   const auto around = [&](int _corners, float _radius, float _startRadians)
   {
+    points.reserve(static_cast<std::size_t>(_corners));
     for (int corner = 0; corner < _corners; ++corner)
     {
       const float angle = _startRadians + 2.0f * pi * static_cast<float>(corner) / static_cast<float>(_corners);
@@ -179,6 +180,7 @@ std::vector<NeuronClient::Point> FacilityOutline(std::optional<FacilityFamily> _
     const float across = _half * 1.15f;
     const float up = _half * 1.6f;
     constexpr int ARC_POINTS = 16;
+    points.reserve(ARC_POINTS + 1);
     for (int step = 0; step <= ARC_POINTS; ++step)
     {
       const float angle = pi + pi * static_cast<float>(step) / static_cast<float>(ARC_POINTS);
@@ -272,6 +274,7 @@ std::vector<NeuronClient::Point> SiteLightOffsets(std::uint32_t _site, std::int3
     return offsets;
   }
   const std::size_t count = std::min<std::size_t>(SITE_LIGHTS_MOST, 2 * static_cast<std::size_t>(_level));
+  offsets.reserve(count);
   // A small hash of the site and the light's index, so the same site lays out the same lights.
   std::uint32_t state = 0x9E3779B9u ^ (_site * 0x85EBCA6Bu);
   const auto next = [&state]()

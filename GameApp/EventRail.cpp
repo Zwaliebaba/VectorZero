@@ -592,7 +592,7 @@ bool EventRail::MarkedNew(std::uint64_t _key) const noexcept
   {
     return false;
   }
-  const auto seen = m_seenAt.find(_key);
+  const auto seen = std::ranges::find(m_seenAt, _key, &std::pair<std::uint64_t, double>::first);
   return seen != m_seenAt.end() && *m_clock - seen->second < NeuronClient::MOTION_NEW_ITEM_SECONDS;
 }
 
@@ -690,12 +690,13 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   if (m_clock.has_value())
   {
     const bool first = m_seenAt.empty();
-    std::unordered_map<std::uint64_t, double> seen;
+    std::vector<std::pair<std::uint64_t, double>> seen;
+    seen.reserve(cards.size());
     for (const RailCard& card : cards)
     {
       const std::uint64_t key = card.Key();
-      const auto known = m_seenAt.find(key);
-      seen[key] = known != m_seenAt.end() ? known->second : first ? *m_clock - NeuronClient::MOTION_NEW_ITEM_SECONDS : *m_clock;
+      const auto known = std::ranges::find(m_seenAt, key, &std::pair<std::uint64_t, double>::first);
+      seen.emplace_back(key, known != m_seenAt.end() ? known->second : first ? *m_clock - NeuronClient::MOTION_NEW_ITEM_SECONDS : *m_clock);
     }
     m_seenAt = std::move(seen);
   }

@@ -8,7 +8,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
-#include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -141,10 +141,12 @@ private:
 
   std::size_t m_first = 0; // the first card shown, when they do not all fit
   bool m_collapsed = false;
-  std::optional<std::size_t> m_attention;             // how much required attention when last read
-  std::optional<double> m_clock;                      // the wall clock while awake
-  std::unordered_map<std::uint64_t, double> m_seenAt; // when each card shown was first seen
-  bool m_marking = false;                             // a card is marked new on the last frame
+  std::optional<std::size_t> m_attention; // how much required attention when last read
+  std::optional<double> m_clock;          // the wall clock while awake
+  // When each card shown was first seen, by its key. A vector rather than a map: a page of cards is a
+  // handful, and MSVC's hashed and ordered maps do not move without throwing, which a screen must.
+  std::vector<std::pair<std::uint64_t, double>> m_seenAt;
+  bool m_marking = false; // a card is marked new on the last frame
 };
 
 } // namespace GameApp

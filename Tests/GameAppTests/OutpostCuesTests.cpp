@@ -234,7 +234,7 @@ public:
     // 100 of 150, gaining 6 a day: 50 more is 8 days and 8 hours.
     const std::optional<SimDuration> full = GameApp::TimeToLimit({1'000, 1'500, 0, 60});
     Assert::IsTrue(full.has_value());
-    Assert::IsTrue(*full == SimDuration::Hours(200));
+    Assert::IsTrue(full == SimDuration::Hours(200));
     const std::optional<SimDuration> empty = GameApp::TimeToLimit({300, 1'500, 0, -60});
     Assert::IsTrue(empty == SimDuration::Days(5), L"30 at 6 a day");
     Assert::IsFalse(GameApp::TimeToLimit({300, 1'500, 0, 0}).has_value());
@@ -280,7 +280,7 @@ public:
     Assert::IsTrue(bench.bar.Layout().staff.has_value());
     // The materials stand left of the propellant, and the staff right of both, by the clock.
     Assert::IsTrue(bench.bar.Layout().stores[0].right <= bench.bar.Layout().stores[1].left);
-    Assert::IsTrue(bench.bar.Layout().stores[1].right <= bench.bar.Layout().staff->left);
+    Assert::IsTrue(bench.bar.Layout().stores[1].right <= bench.bar.Layout().staff.value_or(NeuronClient::Rect{}).left);
   }
 
   TEST_METHOD(OnAPhoneTheStaffGivesWayBeforeAStoreLosesItsWord)

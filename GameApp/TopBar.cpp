@@ -439,6 +439,7 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   const float sign = valueHeight * 0.8f;
   const TextStyle rateStyle = Styled(_ui, 0.7f, NeuronClient::FontWeight::Bold);
   std::vector<StoreWidths> widths;
+  widths.reserve(stores.size());
   for (const Store& store : stores)
   {
     widths.push_back({_ui.Measure(store.name, label, _bar.Width()).width + 2.0f,
