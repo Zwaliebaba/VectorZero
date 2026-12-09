@@ -10,6 +10,7 @@
 #include "UploadRing.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace NeuronClient
@@ -43,6 +44,12 @@ public:
   [[nodiscard]] std::size_t LastGlyphCount() const noexcept
   {
     return m_glyphs.size();
+  }
+
+  /// How many bytes of upload memory the last frame used.
+  [[nodiscard]] std::uint64_t LastUploadBytes() const noexcept
+  {
+    return m_ring.UsedBytes();
   }
 
 private:

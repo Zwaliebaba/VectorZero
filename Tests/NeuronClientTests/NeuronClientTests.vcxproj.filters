@@ -10,6 +10,9 @@
     <Filter Include="Interface">
       <UniqueIdentifier>{CF1BF984-4795-55FB-A661-D09B33129777}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Profiling">
+      <UniqueIdentifier>{BB9CFD15-BF42-5178-8986-B3BAB6233F74}</UniqueIdentifier>
+    </Filter>
     <Filter Include="Rendering">
       <UniqueIdentifier>{47C51A47-B9F8-5F6E-9A36-F2EDD3924F32}</UniqueIdentifier>
     </Filter>
@@ -40,6 +43,9 @@
     </ClCompile>
     <ClCompile Include="MapLabelTests.cpp">
       <Filter>Interface</Filter>
+    </ClCompile>
+    <ClCompile Include="PixMarkersTests.cpp">
+      <Filter>Profiling</Filter>
     </ClCompile>
     <ClCompile Include="ScreenMetricsTests.cpp">
       <Filter>Window</Filter>

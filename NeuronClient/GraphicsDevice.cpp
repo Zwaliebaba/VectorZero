@@ -2,6 +2,8 @@
 
 #include "GraphicsDevice.h"
 
+#include "PixMarkers.h"
+
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 
@@ -111,6 +113,8 @@ void GraphicsDevice::WaitForValue(std::uint64_t _fenceValue) noexcept
   }
   if (SUCCEEDED(m_fence->SetEventOnCompletion(_fenceValue, m_fenceEvent)))
   {
+    // Marked only when the CPU does wait: time spent here is the GPU still busy with an earlier frame.
+    const CpuScope event("GraphicsDevice.WaitForFence");
     WaitForSingleObject(m_fenceEvent, INFINITE);
   }
 }

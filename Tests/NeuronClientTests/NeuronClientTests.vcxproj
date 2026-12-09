@@ -212,6 +212,7 @@
     <ClCompile Include="GestureRecognizerTests.cpp" />
     <ClCompile Include="LayoutTests.cpp" />
     <ClCompile Include="MapLabelTests.cpp" />
+    <ClCompile Include="PixMarkersTests.cpp" />
     <ClCompile Include="ScreenMetricsTests.cpp" />
     <ClCompile Include="TextSystemTests.cpp" />
     <ClCompile Include="UiTests.cpp" />

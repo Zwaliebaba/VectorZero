@@ -7,6 +7,7 @@
 #include <wrl/client.h>
 
 #include "Color.h"
+#include "PixMarkers.h"
 
 #include <array>
 #include <cstdint>
@@ -95,6 +96,7 @@ private:
   std::uint32_t m_heightPixels = 0;
   std::uint32_t m_openFrame = 0;
   bool m_frameOpen = false;
+  std::optional<GpuScope> m_frameEvent; // the GPU event around the open frame's command list (ADR-046)
 };
 
 } // namespace NeuronClient

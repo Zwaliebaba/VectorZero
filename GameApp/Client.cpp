@@ -4,6 +4,7 @@
 
 #include "Arden.h"
 #include "Monitor.h"
+#include "PixMarkers.h"
 #include "RunFile.h"
 #include "SeatReading.h"
 #include "SeatText.h"
@@ -168,6 +169,8 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
   {
     if (m_runHost.catchUp)
     {
+      // The server's step, in this process for the MVP (ADR-001).
+      const NeuronClient::CpuScope event("Client.ServerCatchUp");
       m_runHost.catchUp(m_clock.Now());
     }
     ObserveAttention();
@@ -208,6 +211,7 @@ int Client::Run(HINSTANCE _instance, int _showCommand)
 
 bool Client::Redraw()
 {
+  const NeuronClient::CpuScope frameEvent("Client.Frame");
   const std::vector<NeuronClient::InputEvent> input = m_window.TakeInput();
   m_frameDueWallMilliseconds.reset();
   // A tap that answers the questions of a visit that has ended begins no new visit.
@@ -226,6 +230,8 @@ bool Client::Redraw()
 
   m_text.NextFrame();
   m_draw.Clear();
+  std::optional<NeuronClient::CpuScope> showEvent;
+  showEvent.emplace("Client.Show");
   m_ui.Begin({viewport, m_metrics, input}, m_draw);
   WorkbenchResult result;
   if (m_visits.Asking().has_value())
@@ -262,6 +268,7 @@ bool Client::Redraw()
     }
   }
   m_ui.End();
+  showEvent.reset();
 
   NeuronClient::FrameTarget frame;
   const NeuronClient::FrameResult begun = m_swapChain.BeginFrame(m_ui.Colors().background, frame);
@@ -277,6 +284,10 @@ bool Client::Redraw()
     {
       return false;
     }
+    // Per frame, as PIX counters: what the screen asked to draw and the upload memory it took.
+    NeuronClient::ReportCounter(L"DrawList.Shapes", static_cast<float>(m_draw.Shapes().size()));
+    NeuronClient::ReportCounter(L"DrawList.Texts", static_cast<float>(m_draw.Texts().size()));
+    NeuronClient::ReportCounter(L"UploadRing.UsedBytes", static_cast<float>(m_renderer.LastUploadBytes()));
   }
 
   m_stats.cpuMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
