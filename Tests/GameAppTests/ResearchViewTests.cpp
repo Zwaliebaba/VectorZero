@@ -110,6 +110,12 @@ public:
     m_ui.Begin({m_viewport, {LAB_PIXELS_PER_MILLIMETER, true}, _input}, m_draw);
     const GameApp::BaseScreenResult result = m_screen.Show(m_ui, m_ui.Bounds(), Snapshot(), m_feed.Orders(m_seat, m_now));
     m_ui.End();
+    // The real SystemScreen routes these results to the relevant outpost screen. This fixture
+    // contains only one local outpost, so route its site jump through the same public entry point.
+    if (result.jump.has_value())
+    {
+      m_screen.Jump(*result.jump);
+    }
     return result;
   }
 
@@ -318,32 +324,38 @@ public:
     Assert::AreEqual(std::wstring(L"Needs 16 materials above the reserve; 5 spare."), GameApp::ResearchRefusalText(dear, poor));
   }
 
-  TEST_METHOD(TheResearchIsARowOfTheQueuePanelWithItsProgressAndItsCancel)
+  TEST_METHOD(ResearchAppearsInOperationsAndOpensItsContextualCancel)
   {
     const SimTime now = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report().asOf;
     LabHarness harness(LAB_TABLET, 1,
                        {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(3)),
                         Queued(ResearchItem::GuardShip, now, std::nullopt, now + SimDuration::Hours(9))});
     // The rows: the research after the builds, a quarter of the settler ship's twelve hours done.
-    const std::vector<GameApp::BaseScreen::QueueRow> rows = GameApp::BaseScreen::QueueRows(harness.Snapshot(), true);
+    const std::vector<GameApp::RailItem> rows = GameApp::OperationRailItems(harness.Snapshot());
     Assert::AreEqual(std::size_t{2}, rows.size());
-    Assert::IsTrue(rows[0].research && rows[0].underWay && rows[0].sign == ModuleKind::Lab);
-    Assert::AreEqual(0.25f, rows[0].progress, 0.001f);
-    Assert::IsTrue(rows[0].site == static_cast<std::uint32_t>(LAB_SITE));
-    Assert::IsTrue(rows[1].research && !rows[1].underWay && rows[1].progress == 0.0f);
+    Assert::IsTrue(rows[0].section == GameApp::RailSection::InFlight);
+    Assert::IsTrue(rows[0].title == L"Research: Settler ship" && rows[0].progress.has_value());
+    Assert::AreEqual(0.25f, *rows[0].progress, 0.001f);
+    Assert::IsTrue(rows[0].jump.kind == GameApp::RailJump::Kind::Site && rows[0].jump.index == static_cast<std::uint32_t>(LAB_SITE));
+    Assert::IsTrue(rows[1].section == GameApp::RailSection::ComingUp && !rows[1].progress.has_value());
 
     static_cast<void>(harness.Frame());
-    Assert::IsTrue(harness.Shows(L"Settler ship") && harness.Shows(L"Lab 1 of 2 · in progress"));
-    Assert::IsTrue(harness.Shows(L"Guard ship") && harness.Shows(L"Lab 2 of 2 · waiting"));
-    Assert::IsTrue(harness.Shows(GameApp::DurationText(SimDuration::Hours(9))), L"The time left on the item under way");
+    Assert::IsTrue(harness.Shows(L"Research: Settler ship") && harness.Shows(L"Research in progress"));
+    Assert::IsTrue(harness.Shows(L"Research: Guard ship") && harness.Shows(L"Waiting in Lab"));
+    Assert::IsTrue(harness.Shows(GameApp::DurationText(SimDuration::Hours(9)) + L" left"), L"The time left on the item under way");
 
     // A tap on the row opens the Lab's sheet on its research, where each item has Cancel.
-    static_cast<void>(harness.Tap(L"Settler ship"));
+    static_cast<void>(harness.Tap(L"Research: Settler ship"));
     Assert::IsTrue(harness.Screen().SheetSite() == static_cast<std::uint32_t>(LAB_SITE));
     Assert::IsTrue(harness.Shows(L"LAB 1 QUEUE · 2 OF 2"));
     Assert::AreEqual(std::size_t{2}, harness.Count(L"Cancel"));
-    static_cast<void>(harness.TapBeside(
-      L"Researching · done " + GameApp::ClockText(rows[0].finishes, now, harness.Snapshot().startSinceMonday), L"Cancel"));
+    const std::wstring activeRow = L"Researching · done " + GameApp::ClockText(*rows[0].at, now, harness.Snapshot().startSinceMonday);
+    static_cast<void>(harness.TapBeside(activeRow, L"Cancel"));
+    Assert::IsTrue(harness.sent.empty(), L"Started research is not canceled before confirming the refund");
+    static_cast<void>(harness.Tap(L"Keep operation"));
+    Assert::IsTrue(harness.sent.empty());
+    static_cast<void>(harness.TapBeside(activeRow, L"Cancel"));
+    static_cast<void>(harness.Tap(L"Confirm cancellation"));
     Assert::AreEqual(std::size_t{1}, harness.sent.size());
     Assert::IsTrue(harness.sent[0].kind == CommonLogic::OrderKind::CancelResearch && harness.sent[0].research == ResearchItem::SettlerShip);
 
@@ -355,25 +367,27 @@ public:
     Assert::AreEqual(std::size_t{1}, chained.Count(L"Cancel"));
   }
 
-  TEST_METHOD(OnAPhoneTheQueueShowsWhatFinishesFirst)
+  TEST_METHOD(ConstructionAndResearchUseOneOperationsProjection)
   {
-    // A build that ends in minutes beside research that ends in hours: the phone's one row is the build.
     const SimTime now = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report().asOf;
     LabHarness harness(LAB_PHONE, 1, {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(3))});
     GameApp::BaseSnapshot snapshot = harness.Snapshot();
-    Assert::AreEqual(std::size_t{1}, GameApp::BaseScreen::QueueRows(snapshot, false).size());
-    Assert::IsTrue(GameApp::BaseScreen::QueueRows(snapshot, false)[0].research);
     GameApp::BaseQueueEntry build;
     build.kind = ModuleKind::Mine;
     build.level = 2;
+    build.site = 1;
     build.duration = CommonLogic::BuildDuration(ModuleKind::Mine, 2);
     build.done = now + SimDuration::Minutes(5);
-    build.finishes = now + SimDuration::Minutes(5);
+    build.finishes = *build.done;
     snapshot.queue.push_back(build);
-    const std::vector<GameApp::BaseScreen::QueueRow> rows = GameApp::BaseScreen::QueueRows(snapshot, false);
-    Assert::AreEqual(std::size_t{1}, rows.size());
-    Assert::IsFalse(rows[0].research);
-    Assert::AreEqual(std::size_t{2}, GameApp::BaseScreen::QueueRows(snapshot, true).size());
+    const std::vector<GameApp::RailItem> items = GameApp::OperationRailItems(snapshot);
+    Assert::AreEqual(std::size_t{2}, items.size());
+    Assert::IsTrue(items[0].title == L"Mine 2" && items[0].progress.has_value());
+    Assert::IsTrue(items[1].title == L"Research: Settler ship" && items[1].progress.has_value());
+    const auto cards = GameApp::RailCards(snapshot);
+    Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(std::ranges::count(cards, L"Mine 2", &GameApp::RailCard::title)));
+    Assert::AreEqual(std::ptrdiff_t{1},
+                     static_cast<std::ptrdiff_t>(std::ranges::count(cards, L"Research: Settler ship", &GameApp::RailCard::title)));
   }
 
   TEST_METHOD(AnItemResearchedIsNewsAndARefusalSaysWhy)

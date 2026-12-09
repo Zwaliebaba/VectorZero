@@ -12,13 +12,13 @@ This is a development tool under `Tools/`. It never ships and never links into t
 
 - Linux with g++ 13 or later (C++23).
 - Python 3.10 or later, with Pillow, fontTools and numpy: `pip install pillow fonttools numpy`.
-- The Inter and DejaVu fonts: `apt install fonts-inter fonts-dejavu-core`. DejaVu supplies the few glyphs Inter lacks, such as ⛨ and ⌖.
+- The Inter and DejaVu fonts: `apt install fonts-inter fonts-dejavu-core`. DejaVu supplies the few glyphs Inter lacks, such as ⛨ and ⌖. If Inter is extracted into a user-owned directory, set `SCREEN_PREVIEW_FONTS` to the directory containing `Inter-Regular.otf` and `Inter-Bold.otf`; both the builder and renderer read this override.
 
 ## Running it
 
 ```sh
 python3 Tools/ScreenPreview/Shoot.py                  # build, then render every standard shot
-python3 Tools/ScreenPreview/Shoot.py --only t-base-run p-system-map
+python3 Tools/ScreenPreview/Shoot.py --only hd-outpost hd-facility p-operations p-system-map
 ```
 
 Pictures land in `~/.cache/VectorZero/ScreenPreview/shots/`, or under `$SCREEN_PREVIEW_OUT` if it is set, as `<name>.png` beside `<name>.json` (the draw list) and `<name>.json.txt` (every text drawn, one per line, which is handy for `grep`).
@@ -68,6 +68,12 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `phone` | 780 × 1688 | 70 mm wide |
 | `tablet` | 2560 × 1706 | 274 mm wide |
 | `desktop` | 3200 × 2000 | 192 dpi, 200% scale |
+| `native` | 1916 × 1080 | 144 dpi, 150% scale |
+| `hd` | 1920 × 1080 | 96 dpi, 100% scale |
+| `qhd` | 2560 × 1440 | 96 dpi, 100% scale |
+| `720p` | 1280 × 720 | 96 dpi, 100% scale |
+| `ultrawide` | 3440 × 1440 | 96 dpi, 100% scale |
+| `touch` | 1280 × 800 | 144 dpi, 150% scale |
 
 **Actions** run in order, after three settling frames:
 
@@ -76,6 +82,10 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `tap:Text` | Taps the first drawn text that is exactly `Text` |
 | `line:Prefix` | Taps the first drawn text that starts with `Prefix` |
 | `at:X,Y` | Taps a point, in pixels |
+| `site:N` | Taps the current hit target of build site N (one-based); works at any viewport |
+| `walls` | Taps the current rim installation target |
+| `hover:X,Y` | Moves a mouse pointer without activating or focusing |
+| `hover-site:N` | Hovers the current hit target of build site N (one-based) |
 | `key:N` | Presses number key N; 1 to 4 are the tabs and the map |
 | `advance:Minutes` | Advances the real run by this many minutes, then draws again |
 | `hint` | Closes any requested hints showing, by their "Got it" |
@@ -83,6 +93,11 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `dump:path.json` | Writes the current frame |
 
 Hints stay closed until requested from the game's menu.
+
+
+The `hd-outpost`, `qhd-outpost`, `720p-outpost`, `uw-outpost` and `touch-outpost` shots exercise the actual system-screen shell over `HostedRun`, including its global resource bar. `hd-facility` and `p-facility` inspect the Mine through a real tap; `hd-operations` and `p-operations` queue a Shipyard and Shield through the existing orders and advance two simulation minutes. `hd-resources` opens the resource explanation. Semantic `site:` actions derive their coordinates from the game's current layout and still use input hit-testing; they never issue a gameplay command directly. A hidden or inaccessible target therefore remains a failed interaction.
+
+The large procedural planet is expensive in this software approximation. For a quick layout review, start with `hd-outpost` and `p-facility`; use the complete size sweep for final validation. Software rendering time is not a GPU performance measurement.
 
 ## What it does not show
 

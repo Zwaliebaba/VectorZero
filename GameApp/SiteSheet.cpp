@@ -3,6 +3,7 @@
 #include "SiteSheet.h"
 
 #include "BaseArt.h"
+#include "OutpostCues.h"
 #include "ResearchTree.h"
 #include "SeatText.h"
 #include "Tuning.h"
@@ -74,6 +75,7 @@ constexpr std::int32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
 void SiteSheet::Open(std::uint32_t _site) noexcept
 {
   m_site = _site;
+  m_confirmCancel = false;
   m_choice = 0;
   m_tab = 0;
 }
@@ -134,7 +136,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   else if (held.kind.has_value())
   {
     title = ModuleLevelName(*held.kind, held.level);
-    subtitle = std::format(L"Site {} · built", site + 1);
+    subtitle = std::format(L"Site {} · built{}", site + 1, queued != nullptr ? L" · upgrade pending" : L"");
   }
   else if (queued != nullptr)
   {
@@ -155,6 +157,23 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   const float smallHeight = _ui.Measure(L"0", smallRegular, page.Width()).height;
   _ui.LabelLine({textLeft, y + titleHeight, page.right, y + titleHeight + smallHeight}, subtitle, smallRegular, theme.mutedText);
   y += std::max(ring, titleHeight + smallHeight) + spacing;
+
+  // Current capacity is separate from the next level's benefits. The report has no per-facility
+  // efficiency, damage or running flag, so the sheet states built/rated facts without inventing them.
+  if (held.kind.has_value() && held.level > 0)
+  {
+    const std::int32_t staff = CommonLogic::StaffFor(*held.kind, held.level);
+    std::wstring current = std::format(L"Level {} · {} staff required", held.level, staff);
+    if (*held.kind == ModuleKind::Mine)
+    {
+      current += std::format(L" · rated {}/day materials", UnitsText(CommonLogic::MineMaterialsPerDayTenths(held.level)));
+    }
+    else if (*held.kind == ModuleKind::IceWorks)
+    {
+      current += std::format(L" · rated {}/day propellant", UnitsText(CommonLogic::IceWorksPropellantPerDayTenths(held.level)));
+    }
+    y += _ui.Label({page.left, y, page.right, page.bottom}, current, _ui.Body(), theme.text) + spacing;
+  }
 
   // A built Shipyard's sheet has its ships and its next level, a tab each (SA.3); its ships first.
   if (!walls && held.kind == ModuleKind::Shipyard && queued == nullptr && !_ships.empty())
@@ -232,10 +251,20 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   if (queued != nullptr)
   {
     // A build of this site is in the queue: when it is done, and what cancelling it gives back (D126).
-    const std::wstring state = queued->UnderWay() ? std::wstring(L"BUILDING") : std::wstring(L"WAITING FOR A CREW");
+    const std::wstring state = m_confirmCancel      ? std::wstring(L"CONFIRM CANCELLATION")
+                               : queued->UnderWay() ? std::wstring(L"BUILDING")
+                                                    : std::wstring(L"WAITING FOR A CREW");
     _ui.LabelLine({page.left, y, page.right, y + smallHeight}, Upper(ModuleLevelName(queued->kind, queued->level)) + L" · " + state,
                   smallBold, theme.mutedText);
     y += smallHeight * 1.3f;
+    if (queued->UnderWay())
+    {
+      const float progress = ProgressOf(*queued, _base.now);
+      const float height = _ui.Pixels(0.9);
+      _ui.Draw().FillRect({page.left, y, page.right, y + height}, theme.mutedText.WithAlpha(0.25f));
+      _ui.Draw().FillRect({page.left, y, page.left + page.Width() * progress, y + height}, theme.needs);
+      y += height + spacing;
+    }
     const std::wstring done = std::format(L"Done {}, in {}.", ClockText(queued->finishes, _base.now, _base.startSinceMonday),
                                           DurationText(queued->finishes - _base.now));
     y += _ui.Label({page.left, y, page.right, page.bottom}, done, _ui.Body(), theme.text) + spacing * 0.5f;
@@ -288,13 +317,36 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   if (queued != nullptr)
   {
     // The sheet of a queued build: cancelling it is the action, and it destroys what was begun.
-    if (_ui.Button(NeuronClient::MakeId("site-sheet-cancel-build"), primary, L"Cancel build", NeuronClient::Emphasis::Danger))
+    if (m_confirmCancel)
     {
-      result.cancel = queued->kind;
+      if (_ui.Button(NeuronClient::MakeId("site-sheet-confirm-cancel"), primary, L"Confirm cancellation", NeuronClient::Emphasis::Danger))
+      {
+        result.cancel = queued->kind;
+        m_confirmCancel = false;
+      }
+      if (_ui.Button(NeuronClient::MakeId("site-sheet-keep-build"), cancel, L"Keep build", NeuronClient::Emphasis::Secondary) ||
+          _ui.EscapePressed())
+      {
+        m_confirmCancel = false;
+      }
     }
-    if (_ui.Button(NeuronClient::MakeId("site-sheet-close"), cancel, L"Close", NeuronClient::Emphasis::Secondary) || _ui.EscapePressed())
+    else
     {
-      result.close = true;
+      if (_ui.Button(NeuronClient::MakeId("site-sheet-cancel-build"), primary, L"Cancel build", NeuronClient::Emphasis::Danger))
+      {
+        if (queued->UnderWay())
+        {
+          m_confirmCancel = true;
+        }
+        else
+        {
+          result.cancel = queued->kind;
+        }
+      }
+      if (_ui.Button(NeuronClient::MakeId("site-sheet-close"), cancel, L"Close", NeuronClient::Emphasis::Secondary) || _ui.EscapePressed())
+      {
+        result.close = true;
+      }
     }
     return result;
   }
@@ -316,6 +368,48 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     result.close = true;
   }
   return result;
+}
+
+bool SiteSheet::CancelRequested(NeuronClient::Ui& _ui, NeuronClient::WidgetId _id, const Rect& _area, const ModuleCost& _refund,
+                                bool _underWay)
+{
+  const NeuronClient::WidgetId popover = NeuronClient::ChildId(_id, 1);
+  if (_ui.Button(_id, _area, L"Cancel", NeuronClient::Emphasis::Danger))
+  {
+    if (!_underWay)
+    {
+      return true;
+    }
+    _ui.OpenPopover(popover);
+  }
+  bool confirmed = false;
+  if (_ui.PopoverOpen(popover))
+  {
+    const float gap = _ui.SpacingPixels();
+    const float target = _ui.TargetPixels();
+    const float width = std::min(_ui.Pixels(85.0), _ui.Bounds().Width() - gap * 4.0f);
+    const std::wstring refund = std::format(L"Cancel started work? This returns {} materials and {} propellant. Half the cost is lost.",
+                                            UnitsText(_refund.materialsTenths), UnitsText(_refund.propellantTenths));
+    const float text = _ui.Measure(refund, _ui.Body(), width).height;
+    _ui.Popover(popover, _area, {width, text + gap + target * 2.0f + gap * 0.5f},
+                [&](NeuronClient::Ui& _inner, const Rect& _content)
+                {
+                  _inner.Label({_content.left, _content.top, _content.right, _content.top + text}, refund, _inner.Body(),
+                               _inner.Colors().text);
+                  const Rect confirm = {_content.left, _content.top + text + gap, _content.right, _content.top + text + gap + target};
+                  const Rect keep = {_content.left, confirm.bottom + gap * 0.5f, _content.right, _content.bottom};
+                  if (_inner.Button(NeuronClient::ChildId(_id, 2), confirm, L"Confirm cancellation", NeuronClient::Emphasis::Danger))
+                  {
+                    confirmed = true;
+                    _inner.ClosePopover();
+                  }
+                  if (_inner.Button(NeuronClient::ChildId(_id, 3), keep, L"Keep operation", NeuronClient::Emphasis::Secondary))
+                  {
+                    _inner.ClosePopover();
+                  }
+                });
+  }
+  return confirmed;
 }
 
 void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const ShipOffer> _ships,
@@ -350,8 +444,8 @@ void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
                   theme.text);
     _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, row.right - buttonWidth - spacing, row.bottom}, when,
                   Small(_ui, NeuronClient::FontWeight::Regular), theme.mutedText);
-    if (_ui.Button(NeuronClient::MakeId("site-sheet-cancel-ship", place), {row.right - buttonWidth, row.top, row.right, row.bottom},
-                   L"Cancel", NeuronClient::Emphasis::Danger))
+    if (CancelRequested(_ui, NeuronClient::MakeId("site-sheet-cancel-ship", place),
+                        {row.right - buttonWidth, row.top, row.right, row.bottom}, entry.refund, entry.UnderWay()))
     {
       _result.cancelShip = static_cast<std::uint32_t>(place);
     }
@@ -437,8 +531,8 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
                                 : std::format(L"Waits · done {}", ClockText(entry.finishes, _base.now, _base.startSinceMonday));
     _ui.LabelLine({row.left, row.top, textRight, row.top + row.Height() * 0.5f}, ResearchLabel(entry.item), smallBold, theme.text);
     _ui.LabelLine({row.left, row.top + row.Height() * 0.5f, textRight, row.bottom}, when, smallRegular, theme.mutedText);
-    if (cancellable && _ui.Button(NeuronClient::MakeId("site-sheet-cancel-research", place),
-                                  {row.right - buttonWidth, row.top, row.right, row.bottom}, L"Cancel", NeuronClient::Emphasis::Danger))
+    if (cancellable && CancelRequested(_ui, NeuronClient::MakeId("site-sheet-cancel-research", place),
+                                       {row.right - buttonWidth, row.top, row.right, row.bottom}, entry.refund, entry.UnderWay()))
     {
       _result.cancelResearch = entry.item;
     }
@@ -660,47 +754,49 @@ void SiteSheet::ShowFacts(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
 
 void SiteSheet::ShowFactRows(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer)
 {
-  // The phone's: a row a fact, its name at the left and what it is beside it, wrapped.
+  // Narrow sheets keep essential costs and benefits at full width. A permanent label column
+  // made the values wrap into several lines and hid benefits behind the pinned action footer.
   const NeuronClient::Theme& theme = _ui.Colors();
-  const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
-  const float spacing = _ui.SpacingPixels();
-  const float nameWidth = _ui.Measure(L"PROPELLANT", smallBold, _area.Width()).width + spacing;
-  const float lineHeight = _ui.Measure(L"0", smallBold, _area.Width()).height;
-  const Rect values = {_area.left + nameWidth, _area.top, _area.right, _area.bottom};
+  const TextStyle bold = Small(_ui, NeuronClient::FontWeight::Bold);
+  const float line = _ui.Measure(L"0", _ui.Body(), _area.Width()).height;
+  const auto usable = [](const GoodReading& _good)
+  { return UnitsText(std::max<std::int64_t>(0, _good.amountTenths - _good.reserveTenths)); };
+  const std::array<std::wstring, 4> facts = {
+    std::format(L"Materials: {} · {} usable", UnitsText(_offer.cost.materialsTenths), usable(_base.pool.materials)),
+    std::format(L"Propellant: {} · {} usable", UnitsText(_offer.cost.propellantTenths), usable(_base.pool.propellant)),
+    L"Build time: " + DurationText(_offer.duration), std::format(L"Staff after build: {} / {}", _offer.staffAfter, _offer.staffHoused)};
   float y = _area.top;
-
-  const auto spare = [](std::int64_t _cost, const GoodReading& _good) -> std::wstring
+  for (const std::wstring& fact : facts)
   {
-    if (_cost == 0)
-    {
-      return L"None needed";
-    }
-    return std::format(L"{} of {} · {} spare above the reserve", UnitsText(_cost), UnitsText(_good.amountTenths),
-                       UnitsText(std::max<std::int64_t>(0, _good.amountTenths - _good.reserveTenths)));
-  };
-  const auto row = [&](std::wstring_view _name, std::wstring_view _value)
-  {
-    _ui.LabelLine({_area.left, y, values.left, y + lineHeight}, _name, smallBold, theme.mutedText);
-    y += std::max(lineHeight, _ui.Label({values.left, y, values.right, _area.bottom}, _value, _ui.Body(), theme.text)) + spacing * 0.4f;
-  };
-  row(L"MATERIALS", spare(_offer.cost.materialsTenths, _base.pool.materials));
-  row(L"PROPELLANT", spare(_offer.cost.propellantTenths, _base.pool.propellant));
-  const std::wstring when = WhenText(_offer, _base.now, _base.startSinceMonday);
-  row(L"BUILD TIME", when.empty() ? DurationText(_offer.duration) : DurationText(_offer.duration) + L" · " + when);
-  std::wstring staff = std::format(L"{} of {}", _offer.staffAfter, _offer.staffHoused);
-  staff += _offer.staffAfter > _base.staffNeeded ? L" after this" : L" · needs no more";
-  row(L"STAFFING", staff);
-
-  // What the level gives, as far as there is room.
-  for (const std::wstring& line : _offer.gives)
-  {
-    const float height = _ui.Measure(line, _ui.Body(), values.Width()).height;
-    if (y + height > _area.bottom)
-    {
-      break;
-    }
-    row(&line == &_offer.gives.front() ? L"GIVES" : L"", line);
+    y += _ui.Label({_area.left, y, _area.right, _area.bottom}, fact, _ui.Body(), theme.text);
   }
+  y += _ui.SpacingPixels() * 0.3f;
+  if (!_offer.gives.empty())
+  {
+    _ui.LabelLine({_area.left, y, _area.right, y + line}, L"GIVES", bold, theme.mutedText);
+    y += line;
+    for (const std::wstring& benefit : _offer.gives)
+    {
+      y += _ui.Label({_area.left, y, _area.right, _area.bottom}, benefit, _ui.Body(), theme.text);
+    }
+  }
+  // The exact finish forecast and reserve explanation remain one tap away, rather than crowding
+  // out the decision's benefit. Ui's overlay keeps these facts accessible on the shortest windows.
+  const float target = _ui.TargetPixels();
+  const float moreTop = std::min(y + _ui.SpacingPixels() * 0.3f, _area.bottom - target);
+  const Rect more = {_area.left, moreTop, _area.right, moreTop + target};
+  if (_ui.Button(NeuronClient::MakeId("site-facts-details"), more, L"Cost and timing details", NeuronClient::Emphasis::Quiet))
+  {
+    _ui.OpenPopover(NeuronClient::MakeId("site-facts-popover"));
+  }
+  const std::wstring detail = std::format(
+    L"{}\nMaterials: {} of {} above reserve.\nPropellant: {} of {} above reserve.\n{}", WhenText(_offer, _base.now, _base.startSinceMonday),
+    UnitsText(_offer.cost.materialsTenths), usable(_base.pool.materials), UnitsText(_offer.cost.propellantTenths),
+    usable(_base.pool.propellant), L"Staff commitments include queued levels. A Habitat houses more staff.");
+  const float width = std::min(_ui.Bounds().Width() - _ui.SpacingPixels() * 4.0f, _ui.Pixels(90.0));
+  const float height = _ui.Measure(detail, _ui.Body(), width).height;
+  _ui.Popover(NeuronClient::MakeId("site-facts-popover"), more, {width, height},
+              [&](NeuronClient::Ui& _inner, const Rect& _content) { _inner.Label(_content, detail, _inner.Body(), _inner.Colors().text); });
 }
 
 } // namespace GameApp

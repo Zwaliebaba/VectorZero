@@ -3,6 +3,7 @@
 #include "EventRail.h"
 
 #include "SeatText.h"
+#include "OutpostCues.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -26,13 +27,13 @@ using NeuronClient::Color;
 using NeuronClient::Rect;
 using NeuronClient::TextStyle;
 
-constexpr double CARD_PADDING_MILLIMETERS = 2.5;
+constexpr double CARD_PADDING_MILLIMETERS = NeuronClient::DesignTokens::PANEL_PADDING_MILLIMETERS;
 constexpr double CARD_BAR_MILLIMETERS = 0.9;
-constexpr double CARD_GAP_MILLIMETERS = 2.0;
+constexpr double CARD_GAP_MILLIMETERS = NeuronClient::DesignTokens::COMPACT_GAP_MILLIMETERS;
 constexpr double STRIP_CARD_WIDTH_MILLIMETERS = 58.0;
 constexpr double COLUMN_WIDTH_MILLIMETERS = 82.0;
-constexpr float COLUMN_SHARE_OF_SCREEN = 0.3f;
-constexpr double STRIP_CARD_HEIGHT_MILLIMETERS = 34.0;
+constexpr float COLUMN_SHARE_OF_SCREEN = 0.25f;
+constexpr double STRIP_CARD_HEIGHT_MILLIMETERS = 30.0;
 constexpr float SWIPE_MILLIMETERS = 8.0f;
 constexpr SimTime NEVER = SimTime::Milliseconds(std::numeric_limits<std::int64_t>::max());
 constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int64_t>::min());
@@ -42,17 +43,17 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   switch (_heading)
   {
   case RailHeading::NeedsYou:
-    return L"NEEDS YOU";
+    return L"REQUIRES ATTENTION";
   case RailHeading::News:
-    return L"NEWS";
+    return L"INTELLIGENCE & LOG";
   case RailHeading::InFlight:
-    return L"IN FLIGHT";
+    return L"ACTIVE OPERATIONS";
   case RailHeading::ComingUp:
-    return L"COMING UP";
+    return L"UPCOMING OPERATIONS";
   case RailHeading::NextNews:
     return L"NEXT NEWS";
   case RailHeading::Hint:
-    return L"HINT";
+    return L"GUIDANCE";
   }
   return L"";
 }
@@ -120,6 +121,8 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   card.title = _item.title;
   card.detail = _item.detail;
   card.jump = _item.jump;
+  card.at = _item.section == RailSection::Decision ? _item.decideBy : _item.at;
+  card.progress = _item.progress;
   if (_item.lightLeft.has_value())
   {
     card.age = AgeText(*_item.lightLeft, _now);
@@ -141,7 +144,9 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   case RailSection::InFlight:
     card.heading = RailHeading::InFlight;
     card.tag = L"In flight";
-    card.when = _item.at.has_value() ? L"Due " + ClockText(*_item.at, _now, _startSinceMonday) : std::wstring{};
+    card.when = _item.at.has_value()
+                  ? (*_item.at > _now ? std::format(L"{} left", DurationText(*_item.at - _now)) : std::wstring(L"Awaiting report"))
+                  : std::wstring{};
     break;
   case RailSection::ComingUp:
     card.heading = RailHeading::ComingUp;
@@ -184,61 +189,143 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
   return both <= _textWidthPixels ? 1 : 2;
 }
 
+/// Stable across countdown changes and paging; the exact reported moment distinguishes equal titles.
+[[nodiscard]] std::uint64_t IdentityOf(const RailCard& _card) noexcept
+{
+  std::uint64_t hash = 14695981039346656037ULL;
+  const auto add = [&hash](std::uint64_t _value) { hash = (hash ^ _value) * 1099511628211ULL; };
+  for (const wchar_t character : _card.title)
+  {
+    add(static_cast<std::uint32_t>(character));
+  }
+  add(static_cast<std::uint8_t>(_card.heading));
+  add(static_cast<std::uint64_t>(_card.at.value_or(SimTime{}).InMilliseconds()));
+  add(static_cast<std::uint8_t>(_card.jump.kind));
+  add(_card.jump.index);
+  add(_card.jump.body.has_value() ? static_cast<std::uint64_t>(_card.jump.body->index) + 1 : 0);
+  return hash;
+}
+
+[[nodiscard]] bool SameEvent(const RailCard& _a, const RailCard& _b) noexcept
+{
+  return _a.heading == _b.heading && _a.title == _b.title && _a.detail == _b.detail && _a.at == _b.at && _a.jump == _b.jump &&
+         _a.age == _b.age && _a.when == _b.when;
+}
+
+[[nodiscard]] std::wstring SummaryOf(const std::vector<RailCard>& _cards)
+{
+  const auto count = [&_cards](RailHeading _heading) { return std::ranges::count(_cards, _heading, &RailCard::heading); };
+  const auto attention = count(RailHeading::NeedsYou);
+  const auto active = count(RailHeading::InFlight);
+  const auto queued = count(RailHeading::ComingUp);
+  if (attention == 0 && active == 0 && queued == 0)
+  {
+    return L"No pending operations";
+  }
+  return std::format(L"{} attention · {} active · {} queued", attention, active, queued);
+}
+
+[[nodiscard]] std::wstring NextNewsOf(const std::vector<RailCard>& _cards, SimTime _now, CommonLogic::SimDuration _start)
+{
+  std::optional<SimTime> next;
+  for (const RailCard& card : _cards)
+  {
+    if ((card.heading == RailHeading::InFlight || card.heading == RailHeading::ComingUp) && card.at.has_value() && *card.at > _now &&
+        (!next.has_value() || *card.at < *next))
+    {
+      next = card.at;
+    }
+  }
+  return next.has_value() ? L"Next news " + ClockText(*next, _now, _start) : std::wstring{};
+}
+
 } // namespace
+
+std::vector<RailItem> OperationRailItems(const BaseSnapshot& _base)
+{
+  std::vector<RailItem> items;
+  items.reserve(_base.queue.size() + _base.research.size() + _base.shipQueue.size());
+  const auto siteOf = [&_base](ModuleKind _kind) -> std::optional<std::uint32_t>
+  {
+    for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
+    {
+      if (_base.sites[site].kind == _kind)
+      {
+        return site;
+      }
+    }
+    return std::nullopt;
+  };
+  const auto itemFor = [&_base](std::wstring _title, std::wstring _detail, SimTime _finishes, bool _active, RailJump _jump)
+  {
+    RailItem item;
+    item.section = _active ? RailSection::InFlight : RailSection::ComingUp;
+    item.title = std::move(_title);
+    item.detail = std::move(_detail);
+    item.at = _finishes;
+    item.lightLeft = _base.pool.reportedAt;
+    item.jump = _jump;
+    return item;
+  };
+  for (const BaseQueueEntry& entry : _base.queue)
+  {
+    RailItem item =
+      itemFor(ModuleLevelName(entry.kind, entry.level), entry.UnderWay() ? L"Construction in progress" : L"Waiting for construction crew",
+              entry.finishes, entry.UnderWay(), {RailJump::Kind::Site, entry.site, {}});
+    if (entry.UnderWay())
+    {
+      item.progress = ProgressOf(entry, _base.now);
+    }
+    items.push_back(std::move(item));
+  }
+  const std::optional<std::uint32_t> lab = siteOf(ModuleKind::Lab);
+  for (const BaseResearchEntry& entry : _base.research)
+  {
+    const RailJump jump = lab.has_value() ? RailJump{RailJump::Kind::Site, *lab, {}} : RailJump{};
+    RailItem item = itemFor(L"Research: " + ResearchLabel(entry.item), entry.UnderWay() ? L"Research in progress" : L"Waiting in Lab",
+                            entry.finishes, entry.UnderWay(), jump);
+    if (entry.UnderWay())
+    {
+      item.progress = ProgressOf(entry, _base.now);
+    }
+    items.push_back(std::move(item));
+  }
+  const std::optional<std::uint32_t> shipyard = siteOf(ModuleKind::Shipyard);
+  for (const BaseShipQueueEntry& entry : _base.shipQueue)
+  {
+    const RailJump jump = shipyard.has_value() ? RailJump{RailJump::Kind::Site, *shipyard, {}} : RailJump{};
+    // The ship report has a finish but no start/duration. Do not invent a completion percentage.
+    items.push_back(itemFor(L"Build: " + ShipLabel(entry.kind), entry.UnderWay() ? L"Building in Shipyard" : L"Waiting in Shipyard",
+                            entry.finishes, entry.UnderWay(), jump));
+  }
+  return items;
+}
 
 std::vector<RailItem> ResearchRailItems(const BaseSnapshot& _base)
 {
-  std::vector<RailItem> items;
-  std::optional<std::uint32_t> lab;
-  for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
-  {
-    if (_base.sites[site].kind == ModuleKind::Lab)
-    {
-      lab = site;
-    }
-  }
-  for (const BaseResearchEntry& entry : _base.research)
-  {
-    RailItem research;
-    research.section = RailSection::ComingUp;
-    research.title = ResearchLabel(entry.item) + L" researched";
-    research.detail = entry.UnderWay() ? std::wstring(L"Researching now.") : std::wstring(L"Waiting in the Lab's queue.");
-    research.at = entry.finishes;
-    if (lab.has_value())
-    {
-      research.jump = {RailJump::Kind::Site, *lab};
-    }
-    items.push_back(std::move(research));
-  }
-  return items;
+  BaseSnapshot research;
+  research.now = _base.now;
+  research.pool.reportedAt = _base.pool.reportedAt;
+  research.research = _base.research;
+  research.sites = _base.sites;
+  return OperationRailItems(research);
 }
 
 std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShown)
 {
   const SimTime now = _base.now;
-  const auto ofSection = [&_base](RailSection _section)
-  {
-    std::vector<const RailItem*> items;
-    for (const RailItem& item : _base.rail)
-    {
-      if (item.section == _section)
-      {
-        items.push_back(&item);
-      }
-    }
-    return items;
-  };
-
   std::vector<RailCard> cards;
-  cards.reserve(_base.rail.size() + _base.queue.size() + 3); // the items, the builds, two stores and the next news
-
-  // Decisions: the nearest decide-by first, then those without one, each kept in the model's order;
-  // then what is being lost now.
-  std::vector<const RailItem*> decisions = ofSection(RailSection::Decision);
-  std::ranges::stable_sort(decisions, {}, [](const RailItem* _item) { return _item->decideBy.value_or(NEVER); });
-  for (const RailItem* item : decisions)
+  cards.reserve(_base.rail.size() + _base.queue.size() + _base.research.size() + _base.shipQueue.size() + 2);
+  const auto append = [&cards](RailCard _card)
   {
-    cards.push_back(CardOf(*item, now, _base.startSinceMonday));
+    if (!std::ranges::any_of(cards, [&_card](const RailCard& _held) { return SameEvent(_held, _card); }))
+    {
+      cards.push_back(std::move(_card));
+    }
+  };
+  for (const RailItem& item : _base.rail)
+  {
+    append(CardOf(item, now, _base.startSinceMonday));
   }
   const auto storeFull = [&](const GoodReading& _good, std::wstring_view _name)
   {
@@ -252,91 +339,164 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
     card.title = std::format(L"{} store full", Capitalized(std::wstring(_name)));
     card.detail = std::format(L"What passes {} is lost. Spend it, or build a Depot.", UnitsText(_good.limitTenths));
     card.loss = true;
+    // Capacity warnings lead to the existing Depot, or a free site where its offer can be inspected.
+    for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
+    {
+      if (_base.sites[site].kind == ModuleKind::Depot)
+      {
+        card.jump = {RailJump::Kind::Site, site, {}};
+        break;
+      }
+      if (!_base.sites[site].kind.has_value() && _base.QueuedOn(site) == nullptr && card.jump.kind == RailJump::Kind::None)
+      {
+        card.jump = {RailJump::Kind::Site, site, {}};
+      }
+    }
     if (_base.pool.reportedAt.has_value())
     {
       card.age = AgeText(*_base.pool.reportedAt, now);
     }
-    cards.push_back(std::move(card));
+    append(std::move(card));
   };
   storeFull(_base.pool.materials, L"materials");
   storeFull(_base.pool.propellant, L"propellant");
 
-  // Hints (D182): after what needs the player, in a style of their own, and never in its count.
-  for (const RailItem* item : ofSection(RailSection::Hint))
+  const auto storeDepleted = [&](const GoodReading& _good, std::wstring_view _name, ModuleKind _production)
   {
-    cards.push_back(CardOf(*item, now, _base.startSinceMonday));
-  }
-
-  // News: the newest first.
-  std::vector<const RailItem*> news = ofSection(RailSection::News);
-  std::ranges::stable_sort(news, std::ranges::greater{}, [](const RailItem* _item) { return _item->at.value_or(LONG_AGO); });
-  for (const RailItem* item : news | std::views::take(_newsShown))
-  {
-    cards.push_back(CardOf(*item, now, _base.startSinceMonday));
-  }
-
-  // In flight, then coming up: the soonest first. The queue's builds are coming up as they end.
-  std::vector<RailItem> due;
-  due.reserve(_base.rail.size() + _base.queue.size());
-  for (const RailItem& item : _base.rail)
-  {
-    if (item.section == RailSection::InFlight || item.section == RailSection::ComingUp)
+    if (_good.amountTenths > 0 || _good.ratePerDayTenths >= 0)
     {
-      due.push_back(item);
+      return;
     }
-  }
-  for (const BaseQueueEntry& entry : _base.queue)
+    RailCard card;
+    card.heading = RailHeading::NeedsYou;
+    card.tag = L"Store depleted";
+    card.title = std::format(L"{} depleted", Capitalized(std::wstring(_name)));
+    card.detail = std::format(L"No stock available. Net change: {}/day. Inspect production and orders.", UnitsText(_good.ratePerDayTenths));
+    card.loss = true;
+    card.critical = true;
+    for (std::uint32_t site = 0; site < _base.sites.size(); ++site)
+    {
+      if (_base.sites[site].kind == _production)
+      {
+        card.jump = {RailJump::Kind::Site, site, {}};
+        break;
+      }
+      if (!_base.sites[site].kind.has_value() && _base.QueuedOn(site) == nullptr && card.jump.kind == RailJump::Kind::None)
+      {
+        card.jump = {RailJump::Kind::Site, site, {}};
+      }
+    }
+    if (_base.pool.reportedAt.has_value())
+    {
+      card.age = AgeText(*_base.pool.reportedAt, now);
+    }
+    append(std::move(card));
+  };
+  storeDepleted(_base.pool.materials, L"materials", ModuleKind::Mine);
+  storeDepleted(_base.pool.propellant, L"propellant", ModuleKind::IceWorks);
+
+  for (const RailItem& item : OperationRailItems(_base))
   {
-    RailItem build;
-    build.section = RailSection::ComingUp;
-    build.title = ModuleLevelName(entry.kind, entry.level) + L" finished";
-    build.detail = entry.UnderWay() ? std::wstring(L"Building now.") : std::wstring(L"Waiting in the queue.");
-    build.at = entry.finishes;
-    build.jump = {RailJump::Kind::Site, entry.site};
-    due.push_back(std::move(build));
-  }
-  // The Lab's queue is set in motion too, and its news is due like a build's (D50, ADR-031).
-  for (RailItem& research : ResearchRailItems(_base))
-  {
-    due.push_back(std::move(research));
-  }
-  std::ranges::stable_sort(due, {}, [](const RailItem& _item) { return std::pair{_item.section, _item.at.value_or(NEVER)}; });
-  for (const RailItem& item : due)
-  {
-    cards.push_back(CardOf(item, now, _base.startSinceMonday));
+    append(CardOf(item, now, _base.startSinceMonday));
   }
 
-  // The next news: the soonest of what is due after now.
-  const RailItem* soonest = nullptr;
-  for (const RailItem& item : due)
+  const auto rank = [](RailHeading _heading)
   {
-    if (item.at.has_value() && *item.at > now && (soonest == nullptr || *item.at < *soonest->at))
+    switch (_heading)
     {
-      soonest = &item;
+    case RailHeading::NeedsYou:
+      return 0;
+    case RailHeading::InFlight:
+      return 1;
+    case RailHeading::ComingUp:
+      return 2;
+    case RailHeading::Hint:
+      return 3;
+    case RailHeading::News:
+      return 4;
+    case RailHeading::NextNews:
+      return 5;
     }
-  }
-  RailCard next;
-  next.heading = RailHeading::NextNews;
-  next.tag = L"Next news";
-  if (soonest != nullptr)
-  {
-    next.title = soonest->title;
-    next.when = ClockText(*soonest->at, now, _base.startSinceMonday);
-    next.detail = std::format(L"In {}.", DurationText(*soonest->at - now));
-    next.jump = soonest->jump;
-  }
-  else
-  {
-    next.title = L"Nothing is due";
-    next.detail = L"Queue a build or research, and the rail says when it is done.";
-  }
-  cards.push_back(std::move(next));
+    return 5;
+  };
+  std::ranges::stable_sort(cards,
+                           [&](const RailCard& _a, const RailCard& _b)
+                           {
+                             if (_a.heading != _b.heading)
+                             {
+                               return rank(_a.heading) < rank(_b.heading);
+                             }
+                             if (_a.critical != _b.critical)
+                             {
+                               return _a.critical;
+                             }
+                             if (_a.heading == RailHeading::News)
+                             {
+                               return _a.at.value_or(LONG_AGO) > _b.at.value_or(LONG_AGO);
+                             }
+                             // Decisions keep their exact deadline. Warnings have no clock and follow decisions with one.
+                             return _a.at.value_or(NEVER) < _b.at.value_or(NEVER);
+                           });
+  std::size_t news = 0;
+  std::erase_if(cards, [&news, _newsShown](const RailCard& _card) { return _card.heading == RailHeading::News && news++ >= _newsShown; });
   return cards;
+}
+
+void EventRail::Prepare(const BaseSnapshot& _base)
+{
+  m_cards = RailCards(_base);
+  m_prepared = true;
+  std::vector<std::uint64_t> attention;
+  for (const RailCard& card : m_cards)
+  {
+    if (card.heading == RailHeading::NeedsYou)
+    {
+      const std::uint64_t identity = IdentityOf(card);
+      if (std::ranges::find(m_attention, identity) == m_attention.end())
+      {
+        // A new decision is revealed once. Its changing countdown does not repeatedly reopen the panel.
+        m_first = 0;
+        m_collapsed = false;
+      }
+      attention.push_back(identity);
+    }
+  }
+  m_attention = std::move(attention);
+}
+
+float EventRail::HeaderHeight(const NeuronClient::Ui& _ui) noexcept
+{
+  return _ui.TargetPixels() + _ui.SpacingPixels();
+}
+
+float EventRail::Height(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, RailForm _form, float _widthPixels,
+                        float _availableHeightPixels) const
+{
+  const float header = HeaderHeight(_ui);
+  if (m_collapsed)
+  {
+    return std::min(header, _availableHeightPixels);
+  }
+  if (_form == RailForm::Strip)
+  {
+    return std::min(StripHeight(_ui), _availableHeightPixels);
+  }
+  const float side = _ui.SpacingPixels();
+  const float gap = _ui.Pixels(CARD_GAP_MILLIMETERS);
+  float height = header + side;
+  const std::vector<RailCard> fallback = m_prepared ? std::vector<RailCard>{} : RailCards(_base);
+  const std::vector<RailCard>& cards = m_prepared ? m_cards : fallback;
+  for (const RailCard& card : cards)
+  {
+    height += CardHeight(_ui, card, std::max(1.0f, _widthPixels - side * 2.0f)) + gap;
+  }
+  // Reserve paging/next-news footer only while expanded. It also names the earliest actual due time.
+  return std::min(height + _ui.TargetPixels(), _availableHeightPixels);
 }
 
 float EventRail::StripHeight(const NeuronClient::Ui& _ui) noexcept
 {
-  return _ui.TargetPixels() + _ui.Pixels(STRIP_CARD_HEIGHT_MILLIMETERS + CARD_GAP_MILLIMETERS);
+  return HeaderHeight(_ui) + _ui.TargetPixels() + _ui.Pixels(STRIP_CARD_HEIGHT_MILLIMETERS + CARD_GAP_MILLIMETERS);
 }
 
 float EventRail::ColumnWidth(const NeuronClient::Ui& _ui, float _screenWidthPixels) noexcept
@@ -348,20 +508,22 @@ float EventRail::CardHeight(const NeuronClient::Ui& _ui, const RailCard& _card, 
 {
   const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS);
   const float textWidth = TextWidthOf(_ui, _card, _widthPixels);
-  const TextStyle small = Small(_ui, NeuronClient::FontWeight::Bold);
+  const TextStyle bold = Small(_ui, NeuronClient::FontWeight::Bold);
   const TextStyle regular = Small(_ui, NeuronClient::FontWeight::Regular);
-  // Only a decision carries its tag as a line of its own in the column; any other card's section
-  // heading names it.
-  // Every card carries its kind on a line of its own, as the system map's rail draws it (D178).
-  float height = 2.0f * padding + _ui.Measure(HeadingName(_card.heading), small, textWidth).height;
-  height += _ui.Measure(_card.title, {_ui.Body().emPixels, NeuronClient::FontWeight::Bold}, textWidth).height;
+  const float line = _ui.Measure(L"0", regular, textWidth).height;
+  float height = padding * 2.0f + line; // the semantic section label
+  height += std::min(_ui.Measure(_card.title, {_ui.Body().emPixels, NeuronClient::FontWeight::Bold}, textWidth).height, line * 2.0f);
   if (!_card.detail.empty())
   {
-    height += _ui.Measure(_card.detail, _ui.Body(), textWidth).height;
+    const bool expanded = _card.heading == RailHeading::NeedsYou || _card.heading == RailHeading::Hint;
+    height += std::min(_ui.Measure(_card.detail, _ui.Body(), textWidth).height, line * (expanded ? 3.0f : 1.0f));
   }
-  const float lineHeight = _ui.Measure(L"0", small, textWidth).height;
-  height += static_cast<float>(TimeLinesOf(_ui, _card, textWidth, small, regular)) * lineHeight + lineHeight * 0.3f;
-  return height;
+  height += static_cast<float>(TimeLinesOf(_ui, _card, textWidth, bold, regular)) * line + line * 0.3f;
+  if (_card.progress.has_value())
+  {
+    height += _ui.Pixels(2.0);
+  }
+  return std::max(height, _ui.TargetPixels());
 }
 
 bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCard& _card, std::size_t _index, bool _tagged)
@@ -369,7 +531,8 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   const NeuronClient::Theme& theme = _ui.Colors();
   const Color color = _card.loss ? theme.warning : ColorOf(theme, _card.heading);
   const bool decision = _card.heading == RailHeading::NeedsYou;
-  const NeuronClient::WidgetId id = NeuronClient::MakeId("rail-card", _index);
+  const NeuronClient::WidgetId id = NeuronClient::MakeId("rail-card", IdentityOf(_card));
+  static_cast<void>(_index);
 
   // An outlined card on the dark of the rail; a decision tinted and outlined in amber (D178).
   // A hint (D182) is quieter than a decision: no tint, an outline in its own colour.
@@ -405,7 +568,8 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   // when it does not fit whole.
   const float lineHeight = _ui.Measure(L"0", smallBold, textWidth).height;
   const int timeLines = TimeLinesOf(_ui, _card, textWidth, smallBold, smallRegular);
-  const float timeTop = _area.bottom - padding - static_cast<float>(timeLines) * lineHeight;
+  const float progressSpace = _card.progress.has_value() ? _ui.Pixels(2.0) : 0.0f;
+  const float timeTop = _area.bottom - padding - progressSpace - static_cast<float>(timeLines) * lineHeight;
   const TextStyle title = {_ui.Body().emPixels, NeuronClient::FontWeight::Bold};
   const float titleHeight = _ui.Measure(_card.title, title, textWidth).height;
   if (y + titleHeight <= timeTop + 0.5f)
@@ -471,104 +635,119 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
     _ui.Draw().Line({cx - s * 0.5f, cy - s}, {cx + s * 0.5f, cy}, 2.0f, theme.accent);
     _ui.Draw().Line({cx + s * 0.5f, cy}, {cx - s * 0.5f, cy + s}, 2.0f, theme.accent);
   }
-  // The card is one target: a tap anywhere on it jumps.
-  const bool activated = _ui.Area(id, _area);
-  return activated && _card.jump.kind != RailJump::Kind::None;
+  if (_card.progress.has_value())
+  {
+    const float height = _ui.Pixels(0.7);
+    const Rect track = {textLeft, _area.bottom - padding - height, textRight, _area.bottom - padding};
+    _ui.Draw().FillRect(track, theme.raised);
+    _ui.Draw().FillRect({track.left, track.top, track.left + track.Width() * std::clamp(*_card.progress, 0.0f, 1.0f), track.bottom},
+                        theme.needs);
+  }
+  // Passive log entries have no inert button; relevant entries remain full, focusable targets.
+  return _card.jump.kind != RailJump::Kind::None && _ui.Area(id, _area);
 }
 
 std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, RailForm _form)
 {
+  if (!m_prepared)
+  {
+    Prepare(_base);
+  }
+  m_prepared = false;
   const NeuronClient::Theme& theme = _ui.Colors();
-  const std::vector<RailCard> cards = RailCards(_base);
+  const std::vector<RailCard>& cards = m_cards;
   m_first = std::min(m_first, cards.empty() ? std::size_t{0} : cards.size() - 1);
-
-  _ui.Draw().FillRect(_area, theme.panel.WithAlpha(0.92f));
-  if (_form == RailForm::Column)
-  {
-    _ui.Draw().FillRect({_area.left, _area.top, _area.left + 1.0f, _area.bottom}, theme.mutedText.WithAlpha(0.28f));
-  }
-  else
-  {
-    _ui.Draw().FillRect({_area.left, _area.top, _area.right, _area.top + 1.0f}, theme.mutedText.WithAlpha(0.28f));
-  }
-
   const float gap = _ui.Pixels(CARD_GAP_MILLIMETERS);
   const float side = _ui.SpacingPixels();
-  const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
-  const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
+  const TextStyle bold = Small(_ui, NeuronClient::FontWeight::Bold);
+  const TextStyle regular = Small(_ui, NeuronClient::FontWeight::Regular);
+  const float line = _ui.Measure(L"0", regular, _area.Width()).height;
+  const float row = HeaderHeight(_ui);
+  const Rect header = {_area.left + side, _area.top, _area.right - side, std::min(_area.top + row, _area.bottom)};
+  const float glyph = _ui.Body().emPixels;
+  _ui.Draw().FillRect(header, theme.panel.WithAlpha(0.85f));
+  _ui.DrawGlyph(NeuronClient::Glyph::Lines,
+                {header.left + side * 0.5f, header.top + side * 0.5f, header.left + side * 0.5f + glyph, header.top + side * 0.5f + glyph},
+                theme.mutedText);
+  const float textLeft = header.left + glyph + side;
+  const float textRight = header.right - _ui.TargetPixels();
+  const float top = header.Center().y - line;
+  _ui.LabelLine({textLeft, top, textRight, top + line}, L"OPERATIONS", bold, theme.text);
+  const bool needsAttention = !m_attention.empty();
+  const std::wstring next = NextNewsOf(cards, _base.now, _base.startSinceMonday);
+  const std::wstring summary =
+    m_collapsed && !next.empty() ? std::format(L"{} attention · {}", m_attention.size(), next) : SummaryOf(cards);
+  _ui.LabelLine({textLeft, top + line, header.right - side * 0.5f, top + line * 2.0f}, summary, regular,
+                needsAttention ? theme.needs : theme.mutedText);
+  const Rect fold = {textRight, header.top, header.right, header.top + _ui.TargetPixels()};
+  _ui.LabelLine(fold, m_collapsed ? L"+" : L"−", bold, theme.accent);
+  if (_ui.Area(NeuronClient::MakeId("operations-fold"), header))
+  {
+    m_collapsed = !m_collapsed;
+  }
+  if (m_collapsed || _area.bottom <= header.bottom + line)
+  {
+    return std::nullopt;
+  }
 
-  // The heading row: "◆ EVENTS", the count of decisions in amber, and the buttons that page.
-  const float rowHeight = _ui.TargetPixels();
-  const Rect header = {_area.left + side, _area.top, _area.right - side, _area.top + rowHeight};
-  const float glyph = smallBold.emPixels;
-  _ui.DrawGlyph(NeuronClient::Glyph::Diamond,
-                {header.left, header.Center().y - glyph * 0.5f, header.left + glyph, header.Center().y + glyph * 0.5f}, theme.needs);
-  TextStyle title = smallBold;
-  title.emPixels = _ui.Body().emPixels * 1.25f;
-  _ui.LabelLine({header.left + glyph * 1.6f, header.top, header.right, header.bottom}, L"EVENTS", title, theme.text);
-  const auto decisions = static_cast<std::size_t>(std::ranges::count(cards, RailHeading::NeedsYou, &RailCard::heading));
-  const std::wstring count = std::format(L"{} {}", decisions, decisions == 1 ? L"DECISION" : L"DECISIONS");
-
-  // The paging buttons sit at the right of the heading; the count stands just left of them.
-  const float buttonWidth = rowHeight;
-  const Rect nextButton = {header.right - buttonWidth, header.top, header.right, header.bottom};
-  const Rect previousButton = {nextButton.left - buttonWidth, header.top, nextButton.left, header.bottom};
-  const float countLeft = header.left + glyph * 1.6f + _ui.Measure(L"EVENTS", title, header.Width()).width + side;
-  _ui.LabelLine({countLeft, header.top, previousButton.left, header.bottom}, count, smallRegular,
-                decisions > 0 ? theme.needs : theme.mutedText);
+  // Cards float over the world. The rail itself has no full-height opaque surface.
+  const Rect footer = {_area.left + side, std::max(header.bottom, _area.bottom - _ui.TargetPixels()), _area.right - side, _area.bottom};
+  const Rect nextButton = {footer.right - _ui.TargetPixels(), footer.top, footer.right, footer.bottom};
+  const Rect previousButton = {nextButton.left - _ui.TargetPixels(), footer.top, nextButton.left, footer.bottom};
+  _ui.LabelLine({footer.left, footer.top, previousButton.left, footer.bottom}, next, regular, theme.mutedText);
 
   std::optional<RailJump> jump;
   std::size_t shownEnd = m_first;
   if (_form == RailForm::Column)
   {
-    const float width = _area.Width() - 2.0f * side;
-    float y = header.bottom;
-    for (std::size_t i = m_first; i < cards.size(); ++i)
+    const float width = std::max(1.0f, _area.Width() - 2.0f * side);
+    float y = header.bottom + gap;
+    for (std::size_t index = m_first; index < cards.size(); ++index)
     {
-      const RailCard& card = cards[i];
-      // No heading over a section: each card names its kind (D178).
-      const float headingHeight = 0.0f;
+      const RailCard& card = cards[index];
       const float height = CardHeight(_ui, card, width);
-      if (y + headingHeight + height > _area.bottom - side && i > m_first)
+      if (y + height > footer.top - gap && index > m_first)
       {
         break;
       }
-      const Rect cardArea = {_area.left + side, y, _area.right - side, std::min(y + height, _area.bottom - side)};
-      if (DrawCard(_ui, cardArea, card, i, false))
+      const Rect cardArea = {_area.left + side, y, _area.right - side, std::min(y + height, footer.top - gap)};
+      // A tiny viewport never creates a target through the footer or draws text beyond it.
+      if (cardArea.Height() < line * 3.0f)
+      {
+        break;
+      }
+      if (DrawCard(_ui, cardArea, card, index, true))
       {
         jump = card.jump;
       }
       y += height + gap;
-      shownEnd = i + 1;
+      shownEnd = index + 1;
     }
   }
   else
   {
-    // The strip: one row of cards of one width, the section's name above each first card of it.
-    // No row of section names on the strip: the height is the phone's, and each card says its section
-    // in its own first line.
-    const float headingHeight = 0.0f;
-    const float top = header.bottom;
-    const float bottom = _area.bottom - gap;
     const float cardWidth = std::min(_ui.Pixels(STRIP_CARD_WIDTH_MILLIMETERS), _area.Width() - 2.0f * side);
     float x = _area.left + side;
-    for (std::size_t i = m_first; i < cards.size(); ++i)
+    for (std::size_t index = m_first; index < cards.size(); ++index)
     {
-      if (x + cardWidth > _area.right - side + 0.5f && i > m_first)
+      if (x + cardWidth > _area.right - side + 0.5f && index > m_first)
       {
         break;
       }
-      const RailCard& card = cards[i];
-      if (DrawCard(_ui, {x, top + headingHeight, x + cardWidth, bottom}, card, i, true))
+      const Rect cardArea = {x, header.bottom + gap, x + cardWidth, footer.top - gap};
+      if (cardArea.Height() < line * 3.0f)
       {
-        jump = card.jump;
+        break;
+      }
+      if (DrawCard(_ui, cardArea, cards[index], index, true))
+      {
+        jump = cards[index].jump;
       }
       x += cardWidth + gap;
-      shownEnd = i + 1;
+      shownEnd = index + 1;
     }
   }
 
-  // Paging: the buttons, a swipe across the strip or the column, or the wheel over it.
   const bool more = shownEnd < cards.size();
   int turn = 0;
   if (m_first > 0 && _ui.Button(NeuronClient::MakeId("rail-previous"), previousButton, _form == RailForm::Strip ? L"‹" : L"▲",
@@ -601,7 +780,6 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   }
   else if (turn < 0 && m_first > 0)
   {
-    // Back by as many as a page held, as near as can be known: one page's worth before this one.
     const std::size_t page = std::max<std::size_t>(1, shownEnd - m_first);
     m_first = m_first > page ? m_first - page : 0;
   }

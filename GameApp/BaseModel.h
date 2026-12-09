@@ -271,6 +271,7 @@ struct RailItem
   bool expires = false;                          // Decision: decideBy is when an offer expires (D120, ADR-033)
   std::optional<CommonLogic::SimTime> lightLeft; // a fact from a distance: its age runs from here
   RailJump jump;
+  std::optional<float> progress; // presentation of a reported active job; never simulation state
 };
 
 /// What the base view reads on one frame (SA.5): a base as the seat knows it, and the rail's items.

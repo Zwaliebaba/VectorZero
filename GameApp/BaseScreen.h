@@ -33,8 +33,9 @@ struct BaseLayout
 {
   bool landscape = false;
   NeuronClient::Rect topBar;
-  NeuronClient::Rect body; // the square the body is drawn in
-  NeuronClient::Rect queue;
+  NeuronClient::Rect world;                 // the canvas available to the universe before the body is inscribed
+  NeuronClient::Rect body;                  // the square the body is drawn in
+  NeuronClient::Rect queue;                 // compact construction entry, not a second queue panel
   std::optional<NeuronClient::Rect> ships;  // the ships strip, while the base has a ship
   std::vector<NeuronClient::Rect> shipRows; // by ship, those the strip has room for
   NeuronClient::Rect rail;
@@ -56,9 +57,8 @@ inline constexpr float PINCH_OUT_TO_SYSTEM_SHARE = 0.75f;
 inline constexpr float WHEEL_OUT_TO_SYSTEM_NOTCHES = 1.0f;
 
 /// The base view, or planet screen (SA.5, D85, D102, D103): the body drawn large and lit with its build
-/// sites on its surface and round its rim, the top bar with the pool and its age, the build queue,
-/// and the event rail (SA.6) on the right in landscape or along the bottom in portrait. A tapped site
-/// opens its sheet; a tapped card of the rail jumps to the place it concerns. It reads a BaseSnapshot
+/// sites on its surface and round its rim, shared resources and their age, and Operations (SA.6)
+/// on the right in landscape or along the bottom in portrait. A tapped site opens its sheet; a tapped card of the rail jumps to the place it concerns. It reads a BaseSnapshot
 /// and asks the base model through BaseOrders, and knows nothing else (ADR-030).
 class BaseScreen
 {
@@ -101,7 +101,7 @@ public:
     return m_send.Request();
   }
 
-  /// Does what a card of the rail asks: a site opens its sheet, the queue is marked, a place is marked.
+  /// Does what an Operations card asks: open the associated sheet, reveal work or mark a place.
   void Jump(const RailJump& _jump) noexcept;
 
   /// Whether the top bar offers "Briefing", the way to the seat screens. Under --base the base view
@@ -132,40 +132,19 @@ public:
     m_pulseSeconds = _seconds;
   }
 
-  /// One row of the build-queue panel (D180): a build, or an item of the Lab's queue (ADR-031).
-  struct QueueRow
-  {
-    ModuleKind sign = ModuleKind::Command;
-    std::wstring title;
-    std::wstring state;
-    bool underWay = false;
-    CommonLogic::SimTime finishes;
-    float progress = 0.0f;
-    std::optional<std::uint32_t> site; // the sheet a tap opens: the build's site, or the Lab's
-    bool research = false;
-  };
-  /// The build-queue panel's rows: up to three builds, then the Lab's queue, in landscape; the one
-  /// that finishes first in portrait (D180, ADR-031).
-  [[nodiscard]] static std::vector<QueueRow> QueueRows(const BaseSnapshot& _base, bool _landscape);
-
 private:
   void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result);
-  // Inside the system screen (D179, D180): the large name and its stats, and the queue and the ships
-  // as panels of the mockup's style.
+  // Compact identity, construction entry and the fleet, while it has ships.
   [[nodiscard]] float TitleHeight(const NeuronClient::Ui& _ui) const;
   void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
-  [[nodiscard]] float QueuePanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const;
-  void ShowQueuePanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+  void ShowBuildAction(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   [[nodiscard]] float ShipsPanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const;
   void ShowShipsPanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// "+ Queue construction" (D180): the site sheet on the first free site, or, with none free, a
   /// picker of the upgrades the built sites offer.
   void QueueConstruction(NeuronClient::Ui& _ui, const BaseSnapshot& _base);
   void ShowPool(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
-  void ShowSummary(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, bool _oneLine);
   void ShowBody(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
-  void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
-  void ShowShips(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// Whether this frame's input pinched or wheeled out past the base's widest (D165).
   [[nodiscard]] bool WentOut(const NeuronClient::Ui& _ui) noexcept;
 
@@ -182,10 +161,10 @@ private:
   float m_pinchShare = 1.0f;   // how far the pinch under way has closed, of where it started
   float m_wheelNotches = 0.0f; // the wheel towards the player, since the frame it last turned away
   bool m_wentOut = false;      // this pinch has already gone out to the map
+  std::size_t m_firstShip = 0;
+  std::optional<RailJump> m_fleetJump;
   EventRail m_rail;
-  std::optional<std::uint32_t> m_selected;  // the site whose sheet is open, ringed on the body
-  bool m_markQueue = false;                 // a card jumped to the queue
-  std::optional<std::uint32_t> m_markPlace; // a card jumped to another place of the group
+  std::optional<std::uint32_t> m_selected; // the site whose sheet is open, ringed on the body
   BaseLayout m_layout;
 };
 

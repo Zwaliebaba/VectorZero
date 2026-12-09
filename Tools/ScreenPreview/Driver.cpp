@@ -183,8 +183,9 @@ struct Screen
 {
   std::function<void(NeuronClient::Ui&)> show;
   std::function<void(CommonLogic::SimDuration)> advance;
-  std::function<void(std::int64_t)> wait;             // moves the wall clock, for the system screen's zoom
-  std::function<bool(const std::string&)> chooseBody; // the system screen glides onto the body of that name
+  std::function<void(std::int64_t)> wait;                                     // moves the wall clock, for the system screen's zoom
+  std::function<bool(const std::string&)> chooseBody;                         // the system screen glides onto the body of that name
+  std::function<std::optional<NeuronClient::Rect>(std::uint32_t)> siteTarget; // current site target; WALLS is the rim installation
 };
 
 class Driver
@@ -313,6 +314,39 @@ public:
     return true;
   }
 
+  void HoverAt(NeuronClient::Point _position)
+  {
+    NeuronClient::InputEvent hover;
+    hover.kind = NeuronClient::InputKind::Hover;
+    hover.position = _position;
+    Frame({hover});
+    Frame();
+  }
+
+  bool HoverSite(std::uint32_t _site)
+  {
+    const std::optional<NeuronClient::Rect> target = m_screen.siteTarget ? m_screen.siteTarget(_site) : std::nullopt;
+    if (!target.has_value())
+    {
+      std::fprintf(stderr, "::error::Driver: no site target %u to hover\n", _site);
+      return false;
+    }
+    HoverAt(target->Center());
+    return true;
+  }
+
+  bool TapSite(std::uint32_t _site)
+  {
+    const std::optional<NeuronClient::Rect> target = m_screen.siteTarget ? m_screen.siteTarget(_site) : std::nullopt;
+    if (!target.has_value())
+    {
+      std::fprintf(stderr, "::error::Driver: no site target %u on screen\n", _site);
+      return false;
+    }
+    TapAt(target->Center());
+    return true;
+  }
+
   void Dump(const std::string& _path) const
   {
     std::ofstream out(_path);
@@ -394,6 +428,15 @@ struct BaseScene
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, fixture.Orders()));
     };
     made.advance = [this](CommonLogic::SimDuration _duration) { fixture.AdvanceTo(fixture.Now() + _duration); };
+    made.siteTarget = [this](std::uint32_t _site) -> std::optional<NeuronClient::Rect>
+    {
+      const GameApp::BaseLayout& layout = screen.Layout();
+      if (_site == GameApp::WALLS)
+      {
+        return layout.walls;
+      }
+      return _site < layout.siteMarks.size() ? std::optional{layout.siteMarks[_site]} : std::nullopt;
+    };
     return made;
   }
 };
@@ -456,6 +499,15 @@ struct RunBaseScene
       now = now + _duration;
       run.CatchUp(now);
     };
+    made.siteTarget = [this](std::uint32_t _site) -> std::optional<NeuronClient::Rect>
+    {
+      const GameApp::BaseLayout& layout = screen.Layout();
+      if (_site == GameApp::WALLS)
+      {
+        return layout.walls;
+      }
+      return _site < layout.siteMarks.size() ? std::optional{layout.siteMarks[_site]} : std::nullopt;
+    };
     return made;
   }
 };
@@ -494,6 +546,21 @@ struct RunSystemScene
       now = now + _duration;
       run.CatchUp(now);
     };
+    made.siteTarget = [this](std::uint32_t _site) -> std::optional<NeuronClient::Rect>
+    {
+      const auto subject = screen.Zoom().Subject();
+      const GameApp::BaseScreen* planet = subject.has_value() ? screen.PlanetScreen(*subject) : nullptr;
+      if (planet == nullptr || screen.Zoom().ShowsMap())
+      {
+        return std::nullopt;
+      }
+      const GameApp::BaseLayout& layout = planet->Layout();
+      if (_site == GameApp::WALLS)
+      {
+        return layout.walls;
+      }
+      return _site < layout.siteMarks.size() ? std::optional{layout.siteMarks[_site]} : std::nullopt;
+    };
     made.wait = [this](std::int64_t _milliseconds) { wallMilliseconds += _milliseconds; };
     made.chooseBody = [this](const std::string& _name)
     {
@@ -519,8 +586,9 @@ void Usage()
                        "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
                        "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
                        "system-run-offers|topbar-stores> "
-                       "<phone|tablet|desktop> [action...]\n"
-                       "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
+                       "<phone|tablet|desktop|native|hd|qhd|720p|ultrawide|touch> [action...]\n"
+                       "actions: tap:Text  line:TextPrefix  at:X,Y  hover:X,Y  hover-site:N  site:N  walls  key:N  advance:Minutes  "
+                       "wait:Milliseconds  body:Name  pinch:Share  "
                        "twist:Degrees  press:Q|E|R|F|Home  hint  frame  dump:path.json\n");
 }
 
@@ -736,6 +804,15 @@ int Run(int _argc, char** _argv)
     viewport = {1916.0f, 1080.0f};
     pixelsPerMillimeter = 144.0 / 25.4;
   }
+  else if (size == "hd" || size == "qhd" || size == "720p" || size == "ultrawide" || size == "touch")
+  {
+    viewport = size == "hd"          ? NeuronClient::Size{1920.0f, 1080.0f}
+               : size == "qhd"       ? NeuronClient::Size{2560.0f, 1440.0f}
+               : size == "720p"      ? NeuronClient::Size{1280.0f, 720.0f}
+               : size == "ultrawide" ? NeuronClient::Size{3440.0f, 1440.0f}
+                                     : NeuronClient::Size{1280.0f, 800.0f};
+    pixelsPerMillimeter = (size == "touch" ? 144.0 : 96.0) / 25.4;
+  }
   else if (size == "desktop")
   {
     viewport = {3200.0f, 2000.0f};
@@ -817,12 +894,13 @@ int Run(int _argc, char** _argv)
     {
       failures += driver.TapText(Wide(action.substr(5)), true) ? 0 : 1;
     }
-    else if (action.starts_with("at:"))
+    else if (action.starts_with("at:") || action.starts_with("hover:"))
     {
       float x = 0.0f;
       float y = 0.0f;
       const char* const end = action.data() + action.size();
-      const auto horizontal = std::from_chars(action.data() + 3, end, x);
+      const std::size_t prefix = action.starts_with("hover:") ? 6 : 3;
+      const auto horizontal = std::from_chars(action.data() + prefix, end, x);
       if (horizontal.ec != std::errc{} || horizontal.ptr == end || *horizontal.ptr != ',')
       {
         Usage();
@@ -834,7 +912,28 @@ int Run(int _argc, char** _argv)
         Usage();
         return 2;
       }
-      driver.TapAt({x, y});
+      if (action.starts_with("hover:"))
+      {
+        driver.HoverAt({x, y});
+      }
+      else
+      {
+        driver.TapAt({x, y});
+      }
+    }
+    else if (action.starts_with("site:"))
+    {
+      const int site = std::stoi(action.substr(5));
+      failures += site > 0 && driver.TapSite(static_cast<std::uint32_t>(site - 1)) ? 0 : 1;
+    }
+    else if (action.starts_with("hover-site:"))
+    {
+      const int site = std::stoi(action.substr(11));
+      failures += site > 0 && driver.HoverSite(static_cast<std::uint32_t>(site - 1)) ? 0 : 1;
+    }
+    else if (action == "walls")
+    {
+      failures += driver.TapSite(GameApp::WALLS) ? 0 : 1;
     }
     else if (action.starts_with("key:"))
     {

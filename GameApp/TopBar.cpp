@@ -443,6 +443,8 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
                         ? L"Last report: " + ClockText(*_facts.pool.reportedAt, _facts.now, _facts.startSinceMonday) + L" · " +
                             DurationText(_facts.now - *_facts.pool.reportedAt) + L" old. Figures are not live."
                         : std::wstring(L"Live local stores. Net production is measured per simulation day."));
+        explanation =
+          (_facts.tab == SystemTab::SystemMap ? L"Home region stores.\n" : L"Selected outpost's region stores.\n") + explanation;
       }
       else
       {

@@ -111,9 +111,11 @@ void Build(BaseFixture& _fixture, ModuleKind _kind)
 class BaseHarness
 {
 public:
-  explicit BaseHarness(NeuronClient::Size _viewport, BaseFixture::Moment _moment = BaseFixture::Moment::Start)
+  explicit BaseHarness(NeuronClient::Size _viewport, BaseFixture::Moment _moment = BaseFixture::Moment::Start,
+                       double _pixelsPerMillimeter = PIXELS_PER_MILLIMETER)
     : m_ui(HalfEmMeasure),
       m_viewport(_viewport),
+      m_pixelsPerMillimeter(_pixelsPerMillimeter),
       m_fixture(_moment)
   {
   }
@@ -121,7 +123,7 @@ public:
   GameApp::BaseScreenResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})
   {
     m_draw.Clear();
-    m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true}, _input}, m_draw);
+    m_ui.Begin({m_viewport, {m_pixelsPerMillimeter, true}, _input}, m_draw);
     const GameApp::BaseSnapshot snapshot = m_fixture.Snapshot();
     const GameApp::BaseScreenResult result = m_screen.Show(m_ui, m_ui.Bounds(), snapshot, m_fixture.Orders());
     m_ui.End();
@@ -165,6 +167,10 @@ public:
   {
     return m_screen;
   }
+  [[nodiscard]] std::optional<NeuronClient::WidgetId> KeyboardFocus() const noexcept
+  {
+    return m_ui.KeyboardFocus();
+  }
   [[nodiscard]] GameApp::BaseScreen& EditScreen() noexcept
   {
     return m_screen;
@@ -182,6 +188,7 @@ private:
   NeuronClient::Ui m_ui;
   NeuronClient::DrawList m_draw;
   NeuronClient::Size m_viewport;
+  double m_pixelsPerMillimeter;
   BaseFixture m_fixture;
   GameApp::BaseScreen m_screen;
 };
@@ -917,7 +924,7 @@ public:
 TEST_CLASS(EventRailTests)
 {
 public:
-  TEST_METHOD(SectionsComeInTheOrderOfD92)
+  TEST_METHOD(OperationsPrioritizeDecisionsThenActiveAndUpcomingThenIntelligence)
   {
     BaseSnapshot base;
     base.now = At(60);
@@ -939,35 +946,42 @@ public:
       }
       return out;
     }();
-    const std::vector<std::wstring> expected = {L"Urgent", L"Open", L"Newer", L"Older", L"Flying", L"Due", L"Flying"};
+    const std::vector<std::wstring> expected = {L"Urgent", L"Open", L"Flying", L"Due", L"Newer", L"Older"};
     Assert::AreEqual(expected.size(), titles.size());
     for (std::size_t i = 0; i < expected.size(); ++i)
     {
       Assert::AreEqual(expected[i], titles[i]);
     }
-    Assert::IsTrue(cards.back().heading == RailHeading::NextNews);
+    Assert::IsFalse(std::ranges::any_of(cards, [](const GameApp::RailCard& _card) { return _card.heading == RailHeading::NextNews; }));
     Assert::AreEqual(std::wstring(L"No deadline"), cards[1].when);
     Assert::IsTrue(cards[0].when.starts_with(L"Decide by"));
   }
 
-  TEST_METHOD(TheQueueIsComingUpAndSetsTheNextNews)
+  TEST_METHOD(ActiveConstructionAppearsOnceWithProgressAndItsSite)
   {
     BaseFixture fixture(BaseFixture::Moment::Start);
-    Assert::IsTrue(GameApp::RailCards(fixture.Snapshot()).back().title == L"Nothing is due");
-    Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
-    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(fixture.Snapshot());
-    Assert::IsTrue(std::ranges::any_of(cards, [](const GameApp::RailCard& _card)
-                                       { return _card.heading == RailHeading::ComingUp && _card.title == L"Lab 1 finished"; }));
-    Assert::AreEqual(std::wstring(L"Lab 1 finished"), cards.back().title);
-    Assert::AreEqual(std::wstring(L"07:08"), cards.back().when);
+    const std::uint32_t site = FreeSite(fixture.Snapshot());
+    Assert::IsTrue(fixture.Enqueue(site, ModuleKind::Lab));
+    const BaseSnapshot start = fixture.Snapshot();
+    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(start);
+    const auto job = std::ranges::find(cards, L"Lab 1", &GameApp::RailCard::title);
+    Assert::IsTrue(job != cards.end());
+    Assert::IsTrue(job->heading == RailHeading::InFlight);
+    Assert::IsTrue(job->progress.has_value());
+    Assert::AreEqual(0.0f, *job->progress);
+    Assert::IsTrue(job->when.ends_with(L"left"));
+    Assert::IsTrue(job->jump.kind == GameApp::RailJump::Kind::Site && job->jump.index == site);
+    Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(std::ranges::count(cards, L"Lab 1", &GameApp::RailCard::title)));
+    fixture.AdvanceTo(start.now + CommonLogic::SimDuration::Milliseconds(start.queue.front().duration.InMilliseconds() / 2));
+    const auto later = GameApp::RailCards(fixture.Snapshot());
+    const auto half = std::ranges::find(later, L"Lab 1", &GameApp::RailCard::title);
+    Assert::IsTrue(half != later.end() && half->progress.has_value());
+    Assert::AreEqual(0.5f, *half->progress, 0.001f);
   }
 
-  // The Lab's queue is set in motion like a build (D50): each item is coming up, and the soonest is
-  // the next news, where the rail said "Nothing is due" before (SA.7).
-  TEST_METHOD(ResearchIsComingUpAndSetsTheNextNews)
+  TEST_METHOD(ResearchSharesTheActiveAndUpcomingOperationsSource)
   {
-    BaseFixture fixture(BaseFixture::Moment::Start);
-    BaseSnapshot base = fixture.Snapshot();
+    BaseSnapshot base = BaseFixture(BaseFixture::Moment::Start).Snapshot();
     base.queue.clear();
     GameApp::BaseResearchEntry settler;
     settler.item = CommonLogic::ResearchItem::SettlerShip;
@@ -980,15 +994,30 @@ public:
     guard.finishes = settler.finishes + settler.duration;
     base.research = {settler, guard};
     const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base);
-    const auto comingUp = [&cards](std::wstring_view _title)
-    {
-      return std::ranges::any_of(cards, [_title](const GameApp::RailCard& _card)
-                                 { return _card.heading == RailHeading::ComingUp && _card.title == _title; });
-    };
-    Assert::IsTrue(comingUp(L"Settler ship researched"));
-    Assert::IsTrue(comingUp(L"Guard ship researched"));
-    Assert::IsTrue(cards.back().heading == RailHeading::NextNews);
-    Assert::AreEqual(std::wstring(L"Settler ship researched"), cards.back().title);
+    const auto active = std::ranges::find(cards, L"Research: Settler ship", &GameApp::RailCard::title);
+    const auto waiting = std::ranges::find(cards, L"Research: Guard ship", &GameApp::RailCard::title);
+    Assert::IsTrue(active != cards.end() && waiting != cards.end());
+    Assert::IsTrue(active->heading == RailHeading::InFlight && active->progress.has_value());
+    Assert::IsTrue(waiting->heading == RailHeading::ComingUp && !waiting->progress.has_value());
+    Assert::IsTrue(waiting->when.starts_with(L"Due"));
+    Assert::IsFalse(std::ranges::any_of(cards, [](const GameApp::RailCard& _card) { return _card.heading == RailHeading::NextNews; }));
+  }
+
+  TEST_METHOD(RepeatedEventsAreCoalescedButDifferentTimesAndDestinationsStay)
+  {
+    BaseSnapshot base;
+    RailItem event = Item(RailSection::News, L"Report received", At(10));
+    event.jump = {GameApp::RailJump::Kind::Site, 1};
+    base.rail = {event, event};
+    RailItem later = event;
+    later.at = At(20);
+    base.rail.push_back(later);
+    RailItem other = event;
+    other.jump.index = 2;
+    base.rail.push_back(other);
+    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base, 10);
+    Assert::AreEqual(std::size_t{3}, cards.size());
+    Assert::IsTrue(cards.front().at == At(20));
   }
 
   TEST_METHOD(AFullStoreThatStillFillsIsAWarning)
@@ -1011,6 +1040,73 @@ public:
     Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
     cards = GameApp::RailCards(fixture.Snapshot());
     Assert::AreEqual(std::ptrdiff_t{0}, static_cast<std::ptrdiff_t>(warnings()));
+  }
+
+  TEST_METHOD(OnlyADepletedStoreWithNetConsumptionCreatesACriticalShortage)
+  {
+    BaseSnapshot base = BaseFixture(BaseFixture::Moment::Start).Snapshot();
+    base.pool.materials.amountTenths = 0;
+    base.pool.materials.ratePerDayTenths = -10;
+    const auto cards = GameApp::RailCards(base);
+    Assert::IsTrue(cards.front().title == L"Materials depleted" && cards.front().critical);
+    Assert::IsTrue(cards.front().heading == RailHeading::NeedsYou);
+    Assert::IsTrue(cards.front().jump.kind == GameApp::RailJump::Kind::Site && cards.front().jump.index == 1u);
+    for (const std::int64_t rate : {0, 10})
+    {
+      base.pool.materials.ratePerDayTenths = rate;
+      const auto recovering = GameApp::RailCards(base);
+      Assert::IsFalse(std::ranges::any_of(recovering, [](const GameApp::RailCard& _card) { return _card.critical; }));
+    }
+    base.pool.materials.amountTenths = 1;
+    base.pool.materials.ratePerDayTenths = -10;
+    const auto low = GameApp::RailCards(base);
+    Assert::IsFalse(std::ranges::any_of(low, [](const GameApp::RailCard& _card) { return _card.critical; }));
+  }
+
+  TEST_METHOD(AnElapsedReportRemainsPendingUntilTheSimulationReportsCompletion)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
+    BaseSnapshot stale = fixture.Snapshot();
+    stale.now = stale.queue.front().finishes + SimDuration::Minutes(5);
+    const auto cards = GameApp::RailCards(stale);
+    const auto job = std::ranges::find(cards, L"Lab 1", &GameApp::RailCard::title);
+    Assert::IsTrue(job != cards.end());
+    Assert::IsTrue(job->when == L"Awaiting report" && job->progress == 1.0f);
+    Assert::AreEqual(std::size_t{1}, stale.queue.size(), L"UI never completes an authoritative queue");
+  }
+
+  TEST_METHOD(NewAttentionRevealsOperationsOnceAndIdenticalReportsDoNotReopenIt)
+  {
+    NeuronClient::Ui ui(HalfEmMeasure);
+    NeuronClient::DrawList draw;
+    GameApp::EventRail rail;
+    BaseSnapshot base;
+    const NeuronClient::Rect area{0.0f, 0.0f, 800.0f, 1200.0f};
+    const auto frame = [&](const std::vector<NeuronClient::InputEvent>& _input = {})
+    {
+      draw.Clear();
+      ui.Begin({{800.0f, 1200.0f}, {10.0, true}, _input}, draw);
+      static_cast<void>(rail.Show(ui, area, base, GameApp::RailForm::Column));
+      ui.End();
+    };
+    frame();
+    NeuronClient::InputEvent tap;
+    tap.kind = NeuronClient::InputKind::Tap;
+    tap.position = {400.0f, 30.0f};
+    frame({tap});
+    Assert::IsTrue(rail.Collapsed());
+    RailItem decision = Item(RailSection::Decision, L"Unknown contact", At(10));
+    decision.jump = {GameApp::RailJump::Kind::Site, 0};
+    base.rail.push_back(decision);
+    rail.Prepare(base);
+    frame();
+    Assert::IsFalse(rail.Collapsed());
+    frame({tap});
+    Assert::IsTrue(rail.Collapsed());
+    base.rail.push_back(decision);
+    frame();
+    Assert::IsTrue(rail.Collapsed(), L"Repeated reports do not repeatedly interrupt the player");
   }
 
   TEST_METHOD(EveryFactFromAfarCarriesItsAge)
@@ -1059,11 +1155,123 @@ public:
       {
         Assert::AreEqual(viewport.width, layout.rail.right);
         Assert::IsTrue(layout.rail.left > viewport.width * 0.5f);
-        Assert::IsTrue(layout.rail.bottom == viewport.height);
+        Assert::IsTrue(layout.rail.bottom < viewport.height, L"Operations uses only its content height");
       }
-      Assert::IsTrue(harness.Shows(L"EVENTS"));
+      Assert::IsTrue(harness.Shows(L"OPERATIONS"));
       Assert::IsTrue(harness.Shows(L"LIVE"));
     }
+  }
+
+  TEST_METHOD(TheWorldOwnsMostOfTheDefaultLandscapeCanvas)
+  {
+    for (const NeuronClient::Size viewport : {BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport);
+      static_cast<void>(harness.Frame());
+      const GameApp::BaseLayout& layout = harness.Screen().Layout();
+      Assert::IsTrue(layout.world.Width() >= viewport.width * 0.70f);
+      Assert::IsFalse(layout.sheet.has_value());
+      Assert::IsFalse(layout.ships.has_value());
+      Assert::IsFalse(harness.ShowsStarting(L"BUILD QUEUE"));
+      Assert::IsTrue(harness.Shows(L"Build / upgrade"));
+    }
+  }
+
+  TEST_METHOD(DesktopResolutionSweepKeepsWorldActionsAndMarkersAccessible)
+  {
+    constexpr double DESKTOP_PIXELS_PER_MILLIMETER = 96.0 / 25.4;
+    for (const NeuronClient::Size viewport : {NeuronClient::Size{1920.0f, 1080.0f}, NeuronClient::Size{2560.0f, 1440.0f},
+                                              NeuronClient::Size{1280.0f, 720.0f}, NeuronClient::Size{3440.0f, 1440.0f}})
+    {
+      BaseHarness harness(viewport, BaseFixture::Moment::Start, DESKTOP_PIXELS_PER_MILLIMETER);
+      static_cast<void>(harness.Frame());
+      const GameApp::BaseLayout& layout = harness.Screen().Layout();
+      Assert::IsTrue(layout.world.Width() >= viewport.width * 0.70f);
+      const NeuronClient::Rect screen{0.0f, 0.0f, viewport.width, viewport.height};
+      Assert::IsTrue(screen.Contains(layout.queue.Center()));
+      Assert::IsTrue(layout.queue.bottom <= viewport.height);
+      for (const NeuronClient::Rect& mark : layout.siteMarks)
+      {
+        Assert::IsTrue(mark.left >= layout.world.left && mark.right <= layout.world.right);
+        Assert::IsTrue(mark.top >= layout.world.top && mark.bottom <= layout.world.bottom);
+        Assert::IsFalse(Overlaps(mark, layout.rail));
+      }
+      static_cast<void>(harness.TapAt(layout.siteMarks[1].Center()));
+      Assert::IsTrue(harness.Screen().SheetSite() == 1u);
+      Assert::IsTrue(harness.Shows(L"Upgrade to Mine 2"));
+    }
+  }
+
+  TEST_METHOD(AStartedBuildRequiresConfirmationBeforeLosingItsHalfRefund)
+  {
+    BaseHarness harness(BASE_TABLET);
+    const std::uint32_t site = FreeSite(harness.Fixture().Snapshot());
+    Assert::IsTrue(harness.Fixture().Enqueue(site, ModuleKind::Shipyard));
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[site].Center()));
+    static_cast<void>(harness.Tap(L"Cancel build"));
+    Assert::AreEqual(std::size_t{1}, harness.Fixture().Snapshot().queue.size());
+    Assert::IsTrue(harness.Shows(L"Confirm cancellation"));
+    static_cast<void>(harness.Tap(L"Keep build"));
+    Assert::AreEqual(std::size_t{1}, harness.Fixture().Snapshot().queue.size());
+    static_cast<void>(harness.Tap(L"Cancel build"));
+    static_cast<void>(harness.Tap(L"Confirm cancellation"));
+    Assert::IsTrue(harness.Fixture().Snapshot().queue.empty());
+    Assert::IsFalse(harness.Screen().SheetSite().has_value());
+  }
+
+  TEST_METHOD(OperationsCollapsesWithoutChangingSimulationOrSelection)
+  {
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    const auto queue = harness.Fixture().Snapshot().queue.size();
+    const float expanded = harness.Screen().Layout().rail.Height();
+    static_cast<void>(harness.Tap(L"OPERATIONS"));
+    const float collapsed = harness.Screen().Layout().rail.Height();
+    Assert::IsTrue(collapsed < expanded);
+    Assert::AreEqual(queue, harness.Fixture().Snapshot().queue.size());
+    Assert::IsFalse(harness.Screen().SheetSite().has_value());
+    static_cast<void>(harness.Tap(L"OPERATIONS"));
+    Assert::AreEqual(expanded, harness.Screen().Layout().rail.Height());
+  }
+
+  TEST_METHOD(ASelectedFacilityDisclosesItsLabelAndKeepsTheWorldVisible)
+  {
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Shows(L"Mine 1"));
+    const NeuronClient::Point mine = harness.Screen().Layout().siteMarks[1].Center();
+    static_cast<void>(harness.TapAt(mine));
+    Assert::IsTrue(harness.Screen().SheetSite() == 1u);
+    Assert::IsTrue(harness.Screen().Layout().sheet.has_value());
+    Assert::IsTrue(harness.Screen().Layout().world.Width() > BASE_TABLET.width * 0.50f);
+    Assert::IsTrue(harness.Shows(L"Mine 1"));
+    static_cast<void>(harness.Tap(L"Cancel"));
+    Assert::IsFalse(harness.Screen().Layout().sheet.has_value());
+  }
+
+  TEST_METHOD(AKeyboardFocusedFacilityLabelStaysAvailableAndOpensItsContext)
+  {
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    NeuronClient::InputEvent tab;
+    tab.kind = NeuronClient::InputKind::KeyDown;
+    tab.key = NeuronClient::Key::Tab;
+    const auto mineLabel = NeuronClient::MakeId("base-site-label", 1);
+    for (int step = 0; step < 40 && harness.KeyboardFocus() != mineLabel; ++step)
+    {
+      static_cast<void>(harness.Frame({tab}));
+      static_cast<void>(harness.Frame());
+    }
+    Assert::IsTrue(harness.KeyboardFocus() == mineLabel);
+    Assert::IsTrue(harness.Shows(L"Mine 1"));
+    Assert::IsTrue(harness.Screen().Layout().siteLabels[1].Width() > 0.0f);
+    NeuronClient::InputEvent enter;
+    enter.kind = NeuronClient::InputKind::KeyDown;
+    enter.key = NeuronClient::Key::Enter;
+    static_cast<void>(harness.Frame({enter}));
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Screen().SheetSite() == 1u);
   }
 
   TEST_METHOD(EverySiteIsAFullTargetAndNoLabelCoversAnother)

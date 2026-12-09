@@ -31,7 +31,7 @@ STUB_HEADERS = ['windows.h', 'd3d12.h', 'dxgi1_6.h', 'wrl/client.h']
 # name breaks the Windows build; the stand-in does the same, so that it breaks here too.
 STUB_TEXT = {'windows.h': '#define far\n#define near\n'}
 
-INTER = Path('/usr/share/fonts/opentype/inter')
+INTER = Path(os.environ.get('SCREEN_PREVIEW_FONTS', '/usr/share/fonts/opentype/inter'))
 OUT = Path(os.environ.get('SCREEN_PREVIEW_OUT', Path.home() / '.cache' / 'VectorZero' / 'ScreenPreview'))
 DRIVER = OUT / 'Driver'
 FONT_WIDTH_COUNT = 0x3000

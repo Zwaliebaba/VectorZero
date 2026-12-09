@@ -37,6 +37,7 @@ public:
   void Close() noexcept
   {
     m_site.reset();
+    m_confirmCancel = false;
   }
   [[nodiscard]] std::optional<std::uint32_t> Site() const noexcept
   {
@@ -51,6 +52,10 @@ public:
                        std::span<const ResearchOffer> _research = {});
 
 private:
+  /// Queued cancellation is reversible; started work first explains and confirms its actual refund.
+  bool CancelRequested(NeuronClient::Ui& _ui, NeuronClient::WidgetId _id, const NeuronClient::Rect& _area, const ModuleCost& _refund,
+                       bool _underWay);
+
   void ShowResearch(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base,
                     std::span<const ResearchOffer> _research, SiteSheetResult& _result);
 
@@ -61,8 +66,9 @@ private:
   void ShowFactRows(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer);
 
   std::optional<std::uint32_t> m_site;
-  std::size_t m_choice = 0; // the offer shown, by index
-  std::size_t m_tab = 0;    // on a built Shipyard or Lab: 0 its ships or research, 1 its next level
+  bool m_confirmCancel = false; // a started build returns only half its cost (D126)
+  std::size_t m_choice = 0;     // the offer shown, by index
+  std::size_t m_tab = 0;        // on a built Shipyard or Lab: 0 its ships or research, 1 its next level
 };
 
 } // namespace GameApp

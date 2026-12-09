@@ -425,7 +425,7 @@ public:
         // off, and its body keeps its target (2.18).
         Assert::IsTrue(bench.Shows(L"MARROW"), L"A far place is in the view, tagged");
       }
-      Assert::IsTrue(bench.Shows(L"Your first build: Mine 2") || bench.ShowsStarting(L"EVENTS · "),
+      Assert::IsTrue(bench.Shows(L"Your first build: Mine 2") || bench.ShowsStarting(L"OPERATIONS"),
                      L"The rail stays on the map: a column, or a sheet in portrait");
     }
   }
@@ -824,15 +824,11 @@ public:
   {
     SystemBench bench(SYSTEM_TABLET);
     static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.Shows(L"HOLLIN / HOME GROUP"));
-    Assert::IsTrue(bench.Shows(L"CRADLE"));
-    Assert::IsTrue(bench.Shows(L"Home outpost"));
-    Assert::IsTrue(bench.Shows(L"LIVE"), L"The seat is at Cradle, so its pool is live");
-    Assert::IsTrue(bench.Shows(L"Command level") && bench.Shows(L"Build sites") && bench.Shows(L"Staff assigned"));
-    Assert::IsTrue(bench.Shows(L"Light to Veil"), L"The nearest other place of the group, from the client's system");
-    Assert::IsTrue(bench.Shows(L"Command  LV 1"));
-    Assert::IsTrue(bench.Shows(L"Build site 04"));
-    Assert::IsTrue(bench.Shows(L"Select a site to manage construction"));
+    Assert::IsTrue(bench.Shows(L"Cradle"));
+    Assert::IsTrue(bench.Shows(L"Home outpost · LIVE"), L"The seat is at Cradle, so its pool is live");
+    Assert::IsTrue(bench.ShowsStarting(L"Command 1 · sites 3/6"));
+    Assert::IsTrue(bench.Shows(L"4 available"), L"Personnel commitments are shown in the shared resource bar");
+    Assert::IsTrue(bench.Shows(L"Build / upgrade"));
     const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
     Assert::IsTrue(home != nullptr && home->Layout().title.has_value());
   }
@@ -843,20 +839,20 @@ public:
     {
       SystemBench bench(viewport);
       static_cast<void>(bench.Frame());
-      Assert::IsTrue(bench.Shows(L"BUILD QUEUE") && bench.Shows(L"0 / 2 SLOTS"));
-      static_cast<void>(bench.Tap(L"Queue construction"));
+      Assert::IsFalse(bench.Shows(L"BUILD QUEUE"), L"Construction is listed once in Operations");
+      static_cast<void>(bench.Tap(L"Build / upgrade"));
       const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
       Assert::IsTrue(home != nullptr && home->SheetSite() == 3u, L"Sites 0 to 2 are built; 3 is the first free");
     }
   }
 
-  TEST_METHOD(TheShipsPanelIsACountWithNoShips)
+  TEST_METHOD(AnEmptyFleetDoesNotReserveAPanel)
   {
     SystemBench bench(SYSTEM_TABLET);
     static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.Shows(L"SHIPS") && bench.Shows(L"NONE"));
+    Assert::IsFalse(bench.Shows(L"SHIPS") && bench.Shows(L"NONE"));
     const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
-    Assert::IsTrue(home != nullptr && home->Layout().ships.has_value() && home->Layout().shipRows.empty());
+    Assert::IsTrue(home != nullptr && !home->Layout().ships.has_value() && home->Layout().shipRows.empty());
   }
 
   TEST_METHOD(TheFirstBuildIsAHintNotADecision)
@@ -865,9 +861,9 @@ public:
     // free-sites nudge it was is the chamberlain's first hint now (SA.7).
     SystemBench bench(SYSTEM_TABLET);
     static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.Shows(L"HINT"));
+    Assert::IsTrue(bench.Shows(L"GUIDANCE"));
     Assert::IsTrue(bench.Shows(L"Your first build: Mine 2"));
-    Assert::IsTrue(bench.Shows(L"0 DECISIONS"));
+    Assert::IsTrue(bench.Shows(L"No pending operations"));
   }
 };
 
@@ -885,6 +881,10 @@ public:
 
     // Mine 2 sent: the hint turns to the Shipyard, on a free site.
     bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Mine);
+    NeuronClient::InputEvent escape;
+    escape.kind = NeuronClient::InputKind::KeyDown;
+    escape.key = NeuronClient::Key::Escape;
+    static_cast<void>(bench.Frame({escape}));
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"Next: a Shipyard on a free site"));
     Assert::IsFalse(bench.Shows(L"Your first build: Mine 2"));
@@ -904,8 +904,9 @@ public:
     bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Shipyard);
     bench.HearLabStands();
     static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.Shows(L"HINT"));
-    Assert::IsTrue(bench.Shows(L"0 DECISIONS"), L"D182: a hint is not counted as a decision");
+    Assert::IsTrue(bench.Shows(L"GUIDANCE"));
+    Assert::IsTrue(bench.Shows(L"No pending operations") || bench.ShowsStarting(L"0 attention"),
+                   L"D182: a hint is not counted as a decision");
     static_cast<void>(bench.Tap(L"Set a standing order for unknown ships"));
     const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
     Assert::IsTrue(home != nullptr && home->StandingSheet() == CommonLogic::SituationKind::UnknownContactInbound);

@@ -187,20 +187,10 @@ BaseSnapshot SystemScreen::RailOver(const Pane* _owner, const SeatFeed& _feed, S
     {
       ofThere(item);
     }
-    // The rail makes the owner's builds from its queue; another's are made here, as the rail would.
-    for (const BaseQueueEntry& entry : pane.snapshot.queue)
+    // Every outpost uses the same queue projection, including the Lab and Shipyard.
+    for (RailItem& operation : OperationRailItems(pane.snapshot))
     {
-      RailItem build;
-      build.section = RailSection::ComingUp;
-      build.title = ModuleLevelName(entry.kind, entry.level) + L" finished";
-      build.detail = entry.UnderWay() ? std::wstring(L"Building now.") : std::wstring(L"Waiting in the queue.");
-      build.at = entry.finishes;
-      build.jump = {RailJump::Kind::Site, entry.site, {}};
-      ofThere(std::move(build));
-    }
-    for (RailItem& research : ResearchRailItems(pane.snapshot))
-    {
-      ofThere(std::move(research));
+      ofThere(std::move(operation));
     }
   }
   rail.rail.insert(rail.rail.end(), m_raids.begin(), m_raids.end());
@@ -539,6 +529,9 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   const bool landscape = m_layout.landscape;
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
+  const Pane* home = m_panes.empty() ? nullptr : &m_panes.front();
+  const BaseSnapshot rail = RailOver(home, _frame.feed, _startSinceMonday);
+  m_rail.Prepare(rail);
 
   // Landscape: the rail a column on the right and the footer along the foot. Portrait: the rail a
   // strip along the bottom, the footer above it (D103, D178).
@@ -550,8 +543,10 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   if (landscape)
   {
     footer = {_area.left, _area.bottom - footerHeight, _area.right, _area.bottom};
-    railArea = {_area.right - EventRail::ColumnWidth(_ui, _area.Width()), _area.top, _area.right, footer.top};
-    mapArea = {_area.left, _area.top, railArea.left, footer.top};
+    const float width = EventRail::ColumnWidth(_ui, _area.Width());
+    const float height = m_rail.Height(_ui, rail, RailForm::Column, width, footer.top - _area.top);
+    railArea = {_area.right - width, _area.top, _area.right, _area.top + height};
+    mapArea = {_area.left, _area.top, m_rail.Collapsed() ? _area.right : railArea.left, footer.top};
   }
   else
   {
@@ -603,7 +598,8 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   // was beside the Tilted and Flat switch; in portrait it takes the row.
   const float controlsWidth = std::min(mapArea.Width() * (landscape ? 0.2f : 0.52f), target * (landscape ? 3.6f : 6.6f));
   const float controlRows = 2.0f;
-  m_layout.controls = {mapArea.right - inset - controlsWidth, mapArea.top + inset, mapArea.right - inset,
+  const float controlsRight = landscape && m_rail.Collapsed() ? railArea.left - spacing : mapArea.right - inset;
+  m_layout.controls = {controlsRight - controlsWidth, mapArea.top + inset, controlsRight,
                        mapArea.top + inset + target * controlRows + spacing * 0.5f * (controlRows - 1.0f)};
   if (landscape && m_layout.title.right > m_layout.controls.left - spacing)
   {
@@ -660,7 +656,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     covered.push_back(*m_layout.sheet);
   }
   const bool railSheet = !landscape && m_railOpen;
-  if (railSheet)
+  if (railSheet || (landscape && m_rail.Collapsed()))
   {
     covered.push_back(railArea);
   }
@@ -747,8 +743,6 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     ShowSend(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
   }
 
-  const Pane* home = m_panes.empty() ? nullptr : &m_panes.front();
-  const BaseSnapshot rail = RailOver(home, _frame.feed, _startSinceMonday);
   if (landscape || railSheet)
   {
     if (const std::optional<RailJump> jump = m_rail.Show(_ui, railArea, rail, landscape ? RailForm::Column : RailForm::Strip);
@@ -763,8 +757,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     // The sheet's bar: the count of decisions, and which way it opens.
     const std::vector<RailCard> cards = RailCards(rail);
     const auto decisions = static_cast<std::size_t>(std::ranges::count(cards, RailHeading::NeedsYou, &RailCard::heading));
-    const std::wstring word =
-      std::format(L"EVENTS · {} {}   {}", decisions, decisions == 1 ? L"DECISION" : L"DECISIONS", m_railOpen ? L"▾" : L"▴");
+    const std::wstring word = std::format(L"OPERATIONS · {} ATTENTION   {}", decisions, m_railOpen ? L"▾" : L"▴");
     m_layout.rail = railSheet ? Rect{railArea.left, railArea.top, railBar.right, railBar.bottom} : railBar;
     if (_ui.Button(NeuronClient::MakeId("system-rail-sheet"), railBar, word,
                    decisions > 0 ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet))
