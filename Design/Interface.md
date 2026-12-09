@@ -170,6 +170,8 @@ Four emphases and one selected state (12.1):
 | **Danger** | Outlined in the warning colour, with a warning shape before the label. | Only for answers that destroy something of the player's own: "Evacuate and burn the stores". |
 | **Option (selected)** | A row with a radio ring; chosen is a filled ring, a bold label, a 1 mm accent bar at the leading edge and a lighter fill. Unchosen is an empty ring. | An answer on a card; a standing order; a fight limit; the thrust of an operation. |
 
+A list whose rows each carry an action, such as the Shipyard's Order, the Lab's Research or the send sheet's Send, gives each row a Secondary button: none of them is the one thing the screen is for. The sheet's own action in its footer stays Primary, and a Primary already on the screen, such as a body card's View base, steps down to Secondary while a sheet with its own Primary is open beside it (D218).
+
 ---
 
 ## 4. Colour and type

@@ -1162,6 +1162,7 @@ In the order the decisions depend on each other.
 | D215 | 2026-12-09 | A hull of no strength, a settler, a freighter or a survey ship, pays for a flight between groups as one point of strength: delta-v over 910,000 m/s, 1.1 propellant to Marrow at 0.3 g. The game charges it nothing today, which D45's "no journey is free" contradicts. SB.4 builds it. See `Overhaul.md` 3.1. |
 | D216 | 2026-12-09 | D148's "keep so many days" counts days of the region's own output of each good, and never keeps less than the store's reserve. See `Overhaul.md` 3.1. |
 | D217 | 2026-12-09 | A freighter that has unloaded returns, empty, to the region it was sent from. See `Overhaul.md` 3.1. |
+| D218 | 2026-12-09 | A list whose rows each carry an action, the Shipyard's Order, the Lab's Research or the send sheet's Send, gives each row a Secondary button, so the screen keeps at most one Primary (`Interface.md` 3.3). A sheet's footer action stays Primary, and a body card's View base steps down to Secondary while the send sheet is open beside it. |
 
 ## 13. Glossary
 

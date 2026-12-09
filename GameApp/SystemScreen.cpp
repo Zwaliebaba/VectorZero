@@ -976,6 +976,9 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
 
   float y = inner.top;
   const bool send = _card.canSend && !m_panes.empty();
+  // The card's View base is the screen's one Primary, until the send sheet opens beside it (Interface.md 3.3).
+  const NeuronClient::Emphasis viewBase =
+    m_send.Request().has_value() ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Primary;
   if (!m_layout.landscape)
   {
     TextStyle compactName = name;
@@ -999,7 +1002,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     const float gap = padding * 0.5f;
     const float split = _card.hasBase && send ? inner.left + inner.Width() * 0.45f : inner.right;
     if (_card.hasBase && _ui.Button(NeuronClient::MakeId("card-view-base"), {inner.left, y, split - (send ? gap * 0.5f : 0.0f), y + target},
-                                    L"View base ↗", NeuronClient::Emphasis::Primary))
+                                    L"View base ↗", viewBase))
     {
       m_viewBase = true;
     }
@@ -1050,7 +1053,7 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
       first.right = inner.left + inner.Width() * 0.45f - gap * 0.5f;
       second = {first.right + gap, y, inner.right, y + target};
     }
-    if (_card.hasBase && _ui.Button(NeuronClient::MakeId("card-view-base"), first, L"View base ↗", NeuronClient::Emphasis::Primary))
+    if (_card.hasBase && _ui.Button(NeuronClient::MakeId("card-view-base"), first, L"View base ↗", viewBase))
     {
       m_viewBase = true;
     }

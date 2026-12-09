@@ -102,7 +102,7 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
       const float top = y - smallHeight;
       if (_ui.Button(NeuronClient::MakeId("send-sheet-send", index),
                      {page.right - buttonWidth, top, page.right, std::max(top + target, y + lineHeight)}, L"Send",
-                     NeuronClient::Emphasis::Primary))
+                     NeuronClient::Emphasis::Secondary))
       {
         result.send = option;
       }
