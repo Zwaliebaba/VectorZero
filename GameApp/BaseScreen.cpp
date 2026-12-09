@@ -1290,16 +1290,30 @@ void BaseScreen::ShowQueue(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   const float lineHeight = _ui.Measure(L"0", regular, inner.Width()).height;
   const float headingHeight = lineHeight * 1.5f;
 
-  const std::wstring heading = std::format(L"BUILD QUEUE · {} OF {} SLOTS", _base.queue.size(), _base.queueSlots);
-  _ui.LabelLine({inner.left, inner.top, inner.right, inner.top + headingHeight}, heading, bold, theme.mutedText);
   float y = inner.top + headingHeight;
+  const float rowHeight = _ui.TargetPixels() + spacing * 0.5f;
+  // The rows the band has room for, as the loop below draws them; the heading says how many it leaves
+  // out (D205), which on a phone is all but the first (ADR-030).
+  const auto fits = static_cast<std::size_t>(std::max(0.0f, std::floor((inner.bottom + 1.0f - y) / rowHeight)));
+  const std::size_t listed = std::min(_base.queue.size(), fits);
+  // The longest heading that fits, so that "1 MORE" is never what is cut.
+  const std::size_t hidden = _base.queue.size() - listed;
+  std::wstring heading = QueueHeadingText(_base.queue.size(), _base.queueSlots, hidden);
+  for (const HeadingLength length : {HeadingLength::Short, HeadingLength::Bare})
+  {
+    if (_ui.Measure(heading, bold, inner.Width() * 4.0f).width <= inner.Width())
+    {
+      break;
+    }
+    heading = QueueHeadingText(_base.queue.size(), _base.queueSlots, hidden, length);
+  }
+  _ui.LabelLine({inner.left, inner.top, inner.right, inner.top + headingHeight}, heading, bold, theme.mutedText);
   if (_base.queue.empty())
   {
     _ui.LabelLine({inner.left, y, inner.right, y + lineHeight}, L"Empty. Tap a site to build.", regular, theme.mutedText);
     return;
   }
 
-  const float rowHeight = _ui.TargetPixels() + spacing * 0.5f;
   TextStyle boldRight = bold;
   boldRight.align = NeuronClient::TextAlign::Trailing;
   TextStyle regularRight = regular;
@@ -1515,9 +1529,29 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   // The heading: the queue, and its slots used of all it has.
   float y = inner.top;
   const float heading = line * (compact ? 1.3f : 1.6f);
-  _ui.LabelLine({inner.left, y, inner.right, y + heading}, L"BUILD QUEUE", title, theme.text);
-  _ui.LabelLine({inner.left, y, inner.right, y + heading}, std::format(L"{} / {} SLOTS", _base.queue.size(), _base.queueSlots), smallRight,
-                theme.mutedText);
+  // The rows listed: on a phone one, of the builds and the research; the heading says how many more
+  // (D205). Where the name and the count do not both fit, the name shortens, then "SLOTS" goes, and the
+  // count of the rest stays.
+  const std::size_t listed = QueueRows(_base, m_layout.landscape).size();
+  const std::size_t jobs = _base.queue.size() + _base.research.size();
+  const std::wstring more = HiddenJobsText(jobs - std::min(jobs, listed));
+  std::wstring name = L"BUILD QUEUE";
+  std::wstring count = std::format(L"{} / {} SLOTS", _base.queue.size(), _base.queueSlots) + more;
+  const auto fits = [&]
+  {
+    return _ui.Measure(name, title, inner.Width() * 4.0f).width + spacing + _ui.Measure(count, smallRight, inner.Width() * 4.0f).width <=
+           inner.Width();
+  };
+  if (!fits())
+  {
+    name = L"QUEUE";
+  }
+  if (!fits())
+  {
+    count = std::format(L"{} / {}", _base.queue.size(), _base.queueSlots) + more;
+  }
+  _ui.LabelLine({inner.left, y, inner.right, y + heading}, name, title, theme.text);
+  _ui.LabelLine({inner.left, y, inner.right, y + heading}, count, smallRight, theme.mutedText);
   y += heading + (compact ? 0.0f : line * 0.2f);
 
   // Each build: its sign, its name and level, its state, the time left, and how far along it is. A
