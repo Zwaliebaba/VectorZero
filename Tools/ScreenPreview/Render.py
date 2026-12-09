@@ -189,7 +189,8 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
   surface = mix(surface, hazeColor, haze)
   facing = np.sum(view * light, axis=-1)
   daylight = Smooth(-0.18, 0.45, facing)
-  lit = surface * (0.035 + daylight[..., None] * 1.02)
+  night = np.array([0.62, 0.70, 0.85]) * (0.10 * (1 - daylight))[..., None]  # NIGHT_FILL, as PlanetPS.hlsl (ADR-047)
+  lit = surface * (0.035 + daylight[..., None] * 1.02 + night)
   rim = (1 - z) ** 2.6 * (0.15 + 0.85 * Smooth(-0.3, 0.6, facing))
   base = np.array(Color(_rgba)[:3]) / 255
   rgb = np.clip(lit + np.array(air) * rim[..., None] * rimStrength, 0, 1) * base
