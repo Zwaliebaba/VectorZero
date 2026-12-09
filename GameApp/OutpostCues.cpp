@@ -2,6 +2,7 @@
 
 #include "OutpostCues.h"
 
+#include "Module.h"
 #include "SeatText.h"
 #include "TopBar.h"
 
@@ -193,6 +194,53 @@ std::vector<NeuronClient::Point> FacilityOutline(std::optional<FacilityFamily> _
 std::wstring FacilityStatusText(FacilityState _state)
 {
   return _state == FacilityState::OutputLost ? std::wstring(L"Store full · output lost") : std::wstring();
+}
+
+std::wstring FacilitySubtitle(const BaseSnapshot& _base, std::uint32_t _site)
+{
+  const FacilityState state = FacilityStateOf(_base, _site);
+  const std::wstring where = _site == WALLS ? std::wstring(L"Round the base") : std::format(L"Site {}", _site + 1);
+  switch (state)
+  {
+  case FacilityState::Free:
+    return L"Free site";
+  case FacilityState::NotBuilt:
+    return where + L" · on no site";
+  case FacilityState::Planned:
+    return where + L" · queued";
+  case FacilityState::Building:
+    return where + L" · building";
+  case FacilityState::OutputLost:
+    return where + L" · store full, output lost";
+  case FacilityState::Operational:
+    break;
+  }
+  const ModuleKind kind = _site == WALLS ? ModuleKind::Defenses : _base.sites[_site].kind.value_or(ModuleKind::Command);
+  const std::int32_t level = _site == WALLS ? _base.walls : _base.sites[_site].level;
+  std::wstring line = where + L" · operational";
+  if (kind == ModuleKind::Mine)
+  {
+    line += std::format(L" · {} materials a day", UnitsText(CommonLogic::MineMaterialsPerDayTenths(level)));
+  }
+  else if (kind == ModuleKind::IceWorks)
+  {
+    line += std::format(L" · {} propellant a day", UnitsText(CommonLogic::IceWorksPropellantPerDayTenths(level)));
+  }
+  const std::int32_t staff = CommonLogic::StaffFor(kind, level);
+  if (staff > 0)
+  {
+    line += std::format(L" · {} staff", staff);
+  }
+  const QueueMark queued = QueueMarkOn(_base, _site);
+  if (queued.ring)
+  {
+    line += L" · upgrading";
+  }
+  else if (queued.place.has_value())
+  {
+    line += L" · upgrade queued";
+  }
+  return line;
 }
 
 } // namespace GameApp

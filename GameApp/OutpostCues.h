@@ -117,4 +117,9 @@ enum class FacilityState : std::uint8_t
 /// output is lost, otherwise nothing.
 [[nodiscard]] std::wstring FacilityStatusText(FacilityState _state);
 
+/// The line under a site sheet's title (ADR-047): where the site is and what state it is in, and for a
+/// standing module what it makes and the staff it takes, from the rules' figures: "Site 2 · operational ·
+/// 6 materials a day · 1 staff", "Site 2 · store full, output lost", "Round the base · building".
+[[nodiscard]] std::wstring FacilitySubtitle(const BaseSnapshot& _base, std::uint32_t _site);
+
 } // namespace GameApp

@@ -366,6 +366,21 @@ public:
     Assert::IsTrue(GameApp::FacilityStateOf(base, GameApp::WALLS) == FacilityState::Operational);
   }
 
+  TEST_METHOD(ASiteSheetSaysWhatTheSiteIsDoing)
+  {
+    GameApp::BaseSnapshot base;
+    base.sites = {{ModuleKind::Command, 1}, {ModuleKind::Mine, 1}, {std::nullopt, 0}, {std::nullopt, 0}};
+    base.queue = {Job(2, ModuleKind::Lab, true)};
+    const std::wstring mine = GameApp::FacilitySubtitle(base, 1);
+    Assert::IsTrue(mine.starts_with(L"Site 2 · operational · "), mine.c_str());
+    Assert::IsTrue(mine.find(L"materials a day") != std::wstring::npos, mine.c_str());
+    Assert::AreEqual(std::wstring(L"Site 3 · building"), GameApp::FacilitySubtitle(base, 2));
+    Assert::AreEqual(std::wstring(L"Free site"), GameApp::FacilitySubtitle(base, 3));
+    Assert::AreEqual(std::wstring(L"Round the base · on no site"), GameApp::FacilitySubtitle(base, GameApp::WALLS));
+    base.pool.materials = {1500, 1500, 0, 60};
+    Assert::AreEqual(std::wstring(L"Site 2 · store full, output lost"), GameApp::FacilitySubtitle(base, 1));
+  }
+
   TEST_METHOD(AProductionModuleLosesOutputOnlyWhileItsStoreIsFull)
   {
     using GameApp::FacilityState;
