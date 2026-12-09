@@ -124,9 +124,11 @@ on the ARM64 device for that check. Native preview code never links into the shi
 
 
 The native CI step launches the **actual x64 VectorZero.exe** once, using the diagnostic
-`--dev --software` switch. `ApplicationSmoke.exe` observes the application's frame messages under the
-Windows debug API, requires nonzero glyphs and changing screens, sends the same number, zoom and
-developer-navigation keys to its real HWND, and requires exit 0.
+`--dev --software --frame-log` switches. `--frame-log` makes the application write one line a frame to
+the debugger ("Vector:Zero frame: CPU … ms, GPU … ms, N glyphs"), which an ordinary run does not.
+`ApplicationSmoke.exe` reads those frame messages under the Windows debug API, requires nonzero
+glyphs and changing screens, sends the same number, zoom and developer-navigation keys to its real
+HWND, and requires exit 0.
 
 - The default launch, the first week (D138), from an empty run folder: the base view, then the
   developer page and back. `application-smoke.json` records it. It is the only launch since SA.9

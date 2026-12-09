@@ -55,3 +55,7 @@ The interface is mostly text: the desk, the ledgers, the reports and the labels 
 - Direct2D and WIC: they are not linked, and nothing in the tree may draw through them.
 - Sampled or filtered text, and glyphs placed at fractional vertical positions.
 - Fonts other than those installed with Windows (R14 covers fonts as content, and the owner approves any).
+
+## Amended
+
+**9 December 2026: the frame line only when asked.** The client wrote each frame's CPU and GPU time and glyph count to the debugger on every frame, which flooded the debugger's output. It now writes that line, in the same format, only under the launch option `--frame-log` (`LaunchOptions::frameLog`), which the application smoke test passes so that it can count frames and glyphs (`Tools/ScreenPreview/README.md`). An ordinary run, under the debugger or not, writes nothing a frame. The workbench still shows both times and the glyph count, from the same `FrameStats`, and PIX markers (ADR-046) time frames for performance work.

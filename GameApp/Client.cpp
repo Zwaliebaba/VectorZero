@@ -293,10 +293,15 @@ bool Client::Redraw()
   m_stats.cpuMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
   m_stats.gpuMilliseconds = m_swapChain.LastGpuMilliseconds();
   m_stats.glyphs = m_renderer.LastGlyphCount();
-  const std::wstring line = std::format(
-    L"Vector:Zero frame: CPU {:.3f} ms, GPU {} ms, {} glyphs\n", m_stats.cpuMilliseconds,
-    m_stats.gpuMilliseconds.has_value() ? std::format(L"{:.3f}", *m_stats.gpuMilliseconds) : std::wstring(L"-"), m_stats.glyphs);
-  OutputDebugStringW(line.c_str());
+  // A line a frame to the debugger only when asked (--frame-log): the application smoke test reads it,
+  // and an ordinary run, under the debugger or not, writes nothing a frame. PIX markers time frames.
+  if (m_options.frameLog)
+  {
+    const std::wstring line = std::format(
+      L"Vector:Zero frame: CPU {:.3f} ms, GPU {} ms, {} glyphs\n", m_stats.cpuMilliseconds,
+      m_stats.gpuMilliseconds.has_value() ? std::format(L"{:.3f}", *m_stats.gpuMilliseconds) : std::wstring(L"-"), m_stats.glyphs);
+    OutputDebugStringW(line.c_str());
+  }
 
   if (result.toggleFullScreen)
   {

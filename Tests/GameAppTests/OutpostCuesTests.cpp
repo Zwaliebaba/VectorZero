@@ -166,6 +166,19 @@ public:
     Assert::IsTrue(tablet.Shows(L"MATERIALS") && tablet.Shows(L" / 150"));
   }
 
+  TEST_METHOD(TheQueueHeadingSaysHowManyJobsItLeavesOut)
+  {
+    // D205: unchanged when every job is listed, and the count of the rest when some are not.
+    Assert::AreEqual(std::wstring(L"BUILD QUEUE · 2 OF 2 SLOTS"), GameApp::QueueHeadingText(2, 2, 0));
+    Assert::AreEqual(std::wstring(L"BUILD QUEUE · 2 OF 2 SLOTS · 1 MORE"), GameApp::QueueHeadingText(2, 2, 1));
+    Assert::AreEqual(std::wstring(L"BUILD QUEUE · 3 OF 3 SLOTS · 2 MORE"), GameApp::QueueHeadingText(3, 3, 2));
+    // Narrow, the name gives way and the count of the rest stays.
+    Assert::AreEqual(std::wstring(L"QUEUE · 2 OF 2 SLOTS · 1 MORE"), GameApp::QueueHeadingText(2, 2, 1, GameApp::HeadingLength::Short));
+    Assert::AreEqual(std::wstring(L"2 OF 2 SLOTS · 1 MORE"), GameApp::QueueHeadingText(2, 2, 1, GameApp::HeadingLength::Bare));
+    Assert::AreEqual(std::wstring(), GameApp::HiddenJobsText(0));
+    Assert::AreEqual(std::wstring(L" · 2 MORE"), GameApp::HiddenJobsText(2));
+  }
+
   TEST_METHOD(TheTimeLeftIsTheLineUnderTheActiveJob)
   {
     const SimDuration left = SimDuration::Hours(1) + SimDuration::Minutes(7);
