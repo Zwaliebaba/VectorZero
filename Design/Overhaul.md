@@ -1275,6 +1275,10 @@ At the full system the moons fold into Hollin. Tessaly Reach is a point, and Val
 | Choose | tap, with a 9 mm target whatever the drawn size | click |
 | Recenter | the recenter button | Home |
 
+**Decided (D203): the Home group opens with its moons apart.** The Home group framing, the opening view and Home turn the view to see the line of the group's two bodies farthest apart, as they stand then, side-on across the view or up it, whichever draws them farther apart for their size, fitted on the discs where they are. A player's own twist stays theirs until they choose a framing or press Home. Presentation only.
+
+**Decided (D204): compact edge pointers.** A pointer whose full tag has no clear place takes a compact form, its chevron and the name alone, anywhere along an edge, before it is left off. A tap still shows the distance.
+
 **Decided (D202): the arrows pan when the map holds the focus.** While no control holds the keyboard focus, the arrow keys pan the view and move no focus. Tab moves the focus into the controls as before, and the arrows then move it. Esc, or a click or tap on the map, gives the focus back to the map.
 
 A two-finger gesture is classified on its first 8 mm as one of three: a pinch, by its spread; a twist, by its angle; or a tilt, by both fingers moving the same way vertically. After that it stays that gesture until the fingers lift, so the three do not fight. `GestureRecognizer` gains twist and tilt.
