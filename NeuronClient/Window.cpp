@@ -1,10 +1,18 @@
 #include "pch.h"
 
+#include <unknwn.h>
+
+#include <UIViewSettingsInterop.h>
+
+#include <winrt/base.h>
+#include <winrt/Windows.UI.ViewManagement.h>
+
 #include "Window.h"
 
 #include "ScreenMetrics.h"
 
 #include <algorithm>
+#include <string_view>
 #include <utility>
 
 namespace NeuronClient
@@ -23,6 +31,32 @@ constexpr DWORD FULL_SCREEN_STYLE = WS_POPUP;
 constexpr UINT_PTR LONG_PRESS_TIMER = 1;
 constexpr UINT_PTR REDRAW_TIMER = 2;
 constexpr std::uint64_t LONGEST_TIMER_MILLISECONDS = 60'000;
+
+/// How the machine behind _window is being used (ADR-048). A machine with no touch screen is used with
+/// a pointer. One with a touch screen is used as Windows' own interaction mode says: Touch while it is
+/// a tablet, Mouse while its keyboard is attached. Where Windows cannot be asked, Touch, which is the
+/// layout as it was before the mode was read.
+[[nodiscard]] InteractionMode ReadInteractionMode(HWND _window) noexcept
+{
+  if (GetSystemMetrics(SM_MAXIMUMTOUCHES) == 0)
+  {
+    return InteractionMode::Mouse;
+  }
+  try
+  {
+    using winrt::Windows::UI::ViewManagement::UIViewSettings;
+    using winrt::Windows::UI::ViewManagement::UserInteractionMode;
+    // A desktop window has no CoreWindow, so its view settings come through the interop factory.
+    const winrt::com_ptr<IUIViewSettingsInterop> interop = winrt::get_activation_factory<UIViewSettings, IUIViewSettingsInterop>();
+    UIViewSettings settings{nullptr};
+    winrt::check_hresult(interop->GetForWindow(_window, winrt::guid_of<UIViewSettings>(), winrt::put_abi(settings)));
+    return settings.UserInteractionMode() == UserInteractionMode::Touch ? InteractionMode::Touch : InteractionMode::Mouse;
+  }
+  catch (...)
+  {
+    return InteractionMode::Touch;
+  }
+}
 
 /// A WM_POINTER or wheel message carries its point in screen coordinates.
 [[nodiscard]] Point ClientPoint(HWND _handle, LPARAM _lParam) noexcept
@@ -105,6 +139,7 @@ bool Window::Create(HINSTANCE _instance, const Desc& _desc, int _showCommand) no
 
   ShowWindow(m_handle, _showCommand);
   m_monitor = MonitorFromWindow(m_handle, MONITOR_DEFAULTTONEAREST);
+  m_interaction = ReadInteractionMode(m_handle);
   OnClientResized();
   m_redrawRequested = true;
   return true;
@@ -294,6 +329,19 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
   case WM_MOVE:
     CheckMonitor();
     break;
+
+  case WM_SETTINGCHANGE:
+  {
+    // Windows names the setting that changed in a string the integer points at. A 2-in-1 whose keyboard
+    // is folded back or attached sends one of these two.
+    const auto* setting = reinterpret_cast<const wchar_t*>(_lParam); // NOLINT(performance-no-int-to-ptr)
+    if (setting != nullptr &&
+        (std::wstring_view(setting) == L"UserInteractionMode" || std::wstring_view(setting) == L"ConvertibleSlateMode"))
+    {
+      CheckInteraction();
+    }
+    break;
+  }
 
   case WM_DISPLAYCHANGE:
     // A resolution or an arrangement changed: the metrics are worked out again even if the window
@@ -571,6 +619,21 @@ void Window::CheckMonitor() noexcept
   if (monitor != m_monitor)
   {
     m_monitor = monitor;
+    m_monitorChanged = true;
+    m_redrawRequested = true;
+  }
+}
+
+void Window::CheckInteraction() noexcept
+{
+  if (m_handle == nullptr)
+  {
+    return;
+  }
+  const InteractionMode interaction = ReadInteractionMode(m_handle);
+  if (interaction != m_interaction)
+  {
+    m_interaction = interaction;
     m_monitorChanged = true;
     m_redrawRequested = true;
   }

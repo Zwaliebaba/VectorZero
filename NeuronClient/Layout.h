@@ -22,6 +22,11 @@ inline constexpr double MINIMUM_BODY_EM_MILLIMETERS = 3.5;
 inline constexpr double ONE_COLUMN_BELOW_MILLIMETERS = 180.0;
 inline constexpr double TWO_PANES_UP_TO_MILLIMETERS = 290.0;
 
+/// Used with a keyboard and a pointer, three panes start at this width instead (ADR-048): a laptop
+/// of 12.4 to 13.5 inches is 260 to 290 mm wide, as wide as a tablet, but it is read from further
+/// away and not held, and its owner expects the desktop's layout on it.
+inline constexpr double MOUSE_THREE_PANES_FROM_MILLIMETERS = 250.0;
+
 enum class SizeClass : std::uint8_t
 {
   OneColumn,

@@ -134,7 +134,7 @@ Kept as they are, because they are already plain: operation, region, governor, c
 
 ## 3. Size classes and the frame
 
-The three size classes stand as MvpPlan 3.9 has them: one column under about 180 mm of width, two panes up to about 290 mm, three above. The targets stay 9 mm and the body em 3.5 mm (ADR-008). The headline is 2.0 em, a card title 1.35 em (the kit's `Heading`), and nothing is smaller than the body em: a "small" line is the body size in the muted colour, never a smaller size.
+The three size classes stand as MvpPlan 3.9 has them: one column under about 180 mm of width, two panes up to about 290 mm, three above. The targets stay 9 mm and the body em 3.5 mm (ADR-008). The headline is 2.0 em, a card title 1.35 em (the kit's `Heading`), and nothing is smaller than the body em: a "small" line is the body size in the muted colour, never a smaller size. Used with a keyboard and a pointer, as Windows says a machine is, three panes start at 250 mm instead, so a 13-inch laptop gets the desktop's layout and the same width held as a tablet keeps two (D211, ADR-048).
 
 ### 3.1 Navigation
 

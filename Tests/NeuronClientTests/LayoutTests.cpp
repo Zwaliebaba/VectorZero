@@ -55,6 +55,22 @@ public:
     Assert::AreEqual(std::size_t{2}, NeuronClient::PaneCount(NeuronClient::SizeClass::TwoPanes));
   }
 
+  // ADR-048: a 13-inch laptop used with a keyboard gets the desktop's three panes; held as a tablet, the
+  // same width keeps two.
+  TEST_METHOD(UsedWithAPointerThreePanesStartNarrower)
+  {
+    NeuronClient::ScreenMetrics metrics = TenPerMillimeter();
+    Assert::IsTrue(metrics.interaction == NeuronClient::InteractionMode::Touch, L"Touch where nothing says otherwise");
+    const float laptop = 2'860.0f; // a 13.3-inch 16:10 panel, 286 mm wide
+    Assert::IsTrue(NeuronClient::SizeClassFor(laptop, metrics) == NeuronClient::SizeClass::TwoPanes);
+    metrics.interaction = NeuronClient::InteractionMode::Mouse;
+    Assert::IsTrue(NeuronClient::SizeClassFor(laptop, metrics) == NeuronClient::SizeClass::ThreePanes);
+    Assert::IsTrue(NeuronClient::SizeClassFor(2'500.0f, metrics) == NeuronClient::SizeClass::ThreePanes);
+    Assert::IsTrue(NeuronClient::SizeClassFor(2'499.0f, metrics) == NeuronClient::SizeClass::TwoPanes);
+    // The phone's column does not move: a narrow window is a narrow window, however it is used.
+    Assert::IsTrue(NeuronClient::SizeClassFor(1'799.0f, metrics) == NeuronClient::SizeClass::OneColumn);
+  }
+
   TEST_METHOD(AThreeMillimeterMarkHasANineMillimeterTarget)
   {
     const HitTarget mark = MarkAt(1, {500, 500});

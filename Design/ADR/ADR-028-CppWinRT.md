@@ -20,7 +20,7 @@ On 6 December 2026 the owner added `Microsoft.Windows.CppWinRT` to every project
   - the test DLLs `NeuronCoreTests`, `NeuronClientTests`, `NeuronServerTests`, `CommonLogicTests`, `GameLogicTests` and `GameAppTests`.
 
   The imports carry no configuration or platform condition, so Debug and Release, and x64 and ARM64, receive the same settings from it (AGENTS.md section 3).
-- **Nothing uses it yet.** On 7 December 2026 no `.h` or `.cpp` in the tree includes a `winrt/` header or names `winrt::` (checked with a grep over every `.h` and `.cpp` outside `packages\`).
+- **Nothing uses it yet.** *Until ADR-048, 9 December 2026: `NeuronClient/Window.cpp` reads Windows' interaction mode through it, and `Build/RunClangTidy.py` generates the projection for the lint.* On 7 December 2026 no `.h` or `.cpp` in the tree includes a `winrt/` header or names `winrt::` (checked with a grep over every `.h` and `.cpp` outside `packages\`).
 
 ## What it buys
 

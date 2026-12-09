@@ -248,7 +248,7 @@ Keyboard focus is drawn in `focus`, and Esc closes the top-most thing.
 
 ## 9. Responsive behaviour
 
-The size classes and their navigation are Interface.md 3's.
+The size classes and their navigation are Interface.md 3's. Which class a screen gets follows its width in millimetres and, since D211, how the machine is used: with a keyboard and a pointer, three panes start at 250 mm, so a 13-inch laptop is laid out as a desktop and a 13-inch tablet as a tablet (ADR-048).
 
 **Desktop (three panes):**
 - The stats column is on the left, the world in the middle, Operations on the right.
