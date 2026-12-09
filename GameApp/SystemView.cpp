@@ -80,6 +80,8 @@ constexpr float FAR_ALPHA = 0.75f;
 constexpr float FAR_TAG_ALPHA = 0.65f;
 /// A pointer at the edge tries this many places along it, either side of its own.
 constexpr int EDGE_TRIES = 9;
+/// A compact pointer whose edge is all drawn over tries this many rows in from it (D204).
+constexpr int EDGE_COMPACT_ROWS = 6;
 /// A halo where there is air to make one (D194, D196), past a disc this large.
 constexpr double HALO_LEAST_MILLIMETERS = 2.4;
 constexpr float HALO_SCALE = 1.18f;
@@ -846,7 +848,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   }
   m_edgeBodies.clear();
   const auto offView = [&](std::optional<Point> _pixel) { return !_pixel.has_value() || !map.Contains(*_pixel); };
-  const auto addEdge = [&](const MapMark& _mark, CommonLogic::Vec2 _world, std::wstring _name, std::wstring _line)
+  const auto addEdge = [&](const MapMark& _mark, CommonLogic::Vec2 _world, const std::wstring& _name, const std::wstring& _line)
   {
     // The chevron stands at the edge, toward what it points at, and the tag beside it, inward; the
     // two move together, a step at a time along the edge, until the tag is clear of the screen's
@@ -857,9 +859,6 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     const float length = std::max(std::hypot(dx, dy), 1e-3f);
     const Point direction = {dx / length, dy / length};
     const NeuronClient::Size name = _ui.Measure(_name, nameStyle, viewport.width);
-    const NeuronClient::Size line = _ui.Measure(_line, lineStyle, viewport.width);
-    const float width = std::max(name.width, line.width) + _ui.Pixels(TAG_TEXT_INSET_MILLIMETERS * 2.0);
-    const float height = name.height + line.height;
     const float room = markRadius * 3.0f;
     const bool upright = std::abs(tip.x - map.left) < inset * 1.5f || std::abs(tip.x - map.right) < inset * 1.5f;
     const bool right = tip.x > (map.left + map.right) * 0.5f;
@@ -871,29 +870,120 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
              std::ranges::none_of(sceneTags, [&](const Rect& _tag) { return Overlaps(_tag, _rect); }) &&
              std::ranges::none_of(edges, [&](const EdgeTag& _other) { return Overlaps(_other.rect, _rect); });
     };
-    for (int step = 0; step < EDGE_TRIES; ++step)
+    // The chevron is kept clear as the tag is.
+    const float tipSize = markRadius * 1.6f;
+    const auto place = [&](Point _chevron, const Rect& _rect, std::wstring _shownLine)
     {
-      const int away = (step + 1) / 2; // 0, 1, 1, 2, 2, ...: one way, then the other
-      const float shift = static_cast<float>(away) * (step % 2 == 0 ? 1.0f : -1.0f) * (upright ? height : width * 0.5f);
-      Point chevron = upright ? Point{tip.x, std::clamp(tip.y + shift, map.top + inset, map.bottom - inset)}
-                              : Point{std::clamp(tip.x + shift, map.left + inset, map.right - inset), tip.y};
+      const Rect both = {std::min(_rect.left, _chevron.x - tipSize), std::min(_rect.top, _chevron.y - tipSize),
+                         std::max(_rect.right, _chevron.x + tipSize), std::max(_rect.bottom, _chevron.y + tipSize)};
+      if (!clear(both))
+      {
+        return false;
+      }
+      edges.push_back({_mark, _rect});
+      edgeWords.emplace_back(_name, std::move(_shownLine));
+      edgeTips.emplace_back(_chevron, direction);
+      return true;
+    };
+    // The full tag, near the true place along its edge.
+    {
+      const NeuronClient::Size line = _ui.Measure(_line, lineStyle, viewport.width);
+      const float width = std::max(name.width, line.width) + _ui.Pixels(TAG_TEXT_INSET_MILLIMETERS * 2.0);
+      const float height = name.height + line.height;
+      for (int step = 0; step < EDGE_TRIES; ++step)
+      {
+        const int away = (step + 1) / 2; // 0, 1, 1, 2, 2, ...: one way, then the other
+        const float shift = static_cast<float>(away) * (step % 2 == 0 ? 1.0f : -1.0f) * (upright ? height : width * 0.5f);
+        const Point chevron = upright ? Point{tip.x, std::clamp(tip.y + shift, map.top + inset, map.bottom - inset)}
+                                      : Point{std::clamp(tip.x + shift, map.left + inset, map.right - inset), tip.y};
+        Rect rect;
+        if (upright)
+        {
+          const float left = right ? chevron.x - room - width : chevron.x + room;
+          rect = {left, chevron.y - height * 0.5f, left + width, chevron.y + height * 0.5f};
+        }
+        else
+        {
+          const float left = std::clamp(chevron.x - width * 0.5f, map.left + inset, std::max(map.left + inset, map.right - inset - width));
+          const float top = below ? chevron.y - room - height : chevron.y + room;
+          rect = {left, top, left + width, top + height};
+        }
+        if (place(chevron, rect, _line))
+        {
+          return true;
+        }
+      }
+    }
+    // Where it has no clear place, the compact one, the name alone (D204): the distance and the light
+    // are on the card a tap on the pointer opens. It may stand anywhere along any edge, or rows in
+    // from one, as the top is all drawn over by the title and the controls, nearest the true place
+    // first; its chevron still points the true way.
+    const float width = name.width + _ui.Pixels(TAG_TEXT_INSET_MILLIMETERS * 2.0);
+    const float height = name.height;
+    enum class Edge : std::uint8_t
+    {
+      Top,
+      Bottom,
+      Left,
+      Right
+    };
+    struct Spot
+    {
+      Point chevron;
+      Edge edge = Edge::Top;
+      float rank = 0.0f;
+    };
+    std::vector<Spot> spots;
+    const float stepAcross = std::max(width * 0.5f, 1.0f);
+    const float stepDown = std::max(height, 1.0f);
+    const int across = static_cast<int>((map.Width() - inset * 2.0f) / stepAcross) + 1;
+    const int down = static_cast<int>((map.Height() - inset * 2.0f) / stepDown) + 1;
+    for (int row = 0; row < EDGE_COMPACT_ROWS; ++row)
+    {
+      const float inY = static_cast<float>(row) * height * 1.2f;
+      const float inX = static_cast<float>(row) * width * 0.5f;
+      for (int index = 0; index < across; ++index)
+      {
+        const float x = map.left + inset + static_cast<float>(index) * stepAcross;
+        spots.push_back({{x, map.top + inset + inY}, Edge::Top});
+        spots.push_back({{x, map.bottom - inset - inY}, Edge::Bottom});
+      }
+      for (int index = 0; index < down; ++index)
+      {
+        const float y = map.top + inset + static_cast<float>(index) * stepDown;
+        spots.push_back({{map.left + inset + inX, y}, Edge::Left});
+        spots.push_back({{map.right - inset - inX, y}, Edge::Right});
+      }
+    }
+    for (Spot& spot : spots)
+    {
+      spot.rank = std::hypot(spot.chevron.x - tip.x, spot.chevron.y - tip.y);
+    }
+    std::ranges::stable_sort(spots, {}, &Spot::rank);
+    for (const Spot& spot : spots)
+    {
       Rect rect;
-      if (upright)
+      switch (spot.edge)
       {
-        const float left = right ? chevron.x - room - width : chevron.x + room;
-        rect = {left, chevron.y - height * 0.5f, left + width, chevron.y + height * 0.5f};
-      }
-      else
+      case Edge::Top:
+      case Edge::Bottom:
       {
-        const float left = std::clamp(chevron.x - width * 0.5f, map.left + inset, std::max(map.left + inset, map.right - inset - width));
-        const float top = below ? chevron.y - room - height : chevron.y + room;
+        const float left =
+          std::clamp(spot.chevron.x - width * 0.5f, map.left + inset, std::max(map.left + inset, map.right - inset - width));
+        const float top = spot.edge == Edge::Bottom ? spot.chevron.y - room - height : spot.chevron.y + room;
         rect = {left, top, left + width, top + height};
+        break;
       }
-      if (clear(rect))
+      case Edge::Left:
+      case Edge::Right:
       {
-        edges.push_back({_mark, rect});
-        edgeWords.emplace_back(std::move(_name), std::move(_line));
-        edgeTips.emplace_back(chevron, direction);
+        const float left = spot.edge == Edge::Right ? spot.chevron.x - room - width : spot.chevron.x + room;
+        rect = {left, spot.chevron.y - height * 0.5f, left + width, spot.chevron.y + height * 0.5f};
+        break;
+      }
+      }
+      if (place(spot.chevron, rect, std::wstring{}))
+      {
         return true;
       }
     }

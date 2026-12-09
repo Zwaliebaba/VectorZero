@@ -419,3 +419,10 @@ Not verified here: `Window.cpp` and `Client.cpp` are Windows-only, so they are b
 - **A player's own twist** stays theirs until they choose a framing or press Home.
 - It is presentation only.
 - **Test:** `AtTheStartTheHomeGroupShowsCradleAndVeilApart`, on phone, tablet and desktop. The keys test measures turns from the framing's own.
+
+**D204: compact edge pointers.** A pointer whose full tag has no clear place within nine steps of its true place along its edge takes a compact form: its chevron and the name alone.
+- **Where it may stand:** anywhere along any of the four edges, or up to six rows in from one, as where the phone's top band is all title and controls. Spots nearest the true place are tried first.
+- **What stays true:** the chevron still points the true way, and it is kept clear of what is drawn, as the tag is.
+- **The distance** is on the card a tap on the pointer opens.
+- **It is left off** only when no spot is clear.
+- **Test:** `ThePhonesHomeGroupPointsToMarrowAndTessaly`.

@@ -1305,6 +1305,20 @@ public:
     }
   }
 
+  TEST_METHOD(ThePhonesHomeGroupPointsToMarrowAndTessaly)
+  {
+    // D204: a pointer whose full tag has no clear place takes a compact one, the name alone, so the
+    // phone's Home group still points to the far places off its view; a tap shows the distance.
+    SystemBench bench(SYSTEM_PHONE);
+    bench.OnTheMap();
+    bench.Framed(L"Home group");
+    const BodyId tessaly = bench.valen.FindBody("Tessaly Reach").value_or(BodyId{});
+    const std::span<const BodyId> pointers = bench.screen.Map().EdgePointers();
+    Assert::IsTrue(std::ranges::find(pointers, bench.marrow) != pointers.end(), L"A pointer to Marrow");
+    Assert::IsTrue(std::ranges::find(pointers, tessaly) != pointers.end(), L"A pointer to Tessaly Reach");
+    Assert::IsTrue(bench.Shows(L"MARROW") && bench.Shows(L"TESSALY REACH"));
+  }
+
   static void Press(SystemBench& _bench, NeuronClient::Key _key)
   {
     NeuronClient::InputEvent key;
