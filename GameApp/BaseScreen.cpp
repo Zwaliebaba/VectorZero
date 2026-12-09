@@ -66,6 +66,8 @@ constexpr double SHEET_WIDTH_MILLIMETERS = 105.0;
 constexpr float SHEET_SHARE_OF_MAIN = 0.58f;
 constexpr float BODY_SHARE_OF_SQUARE = 0.45f;            // the body's radius against the side of the square it has
 constexpr double BODY_LARGEST_RADIUS_MILLIMETERS = 85.0; // on a large desktop the body stops growing
+constexpr float DOCKED_ORBIT_SHARE = 1.16f;              // the docked ships' orbit, the outermost thing drawn round the body
+constexpr int BODY_CLEARING_STEPS = 24;                  // halvings of the search for the body's left edge beside the title
 
 // The light falls from the upper left and a little towards the viewer, as on the map's spheres. Inside
 // the system screen it falls from the star instead, exactly as the map has it (D189, D193).
@@ -84,6 +86,50 @@ constexpr NeuronClient::WidgetId UPGRADE_PICKER = NeuronClient::MakeId("base-upg
 [[nodiscard]] bool Overlaps(const Rect& _a, const Rect& _b) noexcept
 {
   return _a.left < _b.right && _b.left < _a.right && _a.top < _b.bottom && _b.top < _a.bottom;
+}
+
+/// The body's radius in the area it is given, as ShowBody draws it.
+[[nodiscard]] float BodyRadius(const NeuronClient::Ui& _ui, const Rect& _area) noexcept
+{
+  const float side = std::max(1.0f, std::min(_area.Width(), _area.Height()));
+  return std::min(side * BODY_SHARE_OF_SQUARE, _ui.Pixels(BODY_LARGEST_RADIUS_MILLIMETERS));
+}
+
+/// How far the docked ships' orbit, drawn round the body in _area, stands clear of _keep: negative where it
+/// reaches into it.
+[[nodiscard]] float Clearance(const NeuronClient::Ui& _ui, const Rect& _area, const Rect& _keep) noexcept
+{
+  const Point center = _area.Center();
+  const float dx = std::max({_keep.left - center.x, 0.0f, center.x - _keep.right});
+  const float dy = std::max({_keep.top - center.y, 0.0f, center.y - _keep.bottom});
+  return std::hypot(dx, dy) - BodyRadius(_ui, _area) * DOCKED_ORBIT_SHARE;
+}
+
+/// The left edge for the body's area that keeps what is drawn round the body _gap clear of _keep, moving it
+/// right from _area.left no further than it must. The body is centred in its area and never grows as the area
+/// narrows, so the clearance only grows as the edge moves right, and halving finds the least move. Where the
+/// body already stands clear, the edge does not move.
+[[nodiscard]] float LeftClearOf(const NeuronClient::Ui& _ui, const Rect& _area, const Rect& _keep, float _gap) noexcept
+{
+  if (Clearance(_ui, _area, _keep) >= _gap)
+  {
+    return _area.left;
+  }
+  float blocked = _area.left;
+  float clear = std::max(_area.left, _area.right - 1.0f);
+  for (int step = 0; step < BODY_CLEARING_STEPS; ++step)
+  {
+    const float middle = 0.5f * (blocked + clear);
+    if (Clearance(_ui, {middle, _area.top, _area.right, _area.bottom}, _keep) >= _gap)
+    {
+      clear = middle;
+    }
+    else
+    {
+      blocked = middle;
+    }
+  }
+  return clear;
 }
 
 [[nodiscard]] TextStyle BoldBody(const NeuronClient::Ui& _ui)
@@ -450,6 +496,9 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       queueArea = {main.left + spacing, main.bottom - spacing - queuePanel, main.left + spacing + width, main.bottom - spacing};
       shipsArea = Rect{queueArea.left, queueArea.top - spacing * 0.5f - shipsPanel, queueArea.right, queueArea.top - spacing * 0.5f};
       bodyArea.left = std::min(main.left + width * 0.6f, bodyArea.right - 1.0f);
+      // The body reaches under the panels at the lower left, which are drawn over it, but never under the stats,
+      // which are not: on a tablet's two panes it would hide their values.
+      bodyArea.left = LeftClearOf(_ui, bodyArea, summaryArea, spacing);
     }
     else
     {
@@ -923,9 +972,8 @@ void BaseScreen::ShowSummary(NeuronClient::Ui& _ui, const Rect& _area, const Bas
 void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
-  const float side = std::max(1.0f, std::min(_area.Width(), _area.Height()));
   const Point center = _area.Center();
-  const float radius = std::min(side * BODY_SHARE_OF_SQUARE, _ui.Pixels(BODY_LARGEST_RADIUS_MILLIMETERS));
+  const float radius = BodyRadius(_ui, _area);
   m_layout.body = {center.x - radius, center.y - radius, center.x + radius, center.y + radius};
   const std::array<float, 3> light = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
   const float lightRight = light[0];
@@ -1038,7 +1086,7 @@ void BaseScreen::ShowBody(NeuronClient::Ui& _ui, const Rect& _area, const BaseSn
       }
     }
     // No ring of its own: the walls' ring is just inside it, and a second dashed ring is clutter.
-    const float orbit = radius * 1.16f;
+    const float orbit = radius * DOCKED_ORBIT_SHARE;
     for (std::size_t i = 0; i < docked.size(); ++i)
     {
       const float angle = DockedShipAngle(i, docked.size(), _base.now);

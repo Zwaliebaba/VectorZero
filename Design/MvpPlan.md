@@ -8,6 +8,14 @@ How the first playable build of Vector:Zero is built, in stages and in tasks the
 
 The owner paused development on 7 December 2026, with stage A short of gate G0. Main stood at 4809b2c. This section says where the plan stands, and the rest of the plan is unchanged.
 
+**Where it stands, 9 December 2026.** Every task of stage A is on main, SA.9 included (#78). Since the pause, three pieces of presentation have landed, each ahead of G0 by the owner's decision: the 3D system view (D200, ADR-045, all five slices with D203 and D204), the UI review's design system and outpost (D206 to D210, ADR-047), and the layout by how the machine is used (D211, ADR-048). The PIX markers (ADR-046) are a development tool. What stands between the tree and G0 is now the owner's alone:
+- the run of the first week on the ARM64 tablet, which SA.5, ADR-045 and ADR-047 each still ask for, and which none of this work has had;
+- the owner's review of the 3D view (ADR-045: "G0's device run on the ARM64 tablet, and the owner's review, are what remain");
+- a newcomer for G0's second pass condition, who plays on the hints alone;
+- fixing the build G0 is played on. D142 fixes A's save format from that build, and SB.2's carried save is a fixture written by it, so nothing that changes the save or the first week's rules goes in after it.
+
+The UI review's item 2, the tablet's body over the stats, was fixed on 9 December 2026 (ADR-047). Its other leftovers wait for after G0. SB.1, which touches no code of the game, is begun beside G0 (2.2).
+
 **On main.** Each stage A task, with the pull requests that built it:
 
 | Task | State on main |
@@ -20,7 +28,7 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 | SA.6 The event rail | Done: #51, with the raid cards of #61 (ADR-036), and one raid as one story, #69 (D163, D167). |
 | SA.7 The chamberlain's hints | Built (ADR-042): D184's steps with D190's two research items and D192's onward survey, and D118's threat and old light. A newcomer on the hints alone reaches D50's first session about an hour into the run. |
 | SA.8 Tap a body to zoom | Done: #65 (ADR-037). |
-| SA.9 Retirement | Built on `claude/stage-a-retirement`: the seat screens, the drill and `--desk` are gone, and the CI smoke runs on the first week only. |
+| SA.9 Retirement | Done: #78. The seat screens, the drill and `--desk` are gone, and the CI smoke runs on the first week only. |
 | SA.10 The logs G0 needs | Done: #66 (ADR-038). |
 
 Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-006). And, built after the pause began: the system map's look, #75 (D175 to D178, ADR-040), and the outpost's look, #76 (D179 to D182, ADR-041).
@@ -30,14 +38,13 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 
 **Built since the pause: research orders.** The seat starts and cancels research with order kinds 17 (`StartResearch`) and 18 (`CancelResearch`), from the Lab's site sheet, and the Lab's queue is a row of the build-queue panel (ADR-031, "Extended: research orders"). With them, a scripted newcomer has D50's three things in flight and a standing answer 9 minutes into the run, where it took until Command 2, about 16 hours in, before (ADR-038, "Measured again"). A format-12 save from before them still loads (ADR-006).
 
-**What stands between the tree and G0:**
-- the owner's runs of the first week on the device, below.
+**What stands between the tree and G0:** as of 7 December, the owner's runs of the first week on the device, below. As of 9 December, see "Where it stands" above.
 
 **The owner's readings**, which the work could not settle, were answered on 7 December 2026 as D168 to D174 (`Overhaul.md` 2.14), and the Whys of D164 to D166 were confirmed. None is open.
 
 **Next steps after the pause,** besides the views session's below:
 - **"You" on the system map (D169).** Built with the system map's look (D175 to D178, ADR-040): docked, a "You" badge on the base's label, or its group's when the group is drawn as one; undocked, its own mark.
-- **The logs' run clock, a fix.** Every log's run-time column read its clock from the Ruler's Desk's 07:00, so in the first week the clock part was 12 hours off what the player sees. Fixed on `claude/stage-a-log-clock`: the logs read the run's own start, as the top bar does (ADR-038, "Not done here").
+- **The logs' run clock, a fix.** Every log's run-time column read its clock from the Ruler's Desk's 07:00, so in the first week the clock part was 12 hours off what the player sees. Fixed by #82: the logs read the run's own start, as the top bar does (ADR-038, "Not done here").
 - **After G0: SA.9's leftovers** (the owner's decision, 8 December 2026; nothing is removed before G0). The Briefing button that is never drawn and `OfferBriefing`, in `BaseScreen` and `SystemScreen`; the `BriefingText` functions only the Briefing used; `SeatReading::ReadSeatTimeline`; `MapScreen`'s toolbar, inspector and framings that only the Ruler's Desk used; and the five columns of `Visits.csv` that nothing fills now: `entries_shown`, `actions_taken` and `expected_reports_landed`, always zero, and `expected_opened_with_nothing_to_decide` and `timeline_opened_with_nothing_to_decide`, always "no". And, if it is unreachable since SA.9, `MapScreen`'s unconfined form with its `map-flat` 2D/3D button, `MapCamera`'s flat mode and its tests (D186).
 
 **The owner's to-dos:**
@@ -154,6 +161,8 @@ B continues each player's own run (D142), so it builds on everything A built, an
 | **SB.10** | B's threats, and the retune of scale (D123, D137). B's raids in Valen, sized on SB.1's run (D150), and the scale the owner sets on it (D153), in `Tuning.h`. A carried A save gains them by SB.2's rule. | ADR-014's raid plans; ADR-033's Valen raid plan and its `ApplyRaidPlan` overload; ADR-032's walls; ADR-010's sieges and sacks | SB.1; D150 and D153; SB.3, and SB.6 for reinforcements | Tests, as ADR-033's: each raid is sighted at least a day ahead and arrives when SB.1 says; a colony that neither digs in nor is reinforced is besieged and sacked, and one that does either holds. |
 | **SB.11** | The chamberlain's hints for B's firsts (D118): the charter, the first far report, the first request and the first convoy. | SA.7 | SA.7; the task each hint names | To be set with the task. |
 | **SB.12** | The logs G1B needs: SA.10's returns and visit lengths, counted by week through B's last day; the visits with no decision in each week, the model's measure; the day the colony was founded; each request sent, altered or refused; and the pause between builds (D155). | SA.10; ADR-015's run folder and `Visits.csv`; ADR-019's filling of the logs | SA.10 | Test: a run at speed writes returns and empty visits by week, and the owner can read weeks 2 and 3 from them. |
+
+**The format, 9 December 2026.** Universe format 13 was taken by D193's moons (ADR-006, "Universe format 13: moons"), so the build G0 is played on writes 13. SB.2's "format 13" and "format 12" read as the next format after the one G0's build writes, and that one: B lifts a format-13 save, and refuses the formats either side of the two it reads. ADR-006 already says so.
 
 **What can run in parallel.** SB.1, SB.2 and SB.12 can start at once, and SB.8 as soon as SA.8 lands, on a fixture. SB.3 waits for SB.2. After SB.3, SB.4, SB.5's dial and project, and SB.7's travel can run side by side; SB.5's supply rule waits for SB.4, and SB.6 for both. SB.9 follows SB.5 and SB.8; SB.10 follows SB.1 and the owner's settings on its run; SB.11 follows the tasks its hints name.
 

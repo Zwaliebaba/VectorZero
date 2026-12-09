@@ -145,6 +145,17 @@ The selection ring, the queue's progress ring and D201's "+" stay the caller's. 
 
 Every light and every ship stands for something in the snapshot. None stands for activity the rules do not have.
 
+### The body clears the stats (`GameApp/BaseScreen.cpp`), added 9 December 2026
+
+The review's own pictures showed the tablet's body running under the stats column at two panes (`UIImprovementReview.md` 4, item 2). The body's area starts at 60% of the left column's width, so that it can reach under the panels at the lower left, which are drawn over it. The stats are not on a panel, so the body hid their values: on the tablet's 274 mm, "3 / 6" and "2 / 6" were drawn on the lit ice.
+
+- **The rule.** The body's area keeps its left edge where it was, unless what is drawn round the body would come within a spacing of the name and its stats. Then the edge moves right as little as it must, so the body moves right and, once its area is narrower than it is tall, shrinks. What is drawn round the body is measured to the docked ships' orbit, at 1.16 of its radius, the outermost ring.
+- **How.** `LeftClearOf` halves the distance 24 times. The clearance only grows as the edge moves right, since the body is centred in its area and never grows as the area narrows.
+- **Where it changes nothing.** On a desktop the body is held to 85 mm and stands clear already, so it does not move. On a phone, and in portrait, the stats are one line under the bar, and this rule is not used.
+- **What it costs on the tablet.** In the preview at 2560 × 1706 the body's radius falls by about a sixth, and its centre moves right by about 4% of the screen's width (measured on the before and after pictures).
+- **Test:** `TheBodyLeavesTheStatsClear`, on the tablet and the desktop. On Linux, under the same stand-in, it fails with the old layout and passes with the new.
+- **The picture:** `Mockups/UIReview/outpost-tablet-stats-clear.png`.
+
 ## What it forecloses
 
 - **The theme is a value, not a skin.** There is still one theme. A second one, such as high contrast, needs the `Theme` passed where `DEFAULT_THEME` is assumed today.
