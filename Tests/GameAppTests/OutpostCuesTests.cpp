@@ -192,9 +192,15 @@ public:
     const auto& layout = bench.bar.Layout();
     Assert::IsTrue(layout.storeDetail != GameApp::StoreDetail::ValueOnly);
     Assert::IsTrue(bench.Shows(L"96") && bench.Shows(L"40"));
-    Assert::IsTrue(layout.personnel.has_value());
     Assert::IsTrue(layout.stores[0].right <= layout.stores[1].left);
-    Assert::IsTrue(layout.stores[1].right <= layout.personnel->left);
+    if (layout.personnel.has_value())
+    {
+      Assert::IsTrue(layout.stores[1].right <= layout.personnel->left);
+    }
+    else
+    {
+      Assert::Fail(L"Personnel must retain a visible indicator");
+    }
   }
 
   TEST_METHOD(TheQueueHeadingSaysHowManyJobsItLeavesOut)

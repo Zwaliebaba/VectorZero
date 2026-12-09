@@ -514,8 +514,6 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
         moved = true;
       }
       break;
-    case NeuronClient::InputKind::Hover:
-      break;
     default:
       break;
     }

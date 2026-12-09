@@ -65,12 +65,20 @@ Portable test evidence: **336/336 methods passed across 24 test files** in the f
 
 ## Native and device acceptance
 
+Windows CI on code commit `d728f7b` built **Debug x64** and **Debug ARM64** successfully. The x64
+run passed **781 native tests** and the **actual VectorZero.exe application smoke** on WARP.
+The full CI gate initially identified three clang-tidy findings; these were corrected without
+changing behaviour, and the final gate is tracked on [PR #107](https://github.com/Zwaliebaba/VectorZero/pull/107).
+Runs: [x64/tests/smoke](https://github.com/Zwaliebaba/VectorZero/actions/runs/48341982931) and
+[ARM64 cross-build](https://github.com/Zwaliebaba/VectorZero/actions/runs/48342315558).
+
+
 The Cloud machine is Linux. It has no MSVC v145, Windows SDK/vstest runtime, D3D12 desktop or Windows
 ARM64 device. The native application was not run locally, and these images cannot establish GPU
 appearance, hardware input or performance. Any later Windows CI result is recorded separately.
 No claim is made that native/device/performance acceptance has passed.
 
-Required native follow-up uses the existing solution and test commands, without lowering standards:
+Repeatable native checks use the existing solution and test commands, without lowering standards:
 
 ```powershell
 msbuild VectorZero.slnx /p:Configuration=Debug /p:Platform=x64 /m /v:minimal /nologo
