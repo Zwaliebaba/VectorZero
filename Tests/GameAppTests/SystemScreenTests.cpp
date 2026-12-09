@@ -426,7 +426,7 @@ public:
         // off, and its body keeps its target (2.18).
         Assert::IsTrue(bench.Shows(L"MARROW"), L"A far place is in the view, tagged");
       }
-      Assert::IsTrue(bench.Shows(L"Your first build: Mine 2") || bench.ShowsStarting(L"EVENTS · "),
+      Assert::IsTrue(bench.Shows(L"Your first build: Mine 2") || bench.ShowsStarting(L"OPERATIONS · "),
                      L"The rail stays on the map: a column, or a sheet in portrait");
     }
   }
@@ -863,7 +863,7 @@ public:
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"HINT"));
     Assert::IsTrue(bench.Shows(L"Your first build: Mine 2"));
-    Assert::IsTrue(bench.Shows(L"0 DECISIONS"));
+    Assert::IsTrue(bench.Shows(L"ALL CLEAR"), L"Nothing requires attention: a hint is not counted (ADR-047)");
   }
 };
 
@@ -901,7 +901,7 @@ public:
     bench.HearLabStands();
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"HINT"));
-    Assert::IsTrue(bench.Shows(L"0 DECISIONS"), L"D182: a hint is not counted as a decision");
+    Assert::IsTrue(bench.Shows(L"ALL CLEAR"), L"D182: a hint is not counted as a decision");
     static_cast<void>(bench.Tap(L"Set a standing order for unknown ships"));
     const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
     Assert::IsTrue(home != nullptr && home->StandingSheet() == CommonLogic::SituationKind::UnknownContactInbound);

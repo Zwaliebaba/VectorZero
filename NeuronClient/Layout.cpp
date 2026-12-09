@@ -11,7 +11,9 @@ SizeClass SizeClassFor(float _widthPixels, const ScreenMetrics& _metrics) noexce
   const double widthMillimeters = _metrics.Millimeters(_widthPixels);
   if (widthMillimeters < ONE_COLUMN_BELOW_MILLIMETERS)
     return SizeClass::OneColumn;
-  if (widthMillimeters <= TWO_PANES_UP_TO_MILLIMETERS)
+  const bool twoPanes = _metrics.interaction == InteractionMode::Mouse ? widthMillimeters < MOUSE_THREE_PANES_FROM_MILLIMETERS
+                                                                       : widthMillimeters <= TWO_PANES_UP_TO_MILLIMETERS;
+  if (twoPanes)
     return SizeClass::TwoPanes;
   return SizeClass::ThreePanes;
 }

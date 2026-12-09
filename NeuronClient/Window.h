@@ -4,6 +4,7 @@
 
 #include "GestureRecognizer.h"
 #include "Input.h"
+#include "ScreenMetrics.h"
 
 #include <cstdint>
 #include <optional>
@@ -102,6 +103,14 @@ public:
     return m_clientHeightPixels;
   }
 
+  /// How the machine is being used, as Windows says it (ADR-048). Read when the window is created and
+  /// again when Windows says it changed, which also counts as a monitor change, so that the owner
+  /// works its metrics out again.
+  [[nodiscard]] InteractionMode Interaction() const noexcept
+  {
+    return m_interaction;
+  }
+
   /// Pixels per device-independent pixel on the monitor the window is on: 1.0 at 96 DPI.
   [[nodiscard]] float DpiScale() const noexcept;
 
@@ -113,6 +122,7 @@ private:
   void ArmLongPress() noexcept;
   void OnClientResized() noexcept;
   void CheckMonitor() noexcept;
+  void CheckInteraction() noexcept;
 
   HWND m_handle = nullptr;
   HMONITOR m_monitor = nullptr;
@@ -127,6 +137,7 @@ private:
   bool m_redrawRequested = false;
   bool m_resized = false;
   bool m_monitorChanged = false;
+  InteractionMode m_interaction = InteractionMode::Touch;
   bool m_mouseCaptured = false;
   std::optional<Point> m_rightDragAt; // the right button is dragging the 3D view's turn and tilt (D200)
   bool m_closed = false;

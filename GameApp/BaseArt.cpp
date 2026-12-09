@@ -2,6 +2,8 @@
 
 #include "BaseArt.h"
 
+#include "DesignTokens.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -9,6 +11,7 @@
 #include <initializer_list>
 #include <numbers>
 #include <span>
+#include <vector>
 
 namespace GameApp
 {
@@ -257,6 +260,73 @@ void DrawStarField(DrawList& _draw, const NeuronClient::Rect& _area, float _dens
     const float brightness = 0.25f + 0.55f * next() * next();
     const float radius = 0.6f + 1.1f * next() * next();
     _draw.FillCircle(at, radius, Color{0.85f, 0.9f, 1.0f, brightness});
+  }
+}
+
+void DrawDashedOutline(DrawList& _draw, std::span<const Point> _points, float _widthPixels, Color _color, float _dashPixels)
+{
+  if (_points.size() < 2 || _dashPixels <= 0.0f)
+  {
+    return;
+  }
+  for (std::size_t index = 0; index < _points.size(); ++index)
+  {
+    const Point from = _points[index];
+    const Point to = _points[(index + 1) % _points.size()];
+    const float length = std::hypot(to.x - from.x, to.y - from.y);
+    const int dashes = std::max(1, static_cast<int>(std::round(length / (2.0f * _dashPixels))));
+    for (int dash = 0; dash < dashes; ++dash)
+    {
+      const float a = (static_cast<float>(dash) + 0.25f) / static_cast<float>(dashes);
+      const float b = (static_cast<float>(dash) + 0.75f) / static_cast<float>(dashes);
+      _draw.Line({from.x + (to.x - from.x) * a, from.y + (to.y - from.y) * a}, {from.x + (to.x - from.x) * b, from.y + (to.y - from.y) * b},
+                 _widthPixels, _color);
+    }
+  }
+}
+
+void DrawFacilityMark(NeuronClient::Ui& _ui, std::optional<ModuleKind> _kind, FacilityState _state, Point _center, float _half)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const std::optional<FacilityFamily> family = _kind.has_value() ? std::optional<FacilityFamily>{FamilyOf(*_kind)} : std::nullopt;
+  const std::vector<Point> outline = FacilityOutline(family, _center, _half);
+  const std::vector<Point> halo = FacilityOutline(family, _center, _half * 1.16f);
+  const bool standing = _state == FacilityState::Operational || _state == FacilityState::OutputLost;
+  const bool faint = _state == FacilityState::Free || _state == FacilityState::NotBuilt;
+
+  // The halo first: a ground a little larger than the shape and darker than any surface, so an edge in
+  // the accent colour still reads against lit ice.
+  _ui.FillPolygon(halo, Color{0.0f, 0.0f, 0.0f, faint ? 0.30f : 0.50f});
+  _ui.FillPolygon(outline,
+                  standing ? theme.panel.WithAlpha(NeuronClient::SURFACE_SHEET_ALPHA) : theme.background.WithAlpha(faint ? 0.45f : 0.7f));
+
+  const float edgeWidth = std::max(1.5f, _half * 0.09f);
+  const Color edge = _state == FacilityState::OutputLost ? theme.warning : faint ? theme.accent.WithAlpha(0.6f) : theme.accent;
+  if (standing || _state == FacilityState::Building)
+  {
+    for (std::size_t index = 0; index < outline.size(); ++index)
+    {
+      _ui.Draw().Line(outline[index], outline[(index + 1) % outline.size()], edgeWidth, edge);
+    }
+  }
+  else
+  {
+    DrawDashedOutline(_ui.Draw(), outline, edgeWidth, edge, std::max(3.0f, _half * 0.22f));
+  }
+
+  const float sign = _half * 0.8f;
+  if (!_kind.has_value())
+  {
+    DrawPlus(_ui.Draw(), _center, _half * 0.6f, edgeWidth, theme.text.WithAlpha(0.8f));
+  }
+  else
+  {
+    const Point signAt = family == FacilityFamily::Shield ? Point{_center.x, _center.y - _half * 0.05f} : _center;
+    const Color signColor = standing                            ? theme.text
+                            : _state == FacilityState::NotBuilt ? theme.text.WithAlpha(NOT_BUILT_SIGN_OPACITY)
+                            : _state == FacilityState::Building ? theme.text.WithAlpha(0.75f)
+                                                                : theme.mutedText;
+    DrawModuleSign(_ui.Draw(), *_kind, signAt, sign, signColor);
   }
 }
 

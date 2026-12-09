@@ -69,7 +69,7 @@ def DeclaredIncludeDirectories(package_directory):
 
   Only $(MSBuildThisFileDirectory) is expanded, which is how a package names its own folder. An entry that
   needs any other macro -- CppWinRT's $(GeneratedFilesDir), say -- is the build's, not the package's, and is
-  left out. Conditions are not evaluated: x64 and ARM64 take the same headers.
+  left out; CppWinRTProjection stands in for that one. Conditions are not evaluated: x64 and ARM64 take the same headers.
   """
   directories = []
   build = package_directory / 'build'
@@ -88,6 +88,28 @@ def DeclaredIncludeDirectories(package_directory):
   return directories
 
 
+CPPWINRT = 'Microsoft.Windows.CppWinRT'
+
+
+def CppWinRTProjection(package_directory):
+  """The C++/WinRT projection headers -- winrt/base.h and one header per Windows namespace -- which the build
+  generates into each project's intermediate folder and the lint job, which builds nothing, never has (ADR-028).
+  They are generated here once, by the package's own cppwinrt.exe from the installed Windows SDK's metadata, into
+  the package's folder, which is restored and never committed (ADR-048). Nothing where cppwinrt.exe is not, as
+  off Windows; a generation that fails stops the lint, since every file that includes a winrt/ header would fail.
+  """
+  projection = package_directory / 'Projection'
+  if (projection / 'winrt' / 'base.h').is_file():
+    return os.path.normpath(projection)
+  generator = package_directory / 'bin' / 'cppwinrt.exe'
+  if not generator.is_file():
+    return None
+  result = subprocess.run([str(generator), '-input', 'sdk', '-output', str(projection)], capture_output=True, text=True)
+  if result.returncode != 0 or not (projection / 'winrt' / 'base.h').is_file():
+    raise RuntimeError(f'cppwinrt.exe could not generate the projection: {(result.stdout + result.stderr).strip()}')
+  return os.path.normpath(projection)
+
+
 def PackageIncludeDirectories(project):
   """Each package's headers: build/native/include, the NuGet convention, and whatever the package's own
   .props and .targets put on the include path. WinPixEventRuntime keeps its headers in Include/WinPixEventRuntime
@@ -100,6 +122,10 @@ def PackageIncludeDirectories(project):
     package_directory = ROOT / 'packages' / f'{package.get("id")}.{package.get("version")}'
     directories.append(os.path.normpath(package_directory / 'build' / 'native' / 'include'))
     directories.extend(DeclaredIncludeDirectories(package_directory))
+    if package.get('id') == CPPWINRT:
+      projection = CppWinRTProjection(package_directory)
+      if projection is not None:
+        directories.append(projection)
   return list(dict.fromkeys(directories))
 
 

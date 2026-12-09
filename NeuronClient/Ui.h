@@ -57,40 +57,43 @@ using WidgetId = std::uint64_t;
   return hash ^ 0x9E3779B97F4A7C15ULL;
 }
 
-/// The kit's colours. Colour never carries a meaning alone (MvpPlan 3.10): a selected tab is also
-/// bold and underlined, a pressed button also moves its outline, and each of the last four goes with
-/// a shape and a word wherever it is used (Interface.md 4).
+/// The kit's colours: the semantic tokens of the design system (Design/UIDesignSystem.md). Colour never
+/// carries a meaning alone (MvpPlan 3.10): a selected tab is also bold and underlined, a pressed button
+/// also moves its outline, and each of the meaning colours goes with a shape and a word wherever it is
+/// used (Interface.md 4).
 struct Theme
 {
-  Color background;
-  Color panel;
+  Color background; // deep space: the page, and the world behind it
+  Color panel;      // slate: a surface laid over the world
   Color raised;
   Color pressed;
-  Color text;
-  Color mutedText;
-  Color accent;
+  Color text;      // off-white: primary information
+  Color mutedText; // supporting information
+  Color accent;    // steel blue: what can be touched
   Color accentText;
   Color focus;
-  Color needs;    // amber: what asks for the player
+  Color needs;    // amber: what asks for the player, what is selected or being built
   Color standing; // steel: what is done in advance
   Color motion;   // blue-grey: what is under way
-  Color warning;  // red: what is overdue or lost, and what destroys
+  Color warning;  // red: what is overdue, lost or threatened, and what destroys
+  Color positive; // green: what runs as it should
 };
 
 inline constexpr Theme DEFAULT_THEME = {
-  {0.043f, 0.067f, 0.098f, 1.0f}, // canvas #0B1119
-  {0.106f, 0.173f, 0.239f, 1.0f}, // panel upper tone #1B2C3D
-  {0.141f, 0.231f, 0.314f, 1.0f}, // raised #243B50
-  {0.184f, 0.306f, 0.416f, 1.0f}, // pressed
-  {0.894f, 0.922f, 0.953f, 1.0f}, // text #E4EBF3
-  {0.675f, 0.737f, 0.796f, 1.0f}, // supporting text #ACBCCB
-  {0.475f, 0.718f, 0.886f, 1.0f}, // brighter steel blue #79B7E2
-  {0.043f, 0.067f, 0.098f, 1.0f}, // dark text on blue
+  {0.047f, 0.078f, 0.118f, 1.0f}, // deep space #0C141E
+  {0.094f, 0.161f, 0.220f, 1.0f}, // slate blue #182938
+  {0.129f, 0.216f, 0.290f, 1.0f}, // raised #21374A
+  {0.176f, 0.286f, 0.380f, 1.0f}, // pressed #2D4961
+  {0.863f, 0.898f, 0.929f, 1.0f}, // off-white #DCE5ED
+  {0.639f, 0.706f, 0.765f, 1.0f}, // supporting text #A3B4C3
+  {0.557f, 0.706f, 0.800f, 1.0f}, // steel blue #8EB4CC
+  {0.047f, 0.078f, 0.118f, 1.0f}, // dark text on steel blue
   {0.894f, 0.953f, 1.000f, 1.0f}, // distinct keyboard focus
-  {0.847f, 0.682f, 0.396f, 1.0f}, // actual deadline/caution #D8AE65
+  {0.835f, 0.698f, 0.451f, 1.0f}, // amber #D5B273
   {0.694f, 0.753f, 0.796f, 1.0f}, // neutral steel standing orders
   {0.600f, 0.722f, 0.812f, 1.0f}, // blue-grey communication #99B8CF
-  {0.827f, 0.553f, 0.502f, 1.0f}, // muted oxide/coral #D38D80
+  {0.827f, 0.404f, 0.404f, 1.0f}, // muted red #D36767
+  {0.475f, 0.710f, 0.627f, 1.0f}, // muted green #79B5A0
 };
 
 /// How much a button asks to be pressed (Interface.md 3.3). At most one Primary is on screen.
@@ -248,6 +251,14 @@ public:
 
   // ── Widgets ──────────────────────────────────────────────────────────────────────────────────
   void Panel(const Rect& _area, bool _selected = false);
+
+  /// A convex polygon filled in _color, as rows of one-pixel lines: the draw list has boxes and segments
+  /// only. For a mark a few millimetres across, a few dozen lines.
+  void FillPolygon(std::span<const Point> _points, Color _color);
+
+  /// A meter: a thin track across _area and, over it from the left, _share of it filled in _fill (a store
+  /// against its limit, a job against its length). _share is clamped to 0 to 1.
+  void Meter(const Rect& _area, float _share, Color _fill);
 
   /// Text wrapped at the width of _area, from its top left. Returns the height it took.
   float Label(const Rect& _area, std::wstring_view _text, const TextStyle& _style, Color _color);
@@ -415,7 +426,6 @@ private:
     float height = 0.0f;
   };
   [[nodiscard]] OptionMetrics MeasureOption(const OptionDesc& _option, float _widthPixels) const;
-  void FillPolygon(std::span<const Point> _points, Color _color);
   void DrawPointer(const Rect& _panel, const Rect& _anchor, Color _color);
   void AddCover(WidgetId _id, const Rect& _area);
   void BeginOverlay() noexcept;

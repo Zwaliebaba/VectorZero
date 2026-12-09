@@ -2,6 +2,8 @@
 
 #include "Ui.h"
 
+#include "DesignTokens.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,7 +17,6 @@ namespace
 {
 
 constexpr double SPACING_MILLIMETERS = 2.0;
-constexpr double CORNER_MILLIMETERS = 0.5;
 constexpr double ROW_PADDING_MILLIMETERS = 2.0;
 constexpr double PAGE_SWIPE_MILLIMETERS = 8.0; // a pan shorter than this on a list does not turn the page
 constexpr float HEADING_SCALE = 1.35f;
@@ -1161,6 +1162,18 @@ void Ui::DrawGlyph(Glyph _glyph, const Rect& _box, Color _color)
       m_draw->Line({left + size * 0.1f, y}, {right - size * 0.1f, y}, stroke, _color);
     }
     break;
+  }
+}
+
+void Ui::Meter(const Rect& _area, float _share, Color _fill)
+{
+  // A meter reads as a figure, not as a control: a flat track and a flat fill, no outline and no glow.
+  const float share = std::clamp(_share, 0.0f, 1.0f);
+  const float radius = std::min(_area.Height() * 0.5f, Pixels(CORNER_MILLIMETERS));
+  m_draw->FillRect(_area, m_theme.mutedText.WithAlpha(HAIRLINE_ALPHA), radius);
+  if (share > 0.0f)
+  {
+    m_draw->FillRect({_area.left, _area.top, _area.left + std::max(_area.Height(), _area.Width() * share), _area.bottom}, _fill, radius);
   }
 }
 

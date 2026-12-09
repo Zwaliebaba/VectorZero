@@ -463,7 +463,12 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     // LIVE and the job being built pulse while the screen is awake, as the star moves, and rest after (D201).
     const bool awake = _wallMilliseconds < m_starAwakeUntil.value_or(_wallMilliseconds);
     shown->screen.SetPulseClock(awake ? std::optional<double>{static_cast<double>(_wallMilliseconds) / 1000.0} : std::nullopt);
+    shown->screen.SetRailCollapsed(landscape && m_railCollapsed);
     const BaseScreenResult planet = shown->screen.Show(_ui, {content.left, content.top, content.right, footer.top}, rail, shown->orders);
+    if (landscape)
+    {
+      m_railCollapsed = shown->screen.RailCollapsed();
+    }
     if (planet.pulsing && awake)
     {
       result.redrawAfterWallMilliseconds =
@@ -499,11 +504,20 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   if (stores != nullptr)
   {
     facts.pool = stores->snapshot.pool;
+    facts.staff = StaffReading{stores->snapshot.staffNeeded, stores->snapshot.staffHoused};
   }
+  // A changed figure is lit while the screen is awake, as LIVE pulses, and not after (ADR-047).
+  const bool barAwake = _wallMilliseconds < m_starAwakeUntil.value_or(_wallMilliseconds);
+  facts.wallSeconds = barAwake ? std::optional<double>{static_cast<double>(_wallMilliseconds) / 1000.0} : std::nullopt;
   facts.now = _feed.now;
   facts.startSinceMonday = start;
   facts.offersBriefing = m_offersBriefing;
   TopBarResult chosen = m_bar.Show(_ui, bar, facts);
+  if (m_bar.Layout().flashing)
+  {
+    result.redrawAfterWallMilliseconds =
+      std::min(result.redrawAfterWallMilliseconds.value_or(STAR_FRAME_MILLISECONDS), STAR_FRAME_MILLISECONDS);
+  }
   if (const std::optional<SystemTab> footer = std::exchange(m_footerTab, std::nullopt); footer.has_value() && *footer != facts.tab)
   {
     chosen.chosen = footer;
@@ -546,15 +560,27 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   Rect railBar;
   Rect footer;
   Rect mapArea = _area;
+  // The Operations panel is folded or open on every tab alike (ADR-047); read before the layout, since it
+  // opens by itself when something new requires attention.
+  const Pane* home = m_panes.empty() ? nullptr : &m_panes.front();
+  const BaseSnapshot rail = RailOver(home, _frame.feed, _startSinceMonday);
+  m_rail.SetCollapsed(landscape && m_railCollapsed);
+  m_rail.Prepare(rail);
+  const bool railAwake = _frame.wallMilliseconds < m_starAwakeUntil.value_or(_frame.wallMilliseconds);
+  m_rail.SetClock(railAwake ? std::optional<double>{static_cast<double>(_frame.wallMilliseconds) / 1000.0} : std::nullopt);
   if (landscape)
   {
     footer = {_area.left, _area.bottom - footerHeight, _area.right, _area.bottom};
-    railArea = {_area.right - EventRail::ColumnWidth(_ui, _area.Width()), _area.top, _area.right, footer.top};
+    railArea = {_area.right - m_rail.Width(_ui, _area.Width()), _area.top, _area.right, footer.top};
     mapArea = {_area.left, _area.top, railArea.left, footer.top};
+    if (m_rail.Collapsed())
+    {
+      railArea.bottom = std::min(railArea.bottom, railArea.top + target * 6.0f);
+    }
   }
   else
   {
-    // The rail is a sheet: a bar at the foot that says how many decisions wait, which opens it over
+    // The rail is a sheet: a bar at the foot that says how much requires attention, which opens it over
     // the lower map (D178).
     railBar = {_area.left, _area.bottom - target, _area.right, _area.bottom};
     footer = {_area.left, railBar.top - footerHeight, _area.right, railBar.top};
@@ -746,8 +772,6 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     ShowSend(_ui, *m_layout.sheet, _frame, _startSinceMonday, _result);
   }
 
-  const Pane* home = m_panes.empty() ? nullptr : &m_panes.front();
-  const BaseSnapshot rail = RailOver(home, _frame.feed, _startSinceMonday);
   if (landscape || railSheet)
   {
     if (const std::optional<RailJump> jump = m_rail.Show(_ui, railArea, rail, landscape ? RailForm::Column : RailForm::Strip);
@@ -756,17 +780,26 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       m_railOpen = false;
       Route(_frame, *jump, home != nullptr ? std::optional<CommonLogic::BodyId>{home->body} : std::nullopt);
     }
+    if (landscape)
+    {
+      m_railCollapsed = m_rail.Collapsed();
+    }
+    if (m_rail.Marking())
+    {
+      _result.redrawAfterWallMilliseconds =
+        std::min(_result.redrawAfterWallMilliseconds.value_or(STAR_FRAME_MILLISECONDS), STAR_FRAME_MILLISECONDS);
+    }
   }
   if (!landscape)
   {
-    // The sheet's bar: the count of decisions, and which way it opens.
+    // The sheet's bar: what requires attention, counted as the panel's header counts it (D208), and which
+    // way it opens.
     const std::vector<RailCard> cards = RailCards(rail);
-    const auto decisions = static_cast<std::size_t>(std::ranges::count(cards, RailHeading::NeedsYou, &RailCard::heading));
-    const std::wstring word =
-      std::format(L"EVENTS · {} {}   {}", decisions, decisions == 1 ? L"DECISION" : L"DECISIONS", m_railOpen ? L"▾" : L"▴");
+    const std::size_t attention = AttentionCount(cards);
+    const std::wstring word = std::format(L"OPERATIONS · {}   {}", AttentionText(attention), m_railOpen ? L"▾" : L"▴");
     m_layout.rail = railSheet ? Rect{railArea.left, railArea.top, railBar.right, railBar.bottom} : railBar;
     if (_ui.Button(NeuronClient::MakeId("system-rail-sheet"), railBar, word,
-                   decisions > 0 ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet))
+                   attention > 0 ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet))
     {
       m_railOpen = !m_railOpen;
     }

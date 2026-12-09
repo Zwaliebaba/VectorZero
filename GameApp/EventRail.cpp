@@ -2,6 +2,7 @@
 
 #include "EventRail.h"
 
+#include "DesignTokens.h"
 #include "SeatText.h"
 
 #include <algorithm>
@@ -11,8 +12,12 @@
 #include <format>
 #include <limits>
 #include <optional>
+#include <span>
 #include <ranges>
 #include <string>
+#include <string_view>
+#include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -36,26 +41,6 @@ constexpr double STRIP_CARD_HEIGHT_MILLIMETERS = 34.0;
 constexpr float SWIPE_MILLIMETERS = 8.0f;
 constexpr SimTime NEVER = SimTime::Milliseconds(std::numeric_limits<std::int64_t>::max());
 constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int64_t>::min());
-
-[[nodiscard]] std::wstring_view HeadingName(RailHeading _heading) noexcept
-{
-  switch (_heading)
-  {
-  case RailHeading::NeedsYou:
-    return L"NEEDS YOU";
-  case RailHeading::News:
-    return L"NEWS";
-  case RailHeading::InFlight:
-    return L"IN FLIGHT";
-  case RailHeading::ComingUp:
-    return L"COMING UP";
-  case RailHeading::NextNews:
-    return L"NEXT NEWS";
-  case RailHeading::Hint:
-    return L"HINT";
-  }
-  return L"";
-}
 
 /// The shape and colour of a section: amber with a diamond for what needs the player (Interface.md 4),
 /// the accent with a ring for news, motion with an arrow for what is under way, muted with a clock
@@ -186,6 +171,66 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
 
 } // namespace
 
+OperationsGroup GroupOf(RailHeading _heading) noexcept
+{
+  switch (_heading)
+  {
+  case RailHeading::NeedsYou:
+    return OperationsGroup::Attention;
+  case RailHeading::Hint:
+    return OperationsGroup::Guidance;
+  case RailHeading::InFlight:
+    return OperationsGroup::Active;
+  case RailHeading::ComingUp:
+    return OperationsGroup::Upcoming;
+  case RailHeading::News:
+    return OperationsGroup::Log;
+  case RailHeading::NextNews:
+    return OperationsGroup::Next;
+  }
+  return OperationsGroup::Log;
+}
+
+std::wstring_view GroupName(OperationsGroup _group) noexcept
+{
+  switch (_group)
+  {
+  case OperationsGroup::Attention:
+    return L"REQUIRES ATTENTION";
+  case OperationsGroup::Guidance:
+    return L"HINT";
+  case OperationsGroup::Active:
+    return L"ACTIVE";
+  case OperationsGroup::Upcoming:
+    return L"UPCOMING";
+  case OperationsGroup::Log:
+    return L"LOG";
+  case OperationsGroup::Next:
+    return L"NEXT NEWS";
+  }
+  return L"";
+}
+
+std::uint64_t RailCard::Key() const noexcept
+{
+  // FNV-1a over the kind, the words and the time: the age is left out, since it grows by the minute.
+  constexpr std::uint64_t PRIME = 1099511628211ULL;
+  std::uint64_t hash = 14695981039346656037ULL;
+  const auto mix = [&hash](std::wstring_view _text)
+  {
+    for (const wchar_t character : _text)
+    {
+      hash = (hash ^ static_cast<std::uint64_t>(character)) * PRIME;
+    }
+    hash = (hash ^ 0xFFu) * PRIME;
+  };
+  hash = (hash ^ static_cast<std::uint64_t>(heading)) * PRIME;
+  mix(title);
+  mix(detail);
+  mix(when);
+  return hash;
+}
+
 std::vector<RailItem> ResearchRailItems(const BaseSnapshot& _base)
 {
   std::vector<RailItem> items;
@@ -267,6 +312,59 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
     cards.push_back(CardOf(*item, now, _base.startSinceMonday));
   }
 
+  // What is due: in flight, then coming up, the soonest first. The builds and the Lab's items are due
+  // too, for the next news, but they have no card each: the queue's panel lists them (D180, ADR-047).
+  std::vector<RailItem> due;
+  due.reserve(_base.rail.size() + _base.queue.size() + _base.research.size());
+  for (const RailItem& item : _base.rail)
+  {
+    if (item.section == RailSection::InFlight || item.section == RailSection::ComingUp)
+    {
+      due.push_back(item);
+    }
+  }
+  std::ranges::stable_sort(due, {}, [](const RailItem& _item) { return std::pair{_item.section, _item.at.value_or(NEVER)}; });
+  const auto firstComingUp = std::ranges::find(due, RailSection::ComingUp, &RailItem::section);
+  for (auto item = due.begin(); item != firstComingUp; ++item)
+  {
+    cards.push_back(CardOf(*item, now, _base.startSinceMonday));
+  }
+  std::vector<RailItem> jobs;
+  for (const BaseQueueEntry& entry : _base.queue)
+  {
+    RailItem build;
+    build.section = RailSection::ComingUp;
+    build.title = ModuleLevelName(entry.kind, entry.level) + L" finished";
+    build.at = entry.finishes;
+    build.jump = {RailJump::Kind::Site, entry.site};
+    jobs.push_back(std::move(build));
+  }
+  // The Lab's queue is set in motion too, and its news is due like a build's (D50, ADR-031).
+  for (RailItem& research : ResearchRailItems(_base))
+  {
+    jobs.push_back(std::move(research));
+  }
+  std::ranges::stable_sort(jobs, {}, [](const RailItem& _item) { return _item.at.value_or(NEVER); });
+  if (!jobs.empty())
+  {
+    // One card stands for the queue: how many jobs, and the one that ends first.
+    RailCard queue;
+    queue.heading = RailHeading::InFlight;
+    queue.tag = L"Construction";
+    queue.title = std::format(L"Construction · {} {}", jobs.size(), jobs.size() == 1 ? L"job" : L"jobs");
+    queue.detail = jobs.front().title + L".";
+    if (jobs.front().at.has_value())
+    {
+      queue.when = L"Next " + ClockText(*jobs.front().at, now, _base.startSinceMonday);
+    }
+    queue.jump = {RailJump::Kind::Queue, 0};
+    cards.push_back(std::move(queue));
+  }
+  for (auto item = firstComingUp; item != due.end(); ++item)
+  {
+    cards.push_back(CardOf(*item, now, _base.startSinceMonday));
+  }
+
   // News: the newest first.
   std::vector<const RailItem*> news = ofSection(RailSection::News);
   std::ranges::stable_sort(news, std::ranges::greater{}, [](const RailItem* _item) { return _item->at.value_or(LONG_AGO); });
@@ -275,35 +373,10 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
     cards.push_back(CardOf(*item, now, _base.startSinceMonday));
   }
 
-  // In flight, then coming up: the soonest first. The queue's builds are coming up as they end.
-  std::vector<RailItem> due;
-  due.reserve(_base.rail.size() + _base.queue.size());
-  for (const RailItem& item : _base.rail)
+  // The jobs are due like the rest, for the next news.
+  for (RailItem& job : jobs)
   {
-    if (item.section == RailSection::InFlight || item.section == RailSection::ComingUp)
-    {
-      due.push_back(item);
-    }
-  }
-  for (const BaseQueueEntry& entry : _base.queue)
-  {
-    RailItem build;
-    build.section = RailSection::ComingUp;
-    build.title = ModuleLevelName(entry.kind, entry.level) + L" finished";
-    build.detail = entry.UnderWay() ? std::wstring(L"Building now.") : std::wstring(L"Waiting in the queue.");
-    build.at = entry.finishes;
-    build.jump = {RailJump::Kind::Site, entry.site};
-    due.push_back(std::move(build));
-  }
-  // The Lab's queue is set in motion too, and its news is due like a build's (D50, ADR-031).
-  for (RailItem& research : ResearchRailItems(_base))
-  {
-    due.push_back(std::move(research));
-  }
-  std::ranges::stable_sort(due, {}, [](const RailItem& _item) { return std::pair{_item.section, _item.at.value_or(NEVER)}; });
-  for (const RailItem& item : due)
-  {
-    cards.push_back(CardOf(item, now, _base.startSinceMonday));
+    due.push_back(std::move(job));
   }
 
   // The next news: the soonest of what is due after now.
@@ -331,6 +404,10 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
     next.detail = L"Queue a build or research, and the rail says when it is done.";
   }
   cards.push_back(std::move(next));
+
+  // A card that says the same as one before it says nothing new (ADR-047).
+  std::unordered_set<std::uint64_t> said;
+  std::erase_if(cards, [&said](const RailCard& _card) { return !said.insert(_card.Key()).second; });
   return cards;
 }
 
@@ -346,21 +423,19 @@ float EventRail::ColumnWidth(const NeuronClient::Ui& _ui, float _screenWidthPixe
 
 float EventRail::CardHeight(const NeuronClient::Ui& _ui, const RailCard& _card, float _widthPixels) const
 {
-  const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS);
+  // The group's heading names the card's kind (ADR-047), so a card is its title, its detail and its time.
+  const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS) * 0.8f;
   const float textWidth = TextWidthOf(_ui, _card, _widthPixels);
   const TextStyle small = Small(_ui, NeuronClient::FontWeight::Bold);
   const TextStyle regular = Small(_ui, NeuronClient::FontWeight::Regular);
-  // Only a decision carries its tag as a line of its own in the column; any other card's section
-  // heading names it.
-  // Every card carries its kind on a line of its own, as the system map's rail draws it (D178).
-  float height = 2.0f * padding + _ui.Measure(HeadingName(_card.heading), small, textWidth).height;
+  float height = 2.0f * padding;
   height += _ui.Measure(_card.title, {_ui.Body().emPixels, NeuronClient::FontWeight::Bold}, textWidth).height;
   if (!_card.detail.empty())
   {
     height += _ui.Measure(_card.detail, _ui.Body(), textWidth).height;
   }
   const float lineHeight = _ui.Measure(L"0", small, textWidth).height;
-  height += static_cast<float>(TimeLinesOf(_ui, _card, textWidth, small, regular)) * lineHeight + lineHeight * 0.3f;
+  height += static_cast<float>(TimeLinesOf(_ui, _card, textWidth, small, regular)) * lineHeight;
   return height;
 }
 
@@ -370,23 +445,25 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   const Color color = _card.loss ? theme.warning : ColorOf(theme, _card.heading);
   const bool decision = _card.heading == RailHeading::NeedsYou;
   const NeuronClient::WidgetId id = NeuronClient::MakeId("rail-card", _index);
+  const bool isNew = MarkedNew(_card.Key());
 
-  // An outlined card on the dark of the rail; a decision tinted and outlined in amber (D178).
-  // A hint (D182) is quieter than a decision: no tint, an outline in its own colour.
+  // A card is a translucent surface over the world; a decision is tinted and outlined in amber, with a
+  // bar down its leading edge (D178). A hint (D182) is quieter: no tint, an outline in its own colour.
+  // Routine cards have no outline at all, so that what needs the player stands apart.
   const bool hint = _card.heading == RailHeading::Hint;
-  _ui.Draw().FillRect(_area, decision ? color.WithAlpha(0.10f) : theme.background.WithAlpha(0.55f));
-  _ui.Draw().StrokeRect(_area,
-                        decision ? color.WithAlpha(0.75f)
-                        : hint   ? color.WithAlpha(0.5f)
-                                 : theme.mutedText.WithAlpha(0.25f),
-                        decision ? 1.5f : 1.0f);
-  const float bar = decision ? _ui.Pixels(CARD_BAR_MILLIMETERS) * 0.6f : 0.0f;
-  if (decision)
+  const float corner = _ui.Pixels(NeuronClient::CORNER_MILLIMETERS);
+  _ui.Draw().FillRect(_area, decision ? color.WithAlpha(0.12f) : theme.panel.WithAlpha(NeuronClient::SURFACE_CARD_ALPHA), corner);
+  if (decision || hint || _card.loss)
   {
-    _ui.Draw().FillRect({_area.left, _area.top, _area.left + bar, _area.bottom}, color, 0.0f);
+    _ui.Draw().StrokeRect(_area, color.WithAlpha(decision || _card.loss ? 0.75f : 0.5f), decision ? 1.5f : 1.0f, corner);
+  }
+  const float bar = decision || _card.loss || isNew ? _ui.Pixels(CARD_BAR_MILLIMETERS) * 0.6f : 0.0f;
+  if (bar > 0.0f)
+  {
+    _ui.Draw().FillRect({_area.left, _area.top, _area.left + bar, _area.bottom}, isNew && !decision && !_card.loss ? theme.accent : color);
   }
 
-  const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS);
+  const float padding = _ui.Pixels(CARD_PADDING_MILLIMETERS) * 0.8f;
   const float glyph = _ui.Body().emPixels;
   const float textLeft = _area.left + bar + padding + glyph * 1.6f;
   const float textWidth = TextWidthOf(_ui, _card, _area.Width());
@@ -397,8 +474,8 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
   _ui.DrawGlyph(_card.loss ? NeuronClient::Glyph::Triangle : GlyphOf(_card.heading),
                 {_area.left + bar + padding, y, _area.left + bar + padding + glyph, y + glyph}, color);
+  // On the strip a card stands alone, without its group's heading over it: its kind leads its title.
   static_cast<void>(_tagged);
-  y += _ui.Label({textLeft, y, textRight, _area.bottom}, HeadingName(_card.heading), smallBold, color);
 
   // The time and the age are kept, always, at the foot of the card (every fact from afar carries its
   // age); the title and the detail have what is left above them, and the detail is cut to one line
@@ -407,16 +484,28 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   const int timeLines = TimeLinesOf(_ui, _card, textWidth, smallBold, smallRegular);
   const float timeTop = _area.bottom - padding - static_cast<float>(timeLines) * lineHeight;
   const TextStyle title = {_ui.Body().emPixels, NeuronClient::FontWeight::Bold};
-  const float titleHeight = _ui.Measure(_card.title, title, textWidth).height;
+  float titleRight = textRight;
+  if (isNew)
+  {
+    // "NEW" at the end of the title's line, until the card has been on screen a while.
+    const float width = _ui.Measure(L"NEW", smallBold, textWidth).width + lineHeight * 0.6f;
+    const Rect chip = {textRight - width, y, textRight, y + lineHeight};
+    _ui.Draw().FillRect(chip, theme.accent.WithAlpha(0.2f), corner);
+    TextStyle centered = smallBold;
+    centered.align = NeuronClient::TextAlign::Center;
+    _ui.LabelLine(chip, L"NEW", centered, theme.accent);
+    titleRight = chip.left - lineHeight * 0.3f;
+  }
+  const float titleHeight = _ui.Measure(_card.title, title, titleRight - textLeft).height;
   if (y + titleHeight <= timeTop + 0.5f)
   {
-    y += _ui.Label({textLeft, y, textRight, timeTop}, _card.title, title, theme.text);
+    y += _ui.Label({textLeft, y, titleRight, timeTop}, _card.title, title, theme.text);
   }
   else if (y + lineHeight <= timeTop + 0.5f)
   {
     TextStyle oneLine = title;
     oneLine.singleLine = true;
-    _ui.LabelLine({textLeft, y, textRight, y + lineHeight}, _card.title, oneLine, theme.text);
+    _ui.LabelLine({textLeft, y, titleRight, y + lineHeight}, _card.title, oneLine, theme.text);
     y += lineHeight;
   }
   if (!_card.detail.empty())
@@ -435,7 +524,7 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
 
   // The time line: a decision's deadline as an amber chip, otherwise the time in muted text; the age
   // of a fact from afar beside it, or under it when there is no room.
-  const float lineTop = std::max(y + lineHeight * 0.15f, timeTop);
+  const float lineTop = std::max(y, timeTop);
   float x = textLeft;
   float ageTop = lineTop;
   if (!_card.when.empty())
@@ -445,7 +534,7 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
     {
       const float inset = lineHeight * 0.2f;
       _ui.Draw().FillRect({x - inset, lineTop - inset * 0.5f, x + size.width + inset, lineTop + lineHeight + inset * 0.5f},
-                          color.WithAlpha(0.18f), _ui.Pixels(0.8));
+                          color.WithAlpha(0.18f), corner);
     }
     _ui.LabelLine({x, lineTop, textRight, lineTop + lineHeight}, _card.when, smallBold, decision ? color : theme.mutedText);
     if (timeLines == 2)
@@ -476,63 +565,253 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   return activated && _card.jump.kind != RailJump::Kind::None;
 }
 
-std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, RailForm _form)
+float EventRail::Width(const NeuronClient::Ui& _ui, float _screenWidthPixels) const noexcept
 {
-  const NeuronClient::Theme& theme = _ui.Colors();
-  const std::vector<RailCard> cards = RailCards(_base);
-  m_first = std::min(m_first, cards.empty() ? std::size_t{0} : cards.size() - 1);
+  return m_collapsed ? _ui.TargetPixels() + _ui.SpacingPixels() : ColumnWidth(_ui, _screenWidthPixels);
+}
 
-  _ui.Draw().FillRect(_area, theme.panel.WithAlpha(0.92f));
+float EventRail::Height(const NeuronClient::Ui& _ui) const noexcept
+{
+  return m_collapsed ? _ui.TargetPixels() + _ui.SpacingPixels() * 0.5f : StripHeight(_ui);
+}
+
+std::size_t AttentionCount(std::span<const RailCard> _cards) noexcept
+{
+  return static_cast<std::size_t>(
+    std::ranges::count_if(_cards, [](const RailCard& _card) { return GroupOf(_card.heading) == OperationsGroup::Attention; }));
+}
+
+std::wstring AttentionText(std::size_t _attention)
+{
+  return _attention == 0 ? std::wstring(L"ALL CLEAR") : std::format(L"{} NEED{} YOU", _attention, _attention == 1 ? L"S" : L"");
+}
+
+void EventRail::Prepare(const BaseSnapshot& _base)
+{
+  const std::vector<RailCard> cards = RailCards(_base);
+  const std::size_t attention = AttentionCount(cards);
+  if (m_attention.has_value() && attention > *m_attention)
+  {
+    m_collapsed = false;
+  }
+  m_attention = attention;
+}
+
+bool EventRail::MarkedNew(std::uint64_t _key) const noexcept
+{
+  if (!m_clock.has_value())
+  {
+    return false;
+  }
+  const auto seen = std::ranges::find(m_seenAt, _key, &std::pair<std::uint64_t, double>::first);
+  return seen != m_seenAt.end() && *m_clock - seen->second < NeuronClient::MOTION_NEW_ITEM_SECONDS;
+}
+
+bool EventRail::ShowCollapsed(NeuronClient::Ui& _ui, const Rect& _area, const std::vector<RailCard>& _cards, RailForm _form)
+{
+  // Folded, the panel keeps a count for each group that has something, with its shape and colour, so
+  // that what requires attention is still seen at a glance (D92); a tap anywhere on it opens it.
+  const NeuronClient::Theme& theme = _ui.Colors();
+  const float target = _ui.TargetPixels();
+  const float spacing = _ui.SpacingPixels();
+  const TextStyle bold = Small(_ui, NeuronClient::FontWeight::Bold);
+  const float glyph = bold.emPixels;
+  _ui.Draw().FillRect(_area, theme.panel.WithAlpha(NeuronClient::SURFACE_OVERLAY_ALPHA), _ui.Pixels(NeuronClient::CORNER_MILLIMETERS));
+  struct Count
+  {
+    OperationsGroup group;
+    NeuronClient::Glyph glyph;
+    Color color;
+    std::size_t count = 0;
+  };
+  std::array<Count, 4> counts = {Count{OperationsGroup::Attention, NeuronClient::Glyph::Diamond, theme.needs},
+                                 Count{OperationsGroup::Active, NeuronClient::Glyph::Arrow, theme.motion},
+                                 Count{OperationsGroup::Upcoming, NeuronClient::Glyph::Clock, theme.mutedText},
+                                 Count{OperationsGroup::Log, NeuronClient::Glyph::Ring, theme.accent}};
+  for (const RailCard& card : _cards)
+  {
+    for (Count& count : counts)
+    {
+      count.count += GroupOf(card.heading) == count.group ? 1 : 0;
+    }
+  }
   if (_form == RailForm::Column)
   {
-    _ui.Draw().FillRect({_area.left, _area.top, _area.left + 1.0f, _area.bottom}, theme.mutedText.WithAlpha(0.28f));
+    // The open chevron at the top, then each count under its shape.
+    float y = _area.top + spacing * 0.5f;
+    TextStyle centered = bold;
+    centered.align = NeuronClient::TextAlign::Center;
+    _ui.LabelLine({_area.left, y, _area.right, y + target}, L"‹", centered, theme.accent);
+    y += target;
+    const float lineHeight = _ui.Measure(L"0", bold, _area.Width()).height;
+    for (const Count& count : counts)
+    {
+      if (count.count == 0)
+      {
+        continue;
+      }
+      const float middle = _area.Center().x;
+      _ui.DrawGlyph(count.glyph, {middle - glyph * 0.5f, y, middle + glyph * 0.5f, y + glyph}, count.color);
+      y += glyph * 1.2f;
+      _ui.LabelLine({_area.left, y, _area.right, y + lineHeight}, std::to_wstring(count.count), centered,
+                    count.group == OperationsGroup::Attention ? theme.needs : theme.text);
+      y += lineHeight + spacing;
+    }
   }
   else
   {
-    _ui.Draw().FillRect({_area.left, _area.top, _area.right, _area.top + 1.0f}, theme.mutedText.WithAlpha(0.28f));
+    float x = _area.left + spacing;
+    const float middle = _area.Center().y;
+    TextStyle title = bold;
+    title.emPixels = _ui.Body().emPixels * 1.1f;
+    const float titleWidth = _ui.Measure(L"OPERATIONS", title, _area.Width()).width + 2.0f;
+    _ui.LabelLine({x, _area.top, x + titleWidth, _area.bottom}, L"OPERATIONS", title, theme.text);
+    x += titleWidth + spacing;
+    for (const Count& count : counts)
+    {
+      if (count.count == 0)
+      {
+        continue;
+      }
+      _ui.DrawGlyph(count.glyph, {x, middle - glyph * 0.5f, x + glyph, middle + glyph * 0.5f}, count.color);
+      x += glyph * 1.3f;
+      const std::wstring number = std::to_wstring(count.count);
+      const float width = _ui.Measure(number, bold, _area.Width()).width + 2.0f;
+      _ui.LabelLine({x, _area.top, x + width, _area.bottom}, number, bold,
+                    count.group == OperationsGroup::Attention ? theme.needs : theme.text);
+      x += width + spacing;
+    }
+    TextStyle trailing = bold;
+    trailing.align = NeuronClient::TextAlign::Trailing;
+    _ui.LabelLine({x, _area.top, _area.right - spacing, _area.bottom}, L"▴", trailing, theme.accent);
+  }
+  return _ui.Area(NeuronClient::MakeId("rail-open"), _area);
+}
+
+std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, RailForm _form)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  Prepare(_base);
+  const std::vector<RailCard> cards = RailCards(_base);
+  m_first = std::min(m_first, cards.empty() ? std::size_t{0} : cards.size() - 1);
+
+  // What is seen for the first time is remembered with the clock; the first frame's cards are not new,
+  // since the player has not been told of anything yet. Cards no longer on the panel are forgotten.
+  m_marking = false;
+  if (m_clock.has_value())
+  {
+    const bool first = m_seenAt.empty();
+    std::vector<std::pair<std::uint64_t, double>> seen;
+    seen.reserve(cards.size());
+    for (const RailCard& card : cards)
+    {
+      const std::uint64_t key = card.Key();
+      const auto known = std::ranges::find(m_seenAt, key, &std::pair<std::uint64_t, double>::first);
+      seen.emplace_back(key, known != m_seenAt.end() ? known->second : first ? *m_clock - NeuronClient::MOTION_NEW_ITEM_SECONDS : *m_clock);
+    }
+    m_seenAt = std::move(seen);
+  }
+  for (const RailCard& card : cards)
+  {
+    m_marking = m_marking || MarkedNew(card.Key());
   }
 
-  const float gap = _ui.Pixels(CARD_GAP_MILLIMETERS);
+  if (m_collapsed)
+  {
+    if (ShowCollapsed(_ui, _area, cards, _form))
+    {
+      m_collapsed = false;
+    }
+    return std::nullopt;
+  }
+
+  // No opaque ground: the world shows between the cards (ADR-047). A hairline separates the panel.
+  if (_form == RailForm::Column)
+  {
+    _ui.Draw().FillRect({_area.left, _area.top, _area.left + 1.0f, _area.bottom}, theme.mutedText.WithAlpha(NeuronClient::HAIRLINE_ALPHA));
+  }
+  else
+  {
+    _ui.Draw().FillRect(_area, theme.background.WithAlpha(NeuronClient::SURFACE_CARD_ALPHA));
+    _ui.Draw().FillRect({_area.left, _area.top, _area.right, _area.top + 1.0f}, theme.mutedText.WithAlpha(NeuronClient::HAIRLINE_ALPHA));
+  }
+
+  const float gap = _ui.Pixels(CARD_GAP_MILLIMETERS) * 0.6f;
   const float side = _ui.SpacingPixels();
   const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
   const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
 
-  // The heading row: "◆ EVENTS", the count of decisions in amber, and the buttons that page.
+  // The heading row: "OPERATIONS", the count of what requires attention in amber, the buttons that
+  // page, and the one that folds the panel.
   const float rowHeight = _ui.TargetPixels();
   const Rect header = {_area.left + side, _area.top, _area.right - side, _area.top + rowHeight};
-  const float glyph = smallBold.emPixels;
-  _ui.DrawGlyph(NeuronClient::Glyph::Diamond,
-                {header.left, header.Center().y - glyph * 0.5f, header.left + glyph, header.Center().y + glyph * 0.5f}, theme.needs);
+  _ui.Draw().FillRect({_area.left + 1.0f, _area.top, _area.right, header.bottom},
+                      theme.background.WithAlpha(NeuronClient::SURFACE_OVERLAY_ALPHA));
+  const std::size_t attention = AttentionCount(cards);
+  const float buttonWidth = rowHeight * 0.9f;
+  const Rect foldButton = {header.right - buttonWidth, header.top, header.right, header.bottom};
+  const Rect nextButton = {foldButton.left - buttonWidth, header.top, foldButton.left, header.bottom};
+  const Rect previousButton = {nextButton.left - buttonWidth, header.top, nextButton.left, header.bottom};
+  // The count runs up to the paging buttons, and to the "previous" one only while it is shown. Where the
+  // title and the count do not fit, as on a phone, the title steps down to the body size, and then the
+  // count to its short form: the number alone, or "CLEAR".
+  const float countRight = m_first > 0 ? previousButton.left : nextButton.left;
   TextStyle title = smallBold;
   title.emPixels = _ui.Body().emPixels * 1.25f;
-  _ui.LabelLine({header.left + glyph * 1.6f, header.top, header.right, header.bottom}, L"EVENTS", title, theme.text);
-  const auto decisions = static_cast<std::size_t>(std::ranges::count(cards, RailHeading::NeedsYou, &RailCard::heading));
-  const std::wstring count = std::format(L"{} {}", decisions, decisions == 1 ? L"DECISION" : L"DECISIONS");
-
-  // The paging buttons sit at the right of the heading; the count stands just left of them.
-  const float buttonWidth = rowHeight;
-  const Rect nextButton = {header.right - buttonWidth, header.top, header.right, header.bottom};
-  const Rect previousButton = {nextButton.left - buttonWidth, header.top, nextButton.left, header.bottom};
-  const float countLeft = header.left + glyph * 1.6f + _ui.Measure(L"EVENTS", title, header.Width()).width + side;
-  _ui.LabelLine({countLeft, header.top, previousButton.left, header.bottom}, count, smallRegular,
-                decisions > 0 ? theme.needs : theme.mutedText);
+  std::wstring count = AttentionText(attention);
+  const auto fits = [&]()
+  {
+    return header.left + _ui.Measure(L"OPERATIONS", title, header.Width()).width + side +
+             _ui.Measure(count, smallRegular, header.Width()).width <=
+           countRight;
+  };
+  if (!fits())
+  {
+    title = smallBold;
+  }
+  if (!fits())
+  {
+    count = attention == 0 ? std::wstring(L"CLEAR") : std::to_wstring(attention);
+  }
+  _ui.LabelLine({header.left, header.top, header.right, header.bottom}, L"OPERATIONS", title, theme.text);
+  const float countLeft = header.left + _ui.Measure(L"OPERATIONS", title, header.Width()).width + side;
+  _ui.LabelLine({countLeft, header.top, countRight, header.bottom}, count, smallRegular, attention > 0 ? theme.needs : theme.positive);
+  if (_ui.Button(NeuronClient::MakeId("rail-fold"), foldButton, _form == RailForm::Strip ? L"▾" : L"›", NeuronClient::Emphasis::Quiet))
+  {
+    m_collapsed = true;
+  }
 
   std::optional<RailJump> jump;
   std::size_t shownEnd = m_first;
+  const float groupHeight = _ui.Measure(L"0", smallBold, _area.Width()).height * 1.5f;
   if (_form == RailForm::Column)
   {
     const float width = _area.Width() - 2.0f * side;
-    float y = header.bottom;
+    float y = header.bottom + gap;
+    std::optional<OperationsGroup> group;
     for (std::size_t i = m_first; i < cards.size(); ++i)
     {
       const RailCard& card = cards[i];
-      // No heading over a section: each card names its kind (D178).
-      const float headingHeight = 0.0f;
+      const OperationsGroup cardGroup = GroupOf(card.heading);
+      // Each group's heading over its first card: its shape, its word, in its colour.
+      const bool heads = cardGroup != group;
+      const float headingHeight = heads ? groupHeight : 0.0f;
       const float height = CardHeight(_ui, card, width);
       if (y + headingHeight + height > _area.bottom - side && i > m_first)
       {
         break;
       }
+      if (heads)
+      {
+        const Color color = card.loss ? theme.warning : ColorOf(theme, card.heading);
+        const float glyph = smallBold.emPixels * 0.8f;
+        const float middle = y + headingHeight * 0.55f;
+        _ui.DrawGlyph(GlyphOf(card.heading), {_area.left + side, middle - glyph * 0.5f, _area.left + side + glyph, middle + glyph * 0.5f},
+                      color);
+        _ui.LabelLine({_area.left + side + glyph * 1.6f, y, _area.right - side, y + headingHeight}, GroupName(cardGroup), smallBold, color);
+        y += headingHeight;
+      }
+      group = cardGroup;
       const Rect cardArea = {_area.left + side, y, _area.right - side, std::min(y + height, _area.bottom - side)};
       if (DrawCard(_ui, cardArea, card, i, false))
       {
@@ -544,10 +823,8 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   }
   else
   {
-    // The strip: one row of cards of one width, the section's name above each first card of it.
-    // No row of section names on the strip: the height is the phone's, and each card says its section
-    // in its own first line.
-    const float headingHeight = 0.0f;
+    // The strip: one row of cards of one width. No row of group names on the strip: the height is the
+    // phone's, and each card's shape says its group.
     const float top = header.bottom;
     const float bottom = _area.bottom - gap;
     const float cardWidth = std::min(_ui.Pixels(STRIP_CARD_WIDTH_MILLIMETERS), _area.Width() - 2.0f * side);
@@ -559,7 +836,7 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
         break;
       }
       const RailCard& card = cards[i];
-      if (DrawCard(_ui, {x, top + headingHeight, x + cardWidth, bottom}, card, i, true))
+      if (DrawCard(_ui, {x, top, x + cardWidth, bottom}, card, i, true))
       {
         jump = card.jump;
       }

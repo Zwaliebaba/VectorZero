@@ -29,6 +29,7 @@ cbuffer Frame : register(b0)
 };
 
 static const float SEED_SPAN = 4096.0;
+static const float NIGHT_FILL = 0.10; // the night side's fill, as a share of full daylight (ADR-047)
 
 float Hash(float3 _point)
 {
@@ -201,9 +202,12 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float3 surface = lerp(ground, hazeColor, haze);
 
   // A soft terminator, a little light wrapped round it, and a rim of the air, if any, brighter on the day side.
+  // The night side keeps a faint cool fill, the light of its sky and its neighbours (ADR-047), so the limb
+  // still reads against space and a mark on the dark half stands on ground rather than in a hole.
   const float facing = dot(normal, light);
   const float daylight = smoothstep(-0.18, 0.45, facing);
-  const float3 lit = surface * (0.035 + daylight * 1.02);
+  const float3 night = float3(0.62, 0.70, 0.85) * (NIGHT_FILL * (1.0 - daylight));
+  const float3 lit = surface * (0.035 + daylight * 1.02 + night);
   const float rim = pow(saturate(1.0 - normal.z), 2.6) * (0.15 + 0.85 * smoothstep(-0.3, 0.6, facing));
   const float3 shaded = saturate(lit + air * rim * rimStrength);
   return float4(_vertex.color.rgb * shaded, _vertex.color.a) * coverage;

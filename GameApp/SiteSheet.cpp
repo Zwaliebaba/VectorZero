@@ -3,6 +3,7 @@
 #include "SiteSheet.h"
 
 #include "BaseArt.h"
+#include "OutpostCues.h"
 #include "ResearchTree.h"
 #include "SeatText.h"
 #include "Tuning.h"
@@ -128,23 +129,22 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   if (walls)
   {
     title = held.kind.has_value() ? ModuleLevelName(ModuleKind::Defenses, held.level) : std::wstring(L"Shield");
-    subtitle = queued != nullptr ? std::wstring(queued->UnderWay() ? L"Round the base · building" : L"Round the base · queued")
-                                 : std::wstring(L"Round the base · on no site");
+    subtitle = FacilitySubtitle(_base, WALLS);
   }
   else if (held.kind.has_value())
   {
     title = ModuleLevelName(*held.kind, held.level);
-    subtitle = std::format(L"Site {} · built", site + 1);
+    subtitle = FacilitySubtitle(_base, site);
   }
   else if (queued != nullptr)
   {
     title = ModuleLevelName(queued->kind, queued->level);
-    subtitle = std::format(L"Site {} · {}", site + 1, queued->UnderWay() ? L"building" : L"queued");
+    subtitle = FacilitySubtitle(_base, site);
   }
   else
   {
     title = std::format(L"Build on site {}", site + 1);
-    subtitle = L"Free site";
+    subtitle = FacilitySubtitle(_base, site);
   }
   const float textLeft = page.left + ring + spacing;
   const TextStyle heading = _ui.Heading();

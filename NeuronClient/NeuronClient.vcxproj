@@ -203,6 +203,7 @@
     <ClInclude Include="UploadRing.h" />
     <ClInclude Include="Window.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="DesignTokens.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="AtlasPacker.cpp" />

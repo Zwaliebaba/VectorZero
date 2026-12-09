@@ -217,6 +217,7 @@ private:
   std::optional<CommonLogic::BodyId> m_lastOutpost; // the planet screen the "Outpost" tab goes back to
   std::optional<SystemTab> m_footerTab;             // a tab chosen in the footer on this frame
   bool m_railOpen = false;                          // in portrait, the rail's sheet is open over the map
+  bool m_railCollapsed = false;                     // in landscape, the Operations panel is folded, on every tab (ADR-047)
   bool m_viewBase = false;                          // the card's "View base" was pressed on this frame
   std::optional<CommonLogic::GroupId> m_homeGroup;
   std::optional<Framing> m_mapView;   // where the player left the map, to glide back out to

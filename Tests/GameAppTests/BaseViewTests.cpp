@@ -4,6 +4,7 @@
 #include "BaseFixture.h"
 #include "BaseModel.h"
 #include "BaseScreen.h"
+#include "DesignTokens.h"
 #include "DrawList.h"
 #include "EventRail.h"
 #include "Flight.h"
@@ -912,12 +913,12 @@ public:
   }
 };
 
-// The rail (SA.6, D92): decisions first, then news, in flight, coming up and the next news; no time
-// it shows is its own, and every fact from afar carries its age.
+// The rail (SA.6, D92), as the Operations panel groups it (ADR-047): decisions first, then in flight,
+// coming up, news and the next news; no time it shows is its own, and every fact from afar carries its age.
 TEST_CLASS(EventRailTests)
 {
 public:
-  TEST_METHOD(SectionsComeInTheOrderOfD92)
+  TEST_METHOD(SectionsComeInTheOrderOfTheOperationsPanel)
   {
     BaseSnapshot base;
     base.now = At(60);
@@ -939,7 +940,8 @@ public:
       }
       return out;
     }();
-    const std::vector<std::wstring> expected = {L"Urgent", L"Open", L"Newer", L"Older", L"Flying", L"Due", L"Flying"};
+    // What requires attention, then what is active, what is upcoming, the log, and the next news.
+    const std::vector<std::wstring> expected = {L"Urgent", L"Open", L"Flying", L"Due", L"Newer", L"Older", L"Flying"};
     Assert::AreEqual(expected.size(), titles.size());
     for (std::size_t i = 0; i < expected.size(); ++i)
     {
@@ -950,21 +952,27 @@ public:
     Assert::IsTrue(cards[0].when.starts_with(L"Decide by"));
   }
 
-  TEST_METHOD(TheQueueIsComingUpAndSetsTheNextNews)
+  // A build sets the next news, and the queue stands on the panel as one active card that jumps to the
+  // queue's panel, which lists the builds; the panel does not list them again (ADR-047, D180).
+  TEST_METHOD(TheQueueIsOneActiveCardAndSetsTheNextNews)
   {
     BaseFixture fixture(BaseFixture::Moment::Start);
     Assert::IsTrue(GameApp::RailCards(fixture.Snapshot()).back().title == L"Nothing is due");
     Assert::IsTrue(fixture.Enqueue(FreeSite(fixture.Snapshot()), ModuleKind::Lab));
     const std::vector<GameApp::RailCard> cards = GameApp::RailCards(fixture.Snapshot());
-    Assert::IsTrue(std::ranges::any_of(cards, [](const GameApp::RailCard& _card)
-                                       { return _card.heading == RailHeading::ComingUp && _card.title == L"Lab 1 finished"; }));
+    Assert::IsFalse(std::ranges::any_of(cards, [](const GameApp::RailCard& _card)
+                                        { return _card.heading == RailHeading::ComingUp && _card.title == L"Lab 1 finished"; }));
+    const auto queue = std::ranges::find(cards, std::wstring(L"Construction · 1 job"), &GameApp::RailCard::title);
+    Assert::IsTrue(queue != cards.end());
+    Assert::IsTrue(queue->heading == RailHeading::InFlight && queue->jump.kind == GameApp::RailJump::Kind::Queue);
+    Assert::AreEqual(std::wstring(L"Lab 1 finished."), queue->detail);
     Assert::AreEqual(std::wstring(L"Lab 1 finished"), cards.back().title);
     Assert::AreEqual(std::wstring(L"07:08"), cards.back().when);
   }
 
-  // The Lab's queue is set in motion like a build (D50): each item is coming up, and the soonest is
-  // the next news, where the rail said "Nothing is due" before (SA.7).
-  TEST_METHOD(ResearchIsComingUpAndSetsTheNextNews)
+  // The Lab's queue is set in motion like a build (D50): it counts in the queue's card, and the soonest
+  // item is the next news, where the rail said "Nothing is due" before (SA.7).
+  TEST_METHOD(ResearchCountsInTheQueueAndSetsTheNextNews)
   {
     BaseFixture fixture(BaseFixture::Moment::Start);
     BaseSnapshot base = fixture.Snapshot();
@@ -980,15 +988,118 @@ public:
     guard.finishes = settler.finishes + settler.duration;
     base.research = {settler, guard};
     const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base);
-    const auto comingUp = [&cards](std::wstring_view _title)
-    {
-      return std::ranges::any_of(cards, [_title](const GameApp::RailCard& _card)
-                                 { return _card.heading == RailHeading::ComingUp && _card.title == _title; });
-    };
-    Assert::IsTrue(comingUp(L"Settler ship researched"));
-    Assert::IsTrue(comingUp(L"Guard ship researched"));
+    const auto queue = std::ranges::find(cards, std::wstring(L"Construction · 2 jobs"), &GameApp::RailCard::title);
+    Assert::IsTrue(queue != cards.end());
+    Assert::AreEqual(std::wstring(L"Settler ship researched."), queue->detail);
     Assert::IsTrue(cards.back().heading == RailHeading::NextNews);
     Assert::AreEqual(std::wstring(L"Settler ship researched"), cards.back().title);
+  }
+
+  // A card that says the same as one before it is dropped (ADR-047).
+  TEST_METHOD(TheSameNewsTwiceIsShownOnce)
+  {
+    BaseSnapshot base;
+    base.now = At(60);
+    base.rail = {Item(RailSection::News, L"Trader docked", At(50)), Item(RailSection::News, L"Trader docked", At(50)),
+                 Item(RailSection::News, L"Trader docked", At(55))};
+    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base);
+    Assert::AreEqual(std::ptrdiff_t{2}, std::ranges::count(cards, std::wstring(L"Trader docked"), &GameApp::RailCard::title),
+                     L"The same news at another time is another fact");
+  }
+
+  // ADR-047: folded, the panel gives the world its room and keeps its counts; it opens by itself when
+  // more comes to require attention, so folding never hides a decision that comes after.
+  TEST_METHOD(AFoldedPanelOpensWhenMoreRequiresAttention)
+  {
+    BaseSnapshot quiet;
+    quiet.now = At(60);
+    quiet.rail = {Item(RailSection::News, L"Trader docked", At(50))};
+    BaseSnapshot asked = quiet;
+    asked.rail.push_back(Item(RailSection::Decision, L"Unknown ships"));
+    GameApp::EventRail rail;
+    rail.Prepare(quiet);
+    rail.SetCollapsed(true);
+    rail.Prepare(quiet);
+    Assert::IsTrue(rail.Collapsed(), L"Nothing new: it stays folded");
+    rail.Prepare(asked);
+    Assert::IsFalse(rail.Collapsed(), L"A new decision opens it");
+    rail.SetCollapsed(true);
+    rail.Prepare(asked);
+    Assert::IsTrue(rail.Collapsed(), L"The same decision does not open it again");
+  }
+
+  // ADR-047: what appears while the player is looking is marked new for a while, and what was there
+  // when they arrived is not.
+  TEST_METHOD(ACardThatAppearsIsMarkedNewForAWhile)
+  {
+    BaseSnapshot before;
+    before.now = At(60);
+    before.rail = {Item(RailSection::News, L"Trader docked", At(50))};
+    BaseSnapshot after = before;
+    after.rail.push_back(Item(RailSection::News, L"Survey of Veil heard", At(59)));
+    NeuronClient::Ui ui(HalfEmMeasure);
+    NeuronClient::DrawList draw;
+    GameApp::EventRail rail;
+    const auto frame = [&](const BaseSnapshot& _base, double _seconds)
+    {
+      draw.Clear();
+      ui.Begin({BASE_TABLET, {PIXELS_PER_MILLIMETER, true}, {}}, draw);
+      rail.SetClock(_seconds);
+      static_cast<void>(rail.Show(ui, {1'800.0f, 0.0f, 2'750.0f, 1'830.0f}, _base, GameApp::RailForm::Column));
+      ui.End();
+      return GameApp::RailCards(_base);
+    };
+    const std::vector<GameApp::RailCard> first = frame(before, 100.0);
+    Assert::IsFalse(rail.MarkedNew(first[0].Key()), L"What was there on arrival is not new");
+    Assert::IsFalse(rail.Marking());
+    const std::vector<GameApp::RailCard> second = frame(after, 101.0);
+    const auto survey = std::ranges::find(second, std::wstring(L"Survey of Veil heard"), &GameApp::RailCard::title);
+    Assert::IsTrue(rail.MarkedNew(survey->Key()));
+    Assert::IsTrue(rail.Marking());
+    Assert::IsTrue(std::ranges::any_of(draw.Texts(), [](const NeuronClient::TextItem& _item) { return _item.text == L"NEW"; }));
+    static_cast<void>(frame(after, 101.0 + NeuronClient::MOTION_NEW_ITEM_SECONDS));
+    Assert::IsFalse(rail.MarkedNew(survey->Key()), L"Seen long enough");
+    Assert::IsFalse(rail.Marking());
+  }
+
+  TEST_METHOD(FoldingThePanelGivesTheWorldItsRoom)
+  {
+    BaseHarness harness(BASE_DESKTOP);
+    static_cast<void>(harness.Frame());
+    const NeuronClient::Rect open = harness.Screen().Layout().rail;
+    const NeuronClient::Rect body = harness.Screen().Layout().body;
+    static_cast<void>(harness.Tap(L"›"));
+    Assert::IsTrue(harness.Screen().RailCollapsed());
+    const NeuronClient::Rect folded = harness.Screen().Layout().rail;
+    Assert::IsTrue(folded.Width() < open.Width() * 0.3f);
+    Assert::IsTrue(harness.Screen().Layout().body.Center().x > body.Center().x, L"The body moves into the room");
+    Assert::IsFalse(harness.Shows(L"OPERATIONS"));
+    static_cast<void>(harness.TapAt(folded.Center()));
+    Assert::IsFalse(harness.Screen().RailCollapsed());
+    Assert::IsTrue(harness.Shows(L"OPERATIONS"));
+  }
+
+  TEST_METHOD(AttentionCountsDecisionsAndLossesButNotHints)
+  {
+    std::vector<GameApp::RailCard> cards(4);
+    cards[0].heading = RailHeading::NeedsYou;
+    cards[1].heading = RailHeading::Hint;
+    cards[2].heading = RailHeading::InFlight;
+    cards[3].heading = RailHeading::NeedsYou;
+    Assert::AreEqual(std::size_t{2}, GameApp::AttentionCount(cards));
+    Assert::AreEqual(std::wstring(L"2 NEED YOU"), GameApp::AttentionText(2));
+    Assert::AreEqual(std::wstring(L"1 NEEDS YOU"), GameApp::AttentionText(1));
+    Assert::AreEqual(std::wstring(L"ALL CLEAR"), GameApp::AttentionText(0));
+  }
+
+  TEST_METHOD(EachHeadingHasItsGroup)
+  {
+    Assert::IsTrue(GameApp::GroupOf(RailHeading::NeedsYou) == GameApp::OperationsGroup::Attention);
+    Assert::IsTrue(GameApp::GroupOf(RailHeading::InFlight) == GameApp::OperationsGroup::Active);
+    Assert::IsTrue(GameApp::GroupOf(RailHeading::ComingUp) == GameApp::OperationsGroup::Upcoming);
+    Assert::IsTrue(GameApp::GroupOf(RailHeading::News) == GameApp::OperationsGroup::Log);
+    Assert::IsTrue(GameApp::GroupOf(RailHeading::Hint) == GameApp::OperationsGroup::Guidance);
+    Assert::AreEqual(std::wstring(L"REQUIRES ATTENTION"), std::wstring(GameApp::GroupName(GameApp::OperationsGroup::Attention)));
   }
 
   TEST_METHOD(AFullStoreThatStillFillsIsAWarning)
@@ -1061,7 +1172,7 @@ public:
         Assert::IsTrue(layout.rail.left > viewport.width * 0.5f);
         Assert::IsTrue(layout.rail.bottom == viewport.height);
       }
-      Assert::IsTrue(harness.Shows(L"EVENTS"));
+      Assert::IsTrue(harness.Shows(L"OPERATIONS"));
       Assert::IsTrue(harness.Shows(L"LIVE"));
     }
   }
