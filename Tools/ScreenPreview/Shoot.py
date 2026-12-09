@@ -23,7 +23,7 @@ SHOTS = {
   'touch-outpost': ('system-run', 'touch', []),
   'hd-hover': ('system-run', 'hd', ['hover-site:2']),
   'p-build-details': ('system-run', 'phone', ['site:4', 'tap:Shipyard', 'tap:Cost and timing details']),
-  'p-collapsed': ('system-run', 'phone', ['tap:Build / upgrade', 'tap:Shipyard', 'tap:Add to build queue', 'tap:OPERATIONS']),
+  'p-collapsed': ('system-run', 'phone', ['tap:Build / upgrade', 'tap:Shipyard', 'tap:Add to build queue', 'advance:2', 'tap:OPERATIONS']),
   'hd-facility': ('system-run', 'hd', ['site:2']),
   'p-facility': ('system-run', 'phone', ['site:2']),
   'hd-operations': ('system-run', 'hd', ['tap:Build / upgrade', 'tap:Shipyard', 'tap:Add to build queue', 'walls', 'tap:Add to build queue', 'advance:2']),

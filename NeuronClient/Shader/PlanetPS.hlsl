@@ -200,9 +200,22 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float3 ground = Surface(body, normal.z, palette, seedOffset, haze, hazeColor, air, rimStrength);
   const float3 surface = lerp(ground, hazeColor, haze);
 
-  // A soft terminator, a little light wrapped round it, and a rim of the air, if any, brighter on the day side.
+  // Solid ground has a restrained relief response in the direction of the star. Two cheap noise
+  // samples, on the same body frame as the material, add depth without new geometry or textures.
+  // The effect fades at the limb and on small discs; gas giants have no ground to perturb.
   const float facing = dot(normal, light);
-  const float daylight = smoothstep(-0.18, 0.45, facing);
+  float relief = 0.0;
+  if (palette < 3.5)
+  {
+    const float3 bodyLight = light.x * g_right.xyz + light.y * g_up.xyz + light.z * g_toward.xyz;
+    const float3 tangentLight = bodyLight - body * facing;
+    const float baseHeight = Noise(body * 40.0 + seedOffset);
+    const float towardHeight = Noise(body * 40.0 + seedOffset + tangentLight * 0.18);
+    relief = (baseHeight - towardHeight) * 0.45 * smoothstep(0.0, 0.18, normal.z) * smoothstep(12.0, 60.0, radius);
+  }
+  // A tighter terminator and a diffuse falloff show the sphere's volume. Keep the agreed 3.5%
+  // ambient on the night side (ADR-045); relief never supplies light to the unlit hemisphere.
+  const float daylight = smoothstep(-0.10, 0.30, facing) * (0.55 + 0.45 * sqrt(saturate(facing + relief)));
   const float3 lit = surface * (0.035 + daylight * 1.02);
   const float rim = pow(saturate(1.0 - normal.z), 2.6) * (0.15 + 0.85 * smoothstep(-0.3, 0.6, facing));
   const float3 shaded = saturate(lit + air * rim * rimStrength);

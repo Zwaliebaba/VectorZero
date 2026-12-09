@@ -6,6 +6,7 @@ usage: python3 Render.py in.json out.png
 import functools
 import json
 import math
+import os
 import sys
 from pathlib import Path
 
@@ -14,7 +15,7 @@ import numpy as np
 from fontTools.ttLib import TTFont
 from PIL import Image, ImageDraw, ImageFont
 
-INTER = Path('/usr/share/fonts/opentype/inter')
+INTER = Path(os.environ.get('SCREEN_PREVIEW_FONTS', '/usr/share/fonts/opentype/inter'))
 REGULAR = INTER / 'Inter-Regular.otf'
 BOLD = INTER / 'Inter-Bold.otf'
 FALLBACK = Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')  # the glyphs Inter lacks: ⛨ ▸ ⌖
@@ -188,7 +189,15 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
     rimStrength = 0.25
   surface = mix(surface, hazeColor, haze)
   facing = np.sum(view * light, axis=-1)
-  daylight = Smooth(-0.18, 0.45, facing)
+  relief = np.zeros_like(facing)
+  if palette < 4:
+    # The same two-sample tangent relief as PlanetPS.hlsl, anchored to the body's material frame.
+    bodyLight = light[0] * basis[0] + light[1] * basis[1] + light[2] * basis[2]
+    tangentLight = bodyLight - n * facing[..., None]
+    baseHeight = Noise(n * 40.0 + offset)
+    towardHeight = Noise(n * 40.0 + offset + tangentLight * 0.18)
+    relief = (baseHeight - towardHeight) * 0.45 * Smooth(0.0, 0.18, z) * Smooth(12.0, 60.0, radius)
+  daylight = Smooth(-0.10, 0.30, facing) * (0.55 + 0.45 * np.sqrt(np.clip(facing + relief, 0, 1)))
   lit = surface * (0.035 + daylight[..., None] * 1.02)
   rim = (1 - z) ** 2.6 * (0.15 + 0.85 * Smooth(-0.3, 0.6, facing))
   base = np.array(Color(_rgba)[:3]) / 255

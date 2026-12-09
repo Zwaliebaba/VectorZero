@@ -311,7 +311,9 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
   {
     const StorePresentation& reading = presentations[index];
     caps[index] = L" / " + reading.capacity;
-    rates[index] = reading.rate;
+    rates[index] = index == 2 && _ui.Class() == NeuronClient::SizeClass::OneColumn
+                     ? std::format(L"{} free", std::max(0, _facts.personnel->housed - _facts.personnel->committed))
+                     : reading.rate;
     if (reading.condition == StoreStatus::Full)
     {
       rates[index] += L" · FULL";
