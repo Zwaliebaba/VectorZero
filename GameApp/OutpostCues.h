@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BaseModel.h"
+#include "DesignTokens.h"
 #include "SimTime.h"
 
 #include <cstddef>
@@ -16,7 +17,7 @@ namespace GameApp
 // that wait. Pure, so that what is drawn follows from the time and the snapshot alone.
 
 /// The pulse: opacity eases from PULSE_LOWEST_OPACITY up to 1 and back on a sine, once a period.
-inline constexpr double PULSE_PERIOD_SECONDS = 2.0;
+inline constexpr double PULSE_PERIOD_SECONDS = NeuronClient::MOTION_PULSE_PERIOD_SECONDS;
 inline constexpr float PULSE_LOWEST_OPACITY = 0.35f;
 
 /// A module that is not built is drawn with its sign at this opacity.

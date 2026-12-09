@@ -3,6 +3,7 @@
 #include "BaseScreen.h"
 
 #include "BaseArt.h"
+#include "DesignTokens.h"
 #include "OutpostCues.h"
 #include "SeatText.h"
 
@@ -59,7 +60,7 @@ constexpr float WALLS_BADGE_ANGLE_DEGREES = 315.0f;
 constexpr float SITE_MARK_SHARE = 0.125f; // a site's disc, against the body's radius
 constexpr double SITE_MARK_LARGEST_MILLIMETERS = 7.5;
 constexpr double SITE_MARK_SMALLEST_MILLIMETERS = 4.5; // a disc as wide as the smallest target
-constexpr double PANEL_PADDING_MILLIMETERS = 2.5;
+constexpr double PANEL_PADDING_MILLIMETERS = NeuronClient::PANEL_PADDING_MILLIMETERS;
 constexpr double QUEUE_WIDTH_MILLIMETERS = 80.0;
 constexpr double SHEET_WIDTH_MILLIMETERS = 105.0;
 constexpr float SHEET_SHARE_OF_MAIN = 0.58f;

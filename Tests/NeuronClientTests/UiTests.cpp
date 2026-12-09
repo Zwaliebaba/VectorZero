@@ -590,6 +590,42 @@ public:
     harness.Frame({}, [&](NeuronClient::Ui& _ui) { read = _ui.Remembered(id); });
     Assert::IsFalse(read.has_value());
   }
+
+  // ADR-047: a meter is a track and a fill from the left, its share clamped; no outline.
+  TEST_METHOD(AMeterFillsItsShareFromTheLeft)
+  {
+    Harness harness;
+    const Rect area = {100, 100, 300, 104};
+    harness.Frame({}, [&](NeuronClient::Ui& _ui) { _ui.Meter(area, 0.25f, NeuronClient::DEFAULT_THEME.positive); });
+    const std::vector<NeuronClient::ShapeInstance>& shapes = harness.Drawn().Shapes();
+    Assert::AreEqual(std::size_t{2}, shapes.size());
+    Assert::AreEqual(100.0, static_cast<double>(shapes[1].x0), 1e-3);
+    Assert::AreEqual(150.0, static_cast<double>(shapes[1].x1), 1e-3);
+    for (const NeuronClient::ShapeInstance& shape : shapes)
+    {
+      Assert::AreEqual(0.0, static_cast<double>(shape.thickness), 1e-6);
+    }
+
+    harness.Frame({}, [&](NeuronClient::Ui& _ui) { _ui.Meter(area, 3.0f, NeuronClient::DEFAULT_THEME.warning); });
+    Assert::AreEqual(300.0, static_cast<double>(harness.Drawn().Shapes()[1].x1), 1e-3);
+    harness.Frame({}, [&](NeuronClient::Ui& _ui) { _ui.Meter(area, -1.0f, NeuronClient::DEFAULT_THEME.warning); });
+    Assert::AreEqual(std::size_t{1}, harness.Drawn().Shapes().size());
+  }
+
+  // ADR-047: a facility's frame is a filled convex polygon: rows of lines, none outside its bounds.
+  TEST_METHOD(AFilledPolygonStaysInsideItsPoints)
+  {
+    Harness harness;
+    const std::array<Point, 4> diamond = {Point{200, 100}, Point{220, 120}, Point{200, 140}, Point{180, 120}};
+    harness.Frame({}, [&](NeuronClient::Ui& _ui) { _ui.FillPolygon(diamond, NeuronClient::DEFAULT_THEME.panel); });
+    const std::vector<NeuronClient::ShapeInstance>& shapes = harness.Drawn().Shapes();
+    Assert::IsTrue(shapes.size() >= 30);
+    for (const NeuronClient::ShapeInstance& shape : shapes)
+    {
+      Assert::IsTrue(shape.y0 >= 100.0f && shape.y0 <= 140.0f);
+      Assert::IsTrue(std::min(shape.x0, shape.x1) >= 179.0f && std::max(shape.x0, shape.x1) <= 221.0f);
+    }
+  }
 };
 
 } // namespace NeuronClientTests
