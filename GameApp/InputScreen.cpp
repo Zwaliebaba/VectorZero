@@ -103,6 +103,8 @@ void InputScreen::Record(const NeuronClient::InputEvent& _event)
     m_wheelNotches += _event.wheelNotches;
     line = std::format(L"Wheel {:+.2f} notches", _event.wheelNotches);
     break;
+  case InputKind::Hover:
+    return; // presentation-only motion; no gesture or order to log
   case InputKind::KeyDown:
     line = _event.key == NeuronClient::Key::Number ? std::format(L"Key {}", _event.number) : std::format(L"Key {}", KeyName(_event.key));
     break;

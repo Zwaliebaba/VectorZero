@@ -2,6 +2,7 @@
 
 #include "BaseModel.h"
 #include "SimTime.h"
+#include "Ui.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -15,8 +16,12 @@ namespace GameApp
 // built, how a module that is not built is drawn, and the words under the active job and on the ones
 // that wait. Pure, so that what is drawn follows from the time and the snapshot alone.
 
+/// Construction and research progress from the reported start/end times; waiting jobs have no progress.
+[[nodiscard]] float ProgressOf(const BaseQueueEntry& _entry, CommonLogic::SimTime _now) noexcept;
+[[nodiscard]] float ProgressOf(const BaseResearchEntry& _entry, CommonLogic::SimTime _now) noexcept;
+
 /// The pulse: opacity eases from PULSE_LOWEST_OPACITY up to 1 and back on a sine, once a period.
-inline constexpr double PULSE_PERIOD_SECONDS = 2.0;
+inline constexpr double PULSE_PERIOD_SECONDS = NeuronClient::DesignTokens::ACTIVITY_PERIOD_SECONDS;
 inline constexpr float PULSE_LOWEST_OPACITY = 0.35f;
 
 /// A module that is not built is drawn with its sign at this opacity.

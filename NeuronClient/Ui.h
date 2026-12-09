@@ -57,9 +57,32 @@ using WidgetId = std::uint64_t;
   return hash ^ 0x9E3779B97F4A7C15ULL;
 }
 
-/// The kit's colours. Colour never carries a meaning alone (MvpPlan 3.10): a selected tab is also
-/// bold and underlined, a pressed button also moves its outline, and each of the last four goes with
-/// a shape and a word wherever it is used (Interface.md 4).
+/// Shared visual properties. Physical target and body-text minima remain Layout.h's (ADR-008).
+/// Game screens use these values for presentation only, never for simulation timing or balancing.
+namespace DesignTokens
+{
+inline constexpr Color DEEP_SPACE = {12.0f / 255.0f, 20.0f / 255.0f, 30.0f / 255.0f, 1.0f};
+inline constexpr Color SLATE_BLUE = {24.0f / 255.0f, 41.0f / 255.0f, 56.0f / 255.0f, 1.0f};
+inline constexpr Color OFF_WHITE = {220.0f / 255.0f, 229.0f / 255.0f, 237.0f / 255.0f, 1.0f};
+inline constexpr Color STEEL_BLUE = {142.0f / 255.0f, 180.0f / 255.0f, 204.0f / 255.0f, 1.0f};
+inline constexpr Color AMBER = {213.0f / 255.0f, 178.0f / 255.0f, 115.0f / 255.0f, 1.0f};
+inline constexpr Color MUTED_GREEN = {121.0f / 255.0f, 181.0f / 255.0f, 160.0f / 255.0f, 1.0f};
+inline constexpr Color MUTED_RED = {211.0f / 255.0f, 103.0f / 255.0f, 103.0f / 255.0f, 1.0f};
+inline constexpr double PANEL_PADDING_MILLIMETERS = 2.5;
+inline constexpr double COMPACT_GAP_MILLIMETERS = 1.5;
+inline constexpr float BORDER_PIXELS = 1.0f;
+inline constexpr float SELECTION_BORDER_PIXELS = 2.0f;
+inline constexpr float PANEL_ALPHA = 0.88f;
+inline constexpr float SUPPORTING_EM_SHARE = 0.8f;
+inline constexpr float LABEL_EM_SHARE = 0.72f;
+inline constexpr float VALUE_EM_SHARE = 1.15f;
+inline constexpr double ACTIVITY_PERIOD_SECONDS = 2.0;
+inline constexpr double FEEDBACK_DURATION_SECONDS = 2.5;
+inline constexpr float NEAR_CAPACITY_SHARE = 0.9f; // a presentation warning, not a resource rule
+} // namespace DesignTokens
+
+/// The kit's semantic colours. Every state also has a word or a shape: selection has an outline,
+/// attention a diamond, a failure a warning triangle, and operational status a labelled disc.
 struct Theme
 {
   Color background;
@@ -71,26 +94,28 @@ struct Theme
   Color accent;
   Color accentText;
   Color focus;
-  Color needs;    // amber: what asks for the player
-  Color standing; // steel: what is done in advance
-  Color motion;   // blue-grey: what is under way
-  Color warning;  // red: what is overdue or lost, and what destroys
+  Color needs;       // amber: selection, construction and pending decisions
+  Color standing;    // neutral steel: standing orders
+  Color motion;      // steel blue: activity and communication
+  Color warning;     // muted red: threats, failure and actual loss
+  Color operational; // muted green: operational and positive status
 };
 
 inline constexpr Theme DEFAULT_THEME = {
-  {0.043f, 0.067f, 0.098f, 1.0f}, // canvas #0B1119
-  {0.106f, 0.173f, 0.239f, 1.0f}, // panel upper tone #1B2C3D
-  {0.141f, 0.231f, 0.314f, 1.0f}, // raised #243B50
+  DesignTokens::DEEP_SPACE,
+  DesignTokens::SLATE_BLUE,
+  {0.141f, 0.231f, 0.314f, 1.0f}, // raised #243B50, retained for pressed/focused contrast
   {0.184f, 0.306f, 0.416f, 1.0f}, // pressed
-  {0.894f, 0.922f, 0.953f, 1.0f}, // text #E4EBF3
+  DesignTokens::OFF_WHITE,
   {0.675f, 0.737f, 0.796f, 1.0f}, // supporting text #ACBCCB
-  {0.475f, 0.718f, 0.886f, 1.0f}, // brighter steel blue #79B7E2
-  {0.043f, 0.067f, 0.098f, 1.0f}, // dark text on blue
+  DesignTokens::STEEL_BLUE,
+  DesignTokens::DEEP_SPACE,
   {0.894f, 0.953f, 1.000f, 1.0f}, // distinct keyboard focus
-  {0.847f, 0.682f, 0.396f, 1.0f}, // actual deadline/caution #D8AE65
+  DesignTokens::AMBER,
   {0.694f, 0.753f, 0.796f, 1.0f}, // neutral steel standing orders
-  {0.600f, 0.722f, 0.812f, 1.0f}, // blue-grey communication #99B8CF
-  {0.827f, 0.553f, 0.502f, 1.0f}, // muted oxide/coral #D38D80
+  DesignTokens::STEEL_BLUE,
+  DesignTokens::MUTED_RED,
+  DesignTokens::MUTED_GREEN,
 };
 
 /// How much a button asks to be pressed (Interface.md 3.3). At most one Primary is on screen.
@@ -361,6 +386,12 @@ public:
   {
     return m_keyboardFocus ? m_focused : std::nullopt;
   }
+  /// The target under a mouse with no button down, resolved against the visible frame's targets.
+  /// Touch press and pointer leave clear it. Hover never activates a control or takes keyboard focus.
+  [[nodiscard]] std::optional<WidgetId> Hovered() const noexcept
+  {
+    return m_hovered;
+  }
   /// A view that pans with the arrow keys claims them on each frame it is drawn (D202): on the next
   /// frame, while no control holds the keyboard focus, the arrows are left to it and move no focus;
   /// Escape, and a tap on nothing, give the focus back to it. Tab moves the focus into the controls
@@ -463,6 +494,8 @@ private:
 
   std::vector<WidgetId> m_activated; // every tap of the frame lands, not only the last
   std::optional<WidgetId> m_pressed;
+  std::optional<Point> m_hoverPoint;
+  std::optional<WidgetId> m_hovered;
   std::optional<WidgetId> m_longPressed;
   std::optional<WidgetId> m_focused;
   std::optional<WidgetId> m_panList;

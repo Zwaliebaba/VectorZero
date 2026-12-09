@@ -90,6 +90,7 @@ void Ui::Begin(const FrameDesc& _frame, DrawList& _draw)
   {
     Resolve(event);
   }
+  m_hovered = m_hoverPoint.has_value() ? TargetAt(*m_hoverPoint) : std::nullopt;
   if (!m_activated.empty() || !m_pageTurns.empty())
   {
     m_anotherFrame = true;
@@ -113,6 +114,11 @@ void Ui::End()
 #endif
   m_previousPrimaries = m_primaries;
   m_previousTargets.swap(m_targets);
+  // Layout or an overlay may have changed under a stationary mouse. Ask for one settling frame
+  // only when the hovered target changed; ordinary motion over the same target needs no extra frame.
+  const std::optional<WidgetId> hovered = m_hoverPoint.has_value() ? TargetAt(*m_hoverPoint) : std::nullopt;
+  m_anotherFrame = m_anotherFrame || hovered != m_hovered;
+  m_hovered = hovered;
   m_previousLists.swap(m_lists);
   m_previousRemembered.swap(m_remembered);
   m_draw = nullptr;
@@ -156,6 +162,8 @@ void Ui::Resolve(const InputEvent& _event)
   switch (_event.kind)
   {
   case InputKind::Press:
+    m_hoverPoint.reset();
+    m_hovered.reset();
     m_pressed = TargetAt(_event.position);
     break;
   case InputKind::Tap:
@@ -214,6 +222,8 @@ void Ui::Resolve(const InputEvent& _event)
     break;
   }
   case InputKind::Cancel:
+    m_hoverPoint.reset();
+    m_hovered.reset();
     m_pressed.reset();
     m_panList.reset();
     break;
@@ -234,6 +244,9 @@ void Ui::Resolve(const InputEvent& _event)
     }
     break;
   }
+  case InputKind::Hover:
+    m_hoverPoint = Bounds().Contains(_event.position) ? std::optional<Point>{_event.position} : std::nullopt;
+    break;
   case InputKind::KeyDown:
     switch (_event.key)
     {
@@ -1466,6 +1479,11 @@ void Ui::AddTarget(WidgetId _id, const Rect& _visual)
 
 void Ui::DrawFocus(WidgetId _id, const Rect& _visual)
 {
+  if (m_hovered == _id && !IsPressed(_id) && !(m_keyboardFocus && m_focused == _id))
+  {
+    m_draw->StrokeRect(_visual, m_theme.accent.WithAlpha(0.65f), DesignTokens::BORDER_PIXELS, Pixels(CORNER_MILLIMETERS));
+  }
+
   if (m_keyboardFocus && m_focused == _id)
   {
     m_draw->StrokeRect(_visual.Inflated(FOCUS_RING_PIXELS * 1.5f), m_theme.focus, FOCUS_RING_PIXELS, Pixels(CORNER_MILLIMETERS));

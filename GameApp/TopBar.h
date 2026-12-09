@@ -4,6 +4,7 @@
 #include "SimTime.h"
 #include "Ui.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -19,6 +20,14 @@ enum class SystemTab : std::uint8_t
   SystemMap
 };
 
+/// Personnel already needed by built and queued facilities, against housing (D98).
+/// There is no manual assignment mechanic: "available" means housing left after these commitments.
+struct TopBarPersonnel
+{
+  std::int32_t committed = 0;
+  std::int32_t housed = 0;
+};
+
 /// What the top bar shows on one frame.
 struct TopBarFacts
 {
@@ -26,6 +35,7 @@ struct TopBarFacts
   PoolReading pool; // the stores of the outpost on screen, or the home's on the map
   CommonLogic::SimTime now;
   CommonLogic::SimDuration startSinceMonday;
+  std::optional<TopBarPersonnel> personnel;
   bool offersBriefing = false; // "Briefing", the way to the seat screens while they stand (ADR-035)
 };
 
@@ -55,6 +65,7 @@ struct StoreWidths
   float amount = 0.0f; // "103.3"
   float limit = 0.0f;  // " / 150"
   float sign = 0.0f;   // its sign, with the gap before the text
+  float rate = 0.0f;   // net change, which stays visible at every detail level
 };
 
 /// The width _store takes at _detail.
@@ -64,11 +75,37 @@ struct StoreWidths
 /// least, ValueOnly, when none does, since the amounts are drawn whatever the room.
 [[nodiscard]] StoreDetail FitStores(float _available, std::span<const StoreWidths> _stores, float _gap) noexcept;
 
+/// A store's condition as the reported amounts and rates describe it. Colour never carries it alone.
+enum class StoreStatus : std::uint8_t
+{
+  Nominal,
+  NearCapacity,
+  Full,
+  Reserve,
+  Depleting
+};
+
+/// A pure presentation of one reported good, shared by indicators, details and tests.
+struct StorePresentation
+{
+  std::wstring amount;
+  std::wstring capacity;
+  std::wstring rate; // signed net change per simulation day
+  std::wstring status;
+  float utilization = 0.0f;         // clamped for drawing; amount and capacity stay unmodified
+  std::int64_t availableTenths = 0; // the amount above the protected reserve, never negative
+  StoreStatus condition = StoreStatus::Nominal;
+};
+
+[[nodiscard]] StorePresentation PresentStore(const GoodReading& _good);
+
 /// Where the top bar put things on its last frame, for tests.
 struct TopBarLayout
 {
   NeuronClient::Rect outpostTab;
   NeuronClient::Rect mapTab;
+  std::array<NeuronClient::Rect, 2> stores; // materials, then propellant
+  std::optional<NeuronClient::Rect> personnel;
   bool twoRows = false;
   StoreDetail storeDetail = StoreDetail::Full; // how much of the stores fitted (D201)
 };

@@ -499,6 +499,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   if (stores != nullptr)
   {
     facts.pool = stores->snapshot.pool;
+    facts.personnel = TopBarPersonnel{stores->snapshot.staffNeeded, stores->snapshot.staffHoused};
   }
   facts.now = _feed.now;
   facts.startSinceMonday = start;

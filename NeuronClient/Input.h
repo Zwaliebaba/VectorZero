@@ -43,7 +43,8 @@ enum class InputKind : std::uint8_t
   Pinch,     // two fingers moved apart or together, or moved together; whatever one finger began was cancelled
   Twist,     // two fingers turned about each other (D200): only when the recognizer classifies two fingers
   Tilt,      // two fingers moved up or down the screen together (D200): only when it classifies two fingers
-  KeyDown
+  KeyDown,
+  Hover // a mouse moved with no button down; outside the client area means it left
 };
 
 /// One thing the player did, in client-area pixels. Touch and the mouse produce the same events.
@@ -51,7 +52,7 @@ struct InputEvent
 {
   InputKind kind = InputKind::Tap;
   Point position;            // Press, Tap, LongPress, PanStart: where the pointer went down. Pan, PanEnd, Wheel: where it is.
-                             // Pinch: the point midway between the two fingers.
+                             // Pinch: the point midway between the two fingers. Hover: the mouse, or an outside point on leave.
   Point delta;               // Pan, Pinch: the movement since the last event of the gesture
   Point total;               // Pan, PanEnd: the movement since the pointer went down
   float wheelNotches = 0.0f; // Wheel: positive when turned away from the player

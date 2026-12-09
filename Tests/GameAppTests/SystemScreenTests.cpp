@@ -561,7 +561,12 @@ public:
       Assert::IsTrue(bar.outpostTab.Width() > 0.0f && bar.mapTab.left >= bar.outpostTab.right);
       Assert::IsTrue(bench.screen.Layout().topBar.Contains(bar.mapTab.Center()));
       Assert::IsTrue(bench.Shows(L"Outpost") && bench.Shows(L"System map"));
-      Assert::IsTrue(bench.Shows(L"MATERIALS") && bench.Shows(L"PROPELLANT"));
+      if (bar.storeDetail == GameApp::StoreDetail::Full || bar.storeDetail == GameApp::StoreDetail::NoLimit)
+      {
+        Assert::IsTrue(bench.Shows(L"MATERIALS") && bench.Shows(L"PROPELLANT"));
+      }
+      Assert::IsTrue(bench.Shows(L"100") && bench.Shows(L"40"), L"Both current quantities stay visible");
+      Assert::IsTrue(bench.Shows(L"+6/day") && bench.Shows(L"+1/day"));
       Assert::IsTrue(bench.Shows(L"DAY 1"));
     }
     Assert::AreEqual(std::wstring(L"DAY 2"), GameApp::RunDayText(SimTime{} + SimDuration::Hours(20), SimDuration::Hours(7)));

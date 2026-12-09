@@ -138,6 +138,113 @@ public:
     Assert::IsFalse(activated);
   }
 
+  TEST_METHOD(HoverNeverActivatesAControlOrTakesKeyboardFocus)
+  {
+    Harness harness;
+    const NeuronClient::WidgetId other = NeuronClient::MakeId("other");
+    std::optional<NeuronClient::WidgetId> hovered;
+    std::optional<NeuronClient::WidgetId> focused;
+    bool activated = false;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      activated = _ui.Button(BUTTON, {100, 100, 300, 190}, L"Go");
+      activated = _ui.Area(other, {400, 100, 600, 190}) || activated;
+      hovered = _ui.Hovered();
+      focused = _ui.KeyboardFocus();
+    };
+    harness.Frame({}, build);
+    harness.Frame({Event(InputKind::Hover, {200, 145})}, build);
+    Assert::IsTrue(hovered == BUTTON);
+    Assert::IsFalse(activated);
+    Assert::IsFalse(focused.has_value());
+    harness.Frame({KeyPress(NeuronClient::Key::Tab)}, build);
+    Assert::IsTrue(focused == BUTTON);
+    harness.Frame({Event(InputKind::Hover, {500, 145})}, build);
+    Assert::IsTrue(hovered == other);
+    Assert::IsTrue(focused == BUTTON, L"Mouse inspection must not take keyboard focus");
+    Assert::IsFalse(activated);
+  }
+
+  TEST_METHOD(TouchAndPointerLeaveClearMouseHover)
+  {
+    Harness harness;
+    std::optional<NeuronClient::WidgetId> hovered;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      _ui.Area(BUTTON, {100, 100, 300, 190});
+      hovered = _ui.Hovered();
+    };
+    harness.Frame({}, build);
+    harness.Frame({Event(InputKind::Hover, {200, 145})}, build);
+    Assert::IsTrue(hovered == BUTTON);
+    harness.Frame({}, build);
+    Assert::IsTrue(hovered == BUTTON, L"A stationary mouse keeps its inspection state");
+    harness.Frame({Event(InputKind::Press, {200, 145})}, build);
+    Assert::IsFalse(hovered.has_value());
+    harness.Frame({Event(InputKind::Hover, {200, 145})}, build);
+    Assert::IsTrue(hovered == BUTTON);
+    harness.Frame({Event(InputKind::Hover, {-1, -1})}, build);
+    Assert::IsFalse(hovered.has_value());
+    harness.Frame({Event(InputKind::Hover, {200, 145}), Event(InputKind::Cancel, {})}, build);
+    Assert::IsFalse(hovered.has_value());
+  }
+
+  TEST_METHOD(HoverRespectsOverlayCoversAndReachesTheirControls)
+  {
+    Harness harness;
+    const NeuronClient::WidgetId popover = NeuronClient::MakeId("hover-popover");
+    const NeuronClient::WidgetId inside = NeuronClient::MakeId("hover-inside");
+    bool open = false;
+    Rect button;
+    std::optional<NeuronClient::WidgetId> hovered;
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      _ui.Area(BUTTON, {100, 100, 300, 190});
+      if (open)
+      {
+        _ui.OpenPopover(popover);
+        open = false;
+      }
+      _ui.Popover(popover, {900, 100, 1'000, 190}, {300, 150},
+                  [&](NeuronClient::Ui& _inner, const Rect& _content)
+                  {
+                    button = {_content.left, _content.top, _content.right, _content.top + _inner.TargetPixels()};
+                    _inner.Button(inside, button, L"Inside");
+                  });
+      hovered = _ui.Hovered();
+    };
+    harness.Frame({}, build);
+    harness.Frame({Event(InputKind::Hover, {200, 145})}, build);
+    Assert::IsTrue(hovered == BUTTON);
+    open = true;
+    harness.Frame({}, build);
+    harness.Frame({Event(InputKind::Hover, {200, 145})}, build);
+    Assert::IsFalse(hovered.has_value(), L"The overlay cover blocks inspection of the page");
+    harness.Frame({Event(InputKind::Hover, button.Center())}, build);
+    Assert::IsTrue(hovered == inside);
+  }
+
+  TEST_METHOD(AStationaryMouseSettlesWhenLayoutChanges)
+  {
+    Harness harness;
+    NeuronClient::Ui* ui = nullptr;
+    Rect visual = {100, 100, 300, 190};
+    const auto build = [&](NeuronClient::Ui& _ui)
+    {
+      ui = &_ui;
+      _ui.Area(BUTTON, visual);
+    };
+    harness.Frame({}, build);
+    harness.Frame({Event(InputKind::Hover, {200, 145})}, build);
+    Assert::IsFalse(ui->WantsAnotherFrame(), L"Hover on an unchanged target adds no extra frame");
+    visual = {600, 100, 800, 190};
+    harness.Frame({}, build);
+    Assert::IsFalse(ui->Hovered().has_value());
+    Assert::IsTrue(ui->WantsAnotherFrame(), L"A changed target needs one frame to clear its inspection label");
+    harness.Frame({}, build);
+    Assert::IsFalse(ui->WantsAnotherFrame());
+  }
+
   // A button drawn 3 mm square still takes a touch 4.4 mm from its centre, and not one at 4.6 mm.
   TEST_METHOD(ASmallButtonHasANineMillimeterTarget)
   {

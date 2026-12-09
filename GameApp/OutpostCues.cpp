@@ -4,12 +4,38 @@
 
 #include "SeatText.h"
 
+#include <algorithm>
 #include <cmath>
 #include <format>
 #include <numbers>
 
 namespace GameApp
 {
+
+namespace
+{
+
+[[nodiscard]] float ProgressBetween(std::optional<CommonLogic::SimTime> _start, CommonLogic::SimTime _finish,
+                                    CommonLogic::SimTime _now) noexcept
+{
+  if (!_start.has_value() || _finish <= *_start)
+  {
+    return 0.0f;
+  }
+  return static_cast<float>(std::clamp((_now - *_start).InSeconds() / (_finish - *_start).InSeconds(), 0.0, 1.0));
+}
+
+} // namespace
+
+float ProgressOf(const BaseQueueEntry& _entry, CommonLogic::SimTime _now) noexcept
+{
+  return ProgressBetween(_entry.Start(), _entry.finishes, _now);
+}
+
+float ProgressOf(const BaseResearchEntry& _entry, CommonLogic::SimTime _now) noexcept
+{
+  return ProgressBetween(_entry.Start(), _entry.finishes, _now);
+}
 
 float PulseOpacity(std::optional<double> _seconds) noexcept
 {

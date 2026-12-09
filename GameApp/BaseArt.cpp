@@ -213,6 +213,91 @@ void DrawModuleSign(DrawList& _draw, ModuleKind _kind, Point _center, float _siz
   }
 }
 
+void DrawFacilityMarker(DrawList& _draw, ModuleKind _kind, Point _center, float _radiusPixels, Color _surface, Color _ink, Color _edge)
+{
+  const float radius = std::max(0.0f, _radiusPixels);
+  if (radius <= 0.0f)
+  {
+    return;
+  }
+  const float width = std::max(1.5f, radius * 0.08f);
+  _draw.FillCircle(_center, radius * 0.76f, _surface);
+  switch (_kind)
+  {
+  case ModuleKind::Command:
+    Polyline(_draw, _center, radius, width, _edge,
+             {{0.0f, -1.0f}, {0.87f, -0.5f}, {0.87f, 0.5f}, {0.0f, 1.0f}, {-0.87f, 0.5f}, {-0.87f, -0.5f}}, true);
+    break;
+  case ModuleKind::Mine:
+  case ModuleKind::IceWorks:
+    Polyline(_draw, _center, radius, width, _edge, {{0.0f, -1.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {-1.0f, 0.0f}}, true);
+    break;
+  case ModuleKind::Depot:
+    _draw.FillRect({_center.x - radius * 0.85f, _center.y - radius * 0.72f, _center.x + radius * 0.85f, _center.y + radius * 0.72f},
+                   _surface);
+    _draw.StrokeRect({_center.x - radius * 0.85f, _center.y - radius * 0.72f, _center.x + radius * 0.85f, _center.y + radius * 0.72f},
+                     _edge, width);
+    break;
+  case ModuleKind::Defenses:
+    // The guard silhouette identifies defense; the existing energy-dome sign (D198) stays inside it.
+    Polyline(_draw, _center, radius, width, _edge, {{-0.85f, -0.8f}, {0.85f, -0.8f}, {0.7f, 0.35f}, {0.0f, 1.0f}, {-0.7f, 0.35f}}, true);
+    break;
+  case ModuleKind::Habitat:
+    Polyline(_draw, _center, radius, width, _edge,
+             {{-1.0f, 0.8f},
+              {-1.0f, 0.0f},
+              {-0.9f, -0.45f},
+              {-0.55f, -0.85f},
+              {0.0f, -1.0f},
+              {0.55f, -0.85f},
+              {0.9f, -0.45f},
+              {1.0f, 0.0f},
+              {1.0f, 0.8f}},
+             true);
+    break;
+  case ModuleKind::Shipyard:
+  case ModuleKind::Dock:
+    Polyline(_draw, _center, radius, width, _edge,
+             {{-0.9f, -0.9f}, {0.9f, -0.9f}, {0.9f, 0.45f}, {0.45f, 0.9f}, {-0.45f, 0.9f}, {-0.9f, 0.45f}}, true);
+    break;
+  case ModuleKind::Lab:
+  case ModuleKind::Array:
+    Polyline(_draw, _center, radius, width, _edge, {{-0.4f, -0.9f}, {0.9f, -0.9f}, {0.9f, 0.9f}, {-0.9f, 0.9f}, {-0.9f, -0.4f}}, true);
+    break;
+  }
+  DrawModuleSign(_draw, _kind, _center, radius * 1.05f, _ink);
+}
+
+void DrawSurfaceInfrastructure(DrawList& _draw, ModuleKind _kind, Point _center, float _radiusPixels, Color _structure, Color _light)
+{
+  if (_radiusPixels <= 0.0f || _kind == ModuleKind::Defenses)
+  {
+    return; // the Shield surrounds the base, and is never a fabricated site
+  }
+  const float radius = _radiusPixels;
+  const float stroke = std::max(1.0f, radius * 0.035f);
+  // Two wings of one schematic footprint, tucked under the tactical marker. No roads or links imply
+  // relationships that the simulation does not hold.
+  for (const float side : {-1.0f, 1.0f})
+  {
+    const Point at = {_center.x + side * radius * 1.15f, _center.y + radius * 0.25f};
+    const NeuronClient::Rect pad = {at.x - radius * 0.35f, at.y - radius * 0.24f, at.x + radius * 0.35f, at.y + radius * 0.24f};
+    _draw.FillRect({pad.left + stroke, pad.top + stroke * 2.0f, pad.right + stroke, pad.bottom + stroke * 2.0f},
+                   Color{0.0f, 0.0f, 0.0f, 0.35f});
+    if (_kind == ModuleKind::IceWorks || _kind == ModuleKind::Habitat)
+    {
+      _draw.FillCircle(at, radius * 0.25f, _structure);
+      _draw.StrokeCircle(at, radius * 0.25f, stroke, _light.WithAlpha(_light.alpha * 0.35f));
+    }
+    else
+    {
+      _draw.FillRect(pad, _structure, stroke);
+      _draw.StrokeRect(pad, _light.WithAlpha(_light.alpha * 0.25f), stroke, stroke);
+    }
+    _draw.Line({at.x - radius * 0.12f, at.y + radius * 0.16f}, {at.x + radius * 0.12f, at.y + radius * 0.16f}, stroke * 1.5f, _light);
+  }
+}
+
 void DrawPlus(DrawList& _draw, Point _center, float _sizePixels, float _widthPixels, Color _color)
 {
   const float half = _sizePixels * 0.5f;

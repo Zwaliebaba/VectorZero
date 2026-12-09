@@ -32,6 +32,23 @@ constexpr std::uint64_t LONGEST_TIMER_MILLISECONDS = 60'000;
   return {static_cast<float>(point.x), static_cast<float>(point.y)};
 }
 
+/// Keep only the newest unpressed mouse position in one message-loop batch. Other events retain
+/// their order, so hovering can never move a press, tap or gesture across another input.
+void QueueHover(std::vector<InputEvent>& _input, Point _position)
+{
+  InputEvent hover;
+  hover.kind = InputKind::Hover;
+  hover.position = _position;
+  if (!_input.empty() && _input.back().kind == InputKind::Hover)
+  {
+    _input.back() = hover;
+  }
+  else
+  {
+    _input.push_back(hover);
+  }
+}
+
 bool RegisterWindowClass(HINSTANCE _instance) noexcept
 {
   WNDCLASSEXW windowClass = {};
@@ -255,6 +272,7 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
   case WM_POINTERUPDATE:
   case WM_POINTERUP:
   case WM_POINTERCAPTURECHANGED:
+  case WM_POINTERLEAVE:
     if (HandlePointer(_message, _wParam, _lParam))
     {
       return 0;
@@ -316,6 +334,10 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
   case WM_KILLFOCUS:
     // The owner reads the change on its next pass through the loop; a redraw makes sure there is one.
     m_focused = (_message == WM_SETFOCUS);
+    if (!m_focused)
+    {
+      QueueHover(m_input, {-1.0f, -1.0f});
+    }
     m_redrawRequested = true;
     break;
 
@@ -389,6 +411,8 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
   switch (_message)
   {
   case WM_POINTERDOWN:
+    QueueHover(m_input, {-1.0f, -1.0f});
+    m_redrawRequested = true;
     // The right button alone drags the 3D system view's turn and tilt (D200); the mouse's other
     // buttons do nothing yet.
     if (mouse && IS_POINTER_SECONDBUTTON_WPARAM(_wParam) && !IS_POINTER_FIRSTBUTTON_WPARAM(_wParam) && !m_gestures.IsTracking())
@@ -429,7 +453,13 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
     }
     if (!m_gestures.IsTracking())
     {
-      return false; // the mouse moving with no button down
+      if (mouse && !IS_POINTER_FIRSTBUTTON_WPARAM(_wParam) && !IS_POINTER_SECONDBUTTON_WPARAM(_wParam))
+      {
+        QueueHover(m_input, sample.position);
+        m_redrawRequested = true;
+        return true;
+      }
+      return false;
     }
     m_gestures.Move(sample, m_input);
     break;
@@ -452,6 +482,11 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
       m_mouseCaptured = false;
       ReleaseCapture();
     }
+    break;
+
+  case WM_POINTERLEAVE:
+    QueueHover(m_input, {-1.0f, -1.0f});
+    m_redrawRequested = true;
     break;
 
   case WM_POINTERCAPTURECHANGED:

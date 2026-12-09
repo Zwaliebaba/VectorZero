@@ -27,6 +27,17 @@ void DrawArc(NeuronClient::DrawList& _draw, NeuronClient::Point _center, float _
 void DrawModuleSign(NeuronClient::DrawList& _draw, ModuleKind _kind, NeuronClient::Point _center, float _sizePixels,
                     NeuronClient::Color _color);
 
+/// A facility's type silhouette and its sign. Colors are supplied by the presentation state; selection,
+/// construction and warnings remain separate overlays. The radius is the half extent of the marker.
+void DrawFacilityMarker(NeuronClient::DrawList& _draw, ModuleKind _kind, NeuronClient::Point _center, float _radiusPixels,
+                        NeuronClient::Color _surface, NeuronClient::Color _ink, NeuronClient::Color _edge);
+
+/// A small schematic footprint behind the marker of an existing facility. This is a representation of
+/// that module, not additional buildings or geographic truth. Call only for a built module; steady
+/// marker lights do not assert throughput, traffic or connections. The Shield has no build site.
+void DrawSurfaceInfrastructure(NeuronClient::DrawList& _draw, ModuleKind _kind, NeuronClient::Point _center, float _radiusPixels,
+                               NeuronClient::Color _structure, NeuronClient::Color _light);
+
 /// A "+" in lines, for a free site.
 void DrawPlus(NeuronClient::DrawList& _draw, NeuronClient::Point _center, float _sizePixels, float _widthPixels,
               NeuronClient::Color _color);

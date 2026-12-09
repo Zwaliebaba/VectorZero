@@ -59,12 +59,14 @@ struct TopBarBench
   NeuronClient::Ui ui{HalfEmMeasure};
   GameApp::TopBar bar;
 
-  TopBarBench(float _width, float _height, std::int64_t _materials, std::int64_t _propellant)
+  TopBarBench(float _width, float _height, std::int64_t _materials, std::int64_t _propellant,
+              std::optional<GameApp::TopBarPersonnel> _personnel = std::nullopt)
   {
     GameApp::TopBarFacts facts;
     facts.pool.materials = {_materials, 1'500, 0, 0};
     facts.pool.propellant = {_propellant, 600, 0, 0};
     facts.startSinceMonday = SimDuration::Hours(19);
+    facts.personnel = _personnel;
     ui.Begin({{_width, _height}, {10.0, true}, {}}, draw);
     const bool twoRows = _height > _width;
     static_cast<void>(bar.Show(ui, {0.0f, 0.0f, _width, GameApp::TopBar::Height(ui, twoRows)}, facts));
@@ -125,6 +127,24 @@ public:
     Assert::IsFalse(free.place.has_value());
   }
 
+  TEST_METHOD(ProgressUsesReportedTimeAndClampsWithoutAdvancingTheQueue)
+  {
+    const GameApp::BaseQueueEntry active = Job(3, ModuleKind::Shipyard, true);
+    Assert::AreEqual(0.0f, GameApp::ProgressOf(active, SimTime::Start()));
+    Assert::AreEqual(0.5f, GameApp::ProgressOf(active, SimTime::Start() + SimDuration::Minutes(15)), 0.0001f);
+    Assert::AreEqual(1.0f, GameApp::ProgressOf(active, SimTime::Start() + SimDuration::Hours(1)));
+    const GameApp::BaseQueueEntry waiting = Job(4, ModuleKind::Lab, false);
+    Assert::AreEqual(0.0f, GameApp::ProgressOf(waiting, SimTime::Start() + SimDuration::Hours(1)));
+    GameApp::BaseResearchEntry research;
+    research.item = CommonLogic::ResearchItem::SettlerShip;
+    research.duration = SimDuration::Hours(12);
+    research.done = SimTime::Start() + research.duration;
+    research.finishes = *research.done;
+    Assert::AreEqual(0.25f, GameApp::ProgressOf(research, SimTime::Start() + SimDuration::Hours(3)), 0.0001f);
+    research.done.reset();
+    Assert::AreEqual(0.0f, GameApp::ProgressOf(research, SimTime::Start() + SimDuration::Hours(13)));
+  }
+
   TEST_METHOD(APlaceInTheQueueReadsAsAnOrdinal)
   {
     Assert::AreEqual(std::wstring(L"1st"), GameApp::QueuePlaceText(1));
@@ -158,12 +178,23 @@ public:
     for (const float width : {700.0f, 780.0f, 360.0f})
     {
       const TopBarBench bench(width, 1'600.0f, 1'033, 405);
-      Assert::IsTrue(bench.Shows(L"103.3"), L"The materials stay on the bar");
+      Assert::IsTrue(bench.Shows(L"103.3"), (L"The materials stay on the bar at width " + std::to_wstring(width)).c_str());
       Assert::IsTrue(bench.Shows(L"40.5"), L"The propellant stays on the bar");
     }
     const TopBarBench tablet(1'600.0f, 1'000.0f, 1'033, 405);
     Assert::IsTrue(tablet.bar.Layout().storeDetail == GameApp::StoreDetail::Full);
     Assert::IsTrue(tablet.Shows(L"MATERIALS") && tablet.Shows(L" / 150"));
+  }
+
+  TEST_METHOD(PhoneResourceIdentitySurvivesConstructionPersonnelCommitments)
+  {
+    const TopBarBench bench(780.0f, 1688.0f, 960, 400, GameApp::TopBarPersonnel{4, 6});
+    const auto& layout = bench.bar.Layout();
+    Assert::IsTrue(layout.storeDetail != GameApp::StoreDetail::ValueOnly);
+    Assert::IsTrue(bench.Shows(L"96") && bench.Shows(L"40"));
+    Assert::IsTrue(layout.personnel.has_value());
+    Assert::IsTrue(layout.stores[0].right <= layout.stores[1].left);
+    Assert::IsTrue(layout.stores[1].right <= layout.personnel->left);
   }
 
   TEST_METHOD(TheQueueHeadingSaysHowManyJobsItLeavesOut)
@@ -185,6 +216,57 @@ public:
     Assert::AreEqual(std::wstring(L"Shipyard 2 · 1 h 7 min left"), GameApp::TimeLeftText(std::wstring(L"Shipyard 2"), left));
     Assert::AreEqual(std::wstring(L"1 h 7 min left"), GameApp::TimeLeftText(std::nullopt, left));
     Assert::AreEqual(std::wstring(L"52 min left"), GameApp::TimeLeftText(std::nullopt, SimDuration::Minutes(52)));
+  }
+};
+
+// Resource decisions use the reported tenths and net per-day rates, including protected reserves.
+TEST_CLASS(StorePresentationTests)
+{
+public:
+  TEST_METHOD(ThePresentationKeepsAmountsCapacityRateAndAvailableReserveSeparate)
+  {
+    const GameApp::StorePresentation store =
+      GameApp::PresentStore({.amountTenths = 963, .limitTenths = 1'500, .reserveTenths = 200, .ratePerDayTenths = 60});
+    Assert::AreEqual(std::wstring(L"96.3"), store.amount);
+    Assert::AreEqual(std::wstring(L"150"), store.capacity);
+    Assert::AreEqual(std::wstring(L"+6/day"), store.rate);
+    Assert::AreEqual(std::int64_t{763}, store.availableTenths);
+    Assert::AreEqual(0.642f, store.utilization, 0.0001f);
+    Assert::IsTrue(store.condition == GameApp::StoreStatus::Nominal);
+  }
+
+  TEST_METHOD(UtilizationIsClampedWithoutChangingTheReportedQuantity)
+  {
+    const GameApp::StorePresentation over =
+      GameApp::PresentStore({.amountTenths = 1'600, .limitTenths = 1'500, .reserveTenths = 0, .ratePerDayTenths = 20});
+    Assert::AreEqual(1.0f, over.utilization);
+    Assert::AreEqual(std::wstring(L"160"), over.amount);
+    Assert::IsTrue(over.condition == GameApp::StoreStatus::Full);
+    const GameApp::StorePresentation missingCapacity = GameApp::PresentStore({400, 0, 0, 0});
+    Assert::AreEqual(0.0f, missingCapacity.utilization);
+    Assert::IsTrue(std::isfinite(missingCapacity.utilization));
+    const GameApp::StorePresentation belowZero = GameApp::PresentStore({-1, 600, 0, 0});
+    Assert::AreEqual(0.0f, belowZero.utilization);
+    Assert::AreEqual(std::int64_t{0}, belowZero.availableTenths);
+  }
+
+  TEST_METHOD(WarningsDistinguishCapacityReserveAndConsumption)
+  {
+    Assert::IsTrue(
+      GameApp::PresentStore({.amountTenths = 1'350, .limitTenths = 1'500, .reserveTenths = 0, .ratePerDayTenths = 60}).condition ==
+      GameApp::StoreStatus::NearCapacity);
+    Assert::IsTrue(
+      GameApp::PresentStore({.amountTenths = 1'500, .limitTenths = 1'500, .reserveTenths = 0, .ratePerDayTenths = -30}).condition ==
+      GameApp::StoreStatus::Depleting);
+    const GameApp::StorePresentation reserve =
+      GameApp::PresentStore({.amountTenths = 200, .limitTenths = 1'500, .reserveTenths = 200, .ratePerDayTenths = -30});
+    Assert::IsTrue(reserve.condition == GameApp::StoreStatus::Reserve);
+    Assert::AreEqual(std::int64_t{0}, reserve.availableTenths);
+    Assert::IsFalse(reserve.status.empty());
+    const GameApp::StorePresentation consumption =
+      GameApp::PresentStore({.amountTenths = 400, .limitTenths = 600, .reserveTenths = 0, .ratePerDayTenths = -15});
+    Assert::AreEqual(std::wstring(L"-1.5/day"), consumption.rate);
+    Assert::IsFalse(consumption.status.empty());
   }
 };
 
