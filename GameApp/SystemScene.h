@@ -31,10 +31,12 @@ inline constexpr double SCENE_REFERENCE_SCALE = 100.0 * 1.495978707e11 / 508.0; 
 inline constexpr double SCENE_FINDABLE_MILLIMETERS = 0.6;
 /// A moon folds into its primary by the ratio q of its orbit to the two drawn radii and this gap, all
 /// in millimetres on the plane, which no turn of the view changes (Overhaul 2.19, M37). Its own disc,
-/// tag and ring carry w = smoothstep(SCENE_FOLD_LEAST_RATIO, SCENE_FOLD_MOST_RATIO, q).
+/// tag and ring carry w = smoothstep(SCENE_FOLD_LEAST_RATIO, SCENE_FOLD_MOST_RATIO, q). The band is
+/// 1.51, not M37's 1.5: Marrow's drawn radii sit near the gap where it folds, and at 1.5 its weight
+/// moved 0.253 in a 1.10x step, past M36's 0.25 (D227).
 inline constexpr double SCENE_FOLD_GAP_MILLIMETERS = 0.3;
 inline constexpr double SCENE_FOLD_LEAST_RATIO = 1.0;
-inline constexpr double SCENE_FOLD_MOST_RATIO = 1.5;
+inline constexpr double SCENE_FOLD_MOST_RATIO = 1.51;
 /// A moon owns its disc, its tag and its tap target from w at this, until w falls below the other
 /// (M17, M40).
 inline constexpr float SCENE_OWN_DISC_WEIGHT = 0.5f;
@@ -45,6 +47,11 @@ inline constexpr float SCENE_STAR_TAG_CLEAR_SHARE = 1.6f;
 /// Below this weight a moon's own disc is not drawn at all (M36: nothing appears above 5%). In a 1.10x
 /// step the last weight above it before q passes 1 is at most 0.046 (AC-17, ADR-052).
 inline constexpr float SCENE_DRAWN_WEIGHT = 0.001f;
+/// A tag that finds or loses its room beside its body, the body still drawn, fades in or out over this
+/// long on the monotonic clock rather than switching (D228). It is the one fade on a clock: M35's
+/// detail by approach stays a function of the pose, and a settled pose still draws the same at any
+/// frame rate once this has run.
+inline constexpr double SCENE_TAG_FADE_SECONDS = 0.2;
 /// A folded moon's pip on its primary's limb stands at least this far from another, or merges into
 /// the count (M38); and it takes a tap only while the primary is drawn at least this large in radius.
 inline constexpr double SCENE_PIP_APART_MILLIMETERS = 1.0;
@@ -118,6 +125,18 @@ struct SceneMemory
 {
   std::map<std::uint32_t, bool> ownDisc;           // a moon: whether it was drawn as its own
   std::map<std::uint32_t, std::uint8_t> tagCorner; // a tag: the corner beside its disc it took
+  /// A tag's share of its room, 0 to 1, and where and what it was last placed, which a tag fading out
+  /// of a room it lost is drawn by (D228).
+  struct TagRoom
+  {
+    float share = 1.0f;
+    std::wstring name;
+    std::wstring line;
+    NeuronClient::Rect offset; // from its body's centre
+    bool leader = false;
+  };
+  std::map<std::uint32_t, TagRoom> tagRoom;
+  std::optional<double> clockSeconds; // the clock the shares were last moved at
 };
 
 /// An orbit on the plane, as the screen draws it.
@@ -175,8 +194,9 @@ struct SceneTag
   std::wstring name;
   std::wstring line;
   NeuronClient::Rect rect;
-  bool leader = false; // set apart from its body, with a line to it, as no place beside it was free
-  float alpha = 1.0f;  // its disc's weight (M37)
+  bool leader = false;   // set apart from its body, with a line to it, as no place beside it was free
+  float alpha = 1.0f;    // its disc's weight (M37), times its share of its room (D228)
+  bool roomless = false; // fading out of a room it lost: drawn, but it holds no room
 };
 
 /// The star off the view: where its light rises at the edge, and its tag.
@@ -198,7 +218,8 @@ struct SystemScene
   std::vector<SceneRing> rings;
   std::vector<SceneTag> tags;
   std::optional<SceneStarEdge> starEdge;
-  SceneMemory memory; // the latches after this frame, for the next
+  SceneMemory memory;  // the latches after this frame, for the next
+  bool fading = false; // a tag is fading in or out of its room, and the next frame moves it on (D228)
 
   /// The disc a touch at _pixel means: the nearest drawn one whose hit radius, its disc or half of
   /// _targetPixels whichever is larger, holds the point. A folded moon is reached through its pip
@@ -220,6 +241,7 @@ struct SceneInput
   std::optional<CommonLogic::BodyId> docked;   // the seat is docked here: "YOU" on its tag (D169)
   std::optional<CommonLogic::BodyId> selected; // its pip is kept first where pips crowd (M38)
   const SceneMemory* memory = nullptr;         // the last frame's latches
+  std::optional<double> clockSeconds;          // the monotonic clock tags fade on; absent, they switch at once
   /// What the screen draws over the view, in the viewport's pixels: no tag is placed under it.
   std::vector<NeuronClient::Rect> covered;
   /// The size of a tag's two lines, for placing it.

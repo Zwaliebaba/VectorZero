@@ -131,9 +131,9 @@ Mutations each failed the test meant to catch them:
 
 **`ShapePS.hlsl` was not compiled here.** There is no shader compiler on the Linux stand-in, so the chord's pixel shader was reviewed but not built. CI's shader step compiles it. The preview renderer draws a chord as a capless line, so the captures show its shape but not its blending.
 
-## Open
+## Answered after the build
 
-**M37's band breaks M36 for Marrow, by 0.003.** M37 derived its band of 1.0 to 1.5 as 0.24 a step at the steepest, taking q to go as S^(−2/3). The 0.3 mm gap in q's denominator is a constant, though, and where the drawn radii are small beside it, as Marrow's are near its fold, q falls faster than that. Marrow's weight moves 0.253 in its steepest 1.10× step. A band of 1.0 to 1.51 brings it to 0.249, measured the same way. The band was left at 1.5, as adopted, and `NoMoonsWeightJumpsInAStep` holds Marrow to 0.255. The owner decides whether to move the band, the gap or M36's limit.
+**M37's band broke M36 for Marrow, by 0.003.** M37 derived its band of 1.0 to 1.5 as 0.24 a step at the steepest, taking q to go as S^(−2/3). The 0.3 mm gap in q's denominator is a constant, though, and where the drawn radii are small beside it, as Marrow's are near its fold, q falls faster than that. Marrow's weight moves 0.253 in its steepest 1.10× step. A band of 1.0 to 1.51 brings it to 0.249, measured the same way. The band was left at 1.5, as adopted, and `NoMoonsWeightJumpsInAStep` holds Marrow to 0.255. The owner moved the band to 1.0 to 1.51 (D227), and `NoMoonsWeightJumpsInAStep` now holds every moon to 0.25. The readings above, M40's count, the fading disc's tap, the readout's words and "Live · not surveyed", were accepted as they stand (D231). The star's edge tag now reads "VALEN · 8.59 AU" (D230).
 
 ## What it forecloses
 

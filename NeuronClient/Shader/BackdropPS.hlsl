@@ -29,13 +29,25 @@ cbuffer Frame : register(b0)
 static const float NEBULA_SCALE = 5.4;
 // A star is lit in this share of the cells, and at its brightest reaches this luminance: under half the
 // ring of a point mark, so no star reads as a body (AC-1).
-static const float STAR_CHANCE = 0.75;
-static const float STAR_MOST = 0.19;
-// A star brighter than this carries a cross of four arms, each a quarter of a cell long (AC-3).
+// Few cells hold one, so the stars fall nearly at random rather than on a lattice, about as many per
+// millimetre as the approved mockup's (D226).
+static const float STAR_CHANCE = 0.195;
+static const float STAR_MOST = 0.22;
+// A star's brightness b runs from STAR_DIM to STAR_DIM + STAR_SPREAD, and a few, by a steep spike, to 1.
+static const float STAR_DIM = 0.4;
+static const float STAR_SPREAD = 0.4;
+// A star's core and its arms' width, as shares of the square of its cell's side, so a star is as large
+// in millimetres on every device: the mockup's 1.6 and 0.35 square pixels at 96 dpi in a 2.5 mm cell.
+static const float STAR_CORE_SHARE = 1.6 / (9.45 * 9.45);
+static const float STAR_ARM_SHARE = 0.35 / (9.45 * 9.45);
+// A star brighter than this carries a cross of four arms, each half a cell long, 1.25 mm, which is as far as
+// the eight cells searched reach for certain (AC-3).
 static const float CROSS_BRIGHTNESS = 0.8;
+// The sky, and its clouds at their fullest: at these the nebula's luminance and chroma, 90th and 98th
+// percentiles, sit within 2/255 of the approved mockup's sky (D226, ADR-052).
 static const float3 SKY = float3(0.020, 0.028, 0.050);
-static const float3 VIOLET = float3(0.10, 0.05, 0.16);
-static const float3 TEAL = float3(0.02, 0.09, 0.12);
+static const float3 VIOLET = float3(0.05, 0.025, 0.08);
+static const float3 TEAL = float3(0.01, 0.045, 0.06);
 
 float Hash(float3 _point)
 {
@@ -94,7 +106,7 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float cells = focal / cellPixels;
   const float3 q = look * cells;
   const float3 base = floor(q - 0.5);
-  const float arm = cellPixels * 0.25;
+  const float arm = cellPixels * 0.5;
   float3 stars = float3(0.0, 0.0, 0.0);
   for (int corner = 0; corner < 8; ++corner)
   {
@@ -115,11 +127,12 @@ float4 main(ShapeVertex _vertex) : SV_Target
     const float x = (across - dot(seen, g_right.xyz) / depth) * focal;
     const float y = (upward - dot(seen, g_up.xyz) / depth) * focal;
     const float shade = Hash(cell + float3(5.0, 11.0, 2.0));
-    const float bright = min(0.65 + 0.15 * shade + 0.2 * pow(shade, 60.0), 1.0);
-    float light = exp(-(x * x + y * y) / 1.6);
+    const float bright = min(STAR_DIM + STAR_SPREAD * shade + 0.2 * pow(shade, 60.0), 1.0);
+    float light = exp(-(x * x + y * y) / (STAR_CORE_SHARE * cellPixels * cellPixels));
     if (bright > CROSS_BRIGHTNESS)
     {
-      const float arms = 0.5 * (exp(-y * y / 0.35) * saturate(1.0 - abs(x) / arm) + exp(-x * x / 0.35) * saturate(1.0 - abs(y) / arm));
+      const float width = STAR_ARM_SHARE * cellPixels * cellPixels;
+      const float arms = 0.5 * (exp(-y * y / width) * saturate(1.0 - abs(x) / arm) + exp(-x * x / width) * saturate(1.0 - abs(y) / arm));
       light = max(light, arms);
     }
     const float3 tint = lerp(float3(0.85, 0.90, 1.0), float3(1.0, 0.95, 0.85), Hash(cell + float3(2.0, 7.0, 13.0)));

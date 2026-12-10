@@ -356,6 +356,15 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba):
   return Image.fromarray(pixels)
 
 
+# BackdropPS.hlsl's: the brightest star's luminance, and its core and arms' width as shares of its cell squared.
+STAR_MOST = 0.22
+STAR_CHANCE = 0.195
+STAR_DIM = 0.4
+STAR_SPREAD = 0.4
+STAR_CORE_SHARE = 1.6 / 9.45**2
+STAR_ARM_SHARE = 0.35 / 9.45**2
+
+
 def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
   # BackdropPS.hlsl's stars: cells of _cellPixels on the screen, each point on the sphere it is seen along,
   # searched in the eight cells nearest the pixel; under half a point mark's ring at the brightest.
@@ -363,13 +372,13 @@ def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
   cells = _focal / cellPixels
   q = _look * cells
   base = np.floor(q - 0.5)
-  arm = cellPixels * 0.25
+  arm = cellPixels * 0.5
   light = np.zeros(_look.shape)
   for corner in range(8):
     cell = base + [corner & 1, (corner >> 1) & 1, (corner >> 2) & 1]
     spot = cell + Hash3(cell)
     reach = np.linalg.norm(spot, axis=-1)
-    lit = (np.abs(reach - cells) < 0.5) & (Hash(cell + [17.0, 3.0, 9.0]) < 0.75)
+    lit = (np.abs(reach - cells) < 0.5) & (Hash(cell + [17.0, 3.0, 9.0]) < STAR_CHANCE)
     seen = spot / reach[..., None]
     depth = seen @ -_basis[2]
     lit = lit & (depth > 0)
@@ -377,12 +386,14 @@ def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
     x = (_across - (seen @ _basis[0]) / depth) * _focal
     y = (_upward - (seen @ _basis[1]) / depth) * _focal
     shade = Hash(cell + [5.0, 11.0, 2.0])
-    bright = np.minimum(0.65 + 0.15 * shade + 0.2 * shade ** 60.0, 1.0)
-    glow = np.exp(-(x * x + y * y) / 1.6)
-    arms = 0.5 * (np.exp(-y * y / 0.35) * np.clip(1.0 - np.abs(x) / arm, 0, 1) + np.exp(-x * x / 0.35) * np.clip(1.0 - np.abs(y) / arm, 0, 1))
+    bright = np.minimum(STAR_DIM + STAR_SPREAD * shade + 0.2 * shade ** 60.0, 1.0)
+    glow = np.exp(-(x * x + y * y) / (STAR_CORE_SHARE * cellPixels * cellPixels))
+    width = STAR_ARM_SHARE * cellPixels * cellPixels
+    arms = 0.5 * (np.exp(-y * y / width) * np.clip(1.0 - np.abs(x) / arm, 0, 1) +
+                  np.exp(-x * x / width) * np.clip(1.0 - np.abs(y) / arm, 0, 1))
     glow = np.where(bright > 0.8, np.maximum(glow, arms), glow)
     tint = np.array([0.85, 0.90, 1.0]) + (np.array([1.0, 0.95, 0.85]) - np.array([0.85, 0.90, 1.0])) * Hash(cell + [2.0, 7.0, 13.0])[..., None]
-    light = np.maximum(light, tint * np.where(lit, bright * 0.19 * glow, 0.0)[..., None])
+    light = np.maximum(light, tint * np.where(lit, bright * STAR_MOST * glow, 0.0)[..., None])
   return light
 
 
@@ -402,8 +413,8 @@ def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels,
   dust = Noise(p * 6.0 + [11.0, 0, 0])
   violet = Smooth(0.48, 0.68, cloud)
   teal = Smooth(0.50, 0.66, drift)
-  nebula = (np.array([0.020, 0.028, 0.050]) + np.array([0.10, 0.05, 0.16]) * violet[..., None] +
-            np.array([0.02, 0.09, 0.12]) * teal[..., None]) * (0.75 + 0.5 * dust)[..., None]
+  nebula = (np.array([0.020, 0.028, 0.050]) + np.array([0.05, 0.025, 0.08]) * violet[..., None] +
+            np.array([0.01, 0.045, 0.06]) * teal[..., None]) * (0.75 + 0.5 * dust)[..., None]
   return dict(nebula=nebula, violet=violet, teal=teal, stars=BackdropStars(look, across, upward, _focal, _cellPixels, basis))
 
 

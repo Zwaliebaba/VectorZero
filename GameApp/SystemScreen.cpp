@@ -717,6 +717,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   {
     m_layout.legend = {mapArea.right - inset - legendWidth, mapArea.bottom - inset - target, mapArea.right - inset, mapArea.bottom - inset};
     m_layout.card.reset();
+    m_layout.cardSheet = false;
     if (!m_card.has_value())
     {
       clearCluster();
@@ -725,6 +726,19 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     const float width = landscape ? std::min(_ui.Pixels(78.0), mapArea.Width() * 0.42f) : mapArea.Width() - inset * 2.0f;
     const float height = CardHeight(_ui, *m_card, width);
     m_layout.card = Rect{mapArea.left + inset, mapArea.bottom - inset - height, mapArea.left + inset + width, mapArea.bottom - inset};
+    if (!landscape && m_layout.card->top < std::max(m_layout.title.bottom, m_layout.controls.bottom) + spacing)
+    {
+      // A map too short for the card below the title and the cluster, as a phone turned to landscape:
+      // the card is a sheet up from the foot, beside the cluster, over where the title and Legend
+      // stand, which stand aside while it is open. Escape or a tap on the map puts it away (D229). It
+      // stands on the map's foot, with no inset below it, so that on the 70 mm turned phone its 30.8 mm
+      // fit the map's 31.8 mm.
+      const float sheetWidth = std::max(clusterLeft - spacing - (mapArea.left + inset), mapArea.Width() * 0.5f);
+      const float sheetHeight = std::min(CardHeight(_ui, *m_card, sheetWidth), mapArea.Height());
+      m_layout.card = Rect{mapArea.left + inset, mapArea.bottom - sheetHeight, mapArea.left + inset + sheetWidth, mapArea.bottom};
+      m_layout.cardSheet = true;
+      return;
+    }
     if (!landscape)
     {
       // Above the footer in portrait, with the legend above it.
@@ -742,7 +756,12 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
                        : mapArea.Inflated(-spacing * 0.5f);
   }
   // The scale's line no longer stands across the foot of the map: the strip is the map's (M53).
-  std::vector<Rect> covered = {m_layout.title, m_layout.readout, m_layout.controls, m_layout.legend};
+  std::vector<Rect> covered = {m_layout.readout, m_layout.controls};
+  if (!m_layout.cardSheet)
+  {
+    covered.push_back(m_layout.title);
+    covered.push_back(m_layout.legend);
+  }
   if (m_layout.card.has_value())
   {
     covered.push_back(*m_layout.card);
@@ -804,7 +823,10 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   // In the order Tab reaches them (M52): +, −, Recenter and Level, the card's actions, Legend, the
   // map's tags nearest the middle first, and its edge pointers; the rail, the footer's tabs and the
   // top bar follow.
-  ShowTitle(_ui, m_layout.title, _frame);
+  if (!m_layout.cardSheet)
+  {
+    ShowTitle(_ui, m_layout.title, _frame);
+  }
   ShowControls(_ui, m_layout.controls, landscape);
   // The readout as the view now stands, after this frame's input (M48).
   ShowReadout(_ui, m_layout.readout, ReadScaleReadout(m_map.Camera().MetersPerMillimeter(), _frame.feed.delayScaleHundredths));
@@ -812,7 +834,8 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
   {
     ShowCard(_ui, *m_layout.card, _frame, *m_card);
   }
-  if (_ui.Button(NeuronClient::MakeId("system-legend"), m_layout.legend, L"Legend", NeuronClient::Emphasis::Secondary))
+  if (!m_layout.cardSheet &&
+      _ui.Button(NeuronClient::MakeId("system-legend"), m_layout.legend, L"Legend", NeuronClient::Emphasis::Secondary))
   {
     m_map.OpenLegend(m_layout.legend);
   }

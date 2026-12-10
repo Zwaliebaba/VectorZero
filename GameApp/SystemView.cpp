@@ -81,8 +81,9 @@ constexpr float POINT_RING_ALPHA = 0.45f;
 constexpr float POINT_RING_SHARE = 2.6f;
 /// A folded moon's pip on its primary's limb (M38): a dot this wide in radius.
 constexpr double PIP_RADIUS_MILLIMETERS = 0.35;
-/// A star cell of the backdrop, on a side: the same count of stars per millimetre on every device (D223, ADR-052).
-constexpr double BACKDROP_STAR_CELL_MILLIMETERS = 6.0;
+/// A star cell of the backdrop, on a side: the same count of stars per millimetre on every device (D223, ADR-052),
+/// 2.5 mm, small and sparsely filled so the stars fall nearly at random, as the approved mockup's (D226).
+constexpr double BACKDROP_STAR_CELL_MILLIMETERS = 2.5;
 /// The star's light, warm, rising from the edge it lies beyond when it is off the view; faint enough
 /// that a body standing in it is never darker than its sky (AC-9, ADR-052).
 constexpr Color EDGE_LIGHT_COLOR = {1.0f, 0.72f, 0.38f, 0.20f};
@@ -350,7 +351,7 @@ std::vector<SystemView::KeyTarget> SystemView::KeyTargets() const
   const Point middle = {m_drawnOrigin.x + m_viewport.width * 0.5f, m_drawnOrigin.y + m_viewport.height * 0.5f};
   for (const SceneTag& tag : m_scene.tags)
   {
-    if (tag.disc >= m_scene.discs.size())
+    if (tag.disc >= m_scene.discs.size() || tag.roomless)
     {
       continue;
     }
@@ -1411,9 +1412,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       }
       const std::wstring name = Upper(disc.name);
       const std::wstring moons =
-        disc.foldedMoons > 0 ? std::format(L"  · {} moon{}", disc.foldedMoons, disc.foldedMoons == 1 ? L"" : L"s") : std::wstring{};
-      const std::wstring you = seatInside ? std::wstring(L"  · YOU") : std::wstring{};
-      const std::wstring decision = contacts > 0 ? std::format(L"  · {} contact{}", contacts, contacts == 1 ? L"" : L"s") : std::wstring{};
+        disc.foldedMoons > 0 ? std::format(L" · {} moon{}", disc.foldedMoons, disc.foldedMoons == 1 ? L"" : L"s") : std::wstring{};
+      const std::wstring you = seatInside ? std::wstring(L" · YOU") : std::wstring{};
+      const std::wstring decision = contacts > 0 ? std::format(L" · {} contact{}", contacts, contacts == 1 ? L"" : L"s") : std::wstring{};
       if (!you.empty() || !decision.empty())
       {
         words.names = {name + moons + you + decision, name + moons + (decision.empty() ? you : decision),
@@ -1476,6 +1477,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     input.seatMeters = seatMeters;
     input.delayScaleHundredths = _feed.delayScaleHundredths;
     input.memory = &m_sceneMemory;
+    input.clockSeconds = static_cast<double>(m_clockMilliseconds) / 1000.0;
     if (m_selected.has_value() && m_selected->kind == MapMarkKind::Body && m_selected->index < system.BodyCount())
     {
       input.selected = CommonLogic::BodyId{static_cast<std::uint16_t>(m_selected->index)};
@@ -1532,7 +1534,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   sceneTags.reserve(m_scene.tags.size() + m_scene.discs.size() + 1);
   for (const SceneTag& tag : m_scene.tags)
   {
-    sceneTags.push_back({tag.rect.left + map.left, tag.rect.top + map.top, tag.rect.right + map.left, tag.rect.bottom + map.top});
+    if (!tag.roomless) // a tag fading out of its room holds none (D228)
+    {
+      sceneTags.push_back({tag.rect.left + map.left, tag.rect.top + map.top, tag.rect.right + map.left, tag.rect.bottom + map.top});
+    }
   }
   for (const SceneDisc& disc : m_scene.discs)
   {
@@ -2114,7 +2119,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       const float r = disc != nullptr ? std::max(disc->radiusPixels, findable) : markRadius;
       if (apart > r)
       {
-        draw.Line(from, {at.x + (from.x - at.x) / apart * r, at.y + (from.y - at.y) / apart * r}, 1.0f, theme.accent.WithAlpha(0.6f));
+        draw.Line(from, {at.x + (from.x - at.x) / apart * r, at.y + (from.y - at.y) / apart * r}, 1.0f,
+                  theme.accent.WithAlpha(0.6f * tag.alpha));
       }
     }
     const Color color = mark != nullptr ? mark->color : distant(*disc) ? theme.text.WithAlpha(FAR_TAG_ALPHA) : theme.text;
@@ -2288,6 +2294,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                 });
   }
   result.redrawAfterSimSeconds = MapRedrawSeconds(fastest, 1.0 / std::max(camera.UnitsPerPixel(), 1e-12));
+  // A tag fading in or out of its room asks for the frames that move it on (D228).
+  result.moving = result.moving || m_scene.fading;
   return result;
 }
 

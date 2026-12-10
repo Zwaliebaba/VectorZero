@@ -96,7 +96,7 @@ class Shot:
                     abs((item['s'][2] - item['s'][0]) * 0.5 - item['s'][4]) < 0.01 and item['s'][4] > 0]
     self.names = {}
     for item in self.texts:
-      words = item['t'].split('  ')[0].strip()
+      words = item['t'].split(' · ')[0].strip()
       if words.isupper():
         self.names[Seed(words.title())] = words.title()
     self.results = []
@@ -147,26 +147,38 @@ def Backdrop(_shot, _results):
   ring = Luma(TEXT) * POINT_RING_ALPHA + float(np.median(nebula)) * (1 - POINT_RING_ALPHA)
   _shot.Check('AC-1', bright >= 0.4 or _shot.name[0] != 'd',
               f'{bright:.2f} bright stars per 100 mm² (at least 0.4 on the desktop)')
+  # As many as the approved mockup, whose desktop sky holds 2.6 per 100 mm² (D226).
+  seen = Peaks(stars, 0.03).sum() / hundred
+  _shot.Check('AC-1', seen >= 2.0 or _shot.name[0] != 'd',
+              f'{seen:.2f} stars per 100 mm² (at least 2.0 on the desktop)')
   _shot.Check('AC-1', stars.max() <= ring / 2, f'brightest star {stars.max():.3f}, half a point ring {ring / 2:.3f}')
-  arm = values[5] * 0.25
+  arm = values[5] * 0.5  # BackdropPS.hlsl: half a cell
   crosses, longest = 0, 0.0
   for y, x in np.argwhere(Peaks(stars, 0.12)):
     reach = int(round(arm * 0.5))
     if x + reach < stars.shape[1] and stars[y, x + reach] > 0.2 * stars[y, x]:
       crosses += 1
+      # The arm ends where it goes dark, or where the light rises again into a neighbour's.
       row = stars[y, x:x + int(arm * 2)]
-      dark = row < 0.01 * stars[y, x]
-      longest = max(longest, float(np.argmax(dark) if dark.any() else len(row)))
+      end = (row < 0.01 * stars[y, x]) | np.concatenate([[False], row[1:] > row[:-1] * 1.001])
+      longest = max(longest, float(np.argmax(end) if end.any() else len(row)))
   enough = crosses >= 3 or not _shot.name.endswith('widest') or _shot.name[0] != 'd'
-  _shot.Check('AC-3', enough and longest <= arm + 1.0,
+  _shot.Check('AC-3', enough and longest <= 1.5 * _shot.ppm,
               f'{crosses} crosses, the longest arm {longest / _shot.ppm:.2f} mm')
   teal = float((layers['teal'] > 0.25).mean())
   violet = float((layers['violet'] > 0.25).mean())
-  _shot.Check('AC-4', 0.10 <= teal <= 0.30 and 0.25 <= violet <= 0.45, f'teal on {teal:.0%}, violet on {violet:.0%}')
+  # The mockups have teal on 17-26% and violet on 30-42% (D226).
+  _shot.Check('AC-4', 0.15 <= teal <= 0.28 and 0.28 <= violet <= 0.44, f'teal on {teal:.0%}, violet on {violet:.0%}')
   cells = NEBULA_SCALE * 1.3 * (x1 - x0) / max(values[4], 1.0)
   _shot.Check('AC-5', cells >= 4 or _shot.name[0] != 'd', f'{cells:.1f} nebula cells across the map')
   mean = float(Luma(np.clip(layers['nebula'] + layers['stars'], 0, 1)).mean() * 255)
   _shot.Check('AC-6', mean <= 25, f'backdrop mean {mean:.1f}/255')
+  # And its clouds no brighter nor more saturated than the mockup's: mockup 1's sky has its luminance's
+  # 98th percentile at 24.7/255 and its chroma's 90th at 24.0/255 (D226).
+  cloud = np.clip(layers['nebula'], 0, 1)
+  top = float(np.percentile(Luma(cloud), 98) * 255)
+  chroma = float(np.percentile(cloud.max(-1) - cloud.min(-1), 90) * 255)
+  _shot.Check('AC-6', top <= 28 and chroma <= 27, f'clouds at {top:.1f}/255 (98th), chroma {chroma:.1f}/255 (90th)')
   _results[_shot.name] = bright
 
 

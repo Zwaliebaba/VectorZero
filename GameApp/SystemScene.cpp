@@ -370,7 +370,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     const float inset = static_cast<float>(EDGE_INSET_MILLIMETERS * pixelsPerMillimeter);
     const float reach = std::max({std::abs(dx) / std::max(middleX - inset, 1.0f), std::abs(dy) / std::max(middleY - inset, 1.0f), 1e-6f});
     scene.starEdge = SceneStarEdge{{middleX + dx / reach, middleY + dy / reach},
-                                   Capitals(_input.starName) + L"  " + DistanceText(std::hypot(seat.x, seat.y))};
+                                   Capitals(_input.starName) + L" · " + DistanceText(std::hypot(seat.x, seat.y))};
     scene.starEdge->outside = outside;
     scene.starEdge->glow = static_cast<float>(Smooth(SCENE_STAR_EDGE_LEAST_OUTSIDE, SCENE_STAR_EDGE_MOST_OUTSIDE, outside));
     scene.starEdge->tagged = outside > SCENE_STAR_EDGE_TAG_OUTSIDE;
@@ -408,11 +408,11 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     std::wstring name = Capitals(disc.name);
     if (disc.foldedMoons > 0)
     {
-      name += std::format(L"  · {} moon{}", disc.foldedMoons, disc.foldedMoons == 1 ? L"" : L"s");
+      name += std::format(L" · {} moon{}", disc.foldedMoons, disc.foldedMoons == 1 ? L"" : L"s");
     }
     if (disc.kind == SceneDiscKind::Body && disc.body.has_value() && disc.body == _input.docked)
     {
-      name += L"  · YOU";
+      name += L" · YOU";
     }
     words.names = {name};
     std::wstring line;
@@ -584,8 +584,38 @@ SystemScene BuildSystemScene(const SceneInput& _input)
       const float left = std::clamp(center.x + r + gap, 3.0f, std::max(3.0f, viewport.width - 3.0f - width));
       placed = Placed{{left, center.y - height * 0.5f, left + width, center.y + height * 0.5f}, 0, 0};
     }
+    // Its share of its room moves towards having it or not at one over SCENE_TAG_FADE_SECONDS a
+    // second (D228). A tag new to the scene, come in by its weight or across the edge, takes its share
+    // at once: those are faded already, or slide.
+    const float target = placed.has_value() ? 1.0f : 0.0f;
+    const auto before = last.tagRoom.find(key);
+    float share = target;
+    if (before != last.tagRoom.end() && _input.clockSeconds.has_value() && last.clockSeconds.has_value())
+    {
+      const double step = std::max(*_input.clockSeconds - *last.clockSeconds, 0.0) / SCENE_TAG_FADE_SECONDS;
+      share = before->second.share + std::clamp(target - before->second.share, static_cast<float>(-step), static_cast<float>(step));
+    }
+    const float weight = isDisc ? scene.discs[candidate.disc].weight : 1.0f;
     if (!placed.has_value())
     {
+      // Out of room: fading where it last stood beside its body, over what took the room, and holding none.
+      if (share > 0.0f && before != last.tagRoom.end())
+      {
+        SceneMemory::TagRoom room = before->second;
+        room.share = share;
+        SceneTag tag;
+        tag.disc = candidate.disc;
+        tag.mark = candidate.mark;
+        tag.name = room.name;
+        tag.line = room.line;
+        tag.rect = {center.x + room.offset.left, center.y + room.offset.top, center.x + room.offset.right, center.y + room.offset.bottom};
+        tag.leader = room.leader;
+        tag.alpha = weight * share;
+        tag.roomless = true;
+        scene.fading = true;
+        scene.memory.tagRoom[key] = std::move(room);
+        scene.tags.push_back(std::move(tag));
+      }
       continue;
     }
     SceneTag tag;
@@ -595,10 +625,18 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     tag.line = lines[placed->line];
     tag.rect = placed->rect;
     tag.leader = placed->leader;
-    tag.alpha = isDisc ? scene.discs[candidate.disc].weight : 1.0f;
+    tag.alpha = weight * share;
+    scene.fading = scene.fading || share < 1.0f;
+    scene.memory.tagRoom[key] = {
+      share,
+      tag.name,
+      tag.line,
+      {placed->rect.left - center.x, placed->rect.top - center.y, placed->rect.right - center.x, placed->rect.bottom - center.y},
+      placed->leader};
     taken.push_back(placed->rect);
     scene.tags.push_back(std::move(tag));
   }
+  scene.memory.clockSeconds = _input.clockSeconds;
 
   // The star's tag along the edge it lies beyond, last of all (its light keeps it findable, D200),
   // slid along the edge until it is clear of what was placed.

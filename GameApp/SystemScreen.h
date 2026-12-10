@@ -52,6 +52,7 @@ struct SystemLayout
   NeuronClient::Rect controls;
   NeuronClient::Rect legend;
   std::optional<NeuronClient::Rect> card;  // the body card (D177)
+  bool cardSheet = false;                  // the card is a sheet up from the foot, and the title and Legend stand aside (D229)
   std::optional<NeuronClient::Rect> sheet; // the send sheet, opened from the card (D166)
 };
 

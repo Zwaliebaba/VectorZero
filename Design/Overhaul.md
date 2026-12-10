@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). On 9 December the owner made the system map one continuous view (D219), and on 10 December approved the design that implements it, 2.19 (D220 to D225). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). On 9 December the owner made the system map one continuous view (D219), and on 10 December approved the design that implements it, 2.19 (D220 to D225), and answered what its build left open (D226 to D232). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -1315,12 +1315,13 @@ A two-finger gesture is classified on its first 8 mm as one of three: a pinch, b
 6. **Touch.** Twist, tilt and a stable gesture classification, on the phone first.
 7. **Previews and a device run on the ARM64 tablet.** Then the owner's review, and G0.
 
-### 2.19 One continuous system map (D219 to D225)
+### 2.19 One continuous system map (D219 to D232)
 
 **Status.**
 - The eight items under "Decided" are the owner's (D219).
 - **The rest is decided too.** It was proposed on 9 December 2026, and the owner approved it on 10 December, answering every question at the end with its recommendation (D220 to D225).
 - D220 amends decided item 3: the wheel zooms in about the cursor.
+- **After PR 4,** the owner answered the questions the build left open, on the same day (D226 to D232, "Questions after PR 4" below).
 - The jump extension (M25) is approved with the design.
 - Where a decided item changes 2.18, 2.18 carries a note saying so.
 
@@ -1711,7 +1712,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - Every opacity and fold weight is computed in `BuildSystemScene` from the rendered pose. None runs on a clock of its own.
 - The only state carried between frames is the discrete latches. They live in a `SceneMemory` that `SystemView` owns, keyed by stable ids, updated every drawn frame and saved with the session's pose.
 - So a settled pose draws identically at 30, 60 and 144 fps, needs no frames of its own, and is testable without a GPU.
-- **There is no clock-driven label fade.** Tag switches are instant under hysteresis.
+- **There is no clock-driven label fade.** Tag switches are instant under hysteresis. **Amended by D228:** a tag that finds or loses its room beside its body, the body still drawn, fades in or out over 0.2 s on the monotonic clock.
 
 **M36. Every fade band spans at least a factor of 1.5 in scale.**
 - In a sweep of 1.10× steps, no element's opacity changes by more than 0.25 from one step to the next.
@@ -1720,7 +1721,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 
 **M37. Moons fold by a ratio that does not change with the turn.**
 - **The ratio.** q = (a / S) ÷ (r_primary(S) + r_moon(S) + 0.3 mm), in mm on the plane, unforeshortened. Here a is the orbit's radius, S the scale, and r the drawn radius.
-- **The weight.** The moon's disc, tag and ring carry w = smoothstep(1.0, 1.5, q).
+- **The weight.** The moon's disc, tag and ring carry w = smoothstep(1.0, 1.5, q). **Amended by D227:** the band is 1.0 to 1.51, which holds Marrow to M36's 0.25 a step.
 - **Why the plane, not the screen.** Turning the view never changes the grouping. Today the fold reads the gap on the screen, so a twist refolds at a fixed scale. On the tablet at 8.1 × 10^7 m/mm, both moons fold at 120°.
 - **Why 1.5, not 1.3.**
   - q goes as S^(−2/3), so a band of q from 1.0 to b spans b^1.5 in scale.
@@ -1752,7 +1753,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - The 9 mm tap target is the same before, during and after the cross-fade.
 
 **M40. Hysteresis, on discrete switches only, in physical units.**
-- **The folded count:** a moon joins the count at w = 0.5 and leaves it at 0.35.
+- **The folded count:** a moon joins the count at w = 0.5 and leaves it at 0.35. **Corrected by D231,** after M17: a moon is its own from w ≥ 0.5 and folds below 0.35, so it joins the count below 0.35 and leaves it at 0.5.
 - **A tag keeps last frame's corner** while that corner is still free.
 - **Recenter's emphasis and Level's presence** switch at 2 mm and 1 mm, and at 5° and 3°.
 - An exponential ease has no overshoot, so the latched state after settling is the same at any frame rate.
@@ -1771,7 +1772,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - Let e be the distance of Valen's centre outside the view, in units of its corona's reach.
 - **The edge glow** has strength smoothstep(0.3, 1.0, e), and the in-view corona keeps its own falloff. Today both show at once.
 - **The tags:**
-  - "VALEN n AU" shows at the edge when e > 0.5;
+  - "VALEN n AU" shows at the edge when e > 0.5. **Amended by D230:** it reads "VALEN · 8.59 AU", in the card's words;
   - the in-view tag shows while the disc is in the view;
   - the distance is from the seat, by the three figures above.
 - **The edge light is drawn under the rings and bodies.** Today it paints over them.
@@ -1782,7 +1783,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **Two consequences:**
   - The clamp never changes while the player tilts at the widest.
   - The system fits on every viewport. Today the widest fits the width only.
-- **The cost.** On the desktop the widest scale grows about 11%: 1787 px × 1.15 at 20° against an 1855 px map. That is computed from a flat probe capture.
+- **The cost.** On the desktop the widest scale grows about 11%: 1787 px × 1.15 at 20° against an 1855 px map. That is computed from a flat probe capture. **Replaced by D231** with ADR-050's measured widest: the phone −16%, the tablet +18%, the desktop +26%.
 
 **M44. Labels.**
 - **Tags follow the priority order above.**
@@ -1837,7 +1838,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
   | 1 to 10 million km | "2 million km" | "6.7 s light" |
   | from 0.1 AU | "0.5 AU" | "4.2 min light", "2 h 46 min light" |
 
-- **Never "0".** The closest zoom reads "10,000 km". Today, at 0.06 AU, it reads "0 MIN LIGHT".
+- **Never "0".** The closest zoom reads "10,000 km". **Corrected by D231:** it reads "20,000 km", the largest 1-2-5 distance within the 24 mm bar. Today, at 0.06 AU, it reads "0 MIN LIGHT".
 - **One light function.** The light time comes from the same function as the cards, at the run's delay scale.
 
 **M49. The crumb says where the player is.**
@@ -1871,6 +1872,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **Landscape:** the cluster at the upper right, the card at the lower left, Legend at the lower right.
 - **The phone:** the cluster at the upper right, a full-width card above the footer, Legend above the card.
 - **The phone's covered strip across the foot (0 to 46.4 mm) is freed** for tags and pointers.
+- **A map too short for the card (D229).** On a phone turned to landscape, where the card would reach the title or the cluster, the card is a sheet up from the map's foot beside the cluster, and the title and Legend stand aside while it is open.
 - **Interaction mode changes words only, never positions.** A 2-in-1 that folds its keyboard back must not move a control under the finger (ADR-048).
 
 #### What goes
@@ -1891,12 +1893,12 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 
 | # | What changes from today | How it is judged |
 |---|---|---|
-| AC-1 | Stars sit on the sphere they are seen along. Today a placement bug in `BackdropPS` leaves 7 stars where the formula gives about 838 | At least 0.4 stars brighter than 0.12 per 100 mm² of map on the desktop (the mockup has 0.58; today 0.007). No star is brighter than half a point mark's ring |
+| AC-1 | Stars sit on the sphere they are seen along. Today a placement bug in `BackdropPS` leaves 7 stars where the formula gives about 838 | At least 0.4 stars brighter than 0.12 per 100 mm² of map on the desktop (the mockup has 0.58; today 0.007), and at least 2.0 brighter than 0.03 (mockup 1 has 2.6; D226). No star is brighter than half a point mark's ring |
 | AC-2 | Star density is the same per millimetre of screen on every device (D223) | Per 100 mm², the phone and the tablet within 1.5× of the desktop |
 | AC-3 | A few bright stars carry a small cross | Stars brighter than 0.8 have four arms of 1.5 mm or less. At least 3 on the desktop's widest view |
-| AC-4 | The teal clouds return | Teal weight above 0.25 on 10–30% of map pixels, and violet on 25–45%, in every view (the mockups have 17–26% and 30–42%) |
+| AC-4 | The teal clouds return | Teal weight above 0.25 on 15–28% of map pixels, and violet on 28–44%, in every view (the mockups have 17–26% and 30–42%; narrowed by D226) |
 | AC-5 | The nebula has finer structure | At least 4 base noise cells across the desktop map (the mockup has 5.3; today 1.6) |
-| AC-6 | The sky stays dim | The backdrop alone has a mean map luminance of 25/255 or less on every device (today the phone is at 40.7) |
+| AC-6 | The sky stays dim | The backdrop alone has a mean map luminance of 25/255 or less on every device (today the phone is at 40.7). Its clouds' luminance at the 98th percentile is 28/255 or less, and their chroma at the 90th 27/255 or less (mockup 1: 24.7 and 24.0; D226) |
 | AC-7 | Rings are continuous (M41) | Along a ring, the line's peak luminance varies by 10% or less (today +51% every 15.4 px). On the draw list: blended opacity at Marrow's ring at the widest is within ±15% of the asked value. *Hardware* |
 | AC-8 | Rings are hairlines in `mutedText` | 0.15 mm wide or less, at M41's fade. *Hardware* |
 | AC-9 | No body is a hole | Each drawn disc's mean luminance is at least 1.3× its sky ring at 1.5 to 3 radii (Marrow at mid is 0.84× today). "As last reported" dimming stays, above this floor |
@@ -2034,8 +2036,9 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 | 2 | **The continuous map.** `MapIntent` and the bench's fixture header, from PR 1. Everything under "What goes". The four-state handoff, its reversal and consumption, with `TwoFingersUp` and KeyUp (M28 to M32). The first visit and restore (M26, M27). Recenter, Home, the second Home, the arc and Level (M21 to M24, per the answers). Selection of any body, the new cards and the cluster's card (M15 to M20). The rail's jumps (M25). The widest clamp (M43). The cluster, readout, crumb, discovery footer, keyboard and layout (M47 to M53). The previews rewritten, the hardware checklist, and the amendments to `Interface.md` 3.3, 8.5 and 8.7, `UIDesignSystem.md` 4 and ADR-045 | The handoff, selection, first-visit, restore, readout and keyboard tests pass; the rewritten shots render; nothing anywhere ends in " ▾". **Landed on 10 December 2026, in five commits** (ADR-050). The latches stay with PR 3, so the crumb reads the scene's fold state until then. The closest zoom's readout reads "20,000 km", not M48's "10,000 km". M43's widest is measured in ADR-050 and replaces the "about 11%" above. The hardware checklist is `Design/Playtests/SystemMapHardware.md` |
 | 3 | **Detail by approach.** `SceneMemory` and its latches (M35, M40). The fold ratio, the pips and their picking (M37, M38, M17). The sphere ↔ point fade (M39). Rings in mm, drawn once (M41). The star's hand-off and the edge light under the bodies (M42). One priority order for tags and marks, the cluster tag, far-place ages, "Live · not surveyed", contacts' words, one light function, edge pointers and PageUp/PageDown (M44, M50). A far place's card offers "Send a ship here" for survey and move, and gives its flight time at 1 g (D224). The map-use log (D225) | The detail, label and figure tests pass; `t-map-fade-*` shows no pop on the draw lists; the log's own test pins its header. **Landed on 10 December 2026, in four commits** (ADR-051). M37's band breaks M36 for Marrow by 0.003, left for the owner (ADR-051, Open). The tags give distance in the card's words, so the star's edge tag reads "VALEN  8.59 AU". The map-use log is `MapUse.csv` |
 | 4 | **Art.** No camera changes. AC-1 to AC-20: the backdrop's star placement, the teal, the nebula's scale, halos, keylines, layer order and tokens, the surfaces' level of detail (M46). Captures go to the owner, side by side with mockups 1–4 | The metric scripts pass on every capture. The owner approves the captures against the checklist. **Landed on 10 December 2026, in one commit** (ADR-052). `Tools/ScreenPreview/MapMetrics.py` passes AC-1 to AC-6, AC-9 to AC-16 and AC-18 on the nine map shots. `SystemScreenTests` carries AC-17's sweep and AC-19's order. Rings stop where a body stands on them, as the mockups draw them. A moon's tag now fades out with its weight rather than going at the fold latch. Contacts move to `warning`. One tag still loses its room at full opacity in the desktop's sweep, which is left for the owner (ADR-052). The captures and the hardware checks, AC-7 and AC-8, are the owner's |
+| 5 | **The owner's answers after PR 4.** D226 to D232: the sky held to the mockups, the band of 1.51, the tag fade on the clock, the turned phone's sheet, " · " in the tags, and the readings confirmed | `MapMetrics.py` passes with AC-1, AC-4 and AC-6 tightened; `NothingPopsOnTheDrawList` follows each fade frame by frame with no pop; the turned phone's card fits. **Landed on 10 December 2026, in one commit** (ADR-052, "After PR 4") |
 
-After PR4 come the owner's hardware runs, H1 to H9, then G0.
+After PR 5 come the owner's hardware runs, H1 to H9, then G0.
 
 #### ADR-049, draft: "The map's camera: one pose, one pipeline"
 
@@ -2174,6 +2177,35 @@ Q14 to Q17 are outside the camera, but the map exposes them.
   - whether B opens on band N rather than the active Outpost's group;
   - whether a governed colony fades by its report's raw age (D93) or by how late its next report is.
   - ✓ Defer both to SB.
+
+#### Questions after PR 4
+
+**Answered on 10 December 2026.** PRs 1 to 4 left these open, in ADR-050 to ADR-052 and in the captures put beside mockups 1 to 4. The owner chose the recommendation, marked ✓, on each (D226 to D232).
+
+- **Q18. The nebula is heavier than the mockups'.** Its coverage was within the mockups' range; its clouds were 1.7× as bright and as saturated.
+  - ✓ Tone it down to the mockups, and tighten the checklist to hold it there.
+  - Keep it.
+  - Judge on hardware first.
+- **Q19. The stars look sparser and fainter.**
+  - ✓ Compare at the same physical size first, and retune only if they still differ. They did: 1.7 stars per 100 mm² against mockup 1's 2.6, each half as bright seen at its 96 dpi, and on a lattice where the mockup's are scattered.
+  - Raise the density now.
+  - Keep them.
+- **Q20. Tag bars.** ✓ Steel `accent`, as D223 has it, not the mockups' amber.
+- **Q21. Contacts.** ✓ `warning`, with ships `accent` and traders `standing`, on both maps.
+- **Q22. Marrow breaks M36 by 0.003.** ✓ Widen M37's band to 1.51. Or relax M36 to 0.26, or leave the exception.
+- **Q23. One tag loses its room at full opacity in the desktop's sweep.** ✓ Fade a tag over about 0.2 s as it finds or loses room, amending M35 and M36. Or accept it for now.
+- **Q24. A moon's tag fades with its weight through the fold, so for a moment it can show while the moon is counted in its primary.** ✓ Keep the fade. Or count the moon only once its tag has gone, or hide the tag at the fold.
+- **Q25. Rings.** ✓ Keep their 0.42 peak and the cut that ignores depth, and judge both on hardware (AC-7, AC-8). Or lower them to 0.30, or cut a ring only behind a body.
+- **Q26. A phone turned to landscape has no room for the card (ADR-050).** ✓ The card as a sheet up from the foot. Or the landscape layout, or not a supported shape.
+- **Q27. The widest.** ✓ ADR-050's measured figures. Or never narrower than before.
+- **Q28. The closest readout.** ✓ "20,000 km", and M48's example is corrected. Or a closer zoom, or a shorter bar.
+- **Q29. The star's edge tag.** ✓ "VALEN · 8.59 AU". Or as built, with two spaces, or the mockup's "VALEN 8.6 AU".
+- **Q30. Readings taken while building.** ✓ All four accepted:
+  - M40's count follows M17;
+  - a folded moon's fading disc takes a tap as its pip would;
+  - the scale readout keeps one decimal;
+  - "Live · not surveyed" assumes the seat is in the home group, until SB.
+- **Q31. AC-3 and AC-11.** ✓ As measured: AC-3 on a star's brightness, AC-11 without the halo.
 
 ## 3. The outpost's modules
 

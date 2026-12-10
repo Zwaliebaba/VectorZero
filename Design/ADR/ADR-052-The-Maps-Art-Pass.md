@@ -50,7 +50,7 @@ The slice-4 map drew a sky with almost no stars, a nebula too coarse to read as 
 - **AC-11** is measured against the sky without the halo, which the AC's 5 px band round the box mostly lies outside. The halo is there for the glyphs' edges. The readout's lines and the focus keylines are on their plates and are not in the script.
 - **AC-17** compares nothing that crosses the map's edge in a step: it slides in or out. Nor does it compare the tag of a body that crosses the edge, which comes and goes with its body's centre.
   - A tag that comes or goes while its body stays drawn has found or lost its room by the priority order (M44). That is a placement, not a fade, and M36 cannot hold for it without a fade carried between frames, which ADR-051 rules out.
-  - The sweep counts these and allows at most one. One occurs, on the desktop, where Valen's disc pushes Hollin's tag across Marrow's.
+  - The sweep counted these and allowed at most one. One occurred, on the desktop, where Valen's disc pushes Hollin's tag across Marrow's. *Since D228 such a tag fades on the clock, and the sweep follows it frame by frame; see "After PR 4".*
 - **AC-19's cut ignores depth.** A ring that passes in front of a body is cut as one behind it is. At the map's tilts the difference is under a disc's width.
 - **AC-20's contact colour moves** from a salmon literal to `warning`, the theme's muted red, what threatens. It is the visible change of this pass that the mockups did not show.
 - **AC-13's storm oval, AC-14's lineae, AC-7 and AC-8** are judged on the captures and on hardware. The script measures Hollin's size and bands, the two moons' ΔE and Veil's limb.
@@ -71,9 +71,53 @@ The slice-4 map drew a sky with almost no stars, a nebula too coarse to read as 
 
 AC-9's narrowest margin is Veil on the phone at first view, 1.34× its sky. AC-10 has Valen at 1.000 against 0.913 for anything else on the desktop. AC-13 has Hollin at 15.2 mm, with 9 band edges down its middle, at mid on the desktop. AC-14 has Cradle and Veil 60 apart, against 40 asked. AC-15 has Veil's limb at b* 33.7 against 29.8 for its face. AC-18 has the phone's two pips 2.08 mm apart at its widest. The weakest tag against its sky, without the halo, is "34.8 AU · 4 h 49 min light" on the phone at first view, at 6.1:1.
 
+## After PR 4
+
+The owner answered what PR 4 left open on the same day, with the captures beside the mockups (D226 to D232, `Overhaul.md` 2.19, "Questions after PR 4"). This is what changed.
+
+**The sky is held to the mockups** (D226).
+- *Measured first.* The mockups were rendered at 3.78 px/mm (`Tools/SystemViewMockup/Mockup.py`), half the desktop bench's 7.56, so the side-by-side was near true size already.
+  - *How.* With a one-off script, not kept, on mockup 1 and on the desktop's widest dump.
+    - The clouds: the mockup's outer fifths, median-filtered over 7 px to take out its stars, against `Render.BackdropLayers`' nebula.
+    - The stars: local maxima of luminance above a 9 px median, against the stars layer. Our stars were also averaged 2 × 2 to the mockup's 96 dpi. Their scatter is the spread of each one's distance to its nearest neighbour.
+  - The nebula's coverage was within the mockups' range: teal 19% and violet 36% on the desktop, against 17–26% and 30–42%.
+  - Its clouds were brighter and more saturated than mockup 1's sky, which is the mockup with the least overlay to filter out. Luminance was 35.4 against 20.2 at the 90th percentile, and 43.3 against 24.7 at the 98th. Chroma was 39.4 against 24.0 at the 90th (all /255).
+  - The stars were sparser: 1.70 visible per 100 mm² against 2.58. Seen at the mockup's 96 dpi, each was half as bright, with a median peak of 0.068 against 0.134. A star was sized in device pixels, so on the desktop's denser screen it covered a quarter of the area.
+  - The stars' scatter was even, one to a cell, where the mockup's is clumped. The coefficient of variation of each star's distance to its nearest neighbour was 0.38, against the mockup's 0.86 (a random scatter gives about 0.52). Their brightness was even too: at 96 dpi a star's peak ran from 0.116 at the 25th percentile to 0.139 at the 90th, against the mockup's 0.082 to 0.217.
+- *The change.*
+  - The clouds' colours are halved: violet (0.05, 0.025, 0.08) and teal (0.01, 0.045, 0.06).
+  - A star's core and its arms' width are shares of its cell squared, so a star is as large in millimetres on every device. The shares are the mockup's 1.6 and 0.35 square pixels at 96 dpi.
+  - The cell is 2.5 mm, where it was 6, and one in 0.195 holds a star, where it was three in four, so the stars fall nearly at random. A cross's arms are half a cell, 1.25 mm, as far as the eight cells searched reach for certain.
+  - A star's brightness b runs from 0.4 to 0.8, where it ran from 0.65 to 0.8, and the steep spike still lifts a few to 1. Only those few pass 0.8 and carry a cross. Its peak luminance is 0.22 b, where it was 0.19 b.
+- *The result.*
+  - The desktop's clouds sit at 21.4 and 25.5 luminance, at the 90th and 98th percentiles, and 23.8 chroma at the 90th.
+  - Seen at 96 dpi, the desktop holds 2.70 stars per 100 mm², with a nearest-neighbour variation of 0.45.
+  - Their peaks run from 0.086 at the 25th percentile through 0.102 at the median to 0.133 at the 90th.
+  - *What still differs.* The mockup's brighter half is brighter than AC-1 allows. Its 90th-percentile star, 0.217, is above the cap of half a point mark's ring, so seen at 96 dpi only 0.70 of ours per 100 mm² pass 0.12, against its 1.50. Matching it would mean raising AC-1's cap, which is the owner's to decide. Brightness bands narrower than 0.4 to 0.8 gain little: at 0.55 to 0.8, 0.89 pass 0.12.
+- *The checks tightened.*
+  - AC-4 narrows to teal 15–28% and violet 28–44%.
+  - AC-6 adds a ceiling on the clouds: 28/255 for luminance at the 98th percentile, and 27/255 for chroma at the 90th.
+  - AC-1 adds a floor of 2.0 stars per 100 mm² on the desktop.
+  - AC-3's arm is measured to where it goes dark or rises into a neighbour's, against the AC's own 1.5 mm, with the probe for a cross at half its new length.
+
+**The tag fade** (D228).
+- A tag's share of its room lives in `SceneMemory` beside its corner. It moves towards 1 or 0 at one over `SCENE_TAG_FADE_SECONDS`, 0.2 s, on the monotonic clock that `SystemView` passes as `SceneInput::clockSeconds`.
+- A tag that has lost its room is drawn where it last stood beside its body, in its last words. It holds no room: tags, pointers and the keyboard's targets pass it by.
+- A tag new to the scene takes its share at once, since it came in by its weight or across the edge, which already fade or slide. With no clock, as in the scene's unit tests, tags switch at once.
+- While a share is between 0 and 1 the scene says it is fading, and the screen asks for a frame each 16 ms until it ends.
+- `NothingPopsOnTheDrawList` follows those frames after each pinch step, holds every frame to 0.25 and requires that each fade end. On the desktop it meets the tag that used to pop. `ATagFadesOutOfTheRoomItLost` holds the fade's timing.
+- Without the fade, at 0.01 s, the sweep fails.
+
+**The rest.**
+- M37's band is 1.51 (D227).
+- A phone turned to landscape shows the card as a sheet (D229, ADR-050).
+- Tags set their parts apart with " · ", and the star's edge tag reads "VALEN · 8.59 AU" (D230).
+- The readings above stand as written (D231, D232).
+
 ## What this forecloses
 
 - A star field drawn from a texture or a catalogue: the sky stays procedural (R14, D200), and its density is set per millimetre of screen.
 - Overlays in colours of their own. A new overlay colour is a theme token first.
 - Rings under the bodies, and point marks among them.
-- A tag that fades by time rather than by pose. A tag that loses its room still goes at once, in the one case the sweep finds.
+- A second clock-driven fade. D228's tag fade is the one; every other opacity on the map stays a function of the pose.
+- A sky brighter or busier than the approved mockups: AC-1, AC-4 and AC-6 now hold it to them (D226).

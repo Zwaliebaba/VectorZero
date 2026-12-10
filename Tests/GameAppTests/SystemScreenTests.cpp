@@ -223,7 +223,7 @@ public:
       Assert::IsTrue(bench.screen.Map().Opening().has_value(), L"The composition was worked out");
       Assert::IsTrue(bench.screen.Map().Camera().Shown() == bench.screen.Map().Opening().value_or(GameApp::MapPose{}),
                      L"The glide ends on it exactly");
-      Assert::IsTrue(bench.Shows(L"CRADLE  · YOU"), L"Cradle is tagged");
+      Assert::IsTrue(bench.Shows(L"CRADLE · YOU"), L"Cradle is tagged");
       Assert::IsTrue(bench.Shows(L"VEIL"), L"Veil is tagged");
       Assert::IsTrue(bench.Shows(L"Your first build: Mine 2") || bench.ShowsStarting(L"OPERATIONS · "),
                      L"The rail stays on the map: a column, or a sheet in portrait");
@@ -610,7 +610,7 @@ public:
     // the home group is framed and its moons part from Hollin.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
-    Assert::IsTrue(bench.Shows(L"CRADLE  · YOU"));
+    Assert::IsTrue(bench.Shows(L"CRADLE · YOU"));
     Assert::IsTrue(bench.Shows(L"home base · live"));
   }
 
@@ -1136,7 +1136,7 @@ public:
     {
       SystemBench bench(viewport);
       bench.OnTheMap();
-      Assert::IsTrue(bench.Shows(L"CRADLE  · YOU"));
+      Assert::IsTrue(bench.Shows(L"CRADLE · YOU"));
       Assert::IsTrue(bench.Shows(L"home base · live"));
     }
   }
@@ -1310,7 +1310,7 @@ public:
       const float apart = std::hypot(cradle->pixel.x - veil->pixel.x, cradle->pixel.y - veil->pixel.y);
       Assert::IsTrue(apart > cradle->radiusPixels + veil->radiusPixels, std::format(L"Apart at {} wide", viewport.width).c_str());
       Assert::IsFalse(cradle->foldedInto.has_value() || veil->foldedInto.has_value(), L"Neither is folded into Hollin");
-      Assert::IsTrue(bench.Shows(L"CRADLE  · YOU") && bench.Shows(L"VEIL"));
+      Assert::IsTrue(bench.Shows(L"CRADLE · YOU") && bench.Shows(L"VEIL"));
     }
   }
 
@@ -1561,7 +1561,7 @@ public:
     {
       SystemBench bench(viewport);
       bench.OnTheMap();
-      Assert::IsTrue(bench.Shows(L"CRADLE  · YOU") && bench.Shows(L"VEIL"), L"Cradle and Veil are tagged");
+      Assert::IsTrue(bench.Shows(L"CRADLE · YOU") && bench.Shows(L"VEIL"), L"Cradle and Veil are tagged");
       const auto hollin = std::ranges::find(bench.screen.Map().Scene().discs, GameApp::SceneDiscKind::Primary, &GameApp::SceneDisc::kind);
       Assert::IsTrue(hollin != bench.screen.Map().Scene().discs.end() && hollin->depth > 0.0);
       const NeuronClient::Size view = bench.screen.Map().Viewport();
@@ -1808,8 +1808,9 @@ public:
   TEST_METHOD(NothingOverTheMapOverlapsOnAnyScreen)
   {
     // M53: the title, the readout, the cluster, Legend and the card each keep their own place; and on a
-    // phone turned to landscape, where the map is too short for Legend below the cluster, all but the
-    // card, which the design does not yet place there (ADR-050).
+    // phone turned to landscape, where the map is too short for the card below the title and the
+    // cluster, the card is a sheet up from the foot, beside the cluster, and the title and Legend stand
+    // aside while it is open (D229).
     const NeuronClient::Size turnedPhone = {1'500.0f, 700.0f};
     const auto overlap = [](const NeuronClient::Rect& _a, const NeuronClient::Rect& _b)
     { return _a.left < _b.right && _b.left < _a.right && _a.top < _b.bottom && _b.top < _a.bottom; };
@@ -1819,20 +1820,29 @@ public:
       bench.OnTheMap();
       for (const bool carded : {false, true})
       {
-        if (carded && size.width == turnedPhone.width)
-        {
-          continue;
-        }
         if (carded)
         {
           bench.screen.ChooseMark(GameApp::MapMark{GameApp::MapMarkKind::Body, bench.cradle.index, {}});
           static_cast<void>(bench.Settle());
         }
         const GameApp::SystemLayout& layout = bench.screen.Layout();
-        std::vector<NeuronClient::Rect> placed = {layout.title, layout.readout, layout.controls, layout.legend};
+        std::vector<NeuronClient::Rect> placed = {layout.readout, layout.controls};
+        Assert::AreEqual(carded && size.width == turnedPhone.width, layout.cardSheet, L"A sheet on the turned phone only");
+        if (layout.cardSheet && layout.card.has_value())
+        {
+          // The card's words and actions all fit on the sheet: its height is the card's own, not cut.
+          Assert::IsTrue(layout.card->Height() < layout.map.Height(), L"The whole card fits");
+        }
+        if (!layout.cardSheet)
+        {
+          placed.push_back(layout.title);
+          placed.push_back(layout.legend);
+        }
         if (layout.card.has_value())
         {
           placed.push_back(*layout.card);
+          Assert::IsTrue(layout.card->bottom <= layout.map.bottom && layout.card->top >= layout.map.top, L"The card is on the map");
+          Assert::AreEqual(layout.cardSheet, !bench.Shows(L"Legend"), L"Legend stands aside for the sheet only");
         }
         for (std::size_t a = 0; a < placed.size(); ++a)
         {
@@ -2069,15 +2079,14 @@ public:
   TEST_METHOD(NothingPopsOnTheDrawList)
   {
     // AC-17: M36's sweep, on what is drawn. In steps of 1.10x from the nearest view out to the widest,
-    // no body's disc and no tag's words change opacity by more than 0.25 a step, and none appears or
-    // vanishes above 5%, on every device. Marrow's disc keeps ADR-051's measured 0.255. What crosses
-    // the edge of the map in a step slides in or out rather than pops, and is not compared; nor is the
-    // tag of a body that crosses it, which comes and goes with its body's centre. A tag that comes or
-    // goes while its body stays drawn has found or lost its room by the priority order (M44), which is
-    // not a fade: those are counted, and ADR-052 records the count for the owner.
+    // no body's disc and no tag's words change opacity by more than 0.25 a step or a frame, and none
+    // appears or vanishes above 5%, on every device. What crosses the edge of the map in a step slides
+    // in or out rather than pops, and is not compared; nor is the tag of a body that crosses it, which
+    // comes and goes with its body's centre. A tag that finds or loses its room by the priority order
+    // (M44) while its body stays drawn fades over 0.2 s on the clock, and is followed frame by frame
+    // (D228).
     for (const NeuronClient::Size device : {SYSTEM_DESKTOP, SYSTEM_TABLET, SYSTEM_PHONE})
     {
-      int roomed = 0;
       SystemBench bench(device);
       bench.OnTheMap();
       for (int step = 0; step < 30; ++step)
@@ -2089,7 +2098,6 @@ public:
       {
         std::map<std::wstring, float> alpha;
         std::set<std::wstring> edge;
-        std::set<std::wstring> standing; // the tags of bodies drawn at 5% or more
       };
       const auto drawn = [&bench]()
       {
@@ -2128,12 +2136,12 @@ public:
         }
         for (const NeuronClient::TextItem& item : bench.Drawn().Texts())
         {
-          // A tag is known by its name, the bold words before any "  ·"; its line and the rest of its
+          // A tag is known by its name, the bold words before any " ·"; its line and the rest of its
           // words may change with the room it finds, at the tag's opacity.
           if (haloed.contains(item.text) && item.color.red != NeuronClient::DEFAULT_THEME.background.red &&
               item.style.weight == NeuronClient::FontWeight::Bold)
           {
-            const std::wstring key = L"tag " + item.text.substr(0, item.text.find(L"  "));
+            const std::wstring key = L"tag " + item.text.substr(0, item.text.find(L" · "));
             float& words = alpha[key];
             words = std::max(words, item.color.alpha);
             if (!inside(item.bounds.left, item.bounds.top, item.bounds.right, item.bounds.bottom))
@@ -2144,12 +2152,6 @@ public:
         }
         for (const GameApp::SceneDisc& disc : bench.screen.Map().Scene().discs)
         {
-          if (disc.weight >= 0.05f)
-          {
-            std::wstring name = disc.name;
-            std::ranges::transform(name, name.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
-            frame.standing.insert(L"tag " + name);
-          }
           const float x = disc.pixel.x + map.left;
           const float y = disc.pixel.y + map.top;
           if (!inside(x - disc.radiusPixels, y - disc.radiusPixels, x + disc.radiusPixels, y + disc.radiusPixels))
@@ -2166,44 +2168,46 @@ public:
       };
       static_cast<void>(bench.Frame());
       Drawn last = drawn();
-      const std::wstring marrow =
-        L"disc " + std::to_wstring(static_cast<int>(GameApp::SurfaceFor(L"Marrow").seed +
-                                                    static_cast<std::uint32_t>(GameApp::SurfaceFor(L"Marrow").palette) *
-                                                      NeuronClient::SURFACE_SEED_SPAN));
+      const auto compare = [&last](const Drawn& _now)
+      {
+        std::map<std::wstring, float> both = last.alpha;
+        both.insert(_now.alpha.begin(), _now.alpha.end());
+        for (const auto& [key, unused] : both)
+        {
+          const bool seenBefore = last.alpha.contains(key) && !last.edge.contains(key);
+          const bool seenAfter = _now.alpha.contains(key) && !_now.edge.contains(key);
+          if (last.edge.contains(key) || _now.edge.contains(key) || (!seenBefore && !seenAfter))
+          {
+            continue;
+          }
+          const float before = seenBefore ? last.alpha.at(key) : 0.0f;
+          const float after = seenAfter ? _now.alpha.at(key) : 0.0f;
+          const bool pops = std::abs(after - before) > 0.25f || (!seenBefore && after > 0.05f) || (!seenAfter && before > 0.05f);
+          Assert::IsFalse(pops, L"Nothing pops");
+        }
+        last = _now;
+      };
       const double widest = std::log(bench.screen.Map().Camera().WidestMetersPerMillimeter());
+      int faded = 0;
       for (int step = 0; step < 200 && bench.screen.Map().Camera().Target().logScale < widest; ++step)
       {
         bench.Pinch(1.0f / 1.10f);
         static_cast<void>(bench.Frame());
-        const Drawn now = drawn();
-        std::map<std::wstring, float> both = last.alpha;
-        both.insert(now.alpha.begin(), now.alpha.end());
-        for (const auto& [key, unused] : both)
+        compare(drawn());
+        // A tag that found or lost its room fades on the clock, a frame each 16 ms (D228).
+        for (int frame = 0; frame < 30 && bench.screen.Map().Scene().fading; ++frame)
         {
-          const bool seenBefore = last.alpha.contains(key) && !last.edge.contains(key);
-          const bool seenAfter = now.alpha.contains(key) && !now.edge.contains(key);
-          if (last.edge.contains(key) || now.edge.contains(key) || (!seenBefore && !seenAfter))
-          {
-            continue;
-          }
-          if ((!seenBefore || !seenAfter) && key.starts_with(L"tag ") && last.standing.contains(key) && now.standing.contains(key))
-          {
-            ++roomed;
-            continue;
-          }
-          const float before = seenBefore ? last.alpha.at(key) : 0.0f;
-          const float after = seenAfter ? now.alpha.at(key) : 0.0f;
-          if (std::abs(after - before) > (key == marrow ? 0.255f : 0.25f))
-          {
-          }
-          const bool pops =
-            std::abs(after - before) > (key == marrow ? 0.255f : 0.25f) || (!seenBefore && after > 0.05f) || (!seenAfter && before > 0.05f);
-          Assert::IsFalse(pops, L"Nothing pops");
+          static_cast<void>(bench.Wait(16));
+          compare(drawn());
+          faded += frame == 0 ? 1 : 0;
         }
-        last = now;
+        Assert::IsFalse(bench.screen.Map().Scene().fading, L"A fade ends");
       }
-      // Measured: one, on the desktop, where Valen's disc pushes Hollin's tag over Marrow's (ADR-052).
-      Assert::IsTrue(roomed <= 1, L"At most one tag finds or loses its room in the sweep");
+      // Measured: on the desktop, Valen's disc pushes Hollin's tag over Marrow's, which fades (ADR-052).
+      if (device.width == SYSTEM_DESKTOP.width)
+      {
+        Assert::IsTrue(faded >= 1, L"The sweep meets a tag that loses its room");
+      }
     }
   }
 
@@ -2268,7 +2272,7 @@ public:
     SystemBench bench(SYSTEM_DESKTOP);
     bench.OnTheMap();
     bench.Widest();
-    Assert::IsTrue(Tagged(bench, L"HOLLIN  · 3 moons  · YOU"));
+    Assert::IsTrue(Tagged(bench, L"HOLLIN · 3 moons · YOU"));
   }
 
   TEST_METHOD(AnUnsurveyedHomeBodyIsLive)

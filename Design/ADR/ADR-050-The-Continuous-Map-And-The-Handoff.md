@@ -89,9 +89,9 @@ UiTests passed 21 of 22. `ALabelLineIsCutWithAnEllipsis` fails the same way with
 
 Mutations that disabled the swallowing, the second-tap check, the reveal, the cluster's members and the gesture latch each failed the tests meant to catch them.
 
-## Open
+## Answered after the build
 
-**A card on a phone turned to landscape does not fit.** The phone keeps its size class when turned, and so its portrait layout: two rows of top bar and the rail's strip leave the map 31.8 mm tall on the bench's 150 × 70 mm screen. A full-width card is 30.8 mm tall, so it covers the title and reaches the cluster's rows. The design places nothing for this case. M53 keeps layout by class, and H5 asks only that a turn mid-glide neither snaps back nor blanks. Nothing was built for it, and the layout test leaves the card out on that screen. The owner decides whether a turned phone takes the landscape layout, shows the card as a sheet, or is not a supported shape.
+**A card on a phone turned to landscape does not fit.** The phone keeps its size class when turned, and so its portrait layout: two rows of top bar and the rail's strip leave the map 31.8 mm tall on the bench's 150 × 70 mm screen. A full-width card is 30.8 mm tall, so it covers the title and reaches the cluster's rows. The design places nothing for this case. M53 keeps layout by class, and H5 asks only that a turn mid-glide neither snaps back nor blanks. Nothing was built for it, and the layout test leaves the card out on that screen. The owner decided that it shows the card as a sheet (D229). Where the card would reach the title or the cluster, it stands on the map's foot beside the cluster, with no inset below it, so that its 30.8 mm fit the map's 31.8 mm, and the title and Legend stand aside while it is open. `NothingOverTheMapOverlapsOnAnyScreen` now checks the card on that screen too. The closest zoom's "20,000 km" and the measured widest below were accepted as they stand (D231).
 
 ## What it forecloses
 

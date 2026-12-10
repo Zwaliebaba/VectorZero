@@ -77,6 +77,8 @@ struct Viewer
   GameApp::SystemCamera camera;
   GameApp::SceneMemory memory;
   std::optional<CommonLogic::BodyId> selected;
+  std::optional<double> clockSeconds;
+  std::vector<NeuronClient::Rect> covered;
 
   void Look(CommonLogic::Vec2 _focus, double _metersPerMillimeter, double _turnRadians = 0.0)
   {
@@ -95,6 +97,8 @@ struct Viewer
     input.home = system->FindBody("Cradle");
     input.selected = selected;
     input.memory = &memory;
+    input.clockSeconds = clockSeconds;
+    input.covered = covered;
     input.measure = [](std::wstring_view _text, bool _name)
     { return NeuronClient::Size{static_cast<float>(_text.size()) * (_name ? 8.0f : 6.0f), _name ? 14.0f : 11.0f}; };
     GameApp::SystemScene scene = GameApp::BuildSystemScene(input);
@@ -187,7 +191,7 @@ public:
     const SceneDisc* hollin = Named(full.scene, L"Hollin");
     Assert::IsTrue(hollin != nullptr);
     Assert::AreEqual(std::size_t{3}, hollin != nullptr ? hollin->foldedMoons : 0);
-    Assert::IsTrue(std::ranges::any_of(full.scene.tags, [](const GameApp::SceneTag& _tag) { return _tag.name == L"HOLLIN  · 3 moons"; }));
+    Assert::IsTrue(std::ranges::any_of(full.scene.tags, [](const GameApp::SceneTag& _tag) { return _tag.name == L"HOLLIN · 3 moons"; }));
     Assert::IsTrue(Named(full.scene, L"Raiders' base") == nullptr);
     const SceneAt mid = Scene(known, HollinAt(known), MID_ZOOM);
     constexpr double BASE_ORBIT = CommonLogic::RAIDER_BASE_FROM_HOLLIN_AU * CommonLogic::METERS_PER_AU;
@@ -195,7 +199,7 @@ public:
                                         [&](const GameApp::SceneRing& _ring) { return std::abs(_ring.radiusMeters - BASE_ORBIT) < 1.0e9; }),
                    L"No ring of the base");
     // At the mid zoom Marrow is drawn apart, and the fold covers Cradle and Veil.
-    Assert::IsTrue(std::ranges::any_of(mid.scene.tags, [](const GameApp::SceneTag& _tag) { return _tag.name == L"HOLLIN  · 2 moons"; }));
+    Assert::IsTrue(std::ranges::any_of(mid.scene.tags, [](const GameApp::SceneTag& _tag) { return _tag.name == L"HOLLIN · 2 moons"; }));
     for (const SceneAt* at : {&full, &mid})
     {
       Assert::IsTrue(std::ranges::none_of(at->scene.tags, [](const GameApp::SceneTag& _tag) { return _tag.name.starts_with(L"RAIDERS"); }),
@@ -395,14 +399,49 @@ public:
         Assert::IsTrue(disc != scene.discs.end());
         now.push_back(disc != scene.discs.end() ? disc->weight : 0.0f);
       }
-      // Marrow, whose drawn radii are near the 0.3 mm gap where it folds, moves 0.253 at its steepest
-      // (measured on a 1.002x sweep): M37's band of 1.5 meets M36 for the inner moons only, as
-      // ADR-051 records.
+      // Marrow, whose drawn radii are near the 0.3 mm gap where it folds, is the steepest: the band
+      // of 1.51 holds it to 0.25 (D227).
       for (std::size_t index = 0; index < last.size(); ++index)
       {
-        Assert::IsTrue(std::abs(now[index] - last[index]) <= (index == 2 ? 0.255f : 0.25f), L"0.25 a step at most");
+        Assert::IsTrue(std::abs(now[index] - last[index]) <= 0.25f, L"0.25 a step at most");
       }
       last = now;
+    }
+  }
+
+  TEST_METHOD(ATagFadesOutOfTheRoomItLost)
+  {
+    // D228: a tag whose room is taken while its body stays drawn fades out over 0.2 s on the clock,
+    // where it stood and holding no room; with no clock it goes at once.
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    for (const bool clocked : {true, false})
+    {
+      Viewer viewer(valen);
+      viewer.Look(HollinAt(valen), 2.0e8);
+      viewer.clockSeconds = clocked ? std::optional<double>{10.0} : std::nullopt;
+      const GameApp::SystemScene open = viewer.Build();
+      Assert::IsFalse(open.tags.empty(), L"Tags with room");
+      Assert::IsFalse(open.fading);
+      viewer.covered = {{0.0f, 0.0f, viewer.viewport.width, viewer.viewport.height}};
+      viewer.clockSeconds = clocked ? std::optional<double>{10.1} : std::nullopt;
+      const GameApp::SystemScene half = viewer.Build();
+      if (!clocked)
+      {
+        Assert::IsTrue(half.tags.empty(), L"Without a clock a tag goes at once");
+        continue;
+      }
+      Assert::AreEqual(open.tags.size(), half.tags.size(), L"Every tag still drawn, fading");
+      for (std::size_t index = 0; index < half.tags.size(); ++index)
+      {
+        Assert::IsTrue(half.tags[index].roomless);
+        const float weight = half.tags[index].disc < half.discs.size() ? half.discs[half.tags[index].disc].weight : 1.0f;
+        Assert::AreEqual(0.5f * weight, half.tags[index].alpha, 0.01f, L"Half way out at 0.1 s");
+      }
+      Assert::IsTrue(half.fading, L"The next frame moves it on");
+      viewer.clockSeconds = 10.25;
+      const GameApp::SystemScene gone = viewer.Build();
+      Assert::IsTrue(gone.tags.empty(), L"Gone after 0.2 s");
+      Assert::IsFalse(gone.fading);
     }
   }
 
@@ -593,7 +632,7 @@ public:
     Assert::IsFalse(full.scene.starEdge.has_value(), L"In the full system the star is in view");
     const SceneAt mid = Scene(valen, HollinAt(valen), MID_ZOOM);
     Assert::IsTrue(mid.scene.starEdge.has_value());
-    Assert::IsTrue(mid.scene.starEdge.has_value() && mid.scene.starEdge->text == L"VALEN  8.59 AU", L"In the card's words");
+    Assert::IsTrue(mid.scene.starEdge.has_value() && mid.scene.starEdge->text == L"VALEN · 8.59 AU", L"In the card's words");
     const NeuronClient::Point edge = mid.scene.starEdge.has_value() ? mid.scene.starEdge->pixel : NeuronClient::Point{};
     Assert::IsTrue(edge.x < DESKTOP.width * 0.5f, L"Valen is sunward of Hollin: its light rises on the left");
   }
