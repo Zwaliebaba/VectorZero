@@ -277,6 +277,51 @@ std::optional<CommonLogic::BodyId> SystemView::SelectedBody() const noexcept
   return std::nullopt;
 }
 
+SystemView::Pick SystemView::PickDrawn(Point _window, float _targetPixels) const
+{
+  Pick pick;
+  if (const auto edge = std::ranges::find_if(m_drawnEdges, [&](const EdgeTag& _edge) { return _edge.rect.Contains(_window); });
+      edge != m_drawnEdges.end())
+  {
+    pick.mark = edge->mark;
+    return pick;
+  }
+  // A mark on the plane before a body under it: it is the smaller target.
+  const DrawnMark* nearest = nullptr;
+  float nearestPixels = _targetPixels * 0.5f;
+  for (const DrawnMark& mark : m_drawnMarks)
+  {
+    if (mark.pixel.has_value())
+    {
+      const float apart = std::hypot(mark.pixel->x - _window.x, mark.pixel->y - _window.y);
+      if (apart <= nearestPixels)
+      {
+        nearest = &mark;
+        nearestPixels = apart;
+      }
+    }
+  }
+  if (nearest != nullptr)
+  {
+    pick.mark = nearest->mark;
+    return pick;
+  }
+  if (const std::optional<std::size_t> picked = m_scene.Pick({_window.x - m_drawnOrigin.x, _window.y - m_drawnOrigin.y}, _targetPixels);
+      picked.has_value())
+  {
+    const SceneDisc& disc = m_scene.discs[*picked];
+    if (disc.kind == SceneDiscKind::Body && disc.body.has_value())
+    {
+      pick.mark = MapMark{MapMarkKind::Body, disc.body->index, {}};
+    }
+    else if (disc.kind == SceneDiscKind::Primary && disc.group.has_value())
+    {
+      pick.group = disc.group;
+    }
+  }
+  return pick;
+}
+
 double SystemView::MillimetersAcross() const noexcept
 {
   return m_viewport.width > 0.0f ? static_cast<double>(m_viewport.width) / std::max(m_pixelsPerMillimeter, 1e-6) : 1.0;
@@ -517,7 +562,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   const NeuronClient::Size viewport = {map.Width(), map.Height()};
   m_viewport = viewport;
   m_mapOrigin = {map.left, map.top};
-  m_camera.FitWidest(MillimetersAcross());
+  m_camera.SetViewport(viewport, m_pixelsPerMillimeter);
   if (_feed.view == nullptr || _feed.system == nullptr || _feed.brief == nullptr || viewport.width <= 1.0f || viewport.height <= 1.0f)
   {
     draw.FillRect(map, theme.background);
@@ -529,7 +574,6 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   const CommonLogic::SeatBrief& brief = *_feed.brief;
   const double seconds = _feed.now.InSeconds();
   const double perMillimeter = m_pixelsPerMillimeter;
-  const Point middle = {viewport.width * 0.5f, viewport.height * 0.5f};
   const float markRadius = _ui.Pixels(MARK_RADIUS_MILLIMETERS);
 
   // ── What was asked between frames, and the input that moves the view ──────────────────────────
@@ -549,10 +593,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                    : std::optional<MapMark>{MapMark{MapMarkKind::Body, static_cast<std::uint32_t>(*m_pendingSelect), {}}};
     m_pendingSelect.reset();
   }
+  // A button pressed on the last frame: a step about the middle, eased (Overhaul 2.19, M5, M8).
   if (m_pendingZoom != 0)
   {
-    m_camera.Zoom(m_pendingZoom > 0 ? SYSTEM_VIEW_STEP_FACTOR : 1.0 / SYSTEM_VIEW_STEP_FACTOR, middle, viewport, perMillimeter, system,
-                  seconds);
+    m_camera.ZoomBy((m_pendingZoom > 0 ? 1.0 : -1.0) * std::log(SYSTEM_VIEW_STEP_FACTOR), std::nullopt);
     m_pendingZoom = 0;
     moved = true;
   }
@@ -565,16 +609,28 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
            std::ranges::none_of(m_covered, [&](const Rect& _covered) { return _covered.Contains(_point); });
   };
   const auto local = [&](Point _window) { return Point{_window.x - map.left, _window.y - map.top}; };
-  std::optional<Point> tap;
+  // Each event is applied at the time it happened: the ease is moved to it first (M9). An event that
+  // does not say when is taken as the frame's.
+  const auto advanceTo = [&](const NeuronClient::InputEvent& _event)
+  {
+    const std::int64_t at = _event.timeMilliseconds > 0 ? std::min(_event.timeMilliseconds, m_clockMilliseconds) : m_clockMilliseconds;
+    static_cast<void>(m_camera.Advance(at, system, seconds));
+  };
+  bool tapped = false;
+  std::optional<MapMark> tappedMark;
+  std::optional<CommonLogic::GroupId> tappedGroup;
   for (const NeuronClient::InputEvent& event : _ui.Input())
   {
     switch (event.kind)
     {
     case NeuronClient::InputKind::Wheel:
-      // Every zoom keeps the middle of the view where it is (D187).
-      if (onMap(event.position))
+      // Away from the player zooms in about the cursor; toward, out about the middle (D220, M10).
+      if (onMap(event.position) && event.wheelNotches != 0.0f)
       {
-        m_camera.Wheel(event.wheelNotches, middle, viewport, perMillimeter, system, seconds);
+        advanceTo(event);
+        const double notches = static_cast<double>(event.wheelNotches);
+        m_camera.ZoomBy(notches * std::log(SYSTEM_VIEW_WHEEL_NOTCH_FACTOR),
+                        notches > 0.0 ? std::optional<Point>{local(event.position)} : std::nullopt);
         moved = true;
       }
       break;
@@ -584,17 +640,18 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     case NeuronClient::InputKind::Pan:
       if (m_panning)
       {
+        advanceTo(event);
         const Point to = local(event.position);
-        m_camera.Pan({to.x - event.delta.x, to.y - event.delta.y}, event.delta, viewport, perMillimeter, system, seconds);
+        m_camera.Drag({to.x - event.delta.x, to.y - event.delta.y}, event.delta, system, seconds);
         moved = true;
       }
       break;
     case NeuronClient::InputKind::Pinch:
+      // The plane under the fingers stays under them (M6, M10).
       if (onMap(event.position))
       {
-        const Point to = local(event.position);
-        m_camera.Pan({to.x - event.delta.x, to.y - event.delta.y}, event.delta, viewport, perMillimeter, system, seconds);
-        m_camera.Zoom(static_cast<double>(event.pinchScale), middle, viewport, perMillimeter, system, seconds);
+        advanceTo(event);
+        m_camera.Pinch(local(event.position), event.delta, static_cast<double>(event.pinchScale), system, seconds);
         moved = true;
       }
       break;
@@ -603,28 +660,34 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       m_panning = false;
       break;
     case NeuronClient::InputKind::Tap:
+      // Read against what the last frame drew, before anything later moves the view (M16).
       if (onMap(event.position))
       {
-        tap = event.position;
+        tapped = true;
+        const Pick pick = PickDrawn(event.position, target);
+        tappedMark = pick.mark;
+        tappedGroup = pick.group;
       }
       break;
     case NeuronClient::InputKind::KeyDown:
       if (event.key == NeuronClient::Key::Plus || event.key == NeuronClient::Key::Minus)
       {
-        m_camera.Zoom(event.key == NeuronClient::Key::Plus ? SYSTEM_VIEW_STEP_FACTOR : 1.0 / SYSTEM_VIEW_STEP_FACTOR, middle, viewport,
-                      perMillimeter, system, seconds);
+        advanceTo(event);
+        m_camera.ZoomBy((event.key == NeuronClient::Key::Plus ? 1.0 : -1.0) * std::log(SYSTEM_VIEW_STEP_FACTOR), std::nullopt);
         moved = true;
       }
       else if (event.key == NeuronClient::Key::Q || event.key == NeuronClient::Key::E)
       {
         // Q turns the view one way, E the other (2.18).
-        m_camera.Turn((event.key == NeuronClient::Key::Q ? 1.0 : -1.0) * SYSTEM_VIEW_TURN_STEP_DEGREES * std::numbers::pi / 180.0);
+        advanceTo(event);
+        m_camera.TurnBy((event.key == NeuronClient::Key::Q ? 1.0 : -1.0) * SYSTEM_VIEW_TURN_STEP_DEGREES * std::numbers::pi / 180.0);
         moved = true;
       }
       else if (event.key == NeuronClient::Key::R || event.key == NeuronClient::Key::F)
       {
         // R tilts toward edge-on, F toward top-down, held to the camera's range.
-        m_camera.Tilt((event.key == NeuronClient::Key::R ? 1.0 : -1.0) * SYSTEM_VIEW_TILT_STEP_DEGREES * std::numbers::pi / 180.0);
+        advanceTo(event);
+        m_camera.TiltBy((event.key == NeuronClient::Key::R ? 1.0 : -1.0) * SYSTEM_VIEW_TILT_STEP_DEGREES * std::numbers::pi / 180.0);
         moved = true;
       }
       else if (event.key == NeuronClient::Key::Home)
@@ -636,12 +699,13 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                !overlay && !_ui.KeyboardFocus().has_value())
       {
         // An arrow shows more of the plane that way: the plane moves the other, a step of the view's.
+        advanceTo(event);
         const float step = std::min(viewport.width, viewport.height) * SYSTEM_VIEW_ARROW_STEP_SHARE;
         const Point delta = event.key == NeuronClient::Key::Left    ? Point{step, 0.0f}
                             : event.key == NeuronClient::Key::Right ? Point{-step, 0.0f}
                             : event.key == NeuronClient::Key::Up    ? Point{0.0f, step}
                                                                     : Point{0.0f, -step};
-        m_camera.Pan(middle, delta, viewport, perMillimeter, system, seconds);
+        m_camera.PanBy(delta, system, seconds);
         moved = true;
       }
       break;
@@ -650,7 +714,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       // them, so a clockwise twist turns what is drawn clockwise.
       if (onMap(event.position))
       {
-        m_camera.Turn(-static_cast<double>(event.twistRadians));
+        advanceTo(event);
+        m_camera.Twist(-static_cast<double>(event.twistRadians));
         moved = true;
       }
       break;
@@ -659,8 +724,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       // top-down: the height of the view is SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES.
       if (onMap(event.position))
       {
-        m_camera.Tilt(-static_cast<double>(event.delta.y) / static_cast<double>(viewport.height) * SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES *
-                      std::numbers::pi / 180.0);
+        advanceTo(event);
+        m_camera.TiltDrag(-static_cast<double>(event.delta.y) / static_cast<double>(viewport.height) * SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES *
+                          std::numbers::pi / 180.0);
         moved = true;
       }
       break;
@@ -668,15 +734,38 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       break;
     }
   }
+  static_cast<void>(m_camera.Advance(m_clockMilliseconds, system, seconds));
+  if (tapped)
+  {
+    if (tappedMark.has_value())
+    {
+      m_selected = tappedMark;
+      result.chosen = SubjectOf(*tappedMark);
+    }
+    else if (tappedGroup.has_value())
+    {
+      // A group's primary, as Hollin: its group is framed, and its moons part (2.18).
+      FrameOn(FrameGroupFor(*tappedGroup, system, seconds, PlaneAspect()), system, seconds);
+      moved = true;
+    }
+    else
+    {
+      m_selected.reset();
+    }
+  }
   if (std::exchange(m_pendingRecenter, false))
   {
+    // On the selected body, or the home group when none is, followed there (M12, M21), and still
+    // levelled to the home group's turn (D203) until the Level control lands.
     const std::optional<CommonLogic::BodyId> selected = SelectedBody();
-    const CommonLogic::Vec2 at = selected.has_value() && selected->index < system.BodyCount() ? system.BodyPositionAt(*selected, seconds)
-                                 : m_home.has_value() && m_home->index < system.GroupCount()  ? system.GroupCenterAt(*m_home, seconds)
-                                                                                              : CommonLogic::Vec2{};
-    m_camera.Level();
-    m_camera.Turn(HomeTurn(system, seconds)); // the home group's own turn, as its framing has it (D203)
-    m_camera.Frame(at, m_camera.MetersPerMillimeter(), system, seconds);
+    MapPose pose = m_camera.Target();
+    pose.anchor = selected.has_value() && selected->index < system.BodyCount() ? MapAnchor{MapAnchorKind::Body, selected->index}
+                  : m_home.has_value() && m_home->index < system.GroupCount()  ? MapAnchor{MapAnchorKind::Group, m_home->index}
+                                                                               : MapAnchor{};
+    pose.offsetMeters = {};
+    pose.turnRadians = HomeTurn(system, seconds);
+    pose.tiltRadians = NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES * std::numbers::pi / 180.0;
+    m_camera.EaseTo(pose, system, seconds);
     moved = true;
   }
   if (moved)
@@ -685,12 +774,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   }
   if (m_pendingFraming.has_value())
   {
-    m_camera.Level();
-    if (*m_pendingFraming == SystemFraming::HomeGroup)
-    {
-      // The home group is seen side-on to the line of its bodies, so they stand apart (D203).
-      m_camera.Turn(HomeTurn(system, seconds));
-    }
+    // The home group is seen side-on to the line of its bodies, so they stand apart (D203).
+    m_camera.SetAngles(*m_pendingFraming == SystemFraming::HomeGroup ? HomeTurn(system, seconds) : 0.0,
+                       NeuronClient::PerspectiveCamera::TILT_DEFAULT_DEGREES * std::numbers::pi / 180.0);
     FrameOn(HomeFraming(*m_pendingFraming, system, seconds), system, seconds);
     m_framing = m_pendingFraming;
     m_pendingFraming.reset();
@@ -702,7 +788,14 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     m_framing.reset();
     m_pendingView.reset();
   }
-  m_camera.Settle(system, seconds);
+  if (m_pendingPose.has_value())
+  {
+    // The map as the player left it, exactly (M27, M29).
+    m_camera.Place(*m_pendingPose);
+    m_framing.reset();
+    m_pendingPose.reset();
+  }
+  result.moving = m_camera.Advance(m_clockMilliseconds, system, seconds);
 
   // ── What is on the plane: the seat's ships, the tracks of its view, and the seat aboard a ship ──
   std::vector<Mark> marks;
@@ -1017,71 +1110,14 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     }
   }
 
-  if (tap.has_value())
+  // What a tap on the next frame reads: what this one drew (M16).
+  m_drawnEdges = edges;
+  m_drawnMarks.clear();
+  for (const Mark& mark : marks)
   {
-    const Point at = *tap;
-    std::optional<MapMark> chosen;
-    bool framed = false;
-    if (const auto edge = std::ranges::find_if(edges, [&](const EdgeTag& _edge) { return _edge.rect.Contains(at); }); edge != edges.end())
-    {
-      chosen = edge->mark;
-    }
-    else
-    {
-      // A mark on the plane before a body under it: it is the smaller target.
-      const Mark* nearest = nullptr;
-      float nearestPixels = target * 0.5f;
-      for (const Mark& mark : marks)
-      {
-        if (mark.pixel.has_value())
-        {
-          const float apart = std::hypot(mark.pixel->x - at.x, mark.pixel->y - at.y);
-          if (apart <= nearestPixels)
-          {
-            nearest = &mark;
-            nearestPixels = apart;
-          }
-        }
-      }
-      if (nearest != nullptr)
-      {
-        chosen = nearest->mark;
-      }
-      else if (const std::optional<std::size_t> picked = m_scene.Pick(local(at), target); picked.has_value())
-      {
-        const SceneDisc& disc = m_scene.discs[*picked];
-        if (disc.kind == SceneDiscKind::Body && disc.body.has_value())
-        {
-          chosen = MapMark{MapMarkKind::Body, disc.body->index, {}};
-        }
-        else if (disc.kind == SceneDiscKind::Primary && disc.group.has_value())
-        {
-          // A group's primary, as Hollin: its group is framed, and its moons part (2.18).
-          FrameOn(FrameGroupFor(*disc.group, system, seconds, PlaneAspect()), system, seconds);
-          m_framing.reset();
-          framed = true;
-        }
-      }
-    }
-    if (chosen.has_value())
-    {
-      m_selected = chosen;
-      result.chosen = SubjectOf(*chosen);
-    }
-    else if (!framed)
-    {
-      m_selected.reset();
-    }
-    if (framed)
-    {
-      m_camera.Settle(system, seconds);
-      build();
-      for (Mark& mark : marks)
-      {
-        mark.pixel = paint.ToWindow(mark.worldMeters);
-      }
-    }
+    m_drawnMarks.push_back({mark.mark, mark.pixel});
   }
+  m_drawnOrigin = {map.left, map.top};
 
   // ── The view, back to front: the sky, the rings, the bodies far to near, the plane's marks ─────
   draw.FillRect(map, theme.background);

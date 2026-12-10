@@ -267,12 +267,56 @@ public:
     Frame();
   }
 
-  // Two fingers closing to _share of how far apart they started, in one step, about the middle.
-  void Pinch(float _share)
+  // Frames 16 ms apart for long enough that any ease of the map and any glide have ended (Overhaul
+  // 2.19, M34): the map's ease snaps within a second, a glide within half of one.
+  void Settle()
+  {
+    for (int frame = 0; frame < 150; ++frame)
+    {
+      Wait(16);
+    }
+  }
+
+  // The wheel turned by _notches, away from the player positive, with the pointer at _at.
+  void Wheel(float _notches, NeuronClient::Point _at)
+  {
+    NeuronClient::InputEvent wheel;
+    wheel.kind = NeuronClient::InputKind::Wheel;
+    wheel.position = _at;
+    wheel.wheelNotches = _notches;
+    Frame({wheel});
+    Frame();
+  }
+
+  // One finger dragged by _delta from the middle, in one step.
+  void Pan(NeuronClient::Point _delta)
+  {
+    const NeuronClient::Point middle = Middle();
+    NeuronClient::InputEvent start;
+    start.kind = NeuronClient::InputKind::PanStart;
+    start.position = middle;
+    NeuronClient::InputEvent pan;
+    pan.kind = NeuronClient::InputKind::Pan;
+    pan.position = {middle.x + _delta.x, middle.y + _delta.y};
+    pan.delta = _delta;
+    pan.total = _delta;
+    NeuronClient::InputEvent end = pan;
+    end.kind = NeuronClient::InputKind::PanEnd;
+    Frame({start, pan, end});
+    Frame();
+  }
+
+  [[nodiscard]] NeuronClient::Point Middle() const noexcept
+  {
+    return {m_viewport.width * 0.5f, m_viewport.height * 0.5f};
+  }
+
+  // Two fingers closing to _share of how far apart they started, in one step, about _at.
+  void Pinch(float _share, NeuronClient::Point _at)
   {
     NeuronClient::InputEvent press;
     press.kind = NeuronClient::InputKind::Press;
-    press.position = {m_viewport.width * 0.5f, m_viewport.height * 0.5f};
+    press.position = _at;
     NeuronClient::InputEvent pinch;
     pinch.kind = NeuronClient::InputKind::Pinch;
     pinch.position = press.position;
@@ -513,6 +557,25 @@ CommonLogic::SimTime Minutes(std::int64_t _minutes)
   return CommonLogic::SimTime::Milliseconds(_minutes * 60'000);
 }
 
+// "X,Y" as a point, or nothing when it is not two numbers.
+std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
+{
+  float x = 0.0f;
+  float y = 0.0f;
+  const char* const end = _text.data() + _text.size();
+  const auto horizontal = std::from_chars(_text.data(), end, x);
+  if (horizontal.ec != std::errc{} || horizontal.ptr == end || *horizontal.ptr != ',')
+  {
+    return std::nullopt;
+  }
+  const auto vertical = std::from_chars(horizontal.ptr + 1, end, y);
+  if (vertical.ec != std::errc{} || vertical.ptr != end)
+  {
+    return std::nullopt;
+  }
+  return NeuronClient::Point{x, y};
+}
+
 void Usage()
 {
   std::fprintf(stderr, "usage: Driver "
@@ -521,7 +584,8 @@ void Usage()
                        "system-run-offers|topbar-stores> "
                        "<phone|tablet|desktop> [action...]\n"
                        "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
-                       "twist:Degrees  press:Q|E|R|F|Home  hint  frame  dump:path.json\n");
+                       "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  settle  hint  frame  "
+                       "dump:path.json\n");
 }
 
 } // namespace
@@ -859,9 +923,45 @@ int Run(int _argc, char** _argv)
     {
       failures += driver.ChooseBody(action.substr(5)) ? 0 : 1;
     }
-    else if (action.starts_with("pinch:"))
+    else if (action.starts_with("pinch:") || action.starts_with("wheel:"))
     {
-      driver.Pinch(std::stof(action.substr(6)));
+      // A share or a count of notches, and where: the middle unless "@X,Y" follows.
+      const std::string argument = action.substr(6);
+      const std::size_t at = argument.find('@');
+      NeuronClient::Point where = driver.Middle();
+      if (at != std::string::npos)
+      {
+        const std::optional<NeuronClient::Point> point = ParsePoint(argument.substr(at + 1));
+        if (!point.has_value())
+        {
+          Usage();
+          return 2;
+        }
+        where = *point;
+      }
+      const float amount = std::stof(argument.substr(0, at));
+      if (action.starts_with("pinch:"))
+      {
+        driver.Pinch(amount, where);
+      }
+      else
+      {
+        driver.Wheel(amount, where);
+      }
+    }
+    else if (action.starts_with("pan:"))
+    {
+      const std::optional<NeuronClient::Point> delta = ParsePoint(action.substr(4));
+      if (!delta.has_value())
+      {
+        Usage();
+        return 2;
+      }
+      driver.Pan(*delta);
+    }
+    else if (action == "settle")
+    {
+      driver.Settle();
     }
     else if (action.starts_with("twist:"))
     {

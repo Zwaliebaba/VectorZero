@@ -219,9 +219,14 @@ Framing SystemScreen::BodyView(CommonLogic::BodyId _body, const CommonLogic::Sta
   return {{at.x, at.y}, std::max(CommonLogic::MAP_NARROWEST_VIEW_METERS, group.widthMeters / BODY_CLOSE_SHARE)};
 }
 
-Framing SystemScreen::MapViewNow(const CommonLogic::StarSystem& _system, double _timeSeconds) const
+Framing SystemScreen::MapViewAt(const Framing& _fallback, const CommonLogic::StarSystem& _system, double _timeSeconds) const
 {
-  return m_map.Now(_system, _timeSeconds);
+  if (m_mapPose.has_value())
+  {
+    // Anchored, so a glide back to a moving body ends on it, wherever it has gone (M27).
+    return m_map.ViewOf(*m_mapPose, _system, _timeSeconds);
+  }
+  return m_openingView.value_or(_fallback);
 }
 
 void SystemScreen::Glide(const Frame& _frame, CommonLogic::BodyId _body)
@@ -231,27 +236,27 @@ void SystemScreen::Glide(const Frame& _frame, CommonLogic::BodyId _body)
   {
     return;
   }
-  // The glide starts where the camera is: the map's view, or close on the body it leaves.
+  // The glide starts where the camera is: the map as last drawn, its ease ended there (M29), or close
+  // on the body it leaves.
   const std::optional<CommonLogic::BodyId> leaving = m_zoom.Subject();
-  const Framing from = m_zoom.Stage() == ZoomStage::Map || !leaving.has_value() ? MapViewNow(_frame.system, _frame.seconds)
-                                                                                : BodyView(*leaving, _frame.system, _frame.seconds);
+  const bool fromMap = m_zoom.Stage() == ZoomStage::Map || !leaving.has_value();
   if (m_zoom.Stage() == ZoomStage::Map)
   {
-    m_mapView = from;
+    m_mapPose = m_map.HoldPose();
+    m_openingView.reset();
   }
   if (m_zoom.ZoomInto(_body, PaneFor(_body) != nullptr, _frame.wallMilliseconds))
   {
-    m_glideFrom = from;
+    m_glideFromBody = fromMap ? std::nullopt : leaving;
   }
 }
 
 void SystemScreen::GlideOut(const Frame& _frame)
 {
-  if (m_zoom.ZoomOut(_frame.wallMilliseconds) && !m_mapView.has_value() && m_homeGroup.has_value())
+  if (m_zoom.ZoomOut(_frame.wallMilliseconds) && !m_mapPose.has_value() && m_homeGroup.has_value())
   {
     // The game opened on the base (D91): out to the inner system (D176).
-    m_mapView = m_map.HomeFraming(SystemFraming::InnerSystem, _frame.system, _frame.seconds);
-    m_mapViewInner = true;
+    m_openingView = m_map.HomeFraming(SystemFraming::InnerSystem, _frame.system, _frame.seconds);
   }
 }
 
@@ -412,16 +417,17 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
 
   const ZoomStage before = m_zoom.Stage();
   m_zoom.Tick(_wallMilliseconds);
-  if (before == ZoomStage::ZoomingOut && m_zoom.Stage() == ZoomStage::Map && m_mapView.has_value())
+  if (before == ZoomStage::ZoomingOut && m_zoom.Stage() == ZoomStage::Map)
   {
-    // The glide out ends where the player left the map, or on the inner system the first time.
-    if (std::exchange(m_mapViewInner, false))
+    // The glide out ends exactly where the player left the map (M27, M29), or on the inner system
+    // the first time.
+    if (m_mapPose.has_value())
+    {
+      m_map.PlacePose(*m_mapPose);
+    }
+    else if (std::exchange(m_openingView, std::nullopt).has_value())
     {
       m_map.FrameHome(SystemFraming::InnerSystem);
-    }
-    else
-    {
-      m_map.Place(*m_mapView);
     }
   }
   if (const std::optional<PendingJump> pending = m_pendingJump; m_zoom.Stage() == ZoomStage::Planet && pending.has_value())
@@ -598,11 +604,13 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     const double closeness = m_zoom.Closeness(_frame.wallMilliseconds);
     if (m_zoom.Stage() == ZoomStage::ZoomingIn)
     {
-      m_map.Place(ViewBetween(m_glideFrom.value_or(close), close, closeness));
+      const Framing from = m_glideFromBody.has_value() ? BodyView(*m_glideFromBody, _frame.system, _frame.seconds)
+                                                       : MapViewAt(close, _frame.system, _frame.seconds);
+      m_map.Place(ViewBetween(from, close, closeness));
     }
     else if (m_zoom.Stage() == ZoomStage::ZoomingOut)
     {
-      m_map.Place(ViewBetween(m_mapView.value_or(close), close, closeness));
+      m_map.Place(ViewBetween(MapViewAt(close, _frame.system, _frame.seconds), close, closeness));
     }
   }
 
@@ -703,8 +711,15 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     feed.startSinceMonday = _startSinceMonday;
     const std::int64_t awakeUntil = m_starAwakeUntil.value_or(_frame.wallMilliseconds);
     m_map.SetStarClock(static_cast<double>(std::min(_frame.wallMilliseconds, awakeUntil)) / 1000.0);
+    m_map.SetClock(_frame.wallMilliseconds);
     const MapResult map = m_map.Show(_ui, mapArea, feed);
     _result.redrawAfterSimSeconds = map.redrawAfterSimSeconds;
+    if (map.moving)
+    {
+      // A frame each GLIDE_FRAME_MILLISECONDS while the view eases (M34).
+      _result.redrawAfterWallMilliseconds =
+        std::min(_result.redrawAfterWallMilliseconds.value_or(GLIDE_FRAME_MILLISECONDS), GLIDE_FRAME_MILLISECONDS);
+    }
     if (map.starShown && _frame.wallMilliseconds < awakeUntil)
     {
       _result.redrawAfterWallMilliseconds =

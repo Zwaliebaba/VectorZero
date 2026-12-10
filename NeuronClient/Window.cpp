@@ -12,6 +12,7 @@
 #include "ScreenMetrics.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <string_view>
 #include <utility>
 
@@ -274,7 +275,19 @@ LRESULT CALLBACK Window::WindowProc(HWND _handle, UINT _message, WPARAM _wParam,
   // fails, the message is handled as Windows would have handled it.
   try
   {
-    return window->HandleMessage(_message, _wParam, _lParam);
+    // What this message adds to the input happened now: it is stamped so that the view eases to it
+    // at the time it happened, not the time it is read (Overhaul 2.19, M9).
+    const std::size_t before = window->m_input.size();
+    const LRESULT handled = window->HandleMessage(_message, _wParam, _lParam);
+    if (window->m_input.size() > before)
+    {
+      const std::int64_t now = MonotonicMilliseconds();
+      for (std::size_t index = before; index < window->m_input.size(); ++index)
+      {
+        window->m_input[index].timeMilliseconds = now;
+      }
+    }
+    return handled;
   }
   catch (...)
   {

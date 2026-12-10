@@ -33,7 +33,7 @@ struct SystemScreenResult
 {
   bool briefing = false; // "Briefing": to the seat screens, where they are offered
   bool queued = false;   // an order was sent; what the screen read is out of date
-  // A glide is under way: the next frame is due this many wall milliseconds on, whatever the sim time.
+  // A glide is under way, or the map eases: the next frame is due this many milliseconds on, whatever the sim time.
   std::optional<std::int64_t> redrawAfterWallMilliseconds;
   double redrawAfterSimSeconds = LONGEST_REDRAW_SECONDS; // how much sim time may pass before it must be drawn again
 };
@@ -67,7 +67,9 @@ struct SystemLayout
 /// screen, gliding there first when another is on screen, and a place on its body.
 ///
 /// It reads what the seat was told, through SeatFeed, and orders through SeatOrders, and knows nothing
-/// else (ADR-016, ADR-034). The zoom's clock is the wall clock the client hands it.
+/// else (ADR-016, ADR-034). Its clock, for the glides, the map's ease and the star, is the monotonic
+/// clock the client hands it, WallClock::MonotonicNow (Overhaul 2.19, M33); the parameters keep
+/// their older name, "wall", until the handoff's rework (PR 4 of 2.19).
 class SystemScreen
 {
 public:
@@ -187,7 +189,9 @@ private:
   /// The view the camera ends a glide onto _body with, and the group's own framing.
   [[nodiscard]] Framing BodyView(CommonLogic::BodyId _body, const CommonLogic::StarSystem& _system, double _timeSeconds) const;
   [[nodiscard]] Framing GroupView(CommonLogic::GroupId _group, const CommonLogic::StarSystem& _system, double _timeSeconds) const;
-  [[nodiscard]] Framing MapViewNow(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
+  /// Where the map is to glide from or back to at _timeSeconds: the pose the player left it on, or
+  /// the inner system the first time, or _fallback.
+  [[nodiscard]] Framing MapViewAt(const Framing& _fallback, const CommonLogic::StarSystem& _system, double _timeSeconds) const;
   void ShowMap(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                SystemScreenResult& _result);
   /// The large title at the map's upper left: where the map is, the system's name, and what it is.
@@ -220,9 +224,9 @@ private:
   bool m_railCollapsed = false;                     // in landscape, the Operations panel is folded, on every tab (ADR-047)
   bool m_viewBase = false;                          // the card's "View base" was pressed on this frame
   std::optional<CommonLogic::GroupId> m_homeGroup;
-  std::optional<Framing> m_mapView;   // where the player left the map, to glide back out to
-  bool m_mapViewInner = false;        // m_mapView is the inner system the map first opens on
-  std::optional<Framing> m_glideFrom; // where the glide under way began
+  std::optional<MapPose> m_mapPose;                   // where the player left the map, exactly (Overhaul 2.19, M27, M29)
+  std::optional<Framing> m_openingView;               // the inner system the map first opens on, before it has a pose
+  std::optional<CommonLogic::BodyId> m_glideFromBody; // a glide from one base to another starts close on this one
   std::optional<PendingJump> m_pendingJump;
   std::optional<Ask> m_asked;
   bool m_offersBriefing = false;

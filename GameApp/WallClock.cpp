@@ -2,6 +2,7 @@
 
 #include "WallClock.h"
 
+#include "Input.h"
 #include "SaveArchive.h"
 
 #include <algorithm>
@@ -57,6 +58,11 @@ std::int64_t WallClock::WallNow() noexcept
 {
   const auto sinceEpoch = std::chrono::system_clock::now().time_since_epoch();
   return std::chrono::duration_cast<std::chrono::milliseconds>(sinceEpoch).count();
+}
+
+std::int64_t WallClock::MonotonicNow() noexcept
+{
+  return NeuronClient::MonotonicMilliseconds();
 }
 
 std::int32_t WallClock::UtcOffsetMinutesAt(std::int64_t _wallMilliseconds) noexcept

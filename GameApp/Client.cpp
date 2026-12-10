@@ -419,7 +419,7 @@ double Client::ShowBase()
   SeatFeed seat = m_runHost.seat();
   seat.system = &SystemOf(seat);
   seat.now = m_clock.Now();
-  const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, WallClock::WallNow());
+  const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, WallClock::MonotonicNow());
   if (result.queued)
   {
     m_window.RequestRedraw();

@@ -65,6 +65,7 @@ struct MapResult
   std::optional<MapSubject> chosen;                      // the player chose this on the map in this frame
   std::optional<CommonLogic::ForceId> openCard;          // "Open its card" was pressed for this contact
   bool starShown = false;                                // the star was drawn: its surface animates (ADR-043)
+  bool moving = false;                                   // the system view still eases to where it was asked (Overhaul 2.19, M34)
 };
 
 /// The map of beliefs (MvpPlan 3.10, S5.1, S5.2): Arden's orbits and bodies, the seat, the seat's

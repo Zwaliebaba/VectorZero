@@ -2,6 +2,7 @@
 
 #include "Geometry.h"
 
+#include <chrono>
 #include <cstdint>
 
 namespace NeuronClient
@@ -60,6 +61,17 @@ struct InputEvent
                              // Tilt: delta.y is the fingers' common movement down the screen since the last event
   Key key = Key::Enter;      // KeyDown
   std::uint8_t number = 0;   // KeyDown of Key::Number: the digit
+
+  /// When it happened, on MonotonicMilliseconds: the window stamps it as it reads the message. 0 when
+  /// not known, as from a test or the preview, which the reader takes as the time of its frame.
+  std::int64_t timeMilliseconds = 0;
 };
+
+/// Milliseconds on the steady clock: what input is stamped with and what a camera eases on. It never
+/// steps back, and is never mapped to a date (Overhaul 2.19, M33).
+[[nodiscard]] inline std::int64_t MonotonicMilliseconds() noexcept
+{
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 } // namespace NeuronClient

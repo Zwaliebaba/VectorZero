@@ -91,13 +91,14 @@ public:
   /// the view or up it, whichever draws them farther apart for their size; 0 without a home group.
   [[nodiscard]] double HomeTurn(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
 
-  /// The next frame zooms by one step of the + and − buttons, in or out, about the middle (D187).
+  /// The next frame zooms by one step of the + and − buttons, in or out, about the middle (D187),
+  /// eased (Overhaul 2.19, M8).
   void ZoomStep(bool _in) noexcept
   {
     m_pendingZoom = _in ? 1 : -1;
   }
-  /// The next frame centres on the selected body, or the home group when none is, and levels the
-  /// view to its default tilt (2.18) and the home group's turn (D203).
+  /// The next frame starts a glide onto the selected body, or the home group when none is, which it
+  /// then follows (M12), and levels the view to its default tilt (2.18) and the home group's turn (D203).
   void Recenter() noexcept
   {
     m_pendingRecenter = true;
@@ -145,8 +146,30 @@ public:
   {
     m_pendingView = _view;
   }
+  /// The next frame puts the view on _pose exactly, as the player left it (M27): the end of a glide out.
+  void PlacePose(const MapPose& _pose) noexcept
+  {
+    m_pendingPose = _pose;
+  }
+  /// Ends any ease where the view was last drawn, and returns that pose (M29): where a glide in starts.
+  [[nodiscard]] MapPose HoldPose() noexcept
+  {
+    m_camera.Hold();
+    return m_camera.Shown();
+  }
+  /// The monotonic clock, in milliseconds, the next frame eases the view to (M33).
+  void SetClock(std::int64_t _milliseconds) noexcept
+  {
+    m_clockMilliseconds = _milliseconds;
+  }
+
   /// The view now, as a framing: the focus, and the width of the view at it.
   [[nodiscard]] Framing Now(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
+  /// Where _pose looks at _timeSeconds, as a framing, for the viewport of the last frame.
+  [[nodiscard]] Framing ViewOf(const MapPose& _pose, const CommonLogic::StarSystem& _system, double _timeSeconds) const
+  {
+    return FramingOf(_pose, MillimetersAcross(), _system, _timeSeconds);
+  }
   /// The width over the height of the plane in view, as a framing fits it: the viewport's, with its
   /// height foreshortened by the tilt.
   [[nodiscard]] double PlaneAspect() const noexcept;
@@ -199,6 +222,23 @@ private:
     NeuronClient::Rect rect;
   };
 
+  /// A ship's or a contact's mark as the last frame drew it, for a tap on the next (M16).
+  struct DrawnMark
+  {
+    MapMark mark;
+    std::optional<NeuronClient::Point> pixel; // in the window
+  };
+
+  /// What a tap reads on the last frame: a thing to select, or a group whose primary it hit.
+  struct Pick
+  {
+    std::optional<MapMark> mark;
+    std::optional<CommonLogic::GroupId> group;
+  };
+  /// What the last frame drew at _window: an edge pointer, then a mark within half a target, then
+  /// the scene's discs (M16).
+  [[nodiscard]] Pick PickDrawn(NeuronClient::Point _window, float _targetPixels) const;
+
   /// The home group's view (D203): its turn and its framing, fitted on its discs where they are.
   struct HomeView
   {
@@ -221,6 +261,8 @@ private:
   std::optional<SystemFraming> m_pendingFraming;
   std::optional<SystemFraming> m_framing;
   std::optional<Framing> m_pendingView;
+  std::optional<MapPose> m_pendingPose;
+  std::int64_t m_clockMilliseconds = 0;
   int m_pendingZoom = 0;
   bool m_pendingRecenter = false;
   std::optional<std::int32_t> m_pendingSelect; // -1 clears
@@ -230,6 +272,9 @@ private:
   std::wstring m_scaleLabel;
   std::vector<NeuronClient::Rect> m_covered;
   std::vector<CommonLogic::BodyId> m_edgeBodies;
+  std::vector<EdgeTag> m_drawnEdges;   // the last frame's pointers, in the window
+  std::vector<DrawnMark> m_drawnMarks; // and its marks
+  NeuronClient::Point m_drawnOrigin;   // and where the scene it drew stood in the window
   double m_starSeconds = 0.0;
 };
 
