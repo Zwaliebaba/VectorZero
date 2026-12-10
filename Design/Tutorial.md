@@ -620,7 +620,7 @@ A test holds every step's text, filled from the model, to its budget at all thre
 
 ## 12. Screen problems found
 
-These came up in the drill, in the review of 5 December (`Design/Playtests/RedesignReview1.md`), and in designing the chapters. Each is a place where the tutorial would otherwise need more words than the screen should need. Ranked by how much adviser text each would cost, and by how many chapters it touches. **"Before"** marks the five the tutorial cannot be built without.
+These came up in the drill, in the review of 5 December (`Design/Playtests/RedesignReview1.md`, removed on 10 December 2026 with the screens it reviewed; in git at `4befe1a`), and in designing the chapters. Each is a place where the tutorial would otherwise need more words than the screen should need. Ranked by how much adviser text each would cost, and by how many chapters it touches. **"Before"** marks the five the tutorial cannot be built without.
 
 | # | Problem | Where | What it would cost the adviser | Proposed fix | Before |
 |---|---|---|---|---|---|

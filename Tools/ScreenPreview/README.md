@@ -136,7 +136,7 @@ Every PNG is decoded and compared with GPU readback samples to check lossless co
 `phone` retain the physical dimensions above.
 
 These captures verify the native text and shader pipelines. WARP is neither a performance measurement
-nor evidence that a Qualcomm GPU, touch or pen works. Follow `Design/Playtests/CommandDashboard-Finish.md`
+nor evidence that a Qualcomm GPU, touch or pen works. Follow `Design/Playtests/SystemMapHardware.md`
 on the ARM64 device for that check. Native preview code never links into the shipped executable.
 
 
