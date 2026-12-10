@@ -63,11 +63,11 @@ The figures above were checked by tests on the Linux stand-in of the test runner
 
 ## Not done here
 
-These are later PRs of Overhaul 2.19, and are not part of this decision's implementation yet:
+These were later PRs of Overhaul 2.19. All of them landed with PR 2, and ADR-050 records them:
 
-- **`MapIntent`**, the pure function from events to intents (M2). PR 1 reads the events in `SystemView` directly, through the camera's operations above. The intent layer lands with PR 2, where the overlays and the controls it must be given change.
-- **The shared fixture header for the tests.**
+- **`MapIntent`**, the pure function from events to intents (M2). PR 1 read the events in `SystemView` directly, through the camera's operations above. `ReadMapIntents` now reads them, and its latch holds who owns each gesture.
+- **The shared fixture header for the tests:** `Tests/GameAppTests/SystemBench.h`.
 - **`TwoFingersUp`, the held zoom and KeyUp** (M2, M5, M31).
-- **The four-state handoff** (M28), and the renaming of the system screen's `wall` milliseconds, which now run on the monotonic clock.
+- **The four-state handoff** (M28). The system screen's `wall` milliseconds were not renamed. They are the monotonic clock's, as `SystemCamera` reads them.
 - **The removal of the framing menu.**
-- **Level** (M24). Until it lands, Recenter still levels the view to D203's turn and 55°.
+- **Level** (M24). Recenter no longer levels the view.

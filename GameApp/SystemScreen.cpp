@@ -703,12 +703,23 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     m_layout.title.right = std::min(m_layout.title.right, clusterLeft - spacing);
   }
   const float legendWidth = std::max(target * 2.4f, _ui.Measure(L"Legend", BoldBody(_ui), mapArea.Width()).width + spacing * 3.0f);
+  // A map too short for the legend below the cluster, as a phone turned to landscape, has it beside
+  // the cluster on its first row instead (M53).
+  const auto clearCluster = [&]
+  {
+    if (m_layout.legend.top < m_layout.controls.bottom + gap)
+    {
+      const Rect& controls = m_layout.controls;
+      m_layout.legend = {controls.left - gap - legendWidth, controls.top, controls.left - gap, controls.top + target};
+    }
+  };
   const auto placeCard = [&]
   {
     m_layout.legend = {mapArea.right - inset - legendWidth, mapArea.bottom - inset - target, mapArea.right - inset, mapArea.bottom - inset};
     m_layout.card.reset();
     if (!m_card.has_value())
     {
+      clearCluster();
       return;
     }
     const float width = landscape ? std::min(_ui.Pixels(78.0), mapArea.Width() * 0.42f) : mapArea.Width() - inset * 2.0f;
@@ -720,6 +731,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       m_layout.legend.top = m_layout.card->top - spacing - target;
       m_layout.legend.bottom = m_layout.card->top - spacing;
     }
+    clearCluster();
   };
   placeCard();
   if (m_send.Request().has_value())

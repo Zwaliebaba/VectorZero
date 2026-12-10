@@ -204,6 +204,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
+    <ClInclude Include="SystemBench.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BaseViewTests.cpp" />

@@ -258,6 +258,13 @@ public:
     Frame();
   }
 
+  // The window resized, or the device turned, between two frames (Overhaul 2.19, H4, H5).
+  void Resize(NeuronClient::Size _viewport)
+  {
+    m_viewport = _viewport;
+    Frame();
+  }
+
   void Wait(std::int64_t _milliseconds)
   {
     if (m_screen.wait)
@@ -541,12 +548,18 @@ struct RunSystemScene
     made.wait = [this](std::int64_t _milliseconds) { wallMilliseconds += _milliseconds; };
     made.chooseBody = [this](const std::string& _name)
     {
-      const std::optional<CommonLogic::BodyId> body = system.FindBody(_name);
-      if (body.has_value())
+      // A body by its name, or else a group's primary by its group's, as a tap on its disc chooses it.
+      if (const std::optional<CommonLogic::BodyId> body = system.FindBody(_name); body.has_value())
       {
         screen.ChooseBody(*body);
+        return true;
       }
-      return body.has_value();
+      const std::optional<CommonLogic::GroupId> group = system.FindGroup(_name);
+      if (group.has_value())
+      {
+        screen.ChooseMark(GameApp::MapMark{GameApp::MapMarkKind::Primary, group->index, {}});
+      }
+      return group.has_value();
     };
     return made;
   }
@@ -578,14 +591,15 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
 
 void Usage()
 {
-  std::fprintf(stderr, "usage: Driver "
-                       "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
-                       "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
-                       "system-run-offers|topbar-stores> "
-                       "<phone|tablet|desktop> [action...]\n"
-                       "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
-                       "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  settle  hint  frame  "
-                       "dump:path.json\n");
+  std::fprintf(stderr,
+               "usage: Driver "
+               "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
+               "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
+               "system-run-offers|topbar-stores> "
+               "<phone|tablet|desktop> [action...]\n"
+               "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
+               "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
+               "dump:path.json\n");
 }
 
 } // namespace
@@ -958,6 +972,17 @@ int Run(int _argc, char** _argv)
         return 2;
       }
       driver.Pan(*delta);
+    }
+    else if (action.starts_with("resize:"))
+    {
+      const std::string argument = action.substr(7);
+      const std::size_t by = argument.find('x');
+      if (by == std::string::npos)
+      {
+        Usage();
+        return 2;
+      }
+      driver.Resize({std::stof(argument.substr(0, by)), std::stof(argument.substr(by + 1))});
     }
     else if (action == "settle")
     {
