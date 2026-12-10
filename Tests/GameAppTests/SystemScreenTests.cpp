@@ -1687,12 +1687,14 @@ public:
     Assert::AreEqual(std::wstring(L"20 s light"), GameApp::ReadScaleReadout(2.0e8 / 20.0, 3'000).light, L"At the run's delay scale");
 
     // From the closest zoom to past the widest: a bar 8 to 24 mm long, and never a zero.
-    for (double scale = GameApp::SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER; scale < 1.0e11; scale *= 1.13)
+    double scale = GameApp::SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER;
+    while (scale < 1.0e11)
     {
       const GameApp::ScaleReadout readout = GameApp::ReadScaleReadout(scale, 100);
       Assert::IsTrue(readout.barMillimeters >= 8.0 && readout.barMillimeters <= GameApp::SCALE_BAR_MOST_MILLIMETERS,
                      readout.distance.c_str());
       Assert::IsFalse(readout.distance.starts_with(L"0 ") || readout.light.starts_with(L"0 "), readout.distance.c_str());
+      scale *= 1.13;
     }
     Assert::AreEqual(std::wstring(L"20,000 km"),
                      GameApp::ReadScaleReadout(GameApp::SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER, 100).distance);
@@ -2099,10 +2101,10 @@ public:
         std::map<std::wstring, float> alpha;
         std::set<std::wstring> edge;
       };
-      const auto drawn = [&bench]()
+      // Filled in place rather than returned: the standard library's map can throw as it moves.
+      const auto drawn = [&bench](Drawn& _frame)
       {
-        Drawn frame;
-        std::map<std::wstring, float>& alpha = frame.alpha;
+        std::map<std::wstring, float>& alpha = _frame.alpha;
         NeuronClient::Rect map{};
         for (const NeuronClient::ShapeInstance& shape : bench.Drawn().Shapes())
         {
@@ -2121,7 +2123,7 @@ public:
             alpha[key] = shape.color[3];
             if (!inside(shape.x0, shape.y0, shape.x1, shape.y1))
             {
-              frame.edge.insert(key);
+              _frame.edge.insert(key);
             }
           }
         }
@@ -2146,7 +2148,7 @@ public:
             words = std::max(words, item.color.alpha);
             if (!inside(item.bounds.left, item.bounds.top, item.bounds.right, item.bounds.bottom))
             {
-              frame.edge.insert(key);
+              _frame.edge.insert(key);
             }
           }
         }
@@ -2158,16 +2160,16 @@ public:
           {
             std::wstring name = disc.name;
             const GameApp::SurfaceLook look = GameApp::SurfaceFor(name);
-            frame.edge.insert(L"disc " +
-                              std::to_wstring(static_cast<std::uint32_t>(look.palette) * NeuronClient::SURFACE_SEED_SPAN + look.seed));
+            _frame.edge.insert(L"disc " +
+                               std::to_wstring(static_cast<std::uint32_t>(look.palette) * NeuronClient::SURFACE_SEED_SPAN + look.seed));
             std::ranges::transform(name, name.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
-            frame.edge.insert(L"tag " + name);
+            _frame.edge.insert(L"tag " + name);
           }
         }
-        return frame;
       };
       static_cast<void>(bench.Frame());
-      Drawn last = drawn();
+      Drawn last;
+      drawn(last);
       const auto compare = [&last](const Drawn& _now)
       {
         std::map<std::wstring, float> both = last.alpha;
@@ -2187,18 +2189,24 @@ public:
         }
         last = _now;
       };
+      const auto compareNext = [&]()
+      {
+        Drawn now;
+        drawn(now);
+        compare(now);
+      };
       const double widest = std::log(bench.screen.Map().Camera().WidestMetersPerMillimeter());
       int faded = 0;
       for (int step = 0; step < 200 && bench.screen.Map().Camera().Target().logScale < widest; ++step)
       {
         bench.Pinch(1.0f / 1.10f);
         static_cast<void>(bench.Frame());
-        compare(drawn());
+        compareNext();
         // A tag that found or lost its room fades on the clock, a frame each 16 ms (D228).
         for (int frame = 0; frame < 30 && bench.screen.Map().Scene().fading; ++frame)
         {
           static_cast<void>(bench.Wait(16));
-          compare(drawn());
+          compareNext();
           faded += frame == 0 ? 1 : 0;
         }
         Assert::IsFalse(bench.screen.Map().Scene().fading, L"A fade ends");
@@ -2297,8 +2305,9 @@ public:
       const CommonLogic::Vec2 seat = bench.valen.BodyPositionAt(bench.cradle, bench.now.InSeconds());
       std::optional<BodyId> nearest;
       double least = std::numeric_limits<double>::max();
-      for (std::uint16_t index = 0; index < bench.valen.BodyCount(); ++index)
+      for (std::size_t each = 0; each < bench.valen.BodyCount(); ++each)
       {
+        const auto index = static_cast<std::uint16_t>(each);
         const double meters = CommonLogic::Distance(seat, bench.valen.BodyPositionAt(BodyId{index}, bench.now.InSeconds()));
         if (BodyId{index} != bench.cradle && meters < least)
         {

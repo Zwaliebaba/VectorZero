@@ -201,8 +201,8 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     disc.weight = Smooth(static_cast<float>(SCENE_FOLD_LEAST_RATIO), static_cast<float>(SCENE_FOLD_MOST_RATIO), static_cast<float>(ratio));
     bodyWeight[disc.body->index] = disc.weight;
     const std::uint32_t key = SceneKeyOf(disc);
-    const auto remembered = last.ownDisc.find(key);
-    const bool wasOwn = remembered != last.ownDisc.end() ? remembered->second : disc.weight >= SCENE_OWN_DISC_WEIGHT;
+    const bool* remembered = last.ownDisc.Find(key);
+    const bool wasOwn = remembered != nullptr ? *remembered : disc.weight >= SCENE_OWN_DISC_WEIGHT;
     const bool own = wasOwn ? disc.weight >= SCENE_FOLDED_WEIGHT : disc.weight >= SCENE_OWN_DISC_WEIGHT;
     scene.memory.ownDisc[key] = own;
     if (!own)
@@ -536,9 +536,9 @@ SystemScene BuildSystemScene(const SceneInput& _input)
         };
         // The corner it took last frame first, while that is still free (M40); then the rest in order.
         std::array<std::size_t, 4> tries = {0, 1, 2, 3};
-        if (const auto remembered = last.tagCorner.find(key); remembered != last.tagCorner.end() && remembered->second < 4)
+        if (const std::uint8_t* remembered = last.tagCorner.Find(key); remembered != nullptr && *remembered < 4)
         {
-          std::ranges::rotate(tries.begin(), tries.begin() + remembered->second, tries.begin() + remembered->second + 1);
+          std::ranges::rotate(tries.begin(), tries.begin() + *remembered, tries.begin() + *remembered + 1);
         }
         for (const std::size_t corner : tries)
         {
@@ -588,20 +588,20 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     // second (D228). A tag new to the scene, come in by its weight or across the edge, takes its share
     // at once: those are faded already, or slide.
     const float target = placed.has_value() ? 1.0f : 0.0f;
-    const auto before = last.tagRoom.find(key);
+    const SceneMemory::TagRoom* before = last.tagRoom.Find(key);
     float share = target;
-    if (before != last.tagRoom.end() && _input.clockSeconds.has_value() && last.clockSeconds.has_value())
+    if (before != nullptr && _input.clockSeconds.has_value() && last.clockSeconds.has_value())
     {
       const double step = std::max(*_input.clockSeconds - *last.clockSeconds, 0.0) / SCENE_TAG_FADE_SECONDS;
-      share = before->second.share + std::clamp(target - before->second.share, static_cast<float>(-step), static_cast<float>(step));
+      share = before->share + std::clamp(target - before->share, static_cast<float>(-step), static_cast<float>(step));
     }
     const float weight = isDisc ? scene.discs[candidate.disc].weight : 1.0f;
     if (!placed.has_value())
     {
       // Out of room: fading where it last stood beside its body, over what took the room, and holding none.
-      if (share > 0.0f && before != last.tagRoom.end())
+      if (share > 0.0f && before != nullptr)
       {
-        SceneMemory::TagRoom room = before->second;
+        SceneMemory::TagRoom room = *before;
         room.share = share;
         SceneTag tag;
         tag.disc = candidate.disc;

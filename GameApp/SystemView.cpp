@@ -380,6 +380,7 @@ std::vector<SystemView::KeyTarget> SystemView::KeyTargets() const
   }
   std::ranges::stable_sort(tags, {}, &std::pair<float, KeyTarget>::first);
   std::vector<KeyTarget> targets;
+  targets.reserve(tags.size() + m_drawnEdges.size());
   for (const auto& [apart, target] : tags)
   {
     targets.push_back(target);
@@ -398,6 +399,8 @@ ScaleReadout ReadScaleReadout(double _metersPerMillimeter, std::int32_t _delaySc
   constexpr double MILLION_KILOMETERS = 1.0e9;
   constexpr double TENTH_AU = CommonLogic::METERS_PER_AU * 0.1;
   constexpr std::array<double, 3> STEPS = {1.0, 2.0, 5.0};
+  constexpr std::array<double, 4> METER_DECADES = {1.0e7, 1.0e8, 1.0e9, 1.0e10}; // 10,000 km up to a tenth of an AU
+  constexpr std::array<double, 5> AU_DECADES = {0.1, 1.0, 10.0, 100.0, 1000.0};
   ScaleReadout readout;
   const auto consider = [&](double _meters)
   {
@@ -406,7 +409,7 @@ ScaleReadout ReadScaleReadout(double _metersPerMillimeter, std::int32_t _delaySc
       readout.meters = _meters;
     }
   };
-  for (double decade = 1.0e7; decade < TENTH_AU; decade *= 10.0)
+  for (const double decade : METER_DECADES)
   {
     for (const double step : STEPS)
     {
@@ -417,7 +420,7 @@ ScaleReadout ReadScaleReadout(double _metersPerMillimeter, std::int32_t _delaySc
     }
   }
   double au = 0.0;
-  for (double decade = 0.1; decade < 1.0e4; decade *= 10.0)
+  for (const double decade : AU_DECADES)
   {
     for (const double step : STEPS)
     {
@@ -1311,8 +1314,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     }
     const CommonLogic::Vec2 from = _feed.location.PositionAt(system, seconds);
     std::vector<std::pair<double, std::uint16_t>> bodies;
-    for (std::uint16_t index = 0; index < system.BodyCount(); ++index)
+    for (std::size_t each = 0; each < system.BodyCount(); ++each)
     {
+      const auto index = static_cast<std::uint16_t>(each);
       const bool docked = !_feed.location.flight.has_value() && _feed.location.body.index == index;
       if (!docked)
       {

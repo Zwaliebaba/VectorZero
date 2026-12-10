@@ -26,8 +26,13 @@ constexpr NeuronClient::Size VIEWPORT = {1'920.0f, 1'080.0f};
 constexpr double PIXELS_PER_MILLIMETER = 1'920.0 / 508.0;
 constexpr double DAY_TWO_SECONDS = 48'360.0; // day 2 at 08:26
 constexpr std::int64_t FRAME_MILLISECONDS = 16;
-const double NOTCH = std::log(GameApp::SYSTEM_VIEW_WHEEL_NOTCH_FACTOR);
-const double STEP = std::log(2.0);
+constexpr double STEP = std::numbers::ln2; // a doubling
+
+/// One notch of the wheel, in log scale.
+[[nodiscard]] double Notch() noexcept
+{
+  return std::log(GameApp::SYSTEM_VIEW_WHEEL_NOTCH_FACTOR);
+}
 
 [[nodiscard]] SystemCamera MakeCamera(const CommonLogic::StarSystem& _system, double _timeSeconds)
 {
@@ -87,7 +92,7 @@ public:
     std::int64_t clock = 0;
     for (int notch = 0; notch < 60; ++notch)
     {
-      camera.ZoomBy(-NOTCH, std::nullopt);
+      camera.ZoomBy(-Notch(), std::nullopt);
     }
     Settle(camera, valen, 0.0, clock);
     Assert::AreEqual(camera.WidestMetersPerMillimeter(), camera.MetersPerMillimeter(), 1.0, L"Held at its widest");
@@ -189,7 +194,7 @@ public:
     Assert::IsTrue(hollin.has_value());
     const CommonLogic::Vec2 center = valen.GroupCenterAt(hollin.value_or(CommonLogic::GroupId{}), DAY_TWO_SECONDS);
     const NeuronClient::Point middle = {VIEWPORT.width * 0.5f, VIEWPORT.height * 0.5f};
-    const std::vector<std::vector<double>> inputs = {{STEP}, {-STEP}, {-2.0 * NOTCH}, std::vector<double>(8, -0.25 * NOTCH)};
+    const std::vector<std::vector<double>> inputs = {{STEP}, {-STEP}, {-2.0 * Notch()}, std::vector<double>(8, -0.25 * Notch())};
     int checked = 0;
     for (const std::vector<double>& steps : inputs)
     {
@@ -220,9 +225,9 @@ public:
     whole.Frame({}, 2.0e9, valen, 0.0);
     for (int index = 0; index < 8; ++index)
     {
-      quarters.ZoomBy(0.25 * NOTCH, std::nullopt);
+      quarters.ZoomBy(0.25 * Notch(), std::nullopt);
     }
-    whole.ZoomBy(2.0 * NOTCH, std::nullopt);
+    whole.ZoomBy(2.0 * Notch(), std::nullopt);
     Assert::AreEqual(whole.Target().logScale, quarters.Target().logScale, 1e-12);
   }
 
@@ -237,13 +242,13 @@ public:
     camera.Frame({}, 1.0e20, valen, DAY_TWO_SECONDS);
     const NeuronClient::Point cursor = Drawn(camera, valen, DAY_TWO_SECONDS, at).pixel;
     Assert::IsTrue(cursor.x > 0.0f && cursor.x < VIEWPORT.width && cursor.y > 0.0f && cursor.y < VIEWPORT.height, L"Tessaly in view");
-    camera.ZoomBy(2.0 * NOTCH, cursor);
+    camera.ZoomBy(2.0 * Notch(), cursor);
     std::int64_t clock = 0;
     Settle(camera, valen, DAY_TWO_SECONDS, clock);
     const NeuronClient::Projected drawn = Drawn(camera, valen, DAY_TWO_SECONDS, at);
     Assert::AreEqual(static_cast<double>(cursor.x), static_cast<double>(drawn.pixel.x), 1.0);
     Assert::AreEqual(static_cast<double>(cursor.y), static_cast<double>(drawn.pixel.y), 1.0);
-    Assert::AreEqual(std::log(camera.WidestMetersPerMillimeter()) - 2.0 * NOTCH, camera.Shown().logScale, 1e-12);
+    Assert::AreEqual(std::log(camera.WidestMetersPerMillimeter()) - 2.0 * Notch(), camera.Shown().logScale, 1e-12);
 
     // At 75°, the top of the view looks past the horizon: the focus moves at most four camera distances.
     SystemCamera tilted = MakeCamera(valen, DAY_TWO_SECONDS);
@@ -251,7 +256,7 @@ public:
     tilted.Frame({}, 1.0e9, valen, DAY_TWO_SECONDS);
     const double distance = tilted.CameraAt(valen, DAY_TWO_SECONDS, VIEWPORT, PIXELS_PER_MILLIMETER).Distance();
     const CommonLogic::Vec2 before = tilted.FocusAt(valen, DAY_TWO_SECONDS);
-    tilted.ZoomBy(NOTCH, NeuronClient::Point{VIEWPORT.width * 0.5f, 1.0f});
+    tilted.ZoomBy(Notch(), NeuronClient::Point{VIEWPORT.width * 0.5f, 1.0f});
     Settle(tilted, valen, DAY_TWO_SECONDS, clock);
     const CommonLogic::Vec2 after = tilted.FocusAt(valen, DAY_TWO_SECONDS);
     Assert::IsTrue(std::isfinite(after.x) && std::isfinite(after.y), L"No NaN");
@@ -302,7 +307,7 @@ public:
     const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
     SystemCamera camera = MakeCamera(valen, 0.0);
     camera.Frame({}, 1.0e9, valen, 0.0);
-    camera.ZoomBy(3.0 * NOTCH, std::nullopt);
+    camera.ZoomBy(3.0 * Notch(), std::nullopt);
     std::int64_t clock = 0;
     while (clock < 48)
     {
@@ -310,15 +315,15 @@ public:
     }
     const double reversed = camera.Shown().logScale;
     Assert::IsTrue(reversed < std::log(1.0e9), L"Partway in");
-    camera.ZoomBy(-3.0 * NOTCH, std::nullopt);
-    Assert::AreEqual(reversed + 3.0 * NOTCH, camera.Target().logScale, 1e-12);
+    camera.ZoomBy(-3.0 * Notch(), std::nullopt);
+    Assert::AreEqual(reversed + 3.0 * Notch(), camera.Target().logScale, 1e-12);
     double last = reversed;
     while (camera.Advance(clock += FRAME_MILLISECONDS, valen, 0.0) && clock < 5'000)
     {
       Assert::IsTrue(camera.Shown().logScale >= last, L"Never further in after the reversal");
       last = camera.Shown().logScale;
     }
-    Assert::AreEqual(reversed + 3.0 * NOTCH, camera.Shown().logScale, 1e-12);
+    Assert::AreEqual(reversed + 3.0 * Notch(), camera.Shown().logScale, 1e-12);
   }
 
   // M7: at either clamp the overflow is discarded, so the reverse step moves at once.
@@ -361,7 +366,7 @@ public:
       bool sampled = false;
       bool panned = false;
       bool widened = false;
-      camera.ZoomBy(2.0 * NOTCH, NeuronClient::Point{1'400.0f, 300.0f});
+      camera.ZoomBy(2.0 * Notch(), NeuronClient::Point{1'400.0f, 300.0f});
       for (int frame = 1; frame < 2'000; ++frame)
       {
         const auto now = static_cast<std::int64_t>(std::llround(frame * 1000.0 / _framesPerSecond));
@@ -380,7 +385,7 @@ public:
         if (!widened && now >= 250)
         {
           static_cast<void>(camera.Advance(250, valen, 0.0));
-          camera.ZoomBy(-3.0 * NOTCH, std::nullopt);
+          camera.ZoomBy(-3.0 * Notch(), std::nullopt);
           widened = true;
         }
         if (!camera.Advance(now, valen, 0.0) && widened)

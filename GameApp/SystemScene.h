@@ -6,10 +6,10 @@
 #include "StarSystem.h"
 #include "Vec2.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -119,12 +119,44 @@ struct SceneDisc
 /// A thing of the scene by what it is, not where it falls in the list: kind, then index.
 [[nodiscard]] std::uint32_t SceneKeyOf(const SceneDisc& _disc) noexcept;
 
+/// A latch for each thing of the scene, by its key (SceneKeyOf), held in key order. A sorted vector
+/// rather than a std::map: the standard library's map can allocate, and so throw, as it moves, and
+/// the scene and its memory move every frame.
+template <typename T> class SceneLatches
+{
+public:
+  /// The latch for _key, or null where it has none.
+  [[nodiscard]] const T* Find(std::uint32_t _key) const noexcept
+  {
+    const auto at = std::ranges::lower_bound(m_entries, _key, std::ranges::less{}, &Entry::key);
+    return at != m_entries.end() && at->key == _key ? &at->value : nullptr;
+  }
+  /// The latch for _key, made with its default where it has none.
+  T& operator[](std::uint32_t _key)
+  {
+    auto at = std::ranges::lower_bound(m_entries, _key, std::ranges::less{}, &Entry::key);
+    if (at == m_entries.end() || at->key != _key)
+    {
+      at = m_entries.insert(at, Entry{_key, T{}});
+    }
+    return at->value;
+  }
+
+private:
+  struct Entry
+  {
+    std::uint32_t key = 0;
+    T value{};
+  };
+  std::vector<Entry> m_entries;
+};
+
 /// What carries from one drawn frame to the next: the discrete switches, each latched so that a pose
 /// held still draws the same at any frame rate (M35, M40). Saved with the session's pose.
 struct SceneMemory
 {
-  std::map<std::uint32_t, bool> ownDisc;           // a moon: whether it was drawn as its own
-  std::map<std::uint32_t, std::uint8_t> tagCorner; // a tag: the corner beside its disc it took
+  SceneLatches<bool> ownDisc;           // a moon: whether it was drawn as its own
+  SceneLatches<std::uint8_t> tagCorner; // a tag: the corner beside its disc it took
   /// A tag's share of its room, 0 to 1, and where and what it was last placed, which a tag fading out
   /// of a room it lost is drawn by (D228).
   struct TagRoom
@@ -135,7 +167,7 @@ struct SceneMemory
     NeuronClient::Rect offset; // from its body's centre
     bool leader = false;
   };
-  std::map<std::uint32_t, TagRoom> tagRoom;
+  SceneLatches<TagRoom> tagRoom;
   std::optional<double> clockSeconds; // the clock the shares were last moved at
 };
 

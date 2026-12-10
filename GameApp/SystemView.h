@@ -228,6 +228,7 @@ public:
   [[nodiscard]] std::vector<MapMark> EdgeMarks() const
   {
     std::vector<MapMark> pointed;
+    pointed.reserve(m_drawnEdges.size());
     for (const EdgeTag& edge : m_drawnEdges)
     {
       pointed.push_back(edge.mark);
@@ -241,7 +242,7 @@ public:
     m_pendingGlide = _frame;
   }
   /// The next frame puts the view on _pose exactly, as the player left it (M27): the end of a glide out.
-  void PlacePose(const MapPose& _pose) noexcept
+  void PlacePose(const MapPose& _pose)
   {
     m_pendingPose = _pose;
     // The latches go with the pose (M27, M35): the tags land where they stood.
@@ -268,7 +269,7 @@ public:
     m_latch.swallowWheelSince = _atMilliseconds;
   }
   /// Ends any ease where the view was last drawn, and returns that pose (M29): where a glide in starts.
-  [[nodiscard]] MapPose HoldPose() noexcept
+  [[nodiscard]] MapPose HoldPose()
   {
     m_camera.Hold();
     m_heldMemory = m_sceneMemory;

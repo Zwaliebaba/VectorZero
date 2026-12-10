@@ -3,6 +3,7 @@
 #include "SystemZoom.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace GameApp
 {
@@ -75,7 +76,7 @@ void SystemZoom::Reverse(ZoomStage _to, std::int64_t _milliseconds) noexcept
   const double gone = Share(_milliseconds);
   m_stage = _to;
   m_from.reset();
-  m_startedMilliseconds = _milliseconds - static_cast<std::int64_t>((1.0 - gone) * static_cast<double>(ZOOM_MILLISECONDS) + 0.5);
+  m_startedMilliseconds = _milliseconds - std::llround((1.0 - gone) * static_cast<double>(ZOOM_MILLISECONDS));
 }
 
 void SystemZoom::Tick(std::int64_t _milliseconds) noexcept

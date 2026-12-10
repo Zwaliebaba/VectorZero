@@ -37,6 +37,19 @@ constexpr double MID_ZOOM = 5.6e8;
 constexpr double HOLLIN_GROUP = 1.4e7;
 constexpr float TARGET_PIXELS = 34.0f; // 9 mm at the desktop's density
 
+/// The scales from _from up to, not including, _to, each _factor times the one before: a zoom swept
+/// in even steps.
+[[nodiscard]] std::vector<double> Sweep(double _from, double _to, double _factor)
+{
+  std::vector<double> scales;
+  while (_from < _to)
+  {
+    scales.push_back(_from);
+    _from *= _factor;
+  }
+  return scales;
+}
+
 /// A scene of _system on day 2, looking at _focus at _metersPerMillimeter, on the desktop.
 struct SceneAt
 {
@@ -351,8 +364,10 @@ public:
     {
       // Find a scale where the moon's weight is at the switch, then wobble round it by 3% each way.
       double scale = HOLLIN_GROUP;
-      for (Viewer probe(valen); scale < MID_ZOOM; scale *= 1.01)
+      Viewer probe(valen);
+      for (const double each : Sweep(HOLLIN_GROUP, MID_ZOOM, 1.01))
       {
+        scale = each;
         probe.Look(HollinAt(valen), scale);
         const GameApp::SystemScene scene = probe.Build();
         const auto disc = std::ranges::find_if(scene.discs, [&](const SceneDisc& _disc) { return _disc.body == valen.FindBody(moon); });
@@ -388,7 +403,7 @@ public:
     const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
     Viewer viewer(valen);
     std::vector<float> last;
-    for (double scale = 1.0e6; scale < 1.0e11; scale *= 1.10)
+    for (const double scale : Sweep(1.0e6, 1.0e11, 1.10))
     {
       viewer.Look(HollinAt(valen), scale);
       const GameApp::SystemScene scene = viewer.Build();
@@ -456,7 +471,7 @@ public:
     viewer.pixelsPerMillimeter = 10.0;
     viewer.selected = valen.FindBody("Veil");
     int pips = 0;
-    for (double scale = HOLLIN_GROUP; scale < 3.0e11; scale *= 1.10)
+    for (const double scale : Sweep(HOLLIN_GROUP, 3.0e11, 1.10))
     {
       viewer.Look(HollinAt(valen), scale);
       const GameApp::SystemScene scene = viewer.Build();
@@ -468,11 +483,12 @@ public:
           continue;
         }
         ++pips;
+        const NeuronClient::Point pip = *disc.pip;
         for (const NeuronClient::Point other : at)
         {
-          Assert::IsTrue(std::hypot(disc.pip->x - other.x, disc.pip->y - other.y) >= 10.0f - 1e-3f, L"1 mm apart");
+          Assert::IsTrue(std::hypot(pip.x - other.x, pip.y - other.y) >= 10.0f - 1e-3f, L"1 mm apart");
         }
-        at.push_back(*disc.pip);
+        at.push_back(pip);
         if (disc.pipPickable && disc.foldedInto.has_value())
         {
           Assert::IsTrue(scene.discs[*disc.foldedInto].radiusPixels >= 20.0f, L"Pickable on a primary 2 mm in radius");
@@ -557,8 +573,9 @@ public:
       return t * t * (3.0 - 2.0 * t);
     };
     std::array<bool, 3> passed = {false, false, false}; // e about 0.3, 0.5 and 1.0 were seen
-    for (double x = 0.0; x < 3.0e12; x += 4.0e9)
+    for (int step = 0; step < 750; ++step)              // 0 to 3e12 m in steps of 4e9
     {
+      const double x = step * 4.0e9;
       Viewer viewer(valen);
       viewer.Look({x, 0.0}, 5.0e9);
       const GameApp::SystemScene scene = viewer.Build();
@@ -586,7 +603,7 @@ public:
     // tap target does not change through the fade.
     const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
     int between = 0;
-    for (double scale = HOLLIN_GROUP; scale < FULL_SYSTEM; scale *= 1.10)
+    for (const double scale : Sweep(HOLLIN_GROUP, FULL_SYSTEM, 1.10))
     {
       Viewer viewer(valen);
       viewer.Look(HollinAt(valen), scale);
