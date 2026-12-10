@@ -125,9 +125,8 @@ std::string FormatRunTime(SimTime _time, SimDuration _startSinceMonday)
 
 std::string_view VisitsHeader() noexcept
 {
-  return "visit,start,end,length_seconds,entries_shown,actions_taken,expected_reports_landed,"
-         "expected_opened_with_nothing_to_decide,timeline_opened_with_nothing_to_decide,wanted_this_visit,wants_next_visit,counts,"
-         "delay_scale_hundredths,start_local,end_local";
+  return "visit,start,end,length_seconds,actions_taken,wanted_this_visit,wants_next_visit,counts,delay_scale_hundredths,start_local,"
+         "end_local";
 }
 
 std::string_view ChoicesHeader() noexcept
@@ -148,11 +147,9 @@ std::string BeliefsHeader(std::int32_t _delayScaleHundredths)
 
 std::string FormatVisit(const VisitRecord& _visit, SimDuration _startSinceMonday)
 {
-  return std::format("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", _visit.visit, FormatRunTime(_visit.start, _startSinceMonday),
-                     FormatRunTime(_visit.end, _startSinceMonday), Seconds(_visit.end - _visit.start), _visit.entriesShown,
-                     _visit.actionsTaken, _visit.expectedReportsLanded, YesNo(_visit.expectedOpenedWithNothingToDecide),
-                     YesNo(_visit.timelineOpenedWithNothingToDecide), YesNo(_visit.wantedThisVisit), YesNo(_visit.wantsNextVisit),
-                     YesNo(_visit.counts), _visit.delayScaleHundredths,
+  return std::format("{},{},{},{},{},{},{},{},{},{},{}", _visit.visit, FormatRunTime(_visit.start, _startSinceMonday),
+                     FormatRunTime(_visit.end, _startSinceMonday), Seconds(_visit.end - _visit.start), _visit.actionsTaken,
+                     YesNo(_visit.wantedThisVisit), YesNo(_visit.wantsNextVisit), YesNo(_visit.counts), _visit.delayScaleHundredths,
                      FormatLocalTime(_visit.startWallMilliseconds, _visit.startUtcOffsetMinutes),
                      FormatLocalTime(_visit.endWallMilliseconds, _visit.endUtcOffsetMinutes));
 }

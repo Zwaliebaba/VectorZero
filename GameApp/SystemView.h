@@ -4,7 +4,7 @@
 #include "Framing.h"
 #include "MapIntent.h"
 #include "MapMarks.h"
-#include "MapScreen.h"
+#include "MapResult.h"
 #include "PerspectiveCamera.h"
 #include "SeatFeed.h"
 #include "StarSystem.h"

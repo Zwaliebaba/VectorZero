@@ -316,8 +316,6 @@ public:
     // Not yet confirmed: the region holds, as it began.
     Assert::IsTrue(known.doctrine.AnswerTo(CommonLogic::SituationKind::SettlementUnderAssault) == CommonLogic::Response::Hold);
     Assert::AreEqual(std::size_t{1}, known.inFlight.size());
-    Assert::AreEqual(L"Settlement under assault: evacuate and scuttle — in force there 12:05, confirmed here 17:05",
-                     GameApp::ChangeText(known.inFlight[0], bench.Now()).c_str());
   }
 
   // A threat whose clock waits on a siege nobody has heard begin reads "Watch: no siege heard", on
@@ -344,57 +342,6 @@ public:
 
     ledger.rows[0].mark = CommonLogic::LedgerMark::NotYetHeard;
     Assert::AreEqual(L"too late", GameApp::LedgerText(ledger, now, L"Brask")[1].mark.c_str());
-  }
-
-  // The top bar names the ship the seat rides with (Interface.md 5.1): "aboard the court ship", and
-  // in its popover where the ship is bound and when it arrives, or where it is docked. A seat that
-  // rides with no force is where it is, as the delay bar says it.
-  TEST_METHOD(TheTopBarSaysWhichShipTheSeatRides)
-  {
-    const SeatBench bench;
-    GameApp::SeatFeed feed = bench.Feed();
-    Assert::AreEqual(L"at Halla", GameApp::AboardText(feed).c_str());
-    Assert::AreEqual(L"at Halla", GameApp::SeatPlaceText(feed).c_str());
-
-    CommonLogic::SeatBrief brief = bench.Brief();
-    constexpr CommonLogic::ForceId COURT_SHIP{4};
-    brief.forces.push_back({COURT_SHIP, PlaceId{9}, "the court ship"});
-    brief.aboard = COURT_SHIP;
-    feed.brief = &brief;
-    Assert::AreEqual(L"aboard the court ship", GameApp::AboardText(feed).c_str());
-    Assert::AreEqual(L"aboard the court ship at Halla", GameApp::SeatPlaceText(feed).c_str());
-
-    CommonLogic::Flight flight;
-    flight.from = feed.location.body;
-    flight.to = Body(*feed.system, "Vesper Works");
-    flight.departure = Tuesday(7, 0);
-    flight.arrival = Tuesday(31, 0);
-    feed.location.flight = flight;
-    Assert::AreEqual(L"aboard the court ship", GameApp::AboardText(feed).c_str());
-    Assert::AreEqual(L"aboard the court ship, bound for Vesper Works, arriving Wed 07:00", GameApp::SeatPlaceText(feed).c_str());
-    Assert::AreEqual(L"on the way to Vesper Works, arriving Wed 07:00", GameApp::WhereText(feed).c_str());
-  }
-
-  // All quiet with something due, and something handled (Interface.md 5.2, rule 6): "Since {last
-  // visit}: …", the start of the last visit from VisitTracker; before any visit has ended, "Lately".
-  TEST_METHOD(AllQuietSaysWhatWasHandledSinceTheLastVisit)
-  {
-    const SeatBench bench;
-    GameApp::SeatFeed feed = bench.Feed();
-    CommonLogic::Briefing briefing = GameApp::ReadSeatBriefing(feed);
-    std::erase_if(briefing.cards, [](const CommonLogic::BriefingCard& _card)
-                  { return _card.group != CommonLogic::BriefingGroup::HandledForYou || _card.overdue; });
-    Assert::IsFalse(briefing.cards.empty(), L"the Farpoint example has something handled for you");
-    briefing.nextNews = Tuesday(12, 5);
-    const std::wstring handled = GameApp::CardTextOf(briefing.cards.front(), feed).title;
-
-    GameApp::Headline headline = GameApp::HeadlineOf(briefing, feed, 0);
-    Assert::AreEqual(L"All quiet. Next news at 12:05.", headline.title.c_str());
-    Assert::AreEqual((L"Nothing needs you. Lately: " + handled + L".").c_str(), headline.line.c_str());
-
-    feed.lastVisit = Tuesday(-2, 40);
-    headline = GameApp::HeadlineOf(briefing, feed, 0);
-    Assert::AreEqual((L"Nothing needs you. Since Mon 22:40: " + handled + L".").c_str(), headline.line.c_str());
   }
 
   // A convoy is named by its route, from where it loaded to where it is bound (the owner's decision
@@ -444,20 +391,6 @@ public:
     Assert::AreEqual(L"20,000", GameApp::GroupedText(20'000).c_str());
     Assert::AreEqual(L"0.3 g", GameApp::ThrustText(300).c_str());
     Assert::AreEqual(L"1 g", GameApp::ThrustText(1'000).c_str());
-  }
-
-  TEST_METHOD(ReportsThatLandedBetweenVisitsAreCounted)
-  {
-    SeatBench bench;
-    CommonLogic::Order order;
-    order.id = 1;
-    order.kind = CommonLogic::OrderKind::Operation;
-    CommonLogic::Expectation early{CommonLogic::OperationMoment::Leaves, Tuesday(8, 0), Tuesday(8, 0), Tuesday(8, 0), false};
-    CommonLogic::Expectation late{CommonLogic::OperationMoment::Arrives, Tuesday(12, 0), Tuesday(12, 0), Tuesday(12, 0), false};
-    CommonLogic::Expectation unheard{CommonLogic::OperationMoment::Acts, Tuesday(13, 0), Tuesday(13, 0), std::nullopt, false};
-    bench.View().Record(order, {}, {early, late, unheard});
-    Assert::AreEqual(std::uint32_t{1}, GameApp::ReportsLanded(bench.View(), Tuesday(9, 0), Tuesday(12, 0)));
-    Assert::AreEqual(std::uint32_t{2}, GameApp::ReportsLanded(bench.View(), Tuesday(7, 0), Tuesday(14, 0)));
   }
 
   TEST_METHOD(DecisionsSentInAVisitAreCountedAndAskingIsNotOne)
@@ -548,13 +481,9 @@ public:
     GameApp::RunMarks marks;
     marks.counting = false;
     marks.delayScaleHundredths = 500;
-    const CommonLogic::VisitRecord record = GameApp::MakeVisitRecord(visit, marks, {3, 2, 1, true}, {});
+    const CommonLogic::VisitRecord record = GameApp::MakeVisitRecord(visit, marks, {2}, {});
     Assert::AreEqual(Tuesday(7, 30).InMilliseconds(), record.end.InMilliseconds());
-    Assert::AreEqual(std::uint32_t{3}, record.entriesShown);
     Assert::AreEqual(std::uint32_t{2}, record.actionsTaken);
-    Assert::AreEqual(std::uint32_t{1}, record.expectedReportsLanded);
-    // What's coming holds both the expected list and the timeline (S4.16).
-    Assert::IsTrue(record.expectedOpenedWithNothingToDecide && record.timelineOpenedWithNothingToDecide);
     Assert::IsTrue(record.wantedThisVisit == std::optional<bool>{true} && !record.wantsNextVisit.has_value());
     Assert::IsFalse(record.counts);
     Assert::AreEqual(500, record.delayScaleHundredths);
@@ -588,6 +517,43 @@ public:
     numberedSecond.visit = 2;
     const std::string expected = std::string(CommonLogic::VisitsHeader()) + "\r\n" + CommonLogic::FormatVisit(numberedFirst, desk) +
                                  "\r\n" + CommonLogic::FormatVisit(numberedSecond, desk) + "\r\n";
+    Assert::AreEqual(expected.c_str(), text.c_str());
+    std::filesystem::remove_all(folder, error);
+  }
+
+  // A Visits.csv begun by an older build, under another header, is set aside whole as Visits-old.csv
+  // and a new file begun, whose visits are numbered after the old file's (ADR-038).
+  TEST_METHOD(AVisitsCsvUnderAnotherHeaderIsSetAside)
+  {
+    const std::filesystem::path folder = std::filesystem::temp_directory_path() / L"VectorZeroVisitsSetAsideTest";
+    std::error_code error;
+    std::filesystem::remove_all(folder, error);
+    Assert::IsTrue(std::filesystem::create_directories(folder, error));
+    const std::string older = "visit,start,end,entries_shown\r\n1,a,b,0\r\n2,c,d,0\r\n";
+    {
+      std::ofstream file(folder / GameApp::VISITS_FILE_NAME, std::ios::binary);
+      file.write(older.data(), static_cast<std::streamsize>(older.size()));
+    }
+
+    CommonLogic::VisitRecord visit;
+    visit.start = Tuesday(7, 0);
+    visit.end = Tuesday(7, 30);
+    const CommonLogic::SimDuration desk = CommonLogic::RunStartSinceMonday(CommonLogic::SystemKind::Arden);
+    Assert::IsTrue(GameApp::AppendVisit(folder, visit, desk));
+    Assert::IsTrue(GameApp::AppendVisit(folder, visit, desk));
+
+    std::ifstream setAside(folder / GameApp::OLD_VISITS_FILE_NAME, std::ios::binary);
+    Assert::AreEqual(older.c_str(), std::string((std::istreambuf_iterator<char>(setAside)), std::istreambuf_iterator<char>()).c_str());
+    setAside.close();
+    std::ifstream file(folder / GameApp::VISITS_FILE_NAME, std::ios::binary);
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    file.close();
+    CommonLogic::VisitRecord third = visit;
+    third.visit = 3;
+    CommonLogic::VisitRecord fourth = visit;
+    fourth.visit = 4;
+    const std::string expected = std::string(CommonLogic::VisitsHeader()) + "\r\n" + CommonLogic::FormatVisit(third, desk) + "\r\n" +
+                                 CommonLogic::FormatVisit(fourth, desk) + "\r\n";
     Assert::AreEqual(expected.c_str(), text.c_str());
     std::filesystem::remove_all(folder, error);
   }

@@ -118,6 +118,14 @@ G1B reads weeks 2 and 3 as G0 reads week 1, and D158 adds a measure G0 did not h
 
 **Tests.** `GameAppTests`' `SeatReadingTests` gains `DecisionsSentInAVisitAreCountedAndAskingIsNotOne`: of a build, a request for detail and an opportunity taken in one visit, two are decisions, and a visit in which the seat only asked is empty. `Tools/G0Report/TestReport.py` gains two cases on its fixture, whose `actions_taken` is now set by hand: two of week 1's nine visits are empty, and `--weeks` prints weeks 1 to 4.
 
+## Amended, 10 December 2026: four columns go, and an older file is set aside (D238)
+
+`Visits.csv` loses the four columns nothing has filled since the seat screens went (SA.9): `entries_shown` and `expected_reports_landed`, always zero, and `expected_opened_with_nothing_to_decide` and `timeline_opened_with_nothing_to_decide`, always "no". `expected_reports_landed` was still computed (`GameApp::ReportsLanded`), but an expected report exists only for an operation the player sent, and no screen sends one since SA.9, so it could not be anything but zero. The header is now `visit,start,end,length_seconds,actions_taken,wanted_this_visit,wants_next_visit,counts,delay_scale_hundredths,start_local,end_local`. The columns G0 and G1B read keep their names and meanings; their places move.
+
+**A file begun under another header is set aside, not appended to.** Before it adds a row, `GameApp::AppendVisit` reads the file's header, and when it is not the writer's it renames the file `Visits-old.csv`, or `Visits-old-2.csv` and on if that is taken, and begins a new one. The new file numbers its visits after those of every file set aside, so a visit's number stays unique in the run folder. `Tools/G0Report/Report.py` reads every `Visits-old*.csv` with `Visits.csv`, each by its own header, and orders the visits by their numbers. This replaces the earlier rule that an older file keeps its header and gains rows wider than it.
+
+**Tests.** `SeatReadingTests`' `AVisitsCsvUnderAnotherHeaderIsSetAside`: a file in another header is set aside whole and the two visits after it are numbered 3 and 4. `VisitLogTests` and `RunLogTests` pin the new header and rows. `TestReport.py`'s `test_a_visits_file_set_aside_is_read_with_the_new_one` splits the fixture's week across an older-header `Visits-old.csv` and a new `Visits.csv`, and reads the same week from the two as from one.
+
 ## What it forecloses
 
 - Counting G0's returns by the run's clock.

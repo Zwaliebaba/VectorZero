@@ -39,14 +39,12 @@ struct TopBarFacts
   std::optional<double> wallSeconds; // the wall clock while the screen is awake, for a changed figure's flash
   CommonLogic::SimTime now;
   CommonLogic::SimDuration startSinceMonday;
-  bool offersBriefing = false; // "Briefing", the way to the seat screens while they stand (ADR-035)
 };
 
 /// What the top bar asks for on one frame.
 struct TopBarResult
 {
   std::optional<SystemTab> chosen; // a tab tapped, or its key pressed: 1 for the outpost, 2 for the map
-  bool briefing = false;
 };
 
 /// How much of each store the top bar shows (D201): a store never leaves the bar. Where both do not fit,

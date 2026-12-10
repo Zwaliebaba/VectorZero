@@ -111,9 +111,6 @@
     <ClInclude Include="MapCaption.h">
       <Filter>Map</Filter>
     </ClInclude>
-    <ClInclude Include="MapCamera.h">
-      <Filter>Map</Filter>
-    </ClInclude>
     <ClInclude Include="SystemCamera.h">
       <Filter>Map</Filter>
     </ClInclude>
@@ -132,7 +129,7 @@
     <ClInclude Include="MapMarks.h">
       <Filter>Map</Filter>
     </ClInclude>
-    <ClInclude Include="MapScreen.h">
+    <ClInclude Include="MapResult.h">
       <Filter>Map</Filter>
     </ClInclude>
     <ClInclude Include="BodyCard.h">
@@ -284,9 +281,6 @@
     <ClCompile Include="MapCaption.cpp">
       <Filter>Map</Filter>
     </ClCompile>
-    <ClCompile Include="MapCamera.cpp">
-      <Filter>Map</Filter>
-    </ClCompile>
     <ClCompile Include="SystemCamera.cpp">
       <Filter>Map</Filter>
     </ClCompile>
@@ -303,9 +297,6 @@
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="MapMarks.cpp">
-      <Filter>Map</Filter>
-    </ClCompile>
-    <ClCompile Include="MapScreen.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="BodyCard.cpp">

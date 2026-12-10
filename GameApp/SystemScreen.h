@@ -31,8 +31,7 @@ inline constexpr std::int64_t STAR_AWAKE_MILLISECONDS = 60'000;
 /// What the system screen asks of the client after a frame.
 struct SystemScreenResult
 {
-  bool briefing = false; // "Briefing": to the seat screens, where they are offered
-  bool queued = false;   // an order was sent; what the screen read is out of date
+  bool queued = false; // an order was sent; what the screen read is out of date
   // A glide is under way, or the map eases: the next frame is due this many milliseconds on, whatever the sim time.
   std::optional<std::int64_t> redrawAfterWallMilliseconds;
   double redrawAfterSimSeconds = LONGEST_REDRAW_SECONDS; // how much sim time may pass before it must be drawn again
@@ -83,12 +82,6 @@ public:
   /// later reports would refuse as older; the next Show reads the new run's view afresh and opens on
   /// its home outpost.
   void ForgetRun() noexcept;
-
-  /// Whether the planet screens and the map offer "Briefing", the way to the seat screens (ADR-035).
-  void OfferBriefing(bool _offered) noexcept
-  {
-    m_offersBriefing = _offered;
-  }
 
   /// The next frame selects _body on the map and shows its card, as a tap on its mark does (D177),
   /// going out to the map first from a planet screen. The card's "View base" glides onto a base.
@@ -245,7 +238,6 @@ private:
   std::optional<MapPose> m_mapPose; // where the player left the map, exactly (Overhaul 2.19, M27, M29)
   std::optional<PendingJump> m_pendingJump;
   std::optional<Ask> m_asked;
-  bool m_offersBriefing = false;
   bool m_opened = false;
   std::optional<std::int64_t> m_starAwakeUntil; // the wall clock until which the star animates (ADR-043)
 };

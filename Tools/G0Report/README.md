@@ -12,6 +12,7 @@ It reads two files the game writes into the run folder:
 | File | Written by | What G0 reads from it |
 |---|---|---|
 | `Visits.csv` | the client, as each visit's record is complete | each visit's length, and its local start, by which it is dated |
+| `Visits-old.csv` | the client, when it finds a `Visits.csv` under an older header: it sets that file aside under this name, or `Visits-old-2.csv` and on, and begins a new one | the same, read by its own header, before the new file's visits |
 | `Milestones.csv` | the server, with the other logs, each time the run is saved | `first-session`: when D50's first session was reached, and what was in flight |
 
 It prints, for the week asked:

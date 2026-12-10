@@ -344,22 +344,12 @@ TopBarResult TopBar::Show(NeuronClient::Ui& _ui, const Rect& _bar, const TopBarF
     }
   }
 
-  // From the right: "Briefing" where it is offered, the day and the time, then the stores.
+  // From the right: the day and the time, then the stores.
   float right = secondRow.right;
   const TextStyle label = Styled(_ui, 0.7f, NeuronClient::FontWeight::Bold);
   const TextStyle value = Styled(_ui, 1.15f, NeuronClient::FontWeight::Bold);
   const TextStyle limit = Styled(_ui, 0.75f, NeuronClient::FontWeight::Regular);
   const float rowMiddle = secondRow.Center().y;
-  if (_facts.offersBriefing)
-  {
-    const float width = std::max(target * 2.2f, _ui.Measure(L"Briefing", tabText, _bar.Width()).width + spacing * 2.0f);
-    if (_ui.Button(NeuronClient::MakeId("top-briefing"), {right - width, rowMiddle - target * 0.5f, right, rowMiddle + target * 0.5f},
-                   L"Briefing", NeuronClient::Emphasis::Quiet))
-    {
-      result.briefing = true;
-    }
-    right -= width + spacing;
-  }
   const float labelHeight = _ui.Measure(L"0", label, _bar.Width()).height;
   const float valueHeight = _ui.Measure(L"0", value, _bar.Width()).height;
   const float top = rowMiddle - (labelHeight + valueHeight) * 0.5f;
