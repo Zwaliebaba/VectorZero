@@ -34,7 +34,6 @@ struct OutToSystem
 /// What the base view asks of the client after a frame.
 struct BaseScreenResult
 {
-  bool close = false;                // "Briefing": back to the seat screens
   bool queued = false;               // a build was queued, an answer or a ship sent, or an offer answered; the snapshot is out of date
   bool sheetOpen = false;            // the site, answer, offer or send sheet is on screen
   std::optional<OutToSystem> system; // a pinch or the wheel out past the base's widest: out to the system map (D165)
@@ -118,13 +117,6 @@ public:
   /// Does what a card of the rail asks: a site opens its sheet, the queue is marked, a place is marked.
   void Jump(const RailJump& _jump) noexcept;
 
-  /// Whether the top bar offers "Briefing", the way to the seat screens. Under --base the base view
-  /// is the only screen, and only the developer is offered the old ones (ADR-035).
-  void OfferBriefing(bool _offered) noexcept
-  {
-    m_offersBriefing = _offered;
-  }
-
   /// Whether the base view is one of the system screen's planet screens (SA.8, D165, D175): it has no
   /// top bar of its own, since the system screen's is shared by both tabs, a pinch out past its widest
   /// goes out to the map, and its rail's jumps are handed to the system screen in the result rather
@@ -174,7 +166,7 @@ public:
   [[nodiscard]] static std::vector<QueueRow> QueueRows(const BaseSnapshot& _base, bool _landscape);
 
 private:
-  void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result);
+  void ShowTopBar(NeuronClient::Ui& _ui, const NeuronClient::Rect& _bar, const BaseSnapshot& _base);
   // Inside the system screen (D179, D180): the large name and its stats, and the queue and the ships
   // as panels of the mockup's style.
   [[nodiscard]] float TitleHeight(const NeuronClient::Ui& _ui) const;
@@ -198,7 +190,6 @@ private:
   AnswerSheet m_answer;
   OfferSheet m_offer;
   SendSheet m_send;
-  bool m_offersBriefing = true;
   bool m_offersSystem = false;
   std::optional<std::array<float, 3>> m_starLight; // right, up and toward, of unit length
   std::optional<double> m_pulseSeconds;            // the wall clock of the pulses, while the screen is awake (D201)

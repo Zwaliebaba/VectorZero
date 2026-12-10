@@ -50,8 +50,8 @@ constexpr std::int32_t SCALE = 100;
     {At(24), 12, "doctrine answered at Farpoint: stand to"},
   };
   logs.visits = {
-    {1, At(1), At(1, 20), 3, 1, 0, false, false, true, true, true, SCALE},
-    {2, At(24), At(24, 30), 4, 1, 1, false, false, true, std::nullopt, true, SCALE},
+    {1, At(1), At(1, 20), 1, true, true, true, SCALE},
+    {2, At(24), At(24, 30), 1, true, std::nullopt, true, SCALE},
   };
 
   ChoiceRecord doctrine;
@@ -154,10 +154,10 @@ public:
   TEST_METHOD(AVisitIsARowOfVisitsCsv)
   {
     const RunLogs logs = FarpointLogs();
-    Assert::AreEqual("1,+0d 01:00:00.000 Mon 08:00,+0d 01:20:00.000 Mon 08:20,1200.000,3,1,0,no,no,yes,yes,yes,100,,",
+    Assert::AreEqual("1,+0d 01:00:00.000 Mon 08:00,+0d 01:20:00.000 Mon 08:20,1200.000,1,yes,yes,yes,100,,",
                      CommonLogic::FormatVisit(logs.visits[0], DESK).c_str());
     // A question left unanswered is an empty field.
-    Assert::AreEqual("2,+1d 00:00:00.000 Tue 07:00,+1d 00:30:00.000 Tue 07:30,1800.000,4,1,1,no,no,yes,,yes,100,,",
+    Assert::AreEqual("2,+1d 00:00:00.000 Tue 07:00,+1d 00:30:00.000 Tue 07:30,1800.000,1,yes,,yes,100,,",
                      CommonLogic::FormatVisit(logs.visits[1], DESK).c_str());
   }
 

@@ -27,11 +27,7 @@ struct VisitRecord
   std::uint32_t visit = 0; // counted from 1, in order
   SimTime start;
   SimTime end;
-  std::uint32_t entriesShown = 0;
   std::uint32_t actionsTaken = 0;
-  std::uint32_t expectedReportsLanded = 0; // expected reports that landed since the last visit
-  bool expectedOpenedWithNothingToDecide = false;
-  bool timelineOpenedWithNothingToDecide = false;
   std::optional<bool> wantedThisVisit; // the two questions at the end of the visit, if answered
   std::optional<bool> wantsNextVisit;
   bool counts = true; // no developer control has been used in the run so far

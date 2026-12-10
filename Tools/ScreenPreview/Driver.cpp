@@ -478,7 +478,6 @@ struct RunBaseScene
       feed.Read(reading.report, reading.received);
       feed.ReadOrders(run.View().Orders());
       feed.ReadResearch(run.View().Research());
-      screen.OfferBriefing(false);
       const CommonLogic::SimDuration start = CommonLogic::SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR);
       GameApp::BaseSnapshot snapshot = feed.Snapshot(now);
       GameApp::BaseOrders baseOrders = feed.Orders(orders, now);

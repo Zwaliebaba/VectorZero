@@ -373,7 +373,6 @@ void Client::ShowDeveloperControls()
       // What the seat was told belongs to the old run; a feed that kept it would refuse the new run's
       // reports, which start again at sim time 0.
       m_systemScreen.ForgetRun();
-      m_lastVisitEnd.reset();
       m_visits.ForgetLast();
     }
     else
@@ -444,18 +443,15 @@ void Client::PassOnVisits()
 {
   for (const Visit& visit : m_visits.TakeFinished())
   {
-    VisitCounts counts = std::exchange(m_counts, VisitCounts{});
+    VisitCounts counts;
     if (m_runHost.seat)
     {
       const SeatFeed feed = m_runHost.seat();
       if (feed.view != nullptr)
       {
-        counts.reportsLanded = ReportsLanded(
-          *feed.view, m_lastVisitEnd.value_or(CommonLogic::SimTime::Start() - CommonLogic::SimDuration::Milliseconds(1)), visit.start.sim);
         counts.actionsTaken = DecisionsSent(*feed.view, visit.start.sim, visit.end.sim);
       }
     }
-    m_lastVisitEnd = visit.end.sim;
     const MapUse mapUse = m_mapUse.Take(visit.start.wallMilliseconds, visit.end.wallMilliseconds);
     // A run that is not saved, beside a kept one, is not logged either (ADR-035).
     if (m_visitLog && m_savePolicy.has_value())

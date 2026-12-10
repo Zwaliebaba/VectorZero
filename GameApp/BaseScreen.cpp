@@ -553,7 +553,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   if (!m_offersSystem)
   {
-    ShowTopBar(_ui, topBar, _base, result);
+    ShowTopBar(_ui, topBar, _base);
   }
 
   const std::optional<std::uint32_t> sheetSite = m_sheet.Site();
@@ -764,7 +764,7 @@ std::optional<OutToSystem> BaseScreen::WentOut(const NeuronClient::Ui& _ui) noex
   return out;
 }
 
-void BaseScreen::ShowTopBar(NeuronClient::Ui& _ui, const Rect& _bar, const BaseSnapshot& _base, BaseScreenResult& _result)
+void BaseScreen::ShowTopBar(NeuronClient::Ui& _ui, const Rect& _bar, const BaseSnapshot& _base)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
@@ -778,23 +778,12 @@ void BaseScreen::ShowTopBar(NeuronClient::Ui& _ui, const Rect& _bar, const BaseS
   const bool twoRows = _bar.Height() > 1.8f * target;
   const Rect firstRow = {_bar.left + spacing, _bar.top, _bar.right - spacing, twoRows ? _bar.top + target : _bar.bottom};
 
-  // "Briefing" at the far right: the way back to the seat screens while they stand (D117), where
-  // they are offered.
-  const float buttonWidth =
-    m_offersBriefing ? std::max(target * 2.2f, _ui.Measure(L"Briefing", bold, _bar.Width()).width + spacing * 2.0f) : 0.0f;
-  const Rect briefing = {firstRow.right - buttonWidth, firstRow.Center().y - target * 0.5f, firstRow.right,
-                         firstRow.Center().y + target * 0.5f};
-  if (m_offersBriefing && _ui.Button(NeuronClient::MakeId("base-briefing"), briefing, L"Briefing", NeuronClient::Emphasis::Secondary))
-  {
-    _result.close = true;
-  }
-  // The clock and the day of the run, left of the button.
   // The time alone, with the day of the run under it, as the top bar counts it.
   const std::wstring clock = ClockTimeText(_base.now, _base.startSinceMonday);
   const std::wstring dayText = std::format(L"day {}", RunDay(_base.now, _base.startSinceMonday));
   // A pixel or two over the measure, so that trailing text is never cut to "…" by rounding.
   const float clockWidth = std::max(_ui.Measure(clock, bold, _bar.Width()).width, _ui.Measure(dayText, regular, _bar.Width()).width) + 2.0f;
-  const float clockRight = m_offersBriefing ? briefing.left - spacing : firstRow.right;
+  const float clockRight = firstRow.right;
   const float textTop = firstRow.Center().y - lineHeight;
   TextStyle boldRight = bold;
   boldRight.align = NeuronClient::TextAlign::Trailing;

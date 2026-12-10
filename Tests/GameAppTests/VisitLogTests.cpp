@@ -97,9 +97,8 @@ TEST_CLASS(VisitLogTests)
 public:
   TEST_METHOD(VisitsCsvHasTheHeaderG0sReportReads)
   {
-    Assert::AreEqual("visit,start,end,length_seconds,entries_shown,actions_taken,expected_reports_landed,"
-                     "expected_opened_with_nothing_to_decide,timeline_opened_with_nothing_to_decide,wanted_this_visit,wants_next_visit,"
-                     "counts,delay_scale_hundredths,start_local,end_local",
+    Assert::AreEqual("visit,start,end,length_seconds,actions_taken,wanted_this_visit,wants_next_visit,counts,delay_scale_hundredths,"
+                     "start_local,end_local",
                      std::string(CommonLogic::VisitsHeader()).c_str());
   }
 
@@ -142,9 +141,9 @@ public:
     const std::vector<std::string>& header = rows.front();
     constexpr std::size_t START = 1;
     constexpr std::size_t LENGTH = 3;
-    constexpr std::size_t COUNTS = 11;
-    constexpr std::size_t START_LOCAL = 13;
-    constexpr std::size_t END_LOCAL = 14;
+    constexpr std::size_t COUNTS = 7;
+    constexpr std::size_t START_LOCAL = 9;
+    constexpr std::size_t END_LOCAL = 10;
     Assert::AreEqual(std::string("length_seconds"), header[LENGTH]);
     Assert::AreEqual(std::string("start_local"), header[START_LOCAL]);
     Assert::AreEqual(std::string("end_local"), header[END_LOCAL]);
