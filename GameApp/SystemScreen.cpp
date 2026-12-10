@@ -111,6 +111,18 @@ std::vector<CommonLogic::BodyId> SystemScreen::Outposts() const
   return bodies;
 }
 
+void SystemScreen::ForgetRun() noexcept
+{
+  m_panes.clear();
+  m_raids.clear();
+  m_card.reset();
+  m_asked.reset();
+  m_pendingJump.reset();
+  m_lastOutpost.reset();
+  m_homeGroup.reset();
+  m_opened = false;
+}
+
 void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, SimDuration _startSinceMonday)
 {
   const CommonLogic::StarSystem& system = *_feed.system;

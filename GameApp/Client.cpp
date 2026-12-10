@@ -370,6 +370,9 @@ void Client::ShowDeveloperControls()
     else if (m_runHost.newRun(request) && m_dev.BeginRun(request, wall, m_clock.Anchor(), m_marks))
     {
       m_devStatus = L"A new run began.";
+      // What the seat was told belongs to the old run; a feed that kept it would refuse the new run's
+      // reports, which start again at sim time 0.
+      m_systemScreen.ForgetRun();
       m_lastVisitEnd.reset();
       m_visits.ForgetLast();
     }

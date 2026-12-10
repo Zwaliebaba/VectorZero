@@ -60,7 +60,7 @@ public:
   /// Reads the seat's latest research report (ADR-031, "research orders"), or nothing while none has
   /// reached it. Only the home outpost's feed shows it, as the Lab stands at home (D89). An item newly
   /// researched is news. Without a report, the Lab's queue is empty and what is researched is what
-  /// the outpost's report says.
+  /// the outpost's report says, whatever an earlier reading held.
   void ReadResearch(const CommonLogic::ResearchReading* _reading);
 
   [[nodiscard]] bool HasReport() const noexcept

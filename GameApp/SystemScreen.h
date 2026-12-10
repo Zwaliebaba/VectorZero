@@ -78,6 +78,12 @@ public:
   SystemScreenResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed, const SeatOrders& _orders,
                           std::int64_t _wallMilliseconds);
 
+  /// Forgets what the seat was told in the run before: every outpost's pane, with its feed, and the
+  /// seat's items. A new run's reports start again at sim time 0, which a feed holding the old run's
+  /// later reports would refuse as older; the next Show reads the new run's view afresh and opens on
+  /// its home outpost.
+  void ForgetRun() noexcept;
+
   /// Whether the planet screens and the map offer "Briefing", the way to the seat screens (ADR-035).
   void OfferBriefing(bool _offered) noexcept
   {

@@ -198,7 +198,14 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
 
 void BaseFeed::ReadResearch(const CommonLogic::ResearchReading* _reading)
 {
-  if (_reading == nullptr || (m_research.has_value() && _reading->report.asOf < m_research->asOf))
+  if (_reading == nullptr)
+  {
+    // The seat has heard nothing of the Lab: whatever this feed held was of another run, and an item
+    // it showed under way would count down past zero for ever (a run begun on the developer page).
+    m_research.reset();
+    return;
+  }
+  if (m_research.has_value() && _reading->report.asOf < m_research->asOf)
   {
     return;
   }
