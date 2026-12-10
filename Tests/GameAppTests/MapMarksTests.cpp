@@ -131,7 +131,7 @@ public:
     assessment.state = TrackState::Held;
     Assert::IsTrue(GameApp::TrackCaption(assessment, now, START_SINCE_MONDAY) == L"Held · seen 3 h 5 min ago");
     assessment.stopTime = At(6);
-    Assert::IsTrue(GameApp::TrackCaption(assessment, now, START_SINCE_MONDAY) == L"Held · stops Mon 13:00");
+    Assert::IsTrue(GameApp::TrackCaption(assessment, now, START_SINCE_MONDAY) == L"Held · stops Day 1 13:00");
     assessment.stopTime.reset();
 
     assessment.state = TrackState::OnRails;
@@ -139,7 +139,7 @@ public:
     assessment.state = TrackState::Bounded;
     Assert::IsTrue(GameApp::TrackCaption(assessment, At(7), START_SINCE_MONDAY) == L"Bounded · dark 5 h");
     assessment.state = TrackState::Lost;
-    Assert::IsTrue(GameApp::TrackCaption(assessment, now, START_SINCE_MONDAY) == L"Lost since Mon 09:00");
+    Assert::IsTrue(GameApp::TrackCaption(assessment, now, START_SINCE_MONDAY) == L"Lost since Day 1 09:00");
   }
 
   // MvpPlan 3.5: a ship is presumed from the moment an order should have landed until it is

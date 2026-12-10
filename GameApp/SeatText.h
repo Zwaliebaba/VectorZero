@@ -32,13 +32,20 @@ inline constexpr std::int64_t RUN_START_HOUR = 7;
 /// The first letter in capitals: "the Pale" at the start of a line.
 [[nodiscard]] std::wstring Capitalized(std::wstring _text);
 
-/// A moment to the minute: "12:05" on the same day as _now, "Wed 02:33" on any other. The run starts
-/// _startSinceMonday after the Monday 00:00 of its first day: 07:00 unless it says otherwise.
+/// The day of the run that _time falls on, counted from 1, as the top bar counts it: the run starts
+/// _startSinceMonday after the 00:00 of its first day, and each day turns at midnight.
+[[nodiscard]] std::int64_t RunDay(CommonLogic::SimTime _time, CommonLogic::SimDuration _startSinceMonday) noexcept;
+
+/// A moment to the minute: "12:05" on the same day as _now, "Wed 02:33" on any other. The old seat
+/// screens' clock: the Ruler's Desk names weekdays, from Monday 07:00 (MvpPlan 3.2).
 [[nodiscard]] std::wstring ClockText(CommonLogic::SimTime _time, CommonLogic::SimTime _now);
+/// A moment to the minute, on the top bar's clock: "12:05" on the same day of the run as _now,
+/// "Day 2 02:33" on any other. The run starts _startSinceMonday after the 00:00 of its first day.
 [[nodiscard]] std::wstring ClockText(CommonLogic::SimTime _time, CommonLogic::SimTime _now, CommonLogic::SimDuration _startSinceMonday);
 
-/// A moment with its day, always: "Tue 12:05".
+/// A moment with its day, always: "Tue 12:05" on the old seat screens' clock.
 [[nodiscard]] std::wstring DayClockText(CommonLogic::SimTime _time);
+/// A moment with its day of the run, always: "Day 2 12:05", the day the top bar shows then.
 [[nodiscard]] std::wstring DayClockText(CommonLogic::SimTime _time, CommonLogic::SimDuration _startSinceMonday);
 
 /// A duration as the game writes one: "14 h 28 min".

@@ -6,6 +6,7 @@
 #include "DesignTokens.h"
 #include "OutpostCues.h"
 #include "SeatText.h"
+#include "TopBar.h"
 
 #include <algorithm>
 #include <array>
@@ -787,10 +788,9 @@ void BaseScreen::ShowTopBar(NeuronClient::Ui& _ui, const Rect& _bar, const BaseS
     _result.close = true;
   }
   // The clock and the day of the run, left of the button.
-  const std::wstring clock = Widen(CommonLogic::FormatClock(_base.now, _base.startSinceMonday));
-  // Days are counted from the run's first Monday, as the clock beside them reads.
-  const auto day = static_cast<std::int64_t>(((_base.now - SimTime{}) + _base.startSinceMonday).InDays()) + 1;
-  const std::wstring dayText = std::format(L"day {}", day);
+  // The time alone, with the day of the run under it, as the top bar counts it.
+  const std::wstring clock = ClockTimeText(_base.now, _base.startSinceMonday);
+  const std::wstring dayText = std::format(L"day {}", RunDay(_base.now, _base.startSinceMonday));
   // A pixel or two over the measure, so that trailing text is never cut to "…" by rounding.
   const float clockWidth = std::max(_ui.Measure(clock, bold, _bar.Width()).width, _ui.Measure(dayText, regular, _bar.Width()).width) + 2.0f;
   const float clockRight = m_offersBriefing ? briefing.left - spacing : firstRow.right;

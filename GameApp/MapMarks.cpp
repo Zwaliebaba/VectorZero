@@ -4,6 +4,7 @@
 
 #include "DrawList.h"
 #include "Framing.h"
+#include "SeatText.h"
 #include "ShipKind.h"
 #include "Tuning.h"
 #include "Units.h"
@@ -21,17 +22,6 @@
 
 namespace GameApp
 {
-
-namespace
-{
-
-/// Times and spans are ASCII.
-[[nodiscard]] std::wstring Widen(std::string_view _text)
-{
-  return {_text.begin(), _text.end()};
-}
-
-} // namespace
 
 std::vector<std::size_t> MarksUnder(std::span<const MapMark> _marks, NeuronClient::Point _point, float _targetPixels)
 {
@@ -87,7 +77,7 @@ std::wstring TrackCaption(const CommonLogic::TrackAssessment& _assessment, Commo
   case CommonLogic::TrackState::Held:
     if (_assessment.stopTime.has_value() && *_assessment.stopTime > _now)
     {
-      return std::format(L"{} · stops {}", look.word, Widen(CommonLogic::FormatClock(*_assessment.stopTime, _startSinceMonday)));
+      return std::format(L"{} · stops {}", look.word, DayClockText(*_assessment.stopTime, _startSinceMonday));
     }
     return std::format(L"{} · seen {} ago", look.word, age);
   case CommonLogic::TrackState::OnRails:
@@ -96,7 +86,7 @@ std::wstring TrackCaption(const CommonLogic::TrackAssessment& _assessment, Commo
   case CommonLogic::TrackState::Lost:
     break;
   }
-  return std::format(L"{} since {}", look.word, Widen(CommonLogic::FormatClock(_assessment.lastSeen, _startSinceMonday)));
+  return std::format(L"{} since {}", look.word, DayClockText(_assessment.lastSeen, _startSinceMonday));
 }
 
 bool IsPresumed(CommonLogic::PlaceId _command, std::span<const CommonLogic::OrderRecord> _orders, CommonLogic::SimTime _now)

@@ -731,7 +731,7 @@ public:
     Assert::IsTrue(snapshot.startSinceMonday == SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR));
     Assert::AreEqual(std::wstring(L"19:55"),
                      GameApp::ClockText(report.asOf + SimDuration::Minutes(55), report.asOf, snapshot.startSinceMonday));
-    Assert::AreEqual(std::wstring(L"Tue 01:00"),
+    Assert::AreEqual(std::wstring(L"Day 2 01:00"),
                      GameApp::ClockText(report.asOf + SimDuration::Hours(6), report.asOf, snapshot.startSinceMonday));
   }
 

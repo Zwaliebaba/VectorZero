@@ -54,6 +54,7 @@ SA.4 built the first week, `MakeFirstWeek`, in Valen, and nothing in the executa
 
 - The rail, the queue and the sheet pass it to the new overloads of `ClockText` and `DayClockText`.
 - The top bar counts days from that Monday too, so day 2 of the first week begins at midnight, not at 19:00.
+- Every time the new screens write, the build and research queues, the rail, the sheets, the cards and the map's captions, names that same day of the run: "12:05" today, "Day 2 10:58" on another day, never a weekday. The weekday was the Ruler's Desk's, and set beside the top bar's "DAY 1" it read as a second clock (amended 10 December 2026).
 - The old seat screens keep 07:00.
 
 The queue now says "New, round the base" for Defences, which stand on no site (D131), instead of a site number that overflowed.
