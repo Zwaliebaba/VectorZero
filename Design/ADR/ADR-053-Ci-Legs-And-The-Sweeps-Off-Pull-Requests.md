@@ -115,6 +115,17 @@ Three things set the time.
 
 The other legs: Debug\|x64 308 s, Debug\|ARM64 330 s, and clang-tidy 227 s and 193 s in its two halves. One run of each kind is not a mean, and a leg's time on main swings by up to about 1.8 times with its runner.
 
+**clang-tidy's halves are not rebalanced by cost.** `RunClangTidy.py` prints each file's seconds and bytes after the run, slowest first, so the split can be read off a log. Measured on this ADR's own pull request, run 48639269806 (c3328c4), from those lines and the steps' times:
+
+| Half | Files | Bytes | clang-tidy, summed over files | Median a file | The step |
+|---|---|---|---|---|---|
+| 1/2 | 107 | 1,538 KB | 1,289 s | 8.2 s | 331 s |
+| 2/2 | 106 | 1,627 KB | 563 s | 4.1 s | 149 s |
+
+- **The first half's runner was slower, not its files.** Its files cost about 2.2 times the second's on every kind of file: the libraries, their tests, the client and the logic alike. Yet its files hold less code, and the same mix of libraries and tests, since taking every second file of the sorted list deals each folder out evenly.
+- **Bytes are a weak proxy for a file's cost.** `SweepTests.cpp` is 17 KB and took 20 s, and `Renderer.cpp` is 18 KB and took 77 s on the slow runner. A split by measured cost would need a committed table of costs that both halves agree on and that ages with every change. The halves' code already differs by under 6%, and the runner here cost 2.2 times.
+- **What the halves do differ in is fixed.** The first half also checks the build shape, about 20 s of the boundary check and a second of the G0 report. In the four whole-tree runs before this one the halves took 192 and 140 s, 207 and 177, 170 and 186, and 227 and 193: the first half last in three, by 30 to 52 s. That is less than one runner's swing, and it is left as it is.
+
 ## What this forecloses
 
 - **A change that breaks D57 can merge green.** Main's push shows it right after the merge, as main's ARM64 leg shows an ARM64-only break (ADR-039). Before merging a change to the governor, doctrine or the conflict rules, run the sweeps first: either with a manual run, or locally with `python Build\RunTests.py --suite GameLogicTests`.
