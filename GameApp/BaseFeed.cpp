@@ -558,8 +558,19 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
       {
         continue;
       }
+      // A survey finds what the player does not know: not a body with a base of theirs, nor one the
+      // seat has heard surveyed (D233). The server refuses it as well.
+      const bool own =
+        to == m_report->body ||
+        (m_names.view != nullptr &&
+         std::ranges::any_of(m_names.view->Outposts(), [&](const CommonLogic::OutpostReading& _base) { return _base.report.body == to; }));
+      const bool known = own || (m_names.view != nullptr && m_names.view->FindSurvey(to) != nullptr);
       for (const CommonLogic::ShipErrand errand : errands)
       {
+        if (errand == CommonLogic::ShipErrand::Survey && known)
+        {
+          continue;
+        }
         SendOption option;
         option.ship = ship.ship;
         option.kind = ship.kind;

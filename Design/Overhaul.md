@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). On 9 December the owner made the system map one continuous view (D219), and on 10 December approved the design that implements it, 2.19 (D220 to D225), and answered what its build left open (D226 to D232). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). On 9 December the owner made the system map one continuous view (D219), and on 10 December approved the design that implements it, 2.19 (D220 to D225), and answered what its build left open (D226 to D232); from a playtest of main the same day, the owner settled surveys of known bodies, a close cross on every sheet, a shorter answer sheet, and moons drawn at every zoom (D233 to D236). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -1315,13 +1315,14 @@ A two-finger gesture is classified on its first 8 mm as one of three: a pinch, b
 6. **Touch.** Twist, tilt and a stable gesture classification, on the phone first.
 7. **Previews and a device run on the ARM64 tablet.** Then the owner's review, and G0.
 
-### 2.19 One continuous system map (D219 to D232)
+### 2.19 One continuous system map (D219 to D236)
 
 **Status.**
 - The eight items under "Decided" are the owner's (D219).
 - **The rest is decided too.** It was proposed on 9 December 2026, and the owner approved it on 10 December, answering every question at the end with its recommendation (D220 to D225).
 - D220 amends decided item 3: the wheel zooms in about the cursor.
 - **After PR 4,** the owner answered the questions the build left open, on the same day (D226 to D232, "Questions after PR 4" below).
+- **After a playtest of main,** the owner ended the fold: every moon is drawn at every zoom (D236, "After the playtest of main" below). Where an item below speaks of folding, pips or the count, D236 replaces it.
 - The jump extension (M25) is approved with the design.
 - Where a decided item changes 2.18, 2.18 carries a note saying so.
 
@@ -1399,7 +1400,7 @@ B adds two:
 |---|---|---|
 | **G, Cradle's group** | The moons apart: the first-visit composition. | "CRADLE · YOU" and "home base · live"; VEIL with its line; HOLLIN; every own ship and contact in view, tagged; Valen's edge light and tag; pointers to Marrow and Tessaly Reach (compact on the phone, D204). |
 | **N, Hollin's neighbourhood** | Marrow, the raiders' base once known, and the approaches. | HOLLIN with its count and "· YOU"; MARROW with its distance, light and report age; the scout, in plain words with its earliest arrival; the survey ship in flight to Marrow. |
-| **W, the whole known system** | Valen, Hollin and Tessaly Reach. | VALEN; "HOLLIN · 3 moons · YOU"; TESSALY REACH with its distance, light and report age. |
+| **W, the whole known system** | Valen, Hollin and Tessaly Reach. | VALEN; "HOLLIN · 3 moons · YOU" ("HOLLIN · YOU" since D236); TESSALY REACH with its distance, light and report age. |
 
 - **G and N carry every decision in A and B. W carries none.**
 - **Cradle is folded into Hollin over two thirds of the range from G to W.**
@@ -1577,7 +1578,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - Tags, marks, edge pointers and picking all come from that one record.
 - Today the tap is picked from the frame being built (SystemView.cpp:814, 1020). Once motion eases, every pick would land a frame off.
 
-**M17. A moon owns its tap target only while it is drawn as its own.**
+**M17. A moon owns its tap target only while it is drawn as its own.** **Replaced by D236:** a moon is always drawn; it owns its target unless it is drawn inside its primary's 9 mm target, and then a tap means the primary. There is no latch.
 - It owns the target while its fold latch is on: on at w ≥ 0.5, off again below 0.35 (M41).
 - Otherwise the tap goes to the primary.
 - In a one-way pinch, the pick at a fixed pixel changes at most once.
@@ -1586,12 +1587,12 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 **M18. A cluster's card lists what is inside it.**
 - A tap on a cluster selects the primary.
 - Its card lists the moons, ships and contacts inside its target, in order of light from the seat, as 9 mm chips.
-- A moon becomes a chip when its latch goes off (M17), so the chips and the tap targets change at the same moment.
+- A moon becomes a chip when its latch goes off (M17), so the chips and the tap targets change at the same moment. **Amended by D236:** a moon is a chip while it is drawn inside the primary's target, the same test that gives its taps to the primary.
 - A chip selects its member without moving the camera.
 - Where the chips do not fit, "3 moons ▸" opens them as a popover.
 
 **M19. The selection survives folding.**
-- A folded, selected moon keeps its selection brackets on its pip (M38; D222).
+- A folded, selected moon keeps its selection brackets on its pip (M38; D222). **Replaced by D236:** a selected moon keeps its brackets on its own disc, at every zoom.
 - The card never closes because of a zoom.
 
 **M20. New cards.**
@@ -1719,7 +1720,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - Nothing appears or disappears above 5% opacity.
 - **Why.** A button or wheel step then passes through a band over several eased frames, and reads as approach, not as a cut.
 
-**M37. Moons fold by a ratio that does not change with the turn.**
+**M37. Moons fold by a ratio that does not change with the turn.** **Replaced by D236:** no moon folds, and nothing below is built.
 - **The ratio.** q = (a / S) ÷ (r_primary(S) + r_moon(S) + 0.3 mm), in mm on the plane, unforeshortened. Here a is the orbit's radius, S the scale, and r the drawn radius.
 - **The weight.** The moon's disc, tag and ring carry w = smoothstep(1.0, 1.5, q). **Amended by D227:** the band is 1.0 to 1.51, which holds Marrow to M36's 0.25 a step.
 - **Why the plane, not the screen.** Turning the view never changes the grouping. Today the fold reads the gap on the screen, so a twist refolds at a fixed scale. On the tablet at 8.1 × 10^7 m/mm, both moons fold at 120°.
@@ -1739,7 +1740,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
   - The "whole below" points move with the band and are re-measured in PR3.
 - **This replaces 2.18's "a 3 px gap on the screen"** with a ratio on the plane. The intent, that moons unfold as they outgrow the primary's disc, stands.
 
-**M38. A folded moon stays visible as a pip on its primary's limb, at its true bearing** (D222).
+**M38. A folded moon stays visible as a pip on its primary's limb, at its true bearing** (D222). **Replaced by D236:** there are no pips; the moon itself is drawn.
 - **Where.** The pip is drawn at the primary's projected rim, along the screen direction to the moon's true place.
 - **It fades into the real disc** as w rises.
 - **The selection brackets and "YOU" stay on the pip,** so the selection never jumps onto Hollin's disc.
@@ -1753,13 +1754,13 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - The 9 mm tap target is the same before, during and after the cross-fade.
 
 **M40. Hysteresis, on discrete switches only, in physical units.**
-- **The folded count:** a moon joins the count at w = 0.5 and leaves it at 0.35. **Corrected by D231,** after M17: a moon is its own from w ≥ 0.5 and folds below 0.35, so it joins the count below 0.35 and leaves it at 0.5.
+- **The folded count** (**gone with D236**)**:** a moon joins the count at w = 0.5 and leaves it at 0.35. **Corrected by D231,** after M17: a moon is its own from w ≥ 0.5 and folds below 0.35, so it joins the count below 0.35 and leaves it at 0.5.
 - **A tag keeps last frame's corner** while that corner is still free.
 - **Recenter's emphasis and Level's presence** switch at 2 mm and 1 mm, and at 5° and 3°.
 - An exponential ease has no overshoot, so the latched state after settling is the same at any frame rate.
 
 **M41. Rings fade by their size in mm, and are drawn once each.**
-- **Opacity.** α = smoothstep(1.3 mm, 4.3 mm, D) × (1 − smoothstep(12, 40 view-widths, D)). A moon's orbit is also multiplied by its w.
+- **Opacity.** α = smoothstep(1.3 mm, 4.3 mm, D) × (1 − smoothstep(12, 40 view-widths, D)). A moon's orbit is also multiplied by its w (**gone with D236**).
   - D is the analytic projected diameter at the ring centre's depth.
   - This is 2.18's 12–40 px, restated in mm at the tablet's density, so a phone and a desktop read alike.
 - **Width and colour.** 0.12 mm (at least 1 px), in `mutedText`. `accent` is kept for the selection, links and buttons.
@@ -1910,7 +1911,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 | AC-15 | Veil's limb is warm | On the day side, the outer 10% ring has b* at least that of the interior. The hue stays the approved mockup's rust (D223) |
 | AC-16 | Overlay sizes in mm hold on every device | The name at 2.9 mm, the line at 2.3 mm, the point mark at 1.2 mm with its ring, measured from the draw list. This is recorded in UIDesignSystem 4 as D200's exception to "nothing smaller than the body em" |
 | AC-17 | Nothing pops | M36's sweep, on draw lists, at all three bands and on all three devices |
-| AC-18 | Folded moons stay findable | At the phone's widest view, where Hollin is 10.9 px across, pips stand at least 1 mm apart or merge into the count, and the selected pip's brackets stay visible (M38) |
+| AC-18 | Folded moons stay findable (**retired by D236**) | At the phone's widest view, where Hollin is 10.9 px across, pips stand at least 1 mm apart or merge into the count, and the selected pip's brackets stay visible (M38) |
 | AC-19 | The world and its overlays are drawn in layers | The draw list is in three layers. 1, the world: the sky, Valen's edge light, the bodies far to near with the corona. 2, the diagram: rings, point marks, the selection. 3, the labels: tags, pointers, the readout, the controls. Diagram and labels are flat Theme tokens, never lit. Judged by the order of shape kinds in the draw list, and by Veil's lit half within ΔE 3 with and without the edge light |
 | AC-20 | Every overlay colour is a Theme token | No colour literal in the map's overlays. Tag bars are `accent` and rings `mutedText`; amber keeps meaning "requires attention" (D223) |
 
@@ -1968,11 +1969,11 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 | `FirstVisitIsLocal` | M26 | On every viewport: Cradle and Veil apart and tagged; Hollin in view; the readout drawn; no text ending in " ▾"; the phone's pointers kept; with no outpost, the seat centred within 1 px |
 | `ResizeMidGlide`, `ResizeMidEase` | M13 | A tablet turned to portrait halfway through: ends on time plus one frame, refitted, with Cradle and Veil apart. The middle drifts ≤ 1 px, and no NaN appears |
 | `TheWheelOutCountsOneGesture` | M32 | 0.4 of a notch, a 300 ms gap, then 0.6: the player stays in the base |
-| `FoldIsTurnInvariant` | M37 | The same folded count at turns of 0°, 90°, 180° and 270° |
+| `FoldIsTurnInvariant` | M37 | The same folded count at turns of 0°, 90°, 180° and 270°. **Gone with D236;** `NothingAppearsOrGoesAsTheViewZooms` holds every moon in the scene at every step |
 | `NothingPops` | M36, AC-17 | 400 steps of 0.05 notch: opacities monotone in size, ≤ 0.25 per 1.10× step, and a ±0.05-notch oscillation makes at most one switch |
 | `RingsFadeInMillimetres` | M41 | The same opacity at the same diameter in mm on all three devices |
 | `TheStarHandsOff` | M42 | Checks at e = 0.3, 0.5 and 1.0. Never both the corona and the edge tag at full |
-| `TheWidestFitsTheKnownSystem` | M43 | No edge pointers at 20° and at 75°. On day 2 Hollin's tag reads "HOLLIN · 3 moons · YOU" |
+| `TheWidestFitsTheKnownSystem` | M43 | No edge pointers at 20° and at 75°. On day 2 Hollin's tag reads "HOLLIN · 3 moons · YOU"; "HOLLIN · YOU" since D236 |
 | `ProjectionKeepsPrecision` | M45 | Cradle at the closest zoom with the focus 43 AU away lands on the same pixel within 0.01 px as with the focus at Hollin |
 | `TheScaleReadoutFollowsTheScale` | M48 | A table from 10^6 to 2.5 × 10^11 m/mm: the bar's length times the scale equals D within 1%, never "0", and no line cut |
 | `TheFiguresAgree` | figures | At delay scale 500, a body's tag and its card give the same light delay |
@@ -2206,6 +2207,16 @@ Q14 to Q17 are outside the camera, but the map exposes them.
   - the scale readout keeps one decimal;
   - "Live · not surveyed" assumes the seat is in the home group, until SB.
 - **Q31. AC-3 and AC-11.** ✓ As measured: AC-3 on a star's brightness, AC-11 without the halo.
+
+#### After the playtest of main
+
+**Decided on 10 December 2026 (D236).** Playing main, the owner found that moons popped out of Hollin as the view zoomed in, and asked for a regular solar-system view. Of the ways offered, they chose to draw every moon at every zoom, where it is.
+
+- **Drawn.** Every moon, at every zoom, where it is, at the size rule's size. No fold, no weight, no pips, no "· 3 moons".
+- **What it costs.** Zoomed out, Cradle and Veil sit on Hollin's disc and cannot be told apart.
+- **Picking.** A moon drawn inside its primary's 9 mm target means the primary to a tap. The primary's card lists it as a chip (M18), and the crumb names the system until no moon is inside that target (M49). Edge pointers skip a far moon inside its primary's target.
+- **Tags.** A moon's tag is placed like any other. A tag that first finds its room fades in over D228's 0.2 s rather than appearing, and the fade is eased, so that at 60 Hz its first and last frames are under M36's 5%. A sphere fades to nothing rather than to a 1% cutoff, for the same reason.
+- **No latch.** The huddle test has no hysteresis. A view held exactly where a moon enters its primary's target can switch the crumb and the chips from one frame to the next; nothing on the map itself changes.
 
 ## 3. The outpost's modules
 

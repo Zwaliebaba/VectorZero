@@ -200,6 +200,14 @@ public:
   {
     return m_previousPrimaries;
   }
+
+  /// Where the last frame drew the target _id, for a test to touch what has no words: nothing when
+  /// it drew none.
+  [[nodiscard]] std::optional<Rect> TargetRect(WidgetId _id) const noexcept
+  {
+    const auto found = std::ranges::find(m_previousTargets, _id, &HitTarget::id);
+    return found != m_previousTargets.end() ? std::optional<Rect>{found->visual} : std::nullopt;
+  }
   /// Where the Primary buttons drawn on the page so far in this frame are, for a popover to keep
   /// clear of (Interface.md 10.2: a hint never covers a primary button).
   [[nodiscard]] std::span<const Rect> PrimaryRects() const noexcept
@@ -308,6 +316,11 @@ public:
   /// only the pressed outline and the keyboard focus, over it, so call it after what it covers. True
   /// in the frame it is activated.
   bool Area(WidgetId _id, const Rect& _visual);
+
+  /// The close control of a sheet or dialog: a small cross in the top right corner of _area, on a
+  /// full-size target (MvpPlan 3.9). Every sheet has one, and its footer holds only actions (D234).
+  /// True in the frame it is activated.
+  bool CloseButton(WidgetId _id, const Rect& _area);
 
   /// A small round mark with a full-size target, as the map will draw a ship.
   bool Mark(WidgetId _id, Point _center, float _radiusPixels, Color _color);

@@ -39,6 +39,9 @@ public:
     // The client's own map of the run's system (ADR-014, ADR-035): the ships' places by name, and
     // their flights planned by the flight rules. Nothing when it has none; it must outlive the feed.
     const CommonLogic::StarSystem* system = nullptr;
+    // The seat's view, for the surveys it has heard and its other bases (D233). Nothing when it has
+    // none; it must outlive the feed.
+    const CommonLogic::PlaceView* view = nullptr;
   };
 
   void SetNames(Names _names)

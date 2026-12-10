@@ -195,7 +195,10 @@ std::wstring SendRefusalText(const SendOption& _option)
   case SendRefusal::OutsideHomeGroup:
     return L"A settlement outside the home group needs a charter, which comes later.";
   case SendRefusal::Settled:
-    return std::format(L"{} is settled already.", _option.toPlace);
+    return _option.errand == CommonLogic::ShipErrand::Survey ? std::format(L"{} is yours: there is nothing to survey.", _option.toPlace)
+                                                             : std::format(L"{} is settled already.", _option.toPlace);
+  case SendRefusal::Surveyed:
+    return std::format(L"{} is surveyed already.", _option.toPlace);
   case SendRefusal::NoFlight:
     return L"No flight can be planned there now.";
   case SendRefusal::GoodsShort:

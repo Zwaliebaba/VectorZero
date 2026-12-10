@@ -91,7 +91,7 @@ python3 Tools/ScreenPreview/MapMetrics.py [--keep DIR]   # build, dump the nine 
 python3 Tools/ScreenPreview/MapMetrics.py a.json b.json   # measure dumps already made
 ```
 
-`MapMetrics.py` holds the system map to `Design/Overhaul.md` 2.19's checklist (ADR-052). It runs AC-1 to AC-6, AC-9 to AC-16 and AC-18 on `d-`, `t-` and `p-map-first`, `-mid` and `-widest`, through `Render.py`'s own drawing. It prints one line per check and exits non-zero when one fails.
+`MapMetrics.py` holds the system map to `Design/Overhaul.md` 2.19's checklist (ADR-052). It runs AC-1 to AC-6 and AC-9 to AC-16 on `d-`, `t-` and `p-map-first`, `-mid` and `-widest`, through `Render.py`'s own drawing. It prints one line per check and exits non-zero when one fails.
 
 What it measures is what the shaders are written to draw, not what a GPU drew. The rest of the checklist is checked elsewhere:
 

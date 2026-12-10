@@ -2,6 +2,8 @@
 
 Status: accepted, 10 December 2026, with PR 3 of `Design/Overhaul.md` 2.19. It builds on ADR-049's camera and ADR-050's continuous map. It replaces 2.18's fold by a 3 px gap on the screen.
 
+**Superseded in part, 10 December 2026, by D236.** The owner ended the fold after a playtest of main: every moon is drawn at every zoom, where it is. The fold, its weight, its latch and the pips below are gone, and `AFoldSwitchesOnceUnderAWobble`, `FoldIsTurnInvariant`, `NoMoonsWeightJumpsInAStep` and `PipsStandApartOrMerge` with them. The tag corner and room latches, the ring and sphere fades and the star's hand-off stand. A moon drawn inside its primary's 9 mm target now means the primary to a tap (`SystemScene::Huddled`), and `APickChangesOnceInAOneWayPinch` holds the one change through that test instead. See `Design/Overhaul.md` 2.19, "After the playtest of main".
+
 ## Context
 
 ADR-050 left the map one continuous view, but its detail still switched by the frame. A moon folded into its primary when the two discs came within 3 px on the screen, so a turn of the view refolded it at a fixed scale, and a zoom across the fold point made the moon, its tag and its ring pop in and out at once. Nothing carried from one frame to the next, so a view held still at a threshold could flicker. Overhaul 2.19 set out how detail should follow the approach instead (M35 to M44), and the owner adopted it with D219 to D225.

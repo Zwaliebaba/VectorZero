@@ -739,6 +739,27 @@ bool Ui::Area(WidgetId _id, const Rect& _visual)
   return IsActivated(_id);
 }
 
+bool Ui::CloseButton(WidgetId _id, const Rect& _area)
+{
+  const float target = TargetPixels();
+  const Rect visual = {_area.right - target, _area.top, _area.right, _area.top + target};
+  AddTarget(_id, visual);
+  const bool pressed = IsPressed(_id);
+  if (pressed)
+  {
+    m_draw->FillRect(visual, m_theme.pressed, Pixels(CORNER_MILLIMETERS));
+  }
+  // The cross is small, its target the full size: a fifth of the target each way from the middle.
+  const float arm = target * 0.2f;
+  const Point middle = visual.Center();
+  const Color ink = pressed ? m_theme.text : m_theme.mutedText;
+  const float width = pressed ? PRESSED_OUTLINE_PIXELS : std::max(OUTLINE_PIXELS, Pixels(0.3));
+  m_draw->Line({middle.x - arm, middle.y - arm}, {middle.x + arm, middle.y + arm}, width, ink);
+  m_draw->Line({middle.x - arm, middle.y + arm}, {middle.x + arm, middle.y - arm}, width, ink);
+  DrawFocus(_id, visual);
+  return IsActivated(_id);
+}
+
 bool Ui::Mark(WidgetId _id, Point _center, float _radiusPixels, Color _color)
 {
   const Rect visual = {_center.x - _radiusPixels, _center.y - _radiusPixels, _center.x + _radiusPixels, _center.y + _radiusPixels};

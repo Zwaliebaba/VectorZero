@@ -966,6 +966,22 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
       return SendRefusal::Settled;
     }
   }
+  if (_errand == ShipErrand::Survey)
+  {
+    // A survey finds what its empire does not know: not a body with a settlement of its own, nor one
+    // it has surveyed already (D233).
+    const std::optional<SettlementId> settled = m_world.SettlementAtBody(_to);
+    if (settled.has_value() && m_world.SettlementAt(*settled).empire == ship.empire)
+    {
+      return SendRefusal::Settled;
+    }
+    const bool surveyed = std::ranges::any_of(m_surveys, [&](const SurveyRecord& _record)
+                                              { return _record.report.body == _to && m_ships[_record.ship].empire == ship.empire; });
+    if (surveyed)
+    {
+      return SendRefusal::Surveyed;
+    }
+  }
   const std::optional<CommonLogic::Flight> flight =
     CommonLogic::PlanFlight(System(), *here, _to, m_now, {CommonLogic::ShipThrustMilliG(ship.kind), std::nullopt});
   if (!flight.has_value())

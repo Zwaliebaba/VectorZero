@@ -66,9 +66,10 @@ enum class SendRefusal : std::uint8_t
   AlreadyThere,     // it is docked at that body
   WrongKind,        // the errand is not one its kind does: a survey is a survey ship's, a founding a settler's
   OutsideHomeGroup, // a founding outside its base's bound group needs the charter, which is stage B's (D90)
-  Settled,          // a founding where a settlement already stands
+  Settled,          // a founding where a settlement already stands, or a survey of a body with one of its empire's
   NoFlight,         // the flight cannot be planned
-  GoodsShort        // its base's region does not hold the flight's propellant above its reserve
+  GoodsShort,       // its base's region does not hold the flight's propellant above its reserve
+  Surveyed          // a survey of a body its empire has surveyed already (D233)
 };
 
 /// Why a ship order may not be canceled.

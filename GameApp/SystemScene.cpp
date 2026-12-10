@@ -60,8 +60,8 @@ constexpr int LEADER_DIRECTIONS = 8;
   return _a.left < _b.right && _a.right > _b.left && _a.top < _b.bottom && _a.bottom > _b.top;
 }
 
-/// The disc of the primary _body's moons fold into: its own group's primary, or the primary of the
-/// group its group goes round, as Marrow goes round Hollin.
+/// The disc of the primary _body goes round: its own group's primary, or the primary of the group its
+/// group goes round, as Marrow goes round Hollin.
 [[nodiscard]] std::optional<std::size_t> PrimaryOf(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body,
                                                    const std::vector<SceneDisc>& _discs)
 {
@@ -176,91 +176,19 @@ SystemScene BuildSystemScene(const SceneInput& _input)
   }
   // Far to near, so that the nearer is drawn over the farther.
   std::ranges::stable_sort(scene.discs, [](const SceneDisc& _a, const SceneDisc& _b) { return _a.depth > _b.depth; });
+  for (SceneDisc& disc : scene.discs)
+  {
+    if (disc.kind == SceneDiscKind::Body && disc.body.has_value())
+    {
+      disc.primary = PrimaryOf(system, *disc.body, scene.discs);
+    }
+  }
 
-  // ── Folding (M37, M17): by the ratio of a moon's orbit to its and its primary's drawn radii, in
-  // millimetres on the plane, so that no turn refolds it. Its weight fades its own disc, tag and
-  // ring; the latch, which only w decides, gives it its tag and its tap target or the count.
   const SceneMemory none;
   const SceneMemory& last = _input.memory != nullptr ? *_input.memory : none;
-  std::vector<float> bodyWeight(system.BodyCount(), 1.0f);
-  for (std::size_t index = 0; index < scene.discs.size(); ++index)
-  {
-    SceneDisc& disc = scene.discs[index];
-    if (disc.kind != SceneDiscKind::Body || !disc.body.has_value() || disc.depth <= 0.0)
-    {
-      continue;
-    }
-    const std::optional<std::size_t> primary = PrimaryOf(system, *disc.body, scene.discs);
-    if (!primary.has_value() || scene.discs[*primary].depth <= 0.0)
-    {
-      continue;
-    }
-    SceneDisc& onto = scene.discs[*primary];
-    const double apartMillimeters = CommonLogic::Distance(disc.worldMeters, onto.worldMeters) / metersPerMillimeter;
-    const double ratio = apartMillimeters / (onto.radiusMillimeters + disc.radiusMillimeters + SCENE_FOLD_GAP_MILLIMETERS);
-    disc.weight = Smooth(static_cast<float>(SCENE_FOLD_LEAST_RATIO), static_cast<float>(SCENE_FOLD_MOST_RATIO), static_cast<float>(ratio));
-    bodyWeight[disc.body->index] = disc.weight;
-    const std::uint32_t key = SceneKeyOf(disc);
-    const bool* remembered = last.ownDisc.Find(key);
-    const bool wasOwn = remembered != nullptr ? *remembered : disc.weight >= SCENE_OWN_DISC_WEIGHT;
-    const bool own = wasOwn ? disc.weight >= SCENE_FOLDED_WEIGHT : disc.weight >= SCENE_OWN_DISC_WEIGHT;
-    scene.memory.ownDisc[key] = own;
-    if (!own)
-    {
-      disc.foldedInto = primary;
-      ++onto.foldedMoons;
-    }
-  }
-  // ── Pips (M38): a moon not wholly its own stays findable on its primary's limb, at its true bearing,
-  // fading into its disc as it comes apart. Where two would stand nearer than a millimetre, the one
-  // kept first stays and the other is only counted: the seat's moon, the selection, then the nearer.
-  {
-    std::vector<std::pair<int, std::size_t>> candidates;
-    for (std::size_t index = 0; index < scene.discs.size(); ++index)
-    {
-      const SceneDisc& disc = scene.discs[index];
-      if (disc.kind != SceneDiscKind::Body || !disc.body.has_value() || disc.weight >= 1.0f || disc.depth <= 0.0)
-      {
-        continue;
-      }
-      const std::optional<std::size_t> primary = PrimaryOf(system, *disc.body, scene.discs);
-      if (!primary.has_value() || scene.discs[*primary].point)
-      {
-        continue;
-      }
-      const int rank = disc.body == _input.docked || disc.body == _input.home ? 0 : disc.body == _input.selected ? 1 : 2;
-      candidates.emplace_back(rank, index);
-    }
-    // The discs are far to near, so within a rank the nearer comes first by walking them backwards.
-    std::ranges::stable_sort(candidates, [](const auto& _a, const auto& _b)
-                             { return _a.first != _b.first ? _a.first < _b.first : _a.second > _b.second; });
-    const float apartPixels = static_cast<float>(SCENE_PIP_APART_MILLIMETERS * pixelsPerMillimeter);
-    std::vector<NeuronClient::Point> kept;
-    for (const auto& [rank, index] : candidates)
-    {
-      SceneDisc& disc = scene.discs[index];
-      const SceneDisc& onto = scene.discs[*PrimaryOf(system, *disc.body, scene.discs)];
-      const float dx = disc.pixel.x - onto.pixel.x;
-      const float dy = disc.pixel.y - onto.pixel.y;
-      const float length = std::hypot(dx, dy);
-      const NeuronClient::Point pip =
-        length > 1e-3f ? NeuronClient::Point{onto.pixel.x + dx / length * onto.radiusPixels, onto.pixel.y + dy / length * onto.radiusPixels}
-                       : NeuronClient::Point{onto.pixel.x, onto.pixel.y - onto.radiusPixels};
-      if (std::ranges::any_of(kept,
-                              [&](NeuronClient::Point _other) { return std::hypot(pip.x - _other.x, pip.y - _other.y) < apartPixels; }))
-      {
-        continue;
-      }
-      kept.push_back(pip);
-      disc.pip = pip;
-      disc.pipAlpha = 1.0f - disc.weight;
-      disc.pipPickable =
-        disc.foldedInto.has_value() && onto.radiusPixels >= static_cast<float>(SCENE_PIP_PICKABLE_MILLIMETERS * pixelsPerMillimeter);
-    }
-  }
 
   // ── Rings: every orbit, round the star, round a parent group's centre, or round a group's centre ─
-  const auto ring = [&](CommonLogic::Vec2 _center, double _radiusMeters, float _weight)
+  const auto ring = [&](CommonLogic::Vec2 _center, double _radiusMeters)
   {
     SceneRing drawn;
     drawn.centerMeters = _center;
@@ -274,8 +202,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     const double viewWidthMillimeters = viewport.width / pixelsPerMillimeter;
     drawn.alpha = static_cast<float>(Smooth(RING_FADE_IN_LEAST_MILLIMETERS, RING_FADE_IN_MOST_MILLIMETERS, drawn.diameterMillimeters) *
                                      (1.0 - Smooth(viewWidthMillimeters * RING_FADE_OUT_LEAST_WIDTHS,
-                                                   viewWidthMillimeters * RING_FADE_OUT_MOST_WIDTHS, drawn.diameterMillimeters))) *
-                  _weight;
+                                                   viewWidthMillimeters * RING_FADE_OUT_MOST_WIDTHS, drawn.diameterMillimeters)));
     if (drawn.alpha <= 0.005f)
     {
       return;
@@ -318,24 +245,14 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     const CommonLogic::GroupId group{static_cast<std::uint16_t>(index)};
     const CommonLogic::BoundGroup& bound = system.GroupAt(group);
     const CommonLogic::Vec2 around = bound.parent.has_value() ? system.GroupCenterAt(*bound.parent, seconds) : CommonLogic::Vec2{};
-    // A group that goes round another's is a moon of its primary, as Marrow is: its ring carries the
-    // weight of the most apart of its bodies.
-    float weight = bound.parent.has_value() ? 0.0f : 1.0f;
-    for (std::size_t body = 0; body < system.BodyCount() && bound.parent.has_value(); ++body)
-    {
-      if (system.BodyAt(CommonLogic::BodyId{static_cast<std::uint16_t>(body)}).group == group)
-      {
-        weight = std::max(weight, bodyWeight[body]);
-      }
-    }
-    ring(around, bound.orbit.radiusMeters, weight);
+    ring(around, bound.orbit.radiusMeters);
   }
   for (std::size_t index = 0; index < system.BodyCount(); ++index)
   {
     const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
     if (system.BodyAt(body).orbit.has_value())
     {
-      ring(system.GroupCenterAt(system.BodyAt(body).group, seconds), system.BodyAt(body).orbit->radiusMeters, bodyWeight[index]);
+      ring(system.GroupCenterAt(system.BodyAt(body).group, seconds), system.BodyAt(body).orbit->radiusMeters);
     }
   }
 
@@ -399,17 +316,13 @@ SystemScene BuildSystemScene(const SceneInput& _input)
            (_disc.kind == SceneDiscKind::Body && _disc.body.has_value() && homePrimary.has_value() &&
             PrimaryOf(system, *_disc.body, scene.discs) == homePrimary);
   };
-  // The scene's own words, where the screen gives none: the name, its folded moons and "YOU"; the
+  // The scene's own words, where the screen gives none: the name and "YOU"; the
   // distance from home; and an order of the star last, home first, then home's group, then the rest.
   const auto ownWords = [&](std::size_t _index)
   {
     const SceneDisc& disc = scene.discs[_index];
     SceneWords words;
     std::wstring name = Capitals(disc.name);
-    if (disc.foldedMoons > 0)
-    {
-      name += std::format(L" · {} moon{}", disc.foldedMoons, disc.foldedMoons == 1 ? L"" : L"s");
-    }
     if (disc.kind == SceneDiscKind::Body && disc.body.has_value() && disc.body == _input.docked)
     {
       name += L" · YOU";
@@ -456,10 +369,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
   for (std::size_t index = 0; index < scene.discs.size(); ++index)
   {
     const SceneDisc& disc = scene.discs[index];
-    // A moon's tag carries its weight and fades out with its disc (M36, M37), folded or not: the latch
-    // decides where it is counted (M40), not whether its tag pops (AC-17, ADR-052).
-    if (disc.weight < SCENE_DRAWN_WEIGHT || disc.depth <= 0.0 || disc.pixel.x < 0.0f || disc.pixel.x > viewport.width ||
-        disc.pixel.y < 0.0f || disc.pixel.y > viewport.height)
+    if (disc.depth <= 0.0 || disc.pixel.x < 0.0f || disc.pixel.x > viewport.width || disc.pixel.y < 0.0f || disc.pixel.y > viewport.height)
     {
       continue;
     }
@@ -585,8 +495,8 @@ SystemScene BuildSystemScene(const SceneInput& _input)
       placed = Placed{{left, center.y - height * 0.5f, left + width, center.y + height * 0.5f}, 0, 0};
     }
     // Its share of its room moves towards having it or not at one over SCENE_TAG_FADE_SECONDS a
-    // second (D228). A tag new to the scene, come in by its weight or across the edge, takes its share
-    // at once: those are faded already, or slide.
+    // second (D228). A tag new to the scene, come in across the edge, takes its share at once: it
+    // slides in.
     const float target = placed.has_value() ? 1.0f : 0.0f;
     const SceneMemory::TagRoom* before = last.tagRoom.Find(key);
     float share = target;
@@ -595,7 +505,6 @@ SystemScene BuildSystemScene(const SceneInput& _input)
       const double step = std::max(*_input.clockSeconds - *last.clockSeconds, 0.0) / SCENE_TAG_FADE_SECONDS;
       share = before->share + std::clamp(target - before->share, static_cast<float>(-step), static_cast<float>(step));
     }
-    const float weight = isDisc ? scene.discs[candidate.disc].weight : 1.0f;
     if (!placed.has_value())
     {
       // Out of room: fading where it last stood beside its body, over what took the room, and holding none.
@@ -610,11 +519,19 @@ SystemScene BuildSystemScene(const SceneInput& _input)
         tag.line = room.line;
         tag.rect = {center.x + room.offset.left, center.y + room.offset.top, center.x + room.offset.right, center.y + room.offset.bottom};
         tag.leader = room.leader;
-        tag.alpha = weight * share;
+        tag.alpha = Smooth(0.0f, 1.0f, share);
         tag.roomless = true;
         scene.fading = true;
         scene.memory.tagRoom[key] = std::move(room);
         scene.tags.push_back(std::move(tag));
+      }
+      else
+      {
+        // Drawn with no room: held at nothing, so that the room it finds later fades it in rather than
+        // pops it. Every moon is drawn at every zoom now, so this is how its tag first comes (D236).
+        SceneMemory::TagRoom room;
+        room.share = 0.0f;
+        scene.memory.tagRoom[key] = std::move(room);
       }
       continue;
     }
@@ -625,7 +542,9 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     tag.line = lines[placed->line];
     tag.rect = placed->rect;
     tag.leader = placed->leader;
-    tag.alpha = weight * share;
+    // Eased, so that its first and last frames are faint: at 60 Hz a frame moves the share by 0.08,
+    // which eases to 0.018, under M36's 5% (D236).
+    tag.alpha = Smooth(0.0f, 1.0f, share);
     scene.fading = scene.fading || share < 1.0f;
     scene.memory.tagRoom[key] = {
       share,
@@ -703,25 +622,26 @@ std::optional<std::size_t> SystemScene::Pick(NeuronClient::Point _pixel, float _
         nearest = apart;
       }
     };
-    if (!disc.foldedInto.has_value())
-    {
-      hold(index, disc.pixel, std::max(disc.radiusPixels, _targetPixels * 0.5f));
-      continue;
-    }
-    // A folded moon is touched at its pip while that takes a tap (M38), and its fading disc, while any
-    // of it is drawn, means the same: the moon through its pip, or else its primary (M17). So a finger
-    // left where the moon was finds the same thing all the way through its fold.
-    const std::size_t means = disc.pipPickable ? index : *disc.foldedInto;
-    if (disc.pipPickable && disc.pip.has_value())
-    {
-      hold(index, *disc.pip, _targetPixels * 0.5f);
-    }
-    if (disc.weight >= SCENE_DRAWN_WEIGHT)
-    {
-      hold(means, disc.pixel, std::max(disc.radiusPixels, _targetPixels * 0.5f));
-    }
+    hold(Huddled(index, _targetPixels) ? disc.primary.value_or(index) : index, disc.pixel,
+         std::max(disc.radiusPixels, _targetPixels * 0.5f));
   }
   return picked;
+}
+
+bool SystemScene::Huddled(std::size_t _index, float _targetPixels) const noexcept
+{
+  if (_index >= discs.size())
+  {
+    return false;
+  }
+  const SceneDisc& moon = discs[_index];
+  if (!moon.primary.has_value() || *moon.primary >= discs.size() || moon.depth <= 0.0)
+  {
+    return false;
+  }
+  const SceneDisc& primary = discs[*moon.primary];
+  const float half = _targetPixels * 0.5f;
+  return primary.depth > 0.0 && std::abs(moon.pixel.x - primary.pixel.x) <= half && std::abs(moon.pixel.y - primary.pixel.y) <= half;
 }
 
 } // namespace GameApp

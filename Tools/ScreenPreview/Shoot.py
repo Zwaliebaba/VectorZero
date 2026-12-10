@@ -113,8 +113,8 @@ SHOTS = {
   't-map-glide-50': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:225']),
   't-map-glide-75': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:337']),
   't-map-glide-100': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:450']),
-  # Out from the first visit by half a notch a shot, over the scales where the moons fold into Hollin
-  # and the spheres become points (M39, AC-11).
+  # Out from the first visit by half a notch a shot, over the scales where the moons close on Hollin
+  # and the spheres become points (M39, AC-11, D236).
   't-map-fade-1': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'wheel:-0.5', 'settle']),
   't-map-fade-2': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'wheel:-1', 'settle']),
   't-map-fade-3': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'wheel:-1.5', 'settle']),

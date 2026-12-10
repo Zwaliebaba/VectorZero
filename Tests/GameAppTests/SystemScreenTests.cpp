@@ -580,7 +580,7 @@ public:
       Assert::IsTrue(sending.has_value() && !sending->ship.has_value() && sending->to == std::optional<CommonLogic::BodyId>{bench.veil});
       Assert::IsTrue(bench.Shows(L"No ship of the base's is docked to send."));
 
-      static_cast<void>(bench.Tap(L"Close"));
+      static_cast<void>(bench.TapClose("send-sheet"));
       Assert::IsFalse(bench.screen.Sending().has_value());
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
       Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->name == L"Veil");
@@ -870,6 +870,31 @@ public:
     static_cast<void>(bench.Frame());
     Assert::IsFalse(bench.Shows(L"Set a standing order for unknown ships"));
   }
+
+  TEST_METHOD(TheAnswerSheetShowsOneSetOfAnswersAndClosesByItsCross)
+  {
+    // D235: beside an answer the standing order is one line, "Standing order: Raise the alert", whose
+    // Change opens its choice. D234: the sheet's cross closes it; its footer holds only the answer.
+    constexpr CommonLogic::ForceId SCOUT{9};
+    SystemBench bench(SYSTEM_TABLET);
+    bench.HearScout(SCOUT);
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Tap(L"Unknown ships heading for Cradle"));
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"How should Cradle meet them?"), L"The answer sheet is open");
+    Assert::IsTrue(bench.Shows(L"Standing order: Raise the alert"), L"The standing order is one line");
+    Assert::IsFalse(bench.ShowsStarting(L"STANDING ORDER · "), L"Its choice is closed");
+    Assert::IsFalse(bench.Shows(L"Close"), L"No Close in the footer");
+
+    static_cast<void>(bench.Tap(L"Change"));
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.ShowsStarting(L"STANDING ORDER · "), L"Change opens the standing choice");
+    Assert::IsFalse(bench.Shows(L"Standing order: Raise the alert"));
+
+    static_cast<void>(bench.TapClose("answer-sheet"));
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.Shows(L"How should Cradle meet them?"), L"The cross closes the sheet");
+  }
 };
 
 // The trader's ship on the map (D140, ADR-037).
@@ -1102,7 +1127,9 @@ public:
         for (std::size_t index = 0; index < bench.screen.Map().Scene().discs.size(); ++index)
         {
           const GameApp::SceneDisc disc = bench.screen.Map().Scene().discs[index];
-          if (disc.kind != GameApp::SceneDiscKind::Body || !disc.body.has_value() || disc.foldedInto.has_value() || disc.depth <= 0.0)
+          // A moon huddled into its primary is reached through the primary's card (M18, D236).
+          if (disc.kind != GameApp::SceneDiscKind::Body || !disc.body.has_value() ||
+              bench.screen.Map().Scene().Huddled(index, bench.Interface().TargetPixels()) || disc.depth <= 0.0)
           {
             continue;
           }
@@ -1309,7 +1336,7 @@ public:
       }
       const float apart = std::hypot(cradle->pixel.x - veil->pixel.x, cradle->pixel.y - veil->pixel.y);
       Assert::IsTrue(apart > cradle->radiusPixels + veil->radiusPixels, std::format(L"Apart at {} wide", viewport.width).c_str());
-      Assert::IsFalse(cradle->foldedInto.has_value() || veil->foldedInto.has_value(), L"Neither is folded into Hollin");
+      Assert::IsFalse(Huddled(bench, bench.cradle) || Huddled(bench, bench.veil), L"Neither is huddled into Hollin");
       Assert::IsTrue(bench.Shows(L"CRADLE · YOU") && bench.Shows(L"VEIL"));
     }
   }
@@ -1521,36 +1548,38 @@ public:
 
   TEST_METHOD(TheLatchesComeBackWithThePose)
   {
-    // M27, M35: the latches are saved with the pose a glide in leaves from. Cradle is held in its fold's
-    // band, folded because the view came in from wider; the glide to the Outpost passes it whole, and
-    // the map the player comes back to has it folded still, as they left it.
+    // M27, M35: the latches are saved with the pose a glide in leaves from, so the map the player comes
+    // back to tags what it tagged, where it tagged it, as they left it.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
-    const auto cradle = [&]
-    {
-      const auto& discs = bench.screen.Map().Scene().discs;
-      const auto found = std::ranges::find(discs, std::optional<BodyId>{bench.cradle}, &GameApp::SceneDisc::body);
-      Assert::IsTrue(found != discs.end());
-      return *found;
-    };
-    for (int step = 0; step < 40 && !cradle().foldedInto.has_value(); ++step)
+    for (int step = 0; step < 6; ++step)
     {
       bench.Pinch(0.8f);
     }
-    Assert::IsTrue(cradle().foldedInto.has_value(), L"Pinched out until Cradle folds");
-    for (int step = 0; step < 200 && cradle().weight < 0.4f; ++step)
-    {
-      bench.Pinch(1.01f);
-    }
     static_cast<void>(bench.Settle());
-    Assert::IsTrue(cradle().foldedInto.has_value() && cradle().weight >= GameApp::SCENE_FOLDED_WEIGHT &&
-                     cradle().weight < GameApp::SCENE_OWN_DISC_WEIGHT,
-                   L"In the band, folded by the way the view came");
+    const auto placed = [&]
+    {
+      std::vector<std::pair<std::wstring, NeuronClient::Rect>> tags;
+      for (const GameApp::SceneTag& tag : bench.screen.Map().Scene().tags)
+      {
+        tags.emplace_back(tag.name, tag.rect);
+      }
+      return tags;
+    };
+    const auto left = placed();
+    Assert::IsFalse(left.empty());
     static_cast<void>(bench.Tap(L"Outpost"));
     static_cast<void>(bench.Wait(1'000));
     static_cast<void>(bench.Tap(L"System map"));
     static_cast<void>(bench.Settle());
-    Assert::IsTrue(cradle().foldedInto.has_value(), L"Still folded on the way back");
+    const auto back = placed();
+    Assert::AreEqual(left.size(), back.size(), L"The same tags");
+    for (std::size_t index = 0; index < left.size() && index < back.size(); ++index)
+    {
+      Assert::IsTrue(left[index].first == back[index].first, left[index].first.c_str());
+      Assert::AreEqual(left[index].second.left, back[index].second.left, 0.5f, L"In the same place");
+      Assert::AreEqual(left[index].second.top, back[index].second.top, 0.5f, L"In the same place");
+    }
   }
 
   TEST_METHOD(FirstVisitIsLocal)
@@ -1608,7 +1637,7 @@ public:
     static_cast<void>(bench.Frame({plus, up, plus, up, plus, up, plus, up}));
     const std::vector<GameApp::SceneDisc>& discs = bench.screen.Map().Scene().discs;
     const auto cradle = std::ranges::find(discs, std::optional<BodyId>{bench.cradle}, &GameApp::SceneDisc::body);
-    Assert::IsTrue(cradle != discs.end() && !cradle->foldedInto.has_value(), L"Cradle drawn as its own");
+    Assert::IsTrue(cradle != discs.end() && !Huddled(bench, bench.cradle), L"Cradle apart from Hollin");
     const NeuronClient::Point drawn = InWindow(bench, *cradle);
     NeuronClient::InputEvent tap;
     tap.kind = NeuronClient::InputKind::Tap;
@@ -1628,6 +1657,14 @@ public:
     const std::vector<GameApp::SceneDisc>& discs = _bench.screen.Map().Scene().discs;
     const auto disc = std::ranges::find(discs, std::optional<BodyId>{_body}, &GameApp::SceneDisc::body);
     return disc != discs.end() ? &*disc : nullptr;
+  }
+
+  /// Whether _body is drawn inside its primary's target, where a tap means the primary (D236).
+  static bool Huddled(const SystemBench& _bench, BodyId _body)
+  {
+    const GameApp::SceneDisc* disc = DiscOf(_bench, _body);
+    const GameApp::SystemScene& scene = _bench.screen.Map().Scene();
+    return disc != nullptr && scene.Huddled(static_cast<std::size_t>(disc - scene.discs.data()), _bench.Interface().TargetPixels());
   }
 
   TEST_METHOD(TheWidestFitsTheKnownSystemOnEveryViewportAtAnyTilt)
@@ -1707,22 +1744,21 @@ public:
     Assert::IsTrue(bench.screen.Layout().readout.bottom <= bench.screen.Layout().controls.top, L"Over the cluster");
   }
 
-  TEST_METHOD(TheCrumbNamesHollinOnlyWhileItsMoonsAreUnfolded)
+  TEST_METHOD(TheCrumbNamesHollinOnlyWhileItsMoonsStandApart)
   {
-    // Overhaul 2.19, M49: the crumb names the group at the focus once its moons have unfolded, and the
-    // system otherwise, read from the same fold as Hollin's count of moons.
+    // Overhaul 2.19, M49, D236: the crumb names the group at the focus once its moons stand apart from
+    // it, and the system once one is inside its target, read from the same test as Hollin's chips.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
-    const auto hollin = [&bench]
-    { return *std::ranges::find(bench.screen.Map().Scene().discs, GameApp::SceneDiscKind::Primary, &GameApp::SceneDisc::kind); };
-    Assert::AreEqual(std::size_t{0}, hollin().foldedMoons, L"The first visit unfolds the home group");
+    const auto anyHuddled = [&bench] { return Huddled(bench, bench.cradle) || Huddled(bench, bench.veil) || Huddled(bench, bench.marrow); };
+    Assert::IsFalse(anyHuddled(), L"The first visit draws the home group apart");
     Assert::IsTrue(bench.Shows(L"HOLLIN / NAVIGATION"));
-    for (int press = 0; press < 30 && hollin().foldedMoons == 0; ++press)
+    for (int press = 0; press < 30 && !anyHuddled(); ++press)
     {
       bench.Press(NeuronClient::Key::Minus);
     }
-    Assert::IsTrue(hollin().foldedMoons > 0);
-    Assert::IsTrue(bench.Shows(L"VALEN / NAVIGATION"), L"Folded, the crumb names the system");
+    Assert::IsTrue(anyHuddled());
+    Assert::IsTrue(bench.Shows(L"VALEN / NAVIGATION"), L"A moon inside Hollin's target: the crumb names the system");
     Assert::IsFalse(bench.Shows(L"HOLLIN / NAVIGATION"));
   }
 
@@ -1924,23 +1960,24 @@ public:
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost, L"A second Enter entered");
   }
 
-  TEST_METHOD(AClustersCardListsItsMoonsAsChipsAndTheSelectionSurvivesFolding)
+  TEST_METHOD(AClustersCardListsItsMoonsAsChipsAndTheSelectionSurvivesAZoom)
   {
-    // M18, M19: zoomed out until Cradle folds into Hollin, Cradle's card stays; a tap on the cluster
-    // selects Hollin, whose card lists Cradle as a chip, and the chip selects it and moves nothing.
+    // M18, M19, D236: zoomed out until Cradle is inside Hollin's target, Cradle's card stays; a tap on
+    // the cluster selects Hollin, whose card lists Cradle as a chip, and the chip selects it and moves
+    // nothing.
     SystemBench bench(SYSTEM_TABLET);
     bench.OnTheMap();
     bench.screen.ChooseMark(GameApp::MapMark{GameApp::MapMarkKind::Body, bench.cradle.index, {}});
     static_cast<void>(bench.Frame());
-    for (int press = 0; press < 30 && !DiscOf(bench, bench.cradle)->foldedInto.has_value(); ++press)
+    for (int press = 0; press < 30 && !Huddled(bench, bench.cradle); ++press)
     {
       bench.Press(NeuronClient::Key::Minus);
     }
     const GameApp::SceneDisc* cradle = DiscOf(bench, bench.cradle);
-    Assert::IsTrue(cradle != nullptr && cradle->foldedInto.has_value(), L"Cradle folds into Hollin");
+    Assert::IsTrue(cradle != nullptr && Huddled(bench, bench.cradle), L"Cradle is inside Hollin's target");
     Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->body == bench.cradle, L"A zoom never closes the card");
 
-    const GameApp::SceneDisc& hollin = bench.screen.Map().Scene().discs[cradle->foldedInto.value_or(0)];
+    const GameApp::SceneDisc& hollin = bench.screen.Map().Scene().discs[cradle != nullptr ? cradle->primary.value_or(0) : 0];
     static_cast<void>(bench.TapAt(InWindow(bench, hollin)));
     const std::optional<GameApp::BodyCard>& card = bench.screen.ShownCard();
     Assert::IsTrue(card.has_value() && card->subject == GameApp::CardSubject::Primary, L"A tap on the cluster selects the primary");
@@ -2185,7 +2222,7 @@ public:
           const float before = seenBefore ? last.alpha.at(key) : 0.0f;
           const float after = seenAfter ? _now.alpha.at(key) : 0.0f;
           const bool pops = std::abs(after - before) > 0.25f || (!seenBefore && after > 0.05f) || (!seenAfter && before > 0.05f);
-          Assert::IsFalse(pops, L"Nothing pops");
+          Assert::IsFalse(pops, std::format(L"Nothing pops: {} {} to {}", key, before, after).c_str());
         }
         last = _now;
       };
@@ -2275,12 +2312,12 @@ public:
 
   TEST_METHOD(TheClusterTagCarriesTheSeat)
   {
-    // Overhaul 2.19, M43 and M44: at the widest, Cradle folded into Hollin, the seat docked there is
-    // still on the map: "HOLLIN · 3 moons · YOU".
+    // Overhaul 2.19, M43, M44 and D236: at the widest, Cradle inside Hollin's target, the seat docked
+    // there is still on the map: "HOLLIN · YOU".
     SystemBench bench(SYSTEM_DESKTOP);
     bench.OnTheMap();
     bench.Widest();
-    Assert::IsTrue(Tagged(bench, L"HOLLIN · 3 moons · YOU"));
+    Assert::IsTrue(Tagged(bench, L"HOLLIN · YOU"));
   }
 
   TEST_METHOD(AnUnsurveyedHomeBodyIsLive)

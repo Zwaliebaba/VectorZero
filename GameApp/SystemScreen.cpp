@@ -157,7 +157,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       }
       std::ranges::sort(nearby, {}, [](const NearPlace& _place) { return _place.light; });
     }
-    pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system});
+    pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system, _feed.view});
     pane->feed.Read(reading.report, reading.received);
     pane->feed.ReadOrders(_feed.view->Orders());
     pane->feed.ReadResearch(_feed.view->Research());
@@ -911,8 +911,8 @@ void SystemScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const Fra
   TextStyle line = _ui.Body();
   line.singleLine = true;
 
-  // Where the player is: the group at the focus once its moons have unfolded, and the system
-  // otherwise (M49), then what this view is for; the system's name; what it is.
+  // Where the player is: the group at the focus once its moons stand apart from it, and the system
+  // otherwise (M49, D236), then what this view is for; the system's name; what it is.
   const bool valen = CommonLogic::IsValen(_frame.feed.brief->system);
   const std::wstring name = valen ? L"VALEN" : L"ARDEN";
   const std::optional<CommonLogic::GroupId> focus = m_map.FocusGroup();

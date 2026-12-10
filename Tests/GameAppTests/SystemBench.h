@@ -221,6 +221,17 @@ public:
     throw std::logic_error("Nothing with that text was drawn.");
   }
 
+  /// A tap on the cross of the sheet open in the last frame (D234), and the frame after it.
+  GameApp::SystemScreenResult TapClose(std::string_view _sheet)
+  {
+    const std::optional<NeuronClient::Rect> cross = m_ui.TargetRect(NeuronClient::MakeId(std::string(_sheet) + "-close"));
+    if (!cross.has_value())
+    {
+      throw std::logic_error("No sheet with that cross was drawn.");
+    }
+    return TapAt(cross->Center());
+  }
+
   /// A tap at _point of the window, and the frame after it.
   GameApp::SystemScreenResult TapAt(NeuronClient::Point _point)
   {

@@ -1825,7 +1825,7 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     m_layout.shipRows.push_back(row);
     const bool sendable = ship.status == CommonLogic::ShipStatus::Docked;
     draw.StrokeRect(row, theme.mutedText.WithAlpha(0.25f), 1.0f);
-    const std::wstring where = ship.status == CommonLogic::ShipStatus::Docked   ? L"Docked · tap to send"
+    const std::wstring where = ship.status == CommonLogic::ShipStatus::Docked   ? L"Docked at " + ship.place + L" · tap to send"
                                : ship.status == CommonLogic::ShipStatus::Flying ? L"To " + ship.toPlace
                                                                                 : L"Founding on " + ship.place;
     _ui.LabelLine({row.left + spacing, row.top, row.right - spacing, row.bottom}, ShipLabel(ship.kind), BoldBody(_ui),

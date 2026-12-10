@@ -191,15 +191,15 @@ public:
   {
     m_pendingTap = _mark;
   }
-  /// The group at the focus once its moons have unfolded, as the last frame drew it: the primary on
-  /// the view nearest its middle, with none of its moons folded into it. None otherwise, when the
-  /// crumb names the system (Overhaul 2.19, M49).
+  /// The group at the focus once its moons stand apart from it, as the last frame drew it: the primary
+  /// on the view nearest its middle, with none of its moons inside its target. None otherwise, when
+  /// the crumb names the system (Overhaul 2.19, M49, D236).
   [[nodiscard]] std::optional<CommonLogic::GroupId> FocusGroup() const noexcept
   {
     return m_focusGroup;
   }
-  /// While a group's primary is selected: the moons folded into it and the ships and contacts inside
-  /// its target, as the last frame drew them, in order of light from the seat (M18).
+  /// While a group's primary is selected: the moons, ships and contacts inside its target, as the last
+  /// frame drew them, in order of light from the seat (M18, D236).
   [[nodiscard]] const std::vector<CardMember>& Members() const noexcept
   {
     return m_members;

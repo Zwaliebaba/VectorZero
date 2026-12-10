@@ -36,7 +36,6 @@ BACKGROUND = np.array([0.047, 0.078, 0.118])
 POINT_RING_ALPHA = 0.45
 NEBULA_SCALE = 5.4  # BackdropPS.hlsl's NEBULA_SCALE
 FINDABLE_MILLIMETERS = 0.6
-PIP_MILLIMETERS = 0.35
 GAS_GIANT, RUST, ICE_SHELL = 4, 1, 0  # SurfacePalette
 
 
@@ -280,12 +279,6 @@ def Overlays(_shot):
   ok = all(abs(size - 2.9) < 0.05 for size in sizes) and all(abs(size - 2.3) < 0.05 for size in lines)
   ok = ok and all(abs(size - FINDABLE_MILLIMETERS * 2) < 0.05 for size in points)
   _shot.Check('AC-16', ok, f'names {sizes} mm, lines {lines} mm, {len(points)} point marks {sorted(set(points))} mm')
-  # AC-18: at the phone's widest, the pips stand at least 1 mm apart.
-  if _shot.name == 'p-map-widest':
-    pips = [((item['s'][0] + item['s'][2]) / 2, (item['s'][1] + item['s'][3]) / 2) for item in _shot.circles
-            if abs(item['s'][4] / _shot.ppm - PIP_MILLIMETERS) < 0.05]
-    closest = min((math.dist(a, b) for i, a in enumerate(pips) for b in pips[i + 1:]), default=math.inf) / _shot.ppm
-    _shot.Check('AC-18', closest >= 1.0, f'{len(pips)} pips, the closest {closest:.2f} mm apart')
 
 
 def Measure(_path):

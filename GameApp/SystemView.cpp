@@ -79,8 +79,6 @@ constexpr float RING_LEAST_CHORD_PIXELS = 4.0f;
 constexpr float POINT_ALPHA = 0.90f;
 constexpr float POINT_RING_ALPHA = 0.45f;
 constexpr float POINT_RING_SHARE = 2.6f;
-/// A folded moon's pip on its primary's limb (M38): a dot this wide in radius.
-constexpr double PIP_RADIUS_MILLIMETERS = 0.35;
 /// A star cell of the backdrop, on a side: the same count of stars per millimetre on every device (D223, ADR-052),
 /// 2.5 mm, small and sparsely filled so the stars fall nearly at random, as the approved mockup's (D226).
 constexpr double BACKDROP_STAR_CELL_MILLIMETERS = 2.5;
@@ -1363,6 +1361,20 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   NeuronClient::PerspectiveCamera camera;
   const CommonLogic::Vec2 seatMeters = _feed.location.PositionAt(system, seconds);
   const float clusterHalf = _ui.TargetPixels() * 0.5f;
+  // The discs of _scene that are moons huddled into the primary at _primary: drawn, but listed on
+  // its card rather than picked out by a finger (M18, D236).
+  const auto huddledInto = [&](const SystemScene& _scene, std::size_t _primary)
+  {
+    std::vector<std::size_t> moons;
+    for (std::size_t index = 0; index < _scene.discs.size(); ++index)
+    {
+      if (_scene.discs[index].primary == _primary && _scene.Huddled(index, _ui.TargetPixels()))
+      {
+        moons.push_back(index);
+      }
+    }
+    return moons;
+  };
   std::vector<std::size_t> markOf; // the scene's marks, each the index of its mark in marks
   const auto chosenDisc = [&](const SceneDisc& _disc)
   {
@@ -1405,9 +1417,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
         return drawn.depth > 0.0 && std::abs(drawn.pixel.x - disc.pixel.x) <= clusterHalf &&
                std::abs(drawn.pixel.y - disc.pixel.y) <= clusterHalf;
       };
-      const bool docked = !_feed.location.flight.has_value() &&
-                          std::ranges::any_of(_scene.discs, [&](const SceneDisc& _other)
-                                              { return _other.body == _feed.location.body && _other.foldedInto == _index; });
+      const bool docked =
+        !_feed.location.flight.has_value() && std::ranges::any_of(huddledInto(_scene, _index), [&](std::size_t _moon)
+                                                                  { return _scene.discs[_moon].body == _feed.location.body; });
       const bool seatInside = docked || (_feed.location.flight.has_value() && within(seatMeters));
       std::size_t contacts = 0;
       for (const Mark& mark : marks)
@@ -1415,14 +1427,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
         contacts += mark.mark.kind == MapMarkKind::Track && mark.priority == ScenePriority::Decision && within(mark.worldMeters) ? 1 : 0;
       }
       const std::wstring name = Upper(disc.name);
-      const std::wstring moons =
-        disc.foldedMoons > 0 ? std::format(L" · {} moon{}", disc.foldedMoons, disc.foldedMoons == 1 ? L"" : L"s") : std::wstring{};
       const std::wstring you = seatInside ? std::wstring(L" · YOU") : std::wstring{};
       const std::wstring decision = contacts > 0 ? std::format(L" · {} contact{}", contacts, contacts == 1 ? L"" : L"s") : std::wstring{};
       if (!you.empty() || !decision.empty())
       {
-        words.names = {name + moons + you + decision, name + moons + (decision.empty() ? you : decision),
-                       name + (decision.empty() ? you : decision)};
+        words.names = {name + you + decision, name + (decision.empty() ? you : decision)};
       }
       words.priority = chosen ? ScenePriority::Selection : homeGroup ? ScenePriority::HomeGroup : ScenePriority::FarPlace;
       words.always = chosen || homeGroup;
@@ -1482,10 +1491,6 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     input.delayScaleHundredths = _feed.delayScaleHundredths;
     input.memory = &m_sceneMemory;
     input.clockSeconds = static_cast<double>(m_clockMilliseconds) / 1000.0;
-    if (m_selected.has_value() && m_selected->kind == MapMarkKind::Body && m_selected->index < system.BodyCount())
-    {
-      input.selected = CommonLogic::BodyId{static_cast<std::uint16_t>(m_selected->index)};
-    }
     if (!_feed.location.flight.has_value() && _feed.location.body.index < system.BodyCount())
     {
       input.docked = _feed.location.body;
@@ -1546,7 +1551,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   for (const SceneDisc& disc : m_scene.discs)
   {
     // A pointer is not laid over a body drawn as a sphere.
-    if (disc.depth > 0.0 && !disc.point && !disc.foldedInto.has_value())
+    if (disc.depth > 0.0 && !disc.point)
     {
       sceneTags.push_back({disc.pixel.x + map.left - disc.radiusPixels, disc.pixel.y + map.top - disc.radiusPixels,
                            disc.pixel.x + map.left + disc.radiusPixels, disc.pixel.y + map.top + disc.radiusPixels});
@@ -1712,10 +1717,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     const MapMark mark = _disc.kind == SceneDiscKind::Body && _disc.body.has_value()
                            ? MapMark{MapMarkKind::Body, _disc.body->index, {}}
                            : MapMark{MapMarkKind::Primary, _disc.group.value_or(CommonLogic::GroupId{}).index, {}};
-    // A moon drawn in view through its primary is not off the view.
-    const SceneDisc& shown =
-      _disc.foldedInto.has_value() && *_disc.foldedInto < m_scene.discs.size() ? m_scene.discs[*_disc.foldedInto] : _disc;
-    if (!offView(paint.ToWindow(shown.worldMeters)) ||
+    if (!offView(paint.ToWindow(_disc.worldMeters)) ||
         std::ranges::any_of(pointed, [&](const MapMark& _other) { return SameThing(_other, mark); }))
     {
       return;
@@ -1768,10 +1770,12 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       pointAtMark(mark);
     }
   }
-  for (const SceneDisc& disc : m_scene.discs)
+  for (std::size_t index = 0; index < m_scene.discs.size(); ++index)
   {
+    // A moon inside its primary's target goes where its primary goes, and is not pointed at alone.
+    const SceneDisc& disc = m_scene.discs[index];
     if (disc.kind == SceneDiscKind::Body && disc.body.has_value() && m_home.has_value() && disc.group != m_home &&
-        !disc.foldedInto.has_value())
+        !m_scene.Huddled(index, _ui.TargetPixels()))
     {
       pointAtDisc(disc);
     }
@@ -1795,8 +1799,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   m_focusGroup.reset();
   {
     float nearest = std::numeric_limits<float>::max();
-    for (const SceneDisc& disc : m_scene.discs)
+    for (std::size_t index = 0; index < m_scene.discs.size(); ++index)
     {
+      const SceneDisc& disc = m_scene.discs[index];
       const bool onView = disc.depth > 0.0 && disc.pixel.x >= 0.0f && disc.pixel.y >= 0.0f && disc.pixel.x <= viewport.width &&
                           disc.pixel.y <= viewport.height;
       if (disc.kind != SceneDiscKind::Primary || !disc.group.has_value() || !onView)
@@ -1807,12 +1812,12 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       if (apart < nearest)
       {
         nearest = apart;
-        m_focusGroup = disc.foldedMoons == 0 ? disc.group : std::nullopt;
+        m_focusGroup = huddledInto(m_scene, index).empty() ? disc.group : std::nullopt;
       }
     }
   }
-  // A selected primary's cluster: the moons folded into it, and the ships and contacts inside its
-  // target, by light from the seat (M18).
+  // A selected primary's cluster: the moons, ships and contacts inside its target, by light from the
+  // seat (M18).
   m_members.clear();
   if (m_selected.has_value() && m_selected->kind == MapMarkKind::Primary)
   {
@@ -1824,9 +1829,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       const std::size_t primaryIndex = static_cast<std::size_t>(primary - m_scene.discs.begin());
       const CommonLogic::Vec2 seat = _feed.location.PositionAt(system, seconds);
       std::vector<std::pair<double, CardMember>> inside;
-      for (const SceneDisc& disc : m_scene.discs)
+      for (const std::size_t moon : huddledInto(m_scene, primaryIndex))
       {
-        if (disc.kind == SceneDiscKind::Body && disc.body.has_value() && disc.foldedInto == primaryIndex)
+        const SceneDisc& disc = m_scene.discs[moon];
+        if (disc.body.has_value())
         {
           inside.push_back({CommonLogic::Distance(seat, disc.worldMeters), {MapMark{MapMarkKind::Body, disc.body->index, {}}, disc.name}});
         }
@@ -1875,9 +1881,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   const float findable = static_cast<float>(SCENE_FINDABLE_MILLIMETERS * perMillimeter);
   for (const SceneDisc& disc : m_scene.discs)
   {
-    // A moon fades in and out by its weight (M37), folded or not, so its disc never pops: at w = 0 it
-    // stands clear of its primary by the fold's gap, so the two never overlap.
-    if (disc.depth <= 0.0 || disc.weight < SCENE_DRAWN_WEIGHT)
+    // Every body is drawn where it is, a moon over its primary where they meet (D236): nothing appears
+    // or goes as the view zooms.
+    if (disc.depth <= 0.0)
     {
       continue;
     }
@@ -1902,13 +1908,15 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     // The point mark and the sphere cross-fade by the drawn radius (M39).
     if (disc.sphere < 0.99f)
     {
-      points.emplace_back(at, (distant(disc) ? FAR_TAG_ALPHA : 1.0f) * disc.weight * (1.0f - disc.sphere));
+      points.emplace_back(at, (distant(disc) ? FAR_TAG_ALPHA : 1.0f) * (1.0f - disc.sphere));
     }
-    if (disc.sphere < 0.01f)
+    // Drawn down to nothing, not to a cutoff: a cutoff is a step, and a sphere at 5% that vanishes in
+    // one 1.10x step of the zoom is a pop (M36, AC-17).
+    if (disc.sphere <= 0.0f)
     {
       continue;
     }
-    const float sphereAlpha = disc.weight * disc.sphere;
+    const float sphereAlpha = disc.sphere;
     // A ring stops at the disc, by a gap that opens as the disc fades in, so nothing pops (AC-17).
     covers.push_back({at, (disc.radiusPixels + ringWidth) * std::clamp(sphereAlpha * 2.0f - 0.5f, 0.0f, 1.0f)});
     const SurfaceLook look = SurfaceFor(disc.name);
@@ -1977,19 +1985,6 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     draw.FillCircle(at, findable, theme.text.WithAlpha(POINT_ALPHA * pointAlpha));
     draw.StrokeCircle(at, findable * POINT_RING_SHARE, 1.0f, theme.text.WithAlpha(POINT_RING_ALPHA * pointAlpha));
-  }
-  // The pips of moons not wholly their own, over their primaries' limbs (M38).
-  for (const SceneDisc& disc : m_scene.discs)
-  {
-    if (disc.pip.has_value() && disc.pipAlpha > 0.01f)
-    {
-      const Point at = {disc.pip->x + map.left, disc.pip->y + map.top};
-      if (map.Contains(at))
-      {
-        draw.FillCircle(at, _ui.Pixels(PIP_RADIUS_MILLIMETERS),
-                        theme.text.WithAlpha(POINT_ALPHA * disc.pipAlpha * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
-      }
-    }
   }
 
   // The seat's orders in flight, at light speed, and its ships' courses, on the plane.
@@ -2160,17 +2155,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                                              { return _disc.body.has_value() && _disc.body->index == m_selected->index; });
       if (disc != m_scene.discs.end() && disc->depth > 0.0)
       {
-        // A folded moon keeps its brackets on its pip (M19, M38); where its pip merged, on its primary.
-        if (disc->foldedInto.has_value() && disc->pip.has_value())
-        {
-          frame = std::pair{Point{disc->pip->x + map.left, disc->pip->y + map.top}, findable * POINT_RING_SHARE};
-        }
-        else
-        {
-          const SceneDisc& shown = disc->foldedInto.has_value() ? m_scene.discs[*disc->foldedInto] : *disc;
-          frame =
-            std::pair{Point{shown.pixel.x + map.left, shown.pixel.y + map.top}, std::max(shown.radiusPixels, findable * POINT_RING_SHARE)};
-        }
+        frame =
+          std::pair{Point{disc->pixel.x + map.left, disc->pixel.y + map.top}, std::max(disc->radiusPixels, findable * POINT_RING_SHARE)};
       }
     }
     else if (m_selected->kind == MapMarkKind::Primary || m_selected->kind == MapMarkKind::Star)
