@@ -22,7 +22,7 @@ The owner then answered four questions ahead of this design (6 December 2026), r
 
 D66 adds one rule this design keeps throughout: **the tutorial runs on the game's own rules, and only the raider's plan is scripted.**
 
-**How it was made.** The drill was played through its nine steps on main at 32e0de2, by `Tools/ScreenPreview` and a scratch driver that runs the real `DrillFlow` over a real drill run, at the phone and desktop size classes. Previews of what a newcomer sees are in [`Mockups/Tutorial/drill/`](Mockups/Tutorial/drill/). They are software previews of the draw list, in Inter, not GPU captures. Figures of the tutorial's world are worked out in section 4, with how.
+**How it was made.** The drill was played through its nine steps on main at 32e0de2, by `Tools/ScreenPreview` and a scratch driver that runs the real `DrillFlow` over a real drill run, at the phone and desktop size classes. Previews of what a newcomer sees were in `Mockups/Tutorial/drill/` (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`). They are software previews of the draw list, in Inter, not GPU captures. Figures of the tutorial's world are worked out in section 4, with how.
 
 ---
 
@@ -80,10 +80,10 @@ The drill was played step by step as a newcomer would see it: tapping what the c
 | 1 | "This is your Briefing… nothing has reached you yet." The headline "No news yet." The desktop's third pane shows three lit planets named Ashfall, Vesper Works and Vesper Cut, framed on Vesper. | **Widens.** The map is the only picture of the world, and nothing points at it. Nothing says which bodies are the player's, where the player is, or why the map shows Vesper while the drill is about Home. | **Opens.** The aims line, the one statement of purpose on screen, is cut off ("bring the Farpo…"), and the drill never points at it. |
 | 2 | "You are aboard the court ship… from Home 17 min, from Vesper 2 min, from the Pale 4 h 59 min." | Three regions named as delays, none located on the map. The court ship is never shown. | |
 | 3 | "Open the card." On the desktop the card is already open beside the list. | "Strength 5 to 7" with nothing to compare it to. "Standing orders raise the alert" before standing orders have been explained (step 8). | Asked to open what is open. |
-| 4 | "Two clocks." On the phone the delay bar is on a later page: the coach explains a picture that is not on screen ([phone step 4](Mockups/Tutorial/drill/phone-step4.png)). | **Widens on the phone.** | |
+| 4 | "Two clocks." On the phone the delay bar is on a later page: the coach explains a picture that is not on screen (phone step 4 (`Mockups/Tutorial/drill/phone-step4.png`)). | **Widens on the phone.** | |
 | 5 | "Choose how Home meets them." On the phone the answers are not on screen either. On the desktop, "Meet them outside" is chosen and sent: "Sends 3 orders, one each for Tuve, Halla and Brask." | | The answer turns into another without warning. Brask and Tuve have no guard, so their orders become "Raise the alert". The player learns this only later, from Handled for you. |
-| 6 | "Your order is on its way." The headline now reads "2 things need you. The first by Wed 04:37": Help for Tuve, Help for Brask ([desktop step 6](Mockups/Tutorial/drill/desktop-step6.png)). | | **Widens.** The player has just answered the raid and is asked twice more. The drill says Next. Nothing says whether these matter, or why they are separate. |
-| 7 | "2 days 4 h later: Tuve is under siege… The headline leads with what needs you first: Help for Brask… You weren't asked." The Handled list holds "Your order: Raise the alert at Tuve", "Help for Tuve: over", and "Standing orders: Hold out at Tuve" ([desktop step 7](Mockups/Tutorial/drill/desktop-step7.png)). | The siege card says what rule applied ("Why: your standing order 'Hold out'…") and not what is happening: who is there, how strong, when it can fall, where help is. | **Widest.** Something needs the player (Help for Brask), and the drill says to read something else. The player's own orders are listed among things handled for them. |
+| 6 | "Your order is on its way." The headline now reads "2 things need you. The first by Wed 04:37": Help for Tuve, Help for Brask (desktop step 6 (`Mockups/Tutorial/drill/desktop-step6.png`)). | | **Widens.** The player has just answered the raid and is asked twice more. The drill says Next. Nothing says whether these matter, or why they are separate. |
+| 7 | "2 days 4 h later: Tuve is under siege… The headline leads with what needs you first: Help for Brask… You weren't asked." The Handled list holds "Your order: Raise the alert at Tuve", "Help for Tuve: over", and "Standing orders: Hold out at Tuve" (desktop step 7 (`Mockups/Tutorial/drill/desktop-step7.png`)). | The siege card says what rule applied ("Why: your standing order 'Hold out'…") and not what is happening: who is there, how strong, when it can fall, where help is. | **Widest.** Something needs the player (Help for Brask), and the drill says to read something else. The player's own orders are listed among things handled for them. |
 | 8 | Standing orders, opened on "Fight limit", with "Draft choices across categories. Only Send issues orders." | | Asked to "change one" with no reason to prefer any. The change is a ritual, not a decision. |
 | 9 | "The raid is over." The screen still shows the Regions list, where nothing says a raid happened or ended. | | |
 | End | "Your run starts at Monday 07:00." | Arden is never introduced. | **Not closed.** Nothing says what the run is for. The player never started anything; the drill teaches only the reply half of the game. |
@@ -747,7 +747,7 @@ The figures of section 4 were computed with the speed of light and the travel-ti
 
 ## 16. The mockups
 
-In [`Mockups/Tutorial/`](Mockups/Tutorial/), made as `Interface.md` 16 made the redesign's:
+In `Mockups/Tutorial/` (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`), made as `Interface.md` 16 made the redesign's:
 
 - HTML and CSS, rendered by Chromium at a device scale factor of 2;
 - the sources and the script are in `src/`: `make.py` writes the pages, `render.js` renders them;
@@ -764,7 +764,7 @@ In [`Mockups/Tutorial/`](Mockups/Tutorial/), made as `Interface.md` 16 made the 
 | `ch4-phone.png`, `ch4-desktop.png` | Chapter 4, step 4.6: the operation to scout Gall |
 | `ch5-phone.png`, `ch5-desktop.png` | Chapter 5, step 5.2: Arden, the court ship and the three regions, on the real run |
 
-And, in [`Mockups/Tutorial/drill/`](Mockups/Tutorial/drill/), the previews of section 2: what the drill showed at its steps, by `Tools/ScreenPreview`.
+And, in `Mockups/Tutorial/drill/`, also removed, the previews of section 2: what the drill showed at its steps, by `Tools/ScreenPreview`.
 
 ---
 

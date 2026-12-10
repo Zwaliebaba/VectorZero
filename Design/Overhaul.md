@@ -14,7 +14,7 @@ Where the owner gave a reason, it is written as **Why.** Where the owner chose w
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
-**Mockups.** Static mockups of the overhaul are in `Design/Mockups/Overhaul/`. They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
+**Mockups.** Static mockups of the overhaul were in `Design/Mockups/Overhaul/`; only the far colony's is kept, the rest superseded by D200, D201 and the UI review (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`). They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
 ## 1. What the overhaul is, and why
 

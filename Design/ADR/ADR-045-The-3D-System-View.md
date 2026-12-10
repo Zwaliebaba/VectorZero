@@ -400,7 +400,7 @@ They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame start
   - an arrow with a control focused moves the focus and does not pan;
   - Esc, or a click on the map, gives the focus back.
 
-**Previews:** `{d,t,p}-view-turned` is the home group turned as mockup 4 is: a twist of 98° counter-clockwise, as the mockup's azimuth turns, and two presses of F, to 45°. `Design/Mockups/D200/slice4/4-hollin-group-turned-*.png` hold them.
+**Previews:** `{d,t,p}-view-turned` is the home group turned as mockup 4 is: a twist of 98° counter-clockwise, as the mockup's azimuth turns, and two presses of F, to 45°. `Design/Mockups/D200/slice4/4-hollin-group-turned-*.png` held them (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`).
 
 Not verified here: `Window.cpp` and `Client.cpp` are Windows-only, so they are built and run only by CI and on the device. G0's device run on the ARM64 tablet, and the owner's review, are what remain.
 

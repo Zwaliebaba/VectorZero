@@ -1,6 +1,6 @@
 # Command dashboard checks — 6 December 2026
 
-D64 / ADR-025 implements the approved steel-blue concepts in the shared Windows x64/ARM64 client. The concepts remain under `Mockups/CommandDashboard/`; generated software previews are development output, not shipping assets.
+D64 / ADR-025 implements the approved steel-blue concepts in the shared Windows x64/ARM64 client. The concepts were under `Mockups/CommandDashboard/` (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`); generated software previews are development output, not shipping assets.
 
 ## Review the implementation
 

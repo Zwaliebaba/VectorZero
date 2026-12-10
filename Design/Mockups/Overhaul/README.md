@@ -6,16 +6,13 @@ Each shot comes in two sizes. **Tablet** is landscape at 1600×1000 CSS px, with
 
 | Shot | Files | What it shows | Decisions it illustrates |
 |---|---|---|---|
-| `base-start` | `base-start-tablet.png`, `base-start-phone.png` | The first minutes: the moon Cradle, with six sites. Command 1, Mine 1 and Ice works 1 are built, and three free sites read "+ Build". The build queue holds Mine 2 (4 min left) and Shipyard 1 (queued, 20 min). The home pool is marked live. The rail holds a choice about the two free sites still open (Lab among the options, no deadline), one news card and the next news. | D94, D85, D95, D97, D45, D92, D91 (the game opens on the base) |
-| `base-week1` | `base-week1-tablet.png`, `base-week1-phone.png` | About a week in. Command 3 with nine sites, Defences 1 still building. A chip for the near settlement on Veil, live. The research queue shows Governor's charter, 1 d 3 h. The rail leads with a raider-scout decision. | D85, D89, D96, D97, D98, D90, D92 |
-| `site-sheet` | `site-sheet-tablet.png`, `site-sheet-phone.png` | A free site tapped on the start base: the sheet to build Shipyard 1. It shows the module picker, the cost in materials and propellant against the pool, the build time, staffing against the cap, and what it unlocks. | D85, D95, D98, D45 |
-| `site-sheet-upgrade` | `site-sheet-upgrade-tablet.png`, `site-sheet-upgrade-phone.png` | The same sheet for Mine 1 tapped: upgrade to Mine 2. | D85, D95, D98 |
-| `system-map` | `system-map-tablet.png`, `system-map-phone.png` | The tilted system map once a far colony is held. The sun, orbits and a fading grid of one light-hour squares. The home group (Hollin, with Cradle and Veil) is bright and live. The governed Tessaly group is greyed, with its age stamp, and a freighter of Tessaly's is a dashed outline marked "not heard since". A raider scout is drawn in the track state *Held*: burning in view and turned at the midpoint, with a line to its fixed arrival and its first line the time, "earliest at Tessaly Fri 06:10". The legend names the four track states. The governor's plan change is drawn in flight. | D59, D91, D99, D100, D81, D93, D90, D92, D49 (four track states) |
 | `far-colony` | `far-colony-tablet.png`, `far-colony-phone.png` | Tessaly Reach's planet screen, drawn as last reported. The moon is greyed and stamped "reported 5 h 07 min ago", and two sites are outlines marked "not heard since". The governor's plan panel holds a grow/arm/ship dial, the supply rule "keep 10 days, send the rest home", and the build plan in order. It shows the light-speed travel of the change: arrives in 4 h 50 min, result known in about 9 h 40 min. | D101, D82, D93, D81, D90 |
+
+**Removed on 10 December 2026.** The base, site-sheet, outpost and 2D system-map shots were superseded by D200, D201 and the UI review (ADR-047) and are gone; they are in git at 78e941f. Only `far-colony`, stage B's one picture, is kept. The guesses below are kept as written, so some describe shots that are gone.
 
 ## Sources
 
-`src/` holds the sources. `make.py` writes one self-contained HTML file per shot and size: the CSS of `overhaul.css` goes inline, all art is inline SVG, and nothing is loaded from the network. `render.js` then renders them to PNG with Playwright's Chromium.
+`src/` holds the sources. `make.py` still writes every shot's HTML, the removed ones included, and `render.js` renders only what `pages.txt` lists, which is `far-colony`. Each file is self-contained: the CSS of `overhaul.css` goes inline, all art is inline SVG, and nothing is loaded from the network. `render.js` then renders them to PNG with Playwright's Chromium.
 
 ```
 python3 Design/Mockups/Overhaul/src/make.py
