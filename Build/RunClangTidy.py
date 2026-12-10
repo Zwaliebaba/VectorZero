@@ -5,6 +5,7 @@
   python Build/RunClangTidy.py NeuronCore      # one or more projects by name
   python Build/RunClangTidy.py --print-commands
   python Build/RunClangTidy.py --changed-since origin/main   # only what a pull request changed (ADR-039)
+  python Build/RunClangTidy.py --part 1/2      # the first of two halves, as one of CI's two clang-tidy jobs (ADR-053)
 
 Run it from a Developer PowerShell, after a Debug|x64 build: clang-tidy reaches the CRT and the Windows SDK through
 the INCLUDE variable that VsDevCmd sets, and the NuGet packages must have been restored. Each command line is built
@@ -19,6 +20,10 @@ gets the same binary the gate runs.
 With --changed-since, it lints only the .cpp files changed since the merge base with that ref, as CI does for a pull
 request (ADR-039). It lints everything when the diff cannot be worked out, and whenever a change can reach a file it
 did not touch: a header, .clang-tidy, a project file, the solution, a package or anything under Build/.
+
+With --part K/N, it lints the K-th of N parts of the files it would otherwise lint: the files sorted by path and dealt
+round-robin, after --changed-since has chosen them. Every job that sees the same tree and the same change deals them
+the same way, so the N parts are disjoint and together are every file (ADR-053).
 """
 
 import argparse
@@ -197,6 +202,13 @@ def WholeTreeReason(changed):
   return None
 
 
+def ParsePart(text):
+  match = re.fullmatch(r'(\d+)/(\d+)', text)
+  if not match or not 1 <= int(match.group(1)) <= int(match.group(2)):
+    raise argparse.ArgumentTypeError(f'expected K/N with 1 <= K <= N, not {text!r}')
+  return int(match.group(1)), int(match.group(2))
+
+
 def Main():
   parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   parser.add_argument('projects', nargs='*', help='project names; all of them when none is given')
@@ -206,6 +218,8 @@ def Main():
   parser.add_argument('--changed-since', metavar='REF',
                       help='lint only the .cpp files changed since the merge base with REF; everything when a '
                            'header, a project, .clang-tidy or Build/ changed, or when the diff fails')
+  parser.add_argument('--part', type=ParsePart, default=(1, 1), metavar='K/N',
+                      help='lint the K-th of N parts of the files, dealt round-robin by path')
   arguments = parser.parse_args()
 
   executable = shutil.which(arguments.clang_tidy)
@@ -236,16 +250,9 @@ def Main():
       source = project.parent / pathlib.PureWindowsPath(include).as_posix()
       commands.append((source.relative_to(ROOT).as_posix(), CommandFor(project, source, executable)))
 
-  if arguments.print_commands:
-    for _, command in commands:
-      print(' '.join(command))
-    return 0
-
-  if commands:
-    problem = ConfigProblem(executable, ROOT / commands[0][0])
-    if problem is not None:
-      print(f'RunClangTidy: .clang-tidy did not load, so its checks would not run: {problem}', file=sys.stderr)
-      return 2
+  # .clang-tidy is checked on the first file of the whole tree, before any filtering (ADR-039, #67), so a job left
+  # with no file to lint still refuses a configuration that would not load.
+  first = ROOT / commands[0][0] if commands else None
 
   if arguments.changed_since:
     # Fail closed: a diff that cannot be worked out, or a change that reaches files it does not touch, lints all.
@@ -258,6 +265,23 @@ def Main():
       commands = [(name, command) for name, command in commands if name in wanted]
       print(f'RunClangTidy: {len(changed)} path(s) changed since {arguments.changed_since}; '
             f'linting the {len(commands)} .cpp file(s) among them.')
+
+  part, partCount = arguments.part
+  if partCount > 1:
+    chosen = len(commands)
+    commands = sorted(commands)[part - 1::partCount]
+    print(f'RunClangTidy: part {part}/{partCount}, {len(commands)} of the {chosen} file(s).')
+
+  if arguments.print_commands:
+    for _, command in commands:
+      print(' '.join(command))
+    return 0
+
+  if first is not None:
+    problem = ConfigProblem(executable, first)
+    if problem is not None:
+      print(f'RunClangTidy: .clang-tidy did not load, so its checks would not run: {problem}', file=sys.stderr)
+      return 2
 
   version = subprocess.run([executable, '--version'], capture_output=True, text=True).stdout
   match = re.search(r'version\s+([0-9.]+)', version)

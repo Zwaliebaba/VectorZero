@@ -1,0 +1,112 @@
+# ADR-053 — CI in legs, and the sweeps off pull requests
+
+Status: proposed, 10 December 2026. Task: make CI faster. The owner chose to split the x64 build into three legs, and to keep the Ruler's Desk sweeps but run them only on main.
+
+## Context
+
+On the last run of each kind before this change, the x64 job was the critical path. These are wall-clock step times from `gh api repos/{owner}/{repo}/actions/runs/<id>/jobs`.
+
+| | pull request run 48611665740 (7952051) | push to main run 48614542481 (a51198a) |
+|---|---|---|
+| Debug\|x64 job | 723 s | 549 s |
+| — Build | 295 s | 227 s |
+| — Run the tests | 357 s | 238 s |
+| — Smoke-test the application | 26 s | 23 s |
+| Debug\|ARM64 job | not run | 196 s |
+| build shape and clang-tidy job | 664 s | 478 s |
+| — Run clang-tidy, whole tree | 585 s | 402 s |
+| whole run, wall clock | 737 s | 573 s |
+
+The pull request changed headers, so its clang-tidy linted the whole tree (ADR-039).
+
+Three things set the time.
+
+- **The tests run after the build, on the same four cores.**
+- **About half the test time is five tests.** By the durations of PR #109's runs, `GameLogicTests` is about 1,240 s of the roughly 1,310 s of processor time the tests take, and the five `SweepTests` are about 650 s of that. `UnknownContactInbound` alone is about 200 s under contention.
+  - The sweeps hold one design guarantee: every response of the catalogue is the best answer somewhere, and none is best everywhere (D57).
+  - They hold it on the Arden scenario, which D86 keeps as the test scenario "for G1's sweeps".
+  - The response catalogue and the governor they exercise are live in the first week. So the code they test is not retired.
+- **A whole-tree clang-tidy is one job's four cores**, 400–590 s.
+
+## Decision
+
+**The x64 build is three legs, each a job on its own runner.** The `what changed` job now outputs the legs as a matrix, in place of the platforms.
+
+- **Debug\|x64** builds the executable and the client's test suites, through the solution: `/t:VectorZero;Tests\GameAppTests;Tests\NeuronClientTests`, named in the workflow's `APP_TARGETS`.
+  - It runs every test suite that `LOGIC_SUITES` does not name, and the smoke test.
+  - It no longer builds `CommonLogicTests`, `GameLogicTests`, `NeuronCoreTests` or `NeuronServerTests`.
+- **Debug\|x64 logic 1/2** and **2/2** each build the suites `LOGIC_SUITES` names, `Tests\<suite>` through the solution, and nothing else. Each runs its half of those suites' tests.
+- **Debug\|ARM64** builds the whole solution, as before: on a push to main, and on a manual run that chooses it.
+
+**How the logic legs split the tests.** `Build/RunTests.py --part K/N` takes the tests whose CRC-32, of the suite's name and the test's fully qualified name, modulo N, is K − 1.
+
+- Every leg lists the same tests from the same commit, so every leg computes the same split. No state is shared between them.
+- The parts are disjoint, and together they are the whole list, by construction.
+- The durations each leg reads decide only how its own part is packed into shards. Within a leg the packing is as ADR-020 describes.
+- Two legs that read different durations files cannot drop or repeat a test.
+
+**A durations file per leg.** The cache key carries the leg (`test-durations-<configuration>-<leg>-<run>-<attempt>`).
+
+- Each leg restores its own leg's latest file first, and any leg's next.
+- `RunTests.py` now merges rather than replaces:
+  - what the leg measured replaces what the file held;
+  - a test the leg did not run keeps its old duration;
+  - a test that a listed suite no longer has is dropped.
+
+**Choosing suites.**
+
+- `--suite NAME` runs only the suites named, and `--not-suite NAME` leaves those named out.
+- A name that is no suite in the tree is a failure.
+- The Debug\|x64 leg passes `--not-suite` for each logic suite, so it runs every other suite, a new one included.
+- A new test project is therefore added to `APP_TARGETS` or to `LOGIC_SUITES` in the commit that adds it. Until then the Debug\|x64 leg fails, because the project's DLL "was not built" (ADR-020's existing check). It is never silently left out.
+
+**A pull request does not run `SweepTests`.**
+
+- `what changed` outputs `skip`, which is `SweepTests` on a pull request and empty otherwise. The logic legs pass it to `RunTests.py --skip`.
+- `--skip CLASS` or `--skip CLASS.METHOD` leaves those tests out of the list before the split.
+  - The log names each test left out.
+  - A `--skip` that names no listed test fails the step, so renaming the class cannot turn it into a silent no-op.
+- A push to main and a manual run run the sweeps.
+- `ScaleTests`' `TheSweepsShortcutsChangeNothingItSees` is not skipped. Its "sweep" is the sensor sweep of ADR-009, which is live sensing code, not the Ruler's Desk.
+
+**clang-tidy is two jobs.**
+
+- `Build/RunClangTidy.py --part K/N` lints every N-th file, sorted by path, of the files it would otherwise lint, after `--changed-since` has chosen them.
+- The first job also runs the build-shape check, its boundary test and the G0 report's test.
+- Both jobs restore the packages and compile the shader headers.
+- ADR-039's configuration guard (#67) still checks `.clang-tidy` on the first file of the whole tree, before any filtering. A half left with no file to lint still refuses a configuration that would not load.
+
+**Measured on this change's own pull request,** run 48616706765 (236b586). The change touched `Build/RunClangTidy.py`, so clang-tidy linted the whole tree, as the baseline pull request run above did, and the two runs compare like for like. Wall-clock step times from the same API:
+
+| | job | Build | Run the tests | other |
+|---|---|---|---|---|
+| Debug\|x64 | 242 s | 167 s | 24 s | smoke test 16 s |
+| Debug\|x64 logic 1/2 | 293 s | 169 s | 93 s | 208 tests, 4 shards |
+| Debug\|x64 logic 2/2 | 257 s | 145 s | 60 s | 230 tests, 4 shards |
+| build shape and clang-tidy 1/2 | 322 s | | | clang-tidy 192 s on 106 files; restore 49 s, shader headers 37 s |
+| clang-tidy 2/2 | 193 s | | | clang-tidy 140 s on 106 files; restore 11 s, shader headers 15 s |
+| whole run, wall clock | **337 s**, against 737 s | | | |
+
+- **The split held.** The four logic suites list 443 tests; five `SweepTests` were left out by name, and the halves ran 208 and 230: 438, none dropped or repeated.
+- **The logic halves beat the simulation**, 93 s and 60 s against under 110 s each. The simulation was conservative where it spread the unmeasured time evenly.
+- **The x64 build did not shrink as much as the job.** Each leg's build is 145–169 s against the old 295 s, so building fewer targets saved about 40 %, not two thirds. Each logic leg still compiles the logic libraries, as this ADR foresaw.
+- **The critical path is now `build shape and clang-tidy 1/2`**, not a test leg. Its halves hold the same number of files but took 192 s and 140 s, because every N-th file by path does not balance the cost; and the first half also pays the build-shape steps and, on this run, a slower package restore and shader compile. On a pull request that changes no header, clang-tidy lints only the changed files and the test legs are the critical path again.
+
+A pull request does not show main's legs with the sweeps or ARM64. The first push to main after the merge does, and its timings are added here then.
+
+## What this forecloses
+
+- **A change that breaks D57 can merge green.** Main's push shows it right after the merge, as main's ARM64 leg shows an ARM64-only break (ADR-039). Before merging a change to the governor, doctrine or the conflict rules, run the sweeps first: either with a manual run, or locally with `python Build\RunTests.py --suite GameLogicTests`.
+- **ADR-020's "the slow tests stay as they are" is amended for `SweepTests` alone.**
+  - No test is shortened, split or moved to Release.
+  - The sweeps are not on a schedule either. They run on every push to main.
+- **The logic libraries are compiled three times on x64:**
+  - once by each logic leg;
+  - once by the Debug\|x64 leg, which needs them for the executable.
+
+  That is runner time, which a public repository's standard runners do not charge for, not wall clock.
+- **On x64, nothing builds the whole solution in one job.**
+  - Each project is built by some leg: the libraries and `VectorZero` by Debug\|x64, and the logic test suites by the logic legs.
+  - The client's test suites are built by Debug\|x64.
+  - A project that no target reaches, and that is not a test suite, would be built on x64 by nothing. Today there is none, because every library is reached by `VectorZero`. The ARM64 leg on main still builds the whole solution.
+- **Eight jobs instead of five on a push to main, and seven instead of four on a pull request.** The two logic legs and the second clang-tidy half each pay a runner's start-up and their own package restore: about 30–60 s each, alongside the others rather than on the critical path.
