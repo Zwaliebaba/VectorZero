@@ -18,6 +18,9 @@ namespace GameApp
 /// The rail's items from the opportunities _feed's view has heard of.
 [[nodiscard]] std::vector<RailItem> OpportunityRailItems(const SeatFeed& _feed);
 
+/// The places where an offer is open now: each open offer's origin (M44).
+[[nodiscard]] std::vector<CommonLogic::BodyId> OpenOfferPlaces(const SeatFeed& _feed);
+
 /// The offer sheet of the stream's _opportunity-th opportunity, as the seat has heard of it.
 [[nodiscard]] std::optional<OpportunityCard> OpportunityCardFor(const SeatFeed& _feed, const SeatOrders& _orders,
                                                                 std::uint32_t _opportunity, CommonLogic::SimDuration _startSinceMonday);

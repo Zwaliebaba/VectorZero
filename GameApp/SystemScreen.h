@@ -33,7 +33,7 @@ struct SystemScreenResult
 {
   bool briefing = false; // "Briefing": to the seat screens, where they are offered
   bool queued = false;   // an order was sent; what the screen read is out of date
-  // A glide is under way: the next frame is due this many wall milliseconds on, whatever the sim time.
+  // A glide is under way, or the map eases: the next frame is due this many milliseconds on, whatever the sim time.
   std::optional<std::int64_t> redrawAfterWallMilliseconds;
   double redrawAfterSimSeconds = LONGEST_REDRAW_SECONDS; // how much sim time may pass before it must be drawn again
 };
@@ -48,9 +48,11 @@ struct SystemLayout
   NeuronClient::Rect rail;
   NeuronClient::Rect footer;
   NeuronClient::Rect title;
+  NeuronClient::Rect readout; // the scale bar over the cluster (Overhaul 2.19, M48)
   NeuronClient::Rect controls;
   NeuronClient::Rect legend;
   std::optional<NeuronClient::Rect> card;  // the body card (D177)
+  bool cardSheet = false;                  // the card is a sheet up from the foot, and the title and Legend stand aside (D229)
   std::optional<NeuronClient::Rect> sheet; // the send sheet, opened from the card (D166)
 };
 
@@ -67,7 +69,9 @@ struct SystemLayout
 /// screen, gliding there first when another is on screen, and a place on its body.
 ///
 /// It reads what the seat was told, through SeatFeed, and orders through SeatOrders, and knows nothing
-/// else (ADR-016, ADR-034). The zoom's clock is the wall clock the client hands it.
+/// else (ADR-016, ADR-034). Its clock, for the glides, the map's ease and the star, is the monotonic
+/// clock the client hands it, WallClock::MonotonicNow (Overhaul 2.19, M33); the parameters keep
+/// their older name, "wall", until the handoff's rework (PR 4 of 2.19).
 class SystemScreen
 {
 public:
@@ -85,6 +89,12 @@ public:
   void ChooseBody(CommonLogic::BodyId _body) noexcept
   {
     m_asked = Ask{Ask::Kind::Body, {}, _body};
+  }
+
+  /// Selects _mark on the map and moves nothing, as a chip of a card does (Overhaul 2.19, M18).
+  void ChooseMark(const MapMark& _mark) noexcept
+  {
+    m_map.SelectMark(_mark);
   }
 
   /// The next frame glides back out to the map, as the "System map" tab does.
@@ -184,16 +194,13 @@ private:
   /// What the rail shows over _owner's screen, or the map's when it is the home's: the owner's own
   /// items, every other outpost's under its name, and the raids'.
   [[nodiscard]] BaseSnapshot RailOver(const Pane* _owner, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday) const;
-  /// The view the camera ends a glide onto _body with, and the group's own framing.
-  [[nodiscard]] Framing BodyView(CommonLogic::BodyId _body, const CommonLogic::StarSystem& _system, double _timeSeconds) const;
-  [[nodiscard]] Framing GroupView(CommonLogic::GroupId _group, const CommonLogic::StarSystem& _system, double _timeSeconds) const;
-  [[nodiscard]] Framing MapViewNow(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
   void ShowMap(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                SystemScreenResult& _result);
   /// The large title at the map's upper left: where the map is, the system's name, and what it is.
   void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame);
-  /// The framing menu, zoom and recenter, at the map's upper right (D178); the map is tilted only (D186).
-  void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
+  /// The cluster at the map's upper right (Overhaul 2.19, M47): zoom in, zoom out and Recenter on one
+  /// panel, and Level below Recenter while the view is turned or tilted (M24).
+  void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _landscape);
   /// The body card at the map's lower left (D177); a far place's has no actions in stage A (D176).
   void ShowCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, const BodyCard& _card);
   /// The line along the foot of either tab: what a touch does there, and the tabs' keys, which a tap
@@ -203,6 +210,13 @@ private:
   void ShowSend(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                 SystemScreenResult& _result);
   [[nodiscard]] float CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _card, float _width) const;
+  /// The map's tags and edge pointers as targets of the keys (M52).
+  void ShowKeyTargets(NeuronClient::Ui& _ui, SystemScreenResult& _result);
+  /// The scale readout in _area: the distance, the bar true at the middle, the light time (M48).
+  void ShowReadout(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const ScaleReadout& _readout);
+  /// A cluster's members as 9 mm chips along _row, or, where they do not all fit, one button that
+  /// opens them in a popover (M18). A chip selects its member and moves nothing.
+  void ShowMembers(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
 
   std::deque<Pane> m_panes; // a deque, so that a pane's BaseFeed, which its orders point at, never moves
   // The seat's own items of the rail: the raids', and the opportunities' (ADR-033).
@@ -219,10 +233,10 @@ private:
   bool m_railOpen = false;                          // in portrait, the rail's sheet is open over the map
   bool m_railCollapsed = false;                     // in landscape, the Operations panel is folded, on every tab (ADR-047)
   bool m_viewBase = false;                          // the card's "View base" was pressed on this frame
+  std::optional<RailJump> m_cardJump;               // the card's "Answer" was pressed on this frame
+  std::optional<MapMark> m_chosenMember;            // a chip of the card was pressed on this frame
   std::optional<CommonLogic::GroupId> m_homeGroup;
-  std::optional<Framing> m_mapView;   // where the player left the map, to glide back out to
-  bool m_mapViewInner = false;        // m_mapView is the inner system the map first opens on
-  std::optional<Framing> m_glideFrom; // where the glide under way began
+  std::optional<MapPose> m_mapPose; // where the player left the map, exactly (Overhaul 2.19, M27, M29)
   std::optional<PendingJump> m_pendingJump;
   std::optional<Ask> m_asked;
   bool m_offersBriefing = false;

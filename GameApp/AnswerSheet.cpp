@@ -41,6 +41,7 @@ void AnswerSheet::Open(std::uint32_t _situation) noexcept
   m_standingKind.reset();
   m_chosen.reset();
   m_standing.reset();
+  m_standingOpen = false;
 }
 
 void AnswerSheet::OpenStanding(CommonLogic::SituationKind _kind) noexcept
@@ -49,6 +50,7 @@ void AnswerSheet::OpenStanding(CommonLogic::SituationKind _kind) noexcept
   m_standingKind = _kind;
   m_chosen.reset();
   m_standing.reset();
+  m_standingOpen = false;
 }
 
 AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const AnswerOffer& _offer)
@@ -59,7 +61,8 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   const Rect inner = _area.Inflated(-padding);
-  const NeuronClient::FooterLayout footer = _ui.PinnedFooter(inner, 1);
+  // The footer holds the answer to send, and only while one can be sent; the cross closes (D234).
+  const NeuronClient::FooterLayout footer = _offer.answerable ? _ui.PinnedFooter(inner, 1) : NeuronClient::FooterLayout{inner, {}};
   const Rect page = footer.page;
   float y = page.top;
 
@@ -69,7 +72,8 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
                 theme.needs);
   const float textLeft = page.left + mark + spacing;
   const TextStyle heading = _ui.Heading();
-  const float titleHeight = _ui.Label({textLeft, y, page.right, page.bottom}, _offer.title, heading, theme.text);
+  const float headingRight = page.right - _ui.TargetPixels() - spacing;
+  const float titleHeight = _ui.Label({textLeft, y, headingRight, page.bottom}, _offer.title, heading, theme.text);
   // An answer is decided by its decide-by; too late for one, a standing-order change by its change-by.
   std::wstring when = _offer.standingOnly ? std::wstring(L"Standing order")
                       : _offer.answerable ? std::wstring(L"No deadline")
@@ -81,7 +85,7 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   }
   const TextStyle small = SmallBold(_ui);
   const float smallHeight = _ui.Measure(L"0", small, page.Width()).height;
-  _ui.LabelLine({textLeft, y + titleHeight, page.right, y + titleHeight + smallHeight}, when, small, theme.needs);
+  _ui.LabelLine({textLeft, y + titleHeight, headingRight, y + titleHeight + smallHeight}, when, small, theme.needs);
   y += std::max(mark, titleHeight + smallHeight) + spacing;
   if (!_offer.facts.empty())
   {
@@ -116,10 +120,25 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   }
   y += spacing * 0.5f;
 
-  // The standing order for this kind of situation in the region (D50).
+  // The standing order for this kind of situation in the region (D50). Beside an answer it is one
+  // line, which opens its choice when tapped; alone on the sheet, its choice is the sheet (D235).
   const auto current = std::ranges::find_if(_offer.choices, [](const AnswerChoice& _choice) { return _choice.standing; });
   const std::size_t standingIndex = current != _offer.choices.end() ? static_cast<std::size_t>(current - _offer.choices.begin()) : 0;
-  if (y + smallHeight + _ui.TargetPixels() <= page.bottom)
+  const bool standingShown = _offer.standingOnly || m_standingOpen;
+  if (!standingShown && standingIndex < _offer.choices.size() && y + _ui.TargetPixels() <= page.bottom)
+  {
+    const float target = _ui.TargetPixels();
+    const std::wstring_view changeLabel = L"Change";
+    const float changeWidth = std::min(page.Width() * 0.35f, _ui.Measure(changeLabel, SmallBold(_ui), page.Width()).width + target);
+    const Rect line = {page.left, y, page.right - changeWidth - spacing, y + target};
+    _ui.LabelLine(line, L"Standing order: " + _offer.choices[standingIndex].name, _ui.Body(), theme.mutedText);
+    if (_ui.Button(NeuronClient::MakeId("answer-sheet-standing-open"), {line.right + spacing, y, page.right, y + target}, changeLabel,
+                   NeuronClient::Emphasis::Quiet))
+    {
+      m_standingOpen = true;
+    }
+  }
+  if (standingShown && y + smallHeight + _ui.TargetPixels() <= page.bottom)
   {
     _ui.LabelLine({page.left, y, page.right, y + smallHeight}, L"STANDING ORDER · " + _offer.standingName, small, theme.mutedText);
     y += smallHeight * 1.3f;
@@ -168,6 +187,7 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
     {
       result.standing = _offer.choices[*m_standing].response;
       m_standing.reset();
+      m_standingOpen = false;
     }
     y = row.bottom + spacing * 0.5f;
     if (!_offer.standingLands.empty() && y + smallHeight <= page.bottom)
@@ -176,10 +196,8 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
     }
   }
 
-  // The footer: send the answer chosen, which says what it sends, and close.
-  const float closeWidth = std::min(footer.footer.Width() * 0.35f, _ui.Pixels(30.0));
-  const Rect close = {footer.footer.right - closeWidth, footer.footer.top, footer.footer.right, footer.footer.bottom};
-  const Rect primary = {footer.footer.left, footer.footer.top, close.left - spacing, footer.footer.bottom};
+  // The footer: send the answer chosen, which says what it sends.
+  const Rect primary = footer.footer;
   if (_offer.answerable)
   {
     if (m_chosen.has_value() && *m_chosen < _offer.choices.size())
@@ -200,9 +218,8 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
       _ui.LabelLine(primary, L"Choose an answer", label, theme.mutedText);
     }
   }
-  if (_ui.Button(NeuronClient::MakeId("answer-sheet-close"), _offer.answerable ? close : footer.footer, L"Close",
-                 NeuronClient::Emphasis::Secondary) ||
-      _ui.EscapePressed())
+  // The cross last, so that the keyboard reaches the answers first.
+  if (_ui.CloseButton(NeuronClient::MakeId("answer-sheet-close"), inner) || _ui.EscapePressed())
   {
     result.close = true;
   }

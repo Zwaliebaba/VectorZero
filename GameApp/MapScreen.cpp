@@ -320,7 +320,10 @@ void DrawShape(DrawList& _draw, MarkShape _shape, Point _center, float _radius, 
     return MapSubject::OfForce(CommonLogic::ForceId{static_cast<std::uint16_t>(_mark.index)});
   case MapMarkKind::Body:
     return MapSubject::OfBody(CommonLogic::BodyId{static_cast<std::uint16_t>(_mark.index)});
+  case MapMarkKind::Primary:
+    return {MapSubject::Kind::Group, _mark.index};
   case MapMarkKind::Seat:
+  case MapMarkKind::Star:
     break;
   }
   return MapSubject::OfSeat();
@@ -1104,6 +1107,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     case NeuronClient::InputKind::LongPress:
     case NeuronClient::InputKind::Twist: // the 2D map neither turns nor tilts (ADR-045)
     case NeuronClient::InputKind::Tilt:
+    case NeuronClient::InputKind::TwoFingersUp:
+    case NeuronClient::InputKind::KeyUp:
       break;
     }
   }

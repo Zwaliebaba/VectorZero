@@ -36,7 +36,7 @@ The six follow-ups S4.14 left in `Interface.md` (5.1, 5.2, 5.4, 7, 10.2) are bui
 
 ## Amendment, 5 December 2026: redesign review 1
 
-The review of the assembled screens (`Design/Playtests/RedesignReview1.md`) found the paging of a card leaving its answers out of reach on a phone, and four smaller faults this ADR's choices caused. These replace the choices above where they differ.
+The review of the assembled screens (`Design/Playtests/RedesignReview1.md`, removed on 10 December 2026; in git at `4befe1a`) found the paging of a card leaving its answers out of reach on a phone, and four smaller faults this ADR's choices caused. These replace the choices above where they differ.
 
 - **A turn is a page, not a block.** A page is the whole blocks that fit in the paged area, which already ends above the pinned footer, less the pager's row. "More ▾", a swipe up and the wheel bring the first block that did not fit to the top; "▴ Back up" and the reverse bring back as many blocks as fit before the first shown. A block taller than a page is still drawn from its top. On the bench of the owner's moment, every answer is whole on screen within two turns on a phone, one on a tablet and none on a desktop, and `SeatScreensTests` counts them.
 - **Each answer is its own block.** The answers were one block, the option group, and on a phone it was taller than the page and was drawn through the pager and under the footer. Each answer is now one `Ui::Option`, with the same widget ids the group gave them. A tap that chooses an answer redraws the others on the next frame, as the kit's `WantsAnotherFrame` asks for.

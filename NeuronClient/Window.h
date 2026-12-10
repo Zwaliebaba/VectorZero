@@ -118,7 +118,8 @@ private:
   static LRESULT CALLBACK WindowProc(HWND _handle, UINT _message, WPARAM _wParam, LPARAM _lParam) noexcept;
   [[nodiscard]] LRESULT HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam);
   [[nodiscard]] bool HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam);
-  [[nodiscard]] bool HandleKey(WPARAM _key);
+  [[nodiscard]] bool HandleKey(WPARAM _key, LPARAM _flags, InputKind _kind);
+  void EndRightDrag();
   void ArmLongPress() noexcept;
   void OnClientResized() noexcept;
   void CheckMonitor() noexcept;
@@ -140,6 +141,7 @@ private:
   InteractionMode m_interaction = InteractionMode::Touch;
   bool m_mouseCaptured = false;
   std::optional<Point> m_rightDragAt; // the right button is dragging the 3D view's turn and tilt (D200)
+  std::vector<InputEvent> m_keysDown; // the keys pressed and not yet let go, to let go if the window loses the keyboard
   bool m_closed = false;
 };
 

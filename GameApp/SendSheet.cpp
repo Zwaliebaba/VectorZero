@@ -60,8 +60,8 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
-  const NeuronClient::FooterLayout footer = _ui.PinnedFooter(_area.Inflated(-padding), 1);
-  const Rect page = footer.page;
+  // No footer: each send has its own Send, and the cross closes the sheet (D234).
+  const Rect page = _area.Inflated(-padding);
   const TextStyle small = SmallBold(_ui);
   const float smallHeight = _ui.Measure(L"0", small, page.Width()).height;
   float y = page.top;
@@ -72,8 +72,8 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   {
     heading = L"SEND A SHIP TO " + Upper(_options.front().toPlace);
   }
-  _ui.LabelLine({page.left, y, page.right, y + smallHeight}, heading, small, theme.mutedText);
-  y += smallHeight * 1.3f;
+  _ui.LabelLine({page.left, y, page.right - target - spacing, y + target}, heading, small, theme.mutedText);
+  y += target + spacing * 0.5f;
   if (_options.empty())
   {
     _ui.Label({page.left, y, page.right, page.bottom}, L"No ship of the base's is docked to send.", _ui.Body(), theme.mutedText);
@@ -119,9 +119,8 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     }
     y += spacing;
   }
-
-  if (_ui.Button(NeuronClient::MakeId("send-sheet-close"), footer.footer, L"Close", NeuronClient::Emphasis::Secondary) ||
-      _ui.EscapePressed())
+  // The cross last, so that the keyboard reaches the sends first.
+  if (_ui.CloseButton(NeuronClient::MakeId("send-sheet-close"), page) || _ui.EscapePressed())
   {
     result.close = true;
   }

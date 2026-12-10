@@ -57,6 +57,7 @@ private:
   std::optional<CommonLogic::SituationKind> m_standingKind;
   std::optional<std::size_t> m_chosen;   // the answer chosen, by index
   std::optional<std::size_t> m_standing; // the standing order chosen, by index, until sent
+  bool m_standingOpen = false;           // the standing order's choice is shown, not only its line (D235)
 };
 
 } // namespace GameApp

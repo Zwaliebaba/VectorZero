@@ -426,6 +426,9 @@ public:
     game.AtTime(*survey);
     Assert::IsTrue(game.ShipAt(0).state == GameLogic::ShipState::Docked && game.ShipAt(0).body == game.Veil());
     Assert::IsTrue(game.universe.SendRefusalAt(0, game.Veil(), ShipErrand::Move) == SendRefusal::AlreadyThere);
+    // D233: a survey finds only what the empire does not know: not its own base, nor what it surveyed.
+    Assert::IsTrue(game.universe.SendRefusalAt(0, game.Cradle(), ShipErrand::Survey) == SendRefusal::Settled);
+    Assert::IsFalse(game.universe.SendRefusalAt(0, game.Cradle(), ShipErrand::Move).has_value());
     game.AtTime(*settler);
     Assert::IsTrue(game.ShipAt(1).state == GameLogic::ShipState::Docked && game.ShipAt(1).body == game.Veil());
   }
@@ -473,6 +476,9 @@ public:
     };
     Assert::AreEqual(1.33, delay(0).InSeconds(), 0.01);
     Assert::IsTrue(delay(1) > SimDuration::Minutes(15));
+    // D233: Veil is surveyed, so the ship at the far body may go there and not survey it again.
+    Assert::IsTrue(game.universe.SendRefusalAt(1, game.Veil(), ShipErrand::Survey) == SendRefusal::Surveyed);
+    Assert::IsTrue(game.universe.SendRefusalAt(1, game.Veil(), ShipErrand::Move) != SendRefusal::Surveyed);
   }
 
   // 3.1, D21: a settler founds a settlement on Veil two days after it lands. Veil's outpost is on a

@@ -158,6 +158,17 @@ public:
   {
     return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; });
   }
+
+  /// A tap on the cross of the sheet open in the last frame (D234).
+  GameApp::BaseScreenResult TapClose(std::string_view _sheet)
+  {
+    const std::optional<NeuronClient::Rect> cross = m_ui.TargetRect(NeuronClient::MakeId(std::string(_sheet) + "-close"));
+    if (!cross.has_value())
+    {
+      throw std::logic_error("No sheet with that cross was drawn.");
+    }
+    return TapAt(cross->Center());
+  }
   [[nodiscard]] bool ShowsStarting(std::wstring_view _text) const
   {
     return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text.starts_with(_text); });
@@ -923,6 +934,46 @@ public:
     Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::SendShip && sent[0].ship == 7 && sent[0].site == veil);
     Assert::IsTrue(sent[0].errand == CommonLogic::ShipErrand::Survey && sent[0].recipient == report.region);
   }
+
+  TEST_METHOD(ASurveyShipSurveysOnlyWhatIsNotKnown)
+  {
+    // D233: a survey ship docked at Veil is offered no survey of Cradle, the base's own body, nor of
+    // Marrow once the seat has heard it surveyed; it may still go to either.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::BodyId cradle{0};
+    const CommonLogic::BodyId veil{1};
+    const CommonLogic::BodyId marrow{2};
+    report.body = cradle;
+    report.fleet.push_back(
+      {7, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Docked, veil, veil, std::nullopt, CommonLogic::ShipErrand::Survey});
+    CommonLogic::PlaceView view;
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.system = &valen;
+    names.view = &view;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    const auto offered = [&](CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand)
+    {
+      const std::vector<GameApp::SendOption> options = feed.SendOptions({7, std::nullopt}, report.asOf);
+      return std::ranges::any_of(options,
+                                 [&](const GameApp::SendOption& _option) { return _option.to == _to && _option.errand == _errand; });
+    };
+    Assert::IsFalse(offered(cradle, CommonLogic::ShipErrand::Survey), L"No survey of the base's own body");
+    Assert::IsTrue(offered(cradle, CommonLogic::ShipErrand::Move), L"It may go home");
+    Assert::IsTrue(offered(marrow, CommonLogic::ShipErrand::Survey), L"Marrow is not surveyed yet");
+    CommonLogic::Message heard;
+    heard.payload = CommonLogic::SurveyReport{marrow, report.asOf, std::nullopt};
+    view.Receive(heard, report.asOf);
+    Assert::IsFalse(offered(marrow, CommonLogic::ShipErrand::Survey), L"No survey of a body heard surveyed");
+    Assert::IsTrue(offered(marrow, CommonLogic::ShipErrand::Move));
+
+    // The ships list says where the ship is docked.
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
+    Assert::AreEqual(std::wstring(L"Veil"), snapshot.ships[0].place);
+  }
 };
 
 // The rail (SA.6, D92), as the Operations panel groups it (ADR-047): decisions first, then in flight,
@@ -1269,7 +1320,7 @@ public:
       Assert::IsTrue(open.sheetOpen && harness.Screen().Layout().sheet.has_value());
       Assert::IsTrue(harness.Shows(L"SEND A SHIP"));
       Assert::IsTrue(harness.Shows(L"No ship of the base's is docked to send."));
-      static_cast<void>(harness.Tap(L"Close"));
+      static_cast<void>(harness.TapClose("send-sheet"));
       Assert::IsFalse(harness.Screen().Sending().has_value());
 
       harness.EditScreen().OpenSend({std::nullopt, CommonLogic::BodyId{1}});

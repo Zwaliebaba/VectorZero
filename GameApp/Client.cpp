@@ -3,11 +3,13 @@
 #include "Client.h"
 
 #include "Arden.h"
+#include "BodyCard.h"
 #include "Monitor.h"
 #include "PixMarkers.h"
 #include "RunFile.h"
 #include "SeatReading.h"
 #include "SeatText.h"
+#include "TopBar.h"
 #include "Tuning.h"
 
 #include <shellapi.h>
@@ -237,11 +239,13 @@ bool Client::Redraw()
   if (m_visits.Asking().has_value())
   {
     // The end of a visit asks its two questions before anything else is shown (MvpPlan 3.8).
+    m_mapUse.Frame(MomentNow().wallMilliseconds, false, false);
     m_questions.Show(m_ui, m_ui.Bounds(), m_visits);
     PassOnVisits();
   }
   else if (m_dev.Enabled() && m_devOpen)
   {
+    m_mapUse.Frame(MomentNow().wallMilliseconds, false, false);
     ShowDeveloperControls();
   }
   else
@@ -419,7 +423,12 @@ double Client::ShowBase()
   SeatFeed seat = m_runHost.seat();
   seat.system = &SystemOf(seat);
   seat.now = m_clock.Now();
-  const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, WallClock::WallNow());
+  const std::optional<BodyCard> before = m_systemScreen.ShownCard();
+  const SystemScreenResult result = m_systemScreen.Show(m_ui, m_ui.Bounds(), seat, m_runHost.orders, WallClock::MonotonicNow());
+  // The map's use, for MapUse.csv (D225): its tab on screen, and each card opened on it.
+  const std::optional<BodyCard>& after = m_systemScreen.ShownCard();
+  const bool opened = after.has_value() && (!before.has_value() || !after->SameSubject(*before));
+  m_mapUse.Frame(MomentNow().wallMilliseconds, m_systemScreen.Tab() == SystemTab::SystemMap, opened);
   if (result.queued)
   {
     m_window.RequestRedraw();
@@ -443,12 +452,17 @@ void Client::PassOnVisits()
       }
     }
     m_lastVisitEnd = visit.end.sim;
+    const MapUse mapUse = m_mapUse.Take(visit.start.wallMilliseconds, visit.end.wallMilliseconds);
     // A run that is not saved, beside a kept one, is not logged either (ADR-035).
     if (m_visitLog && m_savePolicy.has_value())
     {
       m_visitLog(MakeVisitRecord(
         visit, m_marks, counts,
         {WallClock::UtcOffsetMinutesAt(visit.start.wallMilliseconds), WallClock::UtcOffsetMinutesAt(visit.end.wallMilliseconds)}));
+    }
+    if (m_mapUseLog && m_savePolicy.has_value())
+    {
+      m_mapUseLog(visit.start.sim, mapUse);
     }
   }
 }

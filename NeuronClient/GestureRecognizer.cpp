@@ -226,6 +226,7 @@ void GestureRecognizer::Up(const PointerSample& _sample, std::vector<InputEvent>
   if (FollowsSecond(_sample.pointerId))
   {
     m_state = State::Lingering;
+    _out.push_back(At(InputKind::TwoFingersUp, m_current));
     return;
   }
   if (!Follows(_sample.pointerId))
@@ -237,6 +238,7 @@ void GestureRecognizer::Up(const PointerSample& _sample, std::vector<InputEvent>
     m_pointerId = m_secondId;
     m_current = m_second;
     m_state = State::Lingering;
+    _out.push_back(At(InputKind::TwoFingersUp, m_current));
     return;
   }
 
@@ -273,6 +275,10 @@ void GestureRecognizer::Cancel(std::uint32_t _pointerId, std::vector<InputEvent>
     return;
   }
   _out.push_back(At(InputKind::Cancel, m_current));
+  if (m_state == State::Pinching)
+  {
+    _out.push_back(At(InputKind::TwoFingersUp, m_current));
+  }
   m_state = State::Idle;
 }
 

@@ -204,6 +204,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
+    <ClInclude Include="SystemBench.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="BaseViewTests.cpp" />
@@ -212,12 +213,14 @@
     <ClCompile Include="KitCardScreenTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />
     <ClCompile Include="MapCameraTests.cpp" />
+    <ClCompile Include="MapIntentTests.cpp" />
     <ClCompile Include="SystemCameraTests.cpp" />
     <ClCompile Include="SystemSceneTests.cpp" />
     <ClCompile Include="MapLabelsTests.cpp" />
     <ClCompile Include="MapMarksTests.cpp" />
     <ClCompile Include="MapScreenTests.cpp" />
     <ClCompile Include="MapTransitTests.cpp" />
+    <ClCompile Include="MapUseTests.cpp" />
     <ClCompile Include="OutpostCuesTests.cpp" />
     <ClCompile Include="ResearchViewTests.cpp" />
     <ClCompile Include="RunFileTests.cpp" />

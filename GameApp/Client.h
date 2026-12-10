@@ -8,6 +8,7 @@
 #include "FrameStats.h"
 #include "GraphicsDevice.h"
 #include "LaunchOptions.h"
+#include "MapUse.h"
 #include "Renderer.h"
 #include "RunHost.h"
 #include "RunLog.h"
@@ -47,6 +48,9 @@ public:
   /// Receives each visit's row of Visits.csv once its record is complete. The log that writes the
   /// file is behind it.
   using VisitLog = std::function<void(const CommonLogic::VisitRecord&)>;
+  /// Receives each visit's use of the system map, with the visit's start, once the visit has ended
+  /// (D225). The log that writes MapUse.csv is behind it.
+  using MapUseLog = std::function<void(CommonLogic::SimTime, const MapUse&)>;
 
   Client();
 
@@ -57,6 +61,10 @@ public:
   void SetVisitLog(VisitLog _log)
   {
     m_visitLog = std::move(_log);
+  }
+  void SetMapUseLog(MapUseLog _log)
+  {
+    m_mapUseLog = std::move(_log);
   }
 
   /// Runs until the window is closed or the graphics device is lost. Returns the process exit code.
@@ -122,7 +130,8 @@ private:
   RunMarks m_marks;
   VisitTracker m_visits;
   VisitQuestionsScreen m_questions;
-  VisitCounts m_counts; // since the last visit was passed on
+  VisitCounts m_counts;   // since the last visit was passed on
+  MapUseTracker m_mapUse; // the system map's tab and cards, by the wall clock visits are timed on (D225)
   std::optional<CommonLogic::SimTime> m_lastVisitEnd;
   CommonLogic::StarSystem m_system; // the run's map, of the system its brief names, never the world's (ADR-014, ADR-035)
   CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;
@@ -134,6 +143,7 @@ private:
   std::optional<std::int64_t> m_frameDueWallMilliseconds;
   RunHost m_runHost;
   VisitLog m_visitLog;
+  MapUseLog m_mapUseLog;
 };
 
 } // namespace GameApp

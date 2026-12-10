@@ -113,7 +113,7 @@ public:
     turned.toward = {1.0f, 0.0f, 0.0f};
     draw.FillSurface({50, 50}, 40, NeuronClient::SurfacePalette::Rust, 1u, white, 0.0f, 0.0f, 1.0f);
     draw.SetViewBasis(turned);
-    draw.FillBackdrop({0, 0, 640, 480}, 900.0f, white);
+    draw.FillBackdrop({0, 0, 640, 480}, 900.0f, 45.0f, white);
     draw.FillSurface({150, 50}, 40, NeuronClient::SurfacePalette::Ice, 2u, white, 0.0f, 0.0f, 1.0f);
     draw.SetViewBasis({});
     draw.FillSurface({250, 50}, 40, NeuronClient::SurfacePalette::Ash, 3u, white, 0.0f, 0.0f, 1.0f);
@@ -129,6 +129,7 @@ public:
     const NeuronClient::ShapeInstance& sky = draw.Shapes()[1];
     Assert::IsTrue(sky.kind == NeuronClient::ShapeKind::Backdrop);
     Assert::AreEqual(900.0f, sky.radius, 1e-6f, L"The focal length rides in the radius");
+    Assert::AreEqual(45.0f, sky.thickness, 1e-6f, L"and a star cell's side in the thickness");
     Assert::AreEqual(640.0f, sky.x1, 1e-6f);
 
     NeuronClient::DrawList copy;
@@ -198,6 +199,27 @@ public:
     Assert::IsTrue(draw.Shapes()[2].kind == NeuronClient::ShapeKind::RockFront);
     Assert::IsTrue(draw.Shapes()[3].kind == NeuronClient::ShapeKind::IceFront);
     Assert::AreEqual(0.6f, draw.Shapes()[1].thickness, 1e-6f);
+  }
+
+  TEST_METHOD(APolylineIsChordsEndToEndThatSkipTheShortOnes)
+  {
+    // ADR-051: a ring is one polyline of flat-ended chords, each starting where the last ended, so
+    // none overlaps the next; a piece shorter than the least chord is merged into the next.
+    NeuronClient::DrawList draw;
+    const std::vector<NeuronClient::Point> points = {{0, 0}, {10, 0}, {11, 0}, {20, 0}, {20, 10}};
+    draw.Polyline(points, 1.0f, {1, 1, 1, 0.5f}, 4.0f);
+    const std::vector<NeuronClient::ShapeInstance>& shapes = draw.Shapes();
+    Assert::AreEqual(std::size_t{3}, shapes.size());
+    for (const NeuronClient::ShapeInstance& shape : shapes)
+    {
+      Assert::IsTrue(shape.kind == NeuronClient::ShapeKind::Chord);
+      Assert::AreEqual(0.5, static_cast<double>(shape.radius), 1e-6);
+    }
+    Assert::AreEqual(10.0, static_cast<double>(shapes[0].x1), 1e-6);
+    Assert::AreEqual(10.0, static_cast<double>(shapes[1].x0), 1e-6, L"Each chord starts where the last ended");
+    Assert::AreEqual(20.0, static_cast<double>(shapes[1].x1), 1e-6, L"The 1 px piece is merged");
+    Assert::AreEqual(10.0, static_cast<double>(shapes[2].y1), 1e-6, L"The last point is always reached");
+    Assert::AreEqual(1u, static_cast<unsigned>(draw.Batches().size()));
   }
 
   TEST_METHOD(ACircleIsABoxRoundedByItsRadius)

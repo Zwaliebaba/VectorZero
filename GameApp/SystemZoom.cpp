@@ -10,44 +10,85 @@ namespace GameApp
 
 void SystemZoom::Open(CommonLogic::BodyId _body) noexcept
 {
-  m_stage = ZoomStage::Planet;
+  m_stage = ZoomStage::Outpost;
   m_subject = _body;
-  m_hasBase = true;
+  m_from.reset();
 }
 
-bool SystemZoom::ZoomInto(CommonLogic::BodyId _body, bool _hasBase, std::int64_t _wallMilliseconds) noexcept
+bool SystemZoom::Enter(CommonLogic::BodyId _body, std::int64_t _milliseconds) noexcept
 {
-  if (Gliding() || (m_subject == _body && m_stage != ZoomStage::Map))
+  switch (m_stage)
   {
+  case ZoomStage::Map:
+    m_from.reset();
+    break;
+  case ZoomStage::Outpost:
+    if (m_subject == _body)
+    {
+      return false;
+    }
+    m_from = m_subject; // body to body
+    break;
+  case ZoomStage::Leaving:
+    if (m_subject != _body)
+    {
+      return false;
+    }
+    Reverse(ZoomStage::Entering, _milliseconds);
+    return true;
+  case ZoomStage::Entering:
     return false;
   }
-  m_stage = ZoomStage::ZoomingIn;
+  m_stage = ZoomStage::Entering;
   m_subject = _body;
-  m_hasBase = _hasBase;
-  m_startedWallMilliseconds = _wallMilliseconds;
+  m_startedMilliseconds = _milliseconds;
   return true;
 }
 
-bool SystemZoom::ZoomOut(std::int64_t _wallMilliseconds) noexcept
+bool SystemZoom::Leave(std::int64_t _milliseconds) noexcept
 {
-  if (m_stage != ZoomStage::Planet && m_stage != ZoomStage::Body)
+  switch (m_stage)
   {
-    return false;
+  case ZoomStage::Outpost:
+    m_stage = ZoomStage::Leaving;
+    m_from.reset();
+    m_startedMilliseconds = _milliseconds;
+    return true;
+  case ZoomStage::Entering:
+    Reverse(ZoomStage::Leaving, _milliseconds);
+    return true;
+  case ZoomStage::Map:
+  case ZoomStage::Leaving:
+    break;
   }
-  m_stage = ZoomStage::ZoomingOut;
-  m_startedWallMilliseconds = _wallMilliseconds;
-  return true;
+  return false;
 }
 
-void SystemZoom::Tick(std::int64_t _wallMilliseconds) noexcept
+void SystemZoom::Lose() noexcept
 {
-  if (!Gliding() || _wallMilliseconds - m_startedWallMilliseconds < ZOOM_MILLISECONDS)
+  *this = SystemZoom{};
+}
+
+void SystemZoom::Reverse(ZoomStage _to, std::int64_t _milliseconds) noexcept
+{
+  // Smoothstep is symmetric, s(1 − x) = 1 − s(x): starting the other way at 1 − x of its time keeps
+  // the closeness where it is.
+  const double gone = Share(_milliseconds);
+  m_stage = _to;
+  m_from.reset();
+  m_startedMilliseconds = _milliseconds - std::llround((1.0 - gone) * static_cast<double>(ZOOM_MILLISECONDS));
+}
+
+void SystemZoom::Tick(std::int64_t _milliseconds) noexcept
+{
+  if (!Gliding() || _milliseconds - m_startedMilliseconds < ZOOM_MILLISECONDS)
   {
     return;
   }
-  if (m_stage == ZoomStage::ZoomingIn)
+  if (m_stage == ZoomStage::Entering)
   {
-    m_stage = m_hasBase ? ZoomStage::Planet : ZoomStage::Body;
+    m_stage = ZoomStage::Outpost;
+    m_from.reset();
   }
   else
   {
@@ -56,52 +97,36 @@ void SystemZoom::Tick(std::int64_t _wallMilliseconds) noexcept
   }
 }
 
-double SystemZoom::Closeness(std::int64_t _wallMilliseconds) const noexcept
+double SystemZoom::Share(std::int64_t _milliseconds) const noexcept
+{
+  return std::clamp(static_cast<double>(_milliseconds - m_startedMilliseconds) / static_cast<double>(ZOOM_MILLISECONDS), 0.0, 1.0);
+}
+
+double SystemZoom::Closeness(std::int64_t _milliseconds) const noexcept
 {
   switch (m_stage)
   {
   case ZoomStage::Map:
     return 0.0;
-  case ZoomStage::Planet:
-  case ZoomStage::Body:
+  case ZoomStage::Outpost:
     return 1.0;
-  case ZoomStage::ZoomingIn:
-  case ZoomStage::ZoomingOut:
+  case ZoomStage::Entering:
+  case ZoomStage::Leaving:
     break;
   }
-  const double share =
-    std::clamp(static_cast<double>(_wallMilliseconds - m_startedWallMilliseconds) / static_cast<double>(ZOOM_MILLISECONDS), 0.0, 1.0);
-  // Smoothstep: it leaves gently and arrives gently.
+  const double share = Share(_milliseconds);
+  // Smoothstep: it leaves gently and arrives gently, and is exactly 0 and 1 at its ends.
   const double eased = share * share * (3.0 - 2.0 * share);
-  return m_stage == ZoomStage::ZoomingIn ? eased : 1.0 - eased;
+  return m_stage == ZoomStage::Entering ? eased : 1.0 - eased;
 }
 
-std::optional<std::int64_t> SystemZoom::RemainingMilliseconds(std::int64_t _wallMilliseconds) const noexcept
+std::optional<std::int64_t> SystemZoom::RemainingMilliseconds(std::int64_t _milliseconds) const noexcept
 {
   if (!Gliding())
   {
     return std::nullopt;
   }
-  return std::max<std::int64_t>(0, m_startedWallMilliseconds + ZOOM_MILLISECONDS - _wallMilliseconds);
-}
-
-Framing ViewBetween(const Framing& _from, const Framing& _to, double _closeness) noexcept
-{
-  const double share = std::clamp(_closeness, 0.0, 1.0);
-  Framing view;
-  if (!(_from.widthMeters > 0.0) || !(_to.widthMeters > 0.0) || _from.widthMeters == _to.widthMeters)
-  {
-    view.widthMeters = _from.widthMeters + (_to.widthMeters - _from.widthMeters) * share;
-    view.center = {_from.center.x + (_to.center.x - _from.center.x) * share, _from.center.y + (_to.center.y - _from.center.y) * share};
-    return view;
-  }
-  view.widthMeters = _from.widthMeters * std::pow(_to.widthMeters / _from.widthMeters, share);
-  // The centre's distance from _to shrinks with the width's distance from _to's width, so the body
-  // being zoomed onto drifts to the middle as the view closes on it, and never races across a narrow
-  // view at the end.
-  const double away = (view.widthMeters - _to.widthMeters) / (_from.widthMeters - _to.widthMeters);
-  view.center = {_to.center.x + (_from.center.x - _to.center.x) * away, _to.center.y + (_from.center.y - _to.center.y) * away};
-  return view;
+  return std::max<std::int64_t>(0, m_startedMilliseconds + ZOOM_MILLISECONDS - _milliseconds);
 }
 
 } // namespace GameApp

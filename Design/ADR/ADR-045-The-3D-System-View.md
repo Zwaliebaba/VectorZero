@@ -400,7 +400,7 @@ They are visible to both stages (`D3D12_SHADER_VISIBILITY_ALL`). The frame start
   - an arrow with a control focused moves the focus and does not pan;
   - Esc, or a click on the map, gives the focus back.
 
-**Previews:** `{d,t,p}-view-turned` is the home group turned as mockup 4 is: a twist of 98° counter-clockwise, as the mockup's azimuth turns, and two presses of F, to 45°. `Design/Mockups/D200/slice4/4-hollin-group-turned-*.png` hold them.
+**Previews:** `{d,t,p}-view-turned` is the home group turned as mockup 4 is: a twist of 98° counter-clockwise, as the mockup's azimuth turns, and two presses of F, to 45°. `Design/Mockups/D200/slice4/4-hollin-group-turned-*.png` held them (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`).
 
 Not verified here: `Window.cpp` and `Client.cpp` are Windows-only, so they are built and run only by CI and on the device. G0's device run on the ARM64 tablet, and the owner's review, are what remain.
 
@@ -426,3 +426,9 @@ Not verified here: `Window.cpp` and `Client.cpp` are Windows-only, so they are b
 - **The distance** is on the card a tap on the pointer opens.
 - **It is left off** only when no spot is clear.
 - **Test:** `ThePhonesHomeGroupPointsToMarrowAndTessaly`.
+
+## Amended by ADR-050, 10 December 2026
+
+Overhaul 2.19's continuous map (D219) removes Slice 4's framings: the framing menu, its three entries, the framing popover, the levelling that each framing and Recenter did, and Hollin's re-framing. D203's composition of the home group survives as the first visit's pose. Its turn is the one Level and Home's default return to. A player's twist stays theirs until they press Level, not until they choose a framing.
+
+The previews were renamed: `{d,t,p}-view-full`, `-mid`, `-group` and `-turned` are now `{d,t,p}-map-widest`, `-mid`, `-first` and `-turned`, and they settle rather than wait 500 ms. The widest is now fitted on the known system at the least foreshortened tilt (M43). Against Slice 4's, it is 26% wider on the desktop and 18% on the tablet, and 16% narrower on the phone, whose old widest held far more than the system (ADR-050 says how this was measured).

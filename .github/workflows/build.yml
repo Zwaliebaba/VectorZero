@@ -527,14 +527,15 @@ jobs:
 
   format:
     name: clang-format
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
 
     # Its own Linux job, and not a step on the Windows one, for two reasons. It is seconds rather
     # than minutes, so it reports a formatting problem long before the build would have. And the
-    # version is reproducible here: Ubuntu ships clang-format 18.1.3 from apt, where the Windows
+    # version is reproducible here: Ubuntu 24.04 ships clang-format 18.1.3 from apt, where the Windows
     # runner's clang-format is whatever Visual Studio happened to bundle -- and 18 and 22 break a
-    # long argument list in different places, so a floating version would flap.
+    # long argument list in different places, so a floating version would flap. The image is pinned
+    # too: by 10 December 2026 ubuntu-latest had moved to 26.04, which has no clang-format-18 package.
     steps:
       - uses: actions/checkout@v4
 

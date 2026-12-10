@@ -1,12 +1,2 @@
-base-start-tablet 1600 1000
-base-week1-tablet 1600 1000
-site-sheet-tablet 1600 1000
-site-sheet-upgrade-tablet 1600 1000
-system-map-tablet 1600 1000
 far-colony-tablet 1600 1000
-base-start-phone 430 932
-base-week1-phone 430 932
-site-sheet-phone 430 932
-site-sheet-upgrade-phone 430 932
-system-map-phone 430 932
 far-colony-phone 430 932

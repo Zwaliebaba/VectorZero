@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,6 +36,7 @@ enum class ShapeKind : std::uint32_t
   Photosphere = 15,   // the star's surface (StarPS.hlsl), drawn by the stars pipeline
   Corona = 16,        // the star's corona (StarPS.hlsl), drawn by the additive pipeline
   Backdrop = 17,      // the 3D system view's nebula and starfield (BackdropPS.hlsl), over a whole rectangle
+  Chord = 18,         // a line between two points with flat ends, its length half-open: a polyline's pieces meet without overlapping
 };
 
 /// Illustrative spherical material; it changes no world geometry or physics.
@@ -167,8 +169,9 @@ public:
   /// so it brightens and never covers: a label drawn after it on a plate stays legible.
   void AddCorona(Point _center, float _radiusPixels, float _reachPixels, Color _color, float _strength, double _seconds);
   /// The 3D system view's nebula and starfield over _rect (ADR-045), seen through a camera whose focal
-  /// length is _focalPixels and whose frame is the view basis in force. Drawn by the backdrop pipeline.
-  void FillBackdrop(const Rect& _rect, float _focalPixels, Color _color);
+  /// length is _focalPixels and whose frame is the view basis in force, with a star in some cells of
+  /// _starCellPixels on a side (ADR-052). Drawn by the backdrop pipeline.
+  void FillBackdrop(const Rect& _rect, float _focalPixels, float _starCellPixels, Color _color);
   /// What is drawn after this is laid on _basis, until it is set again (ADR-045).
   void SetViewBasis(const ViewBasis& _basis);
   /// The bases set since the list was cleared; index 0 is the identity once any is set.
@@ -182,6 +185,10 @@ public:
   void FillPlanet(Point _center, float _radiusPixels, PlanetMaterial _material, Color _color, float _lightRight, float _lightUp,
                   float _lightToward);
   void Line(Point _from, Point _to, float _widthPixels, Color _color);
+  /// A line through _points in order, drawn once: its pieces have flat ends and own the pixels from
+  /// their start up to their end, so a translucent line is as bright at its joints as between them
+  /// (ADR-051). Pieces shorter than _leastChordPixels are merged into the next.
+  void Polyline(std::span<const Point> _points, float _widthPixels, Color _color, float _leastChordPixels = 0.0f);
   void Text(std::wstring_view _text, const TextStyle& _style, const Rect& _bounds, Color _color);
 
   /// Adds everything _other draws after what this list draws, in its order (ADR-022).

@@ -2,6 +2,7 @@
 
 #include "BodyCard.h"
 
+#include "Flight.h"
 #include "LightDelay.h"
 #include "Module.h"
 #include "OutpostState.h"
@@ -151,8 +152,90 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
     }
   }
 
-  // In stage A a far place is inspected, not acted on (D176); in the home group a ship can be sent.
-  card.canSend = !card.isFar;
+  // A ship can be sent anywhere: to a far place to survey it or to move there, as the rules allow;
+  // the send sheet says why a founding there waits (D224). A far place's card gives how long a flight
+  // at 1 g takes there from the seat's place, or from the home base while the seat is aboard a ship.
+  card.canSend = true;
+  if (card.isFar)
+  {
+    const std::optional<CommonLogic::BodyId> from = !_seat.flight.has_value() ? std::optional<CommonLogic::BodyId>{_seat.body}
+                                                    : !_outposts.empty()      ? std::optional<CommonLogic::BodyId>{_outposts.front()}
+                                                                              : std::nullopt;
+    if (from.has_value() && from->index < _system.BodyCount() && *from != _body)
+    {
+      if (const std::optional<CommonLogic::Flight> flight =
+            CommonLogic::PlanFlight(_system, *from, _body, _now, {CommonLogic::MILLI_G_PER_G, std::nullopt});
+          flight.has_value())
+      {
+        card.flight = L"Flight at 1 g: " + DurationText(flight->arrival - flight->departure);
+      }
+    }
+  }
+  return card;
+}
+
+namespace
+{
+
+/// The distance and light from the seat to _worldMeters, and the age of what the seat sees of it:
+/// as old as its light, unless _live.
+void PlaceOnCard(BodyCard& _card, CommonLogic::Vec2 _worldMeters, bool _live, const CommonLogic::StarSystem& _system,
+                 const CommonLogic::SeatLocation& _seat, CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths)
+{
+  const double meters = CommonLogic::Distance(_seat.PositionAt(_system, _now.InSeconds()), _worldMeters);
+  const CommonLogic::SimDuration light = CommonLogic::LightDelay(meters, _delayScaleHundredths);
+  _card.distance = DistanceText(meters);
+  _card.light = DurationText(light);
+  _card.live = _live;
+  _card.report = _live ? std::wstring(L"Live") : DurationText(light) + L" old";
+}
+
+} // namespace
+
+BodyCard ReadPrimaryCard(const CommonLogic::StarSystem& _system, CommonLogic::GroupId _group, const CommonLogic::SeatLocation& _seat,
+                         CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths, CommonLogic::GroupId _homeGroup)
+{
+  BodyCard card;
+  card.subject = CardSubject::Primary;
+  card.index = _group.index;
+  if (_group.index >= _system.GroupCount())
+  {
+    return card;
+  }
+  card.name = Widen(_system.GroupAt(_group).name);
+  card.isFar = _group != _homeGroup;
+  // Only a giant is modelled at a group's centre (D199): Hollin.
+  card.kind = card.isFar ? L"Giant planet · centre of its group" : L"Giant planet · centre of the home group";
+  const bool docked = !_seat.flight.has_value() && _seat.body.index < _system.BodyCount() && _system.BodyAt(_seat.body).group == _group;
+  PlaceOnCard(card, _system.GroupCenterAt(_group, _now.InSeconds()), docked, _system, _seat, _now, _delayScaleHundredths);
+  card.mapLine = card.report;
+  return card;
+}
+
+BodyCard ReadStarCard(std::wstring_view _starName, const CommonLogic::StarSystem& _system, const CommonLogic::SeatLocation& _seat,
+                      CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths)
+{
+  BodyCard card;
+  card.subject = CardSubject::Star;
+  card.name = std::wstring(_starName);
+  card.kind = L"The star";
+  card.isFar = true;
+  PlaceOnCard(card, {}, false, _system, _seat, _now, _delayScaleHundredths);
+  card.mapLine = card.report;
+  return card;
+}
+
+BodyCard ReadMarkCard(CardSubject _subject, std::uint32_t _force, std::wstring_view _name, std::wstring_view _line,
+                      CommonLogic::Vec2 _worldMeters, const CommonLogic::StarSystem& _system, const CommonLogic::SeatLocation& _seat,
+                      CommonLogic::SimTime _now, std::int32_t _delayScaleHundredths)
+{
+  BodyCard card;
+  card.subject = _subject;
+  card.index = _force;
+  card.name = std::wstring(_name);
+  card.kind = (_subject == CardSubject::Contact ? std::wstring(L"Contact · ") : std::wstring(L"Your ship · ")) + std::wstring(_line);
+  PlaceOnCard(card, _worldMeters, false, _system, _seat, _now, _delayScaleHundredths);
+  card.mapLine = std::wstring(_line);
   return card;
 }
 

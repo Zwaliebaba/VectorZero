@@ -2,6 +2,7 @@
 
 #include "Geometry.h"
 
+#include <chrono>
 #include <cstdint>
 
 namespace NeuronClient
@@ -32,19 +33,25 @@ enum class Key : std::uint8_t
 
 enum class InputKind : std::uint8_t
 {
-  Press,     // a pointer went down; it may yet become a tap, a long-press or a pan
-  Tap,       // released where it went down, before the long-press time
-  LongPress, // held still for the long-press time; never the only way to reach anything
-  PanStart,  // moved further than the slop from where it went down
-  Pan,       // moved again while panning
-  PanEnd,    // released after panning
-  Cancel,    // the pointer was taken away, by the system or another window; whatever it began ends
-  Wheel,     // the mouse wheel turned
-  Pinch,     // two fingers moved apart or together, or moved together; whatever one finger began was cancelled
-  Twist,     // two fingers turned about each other (D200): only when the recognizer classifies two fingers
-  Tilt,      // two fingers moved up or down the screen together (D200): only when it classifies two fingers
-  KeyDown
+  Press,        // a pointer went down; it may yet become a tap, a long-press or a pan
+  Tap,          // released where it went down, before the long-press time
+  LongPress,    // held still for the long-press time; never the only way to reach anything
+  PanStart,     // moved further than the slop from where it went down
+  Pan,          // moved again while panning
+  PanEnd,       // released after panning
+  Cancel,       // the pointer was taken away, by the system or another window; whatever it began ends
+  Wheel,        // the mouse wheel turned
+  Pinch,        // two fingers moved apart or together, or moved together; whatever one finger began was cancelled
+  Twist,        // two fingers turned about each other (D200): only when the recognizer classifies two fingers
+  Tilt,         // two fingers moved up or down the screen together (D200): only when it classifies two fingers
+  TwoFingersUp, // a pinch, twist or tilt ended, once a gesture: a finger of the two lifted, or the right button's drag ended
+  KeyDown,
+  KeyUp // the key was let go, or the window lost the keyboard while it was down
 };
+
+/// The quiet that ends one turn of the wheel: a wheel event this long after the last one begins
+/// another (Overhaul 2.19, M31, M32). 300 ms rather than 250, to outlast a touchpad's trailing inertia.
+inline constexpr std::int64_t WHEEL_GESTURE_QUIET_MILLISECONDS = 300;
 
 /// One thing the player did, in client-area pixels. Touch and the mouse produce the same events.
 struct InputEvent
@@ -58,8 +65,20 @@ struct InputEvent
   float pinchScale = 1.0f;   // Pinch: the fingers' distance apart now over their distance at the last pinch event
   float twistRadians = 0.0f; // Twist: the turn since the last event, clockwise on the screen positive
                              // Tilt: delta.y is the fingers' common movement down the screen since the last event
-  Key key = Key::Enter;      // KeyDown
-  std::uint8_t number = 0;   // KeyDown of Key::Number: the digit
+  Key key = Key::Enter;      // KeyDown, KeyUp
+  std::uint8_t number = 0;   // KeyDown, KeyUp of Key::Number: the digit
+  bool repeat = false;       // KeyDown: the system's repeat of a key held down, not a press
+
+  /// When it happened, on MonotonicMilliseconds: the window stamps it as it reads the message. 0 when
+  /// not known, as from a test or the preview, which the reader takes as the time of its frame.
+  std::int64_t timeMilliseconds = 0;
 };
+
+/// Milliseconds on the steady clock: what input is stamped with and what a camera eases on. It never
+/// steps back, and is never mapped to a date (Overhaul 2.19, M33).
+[[nodiscard]] inline std::int64_t MonotonicMilliseconds() noexcept
+{
+  return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 } // namespace NeuronClient

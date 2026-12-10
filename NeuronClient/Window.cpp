@@ -12,6 +12,7 @@
 #include "ScreenMetrics.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <string_view>
 #include <utility>
 
@@ -274,7 +275,19 @@ LRESULT CALLBACK Window::WindowProc(HWND _handle, UINT _message, WPARAM _wParam,
   // fails, the message is handled as Windows would have handled it.
   try
   {
-    return window->HandleMessage(_message, _wParam, _lParam);
+    // What this message adds to the input happened now: it is stamped so that the view eases to it
+    // at the time it happened, not the time it is read (Overhaul 2.19, M9).
+    const std::size_t before = window->m_input.size();
+    const LRESULT handled = window->HandleMessage(_message, _wParam, _lParam);
+    if (window->m_input.size() > before)
+    {
+      const std::int64_t now = MonotonicMilliseconds();
+      for (std::size_t index = before; index < window->m_input.size(); ++index)
+      {
+        window->m_input[index].timeMilliseconds = now;
+      }
+    }
+    return handled;
   }
   catch (...)
   {
@@ -365,6 +378,14 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
     // The owner reads the change on its next pass through the loop; a redraw makes sure there is one.
     m_focused = (_message == WM_SETFOCUS);
     m_redrawRequested = true;
+    // A key held as the keyboard goes elsewhere is never let go here: it is let go now (M5).
+    for (InputEvent& held : m_keysDown)
+    {
+      held.kind = InputKind::KeyUp;
+      held.repeat = false;
+      m_input.push_back(held);
+    }
+    m_keysDown.clear();
     break;
 
   case WM_SIZE:
@@ -389,7 +410,14 @@ LRESULT Window::HandleMessage(UINT _message, WPARAM _wParam, LPARAM _lParam)
       ToggleFullScreen();
       return 0;
     }
-    if (HandleKey(_wParam))
+    if (HandleKey(_wParam, _lParam, InputKind::KeyDown))
+    {
+      return 0;
+    }
+    break;
+
+  case WM_KEYUP:
+    if (HandleKey(_wParam, _lParam, InputKind::KeyUp))
     {
       return 0;
     }
@@ -471,7 +499,7 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
       }
       else
       {
-        m_rightDragAt.reset(); // released outside what this window heard
+        EndRightDrag(); // released outside what this window heard
       }
       break;
     }
@@ -485,7 +513,7 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
   case WM_POINTERUP:
     if (m_rightDragAt.has_value())
     {
-      m_rightDragAt.reset();
+      EndRightDrag();
       if (m_mouseCaptured)
       {
         m_mouseCaptured = false;
@@ -503,7 +531,7 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
     break;
 
   case WM_POINTERCAPTURECHANGED:
-    m_rightDragAt.reset();
+    EndRightDrag();
     m_gestures.Cancel(pointerId, m_input);
     KillTimer(m_handle, LONG_PRESS_TIMER);
     m_mouseCaptured = false;
@@ -517,10 +545,25 @@ bool Window::HandlePointer(UINT _message, WPARAM _wParam, LPARAM _lParam)
   return true;
 }
 
-bool Window::HandleKey(WPARAM _key)
+void Window::EndRightDrag()
+{
+  // The right button's turn and tilt end as two fingers' do, once (M31).
+  if (m_rightDragAt.has_value())
+  {
+    InputEvent up;
+    up.kind = InputKind::TwoFingersUp;
+    up.position = *m_rightDragAt;
+    m_input.push_back(up);
+    m_rightDragAt.reset();
+  }
+}
+
+bool Window::HandleKey(WPARAM _key, LPARAM _flags, InputKind _kind)
 {
   InputEvent event;
-  event.kind = InputKind::KeyDown;
+  event.kind = _kind;
+  // Bit 30 of lParam is the previous key state: set when the key was already down, a repeat.
+  event.repeat = _kind == InputKind::KeyDown && (_flags & (LPARAM{1} << 30)) != 0;
   switch (_key)
   {
   case VK_UP:
@@ -589,6 +632,15 @@ bool Window::HandleKey(WPARAM _key)
       return false;
     }
     break;
+  }
+  const auto same = [&](const InputEvent& _held) { return _held.key == event.key && _held.number == event.number; };
+  if (_kind == InputKind::KeyUp)
+  {
+    std::erase_if(m_keysDown, same);
+  }
+  else if (std::ranges::none_of(m_keysDown, same))
+  {
+    m_keysDown.push_back(event);
   }
   m_input.push_back(event);
   m_redrawRequested = true;

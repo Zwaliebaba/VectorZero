@@ -2,6 +2,7 @@
 
 #include "GestureRecognizer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -126,7 +127,7 @@ public:
     gestures.Up(At(300, 100, 40, OTHER_FINGER), events);
     gestures.Up(At(200, 100, 50), events);
 
-    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Pinch, InputKind::Pinch}));
+    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Pinch, InputKind::Pinch, InputKind::TwoFingersUp}));
     Assert::AreEqual(2.0f, events[2].pinchScale, 1e-6f);
     Assert::IsTrue(events[2].position == NeuronClient::Point{200, 100});
     Assert::IsTrue(events[2].delta == NeuronClient::Point{50, 0});
@@ -233,7 +234,7 @@ public:
     gestures.Down(At(10, 10, 45, 9), events); // a third finger while one is still down
     gestures.Up(At(400, 300, 50), events);
     Assert::IsTrue(gestures.IsTracking() == false);
-    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::PanStart, InputKind::Pan, InputKind::Cancel}));
+    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::PanStart, InputKind::Pan, InputKind::Cancel, InputKind::TwoFingersUp}));
 
     events.clear();
     gestures.Down(At(10, 10, 100), events);
@@ -253,7 +254,49 @@ public:
     gestures.Move(At(100, 400, 40, OTHER_FINGER), events);
     gestures.Up(At(100, 400, 50, OTHER_FINGER), events);
     Assert::IsFalse(gestures.IsTracking());
-    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Pinch}));
+    Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Pinch, InputKind::TwoFingersUp}));
+  }
+
+  // Overhaul 2.19, M31: every pinch, twist and tilt ends with exactly one TwoFingersUp, whichever
+  // finger lifts first, or when the pointer is taken away; the finger left down adds none.
+  TEST_METHOD(TwoFingerGesturesEndOnce)
+  {
+    const auto count = [](const std::vector<InputEvent>& _events)
+    { return std::ranges::count(_events, InputKind::TwoFingersUp, &InputEvent::kind); };
+    {
+      NeuronClient::GestureRecognizer gestures(CLASSIFIED);
+      std::vector<InputEvent> events;
+      gestures.Down(At(100, 100, 0), events);
+      gestures.Down(At(300, 100, 10, OTHER_FINGER), events);
+      gestures.Move(At(200, 200, 20), events); // turned about each other: a twist
+      gestures.Move(At(200, 0, 30, OTHER_FINGER), events);
+      gestures.Up(At(200, 0, 40, OTHER_FINGER), events);
+      gestures.Move(At(250, 250, 50), events);
+      gestures.Up(At(250, 250, 60), events);
+      Assert::AreEqual(std::ptrdiff_t{1}, count(events));
+      Assert::IsTrue(events.back().kind == InputKind::TwoFingersUp, L"The last thing the twist did");
+    }
+    {
+      NeuronClient::GestureRecognizer gestures(DESC);
+      std::vector<InputEvent> events;
+      gestures.Down(At(100, 100, 0), events);
+      gestures.Down(At(300, 100, 10, OTHER_FINGER), events);
+      gestures.Move(At(250, 100, 20, OTHER_FINGER), events);
+      gestures.Cancel(OTHER_FINGER, events);
+      gestures.Up(At(100, 100, 30), events);
+      Assert::AreEqual(std::ptrdiff_t{1}, count(events), L"Taken away mid-pinch");
+      Assert::IsTrue(KindsAre(events, {InputKind::Press, InputKind::Cancel, InputKind::Pinch, InputKind::Cancel, InputKind::TwoFingersUp}));
+    }
+    {
+      NeuronClient::GestureRecognizer gestures(DESC);
+      std::vector<InputEvent> events;
+      gestures.Down(At(100, 100, 0), events);
+      gestures.Move(At(140, 100, 10), events);
+      gestures.Up(At(140, 100, 20), events);
+      gestures.Down(At(10, 10, 30), events);
+      gestures.Cancel(FINGER, events);
+      Assert::AreEqual(std::ptrdiff_t{0}, count(events), L"One finger is never two");
+    }
   }
 
   TEST_METHOD(TwoFingersOnOnePointHaveNoScale)

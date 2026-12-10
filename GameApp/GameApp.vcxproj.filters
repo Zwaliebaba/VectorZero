@@ -117,6 +117,9 @@
     <ClInclude Include="SystemCamera.h">
       <Filter>Map</Filter>
     </ClInclude>
+    <ClInclude Include="MapIntent.h">
+      <Filter>Map</Filter>
+    </ClInclude>
     <ClInclude Include="SystemScene.h">
       <Filter>Map</Filter>
     </ClInclude>
@@ -184,6 +187,9 @@
       <Filter>Visits</Filter>
     </ClInclude>
     <ClInclude Include="VisitsFile.h">
+      <Filter>Visits</Filter>
+    </ClInclude>
+    <ClInclude Include="MapUse.h">
       <Filter>Visits</Filter>
     </ClInclude>
     <ClInclude Include="VisitTracker.h">
@@ -284,6 +290,9 @@
     <ClCompile Include="SystemCamera.cpp">
       <Filter>Map</Filter>
     </ClCompile>
+    <ClCompile Include="MapIntent.cpp">
+      <Filter>Map</Filter>
+    </ClCompile>
     <ClCompile Include="SystemScene.cpp">
       <Filter>Map</Filter>
     </ClCompile>
@@ -345,6 +354,9 @@
       <Filter>Visits</Filter>
     </ClCompile>
     <ClCompile Include="VisitsFile.cpp">
+      <Filter>Visits</Filter>
+    </ClCompile>
+    <ClCompile Include="MapUse.cpp">
       <Filter>Visits</Filter>
     </ClCompile>
     <ClCompile Include="VisitTracker.cpp">

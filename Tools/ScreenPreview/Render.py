@@ -150,7 +150,7 @@ def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0,
     air = [0.62, 0.70, 0.82]
     rimStrength = 0.08
   elif palette == 1:
-    surface = mix([0.22, 0.09, 0.05], [0.70, 0.40, 0.20], Smooth(0.30, 0.72, height)) * (0.85 + detail[..., None] * 0.3)
+    surface = mix([0.22, 0.09, 0.05], [0.70, 0.40, 0.20], Smooth(0.30, 0.72, height)) * (0.95 + detail[..., None] * 0.3)  # AC-9
     surface = mix(surface, [0.80, 0.72, 0.62], Smooth(0.88, 0.98, np.abs(n[..., 1])) * 0.7)
     haze = Smooth(0.62, 0.80, Fractal(swirl)) * 0.15
     hazeColor = [0.78, 0.62, 0.46]
@@ -356,31 +356,72 @@ def SphereImage(_diameter, _kind, _right, _up, _rgba):
   return Image.fromarray(pixels)
 
 
-def BackdropImage(_width, _height, _left, _top, _viewport, _focal, _basis, _rgba):
-  # The same sky as BackdropPS.hlsl (D200, ADR-045): a nebula and a starfield on the look direction.
+# BackdropPS.hlsl's: the brightest star's luminance, and its core and arms' width as shares of its cell squared.
+STAR_MOST = 0.22
+STAR_CHANCE = 0.195
+STAR_DIM = 0.4
+STAR_SPREAD = 0.4
+STAR_CORE_SHARE = 1.6 / 9.45**2
+STAR_ARM_SHARE = 0.35 / 9.45**2
+
+
+def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
+  # BackdropPS.hlsl's stars: cells of _cellPixels on the screen, each point on the sphere it is seen along,
+  # searched in the eight cells nearest the pixel; under half a point mark's ring at the brightest.
+  cellPixels = max(_cellPixels, 1.0)
+  cells = _focal / cellPixels
+  q = _look * cells
+  base = np.floor(q - 0.5)
+  arm = cellPixels * 0.5
+  light = np.zeros(_look.shape)
+  for corner in range(8):
+    cell = base + [corner & 1, (corner >> 1) & 1, (corner >> 2) & 1]
+    spot = cell + Hash3(cell)
+    reach = np.linalg.norm(spot, axis=-1)
+    lit = (np.abs(reach - cells) < 0.5) & (Hash(cell + [17.0, 3.0, 9.0]) < STAR_CHANCE)
+    seen = spot / reach[..., None]
+    depth = seen @ -_basis[2]
+    lit = lit & (depth > 0)
+    depth = np.where(depth > 0, depth, 1.0)
+    x = (_across - (seen @ _basis[0]) / depth) * _focal
+    y = (_upward - (seen @ _basis[1]) / depth) * _focal
+    shade = Hash(cell + [5.0, 11.0, 2.0])
+    bright = np.minimum(STAR_DIM + STAR_SPREAD * shade + 0.2 * shade ** 60.0, 1.0)
+    glow = np.exp(-(x * x + y * y) / (STAR_CORE_SHARE * cellPixels * cellPixels))
+    width = STAR_ARM_SHARE * cellPixels * cellPixels
+    arms = 0.5 * (np.exp(-y * y / width) * np.clip(1.0 - np.abs(x) / arm, 0, 1) +
+                  np.exp(-x * x / width) * np.clip(1.0 - np.abs(y) / arm, 0, 1))
+    glow = np.where(bright > 0.8, np.maximum(glow, arms), glow)
+    tint = np.array([0.85, 0.90, 1.0]) + (np.array([1.0, 0.95, 0.85]) - np.array([0.85, 0.90, 1.0])) * Hash(cell + [2.0, 7.0, 13.0])[..., None]
+    light = np.maximum(light, tint * np.where(lit, bright * STAR_MOST * glow, 0.0)[..., None])
+  return light
+
+
+def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis):
+  # The same sky as BackdropPS.hlsl (D200, ADR-045, ADR-052): a nebula and a starfield on the look direction.
+  # Its parts apart, as MapMetrics.py measures them: the nebula, its violet and teal weights, the stars.
   y, x = np.mgrid[:_height, :_width].astype(float)
   basis = np.array(_basis, dtype=float).reshape(3, 3)
   across = (x + _left + 0.5 - _viewport[0] * 0.5) / _focal
   upward = (_viewport[1] * 0.5 - (y + _top + 0.5)) / _focal
   look = -basis[2] + across[..., None] * basis[0] + upward[..., None] * basis[1]
   look = look / np.linalg.norm(look, axis=-1)[..., None]
-  p = look * 2.2
+  p = look * 5.4
   warp = np.stack([StarFractal(p + [3.1, 0, 0]), StarFractal(p + [7.7, 0, 0]), np.zeros_like(x)], axis=-1)
   cloud = StarFractal(p * 1.3 + warp * 1.8)
   drift = StarFractal(p * 0.8 + warp + [21.0, 0, 0])
   dust = Noise(p * 6.0 + [11.0, 0, 0])
-  sky = (np.array([0.020, 0.028, 0.050]) + np.array([0.10, 0.05, 0.16]) * Smooth(0.45, 0.85, cloud)[..., None] +
-         np.array([0.02, 0.09, 0.12]) * Smooth(0.55, 0.90, drift)[..., None]) * (0.75 + 0.5 * dust)[..., None]
-  q = look * 60.0
-  cell = np.floor(q)
-  place = cell + Hash3(cell)
-  chance = Hash(cell + [17.0, 3.0, 9.0])
-  bright = Hash(cell + [5.0, 11.0, 2.0]) ** 6.0 * 1.4 + 0.05
-  pixels = np.linalg.norm(q - place, axis=-1) / 60.0 * _focal
-  star = np.where(chance > 0.55, bright * np.exp(-pixels * pixels / 0.8), 0.0)
-  tint = np.array([0.85, 0.90, 1.0]) + (np.array([1.0, 0.95, 0.85]) - np.array([0.85, 0.90, 1.0])) * Hash(cell + [2.0, 7.0, 13.0])[..., None]
-  sky = np.clip(sky + tint * star[..., None], 0, 1) * (np.array(Color(_rgba)[:3]) / 255)
-  return np.dstack([sky * 255, np.full_like(x, 255.0)]).astype(np.uint8)
+  violet = Smooth(0.48, 0.68, cloud)
+  teal = Smooth(0.50, 0.66, drift)
+  nebula = (np.array([0.020, 0.028, 0.050]) + np.array([0.05, 0.025, 0.08]) * violet[..., None] +
+            np.array([0.01, 0.045, 0.06]) * teal[..., None]) * (0.75 + 0.5 * dust)[..., None]
+  return dict(nebula=nebula, violet=violet, teal=teal, stars=BackdropStars(look, across, upward, _focal, _cellPixels, basis))
+
+
+def BackdropImage(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _rgba):
+  layers = BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis)
+  sky = np.clip(layers['nebula'] + layers['stars'], 0, 1) * (np.array(Color(_rgba)[:3]) / 255)
+  return np.dstack([sky * 255, np.full((_height, _width), 255.0)]).astype(np.uint8)
 
 
 def DrawShape(_draw, _item, _layer):
@@ -409,6 +450,8 @@ def DrawShape(_draw, _item, _layer):
     _draw.line([x0, y0, x1, y1], fill=color, width=max(1, int(round(radius * 2))))
     for x, y in ((x0, y0), (x1, y1)):
       _draw.ellipse([x - radius, y - radius, x + radius, y + radius], fill=color)
+  elif kind == 18:  # a polyline's chord, flat ends
+    _draw.line([x0, y0, x1, y1], fill=color, width=max(1, int(round(radius * 2))))
   elif kind == 15:  # a star's photosphere, drawn by the stars pipeline
     star = PhotosphereImage(round(x1 - x0, 3), round(thickness, 4), tuple(_item['c']))
     _layer.alpha_composite(star, (int(math.floor(x0)), int(math.floor(y0))))
@@ -444,10 +487,21 @@ def DrawText(_draw, _item):
 
 
 def Render(_in, _out):
-  dump = json.loads(Path(_in).read_text(encoding='utf-8'), strict=False)
+  image = Draw(json.loads(Path(_in).read_text(encoding='utf-8'), strict=False))
+  height = image.height
+  strip = ImageDraw.Draw(image)
+  font = ImageFont.truetype(str(REGULAR), max(12, int(height * 0.012)))
+  strip.rectangle([0, height - int(height * 0.02), image.width, height], fill=(17, 27, 38, 255))
+  strip.text((8, height - int(height * 0.019)), NOTICE, font=font, fill=(228, 235, 243, 255))
+  image.convert('RGB').save(_out)
+
+
+def Draw(dump, _withText=True, _until=None):
+  # The dump's draw list as an RGBA image; for MapMetrics.py, without its text when _withText is false,
+  # and only its first _until items when that is given.
   width, height = int(dump['w']), int(dump['h'])
   image = Image.new('RGBA', (width, height), BACKGROUND)
-  for item in dump['items']:
+  for item in dump['items'][:_until]:
     if 's' in item:
       values = item['s']
       margin = values[4] + 2 if values[6] == 1 else 2
@@ -459,7 +513,7 @@ def Render(_in, _out):
         continue
       if values[6] == 17:  # the backdrop: the whole rectangle, opaque, from the view basis
         basis = item.get('v', (1, 0, 0, 0, 1, 0, 0, 0, 1))
-        sky = BackdropImage(right - left, bottom - top, left, top, (width, height), max(values[4], 1.0), basis, item['c'])
+        sky = BackdropImage(right - left, bottom - top, left, top, (width, height), max(values[4], 1.0), values[5], basis, item['c'])
         image.paste(Image.fromarray(sky, 'RGBA'), (left, top))
         continue
       if values[6] == 16:  # a corona, added to what is under it by the additive pipeline
@@ -479,15 +533,11 @@ def Render(_in, _out):
       local['s'][3] -= top
       DrawShape(ImageDraw.Draw(layer), local, layer)
       image.alpha_composite(layer, (left, top))
-    else:
+    elif _withText:
       layer = Image.new('RGBA', (width, height), (0, 0, 0, 0))
       DrawText(ImageDraw.Draw(layer), item)
       image = Image.alpha_composite(image, layer)
-  strip = ImageDraw.Draw(image)
-  font = ImageFont.truetype(str(REGULAR), max(12, int(height * 0.012)))
-  strip.rectangle([0, height - int(height * 0.02), width, height], fill=(17, 27, 38, 255))
-  strip.text((8, height - int(height * 0.019)), NOTICE, font=font, fill=(228, 235, 243, 255))
-  image.convert('RGB').save(_out)
+  return image
 
 
 if __name__ == '__main__':

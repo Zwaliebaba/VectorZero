@@ -7,7 +7,7 @@ struct Shape
   float4 ends;      // Box: top left and bottom right. Segment: the two ends.
   float radius;     // Box: the corner radius. Segment: half the line's width.
   float thickness;  // zero when filled; otherwise the outline's width, inside the edge
-  uint kind;        // 0 Box, 1 Segment, 2..9 sphere material/light side, 10 GradientBox
+  uint kind;        // 0 Box, 1 Segment, 2..9 sphere material/light side, 10 GradientBox, 11 Glow, 18 Chord
   float padding;    // sphere: light's upward part; gradient: bottom brightness
   float4 color;     // premultiplied
 };
@@ -34,7 +34,7 @@ ShapeVertex main(uint _vertexId : SV_VertexID, uint _instanceId : SV_InstanceID)
 
   float2 low = min(shape.ends.xy, shape.ends.zw);
   float2 high = max(shape.ends.xy, shape.ends.zw);
-  if (shape.kind == 1)
+  if (shape.kind == 1 || shape.kind == 18)
   {
     low -= shape.radius;
     high += shape.radius;

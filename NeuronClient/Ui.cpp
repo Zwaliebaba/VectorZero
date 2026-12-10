@@ -196,6 +196,8 @@ void Ui::Resolve(const InputEvent& _event)
   case InputKind::Pinch:
   case InputKind::Twist:
   case InputKind::Tilt:
+  case InputKind::TwoFingersUp:
+  case InputKind::KeyUp:
     break;
   case InputKind::PanEnd:
   {
@@ -734,6 +736,27 @@ bool Ui::Area(WidgetId _id, const Rect& _visual)
     m_draw->StrokeRect(_visual, m_theme.text, PRESSED_OUTLINE_PIXELS, Pixels(CORNER_MILLIMETERS));
   }
   DrawFocus(_id, _visual);
+  return IsActivated(_id);
+}
+
+bool Ui::CloseButton(WidgetId _id, const Rect& _area)
+{
+  const float target = TargetPixels();
+  const Rect visual = {_area.right - target, _area.top, _area.right, _area.top + target};
+  AddTarget(_id, visual);
+  const bool pressed = IsPressed(_id);
+  if (pressed)
+  {
+    m_draw->FillRect(visual, m_theme.pressed, Pixels(CORNER_MILLIMETERS));
+  }
+  // The cross is small, its target the full size: a fifth of the target each way from the middle.
+  const float arm = target * 0.2f;
+  const Point middle = visual.Center();
+  const Color ink = pressed ? m_theme.text : m_theme.mutedText;
+  const float width = pressed ? PRESSED_OUTLINE_PIXELS : std::max(OUTLINE_PIXELS, Pixels(0.3));
+  m_draw->Line({middle.x - arm, middle.y - arm}, {middle.x + arm, middle.y + arm}, width, ink);
+  m_draw->Line({middle.x - arm, middle.y + arm}, {middle.x + arm, middle.y - arm}, width, ink);
+  DrawFocus(_id, visual);
   return IsActivated(_id);
 }
 

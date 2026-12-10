@@ -2,6 +2,8 @@
 
 #include "SystemScene.h"
 
+#include "BodyCard.h"
+#include "LightDelay.h"
 #include "SeatText.h"
 #include "Units.h"
 
@@ -20,14 +22,7 @@ namespace GameApp
 namespace
 {
 
-constexpr double METERS_PER_AU = 1.495978707e11;
 constexpr double KILOMETERS_TO_METERS = 1'000.0;
-constexpr double SECONDS_PER_MINUTE = 60.0;
-constexpr double MINUTES_PER_HOUR = 60.0;
-/// A moon folds into its primary when its disc would come within this of the primary's.
-constexpr float FOLD_GAP_PIXELS = 3.0f;
-/// A ring is sampled at this many points round, and its runs are cut where it leaves the camera's front.
-constexpr int RING_SAMPLES = 360;
 /// A sampled point this far off the view is too far to draw from: the run is cut there.
 constexpr float RING_FAR_PIXELS = 100'000.0f;
 constexpr double TAG_GAP_MILLIMETERS = 1.4;
@@ -48,6 +43,12 @@ constexpr int LEADER_DIRECTIONS = 8;
   return t * t * (3.0f - 2.0f * t);
 }
 
+[[nodiscard]] double Smooth(double _low, double _high, double _value) noexcept
+{
+  const double t = std::clamp((_value - _low) / (_high - _low), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+
 [[nodiscard]] std::wstring Capitals(std::wstring _text)
 {
   std::ranges::transform(_text, _text.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
@@ -59,8 +60,8 @@ constexpr int LEADER_DIRECTIONS = 8;
   return _a.left < _b.right && _a.right > _b.left && _a.top < _b.bottom && _a.bottom > _b.top;
 }
 
-/// The disc of the primary _body's moons fold into: its own group's primary, or the primary of the
-/// group its group goes round, as Marrow goes round Hollin.
+/// The disc of the primary _body goes round: its own group's primary, or the primary of the group its
+/// group goes round, as Marrow goes round Hollin.
 [[nodiscard]] std::optional<std::size_t> PrimaryOf(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _body,
                                                    const std::vector<SceneDisc>& _discs)
 {
@@ -86,6 +87,14 @@ constexpr int LEADER_DIRECTIONS = 8;
 
 } // namespace
 
+std::uint32_t SceneKeyOf(const SceneDisc& _disc) noexcept
+{
+  const std::uint32_t index = _disc.kind == SceneDiscKind::Body      ? (_disc.body.has_value() ? _disc.body->index : 0U)
+                              : _disc.kind == SceneDiscKind::Primary ? (_disc.group.has_value() ? _disc.group->index : 0U)
+                                                                     : 0U;
+  return (static_cast<std::uint32_t>(_disc.kind) << 16U) | index;
+}
+
 double SceneRadiusMillimeters(double _radiusKilometers, double _metersPerMillimeter) noexcept
 {
   const double radius = _radiusKilometers > 0.0 ? _radiusKilometers : SCENE_UNMODELLED_RADIUS_KILOMETERS;
@@ -96,21 +105,14 @@ double SceneRadiusMillimeters(double _radiusKilometers, double _metersPerMillime
   return std::max(rule, trueSize);
 }
 
-std::wstring SceneDistanceText(double _meters)
+std::wstring SceneLightText(CommonLogic::SimDuration _delay)
 {
-  const double au = _meters / METERS_PER_AU;
-  const double seconds = _meters / CommonLogic::SPEED_OF_LIGHT_METERS_PER_SECOND;
-  if (au < 0.05)
-  {
-    return std::format(L"{:.1f} M km · {:.1f} s light", _meters / 1.0e9, seconds);
-  }
-  const double minutes = seconds / SECONDS_PER_MINUTE;
-  if (minutes < MINUTES_PER_HOUR)
-  {
-    return std::format(L"{:.2f} AU · {:.0f} min light", au, minutes);
-  }
-  const auto whole = static_cast<std::int64_t>(std::round(minutes));
-  return std::format(L"{:.2f} AU · {} h {:02} min light", au, whole / 60, whole % 60);
+  return DurationText(_delay) + L" light";
+}
+
+std::wstring SceneDistanceText(double _meters, std::int32_t _delayScaleHundredths)
+{
+  return DistanceText(_meters) + L" · " + SceneLightText(CommonLogic::LightDelay(_meters, _delayScaleHundredths));
 }
 
 SystemScene BuildSystemScene(const SceneInput& _input)
@@ -142,6 +144,8 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     disc.radiusPixels =
       drawn.depth > 0.0 ? static_cast<float>(disc.radiusMillimeters * pixelsPerMillimeter * camera.Distance() / drawn.depth) : 0.0f;
     disc.point = disc.radiusPixels < static_cast<float>(SCENE_FINDABLE_MILLIMETERS * pixelsPerMillimeter);
+    disc.sphere = static_cast<float>(Smooth(SCENE_POINT_LEAST_MILLIMETERS * pixelsPerMillimeter,
+                                            SCENE_SPHERE_MOST_MILLIMETERS * pixelsPerMillimeter, static_cast<double>(disc.radiusPixels)));
     const double length = std::hypot(_at.x, _at.y);
     if (length > 0.0)
     {
@@ -172,28 +176,16 @@ SystemScene BuildSystemScene(const SceneInput& _input)
   }
   // Far to near, so that the nearer is drawn over the farther.
   std::ranges::stable_sort(scene.discs, [](const SceneDisc& _a, const SceneDisc& _b) { return _a.depth > _b.depth; });
-
-  // ── Folding: a moon whose disc would touch its primary's is counted in the primary's tag ──────
-  for (std::size_t index = 0; index < scene.discs.size(); ++index)
+  for (SceneDisc& disc : scene.discs)
   {
-    SceneDisc& disc = scene.discs[index];
-    if (disc.kind != SceneDiscKind::Body || !disc.body.has_value() || disc.depth <= 0.0)
+    if (disc.kind == SceneDiscKind::Body && disc.body.has_value())
     {
-      continue;
-    }
-    const std::optional<std::size_t> primary = PrimaryOf(system, *disc.body, scene.discs);
-    if (!primary.has_value() || scene.discs[*primary].depth <= 0.0)
-    {
-      continue;
-    }
-    SceneDisc& onto = scene.discs[*primary];
-    const float apart = std::hypot(disc.pixel.x - onto.pixel.x, disc.pixel.y - onto.pixel.y);
-    if (apart < onto.radiusPixels + std::max(disc.radiusPixels, 1.0f) + FOLD_GAP_PIXELS)
-    {
-      disc.foldedInto = primary;
-      ++onto.foldedMoons;
+      disc.primary = PrimaryOf(system, *disc.body, scene.discs);
     }
   }
+
+  const SceneMemory none;
+  const SceneMemory& last = _input.memory != nullptr ? *_input.memory : none;
 
   // ── Rings: every orbit, round the star, round a parent group's centre, or round a group's centre ─
   const auto ring = [&](CommonLogic::Vec2 _center, double _radiusMeters)
@@ -201,12 +193,30 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     SceneRing drawn;
     drawn.centerMeters = _center;
     drawn.radiusMeters = _radiusMeters;
-    std::vector<NeuronClient::Point> run;
-    float left = RING_FAR_PIXELS;
-    float right = -RING_FAR_PIXELS;
-    for (int sample = 0; sample <= RING_SAMPLES; ++sample)
+    // Its size is the analytic diameter at its centre's depth, so that it fades alike on every device
+    // and at every turn (M41).
+    const NeuronClient::Projected middle = camera.Project({_center.x, _center.y, 0.0});
+    const double depth = middle.depth > 0.0 ? middle.depth : camera.Distance();
+    const double diameterPixels = 2.0 * _radiusMeters / camera.UnitsPerPixel() * camera.Distance() / depth;
+    drawn.diameterMillimeters = diameterPixels / pixelsPerMillimeter;
+    const double viewWidthMillimeters = viewport.width / pixelsPerMillimeter;
+    drawn.alpha = static_cast<float>(Smooth(RING_FADE_IN_LEAST_MILLIMETERS, RING_FADE_IN_MOST_MILLIMETERS, drawn.diameterMillimeters) *
+                                     (1.0 - Smooth(viewWidthMillimeters * RING_FADE_OUT_LEAST_WIDTHS,
+                                                   viewWidthMillimeters * RING_FADE_OUT_MOST_WIDTHS, drawn.diameterMillimeters)));
+    if (drawn.alpha <= 0.005f)
     {
-      const double angle = 2.0 * std::numbers::pi * static_cast<double>(sample) / RING_SAMPLES;
+      return;
+    }
+    // As many samples as keep each chord within a quarter pixel of the curve (M41).
+    const double radiusPixels = diameterPixels * 0.5;
+    const int samples = radiusPixels > RING_SAGITTA_PIXELS * 2.0
+                          ? std::clamp(static_cast<int>(std::ceil(std::numbers::pi / std::acos(1.0 - RING_SAGITTA_PIXELS / radiusPixels))),
+                                       RING_LEAST_SAMPLES, RING_MOST_SAMPLES)
+                          : RING_LEAST_SAMPLES;
+    std::vector<NeuronClient::Point> run;
+    for (int sample = 0; sample <= samples; ++sample)
+    {
+      const double angle = 2.0 * std::numbers::pi * static_cast<double>(sample) / samples;
       const NeuronClient::Projected point =
         camera.Project({_center.x + _radiusMeters * std::cos(angle), _center.y + _radiusMeters * std::sin(angle), 0.0});
       const bool usable = point.depth > 0.0 && std::abs(point.pixel.x) < RING_FAR_PIXELS && std::abs(point.pixel.y) < RING_FAR_PIXELS;
@@ -219,18 +229,13 @@ SystemScene BuildSystemScene(const SceneInput& _input)
         run.clear();
         continue;
       }
-      left = std::min(left, point.pixel.x);
-      right = std::max(right, point.pixel.x);
       run.push_back(point.pixel);
     }
     if (run.size() > 1)
     {
       drawn.runs.push_back(std::move(run));
     }
-    const float extent = right - left;
-    drawn.alpha = Smooth(RING_FADE_IN_LEAST_PIXELS, RING_FADE_IN_MOST_PIXELS, extent) *
-                  (1.0f - Smooth(viewport.width * RING_FADE_OUT_LEAST_WIDTHS, viewport.width * RING_FADE_OUT_MOST_WIDTHS, extent));
-    if (drawn.alpha > 0.005f && !drawn.runs.empty())
+    if (!drawn.runs.empty())
     {
       scene.rings.push_back(std::move(drawn));
     }
@@ -255,12 +260,18 @@ SystemScene BuildSystemScene(const SceneInput& _input)
   const std::optional<CommonLogic::Vec2> home = _input.home.has_value() && _input.home->index < system.BodyCount()
                                                   ? std::optional<CommonLogic::Vec2>{system.BodyPositionAt(*_input.home, seconds)}
                                                   : std::nullopt;
+  // The three figures are from the seat (Overhaul 2.19).
+  const CommonLogic::Vec2 seat = _input.seatMeters.value_or(home.value_or(CommonLogic::Vec2{}));
   const auto starIndex = static_cast<std::size_t>(
     std::ranges::find_if(scene.discs, [](const SceneDisc& _disc) { return _disc.kind == SceneDiscKind::Star; }) - scene.discs.begin());
   const SceneDisc& star = scene.discs[starIndex];
-  const bool starInView = star.depth > 0.0 && star.pixel.x > -star.radiusPixels && star.pixel.x < viewport.width + star.radiusPixels &&
-                          star.pixel.y > -star.radiusPixels && star.pixel.y < viewport.height + star.radiusPixels;
-  if (!starInView)
+  // e: how far the star's centre lies outside the view, in its glow's reach (M42). Behind the camera
+  // it is as far as can be.
+  const double glowReach = star.radiusPixels * SCENE_CORONA_REACH_SHARE + SCENE_CORONA_REACH_MILLIMETERS * pixelsPerMillimeter;
+  const double outsideX = std::max({0.0, -static_cast<double>(star.pixel.x), static_cast<double>(star.pixel.x - viewport.width)});
+  const double outsideY = std::max({0.0, -static_cast<double>(star.pixel.y), static_cast<double>(star.pixel.y - viewport.height)});
+  const double outside = star.depth > 0.0 ? std::hypot(outsideX, outsideY) / std::max(glowReach, 1.0) : SCENE_STAR_EDGE_MOST_OUTSIDE * 10.0;
+  if (outside > SCENE_STAR_EDGE_LEAST_OUTSIDE)
   {
     const float middleX = viewport.width * 0.5f;
     const float middleY = viewport.height * 0.5f;
@@ -275,37 +286,281 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     }
     const float inset = static_cast<float>(EDGE_INSET_MILLIMETERS * pixelsPerMillimeter);
     const float reach = std::max({std::abs(dx) / std::max(middleX - inset, 1.0f), std::abs(dy) / std::max(middleY - inset, 1.0f), 1e-6f});
-    const double fromHome = std::hypot(home.value_or(CommonLogic::Vec2{}).x, home.value_or(CommonLogic::Vec2{}).y);
     scene.starEdge = SceneStarEdge{{middleX + dx / reach, middleY + dy / reach},
-                                   std::format(L"{}  {:.1f} AU", Capitals(_input.starName), fromHome / METERS_PER_AU)};
+                                   Capitals(_input.starName) + L" · " + DistanceText(std::hypot(seat.x, seat.y))};
+    scene.starEdge->outside = outside;
+    scene.starEdge->glow = static_cast<float>(Smooth(SCENE_STAR_EDGE_LEAST_OUTSIDE, SCENE_STAR_EDGE_MOST_OUTSIDE, outside));
+    scene.starEdge->tagged = outside > SCENE_STAR_EDGE_TAG_OUTSIDE;
   }
 
-  // ── Tags, placed greedily: the star, then primaries and planets, then moons ───────────────────
+  // ── Tags, placed greedily, discs and the plane's marks alike, by the one priority order (M44) ───
   if (!_input.measure)
   {
     return scene;
   }
   std::vector<NeuronClient::Rect> taken = _input.covered;
-  std::vector<std::pair<int, std::size_t>> order;
+  const float gap = static_cast<float>(TAG_GAP_MILLIMETERS * pixelsPerMillimeter);
+  const float padding = static_cast<float>(TAG_PADDING_MILLIMETERS * pixelsPerMillimeter);
+  const float findable = static_cast<float>(SCENE_FINDABLE_MILLIMETERS * pixelsPerMillimeter);
+  const auto inside = [&](const NeuronClient::Rect& _rect)
+  { return _rect.left > 2.0f && _rect.top > 2.0f && _rect.right < viewport.width - 2.0f && _rect.bottom < viewport.height - 2.0f; };
+  const std::optional<std::size_t> homePrimary =
+    _input.home.has_value() && _input.home->index < system.BodyCount() ? PrimaryOf(system, *_input.home, scene.discs) : std::nullopt;
+  const auto inHomeGroup = [&](const SceneDisc& _disc)
+  {
+    if (!_input.home.has_value() || _input.home->index >= system.BodyCount() || !_disc.group.has_value())
+    {
+      return false;
+    }
+    return _disc.group == system.BodyAt(*_input.home).group ||
+           (_disc.kind == SceneDiscKind::Body && _disc.body.has_value() && homePrimary.has_value() &&
+            PrimaryOf(system, *_disc.body, scene.discs) == homePrimary);
+  };
+  // The scene's own words, where the screen gives none: the name and "YOU"; the
+  // distance from home; and an order of the star last, home first, then home's group, then the rest.
+  const auto ownWords = [&](std::size_t _index)
+  {
+    const SceneDisc& disc = scene.discs[_index];
+    SceneWords words;
+    std::wstring name = Capitals(disc.name);
+    if (disc.kind == SceneDiscKind::Body && disc.body.has_value() && disc.body == _input.docked)
+    {
+      name += L" · YOU";
+    }
+    words.names = {name};
+    std::wstring line;
+    if (disc.kind == SceneDiscKind::Body && disc.body == _input.home)
+    {
+      line = L"home base · live";
+    }
+    else if (disc.kind == SceneDiscKind::Primary && _input.home.has_value() && disc.group == system.BodyAt(*_input.home).group)
+    {
+      line = L"home group · " + DistanceText(std::hypot(disc.worldMeters.x, disc.worldMeters.y)) + L" from " + _input.starName;
+    }
+    else if (disc.kind != SceneDiscKind::Star)
+    {
+      line = SceneDistanceText(std::hypot(disc.worldMeters.x - seat.x, disc.worldMeters.y - seat.y), _input.delayScaleHundredths);
+    }
+    // A tag with no room for its whole line is tried again with a short one: "home group" for the
+    // home group's primary, and the name alone for anything else.
+    words.lines = {line};
+    if (!line.empty())
+    {
+      words.lines.emplace_back(line.starts_with(L"home group") ? L"home group" : L"");
+    }
+    const bool homeBody =
+      disc.kind == SceneDiscKind::Body && disc.body.has_value() && (disc.body == _input.home || disc.body == _input.docked);
+    words.priority = disc.kind == SceneDiscKind::Star ? ScenePriority::Star
+                     : homeBody                       ? ScenePriority::Seat
+                     : inHomeGroup(disc)              ? ScenePriority::HomeGroup
+                                                      : ScenePriority::FarPlace;
+    words.always = disc.kind != SceneDiscKind::Star && inHomeGroup(disc);
+    return words;
+  };
+  struct Candidate
+  {
+    ScenePriority priority = ScenePriority::HomeGroup;
+    int within = 0; // primaries and planets before moons
+    std::size_t disc = SceneTag::NO_DISC;
+    std::optional<std::size_t> mark;
+    SceneWords words;
+  };
+  std::vector<Candidate> candidates;
   for (std::size_t index = 0; index < scene.discs.size(); ++index)
   {
     const SceneDisc& disc = scene.discs[index];
-    if (disc.foldedInto.has_value() || disc.depth <= 0.0 || disc.pixel.x < 0.0f || disc.pixel.x > viewport.width || disc.pixel.y < 0.0f ||
-        disc.pixel.y > viewport.height)
+    if (disc.depth <= 0.0 || disc.pixel.x < 0.0f || disc.pixel.x > viewport.width || disc.pixel.y < 0.0f || disc.pixel.y > viewport.height)
     {
       continue;
     }
     taken.push_back({disc.pixel.x - disc.radiusPixels, disc.pixel.y - disc.radiusPixels, disc.pixel.x + disc.radiusPixels,
                      disc.pixel.y + disc.radiusPixels});
+    std::optional<SceneWords> told = _input.describe ? _input.describe(scene, index) : std::nullopt;
+    SceneWords words = told.has_value() ? std::move(*told) : ownWords(index);
+    if (words.names.empty() || words.lines.empty())
+    {
+      const SceneWords own = ownWords(index);
+      words.names = words.names.empty() ? own.names : words.names;
+      words.lines = words.lines.empty() ? own.lines : words.lines;
+    }
     const bool moon = disc.kind == SceneDiscKind::Body && disc.body.has_value() && PrimaryOf(system, *disc.body, scene.discs).has_value();
-    // The star, then the home base, which is always tagged, then primaries and planets, then moons.
-    const bool homeBase = disc.kind == SceneDiscKind::Body && disc.body.has_value() && disc.body == _input.home;
-    order.emplace_back(disc.kind == SceneDiscKind::Star ? 0 : homeBase ? 1 : moon ? 3 : 2, index);
+    candidates.push_back({words.priority, moon ? 1 : 0, index, std::nullopt, std::move(words)});
   }
-  std::ranges::stable_sort(order, {}, &std::pair<int, std::size_t>::first);
-  if (scene.starEdge.has_value())
+  for (std::size_t index = 0; index < _input.marks.size(); ++index)
   {
-    // The star's tag along the edge it lies beyond, slid along it until it is clear of the discs.
+    const SceneMarkTag& mark = _input.marks[index];
+    const float r = mark.radiusPixels;
+    taken.push_back({mark.pixel.x - r, mark.pixel.y - r, mark.pixel.x + r, mark.pixel.y + r});
+    if (mark.pixel.x < 0.0f || mark.pixel.x > viewport.width || mark.pixel.y < 0.0f || mark.pixel.y > viewport.height || mark.names.empty())
+    {
+      continue;
+    }
+    SceneWords words;
+    words.priority = mark.priority;
+    words.names = mark.names;
+    words.lines = mark.lines.empty() ? std::vector<std::wstring>{L""} : mark.lines;
+    words.always = mark.always;
+    candidates.push_back({mark.priority, 0, SceneTag::NO_DISC, index, std::move(words)});
+  }
+  std::ranges::stable_sort(candidates, [](const Candidate& _a, const Candidate& _b)
+                           { return _a.priority != _b.priority ? _a.priority < _b.priority : _a.within < _b.within; });
+
+  for (Candidate& candidate : candidates)
+  {
+    const bool isDisc = candidate.disc != SceneTag::NO_DISC;
+    const NeuronClient::Point center = isDisc ? scene.discs[candidate.disc].pixel : _input.marks[*candidate.mark].pixel;
+    const float radius = isDisc ? scene.discs[candidate.disc].radiusPixels : _input.marks[*candidate.mark].radiusPixels;
+    // The star's tag stands clear of the bright core of its corona, so its words read (AC-11).
+    const bool theStar = isDisc && scene.discs[candidate.disc].kind == SceneDiscKind::Star;
+    const float r = std::max(theStar ? radius * SCENE_STAR_TAG_CLEAR_SHARE : radius, findable);
+    const NeuronClient::Rect own = {center.x - radius, center.y - radius, center.x + radius, center.y + radius};
+    const std::uint32_t key = isDisc ? SceneKeyOf(scene.discs[candidate.disc]) : (0xFF00'0000U | _input.marks[*candidate.mark].key);
+    const std::vector<std::wstring>& names = candidate.words.names;
+    const std::vector<std::wstring>& lines = candidate.words.lines;
+    const auto size = [&](std::size_t _name, std::size_t _line)
+    {
+      const NeuronClient::Size name = _input.measure(names[_name], true);
+      const NeuronClient::Size line = lines[_line].empty() ? NeuronClient::Size{} : _input.measure(lines[_line], false);
+      return NeuronClient::Size{std::max(name.width, line.width) + padding, name.height + line.height};
+    };
+    struct Placed
+    {
+      NeuronClient::Rect rect;
+      std::size_t name = 0;
+      std::size_t line = 0;
+      bool leader = false;
+    };
+    std::optional<Placed> placed;
+    for (std::size_t name = 0; name < names.size() && !placed.has_value(); ++name)
+    {
+      for (std::size_t choice = 0; choice < lines.size() && !placed.has_value(); ++choice)
+      {
+        const auto [width, height] = size(name, choice);
+        // Above and below, a tag slides along to stay on the screen, as by a body near its edge.
+        const float across = std::clamp(center.x - width * 0.5f, 3.0f, std::max(3.0f, viewport.width - 3.0f - width));
+        const std::array<NeuronClient::Point, 4> corners = {
+          NeuronClient::Point{center.x + r + gap, center.y - height * 0.5f},
+          NeuronClient::Point{center.x - r - gap - width, center.y - height * 0.5f},
+          NeuronClient::Point{across, center.y - r - gap - height},
+          NeuronClient::Point{across, center.y + r + gap},
+        };
+        // The corner it took last frame first, while that is still free (M40); then the rest in order.
+        std::array<std::size_t, 4> tries = {0, 1, 2, 3};
+        if (const std::uint8_t* remembered = last.tagCorner.Find(key); remembered != nullptr && *remembered < 4)
+        {
+          std::ranges::rotate(tries.begin(), tries.begin() + *remembered, tries.begin() + *remembered + 1);
+        }
+        for (const std::size_t corner : tries)
+        {
+          const NeuronClient::Rect rect = {corners[corner].x, corners[corner].y, corners[corner].x + width, corners[corner].y + height};
+          const bool clear =
+            std::ranges::none_of(taken, [&](const NeuronClient::Rect& _other) { return _other != own && Overlap(rect, _other); });
+          if (inside(rect) && clear)
+          {
+            placed = Placed{rect, name, choice};
+            scene.memory.tagCorner[key] = static_cast<std::uint8_t>(corner);
+            break;
+          }
+        }
+      }
+    }
+    // What must be tagged is tagged even with no room beside it: set apart, farther out, with a line
+    // to it; and a mark, failing that, over what is there.
+    for (std::size_t name = 0; !placed.has_value() && candidate.words.always && name < names.size(); ++name)
+    {
+      for (std::size_t choice = 0; choice < lines.size() && !placed.has_value(); ++choice)
+      {
+        const auto [width, height] = size(name, choice);
+        for (int circle = 1; circle <= LEADER_RINGS && !placed.has_value(); ++circle) // each farther out
+        {
+          const float away = r + gap + static_cast<float>(circle) * (height + gap);
+          for (int direction = 0; direction < LEADER_DIRECTIONS && !placed.has_value(); ++direction)
+          {
+            const double angle = 2.0 * std::numbers::pi * static_cast<double>(direction) / LEADER_DIRECTIONS;
+            const float cx = center.x + static_cast<float>(std::cos(angle)) * (away + width * 0.5f);
+            const float cy = center.y + static_cast<float>(std::sin(angle)) * away;
+            const NeuronClient::Rect rect = {cx - width * 0.5f, cy - height * 0.5f, cx + width * 0.5f, cy + height * 0.5f};
+            if (inside(rect) && std::ranges::none_of(taken, [&](const NeuronClient::Rect& _other) { return Overlap(rect, _other); }))
+            {
+              placed = Placed{rect, name, choice, true};
+            }
+          }
+        }
+      }
+    }
+    if (!placed.has_value() && candidate.words.always && candidate.mark.has_value())
+    {
+      const auto [width, height] = size(0, 0);
+      const float left = std::clamp(center.x + r + gap, 3.0f, std::max(3.0f, viewport.width - 3.0f - width));
+      placed = Placed{{left, center.y - height * 0.5f, left + width, center.y + height * 0.5f}, 0, 0};
+    }
+    // Its share of its room moves towards having it or not at one over SCENE_TAG_FADE_SECONDS a
+    // second (D228). A tag new to the scene, come in across the edge, takes its share at once: it
+    // slides in.
+    const float target = placed.has_value() ? 1.0f : 0.0f;
+    const SceneMemory::TagRoom* before = last.tagRoom.Find(key);
+    float share = target;
+    if (before != nullptr && _input.clockSeconds.has_value() && last.clockSeconds.has_value())
+    {
+      const double step = std::max(*_input.clockSeconds - *last.clockSeconds, 0.0) / SCENE_TAG_FADE_SECONDS;
+      share = before->share + std::clamp(target - before->share, static_cast<float>(-step), static_cast<float>(step));
+    }
+    if (!placed.has_value())
+    {
+      // Out of room: fading where it last stood beside its body, over what took the room, and holding none.
+      if (share > 0.0f && before != nullptr)
+      {
+        SceneMemory::TagRoom room = *before;
+        room.share = share;
+        SceneTag tag;
+        tag.disc = candidate.disc;
+        tag.mark = candidate.mark;
+        tag.name = room.name;
+        tag.line = room.line;
+        tag.rect = {center.x + room.offset.left, center.y + room.offset.top, center.x + room.offset.right, center.y + room.offset.bottom};
+        tag.leader = room.leader;
+        tag.alpha = Smooth(0.0f, 1.0f, share);
+        tag.roomless = true;
+        scene.fading = true;
+        scene.memory.tagRoom[key] = std::move(room);
+        scene.tags.push_back(std::move(tag));
+      }
+      else
+      {
+        // Drawn with no room: held at nothing, so that the room it finds later fades it in rather than
+        // pops it. Every moon is drawn at every zoom now, so this is how its tag first comes (D236).
+        SceneMemory::TagRoom room;
+        room.share = 0.0f;
+        scene.memory.tagRoom[key] = std::move(room);
+      }
+      continue;
+    }
+    SceneTag tag;
+    tag.disc = candidate.disc;
+    tag.mark = candidate.mark;
+    tag.name = names[placed->name];
+    tag.line = lines[placed->line];
+    tag.rect = placed->rect;
+    tag.leader = placed->leader;
+    // Eased, so that its first and last frames are faint: at 60 Hz a frame moves the share by 0.08,
+    // which eases to 0.018, under M36's 5% (D236).
+    tag.alpha = Smooth(0.0f, 1.0f, share);
+    scene.fading = scene.fading || share < 1.0f;
+    scene.memory.tagRoom[key] = {
+      share,
+      tag.name,
+      tag.line,
+      {placed->rect.left - center.x, placed->rect.top - center.y, placed->rect.right - center.x, placed->rect.bottom - center.y},
+      placed->leader};
+    taken.push_back(placed->rect);
+    scene.tags.push_back(std::move(tag));
+  }
+  scene.memory.clockSeconds = _input.clockSeconds;
+
+  // The star's tag along the edge it lies beyond, last of all (its light keeps it findable, D200),
+  // slid along the edge until it is clear of what was placed.
+  if (scene.starEdge.has_value() && scene.starEdge->tagged)
+  {
     const NeuronClient::Size size = _input.measure(scene.starEdge->text, false);
     const float margin = static_cast<float>(EDGE_INSET_MILLIMETERS * pixelsPerMillimeter) * 0.5f;
     const NeuronClient::Point at = scene.starEdge->pixel;
@@ -342,118 +597,6 @@ SystemScene BuildSystemScene(const SceneInput& _input)
       }
     }
     scene.starEdge->rect = chosen;
-    taken.push_back(chosen);
-  }
-  const float gap = static_cast<float>(TAG_GAP_MILLIMETERS * pixelsPerMillimeter);
-  const float padding = static_cast<float>(TAG_PADDING_MILLIMETERS * pixelsPerMillimeter);
-  for (const auto& [priority, index] : order)
-  {
-    const SceneDisc& disc = scene.discs[index];
-    SceneTag tag;
-    tag.disc = index;
-    tag.name = Capitals(disc.name);
-    if (disc.foldedMoons > 0)
-    {
-      tag.name += std::format(L"  · {} moon{}", disc.foldedMoons, disc.foldedMoons == 1 ? L"" : L"s");
-    }
-    if (disc.kind == SceneDiscKind::Body && disc.body.has_value() && disc.body == _input.docked)
-    {
-      tag.name += L"  · YOU";
-    }
-    if (disc.kind == SceneDiscKind::Body && disc.body == _input.home)
-    {
-      tag.line = L"home base · live";
-    }
-    else if (disc.kind == SceneDiscKind::Primary && _input.home.has_value() && disc.group == system.BodyAt(*_input.home).group)
-    {
-      tag.line = L"home group · " + SceneDistanceText(std::hypot(disc.worldMeters.x, disc.worldMeters.y)) + L" from " + _input.starName;
-    }
-    else if (disc.kind != SceneDiscKind::Star)
-    {
-      const CommonLogic::Vec2 from = home.value_or(CommonLogic::Vec2{});
-      tag.line = SceneDistanceText(std::hypot(disc.worldMeters.x - from.x, disc.worldMeters.y - from.y));
-    }
-    // A tag with no room for its whole line is tried again with a short one: "home group" for the
-    // home group's primary, and the name alone for anything else.
-    const bool homePrimary = tag.line.starts_with(L"home group");
-    std::vector<std::wstring> lines = {tag.line};
-    if (!tag.line.empty())
-    {
-      lines.emplace_back(homePrimary ? L"home group" : L"");
-    }
-    const float r = std::max(disc.radiusPixels, static_cast<float>(SCENE_FINDABLE_MILLIMETERS * pixelsPerMillimeter));
-    const NeuronClient::Rect own = {disc.pixel.x - disc.radiusPixels, disc.pixel.y - disc.radiusPixels, disc.pixel.x + disc.radiusPixels,
-                                    disc.pixel.y + disc.radiusPixels};
-    const NeuronClient::Size name = _input.measure(tag.name, true);
-    std::optional<std::pair<NeuronClient::Rect, std::size_t>> placed; // where, and with which line
-    for (std::size_t choice = 0; choice < lines.size() && !placed.has_value(); ++choice)
-    {
-      const std::wstring& candidate = lines[choice];
-      const NeuronClient::Size line = candidate.empty() ? NeuronClient::Size{} : _input.measure(candidate, false);
-      const float width = std::max(name.width, line.width) + padding;
-      const float height = name.height + line.height;
-      // Above and below, a tag slides along to stay on the screen, as by a body near its edge.
-      const float across = std::clamp(disc.pixel.x - width * 0.5f, 3.0f, std::max(3.0f, viewport.width - 3.0f - width));
-      const std::array<NeuronClient::Point, 4> corners = {
-        NeuronClient::Point{disc.pixel.x + r + gap, disc.pixel.y - height * 0.5f},
-        NeuronClient::Point{disc.pixel.x - r - gap - width, disc.pixel.y - height * 0.5f},
-        NeuronClient::Point{across, disc.pixel.y - r - gap - height},
-        NeuronClient::Point{across, disc.pixel.y + r + gap},
-      };
-      for (const NeuronClient::Point corner : corners)
-      {
-        const NeuronClient::Rect rect = {corner.x, corner.y, corner.x + width, corner.y + height};
-        const bool inside =
-          rect.left > 2.0f && rect.top > 2.0f && rect.right < viewport.width - 2.0f && rect.bottom < viewport.height - 2.0f;
-        const bool clear =
-          std::ranges::none_of(taken, [&](const NeuronClient::Rect& _other) { return _other != own && Overlap(rect, _other); });
-        if (inside && clear)
-        {
-          placed = std::pair{rect, choice};
-          break;
-        }
-      }
-    }
-    // A body of the home group, and the home base above all, is tagged even with no room beside
-    // it: set apart, farther out, with a line to it.
-    const bool homeGroup = home.has_value() && disc.group.has_value() && _input.home.has_value() &&
-                           (disc.group == system.BodyAt(*_input.home).group ||
-                            (disc.kind == SceneDiscKind::Body && disc.body.has_value() &&
-                             PrimaryOf(system, *disc.body, scene.discs) == PrimaryOf(system, *_input.home, scene.discs)));
-    if (!placed.has_value() && homeGroup && disc.kind != SceneDiscKind::Star)
-    {
-      for (std::size_t choice = 0; choice < lines.size() && !placed.has_value(); ++choice)
-      {
-        const NeuronClient::Size line = lines[choice].empty() ? NeuronClient::Size{} : _input.measure(lines[choice], false);
-        const float width = std::max(name.width, line.width) + padding;
-        const float height = name.height + line.height;
-        for (int circle = 1; circle <= LEADER_RINGS && !placed.has_value(); ++circle) // each farther out
-        {
-          const float away = r + gap + static_cast<float>(circle) * (height + gap);
-          for (int direction = 0; direction < LEADER_DIRECTIONS && !placed.has_value(); ++direction)
-          {
-            const double angle = 2.0 * std::numbers::pi * static_cast<double>(direction) / LEADER_DIRECTIONS;
-            const float cx = disc.pixel.x + static_cast<float>(std::cos(angle)) * (away + width * 0.5f);
-            const float cy = disc.pixel.y + static_cast<float>(std::sin(angle)) * away;
-            const NeuronClient::Rect rect = {cx - width * 0.5f, cy - height * 0.5f, cx + width * 0.5f, cy + height * 0.5f};
-            const bool inside =
-              rect.left > 2.0f && rect.top > 2.0f && rect.right < viewport.width - 2.0f && rect.bottom < viewport.height - 2.0f;
-            if (inside && std::ranges::none_of(taken, [&](const NeuronClient::Rect& _other) { return Overlap(rect, _other); }))
-            {
-              placed = std::pair{rect, choice};
-              tag.leader = true;
-            }
-          }
-        }
-      }
-    }
-    if (placed.has_value())
-    {
-      tag.rect = placed->first;
-      tag.line = std::move(lines[placed->second]);
-      taken.push_back(placed->first);
-      scene.tags.push_back(std::move(tag));
-    }
   }
   return scene;
 }
@@ -465,20 +608,40 @@ std::optional<std::size_t> SystemScene::Pick(NeuronClient::Point _pixel, float _
   for (std::size_t index = 0; index < discs.size(); ++index)
   {
     const SceneDisc& disc = discs[index];
-    if (disc.depth <= 0.0 || disc.foldedInto.has_value())
+    if (disc.depth <= 0.0)
     {
       continue;
     }
-    const float apart = std::hypot(_pixel.x - disc.pixel.x, _pixel.y - disc.pixel.y);
-    const float reach = std::max(disc.radiusPixels, _targetPixels * 0.5f);
-    // Of two that hold the touch, the nearer centre wins; at a tie the one drawn later, which is on top.
-    if (apart <= reach && (!picked.has_value() || apart <= nearest))
+    const auto hold = [&](std::size_t _means, NeuronClient::Point _at, float _reach)
     {
-      picked = index;
-      nearest = apart;
-    }
+      // Of two that hold the touch, the nearer centre wins; at a tie the one drawn later, which is on top.
+      const float apart = std::hypot(_pixel.x - _at.x, _pixel.y - _at.y);
+      if (apart <= _reach && (!picked.has_value() || apart <= nearest))
+      {
+        picked = _means;
+        nearest = apart;
+      }
+    };
+    hold(Huddled(index, _targetPixels) ? disc.primary.value_or(index) : index, disc.pixel,
+         std::max(disc.radiusPixels, _targetPixels * 0.5f));
   }
   return picked;
+}
+
+bool SystemScene::Huddled(std::size_t _index, float _targetPixels) const noexcept
+{
+  if (_index >= discs.size())
+  {
+    return false;
+  }
+  const SceneDisc& moon = discs[_index];
+  if (!moon.primary.has_value() || *moon.primary >= discs.size() || moon.depth <= 0.0)
+  {
+    return false;
+  }
+  const SceneDisc& primary = discs[*moon.primary];
+  const float half = _targetPixels * 0.5f;
+  return primary.depth > 0.0 && std::abs(moon.pixel.x - primary.pixel.x) <= half && std::abs(moon.pixel.y - primary.pixel.y) <= half;
 }
 
 } // namespace GameApp

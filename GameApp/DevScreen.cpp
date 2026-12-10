@@ -43,8 +43,8 @@ DevAction DevScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
   const NeuronClient::Rect inside = _area.Inflated(-spacing);
   const float right = std::min(inside.right, inside.left + _ui.Pixels(ROW_WIDTH_MILLIMETERS));
   float top = inside.top;
-
-  top += _ui.Label({inside.left, top, inside.right, inside.bottom}, L"Developer controls", _ui.Heading(), theme.text) + spacing;
+  top += _ui.Label({inside.left, top, inside.right - target - spacing, inside.bottom}, L"Developer controls", _ui.Heading(), theme.text) +
+         spacing;
 
   const std::wstring state =
     std::format(L"{} · {} · delay scale {:.2f}{}", Widen(CommonLogic::FormatClock(_now, CommonLogic::SimDuration::Hours(RUN_START_HOUR))),
@@ -105,7 +105,8 @@ DevAction DevScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     top += _ui.Label({inside.left, top, inside.right, inside.bottom}, _status, _ui.Body(), theme.text) + spacing;
   }
 
-  if (_ui.Button(NeuronClient::MakeId("dev-close"), {inside.left, top, right, top + target}, L"Close") || _ui.EscapePressed())
+  // The cross closes it, as it closes every sheet (D234); last, so that the keyboard reaches it last.
+  if (_ui.CloseButton(NeuronClient::MakeId("dev-close"), inside) || _ui.EscapePressed())
   {
     action.close = true;
   }

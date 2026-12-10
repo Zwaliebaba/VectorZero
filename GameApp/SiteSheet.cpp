@@ -102,8 +102,17 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
   const Rect inner = _area.Inflated(-padding);
-  const NeuronClient::FooterLayout footer = _ui.PinnedFooter(inner, 1);
-  const Rect page = footer.page;
+  // The cross closes the sheet, drawn last so that the keyboard reaches it last; the footer, laid out
+  // once the tab is known, holds only the sheet's action (D234).
+  const auto closed = [&]() -> SiteSheetResult&
+  {
+    if (_ui.CloseButton(NeuronClient::MakeId("site-sheet-close"), inner) || _ui.EscapePressed())
+    {
+      result.close = true;
+    }
+    return result;
+  };
+  Rect page = inner;
   float y = page.top;
 
   // The heading: the module's sign in a ring, what the sheet is for, and where.
@@ -149,11 +158,12 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   const float textLeft = page.left + ring + spacing;
   const TextStyle heading = _ui.Heading();
   const float titleHeight = _ui.Measure(L"0", heading, page.Width()).height;
-  _ui.LabelLine({textLeft, y, page.right, y + titleHeight}, title, heading, theme.text);
+  const float headingRight = page.right - _ui.TargetPixels() - spacing;
+  _ui.LabelLine({textLeft, y, headingRight, y + titleHeight}, title, heading, theme.text);
   const TextStyle smallRegular = Small(_ui, NeuronClient::FontWeight::Regular);
   const TextStyle smallBold = Small(_ui, NeuronClient::FontWeight::Bold);
   const float smallHeight = _ui.Measure(L"0", smallRegular, page.Width()).height;
-  _ui.LabelLine({textLeft, y + titleHeight, page.right, y + titleHeight + smallHeight}, subtitle, smallRegular, theme.mutedText);
+  _ui.LabelLine({textLeft, y + titleHeight, headingRight, y + titleHeight + smallHeight}, subtitle, smallRegular, theme.mutedText);
   y += std::max(ring, titleHeight + smallHeight) + spacing;
 
   // A built Shipyard's sheet has its ships and its next level, a tab each (SA.3); its ships first.
@@ -166,12 +176,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     if (m_tab == 0)
     {
       ShowShips(_ui, {page.left, y, page.right, page.bottom}, _base, _ships, result);
-      if (_ui.Button(NeuronClient::MakeId("site-sheet-close"), footer.footer, L"Close", NeuronClient::Emphasis::Secondary) ||
-          _ui.EscapePressed())
-      {
-        result.close = true;
-      }
-      return result;
+      return closed();
     }
   }
 
@@ -186,13 +191,17 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     if (m_tab == 0)
     {
       ShowResearch(_ui, {page.left, y, page.right, page.bottom}, _base, _research, result);
-      if (_ui.Button(NeuronClient::MakeId("site-sheet-close"), footer.footer, L"Close", NeuronClient::Emphasis::Secondary) ||
-          _ui.EscapePressed())
-      {
-        result.close = true;
-      }
-      return result;
+      return closed();
     }
+  }
+
+  // The footer, for the sheet's one action: cancelling a queued build, or queueing this one.
+  const bool canQueue = queued == nullptr && !_offers.empty() && _offers[m_choice].Allowed();
+  NeuronClient::FooterLayout footer{page, {}};
+  if (queued != nullptr || canQueue)
+  {
+    footer = _ui.PinnedFooter(inner, 1);
+    page.bottom = footer.page.bottom;
   }
 
   // On a free site, the choice of module: a tile each, dimmed when it cannot be built.
@@ -280,11 +289,8 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     ShowFacts(_ui, {page.left, y, page.right, page.bottom}, _base, offer);
   }
 
-  // The footer: the one Primary of the sheet, and Cancel.
-  const float gap = spacing;
-  const float cancelWidth = std::min(footer.footer.Width() * 0.35f, _ui.Pixels(30.0));
-  const Rect cancel = {footer.footer.right - cancelWidth, footer.footer.top, footer.footer.right, footer.footer.bottom};
-  const Rect primary = {footer.footer.left, footer.footer.top, cancel.left - gap, footer.footer.bottom};
+  // The footer: the one Primary of the sheet.
+  const Rect primary = footer.footer;
   if (queued != nullptr)
   {
     // The sheet of a queued build: cancelling it is the action, and it destroys what was begun.
@@ -292,14 +298,10 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     {
       result.cancel = queued->kind;
     }
-    if (_ui.Button(NeuronClient::MakeId("site-sheet-close"), cancel, L"Close", NeuronClient::Emphasis::Secondary) || _ui.EscapePressed())
-    {
-      result.close = true;
-    }
-    return result;
+    return closed();
   }
-  const bool canQueue = !_offers.empty() && _offers[m_choice].Allowed();
-  if (canQueue)
+  // A tile chosen in this frame lays the footer out in the next.
+  if (canQueue && _offers[m_choice].Allowed())
   {
     const std::wstring label = held.kind.has_value()
                                  ? std::format(L"Upgrade to {}", ModuleLevelName(_offers[m_choice].kind, _offers[m_choice].level))
@@ -309,13 +311,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
       result.enqueue = _offers[m_choice].kind;
     }
   }
-  if (_ui.Button(NeuronClient::MakeId("site-sheet-cancel"), canQueue ? cancel : footer.footer, canQueue ? L"Cancel" : L"Close",
-                 NeuronClient::Emphasis::Secondary) ||
-      _ui.EscapePressed())
-  {
-    result.close = true;
-  }
-  return result;
+  return closed();
 }
 
 void SiteSheet::ShowShips(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const ShipOffer> _ships,

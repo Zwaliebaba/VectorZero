@@ -36,14 +36,17 @@ OfferSheetResult OfferSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   _ui.Panel(_area, false);
   const float padding = _ui.Pixels(PADDING_MILLIMETERS);
   const float spacing = _ui.SpacingPixels();
-  const NeuronClient::FooterLayout footer = _ui.PinnedFooter(_area.Inflated(-padding), 1);
+  // The footer holds the answers, and only while one can be given; the cross closes (D234).
+  const Rect inner = _area.Inflated(-padding);
+  const NeuronClient::FooterLayout footer = _card.answerable ? _ui.PinnedFooter(inner, 1) : NeuronClient::FooterLayout{inner, {}};
   const Rect page = footer.page;
+  const float target = _ui.TargetPixels();
   const TextStyle small = SmallBold(_ui);
   const float smallHeight = _ui.Measure(L"0", small, page.Width()).height;
   float y = page.top;
 
   // The heading: what it is, and when it expires.
-  y += _ui.Label({page.left, y, page.right, page.bottom}, _card.title, _ui.Heading(), theme.text);
+  y += _ui.Label({page.left, y, page.right - target - spacing, page.bottom}, _card.title, _ui.Heading(), theme.text);
   _ui.LabelLine({page.left, y, page.right, y + smallHeight},
                 _card.answerable ? L"Expires " + DayClockText(_card.expires, _base.startSinceMonday) : std::wstring(L"No longer open"),
                 small, _card.answerable ? theme.needs : theme.mutedText);
@@ -63,11 +66,10 @@ OfferSheetResult OfferSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     _ui.Label({page.left, y, page.right, page.bottom}, _card.lands, _ui.Body(), theme.text);
   }
 
-  // The footer: Take, Decline, and Close.
-  const float third = (footer.footer.Width() - 2.0f * spacing) / 3.0f;
-  const Rect take = {footer.footer.left, footer.footer.top, footer.footer.left + third, footer.footer.bottom};
-  const Rect decline = {take.right + spacing, footer.footer.top, take.right + spacing + third, footer.footer.bottom};
-  const Rect close = {decline.right + spacing, footer.footer.top, footer.footer.right, footer.footer.bottom};
+  // The footer: Take and Decline.
+  const float half = (footer.footer.Width() - spacing) * 0.5f;
+  const Rect take = {footer.footer.left, footer.footer.top, footer.footer.left + half, footer.footer.bottom};
+  const Rect decline = {take.right + spacing, footer.footer.top, footer.footer.right, footer.footer.bottom};
   if (_card.answerable)
   {
     if (_ui.Button(NeuronClient::MakeId("offer-sheet-take"), take, L"Take", NeuronClient::Emphasis::Primary))
@@ -79,9 +81,8 @@ OfferSheetResult OfferSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       result.answer = false;
     }
   }
-  if (_ui.Button(NeuronClient::MakeId("offer-sheet-close"), _card.answerable ? close : footer.footer, L"Close",
-                 NeuronClient::Emphasis::Secondary) ||
-      _ui.EscapePressed())
+  // The cross last, so that the keyboard reaches the answers first.
+  if (_ui.CloseButton(NeuronClient::MakeId("offer-sheet-close"), inner) || _ui.EscapePressed())
   {
     result.close = true;
   }

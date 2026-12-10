@@ -13,7 +13,8 @@ sys.path.insert(0, str(HERE))
 import Build  # noqa: E402
 import Render  # noqa: E402
 
-# name: (scenario, size, actions before the dump)
+# name: (scenario, size, actions before the dump). A zoom button or a key eases the map, so a route
+# that uses one ends with 'settle' (Overhaul 2.19, M8).
 SHOTS = {
   # The base view and its rail (SA.5, SA.6; ADR-030), over the base fixture.
   'p-base-start': ('base-start', 'phone', []),
@@ -74,41 +75,62 @@ SHOTS = {
   'p-system-building': ('system-run', 'phone', ['tap:Queue construction', 'tap:Add to build queue', 'advance:3']),
   't-system-outpost': ('system-run', 'tablet', []),
   'p-system-outpost': ('system-run', 'phone', []),
-  'd-system-map': ('system-run', 'desktop', ['tap:System map', 'wait:500']),
-  't-system-map': ('system-run', 'tablet', ['tap:System map', 'wait:500']),
-  'p-system-map': ('system-run', 'phone', ['tap:System map', 'wait:500']),
-  'd-system-marrow': ('system-run', 'desktop', ['tap:System map', 'wait:500', 'body:Marrow']),
-  't-system-marrow': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Marrow']),
-  'p-system-marrow': ('system-run', 'phone', ['tap:System map', 'wait:500', 'body:Marrow']),
-  't-system-home': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
-  'd-system-home': ('system-run', 'desktop', ['tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
-  'p-system-home': ('system-run', 'phone', ['tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
+  'd-system-map': ('system-run', 'desktop', ['tap:System map', 'settle']),
+  't-system-map': ('system-run', 'tablet', ['tap:System map', 'settle']),
+  'p-system-map': ('system-run', 'phone', ['tap:System map', 'settle']),
+  'd-system-marrow': ('system-run', 'desktop', ['tap:System map', 'settle', 'body:Marrow']),
+  't-system-marrow': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Marrow']),
+  'p-system-marrow': ('system-run', 'phone', ['tap:System map', 'settle', 'body:Marrow']),
   # The star from the furthest the map is zoomed out to the far places (D189, ADR-043).
-  'd-system-far': ('system-run', 'desktop', ['tap:System map', 'wait:500', 'tap:−', 'tap:−']),
-  'p-system-far': ('system-run', 'phone', ['tap:System map', 'wait:500', 'tap:−', 'tap:−']),
-  't-system-veil': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Veil']),
-  'p-system-veil': ('system-run', 'phone', ['tap:System map', 'wait:500', 'body:Veil']),
-  't-system-zoom': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Cradle', 'tap:View base ↗', 'wait:200']),
-  't-system-trader': ('system-run-trader', 'tablet', ['tap:System map', 'wait:500']),
+  'd-system-far': ('system-run', 'desktop', ['tap:System map', 'settle', 'tap:−', 'tap:−', 'settle']),
+  'p-system-far': ('system-run', 'phone', ['tap:System map', 'settle', 'tap:−', 'tap:−', 'settle']),
+  't-system-veil': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Veil']),
+  'p-system-veil': ('system-run', 'phone', ['tap:System map', 'settle', 'body:Veil']),
+  't-system-zoom': ('system-run', 'tablet', ['tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:200']),
+  't-system-trader': ('system-run-trader', 'tablet', ['tap:System map', 'settle']),
   'd-system-ships': ('system-run-ships', 'desktop', []),
-  't-system-send': ('system-run-ships', 'tablet', ['tap:System map', 'wait:500', 'body:Veil', 'tap:Send a ship here']),
-  'p-system-send': ('system-run-ships', 'phone', ['tap:System map', 'wait:500', 'body:Veil', 'tap:Send a ship here']),
-  # The 3D system view's four mockup views (D200, ADR-045, Design/Mockups/D200/) on every size, at the
-  # mockups' moment, day 2 08:26: the full system, the mid zoom with Marrow, and Hollin's group; and the
-  # group turned 98° and tilted to 45°, as mockup 4 is, by a twist (counter-clockwise, as the mockup's
-  # azimuth turns) and two presses of F.
-  'd-view-full': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
-  'd-view-mid': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−']),
-  'd-view-group': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
-  't-view-full': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
-  't-view-mid': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−']),
-  't-view-group': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
-  'p-view-full': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
-  'p-view-mid': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−']),
-  'p-view-group': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
-  'd-view-turned': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'twist:-98', 'press:F', 'press:F']),
-  't-view-turned': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'twist:-98', 'press:F', 'press:F']),
-  'p-view-turned': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'twist:-98', 'press:F', 'press:F']),
+  't-system-send': ('system-run-ships', 'tablet', ['tap:System map', 'settle', 'body:Veil', 'tap:Send a ship here']),
+  'p-system-send': ('system-run-ships', 'phone', ['tap:System map', 'settle', 'body:Veil', 'tap:Send a ship here']),
+  # The continuous map (Overhaul 2.19) against the four mockup views (D200, ADR-045, Design/Mockups/D200/)
+  # on every size, at the mockups' moment, day 2 08:26: the first visit's composition, the widest, the
+  # mid zoom with Marrow, and the first visit turned 98° and tilted to 45°, as mockup 4 is, by a twist
+  # (counter-clockwise, as the mockup's azimuth turns) and two presses of F.
+  'd-map-widest': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'settle', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  'd-map-mid': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'settle', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  'd-map-first': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'settle']),
+  't-map-widest': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  't-map-mid': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  't-map-first': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle']),
+  'p-map-widest': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'settle', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  'p-map-mid': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'settle', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  'p-map-first': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'settle']),
+  'd-map-turned': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'settle', 'twist:-98', 'press:F', 'press:F', 'settle']),
+  't-map-turned': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'twist:-98', 'press:F', 'press:F', 'settle']),
+  'p-map-turned': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'settle', 'twist:-98', 'press:F', 'press:F', 'settle']),
+  # The glide onto Cradle's base at 0, 25, 50, 75 and 100% of its ZOOM_MILLISECONDS (M29).
+  't-map-glide-0': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗']),
+  't-map-glide-25': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:112']),
+  't-map-glide-50': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:225']),
+  't-map-glide-75': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:337']),
+  't-map-glide-100': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Cradle', 'tap:View base ↗', 'wait:450']),
+  # Out from the first visit by half a notch a shot, over the scales where the moons close on Hollin
+  # and the spheres become points (M39, AC-11, D236).
+  't-map-fade-1': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'wheel:-0.5', 'settle']),
+  't-map-fade-2': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'wheel:-1', 'settle']),
+  't-map-fade-3': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'wheel:-1.5', 'settle']),
+  't-map-fade-4': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'wheel:-2', 'settle']),
+  't-map-fade-5': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'wheel:-2.5', 'settle']),
+  't-map-fade-6': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'wheel:-3', 'settle']),
+  # Hollin's card, with its moons as chips (M18); Recenter lit once the view has drifted (M47).
+  't-map-hollin-card': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'body:Hollin', 'settle']),
+  't-map-recenter': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'settle', 'pan:600,300', 'settle']),
+  # The map left and come back to an hour later: the pose is the one left, on the bodies as they now
+  # are (M27).
+  't-map-return-before': ('system-run', 'tablet', ['tap:System map', 'settle', 'pan:400,0', 'settle']),
+  't-map-return-after': ('system-run', 'tablet', ['tap:System map', 'settle', 'pan:400,0', 'settle', 'tap:Outpost', 'settle', 'advance:60', 'tap:System map', 'settle']),
+  # The phone turned to landscape on the map (M53, H5), and the star off the desktop's view (M50).
+  'p-map-rotated': ('system-run', 'phone', ['tap:System map', 'settle', 'resize:1688x780', 'settle']),
+  'd-map-valen-offscreen': ('system-run', 'desktop', ['tap:System map', 'settle', 'pan:-2200,0', 'settle']),
 }
 
 

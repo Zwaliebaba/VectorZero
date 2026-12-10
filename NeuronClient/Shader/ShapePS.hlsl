@@ -28,6 +28,20 @@ float SegmentDistance(float2 _point, float2 _from, float2 _to, float _radius)
   return length(_point - _from - along * t) - _radius;
 }
 
+// A chord of a polyline (ADR-051): _radius either side of the line from _from to _to, with flat ends,
+// and owning the pixels whose foot falls in [_from, _to). Two chords that share an end each cover
+// one side of it, so a translucent polyline is not doubled at its joints.
+float ChordDistance(float2 _point, float2 _from, float2 _to, float _radius)
+{
+  const float2 along = _to - _from;
+  const float chordLength = max(sqrt(dot(along, along)), 1e-6);
+  const float2 direction = along / chordLength;
+  const float2 offset = _point - _from;
+  const float foot = dot(offset, direction);
+  const float across = abs(offset.x * direction.y - offset.y * direction.x);
+  return foot >= 0.0 && foot < chordLength ? across - _radius : 1e6;
+}
+
 // The share of the light a sphere's dark side still gets, so that its shape shows.
 static const float SPHERE_AMBIENT = 0.22;
 
@@ -128,6 +142,11 @@ float4 main(ShapeVertex _vertex) : SV_Target
   const float2 pixel = _vertex.position.xy;
   const float radius = _vertex.parameters.x;
   const float thickness = _vertex.parameters.y;
+
+  if (abs(_vertex.parameters.z - 18.0) < 0.5)
+  {
+    return _vertex.color * saturate(0.5 - ChordDistance(pixel, _vertex.ends.xy, _vertex.ends.zw, radius));
+  }
 
   if (_vertex.parameters.z > 10.5)
   {
