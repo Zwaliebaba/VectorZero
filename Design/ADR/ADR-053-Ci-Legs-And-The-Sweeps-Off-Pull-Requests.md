@@ -76,11 +76,23 @@ Three things set the time.
 - Both jobs restore the packages and compile the shader headers.
 - ADR-039's configuration guard (#67) still checks `.clang-tidy` on the first file of the whole tree, before any filtering. A half left with no file to lint still refuses a configuration that would not load.
 
-**Measured.** Not yet. This change's own pull request run is the first measurement, and it is added here once it has run. A pull request does not show main's legs with the sweeps or ARM64; the first push to main after the merge does.
+**Measured on this change's own pull request,** run 48616706765 (236b586). The change touched `Build/RunClangTidy.py`, so clang-tidy linted the whole tree, as the baseline pull request run above did, and the two runs compare like for like. Wall-clock step times from the same API:
 
-A simulation of the split, which is not a measurement, gives an expectation to check it against. It uses the test names in the source, the durations above for the ten slowest tests, and the rest of the time spread evenly over the other tests. It shows:
-- **On a pull request,** the two logic halves held about 320 s and 270 s of processor time. That is under 110 s each on four shards, and the longest single test, `EachNightOfTheSetKeepsItsMeasuredShape` at about 110 s, is the floor under both.
-- **On main,** about 650 s and 590 s. The floor is `UnknownContactInbound`'s 200 s.
+| | job | Build | Run the tests | other |
+|---|---|---|---|---|
+| Debug\|x64 | 242 s | 167 s | 24 s | smoke test 16 s |
+| Debug\|x64 logic 1/2 | 293 s | 169 s | 93 s | 208 tests, 4 shards |
+| Debug\|x64 logic 2/2 | 257 s | 145 s | 60 s | 230 tests, 4 shards |
+| build shape and clang-tidy 1/2 | 322 s | | | clang-tidy 192 s on 106 files; restore 49 s, shader headers 37 s |
+| clang-tidy 2/2 | 193 s | | | clang-tidy 140 s on 106 files; restore 11 s, shader headers 15 s |
+| whole run, wall clock | **337 s**, against 737 s | | | |
+
+- **The split held.** The four logic suites list 443 tests; five `SweepTests` were left out by name, and the halves ran 208 and 230: 438, none dropped or repeated.
+- **The logic halves beat the simulation**, 93 s and 60 s against under 110 s each. The simulation was conservative where it spread the unmeasured time evenly.
+- **The x64 build did not shrink as much as the job.** Each leg's build is 145–169 s against the old 295 s, so building fewer targets saved about 40 %, not two thirds. Each logic leg still compiles the logic libraries, as this ADR foresaw.
+- **The critical path is now `build shape and clang-tidy 1/2`**, not a test leg. Its halves hold the same number of files but took 192 s and 140 s, because every N-th file by path does not balance the cost; and the first half also pays the build-shape steps and, on this run, a slower package restore and shader compile. On a pull request that changes no header, clang-tidy lints only the changed files and the test legs are the critical path again.
+
+A pull request does not show main's legs with the sweeps or ARM64. The first push to main after the merge does, and its timings are added here then.
 
 ## What this forecloses
 
