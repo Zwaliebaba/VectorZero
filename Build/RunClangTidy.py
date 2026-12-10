@@ -34,6 +34,7 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 import xml.etree.ElementTree as ElementTree
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -289,17 +290,25 @@ def Main():
 
   def Run(entry):
     name, command = entry
+    started = time.monotonic()
     result = subprocess.run(command, cwd=ROOT, capture_output=True, text=True)
-    return name, result.returncode, (result.stdout + result.stderr).strip()
+    return name, result.returncode, (result.stdout + result.stderr).strip(), time.monotonic() - started
 
   failures = 0
+  seconds = {}
   with concurrent.futures.ThreadPoolExecutor(max_workers=arguments.jobs) as pool:
-    for name, code, output in pool.map(Run, commands):
+    for name, code, output, took in pool.map(Run, commands):
+      seconds[name] = took
       findings = code != 0 or re.search(r'\b(warning|error):', output) is not None
       if findings:
         failures += 1
         print(f'--- {name}', file=sys.stderr)
         print(output, file=sys.stderr)
+
+  # What each file cost, slowest first, so the split of --part can be judged on measured times (ADR-053).
+  print(f'RunClangTidy: seconds per file, {sum(seconds.values()):.0f}s in all:')
+  for name, took in sorted(seconds.items(), key=lambda item: -item[1]):
+    print(f'  {took:7.1f}s {(ROOT / name).stat().st_size:8} bytes  {name}')
 
   if failures:
     print(f'RunClangTidy: findings in {failures} of {len(commands)} file(s). Every finding is fatal.', file=sys.stderr)

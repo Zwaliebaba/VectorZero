@@ -90,9 +90,41 @@ Three things set the time.
 - **The split held.** The four logic suites list 443 tests; five `SweepTests` were left out by name, and the halves ran 208 and 230: 438, none dropped or repeated.
 - **The logic halves beat the simulation**, 93 s and 60 s against under 110 s each. The simulation was conservative where it spread the unmeasured time evenly.
 - **The x64 build did not shrink as much as the job.** Each leg's build is 145–169 s against the old 295 s, so building fewer targets saved about 40 %, not two thirds. Each logic leg still compiles the logic libraries, as this ADR foresaw.
-- **The critical path is now `build shape and clang-tidy 1/2`**, not a test leg. Its halves hold the same number of files but took 192 s and 140 s, because every N-th file by path does not balance the cost; and the first half also pays the build-shape steps and, on this run, a slower package restore and shader compile. On a pull request that changes no header, clang-tidy lints only the changed files and the test legs are the critical path again.
+- **On this run the critical path was `build shape and clang-tidy 1/2`**, not a test leg. Its halves hold the same number of files but took 192 s and 140 s of clang-tidy, and the first half also paid a slower package restore and shader compile. Main's run below reverses the order of the halves (170 s and 186 s), so the gap here was mostly runner variance, not the every-N-th-file split. On a pull request that changes no header, clang-tidy lints only the changed files and the test legs are the critical path again.
 
-A pull request does not show main's legs with the sweeps or ARM64. The first push to main after the merge does, and its timings are added here then.
+**Measured on main,** the merge's push run 48621192794 (721c7fc), with the sweeps and the ARM64 leg:
+
+| | job | Build | Run the tests | other |
+|---|---|---|---|---|
+| Debug\|x64 | 258 s | 185 s | 23 s | smoke test 16 s |
+| Debug\|x64 logic 1/2 | 370 s | 170 s | 169 s | 211 tests, 4 shards |
+| Debug\|x64 logic 2/2 | 276 s | 126 s | 115 s | 232 tests, 4 shards |
+| Debug\|ARM64 | 241 s | 211 s | | |
+| build shape and clang-tidy 1/2 | 234 s | | | clang-tidy 170 s on 106 files |
+| clang-tidy 2/2 | 261 s | | | clang-tidy 186 s on 106 files |
+| whole run, wall clock | **385 s**, against 573 s | | | |
+
+- **The sweeps ran, and the split held with them:** 443 tests listed, nothing skipped, halves of 211 and 232.
+- **The critical path on main is `Debug|x64 logic 1/2`,** and the cause is the split, not one test. The name hash put three of the five sweeps (`ConvoyThreatened` 128 s, `SettlementUnderAssault` 125 s, `SupplyRunningLow` 95 s) and `EachNightOfTheSetKeepsItsMeasuredShape` (117 s) in the first half: four tests of 95–128 s on four shards. The second half drew `UnknownContactInbound` (106 s under less contention than the simulation's 200 s) and `SettlementThreatened` (69 s). So the halves ran 169 s and 115 s of tests.
+- **The durations cannot even this out.** They decide only the packing within a half, not which half a test is in. Balancing the halves by duration would need the legs to share one durations file and agree on it, which the hash split was chosen to avoid. At about 55 s of possible gain on main alone, that is not worth it now.
+
+**The second push to main,** run 48625060625 (657a9bb), 485 s wall clock against 573 s, shows how much of that is the runner. The same halves swapped places:
+- **Debug\|x64 logic 1/2:** 210 s; Build 108 s, tests 74 s. Its shards were within a second of each other, at 69 s.
+- **Debug\|x64 logic 2/2:** 463 s; Build 197 s, tests 200 s. `UnknownContactInbound` took 186 s alone in its shard, against 108 s on the first run.
+- **The second half's runner was slower** by its build, about 1.8 times the first half's. `UnknownContactInbound` set main's floor.
+
+The other legs: Debug\|x64 308 s, Debug\|ARM64 330 s, and clang-tidy 227 s and 193 s in its two halves. One run of each kind is not a mean, and a leg's time on main swings by up to about 1.8 times with its runner.
+
+**clang-tidy's halves are not rebalanced by cost.** `RunClangTidy.py` prints each file's seconds and bytes after the run, slowest first, so the split can be read off a log. Measured on this ADR's own pull request, run 48639269806 (c3328c4), from those lines and the steps' times:
+
+| Half | Files | Bytes | clang-tidy, summed over files | Median a file | The step |
+|---|---|---|---|---|---|
+| 1/2 | 107 | 1,538 KB | 1,289 s | 8.2 s | 331 s |
+| 2/2 | 106 | 1,627 KB | 563 s | 4.1 s | 149 s |
+
+- **The first half's runner was slower, not its files.** Its files cost about 2.2 times the second's on every kind of file: the libraries, their tests, the client and the logic alike. Yet its files hold less code, and the same mix of libraries and tests, since taking every second file of the sorted list deals each folder out evenly.
+- **Bytes are a weak proxy for a file's cost.** `SweepTests.cpp` is 17 KB and took 20 s, and `Renderer.cpp` is 18 KB and took 77 s on the slow runner. A split by measured cost would need a committed table of costs that both halves agree on and that ages with every change. The halves' code already differs by under 6%, and the runner here cost 2.2 times.
+- **What the halves do differ in is fixed.** The first half also checks the build shape, about 20 s of the boundary check and a second of the G0 report. In the four whole-tree runs before this one the halves took 192 and 140 s, 207 and 177, 170 and 186, and 227 and 193: the first half last in three, by 30 to 52 s. That is less than one runner's swing, and it is left as it is.
 
 ## What this forecloses
 
