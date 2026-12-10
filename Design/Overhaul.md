@@ -10,7 +10,7 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). On 9 December the owner made the system map one continuous view (D219); the design that implements it, 2.19, is proposed and waits on the owner's review. What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). On 9 December the owner made the system map one continuous view (D219), and on 10 December approved the design that implements it, 2.19 (D220 to D225). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
 
 **Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
 
@@ -1315,11 +1315,13 @@ A two-finger gesture is classified on its first 8 mm as one of three: a pinch, b
 6. **Touch.** Twist, tilt and a stable gesture classification, on the phone first.
 7. **Previews and a device run on the ARM64 tablet.** Then the owner's review, and G0.
 
-### 2.19 One continuous system map (D219)
+### 2.19 One continuous system map (D219 to D225)
 
 **Status.**
 - The eight items under "Decided" are the owner's (D219).
-- **Everything after them is proposed, for the owner's review.** Nothing is built until the owner approves it and answers the questions at the end.
+- **The rest is decided too.** It was proposed on 9 December 2026, and the owner approved it on 10 December, answering every question at the end with its recommendation (D220 to D225).
+- D220 amends decided item 3: the wheel zooms in about the cursor.
+- The jump extension (M25) is approved with the design.
 - Where a decided item changes 2.18, 2.18 carries a note saying so.
 
 **How it was made.** Seven roles analysed the map on main at 4befe1a and then reviewed one another's work:
@@ -1358,7 +1360,7 @@ The preview cannot show any of the following, and all of it is the owner's on ha
    - With no outpost, it frames the seat's known location.
    - Later visits restore the last pose.
    - The pose is remembered for the session only: in memory, not in settings, not in the save.
-3. **Zoom anchors.** A pinch zooms about the fingers. The buttons, the keys and the wheel keep the middle of the map fixed. This amends D187 for the pinch only.
+3. **Zoom anchors.** A pinch zooms about the fingers. The buttons, the keys and the wheel keep the middle of the map fixed. This amends D187 for the pinch only. **Amended by D220:** the wheel zooms in about the cursor, and out about the middle.
 4. **Selection.**
    - A tap or click selects any body, Hollin included, and opens its card at the current scale (D177).
    - A tap on Hollin no longer frames its group.
@@ -1476,7 +1478,7 @@ The next frame's picking reads that same scene.
 **M4. The session's pose lives in `SystemCamera`, for the process's lifetime.**
 - It is never serialized.
 - It holds the pose, the selection and the scene's latches.
-- A new run, started from the developer page, clears it (question Q10).
+- A new run, started from the developer page, clears it (D221).
 - `m_mapView`, `m_glideFrom` and `m_mapViewInner` are deleted.
 
 #### Zoom
@@ -1486,7 +1488,7 @@ The next frame's picking reads that same scene.
 | Input | Step |
 |---|---|
 | A wheel notch | ln 1.5, with fractional notches summed exactly |
-| A press of + or − (button or key) | ln 2 (question Q2) |
+| A press of + or − (button or key) | ln 2 (D221) |
 | A held + or − | Continuous: crosses the span from the first-visit scale to the widest in 2.5 s, ± 5%. Key repeats add nothing. |
 
 At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is computed, not run.
@@ -1522,7 +1524,11 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **Reversal.** A discrete input opposite in sign to the pending motion first rebases (target := shown, at the event's time).
 
 **M10. What each input keeps fixed.**
-- **Wheel, keys and buttons** change `logScale` only. The focus is untouched, so the middle stays fixed in double by construction (decided item 3).
+- **Keys and buttons** change `logScale` only. The focus is untouched, so the middle stays fixed in double by construction (decided item 3).
+- **The wheel** (D220):
+  - Zooming in keeps the plane point under the cursor fixed, by the pinch's solve below, with the same horizon clamp.
+  - Zooming out changes `logScale` only, so the middle stays fixed.
+  - A wheel event with no cursor over the map zooms about the middle both ways.
 - **A pinch** keeps the plane point under the fingers fixed:
   1. W = `ToPlane`(previous centroid), under the shown pose.
   2. Apply the scale.
@@ -1584,7 +1590,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - Where the chips do not fit, "3 moons ▸" opens them as a popover.
 
 **M19. The selection survives folding.**
-- A folded, selected moon keeps its selection brackets on its pip (M42; question Q3).
+- A folded, selected moon keeps its selection brackets on its pip (M38; D222).
 - The card never closes because of a zoom.
 
 **M20. New cards.**
@@ -1601,7 +1607,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **The target is followed** (M12): Recenter anchors on it.
 - **Scale, turn and tilt are kept bitwise.**
 
-**M22. A second Home goes home.** When the view is already on the selection, within 2 mm, Home centres the active Outpost (question Q5). In B it cycles through the owned outposts.
+**M22. A second Home goes home.** When the view is already on the selection, within 2 mm, Home centres the active Outpost (D221). In B it cycles through the owned outposts.
 
 **M23. A long glide arcs out.**
 - **When.** The target lies outside the view.
@@ -1616,7 +1622,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - **The default:** D203's turn in the home group, 0 elsewhere, and a tilt of 55°.
 - **What it looks like:** a 9 mm button below Recenter.
 - **What a tap does:** glides the turn and tilt back about the middle, at the current scale.
-- **Why it is needed.** Home no longer levels the view. On touch, a gesture classified as a tilt on its first 8 mm can leave the view at 75°, with nothing to return by (question Q4).
+- **Why it is needed.** Home no longer levels the view. On touch, a gesture classified as a tilt on its first 8 mm can leave the view at 75°, with nothing to return by (D221).
 
 **M25. A jump from the rail arrives at its subject.**
 - **What happens:**
@@ -1680,7 +1686,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 **M32. The base's wheel-out counts within one wheel gesture.**
 - The count resets after the same 300 ms of quiet.
 - **Why.** Today it never decays (BaseScreen.cpp:729-740): 0.4 of a notch now and 0.6 an hour later leave the base.
-- **"At its widest" is vacuous today.** The base has a single zoom, so any outward notch qualifies, as it does now. A zoom range for the base is out of scope (question Q11).
+- **"At its widest" is vacuous today.** The base has a single zoom, so any outward notch qualifies, as it does now. A zoom range for the base is out of scope (D221).
 
 #### Time and frames
 
@@ -1732,7 +1738,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
   - The "whole below" points move with the band and are re-measured in PR3.
 - **This replaces 2.18's "a 3 px gap on the screen"** with a ratio on the plane. The intent, that moons unfold as they outgrow the primary's disc, stands.
 
-**M38. A folded moon stays visible as a pip on its primary's limb, at its true bearing** (question Q3).
+**M38. A folded moon stays visible as a pip on its primary's limb, at its true bearing** (D222).
 - **Where.** The pip is drawn at the primary's projected rim, along the screen direction to the moon's true place.
 - **It fades into the real disc** as w rises.
 - **The selection brackets and "YOU" stay on the pip,** so the selection never jumps onto Hollin's disc.
@@ -1879,14 +1885,14 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 #### The art checklist, for the owner's approval
 
 **The target.**
-- The target is the approved mockups `Design/Mockups/D200/1.png` to `4.png`, not `slice4/`. Slice 4 is today's map (question Q12).
+- The target is the approved mockups `Design/Mockups/D200/1.png` to `4.png`, not `slice4/`. Slice 4 is today's map (D223).
 - Each item is judged on the day-2 08:26 fixture, on the desktop, the tablet and the phone, at the widest, mid and near poses.
 - "Preview" means a metric script on the software render or on the draw list. Items marked *hardware* are confirmed on WARP or the device, because the preview's lines are aliased.
 
 | # | What changes from today | How it is judged |
 |---|---|---|
 | AC-1 | Stars sit on the sphere they are seen along. Today a placement bug in `BackdropPS` leaves 7 stars where the formula gives about 838 | At least 0.4 stars brighter than 0.12 per 100 mm² of map on the desktop (the mockup has 0.58; today 0.007). No star is brighter than half a point mark's ring |
-| AC-2 | Star density is about even across devices (question Q9) | Per 100 mm², the phone and the tablet within 1.5× of the desktop |
+| AC-2 | Star density is the same per millimetre of screen on every device (D223) | Per 100 mm², the phone and the tablet within 1.5× of the desktop |
 | AC-3 | A few bright stars carry a small cross | Stars brighter than 0.8 have four arms of 1.5 mm or less. At least 3 on the desktop's widest view |
 | AC-4 | The teal clouds return | Teal weight above 0.25 on 10–30% of map pixels, and violet on 25–45%, in every view (the mockups have 17–26% and 30–42%) |
 | AC-5 | The nebula has finer structure | At least 4 base noise cells across the desktop map (the mockup has 5.3; today 1.6) |
@@ -1899,12 +1905,12 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 | AC-12 | Valen is findable from every pose | Off the view: the edge light and "VALEN n AU", clear of every covered rect (the cluster, the title, the card, Legend). In the view: the corona |
 | AC-13 | Hollin at mid and near | At least 12 mm at mid on the desktop, with at least 5 band edges across the disc. At near, at least one storm oval on the lit half. Side by side with mockups 2 and 3 |
 | AC-14 | Cradle and Veil are distinct at a glance | A lit-half ΔE76 of at least 40 at near on every device (54 today). Cradle's lineae visible at 8 mm or more, side by side with mockup 4 |
-| AC-15 | Veil's limb is warm | On the day side, the outer 10% ring has b* at least that of the interior. The hue follows question Q8 |
+| AC-15 | Veil's limb is warm | On the day side, the outer 10% ring has b* at least that of the interior. The hue stays the approved mockup's rust (D223) |
 | AC-16 | Overlay sizes in mm hold on every device | The name at 2.9 mm, the line at 2.3 mm, the point mark at 1.2 mm with its ring, measured from the draw list. This is recorded in UIDesignSystem 4 as D200's exception to "nothing smaller than the body em" |
 | AC-17 | Nothing pops | M36's sweep, on draw lists, at all three bands and on all three devices |
 | AC-18 | Folded moons stay findable | At the phone's widest view, where Hollin is 10.9 px across, pips stand at least 1 mm apart or merge into the count, and the selected pip's brackets stay visible (M38) |
 | AC-19 | The world and its overlays are drawn in layers | The draw list is in three layers. 1, the world: the sky, Valen's edge light, the bodies far to near with the corona. 2, the diagram: rings, point marks, the selection. 3, the labels: tags, pointers, the readout, the controls. Diagram and labels are flat Theme tokens, never lit. Judged by the order of shape kinds in the draw list, and by Veil's lit half within ΔE 3 with and without the edge light |
-| AC-20 | Every overlay colour is a Theme token | No colour literal in the map's overlays. The tag bar's token follows question Q7 |
+| AC-20 | Every overlay colour is a Theme token | No colour literal in the map's overlays. Tag bars are `accent` and rings `mutedText`; amber keeps meaning "requires attention" (D223) |
 
 #### The test plan
 
@@ -1934,7 +1940,8 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 
 | Test | Rule | What must hold |
 |---|---|---|
-| `EveryDiscreteZoomKeepsTheMiddle` | M5, M10 | Buttons, keys, wheel ±2 and 8 × ±0.25 notches, off the star: the middle drifts ≤ 1 px, and 8 × 0.25 equals 1 × 2 within 1e-12 in ln s |
+| `EveryDiscreteZoomKeepsTheMiddle` | M5, M10 | Buttons, keys, wheel −2 and 8 × −0.25 notches, off the star: the middle drifts ≤ 1 px, and 8 × 0.25 equals 1 × 2 within 1e-12 in ln s |
+| `TheWheelZoomsInAboutTheCursor` | M10 (D220) | Wheel +2 with the cursor on Tessaly at the widest: Tessaly's pixel moves ≤ 1 px; at 75° tilt the horizon clamp holds |
 | `APinchKeepsThePointUnderTheFingers` | M10 | A centroid at (0.3w, 0.7h), scale 1.5, delta (40, −25): the plane point follows the fingers within 1 px. One event equals N split events within 1e-9. At 75° the horizon clamp holds |
 | `TheFirstBundledPinchIsAppliedOnce` | M6 | The recognizer's output gives Δ ln s = ln 1.25 ± 1e-6 |
 | `AReversalRebases` | M9 | Wheel +3, then −3 at 50 ms: ln s returns within 1e-12, and the path never goes further in after the reversal |
@@ -1955,7 +1962,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 | `TwoFingerGesturesEndOnce` | M2 | GestureRecognizerTests: every pinch, twist and tilt ends with exactly one `TwoFingersUp` |
 | `TheHandoffTable` | M28 to M30 | One test per row, including both reversals and the lost outpost |
 | `TheMapReturnsExactlyAfterTheBase` | M27, M29 | Turn +30°, tilt 40°, a pan, zoom ×4, View base, 60 sim minutes, back: the angles and ln s within 1e-12, the followed body's pixel within 1 px (6.6 px today), the tags in the same places, the last glide frame equal to the destination within 0.01 px |
-| `ANewRunStartsFresh` | M4 | (Per question Q10.) |
+| `ANewRunStartsFresh` | M4 (D221) | A new run from the developer page opens on the first visit, not the last run's pose |
 | `FirstVisitIsLocal` | M26 | On every viewport: Cradle and Veil apart and tagged; Hollin in view; the readout drawn; no text ending in " ▾"; the phone's pointers kept; with no outpost, the seat centred within 1 px |
 | `ResizeMidGlide`, `ResizeMidEase` | M13 | A tablet turned to portrait halfway through: ends on time plus one frame, refitted, with Cradle and Veil apart. The middle drifts ≤ 1 px, and no NaN appears |
 | `TheWheelOutCountsOneGesture` | M32 | 0.4 of a notch, a 300 ms gap, then 0.6: the player stays in the base |
@@ -2022,10 +2029,10 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 
 | # | What lands | Done when |
 |---|---|---|
-| 0 | This section and D219. No code | The owner has approved this section and answered the questions |
+| 0 | This section and D219 to D225. No code | Done: approved on 10 December 2026 |
 | 1 | **Camera core.** `MapPose`, `MapIntent`, the reworked `SystemCamera`, the monotonic clock (M33), easing, clamps and timestamped input (M5 to M10), the pinch about the fingers, anchors and rebasing (M12), glides as camera transitions (M29), picking on the retained scene (M16), the bench's clock and fixture header, the driver's `settle`, `wheel`, `pan` and `pinch`. ADR-049 lands as a file. The framing menu is still there | The camera tests above pass; Debug x64 and ARM64 build; the checkers and CI are green; the previews differ only where the pinch now holds the fingers |
 | 2 | **The continuous map.** Everything under "What goes". The four-state handoff, its reversal and consumption, with `TwoFingersUp` and KeyUp (M28 to M32). The first visit and restore (M26, M27). Recenter, Home, the second Home, the arc and Level (M21 to M24, per the answers). Selection of any body, the new cards and the cluster's card (M15 to M20). The rail's jumps (M25). The widest clamp (M43). The cluster, readout, crumb, discovery footer, keyboard and layout (M47 to M53). The previews rewritten, the hardware checklist, and the amendments to `Interface.md` 3.3, 8.5 and 8.7, `UIDesignSystem.md` 4 and ADR-045 | The handoff, selection, first-visit, restore, readout and keyboard tests pass; the rewritten shots render; nothing anywhere ends in " ▾" |
-| 3 | **Detail by approach.** `SceneMemory` and its latches (M35, M40). The fold ratio, the pips and their picking (M37, M38, M17). The sphere ↔ point fade (M39). Rings in mm, drawn once (M41). The star's hand-off and the edge light under the bodies (M42). One priority order for tags and marks, the cluster tag, far-place ages, "Live · not surveyed", contacts' words, one light function, edge pointers and PageUp/PageDown (M44, M50) | The detail, label and figure tests pass; `t-map-fade-*` shows no pop on the draw lists |
+| 3 | **Detail by approach.** `SceneMemory` and its latches (M35, M40). The fold ratio, the pips and their picking (M37, M38, M17). The sphere ↔ point fade (M39). Rings in mm, drawn once (M41). The star's hand-off and the edge light under the bodies (M42). One priority order for tags and marks, the cluster tag, far-place ages, "Live · not surveyed", contacts' words, one light function, edge pointers and PageUp/PageDown (M44, M50). A far place's card offers "Send a ship here" for survey and move, and gives its flight time at 1 g (D224). The map-use log (D225) | The detail, label and figure tests pass; `t-map-fade-*` shows no pop on the draw lists; the log's own test pins its header |
 | 4 | **Art.** No camera changes. AC-1 to AC-20: the backdrop's star placement, the teal, the nebula's scale, halos, keylines, layer order and tokens, the surfaces' level of detail (M46). Captures go to the owner, side by side with mockups 1–4 | The metric scripts pass on every capture. The owner approves the captures against the checklist |
 
 After PR4 come the owner's hardware runs, H1 to H9, then G0.
@@ -2059,7 +2066,6 @@ It is written here for review, and lands as `Design/ADR/ADR-049-The-Maps-Camera.
 - A screen writing the camera directly.
 - An absolute framing kept for restore.
 - A fade on its own clock.
-- Wheel zoom about the cursor, unless the owner accepts dissent D-1 (question Q1), in which case this line goes.
 
 #### Disagreements settled here
 
@@ -2083,11 +2089,11 @@ It is written here for review, and lands as `Design/ADR/ADR-049-The-Maps-Camera.
 | Ring colour: `accent` (art) or `mutedText` (UI/UX) | | `mutedText` (M41) | An accent ring through an accent selection ring hides which one means "selected" |
 | The cluster's zoom buttons: Quiet (`Interface.md` 3.3) or Secondary | | Secondary on a panel (M47) | A Quiet button over the corona has no edge. 3.3's example is amended in PR2 |
 | Cluster tag: the most important hidden thing (RTS) or always "· YOU" (game designer) | | "· YOU" always, and an open decision appended; the decision wins where one word fits (M44) | What needs the player outranks where the player is, and the second never changes in A |
-| Step size for "G to N in 3 inputs" | A 3.4× step makes fine zoom coarse | Met by a held key in about 1.1 s (M5), with presses at 2× | The game designer reworded their requirement. Question Q2 keeps the option open |
+| Step size for "G to N in 3 inputs" | A 3.4× step makes fine zoom coarse | Met by a held key in about 1.1 s (M5), with presses at 2× | The game designer reworded their requirement. D221 settles 2× |
 
 #### Dissents from the decided items
 
-**D-1, on decided item 3: the wheel should zoom in about the cursor.** The RTS designer raised it, with the game designer's case added in review.
+**D-1, on decided item 3: the wheel should zoom in about the cursor.** The RTS designer raised it, with the game designer's case added in review. **Accepted (D220).**
 - **First case, from the draw list.**
   - *Input:* one wheel notch in, with the cursor on Tessaly Reach.
   - *State:* the desktop's widest view. Tessaly is 1121.8 px right of the middle, and the map's half-width is about 1290 px.
@@ -2103,13 +2109,13 @@ It is written here for review, and lands as `Design/ADR/ADR-049-The-Maps-Camera.
   - The wheel's middle-fixed test splits in two.
   - The cursor's point needs the same horizon clamp as the pinch (M10).
 
-**The jump extension (game designer, reclassified by the RTS designer).** Decided item 2's "restore the last pose" is kept. A jump from the rail then selects its subject and recenters on it (M25). This adds to item 2 without overturning it, and needs the owner's consent.
+**The jump extension (game designer, reclassified by the RTS designer).** Decided item 2's "restore the last pose" is kept. A jump from the rail then selects its subject and recenters on it (M25). This adds to item 2 without overturning it. Approved with the design.
 
 No other role found a concrete failure in a decided item.
 
 #### Questions for the owner
 
-Each has a recommendation, marked ✓.
+**Answered on 10 December 2026.** The owner chose the recommendation, marked ✓, on every question (D220 to D225), and deferred Q17 to SB.
 
 - **Q1. Dissent D-1: how does the wheel zoom?**
   - ✓ In about the cursor, out about the middle.

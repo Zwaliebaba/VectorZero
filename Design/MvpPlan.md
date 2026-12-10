@@ -14,6 +14,8 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 - a newcomer for G0's second pass condition, who plays on the hints alone;
 - fixing the build G0 is played on. D142 fixes A's save format from that build, and SB.2's carried save is a fixture written by it, so nothing that changes the save or the first week's rules goes in after it.
 
+**The continuous system map lands before G0** (D219 to D225, approved 10 December 2026). It removes the framing menu and makes the map one view to zoom, pan, turn and tilt, in four pull requests in order: the camera core, the continuous map, detail by approach, and the art pass against its checklist. `Overhaul.md` 2.19 has each one's scope and what makes it done. The owner's hardware runs, its H1 to H9, follow the art pass and come before G0.
+
 The UI review's item 2, the tablet's body over the stats, was fixed on 9 December 2026 (ADR-047). Its other leftovers wait for after G0. SB.1, which touches no code of the game, is begun beside G0 (2.2).
 
 **On main.** Each stage A task, with the pull requests that built it:
