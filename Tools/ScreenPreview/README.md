@@ -84,6 +84,23 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 
 Hints stay closed until requested from the game's menu.
 
+## The map's art checks
+
+```sh
+python3 Tools/ScreenPreview/MapMetrics.py [--keep DIR]   # build, dump the nine map shots, measure them
+python3 Tools/ScreenPreview/MapMetrics.py a.json b.json   # measure dumps already made
+```
+
+`MapMetrics.py` holds the system map to `Design/Overhaul.md` 2.19's checklist (ADR-052). It runs AC-1 to AC-6, AC-9 to AC-16 and AC-18 on `d-`, `t-` and `p-map-first`, `-mid` and `-widest`, through `Render.py`'s own drawing. It prints one line per check and exits non-zero when one fails.
+
+What it measures is what the shaders are written to draw, not what a GPU drew. The rest of the checklist is checked elsewhere:
+
+- AC-17 and AC-19 are in `SystemScreenTests`.
+- AC-7 and AC-8 are a hardware run.
+- The captures are the owner's to judge against the mockups.
+
+A desktop shot takes a minute or two; the nine run in parallel.
+
 ## What it does not show
 
 - **The font.** Text is wrapped greedily at spaces, in Inter, with a line height of 1.33 em. Segoe UI is slightly narrower, so a line that only just wraps here may not on the device.

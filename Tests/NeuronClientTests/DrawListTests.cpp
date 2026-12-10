@@ -113,7 +113,7 @@ public:
     turned.toward = {1.0f, 0.0f, 0.0f};
     draw.FillSurface({50, 50}, 40, NeuronClient::SurfacePalette::Rust, 1u, white, 0.0f, 0.0f, 1.0f);
     draw.SetViewBasis(turned);
-    draw.FillBackdrop({0, 0, 640, 480}, 900.0f, white);
+    draw.FillBackdrop({0, 0, 640, 480}, 900.0f, 45.0f, white);
     draw.FillSurface({150, 50}, 40, NeuronClient::SurfacePalette::Ice, 2u, white, 0.0f, 0.0f, 1.0f);
     draw.SetViewBasis({});
     draw.FillSurface({250, 50}, 40, NeuronClient::SurfacePalette::Ash, 3u, white, 0.0f, 0.0f, 1.0f);
@@ -129,6 +129,7 @@ public:
     const NeuronClient::ShapeInstance& sky = draw.Shapes()[1];
     Assert::IsTrue(sky.kind == NeuronClient::ShapeKind::Backdrop);
     Assert::AreEqual(900.0f, sky.radius, 1e-6f, L"The focal length rides in the radius");
+    Assert::AreEqual(45.0f, sky.thickness, 1e-6f, L"and a star cell's side in the thickness");
     Assert::AreEqual(640.0f, sky.x1, 1e-6f);
 
     NeuronClient::DrawList copy;

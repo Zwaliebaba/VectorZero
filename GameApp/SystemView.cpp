@@ -62,22 +62,32 @@ constexpr double TAG_NAME_MILLIMETERS = 2.9;
 constexpr double TAG_LINE_MILLIMETERS = 2.3;
 constexpr double TAG_BAR_MILLIMETERS = 0.35;
 constexpr double TAG_TEXT_INSET_MILLIMETERS = 1.0;
-constexpr Color TAG_BAR_COLOR = {0.839f, 0.667f, 0.361f, 0.90f};
-constexpr Color TAG_NAME_COLOR = {0.925f, 0.941f, 0.965f, 1.0f};
-constexpr Color TAG_LINE_COLOR = {0.627f, 0.690f, 0.769f, 1.0f};
-constexpr Color STAR_TAG_COLOR = {1.0f, 0.839f, 0.588f, 1.0f};
+/// The overlays are the theme's flat tokens, never a literal (AC-20, D223): the name in `text`, the line
+/// in `mutedText`, the bar in `accent` at this much, so amber keeps meaning "requires attention".
+constexpr float TAG_BAR_ALPHA = 0.90f;
+/// Tag text stands on a dark halo of the theme's `background`, this wide and this opaque (AC-11), so it
+/// reads over a star, a cloud or the corona. A halo is the text drawn round itself at this many offsets.
+constexpr double TEXT_HALO_MILLIMETERS = 0.3;
+constexpr float TEXT_HALO_ALPHA = 0.82f;
+constexpr int TEXT_HALO_COPIES = 8;
 /// The rings: thin, pale and slightly blue (2.18).
 /// An orbit is a hairline in mutedText (M41), at most this opaque where it is fully faded in.
 constexpr float RING_PEAK_ALPHA = 0.42f;
 constexpr double RING_WIDTH_MILLIMETERS = 0.12;
 constexpr float RING_LEAST_CHORD_PIXELS = 4.0f;
 /// A body too small to draw is a point with a ring round it (2.18).
-constexpr Color POINT_COLOR = {0.784f, 0.843f, 0.922f, 0.90f};
+constexpr float POINT_ALPHA = 0.90f;
+constexpr float POINT_RING_ALPHA = 0.45f;
 constexpr float POINT_RING_SHARE = 2.6f;
 /// A folded moon's pip on its primary's limb (M38): a dot this wide in radius.
 constexpr double PIP_RADIUS_MILLIMETERS = 0.35;
-/// The star's light, warm, rising from the edge it lies beyond when it is off the view.
-constexpr Color EDGE_LIGHT_COLOR = {1.0f, 0.72f, 0.38f, 0.30f};
+/// A star cell of the backdrop, on a side: the same count of stars per millimetre on every device (D223, ADR-052).
+constexpr double BACKDROP_STAR_CELL_MILLIMETERS = 6.0;
+/// The star's light, warm, rising from the edge it lies beyond when it is off the view; faint enough
+/// that a body standing in it is never darker than its sky (AC-9, ADR-052).
+constexpr Color EDGE_LIGHT_COLOR = {1.0f, 0.72f, 0.38f, 0.20f};
+/// The star in the legend's sample: the world's colour, not an overlay's.
+constexpr Color STAR_SAMPLE_COLOR = {1.0f, 0.839f, 0.588f, 1.0f};
 constexpr float EDGE_LIGHT_SHARE = 0.35f;
 constexpr double MARK_RADIUS_MILLIMETERS = 1.4;
 constexpr double EDGE_INSET_MILLIMETERS = 3.0;
@@ -276,6 +286,60 @@ private:
 [[nodiscard]] bool Overlaps(const Rect& _a, const Rect& _b) noexcept
 {
   return _a.left < _b.right && _b.left < _a.right && _a.top < _b.bottom && _b.top < _a.bottom;
+}
+
+/// A disc a ring is cut at: its centre and its radius, in pixels.
+struct Cover
+{
+  Point center;
+  float radiusPixels;
+};
+
+/// The pieces of the segment from _from to _to outside every one of _covers, as fractions along it,
+/// in order, into _out (AC-19: a ring is drawn over the world, and stops where a body stands on it).
+void Uncovered(Point _from, Point _to, std::span<const Cover> _covers, std::vector<std::pair<float, float>>& _out)
+{
+  _out.clear();
+  const float dx = _to.x - _from.x;
+  const float dy = _to.y - _from.y;
+  const float a = dx * dx + dy * dy;
+  std::vector<std::pair<float, float>> inside;
+  if (a > 0.0f)
+  {
+    for (const Cover& cover : _covers)
+    {
+      const float ox = _from.x - cover.center.x;
+      const float oy = _from.y - cover.center.y;
+      const float b = ox * dx + oy * dy;
+      const float c = ox * ox + oy * oy - cover.radiusPixels * cover.radiusPixels;
+      const float root = b * b - a * c;
+      if (cover.radiusPixels <= 0.0f || root <= 0.0f)
+      {
+        continue;
+      }
+      const float half = std::sqrt(root);
+      const float enter = std::max((-b - half) / a, 0.0f);
+      const float leave = std::min((-b + half) / a, 1.0f);
+      if (enter < leave)
+      {
+        inside.emplace_back(enter, leave);
+      }
+    }
+  }
+  std::ranges::sort(inside);
+  float at = 0.0f;
+  for (const auto& [enter, leave] : inside)
+  {
+    if (enter > at)
+    {
+      _out.emplace_back(at, enter);
+    }
+    at = std::max(at, leave);
+  }
+  if (at < 1.0f)
+  {
+    _out.emplace_back(at, 1.0f);
+  }
 }
 
 } // namespace
@@ -1780,7 +1844,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   // ── The view, back to front: the sky, the rings, the bodies far to near, the plane's marks ─────
   draw.FillRect(map, theme.background);
   draw.SetViewBasis(SkyBasis(camera));
-  draw.FillBackdrop(map, static_cast<float>(camera.FocalPixels()), Color{1.0f, 1.0f, 1.0f, 1.0f});
+  draw.FillBackdrop(map, static_cast<float>(camera.FocalPixels()),
+                    static_cast<float>(BACKDROP_STAR_CELL_MILLIMETERS * m_pixelsPerMillimeter), Color{1.0f, 1.0f, 1.0f, 1.0f});
   draw.SetViewBasis({});
   if (m_scene.starEdge.has_value() && m_scene.starEdge->glow > 0.0f)
   {
@@ -1790,42 +1855,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     draw.FillGlow(at, std::min(viewport.width, viewport.height) * EDGE_LIGHT_SHARE,
                   EDGE_LIGHT_COLOR.WithAlpha(EDGE_LIGHT_COLOR.alpha * m_scene.starEdge->glow));
   }
-  // Each ring once, as hairline polylines cut where they leave the view (M41).
+  // ── 1, the world (AC-19): the bodies far to near, the star with its corona among them ────────────
   const float ringWidth = std::max(1.0f, _ui.Pixels(RING_WIDTH_MILLIMETERS));
-  const float leastChord = RING_LEAST_CHORD_PIXELS;
-  std::vector<Point> piece;
-  for (const SceneRing& ring : m_scene.rings)
-  {
-    const Color color = theme.mutedText.WithAlpha(theme.mutedText.alpha * RING_PEAK_ALPHA * ring.alpha);
-    for (const std::vector<Point>& run : ring.runs)
-    {
-      piece.clear();
-      for (std::size_t index = 1; index < run.size(); ++index)
-      {
-        const Point from = {run[index - 1].x + map.left, run[index - 1].y + map.top};
-        const Point to = {run[index].x + map.left, run[index].y + map.top};
-        const auto segment = NeuronClient::ClipToRect(from, to, map);
-        if (!segment.has_value())
-        {
-          draw.Polyline(piece, ringWidth, color, leastChord);
-          piece.clear();
-          continue;
-        }
-        if (piece.empty() || piece.back().x != segment->first.x || piece.back().y != segment->first.y)
-        {
-          draw.Polyline(piece, ringWidth, color, leastChord);
-          piece.assign(1, segment->first);
-        }
-        piece.push_back(segment->second);
-        if (segment->second.x != to.x || segment->second.y != to.y)
-        {
-          draw.Polyline(piece, ringWidth, color, leastChord);
-          piece.clear();
-        }
-      }
-      draw.Polyline(piece, ringWidth, color, leastChord);
-    }
-  }
+  std::vector<Cover> covers;
+  // A point mark where a body is too small to draw, and how opaque, drawn with the diagram.
+  std::vector<std::pair<Point, float>> points;
   const NeuronClient::ViewBasis bodyBasis = BodyBasis(camera);
   // A far place, outside the home group, is drawn faded, as last reported: what the seat knows of it
   // is as old as its light (D176, D193).
@@ -1851,6 +1885,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       // The star is its own light (D189): its photosphere, then its glow added over it and round it.
       draw.FillPhotosphere(at, disc.radiusPixels, Color{1.0f, 1.0f, 1.0f, 1.0f}, m_starSeconds);
       draw.AddCorona(at, disc.radiusPixels, reach, Color{1.0f, 1.0f, 1.0f, 1.0f}, 1.0f, m_starSeconds);
+      covers.push_back({at, disc.radiusPixels + ringWidth});
       result.starShown = true;
       continue;
     }
@@ -1858,15 +1893,15 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     // The point mark and the sphere cross-fade by the drawn radius (M39).
     if (disc.sphere < 0.99f)
     {
-      const float pointAlpha = (distant(disc) ? FAR_TAG_ALPHA : 1.0f) * disc.weight * (1.0f - disc.sphere);
-      draw.FillCircle(at, findable, POINT_COLOR.WithAlpha(POINT_COLOR.alpha * pointAlpha));
-      draw.StrokeCircle(at, findable * POINT_RING_SHARE, 1.0f, POINT_COLOR.WithAlpha(0.45f * pointAlpha));
+      points.emplace_back(at, (distant(disc) ? FAR_TAG_ALPHA : 1.0f) * disc.weight * (1.0f - disc.sphere));
     }
     if (disc.sphere < 0.01f)
     {
       continue;
     }
     const float sphereAlpha = disc.weight * disc.sphere;
+    // A ring stops at the disc, by a gap that opens as the disc fades in, so nothing pops (AC-17).
+    covers.push_back({at, (disc.radiusPixels + ringWidth) * std::clamp(sphereAlpha * 2.0f - 0.5f, 0.0f, 1.0f)});
     const SurfaceLook look = SurfaceFor(disc.name);
     using NeuronClient::SurfacePalette;
     const Color air = look.palette == SurfacePalette::Rust       ? Color{0.65f, 0.35f, 0.19f, 0.12f}
@@ -1883,6 +1918,57 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                      static_cast<float>(disc.light.up), static_cast<float>(disc.light.toward));
     draw.SetViewBasis({});
   }
+
+  // ── 2, the diagram (AC-19): flat theme tokens over the world, never lit ──────────────────────────
+  // Each ring once, as hairline polylines cut where they leave the view (M41) and where a body stands.
+  const float leastChord = RING_LEAST_CHORD_PIXELS;
+  std::vector<Point> piece;
+  std::vector<std::pair<float, float>> open;
+  for (const SceneRing& ring : m_scene.rings)
+  {
+    const Color color = theme.mutedText.WithAlpha(theme.mutedText.alpha * RING_PEAK_ALPHA * ring.alpha);
+    for (const std::vector<Point>& run : ring.runs)
+    {
+      piece.clear();
+      for (std::size_t index = 1; index < run.size(); ++index)
+      {
+        const Point from = {run[index - 1].x + map.left, run[index - 1].y + map.top};
+        const Point to = {run[index].x + map.left, run[index].y + map.top};
+        const auto segment = NeuronClient::ClipToRect(from, to, map);
+        if (!segment.has_value())
+        {
+          draw.Polyline(piece, ringWidth, color, leastChord);
+          piece.clear();
+          continue;
+        }
+        const auto [start, end] = *segment;
+        Uncovered(start, end, covers, open);
+        for (const auto& [enter, leave] : open)
+        {
+          const Point a = enter <= 0.0f ? start : Point{start.x + (end.x - start.x) * enter, start.y + (end.y - start.y) * enter};
+          const Point b = leave >= 1.0f ? end : Point{start.x + (end.x - start.x) * leave, start.y + (end.y - start.y) * leave};
+          if (piece.empty() || piece.back().x != a.x || piece.back().y != a.y)
+          {
+            draw.Polyline(piece, ringWidth, color, leastChord);
+            piece.assign(1, a);
+          }
+          piece.push_back(b);
+        }
+        if (open.empty() || open.back().second < 1.0f || end.x != to.x || end.y != to.y)
+        {
+          draw.Polyline(piece, ringWidth, color, leastChord);
+          piece.clear();
+        }
+      }
+      draw.Polyline(piece, ringWidth, color, leastChord);
+    }
+  }
+  // The point marks of bodies too small to draw, cross-faded with their spheres (M39).
+  for (const auto& [at, pointAlpha] : points)
+  {
+    draw.FillCircle(at, findable, theme.text.WithAlpha(POINT_ALPHA * pointAlpha));
+    draw.StrokeCircle(at, findable * POINT_RING_SHARE, 1.0f, theme.text.WithAlpha(POINT_RING_ALPHA * pointAlpha));
+  }
   // The pips of moons not wholly their own, over their primaries' limbs (M38).
   for (const SceneDisc& disc : m_scene.discs)
   {
@@ -1892,7 +1978,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       if (map.Contains(at))
       {
         draw.FillCircle(at, _ui.Pixels(PIP_RADIUS_MILLIMETERS),
-                        POINT_COLOR.WithAlpha(POINT_COLOR.alpha * disc.pipAlpha * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
+                        theme.text.WithAlpha(POINT_ALPHA * disc.pipAlpha * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
       }
     }
   }
@@ -1981,16 +2067,32 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   // ── Tags: the scene's, the marks' among them, then the pointers at the edge ────────────────────
   const float barWidth = _ui.Pixels(TAG_BAR_MILLIMETERS);
   const float textInset = _ui.Pixels(TAG_TEXT_INSET_MILLIMETERS);
+  const float haloPixels = _ui.Pixels(TEXT_HALO_MILLIMETERS);
+  // Each copy of the halo is this opaque, so where two of them lie over each other, as they do
+  // round most of a glyph, the halo is TEXT_HALO_ALPHA.
+  const float haloCopyAlpha = 1.0f - std::sqrt(1.0f - TEXT_HALO_ALPHA);
+  const auto haloText = [&](std::wstring_view _text, const NeuronClient::TextStyle& _style, const Rect& _rect, Color _color)
+  {
+    const Color halo = theme.background.WithAlpha(haloCopyAlpha * _color.alpha);
+    for (int copy = 0; copy < TEXT_HALO_COPIES; ++copy)
+    {
+      const float angle = static_cast<float>(copy) * (2.0f * std::numbers::pi_v<float> / TEXT_HALO_COPIES);
+      const float dx = std::cos(angle) * haloPixels;
+      const float dy = std::sin(angle) * haloPixels;
+      draw.Text(_text, _style, {_rect.left + dx, _rect.top + dy, _rect.right + dx, _rect.bottom + dy}, halo);
+    }
+    draw.Text(_text, _style, _rect, _color);
+  };
   const auto drawTag = [&](const Rect& _rect, const std::wstring& _name, const std::wstring& _line, Color _nameColor, float _alpha)
   {
     const float nameHeight = _ui.Measure(_name, nameStyle, viewport.width).height;
-    draw.FillRect({_rect.left, _rect.top, _rect.left + barWidth, _rect.bottom}, TAG_BAR_COLOR.WithAlpha(TAG_BAR_COLOR.alpha * _alpha));
-    draw.Text(_name, nameStyle, {_rect.left + textInset, _rect.top, _rect.right + textInset, _rect.top + nameHeight},
-              _nameColor.WithAlpha(_nameColor.alpha * _alpha));
+    draw.FillRect({_rect.left, _rect.top, _rect.left + barWidth, _rect.bottom}, theme.accent.WithAlpha(TAG_BAR_ALPHA * _alpha));
+    haloText(_name, nameStyle, {_rect.left + textInset, _rect.top, _rect.right + textInset, _rect.top + nameHeight},
+             _nameColor.WithAlpha(_nameColor.alpha * _alpha));
     if (!_line.empty())
     {
-      draw.Text(_line, lineStyle, {_rect.left + textInset, _rect.top + nameHeight, _rect.right + textInset, _rect.bottom},
-                TAG_LINE_COLOR.WithAlpha(TAG_LINE_COLOR.alpha * _alpha));
+      haloText(_line, lineStyle, {_rect.left + textInset, _rect.top + nameHeight, _rect.right + textInset, _rect.bottom},
+               theme.mutedText.WithAlpha(theme.mutedText.alpha * _alpha));
     }
   };
   for (const SceneTag& tag : m_scene.tags)
@@ -2012,22 +2114,22 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       const float r = disc != nullptr ? std::max(disc->radiusPixels, findable) : markRadius;
       if (apart > r)
       {
-        draw.Line(from, {at.x + (from.x - at.x) / apart * r, at.y + (from.y - at.y) / apart * r}, 1.0f, TAG_BAR_COLOR.WithAlpha(0.6f));
+        draw.Line(from, {at.x + (from.x - at.x) / apart * r, at.y + (from.y - at.y) / apart * r}, 1.0f, theme.accent.WithAlpha(0.6f));
       }
     }
-    const Color color = mark != nullptr ? mark->color : distant(*disc) ? TAG_NAME_COLOR.WithAlpha(FAR_TAG_ALPHA) : TAG_NAME_COLOR;
+    const Color color = mark != nullptr ? mark->color : distant(*disc) ? theme.text.WithAlpha(FAR_TAG_ALPHA) : theme.text;
     drawTag(rect, tag.name, tag.line, color, tag.alpha);
   }
   if (m_scene.starEdge.has_value() && m_scene.starEdge->tagged)
   {
     const Rect& rect = m_scene.starEdge->rect;
-    draw.Text(m_scene.starEdge->text, lineStyle,
-              {rect.left + map.left, rect.top + map.top, rect.right + map.left + 2.0f, rect.bottom + map.top}, STAR_TAG_COLOR);
+    haloText(m_scene.starEdge->text, lineStyle,
+             {rect.left + map.left, rect.top + map.top, rect.right + map.left + 2.0f, rect.bottom + map.top}, theme.text);
   }
   for (std::size_t index = 0; index < edges.size(); ++index)
   {
     const EdgeTag& edge = edges[index];
-    const Color color = edge.mark.kind == MapMarkKind::Track ? MARK_CONTACT_COLOR : TAG_NAME_COLOR;
+    const Color color = edge.mark.kind == MapMarkKind::Track ? MARK_CONTACT_COLOR : theme.text;
     drawTag(edge.rect, edgeWords[index].first, edgeWords[index].second, color, 1.0f);
     // The chevron beside the tag, pointing the way to what is off the view.
     const auto [at, way] = edgeTips[index];
@@ -2113,10 +2215,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       std::wstring_view words;
     };
     const std::array rows = {
-      Row{0, MarkShape::Disc, STAR_TAG_COLOR, L"The star. Off the view, its light rises at the edge it lies beyond."},
-      Row{1, MarkShape::Disc, TAG_NAME_COLOR,
-          L"A body, drawn larger than true and lit from the star. A bigger body is always drawn bigger."},
-      Row{2, MarkShape::Disc, POINT_COLOR, L"A body too small to draw at this zoom."},
+      Row{0, MarkShape::Disc, STAR_SAMPLE_COLOR, L"The star. Off the view, its light rises at the edge it lies beyond."},
+      Row{1, MarkShape::Disc, theme.text, L"A body, drawn larger than true and lit from the star. A bigger body is always drawn bigger."},
+      Row{2, MarkShape::Disc, theme.text.WithAlpha(POINT_ALPHA), L"A body too small to draw at this zoom."},
       Row{3, MarkShape::Disc, theme.mutedText, L"An orbit."},
       Row{4, MarkShape::Square, MARK_SHIP_COLOR, L"One of your ships; hollow until an order to it is confirmed."},
       Row{4, MarkShape::Disc, MARK_CONTACT_COLOR, L"A contact in sight."},

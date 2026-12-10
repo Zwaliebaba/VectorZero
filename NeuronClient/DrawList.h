@@ -169,8 +169,9 @@ public:
   /// so it brightens and never covers: a label drawn after it on a plate stays legible.
   void AddCorona(Point _center, float _radiusPixels, float _reachPixels, Color _color, float _strength, double _seconds);
   /// The 3D system view's nebula and starfield over _rect (ADR-045), seen through a camera whose focal
-  /// length is _focalPixels and whose frame is the view basis in force. Drawn by the backdrop pipeline.
-  void FillBackdrop(const Rect& _rect, float _focalPixels, Color _color);
+  /// length is _focalPixels and whose frame is the view basis in force, with a star in some cells of
+  /// _starCellPixels on a side (ADR-052). Drawn by the backdrop pipeline.
+  void FillBackdrop(const Rect& _rect, float _focalPixels, float _starCellPixels, Color _color);
   /// What is drawn after this is laid on _basis, until it is set again (ADR-045).
   void SetViewBasis(const ViewBasis& _basis);
   /// The bases set since the list was cleared; index 0 is the identity once any is set.

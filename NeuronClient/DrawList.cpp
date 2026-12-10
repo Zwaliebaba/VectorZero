@@ -38,7 +38,7 @@ void DrawList::SetViewBasis(const ViewBasis& _basis)
   m_basis = m_bases.size() - 1;
 }
 
-void DrawList::FillBackdrop(const Rect& _rect, float _focalPixels, Color _color)
+void DrawList::FillBackdrop(const Rect& _rect, float _focalPixels, float _starCellPixels, Color _color)
 {
   if (_rect.Width() <= 0.0f || _rect.Height() <= 0.0f || _color.alpha <= 0.0f)
   {
@@ -49,8 +49,10 @@ void DrawList::FillBackdrop(const Rect& _rect, float _focalPixels, Color _color)
   shape.y0 = _rect.top;
   shape.x1 = _rect.right;
   shape.y1 = _rect.bottom;
-  // The backdrop pipeline reads the focal length from the radius, which a rectangle that fills itself does not need.
+  // The backdrop pipeline reads the focal length from the radius and a star cell's side from the
+  // thickness, which a rectangle that fills itself does not need.
   shape.radius = std::max(_focalPixels, 1.0f);
+  shape.thickness = std::max(_starCellPixels, 1.0f);
   shape.kind = ShapeKind::Backdrop;
   shape.color = {_color.red * _color.alpha, _color.green * _color.alpha, _color.blue * _color.alpha, _color.alpha};
   m_shapes.push_back(shape);

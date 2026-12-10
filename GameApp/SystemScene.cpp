@@ -456,8 +456,10 @@ SystemScene BuildSystemScene(const SceneInput& _input)
   for (std::size_t index = 0; index < scene.discs.size(); ++index)
   {
     const SceneDisc& disc = scene.discs[index];
-    if (disc.foldedInto.has_value() || disc.depth <= 0.0 || disc.pixel.x < 0.0f || disc.pixel.x > viewport.width || disc.pixel.y < 0.0f ||
-        disc.pixel.y > viewport.height)
+    // A moon's tag carries its weight and fades out with its disc (M36, M37), folded or not: the latch
+    // decides where it is counted (M40), not whether its tag pops (AC-17, ADR-052).
+    if (disc.weight < SCENE_DRAWN_WEIGHT || disc.depth <= 0.0 || disc.pixel.x < 0.0f || disc.pixel.x > viewport.width ||
+        disc.pixel.y < 0.0f || disc.pixel.y > viewport.height)
     {
       continue;
     }
@@ -498,7 +500,9 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     const bool isDisc = candidate.disc != SceneTag::NO_DISC;
     const NeuronClient::Point center = isDisc ? scene.discs[candidate.disc].pixel : _input.marks[*candidate.mark].pixel;
     const float radius = isDisc ? scene.discs[candidate.disc].radiusPixels : _input.marks[*candidate.mark].radiusPixels;
-    const float r = std::max(radius, findable);
+    // The star's tag stands clear of the bright core of its corona, so its words read (AC-11).
+    const bool theStar = isDisc && scene.discs[candidate.disc].kind == SceneDiscKind::Star;
+    const float r = std::max(theStar ? radius * SCENE_STAR_TAG_CLEAR_SHARE : radius, findable);
     const NeuronClient::Rect own = {center.x - radius, center.y - radius, center.x + radius, center.y + radius};
     const std::uint32_t key = isDisc ? SceneKeyOf(scene.discs[candidate.disc]) : (0xFF00'0000U | _input.marks[*candidate.mark].key);
     const std::vector<std::wstring>& names = candidate.words.names;

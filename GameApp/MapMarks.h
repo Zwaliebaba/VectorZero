@@ -9,6 +9,7 @@
 #include "SimTime.h"
 #include "StarSystem.h"
 #include "Track.h"
+#include "Ui.h"
 #include "Vec2.h"
 
 #include <cstddef>
@@ -88,11 +89,12 @@ struct TrackLook
 
 [[nodiscard]] TrackLook LookOf(CommonLogic::TrackState _state) noexcept;
 
-/// The colours of the marks, on the flat map and the 3D system view alike: a contact, one of the
-/// seat's own ships, and the trader's ship, the theme's steel, neither yours nor an enemy's (D140).
-inline constexpr NeuronClient::Color MARK_CONTACT_COLOR = {0.827f, 0.553f, 0.502f, 1.0f};
-inline constexpr NeuronClient::Color MARK_SHIP_COLOR = {0.580f, 0.765f, 0.894f, 1.0f};
-inline constexpr NeuronClient::Color MARK_TRADER_COLOR = {0.694f, 0.753f, 0.796f, 1.0f};
+/// The colours of the marks, on the flat map and the 3D system view alike, all theme tokens (AC-20):
+/// a contact in the theme's red, what threatens; one of the seat's own ships in its accent, what can
+/// be ordered; and the trader's ship in its steel, neither yours nor an enemy's (D140).
+inline constexpr NeuronClient::Color MARK_CONTACT_COLOR = NeuronClient::DEFAULT_THEME.warning;
+inline constexpr NeuronClient::Color MARK_SHIP_COLOR = NeuronClient::DEFAULT_THEME.accent;
+inline constexpr NeuronClient::Color MARK_TRADER_COLOR = NeuronClient::DEFAULT_THEME.standing;
 
 /// Draws a mark of _shape, _radius about _center.
 void DrawMarkShape(NeuronClient::DrawList& _draw, MarkShape _shape, NeuronClient::Point _center, float _radius, NeuronClient::Color _color);

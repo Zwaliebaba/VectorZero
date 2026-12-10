@@ -39,8 +39,12 @@ inline constexpr double SCENE_FOLD_MOST_RATIO = 1.5;
 /// (M17, M40).
 inline constexpr float SCENE_OWN_DISC_WEIGHT = 0.5f;
 inline constexpr float SCENE_FOLDED_WEIGHT = 0.35f;
-/// Below this weight a moon's own disc is not drawn at all (M36: nothing appears above 5%).
-inline constexpr float SCENE_DRAWN_WEIGHT = 0.01f;
+/// The star's tag stands this many of its radii from its centre, past the corona's bright core: at
+/// 1.5 radii tag text reaches 7:1 against it, measured at the desktop's widest (AC-11, ADR-052).
+inline constexpr float SCENE_STAR_TAG_CLEAR_SHARE = 1.6f;
+/// Below this weight a moon's own disc is not drawn at all (M36: nothing appears above 5%). In a 1.10x
+/// step the last weight above it before q passes 1 is at most 0.046 (AC-17, ADR-052).
+inline constexpr float SCENE_DRAWN_WEIGHT = 0.001f;
 /// A folded moon's pip on its primary's limb stands at least this far from another, or merges into
 /// the count (M38); and it takes a tap only while the primary is drawn at least this large in radius.
 inline constexpr double SCENE_PIP_APART_MILLIMETERS = 1.0;

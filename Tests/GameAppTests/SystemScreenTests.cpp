@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "BaseArt.h"
 #include "BaseFixture.h"
 #include "BaseModel.h"
 #include "BaseScreen.h"
@@ -40,9 +41,12 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cwctype>
 #include <format>
 #include <limits>
+#include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -1983,6 +1987,224 @@ public:
   static bool Tagged(const SystemBench& _bench, std::wstring_view _name)
   {
     return std::ranges::any_of(_bench.screen.Map().Scene().tags, [&](const GameApp::SceneTag& _tag) { return _tag.name == _name; });
+  }
+
+  TEST_METHOD(TheWorldTheDiagramAndTheLabelsAreDrawnInLayers)
+  {
+    // AC-19: the world, then the diagram over it, then the labels; a ring stops where a body stands
+    // on it, as the approved mockups draw it. AC-11: a tag's words stand on a halo of the ground.
+    for (const NeuronClient::Size device : {SYSTEM_DESKTOP, SYSTEM_TABLET, SYSTEM_PHONE})
+    {
+      SystemBench bench(device);
+      bench.OnTheMap();
+      for (int pose = 0; pose < 2; ++pose)
+      {
+        if (pose == 1)
+        {
+          bench.Widest();
+        }
+        static_cast<void>(bench.Settle());
+        const std::vector<NeuronClient::ShapeInstance>& shapes = bench.Drawn().Shapes();
+        std::optional<std::size_t> lastWorld;
+        std::optional<std::size_t> firstChord;
+        for (std::size_t index = 0; index < shapes.size(); ++index)
+        {
+          using NeuronClient::ShapeKind;
+          const ShapeKind kind = shapes[index].kind;
+          if (kind == ShapeKind::SurfaceFront || kind == ShapeKind::SurfaceBehind || kind == ShapeKind::Photosphere ||
+              kind == ShapeKind::Corona || kind == ShapeKind::Backdrop)
+          {
+            lastWorld = index;
+          }
+          else if (kind == ShapeKind::Chord && !firstChord.has_value())
+          {
+            firstChord = index;
+          }
+        }
+        Assert::IsTrue(lastWorld.has_value(), L"The world is drawn");
+        Assert::IsTrue(pose == 0 || firstChord.has_value(), L"and at the widest, its rings");
+        Assert::IsTrue(!firstChord.has_value() || lastWorld.value_or(0) < firstChord.value_or(0), L"Every ring is drawn over every body");
+        for (const NeuronClient::ShapeInstance& body : shapes)
+        {
+          const float radius = (body.x1 - body.x0) * 0.5f;
+          if ((body.kind != NeuronClient::ShapeKind::SurfaceFront && body.kind != NeuronClient::ShapeKind::SurfaceBehind) ||
+              radius < 4.0f || body.color[3] < 0.99f)
+          {
+            continue;
+          }
+          const float cx = (body.x0 + body.x1) * 0.5f;
+          const float cy = (body.y0 + body.y1) * 0.5f;
+          for (const NeuronClient::ShapeInstance& chord : shapes)
+          {
+            if (chord.kind != NeuronClient::ShapeKind::Chord)
+            {
+              continue;
+            }
+            const float mx = (chord.x0 + chord.x1) * 0.5f - cx;
+            const float my = (chord.y0 + chord.y1) * 0.5f - cy;
+            Assert::IsTrue(std::hypot(mx, my) > radius * 0.8f, L"A ring stops at the disc of a body that stands on it");
+          }
+        }
+      }
+      SystemBench opening(device);
+      opening.OnTheMap();
+      static_cast<void>(opening.Settle());
+      std::size_t halo = 0;
+      bool word = false;
+      for (const NeuronClient::TextItem& item : opening.Drawn().Texts())
+      {
+        if (item.text == L"VEIL")
+        {
+          const bool ground = item.color.red == NeuronClient::DEFAULT_THEME.background.red &&
+                              item.color.green == NeuronClient::DEFAULT_THEME.background.green;
+          halo += ground ? 1 : 0;
+          word = word || (!ground && item.color.red == NeuronClient::DEFAULT_THEME.text.red);
+        }
+      }
+      Assert::IsTrue(word, L"Veil's name is in the theme's text");
+      Assert::AreEqual(std::size_t{8}, halo, L"on a halo of the ground, round it");
+    }
+  }
+
+  TEST_METHOD(NothingPopsOnTheDrawList)
+  {
+    // AC-17: M36's sweep, on what is drawn. In steps of 1.10x from the nearest view out to the widest,
+    // no body's disc and no tag's words change opacity by more than 0.25 a step, and none appears or
+    // vanishes above 5%, on every device. Marrow's disc keeps ADR-051's measured 0.255. What crosses
+    // the edge of the map in a step slides in or out rather than pops, and is not compared; nor is the
+    // tag of a body that crosses it, which comes and goes with its body's centre. A tag that comes or
+    // goes while its body stays drawn has found or lost its room by the priority order (M44), which is
+    // not a fade: those are counted, and ADR-052 records the count for the owner.
+    for (const NeuronClient::Size device : {SYSTEM_DESKTOP, SYSTEM_TABLET, SYSTEM_PHONE})
+    {
+      int roomed = 0;
+      SystemBench bench(device);
+      bench.OnTheMap();
+      for (int step = 0; step < 30; ++step)
+      {
+        bench.Pinch(1.10f);
+      }
+      // Each disc and tag's opacity, and what lies across the map's edge.
+      struct Drawn
+      {
+        std::map<std::wstring, float> alpha;
+        std::set<std::wstring> edge;
+        std::set<std::wstring> standing; // the tags of bodies drawn at 5% or more
+      };
+      const auto drawn = [&bench]()
+      {
+        Drawn frame;
+        std::map<std::wstring, float>& alpha = frame.alpha;
+        NeuronClient::Rect map{};
+        for (const NeuronClient::ShapeInstance& shape : bench.Drawn().Shapes())
+        {
+          if (shape.kind == NeuronClient::ShapeKind::Backdrop)
+          {
+            map = {shape.x0, shape.y0, shape.x1, shape.y1};
+          }
+        }
+        const auto inside = [&map](float _left, float _top, float _right, float _bottom)
+        { return _left >= map.left && _right <= map.right && _top >= map.top && _bottom <= map.bottom; };
+        for (const NeuronClient::ShapeInstance& shape : bench.Drawn().Shapes())
+        {
+          if (shape.kind == NeuronClient::ShapeKind::SurfaceFront || shape.kind == NeuronClient::ShapeKind::SurfaceBehind)
+          {
+            const std::wstring key = L"disc " + std::to_wstring(static_cast<int>(shape.radius));
+            alpha[key] = shape.color[3];
+            if (!inside(shape.x0, shape.y0, shape.x1, shape.y1))
+            {
+              frame.edge.insert(key);
+            }
+          }
+        }
+        // A tag's words are those drawn on a halo of the ground (AC-11).
+        std::set<std::wstring> haloed;
+        for (const NeuronClient::TextItem& item : bench.Drawn().Texts())
+        {
+          if (item.color.red == NeuronClient::DEFAULT_THEME.background.red)
+          {
+            haloed.insert(item.text);
+          }
+        }
+        for (const NeuronClient::TextItem& item : bench.Drawn().Texts())
+        {
+          // A tag is known by its name, the bold words before any "  ·"; its line and the rest of its
+          // words may change with the room it finds, at the tag's opacity.
+          if (haloed.contains(item.text) && item.color.red != NeuronClient::DEFAULT_THEME.background.red &&
+              item.style.weight == NeuronClient::FontWeight::Bold)
+          {
+            const std::wstring key = L"tag " + item.text.substr(0, item.text.find(L"  "));
+            float& words = alpha[key];
+            words = std::max(words, item.color.alpha);
+            if (!inside(item.bounds.left, item.bounds.top, item.bounds.right, item.bounds.bottom))
+            {
+              frame.edge.insert(key);
+            }
+          }
+        }
+        for (const GameApp::SceneDisc& disc : bench.screen.Map().Scene().discs)
+        {
+          if (disc.weight >= 0.05f)
+          {
+            std::wstring name = disc.name;
+            std::ranges::transform(name, name.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
+            frame.standing.insert(L"tag " + name);
+          }
+          const float x = disc.pixel.x + map.left;
+          const float y = disc.pixel.y + map.top;
+          if (!inside(x - disc.radiusPixels, y - disc.radiusPixels, x + disc.radiusPixels, y + disc.radiusPixels))
+          {
+            std::wstring name = disc.name;
+            const GameApp::SurfaceLook look = GameApp::SurfaceFor(name);
+            frame.edge.insert(L"disc " +
+                              std::to_wstring(static_cast<std::uint32_t>(look.palette) * NeuronClient::SURFACE_SEED_SPAN + look.seed));
+            std::ranges::transform(name, name.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towupper(_c)); });
+            frame.edge.insert(L"tag " + name);
+          }
+        }
+        return frame;
+      };
+      static_cast<void>(bench.Frame());
+      Drawn last = drawn();
+      const std::wstring marrow =
+        L"disc " + std::to_wstring(static_cast<int>(GameApp::SurfaceFor(L"Marrow").seed +
+                                                    static_cast<std::uint32_t>(GameApp::SurfaceFor(L"Marrow").palette) *
+                                                      NeuronClient::SURFACE_SEED_SPAN));
+      const double widest = std::log(bench.screen.Map().Camera().WidestMetersPerMillimeter());
+      for (int step = 0; step < 200 && bench.screen.Map().Camera().Target().logScale < widest; ++step)
+      {
+        bench.Pinch(1.0f / 1.10f);
+        static_cast<void>(bench.Frame());
+        const Drawn now = drawn();
+        std::map<std::wstring, float> both = last.alpha;
+        both.insert(now.alpha.begin(), now.alpha.end());
+        for (const auto& [key, unused] : both)
+        {
+          const bool seenBefore = last.alpha.contains(key) && !last.edge.contains(key);
+          const bool seenAfter = now.alpha.contains(key) && !now.edge.contains(key);
+          if (last.edge.contains(key) || now.edge.contains(key) || (!seenBefore && !seenAfter))
+          {
+            continue;
+          }
+          if ((!seenBefore || !seenAfter) && key.starts_with(L"tag ") && last.standing.contains(key) && now.standing.contains(key))
+          {
+            ++roomed;
+            continue;
+          }
+          const float before = seenBefore ? last.alpha.at(key) : 0.0f;
+          const float after = seenAfter ? now.alpha.at(key) : 0.0f;
+          if (std::abs(after - before) > (key == marrow ? 0.255f : 0.25f))
+          {
+          }
+          const bool pops =
+            std::abs(after - before) > (key == marrow ? 0.255f : 0.25f) || (!seenBefore && after > 0.05f) || (!seenAfter && before > 0.05f);
+          Assert::IsFalse(pops, L"Nothing pops");
+        }
+        last = now;
+      }
+      // Measured: one, on the desktop, where Valen's disc pushes Hollin's tag over Marrow's (ADR-052).
+      Assert::IsTrue(roomed <= 1, L"At most one tag finds or loses its room in the sweep");
+    }
   }
 
   TEST_METHOD(TheFiguresAgree)

@@ -110,8 +110,10 @@ float3 Surface(float3 _n, float _mu, float _palette, float3 _offset, out float _
   else if (_palette < 1.5)
   {
     // Rust, as Veil: dust plains and dark basins, a pale polar cap, thin haze.
+    // A tenth brighter than the approved mockup's, in its hue, so Veil never reads as a hole in Valen's
+    // edge light (AC-9, ADR-052).
     surface = lerp(float3(0.22, 0.09, 0.05), float3(0.70, 0.40, 0.20), smoothstep(0.30, 0.72, height));
-    surface *= 0.85 + detail * 0.3;
+    surface *= 0.95 + detail * 0.3;
     surface = lerp(surface, float3(0.80, 0.72, 0.62), smoothstep(0.88, 0.98, abs(_n.y)) * 0.7);
     // A thin, cold atmosphere carries a faint ochre haze, never water cloud (D194).
     _haze = smoothstep(0.62, 0.80, Fractal(swirl)) * 0.15;
