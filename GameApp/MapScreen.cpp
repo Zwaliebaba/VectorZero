@@ -1107,6 +1107,8 @@ MapResult MapScreen::Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area
     case NeuronClient::InputKind::LongPress:
     case NeuronClient::InputKind::Twist: // the 2D map neither turns nor tilts (ADR-045)
     case NeuronClient::InputKind::Tilt:
+    case NeuronClient::InputKind::TwoFingersUp:
+    case NeuronClient::InputKind::KeyUp:
       break;
     }
   }

@@ -22,6 +22,12 @@ namespace GameApp
 
 /// The zoom buttons and the + and − keys narrow or widen the view by this factor.
 inline constexpr double SYSTEM_VIEW_STEP_FACTOR = 2.0;
+/// A + or − key held zooms on, across the span from the first visit's scale to the widest in this
+/// long (M5). The press's step is the least it moves; repeats of the key add nothing.
+inline constexpr double SYSTEM_VIEW_HELD_ZOOM_SPAN_SECONDS = 2.5;
+/// A held key the view has heard neither repeat nor let go in this long, as when the view was not
+/// shown while it was let go, is taken as let go: longer than Windows' longest repeat delay, 1 s.
+inline constexpr std::int64_t SYSTEM_VIEW_HELD_KEY_LOST_MILLISECONDS = 1500;
 /// Q and E turn the view by this much a press, and R and F tilt it by this much (2.18).
 inline constexpr double SYSTEM_VIEW_TURN_STEP_DEGREES = 15.0;
 inline constexpr double SYSTEM_VIEW_TILT_STEP_DEGREES = 5.0;
@@ -171,6 +177,18 @@ public:
   {
     m_pendingOpening = true;
   }
+  /// The pinch that went out to the map is not the map's: two-finger input is ignored until the
+  /// fingers lift (M31).
+  void SwallowTwoFingers() noexcept
+  {
+    m_swallowTwoFingers = true;
+  }
+  /// The turn of the wheel that went out to the map, last heard at _atMilliseconds, is not the map's:
+  /// the wheel is ignored until it has been still for WHEEL_GESTURE_QUIET_MILLISECONDS (M31).
+  void SwallowWheel(std::int64_t _atMilliseconds) noexcept
+  {
+    m_swallowWheelSince = _atMilliseconds;
+  }
   /// Ends any ease where the view was last drawn, and returns that pose (M29): where a glide in starts.
   [[nodiscard]] MapPose HoldPose() noexcept
   {
@@ -301,6 +319,17 @@ private:
   bool m_offTarget = false;
   std::int64_t m_clockMilliseconds = 0;
   int m_pendingZoom = 0;
+  struct HeldZoom
+  {
+    NeuronClient::Key key = NeuronClient::Key::Plus;
+    std::int64_t sinceMilliseconds = 0;
+    std::int64_t heardMilliseconds = 0; // the press or its last repeat
+    double logPerSecond = 0.0;
+    double appliedLog = 0.0; // of the zoom it owes, what it has asked of the camera so far
+  };
+  std::optional<HeldZoom> m_heldZoom; // a + or − key down (M5)
+  bool m_swallowTwoFingers = false;
+  std::optional<std::int64_t> m_swallowWheelSince;
   bool m_pendingRecenter = false;
   std::optional<std::int32_t> m_pendingSelect; // -1 clears
   std::optional<MapMark> m_selected;

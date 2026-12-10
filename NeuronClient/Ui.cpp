@@ -196,6 +196,8 @@ void Ui::Resolve(const InputEvent& _event)
   case InputKind::Pinch:
   case InputKind::Twist:
   case InputKind::Tilt:
+  case InputKind::TwoFingersUp:
+  case InputKind::KeyUp:
     break;
   case InputKind::PanEnd:
   {

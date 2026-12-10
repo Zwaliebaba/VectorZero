@@ -61,6 +61,10 @@ constexpr double PIXELS_PER_MILLIMETER = 10.0;
 constexpr NeuronClient::Size SYSTEM_PHONE = {700.0f, 1'500.0f};
 constexpr NeuronClient::Size SYSTEM_TABLET = {2'750.0f, 1'830.0f};
 constexpr NeuronClient::Size SYSTEM_DESKTOP = {5'080.0f, 2'860.0f};
+/// A held key's first repeat comes this long after the press, and the rest this far apart: Windows'
+/// defaults, a quarter of the way along its range of delays and at its fastest rate.
+constexpr std::int64_t HOLD_REPEAT_DELAY_MILLISECONDS = 500;
+constexpr std::int64_t HOLD_REPEAT_MILLISECONDS = 33;
 
 /// Stands in for DirectWrite: every character is half an em wide and a line is 1.2 em tall.
 [[nodiscard]] NeuronClient::Size HalfEmMeasure(std::wstring_view _text, const NeuronClient::TextStyle& _style, float _maxWidth)
@@ -225,14 +229,48 @@ public:
     return result;
   }
 
-  /// A key pressed, and the map settled after it.
+  /// A key pressed and let go, and the map settled after it.
   void Press(NeuronClient::Key _key)
   {
     NeuronClient::InputEvent key;
     key.kind = NeuronClient::InputKind::KeyDown;
     key.key = _key;
-    static_cast<void>(Frame({key}));
+    NeuronClient::InputEvent up = key;
+    up.kind = NeuronClient::InputKind::KeyUp;
+    static_cast<void>(Frame({key, up}));
     static_cast<void>(Settle());
+  }
+
+  /// A key held down for _milliseconds, with the system's repeats unless told not, a frame each 16 ms,
+  /// and let go: each event stamped with the wall clock it happened at (M5).
+  void Hold(NeuronClient::Key _key, std::int64_t _milliseconds, bool _repeats = true)
+  {
+    NeuronClient::InputEvent key;
+    key.kind = NeuronClient::InputKind::KeyDown;
+    key.key = _key;
+    key.timeMilliseconds = wallMilliseconds;
+    static_cast<void>(Frame({key}));
+    const std::int64_t from = wallMilliseconds;
+    std::int64_t nextRepeat = from + HOLD_REPEAT_DELAY_MILLISECONDS;
+    while (wallMilliseconds + 16 < from + _milliseconds)
+    {
+      wallMilliseconds += 16;
+      std::vector<NeuronClient::InputEvent> events;
+      while (_repeats && nextRepeat <= wallMilliseconds)
+      {
+        NeuronClient::InputEvent repeat = key;
+        repeat.repeat = true;
+        repeat.timeMilliseconds = nextRepeat;
+        events.push_back(repeat);
+        nextRepeat += HOLD_REPEAT_MILLISECONDS;
+      }
+      static_cast<void>(Frame(events));
+    }
+    wallMilliseconds = from + _milliseconds;
+    NeuronClient::InputEvent up = key;
+    up.kind = NeuronClient::InputKind::KeyUp;
+    up.timeMilliseconds = wallMilliseconds;
+    static_cast<void>(Frame({up}));
   }
 
   /// The map zoomed out with − until it is at its widest, and settled there (Overhaul 2.19, M7).
@@ -643,6 +681,124 @@ public:
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost, L"A small pinch is not past the base's widest");
     bench.Pinch(0.6f);
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Leaving);
+  }
+
+  TEST_METHOD(TheRestOfThePinchThatWentOutIsNotTheMaps)
+  {
+    // Overhaul 2.19, M31: fingers that keep closing after the pinch went out to the map leave the map
+    // where it opened, through the glide and after it, until they lift.
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    bench.Pinch(0.6f);
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Leaving);
+    NeuronClient::InputEvent pinch;
+    pinch.kind = NeuronClient::InputKind::Pinch;
+    pinch.position = {SYSTEM_TABLET.width * 0.5f, SYSTEM_TABLET.height * 0.5f};
+    pinch.pinchScale = 0.8f;
+    NeuronClient::InputEvent twist = pinch;
+    twist.kind = NeuronClient::InputKind::Twist;
+    twist.twistRadians = 0.2f;
+    for (int frame = 0; frame < 45; ++frame)
+    {
+      static_cast<void>(bench.Wait(16));
+      static_cast<void>(bench.Frame({pinch, twist}));
+    }
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
+    const std::optional<GameApp::MapPose>& opening = bench.screen.Map().Opening();
+    Assert::IsTrue(opening.has_value());
+    const GameApp::MapPose opened = opening.value_or(GameApp::MapPose{});
+    Assert::AreEqual(opened.logScale, bench.screen.Map().Camera().Target().logScale, L"The pinch went out, and zoomed nothing");
+    Assert::AreEqual(opened.turnRadians, bench.screen.Map().Camera().Target().turnRadians, L"Nor turned anything");
+
+    // The fingers lift: the next pinch is the map's.
+    NeuronClient::InputEvent up = pinch;
+    up.kind = NeuronClient::InputKind::TwoFingersUp;
+    static_cast<void>(bench.Frame({up}));
+    bench.Pinch(0.8f);
+    Assert::AreEqual(opened.logScale - std::log(0.8), bench.screen.Map().Camera().Target().logScale, 1e-6, L"The next pinch zooms out");
+  }
+
+  TEST_METHOD(TheRestOfTheWheelThatWentOutIsNotTheMaps)
+  {
+    // M31: the turn of the wheel that went out goes on through the glide and is not the map's, until
+    // the wheel has been still for WHEEL_GESTURE_QUIET_MILLISECONDS.
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    NeuronClient::InputEvent wheel;
+    wheel.kind = NeuronClient::InputKind::Wheel;
+    wheel.position = {SYSTEM_TABLET.width * 0.5f, SYSTEM_TABLET.height * 0.5f};
+    wheel.wheelNotches = -1.0f;
+    wheel.timeMilliseconds = bench.wallMilliseconds;
+    static_cast<void>(bench.Frame({wheel}));
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Leaving);
+    for (int notch = 0; notch < 16; ++notch)
+    {
+      bench.wallMilliseconds += 50;
+      wheel.timeMilliseconds = bench.wallMilliseconds;
+      static_cast<void>(bench.Frame({wheel}));
+    }
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
+    const double opened = bench.screen.Map().Opening().value_or(GameApp::MapPose{}).logScale;
+    Assert::AreEqual(opened, bench.screen.Map().Camera().Target().logScale, L"The wheel went out, and zoomed nothing");
+
+    bench.wallMilliseconds += NeuronClient::WHEEL_GESTURE_QUIET_MILLISECONDS + 1;
+    wheel.timeMilliseconds = bench.wallMilliseconds;
+    static_cast<void>(bench.Frame({wheel}));
+    Assert::AreEqual(opened + std::log(GameApp::SYSTEM_VIEW_WHEEL_NOTCH_FACTOR), bench.screen.Map().Camera().Target().logScale, 1e-9,
+                     L"After the quiet, a notch is the map's");
+  }
+
+  TEST_METHOD(TheBasesWheelCountsWithinOneTurnOfIt)
+  {
+    // M32: notches toward the player add up to WHEEL_OUT_TO_SYSTEM_NOTCHES only within one turn of the
+    // wheel; after WHEEL_GESTURE_QUIET_MILLISECONDS without one, the count starts again.
+    SystemBench bench(SYSTEM_TABLET);
+    static_cast<void>(bench.Frame());
+    NeuronClient::InputEvent wheel;
+    wheel.kind = NeuronClient::InputKind::Wheel;
+    wheel.position = {SYSTEM_TABLET.width * 0.5f, SYSTEM_TABLET.height * 0.5f};
+    wheel.wheelNotches = -0.6f;
+    const auto turn = [&](std::int64_t _afterMilliseconds)
+    {
+      bench.wallMilliseconds += _afterMilliseconds;
+      wheel.timeMilliseconds = bench.wallMilliseconds;
+      static_cast<void>(bench.Frame({wheel}));
+    };
+    turn(0);
+    turn(NeuronClient::WHEEL_GESTURE_QUIET_MILLISECONDS + 100);
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost, L"Two turns of 0.6 a notch apart are not one notch");
+    turn(100);
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Leaving, L"One turn of 1.2 notches goes out");
+  }
+
+  TEST_METHOD(AHeldKeyZoomsOnAtItsRateAndAPressSteps)
+  {
+    // M5: a press of − steps ln 2. Held, it zooms on at the rate that crosses from the first visit's
+    // scale to the widest in SYSTEM_VIEW_HELD_ZOOM_SPAN_SECONDS, and the system's repeats add nothing.
+    const auto held = [](std::int64_t _milliseconds, bool _repeats)
+    {
+      SystemBench bench(SYSTEM_TABLET);
+      bench.OnTheMap();
+      const double opened = bench.screen.Map().Opening().value_or(GameApp::MapPose{}).logScale;
+      bench.Hold(NeuronClient::Key::Minus, _milliseconds, _repeats);
+      return std::pair{bench.screen.Map().Camera().Target().logScale - opened,
+                       std::log(bench.screen.Map().Camera().WidestMetersPerMillimeter()) - opened};
+    };
+    {
+      SystemBench bench(SYSTEM_TABLET);
+      bench.OnTheMap();
+      const double opened = bench.screen.Map().Opening().value_or(GameApp::MapPose{}).logScale;
+      bench.Press(NeuronClient::Key::Minus);
+      Assert::AreEqual(opened + std::log(GameApp::SYSTEM_VIEW_STEP_FACTOR), bench.screen.Map().Camera().Target().logScale, 1e-9,
+                       L"A press steps");
+    }
+    const auto [second, span] = held(1'000, true);
+    const double rate = span / GameApp::SYSTEM_VIEW_HELD_ZOOM_SPAN_SECONDS;
+    Assert::IsTrue(rate > std::log(GameApp::SYSTEM_VIEW_STEP_FACTOR), L"A second held is past the press's step");
+    Assert::AreEqual(rate, second, 1e-9, L"A second held zooms a second's worth");
+    Assert::AreEqual(second, held(1'000, false).first, 1e-12, L"Repeats add nothing");
+    Assert::IsTrue(held(2'375, true).first < span - 1e-6, L"Not across 5% early");
+    Assert::AreEqual(span, held(2'625, true).first, 1e-9, L"Across by 5% late");
   }
 
   TEST_METHOD(ATapSelectsAndViewBaseGlidesOntoTheBase)
@@ -1076,10 +1232,14 @@ TEST_CLASS(SystemMapZoomTests)
       static_cast<void>(_bench.Tap(_in ? L"+" : L"−"));
       break;
     case ZoomInput::Key:
+    {
       event.kind = NeuronClient::InputKind::KeyDown;
       event.key = _in ? NeuronClient::Key::Plus : NeuronClient::Key::Minus;
-      static_cast<void>(_bench.Frame({event}));
+      NeuronClient::InputEvent up = event;
+      up.kind = NeuronClient::InputKind::KeyUp;
+      static_cast<void>(_bench.Frame({event, up}));
       break;
+    }
     case ZoomInput::Wheel:
       event.kind = NeuronClient::InputKind::Wheel;
       event.wheelNotches = _in ? 2.0f : -2.0f;
@@ -1460,11 +1620,7 @@ public:
 
   static void Press(SystemBench& _bench, NeuronClient::Key _key)
   {
-    NeuronClient::InputEvent key;
-    key.kind = NeuronClient::InputKind::KeyDown;
-    key.key = _key;
-    static_cast<void>(_bench.Frame({key}));
-    static_cast<void>(_bench.Settle());
+    _bench.Press(_key);
   }
 
   static CommonLogic::Vec2 Focus(const SystemBench& _bench)
@@ -1556,11 +1712,7 @@ public:
     pan.delta = {120.0f, 60.0f};
     NeuronClient::InputEvent end = AtTheMiddle(bench, NeuronClient::InputKind::PanEnd);
     static_cast<void>(bench.Frame({start, pan, end}));
-    NeuronClient::InputEvent plus;
-    plus.kind = NeuronClient::InputKind::KeyDown;
-    plus.key = NeuronClient::Key::Plus;
-    static_cast<void>(bench.Frame({plus}));
-    static_cast<void>(bench.Settle());
+    bench.Press(NeuronClient::Key::Plus);
     Assert::AreEqual(40.0, Degrees(bench.screen.Map().Camera().TiltRadians()), 1e-6);
     const GameApp::MapPose left = bench.screen.Map().Camera().Shown();
     Assert::IsTrue(left.anchor.kind != GameApp::MapAnchorKind::Star, L"Close enough to follow a group");
@@ -1671,7 +1823,9 @@ public:
     NeuronClient::InputEvent plus;
     plus.kind = NeuronClient::InputKind::KeyDown;
     plus.key = NeuronClient::Key::Plus;
-    static_cast<void>(bench.Frame({plus, plus, plus, plus}));
+    NeuronClient::InputEvent up = plus;
+    up.kind = NeuronClient::InputKind::KeyUp;
+    static_cast<void>(bench.Frame({plus, up, plus, up, plus, up, plus, up}));
     const std::vector<GameApp::SceneDisc>& discs = bench.screen.Map().Scene().discs;
     const auto cradle = std::ranges::find(discs, std::optional<BodyId>{bench.cradle}, &GameApp::SceneDisc::body);
     Assert::IsTrue(cradle != discs.end() && !cradle->foldedInto.has_value(), L"Cradle drawn as its own");

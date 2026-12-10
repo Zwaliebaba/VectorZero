@@ -475,9 +475,18 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     {
       Route(frame, *planet.jump, shown->body);
     }
-    else if (planet.system)
+    else if (planet.system.has_value())
     {
+      // The rest of the gesture that went out is not the map's (M31).
       GlideOut(frame);
+      if (planet.system->gesture == OutGesture::Pinch)
+      {
+        m_map.SwallowTwoFingers();
+      }
+      else
+      {
+        m_map.SwallowWheel(planet.system->atMilliseconds > 0 ? planet.system->atMilliseconds : _wallMilliseconds);
+      }
     }
     // The clock reads to the minute, and a build's arc moves with it.
     const std::int64_t milliseconds = rail.now.InMilliseconds();

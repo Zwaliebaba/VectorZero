@@ -99,12 +99,19 @@ void InputScreen::Record(const NeuronClient::InputEvent& _event)
   case InputKind::Cancel:
     line = L"Cancelled";
     break;
+  case InputKind::TwoFingersUp:
+    line = L"Two fingers up";
+    break;
   case InputKind::Wheel:
     m_wheelNotches += _event.wheelNotches;
     line = std::format(L"Wheel {:+.2f} notches", _event.wheelNotches);
     break;
   case InputKind::KeyDown:
     line = _event.key == NeuronClient::Key::Number ? std::format(L"Key {}", _event.number) : std::format(L"Key {}", KeyName(_event.key));
+    break;
+  case InputKind::KeyUp:
+    line =
+      _event.key == NeuronClient::Key::Number ? std::format(L"Key {} up", _event.number) : std::format(L"Key {} up", KeyName(_event.key));
     break;
   }
   m_log.push_front(std::move(line));

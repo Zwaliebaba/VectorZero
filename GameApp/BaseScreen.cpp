@@ -694,20 +694,20 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
   }
   result.sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() || m_send.Request().has_value();
-  if (m_offersSystem && WentOut(_ui))
+  if (m_offersSystem)
   {
-    result.system = true;
+    result.system = WentOut(_ui);
   }
   result.pulsing = m_pulsing || m_rail.Marking();
   return result;
 }
 
-bool BaseScreen::WentOut(const NeuronClient::Ui& _ui) noexcept
+std::optional<OutToSystem> BaseScreen::WentOut(const NeuronClient::Ui& _ui) noexcept
 {
   // D165: the base has one zoom, so a pinch that closes past PINCH_OUT_TO_SYSTEM_SHARE of where it
   // started, or the wheel turned towards the player, is a pinch out past its widest. It goes out once
   // a gesture, and never scales the base on the way.
-  bool out = false;
+  std::optional<OutToSystem> out;
   for (const NeuronClient::InputEvent& event : _ui.Input())
   {
     switch (event.kind)
@@ -723,10 +723,18 @@ bool BaseScreen::WentOut(const NeuronClient::Ui& _ui) noexcept
       if (!m_wentOut && m_pinchShare <= PINCH_OUT_TO_SYSTEM_SHARE)
       {
         m_wentOut = true;
-        out = true;
+        out = OutToSystem{OutGesture::Pinch, event.timeMilliseconds};
       }
       break;
     case NeuronClient::InputKind::Wheel:
+      // Notches count within one turn of the wheel: after WHEEL_GESTURE_QUIET_MILLISECONDS with none,
+      // the count starts again (M32). A notch whose time is not known is taken as the same turn.
+      if (event.timeMilliseconds > 0 && m_wheelMilliseconds > 0 &&
+          event.timeMilliseconds - m_wheelMilliseconds > NeuronClient::WHEEL_GESTURE_QUIET_MILLISECONDS)
+      {
+        m_wheelNotches = 0.0f;
+      }
+      m_wheelMilliseconds = event.timeMilliseconds;
       if (event.wheelNotches > 0.0f)
       {
         m_wheelNotches = 0.0f;
@@ -736,7 +744,7 @@ bool BaseScreen::WentOut(const NeuronClient::Ui& _ui) noexcept
       if (m_wheelNotches >= WHEEL_OUT_TO_SYSTEM_NOTCHES)
       {
         m_wheelNotches = 0.0f;
-        out = true;
+        out = OutToSystem{OutGesture::Wheel, event.timeMilliseconds};
       }
       break;
     case NeuronClient::InputKind::Tap:
@@ -745,7 +753,9 @@ bool BaseScreen::WentOut(const NeuronClient::Ui& _ui) noexcept
     case NeuronClient::InputKind::Pan:
     case NeuronClient::InputKind::Twist:
     case NeuronClient::InputKind::Tilt:
+    case NeuronClient::InputKind::TwoFingersUp:
     case NeuronClient::InputKind::KeyDown:
+    case NeuronClient::InputKind::KeyUp:
       break;
     }
   }

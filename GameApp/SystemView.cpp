@@ -745,12 +745,58 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     const std::int64_t at = _event.timeMilliseconds > 0 ? std::min(_event.timeMilliseconds, m_clockMilliseconds) : m_clockMilliseconds;
     static_cast<void>(m_camera.Advance(at, system, seconds));
   };
+  // A held + or − zooms on at its rate, from the press, by no less than the press's step (M5).
+  if (m_heldZoom.has_value() && m_clockMilliseconds - m_heldZoom->heardMilliseconds > SYSTEM_VIEW_HELD_KEY_LOST_MILLISECONDS)
+  {
+    m_heldZoom.reset();
+  }
+  const auto holdTo = [&](std::int64_t _at)
+  {
+    if (!m_heldZoom.has_value())
+    {
+      return;
+    }
+    HeldZoom& held = *m_heldZoom;
+    const double wanted =
+      std::max(std::log(SYSTEM_VIEW_STEP_FACTOR),
+               held.logPerSecond * static_cast<double>(std::max<std::int64_t>(_at - held.sinceMilliseconds, 0)) / 1000.0);
+    if (wanted > held.appliedLog)
+    {
+      m_camera.ZoomBy((held.key == NeuronClient::Key::Plus ? 1.0 : -1.0) * (wanted - held.appliedLog), std::nullopt);
+      held.appliedLog = wanted;
+    }
+  };
+  const auto eventAt = [&](const NeuronClient::InputEvent& _event)
+  { return _event.timeMilliseconds > 0 ? std::min(_event.timeMilliseconds, m_clockMilliseconds) : m_clockMilliseconds; };
   bool tapped = false;
   std::optional<MapMark> tappedMark;
   for (const NeuronClient::InputEvent& event : _ui.Input())
   {
+    const bool twoFingers = event.kind == NeuronClient::InputKind::Pinch || event.kind == NeuronClient::InputKind::Twist ||
+                            event.kind == NeuronClient::InputKind::Tilt;
+    if (twoFingers && m_swallowTwoFingers)
+    {
+      continue; // the rest of the pinch that went out to the map (M31)
+    }
+    if (event.kind == NeuronClient::InputKind::Wheel && m_swallowWheelSince.has_value())
+    {
+      // The rest of the turn of the wheel that went out to the map, until the wheel is still (M31).
+      const std::int64_t at = eventAt(event);
+      if (at - *m_swallowWheelSince <= NeuronClient::WHEEL_GESTURE_QUIET_MILLISECONDS)
+      {
+        m_swallowWheelSince = at;
+        continue;
+      }
+      m_swallowWheelSince.reset();
+    }
     switch (event.kind)
     {
+    case NeuronClient::InputKind::Press:
+      m_swallowTwoFingers = false; // a press starts from no fingers down
+      break;
+    case NeuronClient::InputKind::TwoFingersUp:
+      m_swallowTwoFingers = false;
+      break;
     case NeuronClient::InputKind::Wheel:
       // Away from the player zooms in about the cursor; toward, out about the middle (D220, M10).
       if (onMap(event.position) && event.wheelNotches != 0.0f)
@@ -792,11 +838,33 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
         tappedMark = PickDrawn(event.position, target);
       }
       break;
+    case NeuronClient::InputKind::KeyUp:
+      if (m_heldZoom.has_value() && event.key == m_heldZoom->key)
+      {
+        advanceTo(event);
+        holdTo(eventAt(event));
+        m_heldZoom.reset();
+      }
+      break;
     case NeuronClient::InputKind::KeyDown:
       if (event.key == NeuronClient::Key::Plus || event.key == NeuronClient::Key::Minus)
       {
+        // A press steps; held, it zooms on at the rate that crosses from the first visit's scale to
+        // the widest in SYSTEM_VIEW_HELD_ZOOM_SPAN_SECONDS. A repeat adds nothing (M5).
         advanceTo(event);
-        m_camera.ZoomBy((event.key == NeuronClient::Key::Plus ? 1.0 : -1.0) * std::log(SYSTEM_VIEW_STEP_FACTOR), std::nullopt);
+        if (event.repeat)
+        {
+          if (m_heldZoom.has_value() && m_heldZoom->key == event.key)
+          {
+            holdTo(eventAt(event));
+            m_heldZoom->heardMilliseconds = eventAt(event);
+          }
+          break;
+        }
+        const double opening = m_opening.has_value() ? m_opening->logScale : OpeningPose(_feed, seconds).logScale;
+        const double span = std::max(std::log(m_camera.WidestMetersPerMillimeter()) - opening, std::log(SYSTEM_VIEW_STEP_FACTOR));
+        m_heldZoom = HeldZoom{event.key, eventAt(event), eventAt(event), span / SYSTEM_VIEW_HELD_ZOOM_SPAN_SECONDS, 0.0};
+        holdTo(eventAt(event));
       }
       else if (event.key == NeuronClient::Key::Q || event.key == NeuronClient::Key::E)
       {
@@ -852,6 +920,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     }
   }
   static_cast<void>(m_camera.Advance(m_clockMilliseconds, system, seconds));
+  holdTo(m_clockMilliseconds);
   if (tapped)
   {
     // A tap selects what it hit, any body, the star or a group's primary included, and moves nothing
@@ -918,7 +987,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     m_camera.Place(*m_pendingPose);
     m_pendingPose.reset();
   }
-  result.moving = m_camera.Advance(m_clockMilliseconds, system, seconds);
+  result.moving = m_camera.Advance(m_clockMilliseconds, system, seconds) || m_heldZoom.has_value();
   {
     // Level is offered while the view is turned or tilted off its default, and hides once nearly back (M24).
     const MapPose& shown = m_camera.Shown();

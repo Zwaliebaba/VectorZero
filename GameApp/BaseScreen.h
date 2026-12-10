@@ -17,15 +17,29 @@
 namespace GameApp
 {
 
+/// The gesture that took the base view out to the system map, for the map to swallow the rest of
+/// (Overhaul 2.19, M31).
+enum class OutGesture : std::uint8_t
+{
+  Pinch,
+  Wheel
+};
+
+struct OutToSystem
+{
+  OutGesture gesture = OutGesture::Pinch;
+  std::int64_t atMilliseconds = 0; // Wheel: when the notch that went out turned, on MonotonicMilliseconds; 0 when not known
+};
+
 /// What the base view asks of the client after a frame.
 struct BaseScreenResult
 {
-  bool close = false;           // "Briefing": back to the seat screens
-  bool queued = false;          // a build was queued, an answer or a ship sent, or an offer answered; the snapshot is out of date
-  bool sheetOpen = false;       // the site, answer, offer or send sheet is on screen
-  bool system = false;          // a pinch out past the base's widest: out to the system map (D165)
-  std::optional<RailJump> jump; // a card of the rail, for the system screen to route (SA.8); see RouteJumps
-  bool pulsing = false;         // LIVE or a job's head pulses on screen (D201): worth a redraw at the star's cadence
+  bool close = false;                // "Briefing": back to the seat screens
+  bool queued = false;               // a build was queued, an answer or a ship sent, or an offer answered; the snapshot is out of date
+  bool sheetOpen = false;            // the site, answer, offer or send sheet is on screen
+  std::optional<OutToSystem> system; // a pinch or the wheel out past the base's widest: out to the system map (D165)
+  std::optional<RailJump> jump;      // a card of the rail, for the system screen to route (SA.8); see RouteJumps
+  bool pulsing = false;              // LIVE or a job's head pulses on screen (D201): worth a redraw at the star's cadence
 };
 
 /// Where the base view put things on its last frame, for tests and for whoever must point at them.
@@ -178,7 +192,7 @@ private:
   void ShowQueue(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   void ShowShips(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// Whether this frame's input pinched or wheeled out past the base's widest (D165).
-  [[nodiscard]] bool WentOut(const NeuronClient::Ui& _ui) noexcept;
+  [[nodiscard]] std::optional<OutToSystem> WentOut(const NeuronClient::Ui& _ui) noexcept;
 
   SiteSheet m_sheet;
   AnswerSheet m_answer;
@@ -190,9 +204,10 @@ private:
   std::optional<double> m_pulseSeconds;            // the wall clock of the pulses, while the screen is awake (D201)
   bool m_pulsing = false;                          // something pulsed on this frame
   std::optional<CommonLogic::BodyId> m_outpost;
-  float m_pinchShare = 1.0f;   // how far the pinch under way has closed, of where it started
-  float m_wheelNotches = 0.0f; // the wheel towards the player, since the frame it last turned away
-  bool m_wentOut = false;      // this pinch has already gone out to the map
+  float m_pinchShare = 1.0f;            // how far the pinch under way has closed, of where it started
+  float m_wheelNotches = 0.0f;          // the wheel towards the player in this turn of it (M32)
+  std::int64_t m_wheelMilliseconds = 0; // when the wheel last turned, on MonotonicMilliseconds; 0 when not known
+  bool m_wentOut = false;               // this pinch has already gone out to the map
   EventRail m_rail;
   std::optional<std::uint32_t> m_selected;  // the site whose sheet is open, ringed on the body
   bool m_markQueue = false;                 // a card jumped to the queue
