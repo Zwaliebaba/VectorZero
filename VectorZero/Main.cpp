@@ -15,6 +15,7 @@
 #include "VisitsFile.h"
 #include "WallClock.h"
 
+#include <cstdint>
 #include <filesystem>
 #include <format>
 #include <optional>
@@ -75,10 +76,20 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
     {
       return std::nullopt;
     }
-    const GameApp::RunResume resumed{file->anchor, file->marks};
+    GameApp::RunResume resumed{file->anchor, file->marks};
     if (!run.Restore(std::move(file->universe), resumed.marks.delayScaleHundredths))
     {
       return std::nullopt;
+    }
+    // A stage-A save lifted into B's build resumes where it was saved, not weeks on, and the pause
+    // between the builds is logged (D155, SB.2).
+    if (run.RestoredFromStageA())
+    {
+      const std::int64_t wallNow = GameApp::WallClock::WallNow();
+      const std::int64_t pausedFrom = resumed.anchor.WallAt(run.Now());
+      run.NoteMilestone(GameApp::BuildPause(resumed.anchor, run.Now(), wallNow, GameApp::WallClock::UtcOffsetMinutesAt(pausedFrom),
+                                            GameApp::WallClock::UtcOffsetMinutesAt(wallNow)));
+      resumed.anchor = GameApp::ResumeWhereSaved(resumed.anchor, run.Now(), wallNow);
     }
     return resumed;
   };

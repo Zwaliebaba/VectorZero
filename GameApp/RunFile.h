@@ -1,10 +1,13 @@
 #pragma once
 
+#include "RunLog.h"
 #include "RunMarks.h"
 #include "SaveArchive.h"
+#include "SimTime.h"
 #include "WallClock.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -53,6 +56,17 @@ struct RunFile
   /// could not be moved.
   [[nodiscard]] static std::optional<std::filesystem::path> SetAside(const std::filesystem::path& _path);
 };
+
+/// The clock anchor of a run lifted from stage A's save into B's build (D155, SB.2): it resumes at
+/// _savedAt, the moment the run was saved, from _wallNow and at _saved's speed, instead of catching
+/// up the days between the two builds.
+[[nodiscard]] ClockAnchor ResumeWhereSaved(const ClockAnchor& _saved, CommonLogic::SimTime _savedAt, std::int64_t _wallNow) noexcept;
+
+/// The row of Milestones.csv that logs that pause (D155): at _savedAt, from the wall time _saved
+/// puts _savedAt at to _wallNow, each as the player's local time at its own offset. Its days do not
+/// count against returns, and Tools/G0Report leaves them out.
+[[nodiscard]] CommonLogic::MilestoneRecord BuildPause(const ClockAnchor& _saved, CommonLogic::SimTime _savedAt, std::int64_t _wallNow,
+                                                      std::int32_t _fromOffsetMinutes, std::int32_t _toOffsetMinutes);
 
 /// The log of the launches' own notes in a run folder: what was set aside, and why.
 inline constexpr const wchar_t* LAUNCH_LOG_FILE_NAME = L"Launch.log";

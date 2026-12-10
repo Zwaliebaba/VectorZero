@@ -25,6 +25,12 @@ CommonLogic::SimTime ClockAnchor::SimAt(std::int64_t _wallMilliseconds) const no
   return m_sim + CommonLogic::SimDuration::Milliseconds(elapsed * m_speedFactor);
 }
 
+std::int64_t ClockAnchor::WallAt(CommonLogic::SimTime _sim) const noexcept
+{
+  const std::int64_t ahead = std::max<std::int64_t>(0, (_sim - m_sim).InMilliseconds());
+  return m_wallMilliseconds + ahead / m_speedFactor;
+}
+
 void ClockAnchor::SetSpeed(std::int64_t _wallMilliseconds, std::int64_t _speedFactor) noexcept
 {
   m_sim = SimAt(_wallMilliseconds);

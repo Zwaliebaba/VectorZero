@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "RunFile.h"
+#include "RunLog.h"
 #include "RunMarks.h"
 #include "SaveArchive.h"
 #include "SimTime.h"
@@ -231,6 +232,32 @@ public:
     Assert::IsFalse(static_cast<bool>(std::getline(log, line)));
     log.close();
     std::filesystem::remove_all(folder);
+  }
+
+  // D155 (SB.2): a run lifted from stage A's save resumes where it was saved, from now, at its own
+  // speed, and the pause between the builds is a row of Milestones.csv in the player's local times.
+  TEST_METHOD(ALiftedRunResumesWhereItWasSavedAndLogsThePause)
+  {
+    constexpr std::int64_t SAVED_ANCHOR_WALL = 1'800'000'000'000;
+    const GameApp::ClockAnchor saved(SAVED_ANCHOR_WALL, CommonLogic::SimTime::Start(), 1);
+    const CommonLogic::SimTime savedAt = CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Days(6);
+    Assert::AreEqual(SAVED_ANCHOR_WALL + 6 * CommonLogic::MILLISECONDS_PER_DAY, saved.WallAt(savedAt));
+    Assert::AreEqual(SAVED_ANCHOR_WALL, saved.WallAt(CommonLogic::SimTime::Start() - CommonLogic::SimDuration::Hours(1)));
+
+    // Three weeks later the saved anchor would have caught them up; the lifted one starts again.
+    const std::int64_t now = saved.WallAt(savedAt) + 21 * CommonLogic::MILLISECONDS_PER_DAY;
+    Assert::IsTrue(saved.SimAt(now) == savedAt + CommonLogic::SimDuration::Days(21));
+    const GameApp::ClockAnchor resumed = GameApp::ResumeWhereSaved(saved, savedAt, now);
+    Assert::IsTrue(resumed.SimAt(now) == savedAt);
+    Assert::IsTrue(resumed.SimAt(now + 60'000) == savedAt + CommonLogic::SimDuration::Minutes(1));
+    Assert::AreEqual(std::int64_t{1}, resumed.SpeedFactor());
+
+    const CommonLogic::MilestoneRecord pause = GameApp::BuildPause(saved, savedAt, now, 60, 60);
+    Assert::AreEqual(std::string(CommonLogic::BUILD_PAUSE_MILESTONE), pause.milestone);
+    Assert::IsTrue(pause.at == savedAt);
+    Assert::AreEqual(std::string("paused from ") + CommonLogic::FormatLocalTime(saved.WallAt(savedAt), 60) + " to " +
+                       CommonLogic::FormatLocalTime(now, 60),
+                     pause.detail);
   }
 };
 

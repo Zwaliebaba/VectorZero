@@ -48,6 +48,9 @@
     <ClInclude Include="pch.h">
       <Filter>Build</Filter>
     </ClInclude>
+    <ClInclude Include="StageASave.h">
+      <Filter>Scenario</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="ChamberlainHintTests.cpp">
@@ -82,6 +85,9 @@
     </ClCompile>
     <ClCompile Include="FarpointTests.cpp">
       <Filter>Desk</Filter>
+    </ClCompile>
+    <ClCompile Include="CarriedSaveTests.cpp">
+      <Filter>Scenario</Filter>
     </ClCompile>
     <ClCompile Include="FirstSessionTests.cpp">
       <Filter>Scenario</Filter>

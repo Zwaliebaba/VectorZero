@@ -26,12 +26,8 @@ namespace
 // "VZSV" in the first four bytes of the file.
 constexpr std::uint32_t SAVE_MAGIC = 0x56535A56;
 
-// The universe format (ADR-006): the version of the universe's own save, counted apart from the
-// run-file frame around it. The loader reads this format and format 12, whose bytes differ only in
-// that a lone group names no parent and so orbits the star (D193, ADR-044); it refuses any other,
-// and a save is always written in this one.
-constexpr std::uint32_t UNIVERSE_FORMAT = 13;
-constexpr std::uint32_t OLDEST_UNIVERSE_FORMAT = 12;
+// The loader reads UNIVERSE_FORMAT and stage A's format, and refuses any other (SB.2).
+constexpr std::uint32_t OLDEST_UNIVERSE_FORMAT = STAGE_A_UNIVERSE_FORMAT;
 
 // The smallest a pool can be on disk: amount, rate, since, limit, resource, reserve, base rate, the
 // two flags and the two presence bytes of its predicted events.
@@ -1736,6 +1732,10 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   if (!_archive.IsGood())
   {
     return;
+  }
+  if (_archive.IsReading())
+  {
+    m_loadedFormat = version;
   }
 
   m_now.Serialize(_archive);

@@ -36,6 +36,9 @@ from pathlib import Path
 VISITS_FILE = 'Visits.csv'
 MILESTONES_FILE = 'Milestones.csv'
 FIRST_SESSION = 'first-session'
+BUILD_PAUSE = 'build-pause'
+# The detail of the pause between stage A's build and B's (D155, SB.2).
+PAUSE = re.compile(r'^paused from (\S+) to (\S+)$')
 DAYS_PER_WEEK = 7
 WEEKS_THROUGH_B = 4  # B runs to day 28 (D212)
 
@@ -94,6 +97,16 @@ def ReadVisits(_folder: Path) -> tuple[list, int]:
     first = visits[0].start_local.date()
     for visit in visits:
       visit.day = (visit.start_local.date() - first).days + 1
+    # The days between stage A's build and B's do not count against returns (D155): a visit after the
+    # pause is dated as if the run had gone on from the day it was saved.
+    pause = ReadMilestones(_folder).get(BUILD_PAUSE)
+    match = PAUSE.match(pause['detail']) if pause is not None else None
+    if match is not None:
+      paused, resumed = (datetime.datetime.fromisoformat(text) for text in match.groups())
+      skipped = (resumed.date() - paused.date()).days
+      for visit in visits:
+        if visit.start_local >= resumed:
+          visit.day -= skipped
   return visits, left_out
 
 

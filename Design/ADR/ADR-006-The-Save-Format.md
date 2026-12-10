@@ -421,6 +421,10 @@ Written with D193 (ADR-044), on 8 December 2026. A format-12 save now lives on t
 
 `GameLogicTests` holds it: the first week's base keeps Hollin as its parent across a save, and a save cut down to format 12 loads with its lone group round the star and saves again as format 13. A format-12 save with a negative period is refused, and so is a save of format 11.
 
+## Universe format 14: B's, lifting A's
+
+Written with SB.2 (ADR-053), on 10 December 2026. B's build writes format 14 and reads 14 and 13, stage A's, whose bytes it lifts unchanged: B's own state starts empty. It refuses format 12 and every other. B extends format 14 in place, by "What comes next" below, until a format-14 save leaves the repository. A lifted run's clock anchor follows D155: it resumes where it was saved, and the pause is logged.
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

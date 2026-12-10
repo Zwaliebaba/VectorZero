@@ -74,6 +74,10 @@ public:
   /// seat sends, since sending a standing answer is an order and no event.
   void CheckMilestones(const Universe& _universe, CommonLogic::SimTime _now);
 
+  /// Records _milestone as a row of Milestones.csv, as it is: one the run host knows of and the run
+  /// does not, such as the pause between stage A's build and B's (D155).
+  void Reached(CommonLogic::MilestoneRecord _milestone);
+
   /// The name a region goes by in Choices.csv.
   [[nodiscard]] std::string RegionName(CommonLogic::PlaceId _region) const;
 

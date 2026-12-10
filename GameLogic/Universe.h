@@ -30,6 +30,16 @@
 namespace GameLogic
 {
 
+/// The universe format of stage A's saves, the one G0's build writes (ADR-006, D142, D237). B's
+/// build lifts a save of it into its own format, and the run file's clock anchor follows D155.
+inline constexpr std::uint32_t STAGE_A_UNIVERSE_FORMAT = 13;
+
+/// The universe format (ADR-006): the version of the universe's own save, counted apart from the
+/// run-file frame around it. B's build writes format 14, and reads it and stage A's format 13, whose
+/// bytes it lifts as they are: B's own state starts empty, and B extends format 14 in place (SB.2,
+/// D142). A save is always written in this format.
+inline constexpr std::uint32_t UNIVERSE_FORMAT = 14;
+
 /// The simulation, run by events (MvpPlan 3.5, 3.6): the clock, the event queue, the generator,
 /// the pools, and the world with the views of its places. The orders of the seat join it in the
 /// stage that needs them.
@@ -511,6 +521,14 @@ public:
   /// A hash of the whole state, which is the hash of its save.
   [[nodiscard]] std::uint64_t StateHash() const;
 
+  /// The universe format the save it was loaded from was written in: STAGE_A_UNIVERSE_FORMAT for a
+  /// stage-A save lifted into B's build (SB.2), and this build's own otherwise, as for a universe
+  /// that was built rather than loaded. It is not saved.
+  [[nodiscard]] std::uint32_t LoadedFormat() const noexcept
+  {
+    return m_loadedFormat;
+  }
+
 private:
   friend class Governor;
   friend class Operation;
@@ -707,6 +725,7 @@ private:
   void ScheduleAlarms(std::uint32_t _pool, std::int64_t _amount, std::int64_t _rate);
 
   CommonLogic::SimTime m_now;
+  std::uint32_t m_loadedFormat = UNIVERSE_FORMAT;
   std::int32_t m_delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS;
   NeuronCore::Random m_random;
   EventQueue m_queue;

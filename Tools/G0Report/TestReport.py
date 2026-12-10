@@ -11,7 +11,9 @@ Each row's actions_taken is set by hand, since that week sends no orders: visits
 
 import contextlib
 import io
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -72,6 +74,23 @@ class ReportTests(unittest.TestCase):
     lines = output.getvalue().splitlines()
     self.assertEqual('   1       6 of 7       9      2', lines[2])
     self.assertEqual('   4       0 of 7       0      0', lines[5])
+
+  def test_the_days_of_the_pause_between_builds_do_not_count(self) -> None:
+    # D155: the run was saved on day 7 and lifted into B's build three weeks later. The visit after the
+    # pause is dated from the day the run was saved, so it falls on day 7, not in week 4.
+    with tempfile.TemporaryDirectory() as folder:
+      lifted = Path(folder)
+      shutil.copytree(FIXTURE, lifted, dirs_exist_ok=True)
+      with open(lifted / Report.VISITS_FILE, 'a', encoding='utf-8', newline='') as visits:
+        visits.write('11,+6d 01:00:00.000 Sun 20:00,+6d 01:10:00.000 Sun 20:10,600.000,0,0,0,no,no,yes,yes,yes,100,'
+                     '2027-01-04T08:00:00+01:00,2027-01-04T08:10:00+01:00\n')
+      with open(lifted / Report.MILESTONES_FILE, 'a', encoding='utf-8', newline='') as milestones:
+        milestones.write('build-pause,+6d 00:00:00.000 Sun 19:00,'
+                         'paused from 2026-12-13T19:00:00+01:00 to 2027-01-04T07:55:00+01:00\n')
+      report = Report.Measure(lifted)
+      self.assertEqual(7, next(visit for visit in report.visits if visit.number == 11).day)
+      self.assertEqual([2, 2, 1, 0, 1, 1, 3], report.per_day)
+      self.assertEqual(3, report.empty)
 
   def test_the_visits_header_is_the_writers(self) -> None:
     # GameAppTests' VisitLogTests pins the same header on the writer's side.

@@ -105,6 +105,10 @@ inline constexpr std::string_view MILESTONES_FILE_NAME = "Milestones.csv";
 /// standing answer (SA.10, ADR-038).
 inline constexpr std::string_view FIRST_SESSION_MILESTONE = "first-session";
 
+/// The pause between stage A's build and B's (D155, SB.2): when a stage-A save is lifted, the run
+/// resumes where it was saved, and this row says when the player's clock stopped and started again.
+inline constexpr std::string_view BUILD_PAUSE_MILESTONE = "build-pause";
+
 /// A moment a gate reads off a run, the first time the run reaches it (SA.10, ADR-038): its name,
 /// when, and what made it. A row of Milestones.csv, once for each name in a run.
 struct MilestoneRecord
