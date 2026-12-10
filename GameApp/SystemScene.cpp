@@ -24,8 +24,6 @@ constexpr double METERS_PER_AU = 1.495978707e11;
 constexpr double KILOMETERS_TO_METERS = 1'000.0;
 constexpr double SECONDS_PER_MINUTE = 60.0;
 constexpr double MINUTES_PER_HOUR = 60.0;
-/// A ring is sampled at this many points round, and its runs are cut where it leaves the camera's front.
-constexpr int RING_SAMPLES = 360;
 /// A sampled point this far off the view is too far to draw from: the run is cut there.
 constexpr float RING_FAR_PIXELS = 100'000.0f;
 constexpr double TAG_GAP_MILLIMETERS = 1.4;
@@ -44,6 +42,12 @@ constexpr int LEADER_DIRECTIONS = 8;
 {
   const float t = std::clamp((_value - _low) / (_high - _low), 0.0f, 1.0f);
   return t * t * (3.0f - 2.0f * t);
+}
+
+[[nodiscard]] double Smooth(double _low, double _high, double _value) noexcept
+{
+  const double t = std::clamp((_value - _low) / (_high - _low), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
 }
 
 [[nodiscard]] std::wstring Capitals(std::wstring _text)
@@ -148,6 +152,8 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     disc.radiusPixels =
       drawn.depth > 0.0 ? static_cast<float>(disc.radiusMillimeters * pixelsPerMillimeter * camera.Distance() / drawn.depth) : 0.0f;
     disc.point = disc.radiusPixels < static_cast<float>(SCENE_FINDABLE_MILLIMETERS * pixelsPerMillimeter);
+    disc.sphere = static_cast<float>(Smooth(SCENE_POINT_LEAST_MILLIMETERS * pixelsPerMillimeter,
+                                            SCENE_SPHERE_MOST_MILLIMETERS * pixelsPerMillimeter, static_cast<double>(disc.radiusPixels)));
     const double length = std::hypot(_at.x, _at.y);
     if (length > 0.0)
     {
@@ -267,12 +273,31 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     SceneRing drawn;
     drawn.centerMeters = _center;
     drawn.radiusMeters = _radiusMeters;
-    std::vector<NeuronClient::Point> run;
-    float left = RING_FAR_PIXELS;
-    float right = -RING_FAR_PIXELS;
-    for (int sample = 0; sample <= RING_SAMPLES; ++sample)
+    // Its size is the analytic diameter at its centre's depth, so that it fades alike on every device
+    // and at every turn (M41).
+    const NeuronClient::Projected middle = camera.Project({_center.x, _center.y, 0.0});
+    const double depth = middle.depth > 0.0 ? middle.depth : camera.Distance();
+    const double diameterPixels = 2.0 * _radiusMeters / camera.UnitsPerPixel() * camera.Distance() / depth;
+    drawn.diameterMillimeters = diameterPixels / pixelsPerMillimeter;
+    const double viewWidthMillimeters = viewport.width / pixelsPerMillimeter;
+    drawn.alpha = static_cast<float>(Smooth(RING_FADE_IN_LEAST_MILLIMETERS, RING_FADE_IN_MOST_MILLIMETERS, drawn.diameterMillimeters) *
+                                     (1.0 - Smooth(viewWidthMillimeters * RING_FADE_OUT_LEAST_WIDTHS,
+                                                   viewWidthMillimeters * RING_FADE_OUT_MOST_WIDTHS, drawn.diameterMillimeters))) *
+                  _weight;
+    if (drawn.alpha <= 0.005f)
     {
-      const double angle = 2.0 * std::numbers::pi * static_cast<double>(sample) / RING_SAMPLES;
+      return;
+    }
+    // As many samples as keep each chord within a quarter pixel of the curve (M41).
+    const double radiusPixels = diameterPixels * 0.5;
+    const int samples = radiusPixels > RING_SAGITTA_PIXELS * 2.0
+                          ? std::clamp(static_cast<int>(std::ceil(std::numbers::pi / std::acos(1.0 - RING_SAGITTA_PIXELS / radiusPixels))),
+                                       RING_LEAST_SAMPLES, RING_MOST_SAMPLES)
+                          : RING_LEAST_SAMPLES;
+    std::vector<NeuronClient::Point> run;
+    for (int sample = 0; sample <= samples; ++sample)
+    {
+      const double angle = 2.0 * std::numbers::pi * static_cast<double>(sample) / samples;
       const NeuronClient::Projected point =
         camera.Project({_center.x + _radiusMeters * std::cos(angle), _center.y + _radiusMeters * std::sin(angle), 0.0});
       const bool usable = point.depth > 0.0 && std::abs(point.pixel.x) < RING_FAR_PIXELS && std::abs(point.pixel.y) < RING_FAR_PIXELS;
@@ -285,19 +310,13 @@ SystemScene BuildSystemScene(const SceneInput& _input)
         run.clear();
         continue;
       }
-      left = std::min(left, point.pixel.x);
-      right = std::max(right, point.pixel.x);
       run.push_back(point.pixel);
     }
     if (run.size() > 1)
     {
       drawn.runs.push_back(std::move(run));
     }
-    const float extent = right - left;
-    drawn.alpha = Smooth(RING_FADE_IN_LEAST_PIXELS, RING_FADE_IN_MOST_PIXELS, extent) *
-                  (1.0f - Smooth(viewport.width * RING_FADE_OUT_LEAST_WIDTHS, viewport.width * RING_FADE_OUT_MOST_WIDTHS, extent)) *
-                  _weight;
-    if (drawn.alpha > 0.005f && !drawn.runs.empty())
+    if (!drawn.runs.empty())
     {
       scene.rings.push_back(std::move(drawn));
     }
@@ -335,9 +354,13 @@ SystemScene BuildSystemScene(const SceneInput& _input)
   const auto starIndex = static_cast<std::size_t>(
     std::ranges::find_if(scene.discs, [](const SceneDisc& _disc) { return _disc.kind == SceneDiscKind::Star; }) - scene.discs.begin());
   const SceneDisc& star = scene.discs[starIndex];
-  const bool starInView = star.depth > 0.0 && star.pixel.x > -star.radiusPixels && star.pixel.x < viewport.width + star.radiusPixels &&
-                          star.pixel.y > -star.radiusPixels && star.pixel.y < viewport.height + star.radiusPixels;
-  if (!starInView)
+  // e: how far the star's centre lies outside the view, in its glow's reach (M42). Behind the camera
+  // it is as far as can be.
+  const double glowReach = star.radiusPixels * SCENE_CORONA_REACH_SHARE + SCENE_CORONA_REACH_MILLIMETERS * pixelsPerMillimeter;
+  const double outsideX = std::max({0.0, -static_cast<double>(star.pixel.x), static_cast<double>(star.pixel.x - viewport.width)});
+  const double outsideY = std::max({0.0, -static_cast<double>(star.pixel.y), static_cast<double>(star.pixel.y - viewport.height)});
+  const double outside = star.depth > 0.0 ? std::hypot(outsideX, outsideY) / std::max(glowReach, 1.0) : SCENE_STAR_EDGE_MOST_OUTSIDE * 10.0;
+  if (outside > SCENE_STAR_EDGE_LEAST_OUTSIDE)
   {
     const float middleX = viewport.width * 0.5f;
     const float middleY = viewport.height * 0.5f;
@@ -355,6 +378,9 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     const double fromHome = std::hypot(home.value_or(CommonLogic::Vec2{}).x, home.value_or(CommonLogic::Vec2{}).y);
     scene.starEdge = SceneStarEdge{{middleX + dx / reach, middleY + dy / reach},
                                    std::format(L"{}  {:.1f} AU", Capitals(_input.starName), fromHome / METERS_PER_AU)};
+    scene.starEdge->outside = outside;
+    scene.starEdge->glow = static_cast<float>(Smooth(SCENE_STAR_EDGE_LEAST_OUTSIDE, SCENE_STAR_EDGE_MOST_OUTSIDE, outside));
+    scene.starEdge->tagged = outside > SCENE_STAR_EDGE_TAG_OUTSIDE;
   }
 
   // ── Tags, placed greedily: the star, then primaries and planets, then moons ───────────────────
@@ -380,7 +406,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     order.emplace_back(disc.kind == SceneDiscKind::Star ? 0 : homeBase ? 1 : moon ? 3 : 2, index);
   }
   std::ranges::stable_sort(order, {}, &std::pair<int, std::size_t>::first);
-  if (scene.starEdge.has_value())
+  if (scene.starEdge.has_value() && scene.starEdge->tagged)
   {
     // The star's tag along the edge it lies beyond, slid along it until it is clear of the discs.
     const NeuronClient::Size size = _input.measure(scene.starEdge->text, false);

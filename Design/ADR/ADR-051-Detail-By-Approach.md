@@ -22,6 +22,19 @@ ADR-050 left the map one continuous view, but its detail still switched by the f
 - Pips stand at least 1 mm apart. Where two would crowd, the first kept stays and the other is only counted. The order is the seat's moon, then the selection, then the nearer.
 - A folded moon is selected through its pip while its primary is drawn at least 2 mm in radius. A folded, selected moon keeps its brackets on its pip.
 
+**A body's sphere and its point mark cross-fade** over 0.5 to 0.7 mm of drawn radius, at weights that add up to one (M39). Its tap target is the same throughout.
+
+**Rings fade by their size in millimetres and are drawn once** (M41).
+- A ring's size is its analytic diameter at its centre's depth, in millimetres. Its opacity is smoothstep(1.3, 4.3 mm) × (1 − smoothstep(12, 40 view widths)), times its moon's w.
+- It is sampled finely enough that no chord strays more than a quarter pixel from the curve: max(32, π / acos(1 − 0.25 / R)) samples, up to 4,096.
+- It is drawn as a hairline polyline, 0.12 mm wide and at least 1 px, in `mutedText`, with chords of at least 4 px.
+- **A new shape kind carries it.** `ShapeKind::Chord`, 18, is a line with flat ends whose length is half-open: it owns the pixels whose foot falls in [from, to). `DrawList::Polyline` emits a ring's chords end to end, so two chords that meet do not both cover the joint. A translucent ring is as bright at its joints as between them. Before this, a ring was 360 round-capped segments whose caps overlapped at every joint.
+
+**The star hands off between its corona and the edge** (M42).
+- e is the distance of the star's centre outside the view, in units of its glow's reach, 6 radii and 6 mm. Behind the camera it is as large as can be.
+- The edge light has strength smoothstep(0.3, 1.0, e), and is drawn under the rings and the bodies.
+- The tag "VALEN n AU" moves to the edge beyond e = 0.5. Within the view the star is tagged where it stands, so it is never tagged twice.
+
 **A latch for Recenter too.** Recenter lights beyond 2 mm off its target and goes dark again only within 1 mm (M40). Level already switched at 5° and 3°.
 
 ## Readings
@@ -33,6 +46,9 @@ Where the design left a choice, this is what was built:
 - **"Saved with the session's pose" is the pose a glide in leaves from.** That is the only pose ADR-050 saves. Like that pose, the latches last as long as the `SystemView`, which is the process.
 - **The crumb and Hollin's count read the latch.** Both read a moon's `foldedInto`, which is now the latch's output, so they move with it, as ADR-050 deferred to here.
 - **The pip's look** is a dot 0.35 mm in radius, in the point marks' colour. The art pass is PR 4's.
+- **A ring at full is not opaque.** M41 names the colour, `mutedText`, and gives the fade, but not the opacity at full. The ring's 0.42 from before was kept as its peak, so a fully faded-in ring is `mutedText` at 0.42. The art pass, AC-7 and AC-8, settles it.
+- **M42's distance on the edge tag** stays as it was: from the outpost, or else the seat's place, the same "home" every tag measures from.
+- **The corona's reach moved to the scene**, as `SCENE_CORONA_REACH_SHARE` and `SCENE_CORONA_REACH_MILLIMETERS`, because e is the scene's to compute. The values are unchanged.
 
 ## How it was measured
 
@@ -60,18 +76,24 @@ The suites:
 
 | Suite | Passed |
 |---|---|
-| SystemSceneTests | 12 of 12 |
+| SystemSceneTests | 15 of 15 |
 | SystemScreenTests | 70 of 70 |
 | SystemCameraTests | 20 of 20 |
 | MapScreenTests | 17 of 17 |
 | BaseViewTests | 41 of 41 |
 | MapIntentTests | 5 of 5 |
+| DrawListTests | 11 of 11 |
+| MapCameraTests, MapLabelsTests, MapMarksTests, MapTransitTests, FramingTests, OutpostCuesTests, VisitTrackerTests, GestureRecognizerTests | all |
 
 Mutations each failed the test meant to catch them:
 - dropping the fold latch fails `AFoldSwitchesOnceUnderAWobble`;
 - dropping the fading disc's pick fails `APickChangesOnceInAOneWayPinch`;
 - dropping Recenter's second threshold fails `RecenterLightsBeyondTwoMillimetresAndDimsWithinOne`;
-- not restoring the latches with the pose fails `TheLatchesComeBackWithThePose`.
+- not restoring the latches with the pose fails `TheLatchesComeBackWithThePose`;
+- measuring a ring's diameter in a fixed pixel density fails `RingsFadeInMillimetres`;
+- tagging the star at the edge from e = 0.3 fails `TheStarHandsOff`.
+
+**`ShapePS.hlsl` was not compiled here.** There is no shader compiler on the Linux stand-in, so the chord's pixel shader was reviewed but not built. CI's shader step compiles it. The preview renderer draws a chord as a capless line, so the captures show its shape but not its blending.
 
 ## Open
 

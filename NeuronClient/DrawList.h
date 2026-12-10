@@ -7,6 +7,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,6 +36,7 @@ enum class ShapeKind : std::uint32_t
   Photosphere = 15,   // the star's surface (StarPS.hlsl), drawn by the stars pipeline
   Corona = 16,        // the star's corona (StarPS.hlsl), drawn by the additive pipeline
   Backdrop = 17,      // the 3D system view's nebula and starfield (BackdropPS.hlsl), over a whole rectangle
+  Chord = 18,         // a line between two points with flat ends, its length half-open: a polyline's pieces meet without overlapping
 };
 
 /// Illustrative spherical material; it changes no world geometry or physics.
@@ -182,6 +184,10 @@ public:
   void FillPlanet(Point _center, float _radiusPixels, PlanetMaterial _material, Color _color, float _lightRight, float _lightUp,
                   float _lightToward);
   void Line(Point _from, Point _to, float _widthPixels, Color _color);
+  /// A line through _points in order, drawn once: its pieces have flat ends and own the pixels from
+  /// their start up to their end, so a translucent line is as bright at its joints as between them
+  /// (ADR-051). Pieces shorter than _leastChordPixels are merged into the next.
+  void Polyline(std::span<const Point> _points, float _widthPixels, Color _color, float _leastChordPixels = 0.0f);
   void Text(std::wstring_view _text, const TextStyle& _style, const Rect& _bounds, Color _color);
 
   /// Adds everything _other draws after what this list draws, in its order (ADR-022).

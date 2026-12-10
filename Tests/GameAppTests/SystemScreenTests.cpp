@@ -266,7 +266,7 @@ public:
     const std::pair<float, float> atHome = home.value_or(std::pair{0.0f, 0.0f});
     Assert::IsTrue(sceneStar().has_value());
     Assert::AreEqual(static_cast<double>(sceneStar().value_or(0.0f)), static_cast<double>(atHome.first), 1e-3, L"As the scene sizes it");
-    Assert::IsTrue(atHome.second >= atHome.first * GameApp::SYSTEM_VIEW_CORONA_REACH_SHARE, L"Its glow reaches several radii");
+    Assert::IsTrue(atHome.second >= atHome.first * GameApp::SCENE_CORONA_REACH_SHARE, L"Its glow reaches several radii");
 
     static_cast<void>(bench.Tap(L"−"));
     static_cast<void>(bench.Settle());

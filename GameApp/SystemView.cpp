@@ -64,7 +64,10 @@ constexpr Color TAG_NAME_COLOR = {0.925f, 0.941f, 0.965f, 1.0f};
 constexpr Color TAG_LINE_COLOR = {0.627f, 0.690f, 0.769f, 1.0f};
 constexpr Color STAR_TAG_COLOR = {1.0f, 0.839f, 0.588f, 1.0f};
 /// The rings: thin, pale and slightly blue (2.18).
-constexpr Color RING_COLOR = {0.55f, 0.70f, 0.90f, 0.42f};
+/// An orbit is a hairline in mutedText (M41), at most this opaque where it is fully faded in.
+constexpr float RING_PEAK_ALPHA = 0.42f;
+constexpr double RING_WIDTH_MILLIMETERS = 0.12;
+constexpr float RING_LEAST_CHORD_PIXELS = 4.0f;
 /// A body too small to draw is a point with a ring round it (2.18).
 constexpr Color POINT_COLOR = {0.784f, 0.843f, 0.922f, 0.90f};
 constexpr float POINT_RING_SHARE = 2.6f;
@@ -1265,7 +1268,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                            disc.pixel.x + map.left + disc.radiusPixels, disc.pixel.y + map.top + disc.radiusPixels});
     }
   }
-  if (m_scene.starEdge.has_value())
+  if (m_scene.starEdge.has_value() && m_scene.starEdge->tagged)
   {
     const Rect& rect = m_scene.starEdge->rect;
     sceneTags.push_back({rect.left + map.left, rect.top + map.top, rect.right + map.left, rect.bottom + map.top});
@@ -1512,19 +1515,48 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   draw.SetViewBasis(SkyBasis(camera));
   draw.FillBackdrop(map, static_cast<float>(camera.FocalPixels()), Color{1.0f, 1.0f, 1.0f, 1.0f});
   draw.SetViewBasis({});
+  if (m_scene.starEdge.has_value() && m_scene.starEdge->glow > 0.0f)
+  {
+    // Off the view, the star's light rises from the edge it lies beyond, under the rings and the
+    // bodies, as it fades in past the corona's reach (M42).
+    const Point at = {m_scene.starEdge->pixel.x + map.left, m_scene.starEdge->pixel.y + map.top};
+    draw.FillGlow(at, std::min(viewport.width, viewport.height) * EDGE_LIGHT_SHARE,
+                  EDGE_LIGHT_COLOR.WithAlpha(EDGE_LIGHT_COLOR.alpha * m_scene.starEdge->glow));
+  }
+  // Each ring once, as hairline polylines cut where they leave the view (M41).
+  const float ringWidth = std::max(1.0f, _ui.Pixels(RING_WIDTH_MILLIMETERS));
+  const float leastChord = RING_LEAST_CHORD_PIXELS;
+  std::vector<Point> piece;
   for (const SceneRing& ring : m_scene.rings)
   {
+    const Color color = theme.mutedText.WithAlpha(theme.mutedText.alpha * RING_PEAK_ALPHA * ring.alpha);
     for (const std::vector<Point>& run : ring.runs)
     {
+      piece.clear();
       for (std::size_t index = 1; index < run.size(); ++index)
       {
-        const auto segment = NeuronClient::ClipToRect({run[index - 1].x + map.left, run[index - 1].y + map.top},
-                                                      {run[index].x + map.left, run[index].y + map.top}, map);
-        if (segment.has_value())
+        const Point from = {run[index - 1].x + map.left, run[index - 1].y + map.top};
+        const Point to = {run[index].x + map.left, run[index].y + map.top};
+        const auto segment = NeuronClient::ClipToRect(from, to, map);
+        if (!segment.has_value())
         {
-          draw.Line(segment->first, segment->second, 1.0f, RING_COLOR.WithAlpha(RING_COLOR.alpha * ring.alpha));
+          draw.Polyline(piece, ringWidth, color, leastChord);
+          piece.clear();
+          continue;
+        }
+        if (piece.empty() || piece.back().x != segment->first.x || piece.back().y != segment->first.y)
+        {
+          draw.Polyline(piece, ringWidth, color, leastChord);
+          piece.assign(1, segment->first);
+        }
+        piece.push_back(segment->second);
+        if (segment->second.x != to.x || segment->second.y != to.y)
+        {
+          draw.Polyline(piece, ringWidth, color, leastChord);
+          piece.clear();
         }
       }
+      draw.Polyline(piece, ringWidth, color, leastChord);
     }
   }
   const NeuronClient::ViewBasis bodyBasis = BodyBasis(camera);
@@ -1541,7 +1573,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     }
     const Point at = {disc.pixel.x + map.left, disc.pixel.y + map.top};
     const float reach = disc.kind == SceneDiscKind::Star
-                          ? disc.radiusPixels * SYSTEM_VIEW_CORONA_REACH_SHARE + _ui.Pixels(SYSTEM_VIEW_CORONA_REACH_MILLIMETERS)
+                          ? disc.radiusPixels * SCENE_CORONA_REACH_SHARE + _ui.Pixels(SCENE_CORONA_REACH_MILLIMETERS)
                           : std::max(disc.radiusPixels, findable * POINT_RING_SHARE);
     if (at.x + reach < map.left || at.x - reach > map.right || at.y + reach < map.top || at.y - reach > map.bottom)
     {
@@ -1556,13 +1588,18 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       continue;
     }
     const float fade = distant(disc) ? FAR_FADE : 1.0f;
-    if (disc.point)
+    // The point mark and the sphere cross-fade by the drawn radius (M39).
+    if (disc.sphere < 0.99f)
     {
-      const float pointAlpha = (distant(disc) ? FAR_TAG_ALPHA : 1.0f) * disc.weight;
+      const float pointAlpha = (distant(disc) ? FAR_TAG_ALPHA : 1.0f) * disc.weight * (1.0f - disc.sphere);
       draw.FillCircle(at, findable, POINT_COLOR.WithAlpha(POINT_COLOR.alpha * pointAlpha));
       draw.StrokeCircle(at, findable * POINT_RING_SHARE, 1.0f, POINT_COLOR.WithAlpha(0.45f * pointAlpha));
+    }
+    if (disc.sphere < 0.01f)
+    {
       continue;
     }
+    const float sphereAlpha = disc.weight * disc.sphere;
     const SurfaceLook look = SurfaceFor(disc.name);
     using NeuronClient::SurfacePalette;
     const Color air = look.palette == SurfacePalette::Rust       ? Color{0.65f, 0.35f, 0.19f, 0.12f}
@@ -1571,11 +1608,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                                                                  : Color{0.0f, 0.0f, 0.0f, 0.0f};
     if (air.alpha > 0.0f && fade >= 1.0f && disc.radiusPixels > _ui.Pixels(HALO_LEAST_MILLIMETERS))
     {
-      draw.FillGlow(at, disc.radiusPixels * HALO_SCALE, air.WithAlpha(air.alpha * disc.weight));
+      draw.FillGlow(at, disc.radiusPixels * HALO_SCALE, air.WithAlpha(air.alpha * sphereAlpha));
     }
     draw.SetViewBasis(bodyBasis);
     draw.FillSurface(at, disc.radiusPixels, look.palette, look.seed,
-                     Color{fade, fade, fade, (fade < 1.0f ? FAR_ALPHA : 1.0f) * disc.weight}, static_cast<float>(disc.light.right),
+                     Color{fade, fade, fade, (fade < 1.0f ? FAR_ALPHA : 1.0f) * sphereAlpha}, static_cast<float>(disc.light.right),
                      static_cast<float>(disc.light.up), static_cast<float>(disc.light.toward));
     draw.SetViewBasis({});
   }
@@ -1591,12 +1628,6 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                         POINT_COLOR.WithAlpha(POINT_COLOR.alpha * disc.pipAlpha * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
       }
     }
-  }
-  if (m_scene.starEdge.has_value())
-  {
-    // Off the view, the star's light rises from the edge it lies beyond (2.18).
-    const Point at = {m_scene.starEdge->pixel.x + map.left, m_scene.starEdge->pixel.y + map.top};
-    draw.FillGlow(at, std::min(viewport.width, viewport.height) * EDGE_LIGHT_SHARE, EDGE_LIGHT_COLOR);
   }
 
   // The seat's orders in flight, at light speed, and its ships' courses, on the plane.
@@ -1747,7 +1778,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       }
     }
   }
-  if (m_scene.starEdge.has_value())
+  if (m_scene.starEdge.has_value() && m_scene.starEdge->tagged)
   {
     const Rect& rect = m_scene.starEdge->rect;
     draw.Text(m_scene.starEdge->text, lineStyle,
@@ -1846,7 +1877,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       Row{1, MarkShape::Disc, TAG_NAME_COLOR,
           L"A body, drawn larger than true and lit from the star. A bigger body is always drawn bigger."},
       Row{2, MarkShape::Disc, POINT_COLOR, L"A body too small to draw at this zoom."},
-      Row{3, MarkShape::Disc, RING_COLOR, L"An orbit."},
+      Row{3, MarkShape::Disc, theme.mutedText, L"An orbit."},
       Row{4, MarkShape::Square, MARK_SHIP_COLOR, L"One of your ships; hollow until an order to it is confirmed."},
       Row{4, MarkShape::Disc, MARK_CONTACT_COLOR, L"A contact in sight."},
       Row{4, MarkShape::Ring, MARK_CONTACT_COLOR, L"A contact on rails, dark along its line."},

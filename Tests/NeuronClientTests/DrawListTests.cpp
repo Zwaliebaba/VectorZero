@@ -200,6 +200,27 @@ public:
     Assert::AreEqual(0.6f, draw.Shapes()[1].thickness, 1e-6f);
   }
 
+  TEST_METHOD(APolylineIsChordsEndToEndThatSkipTheShortOnes)
+  {
+    // ADR-051: a ring is one polyline of flat-ended chords, each starting where the last ended, so
+    // none overlaps the next; a piece shorter than the least chord is merged into the next.
+    NeuronClient::DrawList draw;
+    const std::vector<NeuronClient::Point> points = {{0, 0}, {10, 0}, {11, 0}, {20, 0}, {20, 10}};
+    draw.Polyline(points, 1.0f, {1, 1, 1, 0.5f}, 4.0f);
+    const std::vector<NeuronClient::ShapeInstance>& shapes = draw.Shapes();
+    Assert::AreEqual(std::size_t{3}, shapes.size());
+    for (const NeuronClient::ShapeInstance& shape : shapes)
+    {
+      Assert::IsTrue(shape.kind == NeuronClient::ShapeKind::Chord);
+      Assert::AreEqual(0.5, static_cast<double>(shape.radius), 1e-6);
+    }
+    Assert::AreEqual(10.0, static_cast<double>(shapes[0].x1), 1e-6);
+    Assert::AreEqual(10.0, static_cast<double>(shapes[1].x0), 1e-6, L"Each chord starts where the last ended");
+    Assert::AreEqual(20.0, static_cast<double>(shapes[1].x1), 1e-6, L"The 1 px piece is merged");
+    Assert::AreEqual(10.0, static_cast<double>(shapes[2].y1), 1e-6, L"The last point is always reached");
+    Assert::AreEqual(1u, static_cast<unsigned>(draw.Batches().size()));
+  }
+
   TEST_METHOD(ACircleIsABoxRoundedByItsRadius)
   {
     NeuronClient::DrawList draw;

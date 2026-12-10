@@ -60,10 +60,6 @@ inline constexpr double SYSTEM_VIEW_BACK_ON_TARGET_MILLIMETERS = 1.0;
 /// second (M24).
 inline constexpr double SYSTEM_VIEW_LEVEL_SHOW_DEGREES = 5.0;
 inline constexpr double SYSTEM_VIEW_LEVEL_HIDE_DEGREES = 3.0;
-/// The star's glow reaches this many radii of its disc, and this much more (2.18: a strong glow,
-/// several radii, always visible).
-inline constexpr float SYSTEM_VIEW_CORONA_REACH_SHARE = 6.0f;
-inline constexpr double SYSTEM_VIEW_CORONA_REACH_MILLIMETERS = 6.0;
 
 /// The 3D system view (D200, Overhaul 2.18, ADR-045): the system screen's map. A perspective camera
 /// over the system's plane, tilted and turned, shows the star, every body as a lit sphere sized by

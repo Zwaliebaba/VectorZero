@@ -247,6 +247,37 @@ void DrawList::Line(Point _from, Point _to, float _widthPixels, Color _color)
   AddShape(shape, _color);
 }
 
+void DrawList::Polyline(std::span<const Point> _points, float _widthPixels, Color _color, float _leastChordPixels)
+{
+  if (_points.size() < 2 || _color.alpha <= 0.0f)
+  {
+    return;
+  }
+  ShapeInstance shape;
+  shape.radius = std::max(0.0f, _widthPixels) * 0.5f;
+  shape.kind = ShapeKind::Chord;
+  Point from = _points.front();
+  for (std::size_t index = 1; index < _points.size(); ++index)
+  {
+    const Point to = _points[index];
+    const bool last = index + 1 == _points.size();
+    if (!last && std::hypot(to.x - from.x, to.y - from.y) < _leastChordPixels)
+    {
+      continue;
+    }
+    if (to.x == from.x && to.y == from.y)
+    {
+      continue;
+    }
+    shape.x0 = from.x;
+    shape.y0 = from.y;
+    shape.x1 = to.x;
+    shape.y1 = to.y;
+    AddShape(shape, _color);
+    from = to;
+  }
+}
+
 void DrawList::Text(std::wstring_view _text, const TextStyle& _style, const Rect& _bounds, Color _color)
 {
   if (_text.empty() || _color.alpha <= 0.0f)

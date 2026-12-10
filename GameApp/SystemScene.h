@@ -44,14 +44,32 @@ inline constexpr float SCENE_DRAWN_WEIGHT = 0.01f;
 /// the count (M38); and it takes a tap only while the primary is drawn at least this large in radius.
 inline constexpr double SCENE_PIP_APART_MILLIMETERS = 1.0;
 inline constexpr double SCENE_PIP_PICKABLE_MILLIMETERS = 2.0;
+/// A body's sphere and its point mark cross-fade between these drawn radii (M39).
+inline constexpr double SCENE_POINT_LEAST_MILLIMETERS = 0.5;
+inline constexpr double SCENE_SPHERE_MOST_MILLIMETERS = 0.7;
+/// The star's glow reaches this many radii of its disc, and this much more (2.18: a strong glow,
+/// several radii, always visible).
+inline constexpr float SCENE_CORONA_REACH_SHARE = 6.0f;
+inline constexpr double SCENE_CORONA_REACH_MILLIMETERS = 6.0;
+/// Off the view, by e, the star's centre's distance outside it in units of its glow's reach (M42):
+/// its light rises at the edge from e of the first to full at the second, and its tag shows at the
+/// edge beyond the third.
+inline constexpr double SCENE_STAR_EDGE_LEAST_OUTSIDE = 0.3;
+inline constexpr double SCENE_STAR_EDGE_MOST_OUTSIDE = 1.0;
+inline constexpr double SCENE_STAR_EDGE_TAG_OUTSIDE = 0.5;
 /// A body whose radius is not modelled, as in Arden.
 inline constexpr double SCENE_UNMODELLED_RADIUS_KILOMETERS = 1'000.0;
-/// A ring fades in between these widths on the screen, in pixels, and out between these many
-/// screen widths, where it is near a straight line across the view.
-inline constexpr float RING_FADE_IN_LEAST_PIXELS = 12.0f;
-inline constexpr float RING_FADE_IN_MOST_PIXELS = 40.0f;
-inline constexpr float RING_FADE_OUT_LEAST_WIDTHS = 12.0f;
-inline constexpr float RING_FADE_OUT_MOST_WIDTHS = 40.0f;
+/// A ring fades in between these diameters, in millimetres as drawn at its centre's depth, and out
+/// between these many view widths, where it is near a straight line across the view (M41).
+inline constexpr double RING_FADE_IN_LEAST_MILLIMETERS = 1.3;
+inline constexpr double RING_FADE_IN_MOST_MILLIMETERS = 4.3;
+inline constexpr double RING_FADE_OUT_LEAST_WIDTHS = 12.0;
+inline constexpr double RING_FADE_OUT_MOST_WIDTHS = 40.0;
+/// A ring is sampled finely enough that no chord strays more than this from the true curve, in
+/// pixels, and at least RING_LEAST_SAMPLES times round (M41).
+inline constexpr double RING_SAGITTA_PIXELS = 0.25;
+inline constexpr int RING_LEAST_SAMPLES = 32;
+inline constexpr int RING_MOST_SAMPLES = 4'096;
 
 /// The drawn radius in millimetres of a thing _radiusKilometers in true radius, at _metersPerMillimeter.
 [[nodiscard]] double SceneRadiusMillimeters(double _radiusKilometers, double _metersPerMillimeter) noexcept;
@@ -76,6 +94,7 @@ struct SceneDisc
   float radiusPixels = 0.0f;
   double radiusMillimeters = 0.0;
   bool point = false;                     // drawn as a findable point, not a sphere
+  float sphere = 1.0f;                    // how much it is drawn as a sphere; its point mark takes the rest (M39)
   NeuronClient::ViewVector light;         // to the star, as the viewer sees it (D189, D193)
   std::size_t foldedMoons = 0;            // Primary: the moons folded into it, too near to draw apart
   std::optional<std::size_t> foldedInto;  // Body: the primary it is folded into, an index into the scene's discs
@@ -101,6 +120,7 @@ struct SceneRing
 {
   CommonLogic::Vec2 centerMeters;
   double radiusMeters = 0.0;
+  double diameterMillimeters = 0.0;                   // as drawn at its centre's depth
   float alpha = 0.0f;                                 // after the fade
   std::vector<std::vector<NeuronClient::Point>> runs; // the parts in front of the camera, each a polyline
 };
@@ -122,6 +142,9 @@ struct SceneStarEdge
   NeuronClient::Point pixel;
   std::wstring text;
   NeuronClient::Rect rect; // the tag, along the edge and clear of the discs
+  double outside = 0.0;    // e of M42
+  float glow = 0.0f;       // the edge light's strength
+  bool tagged = false;     // whether the tag shows
 };
 
 /// What the 3D system view draws on one frame (ADR-045), as plain data. Built only from the seat's

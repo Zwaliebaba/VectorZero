@@ -409,6 +409,8 @@ def DrawShape(_draw, _item, _layer):
     _draw.line([x0, y0, x1, y1], fill=color, width=max(1, int(round(radius * 2))))
     for x, y in ((x0, y0), (x1, y1)):
       _draw.ellipse([x - radius, y - radius, x + radius, y + radius], fill=color)
+  elif kind == 18:  # a polyline's chord, flat ends
+    _draw.line([x0, y0, x1, y1], fill=color, width=max(1, int(round(radius * 2))))
   elif kind == 15:  # a star's photosphere, drawn by the stars pipeline
     star = PhotosphereImage(round(x1 - x0, 3), round(thickness, 4), tuple(_item['c']))
     _layer.alpha_composite(star, (int(math.floor(x0)), int(math.floor(y0))))

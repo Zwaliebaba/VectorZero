@@ -449,6 +449,143 @@ public:
     Assert::IsTrue(pips > 0, L"Some pips were drawn");
   }
 
+  TEST_METHOD(RingsFadeInMillimetres)
+  {
+    // M41: a ring's size is its diameter in millimetres at its centre's depth, so the same ring at the
+    // same scale measures the same on the phone, the tablet and the desktop; and a ring round the star,
+    // which carries no fold weight, fades by exactly smoothstep(1.3, 4.3 mm) x (1 - smoothstep(12, 40
+    // view widths)).
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const auto smooth = [](double _low, double _high, double _value)
+    {
+      const double t = std::clamp((_value - _low) / (_high - _low), 0.0, 1.0);
+      return t * t * (3.0 - 2.0 * t);
+    };
+    struct Device
+    {
+      NeuronClient::Size viewport;
+      double perMillimeter;
+    };
+    const std::array<Device, 3> devices = {Device{{700.0f, 1'500.0f}, 10.0}, Device{{2'750.0f, 1'830.0f}, 10.0},
+                                           Device{DESKTOP, DESKTOP_PIXELS_PER_MILLIMETER}};
+    int checked = 0;
+    for (const double scale : {HOLLIN_GROUP, MID_ZOOM, 5.0e9, FULL_SYSTEM})
+    {
+      std::vector<std::pair<double, double>> sizes; // each ring's radius and diameter on the first device
+      for (std::size_t device = 0; device < devices.size(); ++device)
+      {
+        Viewer viewer(valen);
+        viewer.viewport = devices[device].viewport;
+        viewer.pixelsPerMillimeter = devices[device].perMillimeter;
+        viewer.Look(HollinAt(valen), scale);
+        const GameApp::SystemScene scene = viewer.Build();
+        const double viewWidth = devices[device].viewport.width / devices[device].perMillimeter;
+        for (const GameApp::SceneRing& ring : scene.rings)
+        {
+          if (ring.centerMeters.x == 0.0 && ring.centerMeters.y == 0.0)
+          {
+            const double expected =
+              smooth(GameApp::RING_FADE_IN_LEAST_MILLIMETERS, GameApp::RING_FADE_IN_MOST_MILLIMETERS, ring.diameterMillimeters) *
+              (1.0 - smooth(viewWidth * GameApp::RING_FADE_OUT_LEAST_WIDTHS, viewWidth * GameApp::RING_FADE_OUT_MOST_WIDTHS,
+                            ring.diameterMillimeters));
+            Assert::AreEqual(expected, static_cast<double>(ring.alpha), 1e-5);
+            ++checked;
+          }
+          if (device == 0)
+          {
+            sizes.emplace_back(ring.radiusMeters, ring.diameterMillimeters);
+            continue;
+          }
+          const auto same = std::ranges::find_if(sizes, [&](const auto& _size) { return std::abs(_size.first - ring.radiusMeters) < 1.0; });
+          if (same != sizes.end())
+          {
+            Assert::AreEqual(1.0, ring.diameterMillimeters / same->second, 2e-3, L"The same size in mm on every device");
+          }
+        }
+      }
+    }
+    Assert::IsTrue(checked > 0);
+  }
+
+  TEST_METHOD(TheStarHandsOff)
+  {
+    // M42: as the view moves off the star, its light rises at the edge from e = 0.3 to full at 1.0 and
+    // its tag moves to the edge past 0.5; the star is never tagged in the view and at the edge at once.
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const auto smooth = [](double _low, double _high, double _value)
+    {
+      const double t = std::clamp((_value - _low) / (_high - _low), 0.0, 1.0);
+      return t * t * (3.0 - 2.0 * t);
+    };
+    std::array<bool, 3> passed = {false, false, false}; // e about 0.3, 0.5 and 1.0 were seen
+    for (double x = 0.0; x < 3.0e12; x += 4.0e9)
+    {
+      Viewer viewer(valen);
+      viewer.Look({x, 0.0}, 5.0e9);
+      const GameApp::SystemScene scene = viewer.Build();
+      const bool inView =
+        std::ranges::any_of(scene.tags, [&](const GameApp::SceneTag& _tag) { return scene.discs[_tag.disc].kind == SceneDiscKind::Star; });
+      if (!scene.starEdge.has_value())
+      {
+        continue;
+      }
+      const double e = scene.starEdge->outside;
+      Assert::IsTrue(e > GameApp::SCENE_STAR_EDGE_LEAST_OUTSIDE, L"No edge light within 0.3");
+      Assert::AreEqual(smooth(0.3, 1.0, e), static_cast<double>(scene.starEdge->glow), 1e-5);
+      Assert::AreEqual(e > 0.5, scene.starEdge->tagged);
+      Assert::IsFalse(inView && scene.starEdge->tagged, L"Never tagged twice");
+      passed[0] = passed[0] || std::abs(e - 0.3) < 0.05;
+      passed[1] = passed[1] || std::abs(e - 0.5) < 0.05;
+      passed[2] = passed[2] || std::abs(e - 1.0) < 0.05;
+    }
+    Assert::IsTrue(passed[0] && passed[1] && passed[2], L"The sweep passed e = 0.3, 0.5 and 1.0");
+  }
+
+  TEST_METHOD(SpheresAndPointsCrossFade)
+  {
+    // M39: a body between 0.5 and 0.7 mm in drawn radius is both, at weights that add up to one; and its
+    // tap target does not change through the fade.
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    int between = 0;
+    for (double scale = HOLLIN_GROUP; scale < FULL_SYSTEM; scale *= 1.10)
+    {
+      Viewer viewer(valen);
+      viewer.Look(HollinAt(valen), scale);
+      const GameApp::SystemScene scene = viewer.Build();
+      for (std::size_t index = 0; index < scene.discs.size(); ++index)
+      {
+        const SceneDisc& disc = scene.discs[index];
+        const double radius = disc.radiusPixels / DESKTOP_PIXELS_PER_MILLIMETER;
+        if (disc.depth <= 0.0)
+        {
+          continue;
+        }
+        if (radius <= 0.5)
+        {
+          Assert::AreEqual(0.0f, disc.sphere);
+        }
+        else if (radius >= 0.7)
+        {
+          Assert::AreEqual(1.0f, disc.sphere);
+        }
+        else
+        {
+          ++between;
+          Assert::IsTrue(disc.sphere > 0.0f && disc.sphere < 1.0f);
+          if (!disc.foldedInto.has_value() && disc.pixel.x > 0.0f && disc.pixel.x < DESKTOP.width && disc.pixel.y > 0.0f &&
+              disc.pixel.y < DESKTOP.height)
+          {
+            // The same 9 mm target as before and after.
+            const NeuronClient::Point edge = {disc.pixel.x + TARGET_PIXELS * 0.5f - 0.5f, disc.pixel.y};
+            const std::optional<std::size_t> under = scene.Pick(edge, TARGET_PIXELS);
+            Assert::IsTrue(under.has_value());
+          }
+        }
+      }
+    }
+    Assert::IsTrue(between > 0, L"Some body passed through the fade");
+  }
+
   TEST_METHOD(TheStarIsFindableOffTheView)
   {
     const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
