@@ -6,8 +6,11 @@ The fixture's Visits.csv is what GameAppTests' VisitLogTests writes for its scri
 of seven, the fourth missed, and the sixth's late visit past midnight. Two rows are added: one taken
 five hours behind UTC on day 7, which must still count for day 7, and one after a developer control
 was used, which must not count. Its Milestones.csv has D50's first session inside the first visit.
+Each row's actions_taken is set by hand, since that week sends no orders: visits 3 and 6 are empty.
 """
 
+import contextlib
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -57,6 +60,18 @@ class ReportTests(unittest.TestCase):
     self.assertEqual([0] * 7, second.per_day)
     self.assertEqual(0, second.returned)
     self.assertIsNone(second.median_first_four)
+
+  def test_empty_visits_are_those_with_no_decision(self) -> None:
+    self.assertEqual(2, self.report.empty)
+    self.assertEqual(0, Report.Measure(FIXTURE, 2).empty)
+
+  def test_the_weeks_through_b_are_printed(self) -> None:
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+      Report.PrintWeeks(FIXTURE)
+    lines = output.getvalue().splitlines()
+    self.assertEqual('   1       6 of 7       9      2', lines[2])
+    self.assertEqual('   4       0 of 7       0      0', lines[5])
 
   def test_the_visits_header_is_the_writers(self) -> None:
     # GameAppTests' VisitLogTests pins the same header on the writer's side.

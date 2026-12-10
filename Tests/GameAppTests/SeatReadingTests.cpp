@@ -459,6 +459,28 @@ public:
     Assert::AreEqual(std::uint32_t{1}, GameApp::ReportsLanded(bench.View(), Tuesday(9, 0), Tuesday(12, 0)));
     Assert::AreEqual(std::uint32_t{2}, GameApp::ReportsLanded(bench.View(), Tuesday(7, 0), Tuesday(14, 0)));
   }
+
+  TEST_METHOD(DecisionsSentInAVisitAreCountedAndAskingIsNotOne)
+  {
+    SeatBench bench;
+    const auto send = [&bench](std::uint64_t _id, CommonLogic::OrderKind _kind, SimTime _sent)
+    {
+      CommonLogic::Order order;
+      order.id = _id;
+      order.kind = _kind;
+      order.sent = _sent;
+      bench.View().Record(order, {});
+    };
+    send(1, CommonLogic::OrderKind::Build, Tuesday(8, 0));
+    send(2, CommonLogic::OrderKind::AskForDetail, Tuesday(8, 5));
+    send(3, CommonLogic::OrderKind::TakeOpportunity, Tuesday(8, 10));
+    send(4, CommonLogic::OrderKind::StartResearch, Tuesday(12, 0));
+    // A visit from 08:00 to 08:10 holds both its ends, and the request for detail decides nothing.
+    Assert::AreEqual(std::uint32_t{2}, GameApp::DecisionsSent(bench.View(), Tuesday(8, 0), Tuesday(8, 10)));
+    // A visit in which the seat only asked is an empty one.
+    Assert::AreEqual(std::uint32_t{0}, GameApp::DecisionsSent(bench.View(), Tuesday(8, 1), Tuesday(8, 9)));
+    Assert::AreEqual(std::uint32_t{3}, GameApp::DecisionsSent(bench.View(), Tuesday(7, 0), Tuesday(14, 0)));
+  }
 };
 
 // The owner's answers of 5 December 2026 (ADR-015): End visit, the reveal, and the visit's row.

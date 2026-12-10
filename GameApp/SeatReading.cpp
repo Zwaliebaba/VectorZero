@@ -257,4 +257,17 @@ std::uint32_t ReportsLanded(const CommonLogic::PlaceView& _view, CommonLogic::Si
   return landed;
 }
 
+std::uint32_t DecisionsSent(const CommonLogic::PlaceView& _view, CommonLogic::SimTime _from, CommonLogic::SimTime _upTo)
+{
+  std::uint32_t sent = 0;
+  for (const CommonLogic::OrderRecord& record : _view.Orders())
+  {
+    if (record.order.kind != CommonLogic::OrderKind::AskForDetail && record.order.sent >= _from && record.order.sent <= _upTo)
+    {
+      ++sent;
+    }
+  }
+  return sent;
+}
+
 } // namespace GameApp
