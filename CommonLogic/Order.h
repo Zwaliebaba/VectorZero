@@ -10,6 +10,7 @@
 #include "ShipKind.h"
 #include "Situation.h"
 #include "SimTime.h"
+#include "Temperament.h"
 #include "Tuning.h"
 #include "Vec2.h"
 
@@ -100,6 +101,7 @@ struct OrderRequest
   ShipErrand errand = ShipErrand::Move;              // SendShip: what it does where it lands; site is where
   std::uint32_t opportunity = 0;                     // TakeOpportunity, DeclineOpportunity: the stream's index of it
   ResearchItem research = ResearchItem::SettlerShip; // StartResearch, CancelResearch: the item
+  Temperament temperament = Temperament::Steady;     // SendShip, a founding in another group: its governor's (D156)
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -131,6 +133,9 @@ struct Order
   // StartResearch, CancelResearch. On disk it takes the opportunity's place, which those kinds do
   // not use, so a format-12 save from before it reads unchanged (ADR-031, "research orders").
   ResearchItem research = ResearchItem::SettlerShip;
+  // SendShip: the temperament of the governor a settler carries to found in another bound group
+  // (D156). On disk it takes the opportunity's place too, which SendShip does not use (SB.3).
+  Temperament temperament = Temperament::Steady;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

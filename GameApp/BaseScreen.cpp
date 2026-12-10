@@ -684,7 +684,8 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     const std::vector<SendOption> options = _orders.SendOptions(*sending);
     const SendSheetResult sheet = m_send.Show(_ui, *sheetArea, _base, options);
-    if (sheet.send.has_value() && _orders.SendShip(sheet.send->ship, sheet.send->to, sheet.send->errand))
+    if (sheet.send.has_value() && _orders.SendShip(sheet.send->ship, sheet.send->to, sheet.send->errand,
+                                                   sheet.send->temperament.value_or(CommonLogic::Temperament::Steady)))
     {
       result.queued = true;
       m_send.Close();

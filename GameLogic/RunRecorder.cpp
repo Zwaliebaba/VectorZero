@@ -2,6 +2,7 @@
 
 #include "RunRecorder.h"
 
+#include "Colony.h"
 #include "Convoy.h"
 #include "FirstSession.h"
 #include "Module.h"
@@ -12,6 +13,7 @@
 #include "ResearchTree.h"
 #include "Sensing.h"
 #include "Settlement.h"
+#include "Temperament.h"
 #include "Track.h"
 #include "Universe.h"
 #include "World.h"
@@ -158,9 +160,16 @@ namespace
     {
       const Ship& ship = _universe.Ships()[_event.subject];
       const bool founded = ship.state == ShipState::Gone && ship.kind == CommonLogic::ShipKind::Settler;
-      return {BodyName(system, ship.body),
-              std::format("ship {}, {}, {}", _event.subject, CommonLogic::ShipName(ship.kind),
-                          _event.kind == EventKind::ShipArrives ? "arrived" : (founded ? "founded a settlement" : "could not found"))};
+      // A colony founded under the charter names its governor's temperament (SB.3).
+      const auto colony =
+        std::ranges::find_if(_universe.Colonies(), [&](const Colony& _colony)
+                             { return world.SettlementAt(_universe.Outposts()[_colony.outpost].SettlementOf()).body == ship.body; });
+      const std::string done = !founded ? std::string("could not found")
+                               : colony != _universe.Colonies().end()
+                                 ? std::format("founded a colony, under a {} governor", CommonLogic::TemperamentWord(colony->temperament))
+                                 : std::string("founded a settlement");
+      return {BodyName(system, ship.body), std::format("ship {}, {}, {}", _event.subject, CommonLogic::ShipName(ship.kind),
+                                                       _event.kind == EventKind::ShipArrives ? "arrived" : done)};
     }
     break;
   case EventKind::ResearchDone:
@@ -203,16 +212,36 @@ void RunRecorder::EventBegins() noexcept
 
 void RunRecorder::CheckMilestones(const Universe& _universe, CommonLogic::SimTime _now)
 {
-  if (!m_milestonesOf.has_value() || m_firstSessionFound)
+  if (!m_milestonesOf.has_value())
   {
     return;
   }
-  if (std::optional<CommonLogic::MilestoneRecord> reached = FirstSessionAt(_universe, m_milestonesOf->seat, m_milestonesOf->empire, _now);
-      reached.has_value())
+  const Watched watched = *m_milestonesOf;
+  if (!m_firstSessionFound)
   {
-    m_firstSessionFound = true;
-    m_released.milestones.push_back(*reached);
-    m_unwritten.milestones.push_back(std::move(*reached));
+    if (std::optional<CommonLogic::MilestoneRecord> reached = FirstSessionAt(_universe, watched.seat, watched.empire, _now);
+        reached.has_value())
+    {
+      m_firstSessionFound = true;
+      Reached(std::move(*reached));
+    }
+  }
+  // The day the colony was founded, which G1B reads (SB.12, ADR-038): where, and its governor's
+  // temperament, at the moment it was founded.
+  if (!m_colonyFound)
+  {
+    const World& world = _universe.Truth();
+    for (const Colony& colony : _universe.Colonies())
+    {
+      if (world.PlaceAt(colony.region).empire == watched.empire)
+      {
+        m_colonyFound = true;
+        Reached({"colony-founded", colony.founded,
+                 std::format("{}, under a {} governor", BodyName(world.System(), world.PlaceAt(colony.region).body),
+                             CommonLogic::TemperamentWord(colony.temperament))});
+        break;
+      }
+    }
   }
 }
 

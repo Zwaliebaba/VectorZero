@@ -200,6 +200,12 @@ inline constexpr std::int64_t SCOUT_AWAY_FACTOR = 4;
 inline constexpr std::int64_t FOUND_COST_MATERIALS = 40;
 inline constexpr std::int64_t FOUND_BUILD_DAYS = 2;
 inline constexpr std::int64_t FOUNDED_OUTPOST_PROPELLANT_PER_DAY = 2;
+/// A settler sent to found in another bound group, under the Governor's charter, carries this cargo
+/// from home, paid when it is sent, and the colony's stores start with it (D146; SB.1's model,
+/// `Tools/OverhaulTuning/Tables.py`'s COLONY_CARGO). It clears the colony's reserve by ten materials
+/// and one propellant, so its governor can start.
+inline constexpr std::int64_t COLONY_CARGO_MATERIALS = 40;
+inline constexpr std::int64_t COLONY_CARGO_PROPELLANT = 16;
 
 // ── Plain orders (section 12, S4.6) ─────────────────────────────────────────────────────────────
 

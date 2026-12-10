@@ -230,6 +230,9 @@
     <ClInclude Include="ShipKind.h">
       <Filter>Outpost</Filter>
     </ClInclude>
+    <ClInclude Include="Temperament.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
     <ClCompile Include="ShipKind.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>

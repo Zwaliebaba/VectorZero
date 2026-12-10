@@ -946,12 +946,15 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
   {
     // An outpost of this region queues the build the seat asked for, if the rules allow it now; the
     // seat drew the outpost as last reported, so a refusal says why (ADR-034).
+    // A governed colony's outpost is its governor's: the seat sets the plan, not the builds (D101).
     const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;
     const std::optional<std::int32_t> site =
       _order.outpostSite == CommonLogic::NO_SITE ? std::nullopt : std::optional<std::int32_t>{_order.outpostSite};
     const std::expected<std::int32_t, CommonLogic::BuildRefusal> built =
-      ours ? _universe.OrderBuild(_order.outpost, _order.module, site)
-           : std::expected<std::int32_t, CommonLogic::BuildRefusal>{std::unexpect, CommonLogic::BuildRefusal::NoSuchOutpost};
+      !ours ? std::expected<std::int32_t, CommonLogic::BuildRefusal>{std::unexpect, CommonLogic::BuildRefusal::NoSuchOutpost}
+      : _universe.ColonyOf(m_region) != nullptr
+        ? std::expected<std::int32_t, CommonLogic::BuildRefusal>{std::unexpect, CommonLogic::BuildRefusal::Governed}
+        : _universe.OrderBuild(_order.outpost, _order.module, site);
     if (!built.has_value())
     {
       refusal = built.error();
@@ -962,7 +965,7 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
   case CommonLogic::OrderKind::CancelBuild:
   {
     const bool ours = _order.outpost < _universe.m_outposts.size() && _universe.RegionOf(_universe.m_outposts[_order.outpost]) == m_region;
-    lapsed = !ours || !_universe.CancelBuild(_order.outpost, _order.module).has_value();
+    lapsed = !ours || _universe.ColonyOf(m_region) != nullptr || !_universe.CancelBuild(_order.outpost, _order.module).has_value();
     break;
   }
   case CommonLogic::OrderKind::BuildShip:
@@ -994,7 +997,7 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
                       ships[_order.ship].outpost < _universe.m_outposts.size() &&
                       _universe.RegionOf(_universe.m_outposts[ships[_order.ship].outpost]) == m_region;
     const std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> sent =
-      ours ? _universe.SendShip(_order.ship, _order.site, _order.errand)
+      ours ? _universe.SendShip(_order.ship, _order.site, _order.errand, _order.temperament)
            : std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>{std::unexpect, CommonLogic::SendRefusal::NoSuchShip};
     if (!sent.has_value())
     {

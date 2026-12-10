@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Colony.h"
 #include "Convoy.h"
 #include "EventQueue.h"
 #include "Governor.h"
@@ -16,6 +17,7 @@
 #include "Ship.h"
 #include "ShipKind.h"
 #include "SimTime.h"
+#include "Temperament.h"
 #include "Tuning.h"
 #include "World.h"
 
@@ -352,12 +354,28 @@ public:
 
   /// Sends _ship, docked, to _to now on _errand, at its kind's thrust, and takes the flight's
   /// propellant from its base's region. A survey ship surveys _to when it lands, and its report
-  /// reaches each seat of its empire by light (S3.2). A settler founds a settlement on _to, a body of
-  /// its base's bound group, which takes FOUND_BUILD_DAYS: the settlement is in its base's region and
-  /// shares its stores (D21), with an outpost on a smaller body. A guard ship flies as the force it
-  /// is. When it lands, or why it was not sent.
-  std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> SendShip(std::uint32_t _ship, CommonLogic::BodyId _to,
-                                                                         CommonLogic::ShipErrand _errand = CommonLogic::ShipErrand::Move);
+  /// reaches each seat of its empire by light (S3.2). A settler founds a settlement on _to, which takes
+  /// FOUND_BUILD_DAYS. On a body of its base's bound group the settlement is in its base's region and
+  /// shares its stores (D21), with an outpost on a smaller body. In another bound group it needs the
+  /// Governor's charter (D90): it carries the colony's cargo, paid from its base's region when it is
+  /// first sent, and the governor of _temperament (D146, D156), and founds a colony (FoundColony). A
+  /// guard ship flies as the force it is. When it lands, or why it was not sent.
+  std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>
+  SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand = CommonLogic::ShipErrand::Move,
+           CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady);
+
+  /// The governed colonies, in the order they were founded, and the settlers sent under the charter
+  /// that have not yet founded (SB.3).
+  [[nodiscard]] std::span<const Colony> Colonies() const noexcept
+  {
+    return m_colonies;
+  }
+  [[nodiscard]] std::span<const Charter> Charters() const noexcept
+  {
+    return m_charters;
+  }
+  /// The colony whose region is _region, or nothing for a region that is not a colony's.
+  [[nodiscard]] const Colony* ColonyOf(CommonLogic::PlaceId _region) const noexcept;
 
   /// A trader's ship (D125) leaves _from now for _outpost's body, at TRADER_SHIP_THRUST_MILLI_G. When
   /// it docks, the goods change hands through the region's stores: it delivers _goods.brings, up to
@@ -673,6 +691,18 @@ private:
   void FireShipArrives(std::uint32_t _ship, CommonLogic::SimTime _arrival);
   void FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done);
 
+  /// Whether a settler of _ship's base founding on _to founds in another bound group than its base's,
+  /// under the charter (D90).
+  [[nodiscard]] bool FoundsAColony(const Ship& _ship, CommonLogic::BodyId _to) const;
+  /// What sending _ship to _to on _errand takes from its base's region: the flight's propellant, and
+  /// for a settler's first send under the charter the colony's cargo (D146).
+  [[nodiscard]] CommonLogic::ModuleCost SendChargeTenths(std::uint32_t _ship, const CommonLogic::Flight& _flight, CommonLogic::BodyId _to,
+                                                         CommonLogic::ShipErrand _errand) const;
+  /// _ship, a settler under the charter, has founded on the body it is docked at: a colony, a region
+  /// of its own with stores holding its cargo, an outpost of Command 1 on a smaller body, and a
+  /// governor of the charter's temperament (D37, D21, D146, D156). False if the colony could not be made.
+  bool FoundColony(std::uint32_t _ship);
+
   /// _ship has surveyed the body it is docked at: the survey is recorded, and its report leaves for
   /// each seat of its empire by light.
   void Survey(std::uint32_t _ship);
@@ -743,6 +773,8 @@ private:
   std::vector<SurveyRecord> m_surveys;      // in the order they were made (SA.3)
   OpportunityStream m_stream;               // D120's opportunities, when the scenario runs them
   std::vector<Research> m_research;         // one for each empire that has ordered research, in the order first ordered
+  std::vector<Colony> m_colonies;           // in the order they were founded (SB.3)
+  std::vector<Charter> m_charters;          // one for each settler sent under the charter that has not founded, in the order first sent
   std::uint64_t m_eventsFired = 0;
 };
 

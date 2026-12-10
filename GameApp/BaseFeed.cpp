@@ -8,6 +8,7 @@
 #include "Pool.h"
 #include "ResearchTree.h"
 #include "ShipKind.h"
+#include "Temperament.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -18,6 +19,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -424,7 +426,7 @@ SiteOffer BaseFeed::OfferFor(std::uint32_t _site, ModuleKind _kind, SimTime _now
   const bool isNew = state.QueuedLevel(_kind) == 0;
   const std::optional<std::int32_t> site =
     isNew && _site != WALLS ? std::optional<std::int32_t>{static_cast<std::int32_t>(_site)} : std::nullopt;
-  offer.refusal = CommonLogic::RefusalFor(state, _kind, site);
+  offer.refusal = m_names.governed ? std::optional<BuildRefusal>{BuildRefusal::Governed} : CommonLogic::RefusalFor(state, _kind, site);
   if (!offer.refusal.has_value())
   {
     const GoodReading materials = StoreAt(CommonLogic::Resource::Materials, _now);
@@ -540,7 +542,11 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
     return options;
   }
   const CommonLogic::StarSystem& system = *m_names.system;
+  const GoodReading materials = StoreAt(CommonLogic::Resource::Materials, _now);
   const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
+  // The Governor's charter lets a settler found in another bound group, carrying a governor and the
+  // colony's cargo (D90, D146, D156).
+  const bool chartered = m_report->state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::GovernorsCharter)];
   for (const CommonLogic::ShipReport& ship : m_report->fleet)
   {
     if ((_request.ship.has_value() && *_request.ship != ship.ship) || ship.status != CommonLogic::ShipStatus::Docked)
@@ -572,7 +578,22 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         (m_names.view != nullptr &&
          std::ranges::any_of(m_names.view->Outposts(), [&](const CommonLogic::OutpostReading& _base) { return _base.report.body == to; }));
       const bool known = own || (m_names.view != nullptr && m_names.view->FindSurvey(to) != nullptr);
+      // A send of one errand, one way, and one for each temperament of governor where it founds a
+      // colony under the charter.
+      std::vector<std::pair<CommonLogic::ShipErrand, std::optional<CommonLogic::Temperament>>> sends;
       for (const CommonLogic::ShipErrand errand : errands)
+      {
+        if (errand == CommonLogic::ShipErrand::Found && chartered && !system.SameGroup(m_report->body, to))
+        {
+          for (const CommonLogic::Temperament temperament : CommonLogic::TEMPERAMENTS)
+          {
+            sends.emplace_back(errand, temperament);
+          }
+          continue;
+        }
+        sends.emplace_back(errand, std::nullopt);
+      }
+      for (const auto& [errand, temperament] : sends)
       {
         if (errand == CommonLogic::ShipErrand::Survey && known)
         {
@@ -584,13 +605,14 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         option.to = to;
         option.toPlace = std::wstring(system.BodyAt(to).name.begin(), system.BodyAt(to).name.end());
         option.errand = errand;
+        option.temperament = temperament;
         // What the seat can tell, in the server's order (SA.3): where it is, what its kind does, the
         // charter, a settlement it has heard of, the flight and the propellant.
         if (to == ship.body)
         {
           option.refusal = CommonLogic::SendRefusal::AlreadyThere;
         }
-        else if (errand == CommonLogic::ShipErrand::Found && !system.SameGroup(m_report->body, to))
+        else if (errand == CommonLogic::ShipErrand::Found && !system.SameGroup(m_report->body, to) && !chartered)
         {
           option.refusal = CommonLogic::SendRefusal::OutsideHomeGroup;
         }
@@ -608,7 +630,13 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         {
           option.lands = flight->arrival;
           option.propellantTenths = CommonLogic::PropellantChargeTenths(*flight, std::max(1, CommonLogic::ShipStrengthPoints(ship.kind)));
-          if (propellant.amountTenths - propellant.reserveTenths < option.propellantTenths)
+          if (option.temperament.has_value())
+          {
+            option.materialsTenths = CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT;
+            option.propellantTenths += CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT;
+          }
+          if (materials.amountTenths - materials.reserveTenths < option.materialsTenths ||
+              propellant.amountTenths - propellant.reserveTenths < option.propellantTenths)
           {
             option.refusal = CommonLogic::SendRefusal::GoodsShort;
           }
@@ -663,7 +691,8 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.shipKind = _kind;
     return _orders.Submit(request).has_value();
   };
-  orders.sendShip = [_orders, region](std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand)
+  orders.sendShip =
+    [_orders, region](std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand, CommonLogic::Temperament _temperament)
   {
     CommonLogic::OrderRequest request;
     request.kind = CommonLogic::OrderKind::SendShip;
@@ -671,6 +700,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.ship = _ship;
     request.site = _to;
     request.errand = _errand;
+    request.temperament = _temperament;
     return _orders.Submit(request).has_value();
   };
   orders.cancelShip = [_orders, region, outpost](std::uint32_t _place)

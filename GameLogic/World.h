@@ -421,7 +421,12 @@ public:
   void Broadcast(CommonLogic::PlaceId _region, const CommonLogic::MessagePayload& _payload, CommonLogic::SimTime _now,
                  std::int32_t _delayScaleHundredths, EventQueue& _queue);
 
-  /// Whether news from _region takes longer than SUMMARY_DELAY_SECONDS to reach _seatPlace at _now.
+  /// _region is a governed colony's: it reports as a far region does, whatever its distance (D145).
+  /// The universe says so when the colony is founded and when it is loaded; it is never saved here.
+  void Govern(CommonLogic::PlaceId _region);
+
+  /// Whether news from _region takes longer than SUMMARY_DELAY_SECONDS to reach _seatPlace at _now,
+  /// or _region is governed (D145).
   [[nodiscard]] bool IsFar(CommonLogic::PlaceId _region, CommonLogic::PlaceId _seatPlace, CommonLogic::SimTime _now,
                            std::int32_t _delayScaleHundredths) const;
 
@@ -648,8 +653,9 @@ private:
   std::vector<std::pair<CommonLogic::EmpireId, CommonLogic::EmpireId>> m_hostile; // the lower first, sorted
   std::vector<CommonLogic::EmpireId> m_raiders;                                   // sorted
   CommonLogic::GuardRule m_guardRule = CommonLogic::GUARD_RULE;
-  std::vector<CommonLogic::ForceId> m_engaged; // taken within the event that made them; never saved
-  std::vector<WallLoss> m_wallLosses;          // taken within the event that made them; never saved
+  std::vector<CommonLogic::ForceId> m_engaged;  // taken within the event that made them; never saved
+  std::vector<WallLoss> m_wallLosses;           // taken within the event that made them; never saved
+  std::vector<CommonLogic::PlaceId> m_governed; // the colonies' regions, sorted; the universe's to say, never saved here
 };
 
 } // namespace GameLogic

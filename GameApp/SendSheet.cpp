@@ -93,8 +93,12 @@ SendSheetResult SendSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     float lineHeight = 0.0f;
     if (option.lands.has_value())
     {
-      const std::wstring line =
+      std::wstring line =
         std::format(L"Lands {} · {} propellant", DayClockText(*option.lands, _base.startSinceMonday), UnitsText(option.propellantTenths));
+      if (option.materialsTenths > 0)
+      {
+        line += std::format(L" · {} materials", UnitsText(option.materialsTenths));
+      }
       lineHeight = _ui.Label({page.left, y, textRight, page.bottom}, line, _ui.Body(), theme.mutedText);
     }
     if (option.Allowed())

@@ -42,6 +42,9 @@ public:
     // The seat's view, for the surveys it has heard and its other bases (D233). Nothing when it has
     // none; it must outlive the feed.
     const CommonLogic::PlaceView* view = nullptr;
+    // A governed colony's base, in a region of its own (SB.3): its governor builds there, and the
+    // seat's build order is refused (D101).
+    bool governed = false;
   };
 
   void SetNames(Names _names)

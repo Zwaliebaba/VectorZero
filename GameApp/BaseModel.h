@@ -7,6 +7,7 @@
 #include "ShipKind.h"
 #include "SimTime.h"
 #include "StarSystem.h"
+#include "Temperament.h"
 
 #include <array>
 #include <cstddef>
@@ -184,8 +185,12 @@ struct SendOption
   CommonLogic::BodyId to;
   std::wstring toPlace;
   CommonLogic::ShipErrand errand = CommonLogic::ShipErrand::Move;
+  // A founding in another bound group, under the charter (D90): the temperament of the governor the
+  // settler carries (D156). Nothing for every other send.
+  std::optional<CommonLogic::Temperament> temperament;
   std::optional<CommonLogic::SimTime> lands;
-  std::int64_t propellantTenths = 0;
+  std::int64_t propellantTenths = 0; // the flight's, and the colony's cargo of it (D146)
+  std::int64_t materialsTenths = 0;  // the colony's cargo (D146); none for any other send
   std::optional<CommonLogic::SendRefusal> refusal;
 
   [[nodiscard]] bool Allowed() const noexcept
@@ -431,8 +436,9 @@ struct BaseOrders
   /// Every send that fits _request: each docked ship of the base to each body, on each errand its kind
   /// does, allowed or not (SA.3, D166).
   std::function<std::vector<SendOption>(const SendRequest&)> sendOptions;
-  /// Sends _ship to _to on _errand (OrderKind::SendShip). True when the order was sent.
-  std::function<bool(std::uint32_t, CommonLogic::BodyId, CommonLogic::ShipErrand)> sendShip;
+  /// Sends _ship to _to on _errand, a settler that founds a colony with a governor of _temperament
+  /// (OrderKind::SendShip). True when the order was sent.
+  std::function<bool(std::uint32_t, CommonLogic::BodyId, CommonLogic::ShipErrand, CommonLogic::Temperament)> sendShip;
 
   /// Every module that could go on _site: its next level, allowed or not.
   std::function<std::vector<SiteOffer>(std::uint32_t)> offers;
@@ -509,9 +515,10 @@ struct BaseOrders
   {
     return sendOptions ? sendOptions(_request) : std::vector<SendOption>{};
   }
-  bool SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand) const
+  bool SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand,
+                CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady) const
   {
-    return sendShip ? sendShip(_ship, _to, _errand) : false;
+    return sendShip ? sendShip(_ship, _to, _errand, _temperament) : false;
   }
 };
 

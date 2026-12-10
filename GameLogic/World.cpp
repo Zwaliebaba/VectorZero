@@ -642,8 +642,21 @@ void World::Deliver(PlaceId _place, std::uint64_t _messageId, SimTime _now, std:
   }
 }
 
+void World::Govern(PlaceId _region)
+{
+  const auto at = std::ranges::lower_bound(m_governed, _region.index, {}, &PlaceId::index);
+  if (at == m_governed.end() || at->index != _region.index)
+  {
+    m_governed.insert(at, _region);
+  }
+}
+
 bool World::IsFar(PlaceId _region, PlaceId _seatPlace, SimTime _now, std::int32_t _delayScaleHundredths) const
 {
+  if (std::ranges::binary_search(m_governed, _region.index, {}, &PlaceId::index))
+  {
+    return true;
+  }
   const double nowSeconds = _now.InSeconds();
   const double meters = Distance(PlacePositionAt(_region, nowSeconds), PlacePositionAt(_seatPlace, nowSeconds));
   return CommonLogic::ScaledLightSeconds(meters, _delayScaleHundredths) > static_cast<double>(CommonLogic::SUMMARY_DELAY_SECONDS);
@@ -796,6 +809,11 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
     _request.kind == CommonLogic::OrderKind::StartResearch || _request.kind == CommonLogic::OrderKind::CancelResearch;
   order.opportunity = researchOrder ? 0 : _request.opportunity;
   order.research = researchOrder ? _request.research : CommonLogic::ResearchItem::SettlerShip;
+  order.temperament = _request.kind == CommonLogic::OrderKind::SendShip ? _request.temperament : CommonLogic::Temperament::Steady;
+  if (_request.kind == CommonLogic::OrderKind::SendShip)
+  {
+    order.opportunity = 0;
+  }
   const PlaceId seatPlace = m_seats[_seat.index];
   m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));
   Send(order, PlacePositionAt(seatPlace, _now.InSeconds()), seatPlace, _request.recipient, _now, _delayScaleHundredths, _queue);

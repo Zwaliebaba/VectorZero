@@ -3,6 +3,7 @@
 #include "BaseModel.h"
 #include "ResearchTree.h"
 #include "ShipKind.h"
+#include "Temperament.h"
 #include "Tuning.h"
 
 #include <algorithm>
@@ -136,6 +137,8 @@ std::wstring RefusalText(const SiteOffer& _offer, const BaseSnapshot& _base)
     }
     return std::format(L"Needs {} propellant above the reserve; {} spare.", UnitsText(_offer.cost.propellantTenths), UnitsText(propellant));
   }
+  case BuildRefusal::Governed:
+    return L"Its governor builds here, as its plan says.";
   }
   return {};
 }
@@ -163,6 +166,11 @@ std::wstring SendErrandText(const SendOption& _option)
   case CommonLogic::ShipErrand::Survey:
     return L"Survey " + _option.toPlace;
   case CommonLogic::ShipErrand::Found:
+    if (_option.temperament.has_value())
+    {
+      const std::string_view word = CommonLogic::TemperamentWord(*_option.temperament);
+      return std::format(L"Found a colony on {} · {} governor", _option.toPlace, std::wstring(word.begin(), word.end()));
+    }
     return L"Found on " + _option.toPlace;
   case CommonLogic::ShipErrand::Move:
   case CommonLogic::ShipErrand::Trade:
@@ -193,7 +201,7 @@ std::wstring SendRefusalText(const SendOption& _option)
     return _option.errand == CommonLogic::ShipErrand::Found ? std::wstring(L"Only a settler founds a settlement.")
                                                             : std::wstring(L"Only a survey ship surveys.");
   case SendRefusal::OutsideHomeGroup:
-    return L"A settlement outside the home group needs a charter, which comes later.";
+    return L"A settlement outside the home group needs the Governor's charter, researched at the Lab.";
   case SendRefusal::Settled:
     return _option.errand == CommonLogic::ShipErrand::Survey ? std::format(L"{} is yours: there is nothing to survey.", _option.toPlace)
                                                              : std::format(L"{} is settled already.", _option.toPlace);
@@ -202,6 +210,11 @@ std::wstring SendRefusalText(const SendOption& _option)
   case SendRefusal::NoFlight:
     return L"No flight can be planned there now.";
   case SendRefusal::GoodsShort:
+    if (_option.materialsTenths > 0)
+    {
+      return std::format(L"Needs {} materials and {} propellant above the reserve.", UnitsText(_option.materialsTenths),
+                         UnitsText(_option.propellantTenths));
+    }
     return std::format(L"Needs {} propellant above the reserve.", UnitsText(_option.propellantTenths));
   }
   return {};

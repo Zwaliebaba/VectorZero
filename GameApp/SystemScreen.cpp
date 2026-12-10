@@ -22,6 +22,7 @@
 #include <format>
 #include <iterator>
 #include <optional>
+#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -127,7 +128,12 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
 {
   const CommonLogic::StarSystem& system = *_feed.system;
   std::size_t index = 0;
-  for (const CommonLogic::OutpostReading& reading : _feed.view->Outposts())
+  // The first outpost is the home base; one in a region other than its region is a governed colony's
+  // (SB.3), whose builds are its governor's (D101).
+  const std::span<const CommonLogic::OutpostReading> outposts = _feed.view->Outposts();
+  const std::optional<CommonLogic::PlaceId> homeRegion =
+    outposts.empty() ? std::nullopt : std::optional<CommonLogic::PlaceId>{outposts.front().report.region};
+  for (const CommonLogic::OutpostReading& reading : outposts)
   {
     const CommonLogic::BodyId body = reading.report.body;
     Pane* pane = PaneFor(body);
@@ -145,7 +151,8 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     }
     pane->screen.OfferBriefing(m_offersBriefing);
     std::wstring place = L"Outpost";
-    std::wstring placeLine = index == 0 ? L"Home base" : L"Base";
+    const bool governed = reading.report.region != homeRegion;
+    std::wstring placeLine = index == 0 ? L"Home base" : governed ? L"Colony" : L"Base";
     if (body.index < system.BodyCount())
     {
       place = Widen(system.BodyAt(body).name);
@@ -169,7 +176,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       }
       std::ranges::sort(nearby, {}, [](const NearPlace& _place) { return _place.light; });
     }
-    pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system, _feed.view});
+    pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system, _feed.view, governed});
     pane->feed.Read(reading.report, reading.received);
     pane->feed.ReadOrders(_feed.view->Orders());
     pane->feed.ReadResearch(_feed.view->Research());
@@ -1329,7 +1336,7 @@ void SystemScreen::ShowSend(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     for (const Pane& pane : m_panes)
     {
       const bool holds = std::ranges::any_of(pane.snapshot.ships, [&](const BaseShip& _ship) { return _ship.ship == send.ship; });
-      if (holds && pane.orders.SendShip(send.ship, send.to, send.errand))
+      if (holds && pane.orders.SendShip(send.ship, send.to, send.errand, send.temperament.value_or(CommonLogic::Temperament::Steady)))
       {
         _result.queued = true;
         m_send.Close();

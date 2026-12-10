@@ -62,8 +62,8 @@ public:
   /// An order the seat sent in person, as a row of Choices.csv.
   void ChosenInPerson(CommonLogic::ChoiceRecord _choice);
 
-  /// Watches for G0's moments of _seat's empire (SA.10, ADR-038): D50's first session. Only the
-  /// first week's run host asks for it.
+  /// Watches for G0's and G1B's moments of _seat's empire (SA.10, ADR-038): D50's first session, and
+  /// the founding of its first colony (SB.3). Only the first week's run host asks for it.
   void WatchMilestones(CommonLogic::SeatId _seat, CommonLogic::EmpireId _empire) noexcept
   {
     m_milestonesOf = Watched{_seat, _empire};
@@ -127,6 +127,7 @@ private:
 
   std::optional<Watched> m_milestonesOf;
   bool m_firstSessionFound = false; // a restored run finds it again: the run host keeps it to one row
+  bool m_colonyFound = false;       // likewise
 
   std::vector<HeldChoice> m_held; // in the order they were made
   CommonLogic::RunLogs m_released;
