@@ -108,6 +108,13 @@ Three things set the time.
 - **The critical path on main is `Debug|x64 logic 1/2`,** and the cause is the split, not one test. The name hash put three of the five sweeps (`ConvoyThreatened` 128 s, `SettlementUnderAssault` 125 s, `SupplyRunningLow` 95 s) and `EachNightOfTheSetKeepsItsMeasuredShape` (117 s) in the first half: four tests of 95–128 s on four shards. The second half drew `UnknownContactInbound` (106 s under less contention than the simulation's 200 s) and `SettlementThreatened` (69 s). So the halves ran 169 s and 115 s of tests.
 - **The durations cannot even this out.** They decide only the packing within a half, not which half a test is in. Balancing the halves by duration would need the legs to share one durations file and agree on it, which the hash split was chosen to avoid. At about 55 s of possible gain on main alone, that is not worth it now.
 
+**The second push to main,** run 48625060625 (657a9bb), 485 s wall clock against 573 s, shows how much of that is the runner. The same halves swapped places:
+- **Debug\|x64 logic 1/2:** 210 s; Build 108 s, tests 74 s. Its shards were within a second of each other, at 69 s.
+- **Debug\|x64 logic 2/2:** 463 s; Build 197 s, tests 200 s. `UnknownContactInbound` took 186 s alone in its shard, against 108 s on the first run.
+- **The second half's runner was slower** by its build, about 1.8 times the first half's. `UnknownContactInbound` set main's floor.
+
+The other legs: Debug\|x64 308 s, Debug\|ARM64 330 s, and clang-tidy 227 s and 193 s in its two halves. One run of each kind is not a mean, and a leg's time on main swings by up to about 1.8 times with its runner.
+
 ## What this forecloses
 
 - **A change that breaks D57 can merge green.** Main's push shows it right after the merge, as main's ARM64 leg shows an ARM64-only break (ADR-039). Before merging a change to the governor, doctrine or the conflict rules, run the sweeps first: either with a manual run, or locally with `python Build\RunTests.py --suite GameLogicTests`.
