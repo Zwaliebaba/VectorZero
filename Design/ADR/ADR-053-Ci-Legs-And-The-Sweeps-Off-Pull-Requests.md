@@ -90,9 +90,23 @@ Three things set the time.
 - **The split held.** The four logic suites list 443 tests; five `SweepTests` were left out by name, and the halves ran 208 and 230: 438, none dropped or repeated.
 - **The logic halves beat the simulation**, 93 s and 60 s against under 110 s each. The simulation was conservative where it spread the unmeasured time evenly.
 - **The x64 build did not shrink as much as the job.** Each leg's build is 145–169 s against the old 295 s, so building fewer targets saved about 40 %, not two thirds. Each logic leg still compiles the logic libraries, as this ADR foresaw.
-- **The critical path is now `build shape and clang-tidy 1/2`**, not a test leg. Its halves hold the same number of files but took 192 s and 140 s, because every N-th file by path does not balance the cost; and the first half also pays the build-shape steps and, on this run, a slower package restore and shader compile. On a pull request that changes no header, clang-tidy lints only the changed files and the test legs are the critical path again.
+- **On this run the critical path was `build shape and clang-tidy 1/2`**, not a test leg. Its halves hold the same number of files but took 192 s and 140 s of clang-tidy, and the first half also paid a slower package restore and shader compile. Main's run below reverses the order of the halves (170 s and 186 s), so the gap here was mostly runner variance, not the every-N-th-file split. On a pull request that changes no header, clang-tidy lints only the changed files and the test legs are the critical path again.
 
-A pull request does not show main's legs with the sweeps or ARM64. The first push to main after the merge does, and its timings are added here then.
+**Measured on main,** the merge's push run 48621192794 (721c7fc), with the sweeps and the ARM64 leg:
+
+| | job | Build | Run the tests | other |
+|---|---|---|---|---|
+| Debug\|x64 | 258 s | 185 s | 23 s | smoke test 16 s |
+| Debug\|x64 logic 1/2 | 370 s | 170 s | 169 s | 211 tests, 4 shards |
+| Debug\|x64 logic 2/2 | 276 s | 126 s | 115 s | 232 tests, 4 shards |
+| Debug\|ARM64 | 241 s | 211 s | | |
+| build shape and clang-tidy 1/2 | 234 s | | | clang-tidy 170 s on 106 files |
+| clang-tidy 2/2 | 261 s | | | clang-tidy 186 s on 106 files |
+| whole run, wall clock | **385 s**, against 573 s | | | |
+
+- **The sweeps ran, and the split held with them:** 443 tests listed, nothing skipped, halves of 211 and 232.
+- **The critical path on main is `Debug|x64 logic 1/2`,** and the cause is the split, not one test. The name hash put three of the five sweeps (`ConvoyThreatened` 128 s, `SettlementUnderAssault` 125 s, `SupplyRunningLow` 95 s) and `EachNightOfTheSetKeepsItsMeasuredShape` (117 s) in the first half: four tests of 95–128 s on four shards. The second half drew `UnknownContactInbound` (106 s under less contention than the simulation's 200 s) and `SettlementThreatened` (69 s). So the halves ran 169 s and 115 s of tests.
+- **The durations cannot even this out.** They decide only the packing within a half, not which half a test is in. Balancing the halves by duration would need the legs to share one durations file and agree on it, which the hash split was chosen to avoid. At about 55 s of possible gain on main alone, that is not worth it now.
 
 ## What this forecloses
 
