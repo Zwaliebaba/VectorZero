@@ -16,7 +16,9 @@
 #include "Order.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
+#include "Pool.h"
 #include "RaidRail.h"
+#include "ResearchTree.h"
 #include "SeatBrief.h"
 #include "Situation.h"
 #include "StarSystem.h"
@@ -24,7 +26,9 @@
 #include "SeatFeed.h"
 #include "SeatText.h"
 #include "SendSheet.h"
+#include "ShipKind.h"
 #include "SimTime.h"
+#include "Temperament.h"
 #include "Tuning.h"
 #include "Ui.h"
 
@@ -973,6 +977,77 @@ public:
     // The ships list says where the ship is docked.
     const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
     Assert::AreEqual(std::wstring(L"Veil"), snapshot.ships[0].place);
+  }
+
+  TEST_METHOD(TheCharterOffersAColonyUnderEachTemperament)
+  {
+    // SB.3, D90, D156: with the Governor's charter researched, a settler may found outside the home
+    // group, once for each temperament of the governor it carries, with the colony's cargo (D146).
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::BodyId cradle{0};
+    const CommonLogic::BodyId marrow{2};
+    report.body = cradle;
+    report.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::GovernorsCharter)] = true;
+    report.fleet.push_back(
+      {8, CommonLogic::ShipKind::Settler, CommonLogic::ShipStatus::Docked, cradle, cradle, std::nullopt, CommonLogic::ShipErrand::Move});
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.system = &valen;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+
+    std::vector<GameApp::SendOption> founds = feed.SendOptions({8, marrow}, report.asOf);
+    std::erase_if(founds, [](const GameApp::SendOption& _option) { return _option.errand != CommonLogic::ShipErrand::Found; });
+    Assert::AreEqual(std::size_t{CommonLogic::TEMPERAMENT_COUNT}, founds.size());
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+      valen, cradle, marrow, report.asOf, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Settler), std::nullopt});
+    Assert::IsTrue(flight.has_value());
+    const std::int64_t propellant = CommonLogic::PropellantChargeTenths(
+      flight.value_or(CommonLogic::Flight{}), std::max(1, CommonLogic::ShipStrengthPoints(CommonLogic::ShipKind::Settler)));
+    for (std::size_t index = 0; index < founds.size(); ++index)
+    {
+      const GameApp::SendOption& option = founds[index];
+      Assert::IsTrue(option.temperament == CommonLogic::TEMPERAMENTS[index]);
+      Assert::IsTrue(option.refusal != CommonLogic::SendRefusal::OutsideHomeGroup);
+      Assert::AreEqual(CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT, option.materialsTenths);
+      Assert::AreEqual(propellant + CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT, option.propellantTenths);
+    }
+    Assert::AreEqual(std::wstring(L"Found a colony on Marrow · cautious governor"), GameApp::SendErrandText(founds[0]));
+
+    // The send carries the governor's temperament.
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
+    Assert::IsTrue(orders.SendShip(8, marrow, CommonLogic::ShipErrand::Found, CommonLogic::Temperament::Bold));
+    Assert::IsTrue(sent.size() == 1 && sent[0].temperament == CommonLogic::Temperament::Bold);
+  }
+
+  TEST_METHOD(AColonysBaseIsItsGovernors)
+  {
+    // SB.3, D101: the seat builds nothing at a governed colony's base; every offer says why.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    const CommonLogic::OutpostReport report = fixture.Report();
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.governed = true;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
+    const GameApp::BaseOrders orders = feed.Orders(GameApp::SeatOrders{}, report.asOf);
+    const std::vector<GameApp::SiteOffer> offers = orders.Offers(0);
+    Assert::IsFalse(offers.empty());
+    for (const GameApp::SiteOffer& offer : offers)
+    {
+      Assert::IsTrue(offer.refusal == CommonLogic::BuildRefusal::Governed);
+      Assert::AreEqual(std::wstring(L"Its governor builds here, as its plan says."), GameApp::RefusalText(offer, snapshot));
+    }
   }
 };
 

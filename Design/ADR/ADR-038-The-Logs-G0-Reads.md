@@ -112,7 +112,7 @@ G1B reads weeks 2 and 3 as G0 reads week 1, and D158 adds a measure G0 did not h
 **The report reads by week through day 28.** `Tools/G0Report/Report.py` prints the week's empty visits beside its returns, and `--weeks` prints one line for each of weeks 1 to 4: the days returned, the visits and the empty ones.
 
 **The rest of SB.12 lands with what it logs:**
-- the day the colony was founded, a `colony-founded` row of `Milestones.csv`, with SB.3, since no founding outside the home group can be made before it;
+- the day the colony was founded, a `colony-founded` row of `Milestones.csv`, with SB.3, since no founding outside the home group can be made before it. It landed with SB.3: one row a run, at the founding, with the detail "*body*, under a *temperament* governor" (ADR-055);
 - each request sent, altered or refused, with SB.6, which makes requests;
 - the pause between builds (D155), with SB.2, which moves the clock anchor on loading A's save.
 

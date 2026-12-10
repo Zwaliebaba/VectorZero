@@ -55,7 +55,8 @@ enum class BuildRefusal : std::uint8_t
   SiteOccupied,       // a module stands on, or is queued for, the site given
   NotItsSite,         // an upgrade stays on its module's site, and another was given
   StaffShort,         // its staff would pass what Command and Habitat house (D98)
-  GoodsShort          // the region's stores do not hold its cost above their reserves (D45)
+  GoodsShort,         // the region's stores do not hold its cost above their reserves (D45)
+  Governed            // the outpost is a governed colony's: the seat sets its governor's plan, not its builds (D101; SB.3)
 };
 
 /// Why a build may not be canceled (D126).

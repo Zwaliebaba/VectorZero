@@ -1,0 +1,45 @@
+#pragma once
+
+#include "Ids.h"
+#include "SimTime.h"
+#include "Temperament.h"
+
+#include <cstdint>
+
+namespace NeuronCore
+{
+class SaveArchive;
+}
+
+namespace GameLogic
+{
+
+/// A governed colony (SB.3, D90): a founding in another bound group than its empire's home, under
+/// the Governor's charter. It is a region of its own (D37), with its own stores (D21), and a governor
+/// of the temperament chosen when its settler was sent (D156). Its outpost is the governor's: the seat
+/// does not build there (D101), and it reports as a far region does, whatever its distance (D145).
+struct Colony
+{
+  CommonLogic::PlaceId region;
+  std::uint32_t outpost = 0;
+  CommonLogic::Temperament temperament = CommonLogic::Temperament::Steady;
+  CommonLogic::SimTime founded;
+
+  [[nodiscard]] friend bool operator==(const Colony&, const Colony&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// A settler sent under the charter: the temperament of the governor it carries, and the colony's
+/// cargo, paid from home when it was first sent and aboard until it founds (D146, D156).
+struct Charter
+{
+  std::uint32_t ship = 0;
+  CommonLogic::Temperament temperament = CommonLogic::Temperament::Steady;
+
+  [[nodiscard]] friend bool operator==(const Charter&, const Charter&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+} // namespace GameLogic

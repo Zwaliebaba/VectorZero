@@ -46,6 +46,10 @@ constexpr std::size_t SHIP_BYTES = 1 + 1 + 4 + 2 + 1 + 1 + 1 + 1 + 1 + 2 + 4 * 8
 constexpr std::size_t SURVEY_BYTES = 2 + 8 + 1 + 1 + 4 + 1;
 // An empire's research: its empire, a flag for each item, and the count of its queue.
 constexpr std::size_t RESEARCH_BYTES = 1 + std::size_t{CommonLogic::RESEARCH_ITEM_COUNT} + 8;
+// A colony: its region, its outpost, its temperament and when it was founded; a settler under the
+// charter: the ship and its temperament (SB.3).
+constexpr std::size_t COLONY_BYTES = 2 + 4 + 1 + 8;
+constexpr std::size_t CHARTER_BYTES = 4 + 1;
 
 // A governor: its region, the count of its situations, its buy-offs, rationing, its last summary,
 // the presence of its next reassessment, and the counts of its purchases and its builds. A convoy:
@@ -952,8 +956,8 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
   const Outpost& base = m_outposts[ship.outpost];
   if (_errand == ShipErrand::Found)
   {
-    // A settlement outside the home bound group needs the governor's charter, which is stage B's (D90).
-    if (!System().SameGroup(m_world.SettlementAt(base.SettlementOf()).body, _to))
+    // A settlement outside the home bound group needs the Governor's charter, researched (D90).
+    if (FoundsAColony(ship, _to) && !IsUnlocked(ship.empire, CommonLogic::ResearchItem::GovernorsCharter))
     {
       return SendRefusal::OutsideHomeGroup;
     }
@@ -984,15 +988,36 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
   {
     return SendRefusal::NoFlight;
   }
-  if (!CanPayAboveReserves(RegionOf(base), {0, ShipFlightChargeTenths(ship, *flight)}))
+  if (!CanPayAboveReserves(RegionOf(base), SendChargeTenths(_ship, *flight, _to, _errand)))
   {
     return SendRefusal::GoodsShort;
   }
   return std::nullopt;
 }
 
-std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> Universe::SendShip(std::uint32_t _ship, CommonLogic::BodyId _to,
-                                                                                 CommonLogic::ShipErrand _errand)
+bool Universe::FoundsAColony(const Ship& _ship, CommonLogic::BodyId _to) const
+{
+  return _ship.kind == CommonLogic::ShipKind::Settler && _ship.outpost < m_outposts.size() &&
+         !System().SameGroup(m_world.SettlementAt(m_outposts[_ship.outpost].SettlementOf()).body, _to);
+}
+
+CommonLogic::ModuleCost Universe::SendChargeTenths(std::uint32_t _ship, const CommonLogic::Flight& _flight, CommonLogic::BodyId _to,
+                                                   CommonLogic::ShipErrand _errand) const
+{
+  const Ship& ship = m_ships[_ship];
+  CommonLogic::ModuleCost charge{0, ShipFlightChargeTenths(ship, _flight)};
+  // The colony's cargo is loaded once, when the settler is first sent under the charter (D146).
+  const bool loaded = std::ranges::any_of(m_charters, [_ship](const Charter& _charter) { return _charter.ship == _ship; });
+  if (_errand == CommonLogic::ShipErrand::Found && FoundsAColony(ship, _to) && !loaded)
+  {
+    charge.materialsTenths += CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT;
+    charge.propellantTenths += CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT;
+  }
+  return charge;
+}
+
+std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>
+Universe::SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand, CommonLogic::Temperament _temperament)
 {
   if (const std::optional<CommonLogic::SendRefusal> refusal = SendRefusalAt(_ship, _to, _errand))
   {
@@ -1006,7 +1031,20 @@ std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> Universe::SendShip
   {
     return std::unexpected(CommonLogic::SendRefusal::NoFlight);
   }
-  Exchange(RegionOf(m_outposts[ship.outpost]), {0, ShipFlightChargeTenths(ship, *flight)}, {});
+  Exchange(RegionOf(m_outposts[ship.outpost]), SendChargeTenths(_ship, *flight, _to, _errand), {});
+  if (_errand == CommonLogic::ShipErrand::Found && FoundsAColony(ship, _to))
+  {
+    // The governor sails with the settler, of the temperament chosen when it is sent (D156).
+    const auto charter = std::ranges::find(m_charters, _ship, &Charter::ship);
+    if (charter == m_charters.end())
+    {
+      m_charters.push_back({_ship, _temperament});
+    }
+    else
+    {
+      charter->temperament = _temperament;
+    }
+  }
   const std::uint32_t base = ship.outpost;
   if (ship.force.has_value())
   {
@@ -1302,6 +1340,24 @@ void Universe::FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done)
   {
     return;
   }
+  const auto charter = std::ranges::find(m_charters, _ship, &Charter::ship);
+  if (charter != m_charters.end() && FoundsAColony(ship, ship.body))
+  {
+    if (FoundColony(_ship))
+    {
+      m_ships[_ship].state = ShipState::Gone;
+    }
+    return;
+  }
+  if (charter != m_charters.end())
+  {
+    // A settler sent under the charter that founds at home after all brings its cargo into the home
+    // region's stores, which paid for it.
+    m_charters.erase(charter);
+    Exchange(RegionOf(m_outposts[ship.outpost]), {},
+             {CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT,
+              CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT});
+  }
 
   // The settlement is in its base's region, so it shares the region's stores (D21), and its outpost
   // is on a smaller body than Cradle: fewer sites, and a lower highest Command (Overhaul.md 3.1).
@@ -1318,6 +1374,53 @@ void Universe::FireFoundingDone(std::uint32_t _ship, CommonLogic::SimTime _done)
   desc.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Command)] = 1;
   static_cast<void>(AddOutpost(desc));
   m_ships[_ship].state = ShipState::Gone;
+}
+
+bool Universe::FoundColony(std::uint32_t _ship)
+{
+  const Ship& ship = m_ships.at(_ship);
+  const auto charter = std::ranges::find(m_charters, _ship, &Charter::ship);
+  if (charter == m_charters.end())
+  {
+    return false;
+  }
+  // A region of its own (D37), whose stores start empty but for the settler's cargo (D21, D146).
+  const CommonLogic::PlaceId region = AddRegion(ship.empire, ship.body);
+  const std::uint32_t materials =
+    AddPool(CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT, 0, CommonLogic::Resource::Materials);
+  const std::uint32_t propellant =
+    AddPool(CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT, 0, CommonLogic::Resource::Propellant);
+  if (!AssignPool(region, materials) || !AssignPool(region, propellant))
+  {
+    return false;
+  }
+  const std::optional<SettlementId> settlement = AddSettlement(ship.empire, ship.body, region, CommonLogic::SettlementKind::Outpost, {});
+  if (!settlement.has_value())
+  {
+    return false;
+  }
+  // Command 1, sized as Veil (D146).
+  Outpost::Desc desc;
+  desc.settlement = *settlement;
+  desc.fewerSites = CommonLogic::SMALL_BODY_FEWER_SITES;
+  desc.commandHighestLevel = CommonLogic::SMALL_BODY_COMMAND_HIGHEST_LEVEL;
+  desc.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Command)] = 1;
+  // Governed from its first moment, so that what it sees reaches the seat as a far region's does (D145).
+  m_world.Govern(region);
+  const std::optional<std::uint32_t> outpost = AddOutpost(desc);
+  if (!outpost.has_value())
+  {
+    return false;
+  }
+  m_colonies.push_back({region, *outpost, charter->temperament, m_now});
+  m_charters.erase(charter);
+  return true;
+}
+
+const Colony* Universe::ColonyOf(CommonLogic::PlaceId _region) const noexcept
+{
+  const auto found = std::ranges::find(m_colonies, _region, &Colony::region);
+  return found == m_colonies.end() ? nullptr : &*found;
 }
 
 void Universe::Survey(std::uint32_t _ship)
@@ -1863,6 +1966,30 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   {
     m_world.SerializeResearchReadings(_archive);
   }
+
+  // Universe format 14, extended by SB.3: the colonies and the settlers under the charter, at the very
+  // end (ADR-006, ADR-054). It is written only once there is one, and read only when bytes are left
+  // there, so a save without either, a lifted stage-A save among them, keeps every byte as it was.
+  const bool colonies = !m_colonies.empty() || !m_charters.empty();
+  if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : colonies)
+  {
+    if (version < UNIVERSE_FORMAT)
+    {
+      _archive.Fail();
+      return;
+    }
+    if (!SerializeItems(_archive, m_colonies, COLONY_BYTES) || !SerializeItems(_archive, m_charters, CHARTER_BYTES))
+    {
+      return;
+    }
+  }
+  if (_archive.IsReading())
+  {
+    for (const Colony& colony : m_colonies)
+    {
+      m_world.Govern(colony.region);
+    }
+  }
 }
 
 bool Universe::IsConsistent() const
@@ -2332,6 +2459,31 @@ bool Universe::IsConsistent() const
       return event.has_value() && event->kind == _kind && event->subject == index;
     };
     if (!predicted(state.lowEvent, EventKind::PoolLow) || !predicted(state.emptyEvent, EventKind::PoolEmpty))
+    {
+      return false;
+    }
+  }
+
+  // A colony is a region with its governor and its own outpost, founded no later than now; a settler
+  // under the charter is a settler, listed once, that has not yet founded (SB.3).
+  for (std::size_t index = 0; index < m_colonies.size(); ++index)
+  {
+    const Colony& colony = m_colonies[index];
+    if (colony.region.index >= m_world.PlaceCount() || GovernorOf(colony.region) == nullptr || colony.outpost >= m_outposts.size() ||
+        RegionOf(m_outposts[colony.outpost]) != colony.region || colony.founded > m_now ||
+        std::ranges::any_of(m_colonies.begin(), m_colonies.begin() + static_cast<std::ptrdiff_t>(index),
+                            [&](const Colony& _earlier) { return _earlier.region == colony.region; }))
+    {
+      return false;
+    }
+  }
+  for (std::size_t index = 0; index < m_charters.size(); ++index)
+  {
+    const Charter& charter = m_charters[index];
+    if (charter.ship >= m_ships.size() || m_ships[charter.ship].kind != CommonLogic::ShipKind::Settler ||
+        m_ships[charter.ship].state == ShipState::Gone ||
+        std::ranges::any_of(m_charters.begin(), m_charters.begin() + static_cast<std::ptrdiff_t>(index),
+                            [&](const Charter& _earlier) { return _earlier.ship == charter.ship; }))
     {
       return false;
     }

@@ -43,17 +43,22 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(ship);
   _archive.Value(shipPlace);
   _archive.Value(errand);
-  // The opportunity it answers (D120, ADR-033), or, for a research order, the item: those kinds
-  // answer no opportunity, so the item takes its place and no byte moves (ADR-031).
+  // The opportunity it answers (D120, ADR-033); for a research order, the item; for a ship sent, its
+  // governor's temperament. Those kinds answer no opportunity, so each takes its place and no byte
+  // moves (ADR-031, SB.3). A ship sent before the charter wrote 0 there, which reads as steady.
   const bool researchOrder = kind == OrderKind::StartResearch || kind == OrderKind::CancelResearch;
-  std::uint32_t subject = researchOrder ? static_cast<std::uint32_t>(research) : opportunity;
+  const bool sendOrder = kind == OrderKind::SendShip;
+  std::uint32_t subject = researchOrder ? static_cast<std::uint32_t>(research)
+                          : sendOrder   ? static_cast<std::uint32_t>(temperament)
+                                        : opportunity;
   _archive.Value(subject);
   if (_archive.IsReading())
   {
-    opportunity = researchOrder ? 0 : subject;
+    opportunity = researchOrder || sendOrder ? 0 : subject;
     research = researchOrder ? static_cast<ResearchItem>(subject) : ResearchItem::SettlerShip;
+    temperament = sendOrder ? static_cast<Temperament>(subject) : Temperament::Steady;
   }
-  if (researchOrder && subject >= RESEARCH_ITEM_COUNT)
+  if ((researchOrder && subject >= RESEARCH_ITEM_COUNT) || (sendOrder && subject >= TEMPERAMENT_COUNT))
   {
     _archive.Fail();
   }
