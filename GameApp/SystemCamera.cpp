@@ -174,10 +174,48 @@ void SystemCamera::SetViewport(NeuronClient::Size _viewport, double _pixelsPerMi
   DropPivot();
   m_viewport = viewport;
   m_pixelsPerMillimeter = perMillimeter;
-  const double millimeters = static_cast<double>(viewport.width) / perMillimeter;
-  m_widestMetersPerMillimeter = std::max(SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER, SYSTEM_VIEW_WIDEST_ACROSS_METERS / millimeters);
+  UpdateWidest();
+}
+
+void SystemCamera::SetReach(double _farthestMeters) noexcept
+{
+  const double reach = _farthestMeters > 0.0 && std::isfinite(_farthestMeters) ? _farthestMeters : 0.0;
+  if (reach == m_reachMeters)
+  {
+    return;
+  }
+  m_reachMeters = reach;
+  UpdateWidest();
+}
+
+void SystemCamera::UpdateWidest() noexcept
+{
+  const double wide = static_cast<double>(m_viewport.width) / m_pixelsPerMillimeter;
+  const double deep = static_cast<double>(m_viewport.height) / m_pixelsPerMillimeter;
+  if (m_reachMeters > 0.0)
+  {
+    // The farthest orbit × the margin across the width, and across the height as the least tilt
+    // foreshortens it (M43).
+    const double across = 2.0 * m_reachMeters * SYSTEM_VIEW_WIDEST_REACH_MARGIN;
+    const double leastTilt = NeuronClient::PerspectiveCamera::TILT_LEAST_DEGREES * std::numbers::pi / 180.0;
+    m_widestMetersPerMillimeter = std::max({across / wide, across * std::cos(leastTilt) / deep, SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER});
+  }
+  else
+  {
+    m_widestMetersPerMillimeter = std::max(SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER, SYSTEM_VIEW_WIDEST_ACROSS_METERS / wide);
+  }
   m_shown.logScale = ClampLogScale(m_shown.logScale);
   m_target.logScale = ClampLogScale(m_target.logScale);
+}
+
+double FarthestKnownMeters(const CommonLogic::StarSystem& _system)
+{
+  double farthest = 0.0;
+  for (std::size_t index = 0; index < _system.GroupCount(); ++index)
+  {
+    farthest = std::max(farthest, _system.FarthestFromStarMeters(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}));
+  }
+  return farthest;
 }
 
 void SystemCamera::Frame(CommonLogic::Vec2 _focus, double _metersPerMillimeter, const CommonLogic::StarSystem& _system, double _timeSeconds)
@@ -604,12 +642,7 @@ void SystemCamera::Follow(const CommonLogic::StarSystem& _system, double _timeSe
 
 void SystemCamera::Bound(MapPose& _pose, const CommonLogic::StarSystem& _system, double _timeSeconds) const
 {
-  double farthest = 0.0;
-  for (std::size_t index = 0; index < _system.GroupCount(); ++index)
-  {
-    farthest = std::max(farthest, _system.FarthestFromStarMeters(CommonLogic::GroupId{static_cast<std::uint16_t>(index)}));
-  }
-  const double bound = farthest * SYSTEM_VIEW_FOCUS_BOUND_MARGIN;
+  const double bound = FarthestKnownMeters(_system) * SYSTEM_VIEW_FOCUS_BOUND_MARGIN;
   if (!(bound > 0.0))
   {
     return;

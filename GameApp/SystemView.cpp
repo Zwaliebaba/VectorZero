@@ -4,10 +4,12 @@
 
 #include "BaseArt.h"
 #include "Flight.h"
+#include "LightDelay.h"
 #include "MapCaption.h"
 #include "MapTransit.h"
 #include "SeatText.h"
 #include "Tuning.h"
+#include "Units.h"
 
 #include <algorithm>
 #include <array>
@@ -16,6 +18,8 @@
 #include <cstdint>
 #include <cwctype>
 #include <format>
+#include <iterator>
+#include <limits>
 #include <numbers>
 #include <optional>
 #include <string>
@@ -267,6 +271,133 @@ private:
 }
 
 } // namespace
+
+std::vector<SystemView::KeyTarget> SystemView::KeyTargets() const
+{
+  std::vector<std::pair<float, KeyTarget>> tags;
+  const Point middle = {m_drawnOrigin.x + m_viewport.width * 0.5f, m_drawnOrigin.y + m_viewport.height * 0.5f};
+  for (const SceneTag& tag : m_scene.tags)
+  {
+    if (tag.disc >= m_scene.discs.size())
+    {
+      continue;
+    }
+    const SceneDisc& disc = m_scene.discs[tag.disc];
+    std::optional<MapMark> mark;
+    if (disc.kind == SceneDiscKind::Body && disc.body.has_value())
+    {
+      mark = MapMark{MapMarkKind::Body, disc.body->index, {}};
+    }
+    else if (disc.kind == SceneDiscKind::Primary && disc.group.has_value())
+    {
+      mark = MapMark{MapMarkKind::Primary, disc.group->index, {}};
+    }
+    else if (disc.kind == SceneDiscKind::Star)
+    {
+      mark = MapMark{MapMarkKind::Star, 0, {}};
+    }
+    if (!mark.has_value())
+    {
+      continue;
+    }
+    const Rect rect = {tag.rect.left + m_drawnOrigin.x, tag.rect.top + m_drawnOrigin.y, tag.rect.right + m_drawnOrigin.x,
+                       tag.rect.bottom + m_drawnOrigin.y};
+    const Point at = {disc.pixel.x + m_drawnOrigin.x, disc.pixel.y + m_drawnOrigin.y};
+    tags.push_back({std::hypot(at.x - middle.x, at.y - middle.y), KeyTarget{*mark, rect}});
+  }
+  std::ranges::stable_sort(tags, {}, &std::pair<float, KeyTarget>::first);
+  std::vector<KeyTarget> targets;
+  for (const auto& [apart, target] : tags)
+  {
+    targets.push_back(target);
+  }
+  for (const EdgeTag& edge : m_drawnEdges)
+  {
+    targets.push_back({edge.mark, edge.rect});
+  }
+  return targets;
+}
+
+ScaleReadout ReadScaleReadout(double _metersPerMillimeter, std::int32_t _delayScaleHundredths)
+{
+  // The 1-2-5 distances from 10,000 km: in kilometres below a tenth of an AU, in AU from it.
+  constexpr double KILOMETER = 1'000.0;
+  constexpr double MILLION_KILOMETERS = 1.0e9;
+  constexpr double TENTH_AU = CommonLogic::METERS_PER_AU * 0.1;
+  constexpr std::array<double, 3> STEPS = {1.0, 2.0, 5.0};
+  ScaleReadout readout;
+  const auto consider = [&](double _meters)
+  {
+    if (readout.meters == 0.0 || _meters / _metersPerMillimeter <= SCALE_BAR_MOST_MILLIMETERS)
+    {
+      readout.meters = _meters;
+    }
+  };
+  for (double decade = 1.0e7; decade < TENTH_AU; decade *= 10.0)
+  {
+    for (const double step : STEPS)
+    {
+      if (step * decade < TENTH_AU)
+      {
+        consider(step * decade);
+      }
+    }
+  }
+  double au = 0.0;
+  for (double decade = 0.1; decade < 1.0e4; decade *= 10.0)
+  {
+    for (const double step : STEPS)
+    {
+      const double before = readout.meters;
+      consider(step * decade * CommonLogic::METERS_PER_AU);
+      if (readout.meters != before)
+      {
+        au = step * decade;
+      }
+    }
+  }
+  readout.barMillimeters = readout.meters / _metersPerMillimeter;
+  if (readout.meters >= TENTH_AU)
+  {
+    readout.distance = std::format(L"{:g} AU", au);
+  }
+  else if (readout.meters >= MILLION_KILOMETERS)
+  {
+    readout.distance = std::format(L"{:.0f} million km", readout.meters / MILLION_KILOMETERS);
+  }
+  else
+  {
+    std::wstring digits = std::format(L"{:.0f}", readout.meters / KILOMETER);
+    for (std::ptrdiff_t at = std::ssize(digits) - 3; at > 0; at -= 3)
+    {
+      digits.insert(static_cast<std::size_t>(at), 1, L',');
+    }
+    readout.distance = digits + L" km";
+  }
+  const double seconds = CommonLogic::ScaledLightSeconds(readout.meters, _delayScaleHundredths);
+  if (seconds < 10.0)
+  {
+    readout.light = std::format(L"{:.2g} s light", seconds);
+  }
+  else if (seconds < 60.0)
+  {
+    readout.light = std::format(L"{:.0f} s light", seconds);
+  }
+  else if (seconds < 600.0)
+  {
+    readout.light = std::format(L"{:.1f} min light", seconds / 60.0);
+  }
+  else if (seconds < 3'600.0)
+  {
+    readout.light = std::format(L"{:.0f} min light", seconds / 60.0);
+  }
+  else
+  {
+    const auto minutes = static_cast<std::int64_t>(std::round(seconds / 60.0));
+    readout.light = std::format(L"{} h {} min light", minutes / 60, minutes % 60);
+  }
+  return readout;
+}
 
 std::optional<CommonLogic::BodyId> SystemView::SelectedBody() const noexcept
 {
@@ -704,6 +835,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   const NeuronClient::Size viewport = {map.Width(), map.Height()};
   m_viewport = viewport;
   m_mapOrigin = {map.left, map.top};
+  if (_feed.system != nullptr)
+  {
+    m_camera.SetReach(FarthestKnownMeters(*_feed.system));
+  }
   m_camera.SetViewport(viewport, m_pixelsPerMillimeter);
   if (_feed.view == nullptr || _feed.system == nullptr || _feed.brief == nullptr || viewport.width <= 1.0f || viewport.height <= 1.0f)
   {
@@ -744,23 +879,12 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     m_camera.ZoomBy((m_pendingZoom > 0 ? 1.0 : -1.0) * std::log(SYSTEM_VIEW_STEP_FACTOR), std::nullopt);
     m_pendingZoom = 0;
+    m_zoomed = true;
   }
   // The arrows pan while no control holds the keyboard focus (D202).
   _ui.ClaimArrows();
-  const bool overlay = _ui.PopoverOpen(LEGEND_POPOVER);
-  const auto onMap = [&](Point _point)
-  {
-    return map.Contains(_point) && !overlay &&
-           std::ranges::none_of(m_covered, [&](const Rect& _covered) { return _covered.Contains(_point); });
-  };
-  const auto local = [&](Point _window) { return Point{_window.x - map.left, _window.y - map.top}; };
-  // Each event is applied at the time it happened: the ease is moved to it first (M9). An event that
-  // does not say when is taken as the frame's.
-  const auto advanceTo = [&](const NeuronClient::InputEvent& _event)
-  {
-    const std::int64_t at = _event.timeMilliseconds > 0 ? std::min(_event.timeMilliseconds, m_clockMilliseconds) : m_clockMilliseconds;
-    static_cast<void>(m_camera.Advance(at, system, seconds));
-  };
+  // Each event is applied at the time it happened: the ease is moved to it first (M9).
+  const auto advanceTo = [&](std::int64_t _at) { static_cast<void>(m_camera.Advance(_at, system, seconds)); };
   // A held + or − zooms on at its rate, from the press, by no less than the press's step (M5).
   if (m_heldZoom.has_value() && m_clockMilliseconds - m_heldZoom->heardMilliseconds > SYSTEM_VIEW_HELD_KEY_LOST_MILLISECONDS)
   {
@@ -782,161 +906,96 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       held.appliedLog = wanted;
     }
   };
-  const auto eventAt = [&](const NeuronClient::InputEvent& _event)
-  { return _event.timeMilliseconds > 0 ? std::min(_event.timeMilliseconds, m_clockMilliseconds) : m_clockMilliseconds; };
+  MapIntentContext context;
+  context.map = map;
+  context.covered = m_covered;
+  context.overlay = _ui.PopoverOpen(LEGEND_POPOVER);
+  context.keyboardFocused = _ui.KeyboardFocus().has_value();
+  context.clockMilliseconds = m_clockMilliseconds;
+  MapIntents read = ReadMapIntents(_ui.Input(), context, m_latch);
+  m_latch = read.latch;
   bool tapped = false;
   std::optional<MapMark> tappedMark;
-  for (const NeuronClient::InputEvent& event : _ui.Input())
+  for (const MapIntent& intent : read.intents)
   {
-    const bool twoFingers = event.kind == NeuronClient::InputKind::Pinch || event.kind == NeuronClient::InputKind::Twist ||
-                            event.kind == NeuronClient::InputKind::Tilt;
-    if (twoFingers && m_swallowTwoFingers)
+    if (intent.kind != MapIntentKind::Tap && intent.kind != MapIntentKind::Recenter && intent.kind != MapIntentKind::ZoomKeyUp)
     {
-      continue; // the rest of the pinch that went out to the map (M31)
+      advanceTo(intent.atMilliseconds);
     }
-    if (event.kind == NeuronClient::InputKind::Wheel && m_swallowWheelSince.has_value())
+    switch (intent.kind)
     {
-      // The rest of the turn of the wheel that went out to the map, until the wheel is still (M31).
-      const std::int64_t at = eventAt(event);
-      if (at - *m_swallowWheelSince <= NeuronClient::WHEEL_GESTURE_QUIET_MILLISECONDS)
+    case MapIntentKind::ZoomBy:
+      m_zoomed = true;
+      m_camera.ZoomBy(intent.amount, intent.about ? std::optional<Point>{intent.at} : std::nullopt);
+      break;
+    case MapIntentKind::Drag:
+      m_panned = true;
+      m_camera.Drag({intent.at.x - intent.delta.x, intent.at.y - intent.delta.y}, intent.delta, system, seconds);
+      break;
+    case MapIntentKind::Pinch:
+      m_zoomed = true;
+      m_camera.Pinch(intent.at, intent.delta, intent.amount, system, seconds);
+      break;
+    case MapIntentKind::Twist:
+      m_camera.Twist(intent.amount);
+      break;
+    case MapIntentKind::TiltDrag:
+      m_camera.TiltDrag(intent.amount);
+      break;
+    case MapIntentKind::TurnBy:
+      m_camera.TurnBy(intent.amount);
+      break;
+    case MapIntentKind::TiltBy:
+      m_camera.TiltBy(intent.amount);
+      break;
+    case MapIntentKind::PanBy:
+      m_panned = true;
+      m_camera.PanBy(intent.delta, system, seconds);
+      break;
+    case MapIntentKind::Tap:
+      tapped = true;
+      tappedMark = PickDrawn(intent.at, target);
+      break;
+    case MapIntentKind::Recenter:
+      m_pendingRecenter = true;
+      break;
+    case MapIntentKind::ZoomKeyUp:
+      if (m_heldZoom.has_value() && intent.key == m_heldZoom->key)
       {
-        m_swallowWheelSince = at;
-        continue;
-      }
-      m_swallowWheelSince.reset();
-    }
-    switch (event.kind)
-    {
-    case NeuronClient::InputKind::Press:
-      m_swallowTwoFingers = false; // a press starts from no fingers down
-      break;
-    case NeuronClient::InputKind::TwoFingersUp:
-      m_swallowTwoFingers = false;
-      break;
-    case NeuronClient::InputKind::Wheel:
-      // Away from the player zooms in about the cursor; toward, out about the middle (D220, M10).
-      if (onMap(event.position) && event.wheelNotches != 0.0f)
-      {
-        advanceTo(event);
-        const double notches = static_cast<double>(event.wheelNotches);
-        m_camera.ZoomBy(notches * std::log(SYSTEM_VIEW_WHEEL_NOTCH_FACTOR),
-                        notches > 0.0 ? std::optional<Point>{local(event.position)} : std::nullopt);
-      }
-      break;
-    case NeuronClient::InputKind::PanStart:
-      m_panning = onMap(event.position);
-      break;
-    case NeuronClient::InputKind::Pan:
-      if (m_panning)
-      {
-        advanceTo(event);
-        const Point to = local(event.position);
-        m_camera.Drag({to.x - event.delta.x, to.y - event.delta.y}, event.delta, system, seconds);
-      }
-      break;
-    case NeuronClient::InputKind::Pinch:
-      // The plane under the fingers stays under them (M6, M10).
-      if (onMap(event.position))
-      {
-        advanceTo(event);
-        m_camera.Pinch(local(event.position), event.delta, static_cast<double>(event.pinchScale), system, seconds);
-      }
-      break;
-    case NeuronClient::InputKind::PanEnd:
-    case NeuronClient::InputKind::Cancel:
-      m_panning = false;
-      break;
-    case NeuronClient::InputKind::Tap:
-      // Read against what the last frame drew, before anything later moves the view (M16).
-      if (onMap(event.position))
-      {
-        tapped = true;
-        tappedMark = PickDrawn(event.position, target);
-      }
-      break;
-    case NeuronClient::InputKind::KeyUp:
-      if (m_heldZoom.has_value() && event.key == m_heldZoom->key)
-      {
-        advanceTo(event);
-        holdTo(eventAt(event));
+        advanceTo(intent.atMilliseconds);
+        holdTo(intent.atMilliseconds);
         m_heldZoom.reset();
       }
       break;
-    case NeuronClient::InputKind::KeyDown:
-      if (event.key == NeuronClient::Key::Plus || event.key == NeuronClient::Key::Minus)
+    case MapIntentKind::ZoomKey:
+      // A press steps; held, it zooms on at the rate that crosses from the first visit's scale to the
+      // widest in SYSTEM_VIEW_HELD_ZOOM_SPAN_SECONDS. A repeat adds nothing (M5).
+      if (intent.repeat)
       {
-        // A press steps; held, it zooms on at the rate that crosses from the first visit's scale to
-        // the widest in SYSTEM_VIEW_HELD_ZOOM_SPAN_SECONDS. A repeat adds nothing (M5).
-        advanceTo(event);
-        if (event.repeat)
+        if (m_heldZoom.has_value() && m_heldZoom->key == intent.key)
         {
-          if (m_heldZoom.has_value() && m_heldZoom->key == event.key)
-          {
-            holdTo(eventAt(event));
-            m_heldZoom->heardMilliseconds = eventAt(event);
-          }
-          break;
+          holdTo(intent.atMilliseconds);
+          m_heldZoom->heardMilliseconds = intent.atMilliseconds;
         }
+        break;
+      }
+      {
+        m_zoomed = true;
         const double opening = m_opening.has_value() ? m_opening->logScale : OpeningPose(_feed, seconds).logScale;
         const double span = std::max(std::log(m_camera.WidestMetersPerMillimeter()) - opening, std::log(SYSTEM_VIEW_STEP_FACTOR));
-        m_heldZoom = HeldZoom{event.key, eventAt(event), eventAt(event), span / SYSTEM_VIEW_HELD_ZOOM_SPAN_SECONDS, 0.0};
-        holdTo(eventAt(event));
+        m_heldZoom = HeldZoom{intent.key, intent.atMilliseconds, intent.atMilliseconds, span / SYSTEM_VIEW_HELD_ZOOM_SPAN_SECONDS, 0.0};
+        holdTo(intent.atMilliseconds);
       }
-      else if (event.key == NeuronClient::Key::Q || event.key == NeuronClient::Key::E)
-      {
-        // Q turns the view one way, E the other (2.18).
-        advanceTo(event);
-        m_camera.TurnBy((event.key == NeuronClient::Key::Q ? 1.0 : -1.0) * SYSTEM_VIEW_TURN_STEP_DEGREES * std::numbers::pi / 180.0);
-      }
-      else if (event.key == NeuronClient::Key::R || event.key == NeuronClient::Key::F)
-      {
-        // R tilts toward edge-on, F toward top-down, held to the camera's range.
-        advanceTo(event);
-        m_camera.TiltBy((event.key == NeuronClient::Key::R ? 1.0 : -1.0) * SYSTEM_VIEW_TILT_STEP_DEGREES * std::numbers::pi / 180.0);
-      }
-      else if (event.key == NeuronClient::Key::Home)
-      {
-        m_pendingRecenter = true;
-      }
-      else if ((event.key == NeuronClient::Key::Left || event.key == NeuronClient::Key::Right || event.key == NeuronClient::Key::Up ||
-                event.key == NeuronClient::Key::Down) &&
-               !overlay && !_ui.KeyboardFocus().has_value())
-      {
-        // An arrow shows more of the plane that way: the plane moves the other, a step of the view's.
-        advanceTo(event);
-        const float step = std::min(viewport.width, viewport.height) * SYSTEM_VIEW_ARROW_STEP_SHARE;
-        const Point delta = event.key == NeuronClient::Key::Left    ? Point{step, 0.0f}
-                            : event.key == NeuronClient::Key::Right ? Point{-step, 0.0f}
-                            : event.key == NeuronClient::Key::Up    ? Point{0.0f, step}
-                                                                    : Point{0.0f, -step};
-        m_camera.PanBy(delta, system, seconds);
-      }
-      break;
-    case NeuronClient::InputKind::Twist:
-      // Two fingers turned, or the right button dragged across: the view turns about its middle with
-      // them, so a clockwise twist turns what is drawn clockwise.
-      if (onMap(event.position))
-      {
-        advanceTo(event);
-        m_camera.Twist(-static_cast<double>(event.twistRadians));
-      }
-      break;
-    case NeuronClient::InputKind::Tilt:
-      // Two fingers, or the right button, dragged up tilt the view toward edge-on, and down toward
-      // top-down: the height of the view is SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES.
-      if (onMap(event.position))
-      {
-        advanceTo(event);
-        m_camera.TiltDrag(-static_cast<double>(event.delta.y) / static_cast<double>(viewport.height) * SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES *
-                          std::numbers::pi / 180.0);
-      }
-      break;
-    default:
       break;
     }
   }
   static_cast<void>(m_camera.Advance(m_clockMilliseconds, system, seconds));
   holdTo(m_clockMilliseconds);
+  if (const std::optional<MapMark> entered = std::exchange(m_pendingTap, std::nullopt); entered.has_value() && !tapped)
+  {
+    tapped = true;
+    tappedMark = entered;
+  }
   if (tapped)
   {
     // A tap selects what it hit, any body, the star or a group's primary included, and moves nothing
@@ -1379,6 +1438,26 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     m_drawnMarks.push_back({mark.mark, mark.pixel, mark.worldMeters, mark.name, mark.line});
   }
+  // The group the crumb names (M49).
+  m_focusGroup.reset();
+  {
+    float nearest = std::numeric_limits<float>::max();
+    for (const SceneDisc& disc : m_scene.discs)
+    {
+      const bool onView = disc.depth > 0.0 && disc.pixel.x >= 0.0f && disc.pixel.y >= 0.0f && disc.pixel.x <= viewport.width &&
+                          disc.pixel.y <= viewport.height;
+      if (disc.kind != SceneDiscKind::Primary || !disc.group.has_value() || !onView)
+      {
+        continue;
+      }
+      const float apart = std::hypot(disc.pixel.x - viewport.width * 0.5f, disc.pixel.y - viewport.height * 0.5f);
+      if (apart < nearest)
+      {
+        nearest = apart;
+        m_focusGroup = disc.foldedMoons == 0 ? disc.group : std::nullopt;
+      }
+    }
+  }
   // A selected primary's cluster: the moons folded into it, and the ships and contacts inside its
   // target, by light from the seat (M18).
   m_members.clear();
@@ -1711,8 +1790,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     }
   }
 
-  // ── The scale at the focus, the legend, and when to draw again ─────────────────────────────────
-  m_scaleLabel = L"1 cm ≈ " + SceneDistanceText(m_camera.MetersPerMillimeter() * 10.0);
+  // ── The legend, and when to draw again ─────────────────────────────────────────────────────────
   if (std::exchange(m_openLegend, false))
   {
     _ui.OpenPopover(LEGEND_POPOVER);

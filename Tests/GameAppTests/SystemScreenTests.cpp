@@ -139,7 +139,7 @@ public:
   GameApp::SystemScreenResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})
   {
     m_draw.Clear();
-    m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true}, _input}, m_draw);
+    m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true, interaction}, _input}, m_draw);
     const GameApp::SystemScreenResult result = screen.Show(m_ui, m_ui.Bounds(), Feed(), orders, wallMilliseconds);
     m_ui.End();
     return result;
@@ -388,6 +388,7 @@ public:
   SimTime now;
   GameApp::SystemScreen screen;
   std::int64_t wallMilliseconds = 1'000'000;
+  NeuronClient::InteractionMode interaction = NeuronClient::InteractionMode::Touch; // how the screen is used (ADR-048)
   GameApp::SeatOrders orders;
 
 private:
@@ -1877,6 +1878,119 @@ public:
     return disc != discs.end() ? &*disc : nullptr;
   }
 
+  TEST_METHOD(TheWidestFitsTheKnownSystemOnEveryViewportAtAnyTilt)
+  {
+    // Overhaul 2.19, M43: the widest scale holds the farthest orbit × 1.15 across both of the map's
+    // dimensions at the least tilt, computed from the known system; tilting at the widest never
+    // changes it, and centred on the star every body is on the view.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET, SYSTEM_DESKTOP})
+    {
+      SystemBench bench(viewport);
+      bench.OnTheMap();
+      const NeuronClient::Rect map = bench.screen.Layout().map;
+      const double across = 2.0 * GameApp::FarthestKnownMeters(bench.valen) * GameApp::SYSTEM_VIEW_WIDEST_REACH_MARGIN;
+      const double leastTilt = NeuronClient::PerspectiveCamera::TILT_LEAST_DEGREES * 3.14159265358979 / 180.0;
+      const double expected = std::max(across / (static_cast<double>(map.Width()) / PIXELS_PER_MILLIMETER),
+                                       across * std::cos(leastTilt) / (static_cast<double>(map.Height()) / PIXELS_PER_MILLIMETER));
+      Assert::AreEqual(expected, bench.screen.Map().Camera().WidestMetersPerMillimeter(), expected * 1e-12);
+
+      bench.Widest();
+      const auto star = std::ranges::find(bench.screen.Map().Scene().discs, GameApp::SceneDiscKind::Star, &GameApp::SceneDisc::kind);
+      Assert::IsTrue(star != bench.screen.Map().Scene().discs.end());
+      static_cast<void>(bench.TapAt(InWindow(bench, *star)));
+      bench.Press(NeuronClient::Key::Home);
+      for (int press = 0; press < 10; ++press)
+      {
+        bench.Press(NeuronClient::Key::F); // toward top-down, to the least tilt
+      }
+      Assert::AreEqual(expected, bench.screen.Map().Camera().WidestMetersPerMillimeter(), expected * 1e-12, L"Tilting changes nothing");
+      Assert::AreEqual(std::log(expected), bench.screen.Map().Camera().Target().logScale, 1e-9, L"Still at the widest");
+      for (const GameApp::SceneDisc& disc : bench.screen.Map().Scene().discs)
+      {
+        Assert::IsTrue(disc.depth > 0.0 && disc.pixel.x >= 0.0f && disc.pixel.y >= 0.0f && disc.pixel.x <= map.Width() &&
+                         disc.pixel.y <= map.Height(),
+                       L"Every body is on the view");
+      }
+    }
+  }
+
+  TEST_METHOD(TheReadoutIsABarOfTheLargestOneTwoFiveDistanceThatFits)
+  {
+    // Overhaul 2.19, M48: the distance and its light time in the table's words, a bar 8 to 24 mm long,
+    // and never "0".
+    const auto at = [](double _meters, double _millimeters) { return GameApp::ReadScaleReadout(_meters / _millimeters, 100); };
+    const GameApp::ScaleReadout thousands = at(2.0e8, 20.0);
+    Assert::AreEqual(std::wstring(L"200,000 km"), thousands.distance);
+    Assert::AreEqual(std::wstring(L"0.67 s light"), thousands.light);
+    Assert::AreEqual(20.0, thousands.barMillimeters, 1e-9);
+    const GameApp::ScaleReadout millions = at(2.0e9, 20.0);
+    Assert::AreEqual(std::wstring(L"2 million km"), millions.distance);
+    Assert::AreEqual(std::wstring(L"6.7 s light"), millions.light);
+    const GameApp::ScaleReadout half = at(0.5 * CommonLogic::METERS_PER_AU, 20.0);
+    Assert::AreEqual(std::wstring(L"0.5 AU"), half.distance);
+    Assert::AreEqual(std::wstring(L"4.2 min light"), half.light);
+    const GameApp::ScaleReadout distant = at(20.0 * CommonLogic::METERS_PER_AU, 20.0);
+    Assert::AreEqual(std::wstring(L"20 AU"), distant.distance);
+    Assert::AreEqual(std::wstring(L"2 h 46 min light"), distant.light);
+    Assert::AreEqual(std::wstring(L"20 s light"), GameApp::ReadScaleReadout(2.0e8 / 20.0, 3'000).light, L"At the run's delay scale");
+
+    // From the closest zoom to past the widest: a bar 8 to 24 mm long, and never a zero.
+    for (double scale = GameApp::SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER; scale < 1.0e11; scale *= 1.13)
+    {
+      const GameApp::ScaleReadout readout = GameApp::ReadScaleReadout(scale, 100);
+      Assert::IsTrue(readout.barMillimeters >= 8.0 && readout.barMillimeters <= GameApp::SCALE_BAR_MOST_MILLIMETERS,
+                     readout.distance.c_str());
+      Assert::IsFalse(readout.distance.starts_with(L"0 ") || readout.light.starts_with(L"0 "), readout.distance.c_str());
+    }
+    Assert::AreEqual(std::wstring(L"20,000 km"),
+                     GameApp::ReadScaleReadout(GameApp::SYSTEM_VIEW_CLOSEST_METERS_PER_MILLIMETER, 100).distance);
+
+    // On the map, over the cluster.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    const GameApp::ScaleReadout shown = GameApp::ReadScaleReadout(bench.screen.Map().Camera().MetersPerMillimeter(), 100);
+    Assert::IsTrue(bench.Shows(shown.distance) && bench.Shows(shown.light));
+    Assert::IsTrue(bench.screen.Layout().readout.bottom <= bench.screen.Layout().controls.top, L"Over the cluster");
+  }
+
+  TEST_METHOD(TheCrumbNamesHollinOnlyWhileItsMoonsAreUnfolded)
+  {
+    // Overhaul 2.19, M49: the crumb names the group at the focus once its moons have unfolded, and the
+    // system otherwise, read from the same fold as Hollin's count of moons.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    const auto hollin = [&bench]
+    { return *std::ranges::find(bench.screen.Map().Scene().discs, GameApp::SceneDiscKind::Primary, &GameApp::SceneDisc::kind); };
+    Assert::AreEqual(std::size_t{0}, hollin().foldedMoons, L"The first visit unfolds the home group");
+    Assert::IsTrue(bench.Shows(L"HOLLIN / NAVIGATION"));
+    for (int press = 0; press < 30 && hollin().foldedMoons == 0; ++press)
+    {
+      bench.Press(NeuronClient::Key::Minus);
+    }
+    Assert::IsTrue(hollin().foldedMoons > 0);
+    Assert::IsTrue(bench.Shows(L"VALEN / NAVIGATION"), L"Folded, the crumb names the system");
+    Assert::IsFalse(bench.Shows(L"HOLLIN / NAVIGATION"));
+  }
+
+  TEST_METHOD(TheFooterTeachesByModeAndByWhatThePlayerHasDone)
+  {
+    // Overhaul 2.19, M51: touch at first, touch once the player has zoomed and panned, and the mouse
+    // with its keys as chips.
+    SystemBench bench(SYSTEM_DESKTOP);
+    bench.OnTheMap();
+    Assert::IsTrue(bench.Shows(L"Pinch to zoom · drag to pan"));
+    bench.Pinch(0.8f);
+    static_cast<void>(bench.Settle());
+    Assert::IsTrue(bench.Shows(L"Pinch to zoom · drag to pan"), L"Zoomed, not yet panned");
+    bench.Press(NeuronClient::Key::Left);
+    Assert::IsTrue(bench.Shows(L"Tap a body for its card · twist to turn"));
+
+    bench.interaction = NeuronClient::InteractionMode::Mouse;
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"Click a body · drag to pan · wheel to zoom · right-drag to turn and tilt"));
+    Assert::IsTrue(bench.Shows(L"Q") && bench.Shows(L"E") && bench.Shows(L"turn") && bench.Shows(L"Home") && bench.Shows(L"recenter"));
+  }
+
   TEST_METHOD(HollinTheStarAndAContactHaveCards)
   {
     // Overhaul 2.19, M20: Hollin's card says what it is, with no actions; the star's says it is the
@@ -1937,6 +2051,70 @@ public:
       static_cast<void>(bench.TapAt(InWindow(bench, *DiscOf(bench, bench.cradle))));
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
     }
+  }
+
+  TEST_METHOD(OverlaysOwnTheirInput)
+  {
+    // M2: a wheel over the card or the rail does not zoom; a pinch that starts on the map keeps the
+    // map across the rail.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    bench.screen.ChooseMark(GameApp::MapMark{GameApp::MapMarkKind::Body, bench.cradle.index, {}});
+    static_cast<void>(bench.Settle());
+    const GameApp::SystemLayout& layout = bench.screen.Layout();
+    Assert::IsTrue(layout.card.has_value() && layout.rail.Width() > 0.0f);
+    const NeuronClient::Rect card = layout.card.value_or(NeuronClient::Rect{});
+    const double before = bench.screen.Map().Camera().Target().logScale;
+    for (const NeuronClient::Point over : {NeuronClient::Point{(card.left + card.right) * 0.5f, (card.top + card.bottom) * 0.5f},
+                                           NeuronClient::Point{(layout.rail.left + layout.rail.right) * 0.5f, layout.rail.top + 4.0f}})
+    {
+      NeuronClient::InputEvent wheel;
+      wheel.kind = NeuronClient::InputKind::Wheel;
+      wheel.position = over;
+      wheel.wheelNotches = 2.0f;
+      static_cast<void>(bench.Frame({wheel}));
+    }
+    Assert::AreEqual(before, bench.screen.Map().Camera().Target().logScale, L"Neither wheel zoomed the map");
+
+    const NeuronClient::Rect map = layout.map;
+    NeuronClient::InputEvent press;
+    press.kind = NeuronClient::InputKind::Press;
+    press.position = {map.left + map.Width() * 0.3f, map.top + map.Height() * 0.3f};
+    NeuronClient::InputEvent pinch = press;
+    pinch.kind = NeuronClient::InputKind::Pinch;
+    pinch.pinchScale = 1.25f;
+    static_cast<void>(bench.Frame({press, pinch}));
+    pinch.position = {(layout.rail.left + layout.rail.right) * 0.5f, layout.rail.top + 4.0f};
+    static_cast<void>(bench.Frame({pinch}));
+    Assert::AreEqual(before - 2.0 * std::log(1.25), bench.screen.Map().Camera().Target().logScale, 1e-6,
+                     L"Both steps of the pinch were the map's");
+  }
+
+  TEST_METHOD(TabReachesTheTagsAfterTheControlsAndEnterOnOneIsATap)
+  {
+    // M52: the tags are focusable after the controls, nearest the middle first; Enter on one selects
+    // it, and a second Enter on an owned outpost enters it.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    const NeuronClient::WidgetId cradleTag =
+      NeuronClient::MakeId("map-key-target", static_cast<std::uint64_t>(GameApp::MapMarkKind::Body) * 65'536U + bench.cradle.index);
+    const NeuronClient::WidgetId zoomIn = NeuronClient::MakeId("system-zoom-in");
+    Press(bench, NeuronClient::Key::Tab);
+    bool controlFirst = false;
+    for (int presses = 0; presses < 64 && bench.Interface().KeyboardFocus() != cradleTag; ++presses)
+    {
+      controlFirst = controlFirst || bench.Interface().KeyboardFocus() == zoomIn;
+      Press(bench, NeuronClient::Key::Tab);
+    }
+    Assert::IsTrue(bench.Interface().KeyboardFocus() == cradleTag, L"Tab reached Cradle's tag");
+    Assert::IsTrue(controlFirst, L"The controls came before the tags");
+    Assert::IsFalse(bench.screen.Map().SelectedBody().has_value());
+    Press(bench, NeuronClient::Key::Enter);
+    Assert::IsTrue(bench.screen.Map().SelectedBody() == bench.cradle, L"Enter selected Cradle");
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map);
+    Assert::IsTrue(bench.Interface().KeyboardFocus() == cradleTag, L"The focus stayed on the tag");
+    Press(bench, NeuronClient::Key::Enter);
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost, L"A second Enter entered");
   }
 
   TEST_METHOD(AClustersCardListsItsMoonsAsChipsAndTheSelectionSurvivesFolding)

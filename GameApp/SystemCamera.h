@@ -20,6 +20,10 @@ inline constexpr double SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER = 3.5e10;
 /// 118 AU, as the widest scale holds it across a 508 mm desktop. A view narrower than that, as a
 /// phone's, widens further, so that the full system fits it too (ADR-045).
 inline constexpr double SYSTEM_VIEW_WIDEST_ACROSS_METERS = SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER * 508.0;
+/// The widest view holds the known system's farthest orbit × this, across both of the map's
+/// dimensions at the least foreshortened tilt, so that it never changes as the player tilts and the
+/// system fits every viewport (Overhaul 2.19, M43).
+inline constexpr double SYSTEM_VIEW_WIDEST_REACH_MARGIN = 1.15;
 /// Narrower than this the focus moves with the group nearest it, as the flat map's does (ADR-017).
 inline constexpr double SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER = 1.0e8;
 /// A wheel notch away from the player narrows the view by this factor (Overhaul 2.19, M5).
@@ -101,6 +105,9 @@ public:
   /// scale is held so that the view still holds the full system. A change of size keeps the scale,
   /// the anchor and the offset, so the middle stays on the same point (M13).
   void SetViewport(NeuronClient::Size _viewport, double _pixelsPerMillimeter) noexcept;
+  /// The known system's farthest body from the star, in metres, that the widest scale fits (M43).
+  /// Until it is set, the widest holds SYSTEM_VIEW_WIDEST_ACROSS_METERS across.
+  void SetReach(double _farthestMeters) noexcept;
   [[nodiscard]] double WidestMetersPerMillimeter() const noexcept
   {
     return m_widestMetersPerMillimeter;
@@ -226,6 +233,7 @@ private:
   void ResolvePivot() noexcept;
   /// Leaves the pivot, keeping where the target ends.
   void DropPivot() noexcept;
+  void UpdateWidest() noexcept;
   /// The shown pose becomes the target.
   void Land() noexcept;
   /// Re-expresses both poses on _anchor, keeping where each looks (M12).
@@ -243,6 +251,7 @@ private:
   std::optional<std::int64_t> m_clockMilliseconds;
   double m_dragMillimeters = 0.0; // dragged since the view was anchored on a body
   double m_widestMetersPerMillimeter = SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER;
+  double m_reachMeters = 0.0; // the known system's farthest body from the star (M43)
   NeuronClient::Size m_viewport = {1.0f, 1.0f};
   double m_pixelsPerMillimeter = 1.0;
 };
@@ -252,6 +261,10 @@ private:
 [[nodiscard]] CommonLogic::Vec2 MapAnchorAt(MapAnchor _anchor, const CommonLogic::StarSystem& _system, double _timeSeconds);
 
 /// _metersPerMillimeter held to the view's range, whose widest is _widest.
+/// The known system's farthest body from the star, in metres, at any time: its groups' orbits are
+/// circles and their bodies keep their offsets.
+[[nodiscard]] double FarthestKnownMeters(const CommonLogic::StarSystem& _system);
+
 [[nodiscard]] double ClampSystemScale(double _metersPerMillimeter, double _widest = SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER) noexcept;
 
 /// The pose part way between _from and _to at _closeness, from 0 at _from to 1 at _to, both ends

@@ -2,6 +2,7 @@
 
 #include "BodyCard.h"
 #include "Framing.h"
+#include "MapIntent.h"
 #include "MapMarks.h"
 #include "MapScreen.h"
 #include "PerspectiveCamera.h"
@@ -23,19 +24,29 @@ namespace GameApp
 
 /// The zoom buttons and the + and − keys narrow or widen the view by this factor.
 inline constexpr double SYSTEM_VIEW_STEP_FACTOR = 2.0;
+/// The scale readout's bar is at most this long, and so, of the 1-2-5 distances, at least 2.5 times
+/// less (Overhaul 2.19, M48).
+inline constexpr double SCALE_BAR_MOST_MILLIMETERS = 24.0;
+
+/// The scale readout (M48): the largest 1-2-5 distance whose bar, true at the focus, is at most
+/// SCALE_BAR_MOST_MILLIMETERS, and never less than 10,000 km; in words, "200,000 km", "2 million km"
+/// or "0.5 AU", and its light time, "0.67 s light", "4.2 min light", "2 h 46 min light", from the
+/// game's one light function at the run's delay scale.
+struct ScaleReadout
+{
+  double meters = 0.0;
+  double barMillimeters = 0.0;
+  std::wstring distance;
+  std::wstring light;
+};
+[[nodiscard]] ScaleReadout ReadScaleReadout(double _metersPerMillimeter, std::int32_t _delayScaleHundredths);
+
 /// A + or − key held zooms on, across the span from the first visit's scale to the widest in this
 /// long (M5). The press's step is the least it moves; repeats of the key add nothing.
 inline constexpr double SYSTEM_VIEW_HELD_ZOOM_SPAN_SECONDS = 2.5;
 /// A held key the view has heard neither repeat nor let go in this long, as when the view was not
 /// shown while it was let go, is taken as let go: longer than Windows' longest repeat delay, 1 s.
 inline constexpr std::int64_t SYSTEM_VIEW_HELD_KEY_LOST_MILLISECONDS = 1500;
-/// Q and E turn the view by this much a press, and R and F tilt it by this much (2.18).
-inline constexpr double SYSTEM_VIEW_TURN_STEP_DEGREES = 15.0;
-inline constexpr double SYSTEM_VIEW_TILT_STEP_DEGREES = 5.0;
-/// An arrow key pans the view by this share of its shorter side (D202).
-inline constexpr float SYSTEM_VIEW_ARROW_STEP_SHARE = 0.1f;
-/// A tilt drag the height of the view tilts it by this much.
-inline constexpr double SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES = 60.0;
 /// A glide onto an outpost ends this many times narrower than the outpost's group framed whole:
 /// close enough that the body fills the middle of the map, which the planet screen then takes over.
 /// A guess (M29).
@@ -163,6 +174,32 @@ public:
   /// The facts of the selected ship or contact, as the last frame drew it; none for anything else.
   [[nodiscard]] std::optional<MarkFacts> SelectedFacts() const;
 
+  /// Whether the player has both zoomed and panned the view in this session: the footer then
+  /// teaches the next thing (Overhaul 2.19, M51).
+  [[nodiscard]] bool Explored() const noexcept
+  {
+    return m_zoomed && m_panned;
+  }
+  /// What the keys reach on the map, as the last frame drew it, in the window: its tags, nearest the
+  /// middle first, then its edge pointers (M52).
+  struct KeyTarget
+  {
+    MapMark mark;
+    NeuronClient::Rect rect;
+  };
+  [[nodiscard]] std::vector<KeyTarget> KeyTargets() const;
+  /// Enter on a tag or a pointer: the next frame does what a tap on it does (M52).
+  void Activate(const MapMark& _mark) noexcept
+  {
+    m_pendingTap = _mark;
+  }
+  /// The group at the focus once its moons have unfolded, as the last frame drew it: the primary on
+  /// the view nearest its middle, with none of its moons folded into it. None otherwise, when the
+  /// crumb names the system (Overhaul 2.19, M49).
+  [[nodiscard]] std::optional<CommonLogic::GroupId> FocusGroup() const noexcept
+  {
+    return m_focusGroup;
+  }
   /// While a group's primary is selected: the moons folded into it and the ships and contacts inside
   /// its target, as the last frame drew them, in order of light from the seat (M18).
   [[nodiscard]] const std::vector<CardMember>& Members() const noexcept
@@ -175,11 +212,6 @@ public:
   {
     m_legendAnchor = _anchor;
     m_openLegend = true;
-  }
-  /// What a centimetre of the screen is at the focus, on the last frame: "1 cm ≈ 0.25 AU · 2 min light".
-  [[nodiscard]] const std::wstring& ScaleLabel() const noexcept
-  {
-    return m_scaleLabel;
   }
   /// Where the system screen draws over the view on this frame: a touch there is not the view's,
   /// and no tag is placed under it.
@@ -213,13 +245,13 @@ public:
   /// fingers lift (M31).
   void SwallowTwoFingers() noexcept
   {
-    m_swallowTwoFingers = true;
+    m_latch.swallowTwoFingers = true;
   }
   /// The turn of the wheel that went out to the map, last heard at _atMilliseconds, is not the map's:
   /// the wheel is ignored until it has been still for WHEEL_GESTURE_QUIET_MILLISECONDS (M31).
   void SwallowWheel(std::int64_t _atMilliseconds) noexcept
   {
-    m_swallowWheelSince = _atMilliseconds;
+    m_latch.swallowWheelSince = _atMilliseconds;
   }
   /// Ends any ease where the view was last drawn, and returns that pose (M29): where a glide in starts.
   [[nodiscard]] MapPose HoldPose() noexcept
@@ -342,7 +374,7 @@ private:
   NeuronClient::Point m_mapOrigin; // the view's top left in the window, as the last frame drew it
   double m_pixelsPerMillimeter = 1.0;
   bool m_placed = false;
-  bool m_panning = false;
+  MapIntentLatch m_latch; // who owns the gestures under way (M2, M31)
   std::optional<GlideFrame> m_pendingGlide;
   std::optional<MapPose> m_pendingPose;
   bool m_pendingOpening = false;
@@ -362,8 +394,6 @@ private:
     double appliedLog = 0.0; // of the zoom it owes, what it has asked of the camera so far
   };
   std::optional<HeldZoom> m_heldZoom; // a + or − key down (M5)
-  bool m_swallowTwoFingers = false;
-  std::optional<std::int64_t> m_swallowWheelSince;
   bool m_pendingRecenter = false;
   std::optional<std::optional<MapMark>> m_pendingSelect; // holding none clears
   bool m_pendingReveal = false;
@@ -371,9 +401,12 @@ private:
   std::optional<MapMark> m_selected;
   std::optional<MapPose> m_tapPose; // the view as it stood when a tap chose the selection (M15)
   std::vector<CardMember> m_members;
+  std::optional<CommonLogic::GroupId> m_focusGroup;
+  std::optional<MapMark> m_pendingTap; // Enter on a tag (M52)
+  bool m_zoomed = false;               // the player has zoomed in this session (M51)
+  bool m_panned = false;               // and panned
   NeuronClient::Rect m_legendAnchor;
   bool m_openLegend = false;
-  std::wstring m_scaleLabel;
   std::vector<NeuronClient::Rect> m_covered;
   std::vector<CommonLogic::BodyId> m_edgeBodies;
   std::vector<EdgeTag> m_drawnEdges;   // the last frame's pointers, in the window

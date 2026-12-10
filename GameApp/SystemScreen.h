@@ -48,6 +48,7 @@ struct SystemLayout
   NeuronClient::Rect rail;
   NeuronClient::Rect footer;
   NeuronClient::Rect title;
+  NeuronClient::Rect readout; // the scale bar over the cluster (Overhaul 2.19, M48)
   NeuronClient::Rect controls;
   NeuronClient::Rect legend;
   std::optional<NeuronClient::Rect> card;  // the body card (D177)
@@ -208,6 +209,10 @@ private:
   void ShowSend(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                 SystemScreenResult& _result);
   [[nodiscard]] float CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _card, float _width) const;
+  /// The map's tags and edge pointers as targets of the keys (M52).
+  void ShowKeyTargets(NeuronClient::Ui& _ui, SystemScreenResult& _result);
+  /// The scale readout in _area: the distance, the bar true at the middle, the light time (M48).
+  void ShowReadout(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const ScaleReadout& _readout);
   /// A cluster's members as 9 mm chips along _row, or, where they do not all fit, one button that
   /// opens them in a popover (M18). A chip selects its member and moves nothing.
   void ShowMembers(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
