@@ -2,7 +2,8 @@
 
 usage: python Tools/G0Report/Report.py <run folder> [--week N | --weeks]
 
-It reads the run folder's Visits.csv and Milestones.csv, as the game writes them (SA.10, ADR-038),
+It reads the run folder's Visits.csv, with any older Visits-old*.csv the game set aside when
+the file's header changed, and its Milestones.csv, as the game writes them (SA.10, ADR-038),
 and prints, for the week asked (week 1 unless --week says otherwise):
 
 - every visit that counts, with its day, its local date and time, and its length;
@@ -34,6 +35,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 VISITS_FILE = 'Visits.csv'
+# An older Visits.csv the game set aside, under its own header: Visits-old.csv, Visits-old-2.csv and on.
+OLD_VISITS_FILES = 'Visits-old*.csv'
 MILESTONES_FILE = 'Milestones.csv'
 FIRST_SESSION = 'first-session'
 BUILD_PAUSE = 'build-pause'
@@ -85,13 +88,18 @@ def ReadVisits(_folder: Path) -> tuple[list, int]:
   """The visits that count and carry a local time, in order, and how many rows were left out."""
   visits = []
   left_out = 0
-  with open(_folder / VISITS_FILE, newline='', encoding='utf-8') as file:
-    for row in csv.DictReader(file):
-      if row.get('counts') != 'yes' or not row.get('start_local'):
-        left_out += 1
-        continue
-      visits.append(Visit(int(row['visit']), RunMilliseconds(row['start']), RunMilliseconds(row['end']), float(row['length_seconds']),
-                          datetime.datetime.fromisoformat(row['start_local']), int(row['actions_taken'])))
+  # Each file is read by its own header; the columns read here are in every one. The game numbers a new
+  # file's visits after those set aside, so the visits are put in order by their numbers.
+  for path in [*_folder.glob(OLD_VISITS_FILES), _folder / VISITS_FILE]:
+    with open(path, newline='', encoding='utf-8') as file:
+      for row in csv.DictReader(file):
+        if row.get('counts') != 'yes' or not row.get('start_local'):
+          left_out += 1
+          continue
+        visits.append(Visit(int(row['visit']), RunMilliseconds(row['start']), RunMilliseconds(row['end']),
+                            float(row['length_seconds']), datetime.datetime.fromisoformat(row['start_local']),
+                            int(row['actions_taken'])))
+  visits.sort(key=lambda _visit: _visit.number)
   if visits:
     # Each row's own offset gives its local date: what the player's calendar said when it began.
     first = visits[0].start_local.date()

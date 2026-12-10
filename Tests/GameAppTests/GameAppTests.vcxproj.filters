@@ -62,9 +62,6 @@
     <ClCompile Include="LaunchOptionsTests.cpp">
       <Filter>Client</Filter>
     </ClCompile>
-    <ClCompile Include="MapCameraTests.cpp">
-      <Filter>Map</Filter>
-    </ClCompile>
     <ClCompile Include="MapIntentTests.cpp">
       <Filter>Map</Filter>
     </ClCompile>
@@ -78,9 +75,6 @@
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="MapMarksTests.cpp">
-      <Filter>Map</Filter>
-    </ClCompile>
-    <ClCompile Include="MapScreenTests.cpp">
       <Filter>Map</Filter>
     </ClCompile>
     <ClCompile Include="MapTransitTests.cpp">

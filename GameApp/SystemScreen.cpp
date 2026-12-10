@@ -143,7 +143,6 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       const NeuronClient::ViewVector light = m_map.LightAt(system.BodyPositionAt(body, _feed.now.InSeconds()));
       pane->screen.FaceStar(static_cast<float>(light.right), static_cast<float>(light.up), static_cast<float>(light.toward));
     }
-    pane->screen.OfferBriefing(m_offersBriefing);
     std::wstring place = L"Outpost";
     std::wstring placeLine = index == 0 ? L"Home base" : L"Base";
     if (body.index < system.BodyCount())
@@ -539,7 +538,6 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   facts.wallSeconds = barAwake ? std::optional<double>{static_cast<double>(_wallMilliseconds) / 1000.0} : std::nullopt;
   facts.now = _feed.now;
   facts.startSinceMonday = start;
-  facts.offersBriefing = m_offersBriefing;
   TopBarResult chosen = m_bar.Show(_ui, bar, facts);
   if (m_bar.Layout().flashing)
   {
@@ -550,7 +548,6 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   {
     chosen.chosen = footer;
   }
-  result.briefing = result.briefing || chosen.briefing;
   if (chosen.chosen == SystemTab::SystemMap)
   {
     GlideOut(frame);

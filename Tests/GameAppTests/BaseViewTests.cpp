@@ -1344,7 +1344,7 @@ public:
     Assert::IsFalse(harness.Fixture().Snapshot().sites[*site].kind.has_value());
   }
 
-  TEST_METHOD(EscapeClosesTheSheetAndBriefingLeaves)
+  TEST_METHOD(EscapeClosesTheSheet)
   {
     BaseHarness harness(BASE_TABLET);
     static_cast<void>(harness.Frame());
@@ -1356,7 +1356,6 @@ public:
     static_cast<void>(harness.Frame({escape}));
     static_cast<void>(harness.Frame());
     Assert::IsFalse(harness.Screen().SheetSite().has_value());
-    Assert::IsTrue(harness.Tap(L"Briefing").close);
   }
 };
 

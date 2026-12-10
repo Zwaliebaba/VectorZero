@@ -130,9 +130,7 @@ private:
   RunMarks m_marks;
   VisitTracker m_visits;
   VisitQuestionsScreen m_questions;
-  VisitCounts m_counts;   // since the last visit was passed on
-  MapUseTracker m_mapUse; // the system map's tab and cards, by the wall clock visits are timed on (D225)
-  std::optional<CommonLogic::SimTime> m_lastVisitEnd;
+  MapUseTracker m_mapUse;           // the system map's tab and cards, by the wall clock visits are timed on (D225)
   CommonLogic::StarSystem m_system; // the run's map, of the system its brief names, never the world's (ADR-014, ADR-035)
   CommonLogic::SystemKind m_systemKind = CommonLogic::SystemKind::Arden;
   SystemScreen m_systemScreen;                        // the first week's map and planet screens (SA.8)

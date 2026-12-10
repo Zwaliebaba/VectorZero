@@ -36,26 +36,8 @@ namespace GameApp
 [[nodiscard]] std::optional<std::wstring> NowLine(const CommonLogic::AnswerComparison& _answer, const CommonLogic::CompareInputs& _inputs,
                                                   std::wstring_view _place, bool _short);
 
-/// The headline of the Briefing and the line below it (Interface.md 5.2).
-struct Headline
-{
-  std::wstring title;
-  std::wstring line;
-  bool quiet = false; // all quiet: the Briefing offers its two suggestions (5.7)
-};
-
-/// The headline of _briefing at the seat of _feed. _unopened counts the In motion and Handled for
-/// you cards the player has not opened.
-[[nodiscard]] Headline HeadlineOf(const CommonLogic::Briefing& _briefing, const SeatFeed& _feed, std::size_t _unopened);
-
-/// The ledger of the _situation-th situation of the seat's view, read now: the rows "Compare
-/// outcomes" shows, and the moments of the delay bar.
-[[nodiscard]] std::optional<CommonLogic::Ledger> LedgerOf(const SeatFeed& _feed, std::size_t _situation);
-
 /// The names a card is written with.
 [[nodiscard]] std::wstring RegionName(const SeatFeed& _feed, CommonLogic::PlaceId _region);
-[[nodiscard]] std::wstring PlaceOf(const SeatFeed& _feed, std::size_t _situation);
-
 /// A card closed: its tag's word, its time chip, its title and its body (Interface.md 5.3).
 struct CardText
 {
@@ -74,23 +56,4 @@ struct CardText
 /// _startSinceMonday is given.
 [[nodiscard]] std::wstring SackText(const CommonLogic::LastTransmission& _sack, const CommonLogic::StarSystem& _system,
                                     CommonLogic::SimTime _now, std::optional<CommonLogic::SimDuration> _startSinceMonday);
-
-/// The light from the seat to _region's governor, as a duration: "2 min", "4 h 59 min".
-[[nodiscard]] std::wstring LightTo(const SeatFeed& _feed, const CommonLogic::BriefRegion& _region);
-
-/// "What you have there" (Interface.md 5.4): each force last heard docked at the threatened place,
-/// by name, with its strength and the time of the report, then the region's reserve at its governor
-/// where that is elsewhere. A force is named once, so a guard that is also the reserve is not
-/// counted twice. A situation about no settlement has the reserve alone.
-[[nodiscard]] std::wstring HaveThereText(const SeatFeed& _feed, const CommonLogic::Situation& _situation, CommonLogic::BodyId _governor);
-
-/// Where the seat is, in the delay bar's words: "at Halla", "on the way to Vesper Works".
-[[nodiscard]] std::wstring WhereText(const SeatFeed& _feed);
-/// Where the seat is, in the top bar's words (5.1): "aboard the court ship" when the seat rides
-/// with a force, and WhereText otherwise; without _arrival, "on the way to Vesper Works" alone.
-[[nodiscard]] std::wstring AboardText(const SeatFeed& _feed, bool _arrival = true);
-/// Where the seat is, in the top bar popover's words (5.1): "aboard the court ship, bound for
-/// Vesper Works, arriving Tue 07:00", "aboard the court ship at Halla", or WhereText.
-[[nodiscard]] std::wstring SeatPlaceText(const SeatFeed& _feed);
-
 } // namespace GameApp
