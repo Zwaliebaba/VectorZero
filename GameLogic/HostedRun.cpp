@@ -461,6 +461,11 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
   return true;
 }
 
+void HostedRun::NoteMilestone(CommonLogic::MilestoneRecord _milestone)
+{
+  m_recorder->Reached(std::move(_milestone));
+}
+
 std::optional<CommonLogic::SystemKind> SavedSystem(std::vector<std::byte> _bytes)
 {
   NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForReading(std::move(_bytes));

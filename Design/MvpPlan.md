@@ -16,6 +16,8 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 
 **The continuous system map lands before G0** (D219 to D225, approved 10 December 2026). It removes the framing menu and makes the map one view to zoom, pan, turn and tilt, in four pull requests in order: the camera core, the continuous map, detail by approach, and the art pass against its checklist. `Overhaul.md` 2.19 has each one's scope and what makes it done. The owner's hardware runs, its H1 to H9, follow the art pass and come before G0.
 
+**B's foundations begin before G0's newcomer plays** (D237, 10 December 2026). The owner's device runs and review of the 3D view still come before the combined test. G0's newcomer is held and plays A and B together through day 28, judged against G0 and G1B in one test. B's foundations are SB.12 and SB.2. The owner chose on 10 December 2026 not to wait for the device runs: SB.2's fixture is written by main, and is written again if a fix on the device changes A's save. SB.8 waits for SB.3 and SB.4, since what it has left draws what they make. SB.1's retune reads the owner's own runs' logs until the combined test's are in.
+
 The UI review's item 2, the tablet's body over the stats, was fixed on 9 December 2026 (ADR-047). Its other leftovers wait for after G0. SB.1, which touches no code of the game, is begun beside G0 (2.2).
 
 **On main.** Each stage A task, with the pull requests that built it:
@@ -38,6 +40,9 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 **Begun.**
 - SB.1, the tuning model extended to B: `Model.py --stage b`, its figures and findings in `Overhaul.md` 3.1, "Stage B's figures and what the model shows". The owner set its open questions on its run on 9 December 2026 (D212 to D217): B runs to day 28, since the settler waits days for propellant and the colony is founded only between day 19 and day 23; the colony's raid is strength 1, launched on day 24; the Mine curve is the flatter one; and SB.4's three rules are settled. What remains of SB.1 is its retune once G0's logs are in.
 
+- SB.2, the save carried forward (ADR-054): universe format 14, which lifts stage A's format 13 as it is and refuses 12, and D155's resume and logged pause. The owner fixed A's format at main's on 10 December 2026, ahead of the device runs; the fixture is written again if a fix on the device changes A's save.
+- SB.12, the logs G1B needs (D237): empty visits, counted from the decisions the seat sent in each, and the report by week through day 28 (ADR-038, "Extended: the weeks of B"). Its colony, request and pause rows land with SB.3, SB.6 and SB.2.
+
 **Not started.**
 - The rest of stage B (2.2).
 
@@ -50,7 +55,7 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 **Next steps after the pause,** besides the views session's below:
 - **"You" on the system map (D169).** Built with the system map's look (D175 to D178, ADR-040): docked, a "You" badge on the base's label, or its group's when the group is drawn as one; undocked, its own mark.
 - **The logs' run clock, a fix.** Every log's run-time column read its clock from the Ruler's Desk's 07:00, so in the first week the clock part was 12 hours off what the player sees. Fixed by #82: the logs read the run's own start, as the top bar does (ADR-038, "Not done here").
-- **After G0: SA.9's leftovers** (the owner's decision, 8 December 2026; nothing is removed before G0). The Briefing button that is never drawn and `OfferBriefing`, in `BaseScreen` and `SystemScreen`; the `BriefingText` functions only the Briefing used; `SeatReading::ReadSeatTimeline`; `MapScreen`'s toolbar, inspector and framings that only the Ruler's Desk used; and the five columns of `Visits.csv` that nothing fills now: `entries_shown`, `actions_taken` and `expected_reports_landed`, always zero, and `expected_opened_with_nothing_to_decide` and `timeline_opened_with_nothing_to_decide`, always "no". And, if it is unreachable since SA.9, `MapScreen`'s unconfined form with its `map-flat` 2D/3D button, `MapCamera`'s flat mode and its tests (D186).
+- **After G0: SA.9's leftovers** (the owner's decision, 8 December 2026; nothing is removed before G0). The Briefing button that is never drawn and `OfferBriefing`, in `BaseScreen` and `SystemScreen`; the `BriefingText` functions only the Briefing used; `SeatReading::ReadSeatTimeline`; `MapScreen`'s toolbar, inspector and framings that only the Ruler's Desk used; and the four columns of `Visits.csv` that nothing fills now: `entries_shown` and `expected_reports_landed`, always zero (`actions_taken` is filled again by SB.12, ADR-038), and `expected_opened_with_nothing_to_decide` and `timeline_opened_with_nothing_to_decide`, always "no". And, if it is unreachable since SA.9, `MapScreen`'s unconfined form with its `map-flat` 2D/3D button, `MapCamera`'s flat mode and its tests (D186).
 
 **The owner's to-dos:**
 - **Run the first week natively,** on x64 and on the ARM64 device. The first launch of the new build cannot read the old save. It sets it aside, keeping it, and starts a new first week (#63).

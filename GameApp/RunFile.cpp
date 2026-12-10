@@ -2,8 +2,10 @@
 
 #include "RunFile.h"
 
+#include "RunLog.h"
 #include "SaveArchive.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <array>
 #include <cstdint>
@@ -203,6 +205,20 @@ bool AppendLaunchLog(const std::filesystem::path& _runFolder, std::string_view _
   file.write(_line.data(), static_cast<std::streamsize>(_line.size()));
   file.write("\r\n", 2);
   return static_cast<bool>(file);
+}
+
+ClockAnchor ResumeWhereSaved(const ClockAnchor& _saved, CommonLogic::SimTime _savedAt, std::int64_t _wallNow) noexcept
+{
+  return {_wallNow, _savedAt, _saved.SpeedFactor()};
+}
+
+CommonLogic::MilestoneRecord BuildPause(const ClockAnchor& _saved, CommonLogic::SimTime _savedAt, std::int64_t _wallNow,
+                                        std::int32_t _fromOffsetMinutes, std::int32_t _toOffsetMinutes)
+{
+  const std::int64_t from = std::min(_saved.WallAt(_savedAt), _wallNow);
+  return {std::string(CommonLogic::BUILD_PAUSE_MILESTONE), _savedAt,
+          std::format("paused from {} to {}", CommonLogic::FormatLocalTime(from, _fromOffsetMinutes),
+                      CommonLogic::FormatLocalTime(_wallNow, _toOffsetMinutes))};
 }
 
 } // namespace GameApp

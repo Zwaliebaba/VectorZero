@@ -449,6 +449,7 @@ void Client::PassOnVisits()
       {
         counts.reportsLanded = ReportsLanded(
           *feed.view, m_lastVisitEnd.value_or(CommonLogic::SimTime::Start() - CommonLogic::SimDuration::Milliseconds(1)), visit.start.sim);
+        counts.actionsTaken = DecisionsSent(*feed.view, visit.start.sim, visit.end.sim);
       }
     }
     m_lastVisitEnd = visit.end.sim;

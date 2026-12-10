@@ -20,7 +20,10 @@ It prints, for the week asked:
 - the days returned out of 7;
 - the visits on each day, with the mean of the first three days against the last three;
 - the median visit length on each day, and over the first four days;
+- the visits in which the seat sent no decision, the empty visits of D141 and D158;
 - the visit the first session fell in.
+
+`--weeks` prints one line for each week through day 28 instead, the days returned, the visits and the empty ones, which is how G1B reads weeks 2 and 3 (SB.12).
 
 **Day 1 is the local date of the first visit that counts.** A visit is dated by the local date it began on, read from its own row's offset. So a visit past midnight counts for the day it began, and travel between time zones moves no day. A row of a run that stopped counting, after a developer control was used, is left out.
 

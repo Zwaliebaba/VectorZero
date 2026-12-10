@@ -123,6 +123,17 @@ public:
   /// universe format 7).
   bool Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleHundredths);
 
+  /// Whether the run was last restored from a save of stage A's universe format, lifted into B's
+  /// (SB.2): the run file's clock anchor then follows D155, and the pause is logged.
+  [[nodiscard]] bool RestoredFromStageA() const noexcept
+  {
+    return Held().LoadedFormat() == STAGE_A_UNIVERSE_FORMAT;
+  }
+
+  /// Logs _milestone in Milestones.csv with the next WriteLogs: the pause between builds (D155),
+  /// which the client measures and the run cannot.
+  void NoteMilestone(CommonLogic::MilestoneRecord _milestone);
+
   // ── The logs (S4.9b, ADR-019) ──────────────────────────────────────────────────────────────────
 
   /// Appends to Choices.csv, Events.log and Beliefs.log in _runFolder what the run has recorded

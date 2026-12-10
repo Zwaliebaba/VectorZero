@@ -99,4 +99,9 @@ struct ExpectedItem
 /// expected reports that landed between two visits (section 15).
 [[nodiscard]] std::uint32_t ReportsLanded(const CommonLogic::PlaceView& _view, CommonLogic::SimTime _after, CommonLogic::SimTime _upTo);
 
+/// How many decisions the seat sent from _from to _upTo, both included: every order it sent but a
+/// request for detail, which asks and decides nothing. A visit with none is an empty visit, the
+/// measure of D141 and D158 (SB.12).
+[[nodiscard]] std::uint32_t DecisionsSent(const CommonLogic::PlaceView& _view, CommonLogic::SimTime _from, CommonLogic::SimTime _upTo);
+
 } // namespace GameApp

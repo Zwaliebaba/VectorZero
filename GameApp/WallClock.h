@@ -26,6 +26,10 @@ public:
   /// back can give, reads as the anchor's own sim time: sim time never runs backwards past it.
   [[nodiscard]] CommonLogic::SimTime SimAt(std::int64_t _wallMilliseconds) const noexcept;
 
+  /// The wall time at which sim time stood at _sim. A sim time before the anchor's own reads as the
+  /// anchor's wall time, as SimAt reads a wall time before it.
+  [[nodiscard]] std::int64_t WallAt(CommonLogic::SimTime _sim) const noexcept;
+
   /// From _wallMilliseconds on, sim time runs _speedFactor times as fast as wall time. The sim
   /// time at that moment is unchanged. A factor below 1 is taken as 1.
   void SetSpeed(std::int64_t _wallMilliseconds, std::int64_t _speedFactor) noexcept;

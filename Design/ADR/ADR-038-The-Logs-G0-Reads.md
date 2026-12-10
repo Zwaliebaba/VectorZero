@@ -103,6 +103,21 @@ So D50's three things in flight and a standing answer now fit in one sitting. Th
 
 **The row names what follows the first survey (D192, amended, 8 December 2026).** While the empire's survey ship flies to its first survey and the seat has heard none, the detail ends with "then: survey ship on to Marrow, after Veil is heard". The next body is the hints' rule, `CommonLogic::NextSurveyTarget`, on the seat's map (ADR-042). It is a note on the row, not a thing in flight: the count is unchanged.
 
+## Extended: the weeks of B (SB.12, 10 December 2026)
+
+G1B reads weeks 2 and 3 as G0 reads week 1, and D158 adds a measure G0 did not have: the share of empty visits, a visit in which the player decided nothing. SB.12 lands the half of its logs that needs nothing of B's, ahead of G0's newcomer (D237).
+
+**An empty visit is one in which the seat sent no decision.** `Visits.csv`'s `actions_taken`, always zero since the seat screens went (SA.9), now holds the orders the seat sent from the visit's start to its end, both included (`GameApp::DecisionsSent`). Every order counts but a request for detail, which asks and decides nothing. That is the tuning model's measure: there a decision is a build, research, a ship, a send, a cancel, an answer or an opportunity taken or declined (`Model.py`, `StageB.py`). The count reads the seat's own record of its orders (`PlaceView::Orders`), which is saved, so it adds no state and changes no save. No column moves, and a file begun by an older build reads unchanged, its older rows all empty.
+
+**The report reads by week through day 28.** `Tools/G0Report/Report.py` prints the week's empty visits beside its returns, and `--weeks` prints one line for each of weeks 1 to 4: the days returned, the visits and the empty ones.
+
+**The rest of SB.12 lands with what it logs:**
+- the day the colony was founded, a `colony-founded` row of `Milestones.csv`, with SB.3, since no founding outside the home group can be made before it;
+- each request sent, altered or refused, with SB.6, which makes requests;
+- the pause between builds (D155), with SB.2, which moves the clock anchor on loading A's save.
+
+**Tests.** `GameAppTests`' `SeatReadingTests` gains `DecisionsSentInAVisitAreCountedAndAskingIsNotOne`: of a build, a request for detail and an opportunity taken in one visit, two are decisions, and a visit in which the seat only asked is empty. `Tools/G0Report/TestReport.py` gains two cases on its fixture, whose `actions_taken` is now set by hand: two of week 1's nine visits are empty, and `--weeks` prints weeks 1 to 4.
+
 ## What it forecloses
 
 - Counting G0's returns by the run's clock.

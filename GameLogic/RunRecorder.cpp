@@ -216,6 +216,12 @@ void RunRecorder::CheckMilestones(const Universe& _universe, CommonLogic::SimTim
   }
 }
 
+void RunRecorder::Reached(CommonLogic::MilestoneRecord _milestone)
+{
+  m_released.milestones.push_back(_milestone);
+  m_unwritten.milestones.push_back(std::move(_milestone));
+}
+
 void RunRecorder::EventEnds(const Universe& _universe, const Event& _event)
 {
   m_inEvent = false;

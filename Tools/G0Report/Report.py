@@ -1,6 +1,6 @@
-"""Reads G0's measures off a run folder: the visits, the days returned, and D50's first session.
+"""Reads G0's and G1B's measures off a run folder: the visits, the days returned, empty visits, and D50's first session.
 
-usage: python Tools/G0Report/Report.py <run folder> [--week N]
+usage: python Tools/G0Report/Report.py <run folder> [--week N | --weeks]
 
 It reads the run folder's Visits.csv and Milestones.csv, as the game writes them (SA.10, ADR-038),
 and prints, for the week asked (week 1 unless --week says otherwise):
@@ -10,7 +10,11 @@ and prints, for the week asked (week 1 unless --week says otherwise):
 - the visits on each day, and the mean of the week's first three days against its last three;
 - the median visit length on each day, where day 4's is D116's "median visit by day 4" (D168),
   and over the week's first four days, which is not the criterion;
+- the visits in which the seat sent no decision, the empty visits of D141 and D158 (SB.12);
 - the visit D50's first session was reached in, from Milestones.csv.
+
+With --weeks it prints instead one line for each week through B's last day, day 28 (D212): the days
+returned, the visits, and the empty ones, which is how G1B reads weeks 2 and 3.
 
 A visit belongs to the player's local date it began on, read from its own row's offset, so a visit
 that runs past midnight counts for the day it started, and a change of time zone between visits does
@@ -32,7 +36,11 @@ from pathlib import Path
 VISITS_FILE = 'Visits.csv'
 MILESTONES_FILE = 'Milestones.csv'
 FIRST_SESSION = 'first-session'
+BUILD_PAUSE = 'build-pause'
+# The detail of the pause between stage A's build and B's (D155, SB.2).
+PAUSE = re.compile(r'^paused from (\S+) to (\S+)$')
 DAYS_PER_WEEK = 7
+WEEKS_THROUGH_B = 4  # B runs to day 28 (D212)
 
 # A time of the run as the logs write it: "+1d 19:00:00.000 Tue 02:00".
 RUN_TIME = re.compile(r'^([+-])(\d+)d (\d\d):(\d\d):(\d\d)\.(\d\d\d)')
@@ -45,6 +53,7 @@ class Visit:
   end_ms: int
   length_seconds: float
   start_local: datetime.datetime
+  decisions: int  # orders the seat sent in the visit, a request for detail aside (SB.12)
   day: int = 0  # the day of the run's weeks, counted from the first visit's local date
 
 
@@ -58,6 +67,7 @@ class Report:
   last_three_mean: float
   median_by_day: list  # median length in seconds on each day, None for a day with no visit
   median_first_four: float | None
+  empty: int  # the week's visits in which the seat sent no decision (D141, D158)
   first_session: str | None  # where D50's first session fell, in words
   left_out: int  # rows that do not count, or carry no local time
 
@@ -81,12 +91,22 @@ def ReadVisits(_folder: Path) -> tuple[list, int]:
         left_out += 1
         continue
       visits.append(Visit(int(row['visit']), RunMilliseconds(row['start']), RunMilliseconds(row['end']), float(row['length_seconds']),
-                          datetime.datetime.fromisoformat(row['start_local'])))
+                          datetime.datetime.fromisoformat(row['start_local']), int(row['actions_taken'])))
   if visits:
     # Each row's own offset gives its local date: what the player's calendar said when it began.
     first = visits[0].start_local.date()
     for visit in visits:
       visit.day = (visit.start_local.date() - first).days + 1
+    # The days between stage A's build and B's do not count against returns (D155): a visit after the
+    # pause is dated as if the run had gone on from the day it was saved.
+    pause = ReadMilestones(_folder).get(BUILD_PAUSE)
+    match = PAUSE.match(pause['detail']) if pause is not None else None
+    if match is not None:
+      paused, resumed = (datetime.datetime.fromisoformat(text) for text in match.groups())
+      skipped = (resumed.date() - paused.date()).days
+      for visit in visits:
+        if visit.start_local >= resumed:
+          visit.day -= skipped
   return visits, left_out
 
 
@@ -122,7 +142,8 @@ def Measure(_folder: Path, _week: int = 1) -> Report:
   if milestone is not None:
     first_session = f"{milestone['at']}, {WhereInVisits(RunMilliseconds(milestone['at']), visits)}"
   return Report(_week, in_week, per_day, sum(1 for count in per_day if count > 0), sum(per_day[:3]) / 3, sum(per_day[4:]) / 3,
-                median_by_day, statistics.median(first_four) if first_four else None, first_session, left_out)
+                median_by_day, statistics.median(first_four) if first_four else None,
+                sum(1 for visit in in_week if visit.decisions == 0), first_session, left_out)
 
 
 def Duration(_seconds: float | None) -> str:
@@ -148,20 +169,35 @@ def Print(_folder: Path, _report: Report) -> None:
         ', '.join(f'day {first + index} {Duration(median)}' for index, median in enumerate(_report.median_by_day)))
   print(f'Median visit length over days {first} to {first + 3}, not the criterion: '
         f'{Duration(_report.median_first_four)}')
+  print(f'Empty visits, with no decision sent: {_report.empty} of {len(_report.visits)}. '
+        'D158 sends B back for change above about 1 in 5 in week 2 or week 3.')
   print(f"First session (D50): {_report.first_session or 'not reached'}")
+
+
+def PrintWeeks(_folder: Path) -> None:
+  print(f'Weeks of {_folder}, through day {DAYS_PER_WEEK * WEEKS_THROUGH_B}')
+  print('Week  Days returned  Visits  Empty')
+  for week in range(1, WEEKS_THROUGH_B + 1):
+    report = Measure(_folder, week)
+    print(f'{week:4}  {report.returned:6} of {DAYS_PER_WEEK}  {len(report.visits):6}  {report.empty:5}')
+  print('G0 asks for 5 days of 7 in week 1, and G1B for 5 of 7 in weeks 2 and 3 (D116, D141).')
 
 
 def main() -> int:
   parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
   parser.add_argument('folder', type=Path, help='the run folder, holding Visits.csv')
   parser.add_argument('--week', type=int, default=1, help='the week of the run to report, from 1')
+  parser.add_argument('--weeks', action='store_true', help='one line for each week through day 28, as G1B reads them')
   arguments = parser.parse_args()
   if arguments.week < 1:
     parser.error('--week counts from 1')
   if not (arguments.folder / VISITS_FILE).exists():
     print(f'No {VISITS_FILE} in {arguments.folder}', file=sys.stderr)
     return 1
-  Print(arguments.folder, Measure(arguments.folder, arguments.week))
+  if arguments.weeks:
+    PrintWeeks(arguments.folder)
+  else:
+    Print(arguments.folder, Measure(arguments.folder, arguments.week))
   return 0
 
 
