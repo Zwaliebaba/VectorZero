@@ -34,8 +34,23 @@ name: Build
 # X64 AND ARM64, and nothing else. ARM64 is the mobile target (Windows on ARM) and x64 is where the
 # game is developed, so a red leg on either is a red build. The ARM64 leg is CROSS-COMPILED on an
 # x64 runner that cannot execute what it built: it proves the code compiles and links for the
-# device, and that is all. The tests run on the x64 leg only, and clang-tidy runs once, in a job of
-# its own beside the build -- see AGENTS.md §6.
+# device, and that is all. The tests run on x64 only, and clang-tidy in jobs of its own beside the
+# build -- see AGENTS.md §6.
+#
+# ── Legs (ADR-053) ─────────────────────────────────────────────────────────────────────────
+#
+# x64 is three legs side by side, each on its own runner:
+#
+#   "x64" builds the executable and the client's test suites, APP_TARGETS below, and runs those
+#   suites and the smoke test.
+#   "x64 logic 1/2" and "2/2" each build the logic test suites, LOGIC_SUITES below, and run half of
+#   their tests. A test's half is a hash of its name, so the two legs split the tests the same way
+#   without sharing anything, and the two halves are the whole list.
+#
+# A test suite that is in neither list still runs: the "x64" leg runs every suite LOGIC_SUITES does
+# not name, and fails when one was not built. A new test project is therefore added to APP_TARGETS
+# or to LOGIC_SUITES in the change that adds it, and CI fails until it is. The ARM64 leg builds the
+# whole solution, as before. clang-tidy is two jobs, each linting half of the files it would lint.
 #
 # ── What runs when (ADR-039) ───────────────────────────────────────────────────────────────
 #
@@ -53,6 +68,11 @@ name: Build
 #   clang-tidy on a pull request lints the .cpp files it changes, and the whole tree whenever it
 #   changes a header, a project, .clang-tidy or Build/, or the diff fails (Build/RunClangTidy.py).
 #   On main and on a manual run it lints the whole tree.
+#
+#   A PULL REQUEST does not run the Ruler's Desk sweeps, GameLogicTests' SweepTests: about half the
+#   test time, for one design guarantee (D57) on a scenario no pull request is likely to move. Main
+#   and a manual run run them, so a change that breaks them shows on main right after the merge, as
+#   an ARM64-only break does. The owner chose this on 10 December 2026 (ADR-053).
 #
 #   The native step runs the application smoke test and nothing else: the real VectorZero.exe on
 #   the first week, the only screens since SA.9 retired the Ruler's Desk (D117).
@@ -90,19 +110,27 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # The suites the two logic legs build and run (ADR-053). Every other suite is the "x64" leg's.
+  LOGIC_SUITES: CommonLogicTests GameLogicTests NeuronCoreTests NeuronServerTests
+  # What the "x64" leg builds, through the solution: the executable and the client's test suites.
+  APP_TARGETS: VectorZero;Tests\GameAppTests;Tests\NeuronClientTests
+
 jobs:
   # ── What changed, and so what runs (ADR-039) ──────────────────────────────────────────────
   #
   # Seconds on Linux. "code" is false only for a diff that is certainly documents alone; anything
-  # it cannot work out runs everything. "platforms" is x64 for a pull request, both on main, and the
-  # manual run's choice.
+  # it cannot work out runs everything. "legs" are the Windows build legs: x64's three for a pull
+  # request, those and ARM64 on main, and the manual run's choice of platform. "skip" is what a pull
+  # request's tests leave out: the Ruler's Desk sweeps (ADR-053).
   changes:
     name: what changed
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
       code: ${{ steps.decide.outputs.code }}
-      platforms: ${{ steps.decide.outputs.platforms }}
+      legs: ${{ steps.decide.outputs.legs }}
+      skip: ${{ steps.decide.outputs.skip }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -133,27 +161,47 @@ jobs:
             done <<< "$changed"
           fi
           case "$EVENT:$PLATFORM" in
-            pull_request:*) platforms='["x64"]' ;;
-            workflow_dispatch:x64) platforms='["x64"]' ;;
-            workflow_dispatch:ARM64) platforms='["ARM64"]' ;;
-            *) platforms='["x64","ARM64"]' ;;
+            pull_request:*) platforms='x64' ;;
+            workflow_dispatch:x64) platforms='x64' ;;
+            workflow_dispatch:ARM64) platforms='ARM64' ;;
+            *) platforms='x64 ARM64' ;;
           esac
-          echo "Event $EVENT, range '${range}': code=$code, platforms=$platforms"
+          legs=()
+          for platform in $platforms; do
+            if [ "$platform" = x64 ]; then
+              legs+=('{"id":"x64","name":"x64","platform":"x64","leg":"app","part":""}')
+              legs+=('{"id":"x64-logic-1","name":"x64 logic 1/2","platform":"x64","leg":"logic","part":"1/2"}')
+              legs+=('{"id":"x64-logic-2","name":"x64 logic 2/2","platform":"x64","leg":"logic","part":"2/2"}')
+            else
+              legs+=('{"id":"ARM64","name":"ARM64","platform":"ARM64","leg":"build","part":""}')
+            fi
+          done
+          legs="[$(IFS=,; echo "${legs[*]}")]"
+          case "$EVENT" in
+            pull_request) skip='SweepTests' ;;
+            *) skip='' ;;
+          esac
+          echo "Event $EVENT, range '${range}': code=$code, platforms=$platforms, skip='${skip}'"
+          echo "Legs: $legs"
           echo "code=$code" >> "$GITHUB_OUTPUT"
-          echo "platforms=$platforms" >> "$GITHUB_OUTPUT"
+          echo "legs=$legs" >> "$GITHUB_OUTPUT"
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
 
+  # One job per leg (ADR-053): "app" builds APP_TARGETS and runs every suite but the logic ones, and
+  # the smoke test; "logic" builds the logic suites and runs its part of their tests; "build" is
+  # ARM64's, the whole solution with nothing run.
   windows:
-    name: ${{ inputs.configuration || 'Debug' }}|${{ matrix.platform }}
+    name: ${{ inputs.configuration || 'Debug' }}|${{ matrix.name }}
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
 
-    # Every leg reports, so one platform failing does not hide whether another did.
+    # Every leg reports, so one failing does not hide whether another did.
     strategy:
       fail-fast: false
       matrix:
-        platform: ${{ fromJSON(needs.changes.outputs.platforms) }}
+        include: ${{ fromJSON(needs.changes.outputs.legs) }}
 
     env:
       CONFIGURATION: ${{ inputs.configuration || 'Debug' }}
@@ -199,10 +247,18 @@ jobs:
             /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM /nologo /v:minimal
 
       # /warnaserror covers MSBuild's own warnings; /WX for the compiler is set in the projects.
+      # Through the solution, naming its projects as AGENTS.md §3 says: a test suite under its
+      # solution folder, Tests, anything else by its bare name. ARM64 builds the whole solution.
       - name: Build
         shell: pwsh
         run: |
-          $buildOutput = & msbuild "${{ steps.solution.outputs.path }}" `
+          $targets = @()
+          if ('${{ matrix.leg }}' -eq 'app') { $targets = @("/t:$env:APP_TARGETS") }
+          if ('${{ matrix.leg }}' -eq 'logic') {
+            $targets = @('/t:' + (($env:LOGIC_SUITES -split ' ' | ForEach-Object { "Tests\$_" }) -join ';'))
+          }
+          Write-Output "Targets: $(if ($targets) { $targets } else { 'the whole solution' })"
+          $buildOutput = & msbuild "${{ steps.solution.outputs.path }}" @targets `
             /p:Configuration=$env:CONFIGURATION /p:Platform=$env:PLATFORM `
             /m /nologo /v:minimal /warnaserror `
             /flp:LogFile=build.log`;Verbosity=normal 2>&1
@@ -217,6 +273,7 @@ jobs:
           }
 
       - name: Upload the Windows application
+        if: matrix.leg != 'logic'
         uses: actions/upload-artifact@v4
         with:
           name: VectorZero-${{ env.CONFIGURATION }}-${{ matrix.platform }}
@@ -227,38 +284,54 @@ jobs:
 
       # One suite per *Tests.vcxproj in the tree, and every one of them must have produced a DLL:
       # vstest reports "no tests found" as a pass, so a suite that did not build is not a suite
-      # that passed. No suites at all is a failure too.
+      # that passed. No suites at all is a failure too. The "x64" leg runs every suite LOGIC_SUITES
+      # does not name; each logic leg runs its part of LOGIC_SUITES' tests (ADR-053).
       #
       # IN PARALLEL, BY TEST. Nearly all the time is a few long scenario tests in one class of one
       # suite, so running whole DLLs side by side (/Parallel) would buy nothing. RunTests.py lists
       # every suite's tests, deals them round-robin into one vstest process per logical processor,
       # and then checks the results against the list: every listed test ran exactly once and passed.
-      # Nothing is filtered out -- the shards partition the list, and a gap fails the step.
+      # Nothing else is filtered out -- the shards partition the list, and a gap fails the step. On a
+      # pull request the logic legs leave out what "skip" names, the Ruler's Desk sweeps, and the
+      # log lists each test left out; a --skip that names no test fails the step.
       #
       # PACKED BY LAST RUN'S DURATIONS. The shards are only as fast as the slowest, so the tests are
       # packed longest-first from the durations an earlier run measured, kept in the Actions cache
-      # (a pull request reads main's). The file only decides which shard a test lands in, never
-      # whether it runs; with no cache the script deals round-robin and the run is merely slower.
+      # (a pull request reads main's), one per leg, falling back to any leg's. The file only decides
+      # which shard a test lands in, never whether it runs or which leg runs it; with no cache the
+      # script deals round-robin and the run is merely slower.
       #
       # A HUNG TEST NAMES ITSELF. Each shard's output streams into this log as it comes, a test per
       # line as it finishes, and a shard that runs past --shard-timeout-minutes is killed and fails
       # the step with an ::error:: naming the test most likely running and those that never finished
-      # (ADR-020). Six minutes is over twice the longest shard, and fires before the job's 30-minute
-      # limit, which leaves the tests about nine minutes after the build.
+      # (ADR-020). Six minutes is over the longest shard, the one that holds UnknownContactInbound on
+      # main, and fires before the job's 30-minute limit.
       # x64 only: the runner cannot execute the ARM64 binaries the other leg cross-compiled.
       - name: Restore the test durations
         if: matrix.platform == 'x64'
         uses: actions/cache/restore@v4
         with:
           path: TestResults/Durations.json
-          key: test-durations-${{ env.CONFIGURATION }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: test-durations-${{ env.CONFIGURATION }}-
+          key: test-durations-${{ env.CONFIGURATION }}-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            test-durations-${{ env.CONFIGURATION }}-${{ matrix.id }}-
+            test-durations-${{ env.CONFIGURATION }}-
 
       - name: Run the tests
         if: matrix.platform == 'x64'
         shell: pwsh
+        env:
+          SKIP: ${{ needs.changes.outputs.skip }}
         run: |
-          python Build\RunTests.py --configuration $env:CONFIGURATION --platform $env:PLATFORM `
+          $selection = @()
+          if ('${{ matrix.leg }}' -eq 'logic') {
+            $env:LOGIC_SUITES -split ' ' | ForEach-Object { $selection += @('--suite', $_) }
+            $selection += @('--part', '${{ matrix.part }}')
+            if ($env:SKIP) { $selection += @('--skip', $env:SKIP) }
+          } else {
+            $env:LOGIC_SUITES -split ' ' | ForEach-Object { $selection += @('--not-suite', $_) }
+          }
+          python Build\RunTests.py --configuration $env:CONFIGURATION --platform $env:PLATFORM @selection `
             --durations TestResults\Durations.json --shard-timeout-minutes 6
           $testExitCode = $LASTEXITCODE
           if ($testExitCode -ne 0) {
@@ -278,7 +351,7 @@ jobs:
       # no second build of the solution (ADR-039, "Amended"). Tools/ScreenPreview/README.md gives the
       # same compile for a developer.
       - name: Smoke-test the application
-        if: matrix.platform == 'x64'
+        if: matrix.leg == 'app'
         shell: pwsh
         run: |
           # setup-msbuild puts MSBuild on PATH, not the compiler and its INCLUDE and LIB.
@@ -304,7 +377,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Actual x64 application smoke of the first week failed.' }
 
       - name: Upload the application smoke results
-        if: matrix.platform == 'x64'
+        if: matrix.leg == 'app'
         uses: actions/upload-artifact@v4
         with:
           name: application-smoke
@@ -316,7 +389,7 @@ jobs:
         uses: actions/cache/save@v4
         with:
           path: TestResults/Durations.json
-          key: test-durations-${{ env.CONFIGURATION }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: test-durations-${{ env.CONFIGURATION }}-${{ matrix.id }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       # Where the test time goes, in the log rather than only in the uploaded .trx: the slowest
       # twenty tests, then each suite's total. Reads every .trx under TestResults; finding none, or
@@ -346,7 +419,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: build-log-${{ matrix.platform }}
+          name: build-log-${{ matrix.id }}
           path: build.log
           if-no-files-found: ignore
 
@@ -354,7 +427,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results-${{ matrix.platform }}
+          name: test-results-${{ matrix.id }}
           path: TestResults
           if-no-files-found: ignore
 
@@ -371,12 +444,27 @@ jobs:
   #
   # Debug|x64 whatever the run builds: RunClangTidy.py reads each project's Debug|x64 settings, and
   # naming and the checks enabled in .clang-tidy do not depend on the target. One pass is the gate.
+  #
+  # IN TWO HALVES (ADR-053). Two jobs, each linting half of the files RunClangTidy.py would lint,
+  # dealt by path, so a whole-tree lint is not one job's four cores. The build-shape checks, which
+  # are seconds and read no build output, run in the first half only.
   clang-tidy:
-    name: build shape and clang-tidy
+    name: ${{ matrix.name }}
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: windows-latest
     timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: 1/2
+            name: build shape and clang-tidy 1/2
+            shape: true
+          - part: 2/2
+            name: clang-tidy 2/2
+            shape: false
 
     env:
       # ── Why clang-tidy is pinned and the rest of the toolchain is not ──────────────────────
@@ -463,18 +551,21 @@ jobs:
       # subdirectory clang-tidy will never see, or Debug and Release (or x64 and ARM64) drifting
       # apart. On Windows, as before, because path handling is the operating system's.
       - name: Check the build shape and the project registries
+        if: matrix.shape
         shell: pwsh
         run: python Build\CheckProjectFiles.py
 
       # The checker's own test, for the one hard boundary (MvpPlan S3.6): it plants each way the
       # client half could reach GameLogic in a copy of the tree, and fails unless every one is refused.
       - name: Test the boundary check
+        if: matrix.shape
         shell: pwsh
         run: python Build\TestCheckProjectFiles.py
 
       # G0's report (SA.10, ADR-038) on a fixture run folder in the format the game writes, so the
       # owner's reading of Visits.csv and Milestones.csv cannot drift from what the game writes.
       - name: Test the G0 report
+        if: matrix.shape
         shell: pwsh
         run: python Tools\G0Report\TestReport.py
 
@@ -507,13 +598,14 @@ jobs:
           Write-Output "$($headers.Count) shader header(s) compiled"
 
       # A pull request lints what it changed; main and a manual run lint the whole tree (ADR-039).
+      # Each job lints its half of that (ADR-053).
       - name: Run clang-tidy
         shell: pwsh
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
-          $scope = @()
-          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { $scope = @('--changed-since', $env:BASE) }
+          $scope = @('--part', '${{ matrix.part }}')
+          if ($env:GITHUB_EVENT_NAME -eq 'pull_request') { $scope += @('--changed-since', $env:BASE) }
           $tidyOutput = & python Build\RunClangTidy.py @scope 2>&1
           $tidyExitCode = $LASTEXITCODE
           $tidyOutput | ForEach-Object { Write-Output $_ }

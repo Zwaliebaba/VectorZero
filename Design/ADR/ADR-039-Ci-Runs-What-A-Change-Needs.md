@@ -152,6 +152,10 @@ The owner read the measurements above and decided, on 7 December 2026, to remove
 - **The same run is the first to show item 1.** It changed only the workflow, two Markdown files and the deleted script, so no `.cpp` file. Its clang-tidy linted none: "4 path(s) changed since 1e4630f…; linting the 0 .cpp file(s) among them". The step took 0 s, and the clang-tidy job 64 s, against 569 s and 297 s before.
 - **None of these figures is a sample of more than one run.**
 
+## Amended by ADR-053: legs in place of platforms
+
+`what changed` outputs the Windows legs instead of the platforms: Debug\|x64, Debug\|x64 logic 1/2 and 2/2 on x64, and Debug\|ARM64. Which platforms run is decided as above. It also outputs `skip`, which leaves `SweepTests` out of a pull request's tests. clang-tidy runs in two halves, and the configuration guard of rule 1 still checks the whole tree's first file before any filtering.
+
 ## Amended by SA.9: one smoke run
 
 SA.9 retired the Ruler's Desk, its screens and `--desk` (D117), on 8 December 2026. The native step is now one smoke run:
