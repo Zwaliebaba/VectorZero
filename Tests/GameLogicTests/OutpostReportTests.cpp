@@ -472,8 +472,9 @@ public:
     Assert::AreEqual(std::size_t{1}, game.Report(game.home).ships.size());
     Assert::IsTrue(game.Send(cancel).lapsed); // nothing at that place now
 
-    // The first is built: the report has it docked at home; sent to survey Brask, it is reported
-    // flying there, and docked there once it lands.
+    // The first is built: the report has it docked at home; sent to survey Tuve, it is reported
+    // flying there, and docked there once it lands. Brask holds an outpost of its own empire, so
+    // there is nothing there to survey (D233).
     game.Wait(CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Survey));
     const CommonLogic::OutpostReport& built = game.Report(game.home);
     Assert::IsTrue(built.ships.empty());
@@ -482,26 +483,30 @@ public:
     Assert::IsTrue(ship.kind == CommonLogic::ShipKind::Survey && ship.status == CommonLogic::ShipStatus::Docked);
     Assert::IsTrue(ship.body == built.body);
     const CommonLogic::BodyId brask = game.universe.System().FindBody("Brask").value_or(CommonLogic::BodyId{});
+    const CommonLogic::BodyId tuve = game.universe.System().FindBody("Tuve").value_or(CommonLogic::BodyId{});
 
     CommonLogic::OrderRequest found;
     found.kind = CommonLogic::OrderKind::SendShip;
     found.recipient = built.region;
     found.ship = ship.ship;
-    found.site = brask;
+    found.site = tuve;
     found.errand = CommonLogic::ShipErrand::Found;
     Assert::IsTrue(game.Send(found).sendRefusal == CommonLogic::SendRefusal::WrongKind);
 
     CommonLogic::OrderRequest survey = found;
     survey.errand = CommonLogic::ShipErrand::Survey;
+    CommonLogic::OrderRequest ownOutpost = survey;
+    ownOutpost.site = brask;
+    Assert::IsTrue(game.Send(ownOutpost).sendRefusal == CommonLogic::SendRefusal::Settled);
     const CommonLogic::OrderRecord& sent = game.Send(survey);
     Assert::IsFalse(sent.lapsed || sent.sendRefusal.has_value());
     const CommonLogic::OutpostReport& flying = game.Report(game.home);
     Assert::AreEqual(std::size_t{1}, flying.fleet.size());
-    Assert::IsTrue(flying.fleet[0].status == CommonLogic::ShipStatus::Flying && flying.fleet[0].to == brask);
+    Assert::IsTrue(flying.fleet[0].status == CommonLogic::ShipStatus::Flying && flying.fleet[0].to == tuve);
     Assert::IsTrue(flying.fleet[0].errand == CommonLogic::ShipErrand::Survey && flying.fleet[0].ends.has_value());
     game.Wait(flying.fleet[0].ends.value_or(game.now) - game.now + SimDuration::Minutes(1));
     const CommonLogic::OutpostReport& landed = game.Report(game.home);
-    Assert::IsTrue(landed.fleet[0].status == CommonLogic::ShipStatus::Docked && landed.fleet[0].body == brask);
+    Assert::IsTrue(landed.fleet[0].status == CommonLogic::ShipStatus::Docked && landed.fleet[0].body == tuve);
   }
 };
 
