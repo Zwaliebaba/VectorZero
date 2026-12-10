@@ -6,7 +6,9 @@
 #include "Vec2.h"
 
 #include <cstddef>
+#include <cstdint>
 #include <functional>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -26,6 +28,22 @@ inline constexpr double SCENE_SUN_RADIUS_KILOMETERS = 696'000.0;
 inline constexpr double SCENE_REFERENCE_SCALE = 100.0 * 1.495978707e11 / 508.0; // 100 AU across a 508 mm desktop
 /// Below this drawn radius a body is a findable point, not a sphere.
 inline constexpr double SCENE_FINDABLE_MILLIMETERS = 0.6;
+/// A moon folds into its primary by the ratio q of its orbit to the two drawn radii and this gap, all
+/// in millimetres on the plane, which no turn of the view changes (Overhaul 2.19, M37). Its own disc,
+/// tag and ring carry w = smoothstep(SCENE_FOLD_LEAST_RATIO, SCENE_FOLD_MOST_RATIO, q).
+inline constexpr double SCENE_FOLD_GAP_MILLIMETERS = 0.3;
+inline constexpr double SCENE_FOLD_LEAST_RATIO = 1.0;
+inline constexpr double SCENE_FOLD_MOST_RATIO = 1.5;
+/// A moon owns its disc, its tag and its tap target from w at this, until w falls below the other
+/// (M17, M40).
+inline constexpr float SCENE_OWN_DISC_WEIGHT = 0.5f;
+inline constexpr float SCENE_FOLDED_WEIGHT = 0.35f;
+/// Below this weight a moon's own disc is not drawn at all (M36: nothing appears above 5%).
+inline constexpr float SCENE_DRAWN_WEIGHT = 0.01f;
+/// A folded moon's pip on its primary's limb stands at least this far from another, or merges into
+/// the count (M38); and it takes a tap only while the primary is drawn at least this large in radius.
+inline constexpr double SCENE_PIP_APART_MILLIMETERS = 1.0;
+inline constexpr double SCENE_PIP_PICKABLE_MILLIMETERS = 2.0;
 /// A body whose radius is not modelled, as in Arden.
 inline constexpr double SCENE_UNMODELLED_RADIUS_KILOMETERS = 1'000.0;
 /// A ring fades in between these widths on the screen, in pixels, and out between these many
@@ -57,10 +75,25 @@ struct SceneDisc
   double depth = 0.0;
   float radiusPixels = 0.0f;
   double radiusMillimeters = 0.0;
-  bool point = false;                    // drawn as a findable point, not a sphere
-  NeuronClient::ViewVector light;        // to the star, as the viewer sees it (D189, D193)
-  std::size_t foldedMoons = 0;           // Primary: the moons folded into it, too near to draw apart
-  std::optional<std::size_t> foldedInto; // Body: the primary it is folded into, an index into the scene's discs
+  bool point = false;                     // drawn as a findable point, not a sphere
+  NeuronClient::ViewVector light;         // to the star, as the viewer sees it (D189, D193)
+  std::size_t foldedMoons = 0;            // Primary: the moons folded into it, too near to draw apart
+  std::optional<std::size_t> foldedInto;  // Body: the primary it is folded into, an index into the scene's discs
+  float weight = 1.0f;                    // a moon: how much its own disc, tag and ring are drawn, w of M37; 1 for anything else
+  std::optional<NeuronClient::Point> pip; // a moon not wholly its own: its pip on its primary's limb (M38)
+  float pipAlpha = 0.0f;
+  bool pipPickable = false; // a tap on the pip selects the moon
+};
+
+/// A thing of the scene by what it is, not where it falls in the list: kind, then index.
+[[nodiscard]] std::uint32_t SceneKeyOf(const SceneDisc& _disc) noexcept;
+
+/// What carries from one drawn frame to the next: the discrete switches, each latched so that a pose
+/// held still draws the same at any frame rate (M35, M40). Saved with the session's pose.
+struct SceneMemory
+{
+  std::map<std::uint32_t, bool> ownDisc;           // a moon: whether it was drawn as its own
+  std::map<std::uint32_t, std::uint8_t> tagCorner; // a tag: the corner beside its disc it took
 };
 
 /// An orbit on the plane, as the screen draws it.
@@ -80,6 +113,7 @@ struct SceneTag
   std::wstring line;
   NeuronClient::Rect rect;
   bool leader = false; // set apart from its body, with a line to it, as no place beside it was free
+  float alpha = 1.0f;  // its disc's weight (M37)
 };
 
 /// The star off the view: where its light rises at the edge, and its tag.
@@ -98,9 +132,11 @@ struct SystemScene
   std::vector<SceneRing> rings;
   std::vector<SceneTag> tags;
   std::optional<SceneStarEdge> starEdge;
+  SceneMemory memory; // the latches after this frame, for the next
 
   /// The disc a touch at _pixel means: the nearest drawn one whose hit radius, its disc or half of
-  /// _targetPixels whichever is larger, holds the point. A folded moon is reached through its primary.
+  /// _targetPixels whichever is larger, holds the point. A folded moon is reached through its pip
+  /// while that takes a tap, and through its primary otherwise (M17, M38).
   [[nodiscard]] std::optional<std::size_t> Pick(NeuronClient::Point _pixel, float _targetPixels) const;
 };
 
@@ -112,8 +148,10 @@ struct SceneInput
   const NeuronClient::PerspectiveCamera* camera = nullptr;
   double pixelsPerMillimeter = 1.0;
   std::wstring starName = L"Valen";
-  std::optional<CommonLogic::BodyId> home;   // distances on the tags are from here
-  std::optional<CommonLogic::BodyId> docked; // the seat is docked here: "YOU" on its tag (D169)
+  std::optional<CommonLogic::BodyId> home;     // distances on the tags are from here
+  std::optional<CommonLogic::BodyId> docked;   // the seat is docked here: "YOU" on its tag (D169)
+  std::optional<CommonLogic::BodyId> selected; // its pip is kept first where pips crowd (M38)
+  const SceneMemory* memory = nullptr;         // the last frame's latches
   /// What the screen draws over the view, in the viewport's pixels: no tag is placed under it.
   std::vector<NeuronClient::Rect> covered;
   /// The size of a tag's two lines, for placing it.

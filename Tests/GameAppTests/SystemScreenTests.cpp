@@ -1463,6 +1463,77 @@ public:
     Assert::IsTrue(bench.screen.Map().OffTarget(), L"Recenter lights up: its target, Veil, is off the middle");
   }
 
+  TEST_METHOD(RecenterLightsBeyondTwoMillimetresAndDimsWithinOne)
+  {
+    // M40: Recenter's emphasis is a latch in physical units, lit beyond 2 mm off its target and dark
+    // again only within 1 mm, so a view held near either edge does not flicker.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    bench.Press(NeuronClient::Key::Home);
+    static_cast<void>(bench.Settle());
+    Assert::IsFalse(bench.screen.Map().OffTarget());
+    const NeuronClient::Point from = {1'000.0f, 900.0f};
+    const auto pan = [&](float _millimeters)
+    {
+      NeuronClient::InputEvent start;
+      start.kind = NeuronClient::InputKind::PanStart;
+      start.position = from;
+      NeuronClient::InputEvent move;
+      move.kind = NeuronClient::InputKind::Pan;
+      move.delta = {_millimeters * static_cast<float>(PIXELS_PER_MILLIMETER), 0.0f};
+      move.position = {from.x + move.delta.x, from.y};
+      NeuronClient::InputEvent end;
+      end.kind = NeuronClient::InputKind::PanEnd;
+      end.position = move.position;
+      static_cast<void>(bench.Frame({start, move}));
+      static_cast<void>(bench.Wait(200));
+      static_cast<void>(bench.Frame({end}));
+      static_cast<void>(bench.Settle());
+    };
+    pan(1.5f);
+    Assert::IsFalse(bench.screen.Map().OffTarget(), L"1.5 mm off: still dark");
+    pan(1.0f);
+    Assert::IsTrue(bench.screen.Map().OffTarget(), L"2.5 mm off: lit");
+    pan(-1.0f);
+    Assert::IsTrue(bench.screen.Map().OffTarget(), L"Back to 1.5 mm: still lit");
+    pan(-1.0f);
+    Assert::IsFalse(bench.screen.Map().OffTarget(), L"0.5 mm: dark again");
+  }
+
+  TEST_METHOD(TheLatchesComeBackWithThePose)
+  {
+    // M27, M35: the latches are saved with the pose a glide in leaves from. Cradle is held in its fold's
+    // band, folded because the view came in from wider; the glide to the Outpost passes it whole, and
+    // the map the player comes back to has it folded still, as they left it.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    const auto cradle = [&]
+    {
+      const auto& discs = bench.screen.Map().Scene().discs;
+      const auto found = std::ranges::find(discs, std::optional<BodyId>{bench.cradle}, &GameApp::SceneDisc::body);
+      Assert::IsTrue(found != discs.end());
+      return *found;
+    };
+    for (int step = 0; step < 40 && !cradle().foldedInto.has_value(); ++step)
+    {
+      bench.Pinch(0.8f);
+    }
+    Assert::IsTrue(cradle().foldedInto.has_value(), L"Pinched out until Cradle folds");
+    for (int step = 0; step < 200 && cradle().weight < 0.4f; ++step)
+    {
+      bench.Pinch(1.01f);
+    }
+    static_cast<void>(bench.Settle());
+    Assert::IsTrue(cradle().foldedInto.has_value() && cradle().weight >= GameApp::SCENE_FOLDED_WEIGHT &&
+                     cradle().weight < GameApp::SCENE_OWN_DISC_WEIGHT,
+                   L"In the band, folded by the way the view came");
+    static_cast<void>(bench.Tap(L"Outpost"));
+    static_cast<void>(bench.Wait(1'000));
+    static_cast<void>(bench.Tap(L"System map"));
+    static_cast<void>(bench.Settle());
+    Assert::IsTrue(cradle().foldedInto.has_value(), L"Still folded on the way back");
+  }
+
   TEST_METHOD(FirstVisitIsLocal)
   {
     // D219, M26: on every viewport the first visit is the home group's composition: Cradle and Veil

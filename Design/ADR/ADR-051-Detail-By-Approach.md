@@ -1,0 +1,84 @@
+# ADR-051 — Detail by approach
+
+Status: accepted, 10 December 2026, with PR 3 of `Design/Overhaul.md` 2.19. It builds on ADR-049's camera and ADR-050's continuous map. It replaces 2.18's fold by a 3 px gap on the screen.
+
+## Context
+
+ADR-050 left the map one continuous view, but its detail still switched by the frame. A moon folded into its primary when the two discs came within 3 px on the screen, so a turn of the view refolded it at a fixed scale, and a zoom across the fold point made the moon, its tag and its ring pop in and out at once. Nothing carried from one frame to the next, so a view held still at a threshold could flicker. Overhaul 2.19 set out how detail should follow the approach instead (M35 to M44), and the owner adopted it with D219 to D225.
+
+## Decision
+
+**Detail is a function of the pose drawn, and the only state carried between frames is a set of latches** (M35).
+- `BuildSystemScene` takes the last frame's `SceneMemory` and returns this frame's, so the scene stays a pure function of its inputs. The memory holds, keyed by what a thing is and not by where it falls in the list, whether each moon was drawn as its own and which corner each tag took.
+- `SystemView` owns the memory. It updates it on every drawn frame, saves it with the pose a glide in leaves from, and restores it when the glide out lands back on that pose, so the tags land where they stood (M27).
+
+**Moons fold by a ratio on the plane** (M37).
+- q is the moon's distance from its primary over the two drawn radii plus 0.3 mm, all in millimetres on the plane. No turn or tilt of the view changes it.
+- The moon's disc, tag and ring carry w = smoothstep(1.0, 1.5, q). The disc is drawn at w, folded or not, down to w = 0.01. At w = 0 it stands clear of its primary by the 0.3 mm gap, so the two never overlap.
+- The fold itself is a latch (M17, M40): a moon is its own from w ≥ 0.5 and folds again only below 0.35. A folded moon has no tag of its own and is counted in its primary's.
+
+**A moon not wholly its own keeps a pip on its primary's limb** (M38).
+- The pip stands on the primary's drawn rim, toward the moon's place on the screen, at opacity 1 − w.
+- Pips stand at least 1 mm apart. Where two would crowd, the first kept stays and the other is only counted. The order is the seat's moon, then the selection, then the nearer.
+- A folded moon is selected through its pip while its primary is drawn at least 2 mm in radius. A folded, selected moon keeps its brackets on its pip.
+
+**A latch for Recenter too.** Recenter lights beyond 2 mm off its target and goes dark again only within 1 mm (M40). Level already switched at 5° and 3°.
+
+## Readings
+
+Where the design left a choice, this is what was built:
+
+- **M40 says a moon "joins the count at w = 0.5 and leaves it at 0.35".** Read literally, that is the wrong way round: a moon would join the count as it grew apart. M17 settles it, and was followed. A moon is its own from w ≥ 0.5 and folds below 0.35, so it joins the count at 0.35 on the way out and leaves it at 0.5 on the way in.
+- **A folded moon's fading disc answers a tap.** M17 sends a tap on a folded moon to its primary, and M38 lets the pip take it while the primary is 2 mm or more in radius. Taken literally, the two leave a dead zone. A finger held on Cradle while the view pinches out about it picked Cradle, then nothing, then Cradle again by its pip as the pip swung under the finger, then Hollin. That is three changes where M17 allows one. So the disc, while any of it is drawn (w ≥ 0.01), means what the pip means: the moon while its pip takes a tap, and otherwise the primary. The finger now finds Cradle and then Hollin, once. That is `APickChangesOnceInAOneWayPinch`, run out to the widest.
+- **"Saved with the session's pose" is the pose a glide in leaves from.** That is the only pose ADR-050 saves. Like that pose, the latches last as long as the `SystemView`, which is the process.
+- **The crumb and Hollin's count read the latch.** Both read a moon's `foldedInto`, which is now the latch's output, so they move with it, as ADR-050 deferred to here.
+- **The pip's look** is a dot 0.35 mm in radius, in the point marks' colour. The art pass is PR 4's.
+
+## How it was measured
+
+None of this was measured on hardware. The suites ran on the Linux stand-in (g++ 13, `-std=c++23`), not under MSVC.
+
+**The fold points** come from a sweep of 1.001× steps about Hollin on the desktop, at 3.78 px/mm, through `BuildSystemScene`. A fold point does not depend on the device, because q is in millimetres:
+
+| Moon | Whole below (w = 1) | Folds on the way out (w = 0.35) | Unfolds on the way in (w = 0.5) | Gone above (w = 0) |
+|---|---|---|---|---|
+| Cradle | 7.44 × 10^7 m/mm | 1.04 × 10^8 | 9.75 × 10^7 | 1.36 × 10^8 |
+| Veil | 9.35 × 10^7 | 1.30 × 10^8 | 1.23 × 10^8 | 1.71 × 10^8 |
+| Marrow | 2.02 × 10^10 | 2.78 × 10^10 | 2.62 × 10^10 | beyond the widest |
+
+Cradle's and Veil's "gone above" points match M37's "folded above" figures: q = 1 does not move with the band. M37 estimated Cradle's "whole below" at about 7.4 × 10^7, which the sweep confirms. Marrow's disc has not quite faded at the desktop's widest, 3.5 × 10^10 m/mm without the system's reach set, so its last trace is held there.
+
+**The steepest change in w per 1.10× step** comes from the same sweep, comparing each scale with the one 1.1× away:
+
+| Moon | Steepest change | M36's limit |
+|---|---|---|
+| Cradle | 0.242 | 0.25 |
+| Veil | 0.242 | 0.25 |
+| Marrow | 0.253 | 0.25 |
+
+The suites:
+
+| Suite | Passed |
+|---|---|
+| SystemSceneTests | 12 of 12 |
+| SystemScreenTests | 70 of 70 |
+| SystemCameraTests | 20 of 20 |
+| MapScreenTests | 17 of 17 |
+| BaseViewTests | 41 of 41 |
+| MapIntentTests | 5 of 5 |
+
+Mutations each failed the test meant to catch them:
+- dropping the fold latch fails `AFoldSwitchesOnceUnderAWobble`;
+- dropping the fading disc's pick fails `APickChangesOnceInAOneWayPinch`;
+- dropping Recenter's second threshold fails `RecenterLightsBeyondTwoMillimetresAndDimsWithinOne`;
+- not restoring the latches with the pose fails `TheLatchesComeBackWithThePose`.
+
+## Open
+
+**M37's band breaks M36 for Marrow, by 0.003.** M37 derived its band of 1.0 to 1.5 as 0.24 a step at the steepest, taking q to go as S^(−2/3). The 0.3 mm gap in q's denominator is a constant, though, and where the drawn radii are small beside it, as Marrow's are near its fold, q falls faster than that. Marrow's weight moves 0.253 in its steepest 1.10× step. A band of 1.0 to 1.51 brings it to 0.249, measured the same way. The band was left at 1.5, as adopted, and `NoMoonsWeightJumpsInAStep` holds Marrow to 0.255. The owner decides whether to move the band, the gap or M36's limit.
+
+## What it forecloses
+
+- **A fold read from the screen.** No turn or tilt can refold a moon.
+- **A clock-driven fade.** Every opacity is computed from the pose drawn, so a settled pose draws the same at any frame rate and needs no frames of its own.
+- **Latches recomputed on return.** The map the player comes back to is the one they left, including what was folded.

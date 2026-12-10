@@ -68,6 +68,8 @@ constexpr Color RING_COLOR = {0.55f, 0.70f, 0.90f, 0.42f};
 /// A body too small to draw is a point with a ring round it (2.18).
 constexpr Color POINT_COLOR = {0.784f, 0.843f, 0.922f, 0.90f};
 constexpr float POINT_RING_SHARE = 2.6f;
+/// A folded moon's pip on its primary's limb (M38): a dot this wide in radius.
+constexpr double PIP_RADIUS_MILLIMETERS = 0.35;
 /// The star's light, warm, rising from the edge it lies beyond when it is off the view.
 constexpr Color EDGE_LIGHT_COLOR = {1.0f, 0.72f, 0.38f, 0.30f};
 constexpr float EDGE_LIGHT_SHARE = 0.35f;
@@ -1096,7 +1098,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     {
       const CommonLogic::Vec2 apart =
         (MapAnchorAt(recenter->anchor, system, seconds) + recenter->offsetMeters) - m_camera.FocusAt(system, seconds);
-      m_offTarget = apart.Length() / m_camera.MetersPerMillimeter() > SYSTEM_VIEW_ON_TARGET_MILLIMETERS;
+      // Lit beyond 2 mm, dark again within 1 mm (M40).
+      const double apartMillimeters = apart.Length() / m_camera.MetersPerMillimeter();
+      m_offTarget = apartMillimeters > (m_offTarget ? SYSTEM_VIEW_BACK_ON_TARGET_MILLIMETERS : SYSTEM_VIEW_ON_TARGET_MILLIMETERS);
     }
     else
     {
@@ -1216,6 +1220,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     input.pixelsPerMillimeter = perMillimeter;
     input.starName = CommonLogic::IsValen(brief.system) ? L"Valen" : L"Arden";
     input.home = home;
+    input.memory = &m_sceneMemory;
+    if (m_selected.has_value() && m_selected->kind == MapMarkKind::Body && m_selected->index < system.BodyCount())
+    {
+      input.selected = CommonLogic::BodyId{static_cast<std::uint16_t>(m_selected->index)};
+    }
     if (!_feed.location.flight.has_value() && _feed.location.body.index < system.BodyCount())
     {
       input.docked = _feed.location.body;
@@ -1226,6 +1235,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     }
     input.measure = [&](std::wstring_view _text, bool _name) { return _ui.Measure(_text, _name ? nameStyle : lineStyle, viewport.width); };
     m_scene = BuildSystemScene(input);
+    m_sceneMemory = m_scene.memory;
   };
   build();
   const PlanePainter paint(draw, camera, map);
@@ -1523,7 +1533,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   const float findable = static_cast<float>(SCENE_FINDABLE_MILLIMETERS * perMillimeter);
   for (const SceneDisc& disc : m_scene.discs)
   {
-    if (disc.depth <= 0.0 || disc.foldedInto.has_value())
+    // A moon fades in and out by its weight (M37), folded or not, so its disc never pops: at w = 0 it
+    // stands clear of its primary by the fold's gap, so the two never overlap.
+    if (disc.depth <= 0.0 || disc.weight < SCENE_DRAWN_WEIGHT)
     {
       continue;
     }
@@ -1546,8 +1558,9 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     const float fade = distant(disc) ? FAR_FADE : 1.0f;
     if (disc.point)
     {
-      draw.FillCircle(at, findable, POINT_COLOR.WithAlpha(POINT_COLOR.alpha * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
-      draw.StrokeCircle(at, findable * POINT_RING_SHARE, 1.0f, POINT_COLOR.WithAlpha(0.45f * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
+      const float pointAlpha = (distant(disc) ? FAR_TAG_ALPHA : 1.0f) * disc.weight;
+      draw.FillCircle(at, findable, POINT_COLOR.WithAlpha(POINT_COLOR.alpha * pointAlpha));
+      draw.StrokeCircle(at, findable * POINT_RING_SHARE, 1.0f, POINT_COLOR.WithAlpha(0.45f * pointAlpha));
       continue;
     }
     const SurfaceLook look = SurfaceFor(disc.name);
@@ -1558,12 +1571,26 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                                                                  : Color{0.0f, 0.0f, 0.0f, 0.0f};
     if (air.alpha > 0.0f && fade >= 1.0f && disc.radiusPixels > _ui.Pixels(HALO_LEAST_MILLIMETERS))
     {
-      draw.FillGlow(at, disc.radiusPixels * HALO_SCALE, air);
+      draw.FillGlow(at, disc.radiusPixels * HALO_SCALE, air.WithAlpha(air.alpha * disc.weight));
     }
     draw.SetViewBasis(bodyBasis);
-    draw.FillSurface(at, disc.radiusPixels, look.palette, look.seed, Color{fade, fade, fade, fade < 1.0f ? FAR_ALPHA : 1.0f},
-                     static_cast<float>(disc.light.right), static_cast<float>(disc.light.up), static_cast<float>(disc.light.toward));
+    draw.FillSurface(at, disc.radiusPixels, look.palette, look.seed,
+                     Color{fade, fade, fade, (fade < 1.0f ? FAR_ALPHA : 1.0f) * disc.weight}, static_cast<float>(disc.light.right),
+                     static_cast<float>(disc.light.up), static_cast<float>(disc.light.toward));
     draw.SetViewBasis({});
+  }
+  // The pips of moons not wholly their own, over their primaries' limbs (M38).
+  for (const SceneDisc& disc : m_scene.discs)
+  {
+    if (disc.pip.has_value() && disc.pipAlpha > 0.01f)
+    {
+      const Point at = {disc.pip->x + map.left, disc.pip->y + map.top};
+      if (map.Contains(at))
+      {
+        draw.FillCircle(at, _ui.Pixels(PIP_RADIUS_MILLIMETERS),
+                        POINT_COLOR.WithAlpha(POINT_COLOR.alpha * disc.pipAlpha * (distant(disc) ? FAR_TAG_ALPHA : 1.0f)));
+      }
+    }
   }
   if (m_scene.starEdge.has_value())
   {
@@ -1657,14 +1684,16 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   const float barWidth = _ui.Pixels(TAG_BAR_MILLIMETERS);
   const float textInset = _ui.Pixels(TAG_TEXT_INSET_MILLIMETERS);
   std::vector<Rect> taken = m_covered;
-  const auto drawTag = [&](const Rect& _rect, const std::wstring& _name, const std::wstring& _line, Color _nameColor)
+  const auto drawTag = [&](const Rect& _rect, const std::wstring& _name, const std::wstring& _line, Color _nameColor, float _alpha)
   {
     const float nameHeight = _ui.Measure(_name, nameStyle, viewport.width).height;
-    draw.FillRect({_rect.left, _rect.top, _rect.left + barWidth, _rect.bottom}, TAG_BAR_COLOR);
-    draw.Text(_name, nameStyle, {_rect.left + textInset, _rect.top, _rect.right + textInset, _rect.top + nameHeight}, _nameColor);
+    draw.FillRect({_rect.left, _rect.top, _rect.left + barWidth, _rect.bottom}, TAG_BAR_COLOR.WithAlpha(TAG_BAR_COLOR.alpha * _alpha));
+    draw.Text(_name, nameStyle, {_rect.left + textInset, _rect.top, _rect.right + textInset, _rect.top + nameHeight},
+              _nameColor.WithAlpha(_nameColor.alpha * _alpha));
     if (!_line.empty())
     {
-      draw.Text(_line, lineStyle, {_rect.left + textInset, _rect.top + nameHeight, _rect.right + textInset, _rect.bottom}, TAG_LINE_COLOR);
+      draw.Text(_line, lineStyle, {_rect.left + textInset, _rect.top + nameHeight, _rect.right + textInset, _rect.bottom},
+                TAG_LINE_COLOR.WithAlpha(TAG_LINE_COLOR.alpha * _alpha));
     }
   };
   for (const SceneTag& tag : m_scene.tags)
@@ -1683,7 +1712,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
         draw.Line(from, {at.x + (from.x - at.x) / apart * r, at.y + (from.y - at.y) / apart * r}, 1.0f, TAG_BAR_COLOR.WithAlpha(0.6f));
       }
     }
-    drawTag(rect, tag.name, tag.line, distant(disc) ? TAG_NAME_COLOR.WithAlpha(FAR_TAG_ALPHA) : TAG_NAME_COLOR);
+    drawTag(rect, tag.name, tag.line, distant(disc) ? TAG_NAME_COLOR.WithAlpha(FAR_TAG_ALPHA) : TAG_NAME_COLOR, tag.alpha);
     taken.push_back(rect);
   }
   for (const SceneDisc& disc : m_scene.discs)
@@ -1712,7 +1741,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       const bool inside = rect.left > map.left && rect.right < map.right && rect.top > map.top && rect.bottom < map.bottom;
       if (inside && (chosen || std::ranges::none_of(taken, [&](const Rect& _other) { return Overlaps(rect, _other); })))
       {
-        drawTag(rect, mark.name, mark.line, mark.color);
+        drawTag(rect, mark.name, mark.line, mark.color, 1.0f);
         taken.push_back(rect);
         break;
       }
@@ -1728,7 +1757,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     const EdgeTag& edge = edges[index];
     const Color color = edge.mark.kind == MapMarkKind::Track ? MARK_CONTACT_COLOR : TAG_NAME_COLOR;
-    drawTag(edge.rect, edgeWords[index].first, edgeWords[index].second, color);
+    drawTag(edge.rect, edgeWords[index].first, edgeWords[index].second, color, 1.0f);
     // The chevron beside the tag, pointing the way to what is off the view.
     const auto [at, way] = edgeTips[index];
     const float size = markRadius * 1.2f;
@@ -1748,9 +1777,17 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                                              { return _disc.body.has_value() && _disc.body->index == m_selected->index; });
       if (disc != m_scene.discs.end() && disc->depth > 0.0)
       {
-        const SceneDisc& shown = disc->foldedInto.has_value() ? m_scene.discs[*disc->foldedInto] : *disc;
-        frame =
-          std::pair{Point{shown.pixel.x + map.left, shown.pixel.y + map.top}, std::max(shown.radiusPixels, findable * POINT_RING_SHARE)};
+        // A folded moon keeps its brackets on its pip (M19, M38); where its pip merged, on its primary.
+        if (disc->foldedInto.has_value() && disc->pip.has_value())
+        {
+          frame = std::pair{Point{disc->pip->x + map.left, disc->pip->y + map.top}, findable * POINT_RING_SHARE};
+        }
+        else
+        {
+          const SceneDisc& shown = disc->foldedInto.has_value() ? m_scene.discs[*disc->foldedInto] : *disc;
+          frame =
+            std::pair{Point{shown.pixel.x + map.left, shown.pixel.y + map.top}, std::max(shown.radiusPixels, findable * POINT_RING_SHARE)};
+        }
       }
     }
     else if (m_selected->kind == MapMarkKind::Primary || m_selected->kind == MapMarkKind::Star)

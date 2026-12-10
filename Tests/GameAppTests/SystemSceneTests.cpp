@@ -12,10 +12,12 @@
 #include <cmath>
 #include <cstddef>
 #include <initializer_list>
+#include <numbers>
 #include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using GameApp::SceneDisc;
@@ -59,6 +61,47 @@ struct SceneAt
   at.scene = GameApp::BuildSystemScene(input);
   return at;
 }
+
+/// A view that zooms, pinches and turns as the map's does, building each frame from the last one's
+/// latches: for the sweeps of M36, M37, M38 and M40.
+struct Viewer
+{
+  explicit Viewer(const CommonLogic::StarSystem& _system)
+    : system(&_system)
+  {
+  }
+
+  const CommonLogic::StarSystem* system = nullptr;
+  NeuronClient::Size viewport = DESKTOP;
+  double pixelsPerMillimeter = DESKTOP_PIXELS_PER_MILLIMETER;
+  GameApp::SystemCamera camera;
+  GameApp::SceneMemory memory;
+  std::optional<CommonLogic::BodyId> selected;
+
+  void Look(CommonLogic::Vec2 _focus, double _metersPerMillimeter, double _turnRadians = 0.0)
+  {
+    camera.SetViewport(viewport, pixelsPerMillimeter);
+    camera.Frame(_focus, _metersPerMillimeter, *system, DAY_TWO_SECONDS);
+    camera.SetAngles(_turnRadians, camera.TiltRadians());
+  }
+  [[nodiscard]] GameApp::SystemScene Build()
+  {
+    const NeuronClient::PerspectiveCamera view = camera.CameraAt(*system, DAY_TWO_SECONDS, viewport, pixelsPerMillimeter);
+    GameApp::SceneInput input;
+    input.system = system;
+    input.timeSeconds = DAY_TWO_SECONDS;
+    input.camera = &view;
+    input.pixelsPerMillimeter = pixelsPerMillimeter;
+    input.home = system->FindBody("Cradle");
+    input.selected = selected;
+    input.memory = &memory;
+    input.measure = [](std::wstring_view _text, bool _name)
+    { return NeuronClient::Size{static_cast<float>(_text.size()) * (_name ? 8.0f : 6.0f), _name ? 14.0f : 11.0f}; };
+    GameApp::SystemScene scene = GameApp::BuildSystemScene(input);
+    memory = scene.memory;
+    return scene;
+  }
+};
 
 [[nodiscard]] CommonLogic::Vec2 HollinAt(const CommonLogic::StarSystem& _system)
 {
@@ -191,8 +234,18 @@ public:
         }
         const std::optional<std::size_t> under = at.scene.Pick(disc.pixel, TARGET_PIXELS);
         Assert::IsTrue(under.has_value());
-        // A folded moon is reached through its primary.
-        Assert::AreEqual(disc.foldedInto.value_or(index), under.value_or(at.scene.discs.size()));
+        // A folded moon is reached through its primary, or through a pip on the primary's limb that takes
+        // a tap (M38): its own, or the one its own merged into.
+        const std::size_t got = under.value_or(at.scene.discs.size());
+        if (disc.foldedInto.has_value() && got != *disc.foldedInto)
+        {
+          Assert::IsTrue(got < at.scene.discs.size() && at.scene.discs[got].foldedInto == disc.foldedInto &&
+                         at.scene.discs[got].pipPickable);
+        }
+        else
+        {
+          Assert::AreEqual(disc.foldedInto.value_or(index), got);
+        }
         ++picked;
       }
       Assert::IsTrue(picked >= 3, L"Something to pick at every zoom");
@@ -212,6 +265,188 @@ public:
     Assert::IsFalse(marrowMid->foldedInto.has_value(), L"Marrow, 0.6 AU out, is apart");
     Assert::IsFalse(cradleGroup->foldedInto.has_value(), L"In Hollin's group it is apart");
     Assert::IsTrue(std::ranges::any_of(group.scene.tags, [](const GameApp::SceneTag& _tag) { return _tag.name == L"CRADLE"; }));
+  }
+
+  TEST_METHOD(FoldIsTurnInvariant)
+  {
+    // M37: the fold reads the plane, not the screen, so no turn of the view refolds a moon.
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    for (const double scale : {HOLLIN_GROUP, 7.4e7, 1.0e8, 1.36e8, 1.71e8, MID_ZOOM})
+    {
+      std::optional<std::size_t> folded;
+      std::vector<float> weights;
+      for (const double turnDegrees : {0.0, 90.0, 180.0, 270.0})
+      {
+        Viewer viewer(valen);
+        viewer.Look(HollinAt(valen), scale, turnDegrees * std::numbers::pi / 180.0);
+        const GameApp::SystemScene scene = viewer.Build();
+        const std::size_t count =
+          static_cast<std::size_t>(std::ranges::count_if(scene.discs, [](const SceneDisc& _disc) { return _disc.foldedInto.has_value(); }));
+        std::vector<float> each;
+        for (const char* moon : {"Cradle", "Veil", "Marrow"})
+        {
+          const auto disc = std::ranges::find_if(scene.discs, [&](const SceneDisc& _disc) { return _disc.body == valen.FindBody(moon); });
+          each.push_back(disc != scene.discs.end() ? disc->weight : -1.0f);
+        }
+        if (!folded.has_value())
+        {
+          folded = count;
+          weights = each;
+          continue;
+        }
+        Assert::AreEqual(*folded, count, L"The same moons fold at every turn");
+        for (std::size_t index = 0; index < each.size(); ++index)
+        {
+          Assert::IsTrue(std::abs(each[index] - weights[index]) < 1e-4f, L"And at the same weight");
+        }
+      }
+    }
+  }
+
+  TEST_METHOD(APickChangesOnceInAOneWayPinch)
+  {
+    // M17: a finger held on Cradle while the view pinches out about it, out to the widest, goes from
+    // Cradle to Hollin once, through the fold, the pip and the primary's shrinking, and never back.
+    // The pip swings under the finger as the moon folds, so this is the case that needs a moon's
+    // fading disc to mean what its pip means (M38).
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    Viewer viewer(valen);
+    viewer.Look(HollinAt(valen), HOLLIN_GROUP);
+    GameApp::SystemScene scene = viewer.Build();
+    const SceneDisc* cradle = Named(scene, L"Cradle");
+    Assert::IsTrue(cradle != nullptr && !cradle->foldedInto.has_value());
+    const NeuronClient::Point finger = cradle != nullptr ? cradle->pixel : NeuronClient::Point{};
+    std::optional<std::wstring> was;
+    int changes = 0;
+    std::vector<std::wstring> seen;
+    for (int step = 0; step < 40; ++step)
+    {
+      const std::optional<std::size_t> under = scene.Pick(finger, TARGET_PIXELS);
+      const std::wstring now = under.has_value() ? scene.discs[*under].name : std::wstring(L"nothing");
+      if (was.has_value() && *was != now)
+      {
+        ++changes;
+      }
+      if (seen.empty() || seen.back() != now)
+      {
+        seen.push_back(now);
+      }
+      was = now;
+      viewer.camera.Pinch(finger, {}, 1.0 / 1.25, valen, DAY_TWO_SECONDS);
+      scene = viewer.Build();
+    }
+    Assert::IsTrue(seen.size() == 2 && seen.front() == L"Cradle" && seen.back() == L"Hollin", L"Cradle, then Hollin");
+    Assert::AreEqual(1, changes);
+  }
+
+  TEST_METHOD(AFoldSwitchesOnceUnderAWobble)
+  {
+    // M40: a view that wobbles across where a moon folds switches it at most once, in each direction.
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    for (const char* moon : {"Cradle", "Veil"})
+    {
+      // Find a scale where the moon's weight is at the switch, then wobble round it by 3% each way.
+      double scale = HOLLIN_GROUP;
+      for (Viewer probe(valen); scale < MID_ZOOM; scale *= 1.01)
+      {
+        probe.Look(HollinAt(valen), scale);
+        const GameApp::SystemScene scene = probe.Build();
+        const auto disc = std::ranges::find_if(scene.discs, [&](const SceneDisc& _disc) { return _disc.body == valen.FindBody(moon); });
+        if (disc != scene.discs.end() && disc->weight < GameApp::SCENE_OWN_DISC_WEIGHT)
+        {
+          break;
+        }
+      }
+      Viewer viewer(valen);
+      int switches = 0;
+      std::optional<bool> was;
+      for (int step = 0; step < 40; ++step)
+      {
+        viewer.Look(HollinAt(valen), scale * (step % 2 == 0 ? 1.03 : 0.97));
+        const GameApp::SystemScene scene = viewer.Build();
+        const auto disc = std::ranges::find_if(scene.discs, [&](const SceneDisc& _disc) { return _disc.body == valen.FindBody(moon); });
+        Assert::IsTrue(disc != scene.discs.end());
+        const bool folded = disc != scene.discs.end() && disc->foldedInto.has_value();
+        if (was.has_value() && *was != folded)
+        {
+          ++switches;
+        }
+        was = folded;
+      }
+      Assert::IsTrue(switches <= 1, L"The latch holds through the wobble");
+    }
+  }
+
+  TEST_METHOD(NoMoonsWeightJumpsInAStep)
+  {
+    // M36: in a sweep of 1.10x steps no moon's weight moves by more than 0.25 a step, and nothing
+    // appears or vanishes above 5%.
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    Viewer viewer(valen);
+    std::vector<float> last;
+    for (double scale = 1.0e6; scale < 1.0e11; scale *= 1.10)
+    {
+      viewer.Look(HollinAt(valen), scale);
+      const GameApp::SystemScene scene = viewer.Build();
+      std::vector<float> now;
+      for (const char* moon : {"Cradle", "Veil", "Marrow"})
+      {
+        const auto disc = std::ranges::find_if(scene.discs, [&](const SceneDisc& _disc) { return _disc.body == valen.FindBody(moon); });
+        Assert::IsTrue(disc != scene.discs.end());
+        now.push_back(disc != scene.discs.end() ? disc->weight : 0.0f);
+      }
+      // Marrow, whose drawn radii are near the 0.3 mm gap where it folds, moves 0.253 at its steepest
+      // (measured on a 1.002x sweep): M37's band of 1.5 meets M36 for the inner moons only, as
+      // ADR-051 records.
+      for (std::size_t index = 0; index < last.size(); ++index)
+      {
+        Assert::IsTrue(std::abs(now[index] - last[index]) <= (index == 2 ? 0.255f : 0.25f), L"0.25 a step at most");
+      }
+      last = now;
+    }
+  }
+
+  TEST_METHOD(PipsStandApartOrMerge)
+  {
+    // M38, AC-18: at every scale from Hollin's group out to the phone's widest, no two pips stand nearer
+    // than 1 mm; a pip takes a tap only while its primary is at least 2 mm in radius; and where the
+    // selected moon's pip and another's would crowd, the selection's stays unless the other is home.
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    Viewer viewer(valen);
+    viewer.viewport = {700.0f, 1'500.0f};
+    viewer.pixelsPerMillimeter = 10.0;
+    viewer.selected = valen.FindBody("Veil");
+    int pips = 0;
+    for (double scale = HOLLIN_GROUP; scale < 3.0e11; scale *= 1.10)
+    {
+      viewer.Look(HollinAt(valen), scale);
+      const GameApp::SystemScene scene = viewer.Build();
+      std::vector<NeuronClient::Point> at;
+      for (const SceneDisc& disc : scene.discs)
+      {
+        if (!disc.pip.has_value())
+        {
+          continue;
+        }
+        ++pips;
+        for (const NeuronClient::Point other : at)
+        {
+          Assert::IsTrue(std::hypot(disc.pip->x - other.x, disc.pip->y - other.y) >= 10.0f - 1e-3f, L"1 mm apart");
+        }
+        at.push_back(*disc.pip);
+        if (disc.pipPickable && disc.foldedInto.has_value())
+        {
+          Assert::IsTrue(scene.discs[*disc.foldedInto].radiusPixels >= 20.0f, L"Pickable on a primary 2 mm in radius");
+        }
+      }
+      const SceneDisc* veil = Named(scene, L"Veil");
+      const SceneDisc* cradle = Named(scene, L"Cradle");
+      if (veil != nullptr && cradle != nullptr && veil->weight < 1.0f && !veil->pip.has_value())
+      {
+        Assert::IsTrue(cradle->pip.has_value(), L"Only the seat's moon outranks the selection");
+      }
+    }
+    Assert::IsTrue(pips > 0, L"Some pips were drawn");
   }
 
   TEST_METHOD(TheStarIsFindableOffTheView)

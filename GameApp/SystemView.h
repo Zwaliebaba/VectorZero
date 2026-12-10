@@ -54,6 +54,8 @@ inline constexpr double SYSTEM_VIEW_BODY_CLOSE_SHARE = 8.0;
 /// Recenter is on its target, and a second Home goes on to the Outpost, within this much of the
 /// middle (M22, M47).
 inline constexpr double SYSTEM_VIEW_ON_TARGET_MILLIMETERS = 2.0;
+/// Once lit, Recenter goes dark again only within this much of the middle (M40).
+inline constexpr double SYSTEM_VIEW_BACK_ON_TARGET_MILLIMETERS = 1.0;
 /// Level shows once the turn or the tilt is this far off its default, and hides again below the
 /// second (M24).
 inline constexpr double SYSTEM_VIEW_LEVEL_SHOW_DEGREES = 5.0;
@@ -235,6 +237,11 @@ public:
   void PlacePose(const MapPose& _pose) noexcept
   {
     m_pendingPose = _pose;
+    // The latches go with the pose (M27, M35): the tags land where they stood.
+    if (m_heldMemory.has_value())
+    {
+      m_sceneMemory = *m_heldMemory;
+    }
   }
   /// The next frame puts the view on the first visit's composition (M26).
   void PlaceOpening() noexcept
@@ -257,6 +264,7 @@ public:
   [[nodiscard]] MapPose HoldPose() noexcept
   {
     m_camera.Hold();
+    m_heldMemory = m_sceneMemory;
     return m_camera.Shown();
   }
   /// The monotonic clock, in milliseconds, the next frame eases the view to (M33).
@@ -370,6 +378,8 @@ private:
   std::vector<CommonLogic::BodyId> m_outposts;
   SystemCamera m_camera;
   SystemScene m_scene;
+  SceneMemory m_sceneMemory;               // the latches the last drawn frame left (M35, M40)
+  std::optional<SceneMemory> m_heldMemory; // and those of the pose a glide in left from
   NeuronClient::Size m_viewport;
   NeuronClient::Point m_mapOrigin; // the view's top left in the window, as the last frame drew it
   double m_pixelsPerMillimeter = 1.0;
