@@ -361,6 +361,31 @@ public:
     Assert::AreEqual(std::size_t{1}, chained.Count(L"Cancel"));
   }
 
+  // A view that has heard nothing of the Lab is a run whose Lab has said nothing, as a run begun on the
+  // developer page is: the feed drops what it held, rather than keep an item that counts down past zero.
+  TEST_METHOD(AViewWithNoResearchReportShowsNoLabQueue)
+  {
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.state.levels[static_cast<std::size_t>(ModuleKind::Lab)] = 1;
+    report.state.queuedLevels[static_cast<std::size_t>(ModuleKind::Lab)] = 1;
+    report.state.sites[static_cast<std::size_t>(ModuleKind::Lab)] = LAB_SITE;
+    const SimTime now = report.asOf;
+    GameApp::BaseFeed feed;
+    feed.Read(report, now);
+    CommonLogic::ResearchReading reading;
+    reading.report.outpost = report.outpost;
+    reading.report.asOf = now;
+    reading.report.queue = {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(3))};
+    reading.received = now;
+    feed.ReadResearch(&reading);
+    Assert::AreEqual(std::size_t{1}, feed.Snapshot(now).research.size());
+
+    feed.ReadResearch(nullptr);
+    const SimTime later = now + SimDuration::Days(1);
+    Assert::IsTrue(feed.Snapshot(later).research.empty());
+    Assert::IsTrue(GameApp::BaseScreen::QueueRows(feed.Snapshot(later), true).empty());
+  }
+
   TEST_METHOD(OnAPhoneTheQueueShowsWhatFinishesFirst)
   {
     // A build that ends in minutes beside research that ends in hours: the phone's one row is the build.

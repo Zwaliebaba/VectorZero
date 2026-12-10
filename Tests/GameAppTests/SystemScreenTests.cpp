@@ -797,6 +797,47 @@ public:
     }
   }
 
+  // A run begun on the developer page starts its reports again at sim time 0. The planet screen kept the
+  // old run's feed, which refused the new run's reports as older and kept the old Lab's item under way:
+  // it stayed in the build queue and counted down past zero ("-7 h 13 min").
+  TEST_METHOD(ANewRunForgetsTheOldRunsLab)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    const CommonLogic::SimTime start = report.asOf;
+
+    // The old run, a day in: the settler ship under way, due in an hour.
+    bench.now = start + CommonLogic::SimDuration::Days(1);
+    report.asOf = bench.now;
+    bench.Hear(report, bench.now);
+    CommonLogic::ResearchReport research;
+    research.outpost = 0;
+    research.asOf = bench.now;
+    CommonLogic::QueuedResearchReport underWay;
+    underWay.item = CommonLogic::ResearchItem::SettlerShip;
+    underWay.done = bench.now + CommonLogic::SimDuration::Hours(1);
+    underWay.finishes = *underWay.done;
+    research.queue = {underWay};
+    bench.Hear(research, bench.now);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"Settler ship") && bench.Shows(L"Lab 1 of 2 · in progress"));
+
+    // The new run: a view that has heard only its outpost, at its start, and two days on, past the old
+    // item's end.
+    bench.view = CommonLogic::PlaceView{};
+    report.asOf = start;
+    bench.Hear(report, start);
+    bench.now = start + CommonLogic::SimDuration::Days(2);
+    bench.screen.ForgetRun();
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"BUILD QUEUE") && bench.Shows(L"0 / 2 SLOTS"));
+    Assert::IsFalse(bench.Shows(L"Settler ship"), L"The old run's Lab is forgotten");
+    Assert::IsFalse(bench.ShowsStarting(L"-"), L"No time left reads below zero");
+  }
+
   TEST_METHOD(TheShipsPanelIsACountWithNoShips)
   {
     SystemBench bench(SYSTEM_TABLET);
