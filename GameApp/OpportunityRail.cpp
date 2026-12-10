@@ -153,6 +153,23 @@ using CommonLogic::SimTime;
 
 } // namespace
 
+std::vector<CommonLogic::BodyId> OpenOfferPlaces(const SeatFeed& _feed)
+{
+  std::vector<CommonLogic::BodyId> places;
+  if (_feed.view == nullptr || _feed.system == nullptr)
+  {
+    return places;
+  }
+  for (const CommonLogic::OpportunityReading& reading : _feed.view->Opportunities())
+  {
+    if (IsOpen(reading, _feed))
+    {
+      places.push_back(reading.report.offer.origin);
+    }
+  }
+  return places;
+}
+
 std::vector<RailItem> OpportunityRailItems(const SeatFeed& _feed)
 {
   std::vector<RailItem> items;

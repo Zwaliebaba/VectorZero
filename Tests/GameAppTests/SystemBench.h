@@ -18,6 +18,7 @@
 #include "SystemScreen.h"
 #include "SystemZoom.h"
 #include "Track.h"
+#include "Tuning.h"
 #include "Units.h"
 #include "Ui.h"
 
@@ -107,6 +108,7 @@ public:
     feed.system = &valen;
     feed.now = now;
     feed.location = {cradle, std::nullopt};
+    feed.delayScaleHundredths = delayScaleHundredths;
     return feed;
   }
 
@@ -360,6 +362,7 @@ public:
   CommonLogic::SeatBrief brief;
   CommonLogic::PlaceView view;
   CommonLogic::SimTime now;
+  std::int32_t delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS; // the run's (Overhaul 2.19, "the three figures")
   GameApp::SystemScreen screen;
   std::int64_t wallMilliseconds = 1'000'000;
   NeuronClient::InteractionMode interaction = NeuronClient::InteractionMode::Touch; // how the screen is used (ADR-048)

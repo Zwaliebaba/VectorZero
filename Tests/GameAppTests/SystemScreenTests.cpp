@@ -9,6 +9,7 @@
 #include "DrawList.h"
 #include "Framing.h"
 #include "Input.h"
+#include "LightDelay.h"
 #include "MapMarks.h"
 #include "Module.h"
 #include "Message.h"
@@ -39,6 +40,7 @@
 #include <cmath>
 #include <cstdint>
 #include <format>
+#include <limits>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -1962,6 +1964,146 @@ public:
     const std::optional<GameApp::MapMark> selected = bench.screen.Map().Selected();
     Assert::IsTrue(selected.has_value() && selected->kind == GameApp::MapMarkKind::Track && selected->index == SCOUT.index,
                    L"The old-light hint's subject is the contact held most recently in view");
+  }
+
+  // The scene's tags of the last frame whose name is _name.
+  static bool Tagged(const SystemBench& _bench, std::wstring_view _name)
+  {
+    return std::ranges::any_of(_bench.screen.Map().Scene().tags, [&](const GameApp::SceneTag& _tag) { return _tag.name == _name; });
+  }
+
+  TEST_METHOD(TheFiguresAgree)
+  {
+    // Overhaul 2.19, "the three figures": at a delay scale of 500, a far place's tag gives the distance
+    // from the seat and the light delay at the run's scale, in the words its card gives them.
+    SystemBench bench(SYSTEM_DESKTOP);
+    bench.delayScaleHundredths = 500;
+    bench.OnTheMap();
+    bench.Widest();
+    const GameApp::SystemScene& scene = bench.screen.Map().Scene();
+    const auto distant = std::ranges::find_if(scene.tags,
+                                              [&](const GameApp::SceneTag& _tag)
+                                              {
+                                                return _tag.disc < scene.discs.size() && scene.discs[_tag.disc].body.has_value() &&
+                                                       _tag.line.find(L" light · ") != std::wstring::npos;
+                                              });
+    Assert::IsTrue(distant != scene.tags.end(), L"A far place is tagged with its distance, light and age");
+    const GameApp::SceneDisc disc = scene.discs[distant->disc];
+    const std::wstring line = distant->line;
+    const double meters = CommonLogic::Distance(bench.valen.BodyPositionAt(bench.cradle, bench.now.InSeconds()), disc.worldMeters);
+    const std::wstring figures =
+      GameApp::DistanceText(meters) + L" · " + GameApp::DurationText(CommonLogic::LightDelay(meters, 500)) + L" light · ";
+    Assert::IsTrue(line.starts_with(figures), line.c_str());
+    Assert::IsTrue(line.ends_with(L"no report yet") || line.ends_with(L" old"), L"And the age of its newest report");
+
+    static_cast<void>(bench.TapAt(InWindow(bench, disc)));
+    const std::optional<GameApp::BodyCard>& card = bench.screen.ShownCard();
+    Assert::IsTrue(card.has_value() && card->body == disc.body);
+    Assert::IsTrue(card.has_value() && line.starts_with(card->distance + L" · " + card->light + L" light"), L"The card says the same");
+  }
+
+  TEST_METHOD(TheScoutIsTaggedFirst)
+  {
+    // Overhaul 2.19, the one order and M44: a contact with a decision open is pointed at first while off
+    // the view and tagged in words and times on it, and Hollin's cluster tag carries it.
+    constexpr CommonLogic::ForceId SCOUT{9};
+    SystemBench bench(SYSTEM_TABLET);
+    bench.HearScout(SCOUT);
+    bench.OnTheMap();
+    const auto tagOf = [&]
+    {
+      return std::ranges::find_if(bench.screen.Map().Scene().tags, [](const GameApp::SceneTag& _tag)
+                                  { return _tag.mark.has_value() && _tag.line.starts_with(L"in sight · could reach Cradle "); });
+    };
+    const std::vector<GameApp::MapMark> pointed = bench.screen.Map().EdgeMarks();
+    Assert::IsTrue(tagOf() != bench.screen.Map().Scene().tags.end() ||
+                     (!pointed.empty() && pointed.front().kind == GameApp::MapMarkKind::Track && pointed.front().index == SCOUT.index),
+                   L"At the first visit, tagged or the first pointer");
+    bench.Widest();
+    Assert::IsTrue(tagOf() != bench.screen.Map().Scene().tags.end(), L"At the widest, its tag is placed");
+    Assert::IsTrue(std::ranges::any_of(bench.screen.Map().Scene().tags, [](const GameApp::SceneTag& _tag)
+                                       { return _tag.name.starts_with(L"HOLLIN") && _tag.name.ends_with(L"· 1 contact"); }),
+                   L"Hollin's cluster tag names the contact with a decision open");
+  }
+
+  TEST_METHOD(TheClusterTagCarriesTheSeat)
+  {
+    // Overhaul 2.19, M43 and M44: at the widest, Cradle folded into Hollin, the seat docked there is
+    // still on the map: "HOLLIN · 3 moons · YOU".
+    SystemBench bench(SYSTEM_DESKTOP);
+    bench.OnTheMap();
+    bench.Widest();
+    Assert::IsTrue(Tagged(bench, L"HOLLIN  · 3 moons  · YOU"));
+  }
+
+  TEST_METHOD(AnUnsurveyedHomeBodyIsLive)
+  {
+    // Overhaul 2.19, M44 and D81: a body of the home group no survey has reached is seen live.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    Assert::IsTrue(bench.Shows(L"Live · not surveyed"));
+    Assert::IsFalse(bench.Shows(L"No report yet"));
+  }
+
+  TEST_METHOD(PageDownStepsThroughTheOrder)
+  {
+    // Overhaul 2.19, M50: the contacts with a decision open, the own ships in flight, the seat's place,
+    // then the bodies by light from the seat; PageUp steps back.
+    {
+      SystemBench bench(SYSTEM_TABLET);
+      bench.OnTheMap();
+      bench.Press(NeuronClient::Key::PageDown);
+      Assert::IsTrue(bench.screen.Map().SelectedBody() == bench.cradle, L"The seat's place first, with nothing needing the player");
+      bench.Press(NeuronClient::Key::PageDown);
+      const CommonLogic::Vec2 seat = bench.valen.BodyPositionAt(bench.cradle, bench.now.InSeconds());
+      std::optional<BodyId> nearest;
+      double least = std::numeric_limits<double>::max();
+      for (std::uint16_t index = 0; index < bench.valen.BodyCount(); ++index)
+      {
+        const double meters = CommonLogic::Distance(seat, bench.valen.BodyPositionAt(BodyId{index}, bench.now.InSeconds()));
+        if (BodyId{index} != bench.cradle && meters < least)
+        {
+          least = meters;
+          nearest = BodyId{index};
+        }
+      }
+      Assert::IsTrue(bench.screen.Map().SelectedBody() == nearest, L"Then the body nearest by light");
+      Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->body == nearest, L"Its card opens");
+      bench.Press(NeuronClient::Key::PageUp);
+      Assert::IsTrue(bench.screen.Map().SelectedBody() == bench.cradle, L"PageUp steps back");
+    }
+    {
+      constexpr CommonLogic::ForceId SCOUT{9};
+      SystemBench bench(SYSTEM_TABLET);
+      bench.HearScout(SCOUT);
+      bench.OnTheMap();
+      bench.Press(NeuronClient::Key::PageDown);
+      const std::optional<GameApp::MapMark> selected = bench.screen.Map().Selected();
+      Assert::IsTrue(selected.has_value() && selected->kind == GameApp::MapMarkKind::Track && selected->index == SCOUT.index,
+                     L"What needs the player comes first");
+    }
+  }
+
+  TEST_METHOD(TheSelectionAndTheHomeBaseArePointedAtFirst)
+  {
+    // Overhaul 2.19, M50: off the view, the selection and the home base each get a pointer, before the
+    // far places.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    const GameApp::SceneDisc* veil = DiscOf(bench, bench.veil);
+    Assert::IsTrue(veil != nullptr);
+    static_cast<void>(bench.TapAt(InWindow(bench, *veil)));
+    Assert::IsTrue(bench.screen.Map().SelectedBody() == bench.veil);
+    for (int press = 0; press < 40; ++press)
+    {
+      bench.Press(NeuronClient::Key::Down);
+    }
+    const std::vector<GameApp::MapMark> pointed = bench.screen.Map().EdgeMarks();
+    Assert::IsTrue(pointed.size() >= 2);
+    Assert::IsTrue(pointed.size() >= 2 && pointed[0].kind == GameApp::MapMarkKind::Body && pointed[0].index == bench.veil.index,
+                   L"The selection first");
+    Assert::IsTrue(pointed.size() >= 2 && pointed[1].kind == GameApp::MapMarkKind::Body && pointed[1].index == bench.cradle.index,
+                   L"Then the home base");
   }
 };
 

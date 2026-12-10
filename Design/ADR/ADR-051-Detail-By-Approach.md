@@ -37,6 +37,19 @@ ADR-050 left the map one continuous view, but its detail still switched by the f
 
 **A latch for Recenter too.** Recenter lights beyond 2 mm off its target and goes dark again only within 1 mm (M40). Level already switched at 5° and 3°.
 
+**One priority order places the tags, the pointers and the key cycle** (2.19, "one priority order"; M44, M50).
+- The order is `ScenePriority`: the selection, a contact with a decision open, an own ship in flight, the seat's place, the player's other places, the home group, far places, and the star.
+- The plane's marks, the ships and contacts and the seat aboard a ship, go into `BuildSystemScene` with the discs as `SceneMarkTag`s. Their tags are placed in the same greedy pass, by the same order, at the same four corners, and keep their corner from frame to frame as a disc's tag does. Before this, every mark was tagged after every disc and tried only right and left.
+- The screen says what a disc's tag reads through `SceneInput::describe`, from the functions its card uses. Where it says nothing, the scene's own words stand.
+- **A cluster's tag** carries "· YOU" while the seat is inside it, and "· 1 contact" for each contact with a decision open inside it. The names are tried longest first, and the last keeps the decision over "· YOU".
+- **A far place's line** is distance · light · the age of its newest report, with "· offer open" and "· your ship bound" where they apply. Where that has no room, the age and the extras alone.
+- **A body of the home group with no survey, no base and no seat** reads "Live · not surveyed".
+- **A contact's line** is `MapCaption::tagLine`: "in sight · could reach Cradle Thu 20:45", "course known · dark 3 h", "area known · dark 40 min", "lost · dark 2 d".
+- **The pointers at the edge** are laid out in the order: the selection, the home base, the contacts with a decision open, the far places, then the other contacts. Each thing is pointed at once.
+- **PageDown and PageUp** step the selection through the contacts with a decision open, the own ships in flight, the seat's place, then every body by distance from the seat. Both wrap. From no selection, PageDown takes the first and PageUp the last. A step opens the card and, as the rail's jump does, recenters on what is off the view (M25).
+
+**The three figures come from one function** (2.19). `SceneDistanceText(meters, delay scale)` is `DistanceText` and `DurationText(LightDelay(...))`, the card's own functions, measured from the seat. A tag, a pointer and a card give the same distance and the same light delay at any delay scale. Before this, the tags used the true speed of light measured from home, and agreed with the cards only at a scale of 100.
+
 ## Readings
 
 Where the design left a choice, this is what was built:
@@ -47,7 +60,14 @@ Where the design left a choice, this is what was built:
 - **The crumb and Hollin's count read the latch.** Both read a moon's `foldedInto`, which is now the latch's output, so they move with it, as ADR-050 deferred to here.
 - **The pip's look** is a dot 0.35 mm in radius, in the point marks' colour. The art pass is PR 4's.
 - **A ring at full is not opaque.** M41 names the colour, `mutedText`, and gives the fade, but not the opacity at full. The ring's 0.42 from before was kept as its peak, so a fully faded-in ring is `mutedText` at 0.42. The art pass, AC-7 and AC-8, settles it.
-- **M42's distance on the edge tag** stays as it was: from the outpost, or else the seat's place, the same "home" every tag measures from.
+- **M42's distance on the edge tag** is from the seat, in the card's words, so "VALEN  8.6 AU" now reads "VALEN  8.59 AU": the card gives two places below 10 AU.
+- **"The active Outpost" of M50 is the home base**, the first of the outposts the seat has heard of. It is the one Recenter and View base already mean.
+- **Contacts with no decision open** are not named in the order. They are tagged with the home group, and pointed at after the far places, where they were before.
+- **The seat is inside a cluster** when it is docked at a moon folded into the primary, or, aboard a ship, when the ship lies within the primary's tap target, the same target M18's member list uses. "· YOU" and "· N contacts" keep the tags' two spaces before the dot, so the string is "HOLLIN  · 3 moons  · YOU".
+- **"Live · not surveyed" assumes the seat is in the home group,** which in stage A it always is. A seat far from home would see a stale view, and the line would have to become an age. That is for stage B.
+- **The scale readout keeps its own words.** It uses the same light delay at the same scale, `ScaledLightSeconds`, but formats it to one decimal, as M48's table wants: "0.67 s light", "4.2 min light". `DurationText` would give "4 min", and the readout is a length to read off, not a place to compare with a card.
+- **The cycle holds bodies, not primaries or the star.** M50 lists "the bodies by light from the seat". A primary and the star are still selected by a tap.
+- **`EdgePointers()` now lists every body pointed at**, in order, not only the far places. `EdgeMarks()` lists marks and bodies together.
 - **The corona's reach moved to the scene**, as `SCENE_CORONA_REACH_SHARE` and `SCENE_CORONA_REACH_MILLIMETERS`, because e is the scene's to compute. The values are unchanged.
 
 ## How it was measured
@@ -77,11 +97,11 @@ The suites:
 | Suite | Passed |
 |---|---|
 | SystemSceneTests | 15 of 15 |
-| SystemScreenTests | 70 of 70 |
+| SystemScreenTests | 76 of 76 |
 | SystemCameraTests | 20 of 20 |
 | MapScreenTests | 17 of 17 |
 | BaseViewTests | 41 of 41 |
-| MapIntentTests | 5 of 5 |
+| MapIntentTests | 6 of 6 |
 | DrawListTests | 11 of 11 |
 | MapCameraTests, MapLabelsTests, MapMarksTests, MapTransitTests, FramingTests, OutpostCuesTests, VisitTrackerTests, GestureRecognizerTests | all |
 
@@ -91,7 +111,13 @@ Mutations each failed the test meant to catch them:
 - dropping Recenter's second threshold fails `RecenterLightsBeyondTwoMillimetresAndDimsWithinOne`;
 - not restoring the latches with the pose fails `TheLatchesComeBackWithThePose`;
 - measuring a ring's diameter in a fixed pixel density fails `RingsFadeInMillimetres`;
-- tagging the star at the edge from e = 0.3 fails `TheStarHandsOff`.
+- tagging the star at the edge from e = 0.3 fails `TheStarHandsOff`;
+- dropping "· YOU" from a cluster's tag fails `TheClusterTagCarriesTheSeat`;
+- giving a contact with a decision open no priority fails `TheScoutIsTaggedFirst` and `PageDownStepsThroughTheOrder`;
+- placing the marks' tags last fails `TheScoutIsTaggedFirst`;
+- not pointing at the selection first fails `TheSelectionAndTheHomeBaseArePointedAtFirst`;
+- the true speed of light on a far place's tag fails `TheFiguresAgree`;
+- dropping "Live · not surveyed" fails `AnUnsurveyedHomeBodyIsLive`.
 
 **`ShapePS.hlsl` was not compiled here.** There is no shader compiler on the Linux stand-in, so the chord's pixel shader was reviewed but not built. CI's shader step compiles it. The preview renderer draws a chord as a capless line, so the captures show its shape but not its blending.
 
@@ -104,3 +130,5 @@ Mutations each failed the test meant to catch them:
 - **A fold read from the screen.** No turn or tilt can refold a moon.
 - **A clock-driven fade.** Every opacity is computed from the pose drawn, so a settled pose draws the same at any frame rate and needs no frames of its own.
 - **Latches recomputed on return.** The map the player comes back to is the one they left, including what was folded.
+- **A second placement pass for marks.** The tags of the discs and of the marks compete in one pass and one order, so a contact that needs the player is never left untagged because a far body's tag came first.
+- **A tag's own light arithmetic.** Anything that states a distance or a light delay goes through the card's functions.

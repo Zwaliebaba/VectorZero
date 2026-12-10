@@ -161,6 +161,20 @@ public:
     Assert::AreEqual(std::size_t{3}, GameApp::ReadMapIntents(events, focused, {}).intents.size(), L"The arrow was the focus's");
   }
 
+  TEST_METHOD(PageDownAndPageUpCycleWhileNothingHasTheFocus)
+  {
+    // Overhaul 2.19, M50: PageDown steps the selection on through the one order, PageUp back; a control
+    // with the focus keeps them.
+    const std::vector<InputEvent> events = {KeyDown(NeuronClient::Key::PageDown), KeyDown(NeuronClient::Key::PageUp)};
+    const MapIntents read = GameApp::ReadMapIntents(events, Context(), {});
+    Assert::AreEqual(std::size_t{2}, read.intents.size());
+    Assert::IsTrue(read.intents[0].kind == MapIntentKind::Cycle && read.intents[0].amount > 0.0);
+    Assert::IsTrue(read.intents[1].kind == MapIntentKind::Cycle && read.intents[1].amount < 0.0);
+    MapIntentContext focused = Context();
+    focused.keyboardFocused = true;
+    Assert::IsTrue(GameApp::ReadMapIntents(events, focused, {}).intents.empty());
+  }
+
   TEST_METHOD(AnIntentHappensWhenItsEventDidAndNeverAfterTheClock)
   {
     // M9: each intent carries its event's time, or the frame's when it has none, held to the clock.

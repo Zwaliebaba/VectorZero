@@ -33,7 +33,8 @@ enum class MapIntentKind : std::uint8_t
   Tap,       // at: in the window, as the drawn scene is picked
   ZoomKey,   // key: + or −, pressed, or a repeat of it held
   ZoomKeyUp, // key: + or −, let go
-  Recenter   // Home
+  Recenter,  // Home
+  Cycle      // amount: +1 for PageDown, −1 for PageUp: the selection steps through the priority order (M50)
 };
 
 /// One intent. `at` and `delta` are in the map's own pixels, a Tap's `at` aside; `atMilliseconds` is

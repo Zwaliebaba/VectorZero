@@ -26,6 +26,19 @@ namespace
   return DurationText(std::max(_age, CommonLogic::SimDuration{})) + L" old";
 }
 
+/// How long, in the one unit a tag has room for: "40 min", "3 h", "2 d".
+[[nodiscard]] std::wstring Span(CommonLogic::SimDuration _span)
+{
+  const double minutes = std::max(_span.InSeconds(), 0.0) / 60.0;
+  if (minutes < 60.0)
+  {
+    return std::format(L"{} min", std::max<std::int64_t>(1, static_cast<std::int64_t>(minutes)));
+  }
+  const double hours = minutes / 60.0;
+  return hours < 48.0 ? std::format(L"{} h", static_cast<std::int64_t>(hours))
+                      : std::format(L"{} d", static_cast<std::int64_t>(hours / 24.0));
+}
+
 [[nodiscard]] std::wstring_view Burn(CommonLogic::Brightness _brightness) noexcept
 {
   switch (_brightness)
@@ -119,6 +132,28 @@ MapCaption CaptionForContact(const CommonLogic::Track& _track, const CommonLogic
     details += earliest->first <= _now ? std::format(L"It could already have reached {}. ", BodyName(_system, earliest->second))
                                        : std::format(L"It could reach {} from {} at the earliest. ", BodyName(_system, earliest->second),
                                                      ClockText(earliest->first, _now, _startSinceMonday));
+  }
+  // The tag's line (M44): in sight, what it could reach and when; dark, how and for how long.
+  switch (_assessment.state)
+  {
+  case CommonLogic::TrackState::Held:
+    caption.tagLine = std::wstring(StateWords(_assessment.state));
+    if (earliest.has_value())
+    {
+      caption.tagLine += earliest->first <= _now ? std::format(L" · could already have reached {}", BodyName(_system, earliest->second))
+                                                 : std::format(L" · could reach {} {}", BodyName(_system, earliest->second),
+                                                               ClockText(earliest->first, _now, _startSinceMonday));
+    }
+    break;
+  case CommonLogic::TrackState::OnRails:
+    caption.tagLine = L"course known · dark " + Span(_now - _assessment.lastSeen);
+    break;
+  case CommonLogic::TrackState::Bounded:
+    caption.tagLine = L"area known · dark " + Span(_now - _assessment.lastSeen);
+    break;
+  case CommonLogic::TrackState::Lost:
+    caption.tagLine = L"lost · dark " + Span(_now - _assessment.lastSeen);
+    break;
   }
   details += std::wstring(Burn(report.brightness)) + L" ";
   details += L"Its light left it at " + ClockText(report.lightLeft, _now, _startSinceMonday) + L" and reached you at " +

@@ -155,6 +155,10 @@ MapIntents ReadMapIntents(std::span<const NeuronClient::InputEvent> _events, con
       {
         add(MapIntentKind::Recenter, event);
       }
+      else if ((event.key == Key::PageDown || event.key == Key::PageUp) && !_context.overlay && !_context.keyboardFocused)
+      {
+        add(MapIntentKind::Cycle, event).amount = event.key == Key::PageDown ? 1.0 : -1.0;
+      }
       else if ((event.key == Key::Left || event.key == Key::Right || event.key == Key::Up || event.key == Key::Down) && !_context.overlay &&
                !_context.keyboardFocused)
       {

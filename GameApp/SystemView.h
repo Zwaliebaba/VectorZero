@@ -217,11 +217,22 @@ public:
   {
     m_covered = std::move(_covered);
   }
-  /// The far places, bodies outside the home group, that stood off the view on the last frame, each
-  /// with a pointer at the edge (D176).
+  /// The bodies that stood off the view on the last frame, each with a pointer at the edge, in the
+  /// order they were placed: the selection, the home base, then the far places (D176, M50).
   [[nodiscard]] std::span<const CommonLogic::BodyId> EdgePointers() const noexcept
   {
     return m_edgeBodies;
+  }
+  /// What the last frame's pointers at the edge point at, bodies and marks alike, in the order they
+  /// were placed (M50).
+  [[nodiscard]] std::vector<MapMark> EdgeMarks() const
+  {
+    std::vector<MapMark> pointed;
+    for (const EdgeTag& edge : m_drawnEdges)
+    {
+      pointed.push_back(edge.mark);
+    }
+    return pointed;
   }
 
   /// The next frame draws _frame of a glide (M29).
@@ -323,7 +334,9 @@ private:
     NeuronClient::Color color;
     std::wstring name;
     std::wstring line;
-    std::optional<NeuronClient::Point> pixel; // in the window, while in front of the camera
+    std::optional<NeuronClient::Point> pixel;          // in the window, while in front of the camera
+    ScenePriority priority = ScenePriority::HomeGroup; // where its tag and pointer stand in the order (M44, M50)
+    std::optional<CommonLogic::BodyId> bound;          // an own ship in flight: where to
   };
 
   /// A pointer at the edge of the view to something off it (D176).

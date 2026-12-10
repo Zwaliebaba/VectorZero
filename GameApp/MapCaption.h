@@ -26,6 +26,7 @@ struct MapCaption
   std::wstring summary; // after the name: "in sight · strength 8 to 10 · seen 06:59 there"
   std::wstring age;     // in a time chip after it, when the line is news: "2 min old"
   std::wstring details; // the sentences under "Details"
+  std::wstring tagLine; // a contact: its tag's line on the system map, in words and times (M44)
   bool hasCard = false; // a contact, whose card the Briefing can open: "Open its card"
 };
 

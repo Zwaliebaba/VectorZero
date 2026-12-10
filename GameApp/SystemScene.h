@@ -2,6 +2,7 @@
 
 #include "Geometry.h"
 #include "PerspectiveCamera.h"
+#include "SimTime.h"
 #include "StarSystem.h"
 #include "Vec2.h"
 
@@ -125,10 +126,48 @@ struct SceneRing
   std::vector<std::vector<NeuronClient::Point>> runs; // the parts in front of the camera, each a polyline
 };
 
+/// How soon a tag or a pointer is placed where they compete, first to last (Overhaul 2.19, "one
+/// priority order"; M44, M50).
+enum class ScenePriority : std::uint8_t
+{
+  Selection,
+  Decision, // a contact with an open decision
+  Ship,     // an own ship arriving or in flight
+  Seat,     // the seat's place
+  OwnPlace, // the player's other places
+  HomeGroup,
+  FarPlace,
+  Star
+};
+
+/// What the screen says on one disc's tag (M44): its names and its lines, each longest first, the
+/// shorter tried where the longer has no room; and how soon it is placed.
+struct SceneWords
+{
+  ScenePriority priority = ScenePriority::HomeGroup;
+  std::vector<std::wstring> names; // empty: the scene's own, the name in capitals and its folded moons
+  std::vector<std::wstring> lines; // empty: the scene's own
+  bool always = false;             // tagged even with no room beside it, set apart with a line to it
+};
+
+/// A mark of the plane, tagged in the same pass as the discs and by the same order (M44).
+struct SceneMarkTag
+{
+  std::uint32_t key = 0; // what it is, for its tag's corner from one frame to the next
+  NeuronClient::Point pixel;
+  float radiusPixels = 0.0f;
+  std::vector<std::wstring> names; // longest first
+  std::vector<std::wstring> lines; // longest first
+  ScenePriority priority = ScenePriority::HomeGroup;
+  bool always = false; // the selection's: placed even over others where nothing is free
+};
+
 /// A compact tag: a name, and a line of distance and light time beneath it.
 struct SceneTag
 {
-  std::size_t disc = 0;
+  static constexpr std::size_t NO_DISC = static_cast<std::size_t>(-1);
+  std::size_t disc = 0;            // NO_DISC for a mark's
+  std::optional<std::size_t> mark; // the input's mark it tags
   std::wstring name;
   std::wstring line;
   NeuronClient::Rect rect;
@@ -171,7 +210,9 @@ struct SceneInput
   const NeuronClient::PerspectiveCamera* camera = nullptr;
   double pixelsPerMillimeter = 1.0;
   std::wstring starName = L"Valen";
-  std::optional<CommonLogic::BodyId> home;     // distances on the tags are from here
+  std::optional<CommonLogic::BodyId> home;     // the home group is this body's
+  std::optional<CommonLogic::Vec2> seatMeters; // distances and light on the tags are from here; absent, from home
+  std::int32_t delayScaleHundredths = 100;     // the run's light delay scale, as the cards use it
   std::optional<CommonLogic::BodyId> docked;   // the seat is docked here: "YOU" on its tag (D169)
   std::optional<CommonLogic::BodyId> selected; // its pip is kept first where pips crowd (M38)
   const SceneMemory* memory = nullptr;         // the last frame's latches
@@ -179,11 +220,21 @@ struct SceneInput
   std::vector<NeuronClient::Rect> covered;
   /// The size of a tag's two lines, for placing it.
   std::function<NeuronClient::Size(std::wstring_view, bool)> measure; // the text, and whether it is a name
+  /// What the screen says of the disc at an index of the scene, folded and all, once the scene is laid
+  /// out; nothing, or no function, the scene's own words. Empty names or lines are the scene's own.
+  std::function<std::optional<SceneWords>(const SystemScene&, std::size_t)> describe;
+  /// The marks of the plane, placed in the same pass.
+  std::vector<SceneMarkTag> marks;
 };
 
 [[nodiscard]] SystemScene BuildSystemScene(const SceneInput& _input);
 
-/// Distance and light time, as the tags read them: AU and minutes or hours far, million km and seconds near.
-[[nodiscard]] std::wstring SceneDistanceText(double _meters);
+/// Distance and light delay, as the tags read them and the cards give them: "0.60 AU · 5 min light",
+/// "400,000 km · 1.33 s light". The delay is CommonLogic::LightDelay's at _delayScaleHundredths, so a tag
+/// and a card never disagree (Overhaul 2.19, "the three figures").
+[[nodiscard]] std::wstring SceneDistanceText(double _meters, std::int32_t _delayScaleHundredths);
+
+/// A light delay as a tag reads it, in the card's words: "1.33 s light", "5 min light", "1 h 12 min light".
+[[nodiscard]] std::wstring SceneLightText(CommonLogic::SimDuration _delay);
 
 } // namespace GameApp

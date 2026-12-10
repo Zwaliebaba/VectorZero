@@ -593,7 +593,7 @@ public:
     Assert::IsFalse(full.scene.starEdge.has_value(), L"In the full system the star is in view");
     const SceneAt mid = Scene(valen, HollinAt(valen), MID_ZOOM);
     Assert::IsTrue(mid.scene.starEdge.has_value());
-    Assert::IsTrue(mid.scene.starEdge.has_value() && mid.scene.starEdge->text == L"VALEN  8.6 AU");
+    Assert::IsTrue(mid.scene.starEdge.has_value() && mid.scene.starEdge->text == L"VALEN  8.59 AU", L"In the card's words");
     const NeuronClient::Point edge = mid.scene.starEdge.has_value() ? mid.scene.starEdge->pixel : NeuronClient::Point{};
     Assert::IsTrue(edge.x < DESKTOP.width * 0.5f, L"Valen is sunward of Hollin: its light rises on the left");
   }
