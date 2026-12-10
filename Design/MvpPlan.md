@@ -40,7 +40,7 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 **Begun.**
 - SB.1, the tuning model extended to B: `Model.py --stage b`, its figures and findings in `Overhaul.md` 3.1, "Stage B's figures and what the model shows". The owner set its open questions on its run on 9 December 2026 (D212 to D217): B runs to day 28, since the settler waits days for propellant and the colony is founded only between day 19 and day 23; the colony's raid is strength 1, launched on day 24; the Mine curve is the flatter one; and SB.4's three rules are settled. What remains of SB.1 is its retune once G0's logs are in.
 
-- SB.2, the save carried forward (ADR-053): universe format 14, which lifts stage A's format 13 as it is and refuses 12, and D155's resume and logged pause. The owner fixed A's format at main's on 10 December 2026, ahead of the device runs; the fixture is written again if a fix on the device changes A's save.
+- SB.2, the save carried forward (ADR-054): universe format 14, which lifts stage A's format 13 as it is and refuses 12, and D155's resume and logged pause. The owner fixed A's format at main's on 10 December 2026, ahead of the device runs; the fixture is written again if a fix on the device changes A's save.
 - SB.12, the logs G1B needs (D237): empty visits, counted from the decisions the seat sent in each, and the report by week through day 28 (ADR-038, "Extended: the weeks of B"). Its colony, request and pause rows land with SB.3, SB.6 and SB.2.
 
 **Not started.**

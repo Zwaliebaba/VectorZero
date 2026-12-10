@@ -1,4 +1,4 @@
-# ADR-053 — The save carried into B
+# ADR-054 — The save carried into B
 
 Status: accepted for review, 10 December 2026. SB.2, the save carried forward (D142), begun ahead of G0's newcomer by D237. The owner chose on 10 December 2026 to fix stage A's format at main's format 13 now, rather than after the device runs.
 

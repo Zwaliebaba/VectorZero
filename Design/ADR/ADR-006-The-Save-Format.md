@@ -423,7 +423,7 @@ Written with D193 (ADR-044), on 8 December 2026. A format-12 save now lives on t
 
 ## Universe format 14: B's, lifting A's
 
-Written with SB.2 (ADR-053), on 10 December 2026. B's build writes format 14 and reads 14 and 13, stage A's, whose bytes it lifts unchanged: B's own state starts empty. It refuses format 12 and every other. B extends format 14 in place, by "What comes next" below, until a format-14 save leaves the repository. A lifted run's clock anchor follows D155: it resumes where it was saved, and the pause is logged.
+Written with SB.2 (ADR-054), on 10 December 2026. B's build writes format 14 and reads 14 and 13, stage A's, whose bytes it lifts unchanged: B's own state starts empty. It refuses format 12 and every other. B extends format 14 in place, by "What comes next" below, until a format-14 save leaves the repository. A lifted run's clock anchor follows D155: it resumes where it was saved, and the pause is logged.
 
 ## A run that cannot be read is set aside
 
