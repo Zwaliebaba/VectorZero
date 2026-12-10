@@ -108,13 +108,8 @@ std::wstring Capitalized(std::wstring _text)
 
 std::wstring ClockText(CommonLogic::SimTime _time, CommonLogic::SimTime _now)
 {
-  return ClockText(_time, _now, CommonLogic::SimDuration::Hours(RUN_START_HOUR));
-}
-
-std::wstring ClockText(CommonLogic::SimTime _time, CommonLogic::SimTime _now, CommonLogic::SimDuration _startSinceMonday)
-{
-  const std::string clock = CommonLogic::FormatClock(_time, _startSinceMonday);
-  const std::string today = CommonLogic::FormatClock(_now, _startSinceMonday);
+  const std::string clock = ClockOf(_time);
+  const std::string today = ClockOf(_now);
   // "Tue 12:05": the day is the first three letters.
   if (clock.size() > 4 && today.size() > 4 && clock.compare(0, 3, today, 0, 3) == 0 && (_time - _now).InDays() < 1.0 &&
       (_now - _time).InDays() < 1.0)
@@ -124,6 +119,22 @@ std::wstring ClockText(CommonLogic::SimTime _time, CommonLogic::SimTime _now, Co
   return Widen(clock);
 }
 
+std::int64_t RunDay(CommonLogic::SimTime _time, CommonLogic::SimDuration _startSinceMonday) noexcept
+{
+  return static_cast<std::int64_t>(std::floor(((_time - CommonLogic::SimTime{}) + _startSinceMonday).InDays())) + 1;
+}
+
+std::wstring ClockText(CommonLogic::SimTime _time, CommonLogic::SimTime _now, CommonLogic::SimDuration _startSinceMonday)
+{
+  if (RunDay(_time, _startSinceMonday) == RunDay(_now, _startSinceMonday))
+  {
+    // FormatClock reads "Mon 07:00": the time alone after its space.
+    const std::string clock = CommonLogic::FormatClock(_time, _startSinceMonday);
+    return Widen(std::string_view(clock).substr(clock.rfind(' ') + 1));
+  }
+  return DayClockText(_time, _startSinceMonday);
+}
+
 std::wstring DayClockText(CommonLogic::SimTime _time)
 {
   return Widen(ClockOf(_time));
@@ -131,7 +142,10 @@ std::wstring DayClockText(CommonLogic::SimTime _time)
 
 std::wstring DayClockText(CommonLogic::SimTime _time, CommonLogic::SimDuration _startSinceMonday)
 {
-  return Widen(CommonLogic::FormatClock(_time, _startSinceMonday));
+  // The day of the run, as the top bar counts it, and not FormatClock's weekday: the first week
+  // gives day numbers, and its days fall on whatever weekday the player started (ADR-035).
+  const std::string clock = CommonLogic::FormatClock(_time, _startSinceMonday);
+  return std::format(L"Day {} {}", RunDay(_time, _startSinceMonday), Widen(std::string_view(clock).substr(clock.rfind(' ') + 1)));
 }
 
 std::wstring DurationText(CommonLogic::SimDuration _duration)

@@ -486,8 +486,8 @@ public:
     Assert::IsTrue(decision->lightLeft == bench.seen);
     Assert::IsTrue(decision->jump == GameApp::RailJump{GameApp::RailJump::Kind::Answer, 0});
     Assert::IsTrue(decision->detail.find(L"Could reach Cradle from") != std::wstring::npos);
-    // Its clock reads from the first week's start: act-by is day 4, a Thursday.
-    Assert::IsTrue(decision->detail.find(L"Thu ") != std::wstring::npos);
+    // Its clock reads from the first week's start, on the top bar's day of the run: act-by is day 4.
+    Assert::IsTrue(decision->detail.find(L"Day 4 ") != std::wstring::npos);
   }
 
   TEST_METHOD(TheAnswerSheetOffersTheThreeAnswersAndTheStandingOrder)
@@ -731,7 +731,7 @@ public:
     Assert::IsTrue(snapshot.startSinceMonday == SimDuration::Hours(CommonLogic::FIRST_WEEK_START_HOUR));
     Assert::AreEqual(std::wstring(L"19:55"),
                      GameApp::ClockText(report.asOf + SimDuration::Minutes(55), report.asOf, snapshot.startSinceMonday));
-    Assert::AreEqual(std::wstring(L"Tue 01:00"),
+    Assert::AreEqual(std::wstring(L"Day 2 01:00"),
                      GameApp::ClockText(report.asOf + SimDuration::Hours(6), report.asOf, snapshot.startSinceMonday));
   }
 

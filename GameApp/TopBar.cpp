@@ -245,8 +245,7 @@ StoreDetail FitStores(float _available, std::span<const StoreWidths> _stores, fl
 
 std::wstring RunDayText(CommonLogic::SimTime _now, CommonLogic::SimDuration _startSinceMonday)
 {
-  const auto day = static_cast<std::int64_t>(((_now - CommonLogic::SimTime{}) + _startSinceMonday).InDays()) + 1;
-  return std::format(L"DAY {}", day);
+  return std::format(L"DAY {}", RunDay(_now, _startSinceMonday));
 }
 
 std::wstring ClockTimeText(CommonLogic::SimTime _now, CommonLogic::SimDuration _startSinceMonday)
