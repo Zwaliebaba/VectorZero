@@ -37,7 +37,9 @@ enum class MapMarkKind : std::uint8_t
   Seat,
   Body,
   OwnForce,
-  Track
+  Track,
+  Primary, // a group's primary, as Hollin, by its group's index: the 3D system view selects it (Overhaul 2.19, M15)
+  Star     // the star: the 3D system view selects it too
 };
 
 /// One mark: what it stands for, which one of those it is (a body's index, a force's or a contact's

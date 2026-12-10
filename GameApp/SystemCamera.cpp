@@ -29,7 +29,6 @@ constexpr double FULL_TURN_RADIANS = 2.0 * std::numbers::pi;
   return wrapped < 0.0 ? wrapped + FULL_TURN_RADIANS : wrapped;
 }
 
-/// _radians in (−pi, pi]: the shorter way round.
 [[nodiscard]] double ShorterWay(double _radians) noexcept
 {
   double wrapped = WrapTurn(_radians);
@@ -38,6 +37,30 @@ constexpr double FULL_TURN_RADIANS = 2.0 * std::numbers::pi;
     wrapped -= FULL_TURN_RADIANS;
   }
   return wrapped;
+}
+
+[[nodiscard]] double Smoothstep(double _share) noexcept
+{
+  const double share = std::clamp(_share, 0.0, 1.0);
+  return share * share * (3.0 - 2.0 * share);
+}
+
+/// The most an arc whose legs climb _outLog and _inLog in _durationMilliseconds, at _sharpness,
+/// changes the scale per second in its first and last SYSTEM_VIEW_ARC_GENTLE_MILLISECONDS.
+[[nodiscard]] double GentlestRate(double _outLog, double _inLog, std::int64_t _durationMilliseconds, int _sharpness) noexcept
+{
+  const double half = static_cast<double>(_durationMilliseconds) * 0.5;
+  const double gentle = std::min(static_cast<double>(SYSTEM_VIEW_ARC_GENTLE_MILLISECONDS), half);
+  constexpr int SAMPLES = 60;
+  double most = 0.0;
+  for (int sample = 0; sample < SAMPLES; ++sample)
+  {
+    // A leg's rate at a time into it, by a difference over a millisecond, and the same at its end.
+    const double at = gentle * static_cast<double>(sample) / SAMPLES;
+    const double rise = ArcLeg((at + 1.0) / half, _sharpness) - ArcLeg(at / half, _sharpness);
+    most = std::max(most, std::max(_outLog, _inLog) * rise * 1000.0);
+  }
+  return most;
 }
 
 [[nodiscard]] double ClampTilt(double _radians) noexcept
@@ -80,6 +103,44 @@ CommonLogic::Vec2 MapAnchorAt(MapAnchor _anchor, const CommonLogic::StarSystem& 
     break;
   }
   return {};
+}
+
+double ShorterTurn(double _radians) noexcept
+{
+  return ShorterWay(_radians);
+}
+
+double ArcLeg(double _share, int _sharpness) noexcept
+{
+  return std::pow(Smoothstep(_share), static_cast<double>(std::max(_sharpness, 1)));
+}
+
+MapPose PoseBetween(const MapPose& _from, const MapPose& _to, double _closeness, const CommonLogic::StarSystem& _system,
+                    double _timeSeconds)
+{
+  if (!(_closeness > 0.0))
+  {
+    return _from;
+  }
+  if (_closeness >= 1.0)
+  {
+    return _to;
+  }
+  MapPose pose = _to;
+  pose.logScale = _from.logScale + (_to.logScale - _from.logScale) * _closeness;
+  const CommonLogic::Vec2 anchor = MapAnchorAt(_to.anchor, _system, _timeSeconds);
+  const CommonLogic::Vec2 from = MapAnchorAt(_from.anchor, _system, _timeSeconds) + _from.offsetMeters;
+  const CommonLogic::Vec2 to = anchor + _to.offsetMeters;
+  const double fromWidth = std::exp(_from.logScale);
+  const double toWidth = std::exp(_to.logScale);
+  // The focus's distance from _to's shrinks with the width's distance from _to's width; between two
+  // views of one width it moves straight.
+  const double away =
+    std::abs(fromWidth - toWidth) > toWidth * 1e-12 ? (std::exp(pose.logScale) - toWidth) / (fromWidth - toWidth) : 1.0 - _closeness;
+  pose.offsetMeters = to + (from - to) * away - anchor;
+  pose.turnRadians = WrapTurn(_from.turnRadians + ShorterWay(_to.turnRadians - _from.turnRadians) * _closeness);
+  pose.tiltRadians = _from.tiltRadians + (_to.tiltRadians - _from.tiltRadians) * _closeness;
+  return pose;
 }
 
 Framing FramingOf(const MapPose& _pose, double _millimetersAcross, const CommonLogic::StarSystem& _system, double _timeSeconds)
@@ -140,6 +201,7 @@ void SystemCamera::SetAngles(double _turnRadians, double _tiltRadians) noexcept
 
 void SystemCamera::Place(const MapPose& _pose) noexcept
 {
+  m_arc.reset();
   m_shown = _pose;
   m_shown.logScale = ClampLogScale(_pose.logScale);
   m_shown.turnRadians = WrapTurn(_pose.turnRadians);
@@ -151,8 +213,77 @@ void SystemCamera::Place(const MapPose& _pose) noexcept
 
 void SystemCamera::Hold() noexcept
 {
+  m_arc.reset();
   m_target = m_shown;
   m_pivot.reset();
+}
+
+void SystemCamera::StopArc() noexcept
+{
+  if (m_arc.has_value())
+  {
+    m_arc.reset();
+    m_target = m_shown;
+  }
+}
+
+MapPose SystemCamera::ArcPose(const Arc& _arc, std::int64_t _elapsedMilliseconds) noexcept
+{
+  const double duration = static_cast<double>(std::max<std::int64_t>(_arc.durationMilliseconds, 1));
+  const double share = std::clamp(static_cast<double>(_elapsedMilliseconds) / duration, 0.0, 1.0);
+  MapPose pose = _arc.to;
+  // Out to the peak in the first half, back in over the second, the focus crossing as the width
+  // grows and shrinks, so that it moves least where the view is narrowest.
+  const double peakWidth = std::exp(_arc.peakLogScale);
+  double across = 0.0;
+  if (share < 0.5)
+  {
+    pose.logScale = _arc.from.logScale + (_arc.peakLogScale - _arc.from.logScale) * ArcLeg(share * 2.0, _arc.sharpness);
+    const double fromWidth = std::exp(_arc.from.logScale);
+    across = peakWidth - fromWidth > fromWidth * 1e-9 ? 0.5 * (std::exp(pose.logScale) - fromWidth) / (peakWidth - fromWidth)
+                                                      : 0.5 * Smoothstep(share * 2.0);
+  }
+  else
+  {
+    pose.logScale = _arc.to.logScale + (_arc.peakLogScale - _arc.to.logScale) * ArcLeg((1.0 - share) * 2.0, _arc.sharpness);
+    const double toWidth = std::exp(_arc.to.logScale);
+    across = peakWidth - toWidth > toWidth * 1e-9 ? 1.0 - 0.5 * (std::exp(pose.logScale) - toWidth) / (peakWidth - toWidth)
+                                                  : 0.5 + 0.5 * Smoothstep(share * 2.0 - 1.0);
+  }
+  pose.offsetMeters = _arc.from.offsetMeters + (_arc.to.offsetMeters - _arc.from.offsetMeters) * across;
+  const double turning = Smoothstep(share);
+  pose.turnRadians = WrapTurn(_arc.from.turnRadians + ShorterWay(_arc.to.turnRadians - _arc.from.turnRadians) * turning);
+  pose.tiltRadians = _arc.from.tiltRadians + (_arc.to.tiltRadians - _arc.from.tiltRadians) * turning;
+  return pose;
+}
+
+void SystemCamera::ArcTo(const MapPose& _pose, std::int64_t _milliseconds, const CommonLogic::StarSystem& _system, double _timeSeconds)
+{
+  EaseTo(_pose, _system, _timeSeconds);
+  // Both ends on the destination's anchor, from where the view is.
+  Arc arc;
+  arc.from = m_shown;
+  arc.to = m_target;
+  const CommonLogic::Vec2 apart = arc.to.offsetMeters - arc.from.offsetMeters;
+  // Wide enough that both ends fit the view's shorter side, its depth foreshortened, with the margin.
+  const double wide = static_cast<double>(m_viewport.width) / m_pixelsPerMillimeter;
+  const double deep = static_cast<double>(m_viewport.height) / m_pixelsPerMillimeter * std::max(std::cos(arc.to.tiltRadians), 0.2);
+  const double fits = apart.Length() * SYSTEM_VIEW_ARC_MARGIN / std::max(std::min(wide, deep), 1e-6);
+  arc.peakLogScale = ClampLogScale(std::max({arc.from.logScale, arc.to.logScale, fits > 0.0 ? std::log(fits) : arc.from.logScale}));
+  const double outLog = arc.peakLogScale - arc.from.logScale;
+  const double inLog = arc.peakLogScale - arc.to.logScale;
+  arc.durationMilliseconds = std::clamp(SYSTEM_VIEW_ARC_LEAST_MILLISECONDS +
+                                          static_cast<std::int64_t>(std::lround((outLog + inLog) * SYSTEM_VIEW_ARC_MILLISECONDS_PER_LOG)),
+                                        SYSTEM_VIEW_ARC_LEAST_MILLISECONDS, SYSTEM_VIEW_ARC_MOST_MILLISECONDS);
+  // As gentle at each end as M23 asks: a sharper leg leaves and arrives more slowly.
+  constexpr int SHARPEST = 24;
+  while (arc.sharpness < SHARPEST &&
+         GentlestRate(outLog, inLog, arc.durationMilliseconds, arc.sharpness) > SYSTEM_VIEW_ARC_GENTLE_LOG_PER_SECOND)
+  {
+    ++arc.sharpness;
+  }
+  arc.startMilliseconds = _milliseconds;
+  m_arc = arc;
 }
 
 CommonLogic::Vec2 SystemCamera::UnderPixel(NeuronClient::Point _pixel, const MapPose& _pose) const noexcept
@@ -210,6 +341,7 @@ void SystemCamera::ZoomBy(double _logDelta, std::optional<NeuronClient::Point> _
   {
     return;
   }
+  StopArc();
   // A step against the zoom still under way starts from where the view is (M9).
   const double pending = m_shown.logScale - m_target.logScale; // positive while zooming in
   if (pending != 0.0 && (pending > 0.0) != (_logDelta > 0.0))
@@ -240,6 +372,7 @@ void SystemCamera::TurnBy(double _radians) noexcept
   {
     return;
   }
+  StopArc();
   DropPivot();
   m_target.turnRadians = WrapTurn(m_target.turnRadians + _radians);
 }
@@ -250,12 +383,14 @@ void SystemCamera::TiltBy(double _radians) noexcept
   {
     return;
   }
+  StopArc();
   DropPivot();
   m_target.tiltRadians = ClampTilt(m_target.tiltRadians + _radians);
 }
 
 void SystemCamera::PanBy(NeuronClient::Point _deltaPixels, const CommonLogic::StarSystem& _system, double _timeSeconds)
 {
+  StopArc();
   DropPivot();
   const NeuronClient::Point middle = {m_viewport.width * 0.5f, m_viewport.height * 0.5f};
   const CommonLogic::Vec2 was = UnderPixel(middle, m_target);
@@ -266,6 +401,7 @@ void SystemCamera::PanBy(NeuronClient::Point _deltaPixels, const CommonLogic::St
 
 void SystemCamera::EaseTo(const MapPose& _pose, const CommonLogic::StarSystem& _system, double _timeSeconds)
 {
+  StopArc();
   m_pivot.reset();
   Rebase(_pose.anchor, _system, _timeSeconds);
   m_target = _pose;
@@ -354,6 +490,25 @@ bool SystemCamera::Advance(std::int64_t _milliseconds, const CommonLogic::StarSy
     m_clockMilliseconds = _milliseconds;
   }
   const std::int64_t step = _milliseconds - *m_clockMilliseconds;
+  if (m_arc.has_value())
+  {
+    // An arc runs on its own time and ends on its destination exactly (M23).
+    if (step > 0)
+    {
+      m_clockMilliseconds = _milliseconds;
+    }
+    const std::int64_t elapsed = *m_clockMilliseconds - m_arc->startMilliseconds;
+    if (elapsed >= m_arc->durationMilliseconds || step > SYSTEM_VIEW_LONGEST_STEP_MILLISECONDS)
+    {
+      m_shown = m_arc->to;
+      m_target = m_arc->to;
+      m_arc.reset();
+      Follow(_system, _timeSeconds);
+      return Moving();
+    }
+    m_shown = ArcPose(*m_arc, elapsed);
+    return true;
+  }
   if (step > 0)
   {
     m_clockMilliseconds = _milliseconds;
@@ -396,7 +551,7 @@ void SystemCamera::Land() noexcept
 
 bool SystemCamera::Moving() const noexcept
 {
-  return !(m_shown == m_target);
+  return m_arc.has_value() || !(m_shown == m_target);
 }
 
 void SystemCamera::Rebase(MapAnchor _anchor, const CommonLogic::StarSystem& _system, double _timeSeconds)

@@ -506,6 +506,68 @@ public:
     }
   }
 
+  // M23: a glide to a target off the view arcs out until both ends fit, gently at each end, and
+  // lands on the target exactly.
+  TEST_METHOD(AnArcToATargetOffTheViewIsGentleAndLandsExactly)
+  {
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const std::optional<CommonLogic::BodyId> cradle = valen.FindBody("Cradle");
+    const std::optional<CommonLogic::BodyId> tessaly = valen.FindBody("Tessaly Reach");
+    Assert::IsTrue(cradle.has_value() && tessaly.has_value());
+    SystemCamera camera = MakeCamera(valen, DAY_TWO_SECONDS);
+    camera.Frame(valen.BodyPositionAt(cradle.value_or(CommonLogic::BodyId{}), DAY_TWO_SECONDS), 3.0e7, valen, DAY_TWO_SECONDS);
+    MapPose pose = camera.Shown();
+    pose.anchor = {MapAnchorKind::Body, tessaly.value_or(CommonLogic::BodyId{}).index};
+    pose.offsetMeters = {};
+    std::int64_t clock = 0;
+    camera.ArcTo(pose, clock, valen, DAY_TWO_SECONDS);
+    const std::optional<std::int64_t> duration = camera.ArcMilliseconds();
+    Assert::IsTrue(duration.has_value());
+    Assert::IsTrue(*duration >= GameApp::SYSTEM_VIEW_ARC_LEAST_MILLISECONDS && *duration <= GameApp::SYSTEM_VIEW_ARC_MOST_MILLISECONDS);
+    Assert::IsTrue(camera.ArcPeakLogScale().value_or(0.0) > pose.logScale + 5.0, L"It widens far past both ends");
+    double widest = camera.Shown().logScale;
+    double last = camera.Shown().logScale;
+    for (std::int64_t at = FRAME_MILLISECONDS; at <= *duration + FRAME_MILLISECONDS; at += FRAME_MILLISECONDS)
+    {
+      static_cast<void>(camera.Advance(clock = at, valen, DAY_TWO_SECONDS));
+      const double rate = std::abs(camera.Shown().logScale - last) / (static_cast<double>(FRAME_MILLISECONDS) / 1000.0);
+      if (at <= GameApp::SYSTEM_VIEW_ARC_GENTLE_MILLISECONDS ||
+          at >= *duration - GameApp::SYSTEM_VIEW_ARC_GENTLE_MILLISECONDS + FRAME_MILLISECONDS)
+      {
+        Assert::IsTrue(rate <= GameApp::SYSTEM_VIEW_ARC_GENTLE_LOG_PER_SECOND * 1.05, L"Gentle at each end");
+      }
+      widest = std::max(widest, camera.Shown().logScale);
+      last = camera.Shown().logScale;
+    }
+    Assert::IsFalse(camera.Moving());
+    Assert::IsTrue(camera.Shown() == camera.Target());
+    Assert::IsTrue(camera.Shown().anchor == pose.anchor);
+    Assert::AreEqual(pose.logScale, camera.Shown().logScale, 1e-12, L"Back at the scale it left");
+    Assert::AreEqual(0.0, camera.Shown().offsetMeters.Length(), 1e-6, L"On the target");
+    Assert::IsTrue(widest > pose.logScale + 5.0);
+  }
+
+  // M23: any input during an arc stops it where the view is.
+  TEST_METHOD(InputStopsAnArcWhereTheViewIs)
+  {
+    const CommonLogic::StarSystem valen = CommonLogic::MakeValen();
+    const std::optional<CommonLogic::BodyId> tessaly = valen.FindBody("Tessaly Reach");
+    SystemCamera camera = MakeCamera(valen, DAY_TWO_SECONDS);
+    camera.Frame({}, 3.0e7, valen, DAY_TWO_SECONDS);
+    MapPose pose = camera.Shown();
+    pose.anchor = {MapAnchorKind::Body, tessaly.value_or(CommonLogic::BodyId{}).index};
+    pose.offsetMeters = {};
+    camera.ArcTo(pose, 0, valen, DAY_TWO_SECONDS);
+    static_cast<void>(camera.Advance(200, valen, DAY_TWO_SECONDS));
+    const MapPose shown = camera.Shown();
+    camera.Twist(0.1);
+    Assert::IsFalse(camera.ArcMilliseconds().has_value());
+    Assert::AreEqual(shown.logScale, camera.Shown().logScale, 1e-12);
+    std::int64_t clock = 200;
+    Settle(camera, valen, DAY_TWO_SECONDS, clock);
+    Assert::AreEqual(shown.logScale, camera.Shown().logScale, 1e-12, L"Nothing carries on to the target");
+  }
+
   // M12: changing what the view follows moves nothing.
   TEST_METHOD(ReanchoringIsInvisible)
   {

@@ -81,9 +81,9 @@ SHOTS = {
   'd-system-marrow': ('system-run', 'desktop', ['tap:System map', 'wait:500', 'body:Marrow']),
   't-system-marrow': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'body:Marrow']),
   'p-system-marrow': ('system-run', 'phone', ['tap:System map', 'wait:500', 'body:Marrow']),
-  't-system-home': ('system-run', 'tablet', ['tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
-  'd-system-home': ('system-run', 'desktop', ['tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
-  'p-system-home': ('system-run', 'phone', ['tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
+  't-system-home': ('system-run', 'tablet', ['tap:System map', 'wait:500']),
+  'd-system-home': ('system-run', 'desktop', ['tap:System map', 'wait:500']),
+  'p-system-home': ('system-run', 'phone', ['tap:System map', 'wait:500']),
   # The star from the furthest the map is zoomed out to the far places (D189, ADR-043).
   'd-system-far': ('system-run', 'desktop', ['tap:System map', 'wait:500', 'tap:−', 'tap:−', 'settle']),
   'p-system-far': ('system-run', 'phone', ['tap:System map', 'wait:500', 'tap:−', 'tap:−', 'settle']),
@@ -98,18 +98,18 @@ SHOTS = {
   # mockups' moment, day 2 08:26: the full system, the mid zoom with Marrow, and Hollin's group; and the
   # group turned 98° and tilted to 45°, as mockup 4 is, by a twist (counter-clockwise, as the mockup's
   # azimuth turns) and two presses of F.
-  'd-view-full': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
-  'd-view-mid': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
-  'd-view-group': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
-  't-view-full': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
-  't-view-mid': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
-  't-view-group': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
-  'p-view-full': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Full system']),
-  'p-view-mid': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
-  'p-view-group': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group']),
-  'd-view-turned': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'twist:-98', 'press:F', 'press:F', 'settle']),
-  't-view-turned': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'twist:-98', 'press:F', 'press:F', 'settle']),
-  'p-view-turned': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:Inner system ▾', 'tap:Home group', 'twist:-98', 'press:F', 'press:F', 'settle']),
+  'd-view-full': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  'd-view-mid': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  'd-view-group': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500']),
+  't-view-full': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  't-view-mid': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  't-view-group': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500']),
+  'p-view-full': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  'p-view-mid': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'tap:−', 'settle']),
+  'p-view-group': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500']),
+  'd-view-turned': ('system-run', 'desktop', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'twist:-98', 'press:F', 'press:F', 'settle']),
+  't-view-turned': ('system-run', 'tablet', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'twist:-98', 'press:F', 'press:F', 'settle']),
+  'p-view-turned': ('system-run', 'phone', ['advance:805', 'hint', 'tap:System map', 'wait:500', 'twist:-98', 'press:F', 'press:F', 'settle']),
 }
 
 

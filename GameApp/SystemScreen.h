@@ -186,18 +186,13 @@ private:
   /// What the rail shows over _owner's screen, or the map's when it is the home's: the owner's own
   /// items, every other outpost's under its name, and the raids'.
   [[nodiscard]] BaseSnapshot RailOver(const Pane* _owner, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday) const;
-  /// The view the camera ends a glide onto _body with, and the group's own framing.
-  [[nodiscard]] Framing BodyView(CommonLogic::BodyId _body, const CommonLogic::StarSystem& _system, double _timeSeconds) const;
-  [[nodiscard]] Framing GroupView(CommonLogic::GroupId _group, const CommonLogic::StarSystem& _system, double _timeSeconds) const;
-  /// Where the map is to glide from or back to at _timeSeconds: the pose the player left it on, or
-  /// the inner system the first time, or _fallback.
-  [[nodiscard]] Framing MapViewAt(const Framing& _fallback, const CommonLogic::StarSystem& _system, double _timeSeconds) const;
   void ShowMap(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                SystemScreenResult& _result);
   /// The large title at the map's upper left: where the map is, the system's name, and what it is.
   void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame);
-  /// The framing menu, zoom and recenter, at the map's upper right (D178); the map is tilted only (D186).
-  void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area);
+  /// The cluster at the map's upper right (Overhaul 2.19, M47): zoom in, zoom out and Recenter on one
+  /// panel, and Level below Recenter while the view is turned or tilted (M24).
+  void ShowControls(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, bool _landscape);
   /// The body card at the map's lower left (D177); a far place's has no actions in stage A (D176).
   void ShowCard(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, const BodyCard& _card);
   /// The line along the foot of either tab: what a touch does there, and the tabs' keys, which a tap
@@ -224,9 +219,7 @@ private:
   bool m_railCollapsed = false;                     // in landscape, the Operations panel is folded, on every tab (ADR-047)
   bool m_viewBase = false;                          // the card's "View base" was pressed on this frame
   std::optional<CommonLogic::GroupId> m_homeGroup;
-  std::optional<MapPose> m_mapPose;                   // where the player left the map, exactly (Overhaul 2.19, M27, M29)
-  std::optional<Framing> m_openingView;               // the inner system the map first opens on, before it has a pose
-  std::optional<CommonLogic::BodyId> m_glideFromBody; // a glide from one base to another starts close on this one
+  std::optional<MapPose> m_mapPose; // where the player left the map, exactly (Overhaul 2.19, M27, M29)
   std::optional<PendingJump> m_pendingJump;
   std::optional<Ask> m_asked;
   bool m_offersBriefing = false;

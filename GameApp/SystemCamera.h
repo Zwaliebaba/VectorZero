@@ -41,6 +41,17 @@ inline constexpr double SYSTEM_VIEW_PAN_GAIN_MOST = 3.0;
 inline constexpr double SYSTEM_VIEW_FOCUS_BOUND_MARGIN = 1.15;
 /// A drag this far in all frees the focus from the body it follows (M12).
 inline constexpr double SYSTEM_VIEW_RELEASE_BODY_MILLIMETERS = 2.0;
+/// A glide to a target off the view arcs out until both ends fit with this much round them (M23).
+inline constexpr double SYSTEM_VIEW_ARC_MARGIN = 1.3;
+/// It runs this long at least and at most, and this much longer for each ln-unit of scale it covers
+/// out and back: proposed values (M23).
+inline constexpr std::int64_t SYSTEM_VIEW_ARC_LEAST_MILLISECONDS = 450;
+inline constexpr std::int64_t SYSTEM_VIEW_ARC_MOST_MILLISECONDS = 1'200;
+inline constexpr double SYSTEM_VIEW_ARC_MILLISECONDS_PER_LOG = 75.0;
+/// Its first and last this-many milliseconds change the scale by at most this many ln-units a
+/// second, so that the fade bands are not crossed within a frame (M23).
+inline constexpr std::int64_t SYSTEM_VIEW_ARC_GENTLE_MILLISECONDS = 300;
+inline constexpr double SYSTEM_VIEW_ARC_GENTLE_LOG_PER_SECOND = 4.5;
 
 /// What the focus is held relative to (Overhaul 2.19, M1): the star, a group's centre or a body.
 enum class MapAnchorKind : std::uint8_t
@@ -120,6 +131,20 @@ public:
   void PanBy(NeuronClient::Point _deltaPixels, const CommonLogic::StarSystem& _system, double _timeSeconds);
   /// Glides to _pose: its anchor, offset, turn and tilt, and its scale.
   void EaseTo(const MapPose& _pose, const CommonLogic::StarSystem& _system, double _timeSeconds);
+  /// Glides to _pose along an arc from _milliseconds of the monotonic clock (M23): out until both
+  /// ends fit, never past the widest, across, and back in to _pose's scale, in the time the scale it
+  /// covers takes. Any input meanwhile stops it where the view is.
+  void ArcTo(const MapPose& _pose, std::int64_t _milliseconds, const CommonLogic::StarSystem& _system, double _timeSeconds);
+  /// How long the arc under way runs in all, or nothing when none is.
+  [[nodiscard]] std::optional<std::int64_t> ArcMilliseconds() const noexcept
+  {
+    return m_arc.has_value() ? std::optional<std::int64_t>{m_arc->durationMilliseconds} : std::nullopt;
+  }
+  /// The widest scale the arc under way reaches, as ln of metres a millimetre.
+  [[nodiscard]] std::optional<double> ArcPeakLogScale() const noexcept
+  {
+    return m_arc.has_value() ? std::optional<double>{m_arc->peakLogScale} : std::nullopt;
+  }
 
   // ── Gestures, at once (M8, M10, M11) ───────────────────────────────────────────────────────────
 
@@ -179,6 +204,21 @@ private:
     CommonLogic::Vec2 pointMeters;
   };
 
+  /// A glide along an arc (M23), both ends on the destination's anchor.
+  struct Arc
+  {
+    MapPose from;
+    MapPose to;
+    double peakLogScale = 0.0;
+    std::int64_t startMilliseconds = 0;
+    std::int64_t durationMilliseconds = 0;
+    int sharpness = 1; // each leg's scale follows smoothstep to this power
+  };
+  /// The pose _arc shows _elapsedMilliseconds in.
+  [[nodiscard]] static MapPose ArcPose(const Arc& _arc, std::int64_t _elapsedMilliseconds) noexcept;
+  /// Ends an arc where the view is, so that what comes next starts from there.
+  void StopArc() noexcept;
+
   /// Where the plane under _pixel is from the focus, per metre a millimetre of scale, for _pose's
   /// turn and tilt, held to SYSTEM_VIEW_PIVOT_REACH_DISTANCES near the horizon (M10).
   [[nodiscard]] CommonLogic::Vec2 UnderPixel(NeuronClient::Point _pixel, const MapPose& _pose) const noexcept;
@@ -199,6 +239,7 @@ private:
   MapPose m_shown;
   MapPose m_target;
   std::optional<Pivot> m_pivot;
+  std::optional<Arc> m_arc;
   std::optional<std::int64_t> m_clockMilliseconds;
   double m_dragMillimeters = 0.0; // dragged since the view was anchored on a body
   double m_widestMetersPerMillimeter = SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER;
@@ -212,6 +253,29 @@ private:
 
 /// _metersPerMillimeter held to the view's range, whose widest is _widest.
 [[nodiscard]] double ClampSystemScale(double _metersPerMillimeter, double _widest = SYSTEM_VIEW_WIDEST_METERS_PER_MILLIMETER) noexcept;
+
+/// The pose part way between _from and _to at _closeness, from 0 at _from to 1 at _to, both ends
+/// exact (M29): the scale changes by the same factor in each equal step, the focus comes to _to's as
+/// the width does, so the body being closed on drifts to the middle and never races across a narrow
+/// view, and the turn takes the shorter way. It is anchored as _to is.
+[[nodiscard]] MapPose PoseBetween(const MapPose& _from, const MapPose& _to, double _closeness, const CommonLogic::StarSystem& _system,
+                                  double _timeSeconds);
+
+/// The scale of an arc's leg at _share of it, 0 to 1, rising from 0 to 1: smoothstep to _sharpness.
+[[nodiscard]] double ArcLeg(double _share, int _sharpness) noexcept;
+
+/// The pose part way between _from and _to at _closeness, from 0 at _from to 1 at _to, each end
+/// exact (M29): the scale changes by the same factor in each equal step, the focus comes to _to's as
+/// the width does, so the body being closed on drifts to the middle and never races across a narrow
+/// view, and the turn takes the shorter way. It is anchored as _to is.
+[[nodiscard]] MapPose PoseBetween(const MapPose& _from, const MapPose& _to, double _closeness, const CommonLogic::StarSystem& _system,
+                                  double _timeSeconds);
+
+/// An arc's leg at _share of its time, 0 to 1: smoothstep to _sharpness, from 0 to 1 (M23).
+[[nodiscard]] double ArcLeg(double _share, int _sharpness) noexcept;
+
+/// _radians in (−pi, pi]: the shorter way round.
+[[nodiscard]] double ShorterTurn(double _radians) noexcept;
 
 /// Where _pose looks at _timeSeconds, and how wide the view is there, for a view _millimetersAcross.
 [[nodiscard]] Framing FramingOf(const MapPose& _pose, double _millimetersAcross, const CommonLogic::StarSystem& _system,

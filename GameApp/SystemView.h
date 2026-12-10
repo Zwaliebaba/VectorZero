@@ -20,15 +20,6 @@
 namespace GameApp
 {
 
-/// The views of the system view's framing menu (D178, D200): the full system, out to Tessaly's ring;
-/// the inner system, round the star out past the home group's orbit; and the home group framed whole.
-enum class SystemFraming : std::uint8_t
-{
-  FullSystem,
-  InnerSystem,
-  HomeGroup
-};
-
 /// The zoom buttons and the + and − keys narrow or widen the view by this factor.
 inline constexpr double SYSTEM_VIEW_STEP_FACTOR = 2.0;
 /// Q and E turn the view by this much a press, and R and F tilt it by this much (2.18).
@@ -38,8 +29,17 @@ inline constexpr double SYSTEM_VIEW_TILT_STEP_DEGREES = 5.0;
 inline constexpr float SYSTEM_VIEW_ARROW_STEP_SHARE = 0.1f;
 /// A tilt drag the height of the view tilts it by this much.
 inline constexpr double SYSTEM_VIEW_TILT_PER_HEIGHT_DEGREES = 60.0;
-/// The full system's framing has this much round the farthest orbit.
-inline constexpr double FULL_SYSTEM_MARGIN = 1.15;
+/// A glide onto an outpost ends this many times narrower than the outpost's group framed whole:
+/// close enough that the body fills the middle of the map, which the planet screen then takes over.
+/// A guess (M29).
+inline constexpr double SYSTEM_VIEW_BODY_CLOSE_SHARE = 8.0;
+/// Recenter is on its target, and a second Home goes on to the Outpost, within this much of the
+/// middle (M22, M47).
+inline constexpr double SYSTEM_VIEW_ON_TARGET_MILLIMETERS = 2.0;
+/// Level shows once the turn or the tilt is this far off its default, and hides again below the
+/// second (M24).
+inline constexpr double SYSTEM_VIEW_LEVEL_SHOW_DEGREES = 5.0;
+inline constexpr double SYSTEM_VIEW_LEVEL_HIDE_DEGREES = 3.0;
 /// The star's glow reaches this many radii of its disc, and this much more (2.18: a strong glow,
 /// several radii, always visible).
 inline constexpr float SYSTEM_VIEW_CORONA_REACH_SHARE = 6.0f;
@@ -54,16 +54,26 @@ inline constexpr double SYSTEM_VIEW_CORONA_REACH_MILLIMETERS = 6.0;
 /// Everything in it comes from what the seat was told, through SeatFeed: the known system, the
 /// view and the brief, and nothing else (D58, ADR-016).
 ///
-/// It keeps the calls the system screen made on the flat map's confined form (D176, D177, D178), so
-/// the screen steers it the same way: framings, zoom steps, recenter, selection, the legend, a
-/// glide's place, and what is drawn over it.
+/// One continuous view (Overhaul 2.19, D219): zoom, pan, turn and tilt, with no framings. The system
+/// screen steers it by zoom steps, Recenter, Level, selection, the legend, the frames of a glide, and
+/// what is drawn over it.
 class SystemView
 {
 public:
+  /// One frame of a glide between the map and an outpost (M29): the pose between where it starts and
+  /// where it ends, at _closeness.
+  struct GlideFrame
+  {
+    CommonLogic::BodyId to;                  // the outpost entered or left
+    std::optional<CommonLogic::BodyId> from; // body to body: the outpost the glide leaves
+    std::optional<MapPose> map;              // the map's pose; the first visit's composition when none
+    double closeness = 0.0;                  // 0 on the map, 1 on the outpost
+  };
+
   /// Draws the view of _feed in _area and handles the input of the frame.
   MapResult Show(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const SeatFeed& _feed);
 
-  /// _group is the home group; _outposts are the bodies of the player's bases, the home first.
+  /// _group is the home group; _outposts are the bodies of the player's bases, the active Outpost first.
   void SetHome(std::optional<CommonLogic::GroupId> _group, std::vector<CommonLogic::BodyId> _outposts = {})
   {
     m_home = _group;
@@ -74,19 +84,7 @@ public:
     return m_home;
   }
 
-  /// The next frame puts the view on _framing, level.
-  void FrameHome(SystemFraming _framing) noexcept
-  {
-    m_pendingFraming = _framing;
-  }
-  /// The framing the view is on, or nothing once it has been zoomed, panned or glided.
-  [[nodiscard]] std::optional<SystemFraming> ShownFraming() const noexcept
-  {
-    return m_framing;
-  }
-  /// The view _framing puts the camera on at _timeSeconds, for the viewport of the last frame.
-  [[nodiscard]] Framing HomeFraming(SystemFraming _framing, const CommonLogic::StarSystem& _system, double _timeSeconds) const;
-  /// The turn the home group's framing, and recenter, start on (D203): the line of the group's two
+  /// The turn the first visit's composition, and Level in the home group, start on (D203): the line of the group's two
   /// bodies farthest apart, as Cradle and Veil, where they are at _timeSeconds, seen side-on across
   /// the view or up it, whichever draws them farther apart for their size; 0 without a home group.
   [[nodiscard]] double HomeTurn(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
@@ -97,11 +95,29 @@ public:
   {
     m_pendingZoom = _in ? 1 : -1;
   }
-  /// The next frame starts a glide onto the selected body, or the home group when none is, which it
-  /// then follows (M12), and levels the view to its default tilt (2.18) and the home group's turn (D203).
+  /// The next frame glides to centre the selection, else the active Outpost, else the seat's place,
+  /// and follows it (M12, M21), keeping the scale, the turn and the tilt. Already on the selection, it
+  /// goes on to the active Outpost (M22). A target off the view is reached by an arc (M23).
   void Recenter() noexcept
   {
     m_pendingRecenter = true;
+  }
+  /// Whether Recenter's target stood more than SYSTEM_VIEW_ON_TARGET_MILLIMETERS from the middle on
+  /// the last frame, so that its button lights up (M47).
+  [[nodiscard]] bool OffTarget() const noexcept
+  {
+    return m_offTarget;
+  }
+  /// The next frame glides the turn and the tilt back to their defaults about the middle, at the
+  /// scale it is at (M24).
+  void Level() noexcept
+  {
+    m_pendingLevel = true;
+  }
+  /// Whether Level is offered: the view is turned or tilted off its default (M24).
+  [[nodiscard]] bool LevelShown() const noexcept
+  {
+    return m_levelShown;
   }
   /// Selects _body without moving the view, or clears the selection (D177).
   void Select(std::optional<CommonLogic::BodyId> _body) noexcept
@@ -140,16 +156,20 @@ public:
     return m_edgeBodies;
   }
 
-  /// The next frame puts the view on _view, as the system screen's glide asks (D100, ADR-037): its
-  /// centre is the focus and its width the width of the view at the focus.
-  void Place(const Framing& _view) noexcept
+  /// The next frame draws _frame of a glide (M29).
+  void Glide(const GlideFrame& _frame) noexcept
   {
-    m_pendingView = _view;
+    m_pendingGlide = _frame;
   }
   /// The next frame puts the view on _pose exactly, as the player left it (M27): the end of a glide out.
   void PlacePose(const MapPose& _pose) noexcept
   {
     m_pendingPose = _pose;
+  }
+  /// The next frame puts the view on the first visit's composition (M26).
+  void PlaceOpening() noexcept
+  {
+    m_pendingOpening = true;
   }
   /// Ends any ease where the view was last drawn, and returns that pose (M29): where a glide in starts.
   [[nodiscard]] MapPose HoldPose() noexcept
@@ -165,6 +185,11 @@ public:
 
   /// The view now, as a framing: the focus, and the width of the view at it.
   [[nodiscard]] Framing Now(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
+  /// The first visit's composition (M26), once a frame has worked it out.
+  [[nodiscard]] const std::optional<MapPose>& Opening() const noexcept
+  {
+    return m_opening;
+  }
   /// Where _pose looks at _timeSeconds, as a framing, for the viewport of the last frame.
   [[nodiscard]] Framing ViewOf(const MapPose& _pose, const CommonLogic::StarSystem& _system, double _timeSeconds) const
   {
@@ -227,17 +252,12 @@ private:
   {
     MapMark mark;
     std::optional<NeuronClient::Point> pixel; // in the window
+    CommonLogic::Vec2 worldMeters;
   };
 
-  /// What a tap reads on the last frame: a thing to select, or a group whose primary it hit.
-  struct Pick
-  {
-    std::optional<MapMark> mark;
-    std::optional<CommonLogic::GroupId> group;
-  };
   /// What the last frame drew at _window: an edge pointer, then a mark within half a target, then
-  /// the scene's discs (M16).
-  [[nodiscard]] Pick PickDrawn(NeuronClient::Point _window, float _targetPixels) const;
+  /// the scene's discs, the star and a group's primary included (M15, M16).
+  [[nodiscard]] std::optional<MapMark> PickDrawn(NeuronClient::Point _window, float _targetPixels) const;
 
   /// The home group's view (D203): its turn and its framing, fitted on its discs where they are.
   struct HomeView
@@ -246,7 +266,20 @@ private:
     Framing framing;
   };
   [[nodiscard]] HomeView HomeGroupView(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
-  void FrameOn(const Framing& _view, const CommonLogic::StarSystem& _system, double _timeSeconds);
+  /// The first visit's composition (M26): D203's view of the home group, or, with no outpost, the
+  /// same scale and turn on the seat's body.
+  [[nodiscard]] MapPose OpeningPose(const SeatFeed& _feed, double _timeSeconds) const;
+  /// Close on _body, as a glide onto it ends (M29): anchored on it, at its group's fit over
+  /// SYSTEM_VIEW_BODY_CLOSE_SHARE, worked out for this frame's view, turned and tilted as _angles.
+  [[nodiscard]] MapPose BodyPose(CommonLogic::BodyId _body, const MapPose& _angles, const CommonLogic::StarSystem& _system,
+                                 double _timeSeconds) const;
+  /// Where Recenter goes: the anchor and the offset of what it centres (M21, M22).
+  /// With _onward, a selection already centred gives way to the Outpost.
+  [[nodiscard]] std::optional<MapPose> RecenterPose(const SeatFeed& _feed, double _timeSeconds, bool _onward) const;
+  /// Where _mark is on the plane at _timeSeconds, as the last frame drew it.
+  [[nodiscard]] std::optional<MapPose> PoseOn(const MapMark& _mark, const SeatFeed& _feed, double _timeSeconds) const;
+  /// The default turn where the view is (M24): D203's in the home group, 0 elsewhere.
+  [[nodiscard]] double DefaultTurn(const CommonLogic::StarSystem& _system, double _timeSeconds);
   [[nodiscard]] double MillimetersAcross() const noexcept;
 
   std::optional<CommonLogic::GroupId> m_home;
@@ -258,10 +291,14 @@ private:
   double m_pixelsPerMillimeter = 1.0;
   bool m_placed = false;
   bool m_panning = false;
-  std::optional<SystemFraming> m_pendingFraming;
-  std::optional<SystemFraming> m_framing;
-  std::optional<Framing> m_pendingView;
+  std::optional<GlideFrame> m_pendingGlide;
   std::optional<MapPose> m_pendingPose;
+  bool m_pendingOpening = false;
+  std::optional<MapPose> m_opening; // the first visit's composition, worked out once
+  std::optional<double> m_homeTurn; // D203's turn, as the composition found it
+  bool m_pendingLevel = false;
+  bool m_levelShown = false;
+  bool m_offTarget = false;
   std::int64_t m_clockMilliseconds = 0;
   int m_pendingZoom = 0;
   bool m_pendingRecenter = false;
