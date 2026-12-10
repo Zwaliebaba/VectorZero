@@ -108,7 +108,15 @@ std::wstring Capitalized(std::wstring _text)
 
 std::wstring ClockText(CommonLogic::SimTime _time, CommonLogic::SimTime _now)
 {
-  return ClockText(_time, _now, CommonLogic::SimDuration::Hours(RUN_START_HOUR));
+  const std::string clock = ClockOf(_time);
+  const std::string today = ClockOf(_now);
+  // "Tue 12:05": the day is the first three letters.
+  if (clock.size() > 4 && today.size() > 4 && clock.compare(0, 3, today, 0, 3) == 0 && (_time - _now).InDays() < 1.0 &&
+      (_now - _time).InDays() < 1.0)
+  {
+    return Widen(std::string_view(clock).substr(4));
+  }
+  return Widen(clock);
 }
 
 std::int64_t RunDay(CommonLogic::SimTime _time, CommonLogic::SimDuration _startSinceMonday) noexcept
