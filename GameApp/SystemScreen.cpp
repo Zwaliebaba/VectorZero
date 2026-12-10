@@ -972,7 +972,8 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
   const float line = _ui.Measure(L"0", _ui.Body(), _width).height;
   const bool actions = _card.hasBase || (_card.canSend && !m_panes.empty()) || _card.answer.has_value();
   // A contact's decide-by, and a cluster's chips (M18, M20).
-  const float extra = (_card.when.empty() ? 0.0f : line) + (_card.members.empty() ? 0.0f : padding * 0.5f + _ui.TargetPixels());
+  const float extra = (_card.when.empty() ? 0.0f : line) + (_card.flight.empty() ? 0.0f : line) +
+                      (_card.members.empty() ? 0.0f : padding * 0.5f + _ui.TargetPixels());
   if (!m_layout.landscape)
   {
     // Portrait: the name and the age on one row, what it is, and the distance and light on one line.
@@ -988,12 +989,6 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
   if (actions)
   {
     height += padding + _ui.TargetPixels() + padding * 0.5f;
-  }
-  else if (_card.isFar && _card.subject == CardSubject::Body)
-  {
-    height +=
-      padding * 0.5f +
-      _ui.Measure(L"Far place: shown as last reported. You can look, not act, until stage B.", _ui.Body(), _width - padding * 2.0f).height;
   }
   return height;
 }
@@ -1041,12 +1036,15 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     _ui.LabelLine({inner.left, y, inner.right, y + line * 1.4f}, upper(_card.report), smallRight,
                   _card.live ? theme.accent : theme.mutedText);
     y += line * 1.4f;
-    _ui.LabelLine({inner.left, y, inner.right, y + line},
-                  _card.isFar && _card.subject == CardSubject::Body ? _card.kind + L" · inspect only" : _card.kind, regular,
-                  theme.mutedText);
+    _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.kind, regular, theme.mutedText);
     y += line;
     _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.distance + L" · " + _card.light + L" light", regular, theme.text);
     y += line;
+    if (!_card.flight.empty())
+    {
+      _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.flight, regular, theme.text);
+      y += line;
+    }
     if (!_card.sitesLine.empty())
     {
       _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.sitesLine, regular, theme.mutedText);
@@ -1100,6 +1098,11 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   _ui.LabelLine({inner.left, y, inner.left + column, y + line}, _card.distance, regular, theme.text);
   _ui.LabelLine({inner.left + column, y, inner.right, y + line}, _card.light, regular, theme.text);
   y += line;
+  if (!_card.flight.empty())
+  {
+    _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.flight, regular, theme.text);
+    y += line;
+  }
   if (!_card.sitesLine.empty())
   {
     // What the survey found, as a compact block under the distance (ADR-040).
@@ -1150,11 +1153,6 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     {
       m_send.Open({std::nullopt, _card.body});
     }
-  }
-  else if (_card.isFar && _card.subject == CardSubject::Body)
-  {
-    _ui.Label({inner.left, y - padding * 0.5f, inner.right, inner.bottom},
-              L"Far place: shown as last reported. You can look, not act, until stage B.", _ui.Body(), theme.mutedText);
   }
 }
 

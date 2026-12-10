@@ -20,8 +20,8 @@ namespace GameApp
 
 /// What the body card says of one body on the system map (D177), worked out from what the seat was
 /// told, the client's system and the rules, without a window, so that tests can hold it (ADR-040).
-/// A far place, outside the home group, is drawn and described as last reported, and in stage A can
-/// be inspected but not acted on (D176).
+/// A far place, outside the home group, is drawn and described as last reported (D176); a ship can be
+/// sent there to survey it or to move, and its card gives the flight time at 1 g (D224).
 /// What a card on the system map is of (Overhaul 2.19, M20).
 enum class CardSubject : std::uint8_t
 {
@@ -49,15 +49,16 @@ struct BodyCard
   std::wstring report;      // "Live", "2 h 4 min old", "No report yet"
   std::wstring distance;    // from the seat: "0.60 AU", "400,000 km"
   std::wstring light;       // the light delay across that distance: "4 min 59 s"
+  std::wstring flight;      // a far place: "Flight at 1 g: 2 days 5 h" from the seat's place (D224); empty where none is found
   std::wstring mapLine;     // the second line of its label on the map: "Home base · live", "Not surveyed", "No report yet"
   // A surveyed body of the home group: what the survey found (ADR-040, after D164's sheet). Empty
   // for a far place and for a body no survey has reached.
   std::wstring sitesLine;          // "6 build sites · 3 free", or "4 build sites, all free · Command up to 4"
   std::wstring surveyLine;         // "Surveyed Tue 10:00 · unclaimed"
   bool live = false;               // the seat is docked here, so what it shows is now
-  bool isFar = false;              // outside the home group: inspect only in stage A (D176)
+  bool isFar = false;              // outside the home group: drawn as last reported (D176)
   bool hasBase = false;            // a base of the player's stands here: "View base"
-  bool canSend = false;            // "Send a ship here" opens D166's send sheet
+  bool canSend = false;            // "Send a ship here" opens D166's send sheet: any body, far ones too (D224)
   std::vector<CardMember> members; // Primary: what its cluster holds, by light from the seat (M18)
   std::wstring when;               // Contact: by when its situation must be answered, as the rail says it
   std::optional<RailJump> answer;  // Contact: the rail's card for its situation, while one is open (M20)

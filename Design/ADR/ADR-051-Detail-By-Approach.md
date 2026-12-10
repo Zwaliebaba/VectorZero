@@ -48,6 +48,10 @@ ADR-050 left the map one continuous view, but its detail still switched by the f
 - **The pointers at the edge** are laid out in the order: the selection, the home base, the contacts with a decision open, the far places, then the other contacts. Each thing is pointed at once.
 - **PageDown and PageUp** step the selection through the contacts with a decision open, the own ships in flight, the seat's place, then every body by distance from the seat. Both wrap. From no selection, PageDown takes the first and PageUp the last. A step opens the card and, as the rail's jump does, recenters on what is off the view (M25).
 
+**A far place's card sends a ship there** (D224). "Send a ship here" is on every body's card, and opens D166's send sheet on it. The sheet already offered survey and move to any body, and refuses a founding outside the home group with its reason, as the rules do. A far place's card adds its flight time at 1 g, planned by `PlanFlight` from the seat's place, or from the home base while the seat is aboard a ship. On the bench's day 2, docked at Cradle, Marrow's reads "Flight at 1 g: 2 days 5 h" and Tessaly Reach's "Flight at 1 g: 16 days 20 h". Before this, a far card had no actions and said "You can look, not act, until stage B."
+
+**The map's use is logged per visit, in `MapUse.csv`** (D225). The client feeds a `MapUseTracker` each frame it draws: whether the System map tab is on screen, and whether a card opened on it, which is a card shown where none was or one of another subject. When a visit ends, the tracker hands over what fell within the visit's wall times, and the row is written beside `Visits.csv`, under the same condition: a run that is saved. Its columns are `visit,start,map_seconds,cards_opened`. The visit is numbered by the file's own rows, as `Visits.csv` numbers its own, and `start` is written as `Visits.csv` writes it, so the two join on either. `Visits.csv` and its pinned header are untouched.
+
 **The three figures come from one function** (2.19). `SceneDistanceText(meters, delay scale)` is `DistanceText` and `DurationText(LightDelay(...))`, the card's own functions, measured from the seat. A tag, a pointer and a card give the same distance and the same light delay at any delay scale. Before this, the tags used the true speed of light measured from home, and agreed with the cards only at a scale of 100.
 
 ## Readings
@@ -67,6 +71,8 @@ Where the design left a choice, this is what was built:
 - **"Live · not surveyed" assumes the seat is in the home group,** which in stage A it always is. A seat far from home would see a stale view, and the line would have to become an age. That is for stage B.
 - **The scale readout keeps its own words.** It uses the same light delay at the same scale, `ScaledLightSeconds`, but formats it to one decimal, as M48's table wants: "0.67 s light", "4.2 min light". `DurationText` would give "4 min", and the readout is a length to read off, not a place to compare with a card.
 - **The cycle holds bodies, not primaries or the star.** M50 lists "the bodies by light from the seat". A primary and the star are still selected by a tap.
+- **The flight time on a far card is from the seat's place,** the same place its distance is from. A survey ship may stand elsewhere; the send sheet gives each ship's own flight.
+- **A tab on screen counts while nothing is drawn.** The client draws on demand, so the time on the map runs from the frame that showed it to the frame that left it, clipped to the visit. The questions and the developer page each end it.
 - **`EdgePointers()` now lists every body pointed at**, in order, not only the far places. `EdgeMarks()` lists marks and bodies together.
 - **The corona's reach moved to the scene**, as `SCENE_CORONA_REACH_SHARE` and `SCENE_CORONA_REACH_MILLIMETERS`, because e is the scene's to compute. The values are unchanged.
 
@@ -102,6 +108,7 @@ The suites:
 | MapScreenTests | 17 of 17 |
 | BaseViewTests | 41 of 41 |
 | MapIntentTests | 6 of 6 |
+| MapUseTests | 3 of 3 |
 | DrawListTests | 11 of 11 |
 | MapCameraTests, MapLabelsTests, MapMarksTests, MapTransitTests, FramingTests, OutpostCuesTests, VisitTrackerTests, GestureRecognizerTests | all |
 
@@ -117,7 +124,10 @@ Mutations each failed the test meant to catch them:
 - placing the marks' tags last fails `TheScoutIsTaggedFirst`;
 - not pointing at the selection first fails `TheSelectionAndTheHomeBaseArePointedAtFirst`;
 - the true speed of light on a far place's tag fails `TheFiguresAgree`;
-- dropping "Live · not surveyed" fails `AnUnsurveyedHomeBodyIsLive`.
+- dropping "Live · not surveyed" fails `AnUnsurveyedHomeBodyIsLive`;
+- keeping a far card's send off fails `AFarPlacesCardSendsAShipThere` and `AFarPlaceIsShownAsLastReported`.
+
+**`Client.cpp` and `Main.cpp` were not compiled here.** They need DirectWrite and the Windows headers; the map-use log's wiring in them was reviewed, and its tracker and file are tested on their own.
 
 **`ShapePS.hlsl` was not compiled here.** There is no shader compiler on the Linux stand-in, so the chord's pixel shader was reviewed but not built. CI's shader step compiles it. The preview renderer draws a chord as a capless line, so the captures show its shape but not its blending.
 

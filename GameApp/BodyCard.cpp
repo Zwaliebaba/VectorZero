@@ -2,6 +2,7 @@
 
 #include "BodyCard.h"
 
+#include "Flight.h"
 #include "LightDelay.h"
 #include "Module.h"
 #include "OutpostState.h"
@@ -151,8 +152,25 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
     }
   }
 
-  // In stage A a far place is inspected, not acted on (D176); in the home group a ship can be sent.
-  card.canSend = !card.isFar;
+  // A ship can be sent anywhere: to a far place to survey it or to move there, as the rules allow;
+  // the send sheet says why a founding there waits (D224). A far place's card gives how long a flight
+  // at 1 g takes there from the seat's place, or from the home base while the seat is aboard a ship.
+  card.canSend = true;
+  if (card.isFar)
+  {
+    const std::optional<CommonLogic::BodyId> from = !_seat.flight.has_value() ? std::optional<CommonLogic::BodyId>{_seat.body}
+                                                    : !_outposts.empty()      ? std::optional<CommonLogic::BodyId>{_outposts.front()}
+                                                                              : std::nullopt;
+    if (from.has_value() && from->index < _system.BodyCount() && *from != _body)
+    {
+      if (const std::optional<CommonLogic::Flight> flight =
+            CommonLogic::PlanFlight(_system, *from, _body, _now, {CommonLogic::MILLI_G_PER_G, std::nullopt});
+          flight.has_value())
+      {
+        card.flight = L"Flight at 1 g: " + DurationText(flight->arrival - flight->departure);
+      }
+    }
+  }
   return card;
 }
 

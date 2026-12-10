@@ -788,6 +788,7 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 
 *Evidence,* in place of the raid plans and `Events.log` beside `Beliefs.log` for every event:
 - `Visits.csv`;
+- `MapUse.csv`, for question 4: each visit's time on the System map tab and the cards opened there (D225);
 - the `first-session` row of `Milestones.csv`;
 - `Tools/G0Report`: days returned, visits a day, and the median visit by day;
 - the run's `Events.log` beside `Beliefs.log`, for the scout and the day-9 raid.

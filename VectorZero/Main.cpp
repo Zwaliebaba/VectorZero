@@ -3,6 +3,7 @@
 #include "Client.h"
 #include "DevControls.h"
 #include "HostedRun.h"
+#include "MapUse.h"
 #include "Order.h"
 #include "RunFile.h"
 #include "RunHost.h"
@@ -94,6 +95,13 @@ int WINAPI wWinMain(_In_ HINSTANCE _instance, _In_opt_ HINSTANCE /*_previousInst
   client.SetVisitLog(
     [&client, &run](const CommonLogic::VisitRecord& _record) {
       static_cast<void>(GameApp::AppendVisit(client.Options().runFolder, _record, CommonLogic::RunStartSinceMonday(run.Brief().system)));
+    });
+  // MapUse.csv beside it, a row a visit: the system map's time on screen and the cards opened (D225).
+  client.SetMapUseLog(
+    [&client, &run](CommonLogic::SimTime _start, const GameApp::MapUse& _use)
+    {
+      static_cast<void>(
+        GameApp::AppendMapUse(client.Options().runFolder, _start, _use, CommonLogic::RunStartSinceMonday(run.Brief().system)));
     });
 
   return client.Run(_instance, _showCommand);

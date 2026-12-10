@@ -98,6 +98,9 @@
     <ClCompile Include="VisitLogTests.cpp">
       <Filter>Visits</Filter>
     </ClCompile>
+    <ClCompile Include="MapUseTests.cpp">
+      <Filter>Visits</Filter>
+    </ClCompile>
     <ClCompile Include="VisitTrackerTests.cpp">
       <Filter>Visits</Filter>
     </ClCompile>

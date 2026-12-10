@@ -208,6 +208,7 @@
     <ClInclude Include="MapMarks.h" />
     <ClInclude Include="MapScreen.h" />
     <ClInclude Include="MapTransit.h" />
+    <ClInclude Include="MapUse.h" />
     <ClInclude Include="MapSubject.h" />
     <ClInclude Include="OfferSheet.h" />
     <ClInclude Include="OpportunityRail.h" />
@@ -266,6 +267,7 @@
     <ClCompile Include="MapMarks.cpp" />
     <ClCompile Include="MapScreen.cpp" />
     <ClCompile Include="MapTransit.cpp" />
+    <ClCompile Include="MapUse.cpp" />
     <ClCompile Include="MapSubject.cpp" />
     <ClCompile Include="OfferSheet.cpp" />
     <ClCompile Include="OpportunityRail.cpp" />

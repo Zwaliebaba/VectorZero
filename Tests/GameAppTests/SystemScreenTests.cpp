@@ -8,6 +8,7 @@
 #include "PerspectiveCamera.h"
 #include "DrawList.h"
 #include "Framing.h"
+#include "Flight.h"
 #include "Input.h"
 #include "LightDelay.h"
 #include "MapMarks.h"
@@ -536,8 +537,10 @@ public:
     Assert::IsTrue(bench.screen.Zoom().Subject() == bench.veil);
   }
 
-  TEST_METHOD(AFarPlacesCardHasNoActionsInStageA)
+  TEST_METHOD(AFarPlacesCardSendsAShipThere)
   {
+    // D224: a far place's card offers "Send a ship here", for survey and move, and the send sheet
+    // opens on it; it has no base to view.
     for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
     {
       SystemBench bench(viewport);
@@ -549,9 +552,12 @@ public:
       const GameApp::BodyCard card = bench.screen.ShownCard().value_or(GameApp::BodyCard{});
       Assert::IsTrue(card.isFar);
       Assert::IsFalse(card.hasBase);
-      Assert::IsFalse(card.canSend);
-      Assert::IsFalse(bench.Shows(L"Send a ship here"), L"D176: a far place is inspected, not acted on, in A");
+      Assert::IsTrue(card.canSend);
       Assert::IsFalse(bench.Shows(L"View base ↗"));
+      Assert::IsTrue(bench.Shows(card.flight), L"Its flight time at 1 g is on the card");
+      static_cast<void>(bench.Tap(L"Send a ship here"));
+      const std::optional<GameApp::SendRequest> sending = bench.screen.Sending();
+      Assert::IsTrue(sending.has_value() && sending->to == std::optional<CommonLogic::BodyId>{bench.marrow});
     }
   }
 
@@ -691,12 +697,19 @@ public:
     Assert::IsTrue(unsurveyed.sitesLine.empty() && unsurveyed.surveyLine.empty(), L"An unsurveyed card stays as it was");
   }
 
-  TEST_METHOD(AFarPlaceIsInspectedNotActedOn)
+  TEST_METHOD(AFarPlaceIsShownAsLastReported)
   {
     SystemBench bench(SYSTEM_TABLET);
     const GameApp::BodyCard card = Card(bench, bench.marrow);
     Assert::IsTrue(card.isFar);
-    Assert::IsFalse(card.canSend || card.hasBase);
+    Assert::IsTrue(card.canSend && !card.hasBase, L"D224: a ship can be sent, to survey it or to move");
+    // D224: the flight at 1 g from the seat's place, as the rules plan it.
+    const std::optional<CommonLogic::Flight> flight =
+      CommonLogic::PlanFlight(bench.valen, bench.cradle, bench.marrow, bench.now, {CommonLogic::MILLI_G_PER_G, std::nullopt});
+    Assert::IsTrue(flight.has_value());
+    Assert::AreEqual(L"Flight at 1 g: " + GameApp::DurationText(flight.has_value() ? flight->arrival - flight->departure : SimDuration{}),
+                     card.flight);
+    Assert::IsTrue(Card(bench, bench.veil).flight.empty(), L"Only a far place's card gives it");
     Assert::AreEqual(std::wstring(L"Far group · not surveyed"), card.kind);
     Assert::AreEqual(std::wstring(L"0.61 AU"), card.distance,
                      L"Marrow, 0.6 AU from Hollin, seen from Cradle 2 million km sunward of it (D195)");
