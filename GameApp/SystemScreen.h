@@ -89,6 +89,12 @@ public:
     m_asked = Ask{Ask::Kind::Body, {}, _body};
   }
 
+  /// Selects _mark on the map and moves nothing, as a chip of a card does (Overhaul 2.19, M18).
+  void ChooseMark(const MapMark& _mark) noexcept
+  {
+    m_map.SelectMark(_mark);
+  }
+
   /// The next frame glides back out to the map, as the "System map" tab does.
   void ZoomOut() noexcept
   {
@@ -202,6 +208,9 @@ private:
   void ShowSend(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const Frame& _frame, CommonLogic::SimDuration _startSinceMonday,
                 SystemScreenResult& _result);
   [[nodiscard]] float CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _card, float _width) const;
+  /// A cluster's members as 9 mm chips along _row, or, where they do not all fit, one button that
+  /// opens them in a popover (M18). A chip selects its member and moves nothing.
+  void ShowMembers(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, const BodyCard& _card);
 
   std::deque<Pane> m_panes; // a deque, so that a pane's BaseFeed, which its orders point at, never moves
   // The seat's own items of the rail: the raids', and the opportunities' (ADR-033).
@@ -218,6 +227,8 @@ private:
   bool m_railOpen = false;                          // in portrait, the rail's sheet is open over the map
   bool m_railCollapsed = false;                     // in landscape, the Operations panel is folded, on every tab (ADR-047)
   bool m_viewBase = false;                          // the card's "View base" was pressed on this frame
+  std::optional<RailJump> m_cardJump;               // the card's "Answer" was pressed on this frame
+  std::optional<MapMark> m_chosenMember;            // a chip of the card was pressed on this frame
   std::optional<CommonLogic::GroupId> m_homeGroup;
   std::optional<MapPose> m_mapPose; // where the player left the map, exactly (Overhaul 2.19, M27, M29)
   std::optional<PendingJump> m_pendingJump;

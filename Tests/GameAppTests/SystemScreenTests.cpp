@@ -21,11 +21,13 @@
 #include "SeatText.h"
 #include "ShipKind.h"
 #include "SimTime.h"
+#include "Situation.h"
 #include "StarSystem.h"
 #include "SystemScene.h"
 #include "SystemScreen.h"
 #include "SystemView.h"
 #include "SystemZoom.h"
+#include "Track.h"
 #include "TopBar.h"
 #include "Tuning.h"
 #include "Units.h"
@@ -141,6 +143,31 @@ public:
     const GameApp::SystemScreenResult result = screen.Show(m_ui, m_ui.Bounds(), Feed(), orders, wallMilliseconds);
     m_ui.End();
     return result;
+  }
+
+  /// A scout seen now, half an AU out from Cradle and burning hard for it, and the situation Cradle's
+  /// governor raised about it, to be answered within a day.
+  void HearScout(CommonLogic::ForceId _scout)
+  {
+    const CommonLogic::Vec2 cradleAt = valen.BodyPositionAt(cradle, now.InSeconds());
+    const CommonLogic::Vec2 out = {CommonLogic::METERS_PER_AU * 0.5, 0.0};
+    CommonLogic::TrackReport track;
+    track.contact = _scout;
+    track.inView = true;
+    track.lightLeft = now;
+    track.positionMeters = cradleAt + out;
+    track.accelerationMetersPerSecondSquared = out * (-9.81 / out.Length());
+    track.brightness = CommonLogic::Brightness::HardBurn;
+    track.strengthLowPoints = 1;
+    track.strengthHighPoints = 2;
+    view.Receive(track, now);
+    CommonLogic::Situation situation;
+    situation.about = {CommonLogic::SituationKind::UnknownContactInbound, cradle.index};
+    situation.contact = _scout;
+    situation.observation = CommonLogic::Observation{now, track.positionMeters, CommonLogic::Brightness::HardBurn, false};
+    situation.opened = now;
+    situation.actBy = now + SimDuration::Hours(24);
+    Hear(CommonLogic::SituationReport{REGION, situation}, now);
   }
 
   /// A later report of Cradle, with a Lab standing on site 4 beside D94's start.
@@ -1841,6 +1868,146 @@ public:
     const NeuronClient::Point after = InWindow(bench, *moved);
     Assert::IsTrue(std::hypot(after.x - drawn.x, after.y - drawn.y) > bench.Interface().TargetPixels(),
                    L"Cradle moved further than a target on the frame the tap was read in");
+  }
+
+  static const GameApp::SceneDisc* DiscOf(const SystemBench& _bench, BodyId _body)
+  {
+    const std::vector<GameApp::SceneDisc>& discs = _bench.screen.Map().Scene().discs;
+    const auto disc = std::ranges::find(discs, std::optional<BodyId>{_body}, &GameApp::SceneDisc::body);
+    return disc != discs.end() ? &*disc : nullptr;
+  }
+
+  TEST_METHOD(HollinTheStarAndAContactHaveCards)
+  {
+    // Overhaul 2.19, M20: Hollin's card says what it is, with no actions; the star's says it is the
+    // star; a contact's carries its rail card, its decide-by and its answer.
+    constexpr CommonLogic::ForceId SCOUT{9};
+    SystemBench bench(SYSTEM_TABLET);
+    bench.HearScout(SCOUT);
+    bench.OnTheMap();
+    const auto hollin = std::ranges::find(bench.screen.Map().Scene().discs, GameApp::SceneDiscKind::Primary, &GameApp::SceneDisc::kind);
+    Assert::IsTrue(hollin != bench.screen.Map().Scene().discs.end());
+    static_cast<void>(bench.TapAt(InWindow(bench, *hollin)));
+    const std::optional<GameApp::BodyCard>& card = bench.screen.ShownCard();
+    Assert::IsTrue(card.has_value() && card->subject == GameApp::CardSubject::Primary);
+    Assert::AreEqual(std::wstring(L"Hollin"), card.has_value() ? card->name : std::wstring());
+    Assert::AreEqual(std::wstring(L"Giant planet · centre of the home group"), card.has_value() ? card->kind : std::wstring());
+    Assert::AreEqual(std::wstring(L"Live"), card.has_value() ? card->report : std::wstring(), L"The seat is in its group");
+    Assert::IsFalse(bench.Shows(L"View base ↗") || bench.Shows(L"Send a ship here"), L"No errand fits a giant");
+
+    bench.OnTheStar();
+    Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->subject == GameApp::CardSubject::Star);
+    Assert::IsTrue(bench.Shows(L"VALEN") && bench.Shows(L"The star"));
+    Assert::IsFalse(bench.Shows(L"Far place: shown as last reported. You can look, not act, until stage B."));
+
+    bench.screen.ChooseMark(GameApp::MapMark{GameApp::MapMarkKind::Track, SCOUT.index, {}});
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Frame());
+    const std::optional<GameApp::BodyCard>& contact = bench.screen.ShownCard();
+    Assert::IsTrue(contact.has_value() && contact->subject == GameApp::CardSubject::Contact);
+    Assert::IsTrue(contact.has_value() && contact->answer.has_value() && contact->answer->kind == GameApp::RailJump::Kind::Answer);
+    Assert::IsTrue(contact.has_value() && contact->when.starts_with(L"Decide by"), L"Its decide-by, as the rail says it");
+    static_cast<void>(bench.Tap(L"Answer"));
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering, L"Answered where the rail answers it: Cradle's planet screen");
+  }
+
+  TEST_METHOD(ASecondTapEntersOnlyWhenTheViewHasNotMoved)
+  {
+    // M15: a second tap on an owned outpost enters it, but only if the camera has not moved between
+    // the two taps; otherwise it is a first tap.
+    {
+      SystemBench bench(SYSTEM_TABLET);
+      bench.OnTheMap();
+      const GameApp::SceneDisc* cradle = DiscOf(bench, bench.cradle);
+      Assert::IsTrue(cradle != nullptr);
+      const NeuronClient::Point at = InWindow(bench, *cradle);
+      static_cast<void>(bench.TapAt(at));
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map, L"A first tap selects");
+      static_cast<void>(bench.TapAt(at));
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering, L"A second tap enters");
+    }
+    {
+      SystemBench bench(SYSTEM_TABLET);
+      bench.OnTheMap();
+      static_cast<void>(bench.TapAt(InWindow(bench, *DiscOf(bench, bench.cradle))));
+      bench.Press(NeuronClient::Key::Left);
+      static_cast<void>(bench.TapAt(InWindow(bench, *DiscOf(bench, bench.cradle))));
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map, L"The view moved: a first tap again");
+      Assert::IsTrue(bench.screen.Map().SelectedBody() == bench.cradle);
+      static_cast<void>(bench.TapAt(InWindow(bench, *DiscOf(bench, bench.cradle))));
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
+    }
+  }
+
+  TEST_METHOD(AClustersCardListsItsMoonsAsChipsAndTheSelectionSurvivesFolding)
+  {
+    // M18, M19: zoomed out until Cradle folds into Hollin, Cradle's card stays; a tap on the cluster
+    // selects Hollin, whose card lists Cradle as a chip, and the chip selects it and moves nothing.
+    SystemBench bench(SYSTEM_TABLET);
+    bench.OnTheMap();
+    bench.screen.ChooseMark(GameApp::MapMark{GameApp::MapMarkKind::Body, bench.cradle.index, {}});
+    static_cast<void>(bench.Frame());
+    for (int press = 0; press < 30 && !DiscOf(bench, bench.cradle)->foldedInto.has_value(); ++press)
+    {
+      bench.Press(NeuronClient::Key::Minus);
+    }
+    const GameApp::SceneDisc* cradle = DiscOf(bench, bench.cradle);
+    Assert::IsTrue(cradle != nullptr && cradle->foldedInto.has_value(), L"Cradle folds into Hollin");
+    Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->body == bench.cradle, L"A zoom never closes the card");
+
+    const GameApp::SceneDisc& hollin = bench.screen.Map().Scene().discs[cradle->foldedInto.value_or(0)];
+    static_cast<void>(bench.TapAt(InWindow(bench, hollin)));
+    const std::optional<GameApp::BodyCard>& card = bench.screen.ShownCard();
+    Assert::IsTrue(card.has_value() && card->subject == GameApp::CardSubject::Primary, L"A tap on the cluster selects the primary");
+    Assert::IsTrue(card.has_value() && std::ranges::any_of(card->members,
+                                                           [&](const GameApp::CardMember& _member) {
+                                                             return _member.mark.kind == GameApp::MapMarkKind::Body &&
+                                                                    _member.mark.index == bench.cradle.index;
+                                                           }));
+    const GameApp::MapPose before = bench.screen.Map().Camera().Shown();
+    if (!bench.Shows(L"Cradle"))
+    {
+      static_cast<void>(bench.Tap(std::format(L"{} moons ▸", card.has_value() ? card->members.size() : 0)));
+    }
+    static_cast<void>(bench.Tap(L"Cradle"));
+    static_cast<void>(bench.Settle());
+    Assert::IsTrue(bench.screen.Map().SelectedBody() == bench.cradle, L"The chip selects its member");
+    Assert::IsTrue(bench.screen.Map().Camera().Shown() == before, L"And moves nothing");
+  }
+
+  TEST_METHOD(ARailJumpArrivesAtItsSubject)
+  {
+    // M25: a jump to a place without a base goes out to the map as the player left it, selects the
+    // place and recenters on it, by an arc, when it is off the view; the old-light hint selects the
+    // contact held most recently in view.
+    constexpr CommonLogic::ForceId SCOUT{9};
+    SystemBench bench(SYSTEM_TABLET);
+    bench.HearScout(SCOUT);
+    bench.OnTheMap();
+    const GameApp::MapPose left = bench.screen.Map().Camera().Shown();
+    static_cast<void>(bench.Key(1));
+    static_cast<void>(bench.Settle());
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
+
+    bench.screen.Jump({GameApp::RailJump::Kind::Place, 0, bench.marrow});
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Leaving);
+    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    Assert::IsTrue(bench.screen.Map().Camera().Shown() == left, L"The pose is restored");
+    Assert::IsTrue(bench.screen.Map().SelectedBody() == bench.marrow, L"The place is selected");
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Map().Camera().ArcMilliseconds().has_value(), L"Marrow is off the view: an arc to it");
+    static_cast<void>(bench.Settle());
+    Assert::IsTrue(bench.screen.Map().Camera().Target().anchor ==
+                     GameApp::MapAnchor{GameApp::MapAnchorKind::Body, static_cast<std::uint16_t>(bench.marrow.index)},
+                   L"Recentered on Marrow");
+
+    bench.screen.Jump({GameApp::RailJump::Kind::Map, 0, std::nullopt});
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Frame());
+    const std::optional<GameApp::MapMark> selected = bench.screen.Map().Selected();
+    Assert::IsTrue(selected.has_value() && selected->kind == GameApp::MapMarkKind::Track && selected->index == SCOUT.index,
+                   L"The old-light hint's subject is the contact held most recently in view");
   }
 };
 

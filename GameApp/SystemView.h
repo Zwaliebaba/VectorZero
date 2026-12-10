@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BodyCard.h"
 #include "Framing.h"
 #include "MapMarks.h"
 #include "MapScreen.h"
@@ -128,14 +129,45 @@ public:
   /// Selects _body without moving the view, or clears the selection (D177).
   void Select(std::optional<CommonLogic::BodyId> _body) noexcept
   {
-    m_pendingSelect = _body.has_value() ? std::optional<std::int32_t>{_body->index} : std::optional<std::int32_t>{-1};
+    m_pendingSelect = _body.has_value() ? std::optional<MapMark>{MapMark{MapMarkKind::Body, _body->index, {}}} : std::nullopt;
+  }
+  /// Selects _mark, or clears the selection. With _reveal, once no glide is under way, the view
+  /// recenters on it if it is off the view (M25).
+  void SelectMark(std::optional<MapMark> _mark, bool _reveal = false) noexcept
+  {
+    m_pendingSelect = _mark;
+    m_pendingReveal = _reveal && _mark.has_value();
+  }
+  /// Selects the contact held most recently in view, and reveals it as SelectMark does: the old-light
+  /// hint's subject (M25). Nothing when no contact is held.
+  void SelectNewestContact() noexcept
+  {
+    m_pendingNewestContact = true;
   }
   /// The body selected, counting a selection asked for and not yet drawn.
   [[nodiscard]] std::optional<CommonLogic::BodyId> SelectedBody() const noexcept;
-  /// What is selected: a body, a ship of the seat's or a contact.
+  /// What is selected: a body, a group's primary, the star, a ship of the seat's or a contact,
+  /// counting a selection asked for and not yet drawn.
   [[nodiscard]] std::optional<MapMark> Selected() const noexcept
   {
-    return m_selected;
+    return m_pendingSelect.has_value() ? *m_pendingSelect : m_selected;
+  }
+
+  /// A ship or a contact as the last frame drew it: its name, its line and where it is believed to be.
+  struct MarkFacts
+  {
+    std::wstring name;
+    std::wstring line;
+    CommonLogic::Vec2 worldMeters;
+  };
+  /// The facts of the selected ship or contact, as the last frame drew it; none for anything else.
+  [[nodiscard]] std::optional<MarkFacts> SelectedFacts() const;
+
+  /// While a group's primary is selected: the moons folded into it and the ships and contacts inside
+  /// its target, as the last frame drew them, in order of light from the seat (M18).
+  [[nodiscard]] const std::vector<CardMember>& Members() const noexcept
+  {
+    return m_members;
   }
 
   /// Opens the legend beside _anchor, a button the system screen drew.
@@ -271,6 +303,8 @@ private:
     MapMark mark;
     std::optional<NeuronClient::Point> pixel; // in the window
     CommonLogic::Vec2 worldMeters;
+    std::wstring name;
+    std::wstring line;
   };
 
   /// What the last frame drew at _window: an edge pointer, then a mark within half a target, then
@@ -331,8 +365,12 @@ private:
   bool m_swallowTwoFingers = false;
   std::optional<std::int64_t> m_swallowWheelSince;
   bool m_pendingRecenter = false;
-  std::optional<std::int32_t> m_pendingSelect; // -1 clears
+  std::optional<std::optional<MapMark>> m_pendingSelect; // holding none clears
+  bool m_pendingReveal = false;
+  bool m_pendingNewestContact = false;
   std::optional<MapMark> m_selected;
+  std::optional<MapPose> m_tapPose; // the view as it stood when a tap chose the selection (M15)
+  std::vector<CardMember> m_members;
   NeuronClient::Rect m_legendAnchor;
   bool m_openLegend = false;
   std::wstring m_scaleLabel;
