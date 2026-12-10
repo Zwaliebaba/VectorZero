@@ -69,6 +69,10 @@ Checked on Linux with a stand-in for `vstest.console.exe`, a script that lists s
 
 The Windows run, with the real vstest and its console logger's own wording, is CI's.
 
+## Amended by ADR-053 (10 December 2026)
+
+The tests now run in three x64 legs, each a job of its own: the client's suites on one, and the logic suites split between two by a hash of each test's name. Each leg packs its own part into shards as above, from a durations file of its own. A pull request leaves out `SweepTests`, and main runs them. That is the one exception to "the slow tests stay as they are", and it is the owner's decision of 10 December 2026. clang-tidy is two jobs, each linting half of the files.
+
 ## What this forecloses
 
 - **Tests run concurrently, in separate processes.** A test that touches the file system uses a folder named for that test, under the temp directory, and no other test uses that folder. On every branch open when this was written, all four tests that write files already do: `VectorZeroSaveArchiveTests`, `VectorZeroRunFileTests`, `VectorZeroVisitsTest` and `VectorZeroTruthTest`. No checker enforces this, so it is a review rule. The same goes for anything else process-wide and outside the process, such as a named mutex, a registry key or a fixed port.
