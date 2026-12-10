@@ -16,6 +16,8 @@ The owner paused development on 7 December 2026, with stage A short of gate G0. 
 
 **The continuous system map lands before G0** (D219 to D225, approved 10 December 2026). It removes the framing menu and makes the map one view to zoom, pan, turn and tilt, in four pull requests in order: the camera core, the continuous map, detail by approach, and the art pass against its checklist. `Overhaul.md` 2.19 has each one's scope and what makes it done. The owner's hardware runs, its H1 to H9, follow the art pass and come before G0.
 
+**B's foundations begin before G0's newcomer plays** (D237, 10 December 2026). The owner's device runs and review of the 3D view still come first, and the build they leave is the one whose format-13 save SB.2 lifts. G0's newcomer is held and plays A and B together through day 28, judged against G0 and G1B in one test. B's foundations are SB.12, SB.8 on a fixture and SB.2, in that order: SB.2 waits for the build the device runs leave, so that its fixture is written by the build A is frozen at. SB.1's retune reads the owner's own runs' logs until the combined test's are in.
+
 The UI review's item 2, the tablet's body over the stats, was fixed on 9 December 2026 (ADR-047). Its other leftovers wait for after G0. SB.1, which touches no code of the game, is begun beside G0 (2.2).
 
 **On main.** Each stage A task, with the pull requests that built it:
