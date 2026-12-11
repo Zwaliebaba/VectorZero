@@ -572,11 +572,21 @@ const OrderRecord* PlaceView::FindOrder(std::uint64_t _order) const noexcept
 
 PlaceView::PlanKnown PlaceView::PlanOf(PlaceId _colony) const
 {
+  return KnownOf(OrderKind::SetPlan, _colony);
+}
+
+PlaceView::PlanKnown PlaceView::SupplyRuleOf(PlaceId _region) const
+{
+  return KnownOf(OrderKind::SetSupplyRule, _region);
+}
+
+PlaceView::PlanKnown PlaceView::KnownOf(OrderKind _kind, PlaceId _recipient) const
+{
   // The records are in the order of their ids, which is the order the plans were sent and land in.
   PlanKnown known;
   for (const OrderRecord& record : m_orders)
   {
-    if (record.order.kind != OrderKind::SetPlan || record.order.recipient != _colony)
+    if (record.order.kind != _kind || record.order.recipient != _recipient)
     {
       continue;
     }

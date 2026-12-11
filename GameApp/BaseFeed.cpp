@@ -53,6 +53,28 @@ using CommonLogic::SimTime;
   return CommonLogic::HighestLevel(ModuleKind::Command);
 }
 
+/// When an order drafted now lands and when its result is heard, in words; nothing when it was not drafted.
+[[nodiscard]] std::wstring LandsText(const std::optional<CommonLogic::OrderMoments>& _moments, SimTime _now,
+                                     CommonLogic::SimDuration _startSinceMonday)
+{
+  return _moments.has_value()
+           ? std::format(L"Arrives there {}. You hear the result from {}.", ClockText(_moments->lands, _now, _startSinceMonday),
+                         ClockText(_moments->resultKnown, _now, _startSinceMonday))
+           : std::wstring{};
+}
+
+/// An order for _region's supply rule: keep _keepDays of its own output and send the rest to _sendTo
+/// (SB.4). The plan's other half keeps its defaults, which the server checks as valid and then ignores.
+[[nodiscard]] CommonLogic::OrderRequest SupplyRuleOrder(CommonLogic::PlaceId _region, std::int32_t _keepDays, CommonLogic::PlaceId _sendTo)
+{
+  CommonLogic::OrderRequest request;
+  request.kind = CommonLogic::OrderKind::SetSupplyRule;
+  request.recipient = _region;
+  request.plan.keepDays = _keepDays;
+  request.plan.sendTo = _sendTo;
+  return request;
+}
+
 } // namespace
 
 std::vector<std::wstring> BaseFeed::Gives(ModuleKind _kind, std::int32_t _level)
@@ -188,6 +210,19 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
       news.section = RailSection::News;
       news.title = L"Your plan was not taken";
       news.detail = L"It reached the governor, who could not take it. The plan in force stands.";
+      news.at = record.resultKnown;
+      m_news.push_back(std::move(news));
+      continue;
+    }
+    // A supply rule that could not be taken, at home: the rule in force stands (SB.4).
+    if (order.kind == CommonLogic::OrderKind::SetSupplyRule && order.recipient == m_report->region && m_report->state.atHome &&
+        record.lapsed)
+    {
+      m_refusalsHeard.push_back(order.id);
+      RailItem news;
+      news.section = RailSection::News;
+      news.title = L"Your supply rule was not taken";
+      news.detail = L"It could not be taken where it landed. The rule in force stands.";
       news.at = record.resultKnown;
       m_news.push_back(std::move(news));
       continue;
@@ -358,19 +393,59 @@ std::optional<ColonyPlan> BaseFeed::PlanNow() const
     plan.sent = known.sent;
   }
   plan.sendTo = L"home";
-  if (plan.inForce.sendTo != m_names.homeRegion && m_names.view != nullptr && m_names.system != nullptr)
+  if (plan.inForce.sendTo != m_names.homeRegion)
   {
     // Another region of the empire: named for the body of its outpost, as the seat last heard of it.
-    for (const CommonLogic::OutpostReading& base : m_names.view->Outposts())
+    if (const std::wstring name = BodyNameOf(plan.inForce.sendTo); !name.empty())
     {
-      if (base.report.region == plan.inForce.sendTo && base.report.body.index < m_names.system->BodyCount())
-      {
-        plan.sendTo = L"to " + Widen(m_names.system->BodyAt(base.report.body).name);
-        break;
-      }
+      plan.sendTo = L"to " + name;
     }
   }
   return plan;
+}
+
+std::wstring BaseFeed::BodyNameOf(CommonLogic::PlaceId _region) const
+{
+  if (m_names.view == nullptr || m_names.system == nullptr)
+  {
+    return {};
+  }
+  for (const CommonLogic::OutpostReading& base : m_names.view->Outposts())
+  {
+    if (base.report.region == _region && base.report.body.index < m_names.system->BodyCount())
+    {
+      return Widen(m_names.system->BodyAt(base.report.body).name);
+    }
+  }
+  return {};
+}
+
+std::optional<SupplyRuleKnown> BaseFeed::SupplyNow() const
+{
+  // Home's, once the seat knows a colony to send to: a region of the empire other than this one, whose
+  // outposts are all governed (SB.3).
+  if (m_names.governed || !m_report.has_value() || !m_report->state.atHome || m_names.view == nullptr)
+  {
+    return std::nullopt;
+  }
+  SupplyRuleKnown supply;
+  for (const CommonLogic::OutpostReading& base : m_names.view->Outposts())
+  {
+    const CommonLogic::PlaceId region = base.report.region;
+    if (region != m_report->region && std::ranges::find(supply.targets, region, &SupplyTarget::region) == supply.targets.end())
+    {
+      const std::wstring name = BodyNameOf(region);
+      supply.targets.push_back({region, name.empty() ? std::wstring(L"a colony") : name});
+    }
+  }
+  if (supply.targets.empty())
+  {
+    return std::nullopt;
+  }
+  const CommonLogic::PlaceView::PlanKnown known = m_names.view->SupplyRuleOf(m_report->region);
+  supply.inForce = known.confirmed;
+  supply.sent = known.sent;
+  return supply;
 }
 
 BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
@@ -386,6 +461,7 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
     return snapshot;
   }
   snapshot.plan = PlanNow();
+  snapshot.supply = SupplyNow();
   const CommonLogic::OutpostState& state = m_report->state;
   snapshot.commandLevel = state.Level(ModuleKind::Command);
   snapshot.queueSlots = state.QueueSlots();
@@ -809,14 +885,24 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     orders.planLands = [this, _orders, _now, planOrder]
     {
       const std::optional<ColonyPlan> plan = PlanNow();
-      const std::optional<CommonLogic::OrderMoments> moments =
-        plan.has_value() ? _orders.Draft(planOrder(plan->inForce)) : std::optional<CommonLogic::OrderMoments>{};
-      return moments.has_value()
-               ? std::format(L"Arrives there {}. You hear the result from {}.", ClockText(moments->lands, _now, m_names.startSinceMonday),
-                             ClockText(moments->resultKnown, _now, m_names.startSinceMonday))
-               : std::wstring{};
+      return LandsText(plan.has_value() ? _orders.Draft(planOrder(plan->inForce)) : std::optional<CommonLogic::OrderMoments>{}, _now,
+                       m_names.startSinceMonday);
     };
     orders.setPlan = [_orders, planOrder](const CommonLogic::GovernorPlan& _plan) { return _orders.Submit(planOrder(_plan)).has_value(); };
+  }
+  // Home's supply rule (SB.4, ADR-057): sent to its own region, where it lands as it is sent.
+  if (!m_names.governed && m_report->state.atHome)
+  {
+    orders.supplyRuleLands = [this, _orders, _now, region]
+    {
+      const std::optional<SupplyRuleKnown> supply = SupplyNow();
+      return LandsText(supply.has_value() ? _orders.Draft(SupplyRuleOrder(region, CommonLogic::SUPPLY_KEEP_DAYS_CHOICES.front(),
+                                                                          supply->targets.front().region))
+                                          : std::optional<CommonLogic::OrderMoments>{},
+                       _now, m_names.startSinceMonday);
+    };
+    orders.setSupplyRule = [_orders, region](std::int32_t _keepDays, CommonLogic::PlaceId _sendTo)
+    { return _orders.Submit(SupplyRuleOrder(region, _keepDays, _sendTo)).has_value(); };
   }
   return orders;
 }

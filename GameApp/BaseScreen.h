@@ -5,6 +5,7 @@
 #include "EventRail.h"
 #include "OfferSheet.h"
 #include "PlanSheet.h"
+#include "SupplySheet.h"
 #include "RequestSheet.h"
 #include "SendSheet.h"
 #include "SiteSheet.h"
@@ -60,6 +61,7 @@ struct BaseLayout
   std::optional<NeuronClient::Rect> title;             // inside the system screen: the name and its stats (D179)
   std::optional<NeuronClient::Rect> queueConstruction; // inside the system screen: "+ Queue construction" (D180)
   std::optional<NeuronClient::Rect> plan;              // a governed colony's plan, in its place (SB.9)
+  std::optional<NeuronClient::Rect> supplyRule;        // home's supply rule, under its ships (SB.4)
 };
 
 /// How far the fingers of one pinch must close, as a share of how far apart they started, before the
@@ -125,6 +127,16 @@ public:
   [[nodiscard]] const CommonLogic::GovernorPlan& PlanEdit() const noexcept
   {
     return m_plan.Edit();
+  }
+  /// Whether home's supply-rule sheet is open (SB.4, ADR-057).
+  [[nodiscard]] bool SupplyOpen() const noexcept
+  {
+    return m_supply.IsOpen();
+  }
+  /// The rule as edited on the supply-rule sheet: its keepDays and sendTo.
+  [[nodiscard]] const CommonLogic::GovernorPlan& SupplyEdit() const noexcept
+  {
+    return m_supply.Edit();
   }
   /// The request whose sheet is open, while one is (SB.6).
   [[nodiscard]] std::optional<std::uint32_t> Requesting() const noexcept
@@ -192,6 +204,8 @@ private:
   [[nodiscard]] float QueuePanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const;
   void ShowQueuePanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   [[nodiscard]] float ShipsPanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const;
+  /// Whether the ships panel ends in home's supply rule: at home, once the seat knows a colony.
+  [[nodiscard]] static bool SupplyRow(const BaseSnapshot& _base) noexcept;
   void ShowShipsPanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   /// "+ Queue construction" (D180): the site sheet on the first free site, or, with none free, a
   /// picker of the upgrades the built sites offer.
@@ -208,7 +222,8 @@ private:
   AnswerSheet m_answer;
   OfferSheet m_offer;
   RequestSheet m_request;
-  PlanSheet m_plan; // a governed colony's plan (SB.9)
+  PlanSheet m_plan;     // a governed colony's plan (SB.9)
+  SupplySheet m_supply; // home's supply rule (SB.4)
   SendSheet m_send;
   std::optional<std::uint32_t> m_sendAnswers; // the request the send sheet's send answers, opened by its Alter (D243)
   bool m_offersSystem = false;

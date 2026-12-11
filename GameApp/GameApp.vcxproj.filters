@@ -54,6 +54,9 @@
     <ClInclude Include="SendSheet.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="SupplySheet.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="RaidRail.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -234,6 +237,9 @@
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="SendSheet.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="SupplySheet.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="RaidRail.cpp">

@@ -315,6 +315,37 @@ public:
     Assert::IsTrue(universe.Colonies()[0].plan == colony.plan);
     Assert::IsTrue(universe.Ships()[1].state == GameLogic::ShipState::Docked);
   }
+
+  // SB.4, ADR-057: the seat knows home's rule from its own orders, as it knows a colony's plan: sent
+  // until its result is heard, then in force; one that lapses leaves the rule in force standing.
+  TEST_METHOD(TheSeatKnowsHomesRuleFromItsOrders)
+  {
+    Game game = ColonyAndFreighter();
+    GameLogic::Universe& universe = game.universe;
+    const CommonLogic::PlaceId colony = universe.Colonies()[0].region;
+    Assert::IsTrue(!universe.View(game.seat).SupplyRuleOf(game.region).confirmed.has_value());
+    const std::optional<std::uint64_t> sent = universe.Submit(game.seat, RuleOrder(game.region, 4, colony));
+    Assert::IsTrue(sent.has_value());
+    CommonLogic::PlaceView::PlanKnown known = universe.View(game.seat).SupplyRuleOf(game.region);
+    Assert::IsTrue(known.sent.has_value() && known.sent->keepDays == 4 && !known.confirmed.has_value(), L"Sent");
+    Assert::IsTrue(!universe.View(game.seat).PlanOf(game.region).sent.has_value(), L"Not a plan");
+
+    const CommonLogic::OrderRecord* record = universe.View(game.seat).FindOrder(sent.value_or(0));
+    Assert::IsTrue(record != nullptr);
+    Assert::IsTrue(universe.AdvanceTo(record->drafted.resultKnown));
+    known = universe.View(game.seat).SupplyRuleOf(game.region);
+    Assert::IsTrue(known.confirmed.has_value() && known.confirmed->keepDays == 4 && known.confirmed->sendTo == colony, L"Taken");
+    Assert::IsTrue(!known.sent.has_value());
+    Assert::IsTrue(universe.SupplyRuleOf(game.region) == GameLogic::SupplyRule{game.region, 4, colony});
+
+    // To itself, the rule lapses: the one in force stands.
+    const std::optional<std::uint64_t> lapses = universe.Submit(game.seat, RuleOrder(game.region, 7, game.region));
+    Assert::IsTrue(lapses.has_value());
+    Assert::IsTrue(universe.AdvanceTo(universe.Now() + SimDuration::Hours(3)));
+    known = universe.View(game.seat).SupplyRuleOf(game.region);
+    Assert::IsTrue(known.confirmed.has_value() && known.confirmed->keepDays == 4 && !known.sent.has_value(), L"The rule in force stands");
+    Assert::IsTrue(universe.SupplyRuleOf(game.region) == GameLogic::SupplyRule{game.region, 4, colony});
+  }
 };
 
 } // namespace GameLogicTests

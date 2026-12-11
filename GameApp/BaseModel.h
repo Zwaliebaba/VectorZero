@@ -292,6 +292,23 @@ struct ColonyPlan
   std::wstring sendTo;                           // where the surplus goes, in words: "home"
 };
 
+/// A region a supply rule may send the surplus to: a colony the seat knows, named for its outpost's body.
+struct SupplyTarget
+{
+  CommonLogic::PlaceId region;
+  std::wstring name; // "Splint"
+};
+
+/// Home's supply rule as the seat knows it (D148, ADR-057): from the seat's own records of its rule
+/// orders (PlaceView::SupplyRuleOf), not from a report. Of each plan only keepDays and sendTo mean
+/// anything. Home has no rule until one is taken, and keeps all it makes.
+struct SupplyRuleKnown
+{
+  std::optional<CommonLogic::GovernorPlan> inForce; // the last taken
+  std::optional<CommonLogic::GovernorPlan> sent;    // a later rule on its way, its result not yet heard
+  std::vector<SupplyTarget> targets;                // the colonies it may send to, never empty
+};
+
 /// The plan in a line: "Grow · Mine 3 · keep 2 days, the rest home".
 [[nodiscard]] std::wstring PlanText(const CommonLogic::GovernorPlan& _plan, const std::wstring& _sendTo);
 
@@ -334,6 +351,9 @@ struct BaseSnapshot
   // A governed colony's (SB.3, SB.9): its governor builds by the plan, and the seat sets the plan, not
   // the builds (D101). Nothing at a base the seat runs itself.
   std::optional<ColonyPlan> plan;
+  // The supply rule of a region the seat runs itself, once it knows a colony to send to (SB.4); the
+  // planet screen sets it at home.
+  std::optional<SupplyRuleKnown> supply;
 
   [[nodiscard]] std::int32_t SitesUsed() const noexcept;
   /// The entry of the queue that builds on _site, if any: one level at a time per site.
@@ -604,6 +624,20 @@ struct BaseOrders
   bool SetPlan(const CommonLogic::GovernorPlan& _plan) const
   {
     return setPlan ? setPlan(_plan) : false;
+  }
+
+  /// The supply rule of a region the seat runs itself (SB.4, ADR-057): when a rule sent now lands and
+  /// its result is heard, in words, and sending one to keep _keepDays and send the rest to _sendTo
+  /// (OrderKind::SetSupplyRule). True when sent.
+  std::function<std::wstring()> supplyRuleLands;
+  std::function<bool(std::int32_t, CommonLogic::PlaceId)> setSupplyRule;
+  [[nodiscard]] std::wstring SupplyRuleLands() const
+  {
+    return supplyRuleLands ? supplyRuleLands() : std::wstring{};
+  }
+  bool SetSupplyRule(std::int32_t _keepDays, CommonLogic::PlaceId _sendTo) const
+  {
+    return setSupplyRule ? setSupplyRule(_keepDays, _sendTo) : false;
   }
 };
 
