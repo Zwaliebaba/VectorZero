@@ -1,6 +1,6 @@
 # ADR-054 — The save carried into B
 
-Status: accepted for review, 10 December 2026. SB.2, the save carried forward (D142), begun ahead of G0's newcomer by D237. The owner chose on 10 December 2026 to fix stage A's format at main's format 13 now, rather than after the device runs.
+Status: accepted for review, 10 December 2026; amended by SB.10 (ADR-058): a lifted run gains B's raid on the colony in `HostedRun::Restore`, not in the loader, which still lifts format 13 byte for byte. SB.2, the save carried forward (D142), begun ahead of G0's newcomer by D237. The owner chose on 10 December 2026 to fix stage A's format at main's format 13 now, rather than after the device runs.
 
 ## Context
 

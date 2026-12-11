@@ -372,15 +372,25 @@ RaiderForces ApplyRaidPlan(Universe& _universe, const RaidPlan& _plan, const Com
 
   for (const Raid& raid : _plan.raids)
   {
-    const std::optional<CommonLogic::ForceId> force =
-      universe.AddForceInFlight(RAIDER_EMPIRE, raid.strengthPoints, forces.base, raid.target, raid.start, ProfileOf(raid));
-    if (!force.has_value() || !universe.SetHome(*force, forces.base) || !universe.SetAcceptedOdds(*force, raid.odds))
+    const std::optional<CommonLogic::ForceId> force = FlyRaid(universe, forces.base, raid);
+    if (!force.has_value())
     {
       throw std::logic_error("a raid of the plan cannot be flown");
     }
     forces.raids.push_back(*force);
   }
   return forces;
+}
+
+std::optional<CommonLogic::ForceId> FlyRaid(Universe& _universe, CommonLogic::BodyId _base, const Raid& _raid)
+{
+  const std::optional<CommonLogic::ForceId> force =
+    _universe.AddForceInFlight(RAIDER_EMPIRE, _raid.strengthPoints, _base, _raid.target, _raid.start, ProfileOf(_raid));
+  if (!force.has_value() || !_universe.SetHome(*force, _base) || !_universe.SetAcceptedOdds(*force, _raid.odds))
+  {
+    return std::nullopt;
+  }
+  return force;
 }
 
 std::string FormatRaidPlan(const RaidPlan& _plan, const CommonLogic::StarSystem& _system)

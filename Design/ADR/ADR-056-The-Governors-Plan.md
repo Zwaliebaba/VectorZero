@@ -49,5 +49,5 @@ Stage A has the parts the plan acts through: `Universe::OrderBuild` and `OrderSh
 A region with a supply rule set by `SetSupplyRule` is looked at every hour too, by the same event kind. `IsConsistent` now requires one pending look for every colony and every region with a rule. The keep is `Universe::KeepTenths`, shared with the freighter, and is summed over the region's outposts; at a colony, with one outpost, it is unchanged. The plan's `sendTo` is acted on only by freighters based at the colony, since a freighter loads only at its base.
 - **No screen sets the plan.** SB.9's planet screen sends `SetPlan` and draws `PlanOf`; until then the order is reachable only from code.
 - **The "new project?" request** when the project is done is SB.6's.
-- **The model's sacked colony waits**; a colony is not sacked until SB.10's raid, and that rule comes with it.
+- **The model's sacked colony waits**; a colony is not sacked until SB.10's raid, and that rule comes with it. *Done by SB.10 (ADR-058): `BuildByPlan` returns while the colony's output is stopped.*
 - **The tie-break and the Depot's day and a half** are the model's, and are kept so that the retune can compare logs with it; neither is the owner's decision beyond D240's adoption.

@@ -37,13 +37,15 @@ struct FirstWeek
   CommonLogic::SeatId seat{};
   CommonLogic::SensorId commandSensor{};
 
-  // The raiders' base and its raids: raids[0] the scout of day 3, raids[1] the raid of week 2.
+  // The raiders' base and its raids: raids[0] the scout of day 3, raids[1] the raid of week 2, and
+  // raids[2] B's raid on the colony at Marrow, of day 24 (SB.10).
   RaiderForces raiders{};
 };
 
 /// The indices of the scripted raids in FirstWeek::raiders.raids.
 inline constexpr std::size_t FIRST_WEEK_SCOUT = 0;
 inline constexpr std::size_t FIRST_WEEK_RAID = 1;
+inline constexpr std::size_t FIRST_WEEK_COLONY_RAID = 2;
 
 /// The bearing of the raiders' base from Hollin's centre at the start of the run, in Valen's frame,
 /// counted from its x axis towards its y axis. The base is a distant moon of Hollin, retrograde
@@ -63,9 +65,14 @@ inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_BEARING_DEGREES = 90;
 
 /// D122's scripted raids as a raid plan (section 14's vocabulary, S4.9's machinery): the scout,
 /// leaving the base at 10:00 on day 3, and the raid of week 2, leaving at 10:00 on day 9, each at
-/// 1 g to Cradle. Its base lies RAIDER_BASE_FROM_HOLLIN_AU from Hollin's centre, at
+/// 1 g to Cradle; and B's raid on the colony, leaving at 10:00 on day 24 at 1 g to Marrow (D213).
+/// Its base lies RAIDER_BASE_FROM_HOLLIN_AU from Hollin's centre, at
 /// FIRST_WEEK_RAIDER_BASE_BEARING_DEGREES. _system is Valen, which names Cradle.
 [[nodiscard]] RaidPlan FirstWeekRaidPlan(const CommonLogic::StarSystem& _system, std::uint64_t _seed);
+
+/// _plan applied to _universe, a universe of Valen, as the first week applies its own: the base a
+/// retrograde moon of Hollin at the plan's placement (D193), and the plan's raids from it.
+RaiderForces ApplyFirstWeekRaids(Universe& _universe, const RaidPlan& _plan);
 
 /// Builds the first week's world in Valen at sim time 0, from the run's seed and stream: D94's start
 /// on Cradle with Command's store full, Command's sensor and the seat there, the raiders hostile
@@ -73,5 +80,11 @@ inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_BEARING_DEGREES = 90;
 /// at Marrow.
 [[nodiscard]] FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream,
                                       std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+
+/// A first week whose universe was lifted from stage A's save gains B's raid on the colony, which
+/// A's build never planned (SB.2's rule, SB.10): it waits at the base as a new run's does, and its
+/// id replaces raids[FIRST_WEEK_COLONY_RAID], which a fresh week names for its own universe. False,
+/// and nothing added, when the raid has already left by the plan or cannot be flown.
+bool CarryIntoStageB(FirstWeek& _week, std::uint64_t _seed);
 
 } // namespace GameLogic

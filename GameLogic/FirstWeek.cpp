@@ -80,7 +80,32 @@ RaidPlan FirstWeekRaidPlan(const CommonLogic::StarSystem& _system, std::uint64_t
   plan.raids.push_back(raid(CommonLogic::SCOUT_LAUNCH_DAY, CommonLogic::SCOUT_LAUNCH_HOUR, CommonLogic::SCOUT_STRENGTH_POINTS));
   plan.raids.push_back(
     raid(CommonLogic::WEEK_TWO_RAID_LAUNCH_DAY, CommonLogic::WEEK_TWO_RAID_LAUNCH_HOUR, CommonLogic::WEEK_TWO_RAID_STRENGTH_POINTS));
+  Raid onColony = raid(CommonLogic::COLONY_RAID_LAUNCH_DAY, CommonLogic::COLONY_RAID_LAUNCH_HOUR, CommonLogic::COLONY_RAID_STRENGTH_POINTS);
+  onColony.target = Body(_system, "Marrow");
+  plan.raids.push_back(onColony);
   return plan;
+}
+
+RaiderForces ApplyFirstWeekRaids(Universe& _universe, const RaidPlan& _plan)
+{
+  return ApplyRaidPlan(_universe, _plan, FirstWeekBaseOrbit(_plan.base), Hollin(_universe.System()));
+}
+
+bool CarryIntoStageB(FirstWeek& _week, std::uint64_t _seed)
+{
+  Universe& universe = _week.universe;
+  const Raid raid = FirstWeekRaidPlan(universe.System(), _seed).raids.at(FIRST_WEEK_COLONY_RAID);
+  if (raid.start <= universe.Now() || _week.raiders.raids.size() <= FIRST_WEEK_COLONY_RAID)
+  {
+    return false;
+  }
+  const std::optional<CommonLogic::ForceId> force = FlyRaid(universe, _week.raiders.base, raid);
+  if (!force.has_value())
+  {
+    return false;
+  }
+  _week.raiders.raids[FIRST_WEEK_COLONY_RAID] = *force;
+  return true;
 }
 
 FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths)
@@ -121,8 +146,7 @@ FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t
   // The raiders, with their base and D122's two raids.
   universe.SetHostile(PLAYER_EMPIRE, RAIDER_EMPIRE);
   universe.SetRaider(RAIDER_EMPIRE);
-  const RaidPlan plan = FirstWeekRaidPlan(valen, _seed);
-  week.raiders = ApplyRaidPlan(universe, plan, FirstWeekBaseOrbit(plan.base), Hollin(valen));
+  week.raiders = ApplyFirstWeekRaids(universe, FirstWeekRaidPlan(valen, _seed));
 
   // D120's stream, from the end of the first session; what is found is found at Marrow.
   const SimTime firstSessionEnds = SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES);

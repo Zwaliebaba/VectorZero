@@ -1403,6 +1403,11 @@ void Governor::BuildByPlan(Universe& _universe)
   }
   const CommonLogic::GovernorPlan plan = colony->plan;
   const std::uint32_t outpost = colony->outpost;
+  // A sacked colony waits while its output is stopped, and builds again at its next look after.
+  if (_universe.m_world.SettlementAt(_universe.m_outposts[outpost].SettlementOf()).OutputStoppedAt(_universe.Now()))
+  {
+    return;
+  }
 
   // What the plan's supply rule keeps of each good: so many days of the region's own output, never
   // less than the store's reserve (D216), as a freighter keeps it (SB.4). A cost is paid only from
