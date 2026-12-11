@@ -93,8 +93,9 @@ public:
   [[nodiscard]] std::vector<ResearchOffer> ResearchOffers(CommonLogic::SimTime _now) const;
 
   /// Every send that fits _request at _now (SA.3, D166): each docked ship of the base, to each body
-  /// of the system but its own, on each errand its kind does. Each is planned on the client's map,
-  /// and refused for what the seat can tell from its report and its view; the rest is the server's.
+  /// of the system but its own, on each errand its kind does, and from home a new governor of each
+  /// temperament to each colony (SB.7, D113). Each is planned on the client's map, and refused for
+  /// what the seat can tell from its report and its view; the rest is the server's.
   [[nodiscard]] std::vector<SendOption> SendOptions(const SendRequest& _request, CommonLogic::SimTime _now) const;
 
   /// The base view's orders through the seat's: a build or a cancel, as an order to the outpost's
