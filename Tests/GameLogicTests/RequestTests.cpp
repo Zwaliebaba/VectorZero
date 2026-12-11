@@ -492,8 +492,9 @@ public:
     Assert::IsTrue(before >= colonyMaterials);
     Assert::IsTrue(game.universe.AdvanceTo(lands + SimDuration::Seconds(1)));
     Assert::IsTrue(StoreTenths(game.universe, colony, CommonLogic::Resource::Materials) >= before + order.cargoMaterialsTenths - 1);
-    Assert::IsTrue(game.universe.Ships()[order.ship].state == GameLogic::ShipState::Flying);
-    Assert::IsTrue(game.universe.Ships()[order.ship].flight.has_value() && game.universe.Ships()[order.ship].flight->to == game.cradle);
+    const GameLogic::Ship& freighter = game.universe.Ships()[order.ship];
+    Assert::IsTrue(freighter.state == GameLogic::ShipState::Flying);
+    Assert::IsTrue(freighter.flight.has_value() && freighter.flight->to == game.cradle);
   }
 
   // SB.6: a cargo goes from a freighter at its base to a settlement of another region, is something and
