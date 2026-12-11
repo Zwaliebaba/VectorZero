@@ -444,6 +444,37 @@ public:
     Assert::IsTrue(arrival - sighted.value_or(arrival) >= SimDuration::Days(2) - SimDuration::Minutes(10));
   }
 
+  // D213: B's raid on the colony, one point, leaves the base at 10:00 on day 24 for Marrow and lands
+  // late on day 26, 3.1's 22:38 within an hour; Command's sensor at Cradle sees it leave, more than a
+  // day before it lands.
+  TEST_METHOD(TheColonyRaidLeavesOnDayTwentyFourForMarrow)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    Assert::AreEqual(std::size_t{3}, week.raiders.raids.size());
+    const CommonLogic::ForceId raid = week.raiders.raids[GameLogic::FIRST_WEEK_COLONY_RAID];
+    const GameLogic::Force& truth = week.universe.Truth().ForceAt(raid);
+    Assert::AreEqual(CommonLogic::COLONY_RAID_STRENGTH_POINTS, truth.strengthPoints);
+    const SimTime launch = FirstWeekTime(CommonLogic::COLONY_RAID_LAUNCH_DAY, CommonLogic::COLONY_RAID_LAUNCH_HOUR);
+    Assert::IsTrue(truth.flight.has_value() && truth.flight->departure == launch && truth.flight->to == week.marrow);
+    const SimTime arrival = truth.flight.has_value() ? truth.flight->arrival : SimTime{};
+    Assert::AreEqual(0.0, (arrival - FirstWeekTime(26, 22, 38)).InHours(), 1.0);
+
+    const std::optional<SimTime> sighted = FirstSighting(week, raid, launch, launch + SimDuration::Hours(1), SimDuration::Minutes(1));
+    Assert::IsTrue(sighted.has_value());
+    Assert::IsTrue(arrival - sighted.value_or(arrival) >= SimDuration::Days(1));
+  }
+
+  // With no colony on Marrow the raid lands on a body nobody holds: nothing is besieged there, and the
+  // run stays consistent through it (a load checks it).
+  TEST_METHOD(TheColonyRaidFindsNothingWhereNoColonyIsFounded)
+  {
+    GameLogic::FirstWeek week = MakeWeek();
+    const SimTime lands = FirstWeekTime(27, 12);
+    Assert::IsTrue(week.universe.AdvanceTo(lands));
+    Assert::IsFalse(week.universe.Truth().SettlementAtBody(week.marrow).has_value());
+    Assert::IsTrue(SaveAndLoad(week.universe).Save().Bytes() == week.universe.Save().Bytes());
+  }
+
   // D122: a guard ship at Cradle, answering the scout in person, holds. The scout counts the guard,
   // dug in behind Defences 1, at two points against its one (D135: the dug-in points are Defences'),
   // refuses battle and goes home; the guard loses nothing and no siege starts. Without the guard or

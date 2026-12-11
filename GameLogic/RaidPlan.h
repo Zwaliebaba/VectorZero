@@ -8,6 +8,7 @@
 #include "StarSystem.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -104,6 +105,11 @@ RaiderForces ApplyRaidPlan(RulersDesk& _desk, const RaidPlan& _plan);
 /// scenario applies its scripted raids (SA.4, ADR-033), with the base a moon of Hollin (D193).
 RaiderForces ApplyRaidPlan(Universe& _universe, const RaidPlan& _plan, const CommonLogic::Orbit& _baseOrbit,
                            std::optional<CommonLogic::GroupId> _baseParent = std::nullopt);
+
+/// _raid as a raider force in _universe whose home is _base: docked there until it leaves at its
+/// start, then flying to its target on its profile, with its own accepted odds. Nothing, when its
+/// flight cannot be flown.
+std::optional<CommonLogic::ForceId> FlyRaid(Universe& _universe, CommonLogic::BodyId _base, const Raid& _raid);
 
 /// _plan as the text of a raid-plan file (ADR-014): a seed line, a base line, and a line for each
 /// raid. Bodies are named as _system names them.

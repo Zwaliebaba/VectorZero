@@ -8,6 +8,7 @@
 #include "StageASave.h"
 #include "Tuning.h"
 #include "Universe.h"
+#include "World.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +17,7 @@
 #include <ios>
 #include <iterator>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -123,6 +125,44 @@ public:
       bytes[FORMAT_OFFSET] = format;
       Assert::IsFalse(Load(std::move(bytes)).has_value());
     }
+  }
+
+  // SB.10 by SB.2's rule: A's save planned no raid on the colony, so the lifted run gains B's, waiting
+  // at the base to leave for Marrow at 10:00 on day 24; restored again from its own save, it has it
+  // once.
+  TEST_METHOD(ALiftedRunGainsTheRaidOnTheColony)
+  {
+    const auto colonyRaids = [](const std::vector<std::byte>& _bytes)
+    {
+      auto reader = NeuronCore::SaveArchive::ForReading(_bytes);
+      const std::optional<GameLogic::Universe> universe = GameLogic::Universe::Load(reader);
+      if (!universe.has_value())
+      {
+        throw std::logic_error("The save was refused.");
+      }
+      const GameLogic::World& world = universe->Truth();
+      const std::optional<CommonLogic::BodyId> marrow = universe->System().FindBody("Marrow");
+      std::size_t count = 0;
+      for (std::size_t index = 0; index < world.ForceCount(); ++index)
+      {
+        const GameLogic::Force& force = world.ForceAt(CommonLogic::ForceId{static_cast<std::uint16_t>(index)});
+        if (force.empire == GameLogic::RAIDER_EMPIRE && force.flight.has_value() && force.flight->to == marrow &&
+            force.flight->departure == FirstWeekTime(CommonLogic::COLONY_RAID_LAUNCH_DAY, CommonLogic::COLONY_RAID_LAUNCH_HOUR) &&
+            force.strengthPoints == CommonLogic::COLONY_RAID_STRENGTH_POINTS)
+        {
+          ++count;
+        }
+      }
+      return count;
+    };
+    Assert::AreEqual(std::size_t{0}, colonyRaids(StageABytes()));
+
+    GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(run.Restore(StageABytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+    const std::vector<std::byte> lifted = run.SaveBytes();
+    Assert::AreEqual(std::size_t{1}, colonyRaids(lifted));
+    Assert::IsTrue(run.Restore(lifted, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
+    Assert::AreEqual(std::size_t{1}, colonyRaids(run.SaveBytes()));
   }
 
   // The run host lifts it as a run of the first week, says it was lifted, and logs the pause it is

@@ -130,7 +130,8 @@ public:
   TEST_METHOD(MinesIceWorksHabitatsAndDepotsGiveTheirTables)
   {
     Assert::AreEqual(std::int64_t{60}, CommonLogic::MineMaterialsPerDayTenths(1));
-    Assert::AreEqual(std::int64_t{180}, CommonLogic::MineMaterialsPerDayTenths(8));
+    Assert::AreEqual(std::int64_t{110}, CommonLogic::MineMaterialsPerDayTenths(5)); // D214
+    Assert::AreEqual(std::int64_t{140}, CommonLogic::MineMaterialsPerDayTenths(8));
     Assert::AreEqual(std::int64_t{20}, CommonLogic::IceWorksPropellantPerDayTenths(1));
     Assert::AreEqual(std::int64_t{70}, CommonLogic::IceWorksPropellantPerDayTenths(8));
     Assert::AreEqual(std::int64_t{0}, CommonLogic::MineMaterialsPerDayTenths(0));

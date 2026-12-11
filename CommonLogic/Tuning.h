@@ -379,8 +379,9 @@ inline constexpr std::int32_t MODULE_LEVELS_PER_STAFF = 2;
 inline constexpr std::array<std::int32_t, 6> HABITAT_STAFF = {4, 8, 13, 19, 26, 34};
 
 /// What a Mine and an Ice works add to their region's pool each day, in whole units, level 1 first.
-/// Provisional (Overhaul.md 3.1, tuned on G0).
-inline constexpr std::array<std::int64_t, 8> MINE_MATERIALS_PER_DAY = {6, 8, 9, 10, 12, 14, 16, 18};
+/// Provisional (Overhaul.md 3.1, tuned on G0). The Mine's is D214's flatter curve, set on SB.1's run
+/// for B's build and the whole game (D153, D242): A's was 12, 14, 16 and 18 from level 5.
+inline constexpr std::array<std::int64_t, 8> MINE_MATERIALS_PER_DAY = {6, 8, 9, 10, 11, 12, 13, 14};
 inline constexpr std::array<std::int64_t, 8> ICE_WORKS_PROPELLANT_PER_DAY = {2, 3, 3, 4, 4, 5, 6, 7};
 
 /// What each settlement with a base uses of its region's propellant each day, for its industry, in
@@ -546,6 +547,12 @@ inline constexpr std::int32_t SCOUT_STRENGTH_POINTS = 1;
 inline constexpr std::int64_t WEEK_TWO_RAID_LAUNCH_DAY = 9;
 inline constexpr std::int64_t WEEK_TWO_RAID_LAUNCH_HOUR = 10;
 inline constexpr std::int32_t WEEK_TWO_RAID_STRENGTH_POINTS = 2;
+/// B's raid on the colony (D150, D213): strength 1, leaving the base at 10:00 on day 24 for Marrow,
+/// where SB.1's model founds the colony, at 1 g. Against nothing it besieges and sacks; against
+/// Defences 1 or one guard ship it holds.
+inline constexpr std::int64_t COLONY_RAID_LAUNCH_DAY = 24;
+inline constexpr std::int64_t COLONY_RAID_LAUNCH_HOUR = 10;
+inline constexpr std::int32_t COLONY_RAID_STRENGTH_POINTS = 1;
 
 /// The guard of the raiders' base: the fewest section 14 allows. Nothing in stage A strikes it.
 inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_GUARD_POINTS = 2;
