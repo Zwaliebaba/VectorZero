@@ -1,6 +1,6 @@
 # ADR-070 — The chamberlain's hints for stage B's firsts
 
-Status: proposed, 11 December 2026, for the owner's review. SB.11 (D118): the charter, the first far report, the first request and the first convoy.
+Status: accepted, 11 December 2026: the owner took the drafts and the model's figures as they stand (D252 to D254). SB.11 (D118): the charter, the first far report, the first request and the first convoy.
 
 ## Context
 
@@ -29,7 +29,7 @@ Stage B's firsts break the obvious triggers of that rule:
 - **The far founding** is the seat's first SendShip with errand Found to a body in another group, not refused or lapsed.
 - **The first cargo** is its first SendCargo.
 
-**The charter and the first request wait `STAGE_B_HINTS_FROM_DAYS` (7) into the run.** Stage A's week then keeps D184's hints alone. The newcomer test now asserts that no B kind is seen in A's first session.
+**The charter and the first request wait `STAGE_B_FROM_DAYS` (7) into the run.** Stage A's week then keeps D184's hints alone. The newcomer test now asserts that no B kind is seen in A's first session.
 
 **Charter (D90, D108).** Shown from the gate until the far founding is sent or a base in another group is heard of. Its steps use the client's own rules, so the hint never points at an order the run would refuse:
 1. Reach's items in order (`REACH_RESEARCH`: settler, freighter, charter), skipping any researched, queued or sent. Each is checked with `ResearchRefusalFor`: below the Lab level its tier needs, the hint asks for the Lab; while that level is queued, or the item is refused for another reason, it waits.
@@ -54,11 +54,13 @@ It points at the colony's planet screen, where SB.9's plan stands.
 ## What it forecloses
 
 - **Convoys the governors run themselves under the supply rule leave the seat no record, and are not hinted.**
-- **The gate is a time, not an event.** If the owner marks stage B's start in the run, the gate should read that instead.
+- **The gate is a time, not an event.** `STAGE_B_FROM_DAYS` is where stage B starts in a run; if the owner ever marks stage B's start in the run itself, the gate should read that instead.
 - **The first far report's hint does not come back** if the colony is lost: the colony's reading stays in the view.
 
-## Owner's questions
+## The owner's answers
 
-- **The gate.** Is a week after the start right for the charter and the first request? If Splint's found request stays in stage A (#126), its hint waits for day 8 under this gate.
-- **The far report's leaving.** Is two summaries after the founding right, if the plan is never set? The figure is the model's guess.
-- **The texts.** All of them are drafts, in `GameApp/ChamberlainRail.cpp`.
+The owner's choices of 11 December 2026:
+- **The gate** is a week after the start (D252). Splint comes only from stage B (D248), so its found request never falls in A's week.
+- **The far report's hint** leaves two summaries after the founding if the plan is never set (D253).
+- **Convoys the governors run themselves** are not hinted (D254).
+- **The texts** in `GameApp/ChamberlainRail.cpp` stand as drafted.

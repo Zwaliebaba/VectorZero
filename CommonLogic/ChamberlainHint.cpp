@@ -485,7 +485,7 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
 
   // Stage B's firsts (SB.11, ADR-070). The charter and the first request wait for a week into the run,
   // so that stage A's week keeps D184's hints alone.
-  const bool stageB = _now >= SimTime::Start() + SimDuration::Days(STAGE_B_HINTS_FROM_DAYS);
+  const bool stageB = _now >= SimTime::Start() + SimDuration::Days(STAGE_B_FROM_DAYS);
   const std::span<const RequestReading> requests = _view.Requests();
   if (stageB && !requests.empty())
   {

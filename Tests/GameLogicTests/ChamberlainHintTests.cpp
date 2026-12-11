@@ -166,7 +166,7 @@ public:
     : system(CommonLogic::MakeValen()),
       cradle(system.FindBody("Cradle").value_or(CommonLogic::BodyId{})),
       marrow(system.FindBody("Marrow").value_or(CommonLogic::BodyId{})),
-      now(SimTime::Start() + SimDuration::Days(CommonLogic::STAGE_B_HINTS_FROM_DAYS + 1))
+      now(SimTime::Start() + SimDuration::Days(CommonLogic::STAGE_B_FROM_DAYS + 1))
   {
     home.outpost = 0;
     home.body = cradle;
@@ -277,7 +277,7 @@ public:
   TEST_METHOD(TheCharterWaitsAWeekAndWalksReachInOrder)
   {
     StageBBench bench;
-    bench.now = SimTime::Start() + SimDuration::Days(CommonLogic::STAGE_B_HINTS_FROM_DAYS) - SimDuration::Minutes(1);
+    bench.now = SimTime::Start() + SimDuration::Days(CommonLogic::STAGE_B_FROM_DAYS) - SimDuration::Minutes(1);
     bench.HearHome();
     Assert::IsFalse(bench.Find(HintKind::Charter).has_value(), L"Not in stage A's week");
     bench.now += SimDuration::Minutes(1);
