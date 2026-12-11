@@ -579,8 +579,13 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         (m_names.view != nullptr &&
          std::ranges::any_of(m_names.view->Outposts(), [&](const CommonLogic::OutpostReading& _base) { return _base.report.body == to; }));
       const bool known = own || (m_names.view != nullptr && m_names.view->FindSurvey(to) != nullptr);
+      // A colony of the seat's is a base in a region not this one's, as the system map reads it (SB.3).
+      // A ship of the home base docked at home may carry it a new governor (D113, D157).
+      const bool governs = m_report->state.atHome && ship.body == m_report->body && m_names.view != nullptr &&
+                           std::ranges::any_of(m_names.view->Outposts(), [&](const CommonLogic::OutpostReading& _base)
+                                               { return _base.report.body == to && _base.report.region != m_report->region; });
       // A send of one errand, one way, and one for each temperament of governor where it founds a
-      // colony under the charter.
+      // colony under the charter, or carries a new governor to one.
       std::vector<std::pair<CommonLogic::ShipErrand, std::optional<CommonLogic::Temperament>>> sends;
       for (const CommonLogic::ShipErrand errand : errands)
       {
@@ -593,6 +598,13 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
           continue;
         }
         sends.emplace_back(errand, std::nullopt);
+      }
+      if (governs)
+      {
+        for (const CommonLogic::Temperament temperament : CommonLogic::TEMPERAMENTS)
+        {
+          sends.emplace_back(CommonLogic::ShipErrand::Govern, temperament);
+        }
       }
       for (const auto& [errand, temperament] : sends)
       {
@@ -631,7 +643,7 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         {
           option.lands = flight->arrival;
           option.propellantTenths = CommonLogic::PropellantChargeTenths(*flight, std::max(1, CommonLogic::ShipStrengthPoints(ship.kind)));
-          if (option.temperament.has_value())
+          if (errand == CommonLogic::ShipErrand::Found && option.temperament.has_value())
           {
             option.materialsTenths = CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT;
             option.propellantTenths += CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT;
