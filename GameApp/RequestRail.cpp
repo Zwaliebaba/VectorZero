@@ -119,6 +119,17 @@ using CommonLogic::SimDuration;
 
 } // namespace
 
+RailJump RequestJump(const CommonLogic::RequestReport& _report)
+{
+  RailJump jump{RailJump::Kind::Request, _report.request};
+  if (_report.about.kind == RequestKind::Project)
+  {
+    // A project is altered on its colony's plan sheet (SB.9), so its sheet opens on the colony's planet screen.
+    jump.body = _report.body;
+  }
+  return jump;
+}
+
 std::vector<RailItem> RequestRailItems(const SeatFeed& _feed)
 {
   std::vector<RailItem> items;
@@ -142,12 +153,7 @@ std::vector<RailItem> RequestRailItems(const SeatFeed& _feed)
       item.decideBy = reading.report.about.raidArrives;
     }
     item.lightLeft = reading.report.about.drafted;
-    item.jump = {RailJump::Kind::Request, reading.report.request};
-    if (reading.report.about.kind == RequestKind::Project)
-    {
-      // A project is altered on its colony's plan sheet (SB.9), so its sheet opens on the colony's planet screen.
-      item.jump.body = reading.report.body;
-    }
+    item.jump = RequestJump(reading.report);
     items.push_back(std::move(item));
   }
   return items;
