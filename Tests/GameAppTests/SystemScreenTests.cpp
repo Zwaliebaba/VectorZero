@@ -566,6 +566,34 @@ public:
     }
   }
 
+  TEST_METHOD(SplintJoinsTheMapMidSessionAtStageB)
+  {
+    // D248, ADR-063: at stage B the brief names Valen with Splint, and the client remakes its system in
+    // place, mid-session, with a card up. Every body keeps its id, and Splint is drawn and chosen.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      bench.OnTheMap();
+      bench.screen.ChooseBody(bench.marrow);
+      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+      const auto drawsSplint = [&] {
+        return std::ranges::any_of(bench.screen.Map().Scene().discs,
+                                   [](const GameApp::SceneDisc& _disc) { return _disc.name == L"Splint"; });
+      };
+      Assert::IsFalse(drawsSplint());
+      bench.valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::ValenWithSplint);
+      bench.brief.system = CommonLogic::SystemKind::ValenWithSplint;
+      static_cast<void>(bench.Frame());
+      Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->body == bench.marrow);
+      Assert::IsTrue(drawsSplint());
+      const std::optional<BodyId> splint = bench.valen.FindBody("Splint");
+      Assert::IsTrue(splint.has_value());
+      bench.screen.ChooseBody(splint.value_or(BodyId{}));
+      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+      Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->name == L"Splint");
+    }
+  }
+
   TEST_METHOD(SendAShipHereOpensTheSendSheetOnTheBody)
   {
     // D166 from the card: the send sheet opens with the body filled in; its Close goes back to the

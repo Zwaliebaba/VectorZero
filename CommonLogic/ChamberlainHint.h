@@ -20,9 +20,9 @@ namespace CommonLogic
 
 class PlaceView;
 
-/// The chamberlain's hints (D118, SA.7, ADR-042): the steps of D184's first session, and D118's first
-/// encounters with old light and a threat. Their order here is the order they are shown in, so the
-/// values are not saved anywhere and may be renumbered.
+/// The chamberlain's hints (D118, SA.7, ADR-042): the steps of D184's first session, D118's first
+/// encounters with old light and a threat, and stage B's firsts (SB.11, ADR-070). Their order here is
+/// the order they are shown in, so the values are not saved anywhere and may be renumbered.
 enum class HintKind : std::uint8_t
 {
   Threat,         // the first threat: unknown ships inbound, and what the standing order will do
@@ -33,14 +33,22 @@ enum class HintKind : std::uint8_t
   Lab,            // a Lab on a free site, which opens research
   Research,       // the first research: the settler ship, then the guard ship (D190)
   StandingAnswer, // a standing answer for unknown ships (D50's first session)
-  SurveyOnward    // the survey ship on from its first survey to the next body, Marrow (D192)
+  SurveyOnward,   // the survey ship on from its first survey to the next body, Marrow (D192)
+  FirstRequest,   // the first governor's request heard: send it, alter it or refuse it (D114, D243)
+  Charter,        // the Reach research to the governor's charter, then a settler sent to found in another group (D90, D108)
+  FirstFarReport, // the first colony's first report: as old as its light, and its plan set on its planet screen (D93, D101)
+  FirstConvoy     // the seat's first cargo, on its way between groups (D148, SB.6)
 };
 
-inline constexpr std::size_t HINT_KIND_COUNT = 9;
+inline constexpr std::size_t HINT_KIND_COUNT = 13;
 
 /// The research step's two items, in the order they are queued (D190): the settler ship, then the
 /// guard ship, which is what meets the day-3 scout.
 inline constexpr std::array<ResearchItem, 2> FIRST_SESSION_RESEARCH = {ResearchItem::SettlerShip, ResearchItem::GuardShip};
+
+/// The charter hint's research, in Reach's order (D108): each needs the one before it.
+inline constexpr std::array<ResearchItem, 3> REACH_RESEARCH = {ResearchItem::SettlerShip, ResearchItem::Freighter,
+                                                               ResearchItem::GovernorsCharter};
 
 /// Never more than this many hints at once (SA.7).
 inline constexpr std::size_t MAX_SHOWN_HINTS = 2;
@@ -55,7 +63,9 @@ enum class HintPoint : std::uint8_t
   Research,  // the Lab on `site`, where `research` is to be queued
   Standing,  // the standing answer to situations of `situationKind` in `region`
   Situation, // the `situation`-th of the view's Situations(), to answer it
-  Contact    // the contact `contact` on the map
+  Contact,   // the contact `contact` on the map
+  Request,   // the governor's request `request`, from the colony on `to`, to answer it
+  Outpost    // the planet screen of the player's base on `to`
 };
 
 /// One hint shown, and what it points at. Only the fields its point names are set.
@@ -74,6 +84,15 @@ struct ChamberlainHint
   std::uint32_t situation = 0;
   ForceId contact;
   ResearchItem research = ResearchItem::SettlerShip;
+  ShipErrand errand = ShipErrand::Move; // Send: what the ship does there
+  // Module, Research and Send: nothing to do but wait, for the level or item under way, or for the
+  // stores to hold the send's goods.
+  bool waiting = false;
+  std::uint32_t request = 0;
+  std::optional<SimTime> at; // Outpost, for a cargo: when it lands
+  // Send, for a founding, the goods it takes from home; Outpost, for a cargo, what it carries.
+  std::int64_t materialsTenths = 0;
+  std::int64_t propellantTenths = 0;
 
   [[nodiscard]] friend bool operator==(const ChamberlainHint&, const ChamberlainHint&) noexcept = default;
 };

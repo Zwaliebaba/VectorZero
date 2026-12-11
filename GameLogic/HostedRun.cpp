@@ -4,8 +4,10 @@
 
 #include "Catalogue.h"
 #include "Flight.h"
+#include "GovernorRequest.h"
 #include "Pool.h"
 #include "RaidPlan.h"
+#include "RequestDraft.h"
 #include "RunLog.h"
 #include "SaveArchive.h"
 #include "Settlement.h"
@@ -158,6 +160,8 @@ void HostedRun::CatchUp(CommonLogic::SimTime _now)
   {
     static_cast<void>(Held().AdvanceTo(_now));
   }
+  // Stage B's Valen is told as stage A's until stage B starts (D248, ADR-063).
+  m_brief.system = SeatSystemAt(Held().Truth().SystemOf(), Held().Now());
 }
 
 CommonLogic::SeatLocation HostedRun::SeatNow() const
@@ -192,8 +196,68 @@ std::optional<CommonLogic::OperationPreview> HostedRun::Preview(const CommonLogi
   return Held().PreviewOperation(Seat(), _request);
 }
 
+namespace
+{
+
+/// A request's kind as Choices.csv names it.
+[[nodiscard]] std::string_view RequestKindWord(CommonLogic::RequestKind _kind) noexcept
+{
+  switch (_kind)
+  {
+  case CommonLogic::RequestKind::Reinforcements:
+    return "reinforcements";
+  case CommonLogic::RequestKind::Project:
+    return "project";
+  case CommonLogic::RequestKind::Goods:
+    return "goods";
+  case CommonLogic::RequestKind::Found:
+    return "found";
+  }
+  return "request";
+}
+
+/// Whether _sent is the order _drafted: the fields a request's draft fills (DraftedOrderFor).
+[[nodiscard]] bool SameDraft(const CommonLogic::OrderRequest& _sent, const CommonLogic::OrderRequest& _drafted) noexcept
+{
+  return _sent.kind == _drafted.kind && _sent.recipient == _drafted.recipient && _sent.ship == _drafted.ship &&
+         _sent.site == _drafted.site && _sent.errand == _drafted.errand && _sent.plan == _drafted.plan &&
+         _sent.cargoMaterialsTenths == _drafted.cargoMaterialsTenths && _sent.cargoPropellantTenths == _drafted.cargoPropellantTenths;
+}
+
+/// The orders _view's requests that no answer of the seat's names draft now, as the seat's rail drafts
+/// them (ADR-061).
+[[nodiscard]] std::vector<std::pair<std::uint32_t, CommonLogic::OrderRequest>>
+UnansweredDrafts(const CommonLogic::PlaceView& _view, const CommonLogic::StarSystem& _system, CommonLogic::SimTime _now)
+{
+  std::vector<std::pair<std::uint32_t, CommonLogic::OrderRequest>> drafts;
+  for (const CommonLogic::RequestReading& reading : _view.Requests())
+  {
+    const std::uint32_t request = reading.report.request;
+    const bool answered =
+      std::ranges::any_of(_view.Orders(), [request](const CommonLogic::OrderRecord& _record)
+                          { return _record.order.kind == CommonLogic::OrderKind::AnswerRequest && _record.order.request == request; });
+    if (answered)
+    {
+      continue;
+    }
+    if (const std::optional<CommonLogic::OrderRequest> drafted = CommonLogic::DraftedOrderFor(reading.report, _view, _system, _now);
+        drafted.has_value())
+    {
+      drafts.emplace_back(request, *drafted);
+    }
+  }
+  return drafts;
+}
+
+} // namespace
+
 std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& _request)
 {
+  const bool answer = _request.kind == CommonLogic::OrderKind::AnswerRequest;
+  // What the requests draft before this order changes the view: the order that answers one is sent
+  // just before its answer (SB.12).
+  std::vector<std::pair<std::uint32_t, CommonLogic::OrderRequest>> drafts =
+    answer ? std::vector<std::pair<std::uint32_t, CommonLogic::OrderRequest>>{} : UnansweredDrafts(View(), Held().System(), Now());
   const std::optional<CommonLogic::OrderMoments> drafted = Draft(_request);
   const std::optional<CommonLogic::ChoiceRecord> choice = InPersonChoice(_request, drafted);
   const std::optional<std::uint64_t> sent = Held().Submit(Seat(), _request);
@@ -203,6 +267,8 @@ std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& 
   }
   if (sent.has_value())
   {
+    m_lastOrder = answer ? std::nullopt : std::optional<CommonLogic::OrderRequest>{_request};
+    m_draftsBeforeLast = std::move(drafts);
     // A standing answer sent may be what completes D50's first session (SA.10).
     m_recorder->CheckMilestones(Held(), Held().Now());
   }
@@ -239,6 +305,8 @@ void HostedRun::Attach()
   m_recorder = std::make_unique<RunRecorder>(DelayScaleHundredths(), CommonLogic::RunStartSinceMonday(m_brief.system),
                                              Held().Truth().MessagesSent(), std::move(lands), std::move(names));
   Held().SetRecorder(m_recorder.get());
+  m_lastOrder.reset();
+  m_draftsBeforeLast.clear();
   // G0's moments are the first week's (SA.10, ADR-038).
   if (!m_desk)
   {
@@ -304,6 +372,43 @@ std::optional<CommonLogic::ChoiceRecord> HostedRun::InPersonChoice(const CommonL
         choice.alternativeThrustsMilliG.push_back(thrust);
       }
     }
+    break;
+  }
+  case CommonLogic::OrderKind::AnswerRequest:
+  {
+    // A request answered (SB.12, ADR-038): sent as its draft, altered, refused or granted. The row names
+    // the colony by its body, which the seat's brief does not list.
+    const CommonLogic::RequestReading* reading = View().FindRequest(_request.request);
+    if (reading == nullptr)
+    {
+      return std::nullopt;
+    }
+    choice.origin = CommonLogic::ChoiceOrigin::Report;
+    const CommonLogic::StarSystem& system = Held().System();
+    if (reading->report.body.index < system.BodyCount())
+    {
+      choice.region = system.BodyAt(reading->report.body).name;
+    }
+    std::string_view word = "sent";
+    switch (_request.answer)
+    {
+    case CommonLogic::RequestAnswer::Sent:
+    {
+      const auto draft =
+        std::ranges::find(m_draftsBeforeLast, _request.request, &std::pair<std::uint32_t, CommonLogic::OrderRequest>::first);
+      word = m_lastOrder.has_value() && draft != m_draftsBeforeLast.end() && SameDraft(*m_lastOrder, draft->second) ? "sent" : "altered";
+      break;
+    }
+    case CommonLogic::RequestAnswer::Refused:
+      word = "refused";
+      break;
+    case CommonLogic::RequestAnswer::Granted:
+      word = "granted";
+      break;
+    case CommonLogic::RequestAnswer::None:
+      return std::nullopt;
+    }
+    choice.choice = std::format("request-{}-{}", RequestKindWord(reading->report.about.kind), word);
     break;
   }
   default:
@@ -452,7 +557,9 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
   }
   else
   {
-    auto week = std::make_unique<FirstWeek>(MakeFirstWeek(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
+    // Made in the save's own layout: a stage-A save keeps Valen without Splint, whose raiders' base
+    // is the body Splint is in a new run (ADR-063).
+    auto week = std::make_unique<FirstWeek>(MakeFirstWeek(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths, system));
     week->universe = std::move(*universe);
     // A's save carries no raid on the colony: it gains B's (SB.10), and saves it from then on.
     if (week->universe.LoadedFormat() == STAGE_A_UNIVERSE_FORMAT)
@@ -600,7 +707,7 @@ CommonLogic::SeatBrief BriefOf(const FirstWeek& _week)
   CommonLogic::SeatBrief brief;
   brief.seat = _week.seat;
   brief.empire = PLAYER_EMPIRE;
-  brief.system = world.SystemOf();
+  brief.system = SeatSystemAt(world.SystemOf(), universe.Now());
 
   const Place& place = world.PlaceAt(_week.start.region);
   CommonLogic::BriefRegion region;

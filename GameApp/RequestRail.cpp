@@ -83,8 +83,9 @@ using CommonLogic::SimDuration;
       return L"No guard ship is docked at a base to send.";
     case RequestKind::Goods:
       return L"No freighter is docked at a base with goods to spare.";
-    case RequestKind::Project:
     case RequestKind::Found:
+      return L"Grant its governor leave to found.";
+    case RequestKind::Project:
       break;
     }
     return {};
@@ -110,14 +111,24 @@ using CommonLogic::SimDuration;
 {
   if (_kind == RequestKind::Found)
   {
-    return L"Granted, the governor builds a settler at its own Shipyard and founds there. Refused, it asks again only once "
-           L"the request's reason clears.";
+    return L"Granted, the governor builds a settler at its own Shipyard and founds there. Refused, it does not ask again.";
   }
   return L"Sent, the order goes to whoever carries it out, and the governor hears your answer by light. Refused, it asks again "
          L"only once the request's reason clears.";
 }
 
 } // namespace
+
+RailJump RequestJump(const CommonLogic::RequestReport& _report)
+{
+  RailJump jump{RailJump::Kind::Request, _report.request};
+  if (_report.about.kind == RequestKind::Project)
+  {
+    // A project is altered on its colony's plan sheet (SB.9), so its sheet opens on the colony's planet screen.
+    jump.body = _report.body;
+  }
+  return jump;
+}
 
 std::vector<RailItem> RequestRailItems(const SeatFeed& _feed)
 {
@@ -142,12 +153,7 @@ std::vector<RailItem> RequestRailItems(const SeatFeed& _feed)
       item.decideBy = reading.report.about.raidArrives;
     }
     item.lightLeft = reading.report.about.drafted;
-    item.jump = {RailJump::Kind::Request, reading.report.request};
-    if (reading.report.about.kind == RequestKind::Project)
-    {
-      // A project is altered on its colony's plan sheet (SB.9), so its sheet opens on the colony's planet screen.
-      item.jump.body = reading.report.body;
-    }
+    item.jump = RequestJump(reading.report);
     items.push_back(std::move(item));
   }
   return items;

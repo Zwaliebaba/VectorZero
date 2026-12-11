@@ -5,6 +5,7 @@
 #include "FirstWeek.h"
 #include "GovernorPlan.h"
 #include "GovernorRequest.h"
+#include "HostedRun.h"
 #include "Ids.h"
 #include "LightDelay.h"
 #include "Module.h"
@@ -16,6 +17,7 @@
 #include "RaidPlan.h"
 #include "ResearchTree.h"
 #include "RulersDesk.h"
+#include "RunLog.h"
 #include "SaveArchive.h"
 #include "Settlement.h"
 #include "Ship.h"
@@ -29,9 +31,12 @@
 #include "Universe.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
 
@@ -71,7 +76,12 @@ constexpr std::uint64_t STREAM = 5;
 /// raids only B's raid on the colony (SB.10), and a colony on Marrow under a governor of _temperament.
 struct Game
 {
-  GameLogic::Universe universe{CommonLogic::SystemKind::Valen, SEED, STREAM};
+  explicit Game(CommonLogic::SystemKind _system)
+    : universe{_system, SEED, STREAM}
+  {
+  }
+
+  GameLogic::Universe universe;
   CommonLogic::PlaceId region;
   std::uint32_t outpost = 0;
   CommonLogic::SeatId seat;
@@ -163,9 +173,10 @@ struct Game
   }
 };
 
-[[nodiscard]] Game MakeGame(Temperament _temperament, bool _guardAtHome = false, std::int32_t _shipyard = 2)
+[[nodiscard]] Game MakeGame(Temperament _temperament, bool _guardAtHome = false, std::int32_t _shipyard = 2,
+                            CommonLogic::SystemKind _system = CommonLogic::SystemKind::Valen)
 {
-  Game game;
+  Game game{_system};
   GameLogic::Universe& universe = game.universe;
   game.cradle = Body(universe, "Cradle");
   game.marrow = Body(universe, "Marrow");
@@ -240,6 +251,52 @@ void BuildADepotAtTheColony(Game& _game)
   }
 }
 
+/// Makes Command 2 the colony's project: when it is built, its governor asks to found (D245).
+void BuildCommandTwoAtTheColony(Game& _game)
+{
+  CommonLogic::GovernorPlan plan = _game.Colony().plan;
+  plan.project = ModuleKind::Command;
+  plan.projectLevel = CommonLogic::FOUND_ASK_COMMAND_LEVEL;
+  CommonLogic::OrderRequest order;
+  order.kind = CommonLogic::OrderKind::SetPlan;
+  order.recipient = _game.Colony().region;
+  order.plan = plan;
+  if (!_game.universe.Submit(_game.seat, order).has_value())
+  {
+    throw std::logic_error("The plan was refused.");
+  }
+}
+
+/// Stage B's game, on Valen with Splint (D160): the colony on Marrow asks to found once its Command
+/// reaches 2.
+[[nodiscard]] Game MakeFoundingGame()
+{
+  Game game = MakeGame(Temperament::Steady, false, 2, CommonLogic::SystemKind::ValenWithSplint);
+  BuildCommandTwoAtTheColony(game);
+  return game;
+}
+
+/// Whether _universe's outpost _outpost has a settler built and not gone, or queued.
+[[nodiscard]] bool HasSettler(const GameLogic::Universe& _universe, std::uint32_t _outpost)
+{
+  const std::span<const GameLogic::Ship> ships = _universe.Ships();
+  for (std::uint32_t index = 0; index < ships.size(); ++index)
+  {
+    if (ships[index].kind == ShipKind::Settler && ships[index].outpost == _outpost && !_universe.IsShipLost(index))
+    {
+      return true;
+    }
+  }
+  return std::ranges::any_of(_universe.ShipQueue(_outpost),
+                             [](const GameLogic::ShipOrder& _order) { return _order.kind == ShipKind::Settler; });
+}
+
+[[nodiscard]] std::size_t FoundRequests(const GameLogic::Universe& _universe)
+{
+  return static_cast<std::size_t>(
+    std::ranges::count(_universe.Requests(), RequestKind::Found, [](const GovernorRequest& _request) { return _request.kind; }));
+}
+
 /// The amount in _region's store of _resource, in tenths.
 [[nodiscard]] std::int64_t StoreTenths(const GameLogic::Universe& _universe, CommonLogic::PlaceId _region, CommonLogic::Resource _resource)
 {
@@ -261,6 +318,41 @@ void BuildADepotAtTheColony(Game& _game)
     throw std::logic_error("A save this build wrote was refused.");
   }
   return std::move(*loaded);
+}
+
+/// The row of Choices.csv a run hosted from _game's save writes when _answer answers request _asked,
+/// which the seat has heard: _answer submits to the run, given the request's report (SB.12).
+template <class Answer> [[nodiscard]] CommonLogic::ChoiceRecord RowOfAnswer(const Game& _game, std::uint32_t _asked, const Answer& _answer)
+{
+  GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
+  Assert::IsTrue(run.Restore(_game.universe.Save().Bytes(), _game.universe.DelayScaleHundredths()));
+  const CommonLogic::RequestReading* reading = run.View().FindRequest(_asked);
+  if (reading == nullptr)
+  {
+    throw std::logic_error("The restored run has not heard the request.");
+  }
+  const CommonLogic::RequestReport report = reading->report;
+  const std::size_t before = run.Recorded().choices.size();
+  _answer(run, report);
+  const std::span<const CommonLogic::ChoiceRecord> choices = run.Recorded().choices;
+  Assert::AreEqual(before + 1, choices.size());
+  const CommonLogic::ChoiceRecord& row = choices.back();
+  Assert::IsTrue(row.maker == CommonLogic::ChoiceMaker::InPerson && row.at == run.Now());
+  return row;
+}
+
+/// Sends what the request _report drafts in _run, with its answer, as the rail's Send does (ADR-062);
+/// with _alter, the order is changed first.
+template <class Alter>
+void SendDrafted(GameLogic::HostedRun& _run, const CommonLogic::RequestReport& _report, const CommonLogic::StarSystem& _system,
+                 const Alter& _alter)
+{
+  std::optional<CommonLogic::OrderRequest> order = CommonLogic::DraftedOrderFor(_report, _run.View(), _system, _run.Now());
+  Assert::IsTrue(order.has_value());
+  CommonLogic::OrderRequest sent = order.value_or(CommonLogic::OrderRequest{});
+  _alter(sent);
+  Assert::IsTrue(_run.Submit(sent).has_value());
+  Assert::IsTrue(_run.Submit(CommonLogic::AnswerOrderFor(_report, RequestAnswer::Sent).value_or(CommonLogic::OrderRequest{})).has_value());
 }
 
 } // namespace
@@ -442,6 +534,90 @@ public:
     Assert::IsTrue(game.Colony().plan.project == ModuleKind::Defenses && game.Colony().plan.projectLevel == 1);
   }
 
+  // ADR-071: Send on a project request builds on the plan the seat sent since, not the governor's.
+  TEST_METHOD(AProjectIsDraftedOnTheSeatsLatestPlan)
+  {
+    Game game = MakeGame(Temperament::Steady);
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Project, true, game.RaidLaunches() + SimDuration::Hours(1));
+    Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
+    const CommonLogic::GovernorPlan before = game.Colony().plan;
+    CommonLogic::OrderRequest change;
+    change.kind = CommonLogic::OrderKind::SetPlan;
+    change.recipient = game.Colony().region;
+    change.plan = before;
+    change.plan.dial = before.dial == CommonLogic::Dial::Grow ? CommonLogic::Dial::Arm : CommonLogic::Dial::Grow;
+    Assert::IsTrue(game.universe.Submit(game.seat, change).has_value());
+    const std::optional<CommonLogic::OrderRequest> drafted = game.Drafted(asked);
+    Assert::IsTrue(drafted.has_value());
+    const CommonLogic::GovernorPlan plan = drafted.value_or(CommonLogic::OrderRequest{}).plan;
+    Assert::IsTrue(plan.dial == change.plan.dial && plan.keepDays == change.plan.keepDays && plan.sendTo == change.plan.sendTo);
+    Assert::IsTrue(plan.project == game.Request(asked).module && plan.projectLevel == game.Request(asked).level);
+  }
+
+  // SB.12, ADR-038: each answer to a request is a row of Choices.csv, naming the colony by its body:
+  // the drafted order sent as it is, sent altered, or refused. The run is hosted from the fixture's save.
+  TEST_METHOD(AnAnswerIsLoggedAsSentAlteredOrRefused)
+  {
+    Game game = MakeGame(Temperament::Steady);
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Project, true, game.RaidLaunches() + SimDuration::Hours(1));
+    Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
+    for (const std::string_view expected : {"sent", "altered", "refused"})
+    {
+      const CommonLogic::ChoiceRecord row = RowOfAnswer(
+        game, asked,
+        [&game, expected](GameLogic::HostedRun& _run, const CommonLogic::RequestReport& _report)
+        {
+          if (expected == "refused")
+          {
+            Assert::IsTrue(
+              _run.Submit(CommonLogic::AnswerOrderFor(_report, RequestAnswer::Refused).value_or(CommonLogic::OrderRequest{})).has_value());
+            return;
+          }
+          SendDrafted(_run, _report, game.universe.System(),
+                      [expected](CommonLogic::OrderRequest& _order)
+                      {
+                        if (expected == "altered")
+                        {
+                          _order.plan.dial = _order.plan.dial == CommonLogic::Dial::Grow ? CommonLogic::Dial::Arm : CommonLogic::Dial::Grow;
+                        }
+                      });
+        });
+      Assert::AreEqual(std::string("request-project-") + std::string(expected), row.choice);
+      Assert::AreEqual(std::string("Marrow"), row.region);
+    }
+  }
+
+  // SB.12, ADR-038: a goods request sent as drafted, and leave to found granted, are logged by their own
+  // kinds. The goods draft reads the clock, for the flight's propellant, and the draft is read at the
+  // same moment the order is sent.
+  TEST_METHOD(AGoodsRequestAndAFoundingAreLoggedByTheirKinds)
+  {
+    Game goods = MakeGame(Temperament::Steady, false, 3); // Shipyard 3 builds the freighter (D108)
+    Assert::IsTrue(goods.universe.OrderShip(goods.outpost, ShipKind::Freighter).has_value());
+    Assert::IsTrue(goods.universe.AdvanceTo(goods.universe.Now() + CommonLogic::ShipBuildDuration(ShipKind::Freighter)));
+    BuildADepotAtTheColony(goods);
+    const std::uint32_t needs = goods.AwaitRequest(RequestKind::Goods, false, goods.universe.Now() + SimDuration::Days(3));
+    Assert::IsTrue(goods.universe.AdvanceTo(goods.Request(needs).heard));
+    const CommonLogic::ChoiceRecord sent =
+      RowOfAnswer(goods, needs, [&goods](GameLogic::HostedRun& _run, const CommonLogic::RequestReport& _report)
+                  { SendDrafted(_run, _report, goods.universe.System(), [](CommonLogic::OrderRequest&) {}); });
+    Assert::AreEqual(std::string("request-goods-sent"), sent.choice);
+    Assert::AreEqual(std::string("Marrow"), sent.region);
+
+    Game founding = MakeFoundingGame();
+    const std::uint32_t leave = founding.AwaitRequest(RequestKind::Found, false, founding.RaidLaunches());
+    Assert::IsTrue(founding.universe.AdvanceTo(founding.Request(leave).heard));
+    const CommonLogic::ChoiceRecord granted = RowOfAnswer(
+      founding, leave,
+      [](GameLogic::HostedRun& _run, const CommonLogic::RequestReport& _report)
+      {
+        Assert::IsTrue(
+          _run.Submit(CommonLogic::AnswerOrderFor(_report, RequestAnswer::Granted).value_or(CommonLogic::OrderRequest{})).has_value());
+      });
+    Assert::AreEqual(std::string("request-found-granted"), granted.choice);
+    Assert::AreEqual(std::string("Marrow"), granted.region);
+  }
+
   // D114: a governor that finishes its project asks for a new one, drafting the project's next level.
   TEST_METHOD(AGovernorAsksForANewProjectWhenItsProjectIsDone)
   {
@@ -592,6 +768,105 @@ public:
     Assert::AreEqual(0U, read.pool);
     Assert::AreEqual(0U, read.convoy);
     Assert::AreEqual(3U, read.ship);
+  }
+
+  // D160, D245: on stage B's Valen, a colony whose Command reaches 2 asks once for leave to found on
+  // Splint, and the seat hears it after the light delay from Marrow.
+  TEST_METHOD(AColonyAsksToFoundWhenItsCommandReachesTwo)
+  {
+    Game game = MakeFoundingGame();
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Found, false, game.RaidLaunches());
+    const GovernorRequest& request = game.Request(asked);
+    Assert::AreEqual(CommonLogic::FOUND_ASK_COMMAND_LEVEL, game.universe.Outposts()[game.Colony().outpost].Level(ModuleKind::Command));
+    Assert::IsTrue(request.region == game.Colony().region && request.state == RequestState::OnItsWay);
+    Assert::IsTrue(request.heard > request.drafted);
+    Assert::IsTrue(game.universe.AdvanceTo(request.heard));
+    Assert::IsTrue(game.Request(asked).state == RequestState::Open);
+    Assert::IsTrue(game.universe.View(game.seat).FindRequest(asked) != nullptr);
+    Assert::IsFalse(game.Drafted(asked).has_value()); // leave is granted or refused, not drafted (D243)
+    Assert::IsFalse(game.Answer(asked, RequestAnswer::Sent).has_value());
+    Assert::AreEqual(std::size_t{1}, FoundRequests(game.universe));
+  }
+
+  // D244, D245: refused, the governor builds no settler and does not ask again.
+  TEST_METHOD(ARefusedFoundingIsNotAskedAgain)
+  {
+    Game game = MakeFoundingGame();
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Found, false, game.RaidLaunches());
+    Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
+    const std::optional<CommonLogic::OrderRequest> refusal = game.Answer(asked, RequestAnswer::Refused);
+    Assert::IsTrue(game.universe.Submit(game.seat, refusal.value_or(CommonLogic::OrderRequest{})).has_value());
+    Assert::IsTrue(game.universe.AdvanceTo(game.universe.Now() + SimDuration::Days(6)));
+    Assert::IsTrue(game.Request(asked).state == RequestState::Closed);
+    Assert::AreEqual(std::size_t{1}, FoundRequests(game.universe));
+    Assert::IsFalse(HasSettler(game.universe, game.Colony().outpost));
+    Assert::IsFalse(game.universe.Truth().SettlementAtBody(Body(game.universe, "Splint")).has_value());
+  }
+
+  // D245: granted, the governor builds a settler at its own Shipyard and founds on Splint, which joins
+  // the colony's region: no charter, no second colony, and the governor still builds at Marrow.
+  TEST_METHOD(AGrantedFoundingSettlesSplintInTheColonysRegion)
+  {
+    Game game = MakeFoundingGame();
+    const std::uint32_t colonyOutpost = game.Colony().outpost;
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Found, false, game.RaidLaunches());
+    Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
+    const std::optional<CommonLogic::OrderRequest> grant = game.Answer(asked, RequestAnswer::Granted);
+    Assert::IsTrue(game.universe.Submit(game.seat, grant.value_or(CommonLogic::OrderRequest{})).has_value());
+
+    const CommonLogic::BodyId splint = Body(game.universe, "Splint");
+    std::optional<GameLogic::SettlementId> settled;
+    for (SimTime at = game.universe.Now(); at <= game.RaidLaunches() && !settled.has_value(); at = at + SimDuration::Hours(1))
+    {
+      Assert::IsTrue(game.universe.AdvanceTo(at));
+      settled = game.universe.Truth().SettlementAtBody(splint);
+    }
+    if (!settled.has_value())
+    {
+      Assert::Fail(L"Splint was not settled before the colony raid launched.");
+      return;
+    }
+    Assert::IsTrue(game.Request(asked).state == RequestState::Closed);
+    Assert::IsTrue(game.universe.Truth().SettlementAt(*settled).region == game.Colony().region);
+    Assert::AreEqual(std::size_t{1}, game.universe.Colonies().size());
+    Assert::IsTrue(game.universe.Charters().empty());
+    Assert::AreEqual(colonyOutpost, game.Colony().outpost);
+    Assert::IsTrue(game.universe.Outposts()[colonyOutpost].Level(ModuleKind::Shipyard) >= CommonLogic::ShipyardLevelFor(ShipKind::Settler));
+    Assert::IsFalse(HasSettler(game.universe, colonyOutpost)); // the settler became the settlement
+    // One settler was built for it, not one at each look.
+    Assert::AreEqual(std::ptrdiff_t{1},
+                     std::ranges::count_if(game.universe.Ships(), [&](const GameLogic::Ship& _ship)
+                                           { return _ship.kind == ShipKind::Settler && _ship.outpost == colonyOutpost; }));
+    Assert::AreEqual(std::size_t{1}, FoundRequests(game.universe));
+  }
+
+  // D245, SB.2: a colony with no unsettled body in its group never asks: stage A's Valen, which has no
+  // Splint, and stage B's with Splint settled already.
+  TEST_METHOD(NoFoundingIsAskedWithoutAnUnsettledBody)
+  {
+    for (const bool stageA : {true, false})
+    {
+      Game game =
+        MakeGame(Temperament::Steady, false, 2, stageA ? CommonLogic::SystemKind::Valen : CommonLogic::SystemKind::ValenWithSplint);
+      if (!stageA)
+      {
+        Assert::IsTrue(game.universe
+                         .AddSettlement(GameLogic::PLAYER_EMPIRE, Body(game.universe, "Splint"), game.Colony().region,
+                                        CommonLogic::SettlementKind::Outpost, {})
+                         .has_value());
+      }
+      BuildCommandTwoAtTheColony(game);
+      const std::uint32_t outpost = game.Colony().outpost;
+      for (SimTime at = game.universe.Now();
+           at <= game.RaidLaunches() && game.universe.Outposts()[outpost].Level(ModuleKind::Command) < CommonLogic::FOUND_ASK_COMMAND_LEVEL;
+           at = at + SimDuration::Hours(1))
+      {
+        Assert::IsTrue(game.universe.AdvanceTo(at));
+      }
+      Assert::AreEqual(CommonLogic::FOUND_ASK_COMMAND_LEVEL, game.universe.Outposts()[outpost].Level(ModuleKind::Command));
+      Assert::IsTrue(game.universe.AdvanceTo(game.universe.Now() + SimDuration::Days(1)));
+      Assert::AreEqual(std::size_t{0}, FoundRequests(game.universe));
+    }
   }
 
   // ADR-059: a request on its way and one answered are saved, and a loaded run goes on to hear them.

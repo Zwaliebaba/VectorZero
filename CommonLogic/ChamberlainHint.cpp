@@ -2,12 +2,15 @@
 
 #include "ChamberlainHint.h"
 
+#include "Flight.h"
 #include "Order.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
+#include "Pool.h"
 #include "Report.h"
 #include "ResearchReport.h"
 #include "Situation.h"
+#include "Tuning.h"
 #include "Vec2.h"
 
 #include <algorithm>
@@ -23,19 +26,31 @@ namespace CommonLogic
 namespace
 {
 
-/// Whether the seat sent an order that passes _test and that was not refused or lapsed when it
-/// landed. A refused order was never carried out, so a hint it would have done stays.
-template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Test _test)
+/// Whether _record's order was not refused or lapsed when it landed: so far as the seat knows, carried out.
+[[nodiscard]] bool Carried(const OrderRecord& _record)
+{
+  return !_record.lapsed && !_record.refusal.has_value() && !_record.shipRefusal.has_value() && !_record.sendRefusal.has_value() &&
+         !_record.researchRefusal.has_value();
+}
+
+/// The first order the seat sent that passes _test and was not refused or lapsed when it landed. A
+/// refused order was never carried out, so a hint it would have done stays.
+template <typename Test> [[nodiscard]] const OrderRecord* FirstSent(const PlaceView& _view, Test _test)
 {
   for (const OrderRecord& record : _view.Orders())
   {
-    if (!record.lapsed && !record.refusal.has_value() && !record.shipRefusal.has_value() && !record.sendRefusal.has_value() &&
-        !record.researchRefusal.has_value() && _test(record.order))
+    if (Carried(record) && _test(record.order))
     {
-      return true;
+      return &record;
     }
   }
-  return false;
+  return nullptr;
+}
+
+/// Whether the seat sent an order that passes _test and that was not refused or lapsed when it landed.
+template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Test _test)
+{
+  return FirstSent(_view, _test) != nullptr;
 }
 
 [[nodiscard]] bool SentBuild(const PlaceView& _view, ModuleKind _kind)
@@ -135,6 +150,160 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
     }
   }
   return first;
+}
+
+/// Whether _body lies outside the bound group of _home: another group, which a colony is founded in.
+[[nodiscard]] bool Far(const StarSystem& _system, BodyId _home, BodyId _body)
+{
+  return _home.index < _system.BodyCount() && _body.index < _system.BodyCount() && !_system.SameGroup(_home, _body);
+}
+
+/// The seat's first send of a settler to found in another group, not refused or lapsed: the far
+/// founding SB.11's hints anchor on, which the view keeps however the colony fares since.
+[[nodiscard]] const OrderRecord* FirstFarFounding(const PlaceView& _view, const StarSystem& _system, BodyId _home)
+{
+  return FirstSent(_view,
+                   [&](const Order& _order) {
+                     return _order.kind == OrderKind::SendShip && _order.errand == ShipErrand::Found && Far(_system, _home, _order.site);
+                   });
+}
+
+/// Whether _item is researched, by the home outpost's state or the latest research report.
+[[nodiscard]] bool Researched(const PlaceView& _view, const OutpostState& _state, ResearchItem _item)
+{
+  const auto index = static_cast<std::size_t>(_item);
+  const ResearchReading* reading = _view.Research();
+  return _state.researched[index] || (reading != nullptr && reading->report.researched[index]);
+}
+
+/// The first docked ship of _kind among the home outpost's, wherever it is docked.
+[[nodiscard]] const ShipReport* DockedShip(const OutpostReport& _home, ShipKind _kind)
+{
+  const auto ship = std::ranges::find_if(_home.fleet, [_kind](const ShipReport& _ship)
+                                         { return _ship.kind == _kind && _ship.status == ShipStatus::Docked; });
+  return ship != _home.fleet.end() ? &*ship : nullptr;
+}
+
+/// Where the charter's settler founds: the nearest body to _from at _now in another group than the
+/// home's, with no base of the seat's, surveyed if any such is. No body is named: the map chooses.
+[[nodiscard]] std::optional<BodyId> FoundTarget(const PlaceView& _view, const StarSystem& _system, BodyId _home, BodyId _from, SimTime _now)
+{
+  const double seconds = _now.InSeconds();
+  const Vec2 here = _system.BodyPositionAt(_from, seconds);
+  const std::span<const OutpostReading> outposts = _view.Outposts();
+  for (const bool surveyedOnly : {true, false})
+  {
+    std::optional<BodyId> nearest;
+    double nearestMeters = 0.0;
+    for (std::size_t index = 0; index < _system.BodyCount(); ++index)
+    {
+      const BodyId body{static_cast<std::uint16_t>(index)};
+      const bool held = std::ranges::any_of(outposts, [body](const OutpostReading& _base) { return _base.report.body == body; });
+      if (!Far(_system, _home, body) || held || (surveyedOnly && _view.FindSurvey(body) == nullptr))
+      {
+        continue;
+      }
+      const double meters = Distance(here, _system.BodyPositionAt(body, seconds));
+      if (!nearest.has_value() || meters < nearestMeters)
+      {
+        nearest = body;
+        nearestMeters = meters;
+      }
+    }
+    if (nearest.has_value())
+    {
+      return nearest;
+    }
+  }
+  return std::nullopt;
+}
+
+/// _module's next level for the charter, or a wait while that level is queued already.
+[[nodiscard]] ChamberlainHint CharterModule(const OutpostState& _state, ModuleKind _module)
+{
+  ChamberlainHint hint = ModuleHint(HintKind::Charter, _state, _module);
+  hint.waiting = _state.QueuedLevel(_module) > _state.Level(_module);
+  return hint;
+}
+
+/// The charter's step now (D90, D108): Reach's research in order, each where the client's own rules
+/// of the queue say it can be queued, or the Lab they say it needs; then a settler, the Shipyard
+/// level it needs, built, and sent to found, or waiting while the home stores do not hold its goods.
+[[nodiscard]] std::optional<ChamberlainHint> CharterStep(const PlaceView& _view, const StarSystem& _system, const OutpostReport& _home,
+                                                         SimTime _now)
+{
+  const OutpostState& state = _home.state;
+  const ResearchReading* reading = _view.Research();
+  const std::vector<ResearchItem> queued = reading != nullptr ? reading->report.QueuedItems() : std::vector<ResearchItem>{};
+  ResearchState research{state.researched, queued};
+  for (std::size_t index = 0; index < research.researched.size(); ++index)
+  {
+    research.researched[index] = research.researched[index] || (reading != nullptr && reading->report.researched[index]);
+  }
+  ChamberlainHint hint;
+  hint.kind = HintKind::Charter;
+  for (const ResearchItem item : REACH_RESEARCH)
+  {
+    if (ResearchDone(_view, state, item))
+    {
+      continue;
+    }
+    const std::optional<ResearchRefusal> refusal = ResearchRefusalFor(research, item, state.Level(ModuleKind::Lab));
+    if (refusal == ResearchRefusal::NoLab || refusal == ResearchRefusal::LabTooLow)
+    {
+      return CharterModule(state, ModuleKind::Lab);
+    }
+    hint.point = HintPoint::Research;
+    hint.site = SiteFor(state, ModuleKind::Lab);
+    hint.research = item;
+    hint.waiting = refusal.has_value();
+    return hint;
+  }
+  if (!Researched(_view, state, ResearchItem::GovernorsCharter))
+  {
+    hint.point = HintPoint::Research;
+    hint.site = SiteFor(state, ModuleKind::Lab);
+    hint.research = ResearchItem::GovernorsCharter;
+    hint.waiting = true;
+    return hint;
+  }
+  if (state.Level(ModuleKind::Shipyard) < ShipyardLevelFor(ShipKind::Settler))
+  {
+    return CharterModule(state, ModuleKind::Shipyard);
+  }
+  hint.site = SiteFor(state, ModuleKind::Shipyard);
+  hint.shipKind = ShipKind::Settler;
+  if (const ShipReport* settler = DockedShip(_home, ShipKind::Settler); settler != nullptr)
+  {
+    const std::optional<BodyId> target = FoundTarget(_view, _system, _home.body, settler->body, _now);
+    if (!target.has_value())
+    {
+      return std::nullopt;
+    }
+    hint.point = HintPoint::Send;
+    hint.ship = settler->ship;
+    hint.from = settler->body;
+    hint.to = *target;
+    hint.errand = ShipErrand::Found;
+    // The goods the send takes from home (D45): the flight's propellant, and the colony's cargo.
+    hint.materialsTenths = COLONY_CARGO_MATERIALS * TENTHS_PER_UNIT;
+    hint.propellantTenths = COLONY_CARGO_PROPELLANT * TENTHS_PER_UNIT;
+    if (const std::optional<Flight> flight =
+          PlanFlight(_system, settler->body, *target, _now, {ShipThrustMilliG(ShipKind::Settler), std::nullopt});
+        flight.has_value())
+    {
+      hint.propellantTenths += PropellantChargeTenths(*flight, std::max(1, ShipStrengthPoints(ShipKind::Settler)));
+    }
+    const StoreReport* materials = _home.Store(Resource::Materials);
+    const StoreReport* propellant = _home.Store(Resource::Propellant);
+    hint.waiting = materials == nullptr || propellant == nullptr ||
+                   materials->amountTenths - materials->reserveTenths < hint.materialsTenths ||
+                   propellant->amountTenths - propellant->reserveTenths < hint.propellantTenths;
+    return hint;
+  }
+  const bool building = std::ranges::any_of(_home.ships, [](const QueuedShipReport& _ship) { return _ship.kind == ShipKind::Settler; });
+  hint.point = building ? HintPoint::ShipQueue : HintPoint::Ship;
+  return hint;
 }
 
 } // namespace
@@ -243,6 +412,7 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
       hint.ship = docked->ship;
       hint.from = docked->body;
       hint.to = *target;
+      hint.errand = ShipErrand::Survey;
     }
     else
     {
@@ -307,6 +477,98 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
         hint.ship = docked->ship;
         hint.from = docked->body;
         hint.to = *target;
+        hint.errand = ShipErrand::Survey;
+        pending.push_back(hint);
+      }
+    }
+  }
+
+  // Stage B's firsts (SB.11, ADR-070). The charter and the first request wait for a week into the run,
+  // so that stage A's week keeps D184's hints alone.
+  const bool stageB = _now >= SimTime::Start() + SimDuration::Days(STAGE_B_FROM_DAYS);
+  const std::span<const RequestReading> requests = _view.Requests();
+  if (stageB && !requests.empty())
+  {
+    // The first request heard, until it is answered or a later one is heard.
+    const RequestReading& first = *std::ranges::min_element(requests, {}, &RequestReading::received);
+    const std::uint32_t index = first.report.request;
+    const bool answered =
+      SentOrder(_view, [index](const Order& _order) { return _order.kind == OrderKind::AnswerRequest && _order.request == index; });
+    const bool overtaken =
+      std::ranges::any_of(requests, [&first](const RequestReading& _reading) { return _reading.received > first.received; });
+    if (!answered && !overtaken)
+    {
+      ChamberlainHint hint;
+      hint.kind = HintKind::FirstRequest;
+      hint.point = HintPoint::Request;
+      hint.request = index;
+      hint.to = first.report.body;
+      pending.push_back(hint);
+    }
+  }
+
+  // The charter, until a settler is sent to found in another group or a base there is heard of.
+  const OrderRecord* founding = FirstFarFounding(_view, _system, home.body);
+  const bool heldFar =
+    std::ranges::any_of(outposts, [&](const OutpostReading& _base) { return Far(_system, home.body, _base.report.body); });
+  if (stageB && founding == nullptr && !heldFar)
+  {
+    if (const std::optional<ChamberlainHint> hint = CharterStep(_view, _system, home, _now); hint.has_value())
+    {
+      pending.push_back(*hint);
+    }
+  }
+
+  // The first colony's first report: from when it is heard until the seat sets the colony's plan, or
+  // FIRST_FAR_REPORT_HINT_SUMMARIES daily summaries after the founding the first far send planned.
+  if (founding != nullptr)
+  {
+    const auto colony =
+      std::ranges::find_if(outposts, [founding](const OutpostReading& _base) { return _base.report.body == founding->order.site; });
+    if (colony != outposts.end())
+    {
+      const PlaceId region = colony->report.region;
+      const bool planSet =
+        SentOrder(_view, [region](const Order& _order) { return _order.kind == OrderKind::SetPlan && _order.recipient == region; });
+      const std::optional<Flight> flight =
+        PlanFlight(_system, home.body, founding->order.site, founding->drafted.lands, {ShipThrustMilliG(ShipKind::Settler), std::nullopt});
+      const bool past = flight.has_value() && _now >= flight->arrival + SimDuration::Days(FOUND_BUILD_DAYS) +
+                                                        SimDuration::Hours(SUMMARY_INTERVAL_HOURS * FIRST_FAR_REPORT_HINT_SUMMARIES);
+      if (!planSet && !past)
+      {
+        ChamberlainHint hint;
+        hint.kind = HintKind::FirstFarReport;
+        hint.point = HintPoint::Outpost;
+        hint.to = colony->report.body;
+        hint.region = region;
+        pending.push_back(hint);
+      }
+    }
+  }
+
+  // The seat's first cargo between groups: from when it is sent until it lands, as its flight was
+  // planned from when the order reached the freighter's base. The governors' own convoys, by the
+  // supply rule, leave the seat no record, and are not hinted.
+  if (const OrderRecord* cargo = FirstSent(_view, [](const Order& _order) { return _order.kind == OrderKind::SendCargo; });
+      cargo != nullptr)
+  {
+    const auto base =
+      std::ranges::find_if(outposts, [cargo](const OutpostReading& _held) { return _held.report.region == cargo->order.recipient; });
+    if (base != outposts.end())
+    {
+      const std::optional<Flight> flight = PlanFlight(_system, base->report.body, cargo->order.site, cargo->drafted.lands,
+                                                      {ShipThrustMilliG(ShipKind::Freighter), std::nullopt});
+      if (flight.has_value() && _now < flight->arrival)
+      {
+        ChamberlainHint hint;
+        hint.kind = HintKind::FirstConvoy;
+        hint.point = HintPoint::Outpost;
+        hint.ship = cargo->order.ship;
+        hint.from = base->report.body;
+        hint.to = cargo->order.site;
+        hint.at = flight->arrival;
+        hint.materialsTenths = cargo->order.cargoMaterialsTenths;
+        hint.propellantTenths = cargo->order.cargoPropellantTenths;
         pending.push_back(hint);
       }
     }

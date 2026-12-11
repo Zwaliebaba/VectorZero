@@ -24,5 +24,5 @@ A request's rail item jumped to the screen it was tapped on, which is usually th
 
 ## Not done here
 
-- **The request card's own Send still sends the drafted plan,** which is built on the plan in force when the governor asked and so can undo a plan sent since. Altering avoids that. Whether Send should also build on the plan last sent is left for the owner.
+- **The request card's own Send** was left sending the governor's drafted plan, which could undo a plan sent since. It now builds on the plan last sent, as Alter does (D256, ADR-071).
 - **The run on x64 and the ARM64 tablet** is the owner's.

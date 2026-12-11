@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
@@ -174,6 +175,45 @@ public:
     Assert::IsFalse(fixed.BodyAt(fixed.FindBody("Cradle").value_or(CommonLogic::BodyId{})).orbit.has_value());
     Assert::IsTrue(CommonLogic::IsValen(CommonLogic::SystemKind::ValenFixedMoons) && CommonLogic::IsValen(CommonLogic::SystemKind::Valen));
     Assert::IsFalse(CommonLogic::IsValen(CommonLogic::SystemKind::Arden));
+  }
+
+  // Stage B's Valen (D160, ADR-063): stage A's four bodies numbered as before, and Marrow's second
+  // body, Splint, after them, on a prograde circle of 40,000 km round Marrow. Its period is what the
+  // orbit gives, from Marrow's mass at a Triton-like density: between 18 and 19 days.
+  TEST_METHOD(StageBsValenAddsSplintRoundMarrow)
+  {
+    const CommonLogic::StarSystem a = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::StarSystem b = CommonLogic::MakeSystem(CommonLogic::SystemKind::ValenWithSplint);
+    Assert::AreEqual(a.BodyCount() + 1, b.BodyCount());
+    for (std::size_t index = 0; index < a.BodyCount(); ++index)
+    {
+      const CommonLogic::BodyId body{static_cast<std::uint16_t>(index)};
+      Assert::IsTrue(a.BodyAt(body).name == b.BodyAt(body).name);
+    }
+    const std::optional<CommonLogic::BodyId> splint = b.FindBody("Splint");
+    const std::optional<CommonLogic::BodyId> marrow = b.FindBody("Marrow");
+    if (!splint.has_value() || !marrow.has_value())
+    {
+      Assert::Fail(L"Splint or Marrow is missing.");
+      return;
+    }
+    Assert::AreEqual(a.BodyCount(), static_cast<std::size_t>(splint->index));
+    Assert::IsFalse(a.FindBody("Splint").has_value());
+    Assert::IsTrue(b.SameGroup(*splint, *marrow));
+    const CommonLogic::Body& body = b.BodyAt(*splint);
+    if (!body.orbit.has_value())
+    {
+      Assert::Fail(L"Splint has no orbit.");
+      return;
+    }
+    const double periodDays = body.orbit->periodSeconds / 86'400.0;
+    Assert::IsTrue(periodDays > 18.0 && periodDays < 19.0, std::to_wstring(periodDays).c_str());
+    for (const double seconds : {0.0, 86'400.0 * 5.0, 86'400.0 * 21.0})
+    {
+      Assert::AreEqual(40'000.0 * KILOMETER, CommonLogic::Distance(b.BodyPositionAt(*marrow, seconds), b.BodyPositionAt(*splint, seconds)),
+                       1.0);
+    }
+    Assert::IsTrue(CommonLogic::IsValen(CommonLogic::SystemKind::ValenWithSplint));
   }
 
   // D120's mix (3.1): of every ten draws, three survey finds, two trader's offers of propellant, one

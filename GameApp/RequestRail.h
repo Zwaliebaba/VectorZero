@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BaseModel.h"
+#include "GovernorRequest.h"
 #include "SeatFeed.h"
 #include "SimTime.h"
 
@@ -14,6 +15,10 @@ namespace GameApp
 // The rail's requests (D114, SB.6, ADR-062), read from the requests the seat has heard of and its own
 // orders: each request it has not answered is a decision, which its sheet sends as drafted, alters
 // in the seat's editor, or refuses (D243). The drafts are CommonLogic's, from the seat's view (ADR-061).
+
+/// Where a tap on a request lands (ADR-069): a project on its colony's planet screen, where its plan
+/// sheet is; any other on the screen it is tapped on.
+[[nodiscard]] RailJump RequestJump(const CommonLogic::RequestReport& _report);
 
 /// The rail's items for the requests _feed's view has heard of and not answered.
 [[nodiscard]] std::vector<RailItem> RequestRailItems(const SeatFeed& _feed);

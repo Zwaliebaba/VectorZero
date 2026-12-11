@@ -178,6 +178,8 @@ public:
     Assert::IsTrue(run.Restore(StageABytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS));
     Assert::IsTrue(run.RestoredFromStageA());
     Assert::IsTrue(run.Now() == FirstWeekTime(7, 19));
+    // A carried run keeps stage A's Valen, without Splint (ADR-063).
+    Assert::IsTrue(run.Brief().system == CommonLogic::SystemKind::Valen);
     run.NoteMilestone(
       {std::string(CommonLogic::BUILD_PAUSE_MILESTONE), run.Now(), "paused from 2026-12-14T19:00:00+01:00 to 2027-01-04T08:00:00+01:00"});
     Assert::IsTrue(run.WriteLogs(folder));

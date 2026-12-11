@@ -18,7 +18,8 @@ namespace CommonLogic
 ///
 /// - Reinforcements: the first guard docked at a base of the empire outside the colony, sent to the
 ///   colony.
-/// - Project: the colony's plan as the governor sent it, with the project asked for.
+/// - Project: the colony's plan as the seat last sent it, or else as it last heard it taken, or else
+///   as the governor sent it, with the project asked for (ADR-071).
 /// - Goods: the first freighter docked at its own base outside the colony, with up to half a hold of
 ///   each good from above that base's reserves, the flight's charge kept back from its propellant.
 /// - Found: nothing; permission is granted or refused, not drafted (D243).

@@ -119,6 +119,8 @@ StarSystem MakeSystem(SystemKind _kind)
     return MakeValenWithFixedMoons();
   case SystemKind::Valen:
     return MakeValen();
+  case SystemKind::ValenWithSplint:
+    return MakeValenWithSplint();
   }
   throw std::out_of_range("MakeSystem: no such system");
 }
