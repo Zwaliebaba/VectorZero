@@ -702,6 +702,10 @@ private:
   /// of its own with stores holding its cargo, an outpost of Command 1 on a smaller body, and a
   /// governor of the charter's temperament (D37, D21, D146, D156). False if the colony could not be made.
   bool FoundColony(std::uint32_t _ship);
+  /// The colony of _region takes _plan, landed by the seat's order (SB.5): one a governor can take
+  /// (IsValidPlan), whose surplus goes to another region of the colony's empire. False, and the plan in
+  /// force kept, for any other, or for a region that is not a colony's.
+  bool SetPlan(CommonLogic::PlaceId _region, const CommonLogic::GovernorPlan& _plan);
 
   /// _ship has surveyed the body it is docked at: the survey is recorded, and its report leaves for
   /// each seat of its empire by light.

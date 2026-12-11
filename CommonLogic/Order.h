@@ -2,6 +2,7 @@
 
 #include "Catalogue.h"
 #include "Fight.h"
+#include "GovernorPlan.h"
 #include "Ids.h"
 #include "Module.h"
 #include "OperationPlan.h"
@@ -48,11 +49,12 @@ enum class OrderKind : std::uint8_t
   TakeOpportunity = 15,
   // The seat declines an opportunity (D120): decided at the seat, with nothing to carry out.
   DeclineOpportunity = 16,
-  StartResearch = 17, // a governor: the empire's Lab, at home in the region, queues an item (ADR-031)
-  CancelResearch = 18 // a governor: the Lab takes an item out of its queue, with D126's refund
+  StartResearch = 17,  // a governor: the empire's Lab, at home in the region, queues an item (ADR-031)
+  CancelResearch = 18, // a governor: the Lab takes an item out of its queue, with D126's refund
+  SetPlan = 19         // a colony's governor: the plan it builds and keeps by (D101, D110, SB.5)
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 19;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 20;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -102,6 +104,7 @@ struct OrderRequest
   std::uint32_t opportunity = 0;                     // TakeOpportunity, DeclineOpportunity: the stream's index of it
   ResearchItem research = ResearchItem::SettlerShip; // StartResearch, CancelResearch: the item
   Temperament temperament = Temperament::Steady;     // SendShip, a founding in another group: its governor's (D156)
+  GovernorPlan plan{};                               // SetPlan: the colony's new plan
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -136,6 +139,11 @@ struct Order
   // SendShip: the temperament of the governor a settler carries to found in another bound group
   // (D156). On disk it takes the opportunity's place too, which SendShip does not use (SB.3).
   Temperament temperament = Temperament::Steady;
+  // SetPlan: the colony's new plan (SB.5). On disk it takes the places SetPlan does not use, so no
+  // byte moves: its project in the module's, the project's level in the site's, the rule's days in
+  // the ship's place in a queue, where the surplus goes in the array's region, and the dial in the
+  // opportunity's (ADR-056).
+  GovernorPlan plan{};
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

@@ -30,35 +30,51 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(convoy);
   _archive.Value(hold);
   _archive.Value(pool);
-  _archive.Value(toward.index);
+  // A plan takes the places of the fields it does not use, so that no byte moves (SB.5, ADR-056).
+  const bool planOrder = kind == OrderKind::SetPlan;
+  std::uint16_t towardOnDisk = planOrder ? plan.sendTo.index : toward.index;
+  ModuleKind moduleOnDisk = planOrder ? plan.project : module;
+  std::int32_t siteOnDisk = planOrder ? plan.projectLevel : outpostSite;
+  std::uint32_t shipPlaceOnDisk = planOrder ? static_cast<std::uint32_t>(plan.keepDays) : shipPlace;
+  _archive.Value(towardOnDisk);
   _archive.Value(outpost);
-  _archive.Value(module);
-  _archive.Value(outpostSite);
-  if (static_cast<std::uint8_t>(module) >= MODULE_KIND_COUNT)
+  _archive.Value(moduleOnDisk);
+  _archive.Value(siteOnDisk);
+  if (static_cast<std::uint8_t>(moduleOnDisk) >= MODULE_KIND_COUNT)
   {
     _archive.Fail();
   }
   // The ship orders (SA.3, ADR-034).
   _archive.Value(shipKind);
   _archive.Value(ship);
-  _archive.Value(shipPlace);
+  _archive.Value(shipPlaceOnDisk);
   _archive.Value(errand);
   // The opportunity it answers (D120, ADR-033); for a research order, the item; for a ship sent, its
-  // governor's temperament. Those kinds answer no opportunity, so each takes its place and no byte
-  // moves (ADR-031, SB.3). A ship sent before the charter wrote 0 there, which reads as steady.
+  // governor's temperament; for a plan, its dial. Those kinds answer no opportunity, so each takes its
+  // place and no byte moves (ADR-031, SB.3, SB.5). A ship sent before the charter wrote 0 there, which
+  // reads as steady.
   const bool researchOrder = kind == OrderKind::StartResearch || kind == OrderKind::CancelResearch;
   const bool sendOrder = kind == OrderKind::SendShip;
   std::uint32_t subject = researchOrder ? static_cast<std::uint32_t>(research)
                           : sendOrder   ? static_cast<std::uint32_t>(temperament)
+                          : planOrder   ? static_cast<std::uint32_t>(plan.dial)
                                         : opportunity;
   _archive.Value(subject);
   if (_archive.IsReading())
   {
-    opportunity = researchOrder || sendOrder ? 0 : subject;
+    opportunity = researchOrder || sendOrder || planOrder ? 0 : subject;
     research = researchOrder ? static_cast<ResearchItem>(subject) : ResearchItem::SettlerShip;
     temperament = sendOrder ? static_cast<Temperament>(subject) : Temperament::Steady;
+    toward = planOrder ? PlaceId{} : PlaceId{towardOnDisk};
+    module = planOrder ? ModuleKind::Command : moduleOnDisk;
+    outpostSite = planOrder ? NO_SITE : siteOnDisk;
+    shipPlace = planOrder ? 0 : shipPlaceOnDisk;
+    plan = planOrder ? GovernorPlan{static_cast<Dial>(subject), moduleOnDisk, siteOnDisk, static_cast<std::int32_t>(shipPlaceOnDisk),
+                                    PlaceId{towardOnDisk}}
+                     : GovernorPlan{};
   }
-  if ((researchOrder && subject >= RESEARCH_ITEM_COUNT) || (sendOrder && subject >= TEMPERAMENT_COUNT))
+  if ((researchOrder && subject >= RESEARCH_ITEM_COUNT) || (sendOrder && subject >= TEMPERAMENT_COUNT) ||
+      (planOrder && (subject >= DIAL_COUNT || shipPlaceOnDisk > INT32_MAX || !IsValidPlan(plan))))
   {
     _archive.Fail();
   }

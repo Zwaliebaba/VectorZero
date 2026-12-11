@@ -562,6 +562,8 @@ std::string_view EventWord(EventKind _kind) noexcept
     return "ship-arrives";
   case EventKind::FoundingDone:
     return "founding-done";
+  case EventKind::GovernorLooks:
+    return "governor-looks";
   case EventKind::ResearchDone:
     return "research-done";
   case EventKind::OpportunityArises:

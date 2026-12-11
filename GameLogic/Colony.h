@@ -1,5 +1,6 @@
 #pragma once
 
+#include "GovernorPlan.h"
 #include "Ids.h"
 #include "SimTime.h"
 #include "Temperament.h"
@@ -18,12 +19,14 @@ namespace GameLogic
 /// the Governor's charter. It is a region of its own (D37), with its own stores (D21), and a governor
 /// of the temperament chosen when its settler was sent (D156). Its outpost is the governor's: the seat
 /// does not build there (D101), and it reports as a far region does, whatever its distance (D145).
+/// Its governor builds by the plan in force, which the seat sets by order (SB.5).
 struct Colony
 {
   CommonLogic::PlaceId region;
   std::uint32_t outpost = 0;
   CommonLogic::Temperament temperament = CommonLogic::Temperament::Steady;
   CommonLogic::SimTime founded;
+  CommonLogic::GovernorPlan plan{};
 
   [[nodiscard]] friend bool operator==(const Colony&, const Colony&) noexcept = default;
 

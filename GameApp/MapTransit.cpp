@@ -59,6 +59,8 @@ namespace
     return L"Start research";
   case OrderKind::CancelResearch:
     return L"Cancel research";
+  case OrderKind::SetPlan:
+    return L"Set plan";
   }
   return L"Command";
 }

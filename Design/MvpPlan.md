@@ -43,6 +43,7 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 - SB.2, the save carried forward (ADR-054): universe format 14, which lifts stage A's format 13 as it is and refuses 12, and D155's resume and logged pause. The owner fixed A's format at main's on 10 December 2026, ahead of the device runs; the fixture is written again if a fix on the device changes A's save.
 - SB.12, the logs G1B needs (D237): empty visits, counted from the decisions the seat sent in each, and the report by week through day 28 (ADR-038, "Extended: the weeks of B"). Its colony, request and pause rows land with SB.3, SB.6 and SB.2; the colony's has landed with SB.3 (ADR-055).
 - SB.3, the charter and the far founding (ADR-055, D239): the charter lifts the settler's refusal outside the home group, and a founding there makes a governed colony, a region of its own whose stores hold the settler's cargo, under a governor of the temperament chosen at the send. The seat's builds there are refused. The temperament does nothing until SB.6, and the colony builds nothing until SB.5's plan.
+- SB.5, the governor's plan (ADR-056, D240): every colony starts on the model's plan, grow with Mine 3, and the seat changes it with `SetPlan`, which lands after the light delay. The governor builds by it at its founding, when a plan lands and every hour: the project first, then the dial, never below the keep. The surplus's region is recorded for SB.4, and the screen that sets the plan is SB.9's.
 
 **Not started.**
 - The rest of stage B (2.2).

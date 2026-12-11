@@ -133,6 +133,13 @@ public:
   /// The daily summary, to every seat the region is far from (S4.10).
   void Summarize(Universe& _universe);
 
+  /// A colony's governor queues at its outpost what its plan allows, while its stores above the
+  /// plan's keep pay for it (D147, SB.5): the project's next level first, up to the project's level;
+  /// otherwise, on grow, the cheapest useful level of the economy, and on arm, Defences and then guard
+  /// ships. Each build is one the rules allow (CommonLogic::RefusalFor), as the seat's would be.
+  /// Nothing for a region that is not a colony's.
+  void BuildByPlan(Universe& _universe);
+
   void Serialize(NeuronCore::SaveArchive& _archive);
 
   /// What a loaded governor must satisfy: its situations are in the order of their ids, and its

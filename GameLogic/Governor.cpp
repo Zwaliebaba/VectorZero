@@ -12,6 +12,7 @@
 #include "Universe.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -1041,6 +1042,15 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     lapsed = !HoldsTheLab(_universe, empire) || !_universe.CancelResearch(empire, _order.research).has_value();
     break;
   }
+  case CommonLogic::OrderKind::SetPlan:
+    // A colony's governor takes the plan the seat sent (D101), and builds by it at once (SB.5). A
+    // region that is not a colony's, or a plan it cannot take, keeps the plan in force: it lapses.
+    lapsed = !_universe.SetPlan(m_region, _order.plan);
+    if (!lapsed)
+    {
+      BuildByPlan(_universe);
+    }
+    break;
   case CommonLogic::OrderKind::BuildStrength:
   case CommonLogic::OrderKind::BuildSensor:
     // A build that starts is answered when it is finished.
@@ -1334,6 +1344,181 @@ std::optional<std::uint32_t> Governor::MaterialsPool(const Universe& _universe) 
     }
   }
   return std::nullopt;
+}
+
+namespace
+{
+
+/// What a governor queues next at its colony's outpost (BuildByPlan): a level of a module, on its
+/// site, or a guard ship.
+struct PlanBuild
+{
+  bool guardShip = false;
+  CommonLogic::ModuleKind kind = CommonLogic::ModuleKind::Command;
+  std::optional<std::int32_t> site;
+};
+
+/// The site the next level of _kind goes on: its own for a module that stands or is queued, the
+/// lowest free one for a new module, and none for Defences, which take no site (D85, D131).
+[[nodiscard]] std::optional<std::int32_t> SiteFor(const CommonLogic::OutpostState& _state, CommonLogic::ModuleKind _kind) noexcept
+{
+  if (_kind == CommonLogic::ModuleKind::Defenses)
+  {
+    return std::nullopt;
+  }
+  if (const std::optional<std::int32_t> own = _state.SiteOf(_kind))
+  {
+    return own;
+  }
+  for (std::int32_t site = 0; site < _state.Sites(); ++site)
+  {
+    if (!_state.ModuleAt(site).has_value())
+    {
+      return site;
+    }
+  }
+  return std::nullopt;
+}
+
+// The economy grow chooses from, in the order of the model's names, which breaks its ties (SB.1's
+// DialChoice, D240): Command, Depot, Habitat, Ice works, Mine.
+constexpr std::array GROW_KINDS{CommonLogic::ModuleKind::Command, CommonLogic::ModuleKind::Depot, CommonLogic::ModuleKind::Habitat,
+                                CommonLogic::ModuleKind::IceWorks, CommonLogic::ModuleKind::Mine};
+
+} // namespace
+
+void Governor::BuildByPlan(Universe& _universe)
+{
+  using CommonLogic::ModuleKind;
+  using CommonLogic::Resource;
+  const Colony* colony = _universe.ColonyOf(m_region);
+  if (colony == nullptr || colony->outpost >= _universe.m_outposts.size())
+  {
+    return;
+  }
+  const CommonLogic::GovernorPlan plan = colony->plan;
+  const std::uint32_t outpost = colony->outpost;
+
+  // What the plan's supply rule keeps of each good: so many days of the colony's own output, never
+  // less than the store's reserve (D216). A cost is paid only from what lies above it (D147).
+  const auto keepTenths = [&](const CommonLogic::OutpostState& _state, Resource _resource, std::uint32_t _store)
+  {
+    const std::int64_t outputPerDayTenths = _resource == Resource::Materials
+                                              ? CommonLogic::MineMaterialsPerDayTenths(_state.Level(ModuleKind::Mine))
+                                              : CommonLogic::IceWorksPropellantPerDayTenths(_state.Level(ModuleKind::IceWorks));
+    return std::max(_universe.PoolReserveTenths(_store), plan.keepDays * outputPerDayTenths);
+  };
+  const auto canPay = [&](const CommonLogic::OutpostState& _state, const CommonLogic::ModuleCost& _cost)
+  {
+    const auto pays = [&](Resource _resource, std::int64_t _priceTenths)
+    {
+      const std::optional<std::uint32_t> store = _universe.StoreOf(m_region, _resource);
+      return _priceTenths <= 0 ||
+             (store.has_value() && _universe.PoolAmountTenths(*store) - keepTenths(_state, _resource, *store) >= _priceTenths);
+    };
+    return pays(Resource::Materials, _cost.materialsTenths) && pays(Resource::Propellant, _cost.propellantTenths);
+  };
+  const auto allowed = [](const CommonLogic::OutpostState& _state, ModuleKind _kind)
+  { return !CommonLogic::RefusalFor(_state, _kind, SiteFor(_state, _kind)).has_value(); };
+
+  // The next build: the project when its next level is allowed, within the project's level, and
+  // paid; otherwise the dial's choice, if it is paid. Nothing stops the governor for this look.
+  const auto next = [&](const CommonLogic::OutpostState& _state) -> std::optional<PlanBuild>
+  {
+    const std::int32_t projectNext = _state.QueuedLevel(plan.project) + 1;
+    if (projectNext <= plan.projectLevel && allowed(_state, plan.project) &&
+        canPay(_state, CommonLogic::BuildCost(plan.project, projectNext)))
+    {
+      return PlanBuild{false, plan.project, SiteFor(_state, plan.project)};
+    }
+    if (plan.dial == CommonLogic::Dial::Arm)
+    {
+      // Defences while Command allows another level; then guard ships, once the Shipyard can build
+      // them (D147). A level queued, or a queue that is full, is waited for.
+      const std::optional<CommonLogic::BuildRefusal> defences = CommonLogic::RefusalFor(_state, ModuleKind::Defenses, std::nullopt);
+      if (!defences.has_value())
+      {
+        return canPay(_state, CommonLogic::BuildCost(ModuleKind::Defenses, _state.QueuedLevel(ModuleKind::Defenses) + 1))
+                 ? std::optional<PlanBuild>{PlanBuild{false, ModuleKind::Defenses, std::nullopt}}
+                 : std::nullopt;
+      }
+      const bool defencesDone =
+        *defences == CommonLogic::BuildRefusal::HighestLevel || *defences == CommonLogic::BuildRefusal::NotAllowedYet ||
+        *defences == CommonLogic::BuildRefusal::NotResearched || *defences == CommonLogic::BuildRefusal::TooFarAboveCommand;
+      if (defencesDone && !CommonLogic::ShipRefusalFor(_state, CommonLogic::ShipKind::Guard).has_value() &&
+          canPay(_state, CommonLogic::ShipCost(CommonLogic::ShipKind::Guard)))
+      {
+        return PlanBuild{true, ModuleKind::Command, std::nullopt};
+      }
+      return std::nullopt;
+    }
+
+    // Grow: the cheapest useful level of the economy, by its cost and then its time (SB.1's DialChoice).
+    std::optional<std::tuple<std::int64_t, std::int64_t, ModuleKind>> cheapest;
+    const std::optional<std::uint32_t> materials = _universe.StoreOf(m_region, Resource::Materials);
+    const std::optional<std::uint32_t> propellant = _universe.StoreOf(m_region, Resource::Propellant);
+    for (const ModuleKind kind : GROW_KINDS)
+    {
+      if (!allowed(_state, kind))
+      {
+        continue;
+      }
+      const std::int32_t level = _state.QueuedLevel(kind) + 1;
+      // Housing only when it binds, as the home player builds it.
+      if (kind == ModuleKind::Habitat && level > 1 && allowed(_state, ModuleKind::Mine))
+      {
+        continue;
+      }
+      // A Depot only when a store is within a day and a half of its own output of its limit.
+      if (kind == ModuleKind::Depot)
+      {
+        const auto nearLimit = [&](const std::optional<std::uint32_t>& _store, std::int64_t _outputPerDayTenths)
+        {
+          return _store.has_value() &&
+                 2 * _universe.PoolAmountTenths(*_store) + 3 * _outputPerDayTenths >= 2 * _universe.PoolLimitTenths(*_store);
+        };
+        if (!nearLimit(materials, CommonLogic::MineMaterialsPerDayTenths(_state.Level(ModuleKind::Mine))) &&
+            !nearLimit(propellant, CommonLogic::IceWorksPropellantPerDayTenths(_state.Level(ModuleKind::IceWorks))))
+        {
+          continue;
+        }
+      }
+      const CommonLogic::ModuleCost cost = CommonLogic::BuildCost(kind, level);
+      const std::tuple<std::int64_t, std::int64_t, ModuleKind> option{cost.materialsTenths + cost.propellantTenths,
+                                                                      CommonLogic::BuildDuration(kind, level).InMilliseconds(), kind};
+      if (!cheapest.has_value() || std::get<0>(option) < std::get<0>(*cheapest) ||
+          (std::get<0>(option) == std::get<0>(*cheapest) && std::get<1>(option) < std::get<1>(*cheapest)))
+      {
+        cheapest = option;
+      }
+    }
+    if (!cheapest.has_value())
+    {
+      return std::nullopt;
+    }
+    const ModuleKind kind = std::get<2>(*cheapest);
+    if (!canPay(_state, CommonLogic::BuildCost(kind, _state.QueuedLevel(kind) + 1)))
+    {
+      return std::nullopt;
+    }
+    return PlanBuild{false, kind, SiteFor(_state, kind)};
+  };
+
+  // Each build takes a slot of the queue, or a berth and goods, so the looking ends.
+  for (;;)
+  {
+    const std::optional<PlanBuild> build = next(_universe.StateOf(_universe.m_outposts[outpost]));
+    if (!build.has_value())
+    {
+      return;
+    }
+    const bool queued = build->guardShip ? _universe.OrderShip(outpost, CommonLogic::ShipKind::Guard).has_value()
+                                         : _universe.OrderBuild(outpost, build->kind, build->site).has_value();
+    if (!queued)
+    {
+      return;
+    }
+  }
 }
 
 void Governor::Serialize(NeuronCore::SaveArchive& _archive)

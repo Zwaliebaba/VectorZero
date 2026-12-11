@@ -207,6 +207,21 @@ inline constexpr std::int64_t FOUNDED_OUTPOST_PROPELLANT_PER_DAY = 2;
 inline constexpr std::int64_t COLONY_CARGO_MATERIALS = 40;
 inline constexpr std::int64_t COLONY_CARGO_PROPELLANT = 16;
 
+// ── The governor's plan (D110, D112, D147, D148, D240; SB.5) ────────────────────────────────────
+
+/// A colony's governor looks at its plan this often, and queues what the plan and its stores allow.
+/// SB.1's model's GOVERNOR_LOOKS_EVERY_MINUTES, a guess (D240).
+inline constexpr std::int64_t GOVERNOR_LOOKS_EVERY_MINUTES = 60;
+
+/// The days of its own output a region's supply rule may keep (D148, D216): D148's short list, a
+/// guess (SB.1's SUPPLY_KEEP_DAYS_CHOICES, D240).
+inline constexpr std::array<std::int32_t, 3> SUPPLY_KEEP_DAYS_CHOICES{2, 4, 7};
+
+/// The plan every colony starts on (D240, SB.1's COLONY_PLAN): grow, with Mine 3 as its project,
+/// keeping two days of its own output and sending the rest home (GovernorPlan).
+inline constexpr std::int32_t COLONY_PLAN_PROJECT_LEVEL = 3;
+inline constexpr std::int32_t COLONY_PLAN_KEEP_DAYS = 2;
+
 // ── Plain orders (section 12, S4.6) ─────────────────────────────────────────────────────────────
 
 /// A yard builds one point of strength at a time, at this price and in this time.
