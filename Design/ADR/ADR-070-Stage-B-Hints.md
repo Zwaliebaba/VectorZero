@@ -39,7 +39,7 @@ Stage B's firsts break the obvious triggers of that rule:
    - built: Ship, then ShipQueue while it is in the queue;
    - docked: sent to found at the nearest body in another group with no base of the seat's, surveyed if any such is.
    
-   While the home stores do not hold the founding's goods above their reserves (the flight's propellant and `COLONY_CARGO`), the Send waits. No body is named in the engine or in fixed text.
+   While the home stores do not hold the founding's goods above their reserves (the flight's propellant and `COLONY_CARGO`), the Send waits. While they do not hold the settler's own cost (`ShipCost`), the Ship step waits too (amended 11 December 2026, below). No body is named in the engine or in fixed text.
 
 **FirstFarReport (D93, D101).** Shown once the far founding's colony has reported. It goes when either happens first:
 - the seat sends a SetPlan to the colony's region;
@@ -64,3 +64,14 @@ The owner's choices of 11 December 2026:
 - **The far report's hint** leaves two summaries after the founding if the plan is never set (D253).
 - **Convoys the governors run themselves** are not hinted (D254).
 - **The texts** in `GameApp/ChamberlainRail.cpp` stand as drafted.
+
+## Amended, 11 December 2026: the settler's build waits for its goods, read to now
+
+The day-28 run of a newcomer on the hints found two places where the charter pointed at an order the run refused, against its own rule:
+
+- **The Ship step had no wait for goods.** It pointed at building a settler whenever none was queued or docked, so a home short of the settler's 10 propellant above its reserve had its build refused as `GoodsShort` at every visit, from day 13 to day 27 of that run. The step now waits while home's stores do not hold `ShipCost(Settler)` above their reserves.
+- **The Send step read the stores as reported.** A base at home reports when something changes there, not every day, and in that run the home report stood unchanged for up to nine days while its stores rose. Both waits now read each store carried from its report to now at its rate, never past its limit, as the base view does (`BaseFeed::StoreAt`), in `HomeHolds`.
+
+**Tests.** `StageBHintTests`' `TheCharterWaitsForGoodsCarriedToNow`: with 5 propellant above the reserve, rising 3 a day, the settler's build waits and is due two days on; docked, its send waits, and ten days on it is due. Two mutations fail it: the Ship step's wait removed, and the stores read as reported.
+
+These change only what the hint shows. The run's outcome in that run did not change: the newcomer still founded nothing by day 28, for want of propellant and after a sack on day 11, which is the owner's to weigh.
