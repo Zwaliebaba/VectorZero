@@ -5,6 +5,7 @@
 #include "BaseFeed.h"
 #include "BaseFixture.h"
 #include "OpportunityRail.h"
+#include "RequestRail.h"
 #include "RaidRail.h"
 #include "BaseScreen.h"
 #include "DrawList.h"
@@ -499,6 +500,11 @@ struct RunBaseScene
         snapshot.rail.push_back(std::move(item));
       }
       GameApp::AddOpportunityOrders(baseOrders, seat, orders, start);
+      for (GameApp::RailItem& item : GameApp::RequestRailItems(seat))
+      {
+        snapshot.rail.push_back(std::move(item));
+      }
+      GameApp::AddRequestOrders(baseOrders, seat, orders, start);
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, baseOrders));
     };
     made.advance = [this](CommonLogic::SimDuration _duration)

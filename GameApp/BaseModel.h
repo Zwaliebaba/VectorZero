@@ -1,7 +1,9 @@
 #pragma once
 
 #include "Catalogue.h"
+#include "GovernorRequest.h"
 #include "Module.h"
+#include "Order.h"
 #include "OutpostReport.h"
 #include "ResearchTree.h"
 #include "ShipKind.h"
@@ -251,7 +253,8 @@ struct RailJump
     Opportunity,
     Ship,     // a docked ship of the base, by its report's _index: its send sheet (SA.7)
     Standing, // the standing answer to situations of the kind _index, alone on the answer sheet (SA.7)
-    Map       // the system map (SA.7)
+    Map,      // the system map (SA.7)
+    Request   // a governor's request: the universe's _index-th request (SB.6, ADR-062)
   };
 
   Kind kind = Kind::None;
@@ -385,6 +388,25 @@ struct OpportunityCard
   std::wstring lands;      // "Arrives there 10:12. You hear the result from 10:24."
 };
 
+/// What the request sheet shows for one request of the rail (D114, SB.6, ADR-062): what the governor
+/// asks, the order it drafted for the seat to send as it is or alter (D243), and whether it can still
+/// be answered. Every figure is the base model's, from the seat's report of the request.
+struct RequestCard
+{
+  std::uint32_t request = 0; // the universe's index of it
+  CommonLogic::RequestKind kind = CommonLogic::RequestKind::Reinforcements;
+  std::wstring title;                               // "Marrow asks for reinforcements"
+  std::wstring asks;                                // "A raid of strength 1 could reach Marrow from Mon 03:10."
+  std::wstring offers;                              // the drafted order: "Send the guard ship at Cradle to Marrow."
+  std::wstring note;                                // how an answer travels, and what a refusal does
+  std::optional<CommonLogic::OrderRequest> drafted; // nothing when nothing can be sent now
+  bool answerable = false;                          // heard, and not yet answered
+  // A cargo's load split, in tenths: the most of each good the base can spare beyond the flight.
+  std::int64_t mostMaterialsTenths = 0;
+  std::int64_t mostPropellantTenths = 0;
+  std::wstring lands; // "Arrives there 10:12. You hear the result from 10:24."
+};
+
 /// The few words that say why _offer may not be ordered: "Needs Guard ship researched at the Lab."
 [[nodiscard]] std::wstring ShipRefusalText(const ShipOffer& _offer, const BaseSnapshot& _base);
 
@@ -420,6 +442,15 @@ struct BaseOrders
   /// Takes the _index-th opportunity, or declines it (OrderKind::TakeOpportunity,
   /// DeclineOpportunity). True when sent.
   std::function<bool(std::uint32_t, bool)> answerOpportunity;
+  /// The request sheet of the universe's _index-th request, while the seat has heard of it; nothing
+  /// otherwise (SB.6, ADR-062).
+  std::function<std::optional<RequestCard>(std::uint32_t)> requestCard;
+  /// Sends _order for the _index-th request, the drafted one or one the seat altered from it, and the
+  /// answer "sent" to its governor (D243). True when both were sent.
+  std::function<bool(std::uint32_t, const CommonLogic::OrderRequest&)> sendForRequest;
+  /// Sends the answer _answer alone to the _index-th request: refused, for a founding granted, or sent
+  /// once the seat has sent the order from its own editor (D243). True when sent.
+  std::function<bool(std::uint32_t, CommonLogic::RequestAnswer)> answerRequest;
   /// The ships the Shipyard could build now: every kind it builds, allowed or not (SA.3).
   std::function<std::vector<ShipOffer>()> shipOffers;
   /// Orders a ship of _kind at the Shipyard. True when the order was sent.
@@ -486,6 +517,18 @@ struct BaseOrders
   bool AnswerOpportunity(std::uint32_t _opportunity, bool _take) const
   {
     return answerOpportunity ? answerOpportunity(_opportunity, _take) : false;
+  }
+  [[nodiscard]] std::optional<RequestCard> RequestCardFor(std::uint32_t _request) const
+  {
+    return requestCard ? requestCard(_request) : std::nullopt;
+  }
+  bool SendForRequest(std::uint32_t _request, const CommonLogic::OrderRequest& _order) const
+  {
+    return sendForRequest ? sendForRequest(_request, _order) : false;
+  }
+  bool AnswerRequest(std::uint32_t _request, CommonLogic::RequestAnswer _answer) const
+  {
+    return answerRequest ? answerRequest(_request, _answer) : false;
   }
   [[nodiscard]] std::vector<ShipOffer> ShipOffers() const
   {

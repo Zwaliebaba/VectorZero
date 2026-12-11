@@ -7,6 +7,7 @@
 #include "EventRail.h"
 #include "OpportunityRail.h"
 #include "RaidRail.h"
+#include "RequestRail.h"
 #include "LightDelay.h"
 #include "RunLog.h"
 #include "SeatText.h"
@@ -188,6 +189,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     pane->orders = pane->feed.Orders(_orders, _feed.now);
     AddAnswerOrders(pane->orders, _feed, _orders, _startSinceMonday);
     AddOpportunityOrders(pane->orders, _feed, _orders, _startSinceMonday);
+    AddRequestOrders(pane->orders, _feed, _orders, _startSinceMonday);
     ++index;
   }
 }
@@ -377,6 +379,9 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   // The opportunities the seat has heard of (D120, ADR-033), with the raids' items: the seat's, not a base's.
   std::vector<RailItem> offers = OpportunityRailItems(_feed);
   m_raids.insert(m_raids.end(), std::make_move_iterator(offers.begin()), std::make_move_iterator(offers.end()));
+  // The governors' requests the seat has heard (SB.6, ADR-062): the seat's too.
+  std::vector<RailItem> requests = RequestRailItems(_feed);
+  m_raids.insert(m_raids.end(), std::make_move_iterator(requests.begin()), std::make_move_iterator(requests.end()));
   // The chamberlain's hints (D118, SA.7): the seat's, read from its whole view.
   std::vector<RailItem> hints = ChamberlainRailItems(_feed, start);
   m_raids.insert(m_raids.end(), std::make_move_iterator(hints.begin()), std::make_move_iterator(hints.end()));

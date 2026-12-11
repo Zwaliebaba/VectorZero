@@ -6,6 +6,7 @@
 #include "SimTime.h"
 #include "StarSystem.h"
 
+#include <cstdint>
 #include <optional>
 
 namespace CommonLogic
@@ -26,6 +27,23 @@ namespace CommonLogic
 /// governor takes.
 [[nodiscard]] std::optional<OrderRequest> DraftedOrderFor(const RequestReport& _report, const PlaceView& _view, const StarSystem& _system,
                                                           SimTime _now);
+
+/// The most of each good a cargo may carry, in tenths: what its base spares above its reserves, the
+/// flight's charge kept back from the propellant, each no more than a hold (SB.6, ADR-062).
+struct CargoLimits
+{
+  std::int64_t materialsTenths = 0;
+  std::int64_t propellantTenths = 0;
+};
+
+/// The limits of a cargo from _ship, docked at a base of _base, to _to, by the seat's view: nothing
+/// when no flight is planned or its base's stores are not reported.
+[[nodiscard]] std::optional<CargoLimits> CargoLimitsFor(const OutpostReport& _base, const ShipReport& _ship, BodyId _to,
+                                                        const StarSystem& _system, SimTime _now);
+
+/// The limits of the cargo _order sends, its ship and base as _view reports them.
+[[nodiscard]] std::optional<CargoLimits> CargoLimitsFor(const OrderRequest& _order, const PlaceView& _view, const StarSystem& _system,
+                                                        SimTime _now);
 
 /// The order that answers _report's request with _answer, to the governor that drafted it (SB.6).
 /// Nothing for an answer the request does not take (AnswerFits).
