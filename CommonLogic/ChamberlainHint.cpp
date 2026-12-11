@@ -218,6 +218,24 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
   return std::nullopt;
 }
 
+/// Whether the home outpost's stores hold _materialsTenths and _propellantTenths above their reserves at
+/// _now: each carried from its report at its rate, never past its limit, as the base view carries it
+/// (BaseFeed::StoreAt). A base at home reports when something changes there, not every day.
+[[nodiscard]] bool HomeHolds(const OutpostReport& _home, SimTime _now, std::int64_t _materialsTenths, std::int64_t _propellantTenths)
+{
+  const auto holds = [&](Resource _resource, std::int64_t _tenths)
+  {
+    const StoreReport* store = _home.Store(_resource);
+    if (store == nullptr)
+    {
+      return false;
+    }
+    const Pool pool(store->amountTenths, store->ratePerDayTenths, _home.asOf, store->limitTenths);
+    return pool.AmountTenthsAt(std::max(_now, _home.asOf)) - store->reserveTenths >= _tenths;
+  };
+  return holds(Resource::Materials, _materialsTenths) && holds(Resource::Propellant, _propellantTenths);
+}
+
 /// _module's next level for the charter, or a wait while that level is queued already.
 [[nodiscard]] ChamberlainHint CharterModule(const OutpostState& _state, ModuleKind _module)
 {
@@ -228,7 +246,8 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
 
 /// The charter's step now (D90, D108): Reach's research in order, each where the client's own rules
 /// of the queue say it can be queued, or the Lab they say it needs; then a settler, the Shipyard
-/// level it needs, built, and sent to found, or waiting while the home stores do not hold its goods.
+/// level it needs, built, and sent to found, the build and the send each waiting while the home
+/// stores do not hold their goods.
 [[nodiscard]] std::optional<ChamberlainHint> CharterStep(const PlaceView& _view, const StarSystem& _system, const OutpostReport& _home,
                                                          SimTime _now)
 {
@@ -294,15 +313,17 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
     {
       hint.propellantTenths += PropellantChargeTenths(*flight, std::max(1, ShipStrengthPoints(ShipKind::Settler)));
     }
-    const StoreReport* materials = _home.Store(Resource::Materials);
-    const StoreReport* propellant = _home.Store(Resource::Propellant);
-    hint.waiting = materials == nullptr || propellant == nullptr ||
-                   materials->amountTenths - materials->reserveTenths < hint.materialsTenths ||
-                   propellant->amountTenths - propellant->reserveTenths < hint.propellantTenths;
+    hint.waiting = !HomeHolds(_home, _now, hint.materialsTenths, hint.propellantTenths);
     return hint;
   }
   const bool building = std::ranges::any_of(_home.ships, [](const QueuedShipReport& _ship) { return _ship.kind == ShipKind::Settler; });
   hint.point = building ? HintPoint::ShipQueue : HintPoint::Ship;
+  // A settler the stores cannot pay for is refused (ShipRefusal::GoodsShort): until they can, a wait.
+  if (!building)
+  {
+    const ModuleCost cost = ShipCost(ShipKind::Settler);
+    hint.waiting = !HomeHolds(_home, _now, cost.materialsTenths, cost.propellantTenths);
+  }
   return hint;
 }
 

@@ -374,6 +374,39 @@ public:
     Assert::IsFalse(bench.Find(HintKind::Charter).has_value());
   }
 
+  // The settler's build and its send each wait while home's stores do not hold their goods above the
+  // reserves, read as the base view reads them: carried from the report at their rates (BaseFeed). A
+  // base at home reports when something changes there, so its report can be days old.
+  TEST_METHOD(TheCharterWaitsForGoodsCarriedToNow)
+  {
+    StageBBench bench;
+    for (const CommonLogic::ResearchItem item : CommonLogic::REACH_RESEARCH)
+    {
+      bench.home.state.researched[static_cast<std::size_t>(item)] = true;
+    }
+    // 5 propellant above the reserve, rising 3 a day: the settler's 10 are there two days on.
+    CommonLogic::StoreReport propellant = StageBBench::Store(CommonLogic::Resource::Propellant, 20);
+    propellant.reserveTenths = 15 * CommonLogic::TENTHS_PER_UNIT;
+    propellant.ratePerDayTenths = 3 * CommonLogic::TENTHS_PER_UNIT;
+    bench.home.stores = {StageBBench::Store(CommonLogic::Resource::Materials, 1000), propellant};
+    bench.HearHome();
+    ChamberlainHint charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Ship && charter.waiting, L"A settler the stores cannot pay for: a wait");
+    bench.now += SimDuration::Days(2);
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Ship && !charter.waiting, L"The report carried to now pays for it");
+
+    // Docked, its send waits for the colony's cargo and the flight's propellant the same way.
+    bench.home.fleet = {
+      {.ship = 4, .kind = CommonLogic::ShipKind::Settler, .status = CommonLogic::ShipStatus::Docked, .body = bench.cradle}};
+    bench.HearHome();
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Send && charter.waiting);
+    bench.now += SimDuration::Days(10);
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Send && !charter.waiting, L"Carried to now, the stores hold the send's goods");
+  }
+
   TEST_METHOD(AFarBaseHeardEndsTheCharter)
   {
     StageBBench bench;
