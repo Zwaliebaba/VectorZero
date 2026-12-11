@@ -7,13 +7,14 @@ python Tools/G0Report/Report.py "%LOCALAPPDATA%\VectorZero\FirstWeek"
 python Tools/G0Report/Report.py <run folder> --week 2
 ```
 
-It reads two files the game writes into the run folder:
+It reads the files the game writes into the run folder:
 
 | File | Written by | What G0 reads from it |
 |---|---|---|
 | `Visits.csv` | the client, as each visit's record is complete | each visit's length, and its local start, by which it is dated |
 | `Visits-old.csv` | the client, when it finds a `Visits.csv` under an older header: it sets that file aside under this name, or `Visits-old-2.csv` and on, and begins a new one | the same, read by its own header, before the new file's visits |
-| `Milestones.csv` | the server, with the other logs, each time the run is saved | `first-session`: when D50's first session was reached, and what was in flight |
+| `Milestones.csv` | the server, with the other logs, each time the run is saved | `first-session`: when D50's first session was reached, and what was in flight; `colony-founded`: when and where the colony was founded |
+| `Choices.csv` | the server, with the other logs | each request the seat answered, `request-<kind>-<sent, altered, refused or granted>` (SB.12) |
 
 It prints, for the week asked:
 
@@ -22,9 +23,12 @@ It prints, for the week asked:
 - the visits on each day, with the mean of the first three days against the last three;
 - the median visit length on each day, and over the first four days;
 - the visits in which the seat sent no decision, the empty visits of D141 and D158;
-- the visit the first session fell in.
+- the requests the seat answered: sent as drafted, altered, refused, and granted;
+- the visit the first session fell in, and the day the colony was founded.
 
-`--weeks` prints one line for each week through day 28 instead, the days returned, the visits and the empty ones, which is how G1B reads weeks 2 and 3 (SB.12).
+`--weeks` prints one line for each week through day 28 instead, the days returned, the visits, the empty ones and the requests answered, which is how G1B reads weeks 2 and 3, and the day the colony was founded (SB.12).
+
+**A moment outside the visits, as a founding often is, is dated by the last visit begun before it**, its local time read on from that visit's start in that visit's zone. A request answered from the first visit that did not count on is left out, as that visit is.
 
 **Day 1 is the local date of the first visit that counts.** A visit is dated by the local date it began on, read from its own row's offset. So a visit past midnight counts for the day it began, and travel between time zones moves no day. A row of a run that stopped counting, after a developer control was used, is left out.
 
