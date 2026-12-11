@@ -99,6 +99,9 @@ public:
   {
     return m_home;
   }
+  /// Whether an outpost SetHome was given lies outside the home group: a far colony is held, and the
+  /// game opens on the map at band N (D91, D249, ADR-067).
+  [[nodiscard]] bool HoldsFarBase(const CommonLogic::StarSystem& _system) const noexcept;
   /// How far _group had faded from live to a far place's look as the last frame drew it, from 0 to 1:
   /// the home group 0, a governed colony's by how late its report is (D250), any other far group 1.
   [[nodiscard]] float GroupFade(CommonLogic::GroupId _group) const noexcept
@@ -375,7 +378,8 @@ private:
   };
   [[nodiscard]] HomeView HomeGroupView(const CommonLogic::StarSystem& _system, double _timeSeconds) const;
   /// The first visit's composition (M26): D203's view of the home group, or, with no outpost, the
-  /// same scale and turn on the seat's body.
+  /// same scale and turn on the seat's body. With a far base held, band N (D249, ADR-067): the home
+  /// group's centre, wide enough to hold the farthest far base, at D203's turn.
   [[nodiscard]] MapPose OpeningPose(const SeatFeed& _feed, double _timeSeconds) const;
   /// Close on _body, as a glide onto it ends (M29): anchored on it, at its group's fit over
   /// SYSTEM_VIEW_BODY_CLOSE_SHARE, worked out for this frame's view, turned and tilted as _angles.

@@ -62,7 +62,8 @@ struct SystemLayout
 /// (D176). Tapping a body selects it and shows its card; "View base" glides the camera onto
 /// the base and opens its planet screen, as a second tap on the selected base does (D177). A pinch out
 /// past the base's widest glides back out (D165). It opens on the home base, the first outpost the seat
-/// heard of (D91).
+/// heard of, while the empire is one bound group, and on the map at band N once a far colony is held
+/// (D91, D249, ADR-067).
 ///
 /// A card of the rail lands where it concerns: a site, the queue or an answer on its outpost's planet
 /// screen, gliding there first when another is on screen, and a place on its body.

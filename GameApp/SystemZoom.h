@@ -42,7 +42,8 @@ enum class ZoomStage : std::uint8_t
 class SystemZoom
 {
 public:
-  /// Starts on _body's planet screen, with no glide: the game opens on the home base (D91).
+  /// Starts on _body's planet screen, with no glide: the game opens on the home base while the empire is
+  /// one bound group (D91).
   void Open(CommonLogic::BodyId _body) noexcept;
 
   /// Asks to enter _body at _milliseconds. False when the request is dropped.
