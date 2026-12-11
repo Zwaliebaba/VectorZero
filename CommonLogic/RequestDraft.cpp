@@ -138,7 +138,10 @@ std::optional<OrderRequest> DraftedOrderFor(const RequestReport& _report, const 
     OrderRequest order;
     order.kind = OrderKind::SetPlan;
     order.recipient = _report.about.region;
-    order.plan = _report.plan;
+    // The plan the seat last sent, or else the last it heard taken, and the governor's before either:
+    // Send keeps every choice the seat made since the request was drafted, as Alter does (ADR-071).
+    const PlaceView::PlanKnown known = _view.PlanOf(_report.about.region);
+    order.plan = known.sent.value_or(known.confirmed.value_or(_report.plan));
     order.plan.project = _report.about.module;
     order.plan.projectLevel = _report.about.level;
     if (!IsValidPlan(order.plan))

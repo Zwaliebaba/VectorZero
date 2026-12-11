@@ -28,7 +28,7 @@ The mockups (`Design/Mockups/Overhaul/`) draw a standing plan panel beside the b
 
 **The seat neither builds nor cancels at a colony.** The site sheet of a governed colony has no footer. A queued build says its governor queued it, and `BaseOrders::cancel` sends nothing there.
 
-**The Shipyard's ships are not gated.** The server takes `BuildShip`, `CancelShip` and `SendShip` from the seat at a colony (`Governor::Carry`), and SB.6's reinforcements send a colony's guard ship. Whether D101 means the seat should not order ships there is a question for the owner, not a client rule.
+**The Shipyard's ships are not gated.** The server takes `BuildShip`, `CancelShip` and `SendShip` from the seat at a colony (`Governor::Carry`), and SB.6's reinforcements send a colony's guard ship. They stay ungated (D255, the leader's reading of the owner's "all recommended" of 11 December 2026, where the question marked no recommendation): D101's "builds by plan" is about modules, and the seat may still build, cancel and send ships at a governed colony.
 
 **A plan that lapses is news:** "Your plan was not taken. The plan in force stands." `PlanOf` already drops it from the plan as sent.
 
@@ -36,7 +36,7 @@ The mockups (`Design/Mockups/Overhaul/`) draw a standing plan panel beside the b
 
 - An ordered build list. The plan's one project is D110's.
 - Choosing where the surplus goes, until a colony has more than one other region.
-- Ships ordered at a colony stay the seat's until the owner rules otherwise.
+- Ships ordered at a colony stay the seat's (D255).
 
 ## Not done here
 

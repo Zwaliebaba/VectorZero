@@ -14,7 +14,7 @@ D93 also asks that what the report did not cover be an outline marked "not heard
 
 **Lateness is `GameApp::ReportLateness(newest, light, now)`.** `newest` is the newest the seat has heard of the base: its report's `asOf`, a survey or a settlement, whichever is latest (`NewestReportOf`, taken out of `ReadBodyCard`). The next report is due one summary interval after it, plus the light delay from the base to the seat. Until then the lateness is 0. After that it rises linearly to 1 over one more summary interval, and holds at 1. Nothing heard at all is 1.
 
-**The ramp, one summary interval (24 hours), is a guess, not a design figure.** D250 says when the fading starts and not how fast it goes. The figure is a constant in one function, and a tuning pass may change it.
+**The ramp is one summary interval (24 hours).** D250 says when the fading starts and not how fast it goes; the ramp was the leader's guess, and the owner took it on 11 December 2026 (D257). The figure is a constant in one function, and a tuning pass may change it.
 
 **The light delay is taken at the base's distance from the seat now, not when the report was sent.** Over a day the difference is minutes, against a ramp of a day.
 

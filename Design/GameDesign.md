@@ -1199,6 +1199,9 @@ In the order the decisions depend on each other.
 | D252 | 2026-12-11 | Stage B starts a week into the run: nothing else in a run marks it. The chamberlain's charter and first-request hints wait for it, so stage A's week keeps D184's hints alone. The hints' texts stand as drafted. The owner's choice of 11 December 2026. See ADR-070. |
 | D253 | 2026-12-11 | The first far report's hint leaves when the seat sets the colony's plan, or two daily summaries after the founding if it never does. The model's figure, taken by the owner on 11 December 2026. See ADR-070. |
 | D254 | 2026-12-11 | Convoys the governors run themselves under the supply rule (D148) are not hinted: they leave the seat no order to anchor a first on. The owner's choice of 11 December 2026. See ADR-070. |
+| D255 | 2026-12-11 | The seat may still build, cancel and send ships at a governed colony: D101's "builds by plan" covers modules, not the Shipyard's ships, which SB.6's reinforcements rely on. The leader's reading of the owner's "all recommended" of 11 December 2026: the question carried no marked recommendation, and leaving the ships ungated was the leader's stated lean. See ADR-068. |
+| D256 | 2026-12-11 | Send on a governor's project request builds on the plan the seat last sent, or else the last it heard taken, with only the project and level from the request, as Alter does; it no longer undoes a plan sent since. The leader's reading of the owner's "all recommended" of 11 December 2026: the question carried no marked recommendation. See ADR-071. |
+| D257 | 2026-12-11 | A late colony report fades over one summary interval, 24 hours, after the next report is overdue (D250's ramp). The leader's figure, taken by the owner on 11 December 2026. See ADR-066. |
 ## 13. Glossary
 
 - **4X** — a strategy genre named for its four activities: explore, expand, exploit, exterminate. The player grows an empire from a single settlement.
