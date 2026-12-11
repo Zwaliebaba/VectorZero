@@ -9,6 +9,7 @@
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "Pool.h"
+#include "RequestDraft.h"
 #include "ResearchReport.h"
 #include "RunLog.h"
 #include "SeatBrief.h"
@@ -18,12 +19,14 @@
 #include "Valen.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -68,6 +71,51 @@ public:
   [[nodiscard]] std::vector<ChamberlainHint> Shown() const
   {
     return CommonLogic::ChamberlainHintsAt(run.View(), system, run.Now());
+  }
+
+  /// The map the seat's brief names, made again when it changes, as the client's is (ADR-035): stage B
+  /// tells Splint from day 8 (D248).
+  void FollowTheBrief()
+  {
+    if (run.Brief().system != systemKind)
+    {
+      systemKind = run.Brief().system;
+      system = CommonLogic::MakeSystem(systemKind);
+    }
+  }
+
+  /// Answers each request the seat has heard and not answered, as its card on the rail offers (ADR-062):
+  /// Send where the request drafts an order, Grant for leave to found, Refuse where nothing is drafted.
+  void AnswerRequests()
+  {
+    const std::vector<CommonLogic::RequestReading> readings(run.View().Requests().begin(), run.View().Requests().end());
+    for (const CommonLogic::RequestReading& reading : readings)
+    {
+      const std::uint32_t asked = reading.report.request;
+      const bool answered =
+        std::ranges::any_of(run.View().Orders(), [asked](const CommonLogic::OrderRecord& _record)
+                            { return _record.order.kind == CommonLogic::OrderKind::AnswerRequest && _record.order.request == asked; });
+      if (answered)
+      {
+        continue;
+      }
+      if (reading.report.about.kind == CommonLogic::RequestKind::Found)
+      {
+        const std::optional<CommonLogic::OrderRequest> grant =
+          CommonLogic::AnswerOrderFor(reading.report, CommonLogic::RequestAnswer::Granted);
+        Assert::IsTrue(grant.has_value() && run.Submit(*grant).has_value(), L"Leave to found was not granted");
+        continue;
+      }
+      const std::optional<CommonLogic::OrderRequest> drafted = CommonLogic::DraftedOrderFor(reading.report, run.View(), system, run.Now());
+      const std::optional<CommonLogic::OrderRequest> answer = CommonLogic::AnswerOrderFor(
+        reading.report, drafted.has_value() ? CommonLogic::RequestAnswer::Sent : CommonLogic::RequestAnswer::Refused);
+      Assert::IsTrue(answer.has_value());
+      if (drafted.has_value())
+      {
+        Assert::IsTrue(run.Submit(*drafted).has_value(), L"A request's drafted order was refused");
+      }
+      Assert::IsTrue(run.Submit(answer.value_or(CommonLogic::OrderRequest{})).has_value(), L"A request's answer was refused");
+    }
   }
 
   [[nodiscard]] bool IsShown(HintKind _kind) const
@@ -148,6 +196,7 @@ public:
 
   std::filesystem::path folder;
   CommonLogic::StarSystem system;
+  CommonLogic::SystemKind systemKind = CommonLogic::SystemKind::Valen;
   GameLogic::HostedRun run;
   CommonLogic::PlaceId region;
   std::vector<HintKind> seen;
@@ -543,6 +592,134 @@ public:
     const std::string measured = "SA.7: a newcomer on the hints reaches D50's first session " +
                                  CommonLogic::FormatDuration(reached.value_or(SimTime::Start()) - SimTime::Start()) + " after the start; " +
                                  lines[1];
+    Logger::WriteMessage(measured.c_str());
+    bench.Clean();
+  }
+
+  // SB.12's acceptance (MvpPlan): a newcomer on the hints plays the run A began through B's last day,
+  // day 28 (D212), and the logs G1B reads come out of it. Three visits a day, of ten minutes, at 08:00,
+  // 13:00 and 20:00 for a player an hour ahead of UTC, the first at 20:00 on day 1. The game is closed
+  // after each visit: the run is saved, its logs written, and restored from the save when the next
+  // visit opens it, as the client's is (ADR-035). Visits.csv is written as the client writes it, its
+  // decisions counted as GameApp::DecisionsSent counts them. The newcomer does what each shown hint
+  // points at, and answers each request card the rail shows. The colony must be founded by day 28,
+  // which G1B asks of each player; the rest is measured and logged.
+  TEST_METHOD(ANewcomerOnTheHintsFoundsAColonyByDayTwentyEight)
+  {
+    NewcomerBench bench(L"VectorZeroDayTwentyEightTest");
+    // 2026-12-07 18:00 UTC: 19:00 on the run's first day, a Monday, an hour ahead of UTC (ADR-035).
+    constexpr std::int64_t RUN_BEGINS_WALL_MILLISECONDS = 1'796'666'400'000;
+    constexpr std::int32_t OFFSET_MINUTES = 60;
+    constexpr std::int32_t RUN_STARTS_AT_HOUR = 19;
+    constexpr std::array<std::int32_t, 3> VISIT_HOURS = {8, 13, 20};
+    constexpr std::int32_t LAST_DAY = 28; // B's last (D212)
+    constexpr std::int32_t DAYS_PER_WEEK = 7;
+    const SimDuration visitLength = SimDuration::Minutes(10);
+    const CommonLogic::SimDuration startSinceMonday = CommonLogic::RunStartSinceMonday(bench.run.Brief().system);
+    const std::filesystem::path visits = bench.folder / "Visits.csv";
+    {
+      std::ofstream file(visits, std::ios::binary);
+      file << CommonLogic::VisitsHeader() << "\r\n";
+    }
+
+    std::uint32_t number = 0;
+    std::map<std::int32_t, std::pair<int, int>> visitsAndEmptyByWeek;
+    for (std::int32_t day = 1; day <= LAST_DAY; ++day)
+    {
+      for (const std::int32_t hour : VISIT_HOURS)
+      {
+        const std::int32_t hoursIn = (day - 1) * 24 + hour - RUN_STARTS_AT_HOUR;
+        if (hoursIn < 0)
+        {
+          continue;
+        }
+        const SimTime start = SimTime::Start() + SimDuration::Hours(hoursIn);
+        const SimTime end = start + visitLength;
+        bench.run.CatchUp(start);
+        bench.FollowTheBrief();
+        bench.Act();
+        bench.AnswerRequests();
+        bench.run.CatchUp(start + SimDuration::Minutes(5));
+        bench.Act();
+        bench.AnswerRequests();
+        bench.run.CatchUp(end);
+
+        CommonLogic::VisitRecord visit;
+        visit.visit = ++number;
+        visit.start = start;
+        visit.end = end;
+        visit.actionsTaken =
+          static_cast<std::uint32_t>(std::ranges::count_if(bench.run.View().Orders(),
+                                                           [start, end](const CommonLogic::OrderRecord& _record) {
+                                                             return _record.order.kind != CommonLogic::OrderKind::AskForDetail &&
+                                                                    _record.order.sent >= start && _record.order.sent <= end;
+                                                           }));
+        visit.wantedThisVisit = true;
+        visit.wantsNextVisit = true;
+        visit.delayScaleHundredths = bench.run.DelayScaleHundredths();
+        visit.startWallMilliseconds = RUN_BEGINS_WALL_MILLISECONDS + (start - SimTime::Start()).InMilliseconds();
+        visit.endWallMilliseconds = RUN_BEGINS_WALL_MILLISECONDS + (end - SimTime::Start()).InMilliseconds();
+        visit.startUtcOffsetMinutes = OFFSET_MINUTES;
+        visit.endUtcOffsetMinutes = OFFSET_MINUTES;
+        {
+          std::ofstream file(visits, std::ios::binary | std::ios::app);
+          file << CommonLogic::FormatVisit(visit, startSinceMonday) << "\r\n";
+        }
+        std::pair<int, int>& week = visitsAndEmptyByWeek[(day - 1) / DAYS_PER_WEEK + 1];
+        ++week.first;
+        week.second += visit.actionsTaken == 0 ? 1 : 0;
+
+        // The game is closed, and opened again at the next visit.
+        Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+        const std::vector<std::byte> saved = bench.run.SaveBytes();
+        Assert::IsTrue(bench.run.Restore(saved, bench.run.DelayScaleHundredths()), L"The run's own save was refused");
+      }
+    }
+    bench.run.CatchUp(SimTime::Start() + SimDuration::Hours(LAST_DAY * 24 - RUN_STARTS_AT_HOUR));
+    Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+
+    // G1B: a governed colony founded by day 28.
+    std::string founded;
+    for (const std::string& line : bench.MilestoneLines())
+    {
+      if (line.starts_with("colony-founded,"))
+      {
+        founded = line;
+      }
+    }
+    Assert::IsFalse(founded.empty(), L"No colony was founded by day 28");
+    for (const HintKind kind : {HintKind::Charter, HintKind::FirstFarReport, HintKind::FirstRequest})
+    {
+      Assert::IsTrue(bench.Saw(kind), L"A stage B hint never showed");
+    }
+
+    // The request rows, by what they say.
+    std::map<std::string, int> answers;
+    {
+      std::ifstream file(bench.folder / GameLogic::CHOICES_FILE_NAME, std::ios::binary);
+      std::string line;
+      while (std::getline(file, line))
+      {
+        const std::size_t at = line.find(",request-");
+        if (at != std::string::npos)
+        {
+          const std::size_t from = at + 1;
+          ++answers[line.substr(from, line.find(',', from) - from)];
+        }
+      }
+    }
+    Assert::IsFalse(answers.empty(), L"No request was answered in the logs");
+
+    std::string measured = "SB.12: a newcomer on the hints through day 28. " + founded + ". Requests answered:";
+    for (const auto& [choice, count] : answers)
+    {
+      measured += " " + choice + " " + std::to_string(count) + ";";
+    }
+    measured += " Visits and empty visits by week:";
+    for (const auto& [week, counts] : visitsAndEmptyByWeek)
+    {
+      measured += " week " + std::to_string(week) + " " + std::to_string(counts.first) + " and " + std::to_string(counts.second) + ";";
+    }
     Logger::WriteMessage(measured.c_str());
     bench.Clean();
   }
