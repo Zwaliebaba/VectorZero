@@ -54,10 +54,11 @@ enum class OrderKind : std::uint8_t
   CancelResearch = 18, // a governor: the Lab takes an item out of its queue, with D126's refund
   SetPlan = 19,        // a colony's governor: the plan it builds and keeps by (D101, D110, SB.5)
   SetSupplyRule = 20,  // a governor: the region's supply rule, the plan's keepDays and sendTo (D148, SB.4)
-  AnswerRequest = 21   // a colony's governor: the seat's answer to its request, which it marks answered (D114, SB.6)
+  AnswerRequest = 21,  // a colony's governor: the seat's answer to its request, which it marks answered (D114, SB.6)
+  SendCargo = 22       // a governor: a freighter of the region's base carries a cargo to a settlement of another region (SB.6)
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 22;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 23;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -110,6 +111,8 @@ struct OrderRequest
   GovernorPlan plan{};                               // SetPlan: the colony's new plan; SetSupplyRule: its rule
   std::uint32_t request = 0;                         // AnswerRequest: the universe's index of the request
   RequestAnswer answer = RequestAnswer::None;        // AnswerRequest: the seat's answer
+  std::uint32_t cargoMaterialsTenths = 0;            // SendCargo: the materials it carries, in tenths
+  std::uint32_t cargoPropellantTenths = 0;           // SendCargo: the propellant it carries, in tenths
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -154,6 +157,10 @@ struct Order
   // opportunity's place and the answer the convoy's, which the kind does not use (ADR-059).
   std::uint32_t request = 0;
   RequestAnswer answer = RequestAnswer::None;
+  // SendCargo: its cargo, in tenths, with the ship and the body (SB.6). On disk the materials take the
+  // pool's place and the propellant the convoy's, which the kind does not use (ADR-060).
+  std::uint32_t cargoMaterialsTenths = 0;
+  std::uint32_t cargoPropellantTenths = 0;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

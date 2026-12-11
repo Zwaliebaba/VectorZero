@@ -150,6 +150,10 @@ public:
   /// seat for a new one, drafting the project's next level (D114, SB.6).
   void AskForANewProject(Universe& _universe, CommonLogic::ModuleKind _kind, std::int32_t _level);
 
+  /// A colony's governor, at its look, asks the seat for a convoy when a store is below its reserve,
+  /// once until every store is back at its reserve (D114, D244, SB.6): the stage-B model's rule.
+  void AskForGoods(Universe& _universe);
+
   void Serialize(NeuronCore::SaveArchive& _archive);
 
   /// What a loaded governor must satisfy: its situations are in the order of their ids, and its

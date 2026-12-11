@@ -65,6 +65,7 @@ struct GovernorRequest
   ModuleKind module = ModuleKind::Command; // Project: the project it asks for
   std::int32_t level = 0;                  // Project: its level
   Resource good = Resource::Materials;     // Goods: the store below its reserve
+  bool cleared = false; // Goods: its condition has cleared since, every store back at its reserve; the governor may ask again (D244)
 
   [[nodiscard]] friend bool operator==(const GovernorRequest&, const GovernorRequest&) noexcept = default;
 

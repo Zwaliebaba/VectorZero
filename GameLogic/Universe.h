@@ -23,6 +23,7 @@
 #include "Tuning.h"
 #include "World.h"
 
+#include <array>
 #include <cstdint>
 #include <expected>
 #include <optional>
@@ -365,6 +366,12 @@ public:
   std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>
   SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand = CommonLogic::ShipErrand::Move,
            CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady);
+  /// _ship, a freighter docked at its base, carries _materialsTenths and _propellantTenths, at most a
+  /// freighter's hold together, to the settlement of its empire at _to in another region, paid with its
+  /// flight from above its region's reserves: the convoy a governor's goods request drafts (D114,
+  /// SB.6). It hauls as under a supply rule, and comes home empty. When it lands, or why it was not sent.
+  std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> SendCargo(std::uint32_t _ship, CommonLogic::BodyId _to,
+                                                                          std::int64_t _materialsTenths, std::int64_t _propellantTenths);
 
   /// The governed colonies, in the order they were founded, and the settlers sent under the charter
   /// that have not yet founded (SB.3).
@@ -762,6 +769,11 @@ private:
   /// convoy for each good it carries (ADR-011, D148, D215). False, and nothing taken, when there is no
   /// rule, no full cargo, or no flight.
   bool LoadFreighter(std::uint32_t _ship);
+  /// _ship sets off for _to with _loadTenths of materials and propellant, taken from the stores _from
+  /// and bound for the stores _into, its flight's _chargeTenths paid from _from's propellant: one convoy
+  /// for each good it carries, and the ship hauling until the last lands (ADR-011, SB.4).
+  void StartHaul(std::uint32_t _ship, CommonLogic::BodyId _to, std::array<std::uint32_t, 2> _from, std::array<std::uint32_t, 2> _into,
+                 std::array<std::int64_t, 2> _loadTenths, std::int64_t _chargeTenths);
   /// _ship, a freighter, has docked with nothing aboard: it loads where it is, or, away from its
   /// base, flies home empty (D217), where it waits for the next cargo.
   void FreighterDocked(std::uint32_t _ship);

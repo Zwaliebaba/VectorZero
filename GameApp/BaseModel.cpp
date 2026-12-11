@@ -209,6 +209,10 @@ std::wstring SendRefusalText(const SendOption& _option)
                                                              : std::format(L"{} is settled already.", _option.toPlace);
   case SendRefusal::Surveyed:
     return std::format(L"{} is surveyed already.", _option.toPlace);
+  case SendRefusal::NoDestination:
+    return std::format(L"A cargo goes to a settlement of yours beyond the base's region, and {} is not one.", _option.toPlace);
+  case SendRefusal::BadLoad:
+    return L"A cargo is something, and no more than a freighter holds.";
   case SendRefusal::NoFlight:
     return L"No flight can be planned there now.";
   case SendRefusal::GoodsShort:

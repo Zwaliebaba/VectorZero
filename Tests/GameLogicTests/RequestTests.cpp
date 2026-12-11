@@ -1,6 +1,7 @@
 #include "pch.h"
 
 #include "Colony.h"
+#include "Convoy.h"
 #include "FirstWeek.h"
 #include "GovernorPlan.h"
 #include "GovernorRequest.h"
@@ -8,6 +9,7 @@
 #include "LightDelay.h"
 #include "Module.h"
 #include "Order.h"
+#include "Pool.h"
 #include "Outpost.h"
 #include "PlaceView.h"
 #include "RaidPlan.h"
@@ -16,6 +18,7 @@
 #include "SaveArchive.h"
 #include "Settlement.h"
 #include "Ship.h"
+#include "Supply.h"
 #include "ShipKind.h"
 #include "SimTime.h"
 #include "Temperament.h"
@@ -24,6 +27,7 @@
 #include "Units.h"
 #include "Universe.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
@@ -139,7 +143,7 @@ struct Game
   }
 };
 
-[[nodiscard]] Game MakeGame(Temperament _temperament, bool _guardAtHome = false)
+[[nodiscard]] Game MakeGame(Temperament _temperament, bool _guardAtHome = false, std::int32_t _shipyard = 2)
 {
   Game game;
   GameLogic::Universe& universe = game.universe;
@@ -159,7 +163,7 @@ struct Game
   }
   game.seat = *seat;
   const std::optional<std::uint32_t> added =
-    universe.AddOutpost({*settlement, 0, 5, GameLogic::ModuleLevels{2, 1, 1, 0, 0, 0, 2, 0, 0, 1}});
+    universe.AddOutpost({*settlement, 0, 5, GameLogic::ModuleLevels{2, 1, 1, 0, 0, 0, _shipyard, 0, 0, 1}});
   if (!added.has_value())
   {
     throw std::logic_error("The outpost was refused.");
@@ -197,6 +201,34 @@ struct Game
     }
   }
   return game;
+}
+
+/// Makes Depot 1 the colony's project: when it is built, its stores' reserves rise above what they
+/// hold, and the governor asks for goods (D114).
+void BuildADepotAtTheColony(Game& _game)
+{
+  CommonLogic::GovernorPlan plan = _game.Colony().plan;
+  plan.project = ModuleKind::Depot;
+  plan.projectLevel = 1;
+  CommonLogic::OrderRequest order;
+  order.kind = CommonLogic::OrderKind::SetPlan;
+  order.recipient = _game.Colony().region;
+  order.plan = plan;
+  if (!_game.universe.Submit(_game.seat, order).has_value())
+  {
+    throw std::logic_error("The plan was refused.");
+  }
+}
+
+/// The amount in _region's store of _resource, in tenths.
+[[nodiscard]] std::int64_t StoreTenths(const GameLogic::Universe& _universe, CommonLogic::PlaceId _region, CommonLogic::Resource _resource)
+{
+  const std::optional<std::uint32_t> store = _universe.StoreOf(_region, _resource);
+  if (!store.has_value())
+  {
+    throw std::logic_error("The region has no such store.");
+  }
+  return _universe.PoolAmountTenths(*store);
 }
 
 [[nodiscard]] GameLogic::Universe SaveAndLoad(const GameLogic::Universe& _universe)
@@ -375,6 +407,147 @@ public:
     const GovernorRequest& request = game.Request(asked);
     Assert::IsTrue(request.module == plan.project && request.level == plan.projectLevel + 1 && request.raidPoints == 0);
     Assert::AreEqual(plan.projectLevel, game.universe.Outposts()[game.Colony().outpost].Level(plan.project));
+  }
+
+  // D114, D244: a colony whose store falls below its reserve asks for goods, once until every store is
+  // back at its reserve; the request is then cleared, and the governor may ask again.
+  TEST_METHOD(AColonyBelowItsReserveAsksForGoodsOnceUntilItRecovers)
+  {
+    Game game = MakeGame(Temperament::Steady);
+    BuildADepotAtTheColony(game);
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Goods, false, game.universe.Now() + SimDuration::Days(3));
+    Assert::AreEqual(1, game.universe.Outposts()[game.Colony().outpost].Level(ModuleKind::Depot));
+    Assert::IsTrue(game.Request(asked).good == CommonLogic::Resource::Materials);
+    Assert::IsFalse(game.Request(asked).cleared);
+
+    const CommonLogic::PlaceId colony = game.Colony().region;
+    const auto low = [&]
+    {
+      for (const CommonLogic::Resource resource : {CommonLogic::Resource::Materials, CommonLogic::Resource::Propellant})
+      {
+        const std::uint32_t store = game.universe.StoreOf(colony, resource).value_or(0);
+        if (game.universe.PoolAmountTenths(store) < game.universe.PoolReserveTenths(store))
+        {
+          return true;
+        }
+      }
+      return false;
+    };
+    // While a store is low it asks no more; at the first look after every store is back, it is cleared.
+    while (low())
+    {
+      Assert::IsTrue(game.universe.AdvanceTo(game.universe.Now() + SimDuration::Minutes(CommonLogic::GOVERNOR_LOOKS_EVERY_MINUTES)));
+      std::size_t goods = 0;
+      for (const GovernorRequest& request : game.universe.Requests())
+      {
+        goods += request.kind == RequestKind::Goods ? 1 : 0;
+      }
+      Assert::AreEqual(std::size_t{1}, goods);
+    }
+    Assert::IsTrue(game.universe.AdvanceTo(game.universe.Now() + SimDuration::Minutes(CommonLogic::GOVERNOR_LOOKS_EVERY_MINUTES)));
+    Assert::IsTrue(low() || game.Request(asked).cleared);
+  }
+
+  // SB.6: the drafted cargo is a freighter docked at home with up to half its hold of each good from
+  // above home's reserves; sent, it carries them to the colony as a haul does, and comes home empty.
+  TEST_METHOD(SendingTheDraftedCargoCarriesItToTheColony)
+  {
+    Game game = MakeGame(Temperament::Steady, false, 3); // Shipyard 3 builds the freighter (D108)
+    Assert::IsTrue(game.universe.OrderShip(game.outpost, ShipKind::Freighter).has_value());
+    Assert::IsTrue(game.universe.AdvanceTo(game.universe.Now() + CommonLogic::ShipBuildDuration(ShipKind::Freighter)));
+    BuildADepotAtTheColony(game);
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Goods, false, game.universe.Now() + SimDuration::Days(3));
+    Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
+    const std::optional<CommonLogic::OrderRequest> drafted = game.universe.DraftedOrderFor(asked);
+    Assert::IsTrue(drafted.has_value());
+    const CommonLogic::OrderRequest order = drafted.value_or(CommonLogic::OrderRequest{});
+    const std::int64_t half = CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TENTHS_PER_UNIT / 2;
+    Assert::IsTrue(order.kind == CommonLogic::OrderKind::SendCargo && order.recipient == game.region && order.site == game.marrow);
+    Assert::IsTrue(game.universe.Ships()[order.ship].kind == ShipKind::Freighter);
+    Assert::IsTrue(order.cargoMaterialsTenths > 0 && order.cargoMaterialsTenths <= half && order.cargoPropellantTenths <= half);
+
+    const CommonLogic::PlaceId colony = game.Colony().region;
+    const std::int64_t homeMaterials = StoreTenths(game.universe, game.region, CommonLogic::Resource::Materials);
+    const std::int64_t colonyMaterials = StoreTenths(game.universe, colony, CommonLogic::Resource::Materials);
+    // Home is where the seat is: the order reaches its governor as soon as it is sent.
+    const std::optional<CommonLogic::OrderMoments> reaches = game.universe.Draft(game.seat, order);
+    Assert::IsTrue(reaches.has_value());
+    Assert::IsTrue(game.universe.Submit(game.seat, order).has_value());
+    const std::optional<CommonLogic::OrderRequest> answer = game.universe.AnswerOrderFor(asked, RequestAnswer::Sent);
+    Assert::IsTrue(game.universe.Submit(game.seat, answer.value_or(CommonLogic::OrderRequest{})).has_value());
+    Assert::IsTrue(game.universe.AdvanceTo(reaches.value_or(CommonLogic::OrderMoments{}).lands));
+    Assert::IsTrue(game.universe.Ships()[order.ship].state == GameLogic::ShipState::Hauling);
+    Assert::AreEqual(homeMaterials - order.cargoMaterialsTenths, StoreTenths(game.universe, game.region, CommonLogic::Resource::Materials));
+    Assert::AreEqual(std::size_t{1}, game.universe.Hauls().size());
+
+    // It lands at the colony's store, and the freighter, docked away from its base, comes home.
+    const GameLogic::Haul haul = game.universe.Hauls()[0];
+    SimTime lands = game.universe.Convoys()[haul.firstConvoy].arrival;
+    for (std::uint32_t convoy = haul.firstConvoy; convoy < haul.firstConvoy + haul.convoyCount; ++convoy)
+    {
+      lands = std::max(lands, game.universe.Convoys()[convoy].arrival);
+    }
+    Assert::IsTrue(game.universe.AdvanceTo(lands - SimDuration::Seconds(1)));
+    const std::int64_t before = StoreTenths(game.universe, colony, CommonLogic::Resource::Materials);
+    Assert::IsTrue(before >= colonyMaterials);
+    Assert::IsTrue(game.universe.AdvanceTo(lands + SimDuration::Seconds(1)));
+    Assert::IsTrue(StoreTenths(game.universe, colony, CommonLogic::Resource::Materials) >= before + order.cargoMaterialsTenths - 1);
+    const GameLogic::Ship& freighter = game.universe.Ships()[order.ship];
+    Assert::IsTrue(freighter.state == GameLogic::ShipState::Flying);
+    Assert::IsTrue(freighter.flight.has_value() && freighter.flight->to == game.cradle);
+  }
+
+  // SB.6: a cargo goes from a freighter at its base to a settlement of another region, is something and
+  // no more than a hold, and is paid from above the reserves.
+  TEST_METHOD(ACargoIsRefusedWhereTheRulesSay)
+  {
+    Game game = MakeGame(Temperament::Steady, false, 3); // Shipyard 3 builds the freighter (D108)
+    Assert::IsTrue(game.universe.OrderShip(game.outpost, ShipKind::Freighter).has_value());
+    Assert::IsTrue(game.universe.AdvanceTo(game.universe.Now() + CommonLogic::ShipBuildDuration(ShipKind::Freighter)));
+    std::uint32_t freighter = 0;
+    while (freighter < game.universe.Ships().size() && game.universe.Ships()[freighter].kind != ShipKind::Freighter)
+    {
+      ++freighter;
+    }
+    Assert::IsTrue(freighter < game.universe.Ships().size());
+    const std::int64_t hold = std::int64_t{CommonLogic::CONVOY_LOAD_UNITS} * CommonLogic::TENTHS_PER_UNIT;
+    using CommonLogic::SendRefusal;
+    const auto refusal = [&](std::uint32_t _ship, CommonLogic::BodyId _to, std::int64_t _materials, std::int64_t _propellant)
+    { return game.universe.SendCargo(_ship, _to, _materials, _propellant).error_or(SendRefusal::NoSuchShip); };
+    Assert::IsTrue(refusal(freighter, game.marrow, 0, 0) == SendRefusal::BadLoad);
+    Assert::IsTrue(refusal(freighter, game.marrow, hold, 1) == SendRefusal::BadLoad);
+    Assert::IsTrue(refusal(freighter, game.cradle, 10, 0) == SendRefusal::AlreadyThere);
+    Assert::IsTrue(refusal(freighter, Body(game.universe, "Veil"), 10, 0) == SendRefusal::NoDestination);
+    // All home holds above its reserve of propellant is short by the flight's charge.
+    const std::uint32_t propellant = game.universe.StoreOf(game.region, CommonLogic::Resource::Propellant).value_or(0);
+    const std::int64_t spare = game.universe.PoolAmountTenths(propellant) - game.universe.PoolReserveTenths(propellant);
+    Assert::IsTrue(spare > 0 && spare <= hold);
+    Assert::IsTrue(refusal(freighter, game.marrow, 0, spare) == SendRefusal::GoodsShort);
+    Assert::IsTrue(refusal(0, game.marrow, 10, 0) == SendRefusal::NoSuchShip); // the settler that founded is gone
+    Assert::IsTrue(game.universe.SendCargo(freighter, game.marrow, 10, 10).has_value());
+    Assert::IsTrue(refusal(freighter, game.marrow, 10, 0) == SendRefusal::NotDocked);
+  }
+
+  // ADR-060: a cargo order keeps its load through a save, in the places of the pool and the convoy.
+  TEST_METHOD(ACargoOrderIsSaved)
+  {
+    CommonLogic::Order order;
+    order.kind = CommonLogic::OrderKind::SendCargo;
+    order.ship = 3;
+    order.site = CommonLogic::BodyId{2};
+    order.cargoMaterialsTenths = 120;
+    order.cargoPropellantTenths = 30;
+    NeuronCore::SaveArchive written = NeuronCore::SaveArchive::ForWriting();
+    order.Serialize(written);
+    auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
+    CommonLogic::Order read;
+    read.Serialize(reader);
+    Assert::IsTrue(reader.IsGood());
+    Assert::AreEqual(120U, read.cargoMaterialsTenths);
+    Assert::AreEqual(30U, read.cargoPropellantTenths);
+    Assert::AreEqual(0U, read.pool);
+    Assert::AreEqual(0U, read.convoy);
+    Assert::AreEqual(3U, read.ship);
   }
 
   // ADR-059: a request on its way and one answered are saved, and a loaded run goes on to hear them.

@@ -67,7 +67,7 @@ All of this was measured on the Linux g++ shim on 11 December 2026, by `RequestT
 
 ## Not done here
 
-- **The goods request and the convoy it drafts (SB.6, second part).** A one-off freighter load needs a new errand, since the ship world only moves freighters by supply rule.
+- **The goods request and the convoy it drafts (SB.6, second part).** A one-off freighter load needs a new errand, since the ship world only moves freighters by supply rule. Landed as ADR-060, with an order rather than an errand.
 - **Permission to found and D160's second body (third part).** The body is drafted for the owner's review, and a body added to Valen needs its own check against saved body counts.
 - **The rail's request cards, with send, alter and refuse (fourth part).** That part also gives the cards their wording.
 - **The logs' request rows (SB.12).**
