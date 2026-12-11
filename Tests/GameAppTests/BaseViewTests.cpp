@@ -775,11 +775,16 @@ public:
     GameApp::BaseOrders orders;
     GameApp::AddRequestOrders(orders, bench.Feed(), bench.Orders(), RaidBench::START);
     const std::optional<GameApp::RequestCard> card = orders.RequestCardFor(2);
-    Assert::IsTrue(card.has_value() && card->answerable && card->drafted.has_value() && !card->lands.empty());
-    Assert::IsTrue(card->drafted->kind == CommonLogic::OrderKind::SetPlan && card->drafted->recipient == COLONY);
-    Assert::IsTrue(card->drafted->plan.project == CommonLogic::ModuleKind::Depot && card->drafted->plan.projectLevel == 2);
-    Assert::IsFalse(card->offers.empty());
-    Assert::IsTrue(orders.SendForRequest(2, *card->drafted));
+    if (!card.has_value() || !card->drafted.has_value())
+    {
+      Assert::Fail(L"The request has no card with a drafted order.");
+      return;
+    }
+    const CommonLogic::OrderRequest drafted = *card->drafted;
+    Assert::IsTrue(card->answerable && !card->lands.empty() && !card->offers.empty());
+    Assert::IsTrue(drafted.kind == CommonLogic::OrderKind::SetPlan && drafted.recipient == COLONY);
+    Assert::IsTrue(drafted.plan.project == CommonLogic::ModuleKind::Depot && drafted.plan.projectLevel == 2);
+    Assert::IsTrue(orders.SendForRequest(2, drafted));
     Assert::AreEqual(std::size_t{2}, bench.sent.size());
     Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::SetPlan);
     Assert::IsTrue(bench.sent[1].kind == CommonLogic::OrderKind::AnswerRequest && bench.sent[1].request == 2 &&
@@ -791,8 +796,9 @@ public:
     Assert::IsTrue(GameApp::RequestRailItems(bench.Feed()).empty());
     GameApp::BaseOrders later;
     GameApp::AddRequestOrders(later, bench.Feed(), bench.Orders(), RaidBench::START);
-    Assert::IsFalse(later.RequestCardFor(2)->answerable);
-    Assert::IsFalse(later.SendForRequest(2, *card->drafted));
+    const std::optional<GameApp::RequestCard> answered = later.RequestCardFor(2);
+    Assert::IsTrue(answered.has_value() && !answered->answerable);
+    Assert::IsFalse(later.SendForRequest(2, drafted));
     Assert::IsFalse(later.AnswerRequest(2, CommonLogic::RequestAnswer::Refused));
     Assert::AreEqual(std::size_t{2}, bench.sent.size());
   }
@@ -804,7 +810,12 @@ public:
     GameApp::BaseOrders orders;
     GameApp::AddRequestOrders(orders, bench.Feed(), bench.Orders(), RaidBench::START);
     const std::optional<GameApp::RequestCard> card = orders.RequestCardFor(0);
-    Assert::IsTrue(card.has_value() && card->answerable && !card->drafted.has_value());
+    if (!card.has_value())
+    {
+      Assert::Fail(L"The request has no card.");
+      return;
+    }
+    Assert::IsTrue(card->answerable && !card->drafted.has_value());
     Assert::AreEqual(std::wstring(L"No freighter is docked at a base with goods to spare."), card->offers);
     // A goods request takes no grant; a refusal goes alone.
     Assert::IsFalse(orders.AnswerRequest(0, CommonLogic::RequestAnswer::Granted));
@@ -827,15 +838,23 @@ public:
     bench.view.Receive(message, bench.Now());
 
     const std::optional<GameApp::RequestCard> card = GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 1, RaidBench::START, &home);
-    Assert::IsTrue(card.has_value() && card->drafted.has_value());
-    Assert::IsTrue(card->drafted->kind == CommonLogic::OrderKind::SendShip && card->drafted->ship == 5 &&
-                   card->drafted->recipient == RaidBench::REGION && card->drafted->site == report.body);
+    if (!card.has_value() || !card->drafted.has_value())
+    {
+      Assert::Fail(L"The request has no card with a drafted order.");
+      return;
+    }
+    const CommonLogic::OrderRequest& drafted = *card->drafted;
+    Assert::IsTrue(drafted.kind == CommonLogic::OrderKind::SendShip && drafted.ship == 5 && drafted.recipient == RaidBench::REGION &&
+                   drafted.site == report.body);
     Assert::IsTrue(card->alterable);
     // Over another base, or none, the send sheet would read another fleet: Send and Refuse only.
     CommonLogic::OutpostReport colony = home;
     colony.region = COLONY;
-    Assert::IsFalse(GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 1, RaidBench::START, &colony)->alterable);
-    Assert::IsFalse(GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 1, RaidBench::START)->alterable);
+    const std::optional<GameApp::RequestCard> elsewhere =
+      GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 1, RaidBench::START, &colony);
+    const std::optional<GameApp::RequestCard> nowhere = GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 1, RaidBench::START);
+    Assert::IsTrue(elsewhere.has_value() && !elsewhere->alterable);
+    Assert::IsTrue(nowhere.has_value() && !nowhere->alterable);
   }
 
   TEST_METHOD(AlterOnReinforcementsSendsFromTheSendSheetAndAnswers)
@@ -963,7 +982,12 @@ public:
     base(1, veil, 2, 900);
 
     const std::optional<CommonLogic::OrderRequest> drafted = CommonLogic::DraftedOrderFor(report, bench.view, bench.valen, bench.Now());
-    Assert::IsTrue(drafted.has_value() && drafted->kind == CommonLogic::OrderKind::SendCargo);
+    if (!drafted.has_value())
+    {
+      Assert::Fail(L"No cargo was drafted.");
+      return;
+    }
+    Assert::IsTrue(drafted->kind == CommonLogic::OrderKind::SendCargo);
     Assert::AreEqual(std::uint32_t{2}, drafted->ship);
     Assert::IsTrue(drafted->site == report.body && drafted->cargoMaterialsTenths > 0 && drafted->cargoPropellantTenths > 0);
   }
