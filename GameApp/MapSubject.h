@@ -27,7 +27,8 @@ struct MapSubject
     Force,   // one of the seat's own forces
     Body,    // a body, by its index
     Group,   // a bound group, by its index: it has no mark of its own, only its bodies
-    Seat     // where you are
+    Seat,    // where you are
+    Ship     // one of the seat's ships that flies as no force, by its ship id (SB.8)
   };
 
   Kind kind = Kind::Contact;
@@ -52,6 +53,10 @@ struct MapSubject
   [[nodiscard]] static MapSubject OfSeat() noexcept
   {
     return {Kind::Seat, 0};
+  }
+  [[nodiscard]] static MapSubject OfShip(std::uint32_t _ship) noexcept
+  {
+    return {Kind::Ship, _ship};
   }
 
   [[nodiscard]] friend constexpr bool operator==(const MapSubject&, const MapSubject&) noexcept = default;

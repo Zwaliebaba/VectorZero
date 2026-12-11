@@ -2327,6 +2327,38 @@ public:
     Assert::IsTrue(card.has_value() && line.starts_with(card->distance + L" · " + card->light + L" light"), L"The card says the same");
   }
 
+  TEST_METHOD(AShipOfYoursIsOnTheMapOnItsWay)
+  {
+    // SB.8, D251: a survey ship its base reported flying to Marrow, an hour after it left, is a mark of
+    // yours on the map, tagged or pointed at.
+    SystemBench bench(SYSTEM_TABLET);
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    report.asOf = bench.now;
+    const CommonLogic::SimTime left = bench.now - SimDuration::Hours(1);
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+      bench.valen, bench.cradle, bench.marrow, left, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+    Assert::IsTrue(flight.has_value());
+    CommonLogic::ShipReport ship{5,
+                                 CommonLogic::ShipKind::Survey,
+                                 CommonLogic::ShipStatus::Flying,
+                                 bench.cradle,
+                                 bench.marrow,
+                                 flight.has_value() ? std::optional<SimTime>{flight->arrival} : std::nullopt,
+                                 CommonLogic::ShipErrand::Survey};
+    ship.departs = left;
+    report.fleet = {ship};
+    bench.Hear(report, bench.now);
+    bench.OnTheMap();
+    bench.Widest();
+    const auto isShip = [](const GameApp::MapMark& _mark) { return _mark.kind == GameApp::MapMarkKind::Fleet && _mark.index == 5; };
+    const bool tagged = std::ranges::any_of(bench.screen.Map().Scene().tags, [](const GameApp::SceneTag& _tag)
+                                            { return _tag.mark.has_value() && _tag.name == L"SURVEY SHIP"; });
+    Assert::IsTrue(tagged || std::ranges::any_of(bench.screen.Map().EdgeMarks(), isShip));
+  }
+
   TEST_METHOD(TheScoutIsTaggedFirst)
   {
     // Overhaul 2.19, the one order and M44: a contact with a decision open is pointed at first while off

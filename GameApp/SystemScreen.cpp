@@ -665,6 +665,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       break;
     case MapMarkKind::Track:
     case MapMarkKind::OwnForce:
+    case MapMarkKind::Fleet:
       if (const std::optional<SystemView::MarkFacts> facts = m_map.SelectedFacts(); facts.has_value())
       {
         const bool contact = selected->kind == MapMarkKind::Track;
