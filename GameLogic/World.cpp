@@ -726,7 +726,8 @@ std::optional<CommonLogic::OrderMoments> World::Draft(CommonLogic::SeatId _seat,
     return std::nullopt;
   }
   // A plan is one a governor can take (SB.5): where its surplus goes, the governor checks.
-  if (_request.kind == CommonLogic::OrderKind::SetPlan && !CommonLogic::IsValidPlan(_request.plan))
+  if ((_request.kind == CommonLogic::OrderKind::SetPlan || _request.kind == CommonLogic::OrderKind::SetSupplyRule) &&
+      !CommonLogic::IsValidPlan(_request.plan))
   {
     return std::nullopt;
   }
@@ -820,7 +821,7 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
     order.opportunity = 0;
   }
   // A plan's fields take the places of fields it does not use (ADR-056): it keeps only its own.
-  if (_request.kind == CommonLogic::OrderKind::SetPlan)
+  if (_request.kind == CommonLogic::OrderKind::SetPlan || _request.kind == CommonLogic::OrderKind::SetSupplyRule)
   {
     order.plan = _request.plan;
     order.opportunity = 0;

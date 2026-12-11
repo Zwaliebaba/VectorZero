@@ -828,8 +828,10 @@ public:
     Assert::AreEqual(report.state.Berths(), snapshot.berths);
 
     const std::vector<GameApp::ShipOffer> offers = feed.ShipOffers(report.asOf);
-    Assert::AreEqual(std::size_t{3}, offers.size());
+    Assert::AreEqual(std::size_t{4}, offers.size());
     Assert::IsTrue(offers[0].kind == CommonLogic::ShipKind::Survey && offers[0].Allowed());
+    // The freighter is B's (SB.4): Shipyard 3 builds it.
+    Assert::IsTrue(offers[3].kind == CommonLogic::ShipKind::Freighter && !offers[3].Allowed());
     // A new ship is done after the one under way.
     Assert::IsTrue(offers[0].finishes == report.ships[0].finishes + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Survey));
     Assert::IsTrue(offers[1].refusal == CommonLogic::ShipRefusal::NotResearched);

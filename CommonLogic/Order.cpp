@@ -31,7 +31,7 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(hold);
   _archive.Value(pool);
   // A plan takes the places of the fields it does not use, so that no byte moves (SB.5, ADR-056).
-  const bool planOrder = kind == OrderKind::SetPlan;
+  const bool planOrder = kind == OrderKind::SetPlan || kind == OrderKind::SetSupplyRule;
   std::uint16_t towardOnDisk = planOrder ? plan.sendTo.index : toward.index;
   ModuleKind moduleOnDisk = planOrder ? plan.project : module;
   std::int32_t siteOnDisk = planOrder ? plan.projectLevel : outpostSite;

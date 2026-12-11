@@ -1,0 +1,294 @@
+#include "pch.h"
+
+#include "Colony.h"
+#include "Convoy.h"
+#include "GovernorPlan.h"
+#include "Ids.h"
+#include "Order.h"
+#include "PlaceView.h"
+#include "ResearchTree.h"
+#include "SaveArchive.h"
+#include "Ship.h"
+#include "ShipKind.h"
+#include "SimTime.h"
+#include "Supply.h"
+#include "Temperament.h"
+#include "Tuning.h"
+#include "Units.h"
+#include "Universe.h"
+
+#include <cstdint>
+#include <optional>
+#include <stdexcept>
+#include <string_view>
+#include <utility>
+
+using namespace Microsoft::VisualStudio::CppUnitTestFramework;
+using CommonLogic::ShipErrand;
+using CommonLogic::ShipKind;
+using CommonLogic::SimDuration;
+using CommonLogic::SimTime;
+using CommonLogic::Temperament;
+
+namespace GameLogicTests
+{
+
+namespace
+{
+
+constexpr std::uint64_t SEED = 20261211;
+constexpr std::uint64_t STREAM = 4;
+constexpr CommonLogic::EmpireId EMPIRE{0};
+
+[[nodiscard]] CommonLogic::BodyId Body(const GameLogic::Universe& _universe, std::string_view _name)
+{
+  const std::optional<CommonLogic::BodyId> body = _universe.System().FindBody(_name);
+  if (!body.has_value())
+  {
+    throw std::logic_error("Arden has no such body.");
+  }
+  return *body;
+}
+
+/// ColonyTests' layout, with its Shipyard at _shipyard: an outpost on Halla at Command 3 and Dock 1,
+/// its stores full at Command's limits, a seat at Halla, and the settler researched.
+struct Game
+{
+  GameLogic::Universe universe{SEED, STREAM};
+  CommonLogic::PlaceId region;
+  std::uint32_t materials = 0;
+  std::uint32_t propellant = 0;
+  std::uint32_t outpost = 0;
+  CommonLogic::SeatId seat;
+};
+
+[[nodiscard]] Game MakeGame(std::int32_t _shipyard)
+{
+  Game game;
+  GameLogic::Universe& universe = game.universe;
+  const CommonLogic::BodyId cradle = Body(universe, "Halla");
+  game.region = universe.AddRegion(EMPIRE, cradle);
+  game.materials = universe.AddPool(150 * CommonLogic::TENTHS_PER_UNIT, 0, CommonLogic::Resource::Materials);
+  game.propellant = universe.AddPool(60 * CommonLogic::TENTHS_PER_UNIT, 0, CommonLogic::Resource::Propellant);
+  const bool assigned = universe.AssignPool(game.region, game.materials) && universe.AssignPool(game.region, game.propellant);
+  const std::optional<GameLogic::SettlementId> settlement =
+    universe.AddSettlement(EMPIRE, cradle, game.region, CommonLogic::SettlementKind::Home, {});
+  const std::optional<CommonLogic::SeatId> seat = universe.AddSeat(EMPIRE, cradle);
+  if (!assigned || !settlement.has_value() || !seat.has_value())
+  {
+    throw std::logic_error("The outpost's settlement was refused.");
+  }
+  game.seat = *seat;
+  const std::optional<std::uint32_t> added =
+    universe.AddOutpost({*settlement, 0, 5, GameLogic::ModuleLevels{3, 1, 1, 0, 0, 0, _shipyard, 0, 0, 1}});
+  if (!added.has_value() || !universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::SettlerShip))
+  {
+    throw std::logic_error("The outpost was refused.");
+  }
+  game.outpost = *added;
+  return game;
+}
+
+[[nodiscard]] GameLogic::Universe SaveAndLoad(const GameLogic::Universe& _universe)
+{
+  const NeuronCore::SaveArchive written = _universe.Save();
+  auto reader = NeuronCore::SaveArchive::ForReading(written.Bytes());
+  std::optional<GameLogic::Universe> loaded = GameLogic::Universe::Load(reader);
+  if (!loaded.has_value())
+  {
+    throw std::logic_error("A save this build wrote was refused.");
+  }
+  return std::move(*loaded);
+}
+
+/// A game with Shipyard 3, the charter researched, a colony founded on Vesper Works and a freighter
+/// built at home and docked there, as ship 1: the settler was ship 0.
+[[nodiscard]] Game ColonyAndFreighter()
+{
+  Game game = MakeGame(3);
+  GameLogic::Universe& universe = game.universe;
+  if (!universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::Freighter) ||
+      !universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::GovernorsCharter) ||
+      !universe.OrderShip(game.outpost, ShipKind::Settler).has_value() || !universe.AdvanceTo(SimTime::Start() + SimDuration::Hours(7)))
+  {
+    throw std::logic_error("The settler was refused.");
+  }
+  const auto lands = universe.SendShip(0, Body(universe, "Vesper Works"), ShipErrand::Found, Temperament::Steady);
+  if (!lands.has_value() || !universe.AdvanceTo(*lands + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS)) || universe.Colonies().empty())
+  {
+    throw std::logic_error("The colony was not founded.");
+  }
+  if (!universe.OrderShip(game.outpost, ShipKind::Freighter).has_value() ||
+      !universe.AdvanceTo(universe.Now() + CommonLogic::ShipBuildDuration(ShipKind::Freighter)) || universe.Ships().size() != 2 ||
+      universe.Ships()[1].state != GameLogic::ShipState::Docked)
+  {
+    throw std::logic_error("The freighter was not built.");
+  }
+  return game;
+}
+
+/// A supply-rule order to _region, keeping _keepDays and sending to _sendTo.
+[[nodiscard]] CommonLogic::OrderRequest RuleOrder(CommonLogic::PlaceId _region, std::int32_t _keepDays, CommonLogic::PlaceId _sendTo)
+{
+  CommonLogic::OrderRequest request;
+  request.kind = CommonLogic::OrderKind::SetSupplyRule;
+  request.recipient = _region;
+  request.plan.keepDays = _keepDays;
+  request.plan.sendTo = _sendTo;
+  return request;
+}
+
+} // namespace
+
+TEST_CLASS(SupplyTests)
+{
+public:
+  // D108: Shipyard 3 builds the freighter, once Freighter is researched; the research is asked first,
+  // as for every ship (ADR-032).
+  TEST_METHOD(TheFreighterIsRefusedBelowShipyardThreeAndWithoutFreighter)
+  {
+    Game low = MakeGame(2);
+    Assert::IsTrue(low.universe.ShipRefusalAt(low.outpost, ShipKind::Freighter) == CommonLogic::ShipRefusal::NotResearched);
+    Assert::IsTrue(low.universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::Freighter));
+    Assert::IsTrue(low.universe.ShipRefusalAt(low.outpost, ShipKind::Freighter) == CommonLogic::ShipRefusal::ShipyardTooLow);
+    Assert::IsFalse(low.universe.OrderShip(low.outpost, ShipKind::Freighter).has_value());
+
+    Game high = MakeGame(3);
+    Assert::IsTrue(high.universe.ShipRefusalAt(high.outpost, ShipKind::Freighter) == CommonLogic::ShipRefusal::NotResearched);
+    Assert::IsTrue(high.universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::Freighter));
+    Assert::IsTrue(high.universe.ShipRefusalAt(high.outpost, ShipKind::Freighter) == std::nullopt);
+    const std::int64_t materials = high.universe.PoolAmountTenths(high.materials);
+    Assert::IsTrue(high.universe.OrderShip(high.outpost, ShipKind::Freighter).has_value());
+    Assert::AreEqual(materials - CommonLogic::ShipCost(ShipKind::Freighter).materialsTenths,
+                     high.universe.PoolAmountTenths(high.materials));
+    Assert::IsTrue(high.universe.AdvanceTo(SimTime::Start() + CommonLogic::ShipBuildDuration(ShipKind::Freighter)));
+    Assert::AreEqual(std::size_t{1}, high.universe.Ships().size());
+    Assert::IsTrue(high.universe.Ships()[0].kind == ShipKind::Freighter && high.universe.Ships()[0].state == GameLogic::ShipState::Docked);
+  }
+
+  // D148, D45, D215: once home's supply rule lands, its docked freighter loads a full cargo of what lies
+  // above the keep, pays its flight as one point of strength, and its convoy lands the cargo in the
+  // colony's store at the end of its flight. Empty, the freighter flies home (D217), where the rule
+  // loads it again.
+  TEST_METHOD(AConvoyFromHomeLandsItsCargoAtTheColony)
+  {
+    Game game = ColonyAndFreighter();
+    GameLogic::Universe& universe = game.universe;
+    const CommonLogic::PlaceId colony = universe.Colonies()[0].region;
+    const std::optional<std::uint32_t> colonyMaterials = universe.StoreOf(colony, CommonLogic::Resource::Materials);
+    Assert::IsTrue(colonyMaterials.has_value() && universe.SupplyRules().empty());
+    const std::uint32_t colonyStore = colonyMaterials.value_or(0);
+
+    // Home is where the seat is: the order lands as it is sent.
+    const std::int64_t materials = universe.PoolAmountTenths(game.materials);
+    const std::int64_t propellant = universe.PoolAmountTenths(game.propellant);
+    const std::optional<std::uint64_t> sent = universe.Submit(game.seat, RuleOrder(game.region, 2, colony));
+    Assert::IsTrue(sent.has_value());
+    const CommonLogic::OrderRecord* record = universe.View(game.seat).FindOrder(sent.value_or(0));
+    Assert::IsTrue(record != nullptr);
+    Assert::IsTrue(universe.AdvanceTo(record->drafted.lands));
+    Assert::AreEqual(std::size_t{1}, universe.SupplyRules().size());
+    Assert::IsTrue(universe.SupplyRuleOf(game.region) == GameLogic::SupplyRule{game.region, 2, colony});
+
+    // The full load is materials, since there are thirty of them above the keep; the flight's
+    // propellant is paid at home.
+    const std::int64_t loadTenths = CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TENTHS_PER_UNIT;
+    Assert::AreEqual(std::size_t{1}, universe.Hauls().size());
+    Assert::IsTrue(universe.Ships()[1].state == GameLogic::ShipState::Hauling);
+    Assert::AreEqual(std::size_t{1}, universe.Convoys().size());
+    const GameLogic::Convoy convoy = universe.Convoys()[0];
+    Assert::IsTrue(convoy.state == GameLogic::ConvoyState::InFlight && convoy.toPool == colonyStore);
+    Assert::AreEqual(loadTenths, convoy.cargoTenths);
+    Assert::AreEqual(materials - loadTenths, universe.PoolAmountTenths(game.materials));
+    Assert::IsTrue(universe.PoolAmountTenths(game.propellant) < propellant);
+
+    Assert::IsTrue(universe.AdvanceTo(convoy.arrival - SimDuration::Milliseconds(1)));
+    const std::int64_t before = universe.PoolAmountTenths(colonyStore);
+    Assert::IsTrue(universe.AdvanceTo(convoy.arrival));
+    Assert::AreEqual(before + loadTenths, universe.PoolAmountTenths(colonyStore));
+    Assert::IsTrue(universe.Hauls().empty());
+    const GameLogic::Ship freighter = universe.Ships()[1];
+    Assert::IsTrue(freighter.state == GameLogic::ShipState::Flying && freighter.errand == ShipErrand::Move);
+    if (!freighter.flight.has_value())
+    {
+      throw std::logic_error("The freighter is not flying.");
+    }
+    Assert::IsTrue(freighter.flight->to == Body(universe, "Halla"));
+
+    Assert::IsTrue(universe.AdvanceTo(freighter.flight->arrival));
+    Assert::IsTrue(universe.Ships()[1].state == GameLogic::ShipState::Hauling);
+    Assert::AreEqual(std::size_t{1}, universe.Hauls().size());
+  }
+
+  // D45, D127, D148: a home store at its limit loses its output; under a supply rule its freighter
+  // ships the surplus instead. Two games alike but for the rule: a week on, the one without it is
+  // full and has lost what the other has in its store and on its way.
+  TEST_METHOD(ASurplusUnderARuleShipsRatherThanIsLost)
+  {
+    Game ruled = ColonyAndFreighter();
+    Game none = ColonyAndFreighter();
+    Assert::IsTrue(ruled.universe.Save().Bytes() == none.universe.Save().Bytes());
+    const CommonLogic::PlaceId colony = ruled.universe.Colonies()[0].region;
+    Assert::IsTrue(ruled.universe.Submit(ruled.seat, RuleOrder(ruled.region, 2, colony)).has_value());
+
+    const SimTime weekOn = ruled.universe.Now() + SimDuration::Days(7);
+    Assert::IsTrue(ruled.universe.AdvanceTo(weekOn) && none.universe.AdvanceTo(weekOn));
+    Assert::IsTrue(none.universe.StoreIsFull(none.region, CommonLogic::Resource::Materials));
+    Assert::AreEqual(none.universe.PoolLimitTenths(none.materials), none.universe.PoolAmountTenths(none.materials));
+    Assert::IsTrue(none.universe.Ships()[1].state == GameLogic::ShipState::Docked && none.universe.Convoys().empty());
+
+    Assert::IsFalse(ruled.universe.StoreIsFull(ruled.region, CommonLogic::Resource::Materials));
+    Assert::AreEqual(std::size_t{1}, ruled.universe.Convoys().size());
+    Assert::IsTrue(ruled.universe.Convoys()[0].state == GameLogic::ConvoyState::InFlight);
+    Assert::IsTrue(ruled.universe.PoolAmountTenths(ruled.materials) + ruled.universe.Convoys()[0].cargoTenths >
+                   none.universe.PoolAmountTenths(none.materials));
+  }
+
+  // ADR-006: the rules and the hauls under way are saved, and a game loaded mid-haul plays on as the
+  // one that was not saved.
+  TEST_METHOD(AHaulUnderWaySurvivesASave)
+  {
+    Game game = ColonyAndFreighter();
+    GameLogic::Universe& universe = game.universe;
+    const CommonLogic::PlaceId colony = universe.Colonies()[0].region;
+    Assert::IsTrue(universe.Submit(game.seat, RuleOrder(game.region, 4, colony)).has_value());
+    Assert::IsTrue(universe.AdvanceTo(universe.Now() + SimDuration::Hours(1)));
+    Assert::AreEqual(std::size_t{1}, universe.Hauls().size());
+
+    GameLogic::Universe loaded = SaveAndLoad(universe); // a load checks it is consistent
+    Assert::IsTrue(loaded.Save().Bytes() == universe.Save().Bytes());
+    Assert::AreEqual(std::size_t{1}, loaded.SupplyRules().size());
+    Assert::IsTrue(loaded.SupplyRules()[0] == GameLogic::SupplyRule{game.region, 4, colony});
+    Assert::IsTrue(loaded.Hauls()[0] == universe.Hauls()[0]);
+
+    const SimTime later = universe.Convoys()[0].arrival + SimDuration::Days(1);
+    Assert::IsTrue(universe.AdvanceTo(later) && loaded.AdvanceTo(later));
+    Assert::IsTrue(loaded.Save().Bytes() == universe.Save().Bytes());
+  }
+
+  // A rule is for a region a freighter serves from: one sent to a colony lapses, since its plan carries
+  // its rule (ADR-056), as does one sending a region's surplus to itself. One keeping days the rule
+  // does not offer is not sent at all.
+  TEST_METHOD(ASupplyRuleTheRegionCannotTakeLapses)
+  {
+    Game game = ColonyAndFreighter();
+    GameLogic::Universe& universe = game.universe;
+    const GameLogic::Colony colony = universe.Colonies()[0];
+    const std::optional<std::uint64_t> atColony = universe.Submit(game.seat, RuleOrder(colony.region, 4, game.region));
+    const std::optional<std::uint64_t> toItself = universe.Submit(game.seat, RuleOrder(game.region, 2, game.region));
+    Assert::IsTrue(atColony.has_value() && toItself.has_value());
+    Assert::IsFalse(universe.Submit(game.seat, RuleOrder(game.region, 3, colony.region)).has_value());
+
+    Assert::IsTrue(universe.AdvanceTo(universe.Now() + SimDuration::Hours(3)));
+    for (const std::uint64_t order : {atColony.value_or(0), toItself.value_or(0)})
+    {
+      const CommonLogic::OrderRecord* record = universe.View(game.seat).FindOrder(order);
+      Assert::IsTrue(record != nullptr && record->resultKnown.has_value() && record->lapsed);
+    }
+    Assert::IsTrue(universe.SupplyRules().empty());
+    Assert::IsTrue(universe.Colonies()[0].plan == colony.plan);
+    Assert::IsTrue(universe.Ships()[1].state == GameLogic::ShipState::Docked);
+  }
+};
+
+} // namespace GameLogicTests

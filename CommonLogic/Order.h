@@ -51,10 +51,11 @@ enum class OrderKind : std::uint8_t
   DeclineOpportunity = 16,
   StartResearch = 17,  // a governor: the empire's Lab, at home in the region, queues an item (ADR-031)
   CancelResearch = 18, // a governor: the Lab takes an item out of its queue, with D126's refund
-  SetPlan = 19         // a colony's governor: the plan it builds and keeps by (D101, D110, SB.5)
+  SetPlan = 19,        // a colony's governor: the plan it builds and keeps by (D101, D110, SB.5)
+  SetSupplyRule = 20   // a governor: the region's supply rule, the plan's keepDays and sendTo (D148, SB.4)
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 20;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 21;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -104,7 +105,7 @@ struct OrderRequest
   std::uint32_t opportunity = 0;                     // TakeOpportunity, DeclineOpportunity: the stream's index of it
   ResearchItem research = ResearchItem::SettlerShip; // StartResearch, CancelResearch: the item
   Temperament temperament = Temperament::Steady;     // SendShip, a founding in another group: its governor's (D156)
-  GovernorPlan plan{};                               // SetPlan: the colony's new plan
+  GovernorPlan plan{};                               // SetPlan: the colony's new plan; SetSupplyRule: its rule
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -142,7 +143,8 @@ struct Order
   // SetPlan: the colony's new plan (SB.5). On disk it takes the places SetPlan does not use, so no
   // byte moves: its project in the module's, the project's level in the site's, the rule's days in
   // the ship's place in a queue, where the surplus goes in the array's region, and the dial in the
-  // opportunity's (ADR-056).
+  // opportunity's (ADR-056). SetSupplyRule reads only the rule's half, its days and where the
+  // surplus goes, and is saved the same way (SB.4).
   GovernorPlan plan{};
 
   void Serialize(NeuronCore::SaveArchive& _archive);

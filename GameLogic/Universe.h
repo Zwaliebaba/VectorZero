@@ -12,6 +12,7 @@
 #include "Pool.h"
 #include "Random.h"
 #include "Research.h"
+#include "Supply.h"
 #include "ResearchTree.h"
 #include "SaveArchive.h"
 #include "Ship.h"
@@ -377,6 +378,25 @@ public:
   /// The colony whose region is _region, or nothing for a region that is not a colony's.
   [[nodiscard]] const Colony* ColonyOf(CommonLogic::PlaceId _region) const noexcept;
 
+  /// The supply rules of regions that are not colonies, in the order they were first set, and the
+  /// freighters' cargoes on their way (SB.4).
+  [[nodiscard]] std::span<const SupplyRule> SupplyRules() const noexcept
+  {
+    return m_supplyRules;
+  }
+  [[nodiscard]] std::span<const Haul> Hauls() const noexcept
+  {
+    return m_hauls;
+  }
+  /// _region's supply rule (D148): a colony's, from its plan, or the one set for another region;
+  /// nothing for a region without one.
+  [[nodiscard]] std::optional<SupplyRule> SupplyRuleOf(CommonLogic::PlaceId _region) const;
+
+  /// What a rule of _keepDays keeps in _region's store of _resource (D216): so many days of the
+  /// region's own output of it, gross, from the Mines or Ice works of its outposts at their built
+  /// levels, and never less than the store's reserve. Zero for a region that keeps no such store.
+  [[nodiscard]] std::int64_t KeepTenths(CommonLogic::PlaceId _region, CommonLogic::Resource _resource, std::int32_t _keepDays) const;
+
   /// A trader's ship (D125) leaves _from now for _outpost's body, at TRADER_SHIP_THRUST_MILLI_G. When
   /// it docks, the goods change hands through the region's stores: it delivers _goods.brings, up to
   /// the stores' limits, and takes _goods.takes, if the stores hold it above their reserves; if they
@@ -706,6 +726,23 @@ private:
   /// (IsValidPlan), whose surplus goes to another region of the colony's empire. False, and the plan in
   /// force kept, for any other, or for a region that is not a colony's.
   bool SetPlan(CommonLogic::PlaceId _region, const CommonLogic::GovernorPlan& _plan);
+  /// _region, a region that is not a colony's, takes a supply rule of _keepDays sending to _sendTo,
+  /// another region of its empire, landed by the seat's order (D148, SB.4); its governor then looks
+  /// at it every GOVERNOR_LOOKS_EVERY_MINUTES. A colony's rule is its plan's. False, and nothing
+  /// changed, for any other.
+  bool SetSupplyRule(CommonLogic::PlaceId _region, std::int32_t _keepDays, CommonLogic::PlaceId _sendTo);
+
+  /// The freighters docked in _region that carry nothing: each loads what lies above the keep under
+  /// the region's rule, or, away from its base, flies home empty (SB.4).
+  void ServeFreighters(CommonLogic::PlaceId _region);
+  /// _ship, a freighter docked at its base and carrying nothing, loads a full cargo of what lies above its region's
+  /// keep, its flight paid above the keep too, and leaves for the region its rule sends to, in one
+  /// convoy for each good it carries (ADR-011, D148, D215). False, and nothing taken, when there is no
+  /// rule, no full cargo, or no flight.
+  bool LoadFreighter(std::uint32_t _ship);
+  /// _ship, a freighter, has docked with nothing aboard: it loads where it is, or, away from its
+  /// base, flies home empty (D217), where it waits for the next cargo.
+  void FreighterDocked(std::uint32_t _ship);
 
   /// _ship has surveyed the body it is docked at: the survey is recorded, and its report leaves for
   /// each seat of its empire by light.
@@ -779,6 +816,8 @@ private:
   std::vector<Research> m_research;         // one for each empire that has ordered research, in the order first ordered
   std::vector<Colony> m_colonies;           // in the order they were founded (SB.3)
   std::vector<Charter> m_charters;          // one for each settler sent under the charter that has not founded, in the order first sent
+  std::vector<SupplyRule> m_supplyRules;    // the rules of regions that are not colonies, in the order first set (SB.4)
+  std::vector<Haul> m_hauls;                // the freighters' cargoes on their way, in the order they left (SB.4)
   std::uint64_t m_eventsFired = 0;
 };
 

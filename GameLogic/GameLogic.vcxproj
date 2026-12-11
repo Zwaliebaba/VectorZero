@@ -181,6 +181,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Colony.h" />
+    <ClInclude Include="Supply.h" />
     <ClInclude Include="Convoy.h" />
     <ClInclude Include="EventQueue.h" />
     <ClInclude Include="FirstSession.h" />
@@ -204,6 +205,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Colony.cpp" />
+    <ClCompile Include="Supply.cpp" />
     <ClCompile Include="Convoy.cpp" />
     <ClCompile Include="EventQueue.cpp" />
     <ClCompile Include="FirstSession.cpp" />

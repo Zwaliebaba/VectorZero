@@ -515,7 +515,8 @@ std::vector<ShipOffer> BaseFeed::ShipOffers(SimTime _now) const
   }
   const GoodReading materials = StoreAt(CommonLogic::Resource::Materials, _now);
   const GoodReading propellant = StoreAt(CommonLogic::Resource::Propellant, _now);
-  for (const CommonLogic::ShipKind kind : {CommonLogic::ShipKind::Survey, CommonLogic::ShipKind::Settler, CommonLogic::ShipKind::Guard})
+  for (const CommonLogic::ShipKind kind :
+       {CommonLogic::ShipKind::Survey, CommonLogic::ShipKind::Settler, CommonLogic::ShipKind::Guard, CommonLogic::ShipKind::Freighter})
   {
     ShipOffer offer;
     offer.kind = kind;

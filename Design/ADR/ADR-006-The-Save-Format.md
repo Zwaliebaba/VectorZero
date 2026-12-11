@@ -429,6 +429,8 @@ Written with SB.2 (ADR-054), on 10 December 2026. B's build writes format 14 and
 
 **Extended by SB.5 (ADR-056).** Each colony gains its plan in force, so `COLONY_BYTES` grows from 15 to 27; a save with a colony written before it no longer reads, and none has left the repository. A `SetPlan` order, kind 19, borrows fields it does not use, so no order's bytes move. Event kind 29 is `GovernorLooks`.
 
+**Extended by SB.4 (ADR-057).** The trailing section gains two counted lists after the colonies and the charters: the supply rules (8 bytes each) and the freighters' hauls under way (9 bytes each). It is written when any of the four lists holds something. A save with a colony written before this change no longer reads, and none has left the repository. `ShipKind::Freighter` is 4 (`SHIP_KIND_COUNT` 5), and `ShipState::Hauling` is 4: both are new enum bounds, so no stage-A body changes. A `SetSupplyRule` order, kind 20, borrows the places `SetPlan` borrows.
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

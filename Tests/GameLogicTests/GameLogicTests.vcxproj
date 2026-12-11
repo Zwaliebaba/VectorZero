@@ -223,6 +223,7 @@
     <ClCompile Include="FirstWeekTests.cpp" />
     <ClCompile Include="FortnightCheckTests.cpp" />
     <ClCompile Include="ColonyTests.cpp" />
+    <ClCompile Include="SupplyTests.cpp" />
     <ClCompile Include="HostedRunTests.cpp" />
     <ClCompile Include="OperationTests.cpp" />
     <ClCompile Include="NightTests.cpp" />

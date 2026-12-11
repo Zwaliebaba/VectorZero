@@ -1,6 +1,6 @@
 # ADR-056 — The governor's plan
 
-Status: accepted for review, 11 December 2026. SB.5, the governor's plan and its order (D110, D112, D147), with the readings the owner adopted from the stage-B model on 11 December 2026 (D240).
+Status: accepted for review, 11 December 2026; amended by SB.4 (ADR-057). SB.5, the governor's plan and its order (D110, D112, D147), with the readings the owner adopted from the stage-B model on 11 December 2026 (D240).
 
 ## Context
 
@@ -43,6 +43,10 @@ Stage A has the parts the plan acts through: `Universe::OrderBuild` and `OrderSh
 ## Not done here
 
 - **The surplus is not shipped.** `sendTo` is recorded and checked; SB.4's freighter acts on it, and home's own rule (D148) is SB.4's.
+
+## Amended by SB.4 (ADR-057)
+
+A region with a supply rule set by `SetSupplyRule` is looked at every hour too, by the same event kind. `IsConsistent` now requires one pending look for every colony and every region with a rule. The keep is `Universe::KeepTenths`, shared with the freighter, and is summed over the region's outposts; at a colony, with one outpost, it is unchanged. The plan's `sendTo` is acted on only by freighters based at the colony, since a freighter loads only at its base.
 - **No screen sets the plan.** SB.9's planet screen sends `SetPlan` and draws `PlanOf`; until then the order is reachable only from code.
 - **The "new project?" request** when the project is done is SB.6's.
 - **The model's sacked colony waits**; a colony is not sacked until SB.10's raid, and that rule comes with it.

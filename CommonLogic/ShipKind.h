@@ -20,13 +20,14 @@ namespace CommonLogic
 /// takes the next number.
 enum class ShipKind : std::uint8_t
 {
-  Survey = 0,  // flies to a body and reports what it finds
-  Settler = 1, // founds a settlement where it lands, and is spent in doing it
-  Guard = 2,   // one point of strength (D123)
-  Trader = 3   // a trader's ship, which calls from outside and is never built here (D125)
+  Survey = 0,   // flies to a body and reports what it finds
+  Settler = 1,  // founds a settlement where it lands, and is spent in doing it
+  Guard = 2,    // one point of strength (D123)
+  Trader = 3,   // a trader's ship, which calls from outside and is never built here (D125)
+  Freighter = 4 // carries a region's surplus to another region by its supply rule (SB.4, D21, D148)
 };
 
-inline constexpr std::uint8_t SHIP_KIND_COUNT = 4;
+inline constexpr std::uint8_t SHIP_KIND_COUNT = 5;
 
 /// The empire of the trader's ships (D125, D140, ADR-037): hostile to no one, so its ships never fight,
 /// and named as a trader by the region a ship calls at from the moment it is called, so that no

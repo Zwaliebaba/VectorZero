@@ -61,6 +61,8 @@ namespace
     return L"Cancel research";
   case OrderKind::SetPlan:
     return L"Set plan";
+  case OrderKind::SetSupplyRule:
+    return L"Set supply rule";
   }
   return L"Command";
 }

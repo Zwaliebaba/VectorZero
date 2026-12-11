@@ -155,6 +155,8 @@ std::wstring ShipLabel(CommonLogic::ShipKind _kind)
     return L"Guard ship";
   case CommonLogic::ShipKind::Trader:
     return L"Trader's ship";
+  case CommonLogic::ShipKind::Freighter:
+    return L"Freighter";
   }
   return L"Ship";
 }

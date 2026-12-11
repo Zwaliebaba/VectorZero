@@ -1051,6 +1051,11 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
       BuildByPlan(_universe);
     }
     break;
+  case CommonLogic::OrderKind::SetSupplyRule:
+    // The region keeps so many days and sends the rest (D148, SB.4); a colony's rule is its plan's, so
+    // there, and for a rule it cannot take, the order lapses.
+    lapsed = !_universe.SetSupplyRule(m_region, _order.plan.keepDays, _order.plan.sendTo);
+    break;
   case CommonLogic::OrderKind::BuildStrength:
   case CommonLogic::OrderKind::BuildSensor:
     // A build that starts is answered when it is finished.
@@ -1399,22 +1404,17 @@ void Governor::BuildByPlan(Universe& _universe)
   const CommonLogic::GovernorPlan plan = colony->plan;
   const std::uint32_t outpost = colony->outpost;
 
-  // What the plan's supply rule keeps of each good: so many days of the colony's own output, never
-  // less than the store's reserve (D216). A cost is paid only from what lies above it (D147).
-  const auto keepTenths = [&](const CommonLogic::OutpostState& _state, Resource _resource, std::uint32_t _store)
-  {
-    const std::int64_t outputPerDayTenths = _resource == Resource::Materials
-                                              ? CommonLogic::MineMaterialsPerDayTenths(_state.Level(ModuleKind::Mine))
-                                              : CommonLogic::IceWorksPropellantPerDayTenths(_state.Level(ModuleKind::IceWorks));
-    return std::max(_universe.PoolReserveTenths(_store), plan.keepDays * outputPerDayTenths);
-  };
-  const auto canPay = [&](const CommonLogic::OutpostState& _state, const CommonLogic::ModuleCost& _cost)
+  // What the plan's supply rule keeps of each good: so many days of the region's own output, never
+  // less than the store's reserve (D216), as a freighter keeps it (SB.4). A cost is paid only from
+  // what lies above it (D147).
+  const auto canPay = [&](const CommonLogic::OutpostState&, const CommonLogic::ModuleCost& _cost)
   {
     const auto pays = [&](Resource _resource, std::int64_t _priceTenths)
     {
       const std::optional<std::uint32_t> store = _universe.StoreOf(m_region, _resource);
       return _priceTenths <= 0 ||
-             (store.has_value() && _universe.PoolAmountTenths(*store) - keepTenths(_state, _resource, *store) >= _priceTenths);
+             (store.has_value() &&
+              _universe.PoolAmountTenths(*store) - _universe.KeepTenths(m_region, _resource, plan.keepDays) >= _priceTenths);
     };
     return pays(Resource::Materials, _cost.materialsTenths) && pays(Resource::Propellant, _cost.propellantTenths);
   };
