@@ -134,15 +134,16 @@ enum class SystemKind : std::uint8_t
 {
   Arden = 0,           // the Ruler's Desk, the test scenario (MvpPlan section 12, D86)
   ValenFixedMoons = 1, // Valen as runs saved before D195 hold it: Cradle and Veil at fixed offsets
-  Valen = 2            // the overhaul's first playable (D107, ADR-033), with Cradle and Veil real moons (D195)
+  Valen = 2,           // the overhaul's first playable (D107, ADR-033), with Cradle and Veil real moons (D195)
+  ValenWithSplint = 3  // stage B's runs: Valen with Marrow's second body, Splint (D160, ADR-063)
 };
 
-inline constexpr std::uint8_t SYSTEM_KIND_COUNT = 3;
+inline constexpr std::uint8_t SYSTEM_KIND_COUNT = 4;
 
 /// Whether _kind is Valen, in either layout: the first week's system (ADR-035).
 [[nodiscard]] constexpr bool IsValen(SystemKind _kind) noexcept
 {
-  return _kind == SystemKind::Valen || _kind == SystemKind::ValenFixedMoons;
+  return _kind == SystemKind::Valen || _kind == SystemKind::ValenFixedMoons || _kind == SystemKind::ValenWithSplint;
 }
 
 /// The geography of _kind, as MakeArden or MakeValen builds it.

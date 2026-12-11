@@ -77,9 +77,11 @@ RaiderForces ApplyFirstWeekRaids(Universe& _universe, const RaidPlan& _plan);
 /// Builds the first week's world in Valen at sim time 0, from the run's seed and stream: D94's start
 /// on Cradle with Command's store full, Command's sensor and the seat there, the raiders hostile
 /// with their base and D122's raids, and D120's stream, from the end of the first session, arising
-/// at Marrow.
+/// at Marrow. A new run is made in stage B's Valen, with Splint (ADR-063); a week that a loaded save
+/// replaces is made in the save's own layout, so that the ids it names are the save's.
 [[nodiscard]] FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream,
-                                      std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+                                      std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS,
+                                      CommonLogic::SystemKind _system = CommonLogic::SystemKind::ValenWithSplint);
 
 /// A first week whose universe was lifted from stage A's save gains B's raid on the colony, which
 /// A's build never planned (SB.2's rule, SB.10): it waits at the base as a new run's does, and its

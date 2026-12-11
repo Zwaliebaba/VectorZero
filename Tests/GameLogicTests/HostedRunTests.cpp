@@ -122,7 +122,7 @@ public:
     Assert::IsTrue(run.Hosting() == HostedRun::Scenario::FirstWeek);
     const GameLogic::FirstWeek week = GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM);
     const CommonLogic::SeatBrief& brief = run.Brief();
-    Assert::IsTrue(brief.system == CommonLogic::SystemKind::Valen);
+    Assert::IsTrue(brief.system == CommonLogic::SystemKind::ValenWithSplint);
     Assert::AreEqual(std::size_t{1}, brief.regions.size());
     Assert::IsTrue(brief.regions.front().region == week.start.region && brief.regions.front().governor == week.cradle);
     Assert::AreEqual(std::size_t{2}, brief.regions.front().pools.size());
@@ -167,7 +167,7 @@ public:
     const std::vector<std::byte> weekBytes = week.SaveBytes();
     HostedRun desk;
     const std::vector<std::byte> deskBytes = desk.SaveBytes();
-    Assert::IsTrue(GameLogic::SavedSystem(weekBytes) == CommonLogic::SystemKind::Valen);
+    Assert::IsTrue(GameLogic::SavedSystem(weekBytes) == CommonLogic::SystemKind::ValenWithSplint);
     Assert::IsTrue(GameLogic::SavedSystem(deskBytes) == CommonLogic::SystemKind::Arden);
     Assert::IsFalse(GameLogic::SavedSystem({}).has_value());
 
@@ -182,7 +182,7 @@ public:
     Assert::IsTrue(other.Restore(weekBytes, week.DelayScaleHundredths()));
     Assert::IsTrue(other.Now() == week.Now());
     Assert::IsTrue(other.SaveBytes() == weekBytes);
-    Assert::IsTrue(other.Brief().system == CommonLogic::SystemKind::Valen);
+    Assert::IsTrue(other.Brief().system == CommonLogic::SystemKind::ValenWithSplint);
     Assert::AreEqual(std::size_t{1}, other.View().Outposts().size());
   }
 

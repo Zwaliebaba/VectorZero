@@ -452,7 +452,9 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
   }
   else
   {
-    auto week = std::make_unique<FirstWeek>(MakeFirstWeek(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
+    // Made in the save's own layout: a stage-A save keeps Valen without Splint, whose raiders' base
+    // is the body Splint is in a new run (ADR-063).
+    auto week = std::make_unique<FirstWeek>(MakeFirstWeek(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths, system));
     week->universe = std::move(*universe);
     // A's save carries no raid on the colony: it gains B's (SB.10), and saves it from then on.
     if (week->universe.LoadedFormat() == STAGE_A_UNIVERSE_FORMAT)

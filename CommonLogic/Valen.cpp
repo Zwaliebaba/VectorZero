@@ -5,6 +5,7 @@
 #include "Units.h"
 
 #include <numbers>
+#include <optional>
 #include <utility>
 
 namespace CommonLogic
@@ -65,6 +66,25 @@ StarSystem MakeValen()
   valen.system.SetBodyRadius(cradle, CRADLE_RADIUS_KILOMETERS);
   valen.system.SetBodyRadius(veil, VEIL_RADIUS_KILOMETERS);
   return WithFarBodies(std::move(valen));
+}
+
+StarSystem MakeValenWithSplint()
+{
+  StarSystem valen = MakeValen();
+  const std::optional<GroupId> marrow = valen.FindGroup("Marrow");
+  const std::optional<BodyId> marrowBody = valen.FindBody("Marrow");
+  if (!marrow.has_value() || !marrowBody.has_value())
+  {
+    return valen;
+  }
+  // Marrow's mass from its radius at a Triton-like density; Splint circles it, prograde.
+  const double marrowRadiusMeters = MARROW_RADIUS_KILOMETERS * METERS_PER_KILOMETER;
+  const double marrowMu = GRAVITATIONAL_CONSTANT_CUBIC_METERS_PER_KILOGRAM_SECOND_SQUARED * MARROW_DENSITY_KILOGRAMS_PER_CUBIC_METER * 4.0 /
+                          3.0 * std::numbers::pi * marrowRadiusMeters * marrowRadiusMeters * marrowRadiusMeters;
+  const BodyId splint =
+    valen.AddOrbitingBody("Splint", *marrow, Orbit::Circular(SPLINT_ORBIT_KILOMETERS * METERS_PER_KILOMETER, marrowMu, 0.0));
+  valen.SetBodyRadius(splint, SPLINT_RADIUS_KILOMETERS);
+  return valen;
 }
 
 StarSystem MakeValenWithFixedMoons()

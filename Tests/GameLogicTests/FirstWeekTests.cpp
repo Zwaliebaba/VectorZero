@@ -296,7 +296,7 @@ public:
   {
     const GameLogic::FirstWeek week = MakeWeek();
     const CommonLogic::StarSystem& valen = week.universe.System();
-    Assert::IsTrue(week.universe.Truth().SystemOf() == CommonLogic::SystemKind::Valen);
+    Assert::IsTrue(week.universe.Truth().SystemOf() == CommonLogic::SystemKind::ValenWithSplint);
     Assert::IsTrue(valen.BodyAt(week.cradle).name == "Cradle");
     Assert::IsTrue(valen.BodyAt(week.veil).name == "Veil");
     Assert::IsTrue(valen.BodyAt(week.marrow).name == "Marrow");
@@ -744,7 +744,7 @@ public:
     Assert::IsTrue(bytes[FORMAT_OFFSET] == std::byte{14});
     const GameLogic::Universe loaded = SaveAndLoad(week.universe);
     Assert::IsTrue(loaded.Save().Bytes() == bytes);
-    Assert::IsTrue(loaded.Truth().SystemOf() == CommonLogic::SystemKind::Valen);
+    Assert::IsTrue(loaded.Truth().SystemOf() == CommonLogic::SystemKind::ValenWithSplint);
     Assert::IsTrue(loaded.System().FindBody("Cradle") == std::optional<CommonLogic::BodyId>{week.cradle});
     Assert::IsTrue(loaded.Stream() == week.universe.Stream());
 
