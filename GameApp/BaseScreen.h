@@ -114,6 +114,11 @@ public:
   {
     return m_send.Request();
   }
+  /// The request whose sheet is open, while one is (SB.6).
+  [[nodiscard]] std::optional<std::uint32_t> Requesting() const noexcept
+  {
+    return m_request.Request();
+  }
 
   /// Does what a card of the rail asks: a site opens its sheet, the queue is marked, a place is marked.
   void Jump(const RailJump& _jump) noexcept;

@@ -189,7 +189,7 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     pane->orders = pane->feed.Orders(_orders, _feed.now);
     AddAnswerOrders(pane->orders, _feed, _orders, _startSinceMonday);
     AddOpportunityOrders(pane->orders, _feed, _orders, _startSinceMonday);
-    AddRequestOrders(pane->orders, _feed, _orders, _startSinceMonday);
+    AddRequestOrders(pane->orders, _feed, _orders, _startSinceMonday, pane->feed.Report());
     ++index;
   }
 }

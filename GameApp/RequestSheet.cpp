@@ -124,7 +124,7 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   // The footer: Send, Alter where the order has an editor, and Refuse.
   if (_card.answerable)
   {
-    const bool alterable = _card.drafted.has_value() && (cargo || _card.drafted->kind == CommonLogic::OrderKind::SendShip);
+    const bool alterable = _card.drafted.has_value() && _card.alterable;
     const std::size_t buttons = (_card.drafted.has_value() ? 1 : 0) + (alterable ? 1 : 0) + 1;
     const float width = (footer.footer.Width() - spacing * static_cast<float>(buttons - 1)) / static_cast<float>(buttons);
     Rect button = {footer.footer.left, footer.footer.top, footer.footer.left + width, footer.footer.bottom};

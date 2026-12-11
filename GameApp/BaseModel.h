@@ -401,6 +401,9 @@ struct RequestCard
   std::wstring note;                                // how an answer travels, and what a refusal does
   std::optional<CommonLogic::OrderRequest> drafted; // nothing when nothing can be sent now
   bool answerable = false;                          // heard, and not yet answered
+  // The drafted order has an editor here (D243): a cargo's load split on the sheet, or the send sheet
+  // for a guard docked at this base, whose fleet the send sheet reads.
+  bool alterable = false;
   // A cargo's load split, in tenths: the most of each good the base can spare beyond the flight.
   std::int64_t mostMaterialsTenths = 0;
   std::int64_t mostPropellantTenths = 0;

@@ -15,9 +15,10 @@ The rail already carries the opportunities the seat has heard of (ADR-033), with
   - It is answered when the seat's own order records hold an `AnswerRequest` for it. That is the seat's knowledge, not the governor's: it leaves the rail when the answer is sent, not when it lands.
   - A tap opens its sheet, `RailJump::Kind::Request`, where the site sheet stands.
 - **The card is the base model's,** `RequestCard`, built by `RequestCardFor` from the seat's reading. It holds who asks and why, the order `CommonLogic::DraftedOrderFor` drafts from the seat's view, how an answer travels, and when a refusal lands. Drafting it on every frame keeps it current with the seat's reports: a guard that leaves its dock stops being offered.
-- **Send submits the drafted order, then the answer `Sent`,** as two orders, `BaseOrders::SendForRequest`. The order goes to whoever carries it out: the home region for a guard or a cargo, the colony for its plan. The answer goes to the colony. Nothing is sent if the order is not taken at the seat.
+- **Send submits the drafted order, then the answer `Sent`,** as two orders, `BaseOrders::SendForRequest`. The order goes to whoever carries it out: the home region for a guard or a cargo, the colony for its plan. The answer goes to the colony. Both are drafted before either is submitted, so a taken order is not left with its answer refused and the card still open to send it twice.
 - **Alter opens the seat's editor for that order (D243).**
   - **Reinforcements:** the send sheet, for the drafted ship to the colony's body. What the send sheet then sends answers the request `Sent`. Closing it answers nothing.
+    - The send sheet reads the fleet of the base its view is over, and the request rail is the seat's, so its sheet can open over any base. Alter is offered only over the base whose report holds the drafted guard, in the guard's region (`RequestCard::alterable`, from the pane's report that `AddRequestOrders` is given). Over any other base the card offers Send and Refuse, and Send is the same from every base.
   - **A cargo:** a load split on the request sheet itself, a unit at a time of each good. The split is held to what the base can spare and to one hold: `CommonLogic::CargoLimitsFor` gives the most of each good beyond the base's reserves and the flight's charge, and the two goods share one hold, as the server's `BadLoad` rule does. An empty load cannot be sent.
   - **A project:** no editor until the colony's planet screen (SB.9). It is sent or refused.
 - **Refuse submits the answer `Refused` alone,** `BaseOrders::AnswerRequest`. A request with nothing to send, a cargo with no freighter docked at a base with goods to spare, or reinforcements with no guard docked, offers Refuse only and says why.
@@ -27,6 +28,9 @@ The rail already carries the opportunities the seat has heard of (ADR-033), with
 
 - **`RequestRailTests`** in `GameAppTests`:
   - A request heard is a decision with its jump. Its card offers the drafted plan, and Send submits it and then the answer. Once the seat's records hold the answer, it leaves the rail and cannot be answered again.
+  - A drafted guard is altered only over its own base.
+  - Through the base screen: Alter on reinforcements opens the send sheet for the drafted ship, and its send answers the request. Alter on a cargo opens the split, and Send carries the split load, not the draft.
+  - The cargo is drafted from the first docked freighter whose base can pay the flight.
   - A request with nothing to send offers Refuse only. A goods request takes no grant.
   - The load split is held to what the base spares and to one hold.
 

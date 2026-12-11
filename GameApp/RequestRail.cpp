@@ -149,7 +149,7 @@ std::vector<RailItem> RequestRailItems(const SeatFeed& _feed)
 }
 
 std::optional<RequestCard> RequestCardFor(const SeatFeed& _feed, const SeatOrders& _orders, std::uint32_t _request,
-                                          SimDuration _startSinceMonday)
+                                          SimDuration _startSinceMonday, const CommonLogic::OutpostReport* _here)
 {
   if (_feed.view == nullptr || _feed.system == nullptr)
   {
@@ -172,6 +172,16 @@ std::optional<RequestCard> RequestCardFor(const SeatFeed& _feed, const SeatOrder
   card.answerable = !Answered(*_feed.view, _request);
   if (card.drafted.has_value() && card.drafted->kind == CommonLogic::OrderKind::SendCargo)
   {
+    card.alterable = true;
+  }
+  else if (card.drafted.has_value() && card.drafted->kind == CommonLogic::OrderKind::SendShip && _here != nullptr &&
+           _here->region == card.drafted->recipient)
+  {
+    const std::uint32_t ship = card.drafted->ship;
+    card.alterable = std::ranges::any_of(_here->fleet, [ship](const CommonLogic::ShipReport& _ship) { return _ship.ship == ship; });
+  }
+  if (card.drafted.has_value() && card.drafted->kind == CommonLogic::OrderKind::SendCargo)
+  {
     if (const std::optional<CommonLogic::CargoLimits> limits =
           CommonLogic::CargoLimitsFor(*card.drafted, *_feed.view, *_feed.system, _feed.now))
     {
@@ -190,16 +200,19 @@ std::optional<RequestCard> RequestCardFor(const SeatFeed& _feed, const SeatOrder
   return card;
 }
 
-void AddRequestOrders(BaseOrders& _base, const SeatFeed& _feed, const SeatOrders& _orders, SimDuration _startSinceMonday)
+void AddRequestOrders(BaseOrders& _base, const SeatFeed& _feed, const SeatOrders& _orders, SimDuration _startSinceMonday,
+                      const CommonLogic::OutpostReport* _here)
 {
-  _base.requestCard = [_feed, _orders, _startSinceMonday](std::uint32_t _request)
-  { return RequestCardFor(_feed, _orders, _request, _startSinceMonday); };
+  _base.requestCard = [_feed, _orders, _startSinceMonday, _here](std::uint32_t _request)
+  { return RequestCardFor(_feed, _orders, _request, _startSinceMonday, _here); };
   _base.sendForRequest = [_feed, _orders](std::uint32_t _request, const CommonLogic::OrderRequest& _order)
   {
     const CommonLogic::RequestReading* reading = _feed.view != nullptr ? _feed.view->FindRequest(_request) : nullptr;
     const std::optional<CommonLogic::OrderRequest> answer =
       reading != nullptr ? CommonLogic::AnswerOrderFor(reading->report, RequestAnswer::Sent) : std::nullopt;
-    if (!answer.has_value() || Answered(*_feed.view, _request) || !_orders.Submit(_order).has_value())
+    // Both are drafted before either is sent, so that a taken order is not left with its answer refused.
+    if (!answer.has_value() || Answered(*_feed.view, _request) || !_orders.Draft(_order).has_value() ||
+        !_orders.Draft(*answer).has_value() || !_orders.Submit(_order).has_value())
     {
       return false;
     }

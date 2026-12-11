@@ -522,7 +522,7 @@ struct RunBaseScene
       {
         snapshot.rail.push_back(std::move(item));
       }
-      GameApp::AddRequestOrders(baseOrders, seat, orders, start);
+      GameApp::AddRequestOrders(baseOrders, seat, orders, start, &reading.report);
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, baseOrders));
     };
     made.advance = [this](CommonLogic::SimDuration _duration)
