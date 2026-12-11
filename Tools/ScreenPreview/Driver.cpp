@@ -460,7 +460,7 @@ struct RunBaseScene
   CommonLogic::SimTime now;
   GameApp::BaseFeed feed;
   GameApp::BaseScreen screen;
-  CommonLogic::StarSystem system = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+  CommonLogic::StarSystem system = CommonLogic::MakeSystem(run.Brief().system);
   // Requests the seat is told of on top of the run's view, for a scene the first week has no colony
   // for (SB.6): the view is copied each frame and each told at its heard moment.
   std::vector<CommonLogic::RequestReport> heard;
@@ -542,7 +542,7 @@ struct RunSystemScene
   GameLogic::HostedRun& run;
   CommonLogic::SimTime now;
   GameApp::SystemScreen screen;
-  CommonLogic::StarSystem system = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+  CommonLogic::StarSystem system = CommonLogic::MakeSystem(run.Brief().system);
   std::int64_t wallMilliseconds = 1'000'000;
 
   Screen MakeScreen()

@@ -695,10 +695,12 @@ void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _
   }
   m_outposts[_outpost].StartWaiting(_outpost, m_now, m_queue);
   ReportOutposts(RegionOf(m_outposts[_outpost]));
-  // A colony's governor that has finished its project asks for a new one (D114, SB.6).
+  // A colony's governor that has finished its project asks for a new one (D114, SB.6), and at Command 2
+  // asks to found on its group's second body (D245).
   if (Governor* governor = GovernorFor(RegionOf(m_outposts[_outpost])); governor != nullptr)
   {
     governor->AskForANewProject(*this, _kind, m_outposts[_outpost].Level(_kind));
+    governor->AskToFound(*this, _kind, m_outposts[_outpost].Level(_kind));
   }
 }
 

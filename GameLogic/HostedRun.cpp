@@ -158,6 +158,8 @@ void HostedRun::CatchUp(CommonLogic::SimTime _now)
   {
     static_cast<void>(Held().AdvanceTo(_now));
   }
+  // Stage B's Valen is told as stage A's until stage B starts (D248, ADR-063).
+  m_brief.system = SeatSystemAt(Held().Truth().SystemOf(), Held().Now());
 }
 
 CommonLogic::SeatLocation HostedRun::SeatNow() const
@@ -452,7 +454,9 @@ bool HostedRun::Restore(std::vector<std::byte> _bytes, std::int32_t _delayScaleH
   }
   else
   {
-    auto week = std::make_unique<FirstWeek>(MakeFirstWeek(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths));
+    // Made in the save's own layout: a stage-A save keeps Valen without Splint, whose raiders' base
+    // is the body Splint is in a new run (ADR-063).
+    auto week = std::make_unique<FirstWeek>(MakeFirstWeek(HOSTED_RUN_SEED, HOSTED_RUN_STREAM, _delayScaleHundredths, system));
     week->universe = std::move(*universe);
     // A's save carries no raid on the colony: it gains B's (SB.10), and saves it from then on.
     if (week->universe.LoadedFormat() == STAGE_A_UNIVERSE_FORMAT)
@@ -600,7 +604,7 @@ CommonLogic::SeatBrief BriefOf(const FirstWeek& _week)
   CommonLogic::SeatBrief brief;
   brief.seat = _week.seat;
   brief.empire = PLAYER_EMPIRE;
-  brief.system = world.SystemOf();
+  brief.system = SeatSystemAt(world.SystemOf(), universe.Now());
 
   const Place& place = world.PlaceAt(_week.start.region);
   CommonLogic::BriefRegion region;

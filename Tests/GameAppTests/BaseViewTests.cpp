@@ -837,6 +837,63 @@ public:
                    bench.sent[0].answer == CommonLogic::RequestAnswer::Refused && bench.sent[0].request == 0);
   }
 
+  // D243: leave to found is not drafted; it is granted or refused, and nothing else.
+  TEST_METHOD(LeaveToFoundIsGrantedOrRefused)
+  {
+    RaidBench bench;
+    static_cast<void>(HearRequest(bench, 3, CommonLogic::RequestKind::Found));
+    GameApp::BaseOrders orders;
+    GameApp::AddRequestOrders(orders, bench.Feed(), bench.Orders(), RaidBench::START);
+    const std::optional<GameApp::RequestCard> card = orders.RequestCardFor(3);
+    if (!card.has_value())
+    {
+      Assert::Fail(L"The request has no card.");
+      return;
+    }
+    Assert::IsTrue(card->answerable && !card->drafted.has_value() && !card->alterable);
+    Assert::AreEqual(std::wstring(L"Marrow asks to found"), card->title);
+    Assert::AreEqual(std::wstring(L"Grant its governor leave to found."), card->offers);
+    Assert::IsFalse(orders.AnswerRequest(3, CommonLogic::RequestAnswer::Sent));
+    Assert::IsTrue(orders.AnswerRequest(3, CommonLogic::RequestAnswer::Granted));
+    Assert::AreEqual(std::size_t{1}, bench.sent.size());
+    Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::AnswerRequest &&
+                   bench.sent[0].answer == CommonLogic::RequestAnswer::Granted && bench.sent[0].request == 3 &&
+                   bench.sent[0].recipient == COLONY);
+  }
+
+  TEST_METHOD(GrantOnTheSheetAnswersLeaveToFound)
+  {
+    BaseHarness harness(BASE_DESKTOP);
+    std::vector<std::pair<std::uint32_t, CommonLogic::RequestAnswer>> answers;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.requestCard = [](std::uint32_t _request) -> std::optional<GameApp::RequestCard>
+        {
+          GameApp::RequestCard card;
+          card.request = _request;
+          card.kind = CommonLogic::RequestKind::Found;
+          card.title = L"Marrow asks to found";
+          card.offers = L"Grant its governor leave to found.";
+          card.answerable = true;
+          return card;
+        };
+        _orders.answerRequest = [&](std::uint32_t _request, CommonLogic::RequestAnswer _answer)
+        {
+          answers.emplace_back(_request, _answer);
+          return true;
+        };
+      });
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Request, 6});
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"Grant") && harness.Shows(L"Refuse"));
+    Assert::IsFalse(harness.Shows(L"Send") || harness.Shows(L"Alter"));
+    static_cast<void>(harness.Tap(L"Grant"));
+    Assert::AreEqual(std::size_t{1}, answers.size());
+    Assert::IsTrue(answers[0].first == 6 && answers[0].second == CommonLogic::RequestAnswer::Granted);
+    Assert::IsFalse(harness.Screen().Requesting().has_value());
+  }
+
   TEST_METHOD(StageBsHintsSayWhereAndLandThere)
   {
     // SB.11, ADR-070: B's hints name their bodies from the map, never in fixed text, and land where

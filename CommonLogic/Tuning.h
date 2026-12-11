@@ -222,6 +222,11 @@ inline constexpr std::array<std::int32_t, 3> SUPPLY_KEEP_DAYS_CHOICES{2, 4, 7};
 inline constexpr std::int32_t COLONY_PLAN_PROJECT_LEVEL = 3;
 inline constexpr std::int32_t COLONY_PLAN_KEEP_DAYS = 2;
 
+/// A colony's governor asks to found on its group's second body when its Command reaches this level
+/// (D160, D245): the stage-B model's moment (`Tools/OverhaulTuning/StageB.py`, which drafts 'found'
+/// when Command 2 is done).
+inline constexpr std::int32_t FOUND_ASK_COMMAND_LEVEL = 2;
+
 // ── Plain orders (section 12, S4.6) ─────────────────────────────────────────────────────────────
 
 /// A yard builds one point of strength at a time, at this price and in this time.
@@ -535,13 +540,22 @@ inline constexpr double VEIL_RADIUS_KILOMETERS = 2'500.0;
 inline constexpr double MARROW_RADIUS_KILOMETERS = 1'200.0;
 inline constexpr double TESSALY_REACH_RADIUS_KILOMETERS = 1'250.0;
 
+/// Splint, the second small body of Marrow's group (D160, D245), the leader's figures, taken by the owner: an
+/// airless, irregular rock of 150 km, on a prograde circle of 40,000 km round Marrow. Marrow's mass
+/// is taken from its radius at a Triton-like density (Triton is 2,061 kg/m3), about 1.5e22 kg; its
+/// Hill radius about Hollin is then about 619,000 km, and Splint sits at a fifteenth of it.
+inline constexpr double SPLINT_RADIUS_KILOMETERS = 150.0;
+inline constexpr double SPLINT_ORBIT_KILOMETERS = 40'000.0;
+inline constexpr double MARROW_DENSITY_KILOGRAMS_PER_CUBIC_METER = 2'060.0;
+inline constexpr double GRAVITATIONAL_CONSTANT_CUBIC_METERS_PER_KILOGRAM_SECOND_SQUARED = 6.6743e-11;
+
 /// The run starts at this hour of its first day, the start of D50's first session as Model.py
 /// plays it. The scenario's days are counted from that day: day 3 at 10:00 is 39 hours in.
 inline constexpr std::int64_t FIRST_WEEK_START_HOUR = 19;
 
 /// Where stage B starts in a run, in days from its start: nothing else in a run marks it. The
 /// chamberlain's charter and first-request hints (SB.11, ADR-070) wait for it, so that stage A's week
-/// keeps D184's hints alone. A week is the model's figure; the owner's choice of 11 December 2026 (D252).
+/// keeps D184's hints alone, and Splint is told only from it (D248). A week is the model's figure, the owner's choice for the hints (D252).
 inline constexpr std::int64_t STAGE_B_FROM_DAYS = 7;
 
 /// The first far report's hint leaves this many daily summaries (SUMMARY_INTERVAL_HOURS) after the

@@ -108,9 +108,9 @@ bool CarryIntoStageB(FirstWeek& _week, std::uint64_t _seed)
   return true;
 }
 
-FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths)
+FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream, std::int32_t _delayScaleHundredths, CommonLogic::SystemKind _system)
 {
-  FirstWeek week{Universe(CommonLogic::SystemKind::Valen, _seed, _stream, _delayScaleHundredths)};
+  FirstWeek week{Universe(_system, _seed, _stream, _delayScaleHundredths)};
   Universe& universe = week.universe;
   const CommonLogic::StarSystem& valen = universe.System();
   week.cradle = Body(valen, "Cradle");

@@ -733,7 +733,8 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     {
       const RequestSheetResult sheet = m_request.Show(_ui, *sheetArea, _base, *card);
       if ((sheet.send.has_value() && _orders.SendForRequest(request, *sheet.send)) ||
-          (sheet.refuse && _orders.AnswerRequest(request, CommonLogic::RequestAnswer::Refused)))
+          (sheet.refuse && _orders.AnswerRequest(request, CommonLogic::RequestAnswer::Refused)) ||
+          (sheet.grant && _orders.AnswerRequest(request, CommonLogic::RequestAnswer::Granted)))
       {
         result.queued = true;
         m_request.Close();
