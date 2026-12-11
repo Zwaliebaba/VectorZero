@@ -361,8 +361,10 @@ public:
   /// FOUND_BUILD_DAYS. On a body of its base's bound group the settlement is in its base's region and
   /// shares its stores (D21), with an outpost on a smaller body. In another bound group it needs the
   /// Governor's charter (D90): it carries the colony's cargo, paid from its base's region when it is
-  /// first sent, and the governor of _temperament (D146, D156), and founds a colony (FoundColony). A
-  /// guard ship flies as the force it is. When it lands, or why it was not sent.
+  /// first sent, and the governor of _temperament (D146, D156), and founds a colony (FoundColony). On
+  /// Govern, any ship of the home base docked at home carries a new governor of _temperament to a
+  /// colony of its empire, who takes it when the ship lands (D113, D157; GovernorLands). A guard ship
+  /// flies as the force it is. When it lands, or why it was not sent.
   std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>
   SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand = CommonLogic::ShipErrand::Move,
            CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady);
@@ -382,6 +384,11 @@ public:
   [[nodiscard]] std::span<const Charter> Charters() const noexcept
   {
     return m_charters;
+  }
+  /// The new governors on their way to colonies, in the order they were sent (D113, SB.7).
+  [[nodiscard]] std::span<const Passage> Passages() const noexcept
+  {
+    return m_passages;
   }
   /// The colony whose region is _region, or nothing for a region that is not a colony's.
   [[nodiscard]] const Colony* ColonyOf(CommonLogic::PlaceId _region) const noexcept;
@@ -737,6 +744,10 @@ private:
   /// of its own with stores holding its cargo, an outpost of Command 1 on a smaller body, and a
   /// governor of the charter's temperament (D37, D21, D146, D156). False if the colony could not be made.
   bool FoundColony(std::uint32_t _ship);
+  /// _ship has landed with a new governor, or a guard ship carrying one has arrived as its force: if it
+  /// is not lost and is at its passage's colony, the governor takes the colony, its temperament's preset
+  /// replacing the old (D113, D156); otherwise the governor is lost with it, or did not arrive.
+  void GovernorLands(std::uint32_t _ship);
   /// The colony of _region takes _plan, landed by the seat's order (SB.5): one a governor can take
   /// (IsValidPlan), whose surplus goes to another region of the colony's empire. False, and the plan in
   /// force kept, for any other, or for a region that is not a colony's.
@@ -843,6 +854,7 @@ private:
   std::vector<Research> m_research;         // one for each empire that has ordered research, in the order first ordered
   std::vector<Colony> m_colonies;           // in the order they were founded (SB.3)
   std::vector<Charter> m_charters;          // one for each settler sent under the charter that has not founded, in the order first sent
+  std::vector<Passage> m_passages;          // one for each new governor on its way, in the order sent (SB.7)
   std::vector<SupplyRule> m_supplyRules;    // the rules of regions that are not colonies, in the order first set (SB.4)
   std::vector<Haul> m_hauls;                // the freighters' cargoes on their way, in the order they left (SB.4)
   std::vector<CommonLogic::GovernorRequest> m_requests; // the governors' requests, in the order drafted (SB.6)

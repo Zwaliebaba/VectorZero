@@ -122,6 +122,9 @@
     <ClCompile Include="RequestTests.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>
+    <ClCompile Include="GovernorTravelTests.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="ColonyTests.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>

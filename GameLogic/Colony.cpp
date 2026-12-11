@@ -24,6 +24,17 @@ void Colony::Serialize(NeuronCore::SaveArchive& _archive)
   }
 }
 
+void Passage::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(ship);
+  _archive.Value(temperament);
+  _archive.Value(body.index);
+  if (static_cast<std::uint8_t>(temperament) >= CommonLogic::TEMPERAMENT_COUNT)
+  {
+    _archive.Fail();
+  }
+}
+
 void Charter::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(ship);

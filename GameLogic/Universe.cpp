@@ -54,6 +54,8 @@ constexpr std::size_t RESEARCH_BYTES = 1 + std::size_t{CommonLogic::RESEARCH_ITE
 // charter: the ship and its temperament (SB.3).
 constexpr std::size_t COLONY_BYTES = 2 + 4 + 1 + 8 + 1 + 1 + 4 + 4 + 2;
 constexpr std::size_t CHARTER_BYTES = 4 + 1;
+// A new governor on its way: the ship, its temperament and the colony's body (SB.7).
+constexpr std::size_t PASSAGE_BYTES = 4 + 1 + 2;
 constexpr std::size_t SUPPLY_RULE_BYTES = 2 + 4 + 2;
 constexpr std::size_t HAUL_BYTES = 4 + 4 + 1;
 // A governor's request: its kind, region and seat, two times, its state and answer, the raid's contact,
@@ -990,11 +992,33 @@ std::optional<CommonLogic::SendRefusal> Universe::SendRefusalAt(std::uint32_t _s
   {
     return SendRefusal::AlreadyThere;
   }
-  const bool rightKind = _errand == ShipErrand::Move || (_errand == ShipErrand::Survey && ship.kind == ShipKind::Survey) ||
+  const bool rightKind = _errand == ShipErrand::Move || _errand == ShipErrand::Govern ||
+                         (_errand == ShipErrand::Survey && ship.kind == ShipKind::Survey) ||
                          (_errand == ShipErrand::Found && ship.kind == ShipKind::Settler);
   if (!rightKind)
   {
     return SendRefusal::WrongKind;
+  }
+  if (_errand == ShipErrand::Govern)
+  {
+    // A new governor sails from home, in any ship of the home base docked there (D113, D157), to the
+    // body where a colony of its empire is governed.
+    const std::optional<std::uint32_t> home = HomeOutpostOf(ship.empire);
+    if (!home.has_value() || ship.outpost != *home || *here != m_world.SettlementAt(m_outposts[*home].SettlementOf()).body)
+    {
+      return SendRefusal::NotFromHome;
+    }
+    const std::optional<SettlementId> settled = m_world.SettlementAtBody(_to);
+    if (!settled.has_value())
+    {
+      return SendRefusal::NotAColony;
+    }
+    const Settlement& settlement = m_world.SettlementAt(*settled);
+    const Colony* colony = ColonyOf(settlement.region);
+    if (colony == nullptr || settlement.empire != ship.empire || m_outposts[colony->outpost].SettlementOf() != *settled)
+    {
+      return SendRefusal::NotAColony;
+    }
   }
   const Outpost& base = m_outposts[ship.outpost];
   if (_errand == ShipErrand::Found)
@@ -1086,6 +1110,19 @@ Universe::SendShip(std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::Sh
     else
     {
       charter->temperament = _temperament;
+    }
+  }
+  if (_errand == CommonLogic::ShipErrand::Govern)
+  {
+    // The new governor sails with the ship, of the temperament chosen when it is sent (D156).
+    const auto passage = std::ranges::find(m_passages, _ship, &Passage::ship);
+    if (passage == m_passages.end())
+    {
+      m_passages.push_back({_ship, _temperament, _to});
+    }
+    else
+    {
+      *passage = {_ship, _temperament, _to};
     }
   }
   const std::uint32_t base = ship.outpost;
@@ -1371,6 +1408,49 @@ void Universe::FireShipArrives(std::uint32_t _ship, CommonLogic::SimTime _arriva
   case CommonLogic::ShipErrand::Leave:
     ship.state = ShipState::Gone;
     return;
+  case CommonLogic::ShipErrand::Govern:
+    GovernorLands(_ship);
+    return;
+  }
+}
+
+void Universe::GovernorLands(std::uint32_t _ship)
+{
+  const auto passage = std::ranges::find(m_passages, _ship, &Passage::ship);
+  if (passage == m_passages.end())
+  {
+    return;
+  }
+  const Passage carried = *passage;
+  m_passages.erase(passage);
+  // A ship lost on the way loses its governor with it, and the old one keeps the colony (D113).
+  if (IsShipLost(_ship))
+  {
+    return;
+  }
+  const Ship& ship = m_ships[_ship];
+  const std::optional<CommonLogic::BodyId> at =
+    ship.force.has_value() ? m_world.DockedAt(*ship.force, m_now)
+                           : (ship.state == ShipState::Docked ? std::optional<CommonLogic::BodyId>{ship.body} : std::nullopt);
+  const std::optional<SettlementId> settled = m_world.SettlementAtBody(carried.body);
+  if (at != carried.body || !settled.has_value())
+  {
+    return;
+  }
+  const CommonLogic::PlaceId region = m_world.SettlementAt(*settled).region;
+  const auto colony = std::ranges::find(m_colonies, region, &Colony::region);
+  if (colony == m_colonies.end() || m_outposts[colony->outpost].SettlementOf() != *settled ||
+      m_world.SettlementAt(*settled).empire != ship.empire)
+  {
+    return;
+  }
+  // The new governor takes the colony: its temperament's preset replaces the old, and what the old
+  // one judged by the old odds is judged again (D113, D156). The plan is the colony's, and stays.
+  colony->temperament = carried.temperament;
+  ApplyTemperament(region, carried.temperament);
+  if (Governor* governor = GovernorFor(region); governor != nullptr)
+  {
+    governor->Assess(*this);
   }
 }
 
@@ -2362,10 +2442,12 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
 
   // Universe format 14, extended by SB.3: the colonies and the settlers under the charter, at the very
   // end (ADR-006, ADR-054), by SB.4: the supply rules of other regions and the freighters' hauls, and by
-  // SB.6: the governors' requests (ADR-059) and the seats' readings of them (ADR-061). It is written only once there is one, and read only when
+  // SB.6: the governors' requests (ADR-059) and the seats' readings of them (ADR-061), and by SB.7: the
+  // new governors on their way (ADR-064). It is written only once there is one, and read only when
   // bytes are left there, so a save without any, a lifted stage-A save among them, keeps every byte as
   // it was.
-  const bool colonies = !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty() || !m_requests.empty();
+  const bool colonies =
+    !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty() || !m_requests.empty() || !m_passages.empty();
   if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : colonies)
   {
     if (version < UNIVERSE_FORMAT)
@@ -2381,6 +2463,11 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     }
     // The seats' readings of the requests go with them (ADR-061).
     m_world.SerializeRequestReadings(_archive);
+    // SB.7's new governors on their way (ADR-064), last; a save from before them ends here.
+    if ((!_archive.IsReading() || (_archive.IsGood() && !_archive.AtEnd())) && !SerializeItems(_archive, m_passages, PASSAGE_BYTES))
+    {
+      return;
+    }
   }
   if (_archive.IsReading())
   {
@@ -2912,6 +2999,18 @@ bool Universe::IsConsistent() const
     }
   }
 
+  // A new governor sails in a ship that is not gone, one to a ship, to a body that exists (SB.7).
+  for (std::size_t index = 0; index < m_passages.size(); ++index)
+  {
+    const Passage& passage = m_passages[index];
+    if (passage.ship >= m_ships.size() || m_ships[passage.ship].state == ShipState::Gone || passage.body.index >= System().BodyCount() ||
+        std::ranges::any_of(m_passages.begin(), m_passages.begin() + static_cast<std::ptrdiff_t>(index),
+                            [&](const Passage& _earlier) { return _earlier.ship == passage.ship; }))
+    {
+      return false;
+    }
+  }
+
   // A request is a colony's, to a seat of its empire, drafted no later than now, and heard by now unless
   // it is on its way (SB.6).
   for (const CommonLogic::GovernorRequest& request : m_requests)
@@ -3066,6 +3165,10 @@ void Universe::Fire(const Event& _event)
       // The operation that flew the force hears first that it arrived, and what it met there.
       const CommonLogic::ForceId force{static_cast<std::uint16_t>(_event.subject)};
       const CommonLogic::SimTime arrival = CommonLogic::SimTime::Milliseconds(_event.value);
+      // Whether this is the force's arrival, and not a flight since replaced.
+      const std::optional<CommonLogic::Flight> flight =
+        force.index < m_world.ForceCount() ? m_world.ForceAt(force).flight : std::optional<CommonLogic::Flight>{};
+      const bool lands = flight.has_value() && flight->arrival == arrival;
       m_world.Arrive(force, arrival, m_now, m_delayScaleHundredths, m_queue, m_random);
       const std::vector<CommonLogic::ForceId> engaged = m_world.TakeEngaged();
       for (std::size_t index = 0; index < m_operations.size(); ++index)
@@ -3076,6 +3179,16 @@ void Universe::Fire(const Event& _event)
         }
       }
       Engagements(engaged);
+      // A guard ship carrying a new governor lands as its force arrives, or is lost with it (SB.7).
+      if (lands)
+      {
+        const auto carried = std::ranges::find_if(m_passages, [&](const Passage& _passage)
+                                                  { return _passage.ship < m_ships.size() && m_ships[_passage.ship].force == force; });
+        if (carried != m_passages.end())
+        {
+          GovernorLands(carried->ship);
+        }
+      }
     }
     return;
   case EventKind::SiegeFalls:
