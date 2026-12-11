@@ -39,7 +39,6 @@
 #include <string>
 #include <string_view>
 #include <utility>
-#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using CommonLogic::GovernorRequest;
@@ -321,6 +320,41 @@ void BuildCommandTwoAtTheColony(Game& _game)
   return std::move(*loaded);
 }
 
+/// The row of Choices.csv a run hosted from _game's save writes when _answer answers request _asked,
+/// which the seat has heard: _answer submits to the run, given the request's report (SB.12).
+template <class Answer> [[nodiscard]] CommonLogic::ChoiceRecord RowOfAnswer(const Game& _game, std::uint32_t _asked, const Answer& _answer)
+{
+  GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
+  Assert::IsTrue(run.Restore(_game.universe.Save().Bytes(), _game.universe.DelayScaleHundredths()));
+  const CommonLogic::RequestReading* reading = run.View().FindRequest(_asked);
+  if (reading == nullptr)
+  {
+    throw std::logic_error("The restored run has not heard the request.");
+  }
+  const CommonLogic::RequestReport report = reading->report;
+  const std::size_t before = run.Recorded().choices.size();
+  _answer(run, report);
+  const std::span<const CommonLogic::ChoiceRecord> choices = run.Recorded().choices;
+  Assert::AreEqual(before + 1, choices.size());
+  const CommonLogic::ChoiceRecord& row = choices.back();
+  Assert::IsTrue(row.maker == CommonLogic::ChoiceMaker::InPerson && row.at == run.Now());
+  return row;
+}
+
+/// Sends what the request _report drafts in _run, with its answer, as the rail's Send does (ADR-062);
+/// with _alter, the order is changed first.
+template <class Alter>
+void SendDrafted(GameLogic::HostedRun& _run, const CommonLogic::RequestReport& _report, const CommonLogic::StarSystem& _system,
+                 const Alter& _alter)
+{
+  std::optional<CommonLogic::OrderRequest> order = CommonLogic::DraftedOrderFor(_report, _run.View(), _system, _run.Now());
+  Assert::IsTrue(order.has_value());
+  CommonLogic::OrderRequest sent = order.value_or(CommonLogic::OrderRequest{});
+  _alter(sent);
+  Assert::IsTrue(_run.Submit(sent).has_value());
+  Assert::IsTrue(_run.Submit(CommonLogic::AnswerOrderFor(_report, RequestAnswer::Sent).value_or(CommonLogic::OrderRequest{})).has_value());
+}
+
 } // namespace
 
 TEST_CLASS(RequestTests)
@@ -527,43 +561,61 @@ public:
     Game game = MakeGame(Temperament::Steady);
     const std::uint32_t asked = game.AwaitRequest(RequestKind::Project, true, game.RaidLaunches() + SimDuration::Hours(1));
     Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
-    const std::vector<std::byte> bytes = game.universe.Save().Bytes();
     for (const std::string_view expected : {"sent", "altered", "refused"})
     {
-      GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
-      Assert::IsTrue(run.Restore(bytes, game.universe.DelayScaleHundredths()));
-      const CommonLogic::RequestReading* reading = run.View().FindRequest(asked);
-      if (reading == nullptr)
-      {
-        Assert::Fail(L"The restored run has not heard the request.");
-        return;
-      }
-      const CommonLogic::RequestReport report = reading->report;
-      const std::size_t before = run.Recorded().choices.size();
-      if (expected == "refused")
-      {
-        Assert::IsTrue(
-          run.Submit(CommonLogic::AnswerOrderFor(report, RequestAnswer::Refused).value_or(CommonLogic::OrderRequest{})).has_value());
-      }
-      else
-      {
-        CommonLogic::OrderRequest order =
-          CommonLogic::DraftedOrderFor(report, run.View(), game.universe.System(), run.Now()).value_or(CommonLogic::OrderRequest{});
-        if (expected == "altered")
+      const CommonLogic::ChoiceRecord row = RowOfAnswer(
+        game, asked,
+        [&game, expected](GameLogic::HostedRun& _run, const CommonLogic::RequestReport& _report)
         {
-          order.plan.dial = order.plan.dial == CommonLogic::Dial::Grow ? CommonLogic::Dial::Arm : CommonLogic::Dial::Grow;
-        }
-        Assert::IsTrue(run.Submit(order).has_value());
-        Assert::IsTrue(
-          run.Submit(CommonLogic::AnswerOrderFor(report, RequestAnswer::Sent).value_or(CommonLogic::OrderRequest{})).has_value());
-      }
-      const std::span<const CommonLogic::ChoiceRecord> choices = run.Recorded().choices;
-      Assert::AreEqual(before + 1, choices.size(), std::wstring(expected.begin(), expected.end()).c_str());
-      const CommonLogic::ChoiceRecord& row = choices.back();
+          if (expected == "refused")
+          {
+            Assert::IsTrue(
+              _run.Submit(CommonLogic::AnswerOrderFor(_report, RequestAnswer::Refused).value_or(CommonLogic::OrderRequest{})).has_value());
+            return;
+          }
+          SendDrafted(_run, _report, game.universe.System(),
+                      [expected](CommonLogic::OrderRequest& _order)
+                      {
+                        if (expected == "altered")
+                        {
+                          _order.plan.dial = _order.plan.dial == CommonLogic::Dial::Grow ? CommonLogic::Dial::Arm : CommonLogic::Dial::Grow;
+                        }
+                      });
+        });
       Assert::AreEqual(std::string("request-project-") + std::string(expected), row.choice);
       Assert::AreEqual(std::string("Marrow"), row.region);
-      Assert::IsTrue(row.maker == CommonLogic::ChoiceMaker::InPerson && row.at == run.Now());
     }
+  }
+
+  // SB.12, ADR-038: a goods request sent as drafted, and leave to found granted, are logged by their own
+  // kinds. The goods draft reads the clock, for the flight's propellant, and the draft is read at the
+  // same moment the order is sent.
+  TEST_METHOD(AGoodsRequestAndAFoundingAreLoggedByTheirKinds)
+  {
+    Game goods = MakeGame(Temperament::Steady, false, 3); // Shipyard 3 builds the freighter (D108)
+    Assert::IsTrue(goods.universe.OrderShip(goods.outpost, ShipKind::Freighter).has_value());
+    Assert::IsTrue(goods.universe.AdvanceTo(goods.universe.Now() + CommonLogic::ShipBuildDuration(ShipKind::Freighter)));
+    BuildADepotAtTheColony(goods);
+    const std::uint32_t needs = goods.AwaitRequest(RequestKind::Goods, false, goods.universe.Now() + SimDuration::Days(3));
+    Assert::IsTrue(goods.universe.AdvanceTo(goods.Request(needs).heard));
+    const CommonLogic::ChoiceRecord sent =
+      RowOfAnswer(goods, needs, [&goods](GameLogic::HostedRun& _run, const CommonLogic::RequestReport& _report)
+                  { SendDrafted(_run, _report, goods.universe.System(), [](CommonLogic::OrderRequest&) {}); });
+    Assert::AreEqual(std::string("request-goods-sent"), sent.choice);
+    Assert::AreEqual(std::string("Marrow"), sent.region);
+
+    Game founding = MakeFoundingGame();
+    const std::uint32_t leave = founding.AwaitRequest(RequestKind::Found, false, founding.RaidLaunches());
+    Assert::IsTrue(founding.universe.AdvanceTo(founding.Request(leave).heard));
+    const CommonLogic::ChoiceRecord granted = RowOfAnswer(
+      founding, leave,
+      [](GameLogic::HostedRun& _run, const CommonLogic::RequestReport& _report)
+      {
+        Assert::IsTrue(
+          _run.Submit(CommonLogic::AnswerOrderFor(_report, RequestAnswer::Granted).value_or(CommonLogic::OrderRequest{})).has_value());
+      });
+    Assert::AreEqual(std::string("request-found-granted"), granted.choice);
+    Assert::AreEqual(std::string("Marrow"), granted.region);
   }
 
   // D114: a governor that finishes its project asks for a new one, drafting the project's next level.
