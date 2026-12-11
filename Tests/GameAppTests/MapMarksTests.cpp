@@ -216,7 +216,7 @@ public:
     const CommonLogic::BodyId vesper = Body(arden, "Vesper Works");
     CommonLogic::ShipReport ship{
       3, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Flying, halla, vesper, std::nullopt, CommonLogic::ShipErrand::Survey};
-    Assert::IsFalse(GameApp::PlaceFleetShip(ship, arden, At(3)).has_value(), L"no departure");
+    Assert::IsFalse(GameApp::PlaceFleetShip(ship, At(2), arden, At(3)).has_value(), L"no departure");
     ship.departs = At(2);
     const std::optional<CommonLogic::Flight> flight =
       CommonLogic::PlanFlight(arden, halla, vesper, At(2), {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
@@ -226,24 +226,42 @@ public:
     const auto at = [](const std::optional<GameApp::FleetShipPlace>& _place)
     { return _place.value_or(GameApp::FleetShipPlace{}).positionMeters; };
 
-    const std::optional<GameApp::FleetShipPlace> waiting = GameApp::PlaceFleetShip(ship, arden, At(1));
+    const std::optional<GameApp::FleetShipPlace> waiting = GameApp::PlaceFleetShip(ship, At(2), arden, At(1));
     Assert::IsTrue(waiting.has_value() && !waiting->flight.has_value(), L"waiting where it leaves from");
     Assert::AreEqual(0.0, CommonLogic::Distance(at(waiting), arden.BodyPositionAt(halla, At(1).InSeconds())), 1e-3);
     const SimTime during = At(2) + SimDuration::Milliseconds((planned.arrival - At(2)).InMilliseconds() / 2);
-    const std::optional<GameApp::FleetShipPlace> flying = GameApp::PlaceFleetShip(ship, arden, during);
+    const std::optional<GameApp::FleetShipPlace> flying = GameApp::PlaceFleetShip(ship, At(2), arden, during);
     Assert::IsTrue(flying.has_value() && flying->flight.has_value() && flying->bound == vesper, L"on its way");
     Assert::AreEqual(0.0, CommonLogic::Distance(at(flying), CommonLogic::ForcePositionAt(arden, halla, flight, during.InSeconds())), 1e-3);
     const SimTime after = planned.arrival + SimDuration::Hours(1);
-    const std::optional<GameApp::FleetShipPlace> landed = GameApp::PlaceFleetShip(ship, arden, after);
+    const std::optional<GameApp::FleetShipPlace> landed = GameApp::PlaceFleetShip(ship, At(2), arden, after);
     Assert::IsTrue(landed.has_value() && !landed->flight.has_value(), L"landed");
+    Assert::IsTrue(landed.has_value() && landed->unheard, L"D93: the report, from before it landed, did not cover it there");
+    const std::optional<GameApp::FleetShipPlace> heard = GameApp::PlaceFleetShip(ship, after, arden, after);
+    Assert::IsTrue(heard.has_value() && !heard->unheard, L"a report from after it should have landed");
+    Assert::IsTrue(flying.has_value() && !flying->unheard);
     Assert::AreEqual(0.0, CommonLogic::Distance(at(landed), arden.BodyPositionAt(vesper, after.InSeconds())), 1e-3);
 
     CommonLogic::ShipReport guard = ship;
     guard.kind = CommonLogic::ShipKind::Guard;
-    Assert::IsFalse(GameApp::PlaceFleetShip(guard, arden, during).has_value(), L"a guard is drawn as its force");
+    Assert::IsFalse(GameApp::PlaceFleetShip(guard, At(2), arden, during).has_value(), L"a guard is drawn as its force");
     CommonLogic::ShipReport docked = ship;
     docked.status = CommonLogic::ShipStatus::Docked;
-    Assert::IsFalse(GameApp::PlaceFleetShip(docked, arden, during).has_value());
+    Assert::IsFalse(GameApp::PlaceFleetShip(docked, At(2), arden, during).has_value());
+  }
+
+  // D250: a colony has not faded while its next report could not yet have arrived, a day and the
+  // light after its newest; it fades over the day after that, and with no report it has faded.
+  TEST_METHOD(AColonyFadesOnlyOnceItsReportIsLate)
+  {
+    const SimDuration light = SimDuration::Minutes(5);
+    const SimDuration day = SimDuration::Hours(CommonLogic::SUMMARY_INTERVAL_HOURS);
+    Assert::AreEqual(1.0f, GameApp::ReportLateness(std::nullopt, light, At(1)));
+    Assert::AreEqual(0.0f, GameApp::ReportLateness(At(1), light, At(1)));
+    Assert::AreEqual(0.0f, GameApp::ReportLateness(At(1), light, At(1) + day + light));
+    Assert::AreEqual(0.5f, GameApp::ReportLateness(At(1), light, At(1) + day + light + SimDuration::Hours(12)), 1e-6f);
+    Assert::AreEqual(1.0f, GameApp::ReportLateness(At(1), light, At(1) + day + day + light));
+    Assert::AreEqual(1.0f, GameApp::ReportLateness(At(1), light, At(1) + day * 5));
   }
 
   // Inside a group a plan's geometry moves with the group, so it is drawn about where the group is.

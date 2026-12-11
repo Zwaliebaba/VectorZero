@@ -99,4 +99,8 @@ struct BodyCard
 /// kilometres, grouped, below it.
 [[nodiscard]] std::wstring DistanceText(double _meters);
 
+/// When the newest report the seat holds of _body was made: what it saw, not when it arrived. A
+/// base's report, a survey or a settlement's report, whichever is newest; nothing when none is held.
+[[nodiscard]] std::optional<CommonLogic::SimTime> NewestReportOf(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body);
+
 } // namespace GameApp

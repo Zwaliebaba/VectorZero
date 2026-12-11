@@ -27,6 +27,28 @@ constexpr double SMALLEST_AU_SHOWN = 0.01;
 
 } // namespace
 
+std::optional<CommonLogic::SimTime> NewestReportOf(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body)
+{
+  std::optional<CommonLogic::SimTime> seen;
+  const auto newer = [&](CommonLogic::SimTime _at) { seen = seen.has_value() ? std::max(*seen, _at) : _at; };
+  for (const CommonLogic::OutpostReading& reading : _view.Outposts())
+  {
+    if (reading.report.body == _body)
+    {
+      newer(reading.report.asOf);
+    }
+  }
+  if (const CommonLogic::SurveyReading* survey = _view.FindSurvey(_body); survey != nullptr)
+  {
+    newer(survey->report.surveyed);
+  }
+  if (const CommonLogic::SettlementReading* settlement = _view.FindSettlement(_body); settlement != nullptr)
+  {
+    newer(settlement->report.at);
+  }
+  return seen;
+}
+
 std::wstring DistanceText(double _meters)
 {
   const double au = _meters / CommonLogic::METERS_PER_AU;
@@ -81,23 +103,7 @@ BodyCard ReadBodyCard(const CommonLogic::StarSystem& _system, CommonLogic::BodyI
   }
 
   // How old the newest report of it is: what it saw, not when it arrived.
-  std::optional<CommonLogic::SimTime> seen;
-  const auto newer = [&](CommonLogic::SimTime _at) { seen = seen.has_value() ? std::max(*seen, _at) : _at; };
-  for (const CommonLogic::OutpostReading& reading : _view.Outposts())
-  {
-    if (reading.report.body == _body)
-    {
-      newer(reading.report.asOf);
-    }
-  }
-  if (survey != nullptr)
-  {
-    newer(survey->report.surveyed);
-  }
-  if (const CommonLogic::SettlementReading* settlement = _view.FindSettlement(_body); settlement != nullptr)
-  {
-    newer(settlement->report.at);
-  }
+  const std::optional<CommonLogic::SimTime> seen = NewestReportOf(_view, _body);
   card.live = !_seat.flight.has_value() && _seat.body == _body;
   if (card.live)
   {
