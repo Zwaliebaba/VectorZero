@@ -2924,12 +2924,13 @@ bool Universe::IsConsistent() const
     }
   }
   // A place has heard only of requests addressed to its seat, as they were drafted (ADR-061).
-  for (std::uint16_t place = 0; place < m_world.PlaceCount(); ++place)
+  for (std::size_t place = 0; place < m_world.PlaceCount(); ++place)
   {
-    for (const CommonLogic::RequestReading& reading : m_world.PlaceAt(CommonLogic::PlaceId{place}).view.Requests())
+    const CommonLogic::PlaceId id{static_cast<std::uint16_t>(place)};
+    for (const CommonLogic::RequestReading& reading : m_world.PlaceAt(id).view.Requests())
     {
       const std::uint32_t index = reading.report.request;
-      if (index >= m_requests.size() || m_world.SeatPlace(m_requests[index].seat) != CommonLogic::PlaceId{place} ||
+      if (index >= m_requests.size() || m_world.SeatPlace(m_requests[index].seat) != id ||
           reading.report.about.kind != m_requests[index].kind || reading.report.about.region != m_requests[index].region ||
           reading.received != m_requests[index].heard)
       {
