@@ -586,6 +586,32 @@ MapPose SystemView::OpeningPose(const SeatFeed& _feed, double _timeSeconds) cons
   const HomeView home = HomeGroupView(system, _timeSeconds);
   pose.turnRadians = home.turn;
   pose.logScale = home.framing.widthMeters > 0.0 ? std::log(home.framing.widthMeters / MillimetersAcross()) : pose.logScale;
+  if (HoldsFarBase(system))
+  {
+    // Band N (D249): round the home group's centre, a disc out to the farthest far base, with a quarter to
+    // spare. A disc fits whatever the turn, so the framing holds at D203's turn as at any other.
+    const CommonLogic::Vec2 center = system.GroupCenterAt(*m_home, _timeSeconds);
+    double reachMeters = 0.0;
+    for (const CommonLogic::BodyId outpost : m_outposts)
+    {
+      if (outpost.index < system.BodyCount() && system.BodyAt(outpost).group != *m_home)
+      {
+        reachMeters = std::max(reachMeters, CommonLogic::Distance(system.BodyPositionAt(outpost, _timeSeconds), center));
+      }
+    }
+    const double widthMeters = 2.0 * reachMeters * FRAMING_MARGIN * std::max(1.0, PlaneAspect());
+    const double perMillimeter = ClampSystemScale(widthMeters / MillimetersAcross(), m_camera.WidestMetersPerMillimeter());
+    pose.logScale = std::max(pose.logScale, std::log(perMillimeter));
+    if (std::exp(pose.logScale) < SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER)
+    {
+      pose.anchor = {MapAnchorKind::Group, m_home->index};
+    }
+    else
+    {
+      pose.offsetMeters = center;
+    }
+    return pose;
+  }
   if (m_outposts.empty() && _feed.location.body.index < system.BodyCount() && !_feed.location.flight.has_value())
   {
     // No outpost: the seat's place, in the middle, at the composition's scale and turn (D219).
@@ -605,6 +631,13 @@ MapPose SystemView::OpeningPose(const SeatFeed& _feed, double _timeSeconds) cons
     pose.offsetMeters = focus;
   }
   return pose;
+}
+
+bool SystemView::HoldsFarBase(const CommonLogic::StarSystem& _system) const noexcept
+{
+  return m_home.has_value() &&
+         std::ranges::any_of(m_outposts, [&](CommonLogic::BodyId _outpost)
+                             { return _outpost.index < _system.BodyCount() && _system.BodyAt(_outpost).group != *m_home; });
 }
 
 MapPose SystemView::BodyPose(CommonLogic::BodyId _body, const MapPose& _angles, const CommonLogic::StarSystem& _system,
