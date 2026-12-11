@@ -4,6 +4,8 @@
 #include "BaseFixture.h"
 #include "BaseModel.h"
 #include "BaseScreen.h"
+#include "ChamberlainHint.h"
+#include "ChamberlainRail.h"
 #include "DesignTokens.h"
 #include "DrawList.h"
 #include "EventRail.h"
@@ -833,6 +835,55 @@ public:
     Assert::AreEqual(std::size_t{1}, bench.sent.size());
     Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::AnswerRequest &&
                    bench.sent[0].answer == CommonLogic::RequestAnswer::Refused && bench.sent[0].request == 0);
+  }
+
+  TEST_METHOD(StageBsHintsSayWhereAndLandThere)
+  {
+    // SB.11, ADR-070: B's hints name their bodies from the map, never in fixed text, and land where
+    // what they point at is: a project request on its colony's screen, as its rail item does.
+    RaidBench bench;
+    const CommonLogic::RequestReport report = HearRequest(bench, 2, CommonLogic::RequestKind::Project);
+    const CommonLogic::BodyId marrow = report.body;
+    CommonLogic::ChamberlainHint request;
+    request.kind = CommonLogic::HintKind::FirstRequest;
+    request.point = CommonLogic::HintPoint::Request;
+    request.request = 2;
+    request.to = marrow;
+    const RailItem asked = GameApp::HintRailItem(request, bench.Feed(), RaidBench::START);
+    Assert::IsTrue(asked.section == RailSection::Hint);
+    Assert::IsTrue(asked.jump == GameApp::RequestJump(report) && asked.jump.body == marrow);
+    Assert::IsTrue(asked.detail.starts_with(L"Marrow's governor has asked"));
+
+    CommonLogic::ChamberlainHint found;
+    found.kind = CommonLogic::HintKind::Charter;
+    found.point = CommonLogic::HintPoint::Send;
+    found.ship = 4;
+    found.from = bench.cradle;
+    found.to = marrow;
+    found.shipKind = CommonLogic::ShipKind::Settler;
+    found.errand = CommonLogic::ShipErrand::Found;
+    RailItem item = GameApp::HintRailItem(found, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Found a colony at Marrow"), item.title);
+    Assert::IsTrue(item.detail.starts_with(L"It flies "));
+    Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Ship && item.jump.index == 4u);
+    found.waiting = true;
+    found.materialsTenths = 400;
+    found.propellantTenths = 215;
+    item = GameApp::HintRailItem(found, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"The settler waits for goods to found at Marrow"), item.title);
+    Assert::AreEqual(std::wstring(L"Founding takes 40 materials and 21.5 propellant from home, above its reserve."), item.detail);
+
+    CommonLogic::ChamberlainHint convoy;
+    convoy.kind = CommonLogic::HintKind::FirstConvoy;
+    convoy.point = CommonLogic::HintPoint::Outpost;
+    convoy.to = marrow;
+    convoy.at = bench.Now() + SimDuration::Hours(30);
+    convoy.materialsTenths = 50;
+    convoy.propellantTenths = 20;
+    item = GameApp::HintRailItem(convoy, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"A freighter is on its way to Marrow"), item.title);
+    Assert::IsTrue(item.detail.ends_with(L"with 5 materials and 2 propellant."));
+    Assert::IsTrue(item.jump == GameApp::RailJump{GameApp::RailJump::Kind::Place, 0, marrow});
   }
 
   TEST_METHOD(AProjectIsAlteredOnlyOverItsOwnColony)

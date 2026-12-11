@@ -5,6 +5,7 @@
 #include "Flight.h"
 #include "Module.h"
 #include "PlaceView.h"
+#include "RequestRail.h"
 #include "ResearchTree.h"
 #include "SeatText.h"
 #include "ShipKind.h"
@@ -48,7 +49,7 @@ using CommonLogic::ModuleKind;
   return std::wstring(name.begin(), name.end());
 }
 
-/// "It flies 3 h 33 and lands Mon 22:34.": the survey ship's flight from _hint's body to its target,
+/// "It flies 3 h 33 and lands Mon 22:34.": the hinted ship's flight from _hint's body to its target,
 /// as the flight rules plan it now, so that it follows the map wherever the bodies are (D195).
 /// "Settler ship" as "settler ship", for the middle of a sentence.
 [[nodiscard]] std::wstring Lower(std::string_view _name)
@@ -67,8 +68,8 @@ using CommonLogic::ModuleKind;
   {
     return {};
   }
-  const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
-    *_feed.system, _hint.from, _hint.to, _feed.now, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+  const std::optional<CommonLogic::Flight> flight =
+    CommonLogic::PlanFlight(*_feed.system, _hint.from, _hint.to, _feed.now, {CommonLogic::ShipThrustMilliG(_hint.shipKind), std::nullopt});
   if (!flight.has_value())
   {
     return {};
@@ -84,6 +85,58 @@ using CommonLogic::ModuleKind;
     return {RailJump::Kind::Queue, 0, HomeBody(_feed)};
   }
   return {RailJump::Kind::Site, static_cast<std::uint32_t>(_hint.site), HomeBody(_feed)};
+}
+
+/// The charter's step (D90, D108, SB.11) in words: the research, the Lab or Shipyard it needs, and
+/// the settler, built and sent to found, or waiting for the goods its founding takes from home.
+void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday)
+{
+  constexpr std::wstring_view WHY = L"The governor's charter lets a settler found a colony in another group, under a governor of its own.";
+  switch (_hint.point)
+  {
+  case HintPoint::Module:
+    _item.title = _hint.waiting ? std::format(L"The {} is being raised", ModuleLabel(_hint.module))
+                                : std::format(L"Raise the {} for the charter", ModuleLabel(_hint.module));
+    _item.detail = _hint.module == ModuleKind::Lab ? std::wstring(L"Its next level opens the charter's research.")
+                                                   : std::wstring(L"A settler needs a higher Shipyard to be built.");
+    _item.jump = SiteJump(_hint, _feed);
+    break;
+  case HintPoint::Research:
+    _item.title = _hint.waiting ? std::format(L"The {} is being researched", Lower(CommonLogic::ResearchName(_hint.research)))
+                                : std::format(L"Research the {}", Lower(CommonLogic::ResearchName(_hint.research)));
+    _item.detail = _hint.research == CommonLogic::ResearchItem::GovernorsCharter ? std::wstring(WHY)
+                   : _hint.research == CommonLogic::ResearchItem::Freighter
+                     ? std::wstring(L"Next in Reach, before the charter. It carries goods between groups.")
+                     : std::wstring(L"It lets the Shipyard build settlers.");
+    _item.jump = SiteJump(_hint, _feed);
+    break;
+  case HintPoint::Ship:
+    _item.title = L"Build a settler";
+    _item.detail = std::wstring(L"At the Shipyard. ") + std::wstring(WHY);
+    _item.jump = SiteJump(_hint, _feed);
+    break;
+  case HintPoint::ShipQueue:
+    _item.title = L"The settler is being built";
+    _item.detail = L"Send it out to found once it is ready.";
+    _item.jump = SiteJump(_hint, _feed);
+    break;
+  case HintPoint::Send:
+    if (_hint.waiting)
+    {
+      _item.title = std::format(L"The settler waits for goods to found at {}", BodyName(_feed, _hint.to));
+      _item.detail = std::format(L"Founding takes {} materials and {} propellant from home, above its reserve.",
+                                 UnitsText(_hint.materialsTenths), UnitsText(_hint.propellantTenths));
+    }
+    else
+    {
+      _item.title = std::format(L"Found a colony at {}", BodyName(_feed, _hint.to));
+      _item.detail = FlightLine(_hint, _feed, _startSinceMonday) + L" You choose its governor's temperament as it goes.";
+    }
+    _item.jump = {RailJump::Kind::Ship, _hint.ship, HomeBody(_feed)};
+    break;
+  default:
+    break;
+  }
 }
 
 } // namespace
@@ -169,6 +222,33 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     item.title = L"Build an Array on a free site";
     item.detail = L"It shows what is out there, and how old that sight is.";
     item.jump = SiteJump(_hint, _feed);
+    break;
+  case HintKind::FirstRequest:
+  {
+    // Kind-neutral: what it asks for is on its card (D114, D243).
+    item.title = L"A governor asks you";
+    item.detail = std::format(L"{}'s governor has asked for something. Send what it drafted, alter it, or refuse: your answer "
+                              L"reaches it at the speed of light.",
+                              BodyName(_feed, _hint.to));
+    const CommonLogic::RequestReading* reading = _feed.view != nullptr ? _feed.view->FindRequest(_hint.request) : nullptr;
+    item.jump = reading != nullptr ? RequestJump(reading->report) : RailJump{RailJump::Kind::Request, _hint.request, std::nullopt};
+    break;
+  }
+  case HintKind::Charter:
+    CharterText(item, _hint, _feed, _startSinceMonday);
+    break;
+  case HintKind::FirstFarReport:
+    item.title = std::format(L"{}'s first report", BodyName(_feed, _hint.to));
+    item.detail = L"Every report from it is as old as its light. Its governor builds by the plan in force: set yours on its planet "
+                  L"screen.";
+    item.jump = {RailJump::Kind::Place, 0, _hint.to};
+    break;
+  case HintKind::FirstConvoy:
+    item.title = std::format(L"A freighter is on its way to {}", BodyName(_feed, _hint.to));
+    item.detail =
+      std::format(L"It lands {} with {} materials and {} propellant.", DayClockText(_hint.at.value_or(_feed.now), _startSinceMonday),
+                  UnitsText(_hint.materialsTenths), UnitsText(_hint.propellantTenths));
+    item.jump = {RailJump::Kind::Place, 0, _hint.to};
     break;
   }
   return item;

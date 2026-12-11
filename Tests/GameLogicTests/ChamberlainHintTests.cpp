@@ -1,11 +1,15 @@
 #include "pch.h"
 
 #include "ChamberlainHint.h"
+#include "GovernorRequest.h"
 #include "HostedRun.h"
+#include "Message.h"
 #include "Module.h"
 #include "Order.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
+#include "Pool.h"
+#include "ResearchReport.h"
 #include "RunLog.h"
 #include "SeatBrief.h"
 #include "SimTime.h"
@@ -78,6 +82,10 @@ public:
     for (const ChamberlainHint& hint : Shown())
     {
       seen.push_back(hint.kind);
+      if (hint.waiting)
+      {
+        continue; // nothing to do but wait
+      }
       CommonLogic::OrderRequest request;
       request.recipient = region;
       switch (hint.point)
@@ -95,7 +103,7 @@ public:
         request.kind = CommonLogic::OrderKind::SendShip;
         request.ship = hint.ship;
         request.site = hint.to;
-        request.errand = CommonLogic::ShipErrand::Survey;
+        request.errand = hint.errand; // a founding's governor keeps the order's Steady temperament
         break;
       case HintPoint::Standing:
         request.kind = CommonLogic::OrderKind::SetStandingAnswer;
@@ -110,7 +118,9 @@ public:
       case HintPoint::Situation:
       case HintPoint::ShipQueue:
       case HintPoint::Contact:
-        // Nothing to send: it waits, or looks.
+      case HintPoint::Request:
+      case HintPoint::Outpost:
+        // Nothing to send: it waits, or looks, or decides on a sheet the bench does not open.
         continue;
       }
       Assert::IsTrue(run.Submit(request).has_value(), L"A hint pointed at an order the run refused");
@@ -143,7 +153,344 @@ public:
   std::vector<HintKind> seen;
 };
 
+/// A seat's view in stage B, built by hand (SB.11): Cradle at home with its Lab and Shipyard standing
+/// at their highest and the settler researched, a week and a day into the run. What a test adds to it
+/// is heard or recorded as the run would.
+class StageBBench
+{
+public:
+  static constexpr CommonLogic::PlaceId HOME{1};
+  static constexpr CommonLogic::PlaceId COLONY{3};
+
+  StageBBench()
+    : system(CommonLogic::MakeValen()),
+      cradle(system.FindBody("Cradle").value_or(CommonLogic::BodyId{})),
+      marrow(system.FindBody("Marrow").value_or(CommonLogic::BodyId{})),
+      now(SimTime::Start() + SimDuration::Days(CommonLogic::STAGE_B_HINTS_FROM_DAYS + 1))
+  {
+    home.outpost = 0;
+    home.body = cradle;
+    home.region = HOME;
+    home.state.atHome = true;
+    for (const auto& [module, site] :
+         {std::pair{ModuleKind::Command, 0}, std::pair{ModuleKind::Shipyard, 1}, std::pair{ModuleKind::Lab, 2}})
+    {
+      const auto index = static_cast<std::size_t>(module);
+      home.state.levels[index] = CommonLogic::HighestLevel(module);
+      home.state.queuedLevels[index] = home.state.levels[index];
+      home.state.sites[index] = site;
+    }
+    home.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::SettlerShip)] = true;
+    home.stores = {Store(CommonLogic::Resource::Materials, 1000), Store(CommonLogic::Resource::Propellant, 1000)};
+  }
+
+  [[nodiscard]] static CommonLogic::StoreReport Store(CommonLogic::Resource _resource, std::int64_t _units)
+  {
+    CommonLogic::StoreReport store;
+    store.resource = _resource;
+    store.amountTenths = _units * CommonLogic::TENTHS_PER_UNIT;
+    store.limitTenths = store.amountTenths * 2;
+    return store;
+  }
+
+  template <class Payload> void Hear(const Payload& _payload)
+  {
+    CommonLogic::Message message;
+    message.payload = _payload;
+    view.Receive(message, now);
+  }
+  void HearHome()
+  {
+    home.asOf = now;
+    Hear(home);
+  }
+  void HearColony()
+  {
+    CommonLogic::OutpostReport colony;
+    colony.outpost = 1;
+    colony.body = marrow;
+    colony.region = COLONY;
+    colony.asOf = now;
+    Hear(colony);
+  }
+  void HearRequest(std::uint32_t _index)
+  {
+    CommonLogic::RequestReport request;
+    request.request = _index;
+    request.about.kind = CommonLogic::RequestKind::Goods;
+    request.about.region = COLONY;
+    request.body = marrow;
+    Hear(request);
+  }
+
+  /// _order, recorded as sent now, landing at once: at home it crosses no light.
+  void Record(CommonLogic::Order _order)
+  {
+    _order.id = ++m_orders;
+    _order.sent = now;
+    CommonLogic::OrderMoments moments;
+    moments.lands = now;
+    view.Record(_order, moments);
+  }
+
+  [[nodiscard]] std::vector<ChamberlainHint> Pending() const
+  {
+    return CommonLogic::PendingHintsAt(view, system, now);
+  }
+  [[nodiscard]] std::optional<ChamberlainHint> Find(HintKind _kind) const
+  {
+    for (const ChamberlainHint& hint : Pending())
+    {
+      if (hint.kind == _kind)
+      {
+        return hint;
+      }
+    }
+    return std::nullopt;
+  }
+  /// The hint of _kind, failing the test when none is pending.
+  [[nodiscard]] ChamberlainHint Expect(HintKind _kind) const
+  {
+    const std::optional<ChamberlainHint> hint = Find(_kind);
+    if (!hint.has_value())
+    {
+      Assert::Fail(L"The hint is not pending.");
+      return {};
+    }
+    return *hint;
+  }
+
+  CommonLogic::StarSystem system;
+  CommonLogic::BodyId cradle;
+  CommonLogic::BodyId marrow;
+  SimTime now;
+  CommonLogic::OutpostReport home;
+  CommonLogic::PlaceView view;
+
+private:
+  std::uint64_t m_orders = 0;
+};
+
 } // namespace
+
+// SB.11, ADR-070: the chamberlain's hints for stage B's firsts, read from a view built by hand. Each
+// is shown from its trigger until its done condition, and never comes back once done (ADR-042).
+TEST_CLASS(StageBHintTests)
+{
+public:
+  TEST_METHOD(TheCharterWaitsAWeekAndWalksReachInOrder)
+  {
+    StageBBench bench;
+    bench.now = SimTime::Start() + SimDuration::Days(CommonLogic::STAGE_B_HINTS_FROM_DAYS) - SimDuration::Minutes(1);
+    bench.HearHome();
+    Assert::IsFalse(bench.Find(HintKind::Charter).has_value(), L"Not in stage A's week");
+    bench.now += SimDuration::Minutes(1);
+    ChamberlainHint charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Research && !charter.waiting);
+    Assert::IsTrue(charter.research == CommonLogic::ResearchItem::Freighter, L"Reach's second item first: the settler is researched");
+
+    // Queued, the charter is next; while it is researched, a wait.
+    CommonLogic::Order freighter;
+    freighter.kind = CommonLogic::OrderKind::StartResearch;
+    freighter.recipient = StageBBench::HOME;
+    freighter.research = CommonLogic::ResearchItem::Freighter;
+    bench.Record(freighter);
+    CommonLogic::ResearchReport research;
+    research.researched = bench.home.state.researched;
+    research.queue = {{.item = CommonLogic::ResearchItem::Freighter}};
+    bench.Hear(research);
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Research && !charter.waiting);
+    Assert::IsTrue(charter.research == CommonLogic::ResearchItem::GovernorsCharter);
+    CommonLogic::Order start = freighter;
+    start.research = CommonLogic::ResearchItem::GovernorsCharter;
+    bench.Record(start);
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.research == CommonLogic::ResearchItem::GovernorsCharter && charter.waiting);
+  }
+
+  TEST_METHOD(TheCharterAsksForTheLabItsResearchNeeds)
+  {
+    // The client's own rules of the queue: below the level that opens the charter's tier, the Lab.
+    StageBBench bench;
+    const auto lab = static_cast<std::size_t>(ModuleKind::Lab);
+    bench.home.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::Freighter)] = true;
+    bench.home.state.levels[lab] = 1;
+    bench.home.state.queuedLevels[lab] = 1;
+    bench.HearHome();
+    ChamberlainHint charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Module && charter.module == ModuleKind::Lab && !charter.waiting);
+    Assert::AreEqual(2, charter.site);
+    bench.home.state.queuedLevels[lab] = 2;
+    bench.HearHome();
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Module && charter.waiting, L"Its level queued: a wait");
+  }
+
+  TEST_METHOD(TheCharterSendsASettlerToFoundInAnotherGroup)
+  {
+    StageBBench bench;
+    for (const CommonLogic::ResearchItem item : CommonLogic::REACH_RESEARCH)
+    {
+      bench.home.state.researched[static_cast<std::size_t>(item)] = true;
+    }
+    bench.HearHome();
+    std::optional<ChamberlainHint> charter = bench.Find(HintKind::Charter);
+    Assert::IsTrue(charter.has_value() && charter->point == HintPoint::Ship && charter->shipKind == CommonLogic::ShipKind::Settler);
+    bench.home.ships = {{.kind = CommonLogic::ShipKind::Settler}};
+    bench.HearHome();
+    charter = bench.Find(HintKind::Charter);
+    Assert::IsTrue(charter.has_value() && charter->point == HintPoint::ShipQueue);
+
+    bench.home.ships.clear();
+    bench.home.fleet = {
+      {.ship = 4, .kind = CommonLogic::ShipKind::Settler, .status = CommonLogic::ShipStatus::Docked, .body = bench.cradle}};
+    bench.HearHome();
+    charter = bench.Find(HintKind::Charter);
+    if (!charter.has_value())
+    {
+      Assert::Fail(L"No charter hint for a docked settler.");
+      return;
+    }
+    Assert::IsTrue(charter->point == HintPoint::Send && charter->errand == CommonLogic::ShipErrand::Found && charter->ship == 4u);
+    Assert::IsFalse(bench.system.SameGroup(bench.cradle, charter->to), L"In another group");
+    Assert::IsFalse(charter->waiting);
+    Assert::AreEqual(CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT, charter->materialsTenths);
+    Assert::IsTrue(charter->propellantTenths > CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT, L"And the flight's");
+
+    // Short of goods at home: a wait, not a send the run would refuse.
+    bench.home.stores = {StageBBench::Store(CommonLogic::Resource::Materials, 1000),
+                         StageBBench::Store(CommonLogic::Resource::Propellant, 1)};
+    bench.HearHome();
+    const ChamberlainHint waits = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(waits.point == HintPoint::Send && waits.waiting);
+
+    // Sent, it is done, and stays done.
+    CommonLogic::Order found;
+    found.kind = CommonLogic::OrderKind::SendShip;
+    found.recipient = StageBBench::HOME;
+    found.ship = 4;
+    found.site = waits.to;
+    found.errand = CommonLogic::ShipErrand::Found;
+    bench.Record(found);
+    Assert::IsFalse(bench.Find(HintKind::Charter).has_value());
+    bench.now += SimDuration::Days(3);
+    Assert::IsFalse(bench.Find(HintKind::Charter).has_value());
+  }
+
+  TEST_METHOD(AFarBaseHeardEndsTheCharter)
+  {
+    StageBBench bench;
+    bench.HearHome();
+    Assert::IsTrue(bench.Find(HintKind::Charter).has_value());
+    bench.HearColony();
+    Assert::IsFalse(bench.Find(HintKind::Charter).has_value());
+  }
+
+  TEST_METHOD(TheFirstFarReportLeavesOnceThePlanIsSetOrTwoSummariesOn)
+  {
+    for (const bool setPlan : {true, false})
+    {
+      StageBBench bench;
+      bench.HearHome();
+      CommonLogic::Order found;
+      found.kind = CommonLogic::OrderKind::SendShip;
+      found.recipient = StageBBench::HOME;
+      found.site = bench.marrow;
+      found.errand = CommonLogic::ShipErrand::Found;
+      bench.Record(found);
+      Assert::IsFalse(bench.Find(HintKind::FirstFarReport).has_value(), L"Not before its report is heard");
+      bench.now += SimDuration::Days(3);
+      bench.HearColony();
+      std::optional<ChamberlainHint> report = bench.Find(HintKind::FirstFarReport);
+      Assert::IsTrue(report.has_value() && report->point == HintPoint::Outpost && report->to == bench.marrow &&
+                     report->region == StageBBench::COLONY);
+      if (setPlan)
+      {
+        CommonLogic::Order plan;
+        plan.kind = CommonLogic::OrderKind::SetPlan;
+        plan.recipient = StageBBench::COLONY;
+        bench.Record(plan);
+      }
+      else
+      {
+        bench.now += SimDuration::Days(30);
+      }
+      Assert::IsFalse(bench.Find(HintKind::FirstFarReport).has_value());
+      bench.HearColony();
+      Assert::IsFalse(bench.Find(HintKind::FirstFarReport).has_value(), L"A later report does not bring it back");
+    }
+  }
+
+  TEST_METHOD(TheFirstRequestLeavesOnceAnsweredOrOvertaken)
+  {
+    for (const bool answer : {true, false})
+    {
+      StageBBench bench;
+      bench.HearHome();
+      bench.HearColony();
+      bench.HearRequest(5);
+      std::optional<ChamberlainHint> request = bench.Find(HintKind::FirstRequest);
+      Assert::IsTrue(request.has_value() && request->point == HintPoint::Request && request->request == 5u && request->to == bench.marrow);
+      bench.now += SimDuration::Hours(1);
+      if (answer)
+      {
+        CommonLogic::Order answered;
+        answered.kind = CommonLogic::OrderKind::AnswerRequest;
+        answered.recipient = StageBBench::COLONY;
+        answered.request = 5;
+        answered.answer = CommonLogic::RequestAnswer::Refused;
+        bench.Record(answered);
+      }
+      else
+      {
+        bench.HearRequest(6);
+      }
+      Assert::IsFalse(bench.Find(HintKind::FirstRequest).has_value());
+      bench.now += SimDuration::Hours(1);
+      bench.HearRequest(7);
+      Assert::IsFalse(bench.Find(HintKind::FirstRequest).has_value(), L"A later request does not bring it back");
+    }
+  }
+
+  TEST_METHOD(AFirstRequestInStageAsWeekWaitsForB)
+  {
+    StageBBench bench;
+    bench.now = SimTime::Start() + SimDuration::Days(3);
+    bench.HearHome();
+    bench.HearRequest(0);
+    Assert::IsFalse(bench.Find(HintKind::FirstRequest).has_value());
+  }
+
+  TEST_METHOD(TheFirstConvoyShowsUntilItLands)
+  {
+    StageBBench bench;
+    bench.HearHome();
+    bench.HearColony();
+    CommonLogic::Order cargo;
+    cargo.kind = CommonLogic::OrderKind::SendCargo;
+    cargo.recipient = StageBBench::HOME;
+    cargo.ship = 9;
+    cargo.site = bench.marrow;
+    cargo.cargoMaterialsTenths = 50;
+    cargo.cargoPropellantTenths = 20;
+    bench.Record(cargo);
+    const std::optional<ChamberlainHint> convoy = bench.Find(HintKind::FirstConvoy);
+    if (!convoy.has_value() || !convoy->at.has_value())
+    {
+      Assert::Fail(L"No convoy hint with a landing.");
+      return;
+    }
+    Assert::IsTrue(convoy->point == HintPoint::Outpost && convoy->to == bench.marrow && convoy->from == bench.cradle && convoy->ship == 9u);
+    Assert::IsTrue(convoy->materialsTenths == 50 && convoy->propellantTenths == 20);
+    Assert::IsTrue(*convoy->at > bench.now);
+    const SimTime lands = *convoy->at;
+    bench.now = lands;
+    Assert::IsFalse(bench.Find(HintKind::FirstConvoy).has_value(), L"Gone once it lands");
+    bench.Record(cargo);
+    Assert::IsFalse(bench.Find(HintKind::FirstConvoy).has_value(), L"A second convoy does not bring it back");
+  }
+};
 
 // SA.7's acceptance (MvpPlan): a newcomer who does only what the shown hints point at reaches D50's
 // first session, three things in flight and a standing answer, and the run writes its milestone.
@@ -192,6 +539,11 @@ public:
       }
     }
     Assert::AreEqual(order.size(), at, L"D184's steps, in D184's order");
+    // Stage B's firsts (SB.11) never show in A's first session.
+    for (const HintKind kind : {HintKind::FirstRequest, HintKind::Charter, HintKind::FirstFarReport, HintKind::FirstConvoy})
+    {
+      Assert::IsFalse(bench.Saw(kind), L"A stage B hint in stage A's first session");
+    }
     const std::string measured = "SA.7: a newcomer on the hints reaches D50's first session " +
                                  CommonLogic::FormatDuration(reached.value_or(SimTime::Start()) - SimTime::Start()) + " after the start; " +
                                  lines[1];

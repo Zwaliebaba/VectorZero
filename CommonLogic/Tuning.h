@@ -539,6 +539,15 @@ inline constexpr double TESSALY_REACH_RADIUS_KILOMETERS = 1'250.0;
 /// plays it. The scenario's days are counted from that day: day 3 at 10:00 is 39 hours in.
 inline constexpr std::int64_t FIRST_WEEK_START_HOUR = 19;
 
+/// The chamberlain's charter and first-request hints (SB.11, ADR-070) are not shown before this many
+/// days into the run, so that stage A's week keeps D184's hints alone. Nothing in a run marks where
+/// stage B starts; a week is the model's guess, the owner's to set.
+inline constexpr std::int64_t STAGE_B_HINTS_FROM_DAYS = 7;
+
+/// The first far report's hint leaves this many daily summaries (SUMMARY_INTERVAL_HOURS) after the
+/// colony's founding, if the seat has not set its plan by then. The model's guess.
+inline constexpr std::int64_t FIRST_FAR_REPORT_HINT_SUMMARIES = 2;
+
 /// The scripted raids (D122): each leaves the raiders' base at its day and hour, at 1 g. The scout
 /// is 3.1's half a point held as one, the least a force holds (ADR-033); the week-2 raid is 3.1's two.
 inline constexpr std::int64_t SCOUT_LAUNCH_DAY = 3;
