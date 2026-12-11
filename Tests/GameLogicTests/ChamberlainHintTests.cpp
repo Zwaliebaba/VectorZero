@@ -252,12 +252,8 @@ public:
   [[nodiscard]] ChamberlainHint Expect(HintKind _kind) const
   {
     const std::optional<ChamberlainHint> hint = Find(_kind);
-    if (!hint.has_value())
-    {
-      Assert::Fail(L"The hint is not pending.");
-      return {};
-    }
-    return *hint;
+    Assert::IsTrue(hint.has_value(), L"The hint is not pending.");
+    return hint.value_or(ChamberlainHint{});
   }
 
   CommonLogic::StarSystem system;
