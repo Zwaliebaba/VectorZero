@@ -239,7 +239,13 @@
     <ClInclude Include="GovernorRequest.h">
       <Filter>Outpost</Filter>
     </ClInclude>
+    <ClInclude Include="RequestDraft.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
     <ClCompile Include="GovernorRequest.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
+    <ClCompile Include="RequestDraft.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>
     <ClInclude Include="RaidOutlook.h">

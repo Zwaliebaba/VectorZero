@@ -215,8 +215,8 @@ std::optional<std::uint64_t> Universe::Submit(CommonLogic::SeatId _seat, const C
     // governor marks it answered when the order lands.
     if (_request.request >= m_requests.size() || m_requests[_request.request].seat != _seat ||
         m_requests[_request.request].state != CommonLogic::RequestState::Open ||
-        AnswerOrderFor(_request.request, _request.answer)
-            .transform([](const CommonLogic::OrderRequest& _order) { return _order.recipient; }) != _request.recipient)
+        !CommonLogic::AnswerFits(m_requests[_request.request].kind, _request.answer) ||
+        m_requests[_request.request].region != _request.recipient)
     {
       return std::nullopt;
     }
@@ -1563,6 +1563,12 @@ std::optional<std::uint32_t> Universe::DraftRequest(CommonLogic::PlaceId _region
   const auto index = static_cast<std::uint32_t>(m_requests.size());
   m_requests.push_back(_request);
   static_cast<void>(m_queue.Schedule(m_now, _request.heard, EventKind::RequestHeard, index, 0));
+  // Its report leaves the colony now and lands at the seat at the same moment, by the same light (ADR-061).
+  const Colony* colony = ColonyOf(_region);
+  m_world.Tell(_region, emitter, *seat,
+               CommonLogic::RequestReport{index, _request, m_world.PlaceAt(_region).body,
+                                          colony != nullptr ? colony->plan : CommonLogic::GovernorPlan{}},
+               m_now, m_delayScaleHundredths, m_queue);
   return index;
 }
 
@@ -1571,121 +1577,6 @@ void Universe::ApplyTemperament(CommonLogic::PlaceId _region, CommonLogic::Tempe
   const CommonLogic::TemperamentPreset preset = CommonLogic::PresetOf(_temperament);
   static_cast<void>(m_world.SetAcceptedOdds(_region, preset.odds));
   static_cast<void>(m_world.SetDoctrine(_region, preset.doctrine));
-}
-
-std::optional<CommonLogic::OrderRequest> Universe::DraftedOrderFor(std::uint32_t _index) const
-{
-  if (_index >= m_requests.size() || m_requests[_index].state != CommonLogic::RequestState::Open)
-  {
-    return std::nullopt;
-  }
-  const CommonLogic::GovernorRequest& request = m_requests[_index];
-  const Colony* colony = ColonyOf(request.region);
-  if (colony == nullptr)
-  {
-    return std::nullopt;
-  }
-  CommonLogic::OrderRequest order;
-  switch (request.kind)
-  {
-  case CommonLogic::RequestKind::Reinforcements:
-  {
-    // The first guard docked at a base of the colony's empire other than the colony, to the colony.
-    const CommonLogic::EmpireId empire = m_world.PlaceAt(request.region).empire;
-    const CommonLogic::BodyId to = m_world.PlaceAt(request.region).body;
-    for (std::uint32_t ship = 0; ship < m_ships.size(); ++ship)
-    {
-      const Ship& guard = m_ships[ship];
-      if (guard.kind == CommonLogic::ShipKind::Guard && guard.empire == empire && guard.state == ShipState::Docked &&
-          guard.outpost < m_outposts.size() && RegionOf(m_outposts[guard.outpost]) != request.region && guard.body != to)
-      {
-        order.kind = CommonLogic::OrderKind::SendShip;
-        order.recipient = RegionOf(m_outposts[guard.outpost]);
-        order.ship = ship;
-        order.site = to;
-        order.errand = CommonLogic::ShipErrand::Move;
-        return order;
-      }
-    }
-    return std::nullopt;
-  }
-  case CommonLogic::RequestKind::Project:
-    order.kind = CommonLogic::OrderKind::SetPlan;
-    order.recipient = request.region;
-    order.plan = colony->plan;
-    order.plan.project = request.module;
-    order.plan.projectLevel = request.level;
-    if (!CommonLogic::IsValidPlan(order.plan))
-    {
-      return std::nullopt;
-    }
-    return order;
-  case CommonLogic::RequestKind::Goods:
-  {
-    // The first freighter docked at its own base, in another region of the colony's empire, with up to
-    // half its hold of each good from above that region's reserves, its flight paid as well: the
-    // stage-B model's convoy.
-    const CommonLogic::EmpireId empire = m_world.PlaceAt(request.region).empire;
-    const CommonLogic::BodyId to = m_world.PlaceAt(request.region).body;
-    for (std::uint32_t index = 0; index < m_ships.size(); ++index)
-    {
-      const Ship& freighter = m_ships[index];
-      if (freighter.kind != CommonLogic::ShipKind::Freighter || freighter.empire != empire || freighter.state != ShipState::Docked ||
-          freighter.outpost >= m_outposts.size())
-      {
-        continue;
-      }
-      const CommonLogic::PlaceId base = RegionOf(m_outposts[freighter.outpost]);
-      const std::optional<SettlementId> at = m_world.SettlementAtBody(freighter.body);
-      const std::optional<std::uint32_t> materials = StoreOf(base, CommonLogic::Resource::Materials);
-      const std::optional<std::uint32_t> propellant = StoreOf(base, CommonLogic::Resource::Propellant);
-      const std::optional<CommonLogic::Flight> flight =
-        CommonLogic::PlanFlight(System(), freighter.body, to, m_now, {CommonLogic::FREIGHTER_THRUST_MILLI_G, std::nullopt});
-      if (base == request.region || !at.has_value() || m_world.SettlementAt(*at).region != base || !materials.has_value() ||
-          !propellant.has_value() || !flight.has_value())
-      {
-        continue;
-      }
-      const std::int64_t half = CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TENTHS_PER_UNIT / 2;
-      const std::int64_t spareMaterials = PoolAmountTenths(*materials) - PoolReserveTenths(*materials);
-      const std::int64_t spareFuel =
-        PoolAmountTenths(*propellant) - PoolReserveTenths(*propellant) - ShipFlightChargeTenths(freighter, *flight);
-      const std::int64_t materialsTenths = std::clamp<std::int64_t>(spareMaterials, 0, half);
-      const std::int64_t propellantTenths = std::clamp<std::int64_t>(spareFuel, 0, half);
-      if (spareFuel < 0 || materialsTenths + propellantTenths <= 0)
-      {
-        return std::nullopt;
-      }
-      order.kind = CommonLogic::OrderKind::SendCargo;
-      order.recipient = base;
-      order.ship = index;
-      order.site = to;
-      order.cargoMaterialsTenths = static_cast<std::uint32_t>(materialsTenths);
-      order.cargoPropellantTenths = static_cast<std::uint32_t>(propellantTenths);
-      return order;
-    }
-    return std::nullopt;
-  }
-  case CommonLogic::RequestKind::Found:
-    break;
-  }
-  return std::nullopt;
-}
-
-std::optional<CommonLogic::OrderRequest> Universe::AnswerOrderFor(std::uint32_t _index, CommonLogic::RequestAnswer _answer) const
-{
-  if (_index >= m_requests.size() || _answer == CommonLogic::RequestAnswer::None ||
-      (_answer == CommonLogic::RequestAnswer::Granted) != (m_requests[_index].kind == CommonLogic::RequestKind::Found) ||
-      (_answer == CommonLogic::RequestAnswer::Sent && m_requests[_index].kind == CommonLogic::RequestKind::Found))
-  {
-    return std::nullopt;
-  }
-  CommonLogic::OrderRequest order;
-  order.kind = CommonLogic::OrderKind::AnswerRequest;
-  order.recipient = m_requests[_index].region;
-  order.request = _index;
-  order.answer = _answer;
-  return order;
 }
 
 std::optional<SupplyRule> Universe::SupplyRuleOf(CommonLogic::PlaceId _region) const
@@ -2471,7 +2362,7 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
 
   // Universe format 14, extended by SB.3: the colonies and the settlers under the charter, at the very
   // end (ADR-006, ADR-054), by SB.4: the supply rules of other regions and the freighters' hauls, and by
-  // SB.6: the governors' requests (ADR-059). It is written only once there is one, and read only when
+  // SB.6: the governors' requests (ADR-059) and the seats' readings of them (ADR-061). It is written only once there is one, and read only when
   // bytes are left there, so a save without any, a lifted stage-A save among them, keeps every byte as
   // it was.
   const bool colonies = !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty() || !m_requests.empty();
@@ -2488,6 +2379,8 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
     {
       return;
     }
+    // The seats' readings of the requests go with them (ADR-061).
+    m_world.SerializeRequestReadings(_archive);
   }
   if (_archive.IsReading())
   {
@@ -3028,6 +2921,20 @@ bool Universe::IsConsistent() const
         m_world.PlaceAt(m_world.SeatPlace(request.seat)).empire != m_world.PlaceAt(request.region).empire)
     {
       return false;
+    }
+  }
+  // A place has heard only of requests addressed to its seat, as they were drafted (ADR-061).
+  for (std::uint16_t place = 0; place < m_world.PlaceCount(); ++place)
+  {
+    for (const CommonLogic::RequestReading& reading : m_world.PlaceAt(CommonLogic::PlaceId{place}).view.Requests())
+    {
+      const std::uint32_t index = reading.report.request;
+      if (index >= m_requests.size() || m_world.SeatPlace(m_requests[index].seat) != CommonLogic::PlaceId{place} ||
+          reading.report.about.kind != m_requests[index].kind || reading.report.about.region != m_requests[index].region ||
+          reading.received != m_requests[index].heard)
+      {
+        return false;
+      }
     }
   }
 

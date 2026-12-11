@@ -32,4 +32,20 @@ void GovernorRequest::Serialize(NeuronCore::SaveArchive& _archive)
   }
 }
 
+void RequestReport::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  _archive.Value(request);
+  about.Serialize(_archive);
+  _archive.Value(body.index);
+  _archive.Value(plan.dial);
+  _archive.Value(plan.project);
+  _archive.Value(plan.projectLevel);
+  _archive.Value(plan.keepDays);
+  _archive.Value(plan.sendTo.index);
+  if (about.state != RequestState::OnItsWay || !IsValidPlan(plan))
+  {
+    _archive.Fail();
+  }
+}
+
 } // namespace CommonLogic

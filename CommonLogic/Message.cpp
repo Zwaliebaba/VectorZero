@@ -141,6 +141,9 @@ void Message::Serialize(NeuronCore::SaveArchive& _archive)
     case MessageKind::ResearchReport:
       payload.emplace<ResearchReport>();
       break;
+    case MessageKind::RequestReport:
+      payload.emplace<RequestReport>();
+      break;
     default:
       _archive.Fail();
       return;

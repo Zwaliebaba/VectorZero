@@ -131,6 +131,15 @@ struct OpportunityReading
   void Serialize(NeuronCore::SaveArchive& _archive);
 };
 
+/// A request a colony's governor sent the seat, and when it arrived (SB.6, ADR-061).
+struct RequestReading
+{
+  RequestReport report;
+  SimTime received;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
 /// The latest report of the empire's research, and when it reached the place (ADR-031, "research
 /// orders").
 struct ResearchReading
@@ -269,6 +278,14 @@ public:
   }
   [[nodiscard]] const OpportunityReading* FindOpportunity(std::uint32_t _opportunity) const noexcept;
 
+  /// The requests the colonies' governors have sent the place, in the order they were drafted (SB.6,
+  /// ADR-061): the seat answers each by the index its report names.
+  [[nodiscard]] std::span<const RequestReading> Requests() const noexcept
+  {
+    return m_requests;
+  }
+  [[nodiscard]] const RequestReading* FindRequest(std::uint32_t _request) const noexcept;
+
   /// The latest report of the empire's research (ADR-031), or nothing while none has reached the
   /// place: until its Lab's queue first changes, or in a view restored from a save written before
   /// research orders.
@@ -286,6 +303,10 @@ public:
   /// its save, so that a save from before research orders reads unchanged (ADR-006).
   void SerializeResearch(NeuronCore::SaveArchive& _archive);
 
+  /// The request readings, which the universe saves with its requests, in format 14's trailing
+  /// section, so that a save without them reads unchanged (ADR-061).
+  void SerializeRequests(NeuronCore::SaveArchive& _archive);
+
 private:
   void Receive(const Acknowledgement& _acknowledgement, SimTime _received);
   void Receive(const DetailReport& _report, SimTime _received);
@@ -300,6 +321,7 @@ private:
   void Receive(const SurveyReport& _report, SimTime _received);
   void Receive(const OpportunityReport& _report, SimTime _received);
   void Receive(const ResearchReport& _report, SimTime _received);
+  void Receive(const RequestReport& _report, SimTime _received);
   void Receive(const PoolReport& _report, SimTime _asOf, SimTime _received);
 
   std::vector<Track> m_tracks;
@@ -315,6 +337,7 @@ private:
   std::vector<SurveyReading> m_surveys;                 // in the order of their bodies
   std::vector<OpportunityReading> m_opportunities;      // in the order of the stream
   std::optional<ResearchReading> m_research;            // the latest, by asOf
+  std::vector<RequestReading> m_requests;               // in the order of the universe's requests
 };
 
 } // namespace CommonLogic

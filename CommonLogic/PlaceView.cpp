@@ -39,6 +39,8 @@ constexpr std::size_t IDENTIFICATION_READING_BYTES = (2 + 1 + 4 + 8) + 8;
 constexpr std::size_t SITUATION_READING_BYTES = (2 + (4 + 1 + 4 + 1 + 8 + 1 + 1 + 1 + 1 + 1 + 1)) + 8;
 constexpr std::size_t SURVEY_READING_BYTES = (2 + 8 + 1 + 1) + 8;
 constexpr std::size_t OPPORTUNITY_READING_BYTES = (4 + 2 + (1 + 1 + 2 + 3 * 8 + 1 + 1) + 1) + 8;
+// The request's index, the request as drafted, the colony's body and its plan, and when it arrived.
+constexpr std::size_t REQUEST_READING_BYTES = (4 + (1 + 2 + 2 + 8 + 8 + 1 + 1 + 2 + 4 + 8 + 1 + 4 + 1 + 1) + 2 + (1 + 1 + 4 + 4 + 2)) + 8;
 
 /// The place in _items, kept in rising order of _key, where an item with _wanted is or would go.
 template <typename T, typename Wanted, typename Key>
@@ -404,6 +406,37 @@ void PlaceView::Receive(const ResearchReport& _report, SimTime _received)
   {
     m_research = ResearchReading{_report, _received};
   }
+}
+
+void PlaceView::Receive(const RequestReport& _report, SimTime _received)
+{
+  // Each request is sent once: a second report of it changes nothing.
+  const auto reading = PlaceFor(m_requests, _report.request, [](const RequestReading& _held) { return _held.report.request; });
+  if (reading == m_requests.end() || reading->report.request != _report.request)
+  {
+    m_requests.insert(reading, RequestReading{_report, _received});
+  }
+}
+
+void RequestReading::Serialize(NeuronCore::SaveArchive& _archive)
+{
+  report.Serialize(_archive);
+  received.Serialize(_archive);
+}
+
+void PlaceView::SerializeRequests(NeuronCore::SaveArchive& _archive)
+{
+  if (SerializeItems(_archive, m_requests, REQUEST_READING_BYTES) && _archive.IsReading() &&
+      !StrictlyRising(m_requests, [](const RequestReading& _reading) { return _reading.report.request; }))
+  {
+    _archive.Fail();
+  }
+}
+
+const RequestReading* PlaceView::FindRequest(std::uint32_t _request) const noexcept
+{
+  const auto found = std::ranges::lower_bound(m_requests, _request, {}, [](const RequestReading& _held) { return _held.report.request; });
+  return found != m_requests.end() && found->report.request == _request ? &*found : nullptr;
 }
 
 void ResearchReading::Serialize(NeuronCore::SaveArchive& _archive)

@@ -1977,6 +1977,14 @@ void World::SerializeResearchReadings(NeuronCore::SaveArchive& _archive)
   }
 }
 
+void World::SerializeRequestReadings(NeuronCore::SaveArchive& _archive)
+{
+  for (Place& place : m_places)
+  {
+    place.view.SerializeRequests(_archive);
+  }
+}
+
 void World::Serialize(NeuronCore::SaveArchive& _archive, std::uint32_t _format)
 {
   // The system the world is in, which the loader builds afresh (SA.4, ADR-033; universe format 12).

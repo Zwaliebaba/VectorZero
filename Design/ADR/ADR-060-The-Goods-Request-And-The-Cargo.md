@@ -19,7 +19,7 @@ The ship world could not carry that answer. SB.4 moves a freighter only by its r
   - the load and the flight's charge come from above the base's reserves, as the seat's own spending does (`SendRefusal::GoodsShort`).
   Started, it is a haul like a supply rule's: SB.4's convoys, one per good, the freighter hauling until they land and then coming home empty (D217). `LoadFreighter`'s tail is now `StartHaul`, which both call, so the two cannot drift.
 - **On disk the load borrows two places,** the materials the pool's and the propellant the convoy's, which the kind does not use, so no byte of the order moves. This is ADR-059's pattern.
-- **`Universe::DraftedOrderFor` drafts a cargo for a goods request:** the first freighter docked at its own base, in a region of the colony's empire other than the colony's, with up to half its hold of each good from above that base's reserves, the flight's charge kept back from the propellant. Nothing is drafted when no freighter is docked at a base or when the base has nothing to spare. The model's load takes no charge; here the order would be refused without it.
+- **`Universe::DraftedOrderFor` drafts a cargo for a goods request** (in CommonLogic since ADR-061, from the seat's view): the first freighter docked at its own base, in a region of the colony's empire other than the colony's, with up to half its hold of each good from above that base's reserves, the flight's charge kept back from the propellant. Nothing is drafted when no freighter is docked at a base or when the base has nothing to spare. The model's load takes no charge; here the order would be refused without it.
 - **The two new refusals are appended to `SendRefusal`,** so no saved value moves; the reports' bounds read the new last value.
 
 ## Measured

@@ -392,13 +392,6 @@ public:
   {
     return m_requests;
   }
-  /// The order request _index drafts, for the seat to send as it is or alter (D51, SB.6): for
-  /// reinforcements, the first guard ship docked at a base of its empire outside the colony, sent to
-  /// the colony; for a project, the colony's plan with that project. Nothing for a request that is not
-  /// open, or one nothing can be sent for now, such as reinforcements with no guard docked.
-  [[nodiscard]] std::optional<CommonLogic::OrderRequest> DraftedOrderFor(std::uint32_t _index) const;
-  /// The answer order of _answer to request _index, addressed to its colony's governor.
-  [[nodiscard]] std::optional<CommonLogic::OrderRequest> AnswerOrderFor(std::uint32_t _index, CommonLogic::RequestAnswer _answer) const;
 
   /// The supply rules of regions that are not colonies, in the order they were first set, and the
   /// freighters' cargoes on their way (SB.4).

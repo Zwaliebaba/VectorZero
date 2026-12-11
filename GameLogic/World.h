@@ -586,6 +586,10 @@ public:
   /// universe writes it last, so a save from before research orders reads unchanged (ADR-006).
   void SerializeResearchReadings(NeuronCore::SaveArchive& _archive);
 
+  /// Each place's request readings, in the order of the places, apart from the rest of its view: the
+  /// universe writes them with its requests, in format 14's trailing section (ADR-061).
+  void SerializeRequestReadings(NeuronCore::SaveArchive& _archive);
+
   /// What a loaded world must satisfy beyond its bytes reading cleanly: every name it holds names
   /// something that exists, and nothing has been sent from the future.
   [[nodiscard]] bool IsConsistent(CommonLogic::SimTime _now) const;

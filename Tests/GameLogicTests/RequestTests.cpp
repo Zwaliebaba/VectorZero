@@ -12,6 +12,7 @@
 #include "Pool.h"
 #include "Outpost.h"
 #include "PlaceView.h"
+#include "RequestDraft.h"
 #include "RaidPlan.h"
 #include "ResearchTree.h"
 #include "RulersDesk.h"
@@ -140,6 +141,25 @@ struct Game
   [[nodiscard]] const GovernorRequest& Request(std::uint32_t _index) const
   {
     return universe.Requests()[_index];
+  }
+  /// The order request _index drafts, as the seat's rail drafts it: from the report the seat heard and
+  /// its own view (ADR-061). Nothing before the seat has heard of it.
+  [[nodiscard]] std::optional<CommonLogic::OrderRequest> Drafted(std::uint32_t _index) const
+  {
+    const CommonLogic::RequestReading* heard = universe.View(seat).FindRequest(_index);
+    return heard == nullptr ? std::nullopt
+                            : CommonLogic::DraftedOrderFor(heard->report, universe.View(seat), universe.System(), universe.Now());
+  }
+  /// The order that answers request _index with _answer, as the rail sends it.
+  [[nodiscard]] std::optional<CommonLogic::OrderRequest> Answer(std::uint32_t _index, RequestAnswer _answer) const
+  {
+    return AnswerFrom(universe, seat, _index, _answer);
+  }
+  [[nodiscard]] static std::optional<CommonLogic::OrderRequest> AnswerFrom(const GameLogic::Universe& _universe, CommonLogic::SeatId _seat,
+                                                                           std::uint32_t _index, RequestAnswer _answer)
+  {
+    const CommonLogic::RequestReading* heard = _universe.View(_seat).FindRequest(_index);
+    return heard == nullptr ? std::nullopt : CommonLogic::AnswerOrderFor(heard->report, _answer);
   }
 };
 
@@ -328,18 +348,42 @@ public:
     }
   }
 
+  // ADR-061: the request's report reaches the seat's view exactly when the request is heard, as it was
+  // drafted, and an answer sent at that moment is taken.
+  TEST_METHOD(TheSeatHearsOfARequestWhenItIsHeard)
+  {
+    Game game = MakeGame(Temperament::Steady);
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Reinforcements, true, game.RaidLaunches() + SimDuration::Hours(1));
+    const SimTime heard = game.Request(asked).heard;
+    Assert::IsTrue(game.universe.AdvanceTo(heard - SimDuration::Milliseconds(1)));
+    Assert::IsTrue(game.universe.View(game.seat).FindRequest(asked) == nullptr);
+    Assert::IsTrue(game.universe.AdvanceTo(heard));
+    const CommonLogic::RequestReading* reading = game.universe.View(game.seat).FindRequest(asked);
+    Assert::IsTrue(reading != nullptr);
+    Assert::IsTrue(reading->received == heard && reading->report.request == asked);
+    Assert::IsTrue(reading->report.about.kind == RequestKind::Reinforcements && reading->report.about.raidPoints == 1);
+    Assert::IsTrue(reading->report.about.state == RequestState::OnItsWay && reading->report.body == game.marrow);
+    Assert::IsTrue(reading->report.plan == game.Colony().plan);
+    const std::optional<CommonLogic::OrderRequest> refusal = game.Answer(asked, RequestAnswer::Refused);
+    Assert::IsTrue(game.universe.Submit(game.seat, refusal.value_or(CommonLogic::OrderRequest{})).has_value());
+  }
+
   // SB.6: a refusal travels to the governor as an order, which marks the request answered when it lands.
   TEST_METHOD(ARefusalClosesTheRequestWhenItLands)
   {
     Game game = MakeGame(Temperament::Steady);
     const std::uint32_t asked = game.AwaitRequest(RequestKind::Reinforcements, true, game.RaidLaunches() + SimDuration::Hours(1));
-    const std::optional<CommonLogic::OrderRequest> early = game.universe.AnswerOrderFor(asked, RequestAnswer::Refused);
-    Assert::IsTrue(early.has_value());
-    Assert::IsFalse(game.universe.Submit(game.seat, early.value_or(CommonLogic::OrderRequest{})).has_value()); // not heard yet
+    Assert::IsFalse(game.Answer(asked, RequestAnswer::Refused).has_value()); // the seat has not heard of it
+    CommonLogic::OrderRequest early;
+    early.kind = CommonLogic::OrderKind::AnswerRequest;
+    early.recipient = game.Request(asked).region;
+    early.request = asked;
+    early.answer = RequestAnswer::Refused;
+    Assert::IsFalse(game.universe.Submit(game.seat, early).has_value()); // nor will the server take one before
     Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
 
-    Assert::IsFalse(game.universe.AnswerOrderFor(asked, RequestAnswer::Granted).has_value()); // only a founding is granted
-    const std::optional<CommonLogic::OrderRequest> refusal = game.universe.AnswerOrderFor(asked, RequestAnswer::Refused);
+    Assert::IsFalse(game.Answer(asked, RequestAnswer::Granted).has_value()); // only a founding is granted
+    const std::optional<CommonLogic::OrderRequest> refusal = game.Answer(asked, RequestAnswer::Refused);
     const std::optional<std::uint64_t> sent = game.universe.Submit(game.seat, refusal.value_or(CommonLogic::OrderRequest{}));
     Assert::IsTrue(sent.has_value());
     Assert::IsTrue(game.Request(asked).state == RequestState::Answered && game.Request(asked).answer == RequestAnswer::Refused);
@@ -360,16 +404,16 @@ public:
   {
     Game game = MakeGame(Temperament::Steady, true);
     const std::uint32_t asked = game.AwaitRequest(RequestKind::Reinforcements, true, game.RaidLaunches() + SimDuration::Hours(1));
-    Assert::IsFalse(game.universe.DraftedOrderFor(asked).has_value()); // nothing to send before it is heard
+    Assert::IsFalse(game.Drafted(asked).has_value()); // nothing to send before it is heard
     Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
 
-    const std::optional<CommonLogic::OrderRequest> drafted = game.universe.DraftedOrderFor(asked);
+    const std::optional<CommonLogic::OrderRequest> drafted = game.Drafted(asked);
     Assert::IsTrue(drafted.has_value());
     const CommonLogic::OrderRequest order = drafted.value_or(CommonLogic::OrderRequest{});
     Assert::IsTrue(order.kind == CommonLogic::OrderKind::SendShip && order.site == game.marrow && order.errand == ShipErrand::Move);
     Assert::IsTrue(game.universe.Ships()[order.ship].kind == ShipKind::Guard);
     Assert::IsTrue(game.universe.Submit(game.seat, order).has_value());
-    const std::optional<CommonLogic::OrderRequest> answer = game.universe.AnswerOrderFor(asked, RequestAnswer::Sent);
+    const std::optional<CommonLogic::OrderRequest> answer = game.Answer(asked, RequestAnswer::Sent);
     Assert::IsTrue(game.universe.Submit(game.seat, answer.value_or(CommonLogic::OrderRequest{})).has_value());
     Assert::IsTrue(game.Request(asked).answer == RequestAnswer::Sent);
 
@@ -386,7 +430,7 @@ public:
     Game game = MakeGame(Temperament::Steady);
     const std::uint32_t asked = game.AwaitRequest(RequestKind::Project, true, game.RaidLaunches() + SimDuration::Hours(1));
     Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
-    const std::optional<CommonLogic::OrderRequest> drafted = game.universe.DraftedOrderFor(asked);
+    const std::optional<CommonLogic::OrderRequest> drafted = game.Drafted(asked);
     Assert::IsTrue(drafted.has_value());
     const CommonLogic::OrderRequest order = drafted.value_or(CommonLogic::OrderRequest{});
     Assert::IsTrue(order.kind == CommonLogic::OrderKind::SetPlan && order.recipient == game.Colony().region);
@@ -458,7 +502,7 @@ public:
     BuildADepotAtTheColony(game);
     const std::uint32_t asked = game.AwaitRequest(RequestKind::Goods, false, game.universe.Now() + SimDuration::Days(3));
     Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
-    const std::optional<CommonLogic::OrderRequest> drafted = game.universe.DraftedOrderFor(asked);
+    const std::optional<CommonLogic::OrderRequest> drafted = game.Drafted(asked);
     Assert::IsTrue(drafted.has_value());
     const CommonLogic::OrderRequest order = drafted.value_or(CommonLogic::OrderRequest{});
     const std::int64_t half = CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TENTHS_PER_UNIT / 2;
@@ -473,7 +517,7 @@ public:
     const std::optional<CommonLogic::OrderMoments> reaches = game.universe.Draft(game.seat, order);
     Assert::IsTrue(reaches.has_value());
     Assert::IsTrue(game.universe.Submit(game.seat, order).has_value());
-    const std::optional<CommonLogic::OrderRequest> answer = game.universe.AnswerOrderFor(asked, RequestAnswer::Sent);
+    const std::optional<CommonLogic::OrderRequest> answer = game.Answer(asked, RequestAnswer::Sent);
     Assert::IsTrue(game.universe.Submit(game.seat, answer.value_or(CommonLogic::OrderRequest{})).has_value());
     Assert::IsTrue(game.universe.AdvanceTo(reaches.value_or(CommonLogic::OrderMoments{}).lands));
     Assert::IsTrue(game.universe.Ships()[order.ship].state == GameLogic::ShipState::Hauling);
@@ -561,10 +605,13 @@ public:
     const SimTime heard = game.Request(asked).heard;
     Assert::IsTrue(loaded.AdvanceTo(heard));
     Assert::IsTrue(loaded.Requests()[asked].state == RequestState::Open);
-    const std::optional<CommonLogic::OrderRequest> refusal = loaded.AnswerOrderFor(asked, RequestAnswer::Refused);
+    const std::optional<CommonLogic::OrderRequest> refusal = Game::AnswerFrom(loaded, game.seat, asked, RequestAnswer::Refused);
     Assert::IsTrue(loaded.Submit(game.seat, refusal.value_or(CommonLogic::OrderRequest{})).has_value());
     GameLogic::Universe again = SaveAndLoad(loaded);
     Assert::IsTrue(again.Requests()[asked].state == RequestState::Answered);
+    // The seat's reading of it is saved with it (ADR-061).
+    const CommonLogic::RequestReading* reading = again.View(game.seat).FindRequest(asked);
+    Assert::IsTrue(reading != nullptr && reading->report == loaded.View(game.seat).FindRequest(asked)->report);
     Assert::IsTrue(again.Save().Bytes().size() == loaded.Save().Bytes().size());
   }
 };
