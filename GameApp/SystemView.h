@@ -99,6 +99,12 @@ public:
   {
     return m_home;
   }
+  /// How far _group had faded from live to a far place's look as the last frame drew it, from 0 to 1:
+  /// the home group 0, a governed colony's by how late its report is (D250), any other far group 1.
+  [[nodiscard]] float GroupFade(CommonLogic::GroupId _group) const noexcept
+  {
+    return _group.index < m_groupFades.size() ? m_groupFades[_group.index] : 0.0f;
+  }
 
   /// The turn the first visit's composition, and Level in the home group, start on (D203): the line of the group's two
   /// bodies farthest apart, as Cradle and Veil, where they are at _timeSeconds, seen side-on across
@@ -385,6 +391,7 @@ private:
   [[nodiscard]] double MillimetersAcross() const noexcept;
 
   std::optional<CommonLogic::GroupId> m_home;
+  std::vector<float> m_groupFades; // each group's GroupFade, as the last frame drew it
   std::vector<CommonLogic::BodyId> m_outposts;
   SystemCamera m_camera;
   SystemScene m_scene;
