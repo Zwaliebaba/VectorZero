@@ -36,6 +36,9 @@
     <ClInclude Include="Colony.h">
       <Filter>Outpost</Filter>
     </ClInclude>
+    <ClInclude Include="Supply.h">
+      <Filter>Supply</Filter>
+    </ClInclude>
     <ClInclude Include="Convoy.h">
       <Filter>Supply</Filter>
     </ClInclude>
@@ -97,6 +100,9 @@
   <ItemGroup>
     <ClCompile Include="Colony.cpp">
       <Filter>Outpost</Filter>
+    </ClCompile>
+    <ClCompile Include="Supply.cpp">
+      <Filter>Supply</Filter>
     </ClCompile>
     <ClCompile Include="Convoy.cpp">
       <Filter>Supply</Filter>

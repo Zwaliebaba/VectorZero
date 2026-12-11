@@ -89,7 +89,7 @@ void Ship::Serialize(NeuronCore::SaveArchive& _archive, const CommonLogic::StarS
   SerializeCost(_archive, goods.takes);
   _archive.Value(traded);
 
-  if (_archive.IsReading() && (static_cast<std::uint8_t>(kind) >= CommonLogic::SHIP_KIND_COUNT || state > ShipState::Gone ||
+  if (_archive.IsReading() && (static_cast<std::uint8_t>(kind) >= CommonLogic::SHIP_KIND_COUNT || state > ShipState::Hauling ||
                                errand > CommonLogic::ShipErrand::Leave))
   {
     _archive.Fail();

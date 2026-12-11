@@ -429,6 +429,10 @@ inline constexpr ShipTuning SURVEY_SHIP = {1, 4, 1, 20, 0, 1'000};
 inline constexpr ShipTuning SETTLER_SHIP = {2, 40, 10, std::int64_t{6} * 60, 0, 300};
 // The guard ship costs materials only (D130): 30 and no propellant, provisional until the model is rerun.
 inline constexpr ShipTuning GUARD_SHIP = {2, 30, 0, std::int64_t{12} * 60, 1, 1'000};
+// The freighter (SB.4): Shipyard 3, once Freighter is researched (D108). Its cost and build time are
+// the stage-B model's guesses, cheaper than a guard ship since it fights nothing; its thrust is the
+// convoy's (Tables.py SHIPS['Freighter'], D240).
+inline constexpr ShipTuning FREIGHTER_SHIP = {3, 20, 5, std::int64_t{8} * 60, 0, FREIGHTER_THRUST_MILLI_G};
 
 /// The ships a Shipyard's queue holds; it builds one at a time. Provisional (Overhaul.md 3.1,
 /// Tables.py SHIPYARD_QUEUE_SLOTS, tuned on G0).
@@ -491,6 +495,8 @@ inline constexpr std::int32_t CHARTER_RUSHED_BY_DAY = 7;
 inline constexpr std::int32_t DEFENSES_LEVEL_NEEDING_DUG_IN_DEFENSES = 2;
 inline constexpr std::int32_t ARRAY_LEVEL_NEEDING_DEEP_ARRAY = 3;
 inline constexpr std::int32_t SHIPYARD_LEVEL_NEEDING_FREIGHTER = 3;
+// The freighter is built by the Shipyard level that Freighter opens (D108).
+static_assert(FREIGHTER_SHIP.shipyardLevel == SHIPYARD_LEVEL_NEEDING_FREIGHTER);
 
 // ── The first week's scenario (Overhaul.md 3.1, D94, D107, D120, D122; SA.4, ADR-033) ──────────
 //

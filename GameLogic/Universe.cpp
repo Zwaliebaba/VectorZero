@@ -11,6 +11,7 @@
 #include <expected>
 #include <functional>
 #include <optional>
+#include <ranges>
 #include <span>
 #include <tuple>
 #include <utility>
@@ -50,6 +51,8 @@ constexpr std::size_t RESEARCH_BYTES = 1 + std::size_t{CommonLogic::RESEARCH_ITE
 // charter: the ship and its temperament (SB.3).
 constexpr std::size_t COLONY_BYTES = 2 + 4 + 1 + 8 + 1 + 1 + 4 + 4 + 2;
 constexpr std::size_t CHARTER_BYTES = 4 + 1;
+constexpr std::size_t SUPPLY_RULE_BYTES = 2 + 4 + 2;
+constexpr std::size_t HAUL_BYTES = 4 + 4 + 1;
 
 // A governor: its region, the count of its situations, its buy-offs, rationing, its last summary,
 // the presence of its next reassessment, and the counts of its purchases and its builds. A convoy:
@@ -743,7 +746,17 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
     entry.errand = ship.errand;
     const std::optional<CommonLogic::Flight>& flight = ship.force.has_value() ? m_world.ForceAt(*ship.force).flight : ship.flight;
     entry.body = ship.force.has_value() ? m_world.ForceAt(*ship.force).body : ship.body;
-    if (flight.has_value())
+    const auto haul = std::ranges::find(m_hauls, index, &GameLogic::Haul::ship);
+    if (ship.state == ShipState::Hauling && haul != m_hauls.end())
+    {
+      // A freighter hauling flies with its cargo: where it is going, and when it lands, are its convoys' (SB.4).
+      const Convoy& convoy = m_convoys[haul->firstConvoy];
+      entry.status = CommonLogic::ShipStatus::Flying;
+      entry.body = convoy.from;
+      entry.to = convoy.Destination();
+      entry.ends = convoy.arrival;
+    }
+    else if (flight.has_value())
     {
       entry.status = CommonLogic::ShipStatus::Flying;
       entry.body = flight->from;
@@ -1284,6 +1297,11 @@ void Universe::FireShipArrives(std::uint32_t _ship, CommonLogic::SimTime _arriva
   switch (errand)
   {
   case CommonLogic::ShipErrand::Move:
+    // A freighter loads where it lands, if its region's rule has a cargo for it (SB.4).
+    if (ship.kind == CommonLogic::ShipKind::Freighter)
+    {
+      FreighterDocked(_ship);
+    }
     return;
   case CommonLogic::ShipErrand::Survey:
     Survey(_ship);
@@ -1443,6 +1461,201 @@ bool Universe::SetPlan(CommonLogic::PlaceId _region, const CommonLogic::Governor
   }
   colony->plan = _plan;
   return true;
+}
+
+bool Universe::SetSupplyRule(CommonLogic::PlaceId _region, std::int32_t _keepDays, CommonLogic::PlaceId _sendTo)
+{
+  // A colony's rule is part of its plan (SB.5); every other region of an empire may have one.
+  if (_region.index >= m_world.PlaceCount() || _sendTo.index >= m_world.PlaceCount() || _sendTo == _region ||
+      ColonyOf(_region) != nullptr ||
+      std::ranges::find(CommonLogic::SUPPLY_KEEP_DAYS_CHOICES, _keepDays) == CommonLogic::SUPPLY_KEEP_DAYS_CHOICES.end())
+  {
+    return false;
+  }
+  const Place& region = m_world.PlaceAt(_region);
+  const Place& to = m_world.PlaceAt(_sendTo);
+  if (region.kind != PlaceKind::Region || to.kind != PlaceKind::Region || to.empire != region.empire)
+  {
+    return false;
+  }
+  const auto held = std::ranges::find(m_supplyRules, _region, &SupplyRule::region);
+  if (held != m_supplyRules.end())
+  {
+    held->keepDays = _keepDays;
+    held->sendTo = _sendTo;
+  }
+  else
+  {
+    // Its governor looks at it from now on, as a colony's does (SB.5).
+    m_supplyRules.push_back({_region, _keepDays, _sendTo});
+    static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GOVERNOR_LOOKS_EVERY_MINUTES),
+                                       EventKind::GovernorLooks, _region.index, 0));
+  }
+  ServeFreighters(_region);
+  return true;
+}
+
+std::optional<SupplyRule> Universe::SupplyRuleOf(CommonLogic::PlaceId _region) const
+{
+  if (const Colony* colony = ColonyOf(_region); colony != nullptr)
+  {
+    return SupplyRule{_region, colony->plan.keepDays, colony->plan.sendTo};
+  }
+  const auto held = std::ranges::find(m_supplyRules, _region, &SupplyRule::region);
+  return held == m_supplyRules.end() ? std::nullopt : std::optional<SupplyRule>{*held};
+}
+
+std::int64_t Universe::KeepTenths(CommonLogic::PlaceId _region, CommonLogic::Resource _resource, std::int32_t _keepDays) const
+{
+  const std::optional<std::uint32_t> store = StoreOf(_region, _resource);
+  if (!store.has_value())
+  {
+    return 0;
+  }
+  std::int64_t outputPerDayTenths = 0;
+  for (const Outpost& outpost : m_outposts)
+  {
+    if (RegionOf(outpost) == _region)
+    {
+      outputPerDayTenths += _resource == CommonLogic::Resource::Materials
+                              ? CommonLogic::MineMaterialsPerDayTenths(outpost.Level(CommonLogic::ModuleKind::Mine))
+                              : CommonLogic::IceWorksPropellantPerDayTenths(outpost.Level(CommonLogic::ModuleKind::IceWorks));
+    }
+  }
+  return std::max(PoolReserveTenths(*store), _keepDays * outputPerDayTenths);
+}
+
+void Universe::ServeFreighters(CommonLogic::PlaceId _region)
+{
+  for (std::uint32_t index = 0; index < m_ships.size(); ++index)
+  {
+    const Ship& ship = m_ships[index];
+    if (ship.kind != CommonLogic::ShipKind::Freighter || ship.state != ShipState::Docked)
+    {
+      continue;
+    }
+    const std::optional<SettlementId> at = m_world.SettlementAtBody(ship.body);
+    if (at.has_value() && m_world.SettlementAt(*at).region == _region && m_world.SettlementAt(*at).empire == ship.empire)
+    {
+      FreighterDocked(index);
+    }
+  }
+}
+
+bool Universe::LoadFreighter(std::uint32_t _ship)
+{
+  const Ship& ship = m_ships.at(_ship);
+  const std::optional<SettlementId> at = m_world.SettlementAtBody(ship.body);
+  if (ship.kind != CommonLogic::ShipKind::Freighter || ship.state != ShipState::Docked || !at.has_value() ||
+      m_world.SettlementAt(*at).empire != ship.empire || ship.outpost >= m_outposts.size())
+  {
+    return false;
+  }
+  // A freighter serves its own base's rule: away from it, it loads nothing and comes home (D217). A
+  // settlement standing to keeps its freighters in port, and one with an enemy at it loads none.
+  const Settlement& here = m_world.SettlementAt(*at);
+  const CommonLogic::PlaceId region = here.region;
+  if (region != RegionOf(m_outposts[ship.outpost]))
+  {
+    return false;
+  }
+  const std::optional<SupplyRule> rule = SupplyRuleOf(region);
+  if (!rule.has_value() || here.standingTo || !m_world.HostilesAt(ship.body, ship.empire, m_now).empty())
+  {
+    return false;
+  }
+  const CommonLogic::BodyId to = m_world.PlaceAt(rule->sendTo).body;
+  const std::optional<SettlementId> there = m_world.SettlementAtBody(to);
+  const std::optional<std::uint32_t> materials = StoreOf(region, CommonLogic::Resource::Materials);
+  const std::optional<std::uint32_t> propellant = StoreOf(region, CommonLogic::Resource::Propellant);
+  const std::optional<std::uint32_t> toMaterials = StoreOf(rule->sendTo, CommonLogic::Resource::Materials);
+  const std::optional<std::uint32_t> toPropellant = StoreOf(rule->sendTo, CommonLogic::Resource::Propellant);
+  if (!there.has_value() || m_world.SettlementAt(*there).empire != ship.empire || !materials.has_value() || !propellant.has_value() ||
+      !toMaterials.has_value() || !toPropellant.has_value())
+  {
+    return false;
+  }
+  const std::optional<CommonLogic::Flight> flight =
+    CommonLogic::PlanFlight(System(), ship.body, to, m_now, {CommonLogic::FREIGHTER_THRUST_MILLI_G, std::nullopt});
+  if (!flight.has_value())
+  {
+    return false;
+  }
+
+  // A full load of what lies above the keep, materials first, its flight paid from above the keep as
+  // well: a hull of no strength pays as one point between groups (D215).
+  const std::int64_t chargeTenths = ShipFlightChargeTenths(ship, *flight);
+  const std::int64_t spareMaterials = PoolAmountTenths(*materials) - KeepTenths(region, CommonLogic::Resource::Materials, rule->keepDays);
+  const std::int64_t spareFuel =
+    PoolAmountTenths(*propellant) - KeepTenths(region, CommonLogic::Resource::Propellant, rule->keepDays) - chargeTenths;
+  const std::int64_t loadTenths = CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TENTHS_PER_UNIT;
+  const std::int64_t materialsTenths = std::clamp<std::int64_t>(spareMaterials, 0, loadTenths);
+  const std::int64_t propellantTenths = std::clamp<std::int64_t>(spareFuel, 0, loadTenths - materialsTenths);
+  if (spareFuel < 0 || materialsTenths + propellantTenths < loadTenths)
+  {
+    return false;
+  }
+
+  Deliver(*propellant, -chargeTenths);
+  const auto first = static_cast<std::uint32_t>(m_convoys.size());
+  std::uint8_t count = 0;
+  for (const auto& [from, into, amount] :
+       {std::tuple{*materials, *toMaterials, materialsTenths}, std::tuple{*propellant, *toPropellant, propellantTenths}})
+  {
+    if (amount <= 0)
+    {
+      continue;
+    }
+    Convoy convoy;
+    convoy.empire = ship.empire;
+    convoy.from = ship.body;
+    convoy.to = to;
+    convoy.fromPool = from;
+    convoy.toPool = into;
+    convoy.loadedTenths = amount;
+    convoy.cargoTenths = amount;
+    convoy.thrustMilliG = CommonLogic::FREIGHTER_THRUST_MILLI_G;
+    convoy.departure = m_now;
+    // It leaves at once: its cargo is taken now, before anything else this moment can spend it.
+    if (const std::optional<std::uint32_t> added = AddConvoy(convoy); added.has_value())
+    {
+      FireConvoyDeparts(*added, m_now);
+      ++count;
+    }
+  }
+  const bool underWay = std::ranges::any_of(std::views::iota(first, first + count),
+                                            [&](std::uint32_t _convoy) { return m_convoys[_convoy].state == ConvoyState::InFlight; });
+  if (underWay)
+  {
+    m_hauls.push_back({_ship, first, count});
+    m_ships[_ship].state = ShipState::Hauling;
+  }
+  ReportOutposts(RegionOf(m_outposts[ship.outpost])); // its base's report shows it under way (ADR-034)
+  return true;
+}
+
+void Universe::FreighterDocked(std::uint32_t _ship)
+{
+  if (LoadFreighter(_ship))
+  {
+    return;
+  }
+  // Away from its base it comes home empty, to wait there for the next cargo (D217).
+  const Ship& ship = m_ships[_ship];
+  if (ship.state != ShipState::Docked || ship.outpost >= m_outposts.size())
+  {
+    return;
+  }
+  const CommonLogic::BodyId home = m_world.SettlementAt(m_outposts[ship.outpost].SettlementOf()).body;
+  const std::optional<SettlementId> at = m_world.SettlementAtBody(ship.body);
+  if (ship.body != home && (!at.has_value() || m_world.SettlementAt(*at).region != RegionOf(m_outposts[ship.outpost])))
+  {
+    // Its base pays the flight; one it cannot pay waits for the next look there.
+    if (const auto sent = SendShip(_ship, home, CommonLogic::ShipErrand::Move); !sent.has_value())
+    {
+      return;
+    }
+  }
 }
 
 const Colony* Universe::ColonyOf(CommonLogic::PlaceId _region) const noexcept
@@ -1996,9 +2209,10 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   }
 
   // Universe format 14, extended by SB.3: the colonies and the settlers under the charter, at the very
-  // end (ADR-006, ADR-054). It is written only once there is one, and read only when bytes are left
-  // there, so a save without either, a lifted stage-A save among them, keeps every byte as it was.
-  const bool colonies = !m_colonies.empty() || !m_charters.empty();
+  // end (ADR-006, ADR-054), and by SB.4: the supply rules of other regions and the freighters' hauls.
+  // It is written only once there is one, and read only when bytes are left there, so a save without
+  // any, a lifted stage-A save among them, keeps every byte as it was.
+  const bool colonies = !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty();
   if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : colonies)
   {
     if (version < UNIVERSE_FORMAT)
@@ -2006,7 +2220,8 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
       _archive.Fail();
       return;
     }
-    if (!SerializeItems(_archive, m_colonies, COLONY_BYTES) || !SerializeItems(_archive, m_charters, CHARTER_BYTES))
+    if (!SerializeItems(_archive, m_colonies, COLONY_BYTES) || !SerializeItems(_archive, m_charters, CHARTER_BYTES) ||
+        !SerializeItems(_archive, m_supplyRules, SUPPLY_RULE_BYTES) || !SerializeItems(_archive, m_hauls, HAUL_BYTES))
     {
       return;
     }
@@ -2066,7 +2281,8 @@ bool Universe::IsConsistent() const
   std::vector<std::uint8_t> convoyArrivals(m_convoys.size(), 0);
   std::vector<std::uint32_t> routesDue(m_routes.size(), 0);
   std::vector<std::uint32_t> summaries(m_governors.size(), 0);
-  std::vector<std::uint32_t> looks(m_colonies.size(), 0); // each colony's governor looks at its plan, once pending (SB.5)
+  // Each colony's governor, and each other region's with a supply rule, has one look pending (SB.5, SB.4).
+  std::vector<std::uint32_t> looks(m_world.PlaceCount(), 0);
   std::vector<std::vector<std::uint8_t>> buildsDone(m_governors.size());
   for (std::size_t index = 0; index < m_governors.size(); ++index)
   {
@@ -2251,13 +2467,10 @@ bool Universe::IsConsistent() const
         return ship.state == ShipState::Founding && ship.foundingDone == at(_event.value) && _event.time == at(_event.value) &&
                ++foundings[_event.subject] == 1;
       }
-      // A colony's governor has its one look at its plan pending (SB.5).
+      // A region with a rule, a colony's among them, has its one look pending (SB.5, SB.4).
       case EventKind::GovernorLooks:
-      {
-        const auto colony =
-          std::ranges::find(m_colonies, _event.subject, [](const Colony& _colony) { return std::uint32_t{_colony.region.index}; });
-        return colony != m_colonies.end() && ++looks[static_cast<std::size_t>(colony - m_colonies.begin())] == 1;
-      }
+        return _event.subject < looks.size() &&
+               SupplyRuleOf(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)}).has_value() && ++looks[_event.subject] == 1;
       // An item's completion is of the item under way in its empire's Lab, due then, once.
       case EventKind::ResearchDone:
       {
@@ -2282,7 +2495,10 @@ bool Universe::IsConsistent() const
     });
   const bool everySensorSweeps = std::ranges::all_of(sweeps, [](std::uint32_t _count) { return _count == 1; });
   const bool everyGovernorSummarizes = std::ranges::all_of(summaries, [](std::uint32_t _count) { return _count == 1; });
-  const bool everyColonyLooks = std::ranges::all_of(looks, [](std::uint32_t _count) { return _count == 1; });
+  const bool everyColonyLooks = std::ranges::all_of(m_colonies, [&](const Colony& _colony)
+                                                    { return _colony.region.index < looks.size() && looks[_colony.region.index] == 1; }) &&
+                                std::ranges::all_of(m_supplyRules, [&](const SupplyRule& _rule)
+                                                    { return _rule.region.index < looks.size() && looks[_rule.region.index] == 1; });
   const bool everyRouteIsDue = std::ranges::all_of(routesDue, [](std::uint32_t _count) { return _count == 1; });
   if (!eventsValid || !everySensorSweeps || !everyGovernorSummarizes || !everyColonyLooks || !everyRouteIsDue ||
       (traderCalls == 1) != !m_traderPorts.empty() || deliveries != m_world.MessagesInFlight() ||
@@ -2530,7 +2746,46 @@ bool Universe::IsConsistent() const
       return false;
     }
   }
-  return true;
+
+  // A supply rule is of a region that is not a colony's, listed once, sending to another region of its
+  // empire (SB.4).
+  for (std::size_t index = 0; index < m_supplyRules.size(); ++index)
+  {
+    const SupplyRule& rule = m_supplyRules[index];
+    if (rule.region.index >= m_world.PlaceCount() || rule.sendTo.index >= m_world.PlaceCount() || rule.sendTo == rule.region ||
+        ColonyOf(rule.region) != nullptr || m_world.PlaceAt(rule.region).kind != PlaceKind::Region ||
+        m_world.PlaceAt(rule.sendTo).kind != PlaceKind::Region ||
+        m_world.PlaceAt(rule.sendTo).empire != m_world.PlaceAt(rule.region).empire ||
+        std::ranges::any_of(m_supplyRules.begin(), m_supplyRules.begin() + static_cast<std::ptrdiff_t>(index),
+                            [&](const SupplyRule& _earlier) { return _earlier.region == rule.region; }))
+    {
+      return false;
+    }
+  }
+  // A haul is of a freighter that is hauling, once, by convoys of its empire of which one at least is
+  // still in flight; and every freighter that is hauling has one (SB.4).
+  for (std::size_t index = 0; index < m_hauls.size(); ++index)
+  {
+    const GameLogic::Haul& haul = m_hauls[index];
+    const std::uint64_t end = std::uint64_t{haul.firstConvoy} + haul.convoyCount;
+    if (haul.ship >= m_ships.size() || m_ships[haul.ship].kind != CommonLogic::ShipKind::Freighter ||
+        m_ships[haul.ship].state != ShipState::Hauling || haul.convoyCount < 1 || end > m_convoys.size() ||
+        std::ranges::none_of(std::views::iota(haul.firstConvoy, static_cast<std::uint32_t>(end)),
+                             [&](std::uint32_t _convoy) { return m_convoys[_convoy].state == ConvoyState::InFlight; }) ||
+        std::ranges::any_of(std::views::iota(haul.firstConvoy, static_cast<std::uint32_t>(end)),
+                            [&](std::uint32_t _convoy) { return m_convoys[_convoy].empire != m_ships[haul.ship].empire; }) ||
+        std::ranges::any_of(m_hauls.begin(), m_hauls.begin() + static_cast<std::ptrdiff_t>(index),
+                            [&](const GameLogic::Haul& _earlier) { return _earlier.ship == haul.ship; }))
+    {
+      return false;
+    }
+  }
+  return std::ranges::all_of(std::views::iota(std::size_t{0}, m_ships.size()),
+                             [&](std::size_t _ship)
+                             {
+                               return m_ships[_ship].state != ShipState::Hauling ||
+                                      std::ranges::any_of(m_hauls, [&](const GameLogic::Haul& _haul) { return _haul.ship == _ship; });
+                             });
 }
 
 void Universe::Fire(const Event& _event)
@@ -2695,11 +2950,15 @@ void Universe::Fire(const Event& _event)
     }
     return;
   case EventKind::GovernorLooks:
-    // A colony's governor builds by its plan (SB.5), and looks again in its time.
+    // A colony's governor builds by its plan (SB.5); then the freighters docked in a region with a
+    // rule load what lies above its keep (SB.4), as the model ships after it builds. It looks again in
+    // its time.
     if (Governor* governor = GovernorFor(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)});
-        governor != nullptr && ColonyOf(governor->Region()) != nullptr)
+        governor != nullptr && SupplyRuleOf(governor->Region()).has_value())
     {
+      const CommonLogic::PlaceId region = governor->Region();
       governor->BuildByPlan(*this);
+      ServeFreighters(region);
       static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GOVERNOR_LOOKS_EVERY_MINUTES),
                                          EventKind::GovernorLooks, _event.subject, 0));
     }
@@ -2901,9 +3160,29 @@ void Universe::FireConvoyArrives(std::uint32_t _convoy, CommonLogic::SimTime _ar
     convoy.state = ConvoyState::Delivered;
     Deliver(pool, cargo);
   }
+  const CommonLogic::BodyId landed = convoy.Destination();
   if (const std::optional<SettlementId> to = m_world.SettlementAtBody(convoy.to); to.has_value())
   {
     Assess(m_world.SettlementAt(*to).region);
+  }
+
+  // A freighter's haul is done when the last of its convoys has landed: it docks where they did, with
+  // every good of its cargo delivered, and takes its next step from there (SB.4).
+  const auto haul = std::ranges::find_if(m_hauls, [&](const GameLogic::Haul& _haul)
+                                         { return _convoy >= _haul.firstConvoy && _convoy < _haul.firstConvoy + _haul.convoyCount; });
+  if (haul == m_hauls.end() || std::ranges::any_of(std::views::iota(haul->firstConvoy, haul->firstConvoy + haul->convoyCount),
+                                                   [&](std::uint32_t _other) { return m_convoys[_other].state == ConvoyState::InFlight; }))
+  {
+    return;
+  }
+  const std::uint32_t freighter = haul->ship;
+  m_hauls.erase(haul);
+  m_ships[freighter].state = ShipState::Docked;
+  m_ships[freighter].body = landed;
+  FreighterDocked(freighter);
+  if (m_ships[freighter].outpost < m_outposts.size())
+  {
+    ReportOutposts(RegionOf(m_outposts[m_ships[freighter].outpost]));
   }
 }
 

@@ -26,6 +26,8 @@ constexpr std::int64_t PERCENT = 100;
     return &SETTLER_SHIP;
   case ShipKind::Guard:
     return &GUARD_SHIP;
+  case ShipKind::Freighter:
+    return &FREIGHTER_SHIP;
   case ShipKind::Trader:
     return nullptr;
   }
@@ -46,6 +48,8 @@ std::string_view ShipName(ShipKind _kind) noexcept
     return "Guard ship";
   case ShipKind::Trader:
     return "Trader's ship";
+  case ShipKind::Freighter:
+    return "Freighter";
   }
   return "?";
 }
@@ -69,6 +73,8 @@ std::optional<ResearchItem> ResearchNeededFor(ShipKind _kind) noexcept
     return ResearchItem::SettlerShip;
   case ShipKind::Guard:
     return ResearchItem::GuardShip;
+  case ShipKind::Freighter:
+    return ResearchItem::Freighter;
   case ShipKind::Survey:
   case ShipKind::Trader:
     break;
