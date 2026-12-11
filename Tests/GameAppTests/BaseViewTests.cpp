@@ -1480,6 +1480,17 @@ public:
     }
   }
 
+  /// The colony's plan in _snapshot, failing the test when it has none.
+  [[nodiscard]] static GameApp::ColonyPlan PlanIn(const BaseSnapshot& _snapshot)
+  {
+    if (!_snapshot.plan.has_value())
+    {
+      Assert::Fail(L"The snapshot has no plan.");
+      return {};
+    }
+    return *_snapshot.plan;
+  }
+
   TEST_METHOD(AColonysPlanIsReadFromTheSeatsOwnRecords)
   {
     // SB.9, ADR-056: the plan as sent and as confirmed. Before any is taken, the founding's, sending
@@ -1497,11 +1508,11 @@ public:
     names.view = &view;
     feed.SetNames(names);
     feed.Read(report, report.asOf);
-    std::optional<GameApp::ColonyPlan> plan = feed.Snapshot(report.asOf).plan;
-    Assert::IsTrue(plan.has_value() && !plan->confirmed && !plan->sent.has_value());
-    Assert::IsTrue(plan->inForce.sendTo == HOME, L"The founding's plan sends home");
-    Assert::IsTrue(plan->inForce.dial == CommonLogic::Dial::Grow && plan->inForce.project == ModuleKind::Mine);
-    Assert::AreEqual(std::wstring(L"home"), plan->sendTo);
+    GameApp::ColonyPlan plan = PlanIn(feed.Snapshot(report.asOf));
+    Assert::IsTrue(!plan.confirmed && !plan.sent.has_value());
+    Assert::IsTrue(plan.inForce.sendTo == HOME, L"The founding's plan sends home");
+    Assert::IsTrue(plan.inForce.dial == CommonLogic::Dial::Grow && plan.inForce.project == ModuleKind::Mine);
+    Assert::AreEqual(std::wstring(L"home"), plan.sendTo);
 
     const auto record = [&](std::uint64_t _id, CommonLogic::Dial _dial)
     {
@@ -1509,13 +1520,13 @@ public:
       order.id = _id;
       order.kind = CommonLogic::OrderKind::SetPlan;
       order.recipient = report.region;
-      order.plan = plan->inForce;
+      order.plan = plan.inForce;
       order.plan.dial = _dial;
       view.Record(order, CommonLogic::OrderMoments{});
     };
     record(1, CommonLogic::Dial::Arm);
-    plan = feed.Snapshot(report.asOf).plan;
-    Assert::IsTrue(plan->sent.has_value() && plan->sent->dial == CommonLogic::Dial::Arm && !plan->confirmed, L"Sent");
+    plan = PlanIn(feed.Snapshot(report.asOf));
+    Assert::IsTrue(plan.sent.has_value() && plan.sent->dial == CommonLogic::Dial::Arm && !plan.confirmed, L"Sent");
     const auto hear = [&](const CommonLogic::OrderResult& _result, SimTime _at)
     {
       CommonLogic::Message message;
@@ -1523,8 +1534,8 @@ public:
       view.Receive(message, _at);
     };
     hear(CommonLogic::OrderResult{1}, report.asOf + SimDuration::Hours(1));
-    plan = feed.Snapshot(report.asOf).plan;
-    Assert::IsTrue(plan->confirmed && plan->inForce.dial == CommonLogic::Dial::Arm && !plan->sent.has_value(), L"Confirmed");
+    plan = PlanIn(feed.Snapshot(report.asOf));
+    Assert::IsTrue(plan.confirmed && plan.inForce.dial == CommonLogic::Dial::Arm && !plan.sent.has_value(), L"Confirmed");
 
     record(2, CommonLogic::Dial::Grow);
     CommonLogic::OrderResult lapsed{2};
@@ -1533,7 +1544,8 @@ public:
     feed.ReadOrders(view.Orders());
     feed.ReadOrders(view.Orders()); // heard once
     const BaseSnapshot snapshot = feed.Snapshot(report.asOf + SimDuration::Hours(2));
-    Assert::IsTrue(snapshot.plan->inForce.dial == CommonLogic::Dial::Arm && !snapshot.plan->sent.has_value(), L"The plan in force stands");
+    const GameApp::ColonyPlan stands = PlanIn(snapshot);
+    Assert::IsTrue(stands.inForce.dial == CommonLogic::Dial::Arm && !stands.sent.has_value(), L"The plan in force stands");
     Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(std::ranges::count_if(
                                           snapshot.rail, [](const RailItem& _item) { return _item.title == L"Your plan was not taken"; })));
   }
@@ -1561,7 +1573,7 @@ public:
     feed.Read(report, report.asOf);
     const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
     Assert::IsFalse(orders.PlanLands().empty());
-    CommonLogic::GovernorPlan plan = feed.Snapshot(report.asOf).plan->inForce;
+    CommonLogic::GovernorPlan plan = PlanIn(feed.Snapshot(report.asOf)).inForce;
     plan.dial = CommonLogic::Dial::Arm;
     Assert::IsTrue(orders.SetPlan(plan));
     Assert::IsFalse(orders.Cancel(ModuleKind::Mine), L"The governor's queue");
