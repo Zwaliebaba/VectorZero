@@ -4,6 +4,7 @@
 #include "GovernorPlan.h"
 #include "Ui.h"
 
+#include <cstdint>
 #include <optional>
 #include <string>
 
@@ -29,10 +30,27 @@ public:
   {
     m_open = true;
     m_edit = _plan.sent.value_or(_plan.inForce);
+    m_answering.reset();
+  }
+  /// Opens the sheet from "Alter" on the governor's project request _request (SB.9, ADR-069): the edit
+  /// is the plan last sent, or else the one in force, with the project _drafted names, and sending it
+  /// answers the request.
+  void OpenAnswering(const ColonyPlan& _plan, const CommonLogic::GovernorPlan& _drafted, std::uint32_t _request) noexcept
+  {
+    Open(_plan);
+    m_edit.project = _drafted.project;
+    m_edit.projectLevel = _drafted.projectLevel;
+    m_answering = _request;
   }
   void Close() noexcept
   {
     m_open = false;
+    m_answering.reset();
+  }
+  /// The request sending the plan answers, when the sheet was opened from one.
+  [[nodiscard]] std::optional<std::uint32_t> Answering() const noexcept
+  {
+    return m_answering;
   }
   [[nodiscard]] bool IsOpen() const noexcept
   {
@@ -50,6 +68,7 @@ public:
 private:
   bool m_open = false;
   CommonLogic::GovernorPlan m_edit;
+  std::optional<std::uint32_t> m_answering;
 };
 
 } // namespace GameApp

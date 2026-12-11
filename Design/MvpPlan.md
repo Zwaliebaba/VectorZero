@@ -56,6 +56,7 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 - SB.8, second part, a far colony fades by how late its report is (ADR-066, D250, D93): full colour while its daily report is on time, fading over the next day once it is overdue; a ship its base's report did not cover is an outline marked "not heard since". Built, not yet run on x64 or the ARM64 tablet.
 - SB.8, third part, the opening once a far colony is held (ADR-067, D249, D91): the game opens on the system map at band N, the home group's centre framed out to the colony, instead of the home base; the Outpost tab still goes to the home base, and a far colony's card offers "View base" as the home base's does. Built, not yet run on x64 or the ARM64 tablet.
 - SB.9, first part, the far colony's plan (ADR-068): on a governed colony's planet screen the plan stands in a line where "+ Queue construction" stood, as confirmed and as sent; its sheet edits the dial, the project and the supply rule's days and sends them whole as SB.5's order. No site takes a build or a cancel there. Built, not yet run on x64 or the ARM64 tablet.
+- SB.9, second part, a project request altered on the plan sheet (ADR-069): a governor's project request opens on its colony's planet screen, where Alter opens the plan sheet with the project asked for, over the plan last sent, and sending the plan answers the request as one act. Built and tested, not run.
 
 **Not started.**
 - The rest of stage B (2.2).

@@ -143,6 +143,11 @@ std::vector<RailItem> RequestRailItems(const SeatFeed& _feed)
     }
     item.lightLeft = reading.report.about.drafted;
     item.jump = {RailJump::Kind::Request, reading.report.request};
+    if (reading.report.about.kind == RequestKind::Project)
+    {
+      // A project is altered on its colony's plan sheet (SB.9), so its sheet opens on the colony's planet screen.
+      item.jump.body = reading.report.body;
+    }
     items.push_back(std::move(item));
   }
   return items;
@@ -173,6 +178,11 @@ std::optional<RequestCard> RequestCardFor(const SeatFeed& _feed, const SeatOrder
   if (card.drafted.has_value() && card.drafted->kind == CommonLogic::OrderKind::SendCargo)
   {
     card.alterable = true;
+  }
+  else if (card.drafted.has_value() && card.drafted->kind == CommonLogic::OrderKind::SetPlan && _here != nullptr)
+  {
+    // A project is altered on the plan sheet, which only the colony's own planet screen has (SB.9).
+    card.alterable = _here->region == card.drafted->recipient;
   }
   else if (card.drafted.has_value() && card.drafted->kind == CommonLogic::OrderKind::SendShip && _here != nullptr &&
            _here->region == card.drafted->recipient)
