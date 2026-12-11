@@ -27,12 +27,15 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(premise.subject);
   operation.Serialize(_archive);
   _archive.Value(site.index);
-  // An answer to a request takes the convoy's place, which it does not use (SB.6, ADR-059).
+  // An answer to a request takes the convoy's place, which it does not use (SB.6, ADR-059); a cargo's
+  // propellant takes the convoy's place too, and its materials the pool's (ADR-060).
   const bool answerOrder = kind == OrderKind::AnswerRequest;
-  std::uint32_t convoyOnDisk = answerOrder ? static_cast<std::uint32_t>(answer) : convoy;
+  const bool cargoOrder = kind == OrderKind::SendCargo;
+  std::uint32_t convoyOnDisk = answerOrder ? static_cast<std::uint32_t>(answer) : cargoOrder ? cargoPropellantTenths : convoy;
+  std::uint32_t poolOnDisk = cargoOrder ? cargoMaterialsTenths : pool;
   _archive.Value(convoyOnDisk);
   _archive.Value(hold);
-  _archive.Value(pool);
+  _archive.Value(poolOnDisk);
   // A plan takes the places of the fields it does not use, so that no byte moves (SB.5, ADR-056).
   const bool planOrder = kind == OrderKind::SetPlan || kind == OrderKind::SetSupplyRule;
   std::uint16_t towardOnDisk = planOrder ? plan.sendTo.index : toward.index;
@@ -68,8 +71,11 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   {
     opportunity = researchOrder || sendOrder || planOrder || answerOrder ? 0 : subject;
     request = answerOrder ? subject : 0;
-    convoy = answerOrder ? 0 : convoyOnDisk;
+    convoy = answerOrder || cargoOrder ? 0 : convoyOnDisk;
     answer = answerOrder ? static_cast<RequestAnswer>(convoyOnDisk) : RequestAnswer::None;
+    pool = cargoOrder ? 0 : poolOnDisk;
+    cargoMaterialsTenths = cargoOrder ? poolOnDisk : 0;
+    cargoPropellantTenths = cargoOrder ? convoyOnDisk : 0;
     research = researchOrder ? static_cast<ResearchItem>(subject) : ResearchItem::SettlerShip;
     temperament = sendOrder ? static_cast<Temperament>(subject) : Temperament::Steady;
     toward = planOrder ? PlaceId{} : PlaceId{towardOnDisk};

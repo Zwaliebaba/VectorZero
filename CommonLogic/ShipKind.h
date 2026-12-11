@@ -70,7 +70,9 @@ enum class SendRefusal : std::uint8_t
   Settled,          // a founding where a settlement already stands, or a survey of a body with one of its empire's
   NoFlight,         // the flight cannot be planned
   GoodsShort,       // its base's region does not hold the flight's propellant above its reserve
-  Surveyed          // a survey of a body its empire has surveyed already (D233)
+  Surveyed,         // a survey of a body its empire has surveyed already (D233)
+  NoDestination,    // a cargo to a body with no settlement of its empire, or to one in its base's region (SB.6)
+  BadLoad           // a cargo of nothing, or of more than a freighter holds (SB.6)
 };
 
 /// Why a ship order may not be canceled.

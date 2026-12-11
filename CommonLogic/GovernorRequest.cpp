@@ -22,6 +22,7 @@ void GovernorRequest::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(module);
   _archive.Value(level);
   _archive.Value(good);
+  _archive.Value(cleared);
   if (static_cast<std::uint8_t>(kind) >= REQUEST_KIND_COUNT || static_cast<std::uint8_t>(state) >= REQUEST_STATE_COUNT ||
       static_cast<std::uint8_t>(answer) >= REQUEST_ANSWER_COUNT || static_cast<std::uint8_t>(module) >= MODULE_KIND_COUNT ||
       static_cast<std::uint8_t>(good) > static_cast<std::uint8_t>(Resource::Propellant) || heard < drafted ||

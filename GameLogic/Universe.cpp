@@ -57,8 +57,8 @@ constexpr std::size_t CHARTER_BYTES = 4 + 1;
 constexpr std::size_t SUPPLY_RULE_BYTES = 2 + 4 + 2;
 constexpr std::size_t HAUL_BYTES = 4 + 4 + 1;
 // A governor's request: its kind, region and seat, two times, its state and answer, the raid's contact,
-// points and arrival, the project's module and level, and the good (SB.6).
-constexpr std::size_t REQUEST_BYTES = 1 + 2 + 2 + 8 + 8 + 1 + 1 + 2 + 4 + 8 + 1 + 4 + 1;
+// points and arrival, the project's module and level, the good and whether its condition cleared (SB.6).
+constexpr std::size_t REQUEST_BYTES = 1 + 2 + 2 + 8 + 8 + 1 + 1 + 2 + 4 + 8 + 1 + 4 + 1 + 1;
 
 // A governor: its region, the count of its situations, its buy-offs, rationing, its last summary,
 // the presence of its next reassessment, and the counts of its purchases and its builds. A convoy:
@@ -1621,6 +1621,51 @@ std::optional<CommonLogic::OrderRequest> Universe::DraftedOrderFor(std::uint32_t
     }
     return order;
   case CommonLogic::RequestKind::Goods:
+  {
+    // The first freighter docked at its own base, in another region of the colony's empire, with up to
+    // half its hold of each good from above that region's reserves, its flight paid as well: the
+    // stage-B model's convoy.
+    const CommonLogic::EmpireId empire = m_world.PlaceAt(request.region).empire;
+    const CommonLogic::BodyId to = m_world.PlaceAt(request.region).body;
+    for (std::uint32_t index = 0; index < m_ships.size(); ++index)
+    {
+      const Ship& freighter = m_ships[index];
+      if (freighter.kind != CommonLogic::ShipKind::Freighter || freighter.empire != empire || freighter.state != ShipState::Docked ||
+          freighter.outpost >= m_outposts.size())
+      {
+        continue;
+      }
+      const CommonLogic::PlaceId base = RegionOf(m_outposts[freighter.outpost]);
+      const std::optional<SettlementId> at = m_world.SettlementAtBody(freighter.body);
+      const std::optional<std::uint32_t> materials = StoreOf(base, CommonLogic::Resource::Materials);
+      const std::optional<std::uint32_t> propellant = StoreOf(base, CommonLogic::Resource::Propellant);
+      const std::optional<CommonLogic::Flight> flight =
+        CommonLogic::PlanFlight(System(), freighter.body, to, m_now, {CommonLogic::FREIGHTER_THRUST_MILLI_G, std::nullopt});
+      if (base == request.region || !at.has_value() || m_world.SettlementAt(*at).region != base || !materials.has_value() ||
+          !propellant.has_value() || !flight.has_value())
+      {
+        continue;
+      }
+      const std::int64_t half = CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TENTHS_PER_UNIT / 2;
+      const std::int64_t spareMaterials = PoolAmountTenths(*materials) - PoolReserveTenths(*materials);
+      const std::int64_t spareFuel =
+        PoolAmountTenths(*propellant) - PoolReserveTenths(*propellant) - ShipFlightChargeTenths(freighter, *flight);
+      const std::int64_t materialsTenths = std::clamp<std::int64_t>(spareMaterials, 0, half);
+      const std::int64_t propellantTenths = std::clamp<std::int64_t>(spareFuel, 0, half);
+      if (spareFuel < 0 || materialsTenths + propellantTenths <= 0)
+      {
+        return std::nullopt;
+      }
+      order.kind = CommonLogic::OrderKind::SendCargo;
+      order.recipient = base;
+      order.ship = index;
+      order.site = to;
+      order.cargoMaterialsTenths = static_cast<std::uint32_t>(materialsTenths);
+      order.cargoPropellantTenths = static_cast<std::uint32_t>(propellantTenths);
+      return order;
+    }
+    return std::nullopt;
+  }
   case CommonLogic::RequestKind::Found:
     break;
   }
@@ -1744,11 +1789,18 @@ bool Universe::LoadFreighter(std::uint32_t _ship)
     return false;
   }
 
-  Deliver(*propellant, -chargeTenths);
+  StartHaul(_ship, to, {*materials, *propellant}, {*toMaterials, *toPropellant}, {materialsTenths, propellantTenths}, chargeTenths);
+  return true;
+}
+
+void Universe::StartHaul(std::uint32_t _ship, CommonLogic::BodyId _to, std::array<std::uint32_t, 2> _from,
+                         std::array<std::uint32_t, 2> _into, std::array<std::int64_t, 2> _loadTenths, std::int64_t _chargeTenths)
+{
+  const Ship& ship = m_ships[_ship];
+  Deliver(_from[1], -_chargeTenths);
   const auto first = static_cast<std::uint32_t>(m_convoys.size());
   std::uint8_t count = 0;
-  for (const auto& [from, into, amount] :
-       {std::tuple{*materials, *toMaterials, materialsTenths}, std::tuple{*propellant, *toPropellant, propellantTenths}})
+  for (const auto& [from, into, amount] : {std::tuple{_from[0], _into[0], _loadTenths[0]}, std::tuple{_from[1], _into[1], _loadTenths[1]}})
   {
     if (amount <= 0)
     {
@@ -1757,7 +1809,7 @@ bool Universe::LoadFreighter(std::uint32_t _ship)
     Convoy convoy;
     convoy.empire = ship.empire;
     convoy.from = ship.body;
-    convoy.to = to;
+    convoy.to = _to;
     convoy.fromPool = from;
     convoy.toPool = into;
     convoy.loadedTenths = amount;
@@ -1779,7 +1831,68 @@ bool Universe::LoadFreighter(std::uint32_t _ship)
     m_ships[_ship].state = ShipState::Hauling;
   }
   ReportOutposts(RegionOf(m_outposts[ship.outpost])); // its base's report shows it under way (ADR-034)
-  return true;
+}
+
+std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>
+Universe::SendCargo(std::uint32_t _ship, CommonLogic::BodyId _to, std::int64_t _materialsTenths, std::int64_t _propellantTenths)
+{
+  using CommonLogic::SendRefusal;
+  const auto refused = [](SendRefusal _refusal) { return std::expected<CommonLogic::SimTime, SendRefusal>{std::unexpect, _refusal}; };
+  if (_ship >= m_ships.size() || m_ships[_ship].state == ShipState::Gone || m_ships[_ship].outpost >= m_outposts.size())
+  {
+    return refused(SendRefusal::NoSuchShip);
+  }
+  const Ship& ship = m_ships[_ship];
+  if (ship.state != ShipState::Docked)
+  {
+    return refused(SendRefusal::NotDocked);
+  }
+  if (_to.index >= System().BodyCount())
+  {
+    return refused(SendRefusal::NoSuchBody);
+  }
+  if (ship.body == _to)
+  {
+    return refused(SendRefusal::AlreadyThere);
+  }
+  // A freighter at its own base carries a cargo to a settlement of its empire in another region (SB.6).
+  const CommonLogic::PlaceId region = RegionOf(m_outposts[ship.outpost]);
+  const std::optional<SettlementId> at = m_world.SettlementAtBody(ship.body);
+  if (ship.kind != CommonLogic::ShipKind::Freighter || !at.has_value() || m_world.SettlementAt(*at).region != region)
+  {
+    return refused(SendRefusal::WrongKind);
+  }
+  const std::optional<SettlementId> there = m_world.SettlementAtBody(_to);
+  if (!there.has_value() || m_world.SettlementAt(*there).empire != ship.empire || m_world.SettlementAt(*there).region == region)
+  {
+    return refused(SendRefusal::NoDestination);
+  }
+  const std::int64_t holdTenths = CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TENTHS_PER_UNIT;
+  if (_materialsTenths < 0 || _propellantTenths < 0 || _materialsTenths + _propellantTenths <= 0 ||
+      _materialsTenths + _propellantTenths > holdTenths)
+  {
+    return refused(SendRefusal::BadLoad);
+  }
+  const CommonLogic::PlaceId toRegion = m_world.SettlementAt(*there).region;
+  const std::optional<std::uint32_t> materials = StoreOf(region, CommonLogic::Resource::Materials);
+  const std::optional<std::uint32_t> propellant = StoreOf(region, CommonLogic::Resource::Propellant);
+  const std::optional<std::uint32_t> toMaterials = StoreOf(toRegion, CommonLogic::Resource::Materials);
+  const std::optional<std::uint32_t> toPropellant = StoreOf(toRegion, CommonLogic::Resource::Propellant);
+  const std::optional<CommonLogic::Flight> flight =
+    CommonLogic::PlanFlight(System(), ship.body, _to, m_now, {CommonLogic::FREIGHTER_THRUST_MILLI_G, std::nullopt});
+  if (!flight.has_value() || !materials.has_value() || !propellant.has_value() || !toMaterials.has_value() || !toPropellant.has_value())
+  {
+    return refused(SendRefusal::NoFlight);
+  }
+  // The cargo and the flight come from above the reserves, as the seat's own spending does.
+  const std::int64_t chargeTenths = ShipFlightChargeTenths(ship, *flight);
+  if (PoolAmountTenths(*materials) - PoolReserveTenths(*materials) < _materialsTenths ||
+      PoolAmountTenths(*propellant) - PoolReserveTenths(*propellant) < _propellantTenths + chargeTenths)
+  {
+    return refused(SendRefusal::GoodsShort);
+  }
+  StartHaul(_ship, _to, {*materials, *propellant}, {*toMaterials, *toPropellant}, {_materialsTenths, _propellantTenths}, chargeTenths);
+  return flight->arrival;
 }
 
 void Universe::FreighterDocked(std::uint32_t _ship)
@@ -3128,6 +3241,7 @@ void Universe::Fire(const Event& _event)
         governor != nullptr && SupplyRuleOf(governor->Region()).has_value())
     {
       const CommonLogic::PlaceId region = governor->Region();
+      governor->AskForGoods(*this);
       governor->BuildByPlan(*this);
       ServeFreighters(region);
       static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GOVERNOR_LOOKS_EVERY_MINUTES),

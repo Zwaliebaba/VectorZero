@@ -839,6 +839,14 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
     order.opportunity = 0;
     order.convoy = 0;
   }
+  // A cargo keeps its load, in the places of the pool and the convoy (ADR-060).
+  if (_request.kind == CommonLogic::OrderKind::SendCargo)
+  {
+    order.cargoMaterialsTenths = _request.cargoMaterialsTenths;
+    order.cargoPropellantTenths = _request.cargoPropellantTenths;
+    order.pool = 0;
+    order.convoy = 0;
+  }
   const PlaceId seatPlace = m_seats[_seat.index];
   m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));
   Send(order, PlacePositionAt(seatPlace, _now.InSeconds()), seatPlace, _request.recipient, _now, _delayScaleHundredths, _queue);

@@ -422,6 +422,39 @@ void Governor::AskOnSighting(Universe& _universe)
   }
 }
 
+void Governor::AskForGoods(Universe& _universe)
+{
+  if (_universe.ColonyOf(m_region) == nullptr)
+  {
+    return;
+  }
+  const std::optional<std::uint32_t> materials = _universe.StoreOf(m_region, CommonLogic::Resource::Materials);
+  const std::optional<std::uint32_t> propellant = _universe.StoreOf(m_region, CommonLogic::Resource::Propellant);
+  if (!materials.has_value() || !propellant.has_value())
+  {
+    return;
+  }
+  const auto below = [&](std::uint32_t _pool) { return _universe.PoolAmountTenths(_pool) < _universe.PoolReserveTenths(_pool); };
+  const bool materialsLow = below(*materials);
+  const bool low = materialsLow || below(*propellant);
+  bool asked = false;
+  for (CommonLogic::GovernorRequest& request : _universe.m_requests)
+  {
+    if (request.region == m_region && request.kind == CommonLogic::RequestKind::Goods && !request.cleared)
+    {
+      request.cleared = !low;
+      asked = asked || low;
+    }
+  }
+  if (low && !asked)
+  {
+    CommonLogic::GovernorRequest request;
+    request.kind = CommonLogic::RequestKind::Goods;
+    request.good = materialsLow ? CommonLogic::Resource::Materials : CommonLogic::Resource::Propellant;
+    static_cast<void>(_universe.DraftRequest(m_region, request));
+  }
+}
+
 void Governor::AskForANewProject(Universe& _universe, CommonLogic::ModuleKind _kind, std::int32_t _level)
 {
   const Colony* colony = _universe.ColonyOf(m_region);
@@ -1141,6 +1174,22 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     // there, and for a rule it cannot take, the order lapses.
     lapsed = !_universe.SetSupplyRule(m_region, _order.plan.keepDays, _order.plan.sendTo);
     break;
+  case CommonLogic::OrderKind::SendCargo:
+  {
+    // A freighter of an outpost of this region carries the cargo the seat sent, if it may now (SB.6).
+    const std::span<const Ship> ships = _universe.Ships();
+    const bool ours = _order.ship < ships.size() && ships[_order.ship].outpost < _universe.m_outposts.size() &&
+                      _universe.RegionOf(_universe.m_outposts[ships[_order.ship].outpost]) == m_region;
+    const std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal> sent =
+      ours ? _universe.SendCargo(_order.ship, _order.site, _order.cargoMaterialsTenths, _order.cargoPropellantTenths)
+           : std::expected<CommonLogic::SimTime, CommonLogic::SendRefusal>{std::unexpect, CommonLogic::SendRefusal::NoSuchShip};
+    if (!sent.has_value())
+    {
+      sendRefusal = sent.error();
+      lapsed = true;
+    }
+    break;
+  }
   case CommonLogic::OrderKind::AnswerRequest:
     // The seat's answer reaches the governor, which marks its request answered (D114, SB.6). It asks
     // again only once the request's condition has cleared.
