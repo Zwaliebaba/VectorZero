@@ -470,8 +470,8 @@ struct BaseOrders
   /// Every send that fits _request: each docked ship of the base to each body, on each errand its kind
   /// does, allowed or not (SA.3, D166).
   std::function<std::vector<SendOption>(const SendRequest&)> sendOptions;
-  /// Sends _ship to _to on _errand, a settler that founds a colony with a governor of _temperament
-  /// (OrderKind::SendShip). True when the order was sent.
+  /// Sends _ship to _to on _errand, with a governor of _temperament where it founds a colony or
+  /// carries a new governor to one (OrderKind::SendShip). True when the order was sent.
   std::function<bool(std::uint32_t, CommonLogic::BodyId, CommonLogic::ShipErrand, CommonLogic::Temperament)> sendShip;
 
   /// Every module that could go on _site: its next level, allowed or not.

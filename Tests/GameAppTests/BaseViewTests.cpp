@@ -1350,6 +1350,81 @@ public:
     Assert::IsTrue(sent.size() == 1 && sent[0].temperament == CommonLogic::Temperament::Bold);
   }
 
+  TEST_METHOD(AShipFromHomeCarriesANewGovernor)
+  {
+    // SB.7, D113, D157: a ship of the home base docked at home is offered a new governor of each
+    // temperament for each colony the seat has heard from, with no colony's cargo, and the send
+    // carries the temperament. Nothing is offered to a body without a colony, nor away from home.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::BodyId cradle{0};
+    const CommonLogic::BodyId veil{1};
+    const CommonLogic::BodyId marrow{2};
+    report.body = cradle;
+    report.state.atHome = true;
+    report.fleet.push_back(
+      {7, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Docked, cradle, cradle, std::nullopt, CommonLogic::ShipErrand::Move});
+    CommonLogic::PlaceView view;
+    CommonLogic::OutpostReport colony = report;
+    colony.outpost = report.outpost + 1;
+    colony.region = CommonLogic::PlaceId{static_cast<std::uint16_t>(report.region.index + 1)};
+    colony.body = marrow;
+    colony.state.atHome = false;
+    colony.fleet.clear();
+    CommonLogic::Message heard;
+    heard.payload = colony;
+    view.Receive(heard, report.asOf);
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.system = &valen;
+    names.view = &view;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    const auto governs = [&](CommonLogic::BodyId _to)
+    {
+      std::vector<GameApp::SendOption> options = feed.SendOptions({7, _to}, report.asOf);
+      std::erase_if(options, [](const GameApp::SendOption& _option) { return _option.errand != CommonLogic::ShipErrand::Govern; });
+      return options;
+    };
+
+    const std::vector<GameApp::SendOption> toMarrow = governs(marrow);
+    Assert::AreEqual(std::size_t{CommonLogic::TEMPERAMENT_COUNT}, toMarrow.size());
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+      valen, cradle, marrow, report.asOf, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+    Assert::IsTrue(flight.has_value());
+    const std::int64_t propellant = CommonLogic::PropellantChargeTenths(
+      flight.value_or(CommonLogic::Flight{}), std::max(1, CommonLogic::ShipStrengthPoints(CommonLogic::ShipKind::Survey)));
+    for (std::size_t index = 0; index < toMarrow.size(); ++index)
+    {
+      Assert::IsTrue(toMarrow[index].temperament == CommonLogic::TEMPERAMENTS[index]);
+      Assert::IsFalse(toMarrow[index].refusal.has_value());
+      Assert::AreEqual(std::int64_t{0}, toMarrow[index].materialsTenths);
+      Assert::AreEqual(propellant, toMarrow[index].propellantTenths);
+    }
+    Assert::AreEqual(std::wstring(L"Carry a bold governor to Marrow"), GameApp::SendErrandText(toMarrow[2]));
+    Assert::IsTrue(governs(veil).empty(), L"Veil holds no colony");
+
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
+    Assert::IsTrue(orders.SendShip(7, marrow, CommonLogic::ShipErrand::Govern, CommonLogic::Temperament::Cautious));
+    Assert::IsTrue(sent.size() == 1 && sent[0].errand == CommonLogic::ShipErrand::Govern &&
+                   sent[0].temperament == CommonLogic::Temperament::Cautious);
+
+    // Docked away from home, the ship carries none.
+    report.fleet[0].body = veil;
+    report.fleet[0].to = veil;
+    report.asOf = report.asOf + CommonLogic::SimDuration::Seconds(1);
+    feed.Read(report, report.asOf);
+    Assert::IsTrue(governs(marrow).empty(), L"Not docked at home");
+  }
+
   TEST_METHOD(AColonysBaseIsItsGovernors)
   {
     // SB.3, D101: the seat builds nothing at a governed colony's base; every offer says why.
