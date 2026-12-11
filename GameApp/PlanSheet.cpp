@@ -144,6 +144,11 @@ PlanSheetResult PlanSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     m_edit.keepDays = days[static_cast<std::size_t>(std::clamp<std::ptrdiff_t>(index + step, 0, std::ssize(days) - 1))];
   }
   y += spacing * 0.5f;
+  if (m_answering.has_value())
+  {
+    y += _ui.Label({page.left, y, page.right, page.bottom}, L"Its governor asked for this project. Sending the plan answers the request.",
+                   _ui.Body(), theme.needs);
+  }
   if (!_lands.empty())
   {
     _ui.Label({page.left, y, page.right, page.bottom}, _lands, _ui.Body(), theme.text);

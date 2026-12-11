@@ -779,7 +779,7 @@ public:
     Assert::AreEqual(std::size_t{1}, items.size());
     Assert::IsTrue(items[0].section == RailSection::Decision && !items[0].decideBy.has_value());
     Assert::AreEqual(std::wstring(L"Marrow asks for a new project"), items[0].title);
-    Assert::IsTrue(items[0].jump == GameApp::RailJump{GameApp::RailJump::Kind::Request, 2});
+    Assert::IsTrue(items[0].jump == GameApp::RailJump{GameApp::RailJump::Kind::Request, 2, report.body});
 
     // Its card: the drafted plan, and Send carries the order and then the answer.
     GameApp::BaseOrders orders;
@@ -833,6 +833,30 @@ public:
     Assert::AreEqual(std::size_t{1}, bench.sent.size());
     Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::AnswerRequest &&
                    bench.sent[0].answer == CommonLogic::RequestAnswer::Refused && bench.sent[0].request == 0);
+  }
+
+  TEST_METHOD(AProjectIsAlteredOnlyOverItsOwnColony)
+  {
+    // SB.9: a project is altered on its colony's plan sheet, so its sheet opens on the colony's planet
+    // screen, and only there does it offer Alter. Other requests open on the screen they are tapped on.
+    RaidBench bench;
+    const CommonLogic::RequestReport project = HearRequest(bench, 2, CommonLogic::RequestKind::Project);
+    static_cast<void>(HearRequest(bench, 1, CommonLogic::RequestKind::Reinforcements));
+    for (const RailItem& item : GameApp::RequestRailItems(bench.Feed()))
+    {
+      Assert::IsTrue(item.jump.index == 2 ? item.jump.body == project.body : !item.jump.body.has_value());
+    }
+    CommonLogic::OutpostReport colony;
+    colony.region = COLONY;
+    colony.body = project.body;
+    CommonLogic::OutpostReport home = colony;
+    home.region = RaidBench::REGION;
+    const std::optional<GameApp::RequestCard> there = GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 2, RaidBench::START, &colony);
+    const std::optional<GameApp::RequestCard> elsewhere = GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 2, RaidBench::START, &home);
+    const std::optional<GameApp::RequestCard> nowhere = GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 2, RaidBench::START);
+    Assert::IsTrue(there.has_value() && there->drafted.has_value() && there->alterable);
+    Assert::IsTrue(elsewhere.has_value() && !elsewhere->alterable);
+    Assert::IsTrue(nowhere.has_value() && !nowhere->alterable);
   }
 
   TEST_METHOD(AGuardIsAlteredOnlyOverItsOwnBase)
@@ -2021,6 +2045,108 @@ public:
     static_cast<void>(harness.Tap(L"Undo"));
     static_cast<void>(harness.Tap(L"Send to the governor"));
     Assert::IsTrue(sent.empty());
+  }
+
+  /// A project request's card, its plan drafted to Depot 2, as RequestCardFor gives it over its colony.
+  [[nodiscard]] static GameApp::RequestCard ProjectCard(std::uint32_t _request, bool _answerable)
+  {
+    GameApp::RequestCard card;
+    card.request = _request;
+    card.kind = CommonLogic::RequestKind::Project;
+    card.title = L"Marrow asks for a new project";
+    CommonLogic::OrderRequest plan;
+    plan.kind = CommonLogic::OrderKind::SetPlan;
+    plan.recipient = CommonLogic::PlaceId{2};
+    plan.plan.sendTo = CommonLogic::PlaceId{1};
+    plan.plan.project = ModuleKind::Depot;
+    plan.plan.projectLevel = 2;
+    card.drafted = plan;
+    card.answerable = _answerable;
+    card.alterable = true;
+    return card;
+  }
+
+  TEST_METHOD(AlterOnAProjectSendsThePlanAndAnswers)
+  {
+    // SB.9, D243: Alter on a project opens the colony's plan sheet with the project asked for, over the
+    // plan last sent rather than the one the governor drafted from; what it sends answers the request.
+    BaseHarness harness(BASE_TABLET);
+    CommonLogic::GovernorPlan arm;
+    arm.dial = CommonLogic::Dial::Arm;
+    arm.sendTo = CommonLogic::PlaceId{1};
+    Govern(harness, arm);
+    std::vector<std::pair<std::uint32_t, CommonLogic::OrderRequest>> answered;
+    std::vector<CommonLogic::GovernorPlan> alone;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.requestCard = [](std::uint32_t _request) -> std::optional<GameApp::RequestCard> { return ProjectCard(_request, true); };
+        _orders.sendForRequest = [&](std::uint32_t _request, const CommonLogic::OrderRequest& _order)
+        {
+          answered.emplace_back(_request, _order);
+          return true;
+        };
+        _orders.setPlan = [&](const CommonLogic::GovernorPlan& _plan)
+        {
+          alone.push_back(_plan);
+          return true;
+        };
+      });
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Request, 7});
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.Tap(L"Alter"));
+    Assert::IsTrue(harness.Screen().PlanOpen() && !harness.Screen().Requesting().has_value());
+    Assert::IsTrue(harness.Shows(L"Its governor asked for this project. Sending the plan answers the request."));
+    Assert::IsTrue(harness.Screen().PlanEdit().project == ModuleKind::Depot && harness.Screen().PlanEdit().projectLevel == 2);
+    Assert::IsTrue(harness.Screen().PlanEdit().dial == CommonLogic::Dial::Arm, L"Over the plan last sent");
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("plan-sheet-level", 1)));
+    static_cast<void>(harness.Tap(L"Send to the governor"));
+    Assert::IsTrue(alone.empty());
+    Assert::AreEqual(std::size_t{1}, answered.size());
+    const auto& [request, order] = answered[0];
+    Assert::AreEqual(7u, request);
+    Assert::IsTrue(order.kind == CommonLogic::OrderKind::SetPlan && order.recipient == CommonLogic::PlaceId{2});
+    Assert::IsTrue(order.plan.dial == CommonLogic::Dial::Arm && order.plan.project == ModuleKind::Depot && order.plan.projectLevel == 3);
+    Assert::IsFalse(harness.Screen().PlanOpen());
+
+    // Opened from the plan's line, the sheet answers nothing.
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-plan")));
+    Assert::IsTrue(harness.Screen().PlanOpen());
+    Assert::IsFalse(harness.Shows(L"Its governor asked for this project."));
+  }
+
+  TEST_METHOD(APlanAlteredFromARequestAnsweredMeanwhileGoesAlone)
+  {
+    // SB.9: if the request was answered while its plan was edited, the plan is sent alone, and no second answer.
+    BaseHarness harness(BASE_TABLET);
+    Govern(harness);
+    bool answerable = true;
+    std::size_t answers = 0;
+    std::vector<CommonLogic::GovernorPlan> alone;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.requestCard = [&](std::uint32_t _request) -> std::optional<GameApp::RequestCard>
+        { return ProjectCard(_request, answerable); };
+        _orders.sendForRequest = [&](std::uint32_t, const CommonLogic::OrderRequest&)
+        {
+          ++answers;
+          return true;
+        };
+        _orders.setPlan = [&](const CommonLogic::GovernorPlan& _plan)
+        {
+          alone.push_back(_plan);
+          return true;
+        };
+      });
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Request, 7});
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.Tap(L"Alter"));
+    answerable = false;
+    static_cast<void>(harness.Tap(L"Send to the governor"));
+    Assert::AreEqual(std::size_t{0}, answers);
+    Assert::AreEqual(std::size_t{1}, alone.size());
+    Assert::IsTrue(alone[0].project == ModuleKind::Depot && alone[0].projectLevel == 2);
   }
 
   TEST_METHOD(NoSiteOfAGovernedColonyTakesABuild)

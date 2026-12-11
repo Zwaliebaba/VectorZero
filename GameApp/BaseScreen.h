@@ -121,6 +121,11 @@ public:
   {
     return m_plan.IsOpen();
   }
+  /// The plan as edited on the plan sheet (SB.9).
+  [[nodiscard]] const CommonLogic::GovernorPlan& PlanEdit() const noexcept
+  {
+    return m_plan.Edit();
+  }
   /// The request whose sheet is open, while one is (SB.6).
   [[nodiscard]] std::optional<std::uint32_t> Requesting() const noexcept
   {

@@ -40,5 +40,5 @@ The mockups (`Design/Mockups/Overhaul/`) draw a standing plan panel beside the b
 
 ## Not done here
 
-- **A project request's Alter.** SB.6's request card for a change of project has no editor (ADR-062). Opening the plan sheet from it, with the project drafted, is SB.9's second part.
+- **A project request's Alter.** SB.6's request card for a change of project has no editor (ADR-062). Opening the plan sheet from it is SB.9's second part (ADR-069).
 - **The run on x64 and the ARM64 tablet** that SB.9's row asks for is the owner's.

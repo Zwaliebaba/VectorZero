@@ -228,6 +228,22 @@ void DrawQueuePlace(NeuronClient::Ui& _ui, Point _at, float _mark, std::size_t _
   return what;
 }
 
+/// Sends _plan to the colony's governor: with the answer to _request when the sheet was opened from it
+/// and it is still unanswered (SB.9), or else alone.
+[[nodiscard]] bool SendPlan(const BaseOrders& _orders, const CommonLogic::GovernorPlan& _plan, std::optional<std::uint32_t> _request)
+{
+  if (_request.has_value())
+  {
+    if (const std::optional<RequestCard> card = _orders.RequestCardFor(*_request);
+        card.has_value() && card->answerable && card->drafted.has_value() && card->drafted->kind == CommonLogic::OrderKind::SetPlan)
+    {
+      CommonLogic::OrderRequest order = *card->drafted;
+      order.plan = _plan;
+      return _orders.SendForRequest(*_request, order);
+    }
+  }
+  return _orders.SetPlan(_plan);
+}
 } // namespace
 
 std::vector<BaseScreen::QueueRow> BaseScreen::QueueRows(const BaseSnapshot& _base, bool _landscape)
@@ -728,6 +744,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
         OpenSend(*sheet.alterShip);
         m_sendAnswers = request;
       }
+      else if (sheet.alterPlan.has_value() && _base.plan.has_value())
+      {
+        // Alter on a project opens the colony's plan sheet with it; the plan it sends answers the request (SB.9).
+        m_request.Close();
+        m_plan.OpenAnswering(*_base.plan, *sheet.alterPlan, request);
+      }
       if (sheet.close)
       {
         m_request.Close();
@@ -744,7 +766,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     else
     {
       const PlanSheetResult sheet = m_plan.Show(_ui, *sheetArea, *_base.plan, _orders.PlanLands());
-      if (sheet.send.has_value() && _orders.SetPlan(*sheet.send))
+      if (sheet.send.has_value() && SendPlan(_orders, *sheet.send, m_plan.Answering()))
       {
         result.queued = true;
         m_plan.Close();
