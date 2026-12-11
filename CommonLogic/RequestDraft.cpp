@@ -55,9 +55,7 @@ namespace
   for (const OutpostReading& reading : _view.Outposts())
   {
     const OutpostReport& base = reading.report;
-    const StoreReport* materials = base.Store(Resource::Materials);
-    const StoreReport* propellant = base.Store(Resource::Propellant);
-    if (base.region == _report.about.region || materials == nullptr || propellant == nullptr)
+    if (base.region == _report.about.region)
     {
       continue;
     }
@@ -67,20 +65,17 @@ namespace
       {
         continue;
       }
-      const std::optional<Flight> flight = PlanFlight(_system, ship.body, _report.body, _now, {FREIGHTER_THRUST_MILLI_G, std::nullopt});
-      if (!flight.has_value())
+      const std::optional<CargoLimits> limits = CargoLimitsFor(base, ship, _report.body, _system, _now);
+      if (!limits.has_value())
       {
         continue;
       }
       // The stage-B model's convoy: up to half a hold of each good, from above the reserves, and the
       // flight paid from the propellant as the server will charge it.
       const std::int64_t half = CONVOY_LOAD_UNITS * TENTHS_PER_UNIT / 2;
-      const std::int64_t chargeTenths = PropellantChargeTenths(*flight, std::max(1, ShipStrengthPoints(ship.kind)));
-      const std::int64_t spareMaterials = materials->amountTenths - materials->reserveTenths;
-      const std::int64_t spareFuel = propellant->amountTenths - propellant->reserveTenths - chargeTenths;
-      const std::int64_t materialsTenths = std::clamp<std::int64_t>(spareMaterials, 0, half);
-      const std::int64_t propellantTenths = std::clamp<std::int64_t>(spareFuel, 0, half);
-      if (spareFuel < 0 || materialsTenths + propellantTenths <= 0)
+      const std::int64_t materialsTenths = std::min(limits->materialsTenths, half);
+      const std::int64_t propellantTenths = std::min(limits->propellantTenths, half);
+      if (materialsTenths + propellantTenths <= 0)
       {
         return std::nullopt;
       }
@@ -98,6 +93,39 @@ namespace
 }
 
 } // namespace
+
+std::optional<CargoLimits> CargoLimitsFor(const OutpostReport& _base, const ShipReport& _ship, BodyId _to, const StarSystem& _system,
+                                          SimTime _now)
+{
+  const StoreReport* materials = _base.Store(Resource::Materials);
+  const StoreReport* propellant = _base.Store(Resource::Propellant);
+  const std::optional<Flight> flight = PlanFlight(_system, _ship.body, _to, _now, {FREIGHTER_THRUST_MILLI_G, std::nullopt});
+  if (materials == nullptr || propellant == nullptr || !flight.has_value())
+  {
+    return std::nullopt;
+  }
+  const std::int64_t hold = CONVOY_LOAD_UNITS * TENTHS_PER_UNIT;
+  const std::int64_t chargeTenths = PropellantChargeTenths(*flight, std::max(1, ShipStrengthPoints(_ship.kind)));
+  const std::int64_t spareFuel = propellant->amountTenths - propellant->reserveTenths - chargeTenths;
+  if (spareFuel < 0)
+  {
+    return std::nullopt; // it could not pay for its flight
+  }
+  return CargoLimits{std::clamp<std::int64_t>(materials->amountTenths - materials->reserveTenths, 0, hold), std::min(spareFuel, hold)};
+}
+
+std::optional<CargoLimits> CargoLimitsFor(const OrderRequest& _order, const PlaceView& _view, const StarSystem& _system, SimTime _now)
+{
+  for (const OutpostReading& reading : _view.Outposts())
+  {
+    const auto ship = std::ranges::find(reading.report.fleet, _order.ship, &ShipReport::ship);
+    if (reading.report.region == _order.recipient && ship != reading.report.fleet.end())
+    {
+      return CargoLimitsFor(reading.report, *ship, _order.site, _system, _now);
+    }
+  }
+  return std::nullopt;
+}
 
 std::optional<OrderRequest> DraftedOrderFor(const RequestReport& _report, const PlaceView& _view, const StarSystem& _system, SimTime _now)
 {

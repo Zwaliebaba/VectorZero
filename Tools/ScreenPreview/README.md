@@ -60,6 +60,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `base-run` | The base view over a real HostedRun of the first week a minute in, as the default launch opens on it (ADR-035, D138) |
 | `base-run-scout` | The same on day 3 at 10:10, six minutes after the scout is sighted: the rail's decision and its answer sheet (ADR-036) |
 | `base-run-assault` | The same on day 5 at 10:40, as the scout reaches Cradle: the siege, too soon for an answer (ADR-036) |
+| `base-run-requests` | The same on day 2 at 10:00, with two requests from a colony at Marrow told to the seat on top of the run's view: a project and goods (SB.6, ADR-062) |
 
 **Sizes:**
 

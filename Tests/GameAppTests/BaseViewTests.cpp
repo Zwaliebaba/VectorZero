@@ -18,6 +18,9 @@
 #include "PlaceView.h"
 #include "Pool.h"
 #include "RaidRail.h"
+#include "RequestDraft.h"
+#include "RequestRail.h"
+#include "RequestSheet.h"
 #include "ResearchTree.h"
 #include "SeatBrief.h"
 #include "Situation.h"
@@ -36,6 +39,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -129,7 +133,12 @@ public:
     m_draw.Clear();
     m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true}, _input}, m_draw);
     const GameApp::BaseSnapshot snapshot = m_fixture.Snapshot();
-    const GameApp::BaseScreenResult result = m_screen.Show(m_ui, m_ui.Bounds(), snapshot, m_fixture.Orders());
+    GameApp::BaseOrders orders = m_fixture.Orders();
+    if (m_amend)
+    {
+      m_amend(orders);
+    }
+    const GameApp::BaseScreenResult result = m_screen.Show(m_ui, m_ui.Bounds(), snapshot, orders);
     m_ui.End();
     return result;
   }
@@ -161,6 +170,23 @@ public:
   [[nodiscard]] bool Shows(std::wstring_view _text) const
   {
     return std::ranges::any_of(m_draw.Texts(), [_text](const NeuronClient::TextItem& _item) { return _item.text == _text; });
+  }
+
+  /// Changes the fixture's orders before each frame: a test's own halves, where the fixture has none.
+  void Amend(std::function<void(GameApp::BaseOrders&)> _amend)
+  {
+    m_amend = std::move(_amend);
+  }
+
+  /// A tap on the widget _id drawn in the last frame.
+  GameApp::BaseScreenResult TapTarget(NeuronClient::WidgetId _id)
+  {
+    const std::optional<NeuronClient::Rect> target = m_ui.TargetRect(_id);
+    if (!target.has_value())
+    {
+      throw std::logic_error("No widget with that id was drawn.");
+    }
+    return TapAt(target->Center());
   }
 
   /// A tap on the cross of the sheet open in the last frame (D234).
@@ -201,6 +227,7 @@ private:
   NeuronClient::Size m_viewport;
   BaseFixture m_fixture;
   GameApp::BaseScreen m_screen;
+  std::function<void(GameApp::BaseOrders&)> m_amend;
 };
 
 [[nodiscard]] RailItem Item(RailSection _section, std::wstring _title, std::optional<SimTime> _at = std::nullopt)
@@ -694,6 +721,298 @@ public:
     Assert::AreEqual(std::wstring(L"The trader's ship docked"), items[0].title);
     Assert::AreEqual(std::wstring(L"It brought 4 propellant and took 6 materials."), items[0].detail);
     Assert::IsTrue(items[0].at == traded.trade->docked);
+  }
+};
+
+// The rail's requests (D114, D243, SB.6, ADR-062): a governor's request heard is a decision until the
+// seat answers it; its sheet offers the drafted order to send as it is, alter or refuse.
+TEST_CLASS(RequestRailTests)
+{
+public:
+  static constexpr CommonLogic::PlaceId COLONY{1};
+
+  /// A request from the colony at Marrow, heard an hour before the bench's now.
+  static CommonLogic::RequestReport HearRequest(RaidBench& _bench, std::uint32_t _index, CommonLogic::RequestKind _kind)
+  {
+    CommonLogic::RequestReport report;
+    report.request = _index;
+    report.about.kind = _kind;
+    report.about.region = COLONY;
+    report.about.drafted = _bench.Now() - SimDuration::Hours(2);
+    report.about.heard = _bench.Now() - SimDuration::Hours(1);
+    report.about.module = CommonLogic::ModuleKind::Depot;
+    report.about.level = 2;
+    report.body = _bench.valen.FindBody("Marrow").value_or(CommonLogic::BodyId{});
+    CommonLogic::Message message;
+    message.payload = report;
+    _bench.view.Receive(message, report.about.heard);
+    return report;
+  }
+
+  /// The seat's answer to _request, recorded in its view as a sent order is.
+  static void RecordAnswer(RaidBench& _bench, std::uint32_t _request, CommonLogic::RequestAnswer _answer)
+  {
+    CommonLogic::Order order;
+    order.id = 40;
+    order.kind = CommonLogic::OrderKind::AnswerRequest;
+    order.recipient = COLONY;
+    order.request = _request;
+    order.answer = _answer;
+    _bench.view.Record(order, {});
+  }
+
+  TEST_METHOD(AHeardRequestIsADecisionUntilItIsAnswered)
+  {
+    RaidBench bench;
+    const CommonLogic::RequestReport report = HearRequest(bench, 2, CommonLogic::RequestKind::Project);
+    const std::vector<RailItem> items = GameApp::RequestRailItems(bench.Feed());
+    Assert::AreEqual(std::size_t{1}, items.size());
+    Assert::IsTrue(items[0].section == RailSection::Decision && !items[0].decideBy.has_value());
+    Assert::AreEqual(std::wstring(L"Marrow asks for a new project"), items[0].title);
+    Assert::IsTrue(items[0].jump == GameApp::RailJump{GameApp::RailJump::Kind::Request, 2});
+
+    // Its card: the drafted plan, and Send carries the order and then the answer.
+    GameApp::BaseOrders orders;
+    GameApp::AddRequestOrders(orders, bench.Feed(), bench.Orders(), RaidBench::START);
+    const std::optional<GameApp::RequestCard> card = orders.RequestCardFor(2);
+    if (!card.has_value() || !card->drafted.has_value())
+    {
+      Assert::Fail(L"The request has no card with a drafted order.");
+      return;
+    }
+    const CommonLogic::OrderRequest drafted = *card->drafted;
+    Assert::IsTrue(card->answerable && !card->lands.empty() && !card->offers.empty());
+    Assert::IsTrue(drafted.kind == CommonLogic::OrderKind::SetPlan && drafted.recipient == COLONY);
+    Assert::IsTrue(drafted.plan.project == CommonLogic::ModuleKind::Depot && drafted.plan.projectLevel == 2);
+    Assert::IsTrue(orders.SendForRequest(2, drafted));
+    Assert::AreEqual(std::size_t{2}, bench.sent.size());
+    Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::SetPlan);
+    Assert::IsTrue(bench.sent[1].kind == CommonLogic::OrderKind::AnswerRequest && bench.sent[1].request == 2 &&
+                   bench.sent[1].answer == CommonLogic::RequestAnswer::Sent && bench.sent[1].recipient == COLONY);
+    Assert::IsFalse(orders.RequestCardFor(3).has_value());
+
+    // Answered, it leaves the rail and is answered no more.
+    RecordAnswer(bench, report.request, CommonLogic::RequestAnswer::Sent);
+    Assert::IsTrue(GameApp::RequestRailItems(bench.Feed()).empty());
+    GameApp::BaseOrders later;
+    GameApp::AddRequestOrders(later, bench.Feed(), bench.Orders(), RaidBench::START);
+    const std::optional<GameApp::RequestCard> answered = later.RequestCardFor(2);
+    Assert::IsTrue(answered.has_value() && !answered->answerable);
+    Assert::IsFalse(later.SendForRequest(2, drafted));
+    Assert::IsFalse(later.AnswerRequest(2, CommonLogic::RequestAnswer::Refused));
+    Assert::AreEqual(std::size_t{2}, bench.sent.size());
+  }
+
+  TEST_METHOD(WithNothingToSendARequestCanOnlyBeRefused)
+  {
+    RaidBench bench;
+    static_cast<void>(HearRequest(bench, 0, CommonLogic::RequestKind::Goods));
+    GameApp::BaseOrders orders;
+    GameApp::AddRequestOrders(orders, bench.Feed(), bench.Orders(), RaidBench::START);
+    const std::optional<GameApp::RequestCard> card = orders.RequestCardFor(0);
+    if (!card.has_value())
+    {
+      Assert::Fail(L"The request has no card.");
+      return;
+    }
+    Assert::IsTrue(card->answerable && !card->drafted.has_value());
+    Assert::AreEqual(std::wstring(L"No freighter is docked at a base with goods to spare."), card->offers);
+    // A goods request takes no grant; a refusal goes alone.
+    Assert::IsFalse(orders.AnswerRequest(0, CommonLogic::RequestAnswer::Granted));
+    Assert::IsTrue(orders.AnswerRequest(0, CommonLogic::RequestAnswer::Refused));
+    Assert::AreEqual(std::size_t{1}, bench.sent.size());
+    Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::AnswerRequest &&
+                   bench.sent[0].answer == CommonLogic::RequestAnswer::Refused && bench.sent[0].request == 0);
+  }
+
+  TEST_METHOD(AGuardIsAlteredOnlyOverItsOwnBase)
+  {
+    RaidBench bench;
+    const CommonLogic::RequestReport report = HearRequest(bench, 1, CommonLogic::RequestKind::Reinforcements);
+    CommonLogic::OutpostReport home;
+    home.region = RaidBench::REGION;
+    home.body = bench.cradle;
+    home.fleet = {{.ship = 5, .kind = CommonLogic::ShipKind::Guard, .status = CommonLogic::ShipStatus::Docked, .body = bench.cradle}};
+    CommonLogic::Message message;
+    message.payload = home;
+    bench.view.Receive(message, bench.Now());
+
+    const std::optional<GameApp::RequestCard> card = GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 1, RaidBench::START, &home);
+    if (!card.has_value() || !card->drafted.has_value())
+    {
+      Assert::Fail(L"The request has no card with a drafted order.");
+      return;
+    }
+    const CommonLogic::OrderRequest& drafted = *card->drafted;
+    Assert::IsTrue(drafted.kind == CommonLogic::OrderKind::SendShip && drafted.ship == 5 && drafted.recipient == RaidBench::REGION &&
+                   drafted.site == report.body);
+    Assert::IsTrue(card->alterable);
+    // Over another base, or none, the send sheet would read another fleet: Send and Refuse only.
+    CommonLogic::OutpostReport colony = home;
+    colony.region = COLONY;
+    const std::optional<GameApp::RequestCard> elsewhere =
+      GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 1, RaidBench::START, &colony);
+    const std::optional<GameApp::RequestCard> nowhere = GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 1, RaidBench::START);
+    Assert::IsTrue(elsewhere.has_value() && !elsewhere->alterable);
+    Assert::IsTrue(nowhere.has_value() && !nowhere->alterable);
+  }
+
+  TEST_METHOD(AlterOnReinforcementsSendsFromTheSendSheetAndAnswers)
+  {
+    BaseHarness harness(BASE_DESKTOP);
+    const CommonLogic::BodyId marrow{3};
+    std::vector<std::uint32_t> shipsSent;
+    std::vector<std::pair<std::uint32_t, CommonLogic::RequestAnswer>> answers;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.requestCard = [marrow](std::uint32_t _request) -> std::optional<GameApp::RequestCard>
+        {
+          GameApp::RequestCard card;
+          card.request = _request;
+          card.title = L"Marrow asks for reinforcements";
+          CommonLogic::OrderRequest send;
+          send.kind = CommonLogic::OrderKind::SendShip;
+          send.ship = 5;
+          send.site = marrow;
+          card.drafted = send;
+          card.answerable = true;
+          card.alterable = true;
+          return card;
+        };
+        _orders.sendOptions = [marrow](const GameApp::SendRequest& _request)
+        {
+          GameApp::SendOption option;
+          option.ship = _request.ship.value_or(0);
+          option.kind = CommonLogic::ShipKind::Guard;
+          option.to = marrow;
+          option.toPlace = L"Marrow";
+          return std::vector<GameApp::SendOption>{option};
+        };
+        _orders.sendShip = [&](std::uint32_t _ship, CommonLogic::BodyId, CommonLogic::ShipErrand, CommonLogic::Temperament)
+        {
+          shipsSent.push_back(_ship);
+          return true;
+        };
+        _orders.answerRequest = [&](std::uint32_t _request, CommonLogic::RequestAnswer _answer)
+        {
+          answers.emplace_back(_request, _answer);
+          return true;
+        };
+      });
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Request, 7});
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.Tap(L"Alter"));
+    Assert::IsTrue(harness.Screen().Sending().has_value() && harness.Screen().Sending()->ship == 5u);
+    Assert::IsTrue(answers.empty());
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("send-sheet-send", 0)));
+    Assert::AreEqual(std::size_t{1}, shipsSent.size());
+    Assert::AreEqual(5u, shipsSent[0]);
+    Assert::AreEqual(std::size_t{1}, answers.size());
+    Assert::IsTrue(answers[0].first == 7 && answers[0].second == CommonLogic::RequestAnswer::Sent);
+  }
+
+  TEST_METHOD(AlterOnACargoSendsTheSplitLoad)
+  {
+    BaseHarness harness(BASE_DESKTOP);
+    std::vector<CommonLogic::OrderRequest> sent;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.requestCard = [](std::uint32_t _request) -> std::optional<GameApp::RequestCard>
+        {
+          GameApp::RequestCard card;
+          card.request = _request;
+          card.kind = CommonLogic::RequestKind::Goods;
+          card.title = L"Marrow asks for goods";
+          CommonLogic::OrderRequest cargo;
+          cargo.kind = CommonLogic::OrderKind::SendCargo;
+          cargo.ship = 2;
+          cargo.cargoMaterialsTenths = 50;
+          cargo.cargoPropellantTenths = 20;
+          card.drafted = cargo;
+          card.offers = L"Send a freighter.";
+          card.answerable = true;
+          card.alterable = true;
+          card.mostMaterialsTenths = 250;
+          card.mostPropellantTenths = 120;
+          return card;
+        };
+        _orders.sendForRequest = [&](std::uint32_t, const CommonLogic::OrderRequest& _order)
+        {
+          sent.push_back(_order);
+          return true;
+        };
+      });
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Request, 4});
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.Tap(L"Alter"));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("request-sheet-more", 0)));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("request-sheet-less", 1)));
+    Assert::IsTrue(sent.empty());
+    static_cast<void>(harness.Tap(L"Send"));
+    Assert::AreEqual(std::size_t{1}, sent.size());
+    Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::SendCargo && sent[0].ship == 2);
+    Assert::AreEqual(std::uint32_t{60}, sent[0].cargoMaterialsTenths);
+    Assert::AreEqual(std::uint32_t{10}, sent[0].cargoPropellantTenths);
+    Assert::IsFalse(harness.Screen().Requesting().has_value());
+  }
+
+  TEST_METHOD(TheCargoIsDraftedFromTheFirstBaseThatCanPayTheFlight)
+  {
+    RaidBench bench;
+    const CommonLogic::RequestReport report = HearRequest(bench, 0, CommonLogic::RequestKind::Goods);
+    const CommonLogic::BodyId veil = bench.valen.FindBody("Veil").value_or(CommonLogic::BodyId{});
+    // Two bases of the home region, each with a freighter docked: the first holds its propellant at
+    // its reserve, so it cannot pay the flight; the second has goods to spare.
+    const auto base = [&](std::uint32_t _outpost, CommonLogic::BodyId _body, std::uint32_t _ship, std::int64_t _propellantTenths)
+    {
+      CommonLogic::OutpostReport outpost;
+      outpost.outpost = _outpost;
+      outpost.region = RaidBench::REGION;
+      outpost.body = _body;
+      outpost.stores = {{.resource = CommonLogic::Resource::Materials, .amountTenths = 800, .reserveTenths = 200},
+                        {.resource = CommonLogic::Resource::Propellant, .amountTenths = _propellantTenths, .reserveTenths = 200}};
+      outpost.fleet = {{.ship = _ship, .kind = CommonLogic::ShipKind::Freighter, .status = CommonLogic::ShipStatus::Docked, .body = _body}};
+      CommonLogic::Message message;
+      message.payload = outpost;
+      bench.view.Receive(message, bench.Now());
+    };
+    base(0, bench.cradle, 1, 200);
+    base(1, veil, 2, 900);
+
+    const std::optional<CommonLogic::OrderRequest> drafted = CommonLogic::DraftedOrderFor(report, bench.view, bench.valen, bench.Now());
+    if (!drafted.has_value())
+    {
+      Assert::Fail(L"No cargo was drafted.");
+      return;
+    }
+    Assert::IsTrue(drafted->kind == CommonLogic::OrderKind::SendCargo);
+    Assert::AreEqual(std::uint32_t{2}, drafted->ship);
+    Assert::IsTrue(drafted->site == report.body && drafted->cargoMaterialsTenths > 0 && drafted->cargoPropellantTenths > 0);
+  }
+
+  TEST_METHOD(TheLoadSplitIsHeldToWhatTheBaseSparesAndToAHold)
+  {
+    GameApp::RequestCard card;
+    card.kind = CommonLogic::RequestKind::Goods;
+    CommonLogic::OrderRequest cargo;
+    cargo.kind = CommonLogic::OrderKind::SendCargo;
+    cargo.ship = 4;
+    cargo.cargoMaterialsTenths = 50;
+    cargo.cargoPropellantTenths = 20;
+    card.drafted = cargo;
+    card.mostMaterialsTenths = 250;
+    card.mostPropellantTenths = 120;
+    const std::int64_t hold = CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TENTHS_PER_UNIT;
+
+    CommonLogic::OrderRequest split = GameApp::RequestSheet::Split(card, 300, 300);
+    Assert::AreEqual(std::uint32_t{250}, split.cargoMaterialsTenths);
+    Assert::AreEqual(static_cast<std::uint32_t>(std::min<std::int64_t>(120, hold - 250)), split.cargoPropellantTenths);
+    Assert::IsTrue(split.kind == CommonLogic::OrderKind::SendCargo && split.ship == 4);
+    split = GameApp::RequestSheet::Split(card, -10, 70);
+    Assert::AreEqual(std::uint32_t{0}, split.cargoMaterialsTenths);
+    Assert::AreEqual(std::uint32_t{70}, split.cargoPropellantTenths);
   }
 };
 

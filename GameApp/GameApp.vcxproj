@@ -214,6 +214,8 @@
     <ClInclude Include="OutpostCues.h" />
     <ClInclude Include="PlainWords.h" />
     <ClInclude Include="RaidRail.h" />
+    <ClInclude Include="RequestRail.h" />
+    <ClInclude Include="RequestSheet.h" />
     <ClInclude Include="RunFile.h" />
     <ClInclude Include="RunHost.h" />
     <ClInclude Include="RunMarks.h" />
@@ -271,6 +273,8 @@
     <ClCompile Include="OutpostCues.cpp" />
     <ClCompile Include="PlainWords.cpp" />
     <ClCompile Include="RaidRail.cpp" />
+    <ClCompile Include="RequestRail.cpp" />
+    <ClCompile Include="RequestSheet.cpp" />
     <ClCompile Include="RunFile.cpp" />
     <ClCompile Include="RunMarks.cpp" />
     <ClCompile Include="SavePolicy.cpp" />

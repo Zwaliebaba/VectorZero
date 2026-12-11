@@ -50,4 +50,4 @@ On the Linux g++ shim on 11 December 2026, in SB.10's game with a colony on Marr
 
 ## Not done here
 
-- **The rail's cards (SB.6c, second part),** with send, alter and refuse. That part needs a run on x64 and on the ARM64 tablet. Alter opens the send sheet for reinforcements and a new load split for a cargo. A project has no plan editor on the client until SB.9's planet screen.
+- **The rail's cards,** with send, alter and refuse: ADR-062.

@@ -291,8 +291,10 @@ void BaseScreen::OpenSend(const SendRequest& _request) noexcept
   m_sheet.Close();
   m_answer.Close();
   m_offer.Close();
+  m_request.Close();
   m_selected.reset();
   m_send.Open(_request);
+  m_sendAnswers.reset();
 }
 
 void BaseScreen::FaceStar(float _right, float _up, float _toward) noexcept
@@ -314,6 +316,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_selected = _jump.index;
     m_answer.Close();
     m_offer.Close();
+    m_request.Close();
     m_send.Close();
     m_sheet.Open(_jump.index);
     break;
@@ -322,6 +325,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_selected.reset();
     m_sheet.Close();
     m_offer.Close();
+    m_request.Close();
     m_send.Close();
     m_answer.Open(_jump.index);
     break;
@@ -330,8 +334,18 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_selected.reset();
     m_sheet.Close();
     m_answer.Close();
+    m_request.Close();
     m_send.Close();
     m_offer.Open(_jump.index);
+    break;
+  case RailJump::Kind::Request:
+    // A governor's request opens its sheet where the site sheet would stand (SB.6, ADR-062).
+    m_selected.reset();
+    m_sheet.Close();
+    m_answer.Close();
+    m_offer.Close();
+    m_send.Close();
+    m_request.Open(_jump.index);
     break;
   case RailJump::Kind::Queue:
     m_markQueue = true;
@@ -346,6 +360,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_selected.reset();
     m_sheet.Close();
     m_offer.Close();
+    m_request.Close();
     m_send.Close();
     m_answer.OpenStanding(static_cast<CommonLogic::SituationKind>(_jump.index));
     break;
@@ -447,10 +462,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   {
     m_answer.Close();
     m_offer.Close();
+    m_request.Close();
     m_send.Close();
   }
   std::optional<Rect> sheetArea;
-  if (m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() || m_send.Request().has_value())
+  if (m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() || m_request.Request().has_value() ||
+      m_send.Request().has_value())
   {
     if (landscape)
     {
@@ -561,6 +578,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   const std::optional<CommonLogic::SituationKind> standingKind = m_answer.StandingKind();
   const std::optional<std::uint32_t> offering = m_offer.Opportunity();
   const std::optional<SendRequest> sending = m_send.Request();
+  const std::optional<std::uint32_t> requesting = m_request.Request();
   if (sheetArea.has_value() && sheetSite.has_value())
   {
     const std::uint32_t site = *sheetSite;
@@ -680,6 +698,35 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
     }
   }
+  else if (sheetArea.has_value() && requesting.has_value())
+  {
+    const std::uint32_t request = *requesting;
+    const std::optional<RequestCard> card = _orders.RequestCardFor(request);
+    if (!card.has_value())
+    {
+      m_request.Close();
+    }
+    else
+    {
+      const RequestSheetResult sheet = m_request.Show(_ui, *sheetArea, _base, *card);
+      if ((sheet.send.has_value() && _orders.SendForRequest(request, *sheet.send)) ||
+          (sheet.refuse && _orders.AnswerRequest(request, CommonLogic::RequestAnswer::Refused)))
+      {
+        result.queued = true;
+        m_request.Close();
+      }
+      else if (sheet.alterShip.has_value())
+      {
+        // Alter opens the drafted ship's send sheet; what it sends answers the request (D243).
+        OpenSend(*sheet.alterShip);
+        m_sendAnswers = request;
+      }
+      if (sheet.close)
+      {
+        m_request.Close();
+      }
+    }
+  }
   else if (sheetArea.has_value() && sending.has_value())
   {
     const std::vector<SendOption> options = _orders.SendOptions(*sending);
@@ -689,13 +736,19 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     {
       result.queued = true;
       m_send.Close();
+      if (m_sendAnswers.has_value())
+      {
+        static_cast<void>(_orders.AnswerRequest(*m_sendAnswers, CommonLogic::RequestAnswer::Sent));
+        m_sendAnswers.reset();
+      }
     }
     if (sheet.close)
     {
       m_send.Close();
     }
   }
-  result.sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() || m_send.Request().has_value();
+  result.sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
+                     m_request.Request().has_value() || m_send.Request().has_value();
   if (m_offersSystem)
   {
     result.system = WentOut(_ui);

@@ -4,6 +4,7 @@
 #include "BaseModel.h"
 #include "EventRail.h"
 #include "OfferSheet.h"
+#include "RequestSheet.h"
 #include "SendSheet.h"
 #include "SiteSheet.h"
 #include "Ui.h"
@@ -113,6 +114,11 @@ public:
   {
     return m_send.Request();
   }
+  /// The request whose sheet is open, while one is (SB.6).
+  [[nodiscard]] std::optional<std::uint32_t> Requesting() const noexcept
+  {
+    return m_request.Request();
+  }
 
   /// Does what a card of the rail asks: a site opens its sheet, the queue is marked, a place is marked.
   void Jump(const RailJump& _jump) noexcept;
@@ -189,7 +195,9 @@ private:
   SiteSheet m_sheet;
   AnswerSheet m_answer;
   OfferSheet m_offer;
+  RequestSheet m_request;
   SendSheet m_send;
+  std::optional<std::uint32_t> m_sendAnswers; // the request the send sheet's send answers, opened by its Alter (D243)
   bool m_offersSystem = false;
   std::optional<std::array<float, 3>> m_starLight; // right, up and toward, of unit length
   std::optional<double> m_pulseSeconds;            // the wall clock of the pulses, while the screen is awake (D201)
