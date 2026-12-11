@@ -1534,12 +1534,8 @@ public:
   /// The colony's plan in _snapshot, failing the test when it has none.
   [[nodiscard]] static GameApp::ColonyPlan PlanIn(const BaseSnapshot& _snapshot)
   {
-    if (!_snapshot.plan.has_value())
-    {
-      Assert::Fail(L"The snapshot has no plan.");
-      return {};
-    }
-    return *_snapshot.plan;
+    Assert::IsTrue(_snapshot.plan.has_value(), L"The snapshot has no plan.");
+    return _snapshot.plan.value_or(GameApp::ColonyPlan{});
   }
 
   TEST_METHOD(AColonysPlanIsReadFromTheSeatsOwnRecords)
