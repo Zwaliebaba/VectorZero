@@ -47,10 +47,11 @@ enum class EventKind : std::uint8_t
   ModuleBuilt = 23,     // subject: the outpost; value: the kind of module its build finishes (SA.1)
   ResearchDone = 24,    // subject: the empire; value: the item of research its Lab finishes (SA.2)
   // 25 is unused.
-  ShipBuilt = 26,    // subject: the outpost; value: the kind of ship its Shipyard finishes (SA.3)
-  ShipArrives = 27,  // subject: the ship; value: its flight's arrival, in ms (SA.3)
-  FoundingDone = 28, // subject: the settler; value: when its founding is done, in ms (SA.3)
-  // 29 to 31 are free.
+  ShipBuilt = 26,     // subject: the outpost; value: the kind of ship its Shipyard finishes (SA.3)
+  ShipArrives = 27,   // subject: the ship; value: its flight's arrival, in ms (SA.3)
+  FoundingDone = 28,  // subject: the settler; value: when its founding is done, in ms (SA.3)
+  GovernorLooks = 29, // subject: the colony's region: its governor builds by its plan (SB.5)
+  // 30 and 31 are free.
   OpportunityArises = 32,      // subject: the opportunity, the next of the stream; value: when, in ms (D120, SA.4)
   OpportunityOffered = 33,     // subject: the opportunity: its light reaches the seat
   OpportunityExpires = 34,     // subject: the opportunity: unanswered, it is gone

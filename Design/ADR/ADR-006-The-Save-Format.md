@@ -427,6 +427,8 @@ Written with SB.2 (ADR-054), on 10 December 2026. B's build writes format 14 and
 
 **Extended by SB.3 (ADR-055).** The colonies and the settlers under the charter follow the research readings, as two counted lists, written only when either holds something and read only when bytes are left there; a save with neither, a lifted one among them, ends where it did. A `SendShip` order's governor's temperament takes the opportunity's `u32`, as a research order's item does.
 
+**Extended by SB.5 (ADR-056).** Each colony gains its plan in force, so `COLONY_BYTES` grows from 15 to 27; a save with a colony written before it no longer reads, and none has left the repository. A `SetPlan` order, kind 19, borrows fields it does not use, so no order's bytes move. Event kind 29 is `GovernorLooks`.
+
 ## A run that cannot be read is set aside
 
 Written on 7 December 2026, once the first week became the default launch (D138) and format-12 saves began to live on the owner's device. A loader refuses any format but its own, and until then a refused `Run.sav` was simply written over by the new run's first save. Every format change, in place or counted on, would have thrown the device's run away without a word.

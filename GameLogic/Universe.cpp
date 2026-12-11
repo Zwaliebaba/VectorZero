@@ -48,7 +48,7 @@ constexpr std::size_t SURVEY_BYTES = 2 + 8 + 1 + 1 + 4 + 1;
 constexpr std::size_t RESEARCH_BYTES = 1 + std::size_t{CommonLogic::RESEARCH_ITEM_COUNT} + 8;
 // A colony: its region, its outpost, its temperament and when it was founded; a settler under the
 // charter: the ship and its temperament (SB.3).
-constexpr std::size_t COLONY_BYTES = 2 + 4 + 1 + 8;
+constexpr std::size_t COLONY_BYTES = 2 + 4 + 1 + 8 + 1 + 1 + 4 + 4 + 2;
 constexpr std::size_t CHARTER_BYTES = 4 + 1;
 
 // A governor: its region, the count of its situations, its buy-offs, rationing, its last summary,
@@ -1380,10 +1380,11 @@ bool Universe::FoundColony(std::uint32_t _ship)
 {
   const Ship& ship = m_ships.at(_ship);
   const auto charter = std::ranges::find(m_charters, _ship, &Charter::ship);
-  if (charter == m_charters.end())
+  if (charter == m_charters.end() || ship.outpost >= m_outposts.size())
   {
     return false;
   }
+  const CommonLogic::PlaceId home = RegionOf(m_outposts[ship.outpost]);
   // A region of its own (D37), whose stores start empty but for the settler's cargo (D21, D146).
   const CommonLogic::PlaceId region = AddRegion(ship.empire, ship.body);
   const std::uint32_t materials =
@@ -1412,8 +1413,35 @@ bool Universe::FoundColony(std::uint32_t _ship)
   {
     return false;
   }
-  m_colonies.push_back({region, *outpost, charter->temperament, m_now});
+  // On the plan every colony starts on, sending its surplus to the region that sent it (D240). Its
+  // governor builds by it at once, and then looks at it again every GOVERNOR_LOOKS_EVERY_MINUTES (SB.5).
+  CommonLogic::GovernorPlan plan;
+  plan.sendTo = home;
+  m_colonies.push_back({region, *outpost, charter->temperament, m_now, plan});
   m_charters.erase(charter);
+  static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GOVERNOR_LOOKS_EVERY_MINUTES),
+                                     EventKind::GovernorLooks, region.index, 0));
+  if (Governor* governor = GovernorFor(region); governor != nullptr)
+  {
+    governor->BuildByPlan(*this);
+  }
+  return true;
+}
+
+bool Universe::SetPlan(CommonLogic::PlaceId _region, const CommonLogic::GovernorPlan& _plan)
+{
+  const auto colony = std::ranges::find(m_colonies, _region, &Colony::region);
+  if (colony == m_colonies.end() || !CommonLogic::IsValidPlan(_plan) || _plan.sendTo == _region ||
+      _plan.sendTo.index >= m_world.PlaceCount())
+  {
+    return false;
+  }
+  const Place& to = m_world.PlaceAt(_plan.sendTo);
+  if (to.kind != PlaceKind::Region || to.empire != m_world.PlaceAt(_region).empire)
+  {
+    return false;
+  }
+  colony->plan = _plan;
   return true;
 }
 
@@ -2038,6 +2066,7 @@ bool Universe::IsConsistent() const
   std::vector<std::uint8_t> convoyArrivals(m_convoys.size(), 0);
   std::vector<std::uint32_t> routesDue(m_routes.size(), 0);
   std::vector<std::uint32_t> summaries(m_governors.size(), 0);
+  std::vector<std::uint32_t> looks(m_colonies.size(), 0); // each colony's governor looks at its plan, once pending (SB.5)
   std::vector<std::vector<std::uint8_t>> buildsDone(m_governors.size());
   for (std::size_t index = 0; index < m_governors.size(); ++index)
   {
@@ -2222,6 +2251,13 @@ bool Universe::IsConsistent() const
         return ship.state == ShipState::Founding && ship.foundingDone == at(_event.value) && _event.time == at(_event.value) &&
                ++foundings[_event.subject] == 1;
       }
+      // A colony's governor has its one look at its plan pending (SB.5).
+      case EventKind::GovernorLooks:
+      {
+        const auto colony =
+          std::ranges::find(m_colonies, _event.subject, [](const Colony& _colony) { return std::uint32_t{_colony.region.index}; });
+        return colony != m_colonies.end() && ++looks[static_cast<std::size_t>(colony - m_colonies.begin())] == 1;
+      }
       // An item's completion is of the item under way in its empire's Lab, due then, once.
       case EventKind::ResearchDone:
       {
@@ -2246,9 +2282,11 @@ bool Universe::IsConsistent() const
     });
   const bool everySensorSweeps = std::ranges::all_of(sweeps, [](std::uint32_t _count) { return _count == 1; });
   const bool everyGovernorSummarizes = std::ranges::all_of(summaries, [](std::uint32_t _count) { return _count == 1; });
+  const bool everyColonyLooks = std::ranges::all_of(looks, [](std::uint32_t _count) { return _count == 1; });
   const bool everyRouteIsDue = std::ranges::all_of(routesDue, [](std::uint32_t _count) { return _count == 1; });
-  if (!eventsValid || !everySensorSweeps || !everyGovernorSummarizes || !everyRouteIsDue || (traderCalls == 1) != !m_traderPorts.empty() ||
-      deliveries != m_world.MessagesInFlight() || ordersDone != m_world.OrdersBeingCarriedOut())
+  if (!eventsValid || !everySensorSweeps || !everyGovernorSummarizes || !everyColonyLooks || !everyRouteIsDue ||
+      (traderCalls == 1) != !m_traderPorts.empty() || deliveries != m_world.MessagesInFlight() ||
+      ordersDone != m_world.OrdersBeingCarriedOut())
   {
     return false;
   }
@@ -2469,8 +2507,12 @@ bool Universe::IsConsistent() const
   for (std::size_t index = 0; index < m_colonies.size(); ++index)
   {
     const Colony& colony = m_colonies[index];
+    // Its plan is one a governor can take, sending its surplus to another region of its empire (SB.5).
+    const CommonLogic::PlaceId sendTo = colony.plan.sendTo;
     if (colony.region.index >= m_world.PlaceCount() || GovernorOf(colony.region) == nullptr || colony.outpost >= m_outposts.size() ||
-        RegionOf(m_outposts[colony.outpost]) != colony.region || colony.founded > m_now ||
+        RegionOf(m_outposts[colony.outpost]) != colony.region || colony.founded > m_now || !CommonLogic::IsValidPlan(colony.plan) ||
+        sendTo == colony.region || sendTo.index >= m_world.PlaceCount() || m_world.PlaceAt(sendTo).kind != PlaceKind::Region ||
+        m_world.PlaceAt(sendTo).empire != m_world.PlaceAt(colony.region).empire ||
         std::ranges::any_of(m_colonies.begin(), m_colonies.begin() + static_cast<std::ptrdiff_t>(index),
                             [&](const Colony& _earlier) { return _earlier.region == colony.region; }))
     {
@@ -2650,6 +2692,16 @@ void Universe::Fire(const Event& _event)
       governor->Summarize(*this);
       static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Hours(CommonLogic::SUMMARY_INTERVAL_HOURS),
                                          EventKind::Summary, _event.subject, 0));
+    }
+    return;
+  case EventKind::GovernorLooks:
+    // A colony's governor builds by its plan (SB.5), and looks again in its time.
+    if (Governor* governor = GovernorFor(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)});
+        governor != nullptr && ColonyOf(governor->Region()) != nullptr)
+    {
+      governor->BuildByPlan(*this);
+      static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GOVERNOR_LOOKS_EVERY_MINUTES),
+                                         EventKind::GovernorLooks, _event.subject, 0));
     }
     return;
   case EventKind::TraderCalls:
@@ -3006,6 +3058,7 @@ void Universe::FirePool(const Event& _event)
   case EventKind::ShipBuilt:
   case EventKind::ShipArrives:
   case EventKind::FoundingDone:
+  case EventKind::GovernorLooks:
   case EventKind::ResearchDone:
   case EventKind::OpportunityArises:
   case EventKind::OpportunityOffered:

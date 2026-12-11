@@ -216,6 +216,7 @@
     <ClInclude Include="Situation.h" />
     <ClInclude Include="StarSystem.h" />
     <ClInclude Include="Temperament.h" />
+    <ClInclude Include="GovernorPlan.h" />
     <ClInclude Include="Timeline.h" />
     <ClInclude Include="Track.h" />
     <ClInclude Include="Tuning.h" />

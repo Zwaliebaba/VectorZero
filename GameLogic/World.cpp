@@ -725,6 +725,11 @@ std::optional<CommonLogic::OrderMoments> World::Draft(CommonLogic::SeatId _seat,
   {
     return std::nullopt;
   }
+  // A plan is one a governor can take (SB.5): where its surplus goes, the governor checks.
+  if (_request.kind == CommonLogic::OrderKind::SetPlan && !CommonLogic::IsValidPlan(_request.plan))
+  {
+    return std::nullopt;
+  }
   // An operation goes to the commander of its force; a founding, to the governor who pays for it.
   if (_request.kind == CommonLogic::OrderKind::Operation &&
       recipient.kind != (_request.operation.aim == CommonLogic::Aim::Found ? PlaceKind::Region : PlaceKind::Command))
@@ -813,6 +818,16 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
   if (_request.kind == CommonLogic::OrderKind::SendShip)
   {
     order.opportunity = 0;
+  }
+  // A plan's fields take the places of fields it does not use (ADR-056): it keeps only its own.
+  if (_request.kind == CommonLogic::OrderKind::SetPlan)
+  {
+    order.plan = _request.plan;
+    order.opportunity = 0;
+    order.toward = {};
+    order.module = CommonLogic::ModuleKind::Command;
+    order.outpostSite = CommonLogic::NO_SITE;
+    order.shipPlace = 0;
   }
   const PlaceId seatPlace = m_seats[_seat.index];
   m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));

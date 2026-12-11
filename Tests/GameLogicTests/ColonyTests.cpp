@@ -1,10 +1,12 @@
 #include "pch.h"
 
 #include "Colony.h"
+#include "GovernorPlan.h"
 #include "Ids.h"
 #include "Module.h"
 #include "Order.h"
 #include "Outpost.h"
+#include "OutpostState.h"
 #include "PlaceView.h"
 #include "ResearchTree.h"
 #include "RunLog.h"
@@ -155,6 +157,23 @@ struct Game
   return std::move(*loaded);
 }
 
+/// A plan order to the colony of _region.
+[[nodiscard]] CommonLogic::OrderRequest PlanOrder(CommonLogic::PlaceId _region, const CommonLogic::GovernorPlan& _plan)
+{
+  CommonLogic::OrderRequest request;
+  request.kind = CommonLogic::OrderKind::SetPlan;
+  request.recipient = _region;
+  request.plan = _plan;
+  return request;
+}
+
+/// The guard ships based at _outpost that its Shipyard has built.
+[[nodiscard]] std::ptrdiff_t GuardShipsOf(const GameLogic::Universe& _universe, std::uint32_t _outpost)
+{
+  return std::ranges::count_if(_universe.Ships(),
+                               [&](const GameLogic::Ship& _ship) { return _ship.kind == ShipKind::Guard && _ship.outpost == _outpost; });
+}
+
 } // namespace
 
 TEST_CLASS(ColonyTests)
@@ -204,7 +223,10 @@ public:
     const std::optional<std::uint32_t> store = game.universe.StoreOf(colony.region, CommonLogic::Resource::Materials);
     const std::optional<std::uint32_t> fuel = game.universe.StoreOf(colony.region, CommonLogic::Resource::Propellant);
     Assert::IsTrue(store.has_value() && *store != game.materials && fuel.has_value() && *fuel != game.propellant);
-    Assert::AreEqual(CARGO_MATERIALS_TENTHS, game.universe.PoolAmountTenths(store.value_or(0)));
+    // The cargo, less what its governor queued at once by its plan (SB.5).
+    Assert::AreEqual(CARGO_MATERIALS_TENTHS - CommonLogic::BuildCost(ModuleKind::Mine, 1).materialsTenths -
+                       CommonLogic::BuildCost(ModuleKind::IceWorks, 1).materialsTenths,
+                     game.universe.PoolAmountTenths(store.value_or(0)));
     Assert::AreEqual(CARGO_PROPELLANT_TENTHS, game.universe.PoolAmountTenths(fuel.value_or(0)));
 
     // A governed region reports as a far one, however near it is (D145).
@@ -273,7 +295,6 @@ public:
     const CommonLogic::OrderRecord* canceledRecord = game.universe.View(game.seat).FindOrder(canceled.value_or(0));
     Assert::IsTrue(builtRecord != nullptr && builtRecord->refusal == CommonLogic::BuildRefusal::Governed);
     Assert::IsTrue(canceledRecord != nullptr && canceledRecord->lapsed);
-    Assert::AreEqual(0, game.universe.Outposts()[colony.outpost].QueuedLevel(ModuleKind::Mine));
   }
 
   // ADR-006, ADR-054: a colony, and a settler on its way under the charter, survive a save; a save
@@ -334,6 +355,184 @@ public:
     CommonLogic::Order bad;
     bad.Serialize(refused);
     Assert::IsFalse(refused.IsGood());
+  }
+
+  // D240, D147: a colony starts on the default plan, sending its surplus home, and its governor builds
+  // by it at once: the project's next level first, Mine 1, then the dial's cheapest, Ice works 1, paid
+  // from above the keep, here the reserve, which two days of no output do not pass (D216).
+  TEST_METHOD(AColonyBuildsByTheDefaultPlanFromItsFounding)
+  {
+    Game game = MakeGame();
+    game.Settler();
+    game.Charter();
+    game.FoundFar(Temperament::Steady);
+    const GameLogic::Colony colony = game.universe.Colonies()[0];
+    CommonLogic::GovernorPlan expected;
+    expected.sendTo = game.region;
+    Assert::IsTrue(colony.plan == expected);
+    Assert::IsTrue(colony.plan.dial == CommonLogic::Dial::Grow && colony.plan.project == ModuleKind::Mine && colony.plan.projectLevel == 3);
+
+    const GameLogic::Outpost& outpost = game.universe.Outposts()[colony.outpost];
+    Assert::AreEqual(1, outpost.QueuedLevel(ModuleKind::Mine));
+    Assert::AreEqual(1, outpost.QueuedLevel(ModuleKind::IceWorks));
+    const std::uint32_t store = game.universe.StoreOf(colony.region, CommonLogic::Resource::Materials).value_or(0);
+    Assert::AreEqual(CARGO_MATERIALS_TENTHS - CommonLogic::BuildCost(ModuleKind::Mine, 1).materialsTenths -
+                       CommonLogic::BuildCost(ModuleKind::IceWorks, 1).materialsTenths,
+                     game.universe.PoolAmountTenths(store));
+    Assert::IsTrue(SaveAndLoad(game.universe).Save().Bytes() == game.universe.Save().Bytes()); // a load checks it is consistent
+
+    // It looks again every hour, and builds as the stores pay above the keep: the project to its
+    // level, and the economy on from there by the dial, never spending the reserve.
+    Assert::IsTrue(game.universe.AdvanceTo(colony.founded + SimDuration::Days(3)));
+    Assert::IsTrue(game.universe.Outposts()[colony.outpost].Level(ModuleKind::Mine) >= colony.plan.projectLevel);
+    Assert::IsTrue(game.universe.PoolAmountTenths(store) >= game.universe.PoolReserveTenths(store));
+    Assert::IsTrue(SaveAndLoad(game.universe).Save().Bytes() == game.universe.Save().Bytes()); // a load checks it is consistent
+  }
+
+  // SB.5, D101: a plan order lands after the light delay and not before; the governor takes it then,
+  // and the seat reads the plan as sent until the report that it was taken reaches it, and as
+  // confirmed from then.
+  TEST_METHOD(APlanLandsAfterTheLightDelay)
+  {
+    Game game = MakeGame();
+    game.Settler();
+    game.Charter();
+    const SimTime founded = game.FoundFar(Temperament::Steady);
+    const CommonLogic::PlaceId region = game.universe.Colonies()[0].region;
+    CommonLogic::GovernorPlan plan;
+    plan.dial = CommonLogic::Dial::Arm;
+    plan.project = ModuleKind::Habitat;
+    plan.projectLevel = 2;
+    plan.keepDays = 4;
+    plan.sendTo = game.region;
+    const std::optional<std::uint64_t> sent = game.universe.Submit(game.seat, PlanOrder(region, plan));
+    Assert::IsTrue(sent.has_value());
+    const CommonLogic::OrderRecord* record = game.universe.View(game.seat).FindOrder(sent.value_or(0));
+    Assert::IsTrue(record != nullptr);
+    const CommonLogic::OrderMoments moments = record->drafted;
+    Assert::IsTrue(moments.lands - founded > SimDuration::Minutes(10));
+    Assert::IsTrue(game.universe.View(game.seat).PlanOf(region).sent == plan);
+    Assert::IsTrue(!game.universe.View(game.seat).PlanOf(region).confirmed.has_value());
+
+    Assert::IsTrue(game.universe.AdvanceTo(moments.lands - SimDuration::Milliseconds(1)));
+    Assert::IsTrue(game.universe.Colonies()[0].plan.dial == CommonLogic::Dial::Grow);
+    Assert::IsTrue(game.universe.AdvanceTo(moments.lands));
+    Assert::IsTrue(game.universe.Colonies()[0].plan == plan);
+    Assert::IsTrue(!game.universe.View(game.seat).PlanOf(region).confirmed.has_value());
+
+    Assert::IsTrue(game.universe.AdvanceTo(moments.resultKnown));
+    const CommonLogic::PlaceView::PlanKnown known = game.universe.View(game.seat).PlanOf(region);
+    Assert::IsTrue(known.confirmed == plan && !known.sent.has_value());
+    Assert::IsTrue(SaveAndLoad(game.universe).Save().Bytes() == game.universe.Save().Bytes()); // a load checks it is consistent
+  }
+
+  // A plan sent to a region that is not a colony's, or one sending its surplus to the colony itself,
+  // lapses and leaves the plan in force; one a governor cannot take is not sent at all.
+  TEST_METHOD(APlanTheGovernorCannotTakeLapses)
+  {
+    Game game = MakeGame();
+    game.Settler();
+    game.Charter();
+    const SimTime founded = game.FoundFar(Temperament::Steady);
+    const GameLogic::Colony colony = game.universe.Colonies()[0];
+    CommonLogic::GovernorPlan toItself = colony.plan;
+    toItself.dial = CommonLogic::Dial::Arm;
+    toItself.sendTo = colony.region;
+    CommonLogic::GovernorPlan atHome = colony.plan;
+    const std::optional<std::uint64_t> itself = game.universe.Submit(game.seat, PlanOrder(colony.region, toItself));
+    const std::optional<std::uint64_t> home = game.universe.Submit(game.seat, PlanOrder(game.region, atHome));
+    Assert::IsTrue(itself.has_value() && home.has_value());
+    CommonLogic::GovernorPlan notOne = colony.plan;
+    notOne.keepDays = 3;
+    Assert::IsFalse(game.universe.Submit(game.seat, PlanOrder(colony.region, notOne)).has_value());
+    notOne = colony.plan;
+    notOne.projectLevel = CommonLogic::HighestLevel(ModuleKind::Mine) + 1;
+    Assert::IsFalse(game.universe.Submit(game.seat, PlanOrder(colony.region, notOne)).has_value());
+
+    Assert::IsTrue(game.universe.AdvanceTo(founded + SimDuration::Hours(3)));
+    for (const std::uint64_t order : {itself.value_or(0), home.value_or(0)})
+    {
+      const CommonLogic::OrderRecord* record = game.universe.View(game.seat).FindOrder(order);
+      Assert::IsTrue(record != nullptr && record->resultKnown.has_value() && record->lapsed);
+    }
+    Assert::IsTrue(game.universe.Colonies()[0].plan == colony.plan);
+    Assert::IsTrue(!game.universe.View(game.seat).PlanOf(colony.region).confirmed.has_value());
+  }
+
+  // D147: on arm, with the Shipyard as its project, the governor builds the project, then every level
+  // of Defences the rules allow, and only then guard ships, until the berths are full (D97), though
+  // its stores could pay for more.
+  TEST_METHOD(OnArmTheGovernorBuildsDefencesThenGuardShips)
+  {
+    Game game = MakeGame();
+    game.Settler();
+    game.Charter();
+    const SimTime founded = game.FoundFar(Temperament::Steady);
+    const GameLogic::Colony colony = game.universe.Colonies()[0];
+    const std::uint32_t store = game.universe.StoreOf(colony.region, CommonLogic::Resource::Materials).value_or(0);
+    Assert::IsTrue(game.universe.ScheduleDelivery(store, founded, game.universe.PoolLimitTenths(store)));
+    Assert::IsTrue(game.universe.AddResearched(EMPIRE, CommonLogic::ResearchItem::GuardShip));
+    CommonLogic::GovernorPlan plan = colony.plan;
+    plan.dial = CommonLogic::Dial::Arm;
+    plan.project = ModuleKind::Shipyard;
+    plan.projectLevel = CommonLogic::GUARD_SHIP.shipyardLevel;
+    Assert::IsTrue(game.universe.Submit(game.seat, PlanOrder(colony.region, plan)).has_value());
+
+    std::int32_t defencesLevel = 0;
+    for (std::int64_t hour = 1; hour <= 96; ++hour)
+    {
+      Assert::IsTrue(game.universe.AdvanceTo(founded + SimDuration::Hours(hour)));
+      const GameLogic::Outpost& outpost = game.universe.Outposts()[colony.outpost];
+      Assert::IsTrue(outpost.QueuedLevel(ModuleKind::Defenses) >= defencesLevel);
+      defencesLevel = outpost.QueuedLevel(ModuleKind::Defenses);
+      if (GuardShipsOf(game.universe, colony.outpost) > 0)
+      {
+        // Every level of Defences the rules allow is queued before a guard ship is ordered.
+        const std::optional<CommonLogic::BuildRefusal> next =
+          CommonLogic::RefusalFor(game.universe.Outposts()[colony.outpost].State(), ModuleKind::Defenses, std::nullopt);
+        Assert::IsTrue(next.has_value() && *next != CommonLogic::BuildRefusal::AlreadyQueued &&
+                       *next != CommonLogic::BuildRefusal::QueueFull);
+      }
+    }
+    const GameLogic::Outpost& outpost = game.universe.Outposts()[colony.outpost];
+    Assert::AreEqual(CommonLogic::GUARD_SHIP.shipyardLevel, outpost.Level(ModuleKind::Shipyard));
+    Assert::IsTrue(outpost.Level(ModuleKind::Defenses) >= 1);
+    Assert::AreEqual(std::ptrdiff_t{CommonLogic::COMMAND_BERTHS}, GuardShipsOf(game.universe, colony.outpost));
+    Assert::IsTrue(game.universe.PoolAmountTenths(store) - game.universe.PoolReserveTenths(store) >=
+                   CommonLogic::ShipCost(ShipKind::Guard).materialsTenths);
+    Assert::IsTrue(SaveAndLoad(game.universe).Save().Bytes() == game.universe.Save().Bytes()); // a load checks it is consistent
+  }
+
+  // The plan's order carries the plan in the places it does not use, so its bytes are as long as any
+  // order's, and it reads back the same; a plan that is not one is refused.
+  TEST_METHOD(ThePlanOrderCarriesItsPlan)
+  {
+    CommonLogic::Order sent;
+    sent.kind = CommonLogic::OrderKind::SetPlan;
+    sent.plan.dial = CommonLogic::Dial::Arm;
+    sent.plan.project = ModuleKind::Depot;
+    sent.plan.projectLevel = 2;
+    sent.plan.keepDays = 7;
+    sent.plan.sendTo = CommonLogic::PlaceId{3};
+    CommonLogic::Order plain;
+    auto planWriter = NeuronCore::SaveArchive::ForWriting();
+    sent.Serialize(planWriter);
+    auto plainWriter = NeuronCore::SaveArchive::ForWriting();
+    plain.Serialize(plainWriter);
+    Assert::AreEqual(plainWriter.Bytes().size(), planWriter.Bytes().size());
+    auto reader = NeuronCore::SaveArchive::ForReading(planWriter.Bytes());
+    CommonLogic::Order restored;
+    restored.Serialize(reader);
+    Assert::IsTrue(reader.IsGood() && reader.AtEnd());
+    Assert::IsTrue(restored.plan == sent.plan);
+    Assert::AreEqual(std::uint32_t{0}, restored.opportunity);
+    Assert::IsTrue(restored.toward == CommonLogic::PlaceId{} && restored.outpostSite == CommonLogic::NO_SITE);
+
+    CommonLogic::Order bad = sent;
+    bad.plan.keepDays = 5;
+    auto badWriter = NeuronCore::SaveArchive::ForWriting();
+    bad.Serialize(badWriter);
+    Assert::IsFalse(badWriter.IsGood());
   }
 
   // SB.12, ADR-038: the colony's founding is a milestone, with where it is and its governor's

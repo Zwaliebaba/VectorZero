@@ -537,6 +537,29 @@ const OrderRecord* PlaceView::FindOrder(std::uint64_t _order) const noexcept
   return record != m_orders.end() && record->order.id == _order ? &*record : nullptr;
 }
 
+PlaceView::PlanKnown PlaceView::PlanOf(PlaceId _colony) const
+{
+  // The records are in the order of their ids, which is the order the plans were sent and land in.
+  PlanKnown known;
+  for (const OrderRecord& record : m_orders)
+  {
+    if (record.order.kind != OrderKind::SetPlan || record.order.recipient != _colony)
+    {
+      continue;
+    }
+    if (!record.resultKnown.has_value())
+    {
+      known.sent = record.order.plan;
+    }
+    else if (!record.lapsed)
+    {
+      known.confirmed = record.order.plan;
+      known.sent.reset();
+    }
+  }
+  return known;
+}
+
 const ForceReading* PlaceView::FindForce(ForceId _force) const noexcept
 {
   const auto reading = std::ranges::lower_bound(m_forces, _force, {}, [](const ForceReading& _held) { return _held.report.force; });

@@ -198,6 +198,16 @@ public:
   }
   [[nodiscard]] const OrderRecord* FindOrder(std::uint64_t _order) const noexcept;
 
+  /// The plan of a colony as the seat knows it from its own orders (SB.5): the last plan sent there
+  /// that the seat has heard was taken, and a plan sent after it whose result the seat has not heard.
+  /// No confirmed plan means the colony is on the plan it started on (D240).
+  struct PlanKnown
+  {
+    std::optional<GovernorPlan> confirmed;
+    std::optional<GovernorPlan> sent;
+  };
+  [[nodiscard]] PlanKnown PlanOf(PlaceId _colony) const;
+
   [[nodiscard]] std::span<const ForceReading> OwnForces() const noexcept
   {
     return m_forces;

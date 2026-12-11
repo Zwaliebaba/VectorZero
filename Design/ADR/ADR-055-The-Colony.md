@@ -39,7 +39,7 @@ Stage A already has most of the parts: a region with a `GameLogic::Governor` (AD
 ## Not done here
 
 - **The temperament does nothing yet.** SB.6's presets read it.
-- **The governor's plan** is SB.5's; until it lands the colony's governor builds nothing, and the colony's outpost stands at Command 1.
+- **The governor's plan** is SB.5's; until it lands the colony's governor builds nothing, and the colony's outpost stands at Command 1. *Landed with ADR-056.*
 - **A failed founding at the far body leaves the settler docked there with its cargo.** Sending it again to found where it is is refused as already there, as any founding is; it must move off and come back. SB.3's tests do not cover it.
 - **The client charges the cargo for every far founding it offers**, including a settler that already carries it, where the server charges none; the sheet may say short where the server would not. A settler sent under the charter and then sent elsewhere is the only case.
 - **The colony is not in the seat's brief.** Its region has no name in `Choices.csv` and the client calls its base "Colony" and names it by its body.
