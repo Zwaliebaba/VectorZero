@@ -2274,7 +2274,7 @@ A raid, a sack and a guard therefore mean the same here as in Arden.
 | Module | Max | Steps by level | Cost by level | What each level gives |
 |---|---|---|---|---|
 | Command | 5 | 4, 6, 7, 7, 8 | 3/0, 6/1, 9/2, 9/2, 15/2 | Sites on Cradle 6, 7, 8, 9, 10 (Veil has 2 fewer, and Command 4 at most). Staff 6, 7, 8, 9, 10. Queue slots 2, 3, 4, 4, 5. Crews building at once 1, 1, 2, 2, 2. Other modules may stand at most 3 levels above Command. Command 1 allows every kind of module except the Dock, which needs Command 2; Defences 1 needs only Command 1 (D133). |
-| Mine | 8 | 1–8 | 2/0 at levels 1–5, then 3, 4, 8 | Materials a day 6, 8, 9, 10, 12, 14, 16, 18 |
+| Mine | 8 | 1–8 | 2/0 at levels 1–5, then 3, 4, 8 | Materials a day 6, 8, 9, 10, 11, 12, 13, 14, by D214 for the whole game (D242); A's table read 12, 14, 16, 18 from level 5 |
 | Ice works | 8 | 1–8 | as Mine | Propellant a day 2, 3, 3, 4, 4, 5, 6, 7 |
 | Depot | 6 | 2–7 | 2/0 at levels 1–4, then 4, 6 | Store limit/reserve, materials: 80/40, 120/60, 170/85, 230/115, 300/150, 380/190. Propellant is about half. This adds to Command's own 150/30 and 60/15. |
 | Habitat | 6 | 2–7 | 2/0 at levels 1–4, then 3, 4 | Staff housed beyond Command's 4, 8, 13, 19, 26, 34 |
