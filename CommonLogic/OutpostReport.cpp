@@ -123,11 +123,27 @@ void ShipReport::Serialize(NeuronCore::SaveArchive& _archive)
 {
   _archive.Value(ship);
   _archive.Value(kind);
-  _archive.Value(status);
+  // The departure rides on the status byte's top bit: set, its time follows the errand. A report
+  // without one is written byte for byte as stage A wrote it (ADR-065).
+  std::uint8_t statusByte = static_cast<std::uint8_t>(static_cast<std::uint8_t>(status) | (departs.has_value() ? SHIP_DEPARTS_FLAG : 0));
+  _archive.Value(statusByte);
+  status = static_cast<ShipStatus>(statusByte & static_cast<std::uint8_t>(~SHIP_DEPARTS_FLAG));
   _archive.Value(body.index);
   _archive.Value(to.index);
   SerializeOptionalTime(_archive, ends);
   _archive.Value(errand);
+  if (_archive.IsReading())
+  {
+    departs.reset();
+    if ((statusByte & SHIP_DEPARTS_FLAG) != 0 && _archive.IsGood())
+    {
+      departs.emplace();
+    }
+  }
+  if (departs.has_value())
+  {
+    departs->Serialize(_archive);
+  }
   if (static_cast<std::uint8_t>(kind) >= SHIP_KIND_COUNT || static_cast<std::uint8_t>(status) >= SHIP_STATUS_COUNT ||
       static_cast<std::uint8_t>(errand) > static_cast<std::uint8_t>(ShipErrand::Govern))
   {

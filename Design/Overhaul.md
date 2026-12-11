@@ -2178,6 +2178,7 @@ Q14 to Q17 are outside the camera, but the map exposes them.
   - whether B opens on band N rather than the active Outpost's group;
   - whether a governed colony fades by its report's raw age (D93) or by how late its next report is.
   - ✓ Defer both to SB.
+  - **Answered on 11 December 2026 (D249, D250):** B opens on band N; a governed colony fades by how late its report is.
 
 #### Questions after PR 4
 

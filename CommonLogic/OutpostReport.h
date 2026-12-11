@@ -76,6 +76,8 @@ enum class ShipStatus : std::uint8_t
 };
 
 inline constexpr std::uint8_t SHIP_STATUS_COUNT = 3;
+// The status byte's top bit, saved: a ship's departure time follows its report (ADR-065).
+inline constexpr std::uint8_t SHIP_DEPARTS_FLAG = 0x80;
 
 /// One ship whose berth the outpost holds (D97), as the report gives it (SA.3, ADR-034): the
 /// universe's index for it, which a SendShip order names, its kind and where it is.
@@ -88,6 +90,10 @@ struct ShipReport
   BodyId to;                   // flying: where it lands
   std::optional<SimTime> ends; // flying: when it lands; founding: when the founding is done
   ShipErrand errand = ShipErrand::Move;
+  // Flying: when it left, so that the seat can plan its flight again and draw it on the way (SB.8,
+  // D251). Carried by a flag in the status byte, so a report without it keeps stage A's bytes
+  // (ADR-065).
+  std::optional<SimTime> departs;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 

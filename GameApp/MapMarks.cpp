@@ -135,6 +135,31 @@ OwnForcePlace PlaceOwnForce(const CommonLogic::ForceReading& _reading, std::opti
   return place;
 }
 
+std::optional<FleetShipPlace> PlaceFleetShip(const CommonLogic::ShipReport& _ship, const CommonLogic::StarSystem& _system,
+                                             CommonLogic::SimTime _now)
+{
+  if (_ship.status != CommonLogic::ShipStatus::Flying || !_ship.departs.has_value() || _ship.kind == CommonLogic::ShipKind::Guard ||
+      _ship.kind == CommonLogic::ShipKind::Trader)
+  {
+    return std::nullopt;
+  }
+  // The flight the server planned at the departure, on the same rules and the same map (ADR-004).
+  const std::optional<CommonLogic::Flight> flight =
+    CommonLogic::PlanFlight(_system, _ship.body, _ship.to, *_ship.departs, {CommonLogic::ShipThrustMilliG(_ship.kind), std::nullopt});
+  if (!flight.has_value())
+  {
+    return std::nullopt;
+  }
+  FleetShipPlace place;
+  place.bound = _ship.to;
+  place.positionMeters = CommonLogic::ForcePositionAt(_system, _ship.body, flight, _now.InSeconds());
+  if (flight->departure <= _now && _now < flight->arrival)
+  {
+    place.flight = flight;
+  }
+  return place;
+}
+
 double MapRedrawSeconds(double _fastestMetersPerSecond, double _pixelsPerMeter) noexcept
 {
   const double pixelsPerSecond = _fastestMetersPerSecond * _pixelsPerMeter;

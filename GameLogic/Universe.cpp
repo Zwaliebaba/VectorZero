@@ -787,6 +787,7 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
       entry.body = convoy.from;
       entry.to = convoy.Destination();
       entry.ends = convoy.arrival;
+      entry.departs = convoy.departure;
     }
     else if (flight.has_value())
     {
@@ -794,6 +795,7 @@ CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) con
       entry.body = flight->from;
       entry.to = flight->to;
       entry.ends = flight->arrival;
+      entry.departs = flight->departure;
     }
     else if (ship.state == ShipState::Founding)
     {

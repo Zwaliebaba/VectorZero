@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "Flight.h"
 #include "Module.h"
 #include "Order.h"
 #include "OutpostReport.h"
@@ -7,15 +8,19 @@
 #include "PlaceView.h"
 #include "Pool.h"
 #include "ResearchTree.h"
+#include "SaveArchive.h"
+#include "ShipKind.h"
 #include "SimTime.h"
 #include "StartingOutpost.h"
 #include "Universe.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using CommonLogic::BuildRefusal;
@@ -507,6 +512,64 @@ public:
     game.Wait(flying.fleet[0].ends.value_or(game.now) - game.now + SimDuration::Minutes(1));
     const CommonLogic::OutpostReport& landed = game.Report(game.home);
     Assert::IsTrue(landed.fleet[0].status == CommonLogic::ShipStatus::Docked && landed.fleet[0].body == tuve);
+  }
+
+  // SB.8, D251: a ship in flight is reported with when it left, and the seat plans its flight again
+  // from that to the same landing (ADR-065).
+  TEST_METHOD(AShipInFlightIsReportedWithItsDeparture)
+  {
+    GatedHome game;
+    static_cast<void>(game.Ship(CommonLogic::OrderKind::BuildShip, game.home));
+    game.Wait(CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Survey) + SimDuration::Seconds(2));
+    const CommonLogic::OutpostReport& built = game.Report(game.home);
+    Assert::AreEqual(std::size_t{1}, built.fleet.size());
+    Assert::IsFalse(built.fleet[0].departs.has_value(), L"docked, it has none");
+    CommonLogic::OrderRequest survey;
+    survey.kind = CommonLogic::OrderKind::SendShip;
+    survey.recipient = built.region;
+    survey.ship = built.fleet[0].ship;
+    survey.site = game.universe.System().FindBody("Tuve").value_or(CommonLogic::BodyId{});
+    survey.errand = CommonLogic::ShipErrand::Survey;
+    Assert::IsFalse(game.Send(survey).sendRefusal.has_value());
+    const CommonLogic::ShipReport flying = game.Report(game.home).fleet[0];
+    Assert::IsTrue(flying.status == CommonLogic::ShipStatus::Flying && flying.departs.has_value());
+    const std::optional<CommonLogic::Flight> planned =
+      CommonLogic::PlanFlight(game.universe.System(), flying.body, flying.to, flying.departs.value_or(SimTime{}),
+                              {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+    Assert::IsTrue(planned.has_value() && flying.ends == planned->arrival);
+  }
+
+  // ADR-065: a ship's departure rides on its status byte, so a report without one is written byte for
+  // byte as stage A wrote it, and one with it is read back whole.
+  TEST_METHOD(AShipsDepartureKeepsStageAsBytesWithoutIt)
+  {
+    CommonLogic::ShipReport ship{7,
+                                 CommonLogic::ShipKind::Survey,
+                                 CommonLogic::ShipStatus::Flying,
+                                 CommonLogic::BodyId{1},
+                                 CommonLogic::BodyId{2},
+                                 SimTime::Milliseconds(90'000),
+                                 CommonLogic::ShipErrand::Survey};
+    const auto written = [](CommonLogic::ShipReport _ship)
+    {
+      NeuronCore::SaveArchive archive = NeuronCore::SaveArchive::ForWriting();
+      _ship.Serialize(archive);
+      return archive.Bytes();
+    };
+    // Stage A's layout: id, kind, status, from, to, the landing, the errand.
+    const std::vector<std::byte> without = written(ship);
+    Assert::AreEqual(std::size_t{20}, without.size());
+    Assert::IsTrue(without[5] == std::byte{1});
+
+    ship.departs = SimTime::Milliseconds(30'000);
+    const std::vector<std::byte> with = written(ship);
+    Assert::AreEqual(std::size_t{28}, with.size());
+    Assert::IsTrue(with[5] == std::byte{0x81});
+    NeuronCore::SaveArchive reader = NeuronCore::SaveArchive::ForReading(with);
+    CommonLogic::ShipReport read;
+    read.Serialize(reader);
+    Assert::IsTrue(reader.IsGood() && reader.AtEnd());
+    Assert::IsTrue(read == ship);
   }
 };
 

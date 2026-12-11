@@ -3,6 +3,7 @@
 #include "SystemView.h"
 
 #include "BaseArt.h"
+#include "BaseModel.h"
 #include "BodyCard.h"
 #include "Flight.h"
 #include "LightDelay.h"
@@ -134,6 +135,8 @@ constexpr int CIRCLE_SAMPLES = 96;
     return MapSubject::OfBody(CommonLogic::BodyId{static_cast<std::uint16_t>(_mark.index)});
   case MapMarkKind::Primary:
     return {MapSubject::Kind::Group, _mark.index};
+  case MapMarkKind::Fleet:
+    return MapSubject::OfShip(_mark.index);
   case MapMarkKind::Seat:
   case MapMarkKind::Star:
     break;
@@ -486,7 +489,8 @@ std::optional<CommonLogic::BodyId> SystemView::SelectedBody() const noexcept
 std::optional<SystemView::MarkFacts> SystemView::SelectedFacts() const
 {
   const std::optional<MapMark> selected = Selected();
-  if (!selected.has_value() || (selected->kind != MapMarkKind::Track && selected->kind != MapMarkKind::OwnForce))
+  if (!selected.has_value() ||
+      (selected->kind != MapMarkKind::Track && selected->kind != MapMarkKind::OwnForce && selected->kind != MapMarkKind::Fleet))
   {
     return std::nullopt;
   }
@@ -655,6 +659,7 @@ std::optional<MapPose> SystemView::PoseOn(const MapMark& _mark, const SeatFeed& 
     pose.offsetMeters = _feed.location.PositionAt(system, _timeSeconds);
     return pose;
   case MapMarkKind::OwnForce:
+  case MapMarkKind::Fleet:
   case MapMarkKind::Track:
     break;
   }
@@ -1242,6 +1247,30 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     marks.push_back(std::move(mark));
     plans.push_back(place.flight);
   }
+  // The seat's survey ships, settlers and freighters, from its bases' last reports, carried along the
+  // flights those reports gave (SB.8, D251). A guard ship is the force above.
+  for (const CommonLogic::OutpostReading& base : view.Outposts())
+  {
+    for (const CommonLogic::ShipReport& ship : base.report.fleet)
+    {
+      const std::optional<FleetShipPlace> place = PlaceFleetShip(ship, system, _feed.now);
+      if (!place.has_value())
+      {
+        continue;
+      }
+      Mark mark;
+      mark.mark = {MapMarkKind::Fleet, ship.ship, {}};
+      mark.worldMeters = place->positionMeters;
+      mark.shape = MarkShape::Square;
+      mark.color = MARK_SHIP_COLOR;
+      mark.name = Upper(ShipLabel(ship.kind));
+      mark.line = L"your ship";
+      mark.priority = place->flight.has_value() ? ScenePriority::Ship : ScenePriority::OwnPlace;
+      mark.bound = place->flight.has_value() ? std::optional<CommonLogic::BodyId>{place->bound} : std::nullopt;
+      marks.push_back(std::move(mark));
+      plans.push_back(place->flight);
+    }
+  }
   double fastest = 0.0;
   struct TrackDrawn
   {
@@ -1282,7 +1311,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     m_pendingReveal = true;
   }
   if (m_selected.has_value() &&
-      (m_selected->kind == MapMarkKind::OwnForce || m_selected->kind == MapMarkKind::Track || m_selected->kind == MapMarkKind::Seat) &&
+      (m_selected->kind == MapMarkKind::OwnForce || m_selected->kind == MapMarkKind::Fleet || m_selected->kind == MapMarkKind::Track ||
+       m_selected->kind == MapMarkKind::Seat) &&
       std::ranges::none_of(marks, [&](const Mark& _mark) { return SameThing(_mark.mark, *m_selected); }))
   {
     m_selected.reset();
@@ -1841,8 +1871,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       const float half = _ui.TargetPixels() * 0.5f;
       for (const DrawnMark& drawn : m_drawnMarks)
       {
-        if ((drawn.mark.kind == MapMarkKind::OwnForce || drawn.mark.kind == MapMarkKind::Track) && drawn.pixel.has_value() &&
-            std::abs(drawn.pixel->x - at.x) <= half && std::abs(drawn.pixel->y - at.y) <= half)
+        if ((drawn.mark.kind == MapMarkKind::OwnForce || drawn.mark.kind == MapMarkKind::Fleet || drawn.mark.kind == MapMarkKind::Track) &&
+            drawn.pixel.has_value() && std::abs(drawn.pixel->x - at.x) <= half && std::abs(drawn.pixel->y - at.y) <= half)
         {
           inside.push_back({CommonLogic::Distance(seat, drawn.worldMeters), {drawn.mark, Capitalized(Lower(drawn.name))}});
         }

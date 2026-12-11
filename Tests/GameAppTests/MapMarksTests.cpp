@@ -7,8 +7,10 @@
 #include "MapLabels.h"
 #include "MapMarks.h"
 #include "Order.h"
+#include "OutpostReport.h"
 #include "PlaceView.h"
 #include "Report.h"
+#include "ShipKind.h"
 #include "SimTime.h"
 #include "Track.h"
 #include "Tuning.h"
@@ -202,6 +204,46 @@ public:
     const std::vector<CommonLogic::OrderRecord> orders = {OrderTo(CommonLogic::PlaceId{7}, At(2))};
     Assert::IsTrue(GameApp::PlaceOwnForce(reading, CommonLogic::PlaceId{7}, orders, arden, during).presumed);
     Assert::IsFalse(GameApp::PlaceOwnForce(reading, std::nullopt, orders, arden, during).presumed);
+  }
+
+  // SB.8, D251: a ship of a base's report that flies as no force is carried along its flight, planned
+  // again from where and when it left; before it leaves it waits, and once it should have landed it
+  // is at its end. A docked ship, a guard ship and a report without a departure give no mark.
+  TEST_METHOD(AShipOfABasesReportIsCarriedAlongItsFlight)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const CommonLogic::BodyId halla = Body(arden, "Halla");
+    const CommonLogic::BodyId vesper = Body(arden, "Vesper Works");
+    CommonLogic::ShipReport ship{
+      3, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Flying, halla, vesper, std::nullopt, CommonLogic::ShipErrand::Survey};
+    Assert::IsFalse(GameApp::PlaceFleetShip(ship, arden, At(3)).has_value(), L"no departure");
+    ship.departs = At(2);
+    const std::optional<CommonLogic::Flight> flight =
+      CommonLogic::PlanFlight(arden, halla, vesper, At(2), {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+    Assert::IsTrue(flight.has_value());
+    const CommonLogic::Flight planned = flight.value_or(CommonLogic::Flight{});
+    ship.ends = planned.arrival;
+    const auto at = [](const std::optional<GameApp::FleetShipPlace>& _place)
+    { return _place.value_or(GameApp::FleetShipPlace{}).positionMeters; };
+
+    const std::optional<GameApp::FleetShipPlace> waiting = GameApp::PlaceFleetShip(ship, arden, At(1));
+    Assert::IsTrue(waiting.has_value() && !waiting->flight.has_value(), L"waiting where it leaves from");
+    Assert::AreEqual(0.0, CommonLogic::Distance(at(waiting), arden.BodyPositionAt(halla, At(1).InSeconds())), 1e-3);
+    const SimTime during = At(2) + SimDuration::Milliseconds((planned.arrival - At(2)).InMilliseconds() / 2);
+    const std::optional<GameApp::FleetShipPlace> flying = GameApp::PlaceFleetShip(ship, arden, during);
+    Assert::IsTrue(flying.has_value() && flying->flight.has_value() && flying->bound == vesper, L"on its way");
+    Assert::AreEqual(0.0, CommonLogic::Distance(at(flying), CommonLogic::ForcePositionAt(arden, halla, flight, during.InSeconds())), 1e-3);
+    const SimTime after = planned.arrival + SimDuration::Hours(1);
+    const std::optional<GameApp::FleetShipPlace> landed = GameApp::PlaceFleetShip(ship, arden, after);
+    Assert::IsTrue(landed.has_value() && !landed->flight.has_value(), L"landed");
+    Assert::AreEqual(0.0, CommonLogic::Distance(at(landed), arden.BodyPositionAt(vesper, after.InSeconds())), 1e-3);
+
+    CommonLogic::ShipReport guard = ship;
+    guard.kind = CommonLogic::ShipKind::Guard;
+    Assert::IsFalse(GameApp::PlaceFleetShip(guard, arden, during).has_value(), L"a guard is drawn as its force");
+    CommonLogic::ShipReport docked = ship;
+    docked.status = CommonLogic::ShipStatus::Docked;
+    Assert::IsFalse(GameApp::PlaceFleetShip(docked, arden, during).has_value());
   }
 
   // Inside a group a plan's geometry moves with the group, so it is drawn about where the group is.

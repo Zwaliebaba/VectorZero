@@ -43,7 +43,7 @@ struct BodyCard
 {
   CardSubject subject = CardSubject::Body;
   CommonLogic::BodyId body; // Body
-  std::uint32_t index = 0;  // Primary: its group's index; Contact, OwnShip: the force's id
+  std::uint32_t index = 0;  // Primary: its group's index; Contact, OwnShip: the force's id, or a fleet ship's id
   std::wstring name;        // "Marrow"
   std::wstring kind;        // "Home base · Hollin", "Hollin's group · not surveyed", "Far group · unclaimed"
   std::wstring report;      // "Live", "2 h 4 min old", "No report yet"
