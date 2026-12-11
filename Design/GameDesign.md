@@ -1195,6 +1195,9 @@ In the order the decisions depend on each other.
 | D249 | 2026-12-11 | Once a far colony is held, the game opens on the system map at band N, Hollin's neighbourhood: Marrow and its approaches legible, the home group folded. Answers Overhaul Q17's first question. See `Overhaul.md`. |
 | D250 | 2026-12-11 | A governed colony fades by how late its report is: full colour while its daily report is on time, fading once the next is overdue. The age stamp still gives the report's age. Answers Overhaul Q17's second question; reads D93 for a colony that reports daily (D145). |
 | D251 | 2026-12-11 | The seat's survey ships, settlers and freighters are drawn on the system map from their bases' reports, which carry when each ship left; a convoy is seen through its freighter, with no convoy report of its own. See ADR-065. |
+| D252 | 2026-12-11 | Stage B starts a week into the run: nothing else in a run marks it. The chamberlain's charter and first-request hints wait for it, so stage A's week keeps D184's hints alone. The hints' texts stand as drafted. The owner's choice of 11 December 2026. See ADR-070. |
+| D253 | 2026-12-11 | The first far report's hint leaves when the seat sets the colony's plan, or two daily summaries after the founding if it never does. The model's figure, taken by the owner on 11 December 2026. See ADR-070. |
+| D254 | 2026-12-11 | Convoys the governors run themselves under the supply rule (D148) are not hinted: they leave the seat no order to anchor a first on. The owner's choice of 11 December 2026. See ADR-070. |
 ## 13. Glossary
 
 - **4X** — a strategy genre named for its four activities: explore, expand, exploit, exterminate. The player grows an empire from a single settlement.
