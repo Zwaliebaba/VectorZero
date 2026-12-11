@@ -63,6 +63,20 @@ inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_BEARING_DEGREES = 90;
          CommonLogic::SimDuration::Hours(_hour - CommonLogic::FIRST_WEEK_START_HOUR) + CommonLogic::SimDuration::Minutes(_minute);
 }
 
+/// Where stage B starts in a run (D252): STAGE_B_FROM_DAYS after its start, day 8 at 19:00.
+[[nodiscard]] constexpr CommonLogic::SimTime StageBStart() noexcept
+{
+  return CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Days(CommonLogic::STAGE_B_FROM_DAYS);
+}
+
+/// The system the seat is told its run is in at _now, where the truth is in _truth (D248, ADR-063):
+/// stage B's Valen is told as stage A's until stage B starts, so that Splint is on no map in A's week.
+/// The two number their bodies alike, Splint after A's, so every body the seat knows keeps its id.
+[[nodiscard]] constexpr CommonLogic::SystemKind SeatSystemAt(CommonLogic::SystemKind _truth, CommonLogic::SimTime _now) noexcept
+{
+  return _truth == CommonLogic::SystemKind::ValenWithSplint && _now < StageBStart() ? CommonLogic::SystemKind::Valen : _truth;
+}
+
 /// D122's scripted raids as a raid plan (section 14's vocabulary, S4.9's machinery): the scout,
 /// leaving the base at 10:00 on day 3, and the raid of week 2, leaving at 10:00 on day 9, each at
 /// 1 g to Cradle; and B's raid on the colony, leaving at 10:00 on day 24 at 1 g to Marrow (D213).
@@ -77,8 +91,9 @@ RaiderForces ApplyFirstWeekRaids(Universe& _universe, const RaidPlan& _plan);
 /// Builds the first week's world in Valen at sim time 0, from the run's seed and stream: D94's start
 /// on Cradle with Command's store full, Command's sensor and the seat there, the raiders hostile
 /// with their base and D122's raids, and D120's stream, from the end of the first session, arising
-/// at Marrow. A new run is made in stage B's Valen, with Splint (ADR-063); a week that a loaded save
-/// replaces is made in the save's own layout, so that the ids it names are the save's.
+/// at Marrow. A new run is made in stage B's Valen, with Splint, which the seat is told of only from
+/// stage B (SeatSystemAt, ADR-063); a week that a loaded save replaces is made in the save's own
+/// layout, so that the ids it names are the save's.
 [[nodiscard]] FirstWeek MakeFirstWeek(std::uint64_t _seed, std::uint64_t _stream,
                                       std::int32_t _delayScaleHundredths = CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS,
                                       CommonLogic::SystemKind _system = CommonLogic::SystemKind::ValenWithSplint);

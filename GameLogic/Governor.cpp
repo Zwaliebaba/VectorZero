@@ -3,6 +3,7 @@
 #include "Governor.h"
 
 #include "AnswerComparison.h"
+#include "FirstWeek.h"
 #include "RunRecorder.h"
 
 #include "LightDelay.h"
@@ -473,6 +474,11 @@ void Governor::AskForANewProject(Universe& _universe, CommonLogic::ModuleKind _k
 void Governor::AskToFound(Universe& _universe, CommonLogic::ModuleKind _kind, std::int32_t _level)
 {
   if (_kind != CommonLogic::ModuleKind::Command || _level != CommonLogic::FOUND_ASK_COMMAND_LEVEL || !SecondBody(_universe).has_value())
+  {
+    return;
+  }
+  // Splint is on no map before stage B (D248): a colony at Command 2 sooner never asks for it.
+  if (SeatSystemAt(_universe.Truth().SystemOf(), _universe.Now()) != _universe.Truth().SystemOf())
   {
     return;
   }

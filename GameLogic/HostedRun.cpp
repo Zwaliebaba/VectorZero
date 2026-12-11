@@ -158,6 +158,8 @@ void HostedRun::CatchUp(CommonLogic::SimTime _now)
   {
     static_cast<void>(Held().AdvanceTo(_now));
   }
+  // Stage B's Valen is told as stage A's until stage B starts (D248, ADR-063).
+  m_brief.system = SeatSystemAt(Held().Truth().SystemOf(), Held().Now());
 }
 
 CommonLogic::SeatLocation HostedRun::SeatNow() const
@@ -602,7 +604,7 @@ CommonLogic::SeatBrief BriefOf(const FirstWeek& _week)
   CommonLogic::SeatBrief brief;
   brief.seat = _week.seat;
   brief.empire = PLAYER_EMPIRE;
-  brief.system = world.SystemOf();
+  brief.system = SeatSystemAt(world.SystemOf(), universe.Now());
 
   const Place& place = world.PlaceAt(_week.start.region);
   CommonLogic::BriefRegion region;

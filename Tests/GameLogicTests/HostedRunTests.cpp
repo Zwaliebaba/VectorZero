@@ -122,7 +122,7 @@ public:
     Assert::IsTrue(run.Hosting() == HostedRun::Scenario::FirstWeek);
     const GameLogic::FirstWeek week = GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM);
     const CommonLogic::SeatBrief& brief = run.Brief();
-    Assert::IsTrue(brief.system == CommonLogic::SystemKind::ValenWithSplint);
+    Assert::IsTrue(brief.system == CommonLogic::SystemKind::Valen); // stage B's Valen, told as A's (ADR-063)
     Assert::AreEqual(std::size_t{1}, brief.regions.size());
     Assert::IsTrue(brief.regions.front().region == week.start.region && brief.regions.front().governor == week.cradle);
     Assert::AreEqual(std::size_t{2}, brief.regions.front().pools.size());
@@ -182,8 +182,28 @@ public:
     Assert::IsTrue(other.Restore(weekBytes, week.DelayScaleHundredths()));
     Assert::IsTrue(other.Now() == week.Now());
     Assert::IsTrue(other.SaveBytes() == weekBytes);
-    Assert::IsTrue(other.Brief().system == CommonLogic::SystemKind::ValenWithSplint);
+    Assert::IsTrue(other.Brief().system == CommonLogic::SystemKind::Valen);
     Assert::AreEqual(std::size_t{1}, other.View().Outposts().size());
+  }
+
+  // D248, ADR-063: a new run is in stage B's Valen from its start, Splint and all, but the seat is told
+  // of stage A's until stage B starts, so that Splint is on no map in A's week; a run restored in B is
+  // told of B's.
+  TEST_METHOD(SplintIsToldOnlyFromStageB)
+  {
+    HostedRun run(HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(GameLogic::SavedSystem(run.SaveBytes()) == CommonLogic::SystemKind::ValenWithSplint);
+    Assert::IsTrue(run.Brief().system == CommonLogic::SystemKind::Valen);
+    run.CatchUp(GameLogic::StageBStart() - SimDuration::Minutes(1));
+    Assert::IsTrue(run.Brief().system == CommonLogic::SystemKind::Valen);
+    run.CatchUp(GameLogic::StageBStart());
+    Assert::IsTrue(run.Brief().system == CommonLogic::SystemKind::ValenWithSplint);
+
+    HostedRun restored(HostedRun::Scenario::FirstWeek);
+    Assert::IsTrue(restored.Brief().system == CommonLogic::SystemKind::Valen);
+    Assert::IsTrue(restored.Restore(run.SaveBytes(), run.DelayScaleHundredths()));
+    Assert::IsTrue(restored.Brief().system == CommonLogic::SystemKind::ValenWithSplint);
+    Assert::IsTrue(GameLogic::StageBStart() == GameLogic::FirstWeekTime(8, 19));
   }
 
   TEST_METHOD(ItCatchesUpAndNeverGoesBack)

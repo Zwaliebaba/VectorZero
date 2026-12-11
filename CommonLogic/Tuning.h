@@ -540,7 +540,7 @@ inline constexpr double VEIL_RADIUS_KILOMETERS = 2'500.0;
 inline constexpr double MARROW_RADIUS_KILOMETERS = 1'200.0;
 inline constexpr double TESSALY_REACH_RADIUS_KILOMETERS = 1'250.0;
 
-/// Splint, the second small body of Marrow's group (D160, D245), drafted for the owner's review: an
+/// Splint, the second small body of Marrow's group (D160, D245), the leader's figures, taken by the owner: an
 /// airless, irregular rock of 150 km, on a prograde circle of 40,000 km round Marrow. Marrow's mass
 /// is taken from its radius at a Triton-like density (Triton is 2,061 kg/m3), about 1.5e22 kg; its
 /// Hill radius about Hollin is then about 619,000 km, and Splint sits at a fifteenth of it.

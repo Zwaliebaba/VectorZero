@@ -1,18 +1,22 @@
 # ADR-063 — Leave to found, and Splint
 
-Status: drafted for the owner's review, 11 December 2026. The last of SB.6's requests (D114, D160, D243 to D245): a colony's governor asks for leave to found on its group's second body, and on a grant founds there. The second body, Splint, is drafted here; its figures are the leader's, not the model's or the owner's.
+Status: accepted, 11 December 2026, with the owner's change that Splint comes only from stage B (D248). The last of SB.6's requests (D114, D160, D243 to D245): a colony's governor asks for leave to found on its group's second body, and on a grant founds there. The second body, Splint, is drafted here; its figures are the leader's, not the model's, and the owner took them as they stand.
 
 ## Context
 
 D160 gives the colony's group a second small body so that all four of D114's requests can arise, and D245 says what a grant does: the governor builds a settler at its own Shipyard and founds on that body, which joins the colony's region, so B still holds one colony (D143). D243 says leave to found is granted or refused, nothing else, and D244 that a refused request is asked again only once its condition clears.
 
-Marrow's group held one body. A body added to `MakeValen` changes the numbering of every body after Valen's four, and a stage-A save rebuilds its system from `MakeSystem(kind)` and then re-adds the raiders' base as the next body (ADR-033, ADR-054): the carried save's raiders' base would take the new body's index. The owner chose on 11 December 2026 that the second body is in new runs only (D248).
+Marrow's group held one body. A body added to `MakeValen` changes the numbering of every body after Valen's four, and a stage-A save rebuilds its system from `MakeSystem(kind)` and then re-adds the raiders' base as the next body (ADR-033, ADR-054): the carried save's raiders' base would take the new body's index. The owner chose on 11 December 2026 that the second body is in new runs only, and then that it comes only from stage B, not in A's week (D248).
 
 The stage-B model (`Tools/OverhaulTuning/StageB.py`) drafts the request when the colony's Command 2 is done, and its player refuses a second founding (D143), so the model has no figure for what follows a grant.
 
 ## Decision
 
-**Splint is a fourth system kind.** `SystemKind::ValenWithSplint` (value 3) is `MakeValen()` with one body added after Valen's four: Splint, a rock of 150 km on a prograde circle of 40,000 km round Marrow, under Marrow's gravity taken from its 1,200 km radius at a Triton-like 2,060 kg/m³. Its period is 18 to 19 days (`ValenTests::StageBsValenAddsSplintRoundMarrow`, from the orbit). `IsValen` counts it as Valen. `MakeFirstWeek` makes new runs in it. `HostedRun::Restore` makes its week in the save's own kind, so a carried stage-A save keeps stage A's Valen, its raiders' base at the index it was saved with, and no Splint. The figures are in `Tuning.h`, marked as the leader's for the owner's review.
+**Splint is a fourth system kind.** `SystemKind::ValenWithSplint` (value 3) is `MakeValen()` with one body added after Valen's four: Splint, a rock of 150 km on a prograde circle of 40,000 km round Marrow, under Marrow's gravity taken from its 1,200 km radius at a Triton-like 2,060 kg/m³. Its period is 18 to 19 days (`ValenTests::StageBsValenAddsSplintRoundMarrow`, from the orbit). `IsValen` counts it as Valen. `MakeFirstWeek` makes new runs in it. `HostedRun::Restore` makes its week in the save's own kind, so a carried stage-A save keeps stage A's Valen, its raiders' base at the index it was saved with, and no Splint. The figures are in `Tuning.h`, marked as the leader's.
+
+**Splint is told only from stage B.** A new run's truth holds Splint from its start, but the seat's brief names stage A's Valen until `StageBStart()`, `STAGE_B_FROM_DAYS` after the start, day 8 at 19:00 (D252), and stage B's from then on (`SeatSystemAt`, read when the brief is made, restored or caught up). The client draws the system its brief names (ADR-035), and the two number their bodies alike, Splint after A's four, so every body the seat already knows keeps its id when Splint appears. Nothing in the truth reaches Splint before B: the seat cannot name it, the stream and the raiders do not use it, and the governor does not ask to found while the seat is told of A's Valen. That last gate cannot be reached at today's figures: in the founding fixture the colony, its settler sent at hour 7, is founded at hour 153 and reaches Command 2 at hour 225, after stage B starts at hour 168 (measured with a diagnostic test, stepping the fixture an hour at a time). It is there so that a retune cannot settle a body the seat's map does not have.
+
+Telling rather than adding keeps one geography for the run: a body added to the truth at stage B would land after the raiders' base, at an index the client's `MakeSystem` cannot know.
 
 **The governor asks once, at Command 2.** When a module is done at a colony's outpost and it is Command reaching `FOUND_ASK_COMMAND_LEVEL` (2, the model's moment), the governor asks for leave to found if its group has a body no one has settled and it has not asked before (`Governor::AskToFound`). Stage A's Valen has no such body, so a carried run never asks. A refused request is not asked again: its reason, Command reaching 2, does not come round again (D244).
 
@@ -34,6 +38,7 @@ The founding is the settler's ordinary one in its base's own group (ADR-032): th
 
 - `ValenTests::StageBsValenAddsSplintRoundMarrow`: Valen's bodies keep their numbers, Splint comes after them, and it stays 40,000 km from Marrow at 0, 5 and 21 days.
 - `CarriedSaveTests::TheRunHostLiftsItAndLogsThePause`: a carried stage-A run keeps stage A's Valen.
+- `HostedRunTests::SplintIsToldOnlyFromStageB`: a new run saves stage B's Valen and tells the seat stage A's a minute before stage B starts, stage B's at its start; a run restored after it is told stage B's.
 - `RequestTests::AColonyAsksToFoundWhenItsCommandReachesTwo`: the request is drafted at Command 2, heard after the light delay, drafts no order and takes no Sent; there is one.
 - `RequestTests::ARefusedFoundingIsNotAskedAgain`: refused, six days on there is still one request, no settler, and Splint is unsettled.
 - `RequestTests::AGrantedFoundingSettlesSplintInTheColonysRegion`: granted, the governor raises its Shipyard to 2, builds the settler and founds on Splint before B's colony raid launches; the settlement is in the colony's region, there is one colony and no charter, and the colony's outpost is unchanged. In the fixture the request is drafted at hour 223 and Splint is settled by hour 378, measured by stepping the test an hour at a time.
@@ -46,7 +51,7 @@ Built, not yet run on x64 or the ARM64 tablet: the map with Splint was looked at
 
 ## What it forecloses
 
-Splint is not in a carried stage-A run, and a run carried into B never asks to found. A colony asks to found once. The settlement on Splint is not governed: the governor's plan builds at the colony's own outpost only.
+Splint is not in a carried stage-A run, and a run carried into B never asks to found. In a new run Splint appears at a time, not an event: if the owner ever marks stage B's start in the run, `SeatSystemAt` should read that instead. A colony asks to found once. The settlement on Splint is not governed: the governor's plan builds at the colony's own outpost only.
 
 ## Not done here
 

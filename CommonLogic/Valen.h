@@ -46,7 +46,7 @@ inline constexpr double HOLLIN_GRAVITATIONAL_PARAMETER_CUBIC_METERS_PER_SECOND_S
 /// Valen as stage B's runs hold it (D160, ADR-063): MakeValen's, with Marrow's second body, Splint,
 /// a small rock on a prograde circle round Marrow, numbered after Valen's own four bodies. A stage-A
 /// run carried into B keeps MakeValen's, without it: its raiders' base is the body Splint would be.
-/// Drafted for the owner's review (D245).
+/// The seat is told of MakeValen's until stage B starts (D248, GameLogic::SeatSystemAt).
 [[nodiscard]] StarSystem MakeValenWithSplint();
 
 } // namespace CommonLogic
