@@ -218,6 +218,7 @@
     <ClInclude Include="Temperament.h" />
     <ClInclude Include="GovernorPlan.h" />
     <ClInclude Include="GovernorRequest.h" />
+    <ClInclude Include="RequestDraft.h" />
     <ClInclude Include="RaidOutlook.h" />
     <ClInclude Include="TemperamentPreset.h" />
     <ClInclude Include="Timeline.h" />
@@ -237,6 +238,7 @@
     <ClCompile Include="Desk.cpp" />
     <ClCompile Include="Doctrine.cpp" />
     <ClCompile Include="GovernorRequest.cpp" />
+    <ClCompile Include="RequestDraft.cpp" />
     <ClCompile Include="Drill.cpp" />
     <ClCompile Include="Fight.cpp" />
     <ClCompile Include="Flight.cpp" />

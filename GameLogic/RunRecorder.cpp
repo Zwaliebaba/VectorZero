@@ -496,6 +496,11 @@ std::string DescribeMessage(const CommonLogic::MessagePayload& _payload, const C
     return std::format("research of empire {} as of {}: {}", research->empire.index, runTime(research->asOf),
                        queue.empty() ? std::string("nothing queued") : queue);
   }
+  if (const auto* request = std::get_if<CommonLogic::RequestReport>(&_payload); request != nullptr)
+  {
+    return std::format("request {}: kind {} from region {}", request->request, static_cast<int>(request->about.kind),
+                       request->about.region.index);
+  }
   if (const auto* operation = std::get_if<CommonLogic::OperationReport>(&_payload); operation != nullptr)
   {
     return std::format("operation {} {} at {}{}{}", operation->order, MomentWord(operation->moment), BodyName(_system, operation->body),

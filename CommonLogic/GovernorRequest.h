@@ -1,9 +1,11 @@
 #pragma once
 
+#include "GovernorPlan.h"
 #include "Ids.h"
 #include "Module.h"
 #include "Pool.h"
 #include "SimTime.h"
+#include "StarSystem.h"
 
 #include <cstdint>
 
@@ -68,6 +70,29 @@ struct GovernorRequest
   bool cleared = false; // Goods: its condition has cleared since, every store back at its reserve; the governor may ask again (D244)
 
   [[nodiscard]] friend bool operator==(const GovernorRequest&, const GovernorRequest&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// Whether _answer is one a request of _kind takes: sent or refused, or for permission to found,
+/// granted or refused (D243).
+[[nodiscard]] constexpr bool AnswerFits(RequestKind _kind, RequestAnswer _answer) noexcept
+{
+  return _answer == RequestAnswer::Refused ||
+         (_kind == RequestKind::Found ? _answer == RequestAnswer::Granted : _answer == RequestAnswer::Sent);
+}
+
+/// A request as the seat hears of it (SB.6, ADR-061): sent from the colony when the governor drafts it,
+/// it lands at the seat when the request is heard. It carries what the seat needs to draft the order
+/// the request asks for and nothing the seat could read for itself.
+struct RequestReport
+{
+  std::uint32_t request = 0; // the universe's index of it, which an AnswerRequest order names
+  GovernorRequest about;     // as it was drafted: on its way, unanswered
+  BodyId body;               // the colony's
+  GovernorPlan plan;         // the colony's plan when it was drafted, which a Project request changes
+
+  [[nodiscard]] friend bool operator==(const RequestReport&, const RequestReport&) noexcept = default;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

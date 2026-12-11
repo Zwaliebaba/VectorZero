@@ -22,7 +22,7 @@ Two things the model takes for granted were missing here.
 - **Every answer is an order, `OrderKind::AnswerRequest` (21),** carrying the request's index and the answer: sent, refused, or granted for a founding only. The seat may answer a request once, and only once it is open. The governor closes the request when the order lands (D244).
   - Sending is two orders. The drafted order (or the one the seat altered from it) goes to whoever carries it out, and an answer of "sent" goes to the governor. That way the governor learns of every answer the same way, by light.
   - On disk the request's index takes the opportunity's place and the answer the convoy's, neither of which the kind uses, so no byte of the order moves. This is the pattern of ADR-031, SB.3 and ADR-056.
-- **`Universe::DraftedOrderFor` gives the order a request drafts,** for the seat to send or open in its editor (D243).
+- **`Universe::DraftedOrderFor` gives the order a request drafts,** for the seat to send or open in its editor (D243). ADR-061 moved it to CommonLogic, drafting from the seat's view.
   - For reinforcements: the first guard docked at a base of the colony's empire outside the colony, sent to the colony, or nothing when none is docked.
   - For a project: the colony's plan with that project.
   - The governor drafts only what it knows: the raid's strength and arrival, not which ship to send. The seat picks the ship.
