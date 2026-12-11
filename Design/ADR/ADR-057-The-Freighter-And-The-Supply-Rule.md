@@ -60,6 +60,19 @@ In `SupplyTests`' layout, a haul from Halla to Vesper Works at 0.3 g flew 194 ho
 ## Not done here
 
 - **Escort (D149)** is not gated or drawn. Convoy escort is ADR-012's Escort aim behind the Convoy escort research, and Arden's convoys escort today without that research. Its gate waits for a decision on what an empire with no research record may escort.
-- **No screen sets home's rule.** SB.9's planet screen sets the colony's plan. A control for a home region's rule has no task yet, so until one has, `SetSupplyRule` is reachable only from code.
+- **No screen sets home's rule.** SB.9's planet screen sets the colony's plan. A control for a home region's rule has no task yet, so until one has, `SetSupplyRule` is reachable only from code. *Done since: see "Amended, 11 December 2026" below.*
 - **The system map does not draw hauls.** SB.8 draws ships, freighters and convoys.
 - **The return leg's propellant is paid at home** by `SendShip`, as every ship's flight is paid by its base. If home cannot pay it, the freighter waits at the colony, and the colony's next look tries again.
+
+## Amended, 11 December 2026: home's rule from the planet screen
+
+The gap above is closed on the client alone, with no change to the order, the save or the server (D259).
+
+- **What the seat knows.** `PlaceView::SupplyRuleOf(region)` reads home's rule from the seat's own `SetSupplyRule` records, exactly as `PlanOf` reads a colony's plan from its `SetPlan` records: the last one heard taken is in force, a later one not yet heard of is sent, and one that lapsed changes neither. Both now share one walk, `PlaceView::KnownOf`. Unlike a colony, home has no rule until one is taken.
+- **What the base view shows.** `BaseFeed` fills `BaseSnapshot::supply` at the home outpost (`OutpostState::atHome`), once the seat has heard of an outpost in another region, the colonies it may send to, each named for its outpost's body. The planet screen inside the system screen draws it as a last row of the ships panel, "Supply rule: none" or "Supply rule: keep 4 d", and only on home's screen. The panel grows by that row.
+- **The sheet.** `SupplySheet` steps the days through `SUPPLY_KEEP_DAYS_CHOICES` and the colony through those known, and sends them as one rule through `BaseOrders::SetSupplyRule`, which submits `OrderKind::SetSupplyRule` to home's own region with the plan's other half at its defaults; `IsValidPlan` takes it. A first rule starts at 7 days, and the sheet warns before it is sent that a rule cannot be lifted. With nothing changed, nothing is sent.
+- **A lapse is news.** A home rule the server refused is a rail item, "Your supply rule was not taken", once, as a refused plan is.
+
+**Verified.** In the Linux shim, by the leader: `BaseFeedTests::HomesSupplyRuleIsKnownFromItsOrdersAndSentToItsRegion`, `BaseScreenTests::HomesSupplyRuleIsSetFromUnderItsShips` and `OnlyHomeShowsTheSupplyRule`, and `SupplyTests::TheSeatKnowsHomesRuleFromItsOrders`, which sends the rule through the universe and reads it back from the seat's view as sent, then taken, then standing after a lapse. Five mutations were each caught by one of them: the home-only gate in the feed, the home-only row on the screen, the panel's extra row, the view reading plans for rules, and the first rule's 7 days. The screen builds and is tested by its harness; it was not run on a device.
+
+**Not done.** A rule cannot be lifted (D259 leaves that to the owner). Another base of home's region does not show the rule, though the rule is the region's.

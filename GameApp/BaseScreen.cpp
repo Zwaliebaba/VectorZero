@@ -309,6 +309,7 @@ void BaseScreen::OpenSend(const SendRequest& _request) noexcept
   m_offer.Close();
   m_request.Close();
   m_plan.Close();
+  m_supply.Close();
   m_selected.reset();
   m_send.Open(_request);
   m_sendAnswers.reset();
@@ -335,6 +336,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_offer.Close();
     m_request.Close();
     m_plan.Close();
+    m_supply.Close();
     m_send.Close();
     m_sheet.Open(_jump.index);
     break;
@@ -345,6 +347,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_offer.Close();
     m_request.Close();
     m_plan.Close();
+    m_supply.Close();
     m_send.Close();
     m_answer.Open(_jump.index);
     break;
@@ -355,6 +358,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_answer.Close();
     m_request.Close();
     m_plan.Close();
+    m_supply.Close();
     m_send.Close();
     m_offer.Open(_jump.index);
     break;
@@ -366,6 +370,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_offer.Close();
     m_send.Close();
     m_plan.Close();
+    m_supply.Close();
     m_request.Open(_jump.index);
     break;
   case RailJump::Kind::Queue:
@@ -383,6 +388,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_offer.Close();
     m_request.Close();
     m_plan.Close();
+    m_supply.Close();
     m_send.Close();
     m_answer.OpenStanding(static_cast<CommonLogic::SituationKind>(_jump.index));
     break;
@@ -486,11 +492,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_offer.Close();
     m_request.Close();
     m_plan.Close();
+    m_supply.Close();
     m_send.Close();
   }
   std::optional<Rect> sheetArea;
   if (m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() || m_request.Request().has_value() ||
-      m_send.Request().has_value() || m_plan.IsOpen())
+      m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen())
   {
     if (landscape)
     {
@@ -778,6 +785,27 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
     }
   }
+  else if (sheetArea.has_value() && m_supply.IsOpen())
+  {
+    // Home's supply rule (SB.4, ADR-057): sent to its own region.
+    if (!_base.supply.has_value())
+    {
+      m_supply.Close();
+    }
+    else
+    {
+      const SupplySheetResult sheet = m_supply.Show(_ui, *sheetArea, *_base.supply, _orders.SupplyRuleLands());
+      if (sheet.send.has_value() && _orders.SetSupplyRule(sheet.send->keepDays, sheet.send->sendTo))
+      {
+        result.queued = true;
+        m_supply.Close();
+      }
+      if (sheet.close)
+      {
+        m_supply.Close();
+      }
+    }
+  }
   else if (sheetArea.has_value() && sending.has_value())
   {
     const std::vector<SendOption> options = _orders.SendOptions(*sending);
@@ -799,7 +827,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
   }
   result.sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
-                     m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen();
+                     m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen() || m_supply.IsOpen();
   if (m_offersSystem)
   {
     result.system = WentOut(_ui);
@@ -1833,6 +1861,7 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       m_offer.Close();
       m_request.Close();
       m_send.Close();
+      m_supply.Close();
       m_plan.Open(plan);
     }
     return;
@@ -1907,7 +1936,7 @@ float BaseScreen::ShipsPanelHeight(const NeuronClient::Ui& _ui, const BaseSnapsh
   const float padding = _ui.Pixels(PANEL_PADDING_MILLIMETERS) * (_landscape ? 1.0f : 0.5f);
   const float line = _ui.Measure(L"0", _ui.Body(), 1000.0f).height;
   // With no ship it is its heading alone, a count of none (D180).
-  const std::size_t rows = std::min<std::size_t>(_base.ships.size(), _landscape ? 2 : 1);
+  const std::size_t rows = std::min<std::size_t>(_base.ships.size(), _landscape ? 2 : 1) + (SupplyRow(_base) ? 1 : 0);
   return padding * 2.0f + line * 1.4f + static_cast<float>(rows) * (_ui.TargetPixels() + padding * 0.25f);
 }
 
@@ -1953,6 +1982,33 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     }
     y = row.bottom + padding * 0.25f;
   }
+  // Home's supply rule, under its ships: its freighters carry what the rule sends (SB.4, ADR-057).
+  if (SupplyRow(_base) && _base.supply.has_value())
+  {
+    const SupplyRuleKnown& supply = *_base.supply;
+    const std::optional<CommonLogic::GovernorPlan>& shown = supply.sent.has_value() ? supply.sent : supply.inForce;
+    const Rect button = {inner.left, y, inner.right, y + target};
+    m_layout.supplyRule = button;
+    const std::wstring label = shown.has_value()
+                                 ? std::format(L"Supply rule: keep {} d{}", shown->keepDays, supply.sent.has_value() ? L" · sent" : L"")
+                                 : std::wstring(L"Supply rule: none");
+    if (_ui.Button(NeuronClient::MakeId("base-supply-rule"), button, label, NeuronClient::Emphasis::Secondary))
+    {
+      m_selected.reset();
+      m_sheet.Close();
+      m_answer.Close();
+      m_offer.Close();
+      m_request.Close();
+      m_send.Close();
+      m_plan.Close();
+      m_supply.Open(supply);
+    }
+  }
+}
+
+bool BaseScreen::SupplyRow(const BaseSnapshot& _base) noexcept
+{
+  return _base.home && _base.supply.has_value();
 }
 
 } // namespace GameApp

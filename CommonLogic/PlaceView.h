@@ -216,6 +216,10 @@ public:
     std::optional<GovernorPlan> sent;
   };
   [[nodiscard]] PlanKnown PlanOf(PlaceId _colony) const;
+  /// The supply rule of a region that is not a colony, home's (D148, SB.4), as the seat knows it from
+  /// its own rule orders, read as PlanOf reads plans: only the plan's days and where the surplus goes
+  /// mean anything. No confirmed rule means the region has none and keeps all it makes.
+  [[nodiscard]] PlanKnown SupplyRuleOf(PlaceId _region) const;
 
   [[nodiscard]] std::span<const ForceReading> OwnForces() const noexcept
   {
@@ -308,6 +312,8 @@ public:
   void SerializeRequests(NeuronCore::SaveArchive& _archive);
 
 private:
+  /// The plans of _kind sent to _recipient, as PlanOf reads them.
+  [[nodiscard]] PlanKnown KnownOf(OrderKind _kind, PlaceId _recipient) const;
   void Receive(const Acknowledgement& _acknowledgement, SimTime _received);
   void Receive(const DetailReport& _report, SimTime _received);
   void Receive(const LastTransmission& _transmission, SimTime _received);

@@ -1690,6 +1690,112 @@ public:
     Assert::IsFalse(home.Snapshot(report.asOf).plan.has_value());
     Assert::IsFalse(home.Orders(seat, report.asOf).SetPlan(plan));
   }
+  TEST_METHOD(HomesSupplyRuleIsKnownFromItsOrdersAndSentToItsRegion)
+  {
+    // SB.4, D148, ADR-057: at home, once the seat knows a colony, its supply rule is offered with that
+    // colony to send to. None is in force until one is taken; one sent and not heard of is sent; one taken
+    // is in force; one that lapsed is news and leaves the rule in force standing. The order goes to home's
+    // own region with a plan the server takes. Nowhere else, and not before a colony is known.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    report.body = CommonLogic::BodyId{0};
+    report.state.atHome = true;
+    CommonLogic::PlaceView view;
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.system = &valen;
+    names.view = &view;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    Assert::IsFalse(feed.Snapshot(report.asOf).supply.has_value(), L"No colony is known");
+
+    CommonLogic::OutpostReport colony = report;
+    colony.outpost = report.outpost + 1;
+    colony.region = CommonLogic::PlaceId{static_cast<std::uint16_t>(report.region.index + 1)};
+    colony.body = CommonLogic::BodyId{2};
+    colony.state.atHome = false;
+    CommonLogic::Message heard;
+    heard.payload = colony;
+    view.Receive(heard, report.asOf);
+    std::optional<GameApp::SupplyRuleKnown> supply = feed.Snapshot(report.asOf).supply;
+    Assert::IsTrue(supply.has_value());
+    const GameApp::SupplyRuleKnown offered = supply.value_or(GameApp::SupplyRuleKnown{});
+    Assert::AreEqual(std::size_t{1}, offered.targets.size());
+    Assert::IsTrue(offered.targets[0].region == colony.region);
+    Assert::AreEqual(std::wstring(L"Marrow"), offered.targets[0].name);
+    Assert::IsTrue(!offered.inForce.has_value() && !offered.sent.has_value(), L"None in force");
+
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    seat.draft = [](const CommonLogic::OrderRequest&) -> std::optional<CommonLogic::OrderMoments> { return CommonLogic::OrderMoments{}; };
+    const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
+    Assert::IsFalse(orders.SupplyRuleLands().empty());
+    Assert::IsTrue(orders.SetSupplyRule(4, colony.region));
+    Assert::AreEqual(std::size_t{1}, sent.size());
+    Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::SetSupplyRule && sent[0].recipient == report.region);
+    Assert::IsTrue(sent[0].plan.keepDays == 4 && sent[0].plan.sendTo == colony.region);
+    Assert::IsTrue(CommonLogic::IsValidPlan(sent[0].plan), L"A plan the server takes");
+
+    const auto record = [&](std::uint64_t _id, std::int32_t _keepDays)
+    {
+      CommonLogic::Order order;
+      order.id = _id;
+      order.kind = CommonLogic::OrderKind::SetSupplyRule;
+      order.recipient = report.region;
+      order.plan.keepDays = _keepDays;
+      order.plan.sendTo = colony.region;
+      view.Record(order, CommonLogic::OrderMoments{});
+    };
+    const auto hear = [&](const CommonLogic::OrderResult& _result, SimTime _at)
+    {
+      CommonLogic::Message message;
+      message.payload = _result;
+      view.Receive(message, _at);
+    };
+    record(1, 4);
+    supply = feed.Snapshot(report.asOf).supply;
+    Assert::IsTrue(supply.has_value() && supply->sent.has_value() && supply->sent->keepDays == 4 && !supply->inForce.has_value(), L"Sent");
+    hear(CommonLogic::OrderResult{1}, report.asOf + SimDuration::Hours(1));
+    supply = feed.Snapshot(report.asOf).supply;
+    Assert::IsTrue(supply.has_value() && supply->inForce.has_value() && supply->inForce->keepDays == 4 && !supply->sent.has_value(),
+                   L"Taken");
+
+    record(2, 7);
+    CommonLogic::OrderResult lapsed{2};
+    lapsed.lapsed = true;
+    hear(lapsed, report.asOf + SimDuration::Hours(2));
+    feed.ReadOrders(view.Orders());
+    feed.ReadOrders(view.Orders()); // heard once
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf + SimDuration::Hours(2));
+    Assert::IsTrue(snapshot.supply.has_value() && snapshot.supply->inForce.has_value() && snapshot.supply->inForce->keepDays == 4 &&
+                     !snapshot.supply->sent.has_value(),
+                   L"The rule in force stands");
+    Assert::AreEqual(std::ptrdiff_t{1},
+                     static_cast<std::ptrdiff_t>(std::ranges::count_if(snapshot.rail, [](const RailItem& _item)
+                                                                       { return _item.title == L"Your supply rule was not taken"; })));
+
+    // A base away from home has none, nor does a colony's, and neither sends one.
+    GameApp::BaseFeed away;
+    away.SetNames(names);
+    CommonLogic::OutpostReport veil = report;
+    veil.state.atHome = false;
+    away.Read(veil, report.asOf);
+    Assert::IsFalse(away.Snapshot(report.asOf).supply.has_value());
+    Assert::IsFalse(away.Orders(seat, report.asOf).SetSupplyRule(4, colony.region));
+    GameApp::BaseFeed governed;
+    names.governed = true;
+    governed.SetNames(names);
+    governed.Read(colony, report.asOf);
+    Assert::IsFalse(governed.Snapshot(report.asOf).supply.has_value());
+    Assert::IsFalse(governed.Orders(seat, report.asOf).SetSupplyRule(4, report.region));
+    Assert::AreEqual(std::size_t{1}, sent.size());
+  }
 };
 
 // The rail (SA.6, D92), as the Operations panel groups it (ADR-047): decisions first, then in flight,
@@ -2263,6 +2369,102 @@ public:
     Assert::AreEqual(std::size_t{0}, answers);
     Assert::AreEqual(std::size_t{1}, alone.size());
     Assert::IsTrue(alone[0].project == ModuleKind::Depot && alone[0].projectLevel == 2);
+  }
+
+  /// Home's planet screen on a tablet, its supply rule _supply, with two colonies to send to: Marrow
+  /// in region 3 and Splint in region 4.
+  static void AtHome(BaseHarness& _harness, std::optional<CommonLogic::GovernorPlan> _inForce = std::nullopt)
+  {
+    _harness.EditScreen().OfferSystem(true);
+    _harness.AmendBase(
+      [_inForce](BaseSnapshot& _base)
+      {
+        _base.home = true;
+        GameApp::SupplyRuleKnown supply;
+        supply.inForce = _inForce;
+        supply.targets = {{CommonLogic::PlaceId{3}, L"Marrow"}, {CommonLogic::PlaceId{4}, L"Splint"}};
+        _base.supply = supply;
+      });
+  }
+
+  TEST_METHOD(HomesSupplyRuleIsSetFromUnderItsShips)
+  {
+    // SB.4, D148, ADR-057: at home, under the ships, the supply rule in a line; its sheet edits the days
+    // home keeps and the colony the rest goes to, and sends them as one rule. Before the first, it says
+    // that a rule once taken is not lifted, and starts from the most days; with nothing changed, nothing
+    // is sent.
+    BaseHarness harness(BASE_TABLET);
+    AtHome(harness);
+    std::vector<std::pair<std::int32_t, CommonLogic::PlaceId>> sent;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.supplyRuleLands = [] { return std::wstring(L"Arrives there 10:00. You hear the result from 10:00."); };
+        _orders.setSupplyRule = [&](std::int32_t _keepDays, CommonLogic::PlaceId _sendTo)
+        {
+          sent.emplace_back(_keepDays, _sendTo);
+          return true;
+        };
+      });
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"Supply rule: none"));
+    const GameApp::BaseLayout& layout = harness.Screen().Layout();
+    Assert::IsTrue(layout.supplyRule.has_value() && layout.ships.has_value());
+    const NeuronClient::Rect row = layout.supplyRule.value_or(NeuronClient::Rect{});
+    const NeuronClient::Rect ships = layout.ships.value_or(NeuronClient::Rect{});
+    Assert::IsTrue(row.Height() > 0.0f && row.top >= ships.top && row.bottom <= ships.bottom, L"Inside the ships panel");
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-supply-rule")));
+    Assert::IsTrue(harness.Screen().SupplyOpen());
+    Assert::IsTrue(harness.Shows(L"None in force: home keeps all it makes."));
+    Assert::IsTrue(harness.Shows(L"Once taken, a rule stays: it can be changed, not lifted. Keeping 7 days sends the least."));
+    Assert::IsTrue(harness.Shows(L"Arrives there 10:00. You hear the result from 10:00."));
+    Assert::AreEqual(7, harness.Screen().SupplyEdit().keepDays);
+    Assert::IsTrue(harness.Screen().SupplyEdit().sendTo == CommonLogic::PlaceId{3});
+
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("supply-sheet-keep", 0)));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("supply-sheet-to", 1)));
+    Assert::IsTrue(harness.Shows(L"Splint"));
+    static_cast<void>(harness.Tap(L"Send the rule"));
+    Assert::AreEqual(std::size_t{1}, sent.size());
+    Assert::AreEqual(4, sent[0].first);
+    Assert::IsTrue(sent[0].second == CommonLogic::PlaceId{4});
+    Assert::IsFalse(harness.Screen().SupplyOpen());
+
+    // With a rule in force, the sheet starts from it and sends nothing unchanged; the third colony past
+    // the last is the first again.
+    CommonLogic::GovernorPlan rule;
+    rule.keepDays = 4;
+    rule.sendTo = CommonLogic::PlaceId{4};
+    AtHome(harness, rule);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"Supply rule: keep 4 d"));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-supply-rule")));
+    Assert::IsTrue(harness.Shows(L"In force: keep 4 days, send the rest to Splint."));
+    Assert::IsFalse(harness.Shows(L"Once taken, a rule stays: it can be changed, not lifted. Keeping 7 days sends the least."));
+    static_cast<void>(harness.Tap(L"Send the rule"));
+    Assert::AreEqual(std::size_t{1}, sent.size(), L"Nothing changed, nothing sent");
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("supply-sheet-to", 1)));
+    Assert::IsTrue(harness.Screen().SupplyEdit().sendTo == CommonLogic::PlaceId{3});
+    static_cast<void>(harness.Tap(L"Undo"));
+    Assert::IsTrue(harness.Screen().SupplyEdit().sendTo == CommonLogic::PlaceId{4});
+  }
+
+  TEST_METHOD(OnlyHomeShowsTheSupplyRule)
+  {
+    // SB.4: another base of home's region, and a colony's, show no supply rule; the plan's line is the colony's.
+    BaseHarness harness(BASE_TABLET);
+    AtHome(harness);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Screen().Layout().supplyRule.has_value());
+    harness.AmendBase(
+      [](BaseSnapshot& _base)
+      {
+        _base.home = false;
+        _base.supply = GameApp::SupplyRuleKnown{std::nullopt, std::nullopt, {{CommonLogic::PlaceId{3}, L"Marrow"}}};
+      });
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.ShowsStarting(L"Supply rule"));
+    Assert::IsFalse(harness.Screen().Layout().supplyRule.has_value());
   }
 
   TEST_METHOD(NoSiteOfAGovernedColonyTakesABuild)
