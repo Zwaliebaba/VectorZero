@@ -5,6 +5,7 @@
 #include "FirstWeek.h"
 #include "GovernorPlan.h"
 #include "GovernorRequest.h"
+#include "HostedRun.h"
 #include "Ids.h"
 #include "LightDelay.h"
 #include "Module.h"
@@ -16,6 +17,7 @@
 #include "RaidPlan.h"
 #include "ResearchTree.h"
 #include "RulersDesk.h"
+#include "RunLog.h"
 #include "SaveArchive.h"
 #include "Settlement.h"
 #include "Ship.h"
@@ -29,12 +31,15 @@
 #include "Universe.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 using CommonLogic::GovernorRequest;
@@ -513,6 +518,52 @@ public:
     const CommonLogic::GovernorPlan plan = drafted.value_or(CommonLogic::OrderRequest{}).plan;
     Assert::IsTrue(plan.dial == change.plan.dial && plan.keepDays == change.plan.keepDays && plan.sendTo == change.plan.sendTo);
     Assert::IsTrue(plan.project == game.Request(asked).module && plan.projectLevel == game.Request(asked).level);
+  }
+
+  // SB.12, ADR-038: each answer to a request is a row of Choices.csv, naming the colony by its body:
+  // the drafted order sent as it is, sent altered, or refused. The run is hosted from the fixture's save.
+  TEST_METHOD(AnAnswerIsLoggedAsSentAlteredOrRefused)
+  {
+    Game game = MakeGame(Temperament::Steady);
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Project, true, game.RaidLaunches() + SimDuration::Hours(1));
+    Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
+    const std::vector<std::byte> bytes = game.universe.Save().Bytes();
+    for (const std::string_view expected : {"sent", "altered", "refused"})
+    {
+      GameLogic::HostedRun run(GameLogic::HostedRun::Scenario::FirstWeek);
+      Assert::IsTrue(run.Restore(bytes, game.universe.DelayScaleHundredths()));
+      const CommonLogic::RequestReading* reading = run.View().FindRequest(asked);
+      if (reading == nullptr)
+      {
+        Assert::Fail(L"The restored run has not heard the request.");
+        return;
+      }
+      const CommonLogic::RequestReport report = reading->report;
+      const std::size_t before = run.Recorded().choices.size();
+      if (expected == "refused")
+      {
+        Assert::IsTrue(
+          run.Submit(CommonLogic::AnswerOrderFor(report, RequestAnswer::Refused).value_or(CommonLogic::OrderRequest{})).has_value());
+      }
+      else
+      {
+        CommonLogic::OrderRequest order =
+          CommonLogic::DraftedOrderFor(report, run.View(), game.universe.System(), run.Now()).value_or(CommonLogic::OrderRequest{});
+        if (expected == "altered")
+        {
+          order.plan.dial = order.plan.dial == CommonLogic::Dial::Grow ? CommonLogic::Dial::Arm : CommonLogic::Dial::Grow;
+        }
+        Assert::IsTrue(run.Submit(order).has_value());
+        Assert::IsTrue(
+          run.Submit(CommonLogic::AnswerOrderFor(report, RequestAnswer::Sent).value_or(CommonLogic::OrderRequest{})).has_value());
+      }
+      const std::span<const CommonLogic::ChoiceRecord> choices = run.Recorded().choices;
+      Assert::AreEqual(before + 1, choices.size(), std::wstring(expected.begin(), expected.end()).c_str());
+      const CommonLogic::ChoiceRecord& row = choices.back();
+      Assert::AreEqual(std::string("request-project-") + std::string(expected), row.choice);
+      Assert::AreEqual(std::string("Marrow"), row.region);
+      Assert::IsTrue(row.maker == CommonLogic::ChoiceMaker::InPerson && row.at == run.Now());
+    }
   }
 
   // D114: a governor that finishes its project asks for a new one, drafting the project's next level.

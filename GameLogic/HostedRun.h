@@ -22,6 +22,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace GameLogic
@@ -171,7 +172,7 @@ private:
   void Attach();
 
   /// The row of Choices.csv for _request, sent by the seat now as _drafted, if it is a choice:
-  /// an answer, a standing answer or an operation.
+  /// an answer, a standing answer, an operation or a request's answer (SB.12).
   [[nodiscard]] std::optional<CommonLogic::ChoiceRecord> InPersonChoice(const CommonLogic::OrderRequest& _request,
                                                                         const std::optional<CommonLogic::OrderMoments>& _drafted) const;
 
@@ -181,6 +182,10 @@ private:
   CommonLogic::SeatBrief m_brief;
   std::unique_ptr<RunRecorder> m_recorder;
   bool m_logsContinued = false; // the first WriteLogs since the recorder began has been made
+  // The seat's last order but an answer to a request, and what its unanswered requests drafted just
+  // before it was sent: a request answered Sent next is logged as altered where the two differ (SB.12).
+  std::optional<CommonLogic::OrderRequest> m_lastOrder;
+  std::vector<std::pair<std::uint32_t, CommonLogic::OrderRequest>> m_draftsBeforeLast;
 };
 
 /// The true state of _universe at its own time, as the lines of one reveal: a header line with the
