@@ -495,6 +495,26 @@ public:
     Assert::IsTrue(game.Colony().plan.project == ModuleKind::Defenses && game.Colony().plan.projectLevel == 1);
   }
 
+  // ADR-071: Send on a project request builds on the plan the seat sent since, not the governor's.
+  TEST_METHOD(AProjectIsDraftedOnTheSeatsLatestPlan)
+  {
+    Game game = MakeGame(Temperament::Steady);
+    const std::uint32_t asked = game.AwaitRequest(RequestKind::Project, true, game.RaidLaunches() + SimDuration::Hours(1));
+    Assert::IsTrue(game.universe.AdvanceTo(game.Request(asked).heard));
+    const CommonLogic::GovernorPlan before = game.Colony().plan;
+    CommonLogic::OrderRequest change;
+    change.kind = CommonLogic::OrderKind::SetPlan;
+    change.recipient = game.Colony().region;
+    change.plan = before;
+    change.plan.dial = before.dial == CommonLogic::Dial::Grow ? CommonLogic::Dial::Arm : CommonLogic::Dial::Grow;
+    Assert::IsTrue(game.universe.Submit(game.seat, change).has_value());
+    const std::optional<CommonLogic::OrderRequest> drafted = game.Drafted(asked);
+    Assert::IsTrue(drafted.has_value());
+    const CommonLogic::GovernorPlan plan = drafted.value_or(CommonLogic::OrderRequest{}).plan;
+    Assert::IsTrue(plan.dial == change.plan.dial && plan.keepDays == change.plan.keepDays && plan.sendTo == change.plan.sendTo);
+    Assert::IsTrue(plan.project == game.Request(asked).module && plan.projectLevel == game.Request(asked).level);
+  }
+
   // D114: a governor that finishes its project asks for a new one, drafting the project's next level.
   TEST_METHOD(AGovernorAsksForANewProjectWhenItsProjectIsDone)
   {
