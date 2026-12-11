@@ -51,7 +51,8 @@ enum class EventKind : std::uint8_t
   ShipArrives = 27,   // subject: the ship; value: its flight's arrival, in ms (SA.3)
   FoundingDone = 28,  // subject: the settler; value: when its founding is done, in ms (SA.3)
   GovernorLooks = 29, // subject: the colony's region: its governor builds by its plan (SB.5)
-  // 30 and 31 are free.
+  RequestHeard = 30,  // subject: the request: its light reaches the seat (SB.6)
+  // 31 is free.
   OpportunityArises = 32,      // subject: the opportunity, the next of the stream; value: when, in ms (D120, SA.4)
   OpportunityOffered = 33,     // subject: the opportunity: its light reaches the seat
   OpportunityExpires = 34,     // subject: the opportunity: unanswered, it is gone

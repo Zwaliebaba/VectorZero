@@ -4,6 +4,7 @@
 #include "Convoy.h"
 #include "EventQueue.h"
 #include "Governor.h"
+#include "GovernorRequest.h"
 #include "Module.h"
 #include "Operation.h"
 #include "OpportunityOffer.h"
@@ -378,6 +379,20 @@ public:
   /// The colony whose region is _region, or nothing for a region that is not a colony's.
   [[nodiscard]] const Colony* ColonyOf(CommonLogic::PlaceId _region) const noexcept;
 
+  /// The requests colonies' governors have drafted, in the order drafted; a request's index is its
+  /// events' subject and the answer's (D114, SB.6).
+  [[nodiscard]] std::span<const CommonLogic::GovernorRequest> Requests() const noexcept
+  {
+    return m_requests;
+  }
+  /// The order request _index drafts, for the seat to send as it is or alter (D51, SB.6): for
+  /// reinforcements, the first guard ship docked at a base of its empire outside the colony, sent to
+  /// the colony; for a project, the colony's plan with that project. Nothing for a request that is not
+  /// open, or one nothing can be sent for now, such as reinforcements with no guard docked.
+  [[nodiscard]] std::optional<CommonLogic::OrderRequest> DraftedOrderFor(std::uint32_t _index) const;
+  /// The answer order of _answer to request _index, addressed to its colony's governor.
+  [[nodiscard]] std::optional<CommonLogic::OrderRequest> AnswerOrderFor(std::uint32_t _index, CommonLogic::RequestAnswer _answer) const;
+
   /// The supply rules of regions that are not colonies, in the order they were first set, and the
   /// freighters' cargoes on their way (SB.4).
   [[nodiscard]] std::span<const SupplyRule> SupplyRules() const noexcept
@@ -731,6 +746,13 @@ private:
   /// at it every GOVERNOR_LOOKS_EVERY_MINUTES. A colony's rule is its plan's. False, and nothing
   /// changed, for any other.
   bool SetSupplyRule(CommonLogic::PlaceId _region, std::int32_t _keepDays, CommonLogic::PlaceId _sendTo);
+  /// _region's governor drafts _request (D114, SB.6), addressed to the first seat of its empire, which
+  /// hears it when its light gets there (D51). Its index; nothing, with nothing drafted, for a region
+  /// that is not a colony's or an empire with no seat.
+  std::optional<std::uint32_t> DraftRequest(CommonLogic::PlaceId _region, CommonLogic::GovernorRequest _request);
+  /// _temperament's preset takes _region (D111, SB.6): its accepted odds and standing answers. SB.7
+  /// applies it again when a new governor lands.
+  void ApplyTemperament(CommonLogic::PlaceId _region, CommonLogic::Temperament _temperament);
 
   /// The freighters docked in _region that carry nothing: each loads what lies above the keep under
   /// the region's rule, or, away from its base, flies home empty (SB.4).
@@ -818,6 +840,7 @@ private:
   std::vector<Charter> m_charters;          // one for each settler sent under the charter that has not founded, in the order first sent
   std::vector<SupplyRule> m_supplyRules;    // the rules of regions that are not colonies, in the order first set (SB.4)
   std::vector<Haul> m_hauls;                // the freighters' cargoes on their way, in the order they left (SB.4)
+  std::vector<CommonLogic::GovernorRequest> m_requests; // the governors' requests, in the order drafted (SB.6)
   std::uint64_t m_eventsFired = 0;
 };
 

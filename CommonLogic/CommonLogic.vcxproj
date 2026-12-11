@@ -217,6 +217,9 @@
     <ClInclude Include="StarSystem.h" />
     <ClInclude Include="Temperament.h" />
     <ClInclude Include="GovernorPlan.h" />
+    <ClInclude Include="GovernorRequest.h" />
+    <ClInclude Include="RaidOutlook.h" />
+    <ClInclude Include="TemperamentPreset.h" />
     <ClInclude Include="Timeline.h" />
     <ClInclude Include="Track.h" />
     <ClInclude Include="Tuning.h" />
@@ -233,6 +236,7 @@
     <ClCompile Include="DelayBar.cpp" />
     <ClCompile Include="Desk.cpp" />
     <ClCompile Include="Doctrine.cpp" />
+    <ClCompile Include="GovernorRequest.cpp" />
     <ClCompile Include="Drill.cpp" />
     <ClCompile Include="Fight.cpp" />
     <ClCompile Include="Flight.cpp" />

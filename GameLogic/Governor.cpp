@@ -2,11 +2,13 @@
 
 #include "Governor.h"
 
+#include "AnswerComparison.h"
 #include "RunRecorder.h"
 
 #include "LightDelay.h"
 #include "RulersDesk.h"
 #include "SaveArchive.h"
+#include "TemperamentPreset.h"
 #include "Track.h"
 #include "Tuning.h"
 #include "Universe.h"
@@ -349,6 +351,89 @@ void Governor::Assess(Universe& _universe)
     }
     m_reassess = _universe.m_queue.Schedule(now, *reassess, EventKind::Reassess, m_region.index, 0);
   }
+
+  AskOnSighting(_universe);
+}
+
+void Governor::AskOnSighting(Universe& _universe)
+{
+  const Colony* colony = _universe.ColonyOf(m_region);
+  if (colony == nullptr)
+  {
+    return;
+  }
+  const World& world = _universe.m_world;
+  const Place& place = world.PlaceAt(m_region);
+  const CommonLogic::PlaceView& view = place.view;
+  const CommonLogic::StarSystem& system = world.System();
+  const SimTime now = _universe.m_now;
+  const Outpost& outpost = _universe.m_outposts[colony->outpost];
+  const Settlement& settlement = world.SettlementAt(outpost.SettlementOf());
+  const auto asked = [&](CommonLogic::RequestKind _kind, ForceId _contact)
+  {
+    // A request about a raid carries its strength; a project asked when one is done carries none.
+    return std::ranges::any_of(
+      _universe.m_requests, [&](const CommonLogic::GovernorRequest& _request)
+      { return _request.region == m_region && _request.kind == _kind && _request.raidPoints > 0 && _request.contact == _contact; });
+  };
+  for (const CommonLogic::Track& track : view.Tracks())
+  {
+    const CommonLogic::TrackReport& report = track.Current().report;
+    // A raid it can count: hostile, or not known to be friendly, inbound, and burning, so its strength shows.
+    if (!MayBeHostile(view, world, track, place.empire) || !CommonLogic::IsInbound(track, now, system, settlement.body, view.Cover()) ||
+        report.strengthHighPoints == 0)
+    {
+      continue;
+    }
+    const bool reinforcementsAsked = asked(CommonLogic::RequestKind::Reinforcements, track.contact);
+    const bool projectAsked = asked(CommonLogic::RequestKind::Project, track.contact);
+    if (reinforcementsAsked && projectAsked)
+    {
+      continue;
+    }
+    // What it foresees, by the stage-B model's reading of the fight, against the raid's band's middle,
+    // with its guard as it stands and its walls, at its own odds.
+    const std::int32_t raidPoints = CommonLogic::BandPointsOf(report.strengthLowPoints, report.strengthHighPoints);
+    const std::vector<ForceId> guard = world.ForcesAt(settlement.body, place.empire, now);
+    const std::int32_t walls = settlement.walled ? settlement.dugInPoints : 0;
+    const CommonLogic::RaidOutlook outlook = CommonLogic::Foresee(world.StrengthOf(guard), walls, raidPoints, place.odds);
+    CommonLogic::GovernorRequest about;
+    about.contact = track.contact;
+    about.raidPoints = raidPoints;
+    about.raidArrives =
+      CommonLogic::EarliestArrival(CommonLogic::ReportAt(report, now, system, settlement.body, view.Cover()), system, settlement.body);
+    if (!reinforcementsAsked && CommonLogic::AsksForReinforcements(colony->temperament, outlook))
+    {
+      CommonLogic::GovernorRequest request = about;
+      request.kind = CommonLogic::RequestKind::Reinforcements;
+      static_cast<void>(_universe.DraftRequest(m_region, request));
+    }
+    const bool falls = outlook == CommonLogic::RaidOutlook::Siege || outlook == CommonLogic::RaidOutlook::NoDefender;
+    const std::int32_t defences = outpost.Level(CommonLogic::ModuleKind::Defenses);
+    if (!projectAsked && falls && colony->plan.project != CommonLogic::ModuleKind::Defenses &&
+        defences < CommonLogic::HighestLevel(CommonLogic::ModuleKind::Defenses))
+    {
+      CommonLogic::GovernorRequest request = about;
+      request.kind = CommonLogic::RequestKind::Project;
+      request.module = CommonLogic::ModuleKind::Defenses;
+      request.level = defences + 1;
+      static_cast<void>(_universe.DraftRequest(m_region, request));
+    }
+  }
+}
+
+void Governor::AskForANewProject(Universe& _universe, CommonLogic::ModuleKind _kind, std::int32_t _level)
+{
+  const Colony* colony = _universe.ColonyOf(m_region);
+  if (colony == nullptr || colony->plan.project != _kind || colony->plan.projectLevel != _level)
+  {
+    return;
+  }
+  CommonLogic::GovernorRequest request;
+  request.kind = CommonLogic::RequestKind::Project;
+  request.module = _kind;
+  request.level = std::min(_level + 1, CommonLogic::HighestLevel(_kind));
+  static_cast<void>(_universe.DraftRequest(m_region, request));
 }
 
 void Governor::Open(Universe& _universe, const SituationSubject& _about, std::optional<ForceId> _contact)
@@ -1055,6 +1140,19 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
     // The region keeps so many days and sends the rest (D148, SB.4); a colony's rule is its plan's, so
     // there, and for a rule it cannot take, the order lapses.
     lapsed = !_universe.SetSupplyRule(m_region, _order.plan.keepDays, _order.plan.sendTo);
+    break;
+  case CommonLogic::OrderKind::AnswerRequest:
+    // The seat's answer reaches the governor, which marks its request answered (D114, SB.6). It asks
+    // again only once the request's condition has cleared.
+    if (_order.request < _universe.m_requests.size() && _universe.m_requests[_order.request].region == m_region &&
+        _universe.m_requests[_order.request].state == CommonLogic::RequestState::Answered)
+    {
+      _universe.m_requests[_order.request].state = CommonLogic::RequestState::Closed;
+    }
+    else
+    {
+      lapsed = true;
+    }
     break;
   case CommonLogic::OrderKind::BuildStrength:
   case CommonLogic::OrderKind::BuildSensor:

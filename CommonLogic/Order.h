@@ -3,6 +3,7 @@
 #include "Catalogue.h"
 #include "Fight.h"
 #include "GovernorPlan.h"
+#include "GovernorRequest.h"
 #include "Ids.h"
 #include "Module.h"
 #include "OperationPlan.h"
@@ -52,10 +53,11 @@ enum class OrderKind : std::uint8_t
   StartResearch = 17,  // a governor: the empire's Lab, at home in the region, queues an item (ADR-031)
   CancelResearch = 18, // a governor: the Lab takes an item out of its queue, with D126's refund
   SetPlan = 19,        // a colony's governor: the plan it builds and keeps by (D101, D110, SB.5)
-  SetSupplyRule = 20   // a governor: the region's supply rule, the plan's keepDays and sendTo (D148, SB.4)
+  SetSupplyRule = 20,  // a governor: the region's supply rule, the plan's keepDays and sendTo (D148, SB.4)
+  AnswerRequest = 21   // a colony's governor: the seat's answer to its request, which it marks answered (D114, SB.6)
 };
 
-inline constexpr std::uint8_t ORDER_KIND_COUNT = 21;
+inline constexpr std::uint8_t ORDER_KIND_COUNT = 22;
 
 /// Whether only a region's governor can be sent an order of _kind. An operation goes to the
 /// commander of its force, and a founding to a governor; the draft checks which.
@@ -106,6 +108,8 @@ struct OrderRequest
   ResearchItem research = ResearchItem::SettlerShip; // StartResearch, CancelResearch: the item
   Temperament temperament = Temperament::Steady;     // SendShip, a founding in another group: its governor's (D156)
   GovernorPlan plan{};                               // SetPlan: the colony's new plan; SetSupplyRule: its rule
+  std::uint32_t request = 0;                         // AnswerRequest: the universe's index of the request
+  RequestAnswer answer = RequestAnswer::None;        // AnswerRequest: the seat's answer
 };
 
 /// An order as it was sent: a message that travels to its recipient, is acknowledged when it
@@ -146,6 +150,10 @@ struct Order
   // opportunity's (ADR-056). SetSupplyRule reads only the rule's half, its days and where the
   // surplus goes, and is saved the same way (SB.4).
   GovernorPlan plan{};
+  // AnswerRequest: the request it answers and the answer (SB.6). On disk the request takes the
+  // opportunity's place and the answer the convoy's, which the kind does not use (ADR-059).
+  std::uint32_t request = 0;
+  RequestAnswer answer = RequestAnswer::None;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

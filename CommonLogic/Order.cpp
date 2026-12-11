@@ -27,7 +27,10 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   _archive.Value(premise.subject);
   operation.Serialize(_archive);
   _archive.Value(site.index);
-  _archive.Value(convoy);
+  // An answer to a request takes the convoy's place, which it does not use (SB.6, ADR-059).
+  const bool answerOrder = kind == OrderKind::AnswerRequest;
+  std::uint32_t convoyOnDisk = answerOrder ? static_cast<std::uint32_t>(answer) : convoy;
+  _archive.Value(convoyOnDisk);
   _archive.Value(hold);
   _archive.Value(pool);
   // A plan takes the places of the fields it does not use, so that no byte moves (SB.5, ADR-056).
@@ -58,11 +61,15 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
   std::uint32_t subject = researchOrder ? static_cast<std::uint32_t>(research)
                           : sendOrder   ? static_cast<std::uint32_t>(temperament)
                           : planOrder   ? static_cast<std::uint32_t>(plan.dial)
+                          : answerOrder ? request
                                         : opportunity;
   _archive.Value(subject);
   if (_archive.IsReading())
   {
-    opportunity = researchOrder || sendOrder || planOrder ? 0 : subject;
+    opportunity = researchOrder || sendOrder || planOrder || answerOrder ? 0 : subject;
+    request = answerOrder ? subject : 0;
+    convoy = answerOrder ? 0 : convoyOnDisk;
+    answer = answerOrder ? static_cast<RequestAnswer>(convoyOnDisk) : RequestAnswer::None;
     research = researchOrder ? static_cast<ResearchItem>(subject) : ResearchItem::SettlerShip;
     temperament = sendOrder ? static_cast<Temperament>(subject) : Temperament::Steady;
     toward = planOrder ? PlaceId{} : PlaceId{towardOnDisk};
@@ -74,7 +81,8 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
                      : GovernorPlan{};
   }
   if ((researchOrder && subject >= RESEARCH_ITEM_COUNT) || (sendOrder && subject >= TEMPERAMENT_COUNT) ||
-      (planOrder && (subject >= DIAL_COUNT || shipPlaceOnDisk > INT32_MAX || !IsValidPlan(plan))))
+      (planOrder && (subject >= DIAL_COUNT || shipPlaceOnDisk > INT32_MAX || !IsValidPlan(plan))) ||
+      (answerOrder && (convoyOnDisk == 0 || convoyOnDisk >= REQUEST_ANSWER_COUNT)))
   {
     _archive.Fail();
   }

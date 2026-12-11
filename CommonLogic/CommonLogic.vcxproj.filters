@@ -236,6 +236,18 @@
     <ClInclude Include="GovernorPlan.h">
       <Filter>Outpost</Filter>
     </ClInclude>
+    <ClInclude Include="GovernorRequest.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
+    <ClCompile Include="GovernorRequest.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
+    <ClInclude Include="RaidOutlook.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
+    <ClInclude Include="TemperamentPreset.h">
+      <Filter>Outpost</Filter>
+    </ClInclude>
     <ClCompile Include="ShipKind.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>
