@@ -19,6 +19,7 @@
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "Report.h"
+#include "RequestRail.h"
 #include "SeatBrief.h"
 #include "SeatFeed.h"
 #include "SeatText.h"
@@ -2325,6 +2326,184 @@ public:
     const std::optional<GameApp::BodyCard>& card = bench.screen.ShownCard();
     Assert::IsTrue(card.has_value() && card->body == disc.body);
     Assert::IsTrue(card.has_value() && line.starts_with(card->distance + L" · " + card->light + L" light"), L"The card says the same");
+  }
+
+  TEST_METHOD(AShipOfYoursIsOnTheMapOnItsWay)
+  {
+    // SB.8, D251: a survey ship its base reported flying to Marrow, an hour after it left, is a mark of
+    // yours on the map, tagged or pointed at.
+    SystemBench bench(SYSTEM_TABLET);
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    report.asOf = bench.now;
+    const CommonLogic::SimTime left = bench.now - SimDuration::Hours(1);
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+      bench.valen, bench.cradle, bench.marrow, left, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+    Assert::IsTrue(flight.has_value());
+    CommonLogic::ShipReport ship{5,
+                                 CommonLogic::ShipKind::Survey,
+                                 CommonLogic::ShipStatus::Flying,
+                                 bench.cradle,
+                                 bench.marrow,
+                                 flight.has_value() ? std::optional<SimTime>{flight->arrival} : std::nullopt,
+                                 CommonLogic::ShipErrand::Survey};
+    ship.departs = left;
+    report.fleet = {ship};
+    bench.Hear(report, bench.now);
+    bench.OnTheMap();
+    bench.Widest();
+    const auto isShip = [](const GameApp::MapMark& _mark) { return _mark.kind == GameApp::MapMarkKind::Fleet && _mark.index == 5; };
+    const bool tagged = std::ranges::any_of(bench.screen.Map().Scene().tags, [](const GameApp::SceneTag& _tag)
+                                            { return _tag.mark.has_value() && _tag.name == L"SURVEY SHIP"; });
+    Assert::IsTrue(tagged || std::ranges::any_of(bench.screen.Map().EdgeMarks(), isShip));
+  }
+
+  TEST_METHOD(AColonyFadesByHowLateItsReportIs)
+  {
+    // D250, ADR-009: a colony on Marrow is drawn in full colour while its report is on time, faded to a
+    // far place's look once the next is a day overdue, and in full colour again when one is heard. The
+    // fade follows the reports the seat holds, and nothing else: the bench has no truth to read.
+    SystemBench bench(SYSTEM_TABLET);
+    CommonLogic::OutpostReport colony = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    colony.body = bench.marrow;
+    colony.region = CommonLogic::PlaceId{3};
+    colony.outpost = 1;
+    colony.asOf = bench.now;
+    bench.Hear(colony, bench.now);
+    bench.OnTheMap();
+    const CommonLogic::GroupId marrows = bench.valen.BodyAt(bench.marrow).group;
+    const CommonLogic::GroupId tessalys = bench.valen.BodyAt(bench.valen.FindBody("Tessaly Reach").value_or(CommonLogic::BodyId{})).group;
+    Assert::AreEqual(0.0f, bench.screen.Map().GroupFade(bench.valen.BodyAt(bench.cradle).group), L"The home group is live");
+    Assert::AreEqual(0.0f, bench.screen.Map().GroupFade(marrows), L"On time");
+    Assert::AreEqual(1.0f, bench.screen.Map().GroupFade(tessalys), L"A far group with no colony");
+
+    bench.now = bench.now + SimDuration::Hours(CommonLogic::SUMMARY_INTERVAL_HOURS) + SimDuration::Hours(1);
+    static_cast<void>(bench.Frame());
+    const float late = bench.screen.Map().GroupFade(marrows);
+    Assert::IsTrue(late > 0.0f && late < 1.0f, L"An hour overdue, less the light: fading");
+    bench.now = bench.now + SimDuration::Hours(CommonLogic::SUMMARY_INTERVAL_HOURS);
+    static_cast<void>(bench.Frame());
+    Assert::AreEqual(1.0f, bench.screen.Map().GroupFade(marrows), L"A day overdue: a far place's look");
+
+    colony.asOf = bench.now - SimDuration::Minutes(10);
+    bench.Hear(colony, bench.now);
+    static_cast<void>(bench.Frame());
+    Assert::AreEqual(0.0f, bench.screen.Map().GroupFade(marrows), L"Heard again");
+  }
+
+  /// A colony on Marrow, the far base of B (D143), as its governor last reported it.
+  static void HearColony(SystemBench& _bench)
+  {
+    CommonLogic::OutpostReport colony = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    colony.body = _bench.marrow;
+    colony.region = CommonLogic::PlaceId{3};
+    colony.outpost = 1;
+    colony.asOf = _bench.now;
+    _bench.Hear(colony, _bench.now);
+  }
+
+  TEST_METHOD(AFarColonyHeldOpensOnTheMapAtBandN)
+  {
+    // D91, D249, ADR-067, Overhaul 2.19's band N: with a colony held on Marrow, the first frame is the map,
+    // not the home base. Marrow is on it, and Cradle is drawn inside Hollin's target, whose tag carries
+    // the seat. The Outpost tab still goes to the home base.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      HearColony(bench);
+      static_cast<void>(bench.Settle());
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map, L"The first frame is the map");
+      Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::SystemMap);
+      Assert::IsTrue(bench.screen.Map().HoldsFarBase(bench.valen));
+      Assert::IsTrue(bench.screen.Map().Opening().has_value(), L"The composition was worked out");
+      const GameApp::SceneDisc* marrow = DiscOf(bench, bench.marrow);
+      Assert::IsTrue(marrow != nullptr && marrow->depth > 0.0, L"Marrow is in view");
+      Assert::IsTrue(Huddled(bench, bench.cradle), L"Cradle is inside Hollin's target");
+      const auto& tags = bench.screen.Map().Scene().tags;
+      Assert::IsTrue(std::ranges::any_of(tags, [](const GameApp::SceneTag& _tag) { return _tag.name.starts_with(L"MARROW"); }),
+                     L"Marrow is tagged");
+      Assert::IsTrue(std::ranges::any_of(tags, [](const GameApp::SceneTag& _tag)
+                                         { return _tag.name.starts_with(L"HOLLIN") && _tag.name.find(L"YOU") != std::wstring::npos; }),
+                     L"Hollin's tag carries the seat");
+
+      static_cast<void>(bench.Tap(L"Outpost"));
+      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
+      Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle, L"The Outpost tab goes to the home base");
+    }
+  }
+
+  TEST_METHOD(AProjectRequestOpensOnItsColonysScreenAndAltersThePlan)
+  {
+    // SB.9, ADR-069: a colony's project request, tapped on the rail, glides to the colony's planet screen
+    // and opens there, where Alter opens the plan sheet. Cradle's screen opens nothing.
+    SystemBench bench(SYSTEM_TABLET);
+    HearColony(bench);
+    CommonLogic::RequestReport request;
+    request.request = 0;
+    request.about.kind = CommonLogic::RequestKind::Project;
+    request.about.region = CommonLogic::PlaceId{3};
+    request.about.drafted = bench.now - CommonLogic::SimDuration::Hours(2);
+    request.about.heard = bench.now - CommonLogic::SimDuration::Hours(1);
+    request.about.module = CommonLogic::ModuleKind::Depot;
+    request.about.level = 2;
+    request.body = bench.marrow;
+    bench.Hear(request, request.about.heard);
+    static_cast<void>(bench.Settle());
+    const std::vector<GameApp::RailItem> items = GameApp::RequestRailItems(bench.Feed());
+    Assert::AreEqual(std::size_t{1}, items.size());
+    bench.screen.Jump(items[0].jump);
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost && bench.screen.Zoom().Subject() == bench.marrow);
+    const GameApp::BaseScreen* marrow = bench.screen.PlanetScreen(bench.marrow);
+    const GameApp::BaseScreen* cradle = bench.screen.PlanetScreen(bench.cradle);
+    if (marrow == nullptr || cradle == nullptr)
+    {
+      Assert::Fail(L"A base has no planet screen.");
+      return;
+    }
+    Assert::IsTrue(marrow->Requesting() == 0u);
+    Assert::IsFalse(cradle->Requesting().has_value());
+    static_cast<void>(bench.Tap(L"Alter"));
+    Assert::IsTrue(marrow->PlanOpen() && !marrow->Requesting().has_value());
+    Assert::IsTrue(marrow->PlanEdit().project == CommonLogic::ModuleKind::Depot && marrow->PlanEdit().projectLevel == 2);
+  }
+
+  TEST_METHOD(BandNIsWiderThanTheHomeGroupsView)
+  {
+    // ADR-067: band N keeps D203's turn, and is wider than A's opening by as much as Marrow needs.
+    SystemBench one(SYSTEM_TABLET);
+    one.OnTheMap();
+    SystemBench held(SYSTEM_TABLET);
+    HearColony(held);
+    static_cast<void>(held.Settle());
+    const GameApp::MapPose a = one.screen.Map().Opening().value_or(GameApp::MapPose{});
+    const GameApp::MapPose n = held.screen.Map().Opening().value_or(GameApp::MapPose{});
+    Assert::IsFalse(one.screen.Map().HoldsFarBase(one.valen));
+    Assert::IsTrue(n.logScale > a.logScale + 1.0, L"Band N is at least e times wider");
+    Assert::AreEqual(a.turnRadians, n.turnRadians, 1e-9, L"D203's turn");
+    Assert::AreEqual(a.tiltRadians, n.tiltRadians, 1e-9);
+  }
+
+  TEST_METHOD(AFarBasesViewBaseGlidesOntoIt)
+  {
+    // D177 beyond the home group: a held far colony's card offers "View base", which glides onto its
+    // planet screen as onto the home base's.
+    SystemBench bench(SYSTEM_TABLET);
+    HearColony(bench);
+    static_cast<void>(bench.Settle());
+    bench.screen.ChooseBody(bench.marrow);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->hasBase, L"Marrow's card has its base");
+    static_cast<void>(bench.Tap(L"View base ↗"));
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
+    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
+    Assert::IsTrue(bench.screen.Zoom().Subject() == bench.marrow);
   }
 
   TEST_METHOD(TheScoutIsTaggedFirst)

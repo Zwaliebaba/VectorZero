@@ -172,7 +172,7 @@ std::optional<BuildRefusal> RefusalFor(const OutpostState& _state, ModuleKind _k
   {
     return BuildRefusal::NotResearched;
   }
-  if (_kind == ModuleKind::Lab && !_state.atHome)
+  if (AtHomeOnly(_kind) && !_state.atHome)
   {
     return BuildRefusal::NotAtHome;
   }

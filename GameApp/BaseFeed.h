@@ -45,6 +45,9 @@ public:
     // A governed colony's base, in a region of its own (SB.3): its governor builds there, and the
     // seat's build order is refused (D101).
     bool governed = false;
+    // The home base's region: where a colony's surplus goes unless its plan says otherwise (SB.5), and
+    // what its plan sends by default (SB.9).
+    CommonLogic::PlaceId homeRegion{};
   };
 
   void SetNames(Names _names)
@@ -93,8 +96,9 @@ public:
   [[nodiscard]] std::vector<ResearchOffer> ResearchOffers(CommonLogic::SimTime _now) const;
 
   /// Every send that fits _request at _now (SA.3, D166): each docked ship of the base, to each body
-  /// of the system but its own, on each errand its kind does. Each is planned on the client's map,
-  /// and refused for what the seat can tell from its report and its view; the rest is the server's.
+  /// of the system but its own, on each errand its kind does, and from home a new governor of each
+  /// temperament to each colony (SB.7, D113). Each is planned on the client's map, and refused for
+  /// what the seat can tell from its report and its view; the rest is the server's.
   [[nodiscard]] std::vector<SendOption> SendOptions(const SendRequest& _request, CommonLogic::SimTime _now) const;
 
   /// The base view's orders through the seat's: a build or a cancel, as an order to the outpost's
@@ -106,6 +110,8 @@ public:
   [[nodiscard]] static std::vector<std::wstring> Gives(ModuleKind _kind, std::int32_t _level);
 
 private:
+  /// A governed colony's plan as the seat knows it; nothing at a base the seat runs itself (SB.9).
+  [[nodiscard]] std::optional<ColonyPlan> PlanNow() const;
   [[nodiscard]] SiteOffer OfferFor(std::uint32_t _site, ModuleKind _kind, CommonLogic::SimTime _now) const;
   [[nodiscard]] GoodReading StoreAt(CommonLogic::Resource _resource, CommonLogic::SimTime _now) const;
   /// The empire's research as this feed shows it: the latest report's, with what the outpost's report

@@ -132,7 +132,11 @@ public:
   {
     m_draw.Clear();
     m_ui.Begin({m_viewport, {PIXELS_PER_MILLIMETER, true}, _input}, m_draw);
-    const GameApp::BaseSnapshot snapshot = m_fixture.Snapshot();
+    GameApp::BaseSnapshot snapshot = m_fixture.Snapshot();
+    if (m_amendBase)
+    {
+      m_amendBase(snapshot);
+    }
     GameApp::BaseOrders orders = m_fixture.Orders();
     if (m_amend)
     {
@@ -176,6 +180,11 @@ public:
   void Amend(std::function<void(GameApp::BaseOrders&)> _amend)
   {
     m_amend = std::move(_amend);
+  }
+  /// Changes the fixture's snapshot before each frame: what the fixture's base does not hold.
+  void AmendBase(std::function<void(GameApp::BaseSnapshot&)> _amend)
+  {
+    m_amendBase = std::move(_amend);
   }
 
   /// A tap on the widget _id drawn in the last frame.
@@ -228,6 +237,7 @@ private:
   BaseFixture m_fixture;
   GameApp::BaseScreen m_screen;
   std::function<void(GameApp::BaseOrders&)> m_amend;
+  std::function<void(GameApp::BaseSnapshot&)> m_amendBase;
 };
 
 [[nodiscard]] RailItem Item(RailSection _section, std::wstring _title, std::optional<SimTime> _at = std::nullopt)
@@ -769,7 +779,7 @@ public:
     Assert::AreEqual(std::size_t{1}, items.size());
     Assert::IsTrue(items[0].section == RailSection::Decision && !items[0].decideBy.has_value());
     Assert::AreEqual(std::wstring(L"Marrow asks for a new project"), items[0].title);
-    Assert::IsTrue(items[0].jump == GameApp::RailJump{GameApp::RailJump::Kind::Request, 2});
+    Assert::IsTrue(items[0].jump == GameApp::RailJump{GameApp::RailJump::Kind::Request, 2, report.body});
 
     // Its card: the drafted plan, and Send carries the order and then the answer.
     GameApp::BaseOrders orders;
@@ -880,6 +890,30 @@ public:
     Assert::AreEqual(std::size_t{1}, answers.size());
     Assert::IsTrue(answers[0].first == 6 && answers[0].second == CommonLogic::RequestAnswer::Granted);
     Assert::IsFalse(harness.Screen().Requesting().has_value());
+  }
+
+  TEST_METHOD(AProjectIsAlteredOnlyOverItsOwnColony)
+  {
+    // SB.9: a project is altered on its colony's plan sheet, so its sheet opens on the colony's planet
+    // screen, and only there does it offer Alter. Other requests open on the screen they are tapped on.
+    RaidBench bench;
+    const CommonLogic::RequestReport project = HearRequest(bench, 2, CommonLogic::RequestKind::Project);
+    static_cast<void>(HearRequest(bench, 1, CommonLogic::RequestKind::Reinforcements));
+    for (const RailItem& item : GameApp::RequestRailItems(bench.Feed()))
+    {
+      Assert::IsTrue(item.jump.index == 2 ? item.jump.body == project.body : !item.jump.body.has_value());
+    }
+    CommonLogic::OutpostReport colony;
+    colony.region = COLONY;
+    colony.body = project.body;
+    CommonLogic::OutpostReport home = colony;
+    home.region = RaidBench::REGION;
+    const std::optional<GameApp::RequestCard> there = GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 2, RaidBench::START, &colony);
+    const std::optional<GameApp::RequestCard> elsewhere = GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 2, RaidBench::START, &home);
+    const std::optional<GameApp::RequestCard> nowhere = GameApp::RequestCardFor(bench.Feed(), bench.Orders(), 2, RaidBench::START);
+    Assert::IsTrue(there.has_value() && there->drafted.has_value() && there->alterable);
+    Assert::IsTrue(elsewhere.has_value() && !elsewhere->alterable);
+    Assert::IsTrue(nowhere.has_value() && !nowhere->alterable);
   }
 
   TEST_METHOD(AGuardIsAlteredOnlyOverItsOwnBase)
@@ -1407,6 +1441,81 @@ public:
     Assert::IsTrue(sent.size() == 1 && sent[0].temperament == CommonLogic::Temperament::Bold);
   }
 
+  TEST_METHOD(AShipFromHomeCarriesANewGovernor)
+  {
+    // SB.7, D113, D157: a ship of the home base docked at home is offered a new governor of each
+    // temperament for each colony the seat has heard from, with no colony's cargo, and the send
+    // carries the temperament. Nothing is offered to a body without a colony, nor away from home.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::BodyId cradle{0};
+    const CommonLogic::BodyId veil{1};
+    const CommonLogic::BodyId marrow{2};
+    report.body = cradle;
+    report.state.atHome = true;
+    report.fleet.push_back(
+      {7, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Docked, cradle, cradle, std::nullopt, CommonLogic::ShipErrand::Move});
+    CommonLogic::PlaceView view;
+    CommonLogic::OutpostReport colony = report;
+    colony.outpost = report.outpost + 1;
+    colony.region = CommonLogic::PlaceId{static_cast<std::uint16_t>(report.region.index + 1)};
+    colony.body = marrow;
+    colony.state.atHome = false;
+    colony.fleet.clear();
+    CommonLogic::Message heard;
+    heard.payload = colony;
+    view.Receive(heard, report.asOf);
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.system = &valen;
+    names.view = &view;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    const auto governs = [&](CommonLogic::BodyId _to)
+    {
+      std::vector<GameApp::SendOption> options = feed.SendOptions({7, _to}, report.asOf);
+      std::erase_if(options, [](const GameApp::SendOption& _option) { return _option.errand != CommonLogic::ShipErrand::Govern; });
+      return options;
+    };
+
+    const std::vector<GameApp::SendOption> toMarrow = governs(marrow);
+    Assert::AreEqual(std::size_t{CommonLogic::TEMPERAMENT_COUNT}, toMarrow.size());
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+      valen, cradle, marrow, report.asOf, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+    Assert::IsTrue(flight.has_value());
+    const std::int64_t propellant = CommonLogic::PropellantChargeTenths(
+      flight.value_or(CommonLogic::Flight{}), std::max(1, CommonLogic::ShipStrengthPoints(CommonLogic::ShipKind::Survey)));
+    for (std::size_t index = 0; index < toMarrow.size(); ++index)
+    {
+      Assert::IsTrue(toMarrow[index].temperament == CommonLogic::TEMPERAMENTS[index]);
+      Assert::IsFalse(toMarrow[index].refusal.has_value());
+      Assert::AreEqual(std::int64_t{0}, toMarrow[index].materialsTenths);
+      Assert::AreEqual(propellant, toMarrow[index].propellantTenths);
+    }
+    Assert::AreEqual(std::wstring(L"Carry a bold governor to Marrow"), GameApp::SendErrandText(toMarrow[2]));
+    Assert::IsTrue(governs(veil).empty(), L"Veil holds no colony");
+
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
+    const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
+    Assert::IsTrue(orders.SendShip(7, marrow, CommonLogic::ShipErrand::Govern, CommonLogic::Temperament::Cautious));
+    Assert::IsTrue(sent.size() == 1 && sent[0].errand == CommonLogic::ShipErrand::Govern &&
+                   sent[0].temperament == CommonLogic::Temperament::Cautious);
+
+    // Docked away from home, the ship carries none.
+    report.fleet[0].body = veil;
+    report.fleet[0].to = veil;
+    report.asOf = report.asOf + CommonLogic::SimDuration::Seconds(1);
+    feed.Read(report, report.asOf);
+    Assert::IsTrue(governs(marrow).empty(), L"Not docked at home");
+  }
+
   TEST_METHOD(AColonysBaseIsItsGovernors)
   {
     // SB.3, D101: the seat builds nothing at a governed colony's base; every offer says why.
@@ -1426,6 +1535,109 @@ public:
       Assert::IsTrue(offer.refusal == CommonLogic::BuildRefusal::Governed);
       Assert::AreEqual(std::wstring(L"Its governor builds here, as its plan says."), GameApp::RefusalText(offer, snapshot));
     }
+  }
+
+  /// The colony's plan in _snapshot, failing the test when it has none.
+  [[nodiscard]] static GameApp::ColonyPlan PlanIn(const BaseSnapshot& _snapshot)
+  {
+    Assert::IsTrue(_snapshot.plan.has_value(), L"The snapshot has no plan.");
+    return _snapshot.plan.value_or(GameApp::ColonyPlan{});
+  }
+
+  TEST_METHOD(AColonysPlanIsReadFromTheSeatsOwnRecords)
+  {
+    // SB.9, ADR-056: the plan as sent and as confirmed. Before any is taken, the founding's, sending
+    // home; one sent and not yet heard of is sent; one taken is in force; one that lapsed is news and
+    // leaves the plan in force standing.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.region = CommonLogic::PlaceId{3};
+    constexpr CommonLogic::PlaceId HOME{1};
+    CommonLogic::PlaceView view;
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.governed = true;
+    names.homeRegion = HOME;
+    names.view = &view;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    GameApp::ColonyPlan plan = PlanIn(feed.Snapshot(report.asOf));
+    Assert::IsTrue(!plan.confirmed && !plan.sent.has_value());
+    Assert::IsTrue(plan.inForce.sendTo == HOME, L"The founding's plan sends home");
+    Assert::IsTrue(plan.inForce.dial == CommonLogic::Dial::Grow && plan.inForce.project == ModuleKind::Mine);
+    Assert::AreEqual(std::wstring(L"home"), plan.sendTo);
+
+    const auto record = [&](std::uint64_t _id, CommonLogic::Dial _dial)
+    {
+      CommonLogic::Order order;
+      order.id = _id;
+      order.kind = CommonLogic::OrderKind::SetPlan;
+      order.recipient = report.region;
+      order.plan = plan.inForce;
+      order.plan.dial = _dial;
+      view.Record(order, CommonLogic::OrderMoments{});
+    };
+    record(1, CommonLogic::Dial::Arm);
+    plan = PlanIn(feed.Snapshot(report.asOf));
+    Assert::IsTrue(plan.sent.has_value() && plan.sent->dial == CommonLogic::Dial::Arm && !plan.confirmed, L"Sent");
+    const auto hear = [&](const CommonLogic::OrderResult& _result, SimTime _at)
+    {
+      CommonLogic::Message message;
+      message.payload = _result;
+      view.Receive(message, _at);
+    };
+    hear(CommonLogic::OrderResult{1}, report.asOf + SimDuration::Hours(1));
+    plan = PlanIn(feed.Snapshot(report.asOf));
+    Assert::IsTrue(plan.confirmed && plan.inForce.dial == CommonLogic::Dial::Arm && !plan.sent.has_value(), L"Confirmed");
+
+    record(2, CommonLogic::Dial::Grow);
+    CommonLogic::OrderResult lapsed{2};
+    lapsed.lapsed = true;
+    hear(lapsed, report.asOf + SimDuration::Hours(2));
+    feed.ReadOrders(view.Orders());
+    feed.ReadOrders(view.Orders()); // heard once
+    const BaseSnapshot snapshot = feed.Snapshot(report.asOf + SimDuration::Hours(2));
+    const GameApp::ColonyPlan stands = PlanIn(snapshot);
+    Assert::IsTrue(stands.inForce.dial == CommonLogic::Dial::Arm && !stands.sent.has_value(), L"The plan in force stands");
+    Assert::AreEqual(std::ptrdiff_t{1}, static_cast<std::ptrdiff_t>(std::ranges::count_if(
+                                          snapshot.rail, [](const RailItem& _item) { return _item.title == L"Your plan was not taken"; })));
+  }
+
+  TEST_METHOD(AColonysPlanGoesToItsGovernorAndItsQueueIsNotTheSeats)
+  {
+    // SB.9, D101: the plan is sent whole to the colony's region as SB.5's order; the seat cancels
+    // nothing there; and a base the seat runs itself has no plan.
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.region = CommonLogic::PlaceId{3};
+    std::vector<CommonLogic::OrderRequest> sent;
+    GameApp::SeatOrders seat;
+    seat.submit = [&](const CommonLogic::OrderRequest& _request) -> std::optional<std::uint64_t>
+    {
+      sent.push_back(_request);
+      return sent.size();
+    };
+    seat.draft = [](const CommonLogic::OrderRequest&) -> std::optional<CommonLogic::OrderMoments> { return CommonLogic::OrderMoments{}; };
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.governed = true;
+    names.homeRegion = CommonLogic::PlaceId{1};
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+    const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
+    Assert::IsFalse(orders.PlanLands().empty());
+    CommonLogic::GovernorPlan plan = PlanIn(feed.Snapshot(report.asOf)).inForce;
+    plan.dial = CommonLogic::Dial::Arm;
+    Assert::IsTrue(orders.SetPlan(plan));
+    Assert::IsFalse(orders.Cancel(ModuleKind::Mine), L"The governor's queue");
+    Assert::AreEqual(std::size_t{1}, sent.size());
+    Assert::IsTrue(sent[0].kind == CommonLogic::OrderKind::SetPlan && sent[0].recipient == CommonLogic::PlaceId{3});
+    Assert::IsTrue(sent[0].plan == plan && sent[0].plan.sendTo == CommonLogic::PlaceId{1});
+
+    GameApp::BaseFeed home;
+    home.Read(fixture.Report(), report.asOf);
+    Assert::IsFalse(home.Snapshot(report.asOf).plan.has_value());
+    Assert::IsFalse(home.Orders(seat, report.asOf).SetPlan(plan));
   }
 };
 
@@ -1809,6 +2021,215 @@ public:
     static_cast<void>(harness.Frame({escape}));
     static_cast<void>(harness.Frame());
     Assert::IsFalse(harness.Screen().SheetSite().has_value());
+  }
+
+  /// A governed colony's base on a tablet's planet screen, its plan the founding's and sending home.
+  static void Govern(BaseHarness& _harness, std::optional<CommonLogic::GovernorPlan> _sent = std::nullopt)
+  {
+    _harness.EditScreen().OfferSystem(true);
+    _harness.AmendBase(
+      [_sent](BaseSnapshot& _base)
+      {
+        GameApp::ColonyPlan plan;
+        plan.inForce.sendTo = CommonLogic::PlaceId{1};
+        plan.sent = _sent;
+        plan.sendTo = L"home";
+        _base.plan = plan;
+      });
+  }
+
+  TEST_METHOD(AColonysPlanIsEditedAndSentWhole)
+  {
+    // SB.9, D101, D110, D112: in place of "+ Queue construction", the plan in a line; its sheet edits the
+    // dial, the project and the supply rule's days, and sends them as one plan, where the surplus goes
+    // kept as it stands. The project skips the Lab, which stands at home only.
+    BaseHarness harness(BASE_TABLET);
+    Govern(harness);
+    std::vector<CommonLogic::GovernorPlan> sent;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.planLands = [] { return std::wstring(L"Arrives there 10:12. You hear the result from 10:24."); };
+        _orders.setPlan = [&](const CommonLogic::GovernorPlan& _plan)
+        {
+          sent.push_back(_plan);
+          return true;
+        };
+      });
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Shows(L"Queue construction"), L"No build site by site");
+    Assert::IsTrue(harness.Shows(L"Plan: Grow · Mine 3 · keep 2 d"));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-plan")));
+    Assert::IsTrue(harness.Screen().PlanOpen());
+    Assert::IsTrue(harness.Shows(L"Arrives there 10:12. You hear the result from 10:24."));
+
+    static_cast<void>(harness.Tap(L"Send to the governor"));
+    Assert::IsTrue(sent.empty(), L"Nothing changed, nothing sent");
+    static_cast<void>(harness.Tap(L"Arm"));
+    for (int step = 0; step < 4; ++step)
+    {
+      static_cast<void>(harness.TapTarget(NeuronClient::MakeId("plan-sheet-project", 1))); // Ice works, Depot, Habitat, then past the Lab
+    }
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("plan-sheet-level", 1)));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("plan-sheet-keep", 1)));
+    static_cast<void>(harness.Tap(L"Send to the governor"));
+    Assert::AreEqual(std::size_t{1}, sent.size());
+    Assert::IsTrue(sent[0].dial == CommonLogic::Dial::Arm);
+    Assert::IsTrue(sent[0].project == ModuleKind::Shipyard, L"The Lab is skipped");
+    Assert::AreEqual(std::min(4, CommonLogic::HighestLevel(ModuleKind::Shipyard)), sent[0].projectLevel);
+    Assert::AreEqual(4, sent[0].keepDays);
+    Assert::IsTrue(sent[0].sendTo == CommonLogic::PlaceId{1}, L"Where the surplus goes stands");
+    Assert::IsFalse(harness.Screen().PlanOpen());
+  }
+
+  TEST_METHOD(UndoTakesTheEditBackToThePlanLastSent)
+  {
+    // SB.9: a plan on its way is shown as sent, beside the one in force; an edit starts from it, and Undo
+    // takes the edit back to it, so that nothing is sent.
+    BaseHarness harness(BASE_TABLET);
+    CommonLogic::GovernorPlan arm;
+    arm.dial = CommonLogic::Dial::Arm;
+    arm.sendTo = CommonLogic::PlaceId{1};
+    Govern(harness, arm);
+    std::vector<CommonLogic::GovernorPlan> sent;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.setPlan = [&](const CommonLogic::GovernorPlan& _plan)
+        {
+          sent.push_back(_plan);
+          return true;
+        };
+      });
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"Plan: Arm · Mine 3 · keep 2 d · sent"));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-plan")));
+    Assert::IsTrue(harness.ShowsStarting(L"Sent, not yet confirmed: Arm"));
+    Assert::IsTrue(harness.ShowsStarting(L"In force since the founding: Grow"));
+    static_cast<void>(harness.Tap(L"Grow"));
+    static_cast<void>(harness.Tap(L"Undo"));
+    static_cast<void>(harness.Tap(L"Send to the governor"));
+    Assert::IsTrue(sent.empty());
+  }
+
+  /// A project request's card, its plan drafted to Depot 2, as RequestCardFor gives it over its colony.
+  [[nodiscard]] static GameApp::RequestCard ProjectCard(std::uint32_t _request, bool _answerable)
+  {
+    GameApp::RequestCard card;
+    card.request = _request;
+    card.kind = CommonLogic::RequestKind::Project;
+    card.title = L"Marrow asks for a new project";
+    CommonLogic::OrderRequest plan;
+    plan.kind = CommonLogic::OrderKind::SetPlan;
+    plan.recipient = CommonLogic::PlaceId{2};
+    plan.plan.sendTo = CommonLogic::PlaceId{1};
+    plan.plan.project = ModuleKind::Depot;
+    plan.plan.projectLevel = 2;
+    card.drafted = plan;
+    card.answerable = _answerable;
+    card.alterable = true;
+    return card;
+  }
+
+  TEST_METHOD(AlterOnAProjectSendsThePlanAndAnswers)
+  {
+    // SB.9, D243: Alter on a project opens the colony's plan sheet with the project asked for, over the
+    // plan last sent rather than the one the governor drafted from; what it sends answers the request.
+    BaseHarness harness(BASE_TABLET);
+    CommonLogic::GovernorPlan arm;
+    arm.dial = CommonLogic::Dial::Arm;
+    arm.sendTo = CommonLogic::PlaceId{1};
+    Govern(harness, arm);
+    std::vector<std::pair<std::uint32_t, CommonLogic::OrderRequest>> answered;
+    std::vector<CommonLogic::GovernorPlan> alone;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.requestCard = [](std::uint32_t _request) -> std::optional<GameApp::RequestCard> { return ProjectCard(_request, true); };
+        _orders.sendForRequest = [&](std::uint32_t _request, const CommonLogic::OrderRequest& _order)
+        {
+          answered.emplace_back(_request, _order);
+          return true;
+        };
+        _orders.setPlan = [&](const CommonLogic::GovernorPlan& _plan)
+        {
+          alone.push_back(_plan);
+          return true;
+        };
+      });
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Request, 7});
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.Tap(L"Alter"));
+    Assert::IsTrue(harness.Screen().PlanOpen() && !harness.Screen().Requesting().has_value());
+    Assert::IsTrue(harness.Shows(L"Its governor asked for this project. Sending the plan answers the request."));
+    Assert::IsTrue(harness.Screen().PlanEdit().project == ModuleKind::Depot && harness.Screen().PlanEdit().projectLevel == 2);
+    Assert::IsTrue(harness.Screen().PlanEdit().dial == CommonLogic::Dial::Arm, L"Over the plan last sent");
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("plan-sheet-level", 1)));
+    static_cast<void>(harness.Tap(L"Send to the governor"));
+    Assert::IsTrue(alone.empty());
+    Assert::AreEqual(std::size_t{1}, answered.size());
+    const auto& [request, order] = answered[0];
+    Assert::AreEqual(7u, request);
+    Assert::IsTrue(order.kind == CommonLogic::OrderKind::SetPlan && order.recipient == CommonLogic::PlaceId{2});
+    Assert::IsTrue(order.plan.dial == CommonLogic::Dial::Arm && order.plan.project == ModuleKind::Depot && order.plan.projectLevel == 3);
+    Assert::IsFalse(harness.Screen().PlanOpen());
+
+    // Opened from the plan's line, the sheet answers nothing.
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-plan")));
+    Assert::IsTrue(harness.Screen().PlanOpen());
+    Assert::IsFalse(harness.Shows(L"Its governor asked for this project."));
+  }
+
+  TEST_METHOD(APlanAlteredFromARequestAnsweredMeanwhileGoesAlone)
+  {
+    // SB.9: if the request was answered while its plan was edited, the plan is sent alone, and no second answer.
+    BaseHarness harness(BASE_TABLET);
+    Govern(harness);
+    bool answerable = true;
+    std::size_t answers = 0;
+    std::vector<CommonLogic::GovernorPlan> alone;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.requestCard = [&](std::uint32_t _request) -> std::optional<GameApp::RequestCard>
+        { return ProjectCard(_request, answerable); };
+        _orders.sendForRequest = [&](std::uint32_t, const CommonLogic::OrderRequest&)
+        {
+          ++answers;
+          return true;
+        };
+        _orders.setPlan = [&](const CommonLogic::GovernorPlan& _plan)
+        {
+          alone.push_back(_plan);
+          return true;
+        };
+      });
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Request, 7});
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.Tap(L"Alter"));
+    answerable = false;
+    static_cast<void>(harness.Tap(L"Send to the governor"));
+    Assert::AreEqual(std::size_t{0}, answers);
+    Assert::AreEqual(std::size_t{1}, alone.size());
+    Assert::IsTrue(alone[0].project == ModuleKind::Depot && alone[0].projectLevel == 2);
+  }
+
+  TEST_METHOD(NoSiteOfAGovernedColonyTakesABuild)
+  {
+    // MvpPlan SB.9's test, D101: no site's sheet at a governed colony offers a build or a cancel.
+    BaseHarness harness(BASE_TABLET);
+    Govern(harness);
+    static_cast<void>(harness.Frame());
+    const std::size_t sites = harness.Screen().Layout().siteMarks.size();
+    Assert::IsTrue(sites > 0);
+    for (std::size_t site = 0; site < sites; ++site)
+    {
+      static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[site].Center()));
+      Assert::IsTrue(harness.Screen().SheetSite() == static_cast<std::uint32_t>(site));
+      Assert::IsFalse(harness.ShowsStarting(L"Upgrade to") || harness.Shows(L"Add to build queue") || harness.Shows(L"Cancel build"),
+                      std::to_wstring(site).c_str());
+      static_cast<void>(harness.TapClose("site-sheet"));
+    }
   }
 };
 

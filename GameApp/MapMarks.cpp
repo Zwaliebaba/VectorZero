@@ -135,6 +135,47 @@ OwnForcePlace PlaceOwnForce(const CommonLogic::ForceReading& _reading, std::opti
   return place;
 }
 
+std::optional<FleetShipPlace> PlaceFleetShip(const CommonLogic::ShipReport& _ship, CommonLogic::SimTime _reportAsOf,
+                                             const CommonLogic::StarSystem& _system, CommonLogic::SimTime _now)
+{
+  if (_ship.status != CommonLogic::ShipStatus::Flying || !_ship.departs.has_value() || _ship.kind == CommonLogic::ShipKind::Guard ||
+      _ship.kind == CommonLogic::ShipKind::Trader)
+  {
+    return std::nullopt;
+  }
+  // The flight the server planned at the departure, on the same rules and the same map (ADR-004).
+  const std::optional<CommonLogic::Flight> flight =
+    CommonLogic::PlanFlight(_system, _ship.body, _ship.to, *_ship.departs, {CommonLogic::ShipThrustMilliG(_ship.kind), std::nullopt});
+  if (!flight.has_value())
+  {
+    return std::nullopt;
+  }
+  FleetShipPlace place;
+  place.bound = _ship.to;
+  place.positionMeters = CommonLogic::ForcePositionAt(_system, _ship.body, flight, _now.InSeconds());
+  if (flight->departure <= _now && _now < flight->arrival)
+  {
+    place.flight = flight;
+  }
+  place.unheard = _now >= flight->arrival && _reportAsOf < flight->arrival;
+  return place;
+}
+
+float ReportLateness(std::optional<CommonLogic::SimTime> _newest, CommonLogic::SimDuration _light, CommonLogic::SimTime _now) noexcept
+{
+  if (!_newest.has_value())
+  {
+    return 1.0f;
+  }
+  const CommonLogic::SimDuration interval = CommonLogic::SimDuration::Hours(CommonLogic::SUMMARY_INTERVAL_HOURS);
+  const CommonLogic::SimTime due = *_newest + interval + _light;
+  if (_now <= due)
+  {
+    return 0.0f;
+  }
+  return static_cast<float>(std::min(1.0, (_now - due).InSeconds() / interval.InSeconds()));
+}
+
 double MapRedrawSeconds(double _fastestMetersPerSecond, double _pixelsPerMeter) noexcept
 {
   const double pixelsPerSecond = _fastestMetersPerSecond * _pixelsPerMeter;

@@ -176,7 +176,8 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       }
       std::ranges::sort(nearby, {}, [](const NearPlace& _place) { return _place.light; });
     }
-    pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system, _feed.view, governed});
+    pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system, _feed.view, governed,
+                         homeRegion.value_or(CommonLogic::PlaceId{})});
     pane->feed.Read(reading.report, reading.received);
     pane->feed.ReadOrders(_feed.view->Orders());
     pane->feed.ReadResearch(_feed.view->Research());
@@ -407,7 +408,12 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   }
   if (!m_opened && !m_panes.empty())
   {
-    m_zoom.Open(m_panes.front().body);
+    // On the home base while the empire is one bound group; on the map, at band N, once a far colony is
+    // held (D91, D249). Either way the home base is the last outpost, for Recenter and the Outpost tab.
+    if (!m_map.HoldsFarBase(system))
+    {
+      m_zoom.Open(m_panes.front().body);
+    }
     m_lastOutpost = m_panes.front().body;
     m_opened = true;
   }
@@ -665,6 +671,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
       break;
     case MapMarkKind::Track:
     case MapMarkKind::OwnForce:
+    case MapMarkKind::Fleet:
       if (const std::optional<SystemView::MarkFacts> facts = m_map.SelectedFacts(); facts.has_value())
       {
         const bool contact = selected->kind == MapMarkKind::Track;

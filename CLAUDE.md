@@ -1,0 +1,57 @@
+# CLAUDE.md — the leader and its workers
+
+How Claude works in this repository: who decides, and what is handed to a cheaper model. [`AGENTS.md`](AGENTS.md) still governs how the code is written, and nothing here relaxes it.
+
+## The leader
+
+The session's main thread is the leader: the model the owner chose for the session, normally Opus. It owns everything that needs judgment or that the owner will hold someone to:
+
+- design readings, and the decision-log entries in `Design/GameDesign.md` that record them;
+- ADRs, whose figures are measured, never estimated;
+- anything that touches the save's bytes, the deterministic core, or the wire layout of orders and reports;
+- questions to the owner;
+- the final verification, the commit, the PR and its watch.
+
+The leader merges only when the owner asks, and the ask covers the PRs it names.
+
+## The workers
+
+A worker is a fresh agent on Sonnet, started with the Agent tool. Either give it `model: "sonnet"`, or name one of the two definitions in [`.claude/agents/`](.claude/agents), which run on Sonnet already:
+
+- **`sonnet-scout`** — read-only. Broad searches across the tree, reading CI job logs to find which test failed and why, summarizing long files or documents, and finding every caller or every place a rule applies.
+- **`sonnet-worker`** — edits and runs. Mechanical multi-file edits (renames, include fixes, registering a file in a `.vcxproj` and its `.filters`), running test suites and the checkers and reporting what failed, first drafts of tests against a fixture the leader names, and rewording a document to a brief.
+
+A fork (`subagent_type: "fork"`) always runs on the leader's model, whatever is asked, so a fork is never a way to reach Sonnet.
+
+## When not to delegate
+
+**When in doubt, don't spawn.** Every handoff loses detail, and a worker's mistake comes back sounding as confident as a correct answer. Work in this tree is often tightly coupled: one change reaches the save format, a test fixture and a design entry at once. That work stays with the leader.
+
+Do not delegate:
+- a design decision, or anything that needs the owner's answer;
+- a save-format, determinism or wire-layout change;
+- a check the leader could run in a couple of tool calls.
+
+Delegate when the work is wide and shallow: many files, little judgment in each. Delegate too when independent pieces can run side by side while the leader carries on.
+
+## The brief
+
+A worker knows only what its brief says, so the brief carries:
+- the goal, and what done looks like;
+- the exact files, by repository path;
+- which rules of `AGENTS.md` bite here, typically:
+  - the naming table;
+  - CRLF for C++, LF for Python and Markdown;
+  - a new file goes in both the `.vcxproj` and the `.filters`;
+  - no `#pragma warning`;
+  - only the lines the task needs;
+- what has already been ruled out;
+- the shape of the answer wanted back.
+
+Tell the worker to read `AGENTS.md` itself; do not assume it is loaded. A worker does not commit, push, open a PR or ask the owner anything.
+
+## Checking what comes back
+
+The leader reviews the diff a worker leaves and runs the checkers again before anything is committed: `Build/CheckFormat.py`, `Build/CheckProjectFiles.py`, and the suites the change reaches. In a report to the owner, say who verified what. A worker's "passed" is not the leader's, until the leader has seen it pass.
+
+A multi-agent workflow still needs the owner's explicit opt-in in their own words. This file is not one.

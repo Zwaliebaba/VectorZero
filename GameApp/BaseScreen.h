@@ -4,6 +4,7 @@
 #include "BaseModel.h"
 #include "EventRail.h"
 #include "OfferSheet.h"
+#include "PlanSheet.h"
 #include "RequestSheet.h"
 #include "SendSheet.h"
 #include "SiteSheet.h"
@@ -58,6 +59,7 @@ struct BaseLayout
   NeuronClient::Rect walls;                            // the walls' badge on the rim (D131)
   std::optional<NeuronClient::Rect> title;             // inside the system screen: the name and its stats (D179)
   std::optional<NeuronClient::Rect> queueConstruction; // inside the system screen: "+ Queue construction" (D180)
+  std::optional<NeuronClient::Rect> plan;              // a governed colony's plan, in its place (SB.9)
 };
 
 /// How far the fingers of one pinch must close, as a share of how far apart they started, before the
@@ -113,6 +115,16 @@ public:
   [[nodiscard]] const std::optional<SendRequest>& Sending() const noexcept
   {
     return m_send.Request();
+  }
+  /// Whether the governed colony's plan sheet is open (SB.9).
+  [[nodiscard]] bool PlanOpen() const noexcept
+  {
+    return m_plan.IsOpen();
+  }
+  /// The plan as edited on the plan sheet (SB.9).
+  [[nodiscard]] const CommonLogic::GovernorPlan& PlanEdit() const noexcept
+  {
+    return m_plan.Edit();
   }
   /// The request whose sheet is open, while one is (SB.6).
   [[nodiscard]] std::optional<std::uint32_t> Requesting() const noexcept
@@ -196,6 +208,7 @@ private:
   AnswerSheet m_answer;
   OfferSheet m_offer;
   RequestSheet m_request;
+  PlanSheet m_plan; // a governed colony's plan (SB.9)
   SendSheet m_send;
   std::optional<std::uint32_t> m_sendAnswers; // the request the send sheet's send answers, opened by its Alter (D243)
   bool m_offersSystem = false;

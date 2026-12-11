@@ -162,6 +162,10 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
           m_materialsTenths = _card.drafted->cargoMaterialsTenths;
           m_propellantTenths = _card.drafted->cargoPropellantTenths;
         }
+        else if (_card.drafted->kind == CommonLogic::OrderKind::SetPlan)
+        {
+          result.alterPlan = _card.drafted->plan;
+        }
         else
         {
           result.alterShip = SendRequest{_card.drafted->ship, _card.drafted->site};

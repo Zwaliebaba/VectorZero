@@ -3,6 +3,7 @@
 #include "SystemView.h"
 
 #include "BaseArt.h"
+#include "BaseModel.h"
 #include "BodyCard.h"
 #include "Flight.h"
 #include "LightDelay.h"
@@ -134,6 +135,8 @@ constexpr int CIRCLE_SAMPLES = 96;
     return MapSubject::OfBody(CommonLogic::BodyId{static_cast<std::uint16_t>(_mark.index)});
   case MapMarkKind::Primary:
     return {MapSubject::Kind::Group, _mark.index};
+  case MapMarkKind::Fleet:
+    return MapSubject::OfShip(_mark.index);
   case MapMarkKind::Seat:
   case MapMarkKind::Star:
     break;
@@ -486,7 +489,8 @@ std::optional<CommonLogic::BodyId> SystemView::SelectedBody() const noexcept
 std::optional<SystemView::MarkFacts> SystemView::SelectedFacts() const
 {
   const std::optional<MapMark> selected = Selected();
-  if (!selected.has_value() || (selected->kind != MapMarkKind::Track && selected->kind != MapMarkKind::OwnForce))
+  if (!selected.has_value() ||
+      (selected->kind != MapMarkKind::Track && selected->kind != MapMarkKind::OwnForce && selected->kind != MapMarkKind::Fleet))
   {
     return std::nullopt;
   }
@@ -582,6 +586,32 @@ MapPose SystemView::OpeningPose(const SeatFeed& _feed, double _timeSeconds) cons
   const HomeView home = HomeGroupView(system, _timeSeconds);
   pose.turnRadians = home.turn;
   pose.logScale = home.framing.widthMeters > 0.0 ? std::log(home.framing.widthMeters / MillimetersAcross()) : pose.logScale;
+  if (HoldsFarBase(system))
+  {
+    // Band N (D249): round the home group's centre, a disc out to the farthest far base, with a quarter to
+    // spare. A disc fits whatever the turn, so the framing holds at D203's turn as at any other.
+    const CommonLogic::Vec2 center = system.GroupCenterAt(*m_home, _timeSeconds);
+    double reachMeters = 0.0;
+    for (const CommonLogic::BodyId outpost : m_outposts)
+    {
+      if (outpost.index < system.BodyCount() && system.BodyAt(outpost).group != *m_home)
+      {
+        reachMeters = std::max(reachMeters, CommonLogic::Distance(system.BodyPositionAt(outpost, _timeSeconds), center));
+      }
+    }
+    const double widthMeters = 2.0 * reachMeters * FRAMING_MARGIN * std::max(1.0, PlaneAspect());
+    const double perMillimeter = ClampSystemScale(widthMeters / MillimetersAcross(), m_camera.WidestMetersPerMillimeter());
+    pose.logScale = std::max(pose.logScale, std::log(perMillimeter));
+    if (std::exp(pose.logScale) < SYSTEM_VIEW_FOLLOW_BELOW_METERS_PER_MILLIMETER)
+    {
+      pose.anchor = {MapAnchorKind::Group, m_home->index};
+    }
+    else
+    {
+      pose.offsetMeters = center;
+    }
+    return pose;
+  }
   if (m_outposts.empty() && _feed.location.body.index < system.BodyCount() && !_feed.location.flight.has_value())
   {
     // No outpost: the seat's place, in the middle, at the composition's scale and turn (D219).
@@ -601,6 +631,13 @@ MapPose SystemView::OpeningPose(const SeatFeed& _feed, double _timeSeconds) cons
     pose.offsetMeters = focus;
   }
   return pose;
+}
+
+bool SystemView::HoldsFarBase(const CommonLogic::StarSystem& _system) const noexcept
+{
+  return m_home.has_value() &&
+         std::ranges::any_of(m_outposts, [&](CommonLogic::BodyId _outpost)
+                             { return _outpost.index < _system.BodyCount() && _system.BodyAt(_outpost).group != *m_home; });
 }
 
 MapPose SystemView::BodyPose(CommonLogic::BodyId _body, const MapPose& _angles, const CommonLogic::StarSystem& _system,
@@ -655,6 +692,7 @@ std::optional<MapPose> SystemView::PoseOn(const MapMark& _mark, const SeatFeed& 
     pose.offsetMeters = _feed.location.PositionAt(system, _timeSeconds);
     return pose;
   case MapMarkKind::OwnForce:
+  case MapMarkKind::Fleet:
   case MapMarkKind::Track:
     break;
   }
@@ -1242,6 +1280,31 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     marks.push_back(std::move(mark));
     plans.push_back(place.flight);
   }
+  // The seat's survey ships, settlers and freighters, from its bases' last reports, carried along the
+  // flights those reports gave (SB.8, D251). A guard ship is the force above.
+  for (const CommonLogic::OutpostReading& base : view.Outposts())
+  {
+    for (const CommonLogic::ShipReport& ship : base.report.fleet)
+    {
+      const std::optional<FleetShipPlace> place = PlaceFleetShip(ship, base.report.asOf, system, _feed.now);
+      if (!place.has_value())
+      {
+        continue;
+      }
+      Mark mark;
+      mark.mark = {MapMarkKind::Fleet, ship.ship, {}};
+      mark.worldMeters = place->positionMeters;
+      // Where its base's report did not cover it, an outline (D93).
+      mark.shape = place->unheard ? MarkShape::Hollow : MarkShape::Square;
+      mark.color = MARK_SHIP_COLOR;
+      mark.name = Upper(ShipLabel(ship.kind));
+      mark.line = place->unheard ? L"not heard since " + ClockText(base.report.asOf, _feed.now, _feed.startSinceMonday) : L"your ship";
+      mark.priority = place->flight.has_value() ? ScenePriority::Ship : ScenePriority::OwnPlace;
+      mark.bound = place->flight.has_value() ? std::optional<CommonLogic::BodyId>{place->bound} : std::nullopt;
+      marks.push_back(std::move(mark));
+      plans.push_back(place->flight);
+    }
+  }
   double fastest = 0.0;
   struct TrackDrawn
   {
@@ -1282,7 +1345,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     m_pendingReveal = true;
   }
   if (m_selected.has_value() &&
-      (m_selected->kind == MapMarkKind::OwnForce || m_selected->kind == MapMarkKind::Track || m_selected->kind == MapMarkKind::Seat) &&
+      (m_selected->kind == MapMarkKind::OwnForce || m_selected->kind == MapMarkKind::Fleet || m_selected->kind == MapMarkKind::Track ||
+       m_selected->kind == MapMarkKind::Seat) &&
       std::ranges::none_of(marks, [&](const Mark& _mark) { return SameThing(_mark.mark, *m_selected); }))
   {
     m_selected.reset();
@@ -1356,8 +1420,32 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                                                   : _feed.location.body.index < system.BodyCount()
                                                     ? std::optional<CommonLogic::BodyId>{_feed.location.body}
                                                     : std::nullopt;
-  const auto distant = [this](const SceneDisc& _disc)
-  { return _disc.kind != SceneDiscKind::Star && m_home.has_value() && _disc.group.has_value() && _disc.group != m_home; };
+  // How far each group has faded from live to a far place's look (D176): the home group not at all,
+  // a governed colony's by how late its report is (D250), any other far group all the way.
+  m_groupFades.assign(system.GroupCount(), m_home.has_value() ? 1.0f : 0.0f);
+  if (m_home.has_value() && m_home->index < m_groupFades.size())
+  {
+    m_groupFades[m_home->index] = 0.0f;
+    for (const CommonLogic::OutpostReading& base : view.Outposts())
+    {
+      const CommonLogic::GroupId group = system.BodyAt(base.report.body).group;
+      if (group == *m_home || group.index >= m_groupFades.size())
+      {
+        continue;
+      }
+      const double meters =
+        CommonLogic::Distance(system.BodyPositionAt(base.report.body, seconds), _feed.location.PositionAt(system, seconds));
+      const float late =
+        ReportLateness(NewestReportOf(view, base.report.body), CommonLogic::LightDelay(meters, _feed.delayScaleHundredths), _feed.now);
+      m_groupFades[group.index] = std::min(m_groupFades[group.index], late);
+    }
+  }
+  const auto farness = [this](const SceneDisc& _disc)
+  {
+    return _disc.kind != SceneDiscKind::Star && _disc.group.has_value() && _disc.group->index < m_groupFades.size()
+             ? m_groupFades[_disc.group->index]
+             : 0.0f;
+  };
   NeuronClient::PerspectiveCamera camera;
   const CommonLogic::Vec2 seatMeters = _feed.location.PositionAt(system, seconds);
   const float clusterHalf = _ui.TargetPixels() * 0.5f;
@@ -1841,8 +1929,8 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       const float half = _ui.TargetPixels() * 0.5f;
       for (const DrawnMark& drawn : m_drawnMarks)
       {
-        if ((drawn.mark.kind == MapMarkKind::OwnForce || drawn.mark.kind == MapMarkKind::Track) && drawn.pixel.has_value() &&
-            std::abs(drawn.pixel->x - at.x) <= half && std::abs(drawn.pixel->y - at.y) <= half)
+        if ((drawn.mark.kind == MapMarkKind::OwnForce || drawn.mark.kind == MapMarkKind::Fleet || drawn.mark.kind == MapMarkKind::Track) &&
+            drawn.pixel.has_value() && std::abs(drawn.pixel->x - at.x) <= half && std::abs(drawn.pixel->y - at.y) <= half)
         {
           inside.push_back({CommonLogic::Distance(seat, drawn.worldMeters), {drawn.mark, Capitalized(Lower(drawn.name))}});
         }
@@ -1904,11 +1992,12 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       result.starShown = true;
       continue;
     }
-    const float fade = distant(disc) ? FAR_FADE : 1.0f;
+    const float away = farness(disc);
+    const float fade = std::lerp(1.0f, FAR_FADE, away);
     // The point mark and the sphere cross-fade by the drawn radius (M39).
     if (disc.sphere < 0.99f)
     {
-      points.emplace_back(at, (distant(disc) ? FAR_TAG_ALPHA : 1.0f) * (1.0f - disc.sphere));
+      points.emplace_back(at, std::lerp(1.0f, FAR_TAG_ALPHA, away) * (1.0f - disc.sphere));
     }
     // Drawn down to nothing, not to a cutoff: a cutoff is a step, and a sphere at 5% that vanishes in
     // one 1.10x step of the zoom is a pop (M36, AC-17).
@@ -1925,13 +2014,13 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                       : look.palette == SurfacePalette::Ice      ? Color{0.45f, 0.65f, 0.85f, 0.08f}
                       : look.palette == SurfacePalette::GasGiant ? Color{0.85f, 0.76f, 0.60f, 0.10f}
                                                                  : Color{0.0f, 0.0f, 0.0f, 0.0f};
-    if (air.alpha > 0.0f && fade >= 1.0f && disc.radiusPixels > _ui.Pixels(HALO_LEAST_MILLIMETERS))
+    if (air.alpha > 0.0f && away <= 0.0f && disc.radiusPixels > _ui.Pixels(HALO_LEAST_MILLIMETERS))
     {
       draw.FillGlow(at, disc.radiusPixels * HALO_SCALE, air.WithAlpha(air.alpha * sphereAlpha));
     }
     draw.SetViewBasis(bodyBasis);
     draw.FillSurface(at, disc.radiusPixels, look.palette, look.seed,
-                     Color{fade, fade, fade, (fade < 1.0f ? FAR_ALPHA : 1.0f) * sphereAlpha}, static_cast<float>(disc.light.right),
+                     Color{fade, fade, fade, std::lerp(1.0f, FAR_ALPHA, away) * sphereAlpha}, static_cast<float>(disc.light.right),
                      static_cast<float>(disc.light.up), static_cast<float>(disc.light.toward));
     draw.SetViewBasis({});
   }
@@ -2122,7 +2211,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                   theme.accent.WithAlpha(0.6f * tag.alpha));
       }
     }
-    const Color color = mark != nullptr ? mark->color : distant(*disc) ? theme.text.WithAlpha(FAR_TAG_ALPHA) : theme.text;
+    const float away = disc != nullptr ? farness(*disc) : 0.0f;
+    const Color color = mark != nullptr ? mark->color
+                        : away > 0.0f   ? theme.text.WithAlpha(std::lerp(theme.text.alpha, FAR_TAG_ALPHA, away))
+                                        : theme.text;
     drawTag(rect, tag.name, tag.line, color, tag.alpha);
   }
   if (m_scene.starEdge.has_value() && m_scene.starEdge->tagged)

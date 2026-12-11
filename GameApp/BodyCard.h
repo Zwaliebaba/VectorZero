@@ -43,7 +43,7 @@ struct BodyCard
 {
   CardSubject subject = CardSubject::Body;
   CommonLogic::BodyId body; // Body
-  std::uint32_t index = 0;  // Primary: its group's index; Contact, OwnShip: the force's id
+  std::uint32_t index = 0;  // Primary: its group's index; Contact, OwnShip: the force's id, or a fleet ship's id
   std::wstring name;        // "Marrow"
   std::wstring kind;        // "Home base · Hollin", "Hollin's group · not surveyed", "Far group · unclaimed"
   std::wstring report;      // "Live", "2 h 4 min old", "No report yet"
@@ -98,5 +98,9 @@ struct BodyCard
 /// A distance in the card's words: astronomical units to two places from a hundredth of one, and
 /// kilometres, grouped, below it.
 [[nodiscard]] std::wstring DistanceText(double _meters);
+
+/// When the newest report the seat holds of _body was made: what it saw, not when it arrived. A
+/// base's report, a survey or a settlement's report, whichever is newest; nothing when none is held.
+[[nodiscard]] std::optional<CommonLogic::SimTime> NewestReportOf(const CommonLogic::PlaceView& _view, CommonLogic::BodyId _body);
 
 } // namespace GameApp

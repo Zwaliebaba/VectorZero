@@ -44,6 +44,18 @@ std::wstring_view ModuleLabel(ModuleKind _kind) noexcept
   return L"Module";
 }
 
+std::wstring PlanText(const CommonLogic::GovernorPlan& _plan, const std::wstring& _sendTo)
+{
+  return std::format(L"{} · {} {} · keep {} days, the rest {}", _plan.dial == CommonLogic::Dial::Arm ? L"Arm" : L"Grow",
+                     ModuleLabel(_plan.project), _plan.projectLevel, _plan.keepDays, _sendTo);
+}
+
+std::wstring_view DialText(CommonLogic::Dial _dial) noexcept
+{
+  return _dial == CommonLogic::Dial::Arm ? L"Arm builds Defences, then guard ships, while the project waits."
+                                         : L"Grow builds the cheapest of the economy's modules while the project waits.";
+}
+
 std::wstring ModuleLevelName(ModuleKind _kind, std::int32_t _level)
 {
   return std::format(L"{} {}", ModuleLabel(_kind), _level);

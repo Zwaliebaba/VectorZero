@@ -180,6 +180,18 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
       m_news.push_back(std::move(news));
       continue;
     }
+    // A plan the governor could not take: the plan in force stands (SB.5, SB.9).
+    if (order.kind == CommonLogic::OrderKind::SetPlan && order.recipient == m_report->region && record.lapsed)
+    {
+      m_refusalsHeard.push_back(order.id);
+      RailItem news;
+      news.section = RailSection::News;
+      news.title = L"Your plan was not taken";
+      news.detail = L"It reached the governor, who could not take it. The plan in force stands.";
+      news.at = record.resultKnown;
+      m_news.push_back(std::move(news));
+      continue;
+    }
     if (order.kind != CommonLogic::OrderKind::Build || order.outpost != m_report->outpost || !record.refusal.has_value())
     {
       continue;
@@ -329,6 +341,38 @@ GoodReading BaseFeed::StoreAt(CommonLogic::Resource _resource, SimTime _now) con
   return good;
 }
 
+std::optional<ColonyPlan> BaseFeed::PlanNow() const
+{
+  if (!m_names.governed || !m_report.has_value())
+  {
+    return std::nullopt;
+  }
+  ColonyPlan plan;
+  // Until a plan the seat sent is taken, the founding's: the model's default, sending home (D240).
+  plan.inForce.sendTo = m_names.homeRegion;
+  if (m_names.view != nullptr)
+  {
+    const CommonLogic::PlaceView::PlanKnown known = m_names.view->PlanOf(m_report->region);
+    plan.confirmed = known.confirmed.has_value();
+    plan.inForce = known.confirmed.value_or(plan.inForce);
+    plan.sent = known.sent;
+  }
+  plan.sendTo = L"home";
+  if (plan.inForce.sendTo != m_names.homeRegion && m_names.view != nullptr && m_names.system != nullptr)
+  {
+    // Another region of the empire: named for the body of its outpost, as the seat last heard of it.
+    for (const CommonLogic::OutpostReading& base : m_names.view->Outposts())
+    {
+      if (base.report.region == plan.inForce.sendTo && base.report.body.index < m_names.system->BodyCount())
+      {
+        plan.sendTo = L"to " + Widen(m_names.system->BodyAt(base.report.body).name);
+        break;
+      }
+    }
+  }
+  return plan;
+}
+
 BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
 {
   BaseSnapshot snapshot;
@@ -341,6 +385,7 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
   {
     return snapshot;
   }
+  snapshot.plan = PlanNow();
   const CommonLogic::OutpostState& state = m_report->state;
   snapshot.commandLevel = state.Level(ModuleKind::Command);
   snapshot.queueSlots = state.QueueSlots();
@@ -579,8 +624,13 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         (m_names.view != nullptr &&
          std::ranges::any_of(m_names.view->Outposts(), [&](const CommonLogic::OutpostReading& _base) { return _base.report.body == to; }));
       const bool known = own || (m_names.view != nullptr && m_names.view->FindSurvey(to) != nullptr);
+      // A colony of the seat's is a base in a region not this one's, as the system map reads it (SB.3).
+      // A ship of the home base docked at home may carry it a new governor (D113, D157).
+      const bool governs = m_report->state.atHome && ship.body == m_report->body && m_names.view != nullptr &&
+                           std::ranges::any_of(m_names.view->Outposts(), [&](const CommonLogic::OutpostReading& _base)
+                                               { return _base.report.body == to && _base.report.region != m_report->region; });
       // A send of one errand, one way, and one for each temperament of governor where it founds a
-      // colony under the charter.
+      // colony under the charter, or carries a new governor to one.
       std::vector<std::pair<CommonLogic::ShipErrand, std::optional<CommonLogic::Temperament>>> sends;
       for (const CommonLogic::ShipErrand errand : errands)
       {
@@ -593,6 +643,13 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
           continue;
         }
         sends.emplace_back(errand, std::nullopt);
+      }
+      if (governs)
+      {
+        for (const CommonLogic::Temperament temperament : CommonLogic::TEMPERAMENTS)
+        {
+          sends.emplace_back(CommonLogic::ShipErrand::Govern, temperament);
+        }
       }
       for (const auto& [errand, temperament] : sends)
       {
@@ -631,7 +688,7 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
         {
           option.lands = flight->arrival;
           option.propellantTenths = CommonLogic::PropellantChargeTenths(*flight, std::max(1, CommonLogic::ShipStrengthPoints(ship.kind)));
-          if (option.temperament.has_value())
+          if (errand == CommonLogic::ShipErrand::Found && option.temperament.has_value())
           {
             option.materialsTenths = CommonLogic::COLONY_CARGO_MATERIALS * CommonLogic::TENTHS_PER_UNIT;
             option.propellantTenths += CommonLogic::COLONY_CARGO_PROPELLANT * CommonLogic::TENTHS_PER_UNIT;
@@ -673,8 +730,13 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.outpostSite = isNew && _site != WALLS ? static_cast<std::int32_t>(_site) : CommonLogic::NO_SITE;
     return _orders.Submit(request).has_value();
   };
-  orders.cancel = [_orders, region, outpost](ModuleKind _kind)
+  orders.cancel = [this, _orders, region, outpost](ModuleKind _kind)
   {
+    if (m_names.governed)
+    {
+      // The governor's queue is its own (D101): the server lets the seat's cancel lapse there.
+      return false;
+    }
     CommonLogic::OrderRequest request;
     request.kind = CommonLogic::OrderKind::CancelBuild;
     request.recipient = region;
@@ -732,6 +794,29 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
       request.research = _item;
       return _orders.Submit(request).has_value();
     };
+  }
+  // A governed colony's plan (SB.9): sent whole to its governor, as SB.5's order (D101).
+  if (m_names.governed)
+  {
+    const auto planOrder = [region](const CommonLogic::GovernorPlan& _plan)
+    {
+      CommonLogic::OrderRequest request;
+      request.kind = CommonLogic::OrderKind::SetPlan;
+      request.recipient = region;
+      request.plan = _plan;
+      return request;
+    };
+    orders.planLands = [this, _orders, _now, planOrder]
+    {
+      const std::optional<ColonyPlan> plan = PlanNow();
+      const std::optional<CommonLogic::OrderMoments> moments =
+        plan.has_value() ? _orders.Draft(planOrder(plan->inForce)) : std::optional<CommonLogic::OrderMoments>{};
+      return moments.has_value()
+               ? std::format(L"Arrives there {}. You hear the result from {}.", ClockText(moments->lands, _now, m_names.startSinceMonday),
+                             ClockText(moments->resultKnown, _now, m_names.startSinceMonday))
+               : std::wstring{};
+    };
+    orders.setPlan = [_orders, planOrder](const CommonLogic::GovernorPlan& _plan) { return _orders.Submit(planOrder(_plan)).has_value(); };
   }
   return orders;
 }

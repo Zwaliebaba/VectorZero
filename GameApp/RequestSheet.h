@@ -14,16 +14,17 @@ namespace GameApp
 struct RequestSheetResult
 {
   bool close = false;
-  std::optional<CommonLogic::OrderRequest> send; // "Send" was pressed: the drafted order, or the load the seat split
-  bool refuse = false;                           // "Refuse" was pressed
-  bool grant = false;                            // "Grant" was pressed: leave to found (D243)
-  std::optional<SendRequest> alterShip;          // "Alter" on reinforcements: the drafted ship's send sheet (D243)
+  std::optional<CommonLogic::OrderRequest> send;      // "Send" was pressed: the drafted order, or the load the seat split
+  bool refuse = false;                                // "Refuse" was pressed
+  bool grant = false;                                 // "Grant" was pressed: leave to found (D243)
+  std::optional<SendRequest> alterShip;               // "Alter" on reinforcements: the drafted ship's send sheet (D243)
+  std::optional<CommonLogic::GovernorPlan> alterPlan; // "Alter" on a project: the drafted plan, for the plan sheet (SB.9)
 };
 
 /// The sheet a request of the rail opens (D114, SB.6, ADR-062): what the governor asks and the order
-/// it drafted, and Send, Alter or Refuse, or for leave to found, Grant or Refuse (D243). Alter opens the seat's editor for the order: the
-/// send sheet for reinforcements, and the load split here for a cargo. A project has no editor until
-/// the colony's planet screen (SB.9), so it is sent or refused. Every figure on it is the base
+/// it drafted, and Send, Alter or Refuse, or for leave to found, Grant or Refuse (D243). Alter opens
+/// the seat's editor for the order: the send sheet for reinforcements, the load split here for a
+/// cargo, and the colony's plan sheet for a project (SB.9, ADR-069). Every figure on it is the base
 /// model's (RequestCard).
 class RequestSheet
 {

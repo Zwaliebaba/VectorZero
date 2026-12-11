@@ -2,9 +2,11 @@
 
 #include "Colony.h"
 #include "Convoy.h"
+#include "Flight.h"
 #include "GovernorPlan.h"
 #include "Ids.h"
 #include "Order.h"
+#include "OutpostReport.h"
 #include "PlaceView.h"
 #include "ResearchTree.h"
 #include "SaveArchive.h"
@@ -17,6 +19,7 @@
 #include "Units.h"
 #include "Universe.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
@@ -218,6 +221,29 @@ public:
     Assert::IsTrue(universe.AdvanceTo(freighter.flight->arrival));
     Assert::IsTrue(universe.Ships()[1].state == GameLogic::ShipState::Hauling);
     Assert::AreEqual(std::size_t{1}, universe.Hauls().size());
+  }
+
+  // SB.8, D251: a freighter on its convoy is reported flying, with when it left, and the seat plans
+  // the convoy's flight again from that to the same landing.
+  TEST_METHOD(AFreighterOnItsConvoyIsReportedWithItsDeparture)
+  {
+    Game game = ColonyAndFreighter();
+    GameLogic::Universe& universe = game.universe;
+    const CommonLogic::PlaceId colony = universe.Colonies()[0].region;
+    const std::optional<std::uint64_t> sent = universe.Submit(game.seat, RuleOrder(game.region, 2, colony));
+    const CommonLogic::OrderRecord* record = universe.View(game.seat).FindOrder(sent.value_or(0));
+    Assert::IsTrue(record != nullptr && universe.AdvanceTo(record->drafted.lands + SimDuration::Minutes(1)));
+    Assert::AreEqual(std::size_t{1}, universe.Convoys().size());
+    const GameLogic::Convoy convoy = universe.Convoys()[0];
+
+    const CommonLogic::OutpostReport report = universe.OutpostReportOf(game.outpost);
+    const auto freighter = std::ranges::find(report.fleet, ShipKind::Freighter, &CommonLogic::ShipReport::kind);
+    Assert::IsTrue(freighter != report.fleet.end());
+    Assert::IsTrue(freighter->status == CommonLogic::ShipStatus::Flying && freighter->departs == convoy.departure);
+    const std::optional<CommonLogic::Flight> planned =
+      CommonLogic::PlanFlight(universe.System(), freighter->body, freighter->to, freighter->departs.value_or(SimTime{}),
+                              {CommonLogic::ShipThrustMilliG(ShipKind::Freighter), std::nullopt});
+    Assert::IsTrue(planned.has_value() && freighter->ends == planned->arrival);
   }
 
   // D45, D127, D148: a home store at its limit loses its output; under a supply rule its freighter
