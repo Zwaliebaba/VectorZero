@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Catalogue.h"
+#include "GovernorPlan.h"
 #include "GovernorRequest.h"
 #include "Module.h"
 #include "Order.h"
@@ -281,6 +282,28 @@ struct RailItem
   RailJump jump;
 };
 
+/// A governed colony's plan as the seat knows it (D101, SB.5, SB.9): from the seat's own records of its
+/// plan orders (PlaceView::PlanOf), not from a report.
+struct ColonyPlan
+{
+  CommonLogic::GovernorPlan inForce;             // the last confirmed, or the founding's default
+  bool confirmed = false;                        // a plan the seat sent has been taken
+  std::optional<CommonLogic::GovernorPlan> sent; // a later plan on its way, its result not yet heard
+  std::wstring sendTo;                           // where the surplus goes, in words: "home"
+};
+
+/// The plan in a line: "Grow · Mine 3 · keep 2 days, the rest home".
+[[nodiscard]] std::wstring PlanText(const CommonLogic::GovernorPlan& _plan, const std::wstring& _sendTo);
+
+/// What the dial builds, in words (D112).
+[[nodiscard]] std::wstring_view DialText(CommonLogic::Dial _dial) noexcept;
+
+/// Whether a governor's plan may name _kind as its project: any kind that stands away from home.
+[[nodiscard]] constexpr bool IsProjectKind(ModuleKind _kind) noexcept
+{
+  return !CommonLogic::AtHomeOnly(_kind);
+}
+
 /// What the base view reads on one frame (SA.5): a base as the seat knows it, and the rail's items.
 /// Nothing in it is the truth; the base model of SA.1 fills it through CommonLogic messages, and until
 /// then a fixture does (ADR-030).
@@ -308,6 +331,9 @@ struct BaseSnapshot
   PoolReading pool;
   std::vector<NearPlace> nearPlaces;
   std::vector<RailItem> rail;
+  // A governed colony's (SB.3, SB.9): its governor builds by the plan, and the seat sets the plan, not
+  // the builds (D101). Nothing at a base the seat runs itself.
+  std::optional<ColonyPlan> plan;
 
   [[nodiscard]] std::int32_t SitesUsed() const noexcept;
   /// The entry of the queue that builds on _site, if any: one level at a time per site.
@@ -565,6 +591,19 @@ struct BaseOrders
                 CommonLogic::Temperament _temperament = CommonLogic::Temperament::Steady) const
   {
     return sendShip ? sendShip(_ship, _to, _errand, _temperament) : false;
+  }
+
+  /// A governed colony's plan orders (SB.9): when a plan sent now reaches its governor and its result is
+  /// heard, in words, and sending _plan whole (OrderKind::SetPlan). True when sent.
+  std::function<std::wstring()> planLands;
+  std::function<bool(const CommonLogic::GovernorPlan&)> setPlan;
+  [[nodiscard]] std::wstring PlanLands() const
+  {
+    return planLands ? planLands() : std::wstring{};
+  }
+  bool SetPlan(const CommonLogic::GovernorPlan& _plan) const
+  {
+    return setPlan ? setPlan(_plan) : false;
   }
 };
 

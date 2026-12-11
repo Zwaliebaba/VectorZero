@@ -196,9 +196,12 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   }
 
   // The footer, for the sheet's one action: cancelling a queued build, or queueing this one.
-  const bool canQueue = queued == nullptr && !_offers.empty() && _offers[m_choice].Allowed();
+  // A governed colony's sites are its governor's (D101, SB.9): the sheet says what stands and is queued,
+  // and offers neither a build nor a cancel.
+  const bool governed = _base.plan.has_value();
+  const bool canQueue = !governed && queued == nullptr && !_offers.empty() && _offers[m_choice].Allowed();
   NeuronClient::FooterLayout footer{page, {}};
-  if (queued != nullptr || canQueue)
+  if ((queued != nullptr && !governed) || canQueue)
   {
     footer = _ui.PinnedFooter(inner, 1);
     page.bottom = footer.page.bottom;
@@ -248,9 +251,11 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     const std::wstring done = std::format(L"Done {}, in {}.", ClockText(queued->finishes, _base.now, _base.startSinceMonday),
                                           DurationText(queued->finishes - _base.now));
     y += _ui.Label({page.left, y, page.right, page.bottom}, done, _ui.Body(), theme.text) + spacing * 0.5f;
-    const std::wstring refund = std::format(L"Cancelling it gives back {} materials and {} propellant: {}.",
-                                            UnitsText(queued->refund.materialsTenths), UnitsText(queued->refund.propellantTenths),
-                                            queued->UnderWay() ? L"half, since a crew has begun it" : L"all of it, since it waits");
+    const std::wstring refund = governed
+                                  ? std::wstring(L"Its governor queued it, by your plan: you set the plan, not the builds.")
+                                  : std::format(L"Cancelling it gives back {} materials and {} propellant: {}.",
+                                                UnitsText(queued->refund.materialsTenths), UnitsText(queued->refund.propellantTenths),
+                                                queued->UnderWay() ? L"half, since a crew has begun it" : L"all of it, since it waits");
     y += _ui.Label({page.left, y, page.right, page.bottom}, refund, _ui.Body(), theme.mutedText) + spacing;
     if (!_offers.empty())
     {
@@ -294,7 +299,7 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
   if (queued != nullptr)
   {
     // The sheet of a queued build: cancelling it is the action, and it destroys what was begun.
-    if (_ui.Button(NeuronClient::MakeId("site-sheet-cancel-build"), primary, L"Cancel build", NeuronClient::Emphasis::Danger))
+    if (!governed && _ui.Button(NeuronClient::MakeId("site-sheet-cancel-build"), primary, L"Cancel build", NeuronClient::Emphasis::Danger))
     {
       result.cancel = queued->kind;
     }

@@ -176,7 +176,8 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
       }
       std::ranges::sort(nearby, {}, [](const NearPlace& _place) { return _place.light; });
     }
-    pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system, _feed.view, governed});
+    pane->feed.SetNames({place, placeLine, std::move(nearby), _startSinceMonday, _feed.system, _feed.view, governed,
+                         homeRegion.value_or(CommonLogic::PlaceId{})});
     pane->feed.Read(reading.report, reading.received);
     pane->feed.ReadOrders(_feed.view->Orders());
     pane->feed.ReadResearch(_feed.view->Research());

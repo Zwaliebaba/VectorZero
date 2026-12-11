@@ -45,6 +45,9 @@ public:
     // A governed colony's base, in a region of its own (SB.3): its governor builds there, and the
     // seat's build order is refused (D101).
     bool governed = false;
+    // The home base's region: where a colony's surplus goes unless its plan says otherwise (SB.5), and
+    // what its plan sends by default (SB.9).
+    CommonLogic::PlaceId homeRegion{};
   };
 
   void SetNames(Names _names)
@@ -107,6 +110,8 @@ public:
   [[nodiscard]] static std::vector<std::wstring> Gives(ModuleKind _kind, std::int32_t _level);
 
 private:
+  /// A governed colony's plan as the seat knows it; nothing at a base the seat runs itself (SB.9).
+  [[nodiscard]] std::optional<ColonyPlan> PlanNow() const;
   [[nodiscard]] SiteOffer OfferFor(std::uint32_t _site, ModuleKind _kind, CommonLogic::SimTime _now) const;
   [[nodiscard]] GoodReading StoreAt(CommonLogic::Resource _resource, CommonLogic::SimTime _now) const;
   /// The empire's research as this feed shows it: the latest report's, with what the outpost's report

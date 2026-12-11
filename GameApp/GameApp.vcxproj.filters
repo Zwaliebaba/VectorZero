@@ -45,6 +45,9 @@
     <ClInclude Include="RequestRail.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="PlanSheet.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="RequestSheet.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -222,6 +225,9 @@
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="RequestRail.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
+    <ClCompile Include="PlanSheet.cpp">
       <Filter>Base</Filter>
     </ClCompile>
     <ClCompile Include="RequestSheet.cpp">

@@ -180,6 +180,18 @@ void BaseFeed::ReadOrders(std::span<const CommonLogic::OrderRecord> _orders)
       m_news.push_back(std::move(news));
       continue;
     }
+    // A plan the governor could not take: the plan in force stands (SB.5, SB.9).
+    if (order.kind == CommonLogic::OrderKind::SetPlan && order.recipient == m_report->region && record.lapsed)
+    {
+      m_refusalsHeard.push_back(order.id);
+      RailItem news;
+      news.section = RailSection::News;
+      news.title = L"Your plan was not taken";
+      news.detail = L"It reached the governor, who could not take it. The plan in force stands.";
+      news.at = record.resultKnown;
+      m_news.push_back(std::move(news));
+      continue;
+    }
     if (order.kind != CommonLogic::OrderKind::Build || order.outpost != m_report->outpost || !record.refusal.has_value())
     {
       continue;
@@ -329,6 +341,38 @@ GoodReading BaseFeed::StoreAt(CommonLogic::Resource _resource, SimTime _now) con
   return good;
 }
 
+std::optional<ColonyPlan> BaseFeed::PlanNow() const
+{
+  if (!m_names.governed || !m_report.has_value())
+  {
+    return std::nullopt;
+  }
+  ColonyPlan plan;
+  // Until a plan the seat sent is taken, the founding's: the model's default, sending home (D240).
+  plan.inForce.sendTo = m_names.homeRegion;
+  if (m_names.view != nullptr)
+  {
+    const CommonLogic::PlaceView::PlanKnown known = m_names.view->PlanOf(m_report->region);
+    plan.confirmed = known.confirmed.has_value();
+    plan.inForce = known.confirmed.value_or(plan.inForce);
+    plan.sent = known.sent;
+  }
+  plan.sendTo = L"home";
+  if (plan.inForce.sendTo != m_names.homeRegion && m_names.view != nullptr && m_names.system != nullptr)
+  {
+    // Another region of the empire: named for the body of its outpost, as the seat last heard of it.
+    for (const CommonLogic::OutpostReading& base : m_names.view->Outposts())
+    {
+      if (base.report.region == plan.inForce.sendTo && base.report.body.index < m_names.system->BodyCount())
+      {
+        plan.sendTo = L"to " + Widen(m_names.system->BodyAt(base.report.body).name);
+        break;
+      }
+    }
+  }
+  return plan;
+}
+
 BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
 {
   BaseSnapshot snapshot;
@@ -341,6 +385,7 @@ BaseSnapshot BaseFeed::Snapshot(SimTime _now) const
   {
     return snapshot;
   }
+  snapshot.plan = PlanNow();
   const CommonLogic::OutpostState& state = m_report->state;
   snapshot.commandLevel = state.Level(ModuleKind::Command);
   snapshot.queueSlots = state.QueueSlots();
@@ -685,8 +730,13 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.outpostSite = isNew && _site != WALLS ? static_cast<std::int32_t>(_site) : CommonLogic::NO_SITE;
     return _orders.Submit(request).has_value();
   };
-  orders.cancel = [_orders, region, outpost](ModuleKind _kind)
+  orders.cancel = [this, _orders, region, outpost](ModuleKind _kind)
   {
+    if (m_names.governed)
+    {
+      // The governor's queue is its own (D101): the server lets the seat's cancel lapse there.
+      return false;
+    }
     CommonLogic::OrderRequest request;
     request.kind = CommonLogic::OrderKind::CancelBuild;
     request.recipient = region;
@@ -744,6 +794,29 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
       request.research = _item;
       return _orders.Submit(request).has_value();
     };
+  }
+  // A governed colony's plan (SB.9): sent whole to its governor, as SB.5's order (D101).
+  if (m_names.governed)
+  {
+    const auto planOrder = [region](const CommonLogic::GovernorPlan& _plan)
+    {
+      CommonLogic::OrderRequest request;
+      request.kind = CommonLogic::OrderKind::SetPlan;
+      request.recipient = region;
+      request.plan = _plan;
+      return request;
+    };
+    orders.planLands = [this, _orders, _now, planOrder]
+    {
+      const std::optional<ColonyPlan> plan = PlanNow();
+      const std::optional<CommonLogic::OrderMoments> moments =
+        plan.has_value() ? _orders.Draft(planOrder(plan->inForce)) : std::optional<CommonLogic::OrderMoments>{};
+      return moments.has_value()
+               ? std::format(L"Arrives there {}. You hear the result from {}.", ClockText(moments->lands, _now, m_names.startSinceMonday),
+                             ClockText(moments->resultKnown, _now, m_names.startSinceMonday))
+               : std::wstring{};
+    };
+    orders.setPlan = [_orders, planOrder](const CommonLogic::GovernorPlan& _plan) { return _orders.Submit(planOrder(_plan)).has_value(); };
   }
   return orders;
 }

@@ -85,6 +85,13 @@ struct ModuleCost
 /// The kind's highest level.
 [[nodiscard]] std::int32_t HighestLevel(ModuleKind _kind) noexcept;
 
+/// Whether _kind stands only at the empire's home settlement: the Lab (D89; SA.2). RefusalFor refuses
+/// it anywhere else, and a governor's plan does not name it as its project (SB.9).
+[[nodiscard]] constexpr bool AtHomeOnly(ModuleKind _kind) noexcept
+{
+  return _kind == ModuleKind::Lab;
+}
+
 /// How long building _level of _kind takes, on D95's curve; nothing for a level that is not one.
 [[nodiscard]] SimDuration BuildDuration(ModuleKind _kind, std::int32_t _level) noexcept;
 

@@ -292,6 +292,7 @@ void BaseScreen::OpenSend(const SendRequest& _request) noexcept
   m_answer.Close();
   m_offer.Close();
   m_request.Close();
+  m_plan.Close();
   m_selected.reset();
   m_send.Open(_request);
   m_sendAnswers.reset();
@@ -317,6 +318,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_answer.Close();
     m_offer.Close();
     m_request.Close();
+    m_plan.Close();
     m_send.Close();
     m_sheet.Open(_jump.index);
     break;
@@ -326,6 +328,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_sheet.Close();
     m_offer.Close();
     m_request.Close();
+    m_plan.Close();
     m_send.Close();
     m_answer.Open(_jump.index);
     break;
@@ -335,6 +338,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_sheet.Close();
     m_answer.Close();
     m_request.Close();
+    m_plan.Close();
     m_send.Close();
     m_offer.Open(_jump.index);
     break;
@@ -345,6 +349,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_answer.Close();
     m_offer.Close();
     m_send.Close();
+    m_plan.Close();
     m_request.Open(_jump.index);
     break;
   case RailJump::Kind::Queue:
@@ -361,6 +366,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_sheet.Close();
     m_offer.Close();
     m_request.Close();
+    m_plan.Close();
     m_send.Close();
     m_answer.OpenStanding(static_cast<CommonLogic::SituationKind>(_jump.index));
     break;
@@ -463,11 +469,12 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     m_answer.Close();
     m_offer.Close();
     m_request.Close();
+    m_plan.Close();
     m_send.Close();
   }
   std::optional<Rect> sheetArea;
   if (m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() || m_request.Request().has_value() ||
-      m_send.Request().has_value())
+      m_send.Request().has_value() || m_plan.IsOpen())
   {
     if (landscape)
     {
@@ -727,6 +734,27 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       }
     }
   }
+  else if (sheetArea.has_value() && m_plan.IsOpen())
+  {
+    // A governed colony's plan (SB.9): sent whole to its governor.
+    if (!_base.plan.has_value())
+    {
+      m_plan.Close();
+    }
+    else
+    {
+      const PlanSheetResult sheet = m_plan.Show(_ui, *sheetArea, *_base.plan, _orders.PlanLands());
+      if (sheet.send.has_value() && _orders.SetPlan(*sheet.send))
+      {
+        result.queued = true;
+        m_plan.Close();
+      }
+      if (sheet.close)
+      {
+        m_plan.Close();
+      }
+    }
+  }
   else if (sheetArea.has_value() && sending.has_value())
   {
     const std::vector<SendOption> options = _orders.SendOptions(*sending);
@@ -748,7 +776,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
   }
   result.sheetOpen = m_sheet.Site().has_value() || m_answer.IsOpen() || m_offer.Opportunity().has_value() ||
-                     m_request.Request().has_value() || m_send.Request().has_value();
+                     m_request.Request().has_value() || m_send.Request().has_value() || m_plan.IsOpen();
   if (m_offersSystem)
   {
     result.system = WentOut(_ui);
@@ -1763,8 +1791,30 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     y = row.bottom + padding * 0.5f;
   }
 
-  // "+ Queue construction", dashed (D180).
   const Rect button = {inner.left, y, inner.right, std::min(y + target, inner.bottom)};
+  if (_base.plan.has_value())
+  {
+    // A governed colony's builds are its governor's (D101): in place of "+ Queue construction", its plan
+    // in a line, as confirmed or, while a change is on its way, as sent, and a tap opens it (SB.9).
+    const ColonyPlan& plan = *_base.plan;
+    const CommonLogic::GovernorPlan& shown = plan.sent.value_or(plan.inForce);
+    const std::wstring label =
+      std::format(L"Plan: {} · {} {} · keep {} d{}", shown.dial == CommonLogic::Dial::Arm ? L"Arm" : L"Grow", ModuleLabel(shown.project),
+                  shown.projectLevel, shown.keepDays, plan.sent.has_value() ? L" · sent" : L"");
+    m_layout.plan = button;
+    if (_ui.Button(NeuronClient::MakeId("base-plan"), button, label, NeuronClient::Emphasis::Secondary))
+    {
+      m_selected.reset();
+      m_sheet.Close();
+      m_answer.Close();
+      m_offer.Close();
+      m_request.Close();
+      m_send.Close();
+      m_plan.Open(plan);
+    }
+    return;
+  }
+  // "+ Queue construction", dashed (D180).
   m_layout.queueConstruction = button;
   for (int dash = 0; dash < 24; ++dash)
   {
