@@ -121,11 +121,13 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     _ui.Label({page.left, y, page.right, page.bottom}, _card.lands, _ui.Body(), theme.text);
   }
 
-  // The footer: Send, Alter where the order has an editor, and Refuse.
+  // The footer: Send, Alter where the order has an editor, and Refuse; leave to found is granted or
+  // refused (D243).
   if (_card.answerable)
   {
     const bool alterable = _card.drafted.has_value() && _card.alterable;
-    const std::size_t buttons = (_card.drafted.has_value() ? 1 : 0) + (alterable ? 1 : 0) + 1;
+    const bool found = _card.kind == CommonLogic::RequestKind::Found;
+    const std::size_t buttons = (_card.drafted.has_value() ? 1 : 0) + (alterable ? 1 : 0) + (found ? 1 : 0) + 1;
     const float width = (footer.footer.Width() - spacing * static_cast<float>(buttons - 1)) / static_cast<float>(buttons);
     Rect button = {footer.footer.left, footer.footer.top, footer.footer.left + width, footer.footer.bottom};
     const auto next = [&] { button = {button.right + spacing, button.top, button.right + spacing + width, button.bottom}; };
@@ -140,6 +142,14 @@ RequestSheetResult RequestSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     }
     if (_card.drafted.has_value())
     {
+      next();
+    }
+    if (found)
+    {
+      if (_ui.Button(NeuronClient::MakeId("request-sheet-grant"), button, L"Grant", NeuronClient::Emphasis::Primary))
+      {
+        result.grant = true;
+      }
       next();
     }
     if (alterable)

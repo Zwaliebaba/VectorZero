@@ -222,6 +222,11 @@ inline constexpr std::array<std::int32_t, 3> SUPPLY_KEEP_DAYS_CHOICES{2, 4, 7};
 inline constexpr std::int32_t COLONY_PLAN_PROJECT_LEVEL = 3;
 inline constexpr std::int32_t COLONY_PLAN_KEEP_DAYS = 2;
 
+/// A colony's governor asks to found on its group's second body when its Command reaches this level
+/// (D160, D245): the stage-B model's moment (`Tools/OverhaulTuning/StageB.py`, which drafts 'found'
+/// when Command 2 is done).
+inline constexpr std::int32_t FOUND_ASK_COMMAND_LEVEL = 2;
+
 // ── Plain orders (section 12, S4.6) ─────────────────────────────────────────────────────────────
 
 /// A yard builds one point of strength at a time, at this price and in this time.

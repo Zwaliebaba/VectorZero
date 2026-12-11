@@ -154,6 +154,12 @@ public:
   /// once until every store is back at its reserve (D114, D244, SB.6): the stage-B model's rule.
   void AskForGoods(Universe& _universe);
 
+  /// A colony's governor has finished _kind at _level: when that is Command reaching
+  /// FOUND_ASK_COMMAND_LEVEL, and its group has a body no one has settled, it asks the seat for leave
+  /// to found there, once (D160, D245). Refused, it does not ask again, as its reason does not come
+  /// round again (D244). Nothing for a region that is not a colony's.
+  void AskToFound(Universe& _universe, CommonLogic::ModuleKind _kind, std::int32_t _level);
+
   void Serialize(NeuronCore::SaveArchive& _archive);
 
   /// What a loaded governor must satisfy: its situations are in the order of their ids, and its
@@ -237,6 +243,18 @@ private:
 
   [[nodiscard]] std::optional<Source> SourceFor(const Universe& _universe, std::uint32_t _pool) const;
   [[nodiscard]] std::optional<std::uint32_t> MaterialsPool(const Universe& _universe) const;
+
+  /// The body a colony's governor founds on (D160, D245): the first, by id, of the other bodies of its
+  /// colony's group that no one has settled. Nothing for a region that is not a colony's, or a group
+  /// with no such body, as stage A's Valen has none (SB.2).
+  [[nodiscard]] std::optional<CommonLogic::BodyId> SecondBody(const Universe& _universe) const;
+
+  /// Whether the seat has granted this region's governor leave to found, and the grant has reached it.
+  [[nodiscard]] bool MayFound(const Universe& _universe) const;
+
+  /// Whether a colony's outpost has a settler to found with (D245): one built and not yet gone, or one
+  /// in its Shipyard's queue.
+  [[nodiscard]] bool HasSettler(const Universe& _universe) const;
 
   CommonLogic::PlaceId m_region;
   std::vector<CommonLogic::Situation> m_situations; // every one raised; a situation's id is its index

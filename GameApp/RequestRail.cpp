@@ -83,8 +83,9 @@ using CommonLogic::SimDuration;
       return L"No guard ship is docked at a base to send.";
     case RequestKind::Goods:
       return L"No freighter is docked at a base with goods to spare.";
-    case RequestKind::Project:
     case RequestKind::Found:
+      return L"Grant its governor leave to found.";
+    case RequestKind::Project:
       break;
     }
     return {};
@@ -110,8 +111,7 @@ using CommonLogic::SimDuration;
 {
   if (_kind == RequestKind::Found)
   {
-    return L"Granted, the governor builds a settler at its own Shipyard and founds there. Refused, it asks again only once "
-           L"the request's reason clears.";
+    return L"Granted, the governor builds a settler at its own Shipyard and founds there. Refused, it does not ask again.";
   }
   return L"Sent, the order goes to whoever carries it out, and the governor hears your answer by light. Refused, it asks again "
          L"only once the request's reason clears.";

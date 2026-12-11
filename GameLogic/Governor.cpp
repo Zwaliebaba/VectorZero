@@ -25,6 +25,7 @@
 namespace GameLogic
 {
 
+using CommonLogic::BodyId;
 using CommonLogic::ForceId;
 using CommonLogic::Response;
 using CommonLogic::SimDuration;
@@ -467,6 +468,75 @@ void Governor::AskForANewProject(Universe& _universe, CommonLogic::ModuleKind _k
   request.module = _kind;
   request.level = std::min(_level + 1, CommonLogic::HighestLevel(_kind));
   static_cast<void>(_universe.DraftRequest(m_region, request));
+}
+
+void Governor::AskToFound(Universe& _universe, CommonLogic::ModuleKind _kind, std::int32_t _level)
+{
+  if (_kind != CommonLogic::ModuleKind::Command || _level != CommonLogic::FOUND_ASK_COMMAND_LEVEL || !SecondBody(_universe).has_value())
+  {
+    return;
+  }
+  const bool asked = std::ranges::any_of(_universe.m_requests, [&](const CommonLogic::GovernorRequest& _request)
+                                         { return _request.region == m_region && _request.kind == CommonLogic::RequestKind::Found; });
+  if (asked)
+  {
+    return;
+  }
+  CommonLogic::GovernorRequest request;
+  request.kind = CommonLogic::RequestKind::Found;
+  static_cast<void>(_universe.DraftRequest(m_region, request));
+}
+
+std::optional<BodyId> Governor::SecondBody(const Universe& _universe) const
+{
+  const Colony* colony = _universe.ColonyOf(m_region);
+  if (colony == nullptr || colony->outpost >= _universe.m_outposts.size())
+  {
+    return std::nullopt;
+  }
+  const World& world = _universe.m_world;
+  const CommonLogic::StarSystem& system = world.System();
+  const BodyId own = world.SettlementAt(_universe.m_outposts[colony->outpost].SettlementOf()).body;
+  for (std::uint32_t index = 0; index < system.BodyCount(); ++index)
+  {
+    const BodyId body{static_cast<std::uint16_t>(index)};
+    if (body != own && system.SameGroup(own, body) && !world.SettlementAtBody(body).has_value())
+    {
+      return body;
+    }
+  }
+  return std::nullopt;
+}
+
+bool Governor::MayFound(const Universe& _universe) const
+{
+  return std::ranges::any_of(_universe.m_requests,
+                             [&](const CommonLogic::GovernorRequest& _request)
+                             {
+                               return _request.region == m_region && _request.kind == CommonLogic::RequestKind::Found &&
+                                      _request.answer == CommonLogic::RequestAnswer::Granted &&
+                                      _request.state == CommonLogic::RequestState::Closed;
+                             });
+}
+
+bool Governor::HasSettler(const Universe& _universe) const
+{
+  const Colony* colony = _universe.ColonyOf(m_region);
+  if (colony == nullptr)
+  {
+    return false;
+  }
+  const std::uint32_t outpost = colony->outpost;
+  const std::span<const Ship> ships = _universe.Ships();
+  for (std::uint32_t index = 0; index < ships.size(); ++index)
+  {
+    if (ships[index].kind == CommonLogic::ShipKind::Settler && ships[index].outpost == outpost && !_universe.IsShipLost(index))
+    {
+      return true;
+    }
+  }
+  return std::ranges::any_of(_universe.ShipQueue(outpost),
+                             [](const ShipOrder& _order) { return _order.kind == CommonLogic::ShipKind::Settler; });
 }
 
 void Governor::Open(Universe& _universe, const SituationSubject& _about, std::optional<ForceId> _contact)
@@ -1197,6 +1267,11 @@ void Governor::Carry(Universe& _universe, const CommonLogic::Order& _order)
         _universe.m_requests[_order.request].state == CommonLogic::RequestState::Answered)
     {
       _universe.m_requests[_order.request].state = CommonLogic::RequestState::Closed;
+      // Leave to found, granted: the governor sets about it at once (D245).
+      if (_universe.m_requests[_order.request].answer == CommonLogic::RequestAnswer::Granted)
+      {
+        BuildByPlan(_universe);
+      }
     }
     else
     {
@@ -1502,10 +1577,10 @@ namespace
 {
 
 /// What a governor queues next at its colony's outpost (BuildByPlan): a level of a module, on its
-/// site, or a guard ship.
+/// site, or a ship: a guard ship, or the settler it founds with.
 struct PlanBuild
 {
-  bool guardShip = false;
+  std::optional<CommonLogic::ShipKind> ship;
   CommonLogic::ModuleKind kind = CommonLogic::ModuleKind::Command;
   std::optional<std::int32_t> site;
 };
@@ -1573,15 +1648,58 @@ void Governor::BuildByPlan(Universe& _universe)
   const auto allowed = [](const CommonLogic::OutpostState& _state, ModuleKind _kind)
   { return !CommonLogic::RefusalFor(_state, _kind, SiteFor(_state, _kind)).has_value(); };
 
+  // Leave to found, granted (D245): a settler docked at the colony goes to the second body now, before
+  // the stores pay for anything else; one not yet built comes first of the builds below.
+  const std::optional<BodyId> second = MayFound(_universe) ? SecondBody(_universe) : std::nullopt;
+  if (second.has_value())
+  {
+    const BodyId own = _universe.m_world.SettlementAt(_universe.m_outposts[outpost].SettlementOf()).body;
+    for (std::uint32_t index = 0; index < _universe.m_ships.size(); ++index)
+    {
+      const Ship& ship = _universe.m_ships[index];
+      if (ship.kind != CommonLogic::ShipKind::Settler || ship.outpost != outpost || ship.state != ShipState::Docked || ship.body != own ||
+          _universe.IsShipLost(index))
+      {
+        continue;
+      }
+      // One settler goes; a flight the stores cannot pay for now is tried again at the next look.
+      if (_universe.SendShip(index, *second, CommonLogic::ShipErrand::Found).has_value())
+      {
+        break;
+      }
+    }
+  }
+
   // The next build: the project when its next level is allowed, within the project's level, and
   // paid; otherwise the dial's choice, if it is paid. Nothing stops the governor for this look.
   const auto next = [&](const CommonLogic::OutpostState& _state) -> std::optional<PlanBuild>
   {
+    // The settler first, and the Shipyard it needs (D245): while the stores cannot pay for it, the
+    // governor saves for it and builds nothing else; where the rules stand in its way otherwise, a
+    // Shipyard level under way or the berths full, the plan goes on.
+    if (second.has_value() && !HasSettler(_universe))
+    {
+      const std::optional<CommonLogic::ShipRefusal> refusal = CommonLogic::ShipRefusalFor(_state, CommonLogic::ShipKind::Settler);
+      if (!refusal.has_value())
+      {
+        return canPay(_state, CommonLogic::ShipCost(CommonLogic::ShipKind::Settler))
+                 ? std::optional<PlanBuild>{PlanBuild{CommonLogic::ShipKind::Settler, ModuleKind::Command, std::nullopt}}
+                 : std::nullopt;
+      }
+      if (*refusal == CommonLogic::ShipRefusal::ShipyardTooLow &&
+          _state.QueuedLevel(ModuleKind::Shipyard) < CommonLogic::ShipyardLevelFor(CommonLogic::ShipKind::Settler) &&
+          allowed(_state, ModuleKind::Shipyard))
+      {
+        return canPay(_state, CommonLogic::BuildCost(ModuleKind::Shipyard, _state.QueuedLevel(ModuleKind::Shipyard) + 1))
+                 ? std::optional<PlanBuild>{PlanBuild{std::nullopt, ModuleKind::Shipyard, SiteFor(_state, ModuleKind::Shipyard)}}
+                 : std::nullopt;
+      }
+    }
     const std::int32_t projectNext = _state.QueuedLevel(plan.project) + 1;
     if (projectNext <= plan.projectLevel && allowed(_state, plan.project) &&
         canPay(_state, CommonLogic::BuildCost(plan.project, projectNext)))
     {
-      return PlanBuild{false, plan.project, SiteFor(_state, plan.project)};
+      return PlanBuild{std::nullopt, plan.project, SiteFor(_state, plan.project)};
     }
     if (plan.dial == CommonLogic::Dial::Arm)
     {
@@ -1591,7 +1709,7 @@ void Governor::BuildByPlan(Universe& _universe)
       if (!defences.has_value())
       {
         return canPay(_state, CommonLogic::BuildCost(ModuleKind::Defenses, _state.QueuedLevel(ModuleKind::Defenses) + 1))
-                 ? std::optional<PlanBuild>{PlanBuild{false, ModuleKind::Defenses, std::nullopt}}
+                 ? std::optional<PlanBuild>{PlanBuild{std::nullopt, ModuleKind::Defenses, std::nullopt}}
                  : std::nullopt;
       }
       const bool defencesDone =
@@ -1600,7 +1718,7 @@ void Governor::BuildByPlan(Universe& _universe)
       if (defencesDone && !CommonLogic::ShipRefusalFor(_state, CommonLogic::ShipKind::Guard).has_value() &&
           canPay(_state, CommonLogic::ShipCost(CommonLogic::ShipKind::Guard)))
       {
-        return PlanBuild{true, ModuleKind::Command, std::nullopt};
+        return PlanBuild{CommonLogic::ShipKind::Guard, ModuleKind::Command, std::nullopt};
       }
       return std::nullopt;
     }
@@ -1653,7 +1771,7 @@ void Governor::BuildByPlan(Universe& _universe)
     {
       return std::nullopt;
     }
-    return PlanBuild{false, kind, SiteFor(_state, kind)};
+    return PlanBuild{std::nullopt, kind, SiteFor(_state, kind)};
   };
 
   // Each build takes a slot of the queue, or a berth and goods, so the looking ends.
@@ -1664,8 +1782,8 @@ void Governor::BuildByPlan(Universe& _universe)
     {
       return;
     }
-    const bool queued = build->guardShip ? _universe.OrderShip(outpost, CommonLogic::ShipKind::Guard).has_value()
-                                         : _universe.OrderBuild(outpost, build->kind, build->site).has_value();
+    const bool queued = build->ship.has_value() ? _universe.OrderShip(outpost, *build->ship).has_value()
+                                                : _universe.OrderBuild(outpost, build->kind, build->site).has_value();
     if (!queued)
     {
       return;
