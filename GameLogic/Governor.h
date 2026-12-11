@@ -135,9 +135,11 @@ public:
 
   /// A colony's governor queues at its outpost what its plan allows, while its stores above the
   /// plan's keep pay for it (D147, SB.5): the project's next level first, up to the project's level;
-  /// otherwise, on grow, the cheapest useful level of the economy, and on arm, Defences and then guard
-  /// ships. Each build is one the rules allow (CommonLogic::RefusalFor), as the seat's would be.
-  /// Nothing for a region that is not a colony's.
+  /// then, with leave to found granted, a settler docked at the colony is sent to the second body, or
+  /// one is built, the Shipyard first where it stands too low (D245); otherwise, on grow, the cheapest
+  /// useful level of the economy, and on arm, Defences and then guard ships. Each build is one the
+  /// rules allow (CommonLogic::RefusalFor), as the seat's would be. Nothing for a region that is not a
+  /// colony's.
   void BuildByPlan(Universe& _universe);
 
   /// A colony's governor asks the seat on sighting a raid inbound to its settlement (D114, SB.6): for

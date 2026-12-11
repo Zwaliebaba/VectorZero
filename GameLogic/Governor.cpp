@@ -1671,12 +1671,20 @@ void Governor::BuildByPlan(Universe& _universe)
   }
 
   // The next build: the project when its next level is allowed, within the project's level, and
-  // paid; otherwise the dial's choice, if it is paid. Nothing stops the governor for this look.
+  // paid; then the settler leave to found asks for; otherwise the dial's choice, if it is paid.
+  // Nothing stops the governor for this look.
   const auto next = [&](const CommonLogic::OutpostState& _state) -> std::optional<PlanBuild>
   {
-    // The settler first, and the Shipyard it needs (D245): while the stores cannot pay for it, the
-    // governor saves for it and builds nothing else; where the rules stand in its way otherwise, a
-    // Shipyard level under way or the berths full, the plan goes on.
+    const std::int32_t projectNext = _state.QueuedLevel(plan.project) + 1;
+    if (projectNext <= plan.projectLevel && allowed(_state, plan.project) &&
+        canPay(_state, CommonLogic::BuildCost(plan.project, projectNext)))
+    {
+      return PlanBuild{std::nullopt, plan.project, SiteFor(_state, plan.project)};
+    }
+    // After the project the seat set, the settler, and the Shipyard it needs (D245), before the dial's
+    // choice: while the stores cannot pay for it, the governor saves for it and builds nothing else;
+    // where the rules stand in its way otherwise, a Shipyard level under way or the berths full, the
+    // dial's choice goes on.
     if (second.has_value() && !HasSettler(_universe))
     {
       const std::optional<CommonLogic::ShipRefusal> refusal = CommonLogic::ShipRefusalFor(_state, CommonLogic::ShipKind::Settler);
@@ -1694,12 +1702,6 @@ void Governor::BuildByPlan(Universe& _universe)
                  ? std::optional<PlanBuild>{PlanBuild{std::nullopt, ModuleKind::Shipyard, SiteFor(_state, ModuleKind::Shipyard)}}
                  : std::nullopt;
       }
-    }
-    const std::int32_t projectNext = _state.QueuedLevel(plan.project) + 1;
-    if (projectNext <= plan.projectLevel && allowed(_state, plan.project) &&
-        canPay(_state, CommonLogic::BuildCost(plan.project, projectNext)))
-    {
-      return PlanBuild{std::nullopt, plan.project, SiteFor(_state, plan.project)};
     }
     if (plan.dial == CommonLogic::Dial::Arm)
     {

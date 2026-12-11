@@ -20,11 +20,11 @@ The stage-B model (`Tools/OverhaulTuning/StageB.py`) drafts the request when the
 
 **A grant is carried out at the governor's look.** When the grant lands, and at every look after (`BuildByPlan`), while the second body is unsettled:
 - a settler of the colony's outpost docked at the colony is sent to found on the second body, before the stores pay for anything else;
-- with no settler built, queued or on its way, the settler is the first build: the governor saves for it, building nothing else while the stores above the plan's keep cannot pay for it;
+- with no settler built, queued or on its way, the settler is the next build after the plan's project, which the seat set and so goes first: the governor saves for it, building nothing of the dial's choosing while the stores above the plan's keep cannot pay for it;
 - where the Shipyard stands below the settler's level, the Shipyard's next level comes first instead, saved for in the same way;
 - where the rules stand in the way otherwise (a Shipyard level under way, the berths or the queue full), the plan's builds go on.
 
-Saving rather than building on is the leader's choice, not the model's: a governor that spends on its plan first can starve the settler of 40 materials for days. The settler needs `SettlerShip` researched, which the charter that founded the colony already required.
+Saving rather than building on is the leader's choice, not the model's: a governor that spends on its dial first can starve the settler of 40 materials for days. The project goes before it because the seat set it, as it may on the governor's own request for Defences (D114, D243). The settler needs `SettlerShip` researched, which the charter that founded the colony already required.
 
 The founding is the settler's ordinary one in its base's own group (ADR-032): the new settlement is in the colony's region and shares its stores (D21), with a small body's outpost at Command 1, no charter and no second colony. The governor goes on building at the colony's own outpost, and builds nothing at the new one.
 

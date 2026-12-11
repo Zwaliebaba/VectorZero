@@ -710,6 +710,10 @@ public:
     Assert::AreEqual(colonyOutpost, game.Colony().outpost);
     Assert::IsTrue(game.universe.Outposts()[colonyOutpost].Level(ModuleKind::Shipyard) >= CommonLogic::ShipyardLevelFor(ShipKind::Settler));
     Assert::IsFalse(HasSettler(game.universe, colonyOutpost)); // the settler became the settlement
+    // One settler was built for it, not one at each look.
+    Assert::AreEqual(std::ptrdiff_t{1},
+                     std::ranges::count_if(game.universe.Ships(), [&](const GameLogic::Ship& _ship)
+                                           { return _ship.kind == ShipKind::Settler && _ship.outpost == colonyOutpost; }));
     Assert::AreEqual(std::size_t{1}, FoundRequests(game.universe));
   }
 
