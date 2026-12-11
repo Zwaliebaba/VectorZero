@@ -19,6 +19,7 @@
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "Report.h"
+#include "RequestRail.h"
 #include "SeatBrief.h"
 #include "SeatFeed.h"
 #include "SeatText.h"
@@ -2432,6 +2433,44 @@ public:
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
       Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle, L"The Outpost tab goes to the home base");
     }
+  }
+
+  TEST_METHOD(AProjectRequestOpensOnItsColonysScreenAndAltersThePlan)
+  {
+    // SB.9, ADR-069: a colony's project request, tapped on the rail, glides to the colony's planet screen
+    // and opens there, where Alter opens the plan sheet. Cradle's screen opens nothing.
+    SystemBench bench(SYSTEM_TABLET);
+    HearColony(bench);
+    CommonLogic::RequestReport request;
+    request.request = 0;
+    request.about.kind = CommonLogic::RequestKind::Project;
+    request.about.region = CommonLogic::PlaceId{3};
+    request.about.drafted = bench.now - CommonLogic::SimDuration::Hours(2);
+    request.about.heard = bench.now - CommonLogic::SimDuration::Hours(1);
+    request.about.module = CommonLogic::ModuleKind::Depot;
+    request.about.level = 2;
+    request.body = bench.marrow;
+    bench.Hear(request, request.about.heard);
+    static_cast<void>(bench.Settle());
+    const std::vector<GameApp::RailItem> items = GameApp::RequestRailItems(bench.Feed());
+    Assert::AreEqual(std::size_t{1}, items.size());
+    bench.screen.Jump(items[0].jump);
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost && bench.screen.Zoom().Subject() == bench.marrow);
+    const GameApp::BaseScreen* marrow = bench.screen.PlanetScreen(bench.marrow);
+    const GameApp::BaseScreen* cradle = bench.screen.PlanetScreen(bench.cradle);
+    if (marrow == nullptr || cradle == nullptr)
+    {
+      Assert::Fail(L"A base has no planet screen.");
+      return;
+    }
+    Assert::IsTrue(marrow->Requesting() == 0u);
+    Assert::IsFalse(cradle->Requesting().has_value());
+    static_cast<void>(bench.Tap(L"Alter"));
+    Assert::IsTrue(marrow->PlanOpen() && !marrow->Requesting().has_value());
+    Assert::IsTrue(marrow->PlanEdit().project == CommonLogic::ModuleKind::Depot && marrow->PlanEdit().projectLevel == 2);
   }
 
   TEST_METHOD(BandNIsWiderThanTheHomeGroupsView)
