@@ -363,6 +363,8 @@ std::wstring_view OrderKindName(CommonLogic::OrderKind _kind) noexcept
     return L"a plan";
   case CommonLogic::OrderKind::SetSupplyRule:
     return L"a supply rule";
+  case CommonLogic::OrderKind::AnswerRequest:
+    return L"an answer to a request";
   }
   return L"an order";
 }

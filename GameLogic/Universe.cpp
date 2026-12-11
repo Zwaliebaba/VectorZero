@@ -2,7 +2,10 @@
 
 #include "Universe.h"
 
+#include "LightDelay.h"
+#include "RulersDesk.h"
 #include "RunRecorder.h"
+#include "TemperamentPreset.h"
 
 #include <algorithm>
 #include <array>
@@ -53,6 +56,9 @@ constexpr std::size_t COLONY_BYTES = 2 + 4 + 1 + 8 + 1 + 1 + 4 + 4 + 2;
 constexpr std::size_t CHARTER_BYTES = 4 + 1;
 constexpr std::size_t SUPPLY_RULE_BYTES = 2 + 4 + 2;
 constexpr std::size_t HAUL_BYTES = 4 + 4 + 1;
+// A governor's request: its kind, region and seat, two times, its state and answer, the raid's contact,
+// points and arrival, the project's module and level, and the good (SB.6).
+constexpr std::size_t REQUEST_BYTES = 1 + 2 + 2 + 8 + 8 + 1 + 1 + 2 + 4 + 8 + 1 + 4 + 1;
 
 // A governor: its region, the count of its situations, its buy-offs, rationing, its last summary,
 // the presence of its next reassessment, and the counts of its purchases and its builds. A convoy:
@@ -202,6 +208,25 @@ std::optional<std::uint64_t> Universe::Submit(CommonLogic::SeatId _seat, const C
       return std::nullopt;
     }
     return m_world.Submit(_seat, _request, m_now, m_delayScaleHundredths, m_queue);
+  }
+  if (_request.kind == CommonLogic::OrderKind::AnswerRequest)
+  {
+    // The seat answers a request it has heard, once, to the governor that drafted it (SB.6); the
+    // governor marks it answered when the order lands.
+    if (_request.request >= m_requests.size() || m_requests[_request.request].seat != _seat ||
+        m_requests[_request.request].state != CommonLogic::RequestState::Open ||
+        AnswerOrderFor(_request.request, _request.answer)
+            .transform([](const CommonLogic::OrderRequest& _order) { return _order.recipient; }) != _request.recipient)
+    {
+      return std::nullopt;
+    }
+    const std::optional<std::uint64_t> sent = m_world.Submit(_seat, _request, m_now, m_delayScaleHundredths, m_queue);
+    if (sent.has_value())
+    {
+      m_requests[_request.request].state = CommonLogic::RequestState::Answered;
+      m_requests[_request.request].answer = _request.answer;
+    }
+    return sent;
   }
   if (_request.kind != CommonLogic::OrderKind::Operation)
   {
@@ -668,6 +693,11 @@ void Universe::FireModuleBuilt(std::uint32_t _outpost, CommonLogic::ModuleKind _
   }
   m_outposts[_outpost].StartWaiting(_outpost, m_now, m_queue);
   ReportOutposts(RegionOf(m_outposts[_outpost]));
+  // A colony's governor that has finished its project asks for a new one (D114, SB.6).
+  if (Governor* governor = GovernorFor(RegionOf(m_outposts[_outpost])); governor != nullptr)
+  {
+    governor->AskForANewProject(*this, _kind, m_outposts[_outpost].Level(_kind));
+  }
 }
 
 CommonLogic::OutpostReport Universe::OutpostReportOf(std::uint32_t _outpost) const
@@ -1436,6 +1466,10 @@ bool Universe::FoundColony(std::uint32_t _ship)
   CommonLogic::GovernorPlan plan;
   plan.sendTo = home;
   m_colonies.push_back({region, *outpost, charter->temperament, m_now, plan});
+  // Its governor's temperament sets its odds and standing answers (D111, SB.6), and it has a lookout
+  // of the home's reach from its first moment, so that it sights what comes for it (D246).
+  ApplyTemperament(region, charter->temperament);
+  static_cast<void>(m_world.AddSensor(ship.empire, ship.body, region, PaleHarborReach(), m_now, m_queue));
   m_charters.erase(charter);
   static_cast<void>(m_queue.Schedule(m_now, m_now + CommonLogic::SimDuration::Minutes(CommonLogic::GOVERNOR_LOOKS_EVERY_MINUTES),
                                      EventKind::GovernorLooks, region.index, 0));
@@ -1493,6 +1527,120 @@ bool Universe::SetSupplyRule(CommonLogic::PlaceId _region, std::int32_t _keepDay
   }
   ServeFreighters(_region);
   return true;
+}
+
+std::optional<std::uint32_t> Universe::DraftRequest(CommonLogic::PlaceId _region, CommonLogic::GovernorRequest _request)
+{
+  if (ColonyOf(_region) == nullptr)
+  {
+    return std::nullopt;
+  }
+  const CommonLogic::EmpireId empire = m_world.PlaceAt(_region).empire;
+  std::optional<CommonLogic::SeatId> seat;
+  for (std::uint16_t index = 0; index < m_world.SeatCount() && !seat.has_value(); ++index)
+  {
+    if (m_world.PlaceAt(m_world.SeatPlace(CommonLogic::SeatId{index})).empire == empire)
+    {
+      seat = CommonLogic::SeatId{index};
+    }
+  }
+  if (!seat.has_value())
+  {
+    return std::nullopt;
+  }
+  // Drafted at the colony, it is heard at the seat when its light gets there (D51, D81).
+  const CommonLogic::PlaceId seatPlace = m_world.SeatPlace(*seat);
+  const CommonLogic::Vec2 emitter = m_world.PlacePositionAt(_region, m_now.InSeconds());
+  _request.region = _region;
+  _request.seat = *seat;
+  _request.drafted = m_now;
+  _request.heard =
+    CommonLogic::ArrivalAtReceiver(
+      emitter, m_now, [&](double _timeSeconds) { return m_world.PlacePositionAt(seatPlace, _timeSeconds); }, m_delayScaleHundredths)
+      .arrival;
+  _request.state = CommonLogic::RequestState::OnItsWay;
+  _request.answer = CommonLogic::RequestAnswer::None;
+  const auto index = static_cast<std::uint32_t>(m_requests.size());
+  m_requests.push_back(_request);
+  static_cast<void>(m_queue.Schedule(m_now, _request.heard, EventKind::RequestHeard, index, 0));
+  return index;
+}
+
+void Universe::ApplyTemperament(CommonLogic::PlaceId _region, CommonLogic::Temperament _temperament)
+{
+  const CommonLogic::TemperamentPreset preset = CommonLogic::PresetOf(_temperament);
+  static_cast<void>(m_world.SetAcceptedOdds(_region, preset.odds));
+  static_cast<void>(m_world.SetDoctrine(_region, preset.doctrine));
+}
+
+std::optional<CommonLogic::OrderRequest> Universe::DraftedOrderFor(std::uint32_t _index) const
+{
+  if (_index >= m_requests.size() || m_requests[_index].state != CommonLogic::RequestState::Open)
+  {
+    return std::nullopt;
+  }
+  const CommonLogic::GovernorRequest& request = m_requests[_index];
+  const Colony* colony = ColonyOf(request.region);
+  if (colony == nullptr)
+  {
+    return std::nullopt;
+  }
+  CommonLogic::OrderRequest order;
+  switch (request.kind)
+  {
+  case CommonLogic::RequestKind::Reinforcements:
+  {
+    // The first guard docked at a base of the colony's empire other than the colony, to the colony.
+    const CommonLogic::EmpireId empire = m_world.PlaceAt(request.region).empire;
+    const CommonLogic::BodyId to = m_world.PlaceAt(request.region).body;
+    for (std::uint32_t ship = 0; ship < m_ships.size(); ++ship)
+    {
+      const Ship& guard = m_ships[ship];
+      if (guard.kind == CommonLogic::ShipKind::Guard && guard.empire == empire && guard.state == ShipState::Docked &&
+          guard.outpost < m_outposts.size() && RegionOf(m_outposts[guard.outpost]) != request.region && guard.body != to)
+      {
+        order.kind = CommonLogic::OrderKind::SendShip;
+        order.recipient = RegionOf(m_outposts[guard.outpost]);
+        order.ship = ship;
+        order.site = to;
+        order.errand = CommonLogic::ShipErrand::Move;
+        return order;
+      }
+    }
+    return std::nullopt;
+  }
+  case CommonLogic::RequestKind::Project:
+    order.kind = CommonLogic::OrderKind::SetPlan;
+    order.recipient = request.region;
+    order.plan = colony->plan;
+    order.plan.project = request.module;
+    order.plan.projectLevel = request.level;
+    if (!CommonLogic::IsValidPlan(order.plan))
+    {
+      return std::nullopt;
+    }
+    return order;
+  case CommonLogic::RequestKind::Goods:
+  case CommonLogic::RequestKind::Found:
+    break;
+  }
+  return std::nullopt;
+}
+
+std::optional<CommonLogic::OrderRequest> Universe::AnswerOrderFor(std::uint32_t _index, CommonLogic::RequestAnswer _answer) const
+{
+  if (_index >= m_requests.size() || _answer == CommonLogic::RequestAnswer::None ||
+      (_answer == CommonLogic::RequestAnswer::Granted) != (m_requests[_index].kind == CommonLogic::RequestKind::Found) ||
+      (_answer == CommonLogic::RequestAnswer::Sent && m_requests[_index].kind == CommonLogic::RequestKind::Found))
+  {
+    return std::nullopt;
+  }
+  CommonLogic::OrderRequest order;
+  order.kind = CommonLogic::OrderKind::AnswerRequest;
+  order.recipient = m_requests[_index].region;
+  order.request = _index;
+  order.answer = _answer;
+  return order;
 }
 
 std::optional<SupplyRule> Universe::SupplyRuleOf(CommonLogic::PlaceId _region) const
@@ -2209,10 +2357,11 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
   }
 
   // Universe format 14, extended by SB.3: the colonies and the settlers under the charter, at the very
-  // end (ADR-006, ADR-054), and by SB.4: the supply rules of other regions and the freighters' hauls.
-  // It is written only once there is one, and read only when bytes are left there, so a save without
-  // any, a lifted stage-A save among them, keeps every byte as it was.
-  const bool colonies = !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty();
+  // end (ADR-006, ADR-054), by SB.4: the supply rules of other regions and the freighters' hauls, and by
+  // SB.6: the governors' requests (ADR-059). It is written only once there is one, and read only when
+  // bytes are left there, so a save without any, a lifted stage-A save among them, keeps every byte as
+  // it was.
+  const bool colonies = !m_colonies.empty() || !m_charters.empty() || !m_supplyRules.empty() || !m_hauls.empty() || !m_requests.empty();
   if (_archive.IsReading() ? _archive.IsGood() && !_archive.AtEnd() : colonies)
   {
     if (version < UNIVERSE_FORMAT)
@@ -2221,7 +2370,8 @@ void Universe::Serialize(NeuronCore::SaveArchive& _archive)
       return;
     }
     if (!SerializeItems(_archive, m_colonies, COLONY_BYTES) || !SerializeItems(_archive, m_charters, CHARTER_BYTES) ||
-        !SerializeItems(_archive, m_supplyRules, SUPPLY_RULE_BYTES) || !SerializeItems(_archive, m_hauls, HAUL_BYTES))
+        !SerializeItems(_archive, m_supplyRules, SUPPLY_RULE_BYTES) || !SerializeItems(_archive, m_hauls, HAUL_BYTES) ||
+        !SerializeItems(_archive, m_requests, REQUEST_BYTES))
     {
       return;
     }
@@ -2295,6 +2445,8 @@ bool Universe::IsConsistent() const
   std::vector<std::uint8_t> shipsBuilt(m_shipyards.size(), 0);
   std::vector<std::uint8_t> shipArrivals(m_ships.size(), 0);
   std::vector<std::uint8_t> foundings(m_ships.size(), 0);
+  // For each request, its light pending at the seat (SB.6).
+  std::vector<std::uint8_t> requestsHeard(m_requests.size(), 0);
   OpportunityStream::PendingEvents opportunityEvents = m_stream.NoEventsYet();
   // For each empire's research, the completions pending of the item under way.
   std::vector<std::uint8_t> researchDone(m_research.size(), 0);
@@ -2468,6 +2620,10 @@ bool Universe::IsConsistent() const
                ++foundings[_event.subject] == 1;
       }
       // A region with a rule, a colony's among them, has its one look pending (SB.5, SB.4).
+      // A request on its way is heard once, when its light reaches the seat (SB.6).
+      case EventKind::RequestHeard:
+        return _event.subject < m_requests.size() && m_requests[_event.subject].state == CommonLogic::RequestState::OnItsWay &&
+               _event.time == m_requests[_event.subject].heard && ++requestsHeard[_event.subject] == 1;
       case EventKind::GovernorLooks:
         return _event.subject < looks.size() &&
                SupplyRuleOf(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)}).has_value() && ++looks[_event.subject] == 1;
@@ -2500,7 +2656,10 @@ bool Universe::IsConsistent() const
                                 std::ranges::all_of(m_supplyRules, [&](const SupplyRule& _rule)
                                                     { return _rule.region.index < looks.size() && looks[_rule.region.index] == 1; });
   const bool everyRouteIsDue = std::ranges::all_of(routesDue, [](std::uint32_t _count) { return _count == 1; });
-  if (!eventsValid || !everySensorSweeps || !everyGovernorSummarizes || !everyColonyLooks || !everyRouteIsDue ||
+  const bool everyRequestIsHeard =
+    std::ranges::all_of(std::views::iota(std::size_t{0}, m_requests.size()), [&](std::size_t _index)
+                        { return (m_requests[_index].state == CommonLogic::RequestState::OnItsWay) == (requestsHeard[_index] == 1); });
+  if (!eventsValid || !everySensorSweeps || !everyGovernorSummarizes || !everyColonyLooks || !everyRouteIsDue || !everyRequestIsHeard ||
       (traderCalls == 1) != !m_traderPorts.empty() || deliveries != m_world.MessagesInFlight() ||
       ordersDone != m_world.OrdersBeingCarriedOut())
   {
@@ -2742,6 +2901,18 @@ bool Universe::IsConsistent() const
         m_ships[charter.ship].state == ShipState::Gone ||
         std::ranges::any_of(m_charters.begin(), m_charters.begin() + static_cast<std::ptrdiff_t>(index),
                             [&](const Charter& _earlier) { return _earlier.ship == charter.ship; }))
+    {
+      return false;
+    }
+  }
+
+  // A request is a colony's, to a seat of its empire, drafted no later than now, and heard by now unless
+  // it is on its way (SB.6).
+  for (const CommonLogic::GovernorRequest& request : m_requests)
+  {
+    if (ColonyOf(request.region) == nullptr || request.seat.index >= m_world.SeatCount() || request.drafted > m_now ||
+        (request.state != CommonLogic::RequestState::OnItsWay && request.heard > m_now) ||
+        m_world.PlaceAt(m_world.SeatPlace(request.seat)).empire != m_world.PlaceAt(request.region).empire)
     {
       return false;
     }
@@ -3006,6 +3177,13 @@ void Universe::Fire(const Event& _event)
     {
       FireResearchDone(CommonLogic::EmpireId{static_cast<std::uint8_t>(_event.subject)},
                        static_cast<CommonLogic::ResearchItem>(_event.value));
+    }
+    return;
+  case EventKind::RequestHeard:
+    // A request's light reaches the seat: it is open there, to answer (D51, SB.6).
+    if (_event.subject < m_requests.size() && m_requests[_event.subject].state == CommonLogic::RequestState::OnItsWay)
+    {
+      m_requests[_event.subject].state = CommonLogic::RequestState::Open;
     }
     return;
   case EventKind::OpportunityArises:
@@ -3338,6 +3516,7 @@ void Universe::FirePool(const Event& _event)
   case EventKind::ShipArrives:
   case EventKind::FoundingDone:
   case EventKind::GovernorLooks:
+  case EventKind::RequestHeard:
   case EventKind::ResearchDone:
   case EventKind::OpportunityArises:
   case EventKind::OpportunityOffered:

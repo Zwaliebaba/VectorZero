@@ -1,0 +1,74 @@
+#pragma once
+
+#include "Ids.h"
+#include "Module.h"
+#include "Pool.h"
+#include "SimTime.h"
+
+#include <cstdint>
+
+namespace NeuronCore
+{
+class SaveArchive;
+}
+
+namespace CommonLogic
+{
+
+/// What a colony's governor asks the seat for (D114, SB.6). The values are saved, so they are never
+/// renumbered.
+enum class RequestKind : std::uint8_t
+{
+  Reinforcements = 0, // guard ships, against a raid it has sighted
+  Project = 1,        // a change of its plan's project
+  Goods = 2,          // a convoy, when one of its stores is below its reserve
+  Found = 3           // permission to found on the second body of its group (D160)
+};
+inline constexpr std::uint8_t REQUEST_KIND_COUNT = 4;
+
+/// Where a request stands. The values are saved.
+enum class RequestState : std::uint8_t
+{
+  OnItsWay = 0, // drafted at the colony; its light has not reached the seat
+  Open = 1,     // heard at the seat, and not yet answered
+  Answered = 2, // answered at the seat; the answer is on its way to the governor
+  Closed = 3    // the answer has reached the governor, which marks the request answered
+};
+inline constexpr std::uint8_t REQUEST_STATE_COUNT = 4;
+
+/// The seat's answer (SB.6). Sent: the drafted order, or one the seat altered from it, has gone. The
+/// values are saved.
+enum class RequestAnswer : std::uint8_t
+{
+  None = 0,
+  Sent = 1,
+  Refused = 2,
+  Granted = 3 // permission to found only
+};
+inline constexpr std::uint8_t REQUEST_ANSWER_COUNT = 4;
+
+/// A request a colony's governor drafted (D114, D51): heard at the seat when its light gets there,
+/// answered there, and closed when the answer reaches the governor. The fields after the state are
+/// read only by the kinds that need them. A public record, saved with the universe (ADR-059).
+struct GovernorRequest
+{
+  RequestKind kind = RequestKind::Reinforcements;
+  PlaceId region; // the colony's
+  SeatId seat;    // the seat it is addressed to
+  SimTime drafted;
+  SimTime heard; // when its light reaches the seat
+  RequestState state = RequestState::OnItsWay;
+  RequestAnswer answer = RequestAnswer::None;
+  ForceId contact;                         // Reinforcements, and a Project asked on sighting: the raid it is about
+  std::int32_t raidPoints = 0;             // Reinforcements: the raid's strength, as the governor counts it
+  SimTime raidArrives;                     // Reinforcements: the earliest it can arrive
+  ModuleKind module = ModuleKind::Command; // Project: the project it asks for
+  std::int32_t level = 0;                  // Project: its level
+  Resource good = Resource::Materials;     // Goods: the store below its reserve
+
+  [[nodiscard]] friend bool operator==(const GovernorRequest&, const GovernorRequest&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+} // namespace CommonLogic

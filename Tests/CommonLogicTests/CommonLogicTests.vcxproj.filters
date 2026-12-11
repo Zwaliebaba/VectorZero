@@ -71,6 +71,9 @@
     <ClCompile Include="ModuleTests.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>
+    <ClCompile Include="TemperamentPresetTests.cpp">
+      <Filter>Outpost</Filter>
+    </ClCompile>
     <ClCompile Include="ShipKindTests.cpp">
       <Filter>Outpost</Filter>
     </ClCompile>

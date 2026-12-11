@@ -140,6 +140,16 @@ public:
   /// Nothing for a region that is not a colony's.
   void BuildByPlan(Universe& _universe);
 
+  /// A colony's governor asks the seat on sighting a raid inbound to its settlement (D114, SB.6): for
+  /// reinforcements, as readily as its temperament asks against what it foresees (AsksForReinforcements),
+  /// and for Defences as its project when it foresees a siege or no defender. Once for each raid and
+  /// kind. Nothing for a region that is not a colony's.
+  void AskOnSighting(Universe& _universe);
+
+  /// A colony's governor has finished _kind at _level: when that is its plan's project, it asks the
+  /// seat for a new one, drafting the project's next level (D114, SB.6).
+  void AskForANewProject(Universe& _universe, CommonLogic::ModuleKind _kind, std::int32_t _level);
+
   void Serialize(NeuronCore::SaveArchive& _archive);
 
   /// What a loaded governor must satisfy: its situations are in the order of their ids, and its

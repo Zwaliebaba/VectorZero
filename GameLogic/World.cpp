@@ -830,6 +830,15 @@ std::optional<std::uint64_t> World::Submit(CommonLogic::SeatId _seat, const Comm
     order.outpostSite = CommonLogic::NO_SITE;
     order.shipPlace = 0;
   }
+  // An answer to a request keeps only its request and its answer, in the places of the opportunity
+  // and the convoy (ADR-059).
+  if (_request.kind == CommonLogic::OrderKind::AnswerRequest)
+  {
+    order.request = _request.request;
+    order.answer = _request.answer;
+    order.opportunity = 0;
+    order.convoy = 0;
+  }
   const PlaceId seatPlace = m_seats[_seat.index];
   m_places[seatPlace.index].view.Record(order, *moments, std::move(_expected));
   Send(order, PlacePositionAt(seatPlace, _now.InSeconds()), seatPlace, _request.recipient, _now, _delayScaleHundredths, _queue);

@@ -63,6 +63,8 @@ namespace
     return L"Set plan";
   case OrderKind::SetSupplyRule:
     return L"Set supply rule";
+  case OrderKind::AnswerRequest:
+    return L"Answer request";
   }
   return L"Command";
 }
