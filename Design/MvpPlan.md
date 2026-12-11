@@ -53,6 +53,7 @@ Also on main: the unreadable save set aside rather than overwritten, #63 (ADR-00
 - SB.7, first part, a governor replaced by travel (ADR-064): any ship of the home base docked at home carries a new governor of the temperament chosen at the send to a colony's own body. Until it lands the old governor keeps the colony. When it lands, the new temperament's preset replaces the old, and the plan stays. A ship lost on the way, or one that turns back, brings none. The seat's send sheet follows.
 - SB.7, second part, the seat's send (ADR-064): a ship of the home base docked at home is offered, on the send sheet, a new governor of each temperament for each colony the seat has heard from, at the flight's propellant and no colony's cargo.
 - SB.8, first part, the seat's ships on the map (ADR-065, D251): a base's report carries when each ship in flight left, so the map draws survey ships, settlers and freighters on their convoys along their flights, as it draws guard ships. Built, not yet run on x64 or the ARM64 tablet.
+- SB.9, first part, the far colony's plan (ADR-068): on a governed colony's planet screen the plan stands in a line where "+ Queue construction" stood, as confirmed and as sent; its sheet edits the dial, the project and the supply rule's days and sends them whole as SB.5's order. No site takes a build or a cancel there. Built, not yet run on x64 or the ARM64 tablet.
 
 **Not started.**
 - The rest of stage B (2.2).

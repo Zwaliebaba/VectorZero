@@ -213,6 +213,7 @@
     <ClInclude Include="OpportunityRail.h" />
     <ClInclude Include="OutpostCues.h" />
     <ClInclude Include="PlainWords.h" />
+    <ClInclude Include="PlanSheet.h" />
     <ClInclude Include="RaidRail.h" />
     <ClInclude Include="RequestRail.h" />
     <ClInclude Include="RequestSheet.h" />
@@ -272,6 +273,7 @@
     <ClCompile Include="OpportunityRail.cpp" />
     <ClCompile Include="OutpostCues.cpp" />
     <ClCompile Include="PlainWords.cpp" />
+    <ClCompile Include="PlanSheet.cpp" />
     <ClCompile Include="RaidRail.cpp" />
     <ClCompile Include="RequestRail.cpp" />
     <ClCompile Include="RequestSheet.cpp" />
