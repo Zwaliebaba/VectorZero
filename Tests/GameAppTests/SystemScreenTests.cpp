@@ -2392,6 +2392,81 @@ public:
     Assert::AreEqual(0.0f, bench.screen.Map().GroupFade(marrows), L"Heard again");
   }
 
+  /// A colony on Marrow, the far base of B (D143), as its governor last reported it.
+  static void HearColony(SystemBench& _bench)
+  {
+    CommonLogic::OutpostReport colony = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    colony.body = _bench.marrow;
+    colony.region = CommonLogic::PlaceId{3};
+    colony.outpost = 1;
+    colony.asOf = _bench.now;
+    _bench.Hear(colony, _bench.now);
+  }
+
+  TEST_METHOD(AFarColonyHeldOpensOnTheMapAtBandN)
+  {
+    // D91, D249, ADR-067, Overhaul 2.19's band N: with a colony held on Marrow, the first frame is the map,
+    // not the home base. Marrow is on it, and Cradle is drawn inside Hollin's target, whose tag carries
+    // the seat. The Outpost tab still goes to the home base.
+    for (const NeuronClient::Size viewport : {SYSTEM_PHONE, SYSTEM_TABLET})
+    {
+      SystemBench bench(viewport);
+      HearColony(bench);
+      static_cast<void>(bench.Settle());
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Map, L"The first frame is the map");
+      Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::SystemMap);
+      Assert::IsTrue(bench.screen.Map().HoldsFarBase(bench.valen));
+      Assert::IsTrue(bench.screen.Map().Opening().has_value(), L"The composition was worked out");
+      const GameApp::SceneDisc* marrow = DiscOf(bench, bench.marrow);
+      Assert::IsTrue(marrow != nullptr && marrow->depth > 0.0, L"Marrow is in view");
+      Assert::IsTrue(Huddled(bench, bench.cradle), L"Cradle is inside Hollin's target");
+      const auto& tags = bench.screen.Map().Scene().tags;
+      Assert::IsTrue(std::ranges::any_of(tags, [](const GameApp::SceneTag& _tag) { return _tag.name.starts_with(L"MARROW"); }),
+                     L"Marrow is tagged");
+      Assert::IsTrue(std::ranges::any_of(tags, [](const GameApp::SceneTag& _tag)
+                                         { return _tag.name.starts_with(L"HOLLIN") && _tag.name.find(L"YOU") != std::wstring::npos; }),
+                     L"Hollin's tag carries the seat");
+
+      static_cast<void>(bench.Tap(L"Outpost"));
+      static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+      Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
+      Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle, L"The Outpost tab goes to the home base");
+    }
+  }
+
+  TEST_METHOD(BandNIsWiderThanTheHomeGroupsView)
+  {
+    // ADR-067: band N keeps D203's turn, and is wider than A's opening by as much as Marrow needs.
+    SystemBench one(SYSTEM_TABLET);
+    one.OnTheMap();
+    SystemBench held(SYSTEM_TABLET);
+    HearColony(held);
+    static_cast<void>(held.Settle());
+    const GameApp::MapPose a = one.screen.Map().Opening().value_or(GameApp::MapPose{});
+    const GameApp::MapPose n = held.screen.Map().Opening().value_or(GameApp::MapPose{});
+    Assert::IsFalse(one.screen.Map().HoldsFarBase(one.valen));
+    Assert::IsTrue(n.logScale > a.logScale + 1.0, L"Band N is at least e times wider");
+    Assert::AreEqual(a.turnRadians, n.turnRadians, 1e-9, L"D203's turn");
+    Assert::AreEqual(a.tiltRadians, n.tiltRadians, 1e-9);
+  }
+
+  TEST_METHOD(AFarBasesViewBaseGlidesOntoIt)
+  {
+    // D177 beyond the home group: a held far colony's card offers "View base", which glides onto its
+    // planet screen as onto the home base's.
+    SystemBench bench(SYSTEM_TABLET);
+    HearColony(bench);
+    static_cast<void>(bench.Settle());
+    bench.screen.ChooseBody(bench.marrow);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.ShownCard().has_value() && bench.screen.ShownCard()->hasBase, L"Marrow's card has its base");
+    static_cast<void>(bench.Tap(L"View base ↗"));
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
+    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
+    Assert::IsTrue(bench.screen.Zoom().Subject() == bench.marrow);
+  }
+
   TEST_METHOD(TheScoutIsTaggedFirst)
   {
     // Overhaul 2.19, the one order and M44: a contact with a decision open is pointed at first while off
