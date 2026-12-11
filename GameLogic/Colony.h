@@ -3,6 +3,7 @@
 #include "GovernorPlan.h"
 #include "Ids.h"
 #include "SimTime.h"
+#include "StarSystem.h"
 #include "Temperament.h"
 
 #include <cstdint>
@@ -41,6 +42,19 @@ struct Charter
   CommonLogic::Temperament temperament = CommonLogic::Temperament::Steady;
 
   [[nodiscard]] friend bool operator==(const Charter&, const Charter&) noexcept = default;
+
+  void Serialize(NeuronCore::SaveArchive& _archive);
+};
+
+/// A new governor on the way to a colony (D113, D156, D157): the ship from home that carries it, its
+/// temperament, and the colony's body, where it takes the colony when the ship lands.
+struct Passage
+{
+  std::uint32_t ship = 0;
+  CommonLogic::Temperament temperament = CommonLogic::Temperament::Steady;
+  CommonLogic::BodyId body;
+
+  [[nodiscard]] friend bool operator==(const Passage&, const Passage&) noexcept = default;
 
   void Serialize(NeuronCore::SaveArchive& _archive);
 };

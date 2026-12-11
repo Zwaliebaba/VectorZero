@@ -129,7 +129,7 @@ void ShipReport::Serialize(NeuronCore::SaveArchive& _archive)
   SerializeOptionalTime(_archive, ends);
   _archive.Value(errand);
   if (static_cast<std::uint8_t>(kind) >= SHIP_KIND_COUNT || static_cast<std::uint8_t>(status) >= SHIP_STATUS_COUNT ||
-      static_cast<std::uint8_t>(errand) > static_cast<std::uint8_t>(ShipErrand::Leave))
+      static_cast<std::uint8_t>(errand) > static_cast<std::uint8_t>(ShipErrand::Govern))
   {
     _archive.Fail();
   }

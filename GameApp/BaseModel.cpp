@@ -174,6 +174,13 @@ std::wstring SendErrandText(const SendOption& _option)
       return std::format(L"Found a colony on {} · {} governor", _option.toPlace, std::wstring(word.begin(), word.end()));
     }
     return L"Found on " + _option.toPlace;
+  case CommonLogic::ShipErrand::Govern:
+    if (_option.temperament.has_value())
+    {
+      const std::string_view word = CommonLogic::TemperamentWord(*_option.temperament);
+      return std::format(L"Carry a {} governor to {}", std::wstring(word.begin(), word.end()), _option.toPlace);
+    }
+    return L"Carry a governor to " + _option.toPlace;
   case CommonLogic::ShipErrand::Move:
   case CommonLogic::ShipErrand::Trade:
   case CommonLogic::ShipErrand::Leave:
@@ -213,6 +220,10 @@ std::wstring SendRefusalText(const SendOption& _option)
     return std::format(L"A cargo goes to a settlement of yours beyond the base's region, and {} is not one.", _option.toPlace);
   case SendRefusal::BadLoad:
     return L"A cargo is something, and no more than a freighter holds.";
+  case SendRefusal::NotFromHome:
+    return L"A new governor sails from home, in a ship of the home base docked there.";
+  case SendRefusal::NotAColony:
+    return std::format(L"A new governor goes to a colony of yours, and {} is not where one is governed.", _option.toPlace);
   case SendRefusal::NoFlight:
     return L"No flight can be planned there now.";
   case SendRefusal::GoodsShort:

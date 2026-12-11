@@ -93,7 +93,7 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
     _archive.Fail();
   }
   if (static_cast<std::uint8_t>(shipKind) >= SHIP_KIND_COUNT ||
-      static_cast<std::uint8_t>(errand) > static_cast<std::uint8_t>(ShipErrand::Leave))
+      static_cast<std::uint8_t>(errand) > static_cast<std::uint8_t>(ShipErrand::Govern))
   {
     _archive.Fail();
   }
