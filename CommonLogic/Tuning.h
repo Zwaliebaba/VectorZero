@@ -555,7 +555,7 @@ inline constexpr std::int64_t FIRST_WEEK_START_HOUR = 19;
 
 /// Where stage B starts in a run, in days from its start: nothing else in a run marks it. The
 /// chamberlain's charter and first-request hints (SB.11, ADR-070) wait for it, so that stage A's week
-/// keeps D184's hints alone. A week is the model's figure; the owner's choice of 11 December 2026 (D252).
+/// keeps D184's hints alone, and Splint is told only from it (D248). A week is the model's figure, the owner's choice for the hints (D252).
 inline constexpr std::int64_t STAGE_B_FROM_DAYS = 7;
 
 /// The first far report's hint leaves this many daily summaries (SUMMARY_INTERVAL_HOURS) after the
