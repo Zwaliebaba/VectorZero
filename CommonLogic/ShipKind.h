@@ -55,7 +55,8 @@ enum class ShipErrand : std::uint8_t
   Survey = 1, // a survey ship surveys the body, and its report leaves for the seats by light
   Found = 2,  // a settler founds a settlement on the body, which takes FOUND_BUILD_DAYS
   Trade = 3,  // a trader's ship calls at its outpost, and the goods change hands (D125)
-  Leave = 4   // a trader's ship that has called goes back where it came from, and is gone
+  Leave = 4,  // a trader's ship that has called goes back where it came from, and is gone
+  Govern = 5  // a ship from home carries a new governor to a colony, who takes it on landing (D113, D157)
 };
 
 /// Why a ship may not be sent. Where several apply, the first in this order is given.
@@ -72,7 +73,9 @@ enum class SendRefusal : std::uint8_t
   GoodsShort,       // its base's region does not hold the flight's propellant above its reserve
   Surveyed,         // a survey of a body its empire has surveyed already (D233)
   NoDestination,    // a cargo to a body with no settlement of its empire, or to one in its base's region (SB.6)
-  BadLoad           // a cargo of nothing, or of more than a freighter holds (SB.6)
+  BadLoad,          // a cargo of nothing, or of more than a freighter holds (SB.6)
+  NotFromHome,      // a new governor sails from home: in a ship of the home base, docked there (D113, D157)
+  NotAColony        // a new governor goes to a colony of its empire, where its governor sits (D113)
 };
 
 /// Why a ship order may not be canceled.
