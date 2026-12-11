@@ -1253,7 +1253,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
   {
     for (const CommonLogic::ShipReport& ship : base.report.fleet)
     {
-      const std::optional<FleetShipPlace> place = PlaceFleetShip(ship, system, _feed.now);
+      const std::optional<FleetShipPlace> place = PlaceFleetShip(ship, base.report.asOf, system, _feed.now);
       if (!place.has_value())
       {
         continue;
@@ -1261,10 +1261,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       Mark mark;
       mark.mark = {MapMarkKind::Fleet, ship.ship, {}};
       mark.worldMeters = place->positionMeters;
-      mark.shape = MarkShape::Square;
+      // Where its base's report did not cover it, an outline (D93).
+      mark.shape = place->unheard ? MarkShape::Hollow : MarkShape::Square;
       mark.color = MARK_SHIP_COLOR;
       mark.name = Upper(ShipLabel(ship.kind));
-      mark.line = L"your ship";
+      mark.line = place->unheard ? L"not heard since " + ClockText(base.report.asOf, _feed.now, _feed.startSinceMonday) : L"your ship";
       mark.priority = place->flight.has_value() ? ScenePriority::Ship : ScenePriority::OwnPlace;
       mark.bound = place->flight.has_value() ? std::optional<CommonLogic::BodyId>{place->bound} : std::nullopt;
       marks.push_back(std::move(mark));
@@ -1386,8 +1387,32 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                                                   : _feed.location.body.index < system.BodyCount()
                                                     ? std::optional<CommonLogic::BodyId>{_feed.location.body}
                                                     : std::nullopt;
-  const auto distant = [this](const SceneDisc& _disc)
-  { return _disc.kind != SceneDiscKind::Star && m_home.has_value() && _disc.group.has_value() && _disc.group != m_home; };
+  // How far each group has faded from live to a far place's look (D176): the home group not at all,
+  // a governed colony's by how late its report is (D250), any other far group all the way.
+  m_groupFades.assign(system.GroupCount(), m_home.has_value() ? 1.0f : 0.0f);
+  if (m_home.has_value() && m_home->index < m_groupFades.size())
+  {
+    m_groupFades[m_home->index] = 0.0f;
+    for (const CommonLogic::OutpostReading& base : view.Outposts())
+    {
+      const CommonLogic::GroupId group = system.BodyAt(base.report.body).group;
+      if (group == *m_home || group.index >= m_groupFades.size())
+      {
+        continue;
+      }
+      const double meters =
+        CommonLogic::Distance(system.BodyPositionAt(base.report.body, seconds), _feed.location.PositionAt(system, seconds));
+      const float late =
+        ReportLateness(NewestReportOf(view, base.report.body), CommonLogic::LightDelay(meters, _feed.delayScaleHundredths), _feed.now);
+      m_groupFades[group.index] = std::min(m_groupFades[group.index], late);
+    }
+  }
+  const auto farness = [this](const SceneDisc& _disc)
+  {
+    return _disc.kind != SceneDiscKind::Star && _disc.group.has_value() && _disc.group->index < m_groupFades.size()
+             ? m_groupFades[_disc.group->index]
+             : 0.0f;
+  };
   NeuronClient::PerspectiveCamera camera;
   const CommonLogic::Vec2 seatMeters = _feed.location.PositionAt(system, seconds);
   const float clusterHalf = _ui.TargetPixels() * 0.5f;
@@ -1934,11 +1959,12 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       result.starShown = true;
       continue;
     }
-    const float fade = distant(disc) ? FAR_FADE : 1.0f;
+    const float away = farness(disc);
+    const float fade = std::lerp(1.0f, FAR_FADE, away);
     // The point mark and the sphere cross-fade by the drawn radius (M39).
     if (disc.sphere < 0.99f)
     {
-      points.emplace_back(at, (distant(disc) ? FAR_TAG_ALPHA : 1.0f) * (1.0f - disc.sphere));
+      points.emplace_back(at, std::lerp(1.0f, FAR_TAG_ALPHA, away) * (1.0f - disc.sphere));
     }
     // Drawn down to nothing, not to a cutoff: a cutoff is a step, and a sphere at 5% that vanishes in
     // one 1.10x step of the zoom is a pop (M36, AC-17).
@@ -1955,13 +1981,13 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                       : look.palette == SurfacePalette::Ice      ? Color{0.45f, 0.65f, 0.85f, 0.08f}
                       : look.palette == SurfacePalette::GasGiant ? Color{0.85f, 0.76f, 0.60f, 0.10f}
                                                                  : Color{0.0f, 0.0f, 0.0f, 0.0f};
-    if (air.alpha > 0.0f && fade >= 1.0f && disc.radiusPixels > _ui.Pixels(HALO_LEAST_MILLIMETERS))
+    if (air.alpha > 0.0f && away <= 0.0f && disc.radiusPixels > _ui.Pixels(HALO_LEAST_MILLIMETERS))
     {
       draw.FillGlow(at, disc.radiusPixels * HALO_SCALE, air.WithAlpha(air.alpha * sphereAlpha));
     }
     draw.SetViewBasis(bodyBasis);
     draw.FillSurface(at, disc.radiusPixels, look.palette, look.seed,
-                     Color{fade, fade, fade, (fade < 1.0f ? FAR_ALPHA : 1.0f) * sphereAlpha}, static_cast<float>(disc.light.right),
+                     Color{fade, fade, fade, std::lerp(1.0f, FAR_ALPHA, away) * sphereAlpha}, static_cast<float>(disc.light.right),
                      static_cast<float>(disc.light.up), static_cast<float>(disc.light.toward));
     draw.SetViewBasis({});
   }
@@ -2152,7 +2178,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
                   theme.accent.WithAlpha(0.6f * tag.alpha));
       }
     }
-    const Color color = mark != nullptr ? mark->color : distant(*disc) ? theme.text.WithAlpha(FAR_TAG_ALPHA) : theme.text;
+    const float away = disc != nullptr ? farness(*disc) : 0.0f;
+    const Color color = mark != nullptr ? mark->color
+                        : away > 0.0f   ? theme.text.WithAlpha(std::lerp(theme.text.alpha, FAR_TAG_ALPHA, away))
+                                        : theme.text;
     drawTag(rect, tag.name, tag.line, color, tag.alpha);
   }
   if (m_scene.starEdge.has_value() && m_scene.starEdge->tagged)

@@ -2359,6 +2359,39 @@ public:
     Assert::IsTrue(tagged || std::ranges::any_of(bench.screen.Map().EdgeMarks(), isShip));
   }
 
+  TEST_METHOD(AColonyFadesByHowLateItsReportIs)
+  {
+    // D250, ADR-009: a colony on Marrow is drawn in full colour while its report is on time, faded to a
+    // far place's look once the next is a day overdue, and in full colour again when one is heard. The
+    // fade follows the reports the seat holds, and nothing else: the bench has no truth to read.
+    SystemBench bench(SYSTEM_TABLET);
+    CommonLogic::OutpostReport colony = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    colony.body = bench.marrow;
+    colony.region = CommonLogic::PlaceId{3};
+    colony.outpost = 1;
+    colony.asOf = bench.now;
+    bench.Hear(colony, bench.now);
+    bench.OnTheMap();
+    const CommonLogic::GroupId marrows = bench.valen.BodyAt(bench.marrow).group;
+    const CommonLogic::GroupId tessalys = bench.valen.BodyAt(bench.valen.FindBody("Tessaly Reach").value_or(CommonLogic::BodyId{})).group;
+    Assert::AreEqual(0.0f, bench.screen.Map().GroupFade(bench.valen.BodyAt(bench.cradle).group), L"The home group is live");
+    Assert::AreEqual(0.0f, bench.screen.Map().GroupFade(marrows), L"On time");
+    Assert::AreEqual(1.0f, bench.screen.Map().GroupFade(tessalys), L"A far group with no colony");
+
+    bench.now = bench.now + SimDuration::Hours(CommonLogic::SUMMARY_INTERVAL_HOURS) + SimDuration::Hours(1);
+    static_cast<void>(bench.Frame());
+    const float late = bench.screen.Map().GroupFade(marrows);
+    Assert::IsTrue(late > 0.0f && late < 1.0f, L"An hour overdue, less the light: fading");
+    bench.now = bench.now + SimDuration::Hours(CommonLogic::SUMMARY_INTERVAL_HOURS);
+    static_cast<void>(bench.Frame());
+    Assert::AreEqual(1.0f, bench.screen.Map().GroupFade(marrows), L"A day overdue: a far place's look");
+
+    colony.asOf = bench.now - SimDuration::Minutes(10);
+    bench.Hear(colony, bench.now);
+    static_cast<void>(bench.Frame());
+    Assert::AreEqual(0.0f, bench.screen.Map().GroupFade(marrows), L"Heard again");
+  }
+
   TEST_METHOD(TheScoutIsTaggedFirst)
   {
     // Overhaul 2.19, the one order and M44: a contact with a decision open is pointed at first while off
