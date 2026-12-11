@@ -11,6 +11,8 @@
 #include "DrawList.h"
 #include "FirstWeek.h"
 #include "HostedRun.h"
+#include "Message.h"
+#include "PlaceView.h"
 #include "SeatFeed.h"
 #include "StarSystem.h"
 #include "SystemScreen.h"
@@ -459,12 +461,28 @@ struct RunBaseScene
   GameApp::BaseFeed feed;
   GameApp::BaseScreen screen;
   CommonLogic::StarSystem system = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+  // Requests the seat is told of on top of the run's view, for a scene the first week has no colony
+  // for (SB.6): the view is copied each frame and each told at its heard moment.
+  std::vector<CommonLogic::RequestReport> heard;
+  CommonLogic::PlaceView heardView;
 
   Screen MakeScreen()
   {
     Screen made;
     made.show = [this](NeuronClient::Ui& _ui)
     {
+      const CommonLogic::PlaceView* view = &run.View();
+      if (!heard.empty())
+      {
+        heardView = run.View();
+        for (const CommonLogic::RequestReport& report : heard)
+        {
+          CommonLogic::Message message;
+          message.payload = report;
+          heardView.Receive(message, report.about.heard);
+        }
+        view = &heardView;
+      }
       GameApp::SeatOrders orders;
       orders.draft = [this](const auto& _request) { return run.Draft(_request); };
       orders.preview = [this](const auto& _request) { return run.Preview(_request); };
@@ -484,7 +502,7 @@ struct RunBaseScene
       GameApp::BaseOrders baseOrders = feed.Orders(orders, now);
       // The rail's threats and answers, from the seat's Briefing, as the client adds them (ADR-036).
       GameApp::SeatFeed seat;
-      seat.view = &run.View();
+      seat.view = view;
       seat.brief = &run.Brief();
       seat.system = &system;
       seat.location = run.SeatNow();
@@ -600,7 +618,7 @@ void Usage()
                "usage: Driver "
                "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
                "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
-               "system-run-offers|topbar-stores> "
+               "system-run-offers|base-run-requests|topbar-stores> "
                "<phone|tablet|desktop> [action...]\n"
                "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
                "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
@@ -736,6 +754,17 @@ int Run(int _argc, char** _argv)
     now = now + CommonLogic::SimDuration::Hours(3);
     run.CatchUp(now);
   }
+  else if (scenario == "base-run-requests")
+  {
+    // The first week on day 2 at 10:00, with two requests from a colony at Marrow told to the seat
+    // (SB.6, ADR-062): a project, drafted as a plan, and goods, with no freighter to send.
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+    now = GameLogic::FirstWeekTime(2, 10);
+    run.CatchUp(now);
+  }
   else if (scenario == "base-run-offers" || scenario == "base-run-traded" || scenario == "system-run-offers")
   {
     // The first week on day 2 at 10:00, with the offers the seat has heard of on the rail (D120,
@@ -859,6 +888,23 @@ int Run(int _argc, char** _argv)
   else if (scenario.starts_with("base-run"))
   {
     runBase.emplace(run, now);
+    if (scenario == "base-run-requests")
+    {
+      CommonLogic::RequestReport project;
+      project.about.kind = CommonLogic::RequestKind::Project;
+      // The first week has no colony: the home region stands in for one, so that an answer drafts.
+      project.about.region = run.View().Outposts().front().report.region;
+      project.about.drafted = now - CommonLogic::SimDuration::Hours(3);
+      project.about.heard = now - CommonLogic::SimDuration::Hours(2);
+      project.about.module = CommonLogic::ModuleKind::Depot;
+      project.about.level = 2;
+      project.body = runBase->system.FindBody("Marrow").value_or(CommonLogic::BodyId{});
+      CommonLogic::RequestReport goods = project;
+      goods.request = 1;
+      goods.about.kind = CommonLogic::RequestKind::Goods;
+      goods.about.good = CommonLogic::Resource::Propellant;
+      runBase->heard = {project, goods};
+    }
     screen = runBase->MakeScreen();
   }
   else if (scenario == "topbar-stores")

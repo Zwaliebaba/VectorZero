@@ -32,7 +32,7 @@ The rail already carries the opportunities the seat has heard of (ADR-033), with
 
 ## Not run
 
-The sheet and the rail were built on the Linux g++ shim and checked there, and not run. The MvpPlan row asks for a run on x64 and on the ARM64 tablet, sending, altering and refusing a request from the rail. That run is the owner's.
+The sheet and the rail were built on the Linux g++ shim and checked there, and not run. `Tools/ScreenPreview` draws them in its `base-run-requests` scene, which tells the first week's seat of a project request and a goods request on top of the run's view: the rail's items and the sheet on a tablet and a phone. Those pictures are not GPU captures. The universe holds no such request, so an answer sent there is refused, as it should be. The MvpPlan row asks for a run on x64 and on the ARM64 tablet, sending, altering and refusing a request from the rail. That run is the owner's.
 
 ## What it forecloses
 

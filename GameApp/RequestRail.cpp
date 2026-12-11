@@ -63,7 +63,7 @@ using CommonLogic::SimDuration;
   case RequestKind::Project:
     return std::format(L"Its governor would build {} {} next.", Widen(CommonLogic::ModuleName(about.module)), about.level);
   case RequestKind::Goods:
-    return std::format(L"Its {} are below their reserve.", ResourceName(about.good));
+    return std::format(L"Its store of {} is below its reserve.", ResourceName(about.good));
   case RequestKind::Found:
     return std::format(L"Its governor would found a settlement in {}'s group.", colony);
   }
