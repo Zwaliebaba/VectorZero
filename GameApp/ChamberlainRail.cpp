@@ -2,6 +2,7 @@
 
 #include "ChamberlainRail.h"
 
+#include "BaseModel.h"
 #include "Flight.h"
 #include "Module.h"
 #include "PlaceView.h"
@@ -80,11 +81,31 @@ using CommonLogic::ModuleKind;
 
 [[nodiscard]] RailJump SiteJump(const ChamberlainHint& _hint, const SeatFeed& _feed)
 {
+  // The Shield takes no site (D131): its level is raised from the walls' sheet, as a tap on them opens it.
+  if (_hint.point == HintPoint::Module && !CommonLogic::TakesSite(_hint.module))
+  {
+    return {RailJump::Kind::Site, WALLS, HomeBody(_feed)};
+  }
   if (_hint.site == CommonLogic::NO_SITE)
   {
     return {RailJump::Kind::Queue, 0, HomeBody(_feed)};
   }
   return {RailJump::Kind::Site, static_cast<std::uint32_t>(_hint.site), HomeBody(_feed)};
+}
+
+/// A module a hint raises because the rules of the queue say what it is for needs it first (D261):
+/// Command, for its level, its sites or its staff, or a Habitat, for staff. Nothing for any other.
+[[nodiscard]] bool NeededFirst(RailItem& _item, const ChamberlainHint& _hint, std::wstring_view _for)
+{
+  if (_hint.module != ModuleKind::Command && _hint.module != ModuleKind::Habitat)
+  {
+    return false;
+  }
+  _item.title = _hint.waiting ? std::format(L"The {} is being raised", ModuleLabel(_hint.module))
+                              : std::format(L"Raise the {} for {}", ModuleLabel(_hint.module), _for);
+  _item.detail = _hint.module == ModuleKind::Command ? std::format(L"{} needs a higher Command first.", Capitalized(std::wstring(_for)))
+                                                     : std::format(L"{} needs more staff first.", Capitalized(std::wstring(_for)));
+  return true;
 }
 
 /// The charter's step (D90, D108, SB.11) in words: the research, the Lab or Shipyard it needs, and
@@ -95,11 +116,16 @@ void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& 
   switch (_hint.point)
   {
   case HintPoint::Module:
+    _item.jump = SiteJump(_hint, _feed);
+    if (NeededFirst(_item, _hint, L"the charter"))
+    {
+      break;
+    }
     _item.title = _hint.waiting ? std::format(L"The {} is being raised", ModuleLabel(_hint.module))
                                 : std::format(L"Raise the {} for the charter", ModuleLabel(_hint.module));
-    _item.detail = _hint.module == ModuleKind::Lab ? std::wstring(L"Its next level opens the charter's research.")
-                                                   : std::wstring(L"A settler needs a higher Shipyard to be built.");
-    _item.jump = SiteJump(_hint, _feed);
+    _item.detail = _hint.module == ModuleKind::Lab        ? std::wstring(L"Its next level opens the charter's research.")
+                   : _hint.module == ModuleKind::IceWorks ? std::wstring(L"More propellant: the settler and its flight take it from home.")
+                                                          : std::wstring(L"A settler needs a higher Shipyard to be built.");
     break;
   case HintPoint::Research:
     _item.title = _hint.waiting ? std::format(L"The {} is being researched", Lower(CommonLogic::ResearchName(_hint.research)))
@@ -139,6 +165,42 @@ void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& 
   }
 }
 
+/// The dug-in hint's step (D135, D136, D261) in words: the walls, the research that raises them past
+/// level 1, or the Lab level that research needs.
+void DugInText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& _feed)
+{
+  constexpr std::wstring_view WHY = L"Raiders come again, and stronger. Shield 2 holds off two ships on its own.";
+  switch (_hint.point)
+  {
+  case HintPoint::Module:
+    if (NeededFirst(_item, _hint, L"the Shield"))
+    {
+      break;
+    }
+    if (_hint.module == ModuleKind::Lab)
+    {
+      _item.title = _hint.waiting ? std::wstring(L"The Lab is being raised") : std::wstring(L"Raise the Lab for the hardened shield");
+      _item.detail = L"Its next level opens the research that raises the Shield.";
+    }
+    else
+    {
+      _item.title = _hint.waiting ? std::wstring(L"The Shield is being raised") : std::wstring(L"Raise the Shield");
+      _item.detail = std::wstring(WHY);
+    }
+    break;
+  case HintPoint::Research:
+    _item.title = _hint.waiting ? std::format(L"The {} is being researched", Lower(CommonLogic::ResearchName(_hint.research)))
+                                : std::format(L"Research {}", Lower(CommonLogic::ResearchName(_hint.research)));
+    _item.detail = _hint.research == CommonLogic::ResearchItem::DugInDefenses
+                     ? std::format(L"It lets the Shield rise past level 1. {}", WHY)
+                     : std::wstring(L"First in Guard, before the hardened shield.");
+    break;
+  default:
+    break;
+  }
+  _item.jump = SiteJump(_hint, _feed);
+}
+
 } // namespace
 
 RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday)
@@ -157,6 +219,14 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     item.detail = L"Those ships were where the map shows them hours ago: their light took that long to get here. They have "
                   L"moved since.";
     item.jump = {RailJump::Kind::Map, 0, std::nullopt};
+    break;
+  case HintKind::Shield:
+    if (!NeededFirst(item, _hint, L"the Shield"))
+    {
+      item.title = _hint.waiting ? std::wstring(L"The Shield is being raised") : std::wstring(L"Raise the Shield");
+      item.detail = L"Shield 1 needs no research. It fights on its own when raiders come, even with no ship at home.";
+    }
+    item.jump = SiteJump(_hint, _feed);
     break;
   case HintKind::FirstBuild:
     if (_hint.module == ModuleKind::Mine)
@@ -222,6 +292,9 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     item.title = L"Build an Array on a free site";
     item.detail = L"It shows what is out there, and how old that sight is.";
     item.jump = SiteJump(_hint, _feed);
+    break;
+  case HintKind::DugIn:
+    DugInText(item, _hint, _feed);
     break;
   case HintKind::FirstRequest:
   {

@@ -27,6 +27,7 @@ enum class HintKind : std::uint8_t
 {
   Threat,         // the first threat: unknown ships inbound, and what the standing order will do
   OldLight,       // the first old light: what is seen of the contact is hours old
+  Shield,         // Shield 1 against the first threat, which needs no research (D133, D136, D261)
   FirstBuild,     // the first build: Mine 2, then a Shipyard on a free site (D184)
   SurveyShip,     // a survey ship, built and sent to the nearest body not yet surveyed
   Array,          // Array 1 on a free site
@@ -34,13 +35,14 @@ enum class HintKind : std::uint8_t
   Research,       // the first research: the settler ship, then the guard ship (D190)
   StandingAnswer, // a standing answer for unknown ships (D50's first session)
   SurveyOnward,   // the survey ship on from its first survey to the next body, Marrow (D192)
+  DugIn,          // walls for the raid after the scout: Defences 1, Dug-in defences, then Defences 2 (D135, D136, D261)
   FirstRequest,   // the first governor's request heard: send it, alter it or refuse it (D114, D243)
   Charter,        // the Reach research to the governor's charter, then a settler sent to found in another group (D90, D108)
   FirstFarReport, // the first colony's first report: as old as its light, and its plan set on its planet screen (D93, D101)
   FirstConvoy     // the seat's first cargo, on its way between groups (D148, SB.6)
 };
 
-inline constexpr std::size_t HINT_KIND_COUNT = 13;
+inline constexpr std::size_t HINT_KIND_COUNT = 15;
 
 /// The research step's two items, in the order they are queued (D190): the settler ship, then the
 /// guard ship, which is what meets the day-3 scout.
@@ -49,6 +51,18 @@ inline constexpr std::array<ResearchItem, 2> FIRST_SESSION_RESEARCH = {ResearchI
 /// The charter hint's research, in Reach's order (D108): each needs the one before it.
 inline constexpr std::array<ResearchItem, 3> REACH_RESEARCH = {ResearchItem::SettlerShip, ResearchItem::Freighter,
                                                                ResearchItem::GovernorsCharter};
+
+/// The dug-in hint's research, in the Guard branch's order: Dug-in defences needs the guard ship's.
+inline constexpr std::array<ResearchItem, 2> DUG_IN_RESEARCH = {ResearchItem::GuardShip, ResearchItem::DugInDefenses};
+
+/// The Defences level the dug-in hint raises the walls to: two dug-in points, which hold a raid of two
+/// points on their own, there first, whatever the die (D135, D136). A guard in front of them would
+/// take the raid's losses first and be lost.
+inline constexpr std::int32_t DUG_IN_DEFENSES_LEVEL = 2;
+
+/// The Ice Works level the charter hint raises home to while it waits (D261): the settler and its
+/// send take propellant from home, which Ice Works 1 makes only a unit a day beyond its use.
+inline constexpr std::int32_t CHARTER_ICE_WORKS_LEVEL = 4;
 
 /// Never more than this many hints at once (SA.7).
 inline constexpr std::size_t MAX_SHOWN_HINTS = 2;
