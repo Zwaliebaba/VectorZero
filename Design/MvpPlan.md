@@ -30,7 +30,7 @@ The UI review's item 2, the tablet's body over the stats, was fixed on 9 Decembe
 | SA.4 The scenario | Done: #57, run as a hosted first week, #58, with its hooks, #59, and as the default launch, #60 (ADR-033, ADR-035). Opportunities and trade news on the rail: #70 (ADR-033's "Extended: the seat's view of the stream"). |
 | SA.5 The base view | Built: #51 and #55 (ADR-030). Its "done when" asks for a run on the ARM64 tablet, which is the owner's and is not yet recorded. |
 | SA.6 The event rail | Done: #51, with the raid cards of #61 (ADR-036), and one raid as one story, #69 (D163, D167). |
-| SA.7 The chamberlain's hints | Built (ADR-042): D184's steps with D190's two research items and D192's onward survey, and D118's threat and old light. A newcomer on the hints alone reaches D50's first session about an hour into the run. |
+| SA.7 The chamberlain's hints | Built (ADR-042): D184's steps with D190's two research items and D192's onward survey, and D118's threat and old light. A newcomer on the hints alone reaches D50's first session about an hour into the run. D262 reorders the steps and brings the first opportunity into the session: a newcomer who looks in every minute is done 29 minutes in and never waits more than 8 minutes. |
 | SA.8 Tap a body to zoom | Done: #65 (ADR-037). |
 | SA.9 Retirement | Done: #78. The seat screens, the drill and `--desk` are gone, and the CI smoke runs on the first week only. |
 | SA.10 The logs G0 needs | Done: #66 (ADR-038). |
@@ -896,7 +896,7 @@ None of G2's eleven is dropped outright. Questions 4, 6, 8 and 9 lose their Arde
 | ADR-039 | CI runs what a change needs | none: CI, outside the plan |
 | ADR-040 | The system map's look (D175 to D178) | SA.8, after the pause |
 | ADR-041 | The outpost's look, and the planet shader (D179 to D182) | SA.5, after the pause |
-| ADR-042 | The chamberlain's hints (D118, D184, D190, D192) | SA.7 |
+| ADR-042 | The chamberlain's hints (D118, D184, D190, D192, D262) | SA.7 |
 
 ADR-006's save format has a section for each format and each extension of format 12, in the order they landed: format 12 itself (SA.1); as SA.4 extends it; the outpost report and the build orders; research (SA.2); as SA.3 extends it; the ship orders; the seat's view of the opportunities; research orders, the first to leave earlier saves readable; and format 12 as a whole, in byte order. ADR-031 and ADR-033 each carry a "Universe format 12, extended" section of their own. Each ADR's status line says what it implements.
 

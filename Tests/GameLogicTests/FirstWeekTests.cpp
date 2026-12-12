@@ -76,7 +76,8 @@ struct StreamOnly
   CommonLogic::SeatId seat;
 };
 
-[[nodiscard]] StreamOnly MakeStreamOnly(std::uint64_t _seed = SEED)
+[[nodiscard]] StreamOnly MakeStreamOnly(std::uint64_t _seed = SEED,
+                                        std::int64_t _firstSessionMinutes = CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES)
 {
   StreamOnly made{GameLogic::Universe(CommonLogic::SystemKind::Valen, _seed, STREAM), {}, {}};
   const CommonLogic::StarSystem& valen = made.universe.System();
@@ -89,7 +90,7 @@ struct StreamOnly
   made.start = *start;
   const std::optional<CommonLogic::SeatId> seat =
     made.universe.AddSeat(GameLogic::PLAYER_EMPIRE, valen.FindBody("Cradle").value_or(CommonLogic::BodyId{}));
-  const SimTime firstSessionEnds = SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES);
+  const SimTime firstSessionEnds = SimTime::Start() + SimDuration::Minutes(_firstSessionMinutes);
   if (!seat.has_value() || !made.universe.StartOpportunities(*seat, made.start.region,
                                                              valen.FindBody("Marrow").value_or(CommonLogic::BodyId{}), firstSessionEnds))
   {
@@ -540,8 +541,8 @@ public:
   }
 
   // D120 and 3.1: one opportunity about every 6 hours from the end of the first session, 56 in the
-  // model's fortnight, give or take 3; each offered once its light from Marrow is in, and each
-  // expiring its kind's hours after that.
+  // model's fortnight, give or take 3, and one more inside the first session (D262); each offered
+  // once its light from Marrow is in, and each expiring its kind's hours after that.
   TEST_METHOD(TheStreamOffersAboutFiftySixInAFortnight)
   {
     GameLogic::FirstWeek week = MakeWeek();
@@ -552,15 +553,20 @@ public:
     std::array<int, CommonLogic::OPPORTUNITY_KIND_COUNT> kinds{};
     int offered = 0;
     const SimDuration light = CommonLogic::LightDelay(0.6 * CommonLogic::METERS_PER_AU, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
-    const SimTime firstSlot =
-      SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES + CommonLogic::OPPORTUNITY_EVERY_MINUTES);
+    const SimTime sessionEnds = SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_SESSION_MINUTES);
+    Assert::IsFalse(offers.empty());
+    Assert::IsTrue(offers.front().arose == SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_ARISES_MINUTES),
+                   L"D262: the first inside the first session, with no jitter");
     for (std::size_t index = 0; index < offers.size(); ++index)
     {
       const OpportunityOffer& offer = offers[index];
-      // Its slot, give or take 90 minutes.
-      const SimTime slot = firstSlot + SimDuration::Minutes(CommonLogic::OPPORTUNITY_EVERY_MINUTES * static_cast<std::int64_t>(index));
-      Assert::IsTrue(offer.arose >= slot - SimDuration::Minutes(CommonLogic::OPPORTUNITY_JITTER_MINUTES));
-      Assert::IsTrue(offer.arose <= slot + SimDuration::Minutes(CommonLogic::OPPORTUNITY_JITTER_MINUTES));
+      // After the first, its slot, give or take 90 minutes.
+      const SimTime slot = sessionEnds + SimDuration::Minutes(CommonLogic::OPPORTUNITY_EVERY_MINUTES * static_cast<std::int64_t>(index));
+      if (index > 0)
+      {
+        Assert::IsTrue(offer.arose >= slot - SimDuration::Minutes(CommonLogic::OPPORTUNITY_JITTER_MINUTES));
+        Assert::IsTrue(offer.arose <= slot + SimDuration::Minutes(CommonLogic::OPPORTUNITY_JITTER_MINUTES));
+      }
       Assert::IsTrue(offer.origin == week.marrow);
       // Five minutes of light from Marrow, give or take what Cradle's orbit round Hollin adds (D195).
       const double orbitLight =
@@ -578,10 +584,29 @@ public:
         Assert::IsTrue(offer.state == (offer.expires <= week.universe.Now() ? OpportunityState::Expired : OpportunityState::Open));
       }
     }
-    Assert::IsTrue(offered >= 53 && offered <= 59);
+    Logger::WriteMessage(("D262: offered in the fortnight: " + std::to_string(offered)).c_str());
+    Assert::IsTrue(offered >= 54 && offered <= 60);
     for (const int count : kinds)
     {
       Assert::IsTrue(count > 0);
+    }
+  }
+
+  // A stream whose first did not arise inside the first session, as none did before D262, keeps the
+  // slots it had: the second in the second slot after the first session. So a carried save's stream
+  // goes on as it was. Here the first session is taken to end as the stream starts.
+  TEST_METHOD(AStreamWhoseFirstAroseAfterTheFirstSessionKeepsItsSlots)
+  {
+    StreamOnly stream = MakeStreamOnly(SEED, 0);
+    static_cast<void>(stream.universe.AdvanceTo(SimTime::Start() + SimDuration::Days(2)));
+    const std::span<const OpportunityOffer> offers = stream.universe.Opportunities();
+    Assert::IsTrue(offers.size() >= 3);
+    for (std::size_t index = 1; index < offers.size(); ++index)
+    {
+      const SimTime slot =
+        SimTime::Start() + SimDuration::Minutes(CommonLogic::OPPORTUNITY_EVERY_MINUTES * (static_cast<std::int64_t>(index) + 1));
+      Assert::IsTrue(offers[index].arose >= slot - SimDuration::Minutes(CommonLogic::OPPORTUNITY_JITTER_MINUTES));
+      Assert::IsTrue(offers[index].arose <= slot + SimDuration::Minutes(CommonLogic::OPPORTUNITY_JITTER_MINUTES));
     }
   }
 

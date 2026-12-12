@@ -47,15 +47,16 @@ An order refused or lapsed when it landed does not count, since it was never car
 |---|---|---|
 | Threat (D118) | the first unknown contact inbound is heard | an answer or a standing answer sent since it opened; or its situation applied or ended |
 | Old light (D118) | the same situation, when it names its contact | any order sent since it opened; or its situation ended |
-| First build (D118, D184) | the first report of the home outpost | Mine 2 and a Shipyard each sent, or standing or queued |
+| First build (D118, D184, D262) | the first report of the home outpost | a Shipyard sent, or standing or queued |
 | Survey ship (D184) | the Shipyard stands | a survey ship sent to survey |
-| Array (D184) | the first build is done and the Shipyard stands | an Array sent, or standing or queued |
-| Lab (D184) | the first build is done and the Shipyard stands | a Lab sent, or standing or queued |
+| Array (D184, D262) | the Shipyard is sent | an Array sent, or standing or queued |
+| Lab (D184, D262) | the Array is sent and the Shipyard stands | a Lab sent, or standing or queued |
+| Mine (D262) | the Lab is sent and the Array stands | Mine 2 sent, or standing or queued |
 | Research (D118, D184, D190) | the Lab stands | a research order sent for the settler ship and one for the guard ship, or each queued or researched |
 | Standing answer (D184) | the Lab stands | a standing answer sent |
 | Survey ship, onward (D192) | the first survey is heard and the survey ship is docked again | a second survey send |
 
-**The first build points at Mine 2, then at a Shipyard on the first free site.** It is the free-sites nudge of D106 and D182, made one of the chamberlain's: "Your first build: Mine 2", then "Next: a Shipyard on a free site". `BaseFeed` no longer makes a free-sites card.
+**The first build points at a Shipyard on the first free site** (D262; it pointed at Mine 2 first until then). It is the free-sites nudge of D106 and D182, made one of the chamberlain's: "Your first build: a Shipyard", then the Array's "Next: an Array on a free site". `BaseFeed` no longer makes a free-sites card.
 
 **The survey ship points at the Shipyard until a survey ship stands docked, then at that ship.** It goes to the nearest body the seat has no survey of, measured from where the ship is docked: Veil from Cradle. While the ship builds, the hint says so, and a tap opens the Shipyard. **Onward (D192),** by the same rule from where the ship is docked, Veil, it goes to Marrow. No body is named in the engine: the map's positions choose, so D195's moving moons change nothing here.
 
@@ -81,6 +82,39 @@ At 08:01 two things are in flight: the survey ship's flight, until 11:24, and th
 **Measured again, with research orders and D190,** on main at a251b0c, whose first week starts at 19:00 on Monday. The newcomer reaches the first session at +0d 01:01 (Mon 20:01). The milestone row's detail reads: "3 in flight; a standing answer set; Research: Settler ship, due in 11 h 50 min; Research: Guard ship, waiting; Survey ship flying to Veil, due in 3 h 22 min". `ChamberlainHintTests` logs the row on every run.
 
 **D192's onward survey** comes after the first session, so the row cannot name it. Measured on the same run: the Veil survey is heard and the ship sent on to Marrow about 4 h 30 min in, and it lands about 2 days 5 hours later, early on day 4. That is this week, not next: `Overhaul.md` 2.17 records it under D192, and the owner accepted it. **D192, amended:** the milestone row names the onward survey as conditional, "then: survey ship on to Marrow, after Veil is heard". `GameLogic::OnwardSurvey` writes it while the survey ship flies to its first survey and none is heard, choosing the next body with `CommonLogic::NextSurveyTarget`, the hints' own rule, on the seat's map. The world's map is not used: it has bodies, such as the raiders' base, that the seat does not know.
+
+### Amended, 12 December 2026: the dense first session (D262)
+
+**The problem, as the owner played it.** On D184's order a player queued Mine 2 and a Shipyard at the start, and then had nothing to send for 29 minutes. Command 1 has one crew and two queue slots. Mine 2 takes 21 minutes and stood first, so the Shipyard, 8 minutes, stood only at about 0:30, and this ADR's table held the Array and the Lab until it did.
+
+**The order is now a Shipyard, the Array, the Lab, Mine 2.** No figure of `Overhaul.md` 3.1 moves:
+- The first build is a Shipyard alone.
+- The Array follows it at once, as the queue's second, and is built when the Shipyard stands.
+- The Lab is shown once the Shipyard stands, which frees a slot.
+- Mine 2, a new hint kind, `HintKind::Mine`, after the Lab, is shown once the Lab is sent and the Array stands, which frees the next.
+
+The survey ship, the research and the standing answer keep their rules. `PendingHintsAt` pushes the Mine hint after the Lab's and before the research's, and the rail shows them in that order, since `ChamberlainHintsAt` only cuts the list to two. `HintKind::Mine` sits after `Lab` in the enum, to keep it in the same order. The rail reads "Your first build: a Shipyard", "Next: an Array on a free site" ("One crew builds it once the Shipyard stands") and "Raise the Mine to level 2".
+
+**The first opportunity is brought into the first session (ADR-033, amended).** It is not a hint: the rail's opportunity card offers it.
+
+**Measured** on the hosted first week, on this branch from main at 84616eb, built for Linux. A scripted newcomer looks in every minute, does what each shown hint points at, and takes each opportunity the rail offers:
+
+| Time | Sent |
+|---|---|
+| 19:01 | the Shipyard |
+| 19:02 | the Array |
+| 19:09 | the survey ship, and the Lab |
+| 19:13 | the trader's offer of propellant, heard at 19:12 |
+| 19:17 | Mine 2 |
+| 19:25, 19:26 | the settler ship's research, then the guard ship's |
+| 19:27 | the standing answer: the `first-session` milestone, "4 in flight" |
+| 19:29 | the survey ship, to Veil |
+
+The longest wait between two sends is 8 minutes, from 19:17 to 19:25, while the Lab builds. No order is refused or lapses.
+
+**The same newcomer on D184's order and stream, as on main** (measured by putting main's hint rules and the stream's old first slot back on this branch): Mine 2 at 19:01, the Shipyard at 19:02, then nothing until 19:30, when the survey ship and the Array are sent. The Lab follows at 19:31, the research at 19:46 and 19:47, the standing answer at 19:48 and the survey ship at 19:50. The longest wait is 28 minutes. With the old order and only the opportunity brought forward, it is 17 minutes, from 19:13 to 19:30: the opportunity alone does not do it.
+
+The newcomer of the older test, who looks in every ten minutes, logs the first session at 19:41 with Mine 2, the settler ship and the survey ship's flight in flight. The guard ship is sent at its next look. The day-28 run is unchanged: founded at Marrow on day 22 at 20:23, with 9 request rows.
 
 ### The research hint and research orders
 
@@ -119,13 +153,14 @@ The seat orders research with `StartResearch` (order kind 17, ADR-031's research
 ## Tests
 
 - `GameLogicTests::ChamberlainHintTests`, on the hosted first week:
-  - a newcomer who does only what the shown hints point at reaches D50's first session and writes the `first-session` milestone in the first sitting, having been shown D184's steps, with D190's two research items;
-  - the first hint is the first build, and canceling does not bring it back;
+  - a newcomer who does only what the shown hints point at reaches D50's first session and writes the `first-session` milestone in the first sitting, having been shown D184's steps in D262's order;
+  - D262's gate: a newcomer who looks in every minute is done with D184's steps within 30 minutes, never waits more than 8 minutes with nothing to send, takes the first opportunity on the way, which is not a survey find, and sends one survey ship and D190's two research items;
+  - the first hint is the Shipyard, then the Array, and canceling does not bring the first back;
   - the hints are the same after a restore;
   - the first threat brings the threat and old-light hints, and an answer takes both away;
   - once the first survey is heard, the onward hint points the survey ship at Marrow and leaves once it is sent, with the flight logged.
 - `GameLogicTests::FirstSessionTests`: the standing answer first, second, and after the third thing has landed (ADR-038, amended).
 - `GameAppTests::ChamberlainRailTests`:
-  - the first-build hint opens the Mine's site, then turns to the Shipyard;
+  - the first-build hint opens a free site for the Shipyard, then turns to the Array;
   - the standing hint opens the standing answer alone, counts as no decision, sends `SetStandingAnswer` on "Set it" and leaves.
 - `GameAppTests::EventRailTests`: the Lab's queue is coming up, and its soonest item is the next news.

@@ -28,10 +28,11 @@ enum class HintKind : std::uint8_t
   Threat,         // the first threat: unknown ships inbound, and what the standing order will do
   OldLight,       // the first old light: what is seen of the contact is hours old
   Shield,         // Shield 1 against the first threat, which needs no research (D133, D136, D261)
-  FirstBuild,     // the first build: Mine 2, then a Shipyard on a free site (D184)
+  FirstBuild,     // the first build: a Shipyard on a free site (D184, reordered by D262)
   SurveyShip,     // a survey ship, built and sent to the nearest body not yet surveyed
   Array,          // Array 1 on a free site
   Lab,            // a Lab on a free site, which opens research
+  Mine,           // Mine 2, last of the first session's builds (D262)
   Research,       // the first research: the settler ship, then the guard ship (D190)
   StandingAnswer, // a standing answer for unknown ships (D50's first session)
   SurveyOnward,   // the survey ship on from its first survey to the next body, Marrow (D192)
@@ -42,7 +43,7 @@ enum class HintKind : std::uint8_t
   FirstConvoy     // the seat's first cargo, on its way between groups (D148, SB.6)
 };
 
-inline constexpr std::size_t HINT_KIND_COUNT = 15;
+inline constexpr std::size_t HINT_KIND_COUNT = 16;
 
 /// The research step's two items, in the order they are queued (D190): the settler ship, then the
 /// guard ship, which is what meets the day-3 scout.

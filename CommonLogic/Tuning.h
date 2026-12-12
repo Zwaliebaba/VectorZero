@@ -583,9 +583,12 @@ inline constexpr std::int32_t FIRST_WEEK_RAIDER_BASE_GUARD_POINTS = 2;
 /// The opportunity stream (D120): one about every OPPORTUNITY_EVERY_MINUTES from the end of the
 /// first session, each shifted by up to OPPORTUNITY_JITTER_MINUTES either way, its time and its kind
 /// drawn by a PCG32 of its own, pinned to OPPORTUNITY_SEED, so that every run sees the same stream.
+/// The first arises inside the first session instead, OPPORTUNITY_FIRST_ARISES_MINUTES after the
+/// stream starts and with no jitter, so that it is offered while the first builds run (D262).
 inline constexpr std::int64_t OPPORTUNITY_EVERY_MINUTES = 360;
 inline constexpr std::int64_t OPPORTUNITY_JITTER_MINUTES = 90;
 inline constexpr std::int64_t OPPORTUNITY_FIRST_SESSION_MINUTES = 45;
+inline constexpr std::int64_t OPPORTUNITY_FIRST_ARISES_MINUTES = 7;
 inline constexpr std::uint64_t OPPORTUNITY_SEED = 120;
 
 /// One kind of opportunity (D120, 3.1): its share of the stream in tenths, how long after it is

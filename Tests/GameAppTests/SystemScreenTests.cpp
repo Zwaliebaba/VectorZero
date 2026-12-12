@@ -203,7 +203,7 @@ public:
       Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Outpost);
       Assert::IsTrue(bench.screen.Zoom().Subject() == bench.cradle);
       Assert::IsTrue(bench.screen.Tab() == GameApp::SystemTab::Outpost);
-      Assert::IsTrue(bench.Shows(L"Your first build: Mine 2"), L"The planet screen has the rail");
+      Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard"), L"The planet screen has the rail");
       Assert::IsFalse(bench.Shows(L"System"), L"D175: the tabs replace D165's \"System\" button");
 
       static_cast<void>(bench.Tap(L"System map"));
@@ -226,7 +226,7 @@ public:
                      L"The glide ends on it exactly");
       Assert::IsTrue(bench.Shows(L"CRADLE · YOU"), L"Cradle is tagged");
       Assert::IsTrue(bench.Shows(L"VEIL"), L"Veil is tagged");
-      Assert::IsTrue(bench.Shows(L"Your first build: Mine 2") || bench.ShowsStarting(L"OPERATIONS · "),
+      Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard") || bench.ShowsStarting(L"OPERATIONS · "),
                      L"The rail stays on the map: a column, or a sheet in portrait");
     }
   }
@@ -654,7 +654,7 @@ public:
     Assert::IsTrue(bench.screen.PlanetScreen(bench.veil)->Outpost() == bench.veil);
 
     // The chamberlain's hints are the seat's, read from the home base: once, and under no base's name.
-    Assert::IsTrue(bench.Shows(L"Your first build: Mine 2"));
+    Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard"));
     Assert::IsFalse(bench.ShowsStarting(L"Veil · "));
 
     bench.screen.ChooseBody(bench.veil);
@@ -883,7 +883,7 @@ public:
     SystemBench bench(SYSTEM_TABLET);
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"HINT"));
-    Assert::IsTrue(bench.Shows(L"Your first build: Mine 2"));
+    Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard"));
     Assert::IsTrue(bench.Shows(L"ALL CLEAR"), L"Nothing requires attention: a hint is not counted (ADR-047)");
   }
 };
@@ -892,19 +892,19 @@ public:
 TEST_CLASS(ChamberlainRailTests)
 {
 public:
-  TEST_METHOD(TheFirstBuildHintOpensTheMinesSite)
+  TEST_METHOD(TheFirstBuildHintOpensAFreeSiteForTheShipyard)
   {
     SystemBench bench(SYSTEM_TABLET);
     static_cast<void>(bench.Frame());
-    static_cast<void>(bench.Tap(L"Your first build: Mine 2"));
+    static_cast<void>(bench.Tap(L"Your first build: a Shipyard"));
     const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
-    Assert::IsTrue(home != nullptr && home->SheetSite() == 1u, L"D94: the Mine stands on site 1");
+    Assert::IsTrue(home != nullptr && home->SheetSite() == 3u, L"D94: Command, the Mine and the Ice Works stand on sites 0 to 2");
 
-    // Mine 2 sent: the hint turns to the Shipyard, on a free site.
-    bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Mine);
+    // The Shipyard sent: the next hint is the Array, behind it in the queue (D262).
+    bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Shipyard);
     static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.Shows(L"Next: a Shipyard on a free site"));
-    Assert::IsFalse(bench.Shows(L"Your first build: Mine 2"));
+    Assert::IsTrue(bench.Shows(L"Next: an Array on a free site"));
+    Assert::IsFalse(bench.Shows(L"Your first build: a Shipyard"));
   }
 
   TEST_METHOD(TheStandingHintOpensTheStandingOrderAloneAndLeavesOnceSet)
@@ -917,8 +917,8 @@ public:
       return std::optional<std::uint64_t>{sent.size()};
     };
     // D184's last step, once the Lab stands.
-    bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Mine);
     bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Shipyard);
+    bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Array);
     bench.HearLabStands();
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"HINT"));

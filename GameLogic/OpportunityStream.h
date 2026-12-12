@@ -24,10 +24,11 @@ namespace GameLogic
 class Universe;
 struct TraderGoods;
 
-/// The stream of opportunities of D120 (Overhaul.md 3.1; SA.4, ADR-033). One arises about every
-/// OPPORTUNITY_EVERY_MINUTES at its origin, from the end of the first session; its light carries it
-/// to the seat, where it is offered; it is taken or declined there, or expires. A taken one is
-/// carried out where the seat's answer lands, at the region that pays for it.
+/// The stream of opportunities of D120 (Overhaul.md 3.1; SA.4, ADR-033). Each arises at its origin:
+/// the first inside the first session (D262), and the rest about every OPPORTUNITY_EVERY_MINUTES from
+/// the end of the first session. Its light carries it to the seat, where it is offered; it is taken
+/// or declined there, or expires. A taken one is carried out where the seat's answer lands, at the
+/// region that pays for it.
 ///
 /// Its times and kinds come from a PCG32 of its own, seeded with OPPORTUNITY_SEED, so every run sees
 /// the same stream whatever the run's own seed. It is state of the universe, changed only inside
@@ -65,9 +66,9 @@ public:
   }
 
   /// Starts the stream: opportunities arise at _origin and are offered to _seat; _region carries out
-  /// what the seat takes, from its stores. The first arises OPPORTUNITY_EVERY_MINUTES after
-  /// _firstSessionEnds, give or take its jitter. False, and nothing started, when it is running
-  /// already or _firstSessionEnds is past.
+  /// what the seat takes, from its stores. The first arises OPPORTUNITY_FIRST_ARISES_MINUTES from now
+  /// (D262), and the next OPPORTUNITY_EVERY_MINUTES after _firstSessionEnds, give or take its jitter.
+  /// False, and nothing started, when it is running already or _firstSessionEnds is past.
   bool Start(Universe& _universe, CommonLogic::SeatId _seat, CommonLogic::PlaceId _region, CommonLogic::BodyId _origin,
              CommonLogic::SimTime _firstSessionEnds);
 

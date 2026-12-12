@@ -229,16 +229,8 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     item.jump = SiteJump(_hint, _feed);
     break;
   case HintKind::FirstBuild:
-    if (_hint.module == ModuleKind::Mine)
-    {
-      item.title = L"Your first build: Mine 2";
-      item.detail = L"More materials for everything after. Then a Shipyard: one crew builds them one after the other.";
-    }
-    else
-    {
-      item.title = L"Next: a Shipyard on a free site";
-      item.detail = L"It builds ships, starting with a survey ship.";
-    }
+    item.title = L"Your first build: a Shipyard";
+    item.detail = L"On a free site. It builds ships, starting with a survey ship.";
     item.jump = SiteJump(_hint, _feed);
     break;
   case HintKind::StandingAnswer:
@@ -289,8 +281,13 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     item.jump = {RailJump::Kind::Ship, _hint.ship, HomeBody(_feed)};
     break;
   case HintKind::Array:
-    item.title = L"Build an Array on a free site";
-    item.detail = L"It shows what is out there, and how old that sight is.";
+    item.title = L"Next: an Array on a free site";
+    item.detail = L"It shows what is out there, and how old that sight is. One crew builds it once the Shipyard stands.";
+    item.jump = SiteJump(_hint, _feed);
+    break;
+  case HintKind::Mine:
+    item.title = L"Raise the Mine to level 2";
+    item.detail = L"More materials for everything after.";
     item.jump = SiteJump(_hint, _feed);
     break;
   case HintKind::DugIn:

@@ -5,6 +5,7 @@
 #include "HostedRun.h"
 #include "Message.h"
 #include "Module.h"
+#include "OpportunityOffer.h"
 #include "Order.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
@@ -28,6 +29,7 @@
 #include <iterator>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -122,6 +124,36 @@ public:
   {
     const std::vector<ChamberlainHint> shown = Shown();
     return std::ranges::any_of(shown, [_kind](const ChamberlainHint& _hint) { return _hint.kind == _kind; });
+  }
+
+  /// Takes each opportunity the seat has heard offered and not answered, as its card on the rail
+  /// offers. True if it took any.
+  bool TakeOpportunities()
+  {
+    bool took = false;
+    const std::vector<CommonLogic::OpportunityReading> readings(run.View().Opportunities().begin(), run.View().Opportunities().end());
+    for (const CommonLogic::OpportunityReading& reading : readings)
+    {
+      const std::uint32_t index = reading.report.opportunity;
+      const bool answered = std::ranges::any_of(run.View().Orders(),
+                                                [index](const CommonLogic::OrderRecord& _record)
+                                                {
+                                                  return (_record.order.kind == CommonLogic::OrderKind::TakeOpportunity ||
+                                                          _record.order.kind == CommonLogic::OrderKind::DeclineOpportunity) &&
+                                                         _record.order.opportunity == index;
+                                                });
+      if (answered || reading.report.offer.state != CommonLogic::OpportunityState::Open)
+      {
+        continue;
+      }
+      CommonLogic::OrderRequest request;
+      request.kind = CommonLogic::OrderKind::TakeOpportunity;
+      request.recipient = reading.report.region;
+      request.opportunity = index;
+      Assert::IsTrue(run.Submit(request).has_value(), L"An opportunity's card offered a taking the run refused");
+      took = true;
+    }
+    return took;
   }
 
   /// Does what each shown hint points at, and records what it saw. Nothing else is ever sent.
@@ -827,16 +859,19 @@ public:
     Assert::AreEqual(std::size_t{2}, lines.size());
     Assert::IsTrue(lines[1].starts_with(CommonLogic::FIRST_SESSION_MILESTONE));
     Assert::IsTrue(lines[1].find("a standing answer set") != std::string::npos);
-    // D190: the research step's two items, the second waiting behind the first, and the survey
-    // ship's flight make the three.
+    // D262: Mine 2, built last, the first research and the survey ship's flight make the three, for a
+    // newcomer who looks in every ten minutes. D190's second item is sent at the next look; the
+    // dense session below, looking every minute, finds it waiting.
+    Assert::IsTrue(lines[1].find("Mine 2") != std::string::npos);
     Assert::IsTrue(lines[1].find("Research: Settler ship") != std::string::npos);
-    Assert::IsTrue(lines[1].find("Research: Guard ship, waiting") != std::string::npos);
     Assert::IsTrue(lines[1].find("Survey ship flying to Veil") != std::string::npos);
     // D192, amended: what is next week, named as what follows the first survey.
     Assert::IsTrue(lines[1].find("then: survey ship on to Marrow, after Veil is heard") != std::string::npos);
-    // It went through D184's steps on the way, in D184's order, as the hints gave them.
-    const std::vector<HintKind> order = {HintKind::FirstBuild, HintKind::SurveyShip, HintKind::Array,
-                                         HintKind::Lab,        HintKind::Research,   HintKind::StandingAnswer};
+    // It went through D184's steps on the way, in D262's order, as the hints gave them: the Shipyard,
+    // the Array, the Lab, Mine 2, then the research and the standing answer.
+    Assert::IsTrue(bench.Saw(HintKind::SurveyShip));
+    const std::vector<HintKind> order = {HintKind::FirstBuild, HintKind::Array,    HintKind::Lab,
+                                         HintKind::Mine,       HintKind::Research, HintKind::StandingAnswer};
     std::size_t at = 0;
     for (const HintKind kind : bench.seen)
     {
@@ -845,7 +880,7 @@ public:
         ++at;
       }
     }
-    Assert::AreEqual(order.size(), at, L"D184's steps, in D184's order");
+    Assert::AreEqual(order.size(), at, L"D184's steps, in D262's order");
     // Stage B's firsts (SB.11) never show in A's first session.
     for (const HintKind kind : {HintKind::FirstRequest, HintKind::Charter, HintKind::FirstFarReport, HintKind::FirstConvoy})
     {
@@ -854,6 +889,89 @@ public:
     const std::string measured = "SA.7: a newcomer on the hints reaches D50's first session " +
                                  CommonLogic::FormatDuration(reached.value_or(SimTime::Start()) - SimTime::Start()) + " after the start; " +
                                  lines[1];
+    Logger::WriteMessage(measured.c_str());
+    bench.Clean();
+  }
+
+  // D262's acceptance: a newcomer who looks in every minute and does what the shown hints point at,
+  // and takes what the rail offers, is done with D184's steps within DENSE_SESSION_MINUTES: the
+  // milestone logged and the survey ship sent. On the way it is never left longer than
+  // LONGEST_WAIT_MINUTES with nothing to send, and the first opportunity is one of the things it
+  // sends.
+  TEST_METHOD(ANewcomerOnTheHintsIsNeverLeftLongWithNothingToDo)
+  {
+    constexpr std::int64_t DENSE_SESSION_MINUTES = 30;
+    constexpr std::int64_t LONGEST_WAIT_MINUTES = 8;
+    NewcomerBench bench(L"VectorZeroDenseSessionTest");
+    const auto surveySent = [&bench]()
+    {
+      return std::ranges::any_of(bench.run.View().Orders(), [](const CommonLogic::OrderRecord& _record)
+                                 { return _record.order.kind == CommonLogic::OrderKind::SendShip; });
+    };
+    SimTime lastSent = SimTime::Start();
+    SimDuration longest;
+    std::optional<SimTime> tookOpportunity;
+    std::optional<SimTime> done;
+    std::string sends;
+    for (int minute = 0; minute < 60 && !done.has_value(); ++minute)
+    {
+      bench.run.CatchUp(SimTime::Start() + SimDuration::Minutes(minute));
+      const std::size_t before = bench.run.View().Orders().size();
+      bench.Act();
+      if (bench.TakeOpportunities() && !tookOpportunity.has_value())
+      {
+        tookOpportunity = bench.run.Now();
+      }
+      const std::span<const CommonLogic::OrderRecord> orders = bench.run.View().Orders();
+      if (orders.size() > before)
+      {
+        longest = std::max(longest, bench.run.Now() - lastSent);
+        lastSent = bench.run.Now();
+        sends += " " + CommonLogic::FormatDuration(bench.run.Now() - SimTime::Start()) + ":";
+        for (std::size_t index = before; index < orders.size(); ++index)
+        {
+          sends += " " + std::to_string(static_cast<int>(orders[index].order.kind));
+        }
+        sends += ";";
+      }
+      Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+      if (bench.MilestoneLines().size() > 1 && surveySent())
+      {
+        done = bench.run.Now();
+      }
+    }
+    Assert::IsTrue(done.has_value(), L"The newcomer never finished D184's steps in the first hour");
+    Assert::IsTrue(done.value_or(SimTime::Start()) - SimTime::Start() <= SimDuration::Minutes(DENSE_SESSION_MINUTES));
+    Assert::IsTrue(longest <= SimDuration::Minutes(LONGEST_WAIT_MINUTES), L"A wait longer than eight minutes");
+    Assert::IsTrue(tookOpportunity.has_value() && *tookOpportunity <= done.value_or(SimTime::Start()),
+                   L"The first opportunity was not offered inside the first session");
+    // Every order sent was carried out: none refused where it landed, none lapsed, so no wait was cut
+    // short by a hint sent again after a refusal.
+    for (const CommonLogic::OrderRecord& record : bench.run.View().Orders())
+    {
+      Assert::IsFalse(record.lapsed || record.refusal.has_value() || record.shipRefusal.has_value() || record.sendRefusal.has_value() ||
+                        record.researchRefusal.has_value(),
+                      L"An order the newcomer sent was refused or lapsed");
+    }
+    // One survey ship, and D190's two items, both sent.
+    Assert::AreEqual(std::ptrdiff_t{1}, std::ranges::count_if(bench.run.View().Orders(), [](const CommonLogic::OrderRecord& _record)
+                                                              { return _record.order.kind == CommonLogic::OrderKind::BuildShip; }));
+    for (const CommonLogic::ResearchItem item : CommonLogic::FIRST_SESSION_RESEARCH)
+    {
+      Assert::IsTrue(
+        std::ranges::any_of(bench.run.View().Orders(), [item](const CommonLogic::OrderRecord& _record)
+                            { return _record.order.kind == CommonLogic::OrderKind::StartResearch && _record.order.research == item; }));
+    }
+    // The first opportunity is the stream's own draw. A survey find, taken before the Lab stands,
+    // would lose its hours (ADR-033), so the session's first must not be one.
+    const CommonLogic::OpportunityReading* first = bench.run.View().FindOpportunity(0);
+    Assert::IsNotNull(first);
+    Assert::IsTrue(first->report.offer.kind != CommonLogic::OpportunityKind::SurveyFind);
+    const std::string measured =
+      "D262: a newcomer on the hints is done " + CommonLogic::FormatDuration(done.value_or(SimTime::Start()) - SimTime::Start()) +
+      " after the start; longest wait " + CommonLogic::FormatDuration(longest) + "; sent at" + sends + "; the first opportunity, kind " +
+      std::to_string(static_cast<int>(first->report.offer.kind)) + ", offered " +
+      CommonLogic::FormatDuration(first->report.offer.offered - SimTime::Start()) + " after the start; " + bench.MilestoneLines()[1];
     Logger::WriteMessage(measured.c_str());
     bench.Clean();
   }
@@ -1033,12 +1151,13 @@ public:
     bench.run.CatchUp(SimTime::Start() + SimDuration::Minutes(1));
     std::vector<ChamberlainHint> shown = bench.Shown();
     Assert::AreEqual(std::size_t{1}, shown.size());
-    Assert::IsTrue(shown.front().kind == HintKind::FirstBuild && shown.front().module == ModuleKind::Mine);
-    bench.Act();
-    shown = bench.Shown();
     Assert::IsTrue(shown.front().kind == HintKind::FirstBuild && shown.front().module == ModuleKind::Shipyard);
     Assert::IsTrue(shown.front().site != CommonLogic::NO_SITE);
     bench.Act();
+    // D262: the Array behind it, as the queue's second.
+    shown = bench.Shown();
+    Assert::AreEqual(std::size_t{1}, shown.size());
+    Assert::IsTrue(shown.front().kind == HintKind::Array && shown.front().module == ModuleKind::Array);
     Assert::IsFalse(bench.IsShown(HintKind::FirstBuild));
     // Canceling the builds does not bring it back: the orders were sent.
     CommonLogic::OrderRequest cancel;
@@ -1056,7 +1175,8 @@ public:
   TEST_METHOD(HintsSurviveSaveAndRestore)
   {
     NewcomerBench bench(L"VectorZeroHintSaveTest");
-    for (int step = 0; step < 6; ++step)
+    // Half an hour in, with D262's steps still under way.
+    for (int step = 0; step < 3; ++step)
     {
       bench.run.CatchUp(bench.run.Now() + SimDuration::Minutes(10));
       bench.Act();
