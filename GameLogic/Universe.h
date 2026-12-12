@@ -439,7 +439,8 @@ public:
 
   /// Starts the stream of opportunities: they arise at _origin and are offered to _seat when their
   /// light arrives; what the seat takes, _region carries out and pays for from its stores. The first
-  /// arises about OPPORTUNITY_EVERY_MINUTES after _firstSessionEnds. False, with nothing started, when
+  /// arises OPPORTUNITY_FIRST_ARISES_MINUTES from now (D262), and the next about
+  /// OPPORTUNITY_EVERY_MINUTES after _firstSessionEnds. False, with nothing started, when
   /// a stream runs already, _seat, _region or _origin does not exist, _region is not a region, or
   /// _firstSessionEnds is past.
   bool StartOpportunities(CommonLogic::SeatId _seat, CommonLogic::PlaceId _region, CommonLogic::BodyId _origin,

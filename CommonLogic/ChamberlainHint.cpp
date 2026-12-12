@@ -521,14 +521,14 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
     pending.push_back(NextLevel(HintKind::Shield, state, ModuleKind::Defenses));
   }
 
-  // D184's first build: Mine 2, then a Shipyard. Each half is done by its order, or overtaken by the
-  // level standing or queued.
-  const bool mineDone = SentBuild(_view, ModuleKind::Mine) || state.QueuedLevel(ModuleKind::Mine) >= 2;
+  // D184's first build, reordered by D262: a Shipyard, then Array 1 behind it, so that something new is
+  // done every step of the first session. Each is done by its order, or overtaken by the level
+  // standing or queued.
   const bool shipyardDone = SentBuild(_view, ModuleKind::Shipyard) || state.QueuedLevel(ModuleKind::Shipyard) >= 1;
-  const bool firstBuildDone = mineDone && shipyardDone;
-  if (!firstBuildDone)
+  const bool arrayDone = SentBuild(_view, ModuleKind::Array) || state.QueuedLevel(ModuleKind::Array) >= 1;
+  if (!shipyardDone)
   {
-    pending.push_back(ModuleHint(HintKind::FirstBuild, state, mineDone ? ModuleKind::Shipyard : ModuleKind::Mine));
+    pending.push_back(ModuleHint(HintKind::FirstBuild, state, ModuleKind::Shipyard));
   }
 
   const bool shipyardStands = state.Level(ModuleKind::Shipyard) >= 1;
@@ -562,16 +562,22 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
     pending.push_back(hint);
   }
 
-  // Array 1, then a Lab, once the first build is done and the Shipyard stands, which frees the queue;
-  // then the Lab's first research, once it stands (D184's order).
-  const bool queueFree = firstBuildDone && shipyardStands;
-  if (queueFree && !SentBuild(_view, ModuleKind::Array) && state.QueuedLevel(ModuleKind::Array) < 1)
+  // Array 1 behind the Shipyard, as the queue's second; then a Lab once the Shipyard stands, and Mine 2
+  // once the Array stands, each taking the slot the build before it frees (D262); then the Lab's first
+  // research, once it stands.
+  if (shipyardDone && !arrayDone)
   {
     pending.push_back(ModuleHint(HintKind::Array, state, ModuleKind::Array));
   }
-  if (queueFree && !SentBuild(_view, ModuleKind::Lab) && state.QueuedLevel(ModuleKind::Lab) < 1)
+  const bool labDone = SentBuild(_view, ModuleKind::Lab) || state.QueuedLevel(ModuleKind::Lab) >= 1;
+  if (arrayDone && shipyardStands && !labDone)
   {
     pending.push_back(ModuleHint(HintKind::Lab, state, ModuleKind::Lab));
+  }
+  const bool mineDone = SentBuild(_view, ModuleKind::Mine) || state.QueuedLevel(ModuleKind::Mine) >= 2;
+  if (labDone && state.Level(ModuleKind::Array) >= 1 && !mineDone)
+  {
+    pending.push_back(ModuleHint(HintKind::Mine, state, ModuleKind::Mine));
   }
   // The research step queues two (D190): the settler ship, then the guard ship behind it. The hint
   // names the first not yet done, and leaves once both are.

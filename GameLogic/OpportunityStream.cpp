@@ -63,12 +63,24 @@ bool OpportunityStream::Start(Universe& _universe, CommonLogic::SeatId _seat, Co
 
 void OpportunityStream::ScheduleArising(Universe& _universe, std::uint32_t _index)
 {
-  // OpportunityOffer _index keeps the slot _index + 1 intervals after the first session, shifted by a
-  // jitter of whole minutes, drawn evenly from either side (3.1).
+  // The first arises inside the first session, a fixed time after the stream starts, with no jitter
+  // drawn (D262).
+  if (_index == 0)
+  {
+    const SimTime first = _universe.m_now + SimDuration::Minutes(CommonLogic::OPPORTUNITY_FIRST_ARISES_MINUTES);
+    static_cast<void>(_universe.m_queue.Schedule(_universe.m_now, first, EventKind::OpportunityArises, _index, first.InMilliseconds()));
+    return;
+  }
+
+  // Each after it keeps a slot whole intervals after the first session, shifted by a jitter of whole
+  // minutes, drawn evenly from either side (3.1). Where the first arose inside the first session, the
+  // second keeps the first slot. A stream started before D262, whose first arose in the first slot
+  // itself, keeps the slots it had, so a carried save's stream goes on as it was.
+  const bool firstInSession = !m_opportunities.empty() && m_opportunities.front().arose < m_firstSessionEnds;
+  const std::int64_t slotIndex = static_cast<std::int64_t>(_index) + (firstInSession ? 0 : 1);
   const auto span = static_cast<std::uint32_t>(2 * CommonLogic::OPPORTUNITY_JITTER_MINUTES + 1);
   const std::int64_t jitterMinutes = static_cast<std::int64_t>(m_random.Below(span)) - CommonLogic::OPPORTUNITY_JITTER_MINUTES;
-  const SimTime slot =
-    m_firstSessionEnds + SimDuration::Minutes(CommonLogic::OPPORTUNITY_EVERY_MINUTES * (static_cast<std::int64_t>(_index) + 1));
+  const SimTime slot = m_firstSessionEnds + SimDuration::Minutes(CommonLogic::OPPORTUNITY_EVERY_MINUTES * slotIndex);
   SimTime arises = slot + SimDuration::Minutes(jitterMinutes);
   if (arises < _universe.m_now)
   {

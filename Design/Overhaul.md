@@ -211,6 +211,8 @@ The owner gave no reason, so none is written. 3.1's figures are provisional unti
 
 **Amended (D192).** After the survey at Veil, a step sends the survey ship on to Marrow (2.17).
 
+**Amended (D262, 12 December 2026).** The builds are reordered so that the first sitting has no long wait: a Shipyard and Array 1 at the start, the Lab once the Shipyard stands, and Mine 2 last, once the Array stands. The first opportunity arises 7 minutes in, inside the first session. A newcomer on the hints is done with these steps 29 minutes in, and never waits more than 8 minutes (measured; ADR-042). The times above are unchanged.
+
 ### 2.6 The mockups and the working names
 
 **Decided (D104). The mockups set the direction.** The look and the structure of the mockups in `Design/Mockups/Overhaul/` are the direction: the base with its sites around the body, the site sheet, the tilted system map with the bright, live home group against greyed far places, the far colony's planet screen with the governor's plan, and the rail. They remain illustrative and not a specification: D49's rule stands, and where they differ from the documents, the documents are right. Their figures, costs, queue slots, Habitat caps and the controls of the governor's plan are placeholders, not decisions.
@@ -2351,6 +2353,7 @@ Marrow and the raiders' base are distant moons of Hollin, a super-Jupiter of 8 J
 | Body worth claiming | 2 in 10 | 24 h | 1/0 | Knowledge: a claimed body, kept for stage B |
 
 - **The trader's ship.** The model swaps a trader's goods the moment the offer is taken. In the game a trader's ship calls at Cradle and the goods change hands when it docks, hours later (D125); the model's instant swap stands in for that.
+- **The first arises inside the first session (D262).** It arises 7 minutes after the start, with no jitter, so that its card comes while the first builds run; the rest keep the slots above. The model still starts the stream at the end of the first session.
 - **Every expiry outlasts a busy player's longest gap.** The shortest expiry is 14 hours, and the longest gap between a busy player's visits is 12 hours. So no pattern misses an opportunity (D121).
 - **The gains are kept small.** Over the 14 days the stream's net gain is about 1 to 3.3 materials a day (14 to 46 over the fortnight), with a few units of propellant spent or gained (measured). That is against Mine output of 6 to 30 a day. The rate and gains were tried at one every 4 and 5 hours, and with dearer costs; those runs are in "what the model shows".
 - **The greedy player's rule.** It takes an opportunity when it can pay for it above the reserve and the opportunity does it some good. A survey find counts only while research is under way. A trade counts only when the good given is the fuller of the two, against its limit.
