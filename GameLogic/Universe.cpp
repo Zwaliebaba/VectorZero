@@ -1584,8 +1584,23 @@ bool Universe::SetPlan(CommonLogic::PlaceId _region, const CommonLogic::Governor
 bool Universe::SetSupplyRule(CommonLogic::PlaceId _region, std::int32_t _keepDays, CommonLogic::PlaceId _sendTo)
 {
   // A colony's rule is part of its plan (SB.5); every other region of an empire may have one.
-  if (_region.index >= m_world.PlaceCount() || _sendTo.index >= m_world.PlaceCount() || _sendTo == _region ||
-      ColonyOf(_region) != nullptr ||
+  if (_region.index >= m_world.PlaceCount() || ColonyOf(_region) != nullptr || m_world.PlaceAt(_region).kind != PlaceKind::Region)
+  {
+    return false;
+  }
+  const auto held = std::ranges::find(m_supplyRules, _region, &SupplyRule::region);
+  // Lifted (D260), the region keeps all it makes. Its rule stays listed with the days that lift it, so
+  // that its one look stays pending, and where it sent stays as it was: a rule to a colony since lost
+  // is lifted too. With no rule, there is nothing to lift.
+  if (_keepDays == CommonLogic::SUPPLY_RULE_LIFTED_DAYS)
+  {
+    if (held != m_supplyRules.end())
+    {
+      held->keepDays = _keepDays;
+    }
+    return true;
+  }
+  if (_sendTo.index >= m_world.PlaceCount() || _sendTo == _region ||
       std::ranges::find(CommonLogic::SUPPLY_KEEP_DAYS_CHOICES, _keepDays) == CommonLogic::SUPPLY_KEEP_DAYS_CHOICES.end())
   {
     return false;
@@ -1596,7 +1611,6 @@ bool Universe::SetSupplyRule(CommonLogic::PlaceId _region, std::int32_t _keepDay
   {
     return false;
   }
-  const auto held = std::ranges::find(m_supplyRules, _region, &SupplyRule::region);
   if (held != m_supplyRules.end())
   {
     held->keepDays = _keepDays;
@@ -1669,8 +1683,15 @@ std::optional<SupplyRule> Universe::SupplyRuleOf(CommonLogic::PlaceId _region) c
   {
     return SupplyRule{_region, colony->plan.keepDays, colony->plan.sendTo};
   }
+  // A lifted rule is none (D260): what it would keep, a reserve, is not what it means.
   const auto held = std::ranges::find(m_supplyRules, _region, &SupplyRule::region);
-  return held == m_supplyRules.end() ? std::nullopt : std::optional<SupplyRule>{*held};
+  return held == m_supplyRules.end() || held->keepDays == CommonLogic::SUPPLY_RULE_LIFTED_DAYS ? std::nullopt
+                                                                                               : std::optional<SupplyRule>{*held};
+}
+
+bool Universe::IsLookedAt(CommonLogic::PlaceId _region) const
+{
+  return ColonyOf(_region) != nullptr || std::ranges::find(m_supplyRules, _region, &SupplyRule::region) != m_supplyRules.end();
 }
 
 std::int64_t Universe::KeepTenths(CommonLogic::PlaceId _region, CommonLogic::Resource _resource, std::int32_t _keepDays) const
@@ -2722,8 +2743,8 @@ bool Universe::IsConsistent() const
         return _event.subject < m_requests.size() && m_requests[_event.subject].state == CommonLogic::RequestState::OnItsWay &&
                _event.time == m_requests[_event.subject].heard && ++requestsHeard[_event.subject] == 1;
       case EventKind::GovernorLooks:
-        return _event.subject < looks.size() &&
-               SupplyRuleOf(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)}).has_value() && ++looks[_event.subject] == 1;
+        return _event.subject < looks.size() && IsLookedAt(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)}) &&
+               ++looks[_event.subject] == 1;
       // An item's completion is of the item under way in its empire's Lab, due then, once.
       case EventKind::ResearchDone:
       {
@@ -3263,7 +3284,7 @@ void Universe::Fire(const Event& _event)
     // rule load what lies above its keep (SB.4), as the model ships after it builds. It looks again in
     // its time.
     if (Governor* governor = GovernorFor(CommonLogic::PlaceId{static_cast<std::uint16_t>(_event.subject)});
-        governor != nullptr && SupplyRuleOf(governor->Region()).has_value())
+        governor != nullptr && IsLookedAt(governor->Region()))
     {
       const CommonLogic::PlaceId region = governor->Region();
       governor->AskForGoods(*this);

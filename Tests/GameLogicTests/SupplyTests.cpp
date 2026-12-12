@@ -346,6 +346,86 @@ public:
     Assert::IsTrue(known.confirmed.has_value() && known.confirmed->keepDays == 4 && !known.sent.has_value(), L"The rule in force stands");
     Assert::IsTrue(universe.SupplyRuleOf(game.region) == GameLogic::SupplyRule{game.region, 4, colony});
   }
+
+  // D260: a rule is lifted by one of SUPPLY_RULE_LIFTED_DAYS, wherever it says to send: lifting none
+  // changes nothing. Lifted, the rule stays listed with its one look, ships nothing though its freighter
+  // is docked at home over the keep, and survives a save; set again, it ships again, with one look.
+  TEST_METHOD(ALiftedRuleShipsNothingAndMayBeSetAgain)
+  {
+    Game game = ColonyAndFreighter();
+    GameLogic::Universe& universe = game.universe;
+    const CommonLogic::PlaceId colony = universe.Colonies()[0].region;
+    const auto lands = [&](const CommonLogic::OrderRequest& _request)
+    {
+      const std::optional<std::uint64_t> sent = universe.Submit(game.seat, _request);
+      Assert::IsTrue(sent.has_value());
+      const CommonLogic::OrderRecord* record = universe.View(game.seat).FindOrder(sent.value_or(0));
+      Assert::IsTrue(record != nullptr && universe.AdvanceTo(record->drafted.resultKnown));
+      record = universe.View(game.seat).FindOrder(sent.value_or(0));
+      Assert::IsTrue(record != nullptr && record->resultKnown.has_value());
+      return record != nullptr && !record->lapsed;
+    };
+    Assert::IsTrue(lands(RuleOrder(game.region, CommonLogic::SUPPLY_RULE_LIFTED_DAYS, game.region)), L"Nothing to lift");
+    Assert::IsTrue(universe.SupplyRules().empty());
+
+    // Set and lifted at once: the first load goes, and then no other.
+    Assert::IsTrue(universe.Submit(game.seat, RuleOrder(game.region, 4, colony)).has_value());
+    Assert::IsTrue(lands(RuleOrder(game.region, CommonLogic::SUPPLY_RULE_LIFTED_DAYS, game.region)), L"Lifted, wherever it sends");
+    Assert::AreEqual(std::size_t{1}, universe.SupplyRules().size());
+    Assert::IsTrue(universe.SupplyRules()[0] == GameLogic::SupplyRule{game.region, CommonLogic::SUPPLY_RULE_LIFTED_DAYS, colony});
+    Assert::IsFalse(universe.SupplyRuleOf(game.region).has_value());
+    Assert::IsTrue(universe.IsLookedAt(game.region));
+    const std::size_t convoys = universe.Convoys().size();
+    Assert::AreEqual(std::size_t{1}, universe.Hauls().size());
+    Assert::IsTrue(universe.AdvanceTo(universe.Convoys()[0].arrival + SimDuration::Days(10)));
+    Assert::IsTrue(universe.Hauls().empty() && universe.Ships()[1].state == GameLogic::ShipState::Docked, L"Home and idle");
+    Assert::AreEqual(convoys, universe.Convoys().size(), L"Nothing more shipped");
+    Assert::IsTrue(universe.PoolAmountTenths(game.materials) >
+                     universe.KeepTenths(game.region, CommonLogic::Resource::Materials, CommonLogic::SUPPLY_KEEP_DAYS_CHOICES.front()) +
+                       CommonLogic::CONVOY_LOAD_UNITS * CommonLogic::TENTHS_PER_UNIT,
+                   L"Though a rule of the fewest days would ship a load");
+    GameLogic::Universe loaded = SaveAndLoad(universe); // a load checks it is consistent
+    Assert::IsTrue(loaded.Save().Bytes() == universe.Save().Bytes());
+
+    Assert::IsTrue(lands(RuleOrder(game.region, 2, colony)));
+    Assert::IsTrue(universe.SupplyRuleOf(game.region) == GameLogic::SupplyRule{game.region, 2, colony});
+    Assert::AreEqual(std::size_t{1}, universe.SupplyRules().size());
+    Assert::AreEqual(std::size_t{1}, universe.Hauls().size(), L"Ships again");
+    loaded = SaveAndLoad(universe);
+    Assert::IsTrue(loaded.Save().Bytes() == universe.Save().Bytes());
+  }
+
+  // D260: only a supply rule may carry the days that lift it. A plan with them is not sent, nor written;
+  // a rule with them is, and reads back the same.
+  TEST_METHOD(OnlyARuleCarriesTheDaysThatLiftIt)
+  {
+    Game game = ColonyAndFreighter();
+    CommonLogic::OrderRequest plan;
+    plan.kind = CommonLogic::OrderKind::SetPlan;
+    plan.recipient = game.universe.Colonies()[0].region;
+    plan.plan = game.universe.Colonies()[0].plan;
+    Assert::IsTrue(game.universe.Draft(game.seat, plan).has_value());
+    plan.plan.keepDays = CommonLogic::SUPPLY_RULE_LIFTED_DAYS;
+    Assert::IsFalse(game.universe.Submit(game.seat, plan).has_value());
+
+    CommonLogic::Order rule;
+    rule.kind = CommonLogic::OrderKind::SetSupplyRule;
+    rule.plan.keepDays = CommonLogic::SUPPLY_RULE_LIFTED_DAYS;
+    rule.plan.sendTo = CommonLogic::PlaceId{3};
+    auto writer = NeuronCore::SaveArchive::ForWriting();
+    rule.Serialize(writer);
+    Assert::IsTrue(writer.IsGood());
+    auto reader = NeuronCore::SaveArchive::ForReading(writer.Bytes());
+    CommonLogic::Order restored;
+    restored.Serialize(reader);
+    Assert::IsTrue(reader.IsGood() && reader.AtEnd() && restored.plan == rule.plan);
+
+    CommonLogic::Order notRule = rule;
+    notRule.kind = CommonLogic::OrderKind::SetPlan;
+    auto refused = NeuronCore::SaveArchive::ForWriting();
+    notRule.Serialize(refused);
+    Assert::IsFalse(refused.IsGood());
+  }
 };
 
 } // namespace GameLogicTests

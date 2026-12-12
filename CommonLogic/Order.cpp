@@ -87,7 +87,8 @@ void Order::Serialize(NeuronCore::SaveArchive& _archive)
                      : GovernorPlan{};
   }
   if ((researchOrder && subject >= RESEARCH_ITEM_COUNT) || (sendOrder && subject >= TEMPERAMENT_COUNT) ||
-      (planOrder && (subject >= DIAL_COUNT || shipPlaceOnDisk > INT32_MAX || !IsValidPlan(plan))) ||
+      (planOrder && (subject >= DIAL_COUNT || shipPlaceOnDisk > INT32_MAX ||
+                     !(kind == OrderKind::SetSupplyRule ? IsValidSupplyRule(plan) : IsValidPlan(plan)))) ||
       (answerOrder && (convoyOnDisk == 0 || convoyOnDisk >= REQUEST_ANSWER_COUNT)))
   {
     _archive.Fail();

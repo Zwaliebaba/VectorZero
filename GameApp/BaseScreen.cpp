@@ -1986,12 +1986,17 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   if (SupplyRow(_base) && _base.supply.has_value())
   {
     const SupplyRuleKnown& supply = *_base.supply;
-    const std::optional<CommonLogic::GovernorPlan>& shown = supply.sent.has_value() ? supply.sent : supply.inForce;
+    // A rule sent to lift it shows none (D260).
+    std::optional<CommonLogic::GovernorPlan> shown = supply.sent.has_value() ? supply.sent : supply.inForce;
+    if (shown.has_value() && shown->keepDays == CommonLogic::SUPPLY_RULE_LIFTED_DAYS)
+    {
+      shown.reset();
+    }
     const Rect button = {inner.left, y, inner.right, y + target};
     m_layout.supplyRule = button;
     const std::wstring label = shown.has_value()
                                  ? std::format(L"Supply rule: keep {} d{}", shown->keepDays, supply.sent.has_value() ? L" · sent" : L"")
-                                 : std::wstring(L"Supply rule: none");
+                                 : std::format(L"Supply rule: none{}", supply.sent.has_value() ? L" · sent" : L"");
     if (_ui.Button(NeuronClient::MakeId("base-supply-rule"), button, label, NeuronClient::Emphasis::Secondary))
     {
       m_selected.reset();

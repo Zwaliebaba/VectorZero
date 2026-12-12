@@ -70,9 +70,27 @@ The gap above is closed on the client alone, with no change to the order, the sa
 
 - **What the seat knows.** `PlaceView::SupplyRuleOf(region)` reads home's rule from the seat's own `SetSupplyRule` records, exactly as `PlanOf` reads a colony's plan from its `SetPlan` records: the last one heard taken is in force, a later one not yet heard of is sent, and one that lapsed changes neither. Both now share one walk, `PlaceView::KnownOf`. Unlike a colony, home has no rule until one is taken.
 - **What the base view shows.** `BaseFeed` fills `BaseSnapshot::supply` at the home outpost (`OutpostState::atHome`), once the seat has heard of an outpost in another region, the colonies it may send to, each named for its outpost's body. The planet screen inside the system screen draws it as a last row of the ships panel, "Supply rule: none" or "Supply rule: keep 4 d", and only on home's screen. The panel grows by that row.
-- **The sheet.** `SupplySheet` steps the days through `SUPPLY_KEEP_DAYS_CHOICES` and the colony through those known, and sends them as one rule through `BaseOrders::SetSupplyRule`, which submits `OrderKind::SetSupplyRule` to home's own region with the plan's other half at its defaults; `IsValidPlan` takes it. A first rule starts at 7 days, and the sheet warns before it is sent that a rule cannot be lifted. With nothing changed, nothing is sent.
+- **The sheet.** `SupplySheet` steps the days through `SUPPLY_KEEP_DAYS_CHOICES` and the colony through those known, and sends them as one rule through `BaseOrders::SetSupplyRule`, which submits `OrderKind::SetSupplyRule` to home's own region with the plan's other half at its defaults; `IsValidPlan` takes it. A first rule starts at 7 days. With nothing changed, nothing is sent. *The warning that a rule cannot be lifted went with the next amendment.*
 - **A lapse is news.** A home rule the server refused is a rail item, "Your supply rule was not taken", once, as a refused plan is.
 
 **Verified.** In the Linux shim, by the leader: `BaseFeedTests::HomesSupplyRuleIsKnownFromItsOrdersAndSentToItsRegion`, `BaseScreenTests::HomesSupplyRuleIsSetFromUnderItsShips` and `OnlyHomeShowsTheSupplyRule`, and `SupplyTests::TheSeatKnowsHomesRuleFromItsOrders`, which sends the rule through the universe and reads it back from the seat's view as sent, then taken, then standing after a lapse. Five mutations were each caught by one of them: the home-only gate in the feed, the home-only row on the screen, the panel's extra row, the view reading plans for rules, and the first rule's 7 days. The screen builds and is tested by its harness; it was not run on a device.
 
-**Not done.** A rule cannot be lifted (D259 leaves that to the owner). Another base of home's region does not show the rule, though the rule is the region's.
+**Not done.** A rule cannot be lifted (D259 left that to the owner, who chose to allow it: see the next amendment). Another base of home's region does not show the rule, though the rule is the region's.
+
+## Amended, 12 December 2026: a rule may be lifted
+
+The owner decided that a supply rule can be lifted (D260). This amends "There is no off" in what the rule is.
+
+- **The encoding.** A lift is a `SetSupplyRule` order whose `keepDays` is `SUPPLY_RULE_LIFTED_DAYS` (0). `IsValidSupplyRule` takes it, and is used wherever a supply-rule order or a rule is checked: `World::Submit`, `Order::Serialize` (writing and reading) and `SupplyRule::Serialize`. `IsValidPlan` still refuses 0, so a `SetPlan` and a colony's plan never take it. No byte moves: the days' field widens its range, as ADR-006's "What comes next" allows in place.
+- **The rule stays listed.** `Universe::SetSupplyRule` keeps a lifted rule in `m_supplyRules` with 0 days, rather than removing it. A region's look is pending once for as long as its rule is listed (`IsConsistent`). A rule removed would leave its pending look behind, and a rule set again before that look fired would schedule a second. `Universe::IsLookedAt` says which regions are looked at: a colony's, and any with a rule listed, lifted or not.
+- **`SupplyRuleOf` is the fail-safe.** It returns nothing for a lifted rule. `KeepTenths` with 0 days is the store's reserve alone, so a caller that read a lifted rule as a rule would ship *more* than any rule does. The freighters' loading, the only reader of a rule's days, goes through `SupplyRuleOf`.
+- **A lift checks nothing but the region.** It is taken whatever region it names to send to, and keeps the one the rule named, so that a rule to a colony since lost can still be lifted. A lift for a region with no rule is taken, and changes nothing.
+- **The seat.** `BaseFeed` reads a rule taken with 0 days as none in force, and one sent so as on its way to lift it. Home's line then reads "Supply rule: none · sent". The sheet offers "Lift the rule" while a rule is chosen, in force or on its way.
+
+**Verified.** In the Linux shim, by the leader. The new tests:
+- `SupplyTests::ALiftedRuleShipsNothingAndMayBeSetAgain`: lifting none changes nothing. A rule set and lifted at once ships its first load and then none, though its freighter is home and idle over the keep of a two-day rule. It saves and loads byte for byte. Set again, it ships, with one rule listed.
+- `SupplyTests::OnlyARuleCarriesTheDaysThatLiftIt`.
+- `BaseScreenTests::HomesSupplyRuleIsLifted`, and the lifted case added to `BaseFeedTests::HomesSupplyRuleIsKnownFromItsOrdersAndSentToItsRegion`.
+- `HomesSupplyRuleIsSetFromUnderItsShips` no longer expects the warning, by the owner's decision.
+
+Six mutations were each caught: `SupplyRuleOf` without the lifted gate; `SetPlan` taking 0 days at submit, or on writing; a lift that checks where it sends; the look stopping on a lift; and the feed showing a lifted rule as in force.

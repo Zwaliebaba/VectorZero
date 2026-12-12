@@ -45,4 +45,20 @@ struct GovernorPlan
          std::ranges::find(SUPPLY_KEEP_DAYS_CHOICES, _plan.keepDays) != std::ranges::end(SUPPLY_KEEP_DAYS_CHOICES);
 }
 
+/// The days a supply-rule order carries to lift the region's rule (D260): the region then keeps all it
+/// makes, as one with no rule does. Only a supply rule takes it; a colony's plan never does.
+inline constexpr std::int32_t SUPPLY_RULE_LIFTED_DAYS = 0;
+
+/// Whether _plan is one a supply-rule order may carry (SB.4, D260): a plan a governor can take, or one
+/// whose days lift the rule.
+[[nodiscard]] inline bool IsValidSupplyRule(const GovernorPlan& _plan) noexcept
+{
+  GovernorPlan kept = _plan;
+  if (kept.keepDays == SUPPLY_RULE_LIFTED_DAYS)
+  {
+    kept.keepDays = SUPPLY_KEEP_DAYS_CHOICES.front();
+  }
+  return IsValidPlan(kept);
+}
+
 } // namespace CommonLogic

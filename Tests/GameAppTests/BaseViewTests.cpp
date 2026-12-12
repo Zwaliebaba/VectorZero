@@ -1780,6 +1780,15 @@ public:
                      static_cast<std::ptrdiff_t>(std::ranges::count_if(snapshot.rail, [](const RailItem& _item)
                                                                        { return _item.title == L"Your supply rule was not taken"; })));
 
+    // D260: a rule taken that lifts it leaves none in force.
+    record(3, CommonLogic::SUPPLY_RULE_LIFTED_DAYS);
+    supply = feed.Snapshot(report.asOf).supply;
+    Assert::IsTrue(supply.has_value() && supply->sent.has_value() && supply->sent->keepDays == CommonLogic::SUPPLY_RULE_LIFTED_DAYS,
+                   L"Lifting");
+    hear(CommonLogic::OrderResult{3}, report.asOf + SimDuration::Hours(3));
+    supply = feed.Snapshot(report.asOf).supply;
+    Assert::IsTrue(supply.has_value() && !supply->inForce.has_value() && !supply->sent.has_value(), L"Lifted");
+
     // A base away from home has none, nor does a colony's, and neither sends one.
     GameApp::BaseFeed away;
     away.SetNames(names);
@@ -2390,9 +2399,9 @@ public:
   TEST_METHOD(HomesSupplyRuleIsSetFromUnderItsShips)
   {
     // SB.4, D148, ADR-057: at home, under the ships, the supply rule in a line; its sheet edits the days
-    // home keeps and the colony the rest goes to, and sends them as one rule. Before the first, it says
-    // that a rule once taken is not lifted, and starts from the most days; with nothing changed, nothing
-    // is sent.
+    // home keeps and the colony the rest goes to, and sends them as one rule. A first starts from the
+    // most days (D259); with nothing changed, nothing is sent; with none chosen, there is nothing to lift
+    // (D260).
     BaseHarness harness(BASE_TABLET);
     AtHome(harness);
     std::vector<std::pair<std::int32_t, CommonLogic::PlaceId>> sent;
@@ -2416,7 +2425,7 @@ public:
     static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-supply-rule")));
     Assert::IsTrue(harness.Screen().SupplyOpen());
     Assert::IsTrue(harness.Shows(L"None in force: home keeps all it makes."));
-    Assert::IsTrue(harness.Shows(L"Once taken, a rule stays: it can be changed, not lifted. Keeping 7 days sends the least."));
+    Assert::IsFalse(harness.Shows(L"Lift the rule"), L"None to lift");
     Assert::IsTrue(harness.Shows(L"Arrives there 10:00. You hear the result from 10:00."));
     Assert::AreEqual(7, harness.Screen().SupplyEdit().keepDays);
     Assert::IsTrue(harness.Screen().SupplyEdit().sendTo == CommonLogic::PlaceId{3});
@@ -2440,13 +2449,59 @@ public:
     Assert::IsTrue(harness.Shows(L"Supply rule: keep 4 d"));
     static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-supply-rule")));
     Assert::IsTrue(harness.Shows(L"In force: keep 4 days, send the rest to Splint."));
-    Assert::IsFalse(harness.Shows(L"Once taken, a rule stays: it can be changed, not lifted. Keeping 7 days sends the least."));
     static_cast<void>(harness.Tap(L"Send the rule"));
     Assert::AreEqual(std::size_t{1}, sent.size(), L"Nothing changed, nothing sent");
     static_cast<void>(harness.TapTarget(NeuronClient::MakeId("supply-sheet-to", 1)));
     Assert::IsTrue(harness.Screen().SupplyEdit().sendTo == CommonLogic::PlaceId{3});
     static_cast<void>(harness.Tap(L"Undo"));
     Assert::IsTrue(harness.Screen().SupplyEdit().sendTo == CommonLogic::PlaceId{4});
+  }
+
+  TEST_METHOD(HomesSupplyRuleIsLifted)
+  {
+    // D260: a rule in force is lifted from its sheet, as a rule of SUPPLY_RULE_LIFTED_DAYS sending where it
+    // sent. On its way, the line shows none, sent, and the sheet says so, offers nothing more to lift, and
+    // starts a new rule from the most days.
+    BaseHarness harness(BASE_TABLET);
+    CommonLogic::GovernorPlan rule;
+    rule.keepDays = 4;
+    rule.sendTo = CommonLogic::PlaceId{4};
+    AtHome(harness, rule);
+    std::vector<std::pair<std::int32_t, CommonLogic::PlaceId>> sent;
+    harness.Amend(
+      [&](GameApp::BaseOrders& _orders)
+      {
+        _orders.setSupplyRule = [&](std::int32_t _keepDays, CommonLogic::PlaceId _sendTo)
+        {
+          sent.emplace_back(_keepDays, _sendTo);
+          return true;
+        };
+      });
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-supply-rule")));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("supply-sheet-lift")));
+    Assert::AreEqual(std::size_t{1}, sent.size());
+    Assert::AreEqual(CommonLogic::SUPPLY_RULE_LIFTED_DAYS, sent[0].first);
+    Assert::IsTrue(sent[0].second == CommonLogic::PlaceId{4}, L"Where it sent stands");
+    Assert::IsFalse(harness.Screen().SupplyOpen());
+
+    harness.AmendBase(
+      [](BaseSnapshot& _base)
+      {
+        _base.home = true;
+        CommonLogic::GovernorPlan in;
+        in.keepDays = 4;
+        in.sendTo = CommonLogic::PlaceId{4};
+        CommonLogic::GovernorPlan lift = in;
+        lift.keepDays = CommonLogic::SUPPLY_RULE_LIFTED_DAYS;
+        _base.supply = GameApp::SupplyRuleKnown{in, lift, {{CommonLogic::PlaceId{3}, L"Marrow"}, {CommonLogic::PlaceId{4}, L"Splint"}}};
+      });
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"Supply rule: none · sent"));
+    static_cast<void>(harness.TapTarget(NeuronClient::MakeId("base-supply-rule")));
+    Assert::IsTrue(harness.Shows(L"Sent, not yet confirmed: lift the rule."));
+    Assert::IsFalse(harness.Shows(L"Lift the rule"), L"Already on its way");
+    Assert::AreEqual(7, harness.Screen().SupplyEdit().keepDays);
   }
 
   TEST_METHOD(OnlyHomeShowsTheSupplyRule)

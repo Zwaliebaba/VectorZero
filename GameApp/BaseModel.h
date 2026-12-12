@@ -301,11 +301,12 @@ struct SupplyTarget
 
 /// Home's supply rule as the seat knows it (D148, ADR-057): from the seat's own records of its rule
 /// orders (PlaceView::SupplyRuleOf), not from a report. Of each plan only keepDays and sendTo mean
-/// anything. Home has no rule until one is taken, and keeps all it makes.
+/// anything. Home has no rule until one is taken, and none once one is lifted (D260): it keeps all it makes.
 struct SupplyRuleKnown
 {
-  std::optional<CommonLogic::GovernorPlan> inForce; // the last taken
-  std::optional<CommonLogic::GovernorPlan> sent;    // a later rule on its way, its result not yet heard
+  std::optional<CommonLogic::GovernorPlan> inForce; // the last taken, unless it lifted the rule
+  std::optional<CommonLogic::GovernorPlan> sent;    // a later rule on its way, its result not yet heard; one
+                                                    // of SUPPLY_RULE_LIFTED_DAYS lifts it
   std::vector<SupplyTarget> targets;                // the colonies it may send to, never empty
 };
 
