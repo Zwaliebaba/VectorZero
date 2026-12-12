@@ -442,8 +442,12 @@ std::optional<SupplyRuleKnown> BaseFeed::SupplyNow() const
   {
     return std::nullopt;
   }
+  // A rule taken with the days that lift it is none in force (D260); one sent so is on its way to lift it.
   const CommonLogic::PlaceView::PlanKnown known = m_names.view->SupplyRuleOf(m_report->region);
-  supply.inForce = known.confirmed;
+  if (known.confirmed.has_value() && known.confirmed->keepDays != CommonLogic::SUPPLY_RULE_LIFTED_DAYS)
+  {
+    supply.inForce = known.confirmed;
+  }
   supply.sent = known.sent;
   return supply;
 }

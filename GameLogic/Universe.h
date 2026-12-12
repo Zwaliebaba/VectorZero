@@ -411,8 +411,11 @@ public:
     return m_hauls;
   }
   /// _region's supply rule (D148): a colony's, from its plan, or the one set for another region;
-  /// nothing for a region without one.
+  /// nothing for a region without one, or whose rule was lifted (D260).
   [[nodiscard]] std::optional<SupplyRule> SupplyRuleOf(CommonLogic::PlaceId _region) const;
+  /// Whether _region's governor looks at it every GOVERNOR_LOOKS_EVERY_MINUTES (SB.5, SB.4): a colony's,
+  /// and any region whose rule was ever set, lifted or not.
+  [[nodiscard]] bool IsLookedAt(CommonLogic::PlaceId _region) const;
 
   /// What a rule of _keepDays keeps in _region's store of _resource (D216): so many days of the
   /// region's own output of it, gross, from the Mines or Ice works of its outposts at their built
@@ -754,8 +757,9 @@ private:
   bool SetPlan(CommonLogic::PlaceId _region, const CommonLogic::GovernorPlan& _plan);
   /// _region, a region that is not a colony's, takes a supply rule of _keepDays sending to _sendTo,
   /// another region of its empire, landed by the seat's order (D148, SB.4); its governor then looks
-  /// at it every GOVERNOR_LOOKS_EVERY_MINUTES. A colony's rule is its plan's. False, and nothing
-  /// changed, for any other.
+  /// at it every GOVERNOR_LOOKS_EVERY_MINUTES. A colony's rule is its plan's. _keepDays of
+  /// SUPPLY_RULE_LIFTED_DAYS lifts the rule, whatever _sendTo is, and with none is taken and changes
+  /// nothing (D260). False, and nothing changed, for any other.
   bool SetSupplyRule(CommonLogic::PlaceId _region, std::int32_t _keepDays, CommonLogic::PlaceId _sendTo);
   /// _region's governor drafts _request (D114, SB.6), addressed to the first seat of its empire, which
   /// hears it when its light gets there (D51). Its index; nothing, with nothing drafted, for a region

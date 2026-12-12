@@ -29,6 +29,17 @@ constexpr double PADDING_MILLIMETERS = 3.0;
   return style;
 }
 
+/// The rule the seat last chose: the one sent, or else the one in force; nothing when neither stands,
+/// or the one sent lifts it (D260).
+[[nodiscard]] std::optional<CommonLogic::GovernorPlan> Chosen(const SupplyRuleKnown& _supply)
+{
+  if (_supply.sent.has_value())
+  {
+    return _supply.sent->keepDays == CommonLogic::SUPPLY_RULE_LIFTED_DAYS ? std::nullopt : _supply.sent;
+  }
+  return _supply.inForce;
+}
+
 /// Whether two rules keep the same days and send to the same region: the plan's other half is not read.
 [[nodiscard]] bool SameRule(const CommonLogic::GovernorPlan& _a, const CommonLogic::GovernorPlan& _b) noexcept
 {
@@ -39,6 +50,10 @@ constexpr double PADDING_MILLIMETERS = 3.0;
 
 std::wstring SupplyRuleText(const CommonLogic::GovernorPlan& _rule, const SupplyRuleKnown& _supply)
 {
+  if (_rule.keepDays == CommonLogic::SUPPLY_RULE_LIFTED_DAYS)
+  {
+    return L"lift the rule";
+  }
   const auto target = std::ranges::find(_supply.targets, _rule.sendTo, &SupplyTarget::region);
   return std::format(L"keep {} days, send the rest to {}", _rule.keepDays,
                      target == _supply.targets.end() ? std::wstring(L"a colony") : target->name);
@@ -47,12 +62,12 @@ std::wstring SupplyRuleText(const CommonLogic::GovernorPlan& _rule, const Supply
 void SupplySheet::Open(const SupplyRuleKnown& _supply) noexcept
 {
   m_open = true;
-  if (const std::optional<CommonLogic::GovernorPlan> shown = _supply.sent.has_value() ? _supply.sent : _supply.inForce; shown.has_value())
+  if (const std::optional<CommonLogic::GovernorPlan> chosen = Chosen(_supply); chosen.has_value())
   {
-    m_edit = *shown;
+    m_edit = *chosen;
     return;
   }
-  // A first rule: the most days home may keep, since a rule once taken is not lifted (a reading of mine).
+  // A first rule: the most days home may keep, the least it sends (D259).
   m_edit = CommonLogic::GovernorPlan{};
   m_edit.keepDays = CommonLogic::SUPPLY_KEEP_DAYS_CHOICES.back();
   if (!_supply.targets.empty())
@@ -135,20 +150,27 @@ SupplySheetResult SupplySheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
     m_edit.sendTo = targets[static_cast<std::size_t>(index)].region;
   }
   y += spacing * 0.5f;
-  if (!_supply.inForce.has_value() && !_supply.sent.has_value())
+  // A rule chosen may be lifted (D260): home then keeps all it makes. Where it sent is kept as it was.
+  const std::optional<CommonLogic::GovernorPlan> chosen = Chosen(_supply);
+  if (chosen.has_value())
   {
-    y += _ui.Label({page.left, y, page.right, page.bottom},
-                   L"Once taken, a rule stays: it can be changed, not lifted. Keeping 7 days sends the least.", _ui.Body(), theme.needs);
+    if (_ui.Button(NeuronClient::MakeId("supply-sheet-lift"), {page.left, y, page.right, y + target}, L"Lift the rule",
+                   NeuronClient::Emphasis::Quiet))
+    {
+      CommonLogic::GovernorPlan lift = *chosen;
+      lift.keepDays = CommonLogic::SUPPLY_RULE_LIFTED_DAYS;
+      result.send = lift;
+    }
+    y += target + spacing * 0.5f;
   }
   if (!_lands.empty())
   {
     _ui.Label({page.left, y, page.right, page.bottom}, _lands, _ui.Body(), theme.text);
   }
 
-  // The footer: send the rule as edited, or undo the edit back to the rule last sent or in force. With
-  // none yet, any rule is a change.
-  const std::optional<CommonLogic::GovernorPlan> shown = _supply.sent.has_value() ? _supply.sent : _supply.inForce;
-  const bool changed = !shown.has_value() || !SameRule(m_edit, *shown);
+  // The footer: send the rule as edited, or undo the edit back to the rule last chosen. With none, any
+  // rule is a change.
+  const bool changed = !chosen.has_value() || !SameRule(m_edit, *chosen);
   const float width = (footer.footer.Width() - spacing) * 0.5f;
   const Rect send = {footer.footer.left, footer.footer.top, footer.footer.left + width, footer.footer.bottom};
   const Rect undo = {send.right + spacing, footer.footer.top, footer.footer.right, footer.footer.bottom};
