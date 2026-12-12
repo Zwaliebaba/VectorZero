@@ -943,6 +943,52 @@ public:
     Assert::IsTrue(item.jump == GameApp::RailJump{GameApp::RailJump::Kind::Place, 0, marrow});
   }
 
+  TEST_METHOD(TheShieldHintsSayWhatEachStepIsFor)
+  {
+    // D261: the Shield against the first threat and the raid after it, and the Ice Works on the
+    // charter's way, in words; a level they need first says what for; the Shield lands on its walls.
+    RaidBench bench;
+    CommonLogic::ChamberlainHint shield;
+    shield.kind = CommonLogic::HintKind::Shield;
+    shield.module = ModuleKind::Defenses;
+    RailItem item = GameApp::HintRailItem(shield, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Raise the Shield"), item.title);
+    Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Site && item.jump.index == GameApp::WALLS,
+                   L"The Shield takes no site (D131)");
+    shield.module = ModuleKind::Habitat;
+    shield.site = 5;
+    item = GameApp::HintRailItem(shield, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Raise the Habitat for the Shield"), item.title);
+    Assert::AreEqual(std::wstring(L"The Shield needs more staff first."), item.detail);
+    Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Site && item.jump.index == 5u);
+
+    CommonLogic::ChamberlainHint hardened;
+    hardened.kind = CommonLogic::HintKind::DugIn;
+    hardened.point = CommonLogic::HintPoint::Research;
+    hardened.research = CommonLogic::ResearchItem::DugInDefenses;
+    hardened.site = 2;
+    item = GameApp::HintRailItem(hardened, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Research hardened shield"), item.title);
+    Assert::IsTrue(item.detail.starts_with(L"It lets the Shield rise past level 1."));
+    hardened.point = CommonLogic::HintPoint::Module;
+    hardened.module = ModuleKind::Defenses;
+    hardened.site = CommonLogic::NO_SITE;
+    hardened.waiting = true;
+    item = GameApp::HintRailItem(hardened, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"The Shield is being raised"), item.title);
+
+    CommonLogic::ChamberlainHint ice;
+    ice.kind = CommonLogic::HintKind::Charter;
+    ice.module = ModuleKind::IceWorks;
+    ice.site = 3;
+    item = GameApp::HintRailItem(ice, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Raise the Ice works for the charter"), item.title);
+    Assert::IsTrue(item.detail.starts_with(L"More propellant"));
+    ice.module = ModuleKind::Command;
+    item = GameApp::HintRailItem(ice, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"The charter needs a higher Command first."), item.detail);
+  }
+
   TEST_METHOD(AProjectIsAlteredOnlyOverItsOwnColony)
   {
     // SB.9: a project is altered on its colony's plan sheet, so its sheet opens on the colony's planet
@@ -2161,6 +2207,21 @@ public:
       Assert::IsFalse(harness.Screen().Sending().has_value());
       Assert::IsTrue(harness.Screen().SheetSite() == 0u);
     }
+  }
+
+  TEST_METHOD(AShieldHintsJumpOpensTheWallsSheet)
+  {
+    // D261: a tap on the Shield hint opens the walls' sheet, which offers Shield 1 (D131, D133).
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    CommonLogic::ChamberlainHint shield;
+    shield.kind = CommonLogic::HintKind::Shield;
+    shield.module = ModuleKind::Defenses;
+    RaidBench bench;
+    harness.EditScreen().Jump(GameApp::HintRailItem(shield, bench.Feed(), RaidBench::START).jump);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Screen().SheetSite() == GameApp::WALLS);
+    Assert::IsTrue(harness.Shows(L"Shield"));
   }
 
   TEST_METHOD(AHintsJumpOpensTheFreeSiteItNames)

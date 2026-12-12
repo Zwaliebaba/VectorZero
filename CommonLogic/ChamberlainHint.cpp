@@ -71,9 +71,14 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
   return NO_SITE;
 }
 
-/// Where the next level of _kind goes: its own site when it stands or is queued, else a free one.
+/// Where the next level of _kind goes: its own site when it stands or is queued, else a free one, and
+/// none for the walls, which take no site (D131).
 [[nodiscard]] std::int32_t SiteFor(const OutpostState& _state, ModuleKind _kind)
 {
+  if (!TakesSite(_kind))
+  {
+    return NO_SITE;
+  }
   return _state.SiteOf(_kind).value_or(FirstFreeSite(_state));
 }
 
@@ -236,60 +241,151 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
   return holds(Resource::Materials, _materialsTenths) && holds(Resource::Propellant, _propellantTenths);
 }
 
-/// _module's next level for the charter, or a wait while that level is queued already.
-[[nodiscard]] ChamberlainHint CharterModule(const OutpostState& _state, ModuleKind _module)
+/// _module's next level for the hint _kind, or what the client's own rules of the queue say it needs
+/// first (RefusalFor): Command where its level gates it or no site is free for what it needs, a
+/// Habitat where its staff do not fit. Each is a wait while its own level is queued already.
+[[nodiscard]] ChamberlainHint NextLevel(HintKind _kind, const OutpostState& _state, ModuleKind _module)
 {
-  ChamberlainHint hint = ModuleHint(HintKind::Charter, _state, _module);
-  hint.waiting = _state.QueuedLevel(_module) > _state.Level(_module);
+  ModuleKind module = _module;
+  for (std::size_t step = 0; step < MODULE_KIND_COUNT; ++step)
+  {
+    if (_state.QueuedLevel(module) > _state.Level(module))
+    {
+      break;
+    }
+    const std::optional<BuildRefusal> refusal = RefusalFor(_state, module, SiteFor(_state, module));
+    if (refusal == BuildRefusal::NotAllowedYet || refusal == BuildRefusal::TooFarAboveCommand || refusal == BuildRefusal::NoFreeSite)
+    {
+      module = ModuleKind::Command;
+    }
+    else if (refusal == BuildRefusal::StaffShort && module != ModuleKind::Habitat)
+    {
+      module =
+        FirstFreeSite(_state) != NO_SITE || _state.SiteOf(ModuleKind::Habitat).has_value() ? ModuleKind::Habitat : ModuleKind::Command;
+    }
+    else
+    {
+      break;
+    }
+  }
+  ChamberlainHint hint = ModuleHint(_kind, _state, module);
+  hint.waiting = _state.QueuedLevel(module) > _state.Level(module);
   return hint;
 }
 
-/// The charter's step now (D90, D108): Reach's research in order, each where the client's own rules
-/// of the queue say it can be queued, or the Lab they say it needs; then a settler, the Shipyard
-/// level it needs, built, and sent to found, the build and the send each waiting while the home
-/// stores do not hold their goods.
-[[nodiscard]] std::optional<ChamberlainHint> CharterStep(const PlaceView& _view, const StarSystem& _system, const OutpostReport& _home,
-                                                         SimTime _now)
+/// The items the seat knows are researched: by the home outpost's state or the latest research report.
+[[nodiscard]] ResearchedItems KnownResearched(const PlaceView& _view, const OutpostState& _state)
 {
-  const OutpostState& state = _home.state;
+  const ResearchReading* reading = _view.Research();
+  ResearchedItems researched = _state.researched;
+  for (std::size_t index = 0; index < researched.size(); ++index)
+  {
+    researched[index] = researched[index] || (reading != nullptr && reading->report.researched[index]);
+  }
+  return researched;
+}
+
+/// The first of _items not yet done, as a research step of the hint _kind: where the client's rules of
+/// the queue say it can be queued, a wait where they refuse it for another reason, or the Lab level
+/// they say it needs. Nothing once every item is done.
+[[nodiscard]] std::optional<ChamberlainHint> ResearchStep(HintKind _kind, const PlaceView& _view, const OutpostState& _state,
+                                                          std::span<const ResearchItem> _items)
+{
   const ResearchReading* reading = _view.Research();
   const std::vector<ResearchItem> queued = reading != nullptr ? reading->report.QueuedItems() : std::vector<ResearchItem>{};
-  ResearchState research{state.researched, queued};
-  for (std::size_t index = 0; index < research.researched.size(); ++index)
+  const ResearchState research{KnownResearched(_view, _state), queued};
+  for (const ResearchItem item : _items)
   {
-    research.researched[index] = research.researched[index] || (reading != nullptr && reading->report.researched[index]);
-  }
-  ChamberlainHint hint;
-  hint.kind = HintKind::Charter;
-  for (const ResearchItem item : REACH_RESEARCH)
-  {
-    if (ResearchDone(_view, state, item))
+    if (ResearchDone(_view, _state, item))
     {
       continue;
     }
-    const std::optional<ResearchRefusal> refusal = ResearchRefusalFor(research, item, state.Level(ModuleKind::Lab));
+    const std::optional<ResearchRefusal> refusal = ResearchRefusalFor(research, item, _state.Level(ModuleKind::Lab));
     if (refusal == ResearchRefusal::NoLab || refusal == ResearchRefusal::LabTooLow)
     {
-      return CharterModule(state, ModuleKind::Lab);
+      return NextLevel(_kind, _state, ModuleKind::Lab);
     }
+    ChamberlainHint hint;
+    hint.kind = _kind;
     hint.point = HintPoint::Research;
-    hint.site = SiteFor(state, ModuleKind::Lab);
+    hint.site = SiteFor(_state, ModuleKind::Lab);
     hint.research = item;
     hint.waiting = refusal.has_value();
     return hint;
   }
+  return std::nullopt;
+}
+
+/// A wait on the Lab while _item, queued, is researched.
+[[nodiscard]] ChamberlainHint ResearchWait(HintKind _kind, const OutpostState& _state, ResearchItem _item)
+{
+  ChamberlainHint hint;
+  hint.kind = _kind;
+  hint.point = HintPoint::Research;
+  hint.site = SiteFor(_state, ModuleKind::Lab);
+  hint.research = _item;
+  hint.waiting = true;
+  return hint;
+}
+
+/// The dug-in hint's step now (D135, D136): Defences 1, which needs no research (D133) and rises while
+/// the rest is researched; then the Guard branch to Dug-in defences; then Defences up to
+/// DUG_IN_DEFENSES_LEVEL, each level waited for while it rises.
+[[nodiscard]] ChamberlainHint DugInStep(const PlaceView& _view, const OutpostState& _state)
+{
+  if (_state.QueuedLevel(ModuleKind::Defenses) < 1)
+  {
+    return NextLevel(HintKind::DugIn, _state, ModuleKind::Defenses);
+  }
+  if (const std::optional<ChamberlainHint> step = ResearchStep(HintKind::DugIn, _view, _state, DUG_IN_RESEARCH); step.has_value())
+  {
+    return *step;
+  }
+  if (!Researched(_view, _state, ResearchItem::DugInDefenses))
+  {
+    return ResearchWait(HintKind::DugIn, _state, ResearchItem::DugInDefenses);
+  }
+  return NextLevel(HintKind::DugIn, _state, ModuleKind::Defenses);
+}
+
+/// The threats the seat heard of in _region, unknown contacts inbound, by when each opened.
+[[nodiscard]] std::vector<std::size_t> ThreatsIn(std::span<const SituationReading> _situations, PlaceId _region)
+{
+  std::vector<std::size_t> threats;
+  for (std::size_t index = 0; index < _situations.size(); ++index)
+  {
+    if (_situations[index].report.situation.about.kind == SituationKind::UnknownContactInbound &&
+        _situations[index].report.region == _region)
+    {
+      threats.push_back(index);
+    }
+  }
+  std::ranges::stable_sort(threats, {}, [&](std::size_t _index) { return _situations[_index].report.situation.opened; });
+  return threats;
+}
+
+/// What the charter needs now (D90, D108): Reach's research in order, each where the client's own rules
+/// of the queue say it can be queued, or the Lab they say it needs; then a settler, the Shipyard
+/// level it needs, built, and sent to found, the build and the send each waiting while the home
+/// stores do not hold their goods.
+[[nodiscard]] std::optional<ChamberlainHint> CharterNeed(const PlaceView& _view, const StarSystem& _system, const OutpostReport& _home,
+                                                         SimTime _now)
+{
+  const OutpostState& state = _home.state;
+  if (const std::optional<ChamberlainHint> step = ResearchStep(HintKind::Charter, _view, state, REACH_RESEARCH); step.has_value())
+  {
+    return step;
+  }
   if (!Researched(_view, state, ResearchItem::GovernorsCharter))
   {
-    hint.point = HintPoint::Research;
-    hint.site = SiteFor(state, ModuleKind::Lab);
-    hint.research = ResearchItem::GovernorsCharter;
-    hint.waiting = true;
-    return hint;
+    return ResearchWait(HintKind::Charter, state, ResearchItem::GovernorsCharter);
   }
   if (state.Level(ModuleKind::Shipyard) < ShipyardLevelFor(ShipKind::Settler))
   {
-    return CharterModule(state, ModuleKind::Shipyard);
+    return NextLevel(HintKind::Charter, state, ModuleKind::Shipyard);
   }
+  ChamberlainHint hint;
+  hint.kind = HintKind::Charter;
   hint.site = SiteFor(state, ModuleKind::Shipyard);
   hint.shipKind = ShipKind::Settler;
   if (const ShipReport* settler = DockedShip(_home, ShipKind::Settler); settler != nullptr)
@@ -325,6 +421,23 @@ template <typename Test> [[nodiscard]] bool SentOrder(const PlaceView& _view, Te
     hint.waiting = !HomeHolds(_home, _now, cost.materialsTenths, cost.propellantTenths);
   }
   return hint;
+}
+
+/// The charter's step now: what it needs, or while that waits, on research, a level or the stores, the
+/// next level of the Ice Works up to CHARTER_ICE_WORKS_LEVEL (D261), for the propellant the settler and
+/// its send take from home.
+[[nodiscard]] std::optional<ChamberlainHint> CharterStep(const PlaceView& _view, const StarSystem& _system, const OutpostReport& _home,
+                                                         SimTime _now)
+{
+  const std::optional<ChamberlainHint> need = CharterNeed(_view, _system, _home, _now);
+  if (need.has_value() && need->waiting && _home.state.Level(ModuleKind::IceWorks) < CHARTER_ICE_WORKS_LEVEL)
+  {
+    if (const ChamberlainHint ice = NextLevel(HintKind::Charter, _home.state, ModuleKind::IceWorks); !ice.waiting)
+    {
+      return ice;
+    }
+  }
+  return need;
 }
 
 } // namespace
@@ -399,6 +512,13 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
       hint.contact = *threat.contact;
       pending.push_back(hint);
     }
+  }
+
+  // Shield 1 against the first threat (D261): from when it is heard, until the seat has sent its build,
+  // or overtaken by the level standing or queued. The fight takes the level down (D136), not the order.
+  if (FirstThreat(situations).has_value() && !SentBuild(_view, ModuleKind::Defenses) && state.QueuedLevel(ModuleKind::Defenses) < 1)
+  {
+    pending.push_back(NextLevel(HintKind::Shield, state, ModuleKind::Defenses));
   }
 
   // D184's first build: Mine 2, then a Shipyard. Each half is done by its order, or overtaken by the
@@ -507,22 +627,32 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
   // Stage B's firsts (SB.11, ADR-070). The charter and the first request wait for a week into the run,
   // so that stage A's week keeps D184's hints alone.
   const bool stageB = _now >= SimTime::Start() + SimDuration::Days(STAGE_B_FROM_DAYS);
+
+  // The walls for the raid after the scout (D261), from stage B until Dug-in defences is researched and
+  // Defences stand at DUG_IN_DEFENSES_LEVEL, or the second threat heard at home has ended: the raid they
+  // were for has been met. It ends when the raid fights or turns away, and the base's report of a level
+  // lost in that fight (D136) is heard with it, at home where no light is crossed. Before it, nothing at
+  // home fights to take a standing level down, so the hint never comes back. Not when it is answered:
+  // doctrine applies at its act-by, hours before the raid lands.
+  const std::vector<std::size_t> homeThreats = ThreatsIn(situations, home.region);
+  const bool raidMet = homeThreats.size() >= 2 && situations[homeThreats[1]].report.situation.ended.has_value();
+  const bool dugIn = Researched(_view, state, ResearchItem::DugInDefenses) && state.Level(ModuleKind::Defenses) >= DUG_IN_DEFENSES_LEVEL;
+  if (stageB && !raidMet && !dugIn)
+  {
+    pending.push_back(DugInStep(_view, state));
+  }
   const std::span<const RequestReading> requests = _view.Requests();
   if (stageB && !requests.empty())
   {
-    // The first request heard, until it is answered or a later one is heard.
+    // The first request heard, until the seat answers a request, this one or any other (D261). Several
+    // may be heard between two visits: the hint waits for the seat, not for the next request.
     const RequestReading& first = *std::ranges::min_element(requests, {}, &RequestReading::received);
-    const std::uint32_t index = first.report.request;
-    const bool answered =
-      SentOrder(_view, [index](const Order& _order) { return _order.kind == OrderKind::AnswerRequest && _order.request == index; });
-    const bool overtaken =
-      std::ranges::any_of(requests, [&first](const RequestReading& _reading) { return _reading.received > first.received; });
-    if (!answered && !overtaken)
+    if (!SentOrder(_view, [](const Order& _order) { return _order.kind == OrderKind::AnswerRequest; }))
     {
       ChamberlainHint hint;
       hint.kind = HintKind::FirstRequest;
       hint.point = HintPoint::Request;
-      hint.request = index;
+      hint.request = first.report.request;
       hint.to = first.report.body;
       pending.push_back(hint);
     }

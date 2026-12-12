@@ -9,6 +9,7 @@
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "Pool.h"
+#include "RequestDraft.h"
 #include "ResearchReport.h"
 #include "RunLog.h"
 #include "SeatBrief.h"
@@ -18,12 +19,14 @@
 #include "Valen.h"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <ios>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <string>
 #include <system_error>
@@ -68,6 +71,51 @@ public:
   [[nodiscard]] std::vector<ChamberlainHint> Shown() const
   {
     return CommonLogic::ChamberlainHintsAt(run.View(), system, run.Now());
+  }
+
+  /// The map the seat's brief names, made again when it changes, as the client's is (ADR-035): stage B
+  /// tells Splint from day 8 (D248).
+  void FollowTheBrief()
+  {
+    if (run.Brief().system != systemKind)
+    {
+      systemKind = run.Brief().system;
+      system = CommonLogic::MakeSystem(systemKind);
+    }
+  }
+
+  /// Answers each request the seat has heard and not answered, as its card on the rail offers (ADR-062):
+  /// Send where the request drafts an order, Grant for leave to found, Refuse where nothing is drafted.
+  void AnswerRequests()
+  {
+    const std::vector<CommonLogic::RequestReading> readings(run.View().Requests().begin(), run.View().Requests().end());
+    for (const CommonLogic::RequestReading& reading : readings)
+    {
+      const std::uint32_t asked = reading.report.request;
+      const bool answered =
+        std::ranges::any_of(run.View().Orders(), [asked](const CommonLogic::OrderRecord& _record)
+                            { return _record.order.kind == CommonLogic::OrderKind::AnswerRequest && _record.order.request == asked; });
+      if (answered)
+      {
+        continue;
+      }
+      if (reading.report.about.kind == CommonLogic::RequestKind::Found)
+      {
+        const std::optional<CommonLogic::OrderRequest> grant =
+          CommonLogic::AnswerOrderFor(reading.report, CommonLogic::RequestAnswer::Granted);
+        Assert::IsTrue(grant.has_value() && run.Submit(*grant).has_value(), L"Leave to found was not granted");
+        continue;
+      }
+      const std::optional<CommonLogic::OrderRequest> drafted = CommonLogic::DraftedOrderFor(reading.report, run.View(), system, run.Now());
+      const std::optional<CommonLogic::OrderRequest> answer = CommonLogic::AnswerOrderFor(
+        reading.report, drafted.has_value() ? CommonLogic::RequestAnswer::Sent : CommonLogic::RequestAnswer::Refused);
+      Assert::IsTrue(answer.has_value());
+      if (drafted.has_value())
+      {
+        Assert::IsTrue(run.Submit(*drafted).has_value(), L"A request's drafted order was refused");
+      }
+      Assert::IsTrue(run.Submit(answer.value_or(CommonLogic::OrderRequest{})).has_value(), L"A request's answer was refused");
+    }
   }
 
   [[nodiscard]] bool IsShown(HintKind _kind) const
@@ -148,14 +196,15 @@ public:
 
   std::filesystem::path folder;
   CommonLogic::StarSystem system;
+  CommonLogic::SystemKind systemKind = CommonLogic::SystemKind::Valen;
   GameLogic::HostedRun run;
   CommonLogic::PlaceId region;
   std::vector<HintKind> seen;
 };
 
 /// A seat's view in stage B, built by hand (SB.11): Cradle at home with its Lab and Shipyard standing
-/// at their highest and the settler researched, a week and a day into the run. What a test adds to it
-/// is heard or recorded as the run would.
+/// at their highest, its Ice Works at the charter's level, and the settler researched, a week and a
+/// day into the run. What a test adds to it is heard or recorded as the run would.
 class StageBBench
 {
 public:
@@ -172,6 +221,7 @@ public:
     home.body = cradle;
     home.region = HOME;
     home.state.atHome = true;
+    home.state.sites.fill(CommonLogic::NO_SITE);
     for (const auto& [module, site] :
          {std::pair{ModuleKind::Command, 0}, std::pair{ModuleKind::Shipyard, 1}, std::pair{ModuleKind::Lab, 2}})
     {
@@ -180,6 +230,8 @@ public:
       home.state.queuedLevels[index] = home.state.levels[index];
       home.state.sites[index] = site;
     }
+    SetLevel(ModuleKind::IceWorks, CommonLogic::CHARTER_ICE_WORKS_LEVEL);
+    home.state.sites[static_cast<std::size_t>(ModuleKind::IceWorks)] = 3;
     home.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::SettlerShip)] = true;
     home.stores = {Store(CommonLogic::Resource::Materials, 1000), Store(CommonLogic::Resource::Propellant, 1000)};
   }
@@ -191,6 +243,14 @@ public:
     store.amountTenths = _units * CommonLogic::TENTHS_PER_UNIT;
     store.limitTenths = store.amountTenths * 2;
     return store;
+  }
+
+  /// _module standing at _level, with nothing more queued.
+  void SetLevel(ModuleKind _module, std::int32_t _level)
+  {
+    const auto index = static_cast<std::size_t>(_module);
+    home.state.levels[index] = _level;
+    home.state.queuedLevels[index] = _level;
   }
 
   template <class Payload> void Hear(const Payload& _payload)
@@ -212,6 +272,26 @@ public:
     colony.region = COLONY;
     colony.asOf = now;
     Hear(colony);
+  }
+  /// The _id-th unknown contact inbound at home, opened at _opened, answered if _applied, and over
+  /// now if _ended.
+  void HearThreat(std::uint32_t _id, SimTime _opened, bool _applied, bool _ended = false)
+  {
+    CommonLogic::SituationReport report;
+    report.region = HOME;
+    report.situation.id = _id;
+    report.situation.contact = CommonLogic::ForceId{static_cast<std::uint16_t>(_id)};
+    report.situation.about.kind = CommonLogic::SituationKind::UnknownContactInbound;
+    report.situation.opened = _opened;
+    if (_applied)
+    {
+      report.situation.applied = CommonLogic::Response::StandTo;
+    }
+    if (_ended)
+    {
+      report.situation.ended = now;
+    }
+    Hear(report);
   }
   void HearRequest(std::uint32_t _index)
   {
@@ -236,6 +316,12 @@ public:
   [[nodiscard]] std::vector<ChamberlainHint> Pending() const
   {
     return CommonLogic::PendingHintsAt(view, system, now);
+  }
+  /// Whether a hint of _kind is on the rail, after the cut to MAX_SHOWN_HINTS.
+  [[nodiscard]] bool IsShown(HintKind _kind) const
+  {
+    const std::vector<ChamberlainHint> shown = CommonLogic::ChamberlainHintsAt(view, system, now);
+    return std::ranges::any_of(shown, [_kind](const ChamberlainHint& _hint) { return _hint.kind == _kind; });
   }
   [[nodiscard]] std::optional<ChamberlainHint> Find(HintKind _kind) const
   {
@@ -451,9 +537,11 @@ public:
     }
   }
 
-  TEST_METHOD(TheFirstRequestLeavesOnceAnsweredOrOvertaken)
+  // D261: the first request heard stays until the seat answers a request, this one or another. A later
+  // request heard does not take it away: several may come between two visits.
+  TEST_METHOD(TheFirstRequestLeavesOnceARequestIsAnswered)
   {
-    for (const bool answer : {true, false})
+    for (const std::uint32_t answer : {5u, 6u})
     {
       StageBBench bench;
       bench.HearHome();
@@ -462,24 +550,214 @@ public:
       std::optional<ChamberlainHint> request = bench.Find(HintKind::FirstRequest);
       Assert::IsTrue(request.has_value() && request->point == HintPoint::Request && request->request == 5u && request->to == bench.marrow);
       bench.now += SimDuration::Hours(1);
-      if (answer)
-      {
-        CommonLogic::Order answered;
-        answered.kind = CommonLogic::OrderKind::AnswerRequest;
-        answered.recipient = StageBBench::COLONY;
-        answered.request = 5;
-        answered.answer = CommonLogic::RequestAnswer::Refused;
-        bench.Record(answered);
-      }
-      else
-      {
-        bench.HearRequest(6);
-      }
+      bench.HearRequest(6);
+      request = bench.Find(HintKind::FirstRequest);
+      Assert::IsTrue(request.has_value() && request->request == 5u, L"A later request heard leaves the first one hinted");
+      bench.now += SimDuration::Hours(1);
+      CommonLogic::Order answered;
+      answered.kind = CommonLogic::OrderKind::AnswerRequest;
+      answered.recipient = StageBBench::COLONY;
+      answered.request = answer;
+      answered.answer = CommonLogic::RequestAnswer::Refused;
+      bench.Record(answered);
       Assert::IsFalse(bench.Find(HintKind::FirstRequest).has_value());
       bench.now += SimDuration::Hours(1);
       bench.HearRequest(7);
       Assert::IsFalse(bench.Find(HintKind::FirstRequest).has_value(), L"A later request does not bring it back");
     }
+  }
+
+  // D261: Shield 1 against the first threat, from when it is heard until the seat sends its build. The
+  // fight that takes the level down (D136) does not bring it back.
+  TEST_METHOD(TheFirstThreatBringsTheShieldUntilItsBuildIsSent)
+  {
+    StageBBench bench;
+    bench.now = SimTime::Start() + SimDuration::Days(3);
+    bench.HearHome();
+    Assert::IsFalse(bench.Find(HintKind::Shield).has_value(), L"Not before a threat is heard");
+    bench.HearThreat(0, bench.now, false);
+    const ChamberlainHint shield = bench.Expect(HintKind::Shield);
+    Assert::IsTrue(shield.point == HintPoint::Module && shield.module == ModuleKind::Defenses && !shield.waiting);
+    Assert::AreEqual(CommonLogic::NO_SITE, shield.site, L"The Shield takes no site (D131)");
+    CommonLogic::Order build;
+    build.kind = CommonLogic::OrderKind::Build;
+    build.recipient = StageBBench::HOME;
+    build.module = ModuleKind::Defenses;
+    bench.Record(build);
+    Assert::IsFalse(bench.Find(HintKind::Shield).has_value());
+    bench.SetLevel(ModuleKind::Defenses, 1);
+    bench.HearHome();
+    bench.now += SimDuration::Days(1);
+    bench.SetLevel(ModuleKind::Defenses, 0);
+    bench.HearHome();
+    Assert::IsFalse(bench.Find(HintKind::Shield).has_value(), L"The level lost in a fight does not bring it back");
+  }
+
+  // D261, the owner's reading: the Shield comes after the threat and its old light, so that a Shield build
+  // never retires old light unseen. On the rail at once for a seat that answers the threat, which takes
+  // both away; for one that does not, once doctrine applies at the act-by, leaving old light alone.
+  TEST_METHOD(TheShieldFollowsTheThreatAndItsOldLightOnTheRail)
+  {
+    for (const bool answer : {true, false})
+    {
+      StageBBench bench;
+      bench.now = SimTime::Start() + SimDuration::Days(2);
+      bench.HearHome();
+      const SimTime opened = bench.now;
+      bench.HearThreat(0, opened, false);
+      Assert::IsTrue(bench.Find(HintKind::Shield).has_value(), L"Pending from the threat heard");
+      Assert::IsTrue(bench.IsShown(HintKind::Threat) && bench.IsShown(HintKind::OldLight));
+      Assert::IsFalse(bench.IsShown(HintKind::Shield), L"Behind the threat and its old light");
+      bench.now += SimDuration::Hours(1);
+      if (answer)
+      {
+        CommonLogic::Order answered;
+        answered.kind = CommonLogic::OrderKind::Answer;
+        answered.recipient = StageBBench::HOME;
+        answered.response = CommonLogic::Response::StandTo;
+        bench.Record(answered);
+        Assert::IsFalse(bench.IsShown(HintKind::OldLight));
+      }
+      else
+      {
+        bench.HearThreat(0, opened, true);
+        Assert::IsTrue(bench.IsShown(HintKind::OldLight), L"Doctrine applied: old light stays");
+      }
+      Assert::IsFalse(bench.IsShown(HintKind::Threat));
+      Assert::IsTrue(bench.IsShown(HintKind::Shield));
+    }
+  }
+
+  // D261: from stage B, the walls for the raid after the scout: Shield 1, the Guard branch to Hardened
+  // shield, then Shield 2, each level waited for while it rises. Gone once they stand.
+  TEST_METHOD(TheShieldIsHardenedForTheRaidAfterTheScout)
+  {
+    StageBBench bench;
+    const auto defenses = static_cast<std::size_t>(ModuleKind::Defenses);
+    bench.now = SimTime::Start() + SimDuration::Days(CommonLogic::STAGE_B_FROM_DAYS) - SimDuration::Minutes(1);
+    bench.HearHome();
+    Assert::IsFalse(bench.Find(HintKind::DugIn).has_value(), L"Not in stage A's week");
+    bench.now += SimDuration::Minutes(1);
+    ChamberlainHint dugIn = bench.Expect(HintKind::DugIn);
+    Assert::IsTrue(dugIn.point == HintPoint::Module && dugIn.module == ModuleKind::Defenses && !dugIn.waiting);
+    Assert::AreEqual(CommonLogic::NO_SITE, dugIn.site);
+
+    // Shield 1 rising: the research meanwhile, the guard ship's first.
+    bench.home.state.queuedLevels[defenses] = 1;
+    bench.HearHome();
+    dugIn = bench.Expect(HintKind::DugIn);
+    Assert::IsTrue(dugIn.point == HintPoint::Research && dugIn.research == CommonLogic::ResearchItem::GuardShip && !dugIn.waiting);
+    Assert::AreEqual(2, dugIn.site, L"At the Lab");
+    bench.home.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::GuardShip)] = true;
+    bench.HearHome();
+    dugIn = bench.Expect(HintKind::DugIn);
+    Assert::IsTrue(dugIn.point == HintPoint::Research && dugIn.research == CommonLogic::ResearchItem::DugInDefenses && !dugIn.waiting);
+    CommonLogic::Order research;
+    research.kind = CommonLogic::OrderKind::StartResearch;
+    research.recipient = StageBBench::HOME;
+    research.research = CommonLogic::ResearchItem::DugInDefenses;
+    bench.Record(research);
+    dugIn = bench.Expect(HintKind::DugIn);
+    Assert::IsTrue(dugIn.point == HintPoint::Research && dugIn.research == CommonLogic::ResearchItem::DugInDefenses && dugIn.waiting);
+
+    // Researched, with Shield 1 standing: Shield 2, then a wait while it rises.
+    bench.home.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::DugInDefenses)] = true;
+    bench.SetLevel(ModuleKind::Defenses, 1);
+    bench.HearHome();
+    dugIn = bench.Expect(HintKind::DugIn);
+    Assert::IsTrue(dugIn.point == HintPoint::Module && dugIn.module == ModuleKind::Defenses && !dugIn.waiting);
+    bench.home.state.queuedLevels[defenses] = CommonLogic::DUG_IN_DEFENSES_LEVEL;
+    bench.HearHome();
+    Assert::IsTrue(bench.Expect(HintKind::DugIn).waiting);
+    bench.SetLevel(ModuleKind::Defenses, CommonLogic::DUG_IN_DEFENSES_LEVEL);
+    bench.HearHome();
+    Assert::IsFalse(bench.Find(HintKind::DugIn).has_value(), L"Done once Shield 2 stands");
+
+    // The raid after the scout met, and a level lost to it: the hint does not come back.
+    bench.HearThreat(0, SimTime::Start() + SimDuration::Days(3), true, true);
+    bench.HearThreat(1, bench.now, true, true);
+    bench.now += SimDuration::Days(1);
+    bench.SetLevel(ModuleKind::Defenses, 1);
+    bench.HearHome();
+    Assert::IsFalse(bench.Find(HintKind::DugIn).has_value(), L"The level lost in the raid does not bring it back");
+  }
+
+  // D261: once the raid after the scout is over, the hint is done, whatever stands. Answered by doctrine
+  // at its act-by, hours before it lands, it is not yet met.
+  TEST_METHOD(TheRaidMetEndsTheHardenedShield)
+  {
+    StageBBench bench;
+    bench.HearHome();
+    Assert::IsTrue(bench.Find(HintKind::DugIn).has_value());
+    bench.HearThreat(0, SimTime::Start() + SimDuration::Days(3), true, true);
+    const SimTime opened = bench.now;
+    bench.HearThreat(1, opened, false);
+    Assert::IsTrue(bench.Find(HintKind::DugIn).has_value(), L"Heard, not yet met");
+    bench.HearThreat(1, opened, true);
+    Assert::IsTrue(bench.Find(HintKind::DugIn).has_value(), L"Answered at its act-by, not yet met");
+    bench.now += SimDuration::Hours(15);
+    bench.HearThreat(1, opened, true, true);
+    Assert::IsFalse(bench.Find(HintKind::DugIn).has_value());
+  }
+
+  // D261: while the charter waits, the Ice Works rise to CHARTER_ICE_WORKS_LEVEL, for the propellant the
+  // settler and its send take; while a level rises, the charter's own wait is shown.
+  TEST_METHOD(TheCharterRaisesTheIceWorksWhileItWaits)
+  {
+    StageBBench bench;
+    const auto iceWorks = static_cast<std::size_t>(ModuleKind::IceWorks);
+    bench.home.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::Freighter)] = true;
+    bench.SetLevel(ModuleKind::IceWorks, 1);
+    bench.HearHome();
+    ChamberlainHint charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Research && !charter.waiting, L"Nothing waits: the research first");
+    CommonLogic::Order start;
+    start.kind = CommonLogic::OrderKind::StartResearch;
+    start.recipient = StageBBench::HOME;
+    start.research = CommonLogic::ResearchItem::GovernorsCharter;
+    bench.Record(start);
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Module && charter.module == ModuleKind::IceWorks && !charter.waiting);
+    Assert::AreEqual(3, charter.site, L"On the Ice Works' own site");
+    bench.home.state.queuedLevels[iceWorks] = 2;
+    bench.HearHome();
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Research && charter.research == CommonLogic::ResearchItem::GovernorsCharter &&
+                     charter.waiting,
+                   L"A level rising: the charter's own wait");
+    bench.SetLevel(ModuleKind::IceWorks, CommonLogic::CHARTER_ICE_WORKS_LEVEL);
+    bench.HearHome();
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Research && charter.waiting, L"At the charter's level: no more");
+  }
+
+  // D261: a level the rules of the queue refuse for want of staff points at a Habitat on a free site,
+  // and at Command when no site is free.
+  TEST_METHOD(TheCharterRaisesWhatTheLabNeedsFirst)
+  {
+    StageBBench bench;
+    bench.home.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::Freighter)] = true;
+    bench.SetLevel(ModuleKind::Command, 1);
+    bench.SetLevel(ModuleKind::Lab, 2);
+    bench.SetLevel(ModuleKind::Mine, 4);
+    bench.home.state.sites[static_cast<std::size_t>(ModuleKind::Mine)] = 4;
+    bench.HearHome();
+    Assert::IsTrue(CommonLogic::RefusalFor(bench.home.state, ModuleKind::Lab, 2) == CommonLogic::BuildRefusal::StaffShort,
+                   L"The fixture: Lab 3 wants staff");
+    ChamberlainHint charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Module && charter.module == ModuleKind::Habitat && !charter.waiting);
+    Assert::AreEqual(5, charter.site, L"On the free site");
+
+    bench.SetLevel(ModuleKind::Array, 1);
+    bench.home.state.sites[static_cast<std::size_t>(ModuleKind::Array)] = 5;
+    bench.HearHome();
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.point == HintPoint::Module && charter.module == ModuleKind::Command && !charter.waiting,
+                   L"No free site for a Habitat: Command");
+    bench.home.state.queuedLevels[static_cast<std::size_t>(ModuleKind::Command)] = 2;
+    bench.HearHome();
+    charter = bench.Expect(HintKind::Charter);
+    Assert::IsTrue(charter.module == ModuleKind::Command && charter.waiting, L"Command rising: a wait");
   }
 
   TEST_METHOD(AFirstRequestInStageAsWeekWaitsForB)
@@ -576,6 +854,134 @@ public:
     const std::string measured = "SA.7: a newcomer on the hints reaches D50's first session " +
                                  CommonLogic::FormatDuration(reached.value_or(SimTime::Start()) - SimTime::Start()) + " after the start; " +
                                  lines[1];
+    Logger::WriteMessage(measured.c_str());
+    bench.Clean();
+  }
+
+  // SB.12's acceptance (MvpPlan): a newcomer on the hints plays the run A began through B's last day,
+  // day 28 (D212), and the logs G1B reads come out of it. Three visits a day, of ten minutes, at 08:00,
+  // 13:00 and 20:00 for a player an hour ahead of UTC, the first at 20:00 on day 1. The game is closed
+  // after each visit: the run is saved, its logs written, and restored from the save when the next
+  // visit opens it, as the client's is (ADR-035). Visits.csv is written as the client writes it, its
+  // decisions counted as GameApp::DecisionsSent counts them. The newcomer does what each shown hint
+  // points at, and answers each request card the rail shows. The colony must be founded by day 28,
+  // which G1B asks of each player; the rest is measured and logged.
+  TEST_METHOD(ANewcomerOnTheHintsFoundsAColonyByDayTwentyEight)
+  {
+    NewcomerBench bench(L"VectorZeroDayTwentyEightTest");
+    // 2026-12-07 18:00 UTC: 19:00 on the run's first day, a Monday, an hour ahead of UTC (ADR-035).
+    constexpr std::int64_t RUN_BEGINS_WALL_MILLISECONDS = 1'796'666'400'000;
+    constexpr std::int32_t OFFSET_MINUTES = 60;
+    constexpr std::int32_t RUN_STARTS_AT_HOUR = 19;
+    constexpr std::array<std::int32_t, 3> VISIT_HOURS = {8, 13, 20};
+    constexpr std::int32_t LAST_DAY = 28; // B's last (D212)
+    constexpr std::int32_t DAYS_PER_WEEK = 7;
+    const SimDuration visitLength = SimDuration::Minutes(10);
+    const CommonLogic::SimDuration startSinceMonday = CommonLogic::RunStartSinceMonday(bench.run.Brief().system);
+    const std::filesystem::path visits = bench.folder / "Visits.csv";
+    {
+      std::ofstream file(visits, std::ios::binary);
+      file << CommonLogic::VisitsHeader() << "\r\n";
+    }
+
+    std::uint32_t number = 0;
+    std::map<std::int32_t, std::pair<int, int>> visitsAndEmptyByWeek;
+    for (std::int32_t day = 1; day <= LAST_DAY; ++day)
+    {
+      for (const std::int32_t hour : VISIT_HOURS)
+      {
+        const std::int32_t hoursIn = (day - 1) * 24 + hour - RUN_STARTS_AT_HOUR;
+        if (hoursIn < 0)
+        {
+          continue;
+        }
+        const SimTime start = SimTime::Start() + SimDuration::Hours(hoursIn);
+        const SimTime end = start + visitLength;
+        bench.run.CatchUp(start);
+        bench.FollowTheBrief();
+        bench.Act();
+        bench.AnswerRequests();
+        bench.run.CatchUp(start + SimDuration::Minutes(5));
+        bench.Act();
+        bench.AnswerRequests();
+        bench.run.CatchUp(end);
+
+        CommonLogic::VisitRecord visit;
+        visit.visit = ++number;
+        visit.start = start;
+        visit.end = end;
+        visit.actionsTaken =
+          static_cast<std::uint32_t>(std::ranges::count_if(bench.run.View().Orders(),
+                                                           [start, end](const CommonLogic::OrderRecord& _record) {
+                                                             return _record.order.kind != CommonLogic::OrderKind::AskForDetail &&
+                                                                    _record.order.sent >= start && _record.order.sent <= end;
+                                                           }));
+        visit.wantedThisVisit = true;
+        visit.wantsNextVisit = true;
+        visit.delayScaleHundredths = bench.run.DelayScaleHundredths();
+        visit.startWallMilliseconds = RUN_BEGINS_WALL_MILLISECONDS + (start - SimTime::Start()).InMilliseconds();
+        visit.endWallMilliseconds = RUN_BEGINS_WALL_MILLISECONDS + (end - SimTime::Start()).InMilliseconds();
+        visit.startUtcOffsetMinutes = OFFSET_MINUTES;
+        visit.endUtcOffsetMinutes = OFFSET_MINUTES;
+        {
+          std::ofstream file(visits, std::ios::binary | std::ios::app);
+          file << CommonLogic::FormatVisit(visit, startSinceMonday) << "\r\n";
+        }
+        std::pair<int, int>& week = visitsAndEmptyByWeek[(day - 1) / DAYS_PER_WEEK + 1];
+        ++week.first;
+        week.second += visit.actionsTaken == 0 ? 1 : 0;
+
+        // The game is closed, and opened again at the next visit.
+        Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+        const std::vector<std::byte> saved = bench.run.SaveBytes();
+        Assert::IsTrue(bench.run.Restore(saved, bench.run.DelayScaleHundredths()), L"The run's own save was refused");
+      }
+    }
+    bench.run.CatchUp(SimTime::Start() + SimDuration::Hours(LAST_DAY * 24 - RUN_STARTS_AT_HOUR));
+    Assert::IsTrue(bench.run.WriteLogs(bench.folder));
+
+    // G1B: a governed colony founded by day 28.
+    std::string founded;
+    for (const std::string& line : bench.MilestoneLines())
+    {
+      if (line.starts_with("colony-founded,"))
+      {
+        founded = line;
+      }
+    }
+    Assert::IsFalse(founded.empty(), L"No colony was founded by day 28");
+    for (const HintKind kind : {HintKind::Charter, HintKind::FirstFarReport, HintKind::FirstRequest})
+    {
+      Assert::IsTrue(bench.Saw(kind), L"A stage B hint never showed");
+    }
+
+    // The request rows, by what they say.
+    std::map<std::string, int> answers;
+    {
+      std::ifstream file(bench.folder / GameLogic::CHOICES_FILE_NAME, std::ios::binary);
+      std::string line;
+      while (std::getline(file, line))
+      {
+        const std::size_t at = line.find(",request-");
+        if (at != std::string::npos)
+        {
+          const std::size_t from = at + 1;
+          ++answers[line.substr(from, line.find(',', from) - from)];
+        }
+      }
+    }
+    Assert::IsFalse(answers.empty(), L"No request was answered in the logs");
+
+    std::string measured = "SB.12: a newcomer on the hints through day 28. " + founded + ". Requests answered:";
+    for (const auto& [choice, count] : answers)
+    {
+      measured += " " + choice + " " + std::to_string(count) + ";";
+    }
+    measured += " Visits and empty visits by week:";
+    for (const auto& [week, counts] : visitsAndEmptyByWeek)
+    {
+      measured += " week " + std::to_string(week) + " " + std::to_string(counts.first) + " and " + std::to_string(counts.second) + ";";
+    }
     Logger::WriteMessage(measured.c_str());
     bench.Clean();
   }
