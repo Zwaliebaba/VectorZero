@@ -288,7 +288,7 @@ class ReportTests(unittest.TestCase):
       self.assertEqual({'player': 1, 'offer': 0, 'request': 0, 'report': 0, 'hint': 0}, Report.Measure(run).origins)
 
   def test_a_hints_order_and_an_origin_the_report_does_not_know_are_a_cards(self) -> None:
-    # A hint's order is counted with the cards' (D277), and only the player's own orders are the player's: a
+    # A hint's order is counted with the cards' (D280), and only the player's own orders are the player's: a
     # later card's word is counted with the cards too.
     with tempfile.TemporaryDirectory() as folder:
       run = Path(folder)

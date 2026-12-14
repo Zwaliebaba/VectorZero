@@ -542,6 +542,44 @@ public:
     Assert::IsTrue(bench.screen.Zoom().Subject() == bench.veil);
   }
 
+  // C-01, D280: a hint's Place jump holds the body it selected while it stays selected, and the base it
+  // glided to until the player leaves that planet screen; any other jump drops both, and a card's holds none.
+  TEST_METHOD(AHintsPlaceIsHeldUntilThePlayerMovesOn)
+  {
+    SystemBench bench(SYSTEM_TABLET, true);
+    bench.OnTheMap();
+    bench.screen.Jump({GameApp::RailJump::Kind::Place, 0, bench.marrow});
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.screen.HintBody().has_value(), L"A card's jump is not a hint's");
+
+    bench.screen.Jump({GameApp::RailJump::Kind::Place, 0, bench.marrow, true});
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.HintBody() == bench.marrow);
+    bench.screen.ChooseBody(bench.veil);
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.screen.HintBody().has_value(), L"Another body selected");
+
+    bench.OnTheMap();
+    bench.screen.Jump({GameApp::RailJump::Kind::Place, 0, bench.veil, true});
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering);
+    Assert::IsTrue(bench.screen.HintPlanet() == bench.veil, L"Held while the glide is under way");
+    static_cast<void>(bench.Wait(GameApp::ZOOM_MILLISECONDS));
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.screen.Zoom().Subject() == bench.veil && bench.screen.HintPlanet() == bench.veil);
+    bench.OnTheMap();
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.screen.HintPlanet().has_value(), L"The player left the planet screen");
+
+    bench.screen.Jump({GameApp::RailJump::Kind::Place, 0, bench.veil, true});
+    static_cast<void>(bench.Frame());
+    bench.screen.Jump({GameApp::RailJump::Kind::Site, 4, std::nullopt});
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.screen.HintPlanet().has_value(), L"Another jump drops it");
+  }
+
   TEST_METHOD(AFarPlacesCardSendsAShipThere)
   {
     // D224: a far place's card offers "Send a ship here", for survey and move, and the send sheet
@@ -936,7 +974,7 @@ public:
     Assert::AreEqual(std::size_t{1}, sent.size());
     Assert::IsTrue(sent.front().kind == CommonLogic::OrderKind::SetStandingAnswer);
     Assert::IsTrue(sent.front().response == CommonLogic::Response::StandTo);
-    Assert::IsTrue(origins.front() == CommonLogic::OrderOrigin::Hint, L"C-01, D277: sent from the sheet the hint opened");
+    Assert::IsTrue(origins.front() == CommonLogic::OrderOrigin::Hint, L"C-01, D280: sent from the sheet the hint opened");
     Assert::IsFalse(home->StandingSheet().has_value(), L"The sheet closes once it is sent");
 
     bench.Sent(CommonLogic::OrderKind::SetStandingAnswer);

@@ -15,7 +15,7 @@ It reads the files the game writes into the run folder:
 | `Visits-old.csv` | the client, when it finds a `Visits.csv` under an older header: it sets that file aside under this name, or `Visits-old-2.csv` and on, and begins a new one | the same, read by its own header, before the new file's visits |
 | `Milestones.csv` | the server, with the other logs, each time the run is saved | `first-session`: when D50's first session was reached, and what was in flight; `colony-founded`: when and where the colony was founded |
 | `Choices.csv` | the server, with the other logs | each request the seat answered, `request-<kind>-<sent, altered, refused or granted>` (SB.12) |
-| `Orders.csv` | the server, with the other logs | each order the seat sent, a request for detail aside, and what began it: `player`, or a card's `offer`, `request`, `report` or `hint` (C-01, D277) |
+| `Orders.csv` | the server, with the other logs | each order the seat sent, a request for detail aside, and what began it: `player`, or a card's `offer`, `request`, `report` or `hint` (C-01, D280) |
 
 It prints, for the week asked:
 

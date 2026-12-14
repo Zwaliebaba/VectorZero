@@ -69,7 +69,7 @@ WEEKS_THROUGH_B = 4  # B runs to day 28 (D212)
 REQUEST = re.compile(r'^request-([a-z]+)-([a-z]+)$')
 ANSWERS = ('sent', 'altered', 'refused', 'granted')
 # What began an order, as Orders.csv names it (C-01): the player, or one of the cards, a hint that opened
-# the sheet it was sent from among them (D277). An origin the report
+# the sheet it was sent from among them (D280). An origin the report
 # does not know is counted as a card's under its own word: only the player's own orders are the player's.
 PLAYER = 'player'
 CARDS = ('offer', 'request', 'report', 'hint')

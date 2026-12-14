@@ -130,7 +130,7 @@ G1B reads weeks 2 and 3 as G0 reads week 1, and D158 adds a measure G0 did not h
 
 ### The order rows (C-01, 14 December 2026)
 
-D264 has the gates' report print, beside D158's count, the player's answers to "Did you want this visit?" and whether a card or the player began each order. Neither is a pass criterion. The readings of what counts as a card are D277's.
+D264 has the gates' report print, beside D158's count, the player's answers to "Did you want this visit?" and whether a card or the player began each order. Neither is a pass criterion. The readings of what counts as a card are D280's.
 
 **Each order the seat sends is a row of `Orders.csv`,** a file of its own in the run folder: `at,kind,origin,order,delay_scale_hundredths`. `at` is when it was sent, `kind` its order's word (`CommonLogic::OrderKindWord`: `build`, `send-ship`, `take-opportunity`, `answer-request` ...), `origin` what began it, and `order` the order's id as the seat's view knows it. The rows are the orders `Visits.csv`'s `actions_taken` counts (`GameApp::DecisionsSent`): every order sent, but a request for detail, and none refused. `HostedRun::Submit` writes one through `RunRecorder::OrderSent` once the universe has taken the order, and `WriteLogs` appends them with the other files, so a restored run goes on adding to the same file. `Disagreements` checks that the rows are in order of time, inside a visit, and on the run's delay scale. It is a file and not more rows of `Choices.csv` because most of that file's columns describe a situation's answer and would be empty for a build. `Choices.csv`'s own `origin` has two words, not four. And a file whose rows are the same orders `actions_taken` counts lets the report check each against the other.
 
@@ -141,6 +141,22 @@ D264 has the gates' report print, beside D158's count, the player's answers to "
 - `player` for the base's own sheets (`BaseFeed`) and the standing-answer sheet;
 - `hint` for what would be the player's, sent from a sheet a chamberlain's hint opened.
 The hint's case works as follows. A hint's rail item marks its jump (`RailJump::fromHint`), and the planet screen keeps the jump of the hint that opened its sheet (`BaseScreen::HintPrompts`). The mark holds while that sheet stays open on what the hint named: a site's sheet, a ship's send sheet, or the standing answer alone. Each frame, `SystemScreen::ReadPanes` sends the planet screen on show through `PromptedByHint` while its mark holds. That turns `player` into `hint` and leaves a card's origin as it is. So a hint that opens a decision's or a request's card leaves its orders the card's. Any other jump clears the mark, and so does the sheet closing or opening on something else. An event card's jump is the base's own status, not a prompt, and its orders stay the player's.
+A hint's Place jump is held by the system screen, not a sheet. When it glides to a base's planet screen, `SystemScreen::HintPlanet` holds that base until the player leaves its planet screen, and a plan sent from it in that time is `hint`. When it selects a body on the map, `SystemScreen::HintBody` holds that body while it stays selected, and a ship sent to it is `hint`. Any other jump drops both. The same `PromptedByHint` does it, given which orders it names.
+
+**Where each hint's jump lands** (`GameApp/ChamberlainRail.cpp`, as of C-01). Whoever writes the next hint should place it in this table:
+
+| Jump | Hints | Opens | What it logs |
+|---|---|---|---|
+| Site | Shield (the walls), FirstBuild, Lab, Research, Array, Mine, DugIn, Charter's module, research and ship points, the survey ship's build, each where it names a site | a site's sheet | `hint`, for what is sent from it while it is open on that site |
+| Ship | SurveyShip's send, SurveyOnward, Charter's send | a docked ship's send sheet | `hint`, for the send |
+| Standing | StandingAnswer | the standing answer alone | `hint`, for the standing answer |
+| Queue | any hint `SiteJump` sends with no site to name | the queue, marked | nothing: no sheet opens, and an order from the queue is the player's |
+| Answer | Threat | the situation's answer sheet | `report`: the card's |
+| Request | FirstRequest | the request's card | `request`: the card's |
+| Place, a base | FirstFarReport | that base's planet screen | `hint`, for a plan sent before the player leaves it |
+| Place, another body | FirstConvoy | that body, selected on the map | `hint`, for a ship sent to it while it stays selected; the convoy itself is already flying |
+| Map | OldLight | the map on the newest contact | nothing: no order can be sent to a contact |
+
 The run host hands the origin to the recorder and never to `Universe::Submit`. So `OrderRequest`, the seat's record of its orders, the save and the deterministic core are as they were. A log written before this has no `Orders.csv`.
 
 **`Choices.csv` takes the same origin.** A standing answer and an operation were written there as the player's, whatever began them. Now each takes its order's origin (`CommonLogic::ChoiceOriginOf`). A card's origin, an offer's, a request's or a report's, is written `report`; a hint's is written `hint`, a third word in that column; the player's stays `player`. So a standing answer set from a raid's card reads `report` in both files, and a founding a request's card sends reads `report`. An answer and a request's answer were `report` already. **Logs written before this change carry the wrong origin on those rows:** a standing answer set from a situation's card, or from a hint's sheet, reads `player` there. Nothing read the column until now, and `Report.py` reads `Orders.csv`, not this column, for the split. `RunRecorderTests`' `AStandingAnswerSetFromACardIsLoggedAsTheCards` sends one standing answer as a report's, one as a hint's and one as the player's, and reads `report`, `hint` and `player`. `RunLogTests` checks the word `hint` and the mapping.

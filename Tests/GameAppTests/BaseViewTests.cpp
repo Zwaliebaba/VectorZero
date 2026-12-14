@@ -2238,7 +2238,7 @@ public:
     Assert::IsTrue(harness.Shows(L"Shield"));
   }
 
-  // C-01, D277: what is sent from a sheet a hint opened, the hint prompted, while that sheet stays open on
+  // C-01, D280: what is sent from a sheet a hint opened, the hint prompted, while that sheet stays open on
   // what the hint named. Closed, or opened another way, it is the player's; a decision's sheet is its card's.
   TEST_METHOD(ASheetAHintOpenedIsTheHintsUntilItCloses)
   {
@@ -2281,7 +2281,7 @@ public:
     Assert::IsFalse(harness.Screen().HintPrompts());
   }
 
-  // C-01, D277: orders a hint prompted are the hint's, and a card's stay the card's.
+  // C-01, D280: orders a hint prompted are the hint's, and a card's stay the card's.
   TEST_METHOD(AnOrderAHintPromptedIsTheHintsAndACardsStaysTheCards)
   {
     std::vector<CommonLogic::OrderOrigin> origins;
@@ -2300,6 +2300,18 @@ public:
     Assert::IsTrue(origins == std::vector<CommonLogic::OrderOrigin>{CommonLogic::OrderOrigin::Hint, CommonLogic::OrderOrigin::Request,
                                                                     CommonLogic::OrderOrigin::Report, CommonLogic::OrderOrigin::Player});
     Assert::IsFalse(GameApp::PromptedByHint(GameApp::SeatOrders{}).Submit(request, CommonLogic::OrderOrigin::Player).has_value());
+
+    // Named orders only: a plan the hint's planet screen sends is the hint's, a build there the player's.
+    origins.clear();
+    const GameApp::SeatOrders plans = GameApp::PromptedByHint(seat, [](const CommonLogic::OrderRequest& _request)
+                                                              { return _request.kind == CommonLogic::OrderKind::SetPlan; });
+    CommonLogic::OrderRequest plan;
+    plan.kind = CommonLogic::OrderKind::SetPlan;
+    CommonLogic::OrderRequest build;
+    build.kind = CommonLogic::OrderKind::Build;
+    Assert::IsTrue(plans.Submit(plan, CommonLogic::OrderOrigin::Player).has_value());
+    Assert::IsTrue(plans.Submit(build, CommonLogic::OrderOrigin::Player).has_value());
+    Assert::IsTrue(origins == std::vector<CommonLogic::OrderOrigin>{CommonLogic::OrderOrigin::Hint, CommonLogic::OrderOrigin::Player});
   }
 
   TEST_METHOD(AHintsJumpOpensTheFreeSiteItNames)

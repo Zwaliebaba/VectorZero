@@ -119,7 +119,7 @@ public:
     return m_send.Request();
   }
   /// Whether the sheet on screen is the one a chamberlain's hint opened, still open on what the hint named:
-  /// what is sent from it was prompted by the hint (C-01, D277). A sheet closed, or opened another way,
+  /// what is sent from it was prompted by the hint (C-01, D280). A sheet closed, or opened another way,
   /// is not.
   [[nodiscard]] bool HintPrompts() const noexcept;
   /// Whether the governed colony's plan sheet is open (SB.9).

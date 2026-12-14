@@ -69,14 +69,19 @@ struct SeatOrders
   }
 };
 
-/// _orders, with what the player would have begun counted as a chamberlain's hint's: sent from a sheet
-/// the hint opened (C-01, D277). An order a card began keeps its card's origin.
-[[nodiscard]] inline SeatOrders PromptedByHint(SeatOrders _orders)
+/// _orders, with what the player would have begun counted as a chamberlain's hint's: sent from a screen
+/// the hint opened (C-01, D280). With _which, only the orders it names are; without, every one. An order
+/// a card began keeps its card's origin.
+[[nodiscard]] inline SeatOrders PromptedByHint(SeatOrders _orders, std::function<bool(const CommonLogic::OrderRequest&)> _which = {})
 {
   if (_orders.submit)
   {
-    _orders.submit = [submit = std::move(_orders.submit)](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin _origin)
-    { return submit(_request, _origin == CommonLogic::OrderOrigin::Player ? CommonLogic::OrderOrigin::Hint : _origin); };
+    _orders.submit = [submit = std::move(_orders.submit), which = std::move(_which)](const CommonLogic::OrderRequest& _request,
+                                                                                     CommonLogic::OrderOrigin _origin)
+    {
+      const bool prompted = _origin == CommonLogic::OrderOrigin::Player && (!which || which(_request));
+      return submit(_request, prompted ? CommonLogic::OrderOrigin::Hint : _origin);
+    };
   }
   return _orders;
 }

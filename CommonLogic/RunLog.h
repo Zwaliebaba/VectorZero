@@ -42,7 +42,7 @@ struct VisitRecord
   std::int32_t endUtcOffsetMinutes = 0;
 };
 
-/// What prompted an order the seat sent (C-01, D264, D277): the player unprompted, or a card on the
+/// What prompted an order the seat sent (C-01, D264, D280): the player unprompted, or a card on the
 /// seat's screens. A stream card is an offer (D120), a governor's request is a request (SB.6), a
 /// situation's card, the raid's among them, is a report, and a chamberlain's hint that opened the
 /// sheet the order was sent from is a hint (D118).
@@ -58,7 +58,7 @@ enum class OrderOrigin : std::uint8_t
 inline constexpr std::uint8_t ORDER_ORIGIN_COUNT = 5;
 
 /// Whether a choice began from a report, a card the seat was shown, or from the player, or from a
-/// chamberlain's hint that opened the sheet it was made on (C-01, D277).
+/// chamberlain's hint that opened the sheet it was made on (C-01, D280).
 enum class ChoiceOrigin : std::uint8_t
 {
   Report = 0,
