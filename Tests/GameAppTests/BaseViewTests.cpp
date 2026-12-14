@@ -2384,6 +2384,37 @@ public:
     Assert::AreEqual(std::wstring(L"ALL CLEAR"), GameApp::AttentionText(GameApp::AttentionCount(GameApp::RailCards(base))));
   }
 
+  // C-05, D265: with nothing needing the player and offers open, the panel's heading reads all clear and a
+  // line under it says how many offers are open; with none, all clear alone; with a decision, its count.
+  TEST_METHOD(AllClearSaysHowManyOffersAreOpen)
+  {
+    Assert::AreEqual(std::wstring(L"1 offer is open."), GameApp::OffersOpenText(1));
+    Assert::AreEqual(std::wstring(L"2 offers are open."), GameApp::OffersOpenText(2));
+    const auto offer = [](std::wstring _title)
+    {
+      RailItem item = Item(RailSection::Offer, std::move(_title));
+      item.expires = true;
+      return item;
+    };
+    BaseHarness harness(BASE_TABLET);
+    std::vector<RailItem> extra = {offer(L"A trader offers propellant"), offer(L"A derelict near Marrow")};
+    harness.AmendBase([&extra](BaseSnapshot& _base) { _base.rail.insert(_base.rail.end(), extra.begin(), extra.end()); });
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"ALL CLEAR") && harness.Shows(L"2 offers are open."));
+    Assert::IsTrue(harness.Shows(L"OFFERS"), L"Their group's heading");
+    extra.pop_back();
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"1 offer is open."));
+    extra.clear();
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"ALL CLEAR"));
+    Assert::IsFalse(harness.ShowsStarting(L"1 offer") || harness.ShowsStarting(L"2 offers"), L"No offers: all clear alone");
+    extra = {offer(L"A trader offers propellant"), Item(RailSection::Decision, L"Unknown ships")};
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"1 NEEDS YOU"));
+    Assert::IsFalse(harness.Shows(L"1 offer is open."), L"Only under all clear");
+  }
+
   // C-05, D265: a new offer does not open the folded panel, which opens only when more needs the player.
   TEST_METHOD(ANewOfferDoesNotOpenTheFoldedPanel)
   {

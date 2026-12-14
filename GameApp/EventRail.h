@@ -81,6 +81,11 @@ struct RailCard
 /// "ALL CLEAR", "1 NEEDS YOU", "3 NEED YOU".
 [[nodiscard]] std::wstring AttentionText(std::size_t _attention);
 
+/// How many open offers the cards hold (D265), and the line that says so under "All clear": "1 offer is
+/// open.", "2 offers are open.".
+[[nodiscard]] std::size_t OfferCount(std::span<const RailCard> _cards) noexcept;
+[[nodiscard]] std::wstring OffersOpenText(std::size_t _offers);
+
 /// The Lab's queue as the rail's "coming up": each item, when it is researched, and a jump to the Lab
 /// (ADR-031, ADR-042). Empty where no Lab stands.
 [[nodiscard]] std::vector<RailItem> ResearchRailItems(const BaseSnapshot& _base);

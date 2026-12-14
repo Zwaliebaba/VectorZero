@@ -2557,6 +2557,23 @@ public:
     Assert::IsFalse(bench.Shows(name + L" expedition"));
   }
 
+  // C-05, D265: on a phone, the bar under the map says all clear with the offers open, terse, on one line.
+  TEST_METHOD(ThePhonesBarCountsOpenOffersUnderAllClear)
+  {
+    SystemBench bench(SYSTEM_PHONE);
+    CommonLogic::OpportunityReport derelict;
+    derelict.opportunity = 3;
+    derelict.region = SystemBench::REGION;
+    derelict.offer.kind = CommonLogic::OpportunityKind::Derelict;
+    derelict.offer.state = CommonLogic::OpportunityState::Open;
+    derelict.offer.origin = bench.marrow;
+    derelict.offer.offered = bench.now - SimDuration::Hours(1);
+    derelict.offer.expires = bench.now + SimDuration::Hours(15);
+    bench.Hear(derelict, bench.now);
+    bench.OnTheMap();
+    Assert::IsTrue(bench.ShowsStarting(L"ALL CLEAR · 1 OFFER   "), L"One offer, and nothing due");
+  }
+
   // C-03, D51: a colony founded in another group first reports by its daily summary, the first after the
   // founding, heard after the light from it; nothing once it has reported, or for a founding at home.
   TEST_METHOD(AColonysFirstReportIsItsFirstSummaryHeard)

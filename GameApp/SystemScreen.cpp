@@ -89,6 +89,9 @@ constexpr NeuronClient::WidgetId MEMBERS_POPOVER = NeuronClient::MakeId("card-me
   }
 }
 
+/// Wider than any line, so that a measure does not wrap.
+constexpr float UNWRAPPED_PIXELS = 1.0e7f;
+
 /// What the expedition lacks, in words (C-03): "Short 19 propellant.", "Short 12 materials and 19 propellant.".
 [[nodiscard]] std::wstring ShortText(std::int64_t _materialsTenths, std::int64_t _propellantTenths)
 {
@@ -1053,7 +1056,20 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     // nothing is due.
     const auto next = std::ranges::find(cards, RailHeading::NextNews, &RailCard::heading);
     const std::wstring due = next != cards.end() && !next->when.empty() ? L" · NEXT NEWS " + next->when : std::wstring();
-    const std::wstring word = std::format(L"{}{}   {}", AttentionText(attention), due, m_railOpen ? L"▾" : L"▴");
+    // All clear with offers open, how many, where the bar has room for it beside the next news; the bar
+    // stays one terse line, and the next news keeps its place first (C-05, D265).
+    const std::size_t offers = OfferCount(cards);
+    const std::wstring arrow = m_railOpen ? L"▾" : L"▴";
+    std::wstring word = std::format(L"{}{}   {}", AttentionText(attention), due, arrow);
+    if (attention == 0 && offers > 0)
+    {
+      const std::wstring withOffers =
+        std::format(L"{} · {} OFFER{}{}   {}", AttentionText(attention), offers, offers == 1 ? L"" : L"S", due, arrow);
+      if (_ui.Measure(withOffers, _ui.Body(), UNWRAPPED_PIXELS).width <= railBar.Width() - 2.0f * _ui.SpacingPixels())
+      {
+        word = withOffers;
+      }
+    }
     m_layout.rail = railSheet ? Rect{railArea.left, railArea.top, railBar.right, railBar.bottom} : railBar;
     if (_ui.Button(NeuronClient::MakeId("system-rail-sheet"), railBar, word,
                    attention > 0 ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet))
