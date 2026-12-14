@@ -97,7 +97,7 @@ Partly answered and still listed: Q4 (policy, summaries and requests: D110, D112
 
 **How it plays.** Day 30, 08:00: a raid is inbound for Marrow, and the Deep array has fixed where it left from, a base 0.5 AU off, four minutes of light. The player queues three guard ships, 30 materials and 12 hours each, and leaves. Day 31, 22:30: the yard finished at 20:00. The send sheet offers "Strike the base. Arrives day 33, about 23:00. About 6 propellant. If outnumbered: turn back." Sent. Day 34, 08:00: the mark reads "arrived, day 33 23:04"; the report gives the outcome, when it happened and what the force knew.
 
-**The five statements.** 1, distance is time: served; two days out, news four minutes old. 2, intent before events: served; the operation is the design's own form of it. 3, age and source: served; D40's dated marks. 4, the game waits: **traded in part.** Recurring raids are pressure; D120 set them aside for A, and D150 set the strikable base aside for B. The new evidence is the day-84 run, and the stage is C, not B. Walls that fight alone and one sack (D135, D167) keep the night safe. 5, few rules: served; no new rule.
+**The five statements.** 1, distance is time: served; two days out, news four minutes old. 2, intent before events: served; the operation is the design's own form of it. 3, age and source: served; D40's dated marks. 4, the game waits: **traded in part.** Recurring raids are pressure; D120 set them aside for A, and D150 set the strikable base aside for B. The new evidence is the day-84 run, and this is C, not B. Walls that fight alone and one sack (D135, D167) keep the night safe. 5, few rules: served; none is new.
 
 **Cost.** Now: one documents PR and three owner's decisions (the stage, its gate's question, whether the two set-asides lapse after B). Built (Judged): six to eight PRs reaching the scenario's rules, the save and screens. The Operation order is already on the wire.
 
@@ -137,7 +137,7 @@ Partly answered and still listed: Q4 (policy, summaries and requests: D110, D112
 - **Smallest.** Prune the six partly answered entries. Documents only.
 - **Recommended.** The smallest, and the answer table of section 3 put to the owner, Q18 first.
 
-**How it plays (Q18 as "layout").** Day 14, 17:00: the settler's send sheet offers Marrow, founding on day 20, and Tessaly Reach, "lands day 45 12:01, 4 h 49 of light". A player who takes Tessaly founds on day 47 at 12:01 and hears of it at 16:50. A request drafted there at 09:00 is heard at 13:49 and answered no sooner than 18:38. Nobody can run that colony by hand, and no thrust setting was needed to make it so.
+**How it plays (Q18 as "layout").** Day 14, 17:00: the settler's send sheet offers Marrow, founding on day 20, and Tessaly Reach, "lands day 45 12:01, 4 h 49 of light". A player who takes Tessaly founds on day 47 at 12:01 and hears of it at 16:50. A request drafted there at 09:00 is heard at 13:49 and answered no sooner than 18:38. Nobody runs that colony by hand, and no thrust setting made it so.
 
 **The five statements.** 1: served, by the map and not by a dial. 2: served; standing answers become necessary at Tessaly. 3: served. 4: served; a nine-hour round trip rewards nobody for hovering. 5: served; no rule is added.
 
