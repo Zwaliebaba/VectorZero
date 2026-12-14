@@ -76,10 +76,10 @@ None of these changes the save. The order is the producer's from the review, and
 | C-05 | Offers in a group of their own, uncounted | P-04; D265; D290 | screens | C-01, C-03 | done, on `claude/plan-c05` |
 | C-06 | The siege's card for its whole length, and one for the recovery; the raid in words on the map | P-08; D163; D284 | screens | | done, on `claude/plan-c06` |
 | C-07 | A line for a survey's result and for a settler's landing | P-06 | screens | | open |
-| C-08 | The raid that never came: a lost contact is not read as inbound (D55 as amended) | defect | the core | before the cut, or not until G1B has closed | open |
-| C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12 | screens | | open |
-| C-10 | The Lab lists only the items whose rule exists | P-02; D266 | screens | | open |
-| C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275 | screens, text only | N-03, C-06 | open |
+| C-08 | The raid that never came: a lost contact is not read as inbound (D55 as amended) | defect | the core | before the cut, or not until G1B has closed | done, `claude/plan-c08` |
+| C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12; D289 | screens | | done, on `claude/plan-c09` |
+| C-10 | The Lab lists only the items whose rule exists | P-02; D266; D287 | screens | | done, `claude/plan-c10` |
+| C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275; D288 | screens, text only | N-03, C-06 | done, `claude/plan-c11` |
 | C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `UIImprovementReview.md:85`, `:87`; P-21 | the owner, hardware | | open |
 | C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | everything above that is going in | open |
 

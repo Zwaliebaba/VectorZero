@@ -210,6 +210,11 @@ void DugInText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& _f
   _item.jump = SiteJump(_hint, _feed);
 }
 
+/// The story's premise, as the player reads it at the first sitting (D277; Game/Story.md, section 3).
+constexpr std::wstring_view PREMISE =
+  L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
+  L"ships are still out there, dark, where they stopped.";
+
 } // namespace
 
 RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday)
@@ -240,6 +245,12 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
   case HintKind::FirstBuild:
     item.title = L"Your first build: a Shipyard";
     item.detail = L"On a free site. It builds ships, starting with a survey ship.";
+    // The story's premise (C-11, D277), in a block of its own above the hint, at the first sitting
+    // while nothing has yet been ordered, so that it needs no saved flag (Game/Story.md, section 6).
+    if (_feed.view != nullptr && _feed.view->Orders().empty())
+    {
+      item.lead = PREMISE;
+    }
     item.jump = SiteJump(_hint, _feed);
     break;
   case HintKind::StandingAnswer:

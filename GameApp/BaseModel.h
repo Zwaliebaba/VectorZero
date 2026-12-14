@@ -18,6 +18,7 @@
 #include <functional>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -290,6 +291,7 @@ struct RailItem
   bool expires = false;                          // Decision: decideBy is when an offer expires (D120, ADR-033)
   std::optional<CommonLogic::SimTime> lightLeft; // a fact from a distance: its age runs from here
   RailJump jump;
+  std::wstring lead; // a block of its own above the title, muted: the story's premise on the first hint (C-11)
 };
 
 /// A governed colony's plan as the seat knows it (D101, SB.5, SB.9): from the seat's own records of its
@@ -409,6 +411,8 @@ struct AnswerChoice
   CommonLogic::Response response = CommonLogic::Response::StandTo;
   std::wstring name;
   std::wstring line;
+  std::wstring does; // drawn when it is chosen (Interface.md 5.4, 5.9)
+  std::wstring risk;
   bool standing = false; // the region's standing order, as the seat knows it
 };
 
@@ -420,6 +424,7 @@ struct AnswerOffer
   std::uint32_t situation = 0; // its index in the seat's view's Situations()
   CommonLogic::SituationKind kind = CommonLogic::SituationKind::UnknownContactInbound;
   std::wstring title;    // "Unknown ships heading for Cradle"
+  std::wstring have;     // "At Cradle: Shield 1 · no guard ship.": what the place has, as last reported (5.4)
   std::wstring facts;    // "Strength 1 to 2, burning hard. Could reach Cradle from Thu 10:31."
   std::wstring question; // "How should Cradle meet them?"
   std::array<AnswerChoice, CommonLogic::RESPONSES_PER_SITUATION> choices;
@@ -475,6 +480,23 @@ struct RequestCard
 
 /// The few words that say why _offer may not be researched: "Needs Lab 2.", "Needs Settler ship first."
 [[nodiscard]] std::wstring ResearchRefusalText(const ResearchOffer& _offer, const BaseSnapshot& _base);
+
+/// What the Lab says once research has ended (D109): when the tree is done, and when every item it
+/// lists is researched (ResearchEnded).
+inline constexpr std::wstring_view RESEARCH_ENDED_TEXT = L"Every item is researched.";
+
+/// Whether the Lab lists _item (D266, P-02): only an item whose rule exists in the build. The six are
+/// the settler ship, the freighter and the guard ship, which their ships need (ShipKind); the
+/// freighter again, Deep array and Dug-in defences, which the Shipyard, the Array and the Shield need
+/// from a level on (ResearchNeededFor); and the Governor's charter, which a founding in another bound
+/// group needs (D90). The seven others are hidden until a rule backs them; the research tree and the
+/// save still hold them.
+[[nodiscard]] bool LabListsItem(CommonLogic::ResearchItem _item) noexcept;
+
+/// Whether research has ended as the Lab shows it: _offers, the items it lists, are some, and every
+/// one is researched. The tree's own end (D109) needs all thirteen, and the seven it does not list are
+/// never offered, so the Lab ends with the six (P-02; the owner's decision, D287).
+[[nodiscard]] bool ResearchEnded(std::span<const ResearchOffer> _offers) noexcept;
 
 /// The few words that say why _option may not be sent: "It is a survey ship: it cannot found."
 [[nodiscard]] std::wstring SendRefusalText(const SendOption& _option);

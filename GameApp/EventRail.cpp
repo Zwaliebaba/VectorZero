@@ -106,6 +106,7 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
 [[nodiscard]] RailCard CardOf(const RailItem& _item, SimTime _now, CommonLogic::SimDuration _startSinceMonday)
 {
   RailCard card;
+  card.lead = _item.lead;
   card.title = _item.title;
   card.detail = _item.detail;
   card.jump = _item.jump;
@@ -453,6 +454,10 @@ float EventRail::CardHeight(const NeuronClient::Ui& _ui, const RailCard& _card, 
   const TextStyle small = Small(_ui, NeuronClient::FontWeight::Bold);
   const TextStyle regular = Small(_ui, NeuronClient::FontWeight::Regular);
   float height = 2.0f * padding;
+  if (!_card.lead.empty())
+  {
+    height += _ui.Measure(_card.lead, _ui.Body(), textWidth).height + padding;
+  }
   height += _ui.Measure(_card.title, {_ui.Body().emPixels, NeuronClient::FontWeight::Bold}, textWidth).height;
   if (!_card.detail.empty())
   {
@@ -508,6 +513,16 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   const int timeLines = TimeLinesOf(_ui, _card, textWidth, smallBold, smallRegular);
   const float timeTop = _area.bottom - padding - static_cast<float>(timeLines) * lineHeight;
   const TextStyle title = {_ui.Body().emPixels, NeuronClient::FontWeight::Bold};
+  if (!_card.lead.empty())
+  {
+    // A block of its own above the title, muted, and set apart from it by a gap (C-11). The strip grows
+    // to hold it (StripHeight); where the screen is too short for even that, the title keeps the room.
+    const float leadHeight = _ui.Measure(_card.lead, _ui.Body(), textWidth).height;
+    if (y + leadHeight + padding + lineHeight <= timeTop + 0.5f)
+    {
+      y += _ui.Label({textLeft, y, textRight, timeTop}, _card.lead, _ui.Body(), theme.mutedText) + padding;
+    }
+  }
   float titleRight = textRight;
   if (isNew)
   {
@@ -594,9 +609,21 @@ float EventRail::Width(const NeuronClient::Ui& _ui, float _screenWidthPixels) co
   return m_collapsed ? _ui.TargetPixels() + _ui.SpacingPixels() : ColumnWidth(_ui, _screenWidthPixels);
 }
 
-float EventRail::Height(const NeuronClient::Ui& _ui) const noexcept
+float EventRail::Height(const NeuronClient::Ui& _ui, float _widthPixels) const
 {
-  return m_collapsed ? _ui.TargetPixels() + _ui.SpacingPixels() * 0.5f : StripHeight(_ui);
+  return m_collapsed ? _ui.TargetPixels() + _ui.SpacingPixels() * 0.5f : StripHeight(_ui, _widthPixels);
+}
+
+float EventRail::StripHeight(const NeuronClient::Ui& _ui, float _widthPixels) const
+{
+  const float fixed = StripHeight(_ui);
+  if (!m_leadCard.has_value())
+  {
+    return fixed;
+  }
+  // The strip's card width, as Show lays it out, and the card's height there, lead and all (C-11).
+  const float cardWidth = std::min(_ui.Pixels(STRIP_CARD_WIDTH_MILLIMETERS), _widthPixels - 2.0f * _ui.SpacingPixels());
+  return std::max(fixed, _ui.TargetPixels() + CardHeight(_ui, *m_leadCard, cardWidth) + _ui.Pixels(CARD_GAP_MILLIMETERS));
 }
 
 std::size_t AttentionCount(std::span<const RailCard> _cards) noexcept
@@ -623,6 +650,8 @@ std::wstring AttentionText(std::size_t _attention)
 void EventRail::Prepare(const BaseSnapshot& _base)
 {
   const std::vector<RailCard> cards = RailCards(_base);
+  const auto lead = std::ranges::find_if(cards, [](const RailCard& _card) { return !_card.lead.empty(); });
+  m_leadCard = lead != cards.end() ? std::optional<RailCard>{*lead} : std::nullopt;
   const std::size_t attention = AttentionCount(cards);
   if (m_attention.has_value() && attention > *m_attention)
   {

@@ -101,7 +101,7 @@ Research costs Lab time and goods, and a higher level of the Lab opens a branch'
 
 **Set aside:** one list in a fixed order, which gives no choice of order; and five or six smaller branches.
 
-**Decided (D109). Research ends.** Once the tree is done, the Lab's work is over, and it can be torn down to free its site. By then the decisions have moved up a level, to regions, propellant and campaigns (D51's rule of scale).
+**Decided (D109). Research ends.** Once the tree is done, the Lab's work is over, and it can be torn down to free its site. By then the decisions have moved up a level, to regions, propellant and campaigns (D51's rule of scale). The Lab lists only the items whose rule exists (D266), so for the player the tree is done once those are researched. The Lab then says "Every item is researched.", while the core's own count of the whole tree is unchanged (D287).
 
 **What it costs.** A Lab with nothing to do, and a universe with no endless research.
 
@@ -396,6 +396,15 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 - **On the map,** a raided contact is named RAIDERS. Its line reads "inbound for Cradle · Day 4 09:42" while it is inbound, with the same hour as its decision's card, and then "besieging Cradle". Once its raid is over, its course and corridor are no longer drawn. The home base's line reads "under siege since …", then "recovering until …", then "live".
 
 **Why.** When the day-5 scout reached an undefended Cradle and laid siege, the rail called the raid over while Cradle was under siege.
+
+**Decided (D289). The threat's sheet says what each answer needs and what it costs, and standing orders have a place at rest.** These are the owner's choices of 14 December 2026, for C-09.
+- **What you have there.** The sheet's first line says what the struck place has, from the last reports: "At Cradle: no Shield · no guard ship.", "At Cradle: Shield 1 · no guard ship.", or "… · guard strength 3." The Shield clause is left out where no report of the outpost exists. The line predicts nothing.
+- **What each answer costs.** Raise the alert: "Ships stay in port; Cradle makes a quarter less." The share is the alert's own output ("half" at 50%, otherwise a percentage). Pay them to leave: "Raiders take 40 materials and go." Its price is the one the siege's card names (D284).
+- **What it would do now.** Where an answer needs a guard and the place has none, its line says so: "Now it would raise the alert: no guard there." A guard not yet reported counts as none.
+- **The chosen answer** opens to what it does and what it risks.
+- **At rest,** the home base carries one line, "Standing orders · Raise the alert ›", that opens the standing orders' sheet. The name is the region's standing answer to unknown ships.
+
+**Why.** The sheet did not say that an answer needs a guard ship, did not show what raising the alert costs, and did not name the Shield; and the standing orders could be opened only from a threat (P-12).
 
 **Decided (D167). After a sack at home, the raiders leave with their plunder, and the raid closes as "sacked".** There is one sack, and the siege ends with it. The rail's card reads "Raid on Cradle: over — sacked" and says what the raiders took. This applies to the overhaul's bases only, as D135 does; Arden's homes keep their siege.
 

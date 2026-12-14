@@ -459,9 +459,19 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
   }
   y += spacing * 0.5f;
 
-  // Each branch (D108), with what it has researched and its next item: what it costs and takes, and
-  // Research, or why not. Where they do not all fit, as on a phone, the tab pages by branch as the rail
-  // pages by card, and a line under the last says how many are below it (D205, C-04).
+  // Research has ended once every item the Lab lists is researched (D109, D266): it says so, and no
+  // branch is drawn.
+  if (ResearchEnded(_research))
+  {
+    m_firstBranch = 0;
+    _ui.Label({_area.left, y, _area.right, _area.bottom}, RESEARCH_ENDED_TEXT, _ui.Body(), theme.mutedText);
+    return;
+  }
+
+  // Each branch (D108) with an item the Lab lists (D266), with what it has researched and its next
+  // item: what it costs and takes, and Research, or why not. Where they do not all fit, as on a phone,
+  // the tab pages by branch as the rail pages by card, and a line under the last says how many are
+  // below it (D205, C-04).
   struct Branch
   {
     CommonLogic::ResearchBranch branch = CommonLogic::ResearchBranch::Reach;
@@ -469,10 +479,12 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
     std::size_t researched = 0;
     const ResearchOffer* next = nullptr;
   };
-  std::array<Branch, 4> branches = {Branch{CommonLogic::ResearchBranch::Reach}, Branch{CommonLogic::ResearchBranch::Sight},
-                                    Branch{CommonLogic::ResearchBranch::Drive}, Branch{CommonLogic::ResearchBranch::Guard}};
-  for (Branch& branch : branches)
+  std::vector<Branch> branches;
+  branches.reserve(4);
+  for (const CommonLogic::ResearchBranch kind : {CommonLogic::ResearchBranch::Reach, CommonLogic::ResearchBranch::Sight,
+                                                 CommonLogic::ResearchBranch::Drive, CommonLogic::ResearchBranch::Guard})
   {
+    Branch branch{kind};
     for (const ResearchOffer& offer : _research)
     {
       if (offer.branch != branch.branch)
@@ -488,6 +500,10 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
       {
         branch.next = &offer;
       }
+    }
+    if (branch.items > 0)
+    {
+      branches.push_back(branch);
     }
   }
   const float glyph = smallBold.emPixels;

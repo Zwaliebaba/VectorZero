@@ -554,6 +554,33 @@ public:
     Assert::IsFalse(sheet.standingLands.empty());
   }
 
+  TEST_METHOD(TheSheetSaysWhatEachAnswerNeedsAndCosts)
+  {
+    // C-09 (P-12): on day 3, with Shield 1 and no guard ship at Cradle, the sheet says what Cradle has,
+    // what raising the alert costs, and that scouting or meeting them outside needs a guard. The
+    // chosen answer opens to what it does and risks (Interface.md 5.4).
+    RaidBench bench;
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.body = bench.cradle;
+    report.region = RaidBench::REGION;
+    report.state.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Defenses)] = 1;
+    CommonLogic::Message heard;
+    heard.payload = report;
+    bench.view.Receive(heard, bench.situation.opened);
+    const GameApp::AnswerOffer sheet =
+      GameApp::AnswerOfferFor(bench.Feed(), bench.Orders(), 0, RaidBench::START).value_or(GameApp::AnswerOffer{});
+    Assert::AreEqual(std::wstring(L"At Cradle: Shield 1 · no guard ship."), sheet.have);
+    Assert::AreEqual(std::wstring(L"Ships stay in port; Cradle makes a quarter less."), sheet.choices[0].line);
+    Assert::AreEqual(std::wstring(L"Now it would raise the alert: no guard there."), sheet.choices[1].line, L"Scout them");
+    Assert::AreEqual(std::wstring(L"Now it would raise the alert: no guard there."), sheet.choices[2].line, L"Meet them outside");
+    for (const GameApp::AnswerChoice& choice : sheet.choices)
+    {
+      Assert::IsFalse(choice.does.empty() || choice.risk.empty(), choice.name.c_str());
+    }
+    Assert::IsTrue(sheet.choices[0].does.find(L"Cradle makes a quarter less") != std::wstring::npos);
+  }
+
   TEST_METHOD(AnAnswerAndAStandingOrderAreTheSeatsOrders)
   {
     RaidBench bench;
@@ -645,7 +672,7 @@ public:
 
   // The scout reaches Cradle and lays siege, priced as the governor quotes buying it off (D63, D75):
   // the inbound situation ended, the siege open, and Cradle reporting it.
-  static SimTime LaySiege(RaidBench& _bench, std::int64_t _priceTenths, CommonLogic::Situation& _siege)
+  static SimTime LaySiege(RaidBench& _bench, std::int64_t _priceTenths, CommonLogic::Situation& _siege, bool _answered = true)
   {
     const SimTime arrived = _bench.situation.opened + SimDuration::Hours(20);
     CommonLogic::Situation inbound = _bench.situation;
@@ -657,7 +684,10 @@ public:
     _siege.contact = RaidBench::SCOUT;
     _siege.opened = arrived;
     _siege.actBy = arrived + SimDuration::Hours(CommonLogic::ASSAULT_ACT_BY_HOURS);
-    _siege.applied = CommonLogic::Response::Hold;
+    if (_answered)
+    {
+      _siege.applied = CommonLogic::Response::Hold;
+    }
     _siege.buyOffPriceTenths = _priceTenths;
     _bench.Hear(_siege);
     CommonLogic::SettlementReport besieged;
@@ -716,6 +746,27 @@ public:
     Assert::IsTrue(ComparedPrice(bench, siege) == std::optional<std::int64_t>{40});
     Assert::IsTrue(GameApp::BuyOffPriceMaterials(bench.Feed(), bench.cradle) == ComparedPrice(bench, siege));
     Assert::IsTrue(card != doubled.end() && card->detail.find(L"(40 materials)") != std::wstring::npos);
+
+    // C-09: the answer sheet's Pay them to leave states the same price, on its line and in what it does.
+    // The same doubled siege before standing orders have answered it, as its sheet offers it.
+    RaidBench open;
+    CommonLogic::Situation unanswered;
+    open.later = LaySiege(open, 400, unanswered, false) + SimDuration::Minutes(5);
+    Assert::IsTrue(GameApp::BuyOffPriceMaterials(open.Feed(), open.cradle) == std::optional<std::int64_t>{40});
+    const auto readings = open.view.Situations();
+    const auto found = std::ranges::find_if(readings, [&](const CommonLogic::SituationReading& _reading)
+                                            { return _reading.report.situation.id == unanswered.id; });
+    Assert::IsTrue(found != readings.end());
+    const auto index = static_cast<std::uint32_t>(found - readings.begin());
+    const GameApp::AnswerOffer sheet =
+      GameApp::AnswerOfferFor(open.Feed(), open.Orders(), index, RaidBench::START).value_or(GameApp::AnswerOffer{});
+    const auto buyOff = std::ranges::find(sheet.choices, CommonLogic::Response::BuyThemOff, &GameApp::AnswerChoice::response);
+    Assert::IsTrue(buyOff != sheet.choices.end(), L"The sheet offers paying them off");
+    if (buyOff != sheet.choices.end())
+    {
+      Assert::AreEqual(std::wstring(L"Raiders take 40 materials and go."), buyOff->line);
+      Assert::IsTrue(buyOff->does.find(L"pays 40 materials") != std::wstring::npos, buyOff->does.c_str());
+    }
   }
 
   TEST_METHOD(AfterTheSackCradleRecoversUntilOutputReturns)
@@ -802,6 +853,54 @@ public:
     bench.later = *siege.ended + SimDuration::Hours(1);
     const std::optional<GameApp::RaidTag> spent = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
     Assert::IsTrue(spent.has_value() && spent->spent && spent->line.empty());
+  }
+
+  TEST_METHOD(TheFirstInboundRaidCarriesTheStorysPlantedLine)
+  {
+    // C-11 (Game/Story.md, section 6): the one planted line rides on the first inbound raid the seat
+    // heard of, the day-3 scout, and on no raid after it.
+    RaidBench bench;
+    constexpr std::wstring_view PLANTED = L"It answers with the call sign of a ship of the first expedition.";
+    Assert::AreEqual(std::wstring(PLANTED), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).planted);
+
+    constexpr CommonLogic::ForceId SECOND{2};
+    CommonLogic::Situation later = bench.situation;
+    later.id = bench.situation.id + 1;
+    later.contact = SECOND;
+    later.opened = bench.situation.opened + SimDuration::Days(6);
+    later.actBy = later.opened + SimDuration::Hours(32);
+    bench.Hear(later);
+    bench.later = later.opened + SimDuration::Minutes(10);
+    const std::optional<GameApp::RaidTag> second = GameApp::RaidWords(bench.Feed(), SECOND);
+    Assert::IsTrue(second.has_value() && second->name == L"RAIDERS");
+    Assert::IsTrue(second.value_or(GameApp::RaidTag{}).planted.empty(), L"A later raid carries no planted line");
+    Assert::AreEqual(std::wstring(PLANTED), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).planted);
+  }
+
+  TEST_METHOD(TheFirstHintCarriesThePremiseUntilAnOrderIsSent)
+  {
+    // C-11 (D277; Game/Story.md, section 6): the premise is read on the first hint, while nothing has
+    // yet been ordered, so that it needs no saved flag; the first order sent retires it.
+    RaidBench bench;
+    CommonLogic::ChamberlainHint first;
+    first.kind = CommonLogic::HintKind::FirstBuild;
+    first.point = CommonLogic::HintPoint::Module;
+    first.module = CommonLogic::ModuleKind::Shipyard;
+    constexpr std::wstring_view HOW = L"On a free site. It builds ships, starting with a survey ship.";
+    const RailItem before = GameApp::HintRailItem(first, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Your first build: a Shipyard"), before.title);
+    Assert::AreEqual(std::wstring(L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
+                                  L"ships are still out there, dark, where they stopped."),
+                     before.lead, L"The premise, in a block of its own");
+    Assert::AreEqual(std::wstring(HOW), before.detail, L"The instruction, apart from it");
+
+    CommonLogic::Order order;
+    order.id = 1;
+    order.kind = CommonLogic::OrderKind::AnswerRequest;
+    bench.view.Record(order, {});
+    const RailItem after = GameApp::HintRailItem(first, bench.Feed(), RaidBench::START);
+    Assert::IsTrue(after.lead.empty(), L"The first order retires the premise");
+    Assert::AreEqual(std::wstring(HOW), after.detail);
   }
 
   TEST_METHOD(ASiegesSackAndOutputsReturnFollowFromWhatTheSeatHeard)
