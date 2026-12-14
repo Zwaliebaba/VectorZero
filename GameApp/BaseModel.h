@@ -171,11 +171,13 @@ struct BaseShip
 
 /// What the send sheet is opened on (SA.3, D166): a ship, a destination, or both. From the ships
 /// strip it names the ship; from the system map's "Send a ship here" it names the body; the sheet then
-/// offers every send that fits.
+/// offers every send that fits. A hint that names a body lists its sends there first, and the rest after
+/// them (C-04).
 struct SendRequest
 {
   std::optional<std::uint32_t> ship;
   std::optional<CommonLogic::BodyId> to;
+  std::optional<CommonLogic::BodyId> first;
 };
 
 /// One way to send one ship (SA.3): where, on what errand, and when it would land and what it would
@@ -266,6 +268,11 @@ struct RailJump
   std::optional<CommonLogic::BodyId> body;
   // A chamberlain's hint's (D118): what is sent from the sheet it opens was prompted by it (C-01, D280).
   bool fromHint = false;
+  // A site's sheet opened on the next level of this module (C-04): chosen among a free site's offers, and
+  // on a built Shipyard's or Lab's Upgrade tab. Nothing for a jump that only opens the site.
+  std::optional<ModuleKind> module;
+  // A ship's send sheet that lists its sends to this body first (C-04): the body a hint names.
+  std::optional<CommonLogic::BodyId> to;
 
   [[nodiscard]] friend bool operator==(const RailJump&, const RailJump&) noexcept = default;
 };

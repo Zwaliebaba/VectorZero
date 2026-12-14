@@ -1326,6 +1326,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     CommonLogic::TrackReport report;
     CommonLogic::TrackAssessment assessment;
     Color color;
+    bool spent = false; // its raid is over: no course or corridor is drawn (C-06)
   };
   std::vector<TrackDrawn> tracks;
   std::optional<std::pair<std::uint32_t, CommonLogic::SimTime>> newest; // the contact held most recently in view
@@ -1342,9 +1343,20 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     mark.name = Upper(trader ? std::wstring(L"Trader's ship") : caption.name);
     // In words and times: what it could reach and when, or how it went dark and how long ago (M44).
     mark.line = caption.tagLine.empty() ? std::wstring(LookOf(assessment.state).word) : caption.tagLine;
+    // A raid is told in words (C-06): "RAIDERS", inbound for a place, then besieging it.
+    const std::optional<RaidTag> raid = trader ? std::nullopt : RaidWords(_feed, track.contact);
+    if (raid.has_value())
+    {
+      mark.name = raid->name;
+      if (!raid->line.empty())
+      {
+        mark.line = raid->line;
+      }
+    }
     mark.priority = std::ranges::find(deciding, track.contact.index) != deciding.end() ? ScenePriority::Decision : ScenePriority::HomeGroup;
     marks.push_back(std::move(mark));
-    tracks.push_back({track.Current().report, assessment, trader ? MARK_TRADER_COLOR : MARK_CONTACT_COLOR});
+    tracks.push_back(
+      {track.Current().report, assessment, trader ? MARK_TRADER_COLOR : MARK_CONTACT_COLOR, raid.has_value() && raid->spent});
     if (m_pendingNewestContact && assessment.state == CommonLogic::TrackState::Held &&
         (!newest.has_value() || assessment.lastSeen > newest->second))
     {
@@ -1590,6 +1602,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     input.pixelsPerMillimeter = perMillimeter;
     input.starName = CommonLogic::IsValen(brief.system) ? L"Valen" : L"Arden";
     input.home = home;
+    if (home.has_value())
+    {
+      input.homeLine = HomeBaseLine(_feed, *home); // under siege, or recovering (C-06)
+    }
     input.seatMeters = seatMeters;
     input.delayScaleHundredths = _feed.delayScaleHundredths;
     input.memory = &m_sceneMemory;
@@ -2119,6 +2135,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     if (look.bound && track.assessment.uncertaintyMeters > 0.0)
     {
       paint.Circle(track.assessment.positionMeters, track.assessment.uncertaintyMeters, 1.0f, track.color.WithAlpha(0.6f));
+    }
+    if (track.spent)
+    {
+      continue; // a raid that is over: its line is retired, and its mark keeps its state (C-06)
     }
     const bool stops =
       track.assessment.stopMeters.has_value() && track.assessment.stopTime.has_value() && *track.assessment.stopTime > _feed.now;

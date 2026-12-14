@@ -936,16 +936,29 @@ public:
   TEST_METHOD(TheFirstBuildHintOpensAFreeSiteForTheShipyard)
   {
     SystemBench bench(SYSTEM_TABLET);
+    std::vector<CommonLogic::OrderRequest> sent;
+    bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
+    {
+      sent.push_back(_request);
+      return std::optional<std::uint64_t>{sent.size()};
+    };
     static_cast<void>(bench.Frame());
     static_cast<void>(bench.Tap(L"Your first build: a Shipyard"));
     const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
     Assert::IsTrue(home != nullptr && home->SheetSite() == 3u, L"D94: Command, the Mine and the Ice Works stand on sites 0 to 2");
+    // C-04: chosen on the Shipyard, not the Depot first in the list, and the button queues it.
+    Assert::IsTrue(bench.Shows(L"SHIPYARD 1") && !bench.Shows(L"DEPOT 1"));
+    static_cast<void>(bench.Tap(L"Add to build queue"));
+    Assert::IsTrue(sent.size() == 1 && sent.front().kind == CommonLogic::OrderKind::Build &&
+                   sent.front().module == CommonLogic::ModuleKind::Shipyard && sent.front().outpostSite == 3);
 
-    // The Shipyard sent: the next hint is the Array, behind it in the queue (D262).
+    // The Shipyard sent: the next hint is the Array, behind it in the queue (D262), and it opens on the Array.
     bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Shipyard);
     static_cast<void>(bench.Frame());
     Assert::IsTrue(bench.Shows(L"Next: an Array on a free site"));
     Assert::IsFalse(bench.Shows(L"Your first build: a Shipyard"));
+    static_cast<void>(bench.Tap(L"Next: an Array on a free site"));
+    Assert::IsTrue(bench.Shows(L"ARRAY 1") && !bench.Shows(L"DEPOT 1"));
   }
 
   TEST_METHOD(TheStandingHintOpensTheStandingOrderAloneAndLeavesOnceSet)
@@ -2728,7 +2741,8 @@ public:
   TEST_METHOD(TheScoutIsTaggedFirst)
   {
     // Overhaul 2.19, the one order and M44: a contact with a decision open is pointed at first while off
-    // the view and tagged in words and times on it, and Hollin's cluster tag carries it.
+    // the view and tagged in words and times on it, and Hollin's cluster tag carries it. A raid's words are
+    // C-06's: "inbound for Cradle" and the hour it could reach it.
     constexpr CommonLogic::ForceId SCOUT{9};
     SystemBench bench(SYSTEM_TABLET);
     bench.HearScout(SCOUT);
@@ -2736,7 +2750,7 @@ public:
     const auto tagOf = [&]
     {
       return std::ranges::find_if(bench.screen.Map().Scene().tags, [](const GameApp::SceneTag& _tag)
-                                  { return _tag.mark.has_value() && _tag.line.starts_with(L"in sight · could reach Cradle "); });
+                                  { return _tag.mark.has_value() && _tag.line.starts_with(L"inbound for Cradle · "); });
     };
     const std::vector<GameApp::MapMark> pointed = bench.screen.Map().EdgeMarks();
     Assert::IsTrue(tagOf() != bench.screen.Map().Scene().tags.end() ||

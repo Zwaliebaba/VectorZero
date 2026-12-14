@@ -17,6 +17,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace GameApp
@@ -36,6 +37,7 @@ constexpr double FACT_GRID_WIDEST_MILLIMETERS = 100.0;
 constexpr double TILE_MINIMUM_WIDTH_MILLIMETERS = 15.0;
 constexpr double FACT_GAP_MILLIMETERS = 2.0;
 constexpr double BUTTON_WIDTH_MILLIMETERS = 22.0; // a ship's Order and Cancel
+constexpr double SWIPE_MILLIMETERS = 8.0;         // a swipe up the research tab pages it, as one pages the rail
 constexpr double STAFF_CELL_GAP_MILLIMETERS = 0.5;
 constexpr std::int32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
 
@@ -72,11 +74,13 @@ constexpr std::int32_t STAFF_CELLS_DRAWN_AT_MOST = 16;
 
 } // namespace
 
-void SiteSheet::Open(std::uint32_t _site) noexcept
+void SiteSheet::Open(std::uint32_t _site, std::optional<ModuleKind> _module) noexcept
 {
   m_site = _site;
   m_choice = 0;
-  m_tab = 0;
+  m_firstBranch = 0;
+  m_tab = _module.has_value() ? 1 : 0;
+  m_opensOn = _module;
 }
 
 SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, std::span<const SiteOffer> _offers,
@@ -96,6 +100,14 @@ SiteSheetResult SiteSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, const 
     walls ? BaseSite{_base.walls > 0 ? std::optional<ModuleKind>{ModuleKind::Defenses} : std::nullopt, _base.walls} : _base.sites[site];
   const BaseQueueEntry* queued = _base.QueuedOn(site);
   const bool picking = !walls && !held.kind.has_value() && queued == nullptr;
+  // The module the sheet was opened on is chosen on its first frame, once its offers are known (C-04).
+  if (const std::optional<ModuleKind> opensOn = std::exchange(m_opensOn, std::nullopt); opensOn.has_value())
+  {
+    if (const auto found = std::ranges::find(_offers, *opensOn, &SiteOffer::kind); found != _offers.end())
+    {
+      m_choice = static_cast<std::size_t>(found - _offers.begin());
+    }
+  }
   m_choice = _offers.empty() ? 0 : std::min(m_choice, _offers.size() - 1);
 
   _ui.Panel(_area, false);
@@ -448,53 +460,112 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
   y += spacing * 0.5f;
 
   // Each branch (D108), with what it has researched and its next item: what it costs and takes, and
-  // Research, or why not.
-  for (const CommonLogic::ResearchBranch branch : {CommonLogic::ResearchBranch::Reach, CommonLogic::ResearchBranch::Sight,
-                                                   CommonLogic::ResearchBranch::Drive, CommonLogic::ResearchBranch::Guard})
+  // Research, or why not. Where they do not all fit, as on a phone, the tab pages by branch as the rail
+  // pages by card, and a line under the last says how many are below it (D205, C-04).
+  struct Branch
   {
-    if (y + smallHeight > _area.bottom)
-    {
-      break;
-    }
+    CommonLogic::ResearchBranch branch = CommonLogic::ResearchBranch::Reach;
     std::size_t items = 0;
     std::size_t researched = 0;
     const ResearchOffer* next = nullptr;
+  };
+  std::array<Branch, 4> branches = {Branch{CommonLogic::ResearchBranch::Reach}, Branch{CommonLogic::ResearchBranch::Sight},
+                                    Branch{CommonLogic::ResearchBranch::Drive}, Branch{CommonLogic::ResearchBranch::Guard}};
+  for (Branch& branch : branches)
+  {
     for (const ResearchOffer& offer : _research)
     {
-      if (offer.branch != branch)
+      if (offer.branch != branch.branch)
       {
         continue;
       }
-      ++items;
+      ++branch.items;
       if (offer.refusal == CommonLogic::ResearchRefusal::Researched)
       {
-        ++researched;
+        ++branch.researched;
       }
-      else if (next == nullptr && offer.refusal != CommonLogic::ResearchRefusal::AlreadyQueued)
+      else if (branch.next == nullptr && offer.refusal != CommonLogic::ResearchRefusal::AlreadyQueued)
       {
-        next = &offer;
+        branch.next = &offer;
       }
     }
-    _ui.LabelLine({_area.left, y, _area.right, y + smallHeight},
-                  std::format(L"{} · {} OF {} RESEARCHED", Upper(std::wstring(BranchLabel(branch))), researched, items), smallBold,
-                  theme.mutedText);
-    y += smallHeight * 1.3f;
-    if (next == nullptr)
+  }
+  const float glyph = smallBold.emPixels;
+  const auto allText = [](const Branch& _branch)
+  { return _branch.researched == _branch.items ? std::wstring(L"Every item researched.") : std::wstring(L"The rest is in the queue."); };
+  const auto costText = [&](const ResearchOffer& _offer)
+  {
+    return std::format(L"{} materials{} · {} · done {}", UnitsText(_offer.cost.materialsTenths),
+                       _offer.cost.propellantTenths > 0 ? L", " + UnitsText(_offer.cost.propellantTenths) + L" propellant" : std::wstring(),
+                       DurationText(_offer.duration), ClockText(_offer.finishes, _base.now, _base.startSinceMonday));
+  };
+  // A branch's height as it is drawn below: its heading, and its next item with its cost and any refusal.
+  const auto heightOf = [&](const Branch& _branch)
+  {
+    float height = smallHeight * 1.3f;
+    if (_branch.next == nullptr)
     {
-      const std::wstring all = researched == items ? std::wstring(L"Every item researched.") : std::wstring(L"The rest is in the queue.");
-      y += _ui.Label({_area.left, y, _area.right, _area.bottom}, all, _ui.Body(), theme.mutedText) + spacing;
+      return height + _ui.Measure(allText(_branch), _ui.Body(), _area.Width()).height + spacing;
+    }
+    const ResearchOffer& offer = *_branch.next;
+    const float textWidth = _area.Width() - (offer.Allowed() ? buttonWidth + spacing : 0.0f);
+    height += smallHeight + _ui.Measure(costText(offer), _ui.Body(), textWidth).height;
+    if (!offer.Allowed())
+    {
+      height += _ui.Measure(ResearchRefusalText(offer, _base), _ui.Body(), _area.Width() - glyph * 1.6f).height;
+    }
+    return height + spacing;
+  };
+
+  m_firstBranch = std::min(m_firstBranch, branches.size() - 1);
+  if (m_firstBranch > 0)
+  {
+    // The branches above, a tap back to them.
+    if (_ui.Button(NeuronClient::MakeId("site-sheet-research-earlier"), {_area.left, y, _area.right, y + target},
+                   std::format(L"RESEARCH · {} ABOVE ▲", m_firstBranch), NeuronClient::Emphasis::Quiet))
+    {
+      m_firstBranch = 0;
+    }
+    y += target + spacing * 0.5f;
+  }
+  // As many branches from the first as fit: all of them, or as many as leave room for the line that
+  // says how many are below.
+  float rest = 0.0f;
+  for (std::size_t index = m_firstBranch; index < branches.size(); ++index)
+  {
+    rest += heightOf(branches[index]);
+  }
+  const float bottom = y + rest <= _area.bottom ? _area.bottom : _area.bottom - target;
+  std::size_t shownEnd = m_firstBranch;
+  for (float used = y; shownEnd < branches.size(); ++shownEnd)
+  {
+    const float height = heightOf(branches[shownEnd]);
+    if (shownEnd > m_firstBranch && used + height > bottom)
+    {
+      break;
+    }
+    used += height;
+  }
+
+  for (std::size_t index = m_firstBranch; index < shownEnd; ++index)
+  {
+    const Branch& branch = branches[index];
+    _ui.LabelLine(
+      {_area.left, y, _area.right, y + smallHeight},
+      std::format(L"{} · {} OF {} RESEARCHED", Upper(std::wstring(BranchLabel(branch.branch))), branch.researched, branch.items), smallBold,
+      theme.mutedText);
+    y += smallHeight * 1.3f;
+    if (branch.next == nullptr)
+    {
+      y += _ui.Label({_area.left, y, _area.right, _area.bottom}, allText(branch), _ui.Body(), theme.mutedText) + spacing;
       continue;
     }
-    const ResearchOffer& offer = *next;
+    const ResearchOffer& offer = *branch.next;
     const Color ink = offer.Allowed() ? theme.text : theme.mutedText;
-    const std::wstring cost =
-      std::format(L"{} materials{} · {} · done {}", UnitsText(offer.cost.materialsTenths),
-                  offer.cost.propellantTenths > 0 ? L", " + UnitsText(offer.cost.propellantTenths) + L" propellant" : std::wstring(),
-                  DurationText(offer.duration), ClockText(offer.finishes, _base.now, _base.startSinceMonday));
     const float textRight = _area.right - (offer.Allowed() ? buttonWidth + spacing : 0.0f);
     _ui.LabelLine({_area.left, y, textRight, y + smallHeight}, ResearchLabel(offer.item), smallBold, ink);
     y += smallHeight;
-    const float costHeight = _ui.Label({_area.left, y, textRight, _area.bottom}, cost, _ui.Body(), theme.mutedText);
+    const float costHeight = _ui.Label({_area.left, y, textRight, _area.bottom}, costText(offer), _ui.Body(), theme.mutedText);
     if (offer.Allowed())
     {
       const float top = y - smallHeight;
@@ -509,12 +580,42 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
     if (!offer.Allowed())
     {
       // Why it cannot be researched: a caution shape and the words, as a ship's refusal is drawn.
-      const float glyph = smallBold.emPixels;
       _ui.DrawGlyph(NeuronClient::Glyph::Triangle,
                     {_area.left, y + (smallHeight - glyph) * 0.5f, _area.left + glyph, y + (smallHeight + glyph) * 0.5f}, theme.needs);
       y += _ui.Label({_area.left + glyph * 1.6f, y, _area.right, _area.bottom}, ResearchRefusalText(offer, _base), _ui.Body(), theme.text);
     }
     y += spacing;
+  }
+
+  // The line that says how many branches are below, a tap on to them; or a swipe up the tab, or the wheel.
+  const std::size_t hidden = branches.size() - shownEnd;
+  int turn = 0;
+  if (hidden > 0 &&
+      _ui.Button(NeuronClient::MakeId("site-sheet-research-more"), {_area.left, _area.bottom - target, _area.right, _area.bottom},
+                 std::format(L"RESEARCH{} ▼", HiddenJobsText(hidden)), NeuronClient::Emphasis::Quiet))
+  {
+    turn = 1;
+  }
+  const float swipe = _ui.Pixels(SWIPE_MILLIMETERS);
+  for (const NeuronClient::InputEvent& event : _ui.Input())
+  {
+    if (event.kind == NeuronClient::InputKind::PanEnd &&
+        _area.Contains({event.position.x - event.total.x, event.position.y - event.total.y}))
+    {
+      turn = event.total.y < -swipe ? 1 : event.total.y > swipe ? -1 : turn;
+    }
+    if (event.kind == NeuronClient::InputKind::Wheel && _area.Contains(event.position))
+    {
+      turn = event.wheelNotches > 0.0f ? -1 : 1;
+    }
+  }
+  if (turn > 0 && hidden > 0)
+  {
+    m_firstBranch = shownEnd;
+  }
+  else if (turn < 0 && m_firstBranch > 0)
+  {
+    m_firstBranch = 0;
   }
 }
 
