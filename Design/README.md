@@ -8,7 +8,7 @@ How the documents under `Design/` are kept: what each holds, which says what the
 |---|---|
 | [GameDesign.md](GameDesign.md) | What the game is: its statements, sections 1 to 11, and the decision log, section 12 |
 | [Overhaul.md](Overhaul.md) | The overhaul's decisions, outpost first with a visual 4X interaction, as they stand. It takes no section after 2.19 (D273) |
-| [Game/](Game/) | Pages for the stages after B, one topic each: [Story.md](Game/Story.md), [After-Stage-B.md](Game/After-Stage-B.md) |
+| [Game/](Game/) | Topic pages: [Story.md](Game/Story.md), [After-Stage-B.md](Game/After-Stage-B.md), and two moved whole from the documents above and kept under their numbers: [Command-Economy-And-The-MMO.md](Game/Command-Economy-And-The-MMO.md), `GameDesign.md` 5 to 7, and [System-Map.md](Game/System-Map.md), `Overhaul.md` 2.19 |
 | [Plan.md](Plan.md) | The one live plan of work: what is done next, in what order, and what waits for which decision (D276) |
 | [MvpPlan.md](MvpPlan.md) | The record of the stages built and how they were built, and the gates whole in section 15 |
 | [UIDesignSystem.md](UIDesignSystem.md) | What the game looks like and how it is handled: tokens, type, motion, the Outpost |
