@@ -23,3 +23,16 @@ sys.exit(Model.Main())"
 ```
 
 **Reading a visit's line.** `d6 18:00  0 decisions, 0 taps, ~1.0 min, stores 36/19: -  [waiting on goods: ...]` is the visit on day 6 at 18:00: the decisions the model's player took, its estimate of taps and minutes, the stores of materials and propellant, what was decided, and what the player wanted and could not yet afford. The lines "Each day, at the last visit" give what is in flight and the time of the next news.
+
+## The visits by class
+
+`ClassVisits.py` is Seat 2's probe, kept here so that its counts can be made again; `VisitClasses-Summary.txt` is its output. It classes every visit of the model from day 1 to day 28 as a threat answered, an outcome read, a live choice, upkeep, offers only, or empty, by the rule in its first lines. It imports the pacing model as a module and changes nothing in it. To run it, put it in a folder outside the tree with a copy of `Tools/OverhaulTuning/` beside it:
+
+```sh
+mkdir /tmp/visits && cp -r Tools/OverhaulTuning /tmp/visits/ && cp Design/Reviews/2026-12-14/Evidence/Pacing/ClassVisits.py /tmp/visits/
+python3 /tmp/visits/ClassVisits.py --offers
+```
+
+The leader ran this on 14 December 2026 and it reproduced `VisitClasses-Summary.txt` exactly.
+
+Its other options replay the model with a change: `--decline-offers`, `--no-saving`, `--as-built`, `--no-idle-offers`, `--governor-acts <hours>` and `--absent <A,B>`. `--list` prints every visit with its class.
