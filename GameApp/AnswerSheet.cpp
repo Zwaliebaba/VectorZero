@@ -87,6 +87,11 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
   const float smallHeight = _ui.Measure(L"0", small, page.Width()).height;
   _ui.LabelLine({textLeft, y + titleHeight, headingRight, y + titleHeight + smallHeight}, when, small, theme.needs);
   y += std::max(mark, titleHeight + smallHeight) + spacing;
+  // What the place has, as last reported (Interface.md 5.4 item 3, C-09).
+  if (!_offer.have.empty())
+  {
+    y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.have, _ui.Body(), theme.text) + spacing * 0.5f;
+  }
   if (!_offer.facts.empty())
   {
     y += _ui.Label({page.left, y, page.right, page.bottom}, _offer.facts, _ui.Body(), theme.text) + spacing;
@@ -107,6 +112,19 @@ AnswerSheetResult AnswerSheet::Show(NeuronClient::Ui& _ui, const Rect& _area, co
         m_chosen = index;
       }
       y += height + spacing * 0.25f;
+      // Only the chosen answer opens to what it does and risks (Interface.md 5.4 item 5).
+      if (m_chosen == index)
+      {
+        const float indent = page.left + spacing;
+        if (!choice.does.empty())
+        {
+          y += _ui.Label({indent, y, page.right, page.bottom}, L"Does: " + choice.does, _ui.Body(), theme.text) + spacing * 0.25f;
+        }
+        if (!choice.risk.empty())
+        {
+          y += _ui.Label({indent, y, page.right, page.bottom}, L"Risk: " + choice.risk, _ui.Body(), theme.mutedText) + spacing * 0.5f;
+        }
+      }
     }
     y += spacing * 0.5f;
   }
