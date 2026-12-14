@@ -11,7 +11,7 @@ The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how t
 
 Several sections are still thin. A thin section is an open question, not an oversight.
 
-**The screens** are specified in [Interface.md](Interface.md) (D58). **The overhaul**, outpost first with a visual 4X interaction, is in [Overhaul.md](Overhaul.md), with its decisions from D78. Interface.md describes the Ruler's Desk, whose screens SA.9 retired (D117), and is kept as their record.
+**The screens** are specified in [UIDesignSystem.md](UIDesignSystem.md) and the overhaul's pages: [Overhaul.md](Overhaul.md), outpost first with a visual 4X interaction, with its decisions from D78, and [Game/System-Map.md](Game/System-Map.md). [Interface.md](Interface.md), which D58 approved, is the record of the Ruler's Desk, whose screens SA.9 retired (D117); it specifies no screen that exists.
 
 **Reviewed.** On 4 December 2026 an independent review board examined this document and the MVP plan; its record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md). Twenty decisions, D33 and the 19 after it, follow from that review, and D53, D54, D55 and D56 from the owner's answers to it. The review left three questions that argument could not settle. The owner has since decided two of them, each provisionally and with the test that can overturn it: how a guard is protected at night (D54, 7.2) and the form of a conditional standing answer (D55 and D56, 5.1). The third stays open until its test has been run: how the delay is brought forward (3.2).
 
@@ -326,7 +326,7 @@ Points raised in the first review, and where they stand:
 - The term table is approved as proposed, "scout them" and "meet them outside" included.
 - On the phone a decision card is compact: each answer shows its name and one line, Does and Risk open only for the chosen answer, the reason standing orders have it and "what you have there" fold under one link, and the card fits about one and a half screens. No label on the delay bar collides, at any size class.
 - A short window still in reach ("yours to change") sends a standing-order change only, never a one-off answer: D41 holds.
-- Needs you comes first on the Briefing.
+- Needs you comes first on the Briefing. The Operations panel that replaced it keeps it first, as Requires attention (D208).
 - One tap on a raid card sends one order per threatened place, and the card says how many and when each arrives.
 - The phone has a bottom tab bar with the map as a tab, which amends ADR-017 for one column; the tablet stays as ADR-017 has it.
 - The drill is optional and is called the drill: offered at the first launch with "Skip for now", always available from the menu.
@@ -881,7 +881,8 @@ In the order the decisions depend on each other.
 - **Sack** — what raiders do when a siege clock runs out: empty the store above its reserve, stop output for about a week, and leave. An empire captures instead.
 - **Autopilot** — the one piece of machinery that runs a governor's development policy, an absent player's empire and a settler empire run by the game.
 - **Track** — what the seat knows of a contact. It is held, on rails, bounded or lost.
-- **Desk** — the seat's first page: the digest, grouped as what the player set in motion, what still needs a decision, what doctrine handled, and what is optional.
+- **Operations panel** — what needs the player and by when, on every screen: cards grouped under Requires attention, Offers, Hint, Active, Upcoming and Log, with the next news last (D208, D290). It was the event rail (D92), and replaced the Ruler's Desk and its Briefing, which SA.9 retired (D117).
+- **Desk** — retired with the Ruler's Desk (D117); see Operations panel.
 - **Neighbourhood** — a cluster of bodies light-seconds apart, such as the moons of a giant planet, in which a group of players starts. Neighbourhoods lie light-minutes apart.
 - **Region** — a group of settlements and forces under one governor.
 - **Governor** — the local commander of a region, seated at one of its settlements. Applies the player's doctrine and development policy, and reports to the seat of command.
