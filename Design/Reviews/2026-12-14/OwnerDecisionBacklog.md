@@ -1,6 +1,6 @@
 # Vector:Zero: Design Review of 14 December 2026: Owner Decision Backlog
 
-**Status.** Twenty questions only the owner can answer. Nothing here is decided. Each gives the options, the leader's recommendation and its reason, what waits for the answer, and by when. The proposals named, P-01 to P-22, are in [ProposedDesignChanges.md](ProposedDesignChanges.md); the findings, F2-01 to F2-28, in [ConsolidatedReview.md](ConsolidatedReview.md), section 3.
+**Status.** Twenty questions only the owner can answer. **The owner answered Q-01 to Q-11 on 14 December 2026; they are decisions D263 to D273 of the log, and each answer is marked under its question.** Q-12 to Q-20 are answered at G0's debrief and when G1B closes (D276). The work that follows is in `Design/Plan.md`. Each question gives the options, the leader's recommendation and its reason, what waits for the answer, and by when. The proposals named, P-01 to P-22, are in [ProposedDesignChanges.md](ProposedDesignChanges.md); the findings, F2-01 to F2-28, in [ConsolidatedReview.md](ConsolidatedReview.md), section 3.
 
 **The order.** The questions are numbered in the order the answers depend on each other.
 
@@ -13,6 +13,8 @@
 
 ### Q-01. Whose logs does G1B read for week 2's empty visits?
 
+**Answered, 14 December 2026: (a), SB.12's logs. Decision D263.**
+
 G1B's statements disagree: SA.10's logs (row D141, `GameDesign.md:1088`; `Overhaul.md:409`) or SB.12's (`MvpPlan.md:201`).
 
 - **Options.** (a) SB.12's. (b) SA.10's. (c) Leave both.
@@ -22,6 +24,8 @@ G1B's statements disagree: SA.10's logs (row D141, `GameDesign.md:1088`; `Overha
 
 ### Q-02. May a visit's worth be printed beside D158, as a measure and not a criterion?
 
+**Answered, 14 December 2026: (c), the answers and who began each order; nothing a criterion. Decision D264.**
+
 - **Options.** (a) Nothing: D158 alone. (b) G0's report reads the answers the game already logs to "Did you want this visit?". (c) That, and the run's log says for every order whether a card or the player began it; four lines printed beside D158's.
 - **Recommended: (c),** with nothing a criterion: D141's and D116's set-asides stand. D158 passes today while 44 to 64% of the normal player's visits in the model are empty or hold offers only. A week logged without the kinds of order cannot be split afterwards, so the cost of waiting is the evidence itself.
 - **Waits:** P-01. Q-03 and Q-04 are judged by it.
@@ -29,12 +33,16 @@ G1B's statements disagree: SA.10's logs (row D141, `GameDesign.md:1088`; `Overha
 
 ### Q-03. Do offers leave "N need you"? This amends D170.
 
+**Answered, 14 December 2026: (b), a group of their own, uncounted. Decision D265.**
+
 - **Options.** (a) As decided: an offer is a decision with a deadline, counted. (b) Offers stay in sight in a group of their own, uncounted, without a threat's colour. (c) Offers behind a tap.
 - **Recommended: (b).** D24 calls an opportunity optional, and D208 counts what requires attention. On day 3 the game's first threat is card 5 of 8 on a phone, under four offers. It must be said aloud that the header then reads "ALL CLEAR" on 40 to 64% of the normal player's visits. That is what D158 was not showing, and Q-02 goes first so that the gate has the player's own answer.
 - **Waits:** P-04's count.
 - **By when:** before the build is cut, after P-01.
 
 ### Q-04. Does the Lab list only research that does something? And when do the hollow offers leave the stream?
+
+**Answered, 14 December 2026: the items hidden before the cut; the stream after G1B. Decision D266.**
 
 Seven of thirteen items, 300 of the tree's 456 Lab hours, have no effect in the build. 53 of 108 offers in the model hold no trade.
 
@@ -47,6 +55,8 @@ Seven of thirteen items, 300 of the tree's 456 Lab hours, have no effect in the 
 
 ### Q-05. The colony's loss: changed before the cut, after G1B, or not at all?
 
+**Answered, 14 December 2026: (a), as decided through G1B; the change after it. Decision D267.**
+
 In the model a player away on days 24 and 25 loses the colony in 5 runs of 6, and a player who visits never does (F2-15). The proposed change: a request for Defences unanswered for twelve hours is taken by the governor and reported as "answered by your governor: keep or change" (P-10).
 
 - **Options.** (a) As decided through G1B, with one sentence added to `Overhaul.md` 3.1 and the gate's logs read for who was away; the change after G1B. (b) The change before the cut. (c) No change: D150's "real loss" stands as it falls.
@@ -57,6 +67,8 @@ In the model a player away on days 24 and 25 loses the colony in 5 runs of 6, an
 
 ### Q-06. Does a run go on past day 28, and what is a tester told?
 
+**Answered, 14 December 2026: (b), one page with two aims. Decision D268.**
+
 - **Options.** (a) Nothing is said, as today. (b) One page: the run goes on; the next stage gives the player somewhere to go; two candidates are named, the raiders' base and Tessaly Reach; the choice is dated to G1B's close. (c) Design and build month 2 before G1B.
 - **Recommended: (b).** A G1B player reaches day 29 on the day the gate closes, into weeks where the model has 20 to 24 visits of 28 holding stream cards only. (c) delays the gate that is next.
 - **Waits:** P-14's page; three questions added to G1B's debrief; Q-13.
@@ -66,12 +78,16 @@ In the model a player away on days 24 and 25 loses the colony in 5 runs of 6, an
 
 ### Q-07. Which document says what the rule is, and may an amended statement be rewritten?
 
+**Answered, 14 December 2026: (b), the page says what the rule is. Decision D269.**
+
 - **Options.** (a) The newest row wins, which is today's practice and Seat 8's proposal. (b) The page says what the rule is; the log says that it was decided, when, and by which numbers; an ADR says how the build does it. A row and its page that disagree are a defect. An amended statement is rewritten to the rule as it stands, and its old wording goes to the log, an archive and git. (c) Leave it unstated.
 - **Recommended: (b).** Once rows are held to a sentence a row cannot carry the rule. The cost is named: the documents today keep superseded text in place "as the record".
 - **Waits:** P-18's steps 2 and 4; P-20.
 - **By when:** before another decision is logged.
 
 ### Q-08. Is a leader's reading a state of its own?
+
+**Answered, 14 December 2026: (a), a state of its own; the three are put to the owner. Decision D270.**
 
 "Decided" means "the owner has decided it" (`GameDesign.md:7`). D247, D255 and D256 are the leader's readings, logged as decided.
 
@@ -82,6 +98,8 @@ In the model a player away on days 24 and 25 loses the colony in 5 runs of 6, an
 
 ### Q-09. What ends "provisional" for D40, D54, D55 and D56?
 
+**Answered, 14 December 2026: (b), each names a test that still exists. Decision D271.**
+
 D40 and D55 wait on playtests that D183 removed. The step that confirms D54 and D56 is superseded (`MvpPlan.md:558`).
 
 - **Options.** (a) They stand, and the mark goes. (b) Each names a test that can still be run. (c) Leave them.
@@ -91,6 +109,8 @@ D40 and D55 wait on playtests that D183 removed. The step that confirms D54 and 
 
 ### Q-10. Is question 18 asked of Valen?
 
+**Answered, 14 December 2026: (c), the headless run at Tessaly. Decision D272.**
+
 Open question 18, how light delay is brought forward, waits on screens that were retired.
 
 - **Options.** (a) Leave it. (b) Close it as a matter of layout. (c) A headless run: a governed colony at Tessaly, the delay on and off, counting the requests answered differently.
@@ -99,6 +119,8 @@ Open question 18, how light delay is brought forward, waits on screens that were
 - **By when:** before the stage after B is designed.
 
 ### Q-11. Three matters of housekeeping
+
+**Answered, 14 December 2026: all three accepted. Decision D273.**
 
 - **Is the panel called Operations in the documents too (D208)?** Recommended: yes, finished in one commit and held by the checker. No row after D208 uses the name.
 - **What is kept of a review once it is answered?** Recommended: its summary, its backlog and its closure table; the seats' files and the evidence are left to git. The first review is 32% of `Design/`'s Markdown.

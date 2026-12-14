@@ -4,7 +4,7 @@
 Every relative link resolves. Every `path:line` in backticks names a file of the
 tree that has that line; a bare `:line` after it means the same file. Every
 "ADR-nnn, line n" names an ADR that has that line. D, Q, P and F2 numbers are in
-range. A path with no line that does not exist is listed as PATH? and is not an
+range, where the highest D is the last row of the log in GameDesign.md. A path with no line that does not exist is listed as PATH? and is not an
 error: the record names files it proposes.
 
 Run from anywhere: python3 Design/Reviews/2026-12-14/Evidence/CheckRecord.py
@@ -48,6 +48,9 @@ def nlines(p):
         with open(p, 'rb') as fh:
             _lines[p] = fh.read().count(b'\n') + 1
     return _lines[p]
+
+with open(os.path.join(ROOT, 'Design', 'GameDesign.md'), encoding='utf-8') as fh:
+    DMAX = max(int(n) for n in re.findall(r'^\| D(\d+) \|', fh.read(), re.M))
 
 bad = 0
 stats = dict(links=0, cites=0, adr=0, paths=0)
@@ -104,7 +107,7 @@ for name in TOP:
             print('ADR past end', name, m.group(0)); bad += 1
     # 4. ranges
     for m in re.finditer(r'\bD(\d{1,3})\b', text):
-        if not 1 <= int(m.group(1)) <= 262:
+        if not 1 <= int(m.group(1)) <= DMAX:
             print('D out of range', name, m.group(0)); bad += 1
     for m in re.finditer(r'\bQ-(\d+)\b', text):
         if not 1 <= int(m.group(1)) <= 20:
