@@ -112,6 +112,14 @@ constexpr int CIRCLE_SAMPLES = 96;
   return _text;
 }
 
+/// A ship's tag line in flight (C-03, P-03): "to Veil · lands 23:06", the hour as the seat's clocks give it.
+[[nodiscard]] std::wstring BoundLine(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _to, CommonLogic::SimTime _lands,
+                                     const SeatFeed& _feed)
+{
+  const std::wstring place = _to.index < _system.BodyCount() ? Widen(_system.BodyAt(_to).name) : std::wstring(L"?");
+  return std::format(L"to {} · lands {}", place, ClockText(_lands, _feed.now, _feed.startSinceMonday));
+}
+
 [[nodiscard]] std::wstring Lower(std::wstring _text)
 {
   std::ranges::transform(_text, _text.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towlower(_c)); });
@@ -1274,7 +1282,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     mark.shape = place.presumed ? MarkShape::Hollow : MarkShape::Square;
     mark.color = MARK_SHIP_COLOR;
     mark.name = Upper(name);
-    mark.line = place.presumed ? std::wstring(L"not yet confirmed") : std::wstring(L"your ship");
+    // In flight, where it is bound and when it lands (C-03); an order to it not yet confirmed says so first.
+    mark.line = place.presumed             ? std::wstring(L"not yet confirmed")
+                : place.flight.has_value() ? BoundLine(system, place.flight->to, place.flight->arrival, _feed)
+                                           : std::wstring(L"your ship");
     mark.priority = place.flight.has_value() ? ScenePriority::Ship : ScenePriority::OwnPlace;
     mark.bound = place.flight.has_value() ? std::optional<CommonLogic::BodyId>{place.flight->to} : std::nullopt;
     marks.push_back(std::move(mark));
@@ -1298,7 +1309,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       mark.shape = place->unheard ? MarkShape::Hollow : MarkShape::Square;
       mark.color = MARK_SHIP_COLOR;
       mark.name = Upper(ShipLabel(ship.kind));
-      mark.line = place->unheard ? L"not heard since " + ClockText(base.report.asOf, _feed.now, _feed.startSinceMonday) : L"your ship";
+      // In flight, where it is bound and when it lands, as its base reported it (C-03); once it should have
+      // landed and no report says so, not heard since (D93).
+      mark.line = place->unheard              ? L"not heard since " + ClockText(base.report.asOf, _feed.now, _feed.startSinceMonday)
+                  : place->flight.has_value() ? BoundLine(system, place->bound, ship.ends.value_or(place->flight->arrival), _feed)
+                                              : std::wstring(L"your ship");
       mark.priority = place->flight.has_value() ? ScenePriority::Ship : ScenePriority::OwnPlace;
       mark.bound = place->flight.has_value() ? std::optional<CommonLogic::BodyId>{place->bound} : std::nullopt;
       marks.push_back(std::move(mark));

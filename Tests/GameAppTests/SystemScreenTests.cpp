@@ -8,9 +8,11 @@
 #include "Camera.h"
 #include "PerspectiveCamera.h"
 #include "DrawList.h"
+#include "FirstReport.h"
 #include "Framing.h"
 #include "Flight.h"
 #include "Input.h"
+#include "Ledger.h"
 #include "LightDelay.h"
 #include "MapMarks.h"
 #include "Module.h"
@@ -2427,6 +2429,79 @@ public:
     const bool tagged = std::ranges::any_of(bench.screen.Map().Scene().tags, [](const GameApp::SceneTag& _tag)
                                             { return _tag.mark.has_value() && _tag.name == L"SURVEY SHIP"; });
     Assert::IsTrue(tagged || std::ranges::any_of(bench.screen.Map().EdgeMarks(), isShip));
+  }
+
+  // C-03, P-03: a ship of yours in flight is tagged with where it is bound and when it lands, and its
+  // landing is the next news, on the map as on a planet screen.
+  TEST_METHOD(AShipInFlightSaysWhereItIsBoundAndItsLandingIsTheNextNews)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    report.asOf = bench.now;
+    const CommonLogic::SimTime left = bench.now - SimDuration::Hours(1);
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(
+      bench.valen, bench.cradle, bench.marrow, left, {CommonLogic::ShipThrustMilliG(CommonLogic::ShipKind::Survey), std::nullopt});
+    Assert::IsTrue(flight.has_value());
+    const SimTime lands = flight.has_value() ? flight->arrival : bench.now;
+    CommonLogic::ShipReport ship{5,     CommonLogic::ShipKind::Survey,  CommonLogic::ShipStatus::Flying, bench.cradle, bench.marrow,
+                                 lands, CommonLogic::ShipErrand::Survey};
+    ship.departs = left;
+    report.fleet = {ship};
+    bench.Hear(report, bench.now);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"Survey ship lands at Marrow"), L"The next news, on the planet screen");
+
+    bench.OnTheMap();
+    Assert::IsTrue(bench.Shows(L"Survey ship lands at Marrow"), L"And on the map, where no base is on screen");
+    bench.screen.ChooseMark({GameApp::MapMarkKind::Fleet, 5, {}});
+    static_cast<void>(bench.Frame());
+    static_cast<void>(bench.Frame());
+    const auto& tags = bench.screen.Map().Scene().tags;
+    const auto tag =
+      std::ranges::find_if(tags, [](const GameApp::SceneTag& _tag) { return _tag.mark.has_value() && _tag.name == L"SURVEY SHIP"; });
+    Assert::IsTrue(tag != tags.end(), L"The selected ship is tagged");
+    const std::wstring line = tag != tags.end() ? tag->line : std::wstring();
+    Assert::IsTrue(line.starts_with(L"to Marrow · lands "), line.c_str());
+    Assert::IsTrue(line.ends_with(GameApp::ClockText(lands, bench.now, CommonLogic::RunStartSinceMonday(bench.brief.system))),
+                   line.c_str());
+  }
+
+  // C-03, D51: a colony founded in another group first reports by its daily summary, the first after the
+  // founding, heard after the light from it; nothing once it has reported, or for a founding at home.
+  TEST_METHOD(AColonysFirstReportIsItsFirstSummaryHeard)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    report.asOf = bench.now;
+    const SimTime founded = bench.now + SimDuration::Hours(30);
+    report.fleet = {{7, CommonLogic::ShipKind::Settler, CommonLogic::ShipStatus::Founding, bench.marrow, bench.marrow, founded,
+                     CommonLogic::ShipErrand::Found}};
+    bench.Hear(report, bench.now);
+    const GameApp::SeatFeed feed = bench.Feed();
+    Assert::IsTrue(GameApp::FoundedAt(feed, bench.marrow) == founded);
+    const SimTime summary = CommonLogic::NextOnTheHour(founded, SimDuration::Hours(CommonLogic::SUMMARY_INTERVAL_HOURS));
+    const CommonLogic::SeatLink link{feed.location, bench.marrow, feed.delayScaleHundredths};
+    const std::optional<SimTime> first = GameApp::FirstReportAt(feed, bench.marrow);
+    Assert::IsTrue(first == link.Heard(bench.valen, bench.marrow, summary));
+    Assert::IsTrue(first.has_value() && *first > summary, L"Marrow is light-minutes away");
+    Assert::IsFalse(GameApp::FirstReportAt(feed, bench.veil).has_value(), L"Veil is in the home group");
+
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"Marrow's first report") || bench.ShowsStarting(L"Marrow's first report"), L"The next news");
+
+    CommonLogic::OutpostReport colony = report;
+    colony.body = bench.marrow;
+    colony.region = CommonLogic::PlaceId{3};
+    colony.outpost = 1;
+    colony.fleet.clear();
+    bench.Hear(colony, bench.now);
+    Assert::IsFalse(GameApp::FirstReportAt(bench.Feed(), bench.marrow).has_value(), L"Heard: no first report to wait for");
   }
 
   TEST_METHOD(AColonyFadesByHowLateItsReportIs)
