@@ -315,6 +315,39 @@ std::wstring_view BranchLabel(CommonLogic::ResearchBranch _branch) noexcept
   return {};
 }
 
+bool LabListsItem(CommonLogic::ResearchItem _item) noexcept
+{
+  using CommonLogic::ResearchItem;
+  switch (_item)
+  {
+  case ResearchItem::SettlerShip:
+  case ResearchItem::Freighter:
+  case ResearchItem::GovernorsCharter:
+  case ResearchItem::DeepArray:
+  case ResearchItem::GuardShip:
+  case ResearchItem::DugInDefenses:
+    return true;
+  case ResearchItem::PicketBuoy:
+  case ResearchItem::SurveyDrone:
+  case ResearchItem::LowThrustDrive:
+  case ResearchItem::HardBurnDrive:
+  case ResearchItem::RunningDark:
+  case ResearchItem::ConvoyEscort:
+  case ResearchItem::ReliefStandingOrder:
+    return false;
+  }
+  return false;
+}
+
+bool ResearchEnded(std::span<const ResearchOffer> _offers) noexcept
+{
+  return !_offers.empty() && std::ranges::all_of(_offers,
+                                                 [](const ResearchOffer& _offer) {
+                                                   return _offer.refusal == CommonLogic::ResearchRefusal::Researched ||
+                                                          _offer.refusal == CommonLogic::ResearchRefusal::TreeDone;
+                                                 });
+}
+
 std::wstring ResearchRefusalText(const ResearchOffer& _offer, const BaseSnapshot& _base)
 {
   if (!_offer.refusal.has_value())
@@ -327,7 +360,7 @@ std::wstring ResearchRefusalText(const ResearchOffer& _offer, const BaseSnapshot
   case ResearchRefusal::NoLab:
     return L"Needs a Lab at home.";
   case ResearchRefusal::TreeDone:
-    return L"Every item is researched.";
+    return std::wstring(RESEARCH_ENDED_TEXT);
   case ResearchRefusal::Researched:
     return L"Researched.";
   case ResearchRefusal::AlreadyQueued:
