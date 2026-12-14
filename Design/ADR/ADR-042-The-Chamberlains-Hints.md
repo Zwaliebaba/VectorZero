@@ -1,6 +1,6 @@
 # ADR-042 — The chamberlain's hints
 
-Status: accepted for review, 8 December 2026; amended 14 December 2026 for the story's premise (C-11). SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, as D190 and D192 amend it, in the hint style D182 gave the rail (ADR-041).
+Status: accepted for review, 8 December 2026; amended 14 December 2026 (D283, where a hint lands; and C-11, the story's premise). SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, as D190 and D192 amend it, in the hint style D182 gave the rail (ADR-041).
 
 ## Context
 
@@ -133,6 +133,8 @@ The seat orders research with `StartResearch` (order kind 17, ADR-031's research
 - `RailJump::Kind::Standing`, new, opens the standing answer alone;
 - `RailJump::Kind::Answer` opens the threat's answer sheet;
 - `RailJump::Kind::Map`, new, takes the system screen out to the map.
+
+**A hint opens on the action it names (D283, C-04).** A hint whose point is a module carries it in `RailJump::module`. On a free site the sheet opens with that module chosen, so the first-build hint opens on the Shipyard and the Lab and Array hints on theirs. On a built Shipyard or Lab it opens on the Upgrade tab. A hint that names a body carries it in `RailJump::to`, and the send sheet lists that body's sends first and keeps the rest in their order (`SendRequest::first`). The charter's founding and both survey hints do this. A research or ship hint, and an event card's site jump, carry neither and open as before. On a phone the Lab's research tab pages by branch. A foot line, "RESEARCH · N MORE ▼" in D205's form, counts the branches below, and "RESEARCH · N ABOVE ▲" goes back. Every row keeps its cost and its refusal.
 
 **The answer sheet has a standing-only mode,** `AnswerSheet::OpenStanding(kind)`, which the standing-answer hint opens. Without it, D184's standing answer could not be set before the first threat: the answer sheet opened only on a situation, and the first is heard on Tuesday evening. The mode:
 - It shows the kind of situation and a line on what a standing order is for.

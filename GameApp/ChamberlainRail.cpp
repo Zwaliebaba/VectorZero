@@ -84,13 +84,21 @@ using CommonLogic::ModuleKind;
   // The Shield takes no site (D131): its level is raised from the walls' sheet, as a tap on them opens it.
   if (_hint.point == HintPoint::Module && !CommonLogic::TakesSite(_hint.module))
   {
-    return {RailJump::Kind::Site, WALLS, HomeBody(_feed)};
+    RailJump walls{RailJump::Kind::Site, WALLS, HomeBody(_feed)};
+    walls.module = _hint.module;
+    return walls;
   }
   if (_hint.site == CommonLogic::NO_SITE)
   {
     return {RailJump::Kind::Queue, 0, HomeBody(_feed)};
   }
-  return {RailJump::Kind::Site, static_cast<std::uint32_t>(_hint.site), HomeBody(_feed)};
+  // A hint to build or raise a module opens its site's sheet on that module's next level (C-04).
+  RailJump jump{RailJump::Kind::Site, static_cast<std::uint32_t>(_hint.site), HomeBody(_feed)};
+  if (_hint.point == HintPoint::Module)
+  {
+    jump.module = _hint.module;
+  }
+  return jump;
 }
 
 /// A module a hint raises because the rules of the queue say what it is for needs it first (D261):
@@ -159,6 +167,7 @@ void CharterText(RailItem& _item, const ChamberlainHint& _hint, const SeatFeed& 
       _item.detail = FlightLine(_hint, _feed, _startSinceMonday) + L" You choose its governor's temperament as it goes.";
     }
     _item.jump = {RailJump::Kind::Ship, _hint.ship, HomeBody(_feed)};
+    _item.jump.to = _hint.to;
     break;
   default:
     break;
@@ -255,6 +264,7 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
       item.title = std::format(L"Send the survey ship to {}", BodyName(_feed, _hint.to));
       item.detail = FlightLine(_hint, _feed, _startSinceMonday) + L" What it finds comes back at the speed of light.";
       item.jump = {RailJump::Kind::Ship, _hint.ship, HomeBody(_feed)};
+      item.jump.to = _hint.to;
     }
     else if (_hint.point == HintPoint::ShipQueue)
     {
@@ -290,6 +300,7 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     item.title = std::format(L"Send the survey ship on to {}", BodyName(_feed, _hint.to));
     item.detail = FlightLine(_hint, _feed, _startSinceMonday) + L" What it finds there is next week's news.";
     item.jump = {RailJump::Kind::Ship, _hint.ship, HomeBody(_feed)};
+    item.jump.to = _hint.to;
     break;
   case HintKind::Array:
     item.title = L"Next: an Array on a free site";
