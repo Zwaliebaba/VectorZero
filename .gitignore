@@ -36,6 +36,8 @@ bld/
 [Oo]ut/
 [Ll]og/
 [Ll]ogs/
+# The decision log is kept in Design/Log/.
+!Design/Log/
 
 # Visual Studio 2015/2017 cache/options directory
 .vs/
