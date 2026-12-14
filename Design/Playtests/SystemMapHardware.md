@@ -20,7 +20,7 @@ Run each item on the first week's run, at day 2 08:26 unless the item says other
 
 These were built on a reading of the design that the benches cannot settle (ADR-050, "Readings"):
 
-- **A pinch that crosses the rail or the card** stays the map's until the fingers lift, and one that starts on the card never becomes the map's (M2). On H3, start a pinch on the map and drag both fingers over the rail.
+- **A pinch that crosses the Operations panel or the card** stays the map's until the fingers lift, and one that starts on the card never becomes the map's (M2). On H3, start a pinch on the map and drag both fingers over the rail.
 - **Tab from the map** reaches +, −, Recenter, Level when shown, the card's actions and Legend, then the bodies' tags, nearest the middle first. Enter on a tag selects, and a second Enter on Cradle's tag enters the Outpost (M52). The ring around a tag over the corona should keep its dark keyline.
 - **The scale readout** counts up during the first glide out (M51) and never reads "0". Its closest reading is 20,000 km, not the design's 10,000 km (ADR-050).
 - **The footer** on touch reads "Pinch to zoom · drag to pan" until the player has both zoomed and panned, then "Tap a body for its card · twist to turn". With a mouse, it shows the key chips (M51). Folding the keyboard back changes its words and nothing's position (M53, ADR-048).
