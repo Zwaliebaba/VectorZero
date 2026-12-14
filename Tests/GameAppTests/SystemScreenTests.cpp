@@ -2578,7 +2578,7 @@ public:
   TEST_METHOD(TheScoutIsTaggedFirst)
   {
     // Overhaul 2.19, the one order and M44: a contact with a decision open is pointed at first while off
-    // the view and tagged in words and times on it, and Hollin's cluster tag carries it.
+    // the view and tagged in words on it, and Hollin's cluster tag carries it. A raid's words are C-06's.
     constexpr CommonLogic::ForceId SCOUT{9};
     SystemBench bench(SYSTEM_TABLET);
     bench.HearScout(SCOUT);
@@ -2586,7 +2586,7 @@ public:
     const auto tagOf = [&]
     {
       return std::ranges::find_if(bench.screen.Map().Scene().tags, [](const GameApp::SceneTag& _tag)
-                                  { return _tag.mark.has_value() && _tag.line.starts_with(L"in sight · could reach Cradle "); });
+                                  { return _tag.mark.has_value() && _tag.line == L"inbound for Cradle"; });
     };
     const std::vector<GameApp::MapMark> pointed = bench.screen.Map().EdgeMarks();
     Assert::IsTrue(tagOf() != bench.screen.Map().Scene().tags.end() ||
