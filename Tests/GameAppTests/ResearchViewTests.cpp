@@ -19,9 +19,11 @@
 #include "Ui.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <optional>
 #include <stdexcept>
 #include <string>
@@ -44,6 +46,8 @@ constexpr double LAB_PIXELS_PER_MILLIMETER = 10.0;
 // A 13-inch tablet and an upright phone, at ten pixels to the millimetre.
 constexpr NeuronClient::Size LAB_TABLET = {2'750.0f, 1'830.0f};
 constexpr NeuronClient::Size LAB_PHONE = {700.0f, 1'500.0f};
+constexpr NeuronClient::Size LAB_PHONE_TALL = {780.0f, 1'688.0f}; // the review's phone, 70 mm wide (C-04)
+constexpr double LAB_PHONE_TALL_PIXELS_PER_MILLIMETER = 780.0 / 70.0;
 // The site the Lab stands on in these tests: one of D94's three free sites.
 constexpr std::int32_t LAB_SITE = 3;
 
@@ -107,7 +111,7 @@ public:
   GameApp::BaseScreenResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})
   {
     m_draw.Clear();
-    m_ui.Begin({m_viewport, {LAB_PIXELS_PER_MILLIMETER, true}, _input}, m_draw);
+    m_ui.Begin({m_viewport, {m_pixelsPerMillimeter, true}, _input}, m_draw);
     const GameApp::BaseScreenResult result = m_screen.Show(m_ui, m_ui.Bounds(), Snapshot(), m_feed.Orders(m_seat, m_now));
     m_ui.End();
     return result;
@@ -202,6 +206,27 @@ public:
   {
     return m_screen;
   }
+  [[nodiscard]] GameApp::BaseScreen& EditScreen() noexcept
+  {
+    return m_screen;
+  }
+  /// The screen's density, from the next frame on.
+  void SetDensity(double _pixelsPerMillimeter) noexcept
+  {
+    m_pixelsPerMillimeter = _pixelsPerMillimeter;
+  }
+  /// The text drawn last frame that starts with _start and ends with _end, if any.
+  [[nodiscard]] std::optional<std::wstring> Text(std::wstring_view _start, std::wstring_view _end) const
+  {
+    for (const NeuronClient::TextItem& item : m_draw.Texts())
+    {
+      if (item.text.starts_with(_start) && item.text.ends_with(_end))
+      {
+        return item.text;
+      }
+    }
+    return std::nullopt;
+  }
   [[nodiscard]] SimTime Now() const noexcept
   {
     return m_now;
@@ -229,6 +254,7 @@ private:
   NeuronClient::Ui m_ui;
   NeuronClient::DrawList m_draw;
   NeuronClient::Size m_viewport;
+  double m_pixelsPerMillimeter = LAB_PIXELS_PER_MILLIMETER;
   GameApp::BaseFeed m_feed;
   GameApp::SeatOrders m_seat;
   GameApp::BaseScreen m_screen;
@@ -405,6 +431,66 @@ public:
     Assert::AreEqual(std::size_t{1}, rows.size());
     Assert::IsFalse(rows[0].research);
     Assert::AreEqual(std::size_t{2}, GameApp::BaseScreen::QueueRows(snapshot, true).size());
+  }
+
+  // C-04: a hint to raise the Lab opens its sheet on the Upgrade tab, the action it names; a jump that
+  // names no module, as an event card's or a research hint's, still opens on its research.
+  TEST_METHOD(AHintToRaiseTheLabOpensItsUpgradeTab)
+  {
+    LabHarness harness(LAB_TABLET, 1);
+    static_cast<void>(harness.Frame());
+    GameApp::RailJump raise{GameApp::RailJump::Kind::Site, static_cast<std::uint32_t>(LAB_SITE)};
+    raise.module = ModuleKind::Lab;
+    harness.EditScreen().Jump(raise);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"Upgrade to Lab 2"), L"The Upgrade tab, its one action");
+    Assert::IsFalse(harness.ShowsStarting(L"LAB 1 QUEUE"));
+
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Site, static_cast<std::uint32_t>(LAB_SITE)});
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.ShowsStarting(L"LAB 1 QUEUE"), L"The Research tab");
+  }
+
+  // C-04: on a phone the Lab's research tab pages by branch: every branch can be reached, each keeps its
+  // cost and its refusal, and the line under the last says how many are below (D205).
+  TEST_METHOD(OnAPhoneEveryBranchCanBeReachedAndTheCueCountsTheRest)
+  {
+    const SimTime now = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report().asOf;
+    LabHarness harness(
+      LAB_PHONE_TALL, 1,
+      {Queued(ResearchItem::SettlerShip, now, SimDuration::Hours(3)),
+       Queued(ResearchItem::DeepArray, now, std::nullopt, now + CommonLogic::ResearchDuration(ResearchItem::SettlerShip))});
+    harness.SetDensity(LAB_PHONE_TALL_PIXELS_PER_MILLIMETER);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Interface().Class() == NeuronClient::SizeClass::OneColumn);
+    harness.OpenLab();
+    Assert::IsTrue(harness.Shows(L"Needs Lab 2."), L"Reach's next, the freighter, keeps its refusal");
+    const std::array<std::wstring_view, 4> headings = {L"REACH · 0 OF 3 RESEARCHED", L"SIGHT · 0 OF 3 RESEARCHED",
+                                                       L"DRIVE · 0 OF 3 RESEARCHED", L"GUARD · 0 OF 4 RESEARCHED"};
+    std::size_t seen = 0;
+    std::size_t pages = 0;
+    for (; pages < headings.size() && seen < headings.size(); ++pages)
+    {
+      std::size_t onPage = 0;
+      for (const std::wstring_view heading : headings)
+      {
+        onPage += harness.Shows(heading) ? 1 : 0;
+      }
+      Assert::IsTrue(onPage > 0, L"Each page shows a branch");
+      seen += onPage;
+      const std::optional<std::wstring> more = harness.Text(L"RESEARCH · ", L" MORE ▼");
+      if (seen == headings.size())
+      {
+        Assert::IsFalse(more.has_value(), L"No cue under the last branch");
+        break;
+      }
+      Assert::IsTrue(more == std::format(L"RESEARCH · {} MORE ▼", headings.size() - seen), L"The cue counts the branches below");
+      static_cast<void>(harness.Tap(more.value_or(std::wstring())));
+      Assert::IsTrue(harness.ShowsStarting(L"RESEARCH · ") && harness.ShowsStarting(L"LAB 1 QUEUE"), L"The queue stays above");
+    }
+    Assert::AreEqual(headings.size(), seen, L"Every branch reached");
+    Assert::IsTrue(pages > 0, L"The phone does not fit all four at once");
+    Assert::IsTrue(harness.Shows(L"Guard ship"), L"Guard's next, with its Research");
   }
 
   TEST_METHOD(AnItemResearchedIsNewsAndARefusalSaysWhy)

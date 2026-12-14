@@ -1146,6 +1146,7 @@ public:
     Assert::AreEqual(std::wstring(L"Found a colony at Marrow"), item.title);
     Assert::IsTrue(item.detail.starts_with(L"It flies "));
     Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Ship && item.jump.index == 4u);
+    Assert::IsTrue(item.jump.to == marrow, L"C-04: the send sheet lists Marrow first");
     found.waiting = true;
     found.materialsTenths = 400;
     found.propellantTenths = 215;
@@ -1164,6 +1165,48 @@ public:
     Assert::AreEqual(std::wstring(L"A freighter is on its way to Marrow"), item.title);
     Assert::IsTrue(item.detail.ends_with(L"with 5 materials and 2 propellant."));
     Assert::IsTrue(item.jump == GameApp::RailJump{GameApp::RailJump::Kind::Place, 0, marrow, true});
+  }
+
+  // C-04: a hint to build or raise a module opens its site's sheet on that module; one to research, or to
+  // build a ship, opens the site as it stands; one to send a ship names the body its sends list first.
+  TEST_METHOD(AHintOpensOnTheModuleOrTheBodyItNames)
+  {
+    RaidBench bench;
+    const auto moduleHint = [&bench](CommonLogic::HintKind _kind, ModuleKind _module, std::int32_t _site)
+    {
+      CommonLogic::ChamberlainHint hint;
+      hint.kind = _kind;
+      hint.point = CommonLogic::HintPoint::Module;
+      hint.module = _module;
+      hint.site = _site;
+      return GameApp::HintRailItem(hint, bench.Feed(), RaidBench::START).jump;
+    };
+    for (const auto& [kind, module] :
+         {std::pair{CommonLogic::HintKind::FirstBuild, ModuleKind::Shipyard}, std::pair{CommonLogic::HintKind::Lab, ModuleKind::Lab},
+          std::pair{CommonLogic::HintKind::Array, ModuleKind::Array}, std::pair{CommonLogic::HintKind::Charter, ModuleKind::Lab},
+          std::pair{CommonLogic::HintKind::DugIn, ModuleKind::Lab}})
+    {
+      const GameApp::RailJump jump = moduleHint(kind, module, 3);
+      Assert::IsTrue(jump.kind == GameApp::RailJump::Kind::Site && jump.index == 3u && jump.module == module);
+    }
+    Assert::IsTrue(moduleHint(CommonLogic::HintKind::Shield, ModuleKind::Defenses, CommonLogic::NO_SITE).module == ModuleKind::Defenses);
+
+    CommonLogic::ChamberlainHint research;
+    research.kind = CommonLogic::HintKind::Research;
+    research.point = CommonLogic::HintPoint::Research;
+    research.research = CommonLogic::FIRST_SESSION_RESEARCH.front();
+    research.site = 3;
+    Assert::IsFalse(GameApp::HintRailItem(research, bench.Feed(), RaidBench::START).jump.module.has_value(),
+                    L"Research opens on the Lab's research");
+
+    CommonLogic::ChamberlainHint onward;
+    onward.kind = CommonLogic::HintKind::SurveyOnward;
+    onward.point = CommonLogic::HintPoint::Send;
+    onward.ship = 2;
+    onward.from = bench.cradle;
+    onward.to = CommonLogic::BodyId{2};
+    const GameApp::RailJump send = GameApp::HintRailItem(onward, bench.Feed(), RaidBench::START).jump;
+    Assert::IsTrue(send.kind == GameApp::RailJump::Kind::Ship && send.index == 2u && send.to == CommonLogic::BodyId{2});
   }
 
   TEST_METHOD(TheShieldHintsSayWhatEachStepIsFor)
@@ -1714,6 +1757,47 @@ public:
     // The ships list says where the ship is docked.
     const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
     Assert::AreEqual(std::wstring(L"Veil"), snapshot.ships[0].place);
+  }
+
+  // C-04: a hint that names a body opens the send sheet with that body's sends first; every other
+  // send stays, in its order.
+  TEST_METHOD(TheBodyAHintNamesIsListedFirstAndTheRestStay)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::BodyId cradle{0};
+    const CommonLogic::BodyId veil{1};
+    const CommonLogic::BodyId marrow{2};
+    report.body = cradle;
+    report.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::GovernorsCharter)] = true;
+    report.fleet.push_back(
+      {8, CommonLogic::ShipKind::Settler, CommonLogic::ShipStatus::Docked, cradle, cradle, std::nullopt, CommonLogic::ShipErrand::Move});
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.system = &valen;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+
+    const std::vector<GameApp::SendOption> plain = feed.SendOptions({8, std::nullopt}, report.asOf);
+    const std::vector<GameApp::SendOption> first = feed.SendOptions({8, std::nullopt, marrow}, report.asOf);
+    Assert::IsTrue(!plain.empty() && plain.front().to == veil, L"Without a body named, Veil comes first, as the system lists it");
+    Assert::AreEqual(plain.size(), first.size(), L"No send is left out");
+    const auto toMarrow = [marrow](const GameApp::SendOption& _option) { return _option.to == marrow; };
+    const std::size_t marrows = static_cast<std::size_t>(std::ranges::count_if(plain, toMarrow));
+    Assert::IsTrue(marrows > 0);
+    Assert::IsTrue(std::all_of(first.begin(), first.begin() + static_cast<std::ptrdiff_t>(marrows), toMarrow), L"Marrow's sends first");
+    Assert::IsTrue(std::none_of(first.begin() + static_cast<std::ptrdiff_t>(marrows), first.end(), toMarrow));
+    Assert::IsTrue(std::ranges::any_of(first, [veil](const GameApp::SendOption& _option) { return _option.to == veil; }),
+                   L"Veil's sends are still there");
+    // The rest keep their order, and so do Marrow's own.
+    const auto same = [](const GameApp::SendOption& _a, const GameApp::SendOption& _b)
+    { return _a.to == _b.to && _a.errand == _b.errand && _a.temperament == _b.temperament; };
+    std::vector<GameApp::SendOption> marrowFirst;
+    marrowFirst.reserve(plain.size());
+    std::ranges::copy_if(plain, std::back_inserter(marrowFirst), toMarrow);
+    std::ranges::copy_if(plain, std::back_inserter(marrowFirst), [&](const GameApp::SendOption& _option) { return !toMarrow(_option); });
+    Assert::IsTrue(std::ranges::equal(first, marrowFirst, same));
   }
 
   TEST_METHOD(TheCharterOffersAColonyUnderEachTemperament)
