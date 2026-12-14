@@ -831,7 +831,7 @@ A persistent universe (D17) in which home endures (D11) has no classic 4X ending
 
 Both periods are starting values. An account that never reached a milestone lapses much sooner (D46).
 
-**A reading, until the owner confirms (D270). At Valen, D152 trades against D51 on absence.** D51 makes an absent player's empire one autopilot with a governor's development policy. D152 keeps the home group hand-run after the charter, so at Valen the home has no autopilot: while the player is away nothing there chooses what to build next. Its doctrine and its walls answer a threat (D135), and a supply rule set at home runs on (D148). The governed colony keeps D51's autopilot. What is traded is a home that builds for an absent player, for a home that stays in the player's own hands.
+**Decided (D282). At Valen, D152 trades against D51 on absence.** D51 makes an absent player's empire one autopilot with a governor's development policy. D152 keeps the home group hand-run after the charter, so at Valen the home has no autopilot: while the player is away nothing there chooses what to build next. Its doctrine and its walls answer a threat (D135), and a supply rule set at home runs on (D148). The governed colony keeps D51's autopilot. What is traded is a home that builds for an absent player, for a home that stays in the player's own hands.
 
 **Decided (D48). Dormancy is never shown to others, and news coarsens with age.** A mark that others can see is a target mark. And a player back from a fortnight reads a page and not a backlog: old news is summarised by age as D9 summarises it by distance.
 
