@@ -567,6 +567,25 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     bodyArea.top = summaryArea.bottom;
   }
 
+  // Standing orders at rest (P-12, C-09): on the home base, one line names the standing answer to
+  // unknown ships and opens it alone on the answer sheet, with no threat needed.
+  std::wstring standing;
+  if (m_offersSystem && _base.home)
+  {
+    if (const std::optional<AnswerOffer> offer = _orders.StandingOfferFor(CommonLogic::SituationKind::UnknownContactInbound);
+        offer.has_value())
+    {
+      const auto chosen = std::ranges::find_if(offer->choices, [](const AnswerChoice& _choice) { return _choice.standing; });
+      standing = chosen != offer->choices.end() ? chosen->name : std::wstring{};
+    }
+  }
+  std::optional<Rect> standingArea;
+  if (!standing.empty() && !landscape)
+  {
+    standingArea = Rect{summaryArea.left, summaryArea.bottom, summaryArea.right, summaryArea.bottom + target};
+    bodyArea.top = standingArea->bottom;
+  }
+
   // Inside the system screen, the owner's frame (D179, D180): the name and its stats at the upper
   // left, the queue and the ships as panels at the lower left, and the body between them and the rail.
   // In portrait the stats are the one line under the bar, and the panels a band above the rail.
@@ -579,12 +598,18 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       const float width = std::min(_ui.Pixels(QUEUE_WIDTH_MILLIMETERS), main.Width() * 0.3f);
       summaryArea = {main.left + spacing * 1.5f, main.top + spacing, main.left + spacing * 1.5f + width,
                      main.top + spacing + TitleHeight(_ui)};
+      if (!standing.empty())
+      {
+        standingArea = Rect{summaryArea.left, summaryArea.bottom, summaryArea.right, summaryArea.bottom + target};
+      }
       queueArea = {main.left + spacing, main.bottom - spacing - queuePanel, main.left + spacing + width, main.bottom - spacing};
       shipsArea = Rect{queueArea.left, queueArea.top - spacing * 0.5f - shipsPanel, queueArea.right, queueArea.top - spacing * 0.5f};
       bodyArea.left = std::min(main.left + width * 0.6f, bodyArea.right - 1.0f);
       // The body reaches under the panels at the lower left, which are drawn over it, but never under the stats,
       // which are not: on a tablet's two panes it would hide their values.
-      bodyArea.left = LeftClearOf(_ui, bodyArea, summaryArea, spacing);
+      bodyArea.left = LeftClearOf(
+        _ui, bodyArea,
+        standingArea.has_value() ? Rect{summaryArea.left, summaryArea.top, summaryArea.right, standingArea->bottom} : summaryArea, spacing);
     }
     else
     {
@@ -613,6 +638,10 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
     ShowShipsPanel(_ui, *shipsArea, _base);
     ShowQueuePanel(_ui, queueArea, _base);
+    if (standingArea.has_value() && ShowStandingLine(_ui, *standingArea, standing))
+    {
+      Jump({RailJump::Kind::Standing, static_cast<std::uint32_t>(CommonLogic::SituationKind::UnknownContactInbound)});
+    }
   }
   else
   {
@@ -1781,6 +1810,17 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   {
     row(L"Light to " + _base.nearPlaces.front().name, DurationText(_base.nearPlaces.front().light));
   }
+}
+
+bool BaseScreen::ShowStandingLine(NeuronClient::Ui& _ui, const Rect& _row, std::wstring_view _answer)
+{
+  const NeuronClient::Theme& theme = _ui.Colors();
+  TextStyle regular = OneLine(_ui);
+  TextStyle right = regular;
+  right.align = NeuronClient::TextAlign::Trailing;
+  _ui.LabelLine(_row, L"Standing orders", regular, theme.mutedText);
+  _ui.LabelLine(_row, std::wstring(_answer) + L" ›", right, theme.accent);
+  return _ui.Area(NeuronClient::MakeId("base-standing-orders"), _row);
 }
 
 float BaseScreen::QueuePanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const
