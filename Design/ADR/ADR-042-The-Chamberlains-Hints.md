@@ -1,6 +1,6 @@
 # ADR-042 — The chamberlain's hints
 
-Status: accepted for review, 8 December 2026. SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, as D190 and D192 amend it, in the hint style D182 gave the rail (ADR-041).
+Status: accepted for review, 8 December 2026; amended 14 December 2026 for the story's premise (C-11). SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, as D190 and D192 amend it, in the hint style D182 gave the rail (ADR-041).
 
 ## Context
 
@@ -139,6 +139,10 @@ The seat orders research with `StartResearch` (order kind 17, ADR-031's research
 - It shows the region's three answers with the one that stands.
 - Its button is "Set it", offered even when the choice is the answer that already stands, since setting it is the decision (D50).
 - `BaseOrders::standingOffer` and `setStanding` send the order to the home region.
+
+### Amended, 14 December 2026: the story's premise on the first hint (C-11)
+
+The first hint's words, "Your first build: a Shipyard", begin with the story's premise (D277; `Game/Story.md` sections 3 and 6) while the seat's record of its orders is empty. The first order sent, of any kind, retires it. It is read from `PlaceView::Orders`, which is saved, so it adds no state and no flag, and the hint engine is unchanged: `GameApp::HintRailItem` adds the words. `BaseViewTests`' `TheFirstHintCarriesThePremiseUntilAnOrderIsSent` holds it.
 
 ### Not changed
 
