@@ -6,7 +6,7 @@ How Claude works in this repository: who decides, and what is handed to a cheape
 
 The session's main thread is the leader: the model the owner chose for the session, normally Opus. It owns everything that needs judgment or that the owner will hold someone to:
 
-- design readings, and the decision-log entries in `Design/GameDesign.md` that record them;
+- design readings, and recording each decision as [`Design/README.md`](Design/README.md) section 4 says: the statement on its page, then the ADR if the build changes, then the row of the log in `Design/GameDesign.md`;
 - ADRs, whose figures are measured, never estimated;
 - anything that touches the save's bytes, the deterministic core, or the wire layout of orders and reports;
 - questions to the owner;

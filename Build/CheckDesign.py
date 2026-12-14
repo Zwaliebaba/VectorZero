@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the design documents against three rules of the review of 14 December 2026 (Plan.md N-05).
+"""Checks the design documents against three rules of the review of 14 December 2026 (Plan.md N-05, N-06).
 
   python Build/CheckDesign.py             # report what does not hold; exit 0 whatever it finds
   python Build/CheckDesign.py --strict    # the same, and exit 1 if anything does not hold
@@ -24,7 +24,7 @@ dropped. A path resolves if it exists from the repository's root, from the citin
 if it has no extension and a file of that name with an extension stands there; or if it is the tail of a path in
 the tree. Letter case counts. This is the measure of DocumentMeasures.md, section 4, tier 1.
 
-Until N-06 has mended what this reports, CI runs it without --strict, so it reports and does not fail the build.
+CI runs it with --strict on the Linux job, so a finding fails the build (Design/README.md, section 6).
 """
 
 import argparse
@@ -47,7 +47,6 @@ RESERVED_ADRS = {27}
 # superseded (D183), and are kept as the record of what was planned.
 EXPECTED_FILES = {
   'Design/DecisionLog.md': 'A-11',
-  'Design/README.md': 'N-06',
   'Design/Playtests/FirstTime1-Log.md': 'S4.19',
   'Design/Playtests/Playtest1-Log.md': 'S7.3',
 }
@@ -345,7 +344,7 @@ def Main():
   if arguments.strict:
     print(f'CheckDesign: {len(findings)} finding(s).', file=sys.stderr)
     return 1
-  print(f'CheckDesign: {len(findings)} finding(s), reported and not failed (Plan.md N-05; N-06 makes them fail).')
+  print(f'CheckDesign: {len(findings)} finding(s), reported and not failed; --strict fails on them.')
   return 0
 
 
