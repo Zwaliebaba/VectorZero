@@ -107,6 +107,9 @@
     <ClCompile Include="NightTests.cpp">
       <Filter>Checks</Filter>
     </ClCompile>
+    <ClCompile Include="TessalyTests.cpp">
+      <Filter>Checks</Filter>
+    </ClCompile>
     <ClCompile Include="OrderTests.cpp">
       <Filter>World</Filter>
     </ClCompile>
