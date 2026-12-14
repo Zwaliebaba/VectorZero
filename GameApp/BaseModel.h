@@ -487,7 +487,7 @@ inline constexpr std::wstring_view RESEARCH_ENDED_TEXT = L"Every item is researc
 
 /// Whether research has ended as the Lab shows it: _offers, the items it lists, are some, and every
 /// one is researched. The tree's own end (D109) needs all thirteen, and the seven it does not list are
-/// never offered, so the Lab ends with the six (the leader's reading of P-02, for the owner to confirm).
+/// never offered, so the Lab ends with the six (P-02; the owner's decision, D287).
 [[nodiscard]] bool ResearchEnded(std::span<const ResearchOffer> _offers) noexcept;
 
 /// The few words that say why _option may not be sent: "It is a survey ship: it cannot found."
