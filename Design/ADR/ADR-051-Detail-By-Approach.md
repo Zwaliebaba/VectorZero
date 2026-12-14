@@ -1,6 +1,6 @@
 # ADR-051 — Detail by approach
 
-Status: accepted, 10 December 2026, with PR 3 of `Design/Overhaul.md` 2.19. It builds on ADR-049's camera and ADR-050's continuous map. It replaces 2.18's fold by a 3 px gap on the screen.
+Status: accepted, 10 December 2026, with PR 3 of `Design/Overhaul.md` 2.19; amended 14 December 2026 for a raid's tag (D284). It builds on ADR-049's camera and ADR-050's continuous map. It replaces 2.18's fold by a 3 px gap on the screen.
 
 **Superseded in part, 10 December 2026, by D236.** The owner ended the fold after a playtest of main: every moon is drawn at every zoom, where it is. The fold, its weight, its latch and the pips below are gone, and `AFoldSwitchesOnceUnderAWobble`, `FoldIsTurnInvariant`, `NoMoonsWeightJumpsInAStep` and `PipsStandApartOrMerge` with them. The tag corner and room latches, the ring and sphere fades and the star's hand-off stand. A moon drawn inside its primary's 9 mm target now means the primary to a tap (`SystemScene::Huddled`), and `APickChangesOnceInAOneWayPinch` holds the one change through that test instead. See `Design/Overhaul.md` 2.19, "After the playtest of main".
 
@@ -46,7 +46,7 @@ ADR-050 left the map one continuous view, but its detail still switched by the f
 - **A cluster's tag** carries "· YOU" while the seat is inside it, and "· 1 contact" for each contact with a decision open inside it. The names are tried longest first, and the last keeps the decision over "· YOU".
 - **A far place's line** is distance · light · the age of its newest report, with "· offer open" and "· your ship bound" where they apply. Where that has no room, the age and the extras alone.
 - **A body of the home group with no survey, no base and no seat** reads "Live · not surveyed".
-- **A contact's line** is `MapCaption::tagLine`: "in sight · could reach Cradle Thu 20:45", "course known · dark 3 h", "area known · dark 40 min", "lost · dark 2 d".
+- **A contact's line** is `MapCaption::tagLine`: "in sight · could reach Cradle Thu 20:45", "course known · dark 3 h", "area known · dark 40 min", "lost · dark 2 d". A raided contact's name and line come from `RaidWords` (`RaidRail.h`, D284): RAIDERS, "inbound for Cradle · " with the hour `CouldReachAt` gives the decision's card, then "besieging Cradle". A spent raid's course and corridor are not drawn.
 - **The pointers at the edge** are laid out in the order: the selection, the home base, the contacts with a decision open, the far places, then the other contacts. Each thing is pointed at once.
 - **PageDown and PageUp** step the selection through the contacts with a decision open, the own ships in flight, the seat's place, then every body by distance from the seat. Both wrap. From no selection, PageDown takes the first and PageUp the last. A step opens the card and, as the rail's jump does, recenters on what is off the view (M25).
 

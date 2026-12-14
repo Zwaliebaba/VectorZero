@@ -80,14 +80,6 @@ constexpr std::size_t OPERATION_BYTES = 8 + 4 + 2 + 2 + (1 + 2 + 4 + 1 + 8 + 1 +
 
 constexpr std::int64_t PERCENT = 100;
 
-/// The first moment after _now that is a whole number of _interval from the start of the run.
-[[nodiscard]] CommonLogic::SimTime NextOnTheHour(CommonLogic::SimTime _now, CommonLogic::SimDuration _interval)
-{
-  const std::int64_t interval = _interval.InMilliseconds();
-  const std::int64_t since = (_now - CommonLogic::SimTime::Start()).InMilliseconds();
-  return CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Milliseconds((since / interval + 1) * interval);
-}
-
 template <typename T>
 [[nodiscard]] bool SerializeItems(NeuronCore::SaveArchive& _archive, std::vector<T>& _items, std::size_t _minimumBytesEach)
 {
@@ -2098,7 +2090,8 @@ CommonLogic::PlaceId Universe::AddRegion(CommonLogic::EmpireId _empire, CommonLo
 {
   const CommonLogic::PlaceId region = m_world.AddRegion(_empire, _body);
   m_governors.emplace_back(region);
-  const CommonLogic::SimTime summary = NextOnTheHour(m_now, CommonLogic::SimDuration::Hours(CommonLogic::SUMMARY_INTERVAL_HOURS));
+  const CommonLogic::SimTime summary =
+    CommonLogic::NextOnTheHour(m_now, CommonLogic::SimDuration::Hours(CommonLogic::SUMMARY_INTERVAL_HOURS));
   static_cast<void>(m_queue.Schedule(m_now, summary, EventKind::Summary, region.index, 0));
   return region;
 }
@@ -2209,7 +2202,8 @@ void Universe::AddTraderPort(CommonLogic::BodyId _body)
   }
   if (m_traderPorts.empty())
   {
-    const CommonLogic::SimTime call = NextOnTheHour(m_now, CommonLogic::SimDuration::Days(CommonLogic::TRADER_CALL_INTERVAL_DAYS));
+    const CommonLogic::SimTime call =
+      CommonLogic::NextOnTheHour(m_now, CommonLogic::SimDuration::Days(CommonLogic::TRADER_CALL_INTERVAL_DAYS));
     static_cast<void>(m_queue.Schedule(m_now, call, EventKind::TraderCalls, 0, 0));
   }
   m_traderPorts.insert(std::ranges::lower_bound(m_traderPorts, _body), _body);

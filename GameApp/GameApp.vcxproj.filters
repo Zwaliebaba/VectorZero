@@ -60,6 +60,9 @@
     <ClInclude Include="SupplySheet.h">
       <Filter>Base</Filter>
     </ClInclude>
+    <ClInclude Include="RaidHours.h">
+      <Filter>Base</Filter>
+    </ClInclude>
     <ClInclude Include="RaidRail.h">
       <Filter>Base</Filter>
     </ClInclude>
@@ -98,6 +101,9 @@
     </ClInclude>
     <ClInclude Include="DevScreen.h">
       <Filter>Developer</Filter>
+    </ClInclude>
+    <ClInclude Include="FirstReport.h">
+      <Filter>Seat</Filter>
     </ClInclude>
     <ClInclude Include="FrameStats.h">
       <Filter>Client</Filter>
@@ -248,6 +254,9 @@
     <ClCompile Include="SupplySheet.cpp">
       <Filter>Base</Filter>
     </ClCompile>
+    <ClCompile Include="RaidHours.cpp">
+      <Filter>Base</Filter>
+    </ClCompile>
     <ClCompile Include="RaidRail.cpp">
       <Filter>Base</Filter>
     </ClCompile>
@@ -286,6 +295,9 @@
     </ClCompile>
     <ClCompile Include="DevScreen.cpp">
       <Filter>Developer</Filter>
+    </ClCompile>
+    <ClCompile Include="FirstReport.cpp">
+      <Filter>Seat</Filter>
     </ClCompile>
     <ClCompile Include="Framing.cpp">
       <Filter>Map</Filter>

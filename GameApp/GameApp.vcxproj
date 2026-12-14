@@ -193,6 +193,7 @@
     <ClInclude Include="DevControls.h" />
     <ClInclude Include="DevScreen.h" />
     <ClInclude Include="EventRail.h" />
+    <ClInclude Include="FirstReport.h" />
     <ClInclude Include="FrameStats.h" />
     <ClInclude Include="Framing.h" />
     <ClInclude Include="FramingScreen.h" />
@@ -214,6 +215,7 @@
     <ClInclude Include="OutpostCues.h" />
     <ClInclude Include="PlainWords.h" />
     <ClInclude Include="PlanSheet.h" />
+    <ClInclude Include="RaidHours.h" />
     <ClInclude Include="RaidRail.h" />
     <ClInclude Include="OutcomeRail.h" />
     <ClInclude Include="RequestRail.h" />
@@ -257,6 +259,7 @@
     <ClCompile Include="DevControls.cpp" />
     <ClCompile Include="DevScreen.cpp" />
     <ClCompile Include="EventRail.cpp" />
+    <ClCompile Include="FirstReport.cpp" />
     <ClCompile Include="Framing.cpp" />
     <ClCompile Include="FramingScreen.cpp" />
     <ClCompile Include="Hints.cpp" />
@@ -276,6 +279,7 @@
     <ClCompile Include="OutpostCues.cpp" />
     <ClCompile Include="PlainWords.cpp" />
     <ClCompile Include="PlanSheet.cpp" />
+    <ClCompile Include="RaidHours.cpp" />
     <ClCompile Include="RaidRail.cpp" />
     <ClCompile Include="OutcomeRail.cpp" />
     <ClCompile Include="RequestRail.cpp" />

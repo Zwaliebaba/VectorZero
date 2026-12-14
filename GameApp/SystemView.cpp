@@ -112,6 +112,14 @@ constexpr int CIRCLE_SAMPLES = 96;
   return _text;
 }
 
+/// A ship's tag line in flight (C-03, P-03): "to Veil · lands 23:06", the hour as the seat's clocks give it.
+[[nodiscard]] std::wstring BoundLine(const CommonLogic::StarSystem& _system, CommonLogic::BodyId _to, CommonLogic::SimTime _lands,
+                                     const SeatFeed& _feed)
+{
+  const std::wstring place = _to.index < _system.BodyCount() ? Widen(_system.BodyAt(_to).name) : std::wstring(L"?");
+  return std::format(L"to {} · lands {}", place, ClockText(_lands, _feed.now, _feed.startSinceMonday));
+}
+
 [[nodiscard]] std::wstring Lower(std::wstring _text)
 {
   std::ranges::transform(_text, _text.begin(), [](wchar_t _c) { return static_cast<wchar_t>(std::towlower(_c)); });
@@ -1274,7 +1282,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     mark.shape = place.presumed ? MarkShape::Hollow : MarkShape::Square;
     mark.color = MARK_SHIP_COLOR;
     mark.name = Upper(name);
-    mark.line = place.presumed ? std::wstring(L"not yet confirmed") : std::wstring(L"your ship");
+    // In flight, where it is bound and when it lands (C-03); an order to it not yet confirmed says so first.
+    mark.line = place.presumed             ? std::wstring(L"not yet confirmed")
+                : place.flight.has_value() ? BoundLine(system, place.flight->to, place.flight->arrival, _feed)
+                                           : std::wstring(L"your ship");
     mark.priority = place.flight.has_value() ? ScenePriority::Ship : ScenePriority::OwnPlace;
     mark.bound = place.flight.has_value() ? std::optional<CommonLogic::BodyId>{place.flight->to} : std::nullopt;
     marks.push_back(std::move(mark));
@@ -1298,7 +1309,11 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
       mark.shape = place->unheard ? MarkShape::Hollow : MarkShape::Square;
       mark.color = MARK_SHIP_COLOR;
       mark.name = Upper(ShipLabel(ship.kind));
-      mark.line = place->unheard ? L"not heard since " + ClockText(base.report.asOf, _feed.now, _feed.startSinceMonday) : L"your ship";
+      // In flight, where it is bound and when it lands, as its base reported it (C-03); once it should have
+      // landed and no report says so, not heard since (D93).
+      mark.line = place->unheard              ? L"not heard since " + ClockText(base.report.asOf, _feed.now, _feed.startSinceMonday)
+                  : place->flight.has_value() ? BoundLine(system, place->bound, ship.ends.value_or(place->flight->arrival), _feed)
+                                              : std::wstring(L"your ship");
       mark.priority = place->flight.has_value() ? ScenePriority::Ship : ScenePriority::OwnPlace;
       mark.bound = place->flight.has_value() ? std::optional<CommonLogic::BodyId>{place->bound} : std::nullopt;
       marks.push_back(std::move(mark));
@@ -1311,6 +1326,7 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     CommonLogic::TrackReport report;
     CommonLogic::TrackAssessment assessment;
     Color color;
+    bool spent = false; // its raid is over: no course or corridor is drawn (C-06)
   };
   std::vector<TrackDrawn> tracks;
   std::optional<std::pair<std::uint32_t, CommonLogic::SimTime>> newest; // the contact held most recently in view
@@ -1327,9 +1343,20 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     mark.name = Upper(trader ? std::wstring(L"Trader's ship") : caption.name);
     // In words and times: what it could reach and when, or how it went dark and how long ago (M44).
     mark.line = caption.tagLine.empty() ? std::wstring(LookOf(assessment.state).word) : caption.tagLine;
+    // A raid is told in words (C-06): "RAIDERS", inbound for a place, then besieging it.
+    const std::optional<RaidTag> raid = trader ? std::nullopt : RaidWords(_feed, track.contact);
+    if (raid.has_value())
+    {
+      mark.name = raid->name;
+      if (!raid->line.empty())
+      {
+        mark.line = raid->line;
+      }
+    }
     mark.priority = std::ranges::find(deciding, track.contact.index) != deciding.end() ? ScenePriority::Decision : ScenePriority::HomeGroup;
     marks.push_back(std::move(mark));
-    tracks.push_back({track.Current().report, assessment, trader ? MARK_TRADER_COLOR : MARK_CONTACT_COLOR});
+    tracks.push_back(
+      {track.Current().report, assessment, trader ? MARK_TRADER_COLOR : MARK_CONTACT_COLOR, raid.has_value() && raid->spent});
     if (m_pendingNewestContact && assessment.state == CommonLogic::TrackState::Held &&
         (!newest.has_value() || assessment.lastSeen > newest->second))
     {
@@ -1575,6 +1602,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     input.pixelsPerMillimeter = perMillimeter;
     input.starName = CommonLogic::IsValen(brief.system) ? L"Valen" : L"Arden";
     input.home = home;
+    if (home.has_value())
+    {
+      input.homeLine = HomeBaseLine(_feed, *home); // under siege, or recovering (C-06)
+    }
     input.seatMeters = seatMeters;
     input.delayScaleHundredths = _feed.delayScaleHundredths;
     input.memory = &m_sceneMemory;
@@ -2104,6 +2135,10 @@ MapResult SystemView::Show(NeuronClient::Ui& _ui, const Rect& _area, const SeatF
     if (look.bound && track.assessment.uncertaintyMeters > 0.0)
     {
       paint.Circle(track.assessment.positionMeters, track.assessment.uncertaintyMeters, 1.0f, track.color.WithAlpha(0.6f));
+    }
+    if (track.spent)
+    {
+      continue; // a raid that is over: its line is retired, and its mark keeps its state (C-06)
     }
     const bool stops =
       track.assessment.stopMeters.has_value() && track.assessment.stopTime.has_value() && *track.assessment.stopTime > _feed.now;
