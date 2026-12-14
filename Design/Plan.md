@@ -53,7 +53,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-02 | Both gates whole in `MvpPlan.md` section 15: who plays, the build, what is logged, pass, change of course, what is measured and is not a criterion. G1B's debrief questions written for the first time. G0's debrief gains the act-by question and the story's | P-19; D263, D264, D268, D275 | documents | | done, `claude/plan-n02` |
 | N-03 | The story's premise chosen by the owner from the candidates in `Game/Story.md` | D274, D275 | the owner | | done, D277; `claude/story-wreck` |
 | N-04 | `Game/After-Stage-B.md`: the run goes on; the two aims; the three answers G1B is made to give; raids that recur stay set aside | P-14; D268 | documents | N-03, since the aims carry the story | done, `claude/plan-n04` |
-| N-05 | `Build/CheckDesign.py`, reporting only, on the Linux job: numbers, references, no range of decisions in a head. With it, once, the report of the amendment marks | P-18, step 1 | tools | | open |
+| N-05 | `Build/CheckDesign.py`, reporting only, on the Linux job: numbers, references, no range of decisions in a head. With it, once, the report of the amendment marks | P-18, step 1 | tools | | done, `claude/plan-n05` |
 | N-06 | `Design/README.md`: the map, the order of authority, how a decision is recorded, the states, the names. The same write path in `AGENTS.md` section 6 and `CLAUDE.md`. Nine stale sides corrected, D148's statement completed, 14 marks and 41 dead paths mended. The checker then fails the build | P-18, step 2; D269, D270, D273 | documents | N-05 | open |
 | N-07 | The open list pruned: six entries marked with what answered them; the overhaul's siege and report rules carried into `GameDesign.md` 5 to 7; D152 against D51 recorded as a trade | P-17 | documents | N-01 | open |
 | N-08 | The pacing model: the crash at `Model.py:888` mended; the classes of a visit printed beside D158's count | P-01; defect | tools | | open |
@@ -67,7 +67,7 @@ None of these changes the save. The order is the producer's from the review, and
 
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
-| C-01 | The run's log says for every order whether a card or the player began it; `Tools/G0Report` reads that and the answers to "Did you want this visit?" | P-01; D264 | the run's log, tools | | open |
+| C-01 | The run's log says for every order whether a card or the player began it; `Tools/G0Report` reads that and the answers to "Did you want this visit?" | P-01; D264; D280 | the run's log, tools | | done, on `claude/c01-order-origin` (ADR-038, "The order rows") |
 | C-02 | The preview gains a scenario with a held colony and one at day 14; its README's line 60 is corrected; the two shots that stop are mended | P-21; defects | tools | | open |
 | C-03 | "Next news" counts ships' landings and a founding's first report. The phone's folded bar reads the count and the next news. A ship's tag gives its destination and hour. The expedition says what it lacks | P-03; D50 | screens | C-02 | open |
 | C-04 | The three hints open on the action they name; the phone's Lab sheet draws every branch | P-13 | screens | | open |

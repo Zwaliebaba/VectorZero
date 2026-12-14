@@ -421,7 +421,7 @@ void AddAnswerOrders(BaseOrders& _base, const SeatFeed& _feed, const SeatOrders&
     request.kind = CommonLogic::OrderKind::SetStandingAnswer;
     request.recipient = region->region;
     request.response = _response;
-    return _orders.Submit(request).has_value();
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   _base.answerOffer = [_feed, _orders, _startSinceMonday](std::uint32_t _situation)
   { return AnswerOfferFor(_feed, _orders, _situation, _startSinceMonday); };
@@ -449,7 +449,7 @@ void AddAnswerOrders(BaseOrders& _base, const SeatFeed& _feed, const SeatOrders&
       request.recipient = readings[index].report.region;
       request.premise = readings[index].report.situation.about;
       request.response = _response;
-      sent = _orders.Submit(request).has_value() || sent;
+      sent = _orders.Submit(request, CommonLogic::OrderOrigin::Report).has_value() || sent;
     }
     return sent;
   };
@@ -465,7 +465,7 @@ void AddAnswerOrders(BaseOrders& _base, const SeatFeed& _feed, const SeatOrders&
     request.kind = CommonLogic::OrderKind::SetStandingAnswer;
     request.recipient = readings[_situation].report.region;
     request.response = _response;
-    return _orders.Submit(request).has_value();
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Report).has_value();
   };
 }
 

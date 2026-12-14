@@ -22,7 +22,7 @@ namespace GameLogic
 
 class Universe;
 
-/// Fills Events.log, Choices.csv and Beliefs.log from a real run (S4.9b, ADR-019). The universe and
+/// Fills Events.log, Choices.csv, Beliefs.log and Orders.csv from a real run (S4.9b, ADR-019). The universe and
 /// its world call it from inside their events; it reads what they hand it and changes nothing in
 /// the run, so a run with a recorder and one without are the same state.
 ///
@@ -34,6 +34,8 @@ class Universe;
 ///   the seat sent that answers, sets doctrine or starts an operation. A choice by doctrine is
 ///   released once the seat has believed the report of it; rows are released in order of time, so
 ///   a later choice waits behind an earlier one whose report is still on its way.
+/// - **Orders.csv** is a row for each order the seat sent in person, a request for detail aside,
+///   with what prompted it: the player, a card, or a hint (C-01).
 class RunRecorder
 {
 public:
@@ -61,6 +63,9 @@ public:
 
   /// An order the seat sent in person, as a row of Choices.csv.
   void ChosenInPerson(CommonLogic::ChoiceRecord _choice);
+
+  /// An order the seat sent in person, a request for detail aside, as a row of Orders.csv (C-01).
+  void OrderSent(CommonLogic::SentOrderRecord _order);
 
   /// Watches for G0's and G1B's moments of _seat's empire (SA.10, ADR-038): D50's first session, and
   /// the founding of its first colony (SB.3). Only the first week's run host asks for it.

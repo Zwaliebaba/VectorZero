@@ -11,6 +11,10 @@ Each row's actions_taken is set by hand, since that week sends no orders: visits
 The fixture has no Choices.csv, since no request comes before stage B (SB.12). The request cases
 write one into a copy, under the header CommonLogic's ChoicesHeader writes, with the visits of week 2
 it falls in.
+
+Nor has it an Orders.csv (C-01), so it stands for a run logged before that file was written. The
+cases of what began each order write one into a copy, under the header CommonLogic's OrdersHeader
+writes, beside week 2's visits.
 """
 
 import contextlib
@@ -29,6 +33,8 @@ FIXTURE = HERE / 'Fixture'
 # The header of Choices.csv, as CommonLogic::ChoicesHeader writes it.
 CHOICES_HEADER = ('at,region,situation,situation_id,choice,origin,maker,window_seconds,order_in_time,order_in_time_without_delay,'
                   'thrust_milli_g,alternative_thrusts_milli_g,standing_was_default,message,delay_scale_hundredths')
+# The header of Orders.csv, as CommonLogic::OrdersHeader writes it.
+ORDERS_HEADER = 'at,kind,origin,order,delay_scale_hundredths'
 # Two visits of week 2, on days 9 and 10, in the zone of the fixture's first visits.
 WEEK_TWO_VISITS = [
   '11,+8d 00:30:00.000 Tue 19:30,+8d 00:50:00.000 Tue 19:50,1200.000,3,yes,yes,yes,100,'
@@ -41,6 +47,25 @@ WEEK_TWO_VISITS = [
 def Choice(_at: str, _region: str, _choice: str) -> str:
   """A row of Choices.csv as HostedRun writes a request's answer: from a report, in person."""
   return f'{_at},{_region},,,{_choice},report,in-person,,no,no,,,no,,100'
+
+
+def Order(_at: str, _kind: str, _origin: str, _order: int) -> str:
+  """A row of Orders.csv as HostedRun writes an order sent."""
+  return f'{_at},{_kind},{_origin},{_order},100'
+
+
+def WriteOrders(_folder: Path, _orders: list) -> None:
+  (_folder / Report.ORDERS_FILE).write_text('\n'.join([ORDERS_HEADER, *_orders]) + '\n', encoding='utf-8', newline='')
+
+
+# Visit 11's three orders and visit 12's two, which their rows of Visits.csv count.
+WEEK_TWO_ORDERS = [
+  Order('+8d 00:31:00.000 Tue 19:31', 'build', 'player', 1),
+  Order('+8d 00:32:00.000 Tue 19:32', 'take-opportunity', 'offer', 2),
+  Order('+8d 00:35:00.000 Tue 19:35', 'set-plan', 'request', 3),
+  Order('+9d 01:02:00.000 Wed 20:02', 'answer-request', 'request', 4),
+  Order('+9d 01:05:00.000 Wed 20:05', 'set-standing-answer', 'report', 5),
+]
 
 
 def WeekTwo(_folder: Path, _choices: list, _milestones: list = ()) -> None:
@@ -103,9 +128,11 @@ class ReportTests(unittest.TestCase):
     with contextlib.redirect_stdout(output):
       Report.PrintWeeks(FIXTURE)
     lines = output.getvalue().splitlines()
-    self.assertEqual('   1       6 of 7       9      2     0        0        0        0', lines[2])
-    self.assertEqual('   4       0 of 7       0      0     0        0        0        0', lines[5])
-    self.assertEqual('Colony founded, which G1B asks for by day 28: not yet', lines[7])
+    self.assertEqual('   1       6 of 7       9      2       9           0           0       -       -     -         -     0        0'
+                     '        0        0', lines[2])
+    self.assertEqual('   4       0 of 7       0      0       0           0           0       -       -     -         -     0        0'
+                     '        0        0', lines[5])
+    self.assertEqual('Colony founded, which G1B asks for by day 28: not yet', lines[8])
 
   def test_requests_answered_are_counted_by_week(self) -> None:
     with tempfile.TemporaryDirectory() as folder:
@@ -123,7 +150,8 @@ class ReportTests(unittest.TestCase):
       output = io.StringIO()
       with contextlib.redirect_stdout(output):
         Report.PrintWeeks(run)
-      self.assertEqual('   2       2 of 7       2      0     2        1        1        1', output.getvalue().splitlines()[3])
+      self.assertEqual('   2       2 of 7       2      0       2           0           0       -       -     -         -     2        1'
+                       '        1        1', output.getvalue().splitlines()[3])
 
   def test_a_request_answered_once_the_run_stopped_counting_is_left_out(self) -> None:
     # Visit 10, at +6d 06:00, came after a developer control was used: nothing from it on counts.
@@ -194,6 +222,82 @@ class ReportTests(unittest.TestCase):
       self.assertEqual(self.report.median_by_day, report.median_by_day)
       self.assertEqual(self.report.empty, report.empty)
       self.assertEqual(list(range(1, 10)), [visit.number for visit in report.visits])
+
+  def test_the_answers_to_did_you_want_this_visit_are_counted(self) -> None:
+    self.assertEqual({'yes': 9, 'no': 0, '': 0}, self.report.wanted)
+    with tempfile.TemporaryDirectory() as folder:
+      run = Path(folder)
+      shutil.copytree(FIXTURE, run, dirs_exist_ok=True)
+      lines = (FIXTURE / Report.VISITS_FILE).read_text(encoding='utf-8').splitlines()
+      for index, answer in ((2, 'no'), (4, '')):
+        fields = lines[index].split(',')
+        fields[5] = answer
+        lines[index] = ','.join(fields)
+      (run / Report.VISITS_FILE).write_text('\n'.join(lines) + '\n', encoding='utf-8', newline='')
+      report = Report.Measure(run)
+      self.assertEqual({'yes': 7, 'no': 1, '': 1}, report.wanted)
+      self.assertEqual('Did you want this visit? yes 7, no 1, not answered 1. Measured, not a criterion (D264).', Report.WantedLine(report))
+
+  def test_orders_are_split_by_what_began_them(self) -> None:
+    with tempfile.TemporaryDirectory() as folder:
+      run = Path(folder)
+      WeekTwo(run, [])
+      WriteOrders(run, WEEK_TWO_ORDERS)
+      report = Report.Measure(run, 2)
+      self.assertEqual({'player': 1, 'offer': 1, 'request': 2, 'report': 1, 'hint': 0}, report.origins)
+      self.assertEqual(0, report.orders_unlogged)
+      self.assertEqual('Orders sent: 5. Begun by the player 1 (20%), by a card 4 (80%): offers 1, requests 2, reports 1, hints 0. '
+                       'Measured, not a criterion (D264).', Report.OriginsLine(report))
+      # Week 1's visits counted orders too, and none of them is logged.
+      self.assertEqual({'player': 0, 'offer': 0, 'request': 0, 'report': 0, 'hint': 0}, Report.Measure(run, 1).origins)
+      self.assertEqual(15, Report.Measure(run, 1).orders_unlogged)
+      output = io.StringIO()
+      with contextlib.redirect_stdout(output):
+        Report.PrintWeeks(run)
+      lines = output.getvalue().splitlines()
+      self.assertEqual('   1       6 of 7       9      2       9           0           0      15       -     -        15     0        0'
+                       '        0        0', lines[2])
+      self.assertEqual('   2       2 of 7       2      0       2           0           0       5     20%   80%         0     0        0'
+                       '        0        0', lines[3])
+
+  def test_a_week_logged_in_part_says_so(self) -> None:
+    # Two of week 2's five orders came before Orders.csv was written: the split is of the three logged.
+    with tempfile.TemporaryDirectory() as folder:
+      run = Path(folder)
+      WeekTwo(run, [])
+      WriteOrders(run, WEEK_TWO_ORDERS[2:])
+      report = Report.Measure(run, 2)
+      self.assertEqual(2, report.orders_unlogged)
+      self.assertEqual('Orders sent: 5, 2 not logged in Orders.csv; of the 3 logged, begun by the player 0 (0%), by a card 3 (100%): '
+                       'offers 0, requests 2, reports 1, hints 0. Measured, not a criterion (D264).', Report.OriginsLine(report))
+
+  def test_a_run_without_orders_csv_is_not_split(self) -> None:
+    self.assertIsNone(self.report.origins)
+    self.assertEqual('Orders by what began them: not logged (no Orders.csv).', Report.OriginsLine(self.report))
+
+  def test_an_order_outside_a_visit_that_counts_is_left_out(self) -> None:
+    # Visit 10 came after a developer control was used; the other order fell between visits.
+    with tempfile.TemporaryDirectory() as folder:
+      run = Path(folder)
+      shutil.copytree(FIXTURE, run, dirs_exist_ok=True)
+      WriteOrders(run, [
+        Order('+0d 00:06:00.000 Mon 19:06', 'build', 'player', 1),
+        Order('+0d 01:00:00.000 Mon 20:00', 'build', 'player', 2),
+        Order('+6d 06:01:00.000 Mon 01:01', 'take-opportunity', 'offer', 3),
+      ])
+      self.assertEqual({'player': 1, 'offer': 0, 'request': 0, 'report': 0, 'hint': 0}, Report.Measure(run).origins)
+
+  def test_a_hints_order_and_an_origin_the_report_does_not_know_are_a_cards(self) -> None:
+    # A hint's order is counted with the cards' (D280), and only the player's own orders are the player's: a
+    # later card's word is counted with the cards too.
+    with tempfile.TemporaryDirectory() as folder:
+      run = Path(folder)
+      WeekTwo(run, [])
+      WriteOrders(run, [*WEEK_TWO_ORDERS[:3], Order('+9d 01:02:00.000 Wed 20:02', 'send-ship', 'hint', 4),
+                        Order('+9d 01:05:00.000 Wed 20:05', 'send-ship', 'tutorial', 5)])
+      report = Report.Measure(run, 2)
+      self.assertEqual({'player': 1, 'offer': 1, 'request': 1, 'report': 0, 'hint': 1, 'tutorial': 1}, report.origins)
+      self.assertIn('by a card 4 (80%): offers 1, requests 1, reports 0, hints 1, tutorials 1.', Report.OriginsLine(report))
 
   def test_the_visits_header_is_the_writers(self) -> None:
     # GameAppTests' VisitLogTests pins the same header on the writer's side.

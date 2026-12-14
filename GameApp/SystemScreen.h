@@ -131,6 +131,16 @@ public:
   }
   /// The planet screen of the outpost on _body, once the seat has heard of it.
   [[nodiscard]] const BaseScreen* PlanetScreen(CommonLogic::BodyId _body) const noexcept;
+  /// Where a hint's Place jump landed, while it holds (C-01, D280): a base's planet screen it glided to,
+  /// until the player leaves it, and a body it selected on the map, while it stays selected.
+  [[nodiscard]] std::optional<CommonLogic::BodyId> HintPlanet() const noexcept
+  {
+    return m_hintPlanet;
+  }
+  [[nodiscard]] std::optional<CommonLogic::BodyId> HintBody() const noexcept
+  {
+    return m_hintBody;
+  }
   /// The bodies of the outposts the seat has heard of, the home first.
   [[nodiscard]] std::vector<CommonLogic::BodyId> Outposts() const;
   /// What the body card showed on the last frame, while a body was selected on the map (D177).
@@ -234,6 +244,8 @@ private:
   bool m_railCollapsed = false;                     // in landscape, the Operations panel is folded, on every tab (ADR-047)
   bool m_viewBase = false;                          // the card's "View base" was pressed on this frame
   std::optional<RailJump> m_cardJump;               // the card's "Answer" was pressed on this frame
+  std::optional<CommonLogic::BodyId> m_hintPlanet;  // the planet screen a hint's Place jump glided to (C-01)
+  std::optional<CommonLogic::BodyId> m_hintBody;    // the body a hint's Place jump selected on the map (C-01)
   std::optional<MapMark> m_chosenMember;            // a chip of the card was pressed on this frame
   std::optional<CommonLogic::GroupId> m_homeGroup;
   std::optional<MapPose> m_mapPose; // where the player left the map, exactly (Overhaul 2.19, M27, M29)

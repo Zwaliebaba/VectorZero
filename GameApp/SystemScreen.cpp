@@ -187,10 +187,31 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     {
       pane->snapshot.group = Widen(system.GroupAt(system.BodyAt(body).group).name);
     }
-    pane->orders = pane->feed.Orders(_orders, _feed.now);
-    AddAnswerOrders(pane->orders, _feed, _orders, _startSinceMonday);
-    AddOpportunityOrders(pane->orders, _feed, _orders, _startSinceMonday);
-    AddRequestOrders(pane->orders, _feed, _orders, _startSinceMonday, pane->feed.Report());
+    // What a hint prompted (C-01, D280): all the planet screen on show sends from a sheet the hint
+    // opened; the plan sent from the planet screen a hint's Place jump glided to; and a ship sent to the
+    // body a hint's Place jump selected.
+    const bool shown = m_zoom.Stage() == ZoomStage::Outpost && m_zoom.Subject() == body;
+    const bool planet = shown && m_hintPlanet == body;
+    const std::optional<CommonLogic::BodyId> selected = m_hintBody;
+    SeatOrders orders = _orders;
+    if (shown && pane->screen.HintPrompts())
+    {
+      orders = PromptedByHint(_orders);
+    }
+    else if (planet || selected.has_value())
+    {
+      orders =
+        PromptedByHint(_orders,
+                       [planet, selected](const CommonLogic::OrderRequest& _request)
+                       {
+                         return (planet && _request.kind == CommonLogic::OrderKind::SetPlan) ||
+                                (selected.has_value() && _request.kind == CommonLogic::OrderKind::SendShip && _request.site == *selected);
+                       });
+    }
+    pane->orders = pane->feed.Orders(orders, _feed.now);
+    AddAnswerOrders(pane->orders, _feed, orders, _startSinceMonday);
+    AddOpportunityOrders(pane->orders, _feed, orders, _startSinceMonday);
+    AddRequestOrders(pane->orders, _feed, orders, _startSinceMonday, pane->feed.Report());
     ++index;
   }
 }
@@ -280,6 +301,9 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
   {
     return;
   }
+  // Any jump takes the player from where a hint's Place jump landed (C-01).
+  m_hintPlanet.reset();
+  m_hintBody.reset();
   if (_jump.kind == RailJump::Kind::Map)
   {
     // The old-light hint: out to the map as the player left it, with the contact held most recently
@@ -319,6 +343,10 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
     if (PaneFor(*_jump.body) != nullptr)
     {
       Glide(_frame, *_jump.body);
+      if (_jump.fromHint)
+      {
+        m_hintPlanet = _jump.body;
+      }
     }
     else
     {
@@ -329,6 +357,10 @@ void SystemScreen::Route(const Frame& _frame, const RailJump& _jump, std::option
         GlideOut(_frame);
       }
       m_map.SelectMark(MapMark{MapMarkKind::Body, _jump.body->index, {}}, true);
+      if (_jump.fromHint)
+      {
+        m_hintBody = _jump.body;
+      }
     }
     return;
   }
@@ -375,6 +407,18 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
     m_starAwakeUntil = _wallMilliseconds + STAR_AWAKE_MILLISECONDS;
   }
 
+  // Where a hint's Place jump landed holds until the player leaves that planet screen, or selects
+  // something other than that body (C-01, D280).
+  if (m_hintPlanet.has_value() &&
+      (m_zoom.Subject() != m_hintPlanet || m_zoom.Stage() == ZoomStage::Leaving || m_zoom.Stage() == ZoomStage::Map))
+  {
+    m_hintPlanet.reset();
+  }
+  if (const std::optional<MapMark> selected = m_map.Selected();
+      m_hintBody.has_value() && !(selected.has_value() && selected->kind == MapMarkKind::Body && selected->index == m_hintBody->index))
+  {
+    m_hintBody.reset();
+  }
   ReadPanes(_feed, _orders, start);
   m_raids = RaidRailItems(_feed, start);
   // The opportunities the seat has heard of (D120, ADR-033), with the raids' items: the seat's, not a base's.

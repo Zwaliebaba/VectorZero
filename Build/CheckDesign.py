@@ -1,0 +1,302 @@
+#!/usr/bin/env python3
+"""Checks the design documents against three rules of the review of 14 December 2026 (Plan.md N-05).
+
+  python Build/CheckDesign.py             # report what does not hold; exit 0 whatever it finds
+  python Build/CheckDesign.py --strict    # the same, and exit 1 if anything does not hold
+
+It reads AGENTS.md, CLAUDE.md and every Markdown file under Design/ except Design/Reviews/, which is a record and
+not kept current. Text inside fenced code blocks is not read. The rules are those numbered 1, 4 and 8 in
+Design/Reviews/2026-12-14/DocumentationReview.md, section 6:
+
+  1. The log. The rows of GameDesign.md's decision log are numbered D1 upward, each number once and none missing,
+     and their dates never go backwards.
+  4. References. Every D number cited is a row of the log. Every ADR number cited has its file under Design/ADR/,
+     but ADR-027, which is reserved for the held tutorial and not yet written. Every path cited resolves. Every
+     section cited with its file's name is a heading of that file.
+  8. Heads. No heading, and no line of a document's head (what comes before its first "## " heading), gives a
+     range of D numbers, such as "D78 to D205".
+
+A path is a Markdown link's target that has no scheme and is not only an anchor, or a string in backticks that
+holds a slash and whose first folder is a folder of the repository's root, of the citing file's folder or of
+Design/. A string with a space, a wildcard, a placeholder or "::" is not a path, and a trailing ":<line>" is
+dropped. A path resolves if it exists from the repository's root, from the citing file's folder or from Design/; or
+if it has no extension and a file of that name with an extension stands there; or if it is the tail of a path in
+the tree. Letter case counts. This is the measure of DocumentMeasures.md, section 4, tier 1.
+
+Until N-06 has mended what this reports, CI runs it without --strict, so it reports and does not fail the build.
+"""
+
+import argparse
+import os
+import pathlib
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DESIGN = ROOT / 'Design'
+LOG = DESIGN / 'GameDesign.md'
+SKIPPED_DIRECTORIES = {'.git', '.vs', 'x64', 'ARM64', 'packages', 'CompiledShader', 'TestResults', '__pycache__'}
+
+# ADR-027 is reserved for the tutorial's engineering choices, held under D87, and is cited before it is written.
+RESERVED_ADRS = {27}
+
+LOG_ROW = re.compile(r'^\| D(\d+) \| (\d{4}-\d\d-\d\d) \|')
+# A colour such as #D36767 is not a decision.
+D_CITE = re.compile(r'(?<![#\w])D(\d+)(?:\s+to\s+D(\d+))?\b')
+D_RANGE = re.compile(r'\bD\d+\s*(?:to|-|–|—)\s*D\d+\b')
+ADR_CITE = re.compile(r'\bADR-(\d{3})\b(?:\s+to\s+ADR-(\d{3})\b)?')
+LINK = re.compile(r'\]\(([^)\s]+)\)')
+CODE = re.compile(r'`([^`\n]+)`')
+LINE_SUFFIX = re.compile(r'(?::\d+(?:[-–]\d+)?)+$')
+NOT_A_PATH = re.compile(r'[\s*?<>{}|=+&]|::|\.\.\.')
+SCHEME = re.compile(r'^[a-zA-Z][a-zA-Z0-9+.-]*:')
+
+
+class Finding:
+  def __init__(self, rule, path, line, message):
+    self.rule, self.path, self.line, self.message = rule, path, line, message
+
+  def __str__(self):
+    return f'{self.path.relative_to(ROOT).as_posix()}:{self.line}: {self.message}'
+
+
+def Documents():
+  documents = [ROOT / 'AGENTS.md', ROOT / 'CLAUDE.md']
+  for path in sorted(DESIGN.rglob('*.md')):
+    relative = path.relative_to(DESIGN)
+    if relative.parts[0] == 'Reviews':
+      continue
+    documents.append(path)
+  return [path for path in documents if path.is_file()]
+
+
+def ReadLines(path):
+  """The document's lines, with each line inside a fenced code block given as empty, so that numbers still count."""
+  lines = []
+  fenced = False
+  for line in path.read_text(encoding='utf-8').split('\n'):
+    if line.lstrip().startswith('```'):
+      fenced = not fenced
+      lines.append('')
+      continue
+    lines.append('' if fenced else line)
+  return lines
+
+
+def TreeFiles():
+  """Every file of the tree, as paths relative to the root with forward slashes."""
+  files = []
+  for directory, subdirectories, names in os.walk(ROOT):
+    subdirectories[:] = [name for name in subdirectories if name not in SKIPPED_DIRECTORIES]
+    for name in names:
+      files.append(pathlib.Path(directory, name).relative_to(ROOT).as_posix())
+  return files
+
+
+class Tree:
+  def __init__(self):
+    # Every tail of every file's path and of every folder's: "Report.py", "G0Report/Report.py", "G0Report".
+    self.tails = set()
+    for file in TreeFiles():
+      parts = file.split('/')
+      for end in range(1, len(parts) + 1):
+        for start in range(end):
+          self.tails.add('/'.join(parts[start:end]))
+
+  def Resolves(self, path, citing):
+    target = path.rstrip('/')
+    if not target:
+      return True
+    for base in (ROOT, citing.parent, DESIGN):
+      candidate = pathlib.Path(os.path.normpath(base / target))
+      if candidate.exists() and CaseMatches(candidate):
+        return True
+      if not candidate.suffix and candidate.parent.is_dir():
+        if any(entry.stem == candidate.name and entry.suffix for entry in candidate.parent.iterdir()):
+          return True
+    return target in self.tails
+
+
+def CaseMatches(candidate):
+  """Whether a path that exists has the letter case it was cited with, on a file system that ignores case."""
+  try:
+    relative = candidate.resolve().relative_to(ROOT)
+  except ValueError:
+    return True
+  here = ROOT
+  for part in relative.parts:
+    if part not in os.listdir(here):
+      return False
+    here = here / part
+  return True
+
+
+def FirstFolders(citing):
+  folders = set()
+  for base in (ROOT, citing.parent, DESIGN):
+    if base.is_dir():
+      folders.update(entry.name for entry in base.iterdir() if entry.is_dir())
+  return folders
+
+
+def Paths(line, citing, folders):
+  """The strings of one line taken for paths, each without its line number."""
+  found = []
+  for target in LINK.findall(line):
+    if SCHEME.match(target) or target.startswith('#'):
+      continue
+    target = target.split('#', 1)[0]
+    if target:
+      found.append(target.replace('%20', ' '))
+  for text in CODE.findall(line):
+    if '/' not in text or SCHEME.match(text):
+      continue
+    text = LINE_SUFFIX.sub('', text)
+    if NOT_A_PATH.search(text):
+      continue
+    first = text.lstrip('./').split('/', 1)[0]
+    if text.startswith('../') or first in folders:
+      found.append(text)
+  return found
+
+
+def ReadLog(findings):
+  """The log's rows, as {number: (line, date)}, checking rule 1 as it reads them."""
+  rows = {}
+  previous = None
+  for index, line in enumerate(ReadLines(LOG), start=1):
+    match = LOG_ROW.match(line)
+    if not match:
+      continue
+    number, date = int(match.group(1)), match.group(2)
+    if number in rows:
+      findings.append(Finding(1, LOG, index, f'D{number} is logged twice; it was first logged at line {rows[number][0]}'))
+      continue
+    if previous is not None:
+      if number != previous[0] + 1:
+        findings.append(Finding(1, LOG, index, f'D{number} follows D{previous[0]}: the numbers are not unbroken'))
+      if date < previous[1]:
+        findings.append(Finding(1, LOG, index, f'D{number} is dated {date}, before D{previous[0]}\'s {previous[1]}'))
+    elif number != 1:
+      findings.append(Finding(1, LOG, index, f'the log starts at D{number}, not D1'))
+    rows[number] = (index, date)
+    previous = (number, date)
+  if not rows:
+    findings.append(Finding(1, LOG, 1, 'no row of the decision log was found'))
+  return rows
+
+
+def Headings(path, cache):
+  """The section numbers a document's headings give, such as "15", "2.19" or "3.1"."""
+  if path not in cache:
+    numbers = set()
+    for line in ReadLines(path):
+      match = re.match(r'^#{1,6}\s+(\d+(?:\.\d+)*)[.\s]', line)
+      if match:
+        numbers.add(match.group(1))
+    cache[path] = numbers
+  return cache[path]
+
+
+SECTION_CITE = re.compile(
+  r'(?:`(?P<quoted>[\w/-]+)\.md`|\]\((?P<linked>[\w/.-]+)\.md\)|\b(?P<named>[\w/-]+)\.md|\b(?P<bare>[A-Z][A-Za-z]+))'
+  r',?\s+(?:section\s+)?(?P<number>\d+(?:\.\d+)*)(?![\d:])')
+
+
+def SectionCitations(line, documents_by_name):
+  """(document, number) for each section cited with its file's name: "`Overhaul.md` 2.19", "MvpPlan section 15"."""
+  cited = []
+  for match in SECTION_CITE.finditer(line):
+    name = match.group('quoted') or match.group('linked') or match.group('named') or match.group('bare')
+    document = documents_by_name.get(name.lstrip('./'))
+    if document is not None:
+      cited.append((document, match.group('number').rstrip('.')))
+  return cited
+
+
+def DocumentsByName(documents):
+  """A document by every name it can be cited by: "Overhaul", "Overhaul.md"'s stem, "Game/Story", "AGENTS"."""
+  names = {}
+  for path in documents:
+    names.setdefault(path.stem, path)
+    if path.is_relative_to(DESIGN):
+      names.setdefault(path.relative_to(DESIGN).with_suffix('').as_posix(), path)
+  return names
+
+
+def Check():
+  findings = []
+  rows = ReadLog(findings)
+  documents = Documents()
+  documents_by_name = DocumentsByName(documents)
+  adrs = set()
+  for path in (DESIGN / 'ADR').glob('ADR-*.md'):
+    match = re.match(r'ADR-(\d{3})-', path.name)
+    if match:
+      adrs.add(int(match.group(1)))
+  tree = Tree()
+  headings = {}
+
+  for path in documents:
+    folders = FirstFolders(path)
+    lines = ReadLines(path)
+    in_head = True
+    for index, line in enumerate(lines, start=1):
+      if line.startswith('## '):
+        in_head = False
+
+      for first, last in D_CITE.findall(line):
+        numbers = range(int(first), int(last) + 1) if last else [int(first)]
+        for number in numbers:
+          if number not in rows:
+            findings.append(Finding(4, path, index, f'D{number} is not a row of the log'))
+
+      for first, last in ADR_CITE.findall(line):
+        numbers = range(int(first), int(last) + 1) if last else [int(first)]
+        for number in numbers:
+          if number not in adrs and number not in RESERVED_ADRS:
+            findings.append(Finding(4, path, index, f'ADR-{number:03d} has no file under Design/ADR/'))
+
+      for cited in Paths(line, path, folders):
+        if not tree.Resolves(cited, path):
+          findings.append(Finding(4, path, index, f'the path "{cited}" does not resolve'))
+
+      for document, number in SectionCitations(line, documents_by_name):
+        if number not in Headings(document, headings):
+          findings.append(Finding(4, path, index, f'{document.name} has no section {number}'))
+
+      if line.startswith('#') or (in_head and line.strip()):
+        for text in D_RANGE.findall(line):
+          findings.append(Finding(8, path, index, f'a head gives a range of decisions: "{text}"'))
+
+  return findings, len(rows), len(documents)
+
+
+RULES = {1: 'the log\'s numbers and dates', 4: 'references that do not resolve', 8: 'ranges of decisions in a head'}
+
+
+def Main():
+  parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+  parser.add_argument('--strict', action='store_true', help='exit 1 if anything does not hold')
+  arguments = parser.parse_args()
+
+  findings, row_count, document_count = Check()
+  print(f'CheckDesign: {document_count} documents, {row_count} rows of the log.')
+  for rule, name in RULES.items():
+    of_rule = [finding for finding in findings if finding.rule == rule]
+    print(f'CheckDesign: rule {rule}, {name}: {len(of_rule) if of_rule else "none"}.')
+    for finding in of_rule:
+      print(f'  {finding}')
+
+  if not findings:
+    print('CheckDesign: clean.')
+    return 0
+  if arguments.strict:
+    print(f'CheckDesign: {len(findings)} finding(s).', file=sys.stderr)
+    return 1
+  print(f'CheckDesign: {len(findings)} finding(s), reported and not failed (Plan.md N-05; N-06 makes them fail).')
+  return 0
+
+
+if __name__ == '__main__':
+  sys.exit(Main())
