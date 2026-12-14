@@ -102,6 +102,7 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
 [[nodiscard]] RailCard CardOf(const RailItem& _item, SimTime _now, CommonLogic::SimDuration _startSinceMonday)
 {
   RailCard card;
+  card.lead = _item.lead;
   card.title = _item.title;
   card.detail = _item.detail;
   card.jump = _item.jump;
@@ -429,6 +430,10 @@ float EventRail::CardHeight(const NeuronClient::Ui& _ui, const RailCard& _card, 
   const TextStyle small = Small(_ui, NeuronClient::FontWeight::Bold);
   const TextStyle regular = Small(_ui, NeuronClient::FontWeight::Regular);
   float height = 2.0f * padding;
+  if (!_card.lead.empty())
+  {
+    height += _ui.Measure(_card.lead, _ui.Body(), textWidth).height + padding;
+  }
   height += _ui.Measure(_card.title, {_ui.Body().emPixels, NeuronClient::FontWeight::Bold}, textWidth).height;
   if (!_card.detail.empty())
   {
@@ -484,6 +489,16 @@ bool EventRail::DrawCard(NeuronClient::Ui& _ui, const Rect& _area, const RailCar
   const int timeLines = TimeLinesOf(_ui, _card, textWidth, smallBold, smallRegular);
   const float timeTop = _area.bottom - padding - static_cast<float>(timeLines) * lineHeight;
   const TextStyle title = {_ui.Body().emPixels, NeuronClient::FontWeight::Bold};
+  if (!_card.lead.empty())
+  {
+    // A block of its own above the title, muted, and set apart from it by a gap (C-11). Where the card
+    // is too short for it and a line of the title, as on the phone's strip, the title keeps the room.
+    const float leadHeight = _ui.Measure(_card.lead, _ui.Body(), textWidth).height;
+    if (y + leadHeight + padding + lineHeight <= timeTop + 0.5f)
+    {
+      y += _ui.Label({textLeft, y, textRight, timeTop}, _card.lead, _ui.Body(), theme.mutedText) + padding;
+    }
+  }
   float titleRight = textRight;
   if (isNew)
   {

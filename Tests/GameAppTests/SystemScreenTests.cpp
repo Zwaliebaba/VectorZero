@@ -923,6 +923,12 @@ public:
     Assert::IsTrue(bench.Shows(L"HINT"));
     Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard"));
     Assert::IsTrue(bench.Shows(L"ALL CLEAR"), L"Nothing requires attention: a hint is not counted (ADR-047)");
+    // C-11: the story's premise and the hint's instruction are drawn as two blocks, the premise first,
+    // while nothing has yet been ordered.
+    Assert::IsTrue(bench.Shows(L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
+                               L"ships are still out there, dark, where they stopped."),
+                   L"The premise, a block of its own");
+    Assert::IsTrue(bench.Shows(L"On a free site. It builds ships, starting with a survey ship."), L"The instruction, a block of its own");
   }
 };
 

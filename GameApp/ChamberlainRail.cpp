@@ -236,11 +236,11 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
   case HintKind::FirstBuild:
     item.title = L"Your first build: a Shipyard";
     item.detail = L"On a free site. It builds ships, starting with a survey ship.";
-    // The story's premise (C-11, D277), at the first sitting while nothing has yet been ordered, so
-    // that it needs no saved flag of its own (Game/Story.md, section 6).
+    // The story's premise (C-11, D277), in a block of its own above the hint, at the first sitting
+    // while nothing has yet been ordered, so that it needs no saved flag (Game/Story.md, section 6).
     if (_feed.view != nullptr && _feed.view->Orders().empty())
     {
-      item.detail = std::wstring(PREMISE) + L" " + item.detail;
+      item.lead = PREMISE;
     }
     item.jump = SiteJump(_hint, _feed);
     break;

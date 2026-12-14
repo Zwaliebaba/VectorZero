@@ -838,15 +838,18 @@ public:
     constexpr std::wstring_view HOW = L"On a free site. It builds ships, starting with a survey ship.";
     const RailItem before = GameApp::HintRailItem(first, bench.Feed(), RaidBench::START);
     Assert::AreEqual(std::wstring(L"Your first build: a Shipyard"), before.title);
-    Assert::IsTrue(before.detail.starts_with(L"You are not the first to come to Valen. An expedition came before you and never sent "
-                                             L"word home. Its ships are still out there, dark, where they stopped. "));
-    Assert::IsTrue(before.detail.ends_with(HOW));
+    Assert::AreEqual(std::wstring(L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
+                                  L"ships are still out there, dark, where they stopped."),
+                     before.lead, L"The premise, in a block of its own");
+    Assert::AreEqual(std::wstring(HOW), before.detail, L"The instruction, apart from it");
 
     CommonLogic::Order order;
     order.id = 1;
     order.kind = CommonLogic::OrderKind::AnswerRequest;
     bench.view.Record(order, {});
-    Assert::AreEqual(std::wstring(HOW), GameApp::HintRailItem(first, bench.Feed(), RaidBench::START).detail);
+    const RailItem after = GameApp::HintRailItem(first, bench.Feed(), RaidBench::START);
+    Assert::IsTrue(after.lead.empty(), L"The first order retires the premise");
+    Assert::AreEqual(std::wstring(HOW), after.detail);
   }
 
   TEST_METHOD(ASiegesSackAndOutputsReturnFollowFromWhatTheSeatHeard)

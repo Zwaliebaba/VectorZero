@@ -56,6 +56,7 @@ struct RailCard
   std::wstring age;  // "Seen 4 min ago": every fact that came from somewhere else has one
   bool loss = false; // something is being lost now, such as output over a full store: drawn as a warning
   RailJump jump;
+  std::wstring lead; // a block of its own above the title, muted (C-11); not part of the card's key
 
   /// The same card from one frame to the next, for its mark as new (ADR-047): its kind, words and time.
   [[nodiscard]] std::uint64_t Key() const noexcept;
