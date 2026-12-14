@@ -808,7 +808,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.module = _kind;
     const bool isNew = m_report.has_value() && m_report->state.QueuedLevel(_kind) == 0;
     request.outpostSite = isNew && _site != WALLS ? static_cast<std::int32_t>(_site) : CommonLogic::NO_SITE;
-    return _orders.Submit(request).has_value();
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   orders.cancel = [this, _orders, region, outpost](ModuleKind _kind)
   {
@@ -822,7 +822,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.recipient = region;
     request.outpost = outpost;
     request.module = _kind;
-    return _orders.Submit(request).has_value();
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   // The Shipyard's orders (SA.3, ADR-034).
   orders.orderShip = [_orders, region, outpost](CommonLogic::ShipKind _kind)
@@ -832,7 +832,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.recipient = region;
     request.outpost = outpost;
     request.shipKind = _kind;
-    return _orders.Submit(request).has_value();
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   orders.sendShip =
     [_orders, region](std::uint32_t _ship, CommonLogic::BodyId _to, CommonLogic::ShipErrand _errand, CommonLogic::Temperament _temperament)
@@ -844,7 +844,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.site = _to;
     request.errand = _errand;
     request.temperament = _temperament;
-    return _orders.Submit(request).has_value();
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   orders.cancelShip = [_orders, region, outpost](std::uint32_t _place)
   {
@@ -853,7 +853,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
     request.recipient = region;
     request.outpost = outpost;
     request.shipPlace = _place;
-    return _orders.Submit(request).has_value();
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
   };
   // The Lab's orders, to the home region, where the Lab stands (D89, ADR-031).
   if (m_report->state.atHome)
@@ -864,7 +864,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
       request.kind = CommonLogic::OrderKind::StartResearch;
       request.recipient = region;
       request.research = _item;
-      return _orders.Submit(request).has_value();
+      return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
     };
     orders.cancelResearch = [_orders, region](CommonLogic::ResearchItem _item)
     {
@@ -872,7 +872,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
       request.kind = CommonLogic::OrderKind::CancelResearch;
       request.recipient = region;
       request.research = _item;
-      return _orders.Submit(request).has_value();
+      return _orders.Submit(request, CommonLogic::OrderOrigin::Player).has_value();
     };
   }
   // A governed colony's plan (SB.9): sent whole to its governor, as SB.5's order (D101).
@@ -892,7 +892,8 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
       return LandsText(plan.has_value() ? _orders.Draft(planOrder(plan->inForce)) : std::optional<CommonLogic::OrderMoments>{}, _now,
                        m_names.startSinceMonday);
     };
-    orders.setPlan = [_orders, planOrder](const CommonLogic::GovernorPlan& _plan) { return _orders.Submit(planOrder(_plan)).has_value(); };
+    orders.setPlan = [_orders, planOrder](const CommonLogic::GovernorPlan& _plan)
+    { return _orders.Submit(planOrder(_plan), CommonLogic::OrderOrigin::Player).has_value(); };
   }
   // Home's supply rule (SB.4, ADR-057): sent to its own region, where it lands as it is sent.
   if (!m_names.governed && m_report->state.atHome)
@@ -906,7 +907,7 @@ BaseOrders BaseFeed::Orders(const SeatOrders& _orders, SimTime _now) const
                        _now, m_names.startSinceMonday);
     };
     orders.setSupplyRule = [_orders, region](std::int32_t _keepDays, CommonLogic::PlaceId _sendTo)
-    { return _orders.Submit(SupplyRuleOrder(region, _keepDays, _sendTo)).has_value(); };
+    { return _orders.Submit(SupplyRuleOrder(region, _keepDays, _sendTo), CommonLogic::OrderOrigin::Player).has_value(); };
   }
   return orders;
 }

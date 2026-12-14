@@ -228,18 +228,18 @@ void AddRequestOrders(BaseOrders& _base, const SeatFeed& _feed, const SeatOrders
       reading != nullptr ? CommonLogic::AnswerOrderFor(reading->report, RequestAnswer::Sent) : std::nullopt;
     // Both are drafted before either is sent, so that a taken order is not left with its answer refused.
     if (!answer.has_value() || Answered(*_feed.view, _request) || !_orders.Draft(_order).has_value() ||
-        !_orders.Draft(*answer).has_value() || !_orders.Submit(_order).has_value())
+        !_orders.Draft(*answer).has_value() || !_orders.Submit(_order, CommonLogic::OrderOrigin::Request).has_value())
     {
       return false;
     }
-    return _orders.Submit(*answer).has_value();
+    return _orders.Submit(*answer, CommonLogic::OrderOrigin::Request).has_value();
   };
   _base.answerRequest = [_feed, _orders](std::uint32_t _request, RequestAnswer _answer)
   {
     const CommonLogic::RequestReading* reading = _feed.view != nullptr ? _feed.view->FindRequest(_request) : nullptr;
     const std::optional<CommonLogic::OrderRequest> answer =
       reading != nullptr ? CommonLogic::AnswerOrderFor(reading->report, _answer) : std::nullopt;
-    return answer.has_value() && !Answered(*_feed.view, _request) && _orders.Submit(*answer).has_value();
+    return answer.has_value() && !Answered(*_feed.view, _request) && _orders.Submit(*answer, CommonLogic::OrderOrigin::Request).has_value();
   };
 }
 

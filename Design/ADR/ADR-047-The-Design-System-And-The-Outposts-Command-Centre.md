@@ -1,6 +1,6 @@
 # ADR-047 — The design system, and the outpost as a command centre
 
-Status: accepted for review, 9 December 2026. This ADR records the engineering half of the owner's UI/UX review brief of 9 December 2026: "Less dashboard. More command centre. The universe is the interface." The design half is in the decision log as D206 to D210. The system they describe is `Design/UIDesignSystem.md`, and the review that led to it is `Design/UIImprovementReview.md`. This ADR follows ADR-041, which gave the outpost its look, and amends it where noted.
+Status: accepted for review, 9 December 2026. This ADR records the engineering half of the owner's UI/UX review brief of 9 December 2026: "Less dashboard. More command centre. The universe is the interface." The design half is in the decision log as D206, D207, D208, D209 and D210. The system they describe is `Design/UIDesignSystem.md`, and the review that led to it is `Design/UIImprovementReview.md`. This ADR follows ADR-041, which gave the outpost its look, and amends it where noted.
 
 ## Context
 

@@ -1,6 +1,6 @@
 # UI review, before and after (9 December 2026)
 
-The Outpost tab before and after the UI review (`Design/UIImprovementReview.md`, ADR-047, D206 to D210).
+The Outpost tab before and after the UI review (`Design/UIImprovementReview.md`, ADR-047, D206, D207, D208, D209 and D210).
 
 These are pictures of the screen preview's software render of the draw list (`Tools/ScreenPreview`). The planet is the numpy mirror of `PlanetPS.hlsl`, and the type is Inter standing in for Segoe UI. They are not GPU captures. Each "before" is the commit before the review, and each "after" is the branch's head. Both were rendered from the same fixture at the same moment of the run.
 

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Catalogue.h"
+#include "Order.h"
 #include "SimTime.h"
 #include "StarSystem.h"
 #include "Tuning.h"
@@ -41,12 +42,32 @@ struct VisitRecord
   std::int32_t endUtcOffsetMinutes = 0;
 };
 
-/// Whether a choice began from a report, or from the player.
+/// What prompted an order the seat sent (C-01, D264, D280): the player unprompted, or a card on the
+/// seat's screens. A stream card is an offer (D120), a governor's request is a request (SB.6), a
+/// situation's card, the raid's among them, is a report, and a chamberlain's hint that opened the
+/// sheet the order was sent from is a hint (D118).
+enum class OrderOrigin : std::uint8_t
+{
+  Player = 0,
+  Offer = 1,
+  Request = 2,
+  Report = 3,
+  Hint = 4
+};
+
+inline constexpr std::uint8_t ORDER_ORIGIN_COUNT = 5;
+
+/// Whether a choice began from a report, a card the seat was shown, or from the player, or from a
+/// chamberlain's hint that opened the sheet it was made on (C-01, D280).
 enum class ChoiceOrigin : std::uint8_t
 {
   Report = 0,
-  Player = 1
+  Player = 1,
+  Hint = 2
 };
+
+/// A choice's origin, from the origin of the order that made it (C-01): a card's is a report's.
+[[nodiscard]] ChoiceOrigin ChoiceOriginOf(OrderOrigin _origin) noexcept;
 
 /// Whether a choice was made in person, by an order, or by doctrine.
 enum class ChoiceMaker : std::uint8_t
@@ -72,6 +93,17 @@ struct ChoiceRecord
   std::vector<std::int32_t> alternativeThrustsMilliG;
   std::optional<bool> standingWasDefault; // the standing answer was the governor's default
   std::optional<std::uint64_t> message;   // for one made by doctrine: the message that told the seat
+  std::int32_t delayScaleHundredths = 0;
+};
+
+/// An order the seat sent in person, a request for detail aside (C-01): the orders
+/// GameApp::DecisionsSent counts, each with what prompted it. A row of Orders.csv.
+struct SentOrderRecord
+{
+  SimTime at; // when it was sent
+  OrderKind kind = OrderKind::AskForDetail;
+  OrderOrigin origin = OrderOrigin::Player;
+  std::uint64_t order = 0; // the order's id, as the seat's view knows it
   std::int32_t delayScaleHundredths = 0;
 };
 
@@ -101,6 +133,9 @@ inline constexpr std::string_view MILESTONES_FILE_NAME = "Milestones.csv";
 /// standing answer (SA.10, ADR-038).
 inline constexpr std::string_view FIRST_SESSION_MILESTONE = "first-session";
 
+/// The file the orders the seat sent are written to in the run folder, with what prompted each (C-01).
+inline constexpr std::string_view ORDERS_FILE_NAME = "Orders.csv";
+
 /// The pause between stage A's build and B's (D155, SB.2): when a stage-A save is lifted, the run
 /// resumes where it was saved, and this row says when the player's clock stopped and started again.
 inline constexpr std::string_view BUILD_PAUSE_MILESTONE = "build-pause";
@@ -117,6 +152,9 @@ struct MilestoneRecord
 /// A response's word in the logs: "stand-to", "relieve-at-once" ...
 [[nodiscard]] std::string_view ResponseWord(Response _response) noexcept;
 [[nodiscard]] std::string_view SituationWord(SituationKind _situation) noexcept;
+/// An order's kind and its origin in Orders.csv: "build", "take-opportunity" ...; "player", "offer" ...
+[[nodiscard]] std::string_view OrderKindWord(OrderKind _kind) noexcept;
+[[nodiscard]] std::string_view OrderOriginWord(OrderOrigin _origin) noexcept;
 
 /// The hour of its first Monday at which the Ruler's Desk starts (MvpPlan 3.2, section 12).
 inline constexpr std::int64_t RULERS_DESK_START_HOUR = 7;
@@ -144,6 +182,7 @@ inline constexpr std::int64_t RULERS_DESK_START_HOUR = 7;
 [[nodiscard]] std::string EventsHeader(std::int32_t _delayScaleHundredths);
 [[nodiscard]] std::string BeliefsHeader(std::int32_t _delayScaleHundredths);
 [[nodiscard]] std::string_view MilestonesHeader() noexcept;
+[[nodiscard]] std::string_view OrdersHeader() noexcept;
 
 /// One line of each file, without its line ending, its times read from _startSinceMonday.
 [[nodiscard]] std::string FormatVisit(const VisitRecord& _visit, SimDuration _startSinceMonday);
@@ -151,6 +190,7 @@ inline constexpr std::int64_t RULERS_DESK_START_HOUR = 7;
 [[nodiscard]] std::string FormatTrueEvent(const TrueEventRecord& _event, SimDuration _startSinceMonday);
 [[nodiscard]] std::string FormatBelief(const BeliefRecord& _belief, SimDuration _startSinceMonday);
 [[nodiscard]] std::string FormatMilestone(const MilestoneRecord& _milestone, SimDuration _startSinceMonday);
+[[nodiscard]] std::string FormatSentOrder(const SentOrderRecord& _order, SimDuration _startSinceMonday);
 
 /// The four logs of one run, as their records.
 struct RunLogs
@@ -162,6 +202,7 @@ struct RunLogs
   std::vector<TrueEventRecord> events;
   std::vector<BeliefRecord> beliefs;
   std::vector<MilestoneRecord> milestones;
+  std::vector<SentOrderRecord> orders;
 };
 
 /// One file of the run folder: its name, and its text, a header line and then a line for each
@@ -181,7 +222,8 @@ struct RunLogFile
 ///   that event happened.
 /// - Every choice made in person falls inside a visit; every choice made by doctrine was told to the
 ///   seat by a message it believed, received no earlier than the choice was applied.
-/// - The visits and the choices carry the run's delay scale, and a run that has stopped counting does not
+/// - Every order the seat sent falls inside a visit, in order of time.
+/// - The visits, the choices and the orders carry the run's delay scale, and a run that has stopped counting does not
 ///   count again.
 [[nodiscard]] std::vector<std::string> Disagreements(const RunLogs& _logs);
 

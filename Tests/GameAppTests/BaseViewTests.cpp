@@ -478,7 +478,8 @@ public:
     return feed;
   }
 
-  /// The seat's orders: drafted to land at once, as at Cradle, and kept when sent.
+  /// The seat's orders: drafted to land at once, as at Cradle, and kept when sent with what prompted
+  /// each (C-01).
   [[nodiscard]] GameApp::SeatOrders Orders()
   {
     GameApp::SeatOrders orders;
@@ -487,9 +488,10 @@ public:
       const SimTime now = Now();
       return std::optional<CommonLogic::OrderMoments>{CommonLogic::OrderMoments{now, now, now, now}};
     };
-    orders.submit = [this](const CommonLogic::OrderRequest& _request)
+    orders.submit = [this](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin _origin)
     {
       sent.push_back(_request);
+      origins.push_back(_origin);
       return std::optional<std::uint64_t>{sent.size()};
     };
     return orders;
@@ -511,7 +513,8 @@ public:
   CommonLogic::PlaceView view;
   CommonLogic::Situation situation;
   std::vector<CommonLogic::OrderRequest> sent;
-  std::optional<SimTime> later; // the seat's time, when a test moves it on
+  std::vector<CommonLogic::OrderOrigin> origins; // what prompted each order sent
+  std::optional<SimTime> later;                  // the seat's time, when a test moves it on
 };
 
 TEST_CLASS(RaidRailTests)
@@ -564,6 +567,8 @@ public:
     Assert::IsFalse(orders.Standing(0, CommonLogic::Response::Hold));
     Assert::IsFalse(orders.Answer(7, CommonLogic::Response::StandTo));
     Assert::AreEqual(std::size_t{2}, bench.sent.size());
+    // C-01: both began from the situation's card.
+    Assert::IsTrue(bench.origins[0] == CommonLogic::OrderOrigin::Report && bench.origins[1] == CommonLogic::OrderOrigin::Report);
   }
 
   TEST_METHOD(ARaidIsOneStoryUntilItsSiegeEnds)
@@ -736,6 +741,7 @@ public:
     Assert::AreEqual(std::size_t{1}, bench.sent.size());
     Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::TakeOpportunity && bench.sent[0].opportunity == 3);
     Assert::IsTrue(bench.sent[0].recipient == RaidBench::REGION);
+    Assert::IsTrue(bench.origins[0] == CommonLogic::OrderOrigin::Offer, L"an offer taken began from its card (C-01)");
     Assert::IsFalse(orders.AnswerOpportunity(4, false));
 
     // Expired by the seat's clock, it is no longer a decision, nor answerable.
@@ -849,6 +855,8 @@ public:
     Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::SetPlan);
     Assert::IsTrue(bench.sent[1].kind == CommonLogic::OrderKind::AnswerRequest && bench.sent[1].request == 2 &&
                    bench.sent[1].answer == CommonLogic::RequestAnswer::Sent && bench.sent[1].recipient == COLONY);
+    // C-01: the drafted order and its answer both began from the request's card.
+    Assert::IsTrue(bench.origins[0] == CommonLogic::OrderOrigin::Request && bench.origins[1] == CommonLogic::OrderOrigin::Request);
     Assert::IsFalse(orders.RequestCardFor(3).has_value());
 
     // Answered, it leaves the rail and is answered no more.
@@ -883,6 +891,7 @@ public:
     Assert::AreEqual(std::size_t{1}, bench.sent.size());
     Assert::IsTrue(bench.sent[0].kind == CommonLogic::OrderKind::AnswerRequest &&
                    bench.sent[0].answer == CommonLogic::RequestAnswer::Refused && bench.sent[0].request == 0);
+    Assert::IsTrue(bench.origins[0] == CommonLogic::OrderOrigin::Request);
   }
 
   // D243: leave to found is not drafted; it is granted or refused, and nothing else.
@@ -956,7 +965,10 @@ public:
     request.to = marrow;
     const RailItem asked = GameApp::HintRailItem(request, bench.Feed(), RaidBench::START);
     Assert::IsTrue(asked.section == RailSection::Hint);
-    Assert::IsTrue(asked.jump == GameApp::RequestJump(report) && asked.jump.body == marrow);
+    // The request's own jump, marked as a hint's (C-01, D280).
+    GameApp::RailJump expected = GameApp::RequestJump(report);
+    expected.fromHint = true;
+    Assert::IsTrue(asked.jump == expected && asked.jump.body == marrow);
     Assert::IsTrue(asked.detail.starts_with(L"Marrow's governor has asked"));
 
     CommonLogic::ChamberlainHint found;
@@ -988,7 +1000,7 @@ public:
     item = GameApp::HintRailItem(convoy, bench.Feed(), RaidBench::START);
     Assert::AreEqual(std::wstring(L"A freighter is on its way to Marrow"), item.title);
     Assert::IsTrue(item.detail.ends_with(L"with 5 materials and 2 propellant."));
-    Assert::IsTrue(item.jump == GameApp::RailJump{GameApp::RailJump::Kind::Place, 0, marrow});
+    Assert::IsTrue(item.jump == GameApp::RailJump{GameApp::RailJump::Kind::Place, 0, marrow, true});
   }
 
   TEST_METHOD(TheShieldHintsSayWhatEachStepIsFor)
@@ -1326,10 +1338,12 @@ public:
     GameApp::BaseFeed feed;
     feed.Read(report, report.asOf);
     std::vector<CommonLogic::OrderRequest> sent;
+    std::vector<CommonLogic::OrderOrigin> origins;
     GameApp::SeatOrders seat;
-    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    seat.submit = [&sent, &origins](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin _origin)
     {
       sent.push_back(_request);
+      origins.push_back(_origin);
       return std::optional<std::uint64_t>{sent.size()};
     };
     const GameApp::BaseOrders orders = feed.Orders(seat, report.asOf);
@@ -1341,6 +1355,9 @@ public:
     Assert::IsTrue(sent[0].recipient == CommonLogic::PlaceId{2} && sent[0].outpost == 4);
     Assert::AreEqual(CommonLogic::NO_SITE, sent[1].outpostSite); // an upgrade stays on its own site
     Assert::IsTrue(sent[2].kind == CommonLogic::OrderKind::CancelBuild && sent[2].module == ModuleKind::Lab);
+    // C-01: the base's own sheets are the player's.
+    Assert::IsTrue(
+      std::ranges::all_of(origins, [](CommonLogic::OrderOrigin _origin) { return _origin == CommonLogic::OrderOrigin::Player; }));
   }
 
   TEST_METHOD(ARefusedBuildIsNewsWithItsReason)
@@ -1394,7 +1411,7 @@ public:
 
     std::vector<CommonLogic::OrderRequest> sent;
     GameApp::SeatOrders seat;
-    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
     {
       sent.push_back(_request);
       return std::optional<std::uint64_t>{sent.size()};
@@ -1484,7 +1501,7 @@ public:
     // The send is the seat's SendShip order to the outpost's region.
     std::vector<CommonLogic::OrderRequest> sent;
     GameApp::SeatOrders seat;
-    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
     {
       sent.push_back(_request);
       return std::optional<std::uint64_t>{sent.size()};
@@ -1576,7 +1593,7 @@ public:
     // The send carries the governor's temperament.
     std::vector<CommonLogic::OrderRequest> sent;
     GameApp::SeatOrders seat;
-    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
     {
       sent.push_back(_request);
       return std::optional<std::uint64_t>{sent.size()};
@@ -1643,7 +1660,7 @@ public:
 
     std::vector<CommonLogic::OrderRequest> sent;
     GameApp::SeatOrders seat;
-    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
     {
       sent.push_back(_request);
       return std::optional<std::uint64_t>{sent.size()};
@@ -1757,7 +1774,7 @@ public:
     report.region = CommonLogic::PlaceId{3};
     std::vector<CommonLogic::OrderRequest> sent;
     GameApp::SeatOrders seat;
-    seat.submit = [&](const CommonLogic::OrderRequest& _request) -> std::optional<std::uint64_t>
+    seat.submit = [&](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/) -> std::optional<std::uint64_t>
     {
       sent.push_back(_request);
       return sent.size();
@@ -1822,7 +1839,7 @@ public:
 
     std::vector<CommonLogic::OrderRequest> sent;
     GameApp::SeatOrders seat;
-    seat.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    seat.submit = [&sent](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
     {
       sent.push_back(_request);
       return std::optional<std::uint64_t>{sent.size()};
@@ -2270,6 +2287,82 @@ public:
     static_cast<void>(harness.Frame());
     Assert::IsTrue(harness.Screen().SheetSite() == GameApp::WALLS);
     Assert::IsTrue(harness.Shows(L"Shield"));
+  }
+
+  // C-01, D280: what is sent from a sheet a hint opened, the hint prompted, while that sheet stays open on
+  // what the hint named. Closed, or opened another way, it is the player's; a decision's sheet is its card's.
+  TEST_METHOD(ASheetAHintOpenedIsTheHintsUntilItCloses)
+  {
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    CommonLogic::ChamberlainHint shield;
+    shield.kind = CommonLogic::HintKind::Shield;
+    shield.module = ModuleKind::Defenses;
+    RaidBench bench;
+    const GameApp::RailJump jump = GameApp::HintRailItem(shield, bench.Feed(), RaidBench::START).jump;
+    Assert::IsTrue(jump.fromHint);
+    harness.EditScreen().Jump(jump);
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Screen().HintPrompts());
+
+    NeuronClient::InputEvent escape;
+    escape.kind = NeuronClient::InputKind::KeyDown;
+    escape.key = NeuronClient::Key::Escape;
+    static_cast<void>(harness.Frame({escape}));
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Screen().HintPrompts());
+
+    // The same sheet, opened by an event card's jump and not a hint's.
+    harness.EditScreen().Jump(jump);
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Site, GameApp::WALLS});
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Screen().SheetSite() == GameApp::WALLS);
+    Assert::IsFalse(harness.Screen().HintPrompts());
+
+    // Another site's sheet opened over the hint's.
+    harness.EditScreen().Jump(jump);
+    static_cast<void>(harness.Frame());
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Site, 0});
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Screen().HintPrompts());
+
+    // A hint that opens a decision leaves what is sent from it the decision card's.
+    harness.EditScreen().Jump({GameApp::RailJump::Kind::Answer, 0, std::nullopt, true});
+    static_cast<void>(harness.Frame());
+    Assert::IsFalse(harness.Screen().HintPrompts());
+  }
+
+  // C-01, D280: orders a hint prompted are the hint's, and a card's stay the card's.
+  TEST_METHOD(AnOrderAHintPromptedIsTheHintsAndACardsStaysTheCards)
+  {
+    std::vector<CommonLogic::OrderOrigin> origins;
+    GameApp::SeatOrders seat;
+    seat.submit = [&origins](const CommonLogic::OrderRequest& /*_request*/, CommonLogic::OrderOrigin _origin)
+    {
+      origins.push_back(_origin);
+      return std::optional<std::uint64_t>{origins.size()};
+    };
+    const GameApp::SeatOrders prompted = GameApp::PromptedByHint(seat);
+    const CommonLogic::OrderRequest request;
+    Assert::IsTrue(prompted.Submit(request, CommonLogic::OrderOrigin::Player).has_value());
+    Assert::IsTrue(prompted.Submit(request, CommonLogic::OrderOrigin::Request).has_value());
+    Assert::IsTrue(prompted.Submit(request, CommonLogic::OrderOrigin::Report).has_value());
+    Assert::IsTrue(seat.Submit(request, CommonLogic::OrderOrigin::Player).has_value());
+    Assert::IsTrue(origins == std::vector<CommonLogic::OrderOrigin>{CommonLogic::OrderOrigin::Hint, CommonLogic::OrderOrigin::Request,
+                                                                    CommonLogic::OrderOrigin::Report, CommonLogic::OrderOrigin::Player});
+    Assert::IsFalse(GameApp::PromptedByHint(GameApp::SeatOrders{}).Submit(request, CommonLogic::OrderOrigin::Player).has_value());
+
+    // Named orders only: a plan the hint's planet screen sends is the hint's, a build there the player's.
+    origins.clear();
+    const GameApp::SeatOrders plans = GameApp::PromptedByHint(seat, [](const CommonLogic::OrderRequest& _request)
+                                                              { return _request.kind == CommonLogic::OrderKind::SetPlan; });
+    CommonLogic::OrderRequest plan;
+    plan.kind = CommonLogic::OrderKind::SetPlan;
+    CommonLogic::OrderRequest build;
+    build.kind = CommonLogic::OrderKind::Build;
+    Assert::IsTrue(plans.Submit(plan, CommonLogic::OrderOrigin::Player).has_value());
+    Assert::IsTrue(plans.Submit(build, CommonLogic::OrderOrigin::Player).has_value());
+    Assert::IsTrue(origins == std::vector<CommonLogic::OrderOrigin>{CommonLogic::OrderOrigin::Hint, CommonLogic::OrderOrigin::Player});
   }
 
   TEST_METHOD(AHintsJumpOpensTheFreeSiteItNames)

@@ -1,6 +1,6 @@
 # ADR-041 — The outpost's look, and the planet shader
 
-Status: accepted for review, 7 December 2026. The owner's mockup of the Outpost tab, `Design/Mockups/Overhaul/outpost-desktop.png`, as D179 to D182 decide it (`Overhaul.md` 2.15). It follows ADR-040, which gave the system map its look and the two tabs their shared bar.
+Status: accepted for review, 7 December 2026. The owner's mockup of the Outpost tab, Design/Mockups/Overhaul/outpost-desktop.png (removed on 10 December 2026; in git at `78e941f`), as D179, D180, D181 and D182 decide it (`Overhaul.md` 2.15). It follows ADR-040, which gave the system map its look and the two tabs their shared bar.
 
 ## Context
 

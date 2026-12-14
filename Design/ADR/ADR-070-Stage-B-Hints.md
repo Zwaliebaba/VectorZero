@@ -1,6 +1,6 @@
 # ADR-070 — The chamberlain's hints for stage B's firsts
 
-Status: accepted, 11 December 2026: the owner took the drafts and the model's figures as they stand (D252 to D254). SB.11 (D118): the charter, the first far report, the first request and the first convoy.
+Status: accepted, 11 December 2026: the owner took the drafts and the model's figures as they stand (D252, D253 and D254). SB.11 (D118): the charter, the first far report, the first request and the first convoy.
 
 ## Context
 

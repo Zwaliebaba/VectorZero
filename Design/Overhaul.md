@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D184); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here; `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,9 +10,9 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). On 9 December the owner made the system map one continuous view (D219), and on 10 December approved the design that implements it, 2.19 (D220 to D225), and answered what its build left open (D226 to D232); from a playtest of main the same day, the owner settled surveys of known bodies, a close cross on every sheet, a shorter answer sheet, and moons drawn at every zoom (D233 to D236). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 and the 89 after it), the readings stage A left on the day it paused (D168, D169, D170, D171, D172, D173 and D174), the look of the system map and the outpost (D175, D176, D177, D178, D179, D180, D181 and D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). On 9 December the owner made the system map one continuous view (D219), and on 10 December approved the design that implements it, 2.19 (D220, D221, D222, D223, D224 and D225), and answered what its build left open (D226, D227, D228, D229, D230, D231 and D232); from a playtest of main the same day, the owner settled surveys of known bodies, a close cross on every sheet, a shorter answer sheet, and moons drawn at every zoom (D233, D234, D235 and D236). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they left behind was removed before G0 (D238).
 
-**Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
+**Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168, D169, D170, D171, D172, D173 and D174 (2.14).
 
 **Mockups.** Static mockups of the overhaul were in `Design/Mockups/Overhaul/`; only the far colony's is kept, the rest superseded by D200, D201 and the UI review (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`). They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -406,7 +406,7 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 The owner decided these on 7 December 2026, when stage B was planned: its gate, start and scope (D141 to D143), then the questions its plan raised (D144 to D162). The tasks for B are in `MvpPlan.md` 2.2. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft.
 
-**Decided (D141). B's gate: returns hold into week 3.** Each player keeps returning on at least 5 of 7 days, without being asked, through week 2 and through week 3, as G0 asks of week 1 (D116); and each player founds a governed colony (D90). The model's measure of empty visits, about 1 visit in 10 in week 2 (3.1), is checked against SB.12's logs, which count the empty visits by week through day 28 (D263), and it is not a pass criterion. The gate is `MvpPlan.md`'s G1B. This settles the open item on B's gate.
+**Decided (D141). B's gate: returns hold into week 3.** Each player keeps returning on at least 5 of 7 days, without being asked, through week 2 and through week 3, as G0 asks of week 1 (D116); and each player founds a governed colony by day 28 (D90, D212). The model's measure of empty visits, about 1 visit in 10 in week 2 (3.1), is checked against SB.12's logs, which count the empty visits by week through day 28 (D263), and it is not a pass criterion. The gate is `MvpPlan.md`'s G1B. This settles the open item on B's gate.
 
 **Why.** D115 put the week-2 risk on B, and says that a good first week says nothing about week 3. A gate on returns through weeks 2 and 3 asks the same question G0 asked of week 1, at the weeks the risk lives in (section 4, item 6).
 
@@ -415,9 +415,9 @@ The owner decided these on 7 December 2026, when stage B was planned: its gate, 
 - The share of empty visits as a pass criterion. It is the model's figure, and the model plays no real player (3.1).
 - Returns alone, with no colony founded: a run that never takes the charter has not been through it.
 
-**Decided (D142). B starts from the player's own stage-A save.** B continues the run each player began in A, charter and all: the 2 to 3 weeks are one run. A's save format must therefore carry forward into B. Universe format 12 is extended in place through stage A, as SA.1 to SA.5 have done (ADR-006), and B moves to the next format number, 13, with a stated rule for loading a save of A's.
+**Decided (D142). B starts from the player's own stage-A save.** B continues the run each player began in A, charter and all: the 2 to 3 weeks are one run. A's save format must therefore carry forward into B. A's format is extended in place through stage A, as SA.1 to SA.5 did with format 12 (ADR-006); D193's moons took format 13, which is what the build G0 is played on writes. B moves to the next format number, 14, with a stated rule for loading a save of A's (D193, ADR-054).
 
-**What it costs.** For the first time a save is converted rather than refused. ADR-006 and `MvpPlan.md` 3.7 have refused every format but the one that wrote the save; B's build loads 12 and 13, and refuses the rest. A's format is fixed from the build G0 is played on: a change to format 12 after that strands the testers' runs.
+**What it costs.** For the first time a save is converted rather than refused. ADR-006 and `MvpPlan.md` 3.7 have refused every format but the one that wrote the save; B's build loads 13 and 14, and refuses the rest, format 12 included. A's format is fixed from the build G0 is played on: a change to format 13 after that strands the testers' runs.
 
 **Why.** It follows from D115's two stages: B tests the weeks after the first, and a run that began again at day 1 would spend B's first week replaying A's.
 
@@ -478,7 +478,7 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 - A fixed build list for each setting of the dial.
 - A mix weighted by the temperament (D111).
 
-**Decided (D148). The supply rule, and D45's policy for what lies above a store's limit.** One rule per region: "keep so many days of each good, and send the rest to" a named region, the days chosen from a short list. A freighter leaves when the surplus fills one. At the colony it is the governor's rule (D110). At home, what lies above the limit is still lost, with A's warning (D127), until the player sets the same rule there. This is the policy D127 deferred to B. *Amended by D216 and D217 (3.1): the days kept are days of the region's own output of that good, never under the store's reserve; and an empty freighter returns to the region it was sent from.*
+**Decided (D148). The supply rule, and D45's policy for what lies above a store's limit.** One rule per region: "keep so many days of each good, and send the rest to" a named region. The days are 2, 4 or 7 (D240), counted in days of the region's own output of that good, and never keep less than the store's reserve (D216). A freighter loads only at its base, and leaves only with a full load of 30 units of what lies above the keep, materials first; its flight is paid from what lies above the propellant's keep (D241). Once it has unloaded it returns, empty, to the region it was sent from (D217). At the colony it is the governor's rule (D110), set by the colony's plan, which starts by keeping two days and sending the rest home (D240). At home, what lies above the limit is still lost, with A's warning (D127), until the player sets the same rule there, from a line at the foot of home's ships panel shown once the seat has heard of a colony (D259). A rule can be lifted, and a lifted region keeps all it makes, as one with no rule does (D260). This is the policy D127 deferred to B.
 
 **Why.** One rule serves both regions, and nothing at home changes behind the player's back.
 
@@ -687,7 +687,7 @@ The owner answered these on 7 December 2026, while development was paused short 
 
 ### 2.15 The system map's look
 
-The owner decided these on 7 December 2026, from their mockup of the system map, `Design/Mockups/Overhaul/system-map-desktop.png`. The mockup is the direction and not a specification, as D104 says of the others, and its figures and content are placeholders. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft. ADR-040 holds the engineering.
+The owner decided these on 7 December 2026, from their mockup of the system map, Design/Mockups/Overhaul/system-map-desktop.png (removed on 10 December 2026; in git at `78e941f`). The mockup is the direction and not a specification, as D104 says of the others, and its figures and content are placeholders. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft. ADR-040 holds the engineering.
 
 **Decided (D175). A top bar with two tabs, "Outpost" and "System map", is the main way to switch,** with the keys 1 and 2. A pinch out on the base still goes to the map, and a second tap on a selected base views it: both are shortcuts. The "System" button goes. This amends D165.
 
@@ -698,7 +698,7 @@ The owner decided these on 7 December 2026, from their mockup of the system map,
 - Tabs only.
 - Keeping D165 as it was.
 
-**Decided (D176). In A, the map shows the inner system.** Valen and the home group are live. The far places, Marrow and any other group in range, are faded and labelled with their distance, light delay and the age of the last report. They can be inspected, not acted on, in A. Tessaly is a pointer at the map's edge, with its distance and light. This brings forward the faded far places planned for B (SB.8), and amends the confinement of ADR-037.
+**Decided (D176). In A, the map shows the inner system.** Valen and the home group are live. The far places, Marrow and any other group in range, are faded and labelled with their distance, light delay and the age of the last report. They can be inspected, and a far place's card offers "Send a ship here" for survey and move, with its flight time at 1 g (D224); founding stays within the home group in A. Tessaly is a pointer at the map's edge, with its distance and light. This brings forward the faded far places planned for B (SB.8), and amends the confinement of ADR-037.
 
 **Why.** The map has a purpose in A, and it shows what lies ahead.
 
@@ -747,7 +747,7 @@ On a phone or a portrait tablet:
 
 **Set aside:** changing only the map and the top bar.
 
-**The outpost's look.** The owner added a second mockup on the same day, of the Outpost tab, `Design/Mockups/Overhaul/outpost-desktop.png`. D179 to D182 decide it, under the same rule: it is the direction, its figures are placeholders, and each **Why** is the conductor's draft as the owner adopted it. ADR-041 holds the engineering.
+**The outpost's look.** The owner added a second mockup on the same day, of the Outpost tab, Design/Mockups/Overhaul/outpost-desktop.png (removed on 10 December 2026; in git at `78e941f`). D179 to D182 decide it, under the same rule: it is the direction, its figures are placeholders, and each **Why** is the conductor's draft as the owner adopted it. ADR-041 holds the engineering.
 
 **Decided (D179). The outpost screen's frame is the mockup's.**
 
@@ -1317,7 +1317,9 @@ A two-finger gesture is classified on its first 8 mm as one of three: a pinch, b
 6. **Touch.** Twist, tilt and a stable gesture classification, on the phone first.
 7. **Previews and a device run on the ARM64 tablet.** Then the owner's review, and G0.
 
-### 2.19 One continuous system map (D219 to D236)
+### 2.19 One continuous system map
+
+This section holds D219 to D236.
 
 **Status.**
 - The eight items under "Decided" are the owner's (D219).
@@ -1890,7 +1892,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 #### The art checklist, for the owner's approval
 
 **The target.**
-- The target is the approved mockups `Design/Mockups/D200/1.png` to `4.png`, not `slice4/`. Slice 4 is today's map (D223).
+- The target is the approved mockups `Design/Mockups/D200/1-full-system-desktop.png` to `4-hollin-group-phone.png`, not `slice4/`. Slice 4 is today's map (D223).
 - Each item is judged on the day-2 08:26 fixture, on the desktop, the tablet and the phone, at the widest, mid and near poses.
 - "Preview" means a metric script on the software render or on the draw list. Items marked *hardware* are confirmed on WARP or the device, because the preview's lines are aliased.
 
