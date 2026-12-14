@@ -389,6 +389,12 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 **A raid that arrives into a standing siege is carried on by it,** whether it laid the siege or joined it. Two raids carried by one siege end together, as one card.
 
+**Decided (D284). The siege and its recovery are told for their whole length.** These are the owner's choices of 14 December 2026, for C-06.
+- **The siege's card.** Once the siege is heard, its card stands in Next news until the sack, at the sack's hour. It is not counted as a decision. "Cradle under siege: Raiders take the stores at Day 12 09:42. Help that beats them, or paying them off (50 materials), ends it." The price is the answer sheet's own Buy them off, read when the card is drawn.
+- **The recovery's card.** After a sack, "Cradle recovering" stands in Next news until output returns, at that hour: "Output returns at Day 19 09:42. The raiders took the stores above the reserve."
+- **Each hour is stated once,** in the game's clock, and not counted down.
+- **On the map,** a raided contact is named RAIDERS. Its line reads "inbound for Cradle · Day 4 09:42" while it is inbound, with the same hour as its decision's card, and then "besieging Cradle". Once its raid is over, its course and corridor are no longer drawn. The home base's line reads "under siege since …", then "recovering until …", then "live".
+
 **Why.** When the day-5 scout reached an undefended Cradle and laid siege, the rail called the raid over while Cradle was under siege.
 
 **Decided (D167). After a sack at home, the raiders leave with their plunder, and the raid closes as "sacked".** There is one sack, and the siege ends with it. The rail's card reads "Raid on Cradle: over — sacked" and says what the raiders took. This applies to the overhaul's bases only, as D135 does; Arden's homes keep their siege.
@@ -1799,7 +1805,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
   - An open offer or an own ship bound there shows on the tag.
   - This restores D176 and ADR-040's age stamp, which the 3D tag dropped (SystemScene.cpp:371-374).
 - **A home-group body with no survey** reads "Live · not surveyed", not "No report yet" (D81).
-- **A contact's tag** reads in words and time: "in sight · could reach Cradle Thu 20:45", or the dark states' plain words with "dark 3 h". Today it reads "CONTACT 1 / Held".
+- **A contact's tag** reads in words and time: "in sight · could reach Cradle Thu 20:45", or the dark states' plain words with "dark 3 h". Today it reads "CONTACT 1 / Held". A contact of a raid the seat has heard is named RAIDERS, and its line keeps the hour: "inbound for Cradle · Day 4 09:42", then "besieging Cradle" (D284).
 
 **M45. Precision.**
 - **Double:** world positions, orbits, the pose, the focus, the eye, zoom anchors and sim time.
