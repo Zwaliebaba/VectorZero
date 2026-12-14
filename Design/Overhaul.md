@@ -687,7 +687,7 @@ The owner answered these on 7 December 2026, while development was paused short 
 
 ### 2.15 The system map's look
 
-The owner decided these on 7 December 2026, from their mockup of the system map, `Design/Mockups/Overhaul/system-map-desktop.png`. The mockup is the direction and not a specification, as D104 says of the others, and its figures and content are placeholders. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft. ADR-040 holds the engineering.
+The owner decided these on 7 December 2026, from their mockup of the system map, Design/Mockups/Overhaul/system-map-desktop.png (removed on 10 December 2026; in git at `78e941f`). The mockup is the direction and not a specification, as D104 says of the others, and its figures and content are placeholders. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft. ADR-040 holds the engineering.
 
 **Decided (D175). A top bar with two tabs, "Outpost" and "System map", is the main way to switch,** with the keys 1 and 2. A pinch out on the base still goes to the map, and a second tap on a selected base views it: both are shortcuts. The "System" button goes. This amends D165.
 
@@ -747,7 +747,7 @@ On a phone or a portrait tablet:
 
 **Set aside:** changing only the map and the top bar.
 
-**The outpost's look.** The owner added a second mockup on the same day, of the Outpost tab, `Design/Mockups/Overhaul/outpost-desktop.png`. D179 to D182 decide it, under the same rule: it is the direction, its figures are placeholders, and each **Why** is the conductor's draft as the owner adopted it. ADR-041 holds the engineering.
+**The outpost's look.** The owner added a second mockup on the same day, of the Outpost tab, Design/Mockups/Overhaul/outpost-desktop.png (removed on 10 December 2026; in git at `78e941f`). D179 to D182 decide it, under the same rule: it is the direction, its figures are placeholders, and each **Why** is the conductor's draft as the owner adopted it. ADR-041 holds the engineering.
 
 **Decided (D179). The outpost screen's frame is the mockup's.**
 
@@ -1890,7 +1890,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 #### The art checklist, for the owner's approval
 
 **The target.**
-- The target is the approved mockups `Design/Mockups/D200/1.png` to `4.png`, not `slice4/`. Slice 4 is today's map (D223).
+- The target is the approved mockups `Design/Mockups/D200/1-full-system-desktop.png` to `4-hollin-group-phone.png`, not `slice4/`. Slice 4 is today's map (D223).
 - Each item is judged on the day-2 08:26 fixture, on the desktop, the tablet and the phone, at the widest, mid and near poses.
 - "Preview" means a metric script on the software render or on the draw list. Items marked *hardware* are confirmed on WARP or the device, because the preview's lines are aliased.
 

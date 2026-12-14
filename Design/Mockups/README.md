@@ -15,10 +15,10 @@ These showed screens that are retired or superseded. They are in git at `78e941f
 
 | Path | What it showed | Why it went |
 |---|---|---|
-| `Redesign/` | The Ruler's Desk: Briefing, Regions, Standing orders, Coming up, the map, the drill (`Interface.md` 16) | The Desk was retired by SA.9 (D117) |
-| `Tutorial/` | The Arden tutorial's chapters, and the drill's steps (`Tutorial.md`) | The tutorial is on hold (D87), and the drill went with the Desk |
-| `Previews/` | Software previews of the flat 2D map (S5.4) | The 2D map went with the Desk; the 3D view replaced it (D200) |
-| `CommandDashboard/` | D64's three-pane Briefing concepts | Retired with the Desk |
-| `D201/` | The outpost's cues before the UI review | Superseded by `UIReview/` (ADR-047); D201's decisions stand |
-| `D200/slice4/` | Captures of the 3D view with its framing menu | The framing menu is removed (D219) |
+| Redesign/ | The Ruler's Desk: Briefing, Regions, Standing orders, Coming up, the map, the drill (`Interface.md` 16) | The Desk was retired by SA.9 (D117) |
+| Tutorial/ | The Arden tutorial's chapters, and the drill's steps (`Tutorial.md`) | The tutorial is on hold (D87), and the drill went with the Desk |
+| Previews/ | Software previews of the flat 2D map (S5.4) | The 2D map went with the Desk; the 3D view replaced it (D200) |
+| CommandDashboard/ | D64's three-pane Briefing concepts | Retired with the Desk |
+| D201/ | The outpost's cues before the UI review | Superseded by `UIReview/` (ADR-047); D201's decisions stand |
+| D200/slice4/ | Captures of the 3D view with its framing menu | The framing menu is removed (D219) |
 | `Overhaul/` base, site sheet, outpost and system map | The overhaul's first mockups | Superseded by D200, D201 and the UI review |
