@@ -524,7 +524,7 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   std::vector<RailItem> hints = ChamberlainRailItems(_feed, start);
   m_raids.insert(m_raids.end(), std::make_move_iterator(hints.begin()), std::make_move_iterator(hints.end()));
   // The outcome of the seat's orders: a survey's result and a settler's landing (P-06, C-07).
-  std::vector<RailItem> outcomes = OutcomeRailItems(_feed);
+  std::vector<RailItem> outcomes = OutcomeRailItems(_feed, start);
   m_raids.insert(m_raids.end(), std::make_move_iterator(outcomes.begin()), std::make_move_iterator(outcomes.end()));
 
   // The home group: the home base's group, or, before any base, the seat's.

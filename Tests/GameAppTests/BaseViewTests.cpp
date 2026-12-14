@@ -11,6 +11,7 @@
 #include "DesignTokens.h"
 #include "DrawList.h"
 #include "EventRail.h"
+#include "FirstReport.h"
 #include "Flight.h"
 #include "Input.h"
 #include "Layout.h"
@@ -3029,7 +3030,7 @@ public:
     feed.now = heard + SimDuration::Hours(2);
     feed.location = {cradle, std::nullopt};
 
-    const std::vector<RailItem> items = GameApp::OutcomeRailItems(feed);
+    const std::vector<RailItem> items = GameApp::OutcomeRailItems(feed, feed.startSinceMonday);
     Assert::AreEqual(std::size_t{2}, items.size(), L"None for the seat's own body");
     const auto veilLine = std::ranges::find(items, std::wstring_view(L"Veil surveyed"), &RailItem::title);
     Assert::IsTrue(veilLine != items.end());
@@ -3044,7 +3045,7 @@ public:
     Assert::IsTrue(marrowLine != items.end() && marrowLine->detail == L"Unclaimed.", L"Outside the home group");
 
     hear(veil, Cl::EmpireId{1}, heard + SimDuration::Hours(1));
-    const std::vector<RailItem> held = GameApp::OutcomeRailItems(feed);
+    const std::vector<RailItem> held = GameApp::OutcomeRailItems(feed, feed.startSinceMonday);
     const auto heldLine = std::ranges::find(held, std::wstring_view(L"Veil surveyed"), &RailItem::title);
     Assert::IsTrue(heldLine != held.end() && heldLine->detail == L"Settled by another power.");
   }
@@ -3086,16 +3087,21 @@ public:
     Assert::IsTrue(heard - landed > SimDuration::Minutes(1), L"Marrow's light is long");
 
     feed.now = heard - SimDuration::Minutes(1);
-    Assert::IsTrue(GameApp::OutcomeRailItems(feed).empty(), L"Not news before its light reaches the seat");
+    Assert::IsTrue(GameApp::OutcomeRailItems(feed, feed.startSinceMonday).empty(), L"Not news before its light reaches the seat");
 
     feed.now = heard + SimDuration::Hours(1);
-    const std::vector<RailItem> items = GameApp::OutcomeRailItems(feed);
+    const std::vector<RailItem> items = GameApp::OutcomeRailItems(feed, feed.startSinceMonday);
     Assert::AreEqual(std::size_t{1}, items.size(), L"The settler only");
     if (!items.empty())
     {
       Assert::AreEqual(std::wstring(L"Settler landed at Marrow"), items.front().title);
       Assert::IsTrue(items.front().section == RailSection::News && items.front().at == heard);
       Assert::IsTrue(items.front().jump.kind == GameApp::RailJump::Kind::Place && items.front().jump.body == marrow);
+      // Marrow is far: its first report comes by the daily summary, at the hour Next news gives it (C-03).
+      const std::optional<SimTime> first = GameApp::FirstReportAt(feed, marrow);
+      Assert::IsTrue(first.has_value(), L"A far colony's first report");
+      Assert::AreEqual(L"First report about " + GameApp::DayClockText(first.value_or(SimTime{}), feed.startSinceMonday) + L".",
+                       items.front().detail);
     }
   }
 };

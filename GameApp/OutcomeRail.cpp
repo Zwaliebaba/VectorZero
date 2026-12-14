@@ -3,6 +3,7 @@
 #include "OutcomeRail.h"
 
 #include "BodyCard.h"
+#include "FirstReport.h"
 #include "Ledger.h"
 #include "LightDelay.h"
 #include "OutpostReport.h"
@@ -64,7 +65,7 @@ namespace
 
 } // namespace
 
-std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed)
+std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday)
 {
   std::vector<RailItem> items;
   if (!_feed.Ready())
@@ -118,6 +119,12 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed)
       item.section = RailSection::News;
       item.title = L"Settler landed at " + BodyName(*_feed.system, ship.body);
       item.at = heard;
+      // The colony's first report, by the one hour Next news gives it (C-03); the home group's founding
+      // joins the home's region and has none.
+      if (const std::optional<CommonLogic::SimTime> first = FirstReportAt(_feed, ship.body); first.has_value())
+      {
+        item.detail = L"First report about " + DayClockText(*first, _startSinceMonday) + L".";
+      }
       item.jump = {RailJump::Kind::Place, 0, ship.body};
       items.push_back(std::move(item));
     }
