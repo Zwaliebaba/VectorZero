@@ -116,6 +116,7 @@ The first build after the gates. Its order is settled at G-04; the dependencies 
 | A-12 | The pages for governors and colonies, and for economy and supply | P-20 | documents | A-11 | open |
 | A-13 | A warning before a store fills; staffing shown where it binds; the hint folded into the first decision | `UIImprovementReview.md:97`, `:98`, `:100` | the core for the first; screens | Q-12 for the third | open |
 | A-14 | A headless run of an adversarial raid plan | D271 | tools | N-08 | open |
+| A-15 | A situation report says why each situation ended: arrived, turned away, identified, lost. A raid whose raider arrived then stays open until its siege or its settlement's report is heard | D293 | the save and the wire, with an ADR | G-04 | open |
 
 ## 7. Band S: the stage after B
 
