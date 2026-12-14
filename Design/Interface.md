@@ -12,11 +12,11 @@
 
 **8 December 2026, SA.9 (D117):** the screens this document describes are retired: the Briefing, the regions and their standing orders, what's coming with its timeline strip, the order composer, the drill, and the seat screens' first-encounter hints. `--desk`, which launched the Ruler's Desk with them, is gone, and a launch runs the first week only. This document is not rewritten. It stands as the record of the screens stage A replaced, and of the rules the new screens keep: plain wording, physical sizes, the two clocks and the knowledge boundary.
 
-**6 December 2026 amendment (D64):** the owner approved the brighter steel-blue military command-dashboard concepts and asked for implementation. Section 19 and `Mockups/CommandDashboard/` (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`) supersede the earlier colour/material treatment. Physical sizing, plain wording, the knowledge boundary and the two-clock rules remain authoritative.
+**6 December 2026 amendment (D64):** the owner approved the brighter steel-blue military command-dashboard concepts and asked for implementation. Section 19 and Mockups/CommandDashboard/ (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`) supersede the earlier colour/material treatment. Physical sizing, plain wording, the knowledge boundary and the two-clock rules remain authoritative.
 
 How the seat screens look, read and behave: the Briefing, the regions and their standing orders, what is coming, the map, the explanations and the drill. `GameDesign.md` says what the game is and `MvpPlan.md` the order it is built in; this document says what the player sees and touches, word for word. Every figure it shows is one the rules compute (D49).
 
-**Status.** Approved by the owner on 5 December 2026 (D58), with the phone fixes now written into 5.4 and 5.5; the owner's decisions on the open questions are in section 18. It is built by MvpPlan S4.12 to S4.19. Its first-time test (17) can still change it. Mockups of every screen were in `Mockups/Redesign/`, with their HTML sources (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`).
+**Status.** Approved by the owner on 5 December 2026 (D58), with the phone fixes now written into 5.4 and 5.5; the owner's decisions on the open questions are in section 18. It is built by MvpPlan S4.12 to S4.19. Its first-time test (17) can still change it. Mockups of every screen were in Mockups/Redesign/, with their HTML sources (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`).
 
 **Why it exists.** The owner played the stage 4 build on the desktop, three panes, on the generated fortnight at Monday 07:02, with raiders inbound at Vesper, and judged the screens "way too complex and not understandable". The findings, worst first:
 
@@ -265,7 +265,7 @@ After sending, the card collapses to a line in "In motion": "{Answer} sent to {r
 
 *As built (ADR-024):* "Different answer for one place…" is on a raid card that needs you, with two places or more. A raid that is yours to change changes the region's standing order, which has no per-place form, so its card has no link. The list is one row per place: its name, and its answers side by side. A place follows the answer chosen above, and says "(as above)", until it is given one of its own. The send note lists a time per place where the times differ: "They arrive at Tuve at 07:37 and Brask at 07:38."
 
-**Worked example: the owner's moment.** The generated fortnight of `HOSTED_RUN_SEED`, Mon 07:03, the seat aboard the court ship 2 min from Vesper (section 15). As drawn on the phone in briefing-decision-phone.png (`Mockups/Redesign/briefing-decision-phone.png`):
+**Worked example: the owner's moment.** The generated fortnight of `HOSTED_RUN_SEED`, Mon 07:03, the seat aboard the court ship 2 min from Vesper (section 15). As drawn on the phone in briefing-decision-phone.png:
 
 > ◇ Yours to change · Change by 09:48
 > **Unknown ships heading for Vesper**
@@ -398,10 +398,10 @@ No row estimates who would win a fight or what would be lost: the rules decide a
 
 ### 5.12 Briefing, per size class
 
-- **Phone.** One column: top bar, headline, then the cards. A decision card opened fills the screen under "‹ Briefing"; the primary button is pinned to the bottom above the tab bar, so it is always under the thumb. briefing-decision-phone.png (`Mockups/Redesign/briefing-decision-phone.png`), briefing-quiet-phone.png (`Mockups/Redesign/briefing-quiet-phone.png`).
+- **Phone.** One column: top bar, headline, then the cards. A decision card opened fills the screen under "‹ Briefing"; the primary button is pinned to the bottom above the tab bar, so it is always under the thumb. briefing-decision-phone.png, briefing-quiet-phone.png.
 - *As built (S4.14, ADR-024), every size class:* the list, an opened card and "Compare outcomes" are shown a page at a time, by a swipe, the wheel, or "More ▾" and "▴ Back up", because the kit cannot clip a block cut by the edge. A page is the whole blocks that fit above the pager and the pinned footer (a sentence, one answer, the bar); a turn brings the first block that did not fit to the top. Each answer is a block of its own; a group's heading is one block with its first card, and a card's question one block with its first answer, so a page never ends on a heading or a question. The folded aims are one line, cut with "…" where narrow. There is no smooth scrolling.
-- **Tablet.** The headline spans both panes. Left pane: the card list. Right pane: the opened card, with the primary button at its foot. With nothing opened, the right pane shows the first card of the highest group opened. briefing-decision-tablet.png (`Mockups/Redesign/briefing-decision-tablet.png`), briefing-quiet-tablet.png (`Mockups/Redesign/briefing-quiet-tablet.png`).
-- **Desktop.** Headline over the first two panes. Left: the list. Middle: the opened card. Right: the map, showing the opened card's contact and places (8.1). briefing-decision-desktop.png (`Mockups/Redesign/briefing-decision-desktop.png`), briefing-quiet-desktop.png (`Mockups/Redesign/briefing-quiet-desktop.png`).
+- **Tablet.** The headline spans both panes. Left pane: the card list. Right pane: the opened card, with the primary button at its foot. With nothing opened, the right pane shows the first card of the highest group opened. briefing-decision-tablet.png, briefing-quiet-tablet.png.
+- **Desktop.** Headline over the first two panes. Left: the list. Middle: the opened card. Right: the map, showing the opened card's contact and places (8.1). briefing-decision-desktop.png, briefing-quiet-desktop.png.
 
 ---
 
@@ -450,9 +450,9 @@ Fourteen of today's nineteen buttons become options in a list with one selected 
 
 ### 6.3 Per size class
 
-- **Phone.** The region list; a region opens full screen; its standing orders are a further page with "‹ Vesper". regions-phone.png (`Mockups/Redesign/regions-phone.png`), standing-orders-phone.png (`Mockups/Redesign/standing-orders-phone.png`).
+- **Phone.** The region list; a region opens full screen; its standing orders are a further page with "‹ Vesper". regions-phone.png, standing-orders-phone.png.
 - **Tablet.** List left, the region or its standing orders right.
-- **Desktop.** List left, the region or its standing orders in the middle, the map right, framed on the region. regions-desktop.png (`Mockups/Redesign/regions-desktop.png`), standing-orders-desktop.png (`Mockups/Redesign/standing-orders-desktop.png`).
+- **Desktop.** List left, the region or its standing orders in the middle, the map right, framed on the region. regions-desktop.png, standing-orders-desktop.png.
 
 ---
 
@@ -478,7 +478,7 @@ Each row opens the card it belongs to on the Briefing, or the region.
 
 **What's new in the model:** the "change by" and "decide by" moments of 5.4 join the act-by items, which S5.3 limits to the "decide" group; a "Yours to change" card's act-by is shown as well (13.2).
 
-**Per size class.** Phone: the 24-hour strip, then the list; the 14-day strip is a toggle on the strip ("24 h | 14 days"). Tablet and desktop: both strips stacked over the list, across two panes; the desktop's third pane is the map. coming-phone.png (`Mockups/Redesign/coming-phone.png`), coming-desktop.png (`Mockups/Redesign/coming-desktop.png`).
+**Per size class.** Phone: the 24-hour strip, then the list; the 14-day strip is a toggle on the strip ("24 h | 14 days"). Tablet and desktop: both strips stacked over the list, across two panes; the desktop's third pane is the map. coming-phone.png, coming-desktop.png.
 
 **What it removes:** the strips along the bottom of every seat screen (ADR-017 left room for them, and that room is given back), and the Expected screen's single grouped list.
 
@@ -545,7 +545,7 @@ The map opens tilted (D59, ADR-021): the system seen from above and to one side,
 
 ### 8.6 Per size class
 
-Phone and tablet: the Map tab, full screen under the top bar, the caption as a sheet at the bottom. Desktop: the third pane, caption on top. map-phone.png (`Mockups/Redesign/map-phone.png`), map-desktop.png (`Mockups/Redesign/map-desktop.png`).
+Phone and tablet: the Map tab, full screen under the top bar, the caption as a sheet at the bottom. Desktop: the third pane, caption on top. map-phone.png, map-desktop.png.
 
 ---
 
@@ -754,7 +754,7 @@ Every figure in this document and in the mockups was read from the engine on ori
 
 ## 16. The mockups
 
-Rendered from HTML and CSS by Chromium at a device scale factor of 2, in `Mockups/Redesign/` (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`); the sources and the script that writes them are in `src/` (`make.py` writes the pages, `render.js` renders them). The phone is drawn 70 mm wide (390 CSS pixels), the tablet 274 mm (1,280), the desktop at Windows' 96 dpi (1,600 × 1,000), so that the 9 mm targets and the 3.5 mm em are physical, as ADR-008 has them. Text is Segoe UI where installed and Inter otherwise. Map positions are a schematic of the Home and Vesper framing; every word and time on them is the engine's.
+Rendered from HTML and CSS by Chromium at a device scale factor of 2, in Mockups/Redesign/ (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`); the sources and the script that writes them are in `src/` (`make.py` writes the pages, `render.js` renders them). The phone is drawn 70 mm wide (390 CSS pixels), the tablet 274 mm (1,280), the desktop at Windows' 96 dpi (1,600 × 1,000), so that the 9 mm targets and the 3.5 mm em are physical, as ADR-008 has them. Text is Segoe UI where installed and Inter otherwise. Map positions are a schematic of the Home and Vesper framing; every word and time on them is the engine's.
 
 | File | What it shows |
 |---|---|
@@ -814,7 +814,7 @@ Nothing else is open.
 
 ## 19. Approved command dashboard (6 December 2026, D64)
 
-Use the concepts in `Mockups/CommandDashboard/` as visual direction. The owner selected the brighter steel-blue military treatment: dark space, layered navy-gunmetal panels, small corners, fine edge lighting, raised selected records and one clear primary action. Ocean/cloud, rust-rock and pale-ice material families make body icons read as spherical planets. Artwork does not change scenario physics or create resources.
+Use the concepts in Mockups/CommandDashboard/ (removed on 10 December 2026; in git at `78e941f`) as visual direction. The owner selected the brighter steel-blue military treatment: dark space, layered navy-gunmetal panels, small corners, fine edge lighting, raised selected records and one clear primary action. Ocean/cloud, rust-rock and pale-ice material families make body icons read as spherical planets. Artwork does not change scenario physics or create resources.
 
 The canvas is #0B1119; panels shade from #1B2C3D to #111B26; selected surfaces are #243B50; accent #79B7E2; own ships #94C3E4; text #E4EBF3; support #ACBCCB. Amber #D8AE65 is reserved for actual deadlines/cautions, neutral steel for standing orders, and muted oxide/coral for hostile/danger states. Pink, violet and green decorative accents are superseded.
 

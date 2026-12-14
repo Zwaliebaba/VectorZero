@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the design documents against three rules of the review of 14 December 2026 (Plan.md N-05).
+"""Checks the design documents against three rules of the review of 14 December 2026 (Plan.md N-05, N-06).
 
   python Build/CheckDesign.py             # report what does not hold; exit 0 whatever it finds
   python Build/CheckDesign.py --strict    # the same, and exit 1 if anything does not hold
@@ -11,7 +11,8 @@ Design/Reviews/2026-12-14/DocumentationReview.md, section 6:
   1. The log. The rows of GameDesign.md's decision log are numbered D1 upward, each number once and none missing,
      and their dates never go backwards.
   4. References. Every D number cited is a row of the log. Every ADR number cited has its file under Design/ADR/,
-     but ADR-027, which is reserved for the held tutorial and not yet written. Every path cited resolves. Every
+     but ADR-027, which is reserved for the held tutorial and not yet written. Every path cited resolves, or names a
+     file a plan item is still to write (EXPECTED_FILES, which must not go stale). Every
      section cited with its file's name is a heading of that file.
   8. Heads. No heading, and no line of a document's head (what comes before its first "## " heading), gives a
      range of D numbers, such as "D78 to D205".
@@ -23,7 +24,7 @@ dropped. A path resolves if it exists from the repository's root, from the citin
 if it has no extension and a file of that name with an extension stands there; or if it is the tail of a path in
 the tree. Letter case counts. This is the measure of DocumentMeasures.md, section 4, tier 1.
 
-Until N-06 has mended what this reports, CI runs it without --strict, so it reports and does not fail the build.
+CI runs it with --strict on the Linux job, so a finding fails the build (Design/README.md, section 6).
 """
 
 import argparse
@@ -39,6 +40,14 @@ SKIPPED_DIRECTORIES = {'.git', '.vs', 'x64', 'ARM64', 'packages', 'CompiledShade
 
 # ADR-027 is reserved for the tutorial's engineering choices, held under D87, and is cited before it is written.
 RESERVED_ADRS = {27}
+
+# Files a plan item is still to write, which may be cited before they exist: each path, from the root, and its item
+# of Plan.md. An entry whose item is not in Plan.md, whose item is marked done while its file is still missing, or
+# whose file now exists, is a fault, so the list cannot go stale.
+EXPECTED_FILES = {
+  'Design/DecisionLog.md': 'A-11',
+}
+PLAN = DESIGN / 'Plan.md'
 
 LOG_ROW = re.compile(r'^\| D(\d+) \| (\d{4}-\d\d-\d\d) \|')
 # A colour such as #D36767 is not a decision.
@@ -115,6 +124,40 @@ class Tree:
         if any(entry.stem == candidate.name and entry.suffix for entry in candidate.parent.iterdir()):
           return True
     return target in self.tails
+
+  @staticmethod
+  def Expected(path, citing):
+    """Whether a path that does not resolve names a file EXPECTED_FILES allows."""
+    for base in (ROOT, citing.parent, DESIGN):
+      candidate = pathlib.Path(os.path.normpath(base / path.rstrip('/')))
+      try:
+        if candidate.relative_to(ROOT).as_posix() in EXPECTED_FILES:
+          return True
+      except ValueError:
+        pass
+    return False
+
+
+def PlanStates():
+  """Each item of Plan.md's tables, such as "N-06", with its State, the table's last cell."""
+  states = {}
+  if PLAN.is_file():
+    for line in ReadLines(PLAN):
+      cells = [cell.strip() for cell in line.strip().strip('|').split('|')]
+      if len(cells) > 2 and re.fullmatch(r'[A-Z]-\d\d', cells[0]):
+        states[cells[0]] = cells[-1]
+  return states
+
+
+def CheckExpectedFiles(findings):
+  states = PlanStates()
+  for path, item in EXPECTED_FILES.items():
+    if (ROOT / path).exists():
+      findings.append(Finding(4, pathlib.Path(__file__), 1, f'{path} exists, so its entry in EXPECTED_FILES ({item}) goes'))
+    elif item not in states:
+      findings.append(Finding(4, pathlib.Path(__file__), 1, f'{path} is allowed for {item}, which is no item of Plan.md'))
+    elif states[item].startswith('done'):
+      findings.append(Finding(4, PLAN, 1, f'{item} is done in Plan.md, and {path}, which it was to write, is missing'))
 
 
 def CaseMatches(candidate):
@@ -227,6 +270,7 @@ def DocumentsByName(documents):
 def Check():
   findings = []
   rows = ReadLog(findings)
+  CheckExpectedFiles(findings)
   documents = Documents()
   documents_by_name = DocumentsByName(documents)
   adrs = set()
@@ -258,7 +302,7 @@ def Check():
             findings.append(Finding(4, path, index, f'ADR-{number:03d} has no file under Design/ADR/'))
 
       for cited in Paths(line, path, folders):
-        if not tree.Resolves(cited, path):
+        if not tree.Resolves(cited, path) and not tree.Expected(cited, path):
           findings.append(Finding(4, path, index, f'the path "{cited}" does not resolve'))
 
       for document, number in SectionCitations(line, documents_by_name):
@@ -294,7 +338,7 @@ def Main():
   if arguments.strict:
     print(f'CheckDesign: {len(findings)} finding(s).', file=sys.stderr)
     return 1
-  print(f'CheckDesign: {len(findings)} finding(s), reported and not failed (Plan.md N-05; N-06 makes them fail).')
+  print(f'CheckDesign: {len(findings)} finding(s), reported and not failed; --strict fails on them.')
   return 0
 
 

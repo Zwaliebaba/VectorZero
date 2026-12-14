@@ -103,7 +103,7 @@ Path filters (`paths-ignore`) were not used. A pull request that changed only do
 - **Item 2 bought a few seconds, not minutes.**
   - The six captures took about 5 s of the baseline's 180 s, and the evidence push 4 s.
   - Most of the native step is `BuildNative.ps1` building the whole solution again: about 148 s of 180, and 247 s of 273 here. It is a full rebuild, every `pch.cpp` and test included, immediately after the Build step built the same configuration. The likely cause is the environment it imports from `VsDevCmd.bat` differing from the one the Build step ran in, but that is not confirmed.
-  - Removing that rebuild is the saving still on the table. It is a change to `Tools/ScreenPreview/BuildNative.ps1`, which this task was not to restructure, and it is left for the owner to decide.
+  - Removing that rebuild is the saving still on the table. It is a change to Tools/ScreenPreview/BuildNative.ps1, since removed (below), which this task was not to restructure, and it is left for the owner to decide.
 - **Item 4 saves runner time, not wall clock.** ARM64 ran in parallel with x64, so dropping it from a pull request saves its 221 s of runner time and nothing off the run's length.
 - **Item 1 is not shown by this run.** This pull request changes `Build/RunClangTidy.py`, so its run linted the whole tree by rule 1, and the log says so: "every file, because Build/RunClangTidy.py changed". That is the fail-closed path working. What a `.cpp`-only pull request saves scales with the files it changes, against 486 s for 205 files in the baseline, and shows on the next such pull request.
 - **Item 3 is not shown by this run.** This change touches code, so its run does not show the documents-only skip. The deciding job took 11 s, and the Windows jobs started 2–3 s after it finished.
@@ -124,7 +124,7 @@ Path filters (`paths-ignore`) were not used. A pull request that changed only do
 
 ## Amended: no second build of the solution
 
-The owner read the measurements above and decided, on 7 December 2026, to remove `Tools/ScreenPreview/BuildNative.ps1`.
+The owner read the measurements above and decided, on 7 December 2026, to remove Tools/ScreenPreview/BuildNative.ps1.
 
 - The workflow's step "Smoke-test the application" compiles the two tools itself:
   - `NativeDriver.exe` from `Driver.cpp` and `NativePreview.cpp`, with the six libraries the Build step made;

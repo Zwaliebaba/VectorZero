@@ -1,6 +1,6 @@
 # ADR-063 — Leave to found, and Splint
 
-Status: accepted, 11 December 2026, with the owner's change that Splint comes only from stage B (D248). The last of SB.6's requests (D114, D160, D243 to D245): a colony's governor asks for leave to found on its group's second body, and on a grant founds there. The second body, Splint, is drafted here; its figures are the leader's, not the model's, and the owner took them as they stand.
+Status: accepted, 11 December 2026, with the owner's change that Splint comes only from stage B (D248). The last of SB.6's requests (D114, D160, D243, D244 and D245): a colony's governor asks for leave to found on its group's second body, and on a grant founds there. The second body, Splint, is drafted here; its figures are the leader's, not the model's, and the owner took them as they stand.
 
 ## Context
 
