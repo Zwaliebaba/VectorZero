@@ -790,3 +790,52 @@ The same three arms, on 563ea2e, with the answer book taken from the counterfact
 - **The reading is unchanged.** For the desk's ruler the delay is decoration at the Pale between 100 and 0, with assaults or without, and 12.5% to 16.5% of decisions differ against scale 500. For the reach ruler it is not decoration between 100 and 0 (21.8%) only because of the assaults, which an order from Vesper meets inside their hour only with the delay off. Without them, 1.9% differ. Layout or thrust stays open (`GameDesign.md` open item 18).
 
 **How it was run.** The policy arms of the rerun, 743 s on four processes; the reach and the desk read off them, as in *The rerun at the Pale*.
+
+## Question 18 at Tessaly Reach (D272)
+
+**The question.** Open question 18 asks how the delay is brought forward, by layout or by thrust, and the one measure so far, the rerun at the Pale above, found the delay decisive at the desk nowhere but in an assault. D272 asks it again of Valen: a governed colony at Tessaly Reach, with the light delay on and off, counting the requests answered differently. This is Plan item N-09. It records what the run counted; whether that answers question 18 is the owner's call.
+
+**The world.** Valen, seed 20261211, the home of `RequestTests` at Cradle with a Shipyard 3, the seat and Pale Harbor's sensor reach, and the four items of research that stage B needs. In the first session a settler leaves for Tessaly Reach under a steady governor, and a guard is built behind it. It lands on day 32.8, and the colony is founded on day 34.8, 34.8 AU outside Hollin: its light takes 4.8 hours to Cradle. The freighter is ordered at the founding, once a month of the home's output has paid for it above the reserves. B's raid on the colony (SB.10), strength 1, is aimed at Tessaly Reach; it leaves the base on day 21.8 and lands on day 38.65, the fourth day of the run. No production change was needed: the raid's target is the test's own raid plan.
+
+**The arms.** The fortnight from the founding, with the delay at the game's scale of 100 and at 0, on streams 5, 6 and 7.
+
+**The ruler.** It looks at the pacing model's normal pattern, 08:00, 12:30, 18:00 and 22:30, and answers from the seat's view only, by one book: leave to found is refused, since stage B holds one colony (D143); any other request is answered by sending the order its governor drafted, as soon as the seat can send it. The book is the same in both arms, so a request is answered differently only through the delay.
+
+**Matching.** A request is matched to one of the other arm's of the same kind raised within one of the ruler's slots of it, a slot being the time between two of the ruler's looks, the nearest pairs first. A matched pair is alike when it was answered alike and asked the same: the same module and level for a project, the same store for goods. The figure against G1's line of one in five is the matched pairs answered differently, plus the requests raised in one arm only, over every request raised, a matched pair counted once. Beside it, requests are matched by kind and ordinal, so that the owner sees how much the method moves the figure.
+
+### The table
+
+Each stream gives the same figures. The stream sets the dice and the sensors' band, and nothing in this fortnight turns on either.
+
+| Arm | Requests raised | What they are |
+|---|---|---|
+| Delay on | 5 | a project, Command 4, day 34.96; a project, Command 5, day 35.68; reinforcements and a project, Defences 1, on the raid's sighting on day 36.63; a project, Defences 2, day 37.74 |
+| Delay off | 5 | the same five: day 34.96; day 35.43; day 36.62 for the two on the sighting; Defences 2 on day 36.79 |
+
+| Count | Each stream | The three streams |
+|---|---|---|
+| Matched, and answered alike | 4 | 12 |
+| Matched, and answered differently | **0** | **0** |
+| Raised in one arm only | 2 | 6 |
+| **Differing, of those raised** | **2 of 6** | **6 of 18** |
+| Differing by kind and ordinal | 0 of 5 | 0 of 15 |
+| The ruler's median wait from drafting to its answer | 7.4 h with the delay, 3.0 h without | |
+
+- **No request is answered differently.** Every request in both arms is sent as drafted. The delay changes when the ruler answers, a median of 7.4 hours from drafting with it and 3.0 without, and therefore when the colony's plan changes.
+- **The two one-arm-only requests are one request moved.** With the delay, Defences 1 lands later at the colony, so its governor asks for Defences 2 on day 37.74 rather than day 36.79, three of the ruler's slots apart. The slot match counts it once in each arm. Matched by kind and ordinal, it is alike, and nothing differs.
+- **So the figure depends on the method.** By the slot rule it is 2 of 6, a third, above G1's line; by kind and ordinal it is none. What it shows in both readings is that the delay moved the timing of a project, not any answer.
+
+### How far it holds
+
+Measured once, with the test changed outside the repository, and **not held by a test**: on streams 5 to 12, and on stream 5 under each temperament (steady, cautious, bold) with the colony's raid at strength 1, 2, 3 and 5. Every run gave no request answered differently and two raised in one arm only, the same moved request for Defences 2. Against a raid of 2 or more, both arms raise a sixth request, matched and alike: 2 of 7 by the slot rule, the ruler's median wait 9.1 hours against 3.6.
+
+### What it does not test
+
+- **Six requests a fortnight is a thin sample.** No goods request and no leave to found is raised in the fortnight; reinforcements are asked once.
+- **One ruler and one book.** A ruler that refused, altered or waited would answer differently more often; this one always sends.
+- **The colony's outcome is not counted.** Whether it is besieged or sacked, and what a later Defences level costs, is not compared between the arms.
+- **No other layout or thrust.** The run compares the delay on and off at Tessaly's distance; it does not move Tessaly or change a ship's thrust.
+
+### The test
+
+`Tests/GameLogicTests/TessalyTests.cpp`, `TheDelayAtTessalyKeepsItsMeasuredCount`, runs the two arms on each of the three streams, logs every request of each arm and the counts above, and holds the requests raised in each arm and the four counts on each stream. It needed no change to the game. The figures were taken in this repository's cloud container with GCC 13 at -O2, where the test takes 2.5 seconds; CI's Debug build has run the engine about 13 times slower (ADR-011), so it should cost CI about half a minute; its own time is to be read from CI's log.
