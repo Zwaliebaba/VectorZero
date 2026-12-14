@@ -330,7 +330,8 @@ std::vector<ResearchOffer> BaseFeed::ResearchOffers(SimTime _now) const
     for (std::uint8_t index = 0; index < CommonLogic::RESEARCH_ITEM_COUNT; ++index)
     {
       const auto item = static_cast<CommonLogic::ResearchItem>(index);
-      if (CommonLogic::BranchOf(item) != branch)
+      // Only an item whose rule exists (D266): the seven others are not offered.
+      if (CommonLogic::BranchOf(item) != branch || !LabListsItem(item))
       {
         continue;
       }

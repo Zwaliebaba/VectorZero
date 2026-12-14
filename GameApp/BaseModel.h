@@ -18,6 +18,7 @@
 #include <functional>
 #include <limits>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -474,6 +475,23 @@ struct RequestCard
 
 /// The few words that say why _offer may not be researched: "Needs Lab 2.", "Needs Settler ship first."
 [[nodiscard]] std::wstring ResearchRefusalText(const ResearchOffer& _offer, const BaseSnapshot& _base);
+
+/// What the Lab says once research has ended (D109): when the tree is done, and when every item it
+/// lists is researched (ResearchEnded).
+inline constexpr std::wstring_view RESEARCH_ENDED_TEXT = L"Every item is researched.";
+
+/// Whether the Lab lists _item (D266, P-02): only an item whose rule exists in the build. The six are
+/// the settler ship, the freighter and the guard ship, which their ships need (ShipKind); the
+/// freighter again, Deep array and Dug-in defences, which the Shipyard, the Array and the Shield need
+/// from a level on (ResearchNeededFor); and the Governor's charter, which a founding in another bound
+/// group needs (D90). The seven others are hidden until a rule backs them; the research tree and the
+/// save still hold them.
+[[nodiscard]] bool LabListsItem(CommonLogic::ResearchItem _item) noexcept;
+
+/// Whether research has ended as the Lab shows it: _offers, the items it lists, are some, and every
+/// one is researched. The tree's own end (D109) needs all thirteen, and the seven it does not list are
+/// never offered, so the Lab ends with the six (P-02; the owner's decision, D287).
+[[nodiscard]] bool ResearchEnded(std::span<const ResearchOffer> _offers) noexcept;
 
 /// The few words that say why _option may not be sent: "It is a survey ship: it cannot found."
 [[nodiscard]] std::wstring SendRefusalText(const SendOption& _option);
