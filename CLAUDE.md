@@ -12,7 +12,7 @@ The session's main thread is the leader: the model the owner chose for the sessi
 - questions to the owner;
 - the final verification, the commit, the PR and its watch.
 
-The leader merges only when the owner asks, and the ask covers the PRs it names.
+By the owner's standing instruction, the leader merges a PR once CI is green on a head that contains main and the PR's questions are answered. The owner can withdraw that instruction in the conversation.
 
 ## The workers
 
