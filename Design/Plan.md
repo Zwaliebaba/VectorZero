@@ -73,7 +73,7 @@ None of these changes the save. The order is the producer's from the review, and
 | C-03 | "Next news" counts ships' landings and a founding's first report. The phone's folded bar reads the count and the next news. A ship's tag gives its destination and hour. The expedition says what it lacks | P-03; D50 | screens | C-02 | open |
 | C-04 | The three hints open on the action they name; the phone's Lab sheet draws every branch | P-13 | screens | | open |
 | C-05 | Offers in a group of their own, uncounted | P-04; D265 | screens | C-01, C-03 | open |
-| C-06 | The siege's card for its whole length, and one for the recovery; the raid in words on the map | P-08; D163 | screens | | done, on `claude/plan-c06` |
+| C-06 | The siege's card for its whole length, and one for the recovery; the raid in words on the map | P-08; D163; D284 | screens | | done, on `claude/plan-c06` |
 | C-07 | A line for a survey's result and for a settler's landing | P-06 | screens | | open |
 | C-08 | The raid that never came: a lost contact is not read as inbound (D55 as amended) | defect | the core | before the cut, or not until G1B has closed | open |
 | C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12 | screens | | open |
