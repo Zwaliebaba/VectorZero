@@ -10,6 +10,7 @@
 #include "Order.h"
 #include "PlaceView.h"
 #include "Report.h"
+#include "ResponseBudget.h"
 #include "RulersDesk.h"
 #include "Sensing.h"
 #include "Settlement.h"
@@ -411,6 +412,10 @@ struct Outcome
 // docked at Halla, 3.5 hours from Brask and 4.5 from Tuve. Home stands on one of the two reliefs,
 // and nobody looks: what is measured is the answer, not the ruler. The raid's line reads as inbound
 // to Brask and to Tuve alike, so a raid on Tuve is, to relief at once, the feint D56 names.
+//
+// A night at Brask is run, as the set above, for a day after the raider arrives. A night at Tuve is
+// run for its 72-hour clock and a day more: a day leaves its clock running, and would read a relief
+// that has not yet cost Tuve anything as one that saved it.
 constexpr BodyId HALLA{0};
 constexpr BodyId BRASK{1};
 constexpr BodyId TUVE{2};
@@ -427,9 +432,11 @@ struct ReliefTarget
 {
   BodyId body;
   const char* name;
+  SimDuration afterArrival; // how long its nights run after the raider arrives
 };
 
-constexpr std::array<ReliefTarget, 2> RELIEF_TARGETS = {{{BRASK, "Brask"}, {TUVE, "Tuve"}}};
+constexpr std::array<ReliefTarget, 2> RELIEF_TARGETS = {
+  {{BRASK, "Brask", AFTER_ARRIVAL}, {TUVE, "Tuve", CommonLogic::SiegeClock(CommonLogic::SettlementKind::Developed) + AFTER_ARRIVAL}}};
 
 // The reserve counts 8, and 9 dug in. At one and a half to one it goes against a contact counted at
 // up to 12. On this stream the sensors count the raider of 12 a point high, at 13.
@@ -445,13 +452,13 @@ constexpr std::array<Response, 2> RELIEFS = {Response::RelieveWhenTheClockStarts
 
 // The set's measured shape (Design/Playtests/Rules1-Checks.md), the same on every arrival: for each
 // target, strength and relief, in the order of the arrays above, the points of strength lost, where
-// the reserve went, and how the struck settlement ends the day. A reserve that stays goes nowhere.
+// the reserve went, and how the struck settlement ends the night. A reserve that stays goes nowhere.
 struct ReliefShape
 {
   std::int32_t pointsLost;
   std::optional<BodyId> reserveTo;
-  bool sacked;   // its clock ran out within the day
-  bool besieged; // its clock still runs at the end of the day
+  bool sacked;   // its clock ran out within the night
+  bool besieged; // its clock still runs at the end of the night
 };
 
 constexpr std::array<std::array<std::array<ReliefShape, RELIEFS.size()>, RELIEF_RAIDER_POINTS.size()>, RELIEF_TARGETS.size()>
@@ -464,13 +471,15 @@ constexpr std::array<std::array<std::array<ReliefShape, RELIEFS.size()>, RELIEF_
       {{{6, BRASK, true, false}, {6, BRASK, true, false}}},
       {{{0, std::nullopt, true, false}, {0, std::nullopt, true, false}}},
     }},
-    // Tuve: relief at once goes to Brask, which falls first, and stays there.
+    // Tuve: relief at once goes to Brask, which falls first, and stays there, and Tuve falls at
+    // every strength. Relief when the clock starts saves it against 3 and 6, and loses it, and the
+    // reserve's points, against 8 and 10.
     {{
-      {{{0, TUVE, false, false}, {0, BRASK, false, true}}},
-      {{{3, TUVE, false, false}, {0, BRASK, false, true}}},
-      {{{4, TUVE, false, true}, {0, BRASK, false, true}}},
-      {{{6, TUVE, false, true}, {0, BRASK, false, true}}},
-      {{{0, std::nullopt, false, true}, {0, std::nullopt, false, true}}},
+      {{{0, TUVE, false, false}, {0, BRASK, true, false}}},
+      {{{3, TUVE, false, false}, {0, BRASK, true, false}}},
+      {{{4, TUVE, true, false}, {0, BRASK, true, false}}},
+      {{{6, TUVE, true, false}, {0, BRASK, true, false}}},
+      {{{0, std::nullopt, true, false}, {0, std::nullopt, true, false}}},
     }},
   }};
 
@@ -488,10 +497,11 @@ struct ReliefOutcome
   bool besieged = false;
 };
 
-/// Section 12's desk, its convoys sailing and Home standing on _relief, until a day after _arrival.
+/// Section 12's desk, its convoys sailing and Home standing on _relief, until _afterArrival after _arrival.
 /// With _raiderPoints, a raider of that strength arrives at _target at _arrival; without, the same
 /// days pass with no raid, which is what each night is measured against. Nobody looks.
-[[nodiscard]] ReliefOutcome ReliefNight(Response _relief, SimDuration _arrival, BodyId _target, std::optional<std::int32_t> _raiderPoints)
+[[nodiscard]] ReliefOutcome ReliefNight(Response _relief, SimDuration _arrival, SimDuration _afterArrival, BodyId _target,
+                                        std::optional<std::int32_t> _raiderPoints)
 {
   RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
   GameLogic::AddConvoys(desk);
@@ -522,7 +532,7 @@ struct ReliefOutcome
     throw std::logic_error("The Home group is not as section 12 has it.");
   }
   std::optional<ForceId> raider;
-  const SimTime end = outcome.raiderArrives + AFTER_ARRIVAL;
+  const SimTime end = outcome.raiderArrives + _afterArrival;
   while (desk.universe.Now() < end)
   {
     const SimTime next = desk.universe.Now() + STEP;
@@ -657,7 +667,7 @@ public:
   // D56 and N-11: both reliefs, on every night of the relief set, with nobody looking. Relief when
   // the clock starts leaves on the clock and arrives after the raider; relief at once leaves on the
   // sighting and is the settlement's guard before the raider comes, unless the settlement that falls
-  // first draws it off. What each night costs, and how the struck settlement ends the day, is
+  // first draws it off. What each night costs, and how the struck settlement ends the night, is
   // written to Design/Playtests/Rules1-Checks.md; the figures are held as measured.
   TEST_METHOD(EachReliefNightKeepsItsMeasuredShape)
   {
@@ -665,14 +675,15 @@ public:
     {
       for (std::size_t relief = 0; relief < RELIEFS.size(); ++relief)
       {
-        const Ledger base = ReliefNight(RELIEFS[relief], arrival.sinceStart, BRASK, std::nullopt).ledger;
         for (std::size_t target = 0; target < RELIEF_TARGETS.size(); ++target)
         {
+          const ReliefTarget& struck = RELIEF_TARGETS[target];
+          const Ledger base = ReliefNight(RELIEFS[relief], arrival.sinceStart, struck.afterArrival, struck.body, std::nullopt).ledger;
           for (std::size_t strength = 0; strength < RELIEF_RAIDER_POINTS.size(); ++strength)
           {
             const ReliefShape& shape = RELIEF_SHAPES[target][strength][relief];
             const ReliefOutcome night =
-              ReliefNight(RELIEFS[relief], arrival.sinceStart, RELIEF_TARGETS[target].body, RELIEF_RAIDER_POINTS[strength]);
+              ReliefNight(RELIEFS[relief], arrival.sinceStart, struck.afterArrival, struck.body, RELIEF_RAIDER_POINTS[strength]);
             const std::int64_t lost = LossTenths(base, night.ledger);
 
             Assert::IsTrue(night.offered, L"The seat was not offered both reliefs.");
