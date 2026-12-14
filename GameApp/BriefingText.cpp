@@ -281,7 +281,9 @@ std::wstring QuestionOf(CommonLogic::SituationKind _kind, std::wstring_view _sub
 std::optional<std::wstring> NowLine(const CommonLogic::AnswerComparison& _answer, const CommonLogic::CompareInputs& _inputs,
                                     std::wstring_view _place, bool _short)
 {
-  if (_answer.response == Response::Shadow && _inputs.guardPoints.value_or(1) <= 0)
+  // No guard reported at the place is none, as the comparison counts it (C-09): neither scouting nor
+  // meeting them outside can be done without one.
+  if ((_answer.response == Response::Shadow || _answer.response == Response::CoverTheApproach) && _inputs.guardPoints.value_or(0) <= 0)
   {
     return _short ? std::wstring(L"Now it would raise the alert: no guard there.")
                   : std::format(L"Now: {} has no guard, so this would act as Raise the alert.", _place);

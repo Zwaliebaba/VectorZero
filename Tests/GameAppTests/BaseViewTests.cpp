@@ -5,18 +5,23 @@
 #include "BaseFixture.h"
 #include "BaseModel.h"
 #include "BaseScreen.h"
+#include "BodyCard.h"
 #include "ChamberlainHint.h"
 #include "ChamberlainRail.h"
 #include "DesignTokens.h"
 #include "DrawList.h"
 #include "EventRail.h"
+#include "FirstReport.h"
 #include "Flight.h"
 #include "Input.h"
 #include "Layout.h"
+#include "Ledger.h"
+#include "LightDelay.h"
 #include "Message.h"
 #include "OpportunityOffer.h"
 #include "OpportunityRail.h"
 #include "Order.h"
+#include "OutcomeRail.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "RaidHours.h"
@@ -555,6 +560,33 @@ public:
     Assert::IsFalse(sheet.standingLands.empty());
   }
 
+  TEST_METHOD(TheSheetSaysWhatEachAnswerNeedsAndCosts)
+  {
+    // C-09 (P-12): on day 3, with Shield 1 and no guard ship at Cradle, the sheet says what Cradle has,
+    // what raising the alert costs, and that scouting or meeting them outside needs a guard. The
+    // chosen answer opens to what it does and risks (Interface.md 5.4).
+    RaidBench bench;
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    report.body = bench.cradle;
+    report.region = RaidBench::REGION;
+    report.state.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Defenses)] = 1;
+    CommonLogic::Message heard;
+    heard.payload = report;
+    bench.view.Receive(heard, bench.situation.opened);
+    const GameApp::AnswerOffer sheet =
+      GameApp::AnswerOfferFor(bench.Feed(), bench.Orders(), 0, RaidBench::START).value_or(GameApp::AnswerOffer{});
+    Assert::AreEqual(std::wstring(L"At Cradle: Shield 1 · no guard ship."), sheet.have);
+    Assert::AreEqual(std::wstring(L"Ships stay in port; Cradle makes a quarter less."), sheet.choices[0].line);
+    Assert::AreEqual(std::wstring(L"Now it would raise the alert: no guard there."), sheet.choices[1].line, L"Scout them");
+    Assert::AreEqual(std::wstring(L"Now it would raise the alert: no guard there."), sheet.choices[2].line, L"Meet them outside");
+    for (const GameApp::AnswerChoice& choice : sheet.choices)
+    {
+      Assert::IsFalse(choice.does.empty() || choice.risk.empty(), choice.name.c_str());
+    }
+    Assert::IsTrue(sheet.choices[0].does.find(L"Cradle makes a quarter less") != std::wstring::npos);
+  }
+
   TEST_METHOD(AnAnswerAndAStandingOrderAreTheSeatsOrders)
   {
     RaidBench bench;
@@ -745,7 +777,7 @@ public:
 
   // The scout reaches Cradle and lays siege, priced as the governor quotes buying it off (D63, D75):
   // the inbound situation ended, the siege open, and Cradle reporting it.
-  static SimTime LaySiege(RaidBench& _bench, std::int64_t _priceTenths, CommonLogic::Situation& _siege)
+  static SimTime LaySiege(RaidBench& _bench, std::int64_t _priceTenths, CommonLogic::Situation& _siege, bool _answered = true)
   {
     const SimTime arrived = _bench.situation.opened + SimDuration::Hours(20);
     CommonLogic::Situation inbound = _bench.situation;
@@ -757,7 +789,10 @@ public:
     _siege.contact = RaidBench::SCOUT;
     _siege.opened = arrived;
     _siege.actBy = arrived + SimDuration::Hours(CommonLogic::ASSAULT_ACT_BY_HOURS);
-    _siege.applied = CommonLogic::Response::Hold;
+    if (_answered)
+    {
+      _siege.applied = CommonLogic::Response::Hold;
+    }
     _siege.buyOffPriceTenths = _priceTenths;
     _bench.Hear(_siege);
     CommonLogic::SettlementReport besieged;
@@ -816,6 +851,27 @@ public:
     Assert::IsTrue(ComparedPrice(bench, siege) == std::optional<std::int64_t>{40});
     Assert::IsTrue(GameApp::BuyOffPriceMaterials(bench.Feed(), bench.cradle) == ComparedPrice(bench, siege));
     Assert::IsTrue(card != doubled.end() && card->detail.find(L"(40 materials)") != std::wstring::npos);
+
+    // C-09: the answer sheet's Pay them to leave states the same price, on its line and in what it does.
+    // The same doubled siege before standing orders have answered it, as its sheet offers it.
+    RaidBench open;
+    CommonLogic::Situation unanswered;
+    open.later = LaySiege(open, 400, unanswered, false) + SimDuration::Minutes(5);
+    Assert::IsTrue(GameApp::BuyOffPriceMaterials(open.Feed(), open.cradle) == std::optional<std::int64_t>{40});
+    const auto readings = open.view.Situations();
+    const auto found = std::ranges::find_if(readings, [&](const CommonLogic::SituationReading& _reading)
+                                            { return _reading.report.situation.id == unanswered.id; });
+    Assert::IsTrue(found != readings.end());
+    const auto index = static_cast<std::uint32_t>(found - readings.begin());
+    const GameApp::AnswerOffer sheet =
+      GameApp::AnswerOfferFor(open.Feed(), open.Orders(), index, RaidBench::START).value_or(GameApp::AnswerOffer{});
+    const auto buyOff = std::ranges::find(sheet.choices, CommonLogic::Response::BuyThemOff, &GameApp::AnswerChoice::response);
+    Assert::IsTrue(buyOff != sheet.choices.end(), L"The sheet offers paying them off");
+    if (buyOff != sheet.choices.end())
+    {
+      Assert::AreEqual(std::wstring(L"Raiders take 40 materials and go."), buyOff->line);
+      Assert::IsTrue(buyOff->does.find(L"pays 40 materials") != std::wstring::npos, buyOff->does.c_str());
+    }
   }
 
   TEST_METHOD(AfterTheSackCradleRecoversUntilOutputReturns)
@@ -1036,7 +1092,7 @@ public:
 
     const std::vector<RailItem> items = GameApp::OpportunityRailItems(bench.Feed());
     Assert::AreEqual(std::size_t{1}, items.size());
-    Assert::IsTrue(items[0].section == RailSection::Decision && items[0].expires);
+    Assert::IsTrue(items[0].section == RailSection::Offer && items[0].expires); // its own group, uncounted (D265)
     Assert::AreEqual(std::wstring(L"A derelict near Marrow"), items[0].title);
     Assert::AreEqual(std::wstring(L"Gives 5 materials. Costs 1 propellant."), items[0].detail);
     Assert::IsTrue(items[0].decideBy == derelict.offer.expires);
@@ -2499,7 +2555,90 @@ public:
     Assert::IsTrue(GameApp::GroupOf(RailHeading::ComingUp) == GameApp::OperationsGroup::Upcoming);
     Assert::IsTrue(GameApp::GroupOf(RailHeading::News) == GameApp::OperationsGroup::Log);
     Assert::IsTrue(GameApp::GroupOf(RailHeading::Hint) == GameApp::OperationsGroup::Guidance);
+    Assert::IsTrue(GameApp::GroupOf(RailHeading::Offer) == GameApp::OperationsGroup::Offers);
     Assert::AreEqual(std::wstring(L"REQUIRES ATTENTION"), std::wstring(GameApp::GroupName(GameApp::OperationsGroup::Attention)));
+    Assert::AreEqual(std::wstring(L"OFFERS"), std::wstring(GameApp::GroupName(GameApp::OperationsGroup::Offers)));
+  }
+
+  // C-05, D265: an open offer is in a group of its own, under what needs the player and above the hints;
+  // it is not counted in "N need you", and its expiry is a plain fact.
+  TEST_METHOD(OffersAreAGroupOfTheirOwnAndUncounted)
+  {
+    BaseSnapshot base;
+    base.now = At(60);
+    RailItem offer = Item(RailSection::Offer, L"A trader offers propellant");
+    offer.decideBy = At(600);
+    offer.expires = true;
+    RailItem later = Item(RailSection::Offer, L"A derelict near Marrow");
+    later.decideBy = At(900);
+    later.expires = true;
+    base.rail = {later, Item(RailSection::Hint, L"Your first build: a Shipyard"), offer, Item(RailSection::Decision, L"Unknown ships")};
+    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base);
+    Assert::IsTrue(cards.size() >= 4);
+    Assert::IsTrue(cards[0].heading == RailHeading::NeedsYou && cards[0].title == L"Unknown ships");
+    Assert::IsTrue(cards[1].heading == RailHeading::Offer && cards[1].title == L"A trader offers propellant",
+                   L"The soonest to expire first");
+    Assert::IsTrue(cards[2].heading == RailHeading::Offer && cards[2].title == L"A derelict near Marrow");
+    Assert::IsTrue(cards[3].heading == RailHeading::Hint, L"Above the hints");
+    Assert::IsTrue(cards[1].when.starts_with(L"Expires "));
+    Assert::AreEqual(std::size_t{1}, GameApp::AttentionCount(cards), L"Only the decision needs the player");
+
+    // With no decision, the header reads all clear above the offers.
+    base.rail = {offer, later};
+    Assert::AreEqual(std::wstring(L"ALL CLEAR"), GameApp::AttentionText(GameApp::AttentionCount(GameApp::RailCards(base))));
+  }
+
+  // C-05, D265: with nothing needing the player and offers open, the panel's heading reads all clear and a
+  // line under it says how many offers are open; with none, all clear alone; with a decision, its count.
+  TEST_METHOD(AllClearSaysHowManyOffersAreOpen)
+  {
+    Assert::AreEqual(std::wstring(L"1 offer is open."), GameApp::OffersOpenText(1));
+    Assert::AreEqual(std::wstring(L"2 offers are open."), GameApp::OffersOpenText(2));
+    const auto offer = [](std::wstring _title)
+    {
+      RailItem item = Item(RailSection::Offer, std::move(_title));
+      item.expires = true;
+      return item;
+    };
+    BaseHarness harness(BASE_TABLET);
+    std::vector<RailItem> extra = {offer(L"A trader offers propellant"), offer(L"A derelict near Marrow")};
+    harness.AmendBase([&extra](BaseSnapshot& _base) { _base.rail.insert(_base.rail.end(), extra.begin(), extra.end()); });
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"ALL CLEAR") && harness.Shows(L"2 offers are open."));
+    Assert::IsTrue(harness.Shows(L"OFFERS"), L"Their group's heading");
+    extra.pop_back();
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"1 offer is open."));
+    extra.clear();
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"ALL CLEAR"));
+    Assert::IsFalse(harness.ShowsStarting(L"1 offer") || harness.ShowsStarting(L"2 offers"), L"No offers: all clear alone");
+    extra = {offer(L"A trader offers propellant"), Item(RailSection::Decision, L"Unknown ships")};
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"1 NEEDS YOU"));
+    Assert::IsFalse(harness.Shows(L"1 offer is open."), L"Only under all clear");
+  }
+
+  // C-05, D265: a new offer does not open the folded panel, which opens only when more needs the player.
+  TEST_METHOD(ANewOfferDoesNotOpenTheFoldedPanel)
+  {
+    BaseSnapshot quiet;
+    quiet.now = At(60);
+    quiet.rail = {Item(RailSection::News, L"Trader docked", At(50))};
+    BaseSnapshot offered = quiet;
+    RailItem offer = Item(RailSection::Offer, L"A trader offers propellant");
+    offer.decideBy = At(600);
+    offer.expires = true;
+    offered.rail.push_back(offer);
+    GameApp::EventRail rail;
+    rail.Prepare(quiet);
+    rail.SetCollapsed(true);
+    rail.Prepare(offered);
+    Assert::IsTrue(rail.Collapsed(), L"An offer does not need the player");
+    BaseSnapshot asked = offered;
+    asked.rail.push_back(Item(RailSection::Decision, L"Unknown ships"));
+    rail.Prepare(asked);
+    Assert::IsFalse(rail.Collapsed(), L"A decision still opens it");
   }
 
   TEST_METHOD(AFullStoreThatStillFillsIsAWarning)
@@ -3134,6 +3273,117 @@ public:
       Assert::IsFalse(harness.ShowsStarting(L"Upgrade to") || harness.Shows(L"Add to build queue") || harness.Shows(L"Cancel build"),
                       std::to_wstring(site).c_str());
       static_cast<void>(harness.TapClose("site-sheet"));
+    }
+  }
+};
+
+// The outcome of an order on the rail (P-06, C-07): a seat at Cradle that has heard surveys and a
+// settler's landing.
+TEST_CLASS(OutcomeRailTests)
+{
+public:
+  TEST_METHOD(ASurveysResultIsALineInTheNews)
+  {
+    // C-07: "Veil surveyed", with what it found: its sites free in the home group, unclaimed outside
+    // it, or held by another power. A body the seat's own empire holds tells it nothing new.
+    namespace Cl = CommonLogic;
+    const Cl::StarSystem valen = Cl::MakeSystem(Cl::SystemKind::Valen);
+    const Cl::BodyId cradle = valen.FindBody("Cradle").value_or(Cl::BodyId{});
+    const Cl::BodyId veil = valen.FindBody("Veil").value_or(Cl::BodyId{});
+    const Cl::BodyId marrow = valen.FindBody("Marrow").value_or(Cl::BodyId{});
+    Cl::SeatBrief brief;
+    brief.system = Cl::SystemKind::Valen;
+    brief.empire = Cl::EmpireId{0};
+    Cl::PlaceView view;
+    const SimTime heard = SimTime::Start() + SimDuration::Hours(30);
+    const auto hear = [&](Cl::BodyId _body, std::optional<Cl::EmpireId> _settledBy, SimTime _at)
+    {
+      Cl::Message message;
+      message.payload = Cl::SurveyReport{_body, _at - SimDuration::Minutes(10), _settledBy};
+      view.Receive(message, _at);
+    };
+    hear(veil, std::nullopt, heard);
+    hear(marrow, std::nullopt, heard + SimDuration::Hours(1));
+    hear(cradle, Cl::EmpireId{0}, heard);
+    GameApp::SeatFeed feed;
+    feed.view = &view;
+    feed.brief = &brief;
+    feed.system = &valen;
+    feed.now = heard + SimDuration::Hours(2);
+    feed.location = {cradle, std::nullopt};
+
+    const std::vector<RailItem> items = GameApp::OutcomeRailItems(feed, feed.startSinceMonday);
+    Assert::AreEqual(std::size_t{2}, items.size(), L"None for the seat's own body");
+    const auto veilLine = std::ranges::find(items, std::wstring_view(L"Veil surveyed"), &RailItem::title);
+    Assert::IsTrue(veilLine != items.end());
+    if (veilLine != items.end())
+    {
+      Assert::IsTrue(veilLine->section == RailSection::News);
+      Assert::AreEqual(GameApp::FreeSitesText() + L".", veilLine->detail);
+      Assert::IsTrue(veilLine->at == heard, L"When its light reached the seat");
+      Assert::IsTrue(veilLine->jump.kind == GameApp::RailJump::Kind::Place && veilLine->jump.body == veil);
+    }
+    const auto marrowLine = std::ranges::find(items, std::wstring_view(L"Marrow surveyed"), &RailItem::title);
+    Assert::IsTrue(marrowLine != items.end() && marrowLine->detail == L"Unclaimed.", L"Outside the home group");
+
+    hear(veil, Cl::EmpireId{1}, heard + SimDuration::Hours(1));
+    const std::vector<RailItem> held = GameApp::OutcomeRailItems(feed, feed.startSinceMonday);
+    const auto heldLine = std::ranges::find(held, std::wstring_view(L"Veil surveyed"), &RailItem::title);
+    Assert::IsTrue(heldLine != held.end() && heldLine->detail == L"Settled by another power.");
+  }
+
+  TEST_METHOD(ASettlersLandingIsALineInTheNews)
+  {
+    // C-07, D50, D193: "Settler landed at Marrow", dated when the news can reach the seat, the light
+    // from Marrow at the landing, not the landing itself; before then it is not news. Marrow is far,
+    // so the two differ by minutes.
+    namespace Cl = CommonLogic;
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    Cl::OutpostReport report = fixture.Report();
+    const Cl::StarSystem valen = Cl::MakeSystem(Cl::SystemKind::Valen);
+    const Cl::BodyId cradle = valen.FindBody("Cradle").value_or(Cl::BodyId{});
+    const Cl::BodyId veil = valen.FindBody("Veil").value_or(Cl::BodyId{});
+    const Cl::BodyId marrow = valen.FindBody("Marrow").value_or(Cl::BodyId{});
+    const SimTime landed = report.asOf + SimDuration::Hours(5);
+    report.body = cradle;
+    report.asOf = landed;
+    report.fleet.push_back({8, Cl::ShipKind::Settler, Cl::ShipStatus::Founding, marrow, marrow,
+                            landed + SimDuration::Days(Cl::FOUND_BUILD_DAYS), Cl::ShipErrand::Found});
+    report.fleet.push_back({7, Cl::ShipKind::Survey, Cl::ShipStatus::Docked, veil, veil, std::nullopt, Cl::ShipErrand::Survey});
+    Cl::SeatBrief brief;
+    brief.system = Cl::SystemKind::Valen;
+    Cl::PlaceView view;
+    Cl::Message message;
+    message.payload = report;
+    view.Receive(message, landed);
+    GameApp::SeatFeed feed;
+    feed.view = &view;
+    feed.brief = &brief;
+    feed.system = &valen;
+    feed.location = {cradle, std::nullopt};
+    const Cl::Vec2 from = valen.BodyPositionAt(marrow, landed.InSeconds());
+    const SimTime heard =
+      Cl::ArrivalAtReceiver(
+        from, landed, [&](double _seconds) { return feed.location.PositionAt(valen, _seconds); }, feed.delayScaleHundredths)
+        .arrival;
+    Assert::IsTrue(heard - landed > SimDuration::Minutes(1), L"Marrow's light is long");
+
+    feed.now = heard - SimDuration::Minutes(1);
+    Assert::IsTrue(GameApp::OutcomeRailItems(feed, feed.startSinceMonday).empty(), L"Not news before its light reaches the seat");
+
+    feed.now = heard + SimDuration::Hours(1);
+    const std::vector<RailItem> items = GameApp::OutcomeRailItems(feed, feed.startSinceMonday);
+    Assert::AreEqual(std::size_t{1}, items.size(), L"The settler only");
+    if (!items.empty())
+    {
+      Assert::AreEqual(std::wstring(L"Settler landed at Marrow"), items.front().title);
+      Assert::IsTrue(items.front().section == RailSection::News && items.front().at == heard);
+      Assert::IsTrue(items.front().jump.kind == GameApp::RailJump::Kind::Place && items.front().jump.body == marrow);
+      // Marrow is far: its first report comes by the daily summary, at the hour Next news gives it (C-03).
+      const std::optional<SimTime> first = GameApp::FirstReportAt(feed, marrow);
+      Assert::IsTrue(first.has_value(), L"A far colony's first report");
+      Assert::AreEqual(L"First report about " + GameApp::DayClockText(first.value_or(SimTime{}), feed.startSinceMonday) + L".",
+                       items.front().detail);
     }
   }
 };

@@ -26,7 +26,7 @@ Review of 4 December 2026. Eighteen decisions that need the owner, in the order 
 
 Two further decisions come from proposals that had no backlog entry: the first session's contract (D50, provisional) and the rule of scale (D51).
 
-**Nothing below was decided when it was written.** Each entry gives the problem, two or three options that the review considers viable, their trade-offs, the review's recommendation, and what happens if the decision waits. "Recommended" is the lead reviewer's view after the debate; where the board was split, the entry says so. Findings (F-nn) are in [ConsolidatedReview.md](ConsolidatedReview.md), section 4; proposed text (PC-nn) is in [ProposedDesignChanges.md](ProposedDesignChanges.md); gates (G0–G5) are in [MvpValidationPlan.md](MvpValidationPlan.md).
+**Nothing below was decided when it was written.** Each entry gives the problem, two or three options that the review considers viable, their trade-offs, the review's recommendation, and what happens if the decision waits. "Recommended" is the lead reviewer's view after the debate; where the board was split, the entry says so. Findings (F-nn) are in ConsolidatedReview.md (removed on 14 December 2026; in git at Design/Reviews/2026-12-04/ConsolidatedReview.md, commit `6eb5c67`), section 4; proposed text (PC-nn) is in ProposedDesignChanges.md (removed on 14 December 2026; in git at Design/Reviews/2026-12-04/ProposedDesignChanges.md, commit `6eb5c67`); gates (G0–G5) are in MvpValidationPlan.md (removed on 14 December 2026; in git at Design/Reviews/2026-12-04/MvpValidationPlan.md, commit `6eb5c67`).
 
 | When | ID | Decision | Would amend |
 |---|---|---|---|

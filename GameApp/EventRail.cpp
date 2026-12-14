@@ -60,6 +60,8 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
     return NeuronClient::Glyph::Clock;
   case RailHeading::Hint:
     return NeuronClient::Glyph::Ring;
+  case RailHeading::Offer:
+    return NeuronClient::Glyph::DiamondOutline;
   }
   return NeuronClient::Glyph::None;
 }
@@ -79,6 +81,8 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
     return _theme.mutedText;
   case RailHeading::Hint:
     return _theme.standing;
+  case RailHeading::Offer:
+    return _theme.accent;
   }
   return _theme.text;
 }
@@ -138,6 +142,12 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
     card.heading = RailHeading::Hint;
     card.tag = L"Hint";
     break;
+  case RailSection::Offer:
+    // Optional (D24): its expiry is drawn as a fact, without a threat's colour (D265).
+    card.heading = RailHeading::Offer;
+    card.tag = L"Offer";
+    card.when = _item.decideBy.has_value() ? L"Expires " + DayClockText(*_item.decideBy, _startSinceMonday) : std::wstring{};
+    break;
   }
   return card;
 }
@@ -178,6 +188,8 @@ OperationsGroup GroupOf(RailHeading _heading) noexcept
   {
   case RailHeading::NeedsYou:
     return OperationsGroup::Attention;
+  case RailHeading::Offer:
+    return OperationsGroup::Offers;
   case RailHeading::Hint:
     return OperationsGroup::Guidance;
   case RailHeading::InFlight:
@@ -198,6 +210,8 @@ std::wstring_view GroupName(OperationsGroup _group) noexcept
   {
   case OperationsGroup::Attention:
     return L"REQUIRES ATTENTION";
+  case OperationsGroup::Offers:
+    return L"OFFERS";
   case OperationsGroup::Guidance:
     return L"HINT";
   case OperationsGroup::Active:
@@ -306,6 +320,14 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   };
   storeFull(_base.pool.materials, L"materials");
   storeFull(_base.pool.propellant, L"propellant");
+
+  // Offers (D265): in a group of their own under what needs the player, the soonest to expire first.
+  std::vector<const RailItem*> offers = ofSection(RailSection::Offer);
+  std::ranges::stable_sort(offers, {}, [](const RailItem* _item) { return _item->decideBy.value_or(NEVER); });
+  for (const RailItem* item : offers)
+  {
+    cards.push_back(CardOf(*item, now, _base.startSinceMonday));
+  }
 
   // Hints (D182): after what needs the player, in a style of their own, and never in its count.
   for (const RailItem* item : ofSection(RailSection::Hint))
@@ -610,6 +632,16 @@ std::size_t AttentionCount(std::span<const RailCard> _cards) noexcept
     std::ranges::count_if(_cards, [](const RailCard& _card) { return GroupOf(_card.heading) == OperationsGroup::Attention; }));
 }
 
+std::size_t OfferCount(std::span<const RailCard> _cards) noexcept
+{
+  return static_cast<std::size_t>(std::ranges::count(_cards, RailHeading::Offer, &RailCard::heading));
+}
+
+std::wstring OffersOpenText(std::size_t _offers)
+{
+  return _offers == 1 ? std::wstring(L"1 offer is open.") : std::format(L"{} offers are open.", _offers);
+}
+
 std::wstring AttentionText(std::size_t _attention)
 {
   return _attention == 0 ? std::wstring(L"ALL CLEAR") : std::format(L"{} NEED{} YOU", _attention, _attention == 1 ? L"S" : L"");
@@ -655,7 +687,8 @@ bool EventRail::ShowCollapsed(NeuronClient::Ui& _ui, const Rect& _area, const st
     Color color;
     std::size_t count = 0;
   };
-  std::array<Count, 4> counts = {Count{OperationsGroup::Attention, NeuronClient::Glyph::Diamond, theme.needs},
+  std::array<Count, 5> counts = {Count{OperationsGroup::Attention, NeuronClient::Glyph::Diamond, theme.needs},
+                                 Count{OperationsGroup::Offers, NeuronClient::Glyph::DiamondOutline, theme.accent},
                                  Count{OperationsGroup::Active, NeuronClient::Glyph::Arrow, theme.motion},
                                  Count{OperationsGroup::Upcoming, NeuronClient::Glyph::Clock, theme.mutedText},
                                  Count{OperationsGroup::Log, NeuronClient::Glyph::Ring, theme.accent}};
@@ -807,6 +840,17 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   _ui.LabelLine({header.left, header.top, header.right, header.bottom}, L"OPERATIONS", title, theme.text);
   const float countLeft = header.left + _ui.Measure(L"OPERATIONS", title, header.Width()).width + side;
   _ui.LabelLine({countLeft, header.top, countRight, header.bottom}, count, smallRegular, attention > 0 ? theme.needs : theme.positive);
+  // All clear, with offers open: a line under the heading says so, as the owner chose (D265).
+  float below = header.bottom;
+  const std::size_t offers = OfferCount(cards);
+  if (attention == 0 && offers > 0)
+  {
+    const float lineHeight = _ui.Measure(L"0", smallRegular, header.Width()).height;
+    _ui.Draw().FillRect({_area.left + 1.0f, below, _area.right, below + lineHeight},
+                        theme.background.WithAlpha(NeuronClient::SURFACE_OVERLAY_ALPHA));
+    _ui.LabelLine({header.left, below, header.right, below + lineHeight}, OffersOpenText(offers), smallRegular, theme.mutedText);
+    below += lineHeight;
+  }
   if (_ui.Button(NeuronClient::MakeId("rail-fold"), foldButton, _form == RailForm::Strip ? L"▾" : L"›", NeuronClient::Emphasis::Quiet))
   {
     m_collapsed = true;
@@ -818,7 +862,7 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   if (_form == RailForm::Column)
   {
     const float width = _area.Width() - 2.0f * side;
-    float y = header.bottom + gap;
+    float y = below + gap;
     std::optional<OperationsGroup> group;
     for (std::size_t i = m_first; i < cards.size(); ++i)
     {
@@ -856,7 +900,7 @@ std::optional<RailJump> EventRail::Show(NeuronClient::Ui& _ui, const Rect& _area
   {
     // The strip: one row of cards of one width. No row of group names on the strip: the height is the
     // phone's, and each card's shape says its group.
-    const float top = header.bottom;
+    const float top = below;
     const float bottom = _area.bottom - gap;
     const float cardWidth = std::min(_ui.Pixels(STRIP_CARD_WIDTH_MILLIMETERS), _area.Width() - 2.0f * side);
     float x = _area.left + side;

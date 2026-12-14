@@ -313,6 +313,61 @@ public:
     Assert::IsTrue(CommonLogic::AssessTrack(report(12.0, false), anHourOn, arden, HomeArray()).state == TrackState::Lost);
     Assert::IsFalse(inbound(report(12.0, false), anHourOn));
   }
+
+  // C-08: a bounded contact is judged where its last seen line has carried it, not at the nearest
+  // point of its circle. Eight days after the Home array last saw it, dark at rest a tenth of an AU
+  // beyond the reach of its circle, the circle's nearest point would arrive at Halla within the day,
+  // yet the contact is not inbound. One that went dark an hour ago 3 AU out, burning on a course for
+  // Halla, is bounded too, and its line keeps it inbound.
+  TEST_METHOD(ABoundedContactIsJudgedOnItsLineAndNotItsCircle)
+  {
+    const CommonLogic::StarSystem arden = CommonLogic::MakeArden();
+    const SimTime seen = SimTime::Start() + SimDuration::Hours(1);
+    const SimTime later = seen + SimDuration::Days(8);
+    const auto dark = [&](double _distanceMeters)
+    {
+      CommonLogic::TrackReport report = ReportFromHalla(arden, seen, {_distanceMeters, 0.0});
+      report.velocityMetersPerSecond = BodyVelocityAt(arden, HALLA, later.InSeconds()); // at rest with Halla when it is read
+      report.brightness = Brightness::Coasting;
+      report.inView = false;
+      return report;
+    };
+    const auto inbound = [&](const CommonLogic::TrackReport& _report)
+    {
+      CommonLogic::Track track;
+      track.readings.push_back({_report, seen});
+      return CommonLogic::IsInbound(track, later, arden, HALLA, HomeArray());
+    };
+
+    // The circle's radius after eight days, whatever its centre.
+    const double radius = CommonLogic::AssessTrack(dark(5.0 * AU), later, arden, HomeArray()).uncertaintyMeters;
+    const double distance = radius + 0.1 * AU;
+    Assert::IsTrue(distance > CommonLogic::HOME_ARRAY_LOW_BURN_REACH_AU * AU && distance < CommonLogic::HOME_ARRAY_HARD_BURN_REACH_AU * AU,
+                   L"The contact is not where only a hard burn would be seen.");
+
+    const CommonLogic::TrackReport atRest = dark(distance);
+    Assert::IsTrue(CommonLogic::AssessTrack(atRest, later, arden, HomeArray()).state == TrackState::Bounded,
+                   L"The contact at rest is not bounded.");
+    const CommonLogic::TrackReport nearest = CommonLogic::ReportAt(atRest, later, arden, HALLA, HomeArray());
+    Assert::IsTrue(CommonLogic::EarliestArrival(nearest, arden, HALLA) - later < SimDuration::Hours(CommonLogic::INBOUND_REACH_HOURS),
+                   L"The circle's nearest point could not arrive within the day.");
+    Assert::IsFalse(CommonLogic::IsAt(nearest, arden, HALLA) || CommonLogic::MovingAway(nearest, arden, HALLA),
+                    L"The circle's nearest point is at Halla or moving away.");
+    Assert::IsFalse(inbound(atRest), L"A contact at rest was read as inbound on its circle.");
+
+    CommonLogic::TrackReport closing = ReportFromHalla(arden, seen, {3.0 * AU, 0.0});
+    closing.velocityMetersPerSecond = {-1'000'000.0, 0.0};
+    closing.accelerationMetersPerSecondSquared = {-G, 0.0};
+    closing.brightness = Brightness::HardBurn;
+    closing.inView = false;
+    const SimTime anHourOn = seen + SimDuration::Hours(1);
+    Assert::IsTrue(CommonLogic::AssessTrack(closing, anHourOn, arden, HomeArray()).state == TrackState::Bounded,
+                   L"The closing contact is not bounded.");
+    CommonLogic::Track track;
+    track.readings.push_back({closing, seen});
+    Assert::IsTrue(CommonLogic::IsInbound(track, anHourOn, arden, HALLA, HomeArray()),
+                   L"A contact closing on its line was not read as inbound.");
+  }
 };
 
 } // namespace CommonLogicTests

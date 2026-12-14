@@ -15,9 +15,10 @@
 namespace GameApp
 {
 
-/// The rail's sections as it shows them: the four of RailSection, then the one "next news" card. The
+/// The rail's sections as it shows them: those of RailSection, then the one "next news" card. The
 /// Operations panel (ADR-047) groups them under its own words: what needs the player is "Requires
-/// attention", what is in flight "Active", what is coming up "Upcoming", and news "Log".
+/// attention", the stream's offers "Offers" (D265), what is in flight "Active", what is coming up
+/// "Upcoming", and news "Log".
 enum class RailHeading : std::uint8_t
 {
   NeedsYou,
@@ -25,13 +26,15 @@ enum class RailHeading : std::uint8_t
   InFlight,
   ComingUp,
   NextNews,
-  Hint // D182: a nudge with no clock, in a style of its own and outside the count of decisions
+  Hint, // D182: a nudge with no clock, in a style of its own and outside the count of decisions
+  Offer // D265: an open offer, under what needs the player and outside its count
 };
 
 /// The group of the Operations panel a heading is shown under, in the order the panel shows them.
 enum class OperationsGroup : std::uint8_t
 {
   Attention, // decisions, and stores losing what they make
+  Offers,    // the stream's open offers, uncounted (D265)
   Guidance,  // hints (D182)
   Active,    // in flight, and the one line that stands for the build queue
   Upcoming,  // coming up
@@ -78,6 +81,11 @@ struct RailCard
 
 /// "ALL CLEAR", "1 NEEDS YOU", "3 NEED YOU".
 [[nodiscard]] std::wstring AttentionText(std::size_t _attention);
+
+/// How many open offers the cards hold (D265), and the line that says so under "All clear": "1 offer is
+/// open.", "2 offers are open.".
+[[nodiscard]] std::size_t OfferCount(std::span<const RailCard> _cards) noexcept;
+[[nodiscard]] std::wstring OffersOpenText(std::size_t _offers);
 
 /// The Lab's queue as the rail's "coming up": each item, when it is researched, and a jump to the Lab
 /// (ADR-031, ADR-042). Empty where no Lab stands.

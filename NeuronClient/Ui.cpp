@@ -1117,6 +1117,15 @@ void Ui::DrawGlyph(Glyph _glyph, const Rect& _box, Color _color)
     FillPolygon(points, _color);
     break;
   }
+  case Glyph::DiamondOutline:
+  {
+    const std::array<Point, 4> points = {Point{center.x, top}, Point{right, center.y}, Point{center.x, bottom}, Point{left, center.y}};
+    for (std::size_t corner = 0; corner < points.size(); ++corner)
+    {
+      m_draw->Line(points[corner], points[(corner + 1) % points.size()], stroke, _color);
+    }
+    break;
+  }
   case Glyph::Shield:
   {
     const float shoulder = top + size * 0.55f;

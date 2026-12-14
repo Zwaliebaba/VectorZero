@@ -240,7 +240,8 @@ enum class RailSection : std::uint8_t
   News,
   InFlight,
   ComingUp,
-  Hint // a nudge with no clock (D182): drawn as a hint, never counted as a decision
+  Hint, // a nudge with no clock (D182): drawn as a hint, never counted as a decision
+  Offer // an offer of the stream (D120): in a group of its own under what needs the player, uncounted (D265)
 };
 
 /// Where a card of the rail jumps to.
@@ -410,6 +411,8 @@ struct AnswerChoice
   CommonLogic::Response response = CommonLogic::Response::StandTo;
   std::wstring name;
   std::wstring line;
+  std::wstring does; // drawn when it is chosen (Interface.md 5.4, 5.9)
+  std::wstring risk;
   bool standing = false; // the region's standing order, as the seat knows it
 };
 
@@ -421,6 +424,7 @@ struct AnswerOffer
   std::uint32_t situation = 0; // its index in the seat's view's Situations()
   CommonLogic::SituationKind kind = CommonLogic::SituationKind::UnknownContactInbound;
   std::wstring title;    // "Unknown ships heading for Cradle"
+  std::wstring have;     // "At Cradle: Shield 1 · no guard ship.": what the place has, as last reported (5.4)
   std::wstring facts;    // "Strength 1 to 2, burning hard. Could reach Cradle from Thu 10:31."
   std::wstring question; // "How should Cradle meet them?"
   std::array<AnswerChoice, CommonLogic::RESPONSES_PER_SITUATION> choices;
