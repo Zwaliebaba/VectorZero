@@ -3,6 +3,8 @@
 #include "OutcomeRail.h"
 
 #include "BodyCard.h"
+#include "Ledger.h"
+#include "LightDelay.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "SeatBrief.h"
@@ -47,6 +49,19 @@ namespace
   return outsideHome ? std::wstring(L"Unclaimed.") : FreeSitesText() + L".";
 }
 
+/// When news of a landing at _body at _landed reaches the seat: the light from the body then, to
+/// the seat where it is when the light gets there (MvpPlan 3.4).
+[[nodiscard]] CommonLogic::SimTime LandingHeard(const SeatFeed& _feed, CommonLogic::BodyId _body, CommonLogic::SimTime _landed)
+{
+  if (_body.index >= _feed.system->BodyCount())
+  {
+    return _landed;
+  }
+  const CommonLogic::Vec2 from = _feed.system->BodyPositionAt(_body, _landed.InSeconds());
+  const auto seatAt = [&](double _seconds) { return _feed.location.PositionAt(*_feed.system, _seconds); };
+  return CommonLogic::ArrivalAtReceiver(from, _landed, seatAt, _feed.delayScaleHundredths).arrival;
+}
+
 } // namespace
 
 std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed)
@@ -82,7 +97,9 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed)
     items.push_back(std::move(item));
   }
 
-  // A settler's landing: its report shows it founding at the body, from the moment it landed.
+  // A settler's landing: its report shows it founding at the body. The news is dated when it could
+  // reach the seat, the light from the body at the landing, as a survey's is (D50, D193); until then
+  // it is not news.
   for (const CommonLogic::OutpostReading& outpost : _feed.view->Outposts())
   {
     for (const CommonLogic::ShipReport& ship : outpost.report.fleet)
@@ -91,10 +108,16 @@ std::vector<RailItem> OutcomeRailItems(const SeatFeed& _feed)
       {
         continue;
       }
+      const CommonLogic::SimTime heard =
+        LandingHeard(_feed, ship.body, *ship.ends - CommonLogic::SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS));
+      if (heard > _feed.now)
+      {
+        continue;
+      }
       RailItem item;
       item.section = RailSection::News;
       item.title = L"Settler landed at " + BodyName(*_feed.system, ship.body);
-      item.at = *ship.ends - CommonLogic::SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS);
+      item.at = heard;
       item.jump = {RailJump::Kind::Place, 0, ship.body};
       items.push_back(std::move(item));
     }
