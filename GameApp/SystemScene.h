@@ -251,8 +251,10 @@ struct SceneInput
   std::optional<CommonLogic::Vec2> seatMeters; // distances and light on the tags are from here; absent, from home
   std::int32_t delayScaleHundredths = 100;     // the run's light delay scale, as the cards use it
   std::optional<CommonLogic::BodyId> docked;   // the seat is docked here: "YOU" on its tag (D169)
-  const SceneMemory* memory = nullptr;         // the last frame's latches
-  std::optional<double> clockSeconds;          // the monotonic clock tags fade on; absent, they switch at once
+  /// The home base's line: "home base · live", or under siege or recovering, as the screen words it (C-06).
+  std::wstring homeLine = L"home base · live";
+  const SceneMemory* memory = nullptr; // the last frame's latches
+  std::optional<double> clockSeconds;  // the monotonic clock tags fade on; absent, they switch at once
   /// What the screen draws over the view, in the viewport's pixels: no tag is placed under it.
   std::vector<NeuronClient::Rect> covered;
   /// The size of a tag's two lines, for placing it.
