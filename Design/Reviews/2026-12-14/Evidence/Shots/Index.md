@@ -10,6 +10,8 @@ The pictures are kept outside the tree, in `/tmp/claude-0/s/316927279272/scratch
 
 **The scenarios** (`Tools/ScreenPreview/README.md`, `Driver.cpp`): `base-start` and `base-week1` are the base view over a fixture, at the start and on day 3 at 19:00 with the outpost grown. `base-run` and `system-run` are the base view and the system screen over a real run of the first week, one minute in, at day 1 19:01. The others are that run brought to a moment: `-scout` day 3 10:10, six minutes after the raider scout is sighted; `-assault` day 5 10:40, as the scout reaches Cradle; `-shipyard`, `-ships`, `-lab`, `-offers`, `-traded`, `-trader` with the named thing built or arrived; `-requests` with two requests from a colony at Marrow.
 
+**Correction, 14 December.** The `base-*` scenarios show the developer's bare base view, not the screen a player sees. The client draws the system screen (`GameApp/Client.cpp:420-429`), whose Outpost tab is what the game opens on; `Tools/ScreenPreview/README.md:60` still says `base-run` is what "the default launch opens on", and the leader took it at its word. Seat 4 found this and the leader checked both lines. So the "idle base" and "played base" series below, and the standard shots named `*-base-*`, show the rail and the base's state as the rules hold them, but not the player's Outpost. Seat 4 shot the Outpost tab again on `system-run` (`p-s4-outpost-*`, `t-s4-outpost-*`, in `/tmp/claude-0/s/316927279272/scratchpad/seat4/`). The map series and every `*-system-*` and `*-map-*` shot are the player's screen. A finding about how the Outpost looks rests on Seat 4's stills or it does not stand.
+
 ## The series: one run, looked at over a week
 
 `advance:N` moves the real run on by N minutes from day 1 19:01. Three series:
