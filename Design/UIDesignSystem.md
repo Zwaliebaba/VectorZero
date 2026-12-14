@@ -1,6 +1,6 @@
 # Vector:Zero — UI design system
 
-The single place the interface's visual and interaction rules are written: its tokens, its type, its iconography, its components, how it is touched, how it moves and how it reflows. **The owner set the direction on 9 December 2026: "Less dashboard. More command centre. The universe is the interface."** That direction and its decisions are D206 to D210. The engineering record is ADR-047, and the review that led here is `UIImprovementReview.md`.
+The single place the interface's visual and interaction rules are written: its tokens, its type, its iconography, its components, how it is touched, how it moves and how it reflows. **The owner set the direction on 9 December 2026: "Less dashboard. More command centre. The universe is the interface."** That direction and its decisions are D206, D207, D208, D209 and D210. The engineering record is ADR-047, and the review that led here is `UIImprovementReview.md`.
 
 **What lives elsewhere, and stays there.** `Interface.md` remains the authority for:
 - words and the term table (2);

@@ -1,6 +1,6 @@
 # Vector:Zero — MVP Implementation Plan
 
-How the first playable build of Vector:Zero is built, in stages and in tasks the size of a pull request. It turns the MVP proposal into work: `GameDesign.md` section 9 has the decisions behind it (D30 to D32, D36, D53), and `AGENTS.md` governs how every line of it is written.
+How the first playable build of Vector:Zero is built, in stages and in tasks the size of a pull request. It turns the MVP proposal into work: `GameDesign.md` section 9 has the decisions behind it (D30, D31 and D32, D36, D53), and `AGENTS.md` governs how every line of it is written.
 
 **Status.** Accepted by the owner on 3 December 2026 (D32) and revised on 4 December 2026 after the design review (D36, D53; the review's record is in [Reviews/2026-12-04/](Reviews/2026-12-04/ExecutiveSummary.md)). The MVP is built directly as the application it will be, drawn and under the finger: there is no paper stage and no console version (D53), because how the game looks and feels is part of what is being tested. Inside it the loop is played on list screens first; the map of beliefs is built next, and before the playtest. Every number in this file is a playtest value. Nothing here belongs in the tuning table of `GameDesign.md` until the playtest has earned it a place there. **What comes next is in [Plan.md](Plan.md)** (D276, 14 December 2026): this file stays the record of the stages built and of how they were built, and where the two differ on what comes next, `Plan.md` is followed.
 
@@ -478,7 +478,7 @@ The owner played the S4.8 screens on 5 December 2026 and judged them too complex
 | **S4.18** | The drill (`Interface.md` 11): a run of its own in the client, the nine steps, the coach marks, the drill band, and its entry at the first launch and in "⋯". **ADR** (next number): the drill's run, and why it never touches the real run. | A test plays the nine steps headless with scripted taps and passes every check; the real run's `Run.sav` and logs are byte for byte the same before and after. **Run:** the drill by touch on the tablet. |
 | **S4.19** | S4.8's device run, moved, on the redesigned screens; then the first-time test of `Interface.md` 17. | **Run:** on the one-raid scenario, the whole loop is played by touch and by mouse, an operation included; the Farpoint example reads under "Compare outcomes" as the test says it should; a change for the Pale shows "in force there 12:05, confirmed here 17:05". The first-time test's answers are in `Design/Playtests/FirstTime1-Log.md`. |
 
-### The tutorial (D66 to D68)
+### The tutorial (D66, D67 and D68)
 
 The owner played the drill of S4.18 and was still lost, and decided on 5 and 6 December 2026 that a tutorial replaces it (`GameDesign.md` D66), with the ruler's chamberlain as its adviser (D67). It lands before G1's play half, which waits on it (D68); G1's headless half does not. Until it lands, the drill stays as it is.
 

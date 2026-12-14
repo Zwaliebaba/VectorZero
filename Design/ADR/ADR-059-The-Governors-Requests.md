@@ -1,6 +1,6 @@
 # ADR-059 — The governor's requests
 
-Status: accepted for review, 11 December 2026. The first part of SB.6, the temperament and the requests (D111, D114, D51), with the owner's rulings of 11 December 2026 (D243 to D246) and the leader's presets (D247).
+Status: accepted for review, 11 December 2026. The first part of SB.6, the temperament and the requests (D111, D114, D51), with the owner's rulings of 11 December 2026 (D243, D244, D245 and D246) and the leader's presets (D247).
 
 ## Context
 

@@ -1,6 +1,6 @@
 # ADR-040 — The system map's look
 
-Status: accepted for review, 7 December 2026. The owner's mockup of the system map, Design/Mockups/Overhaul/system-map-desktop.png (removed on 10 December 2026; in git at `78e941f`), as D175 to D178 decide it (`Overhaul.md` 2.15). It amends ADR-037.
+Status: accepted for review, 7 December 2026. The owner's mockup of the system map, Design/Mockups/Overhaul/system-map-desktop.png (removed on 10 December 2026; in git at `78e941f`), as D175, D176, D177 and D178 decide it (`Overhaul.md` 2.15). It amends ADR-037.
 
 ## Context
 

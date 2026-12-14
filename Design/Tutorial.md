@@ -2,7 +2,7 @@
 
 **On hold (D87, 7 December 2026):** nothing here is built while the overhaul is designed (`Overhaul.md`), and this tutorial will be redesigned for the overhaul's new interaction.
 
-A design for the guided tutorial that replaces the drill of `Interface.md` 11 (`GameDesign.md` D66 to D74; MvpPlan S4.20). It is a design only. Nothing here is built. The owner decided its direction (D66 to D68) and then answered all ten of its open questions, each as recommended (D69 to D74, and two engineering calls recorded in MvpPlan S4.20). Section 17 lists them. Like `Interface.md`, it says what the player sees and touches, word for word; `GameDesign.md` says what the game is, and `MvpPlan.md` the order it is built in.
+A design for the guided tutorial that replaces the drill of `Interface.md` 11 (`GameDesign.md` D66, D67, D68, D69, D70, D71, D72, D73 and D74; MvpPlan S4.20). It is a design only. Nothing here is built. The owner decided its direction (D66, D67 and D68) and then answered all ten of its open questions, each as recommended (D69, D70, D71, D72, D73 and D74, and two engineering calls recorded in MvpPlan S4.20). Section 17 lists them. Like `Interface.md`, it says what the player sees and touches, word for word; `GameDesign.md` says what the game is, and `MvpPlan.md` the order it is built in.
 
 **Where it comes from.** The owner played the drill on 6 December 2026 and was still lost: they did not know **what they were looking at** or **what they were supposed to do**. The owner answered seven questions the same day (the brief), and the conductor added four points to answer (section 3). The owner's answers are taken as fixed here:
 
@@ -13,7 +13,7 @@ A design for the guided tutorial that replaces the drill of `Interface.md` 11 (`
 - **One staged failure,** small, explained, and tried again.
 - **About 15 minutes, in 4 or 5 chapters,** each ending at a resume point. The player can skip once the first chapter is done, and replay by chapter. The clock pauses while something is explained.
 
-The owner then answered four questions ahead of this design (6 December 2026), recorded as D66 to D68. They are decided, and this design follows them:
+The owner then answered four questions ahead of this design (6 December 2026), recorded as D66, D67 and D68. They are decided, and this design follows them:
 
 - **The aim chapter: yes.** The player sends a scout towards an aim, finding the raider's base, and reads what comes back. They leave having taken the first step of the game, not only having reacted to one (D66).
 - **It opens on the map.** First the scene: the ruler, the court ship, home, the outpost and the light between them. Then the Briefing, as the desk where reports about that scene arrive (D66).

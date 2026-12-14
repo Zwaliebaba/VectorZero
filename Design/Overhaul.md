@@ -1,6 +1,6 @@
 # Vector:Zero — The Overhaul: outpost first, visual 4X
 
-The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here (D78 to D184); `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
+The design of the overhaul of how the player plays Vector:Zero, as far as it has been decided. `GameDesign.md` says what the game is, and its decision log carries every decision recorded here; `Interface.md` says how today's screens look and read; `MvpPlan.md` says the order the build is made in. This document says what the overhaul changes.
 
 **How to read it.** As `GameDesign.md` is read. Every statement is in one of three states, and the document keeps them apart:
 
@@ -10,9 +10,9 @@ The design of the overhaul of how the player plays Vector:Zero, as far as it has
 
 Where the owner gave a reason, it is written as **Why.** Where the owner chose without giving one, none is written; where the option chosen was the one recommended to the owner, the reason it was recommended is given as such, and it is not the owner's.
 
-**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 to D167), the readings stage A left on the day it paused (D168 to D174), the look of the system map and the outpost (D175 to D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). On 9 December the owner made the system map one continuous view (D219), and on 10 December approved the design that implements it, 2.19 (D220 to D225), and answered what its build left open (D226 to D232); from a playtest of main the same day, the owner settled surveys of known bodies, a close cross on every sheet, a shorter answer sheet, and moons drawn at every zoom (D233 to D236). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they leave behind is listed for removal after G0 in `MvpPlan.md`'s next steps.
+**Status.** The owner started the design session on 7 December 2026 and answered its questions the same day (D78 and the 89 after it), the readings stage A left on the day it paused (D168, D169, D170, D171, D172, D173 and D174), the look of the system map and the outpost (D175, D176, D177, D178, D179, D180, D181 and D182), and on 8 December the gates after A and the first session, step by step (D183, D184), and the star, Cradle as an ice moon and Hollin as a gas giant from the owner's playtest, the sun scaled with the zoom and the map's sizes ordered by true radius (D189, D194, D196, D197, D199, 2.17), and the 3D system view (D200, 2.18), and the defence module's name, the Shield (D198). On 9 December the owner made the system map one continuous view (D219), and on 10 December approved the design that implements it, 2.19 (D220, D221, D222, D223, D224 and D225), and answered what its build left open (D226, D227, D228, D229, D230, D231 and D232); from a playtest of main the same day, the owner settled surveys of known bodies, a close cross on every sheet, a shorter answer sheet, and moons drawn at every zoom (D233, D234, D235 and D236). What is open now is tuning, and the questions only play can settle (section 4). Stage A is mostly built (`MvpPlan.md`, "Paused"); the Ruler's Desk and its screens (`Interface.md`) are retired by SA.9 (D117), and the code they left behind was removed before G0 (D238).
 
-**Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168 to D174 (2.14).
+**Paused, 7 December 2026.** The owner paused development with stage A short of its gate G0. `MvpPlan.md`'s section "Paused" says what is built, what is not, and what comes next. The owner's readings it listed are answered by D168, D169, D170, D171, D172, D173 and D174 (2.14).
 
 **Mockups.** Static mockups of the overhaul were in `Design/Mockups/Overhaul/`; only the far colony's is kept, the rest superseded by D200, D201 and the UI review (removed on 10 December 2026; in git at `78e941f`, see `Design/Mockups/README.md`). They set the direction (D104), and they are illustrative and not a specification, as D49 said of the console mockup: where they differ from this document, this document is right.
 
@@ -1317,7 +1317,9 @@ A two-finger gesture is classified on its first 8 mm as one of three: a pinch, b
 6. **Touch.** Twist, tilt and a stable gesture classification, on the phone first.
 7. **Previews and a device run on the ARM64 tablet.** Then the owner's review, and G0.
 
-### 2.19 One continuous system map (D219 to D236)
+### 2.19 One continuous system map
+
+This section holds D219 to D236.
 
 **Status.**
 - The eight items under "Decided" are the owner's (D219).

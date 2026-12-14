@@ -5,7 +5,7 @@ Pictures that set or record a direction for the game's look. They are illustrati
 | Folder or file | What it is | Decided by |
 |---|---|---|
 | `D200/` | The approved mockups of the 3D system view: the full system, Hollin with Marrow, Hollin's group, and the group on a phone. The system map's art target (D223). | D200, D223 |
-| `UIReview/` | The outpost before and after the UI review's design system, and the tablet's body clear of the stats. | D206 to D210, ADR-047 |
+| `UIReview/` | The outpost before and after the UI review's design system, and the tablet's body clear of the stats. | D206, D207, D208, D209 and D210, ADR-047 |
 | `Overhaul/` | The far colony's planet screen in stage B, drawn as last reported, with the governor's plan. | D104 |
 | `VECTOR_ZERO Command Console.webp` | The owner's original reference image for the look. | D49 |
 
