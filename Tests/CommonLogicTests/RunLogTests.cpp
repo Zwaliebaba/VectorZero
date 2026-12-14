@@ -191,6 +191,7 @@ public:
   TEST_METHOD(EachOrderKindAndOriginHasItsOwnWord)
   {
     std::vector<std::string> words;
+    words.reserve(CommonLogic::ORDER_KIND_COUNT + CommonLogic::ORDER_ORIGIN_COUNT);
     for (std::uint8_t kind = 0; kind < CommonLogic::ORDER_KIND_COUNT; ++kind)
     {
       words.emplace_back(CommonLogic::OrderKindWord(static_cast<CommonLogic::OrderKind>(kind)));

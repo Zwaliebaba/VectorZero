@@ -917,7 +917,10 @@ public:
     request.to = marrow;
     const RailItem asked = GameApp::HintRailItem(request, bench.Feed(), RaidBench::START);
     Assert::IsTrue(asked.section == RailSection::Hint);
-    Assert::IsTrue(asked.jump == GameApp::RequestJump(report) && asked.jump.body == marrow);
+    // The request's own jump, marked as a hint's (C-01, D280).
+    GameApp::RailJump expected = GameApp::RequestJump(report);
+    expected.fromHint = true;
+    Assert::IsTrue(asked.jump == expected && asked.jump.body == marrow);
     Assert::IsTrue(asked.detail.starts_with(L"Marrow's governor has asked"));
 
     CommonLogic::ChamberlainHint found;
