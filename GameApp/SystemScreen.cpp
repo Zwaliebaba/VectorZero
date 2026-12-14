@@ -672,7 +672,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     railBar = {_area.left, _area.bottom - target, _area.right, _area.bottom};
     footer = {_area.left, railBar.top - footerHeight, _area.right, railBar.top};
     mapArea = {_area.left, _area.top, _area.right, footer.top};
-    railArea = {_area.left, std::max(mapArea.top, footer.top - EventRail::StripHeight(_ui)), _area.right, footer.top};
+    railArea = {_area.left, std::max(mapArea.top, footer.top - m_rail.StripHeight(_ui, _area.Width())), _area.right, footer.top};
   }
   m_layout.rail = railArea;
   m_layout.footer = footer;

@@ -102,12 +102,17 @@ public:
   /// The height a strip needs at _ui's sizes: its heading row and one row of cards.
   [[nodiscard]] static float StripHeight(const NeuronClient::Ui& _ui) noexcept;
 
+  /// The strip's height for the cards Prepare last read, on a screen _widthPixels wide: StripHeight,
+  /// or taller while a card carries a lead (C-11), so that the lead and its card are drawn whole. The
+  /// view the strip stands over gives up that height until the lead retires.
+  [[nodiscard]] float StripHeight(const NeuronClient::Ui& _ui, float _widthPixels) const;
+
   /// The widest a column is: about a third of a landscape screen, and never wider than this.
   [[nodiscard]] static float ColumnWidth(const NeuronClient::Ui& _ui, float _screenWidthPixels) noexcept;
 
   /// The column's width or the strip's height as the panel stands: collapsed, only its heading.
   [[nodiscard]] float Width(const NeuronClient::Ui& _ui, float _screenWidthPixels) const noexcept;
-  [[nodiscard]] float Height(const NeuronClient::Ui& _ui) const noexcept;
+  [[nodiscard]] float Height(const NeuronClient::Ui& _ui, float _widthPixels) const;
 
   /// Whether the panel is folded to its heading (ADR-047). It opens by itself when something new
   /// requires the player's attention, so folding it never hides a decision that comes after.
@@ -152,6 +157,7 @@ private:
   bool m_collapsed = false;
   std::optional<std::size_t> m_attention; // how much required attention when last read
   std::optional<double> m_clock;          // the wall clock while awake
+  std::optional<RailCard> m_leadCard;     // the card that carries a lead, as Prepare last read the cards (C-11)
   // When each card shown was first seen, by its key. A vector rather than a map: a page of cards is a
   // handful, and MSVC's hashed and ordered maps do not move without throwing, which a screen must.
   std::vector<std::pair<std::uint64_t, double>> m_seenAt;
