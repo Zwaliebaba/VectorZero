@@ -6,13 +6,16 @@
 #include "Catalogue.h"
 #include "DelayBar.h"
 #include "Desk.h"
+#include "Doctrine.h"
 #include "Fight.h"
 #include "FirstWeek.h"
+#include "Flight.h"
 #include "HostedRun.h"
 #include "Ids.h"
 #include "Ledger.h"
 #include "Order.h"
 #include "PlaceView.h"
+#include "RulersDesk.h"
 #include "SeatBrief.h"
 #include "SimTime.h"
 #include "StarSystem.h"
@@ -154,6 +157,45 @@ template <typename T> [[nodiscard]] const T& Held(const std::optional<T>& _value
   {
     throw std::logic_error("The one-raid run could not be built.");
   }
+  return run;
+}
+
+/// The Ruler's Desk with a raider of _points from Ashfall landing at Farpoint, the Pale's outpost, on
+/// Monday at 13:00, and the Pale standing to against unknown ships and on _assault to a siege; hosted,
+/// as the seat reads it, until a day and a half after it lands. Standing to, the Pale Guard does not
+/// shadow the raider, so it is not identified on its way and its raid runs on to its siege. A raider
+/// of 5 is more than the Pale Guard of 2 will relieve, so the siege runs on: to Farpoint's fall when the
+/// clock runs out, or to its scuttle in the clock's last hours.
+[[nodiscard]] HostedRun FarpointRaid(std::int32_t _points, CommonLogic::Response _assault)
+{
+  constexpr CommonLogic::BodyId ASHFALL{5};
+  constexpr CommonLogic::BodyId FARPOINT{7};
+  constexpr int DEPARTURE_CORRECTIONS = 4;
+  const CommonLogic::FlightProfile oneG{CommonLogic::MILLI_G_PER_G, std::nullopt};
+  GameLogic::RulersDesk desk = GameLogic::MakeRulersDesk(GameLogic::HOSTED_RUN_SEED, 1);
+  CommonLogic::Doctrine doctrine;
+  doctrine.Stand(CommonLogic::Response::StandTo);
+  doctrine.Stand(_assault);
+  const SimTime lands = SimTime::Start() + SimDuration::Hours(6);
+  SimTime departure = lands;
+  for (int correction = 0; correction < DEPARTURE_CORRECTIONS; ++correction)
+  {
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(desk.universe.System(), ASHFALL, FARPOINT, departure, oneG);
+    departure = departure + (lands - Held(flight).arrival);
+  }
+  const std::optional<CommonLogic::ForceId> raider =
+    desk.universe.AddForceInFlight(GameLogic::RAIDER_EMPIRE, _points, ASHFALL, FARPOINT, departure, oneG);
+  if (!desk.universe.SetDoctrine(desk.pale, doctrine) || !raider.has_value() || !desk.universe.SetHome(*raider, ASHFALL))
+  {
+    throw std::logic_error("The raid on Farpoint could not be set.");
+  }
+  HostedRun run;
+  if (!run.Begin(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS, GameLogic::HOSTED_RUN_SEED, HostedRun::Raids::Drill) ||
+      !run.Restore(desk.universe.Save().Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+  {
+    throw std::logic_error("The raid on Farpoint could not be hosted.");
+  }
+  run.CatchUp(lands + SimDuration::Hours(36));
   return run;
 }
 
@@ -457,6 +499,41 @@ public:
     // No second plunder follows: the raiders have gone.
     run.CatchUp(GameLogic::FirstWeekTime(14, 0));
     Assert::AreEqual(std::ptrdiff_t{1}, plundered());
+  }
+
+  // The owner's answer of 14 December 2026: a raid whose siege ends with an outpost fallen, or scuttled,
+  // is over in one card that tells the loss, as D167's sack is, and the loss is not a card of its own.
+  TEST_METHOD(ARaidEndsWithAnOutpostFallenOrScuttled)
+  {
+    for (const bool scuttle : {false, true})
+    {
+      const HostedRun run = FarpointRaid(5, scuttle ? CommonLogic::Response::EvacuateAndScuttle : CommonLogic::Response::Hold);
+      const auto lost = std::ranges::find_if(run.View().LastTransmissions(), [](const CommonLogic::LastTransmissionReading& _reading)
+                                             { return !_reading.transmission.plundered; });
+      Assert::IsTrue(lost != run.View().LastTransmissions().end(), L"Farpoint is lost");
+      Assert::AreEqual(scuttle, lost->transmission.scuttled, L"Farpoint is lost as its standing order has it");
+
+      BriefingBench bench(run);
+      const CommonLogic::Briefing briefing = bench.Read();
+      Assert::AreEqual(std::ptrdiff_t{1}, std::ranges::count(briefing.cards, CardKind::RaidOver, &BriefingCard::kind));
+      const auto over = std::ranges::find(briefing.cards, CardKind::RaidOver, &BriefingCard::kind);
+      Assert::IsTrue(over != briefing.cards.end() && over->lost && !over->sacked && over->group == BriefingGroup::HandledForYou,
+                     L"the raid is over, with Farpoint lost");
+      Assert::IsTrue(over != briefing.cards.end() && &run.View().LastTransmissions()[over->lastTransmission] == &*lost,
+                     L"the card tells Farpoint's loss");
+      Assert::IsTrue(over != briefing.cards.end() &&
+                       std::ranges::any_of(over->situations,
+                                           [&run](std::size_t _index)
+                                           {
+                                             const CommonLogic::Situation& situation = run.View().Situations()[_index].report.situation;
+                                             return situation.about.kind == CommonLogic::SituationKind::SettlementUnderAssault &&
+                                                    situation.ended.has_value();
+                                           }),
+                     L"the card holds the siege");
+      Assert::IsFalse(
+        std::ranges::any_of(briefing.cards, [](const BriefingCard& _card) { return _card.kind == CardKind::LastTransmission; }),
+        L"the loss is not a card of its own");
+    }
   }
 
   // While its places are still threatened, a raid is not over.

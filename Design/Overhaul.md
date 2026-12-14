@@ -417,6 +417,20 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 **Noted, not decided: the length of a home's 7-day siege is left to G0's tuning.** Whether a week under siege is too long for stage A is a question for the measured play of G0, not for the model now. D172 (2.14) has since decided so.
 
+**Decided (D293). The card of a raid that is over says how it ended and who answered, and claims no more than the seat has heard.** These are the owner's choices of 14 December 2026. The title is "Raid on Cradle: over", with " — sacked" (D167), " — Veil lost" or " — bought off" when its siege ended so. The sentence, by case:
+- **No siege heard:** "No siege had been heard. Raise the alert at Cradle, by standing orders. It ended at 09:42 there."
+- **A siege lifted, with help sent:** "The siege of Cradle was lifted; help went, by your order. It ended at …"
+- **A siege lifted, without:** "The siege of Cradle was lifted. Hold out at Cradle, by standing orders. It ended at …"
+- **Bought off:** "Bought off at Cradle, by standing orders. It ended at …", with no amount, since the price paid is set when the word lands.
+- **A sack at home:** D167's sentence, then "Hold out at Cradle, by standing orders."
+- **A settlement fallen or scuttled:** "Veil fell at 14:10 there." or "Veil was scuttled at …", then the answer. Its last transmission is told on this card, not a card of its own, as D167's sack is.
+
+The answer is the one at the place struck, the siege's where there was one. "By your order" is said when the seat's order chose it, "by standing orders" when doctrine did. No line claims a fight or an arrival: what fought is in no report (A-08).
+
+**Why.** Every raid's card read "Standing orders met it", even when the player's own order had answered, and said nothing of how the raid ended.
+
+**Noted, not decided: a raid can be called over before a siege is heard.** A raid is over when its inbound situations have ended, and a raider that reaches the approach ends them about half an hour before it docks. A guard's shadow that identifies it can end the last one sooner. Between those hours the seat's view holds nothing that says the raider is still coming, so "No siege had been heard" is worded to stay true. The fix is a reason in the situation report for each situation's end (A-15), which reaches the save.
+
 ### 2.12 Stage B's shape
 
 The owner decided these on 7 December 2026, when stage B was planned: its gate, start and scope (D141 to D143), then the questions its plan raised (D144 to D162). The tasks for B are in `MvpPlan.md` 2.2. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft.

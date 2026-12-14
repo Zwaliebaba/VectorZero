@@ -46,6 +46,7 @@
 #include "Ui.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -636,6 +637,8 @@ public:
     const std::vector<RailItem> after = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
     const auto over = std::ranges::find(after, std::wstring_view(L"Raid on Cradle: over"), &RailItem::title);
     Assert::IsTrue(over != after.end() && over->section == RailSection::News);
+    // The owner's answer of 14 December 2026: the siege lifted, and no answer heard to it.
+    Assert::IsTrue(over != after.end() && over->detail.starts_with(L"The siege of Cradle was lifted. It ended at "));
     Assert::IsFalse(titled(after, L"Cradle under siege"));
   }
 
@@ -655,6 +658,7 @@ public:
     siege.about = {CommonLogic::SituationKind::SettlementUnderAssault, bench.cradle.index};
     siege.opened = arrived;
     siege.ended = fell;
+    siege.applied = CommonLogic::Response::Hold;
     bench.Hear(siege);
     CommonLogic::LastTransmission sack;
     sack.settlement = bench.cradle;
@@ -671,8 +675,104 @@ public:
     const auto over = std::ranges::find(items, std::wstring_view(L"Raid on Cradle: over \u2014 sacked"), &RailItem::title);
     Assert::IsTrue(over != items.end() && over->section == RailSection::News);
     Assert::IsTrue(over != items.end() && over->detail.starts_with(L"Cradle was sacked at ") &&
-                   over->detail.ends_with(L": the raiders took 26.4 materials and 12 propellant, and left."));
+                   over->detail.ends_with(L": the raiders took 26.4 materials and 12 propellant, and left. Hold out at Cradle, by "
+                                          L"standing orders."));
     Assert::IsFalse(std::ranges::any_of(items, [](const RailItem& _item) { return _item.title.ends_with(L"last transmission"); }));
+  }
+
+  TEST_METHOD(ARaidThatIsOverSaysHowItEndedAndWhoAnswered)
+  {
+    // The owner's answer of 14 December 2026: the card says what the seat's view holds of the raid's
+    // end, and no more: no siege, a siege lifted with relief or without, a payment, or a settlement
+    // lost; the answer at the place struck, and whether the seat's order or standing orders chose it.
+    // It claims no fight, since the view keeps no record of one.
+    struct Case
+    {
+      const wchar_t* name;
+      std::optional<CommonLogic::Response> siege; // the answer to the siege, if one was laid
+      bool siegeByOrder;
+      std::optional<CommonLogic::Response> help; // help sent to the siege's place
+      std::optional<bool> scuttled;              // the place was lost: scuttled, or fell
+      bool inboundByOrder;
+      std::wstring_view title;
+      std::wstring_view starts;
+      std::wstring_view ends;
+    };
+    const std::array<Case, 7> cases = {{
+      {L"no siege, standing orders", std::nullopt, false, std::nullopt, std::nullopt, false, L"Raid on Cradle: over",
+       L"No siege had been heard. Raise the alert at Cradle, by standing orders. It ended at ", L" there."},
+      {L"no siege, the seat's order", std::nullopt, false, std::nullopt, std::nullopt, true, L"Raid on Cradle: over",
+       L"No siege had been heard. Raise the alert at Cradle, by your order. It ended at ", L" there."},
+      {L"lifted with relief", CommonLogic::Response::Hold, false, CommonLogic::Response::RelieveAtOnce, std::nullopt, false,
+       L"Raid on Cradle: over", L"The siege of Cradle was lifted; help went, by your order. It ended at ", L" there."},
+      {L"lifted", CommonLogic::Response::Hold, false, std::nullopt, std::nullopt, false, L"Raid on Cradle: over",
+       L"The siege of Cradle was lifted. Hold out at Cradle, by standing orders. It ended at ", L" there."},
+      {L"bought off", CommonLogic::Response::BuyThemOff, true, std::nullopt, std::nullopt, false, L"Raid on Cradle: over \u2014 bought off",
+       L"Bought off at Cradle, by your order. It ended at ", L" there."},
+      {L"fell", CommonLogic::Response::Hold, false, std::nullopt, false, false, L"Raid on Cradle: over \u2014 Veil lost", L"Veil fell at ",
+       L" there. Hold out at Veil, by standing orders."},
+      {L"scuttled", CommonLogic::Response::EvacuateAndScuttle, true, std::nullopt, true, false, L"Raid on Cradle: over \u2014 Veil lost",
+       L"Veil was scuttled at ", L" there. Evacuate and burn the stores at Veil, by your order."},
+    }};
+    for (const Case& raid : cases)
+    {
+      RaidBench bench;
+      // A lost place is an outpost of the region, Veil: a home is never lost.
+      const CommonLogic::BodyId place =
+        raid.scuttled.has_value() ? bench.valen.FindBody("Veil").value_or(CommonLogic::BodyId{}) : bench.cradle;
+      if (raid.scuttled.has_value())
+      {
+        bench.brief.regions.front().settlements.push_back({place, CommonLogic::SettlementKind::Outpost});
+      }
+      const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
+      const SimTime ended = arrived + SimDuration::Hours(CommonLogic::OUTPOST_SIEGE_CLOCK_HOURS);
+      CommonLogic::Situation inbound = bench.situation;
+      inbound.about.subject = place.index;
+      inbound.applied = CommonLogic::Response::StandTo;
+      inbound.byOrder = raid.inboundByOrder;
+      inbound.ended = arrived;
+      bench.Hear(inbound);
+      if (raid.siege.has_value())
+      {
+        CommonLogic::Situation siege;
+        siege.id = bench.situation.id + 1;
+        siege.about = {CommonLogic::SituationKind::SettlementUnderAssault, place.index};
+        siege.opened = arrived;
+        siege.ended = ended;
+        siege.applied = raid.siege;
+        siege.byOrder = raid.siegeByOrder;
+        bench.Hear(siege);
+      }
+      if (raid.help.has_value())
+      {
+        CommonLogic::Situation help;
+        help.id = bench.situation.id + 2;
+        help.about = {CommonLogic::SituationKind::SettlementThreatened, place.index};
+        help.opened = arrived;
+        help.ended = ended;
+        help.applied = raid.help;
+        help.byOrder = true;
+        bench.Hear(help);
+      }
+      if (raid.scuttled.has_value())
+      {
+        CommonLogic::LastTransmission lost;
+        lost.settlement = place;
+        lost.fell = ended;
+        lost.scuttled = *raid.scuttled;
+        CommonLogic::Message message;
+        message.payload = lost;
+        bench.view.Receive(message, ended);
+      }
+      bench.later = (raid.siege.has_value() ? ended : arrived) + SimDuration::Minutes(5);
+
+      const std::vector<RailItem> items = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+      const auto over = std::ranges::find(items, raid.title, &RailItem::title);
+      Assert::IsTrue(over != items.end() && over->section == RailSection::News, raid.name);
+      Assert::IsTrue(over != items.end() && over->detail.starts_with(raid.starts) && over->detail.ends_with(raid.ends), raid.name);
+      Assert::IsFalse(std::ranges::any_of(items, [](const RailItem& _item) { return _item.title.ends_with(L"last transmission"); }),
+                      raid.name);
+    }
   }
 
   // The scout reaches Cradle and lays siege, priced as the governor quotes buying it off (D63, D75):

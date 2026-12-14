@@ -81,6 +81,10 @@ struct BriefingCard
   /// lastTransmission is then the sack's, and the sack is not a card of its own.
   bool sacked = false;
 
+  /// RaidOver: its siege ended with a settlement of it fallen or scuttled (the owner's answer of 14
+  /// December 2026). lastTransmission is then that settlement's, which is not a card of its own.
+  bool lost = false;
+
   /// Needs you and Yours to change: the earliest act-by of what it stands for.
   std::optional<SimTime> actBy;
   bool actByEstimated = false;

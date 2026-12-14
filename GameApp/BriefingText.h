@@ -56,4 +56,12 @@ struct CardText
 /// _startSinceMonday is given.
 [[nodiscard]] std::wstring SackText(const CommonLogic::LastTransmission& _sack, const CommonLogic::StarSystem& _system,
                                     CommonLogic::SimTime _now, std::optional<CommonLogic::SimDuration> _startSinceMonday);
+
+/// What a raid that is over came to, from what the seat's view holds and nothing more (the owner's
+/// answer of 14 December 2026): a sack, a settlement fallen or scuttled, a payment, a siege lifted
+/// with help or without, or no siege heard; the answer in force at the place struck, and whether
+/// the seat's order or standing orders chose it; then when it ended there. It never claims a fight.
+/// Its clocks read from the run's start when _startSinceMonday is given.
+[[nodiscard]] std::wstring RaidOverBody(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed,
+                                        std::optional<CommonLogic::SimDuration> _startSinceMonday);
 } // namespace GameApp
