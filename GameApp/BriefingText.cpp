@@ -233,7 +233,7 @@ std::wstring RaidOverBody(const CommonLogic::BriefingCard& _card, const SeatFeed
   }
   if (ending.siege != nullptr && ending.help != nullptr)
   {
-    return std::format(L"The siege of {} was lifted; relief went, by {}.", place(*ending.siege), ChosenBy(*ending.help)) + ended;
+    return std::format(L"The siege of {} was lifted; help went, by {}.", place(*ending.siege), ChosenBy(*ending.help)) + ended;
   }
   if (ending.siege != nullptr)
   {
