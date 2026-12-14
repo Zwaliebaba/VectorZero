@@ -1,6 +1,6 @@
 # Seat 7. Other slow games
 
-Design review of 14 December 2026. One seat, working alone. Nothing here is a decision.
+Design review of 14 December 2026. Nothing here is a decision.
 
 ## 1. What was read and run, and what was not
 
@@ -12,13 +12,13 @@ Design review of 14 December 2026. One seat, working alone. Nothing here is a de
 
 **Not done.** `Overhaul.md` 2.13 to 2.19, `Interface.md`, `Tutorial.md` and `MvpPlan.md` were only searched. No picture was rendered and the model was not run again.
 
-**Sources.** [1] mcvuk.com/we-wanted-to-minimise-the-number-of-times-per-day-a-player-has-to-check-in/ and killscreen.com/subterfuge-strategy-game-parents-and-busy-people/ · [2] gamedeveloper.com/business/multiplayer-growing-pains-in-subterfuge · [3] bit-tech.net/reviews/gaming/pc/the-price-of-neptune-s-pride/2/ and electrondance.com/the-aspiration-cometh/ · [4] gameforge.com/en-GB/games/ogame-expeditions.html · [5] support.innogames.com/kb/TribalWars/en_DK/1201 and support.travian.com/en/articles/62-truce · [6] wiki.eveuniversity.org/Skill_training and wiki.eveuniversity.org/Reinforcement · [7] hattrick.org/Help/Rules/Training.aspx · [8] pocketgamer.biz/how-f2p-designers-should-balance-wither-and-daily-rewards · [9] wikipedia.org/wiki/Neko_Atsume and ludusnovus.net/2015/07/30/the-feline-grace-of-neko-atsume · [10] thegamer.com/world-of-warcraft-warlords-draenor-best-worst-expansion/ · [11] forum.paradoxplaza.com/forum/threads/stellaris-dev-diary-145-archaeology.1170190/ · [12] store.steampowered.com/app/893850 · [13] gameboost.com/blog/clash-of-clans-shields-guide
+**Sources.** [1] mcvuk.com/we-wanted-to-minimise-the-number-of-times-per-day-a-player-has-to-check-in/ and killscreen.com/subterfuge-strategy-game-parents-and-busy-people/ · [2] gamedeveloper.com/business/multiplayer-growing-pains-in-subterfuge · [3] bit-tech.net/reviews/gaming/pc/the-price-of-neptune-s-pride/2/ and electrondance.com/the-aspiration-cometh/ · [4] gameforge.com/en-GB/games/ogame-expeditions.html · [5] support.innogames.com/kb/TribalWars/en_DK/1201 and support.travian.com/en/articles/62-truce · [6] wiki.eveuniversity.org/Skill_training and wiki.eveuniversity.org/Reinforcement · [7] hattrick.org/Help/Rules/Training.aspx and en-us.hattrick.org/Help/BeginnersGuide.aspx · [8] pocketgamer.biz/how-f2p-designers-should-balance-wither-and-daily-rewards · [9] wikipedia.org/wiki/Neko_Atsume and ludusnovus.net/2015/07/30/the-feline-grace-of-neko-atsume · [10] thegamer.com/world-of-warcraft-warlords-draenor-best-worst-expansion/ · [11] forum.paradoxplaza.com/forum/threads/stellaris-dev-diary-145-archaeology.1170190/ · [12] store.steampowered.com/app/893850 · [13] gameboost.com/blog/clash-of-clans-shields-guide
 
 ## 2. The premises
 
 1. **Dull during and between visits: supported during visits, for the normal player from day 8.** Measured (`runs.py`): from day 8 to day 28, 61% (balanced) and 62% (rushed) of a normal player's visits hold nothing, or nothing but a take-or-decline card. The longest unbroken runs are 11 visits (d11 08:00 to d13 18:00) and 15 (d13 12:30 to d16 22:30). For the busy player it is 43% and 45%. The model's strict saving rule makes these an upper bound (`Overhaul.md:2465`). Between visits the design does better than its genre: it says when the next news lands (D50).
 2. **More interaction is what it lacks: not supported.** The count is there: D158's ceiling holds (Measured, `StageB-Checks.txt`). What is thin is what the premise sets aside.
-   - *Stakes.* "A played colony is never sacked", and the week-2 raid costs "2 materials and a few hours" (`Overhaul.md:2464`, `:2369`).
+   - *Stakes.* "a played colony is never sacked", and the week-2 raid costs "2 materials and a few hours" (`Overhaul.md:2464`, `:2369`).
    - *Variety.* The offer cards are 56% to 60% of all decisions from day 8, in all six runs (Measured, `runs.py`).
    - *Something to expect.* Finding 2.
    - Recalled: no game in the survey holds a player by the number of things to press. The slow ones hold by an outcome the player launched, by other people, or by a record that grows.
@@ -51,6 +51,8 @@ Design review of 14 December 2026. One seat, working alone. Nothing here is a de
 | 15. A ladder without end: levels and percentages (base builders; EVE's years of skills) | Years of something due | A treadmill | Pull | Yes | Ruled out |
 | 16. A game that ends: a week (Subterfuge), a month (Neptune's Pride), a season (Travian) | An arc and a fresh start | The long expedition never happens | Neither | Yes | Set aside (D17); no new evidence |
 
+**The design's own return mechanisms, classified.** Pull: "next news", the daily summary, anything in flight. Mild pressure: an offer's expiry (row 4). Pressure, bounded by D13, D41 and D50: a raid's decide-by. Pressure: output lost above a full store (D127).
+
 ### 3.2 Five common patterns the statements rule out
 
 1. **Loss for absence** (row 12). Statement 4; D11 and D42 bound loss to what the player extended. One instance is live: D127 loses output above a full store. D45's standing policy is the decided cure and comes with B.
@@ -61,11 +63,11 @@ Design review of 14 December 2026. One seat, working alone. Nothing here is a de
 
 ### 3.3 Findings, ranked
 
-**F1. Quiet visits are filled by the survey's weakest pattern.** Kind: contradicted. Bites: now. Questions 2 and 4.
+**F1. Quiet visits are filled by the survey's weakest pattern.** Kind: outdated (D24's text against D120 and D170), and unlisted as a risk. Bites: now. Questions 2 and 4.
 - Measured (`count.py`): in week 2 of the normal balanced run, 28 of 38 decisions are offer cards, and 16 of 28 visits hold cards only.
-- Documented: the model settles each card by a one-line rule, so the card has no live alternative (`Overhaul.md:2359`), and its gain is "kept small" (`:2358`). D24 said an opportunity "arrives as an operation already filled in" (`GameDesign.md:122`). Three kinds of four instead pay out in the millisecond they are taken, from Marrow, 0.6 AU away (`ADR-033:96`, `:100` to `:104`). That is against D45, "nothing changes hands except by convoy" (`GameDesign.md:570`), and statement 1. Only the trader keeps it (D125). An offer is counted in "NEED YOU" with an amber "Expires", as a raid is (D170; `p-played-base-d5-1900`), though D24 calls it optional.
+- Documented: the model settles each card by a one-line rule (`Overhaul.md:2359`), and its gain is "kept small" (`:2358`). D24 said an opportunity "arrives as an operation already filled in" (`GameDesign.md:122`). Three kinds of four instead take effect in the millisecond they are taken, and the derelict's 5 materials reach Cradle's stores from Marrow, 0.6 AU away, at once (`ADR-033:96`, `:100` to `:104`). That is against D45, "nothing changes hands except by convoy" (`GameDesign.md:570`), and statement 1. Only the trader keeps both (D125). An offer is counted in "NEED YOU" with an amber "Expires", as a raid is (D170; `p-played-base-d5-1900`), though D24 calls it optional.
 - Recalled: rows 3 and 4.
-- Judged: it passes D158 and fails the brief's lens. G1B's players saying they looked forward to the cards would change it.
+- Judged: a choice that one line settles has no live alternative. The stream passes D158 and fails the brief's lens. G1B's players saying they looked forward to the cards would change it.
 
 **F2. The wait lost its middle when the Ruler's Desk went.** Kind: outdated. Bites: now. Question 4. This audits F-25 of the first review, which D40 and D120 answered "partly".
 - Documented: "an expected report exists only for an operation the player sent, and no screen sends one since SA.9" (`ADR-038:133`). The log columns that asked whether a player opened the expected list with nothing to decide went with it. "Next news" is the last of the Operations panel's six groups (`UIDesignSystem.md:178` to `:183`).
@@ -89,18 +91,21 @@ Design review of 14 December 2026. One seat, working alone. Nothing here is a de
 - Measured: normal balanced, days 21 to 28: 31 of 32 visits show a home moon with a free queue slot and nothing it may build (`awk '/^d2[1-8] /'` on the listing, then `grep -c 'nothing may be built'`). Stores rise from 34/27 to 174/82. `grep -ci chronicle Design/Overhaul.md` gives 0.
 - Documented: research ends (D109). Ages, honours and milestones are open (`GameDesign.md:817`). Exploring and expanding are "still to cover" (`:545`).
 - Recalled: rows 8, 15 and 16, and 3.2 item 5.
+- Judged. An age's length and its honours settled before B ends would change it.
 
-**F6. The two nearest relatives hold their players with people, so their evidence does not carry.** Kind: unlisted. Bites: next. Question 4. The first review said the first half (Agent03, H6). What follows was not drawn: the games to learn returning from are the lone waiting games of rows 3 and 6 to 9. Recalled: [2], [3]. Solution: name them beside D79's two references. Documents only; one decision.
+**F6. The two nearest relatives hold their players with people, so their evidence does not carry.** Kind: unlisted. Bites: next. Question 4. The first review said the first half (Agent03, H6). What follows was not drawn: the games to learn returning from are the lone waiting games of rows 3 and 6 to 9. Recalled: [2], [3]. Documented: one human among empires run by the game is the ordinary case (D34). Judged; a second human playing would change it. Solution: name those games beside D79's two references. Documents only; one decision.
 
 ## 4. Solutions
+
+S1 to S5 are also the five patterns most worth a test here: rows 3, 2, 9 and 5 of the survey, and rows 7 and 8 together. Each is pull.
 
 ### S1, for F1. An offer is a place a ship is sent to
 
 **Options.** *Nothing:* keep D120 and read the take rate off G1B's logs. *Smallest:* offers leave "NEED YOU" for a group of their own, "2 offers", without amber (amends D170; one pull request, screens). *Recommended:* the smallest, and each offer is a mark on the map that is taken by sending a ship from the one send sheet (D166), as D24 worded it and as D125 already does for the trader. Some arise in the home group, hours away, and some at Marrow, days away. At most three stand; a new one replaces the oldest; none is stamped.
 
-**How it plays.** Day 2, 08:00: a mark near Veil, "derelict, seen 07:12". The sheet opens filled: "Survey ship · lands about 11:40 · 0.2 propellant · 3 to 8 materials aboard". The player sends it. A second mark stands at Marrow, 2 d 5 h out. The one ship cannot do both, and that is the choice. At 12:30: "Boarded 11:40. 6 materials. Home about 15:20."
+**How it plays.** Day 5, 08:00, with a survey ship docked at Cradle: a mark near Veil, "derelict, seen 07:12". The sheet opens filled: "Survey ship · lands about 15:30 · 0.4 propellant · 3 to 8 materials aboard". The player sends it. A second mark stands at Marrow, 2 d 5 h out. The one ship cannot do both, and that is the choice. At 18:00: "Boarded 15:30. 6 materials. Home about 23:00." (Times estimated, not the planner's.)
 
-**Statements.** 1: served; today Marrow's goods cross 0.6 AU at once. 2: the venture is the player's, and its range is shown. 3: the mark carries when it was seen. 4: a lapse without a clock remains when the oldest mark gives way; the trade is no larger than D120's. 5: one rule fewer, since taking is sending.
+**Statements.** 1: served; today Marrow's goods cross 0.6 AU at once. 2: the venture is the player's, and its range is shown. 3: the mark carries when it was seen. 4: pull, with one trade named: a lapse without a clock remains when the oldest mark gives way, no larger than D120's. 5: one rule fewer, since taking is sending.
 
 **Cost.** Three pull requests: rules and the save; the map mark and the sheet; the model. Two decisions: amend D120 and D170, and where offers arise. D158's count of empty visits will rise, and the proposal says so: with no cards at all, 75% of week 2's normal visits are empty (Measured, `count.py`).
 
@@ -140,7 +145,7 @@ Design review of 14 December 2026. One seat, working alone. Nothing here is a de
 
 **Cost.** Two pull requests: the send order carries a thrust, which reaches the rules and the order's wire layout; and the sheet. One or two decisions.
 
-**Test.** G0's logs. Figure: the landing is moved in one send of three, and in the model the nights short of 8 hours fall below five a run.
+**Test.** The run's logs. Figure: the landing is moved in one send of three, and in the model the nights short of 8 hours fall below five a run.
 
 ### S5, for F5. The chronicle first, and finds in chapters
 
@@ -156,8 +161,8 @@ Design review of 14 December 2026. One seat, working alone. Nothing here is a de
 
 ## 5. What should not change
 
-1. **The 24-hour siege and the guard behind the shield (D13, D54).** The games of row 11 buy sleep by decree, and pay with attackers who fight on the defender's clock [6]. This design buys it with one rule that also makes relief possible.
-2. **Attendance does not pay (D121), and "next news" (D50).** Subterfuge's makers aimed at the same thing [1]. A consultant quoted in [8] puts the reason: an enticed player returns happily and a coerced one does not. Keep both, whatever becomes of the offers.
+1. **The 24-hour siege and the guard behind the shield (D13, D54).** The games of row 11 buy sleep by decree: in EVE the owner sets the hour [6], and 7.2 already names the price, attackers who fight on the defender's clock. This design buys sleep with one rule that also makes relief possible.
+2. **Attendance does not pay (D121), and "next news" (D50).** Subterfuge's makers aimed at the same thing [1]. The search's excerpt of [8] gives the reason: an enticed player returns happily and a coerced one does not. Keep both, whatever becomes of the offers.
 3. **Research as unlocks that end (D88, D109).** A ladder without end would fill finding 5's hole with the treadmill statement 5 exists to refuse.
 4. **The trader's ship that visibly comes (D125).** It is the model for S1.
 5. **Honours that grant nothing (D48).** It is what lets row 8 fit.
