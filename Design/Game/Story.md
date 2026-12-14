@@ -1,6 +1,6 @@
 # Vector:Zero: The Story
 
-**Status.** Three decisions stand on this page, D274, D275 and D277, taken by the owner on 14 December 2026. Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
+**Status.** Four decisions stand on this page, D274, D275, D277 and D285, taken by the owner on 14 December 2026. Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
 
 ## 1. What is decided
 
@@ -96,10 +96,15 @@ That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 
 
 ## 6. Before the cut
 
-**Proposed. Item C-11: text only, no new saved state.**
+**Decided (D285). Item C-11: text only, no new saved state.** The owner's choices of 14 December 2026.
 
-- **The premise**, as in section 3, at the first sitting. It is shown where the first hint is shown, while nothing has yet been ordered, so that it needs no flag of its own. If it cannot be shown without new saved state, it is told in the tester's brief alone (N-02).
-- **One planted line**, in the words C-06 gives the first inbound raid, the scout every player sights on day 3 (D184): "It answers with the call sign of a ship of the first expedition." Its hour and its source are filled from the report, as on any line. It ties the raiders to the wrecks on the first day without saying what happened: a reader can take the scout for the expedition's survivors as readily as for its killers, and ring 2 settles which. It is a signal the seat's sensor receives, so it says nothing the seat could not know (section 4, rule 3).
+- **The premise**, as in section 3, at the first sitting. It stands on its own line above the first hint's build instruction, "Your first build: a Shipyard", drawn muted, apart from the instruction, so that the premise and the build read as two things. It is shown while the seat has sent no order, and the first order sent, of any kind, retires it, so it needs no flag of its own. A card too short for the premise and a line of the hint's title, as the phone's strip is, keeps the title and leaves the premise out; the rail's column, on the tablet and the desktop, shows it whole (ADR-042).
+- **One planted line**, in the words C-06 gives the first inbound raid, the scout every player sights on day 3 (D184): "It answers with the call sign of a ship of the first expedition." It is on the contact's card, wrapped under the card's kind, and not on the map's tag, which stays two short lines (ADR-051). It is given only to the contact of the first inbound raid the seat heard of, and it stays there for the raid's whole life: while it is inbound, while it besieges, and after it is spent. It ties the raiders to the wrecks on the first day without saying what happened: a reader can take the scout for the expedition's survivors as readily as for its killers, and ring 2 settles which. It is a signal the seat's sensor receives, so it says nothing the seat could not know (section 4, rule 3).
+
+**Set aside:** the premise inside the hint's own text, where it would read as part of the instruction; and the planted line only while the raid is inbound, which a player who first looks on day 5 would never see.
+
+**What D275 already holds, and the build keeps:**
+
 - **Nothing that reads as an offer.** A line on a survey's result, such as old marks on a site, was weighed and left out: it hints at an action the build does not have, which is the fault P-02 names. A line on the derelict's card naming it a ship of the expedition was weighed too and left out: it would be a second line where D275 allows one, and it would tie the story to a card that pays, against rule 4 of section 4.
 - **One question in G0's debrief:** "What did you want to find out?" It is asked before any question that names the raiders or the first expedition.
 

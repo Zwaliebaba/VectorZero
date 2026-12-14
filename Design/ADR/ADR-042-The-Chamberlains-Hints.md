@@ -1,6 +1,6 @@
 # ADR-042 — The chamberlain's hints
 
-Status: accepted for review, 8 December 2026; amended 14 December 2026 (D283, where a hint lands; and the story's premise, C-11). SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, as D190 and D192 amend it, in the hint style D182 gave the rail (ADR-041).
+Status: accepted for review, 8 December 2026; amended 14 December 2026 (D283, where a hint lands; D285, the story's premise). SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, as D190 and D192 amend it, in the hint style D182 gave the rail (ADR-041).
 
 ## Context
 
@@ -142,7 +142,7 @@ The seat orders research with `StartResearch` (order kind 17, ADR-031's research
 - Its button is "Set it", offered even when the choice is the answer that already stands, since setting it is the decision (D50).
 - `BaseOrders::standingOffer` and `setStanding` send the order to the home region.
 
-### Amended, 14 December 2026: the story's premise on the first hint (C-11)
+### Amended, 14 December 2026: the story's premise on the first hint (D285, C-11)
 
 The first hint carries the story's premise (D277; `Game/Story.md` sections 3 and 6) while the seat's record of its orders is empty: in `RailItem::lead`, a block of its own drawn muted above the hint's title, apart from the instruction. A card too short for it and a line of the title, as on the phone's strip, leaves it out, and the column shows it whole. The first order sent, of any kind, retires it. It is read from `PlaceView::Orders`, which is saved, so it adds no state and no flag, and the hint engine is unchanged: `GameApp::HintRailItem` adds the words. `BaseViewTests`' `TheFirstHintCarriesThePremiseUntilAnOrderIsSent` holds it, and `SystemScreenTests`' `TheFirstBuildIsAHintNotADecision` that the premise and the instruction are drawn as two blocks.
 
