@@ -97,7 +97,7 @@ Today's build starts in month 3 with the empire already built (D31), and is read
 - **Drive:** Low-thrust drive, then Hard-burn drive, then Running dark. It decides fast and expensive against slow and cheap (D22), and whether to be seen.
 - **Guard:** Guard ship, then Dug-in defences, then Convoy escort, then the Relief standing order. It decides what to defend, and with what.
 
-Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The charter is third in Reach, so a player who rushes it reaches it by the end of week 1 (D96), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, are provisional in 3.1 and tuned on G0.
+Research costs Lab time and goods, and a higher level of the Lab opens a branch's later items. The Lab lists an item only once its rule exists, so the seven items without one are hidden from the build G0 is played on, and each returns to the Lab with its rule (D266). The charter is third in Reach, so a player who rushes it reaches it by the end of week 1 (D96), at the price of Sight and Guard. The Lab's levels, and each item's cost and time, are provisional in 3.1 and tuned on G0.
 
 **Set aside:** one list in a fixed order, which gives no choice of order; and five or six smaller branches.
 
@@ -269,7 +269,7 @@ The tasks for A are in `MvpPlan.md` 2.1 (D124), and those proposed for B in 2.2.
 
 The owner decided these on 7 December 2026, after the model of 3.1 had been run against the first tables.
 
-**Decided (D120). A stream of opportunities fills the quiet visits.** This gives D24's optional opportunities a supply. They arrive steadily from the world: a survey find, a trader's offer, a derelict, a body worth claiming. Each one is optional, quick to decide, and expires. The provisional rate and mix are in 3.1.
+**Decided (D120). A stream of opportunities fills the quiet visits.** This gives D24's optional opportunities a supply. They arrive steadily from the world: a survey find, a trader's offer, a derelict, a body worth claiming. Each one is optional, quick to decide, and expires. The provisional rate and mix are in 3.1. Through G1B the stream keeps every kind; after G1B, claims, and survey finds met when no research is under way, leave it (D266).
 
 **Why.** The model showed that the quiet visits come from the content ceiling, not the pace. Cradle has nothing left to build from about day 12.
 
@@ -406,7 +406,7 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 The owner decided these on 7 December 2026, when stage B was planned: its gate, start and scope (D141 to D143), then the questions its plan raised (D144 to D162). The tasks for B are in `MvpPlan.md` 2.2. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft.
 
-**Decided (D141). B's gate: returns hold into week 3.** Each player keeps returning on at least 5 of 7 days, without being asked, through week 2 and through week 3, as G0 asks of week 1 (D116); and each player founds a governed colony (D90). The model's measure of empty visits, about 1 visit in 10 in week 2 (3.1), is checked against SA.10's logs, and it is not a pass criterion. The gate is `MvpPlan.md`'s G1B. This settles the open item on B's gate.
+**Decided (D141). B's gate: returns hold into week 3.** Each player keeps returning on at least 5 of 7 days, without being asked, through week 2 and through week 3, as G0 asks of week 1 (D116); and each player founds a governed colony (D90). The model's measure of empty visits, about 1 visit in 10 in week 2 (3.1), is checked against SB.12's logs, which count the empty visits by week through day 28 (D263), and it is not a pass criterion. The gate is `MvpPlan.md`'s G1B. This settles the open item on B's gate.
 
 **Why.** D115 put the week-2 risk on B, and says that a good first week says nothing about week 3. A gate on returns through weeks 2 and 3 asks the same question G0 asked of week 1, at the weeks the risk lives in (section 4, item 6).
 
@@ -496,7 +496,7 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 - A scripted raid on a convoy at the colony's dock in week 3.
 - Convoy escort left out of B.
 
-**Decided (D150). B's raids.** A's raid on day 9 stays. One scripted raid falls on the colony in week 3, sized in SB.1 so that a colony with neither Defences nor a request for reinforcements answered is besieged and sacked, Arden's half of what lies above the reserve (3.1), and a colony that digs in or is reinforced holds. That is the harm D137 deferred to B, inside D12's week. *Amended by D213 (3.1): the raid has strength 1 and falls in week 4, launched at 10:00 on day 24.*
+**Decided (D150). B's raids.** A's raid on day 9 stays. One scripted raid falls on the colony in week 4: strength 1, launched at 10:00 on day 24 from the raiders' base and landing at 22:38 on day 26 (D213, 3.1). It is sized so that a colony with neither Defences nor a request for reinforcements answered is besieged and sacked, Arden's half of what lies above the reserve (3.1), and a colony that digs in or is reinforced holds. That is the harm D137 deferred to B, inside D12's week. The raid stands so through G1B, whose logs are read for who was away when it fell (D267).
 
 **Why.** It tests the governor's temperament and its request for reinforcements (D111, D114) against a real loss.
 
@@ -562,7 +562,7 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 - A ship kind of its own.
 - Only in a settler.
 
-**Decided (D158). What sends B back for change.** If more than about 1 visit in 5 is empty in week 2 or in week 3, the ceiling 3.1 checks D120 against, the stream of opportunities and the governor's requests are revisited before more is built. It adds a change of course to D141, which set none.
+**Decided (D158). What sends B back for change.** If more than about 1 visit in 5 is empty in week 2 or in week 3, the ceiling 3.1 checks D120 against, the stream of opportunities and the governor's requests are revisited before more is built. It adds a change of course to D141, which set none. Beside the count, the gates' report prints the player's answer to "Did you want this visit?" for each visit, and whether a card or the player began each order (D264). None of them is a pass criterion.
 
 **Why.** It is the ceiling the model already holds the stream to, so the gate and the model read the same measure.
 
@@ -646,11 +646,11 @@ The owner answered these on 7 December 2026, while development was paused short 
 - Leaving it off the map while docked, as SA.8 built it (ADR-037).
 - A tappable mark offset from the base's.
 
-**Decided (D170). An open offer stays on the rail as a decision whose decide-by is its expiry,** as ADR-033 chose it.
+**Decided (D170). An open offer stays in sight until it expires, in a group of its own under what needs the player.** It is not counted in "N need you", and its expiry is drawn without the colour of a threat's deadline (D265).
 
-**Why.** D92's rail has decisions, news and what is due, and an offer must be seen while it is open.
+**Why.** D92's rail has decisions, news and what is due, and an offer must be seen while it is open. But an offer is optional (D24), and "N need you" counts only what needs the player (D208); counted with the threats, four offers made the day-3 header read "5 NEED YOU" above the first threat of the game.
 
-**Set aside:** a "Worth a look" section of its own.
+**Set aside:** hiding offers behind a tap, since an offer must be seen while it is open.
 
 **Decided (D171). "Standing orders lead" stays tradable,** as D80 left it. Section 4's item 5 is closed.
 
@@ -2469,7 +2469,7 @@ The cheaper mix at one every 6 hours is the rate that meets both D120's target a
 | Tessaly beside it (D144) | The same settler, sent when the first Marrow send was, founds on day 47. Past B, as D144 said. |
 | D154 as it stood, for comparison | Run to day 21 with the raid launched on day 19, normal rushed and busy balanced found nothing by day 21, and no colony is governed for more than 2 days. |
 
-**What stays open.** The sack D150 describes does not happen to a played colony, since its governor digs in by itself; G1B shows whether players see the raid as a threat or a formality. And B builds convoys that one run of six lands: whether the freighter, its research and the supply rules earn their place in B, rather than after it, is worth reading off G1B's logs.
+**What stays open.** The sack D150 describes does not happen to a played colony, since its governor digs in by itself; G1B shows whether players see the raid as a threat or a formality, and its logs are read for who was away between day 24 and day 26 (D267). Until G1B closes the raid stands as D150 and D213 have it. A governor that takes a request for Defences left unanswered for twelve hours is placed after G1B (D267). And B builds convoys that one run of six lands: whether the freighter, its research and the supply rules earn their place in B, rather than after it, is worth reading off G1B's logs.
 
 ## 4. Open
 
