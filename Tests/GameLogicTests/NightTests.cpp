@@ -1,6 +1,8 @@
 #include "pch.h"
 
+#include "AnswerComparison.h"
 #include "Catalogue.h"
+#include "Doctrine.h"
 #include "Fight.h"
 #include "Flight.h"
 #include "Governor.h"
@@ -8,6 +10,7 @@
 #include "Order.h"
 #include "PlaceView.h"
 #include "Report.h"
+#include "ResponseBudget.h"
 #include "RulersDesk.h"
 #include "Sensing.h"
 #include "Settlement.h"
@@ -22,6 +25,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <format>
@@ -402,6 +406,206 @@ struct Outcome
   return perDayTenths * DAYS_PER_WEEK / TENTHS;
 }
 
+// D56 on the scripted nights (Plan N-11; D271). The Home group's raid: a raider flies in from
+// Ashfall at 1 g, 4.4 days out, to Brask, an outpost with a 24-hour clock and no guard, or to Tuve,
+// developed, with a 72-hour clock. Home's reserve, the Home Squadron of 6 and the escort of 2, is
+// docked at Halla, 3.5 hours from Brask and 4.5 from Tuve. Home stands on one of the two reliefs,
+// and nobody looks: what is measured is the answer, not the ruler. The raid's line reads as inbound
+// to Brask and to Tuve alike, so a raid on Tuve is, to relief at once, the feint D56 names.
+//
+// A night at Brask is run, as the set above, for a day after the raider arrives. A night at Tuve is
+// run for its 72-hour clock and a day more: a day leaves its clock running, and would read a relief
+// that has not yet cost Tuve anything as one that saved it.
+constexpr BodyId HALLA{0};
+constexpr BodyId BRASK{1};
+constexpr BodyId TUVE{2};
+
+// The same three hours of the night as the set above, on the Saturday night: the raider lights its
+// drives on Tuesday about 12:00.
+constexpr std::array<Arrival, 3> RELIEF_ARRIVALS = {{
+  {SimDuration::Hours(135) + SimDuration::Minutes(15), "Saturday 22:15"},
+  {SimDuration::Hours(138) + SimDuration::Minutes(20), "Sunday 01:20"},
+  {SimDuration::Hours(143) + SimDuration::Minutes(45), "Sunday 06:45"},
+}};
+
+struct ReliefTarget
+{
+  BodyId body;
+  const char* name;
+  SimDuration afterArrival; // how long its nights run after the raider arrives
+};
+
+constexpr std::array<ReliefTarget, 2> RELIEF_TARGETS = {
+  {{BRASK, "Brask", AFTER_ARRIVAL}, {TUVE, "Tuve", CommonLogic::SiegeClock(CommonLogic::SettlementKind::Developed) + AFTER_ARRIVAL}}};
+
+// The reserve counts 8, and 9 dug in. At one and a half to one it goes against a contact counted at
+// up to 12. On this stream the sensors count the raider of 12 a point high, at 13.
+constexpr std::array<std::int32_t, 5> RELIEF_RAIDER_POINTS = {
+  3,  // the reserve wins either way, and the raider refuses it
+  6,  // the reserve wins either way, and loses points doing it
+  8,  // the reserve's own strength: dug in it holds the field, arriving after it does not
+  10, // above it: the reserve goes, and loses
+  12  // counted 13, beyond the odds: the reserve does not go
+};
+
+constexpr std::array<Response, 2> RELIEFS = {Response::RelieveWhenTheClockStarts, Response::RelieveAtOnce};
+
+// The set's measured shape (Design/Playtests/Rules1-Checks.md), the same on every arrival: for each
+// target, strength and relief, in the order of the arrays above, the points of strength lost, where
+// the reserve went, and how the struck settlement ends the night. A reserve that stays goes nowhere.
+struct ReliefShape
+{
+  std::int32_t pointsLost;
+  std::optional<BodyId> reserveTo;
+  bool sacked;   // its clock ran out within the night
+  bool besieged; // its clock still runs at the end of the night
+};
+
+constexpr std::array<std::array<std::array<ReliefShape, RELIEFS.size()>, RELIEF_RAIDER_POINTS.size()>, RELIEF_TARGETS.size()>
+  RELIEF_SHAPES = {{
+    // Brask: relief at once is its guard 4.3 days before the raider comes.
+    {{
+      {{{0, BRASK, false, false}, {0, BRASK, false, false}}},
+      {{{3, BRASK, false, false}, {3, BRASK, false, false}}},
+      {{{4, BRASK, true, false}, {4, BRASK, false, false}}}, // the one night on which the two differ at Brask
+      {{{6, BRASK, true, false}, {6, BRASK, true, false}}},
+      {{{0, std::nullopt, true, false}, {0, std::nullopt, true, false}}},
+    }},
+    // Tuve: relief at once goes to Brask, which falls first, and stays there, and Tuve falls at
+    // every strength. Relief when the clock starts saves it against 3 and 6, and loses it, and the
+    // reserve's points, against 8 and 10.
+    {{
+      {{{0, TUVE, false, false}, {0, BRASK, true, false}}},
+      {{{3, TUVE, false, false}, {0, BRASK, true, false}}},
+      {{{4, TUVE, true, false}, {0, BRASK, true, false}}},
+      {{{6, TUVE, true, false}, {0, BRASK, true, false}}},
+      {{{0, std::nullopt, true, false}, {0, std::nullopt, true, false}}},
+    }},
+  }};
+
+/// What a relief night ends with, and how the reserve and the seat behaved on the way.
+struct ReliefOutcome
+{
+  Ledger ledger;
+  SimTime raiderArrives;
+  std::optional<SimTime> opened;              // Home's governor raised "settlement threatened" at the target
+  std::optional<SimTime> siegeSince;          // the target's clock started
+  std::optional<CommonLogic::Flight> reserve; // the Home Squadron's flight, once it left Halla
+  std::optional<BodyId> reserveAtArrival;     // where the Home Squadron was docked a step before the raider arrived
+  bool offered = false;                       // the seat was offered the three answers, both reliefs among them
+  bool sacked = false;
+  bool besieged = false;
+};
+
+/// Section 12's desk, its convoys sailing and Home standing on _relief, until _afterArrival after _arrival.
+/// With _raiderPoints, a raider of that strength arrives at _target at _arrival; without, the same
+/// days pass with no raid, which is what each night is measured against. Nobody looks.
+[[nodiscard]] ReliefOutcome ReliefNight(Response _relief, SimDuration _arrival, SimDuration _afterArrival, BodyId _target,
+                                        std::optional<std::int32_t> _raiderPoints)
+{
+  RulersDesk desk = GameLogic::MakeRulersDesk(SEED, STREAM);
+  GameLogic::AddConvoys(desk);
+  CommonLogic::Doctrine doctrine;
+  doctrine.Stand(_relief);
+  if (!desk.universe.SetDoctrine(desk.home, doctrine))
+  {
+    throw std::logic_error("Home's doctrine could not be set.");
+  }
+
+  ReliefOutcome outcome;
+  outcome.raiderArrives = SimTime::Start() + _arrival;
+  SimTime departure = outcome.raiderArrives;
+  for (int correction = 0; correction < DEPARTURE_CORRECTIONS; ++correction)
+  {
+    const std::optional<CommonLogic::Flight> flight = CommonLogic::PlanFlight(desk.universe.System(), ASHFALL, _target, departure, ONE_G);
+    if (!flight.has_value())
+    {
+      throw std::logic_error("The raid cannot be flown.");
+    }
+    departure = departure + (outcome.raiderArrives - flight->arrival);
+  }
+
+  const GameLogic::Governor* governor = desk.universe.GovernorOf(desk.home);
+  const std::optional<GameLogic::SettlementId> struck = desk.universe.Truth().SettlementAtBody(_target);
+  if (governor == nullptr || !struck.has_value())
+  {
+    throw std::logic_error("The Home group is not as section 12 has it.");
+  }
+  std::optional<ForceId> raider;
+  const SimTime end = outcome.raiderArrives + _afterArrival;
+  while (desk.universe.Now() < end)
+  {
+    const SimTime next = desk.universe.Now() + STEP;
+    if (_raiderPoints.has_value() && !raider.has_value() && next > departure)
+    {
+      raider = desk.universe.AddForceInFlight(GameLogic::RAIDER_EMPIRE, *_raiderPoints, ASHFALL, _target, departure, ONE_G);
+      if (!raider.has_value() || !desk.universe.SetHome(*raider, ASHFALL))
+      {
+        throw std::logic_error("The raider could not be placed.");
+      }
+    }
+    CountRationing(desk, next, outcome.ledger);
+    static_cast<void>(desk.universe.AdvanceTo(next));
+
+    const GameLogic::World& world = desk.universe.Truth();
+    if (const std::optional<CommonLogic::Flight>& flight = world.ForceAt(desk.homeSquadron).flight;
+        !outcome.reserve.has_value() && flight.has_value())
+    {
+      outcome.reserve = flight;
+    }
+    if (!outcome.reserveAtArrival.has_value() && next >= outcome.raiderArrives - STEP)
+    {
+      outcome.reserveAtArrival = world.DockedAt(desk.homeSquadron, next);
+    }
+    if (!outcome.siegeSince.has_value())
+    {
+      outcome.siegeSince = world.SettlementAt(*struck).siegeSince;
+    }
+    for (const Situation& situation : governor->Situations())
+    {
+      if (!outcome.opened.has_value() && situation.about.kind == SituationKind::SettlementThreatened &&
+          situation.about.subject == _target.index)
+      {
+        outcome.opened = situation.opened;
+      }
+    }
+
+    // What the seat is offered, read once, from the first report it hears of the threat.
+    const CommonLogic::PlaceView& view = desk.universe.View(desk.seat);
+    for (const CommonLogic::SituationReading& reading : view.Situations())
+    {
+      const Situation& situation = reading.report.situation;
+      if (outcome.offered || reading.report.region != desk.home || situation.about.kind != SituationKind::SettlementThreatened ||
+          situation.about.subject != _target.index)
+      {
+        continue;
+      }
+      const std::array<CommonLogic::AnswerComparison, CommonLogic::RESPONSES_PER_SITUATION> answers =
+        CommonLogic::CompareAnswers(CommonLogic::CompareInputsFor(view, situation, HALLA, CommonLogic::DEFAULT_ACCEPTED_ODDS));
+      // The default first, then relief at once, then Stay. The reserve leaves in both reliefs, and
+      // only relief at once is counted dug in.
+      outcome.offered = answers[0].response == Response::RelieveWhenTheClockStarts && answers[1].response == Response::RelieveAtOnce &&
+                        answers[2].response == Response::Stay && !answers[0].dugIn && answers[1].dugIn &&
+                        answers[0].leavingPoints == answers[1].leavingPoints && answers[1].leavingPoints > 0;
+      if (!outcome.offered)
+      {
+        throw std::logic_error("The seat was not offered both reliefs.");
+      }
+    }
+  }
+  Tally(desk, outcome.ledger);
+  const GameLogic::Settlement& settlement = desk.universe.Truth().SettlementAt(*struck);
+  outcome.sacked = settlement.outputStoppedUntil.has_value();
+  outcome.besieged = settlement.siegeSince.has_value();
+  return outcome;
+}
+
+/// Hours from _from to _to, negative where _to comes first.
+[[nodiscard]] double HoursBetween(SimTime _from, SimTime _to) noexcept
+{
+  return (_to - _from).InHours();
+}
+
 } // namespace
 
 // S4.11 and G1: every night of the set, for a ruler who visits four times a day, one who checks
@@ -456,6 +660,79 @@ public:
       for (std::size_t strength = 0; strength < RAIDER_POINTS.size(); ++strength)
       {
         Assert::IsTrue(losses[0][strength] == losses[1][strength], L"The guard rule changed what a ruler lost.");
+      }
+    }
+  }
+
+  // D56 and N-11: both reliefs, on every night of the relief set, with nobody looking. Relief when
+  // the clock starts leaves on the clock and arrives after the raider; relief at once leaves on the
+  // sighting and is the settlement's guard before the raider comes, unless the settlement that falls
+  // first draws it off. What each night costs, and how the struck settlement ends the night, is
+  // written to Design/Playtests/Rules1-Checks.md; the figures are held as measured.
+  TEST_METHOD(EachReliefNightKeepsItsMeasuredShape)
+  {
+    for (const Arrival& arrival : RELIEF_ARRIVALS)
+    {
+      for (std::size_t relief = 0; relief < RELIEFS.size(); ++relief)
+      {
+        for (std::size_t target = 0; target < RELIEF_TARGETS.size(); ++target)
+        {
+          const ReliefTarget& struck = RELIEF_TARGETS[target];
+          const Ledger base = ReliefNight(RELIEFS[relief], arrival.sinceStart, struck.afterArrival, struck.body, std::nullopt).ledger;
+          for (std::size_t strength = 0; strength < RELIEF_RAIDER_POINTS.size(); ++strength)
+          {
+            const ReliefShape& shape = RELIEF_SHAPES[target][strength][relief];
+            const ReliefOutcome night =
+              ReliefNight(RELIEFS[relief], arrival.sinceStart, struck.afterArrival, struck.body, RELIEF_RAIDER_POINTS[strength]);
+            const std::int64_t lost = LossTenths(base, night.ledger);
+
+            Assert::IsTrue(night.offered, L"The seat was not offered both reliefs.");
+            Assert::IsTrue(night.opened.has_value(), L"Home's governor did not raise the threat.");
+            Assert::AreEqual(shape.pointsLost, static_cast<std::int32_t>(base.strengthPoints - night.ledger.strengthPoints),
+                             L"A relief lost other than the measured strength.");
+            Assert::AreEqual(shape.sacked, night.sacked, L"The struck settlement did not end the day as measured.");
+            Assert::AreEqual(shape.besieged, night.besieged, L"The struck settlement did not end the day as measured.");
+            Assert::IsTrue(shape.reserveTo == (night.reserve.has_value() ? std::optional<BodyId>{night.reserve->to} : std::nullopt),
+                           L"The reserve did not go where it was measured going.");
+
+            std::string went = "the reserve stays at Halla";
+            if (night.reserve.has_value())
+            {
+              const CommonLogic::Flight& flight = *night.reserve;
+              if (RELIEFS[relief] == Response::RelieveWhenTheClockStarts)
+              {
+                // It leaves on the clock, once the word has reached Halla, and arrives after the raider.
+                Assert::IsTrue(night.reserveAtArrival == HALLA, L"Relief when the clock starts left before the clock.");
+                Assert::IsTrue(night.siegeSince.has_value() && flight.departure >= *night.siegeSince &&
+                                 flight.departure - *night.siegeSince < SimDuration::Minutes(1),
+                               L"Relief when the clock starts did not leave on the clock.");
+                Assert::IsTrue(flight.arrival > night.raiderArrives, L"Relief when the clock starts arrived first.");
+              }
+              else
+              {
+                // It leaves on the sighting, days before the raider comes, and is docked where it went
+                // a step before the raider arrives.
+                Assert::IsTrue(night.opened.has_value() && flight.departure >= *night.opened &&
+                                 flight.departure - *night.opened < SimDuration::Minutes(1),
+                               L"Relief at once did not leave on the sighting.");
+                Assert::IsTrue(flight.arrival < night.raiderArrives && night.reserveAtArrival == flight.to,
+                               L"Relief at once was not there first.");
+              }
+              const double leaves = HoursBetween(flight.departure, night.raiderArrives);
+              const double arrives = HoursBetween(night.raiderArrives, flight.arrival);
+              went = std::format("the reserve leaves {:.2f} h {} the raider arrives, for {}, and arrives {:.2f} h {} it", std::abs(leaves),
+                                 leaves > 0.0 ? "before" : "after", flight.to == BRASK ? "Brask" : "Tuve", std::abs(arrives),
+                                 arrives < 0.0 ? "before" : "after");
+            }
+            const std::string line =
+              std::format("Relief night of {}, a raider of {} at {}, {}: {}; {} {}; lost for good {:.1f} materials, {} points",
+                          arrival.name, RELIEF_RAIDER_POINTS[strength], RELIEF_TARGETS[target].name,
+                          RELIEFS[relief] == Response::RelieveAtOnce ? "relieve at once" : "relieve when the clock starts", went,
+                          RELIEF_TARGETS[target].name, night.sacked ? "falls" : (night.besieged ? "is still besieged" : "holds"),
+                          static_cast<double>(lost) / TENTHS, shape.pointsLost);
+            Logger::WriteMessage(line.c_str());
+          }
+        }
       }
     }
   }

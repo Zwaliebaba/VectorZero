@@ -59,6 +59,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-08 | The pacing model: the crash at `Model.py:888` mended; the classes of a visit printed beside D158's count | P-01; defect | tools | | open |
 | N-09 | The headless run at Tessaly Reach | P-16; D272 | tools | N-08 | open |
 | N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | done, D278; `claude/story-wreck` |
+| N-11 | A scripted-night test of D56's relief, both answers, so that D271's condition on D56 can be read | D56, D271 | tests | | done, `claude/plan-n11-relief-night` |
 
 ## 4. Band C: before G0's build is cut
 
