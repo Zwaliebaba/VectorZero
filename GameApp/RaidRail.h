@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace GameApp
@@ -22,6 +23,28 @@ namespace GameApp
 /// - "Handled for you", a raid that is over and a last transmission: news.
 /// "Worth a look" is not on the rail yet (ADR-036).
 [[nodiscard]] std::vector<RailItem> RaidRailItems(const SeatFeed& _feed, CommonLogic::SimDuration _startSinceMonday);
+
+/// A raid told in words on the system map (C-06): its contact's tag.
+struct RaidTag
+{
+  std::wstring name;  // "RAIDERS"
+  std::wstring line;  // "inbound for Cradle", "besieging Cradle"; empty once the raid is over
+  bool spent = false; // the raid is over: its course and corridor are no longer drawn
+};
+
+/// The words the system map tells _contact's raid in, if it raised one the seat heard of: the one
+/// place they are made, which C-11 extends for the first inbound raid. Nothing for a contact that
+/// raised no raid.
+[[nodiscard]] std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _contact);
+
+/// The home base's line on the system map (C-06): "home base · live", "home base · under siege since
+/// Day 5 09:42" while a siege stands, then "home base · recovering until Day 19 09:42".
+[[nodiscard]] std::wstring HomeBaseLine(const SeatFeed& _feed, CommonLogic::BodyId _home);
+
+/// What buying off the raiders besieging _settlement costs now, in whole materials: the price the
+/// answer sheet's "Pay them to leave" is compared at (CommonLogic::CompareAnswers), from the open
+/// siege's last report. None where no siege stands or no price is reported.
+[[nodiscard]] std::optional<std::int64_t> BuyOffPriceMaterials(const SeatFeed& _feed, CommonLogic::BodyId _settlement);
 
 /// The answer sheet of the _situation-th situation of _feed's view: open while unanswered and not
 /// ended; nothing otherwise.

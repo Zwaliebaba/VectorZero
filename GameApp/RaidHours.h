@@ -38,6 +38,7 @@ struct Recovery
   CommonLogic::BodyId settlement;
   CommonLogic::SimTime fell;
   CommonLogic::SimTime returns;
+  bool scuttled = false; // its own garrison burned the stores, rather than raiders taking them
 };
 
 /// The recovery at _settlement, if the seat has heard it fall and the seat's clock is before output

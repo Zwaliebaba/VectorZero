@@ -10,6 +10,7 @@
 #include "Order.h"
 #include "PlaceView.h"
 #include "PlainWords.h"
+#include "RaidHours.h"
 #include "SeatBrief.h"
 #include "SeatReading.h"
 #include "SeatText.h"
@@ -184,7 +185,115 @@ using CommonLogic::SimTime;
   return std::nullopt;
 }
 
+/// The siege's card in "Next news" (C-06): the hour the raiders take the stores, stated once, and
+/// what ends it, with the price the answer sheet compares buying them off at.
+[[nodiscard]] std::wstring SiegeLine(SimTime _sack, std::optional<std::int64_t> _price, const SeatFeed& _feed, SimDuration _start)
+{
+  const std::wstring payment = _price.has_value() ? std::format(L"paying them off ({} material{})", *_price, *_price == 1 ? L"" : L"s")
+                                                  : std::wstring(L"paying them off");
+  return std::format(L"Raiders take the stores at {}. Help that beats them, or {}, ends it.", ClockText(_sack, _feed.now, _start), payment);
+}
+
+/// The recovery's card in "Next news" (C-06): the hour output returns, stated once.
+[[nodiscard]] std::wstring RecoveryLine(const Recovery& _recovery, const SeatFeed& _feed, SimDuration _start)
+{
+  return std::format(L"Output returns at {}. {}", ClockText(_recovery.returns, _feed.now, _start),
+                     _recovery.scuttled ? L"The stores were burned." : L"The raiders took the stores above the reserve.");
+}
+
 } // namespace
+
+std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _contact)
+{
+  if (!_feed.Ready())
+  {
+    return std::nullopt;
+  }
+  // The places the contact's raid was bound for, and whether any of its arrivals is still to come.
+  std::optional<CommonLogic::BodyId> inbound;
+  std::optional<CommonLogic::BodyId> besieging;
+  bool raided = false;
+  for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
+  {
+    const CommonLogic::Situation& situation = reading.report.situation;
+    if (situation.about.kind != CommonLogic::SituationKind::UnknownContactInbound || situation.contact != _contact)
+    {
+      continue;
+    }
+    raided = true;
+    const CommonLogic::BodyId place{static_cast<std::uint16_t>(situation.about.subject)};
+    if (!situation.ended.has_value())
+    {
+      inbound = place;
+    }
+    else if (StandingSiegeAt(_feed, place).has_value())
+    {
+      // A siege standing where it arrived carries its raid on (D163).
+      besieging = place;
+    }
+  }
+  if (!raided)
+  {
+    return std::nullopt;
+  }
+  RaidTag tag;
+  tag.name = L"RAIDERS";
+  if (inbound.has_value())
+  {
+    tag.line = L"inbound for " + BodyName(*_feed.system, *inbound);
+  }
+  else if (besieging.has_value())
+  {
+    tag.line = L"besieging " + BodyName(*_feed.system, *besieging);
+  }
+  else
+  {
+    tag.spent = true;
+  }
+  return tag;
+}
+
+std::wstring HomeBaseLine(const SeatFeed& _feed, CommonLogic::BodyId _home)
+{
+  if (const std::optional<StandingSiege> siege = StandingSiegeAt(_feed, _home); siege.has_value())
+  {
+    return L"home base · under siege since " + ClockText(siege->since, _feed.now, _feed.startSinceMonday);
+  }
+  if (const std::optional<Recovery> recovery = RecoveryAt(_feed, _home); recovery.has_value())
+  {
+    return L"home base · recovering until " + ClockText(recovery->returns, _feed.now, _feed.startSinceMonday);
+  }
+  return L"home base · live";
+}
+
+std::optional<std::int64_t> BuyOffPriceMaterials(const SeatFeed& _feed, CommonLogic::BodyId _settlement)
+{
+  if (!_feed.Ready())
+  {
+    return std::nullopt;
+  }
+  // The latest siege of _settlement still open, as its governor last reported it.
+  const CommonLogic::SituationReport* siege = nullptr;
+  for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
+  {
+    const CommonLogic::Situation& situation = reading.report.situation;
+    if (situation.about.kind == CommonLogic::SituationKind::SettlementUnderAssault && situation.about.subject == _settlement.index &&
+        !situation.ended.has_value() && (siege == nullptr || situation.opened >= siege->situation.opened))
+    {
+      siege = &reading.report;
+    }
+  }
+  const CommonLogic::BriefRegion* region = siege != nullptr ? FindRegion(*_feed.brief, siege->region) : nullptr;
+  if (region == nullptr)
+  {
+    return std::nullopt;
+  }
+  const KnownDoctrine known = KnownDoctrineOf(*region, *_feed.view);
+  const CommonLogic::CompareInputs inputs = CommonLogic::CompareInputsFor(*_feed.view, siege->situation, region->governor, known.odds);
+  const auto compared = CommonLogic::CompareAnswers(inputs);
+  const auto buyOff = std::ranges::find(compared, CommonLogic::Response::BuyThemOff, &CommonLogic::AnswerComparison::response);
+  return buyOff != compared.end() ? buyOff->priceMaterials : std::nullopt;
+}
 
 std::vector<RailItem> RaidRailItems(const SeatFeed& _feed, SimDuration _startSinceMonday)
 {
@@ -240,6 +349,33 @@ std::vector<RailItem> RaidRailItems(const SeatFeed& _feed, SimDuration _startSin
       // Opportunities come to the rail with SA.4's stream and the trader (ADR-036).
       continue;
     }
+    items.push_back(std::move(item));
+  }
+
+  // A siege the seat heard standing is a card in "Next news" from the time it was laid until the
+  // sack, and the recovery after a fall one until output returns (D163, C-06). Neither is a decision;
+  // each states its hour once, and opens the map, where the raid is told.
+  const std::vector<StandingSiege> sieges = StandingSieges(_feed);
+  const std::vector<Recovery> recoveries = Recoveries(_feed);
+  items.reserve(items.size() + sieges.size() + recoveries.size());
+  for (const StandingSiege& siege : sieges)
+  {
+    RailItem item;
+    item.section = RailSection::ComingUp;
+    item.title = BodyName(*_feed.system, siege.settlement) + L" under siege";
+    item.detail = SiegeLine(siege.sack, BuyOffPriceMaterials(_feed, siege.settlement), _feed, _startSinceMonday);
+    item.at = siege.sack;
+    item.jump = {RailJump::Kind::Map, 0};
+    items.push_back(std::move(item));
+  }
+  for (const Recovery& recovery : recoveries)
+  {
+    RailItem item;
+    item.section = RailSection::ComingUp;
+    item.title = BodyName(*_feed.system, recovery.settlement) + L" recovering";
+    item.detail = RecoveryLine(recovery, _feed, _startSinceMonday);
+    item.at = recovery.returns;
+    item.jump = {RailJump::Kind::Map, 0};
     items.push_back(std::move(item));
   }
   return items;

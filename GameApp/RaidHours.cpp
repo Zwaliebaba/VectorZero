@@ -95,10 +95,13 @@ std::vector<Recovery> Recoveries(const SeatFeed& _feed)
     const auto earlier = std::ranges::find(recoveries, transmission.settlement, &Recovery::settlement);
     if (earlier != recoveries.end())
     {
-      *earlier = {transmission.settlement, std::max(earlier->fell, transmission.fell), std::max(earlier->returns, returns)};
+      if (transmission.fell >= earlier->fell)
+      {
+        *earlier = {transmission.settlement, transmission.fell, returns, transmission.scuttled};
+      }
       continue;
     }
-    recoveries.push_back({transmission.settlement, transmission.fell, returns});
+    recoveries.push_back({transmission.settlement, transmission.fell, returns, transmission.scuttled});
   }
   return recoveries;
 }
