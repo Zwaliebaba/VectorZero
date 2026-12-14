@@ -50,7 +50,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
 | N-01 | The decisions of section 2 carried to their homes: the statements at D158, D170, D141, D150's raid and the research tree; the tests named at D40, D54, D55 and D56; open question 18; the fourth state | D263 to D272; P-17 | documents | | done, `claude/plan-n01` |
-| N-02 | Both gates whole in `MvpPlan.md` section 15: who plays, the build, what is logged, pass, change of course, what is measured and is not a criterion. G1B's debrief questions written for the first time. G0's debrief gains the act-by question and the story's | P-19; D263, D264, D268, D275 | documents | | open |
+| N-02 | Both gates whole in `MvpPlan.md` section 15: who plays, the build, what is logged, pass, change of course, what is measured and is not a criterion. G1B's debrief questions written for the first time. G0's debrief gains the act-by question and the story's | P-19; D263, D264, D268, D275 | documents | | done, `claude/plan-n02` |
 | N-03 | The story's premise chosen by the owner from the candidates in `Game/Story.md` | D274, D275 | the owner | | done, D277; `claude/story-wreck` |
 | N-04 | `Game/After-Stage-B.md`: the run goes on; the two aims; the three answers G1B is made to give; raids that recur stay set aside | P-14; D268 | documents | N-03, since the aims carry the story | done, `claude/plan-n04` |
 | N-05 | `Build/CheckDesign.py`, reporting only, on the Linux job: numbers, references, no range of decisions in a head. With it, once, the report of the amendment marks | P-18, step 1 | tools | | open |
