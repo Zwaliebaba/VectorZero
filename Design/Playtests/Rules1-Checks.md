@@ -326,6 +326,8 @@ Its table's force for Pale Harbor is 3 since 5 December. It makes 19 runs and ta
 
 ## A thousand fortnights
 
+**Measured before C-08's mend, and not measured again.** C-08 stopped a contact dark inside hard-burn cover being read as inbound on the nearest point of its growing circle (`CommonLogic/Track.cpp`, `IsInbound`). On five Arden fortnights, streams 8 to 12 of `ScaleTests`' traffic, the mend removes 6 to 12 "unknown contact inbound" situations from each. On three of them two of those were about a raider that did dock there later, and the rest about none; every raider that docked at a settlement was still warned, by its first situation, before it arrived. The figures below were not taken again after it.
+
 **The question.** G1: across a thousand generated fortnights, no response is the best answer in under 10% or over 70% of its situation's occurrences. A response best less often is dominated; one best more often makes the choice a formality.
 
 **Three runs.** The first two are below. The third, the rerun on the owner's decisions of 5 December, is in its own section after them (*The rerun*), and it is the current figure. Each table below gives two figures:
@@ -655,6 +657,8 @@ At Home's three settlements, Buy them off is best less often and the scuttle and
 **How it was run.** The same driver and script, on 563ea2e, with GCC 13 at -O2 on four processes: 743 s for the two policy arms and 7,714 s for the counterfactual arm, about 31 s a fortnight a process. The traces are of the same fortnights on the code of the rerun before, whose figures they reproduce, and on 563ea2e, by a probe that applies each response once and follows the fortnight to the read. The rerun's summary, and its comparison with the rerun before, are kept beside this file in `Rules1-Checks/`, as `BuyOffRerun-Summary.md` and `BuyOffRerun-Compare.md`; the rows are not.
 
 ## Delay scales
+
+**Measured before C-08's mend, and not measured again.** C-08 stopped a contact dark inside hard-burn cover being read as inbound on the nearest point of its growing circle (`CommonLogic/Track.cpp`, `IsInbound`). On five Arden fortnights, streams 8 to 12 of `ScaleTests`' traffic, the mend removes 6 to 12 "unknown contact inbound" situations from each. On three of them two of those were about a raider that did dock there later, and the rest about none; every raider that docked at a settlement was still warned, by its first situation, before it arrived. The figures below were not taken again after it.
 
 **The question.** G1: the decisions that differ between delay scales 100, 500 and 0 are counted. At the Pale, if fewer than one in five differs between 100 and 0, the delay is decoration there, and "layout or thrust" (`GameDesign.md` 3.2) is decided on the scale-500 run.
 
