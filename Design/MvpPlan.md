@@ -165,7 +165,7 @@ Then **gate G0**, "the first week" (D116, played as D119 says):
 
 | Gate | Pass | Change course |
 |---|---|---|
-| **G0** The first week, A, in real time for 7 days | Each player returns on at least 5 of the 7 days without being asked, and the visits a day hold steady from the first three days to the last three; and a newcomer finishes the first session (D50: three things in flight and one standing answer) with only the hints in the game. | The median visit is longer than 10 minutes by day 4: the build queue and the rail are revisited before B. Visit length is measured, and is not a pass criterion. |
+| **G0** The first week, A, in real time for 7 days; whole in section 15 | Each player returns on at least 5 of the 7 days without being asked, and the visits a day hold steady from the first three days to the last three; and a newcomer finishes the first session (D50: three things in flight and one standing answer) with only the hints in the game. | The median visit is longer than 10 minutes by day 4: the build queue and the rail are revisited before B. Visit length is measured, and is not a pass criterion. |
 
 **Before SA.1 is accepted,** `Overhaul.md`'s open item "levels, costs and times" needs a first set of provisional values. They are tuned on G0.
 
@@ -198,7 +198,7 @@ Then **gate G1B**, "through the charter" (D141):
 
 | Gate | Pass | Change course |
 |---|---|---|
-| **G1B** Through the charter, B, in real time through weeks 2 and 3 of the run A began, and week 4 measured (D212) | Each player returns on at least 5 of 7 days without being asked, through week 2 and through week 3, as G0 asks of week 1; and each player founds a governed colony by day 28. | D158: more than about 1 visit in 5 empty in week 2 or in week 3 sends the stream of opportunities and the governor's requests back for revision before more is built. The empty visits of week 2, about 1 in 10 in the model (3.1), are checked against SB.12's logs, and are not a pass criterion. |
+| **G1B** Through the charter, B, in real time through weeks 2 and 3 of the run A began, and week 4 measured (D212); whole in section 15 | Each player returns on at least 5 of 7 days without being asked, through week 2 and through week 3, as G0 asks of week 1; and each player founds a governed colony by day 28. | D158: more than about 1 visit in 5 empty in week 2 or in week 3 sends the stream of opportunities and the governor's requests back for revision before more is built. The empty visits of week 2, about 1 in 10 in the model (3.1), are checked against SB.12's logs, and are not a pass criterion. |
 
 ---
 
@@ -795,7 +795,19 @@ A settlement that is captured, scuttled or sacked, or a home that is plundered, 
 
 The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.md](Reviews/2026-12-04/MvpValidationPlan.md), which was written for a route with a paper and a console stage; what survives of it is here. The thresholds are judgement, not measurement; the owner changes any he disagrees with before the gate is played and not after.
 
-**What is logged**, from S4.9 onward, in the run folder:
+**G0 and G1B, whole.** These are the two gates the plan plays (D183). Section 2's rows hold their pass and change of course; this table holds the whole of each, and the debriefs follow it. One test plays both: G0's newcomer plays stages A and B as one run through day 28, judged against both gates (D237).
+
+| | **G0** The first week, A, days 1 to 7 | **G1B** Through the charter, B, weeks 2 to 4 |
+|---|---|---|
+| Who plays | The owner and at least one newcomer who has not read the design (D119). The unaided first session is judged on the newcomer alone. | G0's players, on the run G0 began (D159, D237). A player who missed G0 starts at day 1 on the same build. |
+| The build | One build, cut at item C-13 of `Plan.md`. A's save format is fixed by it, and SB.2's fixture is written by it (D142, D237). From G0's first day to G1B's close nothing goes into it (`Plan.md`, section 5). | The same build as G0. A run goes on past day 28 (D268). |
+| What is logged | `Visits.csv`, with each visit's two answers, "Did you want this visit?" and whether the player wants the next; `MapUse.csv` (D225); the `first-session` row of `Milestones.csv`; `Choices.csv`; `Events.log` beside `Beliefs.log`. `Tools/G0Report` prints days returned, visits a day and the median visit by day (ADR-038). | G0's logs, and SB.12's: the empty visits by week through day 28, counted from the decisions the seat sent in each; the `colony-founded` row; a row of `Choices.csv` for each request sent, altered, refused or granted; the pause between builds (D155). `Tools/G0Report --weeks` prints them by week (ADR-038, "Extended: the weeks of B"). |
+| Pass | Each player returns on at least 5 of the 7 days without being asked, and the visits a day hold steady from the first three days to the last three; and a newcomer finishes the first session, three things in flight and one standing answer (D50), with only the hints in the game (D116). | Each player returns on at least 5 of 7 days without being asked, through week 2 and through week 3; and each founds a governed colony by day 28 (D141, D212). A founding outside a visit takes the day the player's calendar gave it (D258). |
+| Change of course | The median visit on day 4 is longer than 10 minutes: the build queue and the rail are revisited before B (D116, D168). | More than about 1 visit in 5 empty in week 2 or in week 3: the stream of opportunities and the governor's requests are revisited before more is built (D158). The empty visits are read from SB.12's logs (D263). |
+| Measured, and not a criterion | Visit length (D116). Whether every visit ends with something in motion (D116's set-aside). Whether besieged players stop returning, for the siege's tuning (D172). Beside D158's count, the answers to "Did you want this visit?" and whether a card or the player began each order (D264; the origin of every order is logged once C-01 is in). | The share of empty visits, about 1 in 10 in week 2 in the model (D141's set-aside). Week 4 (D212). D264's lines, as at G0. Who was away between day 24 and day 26, when the raid on the colony fell (D267). Whether the freighter, its research and the supply rule earned their place in B (`Overhaul.md` 3.1). The three answers for the stage after B's aim (D268): whether players changed anything at the colony between the raid's sighting and its landing, read from the logs; what they answer to "What will you do next week?"; and week 4's visits holding a decision that is not a stream card, beside the model's 9 to 15 of 28. |
+| The debrief | Below (D188), with questions 17 and 18. | Below, written for G1B. |
+
+**What is logged for G1 and G2**, from S4.9 onward, in the run folder:
 
 - `Visits.csv`: start, end, length, entries shown, actions taken; expected reports that landed since the last visit; whether the expected list or the timeline was opened with nothing to decide; and the two questions asked at the end of every visit.
 - `Choices.csv`: every response, chosen or applied; whether it began from a report or from the player; whether it was decided in person or by doctrine; the window from sighting to act-by; whether an order could have arrived in time, and whether it could have with the delay off; the thrust chosen and the alternatives; whether the standing answer was the governor's default.
@@ -832,8 +844,18 @@ The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.
 14. **New.** What did you do in a visit with nothing to decide? Was a visit ever longer than you wanted? (The change-course line: a median visit over 10 minutes by day 4, D168.)
 15. **New, only if Cradle was besieged.** Did the siege make you want to come back, or keep you away? (D172: G0's logs are to show whether besieged players stop returning.)
 16. **New.** Did the day-9 raid's outcome feel like the result of what you built in week 1, or like luck? The margin is knife-edge: in the model, Veil founded about 2 hours later (D195) turns a balanced player's week from losing nothing to losing a guard (`Overhaul.md` 3.1). Does a margin that thin matter to a player, or is it invisible?
+17. **New.** When the scout was sighted on day 3, by when did you think an answer was needed? (The act-by rule is confirmed or replaced on the answers, 3.11.)
+18. **New, asked first.** What did you want to find out? It is asked before any question that names the raiders (D275; `Game/Story.md`, section 6).
 
 None of G2's eleven is dropped outright. Questions 4, 6, 8 and 9 lose their Arden specifics: the Pale and Vesper, the response catalogue, the raid plans' losses, and "the first loss".
+
+**G1B's debrief.** Written for the first time here, from the review of 14 December 2026 (P-19, P-14). It is asked once, when G1B closes, of each player, with the logs of the table above as the evidence. Question 1 is asked first and of the newcomer only, since the owner knows the two candidate aims.
+
+1. **New, asked first, newcomer only.** What will you do next week? (The second of the three answers for the aim, D268. It is asked before any question that names the raiders' base or Tessaly Reach.)
+2. **New.** When the raid on Marrow was sighted, what did you expect to lose there? Did you change anything at the colony before it landed? (Read beside the logs for the first of the three answers, and for who was away, D267.)
+3. **New.** When the raid on Marrow was sighted, by when did you think an answer was needed? (The act-by rule of 3.11, as G0's question 17 asks it of the scout.)
+4. **Adapted from G0's 7.** What were you trying to achieve in weeks 2 and 3?
+5. **Adapted from G0's 14.** What did you do in a visit with nothing to decide? (D158's count, read beside the player's answers to "Did you want this visit?", D264.)
 
 **The debrief, written for G2** and the Ruler's Desk at Arden. It is kept as written, and is not G0's: G0's is above (D188). It opens the raid plans, reads `Events.log` beside `Beliefs.log`, and answers, with the logs as the evidence:
 
