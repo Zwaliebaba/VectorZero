@@ -1,6 +1,6 @@
 # ADR-051 — Detail by approach
 
-Status: accepted, 10 December 2026, with PR 3 of `Design/Overhaul.md` 2.19; amended 14 December 2026 for a raid's tag (D284), and for the story's planted line on a contact's card (C-11). It builds on ADR-049's camera and ADR-050's continuous map. It replaces 2.18's fold by a 3 px gap on the screen.
+Status: accepted, 10 December 2026, with PR 3 of `Design/Overhaul.md` 2.19; amended 14 December 2026 for a raid's tag (D284), and for the story's planted line on a contact's card (D288). It builds on ADR-049's camera and ADR-050's continuous map. It replaces 2.18's fold by a 3 px gap on the screen.
 
 **Superseded in part, 10 December 2026, by D236.** The owner ended the fold after a playtest of main: every moon is drawn at every zoom, where it is. The fold, its weight, its latch and the pips below are gone, and `AFoldSwitchesOnceUnderAWobble`, `FoldIsTurnInvariant`, `NoMoonsWeightJumpsInAStep` and `PipsStandApartOrMerge` with them. The tag corner and room latches, the ring and sphere fades and the star's hand-off stand. A moon drawn inside its primary's 9 mm target now means the primary to a tap (`SystemScene::Huddled`), and `APickChangesOnceInAOneWayPinch` holds the one change through that test instead. See `Design/Overhaul.md` 2.19, "After the playtest of main".
 
