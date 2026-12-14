@@ -75,7 +75,7 @@ None of these changes the save. The order is the producer's from the review, and
 | C-04 | The three hints open on the action they name; the phone's Lab sheet draws every branch | P-13; D283 | screens | | done, `claude/plan-c04` |
 | C-05 | Offers in a group of their own, uncounted | P-04; D265; D290 | screens | C-01, C-03 | done, on `claude/plan-c05` |
 | C-06 | The siege's card for its whole length, and one for the recovery; the raid in words on the map | P-08; D163; D284 | screens | | done, on `claude/plan-c06` |
-| C-07 | A line for a survey's result and for a settler's landing | P-06 | screens | | open |
+| C-07 | A line for a survey's result and for a settler's landing | P-06; D291 | screens | | done, on `claude/plan-c07` |
 | C-08 | The raid that never came: a lost contact is not read as inbound (D55 as amended) | defect | the core | before the cut, or not until G1B has closed | done, `claude/plan-c08` |
 | C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12; D289 | screens | | done, on `claude/plan-c09` |
 | C-10 | The Lab lists only the items whose rule exists | P-02; D266; D287 | screens | | done, `claude/plan-c10` |

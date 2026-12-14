@@ -5,18 +5,23 @@
 #include "BaseFixture.h"
 #include "BaseModel.h"
 #include "BaseScreen.h"
+#include "BodyCard.h"
 #include "ChamberlainHint.h"
 #include "ChamberlainRail.h"
 #include "DesignTokens.h"
 #include "DrawList.h"
 #include "EventRail.h"
+#include "FirstReport.h"
 #include "Flight.h"
 #include "Input.h"
 #include "Layout.h"
+#include "Ledger.h"
+#include "LightDelay.h"
 #include "Message.h"
 #include "OpportunityOffer.h"
 #include "OpportunityRail.h"
 #include "Order.h"
+#include "OutcomeRail.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
 #include "RaidHours.h"
@@ -3168,6 +3173,117 @@ public:
       Assert::IsFalse(harness.ShowsStarting(L"Upgrade to") || harness.Shows(L"Add to build queue") || harness.Shows(L"Cancel build"),
                       std::to_wstring(site).c_str());
       static_cast<void>(harness.TapClose("site-sheet"));
+    }
+  }
+};
+
+// The outcome of an order on the rail (P-06, C-07): a seat at Cradle that has heard surveys and a
+// settler's landing.
+TEST_CLASS(OutcomeRailTests)
+{
+public:
+  TEST_METHOD(ASurveysResultIsALineInTheNews)
+  {
+    // C-07: "Veil surveyed", with what it found: its sites free in the home group, unclaimed outside
+    // it, or held by another power. A body the seat's own empire holds tells it nothing new.
+    namespace Cl = CommonLogic;
+    const Cl::StarSystem valen = Cl::MakeSystem(Cl::SystemKind::Valen);
+    const Cl::BodyId cradle = valen.FindBody("Cradle").value_or(Cl::BodyId{});
+    const Cl::BodyId veil = valen.FindBody("Veil").value_or(Cl::BodyId{});
+    const Cl::BodyId marrow = valen.FindBody("Marrow").value_or(Cl::BodyId{});
+    Cl::SeatBrief brief;
+    brief.system = Cl::SystemKind::Valen;
+    brief.empire = Cl::EmpireId{0};
+    Cl::PlaceView view;
+    const SimTime heard = SimTime::Start() + SimDuration::Hours(30);
+    const auto hear = [&](Cl::BodyId _body, std::optional<Cl::EmpireId> _settledBy, SimTime _at)
+    {
+      Cl::Message message;
+      message.payload = Cl::SurveyReport{_body, _at - SimDuration::Minutes(10), _settledBy};
+      view.Receive(message, _at);
+    };
+    hear(veil, std::nullopt, heard);
+    hear(marrow, std::nullopt, heard + SimDuration::Hours(1));
+    hear(cradle, Cl::EmpireId{0}, heard);
+    GameApp::SeatFeed feed;
+    feed.view = &view;
+    feed.brief = &brief;
+    feed.system = &valen;
+    feed.now = heard + SimDuration::Hours(2);
+    feed.location = {cradle, std::nullopt};
+
+    const std::vector<RailItem> items = GameApp::OutcomeRailItems(feed, feed.startSinceMonday);
+    Assert::AreEqual(std::size_t{2}, items.size(), L"None for the seat's own body");
+    const auto veilLine = std::ranges::find(items, std::wstring_view(L"Veil surveyed"), &RailItem::title);
+    Assert::IsTrue(veilLine != items.end());
+    if (veilLine != items.end())
+    {
+      Assert::IsTrue(veilLine->section == RailSection::News);
+      Assert::AreEqual(GameApp::FreeSitesText() + L".", veilLine->detail);
+      Assert::IsTrue(veilLine->at == heard, L"When its light reached the seat");
+      Assert::IsTrue(veilLine->jump.kind == GameApp::RailJump::Kind::Place && veilLine->jump.body == veil);
+    }
+    const auto marrowLine = std::ranges::find(items, std::wstring_view(L"Marrow surveyed"), &RailItem::title);
+    Assert::IsTrue(marrowLine != items.end() && marrowLine->detail == L"Unclaimed.", L"Outside the home group");
+
+    hear(veil, Cl::EmpireId{1}, heard + SimDuration::Hours(1));
+    const std::vector<RailItem> held = GameApp::OutcomeRailItems(feed, feed.startSinceMonday);
+    const auto heldLine = std::ranges::find(held, std::wstring_view(L"Veil surveyed"), &RailItem::title);
+    Assert::IsTrue(heldLine != held.end() && heldLine->detail == L"Settled by another power.");
+  }
+
+  TEST_METHOD(ASettlersLandingIsALineInTheNews)
+  {
+    // C-07, D50, D193: "Settler landed at Marrow", dated when the news can reach the seat, the light
+    // from Marrow at the landing, not the landing itself; before then it is not news. Marrow is far,
+    // so the two differ by minutes.
+    namespace Cl = CommonLogic;
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    Cl::OutpostReport report = fixture.Report();
+    const Cl::StarSystem valen = Cl::MakeSystem(Cl::SystemKind::Valen);
+    const Cl::BodyId cradle = valen.FindBody("Cradle").value_or(Cl::BodyId{});
+    const Cl::BodyId veil = valen.FindBody("Veil").value_or(Cl::BodyId{});
+    const Cl::BodyId marrow = valen.FindBody("Marrow").value_or(Cl::BodyId{});
+    const SimTime landed = report.asOf + SimDuration::Hours(5);
+    report.body = cradle;
+    report.asOf = landed;
+    report.fleet.push_back({8, Cl::ShipKind::Settler, Cl::ShipStatus::Founding, marrow, marrow,
+                            landed + SimDuration::Days(Cl::FOUND_BUILD_DAYS), Cl::ShipErrand::Found});
+    report.fleet.push_back({7, Cl::ShipKind::Survey, Cl::ShipStatus::Docked, veil, veil, std::nullopt, Cl::ShipErrand::Survey});
+    Cl::SeatBrief brief;
+    brief.system = Cl::SystemKind::Valen;
+    Cl::PlaceView view;
+    Cl::Message message;
+    message.payload = report;
+    view.Receive(message, landed);
+    GameApp::SeatFeed feed;
+    feed.view = &view;
+    feed.brief = &brief;
+    feed.system = &valen;
+    feed.location = {cradle, std::nullopt};
+    const Cl::Vec2 from = valen.BodyPositionAt(marrow, landed.InSeconds());
+    const SimTime heard =
+      Cl::ArrivalAtReceiver(
+        from, landed, [&](double _seconds) { return feed.location.PositionAt(valen, _seconds); }, feed.delayScaleHundredths)
+        .arrival;
+    Assert::IsTrue(heard - landed > SimDuration::Minutes(1), L"Marrow's light is long");
+
+    feed.now = heard - SimDuration::Minutes(1);
+    Assert::IsTrue(GameApp::OutcomeRailItems(feed, feed.startSinceMonday).empty(), L"Not news before its light reaches the seat");
+
+    feed.now = heard + SimDuration::Hours(1);
+    const std::vector<RailItem> items = GameApp::OutcomeRailItems(feed, feed.startSinceMonday);
+    Assert::AreEqual(std::size_t{1}, items.size(), L"The settler only");
+    if (!items.empty())
+    {
+      Assert::AreEqual(std::wstring(L"Settler landed at Marrow"), items.front().title);
+      Assert::IsTrue(items.front().section == RailSection::News && items.front().at == heard);
+      Assert::IsTrue(items.front().jump.kind == GameApp::RailJump::Kind::Place && items.front().jump.body == marrow);
+      // Marrow is far: its first report comes by the daily summary, at the hour Next news gives it (C-03).
+      const std::optional<SimTime> first = GameApp::FirstReportAt(feed, marrow);
+      Assert::IsTrue(first.has_value(), L"A far colony's first report");
+      Assert::AreEqual(L"First report about " + GameApp::DayClockText(first.value_or(SimTime{}), feed.startSinceMonday) + L".",
+                       items.front().detail);
     }
   }
 };
