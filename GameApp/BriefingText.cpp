@@ -40,6 +40,61 @@ using CommonLogic::Response;
   return reading != nullptr ? &reading->report.situation : nullptr;
 }
 
+/// How a raid that is over ended, read from the situations its card folds (the owner's answer of 14
+/// December 2026): its siege, if one was laid; help sent to the siege's place; and the answer to the
+/// unknown ships at the place they struck. The view keeps no record of a fight, so nothing here
+/// claims one.
+struct RaidEnding
+{
+  const CommonLogic::Situation* siege = nullptr;   // the raid's siege that ended last
+  const CommonLogic::Situation* help = nullptr;    // help sent to the siege's place
+  const CommonLogic::Situation* inbound = nullptr; // the unknown ships at the siege's place, or else the first place
+  bool boughtOff = false;
+};
+
+[[nodiscard]] RaidEnding EndingOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed)
+{
+  RaidEnding ending;
+  std::vector<const CommonLogic::Situation*> members;
+  for (const std::size_t index : _card.situations)
+  {
+    if (const CommonLogic::SituationReading* reading = ReadingAt(_feed, index); reading != nullptr)
+    {
+      members.push_back(&reading->report.situation);
+    }
+  }
+  for (const CommonLogic::Situation* situation : members)
+  {
+    if (situation->about.kind == CommonLogic::SituationKind::SettlementUnderAssault &&
+        (ending.siege == nullptr || situation->ended > ending.siege->ended))
+    {
+      ending.siege = situation;
+    }
+  }
+  for (const CommonLogic::Situation* situation : members)
+  {
+    const bool atSiege = ending.siege != nullptr && situation->about.subject == ending.siege->about.subject;
+    if (situation->about.kind == CommonLogic::SituationKind::UnknownContactInbound &&
+        (ending.inbound == nullptr || (atSiege && ending.inbound->about.subject != ending.siege->about.subject)))
+    {
+      ending.inbound = situation;
+    }
+    if (situation->about.kind == CommonLogic::SituationKind::SettlementThreatened && atSiege &&
+        (situation->applied == Response::RelieveAtOnce || situation->applied == Response::RelieveWhenTheClockStarts))
+    {
+      ending.help = situation;
+    }
+  }
+  ending.boughtOff = ending.siege != nullptr && ending.siege->applied == Response::BuyThemOff;
+  return ending;
+}
+
+/// Who chose an answer: the seat's order, or standing orders.
+[[nodiscard]] std::wstring_view ChosenBy(const CommonLogic::Situation& _situation) noexcept
+{
+  return _situation.byOrder ? L"your order" : L"standing orders";
+}
+
 [[nodiscard]] std::wstring CardTitleOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed)
 {
   const std::wstring region = RegionName(_feed, _card.region);
@@ -48,7 +103,16 @@ using CommonLogic::Response;
   case CommonLogic::CardKind::Raid:
     return std::format(L"Unknown ships heading for {}", region);
   case CommonLogic::CardKind::RaidOver:
-    return std::format(L"Raid on {}: over{}", region, _card.sacked ? L" \u2014 sacked" : L"");
+  {
+    const std::span<const CommonLogic::LastTransmissionReading> last = _feed.view->LastTransmissions();
+    if (_card.lost && _card.lastTransmission < last.size())
+    {
+      return std::format(L"Raid on {}: over \u2014 {} lost", region,
+                         BodyName(*_feed.system, last[_card.lastTransmission].transmission.settlement));
+    }
+    return std::format(L"Raid on {}: over{}", region,
+                       _card.sacked ? L" \u2014 sacked" : (EndingOf(_card, _feed).boughtOff ? L" \u2014 bought off" : L""));
+  }
   case CommonLogic::CardKind::LastTransmission:
   {
     const std::span<const CommonLogic::LastTransmissionReading> last = _feed.view->LastTransmissions();
@@ -135,6 +199,47 @@ std::wstring SackText(const CommonLogic::LastTransmission& _sack, const CommonLo
   }
   return std::format(L"{} was sacked at {}: the raiders took {}, and left.", BodyName(_system, _sack.settlement), when,
                      took.empty() ? std::wstring(L"nothing") : took);
+}
+
+std::wstring RaidOverBody(const CommonLogic::BriefingCard& _card, const SeatFeed& _feed,
+                          std::optional<CommonLogic::SimDuration> _startSinceMonday)
+{
+  const auto when = [&](CommonLogic::SimTime _time)
+  { return _startSinceMonday.has_value() ? ClockText(_time, _feed.now, *_startSinceMonday) : ClockText(_time, _feed.now); };
+  const auto place = [&](const CommonLogic::Situation& _situation) { return SubjectText(*_feed.system, _situation.about, _feed.view); };
+  const auto answered = [&](const CommonLogic::Situation* _situation)
+  {
+    return _situation != nullptr && _situation->applied.has_value()
+             ? std::format(L" {} at {}, by {}.", Capitalized(std::wstring(AnswerVerb(*_situation->applied))), place(*_situation),
+                           ChosenBy(*_situation))
+             : std::wstring();
+  };
+  const std::wstring ended = _card.ended.has_value() ? std::format(L" It ended at {} there.", when(*_card.ended)) : std::wstring();
+  const RaidEnding ending = EndingOf(_card, _feed);
+
+  // A sack at home, or a settlement fallen or scuttled: its last transmission tells the end.
+  const std::span<const CommonLogic::LastTransmissionReading> last = _feed.view->LastTransmissions();
+  if ((_card.sacked || _card.lost) && _card.lastTransmission < last.size())
+  {
+    const CommonLogic::LastTransmission& transmission = last[_card.lastTransmission].transmission;
+    const std::wstring told = _card.sacked ? SackText(transmission, *_feed.system, _feed.now, _startSinceMonday)
+                                           : std::format(L"{} {} at {} there.", BodyName(*_feed.system, transmission.settlement),
+                                                         transmission.scuttled ? L"was scuttled" : L"fell", when(transmission.fell));
+    return told + answered(ending.siege);
+  }
+  if (ending.boughtOff)
+  {
+    return std::format(L"Bought off at {}, by {}.", place(*ending.siege), ChosenBy(*ending.siege)) + ended;
+  }
+  if (ending.siege != nullptr && ending.help != nullptr)
+  {
+    return std::format(L"The siege of {} was lifted; relief went, by {}.", place(*ending.siege), ChosenBy(*ending.help)) + ended;
+  }
+  if (ending.siege != nullptr)
+  {
+    return std::format(L"The siege of {} was lifted.", place(*ending.siege)) + answered(ending.siege) + ended;
+  }
+  return L"No siege was laid." + answered(ending.inbound) + ended;
 }
 
 std::wstring SituationTitle(CommonLogic::SituationKind _kind, std::wstring_view _subject, std::wstring_view _region)
@@ -304,13 +409,9 @@ CardText CardTextOf(const CommonLogic::BriefingCard& _card, const SeatFeed& _fee
                               ClockText(transmission.fell, _feed.now));
     }
   }
-  else if (_card.kind == CommonLogic::CardKind::RaidOver && _card.sacked && _card.lastTransmission < _feed.view->LastTransmissions().size())
+  else if (_card.kind == CommonLogic::CardKind::RaidOver)
   {
-    text.body = SackText(_feed.view->LastTransmissions()[_card.lastTransmission].transmission, *_feed.system, _feed.now, std::nullopt);
-  }
-  else if (_card.kind == CommonLogic::CardKind::RaidOver && _card.ended.has_value())
-  {
-    text.body = std::format(L"Standing orders met it. It ended at {} there.", ClockText(*_card.ended, _feed.now));
+    text.body = RaidOverBody(_card, _feed, std::nullopt);
   }
   else if (situation != nullptr && brief != nullptr)
   {

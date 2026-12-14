@@ -306,15 +306,19 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
       }
       return false;
     };
-    // D167: a siege that ended with a sack at home, the raiders gone with what they took. The sack is
-    // the end of the raid's story, so its last transmission is told on the raid's card, not its own.
+    // D167: a siege that ended with a sack at home, the raiders gone with what they took. And, as the
+    // owner answered on 14 December 2026, a settlement of the raid fallen or scuttled while it went on,
+    // whether or not the raid went on from there. Either is the end of the raid's story, so its last
+    // transmission is told on the raid's card, not its own.
     std::optional<std::size_t> sack;
     const std::span<const LastTransmissionReading> transmissions = _view.LastTransmissions();
-    for (std::size_t index = 0; index < transmissions.size() && siegeEnded.has_value(); ++index)
+    for (std::size_t index = 0; index < transmissions.size(); ++index)
     {
       const LastTransmission& transmission = transmissions[index].transmission;
-      if (transmission.plundered && transmission.fell == *siegeEnded &&
-          std::ranges::find(places, static_cast<std::uint32_t>(transmission.settlement.index)) != places.end())
+      const bool atPlace = std::ranges::find(places, static_cast<std::uint32_t>(transmission.settlement.index)) != places.end();
+      const bool sacked = transmission.plundered && siegeEnded.has_value() && transmission.fell == *siegeEnded;
+      const bool lost = !transmission.plundered && transmission.fell >= *first && transmission.fell <= *last;
+      if (atPlace && (sacked || lost))
       {
         sack = index;
       }
@@ -337,7 +341,8 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
     folded.ended = last;
     if (sack.has_value())
     {
-      folded.sacked = true;
+      folded.sacked = transmissions[*sack].transmission.plundered;
+      folded.lost = !folded.sacked;
       folded.lastTransmission = *sack;
     }
     for (const BriefingCard& card : _handled)
@@ -369,9 +374,10 @@ void FoldRaidsOver(const PlaceView& _view, std::vector<BriefingCard>& _decisions
       const auto [again, tail] = std::ranges::unique(together->situations);
       together->situations.erase(again, tail);
       together->ended = std::max(together->ended.value_or(*last), *last);
-      if (folded.sacked)
+      if (folded.sacked || folded.lost)
       {
-        together->sacked = true;
+        together->sacked = folded.sacked;
+        together->lost = folded.lost;
         together->lastTransmission = folded.lastTransmission;
       }
       continue;
