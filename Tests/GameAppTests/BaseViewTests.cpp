@@ -804,6 +804,51 @@ public:
     Assert::IsTrue(spent.has_value() && spent->spent && spent->line.empty());
   }
 
+  TEST_METHOD(TheFirstInboundRaidCarriesTheStorysPlantedLine)
+  {
+    // C-11 (Game/Story.md, section 6): the one planted line rides on the first inbound raid the seat
+    // heard of, the day-3 scout, and on no raid after it.
+    RaidBench bench;
+    constexpr std::wstring_view PLANTED = L"It answers with the call sign of a ship of the first expedition.";
+    Assert::AreEqual(std::wstring(PLANTED), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).planted);
+
+    constexpr CommonLogic::ForceId SECOND{2};
+    CommonLogic::Situation later = bench.situation;
+    later.id = bench.situation.id + 1;
+    later.contact = SECOND;
+    later.opened = bench.situation.opened + SimDuration::Days(6);
+    later.actBy = later.opened + SimDuration::Hours(32);
+    bench.Hear(later);
+    bench.later = later.opened + SimDuration::Minutes(10);
+    const std::optional<GameApp::RaidTag> second = GameApp::RaidWords(bench.Feed(), SECOND);
+    Assert::IsTrue(second.has_value() && second->name == L"RAIDERS");
+    Assert::IsTrue(second.value_or(GameApp::RaidTag{}).planted.empty(), L"A later raid carries no planted line");
+    Assert::AreEqual(std::wstring(PLANTED), GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).planted);
+  }
+
+  TEST_METHOD(TheFirstHintCarriesThePremiseUntilAnOrderIsSent)
+  {
+    // C-11 (D277; Game/Story.md, section 6): the premise is read on the first hint, while nothing has
+    // yet been ordered, so that it needs no saved flag; the first order sent retires it.
+    RaidBench bench;
+    CommonLogic::ChamberlainHint first;
+    first.kind = CommonLogic::HintKind::FirstBuild;
+    first.point = CommonLogic::HintPoint::Module;
+    first.module = CommonLogic::ModuleKind::Shipyard;
+    constexpr std::wstring_view HOW = L"On a free site. It builds ships, starting with a survey ship.";
+    const RailItem before = GameApp::HintRailItem(first, bench.Feed(), RaidBench::START);
+    Assert::AreEqual(std::wstring(L"Your first build: a Shipyard"), before.title);
+    Assert::IsTrue(before.detail.starts_with(L"You are not the first to come to Valen. An expedition came before you and never sent "
+                                             L"word home. Its ships are still out there, dark, where they stopped. "));
+    Assert::IsTrue(before.detail.ends_with(HOW));
+
+    CommonLogic::Order order;
+    order.id = 1;
+    order.kind = CommonLogic::OrderKind::AnswerRequest;
+    bench.view.Record(order, {});
+    Assert::AreEqual(std::wstring(HOW), GameApp::HintRailItem(first, bench.Feed(), RaidBench::START).detail);
+  }
+
   TEST_METHOD(ASiegesSackAndOutputsReturnFollowFromWhatTheSeatHeard)
   {
     // C-06: the hour the raiders take the stores is the siege's start and the home's 7-day clock; the

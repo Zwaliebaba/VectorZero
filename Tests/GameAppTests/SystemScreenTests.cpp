@@ -1922,6 +1922,10 @@ public:
     Assert::IsTrue(contact.has_value() && contact->subject == GameApp::CardSubject::Contact);
     Assert::IsTrue(contact.has_value() && contact->answer.has_value() && contact->answer->kind == GameApp::RailJump::Kind::Answer);
     Assert::IsTrue(contact.has_value() && contact->when.starts_with(L"Decide by"), L"Its decide-by, as the rail says it");
+    // The story's one planted line, on the first inbound raid (C-11): on its card, drawn whole.
+    constexpr std::wstring_view PLANTED = L"It answers with the call sign of a ship of the first expedition.";
+    Assert::AreEqual(std::wstring(PLANTED), contact.has_value() ? contact->planted : std::wstring());
+    Assert::IsTrue(bench.Shows(PLANTED), L"The planted line is drawn on the card");
     static_cast<void>(bench.Tap(L"Answer"));
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering, L"Answered where the rail answers it: Cradle's planet screen");
   }
