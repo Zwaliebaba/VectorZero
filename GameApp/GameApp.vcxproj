@@ -215,6 +215,7 @@
     <ClInclude Include="PlainWords.h" />
     <ClInclude Include="PlanSheet.h" />
     <ClInclude Include="RaidRail.h" />
+    <ClInclude Include="OutcomeRail.h" />
     <ClInclude Include="RequestRail.h" />
     <ClInclude Include="RequestSheet.h" />
     <ClInclude Include="RunFile.h" />
@@ -276,6 +277,7 @@
     <ClCompile Include="PlainWords.cpp" />
     <ClCompile Include="PlanSheet.cpp" />
     <ClCompile Include="RaidRail.cpp" />
+    <ClCompile Include="OutcomeRail.cpp" />
     <ClCompile Include="RequestRail.cpp" />
     <ClCompile Include="RequestSheet.cpp" />
     <ClCompile Include="RunFile.cpp" />

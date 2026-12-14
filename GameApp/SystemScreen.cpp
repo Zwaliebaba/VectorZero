@@ -6,6 +6,7 @@
 #include "DesignTokens.h"
 #include "EventRail.h"
 #include "OpportunityRail.h"
+#include "OutcomeRail.h"
 #include "RaidRail.h"
 #include "RequestRail.h"
 #include "LightDelay.h"
@@ -430,6 +431,9 @@ SystemScreenResult SystemScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, 
   // The chamberlain's hints (D118, SA.7): the seat's, read from its whole view.
   std::vector<RailItem> hints = ChamberlainRailItems(_feed, start);
   m_raids.insert(m_raids.end(), std::make_move_iterator(hints.begin()), std::make_move_iterator(hints.end()));
+  // The outcome of the seat's orders: a survey's result and a settler's landing (P-06, C-07).
+  std::vector<RailItem> outcomes = OutcomeRailItems(_feed);
+  m_raids.insert(m_raids.end(), std::make_move_iterator(outcomes.begin()), std::make_move_iterator(outcomes.end()));
 
   // The home group: the home base's group, or, before any base, the seat's.
   if (!m_panes.empty() && m_panes.front().body.index < system.BodyCount())
