@@ -30,11 +30,14 @@ struct RaidTag
   std::wstring name;  // "RAIDERS"
   std::wstring line;  // "inbound for Cradle · Day 4 09:42", "besieging Cradle"; empty once over
   bool spent = false; // the raid is over: its course and corridor are no longer drawn
+  // The story's one planted line (C-11, Game/Story.md section 6), on the first inbound raid the seat
+  // heard of and no other: "It answers with the call sign of a ship of the first expedition."
+  std::wstring planted;
 };
 
 /// The words the system map tells _contact's raid in, if it raised one the seat heard of: the one
-/// place they are made, which C-11 extends for the first inbound raid. Nothing for a contact that
-/// raised no raid.
+/// place they are made, with the story's planted line for the first inbound raid (C-11). Nothing for
+/// a contact that raised no raid.
 [[nodiscard]] std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _contact);
 
 /// The home base's line on the system map (C-06): "home base · live", "home base · under siege since

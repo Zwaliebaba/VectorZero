@@ -23,6 +23,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace GameApp
@@ -203,6 +204,28 @@ using CommonLogic::SimTime;
                      _recovery.scuttled ? L"The stores were burned." : L"The raiders took the stores above the reserve.");
 }
 
+/// The story's one planted line (C-11, D275, D277; Game/Story.md section 6): a signal the seat's
+/// sensor received, so it says nothing the seat could not know.
+constexpr std::wstring_view FIRST_EXPEDITION_LINE = L"It answers with the call sign of a ship of the first expedition.";
+
+/// The contact of the first inbound raid the seat heard of: the unknown contact whose situation
+/// opened first. On the first week it is the day-3 scout (D184).
+[[nodiscard]] std::optional<CommonLogic::ForceId> FirstRaidContact(const SeatFeed& _feed)
+{
+  std::optional<CommonLogic::ForceId> first;
+  std::optional<SimTime> opened;
+  for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
+  {
+    const CommonLogic::Situation& situation = reading.report.situation;
+    if (situation.about.kind == CommonLogic::SituationKind::UnknownContactInbound && (!opened.has_value() || situation.opened < *opened))
+    {
+      first = situation.contact;
+      opened = situation.opened;
+    }
+  }
+  return first;
+}
+
 } // namespace
 
 std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _contact)
@@ -240,6 +263,10 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
   }
   RaidTag tag;
   tag.name = L"RAIDERS";
+  if (FirstRaidContact(_feed) == _contact)
+  {
+    tag.planted = FIRST_EXPEDITION_LINE;
+  }
   if (inbound != nullptr)
   {
     const CommonLogic::BodyId place{static_cast<std::uint16_t>(inbound->about.subject)};

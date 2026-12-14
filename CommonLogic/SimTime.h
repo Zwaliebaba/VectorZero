@@ -194,4 +194,14 @@ private:
 /// A negative span is the same text after a minus sign.
 [[nodiscard]] std::string FormatDuration(SimDuration _duration);
 
+/// The first moment after _now that is a whole number of _interval from the start of the run: when a
+/// far region's daily summary goes (D51), and a trader calls. A shared rule, so that the client can
+/// tell when the summary it waits for is sent (C-03).
+[[nodiscard]] constexpr SimTime NextOnTheHour(SimTime _now, SimDuration _interval) noexcept
+{
+  const std::int64_t interval = _interval.InMilliseconds();
+  const std::int64_t since = (_now - SimTime::Start()).InMilliseconds();
+  return SimTime::Start() + SimDuration::Milliseconds((since / interval + 1) * interval);
+}
+
 } // namespace CommonLogic
