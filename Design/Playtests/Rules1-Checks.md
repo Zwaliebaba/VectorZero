@@ -178,7 +178,7 @@ The ten-day figures, the other strengths and the other streams were taken with a
 
 ## Relief on the scripted nights (D56)
 
-**The question.** D56 offers relief as two answers, *relieve at once* and *relieve when the clock starts*, and D271 keeps it provisional on the scripted nights. The set above never asks it: Vesper Works is its region's governor, so no relief is raised there. This set does, for Plan item N-11. It records what each answer did; whether that confirms D56 is the owner's call, and nothing here changes D56's state.
+**The question.** D56 offers relief as two answers, *relieve at once* and *relieve when the clock starts*, and D271 keeps it provisional on the scripted nights. The set above never asks it: Vesper Works is its region's governor, so no relief is raised there. This set does, for Plan item N-11. It records what each answer did. Whether that confirmed D56 was the owner's call, and the owner confirmed it on 14 December 2026 (D281).
 
 **The world.** The same desk, seed 20261205, stream 100, convoys sailing. The raid is on the Home group: a raider lights its drives at Ashfall on Tuesday at about 12:00 and flies 4.4 days at 1 g to **Brask**, an unguarded outpost with a 24-hour clock, or to **Tuve**, developed, with a 72-hour clock. Home's reserve, the Home Squadron of 6 and the escort of 2, is at Halla, 3.55 hours from Brask and 4.52 from Tuve. It counts 8, 9 dug in, and at one and a half to one goes against a contact counted up to 12. The raid's line reads as inbound to Brask and to Tuve alike, so a raid on Tuve is, to relief at once, the feint D56 names.
 

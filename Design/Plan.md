@@ -42,6 +42,7 @@ The owner answered the review's first eleven questions and three more, and later
 | D276 | This file is the one live plan. Q-12 to Q-20 are answered at the gates. | here |
 | D277 | The premise is the wreck: a first expedition died under Valen, and the raiders killed it. | `Game/Story.md` |
 | D278 | D247, D255 and D256 are confirmed by the owner. | `GameDesign.md`, at each |
+| D281 | D280 and D56 are confirmed by the owner; D56 is no longer provisional. | `GameDesign.md`, at D56; ADR-038 |
 
 ## 3. Band N: now, in documents and tools
 
@@ -59,7 +60,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-08 | The pacing model: the crash at `Model.py:888` mended; the classes of a visit printed beside D158's count | P-01; defect | tools | | open |
 | N-09 | The headless run at Tessaly Reach | P-16; D272 | tools | N-08 | open |
 | N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | done, D278; `claude/story-wreck` |
-| N-11 | A scripted-night test of D56's relief, both answers, so that D271's condition on D56 can be read | D56, D271 | tests | | done, `claude/plan-n11-relief-night` |
+| N-11 | A scripted-night test of D56's relief, both answers, so that D271's condition on D56 can be read | D56, D271 | tests | | done, D281; `claude/plan-n11-relief-night` |
 
 ## 4. Band C: before G0's build is cut
 
