@@ -35,6 +35,7 @@ There is no randomness, so a run prints the same thing every time.
 | `Tables.py` | The tables: the curve, the ten modules, research, ships, the start, the layout, the scripted raids and the opportunities |
 | `Model.py` | The player, the clock and the checks |
 | `StageB.py` | Stage B (SB.1): the colony, its governor, the freighter, the requests and B's raid, played on from A's player |
+| `Classes.py` | The classes of a visit (P-01), printed by `--stage b` beside D158's count of empty visits |
 
 Change a value in `Tables.py`, then run `Model.py` again.
 
@@ -95,5 +96,7 @@ B's figures are at the end of `Tables.py`, each marked chosen or copied. What B 
 - **The governor's requests** (D114) are drafted at the colony and heard after the light delay: reinforcements by the temperament's rule (`Tables.py`), a change of project to Defences when a sighted raid would break the colony, a new project when one is done, goods when a store falls below its reserve, and permission to found at Command 2. The player sends a guard if one is docked and home is not threatened, else orders one and sends it when built; takes every project; sends a convoy if a freighter is at home; and refuses a second founding (D143).
 - **Flights between groups** pay propellant by the game's rule, strength times delta-v over 910,000 m/s, with a ship of no strength charged as one point (D215). The game charges it nothing until SB.4 builds it.
 - **B's raid on the colony** is Run.Fight at the colony. A colony besieged for the outpost's 24 hours is sacked: half of each store above the reserve, and no output for a week. A guard landing during the siege lifts it without a fight (a guess).
+
+**The classes of a visit** (P-01) are printed under each run's line of empty visits, week by week: a threat answered (T), an outcome read (N), a live choice (C), upkeep (U), offers only (F) and empty (E), with the share worth making (T, N or C) and the longest runs of visits empty or offers only, and not worth making. The rule is the review's of 14 December 2026, carried unchanged into `Classes.py`, where it is written out. It is measured beside D158 and is never a criterion (D264).
 
 What it does not model, beyond A's list: the colony's daily summary (D145) and its fading, a second settlement in Marrow's group, the governor's replacement (D113, SB.7), convoy escort and any raid on a convoy (D149), and the home's siege past its start.

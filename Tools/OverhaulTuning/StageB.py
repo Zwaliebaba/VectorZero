@@ -16,6 +16,7 @@ Every rule the design does not settle is a guess, named where it is played. Ever
 
 import math
 
+import Classes as C
 import Model as M
 import Tables as T
 
@@ -102,6 +103,8 @@ class RunB(M.Run):
                        'askedReinforcements': False, 'reinforcementsLanded': None, 'wallsBefore': 0, 'guards': 0}
     self.reinforcing = []                          # guard ships flying to the colony: arrival times
     self.nextGovernorLook = None
+    self.visitStart = None                         # what this visit offered when first weighed (Classes.AtStart)
+    self.atVisitStart = {}                         # the same, for every visit, by its time
 
   # ── Scale (D153): the Mine curve from B's start ─────────────────────────────────────────────────────────────────
   def MineMaterials(self, level):
@@ -487,9 +490,11 @@ class RunB(M.Run):
     also builds with materials does worse here (measured): it spends what it would have traded for propellant, the
     good the colony is short of."""
     options = super().Options(nextVisit)
-    if not self.SavingForTheColony():
-      return options
-    return [o for o in options if o[0] < 1 or o[2] == 'Charter settler' or o[2].startswith('Cradle: Defences')]
+    if self.SavingForTheColony():
+      options = [o for o in options if o[0] < 1 or o[2] == 'Charter settler' or o[2].startswith('Cradle: Defences')]
+    if self.visitStart is None:
+      self.visitStart = C.AtStart(self, options)
+    return options
 
   def SendCost(self):
     """The cargo and the settler's flight, paid from home when it is sent."""
@@ -505,6 +510,7 @@ class RunB(M.Run):
   def Visit(self, nextVisit):
     decisions = []
     t = self.t
+    self.visitStart = None
     # Ships built at home: a freighter joins the shuttle, a charter settler waits to be sent.
     for ship in self.ships:
       if ship['type'] == 'Freighter' and ship['state'] == 'docked' and not ship.get('shuttling'):
@@ -537,6 +543,7 @@ class RunB(M.Run):
           continue
         decisions.append(('request', self.Answer(request)))
     more, blocked = super().Visit(nextVisit)
+    self.atVisitStart[t] = self.visitStart or {'spendable': self.Spendable(), 'options': [], 'startable': []}
     return decisions + more, blocked
 
   def Answer(self, request):
@@ -707,7 +714,8 @@ def Checks(upkeep=True):
         colony += f'; reinforcements asked, landed {M.Clock(landed) if landed else "too late or never"}'
     print(f'  {run.pattern:6s} {run.orderName:8s}: ' + '; '.join(harms) + f'; colony: {colony}')
 
-  print('\nVisits by week: decisions, empty visits against D158\'s ceiling of about 1 in 5, and the longest:')
+  print('\nVisits by week: decisions, empty visits against D158\'s ceiling of about 1 in 5, and the longest; beside it,')
+  print('the classes of a visit (P-01, Classes.py), measured and not a criterion (D264):')
   for run in runs:
     visits = M.Merge(run.visits)[1:]
     cells = []
@@ -720,6 +728,10 @@ def Checks(upkeep=True):
                    f'(1 in {len(counts) / zero if zero else float("inf"):.1f}), most {max(counts)}, '
                    f'~{longest:.1f} min')
     print(f'  {run.pattern:6s} {run.orderName:8s}: ' + '; '.join(cells))
+    rows = C.Classify(run)
+    classes = [f'w{week} {C.WeekLine(rows, lo, hi)}' for week, (lo, hi) in Weeks()]
+    print(f'  {"":6s} {"":8s}  classes: ' + '; '.join(classes) + f'; longest run of visits empty or offers only '
+          f'{C.LongestRun(rows, "FE")}, not worth making {C.LongestRun(rows, "UFE")}')
   return runs
 
 
