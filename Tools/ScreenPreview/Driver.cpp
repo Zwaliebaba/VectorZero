@@ -14,6 +14,7 @@
 #include "Message.h"
 #include "PlaceView.h"
 #include "SeatFeed.h"
+#include "Ship.h"
 #include "StarSystem.h"
 #include "SystemScreen.h"
 #include "TopBar.h"
@@ -36,6 +37,7 @@
 #include <functional>
 #include <numbers>
 #include <optional>
+#include <span>
 #include <exception>
 #include <string>
 #include <string_view>
@@ -612,13 +614,88 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
   return NeuronClient::Point{x, y};
 }
 
+/// A first week with a colony founded at Marrow and held (D90, SB.3), restored into _run: the settler,
+/// the freighter and the charter researched, Shipyard 2 and Depot 1 built at Cradle, the stores
+/// topped up as a player who had saved for it would have them, and a settler sent to found at Marrow
+/// on day 1. The colony stands from day 7, and its outpost reports to the seat across its light delay
+/// (D250, ADR-066). The time the run is restored at, half a day after the founding, or nothing when a
+/// step is refused.
+[[nodiscard]] std::optional<CommonLogic::SimTime> HoldColonyAtMarrow(GameLogic::HostedRun& _run)
+{
+  using CommonLogic::ModuleKind;
+  using CommonLogic::SimDuration;
+  GameLogic::FirstWeek week =
+    GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+  GameLogic::Universe& universe = week.universe;
+  const GameLogic::StartingOutpost& start = week.start;
+  for (const CommonLogic::ResearchItem item :
+       {CommonLogic::ResearchItem::SettlerShip, CommonLogic::ResearchItem::Freighter, CommonLogic::ResearchItem::GovernorsCharter})
+  {
+    if (!universe.AddResearched(GameLogic::PLAYER_EMPIRE, item))
+    {
+      return std::nullopt;
+    }
+  }
+  // Each build in turn, on sites 3 and 4, and the run advanced past it.
+  CommonLogic::SimTime now = Minutes(1);
+  const auto build = [&](ModuleKind _kind, std::int32_t _level, std::int32_t _site)
+  {
+    if (!universe.AdvanceTo(now) || !universe.OrderBuild(start.outpost, _kind, _site).has_value())
+    {
+      return false;
+    }
+    now = now + CommonLogic::BuildDuration(_kind, _level) + SimDuration::Minutes(1);
+    return universe.AdvanceTo(now);
+  };
+  if (!build(ModuleKind::Shipyard, 1, 3) || !build(ModuleKind::Shipyard, 2, 3) ||
+      !universe.OrderShip(start.outpost, CommonLogic::ShipKind::Settler).has_value() || !build(ModuleKind::Depot, 1, 4))
+  {
+    return std::nullopt;
+  }
+  // The cargo and the flight need more than a first day's stores hold above their reserves (D146).
+  if (!universe.ScheduleDelivery(start.materials, now + SimDuration::Minutes(1), 1'500) ||
+      !universe.ScheduleDelivery(start.propellant, now + SimDuration::Minutes(1), 1'000))
+  {
+    return std::nullopt;
+  }
+  now = now + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Settler) + SimDuration::Minutes(5);
+  if (!universe.AdvanceTo(now))
+  {
+    return std::nullopt;
+  }
+  const std::span<const GameLogic::Ship> ships = universe.Ships();
+  const auto settler = std::ranges::find(ships, CommonLogic::ShipKind::Settler, &GameLogic::Ship::kind);
+  if (settler == ships.end())
+  {
+    return std::nullopt;
+  }
+  const auto lands = universe.SendShip(static_cast<std::uint32_t>(settler - ships.begin()), week.marrow, CommonLogic::ShipErrand::Found,
+                                       CommonLogic::Temperament::Steady);
+  if (!lands.has_value())
+  {
+    return std::nullopt;
+  }
+  const CommonLogic::SimTime held = *lands + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS) + SimDuration::Hours(12);
+  if (!universe.AdvanceTo(held) || universe.Colonies().empty())
+  {
+    return std::nullopt;
+  }
+  const NeuronCore::SaveArchive saved = universe.Save();
+  if (!_run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS) ||
+      !_run.Restore(saved.Bytes(), CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+  {
+    return std::nullopt;
+  }
+  return held;
+}
+
 void Usage()
 {
   std::fprintf(stderr,
                "usage: Driver "
                "<base-start|base-week1|base-run|base-run-scout|base-run-assault|base-run-shipyard|base-run-ships|base-run-lab|"
                "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
-               "system-run-offers|base-run-requests|topbar-stores> "
+               "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores> "
                "<phone|tablet|desktop> [action...]\n"
                "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
                "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
@@ -664,6 +741,29 @@ int Run(int _argc, char** _argv)
       return 1;
     }
     now = Minutes(100);
+  }
+  else if (scenario == "system-run-colony")
+  {
+    // A far colony held (P-21): Marrow founded on day 7 and seen half a day later, its outpost on the
+    // map at the age its report has when it lands (D250, ADR-066).
+    const std::optional<CommonLogic::SimTime> held = HoldColonyAtMarrow(run);
+    if (!held.has_value())
+    {
+      return 1;
+    }
+    now = *held;
+    run.CatchUp(now);
+  }
+  else if (scenario == "system-run-day14")
+  {
+    // The first week run on, untouched, to day 14 at 19:00: past the week-2 raid, where no other
+    // scenario reaches (P-21).
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
+    now = GameLogic::FirstWeekTime(14, 19);
+    run.CatchUp(now);
   }
   else if (scenario == "base-run" || scenario == "base-run-scout" || scenario == "base-run-assault" || scenario == "system-run" ||
            scenario == "system-run-scout")
