@@ -783,6 +783,12 @@ std::vector<SendOption> BaseFeed::SendOptions(const SendRequest& _request, SimTi
       }
     }
   }
+  // The body a hint names first, the rest after it in their order (C-04).
+  if (const std::optional<CommonLogic::BodyId> first = _request.first; first.has_value())
+  {
+    const CommonLogic::BodyId body = *first;
+    static_cast<void>(std::ranges::stable_partition(options, [body](const SendOption& _option) { return _option.to == body; }));
+  }
   return options;
 }
 

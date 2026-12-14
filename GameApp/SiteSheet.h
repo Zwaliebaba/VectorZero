@@ -32,8 +32,9 @@ struct SiteSheetResult
 class SiteSheet
 {
 public:
-  /// Opens the sheet on _site, with nothing chosen yet.
-  void Open(std::uint32_t _site) noexcept;
+  /// Opens the sheet on _site, with nothing chosen yet; or, with _module, on that module's next level:
+  /// chosen among a free site's offers, and on a built Shipyard's or Lab's Upgrade tab (C-04).
+  void Open(std::uint32_t _site, std::optional<ModuleKind> _module = std::nullopt) noexcept;
   void Close() noexcept
   {
     m_site.reset();
@@ -61,8 +62,10 @@ private:
   void ShowFactRows(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base, const SiteOffer& _offer);
 
   std::optional<std::uint32_t> m_site;
-  std::size_t m_choice = 0; // the offer shown, by index
-  std::size_t m_tab = 0;    // on a built Shipyard or Lab: 0 its ships or research, 1 its next level
+  std::size_t m_choice = 0;            // the offer shown, by index
+  std::optional<ModuleKind> m_opensOn; // the module to choose once the offers are known (C-04)
+  std::size_t m_tab = 0;               // on a built Shipyard or Lab: 0 its ships or research, 1 its next level
+  std::size_t m_firstBranch = 0;       // the research tab's first branch shown, when they do not all fit (C-04)
 };
 
 } // namespace GameApp
