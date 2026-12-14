@@ -251,7 +251,7 @@ UnansweredDrafts(const CommonLogic::PlaceView& _view, const CommonLogic::StarSys
 
 } // namespace
 
-std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& _request)
+std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin _origin)
 {
   const bool answer = _request.kind == CommonLogic::OrderKind::AnswerRequest;
   // What the requests draft before this order changes the view: the order that answers one is sent
@@ -260,10 +260,16 @@ std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& 
     answer ? std::vector<std::pair<std::uint32_t, CommonLogic::OrderRequest>>{} : UnansweredDrafts(View(), Held().System(), Now());
   const std::optional<CommonLogic::OrderMoments> drafted = Draft(_request);
   const std::optional<CommonLogic::ChoiceRecord> choice = InPersonChoice(_request, drafted);
+  const CommonLogic::SimTime sentAt = Now();
   const std::optional<std::uint64_t> sent = Held().Submit(Seat(), _request);
   if (sent.has_value() && choice.has_value())
   {
     m_recorder->ChosenInPerson(*choice);
+  }
+  // The orders GameApp::DecisionsSent counts, each with what prompted it (C-01).
+  if (sent.has_value() && _request.kind != CommonLogic::OrderKind::AskForDetail)
+  {
+    m_recorder->OrderSent({.at = sentAt, .kind = _request.kind, .origin = _origin, .order = *sent});
   }
   if (sent.has_value())
   {
@@ -512,6 +518,8 @@ bool HostedRun::WriteLogs(const std::filesystem::path& _runFolder)
                                 logs.startSinceMonday);
   const bool beliefs = AppendLog(_runFolder / BELIEFS_FILE_NAME, CommonLogic::BeliefsHeader(scale), logs.beliefs, CommonLogic::FormatBelief,
                                  logs.startSinceMonday);
+  const bool orders = AppendLog(_runFolder / CommonLogic::ORDERS_FILE_NAME, CommonLogic::OrdersHeader(), logs.orders,
+                                CommonLogic::FormatSentOrder, logs.startSinceMonday);
   // A restored run finds its moments again: each is written once, the first time (SA.10).
   const std::filesystem::path milestonesPath = _runFolder / CommonLogic::MILESTONES_FILE_NAME;
   std::vector<CommonLogic::MilestoneRecord> milestones;
@@ -524,7 +532,7 @@ bool HostedRun::WriteLogs(const std::filesystem::path& _runFolder)
   }
   const bool reached =
     AppendLog(milestonesPath, CommonLogic::MilestonesHeader(), milestones, CommonLogic::FormatMilestone, logs.startSinceMonday);
-  return choices && events && beliefs && reached;
+  return choices && events && beliefs && orders && reached;
 }
 
 std::vector<std::byte> HostedRun::SaveBytes() const

@@ -15,6 +15,7 @@ It reads the files the game writes into the run folder:
 | `Visits-old.csv` | the client, when it finds a `Visits.csv` under an older header: it sets that file aside under this name, or `Visits-old-2.csv` and on, and begins a new one | the same, read by its own header, before the new file's visits |
 | `Milestones.csv` | the server, with the other logs, each time the run is saved | `first-session`: when D50's first session was reached, and what was in flight; `colony-founded`: when and where the colony was founded |
 | `Choices.csv` | the server, with the other logs | each request the seat answered, `request-<kind>-<sent, altered, refused or granted>` (SB.12) |
+| `Orders.csv` | the server, with the other logs | each order the seat sent, a request for detail aside, and what began it: `player`, or a card's `offer`, `request`, `report` or `hint` (C-01, D277) |
 
 It prints, for the week asked:
 
@@ -23,12 +24,15 @@ It prints, for the week asked:
 - the visits on each day, with the mean of the first three days against the last three;
 - the median visit length on each day, and over the first four days;
 - the visits in which the seat sent no decision, the empty visits of D141 and D158;
+- beside them, and not a criterion (D264): the answers to "Did you want this visit?", from `Visits.csv`, and the orders sent, the share the player began and the share a card began, from `Orders.csv`;
 - the requests the seat answered: sent as drafted, altered, refused, and granted;
 - the visit the first session fell in, and the day the colony was founded.
 
-`--weeks` prints one line for each week through day 28 instead, the days returned, the visits, the empty ones and the requests answered, which is how G1B reads weeks 2 and 3, and the day the colony was founded (SB.12).
+`--weeks` prints one line for each week through day 28 instead, the days returned, the visits, the empty ones, the answers to "Did you want this visit?", the orders and their shares, and the requests answered, which is how G1B reads weeks 2 and 3, and the day the colony was founded (SB.12).
 
 **A moment outside the visits, as a founding often is, is dated by the last visit begun before it**, its local time read on from that visit's start in that visit's zone. A request answered from the first visit that did not count on is left out, as that visit is.
+
+**What began the orders is never made up.** `Orders.csv` has a row for each order `actions_taken` counts. A run folder without it prints "not logged". A week with fewer rows than its visits counted, as one logged in part before the file was written, prints how many went unlogged, and its shares are of the rows there are. An origin the report does not know is counted with the cards.
 
 **Day 1 is the local date of the first visit that counts.** A visit is dated by the local date it began on, read from its own row's offset. So a visit past midnight counts for the day it began, and travel between time zones moves no day. A row of a run that stopped counting, after a developer control was used, is left out.
 

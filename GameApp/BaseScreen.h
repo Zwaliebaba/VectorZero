@@ -118,6 +118,10 @@ public:
   {
     return m_send.Request();
   }
+  /// Whether the sheet on screen is the one a chamberlain's hint opened, still open on what the hint named:
+  /// what is sent from it was prompted by the hint (C-01, D277). A sheet closed, or opened another way,
+  /// is not.
+  [[nodiscard]] bool HintPrompts() const noexcept;
   /// Whether the governed colony's plan sheet is open (SB.9).
   [[nodiscard]] bool PlanOpen() const noexcept
   {
@@ -238,6 +242,7 @@ private:
   EventRail m_rail;
   std::optional<std::uint32_t> m_selected;  // the site whose sheet is open, ringed on the body
   bool m_markQueue = false;                 // a card jumped to the queue
+  std::optional<RailJump> m_hintSheet;      // the hint's jump that opened the sheet on screen (C-01)
   std::optional<std::uint32_t> m_markPlace; // a card jumped to another place of the group
   BaseLayout m_layout;
 };

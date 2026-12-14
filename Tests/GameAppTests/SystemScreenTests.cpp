@@ -911,9 +911,11 @@ public:
   {
     SystemBench bench(SYSTEM_TABLET);
     std::vector<CommonLogic::OrderRequest> sent;
-    bench.orders.submit = [&sent](const CommonLogic::OrderRequest& _request)
+    std::vector<CommonLogic::OrderOrigin> origins;
+    bench.orders.submit = [&sent, &origins](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin _origin)
     {
       sent.push_back(_request);
+      origins.push_back(_origin);
       return std::optional<std::uint64_t>{sent.size()};
     };
     // D184's last step, once the Lab stands.
@@ -934,6 +936,7 @@ public:
     Assert::AreEqual(std::size_t{1}, sent.size());
     Assert::IsTrue(sent.front().kind == CommonLogic::OrderKind::SetStandingAnswer);
     Assert::IsTrue(sent.front().response == CommonLogic::Response::StandTo);
+    Assert::IsTrue(origins.front() == CommonLogic::OrderOrigin::Hint, L"C-01, D277: sent from the sheet the hint opened");
     Assert::IsFalse(home->StandingSheet().has_value(), L"The sheet closes once it is sent");
 
     bench.Sent(CommonLogic::OrderKind::SetStandingAnswer);

@@ -263,6 +263,8 @@ struct RailJump
   // The body whose planet screen the jump lands on (SA.8): a site's or the queue's outpost, a place's
   // body. Nothing for the base on screen, as one base alone has it.
   std::optional<CommonLogic::BodyId> body;
+  // A chamberlain's hint's (D118): what is sent from the sheet it opens was prompted by it (C-01, D277).
+  bool fromHint = false;
 
   [[nodiscard]] friend bool operator==(const RailJump&, const RailJump&) noexcept = default;
 };

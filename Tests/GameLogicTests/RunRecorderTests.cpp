@@ -145,6 +145,47 @@ public:
     std::filesystem::remove_all(folder, error);
   }
 
+  // C-01: each order the seat sends is a row of Orders.csv with what prompted it; a request for
+  // detail and an order refused are not, and a restored run appends to the file.
+  TEST_METHOD(EachOrderSentIsARowOfOrdersCsvWithItsOrigin)
+  {
+    const std::filesystem::path folder = FreshFolder(L"VectorZeroOrdersLogTest");
+    HostedRun first;
+    first.CatchUp(SimTime::Start() + SimDuration::Days(1));
+    CommonLogic::OrderRequest standing;
+    standing.kind = CommonLogic::OrderKind::SetStandingAnswer;
+    standing.recipient = first.Brief().regions[2].region;
+    standing.response = CommonLogic::Response::Shadow;
+    const std::optional<std::uint64_t> sent = first.Submit(standing, CommonLogic::OrderOrigin::Report);
+    Assert::IsTrue(sent.has_value());
+    CommonLogic::OrderRequest detail;
+    detail.kind = CommonLogic::OrderKind::AskForDetail;
+    detail.recipient = standing.recipient;
+    Assert::IsTrue(first.Submit(detail, CommonLogic::OrderOrigin::Player).has_value());
+    CommonLogic::OrderRequest nowhere = standing;
+    nowhere.recipient = CommonLogic::PlaceId{999};
+    Assert::IsFalse(first.Submit(nowhere, CommonLogic::OrderOrigin::Player).has_value());
+    standing.response = CommonLogic::Response::StandTo;
+    Assert::IsTrue(first.Submit(standing).has_value());
+
+    const std::vector<CommonLogic::SentOrderRecord>& orders = first.Recorded().orders;
+    Assert::AreEqual(std::size_t{2}, orders.size());
+    Assert::IsTrue(orders[0].kind == CommonLogic::OrderKind::SetStandingAnswer && orders[0].origin == CommonLogic::OrderOrigin::Report);
+    Assert::AreEqual(sent.value_or(0), orders[0].order);
+    Assert::IsTrue(orders[0].at == first.Now() && orders[0].delayScaleHundredths == first.DelayScaleHundredths());
+    Assert::IsTrue(orders[1].origin == CommonLogic::OrderOrigin::Player, L"an order sent with no origin named is the player's");
+    Assert::IsTrue(first.WriteLogs(folder));
+    Assert::AreEqual(std::size_t{3}, LinesIn(folder / CommonLogic::ORDERS_FILE_NAME));
+
+    HostedRun restored;
+    Assert::IsTrue(restored.Restore(first.SaveBytes(), first.DelayScaleHundredths()));
+    Assert::IsTrue(restored.Submit(standing, CommonLogic::OrderOrigin::Offer).has_value());
+    Assert::IsTrue(restored.WriteLogs(folder));
+    Assert::AreEqual(std::size_t{4}, LinesIn(folder / CommonLogic::ORDERS_FILE_NAME));
+    std::error_code error;
+    std::filesystem::remove_all(folder, error);
+  }
+
   // The recorder reads the run and changes nothing in it.
   TEST_METHOD(RecordingChangesNothingInTheRun)
   {

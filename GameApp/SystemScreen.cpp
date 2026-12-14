@@ -187,10 +187,13 @@ void SystemScreen::ReadPanes(const SeatFeed& _feed, const SeatOrders& _orders, S
     {
       pane->snapshot.group = Widen(system.GroupAt(system.BodyAt(body).group).name);
     }
-    pane->orders = pane->feed.Orders(_orders, _feed.now);
-    AddAnswerOrders(pane->orders, _feed, _orders, _startSinceMonday);
-    AddOpportunityOrders(pane->orders, _feed, _orders, _startSinceMonday);
-    AddRequestOrders(pane->orders, _feed, _orders, _startSinceMonday, pane->feed.Report());
+    // What the planet screen on show sends from a sheet a hint opened, the hint prompted (C-01, D277).
+    const bool prompted = m_zoom.Stage() == ZoomStage::Outpost && m_zoom.Subject() == body && pane->screen.HintPrompts();
+    const SeatOrders orders = prompted ? PromptedByHint(_orders) : _orders;
+    pane->orders = pane->feed.Orders(orders, _feed.now);
+    AddAnswerOrders(pane->orders, _feed, orders, _startSinceMonday);
+    AddOpportunityOrders(pane->orders, _feed, orders, _startSinceMonday);
+    AddRequestOrders(pane->orders, _feed, orders, _startSinceMonday, pane->feed.Report());
     ++index;
   }
 }

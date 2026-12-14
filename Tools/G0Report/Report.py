@@ -12,14 +12,22 @@ and prints, for the week asked (week 1 unless --week says otherwise):
 - the median visit length on each day, where day 4's is D116's "median visit by day 4" (D168),
   and over the week's first four days, which is not the criterion;
 - the visits in which the seat sent no decision, the empty visits of D141 and D158 (SB.12);
+- beside them, and not a criterion (D264): the player's answers to "Did you want this visit?", from
+  Visits.csv, and the orders sent, split by what began them, the player or a card, from Orders.csv (C-01);
 - the governor's requests the seat answered, from Choices.csv: sent as drafted, altered, refused, and
   granted, the answer to an ask to found (SB.12);
 - the visit D50's first session was reached in, and the day the colony was founded, which G1B asks
   for by day 28, from Milestones.csv.
 
 With --weeks it prints instead one line for each week through B's last day, day 28 (D212): the days
-returned, the visits, the empty ones and the requests answered, which is how G1B reads weeks 2 and 3,
+returned, the visits, the empty ones, the answers to "Did you want this visit?", the share of orders the
+player began and the share a card began, and the requests answered, which is how G1B reads weeks 2 and 3,
 and the day the colony was founded.
+
+Orders.csv has a row for each order Visits.csv counts in actions_taken. An order is dated by the visit
+it was sent in. A run folder without Orders.csv, or a week with fewer rows than its visits counted, as a
+week logged in part before the file was written, is said to be so: the split is printed for the rows
+there are, and never stands for the orders that went unlogged.
 
 A visit belongs to the player's local date it began on, read from its own row's offset, so a visit
 that runs past midnight counts for the day it started, and a change of time zone between visits does
@@ -49,6 +57,7 @@ VISITS_FILE = 'Visits.csv'
 OLD_VISITS_FILES = 'Visits-old*.csv'
 MILESTONES_FILE = 'Milestones.csv'
 CHOICES_FILE = 'Choices.csv'
+ORDERS_FILE = 'Orders.csv'
 FIRST_SESSION = 'first-session'
 COLONY_FOUNDED = 'colony-founded'
 BUILD_PAUSE = 'build-pause'
@@ -59,6 +68,13 @@ WEEKS_THROUGH_B = 4  # B runs to day 28 (D212)
 # A request the seat answered, as Choices.csv names it: "request-<kind>-<answer>" (SB.12).
 REQUEST = re.compile(r'^request-([a-z]+)-([a-z]+)$')
 ANSWERS = ('sent', 'altered', 'refused', 'granted')
+# What began an order, as Orders.csv names it (C-01): the player, or one of the cards, a hint that opened
+# the sheet it was sent from among them (D277). An origin the report
+# does not know is counted as a card's under its own word: only the player's own orders are the player's.
+PLAYER = 'player'
+CARDS = ('offer', 'request', 'report', 'hint')
+# The player's answer to "Did you want this visit?", as Visits.csv writes it; empty when not answered.
+WANTED = ('yes', 'no', '')
 
 # A time of the run as the logs write it: "+1d 19:00:00.000 Tue 02:00".
 RUN_TIME = re.compile(r'^([+-])(\d+)d (\d\d):(\d\d):(\d\d)\.(\d\d\d)')
@@ -72,6 +88,7 @@ class Visit:
   length_seconds: float
   start_local: datetime.datetime
   decisions: int  # orders the seat sent in the visit, a request for detail aside (SB.12)
+  wanted: str = ''  # "Did you want this visit?": yes, no, or empty when not answered
   day: int = 0  # the day of the run's weeks, counted from the first visit's local date
 
 
@@ -87,6 +104,9 @@ class Report:
   median_first_four: float | None
   empty: int  # the week's visits in which the seat sent no decision (D141, D158)
   answers: dict  # the week's requests answered, by answer, in the order of ANSWERS (SB.12)
+  wanted: dict  # the week's answers to "Did you want this visit?", by WANTED (D264)
+  origins: dict | None  # the week's orders logged in Orders.csv, by origin, the player first; None without the file
+  orders_unlogged: int  # the orders the week's visits counted that Orders.csv has no row for
   first_session: str | None  # where D50's first session fell, in words
   colony_founded: str | None  # when and where the colony was founded, and on which day, in words
   left_out: int  # rows that do not count, or carry no local time
@@ -120,7 +140,7 @@ def ReadVisits(_folder: Path) -> tuple[list, int, int | None]:
           continue
         visits.append(Visit(int(row['visit']), RunMilliseconds(row['start']), RunMilliseconds(row['end']),
                             float(row['length_seconds']), datetime.datetime.fromisoformat(row['start_local']),
-                            int(row['actions_taken'])))
+                            int(row['actions_taken']), row.get('wanted_this_visit') or ''))
   visits.sort(key=lambda _visit: _visit.number)
   if visits:
     # Each row's own offset gives its local date: what the player's calendar said when it began.
@@ -185,6 +205,22 @@ def ReadAnswers(_folder: Path, _visits: list, _stopped_ms: int | None) -> list:
   return answers
 
 
+def ReadOrderOrigins(_folder: Path, _visits: list) -> list | None:
+  """What began each order of Orders.csv, as (visit number, origin), for the orders sent in a visit that
+  counts; None when the run folder has no Orders.csv."""
+  path = _folder / ORDERS_FILE
+  if not path.exists():
+    return None
+  origins = []
+  with open(path, newline='', encoding='utf-8') as file:
+    for row in csv.DictReader(file):
+      at_ms = RunMilliseconds(row['at'])
+      visit = next((visit for visit in _visits if visit.start_ms <= at_ms <= visit.end_ms), None)
+      if visit is not None:
+        origins.append((visit.number, row['origin']))
+  return origins
+
+
 def Measure(_folder: Path, _week: int = 1) -> Report:
   visits, left_out, stopped_ms = ReadVisits(_folder)
   first_day = DAYS_PER_WEEK * (_week - 1) + 1
@@ -200,6 +236,15 @@ def Measure(_folder: Path, _week: int = 1) -> Report:
   for day, _, answer in ReadAnswers(_folder, visits, stopped_ms):
     if day in days and answer in answers:
       answers[answer] += 1
+  wanted = {answer: sum(1 for visit in in_week if visit.wanted == answer) for answer in WANTED}
+  origins = None
+  unlogged = 0
+  logged = ReadOrderOrigins(_folder, in_week)
+  if logged is not None:
+    origins = {origin: 0 for origin in (PLAYER, *CARDS)}
+    for _, origin in logged:
+      origins[origin] = origins.get(origin, 0) + 1
+    unlogged = max(0, sum(visit.decisions for visit in in_week) - len(logged))
   milestones = ReadMilestones(_folder)
   first_session = None
   milestone = milestones.get(FIRST_SESSION)
@@ -214,7 +259,8 @@ def Measure(_folder: Path, _week: int = 1) -> Report:
                       f"{milestone['detail']}")
   return Report(_week, in_week, per_day, sum(1 for count in per_day if count > 0), sum(per_day[:3]) / 3, sum(per_day[4:]) / 3,
                 median_by_day, statistics.median(first_four) if first_four else None,
-                sum(1 for visit in in_week if visit.decisions == 0), answers, first_session, colony_founded, left_out)
+                sum(1 for visit in in_week if visit.decisions == 0), answers, wanted, origins, unlogged, first_session, colony_founded,
+                left_out)
 
 
 def Duration(_seconds: float | None) -> str:
@@ -222,6 +268,33 @@ def Duration(_seconds: float | None) -> str:
     return '-'
   whole = round(_seconds)
   return f'{whole // 60} min {whole % 60:02} s'
+
+
+def Share(_count: int, _total: int) -> str:
+  return f'{round(100 * _count / _total)}%' if _total else '-'
+
+
+def WantedLine(_report: Report) -> str:
+  wanted = _report.wanted
+  return (f'Did you want this visit? yes {wanted["yes"]}, no {wanted["no"]}, not answered {wanted[""]}. '
+          'Measured, not a criterion (D264).')
+
+
+def OriginsLine(_report: Report) -> str:
+  if _report.origins is None:
+    return f'Orders by what began them: not logged (no {ORDERS_FILE}).'
+  origins = _report.origins
+  logged = sum(origins.values())
+  player = origins[PLAYER]
+  cards = logged - player
+  split = f'by the player {player} ({Share(player, logged)}), by a card {cards} ({Share(cards, logged)})'
+  by_card = ', '.join(f'{word}s {count}' for word, count in origins.items() if word != PLAYER)
+  sent = logged + _report.orders_unlogged
+  if _report.orders_unlogged:
+    line = f'Orders sent: {sent}, {_report.orders_unlogged} not logged in {ORDERS_FILE}; of the {logged} logged, begun {split}'
+  else:
+    line = f'Orders sent: {sent}. Begun {split}'
+  return f'{line}: {by_card}. Measured, not a criterion (D264).'
 
 
 def Print(_folder: Path, _report: Report) -> None:
@@ -242,6 +315,8 @@ def Print(_folder: Path, _report: Report) -> None:
         f'{Duration(_report.median_first_four)}')
   print(f'Empty visits, with no decision sent: {_report.empty} of {len(_report.visits)}. '
         'D158 sends B back for change above about 1 in 5 in week 2 or week 3.')
+  print(WantedLine(_report))
+  print(OriginsLine(_report))
   print('Requests answered: ' + ', '.join(f'{count} {answer}' for answer, count in _report.answers.items()))
   print(f"First session (D50): {_report.first_session or 'not reached'}")
   print(f"Colony founded, which G1B asks for by day {DAYS_PER_WEEK * WEEKS_THROUGH_B}: {_report.colony_founded or 'not yet'}")
@@ -249,13 +324,26 @@ def Print(_folder: Path, _report: Report) -> None:
 
 def PrintWeeks(_folder: Path) -> None:
   print(f'Weeks of {_folder}, through day {DAYS_PER_WEEK * WEEKS_THROUGH_B}')
-  print('Week  Days returned  Visits  Empty  Sent  Altered  Refused  Granted')
+  print('Week  Days returned  Visits  Empty  Wanted  Not wanted  Unanswered  Orders  Player  Card  Unlogged  '
+        'Sent  Altered  Refused  Granted')
   for week in range(1, WEEKS_THROUGH_B + 1):
     report = Measure(_folder, week)
     answers = report.answers
-    print(f'{week:4}  {report.returned:6} of {DAYS_PER_WEEK}  {len(report.visits):6}  {report.empty:5}  {answers["sent"]:4}  '
+    wanted = report.wanted
+    if report.origins is None:
+      orders, player, card, unlogged = '-', '-', '-', '-'
+    else:
+      logged = sum(report.origins.values())
+      orders = logged + report.orders_unlogged
+      player = Share(report.origins[PLAYER], logged)
+      card = Share(logged - report.origins[PLAYER], logged)
+      unlogged = report.orders_unlogged
+    print(f'{week:4}  {report.returned:6} of {DAYS_PER_WEEK}  {len(report.visits):6}  {report.empty:5}  {wanted["yes"]:6}  '
+          f'{wanted["no"]:10}  {wanted[""]:10}  {orders:>6}  {player:>6}  {card:>4}  {unlogged:>8}  {answers["sent"]:4}  '
           f'{answers["altered"]:7}  {answers["refused"]:7}  {answers["granted"]:7}')
   print('G0 asks for 5 days of 7 in week 1, and G1B for 5 of 7 in weeks 2 and 3 (D116, D141).')
+  print('Wanted, the orders and their shares are measured, not criteria (D264). Player and Card are shares of the orders '
+        f'logged in {ORDERS_FILE}; "-" where there is none.')
   print(f"Colony founded, which G1B asks for by day {DAYS_PER_WEEK * WEEKS_THROUGH_B}: {report.colony_founded or 'not yet'}")
 
 

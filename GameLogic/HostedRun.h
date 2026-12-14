@@ -111,7 +111,10 @@ public:
 
   [[nodiscard]] std::optional<CommonLogic::OrderMoments> Draft(const CommonLogic::OrderRequest& _request) const;
   [[nodiscard]] std::optional<CommonLogic::OperationPreview> Preview(const CommonLogic::OrderRequest& _request) const;
-  std::optional<std::uint64_t> Submit(const CommonLogic::OrderRequest& _request);
+  /// Sends _request as the seat, now. _origin is what prompted it, which Orders.csv records (C-01):
+  /// it never reaches the run.
+  std::optional<std::uint64_t> Submit(const CommonLogic::OrderRequest& _request,
+                                      CommonLogic::OrderOrigin _origin = CommonLogic::OrderOrigin::Player);
 
   // ── Saving (MvpPlan 3.7, ADR-006 run-file frame 1) ─────────────────────────────────────────────────
 
@@ -137,7 +140,7 @@ public:
 
   // ── The logs (S4.9b, ADR-019) ──────────────────────────────────────────────────────────────────
 
-  /// Appends to Choices.csv, Events.log and Beliefs.log in _runFolder what the run has recorded
+  /// Appends to Choices.csv, Events.log, Beliefs.log, Milestones.csv and Orders.csv in _runFolder what the run has recorded
   /// since the last call, each file started with its header when it is new. The first call after a
   /// run begins or is restored numbers its events after the last in Events.log. False when a file
   /// cannot be written.
