@@ -60,6 +60,8 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
     return NeuronClient::Glyph::Clock;
   case RailHeading::Hint:
     return NeuronClient::Glyph::Ring;
+  case RailHeading::Offer:
+    return NeuronClient::Glyph::DiamondOutline;
   }
   return NeuronClient::Glyph::None;
 }
@@ -79,6 +81,8 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
     return _theme.mutedText;
   case RailHeading::Hint:
     return _theme.standing;
+  case RailHeading::Offer:
+    return _theme.accent;
   }
   return _theme.text;
 }
@@ -137,6 +141,12 @@ constexpr SimTime LONG_AGO = SimTime::Milliseconds(std::numeric_limits<std::int6
     card.heading = RailHeading::Hint;
     card.tag = L"Hint";
     break;
+  case RailSection::Offer:
+    // Optional (D24): its expiry is drawn as a fact, without a threat's colour (D265).
+    card.heading = RailHeading::Offer;
+    card.tag = L"Offer";
+    card.when = _item.decideBy.has_value() ? L"Expires " + DayClockText(*_item.decideBy, _startSinceMonday) : std::wstring{};
+    break;
   }
   return card;
 }
@@ -177,6 +187,8 @@ OperationsGroup GroupOf(RailHeading _heading) noexcept
   {
   case RailHeading::NeedsYou:
     return OperationsGroup::Attention;
+  case RailHeading::Offer:
+    return OperationsGroup::Offers;
   case RailHeading::Hint:
     return OperationsGroup::Guidance;
   case RailHeading::InFlight:
@@ -197,6 +209,8 @@ std::wstring_view GroupName(OperationsGroup _group) noexcept
   {
   case OperationsGroup::Attention:
     return L"REQUIRES ATTENTION";
+  case OperationsGroup::Offers:
+    return L"OFFERS";
   case OperationsGroup::Guidance:
     return L"HINT";
   case OperationsGroup::Active:
@@ -305,6 +319,14 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
   };
   storeFull(_base.pool.materials, L"materials");
   storeFull(_base.pool.propellant, L"propellant");
+
+  // Offers (D265): in a group of their own under what needs the player, the soonest to expire first.
+  std::vector<const RailItem*> offers = ofSection(RailSection::Offer);
+  std::ranges::stable_sort(offers, {}, [](const RailItem* _item) { return _item->decideBy.value_or(NEVER); });
+  for (const RailItem* item : offers)
+  {
+    cards.push_back(CardOf(*item, now, _base.startSinceMonday));
+  }
 
   // Hints (D182): after what needs the player, in a style of their own, and never in its count.
   for (const RailItem* item : ofSection(RailSection::Hint))
@@ -626,7 +648,8 @@ bool EventRail::ShowCollapsed(NeuronClient::Ui& _ui, const Rect& _area, const st
     Color color;
     std::size_t count = 0;
   };
-  std::array<Count, 4> counts = {Count{OperationsGroup::Attention, NeuronClient::Glyph::Diamond, theme.needs},
+  std::array<Count, 5> counts = {Count{OperationsGroup::Attention, NeuronClient::Glyph::Diamond, theme.needs},
+                                 Count{OperationsGroup::Offers, NeuronClient::Glyph::DiamondOutline, theme.accent},
                                  Count{OperationsGroup::Active, NeuronClient::Glyph::Arrow, theme.motion},
                                  Count{OperationsGroup::Upcoming, NeuronClient::Glyph::Clock, theme.mutedText},
                                  Count{OperationsGroup::Log, NeuronClient::Glyph::Ring, theme.accent}};

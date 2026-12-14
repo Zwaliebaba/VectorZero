@@ -237,7 +237,8 @@ enum class RailSection : std::uint8_t
   News,
   InFlight,
   ComingUp,
-  Hint // a nudge with no clock (D182): drawn as a hint, never counted as a decision
+  Hint, // a nudge with no clock (D182): drawn as a hint, never counted as a decision
+  Offer // an offer of the stream (D120): in a group of its own under what needs the player, uncounted (D265)
 };
 
 /// Where a card of the rail jumps to.

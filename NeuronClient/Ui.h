@@ -122,7 +122,8 @@ enum class Glyph : std::uint8_t
   Regions,
   Envelope,
   Ship,
-  Vector
+  Vector,
+  DiamondOutline // ◇
 };
 
 /// One row of an option group: a bold label, up to three lines of detail, and an optional badge.
