@@ -183,7 +183,7 @@ std::vector<RailItem> OpportunityRailItems(const SeatFeed& _feed)
     {
       // An open offer is a decision, decided by when it expires (D120; ADR-033 records the choice).
       RailItem item;
-      item.section = RailSection::Decision;
+      item.section = RailSection::Offer;
       item.title = Title(reading.report, _feed);
       item.detail = std::format(L"Gives {}. Costs {}.", Gives(reading.report, _feed), Costs(reading.report));
       item.decideBy = reading.report.offer.expires;

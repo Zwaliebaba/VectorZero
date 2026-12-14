@@ -667,6 +667,14 @@ The owner answered these on 7 December 2026, while development was paused short 
 
 **Set aside:** hiding offers behind a tap, since an offer must be seen while it is open.
 
+**Decided (D290). How the offers' group looks.** These are the owner's choices of 14 December 2026, for C-05.
+- **The group** is headed "OFFERS", directly under Requires attention and above the hint. The soonest to expire comes first, and the heading carries no count.
+- **Its mark** is an outlined diamond in the accent colour. The expiry reads "Expires Day 3 01:14" in muted text, and the card's tag is "Offer".
+- **Folded,** the panel counts the offers after Attention, under the same mark. A new offer does not open a folded panel: only what requires attention does.
+- **With nothing that needs the player,** a muted line under "ALL CLEAR" reads "2 offers are open." or "1 offer is open."; with no offers, ALL CLEAR stands alone. On the phone's bar, " · 2 OFFERS" follows ALL CLEAR only when the whole line fits, and the next news never gives way to it (the leader's reading, for the phone).
+
+**Why.** D265 put the offers in a group of their own and out of the count; the owner chose how that group is seen.
+
 **Decided (D171). "Standing orders lead" stays tradable,** as D80 left it. Section 4's item 5 is closed.
 
 **Why.** A builds standing orders to lead by default, and D80 already lets the overhaul trade that away, saying so when it does. No stage or test could have closed it.

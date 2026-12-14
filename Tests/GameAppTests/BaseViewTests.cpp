@@ -987,7 +987,7 @@ public:
 
     const std::vector<RailItem> items = GameApp::OpportunityRailItems(bench.Feed());
     Assert::AreEqual(std::size_t{1}, items.size());
-    Assert::IsTrue(items[0].section == RailSection::Decision && items[0].expires);
+    Assert::IsTrue(items[0].section == RailSection::Offer && items[0].expires); // its own group, uncounted (D265)
     Assert::AreEqual(std::wstring(L"A derelict near Marrow"), items[0].title);
     Assert::AreEqual(std::wstring(L"Gives 5 materials. Costs 1 propellant."), items[0].detail);
     Assert::IsTrue(items[0].decideBy == derelict.offer.expires);
@@ -2450,7 +2450,90 @@ public:
     Assert::IsTrue(GameApp::GroupOf(RailHeading::ComingUp) == GameApp::OperationsGroup::Upcoming);
     Assert::IsTrue(GameApp::GroupOf(RailHeading::News) == GameApp::OperationsGroup::Log);
     Assert::IsTrue(GameApp::GroupOf(RailHeading::Hint) == GameApp::OperationsGroup::Guidance);
+    Assert::IsTrue(GameApp::GroupOf(RailHeading::Offer) == GameApp::OperationsGroup::Offers);
     Assert::AreEqual(std::wstring(L"REQUIRES ATTENTION"), std::wstring(GameApp::GroupName(GameApp::OperationsGroup::Attention)));
+    Assert::AreEqual(std::wstring(L"OFFERS"), std::wstring(GameApp::GroupName(GameApp::OperationsGroup::Offers)));
+  }
+
+  // C-05, D265: an open offer is in a group of its own, under what needs the player and above the hints;
+  // it is not counted in "N need you", and its expiry is a plain fact.
+  TEST_METHOD(OffersAreAGroupOfTheirOwnAndUncounted)
+  {
+    BaseSnapshot base;
+    base.now = At(60);
+    RailItem offer = Item(RailSection::Offer, L"A trader offers propellant");
+    offer.decideBy = At(600);
+    offer.expires = true;
+    RailItem later = Item(RailSection::Offer, L"A derelict near Marrow");
+    later.decideBy = At(900);
+    later.expires = true;
+    base.rail = {later, Item(RailSection::Hint, L"Your first build: a Shipyard"), offer, Item(RailSection::Decision, L"Unknown ships")};
+    const std::vector<GameApp::RailCard> cards = GameApp::RailCards(base);
+    Assert::IsTrue(cards.size() >= 4);
+    Assert::IsTrue(cards[0].heading == RailHeading::NeedsYou && cards[0].title == L"Unknown ships");
+    Assert::IsTrue(cards[1].heading == RailHeading::Offer && cards[1].title == L"A trader offers propellant",
+                   L"The soonest to expire first");
+    Assert::IsTrue(cards[2].heading == RailHeading::Offer && cards[2].title == L"A derelict near Marrow");
+    Assert::IsTrue(cards[3].heading == RailHeading::Hint, L"Above the hints");
+    Assert::IsTrue(cards[1].when.starts_with(L"Expires "));
+    Assert::AreEqual(std::size_t{1}, GameApp::AttentionCount(cards), L"Only the decision needs the player");
+
+    // With no decision, the header reads all clear above the offers.
+    base.rail = {offer, later};
+    Assert::AreEqual(std::wstring(L"ALL CLEAR"), GameApp::AttentionText(GameApp::AttentionCount(GameApp::RailCards(base))));
+  }
+
+  // C-05, D265: with nothing needing the player and offers open, the panel's heading reads all clear and a
+  // line under it says how many offers are open; with none, all clear alone; with a decision, its count.
+  TEST_METHOD(AllClearSaysHowManyOffersAreOpen)
+  {
+    Assert::AreEqual(std::wstring(L"1 offer is open."), GameApp::OffersOpenText(1));
+    Assert::AreEqual(std::wstring(L"2 offers are open."), GameApp::OffersOpenText(2));
+    const auto offer = [](std::wstring _title)
+    {
+      RailItem item = Item(RailSection::Offer, std::move(_title));
+      item.expires = true;
+      return item;
+    };
+    BaseHarness harness(BASE_TABLET);
+    std::vector<RailItem> extra = {offer(L"A trader offers propellant"), offer(L"A derelict near Marrow")};
+    harness.AmendBase([&extra](BaseSnapshot& _base) { _base.rail.insert(_base.rail.end(), extra.begin(), extra.end()); });
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"ALL CLEAR") && harness.Shows(L"2 offers are open."));
+    Assert::IsTrue(harness.Shows(L"OFFERS"), L"Their group's heading");
+    extra.pop_back();
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"1 offer is open."));
+    extra.clear();
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"ALL CLEAR"));
+    Assert::IsFalse(harness.ShowsStarting(L"1 offer") || harness.ShowsStarting(L"2 offers"), L"No offers: all clear alone");
+    extra = {offer(L"A trader offers propellant"), Item(RailSection::Decision, L"Unknown ships")};
+    static_cast<void>(harness.Frame());
+    Assert::IsTrue(harness.Shows(L"1 NEEDS YOU"));
+    Assert::IsFalse(harness.Shows(L"1 offer is open."), L"Only under all clear");
+  }
+
+  // C-05, D265: a new offer does not open the folded panel, which opens only when more needs the player.
+  TEST_METHOD(ANewOfferDoesNotOpenTheFoldedPanel)
+  {
+    BaseSnapshot quiet;
+    quiet.now = At(60);
+    quiet.rail = {Item(RailSection::News, L"Trader docked", At(50))};
+    BaseSnapshot offered = quiet;
+    RailItem offer = Item(RailSection::Offer, L"A trader offers propellant");
+    offer.decideBy = At(600);
+    offer.expires = true;
+    offered.rail.push_back(offer);
+    GameApp::EventRail rail;
+    rail.Prepare(quiet);
+    rail.SetCollapsed(true);
+    rail.Prepare(offered);
+    Assert::IsTrue(rail.Collapsed(), L"An offer does not need the player");
+    BaseSnapshot asked = offered;
+    asked.rail.push_back(Item(RailSection::Decision, L"Unknown ships"));
+    rail.Prepare(asked);
+    Assert::IsFalse(rail.Collapsed(), L"A decision still opens it");
   }
 
   TEST_METHOD(AFullStoreThatStillFillsIsAWarning)
