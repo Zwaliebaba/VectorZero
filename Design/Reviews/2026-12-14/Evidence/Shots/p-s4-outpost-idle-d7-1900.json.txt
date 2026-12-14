@@ -1,0 +1,23 @@
+Cradle · Command 1 · sites 3/6 · staff…
+SHIPS
+NONE
+QUEUE
+0 / 2 SLOTS
+Queue construction
+OPERATIONS
+3 NEED YOU
+▾
+NEW
+A trader offers propellant
+Gives 4 propellant. Costs 6 materials.
+Expires Day 8 02:59
+›
+Tap a site to build
+Outpost
+System map
+DAY 7
+19:00
+PROPELLANT
+45.5
+MATERIALS
+134.9

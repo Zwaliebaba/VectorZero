@@ -2,7 +2,7 @@
 
 Made on 14 December 2026 by the review's leader with `Tools/ScreenPreview/` as it stood at `fc2d9ac`. Every picture is a software preview of the game's own draw list, in Inter where the game uses Segoe UI. None is a GPU capture, and nothing moves between frames (`Tools/ScreenPreview/README.md`).
 
-The pictures are kept outside the tree, in `/tmp/claude-0/s/316927279272/scratchpad/shots/shots/` (the standard shots) and `/tmp/claude-0/s/316927279272/scratchpad/series/` (the series). Only the pictures a finding cites are copied into this folder. Each `<name>.png` has `<name>.json.txt` beside it: every text drawn on that screen.
+The pictures are kept outside the tree, in `/tmp/claude-0/s/316927279272/scratchpad/shots/shots/` (the standard shots) and `/tmp/claude-0/s/316927279272/scratchpad/series/` (the series). Only the pictures the record cites are copied into this folder; they are listed at the foot of this file. Each `<name>.png` has `<name>.json.txt` beside it: every text drawn on that screen.
 
 **Not the whole standard set.** `Shoot.py` lists 102 shots. 63 were rendered: a tablet or desktop picture takes several minutes here, so the glide, fade, return and rotation series, which check one motion or one measure each, were left out.
 
@@ -112,3 +112,19 @@ The pictures are kept outside the tree, in `/tmp/claude-0/s/316927279272/scratch
 | `t-system-send` | tablet | `system-run-ships` tap:System map settle body:Veil tap:Send a ship here |
 | `t-system-trader` | tablet | `system-run-trader` tap:System map settle |
 | `t-system-veil` | tablet | `system-run` tap:System map settle body:Veil |
+
+## The pictures kept in this folder
+
+Seven, each cited by the record. All are the player's screen on a phone, 780 x 1688, except the crop.
+
+| File | Made by | What it shows | Cited for |
+|---|---|---|---|
+| `p-system-outpost.png` | the leader, standard shot | The Outpost tab on day 1 at 19:01 | F2-04: the world that does not change |
+| `p-s4-outpost-idle-d7-1900.png` | Seat 4 | The same tab on day 7 at 19:00 of an idle run | F2-04: 0 of 440,700 pixels of the world differ |
+| `p-idle-map-d1-1901.png` | the leader, series | The system map on day 1 at 19:01 | The look: the map between visits |
+| `p-idle-map-d7-1900.png` | the leader, series | The system map on day 7 at 19:00, with nothing done | The look: 76% of the picture differs |
+| `p-s4-map-flight.png` | Seat 4 | The map on day 1 at 21:06 with the survey ship in flight | F2-03: no destination and no hour |
+| `crop-siege-map.png` | Seat 4, a crop of its phone still `p-s4-map-d5-1040`, enlarged | The raider over Cradle on day 5 at 10:40 | F2-05: a red disc and no words |
+| `n1.png` | Seat 6 | The Build sheet opened by the hint "Your first build: a Shipyard" | F2-13: the Depot is chosen |
+
+The crop has no text dump. `n1.json.txt` is Seat 6's dump of its still.

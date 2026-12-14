@@ -1,0 +1,44 @@
+Cradle · Command 1 · sites 3/6 · staff…
+SHIPS
+NONE
+QUEUE
+0 / 2 SLOTS
+Queue construction
+OPERATIONS
+ALL CLEAR
+▾
+Your first build: a Shipyard
+On a free site. It builds ships, starting with a survey ship.
+›
+Build on site 4
+Free site
+CHOOSE A MODULE
+Depot
+Habitat
+Lab
+Shipyard
+Array
+Mine
+Ice works
+Dock
+DEPOT 1
+MATERIALS
+2 of 100 · 70 spare above the reserve
+PROPELLANT
+None needed
+BUILD TIME
+21 min · Starts now, done 19:22
+STAFFING
+3 of 6 after this
+Add to build queue
+Tap a site to build
+Outpost
+System map
+DAY 1
+19:01
+PROPELLANT
+40
+ / 60
+MATERIALS
+100
+ / 150

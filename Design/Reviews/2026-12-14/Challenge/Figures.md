@@ -67,5 +67,5 @@ Visits that are empty or hold offers only, as a share of visits, by week, in the
 ## 4. Not played
 
 - **P-11, the landing hour.** The model already sends at 0.1 g where it pays (Seat 3, finding 8), so a run with the control differs from the unchanged run only in what the screens offer.
-- **P-14, the stage after B.** Seats 1 and 5 ran the model on to days 84 and 56 by changing `B_LAST_DAY` in a copy; the fact check ran one of them again (`FactCheck-B.md`). No opponent, drain or aim exists to be modelled, so nothing was played beyond the unchanged rules.
+- **P-14, the stage after B.** Seats 1 and 5 ran the model on to days 84 and 56 by changing `B_LAST_DAY` in a copy; the fact check ran both again (`FactCheck-B.md`). No opponent, drain or aim exists to be modelled, so nothing was played beyond the unchanged rules.
 - **P-03, P-05 to P-09, P-12, P-13.** They change what is shown, not a number in the rules.
