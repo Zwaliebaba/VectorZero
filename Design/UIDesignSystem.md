@@ -5,9 +5,9 @@ The single place the interface's visual and interaction rules are written: its t
 **What lives elsewhere, and stays there.** `Interface.md` remains the authority for:
 - words and the term table (2);
 - size classes, navigation and the top bar's frame (3);
-- the Briefing (5);
-- Regions (6);
 - the map (8).
+
+Its Briefing (5) and Regions (6) were retired with the Ruler's Desk by SA.9 (D117), and no longer bind.
 
 This document does not repeat them; it points. `GameDesign.md` says what the game is, and this document says what it looks like and how it is handled.
 
@@ -76,7 +76,7 @@ These are the tokens that are not colours. They are in `NeuronClient/DesignToken
 **Motion is bounded:**
 - Nothing pulses faster than the pulse.
 - Nothing flashes for good.
-- Nothing animates while the screen is at rest: the screen redraws for motion only while it is awake, or while a flash or a new mark is fading.
+- Nothing animates while the screen is at rest: the screen redraws for motion only while it is awake, the 60 s after any input, or while a flash or a new mark is fading. At rest the map is drawn again only when its own clock asks: once a minute, or when something moves half a pixel (ADR-043).
 
 ---
 

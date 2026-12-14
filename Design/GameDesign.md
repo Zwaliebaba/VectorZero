@@ -98,7 +98,7 @@ Mostly open. Still to cover: what a visit contains, a day, and the arc from outp
 
 **Why.** The owner played the drill and was still lost, both on what he was looking at and on what he was supposed to do. The drill never touches the aims, and never has the player set anything in motion.
 
-**Status.** The detailed design is in `Tutorial.md`, with the owner's answers to its questions (D69 to D74, below). Until the tutorial lands, the drill stays as it is (D58, 4.2).
+**Status.** The detailed design is in `Tutorial.md`, with the owner's answers to its questions (D69 to D74, below). The drill it was to replace was retired with the Ruler's Desk by SA.9 (D117).
 
 **Decided (D67). The adviser is the ruler's chamberlain, aboard the court ship.** A named aide who shares the ruler's delay, and so never knows more than the ruler does. The chamberlain speaks in the tutorial and stays on as the voice of later hints. The name and the voice come with the tutorial's design.
 
@@ -116,7 +116,7 @@ The owner answered the tutorial design's questions on 6 December 2026, each as `
 
 **Decided (D74). The tutorial's last chapter pauses the real run at its start.** Chapter 5 is played on the player's own run at Mon 07:00, with its clock paused while the chamberlain speaks, and the clock starts when the player takes the seat. This is not the sped-up tutorial D23 sets aside: nothing in the run moves faster; it only starts later (4.2, where D58 amends D23).
 
-**Amended (D87, [Overhaul.md](Overhaul.md)).** The tutorial of D66 to D74, and G1's play half that waits on it (D68, section 9), are on hold while the overhaul is designed; the tutorial is redesigned for the new interaction once that is decided. Until then the drill stays as it is.
+**Amended (D87, [Overhaul.md](Overhaul.md)).** The tutorial of D66 to D74, and G1's play half that waits on it (D68, section 9), are on hold while the overhaul is designed; the tutorial is redesigned for the new interaction once that is decided. The drill is gone since SA.9 (D117).
 
 ### 2.3 The empty visit
 

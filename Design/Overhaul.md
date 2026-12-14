@@ -406,7 +406,7 @@ The owner decided these on 7 December 2026, after D128's start left the day-3 sc
 
 The owner decided these on 7 December 2026, when stage B was planned: its gate, start and scope (D141 to D143), then the questions its plan raised (D144 to D162). The tasks for B are in `MvpPlan.md` 2.2. Each **Why** in this section is the Why, as adopted by the owner from the conductor's draft.
 
-**Decided (D141). B's gate: returns hold into week 3.** Each player keeps returning on at least 5 of 7 days, without being asked, through week 2 and through week 3, as G0 asks of week 1 (D116); and each player founds a governed colony (D90). The model's measure of empty visits, about 1 visit in 10 in week 2 (3.1), is checked against SB.12's logs, which count the empty visits by week through day 28 (D263), and it is not a pass criterion. The gate is `MvpPlan.md`'s G1B. This settles the open item on B's gate.
+**Decided (D141). B's gate: returns hold into week 3.** Each player keeps returning on at least 5 of 7 days, without being asked, through week 2 and through week 3, as G0 asks of week 1 (D116); and each player founds a governed colony by day 28 (D90, D212). The model's measure of empty visits, about 1 visit in 10 in week 2 (3.1), is checked against SB.12's logs, which count the empty visits by week through day 28 (D263), and it is not a pass criterion. The gate is `MvpPlan.md`'s G1B. This settles the open item on B's gate.
 
 **Why.** D115 put the week-2 risk on B, and says that a good first week says nothing about week 3. A gate on returns through weeks 2 and 3 asks the same question G0 asked of week 1, at the weeks the risk lives in (section 4, item 6).
 
@@ -415,9 +415,9 @@ The owner decided these on 7 December 2026, when stage B was planned: its gate, 
 - The share of empty visits as a pass criterion. It is the model's figure, and the model plays no real player (3.1).
 - Returns alone, with no colony founded: a run that never takes the charter has not been through it.
 
-**Decided (D142). B starts from the player's own stage-A save.** B continues the run each player began in A, charter and all: the 2 to 3 weeks are one run. A's save format must therefore carry forward into B. Universe format 12 is extended in place through stage A, as SA.1 to SA.5 have done (ADR-006), and B moves to the next format number, 13, with a stated rule for loading a save of A's.
+**Decided (D142). B starts from the player's own stage-A save.** B continues the run each player began in A, charter and all: the 2 to 3 weeks are one run. A's save format must therefore carry forward into B. A's format is extended in place through stage A, as SA.1 to SA.5 did with format 12 (ADR-006); D193's moons took format 13, which is what the build G0 is played on writes. B moves to the next format number, 14, with a stated rule for loading a save of A's (D193, ADR-054).
 
-**What it costs.** For the first time a save is converted rather than refused. ADR-006 and `MvpPlan.md` 3.7 have refused every format but the one that wrote the save; B's build loads 12 and 13, and refuses the rest. A's format is fixed from the build G0 is played on: a change to format 12 after that strands the testers' runs.
+**What it costs.** For the first time a save is converted rather than refused. ADR-006 and `MvpPlan.md` 3.7 have refused every format but the one that wrote the save; B's build loads 13 and 14, and refuses the rest, format 12 included. A's format is fixed from the build G0 is played on: a change to format 13 after that strands the testers' runs.
 
 **Why.** It follows from D115's two stages: B tests the weeks after the first, and a run that began again at day 1 would spend B's first week replaying A's.
 
@@ -478,7 +478,7 @@ The owner answered the questions B's plan left open on 7 December 2026, adopting
 - A fixed build list for each setting of the dial.
 - A mix weighted by the temperament (D111).
 
-**Decided (D148). The supply rule, and D45's policy for what lies above a store's limit.** One rule per region: "keep so many days of each good, and send the rest to" a named region, the days chosen from a short list. A freighter leaves when the surplus fills one. At the colony it is the governor's rule (D110). At home, what lies above the limit is still lost, with A's warning (D127), until the player sets the same rule there. This is the policy D127 deferred to B. *Amended by D216 and D217 (3.1): the days kept are days of the region's own output of that good, never under the store's reserve; and an empty freighter returns to the region it was sent from.*
+**Decided (D148). The supply rule, and D45's policy for what lies above a store's limit.** One rule per region: "keep so many days of each good, and send the rest to" a named region. The days are 2, 4 or 7 (D240), counted in days of the region's own output of that good, and never keep less than the store's reserve (D216). A freighter loads only at its base, and leaves only with a full load of 30 units of what lies above the keep, materials first; its flight is paid from what lies above the propellant's keep (D241). Once it has unloaded it returns, empty, to the region it was sent from (D217). At the colony it is the governor's rule (D110), set by the colony's plan, which starts by keeping two days and sending the rest home (D240). At home, what lies above the limit is still lost, with A's warning (D127), until the player sets the same rule there, from a line at the foot of home's ships panel shown once the seat has heard of a colony (D259). A rule can be lifted, and a lifted region keeps all it makes, as one with no rule does (D260). This is the policy D127 deferred to B.
 
 **Why.** One rule serves both regions, and nothing at home changes behind the player's back.
 
@@ -698,7 +698,7 @@ The owner decided these on 7 December 2026, from their mockup of the system map,
 - Tabs only.
 - Keeping D165 as it was.
 
-**Decided (D176). In A, the map shows the inner system.** Valen and the home group are live. The far places, Marrow and any other group in range, are faded and labelled with their distance, light delay and the age of the last report. They can be inspected, not acted on, in A. Tessaly is a pointer at the map's edge, with its distance and light. This brings forward the faded far places planned for B (SB.8), and amends the confinement of ADR-037.
+**Decided (D176). In A, the map shows the inner system.** Valen and the home group are live. The far places, Marrow and any other group in range, are faded and labelled with their distance, light delay and the age of the last report. They can be inspected, and a far place's card offers "Send a ship here" for survey and move, with its flight time at 1 g (D224); founding stays within the home group in A. Tessaly is a pointer at the map's edge, with its distance and light. This brings forward the faded far places planned for B (SB.8), and amends the confinement of ADR-037.
 
 **Why.** The map has a purpose in A, and it shows what lies ahead.
 
