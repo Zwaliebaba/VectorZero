@@ -790,3 +790,72 @@ The same three arms, on 563ea2e, with the answer book taken from the counterfact
 - **The reading is unchanged.** For the desk's ruler the delay is decoration at the Pale between 100 and 0, with assaults or without, and 12.5% to 16.5% of decisions differ against scale 500. For the reach ruler it is not decoration between 100 and 0 (21.8%) only because of the assaults, which an order from Vesper meets inside their hour only with the delay off. Without them, 1.9% differ. Layout or thrust stays open (`GameDesign.md` open item 18).
 
 **How it was run.** The policy arms of the rerun, 743 s on four processes; the reach and the desk read off them, as in *The rerun at the Pale*.
+
+## Question 18 at Tessaly Reach (D272)
+
+**The question.** Open question 18 asks how the delay is brought forward, by layout or by thrust, and the one measure so far, the rerun at the Pale above, found the delay decisive at the desk nowhere but in an assault. D272 asks it again of Valen: a governed colony at Tessaly Reach, with the light delay on and off, counting the requests answered differently. This is Plan item N-09. It records what the run counted. Whether that answered question 18 was the owner's call, and the owner answered it for stage B on 14 December 2026 (D285).
+
+**Two books, and why.** The run was first made with one book, which sends whatever the governor drafted as soon as the seat can send it. **That book cannot answer differently**: every request it can answer it sends, so the delay can change when it answers and nothing else. It found no request answered differently, which is what it could not fail to find. The owner decided on 14 December 2026 that the run be made again with a book whose answers read the seat's view at the moment it looks, before question 18 is answered. Both books are run, and both are kept.
+
+**The world.** Valen, seed 20261211, the home of `RequestTests` at Cradle with a Shipyard 3, the seat and Pale Harbor's sensor reach, and the four items of research that stage B needs. In the first session a settler leaves for Tessaly Reach under a steady governor, and a guard is built behind it. The freighter is ordered as soon as the home's stores pay for it above their reserves, tried each hour: on day 3.5. The settler lands on day 32.8, and the colony is founded on day 34.8, 34.8 AU outside Hollin: its light takes 4.8 hours to Cradle. B's raid on the colony (SB.10), strength 1, is aimed at Tessaly Reach; it leaves the base on day 21.8 and lands on day 38.65, the fourth day of the run. No production change was needed: the raid's target is the test's own raid plan.
+
+**The arms.** The fortnight from the founding, with the delay at the game's scale of 100 and at 0, on streams 5, 6 and 7, under each book.
+
+**The ruler.** It looks at the pacing model's normal pattern, 08:00, 12:30, 18:00 and 22:30, and answers from the seat's view only. Both books refuse leave to found, since stage B holds one colony (D143).
+
+| Request | The book that sends the draft | The book that reads the view |
+|---|---|---|
+| Project | sends the drafted plan | sends it only if the colony's stores, as the seat last heard them, cover the level's cost above their reserves; otherwise refuses |
+| Reinforcements | sends the drafted guard once one is docked at home; until then waits | sends it only if the seat has heard of the raid and a guard is docked at home; otherwise refuses |
+| Goods | sends the drafted cargo once a freighter is home and home's stores spare a load; until then waits | the same, but refuses where the first book waits |
+
+The draft is there only while a guard is docked at home, or a freighter is home and home's stores spare a load, so for reinforcements and goods the two books differ only in refusing where the first waits. For a project the second book adds the reading of the colony's stores.
+
+**Matching.** A request is matched to one of the other arm's of the same kind raised within one of the ruler's slots of it, a slot being the time between two of the ruler's looks, the nearest pairs first. A matched pair is alike when it was answered alike and asked the same: the same module and level for a project, the same store for goods. The requests left are then matched within three slots, the nearest first, and count as **moved**, not as raised in one arm only. Beside both, requests are matched by kind and ordinal. The figure against G1's line of one in five is given two ways:
+- **by the slot rule:** matched and answered differently, plus raised in one arm only, over every request raised, a matched pair counted once;
+- **counting the moved:** the same, with a moved pair counted once, and as differing only if it was answered differently.
+
+### The table
+
+Each stream gives the same figures under each book. The stream sets the dice and the sensors' band, and nothing in this fortnight turns on either.
+
+| Arm | The book that sends the draft | The book that reads the view |
+|---|---|---|
+| Delay on | project Command 4, day 34.96, sent; Command 5, day 35.68, sent; reinforcements and project Defences 1, on the raid's sighting on day 36.63, both sent; Defences 2, day 37.74, sent | Command 4, day 34.96, refused; reinforcements and Defences 1, day 36.63, sent; Defences 2, day 37.74, refused; Defences 2 again, day 38.94, refused |
+| Delay off | the same five, sent: day 34.96; day 35.43; day 36.62 for the two on the sighting; Defences 2 on day 36.79 | the same five, answered the same: day 34.96; day 36.62; Defences 2 on day 36.79 and again on day 39.12 |
+
+| Count, each stream | Sends the draft | Reads the view |
+|---|---|---|
+| Matched, and answered alike | 4 | 4 |
+| Matched, and answered differently | **0** | **0** |
+| Raised in one arm only, by the slot rule | 2 | 2 |
+| of them moved, answered alike | 1 pair | 1 pair |
+| **Differing, by the slot rule** | **2 of 6** | **2 of 6** |
+| **Differing, counting the moved** | **0 of 5** | **0 of 5** |
+| Differing by kind and ordinal | 0 of 5 | 0 of 5 |
+| The ruler's median wait from drafting to its answer | 7.4 h with the delay, 3.0 h without | 9.1 h with the delay, 3.6 h without |
+
+Over the three streams: by the slot rule 6 of 18 under each book; counting the moved, 0 of 15; by kind and ordinal, 0 of 15.
+
+- **No request is answered differently under either book.** The second book refuses Command 4 and both requests for Defences 2, and sends reinforcements and Defences 1, in both arms alike. The colony's stores as the seat hears them, 4.8 hours late or at once, fall on the same side of a level's cost each time.
+- **The delay moves one request.** With it, Defences 1 lands later at the colony, so its governor asks for Defences 2 on day 37.74 rather than day 36.79, three of the ruler's slots apart. The slot rule counts it once in each arm, which is the whole of its 2 of 6; counted as moved, it is alike.
+- **So the figure depends on the method, and the answers do not.** Above G1's line by the slot rule, a third; at none counting the moved and by kind and ordinal. In every reading the delay moved the timing of one project and changed no answer.
+
+### Goods
+
+**No goods request is raised under either book, in the fortnight or in 21 days.** The freighter was ordered as early as the home's stores allowed, on day 3.5, and the run was tried at 21 days from the founding: the same five requests in each arm, and no more. A colony's governor builds only above its keep, so a store falls below its reserve, which is what a goods request asks about (D114), only when a Depot raises the reserve or a raid takes from the store; in this run neither happens. The test runs 14 days. `RequestTests` gets a goods request by making a Depot the colony's project; that would be a choice of scenario, and was not made here.
+
+### How far it holds
+
+Measured once, with the test changed outside the repository, and **not held by a test**, under the book that sends the draft: on streams 5 to 12, and on stream 5 under each temperament (steady, cautious, bold) with the colony's raid at strength 1, 2, 3 and 5. Every run gave no request answered differently and the same moved request for Defences 2. Against a raid of 2 or more, both arms raise a sixth request, matched and alike: 2 of 7 by the slot rule, the ruler's median wait 9.1 hours against 3.6. The book that reads the view was measured on streams 5 to 7 only, and at 21 days.
+
+### What it does not test
+
+- **Five requests a fortnight is a thin sample.** No goods request and no leave to found is raised; reinforcements are asked once.
+- **The reading book's test of a project is strict.** It reads the stores as they stand, without what the colony makes before the order lands, and refuses Command 4 at the founding in both arms. A book that counted the stores' rate as the seat heard it would sit nearer the line, where 4.8 hours could change an answer; it is not run here.
+- **The colony's outcome is not counted.** Whether it is besieged or sacked, and what a later or refused Defences level costs, is not compared between the arms.
+- **No other layout or thrust.** The run compares the delay on and off at Tessaly's distance; it does not move Tessaly or change a ship's thrust.
+
+### The test
+
+`Tests/GameLogicTests/TessalyTests.cpp`, `TheDelayAtTessalyKeepsItsMeasuredCount`, runs the two arms on each of the three streams under each book, logs every request of each arm and the counts above, and holds the requests raised in each arm and the counts on each stream. It needed no change to the game. The figures were taken in this repository's cloud container with GCC 13 at -O2, where the test takes 5.9 seconds; CI's Debug build has run the engine about 13 times slower (ADR-011), so it should cost CI about 75 seconds; its own time is to be read from CI's log.
