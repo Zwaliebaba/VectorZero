@@ -1,6 +1,6 @@
 # Vector:Zero: After Stage B
 
-**Status.** One decision stands on this page, D268, taken by the owner on 14 December 2026: a run goes on past day 28, two candidate aims are named for the stage after B, and the choice between them is made when G1B closes. Everything under **Proposed** is the leader's and is no rule until the owner takes it. The page is item N-04 of [the plan](../Plan.md), from the review's P-14 ([Reviews/2026-12-14/ProposedDesignChanges.md](../Reviews/2026-12-14/ProposedDesignChanges.md)). The stage itself is designed after G1B, on pages under `Design/Game/` (D273).
+**Status.** Two decisions stand on this page, taken by the owner on 14 December 2026. D268: a run goes on past day 28, two candidate aims are named for the stage after B, and the choice between them is made when G1B closes. D279: the tester's brief names neither aim. Everything under **Proposed** is the leader's and is no rule until the owner takes it. The page is item N-04 of [the plan](../Plan.md), from the review's P-14 ([Reviews/2026-12-14/ProposedDesignChanges.md](../Reviews/2026-12-14/ProposedDesignChanges.md)). The stage itself is designed after G1B, on pages under `Design/Game/` (D273).
 
 ## 1. The run goes on
 
@@ -10,7 +10,9 @@
 
 **What it does not change.** Nothing after day 28 is a gate's evidence, and no rule changes on day 29. Nothing is built for the days after 28 before G1B closes: G0 and G1B are played on one build, and nothing goes into it between G0's first day and G1B's close (`Plan.md`, section 5).
 
-**Proposed. What a tester is told,** in the brief, before the run starts: "The run does not end on day 28. Nothing after day 28 is judged. The stage after this one takes you somewhere: the base the raids come from, or Tessaly Reach. Which comes first is chosen from what you and the other players do." It names both places, so G1B's debrief question 1, which does not name them, reads a player's recall of them as well as their wish: a player who names one may only be repeating the brief. Telling the brief without the names would keep the answer clean, at the price of the page's purpose. Whether the colony's summary also says it on screen, as P-14 drew it ("The run goes on. Ahead: the base that raided Marrow, and Tessaly Reach."), is a line of text the plan has no item for; it is left out here (section 6).
+**Decided (D279). What a tester is told,** in the brief, before the run starts: "The run does not end on day 28. Nothing after day 28 is judged. The stage after this one takes you somewhere." The brief names neither aim, so that the answer to "What will you do next week?" at G1B's debrief is unprompted (section 3).
+
+**Left out.** P-14 also drew a line on the colony's summary, "The run goes on. Ahead: the base that raided Marrow, and Tessaly Reach." It names both aims, as the brief now does not, and the plan has no item for it.
 
 ## 2. The two candidate aims
 
@@ -61,4 +63,3 @@ The stage is band S of `Plan.md`. Its aim and gate are S-01, which waits for G1B
 | The aim: the base, Tessaly Reach, or both in an order, and the gate that tests it (Q-13) | G1B's close | chosen on the three answers; the leader's lean, no more than that, is the base first, since it is the first use of D40's operations |
 | Whether anything raids again after day 28 | G1B's close | nothing, until the aim is chosen (section 4) |
 | The rate of upkeep (D161) and the age's length | with the stage after B | left open |
-| What a tester is told (section 1), and whether the colony's summary says it on screen | before the run starts | the brief alone; a line on screen is text only, but needs an item in band C before the cut |
