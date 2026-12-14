@@ -1124,6 +1124,9 @@ def Main():
   parser.add_argument('--stage', choices=['a', 'b'], default='a', help='a: the first 14 days; b: to day 21 (SB.1)')
   arguments = parser.parse_args()
   if arguments.stage == 'b':
+    # Run as a script, this module is __main__, and StageB's "import Model" would load a second copy of it: StageB
+    # would add its decisions' taps to that copy's TAPS, and PrintVisits here would not find them. One module, then.
+    sys.modules.setdefault('Model', sys.modules[__name__])
     import StageB
     if arguments.tables:
       StageB.PrintTables()
