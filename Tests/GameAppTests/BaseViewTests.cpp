@@ -18,6 +18,7 @@
 #include "Order.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
+#include "RaidHours.h"
 #include "Pool.h"
 #include "RaidRail.h"
 #include "RequestDraft.h"
@@ -633,6 +634,53 @@ public:
     Assert::IsTrue(over != items.end() && over->detail.starts_with(L"Cradle was sacked at ") &&
                    over->detail.ends_with(L": the raiders took 26.4 materials and 12 propellant, and left."));
     Assert::IsFalse(std::ranges::any_of(items, [](const RailItem& _item) { return _item.title.ends_with(L"last transmission"); }));
+  }
+
+  TEST_METHOD(ASiegesSackAndOutputsReturnFollowFromWhatTheSeatHeard)
+  {
+    // C-06: the hour the raiders take the stores is the siege's start and the home's 7-day clock; the
+    // hour output returns is the fall and SACK_OUTPUT_STOP_DAYS. Neither needs a report of its own.
+    RaidBench bench;
+    const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
+    CommonLogic::SettlementReport besieged;
+    besieged.settlement = bench.cradle;
+    besieged.at = arrived;
+    besieged.siegeSince = arrived;
+    CommonLogic::Message laid;
+    laid.payload = besieged;
+    bench.view.Receive(laid, arrived);
+    bench.later = arrived + SimDuration::Hours(20);
+
+    const std::optional<GameApp::StandingSiege> siege = GameApp::StandingSiegeAt(bench.Feed(), bench.cradle);
+    Assert::IsTrue(siege.has_value());
+    Assert::IsTrue(siege.value_or(GameApp::StandingSiege{}).since == arrived);
+    const SimTime sack = arrived + SimDuration::Days(CommonLogic::HOME_PLUNDER_CLOCK_DAYS);
+    Assert::IsTrue(siege.value_or(GameApp::StandingSiege{}).sack == sack, L"A home's clock is 7 days");
+    Assert::AreEqual(std::size_t{1}, GameApp::StandingSieges(bench.Feed()).size());
+    Assert::IsTrue(GameApp::Recoveries(bench.Feed()).empty(), L"Nothing has fallen yet");
+
+    // The sack: the siege ends, and output stops until it returns.
+    CommonLogic::SettlementReport lifted = besieged;
+    lifted.at = sack;
+    lifted.siegeSince.reset();
+    CommonLogic::Message ended;
+    ended.payload = lifted;
+    bench.view.Receive(ended, sack);
+    CommonLogic::LastTransmission plundered;
+    plundered.settlement = bench.cradle;
+    plundered.fell = sack;
+    plundered.plundered = true;
+    CommonLogic::Message last;
+    last.payload = plundered;
+    bench.view.Receive(last, sack);
+    bench.later = sack + SimDuration::Days(1);
+    Assert::IsFalse(GameApp::StandingSiegeAt(bench.Feed(), bench.cradle).has_value(), L"The siege ended with the sack");
+    const std::optional<GameApp::Recovery> recovery = GameApp::RecoveryAt(bench.Feed(), bench.cradle);
+    Assert::IsTrue(recovery.has_value());
+    Assert::IsTrue(recovery.value_or(GameApp::Recovery{}).returns == sack + SimDuration::Days(CommonLogic::SACK_OUTPUT_STOP_DAYS));
+
+    bench.later = sack + SimDuration::Days(CommonLogic::SACK_OUTPUT_STOP_DAYS);
+    Assert::IsFalse(GameApp::RecoveryAt(bench.Feed(), bench.cradle).has_value(), L"Output has returned");
   }
 
   TEST_METHOD(WhatStandingOrdersDidIsNewsAndNoLongerAsked)
