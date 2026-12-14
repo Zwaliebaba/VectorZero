@@ -69,7 +69,7 @@ None of these changes the save. The order is the producer's from the review, and
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
 | C-01 | The run's log says for every order whether a card or the player began it; `Tools/G0Report` reads that and the answers to "Did you want this visit?" | P-01; D264; D280 | the run's log, tools | | done, on `claude/c01-order-origin` (ADR-038, "The order rows") |
-| C-02 | The preview gains a scenario with a held colony and one at day 14; its README's line 60 is corrected; the two shots that stop are mended | P-21; defects | tools | | open |
+| C-02 | The preview gains a scenario with a held colony and one at day 14; its README's line 60 is corrected; the two shots that stop are mended | P-21; defects | tools | | done, `claude/plan-c02` |
 | C-03 | "Next news" counts ships' landings and a founding's first report. The phone's folded bar reads the count and the next news. A ship's tag gives its destination and hour. The expedition says what it lacks | P-03; D50 | screens | C-02 | open |
 | C-04 | The three hints open on the action they name; the phone's Lab sheet draws every branch | P-13 | screens | | open |
 | C-05 | Offers in a group of their own, uncounted | P-04; D265 | screens | C-01, C-03 | open |
