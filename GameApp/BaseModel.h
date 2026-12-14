@@ -359,6 +359,9 @@ struct BaseSnapshot
   PoolReading pool;
   std::vector<NearPlace> nearPlaces;
   std::vector<RailItem> rail;
+  // What the seat set in motion that has no card of its own and whose news is due, for the next news
+  // alone (D50, C-03): ships' landings and a colony's first report, from every base.
+  std::vector<RailItem> due;
   // A governed colony's (SB.3, SB.9): its governor builds by the plan, and the seat sets the plan, not
   // the builds (D101). Nothing at a base the seat runs itself.
   std::optional<ColonyPlan> plan;

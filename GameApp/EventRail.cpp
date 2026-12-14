@@ -374,11 +374,13 @@ std::vector<RailCard> RailCards(const BaseSnapshot& _base, std::size_t _newsShow
     cards.push_back(CardOf(*item, now, _base.startSinceMonday));
   }
 
-  // The jobs are due like the rest, for the next news.
+  // The jobs are due like the rest, for the next news, and so are the ships' landings and a colony's
+  // first report (C-03).
   for (RailItem& job : jobs)
   {
     due.push_back(std::move(job));
   }
+  due.insert(due.end(), _base.due.begin(), _base.due.end());
 
   // The next news: the soonest of what is due after now.
   const RailItem* soonest = nullptr;
