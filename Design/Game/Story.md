@@ -1,6 +1,6 @@
 # Vector:Zero: The Story
 
-**Status.** Two decisions stand on this page, D274 and D275, taken by the owner on 14 December 2026. Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. The first choice is the premise, item N-03 of [the plan](../Plan.md). This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
+**Status.** Three decisions stand on this page, D274, D275 and D277, taken by the owner on 14 December 2026. Everything under **Proposed** is the leader's proposal and is no rule until the owner chooses. This is the first page under `Design/Game/`, and by D269 it is where the story's rules are stated.
 
 ## 1. What is decided
 
@@ -31,39 +31,42 @@
 | The world offers derelicts and bodies worth claiming | D120; `GameApp/OpportunityRail.cpp:61`, `:63` |
 | An honour grants nothing. The chronicle records named operations and every last transmission | D48; `GameDesign.md:812`, `:813` |
 
-**Where it is silent.** Nothing in the design or in the build says why the ruler is at Valen, who the raiders are or why they raid, whose the derelicts were, who the trader is, or what happened before day 1. So a premise contradicts nothing, and it is free to explain rules that are already built.
+**Where it is silent.** Before the premise, nothing in the design or in the build said whose the derelicts were or what happened before day 1, so the premise contradicts nothing. The premise (D277) now says both. It still leaves unsaid why the ruler is at Valen, who the raiders are and why they stay, and who the trader is.
 
 ## 3. The premise
 
-**Proposed. The owner chooses one (N-03).** Each candidate is a few sentences the player reads at the first sitting, and an answer that play uncovers later.
+**Decided (D277). The premise is the wreck.** The owner's choice of 14 December 2026, which closes item N-03 of [the plan](../Plan.md). The player reads it at the first sitting:
 
-### A. The due (recommended)
+> You are not the first to come to Valen. An expedition came before you and never sent word home. Its ships are still out there, dark, where they stopped.
 
-> You are not the first ruler under Valen. The one before you left wrecks, old claims, and no account of what happened. Ships still come for a share of whatever is built here.
+**The question it plants.** What killed the first expedition?
 
-**What is behind it.** The first ruler laid a due on everything built under Valen, and sent collectors to take it. The first ruler has been silent for sixty years. The collectors still carry out the order, because nobody has ended it. The ruler's people call them raiders, and the screens keep that word until play corrects it.
+**The answer play uncovers.** The raiders killed it. They found the expedition, stripped it, and still live off its wrecks. The screens call them raiders from the first day, and the answer does not change the word.
 
-**The question it plants.** Who are they collecting for?
+**What it adds.** No danger and no rule. The danger is the one already built: the raiders the player meets on day 3 (D184). Once the answer is found, the mystery that stays open is who the raiders are and why they stay (section 9).
 
 **What it explains that is already built:**
 
-- They take half above the reserve and leave. That is a levy and not a conquest.
-- They can be paid, and the price doubles. That is an assessment, which grows once it is admitted.
-- A base that falls is seeded again farther out. That is a chain of stations, and a chain leads somewhere.
-- Derelicts, and bodies worth claiming, are what the first settlement left.
-- Tessaly Reach was "the colony" in D107, before D144 founded B's colony at Marrow. It becomes the first ruler's colony, at the far end of the chain.
+- The derelicts the stream offers are the expedition's ships (D120). Taking one costs propellant and gives materials (`ADR/ADR-033-The-First-Weeks-Scenario.md:102`): it is salvage, which is what the raiders live on too.
+- Raiders sack and leave, and only an empire captures (`GameDesign.md:594`). They live on what they take, not on what they hold.
+- They can be paid off with goods, and leave at once (`GameApp/PlainWords.cpp:45`). They want what a store holds, not the ground it stands on.
+- Their base is a small moon of Hollin, unknown to the seat when the run starts (D193). They were here before the ruler came.
 
-**Why this one.** It is the game's own subject, told about someone else. The player gives standing orders and leaves, and the orders go on (statement 2). The collectors are a standing order whose ruler never came back. It also gives a meaning to both aims D268 names: the base is where the take is gathered, and Tessaly Reach is where it was sent.
+**What it does not explain.** Three things that premise A gave a place have none under the wreck: why a raiders' base that falls is seeded again farther out (`GameDesign.md:776`), the bodies worth claiming, and Tessaly Reach. Nothing is lost by it, since no rule reads the story, but the two aims of D268 no longer come with a meaning from the premise (section 9).
 
-**Its weak point.** An enemy the player understands is feared less. And the answer is read once: a second run knows it.
+**Its weak point, and how the answer meets it.** As first written, the wreck promised a danger the game would then have to build: whatever killed the expedition would have to come for the player too, with a rule and content the design does not have. The owner's answer makes the killer the raiders, so the danger is the one already built and nothing is added.
 
-### B. The silence
+**What remains weak.** The answer is the likeliest guess. A player who reads the premise and meets raiders two days later may name them at once, so the answer cannot be what carries the story. It is the first answer and not the last: what carries the later rings is the question it opens, who the raiders are and why they stay, and the planted line is written to keep that open (section 6). As with any premise, an answer read once is known on a second run.
 
-The ruler was sent to Valen by a home that has stopped answering. The question is why. It suits the age of facts, and the last transmissions the chronicle keeps (D48). But the answer lies outside Valen, so it gives no aim inside the system, and it explains nothing that is built: the raiders stay ordinary raiders.
+### Set aside
 
-### C. The wreck
+**A. The due.** It was the leader's recommendation.
 
-A first expedition died here. The derelicts are its ships, and the raiders live off them. The question is what killed it. The derelicts carry it from the first day. But it promises a danger the game would then have to build, with a rule and content the design does not have.
+> You are not the first ruler under Valen. The one before you left wrecks, old claims, and no account of what happened. Ships still come for a share of whatever is built here.
+
+Behind it, a first ruler laid a due on everything built under Valen and sent collectors to take it; the ruler fell silent and the collectors went on. It read the raiders' levy, their doubling price and their re-seeded bases as an assessment and a chain of stations, and gave both of D268's aims a meaning: the base where the take was gathered, and Tessaly Reach, the first ruler's colony, where it was sent. Its weak point was that an enemy the player understands is feared less. The owner chose the wreck over it, once the wreck's weak point was answered as above; no other reason is recorded.
+
+**B. The silence.** The ruler was sent to Valen by a home that has stopped answering, and the question is why. It suits the age of facts and the last transmissions the chronicle keeps (D48). But its answer lies outside Valen, so it gives no aim inside the system, and it explains nothing that is built: the raiders stay ordinary raiders.
 
 ## 4. A discovery
 
@@ -83,26 +86,26 @@ A first expedition died here. The derelicts are its ships, and the raiders live 
 
 | Ring | Where | Reached | It answers | It asks | Records |
 |---|---|---|---|---|---|
-| 0 | Cradle | day 1 | | Who are they collecting for? | the premise and one line, before the cut |
-| 1 | Hollin's moons | week 1 | Someone ruled here before | What did they owe? | about 6 |
-| 2 | Marrow and Splint | weeks 2 to 4 | What the due is | Where does it go? | about 8 |
-| 3 | The raiders' base | the stage after B | Nobody is giving the orders | Who gave them? | about 8 |
-| 4 | Tessaly Reach | the stage after B | Who the first ruler was | The question the next system carries | about 10 |
+| 0 | Cradle | day 1 | | What killed the first expedition? | the premise and one line, before the cut |
+| 1 | Hollin's moons | week 1 | Its ships did not fail: they were opened and stripped | Who stripped them? | about 6 |
+| 2 | Marrow and Splint | weeks 2 to 4 | The raiders killed it, and they still live off its wrecks (D277) | Who are they, and why do they stay? | about 8 |
+| 3 | The raiders' base | the stage after B | open (section 9) | open | about 8 |
+| 4 | Tessaly Reach | the stage after B | open (section 9) | open | about 10 |
 
-That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 of the plan, and rings 3 and 4 are S-04, written with whichever aim the owner chooses at G1B's close (D268). The counts and the questions are written for premise A. Another premise keeps the rings and changes the words.
+That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 of the plan, and rings 3 and 4 are S-04, written with whichever aim the owner chooses at G1B's close (D268). The rings, their places and the counts are those first drafted for premise A; the words are the wreck's. The premise's own answer is reached at ring 2. What rings 3 and 4 answer is who the raiders are and why they stay, and that is the owner's to say (section 9). Tessaly Reach has no part in the wreck yet, so ring 4 stands only if the owner gives it one.
 
 ## 6. Before the cut
 
 **Proposed. Item C-11: text only, no new saved state.**
 
 - **The premise**, as in section 3, at the first sitting. It is shown where the first hint is shown, while nothing has yet been ordered, so that it needs no flag of its own. If it cannot be shown without new saved state, it is told in the tester's brief alone (N-02).
-- **One planted line**, in the words C-06 gives the first inbound raid, which every player meets on day 3 (D184): "Their hail came on a channel that nobody has used in sixty years." Its hour and its source are filled from the report, as on any line. It is written for premise A.
-- **Nothing that reads as an offer.** A line on a survey's result, such as old marks on a site, was weighed and left out: it hints at an action the build does not have, which is the fault P-02 names.
-- **One question in G0's debrief:** "What did you want to find out?" It is asked before any question that names the raiders.
+- **One planted line**, in the words C-06 gives the first inbound raid, the scout every player sights on day 3 (D184): "It answers with the call sign of a ship of the first expedition." Its hour and its source are filled from the report, as on any line. It ties the raiders to the wrecks on the first day without saying what happened: a reader can take the scout for the expedition's survivors as readily as for its killers, and ring 2 settles which. It is a signal the seat's sensor receives, so it says nothing the seat could not know (section 4, rule 3).
+- **Nothing that reads as an offer.** A line on a survey's result, such as old marks on a site, was weighed and left out: it hints at an action the build does not have, which is the fault P-02 names. A line on the derelict's card naming it a ship of the expedition was weighed too and left out: it would be a second line where D275 allows one, and it would tie the story to a card that pays, against rule 4 of section 4.
+- **One question in G0's debrief:** "What did you want to find out?" It is asked before any question that names the raiders or the first expedition.
 
 ## 7. How it is measured
 
-- **At G0.** If no newcomer, unprompted, names the collectors or the first ruler in answer to the debrief's question, the premise has not landed. The change of course is to rewrite the premise or move its line before A-05 is built.
+- **At G0.** If no newcomer, unprompted, names the first expedition or what killed it in answer to the debrief's question, the premise has not landed. The change of course is to rewrite the premise or move its line before A-05 is built.
 - **After G1B.** Of the discoveries found, how many were opened; visits to the chronicle; and whether a player's own order follows a lead, read from the origin C-01 logs for every order.
 - None of these is a pass criterion of a gate unless the owner makes it one.
 
@@ -118,10 +121,9 @@ That is about 32 records and 1,600 words for Valen. Rings 1 and 2 are item A-05 
 
 | Question | When | Recommended |
 |---|---|---|
-| Which premise: A, B or C | now (N-03) | A |
-| The figure "sixty years" | with N-03 | kept; no rule reads it |
 | Whether the working names (D107) are now fixed. Once records use them, a change is a rewrite | before A-05 is written | fixed for Valen |
-| Whether the collectors are people who inherited a duty, or ships that fly without crews | G1B's close; ring 3 depends on it and nothing before it does | left unsaid until ring 3 |
+| Who the raiders are, and why they stay | G1B's close; rings 3 and 4 depend on it and nothing before them does | left unsaid until ring 3 |
+| What Tessaly Reach is in the story, which the wreck gives no part | G1B's close, with the aim (D268) | no recommendation; decided with the aim |
 | Whether the chronicle shows how many records a ring holds | G1B's close | shown for a ring once its first record is found |
 | Who writes the records | G1B's close | the leader drafts, the owner edits |
 | A discovery in a shared universe: each ruler's own, or the first finder's | with the stage that adds a second ruler | each ruler's own |
