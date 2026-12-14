@@ -1,6 +1,6 @@
 # The candidate list
 
-Design review of 14 December 2026, Phase 2. Merged by the leader from the eight seats' files in `../SeatReviews/`. This is the list the challenge works on: nothing in it is a finding of the review until the challenge has been through it, and nothing in it is a decision.
+Design review of 14 December 2026, Phase 2. Merged by the leader from the eight seats' files in `../SeatReviews/`. **It is kept as it stood when the challenge began.** The fact checks corrected a number of its figures and words (`FactCheck-A.md`, `FactCheck-B.md`, each under "For the leader"); the corrected wording is in `../ConsolidatedReview.md`, section 3. This is the list the challenge works on: nothing in it is a finding of the review until the challenge has been through it, and nothing in it is a decision.
 
 Each finding gives the seats that raised it, where in their files (`S2 3.1` is Seat 2, section 3, finding 1), the claims it rests on, and when it bites. Each proposal gives the seats, the findings it answers, and what the seats said it costs and reaches. The seats' files hold the full evidence and every `path:line`.
 
