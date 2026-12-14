@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Tests that CheckDesign.py reports each fault its three rules name (Plan.md N-05).
+
+  python Build/TestCheckDesign.py
+
+This copies the tree, plants one fault at a time and runs the checker with --strict on each copy. It fails unless
+every planted copy is refused for the reason planted, where the untouched copy does not give that reason, and unless
+the checker run without --strict reports and exits 0. A fault planted inside a fenced code block must not be
+reported, since the checker reads no code block.
+"""
+
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+IGNORED = shutil.ignore_patterns('.git', '.vs', 'x64', 'ARM64', 'packages', 'TestResults', '__pycache__', 'CompiledShader')
+
+
+def Edit(path, old, new):
+  text = path.read_bytes().decode('utf-8')
+  if old not in text:
+    raise RuntimeError(f'{path.name} no longer holds the text this test plants next to: {old!r}')
+  path.write_bytes(text.replace(old, new, 1).encode('utf-8'))
+
+
+def LastRow(tree):
+  """The decision log's last row, its number and its date."""
+  lines = (tree / 'Design' / 'GameDesign.md').read_bytes().decode('utf-8').split('\n')
+  row = [line for line in lines if line.startswith('| D') and ' | 20' in line][-1]
+  cells = row.split(' | ')
+  return row, int(cells[0][3:]), cells[1]
+
+
+def PlantRow(tree, row):
+  last, _, _ = LastRow(tree)
+  Edit(tree / 'Design' / 'GameDesign.md', last + '\n', last + '\n' + row + '\n')
+
+
+def PlantTwice(tree):
+  _, _, date = LastRow(tree)
+  PlantRow(tree, f'| D1 | {date} | Planted: a number logged twice. |')
+
+
+def PlantGap(tree):
+  _, number, date = LastRow(tree)
+  PlantRow(tree, f'| D{number + 2} | {date} | Planted: a number skipped. |')
+
+
+def PlantEarlierDate(tree):
+  _, number, _ = LastRow(tree)
+  PlantRow(tree, f'| D{number + 1} | 2026-12-01 | Planted: a date that goes backwards. |')
+
+
+def PlantUnloggedDecision(tree):
+  Edit(tree / 'Design' / 'Plan.md', '## 9. ', 'A planted line cites D9999.\n\n## 9. ')
+
+
+def PlantMissingAdr(tree):
+  Edit(tree / 'Design' / 'Plan.md', '## 9. ', 'A planted line cites ADR-999.\n\n## 9. ')
+
+
+def PlantDeadLink(tree):
+  Edit(tree / 'Design' / 'Plan.md', '## 9. ', 'A planted link to [nowhere](Playtests/Nowhere-Planted.md).\n\n## 9. ')
+
+
+def PlantDeadPath(tree):
+  Edit(tree / 'Design' / 'Plan.md', '## 9. ', 'A planted path, `GameApp/NoSuchFilePlanted.cpp:12`.\n\n## 9. ')
+
+
+def PlantDeadSection(tree):
+  Edit(tree / 'Design' / 'Plan.md', '## 9. ', 'A planted section, `MvpPlan.md` section 99.\n\n## 9. ')
+
+
+def PlantRangeInHeading(tree):
+  Edit(tree / 'Design' / 'Plan.md', '## 9. What is not in the plan', '## 9. What is not in the plan (D1 to D3)')
+
+
+def PlantRangeInHead(tree):
+  Edit(tree / 'Design' / 'Plan.md', '**What it combines.**', '**What it combines** (D4 to D6).')
+
+
+def PlantInCodeBlock(tree):
+  Edit(tree / 'Design' / 'Plan.md', '## 9. ', '```\nD9998 and `GameApp/PlantedInCode.cpp`\n```\n\n## 9. ')
+
+
+# Each plant, and what the checker must say about it.
+CASES = [
+  ('a number logged twice', PlantTwice, 'D1 is logged twice'),
+  ('a number skipped', PlantGap, 'the numbers are not unbroken'),
+  ('a date that goes backwards', PlantEarlierDate, 'is dated 2026-12-01, before'),
+  ('a D number that is not a row of the log', PlantUnloggedDecision, 'D9999 is not a row of the log'),
+  ('an ADR with no file', PlantMissingAdr, 'ADR-999 has no file'),
+  ('a link that leads nowhere', PlantDeadLink, '"Playtests/Nowhere-Planted.md" does not resolve'),
+  ('a path in backticks that leads nowhere', PlantDeadPath, '"GameApp/NoSuchFilePlanted.cpp" does not resolve'),
+  ('a section its file does not have', PlantDeadSection, 'MvpPlan.md has no section 99'),
+  ('a heading that gives a range of decisions', PlantRangeInHeading, 'a head gives a range of decisions: "D1 to D3"'),
+  ('a document\'s head that gives a range of decisions', PlantRangeInHead, 'a head gives a range of decisions: "D4 to D6"'),
+]
+
+
+def RunChecker(tree, *arguments):
+  result = subprocess.run([sys.executable, str(tree / 'Build' / 'CheckDesign.py'), *arguments], capture_output=True, text=True)
+  return result.returncode, result.stdout + result.stderr
+
+
+def Main():
+  failures = []
+  with tempfile.TemporaryDirectory() as scratch:
+    untouched = pathlib.Path(scratch) / 'untouched'
+    shutil.copytree(ROOT, untouched, ignore=IGNORED)
+    code, baseline = RunChecker(untouched)
+    if code != 0:
+      failures.append(f'without --strict the checker did not exit 0:\n{baseline}')
+    else:
+      print('TestCheckDesign: without --strict it reports and exits 0')
+
+    for index, (name, plant, expected) in enumerate(CASES):
+      tree = pathlib.Path(scratch) / f'tree{index}'
+      shutil.copytree(untouched, tree)
+      plant(tree)
+      code, output = RunChecker(tree, '--strict')
+      if expected in baseline:
+        failures.append(f'the untouched tree already says "{expected}", so {name} proves nothing')
+      elif code == 0 or expected not in output:
+        failures.append(f'{name} was not refused for the reason planted ("{expected}"):\n{output}')
+      else:
+        print(f'TestCheckDesign: {name}: refused')
+
+    tree = pathlib.Path(scratch) / 'code-block'
+    shutil.copytree(untouched, tree)
+    PlantInCodeBlock(tree)
+    code, output = RunChecker(tree, '--strict')
+    if 'D9998' in output or 'PlantedInCode' in output:
+      failures.append(f'a fault inside a fenced code block was reported:\n{output}')
+    else:
+      print('TestCheckDesign: a fault inside a fenced code block: not read')
+
+  if failures:
+    print(f'TestCheckDesign: {len(failures)} failure(s):', file=sys.stderr)
+    for failure in failures:
+      print(f'  {failure}', file=sys.stderr)
+    return 1
+  print(f'TestCheckDesign: the checker reports all {len(CASES)} plants.')
+  return 0
+
+
+if __name__ == '__main__':
+  sys.exit(Main())
