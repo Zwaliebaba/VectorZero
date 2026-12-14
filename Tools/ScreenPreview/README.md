@@ -57,10 +57,13 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 |---|---|
 | `base-start` | The base view and its rail over the base fixture at D94's start: Cradle, Command 1, Mine 1 and Ice works 1 on six sites (ADR-030) |
 | `base-week1` | The same on day 3 at 19:00, the evening the raider scout is sighted |
-| `base-run` | The base view over a real HostedRun of the first week a minute in, as the default launch opens on it (ADR-035, D138) |
+| `base-run` | The base view alone over a real HostedRun of the first week a minute in (ADR-035). The default launch does not open here: it opens on the system screen, `system-run` (D138, ADR-037; `GameApp/Client.cpp`, `ShowBase`) |
 | `base-run-scout` | The same on day 3 at 10:10, six minutes after the scout is sighted: the rail's decision and its answer sheet (ADR-036) |
 | `base-run-assault` | The same on day 5 at 10:40, as the scout reaches Cradle: the siege, too soon for an answer (ADR-036) |
 | `base-run-requests` | The same on day 2 at 10:00, with two requests from a colony at Marrow told to the seat on top of the run's view: a project and goods (SB.6, ADR-062) |
+| `system-run` | The system screen over the same run a minute in, on Cradle's outpost: what the default launch opens on (D138, ADR-037) |
+| `system-run-colony` | The same with a far colony held: Marrow founded on day 7 by a settler sent on day 1, seen half a day later, its outpost reporting across its light delay (D90, D250). Its stores are topped up on the universe for the settler's cargo and flight, as the trader's scenario calls its trader there (P-21) |
+| `system-run-day14` | The same run left alone to day 14 at 19:00, past the week-2 raid (P-21) |
 
 **Sizes:**
 
