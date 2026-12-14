@@ -1,6 +1,6 @@
 # Vector:Zero: Command, the four Xs and the MMO
 
-**Status.** Sections 5, 6 and 7 of [GameDesign.md](../GameDesign.md), moved here whole on 14 December 2026 and kept under their numbers, so that `GameDesign.md` 5.3 and 5.3 here name the same text. Where this text cites a section that stayed in `GameDesign.md`, it says so. The decision log stays in `GameDesign.md`.
+**Status.** Sections 5, 6 and 7 of [GameDesign.md](../GameDesign.md), moved here whole on 14 December 2026 and kept under their numbers, so that `GameDesign.md` 5.3 and 5.3 here name the same text. Where this text cites a section that stayed in `GameDesign.md`, it says so. The decision log is in `DecisionLog.md`.
 
 ## 5. Command
 

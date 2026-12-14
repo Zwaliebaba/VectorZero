@@ -8,14 +8,16 @@ It reads AGENTS.md, CLAUDE.md and every Markdown file under Design/ except Desig
 not kept current. Text inside fenced code blocks is not read. The rules are those numbered 1, 4 and 8 in
 Design/Reviews/2026-12-14/DocumentationReview.md, section 6:
 
-  1. The log. The rows of GameDesign.md's decision log are numbered D1 upward, each number once and none missing,
-     and their dates never go backwards.
+  1. The log. The rows of the decision log, kept one file per hundred in Design/Log/ (Design/DecisionLog.md) and
+     read as one sequence in the order of the file names, are numbered D1 upward, each number once and none missing,
+     and their dates never go backwards. Each row sits in the file whose range, as its name gives it, covers its number.
   4. References. Every D number cited is a row of the log. Every ADR number cited has its file under Design/ADR/,
      but ADR-027, which is reserved for the held tutorial and not yet written. Every path cited resolves, or names a
      file a plan item is still to write (EXPECTED_FILES, which must not go stale). Every
      section cited with its file's name is a heading of that file.
   8. Heads. No heading, and no line of a document's head (what comes before its first "## " heading), gives a
-     range of D numbers, such as "D78 to D205".
+     range of D numbers, such as "D78 to D205". A file of Design/Log/ is the exception: its title names its range,
+     the checker reads no D number out of it, and it has no head. A file name such as D101-D200.md is not a citation.
 
 A path is a Markdown link's target that has no scheme and is not only an anchor, or a string in backticks that
 holds a slash and whose first folder is a folder of the repository's root, of the citing file's folder or of
@@ -35,7 +37,7 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DESIGN = ROOT / 'Design'
-LOG = DESIGN / 'GameDesign.md'
+LOG_DIRECTORY = DESIGN / 'Log'
 SKIPPED_DIRECTORIES = {'.git', '.vs', 'x64', 'ARM64', 'packages', 'CompiledShader', 'TestResults', '__pycache__'}
 
 # ADR-027 is reserved for the tutorial's engineering choices, held under D87, and is cited before it is written.
@@ -45,11 +47,14 @@ RESERVED_ADRS = {27}
 # of Plan.md. An entry whose item is not in Plan.md, whose item is marked done while its file is still missing, or
 # whose file now exists, is a fault, so the list cannot go stale.
 EXPECTED_FILES = {
-  'Design/DecisionLog.md': 'A-11',
 }
 PLAN = DESIGN / 'Plan.md'
 
 LOG_ROW = re.compile(r'^\| D(\d+) \| (\d{4}-\d\d-\d\d) \|')
+# A file of the log, named for the range of numbers it holds: D101-D200.md.
+LOG_FILE = re.compile(r'^D(\d+)-D(\d+)\.md$')
+# A file name of the log cited in a line is a path and not a citation of its two numbers.
+LOG_FILE_NAME = re.compile(r'\bD\d+-D\d+\.md\b')
 # A colour such as #D36767 is not a decision.
 D_CITE = re.compile(r'(?<![#\w])D(\d+)(?:\s+to\s+D(\d+))?\b')
 D_RANGE = re.compile(r'\bD\d+\s*(?:to|-|–|—)\s*D\d+\b')
@@ -204,28 +209,36 @@ def Paths(line, citing, folders):
 
 
 def ReadLog(findings):
-  """The log's rows, as {number: (line, date)}, checking rule 1 as it reads them."""
+  """The log's rows, as {number: (line, date)}, read from the files of Design/Log/ in the order of their names,
+  checking rule 1 as it reads them."""
   rows = {}
   previous = None
-  for index, line in enumerate(ReadLines(LOG), start=1):
-    match = LOG_ROW.match(line)
-    if not match:
-      continue
-    number, date = int(match.group(1)), match.group(2)
-    if number in rows:
-      findings.append(Finding(1, LOG, index, f'D{number} is logged twice; it was first logged at line {rows[number][0]}'))
-      continue
-    if previous is not None:
-      if number != previous[0] + 1:
-        findings.append(Finding(1, LOG, index, f'D{number} follows D{previous[0]}: the numbers are not unbroken'))
-      if date < previous[1]:
-        findings.append(Finding(1, LOG, index, f'D{number} is dated {date}, before D{previous[0]}\'s {previous[1]}'))
-    elif number != 1:
-      findings.append(Finding(1, LOG, index, f'the log starts at D{number}, not D1'))
-    rows[number] = (index, date)
-    previous = (number, date)
+  paths = sorted(LOG_DIRECTORY.glob('*.md')) if LOG_DIRECTORY.is_dir() else []
+  for path in paths:
+    named = LOG_FILE.match(path.name)
+    if not named:
+      findings.append(Finding(1, path, 1, f'{path.name} is not named for a range of the log, such as D1-D100.md'))
+    for index, line in enumerate(ReadLines(path), start=1):
+      match = LOG_ROW.match(line)
+      if not match:
+        continue
+      number, date = int(match.group(1)), match.group(2)
+      if named and not int(named.group(1)) <= number <= int(named.group(2)):
+        findings.append(Finding(1, path, index, f'D{number} is in {path.name}, whose range does not cover it'))
+      if number in rows:
+        findings.append(Finding(1, path, index, f'D{number} is logged twice; it was first logged at line {rows[number][0]}'))
+        continue
+      if previous is not None:
+        if number != previous[0] + 1:
+          findings.append(Finding(1, path, index, f'D{number} follows D{previous[0]}: the numbers are not unbroken'))
+        if date < previous[1]:
+          findings.append(Finding(1, path, index, f'D{number} is dated {date}, before D{previous[0]}\'s {previous[1]}'))
+      elif number != 1:
+        findings.append(Finding(1, path, index, f'the log starts at D{number}, not D1'))
+      rows[number] = (index, date)
+      previous = (number, date)
   if not rows:
-    findings.append(Finding(1, LOG, 1, 'no row of the decision log was found'))
+    findings.append(Finding(1, LOG_DIRECTORY, 1, 'no row of the decision log was found'))
   return rows
 
 
@@ -284,12 +297,18 @@ def Check():
   for path in documents:
     folders = FirstFolders(path)
     lines = ReadLines(path)
-    in_head = True
+    # A file of the log has no head: its rows are its body, and its title is read as a title.
+    in_head = path.parent != LOG_DIRECTORY
     for index, line in enumerate(lines, start=1):
       if line.startswith('## '):
         in_head = False
 
-      for first, last in D_CITE.findall(line):
+      # The title of a file of the log names its range, and a log file's name is a path.
+      if path.parent == LOG_DIRECTORY and line.startswith('# '):
+        continue
+      line_without_files = LOG_FILE_NAME.sub('', line)
+
+      for first, last in D_CITE.findall(line_without_files):
         numbers = range(int(first), int(last) + 1) if last else [int(first)]
         for number in numbers:
           if number not in rows:
@@ -310,7 +329,7 @@ def Check():
           findings.append(Finding(4, path, index, f'{document.name} has no section {number}'))
 
       if line.startswith('#') or (in_head and line.strip()):
-        for text in D_RANGE.findall(line):
+        for text in D_RANGE.findall(line_without_files):
           findings.append(Finding(8, path, index, f'a head gives a range of decisions: "{text}"'))
 
   return findings, len(rows), len(documents)
