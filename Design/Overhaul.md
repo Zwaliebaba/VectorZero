@@ -127,7 +127,7 @@ Research costs Lab time and goods, and a higher level of the Lab opens a branch'
 
 **Set aside:** replacing a governor by an order at light speed; and no replacing, with the temperament fixed for the colony's life.
 
-**Decided (D114). What a governor may ask for.** Each request arrives on the rail as a drafted operation (D51), to send, alter or refuse. A governor may ask for any of four things:
+**Decided (D114). What a governor may ask for.** Each request arrives in the Operations panel as a drafted operation (D51), to send, alter or refuse. A governor may ask for any of four things:
 
 - **Reinforcements:** guard ships from home, when a threat exceeds what the colony can meet.
 - **Goods:** a convoy of materials or propellant, when its stores fall below the reserve.
@@ -190,9 +190,9 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 
 **Set aside:** weeks 2 to 3; and the first days.
 
-**Decided (D106). There is no research until a Lab stands.** The first decision on the rail is what to build on the three free sites (D94), with the Lab among them. The first choice of research appears once a Lab is built.
+**Decided (D106). There is no research until a Lab stands.** The first decision in the Operations panel is what to build on the three free sites (D94), with the Lab among them. The first choice of research appears once a Lab is built.
 
-**Amended (D182).** The choice of what to build on the free sites is shown on the rail as a hint, not a decision: it has no clock, and it is not counted with the decisions.
+**Amended (D182).** The choice of what to build on the free sites is shown in the Operations panel as a hint, not a decision: it has no clock, and it is not counted with the decisions.
 
 **Set aside:** starting with a Lab already built, four of six sites; and slow research at Command before a Lab.
 
@@ -202,7 +202,7 @@ The temperament (D111) shapes how readily a governor asks. What fills a quiet vi
 - Build a survey ship (20 minutes, 3.1's ships) and send it to Veil, the near moon. It flies 3 h 33 at 1 g (3.1's ships and layout): the thing due within hours. *Amended by D195: with Cradle and Veil real moons, in conjunction at the start, it flies 3 h 29 on day 1 (measured).*
 - Build Array 1 (8 minutes: step 1), which shows the first old light: a drive plume stamped hours old.
 - Build a Lab on a free site (8 minutes: step 1, D106) and research the settler ship, due tomorrow: a tier 1 item takes 12 hours (3.1, research).
-- Set a standing answer for unknown ships, and see "next news" on the rail (D92).
+- Set a standing answer for unknown ships, and see "next news" in the Operations panel (D92).
 - On day 3, a raider scout is sighted two days out: it launches at 10:00 on day 3, 0.5 AU out at 1 g, and arrives on day 5 (3.1, the scripted raids).
 
 The owner gave no reason, so none is written. 3.1's figures are provisional until G0, and these times move with them.
@@ -255,7 +255,7 @@ The owner gave no reason, so none is written. 3.1's figures are provisional unti
 
 **Set aside:** retiring them now, which leaves no playable build until A lands; and keeping them for players as a list mode.
 
-**Decided (D118). A teaches through the chamberlain's hints on the rail.** D67's chamberlain gives short first-encounter hints as cards on the rail: the first build, the first research, the first old light, the first threat. The real tutorial reuses them later.
+**Decided (D118). A teaches through the chamberlain's hints in the Operations panel.** D67's chamberlain gives short first-encounter hints as cards in the Operations panel: the first build, the first research, the first old light, the first threat. The real tutorial reuses them later.
 
 **Set aside:** no teaching, with testers told in person; and designing the tutorial first.
 
@@ -326,7 +326,7 @@ The owner decided these on 7 December 2026.
 - Paying when it is ordered, with no way to cancel.
 - Paying when a crew starts the build, so that the queue can stall.
 
-**Decided (D127). In stage A, output above a store's limit is lost.** The rail warns when a store is full. D45's policy of spending or shipping what lies above the limit comes with convoys, in stage B.
+**Decided (D127). In stage A, output above a store's limit is lost.** The Operations panel warns when a store is full. D45's policy of spending or shipping what lies above the limit comes with convoys, in stage B.
 
 **Set aside:** pausing production when a store is full.
 
@@ -1392,7 +1392,7 @@ The preview cannot show any of the following, and all of it is the owner's on ha
 
 #### What the map is for
 
-**The map answers questions; it is never required.** Every decision the map shows can also be reached from the rail, so a visit never needs the map (D10).
+**The map answers questions; it is never required.** Every decision the map shows can also be reached from the Operations panel, so a visit never needs the map (D10).
 
 In A, it answers four questions, each within a 30-second look:
 - Where am I, and what is mine?
@@ -1573,7 +1573,7 @@ At that rate a held key goes from G to N (ln 40) in about 1.1 s. That is compute
 - Only the clamp may change the scale.
 - A glide in progress continues and ends on time.
 
-**M14. Not before G0:** bookmarks, a minimap, edge scrolling and fling. Day 2 has five places, and the rail is the bookmark list.
+**M14. Not before G0:** bookmarks, a minimap, edge scrolling and fling. Day 2 has five places, and the Operations panel is the bookmark list.
 
 #### Selection and picking
 
