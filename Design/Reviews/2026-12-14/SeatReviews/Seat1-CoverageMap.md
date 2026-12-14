@@ -19,7 +19,7 @@ Labels: **Measured** (with its command or file), **Documented** (path and line, 
 1. **It risks being dull: holds, from a date.** Measured (`b84-decision-mix.txt`, normal pattern, both research orders): the visits in a week that hold any decision other than an opportunity card are 12 to 14 of 26 in week 1, 7 of 28 in week 2, 12 to 17 in week 3, 9 to 13 in week 4, 3 to 5 in week 5, 1 to 3 in weeks 6 to 8, and none from week 9. So for the player who visits four times a day, 21 of 28 visits on days 8 to 14, and 25 or more of 28 from day 36, hold a card or nothing. Judged: the week-2 dip is listed (`Overhaul.md` 4, item 6); the slope after day 28 is not. A person who founds more than the model does would soften it.
 2. **More interaction is what it lacks: not supported as worded.** Documented: the wire already carries 23 kinds of order (`Order.h:32-61`). Measured: no raid in any run takes more than one Defences level, and no base is sacked to day 84. Judged: what is missing is something to lose, a reason to extend, and an aim after the founding. A playtest in which players name "nothing to do" and not "nothing at stake" would change this.
 3. **Not interesting to look at:** not tested.
-4. **Incomplete in ways that matter now: holds in part.** Before G0 the gaps are few and small (finding 2, and two open-list entries). The large ones bite the week B ends. Measured (`OT28`, unmodified): all thirteen research items are done between 01:00 on day 21 and 12:31 on day 26 in the six runs, so a B player reaches the end of the decided game before B's last day.
+4. **Incomplete in ways that matter now: holds in part.** Before G0 the gaps are few and small (finding 2, and two open-list entries). The large ones bite the week B ends. Measured (`OT28`, unmodified): all thirteen research items are done between 01:00 on day 21 and 12:31 on day 26 in the six runs, so a B player reaches the end of research before B ends.
 5. **The documents will not carry the rollout: holds for the long game,** as far as this seat looked. Measured: GD's body cites eight of the 185 decisions D78 to D262 (`sed -n '1,943p' Design/GameDesign.md | grep -o "D[0-9]\+" | sort -u`) and never names Valen, Cradle, Marrow or the charter. Six entries of its open list are partly answered and still listed (section 3).
 
 ## 3. Findings
@@ -50,9 +50,9 @@ Notes, Documented unless marked:
 
 ### Where the four weeks meet GD sections 5 to 7
 
-1. **Doctrine against requests: they disagree.** GD 5.1 (D9, D41) has the governor apply the player's doctrine, so that being present buys nothing. In Valen a colony's standing answers are a temperament preset the seat cannot edit (D111, D247; ADR-068), and both reinforcements and the change of project to Defences are requests the seat must answer (D114). `Overhaul.md:2464` says the governor "digs in by itself"; Measured, in the model the project changes only when a visit answers the request (`StageB.py:413-416`, `564-570`). Measured: the busy player's guard lands at 01:10 on day 27 or 28, after the raid at 22:38 on day 26; keen and normal land it before. The trade against statement 4 is named nowhere. Measured also: the temperament changes no outcome (`StageB-Checks.txt`, eighteen rows identical across cautious, steady and bold; ADR-059, "Measured").
+1. **Doctrine against requests: they disagree.** GD 5.1 (D9, D41) has the governor apply the player's doctrine, so that being present buys nothing. In Valen a colony's standing answers are a temperament preset the seat cannot edit (D111, D247; ADR-068), and both reinforcements and the change of project to Defences are requests the seat must answer (D114). `Overhaul.md:2464` says the governor "digs in by itself"; Documented, in the model the project changes only when a visit answers the request (`StageB.py:413-416`, `564-570`). Measured: the busy player's guard lands at 01:10 on day 27 or 28, after the raid at 22:38 on day 26; keen and normal land it before. The trade against statement 4 is named nowhere. Measured also: the temperament changes no outcome (`StageB-Checks.txt`, eighteen rows identical across cautious, steady and bold; ADR-059, "Measured").
 2. **Regions: the structure agrees, one rule is outdated.** A region is a bound group with one pool (D245). GD 5.3 makes what the player hears depend on distance; D145 makes it depend on governance. D51 gives an absent player's empire one autopilot; D152 gives the home none.
-3. **Sieges: two rule sets.** Arden's settlements (GD 7.2) and Valen's bases (D135, D136, D163, D167, D172). GD 7.2 cites none of the second. Both are silent on a colony after its sack and on how a colony's clock grows.
+3. **Sieges: two rule sets.** Arden's settlements (GD 7.2) and Valen's bases (D135, D136, D163, D167, D172). GD 7.2 cites none of the second. Valen's are silent on a colony after its sack and on how a colony's clock grows.
 4. **The seat: dormant, not contradicted.** It sits at Cradle, no errand moves it, and succession is absent from the overhaul. It wakes when Tessaly is settled.
 
 ### Day 29 and after
@@ -109,7 +109,7 @@ Partly answered and still listed: Q4 (policy, summaries and requests: D110, D112
 - **Smallest, a subtraction.** The Lab lists only the six items that unlock something, each with one line on what it gives. Claims leave the stream until a rule reads them.
 - **Recommended.** The smallest, and a survey licenses a founding: one refusal, "not surveyed".
 
-**How it plays.** Day 4: the player surveys Marrow, as the first week already prompts. Day 13, 22:30: the settler's send sheet lists Marrow, surveyed, founding on day 19 at 23:33; Splint beside it reads "Not surveyed. Send a survey ship first." The Lab reads "Freighter: carries 30 units between your bases." GD 2.2 already tells it so: "the survey reports ice, and the player orders a settlement ship".
+**How it plays.** Day 4: the player surveys Marrow, as the model's player already does. Day 13, 22:30: the settler's send sheet lists Marrow, surveyed, founding on day 19 at 23:33; Splint beside it reads "Not surveyed. Send a survey ship first." The Lab reads "Freighter: carries 30 units between your bases." GD 2.2 already tells it so: "the survey reports ice, and the player orders a settlement ship".
 
 **The five statements.** 1: untouched. 2: served; a survey becomes intent ahead of a founding. 3: served; the survey's record gains a reader. 4: untouched; no timer is added. 5: served; a rule with no job gets one, and seven names leave the screen.
 
@@ -123,13 +123,13 @@ Partly answered and still listed: Q4 (policy, summaries and requests: D110, D112
 - **Smallest.** One page, Valen against Arden: a row each for doctrine, regions, sieges and the seat, saying which rule holds where and by which decision. Documents only.
 - **Recommended.** The smallest, and the unnamed trade put to the owner: a governor that foresees a siege changes its own project to Defences and reports it, "keep or change" (D41's form). Reinforcements stay a request.
 
-**How it plays.** Day 24, 10:00: the raid launches for Marrow. The busy player next visits at 20:00. Today the request has waited ten hours, and the guard sent for it lands at 01:10 on day 27, two and a half hours after the raid. Under the recommendation the 20:00 visit reads: "Marrow's governor made Defences its project at 10:05. Keep or change." The request for a guard is still there to answer.
+**How it plays.** Day 24, 10:00: the raid launches for Marrow. The busy player next visits at 20:00. Today the request has waited ten hours, and the guard sent for it lands at 01:10 on day 27, two and a half hours after the raid. Under the recommendation the 20:00 visit reads: "Marrow's governor made Defences its project at 10:00. Keep or change." The request for a guard is still there to answer.
 
 **The five statements.** 1: untouched. 2: served; the governor acts on a stated plan. 3: served; the act is reported with its time. 4: served, and this is the point; the trade D114 made silently is undone for defence. Named cost: one fewer decision in a quiet visit, which D114 wanted. 5: served; D41's "keep or change" is reused.
 
 **Cost.** One documents PR; one owner's decision; then one rules PR reaching the governor, with no new screen.
 
-**Cheapest test.** Rerun `StageB-Checks`: the busy rushed colony, today the only one to lose a level, should meet the raid as the keen colonies do.
+**Cheapest test.** Rerun `StageB-Checks`: the busy rushed colony, today the only one to lose a level, should hold whole.
 
 ### S4. Answer the questions that block, prune the rest (finding 4)
 

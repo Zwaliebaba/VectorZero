@@ -4,7 +4,7 @@ Design review of 14 December 2026. One seat, working alone. Every pacing figure 
 
 ## 1. What was read and run, and what was not
 
-**Read.** `Brief.md`. `GameDesign.md` 1, 2, 7.6 to 11. `Overhaul.md` 2.1 to 2.14, 2.16, 3.1, 4. `MvpPlan.md` to line 205, and 15. `UIDesignSystem.md` 6.2. `Evidence/Pacing/` (README, stage B's checks, two listings), both decision ledgers, `PriorReviewClosure.md`. `Tools/OverhaulTuning/` whole. In code: `GameApp/EventRail.cpp` 290 to 410, `GameLogic/OpportunityStream.cpp` 240 to 292, `CommonLogic/ResearchTree.h`, `GameApp/VisitTracker.h`, `Tools/G0Report/Report.py` and ADR-038 by search. The texts of twelve shots, and the picture `p-played-base-d7-1900`.
+**Read.** `Brief.md`. `GameDesign.md` 1, 2, 7.6 to 11. `Overhaul.md` 2.1 to 2.14, 2.16, 3.1, 4. `MvpPlan.md` to line 205, and 15. `UIDesignSystem.md` 6.2. `Evidence/Pacing/` (README, stage B's checks, two listings), both decision ledgers, `PriorReviewClosure.md`. `Tools/OverhaulTuning/` whole. In code: `GameApp/EventRail.cpp` 290 to 410, `GameLogic/OpportunityStream.cpp` 240 to 292, `CommonLogic/ResearchTree.h`, `GameApp/VisitTracker.h`, `Tools/G0Report/Report.py` and ADR-038 by search. The texts of nine shots, and the picture `p-played-base-d7-1900`.
 
 **Run.** From `/tmp/claude-0/s/316927279272/scratchpad/seat2/`, on an unchanged copy of `Tools/OverhaulTuning/` imported as a module, as `Evidence/Pacing/README.md` does:
 
@@ -84,7 +84,7 @@ Worth making is T, N or C. **Judged:** N is generous, since any research item co
 - **Documented:** SB.1 calls the strict saving "an upper bound on the cost" (`Overhaul.md:2465`); a newcomer following the hints founds on day 22 (`MvpPlan.md:62`).
 
 **3. Two days away at the wrong moment sacks the colony.** Kind: unlisted. Bites: now; it is built. Question 4. Trade: statement 4.
-- **Measured:** `--absent 24,26`: the colony is sacked on d27 22:39 in five runs of six; `--absent 24,25`, one day: in one of six; `--absent 24,27`: in all six. A guard must leave within about 7 h 30 of the sighting to land first, and the busy pattern's lands after the raid (`StageB-Checks.txt`).
+- **Measured:** `--absent 24,26`: the colony is sacked on d27 22:39 in five runs of six; `--absent 24,25`, one day: in one of six; `--absent 24,27`: in all six. A guard's flight is 2 d 5 h, so it must leave by d24 17:30, about 7 h 30 after the sighting; the busy pattern's lands after the raid (`StageB-Checks.txt`).
 - **Documented:** the loss is meant (D150, `Overhaul.md:499`), and an outpost's siege runs 24 hours (`Overhaul.md:388`). The home has a standing answer; on "grow" a governor builds no Defences unless its request is granted (D147, `Overhaul.md:472`).
 - **Measured, by contrast:** `--absent 8,13`, five days away in week 2, leaves four runs of six a home siege with seven days to answer, and moves the founding by at most 3.4 days. The home waits; the colony does not.
 
@@ -99,11 +99,11 @@ Worth making is T, N or C. **Judged:** N is generous, since any research item co
 
 **6. Seven of thirteen research items change nothing in the build G0 and G1B will play.** Kind: listed open in code only (`ResearchTree.h:38`: "stage B for the rest"), against D88. Bites: now. Questions 1 and 2. **Measured:** search for `ResearchItem::` outside `ResearchTree.*` and the tests finds six items read. `--as-built`: the normal pattern's visits not worth making become 52/77/61/70%, and the longest run 22 visits, d11 18:00 to d16 22:30.
 
-**7. Week 4 is the ceiling again.** Kind: listed open (`Overhaul.md:274`). Bites: next. Questions 1 and 4. **Measured:** research ends d19 to d21 on the balanced order (D109); 32 of normal balanced's 109 visits end with nothing left to build at home, with 176/83 unspent in a store of 310/140; nothing news-grade is pending for 3.2 days before the raid is sighted.
+**7. Week 4 is the ceiling again.** Kind: listed open (`Overhaul.md:274`). Bites: next. Questions 1 and 4. **Measured:** research ends on d21 on keen and normal balanced (D109); 32 of normal balanced's 109 visits end with nothing left to build at home, with 176/83 unspent in a store of 310/140; nothing news-grade is pending for 3.2 days before the raid is sighted.
 
-**8. Nothing outside the game says that news has landed.** Kind: listed, as out (`MvpPlan.md:124`). Bites: later. Question 4. **Measured:** search for "notif", "toast", "badge", "tile" in the design documents, the ADRs and the code: that one line. **Documented:** G1B counts returns "without being asked" (`MvpPlan.md:201`), so until that gate is played this absence is correct.
+**8. Nothing outside the game says that news has landed.** Kind: listed, as out (`MvpPlan.md:124`). Bites: later. Question 4. **Measured:** search for "notif", "toast", "badge", "tile" in the design documents, the ADRs and the code: that one line. For "streak", "daily reward", "login", "bonus" in the design documents: none. **Documented:** G1B counts returns "without being asked" (`MvpPlan.md:201`), so until that gate is played this absence is correct.
 
-**9. The measures that would have seen findings 1 and 4 were dropped.** Kind: outdated. Bites: now. Question 5. **Documented:** G2's "one expected report landing per visit" and "one action in five started by the player" (`Overhaul.md:816`), and `expected_reports_landed` (ADR-038).
+**9. The measures that would have seen findings 1 and 4 were dropped.** Kind: outdated. Bites: now. Question 5. **Documented:** G2's "one expected report landing per visit" and "one action in five started by the player" (`Overhaul.md:816` to `:817`), and `expected_reports_landed` (ADR-038, D238).
 
 ### Return mechanisms, classed
 
@@ -131,7 +131,7 @@ Worth making is T, N or C. **Judged:** N is generous, since any research item co
 - **Larger.** The build logs news-grade landings per visit, and D158's criterion is rewritten on the three classes.
 
 **Recommended: the smallest, read beside D158 at G1B.**
-*How it plays.* Day 14, 12:30. Nothing to decide; the player closes the game and taps "No" to "Did you want this visit?". Week 2's line reads: 28 visits, 3 empty, 16 offers only, the unwanted ones, longest run 19. D158 alone says one in nine, pass.
+*How it plays.* Day 14, 12:30. Nothing to decide; the player closes the game and taps "No" to "Did you want this visit?". Week 2's line reads: 28 visits, 3 empty, 16 offers only, the count answered "No", longest run 19. D158 alone says one in nine, pass.
 *Statements.* 1, 2, 3, 5: untouched. 4: served, since a visit is no longer scored for its taps.
 *Cost.* One PR, the report and its test; documents. One owner's decision, the share that sends B back. No rules, save, wire or screens.
 *Test.* Run it on the first real week of logs. It works if it separates what D158 cannot, as the model's 5% to 14% against 48% to 71%. A figure to aim at, **Judged:** on the normal pattern no run longer than two days (now 4.4).
@@ -155,7 +155,7 @@ Worth making is T, N or C. **Judged:** N is generous, since any research item co
 - **Larger.** A standing answer for each colony, as the home has.
 
 **Recommended: the smallest.**
-*How it plays.* Day 24, 10:04: Marrow sights a raid of 1, landing d26 22:38, and asks for Defences 1 and for guard ships. The ruler last looked at d23 22:30 and is away. At 22:04 the steady governor makes Defences its project. The raid lands and the colony holds; Defences 1 is lost. On day 27 the ruler reads the whole story, each line with its age.
+*How it plays.* Day 24, 10:00: Marrow's governor sights a raid of 1, landing d26 22:38, and asks for Defences 1 and for guard ships; home hears at 10:04. The ruler last looked at d23 22:30 and is away. At 22:00 the steady governor makes Defences its project. The raid lands and the colony holds; Defences 1 is lost. On day 27 the ruler reads the whole story, each line with its age.
 *Statements.* 1: untouched. 2: served; the temperament chosen at the charter is the intent. 3: the report says who decided. 4: served. 5: served; the temperament gains a second job. **Trade named:** D150 wanted "a real loss" (`Overhaul.md:501`). For the absent it falls from a sack to one level; a bold governor keeps the whole risk, as a choice.
 *Cost.* One PR in the rules, with tests; it touches the deterministic core, so it is the leader's. Whether the save changes was not checked. One owner's decision, the hours.
 *Test.* **Measured**, `--governor-acts 12`: with `--absent 24,26`, `24,27` and `22,28` the colony holds in all six runs, where five or six were sacked; with nobody absent no outcome changes.
@@ -181,7 +181,7 @@ Worth making is T, N or C. **Judged:** N is generous, since any research item co
 **Recommended: the smallest, after finding 1's change, or it will read as a regression.**
 *How it plays.* Day 16, 08:00, normal rushed. Today: "2 NEED YOU", two survey finds with no research to hasten, both declined. Proposed: "ALL CLEAR", and the expedition's line below.
 *Statements.* 1, 2, 3: untouched. 4: served; fewer stamps that expire. 5: served; a rule that did no job goes.
-*Cost.* One PR in the rules; ADR-033's counts and the stream's pinned tests move. One owner's decision. No screens.
+*Cost.* One PR in the rules; ADR-033's counts and the stream's pinned tests would move (**Judged**; not run). One owner's decision. No screens.
 *Test.* **Measured**, `--no-idle-offers`: 108 offers become 75 to 79, and the normal pattern's visits worth making hold at 54/34/54/32%.
 
 **Findings 6 to 8, in a line each.** 6: give each of the seven items its effect before G1B, or hold them out of the tree until they have one. 7: put to the seat on completeness. 8: nothing before G1B; after it, one notice a player opts into, at the hour of news the player set in motion and never for an offer, a store or an expiry. That is pull, in the client only.
