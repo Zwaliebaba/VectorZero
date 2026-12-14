@@ -4,7 +4,7 @@ Review date: 4 December 2026. Reviewed: `main` at `abe29a56e1fa03eb92b680d4b5a94
 
 **Status.** This is a review. Nothing in it is a design decision; every change it describes is a proposal for the owner. `GameDesign.md` and `MvpPlan.md` were not modified.
 
-**How it was made.** Ten independent specialist reviews, run as ten separate parallel agents that could not see each other's work; a scenario stress test of twelve situations; one round of cross-agent debate on seven motions; and a lead reviewer's consolidation. The reviewers are instances of one AI model, so "independent" means separate context, not independent minds, and nobody played anything: there is no code, no prototype and no playtest result to review. Findings marked as confirmed are confirmed by arithmetic or logic from the documents themselves, and can be checked by hand. The full record, with what was unavailable, is in [ConsolidatedReview.md](ConsolidatedReview.md), section 1.
+**How it was made.** Ten independent specialist reviews, run as ten separate parallel agents that could not see each other's work; a scenario stress test of twelve situations; one round of cross-agent debate on seven motions; and a lead reviewer's consolidation. The reviewers are instances of one AI model, so "independent" means separate context, not independent minds, and nobody played anything: there is no code, no prototype and no playtest result to review. Findings marked as confirmed are confirmed by arithmetic or logic from the documents themselves, and can be checked by hand. The full record, with what was unavailable, is in ConsolidatedReview.md (removed on 14 December 2026; in git at Design/Reviews/2026-12-04/ConsolidatedReview.md, commit `6eb5c67`), section 1.
 
 ## 1. Verdict
 
@@ -71,7 +71,7 @@ Scale: 1 fundamentally unresolved; 2 significant design work required; 3 promisi
 
 Not *unchanged*: as written, the plan answers the question it ranks first after an estimated four fifths of the effort, with a test that can justify stopping and cannot justify going on. Not *reconsidered*: the destination, an engine-drawn build of the real game on Windows, is a reasonable thing for this owner to want; the simulation architecture is sound; and most of what would be built survives any design outcome.
 
-The modifications, in full in [MvpValidationPlan.md](MvpValidationPlan.md):
+The modifications, in full in MvpValidationPlan.md (removed on 14 December 2026; in git at Design/Reviews/2026-12-04/MvpValidationPlan.md, commit `6eb5c67`):
 
 - **Route.** Paper, then console, then list screens, then the map; rendering in parallel throughout.
 - **Rules.** The repairs of recommendation 4, decided on paper before S4.2 and S4.4.

@@ -793,7 +793,7 @@ A settlement that is captured, scuttled or sacked, or a home that is plundered, 
 
 ## 15. The gates
 
-The reasoning behind the thresholds is in [Reviews/2026-12-04/MvpValidationPlan.md](Reviews/2026-12-04/MvpValidationPlan.md), which was written for a route with a paper and a console stage; what survives of it is here. The thresholds are judgement, not measurement; the owner changes any he disagrees with before the gate is played and not after.
+The reasoning behind the thresholds is in Reviews/2026-12-04/MvpValidationPlan.md (removed on 14 December 2026; in git at Design/Reviews/2026-12-04/MvpValidationPlan.md, commit `6eb5c67`), which was written for a route with a paper and a console stage; what survives of it is here. The thresholds are judgement, not measurement; the owner changes any he disagrees with before the gate is played and not after.
 
 **G0 and G1B, whole.** These are the two gates the plan plays (D183). Section 2's rows hold their pass and change of course; this table holds the whole of each, and the debriefs follow it. One test plays both: G0's newcomer plays stages A and B as one run through day 28, judged against both gates (D237).
 
