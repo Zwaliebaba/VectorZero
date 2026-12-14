@@ -130,7 +130,7 @@ G1B reads weeks 2 and 3 as G0 reads week 1, and D158 adds a measure G0 did not h
 
 ### The order rows (C-01, 14 December 2026)
 
-D264 has the gates' report print, beside D158's count, the player's answers to "Did you want this visit?" and whether a card or the player began each order. Neither is a pass criterion. The readings of what counts as a card are D280's.
+D264 has the gates' report print, beside D158's count, the player's answers to "Did you want this visit?" and whether a card or the player began each order. Neither is a pass criterion. What counts as a card is D280's, confirmed by the owner (D281).
 
 **Each order the seat sends is a row of `Orders.csv`,** a file of its own in the run folder: `at,kind,origin,order,delay_scale_hundredths`. `at` is when it was sent, `kind` its order's word (`CommonLogic::OrderKindWord`: `build`, `send-ship`, `take-opportunity`, `answer-request` ...), `origin` what began it, and `order` the order's id as the seat's view knows it. The rows are the orders `Visits.csv`'s `actions_taken` counts (`GameApp::DecisionsSent`): every order sent, but a request for detail, and none refused. `HostedRun::Submit` writes one through `RunRecorder::OrderSent` once the universe has taken the order, and `WriteLogs` appends them with the other files, so a restored run goes on adding to the same file. `Disagreements` checks that the rows are in order of time, inside a visit, and on the run's delay scale. It is a file and not more rows of `Choices.csv` because most of that file's columns describe a situation's answer and would be empty for a build. `Choices.csv`'s own `origin` has two words, not four. And a file whose rows are the same orders `actions_taken` counts lets the report check each against the other.
 
