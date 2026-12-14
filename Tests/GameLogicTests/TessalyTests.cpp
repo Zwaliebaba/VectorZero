@@ -99,11 +99,47 @@ struct Asked
          std::ranges::count_if(LOOK_MINUTE_OF_DAY, [within](std::int64_t _look) { return _look <= within; });
 }
 
-/// The ruler's one fixed book, read from the seat's view and nothing else: leave to found is refused,
-/// since stage B holds one colony (D143); any other request is answered by sending the order its
-/// governor drafted, once the seat can send it. A request the seat cannot answer yet waits for a later
-/// look. The same book in both arms, so a request is answered differently only through the delay.
-void Look(GameLogic::Universe& _universe, CommonLogic::SeatId _seat, std::vector<std::optional<SimTime>>& _answered)
+/// The ruler's books, each read from the seat's view and nothing else, and each the same in both arms,
+/// so a request is answered differently only through the delay. Both refuse leave to found, since
+/// stage B holds one colony (D143).
+enum class Book : std::uint8_t
+{
+  // Any other request is answered by sending the order its governor drafted, once the seat can send
+  // it; until then it waits for a later look. A request the seat can answer is always sent, so no
+  // delay can change an answer, only when it is given.
+  SendsTheDraft,
+  // The pacing model's greedy book made to read the seat's view at the look (the owner's decision of
+  // 14 December 2026). A project is sent only if the colony's stores, as the seat last heard them,
+  // cover its cost above their reserves; reinforcements only if the seat has heard of the raid and a
+  // guard is docked at home; goods only if a freighter is home and home's stores spare a load. Any of
+  // them is otherwise refused.
+  ReadsTheView
+};
+
+constexpr std::array<Book, 2> BOOKS = {Book::SendsTheDraft, Book::ReadsTheView};
+
+/// Whether the colony's stores, as the seat last heard them, cover _report's project above their
+/// reserves.
+[[nodiscard]] bool ColonyCanPay(const CommonLogic::PlaceView& _view, const CommonLogic::RequestReport& _report)
+{
+  for (const CommonLogic::OutpostReading& reading : _view.Outposts())
+  {
+    if (reading.report.body != _report.body)
+    {
+      continue;
+    }
+    const CommonLogic::ModuleCost cost = CommonLogic::BuildCost(_report.about.module, _report.about.level);
+    const CommonLogic::StoreReport* materials = reading.report.Store(CommonLogic::Resource::Materials);
+    const CommonLogic::StoreReport* propellant = reading.report.Store(CommonLogic::Resource::Propellant);
+    return materials != nullptr && propellant != nullptr && materials->amountTenths - materials->reserveTenths >= cost.materialsTenths &&
+           propellant->amountTenths - propellant->reserveTenths >= cost.propellantTenths;
+  }
+  return false;
+}
+
+/// Each request the seat has heard of and the ruler has not answered is answered by _book, and the
+/// time of its answer kept in _answered.
+void Look(GameLogic::Universe& _universe, CommonLogic::SeatId _seat, Book _book, std::vector<std::optional<SimTime>>& _answered)
 {
   _answered.resize(_universe.Requests().size());
   std::vector<CommonLogic::RequestReport> open;
@@ -114,36 +150,51 @@ void Look(GameLogic::Universe& _universe, CommonLogic::SeatId _seat, std::vector
       open.push_back(reading.report);
     }
   }
-  // Sent once the view has been read: each order the seat sends is recorded in its own view.
+  const auto answer = [&](const CommonLogic::RequestReport& _report, RequestAnswer _answer)
+  {
+    const std::optional<CommonLogic::OrderRequest> order = CommonLogic::AnswerOrderFor(_report, _answer);
+    if (!order.has_value() || !_universe.Submit(_seat, *order).has_value())
+    {
+      throw std::logic_error("A request's answer was not taken.");
+    }
+    _answered[_report.request] = _universe.Now();
+  };
+  // Answered once the view has been read: each order the seat sends is recorded in its own view.
   for (const CommonLogic::RequestReport& report : open)
   {
     if (report.about.kind == RequestKind::Found)
     {
-      const std::optional<CommonLogic::OrderRequest> refusal = CommonLogic::AnswerOrderFor(report, RequestAnswer::Refused);
-      if (refusal.has_value() && _universe.Submit(_seat, *refusal).has_value())
-      {
-        _answered[report.request] = _universe.Now();
-      }
+      answer(report, RequestAnswer::Refused);
       continue;
     }
+    const CommonLogic::PlaceView& view = _universe.View(_seat);
+    bool reads = true;
+    if (_book == Book::ReadsTheView && report.about.kind == RequestKind::Project)
+    {
+      reads = ColonyCanPay(view, report);
+    }
+    else if (_book == Book::ReadsTheView && report.about.kind == RequestKind::Reinforcements)
+    {
+      reads = view.Find(report.about.contact) != nullptr;
+    }
+    // The draft is there only while a guard is docked at home, or a freighter is home and home's
+    // stores spare a load (RequestDraft.h): what the reading book asks of those two.
     const std::optional<CommonLogic::OrderRequest> drafted =
-      CommonLogic::DraftedOrderFor(report, _universe.View(_seat), _universe.System(), _universe.Now());
-    if (!drafted.has_value() || !_universe.Submit(_seat, *drafted).has_value())
+      reads ? CommonLogic::DraftedOrderFor(report, view, _universe.System(), _universe.Now()) : std::nullopt;
+    if (drafted.has_value() && _universe.Submit(_seat, *drafted).has_value())
     {
-      continue;
+      answer(report, RequestAnswer::Sent);
     }
-    const std::optional<CommonLogic::OrderRequest> sent = CommonLogic::AnswerOrderFor(report, RequestAnswer::Sent);
-    if (!sent.has_value() || !_universe.Submit(_seat, *sent).has_value())
+    else if (_book == Book::ReadsTheView)
     {
-      throw std::logic_error("A request's order went, and its answer did not.");
+      answer(report, RequestAnswer::Refused);
     }
-    _answered[report.request] = _universe.Now();
   }
 }
 
-/// One arm: the colony at Tessaly Reach on _stream, with the delay at _delayScaleHundredths, run for
-/// the span from its founding. Its requests, in the order drafted.
-[[nodiscard]] std::vector<Asked> Arm(std::uint64_t _stream, std::int32_t _delayScaleHundredths)
+/// One arm: the colony at Tessaly Reach on _stream, with the delay at _delayScaleHundredths, its
+/// requests answered by _book, run for the span from its founding. Its requests, in the order drafted.
+[[nodiscard]] std::vector<Asked> Arm(std::uint64_t _stream, std::int32_t _delayScaleHundredths, Book _book)
 {
   GameLogic::Universe universe{CommonLogic::SystemKind::Valen, SEED, _stream, _delayScaleHundredths};
   const std::optional<CommonLogic::BodyId> cradle = universe.System().FindBody("Cradle");
@@ -189,8 +240,8 @@ void Look(GameLogic::Universe& _universe, CommonLogic::SeatId _seat, std::vector
   static_cast<void>(GameLogic::ApplyFirstWeekRaids(universe, plan));
 
   // The settler leaves for Tessaly Reach in the first session, under a steady governor, and the guard
-  // is built behind it. The freighter is ordered at the founding, once a month of the home's output
-  // has paid for it above the reserves. Both are there for the requests that draft them.
+  // is built behind it. The freighter is ordered as soon as the home's stores pay for it above their
+  // reserves, tried each hour. Both are there for the requests that draft them.
   if (!universe.OrderShip(*outpost, CommonLogic::ShipKind::Settler).has_value() ||
       !universe.AdvanceTo(SimTime::Start() + CommonLogic::ShipBuildDuration(CommonLogic::ShipKind::Settler)))
   {
@@ -202,13 +253,15 @@ void Look(GameLogic::Universe& _universe, CommonLogic::SeatId _seat, std::vector
     throw std::logic_error("The settler or the guard was refused.");
   }
   const SimTime founded = *lands + SimDuration::Days(CommonLogic::FOUND_BUILD_DAYS);
-  if (!universe.AdvanceTo(founded) || universe.Colonies().empty())
+  bool freighter = false;
+  for (SimTime at = universe.Now(); !freighter && at < founded; at = at + SimDuration::Hours(1))
   {
-    throw std::logic_error("The colony was not founded at Tessaly Reach.");
+    static_cast<void>(universe.AdvanceTo(at));
+    freighter = universe.OrderShip(*outpost, CommonLogic::ShipKind::Freighter).has_value();
   }
-  if (!universe.OrderShip(*outpost, CommonLogic::ShipKind::Freighter).has_value())
+  if (!freighter || !universe.AdvanceTo(founded) || universe.Colonies().empty())
   {
-    throw std::logic_error("The freighter was refused.");
+    throw std::logic_error("The freighter was refused, or the colony was not founded at Tessaly Reach.");
   }
 
   std::vector<std::optional<SimTime>> answered;
@@ -221,7 +274,7 @@ void Look(GameLogic::Universe& _universe, CommonLogic::SeatId _seat, std::vector
       if (look >= founded && look < end)
       {
         static_cast<void>(universe.AdvanceTo(look));
-        Look(universe, *seat, answered);
+        Look(universe, *seat, _book, answered);
       }
     }
   }
@@ -247,46 +300,97 @@ struct Comparison
   std::int32_t different = 0;      // matched, and answered differently
   std::int32_t oneArmOnly = 0;     // raised in one arm and not matched in the other
   std::int32_t raised = 0;         // every request raised, in either arm, a matched pair counted once
+  std::int32_t moved = 0;          // of those in one arm only, matched within MOVED_SLOTS, and answered alike
+  std::int32_t movedDifferent = 0; // the same, answered differently
+  std::int32_t beyond = 0;         // in one arm only, and not matched within MOVED_SLOTS either
   std::int32_t ordinalDiffers = 0; // matched instead by kind and ordinal: the pairs and the unpaired that differ
+  std::int32_t ordinalRaised = 0;  // the requests the ordinal match counts, a pair counted once
+
+  /// The slot rule's figure: answered differently, or raised in one arm only.
+  [[nodiscard]] std::int32_t Differing() const noexcept
+  {
+    return different + oneArmOnly;
+  }
+  /// The same, with a request moved by up to MOVED_SLOTS counted as moved and not as two.
+  [[nodiscard]] std::int32_t DifferingMoved() const noexcept
+  {
+    return different + movedDifferent + beyond;
+  }
+  [[nodiscard]] std::int32_t RaisedMoved() const noexcept
+  {
+    return same + different + moved + movedDifferent + beyond;
+  }
+  Comparison& operator+=(const Comparison& _other) noexcept
+  {
+    same += _other.same;
+    different += _other.different;
+    oneArmOnly += _other.oneArmOnly;
+    raised += _other.raised;
+    moved += _other.moved;
+    movedDifferent += _other.movedDifferent;
+    beyond += _other.beyond;
+    ordinalDiffers += _other.ordinalDiffers;
+    ordinalRaised += _other.ordinalRaised;
+    return *this;
+  }
 };
 
-/// Matches each request of _on to one of _off of the same kind, raised within one ruler's slot of it,
-/// the nearest pairs first; and, beside it, by kind and ordinal.
-[[nodiscard]] Comparison Compare(const std::vector<Asked>& _on, const std::vector<Asked>& _off)
+// A request raised in both arms of the same kind, within this many of the ruler's slots, is one
+// request moved by the delay, where the slot rule's one slot would count it twice.
+constexpr std::int64_t MOVED_SLOTS = 3;
+
+/// Pairs the requests of _on and _off not yet taken, of the same kind and raised within _slots of the
+/// ruler's slots of each other, the nearest first, and hands each pair to _pair.
+template <typename Fn>
+void Pair(const std::vector<Asked>& _on, const std::vector<Asked>& _off, std::int64_t _slots, std::vector<bool>& _onTaken,
+          std::vector<bool>& _offTaken, Fn _pair)
 {
-  struct Pair
+  struct Candidate
   {
     std::int64_t apartMilliseconds;
     std::size_t on;
     std::size_t off;
   };
-  std::vector<Pair> pairs;
+  std::vector<Candidate> candidates;
   for (std::size_t on = 0; on < _on.size(); ++on)
   {
     for (std::size_t off = 0; off < _off.size(); ++off)
     {
-      if (_on[on].kind == _off[off].kind && std::llabs(Slot(_on[on].drafted) - Slot(_off[off].drafted)) <= 1)
+      if (!_onTaken[on] && !_offTaken[off] && _on[on].kind == _off[off].kind &&
+          std::llabs(Slot(_on[on].drafted) - Slot(_off[off].drafted)) <= _slots)
       {
-        pairs.push_back({std::llabs((_on[on].drafted - _off[off].drafted).InMilliseconds()), on, off});
+        candidates.push_back({std::llabs((_on[on].drafted - _off[off].drafted).InMilliseconds()), on, off});
       }
     }
   }
-  std::ranges::stable_sort(pairs, {}, &Pair::apartMilliseconds);
-  std::vector<bool> onTaken(_on.size(), false);
-  std::vector<bool> offTaken(_off.size(), false);
-  Comparison comparison;
-  for (const Pair& pair : pairs)
+  std::ranges::stable_sort(candidates, {}, &Candidate::apartMilliseconds);
+  for (const Candidate& candidate : candidates)
   {
-    if (onTaken[pair.on] || offTaken[pair.off])
+    if (_onTaken[candidate.on] || _offTaken[candidate.off])
     {
       continue;
     }
-    onTaken[pair.on] = true;
-    offTaken[pair.off] = true;
-    (_on[pair.on].SameAs(_off[pair.off]) ? comparison.same : comparison.different) += 1;
+    _onTaken[candidate.on] = true;
+    _offTaken[candidate.off] = true;
+    _pair(_on[candidate.on], _off[candidate.off]);
   }
+}
+
+/// Matches each request of _on to one of _off of the same kind raised within one of the ruler's slots
+/// of it, the nearest pairs first; then those left within MOVED_SLOTS; and, beside it, by kind and
+/// ordinal.
+[[nodiscard]] Comparison Compare(const std::vector<Asked>& _on, const std::vector<Asked>& _off)
+{
+  std::vector<bool> onTaken(_on.size(), false);
+  std::vector<bool> offTaken(_off.size(), false);
+  Comparison comparison;
+  Pair(_on, _off, 1, onTaken, offTaken,
+       [&comparison](const Asked& _a, const Asked& _b) { (_a.SameAs(_b) ? comparison.same : comparison.different) += 1; });
   comparison.oneArmOnly = static_cast<std::int32_t>(std::ranges::count(onTaken, false) + std::ranges::count(offTaken, false));
   comparison.raised = comparison.same + comparison.different + comparison.oneArmOnly;
+  Pair(_on, _off, MOVED_SLOTS, onTaken, offTaken,
+       [&comparison](const Asked& _a, const Asked& _b) { (_a.SameAs(_b) ? comparison.moved : comparison.movedDifferent) += 1; });
+  comparison.beyond = static_cast<std::int32_t>(std::ranges::count(onTaken, false) + std::ranges::count(offTaken, false));
 
   for (std::uint8_t kind = 0; kind < CommonLogic::REQUEST_KIND_COUNT; ++kind)
   {
@@ -311,7 +415,9 @@ struct Comparison
     {
       comparison.ordinalDiffers += on[index]->SameAs(*off[index]) ? 0 : 1;
     }
-    comparison.ordinalDiffers += static_cast<std::int32_t>(std::max(on.size(), off.size()) - both);
+    const std::size_t unpaired = std::max(on.size(), off.size()) - both;
+    comparison.ordinalDiffers += static_cast<std::int32_t>(unpaired);
+    comparison.ordinalRaised += static_cast<std::int32_t>(both + unpaired);
   }
   return comparison;
 }
@@ -352,11 +458,11 @@ void LogArm(const char* _name, const std::vector<Asked>& _asked)
   return waits[waits.size() / 2];
 }
 
-// The figures as measured on each stream, held as measured (Design/Playtests/Rules1-Checks.md). They
-// are the same on every stream: the stream sets the dice and the sensors' band, and nothing in the
-// fortnight turns on either. Every request is sent, with the delay and without. The delay moves when:
-// Defences 2 is asked about a day later with it, Defences 1 having landed later, so the slot match
-// leaves it unmatched in both arms, where by kind and ordinal it is alike.
+// The figures as measured for each book on each stream, held as measured
+// (Design/Playtests/Rules1-Checks.md). They are the same on every stream: the stream sets the dice and
+// the sensors' band, and nothing in the fortnight turns on either. Under either book, no request is
+// answered differently. The delay moves when: Defences 2 is asked about a day later with it, Defences
+// 1 having landed later, which the slot rule counts once in each arm and the moved count as one.
 struct Measured
 {
   std::int32_t raisedOn;
@@ -364,65 +470,69 @@ struct Measured
   std::int32_t same;
   std::int32_t different;
   std::int32_t oneArmOnly;
+  std::int32_t moved;
+  std::int32_t movedDifferent;
   std::int32_t ordinalDiffers;
 };
 
-constexpr std::array<Measured, STREAMS.size()> MEASURED = {{
-  {5, 5, 4, 0, 2, 0},
-  {5, 5, 4, 0, 2, 0},
-  {5, 5, 4, 0, 2, 0},
+constexpr std::array<std::array<Measured, STREAMS.size()>, BOOKS.size()> MEASURED = {{
+  {{{5, 5, 4, 0, 2, 1, 0, 0}, {5, 5, 4, 0, 2, 1, 0, 0}, {5, 5, 4, 0, 2, 1, 0, 0}}}, // sends the draft
+  {{{5, 5, 4, 0, 2, 1, 0, 0}, {5, 5, 4, 0, 2, 1, 0, 0}, {5, 5, 4, 0, 2, 1, 0, 0}}}, // reads the view
 }};
 
 } // namespace
 
-// D272, open question 18: the requests a governed colony at Tessaly Reach raises in the fortnight from
-// its founding, under the delay at the game's scale and with none, answered by one fixed ruler. Each
-// request is matched across the two arms by its kind and by being raised within one of the ruler's
-// slots of the other, nearest first. The share answered differently, or raised in one arm only, is
-// logged against G1's line of one in five, with the count by kind and ordinal beside it; whether it
-// answers question 18 is the owner's call.
+// D272, open question 18: the requests a governed colony at Tessaly Reach raises in the span from its
+// founding, under the delay at the game's scale and with none, answered by each of the ruler's books.
+// Each request is matched across the two arms by its kind and by being raised within one of the
+// ruler's slots of the other, nearest first; those left, within MOVED_SLOTS, count as moved. The share
+// answered differently, or raised in one arm only, is logged against G1's line of one in five both
+// ways, with the count by kind and ordinal beside it; whether it answers question 18 is the owner's
+// call.
 TEST_CLASS(TessalyTests)
 {
 public:
   TEST_METHOD(TheDelayAtTessalyKeepsItsMeasuredCount)
   {
-    Comparison total;
-    for (std::size_t stream = 0; stream < STREAMS.size(); ++stream)
+    for (std::size_t book = 0; book < BOOKS.size(); ++book)
     {
-      const std::vector<Asked> on = Arm(STREAMS[stream], DELAY_SCALES[0]);
-      const std::vector<Asked> off = Arm(STREAMS[stream], DELAY_SCALES[1]);
-      const Comparison comparison = Compare(on, off);
+      const char* bookName = BOOKS[book] == Book::SendsTheDraft ? "the book that sends the draft" : "the book that reads the view";
+      Comparison total;
+      for (std::size_t stream = 0; stream < STREAMS.size(); ++stream)
+      {
+        const std::vector<Asked> on = Arm(STREAMS[stream], DELAY_SCALES[0], BOOKS[book]);
+        const std::vector<Asked> off = Arm(STREAMS[stream], DELAY_SCALES[1], BOOKS[book]);
+        const Comparison comparison = Compare(on, off);
+        const std::string line = std::format(
+          "Tessaly Reach, {}, stream {}: raised {} with the delay and {} without; matched and alike {}, matched and answered "
+          "differently {}, in one arm only {} (of them moved and alike {}, moved and answered differently {}); differing {} of {} "
+          "by the slot rule, {} of {} counting the moved; by kind and ordinal {} of {}; median wait to an answer {:.1f} h and "
+          "{:.1f} h",
+          bookName, STREAMS[stream], on.size(), off.size(), comparison.same, comparison.different, comparison.oneArmOnly, comparison.moved,
+          comparison.movedDifferent, comparison.Differing(), comparison.raised, comparison.DifferingMoved(), comparison.RaisedMoved(),
+          comparison.ordinalDiffers, comparison.ordinalRaised, MedianWaitHours(on), MedianWaitHours(off));
+        Logger::WriteMessage(line.c_str());
+        LogArm("with the delay", on);
+        LogArm("without", off);
+
+        const Measured& measured = MEASURED[book][stream];
+        Assert::AreEqual(measured.raisedOn, static_cast<std::int32_t>(on.size()), L"The colony raised other than the measured requests.");
+        Assert::AreEqual(measured.raisedOff, static_cast<std::int32_t>(off.size()), L"The colony raised other than the measured requests.");
+        Assert::AreEqual(measured.same, comparison.same, L"The requests answered alike are not as measured.");
+        Assert::AreEqual(measured.different, comparison.different, L"The requests answered differently are not as measured.");
+        Assert::AreEqual(measured.oneArmOnly, comparison.oneArmOnly, L"The requests raised in one arm only are not as measured.");
+        Assert::AreEqual(measured.moved, comparison.moved, L"The requests moved are not as measured.");
+        Assert::AreEqual(measured.movedDifferent, comparison.movedDifferent, L"The requests moved are not as measured.");
+        Assert::AreEqual(measured.ordinalDiffers, comparison.ordinalDiffers, L"The count by ordinal is not as measured.");
+        total += comparison;
+      }
       const std::string line =
-        std::format("Tessaly Reach, stream {}: raised {} with the delay and {} without; matched and alike {}, matched and answered "
-                    "differently {}, in one arm only {}; differing {} of {}; by kind and ordinal {}; median wait to an answer {:.1f} h "
-                    "and {:.1f} h",
-                    STREAMS[stream], on.size(), off.size(), comparison.same, comparison.different, comparison.oneArmOnly,
-                    comparison.different + comparison.oneArmOnly, comparison.raised, comparison.ordinalDiffers, MedianWaitHours(on),
-                    MedianWaitHours(off));
+        std::format("Tessaly Reach, {}, every stream: by the slot rule {} of {} requests differ ({} answered differently, {} in one "
+                    "arm only); counting the moved, {} of {}; by kind and ordinal {} of {}; against G1's line of 1 in {}",
+                    bookName, total.Differing(), total.raised, total.different, total.oneArmOnly, total.DifferingMoved(),
+                    total.RaisedMoved(), total.ordinalDiffers, total.ordinalRaised, LINE_ONE_IN);
       Logger::WriteMessage(line.c_str());
-      LogArm("with the delay", on);
-      LogArm("without", off);
-
-      const Measured& measured = MEASURED[stream];
-      Assert::AreEqual(measured.raisedOn, static_cast<std::int32_t>(on.size()), L"The colony raised other than the measured requests.");
-      Assert::AreEqual(measured.raisedOff, static_cast<std::int32_t>(off.size()), L"The colony raised other than the measured requests.");
-      Assert::AreEqual(measured.same, comparison.same, L"The requests answered alike are not as measured.");
-      Assert::AreEqual(measured.different, comparison.different, L"The requests answered differently are not as measured.");
-      Assert::AreEqual(measured.oneArmOnly, comparison.oneArmOnly, L"The requests raised in one arm only are not as measured.");
-      Assert::AreEqual(measured.ordinalDiffers, comparison.ordinalDiffers, L"The count by ordinal is not as measured.");
-
-      total.same += comparison.same;
-      total.different += comparison.different;
-      total.oneArmOnly += comparison.oneArmOnly;
-      total.raised += comparison.raised;
-      total.ordinalDiffers += comparison.ordinalDiffers;
     }
-    const std::int32_t differing = total.different + total.oneArmOnly;
-    const std::string line =
-      std::format("Tessaly Reach, every stream: {} of {} requests differ ({} answered differently, {} in one arm only), against "
-                  "G1's line of 1 in {}; by kind and ordinal {}",
-                  differing, total.raised, total.different, total.oneArmOnly, LINE_ONE_IN, total.ordinalDiffers);
-    Logger::WriteMessage(line.c_str());
   }
 };
 
