@@ -2,9 +2,10 @@
 
 The design of Vector:Zero, as far as it has been decided. `AGENTS.md` says how the code is written; this document says what is built.
 
-**How to read it.** Every statement is in one of three states, and the document keeps them apart:
+**How to read it.** Every statement is in one of four states, and the document keeps them apart:
 
 - **Decided** — the owner has decided it. The reason is given in a line or two.
+- **A reading** — the leader's reading of what the owner decided, where the owner's answer did not settle it. It stays a reading until the owner confirms it, and is then decided (D270).
 - **Open** — not decided yet. A proposal that is waiting for an answer is open.
 - **Set aside** — considered and not chosen, with the reason, so that it is not argued again without new evidence.
 
@@ -453,7 +454,7 @@ A guard taken behind the shield costs nothing until it is lost. Time spent and p
 
 **What it costs.** A ratio needs a size to compare, so this rests on D52 and D39: a commander counts a burning contact within a band and a dark one not at all. And a force ratio says something only for the answers that end in a fight; a convoy's answer turns on where it is along its route, and supply has no opponent.
 
-**Provisional** until the playtest's adversarial raid plan has probed it (MvpPlan section 14).
+**Provisional** until a headless run of an adversarial raid plan has probed it (D271).
 
 **Amended (2026-12-05).** The first scripted nights (MvpPlan S4.11) found presence paying both ways: a guard whose ruler was asleep stood to and was destroyed where a waking ruler's shadow would have made it refuse, and a waking ruler's cover took a guard out of works it would have held. The owner decided three things about the first situation of the catalogue, "unknown contact inbound":
 - **The default shadows, as a ruler at the desk would.** Where a region has no standing answer to an unknown contact, or its answer's condition does not hold, the governor shadows the contact where the guard, counted without its dug-in point, would refuse it at the region's accepted odds, and stands to otherwise. A standing answer of Shadow still shadows whatever the odds. The owner confirmed this reading on 5 December 2026.
@@ -464,7 +465,7 @@ A guard taken behind the shield costs nothing until it is lost. Time spent and p
 
 **Later, not decided: a cell that splits, and postures.** Any answer could be split once along the one thing its situation turns on; or one stance could fill a whole row, with single answers overridden. Both are answers to scope when regions multiply. Postures have a known price: one probe then reads the whole row.
 
-**Decided (D56). Relief is offered as two answers.** *Relieve at once* leaves on the sighting: it arrives first and fights dug in, and a feint can draw it off. *Relieve when the clock starts* cannot be baited, and it fights without the advantage of being dug in. The governor's default is the second.
+**Decided (D56). Relief is offered as two answers.** *Relieve at once* leaves on the sighting: it arrives first and fights dug in, and a feint can draw it off. *Relieve when the clock starts* cannot be baited, and it fights without the advantage of being dug in. The governor's default is the second. **Provisional** on the scripted nights of MvpPlan S4.11 (D271).
 
 **Why.** Each has a named price, and which is right depends on whether the ruler fears a feint or a close fight more. That is a choice of doctrine, which is what the catalogue is for (D7).
 
@@ -495,7 +496,7 @@ Every field is a choice from a list. There is one end condition and no branching
 
 **How it plays.** On Sunday evening the player sends the Home Squadron to strike a raider base near the far cluster: 1 g, return after its first engagement. The composer says: arrives Friday morning; about 25 propellant, half of what home holds; two outposts without relief until it returns. The list of what is expected gains four marks: under way, turned round on Wednesday, arrived, engaged. On Wednesday the second mark fills. On Saturday morning the fourth is still empty: "overdue: no word of the engagement since Friday noon". The news, when it comes, is that the base had moved.
 
-**Provisional** until the playtest. If players start fewer than one action in five themselves, or cannot say at the end of a week what they were trying to achieve, this decision is reopened.
+**Provisional** until the stage after B builds its first operation (D271). If players then start fewer than one action in five themselves, or cannot say at the end of a week what they were trying to achieve, this decision is reopened.
 
 **Set aside: aims by region**, in which the ruler names a purpose for each region and governors generate the actions. It asks least of the player, and it has the game plan for them.
 
@@ -665,7 +666,7 @@ The goal is that a player never has to act urgently at night (1). Far from the s
 
 **How it plays.** The player goes to sleep at 23:00. At 23:10 a neighbour lights the drives of a fleet twice the size of the home squadron. At 02:40 it arrives; the squadron is taken inside, and the siege clock starts. At 07:00 the player reads: "Home squadron behind the shield since 02:40. Outpost cannot fall before 02:40 tomorrow." The morning holds three choices: sally and fight outside the shield, slip the squadron away to fight another day, or wait for an ally. Nothing was lost in the night; what is lost by tomorrow is the player's doing.
 
-**Provisional** until the scripted nights of MvpPlan S4.11 have been run under this rule and under the alternative; the plan keeps both behind one tuning value. If, on any night of the set, what is lost for good over the day after the raider arrives still differs by more than a tenth of a week's output between a ruler who visits four times a day and one who never leaves, the decision is reopened (amended 2026-12-05: every night of a set, each measured over one day after arrival).
+**Provisional** on the scripted nights of MvpPlan S4.11, which run under this rule and under the alternative, kept behind one tuning value (`Tests/GameLogicTests/NightTests.cpp`; D271). If, on any night of the set, what is lost for good over the day after the raider arrives differs by more than a tenth of a week's output between a ruler who visits four times a day and one who never leaves, the decision is reopened.
 
 **Set aside: withdraw.** A guard that would not hold the field leaves whole for the region's nearest other settlement. It needs no new rule, but every clock then starts unopposed, the fleet is never at stake, and a lone settlement's guard has nowhere to go.
 
@@ -935,7 +936,7 @@ In the order the decisions depend on each other.
 15. **Beyond one system.** Whether and how the universe grows later. (3.1)
 16. **Launch windows.** Whether the changing distance between moons returns as a decision. (3.4)
 17. **AI empires: details.** Temperaments, how an AI ruler plans at the third stage, and what a settler offers. (7.5)
-18. **Layout or thrust.** How the delay is brought forward, chosen on the comparison of D38. Deferred to the delay comparison rerun after G1's catalogue changes (D61, and the generator's fortnights with no convoy due), which gives the Pale's figures for both rulers, with assaults and without. That rerun was made on 5 December 2026, and its figures are in `Playtests/Rules1-Checks.md` (*The rerun at the Pale*). They show that neither layout nor thrust makes the delay decisive at the desk: the desk's six-hour floor hides the one situation where the delay decides, an assault. So the floor is a candidate alongside layout and thrust, and the choice among the three is made after G1's play half (the owner's decision of 5 December 2026), which now waits on the tutorial (D68). (3.2)
+18. **Layout or thrust.** How the delay is brought forward, chosen on the comparison of D38. The one measure so far is the rerun at the Pale of 5 December 2026 (`Playtests/Rules1-Checks.md`, *The rerun at the Pale*): neither layout nor thrust made the delay decisive at the desk, whose six-hour floor hid the one situation where the delay decides, an assault. The question is now asked of Valen by a headless run: a governed colony at Tessaly Reach, with the light delay on and off, counting the requests answered differently (D272). (3.2)
 19. **Whether any attack still pays** once every protection and both drains are in. (6.2)
 20. **Who hosts the universe, and for how many.** (7.4)
 21. **Treaties.** Whether a treaty is one shared record between two empires of one neighbourhood. Proposed and not decided. (7.3)
