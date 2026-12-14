@@ -1,5 +1,6 @@
 #include "pch.h"
 
+#include "AnswerComparison.h"
 #include "BaseFeed.h"
 #include "BaseFixture.h"
 #include "BaseModel.h"
@@ -18,12 +19,14 @@
 #include "Order.h"
 #include "OutpostReport.h"
 #include "PlaceView.h"
+#include "RaidHours.h"
 #include "Pool.h"
 #include "RaidRail.h"
 #include "RequestDraft.h"
 #include "RequestRail.h"
 #include "RequestSheet.h"
 #include "ResearchTree.h"
+#include "SeatReading.h"
 #include "SeatBrief.h"
 #include "Situation.h"
 #include "StarSystem.h"
@@ -640,6 +643,214 @@ public:
     Assert::IsFalse(std::ranges::any_of(items, [](const RailItem& _item) { return _item.title.ends_with(L"last transmission"); }));
   }
 
+  // The scout reaches Cradle and lays siege, priced as the governor quotes buying it off (D63, D75):
+  // the inbound situation ended, the siege open, and Cradle reporting it.
+  static SimTime LaySiege(RaidBench& _bench, std::int64_t _priceTenths, CommonLogic::Situation& _siege)
+  {
+    const SimTime arrived = _bench.situation.opened + SimDuration::Hours(20);
+    CommonLogic::Situation inbound = _bench.situation;
+    inbound.applied = CommonLogic::Response::StandTo;
+    inbound.ended = arrived;
+    _bench.Hear(inbound);
+    _siege.id = _bench.situation.id + 1;
+    _siege.about = {CommonLogic::SituationKind::SettlementUnderAssault, _bench.cradle.index};
+    _siege.contact = RaidBench::SCOUT;
+    _siege.opened = arrived;
+    _siege.actBy = arrived + SimDuration::Hours(CommonLogic::ASSAULT_ACT_BY_HOURS);
+    _siege.applied = CommonLogic::Response::Hold;
+    _siege.buyOffPriceTenths = _priceTenths;
+    _bench.Hear(_siege);
+    CommonLogic::SettlementReport besieged;
+    besieged.settlement = _bench.cradle;
+    besieged.at = arrived;
+    besieged.siegeSince = arrived;
+    CommonLogic::Message laid;
+    laid.payload = besieged;
+    _bench.view.Receive(laid, arrived);
+    return arrived;
+  }
+
+  // What the answer sheet's comparison prices buying the raiders off at, for the open siege.
+  static std::optional<std::int64_t> ComparedPrice(const RaidBench& _bench, const CommonLogic::Situation& _siege)
+  {
+    const GameApp::SeatFeed feed = _bench.Feed();
+    const CommonLogic::BriefRegion& region = _bench.brief.regions.front();
+    const GameApp::KnownDoctrine known = GameApp::KnownDoctrineOf(region, _bench.view);
+    const auto compared = CommonLogic::CompareAnswers(CommonLogic::CompareInputsFor(*feed.view, _siege, region.governor, known.odds));
+    const auto buyOff = std::ranges::find(compared, CommonLogic::Response::BuyThemOff, &CommonLogic::AnswerComparison::response);
+    return buyOff != compared.end() ? buyOff->priceMaterials : std::nullopt;
+  }
+
+  TEST_METHOD(TheSiegeIsACardInNextNewsUntilTheSackWithThePriceTheSheetCompares)
+  {
+    // C-06 (D163): from the time the siege is laid until the sack, "Cradle under siege" stands in
+    // "Next news" with the sack's hour, stated once, and the price buying the raiders off has on the
+    // answer sheet. It is no decision.
+    RaidBench bench;
+    CommonLogic::Situation siege;
+    const SimTime arrived = LaySiege(bench, 200, siege);
+    const SimTime sack = arrived + SimDuration::Days(CommonLogic::HOME_PLUNDER_CLOCK_DAYS);
+    for (const SimDuration into : {SimDuration::Minutes(5), SimDuration::Days(1), SimDuration::Days(6)})
+    {
+      bench.later = arrived + into;
+      const std::vector<RailItem> items = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+      const auto card = std::ranges::find_if(items, [](const RailItem& _item)
+                                             { return _item.title == L"Cradle under siege" && _item.section == RailSection::ComingUp; });
+      Assert::IsTrue(card != items.end(), L"The siege's card stands in Next news for its whole length");
+      if (card == items.end())
+      {
+        continue;
+      }
+      Assert::IsTrue(card->at == sack, L"Its hour is the sack's");
+      Assert::IsTrue(card->detail.starts_with(L"Raiders take the stores at "));
+      Assert::IsTrue(card->detail.ends_with(L". Help that beats them, or paying them off (20 materials), ends it."), card->detail.c_str());
+      Assert::IsFalse(card->decideBy.has_value(), L"Not a decision");
+    }
+    Assert::IsTrue(GameApp::BuyOffPriceMaterials(bench.Feed(), bench.cradle) == ComparedPrice(bench, siege));
+
+    // A first payment to the same base has doubled the price (D61): the card and the sheet still agree.
+    siege.buyOffPriceTenths = 400;
+    bench.Hear(siege);
+    const std::vector<RailItem> doubled = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    const auto card = std::ranges::find(doubled, std::wstring_view(L"Cradle under siege"), &RailItem::title);
+    Assert::IsTrue(ComparedPrice(bench, siege) == std::optional<std::int64_t>{40});
+    Assert::IsTrue(GameApp::BuyOffPriceMaterials(bench.Feed(), bench.cradle) == ComparedPrice(bench, siege));
+    Assert::IsTrue(card != doubled.end() && card->detail.find(L"(40 materials)") != std::wstring::npos);
+  }
+
+  TEST_METHOD(AfterTheSackCradleRecoversUntilOutputReturns)
+  {
+    // C-06: from the sack until output returns, "Cradle recovering" stands in "Next news" with that
+    // hour; the home base's line on the map says the same, and the siege's card is gone.
+    RaidBench bench;
+    CommonLogic::Situation siege;
+    const SimTime arrived = LaySiege(bench, 200, siege);
+    Assert::IsTrue(GameApp::HomeBaseLine(bench.Feed(), bench.cradle).starts_with(L"home base · under siege since "));
+
+    const SimTime sack = arrived + SimDuration::Days(CommonLogic::HOME_PLUNDER_CLOCK_DAYS);
+    siege.ended = sack;
+    bench.Hear(siege);
+    CommonLogic::SettlementReport lifted;
+    lifted.settlement = bench.cradle;
+    lifted.at = sack;
+    CommonLogic::Message ended;
+    ended.payload = lifted;
+    bench.view.Receive(ended, sack);
+    CommonLogic::LastTransmission plundered;
+    plundered.settlement = bench.cradle;
+    plundered.fell = sack;
+    plundered.materialsTakenTenths = 600;
+    plundered.plundered = true;
+    CommonLogic::Message last;
+    last.payload = plundered;
+    bench.view.Receive(last, sack);
+
+    const SimTime returns = sack + SimDuration::Days(CommonLogic::SACK_OUTPUT_STOP_DAYS);
+    bench.later = sack + SimDuration::Days(1);
+    const std::vector<RailItem> items = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    const auto card = std::ranges::find(items, std::wstring_view(L"Cradle recovering"), &RailItem::title);
+    Assert::IsTrue(card != items.end() && card->section == RailSection::ComingUp && card->at == returns);
+    Assert::IsTrue(card != items.end() && card->detail.starts_with(L"Output returns at ") &&
+                   card->detail.ends_with(L". The raiders took the stores above the reserve."));
+    Assert::IsFalse(std::ranges::any_of(items, [](const RailItem& _item) { return _item.title == L"Cradle under siege"; }));
+    Assert::IsTrue(GameApp::HomeBaseLine(bench.Feed(), bench.cradle).starts_with(L"home base · recovering until "));
+
+    bench.later = returns;
+    const std::vector<RailItem> after = GameApp::RaidRailItems(bench.Feed(), RaidBench::START);
+    Assert::IsFalse(std::ranges::any_of(after, [](const RailItem& _item) { return _item.title == L"Cradle recovering"; }));
+    Assert::AreEqual(std::wstring(L"home base · live"), GameApp::HomeBaseLine(bench.Feed(), bench.cradle));
+  }
+
+  TEST_METHOD(TheRaidIsToldInWordsOnTheMap)
+  {
+    // C-06: the raid's contact is "RAIDERS", inbound for Cradle, then besieging it; once its raid is
+    // over it is spent, and its line is no longer drawn. RaidWords is the one place these are made.
+    // While inbound, the tag states the hour the decision states it could reach Cradle from (M44).
+    RaidBench bench;
+    GameApp::SeatFeed feed = bench.Feed();
+    feed.startSinceMonday = RaidBench::START;
+    const std::optional<GameApp::RaidTag> inbound = GameApp::RaidWords(feed, RaidBench::SCOUT);
+    Assert::IsTrue(inbound.has_value());
+    Assert::AreEqual(std::wstring(L"RAIDERS"), inbound.value_or(GameApp::RaidTag{}).name);
+    const std::vector<RailItem> items = GameApp::RaidRailItems(feed, feed.startSinceMonday);
+    constexpr std::wstring_view COULD_REACH = L"Could reach Cradle from ";
+    const auto decision = std::ranges::find_if(items, [&](const RailItem& _item) { return _item.detail.contains(COULD_REACH); });
+    Assert::IsTrue(decision != items.end(), L"The decision states the hour");
+    if (decision != items.end())
+    {
+      const std::size_t from = decision->detail.find(COULD_REACH) + COULD_REACH.size();
+      const std::wstring hour = decision->detail.substr(from, decision->detail.find(L'.', from) - from);
+      Assert::AreEqual(L"inbound for Cradle · " + hour, inbound.value_or(GameApp::RaidTag{}).line);
+    }
+    Assert::IsFalse(inbound.value_or(GameApp::RaidTag{}).spent);
+    Assert::IsFalse(GameApp::RaidWords(bench.Feed(), CommonLogic::ForceId{9}).has_value(), L"A contact that raised no raid");
+
+    CommonLogic::Situation siege;
+    const SimTime arrived = LaySiege(bench, 200, siege);
+    bench.later = arrived + SimDuration::Days(1);
+    Assert::AreEqual(std::wstring(L"besieging Cradle"),
+                     GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT).value_or(GameApp::RaidTag{}).line);
+
+    siege.ended = arrived + SimDuration::Days(2);
+    bench.Hear(siege);
+    CommonLogic::SettlementReport lifted;
+    lifted.settlement = bench.cradle;
+    lifted.at = *siege.ended;
+    CommonLogic::Message ended;
+    ended.payload = lifted;
+    bench.view.Receive(ended, *siege.ended);
+    bench.later = *siege.ended + SimDuration::Hours(1);
+    const std::optional<GameApp::RaidTag> spent = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
+    Assert::IsTrue(spent.has_value() && spent->spent && spent->line.empty());
+  }
+
+  TEST_METHOD(ASiegesSackAndOutputsReturnFollowFromWhatTheSeatHeard)
+  {
+    // C-06: the hour the raiders take the stores is the siege's start and the home's 7-day clock; the
+    // hour output returns is the fall and SACK_OUTPUT_STOP_DAYS. Neither needs a report of its own.
+    RaidBench bench;
+    const SimTime arrived = bench.situation.opened + SimDuration::Hours(20);
+    CommonLogic::SettlementReport besieged;
+    besieged.settlement = bench.cradle;
+    besieged.at = arrived;
+    besieged.siegeSince = arrived;
+    CommonLogic::Message laid;
+    laid.payload = besieged;
+    bench.view.Receive(laid, arrived);
+    bench.later = arrived + SimDuration::Hours(20);
+
+    const std::optional<GameApp::StandingSiege> siege = GameApp::StandingSiegeAt(bench.Feed(), bench.cradle);
+    Assert::IsTrue(siege.has_value());
+    Assert::IsTrue(siege.value_or(GameApp::StandingSiege{}).since == arrived);
+    const SimTime sack = arrived + SimDuration::Days(CommonLogic::HOME_PLUNDER_CLOCK_DAYS);
+    Assert::IsTrue(siege.value_or(GameApp::StandingSiege{}).sack == sack, L"A home's clock is 7 days");
+    Assert::AreEqual(std::size_t{1}, GameApp::StandingSieges(bench.Feed()).size());
+    Assert::IsTrue(GameApp::Recoveries(bench.Feed()).empty(), L"Nothing has fallen yet");
+
+    // The sack: the siege ends, and output stops until it returns.
+    CommonLogic::SettlementReport lifted = besieged;
+    lifted.at = sack;
+    lifted.siegeSince.reset();
+    CommonLogic::Message ended;
+    ended.payload = lifted;
+    bench.view.Receive(ended, sack);
+    CommonLogic::LastTransmission plundered;
+    plundered.settlement = bench.cradle;
+    plundered.fell = sack;
+    plundered.plundered = true;
+    CommonLogic::Message last;
+    last.payload = plundered;
+    bench.view.Receive(last, sack);
+    bench.later = sack + SimDuration::Days(1);
+    Assert::IsFalse(GameApp::StandingSiegeAt(bench.Feed(), bench.cradle).has_value(), L"The siege ended with the sack");
+    const std::optional<GameApp::Recovery> recovery = GameApp::RecoveryAt(bench.Feed(), bench.cradle);
+    Assert::IsTrue(recovery.has_value());
+    Assert::IsTrue(recovery.value_or(GameApp::Recovery{}).returns == sack + SimDuration::Days(CommonLogic::SACK_OUTPUT_STOP_DAYS));
+
+    bench.later = sack + SimDuration::Days(CommonLogic::SACK_OUTPUT_STOP_DAYS);
+    Assert::IsFalse(GameApp::RecoveryAt(bench.Feed(), bench.cradle).has_value(), L"Output has returned");
+  }
+
   TEST_METHOD(WhatStandingOrdersDidIsNewsAndNoLongerAsked)
   {
     RaidBench bench;
@@ -935,6 +1146,7 @@ public:
     Assert::AreEqual(std::wstring(L"Found a colony at Marrow"), item.title);
     Assert::IsTrue(item.detail.starts_with(L"It flies "));
     Assert::IsTrue(item.jump.kind == GameApp::RailJump::Kind::Ship && item.jump.index == 4u);
+    Assert::IsTrue(item.jump.to == marrow, L"C-04: the send sheet lists Marrow first");
     found.waiting = true;
     found.materialsTenths = 400;
     found.propellantTenths = 215;
@@ -953,6 +1165,48 @@ public:
     Assert::AreEqual(std::wstring(L"A freighter is on its way to Marrow"), item.title);
     Assert::IsTrue(item.detail.ends_with(L"with 5 materials and 2 propellant."));
     Assert::IsTrue(item.jump == GameApp::RailJump{GameApp::RailJump::Kind::Place, 0, marrow, true});
+  }
+
+  // C-04: a hint to build or raise a module opens its site's sheet on that module; one to research, or to
+  // build a ship, opens the site as it stands; one to send a ship names the body its sends list first.
+  TEST_METHOD(AHintOpensOnTheModuleOrTheBodyItNames)
+  {
+    RaidBench bench;
+    const auto moduleHint = [&bench](CommonLogic::HintKind _kind, ModuleKind _module, std::int32_t _site)
+    {
+      CommonLogic::ChamberlainHint hint;
+      hint.kind = _kind;
+      hint.point = CommonLogic::HintPoint::Module;
+      hint.module = _module;
+      hint.site = _site;
+      return GameApp::HintRailItem(hint, bench.Feed(), RaidBench::START).jump;
+    };
+    for (const auto& [kind, module] :
+         {std::pair{CommonLogic::HintKind::FirstBuild, ModuleKind::Shipyard}, std::pair{CommonLogic::HintKind::Lab, ModuleKind::Lab},
+          std::pair{CommonLogic::HintKind::Array, ModuleKind::Array}, std::pair{CommonLogic::HintKind::Charter, ModuleKind::Lab},
+          std::pair{CommonLogic::HintKind::DugIn, ModuleKind::Lab}})
+    {
+      const GameApp::RailJump jump = moduleHint(kind, module, 3);
+      Assert::IsTrue(jump.kind == GameApp::RailJump::Kind::Site && jump.index == 3u && jump.module == module);
+    }
+    Assert::IsTrue(moduleHint(CommonLogic::HintKind::Shield, ModuleKind::Defenses, CommonLogic::NO_SITE).module == ModuleKind::Defenses);
+
+    CommonLogic::ChamberlainHint research;
+    research.kind = CommonLogic::HintKind::Research;
+    research.point = CommonLogic::HintPoint::Research;
+    research.research = CommonLogic::FIRST_SESSION_RESEARCH.front();
+    research.site = 3;
+    Assert::IsFalse(GameApp::HintRailItem(research, bench.Feed(), RaidBench::START).jump.module.has_value(),
+                    L"Research opens on the Lab's research");
+
+    CommonLogic::ChamberlainHint onward;
+    onward.kind = CommonLogic::HintKind::SurveyOnward;
+    onward.point = CommonLogic::HintPoint::Send;
+    onward.ship = 2;
+    onward.from = bench.cradle;
+    onward.to = CommonLogic::BodyId{2};
+    const GameApp::RailJump send = GameApp::HintRailItem(onward, bench.Feed(), RaidBench::START).jump;
+    Assert::IsTrue(send.kind == GameApp::RailJump::Kind::Ship && send.index == 2u && send.to == CommonLogic::BodyId{2});
   }
 
   TEST_METHOD(TheShieldHintsSayWhatEachStepIsFor)
@@ -1503,6 +1757,47 @@ public:
     // The ships list says where the ship is docked.
     const BaseSnapshot snapshot = feed.Snapshot(report.asOf);
     Assert::AreEqual(std::wstring(L"Veil"), snapshot.ships[0].place);
+  }
+
+  // C-04: a hint that names a body opens the send sheet with that body's sends first; every other
+  // send stays, in its order.
+  TEST_METHOD(TheBodyAHintNamesIsListedFirstAndTheRestStay)
+  {
+    BaseFixture fixture(BaseFixture::Moment::Start);
+    CommonLogic::OutpostReport report = fixture.Report();
+    const CommonLogic::StarSystem valen = CommonLogic::MakeSystem(CommonLogic::SystemKind::Valen);
+    const CommonLogic::BodyId cradle{0};
+    const CommonLogic::BodyId veil{1};
+    const CommonLogic::BodyId marrow{2};
+    report.body = cradle;
+    report.state.researched[static_cast<std::size_t>(CommonLogic::ResearchItem::GovernorsCharter)] = true;
+    report.fleet.push_back(
+      {8, CommonLogic::ShipKind::Settler, CommonLogic::ShipStatus::Docked, cradle, cradle, std::nullopt, CommonLogic::ShipErrand::Move});
+    GameApp::BaseFeed feed;
+    GameApp::BaseFeed::Names names;
+    names.system = &valen;
+    feed.SetNames(names);
+    feed.Read(report, report.asOf);
+
+    const std::vector<GameApp::SendOption> plain = feed.SendOptions({8, std::nullopt}, report.asOf);
+    const std::vector<GameApp::SendOption> first = feed.SendOptions({8, std::nullopt, marrow}, report.asOf);
+    Assert::IsTrue(!plain.empty() && plain.front().to == veil, L"Without a body named, Veil comes first, as the system lists it");
+    Assert::AreEqual(plain.size(), first.size(), L"No send is left out");
+    const auto toMarrow = [marrow](const GameApp::SendOption& _option) { return _option.to == marrow; };
+    const std::size_t marrows = static_cast<std::size_t>(std::ranges::count_if(plain, toMarrow));
+    Assert::IsTrue(marrows > 0);
+    Assert::IsTrue(std::all_of(first.begin(), first.begin() + static_cast<std::ptrdiff_t>(marrows), toMarrow), L"Marrow's sends first");
+    Assert::IsTrue(std::none_of(first.begin() + static_cast<std::ptrdiff_t>(marrows), first.end(), toMarrow));
+    Assert::IsTrue(std::ranges::any_of(first, [veil](const GameApp::SendOption& _option) { return _option.to == veil; }),
+                   L"Veil's sends are still there");
+    // The rest keep their order, and so do Marrow's own.
+    const auto same = [](const GameApp::SendOption& _a, const GameApp::SendOption& _b)
+    { return _a.to == _b.to && _a.errand == _b.errand && _a.temperament == _b.temperament; };
+    std::vector<GameApp::SendOption> marrowFirst;
+    marrowFirst.reserve(plain.size());
+    std::ranges::copy_if(plain, std::back_inserter(marrowFirst), toMarrow);
+    std::ranges::copy_if(plain, std::back_inserter(marrowFirst), [&](const GameApp::SendOption& _option) { return !toMarrow(_option); });
+    Assert::IsTrue(std::ranges::equal(first, marrowFirst, same));
   }
 
   TEST_METHOD(TheCharterOffersAColonyUnderEachTemperament)

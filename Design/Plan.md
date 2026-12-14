@@ -56,8 +56,8 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-04 | `Game/After-Stage-B.md`: the run goes on; the two aims; the three answers G1B is made to give; raids that recur stay set aside | P-14; D268 | documents | N-03, since the aims carry the story | done, `claude/plan-n04` |
 | N-05 | `Build/CheckDesign.py`, reporting only, on the Linux job: numbers, references, no range of decisions in a head. With it, once, the report of the amendment marks | P-18, step 1 | tools | | done, `claude/plan-n05` |
 | N-06 | `Design/README.md`: the map, the order of authority, how a decision is recorded, the states, the names. The same write path in `AGENTS.md` section 6 and `CLAUDE.md`. Nine stale sides corrected, D148's statement completed, 14 marks and 41 dead paths mended. The checker then fails the build | P-18, step 2; D269, D270, D273 | documents | N-05 | done, `claude/plan-n06` |
-| N-07 | The open list pruned: six entries marked with what answered them; the overhaul's siege and report rules carried into `GameDesign.md` 5 to 7; D152 against D51 recorded as a trade | P-17 | documents | N-01 | open |
-| N-08 | The pacing model: the crash at `Model.py:888` mended; the classes of a visit printed beside D158's count | P-01; defect | tools | | open |
+| N-07 | The open list pruned: six entries marked with what answered them; the overhaul's siege and report rules carried into `GameDesign.md` 5 to 7; D152 against D51 recorded as a trade | P-17 | documents | N-01 | done, `claude/plan-n07` |
+| N-08 | The pacing model: the crash at `Model.py:888` mended; the classes of a visit printed beside D158's count | P-01; defect | tools | | done, `claude/plan-n08` |
 | N-09 | The headless run at Tessaly Reach | P-16; D272 | tools | N-08 | open |
 | N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | done, D278; `claude/story-wreck` |
 | N-11 | A scripted-night test of D56's relief, both answers, so that D271's condition on D56 can be read | D56, D271 | tests | | done, D281; `claude/plan-n11-relief-night` |
@@ -71,9 +71,9 @@ None of these changes the save. The order is the producer's from the review, and
 | C-01 | The run's log says for every order whether a card or the player began it; `Tools/G0Report` reads that and the answers to "Did you want this visit?" | P-01; D264; D280 | the run's log, tools | | done, on `claude/c01-order-origin` (ADR-038, "The order rows") |
 | C-02 | The preview gains a scenario with a held colony and one at day 14; its README's line 60 is corrected; the two shots that stop are mended | P-21; defects | tools | | done, `claude/plan-c02` |
 | C-03 | "Next news" counts ships' landings and a founding's first report. The phone's folded bar reads the count and the next news. A ship's tag gives its destination and hour. The expedition says what it lacks | P-03; D50 | screens | C-02 | open |
-| C-04 | The three hints open on the action they name; the phone's Lab sheet draws every branch | P-13 | screens | | open |
+| C-04 | The three hints open on the action they name; the phone's Lab sheet draws every branch | P-13; D283 | screens | | done, `claude/plan-c04` |
 | C-05 | Offers in a group of their own, uncounted | P-04; D265 | screens | C-01, C-03 | open |
-| C-06 | The siege's card for its whole length, and one for the recovery; the raid in words on the map | P-08; D163 | screens | | open |
+| C-06 | The siege's card for its whole length, and one for the recovery; the raid in words on the map | P-08; D163; D284 | screens | | done, on `claude/plan-c06` |
 | C-07 | A line for a survey's result and for a settler's landing | P-06 | screens | | open |
 | C-08 | The raid that never came: a lost contact is not read as inbound (D55 as amended) | defect | the core | before the cut, or not until G1B has closed | open |
 | C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12 | screens | | open |
