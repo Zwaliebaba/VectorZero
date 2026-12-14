@@ -22,7 +22,7 @@
 
 ## 2. Decided on 14 December 2026
 
-The owner answered the review's first eleven questions and three more. Each is a row of the log. Until item N-01 carries a statement to the home named here, this section is where it is stated.
+The owner answered the review's first eleven questions and three more, and later the same day N-03 and N-10. Each is a row of the log. Until item N-01 carries a statement to the home named here, this section is where it is stated.
 
 | Decision | The rule | Its home |
 |---|---|---|
@@ -40,6 +40,8 @@ The owner answered the review's first eleven questions and three more. Each is a
 | D274 | The story is a mystery that play uncovers. | `Game/Story.md` |
 | D275 | Before the cut the story adds a premise, one planted question and a debrief question, as text only. | `Game/Story.md` |
 | D276 | This file is the one live plan. Q-12 to Q-20 are answered at the gates. | here |
+| D277 | The premise is the wreck: a first expedition died under Valen, and the raiders killed it. | `Game/Story.md` |
+| D278 | D247, D255 and D256 are confirmed by the owner. | `GameDesign.md`, at each |
 
 ## 3. Band N: now, in documents and tools
 
@@ -47,16 +49,16 @@ Nothing here changes the game. The first three come before the run starts, becau
 
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
-| N-01 | The decisions of section 2 carried to their homes: the statements at D158, D170, D141, D150's raid and the research tree; the tests named at D40, D54, D55 and D56; open question 18; the fourth state | D263 to D272; P-17 | documents | | open |
-| N-02 | Both gates whole in `MvpPlan.md` section 15: who plays, the build, what is logged, pass, change of course, what is measured and is not a criterion. G1B's debrief questions written for the first time. G0's debrief gains the act-by question and the story's | P-19; D263, D264, D268, D275 | documents | | open |
-| N-03 | The story's premise chosen by the owner from the candidates in `Game/Story.md` | D274, D275 | the owner | | open |
+| N-01 | The decisions of section 2 carried to their homes: the statements at D158, D170, D141, D150's raid and the research tree; the tests named at D40, D54, D55 and D56; open question 18; the fourth state | D263 to D272; P-17 | documents | | done, `claude/plan-n01` |
+| N-02 | Both gates whole in `MvpPlan.md` section 15: who plays, the build, what is logged, pass, change of course, what is measured and is not a criterion. G1B's debrief questions written for the first time. G0's debrief gains the act-by question and the story's | P-19; D263, D264, D268, D275 | documents | | done, `claude/plan-n02` |
+| N-03 | The story's premise chosen by the owner from the candidates in `Game/Story.md` | D274, D275 | the owner | | done, D277; `claude/story-wreck` |
 | N-04 | `Game/After-Stage-B.md`: the run goes on; the two aims; the three answers G1B is made to give; raids that recur stay set aside | P-14; D268 | documents | N-03, since the aims carry the story | open |
 | N-05 | `Build/CheckDesign.py`, reporting only, on the Linux job: numbers, references, no range of decisions in a head. With it, once, the report of the amendment marks | P-18, step 1 | tools | | open |
 | N-06 | `Design/README.md`: the map, the order of authority, how a decision is recorded, the states, the names. The same write path in `AGENTS.md` section 6 and `CLAUDE.md`. Nine stale sides corrected, D148's statement completed, 14 marks and 41 dead paths mended. The checker then fails the build | P-18, step 2; D269, D270, D273 | documents | N-05 | open |
 | N-07 | The open list pruned: six entries marked with what answered them; the overhaul's siege and report rules carried into `GameDesign.md` 5 to 7; D152 against D51 recorded as a trade | P-17 | documents | N-01 | open |
 | N-08 | The pacing model: the crash at `Model.py:888` mended; the classes of a visit printed beside D158's count | P-01; defect | tools | | open |
 | N-09 | The headless run at Tessaly Reach | P-16; D272 | tools | N-08 | open |
-| N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | open |
+| N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | done, D278; `claude/story-wreck` |
 
 ## 4. Band C: before G0's build is cut
 
@@ -130,8 +132,6 @@ Designed after G-04, on pages under `Design/Game/` (D273), with its gate written
 
 | When | Question | What waits for it |
 |---|---|---|
-| Now | The story's premise (N-03) | N-04, C-11 |
-| Now | D247, D255 and D256 confirmed or changed (N-10) | A-11 |
 | Now, and new | D173 places the art pass "between G0 and B". D237 left no such place. Proposed: it is A-10, the first work after G1B | A-10 |
 | G0's debrief | Q-12, the hints; and whether the tutorial comes next (D174) | A-13 |
 | G1B's close | Q-13, the aim and its gate | S-01 to S-04, S-07 |
