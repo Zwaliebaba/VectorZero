@@ -5,6 +5,7 @@
 #include "BaseModel.h"
 #include "BaseScreen.h"
 #include "BodyCard.h"
+#include "ChamberlainHint.h"
 #include "Camera.h"
 #include "PerspectiveCamera.h"
 #include "DrawList.h"
@@ -228,7 +229,7 @@ public:
                      L"The glide ends on it exactly");
       Assert::IsTrue(bench.Shows(L"CRADLE · YOU"), L"Cradle is tagged");
       Assert::IsTrue(bench.Shows(L"VEIL"), L"Veil is tagged");
-      Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard") || bench.ShowsStarting(L"OPERATIONS · "),
+      Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard") || bench.ShowsStarting(L"ALL CLEAR"),
                      L"The rail stays on the map: a column, or a sheet in portrait");
     }
   }
@@ -2452,10 +2453,15 @@ public:
     report.fleet = {ship};
     bench.Hear(report, bench.now);
     static_cast<void>(bench.Frame());
-    Assert::IsTrue(bench.Shows(L"Survey ship lands at Marrow"), L"The next news, on the planet screen");
+    // The next news is when word of the landing can reach the seat: the landing, and the light back (D50).
+    const CommonLogic::SeatLink link{bench.Feed().location, bench.marrow, bench.Feed().delayScaleHundredths};
+    const SimTime heard = link.Heard(bench.valen, bench.marrow, lands);
+    Assert::IsTrue(heard > lands, L"Marrow is light-minutes away");
+    const std::wstring when = GameApp::ClockText(heard, bench.now, CommonLogic::RunStartSinceMonday(bench.brief.system));
+    Assert::IsTrue(bench.Shows(L"Survey ship at Marrow") && bench.Shows(when), L"The next news, on the planet screen");
 
     bench.OnTheMap();
-    Assert::IsTrue(bench.Shows(L"Survey ship lands at Marrow"), L"And on the map, where no base is on screen");
+    Assert::IsTrue(bench.Shows(L"Survey ship at Marrow"), L"And on the map, where no base is on screen");
     bench.screen.ChooseMark({GameApp::MapMarkKind::Fleet, 5, {}});
     static_cast<void>(bench.Frame());
     static_cast<void>(bench.Frame());
@@ -2467,6 +2473,73 @@ public:
     Assert::IsTrue(line.starts_with(L"to Marrow · lands "), line.c_str());
     Assert::IsTrue(line.ends_with(GameApp::ClockText(lands, bench.now, CommonLogic::RunStartSinceMonday(bench.brief.system))),
                    line.c_str());
+  }
+
+  // C-03, P-03: on a phone, the folded panel's bar gives the count and when the next news is due, and the
+  // count alone when nothing is.
+  TEST_METHOD(ThePhonesBarGivesTheCountAndTheNextNews)
+  {
+    // The bar stands under the map in portrait.
+    SystemBench bench(SYSTEM_PHONE);
+    bench.OnTheMap();
+    Assert::IsTrue(bench.ShowsStarting(L"ALL CLEAR   "), L"Nothing due: the count alone");
+    Assert::IsFalse(bench.ShowsStarting(L"OPERATIONS · "));
+    // A survey ship flying to Marrow: its news is due.
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    report.asOf = bench.now;
+    report.fleet = {{5, CommonLogic::ShipKind::Survey, CommonLogic::ShipStatus::Flying, bench.cradle, bench.marrow,
+                     bench.now + SimDuration::Hours(20), CommonLogic::ShipErrand::Survey}};
+    bench.Hear(report, bench.now);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.ShowsStarting(L"ALL CLEAR · NEXT NEWS "), L"The count, then when the next news is due");
+  }
+
+  // C-03, P-03: the charter's expedition, its settler docked at home and the stores short of what its send
+  // takes, is an Upcoming card that says what it lacks, and gives no date (D49).
+  TEST_METHOD(TheExpeditionSaysWhatItLacks)
+  {
+    SystemBench bench(SYSTEM_TABLET);
+    CommonLogic::OutpostReport report = GameApp::BaseFixture(GameApp::BaseFixture::Moment::Start).Report();
+    report.body = bench.cradle;
+    report.region = SystemBench::REGION;
+    report.outpost = 0;
+    report.asOf = bench.now;
+    for (const CommonLogic::ResearchItem item : CommonLogic::REACH_RESEARCH)
+    {
+      report.state.researched[static_cast<std::size_t>(item)] = true;
+    }
+    const std::int32_t yard = CommonLogic::ShipyardLevelFor(CommonLogic::ShipKind::Settler);
+    report.state.levels[static_cast<std::size_t>(CommonLogic::ModuleKind::Shipyard)] = yard;
+    report.state.queuedLevels[static_cast<std::size_t>(CommonLogic::ModuleKind::Shipyard)] = yard;
+    report.fleet = {{7, CommonLogic::ShipKind::Settler, CommonLogic::ShipStatus::Docked, bench.cradle, bench.cradle, std::nullopt,
+                     CommonLogic::ShipErrand::Move}};
+    for (CommonLogic::StoreReport& store : report.stores)
+    {
+      store.amountTenths = store.reserveTenths; // nothing above the reserve
+      store.ratePerDayTenths = 0;
+    }
+    bench.Hear(report, bench.now);
+    const std::optional<CommonLogic::ExpeditionShort> expedition = CommonLogic::ExpeditionShortAt(bench.view, bench.valen, bench.now);
+    Assert::IsTrue(expedition.has_value() && expedition->materialsTenths > 0 && expedition->propellantTenths > 0);
+    static_cast<void>(bench.Frame());
+    const std::wstring name = expedition.has_value() ? GameApp::Widen(bench.valen.BodyAt(expedition->to).name) : std::wstring();
+    Assert::IsTrue(bench.Shows(name + L" expedition"), name.c_str());
+    Assert::IsTrue(bench.ShowsStarting(L"Short ") &&
+                     bench.ShowsStarting(L"Short " + GameApp::UnitsText(expedition->materialsTenths) + L" materials and "),
+                   L"What it lacks, both goods");
+
+    // Home holds the goods: the card goes.
+    for (CommonLogic::StoreReport& store : report.stores)
+    {
+      store.amountTenths = store.limitTenths;
+    }
+    bench.Hear(report, bench.now);
+    Assert::IsFalse(CommonLogic::ExpeditionShortAt(bench.view, bench.valen, bench.now).has_value());
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.Shows(name + L" expedition"));
   }
 
   // C-03, D51: a colony founded in another group first reports by its daily summary, the first after the
