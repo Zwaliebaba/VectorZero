@@ -331,7 +331,7 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     std::wstring line;
     if (disc.kind == SceneDiscKind::Body && disc.body == _input.home)
     {
-      line = L"home base · live";
+      line = _input.homeLine;
     }
     else if (disc.kind == SceneDiscKind::Primary && _input.home.has_value() && disc.group == system.BodyAt(*_input.home).group)
     {
@@ -344,6 +344,12 @@ SystemScene BuildSystemScene(const SceneInput& _input)
     // A tag with no room for its whole line is tried again with a short one: "home group" for the
     // home group's primary, and the name alone for anything else.
     words.lines = {line};
+    // The home base under siege or recovering keeps that much in its short line (C-06).
+    constexpr std::wstring_view HOME_BASE = L"home base · ";
+    if (line.starts_with(HOME_BASE) && line.size() > HOME_BASE.size() && line != L"home base · live")
+    {
+      words.lines.emplace_back(line.substr(HOME_BASE.size()));
+    }
     if (!line.empty())
     {
       words.lines.emplace_back(line.starts_with(L"home group") ? L"home group" : L"");

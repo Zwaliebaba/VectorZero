@@ -339,7 +339,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_plan.Close();
     m_supply.Close();
     m_send.Close();
-    m_sheet.Open(_jump.index);
+    m_sheet.Open(_jump.index, _jump.module);
     break;
   case RailJump::Kind::Answer:
     // A decision opens its answer sheet where the site sheet would stand (ADR-036).
@@ -378,9 +378,10 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
     m_markQueue = true;
     break;
   case RailJump::Kind::Ship:
-    // A hint's ship: its send sheet, where the sheet would stand (SA.7).
+    // A hint's ship: its send sheet, where the sheet would stand (SA.7), its sends to the body the hint
+    // names first (C-04).
     m_selected.reset();
-    OpenSend({_jump.index, std::nullopt});
+    OpenSend({_jump.index, std::nullopt, _jump.to});
     break;
   case RailJump::Kind::Standing:
     // A hint's standing answer, alone on the answer sheet (SA.7).
