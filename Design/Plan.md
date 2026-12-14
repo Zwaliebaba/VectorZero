@@ -43,6 +43,7 @@ The owner answered the review's first eleven questions and three more, and later
 | D277 | The premise is the wreck: a first expedition died under Valen, and the raiders killed it. | `Game/Story.md` |
 | D278 | D247, D255 and D256 are confirmed by the owner. | `GameDesign.md`, at each |
 | D281 | D280 and D56 are confirmed by the owner; D56 is no longer provisional. | `GameDesign.md`, at D56; ADR-038 |
+| D285 | Open question 18 is answered for stage B: the delay at Tessaly changes no answer, only when. | `GameDesign.md`, open question 18 |
 
 ## 3. Band N: now, in documents and tools
 
@@ -58,7 +59,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-06 | `Design/README.md`: the map, the order of authority, how a decision is recorded, the states, the names. The same write path in `AGENTS.md` section 6 and `CLAUDE.md`. Nine stale sides corrected, D148's statement completed, 14 marks and 41 dead paths mended. The checker then fails the build | P-18, step 2; D269, D270, D273 | documents | N-05 | done, `claude/plan-n06` |
 | N-07 | The open list pruned: six entries marked with what answered them; the overhaul's siege and report rules carried into `GameDesign.md` 5 to 7; D152 against D51 recorded as a trade | P-17 | documents | N-01 | done, `claude/plan-n07` |
 | N-08 | The pacing model: the crash at `Model.py:888` mended; the classes of a visit printed beside D158's count | P-01; defect | tools | | done, `claude/plan-n08` |
-| N-09 | The headless run at Tessaly Reach | P-16; D272 | tools | N-08 | open |
+| N-09 | The headless run at Tessaly Reach | P-16; D272 | tools | N-08 | done, `claude/plan-n09` |
 | N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | done, D278; `claude/story-wreck` |
 | N-11 | A scripted-night test of D56's relief, both answers, so that D271's condition on D56 can be read | D56, D271 | tests | | done, D281; `claude/plan-n11-relief-night` |
 
@@ -78,7 +79,7 @@ None of these changes the save. The order is the producer's from the review, and
 | C-08 | The raid that never came: a lost contact is not read as inbound (D55 as amended) | defect | the core | before the cut, or not until G1B has closed | open |
 | C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12 | screens | | open |
 | C-10 | The Lab lists only the items whose rule exists | P-02; D266 | screens | | open |
-| C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275; D285 | screens, text only | N-03, C-06 | done, `claude/plan-c11` |
+| C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275; D286 | screens, text only | N-03, C-06 | done, `claude/plan-c11` |
 | C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `UIImprovementReview.md:85`, `:87`; P-21 | the owner, hardware | | open |
 | C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | everything above that is going in | open |
 
