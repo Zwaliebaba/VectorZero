@@ -669,69 +669,84 @@ public:
   // sighting and is the settlement's guard before the raider comes, unless the settlement that falls
   // first draws it off. What each night costs, and how the struck settlement ends the night, is
   // written to Design/Playtests/Rules1-Checks.md; the figures are held as measured.
-  TEST_METHOD(EachReliefNightKeepsItsMeasuredShape)
+  // Split by arrival, so that each night of the set is a test of its own and a CI shard of its own.
+  TEST_METHOD(EachReliefNightKeepsItsMeasuredShapeOnSaturdayAt2215)
   {
-    for (const Arrival& arrival : RELIEF_ARRIVALS)
+    ReliefNightsKeepTheirShape(RELIEF_ARRIVALS[0]);
+  }
+
+  TEST_METHOD(EachReliefNightKeepsItsMeasuredShapeOnSundayAt0120)
+  {
+    ReliefNightsKeepTheirShape(RELIEF_ARRIVALS[1]);
+  }
+
+  TEST_METHOD(EachReliefNightKeepsItsMeasuredShapeOnSundayAt0645)
+  {
+    ReliefNightsKeepTheirShape(RELIEF_ARRIVALS[2]);
+  }
+
+private:
+  /// The relief set's nights of _arrival.
+  static void ReliefNightsKeepTheirShape(const Arrival& _arrival)
+  {
+    for (std::size_t relief = 0; relief < RELIEFS.size(); ++relief)
     {
-      for (std::size_t relief = 0; relief < RELIEFS.size(); ++relief)
+      for (std::size_t target = 0; target < RELIEF_TARGETS.size(); ++target)
       {
-        for (std::size_t target = 0; target < RELIEF_TARGETS.size(); ++target)
+        const ReliefTarget& struck = RELIEF_TARGETS[target];
+        const Ledger base = ReliefNight(RELIEFS[relief], _arrival.sinceStart, struck.afterArrival, struck.body, std::nullopt).ledger;
+        for (std::size_t strength = 0; strength < RELIEF_RAIDER_POINTS.size(); ++strength)
         {
-          const ReliefTarget& struck = RELIEF_TARGETS[target];
-          const Ledger base = ReliefNight(RELIEFS[relief], arrival.sinceStart, struck.afterArrival, struck.body, std::nullopt).ledger;
-          for (std::size_t strength = 0; strength < RELIEF_RAIDER_POINTS.size(); ++strength)
+          const ReliefShape& shape = RELIEF_SHAPES[target][strength][relief];
+          const ReliefOutcome night =
+            ReliefNight(RELIEFS[relief], _arrival.sinceStart, struck.afterArrival, struck.body, RELIEF_RAIDER_POINTS[strength]);
+          const std::int64_t lost = LossTenths(base, night.ledger);
+
+          Assert::IsTrue(night.offered, L"The seat was not offered both reliefs.");
+          Assert::IsTrue(night.opened.has_value(), L"Home's governor did not raise the threat.");
+          Assert::AreEqual(shape.pointsLost, static_cast<std::int32_t>(base.strengthPoints - night.ledger.strengthPoints),
+                           L"A relief lost other than the measured strength.");
+          Assert::AreEqual(shape.sacked, night.sacked, L"The struck settlement did not end the day as measured.");
+          Assert::AreEqual(shape.besieged, night.besieged, L"The struck settlement did not end the day as measured.");
+          Assert::IsTrue(shape.reserveTo == (night.reserve.has_value() ? std::optional<BodyId>{night.reserve->to} : std::nullopt),
+                         L"The reserve did not go where it was measured going.");
+
+          std::string went = "the reserve stays at Halla";
+          if (night.reserve.has_value())
           {
-            const ReliefShape& shape = RELIEF_SHAPES[target][strength][relief];
-            const ReliefOutcome night =
-              ReliefNight(RELIEFS[relief], arrival.sinceStart, struck.afterArrival, struck.body, RELIEF_RAIDER_POINTS[strength]);
-            const std::int64_t lost = LossTenths(base, night.ledger);
-
-            Assert::IsTrue(night.offered, L"The seat was not offered both reliefs.");
-            Assert::IsTrue(night.opened.has_value(), L"Home's governor did not raise the threat.");
-            Assert::AreEqual(shape.pointsLost, static_cast<std::int32_t>(base.strengthPoints - night.ledger.strengthPoints),
-                             L"A relief lost other than the measured strength.");
-            Assert::AreEqual(shape.sacked, night.sacked, L"The struck settlement did not end the day as measured.");
-            Assert::AreEqual(shape.besieged, night.besieged, L"The struck settlement did not end the day as measured.");
-            Assert::IsTrue(shape.reserveTo == (night.reserve.has_value() ? std::optional<BodyId>{night.reserve->to} : std::nullopt),
-                           L"The reserve did not go where it was measured going.");
-
-            std::string went = "the reserve stays at Halla";
-            if (night.reserve.has_value())
+            const CommonLogic::Flight& flight = *night.reserve;
+            if (RELIEFS[relief] == Response::RelieveWhenTheClockStarts)
             {
-              const CommonLogic::Flight& flight = *night.reserve;
-              if (RELIEFS[relief] == Response::RelieveWhenTheClockStarts)
-              {
-                // It leaves on the clock, once the word has reached Halla, and arrives after the raider.
-                Assert::IsTrue(night.reserveAtArrival == HALLA, L"Relief when the clock starts left before the clock.");
-                Assert::IsTrue(night.siegeSince.has_value() && flight.departure >= *night.siegeSince &&
-                                 flight.departure - *night.siegeSince < SimDuration::Minutes(1),
-                               L"Relief when the clock starts did not leave on the clock.");
-                Assert::IsTrue(flight.arrival > night.raiderArrives, L"Relief when the clock starts arrived first.");
-              }
-              else
-              {
-                // It leaves on the sighting, days before the raider comes, and is docked where it went
-                // a step before the raider arrives.
-                Assert::IsTrue(night.opened.has_value() && flight.departure >= *night.opened &&
-                                 flight.departure - *night.opened < SimDuration::Minutes(1),
-                               L"Relief at once did not leave on the sighting.");
-                Assert::IsTrue(flight.arrival < night.raiderArrives && night.reserveAtArrival == flight.to,
-                               L"Relief at once was not there first.");
-              }
-              const double leaves = HoursBetween(flight.departure, night.raiderArrives);
-              const double arrives = HoursBetween(night.raiderArrives, flight.arrival);
-              went = std::format("the reserve leaves {:.2f} h {} the raider arrives, for {}, and arrives {:.2f} h {} it", std::abs(leaves),
-                                 leaves > 0.0 ? "before" : "after", flight.to == BRASK ? "Brask" : "Tuve", std::abs(arrives),
-                                 arrives < 0.0 ? "before" : "after");
+              // It leaves on the clock, once the word has reached Halla, and arrives after the raider.
+              Assert::IsTrue(night.reserveAtArrival == HALLA, L"Relief when the clock starts left before the clock.");
+              Assert::IsTrue(night.siegeSince.has_value() && flight.departure >= *night.siegeSince &&
+                               flight.departure - *night.siegeSince < SimDuration::Minutes(1),
+                             L"Relief when the clock starts did not leave on the clock.");
+              Assert::IsTrue(flight.arrival > night.raiderArrives, L"Relief when the clock starts arrived first.");
             }
-            const std::string line =
-              std::format("Relief night of {}, a raider of {} at {}, {}: {}; {} {}; lost for good {:.1f} materials, {} points",
-                          arrival.name, RELIEF_RAIDER_POINTS[strength], RELIEF_TARGETS[target].name,
-                          RELIEFS[relief] == Response::RelieveAtOnce ? "relieve at once" : "relieve when the clock starts", went,
-                          RELIEF_TARGETS[target].name, night.sacked ? "falls" : (night.besieged ? "is still besieged" : "holds"),
-                          static_cast<double>(lost) / TENTHS, shape.pointsLost);
-            Logger::WriteMessage(line.c_str());
+            else
+            {
+              // It leaves on the sighting, days before the raider comes, and is docked where it went
+              // a step before the raider arrives.
+              Assert::IsTrue(night.opened.has_value() && flight.departure >= *night.opened &&
+                               flight.departure - *night.opened < SimDuration::Minutes(1),
+                             L"Relief at once did not leave on the sighting.");
+              Assert::IsTrue(flight.arrival < night.raiderArrives && night.reserveAtArrival == flight.to,
+                             L"Relief at once was not there first.");
+            }
+            const double leaves = HoursBetween(flight.departure, night.raiderArrives);
+            const double arrives = HoursBetween(night.raiderArrives, flight.arrival);
+            went = std::format("the reserve leaves {:.2f} h {} the raider arrives, for {}, and arrives {:.2f} h {} it", std::abs(leaves),
+                               leaves > 0.0 ? "before" : "after", flight.to == BRASK ? "Brask" : "Tuve", std::abs(arrives),
+                               arrives < 0.0 ? "before" : "after");
           }
+          const std::string line =
+            std::format("Relief night of {}, a raider of {} at {}, {}: {}; {} {}; lost for good {:.1f} materials, {} points", _arrival.name,
+                        RELIEF_RAIDER_POINTS[strength], RELIEF_TARGETS[target].name,
+                        RELIEFS[relief] == Response::RelieveAtOnce ? "relieve at once" : "relieve when the clock starts", went,
+                        RELIEF_TARGETS[target].name, night.sacked ? "falls" : (night.besieged ? "is still besieged" : "holds"),
+                        static_cast<double>(lost) / TENTHS, shape.pointsLost);
+          Logger::WriteMessage(line.c_str());
         }
       }
     }
