@@ -670,6 +670,7 @@ public:
   // first draws it off. What each night costs, and how the struck settlement ends the night, is
   // written to Design/Playtests/Rules1-Checks.md; the figures are held as measured.
   // Split by arrival, so that each night of the set is a test of its own and a CI shard of its own.
+  static_assert(RELIEF_ARRIVALS.size() == 3, "Each arrival of RELIEF_ARRIVALS needs a test method of its own below.");
   TEST_METHOD(EachReliefNightKeepsItsMeasuredShapeOnSaturdayAt2215)
   {
     ReliefNightsKeepTheirShape(RELIEF_ARRIVALS[0]);
