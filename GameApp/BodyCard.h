@@ -62,6 +62,7 @@ struct BodyCard
   std::vector<CardMember> members; // Primary: what its cluster holds, by light from the seat (M18)
   std::wstring when;               // Contact: by when its situation must be answered, as the rail says it
   std::optional<RailJump> answer;  // Contact: the rail's card for its situation, while one is open (M20)
+  std::wstring planted;            // Contact: the story's planted line on the first inbound raid (C-11), wrapped under the kind
 
   /// The same thing as _other is of, whatever either says of it.
   [[nodiscard]] bool SameSubject(const BodyCard& _other) const noexcept

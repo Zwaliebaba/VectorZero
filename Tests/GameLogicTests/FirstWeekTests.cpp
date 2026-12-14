@@ -1,6 +1,8 @@
 #include "pch.h"
 
 #include "FirstWeek.h"
+#include "Governor.h"
+#include "HostedRun.h"
 #include "LightDelay.h"
 #include "Module.h"
 #include "OpportunityOffer.h"
@@ -14,7 +16,9 @@
 #include "Ship.h"
 #include "ShipKind.h"
 #include "SimTime.h"
+#include "Situation.h"
 #include "StartingOutpost.h"
+#include "Track.h"
 #include "Tuning.h"
 #include "Units.h"
 #include "Universe.h"
@@ -1229,6 +1233,43 @@ public:
     const GameLogic::Universe loaded = SaveAndLoad(desk.universe);
     Assert::IsTrue(loaded.Truth().SystemOf() == CommonLogic::SystemKind::Arden);
     Assert::AreEqual(desk.universe.StateHash(), loaded.StateHash());
+  }
+
+  // C-08: the raid that never came. In the run the game plays, the week-two raider falls back and is
+  // docked at the raiders' base from day 16, dark to Cradle but inside its hard-burn reach, so its
+  // track is bounded. Its circle grows until its nearest point could reach Cradle within a day, and
+  // then encloses Cradle. Read on its circle, it opened "unknown contact inbound" at Cradle on day 16
+  // and ended it as if the raider had come on day 17; read on its line, it opens nothing.
+  TEST_METHOD(ARaiderAtItsBaseIsNotInboundOnItsCircleAlone)
+  {
+    GameLogic::FirstWeek week =
+      GameLogic::MakeFirstWeek(GameLogic::HOSTED_RUN_SEED, GameLogic::HOSTED_RUN_STREAM, CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS);
+    GameLogic::Universe& universe = week.universe;
+    const CommonLogic::ForceId raider = week.raiders.raids.at(GameLogic::FIRST_WEEK_RAID);
+    const GameLogic::Governor* governor = universe.GovernorOf(week.start.region);
+    Assert::IsNotNull(governor);
+    const auto opened = [&](SimTime _since)
+    {
+      return std::ranges::count_if(governor->Situations(),
+                                   [&](const CommonLogic::Situation& _situation)
+                                   {
+                                     return _situation.about.kind == CommonLogic::SituationKind::UnknownContactInbound &&
+                                            _situation.contact == raider && _situation.opened >= _since;
+                                   });
+    };
+
+    const SimTime from = GameLogic::FirstWeekTime(16, 0);
+    for (SimTime at = from; at <= GameLogic::FirstWeekTime(18, 0); at = at + SimDuration::Hours(1))
+    {
+      Assert::IsTrue(universe.AdvanceTo(at));
+      Assert::IsTrue(universe.Truth().DockedAt(raider, at) == week.raiders.base, L"The raider is not at its base.");
+      const CommonLogic::PlaceView& view = universe.Truth().PlaceAt(week.start.region).view;
+      const CommonLogic::Track* track = view.Find(raider);
+      Assert::IsTrue(track != nullptr && CommonLogic::AssessTrack(track->Current().report, at, universe.System(), view.Cover()).state ==
+                                           CommonLogic::TrackState::Bounded,
+                     L"Cradle's track of the raider is not bounded.");
+      Assert::AreEqual(std::ptrdiff_t{0}, opened(from), L"A raider at its base was read as inbound to Cradle.");
+    }
   }
 };
 

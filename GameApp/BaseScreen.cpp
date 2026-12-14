@@ -479,7 +479,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   else
   {
-    railArea = {_area.left, _area.bottom - m_rail.Height(_ui), _area.right, _area.bottom};
+    railArea = {_area.left, _area.bottom - m_rail.Height(_ui, _area.Width()), _area.right, _area.bottom};
     main.bottom = railArea.top;
   }
   m_layout.topBar = topBar;

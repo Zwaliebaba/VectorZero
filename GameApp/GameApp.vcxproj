@@ -193,6 +193,7 @@
     <ClInclude Include="DevControls.h" />
     <ClInclude Include="DevScreen.h" />
     <ClInclude Include="EventRail.h" />
+    <ClInclude Include="FirstReport.h" />
     <ClInclude Include="FrameStats.h" />
     <ClInclude Include="Framing.h" />
     <ClInclude Include="FramingScreen.h" />
@@ -257,6 +258,7 @@
     <ClCompile Include="DevControls.cpp" />
     <ClCompile Include="DevScreen.cpp" />
     <ClCompile Include="EventRail.cpp" />
+    <ClCompile Include="FirstReport.cpp" />
     <ClCompile Include="Framing.cpp" />
     <ClCompile Include="FramingScreen.cpp" />
     <ClCompile Include="Hints.cpp" />
