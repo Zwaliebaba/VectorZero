@@ -139,19 +139,19 @@ Made from the decision log of `Design/GameDesign.md` section 12 as it stood on 1
 
 ## Notes
 
-State keeps the log's own verb. It is "amended by" where a row, a later row or the note at the Decided line says amends, corrects or adds to, and "superseded by", with its scope in brackets, where the log says supersedes, replaces or retires; "; supersedes D<x>" on the later row mirrors it. The "amends" appended to D193, D195, D214, D216, D217, D260 and D261 comes from the amended row or its Decided line, not from the row itself. D132 and D161 read `stands` because Overhaul.md 3.1 reports their runs as done (lines 2410 and 2468).
+State keeps the log's own verb. It is "amended by" where a row, a later row or the note at the Decided line says amends, corrects or adds to, and "superseded by", with its scope in brackets, where the log says supersedes, replaces or retires; `; supersedes D<x>` on the later row mirrors it. The "amends" appended to D193, D195, D214, D216, D217, D260 and D261 comes from the amended row or its Decided line, not from the row itself. D132 and D161 read `stands` because Overhaul.md reports their runs as done (lines 2410 and 2468).
 
 - D138: its amendment is by SA.9, a plan step that carries out D117, not by a numbered decision; D238 later removes SA.9's leftovers without naming D138.
 - D141: D158 adds a change of course; D212 adds "founded by day 28" and D237 folds the newcomer's test into G1B, and neither says it amends D141.
-- D148: the log's row carries no "Amended by"; the note is at its Decided line, Overhaul.md:481 (D216, D217). D260 also adds lifting a rule and names only D259.
+- D148: the log's row carries no "Amended by"; the note is at its Decided line, Overhaul.md:481 (D216, D217). D260 also lets a rule be lifted, without naming D148.
 - D149: `stands?`: D241 says escort "is not gated yet" and that the research gate "waits for a decision", so the unlock by research is open.
-- D153: the log's row carries no "Amended by"; Overhaul.md:526 has "Amended by D214". The row says the curve is set "after G0", and D214 set it on 9 December, before G0 was played.
+- D153: the log's row carries no "Amended by"; Overhaul.md:526 has "Amended by D214". The row says the curve is set "after G0", and D214 set it on 9 December, with G0 still ahead (D206, D237).
 - D154: the log's word is "amends" (D212), but D212 replaces its one figure, day 21 by day 28; it could as well read superseded.
 - D160: "amended by D248" is this ledger's reading: D248 keeps the second body out of stage A and out of carried saves, and does not say "amends".
 - D164: D177 "replaces D164's body sheet", its main point; "no planet screen until there is a base" may still stand.
 - D191: `stands?`: written for the flat map's inner-system framing, which D200 and D219 replaced; no later row cites it, and Overhaul.md:932 last says it holds, before D200.
-- D200: no row names it as amended; D219 and D222 amend Overhaul.md 2.18, the section D200 adopts, and 2.18 carries four "Amended by D219" notes.
-- D221: no row names it as amended; D227 to D230 and D236 amend or replace items M17 to M53 of Overhaul.md 2.19, which D221 approved "as written".
+- D200: no row names it as amended; D219 and D222 amend Overhaul.md 2.18, the section D200 adopts, and 2.18 carries "Amended by D219" notes from Overhaul.md:1200 on.
+- D221: no row names it as amended; D227 to D230 and D236 amend or replace items of Overhaul.md 2.19 (among M17 to M53), which D221 approved "as written".
 - D222: the log's word is "amends" (D236), but D236 ends the fold and the pips that D222 is about; it reads as superseded.
 - D239: its five readings "taken while building it stand"; the row does not say whether the owner confirmed them, as D258 and D259 do.
 - D241: the model's figures are the owner's choice, but five differences are "mine, not the model's" and listed for the owner to overrule; the escort gate is left open.
@@ -159,7 +159,7 @@ State keeps the log's own verb. It is "amended by" where a row, a later row or t
 
 ## Row lengths
 
-Counted by script from the prepared rows file, each row's wrapped lines joined by one space; the count is of the row's decision text, without its number and date.
+Counted by script from the prepared rows file, each row's wrapped lines joined by one space; the count is of the row's decision text, without its number and date. The joined text matches each row's cell in `Design/GameDesign.md` character for character.
 
 - Rows over 600 characters: 24 of 132.
 - Rows over 1,500 characters: 3 of 132.
