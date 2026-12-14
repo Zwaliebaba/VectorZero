@@ -28,7 +28,7 @@ namespace GameApp
 struct RaidTag
 {
   std::wstring name;  // "RAIDERS"
-  std::wstring line;  // "inbound for Cradle", "besieging Cradle"; empty once the raid is over
+  std::wstring line;  // "inbound for Cradle · Day 4 09:42", "besieging Cradle"; empty once over
   bool spent = false; // the raid is over: its course and corridor are no longer drawn
 };
 

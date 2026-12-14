@@ -765,11 +765,23 @@ public:
   {
     // C-06: the raid's contact is "RAIDERS", inbound for Cradle, then besieging it; once its raid is
     // over it is spent, and its line is no longer drawn. RaidWords is the one place these are made.
+    // While inbound, the tag states the hour the decision states it could reach Cradle from (M44).
     RaidBench bench;
-    const std::optional<GameApp::RaidTag> inbound = GameApp::RaidWords(bench.Feed(), RaidBench::SCOUT);
+    GameApp::SeatFeed feed = bench.Feed();
+    feed.startSinceMonday = RaidBench::START;
+    const std::optional<GameApp::RaidTag> inbound = GameApp::RaidWords(feed, RaidBench::SCOUT);
     Assert::IsTrue(inbound.has_value());
     Assert::AreEqual(std::wstring(L"RAIDERS"), inbound.value_or(GameApp::RaidTag{}).name);
-    Assert::AreEqual(std::wstring(L"inbound for Cradle"), inbound.value_or(GameApp::RaidTag{}).line);
+    const std::vector<RailItem> items = GameApp::RaidRailItems(feed, feed.startSinceMonday);
+    constexpr std::wstring_view COULD_REACH = L"Could reach Cradle from ";
+    const auto decision = std::ranges::find_if(items, [&](const RailItem& _item) { return _item.detail.contains(COULD_REACH); });
+    Assert::IsTrue(decision != items.end(), L"The decision states the hour");
+    if (decision != items.end())
+    {
+      const std::size_t from = decision->detail.find(COULD_REACH) + COULD_REACH.size();
+      const std::wstring hour = decision->detail.substr(from, decision->detail.find(L'.', from) - from);
+      Assert::AreEqual(L"inbound for Cradle · " + hour, inbound.value_or(GameApp::RaidTag{}).line);
+    }
     Assert::IsFalse(inbound.value_or(GameApp::RaidTag{}).spent);
     Assert::IsFalse(GameApp::RaidWords(bench.Feed(), CommonLogic::ForceId{9}).has_value(), L"A contact that raised no raid");
 

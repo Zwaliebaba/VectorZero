@@ -49,6 +49,13 @@ using CommonLogic::SimTime;
   return _card.situations.empty() ? nullptr : SituationAt(_feed, _card.situations.front());
 }
 
+/// The earliest the raid in _situation could reach its place: the one hour the decision and the
+/// raider's tag on the map both state (M44, C-06).
+[[nodiscard]] CommonLogic::SimTime CouldReachAt(const SeatFeed& _feed, const CommonLogic::Situation& _situation)
+{
+  return CommonLogic::ArrivalBoundOf(*_feed.view, _situation, *_feed.system).at;
+}
+
 /// What a decision says, in one or two sentences, with its clock read from the run's start: the
 /// contact's strength and burn, what standing orders will do and when, and when it could arrive.
 [[nodiscard]] std::wstring DecisionDetail(const BriefingCard& _card, const SeatFeed& _feed, SimDuration _start)
@@ -82,8 +89,7 @@ using CommonLogic::SimTime;
   }
   if (CommonLogic::IsAboutSettlement(situation->about.kind) && situation->contact.has_value())
   {
-    const CommonLogic::ArrivalBound arrival = CommonLogic::ArrivalBoundOf(*_feed.view, *situation, *_feed.system);
-    sentence += std::format(L"Could reach {} from {}.", place, ClockText(arrival.at, _feed.now, _start));
+    sentence += std::format(L"Could reach {} from {}.", place, ClockText(CouldReachAt(_feed, *situation), _feed.now, _start));
   }
   while (!sentence.empty() && sentence.back() == L' ')
   {
@@ -210,7 +216,7 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
     return std::nullopt;
   }
   // The places the contact's raid was bound for, and whether any of its arrivals is still to come.
-  std::optional<CommonLogic::BodyId> inbound;
+  const CommonLogic::Situation* inbound = nullptr;
   std::optional<CommonLogic::BodyId> besieging;
   bool raided = false;
   for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
@@ -224,7 +230,7 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
     const CommonLogic::BodyId place{static_cast<std::uint16_t>(situation.about.subject)};
     if (!situation.ended.has_value())
     {
-      inbound = place;
+      inbound = &situation;
     }
     else if (StandingSiegeAt(_feed, place).has_value())
     {
@@ -238,9 +244,11 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
   }
   RaidTag tag;
   tag.name = L"RAIDERS";
-  if (inbound.has_value())
+  if (inbound != nullptr)
   {
-    tag.line = L"inbound for " + BodyName(*_feed.system, *inbound);
+    const CommonLogic::BodyId place{static_cast<std::uint16_t>(inbound->about.subject)};
+    tag.line = std::format(L"inbound for {} · {}", BodyName(*_feed.system, place),
+                           ClockText(CouldReachAt(_feed, *inbound), _feed.now, _feed.startSinceMonday));
   }
   else if (besieging.has_value())
   {
