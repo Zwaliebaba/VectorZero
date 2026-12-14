@@ -733,6 +733,40 @@ std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSy
   return pending;
 }
 
+std::optional<ExpeditionShort> ExpeditionShortAt(const PlaceView& _view, const StarSystem& _system, SimTime _now)
+{
+  const std::span<const OutpostReading> outposts = _view.Outposts();
+  if (outposts.empty())
+  {
+    return std::nullopt;
+  }
+  const OutpostReport& home = outposts.front().report;
+  const bool heldFar =
+    std::ranges::any_of(outposts, [&](const OutpostReading& _base) { return Far(_system, home.body, _base.report.body); });
+  if (FirstFarFounding(_view, _system, home.body) != nullptr || heldFar)
+  {
+    return std::nullopt;
+  }
+  const std::optional<ChamberlainHint> need = CharterNeed(_view, _system, home, _now);
+  if (!need.has_value() || need->point != HintPoint::Send || !need->waiting)
+  {
+    return std::nullopt;
+  }
+  // What each store lacks: the goods less what it holds above its reserve, carried as HomeHolds carries it.
+  const auto shortOf = [&](Resource _resource, std::int64_t _tenths) -> std::int64_t
+  {
+    const StoreReport* store = home.Store(_resource);
+    if (store == nullptr)
+    {
+      return _tenths;
+    }
+    const Pool pool(store->amountTenths, store->ratePerDayTenths, home.asOf, store->limitTenths);
+    return std::max<std::int64_t>(0, _tenths - (pool.AmountTenthsAt(std::max(_now, home.asOf)) - store->reserveTenths));
+  };
+  return ExpeditionShort{need->to, need->ship, shortOf(Resource::Materials, need->materialsTenths),
+                         shortOf(Resource::Propellant, need->propellantTenths)};
+}
+
 std::vector<ChamberlainHint> ChamberlainHintsAt(const PlaceView& _view, const StarSystem& _system, SimTime _now)
 {
   std::vector<ChamberlainHint> shown = PendingHintsAt(_view, _system, _now);

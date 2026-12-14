@@ -101,7 +101,7 @@ Research costs Lab time and goods, and a higher level of the Lab opens a branch'
 
 **Set aside:** one list in a fixed order, which gives no choice of order; and five or six smaller branches.
 
-**Decided (D109). Research ends.** Once the tree is done, the Lab's work is over, and it can be torn down to free its site. By then the decisions have moved up a level, to regions, propellant and campaigns (D51's rule of scale).
+**Decided (D109). Research ends.** Once the tree is done, the Lab's work is over, and it can be torn down to free its site. By then the decisions have moved up a level, to regions, propellant and campaigns (D51's rule of scale). The Lab lists only the items whose rule exists (D266), so for the player the tree is done once those are researched. The Lab then says "Every item is researched.", while the core's own count of the whole tree is unchanged (D287).
 
 **What it costs.** A Lab with nothing to do, and a universe with no endless research.
 

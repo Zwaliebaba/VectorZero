@@ -1,6 +1,6 @@
 # ADR-042 — The chamberlain's hints
 
-Status: accepted for review, 8 December 2026; amended 14 December 2026 (D283, where a hint lands). SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, as D190 and D192 amend it, in the hint style D182 gave the rail (ADR-041).
+Status: accepted for review, 8 December 2026; amended 14 December 2026 (D283, where a hint lands; and D288, the story's premise). SA.7 (`MvpPlan.md`). It builds D118's hints over D184's first session, as D190 and D192 amend it, in the hint style D182 gave the rail (ADR-041).
 
 ## Context
 
@@ -141,6 +141,10 @@ The seat orders research with `StartResearch` (order kind 17, ADR-031's research
 - It shows the region's three answers with the one that stands.
 - Its button is "Set it", offered even when the choice is the answer that already stands, since setting it is the decision (D50).
 - `BaseOrders::standingOffer` and `setStanding` send the order to the home region.
+
+### Amended, 14 December 2026: the story's premise on the first hint (C-11, D288)
+
+The first hint carries the story's premise (D277; `Game/Story.md` sections 3 and 6) while the seat's record of its orders is empty: in `RailItem::lead`, a block of its own drawn muted above the hint's title, apart from the instruction. The column shows it whole. On the phone the strip grows to hold that card whole, by the owner's ruling of 14 December 2026: `EventRail::Prepare` notes the card that carries a lead, and `EventRail::StripHeight(ui, width)` measures it at the strip's card width, so the planet screen and the system map give up that height until the first order retires the premise, and the strip is then back at its own height. Only where the screen cannot give the room, as when the system map's sheet already reaches the map's top, does the title keep the room and the lead go undrawn. The first order sent, of any kind, retires it. It is read from `PlaceView::Orders`, which is saved, so it adds no state and no flag, and the hint engine is unchanged: `GameApp::HintRailItem` adds the words. `BaseViewTests`' `TheFirstHintCarriesThePremiseUntilAnOrderIsSent` holds it, `SystemScreenTests`' `TheFirstBuildIsAHintNotADecision` that the premise and the instruction are drawn as two blocks, and `ThePhonesStripGrowsForThePremiseUntilTheFirstOrder` that the phone draws both and its strip is back at its own height after the first order.
 
 ### Not changed
 
