@@ -668,9 +668,9 @@ public:
     };
     const std::array<Case, 7> cases = {{
       {L"no siege, standing orders", std::nullopt, false, std::nullopt, std::nullopt, false, L"Raid on Cradle: over",
-       L"No siege was laid. Raise the alert at Cradle, by standing orders. It ended at ", L" there."},
+       L"No siege had been heard. Raise the alert at Cradle, by standing orders. It ended at ", L" there."},
       {L"no siege, the seat's order", std::nullopt, false, std::nullopt, std::nullopt, true, L"Raid on Cradle: over",
-       L"No siege was laid. Raise the alert at Cradle, by your order. It ended at ", L" there."},
+       L"No siege had been heard. Raise the alert at Cradle, by your order. It ended at ", L" there."},
       {L"lifted with relief", CommonLogic::Response::Hold, false, CommonLogic::Response::RelieveAtOnce, std::nullopt, false,
        L"Raid on Cradle: over", L"The siege of Cradle was lifted; help went, by your order. It ended at ", L" there."},
       {L"lifted", CommonLogic::Response::Hold, false, std::nullopt, std::nullopt, false, L"Raid on Cradle: over",

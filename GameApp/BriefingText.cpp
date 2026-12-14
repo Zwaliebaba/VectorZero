@@ -239,7 +239,7 @@ std::wstring RaidOverBody(const CommonLogic::BriefingCard& _card, const SeatFeed
   {
     return std::format(L"The siege of {} was lifted.", place(*ending.siege)) + answered(ending.siege) + ended;
   }
-  return L"No siege was laid." + answered(ending.inbound) + ended;
+  return L"No siege had been heard." + answered(ending.inbound) + ended;
 }
 
 std::wstring SituationTitle(CommonLogic::SituationKind _kind, std::wstring_view _subject, std::wstring_view _region)
