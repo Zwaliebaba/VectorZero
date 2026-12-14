@@ -2528,7 +2528,9 @@ public:
     const std::wstring name = expedition.has_value() ? GameApp::Widen(bench.valen.BodyAt(expedition->to).name) : std::wstring();
     Assert::IsTrue(bench.Shows(name + L" expedition"), name.c_str());
     Assert::IsTrue(bench.ShowsStarting(L"Short ") &&
-                     bench.ShowsStarting(L"Short " + GameApp::UnitsText(expedition->materialsTenths) + L" materials and "),
+                     bench.ShowsStarting(L"Short " +
+                                         GameApp::UnitsText(expedition.value_or(CommonLogic::ExpeditionShort{}).materialsTenths) +
+                                         L" materials and "),
                    L"What it lacks, both goods");
 
     // Home holds the goods: the card goes.
