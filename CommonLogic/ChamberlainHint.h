@@ -132,4 +132,18 @@ struct ChamberlainHint
 /// cut to MAX_SHOWN_HINTS: what the tests read.
 [[nodiscard]] std::vector<ChamberlainHint> PendingHintsAt(const PlaceView& _view, const StarSystem& _system, SimTime _now);
 
+/// What the charter's expedition still lacks (C-03, P-03): its settler docked at home and bound to found
+/// in another group, and the goods its send takes from home (the colony's cargo and the flight's
+/// propellant, D45) that home's stores do not hold above their reserves at _now. The charter hint's own
+/// reading of the send. Nothing before the settler is docked, once a far founding is sent or a base
+/// there heard of, or once home holds the goods.
+struct ExpeditionShort
+{
+  BodyId to;
+  std::uint32_t ship = 0;
+  std::int64_t materialsTenths = 0; // short of what the send takes; 0 where home holds enough
+  std::int64_t propellantTenths = 0;
+};
+[[nodiscard]] std::optional<ExpeditionShort> ExpeditionShortAt(const PlaceView& _view, const StarSystem& _system, SimTime _now);
+
 } // namespace CommonLogic

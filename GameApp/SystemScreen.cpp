@@ -5,6 +5,7 @@
 #include "ChamberlainRail.h"
 #include "DesignTokens.h"
 #include "EventRail.h"
+#include "FirstReport.h"
 #include "OpportunityRail.h"
 #include "RaidRail.h"
 #include "RequestRail.h"
@@ -86,6 +87,25 @@ constexpr NeuronClient::WidgetId MEMBERS_POPOVER = NeuronClient::MakeId("card-me
   default:
     return std::nullopt;
   }
+}
+
+/// What the expedition lacks, in words (C-03): "Short 19 propellant.", "Short 12 materials and 19 propellant.".
+[[nodiscard]] std::wstring ShortText(std::int64_t _materialsTenths, std::int64_t _propellantTenths)
+{
+  std::wstring text = L"Short ";
+  if (_materialsTenths > 0)
+  {
+    text += UnitsText(_materialsTenths) + L" materials";
+  }
+  if (_materialsTenths > 0 && _propellantTenths > 0)
+  {
+    text += L" and ";
+  }
+  if (_propellantTenths > 0)
+  {
+    text += UnitsText(_propellantTenths) + L" propellant";
+  }
+  return text + L".";
 }
 
 } // namespace
@@ -265,6 +285,78 @@ BaseSnapshot SystemScreen::RailOver(const Pane* _owner, const SeatFeed& _feed, S
     }
   }
   rail.rail.insert(rail.rail.end(), m_raids.begin(), m_raids.end());
+
+  // The next news takes the ships' landings and a colony's first report too (D50, C-03), from every
+  // base, the one on screen included, and on the map, where none is.
+  rail.due.clear();
+  std::vector<CommonLogic::BodyId> founding;
+  for (const Pane& pane : m_panes)
+  {
+    for (const BaseShip& ship : pane.snapshot.ships)
+    {
+      if (ship.status == CommonLogic::ShipStatus::Flying && ship.ends.has_value() && _feed.Ready())
+      {
+        // The news of a landing can reach the seat once the light from there has: the next news is when
+        // it is heard, not when the ship lands (D50); the map's tag keeps the landing hour.
+        const CommonLogic::SeatLink link{_feed.location, ship.to, _feed.delayScaleHundredths};
+        RailItem landing;
+        landing.section = RailSection::ComingUp;
+        landing.title = std::format(L"{} at {}", ShipLabel(ship.kind), ship.toPlace);
+        landing.at = link.Heard(*_feed.system, ship.to, *ship.ends);
+        landing.jump = {RailJump::Kind::Place, 0, ship.to};
+        rail.due.push_back(std::move(landing));
+      }
+      if ((ship.status == CommonLogic::ShipStatus::Founding) ||
+          (ship.status == CommonLogic::ShipStatus::Flying && ship.errand == CommonLogic::ShipErrand::Found))
+      {
+        founding.push_back(ship.status == CommonLogic::ShipStatus::Founding ? ship.body : ship.to);
+      }
+    }
+  }
+  // A settler's send the seat recorded, whose ship its base's report no longer shows.
+  if (_feed.view != nullptr)
+  {
+    for (const CommonLogic::OrderRecord& record : _feed.view->Orders())
+    {
+      if (record.order.kind == CommonLogic::OrderKind::SendShip && record.order.errand == CommonLogic::ShipErrand::Found)
+      {
+        founding.push_back(record.order.site);
+      }
+    }
+  }
+  std::ranges::sort(founding, {}, &CommonLogic::BodyId::index);
+  const auto [unique, end] = std::ranges::unique(founding);
+  founding.erase(unique, end);
+  for (const CommonLogic::BodyId body : founding)
+  {
+    if (const std::optional<SimTime> heard = FirstReportAt(_feed, body); heard.has_value() && body.index < _feed.system->BodyCount())
+    {
+      RailItem report;
+      report.section = RailSection::ComingUp;
+      report.title = Widen(_feed.system->BodyAt(body).name) + L"'s first report";
+      report.at = heard;
+      report.jump = {RailJump::Kind::Place, 0, body};
+      rail.due.push_back(std::move(report));
+    }
+  }
+
+  // The charter's expedition: what it still lacks, while its settler waits at home for the goods, and no
+  // date, since no rule gives one (C-03, D49).
+  if (_feed.Ready())
+  {
+    if (const std::optional<CommonLogic::ExpeditionShort> expedition =
+          CommonLogic::ExpeditionShortAt(*_feed.view, *_feed.system, _feed.now);
+        expedition.has_value() && expedition->to.index < _feed.system->BodyCount())
+    {
+      RailItem card;
+      card.section = RailSection::ComingUp;
+      card.title = Widen(_feed.system->BodyAt(expedition->to).name) + L" expedition";
+      card.detail = ShortText(expedition->materialsTenths, expedition->propellantTenths);
+      card.jump = {RailJump::Kind::Ship, expedition->ship,
+                   m_panes.empty() ? std::nullopt : std::optional<CommonLogic::BodyId>{m_panes.front().body}};
+      rail.rail.push_back(std::move(card));
+    }
+  }
   return rail;
 }
 
@@ -957,7 +1049,11 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     // way it opens.
     const std::vector<RailCard> cards = RailCards(rail);
     const std::size_t attention = AttentionCount(cards);
-    const std::wstring word = std::format(L"OPERATIONS · {}   {}", AttentionText(attention), m_railOpen ? L"▾" : L"▴");
+    // The count, and when the next news is due, as its card gives it (C-03, P-03); the count alone when
+    // nothing is due.
+    const auto next = std::ranges::find(cards, RailHeading::NextNews, &RailCard::heading);
+    const std::wstring due = next != cards.end() && !next->when.empty() ? L" · NEXT NEWS " + next->when : std::wstring();
+    const std::wstring word = std::format(L"{}{}   {}", AttentionText(attention), due, m_railOpen ? L"▾" : L"▴");
     m_layout.rail = railSheet ? Rect{railArea.left, railArea.top, railBar.right, railBar.bottom} : railBar;
     if (_ui.Button(NeuronClient::MakeId("system-rail-sheet"), railBar, word,
                    attention > 0 ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet))
