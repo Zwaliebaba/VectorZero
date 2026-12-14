@@ -7,6 +7,7 @@
 #include "BriefingText.h"
 #include "Catalogue.h"
 #include "Ledger.h"
+#include "Module.h"
 #include "Order.h"
 #include "PlaceView.h"
 #include "PlainWords.h"
@@ -23,6 +24,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace GameApp
@@ -191,12 +193,18 @@ using CommonLogic::SimTime;
   return std::nullopt;
 }
 
+/// A count of materials: "1 material", "20 materials".
+[[nodiscard]] std::wstring MaterialsText(std::int64_t _count)
+{
+  return std::format(L"{} material{}", _count, _count == 1 ? L"" : L"s");
+}
+
 /// The siege's card in "Next news" (C-06): the hour the raiders take the stores, stated once, and
 /// what ends it, with the price the answer sheet compares buying them off at.
 [[nodiscard]] std::wstring SiegeLine(SimTime _sack, std::optional<std::int64_t> _price, const SeatFeed& _feed, SimDuration _start)
 {
-  const std::wstring payment = _price.has_value() ? std::format(L"paying them off ({} material{})", *_price, *_price == 1 ? L"" : L"s")
-                                                  : std::wstring(L"paying them off");
+  const std::wstring payment =
+    _price.has_value() ? std::format(L"paying them off ({})", MaterialsText(*_price)) : std::wstring(L"paying them off");
   return std::format(L"Raiders take the stores at {}. Help that beats them, or {}, ends it.", ClockText(_sack, _feed.now, _start), payment);
 }
 
@@ -205,6 +213,82 @@ using CommonLogic::SimTime;
 {
   return std::format(L"Output returns at {}. {}", ClockText(_recovery.returns, _feed.now, _start),
                      _recovery.scuttled ? L"The stores were burned." : L"The raiders took the stores above the reserve.");
+}
+
+/// The output an answer keeps, as the share it loses: "a quarter", "half", or a percentage.
+[[nodiscard]] std::wstring OutputLost(std::int64_t _percentKept)
+{
+  const std::int64_t lost = 100 - _percentKept;
+  return lost == 25 ? std::wstring(L"a quarter") : lost == 50 ? std::wstring(L"half") : std::format(L"{}%", lost);
+}
+
+/// An answer's words on the sheet (Interface.md 5.4, 5.9, C-09): its one line, or the rules' "Now"
+/// line, and its Does and Risk, with the figures the comparison gives. Raise the alert says what
+/// output it costs; Pay them to leave says its price, the one the siege's card states (C-06).
+void FillChoice(AnswerChoice& _choice, const CommonLogic::AnswerComparison& _compared, const CommonLogic::CompareInputs& _inputs,
+                std::wstring_view _place, std::wstring_view _region, bool _live)
+{
+  const CommonLogic::Response response = _choice.response;
+  _choice.line = std::wstring(AnswerLine(response));
+  _choice.does = AnswerDoes(response, _place, _region);
+  _choice.risk = AnswerRisk(response, _place, _region);
+  if (response == CommonLogic::Response::StandTo && _compared.outputPercent.has_value())
+  {
+    _choice.line = std::format(L"Ships stay in port; {} makes {} less.", _place, OutputLost(*_compared.outputPercent));
+  }
+  if (response == CommonLogic::Response::BuyThemOff && _compared.priceMaterials.has_value())
+  {
+    const std::wstring price = MaterialsText(*_compared.priceMaterials);
+    _choice.line = std::format(L"Raiders take {} and go.", price);
+    _choice.does = std::format(L"Raiders only. {} pays {} and they leave at once. The siege ends.", _region, price);
+  }
+  if (_live)
+  {
+    if (const std::optional<std::wstring> now = NowLine(_compared, _inputs, _place, true); now.has_value())
+    {
+      _choice.line = *now;
+    }
+  }
+}
+
+/// What the threatened place has, as the seat last heard it (Interface.md 5.4 item 3, C-09): its
+/// Shield, where its base has reported, and its guard. It says what stands there, never how a fight
+/// would go.
+[[nodiscard]] std::wstring HaveLine(const SeatFeed& _feed, CommonLogic::BodyId _place, std::optional<std::int32_t> _guardPoints)
+{
+  std::wstring line = L"At " + BodyName(*_feed.system, _place) + L": ";
+  const auto outpost = std::ranges::find_if(_feed.view->Outposts(),
+                                            [&](const CommonLogic::OutpostReading& _reading) { return _reading.report.body == _place; });
+  if (outpost != _feed.view->Outposts().end())
+  {
+    const std::int32_t shield = outpost->report.state.Level(CommonLogic::ModuleKind::Defenses);
+    line += shield > 0 ? std::format(L"Shield {} · ", shield) : std::wstring(L"no Shield · ");
+  }
+  const std::int32_t guard = _guardPoints.value_or(0);
+  line += guard > 0 ? std::format(L"guard strength {}.", guard) : std::wstring(L"no guard ship.");
+  return line;
+}
+
+/// The story's one planted line (C-11, D275, D277; Game/Story.md section 6): a signal the seat's
+/// sensor received, so it says nothing the seat could not know.
+constexpr std::wstring_view FIRST_EXPEDITION_LINE = L"It answers with the call sign of a ship of the first expedition.";
+
+/// The contact of the first inbound raid the seat heard of: the unknown contact whose situation
+/// opened first. On the first week it is the day-3 scout (D184).
+[[nodiscard]] std::optional<CommonLogic::ForceId> FirstRaidContact(const SeatFeed& _feed)
+{
+  std::optional<CommonLogic::ForceId> first;
+  std::optional<SimTime> opened;
+  for (const CommonLogic::SituationReading& reading : _feed.view->Situations())
+  {
+    const CommonLogic::Situation& situation = reading.report.situation;
+    if (situation.about.kind == CommonLogic::SituationKind::UnknownContactInbound && (!opened.has_value() || situation.opened < *opened))
+    {
+      first = situation.contact;
+      opened = situation.opened;
+    }
+  }
+  return first;
 }
 
 } // namespace
@@ -244,6 +328,10 @@ std::optional<RaidTag> RaidWords(const SeatFeed& _feed, CommonLogic::ForceId _co
   }
   RaidTag tag;
   tag.name = L"RAIDERS";
+  if (FirstRaidContact(_feed) == _contact)
+  {
+    tag.planted = FIRST_EXPEDITION_LINE;
+  }
   if (inbound != nullptr)
   {
     const CommonLogic::BodyId place{static_cast<std::uint16_t>(inbound->about.subject)};
@@ -432,6 +520,10 @@ std::optional<AnswerOffer> AnswerOfferFor(const SeatFeed& _feed, const SeatOrder
 
   // The three answers, with the rules' "Now" line where an answer would act as another.
   const CommonLogic::CompareInputs inputs = CommonLogic::CompareInputsFor(*_feed.view, situation, region->governor, known.odds);
+  if (CommonLogic::IsAboutSettlement(situation.about.kind))
+  {
+    offer.have = HaveLine(_feed, CommonLogic::BodyId{static_cast<std::uint16_t>(situation.about.subject)}, inputs.guardPoints);
+  }
   const auto compared = CommonLogic::CompareAnswers(inputs);
   const auto responses = CommonLogic::ResponsesTo(situation.about.kind);
   for (std::size_t index = 0; index < responses.size(); ++index)
@@ -442,10 +534,7 @@ std::optional<AnswerOffer> AnswerOfferFor(const SeatFeed& _feed, const SeatOrder
     choice.line = std::wstring(AnswerLine(responses[index]));
     if (const auto found = std::ranges::find(compared, responses[index], &CommonLogic::AnswerComparison::response); found != compared.end())
     {
-      if (const std::optional<std::wstring> now = NowLine(*found, inputs, place, true); now.has_value())
-      {
-        choice.line = *now;
-      }
+      FillChoice(choice, *found, inputs, place, regionName, true);
     }
     choice.standing = responses[index] == standing;
   }
@@ -526,13 +615,20 @@ namespace
   offer.facts = std::format(L"Nothing like this has happened yet. When it does, {} does what the standing order says unless you answer "
                             L"in time, and an answer from here can take hours to arrive.",
                             regionName);
+  // The answers in general, as the rules compare them with nothing yet seen: what each costs, but no
+  // "Now" line, which reads a situation (C-09).
+  CommonLogic::CompareInputs inputs;
+  inputs.situation = _kind;
+  inputs.limit = known.odds;
+  const auto compared = CommonLogic::CompareAnswers(inputs);
+  const std::wstring place = BodyName(*_feed.system, region->governor);
   const auto responses = CommonLogic::ResponsesTo(_kind);
   for (std::size_t index = 0; index < responses.size(); ++index)
   {
     AnswerChoice& choice = offer.choices[index];
     choice.response = responses[index];
     choice.name = std::wstring(AnswerName(responses[index]));
-    choice.line = std::wstring(AnswerLine(responses[index]));
+    FillChoice(choice, compared[index], inputs, place, regionName, false);
     choice.standing = responses[index] == standing;
   }
   offer.standingName = std::wstring(SituationHeading(_kind));

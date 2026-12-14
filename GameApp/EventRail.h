@@ -15,9 +15,10 @@
 namespace GameApp
 {
 
-/// The rail's sections as it shows them: the four of RailSection, then the one "next news" card. The
+/// The rail's sections as it shows them: those of RailSection, then the one "next news" card. The
 /// Operations panel (ADR-047) groups them under its own words: what needs the player is "Requires
-/// attention", what is in flight "Active", what is coming up "Upcoming", and news "Log".
+/// attention", the stream's offers "Offers" (D265), what is in flight "Active", what is coming up
+/// "Upcoming", and news "Log".
 enum class RailHeading : std::uint8_t
 {
   NeedsYou,
@@ -25,13 +26,15 @@ enum class RailHeading : std::uint8_t
   InFlight,
   ComingUp,
   NextNews,
-  Hint // D182: a nudge with no clock, in a style of its own and outside the count of decisions
+  Hint, // D182: a nudge with no clock, in a style of its own and outside the count of decisions
+  Offer // D265: an open offer, under what needs the player and outside its count
 };
 
 /// The group of the Operations panel a heading is shown under, in the order the panel shows them.
 enum class OperationsGroup : std::uint8_t
 {
   Attention, // decisions, and stores losing what they make
+  Offers,    // the stream's open offers, uncounted (D265)
   Guidance,  // hints (D182)
   Active,    // in flight, and the one line that stands for the build queue
   Upcoming,  // coming up
@@ -56,6 +59,7 @@ struct RailCard
   std::wstring age;  // "Seen 4 min ago": every fact that came from somewhere else has one
   bool loss = false; // something is being lost now, such as output over a full store: drawn as a warning
   RailJump jump;
+  std::wstring lead; // a block of its own above the title, muted (C-11); not part of the card's key
 
   /// The same card from one frame to the next, for its mark as new (ADR-047): its kind, words and time.
   [[nodiscard]] std::uint64_t Key() const noexcept;
@@ -77,6 +81,11 @@ struct RailCard
 
 /// "ALL CLEAR", "1 NEEDS YOU", "3 NEED YOU".
 [[nodiscard]] std::wstring AttentionText(std::size_t _attention);
+
+/// How many open offers the cards hold (D265), and the line that says so under "All clear": "1 offer is
+/// open.", "2 offers are open.".
+[[nodiscard]] std::size_t OfferCount(std::span<const RailCard> _cards) noexcept;
+[[nodiscard]] std::wstring OffersOpenText(std::size_t _offers);
 
 /// The Lab's queue as the rail's "coming up": each item, when it is researched, and a jump to the Lab
 /// (ADR-031, ADR-042). Empty where no Lab stands.
@@ -101,12 +110,17 @@ public:
   /// The height a strip needs at _ui's sizes: its heading row and one row of cards.
   [[nodiscard]] static float StripHeight(const NeuronClient::Ui& _ui) noexcept;
 
+  /// The strip's height for the cards Prepare last read, on a screen _widthPixels wide: StripHeight,
+  /// or taller while a card carries a lead (C-11), so that the lead and its card are drawn whole. The
+  /// view the strip stands over gives up that height until the lead retires.
+  [[nodiscard]] float StripHeight(const NeuronClient::Ui& _ui, float _widthPixels) const;
+
   /// The widest a column is: about a third of a landscape screen, and never wider than this.
   [[nodiscard]] static float ColumnWidth(const NeuronClient::Ui& _ui, float _screenWidthPixels) noexcept;
 
   /// The column's width or the strip's height as the panel stands: collapsed, only its heading.
   [[nodiscard]] float Width(const NeuronClient::Ui& _ui, float _screenWidthPixels) const noexcept;
-  [[nodiscard]] float Height(const NeuronClient::Ui& _ui) const noexcept;
+  [[nodiscard]] float Height(const NeuronClient::Ui& _ui, float _widthPixels) const;
 
   /// Whether the panel is folded to its heading (ADR-047). It opens by itself when something new
   /// requires the player's attention, so folding it never hides a decision that comes after.
@@ -151,6 +165,7 @@ private:
   bool m_collapsed = false;
   std::optional<std::size_t> m_attention; // how much required attention when last read
   std::optional<double> m_clock;          // the wall clock while awake
+  std::optional<RailCard> m_leadCard;     // the card that carries a lead, as Prepare last read the cards (C-11)
   // When each card shown was first seen, by its key. A vector rather than a map: a page of cards is a
   // handful, and MSVC's hashed and ordered maps do not move without throwing, which a screen must.
   std::vector<std::pair<std::uint64_t, double>> m_seenAt;

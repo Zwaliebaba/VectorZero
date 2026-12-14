@@ -110,7 +110,8 @@ struct TrackAssessment
 /// Whether the contact of _track threatens _settlement at _now, by the rule of situation 1 (the
 /// owner's answer of 5 December 2026): it is not at the settlement already, docked or leaving, it
 /// is not moving away and is not lost, and either it could arrive within INBOUND_REACH_HOURS or it
-/// is burning on a course that leads into the settlement's group.
+/// is burning on a course that leads into the settlement's group. A bounded contact is taken where
+/// its last seen line has carried it, not at the nearest point of its circle (C-08).
 [[nodiscard]] bool IsInbound(const Track& _track, SimTime _now, const StarSystem& _system, BodyId _settlement,
                              std::span<const SensorCover> _cover);
 

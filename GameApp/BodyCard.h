@@ -62,6 +62,7 @@ struct BodyCard
   std::vector<CardMember> members; // Primary: what its cluster holds, by light from the seat (M18)
   std::wstring when;               // Contact: by when its situation must be answered, as the rail says it
   std::optional<RailJump> answer;  // Contact: the rail's card for its situation, while one is open (M20)
+  std::wstring planted;            // Contact: the story's planted line on the first inbound raid (C-11), wrapped under the kind
 
   /// The same thing as _other is of, whatever either says of it.
   [[nodiscard]] bool SameSubject(const BodyCard& _other) const noexcept
@@ -98,6 +99,10 @@ struct BodyCard
 /// A distance in the card's words: astronomical units to two places from a hundredth of one, and
 /// kilometres, grouped, below it.
 [[nodiscard]] std::wstring DistanceText(double _meters);
+
+/// The sites a body with no settlement has, as a survey finds them (ADR-032): "4 build sites, all
+/// free". The body card and the survey's line on the rail (C-07) both say it so.
+[[nodiscard]] std::wstring FreeSitesText();
 
 /// When the newest report the seat holds of _body was made: what it saw, not when it arrived. A
 /// base's report, a survey or a settlement's report, whichever is newest; nothing when none is held.

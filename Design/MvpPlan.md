@@ -845,7 +845,7 @@ The reasoning behind the thresholds is in Reviews/2026-12-04/MvpValidationPlan.m
 15. **New, only if Cradle was besieged.** Did the siege make you want to come back, or keep you away? (D172: G0's logs are to show whether besieged players stop returning.)
 16. **New.** Did the day-9 raid's outcome feel like the result of what you built in week 1, or like luck? The margin is knife-edge: in the model, Veil founded about 2 hours later (D195) turns a balanced player's week from losing nothing to losing a guard (`Overhaul.md` 3.1). Does a margin that thin matter to a player, or is it invisible?
 17. **New.** When the scout was sighted on day 3, by when did you think an answer was needed? (The act-by rule is confirmed or replaced on the answers, 3.11.)
-18. **New, asked first.** What did you want to find out? It is asked before any question that names the raiders (D275; `Game/Story.md`, section 6).
+18. **New, asked first.** What did you want to find out? It is asked before any question that names the raiders or the first expedition (D275; `Game/Story.md`, section 6).
 
 None of G2's eleven is dropped outright. Questions 4, 6, 8 and 9 lose their Arden specifics: the Pale and Vesper, the response catalogue, the raid plans' losses, and "the first loss".
 

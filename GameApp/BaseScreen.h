@@ -205,6 +205,8 @@ private:
   // as panels of the mockup's style.
   [[nodiscard]] float TitleHeight(const NeuronClient::Ui& _ui) const;
   void ShowTitle(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
+  /// The standing orders' line at rest (P-12, C-09): "Standing orders · Raise the alert ›". True when tapped.
+  bool ShowStandingLine(NeuronClient::Ui& _ui, const NeuronClient::Rect& _row, std::wstring_view _answer);
   [[nodiscard]] float QueuePanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const;
   void ShowQueuePanel(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const BaseSnapshot& _base);
   [[nodiscard]] float ShipsPanelHeight(const NeuronClient::Ui& _ui, const BaseSnapshot& _base, bool _landscape) const;

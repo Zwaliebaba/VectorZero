@@ -278,11 +278,19 @@ TrackReport ReportAt(const TrackReport& _report, SimTime _now, const StarSystem&
 bool IsInbound(const Track& _track, SimTime _now, const StarSystem& _system, BodyId _settlement, std::span<const SensorCover> _cover)
 {
   const TrackReport& seen = _track.Current().report;
-  if (AssessTrack(seen, _now, _system, _cover).state == TrackState::Lost)
+  const TrackAssessment assessment = AssessTrack(seen, _now, _system, _cover);
+  if (assessment.state == TrackState::Lost)
   {
     return false;
   }
-  const TrackReport report = ReportAt(seen, _now, _system, _settlement, _cover);
+  // A bounded contact is judged where its last seen line has carried it, not at the nearest point of
+  // its circle: the circle grows without end, and would in time bring a contact sitting at its own
+  // base within a day of any settlement, and then to it (C-08).
+  TrackReport report = ReportAt(seen, _now, _system, _settlement, _cover);
+  if (assessment.state == TrackState::Bounded)
+  {
+    report.positionMeters = assessment.positionMeters;
+  }
   if (IsAt(report, _system, _settlement) || MovingAway(report, _system, _settlement))
   {
     return false;
