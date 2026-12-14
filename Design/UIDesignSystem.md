@@ -4,10 +4,9 @@ The single place the interface's visual and interaction rules are written: its t
 
 **What lives elsewhere, and stays there.** `Interface.md` remains the authority for:
 - words and the term table (2);
-- size classes, navigation and the top bar's frame (3);
-- the map (8).
+- size classes, navigation and the top bar's frame (3).
 
-Its Briefing (5) and Regions (6) were retired with the Ruler's Desk by SA.9 (D117), and no longer bind.
+Its Briefing (5) and Regions (6) were retired with the Ruler's Desk by SA.9 (D117), and no longer bind. Nor does its map (8), the 2D map that went with the Desk: the system map is `Overhaul.md` 2.19, one continuous view (D219), built by ADR-049, ADR-050, ADR-051 and ADR-052.
 
 This document does not repeat them; it points. `GameDesign.md` says what the game is, and this document says what it looks like and how it is handled.
 

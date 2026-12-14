@@ -95,6 +95,11 @@ def PlantExpectedFileWritten(tree):
   (tree / 'Design' / 'DecisionLog.md').write_bytes(b'# Planted\n')
 
 
+def PlantAllowanceForNoPlanItem(tree):
+  Edit(tree / 'Build' / 'CheckDesign.py', "  'Design/DecisionLog.md': 'A-11',\n",
+       "  'Design/DecisionLog.md': 'A-11',\n  'Design/Planted-Nowhere.md': 'S7.3',\n")
+
+
 def PlantInCodeBlock(tree):
   Edit(tree / 'Design' / 'Plan.md', '## 9. ', '```\nD9998 and `GameApp/PlantedInCode.cpp`\n```\n\n## 9. ')
 
@@ -113,6 +118,7 @@ CASES = [
   ('a document\'s head that gives a range of decisions', PlantRangeInHead, 'a head gives a range of decisions: "D4 to D6"'),
   ('an item marked done whose file is still missing', PlantItemDone, 'A-11 is done in Plan.md, and Design/DecisionLog.md'),
   ('an allowed file that now exists', PlantExpectedFileWritten, 'Design/DecisionLog.md exists, so its entry'),
+  ('an allowed file whose item is not in Plan.md', PlantAllowanceForNoPlanItem, 'allowed for S7.3, which is no item of Plan.md'),
 ]
 
 

@@ -41,17 +41,13 @@ SKIPPED_DIRECTORIES = {'.git', '.vs', 'x64', 'ARM64', 'packages', 'CompiledShade
 # ADR-027 is reserved for the tutorial's engineering choices, held under D87, and is cited before it is written.
 RESERVED_ADRS = {27}
 
-# Files a plan item is still to write, which may be cited before they exist: each path, from the root, and its item.
-# An item of Plan.md's tables that is marked done while its file is still missing is a fault, and so is an entry whose
-# file now exists, so the list cannot go stale. S4.19 and S7.3 are tasks of MvpPlan.md that are held (D87) or
-# superseded (D183), and are kept as the record of what was planned.
+# Files a plan item is still to write, which may be cited before they exist: each path, from the root, and its item
+# of Plan.md. An entry whose item is not in Plan.md, whose item is marked done while its file is still missing, or
+# whose file now exists, is a fault, so the list cannot go stale.
 EXPECTED_FILES = {
   'Design/DecisionLog.md': 'A-11',
-  'Design/Playtests/FirstTime1-Log.md': 'S4.19',
-  'Design/Playtests/Playtest1-Log.md': 'S7.3',
 }
 PLAN = DESIGN / 'Plan.md'
-MVP_PLAN = DESIGN / 'MvpPlan.md'
 
 LOG_ROW = re.compile(r'^\| D(\d+) \| (\d{4}-\d\d-\d\d) \|')
 # A colour such as #D36767 is not a decision.
@@ -155,15 +151,13 @@ def PlanStates():
 
 def CheckExpectedFiles(findings):
   states = PlanStates()
-  tasks = set(re.findall(r'^\| \*\*(S\d+\.\d+[a-z]?)\*\* \|', MVP_PLAN.read_text(encoding='utf-8'), re.M)) if MVP_PLAN.is_file() else set()
   for path, item in EXPECTED_FILES.items():
     if (ROOT / path).exists():
       findings.append(Finding(4, pathlib.Path(__file__), 1, f'{path} exists, so its entry in EXPECTED_FILES ({item}) goes'))
-    elif item in states:
-      if states[item].startswith('done'):
-        findings.append(Finding(4, PLAN, 1, f'{item} is done in Plan.md, and {path}, which it was to write, is missing'))
-    elif item not in tasks:
-      findings.append(Finding(4, pathlib.Path(__file__), 1, f'{path} is allowed for {item}, which is no item of Plan.md or task of MvpPlan.md'))
+    elif item not in states:
+      findings.append(Finding(4, pathlib.Path(__file__), 1, f'{path} is allowed for {item}, which is no item of Plan.md'))
+    elif states[item].startswith('done'):
+      findings.append(Finding(4, PLAN, 1, f'{item} is done in Plan.md, and {path}, which it was to write, is missing'))
 
 
 def CaseMatches(candidate):
