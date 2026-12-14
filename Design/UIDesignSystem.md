@@ -171,19 +171,20 @@ A changed amount is lit with a fading highlight for 1.5 s.
 
 **What it is.** A translucent column to the right of the world, or a sheet from the foot on a phone.
 
-**The header:** "OPERATIONS", then "ALL CLEAR" in `positive` or "N NEED YOU" in `needs`, and a fold button. The phone's sheet bar reads the same: "OPERATIONS · ALL CLEAR".
+**The header:** "OPERATIONS", then "ALL CLEAR" in `positive` or "N NEED YOU" in `needs`, and a fold button. The phone's sheet bar reads the same: "OPERATIONS · ALL CLEAR". Under ALL CLEAR, a muted line counts the open offers, "2 offers are open."; the phone's bar adds " · 2 OFFERS" only when the whole line fits (D290).
 
 **The groups,** in this order, each with its heading once over its first card:
 1. Requires attention: decisions, nearest first; then store losses.
-2. Hint.
-3. Active: what is in flight; then one "Construction · N jobs" card that opens the build queue.
-4. Upcoming.
-5. Log: news, newest first; the same item twice is shown once.
-6. Next news.
+2. Offers: open offers, the soonest to expire first, under an outlined accent diamond, uncounted in "N NEED YOU" (D265, D290).
+3. Hint.
+4. Active: what is in flight; then one "Construction · N jobs" card that opens the build queue.
+5. Upcoming.
+6. Log: news, newest first; the same item twice is shown once.
+7. Next news.
 
 **A card is borderless on a card surface.** A decision, a hint or a loss has an outline. A decision or a loss also has a leading bar, as does a card not seen before, which carries a "NEW" chip for 12 s. A card jumps to what it concerns.
 
-**Folded,** it is a column one target wide, or a strip on a phone, showing each group's glyph and count. A tap opens it. It opens by itself when more requires attention than it last counted.
+**Folded,** it is a column one target wide, or a strip on a phone, showing each group's glyph and count. A tap opens it. It opens by itself when more requires attention than it last counted; a new offer does not open it (D290).
 
 ### 6.3 The site mark and its label
 

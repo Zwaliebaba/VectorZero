@@ -90,6 +90,9 @@ constexpr NeuronClient::WidgetId MEMBERS_POPOVER = NeuronClient::MakeId("card-me
   }
 }
 
+/// Wider than any line, so that a measure does not wrap.
+constexpr float UNWRAPPED_PIXELS = 1.0e7f;
+
 /// What the expedition lacks, in words (C-03): "Short 19 propellant.", "Short 12 materials and 19 propellant.".
 [[nodiscard]] std::wstring ShortText(std::int64_t _materialsTenths, std::int64_t _propellantTenths)
 {
@@ -768,7 +771,7 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     railBar = {_area.left, _area.bottom - target, _area.right, _area.bottom};
     footer = {_area.left, railBar.top - footerHeight, _area.right, railBar.top};
     mapArea = {_area.left, _area.top, _area.right, footer.top};
-    railArea = {_area.left, std::max(mapArea.top, footer.top - EventRail::StripHeight(_ui)), _area.right, footer.top};
+    railArea = {_area.left, std::max(mapArea.top, footer.top - m_rail.StripHeight(_ui, _area.Width())), _area.right, footer.top};
   }
   m_layout.rail = railArea;
   m_layout.footer = footer;
@@ -819,6 +822,12 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
                               facts->worldMeters, _frame.system, feed.location, feed.now, feed.delayScaleHundredths);
         if (contact)
         {
+          // The story's one planted line, on the first inbound raid only (C-11).
+          const CommonLogic::ForceId force{static_cast<std::uint16_t>(selected->index)};
+          if (const std::optional<RaidTag> raid = RaidWords(feed, force); raid.has_value())
+          {
+            m_card->planted = raid->planted;
+          }
           // The rail's card for its situation, while one is open: its decide-by, and its answer.
           const auto situations = feed.view->Situations();
           for (const RailCard& card : RailCards(rail))
@@ -1057,7 +1066,20 @@ void SystemScreen::ShowMap(NeuronClient::Ui& _ui, const Rect& _area, const Frame
     // nothing is due.
     const auto next = std::ranges::find(cards, RailHeading::NextNews, &RailCard::heading);
     const std::wstring due = next != cards.end() && !next->when.empty() ? L" · NEXT NEWS " + next->when : std::wstring();
-    const std::wstring word = std::format(L"{}{}   {}", AttentionText(attention), due, m_railOpen ? L"▾" : L"▴");
+    // All clear with offers open, how many, where the bar has room for it beside the next news; the bar
+    // stays one terse line, and the next news keeps its place first (C-05, D265).
+    const std::size_t offers = OfferCount(cards);
+    const std::wstring arrow = m_railOpen ? L"▾" : L"▴";
+    std::wstring word = std::format(L"{}{}   {}", AttentionText(attention), due, arrow);
+    if (attention == 0 && offers > 0)
+    {
+      const std::wstring withOffers =
+        std::format(L"{} · {} OFFER{}{}   {}", AttentionText(attention), offers, offers == 1 ? L"" : L"S", due, arrow);
+      if (_ui.Measure(withOffers, _ui.Body(), UNWRAPPED_PIXELS).width <= railBar.Width() - 2.0f * _ui.SpacingPixels())
+      {
+        word = withOffers;
+      }
+    }
     m_layout.rail = railSheet ? Rect{railArea.left, railArea.top, railBar.right, railBar.bottom} : railBar;
     if (_ui.Button(NeuronClient::MakeId("system-rail-sheet"), railBar, word,
                    attention > 0 ? NeuronClient::Emphasis::Secondary : NeuronClient::Emphasis::Quiet))
@@ -1167,7 +1189,8 @@ float SystemScreen::CardHeight(const NeuronClient::Ui& _ui, const BodyCard& _car
   const float line = _ui.Measure(L"0", _ui.Body(), _width).height;
   const bool actions = _card.hasBase || (_card.canSend && !m_panes.empty()) || _card.answer.has_value();
   // A contact's decide-by, and a cluster's chips (M18, M20).
-  const float extra = (_card.when.empty() ? 0.0f : line) + (_card.flight.empty() ? 0.0f : line) +
+  const float planted = _card.planted.empty() ? 0.0f : _ui.Measure(_card.planted, _ui.Body(), _width - padding * 2.0f).height;
+  const float extra = (_card.when.empty() ? 0.0f : line) + (_card.flight.empty() ? 0.0f : line) + planted +
                       (_card.members.empty() ? 0.0f : padding * 0.5f + _ui.TargetPixels());
   if (!m_layout.landscape)
   {
@@ -1233,6 +1256,10 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
     y += line * 1.4f;
     _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.kind, regular, theme.mutedText);
     y += line;
+    if (!_card.planted.empty())
+    {
+      y += _ui.Label({inner.left, y, inner.right, _area.bottom}, _card.planted, _ui.Body(), theme.text);
+    }
     _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.distance + L" · " + _card.light + L" light", regular, theme.text);
     y += line;
     if (!_card.flight.empty())
@@ -1283,7 +1310,12 @@ void SystemScreen::ShowCard(NeuronClient::Ui& _ui, const Rect& _area, const Fram
   _ui.LabelLine({inner.left, y, inner.right, y + line * 1.9f}, upper(_card.name), name, _card.isFar ? theme.mutedText : theme.text);
   y += line * 1.9f;
   _ui.LabelLine({inner.left, y, inner.right, y + line}, _card.kind, regular, theme.mutedText);
-  y += line + padding * 0.5f;
+  y += line;
+  if (!_card.planted.empty())
+  {
+    y += _ui.Label({inner.left, y, inner.right, _area.bottom}, _card.planted, _ui.Body(), theme.text);
+  }
+  y += padding * 0.5f;
   draw.FillRect({inner.left, y, inner.right, y + 1.0f}, theme.mutedText.WithAlpha(0.25f));
   y += padding * 0.5f;
   const float column = inner.Width() * 0.5f;

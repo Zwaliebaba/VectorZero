@@ -917,6 +917,30 @@ public:
     Assert::IsTrue(home != nullptr && home->Layout().ships.has_value() && home->Layout().shipRows.empty());
   }
 
+  TEST_METHOD(ThePhonesStripGrowsForThePremiseUntilTheFirstOrder)
+  {
+    // C-11, the owner's ruling of 14 December 2026: on the phone the strip grows to hold the first hint
+    // whole, premise and instruction, while the premise shows; the first order sent retires the premise
+    // and the strip is back at its own height.
+    constexpr std::wstring_view PREMISE =
+      L"You are not the first to come to Valen. An expedition came before you and never sent word home. "
+      L"Its ships are still out there, dark, where they stopped.";
+    SystemBench bench(SYSTEM_PHONE);
+    static_cast<void>(bench.Frame());
+    Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard"));
+    Assert::IsTrue(bench.Shows(PREMISE), L"The premise is drawn on the phone");
+    Assert::IsTrue(bench.Shows(L"On a free site. It builds ships, starting with a survey ship."), L"And the instruction under it");
+    const GameApp::BaseScreen* home = bench.screen.PlanetScreen(bench.cradle);
+    const float grown = home != nullptr ? home->Layout().rail.Height() : 0.0f;
+
+    bench.Sent(CommonLogic::OrderKind::Build, CommonLogic::ModuleKind::Shipyard);
+    static_cast<void>(bench.Frame());
+    Assert::IsFalse(bench.Shows(PREMISE), L"The first order retires the premise");
+    home = bench.screen.PlanetScreen(bench.cradle);
+    const float fixed = home != nullptr ? home->Layout().rail.Height() : 0.0f;
+    Assert::IsTrue(grown > fixed, L"The strip grew for the premise");
+  }
+
   TEST_METHOD(TheFirstBuildIsAHintNotADecision)
   {
     // D182: a nudge with no clock is drawn as a hint and kept out of the count of decisions. The
@@ -926,6 +950,12 @@ public:
     Assert::IsTrue(bench.Shows(L"HINT"));
     Assert::IsTrue(bench.Shows(L"Your first build: a Shipyard"));
     Assert::IsTrue(bench.Shows(L"ALL CLEAR"), L"Nothing requires attention: a hint is not counted (ADR-047)");
+    // C-11: the story's premise and the hint's instruction are drawn as two blocks, the premise first,
+    // while nothing has yet been ordered.
+    Assert::IsTrue(bench.Shows(L"You are not the first to come to Valen. An expedition came before you and never sent word home. Its "
+                               L"ships are still out there, dark, where they stopped."),
+                   L"The premise, a block of its own");
+    Assert::IsTrue(bench.Shows(L"On a free site. It builds ships, starting with a survey ship."), L"The instruction, a block of its own");
   }
 };
 
@@ -1938,6 +1968,10 @@ public:
     Assert::IsTrue(contact.has_value() && contact->subject == GameApp::CardSubject::Contact);
     Assert::IsTrue(contact.has_value() && contact->answer.has_value() && contact->answer->kind == GameApp::RailJump::Kind::Answer);
     Assert::IsTrue(contact.has_value() && contact->when.starts_with(L"Decide by"), L"Its decide-by, as the rail says it");
+    // The story's one planted line, on the first inbound raid (C-11): on its card, drawn whole.
+    constexpr std::wstring_view PLANTED = L"It answers with the call sign of a ship of the first expedition.";
+    Assert::AreEqual(std::wstring(PLANTED), contact.has_value() ? contact->planted : std::wstring());
+    Assert::IsTrue(bench.Shows(PLANTED), L"The planted line is drawn on the card");
     static_cast<void>(bench.Tap(L"Answer"));
     Assert::IsTrue(bench.screen.Zoom().Stage() == ZoomStage::Entering, L"Answered where the rail answers it: Cradle's planet screen");
   }
@@ -2555,6 +2589,23 @@ public:
     Assert::IsFalse(CommonLogic::ExpeditionShortAt(bench.view, bench.valen, bench.now).has_value());
     static_cast<void>(bench.Frame());
     Assert::IsFalse(bench.Shows(name + L" expedition"));
+  }
+
+  // C-05, D265: on a phone, the bar under the map says all clear with the offers open, terse, on one line.
+  TEST_METHOD(ThePhonesBarCountsOpenOffersUnderAllClear)
+  {
+    SystemBench bench(SYSTEM_PHONE);
+    CommonLogic::OpportunityReport derelict;
+    derelict.opportunity = 3;
+    derelict.region = SystemBench::REGION;
+    derelict.offer.kind = CommonLogic::OpportunityKind::Derelict;
+    derelict.offer.state = CommonLogic::OpportunityState::Open;
+    derelict.offer.origin = bench.marrow;
+    derelict.offer.offered = bench.now - SimDuration::Hours(1);
+    derelict.offer.expires = bench.now + SimDuration::Hours(15);
+    bench.Hear(derelict, bench.now);
+    bench.OnTheMap();
+    Assert::IsTrue(bench.ShowsStarting(L"ALL CLEAR · 1 OFFER   "), L"One offer, and nothing due");
   }
 
   // C-03, D51: a colony founded in another group first reports by its daily summary, the first after the
