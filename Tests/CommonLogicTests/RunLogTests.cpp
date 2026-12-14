@@ -36,7 +36,8 @@ constexpr std::int32_t SCALE = 100;
 /// The Farpoint example of MvpPlan 3.5, as the four logs would hold it. At Tuesday 02:00 the Pale
 /// sees contacts at 20,000 km and doctrine answers: stand to. Both reach the seat, five
 /// light-hours away, at 07:00, during the ruler's first visit of the day, and at 07:05 the ruler
-/// sends an order.
+/// sends an order. Each visit's order is a row of Orders.csv: the first an offer taken, the second
+/// the ruler's own (C-01).
 [[nodiscard]] RunLogs FarpointLogs()
 {
   RunLogs logs;
@@ -80,6 +81,10 @@ constexpr std::int32_t SCALE = 100;
   order.delayScaleHundredths = SCALE;
 
   logs.choices = {doctrine, order};
+  logs.orders = {
+    {At(1, 10), CommonLogic::OrderKind::TakeOpportunity, CommonLogic::OrderOrigin::Offer, 2, SCALE},
+    {At(24, 5), CommonLogic::OrderKind::Operation, CommonLogic::OrderOrigin::Player, 3, SCALE},
+  };
   return logs;
 }
 
@@ -169,10 +174,51 @@ public:
     Assert::AreEqual("+1d 00:05:00.000 Tue 07:05,The Pale,,,reinforce,player,in-person,,,,1000,300;100,,,100",
                      CommonLogic::FormatChoice(logs.choices[1], DESK).c_str());
 
+    // C-01: a choice a hint prompted says so; one a card began is a report's.
+    logs.choices[1].origin = ChoiceOrigin::Hint;
+    Assert::IsTrue(CommonLogic::FormatChoice(logs.choices[1], DESK).find(",hint,in-person,") != std::string::npos);
+    Assert::IsTrue(CommonLogic::ChoiceOriginOf(CommonLogic::OrderOrigin::Request) == ChoiceOrigin::Report);
+    Assert::IsTrue(CommonLogic::ChoiceOriginOf(CommonLogic::OrderOrigin::Player) == ChoiceOrigin::Player);
+    logs.choices[1].origin = ChoiceOrigin::Player;
+
     // A field with a comma or a quote is quoted, its quotes doubled.
     logs.choices[1].region = "Home, \"the moons\"";
     const std::string row = CommonLogic::FormatChoice(logs.choices[1], DESK);
     Assert::IsTrue(row.find(",\"Home, \"\"the moons\"\"\",") != std::string::npos);
+  }
+
+  // C-01: every order kind and origin has a word of its own, as Orders.csv names them.
+  TEST_METHOD(EachOrderKindAndOriginHasItsOwnWord)
+  {
+    std::vector<std::string> words;
+    words.reserve(CommonLogic::ORDER_KIND_COUNT + CommonLogic::ORDER_ORIGIN_COUNT);
+    for (std::uint8_t kind = 0; kind < CommonLogic::ORDER_KIND_COUNT; ++kind)
+    {
+      words.emplace_back(CommonLogic::OrderKindWord(static_cast<CommonLogic::OrderKind>(kind)));
+    }
+    for (std::uint8_t origin = 0; origin < CommonLogic::ORDER_ORIGIN_COUNT; ++origin)
+    {
+      words.emplace_back(CommonLogic::OrderOriginWord(static_cast<CommonLogic::OrderOrigin>(origin)));
+    }
+    for (std::size_t a = 0; a < words.size(); ++a)
+    {
+      Assert::IsFalse(words[a].empty() || words[a] == "unknown" || words[a].find(',') != std::string::npos);
+      for (std::size_t b = a + 1; b < words.size(); ++b)
+      {
+        Assert::IsFalse(words[a] == words[b]);
+      }
+    }
+    Assert::AreEqual("send-cargo", std::string(CommonLogic::OrderKindWord(CommonLogic::OrderKind::SendCargo)).c_str());
+    Assert::AreEqual("request", std::string(CommonLogic::OrderOriginWord(CommonLogic::OrderOrigin::Request)).c_str());
+  }
+
+  // C-01: an order the seat sent, with what prompted it.
+  TEST_METHOD(AnOrderIsARowOfOrdersCsv)
+  {
+    const RunLogs logs = FarpointLogs();
+    Assert::AreEqual("at,kind,origin,order,delay_scale_hundredths", std::string(CommonLogic::OrdersHeader()).c_str());
+    Assert::AreEqual("+0d 01:10:00.000 Mon 08:10,take-opportunity,offer,2,100", CommonLogic::FormatSentOrder(logs.orders[0], DESK).c_str());
+    Assert::AreEqual("+1d 00:05:00.000 Tue 07:05,operation,player,3,100", CommonLogic::FormatSentOrder(logs.orders[1], DESK).c_str());
   }
 
   TEST_METHOD(AnEventAndABeliefAreLinesOfTheirLogs)
@@ -263,6 +309,18 @@ public:
     RunLogs scale = FarpointLogs(); // a comparison arm logged as the real one
     scale.visits[1].delayScaleHundredths = 500;
     once(scale);
+
+    RunLogs away = FarpointLogs(); // an order sent while nobody was there
+    away.orders[1].at = At(24, 40);
+    once(away);
+
+    RunLogs reordered = FarpointLogs();
+    reordered.orders[0].at = At(24, 10);
+    once(reordered);
+
+    RunLogs orderScale = FarpointLogs();
+    orderScale.orders[0].delayScaleHundredths = 500;
+    once(orderScale);
   }
 };
 

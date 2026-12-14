@@ -192,7 +192,7 @@ public:
     GameApp::SeatOrders orders;
     orders.draft = [this](const CommonLogic::OrderRequest& _request) { return Moments(_request); };
     orders.preview = [this](const CommonLogic::OrderRequest& _request) { return Preview(_request); };
-    orders.submit = [this](const CommonLogic::OrderRequest& _request) { return Submit(_request); };
+    orders.submit = [this](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/) { return Submit(_request); };
     return orders;
   }
 

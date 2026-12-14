@@ -59,6 +59,7 @@ Nothing here changes the game. The first three come before the run starts, becau
 | N-08 | The pacing model: the crash at `Model.py:888` mended; the classes of a visit printed beside D158's count | P-01; defect | tools | | open |
 | N-09 | The headless run at Tessaly Reach | P-16; D272 | tools | N-08 | open |
 | N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | done, D278; `claude/story-wreck` |
+| N-11 | A scripted-night test of D56's relief, both answers, so that D271's condition on D56 can be read | D56, D271 | tests | | done, `claude/plan-n11-relief-night` |
 
 ## 4. Band C: before G0's build is cut
 
@@ -66,7 +67,7 @@ None of these changes the save. The order is the producer's from the review, and
 
 | Item | What | From | Reaches | Needs | State |
 |---|---|---|---|---|---|
-| C-01 | The run's log says for every order whether a card or the player began it; `Tools/G0Report` reads that and the answers to "Did you want this visit?" | P-01; D264 | the run's log, tools | | open |
+| C-01 | The run's log says for every order whether a card or the player began it; `Tools/G0Report` reads that and the answers to "Did you want this visit?" | P-01; D264; D280 | the run's log, tools | | done, on `claude/c01-order-origin` (ADR-038, "The order rows") |
 | C-02 | The preview gains a scenario with a held colony and one at day 14; its README's line 60 is corrected; the two shots that stop are mended | P-21; defects | tools | | open |
 | C-03 | "Next news" counts ships' landings and a founding's first report. The phone's folded bar reads the count and the next news. A ship's tag gives its destination and hour. The expedition says what it lacks | P-03; D50 | screens | C-02 | open |
 | C-04 | The three hints open on the action they name; the phone's Lab sheet draws every branch | P-13 | screens | | open |

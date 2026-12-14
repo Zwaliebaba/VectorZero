@@ -96,7 +96,7 @@ public:
     reading.received = report.asOf;
     m_feed.ReadResearch(&reading);
     m_region = report.region;
-    m_seat.submit = [this](const CommonLogic::OrderRequest& _request)
+    m_seat.submit = [this](const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin /*_origin*/)
     {
       sent.push_back(_request);
       return std::optional<std::uint64_t>{sent.size()};

@@ -176,6 +176,73 @@ Mutations, each tried alone against the amended engine:
 
 The ten-day figures, the other strengths and the other streams were taken with a copy of the harness outside the repository, at -O2.
 
+## Relief on the scripted nights (D56)
+
+**The question.** D56 offers relief as two answers, *relieve at once* and *relieve when the clock starts*, and D271 keeps it provisional on the scripted nights. The set above never asks it: Vesper Works is its region's governor, so no relief is raised there. This set does, for Plan item N-11. It records what each answer did; whether that confirms D56 is the owner's call, and nothing here changes D56's state.
+
+**The world.** The same desk, seed 20261205, stream 100, convoys sailing. The raid is on the Home group: a raider lights its drives at Ashfall on Tuesday at about 12:00 and flies 4.4 days at 1 g to **Brask**, an unguarded outpost with a 24-hour clock, or to **Tuve**, developed, with a 72-hour clock. Home's reserve, the Home Squadron of 6 and the escort of 2, is at Halla, 3.55 hours from Brask and 4.52 from Tuve. It counts 8, 9 dug in, and at one and a half to one goes against a contact counted up to 12. The raid's line reads as inbound to Brask and to Tuve alike, so a raid on Tuve is, to relief at once, the feint D56 names.
+
+**Thirty nights**: three arrivals, Saturday 22:15, Sunday 01:20 and Sunday 06:45, the same hours as the set above; two targets; raiders of 3, 6, 8, 10 and 12. Each is run with Home standing on each relief, nobody looking, and measured by D57 against the same days without the raid under the same standing answer. A night at Brask runs for a day after the raider arrives, as the set above does. A night at Tuve runs for its 72-hour clock and a day more, 96 hours: a day leaves Tuve's clock running, and would read a relief that has not yet cost Tuve anything as one that saved it.
+
+**Both answers are offered.** The seat hears Home's "settlement threatened" at Brask on Tuesday at 12:38, twenty minutes after the governor raised it. Its comparison lists relieve when the clock starts first, as the default, then relieve at once, then Stay; both reliefs send the 8, and only relieve at once is counted dug in.
+
+**Each does what D56 says.**
+- *When the clock starts*: the reserve stays at Halla until the raider arrives, leaves within the minute the clock starts, and arrives 3.55 hours after the raider at Brask, 4.52 at Tuve.
+- *At once*: the reserve leaves on the sighting, 105.95 hours before the raider arrives, and is docked at Brask 102.40 hours before it. On a raid on Tuve it still goes to Brask, which falls first (ADR-011), and stays there: once it has left Halla the region has no reserve, so Tuve's threat finds none to send, and the governor stays.
+
+### The table
+
+Saturday 22:15, stream 100. What was lost for good, in materials, with the points of strength, and how the struck settlement ends the night. The other two arrivals give the same shape, every figure within 0.7.
+
+| Target | Raider | When the clock starts | At once |
+|---|---|---|---|
+| Brask | 3 | 4.4; holds | 4.5; holds |
+| Brask | 6 | 64.1 (3 points); holds | 64.2 (3 points); holds |
+| Brask | 8 | **208.3 (4 points); falls** | **84.2 (4 points); holds** |
+| Brask | 10 | 248.3 (6 points); falls | 248.3 (6 points); falls |
+| Brask | 12 | 127.4; falls, the reserve stays | 127.4; falls, the reserve stays |
+| Tuve | 3 | **8.4; holds** | **127.1; falls, the reserve at Brask** |
+| Tuve | 6 | **68.1 (3 points); holds** | **126.8; falls, the reserve at Brask** |
+| Tuve | 8 | 206.8 (4 points); falls | 126.8; falls, the reserve at Brask |
+| Tuve | 10 | 246.8 (6 points); falls | 126.8; falls, the reserve at Brask |
+| Tuve | 12 | 125.7; falls, the reserve stays | 125.7; falls, the reserve stays |
+
+- **Dug in decides one night at Brask.** Against the raider of 8, the reserve's own strength, relief at once holds the field dug in and Brask holds; arriving after the raider, relief when the clock starts loses the field and Brask falls when its clock runs out. The difference is 124.1 materials.
+- **The feint costs Tuve at every strength.** Relief at once is at Brask, and Tuve falls when its clock runs out on Tuesday at 22:15. Relief when the clock starts saves Tuve against 3 and 6, by 118.7 and 58.7 materials, and against 8 and 10 loses Tuve and the reserve's points with it, 80.0 and 120.0 more than at once.
+- **The odds, not D56, send the reserve to lose.** Against the raider of 10 both reliefs go where they go, and the one that meets the raider is beaten.
+
+### How far it holds
+
+Saturday 22:15, the same windows, on streams 100 to 107. **These were measured once, with a copy of the harness outside the repository, and no test holds them**; the test holds stream 100. Each cell is materials lost for good, the points of strength in brackets; **F** marks the struck settlement falling, and **S** the reserve staying at Halla. *Clock* is relieve when the clock starts, *once* relieve at once.
+
+| Stream | Brask 3 clock / once | Brask 6 | Brask 8 | Brask 10 | Brask 12 | Tuve 3 | Tuve 6 | Tuve 8 | Tuve 10 | Tuve 12 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 100 | 4.4 / 4.5 | 64.1 (3) / 64.2 (3) | 208.3 (4) F / 84.2 (4) | 248.3 (6) F / same | 127.4 FS / same | 8.4 / 127.1 F | 68.1 (3) / 126.8 F | 206.8 (4) F / 126.8 F | 246.8 (6) F / 126.8 F | 125.7 FS / same |
+| 101 | 4.4 / 4.5 | 64.4 (3) / 64.5 (3) | 208.3 (4) F / 84.2 (4) | 228.3 (5) F / same | 248.3 (6) F / same | 8.4 / 127.1 F | 68.4 (3) / 127.1 F | 206.8 (4) F / 126.8 F | 226.8 (5) F / 126.8 F | 246.8 (6) F / 126.8 F |
+| 102 | 4.4 / 4.5 | 84.1 (4) / 84.2 (4) | 208.3 (4) F / 104.2 (5) | 228.3 (5) F / same | 127.4 FS / same | 8.4 / 127.1 F | 88.1 (4) / 126.8 F | 206.8 (4) F / 126.8 F | 226.8 (5) F / 126.8 F | 125.7 FS / same |
+| 103 | 4.4 / 4.5 | 84.4 (4) / 84.5 (4) | 208.3 (4) F / 104.2 (5) | 228.3 (5) F / same | 248.3 (6) F / same | 8.4 / 127.1 F | 88.4 (4) / 127.1 F | 206.8 (4) F / 126.8 F | 226.8 (5) F / 126.8 F | 246.8 (6) F / 126.8 F |
+| 104 | 4.4 / 4.5 | 84.1 (4) / 84.2 (4) | 208.3 (4) F / 104.2 (5) | 228.3 (5) F / same | 127.4 FS / same | 8.4 / 127.1 F | 88.1 (4) / 126.8 F | 206.8 (4) F / 126.8 F | 226.8 (5) F / 126.8 F | 125.7 FS / same |
+| 105 | 4.4 / 4.5 | 64.1 (3) / 64.2 (3) | 208.3 (4) F / 84.2 (4) | 228.3 (5) F / same | 127.4 FS / same | 8.4 / 127.1 F | 68.1 (3) / 126.8 F | 206.8 (4) F / 126.8 F | 226.8 (5) F / 126.8 F | 125.7 FS / same |
+| 106 | 4.4 / 4.5 | 64.4 (3) / 64.5 (3) | 208.3 (4) F / 84.2 (4) | 228.3 (5) F / same | 248.3 (6) F / same | 8.4 / 127.1 F | 68.4 (3) / 127.1 F | 206.8 (4) F / 126.8 F | 226.8 (5) F / 126.8 F | 246.8 (6) F / 126.8 F |
+| 107 | 4.4 / 4.5 | 84.4 (4) / 84.5 (4) | 208.3 (4) F / 104.2 (5) | 228.3 (5) F / same | 248.3 (6) F / same | 8.4 / 127.1 F | 88.4 (4) / 127.1 F | 206.8 (4) F / 126.8 F | 226.8 (5) F / 126.8 F | 246.8 (6) F / 126.8 F |
+
+- On every stream the two reliefs differ at Brask only against the raider of 8, and at Tuve relief at once loses Tuve at every strength while relief when the clock starts saves it against 3 and 6. The die moves the points lost against 6 between 3 and 4, and against 10 between 5 and 6.
+- **The raider of 12 counted 11.** On streams 101, 103, 106 and 107 the sensors count the raider of 12 a point low, at 11, which the reserve accepts at one and a half to one. The reserve then goes and is destroyed, all 6 points of the Home Squadron: 248.3 at Brask under either relief, and 246.8 at Tuve under relief when the clock starts, against 125.7 where it stays. This is the governor's count working as designed, a band a point either way (D52) read at its middle; it is recorded here so that the owner sees what a count a point low costs.
+
+### What it does not test
+
+No ruler looks and no order is given: an answer is chosen as Home's standing answer. The raider flies straight; a feint that turns aside in flight is not modelled. The Vesper group's relief, from Vesper Works to Vesper Cut in about three hours, where a sighting gives relief at once less margin, is not in the set.
+
+### The test
+
+`Tests/GameLogicTests/NightTests.cpp`, `EachReliefNightKeepsItsMeasuredShape`, runs the thirty nights under each relief, each against a night without the raid for its arrival, relief and window: 72 desk runs, stepped a minute at a time. It logs every figure of the table, and holds:
+- the seat is offered both reliefs, the default first, relieve at once counted dug in;
+- relief when the clock starts is at Halla when the raider arrives, leaves within a minute of the clock starting and arrives after the raider;
+- relief at once leaves within a minute of the sighting and is docked where it went before the raider arrives;
+- where the reserve goes, the points of strength lost, and whether the struck settlement holds, falls or is still besieged at the end of its night, as the table gives them: at Tuve, that relief at once loses it at every strength, and that relief when the clock starts saves it against 3 and 6 and loses it with the reserve's points against 8 and 10.
+
+The figures were taken in this repository's cloud container with GCC 13 at -O2, where the test takes 4.7 seconds. CI's Debug build has run the engine about 13 times slower (ADR-011), so it should cost CI about a minute; its own time is to be read from CI's log.
+
 ## The attacker's bill
 
 G1 asks that "at least one target repays its capture inside about six weeks, and raiding stores at range does not pay", and `GameDesign.md` D43 asks for "the attacker's bill and prize for every target in the first scenario. If no target pays, a protection comes out."

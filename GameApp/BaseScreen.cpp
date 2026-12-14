@@ -328,6 +328,7 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
 {
   m_markQueue = false;
   m_markPlace.reset();
+  m_hintSheet = _jump.fromHint ? std::optional<RailJump>{_jump} : std::nullopt;
   switch (_jump.kind)
   {
   case RailJump::Kind::Site:
@@ -405,8 +406,44 @@ void BaseScreen::Jump(const RailJump& _jump) noexcept
   }
 }
 
+bool BaseScreen::HintPrompts() const noexcept
+{
+  if (!m_hintSheet.has_value())
+  {
+    return false;
+  }
+  // The three sheets a hint opens to act on: a site's, a ship's send and a standing answer (SA.7). A hint
+  // that opens a card's sheet, a decision's or a request's, leaves its orders the card's.
+  switch (m_hintSheet->kind)
+  {
+  case RailJump::Kind::Site:
+    return m_sheet.Site() == m_hintSheet->index;
+  case RailJump::Kind::Ship:
+  {
+    const std::optional<SendRequest>& sending = m_send.Request();
+    return sending.has_value() && sending->ship == m_hintSheet->index;
+  }
+  case RailJump::Kind::Standing:
+    return m_answer.StandingKind() == static_cast<CommonLogic::SituationKind>(m_hintSheet->index);
+  case RailJump::Kind::None:
+  case RailJump::Kind::Queue:
+  case RailJump::Kind::Place:
+  case RailJump::Kind::Answer:
+  case RailJump::Kind::Opportunity:
+  case RailJump::Kind::Map:
+  case RailJump::Kind::Request:
+    break;
+  }
+  return false;
+}
+
 BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, const BaseSnapshot& _base, const BaseOrders& _orders)
 {
+  // A sheet the hint opened that has since closed, or opened on something else, is no longer the hint's.
+  if (!HintPrompts())
+  {
+    m_hintSheet.reset();
+  }
   BaseScreenResult result;
   const NeuronClient::Theme& theme = _ui.Colors();
   m_layout = {};
