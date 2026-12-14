@@ -793,7 +793,7 @@ The same three arms, on 563ea2e, with the answer book taken from the counterfact
 
 ## Question 18 at Tessaly Reach (D272)
 
-**The question.** Open question 18 asks how the delay is brought forward, by layout or by thrust, and the one measure so far, the rerun at the Pale above, found the delay decisive at the desk nowhere but in an assault. D272 asks it again of Valen: a governed colony at Tessaly Reach, with the light delay on and off, counting the requests answered differently. This is Plan item N-09. It records what the run counted; whether that answers question 18 is the owner's call.
+**The question.** Open question 18 asks how the delay is brought forward, by layout or by thrust, and the one measure so far, the rerun at the Pale above, found the delay decisive at the desk nowhere but in an assault. D272 asks it again of Valen: a governed colony at Tessaly Reach, with the light delay on and off, counting the requests answered differently. This is Plan item N-09. It records what the run counted. Whether that answered question 18 was the owner's call, and the owner answered it for stage B on 14 December 2026 (D285).
 
 **Two books, and why.** The run was first made with one book, which sends whatever the governor drafted as soon as the seat can send it. **That book cannot answer differently**: every request it can answer it sends, so the delay can change when it answers and nothing else. It found no request answered differently, which is what it could not fail to find. The owner decided on 14 December 2026 that the run be made again with a book whose answers read the seat's view at the moment it looks, before question 18 is answered. Both books are run, and both are kept.
 

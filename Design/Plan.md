@@ -43,6 +43,7 @@ The owner answered the review's first eleven questions and three more, and later
 | D277 | The premise is the wreck: a first expedition died under Valen, and the raiders killed it. | `Game/Story.md` |
 | D278 | D247, D255 and D256 are confirmed by the owner. | `GameDesign.md`, at each |
 | D281 | D280 and D56 are confirmed by the owner; D56 is no longer provisional. | `GameDesign.md`, at D56; ADR-038 |
+| D285 | Open question 18 is answered for stage B: the delay at Tessaly changes no answer, only when. | `GameDesign.md`, open question 18 |
 
 ## 3. Band N: now, in documents and tools
 
