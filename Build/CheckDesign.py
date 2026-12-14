@@ -11,7 +11,8 @@ Design/Reviews/2026-12-14/DocumentationReview.md, section 6:
   1. The log. The rows of GameDesign.md's decision log are numbered D1 upward, each number once and none missing,
      and their dates never go backwards.
   4. References. Every D number cited is a row of the log. Every ADR number cited has its file under Design/ADR/,
-     but ADR-027, which is reserved for the held tutorial and not yet written. Every path cited resolves. Every
+     but ADR-027, which is reserved for the held tutorial and not yet written. Every path cited resolves, or names a
+     file a plan item is still to write (EXPECTED_FILES, which must not go stale). Every
      section cited with its file's name is a heading of that file.
   8. Heads. No heading, and no line of a document's head (what comes before its first "## " heading), gives a
      range of D numbers, such as "D78 to D205".
@@ -39,6 +40,19 @@ SKIPPED_DIRECTORIES = {'.git', '.vs', 'x64', 'ARM64', 'packages', 'CompiledShade
 
 # ADR-027 is reserved for the tutorial's engineering choices, held under D87, and is cited before it is written.
 RESERVED_ADRS = {27}
+
+# Files a plan item is still to write, which may be cited before they exist: each path, from the root, and its item.
+# An item of Plan.md's tables that is marked done while its file is still missing is a fault, and so is an entry whose
+# file now exists, so the list cannot go stale. S4.19 and S7.3 are tasks of MvpPlan.md that are held (D87) or
+# superseded (D183), and are kept as the record of what was planned.
+EXPECTED_FILES = {
+  'Design/DecisionLog.md': 'A-11',
+  'Design/README.md': 'N-06',
+  'Design/Playtests/FirstTime1-Log.md': 'S4.19',
+  'Design/Playtests/Playtest1-Log.md': 'S7.3',
+}
+PLAN = DESIGN / 'Plan.md'
+MVP_PLAN = DESIGN / 'MvpPlan.md'
 
 LOG_ROW = re.compile(r'^\| D(\d+) \| (\d{4}-\d\d-\d\d) \|')
 # A colour such as #D36767 is not a decision.
@@ -115,6 +129,42 @@ class Tree:
         if any(entry.stem == candidate.name and entry.suffix for entry in candidate.parent.iterdir()):
           return True
     return target in self.tails
+
+  @staticmethod
+  def Expected(path, citing):
+    """Whether a path that does not resolve names a file EXPECTED_FILES allows."""
+    for base in (ROOT, citing.parent, DESIGN):
+      candidate = pathlib.Path(os.path.normpath(base / path.rstrip('/')))
+      try:
+        if candidate.relative_to(ROOT).as_posix() in EXPECTED_FILES:
+          return True
+      except ValueError:
+        pass
+    return False
+
+
+def PlanStates():
+  """Each item of Plan.md's tables, such as "N-06", with its State, the table's last cell."""
+  states = {}
+  if PLAN.is_file():
+    for line in ReadLines(PLAN):
+      cells = [cell.strip() for cell in line.strip().strip('|').split('|')]
+      if len(cells) > 2 and re.fullmatch(r'[A-Z]-\d\d', cells[0]):
+        states[cells[0]] = cells[-1]
+  return states
+
+
+def CheckExpectedFiles(findings):
+  states = PlanStates()
+  tasks = set(re.findall(r'^\| \*\*(S\d+\.\d+[a-z]?)\*\* \|', MVP_PLAN.read_text(encoding='utf-8'), re.M)) if MVP_PLAN.is_file() else set()
+  for path, item in EXPECTED_FILES.items():
+    if (ROOT / path).exists():
+      findings.append(Finding(4, pathlib.Path(__file__), 1, f'{path} exists, so its entry in EXPECTED_FILES ({item}) goes'))
+    elif item in states:
+      if states[item].startswith('done'):
+        findings.append(Finding(4, PLAN, 1, f'{item} is done in Plan.md, and {path}, which it was to write, is missing'))
+    elif item not in tasks:
+      findings.append(Finding(4, pathlib.Path(__file__), 1, f'{path} is allowed for {item}, which is no item of Plan.md or task of MvpPlan.md'))
 
 
 def CaseMatches(candidate):
@@ -227,6 +277,7 @@ def DocumentsByName(documents):
 def Check():
   findings = []
   rows = ReadLog(findings)
+  CheckExpectedFiles(findings)
   documents = Documents()
   documents_by_name = DocumentsByName(documents)
   adrs = set()
@@ -258,7 +309,7 @@ def Check():
             findings.append(Finding(4, path, index, f'ADR-{number:03d} has no file under Design/ADR/'))
 
       for cited in Paths(line, path, folders):
-        if not tree.Resolves(cited, path):
+        if not tree.Resolves(cited, path) and not tree.Expected(cited, path):
           findings.append(Finding(4, path, index, f'the path "{cited}" does not resolve'))
 
       for document, number in SectionCitations(line, documents_by_name):

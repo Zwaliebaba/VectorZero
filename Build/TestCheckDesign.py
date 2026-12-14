@@ -82,6 +82,19 @@ def PlantRangeInHead(tree):
   Edit(tree / 'Design' / 'Plan.md', '**What it combines.**', '**What it combines** (D4 to D6).')
 
 
+def PlantItemDone(tree):
+  path = tree / 'Design' / 'Plan.md'
+  lines = path.read_bytes().decode('utf-8').split('\n')
+  index = next(i for i, line in enumerate(lines) if line.startswith('| A-11 |'))
+  head, _, _ = lines[index].rstrip().rstrip('|').rpartition('|')
+  lines[index] = head + '| done, planted |'
+  path.write_bytes('\n'.join(lines).encode('utf-8'))
+
+
+def PlantExpectedFileWritten(tree):
+  (tree / 'Design' / 'DecisionLog.md').write_bytes(b'# Planted\n')
+
+
 def PlantInCodeBlock(tree):
   Edit(tree / 'Design' / 'Plan.md', '## 9. ', '```\nD9998 and `GameApp/PlantedInCode.cpp`\n```\n\n## 9. ')
 
@@ -98,6 +111,8 @@ CASES = [
   ('a section its file does not have', PlantDeadSection, 'MvpPlan.md has no section 99'),
   ('a heading that gives a range of decisions', PlantRangeInHeading, 'a head gives a range of decisions: "D1 to D3"'),
   ('a document\'s head that gives a range of decisions', PlantRangeInHead, 'a head gives a range of decisions: "D4 to D6"'),
+  ('an item marked done whose file is still missing', PlantItemDone, 'A-11 is done in Plan.md, and Design/DecisionLog.md'),
+  ('an allowed file that now exists', PlantExpectedFileWritten, 'Design/DecisionLog.md exists, so its entry'),
 ]
 
 
