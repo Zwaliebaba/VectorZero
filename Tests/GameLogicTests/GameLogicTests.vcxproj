@@ -242,6 +242,7 @@
     <ClCompile Include="ShipTests.cpp" />
     <ClCompile Include="SummaryTests.cpp" />
     <ClCompile Include="SweepTests.cpp" />
+    <ClCompile Include="TessalyTests.cpp" />
     <ClCompile Include="UniverseTests.cpp" />
     <ClCompile Include="WorldTests.cpp" />
     <ClCompile Include="pch.cpp">
