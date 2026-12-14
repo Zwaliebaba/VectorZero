@@ -4,6 +4,7 @@
 #include "OperationPlan.h"
 #include "Order.h"
 #include "PlaceView.h"
+#include "RunLog.h"
 #include "SeatBrief.h"
 #include "SeatText.h"
 #include "SimTime.h"
@@ -46,12 +47,13 @@ struct SeatFeed
 };
 
 /// What the seat screens may do: draft an order, preview an operation, and send either, as the
-/// seat, now. Each is the server's, reached through the run host; an empty one does nothing.
+/// seat, now, saying what prompted it (C-01). Each is the server's, reached through the run host;
+/// an empty one does nothing.
 struct SeatOrders
 {
   std::function<std::optional<CommonLogic::OrderMoments>(const CommonLogic::OrderRequest&)> draft;
   std::function<std::optional<CommonLogic::OperationPreview>(const CommonLogic::OrderRequest&)> preview;
-  std::function<std::optional<std::uint64_t>(const CommonLogic::OrderRequest&)> submit;
+  std::function<std::optional<std::uint64_t>(const CommonLogic::OrderRequest&, CommonLogic::OrderOrigin)> submit;
 
   [[nodiscard]] std::optional<CommonLogic::OrderMoments> Draft(const CommonLogic::OrderRequest& _request) const
   {
@@ -61,10 +63,27 @@ struct SeatOrders
   {
     return preview ? preview(_request) : std::nullopt;
   }
-  std::optional<std::uint64_t> Submit(const CommonLogic::OrderRequest& _request) const
+  std::optional<std::uint64_t> Submit(const CommonLogic::OrderRequest& _request, CommonLogic::OrderOrigin _origin) const
   {
-    return submit ? submit(_request) : std::nullopt;
+    return submit ? submit(_request, _origin) : std::nullopt;
   }
 };
+
+/// _orders, with what the player would have begun counted as a chamberlain's hint's: sent from a screen
+/// the hint opened (C-01, D280). With _which, only the orders it names are; without, every one. An order
+/// a card began keeps its card's origin.
+[[nodiscard]] inline SeatOrders PromptedByHint(SeatOrders _orders, std::function<bool(const CommonLogic::OrderRequest&)> _which = {})
+{
+  if (_orders.submit)
+  {
+    _orders.submit = [submit = std::move(_orders.submit), which = std::move(_which)](const CommonLogic::OrderRequest& _request,
+                                                                                     CommonLogic::OrderOrigin _origin)
+    {
+      const bool prompted = _origin == CommonLogic::OrderOrigin::Player && (!which || which(_request));
+      return submit(_request, prompted ? CommonLogic::OrderOrigin::Hint : _origin);
+    };
+  }
+  return _orders;
+}
 
 } // namespace GameApp

@@ -321,6 +321,7 @@ RailItem HintRailItem(const ChamberlainHint& _hint, const SeatFeed& _feed, Commo
     item.jump = {RailJump::Kind::Place, 0, _hint.to};
     break;
   }
+  item.jump.fromHint = true;
   return item;
 }
 
