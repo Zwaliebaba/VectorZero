@@ -461,7 +461,8 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
 
   // Each branch (D108), with what it has researched and its next item: what it costs and takes, and
   // Research, or why not. Where they do not all fit, as on a phone, the tab pages by branch as the rail
-  // pages by card, and a line under the last says how many are below it (D205, C-04).
+  // pages by card, and a line under the last says how many are below it (D205, C-04). A branch with no
+  // item listed, as Drive until its rules exist, is not drawn (D266).
   struct Branch
   {
     CommonLogic::ResearchBranch branch = CommonLogic::ResearchBranch::Reach;
@@ -469,8 +470,8 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
     std::size_t researched = 0;
     const ResearchOffer* next = nullptr;
   };
-  std::array<Branch, 4> branches = {Branch{CommonLogic::ResearchBranch::Reach}, Branch{CommonLogic::ResearchBranch::Sight},
-                                    Branch{CommonLogic::ResearchBranch::Drive}, Branch{CommonLogic::ResearchBranch::Guard}};
+  std::vector<Branch> branches = {Branch{CommonLogic::ResearchBranch::Reach}, Branch{CommonLogic::ResearchBranch::Sight},
+                                  Branch{CommonLogic::ResearchBranch::Drive}, Branch{CommonLogic::ResearchBranch::Guard}};
   for (Branch& branch : branches)
   {
     for (const ResearchOffer& offer : _research)
@@ -489,6 +490,19 @@ void SiteSheet::ShowResearch(NeuronClient::Ui& _ui, const Rect& _area, const Bas
         branch.next = &offer;
       }
     }
+  }
+  std::erase_if(branches, [](const Branch& _branch) { return _branch.items == 0; });
+  if (branches.empty())
+  {
+    return;
+  }
+  // Every item the Lab lists researched: research has ended, and the tab says so above the branches.
+  // With the seven unruled items not listed, the tree ends with the charter (D109, D266).
+  if (std::ranges::all_of(branches, [](const Branch& _branch) { return _branch.researched == _branch.items; }))
+  {
+    y += _ui.Label({_area.left, y, _area.right, _area.bottom}, L"Research has ended: every item the Lab lists is researched.", _ui.Body(),
+                   theme.text) +
+         spacing;
   }
   const float glyph = smallBold.emPixels;
   const auto allText = [](const Branch& _branch)

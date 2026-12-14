@@ -150,8 +150,15 @@ What the client cannot know comes back as the order's ResearchRefusal, and the b
 
 **The Lab's sheet orders research.** A built Lab's site sheet has two tabs, Research and Upgrade, as a built Shipyard's has Ships and Upgrade (ADR-034). The research tab stays while the Lab's next level is queued.
 - It shows the Lab's queue first. Each item has when it is done, and Cancel. An item that a queued item waits on has no Cancel until that item goes.
-- Then each of D108's four branches, Reach, Sight, Drive and Guard. Each says how many of its items are researched and shows its next item that is neither researched nor queued. That item has its cost, its time and when it would be done after what is queued, with Research; or, when it may not be researched, why, in a caution line.
-- Drive is listed with the others: SA.2 names Low-thrust drive among stage A's items (`MvpPlan.md`).
+- Then each of D108's branches that lists an item, in the order Reach, Sight, Drive and Guard. Each says how many of its listed items are researched and shows its next item that is neither researched nor queued. That item has its cost, its time and when it would be done after what is queued, with Research; or, when it may not be researched, why, in a caution line.
+- Only the items whose rule exists are listed (D266); the next section says which.
+
+**The Lab lists an item only once its rule exists** (D266, C-10, 14 December 2026). Seven of the thirteen items had no effect in the build: Picket buoy, Survey drone, the Drive branch's three, Convoy escort and the Relief standing order. `CommonLogic::HasRule` names the six that do something: the settler, the freighter, the charter, Deep array, the guard ship and Dug-in defences. It is a switch over `ResearchItem`, so a new item cannot be added without saying whether it is listed.
+- `BaseFeed::ResearchOffers` offers only those six, so the seven are neither drawn nor ordered from the seat.
+- The research tab draws no branch with nothing listed, so Drive is not drawn. Reach shows three items, Sight one and Guard two.
+- Once the six are researched, the tab says "Research has ended: every item the Lab lists is researched." above the branches. The tree as listed ends with the charter.
+- The server is unchanged: its tree, `ResearchRefusalFor`, `TreeDone` and the save keep all thirteen, so no byte of the save moves. An item of the seven already queued in an older save still shows in the Lab's queue, with its Cancel. Each of the seven returns to the Lab in the change that gives it its rule, by a case of `HasRule`.
+- On the review's phone (`LAB_PHONE_TALL`) the three branches fit at once, so C-04's paging is tested on a shorter window, 70 by 110 mm.
 
 **The build-queue panel shows the research** (D180, ADR-041).
 - Each item of the Lab's queue is a row after the builds, with the Lab's sign and the item's name.

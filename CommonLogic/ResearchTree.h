@@ -111,6 +111,12 @@ struct ResearchState
 /// The item before _item in its branch, which is researched or queued first; nothing for a tier 1.
 [[nodiscard]] std::optional<ResearchItem> EarlierItem(ResearchItem _item) noexcept;
 
+/// Whether the build gives _item its effect, so that the Lab lists it (D266). The seven without one,
+/// Picket buoy, Survey drone, the Drive branch, Convoy escort and the Relief standing order, are not
+/// listed until their rules exist, and each returns to the Lab with its rule. It is the screen's
+/// question alone: the server's tree, its refusals and the save keep all thirteen.
+[[nodiscard]] bool HasRule(ResearchItem _item) noexcept;
+
 /// The Lab level that opens _item's tier (D108): Lab 1 tier 1, Lab 2 tier 2, Lab 3 tiers 3 and 4.
 [[nodiscard]] std::int32_t LabLevelFor(ResearchItem _item) noexcept;
 

@@ -330,7 +330,8 @@ std::vector<ResearchOffer> BaseFeed::ResearchOffers(SimTime _now) const
     for (std::uint8_t index = 0; index < CommonLogic::RESEARCH_ITEM_COUNT; ++index)
     {
       const auto item = static_cast<CommonLogic::ResearchItem>(index);
-      if (CommonLogic::BranchOf(item) != branch)
+      // An item the build gives no effect is not offered until its rule exists (D266).
+      if (CommonLogic::BranchOf(item) != branch || !CommonLogic::HasRule(item))
       {
         continue;
       }

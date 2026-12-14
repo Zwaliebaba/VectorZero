@@ -112,6 +112,29 @@ std::optional<ResearchItem> EarlierItem(ResearchItem _item) noexcept
   return static_cast<ResearchItem>(static_cast<std::uint8_t>(_item) - 1);
 }
 
+bool HasRule(ResearchItem _item) noexcept
+{
+  switch (_item)
+  {
+  case ResearchItem::SettlerShip:      // the settler (SA.3)
+  case ResearchItem::Freighter:        // the freighter, and Shipyard 3
+  case ResearchItem::GovernorsCharter: // founding outside the home group (D90)
+  case ResearchItem::DeepArray:        // Array 3 and 4
+  case ResearchItem::GuardShip:        // the guard ship (SA.3)
+  case ResearchItem::DugInDefenses:    // Defences 2 and up (D133)
+    return true;
+  case ResearchItem::PicketBuoy:
+  case ResearchItem::SurveyDrone:
+  case ResearchItem::LowThrustDrive:
+  case ResearchItem::HardBurnDrive:
+  case ResearchItem::RunningDark:
+  case ResearchItem::ConvoyEscort:
+  case ResearchItem::ReliefStandingOrder:
+    break;
+  }
+  return false;
+}
+
 std::int32_t LabLevelFor(ResearchItem _item) noexcept
 {
   return TuningOf(_item).labLevel;
