@@ -1,0 +1,82 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1280 720' width='1280' height='720' font-family='Segoe UI, Inter, Arial, sans-serif'>
+<title>Things in flight, with a place and an hour</title>
+<rect width='1280' height='720' fill='#0C141E'/>
+<rect x='0' y='0' width='1280' height='34' fill='#D5B273'/>
+<text x='14' y='23' font-size='16' font-weight='700' fill='#0C141E'>SKETCH, Seat 4, design review of 14 December 2026. Not a screen, not a mockup for approval. Things in flight, with a place and an hour</text>
+<rect x='20' y='48' width='610' height='656' fill='none' stroke='#A3B4C3' stroke-opacity='0.3'/>
+<text x='34' y='74' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>TODAY, Monday day 1 21:06</text>
+<text x='34' y='93' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>the survey ship 90 min into 3.5 h (t-s4-map-flight); the trader from t-system-trader; redrawn</text>
+<path d='M 40 480 Q 90 170 620 130' fill='none' stroke='#A3B4C3' stroke-opacity='0.3'/>
+<path d='M 270 490 Q 300 230 620 190' fill='none' stroke='#A3B4C3' stroke-opacity='0.3'/>
+<circle cx='110' cy='330' r='30' fill='#3A1E14'/>
+<path d='M 110 300 A 30 30 0 0 0 110 360 Z' fill='#B4572E'/>
+<circle cx='320' cy='330' r='24' fill='#232B36'/>
+<path d='M 320 306 A 24 24 0 0 0 320 354 Z' fill='#E4E1DA'/>
+<circle cx='525' cy='250' r='62' fill='#5B4630'/>
+<path d='M 525 188 A 62 62 0 0 0 525 312 Z' fill='#D9B98A'/>
+<rect x='460' y='135' width='3' height='36' fill='#8EB4CC'/>
+<text x='469' y='150' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>HOLLIN</text>
+<text x='469' y='167' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>home group</text>
+<rect x='354' y='315' width='3' height='36' fill='#8EB4CC'/>
+<text x='363' y='330' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>CRADLE · YOU</text>
+<text x='363' y='347' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>home base · live</text>
+<circle cx='210' cy='262' r='7' fill='#A3B4C3'/>
+<line x1='210' y1='262' x2='300' y2='320' stroke='#A3B4C3' stroke-opacity='0.6'/>
+<rect x='50' y='257' width='3' height='36' fill='#8EB4CC'/>
+<text x='59' y='272' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>VEIL</text>
+<text x='59' y='289' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>Live · not surveyed</text>
+<rect x='233' y='323' width='14' height='14' fill='#99B8CF'/>
+<rect x='40' y='498' width='300' height='82' fill='#182938'/>
+<text x='54' y='520' font-size='12' fill='#8EB4CC' font-weight='700' text-anchor='start'>NEXT NEWS</text>
+<text x='54' y='544' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>Nothing is due</text>
+<text x='54' y='566' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>Queue a build or research, and the rail says…</text>
+<text x='40' y='612' font-size='13' fill='#A3B4C3' font-weight='400' text-anchor='start'>A square and a disc. Neither carries a name, a destination or an hour:</text>
+<text x='40' y='631' font-size='13' fill='#A3B4C3' font-weight='400' text-anchor='start'>the draw lists of t-s4-map-flight and t-system-trader hold no such text.</text>
+<text x='40' y='650' font-size='13' fill='#A3B4C3' font-weight='400' text-anchor='start'>With the ship two hours from Veil the rail says "Nothing is due".</text>
+<text x='40' y='669' font-size='13' fill='#A3B4C3' font-weight='400' text-anchor='start'>Where a ship's tag does fit, its line is "your ship" (SystemView.cpp:1277).</text>
+<rect x='650' y='48' width='610' height='656' fill='none' stroke='#A3B4C3' stroke-opacity='0.3'/>
+<text x='664' y='74' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>SKETCH, the same moment</text>
+<text x='664' y='93' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>2.19's own order of tags, with a line that answers "where, and when?"</text>
+<path d='M 670 480 Q 720 170 1250 130' fill='none' stroke='#A3B4C3' stroke-opacity='0.3'/>
+<path d='M 900 490 Q 930 230 1250 190' fill='none' stroke='#A3B4C3' stroke-opacity='0.3'/>
+<circle cx='740' cy='330' r='30' fill='#3A1E14'/>
+<path d='M 740 300 A 30 30 0 0 0 740 360 Z' fill='#B4572E'/>
+<circle cx='950' cy='330' r='24' fill='#232B36'/>
+<path d='M 950 306 A 24 24 0 0 0 950 354 Z' fill='#E4E1DA'/>
+<circle cx='1155' cy='250' r='62' fill='#5B4630'/>
+<path d='M 1155 188 A 62 62 0 0 0 1155 312 Z' fill='#D9B98A'/>
+<rect x='1090' y='135' width='3' height='36' fill='#8EB4CC'/>
+<text x='1099' y='150' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>HOLLIN</text>
+<text x='1099' y='167' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>home group</text>
+<rect x='984' y='315' width='3' height='36' fill='#8EB4CC'/>
+<text x='993' y='330' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>CRADLE · YOU</text>
+<text x='993' y='347' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>home base · live</text>
+<circle cx='840' cy='262' r='7' fill='#A3B4C3'/>
+<line x1='840' y1='262' x2='930' y2='320' stroke='#A3B4C3' stroke-opacity='0.6'/>
+<rect x='680' y='257' width='3' height='36' fill='#8EB4CC'/>
+<text x='689' y='272' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>VEIL</text>
+<text x='689' y='289' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>Live · survey due 23:06</text>
+<line x1='926' y1='330' x2='770' y2='330' stroke='#99B8CF' stroke-opacity='0.55' stroke-width='1.5'/>
+<rect x='863' y='323' width='14' height='14' fill='#99B8CF'/>
+<line x1='870' y1='339' x2='844' y2='370' stroke='#99B8CF' stroke-opacity='0.5'/>
+<rect x='810' y='373' width='3' height='36' fill='#99B8CF'/>
+<text x='819' y='388' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>SURVEY SHIP</text>
+<text x='819' y='405' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>to Veil · lands 23:06</text>
+<rect x='780' y='189' width='3' height='36' fill='#A3B4C3'/>
+<text x='789' y='204' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>TRADER</text>
+<text x='789' y='221' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>to Cradle · offer open until Tue 09:12</text>
+<line x1='1250' y1='452' x2='966' y2='348' stroke='#99B8CF' stroke-opacity='0.45' stroke-dasharray='5 5'/>
+<circle cx='1120' cy='404' r='4' fill='#99B8CF'/>
+<rect x='990' y='431' width='3' height='36' fill='#99B8CF'/>
+<text x='999' y='446' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>REPORT FROM MARROW</text>
+<text x='999' y='463' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>left 08:00 · heard here 08:05</text>
+<rect x='670' y='498' width='300' height='82' fill='#182938'/>
+<text x='684' y='520' font-size='12' fill='#8EB4CC' font-weight='700' text-anchor='start'>NEXT NEWS</text>
+<text x='684' y='544' font-size='15' fill='#DCE5ED' font-weight='700' text-anchor='start'>Survey ship lands at Veil</text>
+<text x='684' y='566' font-size='12' fill='#A3B4C3' font-weight='400' text-anchor='start'>In 2 h.</text>
+<text x='956' y='520' font-size='13' fill='#DCE5ED' font-weight='700' text-anchor='end'>23:06</text>
+<text x='670' y='612' font-size='13' fill='#DCE5ED' font-weight='400' text-anchor='start'>Each mark names itself and gives the hour it lands; the destination's own</text>
+<text x='670' y='631' font-size='13' fill='#DCE5ED' font-weight='400' text-anchor='start'>tag says what is due there; the rail's next news is the landing.</text>
+<text x='670' y='650' font-size='13' fill='#A3B4C3' font-weight='400' text-anchor='start'>For stage B: a report on its way home drawn as an order going out</text>
+<text x='670' y='669' font-size='13' fill='#A3B4C3' font-weight='400' text-anchor='start'>already is, a dashed line and a dot at light speed (finding 8).</text>
+</svg>

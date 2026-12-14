@@ -1,0 +1,110 @@
+
+== keen   rushed   ==
+  week 1:  43 visits: T  1  N  7  C  4 | U  1  F 15  E 15 | worth making  12 ( 28%), D158 empty 15 (1 in 2.9); with a live choice 8; ending with no news pending 0
+  week 2:  49 visits: T  1  N  7  C  3 | U  3  F 20  E 15 | worth making  11 ( 22%), D158 empty 15 (1 in 3.3); with a live choice 5; ending with no news pending 20
+  week 3:  49 visits: T  0  N  3  C 14 | U  2  F 14  E 16 | worth making  17 ( 35%), D158 empty 16 (1 in 3.1); with a live choice 16; ending with no news pending 0
+  week 4:  49 visits: T  1  N  4  C  5 | U  7  F 18  E 14 | worth making  10 ( 20%), D158 empty 17 (1 in 2.9); with a live choice 5; ending with no news pending 7
+  longest run of visits not worth making: 17, d12 09:30 to d14 14:30 (2.2 days)
+  longest run of visits empty or offers only: 17, d12 09:30 to d14 14:30 (2.2 days)
+  longest stretch of visits ending with no news pending: d12 07:00 to d14 17:00 (2.4 days)
+  "next news" at a visit's end names: news 74, a routine level or ship 110, nothing 6, of 190; the next news-grade landing is over 24 h off or absent at 95; median wait for it 20 h, longest 97 h
+  visits that end wanting something with no date (waiting on goods): 120; with nothing left to build at home: 35
+  founded d20 18:03; home levels 59; colony levels 24; research done 13, last d25 11:30; home lost above the limit 0/0; stores at the end 114/54 of 230/100
+  raids: Raider scout: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0; Raid: guard 0 + dug in 3 against 2: the raider loses 1 and falls back, the defence loses 1 (0 guard, 1 dug in): Defences 3 to 2; colony: guard 1 + dug in 1 against 1: the raider refuses battle
+  offers decided 108 (taken/declined): Survey find 22/13; Derelict 18/11; Body worth claiming 18/0; Trader's offer, materials 1/7; Trader's offer, propellant 9/9
+  of them with no trade in them (a free survey find, a 1-material claim): 53 (49%)
+  survey finds met after the last research was done (d25 11:30): 3
+
+== normal rushed   ==
+  week 1:  25 visits: T  1  N  6  C  5 | U  1  F  9  E  3 | worth making  12 ( 48%), D158 empty  3 (1 in 8.3); with a live choice 9; ending with no news pending 0
+  week 2:  28 visits: T  1  N  6  C  1 | U  2  F 16  E  2 | worth making   8 ( 29%), D158 empty  3 (1 in 9.3); with a live choice 3; ending with no news pending 13
+  week 3:  28 visits: T  0  N  2  C 10 | U  2  F 12  E  2 | worth making  12 ( 43%), D158 empty  2 (1 in 14.0); with a live choice 10; ending with no news pending 8
+  week 4:  28 visits: T  1  N  4  C  6 | U  3  F 12  E  2 | worth making  11 ( 39%), D158 empty  2 (1 in 14.0); with a live choice 9; ending with no news pending 8
+  longest run of visits not worth making: 19, d12 12:30 to d16 22:30 (4.4 days)
+  longest run of visits empty or offers only: 15, d13 12:30 to d16 22:30 (3.4 days)
+  longest stretch of visits ending with no news pending: d12 08:00 to d17 08:00 (5.0 days)
+  "next news" at a visit's end names: news 45, a routine level or ship 55, nothing 9, of 109; the next news-grade landing is over 24 h off or absent at 51; median wait for it 15 h, longest 97 h
+  visits that end wanting something with no date (waiting on goods): 66; with nothing left to build at home: 17
+  founded d23 09:03; home levels 55; colony levels 18; research done 13, last d26 12:31; home lost above the limit 0/0; stores at the end 100/46 of 150/60
+  raids: Raider scout: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0; Raid: guard 0 + dug in 3 against 2: the raider loses 1 and falls back, the defence loses 1 (0 guard, 1 dug in): Defences 3 to 2; colony: guard 1 + dug in 4 against 1: the raider refuses battle
+  offers decided 108 (taken/declined): Survey find 24/11; Derelict 19/10; Body worth claiming 18/0; Trader's offer, materials 3/5; Trader's offer, propellant 10/8
+  of them with no trade in them (a free survey find, a 1-material claim): 53 (49%)
+  survey finds met after the last research was done (d26 12:31): 1
+
+== busy   rushed   ==
+  week 1:  12 visits: T  1  N  5  C  2 | U  1  F  3  E  0 | worth making   8 ( 67%), D158 empty  0 (1 in inf); with a live choice 6; ending with no news pending 0
+  week 2:  14 visits: T  1  N  6  C  0 | U  1  F  6  E  0 | worth making   7 ( 50%), D158 empty  0 (1 in inf); with a live choice 2; ending with no news pending 6
+  week 3:  14 visits: T  0  N  3  C  7 | U  0  F  4  E  0 | worth making  10 ( 71%), D158 empty  0 (1 in inf); with a live choice 9; ending with no news pending 0
+  week 4:  14 visits: T  2  N  4  C  6 | U  1  F  1  E  0 | worth making  12 ( 86%), D158 empty  0 (1 in inf); with a live choice 9; ending with no news pending 2
+  longest run of visits not worth making: 4, d13 08:00 to d14 20:00 (1.5 days)
+  longest run of visits empty or offers only: 4, d13 08:00 to d14 20:00 (1.5 days)
+  longest stretch of visits ending with no news pending: d12 20:00 to d15 08:00 (2.5 days)
+  "next news" at a visit's end names: news 27, a routine level or ship 21, nothing 6, of 54; the next news-grade landing is over 24 h off or absent at 24; median wait for it 17 h, longest 97 h
+  visits that end wanting something with no date (waiting on goods): 40; with nothing left to build at home: 5
+  founded d21 09:03; home levels 59; colony levels 22; research done 13, last d25 20:01; home lost above the limit 0/0; stores at the end 94/47 of 310/140
+  raids: Raider scout: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0; Raid: guard 0 + dug in 0 against 2: no defender, a siege of the home; plundered after 7 days unless bought off (20 materials) or relieved; colony: guard 0 + dug in 1 against 1: holds, the defence loses 1 (0 guard), Defences 1 to 0
+  offers decided 108 (taken/declined): Survey find 25/10; Derelict 19/10; Body worth claiming 18/0; Trader's offer, materials 3/5; Trader's offer, propellant 11/7
+  of them with no trade in them (a free survey find, a 1-material claim): 53 (49%)
+  survey finds met after the last research was done (d25 20:01): 2
+
+== keen   balanced ==
+  week 1:  43 visits: T  1  N  9  C 10 | U  1  F 10  E 12 | worth making  20 ( 47%), D158 empty 13 (1 in 3.3); with a live choice 14; ending with no news pending 0
+  week 2:  49 visits: T  1  N  5  C  3 | U  2  F 20  E 18 | worth making   9 ( 18%), D158 empty 20 (1 in 2.5); with a live choice 5; ending with no news pending 2
+  week 3:  49 visits: T  0  N  5  C  5 | U  8  F 15  E 16 | worth making  10 ( 20%), D158 empty 17 (1 in 2.9); with a live choice 7; ending with no news pending 7
+  week 4:  49 visits: T  1  N  3  C  5 | U  2  F 21  E 17 | worth making   9 ( 18%), D158 empty 19 (1 in 2.6); with a live choice 5; ending with no news pending 16
+  longest run of visits not worth making: 14, d11 17:00 to d13 14:30 (1.9 days)
+  longest run of visits empty or offers only: 14, d11 17:00 to d13 14:30 (1.9 days)
+  longest stretch of visits ending with no news pending: d21 07:00 to d24 12:00 (3.2 days)
+  "next news" at a visit's end names: news 84, a routine level or ship 104, nothing 2, of 190; the next news-grade landing is over 24 h off or absent at 81; median wait for it 15 h, longest 97 h
+  visits that end wanting something with no date (waiting on goods): 100; with nothing left to build at home: 65
+  founded d19 23:03; home levels 64; colony levels 24; research done 13, last d21 01:00; home lost above the limit 0/0; stores at the end 191/90 of 310/140
+  raids: Raider scout: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0; Raid: guard 0 + dug in 4 against 2: the raider refuses battle and goes home, nothing lost; colony: guard 1 + dug in 1 against 1: the raider refuses battle
+  offers decided 108 (taken/declined): Survey find 24/11; Derelict 19/10; Body worth claiming 18/0; Trader's offer, materials 4/4; Trader's offer, propellant 9/9
+  of them with no trade in them (a free survey find, a 1-material claim): 53 (49%)
+  survey finds met after the last research was done (d21 01:00): 9
+
+== normal balanced ==
+  week 1:  25 visits: T  1  N  9  C  4 | U  1  F  9  E  1 | worth making  14 ( 56%), D158 empty  2 (1 in 12.5); with a live choice 11; ending with no news pending 0
+  week 2:  28 visits: T  1  N  4  C  3 | U  2  F 14  E  4 | worth making   8 ( 29%), D158 empty  5 (1 in 5.6); with a live choice 4; ending with no news pending 3
+  week 3:  28 visits: T  0  N  5  C  8 | U  4  F 10  E  1 | worth making  13 ( 46%), D158 empty  1 (1 in 28.0); with a live choice 11; ending with no news pending 4
+  week 4:  28 visits: T  1  N  2  C  4 | U  4  F 15  E  2 | worth making   7 ( 25%), D158 empty  2 (1 in 14.0); with a live choice 4; ending with no news pending 9
+  longest run of visits not worth making: 6, d9 18:00 to d10 22:30 (1.2 days)
+  longest run of visits empty or offers only: 6, d11 18:00 to d12 22:30 (1.2 days)
+  longest stretch of visits ending with no news pending: d21 08:00 to d24 12:30 (3.2 days)
+  "next news" at a visit's end names: news 48, a routine level or ship 58, nothing 3, of 109; the next news-grade landing is over 24 h off or absent at 50; median wait for it 16 h, longest 97 h
+  visits that end wanting something with no date (waiting on goods): 63; with nothing left to build at home: 32
+  founded d19 23:33; home levels 63; colony levels 24; research done 13, last d21 02:00; home lost above the limit 0/0; stores at the end 176/83 of 310/140
+  raids: Raider scout: guard 0 + dug in 2 against 1: the raider refuses battle and goes home, nothing lost; Raid: guard 0 + dug in 4 against 2: the raider refuses battle and goes home, nothing lost; colony: guard 1 + dug in 1 against 1: the raider refuses battle
+  offers decided 108 (taken/declined): Survey find 23/12; Derelict 16/13; Body worth claiming 18/0; Trader's offer, materials 5/3; Trader's offer, propellant 9/9
+  of them with no trade in them (a free survey find, a 1-material claim): 53 (49%)
+  survey finds met after the last research was done (d21 02:00): 9
+
+== busy   balanced ==
+  week 1:  12 visits: T  1  N  8  C  1 | U  0  F  2  E  0 | worth making  10 ( 83%), D158 empty  0 (1 in inf); with a live choice 8; ending with no news pending 0
+  week 2:  14 visits: T  1  N  4  C  1 | U  2  F  6  E  0 | worth making   6 ( 43%), D158 empty  0 (1 in inf); with a live choice 2; ending with no news pending 3
+  week 3:  14 visits: T  0  N  2  C  7 | U  1  F  4  E  0 | worth making   9 ( 64%), D158 empty  0 (1 in inf); with a live choice 9; ending with no news pending 2
+  week 4:  14 visits: T  1  N  4  C  4 | U  1  F  4  E  0 | worth making   9 ( 64%), D158 empty  0 (1 in inf); with a live choice 5; ending with no news pending 5
+  longest run of visits not worth making: 4, d14 08:00 to d15 20:00 (1.5 days)
+  longest run of visits empty or offers only: 4, d14 08:00 to d15 20:00 (1.5 days)
+  longest stretch of visits ending with no news pending: d13 20:00 to d16 08:00 (2.5 days)
+  "next news" at a visit's end names: news 18, a routine level or ship 32, nothing 4, of 54; the next news-grade landing is over 24 h off or absent at 26; median wait for it 15 h, longest 97 h
+  visits that end wanting something with no date (waiting on goods): 32; with nothing left to build at home: 12
+  founded d22 09:03; home levels 60; colony levels 21; research done 13, last d24 06:01; home lost above the limit 0/0; stores at the end 133/61 of 310/140
+  raids: Raider scout: guard 0 + dug in 2 against 1: the raider refuses battle and goes home, nothing lost; Raid: guard 0 + dug in 4 against 2: the raider refuses battle and goes home, nothing lost; colony: guard 0 + dug in 3 against 1: the raider refuses battle
+  offers decided 108 (taken/declined): Survey find 23/12; Derelict 17/12; Body worth claiming 18/0; Trader's offer, materials 3/5; Trader's offer, propellant 12/6
+  of them with no trade in them (a free survey find, a 1-material claim): 53 (49%)
+  survey finds met after the last research was done (d24 06:01): 6
+
+== Both orders together: visits by class, and worth making against D158's empty ==
+  keen   week 1:  86 visits: T  2 N 16 C 14 U  2 F 25 E 27; worth making  37%; not worth  63%; D158 empty  33%
+  keen   week 2:  98 visits: T  2 N 12 C  6 U  5 F 40 E 33; worth making  20%; not worth  80%; D158 empty  36%
+  keen   week 3:  98 visits: T  0 N  8 C 19 U 10 F 29 E 32; worth making  28%; not worth  72%; D158 empty  34%
+  keen   week 4:  98 visits: T  2 N  7 C 10 U  9 F 39 E 31; worth making  19%; not worth  81%; D158 empty  37%
+  normal week 1:  50 visits: T  2 N 15 C  9 U  2 F 18 E  4; worth making  52%; not worth  48%; D158 empty  10%
+  normal week 2:  56 visits: T  2 N 10 C  4 U  4 F 30 E  6; worth making  29%; not worth  71%; D158 empty  14%
+  normal week 3:  56 visits: T  0 N  7 C 18 U  6 F 22 E  3; worth making  45%; not worth  55%; D158 empty   5%
+  normal week 4:  56 visits: T  2 N  6 C 10 U  7 F 27 E  4; worth making  32%; not worth  68%; D158 empty   7%
+  busy   week 1:  24 visits: T  2 N 13 C  3 U  1 F  5 E  0; worth making  75%; not worth  25%; D158 empty   0%
+  busy   week 2:  28 visits: T  2 N 10 C  1 U  3 F 12 E  0; worth making  46%; not worth  54%; D158 empty   0%
+  busy   week 3:  28 visits: T  0 N  5 C 14 U  1 F  8 E  0; worth making  68%; not worth  32%; D158 empty   0%
+  busy   week 4:  28 visits: T  3 N  8 C 10 U  2 F  5 E  0; worth making  75%; not worth  25%; D158 empty   0%

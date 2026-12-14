@@ -1,0 +1,151 @@
+# Vector:Zero: The Plan
+
+**Status.** The one live plan of work from 14 December 2026 (D276). It says what is done next, in what order, and what waits for which decision. [MvpPlan.md](MvpPlan.md) stays the record of the stages built and of how they were built; where the two differ on what comes next, this file is followed.
+
+**What it combines.** Four lists that were kept apart:
+
+- the review of 14 December: its proposals P-01 to P-22 ([Reviews/2026-12-14/ProposedDesignChanges.md](Reviews/2026-12-14/ProposedDesignChanges.md)), the documents' migration ([Reviews/2026-12-14/DocumentationReview.md](Reviews/2026-12-14/DocumentationReview.md)) and the defects it met;
+- what `MvpPlan.md` still owes before the gates G0 and G1B (`MvpPlan.md:12` to `:19`, `:79`);
+- what `UIImprovementReview.md` leaves, in its sections 4 and 5;
+- the story (D274, D275; [Game/Story.md](Game/Story.md)).
+
+**How to read it.** The work is in five bands, in order. An item's letter is its band: **N** now, in documents and tools; **C** before G0's build is cut; **G** at the gates; **A** after G1B; **S** the stage after B. *Reaches* says what an item touches: documents, tools, screens, or the core and the save. *State* is open, in work, or done with its pull request. The pull request that does an item changes its State here. A new item takes the next number in its band; numbers are not reused.
+
+**The one constraint that orders everything.** G0's newcomer plays stages A and B as one run on one build (D237). Once that build is cut, nothing that changes the save or the first week's rules goes in (`MvpPlan.md:15`). So work either goes in before the cut or waits until G1B has closed; there is no place between the two gates.
+
+## 1. Where the tree stands
+
+- **Stage A** is on main, every task of it (`MvpPlan.md:11`).
+- **Stage B** is begun in every task and finished in none by the plan's own words: most parts read "Built, not yet run on x64 or the ARM64 tablet" (`MvpPlan.md:41` to `:62`).
+- **The continuous system map** is built, with the owner's answers after its fourth pull request (D226 to D232). Its hardware pass, H1 to H9, has no result recorded ([Playtests/SystemMapHardware.md](Playtests/SystemMapHardware.md)).
+- **Nobody has played.** No date is set for G0. G1B has a pass row and no debrief questions.
+
+## 2. Decided on 14 December 2026
+
+The owner answered the review's first eleven questions and three more. Each is a row of the log. Until item N-01 carries a statement to the home named here, this section is where it is stated.
+
+| Decision | The rule | Its home |
+|---|---|---|
+| D263 | G1B's empty visits are read from SB.12's logs. | `MvpPlan.md` section 15 |
+| D264 | The gates' report prints the player's answers to "Did you want this visit?" and who began each order, beside D158's count. Nothing becomes a pass criterion. | `Overhaul.md` 2.12, at D158 |
+| D265 | Offers stay in sight in a group of their own, leave "N need you", and lose the threat's colour. Amends D170. | `Overhaul.md` 2.14, at D170 |
+| D266 | The Lab lists an item only once its rule exists. Claims, and finds met with no research under way, leave the stream after G1B. | `Overhaul.md`, at the research tree and at D120 |
+| D267 | The colony's raid stands as decided through G1B, and the gate's logs are read for who was away. A governor taking an unanswered request for Defences after twelve hours is placed after G1B. | `Overhaul.md` 3.1, "What stays open" |
+| D268 | A run goes on past day 28. A page names two candidate aims, the raiders' base and Tessaly Reach, and the choice is made when G1B closes. | `Game/After-Stage-B.md` |
+| D269 | A topic page says what the rule is; the log says that it was decided, when and by which numbers; an ADR says how the build does it. An amended statement is rewritten to the rule as it stands. | `Design/README.md` |
+| D270 | A leader's reading is a state of its own until the owner confirms it. D247, D255 and D256 are in it. | `Design/README.md`; `GameDesign.md`, "How to read it" |
+| D271 | D40 is provisional until the stage after B builds its first operation; D55 until a headless run of an adversarial raid plan; D54 and D56 on the scripted nights. | `GameDesign.md`, at each |
+| D272 | Open question 18 is asked of Valen by a headless run with a governed colony at Tessaly Reach, the delay on and off. | `GameDesign.md`, open question 18 |
+| D273 | "Operations" in the documents; a review keeps three files; `Overhaul.md` takes no section after 2.19. | `Design/README.md` |
+| D274 | The story is a mystery that play uncovers. | `Game/Story.md` |
+| D275 | Before the cut the story adds a premise, one planted question and a debrief question, as text only. | `Game/Story.md` |
+| D276 | This file is the one live plan. Q-12 to Q-20 are answered at the gates. | here |
+
+## 3. Band N: now, in documents and tools
+
+Nothing here changes the game. The first three come before the run starts, because they are what a tester is told and what the gates are judged by.
+
+| Item | What | From | Reaches | Needs | State |
+|---|---|---|---|---|---|
+| N-01 | The decisions of section 2 carried to their homes: the statements at D158, D170, D141, D150's raid and the research tree; the tests named at D40, D54, D55 and D56; open question 18; the fourth state | D263 to D272; P-17 | documents | | open |
+| N-02 | Both gates whole in `MvpPlan.md` section 15: who plays, the build, what is logged, pass, change of course, what is measured and is not a criterion. G1B's debrief questions written for the first time. G0's debrief gains the act-by question and the story's | P-19; D263, D264, D268, D275 | documents | | open |
+| N-03 | The story's premise chosen by the owner from the candidates in `Game/Story.md` | D274, D275 | the owner | | open |
+| N-04 | `Game/After-Stage-B.md`: the run goes on; the two aims; the three answers G1B is made to give; raids that recur stay set aside | P-14; D268 | documents | N-03, since the aims carry the story | open |
+| N-05 | `Build/CheckDesign.py`, reporting only, on the Linux job: numbers, references, no range of decisions in a head. With it, once, the report of the amendment marks | P-18, step 1 | tools | | open |
+| N-06 | `Design/README.md`: the map, the order of authority, how a decision is recorded, the states, the names. The same write path in `AGENTS.md` section 6 and `CLAUDE.md`. Nine stale sides corrected, D148's statement completed, 14 marks and 41 dead paths mended. The checker then fails the build | P-18, step 2; D269, D270, D273 | documents | N-05 | open |
+| N-07 | The open list pruned: six entries marked with what answered them; the overhaul's siege and report rules carried into `GameDesign.md` 5 to 7; D152 against D51 recorded as a trade | P-17 | documents | N-01 | open |
+| N-08 | The pacing model: the crash at `Model.py:888` mended; the classes of a visit printed beside D158's count | P-01; defect | tools | | open |
+| N-09 | The headless run at Tessaly Reach | P-16; D272 | tools | N-08 | open |
+| N-10 | D247, D255 and D256 put to the owner, each with its text | D270 | the owner | | open |
+
+## 4. Band C: before G0's build is cut
+
+None of these changes the save. The order is the producer's from the review, and C-01 leads because a week logged without it cannot be split afterwards. C-03 and C-05 change one function and go in one after the other.
+
+| Item | What | From | Reaches | Needs | State |
+|---|---|---|---|---|---|
+| C-01 | The run's log says for every order whether a card or the player began it; `Tools/G0Report` reads that and the answers to "Did you want this visit?" | P-01; D264 | the run's log, tools | | open |
+| C-02 | The preview gains a scenario with a held colony and one at day 14; its README's line 60 is corrected; the two shots that stop are mended | P-21; defects | tools | | open |
+| C-03 | "Next news" counts ships' landings and a founding's first report. The phone's folded bar reads the count and the next news. A ship's tag gives its destination and hour. The expedition says what it lacks | P-03; D50 | screens | C-02 | open |
+| C-04 | The three hints open on the action they name; the phone's Lab sheet draws every branch | P-13 | screens | | open |
+| C-05 | Offers in a group of their own, uncounted | P-04; D265 | screens | C-01, C-03 | open |
+| C-06 | The siege's card for its whole length, and one for the recovery; the raid in words on the map | P-08; D163 | screens | | open |
+| C-07 | A line for a survey's result and for a settler's landing | P-06 | screens | | open |
+| C-08 | The raid that never came: a lost contact is not read as inbound (D55 as amended) | defect | the core | before the cut, or not until G1B has closed | open |
+| C-09 | The threat's sheet says what each answer needs and costs; standing orders have a place at rest | P-12 | screens | | open |
+| C-10 | The Lab lists only the items whose rule exists | P-02; D266 | screens | | open |
+| C-11 | The story's premise at the first sitting, and its one planted line in the words C-06 gives the first inbound raid (`Game/Story.md`, section 6) | D275 | screens, text only | N-03, C-06 | open |
+| C-12 | The owner's runs, which only the owner can do: the first week on x64 and on the ARM64 tablet; the review of the 3D view; H1 to H9 written into `Playtests/SystemMapHardware.md`; stage B's parts that read "not yet run"; the look on the device and the red's contrast (D207) | `MvpPlan.md:12`, `:13`, `:17`, `:79`; `UIImprovementReview.md:85`, `:87`; P-21 | the owner, hardware | | open |
+| C-13 | The cut: the build G0 is played on is fixed, SB.2's fixture is written by it, and a newcomer is found | `MvpPlan.md:14`, `:15`; D142, D237 | the build | everything above that is going in | open |
+
+**The floor.** If the cut cannot wait for all of band C, five items carry most of what the review found: N-02, C-01, C-03, C-04 and C-05. C-06 comes next, because D172 tunes the siege from the logs of players who were besieged, and they should be reading a labelled screen.
+
+## 5. Band G: the gates
+
+Nothing goes into the build between G0's first day and G1B's close.
+
+| Item | What | Read for | State |
+|---|---|---|---|
+| G-01 | G0: week 1, the owner and at least one newcomer on the hints alone | Its pass and change of course (`MvpPlan.md:168`); the lines of D264 | open |
+| G-02 | G0's debrief | Q-12, the hints after the first sitting (D252); whether the tutorial comes next (D174); "what did you want to find out?"; the siege's tuning (D172); SB.1's retune | open |
+| G-03 | G1B: the same run to day 28 | Its pass; D158; who was away between day 24 and day 26 (D267); whether the freighter earned its place; the three answers for the aim | open |
+| G-04 | G1B's close | The owner answers Q-13 to Q-20 and the story's open points. Bands A and S are then put in order on the answers | open |
+
+## 6. Band A: after G1B
+
+The first build after the gates. Its order is settled at G-04; the dependencies are fixed.
+
+| Item | What | From | Reaches | Needs | State |
+|---|---|---|---|---|---|
+| A-01 | A governor takes a request for Defences left unanswered for twelve hours, and reports it "answered by your governor: keep or change" | P-10; D267 | the core, the save | G-03's logs | open |
+| A-02 | A record the client keeps beside the save, with its ADR | Q-15; `UIImprovementReview.md:90` | a new file format | Q-15 | open |
+| A-03 | What changed since the last visit: an hour on each line, "Since Wed 19:20", one line on arrival, a mark lit once | P-05 | screens | A-02 | open |
+| A-04 | The chronicle, as one page | P-15; D48 | screens | A-02 | open |
+| A-05 | The story's discoveries: the rule of a discovery, the first set written, leads drawn on the map | D274 | screens; the core if a lead is an order | A-04, N-03 | open |
+| A-06 | The offers that do nothing leave the stream, or become the leads of A-05 | P-02; D266 | the core | G-04 | open |
+| A-07 | Cradle keeps a day; a level drawn as a shape only if that is not enough. With it, whether the day side shows growth | P-07, P-09; `UIImprovementReview.md:99` | screens | Q-16; after C-12 | open |
+| A-08 | What fought in a raid, told; a contact drawn on the Outpost | P-06, P-08 | the save | Q-17 | open |
+| A-09 | The phone's Operations as a sheet behind its bar; the ships panel folded when it says only "NONE" | F2-21; `UIImprovementReview.md:88` | screens | Q-18; C-03 | open |
+| A-10 | The pass on art direction, with mockups for the owner | D173 | screens | see section 8 | open |
+| A-11 | The log moves to `Design/DecisionLog.md` with a State and a Home for every row | P-18, step 4 | documents | N-06 | open |
+| A-12 | The pages for governors and colonies, and for economy and supply | P-20 | documents | A-11 | open |
+| A-13 | A warning before a store fills; staffing shown where it binds; the hint folded into the first decision | `UIImprovementReview.md:97`, `:98`, `:100` | the core for the first; screens | Q-12 for the third | open |
+| A-14 | A headless run of an adversarial raid plan | D271 | tools | N-08 | open |
+
+## 7. Band S: the stage after B
+
+Designed after G-04, on pages under `Design/Game/` (D273), with its gate written before it is built, as G0's and G1B's were. The producer's estimate for a stage of this size is ten to fifteen pull requests.
+
+| Item | What | From | Needs | State |
+|---|---|---|---|---|
+| S-01 | The aim, and the gate that tests it | Q-13; D268 | G-04, N-09 | open |
+| S-02 | The first operation a player drafts: an aim, a force and thrust, an end, dated expectations | D40, D271 | S-01 | open |
+| S-03 | A row on the send sheet for each thrust researched; the Drive branch returns to the Lab with its rule | P-11; Q-19; D266 | S-01 | open |
+| S-04 | The story's further rings: the raiders' base and Tessaly Reach | D274 | S-01, A-05 | open |
+| S-05 | A figure for "attendance does not pay" and for absence, printed by the model | Q-14 | N-08 | open |
+| S-06 | Quiet hours, and then whether the game may send one notice | P-22; Q-20 | | open |
+| S-07 | What stage B left out by decision, weighed again: several colonies (D143), upkeep (D161), the escort (D149) | F2-14 | S-01 | open |
+
+## 8. The decisions still to come
+
+| When | Question | What waits for it |
+|---|---|---|
+| Now | The story's premise (N-03) | N-04, C-11 |
+| Now | D247, D255 and D256 confirmed or changed (N-10) | A-11 |
+| Now, and new | D173 places the art pass "between G0 and B". D237 left no such place. Proposed: it is A-10, the first work after G1B | A-10 |
+| G0's debrief | Q-12, the hints; and whether the tutorial comes next (D174) | A-13 |
+| G1B's close | Q-13, the aim and its gate | S-01 to S-04, S-07 |
+| G1B's close | Q-14, the figures for D121 and for absence | S-05 |
+| G1B's close | Q-15, the record beside the save | A-02 to A-05 |
+| G1B's close | Q-16, Cradle's day; Q-17, a contact on the Outpost; Q-18, the phone's Outpost | A-07, A-08, A-09 |
+| G1B's close | Whether the hollow offers leave the stream or become leads | A-06 |
+| G1B's close | The story's open points (`Game/Story.md`, section 9) | A-05, S-04 |
+| The stage after B | Q-19, thrust; Q-20, a notice | S-03, S-06 |
+
+The questions are set out, with their options, in [Reviews/2026-12-14/OwnerDecisionBacklog.md](Reviews/2026-12-14/OwnerDecisionBacklog.md).
+
+## 9. What is not in the plan
+
+Set aside after the review's challenge, each with its reason in the review's table of what is not recommended: an offer as a place a ship is sent to for goods, because it pays presence; a time-lapse of the absence; raids that recur on a schedule; a standing hint for idle hands; the seven research items shown as "not yet"; a survey as a licence to found; question 18 closed without a measure.
+
+Left where they are, with no date: the developer's base view (`UIImprovementReview.md:89`), a second theme (`UIImprovementReview.md:91`), the archive and the glossary.

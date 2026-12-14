@@ -1,0 +1,229 @@
+
+== Stage B, to the end of day 28: the checks ==
+(upkeep on; the Mine curve is flatter; the colony's raid has strength 1, launched d24 10:00; temperament steady)
+
+The charter and the founding at Marrow (D144):
+  keen   rushed  : charter d8 01:30; settler built d8 18:00, sent d14 17:00; founded d20 18:03
+  normal rushed  : charter d8 00:00; settler built d11 18:30, sent d17 08:00; founded d23 09:03
+  busy   rushed  : charter d8 02:00; settler built d11 14:00, sent d15 08:00; founded d21 09:03
+  keen   balanced: charter d11 13:30; settler built d11 18:00, sent d13 22:00; founded d19 23:03
+  normal balanced: charter d11 04:00; settler built d11 04:30, sent d13 22:30; founded d19 23:33
+  busy   balanced: charter d11 14:00; settler built d12 14:00, sent d16 08:00; founded d22 09:03
+
+Tessaly beside it: the same settler, sent at the same moment (D144):
+  keen   rushed  : lands d45 12:01, founded d47 12:01: past day 28
+
+The colony at the end of day 28 (D146, D147):
+  keen   rushed  : Command 4, Defences 2, Habitat 6, Ice works 6, Mine 6; 23 levels built, first Mine d20 18:11; makes 12/5 a day; stores 50/36; lost above the limit 0/0
+  normal rushed  : Command 2, Defences 4, Habitat 4, Ice works 4, Mine 4; 17 levels built, first Mine d23 09:11; makes 10/4 a day; stores 46/30; lost above the limit 0/0
+  busy   rushed  : Command 3, Defences 2, Habitat 5, Ice works 6, Mine 6; 21 levels built, first Mine d21 09:11; makes 12/5 a day; stores 50/33; lost above the limit 0/0
+  keen   balanced: Command 4, Defences 2, Habitat 6, Ice works 6, Mine 6; 23 levels built, first Mine d19 23:11; makes 12/5 a day; stores 51/46; lost above the limit 0/0
+  normal balanced: Command 4, Defences 2, Habitat 6, Ice works 6, Mine 6; 23 levels built, first Mine d19 23:41; makes 12/5 a day; stores 59/39; lost above the limit 0/0
+  busy   balanced: Command 3, Defences 3, Habitat 5, Ice works 5, Mine 5; 20 levels built, first Mine d22 09:11; makes 11/4 a day; stores 43/31; lost above the limit 0/0
+
+The freighter and convoys (D148, SB.4):
+  keen   rushed  : freighter d18 17:30; home rule keep 4 days; convoys: none landed; home output lost above its limit from day 8: 0/0; flights paid 1.1 propellant
+  normal rushed  : freighter d19 16:00; home rule keep 4 days; convoys: none landed; home output lost above its limit from day 8: 0/0; flights paid 0.0 propellant
+  busy   rushed  : freighter d19 04:00; home rule keep 4 days; convoys: none landed; home output lost above its limit from day 8: 0/0; flights paid 0.0 propellant
+  keen   balanced: freighter d16 06:00; home rule keep 4 days; convoys: home->Marrow d24 18:51-d28 19:54 22/8; home output lost above its limit from day 8: 0/0; flights paid 2.3 propellant
+  normal balanced: freighter d17 16:00; home rule keep 4 days; convoys: none landed; home output lost above its limit from day 8: 0/0; flights paid 1.1 propellant
+  busy   balanced: freighter d19 04:00; home rule keep 4 days; convoys: none landed; home output lost above its limit from day 8: 0/0; flights paid 0.0 propellant
+
+The governor's requests (D114), as decisions at a visit:
+  keen   rushed  : project 6 (project changed, project raised); found 1 (refused); reinforcements 1 (sent)
+  normal rushed  : project 7 (project changed, project raised); reinforcements 1 (sent); found 1 (refused)
+  busy   rushed  : project 5 (project changed, project raised); found 1 (refused); reinforcements 1 (sent)
+  keen   balanced: project 6 (project changed, project raised); found 1 (refused); reinforcements 1 (sent)
+  normal balanced: project 6 (project changed, project raised); found 1 (refused); reinforcements 1 (sent)
+  busy   balanced: project 6 (project changed, project raised); reinforcements 1 (sent); found 1 (refused)
+
+The raids (D150):
+  keen   rushed  : Raider scout: Defences 1 to 0, guards lost 0; Raid: Defences 3 to 2, guards lost 0; colony: guard 1 + dug in 1 against 1: the raider refuses battle; reinforcements asked, landed d26 17:10
+  normal rushed  : Raider scout: Defences 1 to 0, guards lost 0; Raid: Defences 3 to 2, guards lost 0; colony: guard 1 + dug in 4 against 1: the raider refuses battle; reinforcements asked, landed d26 17:40
+  busy   rushed  : Raider scout: Defences 1 to 0, guards lost 0; Raid: Defences 0 to 0, guards lost 0; colony: guard 0 + dug in 1 against 1: holds, the defence loses 1 (0 guard), Defences 1 to 0; reinforcements asked, landed d28 01:10
+  keen   balanced: Raider scout: Defences 1 to 0, guards lost 0; Raid: Defences 4 to 4, guards lost 0; colony: guard 1 + dug in 1 against 1: the raider refuses battle; reinforcements asked, landed d26 17:10
+  normal balanced: Raider scout: Defences 2 to 2, guards lost 0; Raid: Defences 4 to 4, guards lost 0; colony: guard 1 + dug in 1 against 1: the raider refuses battle; reinforcements asked, landed d26 17:40
+  busy   balanced: Raider scout: Defences 2 to 2, guards lost 0; Raid: Defences 4 to 4, guards lost 0; colony: guard 0 + dug in 3 against 1: the raider refuses battle; reinforcements asked, landed d27 01:10
+
+Visits by week: decisions, empty visits against D158's ceiling of about 1 in 5, and the longest:
+  keen   rushed  : w1 43 visits, mean 1.0, empty 15 (1 in 2.9), most 4, ~3.3 min; w2 49 visits, mean 0.8, empty 15 (1 in 3.3), most 3, ~2.7 min; w3 49 visits, mean 1.3, empty 16 (1 in 3.1), most 7, ~5.0 min; w4 49 visits, mean 0.9, empty 17 (1 in 2.9), most 3, ~2.8 min
+  normal rushed  : w1 25 visits, mean 1.6, empty 3 (1 in 8.3), most 4, ~3.2 min; w2 28 visits, mean 1.4, empty 3 (1 in 9.3), most 4, ~3.3 min; w3 28 visits, mean 1.9, empty 2 (1 in 14.0), most 7, ~5.0 min; w4 28 visits, mean 2.1, empty 2 (1 in 14.0), most 7, ~5.0 min
+  busy   rushed  : w1 12 visits, mean 3.2, empty 0 (1 in inf), most 5, ~3.9 min; w2 14 visits, mean 2.4, empty 0 (1 in inf), most 4, ~3.2 min; w3 14 visits, mean 3.8, empty 0 (1 in inf), most 8, ~5.6 min; w4 14 visits, mean 4.6, empty 0 (1 in inf), most 8, ~5.5 min
+  keen   balanced: w1 43 visits, mean 1.3, empty 13 (1 in 3.3), most 5, ~3.9 min; w2 49 visits, mean 0.8, empty 20 (1 in 2.5), most 3, ~2.7 min; w3 49 visits, mean 1.2, empty 17 (1 in 2.9), most 6, ~4.5 min; w4 49 visits, mean 0.9, empty 19 (1 in 2.6), most 4, ~3.2 min
+  normal balanced: w1 25 visits, mean 2.0, empty 2 (1 in 12.5), most 5, ~3.8 min; w2 28 visits, mean 1.4, empty 5 (1 in 5.6), most 4, ~3.2 min; w3 28 visits, mean 2.1, empty 1 (1 in 28.0), most 7, ~5.0 min; w4 28 visits, mean 1.5, empty 2 (1 in 14.0), most 4, ~3.3 min
+  busy   balanced: w1 12 visits, mean 4.2, empty 0 (1 in inf), most 8, ~5.5 min; w2 14 visits, mean 2.6, empty 0 (1 in inf), most 4, ~3.2 min; w3 14 visits, mean 3.7, empty 0 (1 in inf), most 7, ~5.0 min; w4 14 visits, mean 3.8, empty 0 (1 in inf), most 7, ~5.0 min
+
+== normal, rushed: every visit ==
+d1 19:00  11 decisions, 32 taps, ~7.3 min, stores 78/35: Cradle: Shipyard 1; Cradle: Lab 1; Survey ship; Cradle: Array 1; Settler ship; Guard ship; Cradle: Mine 2; Standing answer for unknown ships; Cradle: Lab 2; Survey ship: Veil, then Marrow at 0.1 g; Cradle: Shipyard 2
+d1 22:30  1 decisions, 3 taps, ~1.6 min, stores 73/34: Cradle: Command 2
+d2 08:00  3 decisions, 8 taps, ~2.7 min, stores 30/21: Survey find: taken; Freighter; Settler  [waiting on goods: Cradle: Lab 3, Cradle: Defences 1, Cradle: Ice works 2, Cradle: Mine 3, Cradle: Array 2]
+d2 12:30  2 decisions, 5 taps, ~2.1 min, stores 33/20: Derelict: taken; Cradle: Lab 3
+d2 18:00  3 decisions, 7 taps, ~2.7 min, stores 31/18: Body worth claiming: taken; Settler to Veil; Deep array  [waiting on goods: Cradle: Defences 1, Cradle: Habitat 1, Guard ship, Cradle: Ice works 2, Cradle: Mine 3, Cradle: Array 2, Cradle: Command 3]
+d2 22:30  3 decisions, 8 taps, ~2.7 min, stores 33/17: Derelict: taken; Cradle: Defences 1; Cradle: Ice works 2  [waiting on goods: Guard ship]
+d3 08:00  4 decisions, 10 taps, ~3.2 min, stores 37/16: Survey find: taken; Derelict: taken; Cradle: Habitat 1; Cradle: Array 2  [waiting on goods: Cradle: Command 3, Guard ship]
+d3 12:30  1 decisions, 2 taps, ~1.6 min, stores 39/17: Raider scout inbound: answer it  [waiting on goods: Guard ship, Guard ship]
+d3 18:00  1 decisions, 2 taps, ~1.6 min, stores 46/16: Derelict: taken  [waiting on goods: Guard ship, Governor's charter]
+d3 22:30  1 decisions, 2 taps, ~1.6 min, stores 47/17: Survey find: taken  [waiting on goods: Guard ship, Governor's charter]
+d4 08:00  2 decisions, 4 taps, ~2.1 min, stores 50/17: Survey find: declined; Trader's offer, materials: declined  [waiting on goods: Guard ship, Governor's charter]
+d4 12:30  0 decisions, 0 taps, ~1.0 min, stores 52/18: -  [waiting on goods: Guard ship, Governor's charter]
+d4 18:00  1 decisions, 2 taps, ~1.6 min, stores 54/18: Survey find: declined  [waiting on goods: Guard ship, Governor's charter]
+d4 22:30  1 decisions, 2 taps, ~1.6 min, stores 55/19: Derelict: declined  [waiting on goods: Guard ship, Governor's charter]
+d5 08:00  3 decisions, 7 taps, ~2.7 min, stores 35/15: Body worth claiming: taken; Trader's offer, propellant: taken; Governor's charter  [waiting on goods: Guard ship, Low-thrust drive, Charter settler]
+d5 12:30  2 decisions, 7 taps, ~2.2 min, stores 33/15: Veil: Mine 1; Veil: Ice works 1  [waiting on goods: Low-thrust drive, Charter settler, Cradle: Shipyard 3, Cradle: Defences 1, Cradle: Command 3, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3]
+d5 18:00  1 decisions, 2 taps, ~1.6 min, stores 36/16: Derelict: declined  [waiting on goods: Low-thrust drive, Charter settler, Cradle: Shipyard 3, Cradle: Defences 1, Veil: Defences 1, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d5 22:30  1 decisions, 2 taps, ~1.6 min, stores 39/17: Trader's offer, propellant: declined  [waiting on goods: Low-thrust drive, Charter settler, Cradle: Shipyard 3, Cradle: Defences 1, Veil: Defences 1, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d6 08:00  2 decisions, 5 taps, ~2.1 min, stores 40/16: Body worth claiming: taken; Low-thrust drive  [waiting on goods: Charter settler, Cradle: Shipyard 3, Cradle: Defences 1, Veil: Defences 1, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d6 12:30  3 decisions, 7 taps, ~2.7 min, stores 31/18: Survey find: taken; Trader's offer, propellant: taken; Cradle: Shipyard 3  [waiting on goods: Charter settler, Cradle: Defences 1, Veil: Defences 1, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d6 18:00  0 decisions, 0 taps, ~1.0 min, stores 34/19: -  [waiting on goods: Charter settler, Cradle: Defences 1, Veil: Defences 1, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d6 22:30  1 decisions, 2 taps, ~1.6 min, stores 42/19: Derelict: taken  [waiting on goods: Charter settler, Cradle: Defences 1, Veil: Defences 1, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d7 08:00  2 decisions, 4 taps, ~2.1 min, stores 53/16: Survey find: taken; Trader's offer, materials: taken  [waiting on goods: Charter settler, Cradle: Defences 1, Veil: Defences 1, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d7 12:30  0 decisions, 0 taps, ~1.0 min, stores 56/16: -  [waiting on goods: Charter settler, Cradle: Defences 1, Veil: Defences 1, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d7 18:00  1 decisions, 2 taps, ~1.6 min, stores 59/17: Survey find: taken  [waiting on goods: Charter settler, Cradle: Defences 1, Veil: Defences 1, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d7 22:30  1 decisions, 2 taps, ~1.6 min, stores 62/18: Survey find: taken  [waiting on goods: Charter settler, Cradle: Defences 1, Veil: Defences 1, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d8 08:00  2 decisions, 4 taps, ~2.1 min, stores 60/23: Trader's offer, propellant: taken; Body worth claiming: taken  [waiting on goods: Charter settler, Cradle: Defences 1]
+d8 12:30  0 decisions, 0 taps, ~1.0 min, stores 63/23: -  [waiting on goods: Charter settler, Cradle: Defences 1]
+d8 18:00  1 decisions, 2 taps, ~1.6 min, stores 65/24: Body worth claiming: taken  [waiting on goods: Charter settler, Cradle: Defences 1]
+d8 22:30  1 decisions, 2 taps, ~1.6 min, stores 68/25: Trader's offer, materials: declined  [waiting on goods: Charter settler, Cradle: Defences 1]
+d9 08:00  2 decisions, 4 taps, ~2.1 min, stores 66/30: Trader's offer, propellant: taken; Body worth claiming: taken  [waiting on goods: Charter settler, Cradle: Defences 1]
+d9 12:30  4 decisions, 11 taps, ~3.3 min, stores 55/24: Raid inbound: answer it; Cradle: Defences 1; Dug-in defences; Picket buoy  [waiting on goods: Charter settler]
+d9 18:00  1 decisions, 2 taps, ~1.6 min, stores 57/25: Body worth claiming: taken  [waiting on goods: Charter settler]
+d9 22:30  1 decisions, 2 taps, ~1.6 min, stores 60/26: Survey find: taken  [waiting on goods: Charter settler]
+d10 08:00  2 decisions, 4 taps, ~2.1 min, stores 64/27: Survey find: taken; Body worth claiming: taken  [waiting on goods: Charter settler]
+d10 12:30  2 decisions, 6 taps, ~2.1 min, stores 59/24: Cradle: Defences 2; Hard-burn drive  [waiting on goods: Charter settler]
+d10 18:00  2 decisions, 5 taps, ~2.1 min, stores 60/25: Trader's offer, propellant: declined; Cradle: Defences 3  [waiting on goods: Charter settler]
+d10 22:30  1 decisions, 2 taps, ~1.6 min, stores 68/25: Derelict: taken  [waiting on goods: Charter settler]
+d11 08:00  3 decisions, 7 taps, ~2.7 min, stores 68/26: Body worth claiming: taken; Survey find: taken; Cradle: Defences 4  [waiting on goods: Charter settler]
+d11 12:30  1 decisions, 3 taps, ~1.6 min, stores 31/16: Charter settler
+d11 18:00  1 decisions, 2 taps, ~1.6 min, stores 34/17: Survey find: taken
+d11 22:30  1 decisions, 2 taps, ~1.6 min, stores 37/18: Survey find: taken
+d12 08:00  2 decisions, 5 taps, ~2.1 min, stores 38/19: Survey find: declined; Cradle: Defences 4
+d12 12:30  1 decisions, 2 taps, ~1.6 min, stores 47/15: Trader's offer, materials: taken
+d12 18:00  1 decisions, 2 taps, ~1.6 min, stores 50/16: Derelict: declined
+d12 22:30  1 decisions, 2 taps, ~1.6 min, stores 53/17: Survey find: declined
+d13 08:00  3 decisions, 7 taps, ~2.7 min, stores 52/18: Derelict: declined; Survey find: declined; Cradle: Defences 5
+d13 12:30  0 decisions, 0 taps, ~1.0 min, stores 55/18: -
+d13 18:00  1 decisions, 2 taps, ~1.6 min, stores 52/23: Trader's offer, propellant: taken
+d13 22:30  1 decisions, 2 taps, ~1.6 min, stores 55/24: Trader's offer, propellant: declined
+d14 08:00  2 decisions, 4 taps, ~2.1 min, stores 65/24: Trader's offer, propellant: declined; Derelict: taken
+d14 12:30  0 decisions, 0 taps, ~1.0 min, stores 68/24: -
+d14 18:00  1 decisions, 2 taps, ~1.6 min, stores 71/25: Trader's offer, materials: declined
+d14 22:30  1 decisions, 2 taps, ~1.6 min, stores 74/26: Derelict: declined
+d15 08:00  1 decisions, 2 taps, ~1.6 min, stores 79/27: Derelict: declined
+d15 12:30  1 decisions, 2 taps, ~1.6 min, stores 82/27: Survey find: declined
+d15 18:00  1 decisions, 2 taps, ~1.6 min, stores 85/28: Trader's offer, materials: declined
+d15 22:30  1 decisions, 2 taps, ~1.6 min, stores 88/29: Survey find: declined
+d16 08:00  2 decisions, 4 taps, ~2.1 min, stores 93/30: Survey find: declined; Survey find: declined
+d16 12:30  0 decisions, 0 taps, ~1.0 min, stores 96/30: -
+d16 18:00  1 decisions, 2 taps, ~1.6 min, stores 99/31: Derelict: declined
+d16 22:30  1 decisions, 2 taps, ~1.6 min, stores 101/32: Body worth claiming: taken
+d17 08:00  4 decisions, 10 taps, ~3.2 min, stores 59/20: Charter settler to Marrow, with 40/16; steady governor; grow, project Mine 3, keep 2 days; Body worth claiming: taken; Trader's offer, propellant: taken  [waiting on goods: Survey drone, Freighter, Veil: Defences 1, Cradle: Habitat 2, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d17 12:30  2 decisions, 5 taps, ~2.1 min, stores 52/15: Survey find: declined; Survey drone  [waiting on goods: Running dark, Freighter, Veil: Defences 1, Cradle: Habitat 2, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d17 18:00  0 decisions, 0 taps, ~1.0 min, stores 55/16: -  [waiting on goods: Running dark, Freighter, Veil: Defences 1, Cradle: Habitat 2, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d17 22:30  1 decisions, 2 taps, ~1.6 min, stores 57/16: Body worth claiming: taken  [waiting on goods: Running dark, Freighter, Veil: Defences 1, Cradle: Habitat 2, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d18 08:00  1 decisions, 2 taps, ~1.6 min, stores 62/18: Survey find: taken  [waiting on goods: Running dark, Freighter, Veil: Defences 1, Cradle: Habitat 2, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d18 12:30  2 decisions, 5 taps, ~2.1 min, stores 49/17: Trader's offer, propellant: taken; Running dark  [waiting on goods: Freighter, Veil: Defences 1, Cradle: Habitat 2, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d18 18:00  1 decisions, 2 taps, ~1.6 min, stores 46/22: Trader's offer, propellant: taken  [waiting on goods: Freighter, Veil: Defences 1, Cradle: Habitat 2, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d18 22:30  1 decisions, 2 taps, ~1.6 min, stores 49/22: Trader's offer, propellant: declined  [waiting on goods: Freighter, Veil: Defences 1, Cradle: Habitat 2, Cradle: Command 3, Veil: Mine 2, Veil: Ice works 2, Cradle: Mine 3, Cradle: Ice works 3, Cradle: Array 3, Veil: Command 2]
+d19 08:00  7 decisions, 20 taps, ~5.0 min, stores 31/18: Derelict: taken; Trader's offer, materials: declined; Freighter; Veil: Defences 1; Cradle: Habitat 2; Veil: Mine 2; Cradle: Mine 3  [waiting on goods: Cradle: Command 3, Guard ship]
+d19 12:30  2 decisions, 7 taps, ~2.2 min, stores 30/18: Veil: Ice works 2; Cradle: Ice works 3  [waiting on goods: Cradle: Command 3, Guard ship, Veil: Mine 3, Cradle: Mine 4, Veil: Defences 2, Cradle: Array 3, Veil: Command 2]
+d19 18:00  3 decisions, 9 taps, ~2.7 min, stores 30/19: Survey find: taken; Veil: Mine 3; Veil: Ice works 3  [waiting on goods: Cradle: Command 3, Guard ship, Cradle: Mine 4, Cradle: Ice works 4, Cradle: Array 3]
+d19 22:30  1 decisions, 2 taps, ~1.6 min, stores 33/20: Trader's offer, propellant: declined  [waiting on goods: Convoy escort, Veil: Habitat 1, Cradle: Command 3, Guard ship, Cradle: Mine 4, Cradle: Ice works 4, Veil: Mine 4, Veil: Ice works 4, Veil: Defences 2, Cradle: Array 3, Veil: Command 2]
+d20 08:00  2 decisions, 4 taps, ~2.1 min, stores 39/21: Survey find: taken; Body worth claiming: taken  [waiting on goods: Convoy escort, Veil: Habitat 1, Cradle: Command 3, Guard ship, Cradle: Mine 4, Cradle: Ice works 4, Veil: Mine 4, Veil: Ice works 4, Veil: Defences 2, Cradle: Array 3, Veil: Command 2]
+d20 12:30  2 decisions, 7 taps, ~2.2 min, stores 31/17: Convoy escort; Veil: Habitat 1  [waiting on goods: Veil: Command 2, Cradle: Command 3, Guard ship, Cradle: Mine 4, Cradle: Ice works 4, Veil: Mine 4, Veil: Ice works 4, Veil: Defences 2, Cradle: Array 3]
+d20 18:00  3 decisions, 8 taps, ~2.7 min, stores 31/18: Survey find: taken; Cradle: Mine 4; Cradle: Ice works 4  [waiting on goods: Veil: Command 2, Cradle: Command 3, Guard ship, Veil: Mine 4, Veil: Ice works 4, Veil: Defences 2, Cradle: Array 3]
+d20 22:30  2 decisions, 6 taps, ~2.1 min, stores 31/19: Body worth claiming: taken; Veil: Mine 4  [waiting on goods: Veil: Command 2, Cradle: Command 3, Guard ship, Veil: Ice works 4, Veil: Defences 2, Cradle: Mine 5, Cradle: Array 3]
+d21 08:00  6 decisions, 18 taps, ~4.5 min, stores 30/19: Derelict: taken; Veil: Command 2; Veil: Ice works 4; Cradle: Mine 5; Cradle: Ice works 5; Cradle: Habitat 3  [waiting on goods: Cradle: Command 3, Guard ship]
+d21 12:30  1 decisions, 2 taps, ~1.6 min, stores 34/20: Survey find: taken  [waiting on goods: Guard ship]
+d21 18:00  2 decisions, 5 taps, ~2.1 min, stores 37/21: Survey find: taken; Cradle: Array 3  [waiting on goods: Cradle: Command 3, Guard ship]
+d21 22:30  2 decisions, 5 taps, ~2.1 min, stores 37/19: Derelict: taken; Cradle: Command 3  [waiting on goods: Guard ship]
+d22 08:00  2 decisions, 4 taps, ~2.1 min, stores 56/16: Derelict: taken; Trader's offer, materials: taken  [waiting on goods: Relief standing order, Guard ship, Veil: Mine 5, Veil: Ice works 5, Veil: Defences 2, Cradle: Array 4, Veil: Command 3]
+d22 12:30  0 decisions, 0 taps, ~1.0 min, stores 60/17: -  [waiting on goods: Relief standing order, Guard ship, Veil: Mine 5, Veil: Ice works 5, Veil: Defences 2, Cradle: Array 4, Veil: Command 3]
+d22 18:00  1 decisions, 2 taps, ~1.6 min, stores 65/19: Derelict: declined  [waiting on goods: Relief standing order, Guard ship, Veil: Mine 5, Veil: Ice works 5, Veil: Defences 2, Cradle: Array 4, Veil: Command 3]
+d22 22:30  1 decisions, 2 taps, ~1.6 min, stores 68/20: Body worth claiming: taken  [waiting on goods: Relief standing order, Guard ship, Veil: Mine 5, Veil: Ice works 5, Veil: Defences 2, Cradle: Array 4, Veil: Command 3]
+d23 08:00  6 decisions, 17 taps, ~4.4 min, stores 31/17: Body worth claiming: taken; Derelict: declined; Relief standing order; Guard ship; Veil: Mine 5; Veil: Ice works 5  [waiting on goods: Veil: Defences 2, Cradle: Array 4, Veil: Command 3]
+d23 12:30  3 decisions, 9 taps, ~2.7 min, stores 33/18: Home: keep 4 days, send the rest to Marrow; Marrow: Mine 3 done; a new project?: Mine 4; Veil: Defences 2  [waiting on goods: Cradle: Array 4]
+d23 18:00  2 decisions, 5 taps, ~2.1 min, stores 34/20: Survey find: taken; Cradle: Array 4  [waiting on goods: Veil: Command 3]
+d23 22:30  4 decisions, 11 taps, ~3.3 min, stores 31/18: Marrow: Mine 4 done; a new project?: Mine 5; Derelict: taken; Veil: Command 3; Cradle: Mine 6  [waiting on goods: Cradle: Ice works 6, Veil: Defences 3, Cradle: Command 4]
+d24 08:00  3 decisions, 9 taps, ~2.7 min, stores 35/20: Trader's offer, propellant: declined; Cradle: Ice works 6; Veil: Defences 3  [waiting on goods: Cradle: Command 4]
+d24 12:30  3 decisions, 6 taps, ~2.6 min, stores 39/19: Marrow: raid of 1 sighted, arriving d26 22:38; send guard ships: one guard sent, lands d26 17:39; Marrow: make Defences 1 the project: yes; Survey find: taken  [waiting on goods: Veil: nothing may be built, Cradle: Command 4]
+d24 18:00  3 decisions, 7 taps, ~2.7 min, stores 35/18: Marrow: Defences 1 done; a new project?: Defences 2; Survey find: taken; Cradle: Command 4  [waiting on goods: Veil: nothing may be built]
+d24 22:30  1 decisions, 2 taps, ~1.6 min, stores 39/19: Survey find: taken  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d25 08:00  2 decisions, 4 taps, ~2.1 min, stores 48/22: Marrow: Defences 2 done; a new project?: Defences 3; Trader's offer, propellant: declined  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d25 12:30  1 decisions, 2 taps, ~1.6 min, stores 58/22: Derelict: taken  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d25 18:00  4 decisions, 12 taps, ~3.3 min, stores 48/22: Survey find: taken; Veil: Mine 6; Veil: Ice works 6; Veil: Command 4  [waiting on goods: Cradle: nothing may be built]
+d25 22:30  3 decisions, 8 taps, ~2.7 min, stores 47/23: Marrow: Defences 3 done; a new project?: Defences 4; Body worth claiming: taken; Veil: Defences 4  [waiting on goods: Cradle: nothing may be built]
+d26 08:00  1 decisions, 2 taps, ~1.6 min, stores 61/25: Derelict: taken  [waiting on goods: Cradle: nothing may be built]
+d26 12:30  1 decisions, 2 taps, ~1.6 min, stores 66/26: Survey find: taken  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d26 18:00  2 decisions, 4 taps, ~2.1 min, stores 65/32: Marrow: Defences 4 done; a new project?: Defences 5; Trader's offer, propellant: taken  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d26 22:30  1 decisions, 2 taps, ~1.6 min, stores 69/33: Body worth claiming: taken  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d27 08:00  7 decisions, 19 taps, ~5.0 min, stores 59/32: Marrow: permission to found on the group's second body (D160): refused, one colony for now; Derelict: taken; Derelict: taken; Cradle: Mine 7; Cradle: Ice works 7; Veil: Defences 5; Cradle: Command 5
+d27 12:30  0 decisions, 0 taps, ~1.0 min, stores 64/34: -  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d27 18:00  1 decisions, 2 taps, ~1.6 min, stores 74/34: Derelict: taken  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d27 22:30  1 decisions, 2 taps, ~1.6 min, stores 84/35: Derelict: taken  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d28 08:00  3 decisions, 9 taps, ~2.7 min, stores 90/37: Derelict: taken; Veil: Mine 7; Veil: Ice works 7  [waiting on goods: Cradle: nothing may be built]
+d28 12:30  1 decisions, 2 taps, ~1.6 min, stores 95/38: Survey find: declined  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d28 18:00  1 decisions, 2 taps, ~1.6 min, stores 100/40: Derelict: declined  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+d28 22:30  1 decisions, 2 taps, ~1.6 min, stores 99/46: Trader's offer, propellant: taken  [waiting on goods: Cradle: nothing may be built, Veil: nothing may be built]
+
+== Stage B: the owner's settings, normal pattern ==
+
+The colony raid's strength (D150), against what the colony does:
+  strength 1, cautious rushed  : guard 1 + dug in 4 against 1: the raider refuses battle
+  strength 1, cautious balanced: guard 1 + dug in 1 against 1: the raider refuses battle
+  strength 1, steady   rushed  : guard 1 + dug in 4 against 1: the raider refuses battle
+  strength 1, steady   balanced: guard 1 + dug in 1 against 1: the raider refuses battle
+  strength 1, bold     rushed  : guard 1 + dug in 4 against 1: the raider refuses battle
+  strength 1, bold     balanced: guard 1 + dug in 1 against 1: the raider refuses battle
+  strength 2, cautious rushed  : guard 1 + dug in 4 against 2: the raider refuses battle
+  strength 2, cautious balanced: guard 1 + dug in 1 against 2: holds, the defence loses 1 (1 guard), Defences 1 to 1
+  strength 2, steady   rushed  : guard 1 + dug in 4 against 2: the raider refuses battle
+  strength 2, steady   balanced: guard 1 + dug in 1 against 2: holds, the defence loses 1 (1 guard), Defences 1 to 1
+  strength 2, bold     rushed  : guard 1 + dug in 4 against 2: the raider refuses battle
+  strength 2, bold     balanced: guard 1 + dug in 1 against 2: holds, the defence loses 1 (1 guard), Defences 1 to 1
+  strength 3, cautious rushed  : guard 1 + dug in 4 against 3: the raider refuses battle
+  strength 3, cautious balanced: siege: guard 1 + dug in 1 against 3, siege; relieved d26 22:39 by 1 guard
+  strength 3, steady   rushed  : guard 1 + dug in 4 against 3: the raider refuses battle
+  strength 3, steady   balanced: siege: guard 1 + dug in 1 against 3, siege; relieved d26 22:39 by 1 guard
+  strength 3, bold     rushed  : guard 1 + dug in 4 against 3: the raider refuses battle
+  strength 3, bold     balanced: siege: guard 1 + dug in 1 against 3, siege; relieved d26 22:39 by 1 guard
+
+Without Defences and without reinforcements (D150's other half): the bold governor, the raid alone:
+  strength 1: against nothing no defender; Defences 1 holds, at a cost; one guard holds, at a cost; Defences 2 holds whole; a guard and Defences 1 holds whole
+  strength 2: against nothing no defender; Defences 1 siege; one guard siege; Defences 2 holds, at a cost; a guard and Defences 1 holds, at a cost
+  strength 3: against nothing no defender; Defences 1 siege; one guard siege; Defences 2 siege; a guard and Defences 1 siege
+
+The Mine curve from day 8 (D153): home materials a day, and module levels at home, on days 14 and 28:
+  A        rushed  : 28 a day at day 28; home levels 23 at day 14, 56 at day 28; colony levels 18
+  A        balanced: 32 a day at day 28; home levels 31 at day 14, 64 at day 28; colony levels 24
+  flatter  rushed  : 24 a day at day 28; home levels 23 at day 14, 55 at day 28; colony levels 18
+  flatter  balanced: 26 a day at day 28; home levels 31 at day 14, 63 at day 28; colony levels 24
+  flat     rushed  : 18 a day at day 28; home levels 23 at day 14, 52 at day 28; colony levels 20
+  flat     balanced: 20 a day at day 28; home levels 31 at day 14, 63 at day 28; colony levels 22
+
+What the founding waits on: home propellant above the reserve at each day's first visit, from the charter, against the settler's send of 17.1:
+  rushed  : d8 8, d9 15, d10 12, d11 11, d12 4, d13 3, d14 9, d15 12, d16 15, d17 5, d18 3, d19 3; net propellant at day 28 +7.8 a day
+  balanced: d11 8, d12 13, d13 14, d14 4, d15 5, d16 5, d17 1, d18 6, d19 5, d20 11, d21 12, d22 14; net propellant at day 28 +9.8 a day
+
+D154 as it stood, B to day 21 with the colony raid launched on day 19 at 10:00, for comparison:
+  keen   rushed  : founded d20 18:03; convoys landed 0; colony raid: guard 0 + dug in 3 against 1: the raider refuses battle
+  keen   balanced: founded d19 23:03; convoys landed 0; colony raid: guard 0 + dug in 3 against 1: the raider refuses battle
+  normal rushed  : founded not founded; convoys landed 0; colony raid: no colony when it lands
+  normal balanced: founded d19 23:33; convoys landed 0; colony raid: guard 0 + dug in 3 against 1: the raider refuses battle
+  busy   rushed  : founded d21 09:03; convoys landed 0; colony raid: guard 0 + dug in 1 against 1: holds, the defence loses 1 (0 guard), Defences 1 to 0
+  busy   balanced: founded not founded; convoys landed 0; colony raid: no colony when it lands
+
+The colony's cargo (D146): its first Mine, and its levels at day 28:
+  40/16 rushed  : first Mine d23 09:11, 18 levels, stores 46/30
+  40/16 balanced: first Mine d19 23:41, 24 levels, stores 59/39
+  40/20 rushed  : first Mine d23 13:41, 18 levels, stores 44/33
+  40/20 balanced: first Mine d20 09:11, 24 levels, stores 54/41
+  30/16 rushed  : first Mine never, 1 levels, stores 45/20
+  30/16 balanced: first Mine d25 10:43, 18 levels, stores 32/33
+  50/25 rushed  : first Mine d24 19:11, 18 levels, stores 42/35
+  50/25 balanced: first Mine d21 09:11, 24 levels, stores 55/45
+
+The home's supply rule (D148): home output lost above the limit from day 8, with and without it:
+  none rushed  : lost 0/0; convoys from home 0
+  none balanced: lost 0/0; convoys from home 0
+  rule rushed  : lost 0/0; convoys from home 0
+  rule balanced: lost 0/0; convoys from home 0

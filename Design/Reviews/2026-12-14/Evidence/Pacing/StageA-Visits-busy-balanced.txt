@@ -1,0 +1,223 @@
+
+== busy, balanced: every visit ==
+d1 19:00  11 decisions, 32 taps, ~7.3 min, stores 74/34: Cradle: Shipyard 1; Cradle: Lab 1; Survey ship; Cradle: Array 1; Settler ship; Guard ship; Cradle: Mine 2; Standing answer for unknown ships; Cradle: Shipyard 2; Survey ship: Veil, then Marrow at 0.1 g; Cradle: Command 2
+d2 08:00  4 decisions, 11 taps, ~3.3 min, stores 33/22: Survey find: taken; Deep array; Settler; Cradle: Mine 3
+d2 20:00  8 decisions, 20 taps, ~5.5 min, stores 37/19: Derelict: taken; Body worth claiming: taken; Derelict: taken; Settler to Veil; Low-thrust drive; Cradle: Lab 2; Cradle: Defences 1; Cradle: Mine 4  [waiting on goods: Guard ship]
+d3 08:00  6 decisions, 16 taps, ~4.4 min, stores 35/15: Survey find: taken; Derelict: taken; Dug-in defences; Cradle: Habitat 1; Cradle: Ice works 2; Cradle: Array 2  [waiting on goods: Cradle: Command 3, Guard ship]
+d3 20:00  3 decisions, 6 taps, ~2.6 min, stores 45/15: Raider scout inbound: answer it; Derelict: taken; Survey find: taken  [waiting on goods: Guard ship, Guard ship, Freighter]
+d4 08:00  2 decisions, 4 taps, ~2.1 min, stores 50/16: Survey find: taken; Trader's offer, materials: declined  [waiting on goods: Guard ship, Freighter]
+d4 20:00  2 decisions, 5 taps, ~2.1 min, stores 53/17: Survey find: declined; Cradle: Defences 2  [waiting on goods: Guard ship, Freighter]
+d5 08:00  5 decisions, 12 taps, ~3.8 min, stores 39/16: Derelict: declined; Body worth claiming: taken; Trader's offer, propellant: taken; Freighter; Picket buoy  [waiting on goods: Guard ship, Cradle: Defences 3]
+d5 20:00  6 decisions, 17 taps, ~4.4 min, stores 30/21: Derelict: declined; Trader's offer, propellant: taken; Veil: Mine 1; Veil: Ice works 1; Cradle: Ice works 3; Cradle: Mine 5  [waiting on goods: Cradle: Command 3, Guard ship, Cradle: Array 3, Cradle: Defences 3]
+d6 08:00  2 decisions, 5 taps, ~2.1 min, stores 32/19: Body worth claiming: taken; Hard-burn drive  [waiting on goods: Cradle: Lab 3, Veil: Defences 1, Cradle: Command 3, Guard ship, Veil: Mine 2, Veil: Ice works 2, Cradle: Ice works 4, Cradle: Array 3, Cradle: Defences 3, Veil: Command 2, Cradle: Shipyard 3]
+d6 20:00  7 decisions, 19 taps, ~5.0 min, stores 32/18: Survey find: taken; Trader's offer, propellant: declined; Derelict: taken; Cradle: Lab 3; Veil: Defences 1; Veil: Command 2; Cradle: Habitat 2  [waiting on goods: Cradle: Command 3, Guard ship, Cradle: Ice works 4, Cradle: Array 3, Cradle: Defences 3, Cradle: Shipyard 3]
+d7 08:00  4 decisions, 11 taps, ~3.3 min, stores 43/15: Survey find: taken; Trader's offer, materials: taken; Cradle: Array 3; Veil: Defences 2  [waiting on goods: Guard ship]
+d7 20:00  1 decisions, 2 taps, ~1.6 min, stores 52/17: Survey find: taken  [waiting on goods: Governor's charter, Cradle: Command 3, Guard ship, Veil: Mine 2, Veil: Ice works 2, Cradle: Ice works 4, Cradle: Defences 3, Veil: Defences 3, Cradle: Shipyard 3, Cradle: Array 4, Veil: Command 3]
+d8 08:00  3 decisions, 6 taps, ~2.6 min, stores 54/22: Survey find: declined; Trader's offer, propellant: taken; Body worth claiming: taken  [waiting on goods: Governor's charter, Cradle: Command 3, Guard ship, Veil: Mine 2, Veil: Ice works 2, Cradle: Ice works 4, Cradle: Defences 3, Veil: Defences 3, Cradle: Shipyard 3, Cradle: Array 4, Veil: Command 3]
+d8 20:00  3 decisions, 7 taps, ~2.7 min, stores 46/16: Body worth claiming: taken; Trader's offer, materials: declined; Governor's charter  [waiting on goods: Convoy escort, Cradle: Command 3, Guard ship, Veil: Mine 2, Veil: Ice works 2, Cradle: Ice works 4, Cradle: Defences 3, Veil: Defences 3, Cradle: Shipyard 3, Cradle: Array 4, Veil: Command 3]
+d9 08:00  6 decisions, 17 taps, ~4.4 min, stores 32/16: Trader's offer, propellant: taken; Body worth claiming: taken; Convoy escort; Veil: Mine 2; Veil: Ice works 2; Veil: Defences 3  [waiting on goods: Cradle: Command 3, Guard ship, Cradle: Ice works 4, Cradle: Defences 3, Cradle: Shipyard 3, Cradle: Array 4]
+d9 20:00  3 decisions, 7 taps, ~2.7 min, stores 39/18: Raid inbound: answer it; Cradle: Defences 3; Body worth claiming: taken  [waiting on goods: Guard ship, Guard ship]
+d10 08:00  4 decisions, 9 taps, ~3.2 min, stores 44/20: Survey find: taken; Survey find: taken; Body worth claiming: taken; Cradle: Defences 4  [waiting on goods: Guard ship]
+d10 20:00  1 decisions, 2 taps, ~1.6 min, stores 54/22: Trader's offer, propellant: declined  [waiting on goods: Guard ship]
+d11 08:00  4 decisions, 9 taps, ~3.2 min, stores 33/24: Derelict: declined; Body worth claiming: taken; Survey find: taken; Guard ship  [waiting on goods: Cradle: Defences 5]
+d11 20:00  4 decisions, 11 taps, ~3.3 min, stores 31/21: Survey find: taken; Survey find: taken; Survey drone; Veil: Mine 3  [waiting on goods: Cradle: Command 3, Veil: Ice works 3, Cradle: Ice works 4, Veil: Defences 4, Cradle: Shipyard 3, Cradle: Array 4, Cradle: Defences 5, Veil: Command 3]
+d12 08:00  3 decisions, 9 taps, ~2.7 min, stores 30/21: Survey find: taken; Cradle: Command 3; Veil: Ice works 3  [waiting on goods: Veil: Habitat 1, Cradle: Ice works 4, Veil: Mine 4, Veil: Defences 4, Cradle: Shipyard 3, Cradle: Array 4, Cradle: Defences 5, Veil: Command 3]
+d12 20:00  8 decisions, 22 taps, ~5.5 min, stores 36/16: Trader's offer, materials: taken; Derelict: taken; Survey find: taken; Veil: Habitat 1; Cradle: Ice works 4; Veil: Mine 4; Veil: Defences 4; Cradle: Shipyard 3
+d13 08:00  4 decisions, 11 taps, ~3.3 min, stores 43/18: Derelict: declined; Survey find: taken; Veil: Ice works 4; Veil: Mine 5
+d13 20:00  3 decisions, 9 taps, ~2.7 min, stores 36/19: Trader's offer, propellant: taken; Running dark; Veil: Ice works 5  [waiting on goods: Veil: Command 3, Veil: Defences 5]
+d14 08:00  7 decisions, 19 taps, ~5.0 min, stores 34/18: Trader's offer, propellant: declined; Trader's offer, propellant: declined; Derelict: taken; Veil: Command 3; Cradle: Ice works 5; Cradle: Mine 6; Cradle: Array 4  [waiting on goods: Cradle: Command 4, Veil: Defences 5]
+d14 20:00  4 decisions, 11 taps, ~3.3 min, stores 43/17: Trader's offer, materials: taken; Derelict: declined; Cradle: Ice works 6; Veil: Defences 5
+d15 08:00  2 decisions, 5 taps, ~2.1 min, stores 46/18: Derelict: declined; Cradle: Command 4  [waiting on goods: Veil: nothing may be built]
+
+== busy, balanced: each day, at the last visit ==
+day  1 last visit d1 19:00: 6 in flight; next news d1 22:05 (Cradle: Shipyard 2); Cradle queue runs 18 h 55 past it
+          d1 22:05  Cradle: Shipyard 2
+          d1 22:57  Survey ship to Veil
+          d2 07:16  research Settler ship
+          d2 13:55  Cradle: Command 2
+          d2 19:16  research Guard ship
+          d8 23:02  Survey ship at Marrow, as planned
+day  2 last visit d2 20:00: 7 in flight; next news d2 20:54 (Cradle: Lab 2); Cradle queue runs 4 h 08 past it
+          d2 20:54  Cradle: Lab 2
+          d2 21:48  Cradle: Defences 1
+          d3 00:08  Cradle: Mine 4
+          d3 04:55  Settler to Veil
+          d3 05:16  research Deep array
+          d3 17:16  research Low-thrust drive
+          d8 23:02  Survey ship to Marrow
+day  3 last visit d3 20:00: 4 in flight; next news d4 13:16 (research Dug-in defences); Cradle queue runs 0 min past it
+          d4 13:16  research Dug-in defences
+          d5 04:56  Settler founding
+          d5 10:31  Raider scout arrives
+          d8 23:02  Survey ship to Marrow
+day  4 last visit d4 20:00: 4 in flight; next news d4 22:20 (Cradle: Defences 2); Cradle queue runs 2 h 20 past it
+          d4 22:20  Cradle: Defences 2
+          d5 04:56  Settler founding
+          d5 10:31  Raider scout arrives
+          d8 23:02  Survey ship to Marrow
+day  5 last visit d5 20:00: 7 in flight; next news d5 20:08 (Veil: Mine 1); Cradle queue runs 6 h 59 past it
+          d5 20:08  Veil: Mine 1
+          d5 20:16  Veil: Ice works 1
+          d5 20:54  Cradle: Ice works 3
+          d6 02:59  Cradle: Mine 5
+          d6 08:00  research Freighter
+          d7 08:00  research Picket buoy
+          d8 23:02  Survey ship to Marrow
+day  6 last visit d6 20:00: 7 in flight; next news d6 20:54 (Veil: Defences 1); Cradle queue runs 16 h 44 past it
+          d6 20:54  Veil: Defences 1
+          d7 06:00  research Picket buoy
+          d7 11:50  Cradle: Lab 3
+          d7 12:44  Cradle: Habitat 2
+          d7 12:44  Veil: Command 2
+          d8 06:00  research Hard-burn drive
+          d8 23:02  Survey ship to Marrow
+day  7 last visit d7 20:00: 2 in flight; next news d8 02:00 (research Hard-burn drive); Cradle queue runs 0 min past it
+          d8 02:00  research Hard-burn drive
+          d8 23:02  Survey ship to Marrow
+day  8 last visit d8 20:00: 2 in flight; next news d8 23:02 (Survey ship to Marrow); Cradle queue runs 0 min past it
+          d8 23:02  Survey ship to Marrow
+          d11 20:00  research Governor's charter
+day  9 last visit d9 20:00: 4 in flight; next news d10 02:05 (Cradle: Defences 3); Cradle queue runs 6 h 05 past it
+          d10 02:05  Cradle: Defences 3
+          d11 10:31  Raid arrives
+          d11 20:00  research Governor's charter
+          d14 08:00  research Convoy escort
+day 10 last visit d10 20:00: 4 in flight; next news d10 23:50 (Cradle: Defences 4); Cradle queue runs 3 h 50 past it
+          d10 23:50  Cradle: Defences 4
+          d11 10:31  Raid arrives
+          d11 16:00  research Governor's charter
+          d14 04:00  research Convoy escort
+day 11 last visit d11 20:00: 3 in flight; next news d11 20:54 (Veil: Mine 3); Cradle queue runs 0 min past it
+          d11 20:54  Veil: Mine 3
+          d13 22:00  research Convoy escort
+          d16 10:00  research Survey drone
+day 12 last visit d12 20:00: 8 in flight; next news d12 20:21 (Veil: Habitat 1); Cradle queue runs 3 d 0 h past it
+          d12 20:21  Veil: Habitat 1
+          d12 22:41  Veil: Mine 4
+          d13 14:31  Veil: Defences 4
+          d13 18:00  research Convoy escort
+          d14 01:00  Cradle: Command 3
+          d14 03:20  Cradle: Ice works 4
+          d15 20:20  Cradle: Shipyard 3
+          d16 06:00  research Survey drone
+day 13 last visit d13 20:00: 7 in flight; next news d13 22:56 (Veil: Mine 5); Cradle queue runs 2 d 0 h past it
+          d13 22:56  Veil: Mine 5
+          d14 01:00  Cradle: Command 3
+          d14 03:20  Cradle: Ice works 4
+          d14 05:01  Veil: Ice works 5
+          d15 20:20  Cradle: Shipyard 3
+          d16 04:00  research Survey drone
+          d18 16:00  research Running dark
+day 14 last visit d14 20:00: 8 in flight; next news d15 05:55 (Cradle: Mine 6); Cradle queue runs 1 d 13 h past it
+          d15 05:55  Cradle: Mine 6
+          d15 18:00  Cradle: Shipyard 3
+          d16 01:00  Veil: Command 3
+          d16 04:00  research Survey drone
+          d16 09:50  Cradle: Ice works 6
+          d16 22:55  Cradle: Array 4
+          d17 18:00  Veil: Defences 5
+          d18 16:00  research Running dark
+day 15 last visit d15 08:00: 8 in flight; next news d15 18:00 (Cradle: Shipyard 3); Cradle queue runs 1 d 14 h past it
+          d15 18:00  Cradle: Shipyard 3
+          d16 01:00  Veil: Command 3
+          d16 04:00  research Survey drone
+          d16 09:50  Cradle: Ice works 6
+          d16 22:55  Cradle: Array 4
+          d17 18:00  Veil: Defences 5
+          d18 02:50  Cradle: Command 4
+          d18 16:00  research Running dark
+
+== The checks ==
+
+D50, the first session (19:00), balanced order, normal pattern:
+  due d1 22:05 (in 3 h 05): Cradle: Shipyard 2
+  due d1 22:57 (in 3 h 58): Survey ship to Veil
+  due d1 22:59 (in 3 h 59): Cradle: Defences 1
+  due d2 07:16 (in 12 h 16): research Settler ship
+  due d2 19:16 (in 1 d 0 h): research Guard ship
+  due d8 23:02 (in 7 d 4 h): Survey ship at Marrow, as planned
+  decisions: 11; standing answer set: True
+
+Raider scout of strength 1: launched d3 10:00, light at Cradle d3 10:04, arrives d5 10:31: 2 d 0 h of warning
+  keen   rushed  : first visit after the sighting d3 12:00, 1 d 22 h before arrival; at arrival: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0
+  normal rushed  : first visit after the sighting d3 12:30, 1 d 22 h before arrival; at arrival: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0
+  busy   rushed  : first visit after the sighting d3 20:00, 1 d 14 h before arrival; at arrival: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0
+  keen   balanced: first visit after the sighting d3 12:00, 1 d 22 h before arrival; at arrival: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0
+  normal balanced: first visit after the sighting d3 12:30, 1 d 22 h before arrival; at arrival: guard 0 + dug in 2 against 1: the raider refuses battle and goes home, nothing lost
+  busy   balanced: first visit after the sighting d3 20:00, 1 d 14 h before arrival; at arrival: guard 0 + dug in 2 against 1: the raider refuses battle and goes home, nothing lost
+  The harm (D136): Defences after the fight, and when they stood again at the level they had:
+  keen   rushed  : Defences 1 to 0, back at 1 d5 22:54; Defences 3 at the next raid, guards lost 0; stores at arrival 39/16; materials on Defences after it, to the next raid: 8
+  normal rushed  : Defences 1 to 0, back at 1 d6 08:54; Defences 2 at the next raid, guards lost 0; stores at arrival 36/15; materials on Defences after it, to the next raid: 8
+  busy   rushed  : Defences 1 to 0, back at 1 d6 08:54; Defences 3 at the next raid, guards lost 0; stores at arrival 33/17; materials on Defences after it, to the next raid: 12
+  keen   balanced: Defences 1 to 0, back at 1 d5 22:54; Defences 4 at the next raid, guards lost 0; stores at arrival 40/18; materials on Defences after it, to the next raid: 12
+  normal balanced: no level lost; Defences 2 at the next raid, guards lost 0; stores at arrival 36/19; materials on Defences after it, to the next raid: 4
+  busy   balanced: no level lost; Defences 4 at the next raid, guards lost 0; stores at arrival 40/16; materials on Defences after it, to the next raid: 12
+
+Raid of strength 2: launched d9 10:00, light at Cradle d9 10:04, arrives d11 10:31: 2 d 0 h of warning
+  keen   rushed  : first visit after the sighting d9 12:00, 1 d 22 h before arrival; at arrival: guard 0 + dug in 3 against 2: the raider loses 1 and falls back, the defence loses 1 (0 guard, 1 dug in): Defences 3 to 2
+  normal rushed  : first visit after the sighting d9 12:30, 1 d 22 h before arrival; at arrival: guard 0 + dug in 2 against 2: the raider loses 1 and falls back, the defence loses 1 (0 guard, 1 dug in): Defences 2 to 1
+  busy   rushed  : first visit after the sighting d9 20:00, 1 d 14 h before arrival; at arrival: guard 0 + dug in 3 against 2: the raider loses 1 and falls back, the defence loses 1 (0 guard, 1 dug in): Defences 3 to 2
+  keen   balanced: first visit after the sighting d9 12:00, 1 d 22 h before arrival; at arrival: guard 1 + dug in 4 against 2: the raider refuses battle and goes home, nothing lost
+  normal balanced: first visit after the sighting d9 12:30, 1 d 22 h before arrival; at arrival: guard 1 + dug in 2 against 2: the raider loses 1 and falls back, the defence loses 1 (1 guard, 0 dug in): Defences 2 to 2
+  busy   balanced: first visit after the sighting d9 20:00, 1 d 14 h before arrival; at arrival: guard 0 + dug in 4 against 2: the raider refuses battle and goes home, nothing lost
+  The harm (D136): Defences after the fight, and when they stood again at the level they had:
+  keen   rushed  : Defences 3 to 2, back at 3 d12 15:35, guards lost 0; stores at arrival 34/26; materials on Defences after it, to day 15: 26
+  normal rushed  : Defences 2 to 1, back at 2 d12 12:25, guards lost 0; stores at arrival 38/24; materials on Defences after it, to day 15: 26
+  busy   rushed  : Defences 3 to 2, back at 3 d11 11:50, guards lost 0; stores at arrival 51/20; materials on Defences after it, to day 15: 18
+  keen   balanced: no level lost, guards lost 0; stores at arrival 41/28; materials on Defences after it, to day 15: 20
+  normal balanced: no level lost, guards lost 1; stores at arrival 37/23; materials on Defences after it, to day 15: 24
+  busy   balanced: no level lost, guards lost 0; stores at arrival 35/25; materials on Defences after it, to day 15: 10
+
+Opportunities (D120): 56 in 14 days, 4.0 a day: Survey find 19, Derelict 13, Body worth claiming 9, Trader's offer, materials 6, Trader's offer, propellant 9
+  keen   rushed  : longest gap between visits 9 h against the shortest expiry 14 h; taken 42, declined 13, missed 0, still open 1; seen on average 2 h 18 after arriving, at most 6 h 42; net goods +46/-11; bodies claimed 9
+  normal rushed  : longest gap between visits 9 h 30 against the shortest expiry 14 h; taken 41, declined 14, missed 0, still open 1; seen on average 3 h 39 after arriving, at most 7 h 42; net goods +41/-10; bodies claimed 9
+  busy   rushed  : longest gap between visits 13 h against the shortest expiry 14 h; taken 39, declined 14, missed 0, still open 3; seen on average 5 h 09 after arriving, at most 11 h 43; net goods +25/-4; bodies claimed 9
+  keen   balanced: longest gap between visits 9 h against the shortest expiry 14 h; taken 41, declined 14, missed 0, still open 1; seen on average 2 h 18 after arriving, at most 6 h 42; net goods +41/-10; bodies claimed 9
+  normal balanced: longest gap between visits 9 h 30 against the shortest expiry 14 h; taken 41, declined 14, missed 0, still open 1; seen on average 3 h 39 after arriving, at most 7 h 42; net goods +41/-10; bodies claimed 9
+  busy   balanced: longest gap between visits 13 h against the shortest expiry 14 h; taken 39, declined 14, missed 0, still open 3; seen on average 5 h 09 after arriving, at most 11 h 43; net goods +14/+1; bodies claimed 9
+
+The charter, and Veil:
+  keen   rushed  : charter researched d8 01:30; Veil founded d5 01:33
+  normal rushed  : charter researched d8 00:00; Veil founded d5 02:41
+  busy   rushed  : charter researched d8 02:00; Veil founded d5 04:56
+  keen   balanced: charter researched d11 13:30; Veil founded d5 01:33
+  normal balanced: charter researched d11 04:00; Veil founded d5 02:41
+  busy   balanced: charter researched d11 14:00; Veil founded d5 04:56
+
+Decisions a visit (first session excluded), by week:
+  keen   rushed   week 1: 43 visits, mean 1.4, zero 10 (1 in 4.3), more than 3 3, most decisions 6, most taps 18, longest ~4.5 min; visits with no opportunity but something else to decide 9
+  keen   rushed   week 2: 54 visits, mean 1.1, zero 17 (1 in 3.2), more than 3 2, most decisions 4, most taps 12, longest ~3.3 min; visits with no opportunity but something else to decide 8
+  normal rushed   week 1: 25 visits, mean 2.4, zero 1 (1 in 25.0), more than 3 4, most decisions 7, most taps 21, longest ~5.0 min; visits with no opportunity but something else to decide 5
+  normal rushed   week 2: 31 visits, mean 2.0, zero 3 (1 in 10.3), more than 3 3, most decisions 7, most taps 20, longest ~5.0 min; visits with no opportunity but something else to decide 3
+  busy   rushed   week 1: 12 visits, mean 3.8, zero 0 (1 in inf), more than 3 9, most decisions 5, most taps 14, longest ~3.9 min; visits with no opportunity but something else to decide 0
+  busy   rushed   week 2: 15 visits, mean 4.5, zero 0 (1 in inf), more than 3 8, most decisions 10, most taps 29, longest ~6.7 min; visits with no opportunity but something else to decide 0
+  keen   balanced week 1: 43 visits, mean 1.3, zero 13 (1 in 3.3), more than 3 4, most decisions 5, most taps 15, longest ~3.9 min; visits with no opportunity but something else to decide 6
+  keen   balanced week 2: 54 visits, mean 1.2, zero 17 (1 in 3.2), more than 3 4, most decisions 5, most taps 16, longest ~3.9 min; visits with no opportunity but something else to decide 8
+  normal balanced week 1: 25 visits, mean 2.0, zero 2 (1 in 12.5), more than 3 5, most decisions 5, most taps 13, longest ~3.8 min; visits with no opportunity but something else to decide 4
+  normal balanced week 2: 31 visits, mean 2.2, zero 3 (1 in 10.3), more than 3 4, most decisions 7, most taps 21, longest ~5.0 min; visits with no opportunity but something else to decide 3
+  busy   balanced week 1: 12 visits, mean 4.2, zero 0 (1 in inf), more than 3 7, most decisions 8, most taps 20, longest ~5.5 min; visits with no opportunity but something else to decide 0
+  busy   balanced week 2: 15 visits, mean 3.9, zero 0 (1 in inf), more than 3 8, most decisions 8, most taps 22, longest ~5.5 min; visits with no opportunity but something else to decide 0
+
+The night: Cradle's build queue at the last visit of each day, against 8 hours:
+  keen   rushed  : short on d1 1 h 53, d2 1 h 11, d3 3 h 31, d4 0 min, d5 1 h 48, d6 6 h 05, d10 2 h 53, d11 0 min
+  normal rushed  : short on d3 0 min, d4 0 min, d5 0 min, d6 0 min, d12 7 h 25
+  busy   rushed  : short on d1 3 h 59, d2 4 h 11, d3 4 h 44, d4 0 min, d5 0 min, d8 0 min, d9 0 min, d10 0 min
+  keen   balanced: short on d1 59 min, d2 1 h 11, d4 3 h 15, d5 0 min, d6 0 min, d7 0 min, d8 0 min, d9 0 min, d10 0 min, d11 5 h 50
+  normal balanced: short on d2 2 h 42, d3 0 min, d4 0 min, d6 0 min, d7 0 min
+  busy   balanced: short on d2 4 h 08, d3 0 min, d4 2 h 20, d5 6 h 59, d7 0 min, d8 0 min, d9 6 h 05, d10 3 h 50, d11 0 min
+
+Day 14, keen against busy:
+  keen   rushed  : module levels 54, research 10, materials 28/day, propellant 7.8/day, strength 1, builder idle 10 d 20 h
+  normal rushed  : module levels 52, research 10, materials 28/day, propellant 7.8/day, strength 1, builder idle 10 d 1 h
+  busy   rushed  : module levels 51, research 10, materials 28/day, propellant 8.0/day, strength 0, builder idle 14 d 17 h
+  after  3 days: keen 16 levels, 1.7 d built, 4 researched; normal 15 levels, 1.6 d built, 4 researched; busy 14 levels, 1.6 d built, 4 researched
+  after  7 days: keen 36 levels, 4.0 d built, 6 researched; normal 37 levels, 4.2 d built, 6 researched; busy 26 levels, 4.2 d built, 6 researched
+  after 14 days: keen 54 levels, 21.1 d built, 10 researched; normal 52 levels, 17.7 d built, 10 researched; busy 51 levels, 16.4 d built, 10 researched
+  keen over busy at day 14: 6% more module levels, 29% more building finished, 0 more items of research
+  keen   balanced: module levels 51, research 10, materials 28/day, propellant 7.8/day, strength 1, builder idle 17 d 11 h
+  normal balanced: module levels 51, research 11, materials 28/day, propellant 8.0/day, strength 0, builder idle 11 d 18 h
+  busy   balanced: module levels 46, research 10, materials 26/day, propellant 5.8/day, strength 1, builder idle 14 d 0 h
+  after  3 days: keen 13 levels, 0.9 d built, 4 researched; normal 19 levels, 1.3 d built, 5 researched; busy 16 levels, 1.1 d built, 5 researched
+  after  7 days: keen 31 levels, 4.2 d built, 8 researched; normal 28 levels, 2.1 d built, 8 researched; busy 28 levels, 3.2 d built, 8 researched
+  after 14 days: keen 51 levels, 15.7 d built, 10 researched; normal 51 levels, 15.7 d built, 11 researched; busy 46 levels, 10.3 d built, 10 researched
+  keen over busy at day 14: 11% more module levels, 53% more building finished, 0 more items of research

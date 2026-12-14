@@ -1,0 +1,95 @@
+
+== The checks ==
+
+D50, the first session (19:00), balanced order, normal pattern:
+  due d1 22:05 (in 3 h 05): Cradle: Shipyard 2
+  due d1 22:57 (in 3 h 58): Survey ship to Veil
+  due d1 22:59 (in 3 h 59): Cradle: Defences 1
+  due d2 07:16 (in 12 h 16): research Settler ship
+  due d2 19:16 (in 1 d 0 h): research Guard ship
+  due d8 23:02 (in 7 d 4 h): Survey ship at Marrow, as planned
+  decisions: 11; standing answer set: True
+
+Raider scout of strength 1: launched d3 10:00, light at Cradle d3 10:04, arrives d5 10:31: 2 d 0 h of warning
+  keen   rushed  : first visit after the sighting d3 12:00, 1 d 22 h before arrival; at arrival: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0
+  normal rushed  : first visit after the sighting d3 12:30, 1 d 22 h before arrival; at arrival: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0
+  busy   rushed  : first visit after the sighting d3 20:00, 1 d 14 h before arrival; at arrival: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0
+  keen   balanced: first visit after the sighting d3 12:00, 1 d 22 h before arrival; at arrival: guard 0 + dug in 1 against 1: the raider is destroyed, the defence loses 1 (0 guard, 1 dug in): Defences 1 to 0
+  normal balanced: first visit after the sighting d3 12:30, 1 d 22 h before arrival; at arrival: guard 0 + dug in 2 against 1: the raider refuses battle and goes home, nothing lost
+  busy   balanced: first visit after the sighting d3 20:00, 1 d 14 h before arrival; at arrival: guard 0 + dug in 2 against 1: the raider refuses battle and goes home, nothing lost
+  The harm (D136): Defences after the fight, and when they stood again at the level they had:
+  keen   rushed  : Defences 1 to 0, back at 1 d5 22:54; Defences 3 at the next raid, guards lost 0; stores at arrival 39/16; materials on Defences after it, to the next raid: 8
+  normal rushed  : Defences 1 to 0, back at 1 d6 08:54; Defences 2 at the next raid, guards lost 0; stores at arrival 36/15; materials on Defences after it, to the next raid: 8
+  busy   rushed  : Defences 1 to 0, back at 1 d6 08:54; Defences 3 at the next raid, guards lost 0; stores at arrival 33/17; materials on Defences after it, to the next raid: 12
+  keen   balanced: Defences 1 to 0, back at 1 d5 22:54; Defences 4 at the next raid, guards lost 0; stores at arrival 40/18; materials on Defences after it, to the next raid: 12
+  normal balanced: no level lost; Defences 2 at the next raid, guards lost 0; stores at arrival 36/19; materials on Defences after it, to the next raid: 4
+  busy   balanced: no level lost; Defences 4 at the next raid, guards lost 0; stores at arrival 40/16; materials on Defences after it, to the next raid: 12
+
+Raid of strength 2: launched d9 10:00, light at Cradle d9 10:04, arrives d11 10:31: 2 d 0 h of warning
+  keen   rushed  : first visit after the sighting d9 12:00, 1 d 22 h before arrival; at arrival: guard 0 + dug in 3 against 2: the raider loses 1 and falls back, the defence loses 1 (0 guard, 1 dug in): Defences 3 to 2
+  normal rushed  : first visit after the sighting d9 12:30, 1 d 22 h before arrival; at arrival: guard 0 + dug in 2 against 2: the raider loses 1 and falls back, the defence loses 1 (0 guard, 1 dug in): Defences 2 to 1
+  busy   rushed  : first visit after the sighting d9 20:00, 1 d 14 h before arrival; at arrival: guard 0 + dug in 3 against 2: the raider loses 1 and falls back, the defence loses 1 (0 guard, 1 dug in): Defences 3 to 2
+  keen   balanced: first visit after the sighting d9 12:00, 1 d 22 h before arrival; at arrival: guard 1 + dug in 4 against 2: the raider refuses battle and goes home, nothing lost
+  normal balanced: first visit after the sighting d9 12:30, 1 d 22 h before arrival; at arrival: guard 1 + dug in 2 against 2: the raider loses 1 and falls back, the defence loses 1 (1 guard, 0 dug in): Defences 2 to 2
+  busy   balanced: first visit after the sighting d9 20:00, 1 d 14 h before arrival; at arrival: guard 0 + dug in 4 against 2: the raider refuses battle and goes home, nothing lost
+  The harm (D136): Defences after the fight, and when they stood again at the level they had:
+  keen   rushed  : Defences 3 to 2, back at 3 d12 15:35, guards lost 0; stores at arrival 34/26; materials on Defences after it, to day 15: 26
+  normal rushed  : Defences 2 to 1, back at 2 d12 12:25, guards lost 0; stores at arrival 38/24; materials on Defences after it, to day 15: 26
+  busy   rushed  : Defences 3 to 2, back at 3 d11 11:50, guards lost 0; stores at arrival 51/20; materials on Defences after it, to day 15: 18
+  keen   balanced: no level lost, guards lost 0; stores at arrival 41/28; materials on Defences after it, to day 15: 20
+  normal balanced: no level lost, guards lost 1; stores at arrival 37/23; materials on Defences after it, to day 15: 24
+  busy   balanced: no level lost, guards lost 0; stores at arrival 35/25; materials on Defences after it, to day 15: 10
+
+Opportunities (D120): 56 in 14 days, 4.0 a day: Survey find 19, Derelict 13, Body worth claiming 9, Trader's offer, materials 6, Trader's offer, propellant 9
+  keen   rushed  : longest gap between visits 9 h against the shortest expiry 14 h; taken 42, declined 13, missed 0, still open 1; seen on average 2 h 18 after arriving, at most 6 h 42; net goods +46/-11; bodies claimed 9
+  normal rushed  : longest gap between visits 9 h 30 against the shortest expiry 14 h; taken 41, declined 14, missed 0, still open 1; seen on average 3 h 39 after arriving, at most 7 h 42; net goods +41/-10; bodies claimed 9
+  busy   rushed  : longest gap between visits 13 h against the shortest expiry 14 h; taken 39, declined 14, missed 0, still open 3; seen on average 5 h 09 after arriving, at most 11 h 43; net goods +25/-4; bodies claimed 9
+  keen   balanced: longest gap between visits 9 h against the shortest expiry 14 h; taken 41, declined 14, missed 0, still open 1; seen on average 2 h 18 after arriving, at most 6 h 42; net goods +41/-10; bodies claimed 9
+  normal balanced: longest gap between visits 9 h 30 against the shortest expiry 14 h; taken 41, declined 14, missed 0, still open 1; seen on average 3 h 39 after arriving, at most 7 h 42; net goods +41/-10; bodies claimed 9
+  busy   balanced: longest gap between visits 13 h against the shortest expiry 14 h; taken 39, declined 14, missed 0, still open 3; seen on average 5 h 09 after arriving, at most 11 h 43; net goods +14/+1; bodies claimed 9
+
+The charter, and Veil:
+  keen   rushed  : charter researched d8 01:30; Veil founded d5 01:33
+  normal rushed  : charter researched d8 00:00; Veil founded d5 02:41
+  busy   rushed  : charter researched d8 02:00; Veil founded d5 04:56
+  keen   balanced: charter researched d11 13:30; Veil founded d5 01:33
+  normal balanced: charter researched d11 04:00; Veil founded d5 02:41
+  busy   balanced: charter researched d11 14:00; Veil founded d5 04:56
+
+Decisions a visit (first session excluded), by week:
+  keen   rushed   week 1: 43 visits, mean 1.4, zero 10 (1 in 4.3), more than 3 3, most decisions 6, most taps 18, longest ~4.5 min; visits with no opportunity but something else to decide 9
+  keen   rushed   week 2: 54 visits, mean 1.1, zero 17 (1 in 3.2), more than 3 2, most decisions 4, most taps 12, longest ~3.3 min; visits with no opportunity but something else to decide 8
+  normal rushed   week 1: 25 visits, mean 2.4, zero 1 (1 in 25.0), more than 3 4, most decisions 7, most taps 21, longest ~5.0 min; visits with no opportunity but something else to decide 5
+  normal rushed   week 2: 31 visits, mean 2.0, zero 3 (1 in 10.3), more than 3 3, most decisions 7, most taps 20, longest ~5.0 min; visits with no opportunity but something else to decide 3
+  busy   rushed   week 1: 12 visits, mean 3.8, zero 0 (1 in inf), more than 3 9, most decisions 5, most taps 14, longest ~3.9 min; visits with no opportunity but something else to decide 0
+  busy   rushed   week 2: 15 visits, mean 4.5, zero 0 (1 in inf), more than 3 8, most decisions 10, most taps 29, longest ~6.7 min; visits with no opportunity but something else to decide 0
+  keen   balanced week 1: 43 visits, mean 1.3, zero 13 (1 in 3.3), more than 3 4, most decisions 5, most taps 15, longest ~3.9 min; visits with no opportunity but something else to decide 6
+  keen   balanced week 2: 54 visits, mean 1.2, zero 17 (1 in 3.2), more than 3 4, most decisions 5, most taps 16, longest ~3.9 min; visits with no opportunity but something else to decide 8
+  normal balanced week 1: 25 visits, mean 2.0, zero 2 (1 in 12.5), more than 3 5, most decisions 5, most taps 13, longest ~3.8 min; visits with no opportunity but something else to decide 4
+  normal balanced week 2: 31 visits, mean 2.2, zero 3 (1 in 10.3), more than 3 4, most decisions 7, most taps 21, longest ~5.0 min; visits with no opportunity but something else to decide 3
+  busy   balanced week 1: 12 visits, mean 4.2, zero 0 (1 in inf), more than 3 7, most decisions 8, most taps 20, longest ~5.5 min; visits with no opportunity but something else to decide 0
+  busy   balanced week 2: 15 visits, mean 3.9, zero 0 (1 in inf), more than 3 8, most decisions 8, most taps 22, longest ~5.5 min; visits with no opportunity but something else to decide 0
+
+The night: Cradle's build queue at the last visit of each day, against 8 hours:
+  keen   rushed  : short on d1 1 h 53, d2 1 h 11, d3 3 h 31, d4 0 min, d5 1 h 48, d6 6 h 05, d10 2 h 53, d11 0 min
+  normal rushed  : short on d3 0 min, d4 0 min, d5 0 min, d6 0 min, d12 7 h 25
+  busy   rushed  : short on d1 3 h 59, d2 4 h 11, d3 4 h 44, d4 0 min, d5 0 min, d8 0 min, d9 0 min, d10 0 min
+  keen   balanced: short on d1 59 min, d2 1 h 11, d4 3 h 15, d5 0 min, d6 0 min, d7 0 min, d8 0 min, d9 0 min, d10 0 min, d11 5 h 50
+  normal balanced: short on d2 2 h 42, d3 0 min, d4 0 min, d6 0 min, d7 0 min
+  busy   balanced: short on d2 4 h 08, d3 0 min, d4 2 h 20, d5 6 h 59, d7 0 min, d8 0 min, d9 6 h 05, d10 3 h 50, d11 0 min
+
+Day 14, keen against busy:
+  keen   rushed  : module levels 54, research 10, materials 28/day, propellant 7.8/day, strength 1, builder idle 10 d 20 h
+  normal rushed  : module levels 52, research 10, materials 28/day, propellant 7.8/day, strength 1, builder idle 10 d 1 h
+  busy   rushed  : module levels 51, research 10, materials 28/day, propellant 8.0/day, strength 0, builder idle 14 d 17 h
+  after  3 days: keen 16 levels, 1.7 d built, 4 researched; normal 15 levels, 1.6 d built, 4 researched; busy 14 levels, 1.6 d built, 4 researched
+  after  7 days: keen 36 levels, 4.0 d built, 6 researched; normal 37 levels, 4.2 d built, 6 researched; busy 26 levels, 4.2 d built, 6 researched
+  after 14 days: keen 54 levels, 21.1 d built, 10 researched; normal 52 levels, 17.7 d built, 10 researched; busy 51 levels, 16.4 d built, 10 researched
+  keen over busy at day 14: 6% more module levels, 29% more building finished, 0 more items of research
+  keen   balanced: module levels 51, research 10, materials 28/day, propellant 7.8/day, strength 1, builder idle 17 d 11 h
+  normal balanced: module levels 51, research 11, materials 28/day, propellant 8.0/day, strength 0, builder idle 11 d 18 h
+  busy   balanced: module levels 46, research 10, materials 26/day, propellant 5.8/day, strength 1, builder idle 14 d 0 h
+  after  3 days: keen 13 levels, 0.9 d built, 4 researched; normal 19 levels, 1.3 d built, 5 researched; busy 16 levels, 1.1 d built, 5 researched
+  after  7 days: keen 31 levels, 4.2 d built, 8 researched; normal 28 levels, 2.1 d built, 8 researched; busy 28 levels, 3.2 d built, 8 researched
+  after 14 days: keen 51 levels, 15.7 d built, 10 researched; normal 51 levels, 15.7 d built, 11 researched; busy 46 levels, 10.3 d built, 10 researched
+  keen over busy at day 14: 11% more module levels, 53% more building finished, 0 more items of research
