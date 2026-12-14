@@ -640,10 +640,10 @@ jobs:
         run: python3 Build/CheckFormat.py --clang-format clang-format-18
 
       # The design documents' checker rides on this job because it is seconds, needs nothing installed and runs on
-      # every change, documents only included. It reports and does not fail until Plan.md's N-06 has mended what it
-      # finds; N-06 adds --strict here. Its test plants each fault it names and fails if one goes unreported.
-      - name: Check the design documents (reporting only)
-        run: python3 Build/CheckDesign.py
+      # every change, documents only included (Design/README.md, section 6). Its test plants each fault it names
+      # and fails if one goes unreported.
+      - name: Check the design documents
+        run: python3 Build/CheckDesign.py --strict
 
       - name: Test the design documents' checker
         run: python3 Build/TestCheckDesign.py

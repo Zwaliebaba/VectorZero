@@ -1,13 +1,12 @@
 # Vector:Zero — UI design system
 
-The single place the interface's visual and interaction rules are written: its tokens, its type, its iconography, its components, how it is touched, how it moves and how it reflows. **The owner set the direction on 9 December 2026: "Less dashboard. More command centre. The universe is the interface."** That direction and its decisions are D206 to D210. The engineering record is ADR-047, and the review that led here is `UIImprovementReview.md`.
+The single place the interface's visual and interaction rules are written: its tokens, its type, its iconography, its components, how it is touched, how it moves and how it reflows. **The owner set the direction on 9 December 2026: "Less dashboard. More command centre. The universe is the interface."** That direction and its decisions are D206, D207, D208, D209 and D210. The engineering record is ADR-047, and the review that led here is `UIImprovementReview.md`.
 
 **What lives elsewhere, and stays there.** `Interface.md` remains the authority for:
 - words and the term table (2);
-- size classes, navigation and the top bar's frame (3);
-- the Briefing (5);
-- Regions (6);
-- the map (8).
+- size classes, navigation and the top bar's frame (3).
+
+Its Briefing (5) and Regions (6) were retired with the Ruler's Desk by SA.9 (D117), and no longer bind. Nor does its map (8), the 2D map that went with the Desk: the system map is `Overhaul.md` 2.19, one continuous view (D219), built by ADR-049, ADR-050, ADR-051 and ADR-052.
 
 This document does not repeat them; it points. `GameDesign.md` says what the game is, and this document says what it looks like and how it is handled.
 
@@ -76,7 +75,7 @@ These are the tokens that are not colours. They are in `NeuronClient/DesignToken
 **Motion is bounded:**
 - Nothing pulses faster than the pulse.
 - Nothing flashes for good.
-- Nothing animates while the screen is at rest: the screen redraws for motion only while it is awake, or while a flash or a new mark is fading.
+- Nothing animates while the screen is at rest: the screen redraws for motion only while it is awake, the 60 s after any input, or while a flash or a new mark is fading. At rest the map is drawn again only when its own clock asks: once a minute, or when something moves half a pixel (ADR-043).
 
 ---
 

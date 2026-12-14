@@ -34,6 +34,14 @@ constexpr std::array<std::string_view, RESPONSE_COUNT> RESPONSE_WORDS = {"stand-
 constexpr std::array<std::string_view, SITUATION_KIND_COUNT> SITUATION_WORDS = {"unknown-contact-inbound", "settlement-under-assault",
                                                                                 "settlement-threatened", "convoy-threatened", "supply-low"};
 
+constexpr std::array<std::string_view, ORDER_KIND_COUNT> ORDER_KIND_WORDS = {
+  "ask-for-detail", "set-standing-answer", "set-accepted-odds",   "answer",         "operation",       "hold-convoy", "send-freighter",
+  "build-strength", "build-sensor",        "point-array",         "build",          "cancel-build",    "build-ship",  "cancel-ship",
+  "send-ship",      "take-opportunity",    "decline-opportunity", "start-research", "cancel-research", "set-plan",    "set-supply-rule",
+  "answer-request", "send-cargo"};
+
+constexpr std::array<std::string_view, ORDER_ORIGIN_COUNT> ORDER_ORIGIN_WORDS = {"player", "offer", "request", "report", "hint"};
+
 [[nodiscard]] std::string_view YesNo(bool _value) noexcept
 {
   return _value ? "yes" : "no";
@@ -113,6 +121,34 @@ std::string_view SituationWord(SituationKind _situation) noexcept
   return index < SITUATION_WORDS.size() ? SITUATION_WORDS[index] : std::string_view("unknown");
 }
 
+ChoiceOrigin ChoiceOriginOf(OrderOrigin _origin) noexcept
+{
+  switch (_origin)
+  {
+  case OrderOrigin::Player:
+    return ChoiceOrigin::Player;
+  case OrderOrigin::Hint:
+    return ChoiceOrigin::Hint;
+  case OrderOrigin::Offer:
+  case OrderOrigin::Request:
+  case OrderOrigin::Report:
+    break;
+  }
+  return ChoiceOrigin::Report;
+}
+
+std::string_view OrderKindWord(OrderKind _kind) noexcept
+{
+  const auto index = static_cast<std::size_t>(_kind);
+  return index < ORDER_KIND_WORDS.size() ? ORDER_KIND_WORDS[index] : std::string_view("unknown");
+}
+
+std::string_view OrderOriginWord(OrderOrigin _origin) noexcept
+{
+  const auto index = static_cast<std::size_t>(_origin);
+  return index < ORDER_ORIGIN_WORDS.size() ? ORDER_ORIGIN_WORDS[index] : std::string_view("unknown");
+}
+
 std::string FormatRunTime(SimTime _time, SimDuration _startSinceMonday)
 {
   const std::int64_t milliseconds = _time.InMilliseconds();
@@ -184,17 +220,31 @@ std::string FormatMilestone(const MilestoneRecord& _milestone, SimDuration _star
                      CsvField(_milestone.detail));
 }
 
+std::string_view OrdersHeader() noexcept
+{
+  return "at,kind,origin,order,delay_scale_hundredths";
+}
+
+std::string FormatSentOrder(const SentOrderRecord& _order, SimDuration _startSinceMonday)
+{
+  return std::format("{},{},{},{},{}", FormatRunTime(_order.at, _startSinceMonday), OrderKindWord(_order.kind),
+                     OrderOriginWord(_order.origin), _order.order, _order.delayScaleHundredths);
+}
+
 std::string FormatChoice(const ChoiceRecord& _choice, SimDuration _startSinceMonday)
 {
-  return std::format(
-    "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", FormatRunTime(_choice.at, _startSinceMonday), CsvField(_choice.region),
-    _choice.situation.has_value() ? SituationWord(*_choice.situation) : std::string_view(),
-    _choice.situation.has_value() ? std::format("{}", _choice.situationId) : std::string(), CsvField(_choice.choice),
-    _choice.origin == ChoiceOrigin::Report ? "report" : "player", _choice.maker == ChoiceMaker::InPerson ? "in-person" : "doctrine",
-    _choice.window.has_value() ? Seconds(*_choice.window) : std::string(), YesNo(_choice.orderInTime),
-    YesNo(_choice.orderInTimeWithoutDelay), _choice.thrustMilliG.has_value() ? std::format("{}", *_choice.thrustMilliG) : std::string(),
-    Joined(_choice.alternativeThrustsMilliG, ";"), YesNo(_choice.standingWasDefault),
-    _choice.message.has_value() ? std::format("{}", *_choice.message) : std::string(), _choice.delayScaleHundredths);
+  return std::format("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", FormatRunTime(_choice.at, _startSinceMonday), CsvField(_choice.region),
+                     _choice.situation.has_value() ? SituationWord(*_choice.situation) : std::string_view(),
+                     _choice.situation.has_value() ? std::format("{}", _choice.situationId) : std::string(), CsvField(_choice.choice),
+                     _choice.origin == ChoiceOrigin::Report ? "report"
+                     : _choice.origin == ChoiceOrigin::Hint ? "hint"
+                                                            : "player",
+                     _choice.maker == ChoiceMaker::InPerson ? "in-person" : "doctrine",
+                     _choice.window.has_value() ? Seconds(*_choice.window) : std::string(), YesNo(_choice.orderInTime),
+                     YesNo(_choice.orderInTimeWithoutDelay),
+                     _choice.thrustMilliG.has_value() ? std::format("{}", *_choice.thrustMilliG) : std::string(),
+                     Joined(_choice.alternativeThrustsMilliG, ";"), YesNo(_choice.standingWasDefault),
+                     _choice.message.has_value() ? std::format("{}", *_choice.message) : std::string(), _choice.delayScaleHundredths);
 }
 
 std::string FormatTrueEvent(const TrueEventRecord& _event, SimDuration _startSinceMonday)
@@ -322,6 +372,22 @@ std::vector<std::string> Disagreements(const RunLogs& _logs)
     }
   }
 
+  // Orders.csv: in order, and each sent inside a visit.
+  for (std::size_t index = 0; index < _logs.orders.size(); ++index)
+  {
+    const SentOrderRecord& order = _logs.orders[index];
+    if (index > 0 && order.at < _logs.orders[index - 1].at)
+    {
+      found.push_back(std::format("Orders.csv: order {} is out of order", order.order));
+    }
+    const bool inVisit =
+      std::ranges::any_of(_logs.visits, [&order](const VisitRecord& _visit) { return _visit.start <= order.at && order.at <= _visit.end; });
+    if (!inVisit)
+    {
+      found.push_back(std::format("Orders.csv: order {} was sent outside every visit", order.order));
+    }
+  }
+
   // The run's delay scale, in every row that records it.
   const auto sameScale = [&](std::int32_t _scale, std::string_view _file)
   {
@@ -337,6 +403,10 @@ std::vector<std::string> Disagreements(const RunLogs& _logs)
   for (const ChoiceRecord& choice : _logs.choices)
   {
     sameScale(choice.delayScaleHundredths, "Choices.csv");
+  }
+  for (const SentOrderRecord& order : _logs.orders)
+  {
+    sameScale(order.delayScaleHundredths, "Orders.csv");
   }
   return found;
 }

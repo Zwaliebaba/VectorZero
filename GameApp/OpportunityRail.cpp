@@ -250,7 +250,7 @@ void AddOpportunityOrders(BaseOrders& _base, const SeatFeed& _feed, const SeatOr
     request.kind = _take ? CommonLogic::OrderKind::TakeOpportunity : CommonLogic::OrderKind::DeclineOpportunity;
     request.recipient = reading->report.region;
     request.opportunity = _opportunity;
-    return _orders.Submit(request).has_value();
+    return _orders.Submit(request, CommonLogic::OrderOrigin::Offer).has_value();
   };
 }
 

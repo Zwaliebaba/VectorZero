@@ -1,6 +1,6 @@
 # ADR-050 — The continuous map and the handoff to an outpost
 
-Status: accepted, 10 December 2026, with PR 2 of `Design/Overhaul.md` 2.19. The owner's decisions D219 to D225. It builds on ADR-049's camera. It amends ADR-045's framings and Slice 4, and ADR-037's zoom.
+Status: accepted, 10 December 2026, with PR 2 of `Design/Overhaul.md` 2.19. The owner's decisions D219, D220, D221, D222, D223, D224 and D225. It builds on ADR-049's camera. It amends ADR-045's framings and Slice 4, and ADR-037's zoom.
 
 ## Context
 

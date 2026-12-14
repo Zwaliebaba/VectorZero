@@ -488,7 +488,7 @@ struct RunBaseScene
       GameApp::SeatOrders orders;
       orders.draft = [this](const auto& _request) { return run.Draft(_request); };
       orders.preview = [this](const auto& _request) { return run.Preview(_request); };
-      orders.submit = [this](const auto& _request) { return run.Submit(_request); };
+      orders.submit = [this](const auto& _request, CommonLogic::OrderOrigin _origin) { return run.Submit(_request, _origin); };
       const CommonLogic::OutpostReading& reading = run.View().Outposts().front();
       const CommonLogic::Body& body = system.BodyAt(reading.report.body);
       feed.SetNames({Wide(body.name),
@@ -555,7 +555,7 @@ struct RunSystemScene
       GameApp::SeatOrders orders;
       orders.draft = [this](const auto& _request) { return run.Draft(_request); };
       orders.preview = [this](const auto& _request) { return run.Preview(_request); };
-      orders.submit = [this](const auto& _request) { return run.Submit(_request); };
+      orders.submit = [this](const auto& _request, CommonLogic::OrderOrigin _origin) { return run.Submit(_request, _origin); };
       GameApp::SeatFeed seat;
       seat.view = &run.View();
       seat.brief = &run.Brief();

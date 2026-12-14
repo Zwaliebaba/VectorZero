@@ -10,7 +10,7 @@
 
 **Where the other records are:**
 - the rules it settled: `UIDesignSystem.md`;
-- the owner's decisions: D206 to D210;
+- the owner's decisions: D206, D207, D208, D209 and D210;
 - the engineering: ADR-047.
 
 The pictures are in `Mockups/UIReview/`. Every "after" there is the preview's software render (`Tools/ScreenPreview`), not a GPU capture.

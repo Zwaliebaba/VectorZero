@@ -1,6 +1,6 @@
 # ADR-049 — The map's camera: one pose, one pipeline
 
-Status: accepted, 10 December 2026, with PR 1 of `Design/Overhaul.md` 2.19. The owner's decisions D219 to D221. It amends ADR-045's camera and ADR-037's glide.
+Status: accepted, 10 December 2026, with PR 1 of `Design/Overhaul.md` 2.19. The owner's decisions D219, D220 and D221. It amends ADR-045's camera and ADR-037's glide.
 
 ## Context
 

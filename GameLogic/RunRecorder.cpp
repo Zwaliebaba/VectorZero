@@ -353,6 +353,13 @@ void RunRecorder::ChosenInPerson(CommonLogic::ChoiceRecord _choice)
   Release();
 }
 
+void RunRecorder::OrderSent(CommonLogic::SentOrderRecord _order)
+{
+  _order.delayScaleHundredths = m_delayScaleHundredths;
+  m_released.orders.push_back(_order);
+  m_unwritten.orders.push_back(_order);
+}
+
 std::string RunRecorder::RegionName(CommonLogic::PlaceId _region) const
 {
   const auto found = std::ranges::find(m_regionNames, _region, &std::pair<CommonLogic::PlaceId, std::string>::first);
