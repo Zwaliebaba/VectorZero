@@ -174,6 +174,13 @@ public:
     Assert::AreEqual("+1d 00:05:00.000 Tue 07:05,The Pale,,,reinforce,player,in-person,,,,1000,300;100,,,100",
                      CommonLogic::FormatChoice(logs.choices[1], DESK).c_str());
 
+    // C-01: a choice a hint prompted says so; one a card began is a report's.
+    logs.choices[1].origin = ChoiceOrigin::Hint;
+    Assert::IsTrue(CommonLogic::FormatChoice(logs.choices[1], DESK).find(",hint,in-person,") != std::string::npos);
+    Assert::IsTrue(CommonLogic::ChoiceOriginOf(CommonLogic::OrderOrigin::Request) == ChoiceOrigin::Report);
+    Assert::IsTrue(CommonLogic::ChoiceOriginOf(CommonLogic::OrderOrigin::Player) == ChoiceOrigin::Player);
+    logs.choices[1].origin = ChoiceOrigin::Player;
+
     // A field with a comma or a quote is quoted, its quotes doubled.
     logs.choices[1].region = "Home, \"the moons\"";
     const std::string row = CommonLogic::FormatChoice(logs.choices[1], DESK);

@@ -121,6 +121,22 @@ std::string_view SituationWord(SituationKind _situation) noexcept
   return index < SITUATION_WORDS.size() ? SITUATION_WORDS[index] : std::string_view("unknown");
 }
 
+ChoiceOrigin ChoiceOriginOf(OrderOrigin _origin) noexcept
+{
+  switch (_origin)
+  {
+  case OrderOrigin::Player:
+    return ChoiceOrigin::Player;
+  case OrderOrigin::Hint:
+    return ChoiceOrigin::Hint;
+  case OrderOrigin::Offer:
+  case OrderOrigin::Request:
+  case OrderOrigin::Report:
+    break;
+  }
+  return ChoiceOrigin::Report;
+}
+
 std::string_view OrderKindWord(OrderKind _kind) noexcept
 {
   const auto index = static_cast<std::size_t>(_kind);
@@ -217,15 +233,18 @@ std::string FormatSentOrder(const SentOrderRecord& _order, SimDuration _startSin
 
 std::string FormatChoice(const ChoiceRecord& _choice, SimDuration _startSinceMonday)
 {
-  return std::format(
-    "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", FormatRunTime(_choice.at, _startSinceMonday), CsvField(_choice.region),
-    _choice.situation.has_value() ? SituationWord(*_choice.situation) : std::string_view(),
-    _choice.situation.has_value() ? std::format("{}", _choice.situationId) : std::string(), CsvField(_choice.choice),
-    _choice.origin == ChoiceOrigin::Report ? "report" : "player", _choice.maker == ChoiceMaker::InPerson ? "in-person" : "doctrine",
-    _choice.window.has_value() ? Seconds(*_choice.window) : std::string(), YesNo(_choice.orderInTime),
-    YesNo(_choice.orderInTimeWithoutDelay), _choice.thrustMilliG.has_value() ? std::format("{}", *_choice.thrustMilliG) : std::string(),
-    Joined(_choice.alternativeThrustsMilliG, ";"), YesNo(_choice.standingWasDefault),
-    _choice.message.has_value() ? std::format("{}", *_choice.message) : std::string(), _choice.delayScaleHundredths);
+  return std::format("{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}", FormatRunTime(_choice.at, _startSinceMonday), CsvField(_choice.region),
+                     _choice.situation.has_value() ? SituationWord(*_choice.situation) : std::string_view(),
+                     _choice.situation.has_value() ? std::format("{}", _choice.situationId) : std::string(), CsvField(_choice.choice),
+                     _choice.origin == ChoiceOrigin::Report ? "report"
+                     : _choice.origin == ChoiceOrigin::Hint ? "hint"
+                                                            : "player",
+                     _choice.maker == ChoiceMaker::InPerson ? "in-person" : "doctrine",
+                     _choice.window.has_value() ? Seconds(*_choice.window) : std::string(), YesNo(_choice.orderInTime),
+                     YesNo(_choice.orderInTimeWithoutDelay),
+                     _choice.thrustMilliG.has_value() ? std::format("{}", *_choice.thrustMilliG) : std::string(),
+                     Joined(_choice.alternativeThrustsMilliG, ";"), YesNo(_choice.standingWasDefault),
+                     _choice.message.has_value() ? std::format("{}", *_choice.message) : std::string(), _choice.delayScaleHundredths);
 }
 
 std::string FormatTrueEvent(const TrueEventRecord& _event, SimDuration _startSinceMonday)

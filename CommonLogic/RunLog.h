@@ -42,12 +42,32 @@ struct VisitRecord
   std::int32_t endUtcOffsetMinutes = 0;
 };
 
-/// Whether a choice began from a report, or from the player.
+/// What prompted an order the seat sent (C-01, D264, D277): the player unprompted, or a card on the
+/// seat's screens. A stream card is an offer (D120), a governor's request is a request (SB.6), a
+/// situation's card, the raid's among them, is a report, and a chamberlain's hint that opened the
+/// sheet the order was sent from is a hint (D118).
+enum class OrderOrigin : std::uint8_t
+{
+  Player = 0,
+  Offer = 1,
+  Request = 2,
+  Report = 3,
+  Hint = 4
+};
+
+inline constexpr std::uint8_t ORDER_ORIGIN_COUNT = 5;
+
+/// Whether a choice began from a report, a card the seat was shown, or from the player, or from a
+/// chamberlain's hint that opened the sheet it was made on (C-01, D277).
 enum class ChoiceOrigin : std::uint8_t
 {
   Report = 0,
-  Player = 1
+  Player = 1,
+  Hint = 2
 };
+
+/// A choice's origin, from the origin of the order that made it (C-01): a card's is a report's.
+[[nodiscard]] ChoiceOrigin ChoiceOriginOf(OrderOrigin _origin) noexcept;
 
 /// Whether a choice was made in person, by an order, or by doctrine.
 enum class ChoiceMaker : std::uint8_t
@@ -75,21 +95,6 @@ struct ChoiceRecord
   std::optional<std::uint64_t> message;   // for one made by doctrine: the message that told the seat
   std::int32_t delayScaleHundredths = 0;
 };
-
-/// What prompted an order the seat sent (C-01, D264, D277): the player unprompted, or a card on the
-/// seat's screens. A stream card is an offer (D120), a governor's request is a request (SB.6), a
-/// situation's card, the raid's among them, is a report, and a chamberlain's hint that opened the
-/// sheet the order was sent from is a hint (D118).
-enum class OrderOrigin : std::uint8_t
-{
-  Player = 0,
-  Offer = 1,
-  Request = 2,
-  Report = 3,
-  Hint = 4
-};
-
-inline constexpr std::uint8_t ORDER_ORIGIN_COUNT = 5;
 
 /// An order the seat sent in person, a request for detail aside (C-01): the orders
 /// GameApp::DecisionsSent counts, each with what prompted it. A row of Orders.csv.

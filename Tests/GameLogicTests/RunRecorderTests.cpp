@@ -186,6 +186,31 @@ public:
     std::filesystem::remove_all(folder, error);
   }
 
+  // C-01: a standing answer set from a situation's card began there, and Choices.csv says so, as
+  // Orders.csv does; one set from the hint's sheet is the hint's, and one set unprompted the player's.
+  TEST_METHOD(AStandingAnswerSetFromACardIsLoggedAsTheCards)
+  {
+    HostedRun run;
+    run.CatchUp(SimTime::Start() + SimDuration::Days(1));
+    CommonLogic::OrderRequest standing;
+    standing.kind = CommonLogic::OrderKind::SetStandingAnswer;
+    standing.recipient = run.Brief().regions[2].region;
+    standing.response = CommonLogic::Response::Shadow;
+    Assert::IsTrue(run.Submit(standing, CommonLogic::OrderOrigin::Report).has_value());
+    Assert::IsTrue(run.Submit(standing, CommonLogic::OrderOrigin::Hint).has_value());
+    Assert::IsTrue(run.Submit(standing, CommonLogic::OrderOrigin::Player).has_value());
+    std::vector<CommonLogic::ChoiceOrigin> origins;
+    for (const CommonLogic::ChoiceRecord& choice : run.Recorded().choices)
+    {
+      if (choice.maker == CommonLogic::ChoiceMaker::InPerson)
+      {
+        origins.push_back(choice.origin);
+      }
+    }
+    Assert::IsTrue(origins == std::vector<CommonLogic::ChoiceOrigin>{CommonLogic::ChoiceOrigin::Report, CommonLogic::ChoiceOrigin::Hint,
+                                                                     CommonLogic::ChoiceOrigin::Player});
+  }
+
   // The recorder reads the run and changes nothing in it.
   TEST_METHOD(RecordingChangesNothingInTheRun)
   {

@@ -259,7 +259,7 @@ std::optional<std::uint64_t> HostedRun::Submit(const CommonLogic::OrderRequest& 
   std::vector<std::pair<std::uint32_t, CommonLogic::OrderRequest>> drafts =
     answer ? std::vector<std::pair<std::uint32_t, CommonLogic::OrderRequest>>{} : UnansweredDrafts(View(), Held().System(), Now());
   const std::optional<CommonLogic::OrderMoments> drafted = Draft(_request);
-  const std::optional<CommonLogic::ChoiceRecord> choice = InPersonChoice(_request, drafted);
+  const std::optional<CommonLogic::ChoiceRecord> choice = InPersonChoice(_request, drafted, _origin);
   const CommonLogic::SimTime sentAt = Now();
   const std::optional<std::uint64_t> sent = Held().Submit(Seat(), _request);
   if (sent.has_value() && choice.has_value())
@@ -322,7 +322,8 @@ void HostedRun::Attach()
 }
 
 std::optional<CommonLogic::ChoiceRecord> HostedRun::InPersonChoice(const CommonLogic::OrderRequest& _request,
-                                                                   const std::optional<CommonLogic::OrderMoments>& _drafted) const
+                                                                   const std::optional<CommonLogic::OrderMoments>& _drafted,
+                                                                   CommonLogic::OrderOrigin _origin) const
 {
   CommonLogic::ChoiceRecord choice;
   choice.at = Now();
@@ -356,13 +357,15 @@ std::optional<CommonLogic::ChoiceRecord> HostedRun::InPersonChoice(const CommonL
     break;
   }
   case CommonLogic::OrderKind::SetStandingAnswer:
-    choice.origin = CommonLogic::ChoiceOrigin::Player;
+    // Set from a situation's card it began there, and from a hint's sheet with the hint (C-01).
+    choice.origin = CommonLogic::ChoiceOriginOf(_origin);
     choice.situation = CommonLogic::SituationOf(_request.response);
     choice.choice = CommonLogic::ResponseWord(_request.response);
     break;
   case CommonLogic::OrderKind::Operation:
   {
-    choice.origin = CommonLogic::ChoiceOrigin::Player;
+    // A founding a request's card sends began there (C-01).
+    choice.origin = CommonLogic::ChoiceOriginOf(_origin);
     choice.choice = std::format("operation-{}", AimWord(_request.operation.aim));
     // An operation goes to a force's commander: the row names the force.
     if (const auto found = std::ranges::find(m_brief.forces, _request.recipient, &CommonLogic::BriefForce::command);

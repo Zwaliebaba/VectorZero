@@ -111,8 +111,8 @@ public:
 
   [[nodiscard]] std::optional<CommonLogic::OrderMoments> Draft(const CommonLogic::OrderRequest& _request) const;
   [[nodiscard]] std::optional<CommonLogic::OperationPreview> Preview(const CommonLogic::OrderRequest& _request) const;
-  /// Sends _request as the seat, now. _origin is what prompted it, which Orders.csv records (C-01):
-  /// it never reaches the run.
+  /// Sends _request as the seat, now. _origin is what prompted it, which Orders.csv and Choices.csv
+  /// record (C-01): it never reaches the run.
   std::optional<std::uint64_t> Submit(const CommonLogic::OrderRequest& _request,
                                       CommonLogic::OrderOrigin _origin = CommonLogic::OrderOrigin::Player);
 
@@ -174,10 +174,11 @@ private:
   /// A recorder for the run in hand, given to its universe.
   void Attach();
 
-  /// The row of Choices.csv for _request, sent by the seat now as _drafted, if it is a choice:
-  /// an answer, a standing answer, an operation or a request's answer (SB.12).
+  /// The row of Choices.csv for _request, sent by the seat now as _drafted and prompted by _origin, if
+  /// it is a choice: an answer, a standing answer, an operation or a request's answer (SB.12).
   [[nodiscard]] std::optional<CommonLogic::ChoiceRecord> InPersonChoice(const CommonLogic::OrderRequest& _request,
-                                                                        const std::optional<CommonLogic::OrderMoments>& _drafted) const;
+                                                                        const std::optional<CommonLogic::OrderMoments>& _drafted,
+                                                                        CommonLogic::OrderOrigin _origin) const;
 
   // The run in hand: exactly one of the two is held.
   std::unique_ptr<RulersDesk> m_desk;
