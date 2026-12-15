@@ -49,6 +49,8 @@ constexpr float LIGHT_RIGHT = -0.55f;
 constexpr float LIGHT_UP = 0.45f;
 constexpr float LIGHT_TOWARD = 0.70f;
 constexpr NeuronClient::WidgetId UPGRADE_PICKER = NeuronClient::MakeId("base-upgrade-picker");
+constexpr NeuronClient::WidgetId LIGHT_NOTE = NeuronClient::MakeId("base-light-note");
+constexpr double NOTE_WIDTH_MILLIMETERS = 70.0; // a note's popover, as wide as the kit's (UIDesignSystem 6.5)
 
 // The base as its station (D296, D303, Design/3DPlan.md section 3). The body's limb fills the foot of the area, its
 // disc far larger than the area and its centre below it.
@@ -2604,7 +2606,22 @@ void BaseScreen::ShowTitle(NeuronClient::Ui& _ui, const Rect& _area, const BaseS
   row(L"Staff assigned", std::format(L"{} / {}", _base.staffNeeded, _base.staffHoused));
   if (!_base.nearPlaces.empty())
   {
-    row(L"Light to " + _base.nearPlaces.front().name, DurationText(_base.nearPlaces.front().light));
+    // What light delay is, in a note its row opens when tapped or clicked, the same on every device (D313).
+    const NearPlace& nearest = _base.nearPlaces.front();
+    const Rect lightRow = {_area.left, y, _area.right, y + line * 1.1f};
+    row(L"Light to " + nearest.name, DurationText(nearest.light));
+    m_layout.lightNote = lightRow;
+    if (_ui.Area(NeuronClient::MakeId("base-light-row"), lightRow))
+    {
+      _ui.OpenPopover(LIGHT_NOTE);
+    }
+    const std::wstring note = std::format(L"Light takes {} to cross from here to {}. What you see of {} is that old, and an order "
+                                          L"you send there takes as long to arrive.",
+                                          DurationText(nearest.light), nearest.name, nearest.name);
+    const float width = std::min(_ui.Pixels(NOTE_WIDTH_MILLIMETERS), _ui.Bounds().Width() * 0.8f);
+    _ui.Popover(LIGHT_NOTE, lightRow, {width, _ui.Measure(note, _ui.Body(), width).height},
+                [&note](NeuronClient::Ui& _inner, const Rect& _inside)
+                { _inner.Label(_inside, note, _inner.Body(), _inner.Colors().text); });
   }
 }
 
@@ -2679,8 +2696,13 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
     {
       _name = _shortName;
     }
-    _ui.LabelLine({inner.left, y, inner.right, y + heading}, _name, title, theme.text);
-    _ui.LabelLine({inner.left, y, inner.right, y + heading}, count, smallRight, theme.mutedText);
+    // Its name whole, and its count beside it, apart from it (C-18's rule).
+    const NamedLine headingLine = LayOutNamed(_ui, {inner.left, y, inner.right, y + heading}, _name, title, count, smallRight, false);
+    _ui.LabelLine(headingLine.name, _name, title, theme.text);
+    if (headingLine.status.Width() > 0.0f)
+    {
+      _ui.LabelLine(headingLine.status, count, smallRight, theme.mutedText);
+    }
     y += heading + (compact ? 0.0f : line * 0.2f);
 
     // Each job: its sign, its name and level, its state, the time left, and how far along it is. A tap opens its site's
@@ -2708,29 +2730,35 @@ void BaseScreen::ShowQueuePanel(NeuronClient::Ui& _ui, const Rect& _area, const 
       const float top = row.top + spacing * 0.4f;
       const Rect first = {textLeft, top, row.right - spacing, top + line};
       const Rect second = {textLeft, top + line, row.right - spacing, top + line * 1.9f};
-      // The name, and beside it the time left on the job under way; under them its state, and a waiting job's end. Where
-      // the name and its time do not both fit, as on a phone, the time takes the second line in the state's place.
-      const float leftWidth = _ui.Measure(left, boldRight, inner.Width()).width + 2.0f;
-      const bool besideName = building && _ui.Measure(entry.title, bold, inner.Width() * 4.0f).width + spacing + leftWidth <= first.Width();
-      _ui.LabelLine(besideName ? Rect{first.left, first.top, first.right - leftWidth - spacing * 0.5f, first.bottom} : first, entry.title,
-                    bold, theme.text);
-      if (besideName)
+      // Laid out as the Ships panel's rows are (C-18): the name whole, and beside it the time left on the job under way,
+      // its state under them. Where the name and its time do not both fit, as on a phone, the time takes the state's
+      // line. A waiting job's end stands beside its state, or after it on the one line where both do not fit.
+      if (building)
       {
-        _ui.LabelLine(first, left, boldRight, theme.text);
-        _ui.LabelLine(second, entry.state, small, theme.mutedText);
-      }
-      else if (building)
-      {
-        _ui.LabelLine(second, left + L" left", small, theme.text);
+        const NamedLine beside = LayOutNamed(_ui, first, entry.title, bold, left, boldRight, false);
+        _ui.LabelLine(beside.name, entry.title, bold, theme.text);
+        if (_ui.Measure(left, boldRight, inner.Width() * 4.0f).width <= beside.status.Width())
+        {
+          _ui.LabelLine(beside.status, left, boldRight, theme.text);
+          _ui.LabelLine(second, entry.state, small, theme.mutedText);
+        }
+        else
+        {
+          _ui.LabelLine(second, left + L" left", small, theme.text);
+        }
       }
       else
       {
-        const float endsWidth = _ui.Measure(ends, smallRight, inner.Width()).width + 2.0f;
-        const bool both = _ui.Measure(entry.state, small, inner.Width() * 4.0f).width + spacing + endsWidth <= second.Width();
-        _ui.LabelLine(second, both ? entry.state : entry.state + L" · " + ends, small, theme.mutedText);
-        if (both)
+        _ui.LabelLine(first, entry.title, bold, theme.text);
+        const NamedLine named = LayOutNamed(_ui, second, entry.state, small, ends, smallRight, false);
+        if (_ui.Measure(ends, smallRight, inner.Width() * 4.0f).width <= named.status.Width())
         {
-          _ui.LabelLine(second, ends, smallRight, theme.mutedText);
+          _ui.LabelLine(named.name, entry.state, small, theme.mutedText);
+          _ui.LabelLine(named.status, ends, smallRight, theme.mutedText);
+        }
+        else
+        {
+          _ui.LabelLine(second, entry.state + L" · " + ends, small, theme.mutedText);
         }
       }
       if (building)
@@ -2908,7 +2936,10 @@ void BaseScreen::ShowShipsPanel(NeuronClient::Ui& _ui, const Rect& _area, const 
   const std::size_t docked = static_cast<std::size_t>(std::ranges::count(_base.ships, CommonLogic::ShipStatus::Docked, &BaseShip::status));
   // The heading: its title whole, and its count beside it, cut short where it does not fit (C-18).
   const Rect heading = {inner.left, inner.top, inner.right, inner.top + line * 1.4f};
-  const std::wstring count = _base.ships.empty() ? std::wstring(L"NONE") : std::format(L"{} / {} DOCKED", docked, _base.ships.size());
+  // On a phone the count stands whole without its word (D313).
+  const std::wstring count = _base.ships.empty()  ? std::wstring(L"NONE")
+                             : m_layout.landscape ? std::format(L"{} / {} DOCKED", docked, _base.ships.size())
+                                                  : std::format(L"{} / {}", docked, _base.ships.size());
   const NamedLine headingLine = LayOutNamed(_ui, heading, L"SHIPS", title, count, smallRight, false);
   _ui.LabelLine(headingLine.name, L"SHIPS", title, theme.text);
   if (headingLine.status.Width() > 0.0f)

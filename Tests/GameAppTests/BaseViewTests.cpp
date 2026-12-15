@@ -3831,6 +3831,81 @@ public:
     Assert::IsFalse(*timer == NeuronClient::DEFAULT_THEME.needs);
   }
 
+  TEST_METHOD(NoTwoWordsOfTheQueuePanelOverlap)
+  {
+    // D313, as C-18 laid out the Ships panel: in both sections of the queue panel, the headings' names and counts and each
+    // row's name, time, state and end stand apart, at the narrowest phone, the tablet and the desktop.
+    const auto apart = [](const NeuronClient::Rect& _a, const NeuronClient::Rect& _b)
+    {
+      constexpr float SLACK = 0.01f;
+      return _a.right <= _b.left + SLACK || _b.right <= _a.left + SLACK || _a.bottom <= _b.top + SLACK || _b.bottom <= _a.top + SLACK;
+    };
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport);
+      harness.AmendBase(
+        [](BaseSnapshot& _base)
+        {
+          // A Lab, and its two slots full: the settler ship under way, the guard ship waiting.
+          for (GameApp::BaseSite& site : _base.sites)
+          {
+            if (!site.kind.has_value() && _base.QueuedOn(static_cast<std::uint32_t>(&site - _base.sites.data())) == nullptr)
+            {
+              site.kind = ModuleKind::Lab;
+              site.level = 1;
+              break;
+            }
+          }
+          GameApp::BaseResearchEntry settler;
+          settler.item = CommonLogic::ResearchItem::SettlerShip;
+          settler.duration = CommonLogic::SimDuration::Hours(12);
+          settler.done = _base.now + CommonLogic::SimDuration::Hours(11);
+          settler.finishes = *settler.done;
+          GameApp::BaseResearchEntry guard = settler;
+          guard.item = CommonLogic::ResearchItem::GuardShip;
+          guard.done.reset();
+          guard.finishes = settler.finishes + settler.duration;
+          _base.research = {settler, guard};
+        });
+      QueueTwo(harness);
+      Assert::IsTrue(harness.ShowsStarting(L"RESEARCH"), L"Both sections");
+      const NeuronClient::Rect panel = harness.Screen().Layout().queue;
+      std::vector<NeuronClient::TextItem> words;
+      for (const NeuronClient::TextItem& item : harness.Draw().Texts())
+      {
+        if (!item.text.empty() && item.bounds.Center().x > panel.left && item.bounds.Center().x < panel.right &&
+            item.bounds.Center().y > panel.top && item.bounds.Center().y < panel.bottom)
+        {
+          words.push_back(item);
+        }
+      }
+      Assert::IsTrue(words.size() >= 8, L"The panel's words");
+      for (std::size_t i = 0; i < words.size(); ++i)
+      {
+        for (std::size_t j = i + 1; j < words.size(); ++j)
+        {
+          Assert::IsTrue(apart(words[i].bounds, words[j].bounds), (words[i].text + L" overlaps " + words[j].text).c_str());
+        }
+      }
+    }
+  }
+
+  TEST_METHOD(LightToAPlaceExplainsItselfWhenTapped)
+  {
+    // D313: "Light to Veil" opens a note on what light delay is, when tapped or clicked, the same on every device.
+    for (const NeuronClient::Size viewport : {BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport);
+      harness.EditScreen().OfferSystem(true);
+      static_cast<void>(harness.Frame());
+      Assert::IsFalse(harness.ShowsStarting(L"Light takes"), L"Closed at first");
+      const std::optional<NeuronClient::Rect> row = harness.Screen().Layout().lightNote;
+      Assert::IsTrue(row.has_value(), L"The row of the light to the nearest place");
+      static_cast<void>(harness.TapAt(row.value_or(NeuronClient::Rect{}).Center()));
+      Assert::IsTrue(harness.ShowsStarting(L"Light takes "), L"Its note, open");
+    }
+  }
+
   TEST_METHOD(TheShieldsHairlineEndsOnItsCoilAndATurnLeavesItThere)
   {
     // D313: a built Shield's callout ends on the rim of its coil nearest the keel, not at the keel; the coil is a ring
@@ -4131,6 +4206,11 @@ public:
         Assert::IsTrue(title.has_value() && count.has_value());
         Assert::IsTrue(apart(title.value_or(NeuronClient::TextItem{}).bounds, count.value_or(NeuronClient::TextItem{}).bounds),
                        L"The heading's title and count apart");
+        if (viewport.width == BASE_PHONE.width)
+        {
+          // D313: on a phone the count stands whole, without its word.
+          Assert::AreEqual(std::wstring(L"1 / 1"), count.value_or(NeuronClient::TextItem{}).text);
+        }
       }
     }
   }

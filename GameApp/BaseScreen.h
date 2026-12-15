@@ -78,6 +78,7 @@ struct BaseLayout
   std::optional<NeuronClient::Rect> title;             // inside the system screen: the name and its stats (D179)
   std::optional<NeuronClient::Rect> queueConstruction; // inside the system screen: "+ Queue construction" (D180)
   std::optional<NeuronClient::Rect> queueResearch;     // inside the system screen: "+ Queue research", to the Lab's sheet (D313)
+  std::optional<NeuronClient::Rect> lightNote;         // the title's "Light to" row, which opens its note when tapped (D313)
   std::optional<NeuronClient::Rect> plan;              // a governed colony's plan, in its place (SB.9)
   std::optional<NeuronClient::Rect> supplyRule;        // home's supply rule, under its ships (SB.4)
 };
