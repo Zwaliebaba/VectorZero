@@ -33,7 +33,7 @@ struct OutpostState
   ModuleLevels queuedLevels{}; // as they will stand once the queue is done
   ModuleSites sites{};         // NO_SITE for a module neither built nor queued, and for Defences
   std::int32_t queueLength = 0;
-  std::int32_t fewerSites = 0; // a body smaller than Cradle (SMALL_BODY_FEWER_SITES)
+  std::int32_t fewerSites = 0; // an outpost a settler founded (OUTPOST_FEWER_SITES, D314)
   std::int32_t commandHighestLevel = HighestLevel(ModuleKind::Command);
   bool atHome = false;              // at a settlement of the Home kind: where a Lab may stand (D89)
   ResearchedItems researched{};     // the empire's, which open the gated levels (ResearchNeededFor)

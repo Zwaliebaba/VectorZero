@@ -481,8 +481,8 @@ public:
     Assert::IsTrue(game.universe.SendRefusalAt(1, game.Veil(), ShipErrand::Move) != SendRefusal::Surveyed);
   }
 
-  // 3.1, D21: a settler founds a settlement on Veil two days after it lands. Veil's outpost is on a
-  // smaller body, and its settlement is in the home region and shares its stores.
+  // 3.1, D21: a settler founds a settlement on Veil two days after it lands. Veil's outpost has
+  // fewer sites (D314), and its settlement is in the home region and shares its stores.
   TEST_METHOD(FoundingOnVeilTakesTwoDaysAndSharesThePool)
   {
     Game game = MakeGame(Levels(2, 2, 1));

@@ -92,7 +92,7 @@ SA.2 (research) and SA.4 (the Valen layout, finds and offers) are built beside S
 
 - **A settler founds a settlement** on a body of its base's bound group. Founding outside the home group is refused with `SendRefusal::OutsideHomeGroup`, because that needs the charter, which is stage B's. Founding where a settlement already stands is refused with `SendRefusal::Settled`.
 - **The settler lands and founds** for `FOUND_BUILD_DAYS` (two days). `FoundingDone` fires at the end, and the settler is gone.
-- **The new settlement** is a `SettlementKind::Outpost` in its base's region, so it shares the region's stores (D21). Its outpost has Command 1, `SMALL_BODY_FEWER_SITES` fewer sites and `SMALL_BODY_COMMAND_HIGHEST_LEVEL` as its highest Command level. On Veil that is 4 sites and Command 4.
+- **The new settlement** is a `SettlementKind::Outpost` in its base's region, so it shares the region's stores (D21). Its outpost has Command 1, `OUTPOST_FEWER_SITES` fewer sites and `OUTPOST_COMMAND_HIGHEST_LEVEL` as its highest Command level. On Veil that is 4 sites and Command 4.
 
 ### The trader's ship (D125)
 

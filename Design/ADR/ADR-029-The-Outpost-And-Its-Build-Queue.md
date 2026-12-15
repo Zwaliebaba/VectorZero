@@ -90,7 +90,7 @@ An outpost with an empty queue writes 68 bytes, ten of them its sites; a waiting
 
 - D94's start, its modules on sites 0, 1 and 2;
 - a build landing on the site tapped, kept across a save and by an upgrade;
-- a site refused when none is given, when it is taken or queued for, or when it is out of range, on Cradle and on a smaller body;
+- a site refused when none is given, when it is taken or queued for, or when it is out of range, on Cradle and at an outpost a settler founded;
 - canceling a new module's build freeing its site, and an upgrade's keeping it;
 - a module built in its time;
 - an urgent build going ahead of what waits, and a new module needing a free site;

@@ -30,7 +30,7 @@ Telling rather than adding keeps one geography for the run: a body added to the 
 
 Saving rather than building on is the leader's choice, not the model's: a governor that spends on its dial first can starve the settler of 40 materials for days. The project goes before it because the seat set it, as it may on the governor's own request for Defences (D114, D243). The settler needs `SettlerShip` researched, which the charter that founded the colony already required.
 
-The founding is the settler's ordinary one in its base's own group (ADR-032): the new settlement is in the colony's region and shares its stores (D21), with a small body's outpost at Command 1, no charter and no second colony. The governor goes on building at the colony's own outpost, and builds nothing at the new one.
+The founding is the settler's ordinary one in its base's own group (ADR-032): the new settlement is in the colony's region and shares its stores (D21), with a founded outpost at Command 1 (D314), no charter and no second colony. The governor goes on building at the colony's own outpost, and builds nothing at the new one.
 
 **The seat grants on the request's card.** A Found card drafts no order (D243). Its sheet offers Grant, primary, and Refuse; Grant sends `AnswerRequest` with `Granted`.
 
