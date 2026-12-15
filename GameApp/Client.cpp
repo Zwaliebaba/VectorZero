@@ -325,7 +325,9 @@ bool Client::Redraw()
     NeuronClient::ReportCounter(L"UploadRing.UsedBytes", static_cast<float>(m_renderer.LastUploadBytes()));
   }
 
-  m_stats.cpuMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+  // The frame's wall time less what it spent waiting for the GPU and the display (ADR-072).
+  const double wallMilliseconds = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+  m_stats.cpuMilliseconds = std::max(0.0, wallMilliseconds - m_swapChain.LastWaitMilliseconds());
   m_stats.gpuMilliseconds = m_swapChain.LastGpuMilliseconds();
   m_stats.meshGpuMilliseconds = m_renderer.LastMeshGpuMilliseconds();
   m_stats.glyphs = m_renderer.LastGlyphCount();

@@ -73,6 +73,13 @@ public:
     return m_lastGpuMilliseconds;
   }
 
+  /// The time the last frame's CPU spent waiting, in milliseconds: for the GPU in BeginFrame and for the
+  /// display in EndFrame's Present. A frame's CPU time is its wall time less this.
+  [[nodiscard]] double LastWaitMilliseconds() const noexcept
+  {
+    return m_lastWaitMilliseconds;
+  }
+
 private:
   [[nodiscard]] bool CreateTargets() noexcept;
   [[nodiscard]] bool CreateTimestamps() noexcept;
@@ -91,6 +98,7 @@ private:
   Microsoft::WRL::ComPtr<ID3D12Resource> m_timestampReadback;
   std::uint64_t m_timestampFrequency = 0;
   std::optional<double> m_lastGpuMilliseconds;
+  double m_lastWaitMilliseconds = 0.0;
   std::uint32_t m_targetDescriptorSize = 0;
   std::uint32_t m_widthPixels = 0;
   std::uint32_t m_heightPixels = 0;

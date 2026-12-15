@@ -49,7 +49,7 @@ Four facts shape this plan. Each was read from the tree.
      [#####]         Depot: tanks and holds
        [#]           the keel: the lifter's berth
         |
-   . . . . . . .     the Shield: a faint lattice round the whole, once built
+   ( . . . . . )     the Shield: a field's faint glow round the whole, once built
   ~~~~~~~~~~~~~~     Cradle: the Mine and the Ice works, lit on the ice
 ```
 
@@ -58,6 +58,8 @@ Four facts shape this plan. Each was read from the tree.
 **Set aside:** each site a fixed deck, which would order the spire by the player's choices and lose the approved order. Command's level sets how many collars the spire has (six to ten, `CommandSites`), so the station grows longer as Command does. A module's level is read as today, "Mine  LV 2", and is also seen: more tanks on the Depot, another ring on the Habitat, two lights a level (ADR-047).
 
 **The diagram is kept, as callouts.** Each deck has a mark and a label to the side of the spire, joined to it by a hairline, alternating left and right. The marks are D209's shapes. They are the tap targets, at today's sizes, and they stay in screen space whatever the camera does. So `Layout().siteMarks`, the site sheet, the hints' targets and the queue's place pills keep working as they are.
+
+**Decided (D304). On a tablet, marks without labels.** A tablet takes the phone's rule: each site's mark with its level badge and no label beside it, so the station is drawn larger between them, and a mark's label shows when that mark is selected. The desktop keeps its columns of labels. **Set aside:** the labels kept on a tablet, which leave a Command 1 station small until it grows; and labels drawn close beside the silhouette, which would not line up and would move as the station grows.
 
 **The camera** rests on one framing a size class. Dragging turns the station; letting go eases it back after a few seconds. Turning is for pleasure and changes nothing that can be tapped. A phone in portrait suits a spire best: it stands the full height with the callouts beside it. A tablet in landscape leans it a little and keeps the stats column clear, as `TheBodyLeavesTheStatsClear` requires.
 
@@ -70,8 +72,10 @@ Four facts shape this plan. Each was read from the tree.
 | Building | a frame of struts round the deck, the progress ring on its mark |
 | Operational | the deck lit, two lights a level |
 | Output lost | the deck's lights out, its mark in `needs` |
-| Under siege | the raiders' ships standing off; the Shield's lattice bright |
+| Under siege | the raiders' ships standing off; the Shield's glow brighter where it is struck |
 | Recovering after a sack | the lights at a fraction until output returns (D284) |
+
+**Decided (D305). The Shield is a magnetic field, seen by the plasma it holds.** The field itself cannot be seen. What is seen is the faint glow of the thin plasma it holds, an aurora in small: almost invisible at rest, a pale glow that drifts slowly along the field's lines, and brighter where fire or debris strikes it. It is a rounded capsule that hugs the spire, some 280 m across, and it replaces the lattice. It is drawn as light added over the station, never as a solid surface. The game's name and the Shield's dome sign stay (D198, D201). **Set aside:** an energy bubble, which has no physics (D193); and a sphere some 680 m across, which would draw the station at less than half its size when the Shield is up.
 
 ## 4. The ships
 
@@ -108,6 +112,8 @@ A later launch opens on the lit station. A new base elsewhere comes up the same 
 
 **Frames at rest.** Today the screen does not redraw to animate. The station keeps that: it draws when something changes or is dragged, and stops a few frames after it settles (ADR-072).
 
+**Decided (D306). The Shield's drift is the one exception.** While a built Shield is on screen, the view redraws at a low rate, about 15 frames a second, enough for its slow drift; it stops when the Shield is off screen or not built, and a drag, a glide or a siege draws at the display's rate as before. Its cost in battery on the tablet is measured with C-21. **Set aside:** a drift only while the screen already redraws, which leaves the Shield still on a quiet screen; and the display's full rate, which costs the most.
+
 ## 7. What it replaces, and what it keeps
 
 **Kept:** the top bar, the stats, the queue and Ships panels, the Operations panel, every sheet, the hints, the rules, the save, the wire, and the system map.
@@ -129,7 +135,8 @@ Each step is an item of band C in `Plan.md`, and one pull request unless it says
 | C-14 | **The spike.** A depth buffer, one lit pipeline, the baked table's layout, and one dark and one lit spire of plain sections | The owner runs it on the tablet and on x64; frame time at rest and in motion is measured; the ADR is written from the figures |
 | C-15 | The Blender scripts and the baker: every section, the collar, the trusses, four hulls | The owner approves the renders; the bake is the same bytes on every run; the software preview draws it |
 | C-16 | The station in `BaseScreen` behind the same layout, with callouts | Every existing base test passes; three size classes previewed |
-| C-17 | The states of section 3, and the Shield | A scenario for each state |
+| C-17 | The states of section 3, the Shield's among them | A scenario for each state |
+| C-21 | The Shield as the field's glow (D305): a pass of added light in the mesh pipeline, the capsule in place of the lattice, the drift along the field's lines and the brightening where it is struck | The owner approves its look; its cost is measured on x64 and on the tablet as an amendment of ADR-072 |
 | C-18 | The four hulls at the Dock; tap to send; leaving and arriving | Send-sheet tests unchanged; a ship is told from another in silhouette |
 | C-19 | The arrival and the switch; the first hint after it | The run's first save is byte for byte today's; G0Report reads the first sitting as before |
 | C-20 | The handoff from the map, and the other bases | The map's tests; Veil and Marrow previewed |
