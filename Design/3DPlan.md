@@ -1,6 +1,6 @@
 # Vector:Zero: the base as a station in 3D
 
-**Status.** Written by the leader on 15 December 2026 from the owner's brief of that day. The owner ruled on it the same day, and four decisions stand on this page: D296, D297, D298 and D299, in section 2. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
+**Status.** Written by the leader on 15 December 2026 from the owner's brief of that day. The owner ruled on it the same day, and four decisions stand on this page: D296, D297, D298 and D299, in section 2. D302 approves the shapes' direction and the ships' scale, in sections 4 and 9. The rest is the leader's design, which the owner approves from renders and on the device. Section 9 holds what is still open.
 
 **The owner's brief.** The home base is today a 2D planet with boxes. It becomes a station like the reference picture: a tall dark spire in space. The player arrives in a small ship, finds it dark, and switches it on. The modules of today are then built on it. Ships that are built are seen as 3D ships, waiting to be sent. The solar system and the game's logic do not change.
 
@@ -75,7 +75,9 @@ Four facts shape this plan. Each was read from the tree.
 
 A built ship waits at the Dock's arms as a small solid of its own: the survey ship, the settler, the guard ship and the freighter each get a hull that can be told apart in silhouette. The trader's ship is seen when it calls. Tapping a ship opens the send sheet, as tapping a dart does now. A ship sent backs off the arm and leaves along its course before the map takes it over; a ship arriving does the reverse.
 
-**Scale.** A station some 600 m tall and ships of 30 to 120 m, drawn in true proportion to each other, leave a ship small at the resting view. Opening the Ships panel glides the camera to the Dock, where they are large. The lengths are working figures.
+**Decided (D302). Scale.** A station some 600 m tall and ships of 30 to 120 m are drawn in true proportion to each other, which leaves a ship small at the resting view. Opening the Ships panel glides the camera to the Dock, where they are large. No hull is enlarged.
+
+**Set aside:** ships drawn two to three times larger at the Dock.
 
 **The seat's own ship.** The seat is docked at a body or aboard a ship on its flight (`SeatLocation`, D5). When the seat is at home, its ship is the one at Command's lock. It is the small ship of the arrival.
 
@@ -138,9 +140,8 @@ Each step is an item of band C in `Plan.md`, and one pull request unless it says
 - **Reach on a phone.** Ten callouts beside a spire at 70 mm are tight. If they do not fit at 9 mm, the phone keeps a list beside a smaller spire.
 - **G0 measures a longer opening.** The arrival adds under a minute before the first build. `Tools/G0Report` must still read the first sitting as it does.
 
-**Open, for the owner, when there is something to look at:**
+**Decided (D302). The shapes' direction.** From C-15's first renders, the owner approved the stacked spire, its order from the mast to the keel (Array, Lab, Command, Dock, Habitat, Shipyard, Depot, the keel), and levels shown as a count of tanks, rings, dishes and arms. Under D193 the leader returned three corrections the same day: no wings or fins on a hull, a fission reactor at the keel in place of solar arrays, which would gather 18 W/m² out here, and radiators where heat is made.
 
-1. **Scale.** True proportion between station and ships with a glide to the Dock, as section 4 has it, or ships drawn large. Decided from C-15's renders.
-2. **The shapes themselves,** from C-15's renders, and the lit look on the device, from C-14.
+**Open, for the owner:** the revised renders, and the lit look on the device, from C-14.
 
 **The pages that follow the build.** `Overhaul.md` 2.15 and 2.17, `UIDesignSystem.md` 7 and 10 and `Game/Story.md` carry a line for the decisions above and describe today's build until the station replaces it; each is rewritten in the pull request that changes what it describes. ADR-041, ADR-047 and ADR-050 gain their amendments the same way, and the pipeline gets an ADR of its own at C-14.
