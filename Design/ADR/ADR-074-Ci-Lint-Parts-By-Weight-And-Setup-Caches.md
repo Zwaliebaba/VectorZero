@@ -1,6 +1,6 @@
 # ADR-074 — CI: the lint's parts by weight, the setup's caches, and what is cancelled
 
-Status: accepted, 15 December 2026. Task: make CI faster. On the leader's review of the run times, the owner chose this change, together with a cache of clean lint results that a separate ADR records.
+Status: accepted, 15 December 2026. Task: make CI faster. On the leader's review of the run times, the owner chose this change, together with a cache of clean lint results, ADR-075.
 
 ## Context
 
@@ -42,7 +42,7 @@ On a whole-tree lint each half is about 300 s of lint and about 40 s of setup, s
 ## What this forecloses
 
 - **Balancing the logic legs by duration.** It is left until the one long test stops bounding them.
-- **A third lint part.** It would bring a whole-tree lint under the logic leg, for one more Windows runner on every run. The cache of clean results makes the whole-tree lint rare on a pull request instead.
+- **A third lint part.** It would bring a whole-tree lint under the logic leg, for one more Windows runner on every run. The cache of clean results (ADR-075) makes the whole-tree lint rare on a pull request instead.
 - **Cancelling main's runs to save runner time.** A merge that is never checked on main is the cost; it is not paid.
 
 ## Amends

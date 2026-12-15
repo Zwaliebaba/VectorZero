@@ -27,10 +27,21 @@ Build/ClangTidyWeights.json, the heaviest first onto the lightest part, ties bro
 name weighs their median. The weights are read from the tree, not from a cache, so every job that sees the same tree
 and the same change packs them the same way, and the N parts are disjoint and together are every file. Stale weights
 only unbalance the parts. --weights-out writes what this run measured, for refreshing that file.
+
+With --cache-in and --cache-out, a file found clean before is not linted again while nothing it is linted from has
+changed (ADR-075). Its key is a SHA-256 of: the clang-tidy version, .clang-tidy, this script, the INCLUDE variable
+and the runner image's version; the file's command line; and the file and every header of this tree it includes,
+followed through its quoted and angled includes by the command's own /I directories. A header outside the tree (the
+toolset, the SDK, a package) is named by its versioned path in INCLUDE or on the command line. A file whose include
+names a macro, which cannot be followed, has no key and is always linted. Only clean results are kept: a file with a
+finding is linted every time. --cache-in reads the keys of files found clean; --cache-out writes the keys of the
+files of this run that are clean now, whether linted or taken from the cache, and carries over what --cache-in held
+for the tree's other files, so a run that lints a few files does not leave its successor a cache of those few.
 """
 
 import argparse
 import concurrent.futures
+import hashlib
 import json
 import os
 import pathlib
@@ -219,6 +230,82 @@ def ParsePart(text):
   return int(match.group(1)), int(match.group(2))
 
 
+INCLUDE_LINE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*(.*)$', re.MULTILINE)
+
+
+def Includes(path, memo):
+  """The (form, name) of each #include in path, quoted or angled, whether or not it is compiled in; None when one
+  names a macro, which cannot be followed."""
+  if path not in memo:
+    found = []
+    for match in INCLUDE_LINE.finditer(path.read_text(encoding='utf-8', errors='replace')):
+      token = match.group(1).strip()
+      closing = {'"': '"', '<': '>'}.get(token[:1])
+      end = token.find(closing, 1) if closing else -1
+      if end < 0:
+        found = None
+        break
+      found.append((token[0], token[1:end]))
+    memo[path] = found
+  return memo[path]
+
+
+def Inside(path, directory):
+  try:
+    path.relative_to(directory)
+    return True
+  except ValueError:
+    return False
+
+
+def Closure(source, command, memo):
+  """The source and every file of this tree it includes, transitively, sorted; None when an include cannot be
+  followed. A header found in a /imsvc directory, or under packages/, is somebody else's: it is not followed."""
+  user = [pathlib.Path(argument[2:]) for argument in command if argument.startswith('/I')]
+  system = [pathlib.Path(argument[6:]) for argument in command if argument.startswith('/imsvc')] + [ROOT / 'packages']
+  seen = {source.resolve()}
+  pending = [source.resolve()]
+  while pending:
+    path = pending.pop()
+    includes = Includes(path, memo)
+    if includes is None:
+      return None
+    for form, name in includes:
+      candidates = ([path.parent] if form == '"' else []) + user
+      for directory in candidates:
+        found = (directory / name).resolve()
+        if found.is_file():
+          if Inside(found, ROOT) and not any(Inside(found, other) for other in system) and found not in seen:
+            seen.add(found)
+            pending.append(found)
+          break
+  return sorted(seen)
+
+
+def GlobalKey(executable):
+  """What every file's result depends on beyond its own command line and includes (ADR-075)."""
+  digest = hashlib.sha256()
+  digest.update(subprocess.run([executable, '--version'], capture_output=True, text=True).stdout.encode('utf-8'))
+  for path in (ROOT / '.clang-tidy', pathlib.Path(__file__).resolve()):
+    digest.update(path.read_bytes())
+  for name in ('INCLUDE', 'ImageOS', 'ImageVersion'):
+    digest.update(f'\0{name}={os.environ.get(name, "")}'.encode('utf-8'))
+  return digest.hexdigest()
+
+
+def FileKey(name, command, globalKey, memo):
+  """The key of one file's result, or None when it has none and is always linted."""
+  closure = Closure(ROOT / name, command, memo)
+  if closure is None:
+    return None
+  digest = hashlib.sha256(globalKey.encode('utf-8'))
+  digest.update('\0'.join(command[1:]).encode('utf-8'))
+  for path in closure:
+    digest.update(f'\0{path.relative_to(ROOT).as_posix()}\0'.encode('utf-8'))
+    digest.update(hashlib.sha256(path.read_bytes()).digest())
+  return digest.hexdigest()
+
+
 def Weights():
   """Each file's weight in seconds, from WEIGHTS; empty when it is missing or does not parse (it only packs the parts)."""
   try:
@@ -252,6 +339,10 @@ def Main():
                            'header, a project, .clang-tidy or Build/ changed, or when the diff fails')
   parser.add_argument('--part', type=ParsePart, default=(1, 1), metavar='K/N',
                       help='lint the K-th of N parts of the files, packed by Build/ClangTidyWeights.json')
+  parser.add_argument('--cache-in', type=pathlib.Path, metavar='FILE',
+                      help='skip a file whose key matches the key it was found clean under, as FILE holds (ADR-075)')
+  parser.add_argument('--cache-out', type=pathlib.Path, metavar='FILE',
+                      help='write the keys of the files of this run that are clean')
   parser.add_argument('--weights-out', type=pathlib.Path, metavar='FILE',
                       help='write the seconds each linted file took, as JSON, to refresh Build/ClangTidyWeights.json')
   arguments = parser.parse_args()
@@ -283,6 +374,8 @@ def Main():
         continue
       source = project.parent / pathlib.PureWindowsPath(include).as_posix()
       commands.append((source.relative_to(ROOT).as_posix(), CommandFor(project, source, executable)))
+
+  treeNames = {name for name, _ in commands}
 
   # .clang-tidy is checked on the first file of the whole tree, before any filtering (ADR-039, #67), so a job left
   # with no file to lint still refuses a configuration that would not load.
@@ -323,6 +416,24 @@ def Main():
       print(f'RunClangTidy: .clang-tidy did not load, so its checks would not run: {problem}', file=sys.stderr)
       return 2
 
+  keys = {}
+  if arguments.cache_in or arguments.cache_out:
+    globalKey = GlobalKey(executable)
+    memo = {}
+    keys = {name: FileKey(name, command, globalKey, memo) for name, command in commands}
+  cached = {}
+  if arguments.cache_in and arguments.cache_in.is_file():
+    try:
+      cached = json.loads(arguments.cache_in.read_text(encoding='utf-8'))
+    except ValueError:
+      cached = {}  # a cache that does not parse is no cache: everything is linted
+  fromCache = {name for name, key in keys.items() if key is not None and cached.get(name) == key}
+  if arguments.cache_in:
+    print(f'RunClangTidy: {len(fromCache)} of {len(commands)} file(s) clean from the cache, '
+          f'{sum(1 for key in keys.values() if key is None)} with no key.')
+  everyName = [name for name, _ in commands]
+  commands = [(name, command) for name, command in commands if name not in fromCache]
+
   version = subprocess.run([executable, '--version'], capture_output=True, text=True).stdout
   match = re.search(r'version\s+([0-9.]+)', version)
   print(f'RunClangTidy: {len(commands)} file(s) in {len(projects)} project(s), clang-tidy {match.group(1) if match else "?"}')
@@ -334,12 +445,14 @@ def Main():
     return name, result.returncode, (result.stdout + result.stderr).strip(), time.monotonic() - started
 
   failures = 0
+  failed = set()
   seconds = {}
   with concurrent.futures.ThreadPoolExecutor(max_workers=arguments.jobs) as pool:
     for name, code, output, took in pool.map(Run, commands):
       seconds[name] = took
       findings = code != 0 or re.search(r'\b(warning|error):', output) is not None
       if findings:
+        failed.add(name)
         failures += 1
         print(f'--- {name}', file=sys.stderr)
         print(output, file=sys.stderr)
@@ -348,6 +461,13 @@ def Main():
   print(f'RunClangTidy: seconds per file, {sum(seconds.values()):.0f}s in all:')
   for name, took in sorted(seconds.items(), key=lambda item: -item[1]):
     print(f'  {took:7.1f}s {(ROOT / name).stat().st_size:8} bytes  {name}')
+
+  if arguments.cache_out:
+    carried = {name: key for name, key in cached.items() if name in treeNames and name not in keys}
+    clean = {name: keys[name] for name in everyName if keys.get(name) is not None and name not in failed}
+    clean = {**carried, **clean}
+    arguments.cache_out.parent.mkdir(parents=True, exist_ok=True)
+    arguments.cache_out.write_text(json.dumps(clean, indent=0, sort_keys=True), encoding='utf-8')
 
   if arguments.weights_out:
     arguments.weights_out.parent.mkdir(parents=True, exist_ok=True)
