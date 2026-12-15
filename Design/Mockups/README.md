@@ -9,6 +9,7 @@ Pictures that set or record a direction for the game's look. They are illustrati
 | `Overhaul/` | The far colony's planet screen in stage B, drawn as last reported, with the governor's plan. | D104 |
 | `Station/` | The station in 3D and its ships, rendered from the Blender scripts of `Tools/StationModels/`: the whole station dark and lit, on a phone, each family, the Shield, the hulls, and ships at the Dock. | D296, D297, D302 |
 | `StationSky/` | The base screen with the system map's sky behind its station, at three sizes and turned by a drag; software previews. | D307 |
+| `StationStates/` | The station's states on the base screen: planned, building, output lost, under siege and recovering, at three sizes; software previews. | ADR-047 |
 | `VECTOR_ZERO Command Console.webp` | The owner's original reference image for the look. | D49 |
 
 ## Removed on 10 December 2026
