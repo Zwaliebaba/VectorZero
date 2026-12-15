@@ -6,6 +6,7 @@ usage: python3 Render.py in.json out.png
 import functools
 import json
 import math
+import struct
 import sys
 from pathlib import Path
 
@@ -20,6 +21,7 @@ BOLD = INTER / 'Inter-Bold.otf'
 FALLBACK = Path('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf')  # the glyphs Inter lacks: ⛨ ▸ ⌖
 LINE_EMS = 1.33  # as Driver.cpp measures
 BACKGROUND = (11, 17, 25, 255)  # Ui::DEFAULT_THEME.background
+STATION_PARTS = Path(__file__).resolve().parent.parent.parent / 'NeuronClient' / 'Model' / 'StationParts.bin'
 NOTICE = 'Software preview of the draw list (Inter for Segoe UI); not a GPU capture. Tools/ScreenPreview'
 
 g_fonts = {}
@@ -101,10 +103,12 @@ def Fractal(_point):
 
 
 @functools.lru_cache(maxsize=64)
-def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0, 0, 1, 0, 0, 0, 1)):
-  # The same procedural surface as PlanetPS.hlsl (D181, ADR-041); not a GPU capture.
+def SurfaceImage(_diameter, _kind, _right, _up, _packed, _rgba, _basis=(1, 0, 0, 0, 1, 0, 0, 0, 1), _window=None):
+  # The same procedural surface as PlanetPS.hlsl (D181, ADR-041); not a GPU capture. With _window, (left, top, width,
+  # height) in the disc's own square, only that part: a body's limb far larger than the screen (C-16).
   size = max(1, int(math.ceil(_diameter)))
-  y, x = np.mgrid[:size, :size].astype(float)
+  left, top, across, down = _window if _window is not None else (0, 0, size, size)
+  y, x = np.mgrid[top:top + down, left:left + across].astype(float)
   radius = _diameter / 2
   x = (x + 0.5 - radius) / radius
   y = -(y + 0.5 - radius) / radius
@@ -457,14 +461,123 @@ def DrawShape(_draw, _item, _layer):
     _layer.alpha_composite(star, (int(math.floor(x0)), int(math.floor(y0))))
   elif kind in (13, 14):  # a procedural surface, drawn by the planets pipeline
     basis = tuple(round(v, 6) for v in _item.get('v', (1, 0, 0, 0, 1, 0, 0, 0, 1)))
-    surface = SurfaceImage(round(x1 - x0, 3), int(kind), round(thickness, 6), round(padding, 6), int(round(radius)), tuple(_item['c']), basis)
-    _layer.alpha_composite(surface, (int(math.floor(x0)), int(math.floor(y0))))
+    # Only what falls on the layer: the disc's square from its corner, cut to the layer.
+    corner = (int(math.floor(x0)), int(math.floor(y0)))
+    size = max(1, int(math.ceil(x1 - x0)))
+    left, top = max(0, -corner[0]), max(0, -corner[1])
+    right, bottom = min(size, _layer.width - corner[0]), min(size, _layer.height - corner[1])
+    if right <= left or bottom <= top:
+      return
+    window = None if (left, top, right, bottom) == (0, 0, size, size) else (left, top, right - left, bottom - top)
+    surface = SurfaceImage(round(x1 - x0, 3), int(kind), round(thickness, 6), round(padding, 6), int(round(radius)), tuple(_item['c']), basis,
+                           window)
+    _layer.alpha_composite(surface, (corner[0] + left, corner[1] + top))
   else:  # native Lambert shading and smooth ocean/rock/ice materials
     if radius <= 0:
       return
     sphere = SphereImage(round(radius * 2, 3), int(kind), round(thickness, 6), round(padding, 6), tuple(_item['c']))
     _layer.alpha_composite(sphere, (int(math.floor(x0)), int(math.floor(y0))))
 
+
+
+@functools.lru_cache(maxsize=1)
+def StationTable():
+  # The baked table (ADR-072), read as NeuronClient/ModelTable.cpp reads it: the parts, then the vertices' positions,
+  # normals and materials, then the indices.
+  data = STATION_PARTS.read_bytes()
+  magic, partCount, vertexCount, indexCount = struct.unpack_from('<4sIII', data, 0)
+  assert magic == b'VZM1', 'not a VZM1 table'
+  parts = []
+  offset = 16
+  for _ in range(partCount):
+    partId, firstIndex, count, baseVertex = struct.unpack_from('<IIIi', data, offset)
+    parts.append((partId, firstIndex, count, baseVertex))
+    offset += 48
+  vertices = np.frombuffer(data, dtype=np.dtype([('position', '<f4', 3), ('normal', '<f4', 3), ('material', '<u4')]), count=vertexCount,
+                           offset=offset)
+  offset += vertexCount * 28
+  indices = np.frombuffer(data, dtype='<u4', count=indexCount, offset=offset).astype(np.int64)
+  return parts, vertices['position'].astype(float), vertices['normal'].astype(float), vertices['material'].astype(int), indices
+
+
+GLASS_GLOW_SHARE = 0.55  # as MeshPS.hlsl
+LAMP_SPILL_SHARE = 0.10
+
+
+def DrawMeshes(_image, _pass):
+  # A pass of the mesh pipeline (ADR-072), drawn as MeshVS.hlsl and MeshPS.hlsl draw it: each part's triangles carried
+  # by its rows, its normals by their inverse transpose, the back faces left out, the nearest face kept by a depth buffer
+  # of the pass's own, and each pixel lit by the star, the fill from the body below, what reaches every face and the
+  # part's lamps. One sample a pixel, as without --station-msaa. Not a GPU capture.
+  parts, positions, normals, materials, indices = StationTable()
+  width, height = _image.size
+  pixels = np.asarray(_image).astype(float) / 255.0
+  depth = np.ones((height, width))
+  clip = np.array(_pass['clip'], dtype=float).reshape(4, 4)
+  star = np.array(_pass['star'][:3])
+  fill = np.array(_pass['fill'][:3])
+  starColor = np.array(_pass['starColor'][:3])
+  fillColor = np.array(_pass['fillColor'][:3])
+  ambient = np.array(_pass['ambient'][:3])
+  palette = np.array([m[:3] for m in _pass['materials']], dtype=float)
+  lampColor = palette[3]
+  for part in _pass['parts']:
+    _, first, count, base = parts[part['p']]
+    if count == 0:
+      continue
+    lamp = part['l']
+    rows = np.array(part['w'], dtype=float).reshape(3, 4)
+    corner = indices[first:first + count] + base
+    world = positions[corner] @ rows[:, :3].T + rows[:, 3]
+    seen = np.concatenate([world, np.ones((len(world), 1))], axis=1) @ clip.T
+    carry = np.stack([np.cross(rows[1, :3], rows[2, :3]), np.cross(rows[2, :3], rows[0, :3]), np.cross(rows[0, :3], rows[1, :3])])
+    normal = normals[corner] @ carry.T
+    seen = seen.reshape(-1, 3, 4)
+    normal = normal.reshape(-1, 3, 3)
+    material = materials[corner].reshape(-1, 3)[:, 0]  # the first vertex's, as nointerpolation takes it
+    w = seen[..., 3]
+    keep = np.all(w > 1e-6, axis=1)
+    ndc = seen[..., :3] / np.where(w > 1e-6, w, 1.0)[..., None]
+    area = (ndc[:, 1, 0] - ndc[:, 0, 0]) * (ndc[:, 2, 1] - ndc[:, 0, 1]) - (ndc[:, 2, 0] - ndc[:, 0, 0]) * (ndc[:, 1, 1] - ndc[:, 0, 1])
+    keep &= area > 0  # counter-clockwise is the front, and the back is not drawn
+    sx = (ndc[..., 0] + 1) * 0.5 * width
+    sy = (1 - ndc[..., 1]) * 0.5 * height
+    for t in np.nonzero(keep)[0]:
+      x0, x1 = max(0, int(math.floor(sx[t].min()))), min(width, int(math.ceil(sx[t].max())) + 1)
+      y0, y1 = max(0, int(math.floor(sy[t].min()))), min(height, int(math.ceil(sy[t].max())) + 1)
+      if x1 <= x0 or y1 <= y0:
+        continue
+      py, px = np.mgrid[y0:y1, x0:x1].astype(float) + 0.5
+      ax, ay, bx, by, cx, cy = sx[t, 0], sy[t, 0], sx[t, 1], sy[t, 1], sx[t, 2], sy[t, 2]
+      total = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+      if abs(total) < 1e-9:
+        continue
+      wa = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / total
+      wb = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / total
+      wc = 1 - wa - wb
+      inside = (wa >= 0) & (wb >= 0) & (wc >= 0)
+      if not inside.any():
+        continue
+      z = wa * ndc[t, 0, 2] + wb * ndc[t, 1, 2] + wc * ndc[t, 2, 2]
+      inside &= (z >= 0) & (z <= 1) & (z < depth[y0:y1, x0:x1])
+      if not inside.any():
+        continue
+      # The normal, interpolated across the face as the rasterizer does: by its weights over w, and made unit again.
+      pa, pb, pc = wa / w[t, 0], wb / w[t, 1], wc / w[t, 2]
+      n = (pa[..., None] * normal[t, 0] + pb[..., None] * normal[t, 1] + pc[..., None] * normal[t, 2])
+      n = n / np.maximum(np.linalg.norm(n, axis=-1), 1e-9)[..., None]
+      m = int(min(material[t], 5))
+      light = ambient + starColor * np.clip(n @ star, 0, 1)[..., None] + fillColor * np.clip(n @ fill, 0, 1)[..., None]
+      color = palette[m] * (light + lampColor * (LAMP_SPILL_SHARE * lamp))
+      if m == 3:
+        color = color + (lampColor - color) * lamp
+      elif m == 2:
+        color = color + (lampColor * GLASS_GLOW_SHARE - color) * lamp
+      region = pixels[y0:y1, x0:x1]
+      region[inside, :3] = np.clip(color[inside], 0, 1)
+      region[inside, 3] = 1.0
+      depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])
+  return Image.fromarray(np.clip(pixels * 255 + 0.5, 0, 255).astype(np.uint8), 'RGBA')
 
 
 def DrawText(_draw, _item):
@@ -533,6 +646,8 @@ def Draw(dump, _withText=True, _until=None):
       local['s'][3] -= top
       DrawShape(ImageDraw.Draw(layer), local, layer)
       image.alpha_composite(layer, (left, top))
+    elif 'm' in item:
+      image = DrawMeshes(image, item['m'])
     elif _withText:
       layer = Image.new('RGBA', (width, height), (0, 0, 0, 0))
       DrawText(ImageDraw.Draw(layer), item)

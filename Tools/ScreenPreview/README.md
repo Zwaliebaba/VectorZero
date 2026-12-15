@@ -80,6 +80,7 @@ An object is rebuilt when its source, or any header it includes, is newer. A sou
 | `tap:Text` | Taps the first drawn text that is exactly `Text` |
 | `line:Prefix` | Taps the first drawn text that starts with `Prefix` |
 | `at:X,Y` | Taps a point, in pixels |
+| `site:N` | Taps site N's mark where the base view put it, or the Shield's with `site:walls`: a tablet draws its marks without labels (D304) |
 | `key:N` | Presses number key N; 1 to 4 are the tabs and the map |
 | `advance:Minutes` | Advances the real run by this many minutes, then draws again |
 | `hint` | Closes any requested hints showing, by their "Got it" |
@@ -108,6 +109,7 @@ A desktop shot takes a minute or two; the nine run in parallel.
 ## What it does not show
 
 - **The font.** Text is wrapped greedily at spaces, in Inter, with a line height of 1.33 em. Segoe UI is slightly narrower, so a line that only just wraps here may not on the device.
+- **The station's solids as a GPU draws them.** A base is drawn as its station (C-16). The driver reads the baked table from `NeuronClient/Model/StationParts.bin`, as the game reads it from its executable's resource, and `Render.py` draws each mesh pass with a small rasterizer that mirrors `MeshVS.hlsl` and `MeshPS.hlsl`: the parts' rows, their normals by the inverse transpose, back faces left out, a depth buffer of the pass's own, and the same light. It takes one sample a pixel, as the game without `--station-msaa`, and is close enough to judge layout and silhouette, not the finish. With `SCREEN_PREVIEW_NO_STATION=1` the driver hands the screens no table, and they draw each base's body with its marks, as the game does where the mesh pipeline cannot be made.
 - **Shading.** Spheres use the native shader's Lambert lighting and procedural ocean/rock/ice material families. Floating-point details, grid fade and shadows remain software approximations.
 - **Rendering detail.** There is no DirectWrite layout, no glyph atlas and no multisampling.
 - **Time.** Nothing animates between frames. The run advances only when an `advance` action asks it to.

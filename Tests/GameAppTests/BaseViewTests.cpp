@@ -35,6 +35,7 @@
 #include "SeatBrief.h"
 #include "Situation.h"
 #include "StarSystem.h"
+#include "StationTable.h"
 #include "Units.h"
 #include "SeatFeed.h"
 #include "SeatText.h"
@@ -137,6 +138,8 @@ public:
       m_viewport(_viewport),
       m_fixture(_moment)
   {
+    // The base drawn as its station (D296), as the game draws it where the mesh pipeline stands.
+    m_screen.SetStation(&StationTable());
   }
 
   GameApp::BaseScreenResult Frame(const std::vector<NeuronClient::InputEvent>& _input = {})
@@ -3384,6 +3387,193 @@ public:
       Assert::IsTrue(first.has_value(), L"A far colony's first report");
       Assert::AreEqual(L"First report about " + GameApp::DayClockText(first.value_or(SimTime{}), feed.startSinceMonday) + L".",
                        items.front().detail);
+    }
+  }
+};
+
+// The base as its station (D296, D303, C-16): the diagram kept as callouts beside it, a drag that turns it and changes
+// nothing that can be tapped, and the body with its marks where there is no station to draw.
+TEST_CLASS(BaseStationScreenTests)
+{
+public:
+  /// A drag of one finger across the station by _dx, in one step, and the frame after it.
+  static GameApp::BaseScreenResult Drag(BaseHarness& _harness, float _dx)
+  {
+    const NeuronClient::Point from = _harness.Screen().Layout().station.value_or(NeuronClient::Rect{}).Center();
+    NeuronClient::InputEvent start;
+    start.kind = NeuronClient::InputKind::PanStart;
+    start.position = from;
+    NeuronClient::InputEvent pan;
+    pan.kind = NeuronClient::InputKind::Pan;
+    pan.position = {from.x + _dx, from.y};
+    pan.delta = {_dx, 0.0f};
+    pan.total = pan.delta;
+    return _harness.Frame({start, pan});
+  }
+
+  static GameApp::BaseScreenResult LetGo(BaseHarness& _harness)
+  {
+    NeuronClient::InputEvent end;
+    end.kind = NeuronClient::InputKind::PanEnd;
+    end.position = _harness.Screen().Layout().station.value_or(NeuronClient::Rect{}).Center();
+    return _harness.Frame({end});
+  }
+
+  TEST_METHOD(EachSitesCalloutStandsBesideTheStationAndJoinsWhatItNames)
+  {
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport);
+      static_cast<void>(harness.Frame());
+      const GameApp::BaseLayout& layout = harness.Screen().Layout();
+      Assert::IsTrue(layout.station.has_value());
+      Assert::AreEqual(std::size_t{1}, harness.Draw().MeshPasses().size(), L"The station is one mesh pass");
+      const NeuronClient::Rect station = layout.station.value_or(NeuronClient::Rect{});
+      Assert::AreEqual(layout.siteMarks.size(), layout.siteTargets.size());
+      for (std::size_t site = 0; site < layout.siteMarks.size(); ++site)
+      {
+        const NeuronClient::Rect& mark = layout.siteMarks[site];
+        const NeuronClient::Point target = layout.siteTargets[site];
+        // Beside the station, not on it; and its hairline runs toward the station from the side it stands on.
+        Assert::IsTrue(mark.right <= station.left || mark.left >= station.right, L"A mark stands beside the station");
+        Assert::IsTrue(mark.right <= station.left ? target.x > mark.right : target.x < mark.left);
+      }
+      Assert::IsTrue(layout.walls.right <= station.left || layout.walls.left >= station.right);
+      // Both sides of the station carry callouts.
+      Assert::IsTrue(std::ranges::any_of(layout.siteMarks, [&](const NeuronClient::Rect& _mark) { return _mark.right <= station.left; }));
+      Assert::IsTrue(std::ranges::any_of(layout.siteMarks, [&](const NeuronClient::Rect& _mark) { return _mark.left >= station.right; }));
+    }
+  }
+
+  TEST_METHOD(NoTwoMarksStandOnOneAnotherAtAnySize)
+  {
+    // The callouts never crowd (C-16): every site's mark and the Shield's, in the developer's view and on the Outpost
+    // tab, at the start and in the first week, on the phone, the tablet and the desktop. SystemScreenTests holds the same on
+    // the system screen.
+    const auto apart = [](std::vector<NeuronClient::Rect> _marks)
+    {
+      for (std::size_t i = 0; i < _marks.size(); ++i)
+      {
+        for (std::size_t j = i + 1; j < _marks.size(); ++j)
+        {
+          Assert::IsFalse(Overlaps(_marks[i], _marks[j]), L"Two marks overlap");
+        }
+      }
+    };
+    for (const bool outpostTab : {false, true})
+    {
+      for (const BaseFixture::Moment moment : {BaseFixture::Moment::Start, BaseFixture::Moment::WeekOne})
+      {
+        for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+        {
+          BaseHarness harness(viewport, moment);
+          harness.EditScreen().OfferSystem(outpostTab);
+          static_cast<void>(harness.Frame());
+          std::vector<NeuronClient::Rect> marks = harness.Screen().Layout().siteMarks;
+          marks.push_back(harness.Screen().Layout().walls);
+          apart(marks);
+        }
+      }
+    }
+  }
+
+  TEST_METHOD(ADragTurnsTheStationAndMovesNothingThatIsTapped)
+  {
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    const GameApp::BaseLayout before = harness.Screen().Layout();
+    const auto parts = [&]() { return harness.Draw().Meshes(); };
+    const std::vector<NeuronClient::MeshInstance> rested = parts();
+    static_cast<void>(Drag(harness, 300.0f));
+    Assert::IsTrue(std::abs(harness.Screen().StationTurnRadians()) > 0.1, L"The drag turns it");
+    Assert::IsFalse(parts()[0].world == rested[0].world, L"The station is drawn turned");
+    const GameApp::BaseLayout& turned = harness.Screen().Layout();
+    for (std::size_t site = 0; site < before.siteMarks.size(); ++site)
+    {
+      Assert::IsTrue(turned.siteMarks[site] == before.siteMarks[site] && turned.siteLabels[site] == before.siteLabels[site]);
+      Assert::AreEqual(before.siteTargets[site].x, turned.siteTargets[site].x, 0.01f);
+      Assert::AreEqual(before.siteTargets[site].y, turned.siteTargets[site].y, 0.01f);
+    }
+    Assert::IsTrue(turned.walls == before.walls);
+    // A tap on a mark still opens its sheet.
+    const std::uint32_t free = FreeSite(harness.Fixture().Snapshot());
+    static_cast<void>(LetGo(harness));
+    static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[free].Center()));
+    Assert::IsTrue(harness.Screen().SheetSite() == free);
+  }
+
+  TEST_METHOD(LetGoItEasesBackAndThenAsksForNoFrame)
+  {
+    BaseHarness harness(BASE_TABLET);
+    std::int64_t now = 1'000'000;
+    harness.EditScreen().SetClock(now);
+    const GameApp::BaseScreenResult rest = harness.Frame();
+    Assert::IsFalse(rest.redrawAfterMilliseconds.has_value(), L"At rest the screen asks for nothing");
+    static_cast<void>(Drag(harness, -400.0f));
+    const GameApp::BaseScreenResult released = LetGo(harness);
+    Assert::IsTrue(released.redrawAfterMilliseconds == GameApp::STATION_HOLD_MILLISECONDS, L"It holds its turn first");
+    const double held = harness.Screen().StationTurnRadians();
+    Assert::IsTrue(std::abs(held) > 0.1);
+    int frames = 0;
+    for (std::optional<std::int64_t> next = released.redrawAfterMilliseconds; next.has_value() && frames < 1'000; ++frames)
+    {
+      now += *next;
+      harness.EditScreen().SetClock(now);
+      next = harness.Frame().redrawAfterMilliseconds;
+    }
+    Assert::IsTrue(frames < 1'000, L"It comes to rest and stops asking");
+    Assert::AreEqual(0.0, harness.Screen().StationTurnRadians());
+  }
+
+  TEST_METHOD(ADragLeavesThePinchOutToTheMap)
+  {
+    BaseHarness harness(BASE_TABLET);
+    harness.EditScreen().OfferSystem(true);
+    static_cast<void>(harness.Frame());
+    static_cast<void>(Drag(harness, 200.0f));
+    static_cast<void>(LetGo(harness));
+    NeuronClient::InputEvent press;
+    press.kind = NeuronClient::InputKind::Press;
+    press.position = harness.Screen().Layout().station.value_or(NeuronClient::Rect{}).Center();
+    NeuronClient::InputEvent pinch;
+    pinch.kind = NeuronClient::InputKind::Pinch;
+    pinch.position = press.position;
+    pinch.pinchScale = 0.5f;
+    const GameApp::BaseScreenResult out = harness.Frame({press, pinch});
+    Assert::IsTrue(out.system.has_value() && out.system->gesture == GameApp::OutGesture::Pinch);
+  }
+
+  TEST_METHOD(ADragOnASheetDoesNotTurnTheStation)
+  {
+    BaseHarness harness(BASE_TABLET);
+    static_cast<void>(harness.Frame());
+    static_cast<void>(harness.TapAt(harness.Screen().Layout().siteMarks[0].Center()));
+    const NeuronClient::Rect sheet = harness.Screen().Layout().sheet.value_or(NeuronClient::Rect{});
+    NeuronClient::InputEvent start;
+    start.kind = NeuronClient::InputKind::PanStart;
+    start.position = sheet.Center();
+    NeuronClient::InputEvent pan = start;
+    pan.kind = NeuronClient::InputKind::Pan;
+    pan.delta = {300.0f, 0.0f};
+    static_cast<void>(harness.Frame({start, pan}));
+    Assert::AreEqual(0.0, harness.Screen().StationTurnRadians());
+  }
+
+  TEST_METHOD(WithNoStationTheBodyIsDrawnWithItsMarks)
+  {
+    // The mesh pipeline could not be made: the game still shows the body with its marks (C-16).
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET})
+    {
+      BaseHarness harness(viewport);
+      harness.EditScreen().SetStation(nullptr);
+      static_cast<void>(harness.Frame());
+      const GameApp::BaseLayout& layout = harness.Screen().Layout();
+      Assert::IsFalse(layout.station.has_value());
+      Assert::IsTrue(harness.Draw().MeshPasses().empty());
+      Assert::AreEqual(harness.Fixture().Snapshot().sites.size(), layout.siteMarks.size());
+      const std::uint32_t free = FreeSite(harness.Fixture().Snapshot());
+      static_cast<void>(harness.TapAt(layout.siteMarks[free].Center()));
+      Assert::IsTrue(harness.Screen().SheetSite() == free);
     }
   }
 };

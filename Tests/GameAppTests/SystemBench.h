@@ -14,6 +14,7 @@
 #include "SimTime.h"
 #include "Situation.h"
 #include "StarSystem.h"
+#include "StationTable.h"
 #include "SystemScene.h"
 #include "SystemScreen.h"
 #include "SystemZoom.h"
@@ -65,6 +66,8 @@ public:
       m_ui(HalfEmMeasure),
       m_viewport(_viewport)
   {
+    // Every base drawn as its station (D296), as the game draws it where the mesh pipeline stands.
+    screen.SetStation(&StationTable());
     brief.system = CommonLogic::SystemKind::Valen;
     CommonLogic::BriefRegion region;
     region.region = REGION;

@@ -1,0 +1,180 @@
+#pragma once
+
+#include "BaseModel.h"
+#include "DrawList.h"
+#include "Geometry.h"
+#include "MeshView.h"
+#include "ModelTable.h"
+
+#include <array>
+#include <cstdint>
+#include <optional>
+#include <vector>
+
+namespace GameApp
+{
+
+// A base drawn as a station in orbit round its body (D296, D303, Design/3DPlan.md section 3), from the baked table's
+// parts (D297, ADR-072). The station is assembled as Tools/StationModels/README.md section 4 places the parts: the
+// keel always, the free sites' collars together above it, and each built module at its family's place, in the order
+// from the keel to the mast: Depot, Shipyard, Habitat, Dock, Command, Lab, Array. The site a module stands on does not
+// choose its place. A Mine and an Ice works stand on the body below and are not on the station (D296).
+
+/// What a section of the spire is.
+enum class StationSectionKind : std::uint8_t
+{
+  Keel,   // the lifter's berth and the reactor: always there, and no site's
+  Collar, // a free site: an open ring where the station grows
+  Module  // a built module, at its level
+};
+
+/// One section of a base's station, from its foot up. Heights are in metres along the spire.
+struct StationSection
+{
+  StationSectionKind kind = StationSectionKind::Keel;
+  ModuleKind module = ModuleKind::Command; // a Module's family
+  std::int32_t level = 0;                  // a Module's level, within what the table can make
+  std::optional<std::uint32_t> site;       // the site it stands for; the keel has none
+  float footMeters = 0.0f;
+  float heightMeters = 0.0f;
+  float coreMeters = 0.0f;  // the half-width of its body, where a callout's hairline ends
+  float reachMeters = 0.0f; // how far any of its parts reaches from the axis, whichever way it is turned
+};
+
+/// A module that stands on the body below and not on the station: a Mine or an Ice works (D296).
+struct SurfaceWork
+{
+  std::uint32_t site = 0;
+  ModuleKind module = ModuleKind::Mine;
+  std::int32_t level = 0;
+};
+
+/// The station a base's snapshot makes, and the works below it.
+struct StationPlan
+{
+  std::vector<StationSection> sections; // from the keel up
+  std::vector<SurfaceWork> works;       // in the order of their sites
+  float heightMeters = 0.0f;            // from the keel's foot to the top of the highest section
+};
+
+/// Whether a module of _kind stands on the body below rather than on the station (D296).
+[[nodiscard]] bool StandsOnSurface(ModuleKind _kind) noexcept;
+
+/// The highest level of _kind the table can show (Tools/StationModels/README.md section 4): a higher level is drawn at
+/// it. Nothing for a family the station does not carry.
+[[nodiscard]] std::int32_t StationLevelOf(ModuleKind _kind, std::int32_t _level) noexcept;
+
+/// The height a module of _kind at _level takes on the spire, by the README's table; 0 for what the station does not
+/// carry.
+[[nodiscard]] float ModuleHeightMeters(ModuleKind _kind, std::int32_t _level) noexcept;
+
+/// The station of _base: the keel, a collar for each free site, and each built module at its family's place (D303).
+/// A site whose module is not built yet, or is only queued, is a collar. The walls take no site and are not a section.
+[[nodiscard]] StationPlan PlanStation(const BaseSnapshot& _base);
+
+/// The parts of _plan from _table, turned _turnRadians about the spire's axis. Every built module and the keel are
+/// lit; a collar has no lamp. A part the table lacks is left out.
+[[nodiscard]] std::vector<NeuronClient::MeshInstance> StationInstances(const NeuronClient::ModelTable& _table, const StationPlan& _plan,
+                                                                       double _turnRadians);
+
+/// The orbit the station is drawn in (Design/3DPlan.md section 3, D193): Cradle's radius and the station's height above
+/// it, in metres. Every base is drawn at this geometry for now; a body of its own radius is C-20's.
+inline constexpr double STATION_BODY_RADIUS_METERS = 1'700'000.0;
+inline constexpr double STATION_ORBIT_HEIGHT_METERS = 200'000.0;
+/// The camera's field from the top of its own view to the bottom.
+inline constexpr double STATION_FIELD_OF_VIEW_DEGREES = 20.0;
+
+/// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle.
+[[nodiscard]] double HorizonDepressionRadians() noexcept;
+/// How far the camera looks down: the horizon's depression less half its field, so that the horizon lies on the foot of
+/// the camera's own view, under the station, 16.5 degrees for Cradle.
+[[nodiscard]] double StationPitchRadians() noexcept;
+
+/// The camera of a base's station (Design/3DPlan.md section 3): it looks from near +Z, down by StationPitchRadians,
+/// where the arms, the radiators and the booms are seen side on, and it frames the station in a box of the screen. The station's
+/// axis stands in the middle of the box and its foot on the box's foot; it fills the box's height or its width,
+/// whichever binds, and keeps that whichever way it is turned. The clip transform is the whole frame's, since the mesh
+/// pass draws over the whole frame (ADR-072).
+class StationCamera
+{
+public:
+  StationCamera() = default;
+  /// _plan framed in _box, a part of _frame, which is the whole frame the mesh pass draws into.
+  StationCamera(const StationPlan& _plan, const NeuronClient::Rect& _box, const NeuronClient::Rect& _frame) noexcept;
+
+  [[nodiscard]] const NeuronClient::ClipTransform& Clip() const noexcept
+  {
+    return m_clip;
+  }
+  /// Where the world point _point is drawn, in the frame's pixels.
+  [[nodiscard]] NeuronClient::Point ScreenAt(const std::array<float, 3>& _point) const noexcept;
+  /// A direction seen as right, up and toward the viewer, in the world: what the mesh pass's light is given in.
+  [[nodiscard]] std::array<float, 4> WorldToward(const std::array<float, 3>& _seen) const noexcept;
+  /// Where the body's horizon crosses the screen's column _x, in the frame's pixels: the edge of the cone of rays from
+  /// the orbit that touch the body, which is a curve and not a circle on the screen.
+  [[nodiscard]] float HorizonAt(float _x) const noexcept;
+  /// How many pixels of the screen a radian is, at the middle of the view: the camera's focal length.
+  [[nodiscard]] float FocalPixels() const noexcept;
+  /// The box the station stands in on the screen, at rest: its axis's foot and head, and the reach of its widest part.
+  [[nodiscard]] const NeuronClient::Rect& Bounds() const noexcept
+  {
+    return m_bounds;
+  }
+
+private:
+  NeuronClient::ClipTransform m_view = {}; // the camera's own, for the box alone
+  NeuronClient::ClipTransform m_clip = {}; // the frame's
+  NeuronClient::Rect m_bounds;
+  std::array<float, 3> m_right = {1.0f, 0.0f, 0.0f};
+  std::array<float, 3> m_up = {0.0f, 1.0f, 0.0f};
+  std::array<float, 3> m_toward = {0.0f, 0.0f, 1.0f};
+  // The box's pixels from the camera's: x = m_centerX + m_scaleX * ndcX, y = m_footY - m_scaleY * (ndcY - m_footNdc).
+  float m_centerX = 0.0f;
+  float m_footY = 0.0f;
+  float m_scaleX = 1.0f;
+  float m_scaleY = 1.0f;
+  float m_footNdc = 0.0f;
+};
+
+/// How the station turns under a drag and comes back to rest (Design/3DPlan.md section 3): a horizontal drag turns it
+/// about its axis; let go, it holds its turn for STATION_HOLD_MILLISECONDS and then eases back over
+/// STATION_EASE_MILLISECONDS. Without a clock it comes back at once. It changes nothing that can be tapped.
+inline constexpr std::int64_t STATION_HOLD_MILLISECONDS = 3'000;
+inline constexpr std::int64_t STATION_EASE_MILLISECONDS = 600;
+/// Frames drawn after the station comes to rest, as the bench draws (ADR-072), before the screen stops asking.
+inline constexpr std::uint32_t STATION_SETTLE_FRAMES = 4;
+/// How often a frame is asked for while the station eases: the display's pace, as the system screen's glide.
+inline constexpr std::int64_t STATION_FRAME_MILLISECONDS = 16;
+
+class StationTurn
+{
+public:
+  /// A drag of _radians while the finger is down.
+  void Drag(double _radians) noexcept;
+  /// The finger lifted at _nowMilliseconds, or at a moment not known.
+  void Release(std::optional<std::int64_t> _nowMilliseconds) noexcept;
+  /// Moves the ease on to _nowMilliseconds.
+  void Advance(std::optional<std::int64_t> _nowMilliseconds) noexcept;
+
+  /// How far the station is turned from its rest.
+  [[nodiscard]] double Radians() const noexcept
+  {
+    return m_radians;
+  }
+  [[nodiscard]] bool Dragging() const noexcept
+  {
+    return m_dragging;
+  }
+  /// When the next frame is due, in milliseconds from _nowMilliseconds: soon while it eases or settles, at the end of the
+  /// hold while it holds, and nothing once it rests.
+  [[nodiscard]] std::optional<std::int64_t> NextFrameMilliseconds(std::optional<std::int64_t> _nowMilliseconds) noexcept;
+
+private:
+  double m_radians = 0.0;
+  double m_releasedRadians = 0.0;
+  bool m_dragging = false;
+  std::optional<std::int64_t> m_releasedAt;
+  std::uint32_t m_settleLeft = 0;
+};
+
+} // namespace GameApp
