@@ -410,6 +410,7 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   m_footY = _box.bottom;
   m_footNdc = lowY;
   m_bounds = {m_centerX - m_scaleX * spanX * 0.5f, m_footY - m_scaleY * spanY, m_centerX + m_scaleX * spanX * 0.5f, m_footY};
+  m_frameMiddle = _frame.Center();
 
   // The frame's clip: the box's pixels as the whole frame's -1 to 1, on the camera's rows. A move and a scale of x and y
   // after the divide are rows of the clip transform mixed with its w row, so the depth and the faces' winding stay.
@@ -430,6 +431,24 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
 float StationCamera::FocalPixels() const noexcept
 {
   return m_scaleY / static_cast<float>(std::tan(FIELD_OF_VIEW_RADIANS * 0.5));
+}
+
+StationSky StationCamera::Sky(double _turnRadians) const noexcept
+{
+  // The station turned by R about the spire is, to the sky, the camera turned by R's inverse: the camera's axes go round
+  // the other way, so a star crosses the screen as a fixed point of the world would while the camera orbits.
+  const float cosine = static_cast<float>(std::cos(_turnRadians));
+  const float sine = static_cast<float>(std::sin(_turnRadians));
+  const auto back = [&](const std::array<float, 3>& _axis)
+  { return std::array<float, 3>{cosine * _axis[0] - sine * _axis[2], _axis[1], sine * _axis[0] + cosine * _axis[2]}; };
+  StationSky sky;
+  sky.basis.right = back(m_right);
+  sky.basis.up = back(m_up);
+  sky.basis.toward = back(m_toward);
+  // The camera's axis, its clip's x and y of 0, on the frame's pixels, from the frame's middle.
+  sky.basis.axisOffsetPixels = {m_centerX - m_frameMiddle.x, m_footY + m_scaleY * m_footNdc - m_frameMiddle.y};
+  sky.focalPixels = FocalPixels();
+  return sky;
 }
 
 float StationCamera::HorizonAt(float _x) const noexcept

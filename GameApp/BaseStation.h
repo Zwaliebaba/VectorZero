@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BaseArt.h"
 #include "BaseModel.h"
 #include "DrawList.h"
 #include "Geometry.h"
@@ -115,6 +116,10 @@ public:
   [[nodiscard]] float HorizonAt(float _x) const noexcept;
   /// How many pixels of the screen a radian is, at the middle of the view: the camera's focal length.
   [[nodiscard]] float FocalPixels() const noexcept;
+  /// The sky behind the station seen with the station turned _turnRadians from its rest (D307): the camera's basis turned
+  /// the other way about the spire, which is what a turn of the station is to the sky, its focal length, and where its
+  /// axis meets the screen. Its brightness is the caller's.
+  [[nodiscard]] StationSky Sky(double _turnRadians) const noexcept;
   /// The box the station stands in on the screen, at rest: its axis's foot and head, and the reach of its widest part.
   [[nodiscard]] const NeuronClient::Rect& Bounds() const noexcept
   {
@@ -134,6 +139,7 @@ private:
   float m_scaleX = 1.0f;
   float m_scaleY = 1.0f;
   float m_footNdc = 0.0f;
+  NeuronClient::Point m_frameMiddle; // the middle of the frame, which is the viewport the sky is drawn on
 };
 
 /// How the station turns under a drag and comes back to rest (Design/3DPlan.md section 3): a horizontal drag turns it

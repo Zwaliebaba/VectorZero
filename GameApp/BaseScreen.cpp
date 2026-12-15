@@ -93,6 +93,7 @@ constexpr float SURFACE_WORK_SHARE = 0.32f;              // how far a work on th
 constexpr float SURFACE_WORK_BELOW_PIXELS = 2.0f;
 constexpr float SURFACE_WORK_LAMP_PIXELS = 1.5f;
 constexpr float SURFACE_WORK_GLOW_PIXELS = 5.0f;
+constexpr float HOLLIN_SHADE = 0.55f; // how bright Hollin is drawn behind the station, and so how much it lights the view
 constexpr double STATION_REST_RADIANS = 20.0 * std::numbers::pi / 180.0; // turned a little at rest, so its depth shows
 // The station's light, as the bench lights it (ADR-072): the star, the fill from the body below, and what reaches every
 // face, as much as the planets' night side keeps (ADR-041).
@@ -478,7 +479,10 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   m_layout.landscape = landscape;
 
   _ui.Draw().FillRect(_area, theme.background);
-  DrawStarField(_ui.Draw(), _area, 0.00012f, 7u);
+  if (m_station == nullptr)
+  {
+    DrawStarField(_ui.Draw(), _area, 0.00012f, 7u);
+  }
 
   const float spacing = _ui.SpacingPixels();
   const float target = _ui.TargetPixels();
@@ -664,14 +668,14 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
       clearRight = std::max({clearRight, summaryArea.right, queueArea.right, shipsArea.has_value() ? shipsArea->right : clearRight,
                              standingArea.has_value() ? standingArea->right : clearRight});
     }
-    ShowStation(_ui, bodyArea, clearRight, _base);
+    ShowStation(_ui, _area, bodyArea, clearRight, _base);
     result.redrawAfterMilliseconds = m_turn.NextFrameMilliseconds(m_clockMilliseconds);
     if (bodyArea.bottom < _area.bottom)
     {
-      // The limb goes no lower than the body's area: below it, under the queue and the rail, space as before.
+      // The limb goes no lower than the body's area: below it, under the queue and the rail, the same sky as behind it.
       const Rect below = {_area.left, bodyArea.bottom, _area.right, _area.bottom};
       _ui.Draw().FillRect(below, theme.background);
-      DrawStarField(_ui.Draw(), below, 0.00012f, 7u);
+      DrawStationSky(_ui, below, m_sky);
     }
   }
   else
@@ -1780,7 +1784,7 @@ void BaseScreen::ReadStationDrag(const NeuronClient::Ui& _ui, const Rect& _regio
   }
 }
 
-void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _clearRight, const BaseSnapshot& _base)
+void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect& _area, float _clearRight, const BaseSnapshot& _base)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
@@ -1993,16 +1997,9 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
   const StationCamera camera(plan, spireBox, _ui.Bounds());
   m_layout.station = camera.Bounds();
   const float axisX = camera.ScreenAt({0.0f, 0.0f, 0.0f}).x;
-
-  // Hollin, as the body view draws it, where there is no system map to show it (D196).
   const Point bodyCenter = _area.Center();
   const float bodyRadius = BodyRadius(_ui, _area);
-  if (!m_offersSystem)
-  {
-    const SurfaceLook hollin = SurfaceFor(L"Hollin");
-    _ui.Draw().FillSurface({bodyCenter.x + bodyRadius * 1.45f, bodyCenter.y - bodyRadius * 1.25f}, bodyRadius * 1.6f, hollin.palette,
-                           hollin.seed, Color{0.55f, 0.55f, 0.55f, 0.55f}, light[0], light[1], light[2]);
-  }
+  const Point hollinCenter = {bodyCenter.x + bodyRadius * 1.45f, bodyCenter.y - bodyRadius * 1.25f};
 
   // The body below, lit from the star as the map lights it (D189, ADR-041), with its halo where it has air (D194). Its
   // limb is where the orbit's geometry puts it (D193): from 200 km above a moon of 1,700 km the horizon lies 26.5 degrees
@@ -2014,6 +2011,34 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _area, float _cl
   const float limbRadius = std::min((edge * edge + sag * sag) / (2.0f * sag), LIMB_LARGEST_RADIUS_PIXELS);
   const Point limbCenter = {axisX, horizonTop + limbRadius};
   m_layout.body = {limbCenter.x - limbRadius, limbCenter.y - limbRadius, limbCenter.x + limbRadius, limbCenter.y + limbRadius};
+
+  // The system map's sky, laid on the station's camera and turned with it (D307), dimmed by what of the view is lit: the
+  // limb's day side, Hollin's at the brightness it is drawn, and the station's sections (D193).
+  {
+    std::vector<LitDisc> discs = {{limbCenter, limbRadius, light, 1.0f}};
+    if (!m_offersSystem)
+    {
+      discs.push_back({hollinCenter, bodyRadius * 1.6f, light, HOLLIN_SHADE});
+    }
+    std::vector<Rect> sections;
+    for (const StationSection& section : plan.sections)
+    {
+      const Point foot = camera.ScreenAt({-section.coreMeters, section.footMeters, 0.0f});
+      const Point head = camera.ScreenAt({section.coreMeters, section.footMeters + section.heightMeters, 0.0f});
+      sections.push_back({std::min(foot.x, head.x), std::min(foot.y, head.y), std::max(foot.x, head.x), std::max(foot.y, head.y)});
+    }
+    m_sky = camera.Sky(m_turn.Radians());
+    m_sky.brightness = SkyBrightness(LitShare(_sky, discs, sections));
+    DrawStationSky(_ui, _sky, m_sky);
+  }
+
+  // Hollin, as the body view draws it, where there is no system map to show it (D196).
+  if (!m_offersSystem)
+  {
+    const SurfaceLook hollin = SurfaceFor(L"Hollin");
+    _ui.Draw().FillSurface(hollinCenter, bodyRadius * 1.6f, hollin.palette, hollin.seed,
+                           Color{HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE, HOLLIN_SHADE}, light[0], light[1], light[2]);
+  }
   const SurfaceLook look = SurfaceFor(_base.place);
   if (look.palette == NeuronClient::SurfacePalette::Rust || look.palette == NeuronClient::SurfacePalette::Ice)
   {

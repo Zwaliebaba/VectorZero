@@ -7,6 +7,7 @@
 #include "OutpostCues.h"
 #include "Ui.h"
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -66,5 +67,49 @@ struct SurfaceLook
 
 /// A field of faint stars over _area, the same for the same _seed.
 void DrawStarField(NeuronClient::DrawList& _draw, const NeuronClient::Rect& _area, float _densityPerSquarePixel, std::uint32_t _seed);
+
+/// A star cell of the sky, on a side: the same count of stars per millimetre on every device (D223, ADR-052), 2.5 mm,
+/// small and sparsely filled so the stars fall nearly at random, as the approved mockup's (D226). The system map and
+/// the station's views share it, so their stars are one sky.
+inline constexpr double SKY_STAR_CELL_MILLIMETERS = 2.5;
+
+/// The sky behind a station's view (D307): the system map's nebula and stars (BackdropPS.hlsl, ADR-052), laid on the
+/// view's camera by direction, so they move as the camera turns or glides and never with the screen. The base screen
+/// fills it from its StationCamera; the arrival (C-19) fills it from its own camera and draws it the same way.
+struct StationSky
+{
+  NeuronClient::ViewBasis basis; // the camera's right, up and toward in the sky's frame, and where its axis meets the screen
+  float focalPixels = 1.0f;      // the camera's focal length: how many pixels a radian is at its axis
+  float brightness = 1.0f;       // SkyBrightness of what the view holds lit: 1 is the system map's, and never more
+};
+
+/// A sunlit sphere seen in a view, for LitShare: its disc on the screen, the light as seen (right, up, toward the
+/// viewer), and how bright it is drawn, 1 for full.
+struct LitDisc
+{
+  NeuronClient::Point center;
+  float radiusPixels = 0.0f;
+  std::array<float, 3> light = {0.0f, 0.0f, 1.0f};
+  float weight = 1.0f;
+};
+
+/// The share of _view that is lit, 0 to 1: the day side of each disc, at its weight, and each of _solids, the boxes a
+/// lit station takes on the screen, in full. Where they overlap the brightest counts, once. Sampled on a fixed grid.
+[[nodiscard]] float LitShare(const NeuronClient::Rect& _view, std::span<const LitDisc> _discs,
+                             std::span<const NeuronClient::Rect> _solids) noexcept;
+
+/// How bright the stars are drawn while _litShare of the view is lit (D193, D307): an eye or a camera sets its exposure
+/// by the light of the whole view, so the stars' fixed light reads as 1 / (1 + SKY_DIMMING_GAIN * share) of the dark
+/// sky's. 1, the system map's, at none; a quarter with the whole view lit; never above 1 (ADR-052).
+inline constexpr float SKY_DIMMING_GAIN = 3.0f;
+[[nodiscard]] float SkyBrightness(float _litShare) noexcept;
+
+/// Where the sky's direction _direction is drawn on a viewport of _viewport, as BackdropPS.hlsl places a star: nothing
+/// while it lies behind the camera.
+[[nodiscard]] std::optional<NeuronClient::Point> SkyPixel(const StationSky& _sky, NeuronClient::Size _viewport,
+                                                          const std::array<float, 3>& _direction) noexcept;
+
+/// The sky over _area, opaque, its stars SKY_STAR_CELL_MILLIMETERS apart on every device.
+void DrawStationSky(NeuronClient::Ui& _ui, const NeuronClient::Rect& _area, const StationSky& _sky);
 
 } // namespace GameApp

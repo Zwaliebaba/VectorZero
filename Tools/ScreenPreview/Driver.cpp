@@ -476,6 +476,11 @@ public:
           {
             out << ",\"v\":[" << basis.right[0] << "," << basis.right[1] << "," << basis.right[2] << "," << basis.up[0] << ","
                 << basis.up[1] << "," << basis.up[2] << "," << basis.toward[0] << "," << basis.toward[1] << "," << basis.toward[2] << "]";
+            // The backdrop's axis, where it is not the viewport's middle (D307).
+            if (basis.axisOffsetPixels != std::array<float, 2>{})
+            {
+              out << ",\"a\":[" << basis.axisOffsetPixels[0] << "," << basis.axisOffsetPixels[1] << "]";
+            }
           }
           out << "}";
         }
@@ -519,6 +524,7 @@ struct BaseScene
 {
   GameApp::BaseFixture fixture;
   GameApp::BaseScreen screen;
+  std::int64_t clockMilliseconds = 0; // the monotonic clock, so a drag holds its turn as on the device (wait:)
 
   Screen MakeScreen()
   {
@@ -526,10 +532,12 @@ struct BaseScene
     made.show = [this](NeuronClient::Ui& _ui)
     {
       screen.SetStation(StationTable());
+      screen.SetClock(clockMilliseconds);
       const GameApp::BaseSnapshot snapshot = fixture.Snapshot();
       static_cast<void>(screen.Show(_ui, _ui.Bounds(), snapshot, fixture.Orders()));
     };
     made.advance = [this](CommonLogic::SimDuration _duration) { fixture.AdvanceTo(fixture.Now() + _duration); };
+    made.wait = [this](std::int64_t _milliseconds) { clockMilliseconds += _milliseconds; };
     made.layout = [this]() { return &screen.Layout(); };
     return made;
   }

@@ -401,13 +401,14 @@ def BackdropStars(_look, _across, _upward, _focal, _cellPixels, _basis):
   return light
 
 
-def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis):
-  # The same sky as BackdropPS.hlsl (D200, ADR-045, ADR-052): a nebula and a starfield on the look direction.
+def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis=(0, 0)):
+  # The same sky as BackdropPS.hlsl (D200, ADR-045, ADR-052): a nebula and a starfield on the look direction,
+  # about the view's axis, _axis pixels right of and below the viewport's middle (D307).
   # Its parts apart, as MapMetrics.py measures them: the nebula, its violet and teal weights, the stars.
   y, x = np.mgrid[:_height, :_width].astype(float)
   basis = np.array(_basis, dtype=float).reshape(3, 3)
-  across = (x + _left + 0.5 - _viewport[0] * 0.5) / _focal
-  upward = (_viewport[1] * 0.5 - (y + _top + 0.5)) / _focal
+  across = (x + _left + 0.5 - _viewport[0] * 0.5 - _axis[0]) / _focal
+  upward = (_viewport[1] * 0.5 + _axis[1] - (y + _top + 0.5)) / _focal
   look = -basis[2] + across[..., None] * basis[0] + upward[..., None] * basis[1]
   look = look / np.linalg.norm(look, axis=-1)[..., None]
   p = look * 5.4
@@ -422,8 +423,8 @@ def BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels,
   return dict(nebula=nebula, violet=violet, teal=teal, stars=BackdropStars(look, across, upward, _focal, _cellPixels, basis))
 
 
-def BackdropImage(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _rgba):
-  layers = BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis)
+def BackdropImage(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _rgba, _axis=(0, 0)):
+  layers = BackdropLayers(_width, _height, _left, _top, _viewport, _focal, _cellPixels, _basis, _axis)
   sky = np.clip(layers['nebula'] + layers['stars'], 0, 1) * (np.array(Color(_rgba)[:3]) / 255)
   return np.dstack([sky * 255, np.full((_height, _width), 255.0)]).astype(np.uint8)
 
@@ -626,7 +627,8 @@ def Draw(dump, _withText=True, _until=None):
         continue
       if values[6] == 17:  # the backdrop: the whole rectangle, opaque, from the view basis
         basis = item.get('v', (1, 0, 0, 0, 1, 0, 0, 0, 1))
-        sky = BackdropImage(right - left, bottom - top, left, top, (width, height), max(values[4], 1.0), values[5], basis, item['c'])
+        sky = BackdropImage(right - left, bottom - top, left, top, (width, height), max(values[4], 1.0), values[5], basis, item['c'],
+                            item.get('a', (0, 0)))
         image.paste(Image.fromarray(sky, 'RGBA'), (left, top))
         continue
       if values[6] == 16:  # a corona, added to what is under it by the additive pipeline

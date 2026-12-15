@@ -3559,6 +3559,45 @@ public:
     Assert::AreEqual(0.0, harness.Screen().StationTurnRadians());
   }
 
+  /// The sky drawn behind the station in the last frame: each backdrop's rectangle, its tint and the basis it is laid on.
+  static std::vector<std::pair<NeuronClient::ShapeInstance, NeuronClient::ViewBasis>> Skies(BaseHarness& _harness)
+  {
+    std::vector<std::pair<NeuronClient::ShapeInstance, NeuronClient::ViewBasis>> skies;
+    for (const NeuronClient::Batch& batch : _harness.Draw().Batches())
+    {
+      for (std::size_t index = 0; batch.kind == NeuronClient::BatchKind::Backdrop && index < batch.count; ++index)
+      {
+        skies.emplace_back(_harness.Draw().Shapes()[batch.first + index], _harness.Draw().BasisAt(batch.basis));
+      }
+    }
+    return skies;
+  }
+
+  TEST_METHOD(TheSkyBehindTheStationIsTheMapsAndTurnsWithTheDrag)
+  {
+    // D307: at every size the system map's sky fills the screen behind the station, on the station camera's basis and
+    // about its axis, no brighter than the map's and dimmed by the lit limb and station (D193). A drag turns the camera's
+    // basis and so moves the stars; the camera's axis on the screen stays where it was.
+    for (const NeuronClient::Size viewport : {BASE_PHONE, BASE_TABLET, BASE_DESKTOP})
+    {
+      BaseHarness harness(viewport);
+      static_cast<void>(harness.Frame());
+      const auto rested = Skies(harness);
+      Assert::IsFalse(rested.empty(), L"The sky is drawn");
+      const NeuronClient::ShapeInstance& sky = rested.front().first;
+      Assert::IsTrue(sky.x0 == 0.0f && sky.y0 == 0.0f && sky.x1 == viewport.width && sky.y1 == viewport.height, L"Over the screen");
+      Assert::IsTrue(sky.color[0] > 0.1f && sky.color[0] < 1.0f && sky.color[3] == 1.0f, L"Opaque, and dimmed by what is lit");
+      Assert::IsTrue(rested.front().second.axisOffsetPixels != std::array<float, 2>{}, L"About the station camera's own axis");
+      static_cast<void>(Drag(harness, 300.0f));
+      const auto turned = Skies(harness);
+      Assert::IsFalse(turned.empty());
+      Assert::IsFalse(turned.front().second.right == rested.front().second.right, L"The drag turns the sky");
+      Assert::AreEqual(rested.front().second.axisOffsetPixels[0], turned.front().second.axisOffsetPixels[0], 0.01f);
+      Assert::AreEqual(rested.front().second.axisOffsetPixels[1], turned.front().second.axisOffsetPixels[1], 0.01f);
+      Assert::AreEqual(sky.color[0], turned.front().first.color[0], 1e-4f, L"Turning lights no more of the view");
+    }
+  }
+
   TEST_METHOD(WithNoStationTheBodyIsDrawnWithItsMarks)
   {
     // The mesh pipeline could not be made: the game still shows the body with its marks (C-16).

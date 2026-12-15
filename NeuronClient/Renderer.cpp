@@ -31,14 +31,16 @@ constexpr UINT ROOT_CONSTANTS = 0;
 constexpr UINT ROOT_INSTANCES = 1;
 constexpr UINT ROOT_ATLAS = 2;
 // The viewport, the time and a spare, then the view basis's right, up and toward, each padded to four
-// (ADR-045). The basis starts at BASIS_CONSTANT_OFFSET, and is set again for a batch laid on another.
+// (ADR-045), the padding of right and up holding where the view's axis meets the screen (D307). The
+// basis starts at BASIS_CONSTANT_OFFSET, and is set again for a batch laid on another.
 constexpr UINT ROOT_CONSTANT_COUNT = 16;
 constexpr UINT BASIS_CONSTANT_OFFSET = 4;
 constexpr UINT BASIS_CONSTANT_COUNT = 12;
 
 [[nodiscard]] std::array<float, BASIS_CONSTANT_COUNT> BasisConstants(const ViewBasis& _basis) noexcept
 {
-  return {_basis.right[0],  _basis.right[1],  _basis.right[2],  0.0f, _basis.up[0], _basis.up[1], _basis.up[2], 0.0f,
+  return {_basis.right[0],  _basis.right[1],  _basis.right[2],  _basis.axisOffsetPixels[0],
+          _basis.up[0],     _basis.up[1],     _basis.up[2],     _basis.axisOffsetPixels[1],
           _basis.toward[0], _basis.toward[1], _basis.toward[2], 0.0f};
 }
 constexpr UINT QUAD_VERTICES = 4;
