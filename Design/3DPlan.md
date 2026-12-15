@@ -102,6 +102,8 @@ A built ship waits at the Dock's arms as a small solid of its own: the survey sh
 
 A later launch opens on the lit station. A new base elsewhere comes up the same way without a switch: a settler's two days of founding are the hull going from dark to lit.
 
+**Decided (D315). A run a developer begins opens on its arrival too.** The developer page's new run plays the arrival, as a new run's first launch does, so that the arrival can be seen again without emptying a run folder. The run begins when the station is brought up, as any new run does; the page closes so that the arrival is seen. A player still sees the arrival once, at a run's first launch. **Set aside:** a launch option that replays the arrival over a restored run, which would show a start that run never had.
+
 ## 6. How it is drawn
 
 **From Blender to the build.** A script under `Tools/` builds each part in Blender: a section for each module and level, the collar, the trusses, the four hulls. It needs no hand work, so a part is a diff that can be reviewed. A baker turns the parts into one table of positions, normals and a material index, in the game's own layout, and the build compiles that in as it compiles shaders. The baked table is committed, so the Windows build needs no Blender. The executable reads no model format, so R14 stands: Blender is a tool and never ships.
