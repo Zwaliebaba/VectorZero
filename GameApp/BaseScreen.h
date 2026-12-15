@@ -16,6 +16,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -60,6 +61,14 @@ struct BaseLayout
   NeuronClient::Rect queue;
   std::optional<NeuronClient::Rect> ships;  // the ships strip, while the base has a ship
   std::vector<NeuronClient::Rect> shipRows; // by ship, those the strip has room for
+  /// A ship of the base's waiting at the station, and the touch round it that opens its send sheet (C-18).
+  struct DockShip
+  {
+    std::uint32_t ship = 0;
+    NeuronClient::Rect touch;
+  };
+  std::vector<DockShip> dockShips;
+  std::optional<NeuronClient::Rect> shipsHeading; // the Ships panel's heading, which opens and closes the Dock's view
   NeuronClient::Rect rail;
   std::optional<NeuronClient::Rect> sheet;
   std::vector<NeuronClient::Rect> siteMarks;           // by site
@@ -195,6 +204,20 @@ public:
     return m_turn.Radians();
   }
 
+  /// Opens or closes the Ships panel (C-18, D302): open, the camera glides to the Dock, where the ships wait large
+  /// enough to tell apart and to tap; closed, it glides back to the station. A tap on the panel's heading does the same.
+  /// The camera is at the Dock too while the send sheet is open on a ship.
+  void OpenDock(bool _open) noexcept
+  {
+    m_dockOpen = _open;
+  }
+  [[nodiscard]] bool DockOpen() const noexcept
+  {
+    return m_dockOpen;
+  }
+  /// How far the camera has gone to the Dock, eased, 0 at rest and 1 there.
+  [[nodiscard]] float DockShare() const noexcept;
+
   /// The Shield was struck at _atMilliseconds on the clock SetClock gives, _aroundRadians round the axis from +X toward
   /// +Z and _heightShare of the way up its capsule (C-21): its glow brightens there and along the field's line, and is
   /// gone in SHIELD_STRIKE_SECONDS. A siege's fire is to call it (Design/3DPlan.md section 3).
@@ -274,6 +297,17 @@ private:
                  std::vector<NeuronClient::MeshInstance>& _instances);
   void ShowShield(const BaseSnapshot& _base, const StationPlan& _plan, const StationCamera& _camera, double _turnRadians,
                   NeuronClient::MeshScene& _scene, std::vector<NeuronClient::MeshInstance>& _instances);
+  /// The ships waiting at the station of _plan (C-18): the base's docked here and the trader's while it calls, kept in
+  /// the berths they had, a ship newly flying from here leaving its berth and one newly docked from a flight arriving.
+  [[nodiscard]] std::vector<ShipBerth> ReadBerths(const BaseSnapshot& _base, const StationPlan& _plan);
+  /// Whether the camera goes to the Dock: while the Ships panel or a ship's send sheet is open.
+  [[nodiscard]] bool AtDock() const noexcept;
+  /// Moves the glide to the Dock on, toward the Dock while the Ships panel or a ship's send sheet is open.
+  void AdvanceGlide() noexcept;
+  /// The ships at their berths, leaving and arriving, and the seat's at Command's lock, added to _instances turned as
+  /// the station is; a tap on one of the base's own opens its send sheet.
+  void ShowDockedShips(NeuronClient::Ui& _ui, const BaseSnapshot& _base, const StationPlan& _plan, std::span<const ShipBerth> _berths,
+                       const StationCamera& _camera, double _turnRadians, std::vector<NeuronClient::MeshInstance>& _instances);
   /// What a site's label says: its name, and the line under it with its colour (empty when there is none).
   struct SiteWords
   {
@@ -338,6 +372,20 @@ private:
   bool m_shieldOnScreen = false;          // a built Shield's glow was in the view in the last frame (D306)
   bool m_shieldStruck = false;            // and a strike on it was still to be seen
   std::size_t m_siegeStrikes = 0;         // how many times a siege's fire has landed, which picks the next raider and height
+  bool m_dockOpen = false;                // the Ships panel is open, and the camera at the Dock (C-18)
+  double m_glide = 0.0;                   // how far the glide to the Dock has gone, not eased: 0 at rest, 1 there
+  std::optional<std::int64_t> m_glideAt;  // the clock when the glide was last moved on
+  // A ship leaving its berth, or arriving at it, on the clock (C-18).
+  struct ShipMove
+  {
+    ShipBerth berth;
+    std::int64_t startMilliseconds = 0;
+    bool arriving = false;
+  };
+  std::vector<ShipMove> m_shipMoves;
+  std::vector<ShipBerth> m_berths;                 // the berths of the last frame, in their order
+  std::vector<std::uint32_t> m_flyingHere;         // the base's ships flying here in the last frame
+  std::optional<CommonLogic::SimTime> m_berthsNow; // the game's time of the last frame's berths
   BaseLayout m_layout;
 };
 

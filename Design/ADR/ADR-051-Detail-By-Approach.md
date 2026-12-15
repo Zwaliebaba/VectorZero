@@ -144,3 +144,7 @@ Mutations each failed the test meant to catch them:
 - **Latches recomputed on return.** The map the player comes back to is the one they left, including what was folded.
 - **A second placement pass for marks.** The tags of the discs and of the marks compete in one pass and one order, so a contact that needs the player is never left untagged because a far body's tag came first.
 - **A tag's own light arithmetic.** Anything that states a distance or a light delay goes through the card's functions.
+
+## Amended, 15 December 2026: the Dock (C-18)
+
+Detail by approach goes one step past the station. Opening the base screen's Ships panel glides the station's camera to the Dock, where the ships wait as their own hulls at true scale (D302). The glide is a camera move, as the map's are: the camera goes in and round the spire and keeps its focal length. The sky, Hollin and the light keep their places in the world, and the view rests once the glide has ended (D306). Nothing is enlarged on the way. ADR-047's amendment of the same day has the figures and the tests.
