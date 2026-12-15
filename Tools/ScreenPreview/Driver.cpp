@@ -7,6 +7,7 @@
 #include "OpportunityRail.h"
 #include "RequestRail.h"
 #include "RaidRail.h"
+#include "ArrivalScreen.h"
 #include "RaidHours.h"
 #include "ResponseBudget.h"
 #include "SeatText.h"
@@ -503,6 +504,11 @@ public:
             {
               out << ",\"a\":[" << basis.axisOffsetPixels[0] << "," << basis.axisOffsetPixels[1] << "]";
             }
+            // A near surface's eye, its distance from the body's centre in radii (C-19).
+            if (basis.bodyDistanceRadii != 0.0f)
+            {
+              out << ",\"d\":" << basis.bodyDistanceRadii;
+            }
           }
           out << "}";
         }
@@ -823,6 +829,45 @@ std::optional<NeuronClient::Point> ParsePoint(const std::string& _text)
   return held;
 }
 
+// The arrival (C-19, D298) before the first week's run begins, and the system screen it hands over to: the run as the
+// default launch begins it, its sim time held at the start, and the screen's monotonic clock moved only by wait:N, so
+// each moment of the arrival can be caught.
+struct RunArrivalScene
+{
+  RunSystemScene system;
+  GameApp::ArrivalScreen arrival{system.wallMilliseconds};
+  std::optional<std::int64_t> begunAt; // the screen's clock when the station was brought up and the run began
+
+  Screen MakeScreen()
+  {
+    Screen made = system.MakeScreen();
+    const std::function<void(NeuronClient::Ui&)> base = made.show;
+    made.show = [this, base](NeuronClient::Ui& _ui)
+    {
+      arrival.SetStation(StationTable());
+      if (arrival.Covers(system.wallMilliseconds))
+      {
+        GameApp::SeatFeed seat;
+        seat.view = &system.run.View();
+        seat.brief = &system.run.Brief();
+        seat.system = &system.system;
+        seat.location = system.run.SeatNow();
+        if (arrival.Show(_ui, _ui.Bounds(), GameApp::ArrivalBase(seat), system.wallMilliseconds).begun)
+        {
+          begunAt = system.wallMilliseconds;
+        }
+        return;
+      }
+      // From the press on the run is stepped by the clock, as the client steps it each frame.
+      system.now = CommonLogic::SimTime::Start() + CommonLogic::SimDuration::Milliseconds(system.wallMilliseconds - begunAt.value_or(0));
+      system.run.CatchUp(system.now);
+      base(_ui);
+      static_cast<void>(arrival.ShowOver(_ui, _ui.Bounds(), system.wallMilliseconds));
+    };
+    return made;
+  }
+};
+
 void Usage()
 {
   std::fprintf(stderr,
@@ -831,7 +876,7 @@ void Usage()
                "system-run|system-run-scout|system-run-trader|system-run-ships|system-run-lab|base-run-offers|base-run-traded|"
                "system-run-offers|system-run-colony|system-run-day14|base-run-requests|topbar-stores|base-shield-1..5|base-shield-struck|"
                "base-building|base-planned|base-lost|base-siege|base-recovering|base-dock|base-dock-survey|base-dock-settler|"
-               "base-dock-guard|base-dock-freighter|base-depart> "
+               "base-dock-guard|base-dock-freighter|base-depart|arrival> "
                "<phone|tablet|desktop> [action...]\n"
                "actions: tap:Text  line:TextPrefix  at:X,Y  key:N  advance:Minutes  wait:Milliseconds  body:Name  pinch:Share  "
                "twist:Degrees  press:Q|E|R|F|Home  wheel:Notches[@X,Y]  pan:DX,DY  pinch:Share[@X,Y]  resize:WxH  settle  hint  frame  "
@@ -914,6 +959,14 @@ int Run(int _argc, char** _argv)
           : scenario == "base-run-scout" || scenario == "system-run-scout" ? GameLogic::FirstWeekTime(3, 10, 10)
                                                                            : GameLogic::FirstWeekTime(5, 10, 40);
     run.CatchUp(now);
+  }
+  else if (scenario == "arrival")
+  {
+    // A new run at its first launch, before it begins: nothing of it caught up, as the client holds it (C-19).
+    if (!run.BeginFirstWeek(CommonLogic::LIGHT_DELAY_SCALE_HUNDREDTHS))
+    {
+      return 1;
+    }
   }
   else if (scenario == "base-run-shipyard" || scenario == "base-run-ships" || scenario == "system-run-ships")
   {
@@ -1060,8 +1113,8 @@ int Run(int _argc, char** _argv)
       }
     }
   }
-  else if (scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" && !scenario.starts_with("base-shield-") &&
-           !IsStationState(scenario) && !IsDockScene(scenario))
+  else if (scenario != "arrival" && scenario != "base-start" && scenario != "base-week1" && scenario != "topbar-stores" &&
+           !scenario.starts_with("base-shield-") && !IsStationState(scenario) && !IsDockScene(scenario))
   {
     Usage();
     return 2;
@@ -1116,8 +1169,14 @@ int Run(int _argc, char** _argv)
   std::optional<BaseScene> base;
   std::optional<RunBaseScene> runBase;
   std::optional<RunSystemScene> runSystem;
+  std::optional<RunArrivalScene> runArrival;
   Screen screen;
-  if (scenario.starts_with("system-run"))
+  if (scenario == "arrival")
+  {
+    runArrival.emplace(RunArrivalScene{RunSystemScene{run, now}});
+    screen = runArrival->MakeScreen();
+  }
+  else if (scenario.starts_with("system-run"))
   {
     runSystem.emplace(run, now);
     screen = runSystem->MakeScreen();

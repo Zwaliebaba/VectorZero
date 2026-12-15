@@ -123,6 +123,28 @@ constexpr double FIELD_OF_VIEW_RADIANS = STATION_FIELD_OF_VIEW_DEGREES * PI / 18
 
 } // namespace
 
+std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept
+{
+  const auto shade = [](const NeuronClient::Color& _color, float _share)
+  { return std::array<float, 4>{_color.red * _share, _color.green * _share, _color.blue * _share, 1.0f}; };
+  return {shade(_theme.standing, 0.62f), shade(_theme.mutedText, 0.42f), shade(_theme.background, 1.0f),
+          shade(_theme.needs, 1.0f),     shade(_theme.standing, 0.80f),  shade(_theme.accent, 0.85f)};
+}
+
+StationFill StationIceFill(const std::array<float, 4>& _starToward) noexcept
+{
+  // The ice is a Lambertian ground of the colour it is drawn in, lit at the star's elevation over it: a face looking down
+  // sees it fill the cone to the horizon, sin^2 of its half-angle, which is (R / (R + h))^2, of its hemisphere.
+  const double ratio = STATION_BODY_RADIUS_METERS / (STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS);
+  const float strength = static_cast<float>(std::max(0.0, static_cast<double>(_starToward[1])) * ratio * ratio);
+  StationFill fill;
+  for (std::size_t channel = 0; channel < 3; ++channel)
+  {
+    fill.color[channel] = STATION_STAR_COLOR[channel] * ICE_MEAN_COLOR[channel] * strength;
+  }
+  return fill;
+}
+
 double HorizonDepressionRadians() noexcept
 {
   return std::acos(STATION_BODY_RADIUS_METERS / (STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS));
@@ -866,6 +888,41 @@ StationSky StationCamera::Sky(double _orbitRadians) const noexcept
   sky.basis.axisOffsetPixels = {m_centerX - m_frameMiddle.x, m_footY + m_scaleY * m_footNdc - m_frameMiddle.y};
   sky.focalPixels = FocalPixels();
   return sky;
+}
+
+NeuronClient::NearBodyView StationCamera::NearBody() const noexcept
+{
+  const StationSky sky = Sky(0.0);
+  NeuronClient::NearBodyView view;
+  view.right = sky.basis.right;
+  view.up = sky.basis.up;
+  view.toward = sky.basis.toward;
+  view.axisOffsetPixels = sky.basis.axisOffsetPixels;
+  view.focalPixels = sky.focalPixels;
+  view.distanceRadii =
+    static_cast<float>((STATION_BODY_RADIUS_METERS + STATION_ORBIT_HEIGHT_METERS + m_eye[1]) / STATION_BODY_RADIUS_METERS);
+  return view;
+}
+
+std::array<float, 3> StationStarSeen(const StationCamera& _camera, const std::array<float, 3>& _bearing) noexcept
+{
+  const std::array<float, 4> world = _camera.WorldToward(_bearing);
+  const StationSky sky = _camera.Sky(0.0);
+  // The bearing on the level, or the camera's left where the light stands straight up or down.
+  double x = world[0];
+  double z = world[2];
+  double across = std::hypot(x, z);
+  if (across < 1e-6)
+  {
+    x = -sky.basis.right[0];
+    z = -sky.basis.right[2];
+    across = std::hypot(x, z);
+  }
+  const double elevation = STATION_STAR_ELEVATION_DEGREES * PI / 180.0;
+  const std::array<double, 3> star = {std::cos(elevation) * x / across, std::sin(elevation), std::cos(elevation) * z / across};
+  const auto seen = [&](const std::array<float, 3>& _axis)
+  { return static_cast<float>(star[0] * _axis[0] + star[1] * _axis[1] + star[2] * _axis[2]); };
+  return {seen(sky.basis.right), seen(sky.basis.up), seen(sky.basis.toward)};
 }
 
 float StationCamera::HorizonAt(float _x) const noexcept

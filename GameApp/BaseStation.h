@@ -8,16 +8,17 @@
 #include "ModelTable.h"
 #include "ShipKind.h"
 #include "StationParts.h"
+#include "Ui.h"
 
 #include <array>
 #include <cstdint>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <vector>
 
 namespace GameApp
 {
-
 // A base drawn as a station in orbit round its body (D296, D303, Design/3DPlan.md section 3), from the baked table's
 // parts (D297, ADR-072). The station is assembled as Tools/StationModels/README.md section 4 places the parts: the
 // keel always, the free sites' collars together above it, and each built module at its family's place, in the order
@@ -200,6 +201,47 @@ inline constexpr double STATION_ORBIT_HEIGHT_METERS = 200'000.0;
 inline constexpr double RAIDER_STANDOFF_METERS = 3'000.0;
 /// The camera's field from the top of its own view to the bottom.
 inline constexpr double STATION_FIELD_OF_VIEW_DEGREES = 20.0;
+/// How high the star stands over the ground under the station, at the moment of its orbit its views are drawn at: the
+/// arrival's moment (ARRIVAL_SUN_TOWARD), so that the base screen it hands over to is lit as it was. The map gives the
+/// star's bearing (D189); the orbit, which passes into Cradle's shadow and out ten times a day, gives its height, which
+/// the map's flat world cannot (Design/3DPlan.md section 3).
+inline constexpr double STATION_STAR_ELEVATION_DEGREES = 20.0;
+
+/// How far the station is turned about its axis at rest, so that its depth shows: the base screen's, and the arrival's,
+/// which hands over to it (C-19).
+inline constexpr double STATION_REST_RADIANS = 20.0 * std::numbers::pi / 180.0;
+
+/// The station's light (ADR-072): the star, the fill from the ice below (StationIceFill), and what reaches every face, as
+/// much as the planets' night side keeps (ADR-041). The star's is the light the body's ground is drawn in, so the hull and
+/// the ice are seen at one exposure. A dark station is lit by the first two alone, reflected sunlight, and has no ambient
+/// (C-19).
+inline constexpr std::array<float, 4> STATION_STAR_COLOR = {1.00f, 0.96f, 0.90f, 0.0f};
+inline constexpr std::array<float, 4> STATION_AMBIENT = {0.035f, 0.035f, 0.04f, 0.0f};
+
+/// The ice of Cradle as it is drawn (PlanetPS.hlsl's ice shell), its mean colour over the face of Cradle's disc lit full
+/// on: what it gives back of the star's light, measured from the preview's mirror of the shader (ADR-072).
+inline constexpr std::array<float, 3> ICE_MEAN_COLOR = {0.835f, 0.818f, 0.791f};
+/// The light the ice below gives a face of normal n, as a share of what it gives a face looking straight down, is
+/// 1 - LINEAR - SQUARE + LINEAR c + SQUARE c^2, c the cosine between n and straight down, never below 0: a fit to the
+/// integral over the ice from 200 km up, which fills the cone out to the horizon 26.5 degrees below the level, to within
+/// 0.015 (ADR-072).
+inline constexpr float ICE_FILL_LINEAR = 0.507f;
+inline constexpr float ICE_FILL_SQUARE = 0.219f;
+
+/// The fill from the ice below, for the mesh pass (ADR-072): MeshScene's fillToward is straight down, its fourth part
+/// ICE_FILL_LINEAR, and fillColor the light on a face looking straight down, its fourth part ICE_FILL_SQUARE. The ice
+/// is lit as the ground under the station sees the star, _starToward in the world, and it fills (R / (R + h))^2 of a face
+/// looking down's hemisphere; nothing while the star is below the level there.
+struct StationFill
+{
+  std::array<float, 4> toward = {0.0f, -1.0f, 0.0f, ICE_FILL_LINEAR};
+  std::array<float, 4> color = {0.0f, 0.0f, 0.0f, ICE_FILL_SQUARE};
+};
+[[nodiscard]] StationFill StationIceFill(const std::array<float, 4>& _starToward) noexcept;
+
+/// The six materials the station's parts are drawn in, from the theme's colours (Ui.h), as the bench had them (ADR-072):
+/// hull, panel, glass, lamp, truss and accent.
+[[nodiscard]] std::array<std::array<float, 4>, 6> StationMaterials(const NeuronClient::Theme& _theme) noexcept;
 
 /// How far below the level the body's horizon lies, seen from the orbit: acos(R / (R + h)), 26.5 degrees for Cradle.
 [[nodiscard]] double HorizonDepressionRadians() noexcept;
@@ -256,6 +298,8 @@ public:
   /// the orbit is for real camera motion, the glide to the Dock (C-18) and the arrival's free look (C-19). A camera on
   /// its glide has its orbit already: Sky(0) is its sky.
   [[nodiscard]] StationSky Sky(double _orbitRadians) const noexcept;
+  /// The body below as this camera sees it from the orbit, for its ground lit from its own normal (ADR-041).
+  [[nodiscard]] NeuronClient::NearBodyView NearBody() const noexcept;
   /// The box the station stands in on the screen, at rest: its axis's foot and head, and the reach of its widest part.
   [[nodiscard]] const NeuronClient::Rect& Bounds() const noexcept
   {
@@ -285,6 +329,10 @@ private:
   double m_aspect = 1.0;
   double m_around = 1.0; // the station's reach round its middle, which the near and far planes keep
 };
+
+/// The star as _camera sees it (right, up, toward the viewer): its bearing round the station from _bearing, a light as
+/// the camera sees it, such as the map's (D189), and its height over the level STATION_STAR_ELEVATION_DEGREES.
+[[nodiscard]] std::array<float, 3> StationStarSeen(const StationCamera& _camera, const std::array<float, 3>& _bearing) noexcept;
 
 /// How the station turns under a drag and comes back to rest (Design/3DPlan.md section 3): a horizontal drag turns it
 /// about its axis; let go, it holds its turn for STATION_HOLD_MILLISECONDS and then eases back over

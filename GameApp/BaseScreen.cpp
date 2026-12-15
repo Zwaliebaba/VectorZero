@@ -73,7 +73,6 @@ constexpr std::array<std::array<float, 2>, 3> SIEGE_RAIDER_PLACES = {{{0.12f, 0.
 constexpr std::int64_t SIEGE_STRIKE_MILLISECONDS = 6'000;
 constexpr float SIEGE_STRIKE_LOWEST = 0.2f; // of the capsule's straight length: strikes land between this and its mirror
 constexpr float HOLLIN_SHADE = 0.55f;       // how bright Hollin is drawn behind the station, and so how much it lights the view
-constexpr double STATION_REST_RADIANS = 20.0 * std::numbers::pi / 180.0; // turned a little at rest, so its depth shows
 // The ships at the station (C-18): the glide to the Dock and back, how long the trader's ship is seen at a berth after
 // it docks (D125), and the index it is known by there, which no ship of the base's has.
 constexpr std::int64_t DOCK_GLIDE_MILLISECONDS = 1'200;
@@ -83,11 +82,6 @@ constexpr std::uint32_t TRADER_SHIP = std::numeric_limits<std::uint32_t>::max();
 // screen that was away does not replay what it missed. A screen at rest draws no frame until something changes, so the
 // game's time is the measure, not the screen's clock.
 constexpr CommonLogic::SimDuration SHIP_MOVE_GAP = CommonLogic::SimDuration::Minutes(10);
-// The station's light, as the bench lights it (ADR-072): the star, the fill from the body below, and what reaches every
-// face, as much as the planets' night side keeps (ADR-041).
-constexpr std::array<float, 4> STATION_STAR_COLOR = {1.00f, 0.96f, 0.90f, 0.0f};
-constexpr std::array<float, 4> STATION_FILL_COLOR = {0.14f, 0.18f, 0.24f, 0.0f};
-constexpr std::array<float, 4> STATION_AMBIENT = {0.035f, 0.035f, 0.04f, 0.0f};
 
 /// The body's radius in the area it is given, as the body was drawn before the station: what the body's area keeps clear
 /// of the stats (ADR-047), and where Hollin stands in the developer's view.
@@ -479,14 +473,7 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
   }
   else
   {
-    // On a phone the strip keeps its own height while the station is drawn: the first hint shows its title and its
-    // instruction without the premise, which moves to the arrival (D309), so the station keeps its room.
-    float railHeight = m_rail.Height(_ui, _area.Width());
-    if (m_station != nullptr && _ui.Class() == NeuronClient::SizeClass::OneColumn && !m_rail.Collapsed())
-    {
-      railHeight = std::min(railHeight, EventRail::StripHeight(_ui));
-    }
-    railArea = {_area.left, _area.bottom - railHeight, _area.right, _area.bottom};
+    railArea = {_area.left, _area.bottom - m_rail.Height(_ui, _area.Width()), _area.right, _area.bottom};
     main.bottom = railArea.top;
   }
   m_layout.topBar = topBar;
@@ -1794,7 +1781,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
 {
   const NeuronClient::Theme& theme = _ui.Colors();
   const float spacing = _ui.SpacingPixels();
-  const std::array<float, 3> light = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
+  const std::array<float, 3> bearing = m_starLight.value_or(std::array<float, 3>{LIGHT_RIGHT, LIGHT_UP, LIGHT_TOWARD});
   const StationPlan plan = PlanStation(_base);
 
   // The callouts, from the top of the station down, and to one side and the other in turn (Design/3DPlan.md section
@@ -1979,6 +1966,9 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   const StationCamera rest(plan, spireBox, _ui.Bounds(), framed);
   const StationCamera camera(plan, spireBox, _ui.Bounds(), framed, {DockShot(plan, framed, STATION_REST_RADIANS), DockShare(), region});
   const bool atRest = DockShare() <= 0.0f;
+  // The star where it truly stands over the station: the map's bearing, and the orbit's height (D189, D193), fixed in
+  // the world, and seen from where the camera has gone.
+  const std::array<float, 3> light = StationStarSeen(rest, bearing);
   m_layout.station = rest.Bounds();
   const float axisX = rest.ScreenAt({0.0f, 0.0f, 0.0f}).x;
   const Point bodyCenter = _area.Center();
@@ -2005,11 +1995,12 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   const Point limbCenter = {axisX, horizonTop + limbRadius};
   m_layout.body = {limbCenter.x - limbRadius, limbCenter.y - limbRadius, limbCenter.x + limbRadius, limbCenter.y + limbRadius};
 
-  // The system map's sky, laid on the station's camera (D307), dimmed by what of the view is lit: the limb's day side,
+  // The system map's sky, laid on the station's camera (D307), dimmed by what of the view is lit: the ice's day side,
   // Hollin's at the brightness it is drawn, and the station's sections (D193). A drag turns the station and not the
   // camera, so the sky stays put with Hollin, the limb and the light.
+  const LitNearBody ice = {camera.NearBody(), seenLight, NeuronClient::Size{_ui.Bounds().Width(), _ui.Bounds().Height()}};
   {
-    std::vector<LitDisc> discs = {{limbCenter, limbRadius, seenLight, 1.0f}};
+    std::vector<LitDisc> discs;
     if (!m_offersSystem)
     {
       discs.push_back({hollinCenter, bodyRadius * 1.6f, seenLight, HOLLIN_SHADE});
@@ -2021,7 +2012,7 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
       const Point head = camera.ScreenAt({section.coreMeters, section.footMeters + section.heightMeters, 0.0f});
       sections.push_back({std::min(foot.x, head.x), std::min(foot.y, head.y), std::max(foot.x, head.x), std::max(foot.y, head.y)});
     }
-    m_sky.brightness = SkyBrightness(LitShare(_sky, discs, sections));
+    m_sky.brightness = SkyBrightness(LitShare(_sky, discs, sections, &ice));
     DrawStationSky(_ui, _sky, m_sky);
   }
 
@@ -2037,8 +2028,10 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   {
     _ui.Draw().FillGlow(limbCenter, limbRadius * 1.04f, theme.accent.WithAlpha(0.12f));
   }
-  _ui.Draw().FillSurface(limbCenter, limbRadius, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, seenLight[0], seenLight[1],
-                         seenLight[2]);
+  // The ice below, each pixel lit from the ground's own normal (ADR-041): bright toward the star, through a sharp
+  // terminator to the black of the night side where the view turns from it.
+  _ui.Draw().FillSurfaceNear(_sky, ice.view, look.palette, look.seed, Color{1.0f, 1.0f, 1.0f, 1.0f}, seenLight[0], seenLight[1],
+                             seenLight[2]);
 
   // The station over it, from the baked table (ADR-072): lit by the same star, a little light given back from the body
   // below, and as much everywhere as the planets' night side keeps (ADR-041).
@@ -2046,14 +2039,11 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   scene.clip = camera.Clip();
   scene.starToward = worldLight;
   scene.starColor = STATION_STAR_COLOR;
-  scene.fillToward = rest.WorldToward({0.0f, -0.98f, 0.20f});
-  scene.fillColor = STATION_FILL_COLOR;
+  const StationFill fill = StationIceFill(scene.starToward);
+  scene.fillToward = fill.toward;
+  scene.fillColor = fill.color;
   scene.ambient = STATION_AMBIENT;
-  // The six materials from the theme's colours (Ui.h), as the bench has them (ADR-072).
-  const auto shade = [](const Color& _color, float _share)
-  { return std::array<float, 4>{_color.red * _share, _color.green * _share, _color.blue * _share, 1.0f}; };
-  scene.materials = {shade(theme.standing, 0.62f), shade(theme.mutedText, 0.42f), shade(theme.background, 1.0f),
-                     shade(theme.needs, 1.0f),     shade(theme.standing, 0.80f),  shade(theme.accent, 0.85f)};
+  scene.materials = StationMaterials(theme);
   const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();
   std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, turnRadians);
   ShowDockedShips(_ui, _base, plan, berths, camera, turnRadians, instances);

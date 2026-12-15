@@ -86,7 +86,9 @@ int Run(const std::filesystem::path& _application, const std::filesystem::path& 
   const ScopedHandle reader(
     OpenProcess(PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, FALSE, process.dwProcessId));
   Check(reader != nullptr, "Open application for frame observation");
-  constexpr std::array<WPARAM, 7> KEYS = {'2', '3', '4', VK_ADD, VK_SUBTRACT, '9', VK_ESCAPE};
+  // An empty run folder is a new run, which opens on its arrival (C-19, ADR-073): Escape skips the approach, Enter brings
+  // the station up and Escape skips the climb, so the keys after them reach the base screen.
+  constexpr std::array<WPARAM, 10> KEYS = {VK_ESCAPE, VK_RETURN, VK_ESCAPE, '2', '3', '4', VK_ADD, VK_SUBTRACT, '9', VK_ESCAPE};
   std::size_t sent = 0;
   std::size_t frames = 0;
   std::set<std::size_t> glyphCounts;
