@@ -184,6 +184,12 @@
     <FxCompile Include="Shader\BackdropPS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>
+    <FxCompile Include="Shader\MeshGlowPS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
+    <FxCompile Include="Shader\MeshGlowVS.hlsl">
+      <Filter>Shader</Filter>
+    </FxCompile>
     <FxCompile Include="Shader\MeshPS.hlsl">
       <Filter>Shader</Filter>
     </FxCompile>

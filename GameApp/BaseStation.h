@@ -113,6 +113,11 @@ public:
   /// Where the body's horizon crosses the screen's column _x, in the frame's pixels: the edge of the cone of rays from
   /// the orbit that touch the body, which is a curve and not a circle on the screen.
   [[nodiscard]] float HorizonAt(float _x) const noexcept;
+  /// Where the camera stands in the world.
+  [[nodiscard]] const std::array<double, 3>& Eye() const noexcept
+  {
+    return m_eye;
+  }
   /// How many pixels of the screen a radian is, at the middle of the view: the camera's focal length.
   [[nodiscard]] float FocalPixels() const noexcept;
   /// The box the station stands in on the screen, at rest: its axis's foot and head, and the reach of its widest part.
@@ -125,6 +130,7 @@ private:
   NeuronClient::ClipTransform m_view = {}; // the camera's own, for the box alone
   NeuronClient::ClipTransform m_clip = {}; // the frame's
   NeuronClient::Rect m_bounds;
+  std::array<double, 3> m_eye = {0.0, 0.0, 1.0};
   std::array<float, 3> m_right = {1.0f, 0.0f, 0.0f};
   std::array<float, 3> m_up = {0.0f, 1.0f, 0.0f};
   std::array<float, 3> m_toward = {0.0f, 0.0f, 1.0f};

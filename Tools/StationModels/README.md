@@ -20,6 +20,8 @@ python3.13 -m pip install -r Tools/StationModels/requirements.txt
 python3 Tools/StationModels/Bake.py            # build every part, write the two files, read the table back and check it
 python3 Tools/StationModels/Bake.py --check    # write nothing; fail unless the committed files are these bytes
 python3 Tools/StationModels/Check.py           # no Blender: is the committed table sound, and does the header name its parts
+python3 Tools/StationModels/TestCheck.py       # no Blender: does Check.py refuse a material past the last and a part half glow
+
 python3 Tools/StationModels/Render.py          # every picture, to Design/Mockups/Station/
 python3 Tools/StationModels/Render.py Hulls StationPhone      # some of them
 python3 Tools/StationModels/Render.py --backfaces --out /tmp/x  # faces seen from behind in magenta
@@ -51,7 +53,7 @@ Parts, partCount records of 48 bytes
 Vertices, vertexCount records of 28 bytes
   float    position[3]   metres, in the part's own space
   float    normal[3]     unit length
-  uint32   material      0 hull, 1 panel, 2 glass, 3 lamp, 4 truss, 5 accent
+  uint32   material      0 hull, 1 panel, 2 glass, 3 lamp, 4 truss, 5 accent, 6 glow
 Indices, indexCount values of uint32
 ```
 
@@ -59,9 +61,9 @@ Indices, indexCount values of uint32
 
 **How the baker fills it.** The parts are in the order of their numbers, so record k is part k. Each part's indices and vertices follow the part before it, and its indices count from 0 within the part, so `baseVertex` is where its vertices begin. Corners that share a position, a normal and a material are one vertex. A round surface has smooth normals across its faces and a hard edge has two vertices; a solid of fewer than eight sides is faceted, as Command's hexagon is.
 
-**The budget** is 100,000 vertices and 3 MB for everything. The table holds 26,292 vertices and 19,940 triangles in 976,720 bytes: a quarter of the vertices and a third of the bytes.
+**The budget** is 100,000 vertices and 3 MB for everything. The table holds 23,089 vertices and 22,340 triangles in 915,836 bytes: a quarter of the vertices and a third of the bytes.
 
-**The check.** `Bake.py` reads the written file back, and `Check.py` reads the committed one, and each fails on: a wrong magic or a size the counts do not explain; a count over the budget; a part number that is unknown or used twice; reserved words that are not zero; an index count that is not a multiple of 3; parts that do not follow one another or do not use every index and vertex; an index out of range; a vertex no triangle uses; bounds that are not its vertices'; a normal that is not finite or not unit length within 0.00001; a material above 5; a triangle with no area; a triangle wound against its normals; and a header whose enum is not `PartNames.py`'s, name for name and number for number.
+**The check.** `Bake.py` reads the written file back, and `Check.py` reads the committed one, and each fails on: a wrong magic or a size the counts do not explain; a count over the budget; a part number that is unknown or used twice; reserved words that are not zero; an index count that is not a multiple of 3; parts that do not follow one another or do not use every index and vertex; an index out of range; a vertex no triangle uses; bounds that are not its vertices'; a normal that is not finite or not unit length within 0.00001; a material above 6; a triangle with no area; a triangle wound against its normals; a part with some faces of glow and some not; and a header whose enum is not `PartNames.py`'s, name for name and number for number.
 
 **`Check.py` needs no Blender.** It imports only the standard library and `PartNames.py`, and runs on Python 3.11 and 3.12 as well as 3.13, so a build can run it where `bpy` cannot be installed. It says whether the committed table is sound. Whether the table is what the scripts bake is `Bake.py --check`'s question, and that one needs Blender.
 
@@ -135,7 +137,7 @@ The home station with Command 1 and three free sites is 130 m tall. With every m
 | Depot, level n | `DepotTier` t at 20t, turned 60t, for t under (n + 1) / 2 rounded down; `DepotTank` k at tier k / 2 rounded down, turned 60 times the tier, and 180 more when k is odd |
 | A free site | `Collar` at 0 |
 | A module in build | `BuildFrame` at the module's foot, stretched by the module's height / 20 |
-| Shield, level n | `ShieldFrame` at the keel's foot, stretched by the station's height / 600; `ShieldHoop` k at (300 + 100(k - (n - 1) / 2)) times that stretch, not stretched itself |
+| Shield, level n | `ShieldField` at the keel's foot, stretched by the station's height / 600; `ShieldCoil` k for k under n, not stretched, at the middle of the k-th of n equal shares of the capsule's straight length (115 m to 485 m times that stretch), the shares stepping over the Dock's sections and 15 m either side of them, where its ships stand out past the coils (`Assembly.CoilHeights`). The game also draws both narrower round a station shorter than 600 m, by its share of 600 m and never under a half (`ShieldAcrossShare`, `GameApp/ShieldGlow.h`); the pictures are of the full station, where the share is 1 |
 
 **Where a ship stands.** These are for the game to use or to change; `Render.py` uses them for its pictures.
 
@@ -168,8 +170,8 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 | 14 | `ArrayTip` | `Array.py` | the mast's head: a pole, a yard and whips |
 | 15 | `Collar` | `Frames.py` | a free site: a thin spine in an open ring of struts |
 | 16 | `BuildFrame` | `Frames.py` | scaffold 64 m across and 20 m tall, stretched to its section |
-| 17 | `ShieldFrame` | `Shield.py` | six ribs round a station 600 m tall, 260 m across |
-| 18 | `ShieldHoop` | `Shield.py` | one hoop with six emitters, and no lamp |
+| 17 | `ShieldField` | `Shield.py` | the Shield's glow: a capsule of glow round a station 600 m tall, 280 m across and 650 m long, from 25 m below the keel's foot; once the lattice's six ribs |
+| 18 | `ShieldCoil` | `Shield.py` | one superconducting coil of the field, 250 m across, its winding and cryostat one tube 2.4 m thick, plain hull and no lamp; once a hoop of the lattice |
 | 19 | `SeatShip` | `Hulls.py` | the seat's own ship, 30 m: a slim hull with a canopy, a tank to either side, two radiators aft |
 | 20 | `SurveyShip` | `Hulls.py` | 45 m: a great dish forward, a probe, a boom to either side, two radiators |
 | 21 | `GuardShip` | `Hulls.py` | 60 m: a broad armoured wedge with three gun mounts, four radiators over and under the engines |
@@ -180,13 +182,13 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 
 **A part's number is for good.** It is its value in `enum class StationPart` and its `partId` in the table. A new part takes the next free number in `PartNames.py`, and a number is never given to another part.
 
-**A level is a count of something:** dishes on the Array, booms on the Lab, decks on Command, arms on the Dock, rings on the Habitat, bays on the Shipyard, tanks on the Depot, hoops on the Shield.
+**A level is a count of something:** dishes on the Array, booms on the Lab, decks on Command, arms on the Dock, rings on the Habitat, bays on the Shipyard, tanks on the Depot, coils on the Shield. A coil is a current that makes the field (D193); the game also draws a stronger Shield's glow a little brighter.
 
-**Lamps.** The faces that are lights carry material 3, and the game sets their light for each drawn part. A module has two lamps a level (ADR-047), and section 4's table counts them. The part a level adds carries both: a mast's lit collar and the feed of its dish, a boom's two ends, a deck's two rows, an arm's two berth lights, a ring's two rows of ports, a bay's two floodlights, a tank's two bands. The Command core carries level 1's two rows. The keel has two lamps of its own, and each hull has running lights. The Shield has no lamp: it is all accent, and the game sets how bright the lattice is drawn.
+**Lamps.** The faces that are lights carry material 3, and the game sets their light for each drawn part. A module has two lamps a level (ADR-047), and section 4's table counts them. The part a level adds carries both: a mast's lit collar and the feed of its dish, a boom's two ends, a deck's two rows, an arm's two berth lights, a ring's two rows of ports, a bay's two floodlights, a tank's two bands. The Command core carries level 1's two rows. The keel has two lamps of its own, and each hull has running lights. The Shield has no lamp: it is all glow, and the game sets how bright it is drawn.
 
 **Nothing is a wing (D193).** There is no air, so no hull has a wing, a fin or a swept surface. Every flat panel is a radiator: a rectangle on a short boom, edge on to the axis of the ship or of the spire. Heat is shed where it is made: the keel's reactor, Command's core and each of its decks, and each ring of the Habitat carry their own pair, so the area grows with the level. At 18 W/m² nothing here is a solar array.
 
-**Materials.** Hull is the pressure hull and the tanks. Panel is a radiator, a walkway or a dark container. Glass is a row of windows. Truss is a strut, a boom or an engine bell. Accent is a fitting in the seat's colour, and the whole of the Shield.
+**Materials.** Hull is the pressure hull and the tanks. Panel is a radiator, a walkway or a dark container. Glass is a row of windows. Truss is a strut, a boom or an engine bell. Accent is a fitting in the seat's colour. Glow is light and never a solid: the faint emission of the plasma the Shield's field holds, which the game draws added over the station by a pass of its own (C-21, ADR-072). A part is all glow or has none, and `Check.py` refuses one that is half glow.
 
 ## 6. The pictures
 
@@ -199,7 +201,7 @@ A stretched part needs its normals carried by the inverse transpose and made uni
 | `StationPhone.png` | the station as a phone shows it: 70 mm tall at 160 dpi, a pixel of the picture to a pixel of the phone. Dark at Command 1, full and lit, full with Shield 5, and full as a black shape against a lit limb |
 | `FamiliesArrayShipyard.png`, `FamiliesCommandHabitatDepot.png`, `FamiliesDockLab.png` | each of those families alone, at its lowest level and its highest |
 | `FamiliesKeelCollarFrame.png` | the keel, a collar, and the build frame round a Habitat 3 and a Command 2 |
-| `Shield.png` | the full station inside Shield 1 and Shield 5 |
+| `Shield.png` | the full station inside Shield 1 and Shield 5: one coil and five, and the glow as faint as the game draws it at rest, an even glow brightest at the rim, without the game's drifting filaments, which `Tools/ScreenPreview` shows |
 | `Hulls.png`, `HullsSilhouette.png` | the seven hulls at one scale: lit and three quarters on, then side on as black shapes |
 | `DockWithShips.png` | ships at the Dock's arms and the seat's ship at the lock, at true scale |
 

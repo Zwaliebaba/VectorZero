@@ -23,7 +23,9 @@ GLASS = 2
 LAMP = 3
 TRUSS = 4
 ACCENT = 5
-MATERIAL_NAMES = ('hull', 'panel', 'glass', 'lamp', 'truss', 'accent')
+# Light and never a solid: the faint emission of a thin plasma, drawn added over the station (C-21, D305).
+GLOW = 6
+MATERIAL_NAMES = ('hull', 'panel', 'glass', 'lamp', 'truss', 'accent', 'glow')
 
 MILLIMETERS_PER_METER = 1000.0
 # A round solid of fewer sides than this is drawn faceted: its long edges are sharp.

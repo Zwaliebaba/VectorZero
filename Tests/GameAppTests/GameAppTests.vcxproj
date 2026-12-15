@@ -211,6 +211,7 @@
     <ClCompile Include="BaseViewTests.cpp" />
     <ClCompile Include="BaseStationTests.cpp" />
     <ClCompile Include="DevControlsTests.cpp" />
+    <ClCompile Include="ShieldGlowTests.cpp" />
     <ClCompile Include="FramingTests.cpp" />
     <ClCompile Include="KitCardScreenTests.cpp" />
     <ClCompile Include="LaunchOptionsTests.cpp" />
