@@ -48,8 +48,8 @@ bool PartInView(const NeuronClient::ClipTransform& _clip, const NeuronClient::Me
 {
   // Each corner in clip space, before the divide. The box is out of view only if every corner is beyond one and the
   // same of the view's six planes: -w < x < w, -w < y < w and 0 < z < w.
-  constexpr std::size_t PLANES = 6;
-  std::array<bool, PLANES> allBeyond = {true, true, true, true, true, true};
+  constexpr std::size_t CLIP_PLANES = 6;
+  std::array<bool, CLIP_PLANES> allBeyond = {true, true, true, true, true, true};
   for (std::size_t corner = 0; corner < 8; ++corner)
   {
     const std::array<float, 3> local = {(corner & 1) != 0 ? _part.boundsMax[0] : _part.boundsMin[0],
@@ -61,9 +61,16 @@ bool PartInView(const NeuronClient::ClipTransform& _clip, const NeuronClient::Me
     {
       clip[row] = _clip[row * 4] * world[0] + _clip[row * 4 + 1] * world[1] + _clip[row * 4 + 2] * world[2] + _clip[row * 4 + 3];
     }
-    const std::array<bool, PLANES> beyond = {clip[0]<-clip[3], clip[0]> clip[3], clip[1]<-clip[3], clip[1]> clip[3],
-                                             clip[2]<0.0f, clip[2]> clip[3]};
-    for (std::size_t plane = 0; plane < PLANES; ++plane)
+    const float w = clip[3];
+    std::array<bool, CLIP_PLANES> beyond = {};
+    beyond[0] = clip[0] < -w;
+    beyond[1] = w < clip[0];
+    beyond[2] = clip[1] < -w;
+    beyond[3] = w < clip[1];
+    beyond[4] = clip[2] < 0.0f;
+    beyond[5] = w < clip[2];
+
+    for (std::size_t plane = 0; plane < CLIP_PLANES; ++plane)
     {
       allBeyond[plane] = allBeyond[plane] && beyond[plane];
     }

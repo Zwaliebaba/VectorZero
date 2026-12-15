@@ -129,7 +129,6 @@ private:
                    std::size_t _framesInASecond);
   void BeginMeasure() noexcept;
 
-
   struct Tally
   {
     double sum = 0.0;
