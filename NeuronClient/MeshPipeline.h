@@ -24,6 +24,9 @@ class GraphicsDevice;
 /// with a depth buffer of its own, under one directional light, a fill and the parts' lamps. It is made only when
 /// something will draw solids; a renderer without it draws exactly as before.
 ///
+/// A part of the glow material (C-21) is drawn by a second pipeline after the solids: as light added, tested against
+/// the solids' depth and writing none, from both sides, so it is never a solid surface (Shader/MeshGlowPS.hlsl).
+///
 /// A pass draws over what the frame already holds and leaves no depth behind it. With multisampling it draws into a
 /// target of four samples a pixel and lays the mean over the frame (Shader/MeshResolvePS.hlsl), so that only the
 /// solids pay for the samples.
@@ -87,6 +90,8 @@ private:
   bool m_multisample = false;
   Microsoft::WRL::ComPtr<ID3D12RootSignature> m_rootSignature;
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_pipeline;
+  Microsoft::WRL::ComPtr<ID3D12PipelineState> m_glowPipeline; // the glow's, after the solids
+
   Microsoft::WRL::ComPtr<ID3D12PipelineState> m_resolvePipeline; // only with multisampling
 
   // The table's vertices and indices: in one upload buffer until the first pass has copied them to the GPU's own.

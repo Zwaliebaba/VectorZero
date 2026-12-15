@@ -129,8 +129,15 @@ struct MeshScene
   std::array<float, 4> fillColor = {};
   std::array<float, 4> ambient = {};                  // what reaches every face
   std::array<std::array<float, 4>, 6> materials = {}; // hull, panel, glass, lamp, truss, accent
+  // The glow (C-21, Shader/MeshGlowPS.hlsl): the faint light of a thin shell of plasma held by a dipole field along
+  // the world's +Y. Parts of the glow material are drawn by it, added over the solids; MeshVS and MeshPS read none of it.
+  std::array<float, 4> eye = {}; // the camera's place in the world; the fourth, the shell's radius
+
+  std::array<float, 4> glowColor = {}; // the colour of the shell's emission line; the fourth, how bright the shell is at rest
+  std::array<float, 4> glowField = {}; // the field's middle, on its axis; the fourth, the seconds the plasma has drifted
+  std::array<float, 4> glowStrike = {-1.0f, -1.0f, -1.0f, -1.0f}; // where the shell was struck; the fourth, seconds since, below 0 none
 };
-static_assert(sizeof(MeshScene) == 240, "MeshScene is read by MeshVS.hlsl and MeshPS.hlsl as a 240-byte constant buffer");
+static_assert(sizeof(MeshScene) == 304, "MeshScene is read by MeshVS.hlsl, MeshPS.hlsl and MeshGlowPS.hlsl as a 304-byte constant buffer");
 
 /// One part drawn by the mesh pipeline, as Shader/MeshVS.hlsl and MeshPS.hlsl read it: its layout is theirs.
 struct MeshInstance

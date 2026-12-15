@@ -369,6 +369,7 @@ StationCamera::StationCamera(const StationPlan& _plan, const Rect& _box, const R
   const std::array<double, 3> target = {0.0, height * 0.5, 0.0};
   const std::array<double, 3> eye = {0.0, target[1] + distance * std::sin(StationPitchRadians()),
                                      distance * std::cos(StationPitchRadians())};
+  m_eye = eye;
   const double around = std::hypot(height * 0.5, reach) * 1.5;
   m_view = NeuronClient::MeshLookAt(eye, target, {0.0, 1.0, 0.0}, FIELD_OF_VIEW_RADIANS, aspect, std::max(1.0, distance - around),
                                     distance + around);

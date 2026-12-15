@@ -652,3 +652,7 @@ jobs:
       # Blender and no package, and is a tenth of a second (Tools/StationModels/README.md, section 2).
       - name: Check the baked table of models
         run: python3 Tools/StationModels/Check.py
+
+      - name: Test the baked table's checker
+        run: python3 Tools/StationModels/TestCheck.py
+

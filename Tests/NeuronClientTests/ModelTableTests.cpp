@@ -92,7 +92,7 @@ constexpr std::size_t INDICES_OFFSET = VERTICES_OFFSET + SMALL_VERTEX_COUNT * Ne
     table.Put(0.0f);
     table.Put(1.0f);
     table.Put(0.0f);
-    table.Put<std::uint32_t>(vertex % NeuronClient::MODEL_MATERIAL_COUNT);
+    table.Put<std::uint32_t>(vertex % NeuronClient::MODEL_MATERIAL_GLOW); // every solid material, and no glow
   }
   for (const std::uint32_t index : {0U, 1U, 2U, 0U, 2U, 3U, 0U, 1U, 2U})
   {
@@ -228,6 +228,28 @@ public:
     bytes.Set<std::uint32_t>(VERTICES_OFFSET + VERTEX_MATERIAL_OFFSET, NeuronClient::MODEL_MATERIAL_COUNT);
     ModelTable table;
     Assert::IsTrue(Read(bytes, table) == ModelFault::BadMaterial);
+  }
+
+  TEST_METHOD(APartAllOfGlowIsMarkedAndOneHalfGlowIsRefused)
+  {
+    // C-21: the glow is light, drawn by the pipeline's second pass, so a part is all glow or has none. The second
+    // part's three vertices are 4, 5 and 6.
+    TableBytes bytes = SmallTable();
+    for (std::size_t vertex = 4; vertex < SMALL_VERTEX_COUNT; ++vertex)
+    {
+      bytes.Set<std::uint32_t>(VERTICES_OFFSET + vertex * NeuronClient::MODEL_VERTEX_BYTES + VERTEX_MATERIAL_OFFSET,
+                               NeuronClient::MODEL_MATERIAL_GLOW);
+    }
+    ModelTable table;
+    Assert::IsTrue(Read(bytes, table) == ModelFault::None);
+    Assert::IsFalse(table.parts[0].glow);
+    Assert::IsTrue(table.parts[1].glow);
+
+    TableBytes half = SmallTable();
+    half.Set<std::uint32_t>(VERTICES_OFFSET + 4 * NeuronClient::MODEL_VERTEX_BYTES + VERTEX_MATERIAL_OFFSET,
+                            NeuronClient::MODEL_MATERIAL_GLOW);
+    Assert::IsTrue(Read(half, table) == ModelFault::MixedGlow);
+    Assert::IsTrue(table.parts.empty());
   }
 
   TEST_METHOD(ATableOfNothingIsATable)

@@ -6,6 +6,7 @@
 #include "DesignTokens.h"
 #include "OutpostCues.h"
 #include "SeatText.h"
+#include "StationParts.h"
 #include "TopBar.h"
 
 #include <algorithm>
@@ -629,6 +630,17 @@ BaseScreenResult BaseScreen::Show(NeuronClient::Ui& _ui, const Rect& _area, cons
     }
     ShowStation(_ui, _area, bodyArea, clearRight, _base);
     result.redrawAfterMilliseconds = m_turn.NextFrameMilliseconds(m_clockMilliseconds);
+    // D306: while a built Shield's glow is in view the screen draws fifteen frames a second for its drift, and every
+    // frame while a strike on it is seen; neither without a clock to drift or age by.
+    if (m_clockMilliseconds.has_value())
+    {
+      const std::optional<double> shield = SecondsToNextFrame(PaceOf(m_shieldStruck, true, m_shieldOnScreen));
+      if (shield.has_value())
+      {
+        const std::int64_t due = std::max(STATION_FRAME_MILLISECONDS, static_cast<std::int64_t>(std::llround(*shield * 1000.0)));
+        result.redrawAfterMilliseconds = std::min(result.redrawAfterMilliseconds.value_or(due), due);
+      }
+    }
     if (bodyArea.bottom < _area.bottom)
     {
       // The limb goes no lower than the body's area: below it, under the queue and the rail, the same sky as behind it.
@@ -1470,6 +1482,49 @@ void BaseScreen::ReadStationDrag(const NeuronClient::Ui& _ui, const Rect& _regio
   }
 }
 
+void BaseScreen::ShowShield(const BaseSnapshot& _base, const StationPlan& _plan, const StationCamera& _camera, double _turnRadians,
+                            NeuronClient::MeshScene& _scene, std::vector<NeuronClient::MeshInstance>& _instances)
+{
+  // The Shield, once built (C-21, D305): its field's glow round the station and a coil a level, which keep out of the
+  // Dock's band, where the docked ships stand out past them. The level shown is the highest the coils count.
+  m_shieldOnScreen = false;
+  m_shieldStruck = false;
+  if (_base.walls <= 0)
+  {
+    return;
+  }
+  const int level = std::min(_base.walls, SHIELD_TOP_LEVEL);
+  std::optional<std::array<float, 2>> dock;
+  for (const StationSection& section : _plan.sections)
+  {
+    if (section.kind == StationSectionKind::Module && section.module == ModuleKind::Dock)
+    {
+      dock = std::array<float, 2>{section.footMeters - SHIELD_DOCK_CLEARANCE_METERS,
+                                  section.footMeters + section.heightMeters + SHIELD_DOCK_CLEARANCE_METERS};
+    }
+  }
+  const NeuronClient::MeshTransform turned = NeuronClient::MeshTurned(NeuronClient::MeshAxis::Y, _turnRadians);
+  for (NeuronClient::MeshInstance instance : PlaceShield(*m_station, _plan.heightMeters, level, dock))
+  {
+    instance.world = NeuronClient::MeshThen(instance.world, turned);
+    const NeuronClient::ModelPart& part = m_station->parts[instance.part];
+    const bool field = part.partId == static_cast<std::uint32_t>(NeuronClient::StationPart::ShieldField);
+    m_shieldOnScreen = m_shieldOnScreen || (field && PartInView(_scene.clip, instance.world, part));
+    _instances.push_back(instance);
+  }
+
+  // Its plasma drifts by the clock and a strike ages by it; without a clock it stands still, as the station's ease does.
+  const double seconds = static_cast<double>(m_clockMilliseconds.value_or(0)) / 1000.0;
+  std::optional<ShieldStrike> strike;
+  if (m_strike.has_value() && m_clockMilliseconds.has_value())
+  {
+    const double since = static_cast<double>(*m_clockMilliseconds - m_strike->atMilliseconds) / 1000.0;
+    strike = ShieldStrike{ShieldPointAt(_plan.heightMeters, m_strike->aroundRadians, m_strike->heightShare), since};
+    m_shieldStruck = since >= 0.0 && since < SHIELD_STRIKE_SECONDS;
+  }
+  SetShieldGlow(_scene, _camera.Eye(), _plan.heightMeters, level, seconds, strike);
+}
+
 void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect& _area, float _clearRight, const BaseSnapshot& _base)
 {
   const NeuronClient::Theme& theme = _ui.Colors();
@@ -1747,7 +1802,9 @@ void BaseScreen::ShowStation(NeuronClient::Ui& _ui, const Rect& _sky, const Rect
   { return std::array<float, 4>{_color.red * _share, _color.green * _share, _color.blue * _share, 1.0f}; };
   scene.materials = {shade(theme.standing, 0.62f), shade(theme.mutedText, 0.42f), shade(theme.background, 1.0f),
                      shade(theme.needs, 1.0f),     shade(theme.standing, 0.80f),  shade(theme.accent, 0.85f)};
-  const std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, STATION_REST_RADIANS + m_turn.Radians());
+  const double turnRadians = STATION_REST_RADIANS + m_turn.Radians();
+  std::vector<NeuronClient::MeshInstance> instances = StationInstances(*m_station, plan, turnRadians);
+  ShowShield(_base, plan, camera, turnRadians, scene, instances);
   _ui.Draw().DrawMeshes(scene, instances);
 
   // The works on the surface (D296), small and lit on the limb below the station, each to the side of its callout and

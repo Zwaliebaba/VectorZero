@@ -6,6 +6,7 @@ usage: python3 Render.py in.json out.png
 import functools
 import json
 import math
+import os
 import struct
 import sys
 from pathlib import Path
@@ -503,17 +504,134 @@ def StationTable():
 
 GLASS_GLOW_SHARE = 0.55  # as MeshPS.hlsl
 LAMP_SPILL_SHARE = 0.10
+GLOW = 6  # the glow material (C-21), drawn as MeshGlowPS.hlsl draws it, after the solids
+# As MeshGlowPS.hlsl.
+SHELL_THICKNESS_SHARE = 10.0 / 140.0
+FILAMENTS = 56
+FINE_FILAMENTS = 151
+CHANGES_ALONG = 3.0
+DRIFT_RADIANS_PER_SECOND = 2.0 * math.pi / 120.0
+DRIFT_FASTEST_SHARE = 2.0
+FILAMENT_LIFE_SECONDS = 20.0
+POLE_SHARE = 0.35
+STRIKE_SECONDS = 1.0
+STRIKE_PEAK = 1.2
+STRIKE_SPOT_METERS = 8.0
+STRIKE_ALONG_METERS_PER_SECOND = 200.0
+STRIKE_ACROSS_METERS_PER_SECOND = 10.0
+LEVELS = 255.0
+
+
+def GlowHash(_x, _y, _seed):
+  # MeshGlowPS.hlsl's Hash, in 32-bit unsigned arithmetic that wraps as the GPU's does.
+  with np.errstate(over='ignore'):
+    v = [np.asarray(c, dtype=np.uint32) * np.uint32(1664525) + np.uint32(1013904223) for c in (_x, _y, _seed)]
+    x, y, z = [np.broadcast_to(c, np.broadcast_shapes(*[c.shape for c in v])).copy() for c in v]
+    x += y * z
+    y += z * x
+    z += x * y
+    x ^= x >> np.uint32(16)
+    y ^= y >> np.uint32(16)
+    z ^= z >> np.uint32(16)
+    x += y * z
+    y += z * x
+    z += x * y
+  return (x & np.uint32(0xFFFFFF)).astype(float) / 16777216.0
+
+
+def GlowSmooth(_t):
+  return _t * _t * (3.0 - 2.0 * _t)
+
+
+def Filament(_turnShare, _along, _cells, _seed):
+  u = (_turnShare - np.floor(_turnShare)) * _cells
+  i = np.floor(u)
+  f = GlowSmooth(u - i)
+  left = i.astype(np.int64) % _cells
+  right = (left + 1) % _cells
+  j = np.floor(_along)
+  g = GlowSmooth(_along - j)
+  low = j.astype(np.int64)
+  below = GlowHash(left, low, _seed) * (1 - f) + GlowHash(right, low, _seed) * f
+  above = GlowHash(left, low + 1, _seed) * (1 - f) + GlowHash(right, low + 1, _seed) * f
+  n = below * (1 - g) + above * g
+  return n * n * n
+
+
+def GlowLight(_pass, _world, _normal, _pixel):
+  # MeshGlowPS.hlsl for an array of points on the shell: their light, to be added over the frame.
+  eye = np.array(_pass['eye'][:3])
+  color = np.array(_pass['glowColor'][:3])
+  atRest = _pass['glowColor'][3]
+  middle = np.array(_pass['glowField'][:3])
+  drifted = _pass['glowField'][3]
+  strike = _pass['glowStrike']
+  normal = _normal / np.maximum(np.linalg.norm(_normal, axis=-1), 1e-9)[..., None]
+  toEye = eye - _world
+  toEye /= np.maximum(np.linalg.norm(toEye, axis=-1), 1e-9)[..., None]
+  cosine = np.abs(np.sum(normal * toEye, axis=-1))
+  inner = (1 - SHELL_THICKNESS_SHARE) ** 2 - (1 - cosine * cosine)
+  path = (cosine - np.sqrt(np.maximum(inner, 0))) / SHELL_THICKNESS_SHARE
+
+  d = _world - middle
+  outward = np.hypot(d[..., 0], d[..., 2])
+  away = np.maximum(np.linalg.norm(d, axis=-1), 1e-3)
+  around = np.arctan2(d[..., 2], d[..., 0])
+  latitude = np.arctan2(d[..., 1], outward)
+  cosLatitude = outward / away
+  reach = away / np.maximum(cosLatitude * cosLatitude, 1e-3) / max(_pass['eye'][3], 1.0)
+
+  drift = DRIFT_RADIANS_PER_SECOND * np.clip(reach, 1.0, DRIFT_FASTEST_SHARE)
+  along = (latitude / math.pi + 0.5) * CHANGES_ALONG
+  filaments = np.zeros_like(around)
+  for generation in range(2):
+    age = drifted / FILAMENT_LIFE_SECONDS + 0.5 * generation
+    born = math.floor(age)
+    life = age - born
+    weight = 1 - abs(2 * life - 1)
+    turnShare = (around - drift * life * FILAMENT_LIFE_SECONDS) / (2 * math.pi)
+    seed = born * 2 + generation
+    coarse = Filament(turnShare, along, FILAMENTS, seed)
+    fine = Filament(turnShare, along * 2.0, FINE_FILAMENTS, seed + 7919)
+    filaments += weight * (0.7 * coarse + 0.3 * fine)
+  emission = atRest * (POLE_SHARE + (1 - POLE_SHARE) * cosLatitude * cosLatitude) * (0.5 + 2.0 * filaments)
+
+  since = strike[3]
+  if 0 <= since < STRIKE_SECONDS:
+    struck = np.array(strike[:3]) - middle
+    struckOut = math.hypot(struck[0], struck[2])
+    turned = around - math.atan2(struck[2], struck[0])
+    apart = np.abs(np.arctan2(np.sin(turned), np.cos(turned)))
+    acrossMeters = apart * 0.5 * (outward + struckOut)
+    alongMeters = np.hypot(outward - struckOut, d[..., 1] - struck[1])
+    alongSpread = STRIKE_SPOT_METERS + STRIKE_ALONG_METERS_PER_SECOND * since
+    acrossSpread = STRIKE_SPOT_METERS + STRIKE_ACROSS_METERS_PER_SECOND * since
+    fade = (1 - since / STRIKE_SECONDS) ** 2
+    spot = np.exp(-0.5 * ((alongMeters / alongSpread) ** 2 + (acrossMeters / acrossSpread) ** 2))
+    emission = emission + STRIKE_PEAK * fade * math.sqrt(STRIKE_SPOT_METERS / alongSpread) * spot
+
+  light = color * (emission * path)[..., None] * LEVELS
+  chance = _pixel[..., 0] * 0.06711056 + _pixel[..., 1] * 0.00583715
+  chance = 52.9829189 * (chance - np.floor(chance))
+  chance = chance - np.floor(chance)
+  return np.floor(light + chance[..., None]) / LEVELS
 
 
 def DrawMeshes(_image, _pass):
   # A pass of the mesh pipeline (ADR-072), drawn as MeshVS.hlsl and MeshPS.hlsl draw it: each part's triangles carried
   # by its rows, its normals by their inverse transpose, the back faces left out, the nearest face kept by a depth buffer
   # of the pass's own, and each pixel lit by the star, the fill from the body below, what reaches every face and the
-  # part's lamps. One sample a pixel, as the game draws the station (ADR-072). Not a GPU capture.
+  # part's lamps. Then the parts of the glow material, as MeshGlowPS.hlsl draws them (C-21): both sides, behind the
+  # solids' depth and writing none, their light added. One sample a pixel, as the game draws the station (ADR-072); with
+  # SCREEN_PREVIEW_MSAA=4, four, as a 2 x 2 grid where the GPU takes its own pattern, cleared to nothing and laid
+  # over the frame by their mean, as MeshResolvePS.hlsl does. Not a GPU capture.
   parts, positions, normals, materials, indices = StationTable()
   width, height = _image.size
-  pixels = np.asarray(_image).astype(float) / 255.0
-  depth = np.ones((height, width))
+  frame = np.asarray(_image).astype(float) / 255.0
+  across = 2 if os.environ.get('SCREEN_PREVIEW_MSAA') == '4' else 1
+  targetWidth, targetHeight = width * across, height * across
+  pixels = frame.copy() if across == 1 else np.zeros((targetHeight, targetWidth, 4))
+  depth = np.ones((targetHeight, targetWidth))
   clip = np.array(_pass['clip'], dtype=float).reshape(4, 4)
   star = np.array(_pass['star'][:3])
   fill = np.array(_pass['fill'][:3])
@@ -522,62 +640,82 @@ def DrawMeshes(_image, _pass):
   ambient = np.array(_pass['ambient'][:3])
   palette = np.array([m[:3] for m in _pass['materials']], dtype=float)
   lampColor = palette[3]
-  for part in _pass['parts']:
-    _, first, count, base = parts[part['p']]
-    if count == 0:
-      continue
-    lamp = part['l']
-    rows = np.array(part['w'], dtype=float).reshape(3, 4)
-    corner = indices[first:first + count] + base
-    world = positions[corner] @ rows[:, :3].T + rows[:, 3]
-    seen = np.concatenate([world, np.ones((len(world), 1))], axis=1) @ clip.T
-    carry = np.stack([np.cross(rows[1, :3], rows[2, :3]), np.cross(rows[2, :3], rows[0, :3]), np.cross(rows[0, :3], rows[1, :3])])
-    normal = normals[corner] @ carry.T
-    seen = seen.reshape(-1, 3, 4)
-    normal = normal.reshape(-1, 3, 3)
-    material = materials[corner].reshape(-1, 3)[:, 0]  # the first vertex's, as nointerpolation takes it
-    w = seen[..., 3]
-    keep = np.all(w > 1e-6, axis=1)
-    ndc = seen[..., :3] / np.where(w > 1e-6, w, 1.0)[..., None]
-    area = (ndc[:, 1, 0] - ndc[:, 0, 0]) * (ndc[:, 2, 1] - ndc[:, 0, 1]) - (ndc[:, 2, 0] - ndc[:, 0, 0]) * (ndc[:, 1, 1] - ndc[:, 0, 1])
-    keep &= area > 0  # counter-clockwise is the front, and the back is not drawn
-    sx = (ndc[..., 0] + 1) * 0.5 * width
-    sy = (1 - ndc[..., 1]) * 0.5 * height
-    for t in np.nonzero(keep)[0]:
-      x0, x1 = max(0, int(math.floor(sx[t].min()))), min(width, int(math.ceil(sx[t].max())) + 1)
-      y0, y1 = max(0, int(math.floor(sy[t].min()))), min(height, int(math.ceil(sy[t].max())) + 1)
-      if x1 <= x0 or y1 <= y0:
+  glowing = 'glowColor' in _pass
+  for glowPass in (False, True):
+    for part in _pass['parts']:
+      _, first, count, base = parts[part['p']]
+      if count == 0:
         continue
-      py, px = np.mgrid[y0:y1, x0:x1].astype(float) + 0.5
-      ax, ay, bx, by, cx, cy = sx[t, 0], sy[t, 0], sx[t, 1], sy[t, 1], sx[t, 2], sy[t, 2]
-      total = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
-      if abs(total) < 1e-9:
+      corner = indices[first:first + count] + base
+      if (materials[corner[0]] == GLOW) != glowPass:
         continue
-      wa = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / total
-      wb = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / total
-      wc = 1 - wa - wb
-      inside = (wa >= 0) & (wb >= 0) & (wc >= 0)
-      if not inside.any():
+      if glowPass and not glowing:
         continue
-      z = wa * ndc[t, 0, 2] + wb * ndc[t, 1, 2] + wc * ndc[t, 2, 2]
-      inside &= (z >= 0) & (z <= 1) & (z < depth[y0:y1, x0:x1])
-      if not inside.any():
-        continue
-      # The normal, interpolated across the face as the rasterizer does: by its weights over w, and made unit again.
-      pa, pb, pc = wa / w[t, 0], wb / w[t, 1], wc / w[t, 2]
-      n = (pa[..., None] * normal[t, 0] + pb[..., None] * normal[t, 1] + pc[..., None] * normal[t, 2])
-      n = n / np.maximum(np.linalg.norm(n, axis=-1), 1e-9)[..., None]
-      m = int(min(material[t], 5))
-      light = ambient + starColor * np.clip(n @ star, 0, 1)[..., None] + fillColor * np.clip(n @ fill, 0, 1)[..., None]
-      color = palette[m] * (light + lampColor * (LAMP_SPILL_SHARE * lamp))
-      if m == 3:
-        color = color + (lampColor - color) * lamp
-      elif m == 2:
-        color = color + (lampColor * GLASS_GLOW_SHARE - color) * lamp
-      region = pixels[y0:y1, x0:x1]
-      region[inside, :3] = np.clip(color[inside], 0, 1)
-      region[inside, 3] = 1.0
-      depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])
+      lamp = part['l']
+      rows = np.array(part['w'], dtype=float).reshape(3, 4)
+      world = positions[corner] @ rows[:, :3].T + rows[:, 3]
+      seen = np.concatenate([world, np.ones((len(world), 1))], axis=1) @ clip.T
+      carry = np.stack([np.cross(rows[1, :3], rows[2, :3]), np.cross(rows[2, :3], rows[0, :3]), np.cross(rows[0, :3], rows[1, :3])])
+      normal = normals[corner] @ carry.T
+      seen = seen.reshape(-1, 3, 4)
+      normal = normal.reshape(-1, 3, 3)
+      world = world.reshape(-1, 3, 3)
+      material = materials[corner].reshape(-1, 3)[:, 0]  # the first vertex's, as nointerpolation takes it
+      w = seen[..., 3]
+      keep = np.all(w > 1e-6, axis=1)
+      ndc = seen[..., :3] / np.where(w > 1e-6, w, 1.0)[..., None]
+      area = (ndc[:, 1, 0] - ndc[:, 0, 0]) * (ndc[:, 2, 1] - ndc[:, 0, 1]) - (ndc[:, 2, 0] - ndc[:, 0, 0]) * (ndc[:, 1, 1] - ndc[:, 0, 1])
+      if not glowPass:
+        keep &= area > 0  # counter-clockwise is the front, and the back is not drawn
+      sx = (ndc[..., 0] + 1) * 0.5 * targetWidth
+      sy = (1 - ndc[..., 1]) * 0.5 * targetHeight
+      for t in np.nonzero(keep)[0]:
+        x0, x1 = max(0, int(math.floor(sx[t].min()))), min(targetWidth, int(math.ceil(sx[t].max())) + 1)
+        y0, y1 = max(0, int(math.floor(sy[t].min()))), min(targetHeight, int(math.ceil(sy[t].max())) + 1)
+        if x1 <= x0 or y1 <= y0:
+          continue
+        py, px = np.mgrid[y0:y1, x0:x1].astype(float) + 0.5
+        ax, ay, bx, by, cx, cy = sx[t, 0], sy[t, 0], sx[t, 1], sy[t, 1], sx[t, 2], sy[t, 2]
+        total = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay)
+        if abs(total) < 1e-9:
+          continue
+        wa = ((bx - px) * (cy - py) - (cx - px) * (by - py)) / total
+        wb = ((cx - px) * (ay - py) - (ax - px) * (cy - py)) / total
+        wc = 1 - wa - wb
+        inside = (wa >= 0) & (wb >= 0) & (wc >= 0)
+        if not inside.any():
+          continue
+        z = wa * ndc[t, 0, 2] + wb * ndc[t, 1, 2] + wc * ndc[t, 2, 2]
+        inside &= (z >= 0) & (z <= 1) & (z < depth[y0:y1, x0:x1])
+        if not inside.any():
+          continue
+        # What is interpolated across the face as the rasterizer does: by its weights over w.
+        pa, pb, pc = wa / w[t, 0], wb / w[t, 1], wc / w[t, 2]
+        weights = pa + pb + pc
+        n = (pa[..., None] * normal[t, 0] + pb[..., None] * normal[t, 1] + pc[..., None] * normal[t, 2])
+        region = pixels[y0:y1, x0:x1]
+        if glowPass:
+          at = pa[..., None] * world[t, 0] + pb[..., None] * world[t, 1] + pc[..., None] * world[t, 2]
+          at = at / weights[..., None]
+          light = GlowLight(_pass, at[inside], n[inside], np.stack([px[inside], py[inside]], axis=-1) / across)
+          region[inside, :3] = np.clip(region[inside, :3] + light, 0, 1)
+          continue
+        n = n / np.maximum(np.linalg.norm(n, axis=-1), 1e-9)[..., None]
+        m = int(min(material[t], 5))
+        light = ambient + starColor * np.clip(n @ star, 0, 1)[..., None] + fillColor * np.clip(n @ fill, 0, 1)[..., None]
+        color = palette[m] * (light + lampColor * (LAMP_SPILL_SHARE * lamp))
+        if m == 3:
+          color = color + (lampColor - color) * lamp
+        elif m == 2:
+          color = color + (lampColor * GLASS_GLOW_SHARE - color) * lamp
+        region[inside, :3] = np.clip(color[inside], 0, 1)
+        region[inside, 3] = 1.0
+        depth[y0:y1, x0:x1] = np.where(inside, z, depth[y0:y1, x0:x1])
+  if across > 1:
+    # The resolve: the mean of each pixel's samples, laid over the frame by its own alpha, the glow's alpha nothing.
+    mean = pixels.reshape(height, across, width, across, 4).mean(axis=(1, 3))
+    frame[..., :3] = np.clip(mean[..., :3] + frame[..., :3] * (1 - mean[..., 3:4]), 0, 1)
+    pixels = frame
   return Image.fromarray(np.clip(pixels * 255 + 0.5, 0, 255).astype(np.uint8), 'RGBA')
 
 
