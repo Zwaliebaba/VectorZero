@@ -284,6 +284,6 @@ A ship keeps its slot while it waits, so nobody moves when a ship leaves. Withou
 **Previews.** All of them have the Ships panel open:
 - `base-dock`: a survey ship, a guard ship and a settler at a Dock of 2, with the trader calling;
 - `base-dock-survey`, `base-dock-settler`, `base-dock-guard` and `base-dock-freighter`: each hull docked alone;
-- `base-depart`: the freighter caught half way through leaving.
+- `base-depart`: the freighter caught 2 s into leaving, its back-off done and 56 m clear of its arm.
 
 In `Shoot.py` they are `t-dock-rest`, `p-`, `t-` and `d-dock`, `t-dock-survey`, `t-dock-settler`, `t-dock-guard`, `t-dock-freighter` and `t-dock-depart`.
