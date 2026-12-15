@@ -86,7 +86,7 @@ None of these changes the save. C-14 to C-23 are the base as a station in 3D, wh
 | C-16 | The station in the base screen behind the same layout, with callouts for the sites | D296 | screens | C-14, C-15 | open |
 | C-17 | The states seen on the station, and the Shield's among them | D296; `3DPlan.md` section 3 | screens | C-16, C-21 | open |
 | C-18 | The four hulls at the Dock; a tap sends; leaving and arriving | D296 | screens | C-16, C-22 | open |
-| C-19 | The arrival and the switch, and the first hint after it. The run's first save stays byte for byte today's | D298 | screens | C-16, C-22 | open |
+| C-19 | The arrival and the switch, the premise told in it, and the first hint after it, which no longer holds the premise. The run's first save stays byte for byte today's | D298, D309 | screens | C-16, C-22 | open |
 | C-20 | The handoff from the map to the station, and the other bases | D296; ADR-050 | screens | C-16 | open |
 | C-21 | The Shield as a magnetic field's glow: a pass of added light in the mesh pipeline, a rounded capsule in place of the lattice, a slow drift along the field's lines, brighter where struck, redrawn at about 15 frames a second while it is seen; its cost measured on x64 and on the tablet | D305, D306; `3DPlan.md` section 3 | the renderer, the baked table | C-14 | open |
 | C-22 | The system map's sky behind the station's views: the base screen, the developer bench and the arrival, the stars fixed to the sky by direction so they move as the camera turns and glides, and dimmed while a lit body or the station fills the view | D307; `3DPlan.md` section 6 | screens, the renderer | C-16 | open |
